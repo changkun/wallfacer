@@ -2439,6 +2439,11 @@ export interface SpecCommentList {
   threads: SpecCommentThread[] | null;
   /** People are the authors that the server has named, by their id. */
   people: Record<string, SpecCommentPerson> | null;
+  /**
+   * Unreadable are the repositories of the workspace whose host does not let the person
+   * read them. Their comments are not here.
+   */
+  unreadable: string[] | null;
 }
 
 /** Person is who wrote a comment, as the server that keeps the comments knows them. */

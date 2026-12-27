@@ -48,9 +48,10 @@ func (s *sharing) took(r coordinator.TaskRemark, taken bool) {
 func TestBoard_BringsWhatIsSaidToTheTask(t *testing.T) {
 	w := newWorld(t)
 	ada, bob, org := w.found(t)
+	w.join(t, ada, org).connect()
 	open := w.join(t, bob, org).connect()
 	view := ada.watch(org)
-	view.people("ada bob*")
+	view.people("ada* bob*")
 	open.show("App", coordinator.SharedTask{ID: "a", Title: "Add a parser", Status: "waiting"})
 	at := expect[TeamWorkspace](view, "workspace").ID
 
@@ -80,9 +81,10 @@ func TestBoard_RefusesWhatCannotBeSaid(t *testing.T) {
 	w := newWorld(t)
 	ada, bob, org := w.found(t)
 	carol := w.arrive(t, "carol")
+	w.join(t, ada, org).connect()
 	open := w.join(t, bob, org).connect()
 	view := ada.watch(org)
-	view.people("ada bob*")
+	view.people("ada* bob*")
 	open.show("App", coordinator.SharedTask{ID: "a", Title: "Add a parser", Status: "waiting"})
 	at := expect[TeamWorkspace](view, "workspace").ID
 	for _, c := range []struct {
@@ -131,7 +133,8 @@ func TestTeamBoard_WaitsForAnAnswerOnlySoLong(t *testing.T) {
 			b := newTeamBoard()
 			s := b.join(directory.Edge{ID: "laptop", Person: directory.Person{ID: "bob"}, Org: directory.Organization{ID: "acme"}})
 			s.Reach(func(any) error { return c.send(s) })
-			s.Show(coordinator.SharedWork{Workspace: "one", Shown: true, Tasks: []coordinator.SharedTask{{ID: "a"}}})
+			s.Show(coordinator.SharedWork{Workspace: "one", Shown: true, Repositories: []string{repo}, Tasks: []coordinator.SharedTask{{ID: "a"}}})
+			b.join(directory.Edge{ID: "desk", Person: directory.Person{ID: "ada"}, Org: directory.Organization{ID: "acme"}}).Reads([]string{repo})
 			begun := time.Now()
 			err := b.tell(t.Context(), "acme", "laptop/one", coordinator.TaskRemark{Task: "a", Person: "ada", Text: "Hello"})
 			if took := time.Since(begun); !errors.Is(err, errNotArrived) || took != c.wait {

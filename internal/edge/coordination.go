@@ -21,6 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/coordinator/client"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/speccomment"
 	"latere.ai/x/wallfacer/internal/workspace"
 
@@ -36,6 +37,7 @@ type coordinationGate struct {
 	optedIn atomic.Bool
 	path    string // persistence file; empty disables persistence
 	servers commentServers
+	reads   *readable // nil without a connector
 
 	// connected and authRejected report live state for the status surface, set once
 	// the connector exists. Nil-safe: without one both are false.
@@ -114,12 +116,13 @@ func startCoordination(ctx context.Context, loop func(func(context.Context)), h 
 		logger.Main.Warn("coordination: instance id unavailable; connector disabled", "err", err)
 		return gate
 	}
-	begun := make(chan struct{}, 1)
+	gate.reads = &readable{workspaces: wsMgr.ListWorkspaces, ask: gitremote.CanRead}
+	begun, begunToRead := make(chan struct{}, 1), make(chan struct{}, 1)
 	var connector *client.Connector
 	connector = client.NewConnector(client.Config{
 		Access:   gate.servers.access,
 		OptedIn:  gate.OptedIn,
-		Manifest: coordinationManifestFunc(instanceID, version, wsMgr),
+		Manifest: gate.reads.manifest(instanceID, version),
 		// Coordinator pushes flow into the relay (cache + browser SSE), browser ops
 		// flow up via the connector's Send.
 		OnInbound: func(frame []byte) {
@@ -128,9 +131,11 @@ func startCoordination(ctx context.Context, loop func(func(context.Context)), h 
 		},
 		Forget: relay.Forget,
 		OnConnect: func() {
-			select {
-			case begun <- struct{}{}:
-			default: // the one before is not noticed yet, and counts for both
+			for _, ch := range []chan struct{}{begun, begunToRead} {
+				select {
+				case ch <- struct{}{}:
+				default: // the one before is not noticed yet, and counts for both
+				}
 			}
 		},
 		Logger: logger.Main,
@@ -141,6 +146,9 @@ func startCoordination(ctx context.Context, loop func(func(context.Context)), h 
 	// error so a browser op while disconnected surfaces as 503 (retry), not a
 	// 502 bad-gateway.
 	relay.SetSendUp(func(ev speccomment.Event) error {
+		if !gate.reads.has(ev.Repo) {
+			return handler.ErrCoordinatorUnavailable // the coordinator would drop it without a word
+		}
 		err := connector.Send(ev)
 		if errors.Is(err, client.ErrNotConnected) {
 			return handler.ErrCoordinatorUnavailable
@@ -149,7 +157,11 @@ func startCoordination(ctx context.Context, loop func(func(context.Context)), h 
 	})
 	h.SetTeam(ctx, teamOver(gate, connector, begun))
 	loop(connector.Run)
-	loop(func(ctx context.Context) { announceWorkspaceChanges(ctx, wsMgr, connector) })
+	loop(func(ctx context.Context) {
+		id, changes := wsMgr.Subscribe()
+		defer wsMgr.Unsubscribe(id)
+		gate.reads.follow(ctx, connector, begunToRead, changes)
+	})
 	return gate
 }
 
@@ -163,21 +175,6 @@ func latereToken(ctx context.Context, a account) func() (string, bool) {
 	// so a long-running instance stays connected past token expiry.
 	oidcClient := oidc.New(oidc.Config{AuthURL: a.config.AuthURL, ClientID: a.config.ClientID})
 	return coordinationTokenFunc(ctx, a.tokens, oidcClient, coordinationMinter(oidcClient, a.audience))
-}
-
-// announceWorkspaceChanges sends the coordinator a new manifest whenever the
-// open workspaces or their folders change, until ctx ends.
-func announceWorkspaceChanges(ctx context.Context, wsMgr *workspace.Manager, connector *client.Connector) {
-	id, changes := wsMgr.Subscribe()
-	defer wsMgr.Unsubscribe(id)
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-changes:
-			connector.Announce()
-		}
-	}
 }
 
 // newCoordinationTokenStore opens the persisted token store the connector reads
@@ -301,32 +298,6 @@ func coordinationMinter(oidcClient *oidc.Client, audience string) actorMinter {
 	return func(ctx context.Context, loginToken string) (string, error) {
 		tok, _, err := oidcClient.ActorToken(ctx, &oidc.Session{AccessToken: loginToken}, audience)
 		return tok, err
-	}
-}
-
-// coordinationManifestFunc builds the registration manifest from the instance's
-// open workspaces. Each workspace path's git origin is resolved
-// client-side and normalized to the canonical host/owner/repo cross-machine
-// join key; local folder paths never leave the machine. A folder with no remote
-// contributes no repo identity and never joins org collaboration.
-func coordinationManifestFunc(instanceID, version string, wsMgr *workspace.Manager) func() coordinator.Manifest {
-	caps := []string{"comments"}
-	return func() coordinator.Manifest {
-		var refs []coordinator.WorkspaceRef
-		seen := make(map[string]bool)
-		if wsMgr != nil {
-			for _, snap := range wsMgr.Opened() {
-				for _, path := range snap.Workspaces {
-					remote := coordinator.RepoKey(path)
-					if remote == "" || seen[remote] {
-						continue
-					}
-					seen[remote] = true
-					refs = append(refs, coordinator.WorkspaceRef{Remote: remote})
-				}
-			}
-		}
-		return coordinator.NewManifest(instanceID, version, refs, caps)
 	}
 }
 

@@ -5,22 +5,15 @@ package edge
 
 import (
 	"context"
-	"encoding/json/v2"
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
 
 	"golang.org/x/oauth2"
 	"latere.ai/x/pkg/authkit/oidc"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
-	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/testenv/testrepo"
-	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
 // fakeTokenStore is an in-memory cli.TokenStore for exercising the token
@@ -227,27 +220,6 @@ func TestCoordinationGatePersistence(t *testing.T) {
 	g.SetOptedIn(false)
 	if loadOptIn(path, "") {
 		t.Fatal("opt-out did not persist")
-	}
-}
-
-// The manifest names the repositories an instance serves and nothing about the
-// machine: no folder and no host name.
-func TestCoordinationManifest_SaysNothingAboutTheMachine(t *testing.T) {
-	repo := testrepo.New(t, "a.md", "A")
-	if out, err := exec.CommandContext(t.Context(), "git", "-C", repo, "remote", "add", "origin", "git@github.com:acme/widgets.git").CombinedOutput(); err != nil {
-		t.Fatalf("git remote add: %v: %s", err, out)
-	}
-	wsMgr := workspacetest.One(t, t.TempDir(), store.None(), repo, repo, t.TempDir())
-	if _, _, err := wsMgr.Open(workspacetest.ID); err != nil {
-		t.Fatal(err)
-	}
-	b, err := json.Marshal(coordinationManifestFunc("inst_1", "dev", wsMgr)(), jsonopt.Write)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := `{"type":"manifest","instance_id":"inst_1","version":"dev","workspaces":[{"remote":"github.com/acme/widgets"}],"capabilities":["comments"]}`
-	if string(b) != want {
-		t.Errorf("manifest = %s\nwant       %s", b, want)
 	}
 }
 

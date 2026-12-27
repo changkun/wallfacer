@@ -75,10 +75,14 @@ type Manifest struct {
 	Capabilities []string       `json:"capabilities"`
 }
 
-// WorkspaceRef identifies a workspace an instance currently serves by its
-// repository, in the form of NormalizeRemoteURL.
+// WorkspaceRef names a repository that an instance has in one of its workspaces, in the
+// form of NormalizeRemoteURL.
 type WorkspaceRef struct {
 	Remote string `json:"remote"`
+	// Readable is set when its host lets the person of the instance read it. An instance
+	// asks there, because an address in a folder says nothing about that. The first
+	// versions did not ask, and do not set it.
+	Readable bool `json:"readable,omitzero"`
 }
 
 // Principal is the validated identity of a connection, taken from the JWT, never
@@ -99,11 +103,12 @@ func NewManifest(instanceID, version string, ws []WorkspaceRef, caps []string) M
 	}
 }
 
-// Remotes returns the non-empty cross-machine workspace keys in the manifest.
-func (m Manifest) Remotes() []string {
+// Readable returns the repositories that the person of the instance can read. Nothing that
+// is about any other one goes to the instance, or to its person.
+func (m Manifest) Readable() []string {
 	var out []string
 	for _, w := range m.Workspaces {
-		if w.Remote != "" {
+		if w.Remote != "" && w.Readable {
 			out = append(out, w.Remote)
 		}
 	}

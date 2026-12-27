@@ -13,12 +13,14 @@ const POST = 'POST /spec-comments';
 const joined = { server: 'https://wallfacer.example.com', person_id: 'p-1', person: 'Ada', organization: 'Acme' };
 let threads: SpecCommentThread[];
 let people: Record<string, SpecCommentPerson>;
+let unreadable: string[];
 let status: Record<string, unknown>;
 let answers: Record<string, unknown>;
 let server: ReturnType<typeof serve>;
 beforeEach(() => {
   threads = [aThread({ line: 3 })];
   people = {};
+  unreadable = [];
   status = { available: true, opted_in: true, signed_in: true, connected: true, state: 'connected' };
 });
 
@@ -32,7 +34,7 @@ async function open(options: { auth?: boolean; me?: unknown; wide?: boolean } = 
     'GET /explorer/file': '---\ntitle: x\n---\n\nIntro.\n\nThe cart is emptied.\n\nLast.\n',
     'GET /api/auth/me': options.me ?? null,
     'GET /api/coordination/status': () => status,
-    'GET /spec-comments': () => ({ threads, people }),
+    'GET /spec-comments': () => ({ threads, people, unreadable }),
     [POST]: {},
   };
   server = serve(answers);
@@ -96,6 +98,14 @@ describe('who can comment', () => {
     await open({ auth: true, me: { principal_id: 'me', name: 'Ada' } });
     expect(document.body.textContent).not.toMatch(/comment/i);
     expect(FakeStream.all.some((s) => s.url.includes('spec-comments'))).toBe(false);
+  });
+  it('says why the comments on a repository are not here', async () => {
+    unreadable = ['github.com/acme/shop'];
+    await open();
+    expect(document.body.textContent).toContain('Comments on github.com/acme/shop are not here, because the host does not let you read it');
+    unreadable = [];
+    FakeStream.of('/spec-comments/stream').send('spec-comment', { op: 'sync' });
+    await vi.waitFor(() => expect(document.body.textContent).not.toContain('are not here'));
   });
   it('comments that are off can be turned on, and say what that means', async () => {
     status.opted_in = false;

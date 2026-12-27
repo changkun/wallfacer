@@ -121,7 +121,7 @@ it('narrows it to one person and one workspace', async () => {
 it('says how to get something onto a board that is empty', async () => {
   await open('/o/acme');
   await begins([], [person('ada'), person('bo', false)]);
-  expect(words()).toContain('Nobody shows a workspace here yet.');
+  expect(words()).toContain('There is no workspace here that you can see.');
   expect(words()).toContain(`wallfacer auth login --server ${location.origin}`);
   expect(words()).toContain('“Show it to Acme”');
   await says('people', [person('ada', false), person('bo', false)]);

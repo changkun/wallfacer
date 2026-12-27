@@ -25,6 +25,7 @@ type seat struct {
 	computer    string
 	org, person string
 	work        map[string]*TeamWorkspace // by its ID; none is changed once it is here
+	reads       []string                  // the repositories that the person can read
 
 	send func(frame any) error // nil until the computer can be reached
 	told map[string]chan bool  // the remarks that it has not answered yet, by their ID
@@ -36,13 +37,15 @@ func (s *seat) nameOf(workspace string) string { return s.computer + "/" + works
 
 func (s *seat) Reach(send func(frame any) error) { s.board.change(func() { s.send = send }) }
 
+func (s *seat) Reads(repositories []string) { s.board.change(func() { s.reads = repositories }) }
+
 func (s *seat) Show(w coordinator.SharedWork) {
 	id := s.nameOf(w.Workspace)
 	s.board.change(func() {
 		if !w.Shown {
 			delete(s.work, id)
 		} else if s.work[id] != nil || len(s.work) < mostWorkspaces {
-			s.work[id] = &TeamWorkspace{ID: id, Name: w.Name, Person: s.person, Tasks: w.Tasks}
+			s.work[id] = &TeamWorkspace{ID: id, Name: w.Name, Person: s.person, Tasks: w.Tasks, repositories: w.Repositories}
 		}
 	})
 }
@@ -61,6 +64,7 @@ func (s *seat) leave() {
 	s.board.change(func() {
 		if s.board.seats[s.computer] == s {
 			delete(s.board.seats, s.computer)
+			s.board.left[s.computer] = reading{s.org, s.person, s.reads, time.Now().Add(readsAfter)}
 		}
 	})
 }
@@ -77,7 +81,7 @@ const answersWithin = 10 * time.Second
 // tell brings what a member of an organization says about a task to the computer that
 // shows it, and returns once that has it.
 func (b *teamBoard) tell(ctx context.Context, org, workspace string, r coordinator.TaskRemark) error {
-	s := b.seatOf(org, workspace, r.Task)
+	s := b.seatOf(org, workspace, r.Task, r.Person)
 	if s == nil {
 		return errNotShown
 	}
@@ -121,13 +125,14 @@ func (b *teamBoard) tell(ctx context.Context, org, workspace string, r coordinat
 	}
 }
 
-// seatOf returns the computer in an organization that shows a task and can be reached,
-// or nil.
-func (b *teamBoard) seatOf(org, workspace, task string) *seat {
+// seatOf returns the computer in an organization that shows a task to a member and can be
+// reached, or nil.
+func (b *teamBoard) seatOf(org, workspace, task, viewer string) *seat {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	reads := b.readableTo(org, viewer)
 	for _, s := range b.seats {
-		if w := s.work[workspace]; s.org == org && s.send != nil && w != nil && slices.ContainsFunc(w.Tasks, func(t coordinator.SharedTask) bool { return t.ID == task }) {
+		if w := s.work[workspace]; s.org == org && s.send != nil && w != nil && w.isSeenBy(viewer, reads) && slices.ContainsFunc(w.Tasks, func(t coordinator.SharedTask) bool { return t.ID == task }) {
 			return s
 		}
 	}

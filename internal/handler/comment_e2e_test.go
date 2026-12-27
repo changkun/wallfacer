@@ -54,7 +54,7 @@ func TestCommentEndToEndCrossInstance(t *testing.T) {
 			OnInbound: relay.HandleInbound,
 			Manifest: func() coordinator.Manifest {
 				return coordinator.NewManifest("inst_"+sub, "dev",
-					[]coordinator.WorkspaceRef{{Remote: repo}}, []string{"comments"})
+					[]coordinator.WorkspaceRef{{Remote: repo, Readable: true}}, []string{"comments"})
 			},
 		})
 		relay.SetSendUp(func(ev speccomment.Event) error { return c.Send(ev) })

@@ -94,7 +94,12 @@ func (s *workspaceServer) start() {
 
 func (s *workspaceServer) ask(method, target string) *httptest.ResponseRecorder {
 	s.t.Helper()
-	req := httptest.NewRequestWithContext(s.t.Context(), method, target, nil)
+	return s.send(method, target, "")
+}
+
+func (s *workspaceServer) send(method, target, body string) *httptest.ResponseRecorder {
+	s.t.Helper()
+	req := httptest.NewRequestWithContext(s.t.Context(), method, target, strings.NewReader(body))
 	req.Header.Set("Authorization", "Bearer key-1")
 	w := httptest.NewRecorder()
 	s.sc.Srv.Handler.ServeHTTP(w, req)

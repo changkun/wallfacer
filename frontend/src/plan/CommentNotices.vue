@@ -29,6 +29,9 @@ const turnOn = useAction(comments.turnOn, { failed: 'Comments were not turned on
     </p>
     <template v-else>
       <p v-if="comments.trouble" role="status">{{ comments.trouble }}</p>
+      <p v-if="comments.unreadable.length">
+        <span>Comments on {{ comments.unreadable.join(', ') }} are not here, because the host does not let you read {{ comments.unreadable.length === 1 ? 'it' : 'them' }} from this computer. <code>git fetch</code> in the folder says why.</span>
+      </p>
       <p v-if="behind">
         <span>{{ plural(behind, 'comment') }} {{ behind === 1 ? 'was' : 'were' }} written about another version of the specs than yours.</span>
         <button v-if="lost.length" type="button" class="btn quiet" @click="reviewing = true">Review {{ lost.length }} without a place</button>

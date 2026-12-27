@@ -16,6 +16,10 @@ type Host interface {
 	// HasCommentServer reports whether there is a server over which people share
 	// comments on specs.
 	HasCommentServer() bool
+	// CannotRead reports whether the host of a repository did not let the person read it.
+	// Nothing that others say about it comes here then. The repository is named as by
+	// coordinator.RepoKey.
+	CannotRead(repo string) bool
 }
 
 // SignIn is how a person signs in to a server. The zero value is a server
@@ -38,3 +42,4 @@ type noHost struct{}
 func (noHost) SignIn() SignIn                  { return SignIn{} }
 func (noHost) FolderWindow(*http.Request) bool { return false }
 func (noHost) HasCommentServer() bool          { return false }
+func (noHost) CannotRead(string) bool          { return false }

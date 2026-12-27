@@ -76,7 +76,7 @@ func readEvent(t *testing.T, conn *websocket.Conn) speccomment.Event {
 func servingManifest(remotes ...string) Manifest {
 	var refs []WorkspaceRef
 	for _, r := range remotes {
-		refs = append(refs, WorkspaceRef{Remote: r})
+		refs = append(refs, WorkspaceRef{Remote: r, Readable: true})
 	}
 	return NewManifest("inst_a", "v1", refs, []string{"comments"})
 }

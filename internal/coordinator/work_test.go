@@ -49,3 +49,24 @@ func TestSharedWork_HasTheLatestRemarks(t *testing.T) {
 		t.Errorf("the last of %d tasks has %+v", len(w.Tasks), last.Remarks)
 	}
 }
+
+// A list of repositories without some of them would let more people see the workspace.
+func TestSharedWork_NamesAllRepositoriesOrNone(t *testing.T) {
+	many := make([]string, 200)
+	for i := range many {
+		many[i] = fmt.Sprintf("github.com/acme/%d", i)
+	}
+	for name, c := range map[string]struct {
+		say  []string
+		want int
+	}{
+		"two":                         {many[:2], 2},
+		"one of them is not known":    {[]string{many[0], ""}, 0},
+		"more than anybody checks":    {many, 0},
+		"a program that says nothing": {nil, 0},
+	} {
+		if got := (SharedWork{Repositories: c.say}).Cleaned().Repositories; len(got) != c.want {
+			t.Errorf("%s: there are %d, want %d", name, len(got), c.want)
+		}
+	}
+}

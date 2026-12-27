@@ -56,7 +56,7 @@ func TestCommentRoundTripThroughCoordinator(t *testing.T) {
 		OptedIn: func() bool { return true },
 		Manifest: func() coordinator.Manifest {
 			return coordinator.NewManifest("inst_test", "v1",
-				[]coordinator.WorkspaceRef{{Remote: repo}},
+				[]coordinator.WorkspaceRef{{Remote: repo, Readable: true}},
 				[]string{"comments"})
 		},
 		OnInbound:    relay.HandleInbound,

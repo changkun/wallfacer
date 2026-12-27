@@ -1,0 +1,196 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package edge
+
+import (
+	"context"
+	"maps"
+	"slices"
+	"sync"
+	"time"
+
+	"golang.org/x/sync/errgroup"
+
+	"latere.ai/x/wallfacer/internal/coordinator"
+	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/workspace"
+)
+
+const (
+	// askEvery is how often the hosts are asked whether the person can still read. Some keys
+	// have to be touched for each question, so it is not more often.
+	askEvery = time.Hour
+	// yesCounts is how long the answer does. One question can go without an answer, such as
+	// while the host is down.
+	yesCounts = askEvery + askEvery/2
+	// askedAtOnce is how many repositories are asked about at the same time.
+	askedAtOnce = 4
+)
+
+// readable knows which repositories of the workspaces the person can read at their hosts.
+// Others show the person what is about these repositories and nothing else, so an address in
+// a folder is not enough: anybody can write one there. The workspaces that are not open count
+// as well, because the person can look at the server without having one open here.
+type readable struct {
+	workspaces func(*workspace.Principal) ([]workspace.Workspace, error)
+	ask        func(ctx context.Context, folder string) error
+
+	mu    sync.Mutex
+	asked map[string]time.Time // by coordinator.RepoKey: when its host said yes last, or zero
+	said  []string             // what the server was told last
+}
+
+// announcer is the connection to the server.
+type announcer interface {
+	Connected() bool
+	Announce() // sends the manifest
+}
+
+// follow asks the hosts and tells the server what has changed, until ctx ends. It does so
+// while there is a connection: begun tells of each new one, and changes of the workspaces.
+func (r *readable) follow(ctx context.Context, server announcer, begun, changes <-chan struct{}) {
+	tick := time.NewTicker(askEvery)
+	defer tick.Stop()
+	for {
+		again := false
+		select {
+		case <-ctx.Done():
+			return
+		case <-begun:
+		case <-changes:
+		case <-tick.C:
+			again = true
+		}
+		if !server.Connected() {
+			continue
+		}
+		r.look(ctx, again)
+		if r.isNews() {
+			server.Announce()
+		}
+	}
+}
+
+// look asks about the repositories without an answer that counts, and with again about all.
+func (r *readable) look(ctx context.Context, again bool) {
+	folders, err := r.folders()
+	if err != nil {
+		logger.Main.WarnContext(ctx, "which repositories the person can read is not up to date", "error", err)
+		return
+	}
+	r.mu.Lock()
+	maps.DeleteFunc(r.asked, func(repo string, _ time.Time) bool { return folders[repo] == nil })
+	r.mu.Unlock()
+	var questions errgroup.Group
+	questions.SetLimit(askedAtOnce)
+	for repo, in := range folders {
+		if again || !r.has(repo) {
+			questions.Go(func() error { r.askAbout(ctx, repo, in); return nil })
+		}
+	}
+	_ = questions.Wait() // none fails: a host that does not say yes says no
+}
+
+// folders returns the folders of the workspaces by the repository that they are checked out
+// from. A folder that has no address at a host is left out.
+func (r *readable) folders() (map[string][]string, error) {
+	list, err := r.workspaces(nil)
+	if err != nil {
+		return nil, err
+	}
+	folders := map[string][]string{}
+	seen := map[string]bool{}
+	for _, w := range list {
+		for _, folder := range w.Folders {
+			if seen[folder] {
+				continue
+			}
+			seen[folder] = true
+			if repo := coordinator.RepoKey(folder); repo != "" {
+				folders[repo] = append(folders[repo], folder)
+			}
+		}
+	}
+	return folders, nil
+}
+
+// askAbout asks the host of a repository. The folders can have different ways to it, such as
+// one with a key and one with a password, and one that works is enough.
+func (r *readable) askAbout(ctx context.Context, repo string, folders []string) {
+	var yes time.Time
+	for _, folder := range folders {
+		err := r.ask(ctx, folder)
+		if err == nil {
+			yes = time.Now()
+			break
+		}
+		logger.Main.InfoContext(ctx, "a host does not let the person read a repository", "repository", repo, "error", err)
+	}
+	if ctx.Err() != nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.asked == nil {
+		r.asked = map[string]time.Time{}
+	}
+	if last := r.asked[repo]; yes.IsZero() {
+		yes = last // which counts for a while
+	}
+	r.asked[repo] = yes
+}
+
+// has reports whether the person can read a repository.
+func (r *readable) has(repo string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return counts(r.asked[repo])
+}
+
+func counts(yes time.Time) bool { return time.Since(yes) < yesCounts }
+
+// refused reports whether the host was asked about a repository and did not say yes.
+func (r *readable) refused(repo string) bool {
+	if r == nil {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	yes, asked := r.asked[repo]
+	return asked && !counts(yes)
+}
+
+// names returns the repositories that the person can read. The lock is held.
+func (r *readable) names() []string {
+	var names []string
+	for repo, yes := range r.asked {
+		if counts(yes) {
+			names = append(names, repo)
+		}
+	}
+	slices.Sort(names)
+	return names
+}
+
+// isNews reports whether the server was told something else last.
+func (r *readable) isNews() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return !slices.Equal(r.said, r.names())
+}
+
+// manifest returns what builds the registration of this instance. It names the repositories
+// that the person can read, and neither a folder nor any other repository.
+func (r *readable) manifest(instanceID, version string) func() coordinator.Manifest {
+	return func() coordinator.Manifest {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.said = r.names()
+		var refs []coordinator.WorkspaceRef
+		for _, repo := range r.said {
+			refs = append(refs, coordinator.WorkspaceRef{Remote: repo, Readable: true})
+		}
+		return coordinator.NewManifest(instanceID, version, refs, []string{"comments"})
+	}
+}

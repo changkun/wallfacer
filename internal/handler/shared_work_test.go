@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // team is an organization at a server, and what it was sent.
@@ -174,6 +175,7 @@ func TestSharedWork_FollowsTheTasks(t *testing.T) {
 		if w := others.one(t); !w.Shown || len(w.Tasks) != 0 {
 			t.Errorf("others see %+v", w)
 		}
+		folder := a.folders(t)[0]
 		id := a.makes(t, "add a parser", store.TaskStatusBacklog)
 		see := func(status store.TaskStatus, needsPerson bool) coordinator.SharedTask {
 			t.Helper()
@@ -192,14 +194,14 @@ func TestSharedWork_FollowsTheTasks(t *testing.T) {
 		}
 		must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusWaiting))
 		see(store.TaskStatusWaiting, true)
-		must(t, a.s.SetPull(t.Context(), id, "/srv/app", store.PullRef{ID: "P7", Number: 7, URL: "https://github.com/acme/app/pull/7"}))
+		must(t, a.s.SetPull(t.Context(), id, folder, store.PullRef{ID: "P7", Number: 7, URL: "https://github.com/acme/app/pull/7"}))
 		if task := see(store.TaskStatusWaiting, true); !slices.Equal(task.Pulls, []string{"https://github.com/acme/app/pull/7"}) {
 			t.Errorf("its pull requests are %v", task.Pulls)
 		}
 
 		must(t, a.s.Accept(t.Context(), id, "", store.TriggerUser))
 		see(store.TaskStatusCommitting, false)
-		must(t, a.s.LandedIn(t.Context(), id, "/srv/app", store.LandedCommits{Base: "a1", Tip: "b2"}))
+		must(t, a.s.LandedIn(t.Context(), id, folder, store.LandedCommits{Base: "a1", Tip: "b2"}))
 		must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusDone))
 		if task := see(store.TaskStatusDone, false); len(task.Pulls) != 1 {
 			t.Errorf("its pull requests are %v", task.Pulls)
@@ -238,6 +240,58 @@ func TestSharedWork_LeavesTheRestHere(t *testing.T) {
 		if w := others.one(t); w.Tasks[0].Title != "Tell them" {
 			t.Errorf("the title is %q", w.Tasks[0].Title)
 		}
+	})
+}
+
+// A workspace is there for whoever can read all of its repositories. So all of them go along,
+// or none when nobody can be asked about one.
+func TestSharedWork_SaysWhoseItIs(t *testing.T) {
+	shows(t, func(t *testing.T, a *api, others *team) {
+		folder := func(origin string) string {
+			dir := testrepo.New(t, "a.txt", "A")
+			if origin != "" {
+				git(t, dir, "remote", "add", "origin", origin)
+			}
+			return dir
+		}
+		has := func(folders ...string) {
+			t.Helper()
+			list, err := json.Marshal(folders, jsonopt.Write)
+			must(t, err)
+			wantReply(t, a.do(http.MethodPut, "/api/workspaces/"+a.ws, `{"folders":`+string(list)+`}`), http.StatusOK, "")
+		}
+		says := func(when string, want ...string) coordinator.SharedWork {
+			t.Helper()
+			w := others.one(t)
+			if !slices.Equal(w.Repositories, want) {
+				t.Errorf("%s, others are told of %v, want %v", when, w.Repositories, want)
+			}
+			return w
+		}
+		app, again, secret := folder("git@github.com:acme/app.git"), folder("https://github.com/acme/app"), folder("https://example.com/acme/secret.git")
+		a.show(t, "true")
+		says("with a folder without a repository")
+		has(app, again, secret)
+		says("with three folders of two", "example.com/acme/secret", "github.com/acme/app")
+		id := a.makes(t, "keep it secret", store.TaskStatusWaiting)
+		must(t, a.s.UpdateTaskWorktrees(t.Context(), id, map[string]string{app: "/srv/app", secret: "/srv/secret"}, "task/1"))
+		if frames := others.got(); len(frames) == 0 || len(frames[len(frames)-1].Tasks) != 1 {
+			t.Errorf("with work in both, others are sent %+v", frames)
+		}
+
+		// Whoever can read the one that is left may not read the other.
+		has(app)
+		if w := says("without the second", "github.com/acme/app"); len(w.Tasks) != 0 {
+			t.Errorf("others see the work in a folder that is not in the workspace any more: %+v", w.Tasks)
+		}
+		has(app, folder(""))
+		says("with a folder that has no address")
+
+		has(app)
+		says("without it", "github.com/acme/app")
+		git(t, app, "remote", "set-url", "origin", "https://example.com/acme/secret")
+		time.Sleep(15 * time.Minute)
+		says("a while after the folder got another address", "example.com/acme/secret")
 	})
 }
 

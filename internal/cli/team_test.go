@@ -90,6 +90,7 @@ func (s *liveServer) changeWorkspace(t *testing.T, change string) {
 func TestCommand_PeopleWriteAboutATask(t *testing.T) {
 	ada, bo, organization := twoOfATeam(t)
 	s := boardOf(t, ada, organization)
+	boardOf(t, bo, organization) // which has the same repository
 	in := "/api/o/local/w/" + workspacetest.ID
 	resp, body := s.do(t, http.MethodPost, in+"/tasks", `{"prompt":"Read tabs"}`)
 	var task struct{ ID string }

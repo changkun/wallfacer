@@ -39,7 +39,7 @@ func acceptHarness(t *testing.T, p Principal) (string, *Registry) {
 // testRemote is the repository the instances of these tests serve.
 const testRemote = "github.com/o/r"
 
-var servesTestRemote = []WorkspaceRef{{Remote: testRemote}}
+var servesTestRemote = []WorkspaceRef{{Remote: testRemote, Readable: true}}
 
 // serving counts the connected instances that serve testRemote.
 func serving(reg *Registry) int { return len(reg.InstancesForRemote(testRemote)) }
@@ -123,7 +123,7 @@ func TestAcceptManifestUpdate(t *testing.T) {
 
 	// Workspace-set change: re-send the manifest with a new remote.
 	writeFrame(t, conn, NewManifest("inst_a", "v1",
-		[]WorkspaceRef{{Remote: "github.com/o/r2"}}, []string{"presence"}))
+		[]WorkspaceRef{{Remote: "github.com/o/r2", Readable: true}}, []string{"presence"}))
 
 	waittest.For(t, 2*time.Second, func() bool { return len(reg.InstancesForRemote("github.com/o/r2")) == 1 })
 	if n := serving(reg); n != 0 {
@@ -169,6 +169,6 @@ func TestAcceptIgnoresUnknownFrameType(t *testing.T) {
 	// An unknown frame type must not drop the connection: the frame after it is
 	// still read.
 	writeFrame(t, conn, map[string]any{"type": "totally-unknown-future-type"})
-	writeFrame(t, conn, NewManifest("inst_a", "v1", []WorkspaceRef{{Remote: "github.com/o/r2"}}, nil))
+	writeFrame(t, conn, NewManifest("inst_a", "v1", []WorkspaceRef{{Remote: "github.com/o/r2", Readable: true}}, nil))
 	waittest.For(t, 2*time.Second, func() bool { return len(reg.InstancesForRemote("github.com/o/r2")) == 1 })
 }

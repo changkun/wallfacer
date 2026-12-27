@@ -102,18 +102,19 @@ func (v *viewer) people(want string) {
 
 func (s *sharing) show(name string, tasks ...coordinator.SharedTask) {
 	s.t.Helper()
-	s.send(coordinator.SharedWork{Type: coordinator.FrameWork, Workspace: "one", Name: name, Shown: true, Tasks: tasks})
+	s.send(coordinator.SharedWork{Type: coordinator.FrameWork, Workspace: "one", Name: name, Shown: true, Repositories: []string{repo}, Tasks: tasks})
 }
 
 func TestBoard_ShowsWhatMembersWorkOn(t *testing.T) {
 	w := newWorld(t)
 	ada, bob, org := w.found(t)
+	w.join(t, ada, org).connect()
 	view := ada.watch(org)
-	view.people("ada bob")
+	view.people("ada* bob")
 
 	laptop := w.join(t, bob, org)
 	open := laptop.connect()
-	view.people("ada bob*")
+	view.people("ada* bob*")
 	since := time.Date(2026, 5, 4, 9, 0, 0, 0, time.UTC)
 	open.show("App", coordinator.SharedTask{ID: "a", Title: "Add a parser", Status: "waiting", NeedsPerson: true, Since: since, Pulls: []string{"https://github.com/acme/app/pull/7"}})
 	got := expect[TeamWorkspace](view, "workspace")
@@ -129,7 +130,7 @@ func TestBoard_ShowsWhatMembersWorkOn(t *testing.T) {
 	if first := expect[TeamWorkspace](late, "workspace"); first.ID != got.ID {
 		t.Errorf("got %+v", first)
 	}
-	late.people("ada bob*")
+	late.people("ada* bob*")
 
 	open.show("App")
 	if next := expect[TeamWorkspace](view, "workspace"); next.ID != got.ID || len(next.Tasks) != 0 {
@@ -144,7 +145,7 @@ func TestBoard_ShowsWhatMembersWorkOn(t *testing.T) {
 	expect[TeamWorkspace](view, "workspace")
 	_ = open.conn.CloseNow()
 	expect[TeamWorkspaceGone](view, "gone")
-	view.people("ada bob")
+	view.people("ada* bob")
 }
 
 // A computer can come back before the server has noticed that it was away. What the
@@ -152,10 +153,11 @@ func TestBoard_ShowsWhatMembersWorkOn(t *testing.T) {
 func TestBoard_AComputerThatComesBackCounts(t *testing.T) {
 	w := newWorld(t)
 	ada, bob, org := w.found(t)
+	w.join(t, ada, org).connect()
 	laptop := w.join(t, bob, org)
 	old := laptop.connect()
 	view := ada.watch(org)
-	view.people("ada bob*")
+	view.people("ada* bob*")
 	old.show("Before")
 	expect[TeamWorkspace](view, "workspace")
 
@@ -175,11 +177,11 @@ func TestTeamBoard_ALateGoodbyeIsNoMatter(t *testing.T) {
 	old, now := b.join(laptop), b.join(laptop)
 	now.Show(coordinator.SharedWork{Workspace: "one", Name: "App", Shown: true})
 	old.leave()
-	if work, connected := b.in("acme"); len(work) != 1 || !connected["bob"] {
+	if work, connected := b.in("acme", "bob"); len(work) != 1 || !connected["bob"] {
 		t.Errorf("there is %v by %v", work, connected)
 	}
 	now.leave()
-	if work, connected := b.in("acme"); len(work)+len(connected) != 0 {
+	if work, connected := b.in("acme", "bob"); len(work)+len(connected) != 0 {
 		t.Errorf("there is still %v by %v", work, connected)
 	}
 }
@@ -188,9 +190,10 @@ func TestTeamBoard_ALateGoodbyeIsNoMatter(t *testing.T) {
 func TestBoard_ShowsNothingThatCannotBeShown(t *testing.T) {
 	w := newWorld(t)
 	ada, bob, org := w.found(t)
+	w.join(t, ada, org).connect()
 	open := w.join(t, bob, org).connect()
 	view := ada.watch(org)
-	view.people("ada bob*")
+	view.people("ada* bob*")
 	long := strings.Repeat("ä", 500)
 	tasks := []coordinator.SharedTask{
 		{ID: "a", Title: long, Status: "waiting", Pulls: []string{"javascript:alert(1)", "https://example.com/1", "http://example.com/2"}},

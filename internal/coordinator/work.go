@@ -12,11 +12,15 @@ import (
 // SharedWork is what an instance shows of one workspace to the organization that it
 // belongs to. Each replaces the one before.
 type SharedWork struct {
-	Type      string       `json:"type"`      // always FrameWork
-	Workspace string       `json:"workspace"` // its ID, the same for as long as it exists
-	Name      string       `json:"name"`
-	Shown     bool         `json:"shown"` // false takes it off the board
-	Tasks     []SharedTask `json:"tasks"`
+	Type      string `json:"type"`      // always FrameWork
+	Workspace string `json:"workspace"` // its ID, the same for as long as it exists
+	Name      string `json:"name"`
+	Shown     bool   `json:"shown"` // false takes it off the board
+	// Repositories are those of all its folders, in the form of NormalizeRemoteURL. Others see
+	// the workspace when they can read every one of them, so there are none when one of
+	// them cannot be named.
+	Repositories []string     `json:"repositories"`
+	Tasks        []SharedTask `json:"tasks"`
 }
 
 // SharedTask is all that others see of a task. The prompt, the results, the folders and
@@ -70,6 +74,7 @@ const (
 	MostSharedTasks = 300
 	longestTitle    = 200 // letters
 	mostPulls       = 20
+	mostRepos       = 100
 	mostRemarks     = 20
 	allRemarks      = 200 << 10 // bytes of all remarks of a workspace
 
@@ -83,6 +88,9 @@ var sharedStatuses = []string{"backlog", "in_progress", "waiting", "committing",
 // script.
 func (w SharedWork) Cleaned() SharedWork {
 	w.Name = cutTitle(w.Name)
+	if len(w.Repositories) > mostRepos || slices.Contains(w.Repositories, "") {
+		w.Repositories = nil // without some of them, too many people would see it
+	}
 	tasks, room := make([]SharedTask, 0, min(len(w.Tasks), MostSharedTasks)), allRemarks
 	for _, t := range w.Tasks {
 		if len(tasks) == MostSharedTasks {

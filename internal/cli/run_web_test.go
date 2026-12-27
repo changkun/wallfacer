@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"strings"
@@ -26,6 +25,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/signin/signintest"
 	"latere.ai/x/wallfacer/internal/speccomment"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/workspace"
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
@@ -299,16 +299,13 @@ func (s *liveServer) waitForCoordination(t *testing.T, want coordination) {
 	})
 }
 
-// specRepo returns a repository with the given origin and one spec in
-// specs/local.
+// specRepo returns a repository with the given origin, which can be read there, and one spec
+// in specs/local.
 func specRepo(t *testing.T, origin, specName string) string {
 	t.Helper()
 	repo := t.TempDir()
-	for _, args := range [][]string{{"init", "-q"}, {"remote", "add", "origin", origin}} {
-		if out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", repo}, args...)...).CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v: %s", args, err, out)
-		}
-	}
+	testrepo.Init(t, repo)
+	testrepo.AtHost(t, repo, origin, true)
 	writeSpecFile(t, filepath.Join(repo, "specs", "local", specName), warnedSpec("A")+"\nA line to talk about.\n")
 	return repo
 }
@@ -360,9 +357,7 @@ func TestCommand_SpecCommentOverAServerOfTheirOwn(t *testing.T) {
 	s.waitForCoordination(t, connected)
 	events := s.commentStream(t, in)
 	const comment = `{"op":"create","spec":"specs/local/a.md","body":"why?","start_line":1,"end_line":1}`
-	if resp, body := s.do(t, http.MethodPost, in+"/spec-comments", comment); resp.StatusCode != http.StatusAccepted {
-		t.Fatalf("post a comment: %d %s", resp.StatusCode, body)
-	}
+	s.comment(t, in, comment)
 	if ev := nextEvent(t, events, speccomment.OpCreate); ev.Thread == nil || ev.Thread.AuthorSub != me.ID {
 		t.Errorf("event = %+v, want a thread of %s", ev, me.ID)
 	}
@@ -409,9 +404,7 @@ func TestCommand_SpecCommentRoundTrip(t *testing.T) {
 	events := s.commentStream(t, in)
 
 	const comment = `{"op":"create","spec":"specs/local/a.md","body":"why?","start_line":1,"end_line":1}`
-	if resp, body := s.do(t, http.MethodPost, in+"/spec-comments", comment); resp.StatusCode != http.StatusAccepted {
-		t.Fatalf("post a comment: %d %s", resp.StatusCode, body)
-	}
+	s.comment(t, in, comment)
 	if ev := nextEvent(t, events, speccomment.OpCreate); ev.Repo != "github.com/acme/app" || ev.Thread == nil || ev.Thread.AuthorSub != "u-1" {
 		t.Errorf("event = %+v, want the new thread of u-1", ev)
 	}
@@ -445,7 +438,8 @@ func TestCommand_SpecCommentRoundTrip(t *testing.T) {
 		t.Fatalf("opt out: %d %s", resp.StatusCode, body)
 	}
 	waittest.For(t, 20*time.Second, func() bool {
-		resp, _ := s.do(t, http.MethodPost, in+"/spec-comments", resolve)
+		// Not about the thread, which the board forgets.
+		resp, _ := s.do(t, http.MethodPost, in+"/spec-comments", comment)
 		return resp.StatusCode == http.StatusServiceUnavailable
 	})
 	s.waitForCoordination(t, coordination{State: "opted-out", SignedIn: true})
@@ -480,6 +474,18 @@ func TestCommand_SpecCommentInAWorkspaceOpenedLater(t *testing.T) {
 	s.commentComesBack(t, first, elsewhere, "specs/local/a.md", "github.com/acme/app")
 }
 
+// comment sends a comment, as soon as the board has asked the host of the repository.
+func (s *liveServer) comment(t *testing.T, in, comment string) {
+	t.Helper()
+	waittest.For(t, 20*time.Second, func() bool {
+		resp, body := s.do(t, http.MethodPost, in+"/spec-comments", comment)
+		if resp.StatusCode != http.StatusAccepted && resp.StatusCode != http.StatusServiceUnavailable {
+			t.Fatalf("post a comment: %d %s", resp.StatusCode, body)
+		}
+		return resp.StatusCode == http.StatusAccepted
+	})
+}
+
 // commentComesBack comments on the spec until the comment is on the live stream.
 // The coordinator drops those from before it knows the repository.
 func (s *liveServer) commentComesBack(t *testing.T, in string, events <-chan speccomment.Event, spec, repo string) {
@@ -487,9 +493,7 @@ func (s *liveServer) commentComesBack(t *testing.T, in string, events <-chan spe
 	comment := `{"op":"create","spec":"` + spec + `","body":"why?","start_line":1,"end_line":1}`
 	var got speccomment.Event
 	waittest.For(t, 20*time.Second, func() bool {
-		if resp, body := s.do(t, http.MethodPost, in+"/spec-comments", comment); resp.StatusCode != http.StatusAccepted {
-			t.Fatalf("comment on %s: %d %s", spec, resp.StatusCode, body)
-		}
+		s.comment(t, in, comment)
 		for {
 			select {
 			case got = <-events:

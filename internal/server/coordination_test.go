@@ -24,25 +24,36 @@ const repo = "example.com/acme/app"
 
 // sharing is a computer that is connected to share the comments of repo.
 type sharing struct {
-	t    *testing.T
-	conn *websocket.Conn
+	t     *testing.T
+	token string
+	conn  *websocket.Conn
 }
 
-// connect opens the connection of a computer, and reads the comments that are
-// there.
+// connect opens the connection of a computer whose person can read repo, and reads the
+// comments that are there.
 func (e *edge) connect() *sharing {
 	e.t.Helper()
 	conn, resp, err := e.dial()
 	if err != nil {
 		e.t.Fatalf("the computer cannot connect: %v (%v)", err, resp)
 	}
-	s := &sharing{e.t, conn}
+	s := &sharing{e.t, e.token, conn}
 	e.t.Cleanup(func() { _ = conn.CloseNow() })
-	s.send(coordinator.NewManifest("inst-"+e.token, "v1", []coordinator.WorkspaceRef{{Remote: repo}}, []string{"comments"}))
+	s.canRead(repo)
 	if ev := s.next(); ev.Op != speccomment.OpSync {
 		e.t.Fatalf("the first event is %+v", ev)
 	}
 	return s
+}
+
+// canRead says what the person of the computer can read from now on.
+func (s *sharing) canRead(repositories ...string) {
+	s.t.Helper()
+	var refs []coordinator.WorkspaceRef
+	for _, r := range repositories {
+		refs = append(refs, coordinator.WorkspaceRef{Remote: r, Readable: true})
+	}
+	s.send(coordinator.NewManifest("inst-"+s.token, "v1", refs, []string{"comments"}))
 }
 
 func (e *edge) dial() (*websocket.Conn, *http.Response, error) {

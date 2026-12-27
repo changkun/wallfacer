@@ -37,7 +37,7 @@ func New(core *handler.Handler, book *calendar.Book) *Edge {
 	return e
 }
 
-// SignIn, FolderWindow and HasCommentServer make Edge a handler.Host.
+// SignIn, FolderWindow, HasCommentServer and CannotRead make Edge a handler.Host.
 var _ handler.Host = (*Edge)(nil)
 
 // SignIn says how the person signs in.
@@ -55,3 +55,6 @@ func (e *Edge) FolderWindow(r *http.Request) bool { return folderWindow(r) != ni
 
 // HasCommentServer reports whether there is a comment server.
 func (e *Edge) HasCommentServer() bool { return e.sharing.HasServer() }
+
+// CannotRead reports whether the host of a repository did not let the person read it.
+func (e *Edge) CannotRead(repo string) bool { return e.sharing.reads.refused(repo) }

@@ -17,6 +17,8 @@ export const useCommentStore = defineStore('specComments', () => {
 
   const threads = ref<SpecCommentThread[]>([]);
   const named = ref<Record<string, SpecCommentPerson>>({});
+  /** The repositories here whose comments do not come, because the person cannot read them at their host. */
+  const unreadable = ref<string[]>([]);
   const status = ref<CoordinationStatus | null>(null);
 
   /** The server that this computer is connected to, and as whom. Nobody needs a sign-in then. */
@@ -48,6 +50,7 @@ export const useCommentStore = defineStore('specComments', () => {
       const list = await api<SpecCommentList>('GET', inWorkspace('/spec-comments'));
       threads.value = list.threads ?? [];
       named.value = list.people ?? {};
+      unreadable.value = list.unreadable ?? [];
       failed.value = '';
     } catch (e) {
       failed.value = `The comments could not be loaded. ${reason(e)}`;
@@ -78,7 +81,7 @@ export const useCommentStore = defineStore('specComments', () => {
 
   const send = (body: Record<string, unknown>) => api('POST', inWorkspace('/spec-comments'), body);
   return {
-    threads, status, joined, signedOut, noServer, available, on, trouble, authorOf, load, loadStatus, turnOn,
+    threads, unreadable, status, joined, signedOut, noServer, available, on, trouble, authorOf, load, loadStatus, turnOn,
     create: (path: string, body: string, from: number, to: number) => send({ op: 'create', spec: path, body, start_line: from, end_line: to }),
     reply: (t: SpecCommentThread, body: string) => send({ op: 'reply', spec: t.spec_path, thread_id: t.id, body }),
     file: (t: SpecCommentThread, op: 'resolve' | 'reopen' | 'outdated') => send({ op, spec: t.spec_path, thread_id: t.id }),

@@ -63,6 +63,7 @@ func (h *Handler) showWork(ctx context.Context) {
 	tick := time.NewTicker(constants.NeedsInterval)
 	defer tick.Stop()
 	var shown shownWork // nil while there is no connection
+	origins := origins{}
 	for {
 		select {
 		case <-ctx.Done():
@@ -75,7 +76,7 @@ func (h *Handler) showWork(ctx context.Context) {
 		if shown == nil {
 			continue
 		}
-		if err := h.show(ctx, shown); err != nil {
+		if err := h.show(ctx, shown, origins); err != nil {
 			logger.Handler.Debug("what others see of the work here is not up to date before the next connection", "error", err)
 			shown = nil
 		}
@@ -91,7 +92,7 @@ func (h *Handler) showWork(ctx context.Context) {
 type shownWork map[string]string
 
 // show sends what is different from what was shown.
-func (h *Handler) show(ctx context.Context, shown shownWork) error {
+func (h *Handler) show(ctx context.Context, shown shownWork, origins origins) error {
 	organization := h.organization()
 	if organization == "" {
 		return nil
@@ -106,7 +107,7 @@ func (h *Handler) show(ctx context.Context, shown shownWork) error {
 			continue
 		}
 		var work coordinator.SharedWork
-		err := h.AtWorkspace(ws.ID, func(b *Board) error { work = b.sharedWork(ctx, time.Now()); return nil })
+		err := h.AtWorkspace(ws.ID, func(b *Board) error { work = b.sharedWork(ctx, time.Now(), origins); return nil })
 		if err == nil && !work.Shown {
 			continue // it was taken back or deleted since the list was read
 		}
@@ -141,6 +142,37 @@ func (h *Handler) show(ctx context.Context, shown shownWork) error {
 	return nil
 }
 
+// origins remembers by folder which repository it is checked out from, because git is asked
+// for that and the work of an agent is looked at every second.
+type origins map[string]origin
+
+type origin struct {
+	repository string
+	asked      time.Time
+}
+
+// originCounts is how long an answer does. A folder seldom gets another remote.
+const originCounts = 10 * time.Minute
+
+// of returns the repositories of all folders, or none when one of them has no address at a
+// host: nobody can be asked then who may read it.
+func (o origins) of(folders []string, now time.Time) []string {
+	repositories := []string{}
+	for _, folder := range folders {
+		known, ok := o[folder]
+		if !ok || now.Sub(known.asked) >= originCounts {
+			known = origin{coordinator.RepoKey(folder), now}
+			o[folder] = known
+		}
+		if known.repository == "" {
+			return []string{}
+		}
+		repositories = append(repositories, known.repository)
+	}
+	slices.Sort(repositories)
+	return slices.Compact(repositories)
+}
+
 // isShown reports whether others see the workspace.
 func (b *Board) isShown() bool {
 	to := b.record().ShownTo
@@ -149,10 +181,15 @@ func (b *Board) isShown() bool {
 
 // sharedWork is what others see of the workspace. Nothing of a task goes along that is
 // not named in [coordinator.SharedTask]. Shown is false when others do not see it any more.
-func (b *Board) sharedWork(ctx context.Context, now time.Time) coordinator.SharedWork {
+func (b *Board) sharedWork(ctx context.Context, now time.Time, origins origins) coordinator.SharedWork {
 	work := coordinator.SharedWork{Type: coordinator.FrameWork, Workspace: b.id, Name: b.record().Label()}
-	for _, t := range b.store.TasksForPrincipal(ctx, nil, true) {
-		if concernsOthers(&t, now) {
+	tasks := b.store.TasksForPrincipal(ctx, nil, true)
+	// Asked after the tasks, so that none is among them that works in a folder which came
+	// later, and which fewer people can read.
+	folders := b.Folders()
+	work.Repositories = origins.of(folders, now)
+	for _, t := range tasks {
+		if concernsOthers(&t, now) && worksOnlyIn(&t, folders) {
 			why, after := b.whyItNeedsPerson(&t)
 			work.Tasks = append(work.Tasks, coordinator.SharedTask{
 				// Not the label, which can be the beginning of the prompt.
@@ -180,6 +217,19 @@ func concernsOthers(t *store.Task, now time.Time) bool {
 		return now.Sub(lastLanding(t)) < landedIsNews
 	}
 	return !t.Archived
+}
+
+// worksOnlyIn reports whether a task has changed nothing outside of these folders. Whoever
+// can read the folders that a workspace has now may not read one that it had before.
+func worksOnlyIn(t *store.Task, folders []string) bool {
+	for _, of := range []map[string]string{t.WorktreePaths, t.CommitHashes} {
+		for folder := range of {
+			if !slices.Contains(folders, folder) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func rankForOthers(t coordinator.SharedTask) int {

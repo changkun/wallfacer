@@ -66,10 +66,15 @@ func joinInst(reg *Registry, id, sub, org string) *captureSender {
 	sender := &captureSender{}
 	reg.Join(Instance{
 		Principal: Principal{Sub: sub, OrgID: org},
-		Manifest:  NewManifest(id, "dev", []WorkspaceRef{{Remote: testRepo}}, []string{"comments"}),
+		Manifest:  NewManifest(id, "dev", []WorkspaceRef{{Remote: testRepo, Readable: true}}, []string{"comments"}),
 		Conn:      sender,
 	})
 	return sender
+}
+
+// reader is an instance of somebody who can read testRepo.
+func reader(p Principal) Instance {
+	return Instance{Principal: p, Manifest: servingManifest(testRepo)}
 }
 
 func createEvent(specPath, body string, forgedAuthor string) speccomment.Event {
@@ -94,7 +99,7 @@ func TestCommentCreateStampsPrincipalAndFansOut(t *testing.T) {
 	other := joinInst(reg, "inst_c", "u_carol", "org_2") // different tenant, same repo
 
 	p := Principal{Sub: "u_alice", OrgID: "org_1"}
-	if err := svc.Apply(context.Background(), p, createEvent("specs/x.md", "first!", "u_attacker")); err != nil {
+	if err := svc.Apply(context.Background(), reader(p), createEvent("specs/x.md", "first!", "u_attacker")); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 
@@ -136,7 +141,7 @@ func TestCommentReplyAndResolve(t *testing.T) {
 	author := joinInst(reg, "inst_a", "u_alice", "org_1")
 	p := Principal{Sub: "u_alice", OrgID: "org_1"}
 
-	if err := svc.Apply(context.Background(), p, createEvent("specs/x.md", "root", "")); err != nil {
+	if err := svc.Apply(context.Background(), reader(p), createEvent("specs/x.md", "root", "")); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	threadID := author.opsFor(speccomment.OpCreate)[0].Thread.ID
@@ -144,7 +149,7 @@ func TestCommentReplyAndResolve(t *testing.T) {
 	// Reply.
 	reply := speccomment.Event{Op: speccomment.OpReply, Repo: testRepo,
 		Comment: &speccomment.Comment{ThreadID: threadID, Body: "a reply"}}
-	if err := svc.Apply(context.Background(), p, reply); err != nil {
+	if err := svc.Apply(context.Background(), reader(p), reply); err != nil {
 		t.Fatalf("reply: %v", err)
 	}
 	replyEv := author.opsFor(speccomment.OpReply)
@@ -154,7 +159,7 @@ func TestCommentReplyAndResolve(t *testing.T) {
 
 	// Resolve then reopen.
 	resolve := speccomment.Event{Op: speccomment.OpResolve, Repo: testRepo, Thread: &speccomment.Thread{ID: threadID}}
-	if err := svc.Apply(context.Background(), p, resolve); err != nil {
+	if err := svc.Apply(context.Background(), reader(p), resolve); err != nil {
 		t.Fatalf("resolve: %v", err)
 	}
 	rEv := author.opsFor(speccomment.OpResolve)
@@ -166,7 +171,7 @@ func TestCommentReplyAndResolve(t *testing.T) {
 	}
 
 	reopen := speccomment.Event{Op: speccomment.OpReopen, Repo: testRepo, Thread: &speccomment.Thread{ID: threadID}}
-	if err := svc.Apply(context.Background(), p, reopen); err != nil {
+	if err := svc.Apply(context.Background(), reader(p), reopen); err != nil {
 		t.Fatalf("reopen: %v", err)
 	}
 	reEv := author.opsFor(speccomment.OpReopen)
@@ -185,13 +190,13 @@ func TestCommentMarkOutdated(t *testing.T) {
 	author := joinInst(reg, "inst_a", "u_alice", "org_1")
 	p := Principal{Sub: "u_alice", OrgID: "org_1"}
 
-	if err := svc.Apply(context.Background(), p, createEvent("specs/x.md", "root", "")); err != nil {
+	if err := svc.Apply(context.Background(), reader(p), createEvent("specs/x.md", "root", "")); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	threadID := author.opsFor(speccomment.OpCreate)[0].Thread.ID
 
 	outdated := speccomment.Event{Op: speccomment.OpOutdated, Repo: testRepo, Thread: &speccomment.Thread{ID: threadID}}
-	if err := svc.Apply(context.Background(), p, outdated); err != nil {
+	if err := svc.Apply(context.Background(), reader(p), outdated); err != nil {
 		t.Fatalf("outdated: %v", err)
 	}
 	oEv := author.opsFor(speccomment.OpOutdated)
@@ -201,7 +206,7 @@ func TestCommentMarkOutdated(t *testing.T) {
 
 	// A member of another tenant must not be able to outdate the thread.
 	mallory := Principal{Sub: "u_mallory", OrgID: "org_2"}
-	if err := svc.Apply(context.Background(), mallory, outdated); err == nil {
+	if err := svc.Apply(context.Background(), reader(mallory), outdated); err == nil {
 		t.Fatal("expected cross-tenant outdate to be refused")
 	}
 }
@@ -217,7 +222,7 @@ func TestCommentResolveDoesNotFanOutOnStoreFailure(t *testing.T) {
 	author := joinInst(reg, "inst_a", "u_alice", "org_1")
 	p := Principal{Sub: "u_alice", OrgID: "org_1"}
 
-	if err := svc.Apply(context.Background(), p, createEvent("specs/x.md", "root", "")); err != nil {
+	if err := svc.Apply(context.Background(), reader(p), createEvent("specs/x.md", "root", "")); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	threadID := author.opsFor(speccomment.OpCreate)[0].Thread.ID
@@ -225,7 +230,7 @@ func TestCommentResolveDoesNotFanOutOnStoreFailure(t *testing.T) {
 	// Arm the store to fail the resolve's PutThread.
 	store.fail = true
 	resolve := speccomment.Event{Op: speccomment.OpResolve, Repo: testRepo, Thread: &speccomment.Thread{ID: threadID}}
-	if err := svc.Apply(context.Background(), p, resolve); err == nil {
+	if err := svc.Apply(context.Background(), reader(p), resolve); err == nil {
 		t.Fatal("expected resolve to fail when the store write fails")
 	}
 
@@ -240,7 +245,7 @@ func TestCommentCrossTenantCannotResolve(t *testing.T) {
 	svc := NewCommentService(store, reg)
 	joinInst(reg, "inst_a", "u_alice", "org_1")
 	alice := Principal{Sub: "u_alice", OrgID: "org_1"}
-	if err := svc.Apply(context.Background(), alice, createEvent("specs/x.md", "root", "")); err != nil {
+	if err := svc.Apply(context.Background(), reader(alice), createEvent("specs/x.md", "root", "")); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	threads, _ := store.ThreadsForRepo(context.Background(), "org_1", testRepo)
@@ -250,7 +255,7 @@ func TestCommentCrossTenantCannotResolve(t *testing.T) {
 	// resolve fails as "unknown thread" — cross-tenant access is impossible.
 	mallory := Principal{Sub: "u_mallory", OrgID: "org_evil"}
 	resolve := speccomment.Event{Op: speccomment.OpResolve, Repo: testRepo, Thread: &speccomment.Thread{ID: threadID}}
-	if err := svc.Apply(context.Background(), mallory, resolve); err == nil {
+	if err := svc.Apply(context.Background(), reader(mallory), resolve); err == nil {
 		t.Fatal("cross-tenant resolve must be rejected")
 	}
 	// The thread is untouched.
@@ -271,7 +276,7 @@ func TestCommentPersonalScope(t *testing.T) {
 	// Alice, personal (no org), on her own instance serving the repo.
 	alice := joinInst(reg, "inst_alice", "u_alice", "") // empty org = personal
 	p := Principal{Sub: "u_alice", OrgID: ""}
-	if err := svc.Apply(context.Background(), p, createEvent("specs/x.md", "personal note", "")); err != nil {
+	if err := svc.Apply(context.Background(), reader(p), createEvent("specs/x.md", "personal note", "")); err != nil {
 		t.Fatalf("personal create rejected: %v", err)
 	}
 	// It fans back to Alice's own instance (this is what GET reads from).
@@ -288,7 +293,7 @@ func TestCommentPersonalScope(t *testing.T) {
 	bob := &captureSender{}
 	svc.SyncTo(context.Background(), Instance{
 		Principal: Principal{Sub: "u_bob", OrgID: ""},
-		Manifest:  NewManifest("inst_bob", "dev", []WorkspaceRef{{Remote: testRepo}}, nil),
+		Manifest:  NewManifest("inst_bob", "dev", []WorkspaceRef{{Remote: testRepo, Readable: true}}, nil),
 		Conn:      bob,
 	})
 	sync := bob.opsFor(speccomment.OpSync)
@@ -305,7 +310,7 @@ func TestCommentSyncOnJoin(t *testing.T) {
 	// Seed a thread via an existing author instance.
 	joinInst(reg, "inst_a", "u_alice", "org_1")
 	alice := Principal{Sub: "u_alice", OrgID: "org_1"}
-	if err := svc.Apply(context.Background(), alice, createEvent("specs/x.md", "root", "")); err != nil {
+	if err := svc.Apply(context.Background(), reader(alice), createEvent("specs/x.md", "root", "")); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 
@@ -313,7 +318,7 @@ func TestCommentSyncOnJoin(t *testing.T) {
 	newcomer := &captureSender{}
 	inst := Instance{
 		Principal: Principal{Sub: "u_alice", OrgID: "org_1"},
-		Manifest:  NewManifest("inst_new", "dev", []WorkspaceRef{{Remote: testRepo}}, []string{"comments"}),
+		Manifest:  NewManifest("inst_new", "dev", []WorkspaceRef{{Remote: testRepo, Readable: true}}, []string{"comments"}),
 		Conn:      newcomer,
 	}
 	svc.SyncTo(context.Background(), inst)
@@ -330,7 +335,7 @@ func TestCommentSyncOnJoin(t *testing.T) {
 	otherOrg := &captureSender{}
 	svc.SyncTo(context.Background(), Instance{
 		Principal: Principal{Sub: "u_carol", OrgID: "org_2"},
-		Manifest:  NewManifest("inst_c", "dev", []WorkspaceRef{{Remote: testRepo}}, nil),
+		Manifest:  NewManifest("inst_c", "dev", []WorkspaceRef{{Remote: testRepo, Readable: true}}, nil),
 		Conn:      otherOrg,
 	})
 	s2 := otherOrg.opsFor(speccomment.OpSync)

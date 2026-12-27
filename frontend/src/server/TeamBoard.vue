@@ -83,10 +83,10 @@ const away = computed(() => {
 <template>
   <LoadState :of="team" failed="The board could not be loaded.">
     <div v-if="!workspaces.length" class="team-none">
-      <p>{{ people.some((p) => p.connected) ? 'Nobody shows a workspace here yet.' : 'No computer of a member is connected.' }}</p>
+      <p>{{ people.some((p) => p.connected) ? 'There is no workspace here that you can see.' : 'No computer of a member is connected.' }}</p>
       <p class="team-none__how">
-        The board shows live what the members work on. To add to it, connect your computer with <code>{{ command }}</code>,
-        then switch on “Show it to {{ organization }}” in the settings of a workspace.
+        The board shows live what the members work on, to those who can read the code. Connect your computer with <code>{{ command }}</code>:
+        you see the workspaces whose repositories you have in yours. To add one, switch on “Show it to {{ organization }}” in its settings.
       </p>
     </div>
     <div v-else class="team">

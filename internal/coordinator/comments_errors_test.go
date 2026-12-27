@@ -99,7 +99,7 @@ func TestCoordinator_ApplyRefusesMalformedOps(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, store := NewRegistry(), &scriptedStore{}
 			sent := joinInst(reg, "inst_a", "u_1", "org_1")
-			err := NewCommentService(store, reg).Apply(t.Context(), tt.p, tt.ev)
+			err := NewCommentService(store, reg).Apply(t.Context(), reader(tt.p), tt.ev)
 			if !errors.Is(err, errInvalid) || !strings.Contains(err.Error(), tt.want) {
 				t.Errorf("error = %v, want an invalid op naming %q", err, tt.want)
 			}
@@ -130,7 +130,7 @@ func TestCoordinator_ApplyReportsStoreFailures(t *testing.T) {
 			t.Run(name+", "+failure, func(t *testing.T) {
 				reg := NewRegistry()
 				sent := joinInst(reg, "inst_a", "u_1", "org_1")
-				err := NewCommentService(store, reg).Apply(t.Context(), member, ev)
+				err := NewCommentService(store, reg).Apply(t.Context(), reader(member), ev)
 				if !errors.Is(err, errStore) || errors.Is(err, errInvalid) {
 					t.Errorf("error = %v, want the store's own", err)
 				}
@@ -149,12 +149,12 @@ func TestCoordinator_FanOutPassesABrokenInstance(t *testing.T) {
 	broken := &refusingSender{}
 	reg.Join(Instance{
 		Principal: member,
-		Manifest:  NewManifest("inst_broken", "dev", []WorkspaceRef{{Remote: testRepo}}, nil),
+		Manifest:  NewManifest("inst_broken", "dev", []WorkspaceRef{{Remote: testRepo, Readable: true}}, nil),
 		Conn:      broken,
 	})
 	healthy := joinInst(reg, "inst_ok", "u_2", "org_1")
 
-	if err := NewCommentService(NewMemCommentStore(), reg).Apply(t.Context(), member, createEvent("specs/x.md", "hi", "")); err != nil {
+	if err := NewCommentService(NewMemCommentStore(), reg).Apply(t.Context(), reader(member), createEvent("specs/x.md", "hi", "")); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	if got := len(healthy.opsFor(speccomment.OpCreate)); got != 1 {
@@ -173,7 +173,7 @@ func TestCoordinator_SyncSkipsWhatFails(t *testing.T) {
 	svc := NewCommentService(&scriptedStore{repos: map[string][]speccomment.Thread{"r1": nil, "r3": threads}}, NewRegistry())
 	served := Instance{
 		Principal: member,
-		Manifest:  NewManifest("inst_a", "dev", []WorkspaceRef{{Remote: "r1"}, {Remote: "r2"}, {Remote: ""}, {Remote: "r3"}}, nil),
+		Manifest:  NewManifest("inst_a", "dev", []WorkspaceRef{{Remote: "r1", Readable: true}, {Remote: "r2", Readable: true}, {Remote: "", Readable: true}, {Remote: "r3", Readable: true}}, nil),
 	}
 	sent := &captureSender{}
 	served.Conn = sent

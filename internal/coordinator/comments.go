@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/speccomment"
@@ -39,32 +40,35 @@ func NewCommentService(store CommentStore, reg *Registry) *CommentService {
 // errInvalid is returned for malformed ops (missing repo, body, or target).
 var errInvalid = errors.New("invalid comment op")
 
-// Apply validates, persists, and fans out one op from a connection. The
+// Apply validates, persists, and fans out one op from an instance. Its
 // principal is the validated JWT identity; org and author are taken from it, so
 // a client cannot forge attribution or reach another tenant. Apply returns an
-// error for a malformed op or a permission denial; the caller relays it back to
-// the originating browser.
-func (s *CommentService) Apply(ctx context.Context, p Principal, ev speccomment.Event) error {
-	if ev.Repo == "" || p.Sub == "" {
+// error for a malformed op, or one about a repository that the person cannot read.
+func (s *CommentService) Apply(ctx context.Context, from Instance, ev speccomment.Event) error {
+	if ev.Repo == "" || from.Principal.Sub == "" {
 		return fmt.Errorf("%w: missing repo or principal", errInvalid)
 	}
 	switch ev.Op {
 	case speccomment.OpCreate:
-		return s.create(ctx, p, ev)
+		return s.create(ctx, from, ev)
 	case speccomment.OpReply:
-		return s.reply(ctx, p, ev)
+		return s.reply(ctx, from, ev)
 	case speccomment.OpResolve:
-		return s.setResolved(ctx, p, ev, true)
+		return s.setResolved(ctx, from, ev, true)
 	case speccomment.OpReopen:
-		return s.setResolved(ctx, p, ev, false)
+		return s.setResolved(ctx, from, ev, false)
 	case speccomment.OpOutdated:
-		return s.setOutdated(ctx, p, ev)
+		return s.setOutdated(ctx, from, ev)
 	default:
 		return fmt.Errorf("%w: unsupported op %q", errInvalid, ev.Op)
 	}
 }
 
-func (s *CommentService) create(ctx context.Context, p Principal, ev speccomment.Event) error {
+func (s *CommentService) create(ctx context.Context, from Instance, ev speccomment.Event) error {
+	if !slices.Contains(from.Manifest.Readable(), ev.Repo) {
+		return fmt.Errorf("%w: the person cannot read %s", errInvalid, ev.Repo)
+	}
+	p := from.Principal
 	if ev.Thread == nil || ev.Thread.SpecPath == "" {
 		return fmt.Errorf("%w: create needs a thread with a spec_path", errInvalid)
 	}
@@ -98,24 +102,25 @@ func (s *CommentService) create(ctx context.Context, p Principal, ev speccomment
 }
 
 // thread returns the thread an op names. It is also the permission check: a
-// member of the tenant that owns the thread may reply to it, settle it and
-// reopen it, and to anyone else the thread does not exist.
-func (s *CommentService) thread(ctx context.Context, p Principal, id string) (speccomment.Thread, error) {
-	t, ok, err := s.store.GetThread(ctx, tenantKey(p), id)
+// member of the tenant that owns the thread, who can read its repository, may reply
+// to it, settle it and reopen it, and to anyone else the thread does not exist.
+func (s *CommentService) thread(ctx context.Context, from Instance, id string) (speccomment.Thread, error) {
+	t, ok, err := s.store.GetThread(ctx, tenantKey(from.Principal), id)
 	if err != nil {
 		return speccomment.Thread{}, err
 	}
-	if !ok {
+	if !ok || !slices.Contains(from.Manifest.Readable(), t.WorkspaceID) {
 		return speccomment.Thread{}, fmt.Errorf("%w: unknown thread", errInvalid)
 	}
 	return t, nil
 }
 
-func (s *CommentService) reply(ctx context.Context, p Principal, ev speccomment.Event) error {
+func (s *CommentService) reply(ctx context.Context, from Instance, ev speccomment.Event) error {
+	p := from.Principal
 	if ev.Comment == nil || ev.Comment.ThreadID == "" || ev.Comment.Body == "" {
 		return fmt.Errorf("%w: reply needs a thread_id and body", errInvalid)
 	}
-	t, err := s.thread(ctx, p, ev.Comment.ThreadID)
+	t, err := s.thread(ctx, from, ev.Comment.ThreadID)
 	if err != nil {
 		return err
 	}
@@ -135,11 +140,12 @@ func (s *CommentService) reply(ctx context.Context, p Principal, ev speccomment.
 	return nil
 }
 
-func (s *CommentService) setResolved(ctx context.Context, p Principal, ev speccomment.Event, resolved bool) error {
+func (s *CommentService) setResolved(ctx context.Context, from Instance, ev speccomment.Event, resolved bool) error {
+	p := from.Principal
 	if ev.Thread == nil || ev.Thread.ID == "" {
 		return fmt.Errorf("%w: resolve/reopen needs a thread id", errInvalid)
 	}
-	t, err := s.thread(ctx, p, ev.Thread.ID)
+	t, err := s.thread(ctx, from, ev.Thread.ID)
 	if err != nil {
 		return err
 	}
@@ -173,11 +179,12 @@ func (s *CommentService) setResolved(ctx context.Context, p Principal, ev specco
 // StatusOutdated thread to a non-orphaned, non-inline result — but it is
 // retained, not hard-deleted. Reachable from the triage list. Gated by the same
 // tenant boundary as resolve.
-func (s *CommentService) setOutdated(ctx context.Context, p Principal, ev speccomment.Event) error {
+func (s *CommentService) setOutdated(ctx context.Context, from Instance, ev speccomment.Event) error {
+	p := from.Principal
 	if ev.Thread == nil || ev.Thread.ID == "" {
 		return fmt.Errorf("%w: outdated needs a thread id", errInvalid)
 	}
-	t, err := s.thread(ctx, p, ev.Thread.ID)
+	t, err := s.thread(ctx, from, ev.Thread.ID)
 	if err != nil {
 		return err
 	}
@@ -237,7 +244,7 @@ func (s *CommentService) authors(ctx context.Context, threads ...speccomment.Thr
 // the instance's org, right after it registers. An instance gets its repos'
 // comments on connect without a separate fetch (the relay-not-mirror load path).
 func (s *CommentService) SyncTo(ctx context.Context, inst Instance) {
-	for _, repo := range inst.Manifest.Remotes() {
+	for _, repo := range inst.Manifest.Readable() {
 		threads, err := s.store.ThreadsForRepo(ctx, tenantKey(inst.Principal), repo)
 		if err != nil {
 			s.log.WarnContext(ctx, "coordinator: comment sync query failed", "repo", repo, "err", err)

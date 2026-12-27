@@ -86,6 +86,8 @@ type Peer struct {
 type Seat interface {
 	// Reach gives the way to the instance, before anything comes from it.
 	Reach(send func(frame any) error)
+	// Reads takes the repositories that its person can read, at first and after each change.
+	Reads(repositories []string)
 	// Show takes what the instance shows of one of its workspaces.
 	Show(SharedWork)
 	// Took takes what became of a remark that was sent to it.
@@ -132,6 +134,12 @@ func (c *Coordinator) serve(ctx context.Context, cancel context.CancelFunc, conn
 	go c.pinger(ctx, cancel, conn, p)
 	if p.Seat != nil {
 		p.Seat.Reach(sender.Send)
+		p.Seat.Reads(m.Readable())
+	}
+
+	if len(m.Workspaces) > len(m.Readable()) {
+		c.log.InfoContext(ctx, "coordinator: the instance does not say whether its person can read its repositories, and gets nothing about them; it has to be updated",
+			"instance", m.InstanceID, "version", m.Version)
 	}
 
 	// Push the comment threads for the repos this instance serves, so a freshly
@@ -152,7 +160,7 @@ func (c *Coordinator) serve(ctx context.Context, cancel context.CancelFunc, conn
 			_ = conn.Close(websocket.StatusPolicyViolation, "no longer allowed")
 			return
 		}
-		c.dispatch(ctx, p, m.InstanceID, data)
+		c.dispatch(ctx, p, reg, &inst, data)
 	}
 }
 
@@ -188,9 +196,10 @@ func (c *Coordinator) readManifest(ctx context.Context, conn *websocket.Conn) (M
 
 // dispatch handles a post-handshake frame. A manifest re-registers the instance
 // (reconnect or workspace-set change), but only for the same instance id this
-// socket opened with. Reserved capability frames and unknown types are ignored
-// without dropping the connection (forward-compatible with newer peers).
-func (c *Coordinator) dispatch(ctx context.Context, p Peer, instanceID string, data []byte) {
+// socket opened with, and changes inst, which is what this connection has said.
+// Reserved capability frames and unknown types are ignored without dropping the
+// connection (forward-compatible with newer peers).
+func (c *Coordinator) dispatch(ctx context.Context, p Peer, reg Registration, inst *Instance, data []byte) {
 	env, err := DecodeEnvelope(data)
 	if err != nil {
 		c.log.WarnContext(ctx, "coordinator: bad frame", "err", err)
@@ -202,20 +211,22 @@ func (c *Coordinator) dispatch(ctx context.Context, p Peer, instanceID string, d
 		if !ok {
 			return
 		}
-		if m.InstanceID != instanceID {
+		if m.InstanceID != inst.ID() {
 			c.log.WarnContext(ctx, "coordinator: manifest instance_id mismatch on live socket",
-				"want", instanceID, "got", m.InstanceID)
+				"want", inst.ID(), "got", m.InstanceID)
 			return
 		}
-		c.reg.UpdateManifest(instanceID, m)
-		// A workspace-set change may newly serve a repo; re-sync its comments.
+		inst.Manifest = m
+		c.reg.UpdateManifest(reg, m)
+		if p.Seat != nil {
+			p.Seat.Reads(m.Readable())
+		}
+		// There can be a repository that it could not read before; re-sync the comments.
 		if c.comments != nil {
-			if inst, ok := c.reg.instance(instanceID); ok {
-				c.comments.SyncTo(ctx, inst)
-			}
+			c.comments.SyncTo(ctx, *inst)
 		}
 	case FrameSpecComment:
-		c.dispatchComment(ctx, p.Principal, env)
+		c.dispatchComment(ctx, *inst, env)
 	case FrameWork:
 		if w, ok := readFrame[SharedWork](ctx, c, env); ok && w.Workspace != "" && p.Seat != nil {
 			p.Seat.Show(w.Cleaned())
@@ -242,7 +253,7 @@ func readFrame[T any](ctx context.Context, c *Coordinator, env Envelope) (frame 
 // dispatchComment decodes a spec-comment op and applies it through the comment
 // capability, which mints ids, stamps the principal, persists, and fans out. The
 // principal is the validated connection identity, never the wire body.
-func (c *Coordinator) dispatchComment(ctx context.Context, p Principal, env Envelope) {
+func (c *Coordinator) dispatchComment(ctx context.Context, from Instance, env Envelope) {
 	if c.comments == nil {
 		return
 	}
@@ -250,7 +261,7 @@ func (c *Coordinator) dispatchComment(ctx context.Context, p Principal, env Enve
 	if !ok {
 		return
 	}
-	if err := c.comments.Apply(ctx, p, ev); err != nil {
+	if err := c.comments.Apply(ctx, from, ev); err != nil {
 		c.log.DebugContext(ctx, "coordinator: spec-comment op rejected", "op", ev.Op, "err", err)
 	}
 }

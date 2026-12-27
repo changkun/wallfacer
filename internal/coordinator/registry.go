@@ -64,17 +64,18 @@ func (r *Registry) Join(inst Instance) Registration {
 	return Registration{InstanceID: id, generation: inst.generation}
 }
 
-// UpdateManifest replaces the manifest for an existing instance (a reconnect or
-// workspace-set change). No-op if the instance is unknown.
-func (r *Registry) UpdateManifest(instanceID string, m Manifest) {
+// UpdateManifest replaces the manifest of an entry. It changes nothing once another
+// connection has taken the id: the id comes from the instance, so that connection can be
+// somebody else's, who may not read the same.
+func (r *Registry) UpdateManifest(reg Registration, m Manifest) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	inst, ok := r.byInstance[instanceID]
-	if !ok {
+	inst, ok := r.byInstance[reg.InstanceID]
+	if !ok || inst.generation != reg.generation {
 		return
 	}
 	inst.Manifest = m
-	r.byInstance[instanceID] = inst
+	r.byInstance[reg.InstanceID] = inst
 }
 
 // LeaveRegistration removes an instance (socket close or liveness timeout), but
@@ -91,24 +92,16 @@ func (r *Registry) LeaveRegistration(reg Registration) {
 	delete(r.byInstance, reg.InstanceID)
 }
 
-// InstancesForRemote returns instances serving the given cross-machine workspace
-// key (canonical git remote URL), of every tenant.
+// InstancesForRemote returns the instances, of every tenant, whose person can read the
+// repository with this key (canonical git remote URL).
 func (r *Registry) InstancesForRemote(remote string) []Instance {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	var out []Instance
 	for _, inst := range r.byInstance {
-		if slices.Contains(inst.Manifest.Remotes(), remote) {
+		if slices.Contains(inst.Manifest.Readable(), remote) {
 			out = append(out, inst)
 		}
 	}
 	return out
-}
-
-// instance returns a registered instance by id.
-func (r *Registry) instance(instanceID string) (Instance, bool) {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	inst, ok := r.byInstance[instanceID]
-	return inst, ok
 }

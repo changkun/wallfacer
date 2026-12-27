@@ -24,15 +24,28 @@ import (
 // of it is kept: what a computer shows is there for as long as the computer is.
 type teamBoard struct {
 	mu      sync.Mutex
-	seats   map[string]*seat // by the ID of the computer
+	seats   map[string]*seat   // by the ID of the computer
+	left    map[string]reading // of computers that are gone, by their ID
 	changed *pubsub.Hub[struct{}]
 }
+
+// A reading is what a computer said last about the repositories that its person can read.
+type reading struct {
+	org, person  string
+	repositories []string
+	until        time.Time
+}
+
+// readsAfter is how long that counts once the computer is gone, so that a person can look
+// from a phone while their laptop is closed. Nobody asks the hosts meanwhile, so it is also how
+// long somebody can still look who may not read the code any more.
+const readsAfter = 24 * time.Hour
 
 // mostWorkspaces is how many a computer can show.
 const mostWorkspaces = 200
 
 func newTeamBoard() *teamBoard {
-	return &teamBoard{seats: map[string]*seat{}, changed: pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0))}
+	return &teamBoard{seats: map[string]*seat{}, left: map[string]reading{}, changed: pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0))}
 }
 
 // join gives a computer a place until it leaves. When it connects again before its last
@@ -42,7 +55,10 @@ func (b *teamBoard) join(e directory.Edge) *seat {
 		board: b, computer: e.ID, org: e.Org.ID, person: e.Person.ID, left: make(chan struct{}),
 		work: map[string]*TeamWorkspace{}, told: map[string]chan bool{},
 	}
-	b.change(func() { b.seats[e.ID] = s })
+	b.change(func() {
+		b.seats[e.ID] = s
+		maps.DeleteFunc(b.left, func(_ string, r reading) bool { return time.Now().After(r.until) })
+	})
 	return s
 }
 
@@ -53,18 +69,60 @@ func (b *teamBoard) change(do func()) {
 	b.changed.Publish(struct{}{})
 }
 
-// in returns what there is in an organization, and who has a computer connected.
-func (b *teamBoard) in(org string) (work map[string]*TeamWorkspace, connected map[string]bool) {
+// in returns what a member of an organization sees of it, and who has a computer connected.
+func (b *teamBoard) in(org, viewer string) (work map[string]*TeamWorkspace, connected map[string]bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	reads := b.readableTo(org, viewer)
 	work, connected = map[string]*TeamWorkspace{}, map[string]bool{}
 	for _, s := range b.seats {
-		if s.org == org {
-			maps.Copy(work, s.work)
-			connected[s.person] = true
+		if s.org != org {
+			continue
+		}
+		connected[s.person] = true
+		for id, w := range s.work {
+			if w.isSeenBy(viewer, reads) {
+				work[id] = w
+			}
 		}
 	}
 	return work, connected
+}
+
+// readableTo returns the repositories that a member can read, as the computers of this
+// member say. The board is locked.
+func (b *teamBoard) readableTo(org, person string) map[string]bool {
+	reads := map[string]bool{}
+	add := func(repositories []string) {
+		for _, r := range repositories {
+			reads[r] = true
+		}
+	}
+	for _, s := range b.seats {
+		if s.org == org && s.person == person {
+			add(s.reads)
+		}
+	}
+	for computer, r := range b.left {
+		if b.seats[computer] == nil && r.org == org && r.person == person && time.Now().Before(r.until) {
+			add(r.repositories)
+		}
+	}
+	return reads
+}
+
+// isSeenBy reports whether a member sees the workspace: its own person always does, and any
+// other one who can read all of its repositories.
+func (w *TeamWorkspace) isSeenBy(person string, reads map[string]bool) bool {
+	if person == w.Person {
+		return true
+	}
+	for _, r := range w.repositories {
+		if !reads[r] {
+			return false
+		}
+	}
+	return len(w.repositories) > 0
 }
 
 // A TeamWorkspace is what a member shows of a workspace.
@@ -75,6 +133,8 @@ type TeamWorkspace struct {
 	Name   string                   `json:"name"`
 	Person string                   `json:"person"` // the ID of the member
 	Tasks  []coordinator.SharedTask `json:"tasks"`
+
+	repositories []string // see [coordinator.SharedWork]
 }
 
 // A TeamPerson is a member on the board of their organization.
@@ -100,7 +160,8 @@ type TeamWorkspaceGone struct {
 // that it is there.
 const askAgain = 15 * time.Second
 
-// streamBoard sends what the members of an organization show as server-sent events:
+// streamBoard sends what the members of an organization show to the person who asks, as
+// server-sent events:
 //
 //	workspace  one that is shown, as it is now
 //	gone       one that is no longer shown
@@ -160,7 +221,7 @@ type boardView struct {
 
 // look sends what has changed. It fails when the viewer is gone, or is no member.
 func (v *boardView) look(r *http.Request) error {
-	work, connected := v.board.in(v.org.ID)
+	work, connected := v.board.in(v.org.ID, v.who.ID)
 	if err := v.sendWork(work); err != nil {
 		return err
 	}

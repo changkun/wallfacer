@@ -19,7 +19,7 @@ const joined = useResource(async (signal) => (await api<CoordinationStatus>('GET
       <template v-if="value">
         <span class="row-main">
           <span class="row-title">Show it to {{ value.organization }}</span>
-          <span class="row-help">The members see its name, and the title, the state and the pull requests of each task. Prompts, results and files stay on this computer.</span>
+          <span class="row-help">Members who can read all of its repositories see its name, and the title, the state and the pull requests of each task. Nobody does while a folder has no address at a host such as GitHub. Prompts, results and files stay on this computer.</span>
         </span>
         <span class="row-end">
           <AppSwitch :on="shown" :label="`Show it to ${value.organization}`" hide-label :busy="busy" @change="$emit('show', $event)" />

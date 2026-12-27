@@ -56,7 +56,7 @@ func TestDecodeEnvelope(t *testing.T) {
 
 func TestManifestRoundTrip(t *testing.T) {
 	m := NewManifest("inst_1", "wallfacer/1.2.3",
-		[]WorkspaceRef{{Remote: "github.com/latere-ai/wallfacer"}},
+		[]WorkspaceRef{{Remote: "github.com/latere-ai/wallfacer", Readable: true}},
 		[]string{"presence", "comments"})
 
 	b, err := json.Marshal(m, jsonopt.Write)
@@ -89,20 +89,21 @@ func TestManifestRoundTrip(t *testing.T) {
 func TestManifestHelpers(t *testing.T) {
 	m := NewManifest("i", "v",
 		[]WorkspaceRef{
-			{Remote: "github.com/a/b"},
-			{Remote: ""}, // remote-less workspace, excluded
-			{Remote: "github.com/c/d"},
+			{Remote: "github.com/a/b", Readable: true},
+			{Remote: "", Readable: true}, // remote-less workspace, excluded
+			{Remote: "github.com/e/f"},   // the host does not let the person read it, or was not asked
+			{Remote: "github.com/c/d", Readable: true},
 		},
 		[]string{"presence", "projection"})
 
-	got := m.Remotes()
+	got := m.Readable()
 	want := []string{"github.com/a/b", "github.com/c/d"}
 	if len(got) != len(want) {
-		t.Fatalf("Remotes() = %v, want %v", got, want)
+		t.Fatalf("Readable() = %v, want %v", got, want)
 	}
 	for i := range want {
 		if got[i] != want[i] {
-			t.Fatalf("Remotes()[%d] = %q, want %q", i, got[i], want[i])
+			t.Fatalf("Readable()[%d] = %q, want %q", i, got[i], want[i])
 		}
 	}
 }
