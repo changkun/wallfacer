@@ -30,6 +30,32 @@ committed: the commit log already holds that.
   `/undo` for an answer. The text is put into the field, and you write over the part that is
   selected.
 
+### Budgets in place of limits
+
+- **No task is stopped any more because of its time, cost or tokens.** A task had 60 minutes
+  for a run unless you set another time, and a run that was cut left half a change. An agent
+  now works until it is done or you stop it.
+
+- **If you relied on a limit, nothing stops the spending now.** What you had set as the limit of a
+  task or a routine is kept as its budget, except for the 60 minutes. To keep costs down,
+  look at the cost on the board and in Analytics, and set a limit at the provider of your
+  model. How many agents work at the same time can still be limited in the settings.
+
+- **A task can have a budget** of minutes and US dollars, under **More options**. The agent knows
+  it, can look at any time how much is used, and brings its work to an end when little is
+  left. The card and the open task show what is used, in the color of a warning once it is
+  all.
+
+- An agent that has printed nothing for two hours is stopped, because it hangs. Its task
+  waits and says "The agent did not respond", and **Resume** lets it go on.
+
+- A task that had stopped at a limit goes on with **Resume**. **Raise the limit** is gone.
+
+- API: tasks and routines have `budget`, with `minutes`, `cost_usd` and `tokens`, in place of
+  `timeout`, `max_cost_usd` and `max_input_tokens`. A request with one of the old names is
+  refused. `worked_ms` of a task is how long agents have worked on it.
+  `failure_category` can be `silent`.
+
 ### One board for a team
 
 - **A team can work on one board.** Everybody writes tasks on it, takes them, and sees who
@@ -86,7 +112,7 @@ committed: the commit log already holds that.
 
 - **An owner can say what the organization requires** of the work in its repositories: how
   it lands, who looks at it before, what agents may do without a person, whose models may
-  read the code, what a task and a member in a month may cost, and who makes releases.
+  read the code, and who makes releases.
   The rules are on the page of the organization on your server, and hold on the computers
   of all members, also without a connection. The new page
   [Rules](https://github.com/changkun/wallfacer/blob/main/docs/guide/rules.md) of the guide
@@ -119,7 +145,7 @@ committed: the commit log already holds that.
 
 - API: `…/shipping/record` has the record, `…/tasks/to-look-at` the tasks that wait for a look,
   and `…/rules/holders` who else holds the rules. `POST …/tasks/{id}/done` takes `looked_at` and
-  `anyway`. A task has `held` and `exceptions`, and its `landing` has `looked_at`.
+  `anyway`. A task has `exceptions`, and its `landing` has `looked_at`.
 
 ### Models
 
