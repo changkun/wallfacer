@@ -29,8 +29,11 @@ type CommentStore interface {
 	ThreadsForRepo(ctx context.Context, org, repo string) ([]speccomment.Thread, error)
 	// GetThread returns one thread by id within an org, or ok=false if absent.
 	GetThread(ctx context.Context, org, threadID string) (speccomment.Thread, bool, error)
-	// PutThread upserts a thread (create or replace by id).
+	// PutThread upserts a thread (create or replace by id). One that is there already keeps
+	// its key: whoever read it before it was bound does not undo that.
 	PutThread(ctx context.Context, t speccomment.Thread) error
+	// Bind gives the threads of an author for (org, repo) that have no key this one.
+	Bind(ctx context.Context, org, repo, author, key string) error
 }
 
 // memStore is an in-memory CommentStore for local dev and tests. Durable
@@ -72,6 +75,21 @@ func (m *memStore) GetThread(_ context.Context, org, threadID string) (speccomme
 func (m *memStore) PutThread(_ context.Context, t speccomment.Thread) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if was, ok := m.threads[t.ID]; ok {
+		t.Key = was.Key
+	}
 	m.threads[t.ID] = t
+	return nil
+}
+
+func (m *memStore) Bind(_ context.Context, org, repo, author, key string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for id, t := range m.threads {
+		if t.OrgID == org && t.WorkspaceID == repo && t.AuthorSub == author && t.Key == "" {
+			t.Key = key
+			m.threads[id] = t
+		}
+	}
 	return nil
 }

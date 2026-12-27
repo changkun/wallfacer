@@ -82,13 +82,15 @@ var columnTypes = map[string]uint32{
 
 var (
 	createTable = regexp.MustCompile(`(?s)CREATE TABLE IF NOT EXISTS (\w+) \((.*?)\n\);`)
+	addColumn   = regexp.MustCompile(`(?m)^ALTER TABLE (\w+) ADD COLUMN(.*);$`)
 	columnLine  = regexp.MustCompile(`(?m)^\s+(\w+)\s+(text|jsonb|boolean|timestamptz)\b(.*?),?$`)
 	defaultTerm = regexp.MustCompile(`DEFAULT (false|'')`)
 	foreignKey  = regexp.MustCompile(`REFERENCES (\w+)\(id\)`)
 
 	selectSQL = regexp.MustCompile(`^SELECT (.+) FROM (\w+) WHERE (.+?)(?: ORDER BY (\w+))?$`)
 	insertSQL = regexp.MustCompile(`^INSERT INTO (\w+) \((.+?)\) VALUES \((.+?)\) ON CONFLICT \(id\) DO UPDATE SET (.+)$`)
-	condition = regexp.MustCompile(`^(\w+) = (?:\$(\d+)|ANY\(\$(\d+)\))$`)
+	updateSQL = regexp.MustCompile(`^UPDATE (\w+) SET (\w+) = \$(\d+) WHERE (.+)$`)
+	condition = regexp.MustCompile(`^(\w+) = (?:\$(\d+)|ANY\(\$(\d+)\)|(''))$`)
 	excluded  = regexp.MustCompile(`^(\w+) = EXCLUDED\.(\w+)$`)
 )
 
@@ -106,22 +108,14 @@ func newFakePostgres(t *testing.T) *fakePostgres {
 			t.Fatal(err)
 		}
 		// A checkout on Windows may carry CRLF line ends.
-		for _, m := range createTable.FindAllStringSubmatch(strings.ReplaceAll(string(b), "\r\n", "\n"), -1) {
-			tab := &fakeTable{rows: map[string]fakeRow{}}
-			for _, c := range columnLine.FindAllStringSubmatch(m[2], -1) {
-				col := fakeColumn{name: c[1], oid: columnTypes[c[2]], notNull: strings.Contains(c[3], "NOT NULL") || strings.Contains(c[3], "PRIMARY KEY")}
-				if d := defaultTerm.FindStringSubmatch(c[3]); d != nil {
-					col.hasDefault, col.deflt = true, any("")
-					if d[1] == "false" {
-						col.deflt = false
-					}
-				}
-				if r := foreignKey.FindStringSubmatch(c[3]); r != nil {
-					col.references = r[1]
-				}
-				tab.columns = append(tab.columns, col)
+		text := strings.ReplaceAll(string(b), "\r\n", "\n")
+		for _, m := range createTable.FindAllStringSubmatch(text, -1) {
+			db.tables[m[1]] = &fakeTable{rows: map[string]fakeRow{}, columns: columnsIn(m[2])}
+		}
+		for _, m := range addColumn.FindAllStringSubmatch(text, -1) {
+			if tab := db.tables[m[1]]; tab != nil {
+				tab.columns = append(tab.columns, columnsIn(m[2])...)
 			}
-			db.tables[m[1]] = tab
 		}
 	}
 	db.ln, err = net.Listen("tcp", "127.0.0.1:0")
@@ -143,6 +137,24 @@ func newFakePostgres(t *testing.T) *fakePostgres {
 		wg.Wait()
 	})
 	return db
+}
+
+// columnsIn reads the lines of a migration that describe columns.
+func columnsIn(lines string) (columns []fakeColumn) {
+	for _, c := range columnLine.FindAllStringSubmatch(lines, -1) {
+		col := fakeColumn{name: c[1], oid: columnTypes[c[2]], notNull: strings.Contains(c[3], "NOT NULL") || strings.Contains(c[3], "PRIMARY KEY")}
+		if d := defaultTerm.FindStringSubmatch(c[3]); d != nil {
+			col.hasDefault, col.deflt = true, any("")
+			if d[1] == "false" {
+				col.deflt = false
+			}
+		}
+		if r := foreignKey.FindStringSubmatch(c[3]); r != nil {
+			col.references = r[1]
+		}
+		columns = append(columns, col)
+	}
+	return columns
 }
 
 // store opens the comment store on a pool in the given query exec mode.
@@ -206,7 +218,7 @@ func (db *fakePostgres) column(table, name string) (fakeColumn, error) {
 	return tab.columns[i], nil
 }
 
-// fakeStatement is one parsed SELECT or INSERT.
+// fakeStatement is one parsed SELECT, INSERT or UPDATE.
 type fakeStatement struct {
 	table   string
 	params  map[int]uint32 // parameter number to its type
@@ -216,12 +228,49 @@ type fakeStatement struct {
 	inserts []fakeColumn // INSERT; inserts[i] takes parameter values[i]
 	values  []int
 	updates [][2]string // column, EXCLUDED column
+	set     string      // UPDATE; the column that takes the parameter to
+	to      int
 }
 
 type fakeCondition struct {
 	column string
-	param  int
+	param  int // or 0 for the empty text
 	any    bool
+}
+
+func (c fakeCondition) holds(row fakeRow, args map[int]any) bool {
+	switch {
+	case c.any:
+		return slices.Contains(args[c.param].([]string), row[c.column].(string))
+	case c.param == 0:
+		return row[c.column] == ""
+	default:
+		return row[c.column] == args[c.param]
+	}
+}
+
+// parseWhere reads the conditions of a statement into it.
+func (db *fakePostgres) parseWhere(st *fakeStatement, text string) error {
+	for term := range strings.SplitSeq(text, " AND ") {
+		c := condition.FindStringSubmatch(term)
+		if c == nil {
+			return sqlErrorf("42601", "cannot read condition %q", term)
+		}
+		col, err := db.column(st.table, c[1])
+		if err != nil {
+			return err
+		}
+		n := 0
+		if c[4] == "" {
+			n, _ = strconv.Atoi(c[2] + c[3])
+			st.params[n] = col.oid
+		}
+		if c[3] != "" {
+			st.params[n] = pgtype.TextArrayOID
+		}
+		st.where = append(st.where, fakeCondition{col.name, n, c[3] != ""})
+	}
+	return nil
 }
 
 func (db *fakePostgres) parse(sql string) (*fakeStatement, error) {
@@ -234,23 +283,16 @@ func (db *fakePostgres) parse(sql string) (*fakeStatement, error) {
 			}
 			st.outputs = append(st.outputs, col)
 		}
-		for term := range strings.SplitSeq(m[3], " AND ") {
-			c := condition.FindStringSubmatch(term)
-			if c == nil {
-				return nil, sqlErrorf("42601", "cannot read condition %q", term)
-			}
-			col, err := db.column(st.table, c[1])
-			if err != nil {
-				return nil, err
-			}
-			n, _ := strconv.Atoi(c[2] + c[3])
-			st.params[n] = col.oid
-			if c[3] != "" {
-				st.params[n] = pgtype.TextArrayOID
-			}
-			st.where = append(st.where, fakeCondition{col.name, n, c[3] != ""})
+		return st, db.parseWhere(st, m[3])
+	}
+	if m := updateSQL.FindStringSubmatch(sql); m != nil {
+		col, err := db.column(m[1], m[2])
+		if err != nil {
+			return nil, err
 		}
-		return st, nil
+		n, _ := strconv.Atoi(m[3])
+		st := &fakeStatement{table: m[1], params: map[int]uint32{n: col.oid}, set: col.name, to: n}
+		return st, db.parseWhere(st, m[4])
 	}
 	if m := insertSQL.FindStringSubmatch(sql); m != nil {
 		st := &fakeStatement{table: m[1], params: map[int]uint32{}}
@@ -322,15 +364,23 @@ func (db *fakePostgres) run(st *fakeStatement, args map[int]any) ([]fakeRow, err
 	db.mu.Lock()
 	defer db.mu.Unlock()
 	tab := db.tables[st.table]
+	matches := func(row fakeRow) bool {
+		return !slices.ContainsFunc(st.where, func(c fakeCondition) bool { return !c.holds(row, args) })
+	}
+	if st.set != "" {
+		for id, row := range tab.rows {
+			if matches(row) {
+				row = maps.Clone(row)
+				row[st.set] = args[st.to]
+				tab.rows[id] = row
+			}
+		}
+		return nil, nil
+	}
 	if st.outputs != nil {
 		var out []fakeRow
 		for _, row := range tab.rows {
-			if !slices.ContainsFunc(st.where, func(c fakeCondition) bool {
-				if c.any {
-					return !slices.Contains(args[c.param].([]string), row[c.column].(string))
-				}
-				return row[c.column] != args[c.param]
-			}) {
+			if matches(row) {
 				out = append(out, row)
 			}
 		}

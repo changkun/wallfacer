@@ -44,6 +44,8 @@ func (s *scriptedStore) PutThread(_ context.Context, t speccomment.Thread) error
 	return nil
 }
 
+func (s *scriptedStore) Bind(context.Context, string, string, string, string) error { return s.putErr }
+
 // refusingSender fails every frame and counts them.
 type refusingSender struct{ tried int }
 
@@ -169,7 +171,7 @@ func TestCoordinator_FanOutPassesABrokenInstance(t *testing.T) {
 // repositories it can read when another cannot be, and tries each repository
 // when a send fails.
 func TestCoordinator_SyncSkipsWhatFails(t *testing.T) {
-	threads := []speccomment.Thread{{ID: "t1"}}
+	threads := []speccomment.Thread{{ID: "t1", OrgID: member.OrgID, WorkspaceID: "r3"}}
 	svc := NewCommentService(&scriptedStore{repos: map[string][]speccomment.Thread{"r1": nil, "r3": threads}}, NewRegistry())
 	served := Instance{
 		Principal: member,

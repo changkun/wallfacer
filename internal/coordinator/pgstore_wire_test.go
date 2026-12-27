@@ -38,7 +38,7 @@ func fullThread(id string) speccomment.Thread {
 			ExactText: `a "quoted" <line>`, LineHint: 12, CommitSHA: "c0", BlobSHA: "b0",
 		},
 		AuthorSub: "u_author", CreatedAt: at0,
-		Resolved: true, ResolvedBy: "u_resolver", ResolvedAt: at2, Status: speccomment.StatusResolved,
+		Resolved: true, ResolvedBy: "u_resolver", ResolvedAt: at2, Status: speccomment.StatusResolved, Key: "hash of a key",
 		Comments: []speccomment.Comment{
 			{ID: id + "-c1", ThreadID: id, AuthorSub: "u_author", Body: "root", CreatedAt: at0},
 			{ID: id + "-c2", ThreadID: id, ParentID: id + "-c1", AuthorSub: "u_replier", Body: "reply", CreatedAt: at1, EditedAt: at2},
@@ -109,7 +109,7 @@ func TestCoordinator_PostgresUpdate(t *testing.T) {
 
 			next := fullThread("01A")
 			next.SpecPath, next.AuthorSub, next.CreatedAt = "specs/other.md", "u_forged", at1
-			next.Anchor.ExactText = "moved"
+			next.Anchor.ExactText, next.Key = "moved", "hash of another key"
 			next.Resolved, next.ResolvedBy, next.ResolvedAt, next.Status = false, "", time.Time{}, speccomment.StatusActive
 			next.Comments = []speccomment.Comment{
 				{ID: "01A-c1", ThreadID: "01A", ParentID: "x", AuthorSub: "u_forged", Body: "root, edited", CreatedAt: at2, EditedAt: at1},

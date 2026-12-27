@@ -87,6 +87,9 @@ type Thread struct {
 	ResolvedAt  time.Time `json:"resolved_at"` // zero until resolved
 	Status      string    `json:"status"`
 	Comments    []Comment `json:"comments"`
+	// Key is the hash of the key that whoever gets the thread has shown, or empty. Only the
+	// coordinator knows it.
+	Key string `json:"-"`
 }
 
 // Person is who wrote a comment, as the server that keeps the comments knows them.

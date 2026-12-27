@@ -115,6 +115,44 @@ func TestCommentStoreContract(t *testing.T) {
 	}
 }
 
+// A thread gets a key once, by its author, and nothing that is written to it takes the key
+// away or gives it another one.
+func TestCommentStoreContract_Bind(t *testing.T) {
+	const org, repo, other = "org_1", "github.com/acme/widgets", "github.com/acme/gadgets"
+	for _, sf := range commentStores(t) {
+		t.Run(sf.name, func(t *testing.T) {
+			st := sf.make(t)
+			put := func(id, org, repo, author, key string) speccomment.Thread {
+				t.Helper()
+				th := sampleThread(id, org, repo)
+				th.AuthorSub, th.Key = author, key
+				mustPut(t, st, th)
+				return th
+			}
+			before := put("01A", org, repo, "u1", "")
+			put("01B", org, repo, "u1", "first")
+			put("01C", org, repo, "u2", "")
+			put("01D", org, other, "u1", "")
+			put("01E", "org_2", repo, "u1", "")
+			if err := st.Bind(t.Context(), org, repo, "u1", "second"); err != nil {
+				t.Fatal(err)
+			}
+			before.Status = speccomment.StatusResolved
+			mustPut(t, st, before) // as it was read before it was bound
+			for _, want := range []struct{ id, org, key string }{
+				{"01A", org, "second"}, {"01B", org, "first"}, {"01C", org, ""}, {"01D", org, ""}, {"01E", "org_2", ""},
+			} {
+				if got := mustGet(t, st, want.org, want.id); got.Key != want.key {
+					t.Errorf("%s has the key %q, want %q", want.id, got.Key, want.key)
+				}
+			}
+			if got := mustGet(t, st, org, "01A"); got.Status != speccomment.StatusResolved {
+				t.Errorf("the thread is %q, want what was written last", got.Status)
+			}
+		})
+	}
+}
+
 func ids(ts []speccomment.Thread) []string {
 	out := make([]string, len(ts))
 	for i, t := range ts {

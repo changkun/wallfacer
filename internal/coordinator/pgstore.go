@@ -35,7 +35,7 @@ func NewPostgresCommentStore(pool *pgxpool.Pool) CommentStore {
 func (s *pgStore) ThreadsForRepo(ctx context.Context, org, repo string) ([]speccomment.Thread, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, org_id, workspace_id, spec_path, anchor, author_sub, created_at,
-		       resolved, resolved_by, resolved_at, status
+		       resolved, resolved_by, resolved_at, status, key_hash
 		FROM spec_comment_threads
 		WHERE org_id = $1 AND workspace_id = $2
 		ORDER BY id`, org, repo)
@@ -62,7 +62,7 @@ func (s *pgStore) ThreadsForRepo(ctx context.Context, org, repo string) ([]specc
 func (s *pgStore) GetThread(ctx context.Context, org, threadID string) (speccomment.Thread, bool, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, org_id, workspace_id, spec_path, anchor, author_sub, created_at,
-		       resolved, resolved_by, resolved_at, status
+		       resolved, resolved_by, resolved_at, status, key_hash
 		FROM spec_comment_threads
 		WHERE org_id = $1 AND id = $2`, org, threadID)
 	if err != nil {
@@ -100,8 +100,8 @@ func (s *pgStore) PutThread(ctx context.Context, t speccomment.Thread) error {
 	// the server describing the statement first.
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO spec_comment_threads
-			(id, org_id, workspace_id, spec_path, anchor, author_sub, created_at, resolved, resolved_by, resolved_at, status)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+			(id, org_id, workspace_id, spec_path, anchor, author_sub, created_at, resolved, resolved_by, resolved_at, status, key_hash)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
 		ON CONFLICT (id) DO UPDATE SET
 			anchor = EXCLUDED.anchor,
 			resolved = EXCLUDED.resolved,
@@ -109,7 +109,7 @@ func (s *pgStore) PutThread(ctx context.Context, t speccomment.Thread) error {
 			resolved_at = EXCLUDED.resolved_at,
 			status = EXCLUDED.status`,
 		t.ID, t.OrgID, t.WorkspaceID, t.SpecPath, string(anchorJSON), t.AuthorSub, t.CreatedAt,
-		t.Resolved, t.ResolvedBy, nullableTime(t.ResolvedAt), t.Status); err != nil {
+		t.Resolved, t.ResolvedBy, nullableTime(t.ResolvedAt), t.Status, t.Key); err != nil {
 		return err
 	}
 
@@ -125,6 +125,13 @@ func (s *pgStore) PutThread(ctx context.Context, t speccomment.Thread) error {
 		}
 	}
 	return tx.Commit(ctx)
+}
+
+func (s *pgStore) Bind(ctx context.Context, org, repo, author, key string) error {
+	_, err := s.pool.Exec(ctx, `
+		UPDATE spec_comment_threads SET key_hash = $1
+		WHERE org_id = $2 AND workspace_id = $3 AND author_sub = $4 AND key_hash = ''`, key, org, repo, author)
+	return err
 }
 
 // loadComments fills the Comments slice of each thread in byID with one query.
@@ -164,7 +171,7 @@ func scanThreads(rows pgx.Rows) (order []string, byID map[string]*speccomment.Th
 		var anchorJSON []byte
 		var resolvedAt *time.Time
 		if err := rows.Scan(&t.ID, &t.OrgID, &t.WorkspaceID, &t.SpecPath, &anchorJSON,
-			&t.AuthorSub, &t.CreatedAt, &t.Resolved, &t.ResolvedBy, &resolvedAt, &t.Status); err != nil {
+			&t.AuthorSub, &t.CreatedAt, &t.Resolved, &t.ResolvedBy, &resolvedAt, &t.Status, &t.Key); err != nil {
 			return nil, nil, err
 		}
 		if err := json.Unmarshal(anchorJSON, &t.Anchor, jsonopt.Read); err != nil {
