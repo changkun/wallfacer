@@ -13,7 +13,7 @@ export type {
   TaskDiff, TaskEvent, TaskOversight, TaskPage, TaskPromptEntry, TaskRecord, TasksArchived, TaskStatus, TasksUnarchived, TaskUsage, TeamPerson, TeamWorkspaceGone,
   TurnUsageRecord, WaitingChatMessage, WaitingComputer,
 } from './types.gen';
-import type { BoardTask as BoardTaskRecord, BoardTaskDetail as BoardTaskWhole, CalendarSettings as ConnectedCalendars, Day as TheDay, EnvConfig, ReviewTranscript as Transcript, Schedule as ScheduleAnswer, SharedBoardView as BoardView, SharedRemark, SharedTask as SharedTaskRecord, SpeechSettings as ChosenSpeech, TaskStatus, TaskTrace as Trace, TeamBoardHere as TeamBoardFound, TeamBoardState, TeamWorkspace as TeamWorkspaceRecord, WorkspaceRecord, WorkspaceState as OpenWorkspace } from './types.gen';
+import type { BoardRules as RulesHere, OrganizationRules as RulesOfOrganization, TeamRules as WrittenRules, BoardTask as BoardTaskRecord, BoardTaskDetail as BoardTaskWhole, CalendarSettings as ConnectedCalendars, Day as TheDay, EnvConfig, ReviewTranscript as Transcript, Schedule as ScheduleAnswer, SharedBoardView as BoardView, SharedRemark, SharedTask as SharedTaskRecord, SpeechSettings as ChosenSpeech, TaskStatus, TaskTrace as Trace, TeamBoardHere as TeamBoardFound, TeamBoardState, TeamWorkspace as TeamWorkspaceRecord, WorkspaceRecord, WorkspaceState as OpenWorkspace } from './types.gen';
 
 // Full is a type whose lists, at any depth, are never null: the server writes an
 // empty one.
@@ -29,6 +29,9 @@ export type CalendarSettings = Full<ConnectedCalendars>;
 export type Day = Full<TheDay>;
 export type SpeechSettings = Full<ChosenSpeech>;
 export type { SharedRemark };
+export type TeamRules = Full<WrittenRules>;
+export type BoardRules = Full<RulesHere>;
+export type OrganizationRules = Full<RulesOfOrganization>;
 /** The server passes on no status that it does not know. */
 export type SharedTask = Full<SharedTaskRecord> & { status: TaskStatus };
 export type BoardTask = Full<BoardTaskRecord> & { status: TaskStatus };

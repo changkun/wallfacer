@@ -1,7 +1,7 @@
 // The words the console shows for the values the server sends. A screen never
 // prints a value itself. Each table must name every value of its type, so the
 // type check fails when the server gains one.
-import type { Answer, BackupFault, CalendarKind, CalendarProblemCode, EventFixed, FailureCategory, LandingProblem, LandingStep, PreviewEnd, PreviewPhase, ProductionKind, ProductionProblem, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, TaskStatus } from '../api/types.gen';
+import type { Answer, BackupFault, CalendarKind, CalendarProblemCode, EventFixed, FailureCategory, LandingProblem, LandingStep, ModelAccount, PreviewEnd, PreviewPhase, ProductionKind, ProductionProblem, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, TaskStatus } from '../api/types.gen';
 
 export type Tone = 'neutral' | 'run' | 'warn' | 'ok' | 'err' | 'pub';
 
@@ -49,6 +49,7 @@ export const LANDING_PROBLEM: Record<LandingProblem, string> = {
   closed: 'The pull request was closed',
   merged: 'Merged without the last changes',
   look: 'Has changes that you look at first',
+  review: 'An agent looks at it first',
   lost: 'The branch or the working copy is gone',
   other: 'Did not land',
 };
@@ -76,6 +77,9 @@ export const ACTIVITY: Record<SandboxActivity, string> = {
   'agent-session': 'Chat',
   note: 'Notes',
 };
+
+/** Whose models agents run on. */
+export const ACCOUNT: Record<ModelAccount, string> = { claude: 'Claude', openai: 'OpenAI', cursor: 'Cursor', others: 'Other providers' };
 
 export const ROLE: Record<Role, string> = { owner: 'Owner', member: 'Member' };
 
