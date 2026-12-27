@@ -78,7 +78,7 @@ function onKeydown(e: KeyboardEvent) {
         </template>
       </li>
     </ol>
-    <button v-if="!writes" type="button" class="btn ghost sm thread__write" :title="readers" @click="write">{{ opener }}</button>
+    <button v-if="!writes" type="button" class="btn quiet lead thread__write" :title="readers" @click="write">{{ opener }}</button>
     <template v-else>
       <MarkdownField ref="field" v-model="text" :rows="2" :label="label" :placeholder="placeholder">
         <button type="button" class="btn sm thread__send" :disabled="!!problem || sending.busy()" :title="problem || hint('submit')" @click="sending.run()">
