@@ -31,6 +31,7 @@ import (
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/linear"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
 	"latere.ai/x/wallfacer/internal/prompts"
@@ -105,6 +106,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	h.SetVersion(cmp.Or(cfg.Version, "dev"))
 	h.SetTombstoneRetention(tombstoneRetentionDays())
 	h.SetGitHub(connection)
+	h.SetLinear(linear.NewConnection(linear.API, envconfig.Secret{EnvFile: cfg.EnvFile, Name: linearSecret}))
 	h.SetRules(member.rules)
 	choice := speech.New(filepath.Join(configDir, "recording.json"), envconfig.Secret{EnvFile: cfg.EnvFile, Name: speechSecret}, filepath.Join(configDir, "tmp", "speech"))
 	h.SetSpeech(choice)

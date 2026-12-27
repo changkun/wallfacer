@@ -14,6 +14,7 @@ import (
 // The secrets of the server, by the name of their [envconfig.Secret].
 const (
 	githubSecret    = "github"
+	linearSecret    = "linear"
 	googleAppSecret = "calendar-google-app"
 	speechSecret    = "speech-service"
 )
@@ -21,7 +22,7 @@ const (
 // SecretNames returns the names of all secrets that the server with these folders can
 // have. The keyring of the system has no list of them.
 func SecretNames(configDir, dataDir string) ([]string, error) {
-	names := []string{githubSecret, googleAppSecret, speechSecret, client.TokenName}
+	names := []string{githubSecret, linearSecret, googleAppSecret, speechSecret, client.TokenName}
 	accounts, err := calendar.NewAccounts(filepath.Join(configDir, "calendars"), nil, nil).SecretNames()
 	if err != nil {
 		return nil, err

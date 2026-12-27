@@ -22,8 +22,13 @@ import (
 // API is the address of Linear that everybody uses. There is no other.
 const API = "https://api.linear.app/graphql"
 
-// ErrNotRead means that what was kept of the connection cannot be read.
-var ErrNotRead = errors.New("linear: the connection cannot be read")
+// What can go wrong on this computer.
+var (
+	// ErrNotRead means that what was kept of the connection cannot be read.
+	ErrNotRead = errors.New("linear: the connection cannot be read")
+	// ErrNotKept means that a connection cannot be kept.
+	ErrNotKept = errors.New("linear: the connection cannot be kept")
+)
 
 // Keeper is where the connection survives a restart.
 type Keeper interface {
@@ -149,7 +154,7 @@ func (c *Connection) set(who *person) error {
 		err = c.keep.Save(string(value))
 	}
 	if err != nil {
-		return fmt.Errorf("keep the connection to Linear: %w", err)
+		return fmt.Errorf("%w: %w", ErrNotKept, err)
 	}
 	c.person, c.read = who, true
 	return nil

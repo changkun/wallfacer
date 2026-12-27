@@ -1409,4 +1409,24 @@ var Routes = []Route{
 		Description: "Post a conversation comment to a pull request or issue.",
 		Tags:        []string{"github"},
 	},
+	{
+		Method: http.MethodGet, Pattern: "/api/linear", Name: "LinearConnection",
+		Description: "The connection to Linear: whether there is a key, and whose it is.",
+		Tags:        []string{"linear"},
+	},
+	{
+		Method: http.MethodPut, Pattern: "/api/linear", Name: "LinearConnect",
+		Description: "Connect to Linear with a personal key. It is tried at once and kept as a secret when Linear accepts it.",
+		Tags:        []string{"linear"},
+	},
+	{
+		Method: http.MethodDelete, Pattern: "/api/linear", Name: "LinearDisconnect",
+		Description: "Delete the key for Linear.",
+		Tags:        []string{"linear"},
+	},
+	{
+		Method: http.MethodGet, Pattern: "/api/linear/teams", Name: "ListLinearTeams",
+		Description: "The teams in Linear that the person is in.",
+		Tags:        []string{"linear"},
+	},
 }

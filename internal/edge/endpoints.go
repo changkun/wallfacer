@@ -223,6 +223,12 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"SetGitHubApp":        {serve: h.SetGitHubApp},
 		"GitHubCreatePull":    {serve: h.GitHubCreatePull},
 		"GitHubCreateComment": {serve: h.GitHubCreateComment},
+
+		// Linear, with the key of the person, which is on this computer as well.
+		"LinearConnection": {serve: h.LinearConnection},
+		"LinearConnect":    {serve: h.LinearConnect},
+		"LinearDisconnect": {serve: h.LinearDisconnect},
+		"ListLinearTeams":  {serve: h.ListLinearTeams},
 	}
 }
 

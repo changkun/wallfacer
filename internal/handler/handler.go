@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/linear"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/oauth"
 	"latere.ai/x/wallfacer/internal/rules"
@@ -58,6 +59,8 @@ type Handler struct {
 	github *github.Connection
 	// shipped keeps what GitHub said about the branches of repositories.
 	shipped *shipping.States
+	// linear is the connection of the person to Linear. Nil until SetLinear.
+	linear *linear.Connection
 	// speech is what writes down what is said. Nil until SetSpeech.
 	speech *speech.Choice
 	// hearing is held by the one note whose sound is being written down.

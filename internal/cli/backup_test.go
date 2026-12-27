@@ -122,7 +122,7 @@ func TestCommand_BackupWithTheSecretsOfTheKeyring(t *testing.T) {
 	if err := client.In(env).Save(client.Membership{Server: "https://team.example.com"}, "token"); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"github", "speech-service", "calendar-google-app", "calendar-a1", "production-s1"} {
+	for _, name := range []string{"github", "linear", "speech-service", "calendar-google-app", "calendar-a1", "production-s1"} {
 		if err := (envconfig.Secret{EnvFile: env, Name: name}).Save("of " + name); err != nil {
 			t.Fatal(err)
 		}
@@ -145,7 +145,7 @@ func TestCommand_BackupWithTheSecretsOfTheKeyring(t *testing.T) {
 		}
 	}
 	slices.Sort(names)
-	if want := []string{"calendar-a1.secret", "calendar-google-app.secret", "github.secret", "production-s1.secret", "server.secret", "speech-service.secret"}; !slices.Equal(names, want) {
+	if want := []string{"calendar-a1.secret", "calendar-google-app.secret", "github.secret", "linear.secret", "production-s1.secret", "server.secret", "speech-service.secret"}; !slices.Equal(names, want) {
 		t.Errorf("the backup has %v, want %v", names, want)
 	}
 	if token, err := fs.ReadFile(archive, "server.secret"); err != nil || string(token) != "token" {

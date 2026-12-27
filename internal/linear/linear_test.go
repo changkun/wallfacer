@@ -291,8 +291,8 @@ func TestWhatCannotBeKept(t *testing.T) {
 	if err := errors.Join(os.Remove(path), os.MkdirAll(filepath.Join(path, "inside"), 0o700)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.Connect(t.Context(), lineartest.Key); err == nil {
-		t.Error("a key that could not be kept was accepted")
+	if _, err := c.Connect(t.Context(), lineartest.Key); !errors.Is(err, linear.ErrNotKept) {
+		t.Errorf("a key that could not be kept: %v", err)
 	}
 	if err := c.Disconnect(); err == nil {
 		t.Error("a key that could not be deleted is said to be gone")

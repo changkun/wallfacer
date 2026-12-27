@@ -2319,6 +2319,42 @@
       "tags": [
         "github"
       ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/linear",
+      "name": "LinearConnection",
+      "description": "The connection to Linear: whether there is a key, and whose it is.",
+      "tags": [
+        "linear"
+      ]
+    },
+    {
+      "method": "PUT",
+      "pattern": "/api/linear",
+      "name": "LinearConnect",
+      "description": "Connect to Linear with a personal key. It is tried at once and kept as a secret when Linear accepts it.",
+      "tags": [
+        "linear"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "pattern": "/api/linear",
+      "name": "LinearDisconnect",
+      "description": "Delete the key for Linear.",
+      "tags": [
+        "linear"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/linear/teams",
+      "name": "ListLinearTeams",
+      "description": "The teams in Linear that the person is in.",
+      "tags": [
+        "linear"
+      ]
     }
   ]
 }

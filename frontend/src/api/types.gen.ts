@@ -1324,6 +1324,27 @@ export interface LineQuestions {
   questions: LineQuestion[] | null;
 }
 
+/** Status is what the settings show about the connection. The key is not in it. */
+export interface LinearConnection {
+  connected: boolean;
+  /** Name is whose key it is. */
+  name: string;
+  /** Ended is true when Linear no longer accepts the key. */
+  ended: boolean;
+}
+
+/** A Team is where issues are listed. */
+export interface LinearTeam {
+  /** how the names of its issues begin, such as ENG */
+  key: string;
+  name: string;
+}
+
+/** linearTeams has the teams of the person, by their names. */
+export interface LinearTeamList {
+  teams: LinearTeam[] | null;
+}
+
 /** A File is a change to one file that a person looks at before it lands. */
 export interface LookFile {
   folder: string;
