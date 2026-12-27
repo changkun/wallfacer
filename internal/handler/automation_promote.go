@@ -65,7 +65,7 @@ func (b *Board) tryAutoPromote(ctx context.Context) {
 // failedTest reports whether a test sent the work of a task back and the agent
 // has not heard of it.
 func failedTest(t *store.Task) bool {
-	return t.Status == store.TaskStatusWaiting && !t.IsOnHost() && t.LastTestResult == "fail" && value(t.SessionID) != "" &&
+	return t.Status == store.TaskStatusWaiting && !t.HasLeft() && !t.IsOnHost() && t.LastTestResult == "fail" && value(t.SessionID) != "" &&
 		slices.ContainsFunc(t.WaitingMessages(), func(m store.Message) bool { return m.About == store.AboutTest })
 }
 
@@ -151,6 +151,10 @@ func (b *Board) canStart(ctx context.Context, s *store.Store, t *store.Task) boo
 	}
 	if ok, err := s.AreDependenciesSatisfied(ctx, t.ID); err != nil || !ok {
 		b.incAutoimplementAction("auto_promoter", "skipped_dependency")
+		return false
+	}
+	if b.isHeldByTeam(t) {
+		b.incAutoimplementAction("auto_promoter", "skipped_team")
 		return false
 	}
 	// A chat is writing the prompt.

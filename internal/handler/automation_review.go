@@ -33,7 +33,7 @@ func (b *Board) tryAutoReview(ctx context.Context) {
 	}
 	s := b.store
 	for _, t := range s.ListWaitingTasksWithSession(ctx) {
-		if t.IsOnHost() || t.WaitsForAnswer() || !b.beginReview(t.ID) {
+		if t.HasLeft() || t.IsOnHost() || t.WaitsForAnswer() || !b.beginReview(t.ID) {
 			continue
 		}
 		b.goBackground("review", func() {

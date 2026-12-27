@@ -44,7 +44,7 @@ func (b *Board) StartAutoRetrier(ctx context.Context) {
 // although its failure is of a passing kind, suppressed says why.
 func (b *Board) retries(task *store.Task) (yes bool, suppressed string) {
 	switch {
-	case !retryableCategories[task.FailureCategory] || b.breakers["auto-retry"].isOpen():
+	case task.HasLeft() || !retryableCategories[task.FailureCategory] || b.breakers["auto-retry"].isOpen():
 		return false, ""
 	case task.AutoRetryCount >= constants.MaxAutoRetries:
 		return false, "suppressed_max_count"

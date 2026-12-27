@@ -54,13 +54,15 @@ func (b *Board) lookAtRepository(ctx context.Context, place shipping.Place, fold
 	if b.followsFailures() {
 		b.tellOfFailure(ctx, folder, broken, fails)
 	}
-	b.followPulls(ctx, []shipping.Source{broken.source}, tasks)
-	b.mergePulls(ctx, place, broken.source, tasks)
+	// The pull request of a task that is somebody else's now is theirs too.
+	mine := slices.DeleteFunc(slices.Clone(tasks), func(t store.Task) bool { return t.HasLeft() })
+	b.followPulls(ctx, []shipping.Source{broken.source}, mine)
+	b.mergePulls(ctx, place, broken.source, mine)
 	if fails && repairs {
 		b.repairByItself(ctx, broken, tasks)
 	}
 	for _, pull := range broken.source.Known.State.Pulls {
-		if task, ok := taskOf(tasks, folder, pull); ok {
+		if task, ok := taskOf(mine, folder, pull); ok {
 			_, refused := b.tellOf(ctx, place, newsAllowed(pull, repairs, revises), task, store.FromWallfacer)
 			b.afterTelling(ctx, task.ID, refused)
 		}
