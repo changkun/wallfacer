@@ -164,6 +164,8 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"GetNote":           {board: (*handler.Board).GetNote},
 		"SaveNote":          {board: (*handler.Board).SaveNote},
 		"DeleteNote":        {board: (*handler.Board).DeleteNote},
+		"ShareNote":         {board: (*handler.Board).ShareNote},
+		"TakeNoteBack":      {board: (*handler.Board).TakeNoteBack},
 		"GetNoteTranscript": {board: (*handler.Board).GetNoteTranscript},
 		"AddNoteTranscript": {board: (*handler.Board).AddNoteTranscript, bodyLimit: constants.BodyLimitFile},
 		"WriteNoteBrief":    {board: (*handler.Board).WriteNoteBrief},

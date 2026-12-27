@@ -649,7 +649,17 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodDelete, Pattern: InWorkspace + "/notes/{note}", Name: "DeleteNote",
-		Description: "Delete a note with its files.",
+		Description: "Delete a note with its files, for everybody who it is shared with.",
+		Tags:        []string{"notes"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/notes/{note}/share", Name: "ShareNote",
+		Description: "Have everybody on the board of the team read a note and write in it.",
+		Tags:        []string{"notes"},
+	},
+	{
+		Method: http.MethodDelete, Pattern: InWorkspace + "/notes/{note}/share", Name: "TakeNoteBack",
+		Description: "End that a note is shared, by whoever shared it or the owner of the board.",
 		Tags:        []string{"notes"},
 	},
 	{

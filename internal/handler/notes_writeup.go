@@ -45,6 +45,7 @@ func (b *Board) writeUp(ctx context.Context, id string, done func(context.Contex
 		if err := folder.WriteUp(b.open, id, b.withoutTools(store.SandboxActivityNote, false), known); err != nil && !errors.Is(err, notes.ErrNotFound) {
 			logger.Handler.Warn("a note was not written up", "workspace", b.id, "note", id, "error", err)
 		}
+		b.toldOfNotes()
 		if done == nil {
 			return
 		}

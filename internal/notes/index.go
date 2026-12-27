@@ -38,10 +38,11 @@ type Entry struct {
 	About   string       `json:"about"` // its first sentence
 	State   WriteUpState `json:"state"`
 	Open    int          `json:"open"` // proposals that nobody has decided about
+	Shared  *Sharing     `json:"shared,omitzero"`
 }
 
 func entryOf(n Note) Entry {
-	e := Entry{ID: n.ID, Title: n.Title, Project: n.Project, At: n.At, People: n.People, About: firstSentence(n.Text), State: n.WriteUp.State}
+	e := Entry{ID: n.ID, Title: n.Title, Project: n.Project, At: n.At, People: n.People, About: firstSentence(n.Text), State: n.WriteUp.State, Shared: n.Shared}
 	for _, p := range n.Proposals {
 		if p.Open() {
 			e.Open++

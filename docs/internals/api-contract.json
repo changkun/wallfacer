@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 269,
+  "route_count": 271,
   "routes": [
     {
       "method": "GET",
@@ -971,7 +971,25 @@
       "method": "DELETE",
       "pattern": "/api/o/{org}/w/{workspace}/notes/{note}",
       "name": "DeleteNote",
-      "description": "Delete a note with its files.",
+      "description": "Delete a note with its files, for everybody who it is shared with.",
+      "tags": [
+        "notes"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/share",
+      "name": "ShareNote",
+      "description": "Have everybody on the board of the team read a note and write in it.",
+      "tags": [
+        "notes"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/share",
+      "name": "TakeNoteBack",
+      "description": "End that a note is shared, by whoever shared it or the owner of the board.",
       "tags": [
         "notes"
       ]

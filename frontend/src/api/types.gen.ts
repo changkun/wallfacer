@@ -1653,6 +1653,8 @@ export interface Note {
   transcript: boolean;
   /** Broken is a note.json that cannot be read. What it has is missing here. */
   broken?: boolean;
+  /** Sent is whether everybody on the board that it is shared on has what it says now. */
+  sent?: boolean;
   /** when it was said, or written down */
   at: string;
   /** Project is the one that the note belongs to, and empty for the first one of the workspace. */
@@ -1664,6 +1666,8 @@ export interface Note {
   write_up: NoteWriteUp;
   sound?: NoteSound;
   proposals: NoteProposal[] | null;
+  /** nil for one that is on no board */
+  shared?: NoteSharing;
 }
 
 /**
@@ -1696,6 +1700,7 @@ export interface NoteEntry {
   state: NoteWriteUpState;
   /** proposals that nobody has decided about */
   open: number;
+  shared?: NoteSharing;
 }
 
 /** noteLine is something that somebody said. */
@@ -1764,6 +1769,26 @@ export interface NoteReference {
   id: string;
   title: string;
   at: string;
+}
+
+/** A Sharing says that a note is on the board of a team. */
+export interface NoteSharing {
+  board: string;
+  /** of the note there */
+  id: string;
+  /**
+   * From is who has shared it, by their ID on the server. It is empty for a note that was
+   * shared from this folder, and set for a copy.
+   */
+  from?: string;
+  /** Version is the one that both sides had last, and Sum is of what the note said then. */
+  version: number;
+  sum: string;
+  /**
+   * Kept is the ID of the note with what was written here, when somebody else had changed
+   * this one at the same time.
+   */
+  kept?: string;
 }
 
 /** A Sound is what was recorded for a note, and how far it is written down. */

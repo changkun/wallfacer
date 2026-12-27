@@ -269,6 +269,9 @@ func (b *Board) moveWork(ctx context.Context, work *projectWork, to string) erro
 			return err
 		}
 	}
+	if len(work.Notes) > 0 {
+		b.toldOfNotes()
+	}
 	if len(work.Specs) == 0 {
 		return nil
 	}

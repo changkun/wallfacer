@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"path/filepath"
@@ -63,7 +64,7 @@ func failNote(w http.ResponseWriter, r *http.Request, err error, otherwise failu
 		notes.ErrNotFound: failNoteNotFound, notes.ErrRecord: failNoteRecord, notes.ErrNoProposal: failProposalNotFound,
 		notes.ErrTooLong: failTranscriptTooLong, notes.ErrNotText: failTranscriptNotText, notes.ErrNoWords: failTranscriptEmpty,
 		notes.ErrWriting: failNoteWriting, notes.ErrWritten: failNoteWritten, notes.ErrEmpty: failNoteEmpty,
-		notes.ErrNoEvent:   failNoteNoEvent,
+		notes.ErrNoEvent: failNoteNoEvent, notes.ErrNotYours: failNoteOfOther,
 		notes.ErrRecording: failNoteRecording, notes.ErrNotRecording: failNoteNotRecording, notes.ErrNoSound: failNoteNoSound,
 		notes.ErrHeard: failNoteHeard, notes.ErrSoundPlace: failSoundPlace, notes.ErrSoundLong: failSoundTooLong, notes.ErrSoundFull: failSoundNoSpace,
 	} {
@@ -151,13 +152,16 @@ func (b *Board) SaveNote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	n, err := b.Notes().Save(r.PathValue("note"), req.Title, req.Text, req.Version)
+	if err == nil && n.Shared != nil {
+		b.toldOfNotes()
+	}
 	answerNote(w, r, http.StatusOK, n, err)
 }
 
 // DeleteNote deletes a note with its files. The tasks that came from it stay.
 func (b *Board) DeleteNote(w http.ResponseWriter, r *http.Request) {
-	if err := b.Notes().Delete(r.PathValue("note")); err != nil {
-		failNote(w, r, err, failNoteNotDeleted)
+	if err := b.deleteNote(context.WithoutCancel(r.Context()), r.PathValue("note")); err != nil {
+		failSharing(w, r, err, failNoteNotDeleted)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
