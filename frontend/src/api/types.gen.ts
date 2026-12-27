@@ -1163,6 +1163,8 @@ export interface JoinedServer {
  */
 export interface Landing {
   accepted_at: string;
+  /** ByAutomation is set when no person has accepted the work. */
+  by_automation?: boolean;
   /** Step is the one that runs. It is empty while the task waits for its turn. */
   step?: LandingStep;
   /** In is how the landing stands, by folder. */
@@ -1896,6 +1898,53 @@ export interface Question {
   asked: string;
 }
 
+/**
+ * A Change is what came onto a branch in one step: a commit, the commits of one landing, or
+ * a pull request.
+ */
+export interface RecordChange {
+  /** the last one */
+  commit: string;
+  title: string;
+  author: string;
+  at: string;
+  commits: number;
+  /** the number of the pull request, or 0 */
+  pull: number;
+  /** the first that has it, or empty */
+  release: string;
+  /**
+   * Entries has one record for each task in it, and is empty when nobody says who
+   * accepted the change.
+   */
+  entries: RecordEntry[] | null;
+}
+
+/** An Entry is what is kept of one landing of a task. What nobody did is empty. */
+export interface RecordEntry {
+  /** the first part of its ID */
+  task: string;
+  title: string;
+  /** the name that git has for the person, or Automation; empty when it is not said */
+  by: string;
+  tested: string;
+  reviewed: string;
+  /** the files that the person has looked at, because a rule asks for it */
+  looked_at: string;
+  /** the rules that did not count for it, each with the reason */
+  except: string[] | null;
+}
+
+/** Only is what the changes on a page have in common. */
+export type RecordOnly = 'automation' | 'except' | 'unsaid' | 'untested';
+
+/** A Page is a part of the history, the newest change first. */
+export interface RecordPage {
+  changes: RecordChange[] | null;
+  /** Next is where the next page begins, or empty at the end of the history. */
+  next: string;
+}
+
 /** RefinementJob is a run that reworked the prompt of a task in the backlog. */
 export interface RefinementJob {
   id: string;
@@ -2464,6 +2513,14 @@ export interface ShippingPull {
 
 /** A Reason is what was found in a repository that speaks for a choice. */
 export type ShippingReason = 'deploys' | 'organization' | 'pull_only' | 'queue' | 'tags';
+
+/**
+ * shippingRecord is a part of what git keeps of the changes of a repository, with those of
+ * their tasks that are still here.
+ */
+export interface ShippingRecord extends RecordPage {
+  tasks: ShippingTask[] | null;
+}
 
 /** Released is one release. */
 export interface ShippingRelease {
@@ -3730,6 +3787,8 @@ export interface WorkspaceRecord {
    */
   shipping: Shipping;
   shipping_of: Record<string, Shipping> | null;
+  /** Recorded is whether each commit says who accepted the work. */
+  recorded: boolean;
   /** Programs are those that a preview starts. */
   programs: AppProgram[] | null;
   /** NotesHidden is whether the agents are not told of the notes. */

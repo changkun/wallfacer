@@ -101,24 +101,33 @@ func (s *Source) readGit(ctx context.Context) error {
 }
 
 func (s *Source) askGit(ctx context.Context) error {
-	here := tip(ctx, s.Folder, "refs/heads/"+s.Branch)
-	there := tip(ctx, s.Folder, "refs/remotes/origin/"+s.Branch)
-	// The one that has the commits of both. After the two went apart, what is on
-	// the remote counts: only that can be released.
-	ref := there
-	if here != "" && (there == "" || isAncestor(ctx, s.Folder, there, here)) {
-		ref = here
+	at, err := Newest(ctx, s.Folder)
+	if err != nil {
+		return err
 	}
-	if ref == "" {
-		return fmt.Errorf("%s of %s: %w", s.Branch, s.Folder, ErrNoBranch)
+	s.Sent = at
+	if gitutil.HasOriginRemote(s.Folder) {
+		s.Sent = tip(ctx, s.Folder, "refs/remotes/origin/"+s.Branch)
 	}
-	s.Sent = there
-	if there == "" && !gitutil.HasOriginRemote(s.Folder) {
-		s.Sent = here
-	}
-	var err error
-	s.History, err = release.Read(ctx, s.Folder, ref, shownReleases)
+	s.History, err = release.Read(ctx, s.Folder, at, shownReleases)
 	return err
+}
+
+// Newest returns the last commit of the branch that the repository in folder makes its
+// releases from, here or on the remote as it was fetched last: the one that has the commits
+// of both. After the two went apart, what is on the remote counts, because only that can be
+// released.
+func Newest(ctx context.Context, folder string) (commit string, err error) {
+	branch := BranchOf(folder)
+	here, there := tip(ctx, folder, "refs/heads/"+branch), tip(ctx, folder, "refs/remotes/origin/"+branch)
+	commit = there
+	if here != "" && (there == "" || isAncestor(ctx, folder, there, here)) {
+		commit = here
+	}
+	if commit == "" {
+		return "", fmt.Errorf("%s of %s: %w", branch, folder, ErrNoBranch)
+	}
+	return commit, nil
 }
 
 func (s *Source) newestTag() string {
