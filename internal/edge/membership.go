@@ -42,16 +42,15 @@ type ruleKeeper struct {
 	gate    *coordinationGate
 	book    *rules.Book
 	version string // of Wallfacer
-	changed func(context.Context)
+	changed func()
 }
 
 // follow returns what asks for the rules until its context ends: when the bell rings, and
-// from time to time. A new month is a change too, because nothing is spent in it yet.
+// from time to time.
 func (k *ruleKeeper) follow(ruled <-chan struct{}) func(context.Context) {
 	return func(ctx context.Context) {
 		tick := time.NewTicker(askRulesEvery)
 		defer tick.Stop()
-		month := rules.Month(time.Now())
 		for {
 			select {
 			case <-ctx.Done():
@@ -64,9 +63,8 @@ func (k *ruleKeeper) follow(ruled <-chan struct{}) func(context.Context) {
 			if err != nil {
 				logger.Main.InfoContext(ctx, "the rules of the organization may not be up to date", "error", err)
 			}
-			if now := rules.Month(time.Now()); changed || now != month {
-				month = now
-				k.changed(ctx)
+			if changed {
+				k.changed()
 			}
 			if k.book.Given().Number == had {
 				continue

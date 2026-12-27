@@ -90,9 +90,6 @@ func (b *Board) checkMessage(ctx context.Context, chats *agentsession.Manager, i
 	case req.FocusedSpec != "" && req.FocusedTask != "":
 		return agentsession.Outgoing{}, &refusal{failure: failChatTwoSubjects}
 	}
-	if refused := b.chatsAreOver(); refused != nil {
-		return agentsession.Outgoing{}, refused
-	}
 	message := agentsession.NewOutgoing(id, req.Message)
 	message.Model = strings.TrimSpace(req.Model)
 	if _, refused := b.answersOn(message.Choice); refused != nil {

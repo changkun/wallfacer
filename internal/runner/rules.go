@@ -37,11 +37,6 @@ func (r *Runner) rulesOf(task *store.Task) rules.Rules {
 	return task.Under(r.rules, r.homeOf(task.ID).folders)
 }
 
-// heldBy returns why no agent may work on a task at present, or nil when one may.
-func (r *Runner) heldBy(task *store.Task) *store.Held {
-	return task.HeldBy(r.rules, r.homeOf(task.ID).folders)
-}
-
 // foldersOf returns those that a task works in, or the folders of its workspace when it is
 // gone.
 func (r *Runner) foldersOf(t taskRecord) []string {
@@ -50,44 +45,6 @@ func (r *Runner) foldersOf(t taskRecord) []string {
 		folders = task.Folders(folders)
 	}
 	return folders
-}
-
-// isHeld has a task wait that no agent may work on, and reports whether it does.
-func (r *Runner) isHeld(t taskRecord) bool {
-	task, err := t.read()
-	if err != nil {
-		return false // the run finds that out too
-	}
-	held := r.heldBy(task)
-	switch {
-	case held != nil:
-		t.hold(*held)
-		return true
-	case task.Held != nil:
-		t.release()
-	}
-	return false
-}
-
-func (t taskRecord) hold(why store.Held) {
-	t.event(store.EventTypeSystem, map[string]string{"result": why.Text})
-	t.check("that a rule holds the task", t.store.Hold(t.ctx, t.id, why))
-}
-
-func (t taskRecord) release() {
-	t.check("that no rule holds the task", t.store.Release(t.ctx, t.id))
-}
-
-// RulesChanged releases the tasks that the rules as they are now do not hold any more. Those
-// that were told something then go on with it.
-func (r *Runner) RulesChanged(ctx context.Context) {
-	for _, h := range r.homes() {
-		for _, task := range h.store.ListTasks(ctx, false) {
-			if task.Held != nil && r.heldBy(&task) == nil {
-				r.recordIn(h.store, task.ID).release()
-			}
-		}
-	}
 }
 
 // wantReview hands work to its person that agents have to look at before it lands. What is

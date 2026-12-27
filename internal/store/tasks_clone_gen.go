@@ -78,10 +78,6 @@ func deepCloneTask(t *Task) Task {
 		startedAt := *t.StartedAt
 		cp.StartedAt = &startedAt
 	}
-	if t.Held != nil {
-		held := *t.Held
-		cp.Held = &held
-	}
 	if t.TakesBack != nil {
 		takesBack := *t.TakesBack
 		cp.TakesBack = &takesBack

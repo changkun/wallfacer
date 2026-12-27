@@ -28,10 +28,6 @@ var (
 		"In your organization another person looks at work before it lands. Nobody has approved this pull request yet.")
 	failRuleRelease = newFailure(http.StatusConflict, "rule_release",
 		"In your organization only owners make releases. Ask one of them.")
-	failRuleHeld = newFailure(http.StatusConflict, "rule_held",
-		"A rule of your organization keeps agents from working on this task.")
-	failRuleMonth = newFailure(http.StatusConflict, "rule_month",
-		"You have spent what a member of your organization may spend in a month, so no agent answers until the next one.")
 	failRuleFirm = newFailure(http.StatusConflict, "rule_firm",
 		"An owner of your organization allows no exception from this rule.")
 	failRuleReason = newFailure(http.StatusUnprocessableEntity, "rule_reason",
@@ -77,55 +73,18 @@ func (b *Board) ruleFor(task *store.Task) rules.Rules {
 	return b.rules.Of(task.Folders(b.Folders())...)
 }
 
-// heldUp returns why no agent may work on a task, or nil when one may.
-func (b *Board) heldUp(task *store.Task) *refusal {
-	held := task.HeldBy(b.rules, b.Folders())
-	if held == nil {
-		return nil
-	}
-	refused := b.against(failRuleHeld, held.Rule, b.ruleFor(task).Allows(held.Rule))
-	refused.details["why"] = held.Text
-	return refused
-}
-
-// excuses are part of a request for something that a rule can be against.
-type excuses struct {
-	Anyway []rules.Excuse `json:"anyway"`
-}
-
-// goesOnAnyway makes the exceptions that a person has an excuse for, and returns the task or
-// why no agent may work on it even so. The caller holds promoteMu.
-func (b *Board) goesOnAnyway(ctx context.Context, task *store.Task, anyway []rules.Excuse) (*store.Task, *refusal) {
-	task, refused := b.except(ctx, task, anyway)
-	if refused == nil {
-		refused = b.heldUp(task)
-	}
-	return task, refused
-}
-
-// isFree reports whether no rule keeps agents from working on a task.
-func (b *Board) isFree(task *store.Task) bool { return task.HeldBy(b.rules, b.Folders()) == nil }
-
 // SetRules has the rules of the organization that this computer has joined hold. The runner
 // has the same book.
 func (h *Handler) SetRules(book *rules.Book) { h.rules = book }
 
-// RulesChanged has the tasks go on that no rule holds any more, and tells the consoles and
-// what works by itself.
-func (h *Handler) RulesChanged(ctx context.Context) {
-	h.runner.RulesChanged(ctx)
-	h.boards.changed.Publish(struct{}{})
-}
+// RulesChanged tells the consoles and what works by itself that there are other rules.
+func (h *Handler) RulesChanged() { h.boards.changed.Publish(struct{}{}) }
 
 // under returns the rules that hold for the workspace.
 func (b *Board) under() rules.Rules { return b.rules.Of(b.Folders()...) }
 
-// may reports whether the rules let the automation of the workspace do something. It has no
-// agent work once the person has spent what they may in a month.
-func (b *Board) may(act rules.Act) bool {
-	under := b.under()
-	return under.May(act) && (act == rules.Accept || !b.rules.MonthIsSpent(under))
-}
+// may reports whether the rules let the automation of the workspace do something.
+func (b *Board) may(act rules.Act) bool { return b.under().May(act) }
 
 // spend books what agents have used for work in some folders with the organization whose
 // rules hold there, if any.
@@ -133,15 +92,6 @@ func (h *Handler) spend(ctx context.Context, used store.TaskUsage, folders ...st
 	if err := used.Spend(h.rules, folders...); err != nil {
 		logger.Handler.WarnContext(ctx, "what an agent has used does not count for the month", "usd", used.CostUSD, "error", err)
 	}
-}
-
-// chatsAreOver returns why no agent answers a chat of the workspace, or nil when one does. A
-// chat has no work that could say why it went on, so there is no exception.
-func (b *Board) chatsAreOver() *refusal {
-	if !b.rules.MonthIsSpent(b.under()) {
-		return nil
-	}
-	return b.against(failRuleMonth, rules.RuleMonth, false)
 }
 
 // lands returns how the work of a task lands in a folder.
@@ -184,14 +134,12 @@ type boardRules struct {
 	Lands map[string]shipchoice.Land `json:"lands"`
 	// Idle has the switches of the automation that do nothing, also when they are on.
 	Idle []string `json:"idle"`
-	// Spent is what the person has spent this month under the rules, in US dollars.
-	Spent float64 `json:"spent"`
 }
 
 // boardRules returns nil when no rules hold for the workspace.
 func (b *Board) boardRules() *boardRules {
 	given := b.rules.Given()
-	shown := boardRules{Organization: given.Organization, Owner: given.Owner, Rules: b.under(), Lands: map[string]shipchoice.Land{}, Idle: []string{}, Spent: b.rules.Spent()}
+	shown := boardRules{Organization: given.Organization, Owner: given.Owner, Rules: b.under(), Lands: map[string]shipchoice.Land{}, Idle: []string{}}
 	if len(shown.Rules.Repositories) == 0 {
 		return nil
 	}

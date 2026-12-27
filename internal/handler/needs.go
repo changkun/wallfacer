@@ -206,9 +206,6 @@ func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) (why string
 	if t.Status != store.TaskStatusWaiting || t.WaitsForHost() || t.WaitsForAnswer() || b.may(rules.Start) && t.IsAsked(b.record().TurnsAlone()) || b.isJudged(t) {
 		return "", 0
 	}
-	if t.Held != nil {
-		return t.Held.Text, 0
-	}
 	switch ready, _ := b.readyToSubmit(t); {
 	case ready && b.lacksReview(t, true):
 		return "The work is not reviewed yet", 0

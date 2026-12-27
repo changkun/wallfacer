@@ -17,7 +17,6 @@ import (
 	"latere.ai/x/pkg/statemachine"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
-	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -71,7 +70,6 @@ type taskChange struct {
 	Status         *store.TaskStatus `json:"status"`
 	Archived       *bool             `json:"archived"`
 	Deleted        *bool             `json:"deleted"` // only false, which restores the task
-	excuses                          // from rules against its start
 }
 
 // UpdateTask answers PATCH …/tasks/{id} with the task after the change.
@@ -247,7 +245,7 @@ func (b *Board) moveTask(ctx context.Context, s *store.Store, task *store.Task, 
 	case store.TaskStatusBacklog:
 		return b.retryTask(ctx, s, task, c)
 	default:
-		return b.startTask(ctx, s, task.ID, c.Anyway)
+		return b.startTask(ctx, s, task.ID)
 	}
 }
 
@@ -271,7 +269,7 @@ func (b *Board) retryTask(ctx context.Context, s *store.Store, task *store.Task,
 
 // startTask starts the agent of a task in the backlog if one more may run. Tests
 // have a limit of their own.
-func (b *Board) startTask(ctx context.Context, s *store.Store, id uuid.UUID, anyway []rules.Excuse) *refusal {
+func (b *Board) startTask(ctx context.Context, s *store.Store, id uuid.UUID) *refusal {
 	// The watchers count and start tasks under the same lock. Without it, both
 	// could take the last place.
 	promoteMu.Lock()
@@ -283,10 +281,6 @@ func (b *Board) startTask(ctx context.Context, s *store.Store, id uuid.UUID, any
 	if !task.IsTestRun && !b.hasRoom(s) {
 		return &refusal{failure: failParallelLimit, details: map[string]any{"limit": b.maxConcurrentTasks()}}
 	}
-	task, refused := b.goesOnAnyway(ctx, task, anyway)
-	if refused != nil {
-		return refused
-	}
 	if task.Shared != nil { // whoever starts it has read what it says
 		if err := s.TextSeen(ctx, id); err != nil {
 			return &refusal{failure: failTaskNotSaved, cause: err}
@@ -295,11 +289,11 @@ func (b *Board) startTask(ctx context.Context, s *store.Store, id uuid.UUID, any
 	return taskRefusal(b.startFromBacklog(ctx, s, task, store.TriggerUser))
 }
 
-// startNew starts a task that was just made. Without room for one more, or while a rule holds
-// it, the task stays in the backlog, where the person finds it.
+// startNew starts a task that was just made. Without room for one more, the task stays in the
+// backlog, where the person finds it.
 func (b *Board) startNew(ctx context.Context, id uuid.UUID) (started bool, refused *refusal) {
-	refused = b.startTask(ctx, b.store, id, nil)
-	if refused != nil && (refused.failure == failParallelLimit || refused.failure == failRuleHeld) {
+	refused = b.startTask(ctx, b.store, id)
+	if refused != nil && refused.failure == failParallelLimit {
 		return false, nil
 	}
 	return refused == nil, refused

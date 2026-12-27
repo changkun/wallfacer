@@ -4,7 +4,6 @@
 package runner_test
 
 import (
-	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -239,55 +238,8 @@ func TestRules_WhoseModelsReadTheCode(t *testing.T) {
 	}
 }
 
-// TestRules_WhatATaskCosts stops a task at the limit of the organization, and leaves one in
-// the backlog that no agent has begun. The first goes on with what was said to it when the
-// limit is higher.
-func TestRules_WhatATaskCosts(t *testing.T) {
-	t.Parallel()
-	team := joins(t)
-	repo, _ := ofAcme(t, "tally")
-	b := serverIn(t, shipsFrom(t, push, repo), nil, team.serve)
-	b.follow(taskRules(says("done"), says("done")))
-	costs := func(task *store.Task, usd float64) {
-		t.Helper()
-		if err := b.store.AccumulateSubAgentUsage(t.Context(), task.ID, store.SandboxActivityImplementation, store.TaskUsage{CostUSD: usd - task.Usage.CostUSD}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	isHeld := func(task *store.Task, status store.TaskStatus) {
-		t.Helper()
-		const text = "In Acme a task costs at most $5.00. This one has cost $6.00."
-		if task.Status != status || task.Held == nil || *task.Held != (store.Held{Rule: rules.RuleTask, Text: text}) || len(b.taskLaunches()) != 1 {
-			t.Fatalf("status %q, held %+v after %d turns, want %q", task.Status, task.Held, len(b.taskLaunches()), status)
-		}
-	}
-	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
-	team.says(rules.Rules{TaskCost: 5})
-	costs(task, 6)
-	held := b.tell(task, "go on")
-	isHeld(held, store.TaskStatusWaiting)
-	if held.HasNews() || len(held.WaitingMessages()) != 1 {
-		t.Fatalf("a message starts a task that is held: %+v", held.WaitingMessages())
-	}
-	fresh := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})
-	costs(fresh, 6)
-	isHeld(b.run(fresh), store.TaskStatusBacklog)
-
-	team.says(rules.Rules{TaskCost: 20})
-	b.RulesChanged(t.Context())
-	free := b.task(task)
-	if free.Held != nil || !free.HasNews() || b.task(fresh).Held != nil {
-		t.Fatalf("the tasks are held by %+v and %+v", free.Held, b.task(fresh).Held)
-	}
-	b.carry()
-	if got := b.task(task); len(b.taskLaunches()) != 2 || got.Held != nil || got.Status != store.TaskStatusWaiting {
-		t.Errorf("status %q after %d turns", got.Status, len(b.taskLaunches()))
-	}
-}
-
 // TestRules_WhatAMonthCosts counts what agents do in the repositories of the organization, and
-// nothing else. Once that is all that a member may spend, an agent stops after its turn, and
-// none begins.
+// nothing else.
 func TestRules_WhatAMonthCosts(t *testing.T) {
 	t.Parallel()
 	team := joins(t)
@@ -301,50 +253,9 @@ func TestRules_WhatAMonthCosts(t *testing.T) {
 
 	repo, _ := ofAcme(t, "tally")
 	b := serverIn(t, shipsFrom(t, push, repo), nil, team.serve)
-	b.follow(taskRules(says("done"), ends("part", "max_tokens", false), says("too much")))
+	b.follow(taskRules(says("done")))
 	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
 	if got := team.book.Report("").Spent; len(got) != 1 || got[0].USD != task.Usage.CostUSD || got[0].USD == 0 || got[0].Tokens != int64(task.Usage.AllTokens()) || got[0].Unpriced != 0 {
-		t.Fatalf("the month has %+v, and the task %+v", got, task.Usage)
-	}
-
-	team.says(rules.Rules{MonthCost: team.book.Spent() + 0.1}) // an answer costs more
-	task = b.tell(task, "more")
-	if n := len(b.taskLaunches()); n != 2 || task.Status != store.TaskStatusWaiting || task.Held == nil || task.Held.Rule != rules.RuleMonth || !strings.HasPrefix(task.Held.Text, "In Acme a member spends at most $") {
-		t.Errorf("status %q, held %+v after %d turns, want it to stop after two", task.Status, task.Held, n)
-	}
-	fresh := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
-	if fresh.Status != store.TaskStatusBacklog || fresh.Held == nil || len(b.taskLaunches()) != 2 {
-		t.Errorf("a new task is %q, held %+v", fresh.Status, fresh.Held)
-	}
-
-	team.says(rules.Rules{})
-	b.RulesChanged(t.Context())
-	if a, b := b.task(task).Held, b.task(fresh).Held; a != nil || b != nil {
-		t.Errorf("without the limit the tasks are held by %+v and %+v", a, b)
-	}
-}
-
-// TestRules_WhatATaskCostsWhileItWorks stops an agent that would go on by itself once its
-// task has reached the limit of the organization, and a test in the same way.
-func TestRules_WhatATaskCostsWhileItWorks(t *testing.T) {
-	t.Parallel()
-	team := joins(t)
-	repo, _ := ofAcme(t, "tally")
-	b := serverIn(t, shipsFrom(t, push, repo), nil, team.serve)
-	b.follow(taskRules(says("done"), ends("part", "max_tokens", false), says("too much")))
-	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
-
-	team.says(rules.Rules{TaskCost: task.Usage.CostUSD + 0.1}) // an answer costs more
-	task = b.tell(task, "more")
-	if n := len(b.taskLaunches()); n != 2 || task.Status != store.TaskStatusWaiting || task.Held == nil || task.Held.Rule != rules.RuleTask {
-		t.Errorf("status %q, held %+v after %d turns, want it to stop after two", task.Status, task.Held, n)
-	}
-
-	if err := errors.Join(b.store.UpdateTaskTestRun(t.Context(), task.ID, true, ""), b.store.UpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress)); err != nil {
-		t.Fatal(err)
-	}
-	task = b.test(task, "judge it")
-	if n := len(b.taskLaunches()); n != 2 || task.IsTestRun || task.Status != store.TaskStatusWaiting || task.LastTestResult != "" {
-		t.Errorf("status %q, a test: %t with %q after %d turns", task.Status, task.IsTestRun, task.LastTestResult, n)
+		t.Errorf("the month has %+v, and the task %+v", got, task.Usage)
 	}
 }

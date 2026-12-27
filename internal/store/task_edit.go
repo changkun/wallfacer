@@ -145,6 +145,5 @@ func (t *Task) TokensSpent() bool {
 	return t.MaxInputTokens > 0 && t.Usage.AllInputTokens() >= t.MaxInputTokens
 }
 
-// Spent reports whether a limit keeps the task from going on by itself: one of its own, or
-// one of its organization.
-func (t *Task) Spent() bool { return t.CostSpent() || t.TokensSpent() || t.Held != nil }
+// Spent reports whether one of its limits keeps the task from going on by itself.
+func (t *Task) Spent() bool { return t.CostSpent() || t.TokensSpent() }

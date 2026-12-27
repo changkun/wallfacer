@@ -33,7 +33,8 @@ func (b *Board) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	req, ok := decodeOptionalBody[struct {
 		Message  string      `json:"message"`
 		LookedAt []look.File `json:"looked_at"` // as an earlier answer or ListTasksToLookAt had them
-		excuses
+		// Anyway are the reasons to land although a rule is against it.
+		Anyway []rules.Excuse `json:"anyway"`
 	}](w, r)
 	if !ok {
 		return

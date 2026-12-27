@@ -62,7 +62,7 @@ func (a *aTeam) saysTo(t *testing.T, owner bool, r rules.Rules) {
 	r.Repositories = []string{a.about}
 	_, err := a.book.Take("computer", rules.Given{ID: "acme", Organization: "Acme", Owner: owner, Rules: r})
 	must(t, err)
-	a.h.RulesChanged(t.Context())
+	a.h.RulesChanged()
 }
 
 func wantRule(t *testing.T, rec *httptest.ResponseRecorder, code string, rule rules.Rule) {
@@ -111,25 +111,14 @@ func TestRules_WhatTheSwitchesDo(t *testing.T) {
 	}
 }
 
-// TestRules_WhatStartsWithoutASwitch waits for a person when nothing may start without one,
-// or when they have spent what they may in the month: a task with a date, a routine, another
-// try, and the question of another task. All of them go on as soon as the rule is gone, and
-// in another workspace of the server at once.
+// TestRules_WhatStartsWithoutASwitch waits for a person when nothing may start without one: a
+// task with a date, a routine, another try, and the question of another task. All of them go
+// on as soon as the rule is gone, and in another workspace of the server at once.
 func TestRules_WhatStartsWithoutASwitch(t *testing.T) {
 	t.Parallel()
-	for name, rule := range map[string]rules.Rules{"a person starts": {Alone: rules.AloneNothing}, "the month is spent": {MonthCost: 5}} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			startsWithoutASwitch(t, rule)
-		})
-	}
-}
-
-func startsWithoutASwitch(t *testing.T, against rules.Rules) {
 	repo := atHost(t)
 	a := newManagedAPI(t, repo).follows(t, repo)
-	a.says(t, against)
-	must(t, a.book.Spend(5, 100, repo))
+	a.says(t, rules.Rules{Alone: rules.AloneNothing})
 	must(t, os.WriteFile(a.env, []byte("WALLFACER_MAX_PARALLEL=10\n"), 0o600))
 	own, err := a.m.Create("", []string{newRepo(t)}, nil)
 	must(t, err)
@@ -235,13 +224,6 @@ func TestRules_WhatNeedsThePerson(t *testing.T) {
 		becomes func(ctx context.Context, s *store.Store, id uuid.UUID) error
 		why     string
 	}{
-		"held": {
-			status: store.TaskStatusInProgress,
-			becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
-				return s.Hold(ctx, id, store.Held{Rule: rules.RuleTask, Text: "It has cost too much."})
-			},
-			why: "It has cost too much.",
-		},
 		"not reviewed": {
 			rules:  rules.Rules{Review: rules.ByAgent},
 			status: store.TaskStatusWaiting,
@@ -403,9 +385,6 @@ func TestRules_AreOnTheStream(t *testing.T) {
 	next(`"idle":["autosubmit","autosync","autotest","review"]`)
 	team.says(t, rules.Rules{Alone: rules.AloneNothing})
 	next(`"idle":["autoimplement","autosubmit","autosync","autotest","repair","review","revise"]`)
-	must(t, team.book.Spend(5, 100, f.repo))
-	team.says(t, rules.Rules{MonthCost: 5})
-	next(`"idle":["autoimplement","autosync","autotest","repair","review","revise"],"spent":5`)
 	team.about = "github.com/acme/other"
 	team.says(t, rules.Rules{Land: rules.ByMerger})
 	next("null")
@@ -424,7 +403,7 @@ func TestRules_WhatTheHostHolds(t *testing.T) {
 	says := func(repository string) {
 		f.answers = map[string]any{"repository": map[string]any{"data": map[string]any{"repository": jsontext.Value(repository)}}}
 	}
-	all := rules.Rules{Land: rules.ByMerger, Review: rules.ByPerson, OwnersRelease: true, Alone: rules.AloneNothing, TaskCost: 5}
+	all := rules.Rules{Land: rules.ByMerger, Review: rules.ByPerson, OwnersRelease: true, Alone: rules.AloneNothing}
 	const tags = `"rulesets":{"nodes":[{"enforcement":"ACTIVE","conditions":{"refName":{"include":["refs/tags/v*"],"exclude":[]}},"rules":{"nodes":[{}]}}]}`
 	const approved = `"ref":{"rules":{"nodes":[{"type":"PULL_REQUEST","parameters":{"requiredApprovingReviewCount":1}}]}}`
 

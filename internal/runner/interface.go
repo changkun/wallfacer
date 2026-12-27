@@ -106,9 +106,6 @@ type Interface interface {
 	// work in some folders it has only the accounts that the organization lets read them.
 	Computer(folders ...string) harness.Computer
 
-	// RulesChanged releases the tasks that the rules of the organization do not hold any more.
-	RulesChanged(ctx context.Context)
-
 	// Shutdown context.
 	ShutdownCtx() context.Context
 

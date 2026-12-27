@@ -75,9 +75,6 @@ func (r *Runner) Test(taskID uuid.UUID, prompt string) {
 // whether the task goes on with messages that came meanwhile. testPrompt is for
 // a test; other runs take their prompt from the task.
 func (r *Runner) runOnce(t taskRecord, testPrompt string) (goesOn bool) {
-	if r.isHeld(t) {
-		return false
-	}
 	run, err := r.newTaskRun(t, testPrompt)
 	if err != nil {
 		r.failTask(t, failure{err: err})
@@ -408,13 +405,9 @@ func (x *taskRun) startOver(why error) {
 }
 
 // overrun is what a task has spent beyond a limit.
-type overrun struct {
-	text string
-	held *store.Held // when the limit is one of the organization
-}
+type overrun struct{ text string }
 
-// overBudget returns nil while a task is within its limits: those that its user has set, and
-// those of the organization.
+// overBudget returns nil while a task is within the limits that its user has set.
 func (x *taskRun) overBudget() *overrun {
 	task, err := x.read()
 	if err != nil {
@@ -426,20 +419,11 @@ func (x *taskRun) overBudget() *overrun {
 	case task.TokensSpent():
 		return &overrun{text: fmt.Sprintf("The limit of %d input tokens is reached: the task has used %d.", task.MaxInputTokens, task.Usage.AllInputTokens())}
 	}
-	if held := x.r.heldBy(task); held != nil {
-		return &overrun{text: held.Text, held: held}
-	}
 	return nil
 }
 
-// pauseForBudget hands the task to its user, who can raise the limit, or ask an owner of the
-// organization to.
+// pauseForBudget hands the task to its user, who can raise the limit.
 func (x *taskRun) pauseForBudget(spent *overrun) {
-	if spent.held != nil {
-		x.hold(*spent.held)
-		x.r.GenerateOversightBackground(x.id)
-		return
-	}
 	x.failsFor(store.FailureCategoryBudget)
 	x.event(store.EventTypeSystem, map[string]any{"message": spent.text, "budget_exceeded": true})
 	if x.testing {

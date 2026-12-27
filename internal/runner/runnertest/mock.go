@@ -355,9 +355,6 @@ func (m *MockRunner) Computer(folders ...string) harness.Computer {
 	return c
 }
 
-// RulesChanged does nothing.
-func (m *MockRunner) RulesChanged(context.Context) {}
-
 func (m *MockRunner) reads(folders ...string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

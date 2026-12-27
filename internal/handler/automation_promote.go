@@ -73,7 +73,7 @@ func failedTest(t *store.Task) bool {
 func (b *Board) findFailedTests(ctx context.Context, s *store.Store) []uuid.UUID {
 	var found []uuid.UUID
 	for _, t := range s.ListTasksByStatus(ctx, store.TaskStatusWaiting) {
-		if !failedTest(&t) || !b.isFree(&t) {
+		if !failedTest(&t) {
 			continue
 		}
 		if t.TestFailCount >= constants.MaxTestFailRetries {
@@ -141,10 +141,6 @@ func (b *Board) findReadyTasks(ctx context.Context, s *store.Store) []uuid.UUID 
 // Routines are templates that their own engine runs.
 func (b *Board) canStart(ctx context.Context, s *store.Store, t *store.Task) bool {
 	if t.Status != store.TaskStatusBacklog || t.IsRoutine() {
-		return false
-	}
-	if !b.isFree(t) {
-		b.incAutoimplementAction("auto_promoter", "skipped_rule")
 		return false
 	}
 	if !isDue(t) {
