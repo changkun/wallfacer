@@ -163,6 +163,7 @@ type threadSummary struct {
 	Active   bool      `json:"active,omitzero"` // the one opened last
 	Mode     chatMode  `json:"mode"`
 	TaskID   string    `json:"task_id,omitempty"` // with mode "task"
+	Project  string    `json:"project,omitempty"` // that of the task, when it is about one
 
 	Waiting []waitingMessage `json:"waiting,omitempty"` // the first sent first
 }
@@ -188,7 +189,8 @@ type threadList struct {
 	BusyThreadID string          `json:"busy_thread_id"` // the one the agent answers in
 }
 
-func summarizeThread(chats *agentsession.Manager, m agentsession.SessionMeta) threadSummary {
+func (b *Board) summarizeThread(ctx context.Context, m agentsession.SessionMeta) threadSummary {
+	chats := b.agentSession.Sessions()
 	mode, taskID := threadMode(chats, m.ID)
 	var waiting []waitingMessage
 	for _, o := range chats.Waiting(m.ID) {
@@ -205,6 +207,7 @@ func summarizeThread(chats *agentsession.Manager, m agentsession.SessionMeta) th
 		Active:   m.ID == chats.ActiveID(),
 		Mode:     mode,
 		TaskID:   taskID,
+		Project:  b.projectOfChat(ctx, m.ID),
 		Waiting:  waiting,
 	}
 }
@@ -238,7 +241,7 @@ func (b *Board) ListAgentSessions(w http.ResponseWriter, r *http.Request) {
 		if b.chatHidden(r, m.ID) {
 			continue
 		}
-		list.Threads = append(list.Threads, summarizeThread(chats, m))
+		list.Threads = append(list.Threads, b.summarizeThread(r.Context(), m))
 	}
 	if active := chats.ActiveID(); !b.chatHidden(r, active) {
 		list.ActiveID = active
@@ -250,6 +253,7 @@ func (b *Board) ListAgentSessions(w http.ResponseWriter, r *http.Request) {
 }
 
 type createThreadRequest struct {
+	Project     string `json:"project"`
 	Name        string `json:"name"`         // else "Chat N"
 	FocusedTask string `json:"focused_task"` // makes it a chat about this task
 }
@@ -269,12 +273,16 @@ func (b *Board) CreateAgentSession(w http.ResponseWriter, r *http.Request) {
 		refused.answer(w, r)
 		return
 	}
-	meta, err := chats.Create(strings.TrimSpace(req.Name), agentsession.ResumeInfo{FocusedTask: task})
+	if refused := b.checkProject(req.Project); refused != nil {
+		refused.answer(w, r)
+		return
+	}
+	meta, err := chats.Create(strings.TrimSpace(req.Name), req.Project, agentsession.ResumeInfo{FocusedTask: task})
 	if err != nil {
 		fail(w, r, failChatNotSaved, err)
 		return
 	}
-	httpjson.Write(w, http.StatusCreated, summarizeThread(chats, meta))
+	httpjson.Write(w, http.StatusCreated, b.summarizeThread(r.Context(), meta))
 }
 
 type patchThreadRequest struct {
@@ -325,7 +333,7 @@ func (b *Board) PatchAgentSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b.answerNext() // what waits in an archived chat goes on when it is back
-	httpjson.Write(w, http.StatusOK, summarizeThread(chats, meta))
+	httpjson.Write(w, http.StatusOK, b.summarizeThread(r.Context(), meta))
 }
 
 // DeleteAgentSession removes an archived chat and its messages for good.

@@ -356,7 +356,7 @@ func TestEdge_ALetterThatCannotGoYet(t *testing.T) {
 	b.settle()
 }
 
-// TestEdge_TwoTasksChangeOneFile checks that both of them hear of it.
+// TestEdge_TwoTasksChangeOneFile checks that both of them hear of it, also in two projects.
 func TestEdge_TwoTasksChangeOneFile(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, []string{runner.NewRepo(t)}, among(
@@ -364,7 +364,7 @@ func TestEdge_TwoTasksChangeOneFile(t *testing.T) {
 		rule{Match: "", Replies: []reply{held(says("one")), held(says("two"))}},
 	))
 	one := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Prompt: "rename Get"})
-	two := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Prompt: "remove Set"})
+	two := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Prompt: "remove Set", Project: "other"})
 	b.RunBackground(one.ID)
 	b.RunBackground(two.ID)
 	runner.WaitUntil(t, "both agents work", func() bool { return len(b.taskLaunches()) == 2 })

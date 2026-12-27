@@ -215,26 +215,32 @@ func (b *Board) ChangeComment(w http.ResponseWriter, r *http.Request) {
 
 // SendComments gives comments on files to the agents that they are for.
 func (b *Board) SendComments(w http.ResponseWriter, r *http.Request) {
-	req, ok := decodeBody[struct {
-		Threads []string `json:"threads"`
-		New     bool     `json:"new"` // to a new chat or task, whoever has worked on it
-	}](w, r)
+	req, ok := decodeBody[commentsToSend](w, r)
 	if !ok {
 		return
 	}
-	if refused := b.sendComments(r, req.Threads, req.New); refused != nil {
+	if refused := b.sendComments(r, req); refused != nil {
 		refused.answer(w, r)
 		return
 	}
 	b.onFiles(r.Context()).answer(w, r)
 }
 
-func (b *Board) sendComments(r *http.Request, ids []string, afresh bool) *refusal {
+type commentsToSend struct {
+	Threads []string `json:"threads"`
+	New     bool     `json:"new"`     // to a new chat or task, whoever has worked on it
+	Project string   `json:"project"` // of the chat or the task that is made for them
+}
+
+func (b *Board) sendComments(r *http.Request, send *commentsToSend) *refusal {
+	if refused := b.checkProject(send.Project); refused != nil {
+		return refused
+	}
 	b.sending.Lock()
 	defer b.sending.Unlock()
 	b.freeComments(r.Context())
 	d := b.onFiles(r.Context())
-	open, err := d.open(ids)
+	open, err := d.open(send.Threads)
 	if err != nil {
 		return &refusal{failure: failCommentsNotRead, cause: err}
 	}
@@ -248,8 +254,8 @@ func (b *Board) sendComments(r *http.Request, ids []string, afresh bool) *refusa
 	if err := b.store.Comments().Follow(follow); err != nil {
 		return &refusal{failure: failCommentNotSaved, cause: err}
 	}
-	for _, p := range parcels(open, d.receiver, afresh) {
-		if refused := b.handOver(r, p); refused != nil {
+	for _, p := range parcels(open, d.receiver, send.New) {
+		if refused := b.handOver(r, p, send.Project); refused != nil {
 			return refused
 		}
 	}
@@ -282,14 +288,14 @@ func parcels(open []comments.Placed, receiver func(comments.Thread) commentRecei
 }
 
 // handOver gives comments to their agent, which goes to work on them. Nothing of it depends on
-// the browser that asks.
-func (b *Board) handOver(r *http.Request, p parcel) *refusal {
+// the browser that asks. An agent that is not there yet is made in the project.
+func (b *Board) handOver(r *http.Request, p parcel, project string) *refusal {
 	ctx := context.WithoutCancel(r.Context())
 	switch {
 	case p.to.Kind == toChat:
-		return b.tellChat(ctx, p)
+		return b.tellChat(ctx, p, project)
 	case p.to.ID == "":
-		return b.makeTaskOf(ctx, p.comments)
+		return b.makeTaskOf(ctx, p.comments, project)
 	default:
 		return b.tellTask(ctx, uuid.MustParse(p.to.ID), p.comments)
 	}
@@ -310,10 +316,10 @@ func (b *Board) tellTask(ctx context.Context, id uuid.UUID, about []comments.Pla
 }
 
 // makeTaskOf makes a task of comments, and starts it when there is room for one more.
-func (b *Board) makeTaskOf(ctx context.Context, about []comments.Placed) *refusal {
+func (b *Board) makeTaskOf(ctx context.Context, about []comments.Placed, project string) *refusal {
 	asked, on := comments.Ask(about, 1), b.store.Comments()
 	opts := store.TaskCreateOptions{
-		ID: uuid.New(), Title: titleOf(about), Comments: asked,
+		ID: uuid.New(), Title: titleOf(about), Comments: asked, Project: project,
 		Prompt: comments.Say("Do what these comments on the code ask for.", asked),
 	}
 	setOwner(ctx, &opts)
@@ -340,14 +346,14 @@ func titleOf(about []comments.Placed) string {
 }
 
 // tellChat has the agent of a chat work on a spec, in a new chat when there is none.
-func (b *Board) tellChat(ctx context.Context, p parcel) *refusal {
+func (b *Board) tellChat(ctx context.Context, p parcel, project string) *refusal {
 	chats := b.agentSession.Sessions()
 	if chats == nil {
 		return &refusal{failure: failChatsNotOpened, cause: b.agentSession.SessionsError()}
 	}
 	chat := p.to.ID
 	if chat == "" {
-		made, err := chats.Create(b.nameOfSpec(p.about), agentsession.ResumeInfo{FocusedSpec: p.about})
+		made, err := chats.Create(b.nameOfSpec(p.about), project, agentsession.ResumeInfo{FocusedSpec: p.about})
 		if err != nil {
 			return &refusal{failure: failChatNotSaved, cause: err}
 		}

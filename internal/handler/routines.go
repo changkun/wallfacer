@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -75,6 +76,7 @@ type RoutineResponse struct {
 	CustomPassPatterns []string                             `json:"custom_pass_patterns,omitempty"`
 	CustomFailPatterns []string                             `json:"custom_fail_patterns,omitempty"`
 
+	Project                string         `json:"project,omitempty"` // that of its tasks as well
 	Tags                   []string       `json:"tags,omitempty"`
 	Kind                   store.TaskKind `json:"kind"`
 	RoutineIntervalSeconds int            `json:"routine_interval_seconds"` // 0 for a routine with a time of day
@@ -105,6 +107,7 @@ func (h *Handler) routineResponse(t *store.Task) RoutineResponse {
 		SandboxByActivity:      t.SandboxByActivity,
 		CustomPassPatterns:     t.CustomPassPatterns,
 		CustomFailPatterns:     t.CustomFailPatterns,
+		Project:                t.Project,
 		Tags:                   slices.Clone(t.Tags),
 		Kind:                   t.Kind,
 		RoutineIntervalSeconds: t.RoutineIntervalSeconds,
@@ -238,6 +241,7 @@ func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 		SpawnFlow string      `json:"spawn_flow"`
 		Enabled   *bool       `json:"enabled"`
 		Tags      []string    `json:"tags"`
+		Project   string      `json:"project"`
 	}](w, r)
 	if !ok {
 		return
@@ -255,7 +259,7 @@ func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 		refused.answer(w, r)
 		return
 	}
-	if refused := b.checkSettings(req.taskSettings); refused != nil {
+	if refused := cmp.Or(b.checkSettings(req.taskSettings), b.checkProject(req.Project)); refused != nil {
 		refused.answer(w, r)
 		return
 	}
@@ -292,6 +296,7 @@ func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 		Criteria:               req.Criteria,
 		Kind:                   store.TaskKindRoutine,
 		Tags:                   req.Tags,
+		Project:                req.Project,
 		RoutineIntervalSeconds: value(req.IntervalMinutes) * 60,
 		RoutineDaily:           req.Daily,
 		RoutineEnabled:         enabled,

@@ -29,6 +29,8 @@ type SessionMeta struct {
 	Created  time.Time `json:"created"`
 	Updated  time.Time `json:"updated"`
 	Archived bool      `json:"archived,omitzero"`
+	// Project is the one that the chat belongs to, and empty for the first one of the workspace.
+	Project string `json:"project,omitempty"`
 	// AutoArchivedByTaskLifecycle is true when the thread was archived
 	// automatically because its pinned task left the backlog/waiting state.
 	// Cleared when the thread is manually unarchived.
@@ -217,17 +219,17 @@ func (m *Manager) List(includeArchived bool) []SessionMeta {
 	return out
 }
 
-// Create adds a thread and returns its metadata. Without a name it is called
+// Create adds a thread to a project and returns its metadata. Without a name it is called
 // "Chat N". The session says what the thread is about; the zero value leaves that
 // to its first message. The new thread does not become the active one.
-func (m *Manager) Create(name string, session ResumeInfo) (SessionMeta, error) {
+func (m *Manager) Create(name, project string, session ResumeInfo) (SessionMeta, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if name == "" {
 		name = m.nextDefaultName()
 	}
 	now := time.Now().UTC()
-	meta := SessionMeta{ID: newThreadID(), Name: name, Created: now, Updated: now}
+	meta := SessionMeta{ID: newThreadID(), Name: name, Project: project, Created: now, Updated: now}
 	conversation, err := NewConversationStore(m.threadDir(meta.ID))
 	if err == nil && session != (ResumeInfo{}) {
 		err = conversation.SaveSession(session)
@@ -272,6 +274,13 @@ func (m *Manager) Rename(id, name string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.change(id, func(t *SessionMeta) { t.Name = name })
+}
+
+// MoveToProject has a thread belong to another project.
+func (m *Manager) MoveToProject(id, to string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.change(id, func(t *SessionMeta) { t.Project = to })
 }
 
 // Archive hides a thread and keeps its files.

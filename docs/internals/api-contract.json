@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 264,
+  "route_count": 268,
   "routes": [
     {
       "method": "GET",
@@ -884,6 +884,42 @@
       "description": "Save the workspace's whiteboard scene JSON.",
       "tags": [
         "whiteboard"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/projects",
+      "name": "ListProjects",
+      "description": "The projects of the workspace: the first one, which has an empty ID, then the others by name, and the closed ones at the end.",
+      "tags": [
+        "projects"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/projects",
+      "name": "CreateProject",
+      "description": "Make a project with a name and a goal.",
+      "tags": [
+        "projects"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "pattern": "/api/o/{org}/w/{workspace}/projects/{project}",
+      "name": "ChangeProject",
+      "description": "Change the name or the goal of a project, close it or open it again. \"first\" stands for the first one. A project with open tasks is not closed.",
+      "tags": [
+        "projects"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/projects/{project}/work",
+      "name": "MoveToProject",
+      "description": "Have tasks, chats and notes belong to a project, all of them or none.",
+      "tags": [
+        "projects"
       ]
     },
     {

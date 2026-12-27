@@ -55,9 +55,10 @@ type agentTurn struct {
 	workspaces []string
 	usageKey   string // storage key of the group, which outlives a change of its folders
 	// lands says how the branch of a folder gets to others, as it is chosen now.
-	lands func(ctx context.Context, folder string) shipchoice.Land
-	notes string // what the agent is told of the notes,
-	tasks string // and of the tasks that it has proposed
+	lands   func(ctx context.Context, folder string) shipchoice.Land
+	project string // what the agent is told of the project,
+	notes   string // of the notes,
+	tasks   string // and of the tasks that it has proposed
 }
 
 // runAgentTurn asks the agent and stores its reply. An agent on another harness

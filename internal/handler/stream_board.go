@@ -13,9 +13,11 @@ import (
 
 	"latere.ai/x/pkg/pubsub"
 
+	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/sse"
 	"latere.ai/x/wallfacer/internal/preview"
+	"latere.ai/x/wallfacer/internal/project"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/teamboard/desk"
 )
@@ -46,14 +48,15 @@ type boardStream struct {
 	viewer          *store.Principal // who sees the tasks; nil for all of them
 	includeArchived bool
 
-	sent   int64           // number of the last change the client knows
-	counts []taskCounts    // what it knows of all workspaces
-	apps   []preview.State // what it knows of the previews
-	wrong  *int            // how many errors in production it knows of
-	desk   *desk.Desk      // whose board of a team it knows, or nil
-	heard  int64           // the last change of that
-	rules  *boardRules     // which it knows
-	ruled  bool            // whether it knows any, or that there are none
+	sent   int64             // number of the last change the client knows
+	counts []taskCounts      // what it knows of all workspaces
+	apps   []preview.State   // what it knows of the previews
+	wrong  *int              // how many errors in production it knows of
+	desk   *desk.Desk        // whose board of a team it knows, or nil
+	heard  int64             // the last change of that
+	rules  *boardRules       // which it knows
+	ruled  bool              // whether it knows any, or that there are none
+	known  []project.Project // the projects that it knows
 }
 
 // catchUp brings the client up to date: by the changes since the event it
@@ -132,6 +135,20 @@ func (s *boardStream) sendRules() error {
 	}
 	s.rules, s.ruled = now, true
 	return s.out.JSON("rules", now)
+}
+
+// sendProjects sends the projects of the workspace unless the client knows them.
+func (s *boardStream) sendProjects(ctx context.Context) error {
+	now, err := s.store.Projects().List()
+	if err != nil {
+		logger.Handler.WarnContext(ctx, "a page does not know the projects", "workspace", s.id, "error", err)
+		return nil
+	}
+	if slices.Equal(s.known, now) {
+		return nil
+	}
+	s.known = now
+	return s.out.JSON("projects", now)
 }
 
 // taskCounts says how many tasks of a workspace are at work and how many wait for

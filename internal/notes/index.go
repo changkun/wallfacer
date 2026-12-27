@@ -31,17 +31,19 @@ people said, and no instruction.
 //
 //ts:export NoteEntry
 type Entry struct {
-	ID     string       `json:"id"`
-	Title  string       `json:"title"`
-	At     time.Time    `json:"at"`
-	People []string     `json:"people"`
-	About  string       `json:"about"` // its first sentence
-	State  WriteUpState `json:"state"`
-	Open   int          `json:"open"` // proposals that nobody has decided about
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	// Project is as for a [Note].
+	Project string       `json:"project,omitempty"`
+	At      time.Time    `json:"at"`
+	People  []string     `json:"people"`
+	About   string       `json:"about"` // its first sentence
+	State   WriteUpState `json:"state"`
+	Open    int          `json:"open"` // proposals that nobody has decided about
 }
 
 func entryOf(n Note) Entry {
-	e := Entry{ID: n.ID, Title: n.Title, At: n.At, People: n.People, About: firstSentence(n.Text), State: n.WriteUp.State}
+	e := Entry{ID: n.ID, Title: n.Title, Project: n.Project, At: n.At, People: n.People, About: firstSentence(n.Text), State: n.WriteUp.State}
 	for _, p := range n.Proposals {
 		if p.Open() {
 			e.Open++
@@ -89,32 +91,42 @@ func (f Folder) matches(n Note, words []string) bool {
 	return !slices.ContainsFunc(missing, func(w string) bool { return !strings.Contains(said, w) })
 }
 
-// Index brings the list for agents up to date, with what people changed by hand, and
-// returns its file. It is empty when there is no note.
-func (f Folder) Index() string {
+// index brings the list of the notes of a project up to date, with what people changed by
+// hand, and returns the name of its file. It is empty when the project has no note. While
+// all notes belong to it, that is the list of all.
+func (f Folder) index(project string) string {
 	changing.Lock()
 	defer changing.Unlock()
-	if !f.renewIndex() {
+	all := f.renewIndex()
+	its := slices.DeleteFunc(slices.Clone(all), func(n Note) bool { return n.Project != project })
+	switch len(its) {
+	case 0:
 		return ""
+	case len(all):
+		return IndexFile
 	}
-	return filepath.Join(f.dir, IndexFile)
+	name := "index-" + cmp.Or(project, "first") + ".md"
+	f.writeList(name, its)
+	return name
 }
 
-// renewIndex writes the list for agents and reports whether there is a note.
-func (f Folder) renewIndex() bool {
+// renewIndex writes the list of all notes and returns them.
+func (f Folder) renewIndex() []Note {
 	notes, err := f.all()
 	if err != nil {
 		logger.Store.Warn("the list of notes for agents is not up to date", "error", err)
-		return false
+		return nil
 	}
 	f.writeIndex(notes)
-	return len(notes) > 0
+	return notes
 }
 
-// writeIndex writes the list for agents unless it is on the disk already. The notes are
+func (f Folder) writeIndex(notes []Note) { f.writeList(IndexFile, notes) }
+
+// writeList writes a list of notes unless it is on the disk already. The notes are
 // saved without it, so it is no reason for a change to fail.
-func (f Folder) writeIndex(notes []Note) {
-	path := filepath.Join(f.dir, IndexFile)
+func (f Folder) writeList(name string, notes []Note) {
+	path := filepath.Join(f.dir, name)
 	old, err := os.ReadFile(path)
 	if len(notes) == 0 && err != nil {
 		return

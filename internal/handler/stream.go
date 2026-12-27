@@ -72,6 +72,9 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 	if err := s.sendRules(); err != nil {
 		return
 	}
+	if err := s.sendProjects(r.Context()); err != nil {
+		return
+	}
 
 	keepalive := time.NewTicker(constants.SSEKeepaliveInterval)
 	defer keepalive.Stop()
@@ -94,6 +97,9 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 			}
 			if err == nil {
 				err = s.sendRules()
+			}
+			if err == nil {
+				err = s.sendProjects(r.Context())
 			}
 		case <-previews:
 			err = s.sendPreviews(r.Context())

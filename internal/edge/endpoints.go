@@ -154,6 +154,10 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"AuthDeviceCancel": {serve: e.account.AuthDeviceCancel},
 
 		// Notes, which are files on this computer.
+		"ListProjects":      {board: (*handler.Board).ListProjects},
+		"CreateProject":     {board: (*handler.Board).CreateProject},
+		"ChangeProject":     {board: (*handler.Board).ChangeProject},
+		"MoveToProject":     {board: (*handler.Board).MoveToProject},
 		"ListNotes":         {board: (*handler.Board).ListNotes},
 		"CreateNote":        {board: (*handler.Board).CreateNote, bodyLimit: constants.BodyLimitFile},
 		"GetNote":           {board: (*handler.Board).GetNote},

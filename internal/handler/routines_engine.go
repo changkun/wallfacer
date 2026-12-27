@@ -344,6 +344,7 @@ func (b *Board) fireRoutine(ctx context.Context, routineID uuid.UUID) {
 		Criteria:           routineTask.Criteria,
 		Kind:               routineTask.RoutineSpawnKind,
 		FlowID:             b.flowsRegistry().ResolveRoutineFlow(routineTask),
+		Project:            b.projectAfter(routineTask.Project),
 		Tags:               append(slices.Clone(routineTask.Tags), "spawned-by:"+routineID.String()),
 		Budget:             routineTask.Budget,
 		ModelOverride:      value(routineTask.ModelOverride),

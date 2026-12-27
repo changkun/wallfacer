@@ -10,6 +10,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/notes"
+	"latere.ai/x/wallfacer/internal/project"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -52,4 +53,35 @@ func TestChat_KnowsTheNotes(t *testing.T) {
 	tells("in a workspace that keeps its notes to itself", false)
 	rec = callRoute(t, c.h.UpdateWorkspace, http.MethodPut, "/x", `{"name":"A"}`, "id", c.h.id)
 	wantResponse(t, rec, http.StatusOK, `"notes_hidden":true`)
+}
+
+// TestChat_KnowsItsProject checks what the agent of a chat is told of the project: its goal, and
+// its notes before those of other projects. A chat about a task has the project of the task.
+func TestChat_KnowsItsProject(t *testing.T) {
+	t.Parallel()
+	c := newWaitingChats(t)
+	reports, err := c.store.Projects().Create("Reports", "One file for the accountant.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	task, err := c.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "a parser", Project: reports.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, in := range []string{project.First, reports.ID} {
+		if _, err := c.h.Notes().Create(notes.New{Title: "Plan", Project: in}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	about, plain := c.chat("A", agentsession.ResumeInfo{FocusedTask: task.ID.String()}), c.chat("B", agentsession.ResumeInfo{})
+	for i, chat := range []string{about, plain} {
+		c.send(chat, "hello", "accepted")
+		answer := c.answers(i+1, "hello")
+		answer.end()
+		c.free()
+		goal, index := strings.Contains(answer.prompt, "One file for the accountant."), strings.Contains(answer.prompt, "index-"+reports.ID+".md")
+		if want := chat == about; goal != want || index != want {
+			t.Errorf("the agent is told %q", answer.prompt)
+		}
+	}
 }

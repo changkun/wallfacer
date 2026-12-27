@@ -130,7 +130,7 @@ func (c *waitingChats) free() {
 
 func (c *waitingChats) chat(name string, about agentsession.ResumeInfo) string {
 	c.t.Helper()
-	meta, err := c.session.Sessions().Create(name, about)
+	meta, err := c.session.Sessions().Create(name, "", about)
 	if err != nil {
 		c.t.Fatal(err)
 	}

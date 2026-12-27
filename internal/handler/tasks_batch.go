@@ -122,7 +122,7 @@ func (t batchTaskInput) dependencies() []string {
 
 // checkBatch returns the order in which to create the tasks, each after those
 // it depends on, or why they cannot be created.
-func (h *Handler) checkBatch(r *http.Request, s *store.Store, tasks []batchTaskInput) ([]int, *refusal) {
+func (b *Board) checkBatch(r *http.Request, s *store.Store, tasks []batchTaskInput) ([]int, *refusal) {
 	byRef := map[string]int{}
 	for i, t := range tasks {
 		if t.Ref == "" {
@@ -137,7 +137,7 @@ func (h *Handler) checkBatch(r *http.Request, s *store.Store, tasks []batchTaskI
 	waiting := make([]int, len(tasks))   // how many of the batch each waits for
 	waiters := make([][]int, len(tasks)) // which of the batch wait for each
 	for i, t := range tasks {
-		if refused := cmp.Or(h.checkText(t.taskText), h.checkSettings(t.taskSettings)); refused != nil {
+		if refused := cmp.Or(b.checkText(t.taskText), b.checkSettings(t.taskSettings)); refused != nil {
 			return nil, refused.about(t.label(i))
 		}
 		var existing []string

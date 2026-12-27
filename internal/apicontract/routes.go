@@ -597,6 +597,29 @@ var Routes = []Route{
 		Tags:        []string{"whiteboard"},
 	},
 
+	// --- Projects ---
+
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/projects", Name: "ListProjects",
+		Description: "The projects of the workspace: the first one, which has an empty ID, then the others by name, and the closed ones at the end.",
+		Tags:        []string{"projects"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/projects", Name: "CreateProject",
+		Description: "Make a project with a name and a goal.",
+		Tags:        []string{"projects"},
+	},
+	{
+		Method: http.MethodPatch, Pattern: InWorkspace + "/projects/{project}", Name: "ChangeProject",
+		Description: "Change the name or the goal of a project, close it or open it again. \"first\" stands for the first one. A project with open tasks is not closed.",
+		Tags:        []string{"projects"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/projects/{project}/work", Name: "MoveToProject",
+		Description: "Have tasks, chats and notes belong to a project, all of them or none.",
+		Tags:        []string{"projects"},
+	},
+
 	// --- Notes ---
 
 	{

@@ -44,12 +44,12 @@ func (h *Handler) notesOf(key string) notes.Folder {
 	return notes.Of(filepath.Join(h.workspace.DataDir, key))
 }
 
-// tellOfNotes is what an agent of the workspace is told of its notes.
-func (b *Board) tellOfNotes() string {
+// tellOfNotes is what the agent of a chat is told of the notes of its project.
+func (b *Board) tellOfNotes(project string) string {
 	if b.record().NotesHidden {
 		return ""
 	}
-	return b.Notes().Tell("")
+	return b.Notes().Tell(project, "")
 }
 
 // failNote answers a request about a note that failed with err. otherwise is what a
@@ -108,11 +108,16 @@ func (b *Board) CreateNote(w http.ResponseWriter, r *http.Request) {
 		Text       string    `json:"text"`
 		At         time.Time `json:"at"` // when it was said; now when it is left out
 		Transcript string    `json:"transcript"`
+		Project    string    `json:"project"`
 	}](w, r)
 	if !ok {
 		return
 	}
-	n := notes.New{Title: req.Title, Text: req.Text, At: req.At}
+	if refused := b.checkProject(req.Project); refused != nil {
+		refused.answer(w, r)
+		return
+	}
+	n := notes.New{Title: req.Title, Text: req.Text, At: req.At, Project: req.Project}
 	if req.Transcript != "" {
 		var err error
 		if n.Transcript, err = notes.ParseTranscript(req.Transcript); err != nil {

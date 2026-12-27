@@ -18,7 +18,7 @@ type Tasks interface {
 	// Has reports whether a task is there, also when it is done.
 	Has(id string) bool
 	// Make makes a task of a proposal of a note, whose Task is the ID that it gets.
-	Make(note string, p Proposal) error
+	Make(note Note, p Proposal) error
 }
 
 // Accept makes a task of a proposal. However often it is asked for, there is one task,
@@ -42,7 +42,7 @@ func (f Folder) Accept(id, proposal string, tasks Tasks) (Note, error) {
 	if err := f.writeRecord(id, n.Record); err != nil {
 		return Note{}, err
 	}
-	if err := tasks.Make(id, *p); err != nil {
+	if err := tasks.Make(n, *p); err != nil {
 		*p = before
 		return Note{}, errors.Join(err, f.writeRecord(id, n.Record))
 	}

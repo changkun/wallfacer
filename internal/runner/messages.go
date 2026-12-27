@@ -49,15 +49,18 @@ func promptsFor(task *store.Task, folder attachment.Folder, beside string, messa
 // tellOfOthers tells an agent where it finds the other tasks and how it writes to
 // them. It is empty as long as there is nobody to write to.
 func (r *Runner) tellOfOthers(t taskRecord) string {
-	if !slices.ContainsFunc(neighbours(t.ctx, t.store, t.id, false), func(other store.Task) bool {
-		return other.ID != t.id && !other.IsRoutine() &&
-			other.Status != store.TaskStatusDone && other.Status != store.TaskStatusCancelled
-	}) {
+	others := slices.DeleteFunc(neighbours(t.ctx, t.store, t.id, false), func(other store.Task) bool { return other.ID != t.id && !isOpen(&other) })
+	if len(others) < 2 { // the task itself is one of them
 		return ""
+	}
+	listed := "board.json lists the tasks, with their state and the files that each one has changed. Look at it before you change something that another task may change too."
+	if _, elsewhere := inOtherProjects(t.store, t.id, others); len(elsewhere) > 0 {
+		listed = "board.json lists the tasks of your project, with their state and the files that each one has changed. Look at it before you change something that another task may change too. " +
+			"Under other_projects it has only the names of the tasks that belong to other goals: write to one of them when your work and theirs meet."
 	}
 	return fmt.Sprintf(`Other agents work on other tasks of this workspace, some of them right now. The folder %s connects you:
 
-- board.json lists the tasks, with their state and the files that each one has changed. Look at it before you change something that another task may change too.
+- %s
 - inbox/ has the messages to you. You are also given them at the start of a turn.
 - outbox/ is for messages to other tasks. Write a file such as outbox/question.md:
 
@@ -67,16 +70,16 @@ asks: yes
 <your message>
 
 Write "asks: yes" only when you cannot go on without the answer, and then end your turn: the answer starts the next one. If you cannot write to the folder, put the same lines at the end of your last answer, after a line that says only %q. Write only what another task needs to know, and never to thank or to confirm.`,
-		r.folderOf(t.id), letterMark)
+		r.folderOf(t.id), listed, letterMark)
 }
 
-// tellOfNotes tells the agent of a task where the notes of the workspace are, and which of
+// tellOfNotes tells the agent of a task where the notes of its project are, and which of
 // them the task comes from.
-func (r *Runner) tellOfNotes(t taskRecord, from string) string {
+func (r *Runner) tellOfNotes(t taskRecord, task *store.Task) string {
 	if r.choicesOf(r.homeOf(t.id)).NotesHidden {
 		return ""
 	}
-	return notes.Of(t.store.DataDir()).Tell(from)
+	return notes.Of(t.store.DataDir()).Tell(task.Project, task.NoteID)
 }
 
 // sayMessages puts messages into words. One of a person or of Wallfacer speaks for

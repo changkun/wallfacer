@@ -639,6 +639,8 @@ export interface ChatSession {
   mode: ChatMode;
   /** with mode "task" */
   task_id?: string;
+  /** that of the task, when it is about one */
+  project?: string;
   /** the first sent first */
   waiting?: WaitingChatMessage[];
 }
@@ -1615,6 +1617,8 @@ export interface Note {
   broken?: boolean;
   /** when it was said, or written down */
   at: string;
+  /** Project is the one that the note belongs to, and empty for the first one of the workspace. */
+  project?: string;
   people: string[] | null;
   /** the one it comes from, as it was then */
   event?: CalendarEvent;
@@ -1645,6 +1649,8 @@ export interface NoteBrief {
 export interface NoteEntry {
   id: string;
   title: string;
+  /** Project is as for a [Note]. */
+  project?: string;
   at: string;
   people: string[] | null;
   /** its first sentence */
@@ -2089,6 +2095,26 @@ export interface ProgramToGet {
   page?: string;
 }
 
+/** A Project is one goal in a workspace. */
+export interface Project {
+  /** empty for [First] */
+  id: string;
+  name: string;
+  /** Goal is what should come out of it, for people and for their agents. It can be empty. */
+  goal: string;
+  created?: string;
+  /** zero while it is open */
+  closed?: string;
+}
+
+/**
+ * projectList has the projects of a workspace: the first one, then the others by name, and
+ * those that are closed at the end.
+ */
+export interface ProjectList {
+  projects: Project[] | null;
+}
+
 /** A Reading is what agents have found in a pull request, or how far they are. */
 export interface PullReading {
   /** the commit that they read */
@@ -2475,6 +2501,8 @@ export interface Routine {
   sandbox_by_activity?: Record<string, HarnessID>;
   custom_pass_patterns?: string[];
   custom_fail_patterns?: string[];
+  /** that of its tasks as well */
+  project?: string;
   tags?: string[];
   kind: TaskKind;
   /** 0 for a routine with a time of day */
@@ -3526,6 +3554,11 @@ export interface Task {
    * to. Empty when the task does not say it.
    */
   spec_source_folder?: string;
+  /**
+   * Project is the one that the task belongs to, see internal/project. It is empty for the
+   * first one of the workspace.
+   */
+  project?: string;
   /**
    * NoteID is the note of the workspace that the task comes from, see internal/notes.
    * The note may have been deleted since.

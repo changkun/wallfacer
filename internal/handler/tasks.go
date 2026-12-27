@@ -134,6 +134,9 @@ func (b *Board) CreateTask(w http.ResponseWriter, r *http.Request) {
 	opts := req.options(r)
 	req.apply(&opts)
 	opts.Title, opts.Files, opts.About, opts.FromChat = strings.TrimSpace(req.Title), files, req.About, req.FromChat
+	if from := req.FromChat; from != nil {
+		opts.Project = b.projectAfter(b.projectOfChat(r.Context(), from.Chat))
+	}
 	task, created, err := b.createOnce(r.Context(), opts)
 	if err != nil {
 		fail(w, r, failTaskNotSaved, err)

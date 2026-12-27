@@ -58,7 +58,7 @@ func (b *Board) TakeBackTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	}
 	// What has begun is finished, also when the browser has gone.
 	ctx := context.WithoutCancel(r.Context())
-	opts := store.TaskCreateOptions{ID: uuid.New(), TakesBack: &id, Title: "Take back: " + tasks[i].Label()}
+	opts := store.TaskCreateOptions{ID: uuid.New(), TakesBack: &id, Title: "Take back: " + tasks[i].Label(), Project: b.projectAfter(tasks[i].Project)}
 	setOwner(r.Context(), &opts)
 	back, err := b.runner.TakeBack(ctx, opts.ID, &tasks[i])
 	switch {

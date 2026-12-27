@@ -276,6 +276,7 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn
 	if refused != nil {
 		return refused
 	}
+	project := b.projectOfChat(ctx, message.Thread)
 	t := agentTurn{
 		Turn:         turn,
 		conversation: conversation,
@@ -294,8 +295,9 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn
 		lands: func(ctx context.Context, folder string) shipchoice.Land {
 			return b.landsFromHere(ctx, folder, b.record().ShippingFor(folder).Land)
 		},
-		notes: b.tellOfNotes(),
-		tasks: b.tellOfTasks(ctx, message.Thread),
+		project: b.store.Projects().Tell(project),
+		notes:   b.tellOfNotes(project),
+		tasks:   b.tellOfTasks(ctx, message.Thread),
 	}
 	if refused := b.prepareTurn(ctx, &t); refused != nil {
 		return refused
@@ -414,7 +416,7 @@ func (h *Handler) buildPrompt(ctx context.Context, t *agentTurn) (notice *agents
 	if len(t.comments) > 0 {
 		t.prompt += "\n\n" + comments.HowToAnswer
 	}
-	for _, known := range []string{t.tasks, t.notes} {
+	for _, known := range []string{t.tasks, t.notes, t.project} {
 		if known != "" {
 			t.prompt = known + "\n\n" + t.prompt
 		}

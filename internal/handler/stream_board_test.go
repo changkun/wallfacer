@@ -51,6 +51,7 @@ type boardClient struct {
 	wrong    chan string // and of production
 	team     chan string // and of the board of the team
 	rules    chan string // and of the rules of the organization
+	projects chan string // and of the projects
 	hangUp   func()
 }
 
@@ -81,7 +82,7 @@ func (a *api) connect(t *testing.T, query, lastEventID string) *boardClient {
 		a.mux.ServeHTTP(streamedResponse{http.Header{}, sent}, req)
 		_ = sent.Close()
 	}()
-	c := &boardClient{events: make(chan boardEvent, 1024), counts: make(chan string, 1024), previews: make(chan string, 1024), wrong: make(chan string, 1024), team: make(chan string, 1024), rules: make(chan string, 1024)}
+	c := &boardClient{events: make(chan boardEvent, 1024), counts: make(chan string, 1024), previews: make(chan string, 1024), wrong: make(chan string, 1024), team: make(chan string, 1024), rules: make(chan string, 1024), projects: make(chan string, 1024)}
 	go func() {
 		defer close(c.events)
 		var event boardEvent
@@ -108,6 +109,8 @@ func (a *api) connect(t *testing.T, query, lastEventID string) *boardClient {
 					c.team <- event.data
 				case "rules":
 					c.rules <- event.data
+				case "projects":
+					c.projects <- event.data
 				case "heartbeat":
 				default:
 					c.events <- event

@@ -63,7 +63,7 @@ func TestThreadRoute_RefusedRequests(t *testing.T) {
 	f := newTurnFixture(t, []string{t.TempDir()})
 	h, tm := f.h, f.session.Sessions()
 	first := tm.ActiveID()
-	archived, err := tm.Create("Old", agentsession.ResumeInfo{})
+	archived, err := tm.Create("Old", "", agentsession.ResumeInfo{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestThreadRoute_DamagedStorage(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(f.dir, "threads", badSession, "session.json"), []byte("{"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	noFolder, err := tm.Create("No folder", agentsession.ResumeInfo{})
+	noFolder, err := tm.Create("No folder", "", agentsession.ResumeInfo{})
 	if err != nil {
 		t.Fatal(err)
 	}

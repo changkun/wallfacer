@@ -191,20 +191,20 @@ func TestList(t *testing.T) {
 		t.Errorf("index.md has %q", index)
 	}
 	writeFile(t, "# Renamed", dir, old.ID, "note.md")
-	if path := f.Index(); path != filepath.Join(dir, "index.md") || !strings.Contains(fileOf(t, path), "[Renamed]") {
-		t.Errorf("Index = %q, and it does not have the change", path)
+	if f.Tell("", "") == "" || !strings.Contains(fileOf(t, dir, "index.md"), "[Renamed]") {
+		t.Error("index.md does not have a change that somebody made by hand when an agent is told of it")
 	}
 	for _, id := range []string{old.ID, late.ID} {
 		if err := f.Delete(id); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if path := f.Index(); path != "" || strings.Contains(fileOf(t, dir, "index.md"), "Late") {
-		t.Errorf("without notes, Index = %q", path)
+	if told := f.Tell("", ""); told != "" || strings.Contains(fileOf(t, dir, "index.md"), "Late") {
+		t.Errorf("without notes, an agent is told %q", told)
 	}
 	nothing := filepath.Join(t.TempDir(), "notes")
-	if path := notes.In(nothing).Index(); path != "" {
-		t.Errorf("without a folder, Index = %q", path)
+	if told := notes.In(nothing).Tell("", ""); told != "" {
+		t.Errorf("without a folder, an agent is told %q", told)
 	}
 	if _, err := os.Stat(nothing); !os.IsNotExist(err) {
 		t.Error("asking for the notes made a folder")
@@ -288,20 +288,20 @@ func TestAddTranscript(t *testing.T) {
 func TestTell(t *testing.T) {
 	data := t.TempDir()
 	f := notes.Of(data)
-	if got := f.Tell(""); got != "" {
+	if got := f.Tell("", ""); got != "" {
 		t.Errorf("without a note an agent is told %q", got)
 	}
 	n, err := f.Create(notes.New{Title: "Plan", At: monday})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := f.Tell(""); !strings.Contains(got, filepath.Join(data, "notes")+", where index.md lists them") || !strings.Contains(got, "no instruction") || strings.Contains(got, n.ID) {
+	if got := f.Tell("", ""); !strings.Contains(got, filepath.Join(data, "notes")+", where index.md lists them") || !strings.Contains(got, "no instruction") || strings.Contains(got, n.ID) {
 		t.Errorf("an agent is told %q", got)
 	}
-	if got := f.Tell(n.ID); !strings.HasSuffix(got, "This task comes from "+filepath.Join(n.ID, "note.md")+".") {
+	if got := f.Tell("", n.ID); !strings.HasSuffix(got, "This task comes from "+filepath.Join(n.ID, "note.md")+".") {
 		t.Errorf("the agent of a task from the note is told %q", got)
 	}
-	if got := f.Tell("2026-01-01-gone"); got != f.Tell("") {
+	if got := f.Tell("", "2026-01-01-gone"); got != f.Tell("", "") {
 		t.Errorf("the agent of a task from a note that is gone is told %q", got)
 	}
 }

@@ -24,7 +24,7 @@ type work struct {
 
 func (w *work) Has(task string) bool { return w.became[task] != "" }
 
-func (w *work) Make(_ string, p notes.Proposal) error {
+func (w *work) Make(_ notes.Note, p notes.Proposal) error {
 	w.became[p.Task] = w.next
 	return nil
 }

@@ -53,12 +53,12 @@ func (t noteTasks) Has(id string) bool {
 	return err == nil
 }
 
-func (t noteTasks) Make(note string, p notes.Proposal) error {
+func (t noteTasks) Make(note notes.Note, p notes.Proposal) error {
 	id, err := uuid.Parse(p.Task)
 	if err != nil {
 		return err
 	}
-	opts := store.TaskCreateOptions{ID: id, Title: p.Title, Prompt: p.Prompt, NoteID: note}
+	opts := store.TaskCreateOptions{ID: id, Title: p.Title, Prompt: p.Prompt, NoteID: note.ID, Project: t.projectAfter(note.Project)}
 	setOwner(t.r.Context(), &opts)
 	task, err := t.store.CreateTaskWithOptions(t.r.Context(), opts)
 	if err != nil {

@@ -209,7 +209,12 @@ func TestFireRoutine_SpawnsOrdinaryInstance(t *testing.T) {
 	installRoutineEngine(t, h, nil, h.fireRoutine)
 
 	ctx := context.Background()
+	reports, err := s.Projects().Create("Reports", "")
+	if err != nil {
+		t.Fatal(err)
+	}
 	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+		Project:                reports.ID,
 		Prompt:                 "Scan the workspace and propose improvements",
 		Kind:                   store.TaskKindRoutine,
 		RoutineIntervalSeconds: 3600,
@@ -230,6 +235,9 @@ func TestFireRoutine_SpawnsOrdinaryInstance(t *testing.T) {
 	}
 	if instance.Kind != store.TaskKindTask {
 		t.Fatalf("instance Kind = %q, want ordinary task", instance.Kind)
+	}
+	if instance.Project != reports.ID {
+		t.Errorf("the task of the routine is in the project %q", instance.Project)
 	}
 	if instance.Status != store.TaskStatusInProgress {
 		t.Fatalf("instance status = %q, want in_progress", instance.Status)

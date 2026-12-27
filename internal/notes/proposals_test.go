@@ -21,7 +21,7 @@ type board struct {
 
 func (b *board) Has(id string) bool { return slices.Contains(b.ids, id) }
 
-func (b *board) Make(_ string, p notes.Proposal) error {
+func (b *board) Make(_ notes.Note, p notes.Proposal) error {
 	if b.fails == nil {
 		b.ids, b.made = append(b.ids, p.Task), append(b.made, p)
 	}

@@ -96,7 +96,7 @@ func (b *Board) repairByItself(ctx context.Context, broken brokenBranch, tasks [
 	reason := broken.note.Tasks[0].ID
 	var owner store.TaskCreateOptions
 	if i := slices.IndexFunc(tasks, func(t store.Task) bool { return t.ID == reason }); i >= 0 {
-		owner.CreatedBy, owner.OrgID = tasks[i].CreatedBy, tasks[i].OrgID
+		owner.CreatedBy, owner.OrgID, owner.Project = tasks[i].CreatedBy, tasks[i].OrgID, b.projectAfter(tasks[i].Project)
 	}
 	_, _, refused := b.repair(ctx, broken, store.FromWallfacer, owner)
 	b.afterTelling(ctx, reason, refused)

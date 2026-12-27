@@ -29,7 +29,9 @@ type Note struct {
 
 // A Record is what note.json has.
 type Record struct {
-	At        time.Time       `json:"at"` // when it was said, or written down
+	At time.Time `json:"at"` // when it was said, or written down
+	// Project is the one that the note belongs to, and empty for the first one of the workspace.
+	Project   string          `json:"project,omitempty"`
 	People    []string        `json:"people"`
 	Event     *calendar.Event `json:"event,omitzero"` // the one it comes from, as it was then
 	Brief     Brief           `json:"brief,omitzero"`

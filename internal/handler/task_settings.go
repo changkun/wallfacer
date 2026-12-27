@@ -69,17 +69,18 @@ type taskText struct {
 	Tags           []string       `json:"tags"`
 	ScheduledAt    *time.Time     `json:"scheduled_at"`
 	DependsOn      []string       `json:"depends_on"` // IDs of tasks
+	Project        string         `json:"project"`    // empty for the first one
 }
 
 // checkText returns why no task can be made of the text, or nil.
-func (h *Handler) checkText(t taskText) *refusal {
+func (b *Board) checkText(t taskText) *refusal {
 	if strings.TrimSpace(t.Prompt) == "" {
 		return &refusal{failure: failTaskPromptMissing}
 	}
-	if _, known := h.flowsRegistry().Get(t.Flow); t.Flow != "" && !known {
+	if _, known := b.flowsRegistry().Get(t.Flow); t.Flow != "" && !known {
 		return &refusal{failure: failTaskFlowUnknown, details: map[string]any{"flow": t.Flow}}
 	}
-	return nil
+	return b.checkProject(t.Project)
 }
 
 // options describes the task to the store, as one of the person asking.
@@ -93,6 +94,7 @@ func (t taskText) options(r *http.Request) store.TaskCreateOptions {
 		Tags:           t.Tags,
 		ScheduledAt:    t.ScheduledAt,
 		DependsOn:      t.DependsOn,
+		Project:        t.Project,
 	}
 	setOwner(r.Context(), &o)
 	return o

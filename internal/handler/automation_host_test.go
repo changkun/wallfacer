@@ -132,9 +132,12 @@ func TestAutomation_RepairsABranchThatATaskBroke(t *testing.T) {
 	id := f.seed(t, store.TaskStatusDone, "")
 	must(t, f.s.UpdateTaskBaseCommitHashes(ctx, id, map[string]string{f.repo: good}))
 	must(t, f.s.UpdateTaskCommitHashes(ctx, id, map[string]string{f.repo: bad}))
+	reports, err := f.s.Projects().Create("Reports", "")
+	must(t, err)
+	must(t, f.s.MoveToProject(ctx, id, reports.ID))
 	f.switchOn(t, "repair")
 	made := repairs()
-	if len(made) != 1 || made[0].Status != store.TaskStatusInProgress || !strings.Contains(made[0].Prompt, "TestSum") {
+	if len(made) != 1 || made[0].Project != reports.ID || made[0].Status != store.TaskStatusInProgress || !strings.Contains(made[0].Prompt, "TestSum") {
 		t.Fatalf("the repairs are %+v", made)
 	}
 

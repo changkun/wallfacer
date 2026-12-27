@@ -66,6 +66,8 @@ type New struct {
 	Title string
 	Text  string
 	At    time.Time // when it was said; zero is now
+	// Project is the one that it belongs to.
+	Project string
 	// People are those who took part. Who speaks in the transcript is added.
 	People     []string
 	Event      *calendar.Event
@@ -97,7 +99,7 @@ func (f Folder) create(n New) (Note, error) {
 
 // begin writes the files of a new note.
 func (f Folder) begin(id string, n New) error {
-	record := Record{At: n.At.Truncate(time.Second), People: withPeople(nil, n.People...), Event: n.Event, Proposals: []Proposal{}}
+	record := Record{At: n.At.Truncate(time.Second), Project: n.Project, People: withPeople(nil, n.People...), Event: n.Event, Proposals: []Proposal{}}
 	if err := f.addLines(id, &record, n.Transcript); err != nil {
 		return err
 	}
@@ -187,6 +189,15 @@ func (f Folder) Save(id, title, text, version string) (Note, error) {
 	}
 	f.renewIndex()
 	return f.read(id)
+}
+
+// MoveToProject has a note belong to another project.
+func (f Folder) MoveToProject(id, to string) error {
+	_, err := f.change(id, func(n *Note) error {
+		n.Project = to
+		return nil
+	})
+	return err
 }
 
 // Delete removes a note with all of its files.

@@ -25,11 +25,20 @@ import (
 )
 
 // BoardManifest is the JSON structure written to board.json for each agent
-// that works on a task. It shows the agent the other tasks of the workspace.
+// that works on a task. It shows the agent the other tasks of its project.
 type BoardManifest struct {
 	GeneratedAt time.Time   `json:"generated_at"`
 	SelfTaskID  string      `json:"self_task_id"`
 	Tasks       []BoardTask `json:"tasks"`
+	// Elsewhere are the open tasks of the other projects.
+	Elsewhere []ElsewhereTask `json:"other_projects,omitempty"`
+}
+
+// ElsewhereTask is all that an agent sees of a task in another project: to whom it can write.
+type ElsewhereTask struct {
+	ShortID string `json:"short_id"`
+	Title   string `json:"title"`
+	Project string `json:"project"`
 }
 
 // BoardTask is a sanitized view of a single task exposed in board.json.
@@ -74,6 +83,29 @@ func neighbours(ctx context.Context, s *store.Store, self uuid.UUID, archived bo
 		owner = &store.Principal{Sub: t.CreatedBy, OrgID: t.OrgID}
 	}
 	return s.TasksForPrincipal(ctx, owner, archived)
+}
+
+// isOpen reports whether somebody works on a task, or will, so that it reads messages.
+func isOpen(t *store.Task) bool {
+	return !t.IsRoutine() && t.Status != store.TaskStatusDone && t.Status != store.TaskStatusCancelled
+}
+
+// inOtherProjects takes the tasks that are not in the project of self out of a list, and
+// returns what an agent sees of those that are open. Without a self it takes none out.
+func inOtherProjects(s *store.Store, self uuid.UUID, tasks []store.Task) (its []store.Task, others []ElsewhereTask) {
+	i := slices.IndexFunc(tasks, func(t store.Task) bool { return t.ID == self })
+	if i < 0 {
+		return tasks, nil
+	}
+	project := tasks[i].Project
+	for _, t := range tasks {
+		if t.Project == project {
+			its = append(its, t)
+		} else if isOpen(&t) {
+			others = append(others, ElsewhereTask{ShortID: t.ID.String()[:8], Title: t.Label(), Project: s.Projects().Name(t.Project)})
+		}
+	}
+	return its, others
 }
 
 // waitsFor returns the short ids of the tasks that a task waits for.
@@ -149,7 +181,8 @@ func (r *Runner) generateBoardContextAndMounts(h home, selfTaskID uuid.UUID, mou
 	if h.store == nil {
 		return nil, nil, nil
 	}
-	tasks := neighbours(r.shutdownCtx, h.store, selfTaskID, false)
+	all := neighbours(r.shutdownCtx, h.store, selfTaskID, false)
+	tasks, elsewhere := inOtherProjects(h.store, selfTaskID, all)
 
 	// Build the set of workspace repo paths the self task is operating on.
 	// Siblings are only visible if they share at least one workspace.
@@ -227,7 +260,7 @@ func (r *Runner) generateBoardContextAndMounts(h home, selfTaskID uuid.UUID, mou
 			Usage:         t.Usage,
 			BranchName:    t.BranchName,
 			WorktreeMount: worktreeMount,
-			WaitsFor:      waitsFor(t, tasks),
+			WaitsFor:      waitsFor(t, all),
 			Files:         files,
 			MoreFiles:     more,
 			Merged:        merged(t),
@@ -244,6 +277,7 @@ func (r *Runner) generateBoardContextAndMounts(h home, selfTaskID uuid.UUID, mou
 		GeneratedAt: time.Now(),
 		SelfTaskID:  selfTaskID.String(),
 		Tasks:       boardTasks,
+		Elsewhere:   elsewhere,
 	}
 
 	jsonBytes, err := json.Marshal(manifest, jsonopt.Write, jsonopt.Indent)
