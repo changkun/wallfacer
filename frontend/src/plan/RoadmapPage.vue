@@ -17,7 +17,7 @@ const file = useSpecFile(props.roadmap.workspace, props.roadmap.path);
 <template>
   <PageFrame :title="roadmap.title || 'Roadmap'" :description="specs.folders.length > 1 ? `Roadmap of ${folderNames(specs.folders.map((f) => f.workspace)).get(roadmap.workspace)}` : undefined" width="full" class="roadmap">
     <LoadState :of="file" failed="The roadmap could not be opened.">
-      <template #default="{ value }"><ReadingView :text="specText(value).body" :path="roadmap.path" :folder="roadmap.workspace" /></template>
+      <template #default="{ value }"><ReadingView :text="specText(value).body" :path="roadmap.path" :folder="roadmap.workspace" :above="specText(value).above" /></template>
     </LoadState>
   </PageFrame>
 </template>

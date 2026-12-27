@@ -1,7 +1,5 @@
 // The lines of a file in its rendered text. Each block carries the line of the
 // file it starts on, in data-source-line; see lib/markdown.ts.
-import type { SpecCommentThread } from '../api/types';
-import { isResolved } from './threads';
 
 export interface Block {
   line: number;
@@ -45,18 +43,28 @@ function textIn(block: HTMLElement): Text[] {
   return found;
 }
 
+export interface Marked {
+  id: string;
+  from: number;
+  to: number;
+  resolved: boolean;
+}
+
 /**
- * Marks what is commented on. The server knows a comment by its lines, so the
- * whole block is marked. One without text of its own, such as code, carries the
+ * Marks what is commented on. The server knows a comment by its lines, so whole
+ * blocks are marked. One without text of its own, such as code, carries the
  * thread itself. data-thread names the first thread of the block.
  */
-export function mark(root: HTMLElement, threads: SpecCommentThread[]) {
+export function mark(root: HTMLElement, threads: Marked[]) {
   unmark(root);
   const blocks = blocksOf(root);
-  const byBlock = new Map<HTMLElement, SpecCommentThread[]>();
+  const byBlock = new Map<HTMLElement, Marked[]>();
   for (const thread of threads) {
-    const el = blockAt(blocks, thread.line)?.el;
-    if (el) byBlock.set(el, [...byBlock.get(el) ?? [], thread]);
+    const first = blockAt(blocks, thread.from);
+    for (const block of blocks) {
+      if (block !== first && (block.line <= thread.from || block.line > thread.to)) continue;
+      byBlock.set(block.el, [...byBlock.get(block.el) ?? [], thread]);
+    }
   }
   for (const [el, here] of byBlock) {
     const nodes = textIn(el);
@@ -64,24 +72,40 @@ export function mark(root: HTMLElement, threads: SpecCommentThread[]) {
     for (const node of nodes) {
       const around = document.createElement('mark');
       around.dataset.thread = here[0].id;
-      if (here.every(isResolved)) around.dataset.resolved = '';
+      if (here.every((t) => t.resolved)) around.dataset.resolved = '';
       node.replaceWith(around);
       around.append(node);
     }
   }
 }
 
-/** The lines that a selection covers, when it is in the text. */
-export function selectedLines(root: HTMLElement, selection: Selection | null): { from: number; to: number; text: string; at: DOMRect } | null {
+export interface Selected {
+  from: number;
+  to: number;
+  /** What the lines say in the file. */
+  lines: string;
+  /** What was selected, as it is on the screen. */
+  words: string;
+  at: DOMRect;
+}
+
+/** The lines of a text that a selection in it is about: all of each block that it touches. */
+export function selectedLines(root: HTMLElement, selection: Selection | null, text: string): Selected | null {
   if (!selection?.rangeCount || selection.isCollapsed) return null;
   const range = selection.getRangeAt(0);
-  const text = selection.toString().trim();
-  if (!root.contains(range.commonAncestorContainer) || text.length < 3) return null;
+  const words = selection.toString().trim();
+  if (!root.contains(range.commonAncestorContainer) || words.length < 3) return null;
   const line = (node: Node) => {
     const block = (node instanceof Element ? node : node.parentElement)?.closest('[data-source-line]');
     return block && root.contains(block) ? lineOf(block) : 0;
   };
   // In the order of the text, whichever way it was selected.
   const ends = [line(range.startContainer), line(range.endContainer)].filter(Boolean);
-  return ends.length ? { from: Math.min(...ends), to: Math.max(...ends), text, at: range.getBoundingClientRect() } : null;
+  if (!ends.length) return null;
+  const all = text.split('\n');
+  const from = Math.min(...ends);
+  const last = Math.max(...ends);
+  let to = (blocksOf(root).find((b) => b.line > last)?.line ?? all.length + 1) - 1;
+  while (to > from && !all[to - 1]?.trim()) to--;
+  return { from, to, lines: all.slice(from - 1, to).join('\n'), words, at: range.getBoundingClientRect() };
 }

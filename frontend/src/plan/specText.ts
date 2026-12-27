@@ -3,21 +3,20 @@
 
 export interface SpecText {
   body: string;
+  /** How many lines of the file are above it. */
+  above: number;
   /** The file starts a header and does not end it. */
   unclosed: boolean;
 }
 
-/**
- * Cut as the server cuts it: a comment is kept by its line in the body, so both
- * have to count from the same one.
- */
 export function specText(file: string): SpecText {
   const text = file.replaceAll('\r\n', '\n');
-  if (!text.startsWith('---\n')) return { body: text, unclosed: false };
+  const from = (body: string) => ({ body, above: text.slice(0, text.length - body.length).split('\n').length - 1, unclosed: false });
+  if (!text.startsWith('---\n')) return from(text);
   const rest = text.slice(4);
   const end = rest.indexOf('\n---\n');
-  if (end >= 0) return { body: rest.slice(end + 4).replace(/^\n+/, ''), unclosed: false };
-  return rest.endsWith('\n---') ? { body: '', unclosed: false } : { body: text, unclosed: true };
+  if (end >= 0) return from(rest.slice(end + 4).replace(/^\n+/, ''));
+  return rest.endsWith('\n---') ? from('') : { ...from(text), unclosed: true };
 }
 
 /** Without the title and a rule under it, which the page shows itself. Every line keeps its number. */

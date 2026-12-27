@@ -1,16 +1,17 @@
 <script setup lang="ts">
 // A comment on lines of a file, and what was answered. One that is resolved is a row, which
-// opens with a press.
+// opens with a press; where there is little room, all are.
 import { computed, ref } from 'vue';
 import type { ThreadComment } from '../api/types.gen';
 import { ago, dateTime } from '../lib/format';
-import { COMMENT_STATE } from '../lib/labels';
+import { plainText } from '../lib/plainText';
 import { useNow } from '../lib/useNow';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
 import CommentForm from './CommentForm.vue';
-import { useThreadStore, type Thread } from './threads';
+import ReceiverLink from './ReceiverLink.vue';
+import { ownUnsent, useThreadStore, type Thread } from './threads';
 
 const props = defineProps<{
   /** What the comments are about, as the store names it. */
@@ -18,12 +19,18 @@ const props = defineProps<{
   thread: Thread;
   /** Nobody reads what is added. */
   closed?: boolean;
+  row?: boolean;
+  /** What else there is to know of it. */
+  note?: string;
 }>();
+const unfolded = defineModel<boolean>('open', { default: false });
 
 const threads = useThreadStore();
 const now = useNow();
 const resolved = computed(() => props.thread.state === 'resolved');
-const unfolded = ref(false);
+const folds = computed(() => props.row || resolved.value);
+const first = computed(() => props.thread.said[0]);
+const byOther = computed(() => (first.value?.person ? threads.authorOf(first.value) : ''));
 
 /** The comment that is being changed, or "answer". */
 const writing = ref('');
@@ -32,11 +39,14 @@ function write(what: string, words = '') {
   text.value = words;
   writing.value = what;
 }
-/** An agent has got the others, and what it was told does not change. */
-const changeable = (c: ThreadComment, i: number) => !props.closed && !c.agent && i >= props.thread.sent;
+/** An agent or a team has got the others, and what they were told does not change. */
+const changeable = (c: ThreadComment, i: number) => !props.closed && !props.thread.shared && !c.agent && i >= props.thread.sent;
+/** Only others have said something new, so it does not go with what the person sends. */
+const forPeople = computed(() => props.thread.state === 'open' && !ownUnsent([props.thread]).length);
 
 const removing = useAction((c: ThreadComment) => threads.rewrite(props.about, props.thread.id, c.id, ''), { failed: 'The comment was not removed.' });
 const settling = useAction(() => threads.resolve(props.about, props.thread.id, !resolved.value), { failed: 'The comment was not changed.' });
+const sending = useAction(() => threads.send([props.thread.id]), { failed: 'The comment was not sent.' });
 async function settle() {
   if (await settling.run()) unfolded.value = false;
 }
@@ -44,9 +54,10 @@ async function settle() {
 
 <template>
   <article class="comment">
-    <button v-if="resolved && !unfolded" type="button" class="comment__row" aria-expanded="false" @click="unfolded = true">
-      <span class="comment__quiet">{{ COMMENT_STATE.resolved }}</span>
-      <span class="comment__first">{{ thread.said[0]?.text.split('\n')[0] }}</span>
+    <button v-if="folds && !unfolded" type="button" class="comment__row" aria-expanded="false" @click="unfolded = true">
+      <span v-if="byOther" class="comment__quiet">{{ byOther }}</span>
+      <span class="comment__first" :class="{ 'is-done': resolved }" :title="plainText(first?.text)">{{ plainText(first?.text) }}</span>
+      <span class="comment__quiet">{{ threads.stateOf(thread) }}</span>
     </button>
     <template v-else>
       <div v-for="(c, i) in thread.said" :key="c.id" class="comment__said">
@@ -58,22 +69,28 @@ async function settle() {
         </CommentForm>
         <template v-else>
           <p class="comment__head">
-            <span class="comment__who">{{ c.agent ? 'Agent' : 'You' }}</span>
+            <span class="comment__who">{{ threads.authorOf(c) }}</span>
             <time class="comment__quiet" :datetime="c.at" :title="dateTime(c.at, now)">{{ ago(c.at, now) }}</time>
-            <span v-if="i === thread.said.length - 1" class="comment__quiet comment__state">{{ COMMENT_STATE[thread.state] }}</span>
+            <span v-if="i === thread.said.length - 1" class="comment__quiet comment__state">
+              <ReceiverLink v-if="thread.state === 'given' && thread.receiver?.id" :to="thread.receiver">{{ threads.stateOf(thread) }}</ReceiverLink>
+              <template v-else-if="thread.state !== 'answered'">{{ threads.stateOf(thread) }}</template>
+            </span>
+            <button v-if="i === 0 && folds" type="button" class="icon-btn sm" aria-label="Fold the comment" title="Fold the comment" @click="unfolded = false"><AppIcon name="chevron-up" :size="13" /></button>
             <button v-if="changeable(c, i)" type="button" class="icon-btn sm" aria-label="Change the comment" title="Change the comment" @click="write(c.id, c.text)"><AppIcon name="edit" :size="13" /></button>
           </p>
           <MarkdownText v-if="c.text" typed :text="c.text" />
           <p v-else class="comment__quiet">Finished without a word about it</p>
         </template>
       </div>
+      <p v-if="note" class="comment__quiet comment__note">{{ note }}</p>
       <CommentForm
         v-if="writing === 'answer'" v-model="text" label="Answer" verb="Comment" undo="Cancel"
         :send="(words) => threads.say(about, thread.id, words)" @sent="writing = ''" @undo="writing = ''"
       />
-      <div v-else-if="thread.state !== 'open'" class="comment__actions">
+      <div v-else-if="thread.state !== 'open' || thread.shared" class="comment__actions">
         <button v-if="!closed" type="button" class="btn quiet" @click="write('answer')">Answer</button>
         <button type="button" class="btn quiet" :disabled="settling.busy()" @click="settle">{{ resolved ? 'Open again' : 'Resolve' }}</button>
+        <button v-if="forPeople" type="button" class="btn quiet" :disabled="sending.busy()" @click="sending.run()">Send to the agent</button>
       </div>
     </template>
   </article>
@@ -97,6 +114,7 @@ async function settle() {
 }
 .comment__row {
   display: flex;
+  align-items: baseline;
   gap: 10px;
   margin: -8px -8px -8px -12px;
   padding: 6px 12px;
@@ -110,11 +128,14 @@ async function settle() {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  color: var(--ink-3);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.comment__said p {
+.comment__first.is-done {
+  color: var(--ink-3);
+}
+.comment__said p,
+.comment__note {
   margin: 0;
 }
 .comment__head {

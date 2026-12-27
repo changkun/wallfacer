@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { aThread } from '../../tests/specs';
 import { blockAt, blocksOf, mark, selectedLines, unmark } from './textLines';
 
 let root: HTMLElement;
@@ -11,6 +10,7 @@ beforeEach(() => {
   root = document.body.appendChild(document.createElement('div'));
   root.innerHTML = TEXT;
 });
+const on = (id: string, from: number, to = from, resolved = false) => ({ id, from, to, resolved });
 const marked = () => [...root.querySelectorAll('mark')].map((m) => m.textContent);
 
 describe('the block of a line', () => {
@@ -25,32 +25,36 @@ describe('the block of a line', () => {
 
 describe('marks', () => {
   it('cover the text of the block with its emphasis, and leave links alone', () => {
-    mark(root, [aThread({ id: 't', line: 1 })]);
+    mark(root, [on('t', 1)]);
     expect(marked()).toEqual(['Some ', 'bold', ' words and ', '.']);
     expect(root.querySelector('a')!.textContent).toBe('a link');
   });
+  it('cover every block of its lines', () => {
+    mark(root, [on('t', 1, 3)]);
+    expect(marked()).toEqual(['Some ', 'bold', ' words and ', '.', 'One']);
+  });
   it('do not cover the blocks inside', () => {
-    mark(root, [aThread({ id: 't', line: 3 })]);
+    mark(root, [on('t', 3)]);
     expect(marked()).toEqual(['One']);
   });
   it('of code are on the block itself', () => {
-    mark(root, [aThread({ id: 't', line: 6 })]);
+    mark(root, [on('t', 6)]);
     expect(marked()).toEqual([]);
     expect(root.querySelector('pre')!.dataset.thread).toBe('t');
   });
   it('are there once for two threads on a line, and once when set again', () => {
-    const threads = [aThread({ id: 't', line: 9 }), aThread({ id: 'u', line: 9 })];
+    const threads = [on('t', 9), on('u', 9)];
     mark(root, threads);
     mark(root, threads);
     expect(marked()).toEqual(['Last.']);
     expect(root.querySelector('mark')!.dataset.thread).toBe('t');
   });
   it('are quiet when all of the block is resolved', () => {
-    mark(root, [aThread({ id: 't', line: 9, resolved: true })]);
+    mark(root, [on('t', 9, 9, true)]);
     expect(root.querySelector('mark')!.hasAttribute('data-resolved')).toBe(true);
   });
   it('leave nothing behind', () => {
-    mark(root, [aThread({ id: 't', line: 1 }), aThread({ id: 'u', line: 6 })]);
+    mark(root, [on('t', 1), on('u', 6)]);
     unmark(root);
     expect(root.innerHTML).toBe(TEXT);
   });
@@ -63,14 +67,17 @@ describe('a selection', () => {
     range.setEnd(to, (to.textContent ?? '').length);
     return { rangeCount: 1, isCollapsed: false, getRangeAt: () => range, toString: () => range.toString() } as unknown as Selection;
   };
-  it('covers the lines of the blocks it starts and ends in', () => {
-    const got = selectedLines(root, select(root.querySelector('strong')!.firstChild!, root.querySelector('p:last-child')!.firstChild!));
-    expect(got).toMatchObject({ from: 1, to: 9 });
+  const FILE = 'Some **bold** words\nand [a link](b.md).\n- One\n  - Inner\n\n```\ncode\n```\nLast.\nIt goes on.\n\n';
+  it('covers all lines of the blocks it starts and ends in', () => {
+    const bold = root.querySelector('strong')!.firstChild!;
+    expect(selectedLines(root, select(bold, bold), FILE)).toMatchObject({ from: 1, to: 2, lines: 'Some **bold** words\nand [a link](b.md).', words: 'bold' });
+    expect(selectedLines(root, select(bold, root.querySelector('li li')!.firstChild!), FILE)).toMatchObject({ from: 1, to: 4 });
+    expect(selectedLines(root, select(bold, root.querySelector('p:last-child')!.firstChild!), FILE)).toMatchObject({ from: 1, to: 10 });
   });
   it('outside the text is none', () => {
     const other = document.body.appendChild(document.createElement('p'));
     other.textContent = 'elsewhere';
-    expect(selectedLines(root, select(other.firstChild!, other.firstChild!))).toBeNull();
-    expect(selectedLines(root, null)).toBeNull();
+    expect(selectedLines(root, select(other.firstChild!, other.firstChild!), FILE)).toBeNull();
+    expect(selectedLines(root, null, FILE)).toBeNull();
   });
 });

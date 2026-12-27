@@ -36,6 +36,7 @@ beforeEach(() => {
 async function open(folders: Record<string, SpecNode[]>, at = '/plan', more: Record<string, unknown> = {}, roadmaps: string[] = []) {
   answers = {
     'GET /specs/tree': aTree(folders, roadmaps),
+    'GET /comments': { threads: [] },
     'GET /specs/stale-candidates': { candidates: [] },
     'GET /explorer/task-prompts': [],
     'GET /explorer/file': (_b: never, url: URL) => files[url.searchParams.get('path')!] ?? `${HEADER}# x\n\nThe text of ${url.searchParams.get('path')}.\n`,
@@ -211,6 +212,7 @@ describe('the text', () => {
     files[`${WS}/specs/bad.md`] = '---\ntitle: a: [b\n---\n\ntext\n';
     await open({ [WS]: [aSpec('specs/a.md')] }, '/plan?spec=specs/bad.md');
     expect(alerts()[0]).toContain('The header of this spec cannot be read');
+    expect(() => control(/^Comments/)).toThrow(); // its lines are not those of the file
     expect(text()).toContain('title: a: [b');
   });
 });

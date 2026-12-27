@@ -1,23 +1,24 @@
 <script setup lang="ts">
 // The threads beside the text, each at the height of its lines.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import type { SpecCommentThread } from '../api/types';
+import CommentCard from '../comments/CommentCard.vue';
 import { blockAt, blocksOf } from './textLines';
-import { stacked } from './threads';
-import ThreadCard from './ThreadCard.vue';
+import { stacked, type Beside } from './threads';
 
 const props = defineProps<{
   /** The rendered text. */
   root: HTMLElement;
-  threads: SpecCommentThread[];
+  threads: Beside[];
   open: string;
   /** The line of a comment that is being written, in the slot. */
   writingAt?: number;
+  /** What else there is to know of a thread. */
+  note: (of: Beside) => string | undefined;
 }>();
 const emit = defineEmits<{ toggle: [id: string] }>();
 
 /** Room for what is above the cards. */
-const TOP = 38;
+const TOP = 72;
 const NEW = 'new';
 const margin = ref<HTMLElement | null>(null);
 const wanted = ref(new Map<string, number>());
@@ -27,7 +28,7 @@ function measure() {
   const blocks = blocksOf(props.root);
   const top = props.root.getBoundingClientRect().top;
   const at = (line: number) => (blockAt(blocks, line)?.el.getBoundingClientRect().top ?? top) - top;
-  const places = new Map(props.threads.map((t) => [t.id, at(t.line)]));
+  const places = new Map(props.threads.map((t) => [t.id, at(t.from)]));
   if (props.writingAt !== undefined) places.set(NEW, at(props.writingAt) - 1);
   wanted.value = places;
   heights.value = new Map([...margin.value?.querySelectorAll<HTMLElement>('[data-card]') ?? []].map((el) => [el.dataset.card!, el.offsetHeight]));
@@ -55,8 +56,8 @@ watch(() => [props.root, props.threads, props.writingAt], follow);
 <template>
   <div ref="margin" class="margin">
     <div v-if="writingAt !== undefined" class="margin__card" :data-card="NEW" :style="place(NEW)"><slot /></div>
-    <div v-for="thread in threads" :key="thread.id" class="margin__card" :data-card="thread.id" :style="place(thread.id)">
-      <ThreadCard :thread="thread" :open="open === thread.id" @toggle="emit('toggle', thread.id)" />
+    <div v-for="t in threads" :key="t.id" class="margin__card" :data-card="t.id" :style="place(t.id)">
+      <CommentCard about="" row :thread="t.thread" :note="note(t)" :open="open === t.id" @update:open="emit('toggle', t.id)" />
     </div>
   </div>
 </template>

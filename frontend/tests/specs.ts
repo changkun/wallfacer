@@ -1,4 +1,4 @@
-import type { SpecCommentThread, SpecHeader, SpecNode, SpecTree } from '../src/api/types';
+import type { SpecHeader, SpecNode, SpecTree } from '../src/api/types';
 
 /** A spec as the server sends it. The header can be given in part. */
 export function aSpec(path: string, header: Partial<SpecHeader> = {}, node: Partial<SpecNode> = {}): SpecNode {
@@ -18,14 +18,4 @@ export function aTree(folders: Record<string, SpecNode[]>, roadmaps: string[] = 
     index: roadmaps.includes(workspace) ? { path: 'specs/README.md', workspace, title: 'Roadmap', modified: '2026-12-01T00:00:00Z' } : undefined,
   }));
   return { nodes: groups.flatMap((g) => g.nodes), progress: null, groups };
-}
-
-/** A thread of comments as the server sends it. */
-export function aThread(over: Partial<SpecCommentThread> = {}): SpecCommentThread {
-  const at = '2026-12-01T10:00:00Z';
-  return {
-    id: 't', org_id: '', workspace_id: '', spec_path: 'specs/a.md', anchor: {} as SpecCommentThread['anchor'], author_sub: 'someone', created_at: at,
-    resolved: false, resolved_at: '', status: 'active', line: 1, orphaned: false, outdated: false,
-    comments: [{ id: 'c', author_sub: 'someone', body: 'Why is that?', created_at: at } as never], ...over,
-  };
 }

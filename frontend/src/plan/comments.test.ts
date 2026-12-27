@@ -1,24 +1,31 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import type { SpecCommentPerson, SpecCommentThread } from '../api/types';
+import type { CommentThread, SpecCommentPerson } from '../api/types.gen';
+import { aThread, keepingComments, said } from '../../tests/comments';
+import { useChatWindowStore } from '../chat/chatWindow';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
 import { alerts, control, FakeStream, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn } from '../../tests/page';
-import { aSpec, aThread, aTree } from '../../tests/specs';
+import { aSpec, aTree } from '../../tests/specs';
 import PlanPage from './PlanPage.vue';
 
 vi.mock('../lib/mermaidRender', () => ({ enhanceMermaid: vi.fn(), watchThemeReinit: vi.fn() }));
 
 const WS = '/home/ada/shop';
-const POST = 'POST /spec-comments';
 const joined = { server: 'https://wallfacer.example.com', person_id: 'p-1', person: 'Ada', organization: 'Acme' };
-let threads: SpecCommentThread[];
+/** One on the sentence in the middle of the spec. */
+const onCart = (id: string, state: CommentThread['state'] = 'open', over: Partial<CommentThread> = {}) => aThread(id, state, {
+  path: 'specs/a.md', from: 7, to: 7, lines: 'The cart is emptied.', receiver: { kind: 'chat', id: '', name: '' }, ...over,
+});
+const teams = (id: string, over: Partial<CommentThread> = {}) => onCart(id, 'open', { shared: true, said: [said(`${id}-1`, 'Why is that?', { person: 'x-1' })], ...over });
+
+let threads: CommentThread[];
 let people: Record<string, SpecCommentPerson>;
 let unreadable: string[];
 let status: Record<string, unknown>;
 let answers: Record<string, unknown>;
 let server: ReturnType<typeof serve>;
 beforeEach(() => {
-  threads = [aThread({ line: 3 })];
+  threads = [onCart('c1')];
   people = {};
   unreadable = [];
   status = { available: true, opted_in: true, signed_in: true, connected: true, state: 'connected' };
@@ -31,11 +38,12 @@ async function open(options: { auth?: boolean; me?: unknown; wide?: boolean } = 
     'GET /specs/tree': aTree({ [WS]: [aSpec('specs/a.md', { title: 'Alpha' }), aSpec('specs/b.md', { title: 'Beta' })] }),
     'GET /specs/stale-candidates': { candidates: [] },
     'GET /explorer/task-prompts': [],
-    'GET /explorer/file': '---\ntitle: x\n---\n\nIntro.\n\nThe cart is emptied.\n\nLast.\n',
+    'GET /explorer/file': '---\ntitle: x\n---\n\nIntro.\n\nThe cart is emptied.\nAt midnight.\n\nLast.\n',
     'GET /api/auth/me': options.me ?? null,
     'GET /api/coordination/status': () => status,
-    'GET /spec-comments': () => ({ threads, people, unreadable }),
-    [POST]: {},
+    'GET /agent/sessions?includeArchived=true': { threads: [], active_id: '', busy_thread_id: '' },
+    'PATCH /agent/sessions/s1': {},
+    ...keepingComments('', threads, () => ({ people, unreadable })),
   };
   server = serve(answers);
   openWorkspace('one', [WS]);
@@ -43,169 +51,219 @@ async function open(options: { auth?: boolean; me?: unknown; wide?: boolean } = 
   if (options.me) useAuthStore().$patch({ me: options.me, loaded: true } as never);
   return show(PlanPage, { pinia, at: '/plan?spec=specs/a.md' });
 }
-const asked = () => server.calls.map((c) => c.call).filter((c) => /comment|coordination/.test(c));
-const card = () => document.querySelector<HTMLElement>('article')!;
-async function write(text: string, within: ParentNode = card()) {
-  await fill(within.querySelector('[role="textbox"]')!, text);
-  await press('Send', within);
+const cards = () => [...document.querySelectorAll<HTMLElement>('article')];
+const card = () => cards()[0];
+const unfold = (within = card()) => press(/./, within);
+const text = () => document.body.textContent!;
+const changed = async () => { FakeStream.of('/comments/stream').send('comments', {}); await settle(); };
+async function select(words: string) {
+  const line = [...document.querySelectorAll('[data-source-line]')].find((el) => el.textContent!.includes(words))!;
+  const range = document.createRange();
+  range.selectNodeContents(line.firstChild!);
+  vi.spyOn(window, 'getSelection').mockReturnValue({ rangeCount: 1, isCollapsed: false, getRangeAt: () => range, toString: () => words, removeAllRanges: () => {} } as never);
+  document.dispatchEvent(new Event('selectionchange'));
+  await vi.waitFor(() => control('Comment'));
 }
 
-describe('who can comment', () => {
-  it('no comment is asked for while nobody is signed in', async () => {
-    await open({ auth: true });
-    expect(asked()).toEqual(['GET /api/coordination/status']);
-    expect(FakeStream.all.some((s) => s.url.includes('spec-comments'))).toBe(false);
-    expect(document.body.textContent).toContain('Sign in to comment on specs.');
-    expect(() => control(/^Comments/)).toThrow();
-  });
-  it('somebody who is signed in sees the comments', async () => {
-    await open({ auth: true, me: { principal_id: 'me', name: 'Ada' } });
-    expect(card().textContent).toContain('Why is that?');
-  });
-  it('a computer that is connected to a server needs nobody to sign in', async () => {
-    status.joined = joined;
-    threads = [aThread({ id: 'a', line: 1, author_sub: 'p-1', comments: null }), aThread({ id: 'b', line: 3, author_sub: 'p-2', comments: null })];
-    await open({ auth: true, me: null });
-    expect(document.body.textContent).not.toContain('Sign in to comment');
-    expect([...document.querySelectorAll('article')].map((a) => a.querySelector('.thread__who')!.textContent)).toEqual(['Ada', 'Person 1']);
-  });
-  it('a computer that is connected while the page is open shows the comments', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    onTestFinished(() => { vi.useRealTimers(); });
-    const connected = status;
-    status = { available: false, opted_in: false, signed_in: false, connected: false, state: 'no-server' };
-    await open({ auth: true });
-    expect(card()).toBeNull();
-    status = { ...connected, joined };
-    vi.advanceTimersByTime(5000);
-    await vi.waitFor(() => expect(card()?.textContent).toContain('Why is that?'));
-  });
-  it('without a server, says nothing of comments and opens no stream', async () => {
-    status = { available: false, opted_in: false, signed_in: false, connected: false, state: 'no-server' };
-    await open({ auth: true, me: { principal_id: 'me', name: 'Ada' } });
-    expect(document.body.textContent).not.toMatch(/comment/i);
-    expect(() => control('Turn on')).toThrow();
-    // A stream would be tried again and again.
-    expect(asked()).toEqual(['GET /api/coordination/status']);
-    expect(FakeStream.all.some((s) => s.url.includes('spec-comments'))).toBe(false);
-  });
-  it('a server that never shares comments shows none and opens no stream', async () => {
-    status = { available: false, opted_in: false, signed_in: false, connected: false };
-    await open({ auth: true, me: { principal_id: 'me', name: 'Ada' } });
-    expect(document.body.textContent).not.toMatch(/comment/i);
-    expect(FakeStream.all.some((s) => s.url.includes('spec-comments'))).toBe(false);
-  });
-  it('says why the comments on a repository are not here', async () => {
-    unreadable = ['github.com/acme/shop'];
+describe('a comment', () => {
+  it('begins on what is selected, and goes to the agent', async () => {
+    threads.length = 0;
     await open();
-    expect(document.body.textContent).toContain('Comments on github.com/acme/shop are not here, because the host does not let you read it');
-    unreadable = [];
-    FakeStream.of('/spec-comments/stream').send('spec-comment', { op: 'sync' });
-    await vi.waitFor(() => expect(document.body.textContent).not.toContain('are not here'));
+    await select('The cart is emptied.');
+    await press('Comment');
+    const side = document.querySelector('.reading__side')!;
+    await fill(field('Write a comment'), 'When?');
+    await press('Comment', side);
+    const begun = { folder: WS, path: 'specs/a.md', from: 7, to: 8, lines: 'The cart is emptied.\nAt midnight.', text: 'When?' };
+    expect(server.sent('POST /comments')).toEqual([begun]);
+    expect(card().textContent).toContain('Not sent');
+    expect(side.querySelector('[role="textbox"]')).toBeNull();
+    // Nobody has worked on this spec yet.
+    threads[0].receiver = { kind: 'chat', id: '', name: '' };
+    await changed();
+    expect(side.textContent).toContain('a new chat');
+    await press('Send 1 comment');
+    expect(server.sent('POST /comments/send')).toEqual([{ threads: ['c1'], new: false }]);
+    expect(card().textContent).toContain('With the agent');
+    expect(() => control(/^Send/)).toThrow();
   });
-  it('comments that are off can be turned on, and say what that means', async () => {
-    status.opted_in = false;
+  it('goes to the chat about the spec, or to a new one', async () => {
+    threads[0].receiver = { kind: 'chat', id: 's1', name: 'Alpha' };
     await open();
-    answers['POST /api/coordination/opt-in'] = () => { status.opted_in = true; return {}; };
-    expect(document.body.textContent).toContain('everybody in your organization who works on this repository sees them');
-    await press('Turn on');
-    expect(card().textContent).toContain('Why is that?');
+    await press('Who gets the comments');
+    await press('a new chat');
+    await press('Send 1 comment');
+    expect(server.sent('POST /comments/send')).toEqual([{ threads: ['c1'], new: true }]);
   });
-  it('says whom a server of their own shares comments with', async () => {
-    status = { ...status, opted_in: false, joined };
+  it('that an agent has leads to its chat', async () => {
+    threads = [onCart('c1', 'given', { receiver: { kind: 'chat', id: 's1', name: 'Alpha' } })];
     await open();
-    expect(document.body.textContent).toContain('everybody in “Acme” who works on this repository sees them');
-  });
-  it.each([
-    ['unauthorized', undefined, 'the comment server refuses your sign-in'], ['connecting', undefined, 'Connecting to the comment server…'],
-    ['unauthorized', joined, 'the server no longer knows this computer'], ['signed-out', joined, 'Connect it to the server again'],
-  ])('a connection that is %s is told', async (state, joined, text) => {
-    status = { ...status, connected: false, state, joined };
-    await open();
-    expect(document.body.textContent).toContain(text);
-  });
-});
-
-describe('a thread', () => {
-  it('has the names and pictures of the server, also in the answers', async () => {
-    status.joined = joined;
-    const said = (id: string, author_sub: string) => ({ id, author_sub, body: id, created_at: '2026-12-01T10:00:00Z' }) as never;
-    threads = [aThread({ line: 3, author_sub: 'p-2', comments: [said('c1', 'p-2'), said('c2', 'p-1'), said('c3', 'p-3'), said('c4', 'p-9')] })];
-    people = { 'p-1': { name: 'Somebody else' }, 'p-2': { name: 'Bo Li', picture: 'https://example.com/bo.png' }, 'p-3': { name: 'Cy' } };
-    await open();
-    await press(/^Bo Li/);
-    expect([...card().querySelectorAll('.thread__who')].map((who) => who.textContent)).toEqual(['Bo Li', 'Ada', 'Cy', 'Person 1']);
-    expect(card().querySelector('.thread__head img')!.getAttribute('src')).toBe('https://example.com/bo.png');
-  });
-  it('tells people apart without showing their IDs', async () => {
-    threads = [aThread({ id: 'a', line: 1, author_sub: 'x-1', comments: null }), aThread({ id: 'b', line: 3, author_sub: 'y-2', comments: null }), aThread({ id: 'c', line: 5, author_sub: 'x-1', comments: null })];
-    await open();
-    expect([...document.querySelectorAll('article')].map((a) => a.querySelector('.thread__who')!.textContent)).toEqual(['Person 1', 'Person 2', 'Person 1']);
-    expect(document.body.textContent).not.toContain('x-1');
+    await unfold();
+    await press('With the agent');
+    expect(useChatWindowStore().open).toBe(true);
+    expect(server.calls.map((c) => c.call)).toContain('PATCH /agent/sessions/s1');
   });
   it('opens at its card, shows its place, and is answered', async () => {
+    threads = [onCart('c1', 'answered', { said: [said('a', 'How small?'), said('b', 'Ten entries.', { agent: true })] })];
     await open();
-    expect(document.querySelector('mark')!.textContent).toBe('The cart is emptied.');
+    expect(document.querySelector('mark')!.textContent).toBe('The cart is emptied.\nAt midnight.');
     document.querySelector<HTMLElement>('mark')!.click();
     await settle();
     expect(document.querySelector('mark')!.classList.contains('is-open')).toBe(true);
-    await write('Because of the test.');
-    expect(server.sent(POST)).toEqual([{ op: 'reply', spec: 'specs/a.md', thread_id: 't', body: 'Because of the test.' }]);
-    expect(textIn(field('Answer', card()))).toBe('');
+    expect(card().textContent).toContain('Ten entries.');
+    await press('Answer', card());
+    await fill(field('Answer', card()), 'Make it twenty.');
+    await press('Comment', card());
+    expect(server.sent('POST /comments/c1')).toEqual([{ text: 'Make it twenty.' }]);
+    expect(card().textContent).toContain('Not sent');
+    await press('Fold the comment');
+    expect(card().textContent).not.toContain('Ten entries.');
   });
   it('keeps an answer that was not sent, and says why', async () => {
+    threads = [onCart('c1', 'answered')];
     await open();
-    answers[POST] = new Refusal(502, 'The comment server does not answer.');
-    await press(/^Person 1/);
-    await write('My answer');
-    expect(alerts()[0]).toBe('This was not saved. The comment server does not answer.');
+    answers['POST /comments/c1'] = new Refusal(502, 'The server did not take the comment.');
+    await unfold();
+    await press('Answer', card());
+    await fill(field('Answer', card()), 'My answer');
+    await press('Comment', card());
+    expect(alerts()[0]).toBe('This was not saved. The server did not take the comment.');
     expect(textIn(field('Answer', card()))).toBe('My answer');
   });
   it('is resolved, and comes back when resolved ones are shown', async () => {
+    threads = [onCart('c1', 'answered')];
     await open();
-    await press(/^Person 1/);
+    await unfold();
     await press('Resolve');
-    expect(server.sent(POST)).toEqual([{ op: 'resolve', spec: 'specs/a.md', thread_id: 't' }]);
-    threads = [aThread({ line: 3, resolved: true, status: 'resolved' })];
-    FakeStream.of('/spec-comments/stream').send('spec-comment', {});
-    await settle();
-    expect(card()).toBeNull();
+    expect(card()).toBeUndefined();
     await press('Comments');
     await press('Resolved');
     expect(card().textContent).toContain('Resolved');
   });
-  it('that lost its lines is filed away from the list of those', async () => {
-    threads = [aThread({ spec_path: 'specs/b.md', line: 0, orphaned: true, anchor: { exact_text: 'the old words' } as never })];
+  it('that lost its lines is below the text, also when its spec is gone', async () => {
+    threads = [onCart('c1', 'answered', { from: 0, to: 0, lines: 'the old words' }), onCart('c2', 'open', { path: 'specs/gone.md', from: 0, to: 0 }), onCart('c3', 'open', { path: 'specs/b.md', from: 0, to: 0 })];
     await open();
-    await press('Review 1 without a place');
-    const dialog = document.querySelector('[role="dialog"]')!;
-    expect(dialog.textContent).toContain('Beta');
-    expect(dialog.textContent).toContain('the old words');
-    await press('No longer relevant', dialog);
-    expect(server.sent(POST)).toEqual([{ op: 'outdated', spec: 'specs/b.md', thread_id: 't' }]);
+    const lost = document.querySelector('[aria-label="Comments on lines that are not there any more"]')!;
+    expect(lost.textContent).toContain('the old words');
+    expect(lost.textContent).toContain('specs/gone.md');
+    expect(lost.querySelectorAll('article')).toHaveLength(2);
+    await press('Resolve', lost);
+    expect(lost.querySelectorAll('article')).toHaveLength(1);
+  });
+  it('is asked for again when the text has changed, for its lines are elsewhere', async () => {
+    await open();
+    const asked = () => server.calls.filter((c) => c.call === 'GET /comments').length;
+    const before = asked();
+    answers['GET /explorer/file'] = 'Intro.\n\nMore.\n';
+    FakeStream.of('/explorer/file/stream').send('changed', {});
+    await vi.waitFor(() => expect(asked()).toBe(before + 1));
   });
 });
 
-describe('a comment on a selection', () => {
-  it('is sent with the lines that were selected', async () => {
-    threads = [];
+describe('the comments of a team', () => {
+  it('have the names of the server, and tell the others apart', async () => {
+    threads = [teams('c1', { said: [said('a', 'one', { person: 'p-2' }), said('b', 'two'), said('c', 'three', { person: 'p-9', at: '2026-12-03T00:00:00Z' }), said('d', 'four', { person: 'p-8', at: '2026-12-04T00:00:00Z' }), said('e', 'five', { person: 'p-2', agent: true })] })];
+    people = { 'p-2': { name: 'Bo Li' } };
     await open();
-    const words = document.querySelector('[data-source-line="3"]')!.firstChild!;
-    const range = document.createRange();
-    range.selectNodeContents(words);
-    vi.spyOn(window, 'getSelection').mockReturnValue({ rangeCount: 1, isCollapsed: false, getRangeAt: () => range, toString: () => 'The cart is emptied.', removeAllRanges: () => {} } as never);
-    document.dispatchEvent(new Event('selectionchange'));
-    await vi.waitFor(() => control('Comment'));
-    await press('Comment');
-    await write('When?', document.querySelector('.reading__side')!);
-    expect(server.sent(POST)).toEqual([{ op: 'create', spec: 'specs/a.md', body: 'When?', start_line: 3, end_line: 3 }]);
-    expect(document.querySelector('[role="textbox"]')).toBeNull();
+    expect(card().textContent).toContain('Bo Li');
+    await unfold();
+    expect([...card().querySelectorAll('.comment__who')].map((who) => who.textContent)).toEqual(['Bo Li', 'You', 'Person 1', 'Person 2', 'Bo Li’s agent']);
+    expect(text()).not.toContain('p-9');
   });
+  it('cannot be changed, and what others say goes to an agent one by one', async () => {
+    threads = [teams('c1'), teams('c2', { from: 10, to: 10, said: [said('a', 'Mine')] })];
+    await open();
+    control('Send 1 comment');
+    await unfold();
+    expect(() => control('Change the comment', card())).toThrow();
+    await press('Send to the agent', card());
+    expect(server.sent('POST /comments/send')).toEqual([{ threads: ['c1'], new: false }]);
+    control('Send 1 comment');
+    await unfold(cards()[1]);
+    expect(() => control('Send to the agent')).toThrow();
+  });
+  it('are apart from those that are only here', async () => {
+    threads = [teams('c1'), onCart('c2', 'open', { from: 10, to: 10 })];
+    await open();
+    await unfold();
+    expect(card().textContent).not.toContain('Only on this computer');
+    await unfold(cards()[1]);
+    expect(cards()[1].textContent).toContain('Only on this computer');
+  });
+  it('are for somebody who is signed in, where people sign in', async () => {
+    await open({ auth: true });
+    useAuthStore().$patch({ me: null, loaded: true } as never);
+    await settle();
+    expect(text()).toContain('Sign in to see what your team says about specs.');
+    expect(card().textContent).toContain('Words of c1');
+  });
+  it('need no sign-in on a computer that is connected to a server', async () => {
+    status.joined = joined;
+    await open({ auth: true, me: null });
+    expect(text()).not.toContain('Sign in');
+  });
+  it('are shared once the person says so, who is told with whom', async () => {
+    status = { ...status, opted_in: false, joined };
+    await open();
+    answers['POST /api/coordination/opt-in'] = () => { status.opted_in = true; return {}; };
+    expect(text()).toContain('Only you see your comments. Shared, everybody in “Acme” who works on this repository sees those on specs.');
+    await press('Share comments');
+    expect(text()).not.toContain('Only you see');
+  });
+  it('are no matter without a server', async () => {
+    status = { available: false, opted_in: false, signed_in: false, connected: false, state: 'no-server' };
+    await open();
+    expect(text()).not.toMatch(/share|only on this/i);
+    await unfold();
+    expect(card().textContent).not.toContain('Only on this computer');
+  });
+  it('say why those on a repository are not here', async () => {
+    unreadable = ['github.com/acme/shop'];
+    await open();
+    expect(text()).toContain('Comments on github.com/acme/shop are not here, because the host does not let you read it');
+    unreadable = [];
+    await changed();
+    expect(text()).not.toContain('are not here');
+  });
+  it.each([
+    ['unauthorized', undefined, 'the comment server refuses your sign-in'], ['connecting', undefined, 'Connecting to the comment server…'],
+    ['unauthorized', joined, 'the server no longer knows this computer'], ['signed-out', joined, 'Connect it to the server again'],
+  ])('do not come while the connection is %s', async (state, joined, words) => {
+    status = { ...status, connected: false, state, joined };
+    await open();
+    expect(text()).toContain(words);
+  });
+  it('come as soon as the computer is connected', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    onTestFinished(() => { vi.useRealTimers(); });
+    const connected = status;
+    status = { ...status, connected: false, state: 'connecting' };
+    await open();
+    expect(text()).toContain('Connecting');
+    status = connected;
+    vi.advanceTimersByTime(5000);
+    await vi.waitFor(() => expect(text()).not.toContain('Connecting'));
+  });
+});
+
+it('says why the comments cannot be loaded, and asks again', async () => {
+  threads = [];
+  await open();
+  const works = answers['GET /comments'];
+  answers['GET /comments'] = new Refusal(500, 'The comments cannot be read.');
+  await changed();
+  expect(text()).toContain('The comments could not be loaded. The comments cannot be read.');
+  answers['GET /comments'] = works;
+  await press('Try again');
+  expect(text()).not.toContain('could not be loaded');
 });
 
 it('without room beside the text, the comments are in a dialog', async () => {
   await open({ wide: false });
-  expect(card()).toBeNull();
+  expect(card()).toBeUndefined();
   await press('Comments 1');
-  expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Why is that?');
+  const dialog = document.querySelector('[role="dialog"]')!;
+  expect(dialog.textContent).toContain('Words of c1');
+  await press('Send 1 comment', dialog);
+  expect(server.sent('POST /comments/send')).toHaveLength(1);
 });

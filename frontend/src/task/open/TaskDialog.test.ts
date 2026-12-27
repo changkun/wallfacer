@@ -459,7 +459,7 @@ describe('the changes', () => {
     ), 'changes');
     expect([...document.querySelectorAll('.diff-below')].map((el) => [el.previousElementSibling!.className.match(/is-\w+/)![0], textsIn(el)])).toEqual([
       ['is-del', 'You just now With the agent And this? Answer Resolve'],
-      ['is-add', 'You just now Why? Agent just now It is shorter. Answer Resolve Resolved Words of c3'],
+      ['is-add', 'You just now Why? Agent just now It is shorter. Answer Resolve Words of c3 Resolved'],
     ]);
     const [, first] = document.querySelectorAll('.comment');
     await press('Answer', first);
@@ -468,9 +468,9 @@ describe('the changes', () => {
     expect(cards()[1]).toBe('You just now Why? Agent just now It is shorter. You just now Not sent Shorter is not clearer.');
     expect(says()).toContain('Send with 1 comment');
     await press('Resolve', document.querySelector('.comment')!);
-    expect(cards()[0]).toBe('Resolved And this?');
+    expect(cards()[0]).toBe('And this? Resolved');
     expect(server.sent('PATCH /tasks/t1/comments/c2')).toEqual([{ resolved: true }]);
-    await press(/^Resolved/);
+    await press(/Resolved$/);
     await press('Open again');
     expect(cards()[0]).toContain('Answer Resolve');
   });

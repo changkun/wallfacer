@@ -186,6 +186,6 @@ export const SOUND_KEEP: Record<SoundKeep, string> = { not: 'Until it is written
 export const COMMENT_STATE: Record<CommentState, string> = {
   open: 'Not sent',
   given: 'With the agent',
-  answered: '',
+  answered: 'Answered',
   resolved: 'Resolved',
 };

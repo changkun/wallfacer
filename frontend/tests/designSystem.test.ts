@@ -233,6 +233,7 @@ describe('primitives.css defines the shared classes', () => {
       'CheckLog.vue .check-log pre',
       'DiffFileView.vue .diff-lines',
       'LinesField.vue .lines-field > .field',
+      'LostComments.vue .lost pre',
       'OpenPull.vue .pull__command > code',
       'OverviewTab.vue .overview__raw, .overview__problem > pre',
       'ProgramCommands.vue .programs code',

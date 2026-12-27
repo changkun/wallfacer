@@ -8,6 +8,7 @@ import { watchThemeReinit } from '../lib/mermaidRender';
 import { PLAN } from '../lib/links';
 import { useSse } from '../lib/useSse';
 import type { SpecTree } from '../api/types';
+import { useFileComments } from '../comments/fileComments';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -15,10 +16,10 @@ import { useSpecStore } from '../stores/specs';
 import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
 import CommentNotices from './CommentNotices.vue';
-import LiveComments from './LiveComments.vue';
 import PlanStart from './PlanStart.vue';
 import PromptPage from './PromptPage.vue';
 import RoadmapPage from './RoadmapPage.vue';
+import { useSharingStatus } from './sharing';
 import SpecList from './SpecList.vue';
 import SpecPage from './SpecPage.vue';
 import { MAX, MIN, usePaneWidth } from './usePaneWidth';
@@ -32,6 +33,8 @@ const specs = useSpecStore();
 usePlanAddress();
 const { width, folded, fold, resize, drag } = usePaneWidth();
 
+useFileComments();
+useSharingStatus();
 useSse({ url: () => inWorkspace('/specs/stream'), listeners: { snapshot: (data) => specs.applyTree(data as SpecTree) } });
 onMounted(() => {
   watchThemeReinit();
@@ -59,7 +62,6 @@ const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] ||
 </script>
 
 <template>
-  <LiveComments />
   <PlanStart v-if="empty" />
   <div v-else class="plan under-bar" :class="{ 'has-page': open }">
     <SpecList v-show="!folded" class="plan__list" :style="{ '--list-width': `${width}px` }" @fold="fold(true)" />
@@ -78,7 +80,7 @@ const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] ||
         <SpecPage v-else-if="specs.focusedSpecPath && folder" :key="`${folder}\n${specs.focusedSpecPath}`" :path="specs.focusedSpecPath" :folder="folder" />
         <main v-else class="plan__none"><h1>Plan</h1><p>Choose a spec in the list to read it.</p></main>
       </template>
-      <CommentNotices v-if="open && !specs.focusedTaskId" class="plan__comments" />
+      <CommentNotices v-if="specs.focusedSpecPath" class="plan__comments" :path="specs.focusedSpecPath" :folder="folder" />
     </div>
   </div>
 </template>

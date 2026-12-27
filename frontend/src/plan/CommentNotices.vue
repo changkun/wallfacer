@@ -1,37 +1,51 @@
 <script setup lang="ts">
-// Under the text: whether comments can be written and read, and which of them
-// have lost their place.
-import { computed, ref } from 'vue';
-import { plural } from '../lib/format';
+// Under a spec: the comments that have lost their place in it, and who sees what is said about
+// specs.
+import { computed } from 'vue';
+import CommentCard from '../comments/CommentCard.vue';
+import LostComments from '../comments/LostComments.vue';
+import { useThreadStore, type Thread } from '../comments/threads';
+import { useSpecStore } from '../stores/specs';
 import { useAction } from '../ui/action';
-import { useCommentStore } from './comments';
-import LostComments from './LostComments.vue';
-import { outOfStep, withoutPlace } from './threads';
+import { useSharingStore } from './sharing';
+import { isOn } from './threads';
 
-const comments = useCommentStore();
-const lost = computed(() => withoutPlace(comments.threads));
-const behind = computed(() => outOfStep(comments.threads));
-const reviewing = ref(false);
-const turnOn = useAction(comments.turnOn, { failed: 'Comments were not turned on.' });
+const props = defineProps<{ path: string; folder: string }>();
+
+const specs = useSpecStore();
+const comments = useThreadStore();
+const sharing = useSharingStore();
+/** No page shows what was said about a spec that is gone. */
+const isGone = (t: Thread) => specs.loaded && t.receiver?.kind === 'chat' && !specs.find(t.path, t.folder || undefined) && !specs.folders.some((f) => f.roadmap?.path === t.path);
+const lost = computed(() => comments.of('')
+  .filter((t) => t.from === 0 && (isOn(t, props) || isGone(t)))
+  .map((t) => ({ id: t.id, path: isOn(t, props) ? '' : t.path, lines: t.lines, resolved: t.state === 'resolved', thread: t })));
+const turnOn = useAction(async () => {
+  await sharing.turnOn();
+  await comments.load('');
+}, { failed: 'Comments are still only yours.' });
 </script>
 
 <template>
-  <div v-if="comments.status?.available" class="comment-notices">
-    <p v-if="comments.signedOut">Sign in to comment on specs.</p>
-    <p v-else-if="!comments.on">
-      <span>Comments on specs are off. Turned on, everybody in {{ comments.joined ? `“${comments.joined.organization}”` : 'your organization' }} who works on this repository sees them.</span>
-      <button type="button" class="btn quiet" :disabled="turnOn.busy()" @click="turnOn.run()">{{ turnOn.busy() ? 'Turning on…' : 'Turn on' }}</button>
+  <div class="comment-notices">
+    <section v-if="lost.length">
+      <h2>Comments on lines that are not there any more</h2>
+      <LostComments v-slot="{ of }" :of="lost"><CommentCard about="" :thread="of.thread" /></LostComments>
+    </section>
+    <p v-if="comments.failed('')" role="alert">
+      <span>The comments could not be loaded. {{ comments.failed('') }}</span>
+      <button type="button" class="btn quiet" @click="comments.load('')">Try again</button>
     </p>
-    <template v-else>
-      <p v-if="comments.trouble" role="status">{{ comments.trouble }}</p>
+    <template v-if="sharing.available">
+      <p v-if="sharing.signedOut">Sign in to see what your team says about specs.</p>
+      <p v-else-if="!sharing.on">
+        <span>Only you see your comments. Shared, everybody in {{ sharing.joined ? `“${sharing.joined.organization}”` : 'your organization' }} who works on this repository sees those on specs.</span>
+        <button type="button" class="btn quiet" :disabled="turnOn.busy()" @click="turnOn.run()">Share comments</button>
+      </p>
+      <p v-else-if="sharing.trouble" role="status">{{ sharing.trouble }}</p>
       <p v-if="comments.unreadable.length">
         <span>Comments on {{ comments.unreadable.join(', ') }} are not here, because the host does not let you read {{ comments.unreadable.length === 1 ? 'it' : 'them' }} from this computer. <code>git fetch</code> in the folder says why.</span>
       </p>
-      <p v-if="behind">
-        <span>{{ plural(behind, 'comment') }} {{ behind === 1 ? 'was' : 'were' }} written about another version of the specs than yours.</span>
-        <button v-if="lost.length" type="button" class="btn quiet" @click="reviewing = true">Review {{ lost.length }} without a place</button>
-      </p>
-      <LostComments :open="reviewing" :threads="lost" @close="reviewing = false" />
     </template>
   </div>
 </template>
@@ -44,7 +58,17 @@ const turnOn = useAction(comments.turnOn, { failed: 'Comments were not turned on
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }
-.comment-notices p {
+.comment-notices section {
+  max-width: 720px;
+  margin-bottom: 12px;
+  color: var(--ink);
+}
+.comment-notices h2 {
+  margin: 0 0 10px;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-medium);
+}
+.comment-notices > p {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

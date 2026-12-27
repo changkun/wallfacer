@@ -1,6 +1,7 @@
 <script lang="ts">
 export interface Lost {
   id: string;
+  /** Empty where the page says it. */
   path: string;
   /** What they said when the comment was written. */
   lines: string;
@@ -30,7 +31,7 @@ watch(() => props.target, async (id) => {
 <template>
   <ul v-if="list.length" ref="root" class="lost" aria-label="Comments on lines that are not there any more">
     <li v-for="l in list" :key="l.id" :data-comment="l.id">
-      <p class="path-line" :title="l.path">{{ l.path }}</p>
+      <p v-if="l.path" class="path-line" :title="l.path">{{ l.path }}</p>
       <pre>{{ l.lines }}</pre>
       <slot :of="l" />
     </li>
@@ -57,7 +58,7 @@ watch(() => props.target, async (id) => {
   margin: 4px 0 6px;
   padding: 6px 12px;
   overflow: auto;
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   background: var(--bg-sunk);
   font: 11.5px / 1.6 var(--font-mono);
 }

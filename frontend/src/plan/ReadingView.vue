@@ -4,7 +4,10 @@
 // button over it.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import CommentCard from '../comments/CommentCard.vue';
 import CommentForm from '../comments/CommentForm.vue';
+import SendComments from '../comments/SendComments.vue';
+import { ownUnsent, useThreadStore } from '../comments/threads';
 import { renderDocument, renderMarkdown } from '../lib/markdown';
 import { enhanceMermaid } from '../lib/mermaidRender';
 import { getStored, setStored } from '../lib/storage';
@@ -14,13 +17,12 @@ import AppIcon from '../ui/AppIcon.vue';
 import AppMenu from '../ui/AppMenu.vue';
 import AppSwitch from '../ui/AppSwitch.vue';
 import CommentMargin from './CommentMargin.vue';
-import { useCommentStore } from './comments';
 import ContentsList from './ContentsList.vue';
+import { useSharingStore } from './sharing';
 import { specTarget } from './specPath';
 import { withoutTitle } from './specText';
-import { mark, selectedLines } from './textLines';
-import ThreadCard from './ThreadCard.vue';
-import { besideText, isResolved } from './threads';
+import { mark, selectedLines, type Selected } from './textLines';
+import { besideText, isOn, type Beside } from './threads';
 import { useHeadings } from './useHeadings';
 import { useKeptScroll } from './useKeptScroll';
 import { useSpecLink } from './useSpecLink';
@@ -30,6 +32,8 @@ const props = defineProps<{
   /** The file it is from. Without one, it is what a person or an agent wrote. */
   path?: string;
   folder?: string;
+  /** How many lines of the file are above the text. Without it, nobody can comment. */
+  above?: number;
 }>();
 
 const HIDDEN_KEY = 'wallfacer-spec-toc-collapsed';
@@ -38,7 +42,8 @@ const WIDE = 820;
 
 const router = useRouter();
 const link = useSpecLink();
-const comments = useCommentStore();
+const comments = useThreadStore();
+const sharing = useSharingStore();
 
 const host = ref<HTMLElement | null>(null);
 const body = ref<HTMLElement | null>(null);
@@ -51,12 +56,16 @@ const hasContents = computed(() => headings.value.length > 1);
 useKeptScroll(body);
 
 // ---- comments ----
-const commentable = computed(() => !!props.path && comments.on);
+const at = computed(() => (props.path && props.above !== undefined ? { path: props.path, folder: props.folder ?? '', above: props.above } : null));
 const resolvedToo = ref(false);
-const threads = computed(() => (commentable.value ? besideText(comments.threads, props.path!, resolvedToo.value) : []));
-const open = computed(() => threads.value.filter((t) => !isResolved(t)).length);
+const threads = computed(() => (at.value ? besideText(comments.of(''), at.value, resolvedToo.value) : []));
+const open = computed(() => threads.value.filter((t) => !t.resolved).length);
+const toSend = computed(() => (at.value ? ownUnsent(comments.of('').filter((t) => isOn(t, at.value!))) : []));
+const note = (t: Beside) => (sharing.on && !t.thread.shared ? 'Only on this computer' : undefined);
+// The lines of another version of the text are elsewhere.
+watch(() => props.text, () => { if (at.value) void comments.load(''); });
 const shown = ref('');
-const writing = ref<{ from: number; to: number; text: string } | null>(null);
+const writing = ref<Selected | null>(null);
 
 // ---- what is beside the text ----
 type Side = 'contents' | 'comments' | '';
@@ -64,7 +73,7 @@ const chosen = ref<Side | null>(null);
 const side = computed<Side>(() => {
   const usual: Side = threads.value.length ? 'comments' : getStored(HIDDEN_KEY) === '1' ? '' : 'contents';
   const wanted = chosen.value ?? usual;
-  if (wanted === 'comments') return commentable.value ? 'comments' : '';
+  if (wanted === 'comments') return at.value ? 'comments' : '';
   return wanted === 'contents' && hasContents.value ? 'contents' : '';
 });
 const commentsOpen = ref(false);
@@ -104,12 +113,12 @@ function onClick(e: MouseEvent) {
 }
 
 // ---- a comment on a selection ----
-const selection = ref<ReturnType<typeof selectedLines>>(null);
+const selection = ref<Selected | null>(null);
 let timer: ReturnType<typeof setTimeout> | undefined;
 function onSelection() {
   clearTimeout(timer);
   timer = setTimeout(() => {
-    selection.value = commentable.value && !writing.value && body.value ? selectedLines(body.value, window.getSelection()) : null;
+    selection.value = at.value && !writing.value && body.value ? selectedLines(body.value, window.getSelection(), props.text) : null;
   }, 200);
 }
 const drop = () => { selection.value = null; };
@@ -132,46 +141,54 @@ function stopWriting() {
   writing.value = null;
   window.getSelection()?.removeAllRanges();
 }
-const send = (text: string) => comments.create(props.path!, text, writing.value!.from, writing.value!.to);
+function send(text: string) {
+  const { path, folder, above } = at.value!;
+  const { from, to, lines } = writing.value!;
+  return comments.begin('', { folder, path, from: from + above, to: to + above, lines, text });
+}
 </script>
 
 <template>
   <div ref="host" class="reading" :class="{ 'has-side': wide && side }">
-    <div v-if="!(wide && side) && (hasContents || commentable)" class="reading__bar">
+    <div v-if="!(wide && side) && (hasContents || at)" class="reading__bar">
       <button v-if="hasContents && wide" type="button" class="btn quiet at-edge" @click="beside('contents')">Contents</button>
       <AppMenu
         v-else-if="hasContents" label="Contents" align="start" button-class="btn quiet at-edge"
         :items="headings.map((h) => ({ id: h.id, label: h.text, checked: h.id === current }))" @select="go"
       >Contents</AppMenu>
-      <button v-if="commentable" type="button" class="btn quiet" @click="showComments">Comments{{ open ? ` ${open}` : '' }}</button>
+      <button v-if="at" type="button" class="btn quiet" @click="showComments">Comments{{ open ? ` ${open}` : '' }}</button>
     </div>
 
     <!-- eslint-disable-next-line vue/no-v-html -->
     <div ref="body" class="reading__text prose-content" :class="{ 'is-file': path }" v-html="html" @click="onClick" />
 
     <aside v-if="wide && side" class="reading__side">
-      <div class="reading__tabs frost">
-        <button v-if="hasContents" type="button" :aria-pressed="side === 'contents'" @click="beside('contents')">Contents</button>
-        <button v-if="commentable" type="button" :aria-pressed="side === 'comments'" @click="beside('comments')">Comments{{ open ? ` ${open}` : '' }}</button>
-        <AppSwitch v-if="side === 'comments'" :on="resolvedToo" label="Resolved" title="Show resolved comments too" @change="resolvedToo = $event" />
-        <button type="button" class="icon-btn sm" title="Hide this column" aria-label="Hide this column" @click="beside('')"><AppIcon name="close" :size="12" /></button>
+      <div class="reading__top frost">
+        <div class="reading__tabs">
+          <button v-if="hasContents" type="button" :aria-pressed="side === 'contents'" @click="beside('contents')">Contents</button>
+          <button v-if="at" type="button" :aria-pressed="side === 'comments'" @click="beside('comments')">Comments{{ open ? ` ${open}` : '' }}</button>
+          <AppSwitch v-if="side === 'comments'" :on="resolvedToo" label="Resolved" title="Show resolved comments too" @change="resolvedToo = $event" />
+          <button type="button" class="icon-btn sm" title="Hide this column" aria-label="Hide this column" @click="beside('')"><AppIcon name="close" :size="12" /></button>
+        </div>
+        <SendComments v-if="side === 'comments'" :of="toSend" />
       </div>
       <ContentsList v-if="side === 'contents'" class="reading__contents" :headings="headings" :current="current" @go="go" />
       <template v-else-if="body">
         <p v-if="!threads.length && !writing" class="reading__none">Select some text to comment on it.</p>
-        <CommentMargin :root="body" :threads="threads" :open="shown" :writing-at="writing?.from" @toggle="toggle">
-          <div class="reading__write"><blockquote>{{ writing?.text }}</blockquote><CommentForm label="Write a comment" undo="Cancel" :send="send" @sent="stopWriting" @undo="stopWriting" /></div>
+        <CommentMargin :root="body" :threads="threads" :open="shown" :writing-at="writing?.from" :note="note" @toggle="toggle">
+          <div class="reading__write"><blockquote>{{ writing?.words }}</blockquote><CommentForm label="Write a comment" verb="Comment" undo="Cancel" :send="send" @sent="stopWriting" @undo="stopWriting" /></div>
         </CommentMargin>
       </template>
     </aside>
 
-    <AppDialog v-if="commentable" :open="commentsOpen && !wide" title="Comments" @close="commentsOpen = false; stopWriting()">
+    <AppDialog v-if="at" :open="commentsOpen && !wide" title="Comments" @close="commentsOpen = false; stopWriting()">
       <div class="reading__list">
-        <div v-if="writing" class="reading__write"><blockquote>{{ writing.text }}</blockquote><CommentForm label="Write a comment" undo="Cancel" :send="send" @sent="stopWriting" @undo="stopWriting" /></div>
+        <div v-if="writing" class="reading__write"><blockquote>{{ writing.words }}</blockquote><CommentForm label="Write a comment" verb="Comment" undo="Cancel" :send="send" @sent="stopWriting" @undo="stopWriting" /></div>
         <p v-else-if="!threads.length" class="reading__none">Select some text to comment on it.</p>
         <AppSwitch :on="resolvedToo" label="Show resolved comments" @change="resolvedToo = $event" />
-        <ThreadCard v-for="t in threads" :key="t.id" :thread="t" :open="shown === t.id" @toggle="toggle(t.id)" />
+        <CommentCard v-for="t in threads" :key="t.id" about="" row :thread="t.thread" :note="note(t)" :open="shown === t.id" @update:open="toggle(t.id)" />
       </div>
+      <template v-if="toSend.length" #foot><SendComments :of="toSend" /></template>
     </AppDialog>
 
     <Teleport to="body">
@@ -240,11 +257,21 @@ const send = (text: string) => comments.create(props.path!, text, writing.value!
 }
 .reading__side {
   position: relative;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
 }
-.reading__tabs {
+/* It lies over the comments that scroll. */
+.reading__top {
   position: sticky;
   top: 0;
+  z-index: 1;
+  flex: none;
+}
+.reading__top > .send-comments {
+  padding: 2px 0 6px;
+}
+.reading__tabs {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -291,7 +318,7 @@ const send = (text: string) => comments.create(props.path!, text, writing.value!
 .reading__write {
   padding: 8px 10px;
   border: 1px solid var(--rule-2);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-lg);
   background: var(--bg-card);
 }
 .reading__write blockquote {

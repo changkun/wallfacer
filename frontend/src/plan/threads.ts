@@ -1,34 +1,32 @@
-// The comments on specs, as the server sends them: a thread hangs on lines of
-// a spec, and the server says where those lines are now.
-import type { SpecComment, SpecCommentThread } from '../api/types';
+// Where the comments on a spec stand in its text.
+import type { Thread } from '../comments/threads';
 
-export const isResolved = (t: SpecCommentThread) => t.resolved || t.status === 'resolved';
-const isLost = (t: SpecCommentThread) => t.orphaned || t.status === 'orphaned' || t.line <= 0;
-/** Filed away by a person: answered, or no longer of interest. */
-const isDone = (t: SpecCommentThread) => isResolved(t) || t.status === 'outdated';
+/** The spec that is on screen. */
+export interface Shown {
+  path: string;
+  folder: string;
+  /** How many lines of the file are above the text. */
+  above: number;
+}
+
+/** A thread with its lines in the text. */
+export interface Beside {
+  id: string;
+  from: number;
+  to: number;
+  resolved: boolean;
+  thread: Thread;
+}
+
+/** Whether a thread is on a file. Where there is one repository, the thread names none. */
+export const isOn = (t: Thread, { path, folder }: { path: string; folder: string }) => t.path === path && (!t.folder || t.folder === folder);
 
 /** The threads to show beside the text of a spec, from the top down. */
-export function besideText(threads: SpecCommentThread[], path: string, resolved: boolean): SpecCommentThread[] {
+export function besideText(threads: Thread[], shown: Shown, resolvedToo: boolean): Beside[] {
   return threads
-    .filter((t) => t.spec_path === path && !isLost(t) && t.status !== 'outdated' && (resolved || !isResolved(t)))
-    .sort((a, b) => a.line - b.line || a.created_at.localeCompare(b.created_at));
-}
-
-/** Threads of any spec whose lines are gone, and that nobody has filed away. */
-export const withoutPlace = (threads: SpecCommentThread[]) => threads.filter((t) => isLost(t) && !isDone(t));
-
-/** How many open threads were written about another version of the text. */
-export const outOfStep = (threads: SpecCommentThread[]) => threads.filter((t) => (isLost(t) || t.outdated) && !isDone(t)).length;
-
-/** The first comment and the answers to it, in the order they were written. */
-export function conversation(t: SpecCommentThread): SpecComment[] {
-  return [...t.comments ?? []].sort((a, b) => Number(!!a.parent_id) - Number(!!b.parent_id) || a.created_at.localeCompare(b.created_at));
-}
-
-/** Two letters for a person without a picture. */
-export function initials(name: string): string {
-  const parts = name.split(/[\s@._-]+/).filter(Boolean);
-  return (parts.length > 1 ? parts[0][0] + parts[1][0] : (parts[0] ?? '?').slice(0, 2)).toUpperCase();
+    .filter((t) => isOn(t, shown) && t.from > 0 && (resolvedToo || t.state !== 'resolved'))
+    .map((t) => ({ id: t.id, from: Math.max(1, t.from - shown.above), to: Math.max(1, t.to - shown.above), resolved: t.state === 'resolved', thread: t }))
+    .sort((a, b) => a.from - b.from || a.id.localeCompare(b.id));
 }
 
 /**

@@ -1,4 +1,4 @@
-import type { CommentState, CommentThread, ThreadComment } from '../src/api/types.gen';
+import type { CommentList, CommentState, CommentThread, ThreadComment } from '../src/api/types.gen';
 import type { NewComment } from '../src/comments/threads';
 import { Refusal } from './page';
 
@@ -9,9 +9,9 @@ export const aThread = (id: string, state: CommentState, over: Partial<CommentTh
 });
 
 /** The comments that the server has on something, and its answers to every change of them. */
-export function keepingComments(about: string, threads: CommentThread[] = []) {
+export function keepingComments(about: string, threads: CommentThread[] = [], more: () => Omit<CommentList, 'threads'> = () => ({})) {
   const at = `${about}/comments`;
-  const list = () => ({ threads: threads.map((t) => ({ ...t })) });
+  const list = () => ({ threads: threads.map((t) => ({ ...t })), ...more() });
   const change = (id: string, to: (t: CommentThread) => unknown) => {
     const thread = threads.find((t) => t.id === id);
     if (!thread) return new Refusal(404, 'This comment does not exist any more.', 'comment_not_found');
@@ -31,6 +31,10 @@ export function keepingComments(about: string, threads: CommentThread[] = []) {
     [`POST ${at}`]: ({ text, ...lines }: NewComment) => {
       const id = `c${threads.length + 1}`;
       threads.push(aThread(id, 'open', { ...lines, said: [said(`${id}-1`, text)] }));
+      return list();
+    },
+    [`POST ${at}/send`]: (sent: { threads: string[] }) => {
+      for (const t of threads) if (sent.threads.includes(t.id)) Object.assign(t, { state: 'given', sent: t.said!.length, receiver: { id: 'made', name: 'Made', ...t.receiver } });
       return list();
     },
     ...each,

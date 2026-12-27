@@ -1,41 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import type { SpecCommentThread } from '../api/types';
-import { aThread } from '../../tests/specs';
-import { besideText, conversation, initials, outOfStep, stacked, withoutPlace } from './threads';
+import { aThread } from '../../tests/comments';
+import { besideText, stacked } from './threads';
 
-const ids = (threads: SpecCommentThread[]) => threads.map((t) => t.id);
+const on = (id: string, from: number, over: Parameters<typeof aThread>[2] = {}) => aThread(id, 'open', { path: 'specs/a.md', from, to: from, ...over }) as never;
 
-describe('which threads are where', () => {
-  const here = aThread({ id: 'here', line: 9 });
-  const above = aThread({ id: 'above', line: 2 });
-  const resolved = aThread({ id: 'resolved', line: 4, resolved: true, status: 'resolved' });
-  const lost = aThread({ id: 'lost', line: 0, orphaned: true });
-  const dropped = aThread({ id: 'dropped', line: 0, orphaned: true, status: 'outdated' });
-  const elsewhere = aThread({ id: 'elsewhere', spec_path: 'specs/b.md' });
-  const moved = aThread({ id: 'moved', line: 12, outdated: true });
-  const all = [here, above, resolved, lost, dropped, elsewhere, moved];
+describe('which comments are beside the text', () => {
+  const shown = { path: 'specs/a.md', folder: '/w/shop', above: 4 };
+  const beside = (threads: never[], resolvedToo = false) => besideText(threads, shown, resolvedToo).map(({ id, from, to }) => [id, from, to]);
 
-  it('beside the text are those of the spec that have a line, from the top down', () => {
-    expect(ids(besideText(all, 'specs/a.md', false))).toEqual(['above', 'here', 'moved']);
-    expect(ids(besideText(all, 'specs/a.md', true))).toEqual(['above', 'resolved', 'here', 'moved']);
+  it('those of the spec that have a line, from the top down', () => {
+    const all = [on('low', 14, { to: 16 }), on('up', 6), on('done', 9, { state: 'resolved' }), on('lost', 0), on('other', 7, { path: 'specs/b.md' }), on('elsewhere', 7, { folder: '/w/lib' }), on('named', 20, { folder: '/w/shop' })];
+    expect(beside(all)).toEqual([['up', 2, 2], ['low', 10, 12], ['named', 16, 16]]);
+    expect(beside(all, true)).toEqual([['up', 2, 2], ['done', 5, 5], ['low', 10, 12], ['named', 16, 16]]);
   });
-  it('those without a line wait for somebody to file them away', () => {
-    expect(ids(withoutPlace(all))).toEqual(['lost']);
-  });
-  it('those of another version are counted while they are open', () => {
-    expect(outOfStep(all)).toBe(2);
-    expect(outOfStep([here, resolved, dropped])).toBe(0);
-  });
-});
-
-describe('a conversation', () => {
-  it('starts with the first comment, and goes on in the order of the answers', () => {
-    const say = (id: string, at: string, parent?: string) => ({ id, author_sub: 'p', body: id, created_at: at, parent_id: parent }) as never;
-    const thread = aThread({ comments: [say('late', '2026-12-03T00:00:00Z', 'first'), say('early', '2026-12-02T00:00:00Z', 'first'), say('first', '2026-12-04T00:00:00Z')] });
-    expect(conversation(thread).map((c) => c.id)).toEqual(['first', 'early', 'late']);
-  });
-  it.each([['Ada Lovelace', 'AL'], ['ada', 'AD'], ['ada.l@example.com', 'AL'], ['', '?']])('%j is %s', (name, letters) => {
-    expect(initials(name)).toBe(letters);
+  it('one on the header is at the first line', () => {
+    expect(beside([on('header', 2)])).toEqual([['header', 1, 1]]);
   });
 });
 

@@ -95,7 +95,7 @@ useShortcuts({
 
     <LoadState :of="file" failed="The spec could not be opened." :is-empty="(text) => !specText(text).body.trim()">
       <template #empty><p class="spec-page__none">This spec has no text yet.</p></template>
-      <ReadingView :text="unreadable ? `\`\`\`\n${file.data.value}\n\`\`\`` : content.body" :path="path" :folder="folder" />
+      <ReadingView :text="unreadable ? `\`\`\`\n${file.data.value}\n\`\`\`` : content.body" :path="path" :folder="folder" :above="unreadable ? undefined : content.above" />
     </LoadState>
   </PageFrame>
 </template>
