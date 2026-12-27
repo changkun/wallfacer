@@ -145,7 +145,7 @@ func TestMove(t *testing.T) {
 				b.Fatalf("the move %d makes %s", i, got)
 			}
 		}
-		b.is(b.Move(ctx, b.bob, b.board, id["a"], "none"), boards.ErrNotFound)
+		b.is(b.Move(ctx, b.bob, b.board, id["a"], "none"), boards.ErrNoPlace)
 		b.is(b.Move(ctx, b.bob, b.board, "none", ""), boards.ErrNotFound)
 		b.take(b.bob, id["a"])
 		b.ok(b.report(b.bob, id["a"], teamboard.InProgress))

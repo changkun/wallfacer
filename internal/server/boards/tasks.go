@@ -314,7 +314,7 @@ func (b *Boards) Move(ctx context.Context, c Caller, board, id, after string) er
 		slices.SortFunc(line, func(a, b task) int { return cmp.Or(cmp.Compare(a.Position, b.Position), strings.Compare(a.ID, b.ID)) })
 		place := slices.IndexFunc(line, func(o task) bool { return o.ID == after }) + 1
 		if after != "" && place == 0 {
-			return ErrNotFound
+			return ErrNoPlace
 		}
 		if place, free := between(line, place); free {
 			k.Position = place

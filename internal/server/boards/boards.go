@@ -41,6 +41,7 @@ var (
 	ErrAtWork    = errors.New("the task has begun or is over")
 	ErrElsewhere = errors.New("another computer has the work of the task")
 	ErrMoved     = errors.New("somebody has changed the text since")
+	ErrNoPlace   = errors.New("the task that another one was to follow is not in the backlog")
 	ErrCannotSee = errors.New("this person does not see the board")
 	ErrCircle    = errors.New("the tasks would wait for each other")
 )

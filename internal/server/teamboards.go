@@ -38,6 +38,8 @@ var (
 		"Another one of your computers works on this task. Do this there.")
 	failTaskMoved = failure.New(http.StatusConflict, "task_changed_since",
 		"Somebody has changed this task in the meantime. Read the new text, then change it again.")
+	failNoPlace = failure.New(http.StatusConflict, "task_to_follow_gone",
+		"The task it should follow is not in the backlog any more. Choose another place.")
 	failCannotSee = failure.New(http.StatusConflict, "person_cannot_see_board",
 		"This person does not see the board. They need access to all of its repositories.")
 	failCircle = failure.New(http.StatusConflict, "tasks_wait_for_each_other",
@@ -56,6 +58,7 @@ var boardReasons = []reason{
 	{boards.ErrAtWork, failTaskAtWork},
 	{boards.ErrElsewhere, failTaskElsewhere},
 	{boards.ErrMoved, failTaskMoved},
+	{boards.ErrNoPlace, failNoPlace},
 	{boards.ErrCannotSee, failCannotSee},
 	{boards.ErrCircle, failCircle},
 }
