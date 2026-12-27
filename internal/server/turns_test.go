@@ -187,8 +187,9 @@ func TestServe_EndsWhatGoesOn(t *testing.T) {
 
 	before := time.Now()
 	g.ends <- postgres.ErrAnother
-	if _, _, open := view.next(); open {
-		t.Error("the stream goes on")
+	// The page can hear that the computer is gone before its own stream ends.
+	for goesOn := true; goesOn; {
+		_, _, goesOn = view.next()
 	}
 	if ev, err := open.read(); err == nil {
 		t.Errorf("the computer is still connected and gets %+v", ev)
