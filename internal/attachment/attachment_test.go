@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"testing/iotest"
 	"time"
@@ -302,5 +303,38 @@ func TestADiskThatFailsIsNotAFileThatIsGone(t *testing.T) {
 		if err == nil || errors.Is(err, attachment.ErrGone) {
 			t.Errorf("%s: %v", what, err)
 		}
+	}
+}
+
+// A file that comes from another computer has the same ID here, whoever fetches it first.
+func TestTake(t *testing.T) {
+	w, id := attachment.WaitingIn(t.TempDir()), uuid.New()
+	var all sync.WaitGroup
+	for range 8 {
+		all.Go(func() {
+			if got, err := w.Take(id, "../a.txt", strings.NewReader("a")); err != nil || got.ID != id || got.Name != "a.txt" || got.Size != 1 {
+				t.Errorf("it is %+v, %v", got, err)
+			}
+		})
+	}
+	all.Wait()
+	if again, err := w.Take(id, "b.txt", strings.NewReader("b")); err != nil || again.Name != "a.txt" || read(t, again) != "a" {
+		t.Errorf("taken again, it is %+v, %v", again, err)
+	}
+	if left, err := os.ReadDir(string(w)); err != nil || len(left) != 1 {
+		t.Errorf("there are %v, %v", left, err)
+	}
+	broken := errors.New("the line is down")
+	if _, err := w.Take(uuid.New(), "a", iotest.ErrReader(broken)); !errors.Is(err, broken) {
+		t.Errorf("err = %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(string(w), uuid.UUID{1}.String()), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Take(uuid.UUID{1}, "a", strings.NewReader("a")); err == nil {
+		t.Error("it cannot be there, and it is no error")
+	}
+	if left, err := os.ReadDir(string(w)); err != nil || len(left) != 2 {
+		t.Errorf("there are %v, %v", left, err)
 	}
 }

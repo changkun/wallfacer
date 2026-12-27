@@ -10,6 +10,7 @@
 package attachment
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -80,6 +81,25 @@ func (w Waiting) Keep(name string, content io.Reader) (File, error) {
 	return kept.File, err
 }
 
+// Take keeps a file under the ID that it has got on another computer. Whoever takes it at
+// the same time gets the same one.
+func (w Waiting) Take(id uuid.UUID, name string, content io.Reader) (Source, error) {
+	kept, err := w.Keep(name, content)
+	if err != nil {
+		return Source{}, err
+	}
+	as := filepath.Join(string(w), kept.ID.String())
+	moved := os.Rename(as, filepath.Join(string(w), id.String()))
+	found, err := w.Find(id)
+	if moved == nil {
+		return found, err
+	}
+	if removed := os.RemoveAll(as); err != nil || removed != nil {
+		return Source{}, errors.Join(moved, removed)
+	}
+	return found, nil
+}
+
 // write makes a new file that nobody writes to again.
 func write(path string, content io.Reader) error {
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o444)
@@ -103,6 +123,12 @@ func (w Waiting) Find(id uuid.UUID) (Source, error) {
 	found, err := look(filepath.Join(dir, entries[0].Name()))
 	found.ID = id
 	return found, err
+}
+
+// Describe returns what is to be known of a file from its content.
+func Describe(id uuid.UUID, name string, content []byte) (File, error) {
+	of, err := typeOf(name, bytes.NewReader(content))
+	return File{ID: id, Name: cleanName(name), Size: int64(len(content)), Type: of}, err
 }
 
 // look finds out about a file by its content.

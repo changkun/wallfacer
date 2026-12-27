@@ -6,7 +6,6 @@ package handler
 import (
 	"errors"
 	"fmt"
-	"mime"
 	"net/http"
 	"slices"
 	"time"
@@ -20,8 +19,6 @@ import (
 )
 
 var (
-	failGivenFileTooLarge = newFailure(http.StatusRequestEntityTooLarge, "attached_file_too_large",
-		fmt.Sprintf("A file can have %d MB at most.", attachment.MostBytes>>20))
 	failGivenFilesTooMany = newFailure(http.StatusUnprocessableEntity, "attached_files_too_many",
 		fmt.Sprintf("At most %d files can go with one text. Remove some of them.", attachment.MostFiles))
 	failGivenFileGone = newFailure(http.StatusUnprocessableEntity, "attached_file_gone",
@@ -51,7 +48,7 @@ func (b *Board) KeepFile(w http.ResponseWriter, r *http.Request) {
 	b.sweepFiles()
 	file, err := b.waitingFiles().Keep(r.URL.Query().Get("name"), r.Body)
 	if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
-		failWith(w, r, failGivenFileTooLarge, nil, map[string]any{"most_bytes": attachment.MostBytes})
+		failWith(w, r, attachment.TooLarge, nil, map[string]any{"most_bytes": attachment.MostBytes})
 		return
 	}
 	if err != nil {
@@ -118,10 +115,6 @@ func (b *Board) ServeChatFile(w http.ResponseWriter, r *http.Request) {
 	serveFile(w, r, file, err)
 }
 
-// filePolicy keeps what is in a file from running and from asking anybody for
-// anything, also when it is opened as a page of its own.
-const filePolicy = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
-
 // serveFile answers with a file that was looked for with the result err.
 func serveFile(w http.ResponseWriter, r *http.Request, file attachment.Source, err error) {
 	if errors.Is(err, attachment.ErrGone) {
@@ -143,16 +136,7 @@ func serveFile(w http.ResponseWriter, r *http.Request, file attachment.Source, e
 		fail(w, r, failGivenFileUnreadable, err)
 		return
 	}
-	how := "attachment"
-	if file.Shown() {
-		how = "inline"
-	}
-	w.Header().Set("Content-Type", file.Type)
-	w.Header().Set("Content-Disposition", mime.FormatMediaType(how, map[string]string{"filename": file.Name}))
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Security-Policy", filePolicy)
-	w.Header().Set("Cache-Control", "private, no-cache") // another file can get the name of one that was removed
-	http.ServeContent(w, r, "", info.ModTime(), content)
+	file.Serve(w, r, info.ModTime(), content)
 }
 
 // promptOf returns the prompt of a task as an agent gets it, with the files that came

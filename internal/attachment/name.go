@@ -18,6 +18,12 @@ const mostNameBytes = 120
 // onlyOnWindows matches what Windows takes for a device, whatever its ending.
 var onlyOnWindows = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com\d|lpt\d)(\.|$)`)
 
+// Cleaned returns what somebody else says about a file, with a name that it can have here.
+func (f File) Cleaned() File {
+	f.Name, f.Size = cleanName(f.Name), max(0, f.Size)
+	return f
+}
+
 // cleanName returns the name of a file as every system can store it and an agent
 // can name it: without folders, and never empty.
 func cleanName(name string) string {
