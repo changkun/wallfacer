@@ -368,6 +368,7 @@ func (r *Runner) recordUsage(taskID uuid.UUID, activity store.SandboxActivity, t
 	turnUsage.Turn = max(turn, 1)
 	t.check("the use of tokens", t.store.AccumulateSubAgentUsage(t.ctx, taskID, activity, turnUsage.Usage()))
 	t.check("the use of tokens of a turn", t.store.AppendTurnUsage(taskID, turnUsage))
+	t.check("the use of tokens under the rules", turnUsage.Usage().Spend(r.rules, r.foldersOf(t)...))
 }
 
 // record is what a run has used, for the accounts.

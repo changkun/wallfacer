@@ -38,11 +38,22 @@ func (t *Task) Under(book *rules.Book, workspace []string) rules.Rules {
 // HeldBy returns the rule that keeps agents from working on the task at present, or nil when
 // none does.
 func (t *Task) HeldBy(book *rules.Book, workspace []string) *Held {
-	if limit := t.Under(book, workspace).TaskCost; limit > 0 && t.Usage.CostUSD >= limit {
+	under := t.Under(book, workspace)
+	switch {
+	case under.TaskCost > 0 && t.Usage.CostUSD >= under.TaskCost:
 		return &Held{Rule: rules.RuleTask, Text: fmt.Sprintf("In %s a task costs at most %s. This one has cost %s.",
-			book.Given().Organization, harness.Dollars(limit), harness.Dollars(t.Usage.CostUSD))}
+			book.Given().Organization, harness.Dollars(under.TaskCost), harness.Dollars(t.Usage.CostUSD))}
+	case book.MonthIsSpent(under):
+		return &Held{Rule: rules.RuleMonth, Text: fmt.Sprintf("In %s a member spends at most %s in a month. You have spent %s.",
+			book.Given().Organization, harness.Dollars(under.MonthCost), harness.Dollars(book.Spent()))}
 	}
 	return nil
+}
+
+// Spend books what was used for work in some folders with the organization whose rules hold
+// there, if any.
+func (u TaskUsage) Spend(book *rules.Book, folders ...string) error {
+	return book.Spend(u.CostUSD, int64(u.AllTokens()), folders...)
 }
 
 // Hold has a task wait that is in progress, until [Store.Release]. One that no agent has

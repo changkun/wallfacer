@@ -42,6 +42,16 @@ func (r *Runner) heldBy(task *store.Task) *store.Held {
 	return task.HeldBy(r.rules, r.homeOf(task.ID).folders)
 }
 
+// foldersOf returns those that a task works in, or the folders of its workspace when it is
+// gone.
+func (r *Runner) foldersOf(t taskRecord) []string {
+	folders := r.homeOf(t.id).folders
+	if task, err := t.read(); err == nil {
+		folders = task.Folders(folders)
+	}
+	return folders
+}
+
 // isHeld has a task wait that no agent may work on, and reports whether it does.
 func (r *Runner) isHeld(t taskRecord) bool {
 	task, err := t.read()

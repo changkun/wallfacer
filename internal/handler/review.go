@@ -56,12 +56,13 @@ func (b *Board) endReview(id uuid.UUID) {
 }
 
 // reviewSupersedesTest reports whether review replaces the test agent for this task:
-// review is enabled and the task has a session review can fork from. Used to skip
-// auto-test for the task and to gate auto-submit on the review verdict instead of
-// the test verdict. Non-session tasks fall back to the test agent.
+// review is enabled and the task can be reviewed. Others fall back to the test agent.
 func (b *Board) reviewSupersedesTest(t *store.Task) bool {
-	return b.ReviewEnabled() && t.SessionID != nil && *t.SessionID != ""
+	return b.ReviewEnabled() && canBeReviewed(t)
 }
+
+// canBeReviewed reports whether a task has a session that a review can fork from.
+func canBeReviewed(t *store.Task) bool { return value(t.SessionID) != "" }
 
 // isReviewRunning reports whether an review verification run is currently executing
 // for the task. This is the authoritative "running" signal (the real-time
@@ -270,6 +271,7 @@ func (b *Board) runReview(ctx context.Context, s *store.Store, t store.Task) err
 		}); uErr != nil {
 			logger.Handler.Warn("review: record when it was spent", "task", t.ID, "error", uErr)
 		}
+		b.spend(ctx, usage, t.Folders(b.Folders())...)
 	}
 
 	if result.Stopped != "" && result.Unresolved == 0 {

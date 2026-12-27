@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"sync"
@@ -24,12 +25,14 @@ import (
 // them hold where. It keeps the last ones on the disk, so that they hold without a network.
 // A nil Book has none.
 type Book struct {
-	path    string
+	path    string        // of the rules
+	spent   string        // the path of the ledger
 	joined  func() string // see [Open]
 	origins coordinator.Origins
 
-	mu   sync.Mutex
-	held held
+	mu     sync.Mutex
+	held   held
+	ledger ledger
 }
 
 // held is what the file of a book has.
@@ -38,26 +41,34 @@ type held struct {
 	Given
 }
 
-// Open reads the book at path. joined returns the ID that this computer has at the server
+// Open reads the book that is kept in a folder. joined returns the ID that this computer has at the server
 // that it has joined, and "" when it has joined none. Rules that were given to it under
 // another one do not hold any more.
 //
-// With an error the book is there all the same, and empty until the server gives the rules
-// again.
-func Open(path string, joined func() string) (*Book, error) {
-	b := &Book{path: path, joined: joined}
+// With an error the book is there all the same. It is empty until the server gives the rules
+// again, and counts from now on in a ledger of another name, which the server adds to the
+// one that cannot be read.
+func Open(dir string, joined func() string) (*Book, error) {
+	b := &Book{path: filepath.Join(dir, "rules.json"), spent: filepath.Join(dir, "spent.json"), joined: joined}
+	var noRules, noLedger error
+	b.held, noRules = readHeld(b.path)
+	b.ledger, noLedger = readLedger(b.spent)
+	return b, errors.Join(noRules, noLedger)
+}
+
+func readHeld(path string) (held, error) {
+	var h held
 	text, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return b, nil
+		return h, nil
 	}
 	if err == nil {
-		err = json.Unmarshal(text, &b.held, jsonopt.Read)
+		err = json.Unmarshal(text, &h, jsonopt.Read)
 	}
 	if err != nil {
-		b.held = held{}
-		return b, fmt.Errorf("read the rules of the organization: %w", err)
+		return held{}, fmt.Errorf("read the rules of the organization: %w", err)
 	}
-	return b, nil
+	return h, nil
 }
 
 // Given returns the rules as the server has given them, or the zero value.
@@ -96,7 +107,7 @@ func (b *Book) Take(computer string, given Given) (bool, error) {
 }
 
 // Leave forgets the rules, for a computer that has left its server. It reports whether there
-// were any.
+// were any. What was spent stays, for when it joins the same organization again.
 func (b *Book) Leave() (bool, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()

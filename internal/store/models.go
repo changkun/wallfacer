@@ -36,6 +36,9 @@ func (u TaskUsage) AllInputTokens() int {
 	return u.InputTokens + u.CacheReadInputTokens + u.CacheCreationTokens
 }
 
+// AllTokens counts what the model has read and written.
+func (u TaskUsage) AllTokens() int { return u.AllInputTokens() + u.OutputTokens }
+
 // Add accumulates every field of other into u. Every sum of usage goes
 // through it, so that none leaves out the tokens of the cache.
 func (u *TaskUsage) Add(other TaskUsage) {

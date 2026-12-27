@@ -10,11 +10,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/coordinator"
+	joining "latere.ai/x/wallfacer/internal/joining/client"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/server"
 	"latere.ai/x/wallfacer/internal/server/servertest"
@@ -136,6 +138,33 @@ func TestRules_AreNotAskedForWhileTheServerIsOff(t *testing.T) {
 	if len(heard) > 0 {
 		t.Error("something is called a change that is none")
 	}
+}
+
+// TestRules_ANewMonth is told although the server is off: a task that waits because the month
+// was spent goes on.
+func TestRules_ANewMonth(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) { // whose clock stands at the first of January 2000
+		joined := &joinedServer{kept: joining.In(filepath.Join(t.TempDir(), ".env"))}
+		if err := joined.kept.Save(joining.Membership{}, "t"); err != nil {
+			t.Fatal(err)
+		}
+		k := &ruleKeeper{gate: &coordinationGate{servers: commentServers{joined: joined}}, version: "v1"}
+		var err error
+		if k.book, err = rules.Open(t.TempDir(), func() string { return "c1" }); err != nil {
+			t.Fatal(err)
+		}
+		var told []time.Time
+		k.changed = func(context.Context) { told = append(told, time.Now().UTC()) }
+		ctx, stop := context.WithCancel(t.Context())
+		go k.follow(nil)(ctx)
+		time.Sleep(45 * 24 * time.Hour)
+		synctest.Wait()
+		stop()
+		synctest.Wait()
+		if len(told) != 1 || rules.Month(told[0]) != "2000-02" || told[0].Day() != 1 || told[0].Hour() != 0 {
+			t.Errorf("a new month is told at %v", told)
+		}
+	})
 }
 
 func TestOpenMembership_WithABrokenFile(t *testing.T) {

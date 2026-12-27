@@ -15,9 +15,9 @@ import (
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
-func open(t *testing.T, path string, joined func() string) *rules.Book {
+func open(t *testing.T, dir string, joined func() string) *rules.Book {
 	t.Helper()
-	b, err := rules.Open(path, joined)
+	b, err := rules.Open(dir, joined)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ var ofAcme = rules.Given{
 // TestBook_WhereTheRulesHold is for all folders of a task as soon as one is a repository
 // that the rules are about.
 func TestBook_WhereTheRulesHold(t *testing.T) {
-	b := open(t, filepath.Join(t.TempDir(), "rules.json"), func() string { return "c1" })
+	b := open(t, t.TempDir(), func() string { return "c1" })
 	if _, err := b.Take("c1", ofAcme); err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestBook_WhereTheRulesHold(t *testing.T) {
 }
 
 func TestBook_TheWayOfTheMainBranch(t *testing.T) {
-	b := open(t, filepath.Join(t.TempDir(), "rules.json"), func() string { return "c1" })
+	b := open(t, t.TempDir(), func() string { return "c1" })
 	given := ofAcme
 	given.Rules.Land = rules.ByPull
 	if _, err := b.Take("c1", given); err != nil {
@@ -86,9 +86,9 @@ func TestBook_TheWayOfTheMainBranch(t *testing.T) {
 
 // TestBook_Keeps the rules over a restart, and only for as long as the computer is joined.
 func TestBook_Keeps(t *testing.T) {
-	path, joined := filepath.Join(t.TempDir(), "rules.json"), "c1"
+	dir, joined := t.TempDir(), "c1"
 	who := func() string { return joined }
-	b := open(t, path, who)
+	b := open(t, dir, who)
 	if n := b.Given().Number; n != 0 {
 		t.Fatalf("a new computer has rules with the number %d", n)
 	}
@@ -97,7 +97,7 @@ func TestBook_Keeps(t *testing.T) {
 			t.Errorf("taken for the time %d it is new: %t, %v", i+1, changed, err)
 		}
 	}
-	again := open(t, path, who)
+	again := open(t, dir, who)
 	if got := again.Given(); got.Number != 4 || got.Organization != "Acme" || !got.Owner || !got.Rules.Recorded {
 		t.Errorf("after a restart there is %+v", got)
 	}
@@ -117,11 +117,11 @@ func TestBook_Keeps(t *testing.T) {
 }
 
 func TestBook_OnTheDisk(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "rules.json")
-	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "rules.json"), []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	broken, err := rules.Open(path, func() string { return "c1" })
+	broken, err := rules.Open(dir, func() string { return "c1" })
 	if err == nil {
 		t.Error("a broken file has no rules, and nobody hears of it")
 	}
@@ -131,13 +131,13 @@ func TestBook_OnTheDisk(t *testing.T) {
 	if changed, err := broken.Leave(); !changed || err != nil {
 		t.Errorf("the computer leaves its server: %v, %v", changed, err)
 	}
-	if again := open(t, path, func() string { return "c1" }); again.Given().Number != 0 {
+	if again := open(t, dir, func() string { return "c1" }); again.Given().Number != 0 {
 		t.Error("the rules are still there")
 	}
 	if changed, err := broken.Leave(); changed || err != nil {
 		t.Errorf("there was nothing to forget: %v, %v", changed, err)
 	}
-	b := open(t, filepath.Join(t.TempDir(), "gone", "rules.json"), func() string { return "c1" })
+	b := open(t, filepath.Join(t.TempDir(), "gone"), func() string { return "c1" })
 	if _, err := b.Take("c1", rules.Given{Rules: rules.Rules{LookAt: look.Paths{"db/"}}}); err == nil {
 		t.Error("the rules were not kept, and nobody hears of it")
 	}

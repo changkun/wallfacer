@@ -5,7 +5,6 @@ package runner_test
 
 import (
 	"errors"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -26,7 +25,7 @@ type aTeam struct {
 
 func joins(t *testing.T) *aTeam {
 	t.Helper()
-	book, err := rules.Open(filepath.Join(t.TempDir(), "rules.json"), func() string { return "computer" })
+	book, err := rules.Open(t.TempDir(), func() string { return "computer" })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +38,7 @@ func (a *aTeam) serve(c *runner.RunnerConfig) { c.Rules = a.book }
 func (a *aTeam) says(r rules.Rules) {
 	a.t.Helper()
 	r.Repositories = []string{"github.com/acme/*"}
-	if _, err := a.book.Take("computer", rules.Given{Organization: "Acme", Rules: r}); err != nil {
+	if _, err := a.book.Take("computer", rules.Given{ID: "acme", Organization: "Acme", Rules: r}); err != nil {
 		a.t.Fatal(err)
 	}
 }
@@ -271,6 +270,45 @@ func TestRules_WhatATaskCosts(t *testing.T) {
 	b.carry()
 	if got := b.task(task); len(b.taskLaunches()) != 2 || got.Held != nil || got.Status != store.TaskStatusWaiting {
 		t.Errorf("status %q after %d turns", got.Status, len(b.taskLaunches()))
+	}
+}
+
+// TestRules_WhatAMonthCosts counts what agents do in the repositories of the organization, and
+// nothing else. Once that is all that a member may spend, an agent stops after its turn, and
+// none begins.
+func TestRules_WhatAMonthCosts(t *testing.T) {
+	t.Parallel()
+	team := joins(t)
+	team.says(rules.Rules{})
+	own := serverIn(t, shipsFrom(t, push, runner.NewRepo(t)), nil, team.serve)
+	own.follow(taskRules(says("done")))
+	own.run(own.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
+	if got := team.book.Report("").Spent; len(got) != 0 {
+		t.Errorf("work for nobody else counts: %+v", got)
+	}
+
+	repo, _ := ofAcme(t, "tally")
+	b := serverIn(t, shipsFrom(t, push, repo), nil, team.serve)
+	b.follow(taskRules(says("done"), ends("part", "max_tokens", false), says("too much")))
+	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
+	if got := team.book.Report("").Spent; len(got) != 1 || got[0].USD != task.Usage.CostUSD || got[0].USD == 0 || got[0].Tokens != int64(task.Usage.AllTokens()) || got[0].Unpriced != 0 {
+		t.Fatalf("the month has %+v, and the task %+v", got, task.Usage)
+	}
+
+	team.says(rules.Rules{MonthCost: team.book.Spent() + 0.1}) // an answer costs more
+	task = b.tell(task, "more")
+	if n := len(b.taskLaunches()); n != 2 || task.Status != store.TaskStatusWaiting || task.Held == nil || task.Held.Rule != rules.RuleMonth || !strings.HasPrefix(task.Held.Text, "In Acme a member spends at most $") {
+		t.Errorf("status %q, held %+v after %d turns, want it to stop after two", task.Status, task.Held, n)
+	}
+	fresh := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
+	if fresh.Status != store.TaskStatusBacklog || fresh.Held == nil || len(b.taskLaunches()) != 2 {
+		t.Errorf("a new task is %q, held %+v", fresh.Status, fresh.Held)
+	}
+
+	team.says(rules.Rules{})
+	b.RulesChanged(t.Context())
+	if a, b := b.task(task).Held, b.task(fresh).Held; a != nil || b != nil {
+		t.Errorf("without the limit the tasks are held by %+v and %+v", a, b)
 	}
 }
 

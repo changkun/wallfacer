@@ -66,16 +66,17 @@ func (b *Board) tryAutoSubmit(ctx context.Context) {
 // readyToSubmit reports whether automation may finish the task, and whether it
 // does so without a test. With reviews switched on, only a clean review counts.
 // Otherwise the test has to pass, or, with tests switched off as well, the agent
-// has to have ended its turn by itself. Work that was accepted and came back to
-// its person stays with them.
+// has to have ended its turn by itself. That is by what the person has chosen: work that a
+// rule keeps from being tested or reviewed waits for them. So does work that was accepted
+// and came back.
 func (b *Board) readyToSubmit(t *store.Task) (ready, untested bool) {
 	if t.Status != store.TaskStatusWaiting || t.HasLeft() || t.IsTestRun || t.WaitsForAnswer() || t.Landing != nil || len(t.WorktreePaths) == 0 || len(missingTaskWorktrees(t)) > 0 {
 		return false, false
 	}
-	if b.reviewSupersedesTest(t) {
+	if b.reviewChosen() && canBeReviewed(t) {
 		return t.ReviewOutcome == store.ReviewClean, false
 	}
-	if t.LastTestResult == "" && value(t.StopReason) == "end_turn" && !b.AutotestEnabled() {
+	if t.LastTestResult == "" && value(t.StopReason) == "end_turn" && !b.testChosen() {
 		return true, true
 	}
 	return t.LastTestResult == "pass", false

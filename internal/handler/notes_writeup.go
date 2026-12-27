@@ -71,7 +71,7 @@ func (b *Board) AnswerWithoutTools(ctx context.Context, prompt string) (string, 
 	if err != nil {
 		return "", err
 	}
-	b.bookRound(b.key, answer.Usage)
+	b.bookRound(ctx, b.key, b.Folders(), answer.Usage)
 	return answer.Text, nil
 }
 

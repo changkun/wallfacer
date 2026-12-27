@@ -290,7 +290,9 @@ func (b *Board) AutoimplementEnabled() bool { return b.autoimplement.Load() && b
 func (b *Board) SetAutoimplement(enabled bool) { b.autoimplement.Store(enabled) }
 
 // AutotestEnabled reports whether work is tested by itself.
-func (b *Board) AutotestEnabled() bool { return b.autotest.Load() && b.lets("autotest") }
+func (b *Board) AutotestEnabled() bool { return b.testChosen() && b.lets("autotest") }
+
+func (b *Board) testChosen() bool { return b.autotest.Load() }
 
 // SetAutotest enables or disables auto-test mode.
 func (b *Board) SetAutotest(enabled bool) { b.autotest.Store(enabled) }

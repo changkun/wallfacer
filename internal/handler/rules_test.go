@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -41,7 +40,7 @@ type aTeam struct {
 // follows has a server follow the rules of an organization about the repository in folder.
 func (a *api) follows(t *testing.T, folder string) *aTeam {
 	t.Helper()
-	book, err := rules.Open(filepath.Join(t.TempDir(), "rules.json"), func() string { return "computer" })
+	book, err := rules.Open(t.TempDir(), func() string { return "computer" })
 	must(t, err)
 	a.h.SetRules(book)
 	return &aTeam{a, book, coordinator.RepoKey(folder)}
@@ -61,7 +60,7 @@ func (a *aTeam) says(t *testing.T, r rules.Rules) { a.saysTo(t, false, r) }
 func (a *aTeam) saysTo(t *testing.T, owner bool, r rules.Rules) {
 	t.Helper()
 	r.Repositories = []string{a.about}
-	_, err := a.book.Take("computer", rules.Given{Organization: "Acme", Owner: owner, Rules: r})
+	_, err := a.book.Take("computer", rules.Given{ID: "acme", Organization: "Acme", Owner: owner, Rules: r})
 	must(t, err)
 	a.h.RulesChanged(t.Context())
 }
@@ -112,14 +111,25 @@ func TestRules_WhatTheSwitchesDo(t *testing.T) {
 	}
 }
 
-// TestRules_WhatStartsWithoutASwitch waits for a person when nothing may start without one: a
-// task with a date, a routine, another try, and the question of another task. All of them go
-// on as soon as the rule is gone, and in another workspace of the server at once.
+// TestRules_WhatStartsWithoutASwitch waits for a person when nothing may start without one,
+// or when they have spent what they may in the month: a task with a date, a routine, another
+// try, and the question of another task. All of them go on as soon as the rule is gone, and
+// in another workspace of the server at once.
 func TestRules_WhatStartsWithoutASwitch(t *testing.T) {
 	t.Parallel()
+	for name, rule := range map[string]rules.Rules{"a person starts": {Alone: rules.AloneNothing}, "the month is spent": {MonthCost: 5}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			startsWithoutASwitch(t, rule)
+		})
+	}
+}
+
+func startsWithoutASwitch(t *testing.T, against rules.Rules) {
 	repo := atHost(t)
 	a := newManagedAPI(t, repo).follows(t, repo)
-	a.says(t, rules.Rules{Alone: rules.AloneNothing})
+	a.says(t, against)
+	must(t, a.book.Spend(5, 100, repo))
 	must(t, os.WriteFile(a.env, []byte("WALLFACER_MAX_PARALLEL=10\n"), 0o600))
 	own, err := a.m.Create("", []string{newRepo(t)}, nil)
 	must(t, err)
@@ -393,6 +403,9 @@ func TestRules_AreOnTheStream(t *testing.T) {
 	next(`"idle":["autosubmit","autosync","autotest","review"]`)
 	team.says(t, rules.Rules{Alone: rules.AloneNothing})
 	next(`"idle":["autoimplement","autosubmit","autosync","autotest","repair","review","revise"]`)
+	must(t, team.book.Spend(5, 100, f.repo))
+	team.says(t, rules.Rules{MonthCost: 5})
+	next(`"idle":["autoimplement","autosync","autotest","repair","review","revise"],"spent":5`)
 	team.about = "github.com/acme/other"
 	team.says(t, rules.Rules{Land: rules.ByMerger})
 	next("null")

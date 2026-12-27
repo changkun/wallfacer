@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json/v2"
 	"maps"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -599,7 +598,7 @@ func TestRoutines_NoneRunsWhileNothingStartsWithoutAPerson(t *testing.T) {
 	t.Cleanup(h.background.Wait)
 	testrepo.Init(t, folder)
 	testrepo.AtHost(t, folder, "git@github.com:acme/tally.git", false)
-	book, err := rules.Open(filepath.Join(t.TempDir(), "rules.json"), func() string { return "computer" })
+	book, err := rules.Open(t.TempDir(), func() string { return "computer" })
 	if err != nil {
 		t.Fatal(err)
 	}

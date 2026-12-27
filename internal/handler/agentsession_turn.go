@@ -89,7 +89,7 @@ func (h *Handler) runAgentTurn(ctx context.Context, t agentTurn) {
 		t.storeFailure(reply)
 		return
 	}
-	h.bookReply(t, reply)
+	h.bookReply(ctx, t, reply)
 	h.storeAgentReply(ctx, t, reply)
 }
 
@@ -315,11 +315,11 @@ func (h *Handler) maybeAutoTitleThread(ctx context.Context, t agentTurn) {
 
 // bookReply puts what a reply has used on the account of the workspace. A program that reports
 // no use leaves a record without any, which still counts the reply.
-func (h *Handler) bookReply(t agentTurn, reply *agentsession.Reply) {
+func (h *Handler) bookReply(ctx context.Context, t agentTurn, reply *agentsession.Reply) {
 	if !reply.Ended {
 		return
 	}
-	h.bookRound(t.usageKey, store.TurnUsageRecord{
+	h.bookRound(ctx, t.usageKey, t.workspaces, store.TurnUsageRecord{
 		Timestamp:            time.Now().UTC(),
 		InputTokens:          reply.Usage.InputTokens,
 		OutputTokens:         reply.Usage.OutputTokens,
@@ -332,9 +332,11 @@ func (h *Handler) bookReply(t agentTurn, reply *agentsession.Reply) {
 	})
 }
 
-// bookRound puts what an agent has used without a task on the account of a workspace. A
-// server without a folder for its settings keeps none.
-func (h *Handler) bookRound(groupKey string, round store.TurnUsageRecord) {
+// bookRound puts what an agent has used without a task on the account of a workspace, and
+// of the organization with rules for its folders. A server without a folder for its settings
+// keeps none.
+func (h *Handler) bookRound(ctx context.Context, groupKey string, folders []string, round store.TurnUsageRecord) {
+	h.spend(ctx, round.Usage(), folders...)
 	if groupKey == "" || h.configDir == "" {
 		return
 	}
