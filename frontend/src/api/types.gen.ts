@@ -2283,6 +2283,17 @@ export interface RoutineList {
   routines: Routine[] | null;
 }
 
+/** routineRun is a run of a routine that is to come. */
+export interface RoutineRun {
+  routine: string;
+  at: string;
+}
+
+/** routineRuns has the runs of all routines of the workspace in the order in which they come. */
+export interface RoutineRuns {
+  runs: RoutineRun[] | null;
+}
+
 /** routineTriggered says that the routine runs as soon as it can. */
 export interface RoutineTriggered {
   queued: boolean;

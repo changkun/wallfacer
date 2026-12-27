@@ -55,6 +55,24 @@ type routineTimes interface {
 	routine.Schedule
 	// due reports whether the time of a run has come that has not begun.
 	due(now time.Time) bool
+	// from returns the first run after now that is not before t.
+	from(now, t time.Time) time.Time
+}
+
+// runsOnDays returns the first run of a routine on each day between two times, as far as it
+// is after now. The days are those of the zone that from is in.
+func runsOnDays(times routineTimes, now, from, to time.Time) []time.Time {
+	var runs []time.Time
+	for day := from; day.Before(to); {
+		run := times.from(now, day)
+		if run.IsZero() || !run.Before(to) {
+			break
+		}
+		runs = append(runs, run)
+		year, month, date := run.In(from.Location()).Date()
+		day = time.Date(year, month, date+1, 0, 0, 0, 0, from.Location())
+	}
+	return runs
 }
 
 // sinceLastRun runs a routine every interval, counted from its last run, or
@@ -76,6 +94,15 @@ func (s sinceLastRun) Next(now time.Time) time.Time {
 
 func (s sinceLastRun) due(now time.Time) bool { return !s.last.Add(s.every).After(now) }
 
+// from implements routineTimes.
+func (s sinceLastRun) from(now, t time.Time) time.Time {
+	next := s.Next(now)
+	if missing := t.Sub(next); missing > 0 {
+		next = next.Add((missing + s.every - 1) / s.every * s.every)
+	}
+	return next
+}
+
 // atTimeOfDay runs a routine at a time of day.
 type atTimeOfDay struct {
 	last  time.Time // the last run, or when the time was chosen
@@ -84,6 +111,14 @@ type atTimeOfDay struct {
 
 // Next implements [routine.Schedule].
 func (s atTimeOfDay) Next(now time.Time) time.Time { return s.daily.Next(now) }
+
+// from implements routineTimes.
+func (s atTimeOfDay) from(now, t time.Time) time.Time {
+	if just := t.Add(-time.Nanosecond); just.After(now) {
+		now = just
+	}
+	return s.daily.Next(now)
+}
 
 // due implements routineTimes. A run that was missed, because the computer slept or
 // the server was off, is made up for as long as it is nearer than the next one.

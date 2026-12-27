@@ -10,6 +10,7 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"reflect"
 	"strings"
 	"testing"
@@ -422,6 +423,83 @@ func TestRoutineRefusesTimesThatMakeNoSense(t *testing.T) {
 		maps.Copy(body, c.times)
 		if rec := postRoutine(t, h, body); rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), c.code) {
 			t.Errorf("%s: %d %s, want %s", name, rec.Code, rec.Body, c.code)
+		}
+	}
+}
+
+func TestListRoutineRuns(t *testing.T) {
+	t.Parallel()
+	h := newTestHandler(t)
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Two days from now nothing depends on the time at which the test runs.
+	year, month, day := time.Now().In(berlin).Date()
+	midnight := func(days int) time.Time { return time.Date(year, month, day+2+days, 0, 0, 0, 0, berlin) }
+	for title, times := range map[string]map[string]any{
+		"every day":  {"daily": schedule.Daily{At: "09:00", Zone: "Europe/Berlin"}},
+		"on one":     {"daily": schedule.Daily{At: "10:30", Zone: "Europe/Berlin", Days: []time.Weekday{midnight(1).Weekday()}}},
+		"every hour": {"interval_minutes": 60},
+		"paused":     {"daily": schedule.Daily{At: "08:00", Zone: "Europe/Berlin"}, "enabled": false},
+	} {
+		times["title"], times["prompt"] = title, title
+		if rec := postRoutine(t, h, times); rec.Code != http.StatusCreated {
+			t.Fatalf("%s: %s", title, rec.Body)
+		}
+	}
+	titles := map[uuid.UUID]string{}
+	for _, task := range h.store.TasksForPrincipal(t.Context(), nil, false) {
+		titles[task.ID] = task.Title
+	}
+
+	ask := func(from, to time.Time) *httptest.ResponseRecorder {
+		query := url.Values{"from": {from.Format(time.RFC3339)}, "to": {to.Format(time.RFC3339)}}
+		return callRoute(t, h.ListRoutineRuns, http.MethodGet, "/api/routines/runs?"+query.Encode(), "")
+	}
+	rec := ask(midnight(0), midnight(3))
+	var got routineRuns
+	if err := json.Unmarshal(rec.Body.Bytes(), &got, jsonopt.Read); err != nil {
+		t.Fatalf("%v: %s", err, rec.Body)
+	}
+	at := map[string][]string{}
+	for i, run := range got.Runs {
+		if i > 0 && run.At.Before(got.Runs[i-1].At) {
+			t.Errorf("run %d comes before the one in front of it", i)
+		}
+		if hour := run.At.In(berlin); titles[run.Routine] != "every hour" {
+			at[titles[run.Routine]] = append(at[titles[run.Routine]], hour.Format("02 15:04"))
+		} else if at["every hour"] = append(at["every hour"], hour.Format("02")); hour.Hour() != 0 {
+			t.Errorf("the first run of a day is at %s", hour)
+		}
+	}
+	date := func(days int) string { return midnight(days).Format("02") }
+	if want := map[string][]string{
+		"every day":  {date(0) + " 09:00", date(1) + " 09:00", date(2) + " 09:00"},
+		"on one":     {date(1) + " 10:30"},
+		"every hour": {date(0), date(1), date(2)},
+	}; !reflect.DeepEqual(at, want) {
+		t.Errorf("got %v, want %v", at, want)
+	}
+
+	// What is over does not come again, and the first one is after now.
+	for _, run := range func() []routineRun {
+		var today routineRuns
+		if err := json.Unmarshal(ask(time.Now().Add(-48*time.Hour), time.Now().Add(24*time.Hour)).Body.Bytes(), &today, jsonopt.Read); err != nil {
+			t.Fatal(err)
+		}
+		return today.Runs
+	}() {
+		if run.At.Before(time.Now().Add(-time.Minute)) {
+			t.Errorf("a run is listed for %s, which is over", run.At)
+		}
+	}
+	for name, rec := range map[string]*httptest.ResponseRecorder{
+		"backwards": ask(midnight(1), midnight(0)), "too long": ask(midnight(0), midnight(101)),
+		"without times": callRoute(t, h.ListRoutineRuns, http.MethodGet, "/api/routines/runs", ""),
+	} {
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "routine_runs_range") {
+			t.Errorf("%s: %d %s", name, rec.Code, rec.Body)
 		}
 	}
 }

@@ -207,6 +207,11 @@ var Routes = []Route{
 		Tags:        []string{"routines"},
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/routines/runs", Name: "ListRoutineRuns",
+		Description: "List the runs of all routines between two times: the first of each day, for one that runs several times a day.",
+		Tags:        []string{"routines"},
+	},
+	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/routines", Name: "CreateRoutine",
 		Description: "Create a new routine card that spawns instance tasks on a fixed interval.",
 		Tags:        []string{"routines"},

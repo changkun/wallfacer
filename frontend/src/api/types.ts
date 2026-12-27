@@ -5,7 +5,7 @@ export type {
   ChatSession, ChatSessionList, ChatUndoResult, Computer, CoordinationOptIn, CoordinationState, CoordinationStatus, Daily, DefinitionProblem,
   DeviceSignInProgress as DevicePollResponse, DeviceSignIn as DeviceStartResponse, DocEntry, EditableEvent, EnvConfig, EventFixed, EventPerson, EventPlan, ExecutionEnvironment, FailureCategory,
   FileEntry, FileSaved, FlowDefinition as Flow, FlowStep, FoldersChanged, GitHubApp, GitHubConnection, GoogleAppSettings, Graph, GraphEdge, GraphNode,
-  Invitation, Message, MessageTopic, Morning, Notice, OrganizationChoice, OrganizationMember, OrganizationPlace, OrganizationShipping, OrganizationSwitch, PlannedEvent, Profile, Question, Remark, RetryRecord, ReviewOutcome, Role, Sender,
+  Invitation, Message, MessageTopic, Morning, Notice, OrganizationChoice, OrganizationMember, OrganizationPlace, OrganizationShipping, OrganizationSwitch, PlannedEvent, Profile, Question, Remark, RetryRecord, ReviewOutcome, Role, RoutineRun, Sender,
   SandboxActivity, AccountModels, AccountTestResponse, ServerSettings as ServerConfig, SignInAddress, SignInFailure, SignInIdentity, SignInPage, SignInService,
   SpanResult, SpecComment, SpecCommentList, SpecCommentPerson, SpecCommentThread,
   SpecDispatchResult, SpecGroup, SpecHeader, SpecIndex, SpecNode, SpecProgress, SpecRefusal, SpecStaleCandidate, SpecStaleCandidates,
@@ -13,7 +13,7 @@ export type {
   TaskDiff, TaskEvent, TaskOversight, TaskPage, TaskPromptEntry, TaskRecord, TasksArchived, TaskStatus, TasksUnarchived, TaskUsage, TeamPerson, TeamWorkspaceGone,
   TurnUsageRecord, WaitingChatMessage, WaitingComputer,
 } from './types.gen';
-import type { BoardRules as RulesHere, OrganizationRules as RulesOfOrganization, OrganizationSpending as SpentInOrganization, TeamRules as WrittenRules, BoardTask as BoardTaskRecord, BoardTaskDetail as BoardTaskWhole, CalendarSettings as ConnectedCalendars, Day as TheDay, EnvConfig, ReviewTranscript as Transcript, Schedule as ScheduleAnswer, SharedBoardView as BoardView, SharedRemark, SharedTask as SharedTaskRecord, SpeechSettings as ChosenSpeech, TaskStatus, TaskTrace as Trace, TeamBoardHere as TeamBoardFound, TeamBoardState, TeamWorkspace as TeamWorkspaceRecord, WorkspaceRecord, WorkspaceState as OpenWorkspace } from './types.gen';
+import type { BoardRules as RulesHere, OrganizationRules as RulesOfOrganization, OrganizationSpending as SpentInOrganization, TeamRules as WrittenRules, BoardTask as BoardTaskRecord, BoardTaskDetail as BoardTaskWhole, CalendarSettings as ConnectedCalendars, Day as TheDay, EnvConfig, ReviewTranscript as Transcript, RoutineRuns as RunsOfRoutines, Schedule as ScheduleAnswer, SharedBoardView as BoardView, SharedRemark, SharedTask as SharedTaskRecord, SpeechSettings as ChosenSpeech, TaskStatus, TaskTrace as Trace, TeamBoardHere as TeamBoardFound, TeamBoardState, TeamWorkspace as TeamWorkspaceRecord, WorkspaceRecord, WorkspaceState as OpenWorkspace } from './types.gen';
 
 // Full is a type whose lists, at any depth, are never null: the server writes an
 // empty one.
@@ -25,6 +25,7 @@ export type WorkspaceState = Omit<OpenWorkspace, 'workspace'> & { workspace: Wor
 export type TaskTrace = Full<Trace>;
 export type ReviewTranscript = Full<Transcript>;
 export type Schedule = Full<ScheduleAnswer>;
+export type RoutineRuns = Full<RunsOfRoutines>;
 export type CalendarSettings = Full<ConnectedCalendars>;
 export type Day = Full<TheDay>;
 export type SpeechSettings = Full<ChosenSpeech>;

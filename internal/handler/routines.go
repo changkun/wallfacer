@@ -5,6 +5,7 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -175,6 +176,55 @@ func (b *Board) ListRoutines(w http.ResponseWriter, r *http.Request) {
 		return a.CreatedAt.Compare(b.CreatedAt)
 	})
 	httpjson.Write(w, http.StatusOK, routineList{Routines: out})
+}
+
+// routineRun is a run of a routine that is to come.
+//
+//ts:export RoutineRun
+type routineRun struct {
+	Routine uuid.UUID `json:"routine"`
+	At      time.Time `json:"at"`
+}
+
+// routineRuns has the runs of all routines of the workspace in the order in which they come.
+//
+//ts:export RoutineRuns
+type routineRuns struct {
+	Runs []routineRun `json:"runs"`
+}
+
+// longestRuns is the longest time for which runs are listed at once. It is that of the
+// schedule, which shows them.
+const longestRuns = 100 * 24 * time.Hour
+
+var failRoutineRunsRange = newFailure(http.StatusBadRequest, "routine_runs_range",
+	"The runs cannot be listed for this time. Reload the page and try again.")
+
+// ListRoutineRuns answers with the runs between ?from= and ?to=, both in RFC 3339. Of a
+// routine that runs several times a day there is the first of each day.
+func (b *Board) ListRoutineRuns(w http.ResponseWriter, r *http.Request) {
+	from, err := time.Parse(time.RFC3339, r.URL.Query().Get("from"))
+	to, toErr := time.Parse(time.RFC3339, r.URL.Query().Get("to"))
+	if err := errors.Join(err, toErr); err != nil || !to.After(from) || to.Sub(from) > longestRuns {
+		fail(w, r, failRoutineRunsRange, err)
+		return
+	}
+	runs := []routineRun{}
+	now := time.Now()
+	for _, t := range b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), false) {
+		if !t.IsRoutine() || isRoutineStoppedStatus(t.Status) {
+			continue
+		}
+		times := b.timesOf(t)
+		if times == nil {
+			continue
+		}
+		for _, at := range runsOnDays(times, now, from, to) {
+			runs = append(runs, routineRun{Routine: t.ID, At: at})
+		}
+	}
+	slices.SortStableFunc(runs, func(a, b routineRun) int { return a.At.Compare(b.At) })
+	httpjson.Write(w, http.StatusOK, routineRuns{Runs: runs})
 }
 
 // CreateRoutine handles POST …/routines. It wraps the generic store
