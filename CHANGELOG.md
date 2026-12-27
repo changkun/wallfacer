@@ -25,6 +25,11 @@ committed: the commit log already holds that.
 
 - If you start Wallfacer in your project, the first page offers that folder.
 
+- **`/` in the field of a task offers texts that are ready**: `/fix`, `/test`, `/simplify`,
+  `/update`, `/docs` and `/speed` for a new task, and `/test`, `/explain`, `/smaller` and
+  `/undo` for an answer. The text is put into the field, and you write over the part that is
+  selected.
+
 ### One board for a team
 
 - **A team can work on one board.** Everybody writes tasks on it, takes them, and sees who
@@ -259,6 +264,9 @@ committed: the commit log already holds that.
 
 ### Comments
 
+- A repository can have any number of comments. More than 32 KB of them ended the connection
+  to the server again and again, and no comment arrived.
+
 - Comments on specs have the name and the picture of who wrote them. Others were
   "Person 1" and so on. The server has to be of this version, too.
 
@@ -283,6 +291,12 @@ committed: the commit log already holds that.
   `WALLFACER_KEEP_AWAKE=false`.
 
 - `WALLFACER_ARCHIVED_TASKS_PER_PAGE` is gone. It had no effect.
+
+### Fixed
+
+- With `diff.mnemonicPrefix` in your git settings, the dialog for changes that you have to
+  look at was empty, so the work could not be accepted, and comments on lines named a wrong
+  path.
 
 ### Installation
 
