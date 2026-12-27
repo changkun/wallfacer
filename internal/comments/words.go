@@ -111,7 +111,7 @@ func (t Placed) place() string {
 	}
 	rest := ""
 	if len(lines) > mostQuoted {
-		lines, rest = lines[:mostQuoted], "\n…"
+		lines, rest = lines[:mostQuoted], "\n…" // utf8-safe: element slice, not a string
 	}
 	fence := strings.Repeat("`", max(3, longestRun(t.Now)+1))
 	return file + ":\n\n" + fence + "\n" + strings.Join(lines, "\n") + rest + "\n" + fence
