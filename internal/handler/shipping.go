@@ -108,10 +108,10 @@ func (b *Board) GetShippingProposals(w http.ResponseWriter, r *http.Request) {
 // proposals of the repositories come after it.
 const organizationAnswers = 3 * time.Second
 
-// proposalOfOrganization asks the server how the organization ships that sees the
-// workspace, and reports whether the workspace does otherwise.
+// proposalOfOrganization asks the server how the organization ships that the workspace is
+// shared with, and reports whether the workspace does otherwise.
 func (b *Board) proposalOfOrganization(ctx context.Context, ws workspace.Workspace) (shipping.Proposal, bool) {
-	if !b.isShown() {
+	if !b.isShown() && b.desk.Load() == nil {
 		return shipping.Proposal{}, false
 	}
 	within, cancel := context.WithTimeout(ctx, organizationAnswers)

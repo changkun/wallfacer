@@ -26,6 +26,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/server/servertest"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/teamboard"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
@@ -92,6 +93,9 @@ func (o *office) mate(t *testing.T, of servertest.Member) *mate {
 			return "acme"
 		},
 		Show: func(string, coordinator.SharedWork) error { return errors.New("no connection") },
+		Shipping: func(context.Context) (shipchoice.Shipping, bool, error) {
+			return shipchoice.Shipping{Land: shipchoice.LandPull, Release: shipchoice.ReleaseNone}, true, nil
+		},
 	})
 	return m
 }
@@ -297,6 +301,17 @@ func TestTeamBoard_ShareIsRefused(t *testing.T) {
 	wantReply(t, ada.do(http.MethodPost, "/team", `{}`), http.StatusConflict, `server_not_joined`)
 	wantReply(t, ada.do(http.MethodGet, "/api/team/boards", ""), http.StatusOK, `{"boards":[]}`)
 	wantReply(t, ada.do(http.MethodPost, "/api/team/boards/"+uuid.NewString()+"/open", ""), http.StatusConflict, `server_not_joined`)
+}
+
+// The way in which the organization ships is offered where its members work together.
+func TestTeamBoard_ShipsLikeTheOrganization(t *testing.T) {
+	o := newOffice(t)
+	const ofOrganization = `"reasons":["organization"]`
+	if rec := o.hers.do(http.MethodGet, "/shipping/proposals", ""); strings.Contains(rec.Body.String(), ofOrganization) {
+		t.Errorf("a workspace of the person alone is offered %s", rec.Body)
+	}
+	o.share()
+	wantReply(t, o.hers.do(http.MethodGet, "/shipping/proposals", ""), http.StatusOK, ofOrganization)
 }
 
 // A board that no workspace shows does not stay at the server.
