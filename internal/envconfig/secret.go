@@ -11,7 +11,8 @@ import (
 	"path/filepath"
 
 	"github.com/zalando/go-keyring"
-	"latere.ai/x/pkg/atomicfile"
+
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // A Secret is one credential that wallfacer itself uses and no agent gets, such
@@ -105,7 +106,7 @@ func (f secretFile) load() (string, error) {
 }
 
 func (f secretFile) save(value string) error {
-	return atomicfile.WriteSync(string(f), []byte(value), 0o600)
+	return wholefile.WriteSync(string(f), []byte(value), 0o600)
 }
 
 func (f secretFile) remove() error {

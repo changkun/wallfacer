@@ -12,9 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"latere.ai/x/pkg/atomicfile"
-
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // IndexFile is the name of the file that lists the notes, for agents and for people who
@@ -147,7 +146,7 @@ func (f Folder) writeList(name string, notes []Note) {
 	if b.String() == string(old) {
 		return
 	}
-	if err := atomicfile.Write(path, []byte(b.String()), 0o600); err != nil {
+	if err := wholefile.Write(path, []byte(b.String()), 0o600); err != nil {
 		logger.Store.Warn("the list of notes for agents is not up to date", "error", err)
 	}
 }

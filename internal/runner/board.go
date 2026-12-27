@@ -16,11 +16,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/atomicfile"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -379,7 +379,7 @@ func writeSiblingManifest(boardDir string, siblingMounts map[string]map[string]s
 	if err != nil {
 		return "", err
 	}
-	if err := atomicfile.Write(path, data, 0o600); err != nil {
+	if err := wholefile.Write(path, data, 0o600); err != nil {
 		return "", err
 	}
 	return path, nil

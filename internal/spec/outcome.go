@@ -9,7 +9,7 @@ import (
 	"os"
 	"strings"
 
-	"latere.ai/x/pkg/atomicfile"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // outcomeHeading is the body section the drift pipeline writes its verdict to.
@@ -43,7 +43,7 @@ func SetOutcome(path, outcomeBody string) error {
 	if info, statErr := os.Stat(path); statErr == nil {
 		perm = info.Mode()
 	}
-	if err := atomicfile.Write(path, []byte(head+newBody), perm); err != nil {
+	if err := wholefile.Write(path, []byte(head+newBody), perm); err != nil {
 		return fmt.Errorf("write spec file: %w", err)
 	}
 	return nil

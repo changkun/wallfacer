@@ -15,9 +15,8 @@ import (
 	"sync"
 	"time"
 
-	"latere.ai/x/pkg/atomicfile"
-
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/speccomment"
 )
 
@@ -166,7 +165,7 @@ func (f Folder) change(do func(*kept) error) error {
 	if err := os.MkdirAll(f.dir, 0o755); err != nil {
 		return fmt.Errorf("store the comments: %w", err)
 	}
-	if err := atomicfile.WriteJSON(filepath.Join(f.dir, file), k, 0o600); err != nil {
+	if err := wholefile.WriteJSON(filepath.Join(f.dir, file), k, 0o600); err != nil {
 		return fmt.Errorf("store the comments: %w", err)
 	}
 	f.changed()

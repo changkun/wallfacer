@@ -11,7 +11,8 @@ import (
 	"time"
 
 	"gopkg.in/yaml.v3"
-	"latere.ai/x/pkg/atomicfile"
+
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // ErrAlreadyHasFrontmatter is returned by [InjectFrontmatter] when the target
@@ -62,7 +63,7 @@ func InjectFrontmatter(path string, opts ScaffoldOptions) error {
 	if info, err := os.Stat(path); err == nil {
 		perm = info.Mode()
 	}
-	if err := atomicfile.Write(path, []byte(out), perm); err != nil {
+	if err := wholefile.Write(path, []byte(out), perm); err != nil {
 		return fmt.Errorf("write spec file: %w", err)
 	}
 	return nil
@@ -172,7 +173,7 @@ func UpdateFrontmatter(path string, updates map[string]any) error {
 	if info, err := os.Stat(path); err == nil {
 		perm = info.Mode()
 	}
-	if err := atomicfile.Write(path, []byte(out.String()), perm); err != nil {
+	if err := wholefile.Write(path, []byte(out.String()), perm); err != nil {
 		return fmt.Errorf("write spec file: %w", err)
 	}
 
@@ -234,7 +235,7 @@ func UpdateAll(edits []Edit) (undo func() error, err error) {
 	undo = func() error {
 		var errs []error
 		for _, o := range originals {
-			if err := atomicfile.Write(o.path, o.data, o.perm); err != nil {
+			if err := wholefile.Write(o.path, o.data, o.perm); err != nil {
 				errs = append(errs, fmt.Errorf("restore %s: %w", o.path, err))
 			}
 		}

@@ -13,10 +13,9 @@ import (
 	"path/filepath"
 	"time"
 
-	"latere.ai/x/pkg/atomicfile"
-
 	"latere.ai/x/wallfacer/internal/pkg/diskfull"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/speech"
 )
 
@@ -90,7 +89,7 @@ func (f Folder) readTape(n Note) (tape, error) {
 }
 
 func (f Folder) writeTape(id string, t tape) error {
-	if err := atomicfile.WriteJSON(f.soundPath(id, tapeFile), t, 0o600); err != nil {
+	if err := wholefile.WriteJSON(f.soundPath(id, tapeFile), t, 0o600); err != nil {
 		return soundError("write "+tapeFile, id, err)
 	}
 	return nil

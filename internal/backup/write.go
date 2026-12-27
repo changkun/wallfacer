@@ -27,6 +27,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/backupfile"
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 var (
@@ -227,7 +228,7 @@ func (w *packer) add(file, name string) error {
 	if err := w.ctx.Err(); err != nil {
 		return err
 	}
-	info, err := whenFree(w.ctx, os.Stat, file)
+	info, err := wholefile.WhenFree(w.ctx.Done(), func() (fs.FileInfo, error) { return os.Stat(file) })
 	if err != nil {
 		return err
 	}
@@ -258,7 +259,7 @@ func (w *packer) isAgain(file string) bool {
 const readAtOnce = 16 << 20
 
 func (w *packer) file(file, name string) error {
-	in, err := whenFree(w.ctx, os.Open, file)
+	in, err := wholefile.WhenFree(w.ctx.Done(), func() (*os.File, error) { return os.Open(file) })
 	if err != nil {
 		return err
 	}

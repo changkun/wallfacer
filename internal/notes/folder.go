@@ -17,11 +17,10 @@ import (
 	"sync"
 	"time"
 
-	"latere.ai/x/pkg/atomicfile"
-
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // The files of a note.
@@ -315,7 +314,7 @@ func (f Folder) load(id, file string) (string, error) {
 }
 
 func (f Folder) write(id, file, content string) error {
-	if err := atomicfile.Write(filepath.Join(f.dir, id, file), []byte(content), 0o600); err != nil {
+	if err := wholefile.Write(filepath.Join(f.dir, id, file), []byte(content), 0o600); err != nil {
 		return fmt.Errorf("write %s of the note %s: %w", file, id, err)
 	}
 	return nil
@@ -329,7 +328,7 @@ func (f Folder) writeRecord(id string, r Record) error {
 			return fmt.Errorf("%w: %w", ErrRecord, err)
 		}
 	}
-	if err := atomicfile.WriteJSON(filepath.Join(f.dir, id, recordFile), r, 0o600); err != nil {
+	if err := wholefile.WriteJSON(filepath.Join(f.dir, id, recordFile), r, 0o600); err != nil {
 		return fmt.Errorf("write %s of the note %s: %w", recordFile, id, err)
 	}
 	return nil

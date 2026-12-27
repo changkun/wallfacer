@@ -11,10 +11,9 @@ import (
 	"sync"
 	"time"
 
-	"latere.ai/x/pkg/atomicfile"
-
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -147,7 +146,7 @@ func (m *meter) write() {
 		return
 	}
 	if text != "" {
-		err = atomicfile.Write(m.file, []byte(text), 0o644)
+		err = wholefile.Write(m.file, []byte(text), 0o644)
 	} else if err = os.Remove(m.file); errors.Is(err, fs.ErrNotExist) {
 		err = nil
 	}

@@ -12,9 +12,8 @@ import (
 	"path/filepath"
 	"sync"
 
-	"latere.ai/x/pkg/atomicfile"
-
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // Kept is a value that the JSON file at Path keeps, the zero one until it is there.
@@ -75,7 +74,7 @@ func (k *Kept[T]) Change(fn func(T) (T, error)) error {
 	if err := os.MkdirAll(filepath.Dir(k.Path), 0o700); err != nil {
 		return fmt.Errorf("save %s: %w", filepath.Base(k.Path), err)
 	}
-	if err := atomicfile.Write(k.Path, raw, 0o600); err != nil {
+	if err := wholefile.Write(k.Path, raw, 0o600); err != nil {
 		return fmt.Errorf("save %s: %w", filepath.Base(k.Path), err)
 	}
 	k.value = value

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"unicode"
 
-	"latere.ai/x/pkg/atomicfile"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // Meta is the minimum information [EnsureReadme] needs to reference a
@@ -173,7 +173,7 @@ func EnsureReadme(workspace string, newSpec Meta) error {
 	if err := os.MkdirAll(filepath.Dir(readmePath), 0o755); err != nil {
 		return fmt.Errorf("mkdir %s: %w", filepath.Dir(readmePath), err)
 	}
-	return atomicfile.WriteSync(readmePath, next, 0o644)
+	return wholefile.WriteSync(readmePath, next, 0o644)
 }
 
 // renderInitialReadme produces the minimal template used when the

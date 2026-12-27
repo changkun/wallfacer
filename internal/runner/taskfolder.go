@@ -11,10 +11,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/atomicfile"
 
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/comments"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -54,7 +54,7 @@ func (f taskFolder) writeBoard(board []byte) error {
 	if err := os.MkdirAll(string(f), 0o755); err != nil {
 		return err
 	}
-	return atomicfile.Write(f.board(), board, 0o644)
+	return wholefile.Write(f.board(), board, 0o644)
 }
 
 func (f taskFolder) message(m store.Message) string {
@@ -71,5 +71,5 @@ func (f taskFolder) writeMessage(m store.Message, files attachment.Folder) error
 	if len(m.Comments) > 0 {
 		text = paragraphs(text, comments.HowToAnswer)
 	}
-	return atomicfile.Write(f.message(m), []byte(head+"\n"+text+"\n"), 0o644)
+	return wholefile.Write(f.message(m), []byte(head+"\n"+text+"\n"), 0o644)
 }

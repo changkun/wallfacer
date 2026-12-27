@@ -10,11 +10,10 @@ import (
 	"os"
 	"path/filepath"
 
-	"latere.ai/x/pkg/atomicfile"
-
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/joining"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // A Membership is a server that this computer has joined, and whom it acts for
@@ -79,7 +78,7 @@ func (k Kept) Save(m Membership, token string) error {
 	if err := k.token.Save(token); err != nil {
 		return fmt.Errorf("keep the token of the server: %w", err)
 	}
-	if err := atomicfile.WriteJSON(k.path, m, 0o600); err != nil {
+	if err := wholefile.WriteJSON(k.path, m, 0o600); err != nil {
 		return fmt.Errorf("keep the server: %w", err)
 	}
 	return nil

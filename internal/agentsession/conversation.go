@@ -15,13 +15,13 @@ import (
 	"sync"
 	"time"
 
-	"latere.ai/x/pkg/atomicfile"
 	"latere.ai/x/pkg/sanitize"
 
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // Message is a single entry in the agent-session conversation log.
@@ -268,7 +268,7 @@ func (s *ConversationStore) Clear() error {
 func (s *ConversationStore) SaveSession(info ResumeInfo) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return atomicfile.WriteJSON(filepath.Join(s.dir, sessionFile), info, 0o644)
+	return wholefile.WriteJSON(filepath.Join(s.dir, sessionFile), info, 0o644)
 }
 
 // LoadSession reads the session info file. Returns a zero-value

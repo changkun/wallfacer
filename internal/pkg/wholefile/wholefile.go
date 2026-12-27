@@ -1,0 +1,32 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+// Package wholefile replaces files as a whole, so that nobody reads one that is half written,
+// also on Windows, where a file that somebody reads at the moment cannot be replaced.
+package wholefile
+
+import (
+	"io/fs"
+
+	"latere.ai/x/pkg/atomicfile"
+)
+
+// Write writes a file. After a crash of the computer it can be empty, see [WriteSync].
+func Write(file string, content []byte, mode fs.FileMode) error {
+	return whenFree(func() error { return atomicfile.Write(file, content, mode) })
+}
+
+// WriteJSON writes v as JSON that a person can read, like [Write].
+func WriteJSON(file string, v any, mode fs.FileMode) error {
+	return whenFree(func() error { return atomicfile.WriteJSON(file, v, mode) })
+}
+
+// WriteSync writes a file that is there after a crash of the computer as well. It takes longer.
+func WriteSync(file string, content []byte, mode fs.FileMode) error {
+	return whenFree(func() error { return atomicfile.WriteSync(file, content, mode) })
+}
+
+func whenFree(write func() error) error {
+	_, err := WhenFree(nil, func() (struct{}, error) { return struct{}{}, write() })
+	return err
+}

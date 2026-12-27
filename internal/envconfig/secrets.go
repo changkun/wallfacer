@@ -13,9 +13,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/zalando/go-keyring"
-	"latere.ai/x/pkg/atomicfile"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 const secretService = "wallfacer"
@@ -28,7 +28,7 @@ const secretBundleKey = "WALLFACER_SECRET_BUNDLE"
 var ErrSecretStore = errors.New("provider secret storage unavailable")
 
 var envMu sync.RWMutex
-var writeEnvFile = atomicfile.Write
+var writeEnvFile = wholefile.Write
 
 var providerSecretKeys = []string{
 	"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN",

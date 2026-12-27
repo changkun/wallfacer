@@ -13,9 +13,8 @@ import (
 	"slices"
 	"strings"
 
-	"latere.ai/x/pkg/atomicfile"
-
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/prompts"
 )
 
@@ -198,7 +197,7 @@ func writeMigrationBackup(configDir, stamp string, legacyExists bool, adopted []
 		"stamp":           stamp,
 		"adopted_orphans": adoptedKeys,
 	}
-	return atomicfile.WriteJSON(filepath.Join(backupDir, "manifest.json"), manifest, 0o644)
+	return wholefile.WriteJSON(filepath.Join(backupDir, "manifest.json"), manifest, 0o644)
 }
 
 // sanitizeStamp keeps a stamp safe as a path component (RFC3339 contains colons,

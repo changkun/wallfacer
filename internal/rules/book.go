@@ -13,11 +13,11 @@ import (
 	"slices"
 	"sync"
 
-	"latere.ai/x/pkg/atomicfile"
 	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 )
 
@@ -99,7 +99,7 @@ func (b *Book) Take(computer string, given Given) (bool, error) {
 	if reflect.DeepEqual(now, b.held) {
 		return false, nil
 	}
-	if err := atomicfile.WriteJSON(b.path, now, 0o600); err != nil {
+	if err := wholefile.WriteJSON(b.path, now, 0o600); err != nil {
 		return false, fmt.Errorf("keep the rules of the organization: %w", err)
 	}
 	b.held = now

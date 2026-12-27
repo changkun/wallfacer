@@ -392,6 +392,8 @@ committed: the commit log already holds that.
 - Stopping a task on Windows also ends the programs that its agent started, such as a
   build or a server. They went on.
 
+- Something is no longer lost now and then on Windows because it was read while it was saved.
+
 ### Notices
 
 - A notice that your computer cannot show, for example that the daily backup failed, now

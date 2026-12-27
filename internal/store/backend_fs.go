@@ -15,11 +15,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/atomicfile"
 	"latere.ai/x/pkg/ndjson"
 
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // FilesystemBackend implements StorageBackend using per-task directories
@@ -110,7 +110,7 @@ func (b *FilesystemBackend) LoadAll() ([]*Task, error) {
 // SaveTask atomically writes a task's metadata to its task.json file.
 func (b *FilesystemBackend) SaveTask(t *Task) error {
 	path := filepath.Join(b.dir, t.ID.String(), "task.json")
-	return atomicfile.WriteJSON(path, t, 0644)
+	return wholefile.WriteJSON(path, t, 0644)
 }
 
 // RemoveTask permanently removes a task's directory and all its data.
@@ -126,7 +126,7 @@ func (b *FilesystemBackend) SaveEvent(taskID uuid.UUID, seq int, event TaskEvent
 		return err
 	}
 	path := filepath.Join(tracesDir, fmt.Sprintf("%04d.json", seq))
-	return atomicfile.WriteJSON(path, event, 0644)
+	return wholefile.WriteJSON(path, event, 0644)
 }
 
 // LoadEvents reads all events for a task from compact.ndjson and individual
@@ -227,7 +227,7 @@ func (b *FilesystemBackend) CompactEvents(taskID uuid.UUID, events []TaskEvent) 
 	}
 
 	compactPath := filepath.Join(tracesDir, "compact.ndjson")
-	if err := atomicfile.Write(compactPath, compact, 0644); err != nil {
+	if err := wholefile.Write(compactPath, compact, 0644); err != nil {
 		return err
 	}
 
@@ -259,7 +259,7 @@ func (b *FilesystemBackend) SaveBlob(taskID uuid.UUID, key string, data []byte) 
 			return err
 		}
 	}
-	return atomicfile.Write(path, data, 0644)
+	return wholefile.Write(path, data, 0644)
 }
 
 // ReadBlob reads named data from the task's directory.

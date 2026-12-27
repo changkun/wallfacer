@@ -14,7 +14,7 @@ import (
 	"sync"
 	"unicode/utf8"
 
-	"latere.ai/x/pkg/atomicfile"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // A file that a person edits in the console is answered with its version in the
@@ -62,5 +62,5 @@ func saveFile(path string, data []byte, startedFrom string) error {
 	case startedFrom != "" && startedFrom != fileVersion(old):
 		return errFileChanged
 	}
-	return atomicfile.Write(path, data, perm)
+	return wholefile.Write(path, data, perm)
 }

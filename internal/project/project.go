@@ -20,9 +20,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/atomicfile"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // First is the ID of the project that every workspace has. It is empty, so what says nothing
@@ -168,7 +168,7 @@ func (f Folder) change(do func([]Project) ([]Project, error)) error {
 	if err := os.MkdirAll(f.dir, 0o755); err != nil {
 		return fmt.Errorf("store the projects: %w", err)
 	}
-	if err := atomicfile.WriteJSON(filepath.Join(f.dir, file), map[string]any{"projects": all}, 0o600); err != nil {
+	if err := wholefile.WriteJSON(filepath.Join(f.dir, file), map[string]any{"projects": all}, 0o600); err != nil {
 		return fmt.Errorf("store the projects: %w", err)
 	}
 	return nil

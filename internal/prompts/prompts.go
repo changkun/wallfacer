@@ -14,9 +14,8 @@ import (
 	"slices"
 	"text/template"
 
-	"latere.ai/x/pkg/atomicfile"
-
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 //go:embed *.tmpl
@@ -207,7 +206,7 @@ func (m *Manager) WriteOverride(apiName, content string) error {
 	if err := os.MkdirAll(m.userDir, 0755); err != nil {
 		return fmt.Errorf("create prompts dir: %w", err)
 	}
-	return atomicfile.Write(filepath.Join(m.userDir, apiName+".tmpl"), []byte(content), 0644)
+	return wholefile.Write(filepath.Join(m.userDir, apiName+".tmpl"), []byte(content), 0644)
 }
 
 // DeleteOverride removes the user override for the given API name.

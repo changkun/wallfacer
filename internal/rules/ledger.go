@@ -14,9 +14,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/pkg/atomicfile"
-
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // Spending is what the agents of a member have used in a month under the rules.
@@ -123,7 +122,7 @@ func (b *Book) Spend(usd float64, tokens int64, folders ...string) error {
 	month := b.ledger.in(given.ID, Month(now))
 	month.Add(used)
 	next := b.ledger.with(given.ID, month, now)
-	if err := atomicfile.WriteJSON(b.spent, next, 0o600); err != nil {
+	if err := wholefile.WriteJSON(b.spent, next, 0o600); err != nil {
 		return fmt.Errorf("keep what was spent under the rules of the organization: %w", err)
 	}
 	b.ledger = next

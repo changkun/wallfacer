@@ -13,12 +13,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/atomicfile"
 
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // Outgoing is a message on its way to the agent. The agent answers one at a
@@ -84,7 +84,7 @@ func (m *Manager) isGiven(o Outgoing) bool {
 
 // saveWaiting replaces the messages that wait, once they are on disk.
 func (m *Manager) saveWaiting(waiting []Outgoing) error {
-	if err := atomicfile.WriteJSON(filepath.Join(m.root, waitingFile), waiting, 0o600); err != nil {
+	if err := wholefile.WriteJSON(filepath.Join(m.root, waitingFile), waiting, 0o600); err != nil {
 		return err
 	}
 	m.waiting = waiting

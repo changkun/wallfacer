@@ -18,11 +18,10 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/atomicfile"
-
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // insertOutputEvents inserts count output events sequentially for a task.
@@ -410,7 +409,7 @@ func TestCompactTaskEvents_HybridLoad(t *testing.T) {
 			Data:      jsontext.Value([]byte(`{"n":` + strconv.Itoa(i) + `}`)),
 			CreatedAt: time.Now(),
 		}
-		if err := atomicfile.WriteJSON(filepath.Join(tracesDir, fmt.Sprintf("%04d.json", i)), event, 0644); err != nil {
+		if err := wholefile.WriteJSON(filepath.Join(tracesDir, fmt.Sprintf("%04d.json", i)), event, 0644); err != nil {
 			t.Fatalf("WriteJSON(%d): %v", i, err)
 		}
 	}

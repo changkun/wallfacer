@@ -13,11 +13,10 @@ import (
 	"strings"
 	"sync"
 
-	"latere.ai/x/pkg/atomicfile"
-
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/preview"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 )
@@ -207,7 +206,7 @@ func SaveGroups(configDir string, groups []Workspace) error {
 	}
 	fileMu.Lock()
 	defer fileMu.Unlock()
-	return atomicfile.WriteJSON(path, NormalizeGroups(groups), 0o644)
+	return wholefile.WriteJSON(path, NormalizeGroups(groups), 0o644)
 }
 
 // NormalizeGroups deduplicates and cleans workspaces.

@@ -14,8 +14,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"latere.ai/x/pkg/atomicfile"
 	"latere.ai/x/pkg/sanitize"
+
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // ErrFileTaken is returned by [Kind.Write] when the file a new definition would
@@ -148,7 +149,7 @@ func (k Kind[T]) Write(dir, slug string, body []byte) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("mkdir %s: %w", dir, err)
 	}
-	if err := atomicfile.Write(path, body, 0o644); err != nil {
+	if err := wholefile.Write(path, body, 0o644); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 	return nil

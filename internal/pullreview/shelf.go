@@ -15,10 +15,9 @@ import (
 	"sync"
 	"time"
 
-	"latere.ai/x/pkg/atomicfile"
-
 	"latere.ai/x/wallfacer/internal/ask"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // A State is how far the agents are with a pull request.
@@ -98,7 +97,7 @@ func write(file string, r Reading) error {
 	if r.Findings == nil {
 		r.Findings = []Finding{}
 	}
-	if err := errors.Join(os.MkdirAll(filepath.Dir(file), 0o700), atomicfile.WriteJSON(file, r, 0o600)); err != nil {
+	if err := errors.Join(os.MkdirAll(filepath.Dir(file), 0o700), wholefile.WriteJSON(file, r, 0o600)); err != nil {
 		return fmt.Errorf("keep what was found in a pull request: %w", err)
 	}
 	return nil

@@ -16,10 +16,10 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/workspace"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/atomicfile"
 )
 
 // SessionMeta describes a single agent session.
@@ -492,7 +492,7 @@ func (m *Manager) threadDir(id string) string {
 func (m *Manager) saveThreads(threads []SessionMeta) error {
 	slices.SortStableFunc(threads, func(a, b SessionMeta) int { return a.Created.Compare(b.Created) })
 	next := threadManifest{Version: threadManifestV1, Threads: threads}
-	if err := atomicfile.WriteJSON(filepath.Join(m.root, threadsManifestFile), next, 0o644); err != nil {
+	if err := wholefile.WriteJSON(filepath.Join(m.root, threadsManifestFile), next, 0o644); err != nil {
 		return err
 	}
 	m.manifest = next
@@ -500,7 +500,7 @@ func (m *Manager) saveThreads(threads []SessionMeta) error {
 }
 
 func (m *Manager) writeActive() error {
-	return atomicfile.WriteJSON(filepath.Join(m.root, activeThreadJSON), activeThreadFile{ActiveThreadID: m.active}, 0o644)
+	return wholefile.WriteJSON(filepath.Join(m.root, activeThreadJSON), activeThreadFile{ActiveThreadID: m.active}, 0o644)
 }
 
 func newThreadID() string {
