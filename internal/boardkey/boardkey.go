@@ -13,6 +13,8 @@ package boardkey
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"strings"
 
@@ -28,6 +30,12 @@ const prefix = "refs/wallfacer/access/"
 // IDs of the boards. It fails unless the host lets the person read the repository.
 func Find(ctx context.Context, folder string) (map[string]string, error) {
 	return gitremote.Refs(ctx, folder, prefix)
+}
+
+// Hash is what a server keeps of a key, so that nobody can use what is in its database.
+func Hash(key string) string {
+	sum := sha256.Sum256([]byte(key))
+	return hex.EncodeToString(sum[:])
 }
 
 // Put gives a board a new key in the repository of a folder, in place of the one it

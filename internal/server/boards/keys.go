@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/boardkey"
 	"latere.ai/x/wallfacer/internal/server/directory"
 	"latere.ai/x/wallfacer/internal/teamboard"
 )
@@ -59,7 +60,7 @@ func areKeys(keys map[string]string) bool {
 // has shown them by it.
 func (t tx) lock(ctx context.Context, id string, keys map[string]string) error {
 	for name, key := range keys {
-		if err := repositories.Put(ctx, t, repository{ID: id + "/" + name, Board: id, Repository: name, Key: hash(key)}); err != nil {
+		if err := repositories.Put(ctx, t, repository{ID: id + "/" + name, Board: id, Repository: name, Key: boardkey.Hash(key)}); err != nil {
 			return err
 		}
 	}
@@ -152,4 +153,4 @@ func (b *Boards) Show(ctx context.Context, c Caller, found teamboard.Found) (lis
 	return list, nil
 }
 
-func opens(key string, r repository) bool { return key != "" && hash(key) == r.Key }
+func opens(key string, r repository) bool { return key != "" && boardkey.Hash(key) == r.Key }

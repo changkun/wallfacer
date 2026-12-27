@@ -13,8 +13,6 @@ package boards
 import (
 	"cmp"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"slices"
 	"strings"
@@ -395,11 +393,6 @@ func (b *Boards) TakeDown(ctx context.Context, c Caller, id string) error {
 		b.changed.Publish(change)
 	}
 	return err
-}
-
-func hash(secret string) string {
-	sum := sha256.Sum256([]byte(secret))
-	return hex.EncodeToString(sum[:])
 }
 
 // now is the time as the database keeps it.
