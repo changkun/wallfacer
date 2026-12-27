@@ -265,7 +265,7 @@ func (r *round) letGo(ctx context.Context, t *store.Task) error {
 // leave stores that a task is not the person's any more. What t says stays as it was.
 func (r *round) leave(ctx context.Context, t *store.Task) error {
 	left := *t.Shared
-	left.Left, left.ChangedBy = true, ""
+	left.Left = true
 	delete(r.mine, left.ID)
 	return r.tasks.SetShared(ctx, t.ID, &left)
 }

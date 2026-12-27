@@ -222,16 +222,13 @@ func (d *Desk) Leave(ctx context.Context) error {
 // resign gives back every task that the person has here. There is nothing to say about a
 // board that they do not see any more.
 func (r *round) resign(ctx context.Context) error {
-	state, _, cards := r.now()
-	if state == Gone || state == Left {
-		return nil
-	}
+	_, _, cards := r.now()
 	for id := range r.mine {
 		if c := cards[id]; c.ID == "" || c.Gone || c.IsOver() {
 			continue
 		}
 		_, err := r.at.Own(ctx, r.board, id, teamboard.OwnerChange{Do: teamboard.GiveBack})
-		if client.IsRefused(err, "not_found") || errors.Is(err, joining.ErrGone) || errors.Is(err, client.ErrNoServer) {
+		if errors.Is(err, joining.ErrGone) || errors.Is(err, client.ErrNoServer) {
 			return nil
 		}
 		if _, refused := errors.AsType[*joining.Refusal](err); err != nil && !refused { // that one is not theirs any more

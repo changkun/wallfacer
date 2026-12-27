@@ -667,6 +667,7 @@ func TestLeave(t *testing.T) {
 	}
 	o.Down(false)
 	o.his.ok(o.his.Leave(t.Context()))
+	o.his.write("Later")
 	o.his.sync() // which does nothing any more
 	for _, id := range []uuid.UUID{open.ID, over.ID} {
 		if now, err := o.his.tasks.GetTask(t.Context(), id); err != nil || now.Shared != nil {
@@ -674,6 +675,9 @@ func TestLeave(t *testing.T) {
 		}
 	}
 	o.hers.sync()
+	if news, _ := o.hers.News(0); len(news.View.Tasks) != 2 {
+		t.Errorf("the board has %+v", news.View.Tasks)
+	}
 	if work, done := o.hers.card("Work"), o.hers.card("Over"); work.Owner != "" || done.Owner != o.bob.ID {
 		t.Errorf("the board has %+v and %+v", work, done)
 	}
