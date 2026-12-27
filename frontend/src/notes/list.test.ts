@@ -41,10 +41,10 @@ it('says that there are none, and never so when they could not be loaded', async
   let answer: unknown = new Refusal(500, 'The notes could not be read.');
   await open({ 'GET /notes': () => answer });
   expect(alerts()).toEqual([expect.stringContaining('The notes could not be loaded. The notes could not be read.')]);
-  expect(document.body.textContent).not.toContain('A note keeps');
+  expect(document.body.textContent).not.toContain('Write down a thought');
   answer = { notes: [] };
   await press('Try again');
-  expect(document.body.textContent).toContain('A note keeps what was said in a meeting');
+  expect(document.body.textContent).toContain('Write down a thought, or paste the transcript');
 });
 
 it('searches once somebody stops typing, and keeps the search while a note is open', async () => {
@@ -112,10 +112,10 @@ it('keeps the transcript when the server refuses it, and asks before it is lost'
   await press('Make a note');
   expect(alerts()).toEqual(['The transcript was not saved. The transcript is too long.']);
   expect(textIn(field('Transcript'))).toBe('Anna: Hello.');
-  await press('Cancel');
+  await press('Close');
   await press('Stay');
   expect(textIn(field('Transcript'))).toBe('Anna: Hello.');
-  await press('Cancel');
+  await press('Close');
   await press('Leave');
   expect(dialog()).toBeNull();
 });

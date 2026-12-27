@@ -80,8 +80,7 @@ function drop(e: DragEvent) {
       <template #empty>
         <p v-if="asked" class="notes__none">No note has “{{ asked }}”.</p>
         <p v-else class="notes__none">
-          A note keeps what was said in a meeting, or what you thought of. An agent can write it up and propose what to do.
-          Type one, or paste the transcript of a meeting. You can also drop its file on this page.
+          Write down a thought, or paste the transcript of a meeting. An agent can write it up and propose what to do.
         </p>
       </template>
     </LoadState>

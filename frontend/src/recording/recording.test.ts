@@ -85,8 +85,8 @@ describe('before a recording', () => {
   it('asks once in each note whether all agree', async () => {
     const { browser, server } = await open();
     await press('Record');
-    expect(says()).toContain('Everybody who can be heard has to agree. Without that, recording is a crime in some countries.');
-    await press('Cancel');
+    expect(says()).toContain('Everybody who can be heard has to agree. In some countries it is a crime without that.');
+    await press('Close');
     expect(browser.asked).toEqual([]);
     expect(server.all.sent(`POST ${HERE}/sound`)).toEqual([]);
     await begin();
@@ -134,7 +134,7 @@ describe('before a recording', () => {
     expect(browser.held()).toEqual({ tracks: [], contexts: 0 });
     expect(server.all.sent(`POST ${HERE}/sound`)).toEqual([]);
     expect(line()).toBeNull();
-    await press('Cancel');
+    await press('Close');
     await press('Record');
     expect(alerts()).toEqual([]);
   });

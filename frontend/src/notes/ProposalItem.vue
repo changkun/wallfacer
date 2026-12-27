@@ -53,7 +53,7 @@ const act = (kind: 'task' | 'spec') => (kind === 'spec' ? draft.askForSpec(props
       There is a {{ same.what }} for this already<template v-if="same.to">: <RouterLink class="link" :to="same.to">{{ same.name }}</RouterLink></template>
     </p>
     <div class="proposal__actions">
-      <button type="button" class="btn sm" :disabled="busy" @click="act(proposal.kind)">{{ isSpec ? 'Write a spec' : 'Make a task' }}</button>
+      <button type="button" class="btn sm quiet lead" :disabled="busy" @click="act(proposal.kind)">{{ isSpec ? 'Write a spec' : 'Make a task' }}</button>
       <button type="button" class="btn quiet" @click="draft.discuss(note, proposal)">Discuss</button>
       <button type="button" class="btn quiet" :disabled="busy" @click="dismissing.run()">Dismiss</button>
       <AppMenu :items="instead" :label="`More for “${proposal.title}”`" button-class="icon-btn sm" :disabled="busy" @select="act" />

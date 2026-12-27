@@ -21,21 +21,20 @@ const record = ref<HTMLElement | null>(null);
 
 <template>
   <AppDialog open title="Record this note" :initial-focus="() => record" @close="emit('close')">
-    <p v-if="!agreed" class="ask__agree">Everybody who can be heard has to agree. Without that, recording is a crime in some countries.</p>
+    <p v-if="!agreed" class="ask__agree">Everybody who can be heard has to agree. In some countries it is a crime without that.</p>
     <fieldset v-if="shares" class="ask__what">
       <legend class="eyebrow">What is recorded</legend>
       <label><input v-model="call" type="radio" name="record" :value="false"> <span>The microphone</span></label>
       <label>
         <input v-model="call" type="radio" name="record" :value="true">
-        <span>The microphone and the sound of the call <small v-if="call">The browser asks next what to share: choose the tab with the call, or the whole screen, and switch on its sound. The picture is not used.</small></span>
+        <span>The microphone and the sound of the call <small v-if="call">Next, choose the tab with the call or the whole screen, and switch on its sound.</small></span>
       </label>
     </fieldset>
     <p v-if="!config.server?.speech" class="ask__then">
-      Nothing is chosen yet that writes down what is said. The recording is kept until something is. <RouterLink class="link" :to="SETTINGS_RECORDING">Choose it in the settings</RouterLink>
+      Nothing writes down what is said yet. <RouterLink class="link" :to="SETTINGS_RECORDING">Choose what does</RouterLink>
     </p>
     <p v-if="error" class="ask__error" role="alert">{{ error }}</p>
     <template #foot>
-      <button type="button" class="btn ghost" @click="emit('close')">Cancel</button>
       <button ref="record" type="button" class="btn" :disabled="busy" @click="emit('record', call)">{{ busy ? 'Waiting for the browser…' : agreed ? 'Record' : 'All agree, record' }}</button>
     </template>
   </AppDialog>

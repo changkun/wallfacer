@@ -102,7 +102,7 @@ describe('a proposal', () => {
     const workspace = useOpenWorkspaceStore();
     workspace.state = { ...workspace.state, automation: { ...workspace.state?.automation, autoimplement: true } } as never;
     await settle();
-    expect(says('To do')).toContain('an agent may start on a task as soon as you make it');
+    expect(says('To do')).toContain('An agent may start on a task at once');
   });
 });
 

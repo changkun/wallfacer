@@ -47,7 +47,7 @@ const restoring = useAction(async (id: string) => emit('change', await dismiss(p
     </section>
     <section v-if="open.length || dismissed.length" aria-label="To do">
       <h3>To do</h3>
-      <p v-if="open.length && startsAtOnce" class="side__about">“Implement” is on, so an agent may start on a task as soon as you make it.</p>
+      <p v-if="open.length && startsAtOnce" class="side__about">An agent may start on a task at once</p>
       <p v-if="!open.length" class="side__about">Nothing is left.</p>
       <ProposalItem v-for="p in open" :key="p.id" :note="note" :proposal="p" @change="emit('change', $event)" />
       <button v-if="dismissed.length" type="button" class="btn quiet at-edge side__more" :aria-expanded="showDismissed" @click="showDismissed = !showDismissed">

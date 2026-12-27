@@ -170,7 +170,7 @@ describe('writing up', () => {
   it('says that it waits for the recording, and follows what comes of that', async () => {
     const { store } = await open({ text: 'Typed', sound: { state: 'listening', done: 0.5 }, write_up: { state: 'planned' } });
     expect(says()).toContain('An agent writes this note up as soon as the recording is written down.');
-    expect((control('Write up') as HTMLButtonElement).disabled).toBe(false);
+    expect(() => control('Write up')).toThrow();
     // The sound is done a moment before the agent begins.
     store({ sound: { state: '' }, transcript: true });
     await pass(4000);
@@ -285,7 +285,6 @@ it('is deleted after a question, with what was typed in it', async () => {
 it('says when there is no such note, and when a part of it cannot be read', async () => {
   await open({}, { [`GET ${HERE}`]: new Refusal(404, 'There is no such note.') });
   expect(alerts()).toEqual([expect.stringContaining('The note could not be loaded. There is no such note.')]);
-  expect(control('All notes').getAttribute('href')).toBe('/notes');
 });
 
 it('says when the file with its time and its people cannot be read', async () => {

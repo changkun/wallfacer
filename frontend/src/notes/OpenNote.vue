@@ -7,6 +7,7 @@ import { dateTime } from '../lib/format';
 import { NOTES } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import { useAction } from '../ui/action';
+import AppIcon from '../ui/AppIcon.vue';
 import AppMenu from '../ui/AppMenu.vue';
 import { useDialogStore } from '../ui/dialog';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
@@ -19,7 +20,7 @@ import NoteSound from './NoteSound.vue';
 import { useNoteText } from './noteText';
 import NoteTranscript from './NoteTranscript.vue';
 import RecordButton from './RecordButton.vue';
-import { deleteNote, type Note } from './server';
+import { deleteNote, writeUp, type Note } from './server';
 import WriteUpLine from './WriteUpLine.vue';
 
 const props = defineProps<{ note: Note }>();
@@ -34,6 +35,12 @@ const something = computed(() => !!text.value.trim() || props.note.transcript);
 const tabs = computed(() => [
   { id: 'text', label: 'Note' }, ...(props.note.event ? [{ id: 'brief', label: 'Brief' } as const] : []), { id: 'transcript', label: 'Transcript' },
 ] as const);
+
+const writing = useAction(async () => {
+  // What was typed is saved first, so that the agent reads it.
+  await typed.save();
+  emit('change', await writeUp(props.note.id));
+}, { failed: 'The note is not written up.', inline: true });
 
 const dialog = useDialogStore();
 const deleting = useAction(async () => {
@@ -53,6 +60,7 @@ async function remove() {
 <template>
   <header class="note__head">
     <input v-model="title" class="note__title" type="text" aria-label="Title" placeholder="Title" autocomplete="off">
+    <button v-if="!note.write_up.state" type="button" class="btn ghost" title="An agent sums it up and proposes what to do" :disabled="!something || writing.busy()" @click="writing.run()"><AppIcon name="text-style" :size="14" /> Write up</button>
     <RecordButton :note="note" />
     <AppMenu :items="[{ id: 'delete', label: 'Delete note', icon: 'trash', danger: true }]" label="More for this note" button-class="icon-btn" :disabled="deleting.busy()" @select="remove" />
   </header>
@@ -64,7 +72,7 @@ async function remove() {
   <p v-if="note.broken" class="note__error" role="alert">The file note.json of this note cannot be read, so its time, its people and what there is to do are missing. The text is complete.</p>
   <NoteConflict v-if="other" :mine="{ title, text }" :other="other" @mine="typed.keepMine()" @other="typed.keepOther()" />
   <NoteSound :note="note" @change="emit('change', $event)" />
-  <WriteUpLine :note="note" :something="something" :before="typed.save" @change="emit('change', $event)" />
+  <WriteUpLine :note="note" :busy="!something || writing.busy()" :error="writing.error.value" @again="writing.run()" />
 
   <div class="note__columns">
     <div class="note__main">

@@ -1,10 +1,7 @@
 <script setup lang="ts">
 // One note, as the server has it now.
 import { watch } from 'vue';
-import { RouterLink } from 'vue-router';
-import { NOTES } from '../lib/links';
 import { useRecorder } from '../recording/recorder';
-import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
 import { titleOf } from './facts';
@@ -34,7 +31,6 @@ function put(now: Note) {
 
 <template>
   <main class="note-page">
-    <RouterLink class="note-page__back" :to="NOTES"><AppIcon name="back" :size="13" /> All notes</RouterLink>
     <LoadState v-slot="{ value }" :of="note" failed="The note could not be loaded."><OpenNote :note="value" @change="put" /></LoadState>
   </main>
 </template>
@@ -46,18 +42,6 @@ function put(now: Note) {
   max-width: 1140px;
   margin: 0 auto;
   padding: 16px 28px 40px;
-}
-.note-page__back {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-bottom: 10px;
-  color: var(--ink-3);
-  font-size: var(--fs-sm);
-  text-decoration: none;
-}
-.note-page__back:hover {
-  color: var(--ink);
 }
 @media (max-width: 720px) {
   .note-page {

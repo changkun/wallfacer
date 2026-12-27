@@ -44,15 +44,12 @@ const dialog = useDialogStore();
 const mayLeave = () => !text.value.trim() || dialog.confirm({
   title: 'Leave without saving?', message: 'The transcript is not kept.', confirmLabel: 'Leave', cancelLabel: 'Stay', danger: true,
 });
-async function cancel() {
-  if (await mayLeave()) emit('close');
-}
 const error = computed(() => reading.error.value || saving.error.value);
 </script>
 
 <template>
   <AppDialog
-    open size="wide" :title="to ? 'Add a transcript' : 'Paste a transcript'" description="From Zoom, Google Meet, Teams or another program: plain text, .vtt or .srt."
+    open size="wide" :title="to ? 'Add a transcript' : 'Paste a transcript'" description="Plain text, .vtt or .srt"
     :before-close="mayLeave" :initial-focus="() => field" @close="emit('close')"
   >
     <div class="transcript" @dragover.prevent @drop.prevent.stop="drop">
@@ -66,7 +63,6 @@ const error = computed(() => reading.error.value || saving.error.value);
     <template #foot>
       <input ref="picker" type="file" hidden accept=".txt,.md,.vtt,.srt,text/plain,text/vtt" @change="pick">
       <button type="button" class="btn ghost transcript__file" :disabled="reading.busy()" @click="picker!.click()">Choose a file…</button>
-      <button type="button" class="btn ghost" @click="cancel">Cancel</button>
       <button type="button" class="btn" :disabled="!text.trim() || saving.busy()" @click="saving.run()">{{ to ? 'Add the transcript' : 'Make a note' }}</button>
     </template>
   </AppDialog>
