@@ -1,0 +1,134 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package rules_test
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"latere.ai/x/wallfacer/internal/look"
+	"latere.ai/x/wallfacer/internal/rules"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
+)
+
+func open(t *testing.T, path string, joined func() string) *rules.Book {
+	t.Helper()
+	b, err := rules.Open(path, joined)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// at returns a repository with an address at a host.
+func at(t *testing.T, address string) string {
+	t.Helper()
+	repo := testrepo.New(t, "a.txt", "a\n")
+	testrepo.AtHost(t, repo, address, false)
+	return repo
+}
+
+var ofAcme = rules.Given{
+	Number: 4, Organization: "Acme", Owner: true,
+	Rules: rules.Rules{Repositories: []string{"github.com/acme/*"}, Except: []string{"github.com/acme/notes"}, Recorded: true},
+}
+
+// TestBook_WhereTheRulesHold is for all folders of a task as soon as one is a repository
+// that the rules are about.
+func TestBook_WhereTheRulesHold(t *testing.T) {
+	b := open(t, filepath.Join(t.TempDir(), "rules.json"), func() string { return "c1" })
+	if _, err := b.Take("c1", ofAcme); err != nil {
+		t.Fatal(err)
+	}
+	tally, notes, own, plain := at(t, "git@github.com:Acme/Tally.git"), at(t, "git@github.com:acme/notes.git"), at(t, "git@github.com:acme-fans/tally.git"), t.TempDir()
+	for name, tc := range map[string]struct {
+		folders []string
+		hold    bool
+	}{
+		"a repository of the organization": {[]string{tally}, true},
+		"one beside others":                {[]string{own, plain, tally}, true},
+		"one that is left out":             {[]string{notes}, false},
+		"one of somebody else":             {[]string{own}, false},
+		"no repository":                    {[]string{plain}, false},
+		"nothing":                          {nil, false},
+	} {
+		if got := b.Of(tc.folders...).Recorded; got != tc.hold {
+			t.Errorf("%s: the rules hold: %t", name, got)
+		}
+	}
+	var none *rules.Book
+	if none.Of(tally).Recorded || none.Given().Number != 0 {
+		t.Error("without a book there are rules")
+	}
+}
+
+func TestBook_TheWayOfTheMainBranch(t *testing.T) {
+	b := open(t, filepath.Join(t.TempDir(), "rules.json"), func() string { return "c1" })
+	given := ofAcme
+	given.Rules.Land = rules.ByPull
+	if _, err := b.Take("c1", given); err != nil {
+		t.Fatal(err)
+	}
+	tally := at(t, "git@github.com:acme/tally.git")
+	for branch, want := range map[string]shipchoice.Land{"main": shipchoice.LandPull, "mine": shipchoice.LandPush} {
+		if got := b.Way(tally, branch, shipchoice.LandPush, nil); got != want {
+			t.Errorf("work for %s lands by %q, want %q", branch, got, want)
+		}
+	}
+	if got := b.Way(tally, "main", shipchoice.LandPush, []rules.Exception{{Rule: rules.RuleLand}}); got != shipchoice.LandPush {
+		t.Errorf("work with an exception lands by %q", got)
+	}
+}
+
+// TestBook_Keeps the rules over a restart, and only for as long as the computer is joined.
+func TestBook_Keeps(t *testing.T) {
+	path, joined := filepath.Join(t.TempDir(), "rules.json"), "c1"
+	who := func() string { return joined }
+	b := open(t, path, who)
+	if n := b.Given().Number; n != 0 {
+		t.Fatalf("a new computer has rules with the number %d", n)
+	}
+	for i, want := range []bool{true, false} {
+		if changed, err := b.Take("c1", ofAcme); err != nil || changed != want {
+			t.Errorf("taken for the time %d it is new: %t, %v", i+1, changed, err)
+		}
+	}
+	again := open(t, path, who)
+	if got := again.Given(); got.Number != 4 || got.Organization != "Acme" || !got.Owner || !got.Rules.Recorded {
+		t.Errorf("after a restart there is %+v", got)
+	}
+	for _, joined = range []string{"c2", ""} {
+		if n := again.Given().Number; n != 0 {
+			t.Errorf("the rules hold for the computer %q too", joined)
+		}
+	}
+
+	if _, err := b.Take("c1", rules.Given{Number: 5, Organization: "Acme", Rules: rules.Rules{Land: "by post"}}); err == nil || !strings.Contains(err.Error(), "this version of Wallfacer") {
+		t.Errorf("a rule of a later version: %v", err)
+	}
+	joined = "c1"
+	if n := b.Given().Number; n != 4 {
+		t.Errorf("a rule that cannot be read has taken the place of number 4: %d", n)
+	}
+}
+
+func TestBook_OnTheDisk(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "rules.json")
+	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rules.Open(path, func() string { return "c1" }); err == nil {
+		t.Error("a broken file has no rules, and nobody hears of it")
+	}
+	b := open(t, filepath.Join(t.TempDir(), "gone", "rules.json"), func() string { return "c1" })
+	if _, err := b.Take("c1", rules.Given{Rules: rules.Rules{LookAt: look.Paths{"db/"}}}); err == nil {
+		t.Error("the rules were not kept, and nobody hears of it")
+	}
+	if len(b.Given().Rules.LookAt) != 0 {
+		t.Error("rules hold that are gone after a restart")
+	}
+}
