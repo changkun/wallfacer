@@ -38,14 +38,14 @@ type Team struct {
 	boards *boards.Boards
 	org    string // its address at the server
 	owner  string // the ID of the person
-	down   atomic.Bool
+	down   *atomic.Bool
 }
 
 // New starts a server with an organization that Ada has made.
 func New(t testing.TB) (team *Team, ada Member) {
 	t.Helper()
 	front := httptest.NewUnstartedServer(nil)
-	team = &Team{t: t, URL: "http://" + front.Listener.Addr().String()}
+	team = &Team{t: t, URL: "http://" + front.Listener.Addr().String(), down: new(atomic.Bool)}
 	store := tables.NewMemory()
 	team.dir = directory.New(store)
 	team.boards = boards.New(store, team.dir)
@@ -73,11 +73,19 @@ func New(t testing.TB) (team *Team, ada Member) {
 		serving.Wait() // Close does not wait for the computers that are connected
 	})
 
-	ada = team.arrive("Ada")
-	o, err := team.dir.CreateOrganization(t.Context(), ada.ID, "Acme")
-	team.ok(err)
-	team.org, team.owner = o.Slug, ada.ID
-	return team, ada
+	return team.arrive("Ada").Founds("Acme")
+}
+
+// Founds has a person make another organization at the server, and returns both as they are
+// there.
+func (m Member) Founds(name string) (*Team, Member) {
+	m.team.t.Helper()
+	o, err := m.team.dir.CreateOrganization(m.team.t.Context(), m.ID, name)
+	m.team.ok(err)
+	team := *m.team
+	team.org, team.owner = o.Slug, m.ID
+	m.team = &team
+	return &team, m
 }
 
 func (team *Team) ok(err error) {
@@ -139,7 +147,7 @@ func (m Member) Computer() Computer {
 	ctx := m.team.t.Context()
 	code, wait, err := m.team.dir.AskToJoin(ctx, "computer of "+m.Name)
 	m.team.ok(err)
-	m.team.ok(m.team.dir.Confirm(ctx, m.ID, m.team.org, code))
+	m.Confirms(code)
 	token, e, err := m.team.dir.FetchToken(ctx, wait)
 	m.team.ok(err)
 	return Computer{
@@ -147,6 +155,12 @@ func (m Member) Computer() Computer {
 		Account: joining.Account{ID: e.ID, Computer: e.Name, PersonID: m.ID, Person: m.Name, Organization: e.Org.Name, OrganizationID: e.Org.ID},
 		caller:  boards.Caller{Org: e.Org.ID, Person: m.ID, Computer: e.ID},
 	}
+}
+
+// Confirms lets a computer that shows a code join the organization in the name of the member.
+func (m Member) Confirms(code string) {
+	m.team.t.Helper()
+	m.team.ok(m.team.dir.Confirm(m.team.t.Context(), m.ID, m.team.org, code))
 }
 
 // Share has a computer share a board, which the persons of the others see as well, and
