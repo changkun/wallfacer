@@ -99,6 +99,7 @@ type Request struct {
 	Cwd        string     // the folder to work in; empty for that of this server
 	Writable   []string   // folders beside Cwd that a sandbox must let the agent write into
 	Model      string     // harness-specific format (e.g. "sonnet" vs "openai/gpt-5")
+	Address    string     // of the API, for a program that reads it from no variable; empty for that of its provider
 	SessionID  string     // empty ⇒ new session; non-empty ⇒ resume
 	Fork       bool       // go on in a copy of the session, which stays as it is; see [Abilities]
 	Permission Permission // None | ReadOnly | Edit | Full

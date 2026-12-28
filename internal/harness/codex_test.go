@@ -40,8 +40,8 @@ func TestCodex_Launch_Basic(t *testing.T) {
 // The version 0.180 of codex ends with an error when it gets an option that it
 // does not know, such as --full-auto, which earlier versions had.
 func TestCodex_Launch_OnlyKnownOptions(t *testing.T) {
-	argv, _ := launch(t, codexHarness{}, Request{Prompt: "do it", Model: "gpt-5", Writable: []string{"/tasks/a"}})
-	known := []string{"--sandbox", "--skip-git-repo-check", "--json", "--color", "--add-dir", "--model", "--output-last-message"}
+	argv, _ := launch(t, codexHarness{}, Request{Prompt: "do it", Model: "gpt-5", Address: "https://ai.example.com", Writable: []string{"/tasks/a"}})
+	known := []string{"--config", "--sandbox", "--skip-git-repo-check", "--json", "--color", "--add-dir", "--model", "--output-last-message"}
 	for _, arg := range argv {
 		if strings.HasPrefix(arg, "-") && !slices.Contains(known, arg) {
 			t.Errorf("codex exec does not know %s", arg)

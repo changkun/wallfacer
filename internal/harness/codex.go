@@ -9,6 +9,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -28,7 +29,7 @@ func (codexHarness) ID() ID { return Codex }
 //
 //	codex exec --sandbox workspace-write|read-only --skip-git-repo-check
 //	           --json --color never
-//	           [--add-dir <folder>]... [--model <model>]
+//	           [--add-dir <folder>]... [--model <model>] [--config openai_base_url=<address>]
 //	           --output-last-message <file> <prompt>|-
 //
 // The sandbox lets the agent write into its working folder, the temporary
@@ -58,6 +59,9 @@ func (codexHarness) Launch(req Request) (Command, error) {
 	}
 	if req.Model != "" {
 		argv = append(argv, "--model", req.Model)
+	}
+	if req.Address != "" {
+		argv = append(argv, "--config", "openai_base_url="+strconv.Quote(req.Address))
 	}
 	report, err := newCodexReport()
 	if err != nil {
@@ -127,7 +131,7 @@ func (codexHarness) Events(raw []byte) []Event {
 	case line.Type == "turn.failed":
 		e.Kind, e.Text = KindError, messageIn(line.Error)
 	case line.Type == "error":
-		e.Kind, e.Text = KindError, line.Message
+		e.Kind, e.Text = KindError, messageOf(line.Message)
 	case line.Type == "turn.completed" || line.Type == "result",
 		line.Type == "" && (line.Result != "" || line.StopReason != "" || e.SessionID != "" || line.IsError):
 		e.Kind, e.Text, e.Subtype, e.StopReason = KindResult, line.Result, line.Subtype, line.StopReason

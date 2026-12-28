@@ -29,6 +29,15 @@ func main() {
 		return
 	}
 
+	// The question whether somebody is signed in, as claude and codex are asked it.
+	if len(os.Args) >= 2 && os.Args[len(os.Args)-1] == "status" {
+		fmt.Printf("{\"loggedIn\": %t, \"authMethod\": \"claude.ai\"}\n", os.Getenv("FAKEAGENT_SIGNED_IN") == "1")
+		if os.Getenv("FAKEAGENT_SIGNED_IN") != "1" {
+			os.Exit(1)
+		}
+		return
+	}
+
 	// Codex-mode simulation: when invoked as `fakeagent exec ...` mimic
 	// codex exec --json, writing the last message to --output-last-message
 	// and emitting codex-style NDJSON events on stdout. Used by the
@@ -106,7 +115,8 @@ func main() {
 // envEcho returns a subset of env vars the tests care about, so they can
 // assert env-file merge / spec.Env overlay without dumping the full parent env.
 func envEcho() map[string]string {
-	keys := []string{"FAKEAGENT_A", "FAKEAGENT_B", "FAKEAGENT_C", "WALLFACER_AGENT", "ANTHROPIC_API_KEY"}
+	keys := []string{"FAKEAGENT_A", "FAKEAGENT_B", "FAKEAGENT_C", "WALLFACER_AGENT",
+		"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "CODEX_API_KEY"}
 	out := make(map[string]string, len(keys))
 	for _, k := range keys {
 		if v := os.Getenv(k); v != "" {
@@ -165,9 +175,10 @@ func runFakeCodex() {
 	// but forwarded to the caller).
 	enc := json.NewEncoder(os.Stdout)
 	_ = enc.Encode(map[string]any{
-		"type":   "item.completed",
-		"model":  model,
-		"config": config,
+		"type":     "item.completed",
+		"model":    model,
+		"config":   config,
+		"env_echo": envEcho(),
 	})
 	// Emit the turn.completed event with usage and session_id.
 	_ = enc.Encode(map[string]any{

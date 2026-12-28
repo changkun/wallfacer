@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -18,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/procgroup"
+	"latere.ai/x/wallfacer/internal/programlogin"
 )
 
 // HostBackendConfig configures a HostBackend.
@@ -104,13 +106,16 @@ func (b *HostBackend) Launch(ctx context.Context, spec Spec) (Handle, error) {
 	if err != nil {
 		return nil, err
 	}
-	env, err := b.buildChildEnv(spec)
+	env, err := b.buildChildEnv(ctx, spec, bin)
 	if err != nil {
 		return nil, err
 	}
 	release, err := b.acquireSlot(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if login, ok := harness.LoginOf(spec.Harness); ok {
+		spec.Address = login.AddressIn(env)
 	}
 	command, err := h.Launch(spec.Request)
 	if err != nil {
@@ -187,15 +192,24 @@ func exitOf(cmd *exec.Cmd, err error) (int, error) {
 }
 
 // buildChildEnv returns os.Environ() with spec.EnvFile values merged in
-// and spec.Env overlaid on top. spec.Env wins on collision.
-func (b *HostBackend) buildChildEnv(spec Spec) ([]string, error) {
+// and spec.Env overlaid on top. spec.Env wins on collision. Of what its program could get in
+// to an account with, it has only what [harness.Login.By] decides on.
+func (b *HostBackend) buildChildEnv(ctx context.Context, spec Spec, bin string) ([]string, error) {
 	env := os.Environ()
+	var settings map[string]string
 	if spec.EnvFile != "" {
-		fromFile, err := envconfig.ReadRaw(spec.EnvFile)
-		if err != nil {
+		var err error
+		if settings, err = envconfig.ReadRaw(spec.EnvFile); err != nil {
 			return nil, fmt.Errorf("host backend: read credentials: %w", err)
 		}
-		for k, v := range fromFile {
+	}
+	login, signsIn := harness.LoginOf(spec.Harness)
+	if signsIn {
+		env = login.Environment(env, settings, func() harness.Own { return programlogin.Own(ctx, bin, login) })
+	}
+	for k, v := range settings {
+		// What is left out of these was decided against.
+		if !signsIn || !slices.Contains(login.Over, k) {
 			env = setEnv(env, k, v)
 		}
 	}
