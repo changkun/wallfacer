@@ -105,10 +105,30 @@ func (all inMemory) News(ctx context.Context, table string, like reflect.Type, c
 func text(row any, column string) string { return valueIn(reflect.ValueOf(row), column).String() }
 
 func valueIn(row reflect.Value, column string) reflect.Value {
-	for f, v := range row.Fields() {
-		if f.Tag.Get("db") == column {
-			return v
+	of := columnOf{row.Type(), column}
+	field, known := columns.Load(of)
+	if !known {
+		field, _ = columns.LoadOrStore(of, of.field())
+	}
+	index, _ := field.([]int)
+	return row.FieldByIndex(index)
+}
+
+// A columnOf is a column of the rows with a type.
+type columnOf struct {
+	row  reflect.Type
+	name string
+}
+
+// columns has the field of each [columnOf], because each look at a table asks for it with
+// each row.
+var columns sync.Map
+
+func (c columnOf) field() []int {
+	for f := range c.row.Fields() {
+		if f.Tag.Get("db") == c.name {
+			return f.Index
 		}
 	}
-	panic("tables: no column " + column)
+	panic("tables: no column " + c.name)
 }
