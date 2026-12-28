@@ -3,6 +3,10 @@ const TEAM = {
   state: 'here',
   view: {
     you: 'ada', whole: true, revision: 4, notes_at: 4, projects: [], tasks: [],
+    rights: {
+      work: ['owner'], take: ['lead', 'holder'], answer: ['asked', 'asker'], withdraw: ['reporter', 'lead', 'holder'],
+      unshare: ['author', 'lead', 'holder'], project: ['lead', 'holder'], board: ['holder'],
+    },
     board: { id: 'app', name: 'Timesheet', owner: 'ada', repositories: ['github.com/acme/timesheet'] },
     people: [{ id: 'ada', name: 'Ada', sees: true }, { id: 'bo', name: 'Bo', sees: true }],
   },
