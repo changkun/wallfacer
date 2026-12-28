@@ -1,24 +1,36 @@
-# Agents, Fleets and Harnesses
+# Agents, Workflows and Harnesses
 
-This page explains how the server turns "do this task" into running agents: where agents and fleets are defined, how the program behind an agent is started and read, how the agents of a fleet follow each other, and how agents can run inside the server itself. What a task goes through around these runs is in [Task Lifecycle](task-lifecycle.md). The words on the screen are explained in the guide [Agent Graph](../guide/agent-graph.md).
+This page explains how the server turns "do this task" into running agents: where agents and workflows are defined, how the program behind an agent is started and read, how the agents of a workflow follow each other, and how an agent can run inside the server itself. What a task goes through around these runs is in [Task Lifecycle](task-lifecycle.md). The words on the screen are explained in the guide [Agents and workflows](../guide/agent-graph.md).
 
 Three things work together:
 
 - An **agent** is a definition: what it is for, the text that goes before its work, and what it needs. The code calls it `agents.Role`.
-- A **fleet** is a list of agents and the way they work together. The code, the files and the API call it a **flow** (`flow.Flow`, `/api/flows`).
+- A **workflow** is a list of steps, each with one agent, and the way they work together. The code, the files and the API call it a **flow** (`flow.Flow`, `/api/flows`).
 - A **harness** is the program that does an agent's work, such as Claude Code. A person never chooses one: they choose a model, and the server finds the harness that runs it. How is in [Choosing What an Agent Runs On](workspaces-and-config.md#choosing-what-an-agent-runs-on).
 
 ## Where the definitions are
 
-Agents and fleets are built into the server (`internal/agents/builtins.go`, `internal/flow/builtins.go`), and a user adds more as YAML files, one for each, in `~/.wallfacer/agents` and `~/.wallfacer/flows`. The console writes the same files. The server watches both folders and reads them again when something changes.
+Agents and workflows are built into the server (`internal/agents/builtins.go`, `internal/flow/builtins.go`), and a user adds more as YAML files, one for each, in `~/.wallfacer/agents` and `~/.wallfacer/flows`. The console writes the same files. The server watches both folders and reads them again when something changes.
 
-- A name (`slug`) is unique. A file cannot replace a built-in agent or fleet, and of two files with the same name the first counts.
+- A name (`slug`) is unique. A file cannot replace a built-in agent or workflow, and of two files with the same name the first counts.
 - A broken file defines nothing and harms no other. `GET /api/definitions/problems` lists such files with the reason.
 - If a folder cannot be read, the server keeps what it had.
-- An agent has at most one step in a fleet, because results are found by the agent's name. An agent that a fleet uses cannot be deleted through the API.
-- A task that names a deleted fleet runs with `implement`, the usual one.
+- An agent has at most one step in a workflow, because answers and conversations are found by the agent's name. An agent that a workflow uses cannot be deleted through the API.
+- `back_to` names a step before the one that has it.
+- The agents for the title, the summary and the commit message are no steps. A file that names one is read without that step.
+- `agentic` in a file is read and means nothing.
 
-A definition says nothing about how the runner treats it. That is in a table of its own, `agentBindings` in `internal/runner/agent_bindings.go`: the time limit of a helper, whether the agent works in the task's folders, how its answer is read, and which settings for models apply. An agent of the user is treated like the implementation agent. It gets the task's folders if it asks for `workspace.read` or `workspace.write`, and an empty folder otherwise. These two words limit nothing beyond that, so an agent with `workspace.read` can still write.
+`agent/<slug>` is accepted wherever a workflow is named, and is the workflow whose only step is that agent (`flow.Registry.Get`). A task names its workflow in `FlowID`. It is filled in when the task is made (`Board.create`), with the one that the workspace has chosen (`Group.Workflow`) or else `implement`, so a later choice does not change planned work. A task whose workflow is gone runs with `implement`. A routine that names none keeps it empty, and its tasks get what the workspace has at that time.
+
+A definition says nothing about how the runner treats it. That is in a table of its own, `agentBindings` in `internal/runner/agent_bindings.go`: the time limit of a helper, whether the agent works in the task's folders, how its answer is read, and which settings for models apply. An agent of the user is treated like the implementation agent, with a choice about files:
+
+| In the file | What happens |
+|---|---|
+| `workspace.write` | It works in the task's folders and may change them. |
+| only `workspace.read` | It works in the same folders and is started with the permission to read. What that prevents depends on its program; a command that it runs can still write. |
+| neither | It works in an empty folder. |
+
+`POST …/agents/draft` has an agent write a definition from one sentence. It returns the draft and stores nothing.
 
 ## Harnesses
 
@@ -70,24 +82,57 @@ Implement the interface in a new file of `internal/harness` and register it in t
 
 A new account is an entry in `providers` too. The console gets the accounts and their models from `GET /api/config`; `frontend/src/settings/accountFields.ts` says what can be entered for each.
 
-## Fleets with a fixed order
+## Workflows
 
-`flow.Execute` in `internal/flow/engine.go` walks the steps of a fleet. Steps that name each other in `run_in_parallel_with` form one stage and run at the same time. What a step does is left to the runner, `internal/runner/steps.go`.
+`flow.Execute` in `internal/flow/engine.go` runs every workflow, also one with a single agent. It decides who works next and what each step starts from (`flow.Input`), and knows nothing of tasks, prompts or programs. The runner does the steps: `taskRun.step` in `internal/runner/execute.go` finds the agent, writes its prompt (`briefing.go`) and has it work until it has an answer (`workers.go`). No code asks for the name `implement` except the one that picks a workflow for a task without one.
 
-- A step gets the task's prompt, or the answer of the step in `input_from`. The built-in test agent is given what the agents before it said.
-- A step that fails ends the run and stops the others of its stage, unless it is `optional`.
-- After each stage the commits are recorded.
-- Every step is told the [budget](task-lifecycle.md#the-budget) of the task, and all but the first what is used of it.
-- The answer of the last step that has one becomes the result of the task.
-- The built-in agents for the title, the summary and the commit message do nothing as steps. Every task gets their work anyway, at its own time.
+### In order
 
-The built-in fleet `implement` does not go through this code, although it lists steps. Its implementation agent takes turns until it has an answer, and a test is a run of its own.
+Steps run in the order of the list. Those that name each other in `run_in_parallel_with` form one stage and run at the same time.
 
-## Agents inside the server
+- A step gets the task and the answers of all steps before it, each under the name of its agent. `input_from` limits them to one.
+- A step that fails ends the run and stops the others of its stage, unless it is `optional`. An agent that was silent for too long, a stop by a person and the end of the server end the run in any case (`flow.ErrEnd`).
+- New commits are recorded after each turn.
+- The answer of the last step that has one is the result of the task.
 
-Topos (`latere.ai/x/topos`) is a library that runs agents in the server's own process and talks to the model directly. For the rest of the server it is one more harness: `runInProcess` in `internal/runner/agentic.go` is what `runOn` calls for it in place of starting a program. A run on it is a turn like every other one. Its work waits for the person, feedback starts another turn, and a test, the budget, the summary and the landing do not know the difference. This path is experimental, and a task gets it in two cases only: its fleet is marked `agentic`, or an older task or setting names the harness `topos`.
+### Conversations
 
-In an agentic fleet the first agent gets the task. Without `dynamic`, the others follow in the order of the list. With it, an agent hands work on by itself: only the first one may do so, or every agent when `topology` is `mesh`, to a depth of `max_handoff_depth` (3 when it is 0). `optional`, `run_in_parallel_with` and the model of an agent have no meaning here: all of them run on that of the task. The built-in agents have no text of their own on this path, so one of them in an agentic fleet gets only the prompt. The whole fleet is one turn. A test of its work is a single agent, which runs on what the settings say for tests.
+An agent has one conversation in a task (`Task.Conversations`, by the short name of the agent) and goes on there whenever the run comes to it again: after a message, after work was sent back, and after a retry that keeps what was said. It is then told only what it does not know yet; `worker` in `workers.go` remembers that for the length of a run. So every prompt is written twice, as what is new and as everything. The second is for a conversation that does not exist or that the harness has lost, and for harnesses without conversations.
+
+Testing begins anew each time, because it must not remember what it wanted to see.
+
+### Judging, and sending back
+
+An agent whose step has `back_to` is told to end its answer with a line that says only `PASS` or `FAIL`, and an answer without one counts as `FAIL`. After a `FAIL`, the run goes on at the step in `back_to`, which gets the answer of the judge, and all steps from there run again. When several judges of a stage send the work back, it goes to the earliest step that one of them names, with all their answers.
+
+After `at_most` rounds, 3 when it is 0 and 10 at the most, `Execute` returns a `NotPassedError`. The task then waits with the answer of the judge, and automation does not land it.
+
+The verdict of the agent Testing is also stored as the test result of the task, with the commits that it tested, as after a [test that a person starts](task-lifecycle.md#test-verification).
+
+### Handing on
+
+With `dynamic`, only the first step begins by itself. It is told who the others are, and writes to them as to [other tasks](task-lifecycle.md#messages-between-tasks): a file in the outbox, or lines at the end of its answer, with the short name of an agent after `to:`. When its turn ends, those agents work one after the other, and their answers start its next turn. It is done when a turn ends without such a message.
+
+- With the topology `mesh`, every agent can hand on work, to a depth of `max_handoff_depth`, 3 when it is 0. Without it, only the first one can.
+- A run has at most 20 handovers. After that, the agents are offered nobody, and a message to an agent is answered with the reason.
+- An agent never gets work from one that waits for it, so there is no circle.
+- When an agent fails, the one that asked is told why and decides what to do.
+
+They do not work at the same time, because they share one working copy.
+
+### Messages
+
+What is said to a task goes to the first step, and the run goes through all steps from there. A question of another task is answered by the first step alone, unless it has changed files by that: then the others have to see the work as it is now (`looksAgain`).
+
+### What is recorded
+
+`Task.Steps` has a `StepRun` for each turn in the present attempt: the agent, the number of the turn, when it began and ended, how it ended, and who gave it the work. It is written when a turn begins and when it ends, so a screen that shows the task follows the run. A task keeps the last 200. Time and cost are in the records that every turn has, by its number.
+
+The console draws a workflow from its definition and puts these entries on it (`frontend/src/agents/run.ts`).
+
+## An agent inside the server
+
+Topos (`latere.ai/x/topos`) is a library that runs agents in the server's own process and talks to the model directly. For the rest of the server it is one more harness: `runInProcess` in `internal/runner/inprocess.go` is what `runOn` calls for it in place of starting a program. A run on it is a turn like every other one, in every workflow. It is used only when a task or a setting names the harness `topos`, which the console does not offer.
 
 What is different from the program of an account:
 
@@ -100,14 +145,12 @@ What is different from the program of an account:
 
 The run uses `ANTHROPIC_API_KEY` and `CLAUDE_DEFAULT_MODEL` from the `.env` file. With `ANTHROPIC_BASE_URL` set, the requests go to a gateway at that address, called Lux, without the trailing `/anthropic` that Claude Code needs. Other credentials, such as the sign-in of Claude Code, do not work.
 
-Without a key the turn fails before any agent runs, in the category `model_credential_missing`. Topos has a model for tests built in, which must never answer a real task. So every way into `internal/agentgraph` refuses a request without a key, and one that does not say where the model is. Tests use a small gateway with prepared answers from `internal/agentgraph/graphtest`.
+Without a key the turn fails before any agent runs, in the category `model_credential_missing`. Topos has a model for tests built in, which must never answer a real task. So every way into `internal/inprocess` refuses a request without a key, and one that does not say where the model is. Tests use a small gateway with prepared answers from `internal/inprocess/modeltest`.
 
 ### What the user sees
 
-The library tells what the agents do. `internal/agentgraph` writes each of these events on a line of JSON, with a first line for the model and a last one for the answer and what all agents have used. That is the output of the run: it is stored and shown like the output of a program, and `harness.Topos` reads the common events from it.
-
-For a fleet the same events are also on the timeline of the task with `source: "agentgraph"`, where the graph takes them from. If they come faster than they can be stored, some are dropped there, because the agents must not wait for the disk. At the end the server stores who took part and who gave work to whom in `Task.Trace`. The store treats it as plain text. `GET …/tasks/{id}/trace`, with `…` for the [address of the workspace](api-and-transport.md#the-address-of-a-workspace), returns it as nodes and edges, both empty for any other task.
+The library tells what the agent does. `internal/inprocess` writes each of these events on a line of JSON, with a first line for the model and a last one for the answer and what was used. That is the output of the run: it is stored and shown like the output of a program, and `harness.Topos` reads the common events from it. Tasks of versions up to 0.8 can also have such events on their timeline, with `source: "agentgraph"`; the console still reads them.
 
 ### The border to the library
 
-`internal/agentgraph` is the only package that runs Topos. It has types of its own for results and events, so the rest of the code does not depend on the library. `internal/adversarial` is the only one that uses its debate engine, for the [review](automation.md#review). `internal/agentgraph/boundary_test.go` fails when another package imports an inner part of the library.
+`internal/inprocess` is the only package that runs Topos. It has types of its own for results and events, so the rest of the code does not depend on the library. `internal/adversarial` is the only one that uses its debate engine, for the [review](automation.md#review). `internal/inprocess/boundary_test.go` fails when another package imports an inner part of the library.

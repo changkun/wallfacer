@@ -98,7 +98,7 @@ Wallfacer adds no instruction file. An agent runs in its working copy and reads 
 
 ## Choosing What an Agent Runs On
 
-A person chooses a **model**. It belongs to an **account**: `claude`, `openai`, `cursor` or `others`. The program that runs it, the **harness**, is found by the server. `internal/account` names the accounts, and `internal/harness/models.go` has their models and the harnesses that run them; nothing else in the repository lists these. What a harness is made of is on the page [Agents, Fleets and Harnesses](agent-graph-runtime.md#harnesses).
+A person chooses a **model**. It belongs to an **account**: `claude`, `openai`, `cursor` or `others`. The program that runs it, the **harness**, is found by the server. `internal/account` names the accounts, and `internal/harness/models.go` has their models and the harnesses that run them; nothing else in the repository lists these. What a harness is made of is on the page [Agents, Workflows and Harnesses](agents.md#harnesses).
 
 ### What Was Chosen
 
@@ -118,7 +118,7 @@ A choice (`harness.Choice`) is a word such as `opus`, `openai` or `ollama/qwen3-
 
 - **A task that waits stays on its harness** (`Computer.Stay`), because only that one knows the session. It moves when somebody chooses another model for the task, or when the harness is not ready any more. The new one is told the task and what happened.
 - **A chat moves with the model.** When another harness answers, it gets the conversation so far in its prompt.
-- **An agentic fleet** always runs on Topos (`Computer.Fleet`), with the model that was chosen if it is one of Claude.
+- **An agent that names a model** of its own runs on it, whatever the task says.
 
 ### Whether It Can Be Used
 
@@ -161,4 +161,4 @@ What the agents are told is in templates (`internal/prompts/*.tmpl`), which are 
 
 A `Manager` with a prompt directory reads the file each time it renders a prompt, so a change counts at once. A template that cannot be parsed or executed is logged, and the built-in one is used. `PUT /api/system-prompts/{name}` also tries the template with sample data before it saves it, so a misspelled field is refused.
 
-Only the manager of the runner has a prompt directory. It renders titles, summaries, commit messages, conflicts, and the test step of a fleet. The test of a single task and the chats use the package-level functions of `internal/prompts`, which always give the built-in text. A replacement of their templates is saved and shown and has no effect there.
+The manager of the runner has the prompt directory, and tasks, tests and chats are told what it renders. The templates that cannot be replaced, for notes, reviews of pull requests and the draft of an agent, are rendered by `prompts.Default`.

@@ -68,16 +68,11 @@ Of the statuses, a request can set three: `in_progress` starts a task from the b
 
 A run starts when a task goes to `in_progress`. It ends in `waiting` or `failed`, and never merges the work. That happens later, when a person marks the task as done or the automation submits it.
 
-`Runner.Run` reads the task and chooses one of two ways:
-
-| Way | When | What runs |
-|---|---|---|
-| `takeTurns` | the task uses the usual fleet, `implement`, or an agentic one, and every test | one agent, or an [agentic fleet](agent-graph-runtime.md#agents-inside-the-server) as one, turn after turn |
-| `runSteps` | another fleet | the agents of the fleet in the order that the fleet gives |
+`Runner.Run` reads the task and has `flow.Execute` go through its [workflow](agents.md#workflows), agent by agent. A test that a person or the automation starts is a run of its own with the test agent alone (`Runner.Test`), whatever the workflow is.
 
 A run has no limit of time, cost or tokens. Two things end the agents of a run from outside: a person, who cancels the task or stops the turn, and the guard against silence.
 
-**The guard against silence** (`silence.go`) ends an agent that has written nothing to its output for two hours (`constants.AgentSilence`, given to the runner as `RunnerConfig.Silence`). Each write starts the two hours anew, so it does not measure how long the work takes. The task goes to `waiting` with the category `silent`; the session and the working copy stay. In a fleet the whole run ends, also when the step is `optional`: an agent that hangs says nothing about whether the others can go on. The helpers that write a title, a summary or a commit message have short limits of their own, in `agentBindings`, and none of them ends a run. Chats have neither.
+**The guard against silence** (`silence.go`) ends an agent that has written nothing to its output for two hours (`constants.AgentSilence`, given to the runner as `RunnerConfig.Silence`). Each write starts the two hours anew, so it does not measure how long the work takes. The task goes to `waiting` with the category `silent`; the session and the working copy stay. The whole run ends, also when the step of the agent is `optional`: an agent that hangs says nothing about whether the others can go on. The helpers that write a title, a summary or a commit message have short limits of their own, in `agentBindings`, and none of them ends a run. Chats have neither.
 
 ### Before the Agent Starts
 
@@ -85,7 +80,7 @@ The runner makes sure that the task has a working copy, a git worktree, of every
 
 ### One Turn
 
-A turn is one start of the harness and its answer. `turn` in `execute.go` does this:
+A turn is one start of the harness and its answer. `turn` in `workers.go` does this:
 
 1. Write a fresh description of the other tasks, see [The Folder of a Task](#the-folder-of-a-task).
 2. Take the [messages](#messages) that wait, and make the prompt of them.
@@ -97,18 +92,25 @@ A turn is one start of the harness and its answer. `turn` in `execute.go` does t
 | The turn ended with | What happens |
 |---|---|
 | a session that the harness does not know any more, or no output in an earlier session | the agent starts again in a new session, with the task, how its last turn ended, and the messages |
-| nothing printed for two hours | `waiting`, with the category `silent` |
-| an error or a crash | `failed`, with a category |
-| `max_tokens` or `pause_turn` as the reason to stop | the next turn begins in the same session |
-| any other answer, and messages came in the meantime | the next turn begins with them, unless the task has had its [turns without a person](#messages-between-tasks) |
-| any other answer, the work was accepted before, and no question of the task is open | `committing` |
-| any other answer | `waiting`, and a summary is written in the background |
+| nothing printed for two hours | the run ends: `waiting`, with the category `silent` |
+| an error or a crash | the run ends: `failed`, with a category. If the step of the agent is `optional`, the next one works |
+| `max_tokens` or `pause_turn` as the reason to stop | the next turn of the agent begins in the same session |
+| any other answer | the next agent of the workflow works; after the last one, the run ends |
 
 An answer that was cut off at `max_tokens` also turns off the automatic start of tasks for this workspace until it is turned on again or the server restarts.
 
-### A Run With Several Agents
+Who works when, what each agent is told, and how work is sent back or handed on is in [Workflows](agents.md#workflows).
 
-In a fleet other than `implement`, the runner starts each agent in turn, and agents that the fleet runs together at the same time. Each start counts as a turn. An agent gets the task's prompt, or the answer of an earlier agent when the fleet names one. Steps that write a title, a summary or a commit message are skipped, because the runner does that itself. The task ends in `waiting`. A message or a retry begins with the first agent again.
+### The End of a Run
+
+When the agents have come to an answer, the first line that fits decides:
+
+| At the end | What happens |
+|---|---|
+| an agent has sent the work back as often as it may | `waiting`, with what is wrong; accepted work does not land |
+| messages came in the meantime | a new run begins with them, unless the task has had its [turns without a person](#messages-between-tasks) |
+| the work was accepted before, and no question of the task is open | `committing` |
+| anything else | `waiting`, and a summary is written in the background |
 
 ### Messages
 

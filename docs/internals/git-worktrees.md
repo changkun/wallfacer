@@ -45,7 +45,7 @@ The **target** is the branch that the work of a task goes back onto. It is the b
 
 ## Commit Pipeline
 
-Accepted work is brought onto its target in a **landing**. The task is `committing` for as long. It gets there when the user marks it as done, when auto-submit does it, and at the end of a run inside the Wallfacer process (see [Agents, Fleets and Harnesses](agent-graph-runtime.md)). The end of an agent's turn alone commits nothing.
+Accepted work is brought onto its target in a **landing**. The task is `committing` for as long. It gets there when the user marks it as done, when auto-submit does it, and at the end of a run for work that was accepted before the agent had to touch it again. The end of an agent's turn alone commits nothing.
 
 One rule holds for every landing: **it waits for no agent and for no person.** It succeeds, or it leaves the line and says why. So one that has a problem does not hold up the others.
 

@@ -1,6 +1,6 @@
 # Technical Internals
 
-These pages are for people who change Wallfacer. They explain how it is built, what must always hold, and where to begin reading the code. How to use it is in the [User Manual](../guide/usage.md); the words of the guide, such as workspace, fleet and spec, are explained in [Concepts](../guide/concepts.md).
+These pages are for people who change Wallfacer. They explain how it is built, what must always hold, and where to begin reading the code. How to use it is in the [User Manual](../guide/usage.md); the words of the guide, such as workspace, workflow and spec, are explained in [Concepts](../guide/concepts.md).
 
 Read the first two pages in order. After that, read the page of the part you want to change. Each page can be read alone, a fact stands on one page only, and the others link to it.
 
@@ -13,7 +13,7 @@ Read the first two pages in order. After that, read the page of the part you wan
 5. [Working Copies and Git](git-worktrees.md): how a task gets its own copy of the project, and how its work is committed and merged.
 6. [Preview](preview.md): how the app of a task is started, how its page is found, and what the page may do.
 7. [Shipping and GitHub](shipping.md): how work goes through pull requests and into releases, what the server asks GitHub, and how a task begins with an issue.
-8. [Agents, Fleets and Harnesses](agent-graph-runtime.md): how an agent program is started and read, and how several agents share a task.
+8. [Agents, Workflows and Harnesses](agents.md): how an agent program is started and read, and how the agents of a workflow follow each other.
 9. [Automation](automation.md): what the server does with tasks by itself, and what makes it stop.
 10. [Schedule](schedule.md): the events of the person, the calendars they are read from, what is planned for them, and how a reminder reaches them.
 11. [Notes](notes.md): what was said, how an agent without tools writes it up, and what becomes of it.

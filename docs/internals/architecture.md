@@ -18,7 +18,7 @@ Wallfacer is one program written in Go. `wallfacer run` starts a server on the u
 
 | In the guide | In the code and the API |
 |---|---|
-| fleet | flow: `internal/flow`, `/api/flows`, the task field `flow_id` |
+| workflow | flow: `internal/flow`, `/api/flows`, the task field `flow_id`. In the record of a workspace and in requests about it, it is `workflow` |
 | agent | role: `agents.Role`; `/api/agents`. In `…/agent`, without the s, it is the chat |
 | chat | agent session: `internal/agentsession`, `…/agent` below the [address of the workspace](api-and-transport.md#the-address-of-a-workspace) |
 | model, account | `harness.Choice`, `harness.Account`. The program that runs a model is a harness, or `sandbox` in the fields of tasks |
@@ -146,7 +146,7 @@ The board does not ask again and again for tasks. `shell/useLiveTasks.ts` opens 
 | the commit | `internal/runner/commit.go` |
 | how an agent is started | `runOn` in `internal/runner/agent.go`, `internal/executor/host.go` |
 | the automation | [Adding a Watcher](automation.md#adding-a-watcher) |
-| a harness | [Adding one](agent-graph-runtime.md#adding-one) |
+| a harness | [Adding one](agents.md#adding-one) |
 | a prompt | `internal/prompts`, see [Prompts](workspaces-and-config.md#prompts) |
 | a setting | `internal/envconfig`, see [Settings](workspaces-and-config.md#settings) |
 | the sign-in | `internal/edge/signin.go`, `internal/edge/middleware.go`, `internal/auth` |
