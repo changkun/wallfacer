@@ -10,8 +10,10 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -35,6 +37,16 @@ func TestMain(m *testing.M) {
 	case "grows":
 		for range 50 {
 			startChild()
+		}
+		time.Sleep(5 * time.Minute)
+	case "tidy", "deaf":
+		asked := make(chan os.Signal, 1)
+		signal.Notify(asked, syscall.SIGTERM)
+		fmt.Println("started")
+		<-asked
+		if os.Getenv(role) == "tidy" {
+			fmt.Println("tidied")
+			return
 		}
 		time.Sleep(5 * time.Minute)
 	case "child":
@@ -116,6 +128,36 @@ func TestTheGroupEndsWithTheCommand(t *testing.T) {
 		})
 	}
 }
+
+func TestACommandIsAskedToEnd(t *testing.T) {
+	for as, want := range map[string]string{"tidy": "started\ntidied\n", "deaf": "started\n"} {
+		t.Run(as, func(t *testing.T) {
+			if as == "tidy" && runtime.GOOS == "windows" {
+				t.Skip("nothing can be asked there")
+			}
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			cmd := exec.CommandContext(ctx, os.Args[0])
+			cmd.Env = append(os.Environ(), role+"="+as)
+			var out strings.Builder
+			cmd.Stdout = writer(func(p []byte) (int, error) {
+				cancel() // it has started
+				return out.Write(p)
+			})
+			grace := time.Minute
+			if as == "deaf" {
+				grace = time.Millisecond
+			}
+			if err := procgroup.RunAsked(cmd, grace); err == nil || out.String() != want {
+				t.Errorf("it wrote %q and ended with %v", out.String(), err)
+			}
+		})
+	}
+}
+
+type writer func(p []byte) (int, error)
+
+func (w writer) Write(p []byte) (int, error) { return w(p) }
 
 func TestWhatACommandLeavesBehindCanBeEnded(t *testing.T) {
 	cmd := exec.CommandContext(t.Context(), os.Args[0])

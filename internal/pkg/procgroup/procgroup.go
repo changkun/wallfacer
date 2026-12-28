@@ -9,6 +9,8 @@ package procgroup
 import (
 	"os"
 	"os/exec"
+	"syscall"
+	"time"
 )
 
 // A Group is a command that was started, and everything that it started.
@@ -34,6 +36,30 @@ func Run(cmd *exec.Cmd) error {
 		return err
 	}
 	return cmd.Wait()
+}
+
+// RunAsked is Run for a command that cleans up when it is asked to end, such as git, which
+// removes its locks. The end of the context asks the group, and ends it when it is still
+// there after grace. On Windows, where nothing can be asked, it ends the group at once.
+func RunAsked(cmd *exec.Cmd, grace time.Duration) error {
+	g := &Group{cmd: cmd}
+	var end *time.Timer
+	cmd.Cancel = func() error {
+		if g.Signal(syscall.SIGTERM) != nil {
+			return g.Kill()
+		}
+		end = time.AfterFunc(grace, func() { _ = g.Kill() }) // it may have ended by then
+		return nil
+	}
+	cmd.WaitDelay = 2 * grace // for what has left the group and keeps the output open
+	if err := g.kind.start(cmd); err != nil {
+		return err
+	}
+	err := cmd.Wait()
+	if end != nil {
+		end.Stop()
+	}
+	return err
 }
 
 // Signal sends sig to the group. It fails on Windows, which knows no signal that asks a

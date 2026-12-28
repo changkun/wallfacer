@@ -7,16 +7,12 @@
 package gitremote
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"fmt"
-	"os"
-	"os/exec"
 	"strings"
 	"time"
 
-	"latere.ai/x/wallfacer/internal/pkg/procgroup"
+	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 )
 
 // Limit ends a command that waits for an answer nobody can give.
@@ -31,24 +27,7 @@ var errLimit = errors.New("the remote took too long; does it ask for a password?
 func git(ctx context.Context, dir string, args ...string) (stdout, stderr string, err error) {
 	ctx, cancel := context.WithTimeoutCause(ctx, Limit, errLimit)
 	defer cancel()
-
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
-	// There is nobody at a terminal who could type a password, and the answers of
-	// git are read below.
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never", "LC_ALL=C")
-	cmd.WaitDelay = 5 * time.Second
-	var out, said bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &said
-	err = procgroup.Run(cmd)
-	stderr = strings.TrimSpace(said.String())
-	switch {
-	case err == nil:
-	case ctx.Err() != nil:
-		err = fmt.Errorf("git %s: %w", args[0], context.Cause(ctx))
-	default:
-		err = fmt.Errorf("git %s: %w: %s", args[0], err, stderr)
-	}
-	return out.String(), stderr, err
+	return gitrun.Run(ctx, dir, args...)
 }
 
 // Fetch brings the branches of the remote up to date, with the tags on them.
