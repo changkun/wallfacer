@@ -111,6 +111,10 @@ func (u claudeUsage) usage() Usage {
 	}
 }
 
+// noModel is what Claude Code names as the model of a message that it has written itself, such
+// as one about a sign-in that does not hold.
+const noModel = "<synthetic>"
+
 // Events implements [Harness].
 func (claudeHarness) Events(raw []byte) []Event {
 	var line claudeLine
@@ -128,7 +132,9 @@ func (claudeHarness) Events(raw []byte) []Event {
 		if line.Message == nil {
 			return []Event{about}
 		}
-		about.Model = line.Message.Model
+		if line.Message.Model != noModel {
+			about.Model = line.Message.Model
+		}
 		events := claudeMessage(about, line.Message.Content)
 		if used := line.Message.Usage; used != nil {
 			events = append(events, Event{Usage: new(used.usage()), request: line.Message.ID})

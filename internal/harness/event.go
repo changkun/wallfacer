@@ -295,13 +295,26 @@ func inputOf(name, value string) jsontext.Value {
 func messageIn(raw jsontext.Value) string {
 	var text string
 	if raw.Kind() == 'n' || json.Unmarshal(raw, &text, jsonopt.Read) == nil {
-		return text
+		return messageOf(text)
 	}
 	var object struct {
-		Message string `json:"message"`
+		Message string         `json:"message"`
+		Error   jsontext.Value `json:"error"`
 	}
-	if json.Unmarshal(raw, &object, jsonopt.Read) == nil && object.Message != "" {
-		return object.Message
+	switch err := json.Unmarshal(raw, &object, jsonopt.Read); {
+	case err == nil && object.Message != "":
+		return messageOf(object.Message)
+	case err == nil && len(object.Error) > 0:
+		return messageIn(object.Error)
 	}
 	return string(raw)
+}
+
+// messageOf returns the message in a text that is the answer of a provider, passed on as it
+// came, and any other text as it is.
+func messageOf(text string) string {
+	if raw := jsontext.Value(text); strings.HasPrefix(text, "{") && raw.IsValid() {
+		return messageIn(raw)
+	}
+	return text
 }
