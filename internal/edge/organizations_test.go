@@ -469,13 +469,13 @@ func TestTeam_SeesWhatIsShownToIt(t *testing.T) {
 		t.Errorf("the server gets %+v", w)
 	}
 
-	send := arrives(t, at.reach)
+	computer := arrives(t, at.reach)
 	for _, r := range []coordinator.TaskRemark{
 		{ID: "0190a7f0-0000-7000-8000-000000000001", Workspace: "first", Task: path.Base(own), Person: "p-2", Name: "Bob", Text: "Hello"},
 		{ID: "0190a7f0-0000-7000-8000-000000000002", Workspace: "second", Task: path.Base(seen), Person: "p-2", Name: "Bob", Text: "Hello"},
 	} {
 		r.Type = coordinator.FrameRemark
-		if err := send(r); err != nil {
+		if err := computer.Send(r); err != nil {
 			t.Fatal(err)
 		}
 		if got, want := arrives(t, at.took), (coordinator.RemarkTaken{Type: coordinator.FrameRemarkTaken, ID: r.ID, Taken: r.Workspace == "second"}); got != want {

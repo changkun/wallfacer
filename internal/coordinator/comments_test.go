@@ -50,6 +50,8 @@ func (s *captureSender) Send(v any) error {
 	return nil
 }
 
+func (s *captureSender) Deliver(v any) error { return s.Send(v) }
+
 func (s *captureSender) all() []speccomment.Event {
 	s.mu.Lock()
 	defer s.mu.Unlock()

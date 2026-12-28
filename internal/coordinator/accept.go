@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"sync"
 	"time"
 
 	"github.com/coder/websocket"
@@ -23,12 +22,14 @@ import (
 
 // Timing for the accept-side connection. The client pings every pingInterval;
 // the coordinator drops a peer that fails to answer a ping within
-// livenessTimeout (the parent's 60 s liveness window). A connection that does
-// not send its manifest within handshakeTimeout is closed.
+// livenessTimeout (the parent's 60 s liveness window), or to take a frame within
+// writeTimeout. A connection that does not send its manifest within
+// handshakeTimeout is closed.
 const (
 	handshakeTimeout = 10 * time.Second
 	pingInterval     = 20 * time.Second
 	livenessTimeout  = 60 * time.Second
+	writeTimeout     = 20 * time.Second
 )
 
 // LargestFrame is how much either side reads as one frame. It is more than a workspace with
@@ -86,7 +87,7 @@ type Peer struct {
 // A Seat is the place of an instance that is connected.
 type Seat interface {
 	// Reach gives the way to the instance, before anything comes from it.
-	Reach(send func(frame any) error)
+	Reach(Sender)
 	// Reads takes the repositories that its person can read, at first and after each change.
 	Reads(repositories []string)
 	// Show takes what the instance shows of one of its workspaces.
@@ -112,28 +113,33 @@ func (c *Coordinator) Serve(w http.ResponseWriter, r *http.Request, p Peer) {
 
 	conn.SetReadLimit(LargestFrame)
 
-	connCtx, cancel := context.WithCancel(r.Context())
-	defer cancel()
-	c.serve(connCtx, cancel, conn, p)
+	connCtx, end := context.WithCancelCause(r.Context())
+	defer end(nil)
+	c.serve(connCtx, end, conn, p)
 }
 
 // serve runs one connection: read the manifest, register, then pump frames
-// until the socket closes or the peer goes silent.
-func (c *Coordinator) serve(ctx context.Context, cancel context.CancelFunc, conn *websocket.Conn, p Peer) {
+// until the socket closes or the peer goes silent. end ends ctx, and with it the
+// connection.
+func (c *Coordinator) serve(ctx context.Context, end context.CancelCauseFunc, conn *websocket.Conn, p Peer) {
 	m, err := c.readManifest(ctx, conn)
 	if err != nil {
 		_ = conn.Close(websocket.StatusPolicyViolation, "manifest required")
 		return
 	}
 
-	sender := &wsSender{conn: conn, ctx: ctx}
-	inst := c.reg.Join(Instance{Principal: p.Principal, Manifest: m, Conn: sender})
+	inst := c.reg.Join(Instance{Principal: p.Principal, Manifest: m, Conn: newSender(ctx, end, conn)})
 	defer c.reg.Leave(inst)
 	defer func() { _ = conn.Close(websocket.StatusNormalClosure, "bye") }()
+	defer func() {
+		if why := context.Cause(ctx); why != nil && !errors.Is(why, context.Canceled) {
+			c.log.InfoContext(ctx, "coordinator: a connection was ended", "instance", m.InstanceID, "reason", why)
+		}
+	}()
 
-	go c.pinger(ctx, cancel, conn, p)
+	go c.pinger(ctx, end, conn, p)
 	if p.Seat != nil {
-		p.Seat.Reach(sender.Send)
+		p.Seat.Reach(inst.Conn)
 		p.Seat.Reads(m.Readable())
 	}
 
@@ -267,11 +273,17 @@ func (c *Coordinator) dispatchComment(ctx context.Context, from Instance, env En
 	}
 }
 
-// pinger drives liveness: it pings the peer every pingInterval and cancels the
+// Why the coordinator ends a connection.
+var (
+	errSilent     = errors.New("the instance does not answer a ping")
+	errNotAllowed = errors.New("the person may no longer take part")
+)
+
+// pinger drives liveness: it pings the peer every pingInterval and ends the
 // connection if a ping is not answered within livenessTimeout or the peer may no
 // longer take part, which unblocks the read loop and drops the instance from the
 // registry.
-func (c *Coordinator) pinger(ctx context.Context, cancel context.CancelFunc, conn *websocket.Conn, p Peer) {
+func (c *Coordinator) pinger(ctx context.Context, end context.CancelCauseFunc, conn *websocket.Conn, p Peer) {
 	t := time.NewTicker(pingInterval)
 	defer t.Stop()
 	for {
@@ -282,31 +294,14 @@ func (c *Coordinator) pinger(ctx context.Context, cancel context.CancelFunc, con
 			pctx, pcancel := context.WithTimeout(ctx, livenessTimeout)
 			err := conn.Ping(pctx)
 			pcancel()
-			if err != nil || !p.still(ctx) {
-				cancel()
+			if err != nil {
+				end(errSilent)
+				return
+			}
+			if !p.still(ctx) {
+				end(errNotAllowed)
 				return
 			}
 		}
 	}
-}
-
-// wsSender adapts a WebSocket connection to the registry's Sender interface so
-// capability code can push a frame to an instance without touching socket
-// plumbing. Writes are serialized: the WebSocket allows only one writer at a
-// time, and fan-out may call Send from several goroutines.
-type wsSender struct {
-	conn *websocket.Conn
-	ctx  context.Context
-	mu   sync.Mutex
-}
-
-// Send marshals v to JSON and writes it as a text frame.
-func (s *wsSender) Send(v any) error {
-	b, err := json.Marshal(v, jsonopt.Write)
-	if err != nil {
-		return err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.conn.Write(s.ctx, websocket.MessageText, b)
 }

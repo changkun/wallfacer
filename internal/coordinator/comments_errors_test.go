@@ -49,7 +49,8 @@ func (s *scriptedStore) Bind(context.Context, string, string, string, string) er
 // refusingSender fails every frame and counts them.
 type refusingSender struct{ tried int }
 
-func (s *refusingSender) Send(any) error { s.tried++; return errors.New("socket is closed") }
+func (s *refusingSender) Send(any) error      { s.tried++; return errors.New("socket is closed") }
+func (s *refusingSender) Deliver(v any) error { return s.Send(v) }
 
 var member = Principal{Sub: "u_1", OrgID: "org_1"}
 

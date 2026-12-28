@@ -117,22 +117,27 @@ func TestBoard_RefusesWhatCannotBeSaid(t *testing.T) {
 	(<-sent).refused(http.StatusGatewayTimeout, "message_not_arrived")
 }
 
-// A computer can be connected and say nothing, or not even take what it is sent. When it
-// goes away, there is nothing more to wait for.
+// sending is the way to a computer, with what becomes of a frame.
+type sending func() error
+
+func (s sending) Send(any) error    { return s() }
+func (s sending) Deliver(any) error { return s() }
+
+// A computer can be connected and say nothing. When it goes away, there is nothing more to
+// wait for.
 func TestTeamBoard_WaitsForAnAnswerOnlySoLong(t *testing.T) {
 	for name, c := range map[string]struct {
 		send func(*seat) error
 		wait time.Duration
 	}{
-		"says nothing":  {func(*seat) error { return nil }, 10 * time.Second},
-		"takes nothing": {func(*seat) error { time.Sleep(time.Hour); return errors.New("closed") }, 10 * time.Second},
-		"goes away":     {func(s *seat) error { time.Sleep(time.Second); s.leave(); return nil }, time.Second},
-		"is gone":       {func(*seat) error { return errors.New("closed") }, 0},
+		"says nothing": {func(*seat) error { return nil }, 10 * time.Second},
+		"goes away":    {func(s *seat) error { time.Sleep(time.Second); s.leave(); return nil }, time.Second},
+		"is gone":      {func(*seat) error { return errors.New("closed") }, 0},
 	} {
 		synctest.Test(t, func(t *testing.T) {
 			b := newTeamBoard()
 			s := b.join(directory.Edge{ID: "laptop", Person: directory.Person{ID: "bob"}, Org: directory.Organization{ID: "acme"}})
-			s.Reach(func(any) error { return c.send(s) })
+			s.Reach(sending(func() error { return c.send(s) }))
 			s.Show(coordinator.SharedWork{Workspace: "one", Shown: true, Repositories: []string{repo}, Tasks: []coordinator.SharedTask{{ID: "a"}}})
 			b.join(directory.Edge{ID: "desk", Person: directory.Person{ID: "ada"}, Org: directory.Organization{ID: "acme"}}).Reads([]string{repo})
 			begun := time.Now()
@@ -140,7 +145,6 @@ func TestTeamBoard_WaitsForAnAnswerOnlySoLong(t *testing.T) {
 			if took := time.Since(begun); !errors.Is(err, errNotArrived) || took != c.wait {
 				t.Errorf("%s: %v after %s", name, err, took)
 			}
-			time.Sleep(time.Hour) // until the write has ended
 			select {
 			case <-s.left:
 			default:
@@ -148,4 +152,32 @@ func TestTeamBoard_WaitsForAnAnswerOnlySoLong(t *testing.T) {
 			}
 		})
 	}
+}
+
+// slowly is the way to a computer that takes a frame when the test does.
+type slowly chan any
+
+func (s slowly) Send(any) error          { return nil }
+func (s slowly) Deliver(frame any) error { s <- frame; return nil }
+
+// While a computer takes a notice, all that changes is one more.
+func TestTeamBoard_OneNoticeForWhatHasChangedMeanwhile(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		b, to := newTeamBoard(), make(slowly)
+		s := b.join(directory.Edge{ID: "laptop", Person: directory.Person{ID: "bob"}, Org: directory.Organization{ID: "acme"}})
+		defer s.leave()
+		s.Reach(to)
+		for range 10 {
+			b.each(func(s *seat) { s.news.call() })
+			synctest.Wait()
+		}
+		<-to
+		<-to
+		synctest.Wait()
+		select {
+		case more := <-to:
+			t.Errorf("after ten changes there is a third notice, %+v", more)
+		default:
+		}
+	})
 }

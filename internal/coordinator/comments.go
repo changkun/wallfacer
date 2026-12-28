@@ -262,7 +262,7 @@ func (s *CommentService) SyncTo(ctx context.Context, inst Instance) {
 		}
 		for _, ev := range events {
 			ev.Type, ev.Repo = FrameSpecComment, repo
-			if err := inst.Conn.Send(ev); err != nil {
+			if err := inst.Conn.Deliver(ev); err != nil {
 				s.log.DebugContext(ctx, "coordinator: comment sync send failed", "instance", inst.ID(), "err", err)
 				break
 			}

@@ -32,17 +32,17 @@ type seat struct {
 	news, keys notice // for the boards that the team shares, see teamboard.Notice
 	rules      notice // for what the organization requires
 
-	send func(frame any) error // nil until the computer can be reached
-	told map[string]chan bool  // the remarks that it has not answered yet, by their ID
-	left chan struct{}         // closed when the connection has ended
+	to   coordinator.Sender   // nil until the computer can be reached
+	told map[string]chan bool // the remarks that it has not answered yet, by their ID
+	left chan struct{}        // closed when the connection has ended
 }
 
 // nameOf is the ID of a workspace on the board: two computers can call theirs the same.
 func (s *seat) nameOf(workspace string) string { return s.computer + "/" + workspace }
 
-func (s *seat) Reach(send func(frame any) error) {
-	s.board.change(func() { s.send = send })
-	go s.passNotices(send)
+func (s *seat) Reach(to coordinator.Sender) {
+	s.board.change(func() { s.to = to })
+	go s.passNotices(to)
 }
 
 // A notice is one that a computer gets once, however often it was called for before.
@@ -55,9 +55,10 @@ func (n notice) call() {
 	}
 }
 
-// passNotices sends the notices until the computer leaves or cannot be reached any more. A
-// computer that takes them slowly holds nobody else up.
-func (s *seat) passNotices(send func(frame any) error) {
+// passNotices sends the notices until the computer leaves or cannot be reached any more. Each
+// waits until the one before is written, so to a computer that takes them slowly there is one
+// for all that has changed meanwhile.
+func (s *seat) passNotices(to coordinator.Sender) {
 	for {
 		about := teamboard.Notice{}
 		select {
@@ -70,7 +71,7 @@ func (s *seat) passNotices(send func(frame any) error) {
 		case <-s.rules:
 			about.Type = rules.FrameRules
 		}
-		if send(about) != nil {
+		if to.Deliver(about) != nil {
 			return
 		}
 	}
@@ -141,26 +142,19 @@ func (b *teamBoard) tell(ctx context.Context, org, workspace string, r coordinat
 
 	ctx, cancel := context.WithTimeout(ctx, answersWithin)
 	defer cancel()
-	// A computer that takes nothing holds the write up for as long as it is connected.
-	sent := make(chan error, 1)
-	go func() { sent <- s.send(r) }()
-	for {
-		select {
-		case taken := <-answer:
-			if !taken {
-				return errNotShown
-			}
-			return nil
-		case err := <-sent:
-			if err != nil {
-				return errors.Join(errNotArrived, err)
-			}
-			sent = nil
-		case <-s.left:
-			return errNotArrived
-		case <-ctx.Done():
-			return errNotArrived
+	if err := s.to.Send(r); err != nil {
+		return errors.Join(errNotArrived, err)
+	}
+	select {
+	case taken := <-answer:
+		if !taken {
+			return errNotShown
 		}
+		return nil
+	case <-s.left:
+		return errNotArrived
+	case <-ctx.Done():
+		return errNotArrived
 	}
 }
 
@@ -171,7 +165,7 @@ func (b *teamBoard) seatOf(org, workspace, task, viewer string) *seat {
 	defer b.mu.Unlock()
 	reads := b.readableTo(org, viewer)
 	for _, s := range b.seats {
-		if w := s.work[workspace]; s.org == org && s.send != nil && w != nil && w.isSeenBy(viewer, reads) && slices.ContainsFunc(w.Tasks, func(t coordinator.SharedTask) bool { return t.ID == task }) {
+		if w := s.work[workspace]; s.org == org && s.to != nil && w != nil && w.isSeenBy(viewer, reads) && slices.ContainsFunc(w.Tasks, func(t coordinator.SharedTask) bool { return t.ID == task }) {
 			return s
 		}
 	}

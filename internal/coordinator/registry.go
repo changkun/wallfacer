@@ -9,11 +9,6 @@ import (
 	"sync"
 )
 
-// Sender is the send side of a live instance connection.
-type Sender interface {
-	Send(v any) error
-}
-
 // Instance is one live connection in the registry. Principal is the validated
 // JWT identity (never taken from the manifest body); Manifest is the latest
 // registration the instance sent; Conn is the live send handle.
