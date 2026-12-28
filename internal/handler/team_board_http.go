@@ -11,6 +11,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -19,15 +20,14 @@ import (
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/coordinator"
 	failures "latere.ai/x/wallfacer/internal/failure"
+	joining "latere.ai/x/wallfacer/internal/joining/client"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/teamboard"
+	teamboards "latere.ai/x/wallfacer/internal/teamboard/client"
 	"latere.ai/x/wallfacer/internal/teamboard/desk"
 	"latere.ai/x/wallfacer/internal/workspace"
-
-	joining "latere.ai/x/wallfacer/internal/joining/client"
-	teamboards "latere.ai/x/wallfacer/internal/teamboard/client"
 )
 
 var (
@@ -110,9 +110,10 @@ func (b *Board) ShareWorkspace(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	organization, ws := b.organization(), b.record()
+	ws := b.record()
+	at := b.boardsOf(ws.Organization)
 	switch {
-	case organization == "" || b.team.Boards == nil:
+	case b.joined(ws.Organization) == nil:
 		fail(w, r, failNoTeam, nil)
 		return
 	case ws.TeamBoard != nil:
@@ -128,17 +129,18 @@ func (b *Board) ShareWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	// What has begun is finished, also when the browser has gone.
 	ctx := context.WithoutCancel(r.Context())
-	id, err := b.team.Boards.Share(ctx, cmp.Or(req.Name, ws.Label()), folders)
+	id, err := at.Share(ctx, cmp.Or(req.Name, ws.Label()), folders)
 	if err != nil {
 		failTeam(w, r, err, failTeamAway)
 		return
 	}
-	ws, err = b.workspace.Update(b.id, func(ws *workspace.Workspace) {
-		ws.ShownTo, ws.TeamBoard = "", &workspace.TeamBoard{Organization: organization, ID: id, Repositories: slices.Sorted(maps.Keys(folders))}
+	ws, err = b.workspace.Update(b.id, func(ws *workspace.Workspace) error {
+		ws.Shown, ws.TeamBoard = false, &workspace.TeamBoard{ID: id, Repositories: slices.Sorted(maps.Keys(folders))}
+		return nil
 	})
 	if err != nil {
 		// Without it, a board that nobody shows would stay at the server.
-		if err := b.team.Boards.TakeDown(ctx, id, folders); err != nil {
+		if err := at.TakeDown(ctx, id, folders); err != nil {
 			logger.Handler.WarnContext(ctx, "a board of the team that no workspace shows is still at the server", "board", id, "error", err)
 		}
 		fail(w, r, failWorkspaceNotSaved, err)
@@ -161,7 +163,7 @@ func (b *Board) TakeDownTeamBoard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := context.WithoutCancel(r.Context())
-	err := b.team.Boards.TakeDown(ctx, d.Board(), repositoriesOf(b.Folders()))
+	err := b.boardsOf(b.record().Organization).TakeDown(ctx, d.Board(), repositoriesOf(b.Folders()))
 	if err != nil && !teamboards.IsRefused(err, "not_found") {
 		failTeam(w, r, err, failTeamAway)
 		return
@@ -182,7 +184,7 @@ func (b *Board) leaveTeamBoard(w http.ResponseWriter, r *http.Request, d *desk.D
 		failTeam(w, r, err, failTaskNotSaved)
 		return
 	}
-	ws, err := b.workspace.Update(b.id, func(ws *workspace.Workspace) { ws.TeamBoard = nil })
+	ws, err := b.workspace.Update(b.id, func(ws *workspace.Workspace) error { ws.TeamBoard = nil; return nil })
 	if err != nil {
 		fail(w, r, failWorkspaceNotSaved, err)
 		return
@@ -218,7 +220,7 @@ func (b *Board) tellTeam(w http.ResponseWriter, r *http.Request, d *desk.Desk, p
 }
 
 func (b *Board) askTeam(w http.ResponseWriter, r *http.Request, d *desk.Desk, path string, body []byte) {
-	status, answer, err := b.team.Boards.Pass(r.Context(), r.Method, "/"+d.Board()+path, body)
+	status, answer, err := b.boardsOf(b.record().Organization).Pass(r.Context(), r.Method, "/"+d.Board()+path, body)
 	if err == nil && status >= http.StatusInternalServerError {
 		err = &joining.Refusal{Status: status}
 	}
@@ -369,7 +371,8 @@ func (b *Board) SeeTaskText(w http.ResponseWriter, r *http.Request, id uuid.UUID
 //ts:export TeamBoardHere
 type teamBoardHere struct {
 	teamboard.Board
-	Workspace string `json:"workspace"` // the ID of the one here that shows it, or empty
+	Organization string `json:"organization"` // the ID of the one that shares it
+	Workspace    string `json:"workspace"`    // the ID of the one here that shows it, or empty
 	// Missing are the repositories of which no workspace here has a folder.
 	Missing []string `json:"missing"`
 }
@@ -381,16 +384,12 @@ type teamBoardsHere struct {
 	Boards []teamBoardHere `json:"boards"`
 }
 
-// ListTeamBoards returns the boards that the team shares and that the person sees. There are
-// none while this computer has joined no server, or one that knows no boards.
+// ListTeamBoards returns the boards that the organizations of the person share and that the
+// person sees. There are none at a server that knows no boards.
 func (h *Handler) ListTeamBoards(w http.ResponseWriter, r *http.Request) {
 	out := teamBoardsHere{Boards: []teamBoardHere{}}
-	if h.team.Boards == nil {
-		httpjson.Write(w, http.StatusOK, out)
-		return
-	}
-	boards, err := h.team.Boards.List(r.Context())
-	if err != nil && !errors.Is(err, teamboards.ErrNoServer) && !errors.Is(err, teamboards.ErrOld) {
+	boards, err := h.sharedBoards(r.Context())
+	if err != nil {
 		failTeam(w, r, err, failTeamAway)
 		return
 	}
@@ -401,7 +400,7 @@ func (h *Handler) ListTeamBoards(w http.ResponseWriter, r *http.Request) {
 	}
 	folders := repositoriesOf(foldersOf(list))
 	for _, board := range boards {
-		here := teamBoardHere{Board: board, Missing: []string{}}
+		here := teamBoardHere{Board: board.Board, Organization: board.organization, Missing: []string{}}
 		if ws := showing(list, board.ID); ws != nil {
 			here.Workspace = ws.ID
 		} else {
@@ -410,6 +409,43 @@ func (h *Handler) ListTeamBoards(w http.ResponseWriter, r *http.Request) {
 		out.Boards = append(out.Boards, here)
 	}
 	httpjson.Write(w, http.StatusOK, out)
+}
+
+// ofTeam is a board of an organization.
+type ofTeam struct {
+	teamboard.Board
+	organization string
+}
+
+// sharedBoards asks all organizations for the boards that the person sees. One that does not
+// answer keeps those of the others from nobody, so there is an error only when none does.
+func (h *Handler) sharedBoards(ctx context.Context) ([]ofTeam, error) {
+	teams := h.teams.Joined()
+	said, failed := make([][]teamboard.Board, len(teams)), make([]error, len(teams))
+	var asked sync.WaitGroup
+	for i, t := range teams {
+		asked.Go(func() { said[i], failed[i] = h.boardsOf(t.ID).List(ctx) })
+	}
+	asked.Wait()
+	var all []ofTeam
+	var refused error
+	answered := false
+	for i, t := range teams {
+		switch err := failed[i]; {
+		case err == nil, errors.Is(err, teamboards.ErrNoServer), errors.Is(err, teamboards.ErrOld):
+			answered = true
+		default:
+			logger.Handler.InfoContext(ctx, "the boards of an organization are not known", "organization", t.Name, "error", err)
+			refused = cmp.Or(refused, err)
+		}
+		for _, board := range said[i] {
+			all = append(all, ofTeam{board, t.ID})
+		}
+	}
+	if answered {
+		refused = nil
+	}
+	return all, refused
 }
 
 // OpenTeamBoard returns the workspace that shows a board of the team, and makes one when
@@ -427,21 +463,17 @@ func (h *Handler) OpenTeamBoard(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failWorkspaceNotRead, err)
 		return
 	}
-	id, organization := r.PathValue("board"), h.organization()
+	id := r.PathValue("board")
 	if ws := showing(list, id); ws != nil {
 		httpjson.Write(w, http.StatusOK, h.workspaceDTO(r, *ws))
 		return
 	}
-	if organization == "" || h.team.Boards == nil {
-		fail(w, r, failNoTeam, nil)
-		return
-	}
-	boards, err := h.team.Boards.List(r.Context())
+	boards, err := h.sharedBoards(r.Context())
 	if err != nil {
 		failTeam(w, r, err, failTeamAway)
 		return
 	}
-	i := slices.IndexFunc(boards, func(b teamboard.Board) bool { return b.ID == id })
+	i := slices.IndexFunc(boards, func(b ofTeam) bool { return b.ID == id })
 	if i < 0 {
 		fail(w, r, failTeamBoardNotFound, nil)
 		return
@@ -462,12 +494,10 @@ func (h *Handler) OpenTeamBoard(w http.ResponseWriter, r *http.Request) {
 	for _, repository := range board.Repositories {
 		folders = append(folders, known[repository])
 	}
-	ws, err := h.workspace.Create(board.Name, folders, h.caller(r))
-	if err == nil {
-		ws, err = h.workspace.Update(ws.ID, func(ws *workspace.Workspace) {
-			ws.TeamBoard = &workspace.TeamBoard{Organization: organization, ID: id, Repositories: board.Repositories}
-		})
-	}
+	ws, err := h.workspace.Create(board.Name, folders, h.caller(r), func(ws *workspace.Workspace) error {
+		ws.Organization, ws.TeamBoard = board.organization, &workspace.TeamBoard{ID: id, Repositories: board.Repositories}
+		return nil
+	})
 	if err != nil {
 		failWorkspace(w, r, err, nil, failWorkspaceNotSaved)
 		return

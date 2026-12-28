@@ -34,7 +34,7 @@ func shipsFrom(t *testing.T, s shipchoice.Shipping, folders ...string) (dir stri
 	s.Release = shipchoice.ReleaseNone
 	ws, err := mgr.Create("", folders, nil)
 	if err == nil {
-		_, err = mgr.Update(ws.ID, func(w *workspace.Workspace) { w.Shipping = s })
+		_, err = mgr.Update(ws.ID, func(w *workspace.Workspace) error { w.Shipping = s; return nil })
 	}
 	if err != nil {
 		t.Fatal(err)
@@ -70,7 +70,7 @@ func (b *bench) choose(s shipchoice.Shipping) {
 	mgr := b.cfg.WorkspaceManager
 	all, err := mgr.ListWorkspaces(nil)
 	if err == nil {
-		_, err = mgr.Update(all[0].ID, func(w *workspace.Workspace) { w.Shipping = s })
+		_, err = mgr.Update(all[0].ID, func(w *workspace.Workspace) error { w.Shipping = s; return nil })
 	}
 	if err != nil {
 		b.t.Fatal(err)

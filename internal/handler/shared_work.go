@@ -18,52 +18,14 @@ import (
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
-	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
-
-	teamboards "latere.ai/x/wallfacer/internal/teamboard/client"
 )
-
-// A Team is the organization at a server that this computer has joined.
-type Team struct {
-	// Organization names it, always in the same way. It is empty while this computer
-	// has joined none.
-	Organization func() string
-	// Show sends the organization with this name what it sees of a workspace. It
-	// fails while there is no connection to it.
-	Show func(organization string, work coordinator.SharedWork) error
-	// Connected tells that a new connection has begun, over which nothing is known
-	// yet of what was shown before.
-	Connected <-chan struct{}
-	// Shipping returns how the organization ships, and false when it proposes nothing.
-	Shipping func(ctx context.Context) (shipchoice.Shipping, bool, error)
-	// Boards asks for the boards that the team shares, and News tells that there may be
-	// something new on them.
-	Boards *teamboards.Client
-	News   <-chan struct{}
-}
 
 // landedIsNews is how long others see a task that has landed.
 const landedIsNews = 7 * 24 * time.Hour
 
-// SetTeam has the workspaces that the person wants to show be shown to the
-// organization that this computer has joined, and those that show a board of it follow
-// that, until ctx ends.
-func (h *Handler) SetTeam(ctx context.Context, team Team) {
-	h.team = team
-	h.background.Go("show-work", func() { h.showWork(ctx) })
-	h.background.Go("team-news", func() { h.hearOfTeam(ctx) })
-}
-
-// organization names the one that this computer has joined, and is empty without one.
-func (h *Handler) organization() string {
-	if h.team.Organization == nil {
-		return ""
-	}
-	return h.team.Organization()
-}
-
-func (h *Handler) showWork(ctx context.Context) {
+// showWork shows an organization the workspaces that its members see, until ctx ends.
+func (h *Handler) showWork(ctx context.Context, team *Team) {
 	id, changes := h.boards.changed.SubscribeWake()
 	defer h.boards.changed.UnsubscribeWake(id)
 	// Some of what is shown changes without a change of a task, such as the end of a
@@ -76,7 +38,7 @@ func (h *Handler) showWork(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-h.team.Connected:
+		case <-team.Connected:
 			shown = shownWork{}
 		case <-changes:
 		case <-tick.C:
@@ -84,7 +46,7 @@ func (h *Handler) showWork(ctx context.Context) {
 		if shown == nil {
 			continue
 		}
-		if err := h.show(ctx, shown, origins); err != nil {
+		if err := h.show(ctx, team, shown, origins); err != nil {
 			logger.Handler.Debug("what others see of the work here is not up to date before the next connection", "error", err)
 			shown = nil
 		}
@@ -100,22 +62,18 @@ func (h *Handler) showWork(ctx context.Context) {
 type shownWork map[string]string
 
 // show sends what is different from what was shown.
-func (h *Handler) show(ctx context.Context, shown shownWork, origins *coordinator.Origins) error {
-	organization := h.organization()
-	if organization == "" {
-		return nil
-	}
+func (h *Handler) show(ctx context.Context, team *Team, shown shownWork, origins *coordinator.Origins) error {
 	list, err := h.workspace.ListWorkspaces(nil)
 	if err != nil {
 		return fmt.Errorf("list the workspaces: %w", err)
 	}
 	gone := maps.Clone(shown)
 	for _, ws := range list {
-		if ws.Dormant || ws.ShownTo != organization {
+		if ws.Dormant || !ws.Shown || ws.Organization != team.ID {
 			continue
 		}
 		var work coordinator.SharedWork
-		err := h.AtWorkspace(ws.ID, func(b *Board) error { work = b.sharedWork(ctx, time.Now(), origins); return nil })
+		err := h.AtWorkspace(ws.ID, func(b *Board) error { work = b.sharedWork(ctx, team, time.Now(), origins); return nil })
 		if err == nil && !work.Shown {
 			continue // it was taken back or deleted since the list was read
 		}
@@ -136,13 +94,13 @@ func (h *Handler) show(ctx context.Context, shown shownWork, origins *coordinato
 		if shown[ws.ID] == string(text) {
 			continue
 		}
-		if err := h.team.Show(organization, work); err != nil {
+		if err := team.Show(work); err != nil {
 			return err
 		}
 		shown[ws.ID] = string(text)
 	}
 	for id := range gone {
-		if err := h.team.Show(organization, coordinator.SharedWork{Type: coordinator.FrameWork, Workspace: id}); err != nil {
+		if err := team.Show(coordinator.SharedWork{Type: coordinator.FrameWork, Workspace: id}); err != nil {
 			return err
 		}
 		delete(shown, id)
@@ -152,13 +110,19 @@ func (h *Handler) show(ctx context.Context, shown shownWork, origins *coordinato
 
 // isShown reports whether others see the workspace.
 func (b *Board) isShown() bool {
-	to := b.record().ShownTo
-	return to != "" && to == b.organization()
+	ws := b.record()
+	return ws.Shown && b.joined(ws.Organization) != nil
 }
 
-// sharedWork is what others see of the workspace. Nothing of a task goes along that is
+// isShownTo reports whether the members of an organization see the workspace.
+func (b *Board) isShownTo(organization string) bool {
+	ws := b.record()
+	return ws.Shown && ws.Organization == organization
+}
+
+// sharedWork is what a team sees of the workspace. Nothing of a task goes along that is
 // not named in [coordinator.SharedTask]. Shown is false when others do not see it any more.
-func (b *Board) sharedWork(ctx context.Context, now time.Time, origins *coordinator.Origins) coordinator.SharedWork {
+func (b *Board) sharedWork(ctx context.Context, team *Team, now time.Time, origins *coordinator.Origins) coordinator.SharedWork {
 	work := coordinator.SharedWork{Type: coordinator.FrameWork, Workspace: b.id, Name: b.record().Label()}
 	tasks := b.store.TasksForPrincipal(ctx, nil, true)
 	// Asked after the tasks, so that none is among them that works in a folder which came
@@ -180,7 +144,7 @@ func (b *Board) sharedWork(ctx context.Context, now time.Time, origins *coordina
 		return cmp.Or(rankForOthers(a)-rankForOthers(b), b.Since.Compare(a.Since), cmp.Compare(a.ID, b.ID))
 	})
 	// Asked last, so that no task is in it that was made after the workspace was taken back.
-	work.Shown = b.isShown()
+	work.Shown = b.isShownTo(team.ID)
 	return work.Cleaned()
 }
 

@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -23,6 +24,7 @@ import (
 	"latere.ai/x/wallfacer/internal/boardkey"
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/handler"
+	joining "latere.ai/x/wallfacer/internal/joining/client"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -31,11 +33,9 @@ import (
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/teamboard"
+	teamboards "latere.ai/x/wallfacer/internal/teamboard/client"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/workspace"
-
-	joining "latere.ai/x/wallfacer/internal/joining/client"
-	teamboards "latere.ai/x/wallfacer/internal/teamboard/client"
 )
 
 const (
@@ -59,8 +59,9 @@ type mate struct {
 	folder string
 	at     *teamboards.Client
 	news   chan struct{}
-	joined bool
-	asks   func() // is called before the server is asked something, if it is set
+	of     memberOf
+	proven atomic.Pointer[time.Time] // when the server has seen the keys last
+	asks   func()                    // is called before the server is asked something, if it is set
 }
 
 func newOffice(t *testing.T) *office {
@@ -75,30 +76,31 @@ func newOffice(t *testing.T) *office {
 
 func (o *office) mate(t *testing.T, of servertest.Member) *mate {
 	t.Helper()
-	m := &mate{Member: of, t: t, folder: o.clone(t), news: make(chan struct{}, 1), joined: true}
+	m := &mate{Member: of, t: t, folder: o.clone(t), news: make(chan struct{}, 1)}
 	m.api = newManagedAPI(t, m.folder)
 	c := of.Computer()
-	m.at = teamboards.New(func() (joining.Server, string, bool) {
+	at := func() (joining.Server, string, bool) {
 		if m.asks != nil {
 			m.asks()
 		}
-		return joining.Server(o.URL), c.Token, m.joined
-	})
+		return joining.Server(o.URL), c.Token, true
+	}
+	m.at = teamboards.New(at)
+	m.proven.Store(new(time.Time))
 	ctx, leave := context.WithCancel(t.Context())
 	t.Cleanup(leave)
-	m.h.SetTeam(ctx, handler.Team{
-		Boards: m.at, News: m.news,
-		Organization: func() string {
-			if !m.joined {
-				return ""
-			}
-			return "acme"
-		},
-		Show: func(string, coordinator.SharedWork) error { return errors.New("no connection") },
+	team := &handler.Team{
+		ID: "acme", Name: "Acme", Server: at, News: m.news,
+		Proven:         func() time.Time { return *m.proven.Load() },
+		SharesComments: func() bool { return false },
+		Show:           func(coordinator.SharedWork) error { return errors.New("no connection") },
 		Shipping: func(context.Context) (shipchoice.Shipping, bool, error) {
 			return shipchoice.Shipping{Land: shipchoice.LandPull, Release: shipchoice.ReleaseNone}, true, nil
 		},
-	})
+	}
+	m.h.SetTeams(&m.of)
+	m.becomes(t, &m.of, team)
+	m.h.FollowTeam(ctx, team)
 	return m
 }
 
@@ -136,6 +138,7 @@ func (m *mate) proves() {
 	must(m.t, err)
 	_, err = m.at.Show(m.t.Context(), teamboard.Found{Keys: map[string]map[string]string{teamRepo: found.Boards}})
 	must(m.t, err)
+	m.proven.Store(new(time.Now()))
 	m.news <- struct{}{}
 }
 
@@ -299,10 +302,10 @@ func TestTeamBoard_ShareIsRefused(t *testing.T) {
 	wantReply(t, ada.do(http.MethodDelete, "/team", ""), http.StatusNotFound, `team_board_not_shown`)
 	ada.owns(uuid.NewString(), `{"do":"take"}`, http.StatusNotFound, `team_board_not_shown`)
 
-	ada.joined = false
+	ada.becomes(t, &ada.of)
 	wantReply(t, ada.do(http.MethodPost, "/team", `{}`), http.StatusConflict, `server_not_joined`)
 	wantReply(t, ada.do(http.MethodGet, "/api/team/boards", ""), http.StatusOK, `{"boards":[]}`)
-	wantReply(t, ada.do(http.MethodPost, "/api/team/boards/"+uuid.NewString()+"/open", ""), http.StatusConflict, `server_not_joined`)
+	wantReply(t, ada.do(http.MethodPost, "/api/team/boards/"+uuid.NewString()+"/open", ""), http.StatusNotFound, `team_board_not_found`)
 }
 
 // A computer can be updated before the server.
@@ -389,14 +392,14 @@ func TestTeamBoard_Take(t *testing.T) {
 	}
 	wantReply(t, bob.do(http.MethodGet, "/team/tasks/"+k.ID, ""), http.StatusOK, `"add a parser"`)
 	wantReply(t, bob.do(http.MethodGet, "/team/tasks/nothing", ""), http.StatusNotFound, `team_task_not_found`)
-	_, err := bob.m.Update(bob.ws, func(ws *workspace.Workspace) { ws.CreatedBy, ws.OrgID = "bob", "acme" })
+	_, err := bob.m.Update(bob.ws, func(ws *workspace.Workspace) error { ws.CreatedBy, ws.OrgID = "bob", "acme"; return nil })
 	must(t, err)
 	bob.owns(k.ID, `{"do":"take"}`, http.StatusOK, k.ID)
 	task := bob.has("add a parser", anyTask) // without waiting for the next look
 	if task.CreatedBy != "bob" || task.OrgID != "acme" {
 		t.Errorf("the task is of %q in %q, and not of whom the workspace is", task.CreatedBy, task.OrgID)
 	}
-	_, err = bob.m.Update(bob.ws, func(ws *workspace.Workspace) { ws.CreatedBy, ws.OrgID = "", "" })
+	_, err = bob.m.Update(bob.ws, func(ws *workspace.Workspace) error { ws.CreatedBy, ws.OrgID = "", ""; return nil })
 	must(t, err)
 	if task.ID.String() != k.ID || task.Status != store.TaskStatusBacklog {
 		t.Errorf("the task here is %+v", task)

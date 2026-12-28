@@ -88,7 +88,7 @@ func TestInitServer_AutoPushBecomesAChoice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.Update(chosen.ID, func(w *workspace.Workspace) { w.Shipping = here }); err != nil {
+	if _, err := m.Update(chosen.ID, func(w *workspace.Workspace) error { w.Shipping = here; return nil }); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := m.Create("", folders[1:], nil); err != nil {

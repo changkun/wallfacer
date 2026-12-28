@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -33,10 +32,8 @@ type boards struct {
 	// changed is told of every change of a task on any board, and of the settings of a
 	// workspace.
 	changed *pubsub.Hub[struct{}]
-	// news tells that a server may have something new on the boards of the team. proven is
-	// when it has seen last which of them the person can see, or nil.
-	news   *pubsub.Hub[struct{}]
-	proven atomic.Pointer[time.Time]
+	// news tells that a server may have something new on the boards of a team.
+	news *pubsub.Hub[struct{}]
 }
 
 // boardSlot is the place of one board. While it opens or closes, those who want

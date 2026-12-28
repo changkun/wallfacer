@@ -36,7 +36,7 @@ const (
 // a folder is not enough: anybody can write one there. The workspaces that are not open count
 // as well, because the person can look at the server without having one open here.
 type readable struct {
-	workspaces func(*workspace.Principal) ([]workspace.Workspace, error)
+	workspaces func() ([]workspace.Workspace, error)
 	// ask asks the host of the repository in a folder for the keys in it. It is boardkey.Find.
 	ask func(ctx context.Context, folder string) (boardkey.Keys, error)
 
@@ -128,7 +128,7 @@ func (r *readable) look(ctx context.Context, again bool) {
 // folders returns the folders of the workspaces by the repository that they are checked out
 // from. A folder that has no address at a host is left out.
 func (r *readable) folders() (map[string][]string, error) {
-	list, err := r.workspaces(nil)
+	list, err := r.workspaces()
 	if err != nil {
 		return nil, err
 	}

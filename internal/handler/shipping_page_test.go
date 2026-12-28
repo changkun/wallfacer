@@ -86,7 +86,7 @@ func (f *shippingFixture) connect(login string) {
 
 func (f *shippingFixture) choose(t *testing.T, choice shipchoice.Shipping) {
 	t.Helper()
-	_, err := f.m.Update(f.ws, func(ws *workspace.Workspace) { ws.Shipping = choice })
+	_, err := f.m.Update(f.ws, func(ws *workspace.Workspace) error { ws.Shipping = choice; return nil })
 	must(t, err)
 }
 

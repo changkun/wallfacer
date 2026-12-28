@@ -12,11 +12,10 @@ import (
 
 	"latere.ai/x/wallfacer/internal/boardkey"
 	"latere.ai/x/wallfacer/internal/coordinator"
+	joining "latere.ai/x/wallfacer/internal/joining/client"
 	"latere.ai/x/wallfacer/internal/server/servertest"
 	"latere.ai/x/wallfacer/internal/teamboard"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
-
-	joining "latere.ai/x/wallfacer/internal/joining/client"
 )
 
 // inTeam starts a wallfacer that a member of a team has joined it with, whose one
@@ -56,10 +55,8 @@ func TestKeysOfABoard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gate := &coordinationGate{servers: commentServers{joined: &joinedServer{kept: hers.kept()}}}
-	gate.optedIn.Store(true)
 	reads := &readable{workspaces: hers.workspaces, ask: boardkey.Find}
-	shower := keyShower{boards: gate.boards(), reads: reads}
+	shower := keyShower{boards: hers.boards(), reads: reads}
 	if err := shower.renew(t.Context(), teamboard.Board{ID: id, Repositories: []string{"example.com/acme/other"}}); err == nil {
 		t.Error("a board gets new keys without one of its repositories")
 	}
@@ -69,9 +66,5 @@ func TestKeysOfABoard(t *testing.T) {
 	after, err := boardkey.Find(t.Context(), folder)
 	if err != nil || after.Boards[id] == before.Boards[id] || after.Boards[id] == "" {
 		t.Errorf("the key was %s and is %s, %v", before.Boards[id], after.Boards[id], err)
-	}
-	gate.optedIn.Store(false)
-	if _, err := gate.boards().Look(t.Context(), id, 0); err == nil {
-		t.Error("the person has switched the server off, and it is asked")
 	}
 }

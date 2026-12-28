@@ -402,8 +402,8 @@ func (b *Board) StreamComments(w http.ResponseWriter, r *http.Request) {
 	}
 	changed, stop := b.store.WatchComments()
 	defer stop()
-	ofTeam, stopTeam := b.commentRelay.Watch()
-	defer stopTeam()
+	id, ofTeam := b.teamSaid.SubscribeWake()
+	defer b.teamSaid.UnsubscribeWake(id)
 	stream.Flush()
 	keepalive := time.NewTicker(constants.SSEKeepaliveInterval)
 	defer keepalive.Stop()

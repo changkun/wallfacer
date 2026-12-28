@@ -59,16 +59,24 @@ func newCommentServer(t *testing.T) *commentServer {
 	return s
 }
 
-// member is a computer that has joined the server of a team.
-type member struct {
-	noHost
-	id         string
-	unreadable bool
+// theTeam is that of a computer whose workspaces all belong to one organization.
+type theTeam struct{ *Team }
+
+func (t theTeam) Of(string) *Team { return t.Team }
+func (t theTeam) Joined() []*Team { return []*Team{t.Team} }
+
+// joinsAs has a computer share comments with a team as one of its members.
+func joinsAs(h *Handler, id string) *Team {
+	t := &Team{
+		Member: id, Comments: h.NewCommentRelay(),
+		SharesComments: func() bool { return true }, CannotRead: func(string) bool { return false },
+	}
+	h.SetTeams(theTeam{t})
+	return t
 }
 
-func (member) SharesComments() bool     { return true }
-func (m member) Member() string         { return m.id }
-func (m member) CannotRead(string) bool { return m.unreadable }
+// relay is what has the comments of the team at a computer.
+func (c *waitingChats) relay() *CommentRelay { return c.h.team().Comments }
 
 // computer connects the computer of a member, with their copy of a spec. It stays connected
 // until the test ends, also when wallfacer starts again there.
@@ -87,16 +95,16 @@ func (s *commentServer) computer(id, spec string) *waitingChats {
 
 func (s *commentServer) connects(id string) func(*Handler) {
 	return func(h *Handler) {
-		h.SetHost(member{id: id})
+		relay := joinsAs(h, id).Comments
 		conn := client.NewConnector(client.Config{
 			Access:    func() (client.Access, bool) { return client.Access{URL: s.url, Token: id, Login: id}, true },
 			OptedIn:   func() bool { return true },
-			OnInbound: h.CommentRelay().HandleInbound,
+			OnInbound: relay.HandleInbound,
 			Manifest: func() coordinator.Manifest {
 				return coordinator.NewManifest("computer-of-"+id, "dev", []coordinator.WorkspaceRef{{Remote: commentRepo, Readable: true}}, []string{"comments"})
 			},
 		})
-		h.CommentRelay().SetSendUp(func(ev speccomment.Event) error { return conn.Send(ev) })
+		relay.SetSendUp(func(ev speccomment.Event) error { return conn.Send(ev) })
 		ctx, stop := context.WithCancel(s.Context())
 		var runs sync.WaitGroup
 		runs.Go(func() { conn.Run(ctx) })
@@ -204,7 +212,7 @@ func TestTeamComments_AnswerWithoutAConnection(t *testing.T) {
 	made := kim.threads(kim.h.BeginComment, http.MethodPost, small(7))[0]
 	kim.threads(kim.h.SendComments, http.MethodPost, map[string]any{"threads": []string{made.ID}})
 	asked := kim.answers(1, "How small?")
-	kim.h.CommentRelay().SetSendUp(nil)
+	kim.relay().SetSendUp(nil)
 	asked.say("--- comment 1\nTen entries.")
 	kim.free()
 	if got := kim.now(made.ID); got.State != comments.Answered || got.Said[1].Text != "Ten entries." {
@@ -255,11 +263,16 @@ func TestTeamComments_WithoutTheTeam(t *testing.T) {
 
 	bob := s.computer("bob", kims)
 	bob.becomes(kim.threads(kim.h.ListComments, http.MethodGet, nil)[0].ID, in(comments.Open))
-	for name, host := range map[string]Host{"cannot read it": member{id: "bob", unreadable: true}, "not signed in": signedOut{}} {
+	for _, name := range []string{"cannot read it", "not signed in"} {
 		c := newWaitingChatsOf(t, func(h *Handler) {
-			h.SetHost(host)
-			for _, there := range bob.h.CommentRelay().ThreadsForRepo(commentRepo) {
-				h.CommentRelay().HandleInbound(frame(speccomment.Event{Op: speccomment.OpCreate, Repo: commentRepo, Thread: &there}))
+			team := joinsAs(h, "")
+			if name == "cannot read it" {
+				team.Member, team.CannotRead = "bob", func(string) bool { return true }
+			} else {
+				h.SetHost(signedOut{})
+			}
+			for _, there := range bob.relay().ThreadsForRepo(commentRepo) {
+				team.Comments.HandleInbound(frame(speccomment.Event{Op: speccomment.OpCreate, Repo: commentRepo, Thread: &there}))
 			}
 		})
 		c.folder = bob.folder
@@ -275,7 +288,7 @@ func TestTeamComments_WithoutTheTeam(t *testing.T) {
 }
 
 // signedOut is a server with a sign-in, whose browser is signed out.
-type signedOut struct{ member }
+type signedOut struct{ noHost }
 
 func (signedOut) SignIn() SignIn { return SignIn{Offered: true} }
 
@@ -294,7 +307,7 @@ func TestTeamComments_OfEarlierVersions(t *testing.T) {
 	filed.Status = speccomment.StatusOutdated
 	settled := of("3", "specs/cache.md", "Keep it small.")
 	settled.Status, settled.Resolved = speccomment.StatusResolved, true
-	c.h.CommentRelay().HandleInbound(frame(speccomment.Event{Op: speccomment.OpSync, Repo: commentRepo, Threads: []speccomment.Thread{
+	c.relay().HandleInbound(frame(speccomment.Event{Op: speccomment.OpSync, Repo: commentRepo, Threads: []speccomment.Thread{
 		of("1", "cache.md", "# Cache"), of("2", "specs/gone.md", "It was here."), settled, filed,
 	}}))
 	threads := c.threads(c.h.ListComments, http.MethodGet, nil)
@@ -344,9 +357,9 @@ func TestTeamComments_Refused(t *testing.T) {
 	for _, text := range []string{"", "Rewritten"} {
 		wantResponse(t, change(c.h.ChangeComment, `{"comment":"`+made.Said[0].ID+`","text":"`+text+`"}`), http.StatusConflict, "comment_shared")
 	}
-	c.h.CommentRelay().SetSendUp(func(speccomment.Event) error { return errors.New("socket closed") })
+	c.relay().SetSendUp(func(speccomment.Event) error { return errors.New("socket closed") })
 	wantResponse(t, change(c.h.AnswerComment, `{"text":"More."}`), http.StatusBadGateway, "comment_not_sent")
-	c.h.CommentRelay().SetSendUp(nil)
+	c.relay().SetSendUp(nil)
 	wantResponse(t, change(c.h.ChangeComment, `{"resolved":true}`), http.StatusServiceUnavailable, "comments_unavailable")
 	body := `{"path":"specs/cache.md","from":7,"to":7,"lines":"Keep it small.","text":"Again?"}`
 	wantResponse(t, callRoute(t, c.h.BeginComment, http.MethodPost, "/comments", body), http.StatusServiceUnavailable, "comments_unavailable")

@@ -78,9 +78,12 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"OpenFolder":       {board: OpenFolder},
 		"HandleTerminalWS": {board: HandleTerminalWS},
 
-		// The connection to a server over which people share comments.
-		"GetCoordinationStatus": {serve: e.GetCoordinationStatus},
-		"SetCoordinationOptIn":  {serve: e.SetCoordinationOptIn},
+		// The organizations that this computer has joined.
+		"ListOrganizations":   {serve: e.ListOrganizations},
+		"JoinOrganization":    {serve: e.JoinOrganization},
+		"StopJoining":         {serve: e.StopJoining},
+		"LeaveOrganization":   {serve: e.LeaveOrganization},
+		"SwitchOrganizations": {serve: e.SwitchOrganizations},
 
 		// The boards that a team shares, at the server that this computer has joined.
 		"ListTeamBoards":      {serve: e.core.ListTeamBoards},

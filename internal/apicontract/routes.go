@@ -366,16 +366,31 @@ var Routes = []Route{
 		Tags:        []string{"comments"},
 	},
 
-	// --- Spec comments (coordination plane) ---
+	// --- The organizations of this computer ---
 	{
-		Method: http.MethodGet, Pattern: "/api/coordination/status", Name: "GetCoordinationStatus",
-		Description: "Report what stands between this server and shared comments: state is no-server when this computer has joined none and WALLFACER_COORDINATION_URL is not set, signed-out, opted-out, connecting, unauthorized or connected.",
-		Tags:        []string{"comments"},
+		Method: http.MethodGet, Pattern: "/api/organizations", Name: "ListOrganizations",
+		Description: "The organizations that this computer has joined, how each is connected, and how far it is in joining another one.",
+		Tags:        []string{"team"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/coordination/opt-in", Name: "SetCoordinationOptIn",
-		Description: "Flip the coordination opt-in (the data-boundary gate). Body {enabled}.",
-		Tags:        []string{"comments"},
+		Method: http.MethodPost, Pattern: "/api/organizations", Name: "JoinOrganization",
+		Description: "Ask a server for a code, with its address and a name for this computer. It joins once a person has confirmed the code on the page of the answer.",
+		Tags:        []string{"team"},
+	},
+	{
+		Method: http.MethodPut, Pattern: "/api/organizations", Name: "SwitchOrganizations",
+		Description: "Say whether this computer may connect to the servers of its organizations, and to one for comments.",
+		Tags:        []string{"team"},
+	},
+	{
+		Method: http.MethodDelete, Pattern: "/api/organizations/joining", Name: "StopJoining",
+		Description: "Give up joining an organization, or forget why it has failed.",
+		Tags:        []string{"team"},
+	},
+	{
+		Method: http.MethodDelete, Pattern: "/api/organizations/{organization}", Name: "LeaveOrganization",
+		Description: "Have this computer leave an organization. Its workspaces stay here.",
+		Tags:        []string{"team"},
 	},
 
 	// --- Artifacts ---

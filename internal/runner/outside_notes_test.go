@@ -46,7 +46,7 @@ func TestEdge_AnAgentIsToldOfTheNotes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := mgr.Update(all[0].ID, func(w *workspace.Workspace) { w.NotesHidden = true }); err != nil {
+	if _, err := mgr.Update(all[0].ID, func(w *workspace.Workspace) error { w.NotesHidden = true; return nil }); err != nil {
 		t.Fatal(err)
 	}
 	if got := turn(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{NoteID: note.ID})); strings.Contains(got, notes.IndexFile) || strings.Contains(got, note.ID) {

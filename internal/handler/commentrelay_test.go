@@ -10,6 +10,8 @@ import (
 	"testing"
 	"testing/synctest"
 
+	"latere.ai/x/pkg/pubsub"
+
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/speccomment"
@@ -23,7 +25,7 @@ func frame(ev speccomment.Event) []byte {
 
 func TestCommentRelaySyncAndUpsert(t *testing.T) {
 	t.Parallel()
-	r := NewCommentRelay()
+	r := newCommentRelay(pubsub.NewHub[struct{}]())
 	const repo = "github.com/acme/widgets"
 
 	// A sync frame seeds the repo's thread set.
@@ -58,7 +60,7 @@ func TestCommentRelaySyncAndUpsert(t *testing.T) {
 
 func TestCommentRelaySubmitForwards(t *testing.T) {
 	t.Parallel()
-	r := NewCommentRelay()
+	r := newCommentRelay(pubsub.NewHub[struct{}]())
 
 	// Without a send-up wired, Submit reports the coordinator unavailable.
 	if err := r.Submit(speccomment.Event{Op: speccomment.OpCreate, Repo: "r"}); !errors.Is(err, ErrCoordinatorUnavailable) {
@@ -77,7 +79,7 @@ func TestCommentRelaySubmitForwards(t *testing.T) {
 
 func TestCommentRelay_Watch(t *testing.T) {
 	t.Parallel()
-	r := NewCommentRelay()
+	r := newCommentRelay(pubsub.NewHub[struct{}]())
 	changed, stop := r.Watch()
 	defer stop()
 	for _, unusable := range []string{"{", `{"type":"presence"}`, `{"type":"spec-comment","threads":7}`} {
@@ -102,7 +104,7 @@ func TestCommentRelay_Watch(t *testing.T) {
 // A server that takes a comment and does not say so is not waited for forever.
 func TestCommentRelay_NotConfirmed(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		r := NewCommentRelay()
+		r := newCommentRelay(pubsub.NewHub[struct{}]())
 		sent := 0
 		r.SetSendUp(func(speccomment.Event) error { sent++; return nil })
 		never := func(speccomment.Thread) bool { return false }

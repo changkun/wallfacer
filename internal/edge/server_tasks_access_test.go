@@ -121,7 +121,7 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 	withoutTasks := []string{
 		"GetFiles", "GetConfig", "ListWorkspaces", "GetWorkspace",
 		"ListAgents", "GetAgent", "ListFlows", "GetFlow", "ListDefinitionProblems",
-		"GetSpecTree", "SpecTreeStream", "StaleCandidates", "StreamComments", "GetCoordinationStatus",
+		"GetSpecTree", "SpecTreeStream", "StaleCandidates", "StreamComments", "ListOrganizations",
 		"ListProjects", "ListNotes", "GetNote", "GetNoteTranscript", "PlayNoteSound", "ListArtifacts", "ServeArtifact", "ListDocs", "GetDoc", "SearchDocs", "ServeDocAsset",
 		"HandleTerminalWS", "GetAgentSessionStatus", "GetAgentCommands", "GetChatStarts",
 		"FindPrograms", "GetIssueText", "GetShippingProposals", "GetRuleHolders", "ReleaseRuns", "ShippingChecks", "ShippingCheckLog", "ShippingReviews", "PullToReview", "PullReading",

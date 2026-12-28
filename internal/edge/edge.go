@@ -23,8 +23,9 @@ import (
 type Edge struct {
 	core    *handler.Handler
 	account accountRoutes
-	sharing *coordinationGate
 	agenda  agenda
+	// organizations are those that this computer has joined.
+	organizations *organizations
 
 	// calendars are set by Start. Their routes are about nothing without it.
 	calendars connectedCalendars
@@ -38,10 +39,10 @@ type Edge struct {
 	startedIn string
 }
 
-// New puts the edge around the core. It has no sign-in and no server to share
-// comments over, and nothing follows what the person planned; Start adds these.
+// New puts the edge around the core. It has no sign-in and no organization, and nothing
+// follows what the person planned; Start adds these.
 func New(core *handler.Handler, book *calendar.Book) *Edge {
-	e := &Edge{core: core, sharing: &coordinationGate{}, awake: new(awake.Keeper), agenda: agenda{core: core, book: book, crier: notice.NewCrier(notice.System)}}
+	e := &Edge{core: core, organizations: new(organizations), awake: new(awake.Keeper), agenda: agenda{core: core, book: book, crier: notice.NewCrier(notice.System)}}
 	core.SetHost(e)
 	return e
 }
@@ -81,22 +82,6 @@ func repositoryAt(folder string) string {
 	}
 	return root
 }
-
-// SharesComments reports whether what people say about specs goes to the server of their team.
-func (e *Edge) SharesComments() bool {
-	t := e.sharing
-	// With a connection somebody is signed in, and to ask that can cost a request.
-	return t.HasServer() && t.OptedIn() && (t.Connected() || t.SignedIn())
-}
-
-// Member is the ID of the person at the server that this computer has joined, or empty.
-func (e *Edge) Member() string {
-	joined, _ := e.sharing.Joined()
-	return joined.PersonID
-}
-
-// CannotRead reports whether the host of a repository did not let the person read it.
-func (e *Edge) CannotRead(repo string) bool { return e.sharing.reads.refused(repo) }
 
 // Awake reports whether the computer is kept from going to sleep by itself.
 func (e *Edge) Awake() bool { return e.awake.Awake() }

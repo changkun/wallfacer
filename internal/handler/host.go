@@ -18,15 +18,6 @@ type Host interface {
 	FolderWindow(r *http.Request) bool
 	// StartedIn is the repository in which the person started wallfacer, or empty.
 	StartedIn() string
-	// SharesComments reports whether what people say about specs goes to the server of their
-	// team: there is one, they are signed in there, and they have not turned it off.
-	SharesComments() bool
-	// Member is the ID of the person at the server that this computer has joined, or empty.
-	Member() string
-	// CannotRead reports whether the host of a repository did not let the person read it.
-	// Nothing that others say about it comes here then. The repository is named as by
-	// coordinator.RepoKey.
-	CannotRead(repo string) bool
 	// Awake reports whether the computer is kept from going to sleep by itself.
 	Awake() bool
 	// KeepAwake begins to do so, or stops to.
@@ -53,9 +44,6 @@ type noHost struct{}
 func (noHost) SignIn() SignIn                  { return SignIn{} }
 func (noHost) FolderWindow(*http.Request) bool { return false }
 func (noHost) StartedIn() string               { return "" }
-func (noHost) SharesComments() bool            { return false }
-func (noHost) Member() string                  { return "" }
-func (noHost) CannotRead(string) bool          { return false }
 func (noHost) Awake() bool                     { return false }
 func (noHost) KeepAwake(on bool) error {
 	if on {

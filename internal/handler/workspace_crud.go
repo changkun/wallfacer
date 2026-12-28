@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -27,8 +28,6 @@ import (
 var (
 	failWorkspaceLimit = newFailure(http.StatusUnprocessableEntity, "workspace_limit_out_of_range",
 		"A limit has to be a whole number, 0 or more. Leave it empty to use the limit of the settings.")
-	failNoTeam = newFailure(http.StatusConflict, "server_not_joined",
-		"This computer has not joined the server of a team. Connect it in the settings first.")
 	failWorkspaceNotFound = newFailure(http.StatusNotFound, "workspace_not_found",
 		"This workspace does not exist or was deleted.")
 	failWorkspaceNoFolder = newFailure(http.StatusBadRequest, "workspace_without_folder",
@@ -81,6 +80,12 @@ func failWorkspace(w http.ResponseWriter, r *http.Request, err error, had []stri
 		return
 	}
 	switch {
+	case errors.Is(err, errWhose):
+		fail(w, r, failOrganizationNeeded, nil)
+	case errors.Is(err, errNotJoined):
+		fail(w, r, failOrganizationUnknown, nil)
+	case errors.Is(err, errFixed):
+		fail(w, r, failOrganizationFixed, nil)
 	case errors.Is(err, look.ErrPath):
 		fail(w, r, failLookPath, err)
 	case errors.Is(err, workspace.ErrNotFound):
@@ -159,7 +164,10 @@ type workspaceDTO struct {
 	Programs []preview.Program `json:"programs"`
 	// NotesHidden is whether the agents are not told of the notes.
 	NotesHidden bool `json:"notes_hidden"`
-	// Shown is whether the organization that this computer has joined sees the tasks.
+	// Organization is the ID of the one that it belongs to, as in the list of those that this
+	// computer has joined, and empty for one that is the person's alone.
+	Organization string `json:"organization"`
+	// Shown is whether the members of the organization see the tasks.
 	Shown bool `json:"shown"`
 	// TeamBoard is the ID of the board of a team that it shows, or empty.
 	TeamBoard string `json:"team_board"`
@@ -170,9 +178,12 @@ func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspac
 	for folder := range ws.ShippingOf {
 		of[folder] = ws.ShippingFor(folder)
 	}
-	board := ""
+	board, organization := "", ""
 	if ws.TeamBoard != nil {
 		board = ws.TeamBoard.ID
+	}
+	if t := h.joined(ws.Organization); t != nil {
+		organization = t.ID
 	}
 	return workspaceDTO{
 		ID:              ws.ID,
@@ -192,7 +203,8 @@ func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspac
 		LookAt:          append(look.Paths{}, ws.LookAt...),
 		LinearTeams:     append([]string{}, ws.LinearTeams...),
 		NotesHidden:     ws.NotesHidden,
-		Shown:           ws.ShownTo != "" && ws.ShownTo == h.organization(),
+		Organization:    organization,
+		Shown:           ws.Shown && organization != "",
 		TeamBoard:       board,
 	}
 }
@@ -250,13 +262,14 @@ func (h *Handler) ListWorkspaces(w http.ResponseWriter, r *http.Request) {
 // open it, see OpenWorkspace.
 func (h *Handler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
-		Name    string   `json:"name"`
-		Folders []string `json:"folders"`
+		Name         string   `json:"name"`
+		Folders      []string `json:"folders"`
+		Organization *string  `json:"organization"` // empty for the person alone
 	}](w, r)
 	if !ok {
 		return
 	}
-	ws, err := h.workspace.Create(req.Name, req.Folders, h.caller(r))
+	ws, err := h.workspace.Create(req.Name, req.Folders, h.caller(r), h.asNew(req.Organization))
 	if err != nil {
 		failWorkspace(w, r, err, nil, failWorkspaceNotSaved)
 		return
@@ -289,7 +302,9 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		LinearTeams []string                       `json:"linear_teams"` // all of them
 		Programs    []preview.Program              `json:"programs"`     // all of them
 		NotesHidden *bool                          `json:"notes_hidden"`
-		Shown       *bool                          `json:"shown"`
+		// Organization is empty for the person alone.
+		Organization *string `json:"organization"`
+		Shown        *bool   `json:"shown"`
 	}](w, r)
 	if !ok {
 		return
@@ -308,8 +323,7 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		}
 		limits[field] = limit
 	}
-	organization := h.organization()
-	if value(req.Shown) && organization == "" {
+	if value(req.Shown) && h.joined(cmp.Or(value(req.Organization), before.Organization)) == nil {
 		fail(w, r, failNoTeam, nil)
 		return
 	}
@@ -317,7 +331,7 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failTeamFolders, nil)
 		return
 	}
-	ws, err := h.workspace.Update(id, func(ws *workspace.Workspace) {
+	ws, err := h.workspace.Update(id, func(ws *workspace.Workspace) error {
 		if req.Name != nil {
 			ws.Name = *req.Name
 		}
@@ -354,18 +368,28 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		if req.NotesHidden != nil {
 			ws.NotesHidden = *req.NotesHidden
 		}
-		if req.Shown != nil {
-			ws.ShownTo = ""
-			if *req.Shown && ws.TeamBoard == nil {
-				ws.ShownTo = organization
+		if req.Organization != nil {
+			had := ws.Organization
+			if err := h.give(ws, *req.Organization); err != nil {
+				return err
+			}
+			if ws.TeamBoard != nil && ws.Organization != had {
+				return errFixed
 			}
 		}
+		if req.Shown != nil {
+			ws.Shown = *req.Shown && ws.TeamBoard == nil
+		}
+		return nil
 	})
 	if err != nil {
 		failWorkspace(w, r, err, before.Folders, failWorkspaceNotSaved)
 		return
 	}
 	h.boards.changed.Publish(struct{}{})
+	if ws.Organization != before.Organization {
+		h.TeamsChanged()
+	}
 	httpjson.Write(w, http.StatusOK, h.workspaceDTO(r, ws))
 }
 
@@ -403,12 +427,13 @@ func (h *Handler) OpenWorkspace(w http.ResponseWriter, r *http.Request) {
 // and makes one when there is none. The answer is that of OpenWorkspace.
 func (h *Handler) OpenFolderAsWorkspace(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
-		Path string `json:"path"` // may start with "~"
+		Path         string  `json:"path"`         // may start with "~"
+		Organization *string `json:"organization"` // of a workspace that is made; empty for the person alone
 	}](w, r)
 	if !ok {
 		return
 	}
-	ws, err := h.workspace.ForFolder(req.Path, h.caller(r))
+	ws, err := h.workspace.ForFolder(req.Path, h.caller(r), h.asNew(req.Organization))
 	if err != nil {
 		failWorkspace(w, r, err, nil, failWorkspaceNotOpened)
 		return

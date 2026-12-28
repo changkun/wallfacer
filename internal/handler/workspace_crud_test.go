@@ -163,7 +163,7 @@ func TestWorkspaceUpdate_UnusableLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	two := 2
-	if _, err := h.workspace.Update(created.ID, func(ws *workspace.Workspace) { ws.MaxParallel, ws.MaxTestParallel = &two, &two }); err != nil {
+	if _, err := h.workspace.Update(created.ID, func(ws *workspace.Workspace) error { ws.MaxParallel, ws.MaxTestParallel = &two, &two; return nil }); err != nil {
 		t.Fatal(err)
 	}
 	for _, field := range []string{"max_parallel", "max_test_parallel", "max_turns_alone"} {

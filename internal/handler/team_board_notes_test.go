@@ -146,7 +146,7 @@ func TestTeamBoard_DeleteNote(t *testing.T) {
 	// Who has left the server has nobody to ask.
 	other := ada.note(t, map[string]any{"title": "Budget"})
 	wantReply(t, ada.do(http.MethodPost, "/notes/"+other.ID+"/share", ""), http.StatusOK, "")
-	ada.joined = false
+	ada.becomes(t, &ada.of)
 	wantReply(t, ada.do(http.MethodDelete, "/notes/"+other.ID, ""), http.StatusNoContent, "")
 }
 

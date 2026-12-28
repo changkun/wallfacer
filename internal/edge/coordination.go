@@ -5,9 +5,10 @@ package edge
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"os"
-	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -16,141 +17,41 @@ import (
 	"latere.ai/x/pkg/authkit/cli"
 	"latere.ai/x/pkg/authkit/oidc"
 
-	"latere.ai/x/wallfacer/internal/boardkey"
-	"latere.ai/x/wallfacer/internal/coordinator"
-	"latere.ai/x/wallfacer/internal/coordinator/client"
-	"latere.ai/x/wallfacer/internal/handler"
-	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/workspace"
-
-	joining "latere.ai/x/wallfacer/internal/joining/client"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
-// coordinationGate holds the runtime opt-in switch. It is the data-boundary
-// gate: while it is closed, the connector dials nothing and emits
-// nothing. The settings UI flips it without restarting the connector, which
-// re-reads it every cycle. The choice persists to a flag file so it survives a
-// restart.
-type coordinationGate struct {
-	optedIn atomic.Bool
-	path    string // persistence file; empty disables persistence
-	servers commentServers
-	reads   *readable // nil without a connector
-
-	// connected and authRejected report live state for the status surface, set once
-	// the connector exists. Nil-safe: without one both are false.
-	connected    func() bool
-	authRejected func() bool
+// optIn is whether this computer may connect to the servers that people share work over.
+// While it may not, nothing is sent and nothing is asked. The choice is in a file, so it is
+// the same after a restart.
+type optIn struct {
+	on   atomic.Bool
+	path string
 }
 
-// HasServer reports whether there is a comment server to connect to.
-func (g *coordinationGate) HasServer() bool { return g.servers.any() }
+func (o *optIn) is() bool { return o.on.Load() }
 
-// Joined returns the server that this computer has joined, and false when
-// comments go by a sign-in at latere.ai or nowhere.
-func (g *coordinationGate) Joined() (joining.Membership, bool) { return g.servers.membership() }
+func (o *optIn) set(on bool) error {
+	text := "0"
+	if on {
+		text = "1"
+	}
+	if err := wholefile.Write(o.path, []byte(text), 0o600); err != nil {
+		return fmt.Errorf("keep whether this computer connects to servers: %w", err)
+	}
+	o.on.Store(on)
+	return nil
+}
 
-func (g *coordinationGate) OptedIn() bool { return g.optedIn.Load() }
-
-// Connected reports whether the outbound WebSocket to the coordinator is live.
-func (g *coordinationGate) Connected() bool { return g.connected != nil && g.connected() }
-
-// SignedIn reports whether a usable token exists for the coordination connection.
-func (g *coordinationGate) SignedIn() bool { _, ok := g.servers.access(); return ok }
-
-// AuthRejected reports whether the coordinator is rejecting the token (401/403)
-// rather than the connection still being established.
-func (g *coordinationGate) AuthRejected() bool { return g.authRejected != nil && g.authRejected() }
-
-// SetOptedIn flips the gate and persists the choice. Persistence failure is
-// logged, not fatal: the in-memory state still governs the connector.
-func (g *coordinationGate) SetOptedIn(v bool) {
-	g.optedIn.Store(v)
-	if g.path == "" {
+// load takes the choice of the person, or, before there is one, what configured says, the
+// value of WALLFACER_COORDINATION. Without either it is on: nothing is sent before somebody
+// has joined an organization or signed in.
+func (o *optIn) load(path, configured string) {
+	o.path = path
+	if text, err := os.ReadFile(path); err == nil {
+		o.on.Store(strings.TrimSpace(string(text)) == "1")
 		return
 	}
-	data := []byte("0")
-	if v {
-		data = []byte("1")
-	}
-	if err := os.WriteFile(g.path, data, 0o600); err != nil {
-		logger.Main.Warn("coordination: persist opt-in failed", "err", err)
-	}
-}
-
-// loadOptIn seeds the gate: a persisted in-app choice wins if present, else the
-// server-side default. The default is ON for a signed-in instance (a deliberate
-// product decision: collaboration on by default once signed in), overridable to
-// off with configured, the value of WALLFACER_COORDINATION, or the in-app toggle. The connection still
-// requires sign-in, so an anonymous instance phones home nothing regardless
-// (the data-boundary floor that remains).
-func loadOptIn(path, configured string) bool {
-	if b, err := os.ReadFile(path); err == nil {
-		return strings.TrimSpace(string(b)) == "1"
-	}
-	return coordinationDefault(configured)
-}
-
-// startCoordination connects the instance to the coordinator, over which people
-// share spec comments. It returns the gate so the settings layer can toggle
-// opt-in. The connector always runs, and dials nothing unless there is a server
-// with a login and the user has not opted out: any of these can come while the
-// program runs. loop runs what works until ctx ends.
-func startCoordination(ctx context.Context, loop func(func(context.Context)), h *handler.Handler, configDir, version string, wsMgr *workspace.Manager, a account, member membership, settings serverSettings) *coordinationGate {
-	relay := h.CommentRelay()
-	gate := &coordinationGate{
-		path: filepath.Join(configDir, "coordination-opt-in"),
-		servers: commentServers{
-			joined:     member.server,
-			configured: settings.lookup("WALLFACER_COORDINATION_URL"),
-			latere:     latereToken(ctx, a),
-		},
-	}
-	gate.optedIn.Store(loadOptIn(gate.path, settings.lookup("WALLFACER_COORDINATION")))
-
-	instanceID, err := coordinator.LoadOrCreateInstanceID(configDir)
-	if err != nil {
-		logger.Main.Warn("coordination: instance id unavailable; connector disabled", "err", err)
-		return gate
-	}
-	gate.reads = &readable{workspaces: wsMgr.ListWorkspaces, ask: boardkey.Find}
-	begun, begunToRead, news, shared := make(bell, 1), make(bell, 1), make(bell, 1), make(bell, 1)
-	ruled := make(bell, 1) // there may be other rules, or another server that has them
-	var connector *client.Connector
-	connector = client.NewConnector(client.Config{
-		Access:   gate.servers.access,
-		OptedIn:  gate.OptedIn,
-		Manifest: gate.reads.manifest(instanceID, version),
-		// Coordinator pushes flow into the relay (cache + browser SSE), browser ops
-		// flow up via the connector's Send.
-		OnInbound: func(frame []byte) {
-			relay.HandleInbound(frame)
-			hearRemark(ctx, h, connector.Send, frame)
-			hearNotice(frame, news, shared, ruled)
-		},
-		Forget: func() {
-			relay.Forget()
-			ruled.ring()
-		},
-		OnConnect: func() {
-			begun.ring()
-			begunToRead.ring()
-			ruled.ring()
-		},
-		Logger: logger.Main,
-	})
-	gate.connected = connector.Connected
-	gate.authRejected = connector.AuthRejected
-	relay.SetSendUp(commentSender(ctx, gate.reads, connector))
-	h.SetTeam(ctx, teamOver(gate, connector, begun, news))
-	loop(connector.Run)
-	loop((&ruleKeeper{gate, member.rules, version, h.RulesChanged}).follow(ruled))
-	loop(func(ctx context.Context) {
-		id, changes := wsMgr.Subscribe()
-		defer wsMgr.Unsubscribe(id)
-		gate.reads.follow(ctx, keyShower{connector, gate.boards(), gate.reads, news.ring}, begunToRead, shared, changes)
-	})
-	return gate
+	o.on.Store(!slices.Contains([]string{"0", "false", "FALSE", "no", "off"}, configured))
 }
 
 // latereToken returns what gives the token that a server of
@@ -286,19 +187,5 @@ func coordinationMinter(oidcClient *oidc.Client, audience string) actorMinter {
 	return func(ctx context.Context, loginToken string) (string, error) {
 		tok, _, err := oidcClient.ActorToken(ctx, &oidc.Session{AccessToken: loginToken}, audience)
 		return tok, err
-	}
-}
-
-// coordinationDefault reads the server-side default for a signed-in instance.
-// It defaults ON (deliberate product decision); a value of 0, false, off or no
-// for WALLFACER_COORDINATION forces it off. The in-app toggle persists a per-instance
-// override that wins (see loadOptIn). Anonymous instances never connect
-// regardless, so this only governs signed-in instances with no explicit choice.
-func coordinationDefault(configured string) bool {
-	switch configured {
-	case "0", "false", "FALSE", "no", "off":
-		return false
-	default:
-		return true
 	}
 }

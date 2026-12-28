@@ -85,7 +85,7 @@ func TestReadable_FollowsWhatTheHostsSay(t *testing.T) {
 			{ID: "one", Folders: []string{app, again, local}},
 			{ID: "two", Folders: []string{again, secret, t.TempDir()}},
 		}}
-		h.workspaces = func(*workspace.Principal) ([]workspace.Workspace, error) {
+		h.workspaces = func() ([]workspace.Workspace, error) {
 			h.mu.Lock()
 			defer h.mu.Unlock()
 			return slices.Clone(h.list), nil
@@ -163,7 +163,7 @@ func TestReadable_FollowsWhatTheHostsSay(t *testing.T) {
 func TestReadable_SaysNothingAboutTheMachine(t *testing.T) {
 	app, secret := checkout(t, "git@example.com:acme/app.git"), checkout(t, "git@example.com:acme/secret.git")
 	r := &readable{
-		workspaces: func(*workspace.Principal) ([]workspace.Workspace, error) {
+		workspaces: func() ([]workspace.Workspace, error) {
 			return []workspace.Workspace{{Folders: []string{app, secret, t.TempDir()}}}, nil
 		},
 		ask: func(_ context.Context, folder string) (boardkey.Keys, error) {
@@ -218,7 +218,7 @@ func TestReadable_ReachesTheServer(t *testing.T) {
 func TestReadable_CountsTheTimeAsleep(t *testing.T) {
 	app := checkout(t, "git@example.com:acme/app.git")
 	r := &readable{
-		workspaces: func(*workspace.Principal) ([]workspace.Workspace, error) {
+		workspaces: func() ([]workspace.Workspace, error) {
 			return []workspace.Workspace{{Folders: []string{app}}}, nil
 		},
 		ask: func(context.Context, string) (boardkey.Keys, error) { return boardkey.Keys{}, nil },

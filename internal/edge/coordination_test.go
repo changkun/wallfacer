@@ -8,7 +8,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -174,66 +173,5 @@ func TestSessionTokenBridgeWrapNil(t *testing.T) {
 	b2.wrap(next).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
 	if !called {
 		t.Fatal("wrap with nil store did not pass through to next")
-	}
-}
-
-func TestCoordinationGate(t *testing.T) {
-	g := &coordinationGate{}
-	if g.OptedIn() {
-		t.Fatal("gate must default to closed (data boundary off by default)")
-	}
-	g.SetOptedIn(true)
-	if !g.OptedIn() {
-		t.Fatal("gate did not open after SetOptedIn(true)")
-	}
-	g.SetOptedIn(false)
-	if g.OptedIn() {
-		t.Fatal("gate did not close after SetOptedIn(false)")
-	}
-}
-
-func TestCoordinationGatePersistence(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "coordination-opt-in")
-
-	// Default for a signed-in instance (no file, no env) is on.
-	if !loadOptIn(path, "") {
-		t.Fatal("loadOptIn should default on for a signed-in instance with no file/env")
-	}
-	// An explicit env opt-out wins over the default.
-	if loadOptIn(path, "0") {
-		t.Fatal("WALLFACER_COORDINATION=0 should force off")
-	}
-
-	// Flipping on persists, and a fresh load reads it back (survives restart).
-	g := &coordinationGate{path: path}
-	g.SetOptedIn(true)
-	if !loadOptIn(path, "") {
-		t.Fatal("opt-in did not persist across a reload")
-	}
-	g2 := &coordinationGate{path: path}
-	g2.optedIn.Store(loadOptIn(path, ""))
-	if !g2.OptedIn() {
-		t.Fatal("a restarted gate did not pick up the persisted opt-in")
-	}
-
-	// Flipping off persists too.
-	g.SetOptedIn(false)
-	if loadOptIn(path, "") {
-		t.Fatal("opt-out did not persist")
-	}
-}
-
-func TestCoordinationDefault(t *testing.T) {
-	// Explicit opt-out values force off.
-	for _, v := range []string{"0", "false", "FALSE", "no", "off"} {
-		if coordinationDefault(v) {
-			t.Fatalf("WALLFACER_COORDINATION=%q should force off", v)
-		}
-	}
-	// Anything else (including unset) defaults on for a signed-in instance.
-	for _, v := range []string{"", "1", "true", "on", "garbage"} {
-		if !coordinationDefault(v) {
-			t.Fatalf("WALLFACER_COORDINATION=%q should default on", v)
-		}
 	}
 }

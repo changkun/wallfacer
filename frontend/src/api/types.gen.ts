@@ -833,27 +833,8 @@ export interface Computer {
   seen: string;
 }
 
-export interface CoordinationOptIn {
-  opted_in: boolean;
-}
-
-/** coordinationState is what a person has to know about the connection. */
-export type CoordinationState = 'connected' | 'connecting' | 'no-server' | 'opted-out' | 'signed-out' | 'unauthorized';
-
-/** coordinationStatus has nothing but State when there is no comment server. */
-export interface CoordinationStatus {
-  available: boolean;
-  opted_in: boolean;
-  signed_in: boolean;
-  connected: boolean;
-  auth_rejected: boolean;
-  state?: CoordinationState;
-  /**
-   * Joined is set when this computer has joined a server of its own. Otherwise
-   * the comments go by the sign-in at latere.ai.
-   */
-  joined?: JoinedServer;
-}
+/** connectionState is what a person has to know about the connection to a server. */
+export type ConnectionState = 'connected' | 'connecting' | 'off' | 'refused' | 'signed-out';
 
 /** A Daily is a time of day, on every day or on some days of the week. */
 export interface Daily {
@@ -1355,13 +1336,16 @@ export interface IssueText {
 /** Tracker is a place where people keep what there is to do. */
 export type IssueTracker = 'github' | 'linear';
 
-/** joinedAs is a server that this computer has joined, and whom it acts for there. */
-export interface JoinedServer {
-  /** its address */
+/** joiningNow is how far this computer is in joining an organization. */
+export interface JoiningNow {
   server: string;
-  person_id: string;
-  person: string;
-  organization: string;
+  /** that the page has to show as well */
+  code: string;
+  /** where a person confirms it */
+  page: string;
+  until: string;
+  /** Failure says why it is over without having joined, and is empty before. */
+  failure: string;
 }
 
 /**
@@ -1894,6 +1878,25 @@ export interface OrganizationChoice {
   organization: string;
 }
 
+/** organizationHere is an organization that this computer has joined. */
+export interface OrganizationHere {
+  /** names it in the workspaces */
+  id: string;
+  name: string;
+  /** its address */
+  server: string;
+  person_id: string;
+  person: string;
+  /** what the server calls this one */
+  computer: string;
+  state: ConnectionState;
+}
+
+export interface OrganizationLeft {
+  /** the server knows it */
+  told: boolean;
+}
+
 /** orgsResponse lists the organizations and names the one in use. */
 export interface OrganizationList {
   orgs: Organization[] | null;
@@ -1956,6 +1959,21 @@ export interface OrganizationSwitch {
 
 export interface OrganizationSwitchPatch {
   redirect_url: string;
+}
+
+/** organizationsHere is what this computer shares work with. */
+export interface OrganizationsHere {
+  /** it may connect to them */
+  on: boolean;
+  organizations: OrganizationHere[] | null;
+  /**
+   * Comments is the state of the server that whoever runs Wallfacer has named for the
+   * comments on specs. It is empty without one, and while an organization is joined.
+   */
+  comments?: ConnectionState;
+  /** Computer is the name that is proposed to a server. */
+  computer: string;
+  joining?: JoiningNow;
 }
 
 /** OversightPhase is a logical grouping of related agent activities within a task run. */
@@ -4079,6 +4097,8 @@ export interface TasksUnarchived {
 
 /** teamBoardHere is a board of the team as this computer has it. */
 export interface TeamBoardHere extends SharedBoard {
+  /** the ID of the one that shares it */
+  organization: string;
   /** the ID of the one here that shows it, or empty */
   workspace: string;
   /** Missing are the repositories of which no workspace here has a folder. */
@@ -4343,7 +4363,12 @@ export interface WorkspaceRecord {
   programs: AppProgram[] | null;
   /** NotesHidden is whether the agents are not told of the notes. */
   notes_hidden: boolean;
-  /** Shown is whether the organization that this computer has joined sees the tasks. */
+  /**
+   * Organization is the ID of the one that it belongs to, as in the list of those that this
+   * computer has joined, and empty for one that is the person's alone.
+   */
+  organization: string;
+  /** Shown is whether the members of the organization see the tasks. */
   shown: boolean;
   /** TeamBoard is the ID of the board of a team that it shows, or empty. */
   team_board: string;

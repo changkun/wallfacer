@@ -14,13 +14,12 @@ import (
 
 	"latere.ai/x/pkg/wait/waittest"
 
+	joining "latere.ai/x/wallfacer/internal/joining/client"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
-	"latere.ai/x/wallfacer/internal/workspace"
-
-	joining "latere.ai/x/wallfacer/internal/joining/client"
 	boards "latere.ai/x/wallfacer/internal/teamboard/client"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // A server serves many workspaces at once, and opens each when it is needed. The
@@ -98,7 +97,7 @@ func (s *workspaceServer) start() {
 // kept is where this wallfacer has the server that it has joined.
 func (s *workspaceServer) kept() joining.Kept { return joining.In(filepath.Join(s.configDir, ".env")) }
 
-func (s *workspaceServer) workspaces(*workspace.Principal) ([]workspace.Workspace, error) {
+func (s *workspaceServer) workspaces() ([]workspace.Workspace, error) {
 	return s.list, nil
 }
 

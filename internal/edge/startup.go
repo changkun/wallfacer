@@ -76,8 +76,8 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	}
 	reg := metrics.NewRegistry()
 	connection := newGitHub(cfg.EnvFile)
-	member := openMembership(configDir, cfg.EnvFile)
-	r, err := newRunner(configDir, cfg.EnvFile, settings.Config, wsMgr, connection, member.rules, reg)
+	joined := openOrganizations(configDir, cfg.EnvFile)
+	r, err := newRunner(configDir, cfg.EnvFile, settings.Config, wsMgr, connection, joined.rules, reg)
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +107,8 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	h.SetTombstoneRetention(tombstoneRetentionDays())
 	h.SetGitHub(connection)
 	h.SetLinear(linear.NewConnection(linear.API, envconfig.Secret{EnvFile: cfg.EnvFile, Name: linearSecret}))
-	h.SetRules(member.rules)
+	h.SetRules(joined.rules)
+	h.SetTeams(joined)
 	choice := speech.New(filepath.Join(configDir, "recording.json"), envconfig.Secret{EnvFile: cfg.EnvFile, Name: speechSecret}, filepath.Join(configDir, "tmp", "speech"))
 	h.SetSpeech(choice)
 	calendarDir := filepath.Join(configDir, "calendars")
@@ -132,7 +133,12 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	e.backups = backupRoutes{backup.NewKeeper(
 		backup.Place{Config: configDir, Data: cfg.DataDir, EnvFile: cfg.EnvFile}, cmp.Or(cfg.Version, "dev"), e.agenda.tellNoBackup,
 	)}
-	e.sharing = startCoordination(ctx, loop, h, configDir, cmp.Or(cfg.Version, "dev"), wsMgr, signIn, member, settings)
+	e.organizations = joined
+	joined.on.load(filepath.Join(configDir, "coordination-opt-in"), settings.lookup("WALLFACER_COORDINATION"))
+	joined.start(ctx, &links{
+		ctx: ctx, loop: loops.Go, core: h, workspaces: wsMgr, rules: joined.rules, on: &joined.on, configDir: configDir, version: cmp.Or(cfg.Version, "dev"),
+		configured: settings.lookup("WALLFACER_COORDINATION_URL"), latere: latereToken(ctx, signIn),
+	})
 
 	// A task that used up its context will not get further on its own, so
 	// starting the next ones would spend the budget without progress.

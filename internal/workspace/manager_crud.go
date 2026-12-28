@@ -50,8 +50,9 @@ func nowStamp() string { return time.Now().UTC().Format(time.RFC3339) }
 // signed in). Because the key is independent of the folder set, a new workspace
 // pointing at the same folders as an existing one starts with empty history —
 // identity-first, the core property of the redesign. The new workspace is
-// put at the front of the list, and is not opened.
-func (m *Manager) Create(name string, folders []string, p *Principal) (Workspace, error) {
+// put at the front of the list, and is not opened. Each of with can set more of the
+// record before anybody sees it, or refuse it.
+func (m *Manager) Create(name string, folders []string, p *Principal, with ...func(*Workspace) error) (Workspace, error) {
 	validated, err := validate(folders)
 	if err != nil {
 		return Workspace{}, err
@@ -59,17 +60,19 @@ func (m *Manager) Create(name string, folders []string, p *Principal) (Workspace
 	if len(validated) == 0 {
 		return Workspace{}, ErrNoFolder
 	}
-	ws := newWorkspace(name, validated, p)
-	if err := m.mutateGroups(func(groups []Workspace) ([]Workspace, error) {
-		return append([]Workspace{ws}, groups...), nil
-	}); err != nil {
+	var ws Workspace
+	err = m.mutateGroups(func(groups []Workspace) ([]Workspace, error) {
+		ws, err = m.newWorkspace(name, validated, p, with)
+		return append([]Workspace{ws}, groups...), err
+	})
+	if err != nil {
 		return Workspace{}, err
 	}
 	return ws, nil
 }
 
-// newWorkspace returns the record of a workspace that p sets up.
-func newWorkspace(name string, folders []string, p *Principal) Workspace {
+// newWorkspace returns the record of a workspace that p sets up. The caller holds persistMu.
+func (m *Manager) newWorkspace(name string, folders []string, p *Principal, with []func(*Workspace) error) (Workspace, error) {
 	now := nowStamp()
 	ws := Workspace{
 		ID:        newWorkspaceID(),
@@ -78,19 +81,26 @@ func newWorkspace(name string, folders []string, p *Principal) Workspace {
 		DataKey:   prompts.NewDataKey(),
 		CreatedAt: now,
 		UpdatedAt: now,
+
+		Organization: m.fresh,
 	}
 	if p != nil {
 		ws.CreatedBy = p.Sub
 		ws.OrgID = p.OrgID
 	}
-	return ws
+	for _, set := range with {
+		if err := set(&ws); err != nil {
+			return Workspace{}, err
+		}
+	}
+	return ws, nil
 }
 
 // ForFolder returns the workspace that has this folder and no other, and makes
 // one, named after the folder, when p can see none. Where there are several, it
 // is the one opened last. It is not opened. Requests that come at the same time
-// get the same workspace.
-func (m *Manager) ForFolder(path string, p *Principal) (Workspace, error) {
+// get the same workspace. with is that of Create, for one that is made.
+func (m *Manager) ForFolder(path string, p *Principal, with ...func(*Workspace) error) (Workspace, error) {
 	validated, err := validate([]string{path})
 	if err != nil {
 		return Workspace{}, err
@@ -113,13 +123,38 @@ func (m *Manager) ForFolder(path string, p *Principal) (Workspace, error) {
 			ws = known[i]
 			return nil, nil
 		}
-		ws = newWorkspace(folderName(folder), validated, p)
-		return append([]Workspace{ws}, groups...), nil
+		ws, err = m.newWorkspace(folderName(folder), validated, p, with)
+		return append([]Workspace{ws}, groups...), err
 	})
 	if err != nil {
 		return Workspace{}, err
 	}
 	return ws, nil
+}
+
+// Settle says to which organization a workspace belongs of which nobody has said that: old for
+// those that are there, and fresh for those that are made from now on. While old is empty, the
+// ones that are there stay as they are.
+func (m *Manager) Settle(old, fresh string) error {
+	settled := false
+	if err := m.mutateGroups(func(groups []Workspace) ([]Workspace, error) {
+		m.fresh = fresh
+		for i := range groups {
+			if groups[i].Organization == "" && old != "" {
+				groups[i].Organization, settled = old, true
+			}
+		}
+		if !settled {
+			return nil, nil
+		}
+		return groups, nil
+	}); err != nil {
+		return fmt.Errorf("write down to which organization the workspaces belong: %w", err)
+	}
+	if settled {
+		m.changed()
+	}
+	return nil
 }
 
 // sameFolder reports whether two paths lead to one folder. They may differ in
@@ -141,15 +176,19 @@ func folderName(path string) string {
 
 // Update changes the settings of a workspace: edit sets its name, its folders,
 // its limits or its choices on the record. The record is stored when it is valid,
-// and stays as it was otherwise. Its identity and its history are never touched.
-func (m *Manager) Update(id string, edit func(*Workspace)) (Workspace, error) {
-	moved := false
+// and when edit does not refuse, and stays as it was otherwise. Its identity and its
+// history are never touched.
+func (m *Manager) Update(id string, edit func(*Workspace) error) (Workspace, error) {
+	moved, given := false, false
 	ws, err := m.change(id, func(ws *Workspace) error {
 		// Before the folders change, because a record of an early version has its
 		// key from them.
 		ws.DataKey = dataKeyOf(*ws)
-		before := slices.Clone(ws.Folders)
-		edit(ws)
+		before, of := slices.Clone(ws.Folders), ws.Organization
+		if err := edit(ws); err != nil {
+			return err
+		}
+		given = ws.Organization != of
 		moved = !slices.Equal(before, ws.Folders)
 		if moved {
 			if err := ws.goTo(ws.Folders); err != nil {
@@ -174,6 +213,8 @@ func (m *Manager) Update(id string, edit func(*Workspace)) (Workspace, error) {
 			o.snapshot.Workspaces = ws.Folders
 		}
 		m.mu.Unlock()
+	}
+	if moved || given {
 		m.changed()
 	}
 	return ws, nil

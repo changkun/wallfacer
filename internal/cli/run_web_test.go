@@ -302,19 +302,20 @@ func (s *liveServer) withCookies(t *testing.T, path string, cookies []*http.Cook
 	return s.doWith(t, http.MethodGet, path, "", http.Header{"Cookie": {strings.Join(pairs, "; ")}})
 }
 
-// coordination is the answer of GET /api/coordination/status.
-type coordination struct {
-	State    string `json:"state"`
-	OptedIn  bool   `json:"opted_in"`
-	SignedIn bool   `json:"signed_in"`
-}
-
-func (s *liveServer) waitForCoordination(t *testing.T, want coordination) {
+// waitForServer waits until a board says this of the server that it shares comments over. It
+// says nothing without one.
+func (s *liveServer) waitForServer(t *testing.T, want string) {
 	t.Helper()
 	waittest.For(t, 20*time.Second, func() bool {
-		var got coordination
-		s.getJSON(t, "/api/coordination/status", &got)
-		return got == want
+		var got struct {
+			Organizations []struct{ State string }
+			Comments      string
+		}
+		s.getJSON(t, "/api/organizations", &got)
+		if len(got.Organizations) > 0 {
+			return got.Organizations[0].State == want
+		}
+		return got.Comments == want
 	})
 }
 
@@ -373,27 +374,26 @@ func TestCommand_SpecCommentOverAServerOfTheirOwn(t *testing.T) {
 	var me struct{ ID, Open string }
 	ada.ask(t, http.MethodGet, "/api/me", "", &me)
 	s, dir := startRunOnASpec(t, "AUTH_URL=")
-	s.waitForCoordination(t, coordination{State: "no-server"})
+	s.waitForServer(t, "")
 
 	in := "/api/o/local/w/" + workspacetest.ID
-	connected := coordination{State: "connected", OptedIn: true, SignedIn: true}
 	logInAt(t, dir, ada, me.Open)
-	s.waitForCoordination(t, connected)
+	s.waitForServer(t, "connected")
 	changed := s.commentStream(t, in)
 	made := s.comment(t, in, "a")
 	if !made.Shared || made.From != commentedAt() || made.Said[0].Person != "" {
 		t.Errorf("the comment is %+v, want one of %s at the server", made, me.ID)
 	}
 	nextEvent(t, changed)
-	var status struct {
-		Joined struct {
+	var here struct {
+		Organizations []struct {
 			Server   string
 			PersonID string `json:"person_id"`
 		}
 	}
-	s.getJSON(t, "/api/coordination/status", &status)
-	if status.Joined.Server != web.URL || status.Joined.PersonID != me.ID {
-		t.Errorf("status = %+v, want %s and %s", status, web.URL, me.ID)
+	s.getJSON(t, "/api/organizations", &here)
+	if len(here.Organizations) != 1 || here.Organizations[0].Server != web.URL || here.Organizations[0].PersonID != me.ID {
+		t.Errorf("this computer is in %+v, want %s and %s", here, web.URL, me.ID)
 	}
 
 	// The server hears of the next comment first, and does not take it.
@@ -401,16 +401,17 @@ func TestCommand_SpecCommentOverAServerOfTheirOwn(t *testing.T) {
 	if resp, body := s.do(t, http.MethodPost, in+"/comments/"+made.ID, `{"text":"why?"}`); resp.StatusCode != http.StatusGatewayTimeout {
 		t.Fatalf("an answer that the server does not take: %d %s", resp.StatusCode, body)
 	}
-	s.waitForCoordination(t, coordination{State: "unauthorized", OptedIn: true, SignedIn: true})
+	s.waitForServer(t, "refused")
 	logInAt(t, dir, ada, me.Open)
-	s.waitForCoordination(t, connected)
+	s.waitForServer(t, "connected")
 
-	// The comments were for the person who had joined.
-	if threads := s.comments(t, in); len(threads) != 1 || len(threads[0].Said) != 1 {
-		t.Errorf("there is %+v, want the one that was accepted", threads)
-	}
+	// The server has the one that it accepted.
+	waittest.For(t, 10*time.Second, func() bool {
+		threads := s.comments(t, in)
+		return len(threads) == 1 && len(threads[0].Said) == 1
+	})
 	auth(dir, "logout", "--server")
-	s.waitForCoordination(t, coordination{State: "no-server"})
+	s.waitForServer(t, "")
 	waittest.For(t, 10*time.Second, func() bool { return len(s.comments(t, in)) == 0 })
 }
 
@@ -420,7 +421,7 @@ func TestCommand_SpecCommentOverAServerOfTheirOwn(t *testing.T) {
 func TestCommand_SpecCommentRoundTrip(t *testing.T) {
 	ids := newIdentityService(t)
 	s, in := startSignedInRun(t, ids, startWeb(t, ids, ""))
-	s.waitForCoordination(t, coordination{State: "connected", OptedIn: true, SignedIn: true})
+	s.waitForServer(t, "connected")
 	changed := s.commentStream(t, in)
 	made := s.comment(t, in, "a")
 	if !made.Shared || made.Path != "specs/local/a.md" || made.From != commentedAt() || made.Said[0].Text != "why?" || made.Said[0].Person != "" {
@@ -431,10 +432,10 @@ func TestCommand_SpecCommentRoundTrip(t *testing.T) {
 		t.Fatalf("resolve the comment: %d %s", resp.StatusCode, body)
 	}
 
-	if resp, body := s.do(t, http.MethodPost, "/api/coordination/opt-in", `{"enabled":false}`); resp.StatusCode != http.StatusOK {
+	if resp, body := s.do(t, http.MethodPut, "/api/organizations", `{"on":false}`); resp.StatusCode != http.StatusOK {
 		t.Fatalf("opt out: %d %s", resp.StatusCode, body)
 	}
-	s.waitForCoordination(t, coordination{State: "opted-out", SignedIn: true})
+	s.waitForServer(t, "off")
 	if own := s.comment(t, in, "a"); own.Shared {
 		t.Errorf("a comment that is not to be shared is %+v", own)
 	}
@@ -446,7 +447,7 @@ func TestCommand_SpecCommentRoundTrip(t *testing.T) {
 func TestCommand_SpecCommentInAWorkspaceOpenedLater(t *testing.T) {
 	ids := newIdentityService(t)
 	s, first := startSignedInRun(t, ids, startWeb(t, ids, ""))
-	s.waitForCoordination(t, coordination{State: "connected", OptedIn: true, SignedIn: true})
+	s.waitForServer(t, "connected")
 	later := specRepo(t, "git@github.com:acme/later.git", "b.md")
 	in := s.createWorkspace(t, later)
 	in = strings.Replace(in, "/local/", "/personal/", 1)
@@ -523,7 +524,7 @@ func (s *liveServer) isShared(t *testing.T, in, spec string, folders ...string) 
 func TestCommand_CoordinatorRefusesTheToken(t *testing.T) {
 	ids := newIdentityService(t)
 	s, _ := startSignedInRun(t, ids, startWeb(t, ids, "another-service"))
-	s.waitForCoordination(t, coordination{State: "unauthorized", OptedIn: true, SignedIn: true})
+	s.waitForServer(t, "refused")
 }
 
 // TestCommand_WithoutACommentServer holds that a board without a configured
@@ -532,7 +533,7 @@ func TestCommand_CoordinatorRefusesTheToken(t *testing.T) {
 func TestCommand_WithoutACommentServer(t *testing.T) {
 	ids := newIdentityService(t)
 	s, in := startSignedInRun(t, ids, nil)
-	s.waitForCoordination(t, coordination{State: "no-server"})
+	s.waitForServer(t, "")
 	if made := s.comment(t, in, "a"); made.Shared {
 		t.Errorf("a comment without a server is %+v", made)
 	}
@@ -546,7 +547,7 @@ func TestCommand_WithoutACommentServer(t *testing.T) {
 func TestCommand_CoordinationOffInTheEnvFile(t *testing.T) {
 	ids := newIdentityService(t)
 	s, _ := startSignedInRun(t, ids, startWeb(t, ids, ""), "WALLFACER_COORDINATION=0")
-	s.waitForCoordination(t, coordination{State: "opted-out", SignedIn: true})
+	s.waitForServer(t, "off")
 }
 
 // commentStream returns what receives when the comments of a workspace have changed, until the

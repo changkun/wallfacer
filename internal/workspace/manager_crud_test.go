@@ -15,8 +15,8 @@ import (
 )
 
 // move gives a workspace other folders.
-func move(folders ...string) func(*Workspace) {
-	return func(ws *Workspace) { ws.Folders = folders }
+func move(folders ...string) func(*Workspace) error {
+	return func(ws *Workspace) error { ws.Folders = folders; return nil }
 }
 
 // TestUpdate_OtherFoldersKeepIdentityAndHistory is the keystone test of the
@@ -193,7 +193,7 @@ func TestRename(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
-	renamed, err := m.Update(ws.ID, func(ws *Workspace) { ws.Name = "new" })
+	renamed, err := m.Update(ws.ID, func(ws *Workspace) error { ws.Name = "new"; return nil })
 	if err != nil {
 		t.Fatalf("Rename: %v", err)
 	}

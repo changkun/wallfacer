@@ -27,31 +27,31 @@ import (
 
 // team is an organization at a server, and what it was sent.
 type team struct {
-	mu           sync.Mutex
-	organization string
-	away         bool
-	frames       []coordinator.SharedWork
-	connected    chan struct{}
-	leave        func()
+	*handler.Team
+	of        *memberOf
+	mu        sync.Mutex
+	away      bool
+	frames    []coordinator.SharedWork
+	connected chan struct{}
+	leave     func()
 	// ships answers how the organization ships.
 	ships func(context.Context) (shipchoice.Shipping, bool, error)
 }
+
+// chessClub is another organization, of which nothing is known here.
+var chessClub = &handler.Team{ID: "chess", Name: "Chess club", SharesComments: func() bool { return false }}
 
 // joins has the computer be one of an organization that it is connected to.
 func (a *api) joins(t *testing.T) *team {
 	t.Helper()
 	ctx, leave := context.WithCancel(t.Context())
-	others := &team{organization: "acme", connected: make(chan struct{}, 1), leave: leave}
-	a.h.SetTeam(ctx, handler.Team{
-		Organization: func() string {
+	others := &team{of: new(memberOf), connected: make(chan struct{}, 1), leave: leave}
+	others.Team = &handler.Team{
+		ID: "acme", Name: "Acme",
+		Show: func(w coordinator.SharedWork) error {
 			others.mu.Lock()
 			defer others.mu.Unlock()
-			return others.organization
-		},
-		Show: func(organization string, w coordinator.SharedWork) error {
-			others.mu.Lock()
-			defer others.mu.Unlock()
-			if others.away || organization != others.organization {
+			if others.away {
 				return errors.New("no connection")
 			}
 			others.frames = append(others.frames, w)
@@ -59,7 +59,12 @@ func (a *api) joins(t *testing.T) *team {
 		},
 		Connected: others.connected,
 		Shipping:  func(ctx context.Context) (shipchoice.Shipping, bool, error) { return others.ships(ctx) },
-	})
+		// These tests are not about comments.
+		SharesComments: func() bool { return false },
+	}
+	a.h.SetTeams(others.of)
+	a.becomes(t, others.of, others.Team)
+	a.h.FollowTeam(ctx, others.Team)
 	others.connected <- struct{}{}
 	return others
 }
@@ -320,15 +325,13 @@ func TestSharedWork_IsForOneOrganization(t *testing.T) {
 	shows(t, func(t *testing.T, a *api, others *team) {
 		a.show(t, "true")
 		others.one(t)
-		others.set(func() { others.organization = "chess" })
-		others.connected <- struct{}{}
-		a.makes(t, "add a parser", store.TaskStatusBacklog)
-		others.nothing(t, "after another organization was joined")
+		a.becomes(t, others.of, chessClub)
 		wantReply(t, a.do(http.MethodGet, "/api/workspaces", ""), http.StatusOK, `"shown":false`)
-		others.set(func() { others.organization = "" })
 		wantReply(t, a.do(http.MethodPut, "/api/workspaces/"+a.ws, `{"shown":true}`), http.StatusConflict, `"server_not_joined"`)
-		others.set(func() { others.organization = "acme" })
-		others.connected <- struct{}{}
+		a.becomes(t, others.of)
+		wantReply(t, a.do(http.MethodPut, "/api/workspaces/"+a.ws, `{"shown":true}`), http.StatusConflict, `"server_not_joined"`)
+		a.becomes(t, others.of, others.Team)
+		a.makes(t, "add a parser", store.TaskStatusBacklog)
 		if w := others.one(t); len(w.Tasks) != 1 {
 			t.Errorf("the first one sees %+v", w)
 		}

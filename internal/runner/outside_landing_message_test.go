@@ -28,7 +28,7 @@ func chooses(t *testing.T, dir string, change func(*workspace.Workspace)) {
 	mgr := workspacetest.Manager(t, dir)
 	all, err := mgr.ListWorkspaces(nil)
 	if err == nil {
-		_, err = mgr.Update(all[0].ID, change)
+		_, err = mgr.Update(all[0].ID, func(w *workspace.Workspace) error { change(w); return nil })
 	}
 	if err != nil {
 		t.Fatal(err)

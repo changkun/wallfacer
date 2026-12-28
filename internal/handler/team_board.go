@@ -25,15 +25,13 @@ import (
 // A workspace can show a board that a team shares. Its tasks are those that the person works
 // on, and the desk of the Board keeps them in step with the server, which has all others.
 
-// hearOfTeam tells the boards that there may be news at the server, until ctx ends.
-func (h *Handler) hearOfTeam(ctx context.Context) {
+// hearOfTeam tells the boards that there may be news at the server of a team, until ctx ends.
+func (h *Handler) hearOfTeam(ctx context.Context, team *Team) {
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-h.team.News:
-			// It rings when the server has seen the keys of this computer.
-			h.boards.proven.Store(new(time.Now()))
+		case <-team.News:
 			h.boards.news.Publish(struct{}{})
 		}
 	}
@@ -41,21 +39,17 @@ func (h *Handler) hearOfTeam(ctx context.Context) {
 
 // readTeamBoard has the board follow which board of a team the workspace shows now.
 func (b *Board) readTeamBoard() {
-	link := b.record().TeamBoard
-	if link == nil || b.team.Boards == nil {
+	ws := b.record()
+	if ws.TeamBoard == nil {
 		b.desk.Store(nil)
 		return
 	}
-	at := b.team.Boards.While(func() bool { return b.organization() == link.Organization })
-	b.desk.Store(desk.New(link.ID, at, b.store, teamSide{b}))
+	b.desk.Store(desk.New(ws.TeamBoard.ID, b.boardsOf(ws.Organization), b.store, teamSide{b}))
 }
 
 // followTeam keeps the tasks in step with the board of a team until the board closes, while
 // the workspace shows one.
 func (b *Board) followTeam() {
-	if b.team.Boards == nil {
-		return
-	}
 	stored, changes := b.store.SubscribeWake()
 	heard, news := b.boards.news.SubscribeWake()
 	told, others := b.boards.changed.SubscribeWake() // rings for the projects
@@ -92,8 +86,8 @@ func (b *Board) followTeam() {
 // syncTeam brings the workspace and the board of the team together. What goes wrong is part
 // of what the page is told, and is tried again later.
 func (b *Board) syncTeam(ctx context.Context, d *desk.Desk, ask bool) {
-	if at := b.boards.proven.Load(); at != nil {
-		d.Prove(*at)
+	if t := b.team(); t != nil && t.ID != "" {
+		d.Prove(t.Proven())
 	}
 	if err := d.Sync(ctx, ask); err != nil {
 		logger.Handler.DebugContext(ctx, "a workspace and the board of the team are not in step", "workspace", b.id, "error", err)

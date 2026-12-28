@@ -20,9 +20,9 @@ import (
 var failRemark = newFailure(http.StatusBadRequest, "task_remark_invalid",
 	"Write a message of at most 2,000 characters.")
 
-// TakeRemark puts what a member of the organization says about a task on it, and reports
+// TakeRemark puts what a member of an organization says about a task on it, and reports
 // whether it is there now. It has to be one that they see.
-func (h *Handler) TakeRemark(ctx context.Context, r coordinator.TaskRemark) (taken bool) {
+func (h *Handler) TakeRemark(ctx context.Context, organization string, r coordinator.TaskRemark) (taken bool) {
 	id, badID := uuid.Parse(r.ID)
 	task, badTask := uuid.Parse(r.Task)
 	text := coordinator.CutRemark(r.Text)
@@ -31,7 +31,7 @@ func (h *Handler) TakeRemark(ctx context.Context, r coordinator.TaskRemark) (tak
 	}
 	if err := h.AtWorkspace(r.Workspace, func(b *Board) error {
 		t, err := b.store.GetTask(ctx, task)
-		if err != nil || !b.isShown() || !concernsOthers(t, time.Now()) {
+		if err != nil || !b.isShownTo(organization) || !concernsOthers(t, time.Now()) {
 			return err
 		}
 		err = b.store.AddRemark(ctx, task, store.Remark{ID: id, Person: r.Person, Name: r.Name, Text: text})

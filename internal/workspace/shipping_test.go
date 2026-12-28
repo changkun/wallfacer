@@ -16,8 +16,8 @@ var (
 	byQueue  = shipchoice.Shipping{Land: shipchoice.LandPullAuto, Release: shipchoice.ReleaseLanding}
 )
 
-func choose(all shipchoice.Shipping, of map[string]shipchoice.Shipping) func(*Workspace) {
-	return func(ws *Workspace) { ws.Shipping, ws.ShippingOf = all, of }
+func choose(all shipchoice.Shipping, of map[string]shipchoice.Shipping) func(*Workspace) error {
+	return func(ws *Workspace) error { ws.Shipping, ws.ShippingOf = all, of; return nil }
 }
 
 // stored returns the workspace as the next start of the server reads it.

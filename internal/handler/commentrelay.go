@@ -41,17 +41,19 @@ type CommentRelay struct {
 	people  map[string]speccomment.Person            // by the author ids in the threads
 	sendUp  func(speccomment.Event) error            // to the server
 
-	changed *pubsub.Hub[struct{}] // the threads are not as they were
+	changed *pubsub.Hub[struct{}] // tells that the threads here or in another relay are not as they were
 	log     *slog.Logger
 }
 
-// NewCommentRelay returns an empty relay. Wire SetSendUp to the connector and
-// HandleInbound to the connector's OnInbound callback.
-func NewCommentRelay() *CommentRelay {
+// NewCommentRelay returns an empty relay for the server of a [Team]. Wire SetSendUp to the
+// connector and HandleInbound to the connector's OnInbound callback.
+func (h *Handler) NewCommentRelay() *CommentRelay { return newCommentRelay(h.teamSaid) }
+
+func newCommentRelay(changed *pubsub.Hub[struct{}]) *CommentRelay {
 	return &CommentRelay{
 		threads: make(map[string]map[string]speccomment.Thread),
 		people:  make(map[string]speccomment.Person),
-		changed: pubsub.NewHub[struct{}](),
+		changed: changed,
 		log:     slog.Default(),
 	}
 }

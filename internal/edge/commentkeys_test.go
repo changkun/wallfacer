@@ -25,10 +25,12 @@ import (
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/server/servertest"
 	"latere.ai/x/wallfacer/internal/speccomment"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/workspace"
+	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
 const (
@@ -51,7 +53,7 @@ func reading(t *testing.T, host string, access testrepo.Access) (r *readable, fo
 	t.Helper()
 	folder = testrepo.New(t, "a.md", "A")
 	testrepo.Behind(t, folder, commentedAt, host, access)
-	return &readable{ask: boardkey.Find, workspaces: func(*workspace.Principal) ([]workspace.Workspace, error) {
+	return &readable{ask: boardkey.Find, workspaces: func() ([]workspace.Workspace, error) {
 		return []workspace.Workspace{{Folders: []string{folder}}}, nil
 	}}, folder
 }
@@ -186,7 +188,7 @@ func TestCommentKeys_KeptWhenSomethingFails(t *testing.T) {
 	bo.makeFirstKey(t.Context(), commentedRepo) // which the host refuses
 	cy, _ := reading(t, host, testrepo.Write)
 	cy.look(t.Context(), false)
-	cy.workspaces = func(*workspace.Principal) ([]workspace.Workspace, error) { return nil, errors.New("no list") }
+	cy.workspaces = func() ([]workspace.Workspace, error) { return nil, errors.New("no list") }
 	cy.asked[commentedRepo] = reply{yes: time.Now()}
 	cy.makeFirstKey(t.Context(), commentedRepo) // which does not know the folder
 
@@ -201,10 +203,12 @@ func TestCommentKeys_KeptWhenSomethingFails(t *testing.T) {
 }
 
 // commentsOf returns the first comments of the threads that a console shows.
-func commentsOf(t *testing.T, s *workspaceServer) []string {
+func commentsOf(t *testing.T, s *workspaceServer) []string { return commentsIn(t, s, "app") }
+
+func commentsIn(t *testing.T, s *workspaceServer, workspace string) []string {
 	t.Helper()
 	var all []string
-	for _, th := range threadsOf(t, s) {
+	for _, th := range threadsIn(t, s, workspace) {
 		all = append(all, th.Said[0].Text)
 	}
 	slices.Sort(all)
@@ -217,10 +221,12 @@ type shownThread struct {
 	Said   []struct{ Text string }
 }
 
-func threadsOf(t *testing.T, s *workspaceServer) []shownThread {
+func threadsOf(t *testing.T, s *workspaceServer) []shownThread { return threadsIn(t, s, "app") }
+
+func threadsIn(t *testing.T, s *workspaceServer, workspace string) []shownThread {
 	t.Helper()
 	var list struct{ Threads []shownThread }
-	if err := json.Unmarshal(s.ask(http.MethodGet, "/api/o/local/w/app/comments").Body.Bytes(), &list, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(s.ask(http.MethodGet, "/api/o/local/w/"+workspace+"/comments").Body.Bytes(), &list, jsonopt.Read); err != nil {
 		t.Fatal(err)
 	}
 	return list.Threads
@@ -250,7 +256,12 @@ func bodies(threads []speccomment.Thread) []string {
 // says writes a comment for the team.
 func says(t *testing.T, s *workspaceServer, text string) {
 	t.Helper()
-	if !comment(t, s, "app", text) {
+	saysIn(t, s, "app", text)
+}
+
+func saysIn(t *testing.T, s *workspaceServer, workspace, text string) {
+	t.Helper()
+	if !comment(t, s, workspace, text) {
 		t.Fatalf("%q is only on the own computer", text)
 	}
 }
@@ -260,7 +271,8 @@ func says(t *testing.T, s *workspaceServer, text string) {
 // before there were keys says the same.
 func claims(t *testing.T, team *servertest.Team, m servertest.Member) *handler.CommentRelay {
 	t.Helper()
-	c, got := m.Computer(), handler.NewCommentRelay()
+	c, dir := m.Computer(), t.TempDir()
+	got := newHandler(t, workspacetest.Manager(t, dir), &runnertest.MockRunner{}, dir).NewCommentRelay()
 	answered := make(bell, 1)
 	connector := client.NewConnector(client.Config{
 		Access: func() (client.Access, bool) {

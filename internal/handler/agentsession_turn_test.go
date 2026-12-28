@@ -271,8 +271,9 @@ func TestAgentTurn_SpecsArePushed(t *testing.T) {
 				},
 				scriptedTurn{stdout: agentReply("s1", "Nothing more to change.")},
 			)
-			if _, err := f.h.workspace.Update(f.h.id, func(w *workspace.Workspace) {
+			if _, err := f.h.workspace.Update(f.h.id, func(w *workspace.Workspace) error {
 				w.Shipping = shipchoice.Shipping{Land: tc.land, Release: shipchoice.ReleaseNone}
+				return nil
 			}); err != nil {
 				t.Fatal(err)
 			}

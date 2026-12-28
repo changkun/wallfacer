@@ -73,7 +73,7 @@ func boardOf(t *testing.T, who *visitor, organization string) *liveServer {
 	t.Helper()
 	s, dir := startRunOnASpec(t, "AUTH_URL=")
 	logInAt(t, dir, who, organization)
-	s.waitForCoordination(t, coordination{State: "connected", OptedIn: true, SignedIn: true})
+	s.waitForServer(t, "connected")
 	return s
 }
 

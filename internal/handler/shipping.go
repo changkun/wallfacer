@@ -112,12 +112,13 @@ const organizationAnswers = 3 * time.Second
 // proposalOfOrganization asks the server how the organization ships that the workspace is
 // shared with, and reports whether the workspace does otherwise.
 func (b *Board) proposalOfOrganization(ctx context.Context, ws workspace.Workspace) (shipping.Proposal, bool) {
-	if !b.isShown() && b.desk.Load() == nil {
+	team := b.joined(ws.Organization)
+	if team == nil || !ws.Shown && ws.TeamBoard == nil {
 		return shipping.Proposal{}, false
 	}
 	within, cancel := context.WithTimeout(ctx, organizationAnswers)
 	defer cancel()
-	way, said, err := b.team.Shipping(within)
+	way, said, err := team.Shipping(within)
 	if err != nil && ctx.Err() == nil {
 		logger.Handler.WarnContext(ctx, "how the organization ships cannot be read", "error", err)
 	}

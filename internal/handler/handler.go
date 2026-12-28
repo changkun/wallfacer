@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"latere.ai/x/pkg/metrics"
+	"latere.ai/x/pkg/pubsub"
 	"latere.ai/x/pkg/trackedwg"
 
 	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
@@ -39,8 +40,10 @@ type Handler struct {
 	// for; see goBackground.
 	background trackedwg.WaitGroup
 
-	// commentRelay has the comments on specs that a team shares.
-	commentRelay *CommentRelay
+	// teams are the organizations that this computer has joined. teamSaid tells that what one
+	// of them says about specs is not as it was.
+	teams    Teams
+	teamSaid *pubsub.Hub[struct{}]
 	// verifier drives adversarial post-run verification (review). It is set
 	// once in NewHandler and never mutated; ReviewEnabled() is the runtime gate.
 	verifier wadversarial.Verifier
@@ -74,7 +77,6 @@ type Handler struct {
 	// SetCrier.
 	crier func(context.Context, notice.Notice)
 	// team is the organization that sees some workspaces. It is empty until SetTeam.
-	team Team
 	// rules are those of the organization. Nil until SetRules.
 	rules *rules.Book
 	// wishes is what they want to be told. It is read again after the settings
@@ -104,7 +106,8 @@ func NewHandler(workspaces *workspace.Manager, r runner.Interface, configDir str
 		workspace:          workspaces,
 		boards:             newBoards(),
 		runner:             r,
-		commentRelay:       NewCommentRelay(),
+		teams:              noTeams{},
+		teamSaid:           pubsub.NewHub[struct{}](),
 		host:               noHost{},
 		configDir:          configDir,
 		retentionDays:      constants.DefaultTombstoneRetentionDays,

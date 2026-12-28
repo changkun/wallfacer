@@ -16,6 +16,7 @@ import (
 	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/coordinator"
+	joining "latere.ai/x/wallfacer/internal/joining/client"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/server"
@@ -84,9 +85,7 @@ func TestRulesOfTheTeam(t *testing.T) {
 	says(rules.ByPull)
 	soon(refused)
 	leave(t, his.kept())
-	if refused() {
-		t.Error("the rule holds on a computer that has left the server")
-	}
+	soon(func() bool { return !refused() })
 	soon(func() bool {
 		text, err := os.ReadFile(filepath.Join(his.configDir, "rules.json"))
 		return err == nil && !strings.Contains(string(text), string(rules.ByPull))
@@ -98,15 +97,18 @@ func TestRulesOfTheTeam(t *testing.T) {
 func TestRules_AreNotAskedForWhileTheServerIsOff(t *testing.T) {
 	team, ada := servertest.New(t)
 	hers, folder := inTeam(t, team, ada, testrepo.New(t, "a.md", "A"))
-	gate := &coordinationGate{servers: commentServers{joined: &joinedServer{kept: hers.kept()}}}
-	k := &ruleKeeper{gate: gate, book: openMembership(t.TempDir(), filepath.Join(hers.configDir, ".env")).rules, version: "v1"}
+	joined := openOrganizations(t.TempDir(), filepath.Join(hers.configDir, ".env"))
+	m := (*joined.members.Load())[0]
+	token := heldToken{kept: joined.kept, of: m}
+	var on bool
+	k := &ruleKeeper{at: func() (joining.Server, string, bool) { return m.Server, token.value(), on }, computer: m.ID, book: joined.rules, version: "v1"}
 	change := server.RulesChange{Rules: rules.Rules{Repositories: []string{coordinator.RepoKey(folder)}, Land: rules.ByPull}}
 	if code := ada.Ask(http.MethodPut, "/rules", change, nil); code != http.StatusNoContent {
 		t.Fatalf("the rules are answered %d", code)
 	}
 	asks := func(opted, want bool) {
 		t.Helper()
-		gate.optedIn.Store(opted)
+		on = opted
 		if changed, err := k.ask(t.Context()); changed != want || err != nil {
 			t.Errorf("with %v the rules have changed: %v, %v", opted, changed, err)
 		}
@@ -119,12 +121,12 @@ func TestRules_AreNotAskedForWhileTheServerIsOff(t *testing.T) {
 	}
 
 	// What waits here for other rules hears of a change, and of nothing else.
-	gate.optedIn.Store(true)
+	on = true
 	ruled, heard := make(bell, 1), make(chan rules.Land, 10)
 	k.changed = func() { heard <- k.book.Of(folder).Land }
 	ctx, stop := context.WithCancel(t.Context())
 	ended := make(chan struct{})
-	go func() { defer close(ended); k.follow(ruled)(ctx) }()
+	go func() { defer close(ended); k.follow(ctx, ruled) }()
 	ruled.ring()
 	change = server.RulesChange{Number: 1, Rules: rules.Rules{Repositories: change.Rules.Repositories, Land: rules.ByMerger}}
 	waittest.For(t, 10*time.Second, func() bool { return len(ruled) == 0 })
@@ -149,11 +151,10 @@ func TestRules_AreNotAskedForWhileTheServerIsOff(t *testing.T) {
 	}
 }
 
-func TestOpenMembership_WithABrokenFile(t *testing.T) {
+func TestOpenOrganizations_WithABrokenFile(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "rules.json"), "{")
-	m := openMembership(dir, filepath.Join(dir, ".env"))
-	if n := m.rules.Given("").Number; n != 0 {
+	if n := openOrganizations(dir, filepath.Join(dir, ".env")).rules.Given("").Number; n != 0 {
 		t.Errorf("a broken file has the rules number %d", n)
 	}
 }

@@ -82,12 +82,14 @@ type Workspace struct {
 
 	// NotesHidden keeps from the agents of the workspace that it has notes.
 	NotesHidden bool `json:"notes_hidden,omitzero"`
-	// ShownTo names the organization whose members see the tasks of the workspace,
-	// and is empty while nobody else does. It is not one that this computer joins
-	// later.
-	ShownTo string `json:"shown_to,omitempty"`
-	// TeamBoard is the board of a team that the workspace shows, and nil for one of the
-	// person alone. Nobody is shown the tasks in another way then, so ShownTo is empty.
+	// Organization names the one that the workspace belongs to, or is [Personal]. Nothing about
+	// it goes to another one. It is empty while nobody has said, which [Manager.Settle] ends,
+	// and it stays when this computer leaves the organization: nobody gets the workspace then.
+	Organization string `json:"organization,omitempty"`
+	// Shown is whether the members of the organization see its tasks.
+	Shown bool `json:"shown,omitzero"`
+	// TeamBoard is the board of the organization that the workspace shows, and nil for one of
+	// the person alone. Nobody is shown the tasks in another way then, so Shown is false.
 	TeamBoard *TeamBoard `json:"team_board,omitzero"`
 
 	// CreatedBy is the subject of the person who made the workspace, empty when
@@ -112,10 +114,12 @@ type Workspace struct {
 	OpenedAt string `json:"opened_at,omitempty"`
 }
 
+// Personal is the organization of a workspace that belongs to the person and to no team.
+const Personal = "personal"
+
 // A TeamBoard is the board of a team that a workspace shows.
 type TeamBoard struct {
-	Organization string `json:"organization"` // as for ShownTo
-	ID           string `json:"id"`           // at the server of the organization
+	ID string `json:"id"` // at the server of the organization
 	// Repositories are those of the board. The folders are checked out from them.
 	Repositories []string `json:"repositories"`
 }
@@ -136,12 +140,14 @@ func (w Workspace) Label() string {
 // UnmarshalJSON accepts both the current `folders` key and the legacy
 // `workspaces` key (used by the pre-redesign workspace-groups.json), so the
 // existing on-disk file still loads until migration rewrites it. When both are
-// present `folders` wins.
+// present `folders` wins. Version 0.8 named the organization of a workspace only
+// when its members saw the tasks, in `shown_to`.
 func (w *Workspace) UnmarshalJSON(data []byte) error {
 	type alias Workspace // avoid recursion
 	var shadow struct {
 		alias
 		LegacyWorkspaces []string `json:"workspaces"`
+		LegacyShownTo    string   `json:"shown_to"`
 	}
 	if err := json.Unmarshal(data, &shadow, jsonopt.Read); err != nil {
 		return err
@@ -149,6 +155,9 @@ func (w *Workspace) UnmarshalJSON(data []byte) error {
 	*w = Workspace(shadow.alias)
 	if len(w.Folders) == 0 && len(shadow.LegacyWorkspaces) > 0 {
 		w.Folders = shadow.LegacyWorkspaces
+	}
+	if shadow.LegacyShownTo != "" {
+		w.Organization, w.Shown = shadow.LegacyShownTo, true
 	}
 	return nil
 }

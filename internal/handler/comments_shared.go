@@ -23,10 +23,6 @@ var (
 	errNotTold = errors.New("the server was not told")
 )
 
-// CommentRelay returns what the connection to the server of a team is for. Until there is one,
-// all comments are on this computer only.
-func (h *Handler) CommentRelay() *CommentRelay { return h.commentRelay }
-
 // sharedComments are the threads on files of a workspace where a team shares those on specs.
 // What people say in these is at their server. The folder has the other threads, and of these
 // only what [comments.Folder.Follow] keeps.
@@ -42,17 +38,19 @@ type sharedComments struct {
 }
 
 func (b *Board) sharedComments(ctx context.Context) sharedComments {
-	s := sharedComments{Folder: b.store.Comments(), relay: b.commentRelay, repos: map[string]string{}, me: b.host.Member(), text: b.textOf}
+	s := sharedComments{Folder: b.store.Comments(), repos: map[string]string{}, text: b.textOf}
+	team := b.team()
+	if team == nil || !team.SharesComments() {
+		return s
+	}
+	s.relay, s.me = team.Comments, team.Member
 	if p := principalFrom(ctx); s.me == "" && p != nil {
 		s.me = p.Sub
-	}
-	if !b.host.SharesComments() {
-		return s
 	}
 	for _, folder := range b.Folders() {
 		switch repo := coordinator.RepoKey(folder); {
 		case repo == "", s.repos[repo] != "": // nobody else has it, or it is there twice
-		case b.host.CannotRead(repo):
+		case team.CannotRead(repo):
 			s.unreadable = append(s.unreadable, repo)
 		default:
 			s.repos[repo] = folder
@@ -270,10 +268,10 @@ func (s sharedComments) describe(list *commentList) {
 // comments.
 func (b *Board) answerTeam() {
 	said, stopSaid := b.store.WatchComments()
-	came, stopCame := b.commentRelay.Watch()
+	id, came := b.teamSaid.SubscribeWake()
 	b.watchers.Go(func() {
 		defer stopSaid()
-		defer stopCame()
+		defer b.teamSaid.UnsubscribeWake(id)
 		for {
 			if err := b.sharedComments(b.open).handOver(); err != nil && b.open.Err() == nil {
 				logger.Handler.Info("answers of agents to comments of a team wait on this computer", "workspace", b.id, "error", err)

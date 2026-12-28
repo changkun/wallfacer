@@ -427,7 +427,7 @@ func TestRules_WhatTheHostHolds(t *testing.T) {
 	holds(`{"land":"host","release":"host","review":"host"}`)
 	// Another repository of theirs is on a host that cannot be asked.
 	other := atHost(t)
-	_, err := f.m.Update(f.ws, func(ws *workspace.Workspace) { ws.Folders = append(ws.Folders, other) })
+	_, err := f.m.Update(f.ws, func(ws *workspace.Workspace) error { ws.Folders = append(ws.Folders, other); return nil })
 	must(t, err)
 	_, err = team.book.Take("computer", rules.Given{Rules: rules.Rules{Repositories: []string{team.about, "github.com/acme/tally"}, Land: rules.ByPull}})
 	must(t, err)

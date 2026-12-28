@@ -59,6 +59,7 @@ type Manager struct {
 	// persistMu makes one read, change and write of the list at a time. It is
 	// never taken while mu is held.
 	persistMu sync.Mutex
+	fresh     string // the organization of a new workspace, see Settle; under persistMu
 
 	mu   sync.RWMutex
 	open map[string]*openWorkspace // by data key
@@ -197,7 +198,7 @@ func (m *Manager) Opened() []Snapshot {
 }
 
 // Subscribe returns a channel that tells when a workspace was opened or closed,
-// or got other folders. Several changes at once can be told once.
+// or got other folders or another organization. Several changes at once can be told once.
 func (m *Manager) Subscribe() (int, <-chan struct{}) {
 	m.subsMu.Lock()
 	defer m.subsMu.Unlock()
