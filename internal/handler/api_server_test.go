@@ -32,6 +32,7 @@ import (
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
@@ -159,6 +160,7 @@ type stubRunner struct {
 	// task are stopped and its worktrees are removed.
 	onStop, onCleanup func(uuid.UUID)
 	onTakeOut         func(uuid.UUID) // when a task leaves the line of what lands
+	onLook            func()          // when git is asked what a person has to look at
 
 	handedOver []store.TaskStatus // how the tasks stood whose work was handed over
 
@@ -175,6 +177,13 @@ func newStubRunner() *stubRunner {
 		runs:       map[uuid.UUID]agentRun{},
 		synced:     map[uuid.UUID]bool{},
 	}
+}
+
+func (r *stubRunner) ToLookAt(ctx context.Context, task *store.Task) ([]look.File, error) {
+	if r.onLook != nil {
+		r.onLook()
+	}
+	return r.MockRunner.ToLookAt(ctx, task)
 }
 
 // RunBackground notes what the agent would be told at this moment: the messages

@@ -1,0 +1,115 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package handler_test
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"sync"
+	"testing"
+
+	"github.com/google/uuid"
+	"latere.ai/x/pkg/wait/waittest"
+
+	"latere.ai/x/wallfacer/internal/store"
+)
+
+// slowGit puts a git before the real one that waits, once hold was called, until release is.
+// Held says that somebody waits.
+type slowGit struct {
+	t   *testing.T
+	dir string
+}
+
+func newSlowGit(t *testing.T) *slowGit {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("a script cannot stand in for git there")
+	}
+	git, err := exec.LookPath("git")
+	must(t, err)
+	g := &slowGit{t: t, dir: t.TempDir()}
+	script := "#!/bin/sh\nif [ -e '" + g.dir + "/hold' ]; then : > '" + g.dir + "/held'; fi\n" +
+		"while [ -e '" + g.dir + "/hold' ]; do sleep 0.02; done\nexec '" + git + "' \"$@\"\n"
+	must(t, os.WriteFile(filepath.Join(g.dir, "git"), []byte(script), 0o700)) //nolint:gosec // it is run
+	t.Setenv("PATH", g.dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return g
+}
+
+func (g *slowGit) hold() { must(g.t, os.WriteFile(filepath.Join(g.dir, "hold"), nil, 0o600)) }
+
+func (g *slowGit) held() bool {
+	_, err := os.Stat(filepath.Join(g.dir, "held"))
+	return err == nil
+}
+
+func (g *slowGit) release() { must(g.t, os.RemoveAll(filepath.Join(g.dir, "hold"))) }
+
+// askedSlowly has git take its time with a request about a waiting task. Answer lets git go
+// on and returns the answer. What asks begins has ended before the server does.
+func askedSlowly(t *testing.T, path string) (a *api, id uuid.UUID, asks *sync.WaitGroup, answer func() *httptest.ResponseRecorder) {
+	t.Helper()
+	g := newSlowGit(t)
+	a, asks = newAPI(t), new(sync.WaitGroup)
+	t.Cleanup(func() { g.release(); asks.Wait() })
+	repo := newRepo(t)
+	id = a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, addWorktree(t, repo, "task/a"))
+	a.r.onLook = func() {
+		if err := exec.CommandContext(t.Context(), "git", "--version").Run(); err != nil {
+			t.Error(err)
+		}
+	}
+	g.hold()
+	answers := make(chan *httptest.ResponseRecorder, 1)
+	asks.Go(func() { answers <- a.post(id, path, "") })
+	waittest.For(t, waitLimit, g.held)
+	return a, id, asks, func() *httptest.ResponseRecorder {
+		g.release()
+		return <-answers
+	}
+}
+
+// While git answers a request about one task, every other request goes on, also one about the
+// same task, which counts.
+func TestSlowGit_HoldsUpNoOtherRequest(t *testing.T) {
+	for path, refused := range map[string]string{"/test": "task_changed", "/sync": "task_not_stopped", "/done": "task_changed"} {
+		t.Run(path, func(t *testing.T) {
+			a, id, asks, answer := askedSlowly(t, path)
+			other := a.seed(t, store.TaskStatusWaiting, "sess-2")
+			quick := make(chan *httptest.ResponseRecorder, 2)
+			asks.Go(func() {
+				quick <- a.post(other, "/feedback", `{"message":"use a map"}`)
+				quick <- a.do(http.MethodPatch, taskPath(id), `{"status":"cancelled"}`)
+			})
+			waittest.For(t, waitLimit, func() bool { return len(quick) == 2 })
+			wantReply(t, <-quick, http.StatusOK, "resumed")
+			wantReply(t, <-quick, http.StatusOK, "cancelled")
+
+			wantReply(t, answer(), http.StatusConflict, `"code":"`+refused+`"`)
+			if got := a.status(t, id); got != store.TaskStatusCancelled {
+				t.Errorf("the cancelled task is %s", got)
+			}
+		})
+	}
+}
+
+// What git said is about the task as it was. When it has changed since and waits all the same,
+// the person looks at it again.
+func TestSlowGit_SaysNothingAboutATaskThatChanged(t *testing.T) {
+	for _, path := range []string{"/test", "/sync", "/done"} {
+		t.Run(path, func(t *testing.T) {
+			a, id, _, answer := askedSlowly(t, path)
+			must(t, a.s.UpdateTaskResult(t.Context(), id, "other work", "sess-1", "end_turn", 2))
+			wantReply(t, answer(), http.StatusConflict, `"code":"task_changed"`)
+			if got := a.status(t, id); got != store.TaskStatusWaiting {
+				t.Errorf("the task is %s", got)
+			}
+			wantReply(t, a.post(id, path, ""), http.StatusOK, "")
+		})
+	}
+}

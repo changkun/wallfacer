@@ -5,9 +5,12 @@ package handler
 
 import (
 	"cmp"
+	"context"
 	"math"
 	"net/http"
 	"sync"
+
+	"latere.ai/x/wallfacer/internal/store"
 )
 
 // unlimitedTasks is the limit of a workspace that has none, which is stored as
@@ -54,4 +57,24 @@ var (
 // ResumeTask, SyncTask, and checkAndSyncWaitingTasks — any code path that
 // transitions a task to in_progress or committing, on any board: the limit of the
 // server is that of all of them together.
+//
+// Git is asked before it is taken, because one slow repository would hold up every
+// workspace. What was found out counts only for a task that has not changed since, see
+// [Board.unchanged].
 var promoteMu sync.Mutex
+
+var failTaskChanged = newFailure(http.StatusConflict, "task_changed",
+	"The task has changed in the meantime, so nothing was done. Look at its present state, and try again.")
+
+// unchanged refuses a task that is not as it was when the caller read it. The caller holds
+// promoteMu.
+func (b *Board) unchanged(ctx context.Context, read *store.Task) *refusal {
+	now, err := b.store.GetTask(ctx, read.ID)
+	switch {
+	case err != nil:
+		return &refusal{failure: failTaskNotFound}
+	case now.Status != read.Status || !now.UpdatedAt.Equal(read.UpdatedAt):
+		return &refusal{failure: failTaskChanged}
+	}
+	return nil
+}

@@ -328,12 +328,6 @@ func (b *Board) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	}
 
 	s := b.store
-
-	// The automatic submit changes a waiting task under the same lock. Without
-	// it, the task could be committed while the test starts.
-	promoteMu.Lock()
-	defer promoteMu.Unlock()
-
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskNotFound, nil)
@@ -346,6 +340,15 @@ func (b *Board) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	prompt, err := b.testPrompt(r.Context(), task, cmp.Or(strings.TrimSpace(req.Criteria), task.Criteria))
 	if err != nil {
 		fail(w, r, failTaskDiff, err)
+		return
+	}
+
+	// The automatic submit changes a waiting task under the same lock. Without
+	// it, the task could be committed while the test starts.
+	promoteMu.Lock()
+	defer promoteMu.Unlock()
+	if refused := b.unchanged(r.Context(), task); refused != nil {
+		refused.answer(w, r)
 		return
 	}
 	if err := b.startTest(r.Context(), s, id, prompt, store.TriggerUser); err != nil {
@@ -475,12 +478,17 @@ func unfinishedInWorktrees(ctx context.Context, task *store.Task) (bool, error) 
 // for it, so it does not wait for room.
 func (b *Board) SyncTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	s := b.store
+	read, err := s.GetTask(r.Context(), id)
+	if err != nil {
+		fail(w, r, failTaskNotFound, nil)
+		return
+	}
+	unfinished, gitErr := unfinishedInWorktrees(r.Context(), read)
 
 	// The watchers change a waiting task under the same lock. Without it, a
 	// commit could start between the look at the task and its sync.
 	promoteMu.Lock()
 	defer promoteMu.Unlock()
-
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskNotFound, nil)
@@ -507,9 +515,12 @@ func (b *Board) SyncTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 		httpjson.Write(w, http.StatusOK, statusAnswer{Status: "syncing"})
 		return
 	}
-	unfinished, err := unfinishedInWorktrees(r.Context(), task)
-	if err != nil {
-		fail(w, r, failInternal, err)
+	if refused := b.unchanged(r.Context(), read); refused != nil {
+		refused.answer(w, r)
+		return
+	}
+	if gitErr != nil {
+		fail(w, r, failInternal, gitErr)
 		return
 	}
 	if unfinished {
