@@ -1,0 +1,176 @@
+---
+title: One Purpose for Each Page
+status: drafted
+depends_on:
+  - specs/shared/console-redesign.md
+affects:
+  - frontend/src/shell/nav.ts
+  - frontend/src/board/
+  - frontend/src/plan/
+  - frontend/src/mission/
+  - frontend/src/notes/
+  - frontend/src/shipping/
+  - frontend/src/files/
+  - frontend/src/artifacts/
+  - frontend/src/whiteboard/
+  - internal/handler/whiteboard.go
+  - docs/guide/
+effort: large
+created: 2026-12-28
+updated: 2026-12-28
+author: changkun
+dispatched_task_id: null
+---
+
+# One Purpose for Each Page
+
+## Problem
+
+The console had eleven pages in its navigation, and most of them showed all they
+knew. Whoever opened one for the first time could not say what it is for or what
+to do first. Seen in use:
+
+- An empty board and an empty chat were the same screen: a heading and a box.
+- Notes had two buttons and a list, and nothing that said a meeting can be
+  recorded. One had to make a note first and then find **Record** in it.
+- Shipping began with a list of commits.
+- Mission Control showed the specs and tasks of Plan in another form, on a page
+  of its own, with a name that says nothing.
+- The files of the workspace were behind an icon on the board.
+- Artifacts said neither where they are nor how one comes to be.
+- A drawing could be made and then not be used for anything.
+
+## The rule
+
+A page answers one question. Its answer is at the top, without a scroll, and the
+usual next step is one press. What answers another question goes to the page of
+that question, or folds to one line that says what is inside.
+
+A page has one leading button at most, and it is the usual next step. A page with
+nothing in it yet shows that same step, in the same place that it has later, so
+that nothing has to be learned twice.
+
+## The pages
+
+| Page | Its question | The step that is one press away |
+|---|---|---|
+| Chat | What do I want? | Write |
+| Plan | What comes next? | The next step of a spec or a task |
+| Board | What is worked on, and what waits for me? | Look at what waits |
+| Shipping | What do the people who use it not have yet, and what holds it up? | Release, or what is needed for it |
+| Schedule | What happens when? | New entry |
+| Notes | What was said? | Record, or write |
+| Files | What is in the folder? | Open a file |
+| Whiteboard | How do I draw it for an agent? | Ask an agent |
+| Agents | Who works on a task, in which order? | Try it |
+
+The first four follow the way of work from a wish to the people who use it, and
+stand together at the top of the navigation. The five others are what one takes
+from the shelf. Settings, Analytics and Docs are in the menu at the foot.
+
+Search stays above both. A page that has gone leads to where its content is now:
+`/mission` to `/plan?view=map`, `/artifacts` to `/files`.
+
+## Board
+
+Without a task the board shows its four columns, and **New task** as the first
+row of Backlog, where it always is. The offer of the team's board for the same
+repository stands above the columns. The box and its heading go: Chat is where a
+wish is written, and `N` opens the form.
+
+## Plan
+
+**List** and **Map** switch between two views of the same thing. The map is what
+was Mission Control, with all that it could do: the search, the filter by state,
+the archived ones, the longest chain of what waits for each other, the next
+steps. The view is in the address (`view=map`) and is kept for the browser.
+
+Without a chosen spec, the list has the next steps beside it, each with the
+button that does it. They come from the same function as those of the map.
+
+Finished specs whose code has changed since are one row above the list, which
+says how many there are and why. It is pressed as a whole and shows only those.
+**They are still right** for all of them stands there and nowhere else, because
+it is a statement about something that one should have seen.
+
+## Notes
+
+The page begins with a field to write in. Below its text are **Record**,
+**Transcript** and **Save**. A note exists once it has something in it: the text,
+a recording or a transcript. Its title is the first line of what was written, for
+a recording the event that it belongs to, or else its day and time, until the
+write-up names it. A note that is empty when one leaves it is deleted, without a
+question, since nothing is lost.
+
+## Shipping
+
+The heading is the answer: how many tasks and commits are not released, since
+when, and whether the checks pass. The button beside it releases, or says why it
+cannot. Where nothing is released, it says how much came onto the branch this
+week, without a button.
+
+Below it are, in this order and only if there is something:
+
+1. What needs the person: failed checks, a pull request that can be merged, a
+   review that somebody waits for, an error in production.
+2. What will be in the release: five rows, and the rest behind one press.
+3. One line each, folded: what is on its way and needs nobody, what is released
+   and where it runs, and the record of who accepted what.
+
+With several repositories, the second part has one group for each.
+
+Before anybody has said how the work ships, one card asks for it, with what
+Wallfacer read from the repository as the proposed answer.
+
+## Files
+
+A page with the tree at the side and the open files beside it, under one tab
+each. It takes over what stood beside the board: the tree, the comments on code,
+the prompts of tasks and the editor. `E` leads there from everywhere, and a place
+such as `main.go:12` in an answer opens there. The address names the file and the
+line, so that a file can be linked to.
+
+Artifacts are files, so they are a part of this page: the web pages under
+`artifacts/` stand above the tree. An opened one is shown as a page, and
+**Source** shows its text. **New page** asks what it should be, and an agent
+writes it in a chat.
+
+## Whiteboard
+
+- **Several drawings**, each with a name. They are files in the folder
+  `whiteboards/` of the data of the workspace. The drawing that existed becomes
+  the first one.
+- **What is saved is always said**, beside the name: when it was saved, or why
+  not.
+- **Shapes** opens a panel with symbols that come with Wallfacer: machines,
+  databases, queues, people, screens, documents, arrows of a process. They are
+  drawn from data in the program and ask no other site for anything. What one
+  adds to the library of the drawing program is kept beside them.
+- **Ask an agent** opens the chat with a picture of the drawing attached, or of
+  what is selected, and the texts of the drawing below it, so that an agent whose
+  model reads no pictures has them too.
+- The menu of the drawing program keeps what works here. Opening and saving
+  files goes; a picture can still be saved.
+
+## Agents
+
+Has a spec of its own, because it is about what runs and not about a page.
+
+## Order of the work
+
+1. The navigation, the empty board, the two views of Plan.
+2. Notes and Shipping.
+3. Files with the artifacts.
+4. The whiteboard.
+5. Agents.
+
+Each step brings its tests, its guide and its pictures.
+
+## Decisions
+
+- **The board loses its panel of files.** A file beside the board was useful to
+  few and hid the way for everybody. What was open there is open on the page.
+- **Whiteboard stays a page.** It could have become a kind of note. A drawing
+  needs the whole width, and its next step is a chat and not a write-up.
+- **No page is removed without its functions having a place.** The table above
+  says where each is now.
