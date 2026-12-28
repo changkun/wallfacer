@@ -519,6 +519,25 @@ describe('a chat that goes on elsewhere', () => {
     expect(loads()).toBe(2);
   });
 
+  it('asks for what follows the last message that it has', async () => {
+    const server = serveChats([aChat('a')]);
+    const at = (minute: number) => ({ timestamp: `2026-04-01T10:0${minute}:00.123456789Z` });
+    server.state.messages.a = [message('user', 'First question', at(1)), message('assistant', 'First answer', at(2))];
+    await page();
+    const again = async () => { server.touch('a'); await next(); };
+    const asked = () => server.calls.filter((c) => c.call === 'GET /agent/messages').map((c) => c.query.from);
+    server.state.messages.a.push(message('user', 'Second question', at(3)), message('assistant', 'Second answer', at(4)));
+    await again();
+    expect(asked()).toEqual([undefined, at(2).timestamp]);
+    expect(log()).toMatch(/First question.*First answer.*Second question.*Second answer/);
+    expect(log().match(/First answer/g)).toHaveLength(1);
+    // Somebody has deleted the messages on another device, and asked something new.
+    server.state.messages.a = [message('user', 'Something else', at(5))];
+    await again();
+    expect(log()).toContain('Something else');
+    expect(log()).not.toMatch(/First|Second/);
+  });
+
   it('shows an answer once that the server has stored late', async () => {
     const server = serveChats([aChat('a')]);
     await page();

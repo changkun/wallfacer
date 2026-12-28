@@ -121,9 +121,9 @@ func (b *Board) StopAgentSession(w http.ResponseWriter, r *http.Request) {
 // one. ?before= leaves out what is not older than a time in RFC 3339.
 //
 // ?from= is for a client that has the messages up to the one of this time: they begin with that
-// one, which shows the client that it has the beginning of the same chat. Without such a message
-// they are all, as in a chat that was emptied. A message can be older than the one before it,
-// because one that waits has the time at which it was sent.
+// one, or the first of several, which shows the client that it has the beginning of the same
+// chat. Without such a message they are all, as in a chat that was emptied. A message can be older
+// than the one before it, because one that waits has the time at which it was sent.
 func (b *Board) GetAgentMessages(w http.ResponseWriter, r *http.Request) {
 	if b.chatsNotOpened(w, r) {
 		return
@@ -145,11 +145,8 @@ func (b *Board) GetAgentMessages(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failChatUnreadable, err)
 		return
 	}
-	for i, m := range slices.Backward(stored) {
-		if !from.IsZero() && m.Timestamp.Equal(from) {
-			stored = stored[i:]
-			break
-		}
+	if i := slices.IndexFunc(stored, func(m agentsession.Message) bool { return m.Timestamp.Equal(from) }); i > 0 {
+		stored = stored[i:]
 	}
 	if !before.IsZero() {
 		stored = slices.DeleteFunc(stored, func(m agentsession.Message) bool { return !m.Timestamp.Before(before) })

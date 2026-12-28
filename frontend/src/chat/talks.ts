@@ -55,6 +55,16 @@ export interface Talk {
   isBehind: () => boolean;
 }
 
+/**
+ * What a chat has after the server was asked for its messages from the last known one on. The
+ * answer begins with that one. When the chat was emptied meanwhile it has all there are, and
+ * begins with one that is not known.
+ */
+function joined(have: ChatMessage[], got: ChatMessage[]): ChatMessage[] {
+  const at = have.findIndex((m) => m.timestamp === got[0]?.timestamp);
+  return at < 0 ? got : [...have.slice(0, at), ...got];
+}
+
 /** changed says when something last happened in a chat, as the list has it, or ''. */
 export function useTalks(workspace: () => string, changed: (key: string) => string) {
   const talks = shallowReactive(new Map<string, Talk>());
@@ -66,13 +76,15 @@ export function useTalks(workspace: () => string, changed: (key: string) => stri
   function talk(key: string): Talk {
     if (!talks.has(key)) {
       let loaded = '';
-      const history = scope.run(() => useResource(async (signal) => {
+      const history = scope.run(() => useResource(async (signal, have: ChatMessage[] = []) => {
         if (isNew(key)) return [];
         // Read before the messages are, so that one that comes meanwhile counts as new.
         const now = changed(key);
-        const messages = await api<ChatMessage[] | null>('GET', messagesUrl(key), undefined, signal);
+        const last = have.at(-1);
+        const from = last ? `&from=${encodeURIComponent(last.timestamp)}` : '';
+        const messages = await api<ChatMessage[] | null>('GET', messagesUrl(key) + from, undefined, signal);
         loaded = now;
-        return messages ?? [];
+        return joined(have, messages ?? []);
       }))!;
       const isBehind = () => !!changed(key) && changed(key) !== loaded;
       talks.set(key, reactive({ history: markRaw(history), sent: null, answer: null, unread: false, stopping: false, isBehind }) as Talk);

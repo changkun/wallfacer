@@ -21,7 +21,14 @@ export interface Entry {
   undone: boolean;
 }
 
+/** What the agent did for an answer, which never changes. Some megabytes can be read for it. */
+const turns = new WeakMap<ChatMessage, Turn>();
 function turnOf(m: ChatMessage): Turn {
+  if (!turns.has(m)) turns.set(m, readAnswer(m));
+  return turns.get(m)!;
+}
+
+function readAnswer(m: ChatMessage): Turn {
   const turn = m.events ? readTurn(m.events) : nothingYet();
   // What an answer that was stopped had said is among its steps already.
   const said = turn.answer || turn.failure || turn.steps.some((s) => s.kind === 'text');

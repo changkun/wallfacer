@@ -86,7 +86,10 @@ export function serveChats(chats: ChatSession[], answers: Record<string, unknown
       state.chats = [...state.chats, chat];
       return chat;
     },
-    'GET /agent/messages': (_: unknown, url: URL) => state.messages[of(url)] ?? null,
+    'GET /agent/messages': (_: unknown, url: URL) => {
+      const all = state.messages[of(url)] ?? null;
+      return all && all.slice(Math.max(0, all.findIndex((m) => m.timestamp === url.searchParams.get('from'))));
+    },
     'POST /agent/messages': (body: { thread: string; message: string; model?: string; focused_spec?: string; files?: string[] }) => {
       const files = body.files?.map((id) => aKept(id, `${id}.txt`));
       if (state.busy || state.waiting.some((m) => m.thread === body.thread)) {

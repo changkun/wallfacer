@@ -201,16 +201,17 @@ func TestGetAgentMessages_FromOne(t *testing.T) {
 		{Role: "user", Content: "asked", Timestamp: at},
 		{Role: "assistant", Content: "answered", Timestamp: at.Add(time.Hour)},
 		{Role: "user", Content: "waited", Timestamp: at.Add(time.Minute)},
+		{Role: "system", Content: "in the same moment", Timestamp: at.Add(time.Minute)},
 	} {
 		if err := chat.AppendMessage(m); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for from, want := range map[string][]string{
-		at.Add(time.Hour).Format(time.RFC3339Nano):   {"answered", "waited"},
-		at.Add(time.Minute).Format(time.RFC3339Nano): {"waited"},
-		at.Add(time.Second).Format(time.RFC3339Nano): {"asked", "answered", "waited"},
-		"0001-01-01T00:00:00Z":                       {"asked", "answered", "waited"},
+		at.Add(time.Hour).Format(time.RFC3339Nano):   {"answered", "waited", "in the same moment"},
+		at.Add(time.Minute).Format(time.RFC3339Nano): {"waited", "in the same moment"},
+		at.Add(time.Second).Format(time.RFC3339Nano): {"asked", "answered", "waited", "in the same moment"},
+		"0001-01-01T00:00:00Z":                       {"asked", "answered", "waited", "in the same moment"},
 	} {
 		rec := callRoute(t, h.GetAgentMessages, http.MethodGet, "/api/agent/messages?from="+from, "")
 		var messages []agentsession.Message
