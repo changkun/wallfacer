@@ -23,3 +23,14 @@ func Closed[T any](t testing.TB, ch <-chan T) {
 		t.Fatalf("still waiting after %v", Limit)
 	}
 }
+
+// Until waits until a condition holds.
+func Until(t testing.TB, holds func() bool, what string) {
+	t.Helper()
+	for end := time.Now().Add(Limit); !holds(); time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("still waiting for %s after %v", what, Limit)
+			return
+		}
+	}
+}

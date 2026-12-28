@@ -20,6 +20,19 @@ type recorder struct {
 func (r *recorder) Helper()               {}
 func (r *recorder) Fatalf(string, ...any) { r.failed = true }
 
+func TestUntil(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		r := &recorder{TB: t}
+		if testwait.Until(r, func() bool { return time.Since(start) >= testwait.Limit-time.Second }, "a while"); r.failed {
+			t.Error("a condition that holds within the limit fails the test")
+		}
+		if testwait.Until(r, func() bool { return false }, "nothing"); !r.failed {
+			t.Error("a condition that never holds does not fail the test")
+		}
+	})
+}
+
 func TestClosed(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		done := make(chan struct{})
