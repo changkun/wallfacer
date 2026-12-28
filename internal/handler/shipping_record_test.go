@@ -8,7 +8,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/record"
@@ -62,4 +64,34 @@ func TestRecord_WhatCannotBeAsked(t *testing.T) {
 	if page := decode[recordPage](t, f.changes(f.repo, "")); page.Changes == nil || len(page.Changes) != 0 {
 		t.Errorf("a branch without a commit has %+v", page)
 	}
+}
+
+// TestCommit_NamesTheTasksThatThePersonSees reads one change with its message and its
+// files, and leads to its task for those who may open that.
+func TestCommit_NamesTheTasksThatThePersonSees(t *testing.T) {
+	t.Parallel()
+	f := newShippingFixture(t, byTag)
+	task, err := f.s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "a secret plan", CreatedBy: "alice", OrgID: "acme"})
+	must(t, err)
+	must(t, os.WriteFile(filepath.Join(f.repo, "months.go"), []byte("package report\n"), 0o600))
+	git(t, f.repo, "add", "months.go")
+	git(t, f.repo, "commit", "-q", "-m", "report: months\n\nOne page each.\n\nTask: "+task.ID.String()[:8]+" Months\nAccepted-by: Anna Berg")
+	at := func(commit string) *httptest.ResponseRecorder {
+		return f.do(http.MethodGet, "/shipping/commit?"+url.Values{"folder": {f.repo}, "commit": {commit}}.Encode(), "")
+	}
+	hash := strings.TrimSpace(git(t, f.repo, "rev-parse", "HEAD"))
+	for person, org := range map[string]string{"alice": "acme", "bob": "globex"} {
+		f.signIn(t, person, org)
+		got := decode[struct {
+			record.Whole
+			Tasks []shipping.TaskName `json:"tasks"`
+		}](t, at(hash))
+		if got.Title != "report: months" || got.Text != "One page each." || !strings.Contains(got.Patch, "+package report") || got.Entries[0].By != "Anna Berg" {
+			t.Errorf("%s sees %+v", person, got)
+		}
+		if named := len(got.Tasks) == 1 && got.Tasks[0].ID == task.ID; named != (person == "alice") {
+			t.Errorf("%s is led to %+v", person, got.Tasks)
+		}
+	}
+	wantReply(t, at("main"), http.StatusNotFound, "commit_not_found")
 }

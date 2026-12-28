@@ -762,6 +762,11 @@ var Routes = []Route{
 		Tags:        []string{"shipping"},
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/shipping/commit", Name: "GetCommit",
+		Description: "The change that ended with a commit of a repository: its message, who accepted it, what had looked at it, and its patch.",
+		Tags:        []string{"shipping"},
+	},
+	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/rules/holders", Name: "GetRuleHolders",
 		Description: "Which of the rules of the organization the host of the repositories holds as well, among those that it can hold.",
 		Tags:        []string{"shipping"},

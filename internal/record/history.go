@@ -15,6 +15,7 @@ import (
 
 	"latere.ai/x/pkg/cmdexec"
 
+	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
 	"latere.ai/x/wallfacer/internal/release"
 )
 
@@ -113,6 +114,61 @@ func Read(ctx context.Context, dir, ref, from string, only Only) (Page, error) {
 	}
 	page.Next = from
 	return page, page.findReleases(ctx, dir)
+}
+
+// A Whole is one change with its message and with what it does to the files.
+type Whole struct {
+	Change
+	Text  string `json:"text"` // the message below the title, without the record
+	Patch string `json:"patch"`
+	Cut   bool   `json:"cut"` // the end of the patch is missing, because it is too long
+}
+
+// ErrNoCommit is returned for a commit that the repository does not have.
+var ErrNoCommit = errors.New("there is no such commit")
+
+// Of returns the change that ended with a commit of the repository dir.
+func Of(ctx context.Context, dir, hash string) (Whole, error) {
+	if !isCommit.MatchString(hash) {
+		return Whole{}, ErrNoCommit
+	}
+	if err := cmdexec.Git(dir, "cat-file", "-e", hash+"^{commit}").WithContext(ctx).Run(); err != nil {
+		return Whole{}, fmt.Errorf("%w: %w", ErrNoCommit, err)
+	}
+	list, err := commits(ctx, dir, atOnce+1, "--first-parent", hash)
+	if err != nil {
+		return Whole{}, err
+	}
+	steps, _ := split(list)
+	page := Page{Changes: make([]Change, 1)}
+	if page.Changes[0], err = describe(ctx, dir, steps[0]); err != nil {
+		return Whole{}, err
+	}
+	if err := page.findReleases(ctx, dir); err != nil {
+		return Whole{}, err
+	}
+	whole := Whole{Change: page.Changes[0]}
+	_, rest, _ := strings.Cut(Without(steps[0][0].message), "\n")
+	whole.Text = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(rest), whole.Title))
+	whole.Patch, whole.Cut, err = patchOf(ctx, dir, steps[0])
+	return whole, err
+}
+
+// patchOf returns what the commits of a step did together.
+func patchOf(ctx context.Context, dir string, step []commit) (patch string, cut bool, err error) {
+	last, before := step[0], step[len(step)-1].parents
+	if len(before) == 0 { // the first commit of a repository is compared with nothing
+		empty, err := cmdexec.Git(dir, "hash-object", "-t", "tree", "--stdin").WithContext(ctx).Output()
+		if err != nil {
+			return "", false, fmt.Errorf("name the empty tree: %w", err)
+		}
+		before = []string{strings.TrimSpace(empty)}
+	}
+	patch, cut, err = gitpatch.Read(ctx, dir, "diff", before[0], last.hash, "--")
+	if err != nil {
+		return "", false, fmt.Errorf("read what %s changes: %w", last.hash, err)
+	}
+	return patch, cut, nil
 }
 
 type commit struct {

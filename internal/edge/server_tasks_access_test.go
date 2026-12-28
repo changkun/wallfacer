@@ -109,6 +109,7 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 		"PreviewOutput":       "TestPreviewsOfTasksThatTheViewerSees",
 		"GetShipping":         "TestShippingPage_TasksOfAnotherPersonAreHidden",
 		"GetRecord":           "TestRecord_NamesTheTasksThatThePersonSees",
+		"GetCommit":           "TestCommit_NamesTheTasksThatThePersonSees",
 		"ListIssues":          "TestIssues_NameTheTaskThatIsForThem",
 		"ListComments":        "TestComments_OfAHiddenTask",
 		"GetProduction":       "TestProduction_TasksOfAnotherPersonAreHidden",

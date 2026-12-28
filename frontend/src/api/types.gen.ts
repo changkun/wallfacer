@@ -2873,6 +2873,31 @@ export interface SharedTask {
   remarks: SharedRemark[] | null;
 }
 
+/** shippedChange is one change with all that the page about it shows. */
+export interface ShippedChange {
+  /** the last one */
+  commit: string;
+  title: string;
+  author: string;
+  at: string;
+  commits: number;
+  /** the number of the pull request, or 0 */
+  pull: number;
+  /** the first that has it, or empty */
+  release: string;
+  /**
+   * Entries has one record for each task in it, and is empty when nobody says who
+   * accepted the change.
+   */
+  entries: RecordEntry[] | null;
+  /** the message below the title, without the record */
+  text: string;
+  patch: string;
+  /** the end of the patch is missing, because it is too long */
+  cut: boolean;
+  tasks: ShippingTask[] | null;
+}
+
 /** Shipping is how the work in a repository gets to its users. */
 export interface Shipping {
   land: ShippingLand;

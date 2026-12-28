@@ -207,3 +207,58 @@ func TestRead_WhatCannotBeAsked(t *testing.T) {
 		t.Errorf("a folder without a repository: %v", err)
 	}
 }
+
+// of returns a change as a short text: what it is, its message, and the files it changes.
+func (r repo) of(ref string) string {
+	r.t.Helper()
+	whole, err := record.Of(r.t.Context(), r.dir, r.git("rev-parse", ref))
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	text := in(record.Page{Changes: []record.Change{whole.Change}})[0]
+	for _, line := range strings.Split(whole.Patch, "\n") {
+		if name, found := strings.CutPrefix(line, "+++ b/"); found {
+			text += " +" + name
+		}
+	}
+	return text + ": " + strings.ReplaceAll(whole.Text, "\n", " ")
+}
+
+// TestOf reads each way in which a change gets onto a branch with all that it brought: the
+// commits of one landing together, and those of a pull request.
+func TestOf(t *testing.T) {
+	t.Parallel()
+	r := newRepo(t)
+	add := func(name, message string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(r.dir, name), []byte(name+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		r.git("add", name)
+		r.commit(message)
+	}
+	add("one.go", "signs: a parser"+says("1", "", ""))
+	add("two.go", "signs: count them\n\nEach line has its number."+says("1", "Anna Berg", ""))
+	r.git("tag", "v0.2.0")
+	r.git("checkout", "-q", "-b", "report")
+	add("months.go", "report: months")
+	add("years.go", "report: years")
+	r.git("checkout", "-q", "main")
+	r.git("merge", "-q", "--no-ff", "-m", "Merge pull request #7 from octo/report\n\nA report of the month\n\nWith a page for each.", "report")
+	add("hand.go", "by hand")
+	for ref, want := range map[string]string{
+		"HEAD":   "by hand +hand.go: ",
+		"HEAD~1": "A report of the month x2 #7 +months.go +years.go: With a page for each.",
+		"v0.2.0": "signs: count them x2 v0.2.0 [Task 1|Anna Berg|] +one.go +two.go: Each line has its number.",
+		"HEAD~4": "init v0.2.0 +a.txt: ",
+	} {
+		if got := r.of(ref); got != want {
+			t.Errorf("%s is\n%s\nwant\n%s", ref, got, want)
+		}
+	}
+	for _, unknown := range []string{"HEAD", "--all", strings.Repeat("0", 40)} {
+		if _, err := record.Of(t.Context(), r.dir, unknown); !errors.Is(err, record.ErrNoCommit) {
+			t.Errorf("%q: %v", unknown, err)
+		}
+	}
+}
