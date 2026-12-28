@@ -100,16 +100,6 @@ You are told of each thing once. Several that come together are one notification
 
 What the open workspace spent, and how long its tasks took. This page is about one workspace; the others hold for all. See [Oversight and Analytics](oversight.md#the-workspace).
 
-### Organizations
-
-The organizations that this computer has joined, each with its server and as whom, and what is wrong when it is not connected. A team shares its [board](team.md), its [rules](rules.md) and [comments on specs](comments.md#in-a-team) there.
-
-- **Join** takes the address of a server. [Connecting to a server](plan.md#connecting-to-a-server) has the steps.
-- **Leave** disconnects this computer from one. You are still a member, and your workspaces stay.
-- **Connect to them** is on unless you switch it off. While it is off, nothing goes to any of them.
-
-If Wallfacer was started with [`WALLFACER_COORDINATION_URL`](#operational) and has joined no organization, the switch is called **Share comments on specs**.
-
 ### GitHub
 
 Connects your GitHub account. No other sign-in is needed for it.
@@ -148,6 +138,16 @@ The issues of all your teams are offered at first. **Teams in Linear** in the [s
 ### Calendars
 
 Connects the calendars whose events are on the [schedule](schedule.md). [Calendars](calendars.md) describes each way to do so.
+
+### Organizations
+
+The organizations that this computer has joined, each with its server and as whom, and what is wrong when it is not connected. A team shares its [board](team.md), its [rules](rules.md) and [comments on specs](comments.md#in-a-team) there.
+
+- **Join** takes the address of a server. [Connecting to a server](plan.md#connecting-to-a-server) has the steps.
+- **Leave** disconnects this computer from one. You are still a member, and your workspaces stay.
+- **Connect to them** is on unless you switch it off. While it is off, nothing goes to any of them.
+
+If Wallfacer was started with [`WALLFACER_COORDINATION_URL`](#operational) and has joined no organization, the switch is called **Share comments on specs**.
 
 ### Recording
 
