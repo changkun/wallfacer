@@ -257,6 +257,24 @@ func TestAFolderInUseIsNotConverted(t *testing.T) {
 	h.migrated() // which has nothing to do, so that several can start
 }
 
+func TestAnotherOneCanStartBesideItWithTasksOfItsOwn(t *testing.T) {
+	h := homeWith(t, earlier()).migrated()
+	lock, err := folderlock.Use(h.Config)
+	h.must(err)
+	defer lock.Close()
+	p := h.Place
+	for _, folder := range []string{"nowhere", "empty"} {
+		p.Data = filepath.Join(t.TempDir(), folder)
+		if folder == "empty" {
+			h.must(os.Mkdir(p.Data, 0o755))
+		}
+		h.must(migrate.Run(p))
+		// The tasks that it then makes have the present form.
+		h.must(os.Mkdir(filepath.Join(p.Data, "0123456789abcdef"), 0o755))
+		h.must(migrate.Run(p))
+	}
+}
+
 // A number that cannot be read may stand for anything.
 func TestADamagedNumberEndsTheStart(t *testing.T) {
 	h := homeWith(t, map[string]string{"format.json": "{"})

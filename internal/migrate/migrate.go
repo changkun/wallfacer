@@ -48,7 +48,12 @@ var ErrInUse = errors.New("another Wallfacer uses this folder; stop it, then try
 // Run brings what is stored at a place into the present form. When it has that already, this
 // is the reading of a few small files. A fault is no reason to go on: the rest of the server
 // cannot read an earlier form.
-func Run(p backup.Place) error { return run(p, (*migration).parts) }
+func Run(p backup.Place) error {
+	if err := beginTasks(p); err != nil {
+		return err
+	}
+	return run(p, (*migration).parts)
+}
 
 // Organizations converts only which organizations this computer has joined, for the commands
 // that read nothing else.
@@ -126,7 +131,7 @@ type part struct {
 func (m *migration) parts() []part {
 	return []part{
 		{"the chats and the workspaces", func() (bool, error) { return isBehind(m.Config) }, m.convertFolder},
-		{"the tasks", func() (bool, error) { return isBehind(m.Data) }, m.convertData},
+		{"the tasks", m.hasEarlierTasks, m.convertData},
 		// These two are beside the env file, which can be another one at each start.
 		{"the settings", m.hasEarlierSettings, m.convertSettings},
 		{"the drawings", m.hasSingleDrawings, m.convertDrawings},

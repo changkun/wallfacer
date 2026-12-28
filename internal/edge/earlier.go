@@ -23,10 +23,10 @@ import (
 // it that listens on addr.
 func Convert(ctx context.Context, p backup.Place, addr string) error {
 	due, err := migrate.Due(p)
-	if err != nil || !due {
+	if err != nil {
 		return err
 	}
-	if IsServed(ctx, p, addr) {
+	if due && IsServed(ctx, p, addr) {
 		return fmt.Errorf("%s: %w", p.Config, migrate.ErrInUse)
 	}
 	return migrate.Run(p)

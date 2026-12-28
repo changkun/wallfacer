@@ -28,12 +28,14 @@ func TestStart_WhileAnEarlierVersionRuns(t *testing.T) {
 	for name, tt := range map[string]struct {
 		key, env string
 		starts   bool
+		newTasks bool // the folder of the tasks is not there yet
 	}{
 		"with the key of the folder":          {key: "of-this-folder", env: old},
 		"with the key of the settings":        {env: old + "WALLFACER_SERVER_API_KEY=of-this-folder\n"},
 		"for another folder":                  {key: "of-another-one-that-has-its-own-key", env: old, starts: true},
 		"before anything has made a key":      {env: old, starts: true},
 		"when there is nothing to be changed": {key: "of-this-folder", starts: true},
+		"with a new folder for the tasks":     {key: "of-this-folder", starts: true, newTasks: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -41,6 +43,9 @@ func TestStart_WhileAnEarlierVersionRuns(t *testing.T) {
 			files := map[string]string{".env": tt.env, serverAPIKeyFile: tt.key}
 			if tt.env == "" {
 				files["format.json"], files["data/format.json"] = `{"format":1}`, `{"format":1}`
+			}
+			if tt.newTasks {
+				delete(files, "data/format.json")
 			}
 			for name, content := range files {
 				path := filepath.Join(dir, name)
