@@ -41,9 +41,9 @@ const choose = (id: string) => emit('run', props.row.more!.find((m) => m.id === 
 .palette-row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 40px;
-  padding: 6px 12px;
+  gap: 10px;
+  min-height: 32px;
+  padding: 5px var(--palette-reach);
   border-radius: var(--r-sm);
   cursor: pointer;
 }
@@ -77,8 +77,8 @@ const choose = (id: string) => emit('run', props.row.more!.find((m) => m.id === 
 }
 .palette-line {
   display: flex;
-  font-size: var(--fs-md);
-  line-height: 20px;
+  font-size: var(--fs-base);
+  line-height: 18px;
 }
 .palette-title,
 .palette-context,
@@ -95,11 +95,12 @@ const choose = (id: string) => emit('run', props.row.more!.find((m) => m.id === 
   flex: none;
   max-width: 50%;
   color: var(--ink-3);
+  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
 }
 .palette-snippet {
   font-size: var(--fs-sm);
-  line-height: 18px;
+  line-height: 16px;
   color: var(--ink-3);
 }
 .palette-row[aria-selected='true'] :is(.palette-context, .palette-snippet) {
@@ -126,8 +127,8 @@ const choose = (id: string) => emit('run', props.row.more!.find((m) => m.id === 
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   border-radius: var(--r-xs);
   background: var(--ink);
   color: var(--bg);
@@ -156,8 +157,7 @@ const choose = (id: string) => emit('run', props.row.more!.find((m) => m.id === 
   }
   .palette-context {
     max-width: none;
-    font-size: var(--fs-sm);
-    line-height: 18px;
+    line-height: 16px;
   }
   .palette-dot {
     display: none;

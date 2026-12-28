@@ -42,7 +42,7 @@ async function onKey(e: KeyboardEvent) {
 .palette-types {
   display: flex;
   flex: none;
-  gap: 4px;
+  gap: 2px;
   /* It scrolls from edge to edge of the panel. */
   margin-inline: calc(-1 * var(--palette-inset));
   padding-inline: var(--palette-inset);
@@ -58,7 +58,7 @@ async function onKey(e: KeyboardEvent) {
 .palette-type {
   flex: none;
   height: var(--h-control);
-  padding: 0 11px;
+  padding: 0 8px;
   border-radius: var(--r-sm);
   color: var(--ink-2);
   font-size: var(--fs-base);

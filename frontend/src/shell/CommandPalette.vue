@@ -106,7 +106,7 @@ function keepFocus(e: MouseEvent) {
               aria-controls="palette-rows" aria-autocomplete="list" :aria-activedescendant="domId(row)" aria-label="Search" placeholder="Search"
               autocomplete="off" spellcheck="false" @keydown="onKey"
             >
-            <button type="button" class="icon-btn palette-close" aria-label="Close" title="Close" @click="close"><AppIcon name="close" :size="18" /></button>
+            <button type="button" class="icon-btn palette-close" aria-label="Close" title="Close" @click="close"><AppIcon name="close" /></button>
           </div>
           <PaletteTypes ref="types" v-model="type" />
         </header>
@@ -138,8 +138,8 @@ function keepFocus(e: MouseEvent) {
 .palette {
   /* From the edge of the panel to the text in all of its parts. A selected row
      reaches beyond the text by its own padding. */
-  --palette-inset: 24px;
-  --palette-reach: 12px;
+  --palette-inset: 16px;
+  --palette-reach: 8px;
   position: fixed;
   inset: 0;
   z-index: var(--z-layer);
@@ -150,62 +150,62 @@ function keepFocus(e: MouseEvent) {
 }
 /* One height for every text and type, so that nothing jumps while typing. */
 .palette-panel {
-  width: min(720px, 100%);
-  height: min(76dvh, 680px);
+  width: min(640px, 100%);
+  height: min(70dvh, 560px);
 }
 .palette-head {
   flex: none;
-  padding: 14px var(--palette-inset);
+  padding: 8px var(--palette-inset);
   border-bottom: 1px solid var(--rule);
 }
 .palette-top {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 10px;
+  gap: 8px;
+  margin-bottom: 4px;
 }
 .palette-field {
   flex: 1;
   min-width: 0;
-  height: 40px;
+  height: 32px;
   border: none;
   outline: none;
   background: none;
   color: var(--ink);
-  font-size: var(--fs-xl);
+  font-size: var(--fs-md);
 }
 .palette-field::placeholder {
   color: var(--ink-3);
 }
 /* The cross, not the button around it, ends where the text of the rows ends. */
 .palette-close {
-  margin-right: -10px;
+  margin-right: -7px;
 }
 .palette-body {
   flex: 1;
   min-height: 0;
-  padding: 6px calc(var(--palette-inset) - var(--palette-reach)) 14px;
+  padding: 6px calc(var(--palette-inset) - var(--palette-reach)) 8px;
   overflow-y: auto;
   overscroll-behavior-y: contain;
-  scroll-padding-block: 40px 14px;
+  scroll-padding-block: 32px 8px;
 }
 .palette-heading {
-  padding: 14px var(--palette-reach) 8px;
+  padding: 8px var(--palette-reach) 4px;
 }
 .palette-looking {
   padding-inline: var(--palette-reach);
 }
 .palette-note {
   margin: 0;
-  padding: 14px var(--palette-reach) 0;
+  padding: 8px var(--palette-reach) 0;
   color: var(--ink-3);
 }
 .palette-foot {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 20px;
-  height: 44px;
+  gap: 16px;
+  height: 34px;
   padding: 0 var(--palette-inset);
   border-top: 1px solid var(--rule);
   font-size: var(--fs-sm);
@@ -221,7 +221,6 @@ function keepFocus(e: MouseEvent) {
 }
 @media (max-width: 860px) {
   .palette {
-    --palette-inset: 20px;
     padding: 12px 8px;
   }
   .palette-foot {
