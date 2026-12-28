@@ -4,8 +4,7 @@
 package flow
 
 // Flow is an ordered composition of sub-agent roles that a task
-// executes against. v1 scope is linear with parallel-sibling steps; a
-// full DAG model lands in a follow-up and replaces Steps with Graph.
+// executes against: linear, with siblings that run in parallel.
 type Flow struct {
 	// Slug is the kebab-case identifier used in API URLs, task
 	// references, and flow-to-flow lookups. Required and unique
@@ -20,21 +19,18 @@ type Flow struct {
 
 	// Steps runs in declared order. Steps that share a
 	// RunInParallelWith entry execute concurrently (the flow
-	// engine owns that semantics). Empty is legal but uncommon;
-	// v1 built-ins always have at least one step.
+	// engine owns that semantics). Empty is legal but uncommon.
 	Steps []Step
 
-	// Builtin is true for flows shipped in the embedded catalog.
-	// User-authored flows (future) set this to false so the UI
-	// can mark them differently.
+	// Builtin is true for flows shipped in the embedded catalog, and
+	// false for those that a user wrote.
 	Builtin bool
 
 	// Agentic marks a flow that executes through the in-process topos
-	// agent-graph runtime (internal/agentgraph) instead of the legacy
-	// flow engine. The runner dispatch builds a topos.Region from the
+	// agent-graph runtime (internal/agentgraph) instead of the flow
+	// engine. The runner dispatch builds a topos.Region from the
 	// flow's steps + the agents registry, runs it, and persists the
-	// resulting trace on the task. Default false keeps every existing
-	// flow on its current execution path.
+	// resulting trace on the task.
 	Agentic bool
 
 	// Dynamic, on an agentic flow, opts the region into model-driven
@@ -75,8 +71,7 @@ const (
 
 // Step is a single node in a Flow. AgentSlug references a role in
 // internal/agents by slug; resolution happens at engine execute time
-// so flows don't hold direct agent pointers. Optional and
-// RunInParallelWith give the engine enough hints for v1 composition.
+// so flows don't hold direct agent pointers.
 type Step struct {
 	// AgentSlug references agents.Role.Slug. The flow engine
 	// resolves it via the agents registry at execute time.

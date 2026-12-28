@@ -46,6 +46,5 @@ func All() []ID {
 	return ids
 }
 
-// Default returns the harness ID to use when the user has not chosen
-// one. v1 returns Claude; a follow-up may make this configurable.
+// Default returns the harness ID to use when the user has not chosen one.
 func Default() ID { return Claude }

@@ -1,5 +1,4 @@
-// Mermaid post-processor for markdown content. Mirrors the legacy
-// ui/js/lib/markdown-render.js behavior:
+// Mermaid post-processor for markdown content:
 //   - Lazy-load mermaid v11 (already a dependency).
 //   - Read CSS custom properties so diagrams adopt the active theme.
 //   - Draw the diagram beside its source, which the renderer in markdown.ts

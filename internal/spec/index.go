@@ -59,9 +59,6 @@ const indexTitleScanMax = 200
 //
 // Resolution is deterministic: iteration follows the workspace slice
 // order. When multiple workspaces have a README, the first one wins.
-// A follow-up spec may introduce a workspace-picker for users who want
-// to choose which roadmap surfaces; for now this keeps the frontend
-// consumer simple.
 //
 // Per-workspace stat / read errors are logged and skipped rather than
 // aborting the whole resolution: a misconfigured mount on workspace A

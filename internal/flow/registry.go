@@ -36,10 +36,8 @@ func NewBuiltinRegistry() *Registry {
 }
 
 // NewRegistry returns a Registry populated with the given flows in
-// declaration order. Exported so tests (and future user-authored
-// loaders) can assemble custom registries without mutating package
-// state. Builtin is left at each flow's supplied value — callers
-// that want to distinguish user flows from built-ins set it
+// declaration order. Builtin is left at each flow's supplied value —
+// callers that want to distinguish user flows from built-ins set it
 // themselves.
 func NewRegistry(flows ...Flow) *Registry {
 	reg := &Registry{byKey: make(map[string]Flow, len(flows))}
@@ -74,11 +72,8 @@ func (r *Registry) List() []Flow {
 
 // resolveExplicit is the shared body of ResolveForTask and
 // ResolveRoutineFlow: prefer the explicit slug field, but only when it still
-// names a registered flow; otherwise default to "implement". The old
-// legacy-Kind mapping is gone -- every removed kind (idea-agent, the retired
-// brainstorm / test-only flows) already resolved to "implement", so the kind
-// extractor and ResolveLegacyKind were dead. explicitFlow differs per caller
-// (FlowID vs RoutineSpawnFlow).
+// names a registered flow; otherwise default to "implement". explicitFlow
+// differs per caller (FlowID vs RoutineSpawnFlow).
 func (r *Registry) resolveExplicit(t *store.Task, explicitFlow func(*store.Task) string) string {
 	if t == nil {
 		return "implement"

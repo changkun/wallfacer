@@ -93,8 +93,7 @@ func NewBuiltinRegistry() *Registry {
 }
 
 // NewRegistry returns a Registry populated with the given roles in
-// declaration order. Exported so tests (and future user-authored
-// loaders) can assemble registries without mutating package state.
+// declaration order.
 func NewRegistry(roles ...Role) *Registry {
 	reg := &Registry{byKey: make(map[string]Role, len(roles))}
 	for _, a := range roles {

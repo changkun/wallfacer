@@ -38,7 +38,7 @@ function loadLayout(): DockLayout {
 }
 
 // Owns the dockable panel layout (terminal, explorer, future panels). The layout
-// tree and all mutations live in lib/dock; this store adds Vue reactivity,
+// tree and all mutations live in layout.ts; this store adds Vue reactivity,
 // localStorage persistence, last-region memory, and viewport-aware resize
 // clamping.
 export const useDockStore = defineStore('dock', () => {

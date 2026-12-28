@@ -1,11 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package graph builds the unified spec+task dependency graph that the Map
-// surface renders and drives. It is the authoritative, server-side replacement
-// for the node/edge derivation that used to live in the vendored client-side
-// depgraph renderer: pure functions of a spec tree plus the task list, with no
-// store access or mutation, so the whole thing is table-testable.
+// Package graph builds the graph of specs and tasks that Mission Control draws
+// and acts on. It holds pure functions of a spec tree and the list of tasks, and
+// neither reads nor changes the store.
 package graph
 
 import (

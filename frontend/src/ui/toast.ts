@@ -24,9 +24,7 @@ export interface ToastOptions {
 }
 
 // Visible toast cap. Once the stack would exceed this, the oldest is
-// dismissed so a burst of errors can't bury the screen. The legacy UI
-// only allowed one toast at a time; five gives the user enough room to
-// read a previous one while a new one slides in without piling up.
+// dismissed so a burst of errors can't bury the screen.
 const MAX_VISIBLE_TOASTS = 5;
 
 export const useToastStore = defineStore('toast', () => {
