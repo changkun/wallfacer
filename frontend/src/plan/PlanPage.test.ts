@@ -334,7 +334,7 @@ describe('what comes next', () => {
     await open(one({ status: 'complete' }), at, {
       'GET /specs/stale-candidates': { candidates: [{ path: 'specs/a.md', title: 'Alpha', files: ['src/cart.ts'] }] }, [TRANSITION]: {},
     });
-    expect(text()).toContain('src/cart.ts');
+    expect(control('src/cart.ts').getAttribute('href')).toBe(`/files?file=${WS}/src/cart.ts`);
     await press('Mark as stale');
     expect(server.sent(TRANSITION)).toEqual([{ action: 'stale', workspace: WS, path: 'specs/a.md' }]);
   });

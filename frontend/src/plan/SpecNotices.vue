@@ -1,9 +1,11 @@
 <script setup lang="ts">
 // What a person should know about the spec before reading it, and what to do.
+import { RouterLink } from 'vue-router';
 import type { SpecStaleCandidate } from '../api/types';
+import { fileLink } from '../lib/links';
 import type { Spec } from '../stores/specs';
 import AppIcon from '../ui/AppIcon.vue';
-import { shortened } from './specPath';
+import { isFile, shortened } from './specPath';
 import type { SpecActions } from './useSpecActions';
 
 defineProps<{ spec: Spec; stale?: SpecStaleCandidate; /** What speaks against its next step. */ doubt?: string; actions: SpecActions }>();
@@ -17,7 +19,7 @@ defineProps<{ spec: Spec; stale?: SpecStaleCandidate; /** What speaks against it
         <AppIcon name="warning" :size="14" />
         <span class="notice__text">
           Changed since the spec was last updated:
-          <template v-for="(file, i) in stale.files" :key="file"><template v-if="i">, </template><span :title="file">{{ shortened(file) }}</span></template>.
+          <template v-for="(file, i) in stale.files" :key="file"><template v-if="i">, </template><component :is="isFile(file) ? RouterLink : 'span'" :to="isFile(file) ? fileLink(`${spec.workspace}/${file}`) : undefined" :class="{ link: isFile(file) }" :title="file">{{ shortened(file) }}</component></template>.
         </span>
         <button type="button" class="btn quiet" :disabled="actions.busy()" @click="actions.markStale(spec)">Mark as stale</button>
         <button type="button" class="btn quiet" :disabled="actions.busy()" title="The spec still describes the code" @click="actions.keepAsIs(spec)">Still right</button>

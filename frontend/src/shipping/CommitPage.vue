@@ -7,6 +7,7 @@ import { api } from '../api/client';
 import type { Full } from '../api/types';
 import type { ShippedChange } from '../api/types.gen';
 import { ago, plural } from '../lib/format';
+import { fileLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import { inWorkspace } from '../stores/openWorkspace';
 import { fileKey, parseDiff } from '../task/open/diff';
@@ -60,7 +61,7 @@ const about = computed(() => {
           </aside>
           <div class="change__files">
             <div v-if="value.text" class="change__text"><MarkdownText :text="value.text" /></div>
-            <DiffFileView v-for="file in files" :key="fileKey(file)" :file="file" />
+            <DiffFileView v-for="file in files" :key="fileKey(file)" :file="file" :whole="file.change === 'deleted' ? undefined : fileLink(`${folder}/${file.path}`)" />
             <p v-if="!files.length" class="change__none">It changes no file.</p>
             <p v-else-if="value.cut" class="change__none">The rest is too long to be shown.</p>
           </div>

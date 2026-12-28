@@ -2,6 +2,7 @@
 // The changes to one file. Whoever shows it says below which lines there is something,
 // and puts it there. Where comments can be written, each line has a button for one.
 import { computed, nextTick, ref, watch } from 'vue';
+import type { RouteLocationRaw } from 'vue-router';
 import { plural } from '../../lib/format';
 import AppIcon from '../../ui/AppIcon.vue';
 import { placeOf, type DiffFile, type DiffLine } from './diff';
@@ -15,6 +16,8 @@ const props = defineProps<{
   commentable?: boolean;
   /** The line to show, as placeOf names it. */
   target?: string;
+  /** Where the file is as a whole. */
+  whole?: RouteLocationRaw;
 }>();
 
 const emit = defineEmits<{ comment: [line: DiffLine] }>();
@@ -52,6 +55,7 @@ watch(() => props.target, async (at) => {
       <span v-if="what" class="diff-file__quiet">{{ what }}</span>
       <span v-if="count" class="diff-file__quiet">{{ plural(count, 'comment') }}</span>
       <span class="diff-file__sums"><span v-if="file.adds" class="is-add">+{{ file.adds }}</span> <span v-if="file.dels" class="is-del">−{{ file.dels }}</span></span>
+      <RouterLink v-if="whole" class="icon-btn sm" :to="whole" title="Open the file" aria-label="Open the file"><AppIcon name="file" :size="13" /></RouterLink>
     </header>
     <p v-if="!open && file.lines.length > LONG" class="diff-file__quiet diff-file__long">{{ plural(file.lines.length, 'line') }}</p>
     <p v-else-if="open && !file.lines.length" class="diff-file__quiet diff-file__long">{{ why }}</p>

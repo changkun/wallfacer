@@ -38,6 +38,7 @@ test('the page of a commit has its files, who accepted it and its checks', async
   expect(document.body.textContent).toContain('Kim Lee, 1h ago · v0.7.0 · 2 commits · 1 file, 2 lines added, 1 removed');
   expect(document.querySelector('strong')!.textContent).toBe('between');
   expect(wordsOf(document.querySelector('.diff-file')!)).toContain('retry()');
+  expect(control('Open the file').getAttribute('href')).toBe('/files?file=/code/tally/a.go');
   expect([...part('Record')!.querySelectorAll('dl > *')].map(wordsOf)).toEqual([
     'Task', 'Retries', 'Accepted', 'by Anna Berg', 'Tested', 'by an agent, make check', 'Reviewed', 'by agents, 2 findings',
     'Looked at', 'a.sql', 'Exception', 'landed by a push (the site was down)',
@@ -45,6 +46,12 @@ test('the page of a commit has its files, who accepted it and its checks', async
   expect(control('Retries').getAttribute('href')).toBe(`/board?task=${TASK}`);
   expect(wordsOf(part('Checks')!)).toContain('lint');
   expect(control('33333333 on GitHub').getAttribute('href')).toBe(`https://github.example/octo/tally/commit/${commit(3)}`);
+});
+
+test('a file that the commit deleted cannot be opened', async () => {
+  await open(aChange({ patch: PATCH.replace('--- a/a.go', 'deleted file mode 100644\n--- a/a.go').replace('+++ b/a.go', '+++ /dev/null') }));
+  expect(document.body.textContent).toContain('Deleted');
+  expect(document.querySelector('[aria-label="Open the file"]')).toBeNull();
 });
 
 test('a commit without a record, a host or a file says no more than it has', async () => {
