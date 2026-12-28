@@ -504,6 +504,10 @@ committed: the commit log already holds that.
 
 ### Settings
 
+- **The pages of Settings are a list at the side**, in three groups, in place of eleven tabs in
+  a row. In a narrow window they are in a list to choose from. Links to a page of the
+  settings go on working, and what you typed on one is still there after a look at another.
+
 - **The computer stays awake while Wallfacer runs**, so that agents work on while you are
   away. The screen can still turn off, and a laptop that you close still sleeps. Switch it
   off under **Keep it awake** in **Settings › Execution**, or with

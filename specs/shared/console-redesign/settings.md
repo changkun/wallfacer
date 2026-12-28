@@ -5,10 +5,10 @@ depends_on:
   - specs/shared/console-redesign/shell.md
 affects:
   - frontend/src/settings/
-  - frontend/src/ui/PageTabs.vue
+  - frontend/src/ui/PageList.vue
 effort: medium
 created: 2026-09-05
-updated: 2026-12-25
+updated: 2026-12-28
 author: changkun
 dispatched_task_id: null
 ---
@@ -17,17 +17,29 @@ dispatched_task_id: null
 
 ## Overview
 
-One page for what holds for the whole installation. It has a tab for each
-subject, and each tab is a column of cards whose rows pair a name and a
-sentence with one control.
+What holds for the whole installation, with a page for each subject. A page is a
+column of cards whose rows pair a name and a sentence with one control.
 
 ## Page
 
-`SettingsPage.vue` is a `PageFrame` of reading width with `PageTabs`:
-Execution, Harness, Appearance, GitHub, About. The address names the open tab
-(`?tab=`). `sandbox`, an earlier name of Harness, still opens it. An unknown
-name opens the first tab. A tab that was opened stays alive while another is
-looked at, so text that was typed is still there.
+`SettingsPage.vue` is a `PageList`, the part that the docs are made of too: the names of the
+pages at the side in groups with a small grey title, and the open one beside them under
+its own name.
+
+| Group | Pages |
+|---|---|
+| General | Execution, Models, Appearance, Notifications |
+| Connections | GitHub, Linear, Calendars, Organizations |
+| This computer | Recording, Backup, About |
+
+Where the page is narrower than 620px, the same names are in a choice above it, so nothing
+scrolls sideways however many pages there are. Eleven tabs in a row had no room left for a
+twelfth.
+
+The address names the open page (`?tab=`). `harness` and `sandbox`, earlier names of Models,
+still open it. An unknown name opens the first. Each name in the list is a link, so the way
+back in the browser leads to the page before. A page that was opened stays alive while another
+is looked at, so text that was typed is still there.
 
 `SettingsCard.vue` is the card: a title with an optional icon and state, the
 rows, and an optional foot. Rows are the shared `.row`: name, sentence, and the
@@ -87,7 +99,7 @@ The theme (Light, Dark, System) as a segmented control, and the palettes of the
 
 ## GitHub
 
-GitHub is connected in the latere.ai account. The tab signs in to it, shows the
+GitHub is connected in the latere.ai account. The page signs in to it, shows the
 connected account, and leads to the page that manages it. When the connection
 cannot be read, it says that and not that there is none.
 
@@ -101,13 +113,14 @@ of agents is suspended.
 
 The tests in `src/settings/` drive the page as a person does and look at what
 the server was sent: `settings.test.ts`, `models.test.ts`, `github.test.ts`,
-`systemPrompts.test.ts`. `src/ui/PageTabs.test.ts` covers the tabs. The scenes
+`systemPrompts.test.ts`. `src/ui/PageList.test.ts` covers the list. The scenes
 `settings` and `settings-…` in `frontend/scripts/ui-shots/scenes.mjs` open every
-tab in a browser.
+page in a browser.
 
 ## Decisions
 
-- Rows have no icon. The name already says what an icon would.
+- Rows have no icon, and neither have the names of the pages. The name already says what an
+  icon would.
 - Names of environment variables are in the guide and not on the page.
 - A model name with a space is refused, because no provider has one.
 - The language of the console is not a setting, since its text is in English

@@ -33,7 +33,7 @@ A note can be recorded more than once, up to 8 hours in all. The new part gets b
 
 ### Who writes it down
 
-Nobody does until you choose somebody in [Settings › Recording](configuration.md#recording-tab): a program on this computer, or a service. Until then a recording is kept. **Write it down** on the note does it later.
+Nobody does until you choose somebody in [Settings › Recording](configuration.md#recording): a program on this computer, or a service. Until then a recording is kept. **Write it down** on the note does it later.
 
 When it did not work, the note says why, and **Try again** repeats it. A part that is missing has its time in the transcript. The sound is kept until all of it is written down.
 
@@ -58,7 +58,7 @@ Below the text are links to the notes that it was made from. The agent gets noth
 
 Press **Write up**. An agent then adds a summary, the decisions, the open questions and what there is to do. What you typed stays below that, under **My notes**, also what you type while the agent writes.
 
-The agent uses the [model for work](configuration.md#models-tab) and gets what you typed, the transcript, the event the note comes from, and the titles of the specs and the open tasks. It has no tools and cannot do anything but write. With some accounts the tools that read cannot be switched off: the agent then works in an empty folder and can read files on this computer, but change none. The card of such an account in the settings says so.
+The agent uses the [model for work](configuration.md#models) and gets what you typed, the transcript, the event the note comes from, and the titles of the specs and the open tasks. It has no tools and cannot do anything but write. With some accounts the tools that read cannot be switched off: the agent then works in an empty folder and can read files on this computer, but change none. The card of such an account in the settings says so.
 
 The note of an event can be [written up by itself](schedule.md#what-happens-at-an-event) when the event is over. If it is still recorded at that time, or the recording is not written down yet, that happens as soon as it is.
 

@@ -42,7 +42,7 @@ A note keeps what was said in a meeting or what you thought of. An agent can wri
 - A **fleet** is a group of agents that work on one task, one after the other or together. Every task has one; **Implement** is the usual one.
 - A **model** is what an agent thinks with, such as Claude Opus or GPT-5. It belongs to an **account** that you have with its provider. You choose a model for everything, and if you like another one for tests, for small things such as titles, for an agent or for a single task. Wallfacer finds the program on your computer that runs it.
 
-See [Agents and fleets](agent-graph.md), and [Configuration](configuration.md#models-tab) for the models and accounts.
+See [Agents and fleets](agent-graph.md), and [Configuration](configuration.md#models) for the models and accounts.
 
 ## Schedule and routine
 

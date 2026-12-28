@@ -18,7 +18,7 @@ It writes the file into the folder in which you are and says where it is. `wallf
 
 Switch **Every day** on. Wallfacer then makes a backup once a day while it runs. On a computer that was off, it does so soon after the next start. The last seven daily ones stay, and older ones are deleted. Those that you make yourself are never deleted.
 
-When a daily backup fails, for example because its disk is not connected, you get a notification and the tab says why. Wallfacer tries again every hour.
+When a daily backup fails, for example because its disk is not connected, you get a notification, and **Settings › Backup** says why. Wallfacer tries again every hour.
 
 Two computers can use the same folder. The name of the computer is in the name of the file.
 
@@ -46,7 +46,7 @@ Keep that file like a password, and delete it when you need it no more. Backups 
 ## Put one back
 
 1. Stop Wallfacer. The command refuses while it runs.
-2. Run `wallfacer restore <file>`. The **Backup** tab shows the command for your last one.
+2. Run `wallfacer restore <file>`. **Settings › Backup** shows the command for your last one.
 3. Start Wallfacer again.
 
 Nothing is deleted. What was there before is moved into a folder of its own, `before-restore-` and the time, in `~/.wallfacer`, and the command prints its path. Delete it when everything is as you want it. To go back, stop Wallfacer again and move what is in that folder to where it was.

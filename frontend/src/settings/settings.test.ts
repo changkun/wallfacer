@@ -130,7 +130,18 @@ it('opens the system prompts', async () => {
   expect(useUiStore().showSystemPrompts).toBe(true);
 });
 
-it('opens the tab an earlier link names, and keeps what is typed while another is looked at', async () => {
+it('has its pages in groups at the side, each with an address of its own', async () => {
+  const { router } = await open('/settings?tab=nothing');
+  const list = document.querySelector<HTMLElement>('nav[aria-label="Settings"]')!;
+  const current = () => list.querySelector('[aria-current="page"]')!.textContent;
+  expect([...list.querySelectorAll('h2')].map((h) => h.textContent)).toEqual(['General', 'Connections', 'This computer']);
+  expect([current(), document.querySelector('h1')!.textContent], 'a name that no page has opens the first').toEqual(['Execution', 'Execution']);
+  await press('Backup', list);
+  expect(router.currentRoute.value.fullPath).toBe('/settings?tab=backup');
+  expect([current(), document.querySelector('h1')!.textContent]).toEqual(['Backup', 'Backup']);
+});
+
+it('opens the page an earlier link names, and keeps what is typed while another is looked at', async () => {
   await open('/settings?tab=sandbox');
   await fill(field('Cursor API key'), 'key-1');
   await press('Execution');

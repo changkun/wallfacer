@@ -52,7 +52,7 @@ A member is offered it in the settings and on the Shipping page of each workspac
 | **Deployed** | The last deployment to each environment, if your project reports them to GitHub. |
 | **Released** | The last versions, and how far the workflows are that they started. |
 
-A row that is on its way opens to its checks, with the end of the log of each that failed, and to its reviews. The page of a commit shows its changes, its task, who accepted it and its checks. Checks, reviews, pull requests and deployments need a [connection to GitHub](configuration.md#github-tab); commits, tags and releases do not.
+A row that is on its way opens to its checks, with the end of the log of each that failed, and to its reviews. The page of a commit shows its changes, its task, who accepted it and its checks. Checks, reviews, pull requests and deployments need a [connection to GitHub](configuration.md#github); commits, tags and releases do not.
 
 The open task shows the same for its own work under **Shipping**, from its pull request to its release.
 
@@ -97,7 +97,7 @@ Then press **Open a pull request** in the task.
 
 ## When the branch fails
 
-If the checks of the branch fail, a notice stands at the top of the Shipping page with the first commit that fails and the tasks it can come from. You can also be [told](configuration.md#notifications-tab) when it begins.
+If the checks of the branch fail, a notice stands at the top of the Shipping page with the first commit that fails and the tasks it can come from. You can also be [told](configuration.md#notifications) when it begins.
 
 - **Fix it** has an agent repair it: the one whose task caused it, if there is only one such task, and otherwise a new one. Work goes on landing meanwhile.
 - **Take back** undoes the task that caused it. It is offered when only one can have.
@@ -167,7 +167,7 @@ Errors that began before you connected the source are counted under **older**. T
 
 When an address is down, a red notice stands at the top of the page until it answers again. If this computer has no network, nothing counts as down.
 
-The sources are asked every five minutes while the workspace is open, and every minute in the hour after a landing or a release. You can be [told](configuration.md#notifications-tab) of new errors. Nothing is repaired without you.
+The sources are asked every five minutes while the workspace is open, and every minute in the hour after a landing or a release. You can be [told](configuration.md#notifications) of new errors. Nothing is repaired without you.
 
 ### A command as a source
 

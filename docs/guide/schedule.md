@@ -22,7 +22,7 @@ Beside the agenda is what you should look at besides your events. It covers all 
 
 A part with nothing in it is not there. An event that you open in the agenda takes the place of all three.
 
-To be told of this once a day, together with the number of your events, switch on **Your day** in [Settings › Notifications](configuration.md#notifications-tab).
+To be told of this once a day, together with the number of your events, switch on **Your day** in [Settings › Notifications](configuration.md#notifications).
 
 ## Adding something
 
@@ -63,7 +63,7 @@ If Wallfacer was not running at the time, a note can still be written up for 20 
 
 Open an event to change when you are reminded of it. An event that repeats is reminded of each time; choose **Only this time** to change one of them alone.
 
-You see a reminder in the open page. To see it while you look at something else, allow notifications when the browser asks; it asks when you set the first reminder. [Settings › Notifications](configuration.md#notifications-tab) has other things that you can be told, such as that a task waits for you. While no page is open, macOS and Linux show the reminder themselves. On Windows it waits for the next page that you open, for up to an hour.
+You see a reminder in the open page. To see it while you look at something else, allow notifications when the browser asks; it asks when you set the first reminder. [Settings › Notifications](configuration.md#notifications) has other things that you can be told, such as that a task waits for you. While no page is open, macOS and Linux show the reminder themselves. On Windows it waits for the next page that you open, for up to an hour.
 
 Wallfacer has to be running. After a break, for example because the computer was asleep, you still get the reminder of an event that has not begun or began less than five minutes ago.
 

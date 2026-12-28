@@ -51,14 +51,10 @@ async function onKey(e: KeyboardEvent) {
 </template>
 
 <style scoped>
-/* Close together, so that those of Settings fit on the page. */
+/* The word of the first stands at the edge of the page. */
 .page-tabs {
-  gap: 0;
-  margin: 0 0 16px -8px;
+  margin: 0 0 16px -10px;
   overflow-x: auto;
   scrollbar-width: none;
-}
-.page-tabs > .tab {
-  padding: 0 8px;
 }
 </style>

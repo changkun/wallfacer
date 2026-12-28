@@ -37,7 +37,7 @@ The gear beside a workspace in the menu opens its settings. Every change is save
 | **Folders** | Add folders, with the folder window or by their path, or remove them. The tasks stay, whatever you change. |
 | **How the app starts** | The commands that a [preview](preview.md) of a task runs. |
 | **Shipping** | How accepted work gets onto its branch and to the people who use it. See [Shipping](shipping.md). |
-| **Teams in Linear** | The teams whose issues a [new task](board.md#a-task-from-an-issue) can begin with. While none is on, those of all your teams are offered. It is there once [Linear is connected](configuration.md#linear-tab). |
+| **Teams in Linear** | The teams whose issues a [new task](board.md#a-task-from-an-issue) can begin with. While none is on, those of all your teams are offered. It is there once [Linear is connected](configuration.md#linear). |
 | **Delete the workspace…** | Deletes its tasks, with their working copies and branches, their history, its chats and its notes for good. The files in its folders stay as they are. |
 
 A workspace that says **needs a folder** has tasks of an earlier version of Wallfacer, which did not store where their project is. Open its settings and add the folder to use it again.

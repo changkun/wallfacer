@@ -4,9 +4,9 @@ Wallfacer is configured through the Settings page, environment variables in `~/.
 
 ## Settings page
 
-Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,` (or `Ctrl+,`). A switch, a list or a number is saved as soon as it is changed; a number outside its range is refused beside its field. Only what was changed is sent, so an edit of `.env` made at the same time in another setting stays.
+Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,` (or `Ctrl+,`). The pages are listed at the side; in a narrow window a list to choose from has them. A switch, a list or a number is saved as soon as it is changed; a number outside its range is refused beside its field. Only what was changed is sent, so an edit of `.env` made at the same time in another setting stays.
 
-### Execution tab
+### Execution
 
 - **Automation**: the same switches as in the board's Automation menu. See [Automation](automation.md).
 - **Tasks at the same time** (1 or more): `WALLFACER_MAX_PARALLEL`. **Tests at the same time** (1 or more): `WALLFACER_MAX_TEST_PARALLEL`. A workspace can have numbers of its own.
@@ -16,7 +16,7 @@ Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,`
 - **System prompts**: opens the editor described under [System prompt templates](#system-prompt-templates).
 - **Older tasks**: writes the titles or summaries that existing tasks lack, for as many tasks as chosen.
 
-### Models tab
+### Models
 
 Which models your agents use, and the accounts that have them.
 
@@ -77,18 +77,18 @@ The keyring has to be unlocked when you save a key and whenever an agent starts.
 
 To move the keys back into `.env`, choose **Settings file** while the keyring can be opened. An `.env` file whose keys are in a keyring is not enough to set up another computer: enter the keys there again.
 
-### Appearance tab
+### Appearance
 
 - **Theme**: Light, Dark, or System (as the computer is). The menu at the bottom of the navigation has the same choice; it is stored at `wallfacer-theme` in browser storage.
 - **Colors**: named palettes for the whole console, in both themes. `Graphite` (greys, black and white) is the default. `Paper` is a cream canvas with blue links, and `Amber`, `Rose` and `Copper` are named after the color of theirs. Stored at `wallfacer-palette`; the choice is per browser.
 - **Send a message with**: the key that sends in a chat, Enter or `Cmd+Enter` (`Ctrl+Enter` outside macOS). `Shift+Enter` begins a new line, and so does Enter alone when it does not send. Stored at `wallfacer-chat-send-mode`.
 
-### Notifications tab
+### Notifications
 
 What you are told while you look at something else. All switches are off at first and hold for all workspaces; [reminders](schedule.md#reminders) are set at their events.
 
 - **Work needs you**: a task waits for you or has failed, accepted work cannot land, or somebody has [written about a task](team.md#writing-about-a-task) or asks you to take one. You are not told of what [Automation](automation.md) does next by itself, such as a test or another try. Work that is ready to be accepted by itself, and a remote that does not answer, get ten minutes first.
-- **A branch fails**: the checks on GitHub begin to fail on a branch that work lands on. This needs the [connection to GitHub](#github-tab). A branch is watched while something is going on in its workspace, and for two hours after work has landed.
+- **A branch fails**: the checks on GitHub begin to fail on a branch that work lands on. This needs the [connection to GitHub](#github). A branch is watched while something is going on in its workspace, and for two hours after work has landed.
 - **Something is wrong in production**: a new error at one of the [sources](shipping.md#in-production) of a workspace, or an address that is down. A workspace with sources is watched also while you do not have it open.
 - **Your day**: how many events you have today, what [waits for you](schedule.md#what-else-needs-you), what there is to decide and what has landed since yesterday. Choose the time and the days of the week. It comes once a day, up to four hours late if Wallfacer was not running, and not at all when there is nothing.
 
@@ -96,7 +96,7 @@ You are told of each thing once. Several that come together are one notification
 
 **Where** says whether this browser may show notifications. While no page of Wallfacer may, macOS and Linux show them by themselves.
 
-### Organizations tab
+### Organizations
 
 The organizations that this computer has joined, each with its server and as whom, and what is wrong when it is not connected. A team shares its [board](team.md), its [rules](rules.md) and [comments on specs](comments.md#in-a-team) there.
 
@@ -106,7 +106,7 @@ The organizations that this computer has joined, each with its server and as who
 
 If Wallfacer was started with [`WALLFACER_COORDINATION_URL`](#operational) and has joined no organization, the switch is called **Share comments on specs**.
 
-### GitHub tab
+### GitHub
 
 Connects your GitHub account. No other sign-in is needed for it.
 
@@ -128,7 +128,7 @@ Another app needs a new connection. An app that was registered before Wallfacer 
 
 [Shipping](shipping.md) describes what the connection is used for. A new task can also begin with [an issue](board.md#a-task-from-an-issue).
 
-### Linear tab
+### Linear
 
 Connects your account in Linear, so that a new task can begin with [an issue](board.md#a-task-from-an-issue) of your teams.
 
@@ -141,11 +141,11 @@ Wallfacer sees the issues that you see, and what it closes carries your name. Th
 
 The issues of all your teams are offered at first. **Teams in Linear** in the [settings of a workspace](workspaces.md#changing-one) chooses some of them.
 
-### Calendars tab
+### Calendars
 
 Connects the calendars whose events are on the [schedule](schedule.md). [Calendars](calendars.md) describes each way to do so.
 
-### Recording tab
+### Recording
 
 Who writes down what is said, when you [record a note](notes.md#recording) or [speak in place of typing](chat.md). It holds for all workspaces.
 
@@ -164,11 +164,11 @@ For **A service**, enter its address, the name of a model and your key. It can b
 - **Language**: found out by itself. Choose one when all speak the same; short sentences are understood better then.
 - **Keep the sound**: until it is written down, for 7 or 30 days, or until you delete it. It holds for what is recorded from then on.
 
-### Backup tab
+### Backup
 
 Saves your tasks, notes, chats and settings in one file, when you press **Back up now** and, with **Every day**, once a day. Both use the folder that you choose here. [Backup](backup.md) says what is in it and how to put it back.
 
-### About tab
+### About
 
 The version, the address of this server, the source and the license; and, as of now, how many agents run, the tasks of the workspace by status and the memory of the server. When starting agents keeps failing, it says so.
 
@@ -208,7 +208,7 @@ wallfacer run [flags]
 | `-no-browser` | | `false` | Skip auto-opening the browser |
 | `-log-format` | `LOG_FORMAT` | `text` | Log output format: `text` or `json` |
 
-It starts without an account too. Agents can work once one is ready; see [Models](#models-tab).
+It starts without an account too. Agents can work once one is ready; see [Models](#models).
 
 ### wallfacer status
 
@@ -290,7 +290,7 @@ wallfacer auth logout                      # Leave all of them, and sign out at 
 wallfacer auth whoami                      # Print who you are there
 ```
 
-Both ways to log in open a page in the browser, where you confirm a code. The first can be repeated for [several organizations](team.md#several-organizations), and the [Organizations tab](#organizations-tab) of the settings does the same without a terminal.
+Both ways to log in open a page in the browser, where you confirm a code. The first can be repeated for [several organizations](team.md#several-organizations), and the [Settings › Organizations](#organizations) of the settings does the same without a terminal.
 
 | Flag | Command | Description |
 |---|---|---|
@@ -443,7 +443,7 @@ Where a variable is read from depends on what it is for:
 
 | Variable | Description |
 |---|---|
-| `WALLFACER_MODEL` | Model for work: `opus`, `gpt-6.2-sol`, `ollama/qwen3-coder`, or the name of an account (`claude`, `openai`, `cursor`, `others`) for its default model. [Settings › Models](#models-tab) sets this and the next two |
+| `WALLFACER_MODEL` | Model for work: `opus`, `gpt-6.2-sol`, `ollama/qwen3-coder`, or the name of an account (`claude`, `openai`, `cursor`, `others`) for its default model. [Settings › Models](#models) sets this and the next two |
 | `WALLFACER_TEST_MODEL` | Model for tests; empty: that of the task |
 | `WALLFACER_SMALL_MODEL` | Model for titles, summaries and commit messages; empty: the one for work |
 | `CLAUDE_CODE_OAUTH_TOKEN` | Claude OAuth token from `claude setup-token`; takes precedence over the API key |
@@ -477,11 +477,11 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 | `WALLFACER_HOST_CLAUDE_BINARY` | found on `PATH` | Where the program `claude` is; likewise with `_CODEX_`, `_CURSOR_`, `_OPENCODE_` and `_PI_` |
 | `WALLFACER_TERMINAL_ENABLED` | `true` | Integrated host terminal panel; set `false` to disable |
 | `WALLFACER_KEEP_AWAKE` | `true` | Keeps the computer awake while Wallfacer runs; set `false` to let it sleep |
-| `WALLFACER_NOTIFY_WAITING` | `false` | Tells you when work needs you; [Settings › Notifications](#notifications-tab) sets this and the next three |
+| `WALLFACER_NOTIFY_WAITING` | `false` | Tells you when work needs you; [Settings › Notifications](#notifications) sets this and the next three |
 | `WALLFACER_NOTIFY_FAILING` | `false` | Tells you when a branch begins to fail |
 | `WALLFACER_NOTIFY_PRODUCTION` | `false` | Tells you of new errors in production, and when an address is down |
 | `WALLFACER_NOTIFY_DAY` | | The time at which you are told of your day, and the days of the week with 0 for Sunday, as in `08:30 1,2,3,4,5`. Without days it is every day |
-| `WALLFACER_GITHUB_CLIENT_ID` | | Client ID of the GitHub App to connect through; [Settings › GitHub](#github-tab) sets this and the next two |
+| `WALLFACER_GITHUB_CLIENT_ID` | | Client ID of the GitHub App to connect through; [Settings › GitHub](#github) sets this and the next two |
 | `WALLFACER_GITHUB_APP` | | The name of that app in the address of its page on GitHub |
 | `WALLFACER_GITHUB_URL` | `https://github.com` | Address of a GitHub Enterprise Server |
 
@@ -500,8 +500,8 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 | `WALLFACER_AGENTS_DIR` | `~/.wallfacer/agents` | Directory scanned for user agent descriptors; loaded and reloaded the same way |
 | `WALLFACER_PROMPT_HISTORY_LIMIT` | | Cap on retained prompt revisions per task |
 | `WALLFACER_RETRY_HISTORY_LIMIT` | | Cap on retained retry records per task |
-| `WALLFACER_COORDINATION_URL` | | Address of a server that shares [comments on specs](plan.md#with-an-account-at-latereai) between people with an account at latere.ai, `wss://<host>/api/coordination/ws`. It has no effect on a computer that has joined an [organization](#organizations-tab) |
-| `WALLFACER_COORDINATION` | on | Set `0` to keep Wallfacer from connecting to a server until somebody switches it on in the [Organizations tab](#organizations-tab) |
+| `WALLFACER_COORDINATION_URL` | | Address of a server that shares [comments on specs](plan.md#with-an-account-at-latereai) between people with an account at latere.ai, `wss://<host>/api/coordination/ws`. It has no effect on a computer that has joined an [organization](#organizations) |
+| `WALLFACER_COORDINATION` | on | Set `0` to keep Wallfacer from connecting to a server until somebody switches it on in the [Settings › Organizations](#organizations) |
 
 ### Sign-in (OIDC)
 

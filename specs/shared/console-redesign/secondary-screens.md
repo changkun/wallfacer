@@ -172,7 +172,7 @@ browser.
 
 `page.ts` makes a page from its Markdown: links to other files become addresses
 of the console, sections included, and the headings become the contents.
-`LocalDocsPage.vue` shows the list of pages by section, the page at reading width,
+`LocalDocsPage.vue` is a `PageList`: the pages by section, the page at reading width,
 and the contents beside it.
 
 A link or an address with a section opens the page there. The section keeps its

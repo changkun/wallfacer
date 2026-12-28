@@ -15,7 +15,7 @@ This page leads from the installation to a first answer about your project and a
 | Cursor | [Cursor CLI](https://cursor.com/docs/cli) |
 | Google, xAI and other providers, or models on this computer | [OpenCode](https://opencode.ai/docs/) or [Pi](https://pi.dev) |
 
-You can add others later. After that you only choose models; see [Configuration](configuration.md#models-tab).
+You can add others later. After that you only choose models; see [Configuration](configuration.md#models).
 
 ## Install
 

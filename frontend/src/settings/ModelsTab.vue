@@ -79,7 +79,7 @@ const choosing = useAction((patch: EnvUpdatePayload) => save(patch), {
   font-size: var(--fs-sm);
   color: var(--err-ink);
 }
-@media (max-width: 720px) {
+@container (max-width: 560px) {
   .models__choice {
     width: 100%;
   }

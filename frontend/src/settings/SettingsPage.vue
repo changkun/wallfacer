@@ -1,6 +1,10 @@
 <script setup lang="ts">
+// What holds for this computer, one subject on a page. The address names the open one
+// (?tab=), so a link can lead to it and a reload stays on it.
+import { computed } from 'vue';
+import { useRoute } from 'vue-router';
 import PageFrame from '../ui/PageFrame.vue';
-import PageTabs from '../ui/PageTabs.vue';
+import PageList from '../ui/PageList.vue';
 import AboutTab from './AboutTab.vue';
 import AppearanceTab from './AppearanceTab.vue';
 import BackupTab from './BackupTab.vue';
@@ -13,32 +17,36 @@ import NotificationsTab from './NotificationsTab.vue';
 import OrganizationsTab from './OrganizationsTab.vue';
 import RecordingTab from './RecordingTab.vue';
 
-const TABS = [
-  { id: 'execution', label: 'Execution' },
-  { id: 'models', label: 'Models', also: ['harness', 'sandbox'] },
-  { id: 'appearance', label: 'Appearance' },
-  { id: 'notifications', label: 'Notifications' },
-  { id: 'organizations', label: 'Organizations' },
-  { id: 'github', label: 'GitHub' },
-  { id: 'linear', label: 'Linear' },
-  { id: 'calendars', label: 'Calendars' },
-  { id: 'recording', label: 'Recording' },
-  { id: 'backup', label: 'Backup' },
-  { id: 'about', label: 'About' },
-] as const;
 const PANELS = {
   execution: ExecutionTab, models: ModelsTab, appearance: AppearanceTab, notifications: NotificationsTab,
-  organizations: OrganizationsTab, github: GithubTab, linear: LinearTab, calendars: CalendarsTab, recording: RecordingTab, backup: BackupTab, about: AboutTab,
+  github: GithubTab, linear: LinearTab, calendars: CalendarsTab, organizations: OrganizationsTab,
+  recording: RecordingTab, backup: BackupTab, about: AboutTab,
 };
+type Id = keyof typeof PANELS;
+const entry = (id: Id, label: string) => ({ id, label, to: { path: '/settings', query: { tab: id } } });
+const GROUPS = [
+  { name: 'General', entries: [entry('execution', 'Execution'), entry('models', 'Models'), entry('appearance', 'Appearance'), entry('notifications', 'Notifications')] },
+  { name: 'Connections', entries: [entry('github', 'GitHub'), entry('linear', 'Linear'), entry('calendars', 'Calendars'), entry('organizations', 'Organizations')] },
+  { name: 'This computer', entries: [entry('recording', 'Recording'), entry('backup', 'Backup'), entry('about', 'About')] },
+];
+const ENTRIES = GROUPS.flatMap((g) => g.entries);
+/** Names that links from elsewhere may still use. */
+const EARLIER: Record<string, Id> = { harness: 'models', sandbox: 'models' };
+
+const route = useRoute();
+const open = computed(() => {
+  const asked = String(route.query.tab);
+  return ENTRIES.find((e) => e.id === (EARLIER[asked] ?? asked)) ?? ENTRIES[0];
+});
 </script>
 
 <template>
-  <PageFrame title="Settings">
-    <PageTabs v-slot="{ tab }" label="Settings" :tabs="TABS">
-      <!-- Kept alive: what is typed in one tab is still there after a look at another. -->
-      <div class="settings-tab"><KeepAlive><component :is="PANELS[tab]" /></KeepAlive></div>
-    </PageTabs>
-  </PageFrame>
+  <PageList label="Settings" choice="Page of the settings" :groups="GROUPS" :open="open.id">
+    <PageFrame :title="open.label">
+      <!-- Kept alive: what is typed on one page is still there after a look at another. -->
+      <div class="settings-tab"><KeepAlive><component :is="PANELS[open.id]" /></KeepAlive></div>
+    </PageFrame>
+  </PageList>
 </template>
 
 <style scoped>

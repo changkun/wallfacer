@@ -60,7 +60,7 @@ Every 30 seconds, waiting tasks that are behind the base branch are rebased on i
 
 ### Repair and Revise
 
-Both need the [connection to GitHub](configuration.md#github-tab), and look every two minutes. **Repair** sends the agent of a task the checks that failed in its pull request and a conflict with the branch. When the branch itself fails because of tasks, it does what **Fix it** on the page [Shipping](shipping.md#when-the-branch-fails) does. **Revise** sends the agent the reviews that ask for something.
+Both need the [connection to GitHub](configuration.md#github), and look every two minutes. **Repair** sends the agent of a task the checks that failed in its pull request and a conflict with the branch. When the branch itself fails because of tasks, it does what **Fix it** on the page [Shipping](shipping.md#when-the-branch-fails) does. **Revise** sends the agent the reviews that ask for something.
 
 - Everything is sent once. If the first repair did not help, the next step is yours.
 - Reviews of people who may not write to the repository are never sent by themselves, because their text could tell the agent to do anything. Read them, then press **Send to the agent**.
@@ -70,7 +70,7 @@ Both need the [connection to GitHub](configuration.md#github-tab), and look ever
 
 What a [rule of your organization](rules.md) does not allow is not done, also when its switch is on. The switch says so.
 
-When a task goes no further without you, you can be [told](configuration.md#notifications-tab) while you look at something else.
+When a task goes no further without you, you can be [told](configuration.md#notifications) while you look at something else.
 
 A task whose agent has asked another task something is not finished. Until the answer is there, it is not tested, reviewed or accepted by itself.
 

@@ -55,7 +55,7 @@ Exception: not by a pull request (GitHub is down)
 
 Wallfacer keeps mistakes out. Somebody who pushes from a terminal is not stopped by it. What nobody must be able to do has to be forbidden on GitHub as well.
 
-In the settings of a workspace, each rule about landing, approval and releases says whether GitHub holds it too. If it says that this is not known, GitHub did not answer the question, which happens for example without a [connection to GitHub](configuration.md#github-tab).
+In the settings of a workspace, each rule about landing, approval and releases says whether GitHub holds it too. If it says that this is not known, GitHub did not answer the question, which happens for example without a [connection to GitHub](configuration.md#github).
 
 On the page of the organization, **Computers** lists which computers have the current rules. A Wallfacer from before there were rules does not follow them. The list says so, and an update helps.
 

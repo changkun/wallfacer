@@ -2,7 +2,7 @@
 // A page of many parts: their names at its side, in groups, and the open one beside them.
 // Where the page is narrow, a choice above the open part has the names instead. What the
 // caller listens to or sets as an attribute goes to the part that scrolls.
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { RouterLink, useRouter, type RouteLocationRaw } from 'vue-router';
 import AppSelect from './AppSelect.vue';
 
@@ -27,6 +27,8 @@ defineExpose({ reader });
 
 const entries = computed(() => props.groups.flatMap((g) => g.entries.map((e) => ({ ...e, group: g.name }))));
 const choices = computed(() => entries.value.map((e) => ({ value: e.id, label: e.label, hint: e.group })));
+// Another part begins at its top, however far the last one was read.
+watch(() => props.open, () => reader.value?.scrollTo?.({ top: 0 }), { flush: 'post' });
 const go = (id: K) => router.push(entries.value.find((e) => e.id === id)!.to);
 </script>
 
@@ -60,6 +62,7 @@ const go = (id: K) => router.push(entries.value.find((e) => e.id === id)!.to);
   min-height: 0;
   display: flex;
   background: var(--bg);
+  container: page-list / inline-size;
 }
 .page-list__names {
   flex: none;
@@ -108,7 +111,8 @@ const go = (id: K) => router.push(entries.value.find((e) => e.id === id)!.to);
 .page-list__choice {
   display: none;
 }
-@media (max-width: 720px) {
+/* Beside the names, the open part would be narrower than on a phone. */
+@container page-list (max-width: 620px) {
   .page-list__names {
     display: none;
   }
