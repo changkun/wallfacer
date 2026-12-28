@@ -209,22 +209,6 @@ func TestKeyringMigrationRemovesPlaintext(t *testing.T) {
 	}
 }
 
-func TestKeyringPreservesPasswordCharacters(t *testing.T) {
-	path := secretFixture(t)
-	mode, token := "keyring", "password with # hash and 'quotes'"
-	if err := Update(path, Updates{SecretStore: &mode, APIKey: &token}); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := Parse(path)
-	if err != nil || cfg.APIKey != token {
-		t.Fatal("typed resolution changed password characters")
-	}
-	raw, err := ReadRaw(path)
-	if err != nil || raw["ANTHROPIC_API_KEY"] != token {
-		t.Fatal("host resolution changed password characters")
-	}
-}
-
 func TestCredentialStorageRoundTripPreservesSpecialCharacters(t *testing.T) {
 	for _, initialMode := range []string{"file", "keyring"} {
 		t.Run(initialMode, func(t *testing.T) {

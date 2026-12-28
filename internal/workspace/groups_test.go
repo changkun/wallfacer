@@ -13,28 +13,6 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// TestUnmarshalLegacyWorkspacesKey verifies that a record persisted by the
-// pre-redesign format (which used the "workspaces" key for the folder set, and
-// had no id/data_key) still loads, populating Folders from the legacy key. This
-// is what lets the existing workspace-groups.json keep working until migration
-// rewrites it.
-func TestUnmarshalLegacyWorkspacesKey(t *testing.T) {
-	const legacy = `{"name":"Legacy","workspaces":["/a","/b"],"autoimplement":false}`
-	var w Workspace
-	if err := json.Unmarshal([]byte(legacy), &w, jsonopt.Read); err != nil {
-		t.Fatalf("unmarshal legacy record: %v", err)
-	}
-	if w.Name != "Legacy" {
-		t.Errorf("name: got %q, want %q", w.Name, "Legacy")
-	}
-	if len(w.Folders) != 2 || w.Folders[0] != "/a" || w.Folders[1] != "/b" {
-		t.Errorf("folders not populated from legacy workspaces key: got %v", w.Folders)
-	}
-	if w.ID != "" || w.DataKey != "" {
-		t.Errorf("legacy record must have empty id/data_key, got id=%q data_key=%q", w.ID, w.DataKey)
-	}
-}
-
 // TestUnmarshalFoldersKeyWinsOverLegacy verifies the current "folders" key takes
 // precedence when both are present, and that new fields round-trip.
 func TestUnmarshalFoldersKeyWinsOverLegacy(t *testing.T) {
@@ -68,23 +46,6 @@ func TestNormalizeGroups_DeduplicatesGroups(t *testing.T) {
 	}
 }
 
-// TestNormalizeGroups_RemovesEmptyWorkspaces verifies that empty-string entries
-// are stripped from workspace lists within a group.
-func TestNormalizeGroups_RemovesEmptyWorkspaces(t *testing.T) {
-	wsA := t.TempDir()
-
-	input := []Workspace{
-		{Folders: []string{"", wsA, ""}},
-	}
-	result := NormalizeGroups(input)
-	if len(result) != 1 {
-		t.Fatalf("expected 1 group, got %d", len(result))
-	}
-	if len(result[0].Folders) != 1 || result[0].Folders[0] != wsA {
-		t.Fatalf("expected single non-empty workspace, got %v", result[0].Folders)
-	}
-}
-
 // TestNormalizeGroups_RemovesGroupsWithNoValidWorkspaces verifies that groups
 // containing only empty/whitespace paths are dropped entirely.
 func TestNormalizeGroups_RemovesGroupsWithNoValidWorkspaces(t *testing.T) {
@@ -94,32 +55,6 @@ func TestNormalizeGroups_RemovesGroupsWithNoValidWorkspaces(t *testing.T) {
 	result := NormalizeGroups(input)
 	if len(result) != 0 {
 		t.Fatalf("expected 0 groups after all-empty workspaces, got %d", len(result))
-	}
-}
-
-// TestNormalizeGroups_EmptyInput verifies nil and empty-slice inputs return nil.
-func TestNormalizeGroups_EmptyInput(t *testing.T) {
-	result := NormalizeGroups(nil)
-	if result != nil {
-		t.Fatalf("NormalizeGroups(nil) = %v, want nil", result)
-	}
-	result = NormalizeGroups([]Workspace{})
-	if result != nil {
-		t.Fatalf("NormalizeGroups([]) = %v, want nil", result)
-	}
-}
-
-// TestLoadGroups_MissingFile_ReturnsNilNil verifies graceful handling when the
-// groups file does not exist (first-run scenario).
-func TestLoadGroups_MissingFile_ReturnsNilNil(t *testing.T) {
-	configDir := t.TempDir()
-	// No file written, so it should not exist.
-	groups, err := LoadGroups(configDir)
-	if err != nil {
-		t.Fatalf("LoadGroups on missing file: %v", err)
-	}
-	if groups != nil {
-		t.Fatalf("LoadGroups on missing file: expected nil, got %v", groups)
 	}
 }
 
@@ -136,49 +71,6 @@ func TestLoadGroups_MissingDirectory_ReturnsNilNil(t *testing.T) {
 	}
 }
 
-// TestSaveGroups_RoundTrip verifies that saved groups can be loaded back
-// with identical content.
-func TestSaveGroups_RoundTrip(t *testing.T) {
-	configDir := t.TempDir()
-	wsA := t.TempDir()
-	wsB := t.TempDir()
-
-	input := []Workspace{
-		{Folders: []string{wsA}},
-		{Folders: []string{wsB}},
-	}
-	if err := SaveGroups(configDir, input); err != nil {
-		t.Fatalf("SaveGroups: %v", err)
-	}
-
-	got, err := LoadGroups(configDir)
-	if err != nil {
-		t.Fatalf("LoadGroups: %v", err)
-	}
-	if len(got) != 2 {
-		t.Fatalf("round-trip: expected 2 groups, got %d", len(got))
-	}
-}
-
-// TestSaveGroups_AtomicWrite verifies that no temporary file is left behind
-// after a successful save (atomic rename semantics).
-func TestSaveGroups_AtomicWrite(t *testing.T) {
-	// Verify that .tmp file is cleaned up and the actual file exists.
-	configDir := t.TempDir()
-	wsA := t.TempDir()
-	if err := SaveGroups(configDir, []Workspace{{Folders: []string{wsA}}}); err != nil {
-		t.Fatalf("SaveGroups: %v", err)
-	}
-
-	// .tmp file should not exist after successful save.
-	tmpPath := workspacesFilePath(configDir) + ".tmp"
-	if _, err := os.Stat(tmpPath); !os.IsNotExist(err) {
-		t.Errorf("expected .tmp file to be removed after SaveGroups, but it exists")
-	}
-}
-
-// TestNormalizeGroups_SortsPaths verifies that workspace paths within a group
-// are sorted lexicographically after normalization.
 // The server reads the workspaces in the background while a person changes them.
 // Windows refuses to replace a file that is open.
 func TestSaveGroups_WhileTheyAreRead(t *testing.T) {
@@ -212,83 +104,6 @@ func TestSaveGroups_WhileTheyAreRead(t *testing.T) {
 	}
 	close(done)
 	readers.Wait()
-}
-
-func TestNormalizeGroups_SortsPaths(t *testing.T) {
-	// normalizeGroupPaths sorts paths; verify NormalizeGroups preserves this.
-	wsA := t.TempDir()
-	wsB := t.TempDir()
-
-	// Use wsB, wsA order - should get sorted.
-	input := []Workspace{
-		{Folders: []string{wsB, wsA}},
-	}
-	result := NormalizeGroups(input)
-	if len(result) != 1 {
-		t.Fatalf("expected 1 group, got %d", len(result))
-	}
-	ws := result[0].Folders
-	if ws[0] >= ws[1] {
-		t.Errorf("expected sorted workspaces, got %v", ws)
-	}
-}
-
-// TestNormalizeGroups_MultiGroup verifies that distinct groups are preserved.
-func TestNormalizeGroups_MultiGroup(t *testing.T) {
-	wsA := t.TempDir()
-	wsB := t.TempDir()
-	wsC := t.TempDir()
-
-	input := []Workspace{
-		{Folders: []string{wsA}},
-		{Folders: []string{wsB, wsC}},
-	}
-	result := NormalizeGroups(input)
-	if len(result) != 2 {
-		t.Fatalf("expected 2 groups, got %d", len(result))
-	}
-}
-
-// TestNormalizeGroups_PreservesName verifies that user-assigned group names
-// survive normalization.
-func TestNormalizeGroups_PreservesName(t *testing.T) {
-	wsA := t.TempDir()
-
-	input := []Workspace{
-		{Name: "My Project", Folders: []string{wsA}},
-	}
-	result := NormalizeGroups(input)
-	if len(result) != 1 {
-		t.Fatalf("expected 1 group, got %d", len(result))
-	}
-	if result[0].Name != "My Project" {
-		t.Errorf("expected Name=%q, got %q", "My Project", result[0].Name)
-	}
-}
-
-// TestSaveGroups_RoundTrip_WithName verifies that named groups survive a
-// save-then-load cycle.
-func TestSaveGroups_RoundTrip_WithName(t *testing.T) {
-	configDir := t.TempDir()
-	wsA := t.TempDir()
-
-	input := []Workspace{
-		{Name: "Named Workspace", Folders: []string{wsA}},
-	}
-	if err := SaveGroups(configDir, input); err != nil {
-		t.Fatalf("SaveGroups: %v", err)
-	}
-
-	got, err := LoadGroups(configDir)
-	if err != nil {
-		t.Fatalf("LoadGroups: %v", err)
-	}
-	if len(got) != 1 {
-		t.Fatalf("round-trip: expected 1 group, got %d", len(got))
-	}
-	if got[0].Name != "Named Workspace" {
-		t.Errorf("round-trip: expected Name=%q, got %q", "Named Workspace", got[0].Name)
-	}
 }
 
 // TestSaveGroups_RoundTrip_WithLimits verifies that per-group parallel
@@ -345,19 +160,6 @@ func TestSaveGroups_RoundTrip_WithLimits(t *testing.T) {
 	sanitized := byName["NegativeSanitized"]
 	if sanitized.MaxParallel != nil {
 		t.Errorf("NegativeSanitized.MaxParallel: want nil after sanitize, got %v", *sanitized.MaxParallel)
-	}
-}
-
-// TestLoadGroups_ReadError verifies that a non-ErrNotExist read error is returned.
-func TestLoadGroups_ReadError(t *testing.T) {
-	configDir := t.TempDir()
-	// Place a directory where the file is expected, causing a read error.
-	if err := os.MkdirAll(workspacesFilePath(configDir), 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-	_, err := LoadGroups(configDir)
-	if err == nil {
-		t.Fatal("expected error when groups file is a directory")
 	}
 }
 

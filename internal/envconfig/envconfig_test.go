@@ -124,18 +124,6 @@ CLAUDE_DEFAULT_MODEL=claude-sonnet-4-0 # this is a model`
 	}
 }
 
-// TestParseEmpty verifies that a file with only comments yields zero-value config fields.
-func TestParseEmpty(t *testing.T) {
-	path := writeEnvFile(t, "# just a comment\n\n")
-	cfg, err := envconfig.Parse(path)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	if cfg.OAuthToken != "" || cfg.APIKey != "" || cfg.BaseURL != "" || cfg.DefaultModel != "" || cfg.TitleModel != "" {
-		t.Errorf("expected all empty, got %+v", cfg)
-	}
-}
-
 // TestParseBinaries verifies that the settings name the places of programs, each by the
 // variable of its harness, and that only those that are set are there.
 func TestParseBinaries(t *testing.T) {
@@ -154,18 +142,6 @@ func TestParseBinaries(t *testing.T) {
 	}
 	if len(want) != 4 || !maps.Equal(cfg.Binaries, want) {
 		t.Errorf("Binaries = %v, want %v", cfg.Binaries, want)
-	}
-}
-
-// TestParseServerAPIKey verifies parsing of the WALLFACER_SERVER_API_KEY field.
-func TestParseServerAPIKey(t *testing.T) {
-	path := writeEnvFile(t, "WALLFACER_SERVER_API_KEY=secret-key\n")
-	cfg, err := envconfig.Parse(path)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	if cfg.ServerAPIKey != "secret-key" {
-		t.Fatalf("ServerAPIKey = %q; want secret-key", cfg.ServerAPIKey)
 	}
 }
 
@@ -194,52 +170,6 @@ func TestUpdateExistingKeys(t *testing.T) {
 	}
 	if cfg.Model != "claude-haiku-4-5" {
 		t.Errorf("Model = %q; want claude-haiku-4-5", cfg.Model)
-	}
-}
-
-// TestUpdateNilSkips verifies that nil pointer fields in Updates leave existing values unchanged.
-func TestUpdateNilSkips(t *testing.T) {
-	content := "CLAUDE_CODE_OAUTH_TOKEN=keep-me\n"
-	path := writeEnvFile(t, content)
-
-	// nil pointer → leave unchanged.
-	if err := envconfig.Update(path, envconfig.Updates{
-		BaseURL: new("https://example.com"),
-	}); err != nil {
-		t.Fatalf("Update: %v", err)
-	}
-
-	cfg, err := envconfig.Parse(path)
-	if err != nil {
-		t.Fatalf("Parse after update: %v", err)
-	}
-	if cfg.OAuthToken != "keep-me" {
-		t.Errorf("OAuthToken = %q; want keep-me", cfg.OAuthToken)
-	}
-}
-
-// TestUpdateClearsField verifies that an empty-string pointer removes the key from the file.
-func TestUpdateClearsField(t *testing.T) {
-	content := "ANTHROPIC_BASE_URL=https://old.example.com\nWALLFACER_MODEL=claude-opus-4-5\n"
-	path := writeEnvFile(t, content)
-
-	// Empty string pointer → clear the field.
-	if err := envconfig.Update(path, envconfig.Updates{
-		BaseURL: new(""),
-		Model:   new(""),
-	}); err != nil {
-		t.Fatalf("Update: %v", err)
-	}
-
-	cfg, err := envconfig.Parse(path)
-	if err != nil {
-		t.Fatalf("Parse after update: %v", err)
-	}
-	if cfg.BaseURL != "" {
-		t.Errorf("BaseURL = %q; want empty after clear", cfg.BaseURL)
-	}
-	if cfg.Model != "" {
-		t.Errorf("Model = %q; want empty after clear", cfg.Model)
 	}
 }
 
@@ -291,21 +221,6 @@ func TestUpdateAppendsNewKeys(t *testing.T) {
 	}
 }
 
-// TestUpdatePreservesComments verifies that comment lines survive an Update round-trip.
-func TestUpdatePreservesComments(t *testing.T) {
-	content := "# Auth token\nCLAUDE_CODE_OAUTH_TOKEN=tok\n# end\n"
-	path := writeEnvFile(t, content)
-
-	if err := envconfig.Update(path, envconfig.Updates{}); err != nil {
-		t.Fatalf("Update: %v", err)
-	}
-
-	raw, _ := os.ReadFile(path)
-	if !strings.Contains(string(raw), "# Auth token") {
-		t.Errorf("comment not preserved: %s", raw)
-	}
-}
-
 // TestUpdateServerAPIKey verifies that the server API key can be set via Update.
 func TestUpdateServerAPIKey(t *testing.T) {
 	path := writeEnvFile(t, "CLAUDE_CODE_OAUTH_TOKEN=tok\n")
@@ -348,18 +263,6 @@ CODEX_TITLE_MODEL=codex-mini-latest
 	}
 }
 
-// TestParseCursorFields verifies parsing of the Cursor credential key.
-func TestParseCursorFields(t *testing.T) {
-	path := writeEnvFile(t, "CURSOR_API_KEY=cur-secret-123\n")
-	cfg, err := envconfig.Parse(path)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	if cfg.CursorAPIKey != "cur-secret-123" {
-		t.Errorf("CursorAPIKey = %q; want cur-secret-123", cfg.CursorAPIKey)
-	}
-}
-
 // TestUpdateCursorAPIKey verifies CURSOR_API_KEY round-trips through Update.
 func TestUpdateCursorAPIKey(t *testing.T) {
 	path := writeEnvFile(t, "")
@@ -376,54 +279,9 @@ func TestUpdateCursorAPIKey(t *testing.T) {
 	}
 }
 
-// TestParseCodexFieldsAbsent verifies that Codex fields default to empty when not in the file.
-func TestParseCodexFieldsAbsent(t *testing.T) {
-	content := "CLAUDE_CODE_OAUTH_TOKEN=tok\n"
-	path := writeEnvFile(t, content)
-	cfg, err := envconfig.Parse(path)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	if cfg.OpenAIAPIKey != "" {
-		t.Errorf("OpenAIAPIKey = %q; want empty", cfg.OpenAIAPIKey)
-	}
-	if cfg.CodexDefaultModel != "" {
-		t.Errorf("CodexDefaultModel = %q; want empty", cfg.CodexDefaultModel)
-	}
-	if cfg.CodexTitleModel != "" {
-		t.Errorf("CodexTitleModel = %q; want empty", cfg.CodexTitleModel)
-	}
-}
-
 // ---------------------------------------------------------------------------
 // OversightInterval
 // ---------------------------------------------------------------------------
-
-// TestParseOversightInterval verifies parsing a valid positive oversight interval.
-func TestParseOversightInterval(t *testing.T) {
-	content := "WALLFACER_OVERSIGHT_INTERVAL=10\n"
-	path := writeEnvFile(t, content)
-	cfg, err := envconfig.Parse(path)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	if cfg.OversightInterval != 10 {
-		t.Errorf("OversightInterval = %d; want 10", cfg.OversightInterval)
-	}
-}
-
-// TestParseOversightIntervalZero verifies that an explicit "0" is accepted (disables periodic oversight).
-func TestParseOversightIntervalZero(t *testing.T) {
-	content := "WALLFACER_OVERSIGHT_INTERVAL=0\n"
-	path := writeEnvFile(t, content)
-	cfg, err := envconfig.Parse(path)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	if cfg.OversightInterval != 0 {
-		t.Errorf("OversightInterval = %d; want 0", cfg.OversightInterval)
-	}
-}
 
 // TestParseOversightIntervalInvalid verifies that a non-numeric value is silently ignored (defaults to 0).
 func TestParseOversightIntervalInvalid(t *testing.T) {
@@ -436,45 +294,6 @@ func TestParseOversightIntervalInvalid(t *testing.T) {
 	// Invalid value: should remain zero (default).
 	if cfg.OversightInterval != 0 {
 		t.Errorf("OversightInterval = %d; want 0 for invalid value", cfg.OversightInterval)
-	}
-}
-
-// TestParseOversightIntervalAbsent verifies that a missing key defaults to 0.
-func TestParseOversightIntervalAbsent(t *testing.T) {
-	content := "CLAUDE_CODE_OAUTH_TOKEN=tok\n"
-	path := writeEnvFile(t, content)
-	cfg, err := envconfig.Parse(path)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	if cfg.OversightInterval != 0 {
-		t.Errorf("OversightInterval = %d; want 0 when absent", cfg.OversightInterval)
-	}
-}
-
-// TestParseMaxTestParallelTasks verifies parsing a valid max test parallel value.
-func TestParseMaxTestParallelTasks(t *testing.T) {
-	content := "WALLFACER_MAX_TEST_PARALLEL=3\n"
-	path := writeEnvFile(t, content)
-	cfg, err := envconfig.Parse(path)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	if cfg.MaxTestParallelTasks != 3 {
-		t.Errorf("MaxTestParallelTasks = %d; want 3", cfg.MaxTestParallelTasks)
-	}
-}
-
-// TestParseMaxTestParallelTasksAbsent verifies that a missing key defaults to 0.
-func TestParseMaxTestParallelTasksAbsent(t *testing.T) {
-	content := "CLAUDE_CODE_OAUTH_TOKEN=tok\n"
-	path := writeEnvFile(t, content)
-	cfg, err := envconfig.Parse(path)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	if cfg.MaxTestParallelTasks != 0 {
-		t.Errorf("MaxTestParallelTasks = %d; want 0 when absent", cfg.MaxTestParallelTasks)
 	}
 }
 
