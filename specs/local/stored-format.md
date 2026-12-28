@@ -1,6 +1,6 @@
 ---
 title: "One Form of What Is Stored"
-status: validated
+status: complete
 depends_on:
   - specs/local/backup.md
 affects:
@@ -13,7 +13,7 @@ affects:
   - internal/edge/startup.go
   - internal/cli/
   - internal/backup/
-  - frontend/src/lib/
+  - frontend/src/convert.ts
   - docs/internals/data-and-storage.md
 effort: medium
 created: 2026-12-28
@@ -36,7 +36,7 @@ version starts for the first time. All other code reads the present form only.
 
 | Assumption | If it does not hold |
 |---|---|
-| The new version starts before anything else of it reads the folder | The commands that read it without a server (`auth`, `backup`, `doctor`) convert it first as well |
+| The new version starts before anything else of it reads the folder | `backup` converts it first as well. `auth` converts only which organizations the computer has joined, which is all that it reads. `doctor` changes nothing, and says that `wallfacer run` converts what is there |
 | An older version does not use the folder afterwards | What it writes is not converted. The files from before are kept, so there is a way back |
 | Nobody else changes the files meanwhile | The conversion needs the folder for itself, by the lock that a restore takes. While another Wallfacer runs, the new one does not start and says why |
 
@@ -70,6 +70,10 @@ written last.
 
 It takes the place of `schema_version` in each task.
 
+The settings and `server.json` have no number, because `--env-file` can name another file at
+each start. They are converted when they have something of an earlier form, which is seen by
+reading them.
+
 A change of a form raises the number and adds its conversion to this package.
 
 ## What is converted
@@ -89,12 +93,13 @@ A change of a form raises the number and adds its conversion to this package.
 | Settings | the switch to push for all workspaces | a choice of each workspace |
 | | a program for each activity, a small model for each account | `WALLFACER_MODEL`, `WALLFACER_TEST_MODEL`, `WALLFACER_SMALL_MODEL` |
 | | `WALLFACER_PLANNING_WINDOW_DAYS` | `WALLFACER_AGENT_SESSION_WINDOW_DAYS` |
-| The browser | messages that waited there, the height of the old panel | the text of the chat, the present layout |
+| The browser | messages that waited there, the height of the old panel, the filter `incomplete` of the specs | the text of the chat, the present layout, `open` |
 
 The settings lose one thing: a program was a choice, and an account is one now. `pi` and
 `opencode` both become `others`, which takes OpenCode when it is there. Titles, summaries and
 commit messages have one model together. The page Settings has shown both that way
-already.
+already. Where two old settings become one, the program for the work counts before the default
+one, and that for titles before those for summaries and commit messages.
 
 `CLAUDE_DEFAULT_MODEL` and `CODEX_DEFAULT_MODEL` stay. They say which model the name of an
 account stands for, and no other setting does.
