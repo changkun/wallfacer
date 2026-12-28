@@ -19,6 +19,8 @@ func TestWrite_WhileSomebodyReads(t *testing.T) {
 		"Write":     func(file string) error { return Write(file, []byte(`"new"`), 0o600) },
 		"WriteJSON": func(file string) error { return WriteJSON(file, "new", 0o600) },
 		"WriteSync": func(file string) error { return WriteSync(file, []byte(`"new"`), 0o600) },
+
+		"WriteJSONSync": func(file string) error { return WriteJSONSync(file, "new", 0o600) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			file := filepath.Join(t.TempDir(), "kept.json")
@@ -84,5 +86,29 @@ func TestRead_WhileSomebodyWrites(t *testing.T) {
 func TestWrite_WhereNoFileCanBe(t *testing.T) {
 	if err := Write(filepath.Join(t.TempDir(), "none", "kept.json"), nil, 0o600); err == nil {
 		t.Error("a file was written into a folder that is not there")
+	}
+}
+
+// A file that is written both ways in turn does not change with it.
+func TestWriteJSONSync_WritesWhatWriteJSONDoes(t *testing.T) {
+	dir := t.TempDir()
+	value := map[string]any{"b": []int{1, 2}, "a": "<é>", "none": []string(nil), "in": map[string]any{}}
+	var texts []string
+	for name, write := range map[string]func(string, any, fs.FileMode) error{"plain": WriteJSON, "synced": WriteJSONSync} {
+		file := filepath.Join(dir, name)
+		if err := write(file, value, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		text, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		texts = append(texts, string(text))
+	}
+	if texts[0] != texts[1] {
+		t.Errorf("the files have\n%s\nand\n%s", texts[0], texts[1])
+	}
+	if err := WriteJSONSync(filepath.Join(dir, "none"), func() {}, 0o600); err == nil {
+		t.Error("a function was written as JSON")
 	}
 }

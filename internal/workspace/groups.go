@@ -172,7 +172,8 @@ func readGroups(configDir string) ([]byte, error) {
 	return wholefile.Read(workspacesFilePath(configDir))
 }
 
-// SaveGroups writes workspaces to the canonical workspaces.json atomically.
+// SaveGroups writes workspaces to the canonical workspaces.json atomically. The file is on
+// the disk when it returns: without it no workspace opens.
 func SaveGroups(configDir string, groups []Workspace) error {
 	path := workspacesFilePath(configDir)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -180,7 +181,7 @@ func SaveGroups(configDir string, groups []Workspace) error {
 	}
 	fileMu.Lock()
 	defer fileMu.Unlock()
-	return wholefile.WriteJSON(path, NormalizeGroups(groups), 0o644)
+	return wholefile.WriteJSONSync(path, NormalizeGroups(groups), 0o644)
 }
 
 // NormalizeGroups deduplicates and cleans workspaces.

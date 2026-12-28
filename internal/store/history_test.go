@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/testenv/testdisk"
 )
 
 func storeIn(t *testing.T, dir string) *store.Store {
@@ -151,5 +152,23 @@ func TestHistory_ShortensWhatAProgramPrints(t *testing.T) {
 		if len(got) > 65<<10 || !strings.HasPrefix(got, "git commit: failed\n") || !strings.HasSuffix(got, "\nmain.go:7: unused") || !strings.Contains(got, "4033 KB are left out") {
 			t.Errorf("%s: %d bytes are kept, which begin with %.40q", e.kind, len(got), got)
 		}
+	}
+}
+
+// A loss of power takes neither a new task nor the history of one that has just ended, whose
+// events are only in one file any more.
+func TestStore_IsOnTheDisk(t *testing.T) {
+	for file, of := range map[string]func(t *testing.T, s *store.Store) uuid.UUID{
+		"task.json": func(t *testing.T, s *store.Store) uuid.UUID {
+			task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p"})
+			must(t, err)
+			return task.ID
+		},
+		"traces/compact.ndjson": func(t *testing.T, s *store.Store) uuid.UUID { return ended(t, s, "first", "second") },
+	} {
+		t.Run(file, func(t *testing.T) {
+			dir := t.TempDir()
+			testdisk.WantSynced(t, filepath.Join(dir, of(t, storeIn(t, dir)).String(), file))
+		})
 	}
 }

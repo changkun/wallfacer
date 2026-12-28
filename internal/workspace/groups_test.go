@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"latere.ai/x/wallfacer/internal/testenv/testdisk"
 )
 
 // TestNormalizeGroups_RemovesGroupsWithNoValidWorkspaces verifies that groups
@@ -163,6 +165,15 @@ func TestLoadGroups_InvalidJSON(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for invalid JSON")
 	}
+}
+
+// A loss of power does not take the list of the workspaces, without which none opens.
+func TestSaveGroups_IsOnTheDisk(t *testing.T) {
+	dir := t.TempDir()
+	if err := SaveGroups(dir, []Workspace{{ID: "a", DataKey: "ka", Folders: []string{"/a"}}}); err != nil {
+		t.Fatal(err)
+	}
+	testdisk.WantSynced(t, workspacesFilePath(dir))
 }
 
 // TestSaveGroups_MkdirAllError verifies that SaveGroups returns an error

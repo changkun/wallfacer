@@ -91,9 +91,15 @@ func (b *FilesystemBackend) LoadAll() ([]*Task, error) {
 	return tasks, nil
 }
 
-// SaveTask atomically writes a task's metadata to its task.json file.
+// SaveTask atomically writes a task's metadata to its task.json file. The first one of a
+// task is on the disk when it returns. A later one may be lost with the power of the
+// computer, because a task changes often, and the usual file systems then have the one
+// before it.
 func (b *FilesystemBackend) SaveTask(t *Task) error {
 	path := filepath.Join(b.dir, t.ID.String(), "task.json")
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		return wholefile.WriteJSONSync(path, t, 0644)
+	}
 	return wholefile.WriteJSON(path, t, 0644)
 }
 
@@ -183,6 +189,7 @@ func (b *FilesystemBackend) LoadEvents(taskID uuid.UUID) ([]TaskEvent, int64, er
 
 // CompactEvents writes the provided events as compact.ndjson and removes
 // all numbered trace files whose sequence number is ≤ the highest event ID.
+// Those go once the new file is on the disk, or a loss of power would take both.
 func (b *FilesystemBackend) CompactEvents(taskID uuid.UUID, events []TaskEvent) error {
 	tracesDir := filepath.Join(b.dir, taskID.String(), "traces")
 	dirEntries, err := os.ReadDir(tracesDir)
@@ -212,7 +219,7 @@ func (b *FilesystemBackend) CompactEvents(taskID uuid.UUID, events []TaskEvent) 
 	}
 
 	compactPath := filepath.Join(tracesDir, "compact.ndjson")
-	if err := wholefile.Write(compactPath, compact, 0644); err != nil {
+	if err := wholefile.WriteSync(compactPath, compact, 0644); err != nil {
 		return err
 	}
 
