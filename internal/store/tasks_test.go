@@ -10,9 +10,11 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 	"unicode/utf8"
 
@@ -210,22 +212,44 @@ func TestListTasks_SortedByPosition(t *testing.T) {
 	}
 }
 
+// The clock of the bubble moves only while the test sleeps.
 func TestListTasks_SamePositionSortedByCreatedAt(t *testing.T) {
-	s := newTestStore(t)
-	t1, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "first"})
-	t2, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "second"})
+	synctest.Test(t, func(t *testing.T) {
+		s := newTestStore(t)
+		add := func() uuid.UUID {
+			task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "one of them"})
+			if err == nil {
+				err = s.UpdateTaskPosition(bg(), task.ID, 10)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			return task.ID
+		}
+		ids := func() (ids []uuid.UUID) {
+			for _, task := range s.ListTasks(bg(), false) {
+				ids = append(ids, task.ID)
+			}
+			return ids
+		}
 
-	// Force both to the same position.
-	_ = s.UpdateTaskPosition(bg(), t1.ID, 10)
-	_ = s.UpdateTaskPosition(bg(), t2.ID, 10)
-
-	tasks := s.ListTasks(bg(), false)
-	if len(tasks) != 2 {
-		t.Fatalf("expected 2 tasks, got %d", len(tasks))
-	}
-	if tasks[0].ID != t1.ID {
-		t.Errorf("expected t1 first (created earlier), got %s", tasks[0].ID)
-	}
+		first := add()
+		time.Sleep(time.Millisecond)
+		for range 8 {
+			add() // all at the same time
+		}
+		time.Sleep(time.Millisecond)
+		last := add()
+		want := ids()
+		if len(want) != 10 || want[0] != first || want[9] != last {
+			t.Fatalf("the order is %v, want %v first and %v last", want, first, last)
+		}
+		for range 10 {
+			if got := ids(); !slices.Equal(got, want) {
+				t.Fatalf("the order is %v, and was %v", got, want)
+			}
+		}
+	})
 }
 
 func TestListTasks_ExcludesArchivedByDefault(t *testing.T) {

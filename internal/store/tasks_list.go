@@ -4,6 +4,7 @@
 package store
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"fmt"
@@ -14,12 +15,17 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 )
 
-// cmpTaskPositionCreatedAt orders tasks by Position ascending, then CreatedAt ascending.
+// cmpTaskPositionCreatedAt orders tasks by Position ascending, then CreatedAt ascending. Two
+// that a coarse clock gives the same time are told apart by their ID, so that a list has the
+// same order each time it is read.
 func cmpTaskPositionCreatedAt(a, b Task) int {
 	if c := cmp.Compare(a.Position, b.Position); c != 0 {
 		return c
 	}
-	return a.CreatedAt.Compare(b.CreatedAt)
+	if c := a.CreatedAt.Compare(b.CreatedAt); c != 0 {
+		return c
+	}
+	return bytes.Compare(a.ID[:], b.ID[:])
 }
 
 // ListTasksByStatus returns all tasks with the given status, sorted by position then creation time.
