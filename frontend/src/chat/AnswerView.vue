@@ -164,7 +164,7 @@ function openFile(file: Inside, line?: number) {
   padding: 6px 0 2px 21px;
 }
 .answer__text {
-  font-size: var(--fs-md);
+  font-size: var(--talk-size, var(--fs-md));
   line-height: 1.6;
 }
 .answer__problem {

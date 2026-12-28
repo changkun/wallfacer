@@ -148,9 +148,11 @@ defineExpose({ focus: () => composer.value?.focus() });
 </template>
 
 <style scoped>
-/* --talk-top is the room for what lies over the upper edge. */
+/* --talk-top is the room for what lies over the upper edge, --talk-size and
+   --talk-title are the sizes of the text and of the question at the start. */
 .talk {
   --side: var(--talk-side, 16px);
+  --md-size: var(--talk-size, var(--fs-md));
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -213,7 +215,7 @@ defineExpose({ focus: () => composer.value?.focus() });
 }
 .talk__title {
   padding: 24px calc(var(--side) + 2px) 18px;
-  font-size: var(--fs-2xl);
+  font-size: var(--talk-title, var(--fs-2xl));
   font-weight: var(--fw-strong);
   letter-spacing: var(--ls-title);
 }
@@ -231,7 +233,7 @@ defineExpose({ focus: () => composer.value?.focus() });
   padding: 8px 14px;
   border-radius: var(--r-xl);
   background: var(--bg-active);
-  font-size: var(--fs-md);
+  font-size: var(--md-size);
   line-height: 1.5;
 }
 .talk__about,

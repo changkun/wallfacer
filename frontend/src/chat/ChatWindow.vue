@@ -107,6 +107,8 @@ watch([() => chatWindow.outbox.length, () => !!chats.list.data.value || !!chats.
 
 .chat-window-talk {
   --talk-side: 12px;
+  --talk-size: var(--fs-base);
+  --talk-title: var(--fs-lg);
   --talk-top: 40px;
 }
 

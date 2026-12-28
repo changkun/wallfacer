@@ -171,7 +171,6 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
 
 <style scoped>
 .md-field {
-  --md-size: var(--fs-lg);
   --md-side: 16px;
   font-family: var(--font-sans);
 }
@@ -207,7 +206,7 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
   padding: 12px 0 8px;
   color: var(--ink);
   caret-color: var(--ink);
-  font-size: var(--md-size);
+  font-size: var(--md-size, var(--fs-md));
 }
 .md-field__text :deep(.cm-editor .cm-placeholder) {
   color: var(--ink-4);
