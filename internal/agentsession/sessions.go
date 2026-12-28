@@ -69,6 +69,7 @@ type Manager struct {
 	stores   map[string]*ConversationStore
 	waiting  []Outgoing // the first sent first
 	giving   string     // the one that is being handed to the agent
+	given    []Outgoing // those in their chats that have no reply yet
 }
 
 // NewThreadManager opens the chats in root. Where there are none yet it makes the first one.

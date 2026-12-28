@@ -37,7 +37,7 @@ type agentTurn struct {
 	*agentsession.Turn
 	conversation *agentsession.ConversationStore
 	threadID     string
-	messageID    string
+	sent         agentsession.Outgoing
 	message      string            // what the user typed
 	files        []attachment.File // what came with it
 	comments     []comments.Asked  // what it asks for at lines of files
@@ -72,6 +72,7 @@ func (h *Handler) runAgentTurn(ctx context.Context, t agentTurn) {
 		}
 	}()
 	defer t.End()
+	defer t.answered()
 
 	session, err := t.conversation.LoadSession()
 	if err != nil {
@@ -112,13 +113,15 @@ func (t agentTurn) storeStoppedReply(reply *agentsession.Reply) {
 			Events:      reply.Events(),
 		})
 	}
-	t.append(agentsession.Message{
-		Role:        "system",
-		Content:     replyStopped,
-		Timestamp:   time.Now().UTC(),
-		FocusedSpec: t.focusedSpec,
-		FocusedTask: t.focusedTask,
-	})
+	t.append(agentsession.Stopped(t.focusedSpec, t.focusedTask))
+}
+
+// answered says that nothing more comes of the message.
+func (t agentTurn) answered() {
+	if err := t.threads.Answered(t.sent.ID); err != nil {
+		// The next start finds the reply in the chat and drops the message then.
+		slog.Warn("chat: a message that was answered is still listed as being answered", "thread", t.threadID, "err", err)
+	}
 }
 
 // storeFailure keeps why there is no reply, so that it is still seen when the chat is opened
@@ -133,8 +136,6 @@ func (t agentTurn) storeFailure(reply *agentsession.Reply) {
 		Events:      reply.Events(),
 	})
 }
-
-const replyStopped = "The reply was stopped before it was complete."
 
 // ask runs the agent once. A run that fails on its own ends in an error, whether its program
 // reported one or not.

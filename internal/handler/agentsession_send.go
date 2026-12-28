@@ -281,7 +281,7 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn
 		Turn:         turn,
 		conversation: conversation,
 		threadID:     message.Thread,
-		messageID:    message.ID,
+		sent:         message,
 		message:      message.Text,
 		files:        message.Files,
 		comments:     message.Comments,
@@ -356,7 +356,7 @@ func (b *Board) prepareTurn(ctx context.Context, t *agentTurn) *refusal {
 	}
 
 	message := agentsession.Message{
-		ID:          t.messageID,
+		ID:          t.sent.ID,
 		Role:        "user",
 		Content:     t.message,
 		Timestamp:   time.Now().UTC(),
@@ -382,9 +382,10 @@ func (b *Board) prepareTurn(ctx context.Context, t *agentTurn) *refusal {
 	if err := t.conversation.AppendMessage(message); err != nil {
 		return &refusal{failure: failChatNotSaved, cause: err}
 	}
-	if err := t.threads.Given(t.messageID); err != nil {
-		// The next start finds the message in its chat and drops the other one.
-		slog.Warn("chat: a message that was given to the agent is still listed as waiting", "thread", t.threadID, "err", err)
+	if err := t.threads.Given(t.sent); err != nil {
+		// One that waited is found in its chat by the next start. Of another one the chat says
+		// nothing when the server ends before the reply is there.
+		slog.Warn("chat: the message that the agent has is not listed as being answered", "thread", t.threadID, "err", err)
 	}
 	t.threads.Touch(t.threadID)
 	if notice != nil {

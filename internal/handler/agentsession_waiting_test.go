@@ -117,6 +117,17 @@ func (c *waitingChats) stop() {
 	c.free()
 }
 
+// crash ends the server as a loss of power does: what is on disk stays as it was before.
+func (c *waitingChats) crash() {
+	c.t.Helper()
+	left := c.t.TempDir()
+	if err := os.CopyFS(left, os.DirFS(c.configDir)); err != nil {
+		c.t.Fatal(err)
+	}
+	c.stop()
+	c.configDir = left
+}
+
 // listed is the file with the messages that wait.
 func (c *waitingChats) listed() string {
 	return filepath.Join(c.configDir, "agent-sessions", c.h.key, "waiting.json")
@@ -186,6 +197,12 @@ func (c *waitingChats) texts(chat string) []string {
 // said returns what the person said in a chat, as its history has it.
 func (c *waitingChats) said(chat string) []string {
 	c.t.Helper()
+	return c.by("user", chat)
+}
+
+// by returns what one role said in a chat.
+func (c *waitingChats) by(role, chat string) []string {
+	c.t.Helper()
 	conversation, err := c.session.Sessions().Store(chat)
 	if err != nil {
 		c.t.Fatal(err)
@@ -196,7 +213,7 @@ func (c *waitingChats) said(chat string) []string {
 	}
 	var out []string
 	for _, m := range messages {
-		if m.Role == "user" {
+		if m.Role == role {
 			out = append(out, m.Content)
 		}
 	}
@@ -278,6 +295,59 @@ func TestWaiting_OverARestart(t *testing.T) {
 	c.free()
 	if got := c.said(a); !slices.Equal(got, []string{"first", "second", "third"}) {
 		t.Errorf("the chat has %q, want each message once", got)
+	}
+}
+
+// A chat whose question was with the agent when the server died says that no reply comes, as
+// after a stop by a person: once, however often the server starts. The message that waited
+// behind it is answered.
+func TestWaiting_OverACrash(t *testing.T) {
+	t.Parallel()
+	c := newWaitingChats(t)
+	stopped := []string{"The reply was stopped before it was complete."}
+	a, b, done := c.chat("A", agentsession.ResumeInfo{}), c.chat("B", agentsession.ResumeInfo{}), c.chat("C", agentsession.ResumeInfo{})
+	c.send(done, "earlier", "accepted")
+	c.answers(1, "earlier").say("Done.")
+	c.free()
+	c.send(a, "why is the build red?", "accepted")
+	c.answers(2, "why is the build red?")
+	c.send(b, "and the tests?", "waits")
+	c.crash()
+
+	c.start()
+	c.answers(1, "and the tests?")
+	if got := c.by("system", a); !slices.Equal(got, stopped) || c.waiting(a) != nil {
+		t.Errorf("the chat says %q and has %+v waiting, want that the reply was stopped", got, c.waiting(a))
+	}
+	c.crash() // here a message that had waited is with the agent
+
+	for range 2 {
+		c.start()
+		c.stop()
+	}
+	for _, chat := range []string{a, b} {
+		if got := c.by("system", chat); !slices.Equal(got, stopped) || len(c.said(chat)) != 1 {
+			t.Errorf("the chat says %q to %q", got, c.said(chat))
+		}
+	}
+	if got := c.by("system", done); got != nil {
+		t.Errorf("the chat that had its answer says %q", got)
+	}
+}
+
+// A chat that was cleared while the agent answered in it says nothing after a crash, and
+// nothing is asked again.
+func TestWaiting_ClearedBeforeACrash(t *testing.T) {
+	t.Parallel()
+	c := newWaitingChats(t)
+	a := c.chat("A", agentsession.ResumeInfo{})
+	c.send(a, "first", "accepted")
+	c.answers(1, "first")
+	wantResponse(t, callRoute(t, c.h.ClearAgentMessages, http.MethodDelete, "/api/agent/messages?thread="+a, ""), http.StatusOK, "cleared")
+	c.crash()
+	c.start()
+	if asked, said := c.said(a), c.by("system", a); asked != nil || said != nil {
+		t.Errorf("the chat has %q and says %q, want nothing", asked, said)
 	}
 }
 

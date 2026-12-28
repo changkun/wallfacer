@@ -172,7 +172,7 @@ An agent proposes a task with a block of code whose info string is `task <title>
 
 `internal/agentsession/waiting.go` keeps the messages that were sent while the agent was busy, in `waiting.json` beside the list of chats, with who sent each one. `answerNext` in `agentsession_send.go` runs whenever the agent has become free and hands over the one that was sent first in the whole workspace. It also runs when a workspace is opened, so the messages survive a restart.
 
-- A message is written to its chat first and taken off the list after that. Both have the same id, so a message that is in both after a crash is known to be given and is not answered twice.
+- A message is written to its chat when the agent gets it, and stays in the file until its reply is stored, also one that never had to wait. Both have the same id. So a message that is in both when the workspace opens was with the agent when the server ended: it is not answered twice, and its chat says that the reply was stopped (`stopReply`), as after a stop by a person.
 - A message that is refused when its turn comes stays in the list with the sentence for the person. It holds back its chat, because what comes after it may depend on it, but no other chat.
 - An archived chat keeps its messages. They go on when the chat is brought back.
 - `GET …/agent/sessions` lists them in `waiting` of each chat, and `DELETE …/agent/sessions/{id}/messages/{message}` takes one back until the agent has it.

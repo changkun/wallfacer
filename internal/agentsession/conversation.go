@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -130,6 +131,34 @@ func (s *ConversationStore) Messages() ([]Message, error) {
 	return jsonlines.Read[Message](filepath.Join(s.dir, messagesFile), maxMessageBytes, func(line int, why error) {
 		slog.Warn("a chat is shown without a message that cannot be read", "file", filepath.Join(s.dir, messagesFile), "line", line, "error", why)
 	})
+}
+
+const replyStopped = "The reply was stopped before it was complete."
+
+// Stopped is what a chat says under a reply that did not come to its end. It has the subject
+// of the message.
+func Stopped(focusedSpec, focusedTask string) Message {
+	return Message{
+		Role:        "system",
+		Content:     replyStopped,
+		Timestamp:   time.Now().UTC(),
+		FocusedSpec: focusedSpec,
+		FocusedTask: focusedTask,
+	}
+}
+
+// stopReply says that the reply to a message was stopped, unless there is one. It reports
+// false when the message is not in the chat.
+func (s *ConversationStore) stopReply(to string) (asked bool, err error) {
+	messages, err := s.Messages()
+	at := slices.IndexFunc(messages, func(m Message) bool { return m.ID == to })
+	if err != nil || at < 0 {
+		return false, err
+	}
+	if slices.ContainsFunc(messages[at:], func(m Message) bool { return m.Role == "assistant" || m.Content == replyStopped }) {
+		return true, nil
+	}
+	return true, s.AppendMessage(Stopped(messages[at].FocusedSpec, messages[at].FocusedTask))
 }
 
 // Clear removes the message log, the files and the session file, starting a fresh

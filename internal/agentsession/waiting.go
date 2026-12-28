@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -49,45 +50,54 @@ type Sender struct {
 	Type string `json:"type,omitempty"`
 }
 
-// waitingFile holds the messages that wait, of all chats.
+// waitingFile holds the messages that have no reply yet, of all chats: those that the agent
+// was given and those that wait. The chats tell which are which.
 const waitingFile = "waiting.json"
 
 // ErrNotWaiting is returned for a message that the agent has, or that was taken
 // back.
 var ErrNotWaiting = errors.New("message: it does not wait any more")
 
-// loadWaiting reads the messages that waited when the workspace was closed. One
-// that is in its chat already was given to the agent just before.
+// loadWaiting reads the messages that waited when the workspace was closed. One that is in
+// its chat already was with the agent when the server ended: nobody answers it any more, and
+// the chat says so.
 func (m *Manager) loadWaiting() error {
 	data, err := wholefile.Read(filepath.Join(m.root, waitingFile))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
+	var listed []Outgoing
 	if err == nil {
-		err = json.Unmarshal(data, &m.waiting, jsonopt.Read)
+		err = json.Unmarshal(data, &listed, jsonopt.Read)
 	}
 	if err != nil {
 		return fmt.Errorf("read the messages that wait: %w", err)
 	}
-	m.waiting = slices.DeleteFunc(m.waiting, m.isGiven)
+	for _, o := range listed {
+		conversation, err := m.storeLocked(o.Thread)
+		if errors.Is(err, ErrThreadNotFound) {
+			continue
+		}
+		given := false
+		if err == nil {
+			given, err = conversation.stopReply(o.ID)
+		}
+		if err != nil {
+			slog.Error("the chat of a message without a reply cannot be read or changed", "thread", o.Thread, "err", err)
+		}
+		if !given {
+			m.waiting = append(m.waiting, o)
+		}
+	}
 	return nil
 }
 
-func (m *Manager) isGiven(o Outgoing) bool {
-	conversation, err := m.storeLocked(o.Thread)
-	if err != nil {
-		return errors.Is(err, ErrThreadNotFound)
-	}
-	messages, err := conversation.Messages()
-	return err == nil && slices.ContainsFunc(messages, func(msg Message) bool { return msg.ID == o.ID })
-}
-
-// saveWaiting replaces the messages that wait, once they are on disk.
-func (m *Manager) saveWaiting(waiting []Outgoing) error {
-	if err := wholefile.WriteJSON(filepath.Join(m.root, waitingFile), waiting, 0o600); err != nil {
+// saveWaiting replaces the messages without a reply, once they are on disk.
+func (m *Manager) saveWaiting(given, waiting []Outgoing) error {
+	if err := wholefile.WriteJSON(filepath.Join(m.root, waitingFile), slices.Concat(given, waiting), 0o600); err != nil {
 		return err
 	}
-	m.waiting = waiting
+	m.given, m.waiting = given, waiting
 	return nil
 }
 
@@ -103,7 +113,7 @@ func (m *Manager) Wait(o Outgoing) error {
 	if m.indexOf(o.Thread) < 0 {
 		return ErrThreadNotFound
 	}
-	return m.saveWaiting(append(slices.Clone(m.waiting), o))
+	return m.saveWaiting(m.given, append(slices.Clone(m.waiting), o))
 }
 
 // Asked returns the comments that the agent of a chat was asked about, and those in messages
@@ -158,11 +168,21 @@ func (m *Manager) Give(id string) bool {
 	return true
 }
 
-// Given takes a message off the ones that wait, because it is in its chat now.
-func (m *Manager) Given(id string) error {
+// Given says that the agent has a message, because it is in its chat now. It does not wait
+// any more, and is remembered until Answered: a server that ends before leaves a chat in
+// which nobody would know whether a reply still comes.
+func (m *Manager) Given(o Outgoing) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.giving = ""
+	waiting := slices.DeleteFunc(slices.Clone(m.waiting), func(w Outgoing) bool { return w.ID == o.ID })
+	return m.saveWaiting(append(slices.Clone(m.given), o), waiting)
+}
+
+// Answered says that the chat of a message has all that comes of it.
+func (m *Manager) Answered(id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	return m.dropWaiting(func(o Outgoing) bool { return o.ID == id })
 }
 
@@ -177,7 +197,7 @@ func (m *Manager) Refuse(id, why string) error {
 	}
 	next := slices.Clone(m.waiting)
 	next[i].Refused = why
-	return m.saveWaiting(next)
+	return m.saveWaiting(m.given, next)
 }
 
 // TakeBack removes a message that still waits, and the files that came with it.
@@ -195,12 +215,13 @@ func (m *Manager) TakeBack(thread, id string) (Outgoing, error) {
 	return taken, attachment.FolderIn(m.threadDir(thread)).Remove(taken.Files)
 }
 
-// dropWaiting writes only when there is something to drop.
+// dropWaiting forgets messages, also those that the agent has. It writes only when there is
+// something to drop.
 func (m *Manager) dropWaiting(which func(Outgoing) bool) error {
-	if !slices.ContainsFunc(m.waiting, which) {
+	if !slices.ContainsFunc(m.waiting, which) && !slices.ContainsFunc(m.given, which) {
 		return nil
 	}
-	return m.saveWaiting(slices.DeleteFunc(slices.Clone(m.waiting), which))
+	return m.saveWaiting(slices.DeleteFunc(slices.Clone(m.given), which), slices.DeleteFunc(slices.Clone(m.waiting), which))
 }
 
 func (m *Manager) waitingIndex(id string) int {

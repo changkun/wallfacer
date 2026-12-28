@@ -5,6 +5,7 @@ package handler
 
 import (
 	"encoding/json/v2"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -184,7 +185,7 @@ func TestComments_ToNoChat(t *testing.T) {
 	c.answers(1, "first")
 	before := len(c.session.Sessions().List(true))
 	threads := c.threads(c.h.BeginComment, http.MethodPost, map[string]any{"path": "specs/cache.md", "from": 6, "to": 6, "lines": "# Cache", "text": "Why?"})
-	if err := os.MkdirAll(filepath.Join(c.listed(), "in the way"), 0o755); err != nil {
+	if err := errors.Join(os.Remove(c.listed()), os.MkdirAll(filepath.Join(c.listed(), "in the way"), 0o755)); err != nil {
 		t.Fatal(err)
 	}
 	rec := callRoute(t, c.h.SendComments, http.MethodPost, "/comments/send", `{"threads":["`+threads[0].ID+`"]}`)
