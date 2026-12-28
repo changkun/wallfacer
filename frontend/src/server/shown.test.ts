@@ -122,7 +122,7 @@ it('is there only as long as somebody shows something', async () => {
   await open('/o/acme');
   await begins([], [person('ada'), person('bo', false)]);
   expect(words()).toContain('There is no board here that you can see.');
-  expect(words()).toContain(`wallfacer auth login --server ${location.origin}`);
+  expect(words()).toContain(`open Settings › Organizations in Wallfacer on it, and enter ${location.origin}.`);
   await says('workspace', workspace('w1', 'ada', [task('a', 'in_progress', 1)]));
   expect(titles('In progress')).toEqual(['a']);
   await says('gone', { id: 'w1' });

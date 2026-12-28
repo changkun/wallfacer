@@ -19,7 +19,7 @@ const props = defineProps<{ org: string; organization: string }>();
 const profile = useProfileStore();
 const route = useRoute();
 const router = useRouter();
-const command = `wallfacer auth login --server ${window.location.origin}`;
+const address = window.location.origin;
 
 const boards = useResource(async (signal) => (await profile.ask<{ boards: Board[] }>('GET', `/api/o/${props.org}/boards`, undefined, signal)).boards);
 // One comes by itself once a computer has shown that the person can read the code, and the names change.
@@ -47,7 +47,7 @@ const choose = (board: string) => router.replace({ query: { board } });
       <div v-else class="team-none">
         <p>There is no board here that you can see.</p>
         <p class="team-none__how">
-          A board is for the members who can read its repositories. Connect your computer with <code>{{ command }}</code>. You see the boards whose repositories are in a workspace on it.
+          A board is for the members who can read its repositories. To connect your computer, open Settings › Organizations in Wallfacer on it, and enter <code>{{ address }}</code>. You see the boards whose repositories are in a workspace on it.
           To share your own, open the settings of its workspace and press “Share…” there.
         </p>
       </div>

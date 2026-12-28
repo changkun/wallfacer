@@ -14,7 +14,7 @@ const profile = useProfileStore();
 const dialog = useDialogStore();
 const now = useNow();
 const computers = useResource((signal) => profile.ask<Computer[]>('GET', '/api/me/computers', undefined, signal));
-const command = `wallfacer auth login --server ${window.location.origin}`;
+const address = window.location.origin;
 
 const removing = useAction(async (c: Computer) => {
   await profile.ask('DELETE', `/api/me/computers/${c.id}`);
@@ -42,7 +42,7 @@ async function remove(c: Computer) {
         </div>
       </template>
       <template #empty>
-        <p class="row row-help none"><span>To connect a computer, run <code>{{ command }}</code> on it.</span></p>
+        <p class="row row-help none"><span>To connect a computer, open Settings › Organizations in Wallfacer on it, and enter <code>{{ address }}</code>.</span></p>
       </template>
     </LoadState>
   </SettingsCard>
