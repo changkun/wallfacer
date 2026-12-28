@@ -130,7 +130,7 @@ describe('the specs', () => {
 });
 
 describe('the notes', () => {
-  const NOTES = [anEntry({ id: 'n1', title: 'Weekly', about: 'We talked.' }), anEntry({ id: 'n2', title: 'Numbers', project: 'p1', people: ['Anna'] })];
+  const NOTES = [anEntry({ id: 'n1', name: 'Weekly', about: 'We talked.' }), anEntry({ id: 'n2', name: 'Numbers', project: 'p1', people: ['Anna'] })];
   const notes = () => [...document.querySelectorAll('main ul a')].map(wordsOf);
 
   it('are those of the project, and name it where all are shown', async () => {
@@ -143,8 +143,9 @@ describe('the notes', () => {
     await showProject('p1');
     expect(notes()).toEqual([expect.stringMatching(/^Numbers.*Anna/)]);
     expect(notes().join()).not.toContain('Reports');
-    await press('New note');
-    expect(server.sent('POST /notes')).toEqual([{ project: 'p1' }]);
+    await fill(field('New note'), 'Count again.');
+    await press('Save');
+    expect(server.sent('POST /notes')).toEqual([{ project: 'p1', text: 'Count again.' }]);
   });
 
   it('go to another project from the side', async () => {

@@ -8,9 +8,13 @@ The list shows the notes by day, the latest first. The search looks at titles, p
 
 ## Making a note
 
-- **New note** opens an empty one. Give it a title and type; it is saved by itself.
-- **Record** on an open note records what is said. See [Recording](#recording).
-- **Paste a transcript** makes a note from the text that another program wrote of a meeting. Paste it, choose the file, or drop the file on the page.
+The page begins with a field for a new note:
+
+- Type, and press **Save** (Cmd+Enter, Ctrl+Enter). What you have not saved stays in the field, also when you close the tab.
+- **Record** records what is said. The note opens when the recording begins, with what is in the field. See [Recording](#recording).
+- **Transcript** makes a note from the text that another program wrote of a meeting. Paste it, choose the file, or drop the file on the page.
+
+A note without a title is called by its first sentence, and a recording by its day and time. You can give it a title when it is open; everything there is saved by itself. A note that is still empty when you leave it is deleted.
 
 A transcript can be plain text, `.vtt` or `.srt`, as Zoom, Google Meet and Teams write them. Who speaks is recognized from `Name:` at the beginning of a line or from the marks in the file. It can have up to 2 MB, which is far more than a day of talking.
 
@@ -18,7 +22,7 @@ An open note has a second tab, **Transcript**, with who said what and when. A tr
 
 ## Recording
 
-Press **Record** on an open note. Before the first recording in each note, Wallfacer reminds you that everybody who can be heard has to agree: without that, recording is a crime in some countries. It begins with **All agree, record**, and never by itself.
+Press **Record** at the top of the page for a new note, or on an open note. Before the first recording in each note, Wallfacer reminds you that everybody who can be heard has to agree: without that, recording is a crime in some countries. It begins with **All agree, record**, and never by itself.
 
 You can record:
 

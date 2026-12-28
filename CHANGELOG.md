@@ -46,6 +46,13 @@ committed: the commit log already holds that.
   looks like the chat. A workspace without specs shows the plan too, and **Write a spec**
   begins one in the chat.
 
+- **Notes begins with a field**: write a thought and save it, press **Record**, or add a
+  **Transcript**. There is no empty note to make first, and what you have not saved stays in
+  the field.
+
+- **Every note has a name.** Without a title, it is its first sentence, and a recording is
+  called by its day and time. A note that is still empty when you leave it is deleted.
+
 ### Easier to see and to press
 
 - **A commit opens on one press**, on the Shipping page and in its record: what it does to the

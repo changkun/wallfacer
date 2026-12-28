@@ -1,20 +1,20 @@
 <script setup lang="ts">
-// All notes by day, the latest first, with a search and the ways to make one.
+// Where a note begins, and below it all notes by day, the latest first, with a search.
 import { computed, onScopeDispose, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { startOfDay } from '../lib/days';
 import { date, dayName, instant } from '../lib/format';
 import { noteLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
-import { inProject, useProjectsStore } from '../projects/projects';
-import { useAction } from '../ui/action';
+import { useProjectsStore } from '../projects/projects';
 import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import { useResource } from '../ui/resource';
 import { useKeptUp } from './keptUp';
+import NewNote from './NewNote.vue';
 import NoteRow from './NoteRow.vue';
-import { createNote, listNotes, type Entry, type Note } from './server';
+import { listNotes, type Entry, type Note } from './server';
 import TranscriptDialog from './TranscriptDialog.vue';
 
 const search = defineModel<string>('search', { required: true });
@@ -43,7 +43,6 @@ const days = computed(() => {
 });
 
 const open = (note: Note) => router.push(noteLink(note.id));
-const making = useAction(async () => open(await createNote(inProject(projects.forNew))), { failed: 'The note was not made.' });
 
 const pasting = ref(false);
 const file = ref<File>();
@@ -64,11 +63,8 @@ function drop(e: DragEvent) {
     title="Notes" class="notes" :class="{ 'notes--over': over }"
     @dragover.prevent="over = true" @dragleave.self="over = false" @drop.prevent="drop"
   >
-    <template #actions>
-      <button type="button" class="btn ghost" @click="paste()">Paste a transcript</button>
-      <button type="button" class="btn" :disabled="making.busy()" @click="making.run()"><AppIcon name="add" :size="14" /> New note</button>
-    </template>
-    <div class="field-wrap notes__search">
+    <NewNote @saved="list.reload" @transcript="paste()" />
+    <div v-if="days.length || asked || !list.data.value" class="field-wrap notes__search">
       <AppIcon name="search" :size="13" />
       <input v-model="search" type="search" class="field" aria-label="Search the notes" placeholder="Search titles, people and what was said" autocomplete="off">
     </div>
@@ -81,9 +77,7 @@ function drop(e: DragEvent) {
       </template>
       <template #empty>
         <p v-if="asked" class="notes__none">No note has “{{ asked }}”.</p>
-        <p v-else class="notes__none">
-          Write down a thought, or paste the transcript of a meeting. An agent can write it up and propose what to do.
-        </p>
+        <p v-else class="notes__none">No notes yet. An agent can write one up, and propose tasks from it.</p>
       </template>
     </LoadState>
     <TranscriptDialog v-if="pasting" :file="file" @close="pasting = false" @done="open" />
@@ -100,6 +94,7 @@ function drop(e: DragEvent) {
 }
 .notes__search {
   max-width: 420px;
+  margin-top: 20px;
 }
 .notes__day {
   margin-top: 20px;

@@ -2,7 +2,7 @@
 // something is wrong.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aNote } from '../../tests/notes';
-import { alerts, aWorkspace, control, field, fill, gone, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
+import { alerts, aWorkspace, control, field, fill, gone, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../tests/page';
 import { aBrowserWithoutSound, aBrowserWithSound, type Devices } from '../../tests/sound';
 import type { Note } from '../notes/server';
 import NotesPage from '../notes/NotesPage.vue';
@@ -37,7 +37,7 @@ const also = (answers: Record<string, unknown>) => ({
 });
 
 /** Shows a note in a browser with sound, and a server that keeps what is recorded, in seconds. */
-async function open(devices: Devices = {}, over: Partial<Note> = {}) {
+async function open(devices: Devices = {}, over: Partial<Note> = {}, at = HERE) {
   const pinia = stores();
   const browser = aBrowserWithSound(devices);
   let note = aNote(over);
@@ -49,8 +49,10 @@ async function open(devices: Devices = {}, over: Partial<Note> = {}) {
     got,
     all: serve(also({
       [`GET ${HERE}`]: () => note,
-      [`PUT ${HERE}`]: (typed: Pick<Note, 'title' | 'text'>) => { note = { ...note, ...typed }; return note; },
+      [`PUT ${HERE}`]: (typed: Pick<Note, 'title' | 'text'>) => { note = { ...note, ...typed, name: typed.title || note.name }; return note; },
       'GET /notes': { notes: [] },
+      'POST /notes': (made: Partial<Note>) => { note = aNote({ title: '', name: 'Note of Dec 21, 10:00', text: made.text ?? '' }); return note; },
+      [`DELETE ${HERE}`]: null,
       'POST /api/workspaces/one/open': aWorkspace('one', ['/srv/app']),
       [`POST ${HERE}/sound`]: () => {
         note = { ...note, sound: { ...note.sound, state: 'recording' } };
@@ -68,7 +70,7 @@ async function open(devices: Devices = {}, over: Partial<Note> = {}) {
       },
     })),
   };
-  const { router } = await show(Console, { pinia, at: HERE });
+  const { router } = await show(Console, { pinia, at });
   return { browser, server, router };
 }
 async function begin(what: 'microphone' | 'call' = 'microphone') {
@@ -80,6 +82,33 @@ async function begin(what: 'microphone' | 'call' = 'microphone') {
   await press('All agree, record');
 }
 const line = () => document.querySelector('[aria-label="Recording"]');
+
+describe('from the list of the notes', () => {
+  it('makes a note with what is written there once the recording begins, and opens it', async () => {
+    const { server, router } = await open({}, {}, '/notes');
+    await fill(field('New note'), 'Ask for the budget.');
+    await press('Record');
+    expect(server.all.sent('POST /notes')).toEqual([]);
+    await press('All agree, record');
+    expect(server.all.sent('POST /notes')).toEqual([{ text: 'Ask for the budget.' }]);
+    expect(router.currentRoute.value.path).toBe(HERE);
+    expect(line()).not.toBeNull();
+    expect(textIn(field('Text'))).toBe('Ask for the budget.');
+    await router.push('/notes');
+    await settle();
+    expect(textIn(field('New note'))).toBe('');
+  });
+
+  it('leaves no note behind when the microphone is refused', async () => {
+    const { server, router } = await open({ refuses: 'NotAllowedError' }, {}, '/notes');
+    await fill(field('New note'), 'Ask for the budget.');
+    await begin();
+    expect(alerts()).toEqual([expect.stringContaining('The recording did not begin.')]);
+    expect(server.all.sent(`DELETE ${HERE}`)).toHaveLength(1);
+    expect(router.currentRoute.value.path).toBe('/notes');
+    expect(textIn(field('New note'))).toBe('Ask for the budget.');
+  });
+});
 
 describe('before a recording', () => {
   it('asks once in each note whether all agree', async () => {
@@ -196,9 +225,9 @@ describe('while it is recorded', () => {
   });
 
   it('shows the title that the note gets while it is recorded', async () => {
-    await open({}, { title: '' });
+    await open({}, { title: '', name: 'Recording of Dec 21, 10:00' });
     await begin();
-    expect(wordsOf(line()!)).toContain('Without a title');
+    expect(wordsOf(line()!)).toContain('Recording of Dec 21, 10:00');
     await fill(field('Title'), 'Retro');
     await vi.waitFor(() => expect(wordsOf(line()!)).toContain('Retro'), { timeout: 5000 });
   });
