@@ -12,9 +12,11 @@ import "github.com/google/uuid"
 type StorageBackend interface {
 	// Tasks: structured, indexed task metadata.
 	Init(taskID uuid.UUID) error       // Create the storage location for a new task.
-	LoadAll() ([]*Task, error)         // Read all tasks; called once at startup.
 	SaveTask(t *Task) error            // Atomically persist task metadata.
 	RemoveTask(taskID uuid.UUID) error // Permanently delete a task and all its data.
+	// LoadAll reads all tasks and is called once at startup. Unread says where those are
+	// that are there and cannot be read.
+	LoadAll() (tasks []*Task, unread []string, err error)
 
 	// Events: ordered, append-heavy audit trail per task.
 	SaveEvent(taskID uuid.UUID, seq int, event TaskEvent) error // Persist a single event by sequence number.

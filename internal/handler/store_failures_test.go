@@ -4,13 +4,16 @@
 package handler_test
 
 import (
+	"encoding/json/v2"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -171,4 +174,24 @@ func TestStoreFailure_UnreadableHistory(t *testing.T) {
 	}
 	wantReply(t, a.do(http.MethodGet, "/tasks", ""), http.StatusOK, "Parser")
 	wantReply(t, a.do(http.MethodGet, "/debug/spans", ""), http.StatusOK, `"total_completed":1`)
+}
+
+// A task whose file is damaged is not on the board, and the workspace says where it is.
+func TestStoreFailure_UnreadableTask(t *testing.T) {
+	t.Parallel()
+	a := newManagedAPI(t, t.TempDir())
+	damaged := a.seed(t, store.TaskStatusBacklog, "")
+	kept := a.seed(t, store.TaskStatusBacklog, "")
+	folder := filepath.Join(a.s.DataDir(), damaged.String())
+	must(t, os.WriteFile(filepath.Join(folder, "task.json"), nil, 0o600))
+
+	a = a.restart(t)
+	wantReply(t, a.do(http.MethodGet, "/tasks", ""), http.StatusOK, kept.String())
+	var here struct {
+		Unread []string `json:"unread_tasks"`
+	}
+	must(t, json.Unmarshal(a.do(http.MethodGet, "", "").Body.Bytes(), &here, jsonopt.Read))
+	if !slices.Equal(here.Unread, []string{folder}) {
+		t.Errorf("the tasks that cannot be read are in %q, want %q", here.Unread, folder)
+	}
 }

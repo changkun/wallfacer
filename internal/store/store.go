@@ -99,6 +99,9 @@ type Store struct {
 	// tasks that are unlikely to be queried during normal operation.
 	eventsLoaded map[uuid.UUID]bool
 
+	// unread are the folders of the tasks that could not be read. It does not change.
+	unread []string
+
 	// OnDone is an optional callback invoked after a task transitions to
 	// TaskStatusDone. It runs outside the store lock in a fire-and-forget
 	// goroutine so it must not access store internals. The Task is a
@@ -219,13 +222,18 @@ func (s *Store) DataDir() string {
 	return s.dir
 }
 
+// UnreadTasks returns the folders of the tasks that were there when the store was opened and
+// could not be read. No list has these tasks.
+func (s *Store) UnreadTasks() []string { return slices.Clone(s.unread) }
+
 // loadAll delegates to the backend to load all tasks, then populates
 // in-memory maps (tombstone detection, search index, event loading).
 func (s *Store) loadAll() error {
-	allTasks, err := s.backend.LoadAll()
+	allTasks, unread, err := s.backend.LoadAll()
 	if err != nil {
 		return err
 	}
+	s.unread = unread
 
 	for _, task := range allTasks {
 		// Title agents do not survive a server restart.

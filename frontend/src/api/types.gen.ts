@@ -4471,6 +4471,11 @@ export interface WorkspaceState {
   linear: boolean;
   watcher_health: WatcherHealth[] | null;
   payload_limits: PayloadLimits;
+  /**
+   * UnreadTasks are the folders of the tasks that are on the disk and cannot be read. No
+   * list has them.
+   */
+  unread_tasks: string[] | null;
 }
 
 export type deviceStatus = 'denied' | 'done' | 'expired' | 'failed' | 'idle' | 'pending';

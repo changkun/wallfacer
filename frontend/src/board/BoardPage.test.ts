@@ -38,6 +38,22 @@ describe('the board', () => {
     expect(alerts().join()).toContain('The tasks could not be loaded. No connection.');
   });
 
+  it('says which tasks are missing because they cannot be read', async () => {
+    serve({});
+    const missing = () => document.querySelector('section[aria-label="Tasks that cannot be read"]');
+    await board([{ id: 'a' }]);
+    expect(missing()).toBeNull();
+    openWorkspace('one', ['/repo'], { unread_tasks: ['/data/one/7f3'] });
+    await settle();
+    expect(missing()!.textContent).toContain('1 task cannot be read and is missing here.');
+    expect(missing()!.textContent).toContain('/data/one/7f3');
+    expect(cards('Backlog')).toEqual(['a']);
+    openWorkspace('one', ['/repo'], { unread_tasks: ['/data/one/7f3', '/data/one/8a1'] });
+    await settle();
+    expect(missing()!.textContent).toContain('2 tasks cannot be read and are missing here.');
+    expect([...missing()!.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['/data/one/7f3', '/data/one/8a1']);
+  });
+
   it('asks for the behind counts and the pull requests of all cards at once', async () => {
     const pull = (number: number, over = {}) => aPull({ number, ...over });
     const server = serve({

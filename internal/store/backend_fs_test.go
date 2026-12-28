@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -110,7 +111,7 @@ func TestFilesystemBackend_LoadAll_SkipsOrphanDirQuietly(t *testing.T) {
 	logger.Store = slog.New(capture)
 	t.Cleanup(func() { logger.Store = orig })
 
-	tasks, err := b.LoadAll()
+	tasks, unread, err := b.LoadAll()
 	if err != nil {
 		t.Fatalf("LoadAll: %v", err)
 	}
@@ -118,9 +119,12 @@ func TestFilesystemBackend_LoadAll_SkipsOrphanDirQuietly(t *testing.T) {
 		t.Fatalf("expected only the valid task, got %d tasks", len(tasks))
 	}
 
-	// The orphan must not warn; the corrupt task must.
-	if got := capture.countAtLevel(slog.LevelWarn); got != 1 {
-		t.Errorf("expected exactly 1 WARN (the corrupt task), got %d", got)
+	// The orphan is not missed; the corrupt task is.
+	if want := []string{filepath.Join(b.dir, corrupt.String())}; !slices.Equal(unread, want) {
+		t.Errorf("unread = %q, want %q", unread, want)
+	}
+	if got := capture.countAtLevel(slog.LevelError); got != 1 {
+		t.Errorf("expected exactly 1 ERROR (the corrupt task), got %d", got)
 	}
 	if got := capture.countAtLevel(slog.LevelDebug); got != 1 {
 		t.Errorf("expected exactly 1 DEBUG (the orphan dir), got %d", got)

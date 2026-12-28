@@ -49,14 +49,14 @@ func (b *FilesystemBackend) Init(taskID uuid.UUID) error {
 
 // LoadAll scans the data directory and returns all tasks found in task.json
 // files, which have the present form, see package migrate.
-// Errors for individual tasks are logged and skipped.
-func (b *FilesystemBackend) LoadAll() ([]*Task, error) {
+// One that cannot be read keeps none of the others away: its folder is among the unread, and
+// the log has the reason.
+func (b *FilesystemBackend) LoadAll() (tasks []*Task, unread []string, err error) {
 	entries, err := os.ReadDir(b.dir)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	var tasks []*Task
 	for _, entry := range entries {
 		if !entry.IsDir() {
 			continue
@@ -65,30 +65,31 @@ func (b *FilesystemBackend) LoadAll() ([]*Task, error) {
 			continue // skip non-UUID directories
 		}
 
-		taskPath := filepath.Join(b.dir, entry.Name(), "task.json")
-		raw, err := wholefile.Read(taskPath)
+		folder := filepath.Join(b.dir, entry.Name())
+		raw, err := wholefile.Read(filepath.Join(folder, "task.json"))
 		if err != nil {
 			// A UUID directory without task.json is an incomplete task, not
 			// corruption: Init creates the dir (and traces/) before SaveTask
 			// writes task.json, and a partially-removed task can leave the
-			// dir behind. Skip these quietly so a normal load doesn't spam
-			// warnings; only genuine read failures warrant a warning.
+			// dir behind. Nobody misses such a task.
 			if errors.Is(err, os.ErrNotExist) {
 				logger.Store.Debug("skipping task dir without task.json", "name", entry.Name())
 				continue
 			}
-			logger.Store.Warn("skipping task", "name", entry.Name(), "error", err)
+			logger.Store.Error("a task cannot be read", "folder", folder, "error", err)
+			unread = append(unread, folder)
 			continue
 		}
 
 		var task Task
 		if err := json.Unmarshal(raw, &task, jsonopt.Read); err != nil {
-			logger.Store.Warn("skipping task", "name", entry.Name(), "error", err)
+			logger.Store.Error("a task cannot be read", "folder", folder, "error", err)
+			unread = append(unread, folder)
 			continue
 		}
 		tasks = append(tasks, &task)
 	}
-	return tasks, nil
+	return tasks, unread, nil
 }
 
 // SaveTask atomically writes a task's metadata to its task.json file. The first one of a

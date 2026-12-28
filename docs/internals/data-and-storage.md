@@ -34,7 +34,7 @@ data/<data-key>/
     └── tombstone.json         # present only when the task is deleted
 ```
 
-A file exists only when there is something to put in it. A directory with a UUID as its name and no `task.json` is skipped. A `task.json` that cannot be read is logged, and the other tasks still load.
+A file exists only when there is something to put in it. A directory with a UUID as its name and no `task.json` is skipped. A `task.json` that cannot be read is logged, and the other tasks still load. `Store.UnreadTasks` has the folders of these tasks from the start of the store, the answer about the workspace returns them as `unread_tasks`, and the board shows them.
 
 The rounds of the chat and the write-ups of notes are counted in a separate place, `~/.wallfacer/agent-sessions/<data-key>/usage.jsonl`, because they belong to no task.
 

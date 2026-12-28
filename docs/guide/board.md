@@ -17,6 +17,8 @@ The header of **In progress** names how many tasks may run at the same time. The
 
 Point at the number in the header of **Done** to see what its tasks have cost.
 
+If Wallfacer cannot read the file of a task, for example because the computer lost its power while the file was written, a line above the columns says so and names the folder of the task. The other tasks are not affected. A [backup](backup.md) may have the missing one. The line goes away when the folder is moved elsewhere and Wallfacer is started again.
+
 ## Writing a task
 
 Press `n` or **New task** at the top of the Backlog. What you type is kept until the task is added, also when you close the dialog or reload the page.

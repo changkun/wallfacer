@@ -23,7 +23,7 @@ func None() *Store {
 }
 
 func (none) Init(uuid.UUID) error                             { return errNoBackend }
-func (none) LoadAll() ([]*Task, error)                        { return nil, nil }
+func (none) LoadAll() ([]*Task, []string, error)              { return nil, nil, nil }
 func (none) SaveTask(*Task) error                             { return errNoBackend }
 func (none) RemoveTask(uuid.UUID) error                       { return nil }
 func (none) SaveEvent(uuid.UUID, int, TaskEvent) error        { return errNoBackend }

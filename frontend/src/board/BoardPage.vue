@@ -21,6 +21,7 @@ import { useBoardStore } from './board';
 import BoardActions from './BoardActions.vue';
 import BoardColumns from './BoardColumns.vue';
 import TrashDialog from './TrashDialog.vue';
+import UnreadTasks from './UnreadTasks.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -95,6 +96,7 @@ watch(openTask, (task, before) => { if (!task && before && before.id === openId.
       <!-- In a narrow window the controls of the board take the place of the bar where it is otherwise. -->
       <div v-if="projects.several" class="board-host__project"><ProjectMenu /></div>
       <TeamStanding />
+      <UnreadTasks />
       <div v-if="isEmpty && !workspace.state?.workspace.team_board" class="board-host__offer"><TeamOffer /></div>
       <BoardColumns />
     </template>
