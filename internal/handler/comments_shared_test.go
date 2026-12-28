@@ -5,6 +5,7 @@ package handler
 
 import (
 	"context"
+	"encoding/json/v2"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -22,6 +23,7 @@ import (
 	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/coordinator/client"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/speccomment"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
@@ -365,5 +367,147 @@ func TestTeamComments_Refused(t *testing.T) {
 	wantResponse(t, callRoute(t, c.h.BeginComment, http.MethodPost, "/comments", body), http.StatusServiceUnavailable, "comments_unavailable")
 	if got := c.now(made.ID); got.State != comments.Open || len(got.Said) != 1 {
 		t.Errorf("the comment is %+v", got)
+	}
+}
+
+// A comment that a team shares goes to all of its computers, so it has a limit. The person hears
+// what to do, and what an agent says is cut.
+func TestTeamComments_TooLong(t *testing.T) {
+	t.Parallel()
+	s := newCommentServer(t)
+	kim, ada := s.computer("kim", kims), s.computer("ada", kims)
+	begin := func(lines, text string) *httptest.ResponseRecorder {
+		body, err := json.Marshal(map[string]any{"path": "specs/cache.md", "from": 7, "to": 7, "lines": lines, "text": text}, jsonopt.Write)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return callRoute(t, kim.h.BeginComment, http.MethodPost, "/comments", string(body))
+	}
+	say := func(thread, text string) *httptest.ResponseRecorder {
+		return callRoute(t, kim.h.AnswerComment, http.MethodPost, "/comments/"+thread, `{"text":"`+text+`"}`, "thread", thread)
+	}
+	longest := strings.Repeat("a", speccomment.LongestText)
+	wantResponse(t, begin("Keep it small.", longest+"a"), http.StatusBadRequest, "comment_too_long")
+	wantResponse(t, begin(longest+"a", "How small?"), http.StatusBadRequest, "comment_lines_too_long")
+	wantResponse(t, begin("Keep it small.", longest), http.StatusOK, "")
+	made := kim.threads(kim.h.ListComments, http.MethodGet, nil)[0]
+	ada.becomes(made.ID, in(comments.Open))
+
+	kim.threads(kim.h.ChangeComment, http.MethodPatch, map[string]any{"resolved": true}, made.ID)
+	wantResponse(t, say(made.ID, longest+"a"), http.StatusBadRequest, "comment_too_long")
+	if got := kim.now(made.ID); got.State != comments.Resolved {
+		t.Errorf("after an answer that was refused the thread is %s", got.State)
+	}
+	wantResponse(t, say(made.ID, longest), http.StatusOK, "")
+
+	kim.threads(kim.h.SendComments, http.MethodPost, map[string]any{"threads": []string{made.ID}})
+	kim.answers(1, longest).say("--- comment 1\n" + strings.Repeat("Because. ", 200_000))
+	for _, c := range []*waitingChats{ada, kim} {
+		got := c.becomes(made.ID, in(comments.Answered))
+		if text := got.Said[len(got.Said)-1].Text; len(got.Said) != 3 || len(text) > speccomment.LongestText || !strings.HasSuffix(text, "\n\n(The rest is left out, because it is too long.)") {
+			t.Errorf("there are %d comments, the last of %d letters that ends with %q", len(got.Said), len(text), text[max(0, len(text)-60):])
+		}
+	}
+	waittest.For(t, testwait.Limit, func() bool {
+		kept, err := kim.store.Comments().Threads()
+		return err == nil && len(kept) == 0 // all is at the server
+	})
+}
+
+// crowded is a thread at the server that has so many bytes left.
+func (s *commentServer) crowded(left int) speccomment.Thread {
+	s.Helper()
+	t := speccomment.Thread{
+		ID: speccomment.NewID(), OrgID: "acme", WorkspaceID: commentRepo, SpecPath: "specs/cache.md", AuthorSub: "ada", Status: speccomment.StatusActive,
+		Anchor: comments.AnchorOf(kims, comments.Lines{From: 7, To: 7}, true),
+	}
+	for range 2 {
+		t.Comments = append(t.Comments, speccomment.Comment{ID: speccomment.NewID(), ThreadID: t.ID, AuthorSub: "ada", Body: "How small?"})
+	}
+	t.Comments[1].Body += strings.Repeat("?", speccomment.LargestThread-speccomment.Size(t)-left)
+	s.put(t)
+	return t
+}
+
+func (s *commentServer) put(t speccomment.Thread) {
+	s.Helper()
+	if err := s.store.PutThread(s.Context(), t); err != nil {
+		s.Fatal(err)
+	}
+}
+
+// A thread can be full. An agent that answers in it is heard on its own computer, and what it
+// says elsewhere goes to the team.
+func TestTeamComments_InAFullThread(t *testing.T) {
+	t.Parallel()
+	s := newCommentServer(t)
+	full := s.crowded(0)
+	kim, ada := s.computer("kim", kims), s.computer("ada", kims)
+	kim.becomes(full.ID, in(comments.Open))
+	wantResponse(t, callRoute(t, kim.h.AnswerComment, http.MethodPost, "/comments/"+full.ID, `{"text":"More."}`, "thread", full.ID),
+		http.StatusConflict, "comment_thread_full")
+
+	threads := kim.threads(kim.h.BeginComment, http.MethodPost, small(7))
+	other := threads[slices.IndexFunc(threads, func(t commentThread) bool { return t.ID != full.ID })].ID
+	kim.threads(kim.h.SendComments, http.MethodPost, map[string]any{"threads": []string{full.ID, other}})
+	kim.answers(1, "How small?").say("--- comment 1\nBecause.\n--- comment 2\nTen entries.")
+	ada.becomes(other, in(comments.Answered))
+	got := kim.becomes(full.ID, in(comments.Answered))
+	if last := got.Said[len(got.Said)-1]; last.Text != "Because." {
+		t.Errorf("the last comment is %q", last.Text)
+	}
+	if got := ada.now(full.ID); got.State != comments.Open {
+		t.Errorf("Ada has a thread that is %s", got.State)
+	}
+}
+
+// The server can have less of an answer than its agent said. When the connection ended before
+// that was confirmed, the computer still knows it, and does not send it again and again.
+func TestTeamComments_AnAnswerThatTheServerHasCut(t *testing.T) {
+	t.Parallel()
+	s := newCommentServer(t)
+	crowded := s.crowded(3_000)
+	kim := s.computer("kim", kims)
+	kim.becomes(crowded.ID, in(comments.Open))
+	kim.threads(kim.h.SendComments, http.MethodPost, map[string]any{"threads": []string{crowded.ID}})
+	asked := kim.answers(1, "How small?")
+	kim.relay().SetSendUp(nil)
+	long := strings.Repeat("a", 10_000)
+	asked.say("--- comment 1\n" + long)
+	kim.free()
+	answer, err := crowded.Admit(speccomment.Comment{ThreadID: crowded.ID, ParentID: crowded.Comments[1].ID, Agent: true, Body: long})
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer.ID, answer.AuthorSub = speccomment.NewID(), "kim"
+	crowded.Comments = append(crowded.Comments, answer)
+	s.put(crowded)
+	kim.stop()
+	kim.start()
+	got := kim.becomes(crowded.ID, func(t commentThread) bool { return len(t.Said) == 3 && t.Said[2].Text == answer.Body })
+	if len(answer.Body) >= len(long) || got.State != comments.Answered {
+		t.Errorf("an answer of %d letters has %d, and the thread is %s", len(long), len(answer.Body), got.State)
+	}
+	waittest.For(t, testwait.Limit, func() bool {
+		kept, err := kim.store.Comments().Threads()
+		return err == nil && len(kept) == 0 // nothing waits here
+	})
+}
+
+// A thread from before there was a limit goes out with less of each text. What a person says in
+// it is confirmed also when that is cut.
+func TestTeamComments_InAThreadFromBeforeTheLimit(t *testing.T) {
+	t.Parallel()
+	s := newCommentServer(t)
+	early := s.crowded(0)
+	for range 60 {
+		early.Comments = append(early.Comments, speccomment.Comment{ID: speccomment.NewID(), ThreadID: early.ID, AuthorSub: "ada", Body: strings.Repeat("b", 30_000)})
+	}
+	s.put(early)
+	kim, long := s.computer("kim", kims), strings.Repeat("a", 10_000)
+	kim.becomes(early.ID, in(comments.Open))
+	said := kim.pick(kim.threads(kim.h.AnswerComment, http.MethodPost, map[string]any{"text": long}, early.ID), early.ID).Said
+	if last := said[len(said)-1].Text; len(said) != 63 || !strings.HasPrefix(last, "aaaa") || len(last) >= len(long) {
+		t.Errorf("there are %d comments, the last of %d letters", len(said), len(last))
 	}
 }

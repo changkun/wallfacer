@@ -118,7 +118,7 @@ func (s sharedComments) with(here comments.Thread, t speccomment.Thread, folder 
 
 // has reports whether the server has what an agent of this computer said.
 func (sharedComments) has(t speccomment.Thread, said comments.Comment) bool {
-	return slices.ContainsFunc(t.Comments, func(c speccomment.Comment) bool { return c.ParentID == said.To && c.Body == said.Text })
+	return slices.ContainsFunc(t.Comments, func(c speccomment.Comment) bool { return c.ParentID == said.To && c.Keeps(said.Text) })
 }
 
 // pathOfSpec returns the path of a spec in its folder. Earlier versions could leave out the
@@ -145,6 +145,9 @@ func (s sharedComments) Begin(on comments.Thread, text string) (comments.Thread,
 	ev := speccomment.Event{Op: speccomment.OpCreate, Repo: repo, Thread: &speccomment.Thread{
 		SpecPath: on.Path, Anchor: anchor, Comments: []speccomment.Comment{{Body: strings.TrimSpace(text)}},
 	}}
+	if err := ev.Thread.CanBegin(); err != nil {
+		return comments.Thread{}, err
+	}
 	made, err := s.do(ev, func(t speccomment.Thread) bool {
 		first, _ := t.Root()
 		return t.SpecPath == on.Path && first.Body == ev.Thread.Comments[0].Body && t.Anchor.LineHash == anchor.LineHash &&
@@ -200,19 +203,22 @@ func (s sharedComments) Say(thread, text string) (comments.Thread, error) {
 	if repo == "" {
 		return s.Folder.Say(thread, text)
 	}
+	c, err := t.Admit(speccomment.Comment{ThreadID: thread, Body: strings.TrimSpace(text)})
+	if err != nil {
+		return comments.Thread{}, err
+	}
 	if t.Resolved {
 		if _, err := s.Resolve(thread, false); err != nil {
 			return comments.Thread{}, err
 		}
 	}
-	return s.say(t, repo, speccomment.Comment{Body: strings.TrimSpace(text)})
+	return s.say(t, repo, c)
 }
 
 func (s sharedComments) say(t speccomment.Thread, repo string, c speccomment.Comment) (comments.Thread, error) {
-	c.ThreadID = t.ID
 	t, err := s.do(speccomment.Event{Op: speccomment.OpReply, Repo: repo, Comment: &c}, func(now speccomment.Thread) bool {
 		return now.ID == t.ID && slices.ContainsFunc(now.Comments[min(len(t.Comments), len(now.Comments)):], func(said speccomment.Comment) bool {
-			return said.Body == c.Body && said.ParentID == c.ParentID
+			return said.ParentID == c.ParentID && said.Keeps(c.Body)
 		})
 	})
 	return s.with(comments.Thread{}, t, s.repos[repo]), err
@@ -302,7 +308,12 @@ func (s sharedComments) handOver() error {
 				continue // that an agent said nothing is no news for others
 			}
 			if !s.has(t, c) {
-				if _, err := s.say(t, repo, speccomment.Comment{ParentID: c.To, Agent: true, Body: c.Text}); err != nil {
+				answer, err := t.Admit(speccomment.Comment{ThreadID: t.ID, ParentID: c.To, Agent: true, Body: c.Text})
+				if err != nil { // the person still sees it in the thread, on this computer
+					logger.Handler.Warn("a thread of a team has no room for the answer of an agent", "thread", t.ID, "repo", repo, "error", err)
+					continue
+				}
+				if _, err := s.say(t, repo, answer); err != nil {
 					return err
 				}
 			}

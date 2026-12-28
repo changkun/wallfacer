@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"latere.ai/x/pkg/sanitize"
+	"latere.ai/x/wallfacer/internal/speccomment"
 )
 
 // Placed is a thread with where its lines are now.
@@ -170,9 +170,6 @@ var (
 	otherMark  = regexp.MustCompile(`^\s*--- \w`)
 )
 
-// mostAnswered is how long an answer to one comment can be, in bytes.
-const mostAnswered = 16 << 10
-
 // ByThread returns what an agent has said about each thread that it was asked about, for
 // [Folder.Answer]. Those that it does not mention are without a word.
 func ByThread(asked []Asked, answers map[int]string) map[string]string {
@@ -216,7 +213,7 @@ func Answers(text string) (rest string, answers map[int]string) {
 		}
 	}
 	for no, said := range answers {
-		answers[no] = sanitize.Truncate(strings.TrimSpace(said), mostAnswered)
+		answers[no] = speccomment.Shorten(strings.TrimSpace(said))
 	}
 	return strings.TrimSpace(kept.String()), answers
 }

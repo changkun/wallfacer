@@ -34,6 +34,12 @@ var (
 		"An agent has this comment already. Write an answer below it instead.")
 	failCommentShared = newFailure(http.StatusConflict, "comment_shared",
 		"Others have seen this comment already. Write an answer below it instead.")
+	failCommentTooLong = newFailure(http.StatusBadRequest, "comment_too_long",
+		"A comment can have 20,000 characters. Shorten it, or put the rest into another one.")
+	failCommentLines = newFailure(http.StatusBadRequest, "comment_lines_too_long",
+		"The comment is on too much text to share it with your team. Choose fewer lines.")
+	failCommentThreadFull = newFailure(http.StatusConflict, "comment_thread_full",
+		"There is no room for this in the thread. Begin another one on the same lines.")
 	failCommentsNotRead = newFailure(http.StatusInternalServerError, "comments_not_read",
 		"The comments could not be read. The details say why.")
 	failCommentNotSaved = newFailure(http.StatusInternalServerError, "comment_not_saved",
@@ -55,6 +61,12 @@ func failComment(w http.ResponseWriter, r *http.Request, err error) {
 		fail(w, r, failCommentSent, nil)
 	case errors.Is(err, errShared):
 		fail(w, r, failCommentShared, nil)
+	case errors.Is(err, speccomment.ErrTextTooLong):
+		fail(w, r, failCommentTooLong, nil)
+	case errors.Is(err, speccomment.ErrLinesTooLong):
+		fail(w, r, failCommentLines, nil)
+	case errors.Is(err, speccomment.ErrThreadFull):
+		fail(w, r, failCommentThreadFull, nil)
 	case errors.Is(err, ErrCoordinatorUnavailable):
 		fail(w, r, failCommentsUnavailable, err)
 	case errors.Is(err, errNotConfirmed):

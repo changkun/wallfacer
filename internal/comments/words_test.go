@@ -83,6 +83,8 @@ func TestAnswers(t *testing.T) {
 		"the same number twice":           {"--- comment 1\na\n--- comment 1\nb\n", "", map[int]string{1: "a\nb"}},
 		"with a message to another task":  {"Done.\n--- comment 1\nRenamed.\n--- message\nto: a1b2c3d4\n\nI renamed Get.", "Done.\n--- message\nto: a1b2c3d4\n\nI renamed Get.", map[int]string{1: "Renamed."}},
 		"a number that no comment can be": {"Done.\n--- comment 99999999999999999999\nx", "Done.", map[int]string{9223372036854775807: "x"}},
+		"more than a comment can have": {"--- comment 1\n" + strings.Repeat("a", 30_000), "",
+			map[int]string{1: strings.Repeat("a", 19_951) + "\n\n(The rest is left out, because it is too long.)"}},
 	} {
 		rest, answers := comments.Answers(tt.text)
 		if rest != tt.rest || !maps.Equal(answers, tt.answers) {
