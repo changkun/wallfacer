@@ -6,6 +6,7 @@ package agentsession
 import (
 	"context"
 	"log/slog"
+	"os"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -177,8 +178,12 @@ func planDiffStat(ctx context.Context, ws string, files []string) string {
 }
 
 // spreadStale marks the dependents of the specs in files as stale and returns the
-// ones it wrote. A spec with nothing but a new timestamp has no impact.
+// ones it wrote. A spec with nothing but a new timestamp has no impact, and neither has a
+// round that deletes archived specs: what it changes in others is what pointed at them.
 func spreadStale(ctx context.Context, ws string, files []string) []string {
+	if slices.ContainsFunc(files, func(file string) bool { return deletedFromArchive(ws, file) }) {
+		return nil
+	}
 	modified := planModifiedSpecs(files)
 	sources := slices.DeleteFunc(slices.Clone(modified), func(path string) bool { return planEditUpdatedOnly(ctx, ws, path) })
 	if len(sources) == 0 {
@@ -192,6 +197,18 @@ func spreadStale(ctx context.Context, ws string, files []string) []string {
 		// The round itself says what the status of its own specs is.
 		return slices.DeleteFunc(impacted, func(path string) bool { return slices.Contains(modified, path) })
 	})
+}
+
+// deletedFromArchive reports whether the round deleted this file, and it was that of an
+// archived spec. One that was brought back is at its old path again.
+func deletedFromArchive(ws, file string) bool {
+	live := spec.LogicalPath(file)
+	return live != file && !exists(ws, file) && !exists(ws, live)
+}
+
+func exists(ws, file string) bool {
+	_, err := os.Lstat(filepath.Join(ws, filepath.FromSlash(file)))
+	return err == nil
 }
 
 // planModifiedSpecs returns the spec documents among files, leaving out

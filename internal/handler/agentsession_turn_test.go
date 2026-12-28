@@ -246,6 +246,48 @@ func TestAgentTurn_ReplyCommitsSpecsAndResumes(t *testing.T) {
 	}
 }
 
+// TestAgentTurn_CondensesTheArchive writes down the ideas of an archived spec, deletes its
+// file and takes it out of the spec that depended on it. That is one commit, which makes no
+// other spec stale, and Undo brings all of it back.
+func TestAgentTurn_CondensesTheArchive(t *testing.T) {
+	t.Parallel()
+	ws := initGitTestRepo(t)
+	const old, ideas = "specs/.archive/local/old.md", "specs/ideas.md"
+	writeFanoutSpec(t, ws, ".archive/local/old.md", "archived", "An idea.", nil, nil)
+	writeFanoutSpec(t, ws, "local/api.md", "complete", "The API.", []string{"specs/local/old.md"}, []string{"internal/api/"})
+	writeFanoutSpec(t, ws, "local/client.md", "complete", "The client.", []string{"specs/local/api.md"}, []string{"internal/api/client/"})
+	gitRun(t, ws, "add", "specs")
+	gitRun(t, ws, "commit", "-q", "-m", "specs")
+	before := gitRun(t, ws, "rev-parse", "HEAD")
+
+	f := newTurnFixture(t, []string{ws}, scriptedTurn{
+		stdout: agentReply("s1", "Condensed one spec."),
+		onLaunch: func() {
+			writeFanoutSpec(t, ws, "ideas.md", "vague", "An idea.", nil, nil)
+			writeFanoutSpec(t, ws, "local/api.md", "complete", "The API.", nil, []string{"internal/api/"})
+			if err := os.Remove(filepath.Join(ws, filepath.FromSlash(old))); err != nil {
+				t.Error(err)
+			}
+		},
+	})
+	f.sendAccepted(t, map[string]any{"message": "/condense"})
+
+	if asked := f.agent.launches()[0].Prompt; !strings.Contains(asked, "specs/.archive/") || !strings.Contains(asked, ideas) {
+		t.Errorf("the agent was asked: %s", asked)
+	}
+	if changed, want := gitRun(t, ws, "diff", "--no-renames", "--name-only", strings.TrimSpace(before), "HEAD"), []string{old, ideas, "specs/local/api.md"}; !slices.Equal(strings.Fields(changed), want) {
+		t.Errorf("the commit changes %q, want %q", strings.Fields(changed), want)
+	}
+	if got := readStatus(t, ws, "specs/local/client.md"); got != spec.StatusComplete {
+		t.Errorf("a spec that nothing was said about is %s, want complete", got)
+	}
+
+	wantResponse(t, f.undo(t), http.StatusOK, "")
+	if left := gitRun(t, ws, "diff", "--no-renames", "--name-only", strings.TrimSpace(before), "HEAD"); strings.TrimSpace(left) != "" {
+		t.Errorf("after the undo these files differ: %s", left)
+	}
+}
+
 // TestAgentTurn_SpecsArePushed checks who gets the specs of a chat: others where
 // the work of the workspace is pushed, and nobody where it stays here or goes
 // through pull requests, as chosen or by a rule. A turn that wrote none pushes nothing.

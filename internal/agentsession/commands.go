@@ -98,6 +98,7 @@ func NewCommandRegistry() *CommandRegistry {
 		{Command{"next", "What should I do next?", "Find what is worth doing next", "/next [subject]", false, false}, "next.tmpl"},
 		{Command{"review", "Review my changes", "Check the changes that are not committed", "/review [what to look for]", false, false}, "review.tmpl"},
 		{Command{"begin", "Start a new project", "Start a new project in an empty folder", "/begin [idea]", false, false}, "begin.tmpl"},
+		{Command{"condense", "Condense the archived specs", "Keep the ideas of archived specs in one file and delete the rest", "/condense [which specs]", false, false}, "condense.tmpl"},
 
 		{Command{"create", "Draft a spec", "Write a new spec", "/create <title>", false, true}, "create.tmpl"},
 		{Command{"summarize", "Summarize it", "Summarize the spec", "/summarize [words]", true, false}, "summarize.tmpl"},

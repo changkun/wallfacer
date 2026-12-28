@@ -38,6 +38,8 @@ func TestCommandRegistry_Expand(t *testing.T) {
 		"/status validated":                {"validated"},
 		"/refine":                          {spec},
 		"/refine focus on the API section": {spec, "focus on the API section"},
+		"/condense":                        {"specs/ideas.md", "Which ones: those whose `updated` is more than 30 days ago."},
+		"/condense all of them":            {"specs/ideas.md", "Which ones: all of them."},
 		"hello world":                      nil,
 		"/unknown arg":                     nil,
 	} {

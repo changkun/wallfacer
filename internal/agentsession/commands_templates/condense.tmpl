@@ -1,0 +1,22 @@
+Condense the archive of specs. `specs/.archive/` has every archived spec in full, and it only grows. Write down in `specs/ideas.md` what is worth keeping of them, and then delete their files. Git still has each of them.
+
+Which ones: {{if .Args}}{{.Args}}.{{else}}those whose `updated` is more than 30 days ago. The person may still want a younger one back, so leave it.{{end}} When they are more than you can read in full now, begin with the oldest and finish those.
+
+What is worth keeping:
+- An idea that was not built: what it would give, why it was left, and what would have to be true to take it up again.
+- An idea that was built and removed, and what was learned from it.
+- A decision whose reason still holds, when somebody who does not know the reason could undo it.
+
+Leave out what the code, the documentation or another spec says already, the steps of the work, and its history. Look at the code before you say that something is built or is not.
+
+How to write it:
+- By subject and not by spec, because several specs often have one idea. An idea is a short heading and two to five plain sentences, and names the specs that it comes from by their path.
+- Read `specs/ideas.md` first. Change an idea that is there rather than add a second one like it, and take out one that is built by now.
+- When there is no such file, make it: with the header of a spec, the status `vague`, and nothing in `depends_on` and `affects`. Give it a row in `specs/README.md` when there is one.
+
+Then:
+- Delete a file only when its ideas are written down and git has it as it is now. In a folder without git, and for a file with changes that are not committed, delete nothing and say so.
+- Take the deleted specs out of `depends_on` of the others, because nothing waits for an archived spec. Where a text or a row of `specs/README.md` links to a deleted file, let it say the same without the link, or take the row out. Change nothing else in those specs.
+- Write only below `specs/`. When something outside links to a deleted file, name the place.
+
+The answer says how many specs you condensed and how many are left, and names each new idea in one line.

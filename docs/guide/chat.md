@@ -83,6 +83,7 @@ These work anywhere:
 | `/review [what to look for]` | reviews the changes that are not committed |
 | `/begin [idea]` | begins a new project with a few questions |
 | `/create <title>` | writes a new spec |
+| `/condense [which specs]` | keeps the ideas of archived specs and deletes their files, see [Condensing the archive](plan.md#condensing-the-archive) |
 
 These work on the spec that the message is about:
 

@@ -197,6 +197,24 @@ Archiving takes a spec out of circulation without deleting it: the spec (and, ca
 
 Unarchive prefers the lossless path: it locates the archive commit and runs `git revert`, restoring every descendant's prior status exactly. When the commit cannot be found or the revert conflicts, it falls back to moving the single spec back with status `drafted`.
 
+### Condensing the archive
+
+`specs/.archive/` keeps every archived spec in full, so it grows. Send `/condense` in the chat to make it smaller. The agent reads the archived specs that have not changed for 30 days, writes what is worth keeping into `specs/ideas.md`, and deletes their files. Words after the command choose other specs, such as `/condense all of them` or `/condense those about the terminal`.
+
+`specs/ideas.md` is sorted by subject. It has ideas that were not built and why, and decisions whose reason still holds. The chat reads it before it designs something new.
+
+The result is one commit, and **Undo** in the chat takes it back. A spec that is condensed is no longer listed under **Archived**. It is still in git. These commands put it back into the archive, and **Unarchive** then restores it with the status that it had:
+
+```sh
+commit=$(git log -1 --format=%H --diff-filter=D -- specs/.archive/local/login.md)
+git checkout "$commit^" -- specs/.archive/local/login.md
+git commit -m "Restore login.md" -- specs/.archive/local/login.md
+```
+
+To have it done by itself, make a [routine](routines.md), type `/` in its text and choose **Condense the archived specs**. Each run is a task, so you see what is deleted before it lands.
+
+In a folder without git, a deleted file is gone. There `/condense` writes down the ideas and deletes nothing, and a routine for it should not be made.
+
 ## Keyboard shortcuts
 
 | Key | Action |
