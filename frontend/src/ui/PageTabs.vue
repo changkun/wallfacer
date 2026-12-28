@@ -7,15 +7,14 @@ import { vMarker } from './motion';
 
 const props = defineProps<{
   label: string;
-  /** With the names that links from elsewhere may still use for the tab. */
-  tabs: readonly { id: K; label: string; also?: readonly string[] }[];
+  tabs: readonly { id: K; label: string }[];
 }>();
 
 const route = useRoute();
 const router = useRouter();
 const list = ref<HTMLElement | null>(null);
 
-const open = computed(() => props.tabs.find((t) => t.id === route.query.tab || t.also?.includes(String(route.query.tab))) ?? props.tabs[0]);
+const open = computed(() => props.tabs.find((t) => t.id === route.query.tab) ?? props.tabs[0]);
 const select = (id: K) => router.replace({ query: { ...route.query, tab: id } });
 
 // In a narrow window not all tabs have room, and a link can lead to one beside those that are seen.

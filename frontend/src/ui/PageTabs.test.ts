@@ -3,16 +3,13 @@ import { h } from 'vue';
 import { control, key, press, settle, show, stores } from '../../tests/page';
 import PageTabs from './PageTabs.vue';
 
-const tabs = [{ id: 'one', label: 'One' }, { id: 'two', label: 'Two', also: ['zwei'] }, { id: 'three', label: 'Three' }];
+const tabs = [{ id: 'one', label: 'One' }, { id: 'two', label: 'Two' }, { id: 'three', label: 'Three' }];
 const Page = () => h(PageTabs, { label: 'Page', tabs }, { default: ({ tab }: { tab: string }) => `open: ${tab}` });
 const panel = () => document.querySelector('[role="tabpanel"]')!.textContent;
 
-it('opens the tab the address names, by its name or an earlier one, and the first otherwise', async () => {
+it('opens the tab the address names, and the first otherwise', async () => {
   await show(Page, { pinia: stores(), at: '/page?tab=three' });
   expect(panel()).toBe('open: three');
-  document.body.innerHTML = '';
-  await show(Page, { pinia: stores(), at: '/page?tab=zwei' });
-  expect(panel()).toBe('open: two');
   document.body.innerHTML = '';
   await show(Page, { pinia: stores(), at: '/page?tab=nothing' });
   expect(panel()).toBe('open: one');
