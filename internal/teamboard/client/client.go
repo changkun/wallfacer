@@ -39,17 +39,6 @@ var ErrOld = errors.New("the server knows no boards of a team")
 // New returns a client of the server that at returns each time.
 func New(at func() (server joining.Server, token string, joined bool)) *Client { return &Client{at} }
 
-// While returns a client that has a server only as long as in says so, such as while it is
-// that of a certain organization.
-func (c *Client) While(in func() bool) *Client {
-	return New(func() (joining.Server, string, bool) {
-		if !in() {
-			return "", "", false
-		}
-		return c.at()
-	})
-}
-
 const root = "/api/edge/boards"
 
 func (c *Client) send(ctx context.Context, method, path string, body, into any) error {
