@@ -18,8 +18,9 @@ const props = defineProps<{
   /** When it was saved; 0 when nothing was drawn yet. */
   savedAt: number;
   empty: boolean;
+  shapes: boolean;
 }>();
-const emit = defineEmits<{ open: [id: string]; create: []; file: [File]; renamed: []; save: []; delete: [] }>();
+const emit = defineEmits<{ open: [id: string]; create: []; file: [File]; renamed: []; save: []; delete: []; shapes: [] }>();
 
 const now = useNow();
 const NEW = '';
@@ -67,6 +68,7 @@ function onFile() {
     </AppMenu>
     <span class="bar__saved" :class="{ failed: state === 'failed' }" role="status" :title="savedAt ? dateTime(savedAt, now) : undefined">{{ saved }}</span>
     <span class="bar__space" />
+    <button type="button" class="btn quiet" :aria-pressed="shapes" :disabled="!state" @click="emit('shapes')"><AppIcon name="add" /><span>Shapes</span></button>
     <AppMenu :items="actions" :label="`More for “${drawing.name}”`" :disabled="!state" @select="act" />
     <input ref="file" type="file" accept=".excalidraw,application/json" hidden @change="onFile">
   </header>

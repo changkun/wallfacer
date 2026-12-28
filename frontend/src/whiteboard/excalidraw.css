@@ -79,3 +79,6 @@
 
 /* The links to Excalidraw's own pages in its help; the list of keys stays. */
 .HelpDialog__header { display: none !important; }
+
+/* The page has the shapes at its side, those of the library with them. */
+.excalidraw .default-sidebar-trigger { display: none !important; }

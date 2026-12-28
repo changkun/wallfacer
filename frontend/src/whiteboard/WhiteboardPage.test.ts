@@ -1,7 +1,7 @@
-// The drawings of a workspace.
+// The drawings of a workspace, and the shapes to put into them.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { h, ref } from 'vue';
-import { Board, shape, type Drawn } from '../../tests/excalidraw';
+import { h, nextTick, ref } from 'vue';
+import { Board, Drag, shape, Transfer, type Drawn } from '../../tests/excalidraw';
 import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
 import Toaster from '../ui/Toaster.vue';
@@ -38,6 +38,8 @@ function addresses(id: string) {
 }
 
 beforeEach(() => {
+  vi.stubGlobal('DataTransfer', Transfer);
+  vi.stubGlobal('DragEvent', Drag);
   localStorage.clear();
   pinia = stores();
   openWorkspace('one', ['/w/one']);
@@ -65,7 +67,7 @@ async function start(at = '/whiteboard') {
   shown.value = true;
   ({ router } = await show({ render: () => [shown.value ? h(WhiteboardPage) : null, h(ConfirmDialog), h(Toaster)] }, { pinia, at }));
   await quiet();
-  await vi.waitFor(() => { if ((control(/^More for/) as HTMLButtonElement).disabled) throw new Error('not ready'); });
+  await vi.waitFor(() => { if ((control('Shapes') as HTMLButtonElement).disabled) throw new Error('not ready'); });
   return Board.last;
 }
 const opened = () => router.currentRoute.value.query.drawing;
@@ -178,5 +180,95 @@ describe('the drawings', () => {
     expect((link.mock.contexts[0] as HTMLAnchorElement).download).toBe('Plan.excalidraw');
     expect(await saved!.text()).toContain('from-file');
     link.mockRestore();
+  });
+});
+
+describe('the shapes', () => {
+  const panel = () => document.querySelector<HTMLElement>('[aria-label="Shapes"][class]')!;
+  const names = () => [...panel().querySelectorAll('li > button:first-child')].map((el) => wordsOf(el));
+  const heads = () => [...panel().querySelectorAll('h2')].map((el) => wordsOf(el));
+  async function openPanel() {
+    const board = await start('/whiteboard?drawing=a');
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 1000, height: 600 } as DOMRect);
+    await press('Shapes');
+    await quiet();
+    return board;
+  }
+
+  it('are found by their name and by other words, and put where there is room', async () => {
+    const board = await openPanel();
+    expect(heads()).toEqual(['Systems', 'People and things', 'Steps', 'Screens']);
+    await fill(field('Find a shape'), 'sql');
+    expect(names()).toEqual(['Database']);
+    await press('Database', panel());
+    await press('Database', panel());
+    expect(board.shapes.length).toBeGreaterThan(1);
+    const [first, second] = board.drops;
+    expect(first).toEqual({ x: 500, y: 300 });
+    expect(second.x).toBeGreaterThan(first.x);
+    expect(second.y).toBe(first.y);
+
+    await fill(field('Find a shape'), 'zebra');
+    expect(panel().textContent).toContain('No shape is called “zebra”.');
+  });
+
+  it('leave the page after one was put, where they cover the drawing', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 720px)', addEventListener: () => {}, removeEventListener: () => {} }));
+    const board = await openPanel();
+    const search = field('Find a shape');
+    await fill(search, 'server');
+    await key(search, 'Enter');
+    await quiet();
+    expect(board.drops).toHaveLength(1);
+    expect(panel()).toBeNull();
+  });
+
+  it('can be drawn to their place', async () => {
+    await openPanel();
+    const dataTransfer = new Transfer();
+    control('Server', panel()).dispatchEvent(new Drag('dragstart', { bubbles: true, dataTransfer }));
+    expect(JSON.parse(dataTransfer.getData('library')).libraryItems[0].elements.length).toBeGreaterThan(1);
+  });
+
+  it('are kept from the drawing, in this browser, and removed again', async () => {
+    const board = await openPanel();
+    await press('Your own shapes');
+    await press(/^Keep what is selected/);
+    expect(heads()).not.toContain('Your own'); // nothing is selected
+    await key(document.body, 'Escape');
+
+    board.draw('logo', { type: 'text', text: 'Our logo' });
+    board.select('logo');
+    await nextTick();
+    await press('Your own shapes');
+    await press(/^Keep what is selected/);
+    await quiet();
+    expect(heads()[0]).toBe('Your own');
+    expect(names()[0]).toBe('Our logo');
+    expect(localStorage.getItem('wallfacer-whiteboard-library')).toContain('Our logo');
+
+    await press('Remove “Our logo”');
+    await quiet();
+    expect(heads()).not.toContain('Your own');
+    expect(localStorage.getItem('wallfacer-whiteboard-library')).toBe('[]');
+  });
+
+  it('come from a library of Excalidraw', async () => {
+    await openPanel();
+    await choose('.excalidrawlib', JSON.stringify({ libraryItems: [{ id: 'x', name: 'Lambda', elements: [shape('l')] }] }), 'aws.excalidrawlib');
+    expect(names()[0]).toBe('Lambda');
+    await choose('.excalidrawlib', 'no', 'wrong.txt');
+    expect(document.body.textContent).toContain('“wrong.txt” is not a library of Excalidraw.');
+    expect(names()[0]).toBe('Lambda');
+  });
+
+  it('are there again when the page is opened again', async () => {
+    await openPanel();
+    document.body.replaceChildren();
+    await start('/whiteboard?drawing=a');
+    await quiet();
+    expect(names()).toContain('Database');
+    await press('Close the shapes');
+    expect(panel()).toBeNull();
   });
 });

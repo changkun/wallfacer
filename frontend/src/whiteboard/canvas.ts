@@ -3,11 +3,11 @@
 // they are loaded when a whiteboard is opened, and not with the console.
 import type { ExcalidrawElement, OrderedExcalidrawElement } from '@excalidraw/excalidraw/element/types';
 import type { RemoteExcalidrawElement } from '@excalidraw/excalidraw/data/reconcile';
-import type { AppState, BinaryFileData, BinaryFiles, ExcalidrawImperativeAPI, ExcalidrawProps, LibraryItems } from '@excalidraw/excalidraw/types';
+import type { AppState, BinaryFileData, BinaryFiles, ExcalidrawImperativeAPI, ExcalidrawProps } from '@excalidraw/excalidraw/types';
 import { ref, type Ref } from 'vue';
-import { getStored, onStoredElsewhere, setStored } from '../lib/storage';
 import type { Draft } from './drafts';
 import { withoutDeleted, type Shape, type Versions } from './merge';
+import { openStock, storedLibrary, type Ready, type Stock } from './stock';
 
 /** A drawing as Excalidraw writes it into a file. */
 export interface Scene {
@@ -25,17 +25,20 @@ export interface Canvas {
   text: () => string;
   /** Adds what another window has saved; common is what both started from. */
   add: (theirs: Scene, common: Versions, takeSettings: boolean) => void;
+  stock: Stock;
+  /** Whether the console is dark, and the drawing with it. */
+  dark: Readonly<Ref<boolean>>;
+  /** Puts a shape where nothing is drawn, as near to the middle of the screen as there is room. */
+  put: (shape: Ready) => void;
   /** How many shapes are on the canvas, and how many of them are selected. */
   counts: Readonly<Ref<{ all: number; selected: number }>>;
+  /** What is selected, or everything. */
+  meant: () => readonly ExcalidrawElement[];
   close: () => void;
 }
 
-// It belongs to the person and not to a workspace.
-const LIBRARY_KEY = 'wallfacer-whiteboard-library';
-
-function library(): LibraryItems | undefined {
-  try { return JSON.parse(getStored(LIBRARY_KEY) ?? '') as LibraryItems; } catch { return undefined; }
-}
+/** The room that is left beside a shape. */
+const BETWEEN = 40;
 
 const theme = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' as const : 'light' as const);
 
@@ -72,10 +75,11 @@ export async function openCanvas(host: HTMLElement, saved: Scene | null, drafts:
   const { Center, Hints } = WelcomeScreen;
   const welcome = h(WelcomeScreen, null,
     h(Hints.MenuHint), h(Hints.ToolbarHint), h(Hints.HelpHint),
-    h(Center, null, h(Center.Heading, null, 'Draw here. It is saved as you go.')));
+    h(Center, null, h(Center.Heading, null, 'Draw here, or take a shape from Shapes. It is saved as you go.')));
 
   let api!: ExcalidrawImperativeAPI;
   let draw!: () => void;
+  const stock = openStock(excalidraw, () => api);
   const counts = ref({ all: 0, selected: 0 });
   function count() {
     const { selectedElementIds } = api.getAppState();
@@ -85,23 +89,22 @@ export async function openCanvas(host: HTMLElement, saved: Scene | null, drafts:
   const root = createRoot(host);
   const ready = new Promise<void>((done) => {
     const props: ExcalidrawProps = {
-      initialData: { ...start, libraryItems: library(), scrollToContent: true },
+      initialData: { ...start, libraryItems: storedLibrary(), scrollToContent: true },
       excalidrawAPI: (given) => { api = given; },
       // The first call comes when the drawing is there; before, the canvas is empty.
       onChange: () => { done(); count(); changed(); },
-      onLibraryChange: (items) => setStored(LIBRARY_KEY, JSON.stringify(items)),
+      onLibraryChange: stock.changed,
       UIOptions: { canvasActions: { toggleTheme: false, loadScene: false, saveToActiveFile: false, export: false } },
     };
     draw = () => root.render(h(Excalidraw, { ...props, theme: theme() }, menu, welcome));
   });
   draw();
-  const themes = new MutationObserver(draw);
-  themes.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-
-  const stopLibrary = onStoredElsewhere((key) => {
-    const items = key === LIBRARY_KEY && library();
-    if (items) void api.updateLibrary({ libraryItems: items, merge: false });
+  const dark = ref(theme() === 'dark');
+  const themes = new MutationObserver(() => {
+    dark.value = theme() === 'dark';
+    draw();
   });
+  themes.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   // Excalidraw hears Escape only while the focus is in its dialog.
   function onEscape(e: KeyboardEvent) {
@@ -115,14 +118,47 @@ export async function openCanvas(host: HTMLElement, saved: Scene | null, drafts:
 
   function close() {
     themes.disconnect();
-    stopLibrary();
+    stock.close();
     document.removeEventListener('keydown', onEscape, true);
     root.unmount();
   }
 
+  /** The middle of what is on the screen, or the next place to the right of it where nothing is drawn. */
+  function freePlace(shape: Ready) {
+    const { left, top, width, height } = host.getBoundingClientRect();
+    const { scrollX, scrollY, zoom } = api.getAppState();
+    const boundsOf = (elements: readonly ExcalidrawElement[]) => excalidraw.getCommonBounds(elements);
+    const [x1, y1, x2, y2] = boundsOf(shape.elements);
+    const [wide, high] = [x2 - x1 + BETWEEN, y2 - y1 + BETWEEN];
+    const y = height / 2 / zoom.value - scrollY;
+    const taken = api.getSceneElements().map((e) => boundsOf([e])).filter(([, up, , down]) => up < y + high / 2 && down > y - high / 2);
+    let x = width / 2 / zoom.value - scrollX;
+    for (const [from, , to] of taken.sort((a, b) => a[0] - b[0])) if (from < x + wide / 2 && to > x - wide / 2) x = to + wide / 2;
+    // Farther than the edge nobody would see it.
+    const onScreen = Math.min((x + scrollX) * zoom.value, width - BETWEEN);
+    return { clientX: left + onScreen, clientY: top + height / 2 };
+  }
+  /** A press is a drop in a free place. */
+  function put(shape: Ready) {
+    const { type, data } = stock.dropped(shape);
+    const dataTransfer = new DataTransfer();
+    dataTransfer.setData(type, data);
+    host.querySelector('.excalidraw canvas.interactive')?.dispatchEvent(new DragEvent('drop', {
+      bubbles: true, cancelable: true, dataTransfer, ...freePlace(shape),
+    }));
+  }
+
+  /** With what belongs to a selected shape: its words, and what is in a frame. */
+  function meant(): readonly ExcalidrawElement[] {
+    const all = api.getSceneElements();
+    const { selectedElementIds: selected } = api.getAppState();
+    const some = all.filter((e) => selected[e.id] || (e.frameId && selected[e.frameId]) || ('containerId' in e && e.containerId && selected[e.containerId]));
+    return some.length ? some : all;
+  }
+
   await ready;
   return {
-    counts,
+    stock, dark, put, counts, meant,
     shapes: () => api.getSceneElementsIncludingDeleted(),
     settings: () => {
       const { viewBackgroundColor, gridModeEnabled, gridSize, gridStep } = api.getAppState();

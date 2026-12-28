@@ -1,8 +1,10 @@
 <script setup lang="ts">
-// An open drawing: its bar and the canvas. A failed save has its reason above it.
+// An open drawing: its bar, the canvas, and the shapes to put into it. A failed
+// save has its reason above the canvas.
 import { computed, onMounted, ref } from 'vue';
 import { onReturn, useConnection } from '../lib/connection';
 import { instant } from '../lib/format';
+import { getStored, setStored } from '../lib/storage';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import { useDialogStore } from '../ui/dialog';
@@ -11,6 +13,7 @@ import { useShortcuts } from '../ui/shortcuts';
 import { useDrawing } from './drawing';
 import DrawingBar from './DrawingBar.vue';
 import { addressOf, deleteDrawing, type Drawing } from './drawings';
+import ShapesPanel from './ShapesPanel.vue';
 
 const props = defineProps<{ drawing: Drawing; drawings: Drawing[] }>();
 const emit = defineEmits<{ open: [id: string]; create: []; file: [File]; renamed: []; deleted: [] }>();
@@ -24,6 +27,13 @@ useShortcuts({ saveDrawing: () => { void save(); } });
 
 const counts = computed(() => canvas.value?.counts.value ?? { all: 0, selected: 0 });
 const lastSaved = computed(() => savedAt.value || instant(props.drawing.changed) || 0);
+
+const SHAPES = 'wallfacer-whiteboard-shapes';
+const shapes = ref(getStored(SHAPES) === 'true');
+function showShapes(on: boolean) {
+  shapes.value = on;
+  setStored(SHAPES, String(on));
+}
 
 function download() {
   const address = URL.createObjectURL(new Blob([canvas.value!.text()], { type: 'application/json' }));
@@ -50,8 +60,8 @@ async function remove() {
   <div class="whiteboard">
     <DrawingBar
       :drawing="drawing" :drawings="drawings" :state="phase === 'ready' ? state : ''" :saved-at="lastSaved" :empty="!counts.all"
-      @open="(id) => emit('open', id)" @create="emit('create')" @file="(file) => emit('file', file)" @renamed="emit('renamed')"
-      @save="download" @delete="remove"
+      :shapes="shapes" @open="(id) => emit('open', id)" @create="emit('create')" @file="(file) => emit('file', file)" @renamed="emit('renamed')"
+      @save="download" @delete="remove" @shapes="showShapes(!shapes)"
     />
     <div v-if="phase === 'ready' && problem" class="whiteboard__problem" role="alert">
       <AppIcon name="alert" />
@@ -68,6 +78,7 @@ async function remove() {
           <button type="button" class="btn quiet" @click="open()">Try again</button>
         </div>
       </div>
+      <ShapesPanel v-if="shapes && canvas" :canvas="canvas" @close="showShapes(false)" />
     </div>
   </div>
 </template>
