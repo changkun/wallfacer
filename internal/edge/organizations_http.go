@@ -8,7 +8,6 @@ import (
 	"errors"
 	"net/http"
 	"slices"
-	"strings"
 
 	"latere.ai/x/pkg/httpjson"
 
@@ -79,7 +78,7 @@ type organizationsHere struct {
 	// Comments is the state of the server that whoever runs Wallfacer has named for the
 	// comments on specs. It is empty without one, and while an organization is joined.
 	Comments connectionState `json:"comments,omitzero"`
-	// Computer is the name that is proposed to a server.
+	// Computer is the name that a server is told.
 	Computer string      `json:"computer"`
 	Joining  *joiningNow `json:"joining,omitzero"`
 }
@@ -111,7 +110,6 @@ func (e *Edge) ListOrganizations(w http.ResponseWriter, _ *http.Request) {
 func (e *Edge) JoinOrganization(w http.ResponseWriter, r *http.Request) {
 	req, ok := failure.Decode[struct {
 		Server string `json:"server"`
-		Name   string `json:"name"` // of this computer
 	}](w, r)
 	if !ok {
 		return
@@ -121,7 +119,7 @@ func (e *Edge) JoinOrganization(w http.ResponseWriter, r *http.Request) {
 		failServerAddress.Answer(w, r, err)
 		return
 	}
-	err = e.organizations.ask(r.Context(), client.Server(address), cmp.Or(strings.TrimSpace(req.Name), client.ComputerName()))
+	err = e.organizations.ask(r.Context(), client.Server(address))
 	refusal, isRefusal := errors.AsType[*client.Refusal](err)
 	switch {
 	case errors.Is(err, client.ErrNoSignIn):

@@ -86,8 +86,8 @@ func (s *workspaceServer) becomes(states ...connectionState) organizationsHere {
 func (s *workspaceServer) joins(team *servertest.Team, as servertest.Member) organizationsHere {
 	s.t.Helper()
 	before := len(s.organizations().Organizations)
-	now := readAs[organizationsHere](s.t, s.send(http.MethodPost, "/api/organizations", `{"server":"`+team.URL+`/","name":" laptop "}`), http.StatusAccepted).Joining
-	if now == nil || now.Server != team.URL || !strings.HasSuffix(now.Page, "/connect?code="+now.Code) || !now.Until.After(time.Now()) {
+	now := readAs[organizationsHere](s.t, s.send(http.MethodPost, "/api/organizations", `{"server":"`+team.URL+`/"}`), http.StatusAccepted).Joining
+	if now == nil || now.Server != team.URL || !strings.HasSuffix(now.Page, "/connect?code="+now.Code) || now.Exposed || !now.Until.After(time.Now()) {
 		s.t.Fatalf("this computer joins with %+v", now)
 	}
 	as.Confirms(now.Code)
@@ -136,7 +136,7 @@ func TestOrganizations_JoinAndLeave(t *testing.T) {
 
 	s.joins(acme, ada)
 	first := s.becomes(connectionStands).Organizations[0]
-	if first.Name != "Acme" || first.Server != acme.URL || first.Person != "Ada" || first.PersonID != ada.ID || first.Computer != "laptop" {
+	if first.Name != "Acme" || first.Server != acme.URL || first.Person != "Ada" || first.PersonID != ada.ID || first.Computer != s.organizations().Computer {
 		t.Errorf("the first is %+v", first)
 	}
 	if to := s.belongs()["app"]; to != first.ID {

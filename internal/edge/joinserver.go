@@ -25,10 +25,12 @@ type attempt struct {
 //
 //ts:export JoiningNow
 type joiningNow struct {
-	Server string    `json:"server"`
-	Code   string    `json:"code"` // that the page has to show as well
-	Page   string    `json:"page"` // where a person confirms it
-	Until  time.Time `json:"until"`
+	Server string `json:"server"`
+	Code   string `json:"code"` // that the page has to show as well
+	Page   string `json:"page"` // where a person confirms it
+	// Exposed is whether others on the network can read what goes to the server.
+	Exposed bool      `json:"exposed"`
+	Until   time.Time `json:"until"`
 	// Failure says why it is over without having joined, and is empty before.
 	Failure string `json:"failure"`
 }
@@ -82,13 +84,14 @@ func (a *attempt) giveUp() {
 // person has confirmed the code there.
 //
 //nolint:contextcheck // the person confirms after the request has been answered
-func (o *organizations) ask(ctx context.Context, server client.Server, name string) error {
-	offer, err := server.Ask(ctx, name)
+func (o *organizations) ask(ctx context.Context, server client.Server) error {
+	offer, err := server.Ask(ctx, client.ComputerName())
 	if err != nil {
 		return err
 	}
 	within, end := o.attempt.begin(o.links.ctx, joiningNow{
-		Server: string(server), Code: offer.Code, Page: offer.Address, Until: time.Now().Add(time.Duration(offer.Seconds) * time.Second),
+		Server: string(server), Code: offer.Code, Page: offer.Address, Exposed: joining.Exposed(string(server)),
+		Until: time.Now().Add(time.Duration(offer.Seconds) * time.Second),
 	})
 	o.links.loop(func() { end(o.finish(within, server, offer)) })
 	return nil

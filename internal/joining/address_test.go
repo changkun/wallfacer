@@ -28,3 +28,18 @@ func TestServerAddress(t *testing.T) {
 		}
 	}
 }
+
+func TestExposed(t *testing.T) {
+	for address, want := range map[string]bool{
+		"https://wallfacer.example.com": false,
+		"http://localhost:8080":         false,
+		"http://127.0.0.1:8080":         false,
+		"http://[::1]:8080":             false,
+		"http://10.0.0.5":               true,
+		"http://wallfacer.example.com":  true,
+	} {
+		if got := Exposed(address); got != want {
+			t.Errorf("Exposed(%q) = %v", address, got)
+		}
+	}
+}

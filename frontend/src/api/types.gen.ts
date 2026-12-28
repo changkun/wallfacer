@@ -1343,6 +1343,8 @@ export interface JoiningNow {
   code: string;
   /** where a person confirms it */
   page: string;
+  /** Exposed is whether others on the network can read what goes to the server. */
+  exposed: boolean;
   until: string;
   /** Failure says why it is over without having joined, and is empty before. */
   failure: string;
@@ -1971,7 +1973,7 @@ export interface OrganizationsHere {
    * comments on specs. It is empty without one, and while an organization is joined.
    */
   comments?: ConnectionState;
-  /** Computer is the name that is proposed to a server. */
+  /** Computer is the name that a server is told. */
   computer: string;
   joining?: JoiningNow;
 }
