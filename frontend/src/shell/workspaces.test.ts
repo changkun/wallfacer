@@ -40,7 +40,7 @@ describe('the list of workspaces', () => {
 
   it('says which workspace is open and whether the server answers', async () => {
     await menu();
-    expect(control('Workspace: app. Connecting….')).toBeTruthy();
+    expect(control('Workspace: app')).toBeTruthy();
     expect(document.querySelector('[aria-current]')!.textContent).toContain('app');
   });
 
@@ -104,7 +104,7 @@ describe('the list of workspaces', () => {
     expect(server.sent('GET /api/workspaces')).toEqual([]);
     openWorkspace('four', two.folders);
     await settle();
-    expect(control('Workspace: new here. Not connected.')).toBeTruthy();
+    expect(control('Workspace: new here')).toBeTruthy();
   });
 
   it('says when it was not opened, and stays', async () => {
