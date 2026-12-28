@@ -143,9 +143,3 @@ What is planned for an event works on a workspace that nobody may be looking at.
 | `Board.AtEvent` | Does one step of a plan: a brief, a note, a write-up or a task. An agent works in the background, and the person is told when it is done |
 | `Board.heard` | Is told when the sound of a note is in the transcript, or why it is not |
 | `Board.withoutTools` | Another text by an agent without tools, for which the caller has collected everything |
-
-## See Also
-
-- [Agents, Fleets and Harnesses](agent-graph-runtime.md): how an agent is started
-- [Data and Storage](data-and-storage.md): the other files of a workspace
-- [Plan Mode](plan-mode.md): specs, and how the chat writes them

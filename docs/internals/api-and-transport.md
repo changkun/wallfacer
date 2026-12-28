@@ -254,9 +254,3 @@ Gauges are computed when somebody asks (`internal/edge/gauges.go`). Counters are
 6. Traces, metrics and log records that are still held back are sent.
 
 A task whose agent was ended this way stays `in_progress` on disk. The next start decides what becomes of it, see [Crash Recovery](task-lifecycle.md#crash-recovery).
-
-## See Also
-
-- [Architecture](architecture.md): the parts of the program and the way of a task through them
-- [Sign-in and Identity](auth-and-identity.md): who may use the server, and what an account adds
-- [Data and Storage](data-and-storage.md): what a task consists of, and how the store tells of changes

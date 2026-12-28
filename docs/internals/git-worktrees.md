@@ -205,9 +205,3 @@ Everything that moves the checked-out branch (sync, rebase, switch, create) is r
 - A task depends on the folder: it is in progress, waiting or committing, or it has failed and its working copy exists. The answer lists these tasks. The target branch would otherwise change under them.
 
 A rebase that fails is undone. A push has neither check.
-
-## See Also
-
-- [Task Lifecycle](task-lifecycle.md): what happens before and after a commit
-- [Automation](automation.md): automatic sync, test and submit
-- [Workspaces and Configuration](workspaces-and-config.md): how folders are chosen

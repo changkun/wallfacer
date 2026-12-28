@@ -192,9 +192,3 @@ While such a turn runs, the task is locked: it cannot be started or edited. When
 ## Where It Is in the Console
 
 `frontend/src/plan` is the page with the list, the open spec and its comments, and `frontend/src/chat` the conversation, which the Plan page also uses. `frontend/src/mission` draws specs and tasks as one graph from `GET …/graph`, which `internal/graph` computes on the server.
-
-## See Also
-
-- [Task Lifecycle](task-lifecycle.md): what happens with a dispatched task
-- [Agents, Fleets and Harnesses](agent-graph-runtime.md): the harness that runs the chat
-- [API and Transport](api-and-transport.md): the routes for specs, agent chats and the graph

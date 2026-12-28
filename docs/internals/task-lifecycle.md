@@ -291,10 +291,3 @@ An agent is a child process of the server and ends with it. A task that was unde
 | `committing` | in any case | `committing`; it lands from its first step on, in its old place |
 
 A test that was interrupted ends without a verdict.
-
-## See Also
-
-- [Data & Storage](data-and-storage.md): the fields of a task and its files
-- [Worktrees & Git](git-worktrees.md): the working copy, the commit and the sync
-- [Automation](automation.md): what starts, tests, submits and retries tasks without a person
-- [API & Transport](api-and-transport.md): the routes for each action

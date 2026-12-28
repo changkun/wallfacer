@@ -267,9 +267,3 @@ A task that is read from disk passes through `migrateTaskJSON` in `internal/stor
 10. Set the version.
 
 A task that a step changed is saved again. To add a step, raise the version, write the step so that running it twice does no harm, and add a test with a stored file of the earlier version. There is no way back to an earlier version.
-
-## See Also
-
-- [Task Lifecycle](task-lifecycle.md): what a task goes through, and when each record is written
-- [API & Transport](api-and-transport.md): how tasks and events reach the browser
-- [Worktrees & Git](git-worktrees.md): the fields about working copies and commits

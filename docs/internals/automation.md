@@ -157,9 +157,3 @@ A breaker stops something that keeps failing, and lets it try again later. There
 ## Adding a Watcher
 
 Write it as a method of `Board` and start it in `Board.automate` through `Board.startWatcher`, which ends it with the board. Wake it with `b.store`, and act on the tasks in `b.store` only. When the check is slow, do it without `promoteMu` and look at the task again under the lock, as `tryAutoTest` does. Add a breaker to the list in `newBoard`. If it has a switch, add the switch to `Board.busy`, or the workspace closes while the switch is on.
-
-## See Also
-
-- [Task Lifecycle](task-lifecycle.md): states, turns and retries
-- [Working Copies and Git](git-worktrees.md): sync and commit
-- [Workspaces and Configuration](workspaces-and-config.md): where the switches and limits are stored
