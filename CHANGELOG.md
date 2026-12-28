@@ -35,6 +35,8 @@ Before you update:
   comments with a computer that has v0.8.0 or older, and such a computer does not follow the
   rules of the organization.
 - The computer stays awake while Wallfacer runs, unless you switch that off; see "Settings".
+- If you are signed in to the console with a latere.ai account, sign in once more after the
+  update.
 - Scripts that use the API: the entries that begin with "API" say what is new and what is
   gone.
 
@@ -53,6 +55,23 @@ Before you update:
 - **The API key of OpenAI and an address of your own reach Codex.** They did not before.
 
 - The list of the models of OpenAI is that of today.
+
+### One Wallfacer for each folder
+
+- **When Wallfacer runs already, `wallfacer run` opens it** in the browser and says where it is.
+  Until now a second one began on another port, worked on the same tasks and wrote over the
+  changes of the first. If the first is just being stopped, the new one waits up to 15 seconds
+  and then starts.
+
+- **Closing the terminal ends Wallfacer in good order**, together with the agents that work at
+  that moment, as Ctrl-C does. To let it run without its terminal, start it with
+  `nohup wallfacer run &`.
+
+- **After a crash, the next start ends the agents that went on.** A second agent could be put to
+  work beside the first in the same files. This works on Linux and macOS.
+
+- **What an agent starts in the background ends with its turn**, such as a development server.
+  A preview and what you start in the terminal go on.
 
 ### A second Wallfacer beside the first
 
@@ -798,6 +817,25 @@ Before you update:
   answered.
 
 - With several pages open and many tasks, Wallfacer uses less of the processor.
+
+- **Agents no longer get the secrets of Wallfacer itself**: the key of the server, the secret of
+  the sign-in and the key of the session, when these are in the settings file or the
+  environment. They still get the keys of the model providers and every other variable.
+
+- Agents went on after Ctrl-C when the log of Wallfacer went to another program, as in
+  `wallfacer run | tee wallfacer.log`.
+
+- Two Wallfacers on one computer no longer sign each other out, and a link on a website can no
+  longer sign you out of the console and of this computer.
+
+- To change the organization asks you to confirm a code at the sign-in service. It also works
+  when Wallfacer listens on another port than usual.
+
+- Connections that send nothing are closed after 10 seconds, and those without a new request
+  after 2 minutes. Invented HTTP methods no longer fill the metrics; they are counted under
+  `other`.
+
+- API: `/logout` takes only `POST`, and answers with the address to go to next.
 
 - A switch of the **automation** on the board can be pressed again. In v0.8.0 the switch did
   change, but the page said that it had not, and then showed an empty board until it was
