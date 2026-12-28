@@ -77,6 +77,24 @@ func TestAWordInThePlaceOfAToken(t *testing.T) {
 	}
 }
 
+// The access token of a sign-in with OpenAI was kept as an API key, which it is not.
+func TestAnAccessTokenInThePlaceOfAKey(t *testing.T) {
+	const token = "OPENAI_API_KEY=eyJhbGciOiJub25lIn0.eyJleHAiOjF9.c2ln\n"
+	for was, want := range map[string]string{
+		token:                              "",
+		token + "OPENAI_API_KEY=sk-real\n": "sk-real",
+		"OPENAI_API_KEY=sk-real\n":         "sk-real",
+		token + "OPENAI_BASE_URL=https://ai.example.com/v1\n": "eyJhbGciOiJub25lIn0.eyJleHAiOjF9.c2ln",
+	} {
+		h := homeWith(t, map[string]string{".env": was}).migrated()
+		is, err := envconfig.Parse(h.EnvFile)
+		h.must(err)
+		if is.OpenAIAPIKey != want {
+			t.Errorf("the key of %q is %q, want %q", was, is.OpenAIAPIKey, want)
+		}
+	}
+}
+
 func TestDaysOfTheCostsOfChats(t *testing.T) {
 	for was, want := range map[string]int{
 		"WALLFACER_PLANNING_WINDOW_DAYS=7\n":                                        7,

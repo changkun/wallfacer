@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"strings"
 
 	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/envconfig"
@@ -44,6 +45,14 @@ const (
 	noToken     = "your-oauth-token-here"
 )
 
+// Until version 0.8 a sign-in with OpenAI wrote its access token in the place of an API key.
+const openAIKey, openAIAddress = "OPENAI_API_KEY", "OPENAI_BASE_URL"
+
+// isAccessToken tells one from a key. A key for another address can have the same form.
+func isAccessToken(key, address string) bool {
+	return address == "" && strings.HasPrefix(key, "eyJ") && strings.Count(key, ".") == 2
+}
+
 // earlierLines divides the env file into the lines with settings of earlier versions and the
 // others.
 func (m *migration) earlierLines() (earlier, others []byte, err error) {
@@ -54,9 +63,10 @@ func (m *migration) earlierLines() (earlier, others []byte, err error) {
 	if err != nil {
 		return nil, nil, fmt.Errorf("read the settings: %w", err)
 	}
+	address := dotenv.Parse(raw)[openAIAddress]
 	for line := range bytes.Lines(raw) {
 		name, value, _ := dotenv.ParseLine(string(line))
-		if earlierSettings[name] || name == claudeToken && value == noToken {
+		if earlierSettings[name] || name == claudeToken && value == noToken || name == openAIKey && isAccessToken(value, address) {
 			earlier = append(earlier, line...)
 		} else {
 			others = append(others, line...)
@@ -93,7 +103,7 @@ func (m *migration) convertSettings() error {
 	}
 	changes := map[string]string{}
 	for name := range was {
-		changes[name] = present[name] // the token of Claude, and no other one
+		changes[name] = present[name] // another line can have a token or a key that is one
 	}
 	if _, chosen := present["WALLFACER_AGENT_SESSION_WINDOW_DAYS"]; !chosen {
 		changes["WALLFACER_AGENT_SESSION_WINDOW_DAYS"] = was[oldWindow]
