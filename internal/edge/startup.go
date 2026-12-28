@@ -38,6 +38,7 @@ import (
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/running"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/slack"
 	"latere.ai/x/wallfacer/internal/speech"
@@ -47,12 +48,22 @@ import (
 
 // Start starts everything behind `wallfacer run` and returns it with the
 // listener bound and nothing served yet. The caller serves and shuts down. When
-// it fails, the workers it has started are stopped.
+// it fails, the workers it has started are stopped. It fails with
+// [running.Elsewhere] when a server has the same tasks already.
 func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *ServerComponents, err error) {
 	telemetryShutdown := startTelemetry(cfg.LogFormat, cfg.Version)
 	if err := initConfigDir(configDir, cfg.EnvFile); err != nil {
 		return nil, err
 	}
+	tasks, err := running.Take(cfg.DataDir)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err != nil {
+			tasks.Close()
+		}
+	}()
 	if err := Convert(context.Background(), backup.Place{Config: configDir, Data: cfg.DataDir, EnvFile: cfg.EnvFile}, cfg.Addr); err != nil {
 		return nil, err
 	}
@@ -179,6 +190,8 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 		}
 	}
 	e.looker.Look(settings.LookForUpdates)
+	address := browserURL(cfg.Addr, port)
+	tasks.AnswersAt(address)
 	return &ServerComponents{
 		Srv: &http.Server{
 			Handler:     withMiddleware(mux, reg, settings, signIn, e.devices, normalizeBrowserVisibleHostPort(cfg.Addr, ln.Addr())),
@@ -194,11 +207,12 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 		Ctx:               ctx,
 		Stop:              stop,
 		ActualPort:        port,
-		URL:               browserURL(cfg.Addr, port),
+		URL:               address,
 		TelemetryShutdown: telemetryShutdown,
 		awake:             e.awake,
 		looker:            e.looker,
 		folder:            folder,
+		tasks:             tasks,
 		loops:             loops,
 	}, nil
 }

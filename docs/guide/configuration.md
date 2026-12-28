@@ -239,6 +239,8 @@ It starts without an account too. Agents can work once one is ready; see [Models
 
 #### A second Wallfacer
 
+One Wallfacer has a folder. When it runs already, `wallfacer run` starts no second one: it opens the first in the browser, says where it is, and ends. If the first is just being stopped, it waits up to 15 seconds and then starts.
+
 To try something without touching your work, start another one with a folder of its own:
 
 ```
@@ -249,7 +251,7 @@ It begins empty: no workspaces, tasks, chats, keys or connections of the first. 
 
 Both can run at the same time. Work on a repository in one of them only: each starts its agents without knowing of the other's.
 
-`-home` moves everything, also when `DATA_DIR` or `ENV_FILE` are set. `-data` alone moves the tasks and notes. Workspaces, chats and settings are then still shared.
+`-home` moves everything, also when `DATA_DIR` or `ENV_FILE` are set. `-data` alone moves the tasks and notes. Workspaces, chats and settings are then still shared. Do not run two at the same time that differ only in `-data`: each would work on the chats of the other.
 
 ### wallfacer status
 
@@ -584,6 +586,7 @@ With `-home` or `WALLFACER_HOME`, that folder takes the place of `~/.wallfacer`.
 | `~/.wallfacer/before-migration-…/` | What an [update](#after-an-update) has converted, as it was. You can delete it |
 | `~/.wallfacer/format.json`, `~/.wallfacer/data/format.json` | In which form the files are stored |
 | `~/.wallfacer/server.lock` | Keeps a backup from being restored while Wallfacer runs |
+| `~/.wallfacer/data/running/` | Which Wallfacer has these tasks, and its address while it runs |
 | `~/.wallfacer/cookie-key` | Session cookie encryption key |
 | `~/.wallfacer/tmp/` | Scratch space |
 | `<UserConfigDir>/latere/token.json` | latere.ai sign-in token, shared with the `latere` CLI |

@@ -81,6 +81,16 @@ func (s *workspaceServer) add(id string, status store.TaskStatus) (folder, task 
 
 func (s *workspaceServer) start() {
 	s.t.Helper()
+	sc, err := s.tryStart()
+	if err != nil {
+		s.t.Fatalf("start the server: %v", err)
+	}
+	s.sc = sc
+	s.t.Cleanup(sc.Shutdown)
+}
+
+func (s *workspaceServer) tryStart() (*ServerComponents, error) {
+	s.t.Helper()
 	if err := workspace.SaveGroups(s.configDir, s.list); err != nil {
 		s.t.Fatal(err)
 	}
@@ -88,10 +98,9 @@ func (s *workspaceServer) start() {
 	if err := os.WriteFile(envFile, []byte("WALLFACER_SERVER_API_KEY=key-1\n"), 0o600); err != nil {
 		s.t.Fatal(err)
 	}
-	s.sc = startServer(s.t, s.configDir, ServerConfig{
+	return Start(s.configDir, ServerConfig{
 		LogFormat: "text", Addr: "127.0.0.1:0", DataDir: filepath.Join(s.configDir, "data"), EnvFile: envFile,
 	}, testFS(s.t), testFS(s.t))
-	s.t.Cleanup(s.sc.Shutdown)
 }
 
 // kept is where this wallfacer has the server that it has joined.

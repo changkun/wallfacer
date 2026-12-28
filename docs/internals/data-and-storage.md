@@ -135,6 +135,17 @@ To add a write method, call `mutateTask` with a function that changes the fields
 
 The store reaches the disk through the interface `StorageBackend` in `internal/store/backend.go`. It knows three things: tasks, events, and named files of a task, which it calls blobs. `FilesystemBackend` in `backend_fs.go` is the only implementation. `turn-usage.jsonl` is the exception. The store appends to it directly.
 
+### One Server for Each Data Folder
+
+A server keeps the tasks of its data folder in memory and writes them from there, and it takes a task in progress that it finds at its start for one of a crash. Two servers with the same tasks would write over each other and put two agents to work in one working copy. So a server has its data folder alone, from the beginning of its start until all of its work has ended. `internal/running` holds this, in the folder `running` of the data folder:
+
+- `server.lock` is locked as long as the server runs. The system releases the lock of a process that dies.
+- `address` has the address of the console, from the moment the server listens until it begins to end.
+
+`running.Take` gives the folder to a new server. When another one has it and answers at its address, it fails with `Elsewhere`, and `wallfacer run` opens that address and ends. Otherwise the other server is starting or ending, or was killed a moment ago and the system still holds its lock. So `Take` tries again for 15 seconds, and then fails with `ErrBusy`. It comes before everything else that reads or changes the folder, so that a new version can wait for the server that it replaces before it [converts](#what-earlier-versions-have-stored) anything.
+
+A disk that has no locks is no reason not to start: the log then warns, and nothing keeps a second server away. The lock covers the data folder only. Two servers with the same settings and other data (`-data`) share the chats of the settings folder, and nothing keeps them apart there.
+
 ### Telling Others About a Change
 
 After each change the store publishes a `TaskDelta`: the whole task, or its ID when it was deleted. Every delta has a number that is one higher than the last. The hub comes from the shared package `latere.ai/x/pkg/pubsub`.
@@ -252,7 +263,7 @@ The Analytics page reads two sources: the turns in `turn-usage.jsonl` and the ch
 
 `Restore` checks the list of files, unpacks beside the present ones, and only then moves: what is there into `before-restore-<time>/`, what was unpacked into its place. If a move fails, those before it are taken back. What a backup leaves out is not touched, so the working copies stay where git knows them.
 
-The server holds a shared lock on `~/.wallfacer/server.lock` from its start to its end (`internal/pkg/folderlock`), and `Restore` needs it alone. The system releases the lock of a process that dies, so the file being there says nothing.
+The server holds a shared lock on `~/.wallfacer/server.lock` from its start to its end (`internal/pkg/folderlock`), and `Restore` needs it alone. The system releases the lock of a process that dies, so the file being there says nothing. A backup and other servers with tasks of their own share the lock, so it says nothing about a second server; see [One Server for Each Data Folder](#one-server-for-each-data-folder).
 
 ### A server for several people
 

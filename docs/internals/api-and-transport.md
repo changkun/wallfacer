@@ -249,11 +249,11 @@ Gauges are computed when somebody asks (`internal/edge/gauges.go`). Counters are
 
 `SIGTERM` and `SIGINT` stop the server. `ServerComponents.Shutdown` in `internal/edge/server.go` does it in this order:
 
-1. The context that all requests and watchers share is cancelled. The streams and the watchers end.
+1. The address in the [data folder](data-and-storage.md#one-server-for-each-data-folder) goes, so that a server that is started now waits for this one. The context that all requests and watchers share is cancelled. The streams and the watchers end.
 2. The server takes no new connections and gives open requests 5 seconds.
 3. The agent of the chat is stopped.
 4. The runner ends the agents of all tasks and waits for its goroutines, without a limit. Every 3 seconds the log says which ones are still at work.
-5. A backup that is being made ends, and its unfinished file is removed. The server gives back the [lock of its folder](data-and-storage.md#restoring).
+5. A backup that is being made ends, and its unfinished file is removed. The server gives back the locks of its [settings folder](data-and-storage.md#restoring) and of its data folder.
 6. Traces, metrics and log records that are still held back are sent.
 
 A task whose agent was ended this way stays `in_progress` on disk. The next start decides what becomes of it, see [Crash Recovery](task-lifecycle.md#crash-recovery).

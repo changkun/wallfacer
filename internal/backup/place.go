@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
+	"latere.ai/x/wallfacer/internal/running"
 )
 
 // A Place is where Wallfacer keeps its things on this computer.
@@ -41,7 +42,8 @@ func leftOut(name string, secrets bool) bool {
 	case strings.HasPrefix(base, ".tmp-"), // atomicfile is writing it
 		strings.HasPrefix(base, asidePrefix), strings.HasPrefix(base, unpackPrefix), strings.HasPrefix(base, MigrationPrefix):
 		return true
-	case path.Dir(name) == "calendars" && strings.HasPrefix(base, "read-"):
+	case path.Dir(name) == "calendars" && strings.HasPrefix(base, "read-"),
+		name == dataName+"/"+running.Name:
 		return true
 	case path.Dir(name) != ".":
 		return false

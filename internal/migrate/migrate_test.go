@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/migrate"
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/running"
 )
 
 // A home is the folder of a person, as an earlier version has left it.
@@ -263,10 +264,15 @@ func TestAnotherOneCanStartBesideItWithTasksOfItsOwn(t *testing.T) {
 	h.must(err)
 	defer lock.Close()
 	p := h.Place
-	for _, folder := range []string{"nowhere", "empty"} {
+	for _, folder := range []string{"nowhere", "empty", "taken"} {
 		p.Data = filepath.Join(t.TempDir(), folder)
-		if folder == "empty" {
+		switch folder {
+		case "empty":
 			h.must(os.Mkdir(p.Data, 0o755))
+		case "taken": // as a server does before it converts anything
+			server, err := running.Take(p.Data)
+			h.must(err)
+			defer server.Close()
 		}
 		h.must(migrate.Run(p))
 		// The tasks that it then makes have the present form.

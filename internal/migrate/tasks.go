@@ -28,6 +28,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+	"latere.ai/x/wallfacer/internal/running"
 )
 
 const taskFile = "task.json"
@@ -55,13 +56,14 @@ func beginTasks(p backup.Place) error {
 	return setNumber(p.Data)
 }
 
-// isEmpty reports whether nothing is in a folder, or it is not there.
+// isEmpty reports whether nothing is in a folder, or it is not there. A server says that it
+// has the folder before anything is converted, and that is no content.
 func isEmpty(dir string) (bool, error) {
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return true, nil
 	}
-	return len(entries) == 0, err
+	return !slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return e.Name() != running.Name }), err
 }
 
 // convertData converts the tasks of all workspaces, also of those that nobody opens and those

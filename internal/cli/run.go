@@ -20,6 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/migrate"
 	"latere.ai/x/wallfacer/internal/newer"
 	"latere.ai/x/wallfacer/internal/pkg/gitrun"
+	"latere.ai/x/wallfacer/internal/running"
 )
 
 // warnWithoutAccount warns when no agent can work yet. The console says how to change that.
@@ -68,6 +69,13 @@ func RunServer(configDir string, args []string, vueDist, docsFS fs.FS) {
 		Newer:     newer.NewLooker(newer.Releases, Version, program),
 		StartedIn: startedIn,
 	}, vueDist, docsFS)
+	if there, ok := errors.AsType[*running.Elsewhere](err); ok {
+		logger.Main.Info(there.Error() + "; to run a second one beside it, give it a folder of its own with -home")
+		if !*noBrowser {
+			showBoard(context.Background(), there.URL)
+		}
+		return
+	}
 	if errors.Is(err, migrate.ErrInUse) {
 		err = fmt.Errorf("%w; or start this one with a folder of its own, with -home", err)
 	}

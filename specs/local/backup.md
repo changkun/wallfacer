@@ -53,7 +53,7 @@ safe side: a file that a later version adds is saved without anybody thinking of
 | `worktrees/`, `tmp/` | Working copies and scratch space |
 | `calendars/read-*.json` | Read again from the calendars |
 | `instance-id` | Names this computer. Two must not have the same |
-| `server.lock`, `before-restore-*`, files that are being written | Belong to this folder alone |
+| `server.lock`, `data/running`, `before-restore-*`, files that are being written | Belong to this folder alone |
 | Secrets: `*.secret`, `server-api-key`, `cookie-key`, `server.json`, all of `.env` but the settings that Wallfacer knows and that are none | They open accounts. A line of `.env` that Wallfacer does not know can be one too |
 
 `--with-secrets` adds the last row, also what is in the keyring of the system. The daily

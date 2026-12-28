@@ -55,6 +55,7 @@ var madeAgain = map[string]string{
 	"spent.json":                            "$5",
 	"calendars/read-google-1.json":          "events",
 	"data/0123456789abcdef/t1/.tmp-1234567": "half",
+	"data/running/address":                  "http://localhost:8080",
 	"before-restore-20260101-000000/a.json": "old",
 	"restoring-123/a.json":                  "old",
 }
@@ -395,6 +396,7 @@ func TestARestoreOnTheSameComputer(t *testing.T) {
 	})
 	// These went aside with the folder that they are in.
 	delete(want, "data/0123456789abcdef/t1/.tmp-1234567")
+	delete(want, "data/running/address")
 	delete(want, "calendars/read-google-1.json")
 	same(t, "the folder", now, want)
 
@@ -403,6 +405,7 @@ func TestARestoreOnTheSameComputer(t *testing.T) {
 	delete(before, "spent.json")
 	delete(before, "prompts/title.tmpl")
 	before["data/0123456789abcdef/t1/.tmp-1234567"] = "half"
+	before["data/running/address"] = "http://localhost:8080"
 	before["calendars/read-google-1.json"] = "events"
 	same(t, "what is aside", aside, before)
 }

@@ -17,6 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/newer"
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
 	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/running"
 )
 
 // ServerConfig is what the command line says about the server to start.
@@ -52,6 +53,7 @@ type ServerComponents struct {
 	awake  *awake.Keeper
 	looker *newer.Looker
 	folder *folderlock.Lock // of the configuration
+	tasks  *running.Server  // has the data folder
 	loops  *sync.WaitGroup  // what works by itself until Ctx ends
 }
 
@@ -94,6 +96,7 @@ func (sc *ServerComponents) Serve() error {
 // the automation of the workspaces and for background runner goroutines to
 // finish, and flushes telemetry.
 func (sc *ServerComponents) Shutdown() {
+	sc.tasks.Leave()
 	sc.Stop()
 	if err := sc.awake.Keep(false); err != nil {
 		logger.Main.Warn("the computer is still kept awake", "error", err)
@@ -113,6 +116,7 @@ func (sc *ServerComponents) Shutdown() {
 	sc.Runner.Shutdown()
 	sc.loops.Wait() // they write into the folder that another server may have next
 	sc.folder.Close()
+	sc.tasks.Close()
 	logger.Main.Info("shutdown complete")
 
 	// Flush telemetry last so the shutdown diagnostics above are exported too.

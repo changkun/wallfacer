@@ -13,6 +13,7 @@ import (
 	"math/rand/v2"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"os/signal"
@@ -35,9 +36,11 @@ import (
 	"latere.ai/x/wallfacer/internal/github/githubtest"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/running"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 	"latere.ai/x/wallfacer/internal/workspace"
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
@@ -197,16 +200,56 @@ func (s *liveServer) getJSON(t *testing.T, path string, v any) {
 	}
 }
 
-// TestCommand_RunOpensTheBoard holds that `wallfacer run` hands the browser
-// the address the board answers on, and that the page carries the server key.
-func TestCommand_RunOpensTheBoard(t *testing.T) {
-	bin, dir := t.TempDir(), t.TempDir()
-	opened := filepath.Join(bin, "opened")
+// fakeBrowser takes the place of what opens a browser, and returns the file into which it
+// writes the address that it got last.
+func fakeBrowser(t *testing.T) (opened string) {
+	t.Helper()
+	bin := t.TempDir()
+	opened = filepath.Join(bin, "opened")
 	launcher := filepath.Join(bin, browserLauncher(t))
 	if err := os.WriteFile(launcher, []byte("#!/bin/sh\necho \"$1\" > '"+opened+".tmp' && mv '"+opened+".tmp' '"+opened+"'\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return opened
+}
+
+// TestCommand_RunTwice holds that a second `wallfacer run` with the same folder starts no
+// server. It opens the one that runs, unless no browser is wanted, and ends.
+func TestCommand_RunTwice(t *testing.T) {
+	ownSignIn(t)
+	dir, opened := t.TempDir(), fakeBrowser(t)
+	first, err := running.Take(filepath.Join(dir, "data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer first.Close()
+	console := httptest.NewServer(http.NotFoundHandler())
+	defer console.Close()
+	first.AnswersAt(console.URL)
+
+	again := func(flags ...string) {
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			RunServer(dir, append(flags, "-addr", freeAddress(t)), edgetest.Console(), edgetest.Docs())
+		}()
+		testwait.Closed(t, done)
+	}
+	again("-no-browser")
+	if _, err := os.Stat(opened); !os.IsNotExist(err) {
+		t.Errorf("a browser was opened with -no-browser: %v", err)
+	}
+	again()
+	if got, err := os.ReadFile(opened); err != nil || string(got) != console.URL+"\n" {
+		t.Errorf("the browser got %q (%v), want the server that runs", got, err)
+	}
+}
+
+// TestCommand_RunOpensTheBoard holds that `wallfacer run` hands the browser
+// the address the board answers on, and that the page carries the server key.
+func TestCommand_RunOpensTheBoard(t *testing.T) {
+	dir, opened := t.TempDir(), fakeBrowser(t)
 	ownSignIn(t)
 	env := filepath.Join(dir, "my.env")
 	if err := os.WriteFile(env, []byte("WALLFACER_HOST_CLAUDE_BINARY="+env+"\nWALLFACER_SERVER_API_KEY=key-1\nAUTH_URL=http://127.0.0.1:1\n"), 0o600); err != nil {
