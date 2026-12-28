@@ -16,6 +16,7 @@ import (
 
 	"latere.ai/x/pkg/wait/waittest"
 
+	"latere.ai/x/wallfacer/internal/device"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/slack"
@@ -30,6 +31,7 @@ func slackServer(t *testing.T, there *slacktest.Server) (string, *notice.Crier, 
 	folder := t.TempDir()
 	e := edgeOver(t, folder)
 	e.agenda.crier = notice.NewCrier(func(context.Context, notice.Notice) error { return errors.New("no desktop") })
+	e.devices = deviceRoutes{known: device.Open(filepath.Join(folder, "devices.json"))}
 	away := e.tellAway(slack.NewConnection([]string{there.URL}, envconfig.Secret{EnvFile: filepath.Join(folder, ".env"), Name: slackSecret}))
 	ctx, stop := context.WithCancel(t.Context())
 	done := make(chan struct{})

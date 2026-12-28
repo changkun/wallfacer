@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 283,
+  "route_count": 288,
   "routes": [
     {
       "method": "GET",
@@ -2309,6 +2309,52 @@
       "description": "Say that a person uses the console now. A notice that comes before this goes nowhere else; one after which nobody has for two minutes goes to Slack.",
       "tags": [
         "schedule"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/devices",
+      "name": "ListDevices",
+      "description": "The other devices that may use the console, and the addresses under which they may find this computer.",
+      "tags": [
+        "devices"
+      ]
+    },
+    {
+      "method": "PUT",
+      "pattern": "/api/devices/way",
+      "name": "ChooseDeviceWay",
+      "description": "Choose which address the devices use, or enter one.",
+      "tags": [
+        "devices"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/devices/code",
+      "name": "OfferDeviceCode",
+      "description": "Make a code that lets one device in within ten minutes. The one before ends.",
+      "tags": [
+        "devices"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/devices/connect",
+      "name": "ConnectDevice",
+      "description": "Let the device that asks in for a code. Its key comes as a cookie. Needs no key.",
+      "tags": [
+        "devices"
+      ],
+      "open": true
+    },
+    {
+      "method": "DELETE",
+      "pattern": "/api/devices/{id}",
+      "name": "RemoveDevice",
+      "description": "Shut a device out. What it has open ends at once.",
+      "tags": [
+        "devices"
       ]
     },
     {

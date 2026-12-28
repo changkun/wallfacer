@@ -21,8 +21,8 @@ import (
 
 // withMiddleware wraps the routes in what every request passes, from the inside
 // out in the order written here.
-func withMiddleware(routes http.Handler, reg *metrics.Registry, settings serverSettings, a account, hostPort string) http.Handler {
-	next := requireKey(settings.ServerAPIKey)(routes)
+func withMiddleware(routes http.Handler, reg *metrics.Registry, settings serverSettings, a account, devices deviceRoutes, hostPort string) http.Handler {
+	next := requireKey(settings.ServerAPIKey, devices.admit)(routes)
 	// The two ways to say who is asking put the same identity into the request.
 	// CookieAuth runs first and OptionalAuth after it, so a token wins over a
 	// cookie. The server key is checked behind both, because an identity can

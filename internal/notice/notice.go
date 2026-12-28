@@ -7,6 +7,7 @@ package notice
 
 import (
 	"context"
+	"net/url"
 	"slices"
 	"sync"
 	"time"
@@ -29,6 +30,22 @@ type Notice struct {
 	Workspace string    `json:"workspace,omitempty"`
 	Call      string    `json:"call,omitempty"` // the address of a call that begins
 	At        time.Time `json:"at"`
+}
+
+// Address is the path with the workspace in it, for a link that has nobody beside it who
+// knows which one that is.
+func (n Notice) Address() string {
+	if n.Workspace == "" {
+		return n.Path
+	}
+	to, err := url.Parse(n.Path)
+	if err != nil {
+		return n.Path
+	}
+	query := to.Query()
+	query.Set("ws", n.Workspace)
+	to.RawQuery = query.Encode()
+	return to.String()
 }
 
 const (

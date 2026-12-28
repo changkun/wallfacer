@@ -27,6 +27,7 @@ import (
 	"latere.ai/x/wallfacer/internal/calendar/google"
 	"latere.ai/x/wallfacer/internal/calendar/mac"
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/device"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/handler"
@@ -150,7 +151,6 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	h.StartAutomation(ctx)
 	loop(e.agenda.follow)
 	loop(e.agenda.mornings)
-	loop(away.Run)
 	loop(connected.accounts.Run)
 	loop(h.DeleteDueSound)
 	registerMetrics(reg, wsMgr, r)
@@ -163,8 +163,10 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	r.Previews().Avoid(port)
 	e.account.strayRedirect = strayRedirect(signIn, cfg.Addr, port)
 
+	e.devices = deviceRoutes{known: device.Open(filepath.Join(configDir, "devices.json")), at: ln.Addr()}
 	mux := e.Routes(reg, IndexViewData{ServerAPIKey: settings.ServerAPIKey, Version: cfg.Version}, docsFS, vueDist)
 	loop(e.backups.keeper.Run)
+	loop(away.Run) // a message can lead to where the server listens
 	// Last, because from here on somebody shuts the server down, which lets go of it.
 	if settings.KeepAwake {
 		if err := e.awake.Keep(true); err != nil {
@@ -173,7 +175,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	}
 	return &ServerComponents{
 		Srv: &http.Server{
-			Handler:     withMiddleware(mux, reg, settings, signIn, normalizeBrowserVisibleHostPort(cfg.Addr, ln.Addr())),
+			Handler:     withMiddleware(mux, reg, settings, signIn, e.devices, normalizeBrowserVisibleHostPort(cfg.Addr, ln.Addr())),
 			BaseContext: func(net.Listener) context.Context { return ctx },
 		},
 		Ln:                ln,

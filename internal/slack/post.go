@@ -55,7 +55,7 @@ type words struct {
 var literal = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 
 // message is one message for all notices.
-func message(notices []notice.Notice) payload {
+func message(notices []notice.Notice, link func(notice.Notice) string) payload {
 	var p payload
 	var lines []string
 	for _, n := range notices {
@@ -65,6 +65,11 @@ func message(notices []notice.Notice) payload {
 			line, shown = line+": "+text, shown+"\n"+text
 		}
 		lines = append(lines, line)
+		if link != nil {
+			if to := link(n); to != "" {
+				shown += "\n<" + literal.Replace(to) + "|Open>"
+			}
+		}
 		p.Blocks = append(p.Blocks, block{Type: "section", Text: words{Type: "mrkdwn", Text: shown, Verbatim: true}})
 	}
 	p.Text = strings.Join(lines, "\n")

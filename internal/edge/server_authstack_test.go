@@ -34,7 +34,7 @@ func stackWithValidator(t *testing.T, v *jwt.Validator, apiKey string, captured 
 		*captured = c
 		w.WriteHeader(http.StatusOK)
 	})
-	inner := requireKey(apiKey)(next)
+	inner := requireKey(apiKey, noDevice)(next)
 	return latere.OptionalAuth(v, inner)
 }
 

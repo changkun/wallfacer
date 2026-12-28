@@ -17,6 +17,7 @@ type routeJSON struct {
 	Description string   `json:"description"`
 	Tags        []string `json:"tags"`
 	KeyInURL    bool     `json:"key_in_url,omitzero"`
+	Open        bool     `json:"open,omitzero"`
 }
 
 // GenerateContractJSON returns the pretty-printed JSON content for

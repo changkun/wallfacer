@@ -60,7 +60,7 @@ func TestConnect_SaysAtOnceWhereMessagesArrive(t *testing.T) {
 	there, keep := slacktest.New(t), &kept{}
 	c := slack.NewConnection([]string{there.URL}, keep)
 	wantStatus(t, c, slack.Status{})
-	if err := c.Send(t.Context(), []notice.Notice{{Title: "Too early"}}); !errors.Is(err, notice.ErrNowhere) {
+	if err := c.Send(t.Context(), []notice.Notice{{Title: "Too early"}}, nil); !errors.Is(err, notice.ErrNowhere) {
 		t.Errorf("without a connection: %v, want ErrNowhere", err)
 	}
 	if _, err := c.Connect(t.Context(), there.Address); err != nil {
@@ -109,7 +109,7 @@ func TestSend_ShowsWhatOthersWroteAsItIs(t *testing.T) {
 	err := c.Send(t.Context(), []notice.Notice{
 		{Title: "Planning <!channel>", Text: "<https://example.com|Ask & answer>"},
 		{Title: strings.Repeat("&", 400)},
-	})
+	}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,17 +127,38 @@ func TestSend_ShowsWhatOthersWroteAsItIs(t *testing.T) {
 	}
 }
 
+// TestSend_LeadsToThePage holds that a link is one only where there is a page.
+func TestSend_LeadsToThePage(t *testing.T) {
+	c, there, _ := connected(t)
+	err := c.Send(t.Context(), []notice.Notice{{Title: "A task waits", Path: "/board"}, {Title: "The network is back"}}, func(n notice.Notice) string {
+		if n.Path == "" {
+			return ""
+		}
+		return "http://192.168.1.20:8080" + n.Path + "?task=1&ws=2"
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []slacktest.Message{{
+		Text:   "A task waits\nThe network is back",
+		Blocks: []string{"*A task waits*\n<http://192.168.1.20:8080/board?task=1&amp;ws=2|Open>", "*The network is back*"},
+	}}
+	if got := there.Taken(); !reflect.DeepEqual(got, want) {
+		t.Errorf("Slack got %+v, want %+v", got, want)
+	}
+}
+
 func TestSend_WhatSlackRefuses(t *testing.T) {
 	one := []notice.Notice{{Title: "A task waits"}}
 	for _, how := range []slacktest.Refusal{slacktest.Removed, slacktest.Archived, slacktest.Prohibited} {
 		c, there, keep := connected(t)
 		there.Refuse(how)
-		if err := c.Send(t.Context(), one); !errors.Is(err, slack.ErrEnded) || !strings.Contains(err.Error(), how.Word) {
+		if err := c.Send(t.Context(), one, nil); !errors.Is(err, slack.ErrEnded) || !strings.Contains(err.Error(), how.Word) {
 			t.Errorf("%s: %v, want ErrEnded with the word", how.Word, err)
 		}
 		wantStatus(t, c, slack.Status{Connected: true, Ended: true})
 		wantStatus(t, slack.NewConnection([]string{there.URL}, keep), slack.Status{Connected: true, Ended: true})
-		if err := c.Send(t.Context(), one); !errors.Is(err, notice.ErrNowhere) {
+		if err := c.Send(t.Context(), one, nil); !errors.Is(err, notice.ErrNowhere) {
 			t.Errorf("%s, again: %v, want ErrNowhere", how.Word, err)
 		}
 		// Another address, or the same one after somebody has allowed it, begins anew.
@@ -150,19 +171,19 @@ func TestSend_WhatSlackRefuses(t *testing.T) {
 
 	c, there, _ := connected(t)
 	there.Refuse(slacktest.TooMany)
-	if later, ok := errors.AsType[notice.Later](c.Send(t.Context(), one)); !ok || later.After != 30*time.Second {
+	if later, ok := errors.AsType[notice.Later](c.Send(t.Context(), one, nil)); !ok || later.After != 30*time.Second {
 		t.Errorf("too many: %v %v, want to be asked again after 30 seconds", ok, later)
 	}
 	there.Refuse(slacktest.Refusal{Status: slacktest.TooMany.Status})
-	if later, ok := errors.AsType[notice.Later](c.Send(t.Context(), one)); !ok || later.After != time.Minute {
+	if later, ok := errors.AsType[notice.Later](c.Send(t.Context(), one, nil)); !ok || later.After != time.Minute {
 		t.Errorf("too many, without a time: %v %v, want a minute", ok, later)
 	}
 	there.Refuse(slacktest.Invalid)
-	if err := c.Send(t.Context(), one); !errors.Is(err, notice.ErrRefused) {
+	if err := c.Send(t.Context(), one, nil); !errors.Is(err, notice.ErrRefused) {
 		t.Errorf("a message in a wrong form: %v, want ErrRefused", err)
 	}
 	there.Refuse(slacktest.Unavailable)
-	if err := c.Send(t.Context(), one); err == nil || errors.Is(err, notice.ErrRefused) || errors.Is(err, slack.ErrEnded) {
+	if err := c.Send(t.Context(), one, nil); err == nil || errors.Is(err, notice.ErrRefused) || errors.Is(err, slack.ErrEnded) {
 		t.Errorf("unavailable: %v, want an error that can pass", err)
 	}
 	wantStatus(t, c, slack.Status{Connected: true})
@@ -172,7 +193,7 @@ func TestSend_WhatSlackRefuses(t *testing.T) {
 func TestTheAddressIsInNoError(t *testing.T) {
 	const secret = "/services/T0/B0/secret"
 	c := slack.NewConnection([]string{"http://127.0.0.1:1"}, &kept{value: `{"address":"http://127.0.0.1:1` + secret + `"}`})
-	err := c.Send(t.Context(), []notice.Notice{{Title: "A task waits"}})
+	err := c.Send(t.Context(), []notice.Notice{{Title: "A task waits"}}, nil)
 	if err == nil || strings.Contains(err.Error(), "secret") {
 		t.Errorf("no answer: %v, want an error without the address", err)
 	}
@@ -188,7 +209,7 @@ func TestAConnectionThatCannotBeKept(t *testing.T) {
 	if _, err := c.Status(); !errors.Is(err, slack.ErrNotRead) || !errors.Is(err, broken) {
 		t.Errorf("status: %v, want ErrNotRead", err)
 	}
-	if err := c.Send(t.Context(), nil); !errors.Is(err, slack.ErrNotRead) {
+	if err := c.Send(t.Context(), nil, nil); !errors.Is(err, slack.ErrNotRead) {
 		t.Errorf("send: %v, want ErrNotRead", err)
 	}
 
@@ -203,7 +224,7 @@ func TestAConnectionThatCannotBeKept(t *testing.T) {
 	wantStatus(t, c, slack.Status{Connected: true})
 	// What has ended has ended, also when that cannot be kept.
 	there.Refuse(slacktest.Removed)
-	if err := c.Send(t.Context(), []notice.Notice{{Title: "A task waits"}}); !errors.Is(err, slack.ErrEnded) {
+	if err := c.Send(t.Context(), []notice.Notice{{Title: "A task waits"}}, nil); !errors.Is(err, slack.ErrEnded) {
 		t.Errorf("send: %v, want ErrEnded", err)
 	}
 	wantStatus(t, c, slack.Status{Connected: true, Ended: true})

@@ -90,7 +90,7 @@ func (c *Connection) Connect(ctx context.Context, address string) (Status, error
 	if !c.isOfSlack(address) {
 		return Status{}, ErrAddress
 	}
-	hello := message([]notice.Notice{{Title: "Wallfacer is connected", Text: "What needs you while you are away comes here."}})
+	hello := message([]notice.Notice{{Title: "Wallfacer is connected", Text: "What needs you while you are away comes here."}}, nil)
 	if err := post(ctx, address, hello); err != nil {
 		return Status{}, err
 	}
@@ -121,9 +121,10 @@ func (c *Connection) Disconnect() error {
 	return nil
 }
 
-// Send makes Connection a [notice.Messenger]. The error is [ErrEnded] once, when Slack no
-// longer takes messages.
-func (c *Connection) Send(ctx context.Context, notices []notice.Notice) error {
+// Send sends notices as one message, each with the link that link returns for it, unless
+// that is empty. Its errors are those of a [notice.Messenger], and [ErrEnded] once, when
+// Slack no longer takes messages.
+func (c *Connection) Send(ctx context.Context, notices []notice.Notice, link func(notice.Notice) string) error {
 	p, err := c.load()
 	if err != nil {
 		return err
@@ -131,7 +132,7 @@ func (c *Connection) Send(ctx context.Context, notices []notice.Notice) error {
 	if p == nil || p.Ended {
 		return notice.ErrNowhere
 	}
-	err = post(ctx, p.Address, message(notices))
+	err = post(ctx, p.Address, message(notices, link))
 	if errors.Is(err, ErrEnded) {
 		c.end(p)
 	}

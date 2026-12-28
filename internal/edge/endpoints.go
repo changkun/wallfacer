@@ -137,6 +137,13 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"ForgetSpeechService": {serve: e.speech.ForgetSpeechService},
 		"Dictate":             {serve: e.speech.Dictate, bodyLimit: constants.BodyLimitDictation},
 
+		// The other devices of the person.
+		"ListDevices":     {serve: e.devices.List},
+		"ChooseDeviceWay": {serve: e.devices.Choose},
+		"OfferDeviceCode": {serve: e.devices.Offer},
+		"ConnectDevice":   {serve: e.devices.Connect},
+		"RemoveDevice":    {serve: e.devices.Remove},
+
 		// Slack, to which goes what the person has not seen.
 		"SlackConnection": {serve: e.slack.SlackConnection},
 		"SlackConnect":    {serve: e.slack.SlackConnect},

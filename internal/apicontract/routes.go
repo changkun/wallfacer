@@ -22,6 +22,8 @@ type Route struct {
 	// a header: an event stream, a WebSocket, an image or a download.
 	// The server key is accepted there as ?token= too.
 	KeyInURL bool
+	// Open marks an address that needs no key, because it is how one is got.
+	Open bool
 }
 
 // FullPattern returns the combined "METHOD /pattern" string expected by
@@ -1412,6 +1414,38 @@ var Routes = []Route{
 		Description: "Say that a person uses the console now. A notice that comes before this goes nowhere else; one after which nobody has for two minutes goes to Slack.",
 		Tags:        []string{"schedule"},
 	},
+
+	// --- Other devices of the person ---
+
+	{
+		Method: http.MethodGet, Pattern: "/api/devices", Name: "ListDevices",
+		Description: "The other devices that may use the console, and the addresses under which they may find this computer.",
+		Tags:        []string{"devices"},
+	},
+	{
+		Method: http.MethodPut, Pattern: "/api/devices/way", Name: "ChooseDeviceWay",
+		Description: "Choose which address the devices use, or enter one.",
+		Tags:        []string{"devices"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/devices/code", Name: "OfferDeviceCode",
+		Description: "Make a code that lets one device in within ten minutes. The one before ends.",
+		Tags:        []string{"devices"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/devices/connect", Name: "ConnectDevice",
+		Description: "Let the device that asks in for a code. Its key comes as a cookie. Needs no key.",
+		Tags:        []string{"devices"},
+		Open:        true,
+	},
+	{
+		Method: http.MethodDelete, Pattern: "/api/devices/{id}", Name: "RemoveDevice",
+		Description: "Shut a device out. What it has open ends at once.",
+		Tags:        []string{"devices"},
+	},
+
+	// --- Slack ---
+
 	{
 		Method: http.MethodGet, Pattern: "/api/slack", Name: "SlackConnection",
 		Description: "The connection to Slack: whether there is one, and whether Slack still takes what is sent.",

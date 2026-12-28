@@ -532,6 +532,9 @@ export interface Budget {
   tokens?: number;
 }
 
+/** By is how a device reaches this computer. */
+export type By = 'name' | 'network' | 'own' | 'tailscale';
+
 /** A Calendar is one list of events with a name and a color. */
 export interface Calendar {
   /** unique among all calendars of the person */
@@ -922,6 +925,12 @@ export interface DefinitionProblem {
   reason: string;
 }
 
+/** A Code lets one device in, until it ends. */
+export interface DeviceCode {
+  code: string;
+  until: string;
+}
+
 /** startResponse has the code and the page to enter it on. */
 export interface DeviceSignIn {
   verification_uri: string;
@@ -938,6 +947,15 @@ export interface DeviceSignIn {
 export interface DeviceSignInProgress {
   status: deviceStatus;
   error?: string;
+}
+
+/** A Way is an address under which a device may find this computer. */
+export interface DeviceWay {
+  by: By;
+  /** without a slash at its end */
+  address: string;
+  /** Encrypted means that nobody on the way can read along. */
+  encrypted: boolean;
 }
 
 /** dictation is what somebody said. */
@@ -2023,6 +2041,24 @@ export interface OrganizationsHere {
   /** Computer is the name that a server is told. */
   computer: string;
   joining?: JoiningNow;
+}
+
+/** A Device is one that may use the console. */
+export interface OtherDevice {
+  id: string;
+  name: string;
+  added: string;
+  seen: string;
+}
+
+/** otherDevices is what the settings show of them. */
+export interface OtherDevices {
+  devices: OtherDevice[] | null;
+  /**
+   * Ways are the addresses under which a device may find this computer. The first is
+   * the one that is used.
+   */
+  ways: DeviceWay[] | null;
 }
 
 /** OversightPhase is a logical grouping of related agent activities within a task run. */

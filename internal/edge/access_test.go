@@ -133,7 +133,7 @@ func TestRequireKey(t *testing.T) {
 		{name: "logs sse query token", method: http.MethodGet, target: "/api/o/local/w/one/tasks/123/logs?token=secret", want: http.StatusNoContent},
 	}
 
-	mw := requireKey("secret")
+	mw := requireKey("secret", noDevice)
 	next := mw(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
@@ -168,7 +168,7 @@ func TestRequireKey(t *testing.T) {
 // marked ones do.
 func TestRequireKey_KeyInHeaderOrURL(t *testing.T) {
 	t.Parallel()
-	next := requireKey("secret")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	next := requireKey("secret", noDevice)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	open := func(route apicontract.Route, header, token string) int {
@@ -180,7 +180,14 @@ func TestRequireKey_KeyInHeaderOrURL(t *testing.T) {
 		return w.Code
 	}
 	for _, route := range apicontract.Routes {
-		inURL := http.StatusUnauthorized
+		inURL, none := http.StatusUnauthorized, http.StatusUnauthorized
+		if route.Open {
+			// Each such route is a way into the computer.
+			if route.Name != "ConnectDevice" {
+				t.Errorf("%s needs no key", route.FullPattern())
+			}
+			inURL, none = http.StatusNoContent, http.StatusNoContent
+		}
 		if route.KeyInURL {
 			inURL = http.StatusNoContent
 			if route.Method != http.MethodGet {
@@ -193,8 +200,8 @@ func TestRequireKey_KeyInHeaderOrURL(t *testing.T) {
 		}{
 			{"Bearer secret", "", http.StatusNoContent},
 			{"", "secret", inURL},
-			{"", "wrong", http.StatusUnauthorized},
-			{"", "", http.StatusUnauthorized},
+			{"", "wrong", none},
+			{"", "", none},
 		} {
 			if got := open(route, tt.header, tt.token); got != tt.want {
 				t.Errorf("%s with header %q and token %q: status %d, want %d", route.FullPattern(), tt.header, tt.token, got, tt.want)
@@ -260,7 +267,7 @@ func opensStream(body *ast.BlockStmt) bool {
 
 func TestRequireKey_PublicUIShell(t *testing.T) {
 	t.Parallel()
-	next := requireKey("generated-local-key")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	next := requireKey("generated-local-key", noDevice)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	public := []string{
@@ -308,7 +315,7 @@ func TestRequireKey_SignInRoutes(t *testing.T) {
 		loopback = "127.0.0.1:52100"
 		remote   = "192.168.1.20:52100"
 	)
-	next := requireKey("generated-local-key")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	next := requireKey("generated-local-key", noDevice)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	tests := []struct {
@@ -380,7 +387,7 @@ func TestRequireKey_IdentityBypass(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			next := requireKey("secret")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			next := requireKey("secret", noDevice)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(http.StatusNoContent)
 			}))
 			req := httptest.NewRequest(http.MethodGet, tc.target, nil)
@@ -405,7 +412,7 @@ func TestRequireKey_IdentityBypass(t *testing.T) {
 // Without a key nobody holds one, and neither does the empty one of ?token=.
 func TestRequireKey_WithoutAKeyAdmitsNobody(t *testing.T) {
 	t.Parallel()
-	next := requireKey(" ")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
+	next := requireKey(" ", noDevice)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
 	for _, target := range []string{"/api/config", "/api/live", "/api/live?token=", "/api/live?token=%20"} {
 		rec := httptest.NewRecorder()
 		next.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))

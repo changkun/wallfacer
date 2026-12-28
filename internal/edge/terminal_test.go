@@ -62,7 +62,7 @@ func newTerminalTestServer(t *testing.T, apiKey string, terminalEnabled bool) (s
 
 	mux := routes(New(newHandler(t, workspacetest.One(t, t.TempDir(), s, ws), r, t.TempDir()), emptyBook(t)))
 	if apiKey != "" {
-		mux = requireKey(apiKey)(mux)
+		mux = requireKey(apiKey, noDevice)(mux)
 	}
 	return serveShells(t, mux), ws
 }

@@ -35,7 +35,7 @@ var (
 // run.
 func (e *Edge) tellAway(connection *slack.Connection) *notice.Away {
 	e.slack = slackRoutes{connection}
-	away := notice.NewAway(messenger{connection, e.agenda.crier})
+	away := notice.NewAway(messenger{over: connection, crier: e.agenda.crier, link: func(n notice.Notice) string { return e.devices.link(n) }})
 	e.agenda.crier.Follow(away)
 	return away
 }
@@ -44,10 +44,11 @@ func (e *Edge) tellAway(connection *slack.Connection) *notice.Away {
 type messenger struct {
 	over  *slack.Connection
 	crier *notice.Crier
+	link  func(notice.Notice) string // to the page that it is about
 }
 
 func (m messenger) Send(ctx context.Context, notices []notice.Notice) error {
-	err := m.over.Send(ctx, notices)
+	err := m.over.Send(ctx, notices, m.link)
 	if errors.Is(err, slack.ErrEnded) {
 		m.crier.Say(ctx, notice.Notice{Title: "Slack no longer takes messages", Text: "Connect it again to be told while you are away", Path: "/settings?tab=notifications"})
 		return errors.Join(err, notice.ErrRefused)

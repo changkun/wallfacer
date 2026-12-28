@@ -4,6 +4,7 @@
 package edge
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"net/http"
@@ -98,7 +99,10 @@ func refuseForeignOrigin(serverHostPort string) func(http.Handler) http.Handler 
 // anyway. Any other caller needs the key whatever identity it presents: an
 // identity says who the caller is, not that the owner of this machine admitted
 // them.
-func requireKey(apiKey string) func(http.Handler) http.Handler {
+//
+// Another device of the person has a key of its own, which admit knows: it returns
+// the request to go on with, and what to call at its end.
+func requireKey(apiKey string, admit func(*http.Request) (*http.Request, context.CancelFunc, bool)) func(http.Handler) http.Handler {
 	key := strings.TrimSpace(apiKey)
 	// Constant-time compares: a plain == returns on the first differing byte and
 	// leaks how much of the key a probe got right. Without a key there is
@@ -119,12 +123,16 @@ func requireKey(apiKey string) func(http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
-			got, ok := auth.BearerToken(r.Header.Get("Authorization"))
-			if !ok || !matches(got) {
-				failUnauthorized.Answer(w, r, nil)
+			if got, ok := auth.BearerToken(r.Header.Get("Authorization")); ok && matches(got) {
+				next.ServeHTTP(w, r)
 				return
 			}
-			next.ServeHTTP(w, r)
+			if of, end, ok := admit(r); ok {
+				defer end()
+				next.ServeHTTP(w, of)
+				return
+			}
+			failUnauthorized.Answer(w, r, nil)
 		})
 	}
 }
@@ -183,21 +191,29 @@ func fromThisComputer(r *http.Request) bool {
 		!slices.ContainsFunc(passedOn, func(name string) bool { return r.Header.Get(name) != "" })
 }
 
-// openMatcher returns a function that reports whether a request needs no key:
+// openMatcher returns a function that reports whether a request needs no key: one
+// for a route of the table that is marked Open, and
 // a GET that no route of the table and nothing under /api/ or /internal/ takes.
 // What is left is the console, which must load before it can show anything, an
 // address it does not know included; /metrics, whose scraper cannot present a
 // key and which holds no user data; and the files of the artifacts, which the
 // ticket in their address opens (see ServeArtifact).
 func openMatcher() func(*http.Request) bool {
-	closed := http.NewServeMux()
+	closed, open := http.NewServeMux(), http.NewServeMux()
 	for _, pattern := range []string{"GET /api/", "GET /internal/"} {
 		closed.Handle(pattern, http.NotFoundHandler())
 	}
 	for _, route := range apicontract.Routes {
-		closed.Handle(route.FullPattern(), http.NotFoundHandler())
+		if route.Open {
+			open.Handle(route.FullPattern(), http.NotFoundHandler())
+		} else {
+			closed.Handle(route.FullPattern(), http.NotFoundHandler())
+		}
 	}
 	return func(r *http.Request) bool {
+		if _, pattern := open.Handler(r); pattern != "" {
+			return true
+		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			return false
 		}

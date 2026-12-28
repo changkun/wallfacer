@@ -35,6 +35,9 @@ type Edge struct {
 	backups backupRoutes
 	// slack is where the person is told while they are away. It is set by Start too.
 	slack slackRoutes
+	// devices are the others of the person that may use the console. They are set by Start
+	// too.
+	devices deviceRoutes
 	// awake is of the computer. Start names it when there is one to keep awake.
 	awake *awake.Keeper
 	// startedIn is the repository in which the person started the server, or empty.

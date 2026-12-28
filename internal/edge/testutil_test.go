@@ -4,6 +4,7 @@
 package edge
 
 import (
+	"context"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -118,3 +119,6 @@ func edgeOver(t *testing.T, folder string) *Edge {
 func routes(e *Edge) http.Handler {
 	return e.Routes(metrics.NewRegistry(), IndexViewData{}, edgetest.Docs(), nil)
 }
+
+// noDevice lets no other device of the person in.
+func noDevice(*http.Request) (*http.Request, context.CancelFunc, bool) { return nil, nil, false }

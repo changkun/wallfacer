@@ -151,3 +151,16 @@ func TestSystemIsGivenTheTextsAsTheyAre(t *testing.T) {
 		t.Errorf("a command that fails answers %v", err)
 	}
 }
+
+func TestAddress_OpensTheWorkspace(t *testing.T) {
+	for _, tt := range []struct{ path, workspace, want string }{
+		{"/board?task=t1", "w1", "/board?task=t1&ws=w1"},
+		{"/shipping", "w1", "/shipping?ws=w1"},
+		{"/schedule?event=e1", "", "/schedule?event=e1"},
+		{":", "w1", ":"},
+	} {
+		if got := (notice.Notice{Path: tt.path, Workspace: tt.workspace}).Address(); got != tt.want {
+			t.Errorf("%s in %q: %s, want %s", tt.path, tt.workspace, got, tt.want)
+		}
+	}
+}
