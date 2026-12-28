@@ -3019,6 +3019,8 @@ export interface ShippingProposal {
  */
 export interface ShippingProposals {
   proposals: ShippingProposal[] | null;
+  /** Undecided is true while nobody has said how the workspace ships. */
+  undecided?: boolean;
 }
 
 /** Pull is a pull request as the console shows it. */

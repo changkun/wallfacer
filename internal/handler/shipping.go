@@ -87,13 +87,15 @@ func (b *Board) GetShipping(w http.ResponseWriter, r *http.Request) {
 //ts:export ShippingProposals
 type shippingProposals struct {
 	Proposals []shipping.Proposal `json:"proposals"`
+	// Undecided is true while nobody has said how the workspace ships.
+	Undecided bool `json:"undecided,omitzero"`
 }
 
 // GetShippingProposals answers with how the organization that sees the workspace ships,
 // and how its repositories say that they do.
 func (b *Board) GetShippingProposals(w http.ResponseWriter, r *http.Request) {
 	ws := b.record()
-	answer := shippingProposals{Proposals: []shipping.Proposal{}}
+	answer := shippingProposals{Proposals: []shipping.Proposal{}, Undecided: ws.Shipping == (shipchoice.Shipping{}) && len(ws.ShippingOf) == 0}
 	if p, differs := b.proposalOfOrganization(r.Context(), ws); differs {
 		answer.Proposals = append(answer.Proposals, p)
 	}

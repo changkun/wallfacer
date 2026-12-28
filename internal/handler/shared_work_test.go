@@ -395,7 +395,7 @@ func TestShippingProposals_OfTheOrganization(t *testing.T) {
 		const none = `{"proposals":[]}`
 		way := shipchoice.Shipping{Land: shipchoice.LandPull, Release: shipchoice.ReleaseTag, Command: "make release V={version}"}
 		others.ships = func(context.Context) (shipchoice.Shipping, bool, error) { return way, true, nil }
-		proposals(none) // the organization does not see this workspace
+		proposals(`{"proposals":[],"undecided":true}`) // the organization does not see this workspace
 		a.show(t, "true")
 
 		const own = `{"land":"push","check":"make check","release":"none","command":""}`

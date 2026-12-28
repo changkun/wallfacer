@@ -288,7 +288,7 @@ func TestShippingPage_SaysWhyGitHubSaysNothing(t *testing.T) {
 func TestShippingProposals_FollowTheRulesOfTheBranch(t *testing.T) {
 	t.Parallel()
 	f := newShippingFixture(t, shipchoice.Shipping{})
-	wantReply(t, f.do(http.MethodGet, "/shipping/proposals", ""), http.StatusOK, `{"proposals":[]}`)
+	wantReply(t, f.do(http.MethodGet, "/shipping/proposals", ""), http.StatusOK, `{"proposals":[],"undecided":true}`)
 	f.queue = map[string]any{"id": "Q"}
 	f.connect("me") // forgets what GitHub said before
 	wantReply(t, f.do(http.MethodGet, "/shipping/proposals", ""), http.StatusOK,

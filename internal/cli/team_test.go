@@ -129,16 +129,15 @@ func TestCommand_TheOrganizationSaysHowItShips(t *testing.T) {
 	}
 	const way = `{"land":"pull","check":"make check","release":"none","command":""}`
 	ada.ask(t, http.MethodPut, "/api/o/"+organization+"/shipping", `{"shipping":`+way+`}`, nil)
-	const none = `{"proposals":[]}`
-	if got := proposals(); got != none {
+	if got := proposals(); got != `{"proposals":[],"undecided":true}` {
 		t.Errorf("a workspace that nobody else sees is offered %s", got)
 	}
 	s.changeWorkspace(t, `{"shown":true}`)
-	if got, want := proposals(), `{"proposals":[{"folder":"","name":"","shipping":`+way+`,"reasons":["organization"]}]}`; got != want {
+	if got, want := proposals(), `{"proposals":[{"folder":"","name":"","shipping":`+way+`,"reasons":["organization"]}],"undecided":true}`; got != want {
 		t.Errorf("a workspace that is shown is offered\n%s, want\n%s", got, want)
 	}
 	s.changeWorkspace(t, `{"shipping":`+way+`}`)
-	if got := proposals(); got != none {
+	if got := proposals(); got != `{"proposals":[]}` {
 		t.Errorf("a workspace that ships like this is offered %s", got)
 	}
 }
