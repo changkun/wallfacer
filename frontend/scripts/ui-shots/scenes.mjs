@@ -204,6 +204,11 @@ const opens = (change) => async (page) => {
 };
 // A workspace in which nobody has said how the app starts.
 const unsaid = opens((state) => ({ ...state, workspace: { ...state.workspace, programs: [] } }));
+// The disk is full, so nothing that is ready is accepted by itself.
+const rests = opens((state) => ({
+  ...state, automation: { ...state.automation, autotest: true, autosubmit: true },
+  watcher_health: [{ name: 'auto-submit', healthy: false, failures: 3, last_reason: 'write tasks.json: no space left on device' }],
+}));
 const onGitHub = issuesOf(opens);
 // The server says that the app of the task has ended, with what it printed.
 const ended = (page) => page.routeWebSocket('**/api/live*', (socket) => {
@@ -412,6 +417,7 @@ export const SCENES = {
   trash: { at: '/board', open: press('Trash') },
   archive: { at: '/board', open: steps(press(/^Archived tasks/), (page) => button(page, /^Archived tasks/).scrollIntoViewIfNeeded()) },
   automation: { at: '/board', open: press(/^Automation/) },
+  'automation-stopped': { at: '/board', before: rests, open: press(/^Automation/) },
   'task-detail': { at: task(TASK.signIn) },
   'task-activity': { at: task(TASK.signIn, 'activity') },
   'task-changes': { at: task(TASK.csv, 'changes'), before: withThreads, open: comment },

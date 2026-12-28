@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { ServerConfig } from '../api/types';
+import type { ServerConfig, WorkspaceState } from '../api/types';
 import type { AutomationSwitches } from '../api/types.gen';
 import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -56,6 +56,24 @@ describe('the automation', () => {
     await press('Submit');
     expect(control('Submit').getAttribute('aria-checked')).toBe('true');
     expect(control('Test').getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('says which step has stopped by an error, until it goes on', async () => {
+    const rests = (name: string) => ({ name, healthy: false, failures: 2, retry_at: '2026-06-01T10:00:00Z', last_reason: 'disk full' });
+    const now = (...watcher_health: WorkspaceState['watcher_health'] & object) => {
+      openWorkspace('one', ['/srv/app'], { ...on('autotest', 'autosubmit'), watcher_health });
+      return settle();
+    };
+    await show(AutomationMenu, { pinia });
+    await now({ name: 'auto-test', healthy: true }, rests('auto-submit'), rests('auto-sync'));
+    await press('Automation: a part has stopped');
+    const steps = () => [...document.querySelectorAll('.automation-switches li')].map((li) => li.textContent).filter((t) => t!.includes('Stopped'));
+    expect(steps()).toEqual([expect.stringMatching(/^Submit\s*Stopped by an error, tries again soon/)]);
+    expect(document.querySelector('[title="disk full"]')?.textContent).toContain('Stopped');
+    // One that is off does nothing, so it has not stopped either.
+    await now(rests('auto-sync'));
+    expect(steps()).toEqual([]);
+    expect(control('Automation: on')).toBeTruthy();
   });
 
   it('has a switch for each step, in the order in which they follow each other', async () => {
