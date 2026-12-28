@@ -104,7 +104,7 @@ onBeforeUnmount(() => {
 });
 
 const drag = inject(DOCK_DRAG_KEY, null);
-function onBarDown(e: MouseEvent) {
+function onBarDown(e: PointerEvent) {
   if (!(e.target as HTMLElement).closest('button')) drag?.begin('terminal', e);
 }
 </script>
@@ -112,7 +112,7 @@ function onBarDown(e: MouseEvent) {
 <template>
   <Teleport :to="props.target" :disabled="!props.target">
     <section v-show="open" class="dock-panel terminal-panel" aria-label="Terminal">
-      <div class="terminal-tab-bar dock-panel__grip" @mousedown="onBarDown">
+      <div class="terminal-tab-bar dock-panel__grip" @pointerdown="onBarDown">
         <div class="terminal-tabs">
           <div v-for="tab in shells.tabs.value" :key="tab.id" class="terminal-tab" :class="{ 'terminal-tab--active': tab.active }">
             <button type="button" class="terminal-tab__name" :aria-pressed="tab.active" @click="shells.select(tab.id)">{{ tab.label }}</button>

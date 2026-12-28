@@ -100,7 +100,8 @@ The terminal has one tab for each shell, over a single connection
 (`terminal/connection.ts`). The last 100,000 bytes of each shell are kept, so its
 text can be drawn again when its tab is chosen. After a lost connection the text
 stays and the console connects again. The panel is mounted once and moved
-between the edges, so a move or a close ends no shell. The ground, the text and
+between the edges, so a move or a close ends no shell. Its edge is the one of a
+list (`ui/PaneEdge.vue`), so a finger and the arrow keys change its size too. The ground, the text and
 the cursor have the colors of the console (`terminal/theme.ts`).
 
 ## Files

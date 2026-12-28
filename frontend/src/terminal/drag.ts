@@ -8,8 +8,8 @@ import type { InjectionKey } from 'vue';
 import type { DockRegion, PanelId } from './types';
 
 export interface DockDragApi {
-  // Start dragging `panel` from a header mousedown.
-  begin: (panel: PanelId, e: MouseEvent) => void;
+  // Start dragging `panel` where the pointer went down on its header.
+  begin: (panel: PanelId, e: PointerEvent) => void;
 }
 
 export const DOCK_DRAG_KEY: InjectionKey<DockDragApi> = Symbol('dock-drag');

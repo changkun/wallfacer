@@ -12,7 +12,9 @@ import TerminalPanel from './TerminalPanel.vue';
 import { useDockStore } from './dock';
 import { clampRegionSize } from './layout';
 import { DOCK_DRAG_KEY, hitTestZone } from './drag';
-import type { DockRegion, PanelId } from './types';
+import { REGION_MIN_SIZE, type DockRegion, type PanelId } from './types';
+import PaneEdge from '../ui/PaneEdge.vue';
+import { useEdge, usePull, type Edge } from '../ui/pull';
 
 const dock = useDockStore();
 const workspace = useOpenWorkspaceStore();
@@ -44,17 +46,29 @@ watch(() => workspaces.workspaces, (all) => {
   visited.value = visited.value.filter((id) => id === workspace.id || all.some((w) => w.id === id));
 });
 
-// Live drag sizes: while dragging a gutter the size is driven locally (CSS only,
-// no store writes); the final value commits to the store on pointer-up.
+// While an edge is pulled, its size is only here. The store writes each one that
+// it is given into the browser's storage, and gets the last.
 const live = reactive<Record<DockRegion, number | null>>({
   top: null, left: null, right: null, bottom: null,
 });
-function effSize(region: DockRegion): number {
-  return live[region] ?? dock.sizeOf(region);
+function edgeOf(region: DockRegion) {
+  return useEdge({
+    size: computed(() => live[region] ?? dock.sizeOf(region)),
+    least: REGION_MIN_SIZE,
+    most: () => dock.regionMax(region),
+    upright: region === 'left' || region === 'right',
+    after: region === 'right' || region === 'bottom',
+    resize: (to) => { live[region] = clampRegionSize(to, dock.regionMax(region)); },
+    done: () => {
+      if (live[region] != null) dock.resize(region, live[region]);
+      live[region] = null;
+    },
+  });
 }
+const edges: Record<DockRegion, Edge> = { top: edgeOf('top'), left: edgeOf('left'), right: edgeOf('right'), bottom: edgeOf('bottom') };
 function regionStyle(region: DockRegion) {
-  const px = effSize(region) + 'px';
-  return region === 'left' || region === 'right' ? { width: px } : { height: px };
+  const { size, upright } = edges[region];
+  return { [upright ? 'width' : 'height']: `${size.value}px` };
 }
 
 // Which mount point the terminal should teleport into right now.
@@ -67,58 +81,29 @@ const terminalTarget = computed<HTMLElement | null>(() => {
 // --- Drag-to-dock ----------------------------------------------------------
 // A panel header starts a drag; an edge drop-zone overlay shows where it will
 // land. Dropping on a zone docks the panel there; dropping in the center is a
-// no-op. The pointer -> zone math lives in lib/dock/drag (unit-tested).
+// no-op.
 const drag = reactive<{ panel: PanelId | null; zone: DockRegion | null }>({ panel: null, zone: null });
 
-function beginDrag(panel: PanelId, e: MouseEvent) {
-  e.preventDefault();
-  drag.panel = panel;
-  drag.zone = null;
-  function move(ev: MouseEvent) {
-    const el = wsEl.value;
-    if (!el) return;
-    drag.zone = hitTestZone(el.getBoundingClientRect(), ev.clientX, ev.clientY);
-  }
-  function up() {
-    document.removeEventListener('mousemove', move);
-    document.removeEventListener('mouseup', up);
-    const target = drag.zone;
-    const p = drag.panel;
-    drag.panel = null;
-    drag.zone = null;
-    if (p && target) {
-      if (dock.maximized === p) dock.restore();
-      dock.dockTo(p, target);
-    }
-  }
-  document.addEventListener('mousemove', move);
-  document.addEventListener('mouseup', up);
+const pull = usePull();
+function beginDrag(panel: PanelId, start: PointerEvent) {
+  pull(start, {
+    move(dx, dy, { clientX, clientY }) {
+      // A press that trembles is still a press.
+      if (!drag.panel && Math.hypot(dx, dy) < 5) return;
+      drag.panel = panel;
+      drag.zone = wsEl.value && hitTestZone(wsEl.value.getBoundingClientRect(), clientX, clientY);
+    },
+    end(canceled) {
+      const { zone } = drag;
+      Object.assign(drag, { panel: null, zone: null });
+      if (!zone || canceled) return;
+      if (dock.maximized === panel) dock.restore();
+      dock.dockTo(panel, zone);
+    },
+  });
 }
 
 provide(DOCK_DRAG_KEY, { begin: beginDrag });
-
-function startResize(region: DockRegion, e: MouseEvent) {
-  e.preventDefault();
-  const horizontal = region === 'left' || region === 'right';
-  const start = horizontal ? e.clientX : e.clientY;
-  const startSize = dock.sizeOf(region);
-  // The gutter sits between the region and the editor; the drag direction that
-  // grows the region depends on which edge it is docked to.
-  const sign = region === 'right' || region === 'bottom' ? -1 : 1;
-  const max = dock.regionMax(region);
-  function move(ev: MouseEvent) {
-    const cur = horizontal ? ev.clientX : ev.clientY;
-    live[region] = clampRegionSize(startSize + (cur - start) * sign, max);
-  }
-  function up() {
-    document.removeEventListener('mousemove', move);
-    document.removeEventListener('mouseup', up);
-    if (live[region] != null) dock.resize(region, live[region]!);
-    live[region] = null;
-  }
-  document.addEventListener('mousemove', move);
-  document.addEventListener('mouseup', up);
-}
 </script>
 
 <template>
@@ -127,11 +112,7 @@ function startResize(region: DockRegion, e: MouseEvent) {
       <div class="dock-region dock-region--top" :style="regionStyle('top')">
         <div ref="topEl" class="dock-region__mount" />
       </div>
-      <div
-        class="dock-gutter dock-gutter--h"
-        role="separator" aria-orientation="horizontal" aria-label="Resize top panel"
-        @mousedown="startResize('top', $event)"
-      />
+      <PaneEdge :edge="edges.top" label="Height of the panel" />
     </template>
 
     <div class="dock-mid">
@@ -139,21 +120,13 @@ function startResize(region: DockRegion, e: MouseEvent) {
         <div class="dock-region dock-region--left" :style="regionStyle('left')">
           <div ref="leftEl" class="dock-region__mount" />
         </div>
-        <div
-          class="dock-gutter dock-gutter--v"
-          role="separator" aria-orientation="vertical" aria-label="Resize left panel"
-          @mousedown="startResize('left', $event)"
-        />
+        <PaneEdge :edge="edges.left" label="Width of the panel" />
       </template>
 
       <div class="dock-editor"><slot /></div>
 
       <template v-if="occupied('right')">
-        <div
-          class="dock-gutter dock-gutter--v"
-          role="separator" aria-orientation="vertical" aria-label="Resize right panel"
-          @mousedown="startResize('right', $event)"
-        />
+        <PaneEdge :edge="edges.right" label="Width of the panel" />
         <div class="dock-region dock-region--right" :style="regionStyle('right')">
           <div ref="rightEl" class="dock-region__mount" />
         </div>
@@ -161,11 +134,7 @@ function startResize(region: DockRegion, e: MouseEvent) {
     </div>
 
     <template v-if="occupied('bottom')">
-      <div
-        class="dock-gutter dock-gutter--h"
-        role="separator" aria-orientation="horizontal" aria-label="Resize bottom panel"
-        @mousedown="startResize('bottom', $event)"
-      />
+      <PaneEdge :edge="edges.bottom" label="Height of the panel" />
       <div class="dock-region dock-region--bottom" :style="regionStyle('bottom')">
         <div ref="bottomEl" class="dock-region__mount" />
       </div>

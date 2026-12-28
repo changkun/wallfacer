@@ -1,7 +1,7 @@
 /* --- Docked panels ---
    The center editor (RouterView page) fills the main card; dockable panels
    occupy resizable regions on the four edges on the sunk surface, split from
-   the editor by a hairline and a 4px gutter, or eclipse the editor when
+   the editor by a hairline, whose edge can be pulled, or eclipse the editor when
    maximized. The terminal is the one live panel; its tab bar is the underline
    tab strip. See DockWorkspace.vue and
    specs/shared/console-redesign/panels-and-overlays.md. */
@@ -78,24 +78,9 @@
   display: flex;
 }
 
-/* Drag gutters between a region and the editor: invisible until hovered,
-   then the accent hairline. */
-.dock-gutter {
-  flex-shrink: 0;
-  background: transparent;
-  transition: background var(--dur-hover);
-}
-.dock-gutter--h {
-  height: 4px;
-  cursor: ns-resize;
-}
-.dock-gutter--v {
-  width: 4px;
+/* Between a region at the side and the page, below the bar. */
+.dock-ws > .dock-mid > .pane-edge {
   margin-top: var(--under-bar);
-  cursor: ew-resize;
-}
-.dock-gutter:hover {
-  background: var(--rule-2);
 }
 
 /* Drag-to-dock drop-zone overlay. Edge bands light up as the pointer nears. */
@@ -127,6 +112,7 @@
 /* The header drag handle. */
 .dock-panel__grip {
   cursor: grab;
+  touch-action: none;
 }
 .dock-panel__grip:active {
   cursor: grabbing;

@@ -1,7 +1,7 @@
 // The panel of the terminal in the frame of the page. Its shells belong to the
 // workspace in which they were opened.
-import { beforeEach, expect, it, vi } from 'vitest';
-import { control, openWorkspace, settle, show, stores } from '../../tests/page';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { control, key, openWorkspace, settle, show, stores } from '../../tests/page';
 import { useWorkspacesStore } from '../stores/workspaces';
 import type { Workspace } from '../api/types';
 import DockWorkspace from './DockWorkspace.vue';
@@ -85,4 +85,62 @@ it('is not there while no workspace is open, and comes with one', async () => {
   await go('one');
   expect(control('New shell')).toBeTruthy();
   expect(screen()).toHaveLength(1);
+});
+
+describe('its size and place', () => {
+  beforeEach(async () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 1000, height: 1000 } as DOMRect);
+    useDockStore().openTerminal();
+    await show(DockWorkspace, { pinia });
+    await go('one');
+  });
+  afterEach(() => { vi.restoreAllMocks(); });
+  const edge = () => document.querySelector<HTMLElement>('[role="separator"]')!;
+  const size = () => { const { width, height } = document.querySelector<HTMLElement>('.dock-region')!.style; return width || height; };
+  async function finger(on: EventTarget, name: string, clientX: number, clientY: number) {
+    on.dispatchEvent(new PointerEvent(name, { clientX, clientY, pointerType: 'touch', bubbles: true }));
+    await settle();
+  }
+
+  it('is as high as a finger pulls it, within its limits, and stays so', async () => {
+    await finger(edge(), 'pointerdown', 0, 500);
+    await finger(window, 'pointermove', 0, 440);
+    expect(size()).toBe('320px');
+    await finger(window, 'pointermove', 0, 900);
+    expect(size()).toBe('120px');
+    await finger(window, 'pointermove', 0, 460);
+    await finger(window, 'pointerup', 0, 460);
+    await finger(window, 'pointermove', 0, 100);
+    expect(size()).toBe('300px');
+    expect(JSON.parse(localStorage.getItem('wallfacer-dock-layout-v1')!).sizes).toEqual({ bottom: 300 });
+  });
+
+  it.each([
+    ['bottom', 'horizontal', 'ArrowUp', 'ArrowRight'], ['top', 'horizontal', 'ArrowDown', 'ArrowLeft'],
+    ['left', 'vertical', 'ArrowRight', 'ArrowUp'], ['right', 'vertical', 'ArrowLeft', 'ArrowDown'],
+  ] as const)('grows at the %s with the arrow key that points away from its side', async (region, lies, larger, other) => {
+    useDockStore().dockTo('terminal', region);
+    await settle();
+    expect(edge().getAttribute('aria-orientation')).toBe(lies);
+    expect(edge().tabIndex).toBe(0);
+    const from = Number(edge().getAttribute('aria-valuenow'));
+    await key(edge(), larger);
+    await key(edge(), other);
+    expect(edge().getAttribute('aria-valuenow')).toBe(String(from + 20));
+    expect(size()).toBe(`${from + 20}px`);
+    expect(useDockStore().sizeOf(region)).toBe(from + 20);
+  });
+
+  it('goes to the side where a finger lets go of its bar, and nowhere when the browser takes the finger', async () => {
+    const bar = () => control('New shell').closest<HTMLElement>('.terminal-tab-bar')!;
+    await finger(bar(), 'pointerdown', 500, 500);
+    await finger(window, 'pointermove', 502, 502);
+    await finger(window, 'pointermove', 950, 500);
+    await finger(window, 'pointercancel', 950, 500);
+    expect(useDockStore().regionOf('terminal')).toBe('bottom');
+    await finger(bar(), 'pointerdown', 500, 500);
+    await finger(window, 'pointermove', 950, 500);
+    await finger(window, 'pointerup', 950, 500);
+    expect(useDockStore().regionOf('terminal')).toBe('right');
+  });
 });
