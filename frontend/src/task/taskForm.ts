@@ -31,7 +31,7 @@ export interface TaskForm {
   every: number | null;
   daily: Daily | null;
   model: string;
-  /** The program that a task of an earlier version is bound to, until another model is chosen. */
+  /** The program that a request has bound the task to, until another model is chosen. */
   harness: string;
   /** The budget. A number field gives '' while it is empty. */
   minutes: number | '';

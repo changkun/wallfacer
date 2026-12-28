@@ -20,6 +20,14 @@ export function setStored(key: string, value: string): void {
   try { localStorage.setItem(key, value); } catch { /* quota / denied */ }
 }
 
+/** The keys that begin like this. */
+export function storedKeys(prefix: string): string[] {
+  if (!usable()) return [];
+  try {
+    return Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)!).filter((key) => key.startsWith(prefix));
+  } catch { return []; }
+}
+
 /** Calls back when another tab has changed what is under a key; returns how to stop that. */
 export function onStoredElsewhere(changed: (key: string) => void): () => void {
   if (typeof window === 'undefined') return () => {};

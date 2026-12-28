@@ -35,7 +35,7 @@ const specs = useSpecStore();
 const projects = useProjectsStore();
 
 function storedStatus(): TreeFilter['status'] {
-  const kept = getStored(STATUS_KEY) === 'incomplete' ? 'open' : getStored(STATUS_KEY);
+  const kept = getStored(STATUS_KEY);
   return OPTIONS.find((o) => o.value === kept)?.value ?? 'all';
 }
 function storedOpen(): Set<string> {

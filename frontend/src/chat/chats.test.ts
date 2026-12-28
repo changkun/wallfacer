@@ -113,21 +113,6 @@ describe('the chats', () => {
     expect(server.asked.map((m) => m.text)).toEqual(['first', 'second']);
   });
 
-  it('hand the server what an earlier version let wait in the browser, once and in order', async () => {
-    const server = serveChats([aChat('a'), aChat('b')]);
-    const old = (message: string, at: number) => ({ id: message, text: message, harness: 'claude', spec: '', at });
-    localStorage.setItem('wallfacer-chat:a', JSON.stringify({ text: 'half', waiting: [old('two', 2), old('three', 3)] }));
-    localStorage.setItem('wallfacer-chat:b', JSON.stringify({ waiting: [old('one', 1)] }));
-    let chats = open();
-    await settle();
-    expect(server.posted().map((m) => [m.thread, m.message])).toEqual([['b', 'one'], ['a', 'two'], ['a', 'three']]);
-    expect(chats.kept('a').text).toBe('half');
-    chats = open();
-    await settle();
-    expect(server.posted()).toHaveLength(3);
-    expect(chats.waiting('a').map((m) => m.text)).toEqual(['two', 'three']);
-  });
-
   it('know who is busy when the settings come at the same moment as the list', async () => {
     vi.spyOn(Date, 'now').mockReturnValue(1000);
     const server = serveChats([aChat('a')]);

@@ -16,7 +16,7 @@ const goesOn = (task: Landing, place = 0) => (task.landing?.step ? LANDING_STEP[
 /**
  * How far a task is that lands. Of several repositories the one with the longest
  * line counts, because the task waits for that. The branch is not known for a
- * folder that is no repository, and for a task of an earlier version.
+ * folder that is no repository.
  */
 export function standing(task: Landing): { text: string; tone: Tone } {
   const [held] = heldFolders(task);

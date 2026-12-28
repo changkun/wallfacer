@@ -1,0 +1,52 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readKept } from './chat/kept';
+import { convertKept } from './convert';
+import { getStored, setStored } from './lib/storage';
+import { deserialize, dockPanel, isPanelPresent } from './terminal/layout';
+import { DOCK_LAYOUT_KEY } from './terminal/types';
+
+const layout = () => deserialize(getStored(DOCK_LAYOUT_KEY));
+
+describe('what an earlier version has kept in the browser', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('has messages that waited, which are in the text of their chat now', () => {
+    const old = (text: string, at: number) => ({ id: text, text, harness: 'claude', spec: '', at });
+    setStored('wallfacer-chat:a', JSON.stringify({ text: 'half', undone: [2], waiting: [old('two', 2), old('one', 1)] }));
+    setStored('wallfacer-chat:b', JSON.stringify({ waiting: [old('three', 3)] }));
+    setStored('wallfacer-chat:c', JSON.stringify({ text: 'mine' }));
+    convertKept();
+    expect(readKept('a')).toMatchObject({ text: 'one\n\ntwo\n\nhalf', undone: [2] });
+    expect([readKept('b').text, readKept('c').text]).toEqual(['three', 'mine']);
+    expect(getStored('wallfacer-chat:a')).not.toContain('waiting');
+  });
+
+  it('has the height of the terminal, which stays closed', () => {
+    setStored('wallfacer-panel-height', '340');
+    convertKept();
+    expect(isPanelPresent(layout()!, 'terminal')).toBe(false);
+    expect(dockPanel(layout()!, 'terminal', 'bottom').sizes.bottom).toBe(340);
+    expect(getStored('wallfacer-panel-height')).toBeNull();
+  });
+
+  it('has another name for the specs that are open', () => {
+    setStored('wallfacer-spec-filter', 'incomplete');
+    convertKept();
+    expect(getStored('wallfacer-spec-filter')).toBe('open');
+  });
+
+  it('is converted once', () => {
+    convertKept();
+    expect(layout()).toBeNull();
+    setStored('wallfacer-panel-height', '340');
+    convertKept();
+    expect(getStored('wallfacer-panel-height')).toBe('340');
+  });
+
+  it('keeps nobody out whose browser refuses to store', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied'); });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('denied'); });
+    expect(convertKept).not.toThrow();
+    vi.restoreAllMocks();
+  });
+});

@@ -34,8 +34,7 @@ export interface DockLayout {
 
 export const DOCK_LAYOUT_VERSION = 1;
 
-// localStorage key for the serialized layout. Supersedes the legacy
-// 'wallfacer-panel-height' (read once by migrateLegacy in ./layout.ts).
+// localStorage key for the serialized layout.
 export const DOCK_LAYOUT_KEY = 'wallfacer-dock-layout-v1';
 
 // Default pixel size for a freshly-docked region, by orientation. Left/right are

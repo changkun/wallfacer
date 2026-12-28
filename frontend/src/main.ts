@@ -2,6 +2,7 @@ import { createApp } from 'vue';
 import { createPinia } from 'pinia';
 import { createHead } from '@unhead/vue/client';
 import { createRouter, createWebHistory } from 'vue-router';
+import { convertKept } from './convert';
 import { rememberRoute } from './shell/home';
 import './styles/tokens.css';
 import './styles/palettes.css';
@@ -24,6 +25,7 @@ import { vScrollFade } from './lib/scrollFade';
 
 async function start() {
   const onServer = window.__WALLFACER__?.server;
+  if (!onServer) convertKept();
   const { default: App, routes } = onServer ? await import('./server') : await import('./edge');
   const router = createRouter({ history: createWebHistory(), routes });
   if (!onServer) router.afterEach(rememberRoute);

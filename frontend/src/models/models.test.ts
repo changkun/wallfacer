@@ -42,7 +42,7 @@ describe('the model of a task', () => {
     ['nothing chosen', { environment: ran }, 'Opus 4.6'],
     ['a model', { model_override: 'sonnet', environment: ran }, 'Sonnet'],
     ['an account, of which the last run used a certain model', { model_override: 'claude', environment: ran }, 'Opus 4.6'],
-    ['an account by the name of an earlier version', { sandbox: 'claude', environment: ran }, 'Opus 4.6'],
+    ['an account by the name of its program', { sandbox: 'claude', environment: ran }, 'Opus 4.6'],
     ['another account than that of the last run', { model_override: 'cursor', environment: ran }, 'Cursor'],
     ['an account whose program did not say its model', { model_override: 'claude', environment: { model_name: '', sandbox: 'claude' } }, 'Claude'],
   ])('%s', (_, task, name) => {

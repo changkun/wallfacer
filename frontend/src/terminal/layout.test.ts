@@ -12,7 +12,6 @@ import {
   toggleMaximize,
   serialize,
   deserialize,
-  migrateLegacy,
 } from './layout';
 import { DockLayout, DockNode, DEFAULT_REGION_SIZE, REGION_MIN_SIZE, DOCK_LAYOUT_VERSION } from './types';
 
@@ -162,28 +161,5 @@ describe('serialize / deserialize', () => {
     const raw = { regions: { bottom: { kind: 'group', id: 'g1', tabs: ['terminal'], active: 'terminal' } }, sizes: { bottom: 5 }, maximized: null, version: DOCK_LAYOUT_VERSION };
     const back = deserialize(JSON.stringify(raw));
     expect(back?.sizes.bottom).toBe(REGION_MIN_SIZE);
-  });
-});
-
-describe('migrateLegacy', () => {
-  it('does not auto-dock the terminal (legacy default was closed)', () => {
-    const l = migrateLegacy('340');
-    expect(isPanelPresent(l, 'terminal')).toBe(false);
-  });
-  it('carries the legacy height forward as the bottom size preference', () => {
-    const l = migrateLegacy('340');
-    expect(l.sizes.bottom).toBe(340);
-    // ...and the terminal adopts it the first time it docks to the bottom.
-    const docked = dockPanel(l, 'terminal', 'bottom');
-    expect(docked.sizes.bottom).toBe(340);
-  });
-  it('leaves no bottom size when no legacy height is stored', () => {
-    const l = migrateLegacy(null);
-    expect(l.sizes.bottom).toBeUndefined();
-    expect(dockPanel(l, 'terminal', 'bottom').sizes.bottom).toBe(DEFAULT_REGION_SIZE.bottom);
-  });
-  it('ignores a sub-minimum legacy height', () => {
-    const l = migrateLegacy('10');
-    expect(l.sizes.bottom).toBeUndefined();
   });
 });

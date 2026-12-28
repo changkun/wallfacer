@@ -1,11 +1,10 @@
 import { defineStore } from 'pinia';
 import { ref, computed, watch } from 'vue';
 import { getStored, setStored } from '../lib/storage';
-import { PANEL_HEIGHT_KEY } from './panelHeight';
 import {
   deserialize,
   serialize,
-  migrateLegacy,
+  defaultLayout,
   dockPanel,
   ensurePanel,
   closePanel as closePanelOp,
@@ -29,13 +28,7 @@ const DEFAULT_REGION: Record<PanelId, DockRegion> = {
   explorer: 'left',
 };
 
-function loadLayout(): DockLayout {
-  const stored = deserialize(getStored(DOCK_LAYOUT_KEY));
-  if (stored) return stored;
-  // First run on this version: carry the legacy bottom-drawer height preference
-  // forward (without auto-opening the terminal — see migrateLegacy).
-  return migrateLegacy(getStored(PANEL_HEIGHT_KEY));
-}
+const loadLayout = (): DockLayout => deserialize(getStored(DOCK_LAYOUT_KEY)) ?? defaultLayout();
 
 // Owns the dockable panel layout (terminal, explorer, future panels). The layout
 // tree and all mutations live in layout.ts; this store adds Vue reactivity,

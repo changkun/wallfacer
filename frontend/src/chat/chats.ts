@@ -11,12 +11,10 @@ import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
-import { reason } from '../ui/action';
 import { useResource } from '../ui/resource';
 import { useToastStore } from '../ui/toast';
 import { isUnnamed, newestFirst, titleFrom } from './chatList';
 import { useSending } from './sending';
-import { readKept } from './kept';
 import { isNew, messagesUrl, NEW, taskOfNew, useTalks, type Message } from './talks';
 
 /** Set while the person is in a new chat, for the next visit. */
@@ -138,23 +136,6 @@ export const useChatStore = defineStore('chats', () => {
     }
   }
 
-  /** Hands the server what an earlier version of the console let wait in the browser. */
-  async function handOver() {
-    const old = chats.value.filter((c) => kept(c.id).waiting?.length).flatMap(({ id }) => {
-      // Another tab may have done it.
-      const { waiting = [] } = readKept(id);
-      keep(id, { waiting: undefined });
-      return waiting.map((message) => ({ id, message }));
-    }).sort((a, b) => a.message.at - b.message.at);
-    for (const { id, message: { text, spec } } of old) {
-      try {
-        await sending.send(id, { text, spec, model: '' });
-      } catch (e) {
-        toasts.push(`A message in “${nameOf(id)}” was not sent. ${reason(e)}`, { kind: 'error' });
-      }
-    }
-  }
-
   // --- What a person does with a chat ----------------------------------------------
 
   async function rename(id: string, name: string) {
@@ -211,7 +192,6 @@ export const useChatStore = defineStore('chats', () => {
       if (now.busy) planning.value = now.busy;
     }
     sending.learn(now.busy, now.asked);
-    void handOver();
   }, { flush: 'sync', immediate: true });
 
   watch([() => workspace.id, () => workspace.foldersKey], () => {

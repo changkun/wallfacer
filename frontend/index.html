@@ -11,8 +11,7 @@
     <link rel="apple-touch-icon" href="/static/wallfacer-icon.png" />
     <script>
       (function() {
-        // Unified storage key with the legacy ui/ — both surfaces honour
-        // the same preference so cross-tab paints don't disagree.
+        // See stores/prefs.ts. It is read here so that the first paint has it.
         var t = localStorage.getItem('wallfacer-theme') || 'auto';
         if (t === 'auto') t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         document.documentElement.setAttribute('data-theme', t);

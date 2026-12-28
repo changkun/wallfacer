@@ -1,6 +1,7 @@
 // What was drawn and has not reached the server, kept in the browser until it
 // has. Each window has a draft of its own, so that two of them do not take each
 // other's place; the next whiteboard that is opened adds them to the drawing.
+import { storedKeys } from '../lib/storage';
 import type { Versions } from './merge';
 
 export interface Draft {
@@ -29,9 +30,7 @@ export function draftsOf(workspace: string): { names: string[]; drafts: Draft[] 
   const names: string[] = [];
   const drafts: Draft[] = [];
   try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const name = localStorage.key(i)!;
-      if (!name.startsWith(`${PREFIX}${workspace}:`)) continue;
+    for (const name of storedKeys(`${PREFIX}${workspace}:`)) {
       const draft = JSON.parse(localStorage.getItem(name)!) as Draft;
       names.push(name);
       drafts.push(draft);

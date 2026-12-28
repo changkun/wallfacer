@@ -5,7 +5,7 @@ import type { BoardRules, ServerConfig } from '../api/types';
 
 type Settings = Pick<ServerConfig, 'models' | 'model'> | null;
 
-/** What a task or an agent has. Those of earlier versions can name a program, which stands for its account. */
+/** What a task or an agent has. Both can name a program, which stands for its account. */
 export interface Chosen {
   model?: string | null;
   harness?: string | null;
