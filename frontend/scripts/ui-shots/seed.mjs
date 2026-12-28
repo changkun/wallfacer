@@ -9,7 +9,7 @@
 //   workspace.mjs   the program, its history and the unfinished work
 //   tasks.mjs       the tasks as stories, which write-task.mjs makes files of
 //   chats.mjs       the chats
-//   fleets.mjs      agents and fleets of one's own
+//   agents.mjs      agents and workflows of one's own
 //   notes.mjs       the notes and their transcripts
 //   whiteboard.mjs  the drawings
 //   clock.mjs       when it all happened: up to now
@@ -18,7 +18,7 @@ import { createHash } from 'node:crypto';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeChats } from './seed/chats.mjs';
-import { writeFleets } from './seed/fleets.mjs';
+import { writeAgents } from './seed/agents.mjs';
 import { stories } from './seed/tasks.mjs';
 import { writeNotes } from './seed/notes.mjs';
 import { writeSchedule } from './seed/schedule.mjs';
@@ -53,7 +53,7 @@ writeDrawings(join(store, 'whiteboards'));
 const chats = join(config, 'agent-sessions', key);
 mkdirSync(chats, { recursive: true });
 writeChats(chats, workspace);
-writeFleets(config);
+writeAgents(config);
 writeSchedule(config, key);
 
 // The agents of the demo are a stand-in, so that nothing calls a model.

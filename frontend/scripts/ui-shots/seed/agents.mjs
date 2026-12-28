@@ -1,4 +1,4 @@
-// The agents and fleets that the person made, as the server stores them.
+// The agents and workflows that the person made, as the server stores them.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -24,15 +24,17 @@ model: openai
 `,
 };
 
-const FLEETS = {
+const WORKFLOWS = {
   'careful-change': `slug: careful-change
 name: Careful change
-description: A plan comes first, then the work, then a test and a second pair of eyes.
+description: A plan comes first, then the work, then a test that sends it back until it is right.
 steps:
   - agent_slug: planner
   - agent_slug: impl
     input_from: planner
   - agent_slug: test
+    back_to: impl
+    at_most: 3
     run_in_parallel_with:
       - second-reader
   - agent_slug: second-reader
@@ -42,8 +44,8 @@ steps:
 `,
 };
 
-export function writeFleets(config) {
-  for (const [folder, files] of [['agents', AGENTS], ['flows', FLEETS]]) {
+export function writeAgents(config) {
+  for (const [folder, files] of [['agents', AGENTS], ['flows', WORKFLOWS]]) {
     mkdirSync(join(config, folder), { recursive: true });
     for (const [name, text] of Object.entries(files)) writeFileSync(join(config, folder, `${name}.yaml`), text);
   }

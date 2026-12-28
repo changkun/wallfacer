@@ -109,7 +109,7 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
     session_id: turns.length ? `${story.id.slice(0, 8)}-5d1c-4e0b-9a41-6f2d7c3b8e90` : null, result: null, stop_reason: null, turns: turns.length,
     worked_ms: turns.reduce((sum, t) => sum + (t.beside ? 0 : t.minutes * 60_000), 0),
     ...story.fields,
-    ...(story.tags && { tags: story.tags }), ...(story.fleet && { flow_id: story.fleet }), sandbox: harness,
+    ...(story.tags && { tags: story.tags }), flow_id: story.workflow ?? 'implement', sandbox: harness,
     position: story.position ?? -1, created_at: story.at, updated_at: story.at,
     auto_retry_budget: { container_crash: 2, sync_error: 2, worktree_setup: 1 },
   };
@@ -140,7 +140,7 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
       event('message', { id: randomUUID(), from: { kind: 'person' }, text: turn.reply, sent: now });
       move('waiting', 'in_progress', 'feedback');
       event('span_end', { phase: 'feedback_waiting', label: 'feedback_waiting' });
-    } else if (test && !story.fleet) {
+    } else if (test && !story.workflow) {
       move('waiting', 'in_progress', 'user');
       event('span_end', { phase: 'feedback_waiting', label: 'feedback_waiting' });
       event('system', { result: 'A test of the work was started.', test_prompt: '' });
@@ -150,19 +150,20 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
     if (turn.beside) wait(-60 * turns[i - 1].minutes);
     span('board_context', `board_context_${n}`, 0.05);
     const from = now;
-    const label = story.fleet ? `agent_turn_${n}` : `${test ? 'test' : 'implementation'}_${n}`;
+    const label = story.workflow ? `agent_turn_${n}` : `${test ? 'test' : 'implementation'}_${n}`;
     span('agent_turn', label, turn.minutes * 60, () => span('container_run', test ? 'testing' : 'implementation', turn.minutes * 60));
+    if (turn.agent) (task.steps ??= []).push({ agent: turn.agent[0], name: turn.agent[1], turn: n, started: from, ended: now, outcome: turn.agent[2] });
     spend(n, test ? 'test' : 'implementation', turn.cost);
     if (now < reached) now = reached;
     event('output', { result: turn.answer, session_id: task.session_id, stop_reason: 'end_turn' });
     const output = harness === 'codex' ? codexOutput(turn, task.session_id) : claudeOutput(turn, task.session_id, copy?.path ?? join(copies, story.id, workspace.split('/').at(-1)));
     lines(join(dir, 'outputs', `turn-${String(n).padStart(4, '0')}.json`), output);
     if (turn.phases) (test ? tested : oversight).phases.push(...phasesOf(turn, from));
-    // The answer of a test stands beside the result, unless a fleet has made it.
-    if (!test || story.fleet) task.result = turn.answer;
+    // The answer of a test stands beside the result, unless a workflow has made it.
+    if (!test || story.workflow) task.result = turn.answer;
     task.stop_reason = 'end_turn';
     if (test) task.last_test_result = 'pass';
-    if (story.fleet && n < turns.length) return;
+    if (story.workflow && n < turns.length) return;
     if (status === 'failed' && n === turns.length) return;
     span('container_run', test ? 'oversight-test' : 'oversight', 6, () => spend(n, test ? 'oversight-test' : 'oversight', 0.01));
     move('in_progress', 'waiting', 'system');

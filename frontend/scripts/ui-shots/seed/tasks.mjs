@@ -89,16 +89,16 @@ const TODAY = [
     },
   },
   {
-    id: TASK.running, title: 'Show what is running on the page', status: 'waiting', at: minutesAgo(88), fleet: 'careful-change', prompt: 'The page of the week should say which project is running and for how long. Show nothing while nothing is running.',
+    id: TASK.running, title: 'Show what is running on the page', status: 'waiting', at: minutesAgo(88), workflow: 'careful-change', prompt: 'The page of the week should say which project is running and for how long. Show nothing while nothing is running.',
     tags: ['web', 'priority:medium', 'impact:3'], fields: { spec_source_path: 'specs/web/running-entry.md' },
     turns: [
       {
-        minutes: 5, cost: 0.21, answer: '1. `internal/api/server.go`: `GET /api/running` answers with the entry, or with 204 when there is none.\n2. `web/index.html`: a line above the table, hidden at first.\n3. `web/app.js`: ask once a minute and fill in the line.\n\nIt is done when the line goes away after `tally stop`.',
+        agent: ['planner', 'Planner', 'done'], minutes: 5, cost: 0.21, answer: '1. `internal/api/server.go`: `GET /api/running` answers with the entry, or with 204 when there is none.\n2. `web/index.html`: a line above the table, hidden at first.\n3. `web/app.js`: ask once a minute and fill in the line.\n\nIt is done when the line goes away after `tally stop`.',
         steps: [['read', 'web/app.js'], ['read', 'internal/api/server.go'], ['read', 'internal/entries/store.go']],
         phases: [['Plan the change', 'The planner wrote down three steps: an address of the API, a line on the page, and a request once a minute.']],
       },
       {
-        minutes: 13, cost: 0.93, answer: 'The page says what is running, for example “website, for 1 h 20 min”. It asks once a minute.',
+        agent: ['impl', 'Implementation', 'done'], minutes: 13, cost: 0.93, answer: 'The page says what is running, for example “website, for 1 h 20 min”. It asks once a minute.',
         steps: [
           ['edit', 'internal/api/server.go', 'mux.HandleFunc("POST', 'mux.HandleFunc("GET /api/running"'], ['edit', 'web/index.html', '<h1>', '<p id="running" hidden></p>'],
           ['edit', 'web/app.js', 'showWeek();', 'showRunning();'], ['edit', 'web/style.css', 'td:last-child', '#running'], TESTS,
@@ -106,12 +106,12 @@ const TODAY = [
         phases: [['Follow the plan', 'Added the address of the API and the line on the page.', 'Changed internal/api/server.go', 'Changed the three files of the page']],
       },
       {
-        kind: 'test', minutes: 6, cost: 0.19, answer: 'The line comes when an entry starts and goes away after `tally stop`.\n\n**PASS**',
+        agent: ['test', 'Testing', 'passed'], kind: 'test', minutes: 6, cost: 0.19, answer: 'The line comes when an entry starts and goes away after `tally stop`.\n\n**PASS**',
         steps: [['run', 'go run . serve', 'Serve the page'], ['run', 'curl -i localhost:7171/api/running', 'Ask what is running'], TESTS],
         phases: [['Try it in both states', 'With a running entry the page shows it. Without one the API answers with 204 and the line is hidden.']],
       },
       {
-        beside: true, minutes: 4, cost: 0.12, pause: 4, answer: 'The page says what is running and for how long, and the line goes away after `tally stop`. I understood the change without the task.\n\nOne thing to look at: a long name of a project takes two lines on a phone.',
+        agent: ['second-reader', 'Second reader', 'done'], beside: true, minutes: 4, cost: 0.12, pause: 4, answer: 'The page says what is running and for how long, and the line goes away after `tally stop`. I understood the change without the task.\n\nOne thing to look at: a long name of a project takes two lines on a phone.',
         steps: [['run', 'git diff', 'Read the changes'], ['read', 'web/app.js'], ['read', 'web/style.css']],
         phases: [['Read the changes', 'The second reader understood the change without the task and found that a long name takes two lines on a phone.']],
       },

@@ -10,7 +10,7 @@ export const TASK = {
   signInPage: id('6'), // backlog, waits for another one
   month: id('7'), // backlog, scheduled
   importing: id('8'), // backlog
-  running: id('9'), // waiting, done by a fleet of one's own, with a review that is not finished
+  running: id('9'), // waiting, done by a workflow of one's own, with a review that is not finished
   links: id('a'), // done, made by a routine
 };
 export const ROUTINE = { links: id('b'), updates: id('c'), tidy: id('d') };
