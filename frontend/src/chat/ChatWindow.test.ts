@@ -52,6 +52,29 @@ describe('the chat window', () => {
     expect(useChatStore().talk('a').unread).toBe(false);
   });
 
+  it('goes with the finger that pulls its header, until that is lifted', async () => {
+    serveChats([aChat('a', 'Rail')]);
+    useChatWindowStore().show();
+    await show(ChatWindow, { pinia });
+    const left = () => Number.parseInt(document.querySelector<HTMLElement>('[aria-label="Chat"]')!.style.left, 10);
+    const from = left();
+    const finger = async (name: string, pointerId: number, clientX: number) => {
+      (name === 'pointerdown' ? document.querySelector('header')! : window).dispatchEvent(new PointerEvent(name, { pointerId, clientX, bubbles: true }));
+      await nextTick();
+    };
+    await finger('pointerdown', 1, 500);
+    await finger('pointermove', 1, 400);
+    expect(left()).toBe(from - 100);
+    await finger('pointermove', 2, 900);
+    await finger('pointerup', 2, 900);
+    expect(left()).toBe(from - 100);
+    await finger('pointermove', 1, 380);
+    await finger('pointerup', 1, 380);
+    await finger('pointermove', 1, 100);
+    expect(left()).toBe(from - 120);
+    expect(JSON.parse(localStorage.getItem('wallfacer-chat-window-frame')!).x).toBe(from - 120);
+  });
+
   it('has what was said on another device when it is opened again', async () => {
     const server = serveChats([aChat('a')]);
     const store = useChatWindowStore();

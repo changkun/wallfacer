@@ -1,20 +1,28 @@
 <script setup lang="ts">
-// The edge of a list beside a page. It is drawn, or moved with the arrow keys.
-import { LEAST, MOST, type PaneWidth } from './paneWidth';
+// The edge of a pane. It is pulled, or moved with the arrow keys.
+import type { Edge } from './pull';
 
-defineProps<{ pane: PaneWidth }>();
+const props = withDefaults(defineProps<{ edge: Edge; label?: string }>(), { label: 'Width of the list' });
+
+function onKeydown(e: KeyboardEvent) {
+  const at = (props.edge.upright ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown']).indexOf(e.key);
+  if (at < 0) return;
+  e.preventDefault();
+  props.edge.step(at ? 1 : -1);
+}
 </script>
 
 <template>
   <div
-    class="pane-edge" role="separator" aria-orientation="vertical" aria-label="Width of the list" tabindex="0"
-    :aria-valuenow="pane.width.value" :aria-valuemin="LEAST" :aria-valuemax="MOST"
-    @pointerdown="pane.drag" @keydown.left.prevent="pane.step(-1)" @keydown.right.prevent="pane.step(1)"
+    class="pane-edge" :class="{ 'pane-edge--flat': !edge.upright }" role="separator" :aria-orientation="edge.upright ? 'vertical' : 'horizontal'" :aria-label="label" tabindex="0"
+    :aria-valuenow="edge.size.value" :aria-valuemin="edge.least" :aria-valuemax="edge.most()"
+    @pointerdown="edge.pull" @keydown="onKeydown"
   />
 </template>
 
 <style scoped>
 .pane-edge {
+  position: relative;
   flex: none;
   z-index: 2;
   width: 7px;
@@ -23,9 +31,26 @@ defineProps<{ pane: PaneWidth }>();
   touch-action: none;
   transition: background-color var(--dur-hover);
 }
+.pane-edge--flat {
+  width: auto;
+  height: 7px;
+  margin: -3px 0 -4px;
+  cursor: row-resize;
+}
 .pane-edge:hover,
 .pane-edge:focus-visible {
   outline: none;
   background: var(--rule-2);
+}
+/* A finger needs more room than there is to see. */
+@media (pointer: coarse) {
+  .pane-edge::before {
+    content: "";
+    position: absolute;
+    inset: 0 -9px;
+  }
+  .pane-edge--flat::before {
+    inset: -9px 0;
+  }
 }
 </style>

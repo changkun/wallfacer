@@ -66,7 +66,7 @@ watch(() => tabs.find(tabs.activeId), (tab) => { if (tab) tree.reveal(tab.worksp
 <template>
   <div class="files under-bar" :class="{ 'files--listing': listing }">
     <FilesList v-show="!pane.folded.value" class="files__list" :style="{ '--list-width': `${pane.width.value}px` }" @chosen="listing = false" @fold="pane.fold(true)" />
-    <PaneEdge v-show="!pane.folded.value" class="files__edge" :pane="pane" />
+    <PaneEdge v-show="!pane.folded.value" class="files__edge" :edge="pane.edge" />
     <PaneRail class="files__rail" :pane="pane" />
     <main class="files__open">
       <button type="button" class="files__back btn quiet" @click="listing = true"><AppIcon name="back" :size="13" /> All files</button>

@@ -41,7 +41,7 @@ useLayer(panel, () => narrow.value && over.value, { modal: true, close: () => { 
     >
       <ChatList @close="shown = false" @chosen="over = false" />
     </div>
-    <PaneEdge v-if="shown && !narrow" :pane="pane" />
+    <PaneEdge v-if="shown && !narrow" :edge="pane.edge" />
     <section class="chat-page__chat" :class="{ 'has-head': hasHead }" aria-label="Chat">
       <header v-if="hasHead" class="chat-page__head frost">
         <button v-if="canShow" type="button" class="icon-btn sm" aria-label="Show the chats" title="Show the chats" @click="shown = true"><AppIcon name="sidebar" /></button>

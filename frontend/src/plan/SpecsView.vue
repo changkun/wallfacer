@@ -59,7 +59,7 @@ const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] ||
 <template>
   <div class="plan under-bar" :class="{ 'has-page': open }">
     <SpecList v-show="!folded" class="plan__list" :style="{ '--list-width': `${width}px` }" @fold="fold(true)" />
-    <PaneEdge v-show="!folded" class="plan__edge" :pane="pane" />
+    <PaneEdge v-show="!folded" class="plan__edge" :edge="pane.edge" />
     <PaneRail class="plan__rail" :pane="pane" />
 
     <div class="plan__page" data-plan-pane>

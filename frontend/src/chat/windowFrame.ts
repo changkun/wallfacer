@@ -3,6 +3,7 @@
 // reachable, however small the browser's window becomes.
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { getStored, setStored } from '../lib/storage';
+import { usePull } from '../ui/pull';
 
 const KEY = 'wallfacer-chat-window-frame';
 const MARGIN = 16;
@@ -66,30 +67,20 @@ export function useWindowFrame() {
   const space = ref(room());
   const movable = computed(() => space.value.w >= NARROW);
   const shown = computed(() => (movable.value ? fit(frame, space.value) : narrowFrame(space.value)));
-  let end: (() => void) | null = null;
+  const pull = usePull();
 
   function drag(e: PointerEvent, edges: Edges) {
     if (!movable.value) return;
-    e.preventDefault();
     const from = { ...shown.value };
-    const [px, py] = [e.clientX, e.clientY];
-    const move = (ev: PointerEvent) =>
-      Object.assign(frame, dragged(from, edges, ev.clientX - px, ev.clientY - py, room()));
-    end = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', stop);
-      window.removeEventListener('pointercancel', stop);
-      end = null;
-    };
-    const stop = () => { end?.(); setStored(KEY, JSON.stringify(frame)); };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', stop);
-    window.addEventListener('pointercancel', stop);
+    pull(e, {
+      move: (dx, dy) => Object.assign(frame, dragged(from, edges, dx, dy, room())),
+      end: () => setStored(KEY, JSON.stringify(frame)),
+    });
   }
 
   const measure = () => { space.value = room(); };
   onMounted(() => window.addEventListener('resize', measure));
-  onBeforeUnmount(() => { window.removeEventListener('resize', measure); end?.(); });
+  onBeforeUnmount(() => window.removeEventListener('resize', measure));
 
   const style = computed(() => {
     const { x, y, w, h } = shown.value;
