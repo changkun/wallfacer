@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // An answer of the agent: what it did, what it says, what it cost, and what
 // went wrong. While it is being written, one line says what the agent does now.
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { shortModelName } from '../models/models';
 import StepList from '../steps/StepList.vue';
@@ -50,6 +50,9 @@ const time = computed(() => {
   return at === '0ms' ? '' : at;
 });
 
+/** The steps are drawn when somebody looks at them: a long chat has some ten thousand. */
+const unfolded = ref(false);
+
 const parts = computed(() => partsOf(props.turn.answer, !!props.live));
 
 const problem = computed(() => {
@@ -76,12 +79,12 @@ function openFile(file: Inside, line?: number) {
 
 <template>
   <article class="answer" :class="{ 'answer--undone': undone }" aria-label="Answer">
-    <details v-if="turn.steps.length" class="answer__work" :open="!!live || cut">
+    <details v-if="turn.steps.length" class="answer__work" :open="!!live || cut" @toggle="unfolded ||= ($event.target as HTMLDetailsElement).open">
       <summary :title="used">
         <AppIcon v-if="live" name="spinner" :size="13" /><AppIcon v-else class="answer__fold" name="chevron-right" :size="13" />
         <span role="status">{{ line }}</span><span v-if="time" class="answer__time">{{ time }}</span>
       </summary>
-      <StepList opens :rows="turn.steps" :folders="workspace.folders" @open="openFile" />
+      <StepList v-if="unfolded || live || cut" opens :rows="turn.steps" :folders="workspace.folders" @open="openFile" />
     </details>
     <p v-else-if="live" class="answer__line"><AppIcon name="spinner" :size="13" /> <span role="status">{{ line }}</span><span v-if="time" class="answer__time">{{ time }}</span></p>
 

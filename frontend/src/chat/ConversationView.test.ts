@@ -292,6 +292,20 @@ describe('the specs to choose from', () => {
 });
 
 describe('an answer', () => {
+  it('has the steps of an earlier answer on the page once somebody looks at them', async () => {
+    const server = serveChats([aChat('a')]);
+    const events = [used('Read', { file_path: '/w/app/main.go' }), used('Bash', { command: 'go test ./...' })].map((e) => JSON.stringify(e)).join('\n');
+    server.state.messages.a = [message('user', 'Does it work?'), message('assistant', 'It does.', { events })];
+    await page();
+    expect(log()).toContain('It does.');
+    expect(document.querySelectorAll('.steps li')).toHaveLength(0);
+    const work = document.querySelector<HTMLDetailsElement>('[aria-label="Answer"] details')!;
+    work.open = true;
+    work.dispatchEvent(new Event('toggle'));
+    await settle();
+    expect(document.querySelectorAll('.steps li')).toHaveLength(2);
+  });
+
   it('says from the first moment what the agent does, and folds the steps at the end', async () => {
     const server = serveChats([aChat('a')]);
     await page();
