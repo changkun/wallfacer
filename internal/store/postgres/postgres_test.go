@@ -60,7 +60,7 @@ func tableExists(ctx context.Context, t *testing.T, pool *pgxpool.Pool, name str
 }
 
 // latest is the number of the last migration.
-const latest = 9
+const latest = 10
 
 // TestNew_AppliesMigrations: New on an empty database creates the tables and
 // stamps the latest version.

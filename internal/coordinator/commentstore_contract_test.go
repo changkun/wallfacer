@@ -5,6 +5,8 @@ package coordinator
 
 import (
 	"context"
+	"fmt"
+	"reflect"
 	"testing"
 	"time"
 
@@ -19,13 +21,19 @@ type storeFactory struct {
 	make func(t *testing.T) CommentStore
 }
 
-// commentStores returns the stores under contract test: memStore always, and
-// the Postgres store when there is a server to test with.
+// commentStores returns the stores under contract test: memStore, the Postgres store with the
+// fake server, and the same with a real one when there is one to test with.
 func commentStores(_ *testing.T) []storeFactory {
 	out := []storeFactory{{
 		name: "mem",
 		make: func(*testing.T) CommentStore { return NewMemCommentStore() },
 	}}
+	for _, mode := range execModes {
+		out = append(out, storeFactory{
+			name: "fake postgres, " + mode,
+			make: func(t *testing.T) CommentStore { return newFakePostgres(t).store(mode) },
+		})
+	}
 	if postgrestest.Available() {
 		out = append(out, storeFactory{
 			name: "postgres",
@@ -150,6 +158,56 @@ func TestCommentStoreContract_Bind(t *testing.T) {
 				t.Errorf("the thread is %q, want what was written last", got.Status)
 			}
 		})
+	}
+}
+
+// Whatever a thread and its comments say comes back as it was stored. The fields are found by
+// reflection, so one that is added later and that a store does not keep fails here.
+func TestCommentStoreContract_KeepsEveryField(t *testing.T) {
+	for _, sf := range commentStores(t) {
+		t.Run(sf.name, func(t *testing.T) {
+			st := sf.make(t)
+			var want speccomment.Thread
+			fill(t, reflect.ValueOf(&want).Elem(), new(int))
+			for i := range want.Comments {
+				want.Comments[i].ThreadID = want.ID // a store puts a comment under the thread that it came with
+			}
+			mustPut(t, st, want)
+			if got := mustGet(t, st, want.OrgID, want.ID); !reflect.DeepEqual(got, want) {
+				t.Errorf("one thread is\n%+v, want\n%+v", got, want)
+			}
+			all, err := st.ThreadsForRepo(t.Context(), want.OrgID, want.WorkspaceID)
+			if err != nil || len(all) != 1 || !reflect.DeepEqual(inUTC(all[0]), want) {
+				t.Errorf("the threads are\n%+v (%v), want\n%+v", all, err, want)
+			}
+		})
+	}
+}
+
+// fill sets everything in v, each text, number and time to one that nothing else has.
+func fill(t *testing.T, v reflect.Value, n *int) {
+	t.Helper()
+	*n++
+	switch {
+	case v.Type() == reflect.TypeFor[time.Time]():
+		v.Set(reflect.ValueOf(time.Date(2026, 3, 1, 10, 0, *n, 123456000, time.UTC)))
+	case v.Kind() == reflect.String:
+		v.SetString(fmt.Sprintf("text %03d", *n))
+	case v.Kind() == reflect.Bool:
+		v.SetBool(true)
+	case v.CanInt():
+		v.SetInt(int64(*n))
+	case v.Kind() == reflect.Slice:
+		v.Set(reflect.MakeSlice(v.Type(), 2, 2))
+		for i := range v.Len() {
+			fill(t, v.Index(i), n)
+		}
+	case v.Kind() == reflect.Struct:
+		for _, field := range v.Fields() {
+			fill(t, field, n)
+		}
+	default:
+		t.Fatalf("nothing is known to fill a %s with", v.Type())
 	}
 }
 

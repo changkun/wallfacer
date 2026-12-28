@@ -115,12 +115,12 @@ func (s *pgStore) PutThread(ctx context.Context, t speccomment.Thread) error {
 
 	for _, c := range t.Comments {
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO spec_comments (id, thread_id, parent_id, author_sub, body, created_at, edited_at)
-			VALUES ($1,$2,$3,$4,$5,$6,$7)
+			INSERT INTO spec_comments (id, thread_id, parent_id, author_sub, agent, body, created_at, edited_at)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
 			ON CONFLICT (id) DO UPDATE SET
 				body = EXCLUDED.body,
 				edited_at = EXCLUDED.edited_at`,
-			c.ID, t.ID, c.ParentID, c.AuthorSub, c.Body, c.CreatedAt, nullableTime(c.EditedAt)); err != nil {
+			c.ID, t.ID, c.ParentID, c.AuthorSub, c.Agent, c.Body, c.CreatedAt, nullableTime(c.EditedAt)); err != nil {
 			return err
 		}
 	}
@@ -138,7 +138,7 @@ func (s *pgStore) Bind(ctx context.Context, org, repo, author, key string) error
 func (s *pgStore) loadComments(ctx context.Context, byID map[string]*speccomment.Thread) error {
 	ids := slices.Collect(maps.Keys(byID))
 	rows, err := s.pool.Query(ctx, `
-		SELECT id, thread_id, parent_id, author_sub, body, created_at, edited_at
+		SELECT id, thread_id, parent_id, author_sub, agent, body, created_at, edited_at
 		FROM spec_comments
 		WHERE thread_id = ANY($1)
 		ORDER BY id`, ids)
@@ -149,7 +149,7 @@ func (s *pgStore) loadComments(ctx context.Context, byID map[string]*speccomment
 	for rows.Next() {
 		var c speccomment.Comment
 		var editedAt *time.Time
-		if err := rows.Scan(&c.ID, &c.ThreadID, &c.ParentID, &c.AuthorSub, &c.Body, &c.CreatedAt, &editedAt); err != nil {
+		if err := rows.Scan(&c.ID, &c.ThreadID, &c.ParentID, &c.AuthorSub, &c.Agent, &c.Body, &c.CreatedAt, &editedAt); err != nil {
 			return err
 		}
 		if editedAt != nil {

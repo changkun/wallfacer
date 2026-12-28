@@ -41,7 +41,7 @@ func fullThread(id string) speccomment.Thread {
 		Resolved: true, ResolvedBy: "u_resolver", ResolvedAt: at2, Status: speccomment.StatusResolved, Key: "hash of a key",
 		Comments: []speccomment.Comment{
 			{ID: id + "-c1", ThreadID: id, AuthorSub: "u_author", Body: "root", CreatedAt: at0},
-			{ID: id + "-c2", ThreadID: id, ParentID: id + "-c1", AuthorSub: "u_replier", Body: "reply", CreatedAt: at1, EditedAt: at2},
+			{ID: id + "-c2", ThreadID: id, ParentID: id + "-c1", AuthorSub: "u_replier", Agent: true, Body: "reply", CreatedAt: at1, EditedAt: at2},
 		},
 	}
 }
@@ -79,21 +79,6 @@ func mustGet(t *testing.T, st CommentStore, org, id string) speccomment.Thread {
 		t.Fatalf("GetThread(%s, %s) = found %v, %v; want the thread", org, id, ok, err)
 	}
 	return inUTC(got)
-}
-
-// TestCoordinator_PostgresRoundTrip holds that every field of a thread and of
-// its comments comes back as it was stored.
-func TestCoordinator_PostgresRoundTrip(t *testing.T) {
-	for _, mode := range execModes {
-		t.Run(mode, func(t *testing.T) {
-			st := newFakePostgres(t).store(mode)
-			want := fullThread("01A")
-			mustPut(t, st, want)
-			if got := mustGet(t, st, wireOrg, "01A"); !reflect.DeepEqual(got, want) {
-				t.Errorf("thread = %+v\nwant     %+v", got, want)
-			}
-		})
-	}
 }
 
 // TestCoordinator_PostgresUpdate holds what a second PutThread of the same
