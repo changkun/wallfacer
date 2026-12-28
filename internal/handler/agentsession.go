@@ -4,7 +4,9 @@
 package handler
 
 import (
+	"cmp"
 	"net/http"
+	"slices"
 	"time"
 
 	"latere.ai/x/pkg/httpjson"
@@ -28,7 +30,7 @@ var (
 	failChatNotSaved = newFailure(http.StatusInternalServerError, "chat_not_saved",
 		"The chat could not be saved. Check the free space on the disk, then try again.")
 	failChatTime = newFailure(http.StatusBadRequest, "chat_time_invalid",
-		"Older messages cannot be looked up by this time. Reload the page and try again.")
+		"Messages cannot be looked up by this time. Reload the page and try again.")
 )
 
 // requireChats returns the chats of the workspace. It answers the request when it
@@ -117,15 +119,25 @@ func (b *Board) StopAgentSession(w http.ResponseWriter, r *http.Request) {
 // GetAgentMessages returns the messages of a chat, oldest first, or none for a
 // chat that does not exist yet. ?thread= names the chat, else it is the active
 // one. ?before= leaves out what is not older than a time in RFC 3339.
+//
+// ?from= is for a client that has the messages up to the one of this time: they begin with that
+// one, which shows the client that it has the beginning of the same chat. Without such a message
+// they are all, as in a chat that was emptied. A message can be older than the one before it,
+// because one that waits has the time at which it was sent.
 func (b *Board) GetAgentMessages(w http.ResponseWriter, r *http.Request) {
-	msgs := []agentsession.Message{}
 	if b.chatsNotOpened(w, r) {
+		return
+	}
+	before, err := timeIn(r, "before")
+	from, fromErr := timeIn(r, "from")
+	if err := cmp.Or(err, fromErr); err != nil {
+		fail(w, r, failChatTime, err)
 		return
 	}
 	id := b.threadIDFromRequest(r)
 	chat := b.lookupThreadStore(id)
 	if chat == nil || b.chatHidden(r, id) {
-		httpjson.Write(w, http.StatusOK, msgs)
+		httpjson.Write(w, http.StatusOK, []agentsession.Message{})
 		return
 	}
 	stored, err := chat.Messages()
@@ -133,22 +145,25 @@ func (b *Board) GetAgentMessages(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failChatUnreadable, err)
 		return
 	}
-	before := r.URL.Query().Get("before")
-	if before == "" {
-		httpjson.Write(w, http.StatusOK, append(msgs, stored...))
-		return
-	}
-	limit, err := time.Parse(time.RFC3339Nano, before)
-	if err != nil {
-		fail(w, r, failChatTime, err)
-		return
-	}
-	for _, m := range stored {
-		if m.Timestamp.Before(limit) {
-			msgs = append(msgs, m)
+	for i, m := range slices.Backward(stored) {
+		if !from.IsZero() && m.Timestamp.Equal(from) {
+			stored = stored[i:]
+			break
 		}
 	}
-	httpjson.Write(w, http.StatusOK, msgs)
+	if !before.IsZero() {
+		stored = slices.DeleteFunc(stored, func(m agentsession.Message) bool { return !m.Timestamp.Before(before) })
+	}
+	httpjson.Write(w, http.StatusOK, append([]agentsession.Message{}, stored...))
+}
+
+// timeIn reads a time in RFC 3339 from the query, which is zero when there is none.
+func timeIn(r *http.Request, name string) (time.Time, error) {
+	text := r.URL.Query().Get(name)
+	if text == "" {
+		return time.Time{}, nil
+	}
+	return time.Parse(time.RFC3339Nano, text)
 }
 
 // StreamAgentMessages streams what the agent does, one event a line like the

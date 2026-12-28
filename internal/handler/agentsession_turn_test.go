@@ -1150,13 +1150,14 @@ func TestAgentTurn_FailureThatCannotBeStored(t *testing.T) {
 	}
 }
 
-// TestAgentTurn_MessagesBeforeNeedsATimestamp refuses a page cursor that is not
-// a timestamp.
-func TestAgentTurn_MessagesBeforeNeedsATimestamp(t *testing.T) {
+// TestAgentTurn_MessagesAreFoundByATime refuses what is not a time.
+func TestAgentTurn_MessagesAreFoundByATime(t *testing.T) {
 	t.Parallel()
 	f := newTurnFixture(t, []string{t.TempDir()})
-	rec := callRoute(t, f.h.GetAgentMessages, http.MethodGet, "/api/agent/messages?before=yesterday", "")
-	wantResponse(t, rec, http.StatusBadRequest, "chat_time_invalid")
+	for _, wrong := range []string{"before=yesterday", "from=yesterday"} {
+		rec := callRoute(t, f.h.GetAgentMessages, http.MethodGet, "/api/agent/messages?"+wrong, "")
+		wantResponse(t, rec, http.StatusBadRequest, "chat_time_invalid")
+	}
 }
 
 // TestAgentTurn_StoppedReply stops the agent in the middle of its answer. What

@@ -8,6 +8,7 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -185,6 +186,44 @@ func TestGetAgentMessages_Pagination(t *testing.T) {
 	}
 	if len(msgs) != 2 {
 		t.Fatalf("expected 2 messages before t3, got %d", len(msgs))
+	}
+}
+
+// TestGetAgentMessages_FromOne sends what follows the last message that a client has, and this
+// one with it. A client that has the messages of a chat that was emptied gets all of the new ones.
+func TestGetAgentMessages_FromOne(t *testing.T) {
+	t.Parallel()
+	h := newTestHandler(t)
+	h.agentSession = newAgentSessionWithStore(t)
+	chat := activeThreadStore(t, h.agentSession)
+	at := time.Date(2026, 4, 1, 10, 0, 0, 123456789, time.UTC)
+	for _, m := range []agentsession.Message{
+		{Role: "user", Content: "asked", Timestamp: at},
+		{Role: "assistant", Content: "answered", Timestamp: at.Add(time.Hour)},
+		{Role: "user", Content: "waited", Timestamp: at.Add(time.Minute)},
+	} {
+		if err := chat.AppendMessage(m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for from, want := range map[string][]string{
+		at.Add(time.Hour).Format(time.RFC3339Nano):   {"answered", "waited"},
+		at.Add(time.Minute).Format(time.RFC3339Nano): {"waited"},
+		at.Add(time.Second).Format(time.RFC3339Nano): {"asked", "answered", "waited"},
+		"0001-01-01T00:00:00Z":                       {"asked", "answered", "waited"},
+	} {
+		rec := callRoute(t, h.GetAgentMessages, http.MethodGet, "/api/agent/messages?from="+from, "")
+		var messages []agentsession.Message
+		if err := json.Unmarshal(rec.Body.Bytes(), &messages, jsonopt.Read); err != nil {
+			t.Fatalf("from %s: %v", from, err)
+		}
+		var got []string
+		for _, m := range messages {
+			got = append(got, m.Content)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("from %s: %q, want %q", from, got, want)
+		}
 	}
 }
 
