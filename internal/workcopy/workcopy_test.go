@@ -144,7 +144,9 @@ func TestCopy_KeepsItsWorkWhenThePersonRemovesWhatItBuildsOn(t *testing.T) {
 }
 
 func TestCopy_HasTheSettingsOfTheFolder(t *testing.T) {
-	folder := aFolder(t)
+	// Git compares a condition with the full path. The temporary folder of Windows has a short one.
+	folder, err := filepath.EvalSymlinks(aFolder(t))
+	must(t, err)
 	home := t.TempDir()
 	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(home, "config"))
 	write(t, home, "config", "[user]\n\tname = Of The Account\n\temail = account@example.com\n[core]\n\tautocrlf = false\n"+
@@ -233,6 +235,7 @@ func TestCopy_OfUnusualRepositories(t *testing.T) {
 		inner, outer := aFolder(t), aFolder(t)
 		git(t, outer, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", filepath.ToSlash(inner), "inner")
 		folder := filepath.Join(outer, "inner")
+		git(t, folder, "config", "core.autocrlf", "false")
 		git(t, folder, "config", "user.name", "Test")
 		git(t, folder, "config", "user.email", "test@example.com")
 		c := aCopy(t, folder, "one")
