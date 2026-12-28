@@ -99,6 +99,47 @@ committed: the commit log already holds that.
 
 - The search and the chat window have the text size of the rest of the console.
 
+### Agents and workflows
+
+- **A workflow is built on its drawing.** Until now it was called a fleet. **+** puts an agent in
+  where you press it, and a press on an agent shows what you can set. **Try it** starts a task
+  with the workflow and shows on the drawing how each agent does, with its time and cost. Below
+  are the tasks that it has worked on.
+
+- **An agent can check the work and send it back** to an earlier one, up to 10 times. The new
+  workflow **Implement and check** does that: a second agent tests the work until it holds, at most
+  3 times.
+
+- **Say what an agent should be good at, and get a draft of it.** An agent writes the name, the
+  description and the instructions, and you change what you want before you save it.
+
+- **One agent can work on a task alone.** The field **Workflow** of tasks, routines and entries of
+  the schedule offers the workflows and, below them, each agent.
+
+- **A workspace has a workflow for its new tasks.** Choose **Use as the default** in the menu of a
+  workflow. A task in the backlog can be given another one with **Edit**.
+
+- **A task with several agents shows the drawing on its page**, and its timeline names the agent of
+  each turn.
+
+- **What the drawing shows is what runs.** Every agent gets the task and the answers of all agents
+  before it, unless you limit that. It remembers what was said to it when the work comes back to it,
+  and works on the model that you chose for it. **Implement** has one agent, because that is what it
+  always ran.
+
+- **Workflows in which agents share out the work run like all others**, with your sign-in and the
+  model of each agent. They needed an API key for Claude, ran on one model, and had no web search.
+  Their agents now work one after the other.
+
+- **An agent that only reads the files is started so that it does not change them.** Until now it
+  could. Look at your own agents if one of them reads and is meant to write: **Files of the task**
+  has the choice **Changes files**.
+
+- Title, Oversight and Commit message are no longer steps of a workflow. They never did anything
+  there. Your files stay as they are; such a step in them is not read.
+
+- The drawing arranges itself, so agents can no longer be dragged.
+
 ### The first minutes
 
 - **Wallfacer opens on the chat**, and an empty chat has ways to begin that fit your project:
