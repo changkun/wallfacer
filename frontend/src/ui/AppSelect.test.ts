@@ -13,7 +13,7 @@ let host: HTMLElement;
 
 function mount<T extends string | number>(props: {
   modelValue: T;
-  options: { value: T; label: string; disabled?: boolean }[];
+  options: { value: T; label: string; disabled?: boolean; group?: string }[];
   placeholder?: string;
 }, tag = 'div') {
   host = document.createElement(tag);
@@ -149,6 +149,19 @@ describe('AppSelect', () => {
     await settle();
     expect(emitted).toEqual(['d']);
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it('says once what a group of options is, and a heading is no option', async () => {
+    const { emitted } = mount<string>({ modelValue: 'a', options: [{ value: 'a', label: 'A', group: 'First' }, { value: 'b', label: 'B', group: 'First' }, { value: 'c', label: 'C', group: 'Second' }] });
+    host.querySelector<HTMLElement>('.select-button')!.focus();
+    press('ArrowDown');
+    await settle();
+    const list = document.querySelector('[role="listbox"]')!;
+    expect([...list.children].map((li) => li.textContent!.trim())).toEqual(['First', 'A', 'B', 'Second', 'C']);
+    expect(list.querySelectorAll('[role="option"]')).toHaveLength(3);
+    for (const key of ['ArrowDown', 'ArrowDown', 'Enter']) press(key);
+    await settle();
+    expect(emitted).toEqual(['c']);
   });
 
   it('closes on Escape and on a press elsewhere without a choice', async () => {

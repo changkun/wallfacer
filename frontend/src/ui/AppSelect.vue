@@ -13,6 +13,8 @@ interface Option<V> {
   /** A second line, such as why the option cannot be chosen. */
   hint?: string;
   disabled?: boolean;
+  /** The heading over it and those after it with the same. */
+  group?: string;
 }
 
 const props = withDefaults(defineProps<{
@@ -90,7 +92,7 @@ function onListKey(e: KeyboardEvent) {
 watch([open, at], async () => {
   if (!open.value) return;
   await nextTick();
-  list.value?.children[at.value]?.scrollIntoView({ block: 'nearest' });
+  list.value?.querySelector('.is-active')?.scrollIntoView({ block: 'nearest' });
 });
 </script>
 
@@ -108,18 +110,21 @@ watch([open, at], async () => {
         v-if="open" :id="id" ref="list" class="app-select__menu" role="listbox" tabindex="-1" :style="style"
         :aria-label="ariaLabel" :aria-activedescendant="`${id}-${at}`" @keydown="onListKey"
       >
-        <li
-          v-for="(option, i) in options" :id="`${id}-${i}`" :key="String(option.value)" class="app-select__opt"
-          :class="{ 'is-active': i === at, 'is-disabled': option.disabled }"
-          role="option" :aria-selected="i === selected" :aria-disabled="option.disabled || undefined"
-          @pointermove="at = i" @click="choose(option)"
-        >
-          <span class="app-select__text">
-            {{ option.label }}
-            <span v-if="option.hint" class="app-select__hint">{{ option.hint }}</span>
-          </span>
-          <AppIcon v-if="i === selected" class="app-select__check" name="check" :size="14" />
-        </li>
+        <template v-for="(option, i) in options" :key="String(option.value)">
+          <li v-if="option.group && option.group !== options[i - 1]?.group" class="eyebrow app-select__group" role="presentation">{{ option.group }}</li>
+          <li
+            :id="`${id}-${i}`" class="app-select__opt"
+            :class="{ 'is-active': i === at, 'is-disabled': option.disabled }"
+            role="option" :aria-selected="i === selected" :aria-disabled="option.disabled || undefined"
+            @pointermove="at = i" @click="choose(option)"
+          >
+            <span class="app-select__text">
+              {{ option.label }}
+              <span v-if="option.hint" class="app-select__hint">{{ option.hint }}</span>
+            </span>
+            <AppIcon v-if="i === selected" class="app-select__check" name="check" :size="14" />
+          </li>
+        </template>
       </ul>
     </Teleport>
   </span>
@@ -154,6 +159,9 @@ watch([open, at], async () => {
   cursor: pointer;
   font-size: var(--fs-base);
   color: var(--ink);
+}
+.app-select__group {
+  padding: 8px 8px 3px;
 }
 .app-select__hint {
   display: block;

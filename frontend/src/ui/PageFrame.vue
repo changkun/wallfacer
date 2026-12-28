@@ -3,7 +3,8 @@
 // controls, and one of two widths. "reading" is for forms and lists, "full" for
 // tables and graphs. On a narrow screen the controls go under the heading. With
 // "fill" the page is at least as high as the window, and the panel of its tabs takes
-// what the heading leaves.
+// what the heading leaves. A page whose name is changed in its place has the fields for
+// that in the slot "name".
 withDefaults(defineProps<{ title: string; description?: string; width?: 'reading' | 'full'; fill?: boolean }>(), { width: 'reading' });
 </script>
 
@@ -11,8 +12,10 @@ withDefaults(defineProps<{ title: string; description?: string; width?: 'reading
   <main class="page" :class="[`page--${width}`, { 'page--fill': fill }]">
     <header class="page__head">
       <div class="page__name">
-        <h1 class="page__title">{{ title }}</h1>
-        <p v-if="description" class="page__about">{{ description }}</p>
+        <slot name="name">
+          <h1 class="page__title">{{ title }}</h1>
+          <p v-if="description" class="page__about">{{ description }}</p>
+        </slot>
       </div>
       <div v-if="$slots.actions" class="page__actions"><slot name="actions" /></div>
     </header>

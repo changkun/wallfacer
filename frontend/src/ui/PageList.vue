@@ -4,6 +4,7 @@
 // caller listens to or sets as an attribute goes to the part that scrolls.
 import { computed, ref, watch } from 'vue';
 import { RouterLink, useRouter, type RouteLocationRaw } from 'vue-router';
+import AppIcon from './AppIcon.vue';
 import AppSelect from './AppSelect.vue';
 
 const props = defineProps<{
@@ -11,7 +12,12 @@ const props = defineProps<{
   label: string;
   /** The name of the choice. */
   choice: string;
-  groups: readonly { name: string; entries: readonly { id: K; label: string; to: RouteLocationRaw }[] }[];
+  groups: readonly {
+    name: string;
+    entries: readonly { id: K; label: string; to: RouteLocationRaw; /** A word after the name, in grey. */ note?: string }[];
+    /** Makes one more: what the control beside the name of the group is called, and where it leads. */
+    add?: { id: K; label: string; to: RouteLocationRaw };
+  }[];
   open: K;
 }>();
 defineOptions({ inheritAttrs: false });
@@ -25,7 +31,7 @@ const router = useRouter();
 const reader = ref<HTMLElement | null>(null);
 defineExpose({ reader });
 
-const entries = computed(() => props.groups.flatMap((g) => g.entries.map((e) => ({ ...e, group: g.name }))));
+const entries = computed(() => props.groups.flatMap((g) => [...g.entries, ...g.add ? [g.add] : []].map((e) => ({ ...e, group: g.name }))));
 const choices = computed(() => entries.value.map((e) => ({ value: e.id, label: e.label, hint: e.group })));
 // Another part begins at its top, however far the last one was read.
 watch(() => props.open, () => reader.value?.scrollTo?.({ top: 0 }), { flush: 'post' });
@@ -37,11 +43,15 @@ const go = (id: K) => router.push(entries.value.find((e) => e.id === id)!.to);
     <nav class="page-list__names" :aria-label="label">
       <slot name="instead">
         <section v-for="g in groups" :key="g.name" :aria-label="g.name">
-          <h2 class="eyebrow">{{ g.name }}</h2>
+          <h2 class="eyebrow page-list__group">
+            <span>{{ g.name }}</span><RouterLink
+              v-if="g.add" class="icon-btn sm" :class="{ on: g.add.id === open }" :to="g.add.to" :aria-label="g.add.label" :title="g.add.label"
+            ><AppIcon name="add" :size="13" /></RouterLink>
+          </h2>
           <RouterLink
             v-for="e in g.entries" :key="e.id" :to="e.to" class="page-list__name" :class="{ on: e.id === open }"
             :aria-current="e.id === open ? 'page' : undefined"
-          >{{ e.label }}</RouterLink>
+          ><span>{{ e.label }}</span><small v-if="e.note">{{ e.note }}</small></RouterLink>
         </section>
       </slot>
     </nav>
@@ -78,17 +88,38 @@ const go = (id: K) => router.push(entries.value.find((e) => e.id === id)!.to);
   margin: 0;
   padding: 8px 10px 4px;
 }
+.page-list__group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+/* No higher than the words beside it. */
+.page-list__group > a {
+  margin: -5px -6px -5px 0;
+}
 .page-list__names section + section {
   margin-top: 10px;
 }
 .page-list__name {
-  display: block;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
   padding: 5px 10px;
   border-radius: var(--r-sm);
   font-size: var(--fs-base);
   line-height: 1.4;
   color: var(--ink-2);
   text-decoration: none;
+}
+.page-list__name > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.page-list__name > small {
+  flex: none;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
 }
 .page-list__name:hover {
   background: var(--bg-hover);
