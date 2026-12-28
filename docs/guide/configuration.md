@@ -30,16 +30,27 @@ The list of models has the usual ones of each account. The model of an account c
 
 #### Accounts
 
-Each account has a card. It says when agents cannot use the account yet, and why. **Test** asks an agent a short question with what is in the card, before it is saved, and shows whether it answers. A test runs like a task and leaves no card on the board. **Save** and **Discard** appear once something is changed.
+Each account has a card. It says with what your agents get in to the account, or that they cannot use it yet. **Test** asks an agent a short question with what is in the card, before it is saved, and shows whether it answers. A test runs like a task and leaves no card on the board. **Save** and **Discard** appear once something is changed.
 
-| Account | What you can enter | Without it |
+| Account | Sign in | In place of that |
 |---|---|---|
-| **Claude** | **Sign in with Claude**, a token from `claude setup-token`, or an Anthropic API key; the address of the API | The sign-in of Claude Code on this computer |
-| **OpenAI** | **Sign in with OpenAI**, or an API key; the address of the API | The sign-in of Codex on this computer |
-| **Cursor** | An API key | The sign-in of `cursor-agent login` |
-| **Other providers** | Nothing here; see [below](#other-providers) | The sign-ins of OpenCode or Pi |
+| **Claude** | **Sign in with Claude**, or `claude auth login` in a terminal | A token from `claude setup-token`, or an Anthropic API key; the address of the API |
+| **OpenAI** | **Sign in with OpenAI**, or `codex login` in a terminal | An API key; the address of the API |
+| **Cursor** | `cursor-agent login` in a terminal | An API key |
+| **Other providers** | In a terminal; see [below](#other-providers) | |
 
-A saved key is shown only in part. An empty key field keeps it; an empty address goes back to that of the provider. To remove a key, delete its line from `.env`.
+**Sign in with Claude** and **Sign in with OpenAI** start Claude Code or Codex, which opens the page of the provider in the browser of this computer. The program keeps the sign-in and renews it, so it is the same one that you have in a terminal. If no page opens, run the command that the card shows.
+
+If there is more than one way to get in, the first of these counts:
+
+1. the token of the card,
+2. the API key of the card,
+3. the sign-in of the program, or a command that prints a key in its own settings (`apiKeyHelper` of Claude Code),
+4. a key in the environment of the terminal where Wallfacer was started, such as `ANTHROPIC_API_KEY`.
+
+At another address than that of the provider, only a key counts. Signing in to Claude takes the place of a saved token. A saved API key stays, and **Remove** beside it takes it away.
+
+A saved key is shown only in part. An empty key field keeps it; an empty address goes back to that of the provider.
 
 Wallfacer runs the models of an account through a program on this computer, such as Claude Code for those of Claude. The card says how to install one that is missing. It is found as soon as it is there, without a restart. When Claude is at its usage limit and the account of OpenAI is ready, that one takes over the work, and the task says so.
 
@@ -56,7 +67,7 @@ Then enter the model by its name wherever you choose one, as `provider/model`, f
 
 #### Connectors of an organization in Claude
 
-Connectors that your organization has set up at claude.ai are there only with a sign-in of Claude Code. Open `claude` in a terminal, sign in with `/login` and the account of your subscription, and check the connections in `/mcp`. Then remove `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` from the settings of Wallfacer: API keys and tokens from `claude setup-token` do not give access to connectors. The restrictions that your organization has set for tools still hold. See [Claude's guide to connectors](https://code.claude.com/docs/en/mcp#use-mcp-servers-from-claudeai).
+Connectors that your organization has set up at claude.ai are there only with a sign-in of Claude Code. Sign in under **Models** with the account of your subscription, remove a saved token or key there, and check the connections with `/mcp` in `claude`. API keys and tokens from `claude setup-token` do not give access to connectors. The restrictions that your organization has set for tools still hold. See [Claude's guide to connectors](https://code.claude.com/docs/en/mcp#use-mcp-servers-from-claudeai).
 
 #### Where keys are kept
 
@@ -432,14 +443,14 @@ Where a variable is read from depends on what it is for:
 
 | Variable | Description |
 |---|---|
-| `WALLFACER_MODEL` | Model for work: `opus`, `gpt-5`, `ollama/qwen3-coder`, or the name of an account (`claude`, `openai`, `cursor`, `others`) for its default model. [Settings › Models](#models-tab) sets this and the next two |
+| `WALLFACER_MODEL` | Model for work: `opus`, `gpt-6.2-sol`, `ollama/qwen3-coder`, or the name of an account (`claude`, `openai`, `cursor`, `others`) for its default model. [Settings › Models](#models-tab) sets this and the next two |
 | `WALLFACER_TEST_MODEL` | Model for tests; empty: that of the task |
 | `WALLFACER_SMALL_MODEL` | Model for titles, summaries and commit messages; empty: the one for work |
 | `CLAUDE_CODE_OAUTH_TOKEN` | Claude OAuth token from `claude setup-token`; takes precedence over the API key |
 | `ANTHROPIC_API_KEY` | Anthropic API key |
-| `ANTHROPIC_AUTH_TOKEN` | Bearer token for a gateway proxy (read-only, managed externally) |
+| `ANTHROPIC_AUTH_TOKEN` | Bearer token for a gateway. The page Settings does not show it |
 | `ANTHROPIC_BASE_URL` | Custom Anthropic-compatible endpoint |
-| `OPENAI_API_KEY` | OpenAI API key; not needed when Codex is signed in on this computer |
+| `OPENAI_API_KEY` | OpenAI API key; not needed when Codex is signed in on this computer. Codex gets it as `CODEX_API_KEY` |
 | `OPENAI_BASE_URL` | Custom OpenAI-compatible endpoint |
 | `CURSOR_API_KEY` | Cursor API key; not needed after `cursor-agent login` |
 | `OPENCODE_SERVER_PASSWORD` | Reserved for a future OpenCode server-attach path |

@@ -10,6 +10,22 @@ committed: the commit log already holds that.
 
 ## Unreleased
 
+### Signing in to Claude and OpenAI
+
+- **A sign-in lasts, and the settings show it.** **Sign in with Claude** and **Sign in with
+  OpenAI** now start Claude Code and Codex, which keep the sign-in and renew it. Until now
+  Wallfacer signed in itself, with a token that ended within hours. If you have signed in this
+  way before, sign in once more.
+
+- **The card of an account says what is used**: your sign-in, the token or key that you entered,
+  or a key from your terminal. A key that was exported there no longer stands before your
+  sign-in, which made every run fail with "Invalid API key". **Remove** takes a saved token or
+  key away.
+
+- **The API key of OpenAI and an address of your own reach Codex.** They did not before.
+
+- The list of the models of OpenAI is that of today.
+
 ### The first minutes
 
 - **Wallfacer opens on the chat**, and an empty chat has ways to begin that fit your project:
