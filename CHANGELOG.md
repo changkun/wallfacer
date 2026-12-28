@@ -169,8 +169,8 @@ committed: the commit log already holds that.
 
 - API: `/api/organizations` has the organizations and the switch for their connections, in place
   of `/api/coordination/status` and `/api/coordination/opt-in`. A workspace has `organization`.
-  `POST /api/workspaces` takes it, and with several organizations a new workspace is refused
-  without it.
+  `POST /api/workspaces` and `/api/workspaces/open` take it, and with several organizations a new
+  workspace is refused without it.
 
 ### Rules for a team
 
