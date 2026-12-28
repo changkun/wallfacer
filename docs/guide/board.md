@@ -240,7 +240,7 @@ Once the work is on its way, the task shows how far it is: its pull request with
 
 The field in the top bar filters the board while you type; `/` takes you to it, and Escape clears it. Every word has to be in the title, the text or the tags, or begin the ID of the task. `#bug` shows the tasks with that tag, `#"needs review"` is a tag with a space in it. A press on a tag of a card does the same.
 
-**Cmd+K** (Ctrl+K) opens the search. Before you type, it shows the tasks that wait for you or have failed, what is running, what was changed last, and a few actions such as **New task**. Type a few letters to find tasks, chats, specs, [files](files.md), routines, [notes](notes.md), [events](schedule.md), docs, pages, commands and other workspaces. Archived tasks, the summaries of their work and the text of the docs are searched too.
+**Cmd+K** (Ctrl+K) opens the search. Before you type, it shows the tasks that wait for you or have failed, what is running, what was changed last, and a few actions such as **New task**. Type a few letters to find tasks, chats, specs, [files](files.md), routines, [agents and workflows](agent-graph.md), [notes](notes.md), [events](schedule.md), docs, pages, commands and other workspaces. Archived tasks, the summaries of their work and the text of the docs are searched too.
 
 Notes are found by their title, their people and all of their text, events by their title, place and people. An event opens in its week. Those to come are listed first, then the past ones. A series is found once, with its next event. Your own events are found from a year back to a year ahead, those of a connected calendar up to 60 days ahead. A calendar that you have hidden is left out.
 

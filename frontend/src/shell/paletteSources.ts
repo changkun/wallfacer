@@ -1,8 +1,9 @@
-// The chats, specs, files, notes, events and docs in the search. The chats and the
-// names of the files are loaded when it opens, the specs when they are not there yet, and notes
+// The chats, specs, files, agents, notes, events and docs in the search. The chats, the agents and
+// the names of the files are loaded when it opens, the specs when they are not there yet, and notes
 // and events are what the server finds.
 import { computed, type Ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { useDefinitions } from '../agents/definitions';
 import type { CalendarEvent, ChatSession } from '../api/types';
 import type { DocSearchHit } from '../api/types.gen';
 import { newestFirst } from '../chat/chatList';
@@ -11,7 +12,7 @@ import { docIndex } from '../docs/docIndex';
 import { fileIcon } from '../files/fileIcon';
 import { loadFileNames, placesOf } from '../files/fileNames';
 import { ago, date, instant } from '../lib/format';
-import { eventLink, fileLink, noteLink } from '../lib/links';
+import { agentLink, eventLink, fileLink, noteLink, workflowLink } from '../lib/links';
 import { basename, parentOf } from '../lib/paths';
 import { plainText } from '../lib/plainText';
 import type { Entry as Note } from '../notes/server';
@@ -85,6 +86,24 @@ export function useFileSource(): PaletteSource {
     id: 'files', label: 'Files', none: 'No files yet.',
     rows: (query, limit) => find(names.value, query, limit, (name) => ({ name: basename(name), text: [name] })).flatMap(rowsOf),
     total: () => names.value.length,
+    loading: () => list.loading.value && !list.data.value,
+    error: () => list.error.value,
+  };
+}
+
+export function useAgentSource(): PaletteSource {
+  const router = useRouter();
+  const list = useDefinitions();
+  const all = computed(() => [
+    ...(list.data.value?.flows ?? []).map((f) => ({ id: `workflow-${f.slug}`, name: f.name, about: f.description, context: 'Workflow', to: workflowLink(f.slug) })),
+    ...(list.data.value?.agents ?? []).map((a) => ({ id: `agent-${a.slug}`, name: a.title, about: a.description, context: 'Agent', to: agentLink(a.slug) })),
+  ]);
+  return {
+    id: 'agents', label: 'Agents', none: 'No agents yet.',
+    rows: (query, limit) => find(all.value, query, limit, (one) => ({ name: one.name, text: [one.about ?? ''] })).map((one): PaletteRow => ({
+      id: one.id, title: one.name, icon: 'graph', context: one.context, snippet: beside(one.name, [one.about ?? ''], query), run: () => router.push(one.to),
+    })),
+    total: () => all.value.length,
     loading: () => list.loading.value && !list.data.value,
     error: () => list.error.value,
   };

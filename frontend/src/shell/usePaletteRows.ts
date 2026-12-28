@@ -15,7 +15,7 @@ import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { PAGES, showsProjects } from './nav';
 import { find, type PaletteRow, type PaletteSource } from './palette';
-import { useChatSource, useDocSource, useEventSource, useFileSource, useNoteSource, useSpecSource } from './paletteSources';
+import { useAgentSource, useChatSource, useDocSource, useEventSource, useFileSource, useNoteSource, useSpecSource } from './paletteSources';
 import { stateOf, usePaletteTasks } from './paletteTasks';
 import { useServerSearch } from './useServerSearch';
 
@@ -28,7 +28,7 @@ export interface PaletteGroup {
 
 export const PALETTE_TYPES = [
   { id: 'all', label: 'All' }, { id: 'tasks', label: 'Tasks' }, { id: 'chats', label: 'Chats' }, { id: 'specs', label: 'Specs' },
-  { id: 'files', label: 'Files' }, { id: 'routines', label: 'Routines' },
+  { id: 'files', label: 'Files' }, { id: 'routines', label: 'Routines' }, { id: 'agents', label: 'Agents' },
   { id: 'notes', label: 'Notes' }, { id: 'events', label: 'Events' }, { id: 'docs', label: 'Docs' },
 ] as const;
 export type PaletteType = typeof PALETTE_TYPES[number]['id'];
@@ -59,7 +59,7 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
   const eventSource = useEventSource(server.events, () => query.value, now);
   const docSource = useDocSource(server.docs.found);
   const sources: PaletteSource[] = workspaces.activeId
-    ? [taskSource, chats.source, useSpecSource(), useFileSource(), routineSource, noteSource, eventSource, docSource]
+    ? [taskSource, chats.source, useSpecSource(), useFileSource(), routineSource, useAgentSource(), noteSource, eventSource, docSource]
     : [docSource];
 
   // --- Commands, pages and workspaces ---------------------------------------------

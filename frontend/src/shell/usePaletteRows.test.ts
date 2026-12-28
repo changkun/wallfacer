@@ -65,13 +65,14 @@ describe('a type without a text', () => {
       chats: [chat('one', 'Older', 3), chat('two', 'Newer', 4)],
     });
     const shown: Record<string, string[]> = {};
-    for (const name of ['Tasks', 'Chats', 'Specs', 'Files', 'Routines']) {
+    for (const name of ['Tasks', 'Chats', 'Specs', 'Files', 'Routines', 'Agents']) {
       await choose(name);
       expect(Object.keys(groups())).toEqual([name]);
       Object.assign(shown, groups());
     }
     expect(shown).toEqual({
       Tasks: ['Fix the rail', 'Ship the sheet'], Chats: ['Newer', 'Older'], Specs: ['Alpha'], Files: ['style.css', 'week.html'], Routines: ['Nightly audit'],
+      Agents: ['Implement', 'Careful change', 'Implementation', 'Planner'],
     });
     await choose('Docs');
     expect(groups().Docs).toContain('The map of the plan');
@@ -92,11 +93,11 @@ describe('a type without a text', () => {
   });
 
   it('says in one sentence that there are none', async () => {
-    await openSearch({ tasks: [], chats: [], answers: { 'GET /files': { files: [] }, 'GET /specs/tree': { groups: [] } } });
+    await openSearch({ tasks: [], chats: [], answers: { 'GET /files': { files: [] }, 'GET /specs/tree': { groups: [] }, 'GET /api/flows': [], 'GET /api/agents': [] } });
     const said: unknown[] = [];
-    for (const name of ['Tasks', 'Chats', 'Specs', 'Files', 'Routines', 'Notes', 'Events']) { await choose(name); await later(); said.push(nothing()); }
+    for (const name of ['Tasks', 'Chats', 'Specs', 'Files', 'Routines', 'Agents', 'Notes', 'Events']) { await choose(name); await later(); said.push(nothing()); }
     expect(said).toEqual([
-      'There are no tasks on the board.', 'No chats yet.', 'No specs yet.', 'No files yet.', 'No routines yet.', 'No notes yet.', 'No events from a year ago to a year ahead.',
+      'There are no tasks on the board.', 'No chats yet.', 'No specs yet.', 'No files yet.', 'No routines yet.', 'No agents yet.', 'No notes yet.', 'No events from a year ago to a year ahead.',
     ]);
   });
 
@@ -146,6 +147,7 @@ describe('the search for a text', () => {
   it.each([
     ['nightly', 'Nightly audit', '/board?task=eeeeeeee'], ['names of', 'Names of the parts', '/chat'], ['alpha', 'Alpha', '/plan?spec=specs/a.md'],
     ['style.css', 'style.css', '/files?file=/srv/app/style.css'], ['map of the plan', 'The map of the plan', '/docs/guide/plan-map'],
+    ['comes first', 'Careful change', '/agents/workflow/careful'], ['planner', 'Planner', '/agents/agent/planner'],
   ])('for “%s” opens %s where it lives', async (text, title, address) => {
     const { router } = await openSearch();
     await fill(field(), text);

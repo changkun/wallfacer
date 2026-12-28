@@ -1,7 +1,7 @@
 // The search over a workspace that has one thing of every type, and what a
 // person sees and does in it.
 import { h } from 'vue';
-import type { CalendarEvent, ChatSession, Task } from '../src/api/types';
+import type { Agent, CalendarEvent, ChatSession, Flow, Task } from '../src/api/types';
 import type { Entry as Note } from '../src/notes/server';
 import CommandPalette from '../src/shell/CommandPalette.vue';
 import { useTaskStore } from '../src/stores/tasks';
@@ -22,6 +22,13 @@ export const note = (id: string, title: string, rest: Partial<Note> = {}): Note 
 export const event = (uid: string, title: string, day: number, rest: Partial<CalendarEvent> = {}): CalendarEvent =>
   ({ calendar: 'work', uid, title, start: `2026-09-${String(day).padStart(2, '0')}T10:00:00`, end: `2026-09-${String(day).padStart(2, '0')}T11:00:00`, ...rest });
 
+const FLOWS = [
+  { slug: 'implement', name: 'Implement', builtin: true }, { slug: 'careful', name: 'Careful change', description: 'A plan comes first' },
+] as Flow[];
+const AGENTS = [
+  { slug: 'impl', title: 'Implementation', builtin: true }, { slug: 'planner', title: 'Planner' },
+] as Agent[];
+
 export const TASKS = [
   task('aaaaaaaa', 'Ship the sheet', 'backlog', 4),
   task('bbbbbbbb', 'Fix the rail', 'waiting', 5, { worktree_paths: { '/srv/app': '/w/app' } }),
@@ -39,6 +46,8 @@ export async function openSearch({ tasks = TASKS, chats = [chat('one', 'Names of
     'GET /notes': { notes: [] },
     'GET /api/schedule/search': [],
     'GET /files': { files: ['app/style.css', 'app/artifacts/week.html'] },
+    'GET /api/flows': FLOWS,
+    'GET /api/agents': AGENTS,
     'GET /specs/tree': specTree(aSpec('specs/a.md', 'Alpha')),
     ...answers,
   });
