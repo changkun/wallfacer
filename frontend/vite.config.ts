@@ -42,6 +42,8 @@ export default defineConfig({
     proxy: Object.fromEntries(['/api', '/artifact/', '/login', '/callback', '/logout']
       .map((path) => [path, { target: wfProxy, changeOrigin: false, ws: path === '/api' }])),
   },
+  // Each is started as a module.
+  worker: { format: 'es' },
   build: {
     outDir: 'dist',
     emptyOutDir: true,
@@ -50,8 +52,9 @@ export default defineConfig({
   },
   test: {
     environment: 'happy-dom',
-    // Nothing moves in a test unless the test asks for it.
-    environmentOptions: { happyDOM: { settings: { device: { prefersReducedMotion: 'reduce' } } } },
+    // Nothing moves in a test unless the test asks for it. A script in a page is not run, which
+    // happy-dom would report each time.
+    environmentOptions: { happyDOM: { settings: { device: { prefersReducedMotion: 'reduce' }, handleDisabledFileLoadingAsSuccess: true } } },
     globals: false,
     include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
     setupFiles: ['./tests/setup.ts'],

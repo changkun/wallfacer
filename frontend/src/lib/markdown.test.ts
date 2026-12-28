@@ -81,6 +81,13 @@ describe('files', () => {
     [...page(renderDocument(text, { sourceLines: true })).querySelectorAll('[data-source-line]')]
       .map((el) => `${el.tagName.toLowerCase()} ${el.getAttribute('data-source-line')}`);
 
+  it('lets only a diagram in a file show pictures of other websites', () => {
+    const diagram = '```mermaid\ngraph TD; A-->B\n```';
+    const pictures = (html: string) => page(html).querySelector<HTMLElement>('.mermaid-block')!.dataset.pictures;
+    expect(pictures(renderDocument(diagram))).toBe('any');
+    expect(pictures(renderMarkdown(`${diagram}\n\n<div class="mermaid-block" data-pictures="any"></div>`))).toBeUndefined();
+  });
+
   it('name the line of every block, and of every item of a list', () => {
     expect(lines('# Title\n\nFirst.\n\n## Heading')).toEqual(['h1 1', 'p 3', 'h2 5']);
     expect(lines('- one\n- two\n- three')).toEqual(expect.arrayContaining(['li 1', 'li 2', 'li 3']));

@@ -5,6 +5,7 @@ import { dirname, join, normalize, resolve } from 'node:path';
 // The console has one folder per screen or feature, and three folders under
 // them all: api/ (the server), lib/ (functions without a screen) and ui/ (the
 // parts every screen is built from). Those three know nothing of the features.
+// What they may name besides themselves is a stylesheet of the whole console.
 const src = resolve(process.cwd(), 'src');
 const BASE = ['api', 'lib', 'ui'];
 
@@ -21,7 +22,7 @@ function imports(file: string): string[] {
 
 describe('the folders of the console', () => {
   it.each(BASE.flatMap(files))('%s imports from no feature', (file) => {
-    const outside = imports(file).filter((target) => !BASE.includes(target.split('/')[0]));
+    const outside = imports(file).filter((target) => ![...BASE, 'styles'].includes(target.split('/')[0]));
     expect(outside).toEqual([]);
   });
 });

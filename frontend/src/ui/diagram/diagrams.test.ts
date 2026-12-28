@@ -1,91 +1,97 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { drawWith, policyOf } from '../../../tests/diagrams';
+import { show, stores } from '../../../tests/page';
+import type { Drawn, Look } from './frames';
 
-// Mock the lazy-loaded mermaid module so we can drive parse()/render() outcomes.
-vi.mock('mermaid', () => ({
-  default: {
-    initialize: vi.fn(),
-    parse: vi.fn(),
-    render: vi.fn(),
-  },
-}));
+const SOURCE = 'flowchart LR\n  A["<img src=\'https://elsewhere.example/a.png\'>"] --> B';
+const TEXT = `\`\`\`mermaid\n${SOURCE}\n\`\`\``;
+const drawn: Drawn = { svg: '<svg viewBox="0 0 320 80"><text>A to B</text></svg>', width: 320, height: 80 };
+const frames = () => [...document.querySelectorAll('iframe')];
+const shown = () => [...document.querySelectorAll<HTMLIFrameElement>('iframe[title="Diagram"]')];
 
-import mermaid from 'mermaid';
-import { enhanceMermaid, reinitMermaidTheme } from './diagrams';
+// The frame that draws is made once for the page, so each test has modules of its own.
+beforeEach(() => { vi.resetModules(); });
 
-// makeBlock builds the placeholder the markdown fence renderer emits: a
-// .mermaid-block with the source in a .mermaid-src <pre>, which is shown until
-// (and if) rendering succeeds.
-function makeBlock(code: string): HTMLElement {
-  const wrap = document.createElement('div');
-  const inner = document.createElement('div');
-  inner.className = 'mermaid-block';
-  const pre = document.createElement('pre');
-  pre.className = 'mermaid-src';
-  pre.appendChild(document.createElement('code')).textContent = code;
-  inner.appendChild(pre);
-  wrap.appendChild(inner);
-  document.body.appendChild(wrap);
-  return wrap;
+async function say(text: string) {
+  const { default: MarkdownText } = await import('../MarkdownText.vue');
+  const { host } = await show(MarkdownText, { pinia: stores(), props: { text } });
+  await vi.waitFor(() => expect(host.querySelector('.mermaid-rendered, .mermaid-error')).not.toBeNull());
+  return host;
+}
+/** The page of a file; lib/markdown.test.ts says how a diagram stands in it. */
+async function openFile() {
+  const { enhanceMermaid } = await import('./diagrams');
+  const page = document.createElement('article');
+  page.innerHTML = '<div class="mermaid-block" data-pictures="any"><pre class="mermaid-src"></pre></div>';
+  page.querySelector('pre')!.textContent = SOURCE;
+  document.body.append(page);
+  await enhanceMermaid(page);
 }
 
-describe('enhanceMermaid', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    document.body.innerHTML = '';
-  });
+it('asks no other website for the pictures in a diagram that somebody wrote', async () => {
+  drawWith(() => Promise.resolve(drawn));
+  await say(TEXT);
+  expect(shown()).toHaveLength(1);
+  expect(frames()).toHaveLength(2); // the other one drew it
+  for (const frame of frames()) {
+    expect(policyOf(frame, 'default-src')).toBe("'none'");
+    expect(policyOf(frame, 'img-src')).toBe('data:');
+  }
+  // In the page itself its pictures would be loaded.
+  expect(document.querySelector('svg, img')).toBeNull();
+});
 
-  it('never calls render() (no bomb SVG) when the diagram is invalid', async () => {
-    // parse() reports the diagram as invalid by returning false.
-    (mermaid.parse as ReturnType<typeof vi.fn>).mockResolvedValue(false);
+it('shows the pictures in a diagram of a file, as the rest of the file does', async () => {
+  drawWith(() => Promise.resolve(drawn));
+  await openFile();
+  expect(frames().map((frame) => policyOf(frame, 'img-src'))).toEqual([`data: ${location.origin} https:`, `data: ${location.origin} https:`]);
+});
 
-    const wrap = makeBlock('graph TD; A[/unterminated');
-    await enhanceMermaid(wrap);
+it('runs no script in the frame that shows a diagram', async () => {
+  drawWith(() => Promise.resolve(drawn));
+  await openFile();
+  expect(shown()[0].getAttribute('sandbox')).toBe('allow-same-origin');
+  expect(policyOf(shown()[0], 'script-src')).toBeUndefined();
+});
 
-    // render() is the call that injects mermaid's "Syntax error" bomb into the
-    // DOM and throws; guarding with parse() means it must not run at all.
-    expect(mermaid.render).not.toHaveBeenCalled();
+it('gives a diagram its room before its frame has loaded', async () => {
+  drawWith(() => Promise.resolve(drawn));
+  await say(TEXT);
+  expect(shown()[0].style.width).toBe('320px');
+  expect(shown()[0].style.aspectRatio.replaceAll(' ', '')).toBe('320/80');
+});
 
-    const block = wrap.querySelector('.mermaid-block')!;
-    expect(block.classList.contains('mermaid-rendered')).toBe(false);
-    expect(block.classList.contains('mermaid-error')).toBe(true);
-    // The source fallback stays visible instead of a bomb tile.
-    expect(block.querySelector('.mermaid-src')).toBeTruthy();
-    expect(block.querySelector('svg')).toBeNull();
-  });
+it('leaves the source of what is no diagram', async () => {
+  drawWith(() => Promise.resolve(null));
+  const said = await say(TEXT);
+  expect(shown()).toEqual([]);
+  expect(said.textContent).toContain('flowchart LR');
+  expect(said.querySelector('.mermaid-error')).not.toBeNull();
+});
 
-  it('renders valid diagrams into an SVG', async () => {
-    (mermaid.parse as ReturnType<typeof vi.fn>).mockResolvedValue({});
-    (mermaid.render as ReturnType<typeof vi.fn>).mockResolvedValue({
-      svg: '<svg id="ok"></svg>',
-    });
+it('draws a diagram again in the colors of a new theme', async () => {
+  const looks: Look[] = [];
+  drawWith((_code, look) => { looks.push(look); return Promise.resolve({ ...drawn, svg: `<svg><text>${look.ink}</text></svg>` }); });
+  const { style } = document.documentElement;
+  style.setProperty('--ink', '#111111');
+  await say(TEXT);
+  const { reinitMermaidTheme } = await import('./diagrams');
+  style.setProperty('--ink', '#eeeeee');
+  await reinitMermaidTheme();
+  style.removeProperty('--ink');
+  expect(looks.map((look) => look.ink)).toEqual(['#111111', '#eeeeee']);
+  expect(shown()).toHaveLength(1);
+  expect(shown()[0].srcdoc).toContain('#eeeeee');
+});
 
-    const wrap = makeBlock('graph TD; A-->B');
-    await enhanceMermaid(wrap);
-
-    expect(mermaid.render).toHaveBeenCalledTimes(1);
-    expect((mermaid.render as ReturnType<typeof vi.fn>).mock.calls[0][1]).toBe('graph TD; A-->B');
-    const block = wrap.querySelector('.mermaid-block')!;
-    expect(block.classList.contains('mermaid-rendered')).toBe(true);
-    expect(block.classList.contains('mermaid-error')).toBe(false);
-    expect(block.querySelector('svg')).toBeTruthy();
-  });
-
-  it('draws a diagram again in the colors of a new theme', async () => {
-    (mermaid.parse as ReturnType<typeof vi.fn>).mockResolvedValue({});
-    (mermaid.render as ReturnType<typeof vi.fn>).mockResolvedValue({ svg: '<svg></svg>' });
-    const wrap = makeBlock('graph TD; A-->B');
-    await enhanceMermaid(wrap);
-    await reinitMermaidTheme();
-    expect((mermaid.render as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[1])).toEqual(['graph TD; A-->B', 'graph TD; A-->B']);
-    expect(wrap.querySelectorAll('svg')).toHaveLength(1);
-  });
-
-  it('lets no diagram run scripts', async () => {
-    (mermaid.parse as ReturnType<typeof vi.fn>).mockResolvedValue({});
-    (mermaid.render as ReturnType<typeof vi.fn>).mockResolvedValue({ svg: '<svg></svg>' });
-    await enhanceMermaid(makeBlock('graph TD; A-->B'));
-    await reinitMermaidTheme();
-    for (const [config] of (mermaid.initialize as ReturnType<typeof vi.fn>).mock.calls) expect(config.securityLevel).toBe('strict');
-    expect(mermaid.initialize).toHaveBeenCalled();
-  });
+it('tries again when the code that draws was not loaded', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const first = await say(TEXT);
+  expect(first.textContent).toContain('flowchart LR');
+  expect(frames()).toEqual([]);
+  expect(log).toHaveBeenCalledOnce();
+  drawWith(() => Promise.resolve(drawn));
+  await say(TEXT);
+  expect(shown()).toHaveLength(1);
+  log.mockRestore();
 });

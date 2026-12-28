@@ -21,7 +21,9 @@ import (
 //   - Styles in the page: Mermaid, CodeMirror, the terminal and Excalidraw write
 //     their own.
 //   - Pictures from other websites: those in a file that is shown, and the
-//     portrait of an account. blob: and data: are pictures in a drawing.
+//     portrait of an account. blob: and data: are pictures in a drawing. A
+//     diagram that somebody wrote in a message is in a frame of the console
+//     that forbids them; see frontend/src/ui/diagram/frames.ts.
 //   - Frames of other websites: videos and pages that a drawing embeds.
 //   - Frames of this computer: the app of a task that is tried out. It has a port of its
 //     own, so its scripts reach neither the console nor what the server answers.

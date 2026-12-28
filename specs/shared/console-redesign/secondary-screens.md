@@ -11,7 +11,7 @@ affects:
   - frontend/src/files/
   - frontend/src/docs/
   - frontend/src/styles/docs.css
-  - frontend/src/lib/mermaidRender.ts
+  - frontend/src/ui/diagram/
 effort: large
 created: 2026-09-05
 updated: 2026-12-28
@@ -191,7 +191,8 @@ The contents go into a menu when the text beside them would have fewer than some
 60 letters in a line. On a phone the list of pages is a field to choose from. An
 address without a page says so and leads to the first page.
 
-`mermaidRender.ts` takes its colors from the tokens.
+`ui/diagram/` draws the diagrams, in the colors of the tokens. Each is in a frame,
+which in a message or a comment loads no picture of another website.
 
 ## Testing Strategy
 

@@ -1,32 +1,9 @@
-// Mermaid post-processor for markdown content:
-//   - Lazy-load mermaid v11 (already a dependency).
-//   - Read CSS custom properties so diagrams adopt the active theme.
-//   - Draw the diagram beside its source, which the renderer in markdown.ts
-//     puts in `.mermaid-block > .mermaid-src`; the stylesheet then hides it.
-//   - Fix node-label contrast when authors specify light fills via
-//     `style fill:#xxx`.
-//   - Click on a diagram opens a fullscreen overlay with zoom + pan +
-//     keyboard navigation. Esc closes; +/- zoom; arrows pan.
-//   - Re-render diagrams when `<html data-theme>` changes.
+// The diagrams in a text. The renderer in lib/markdown.ts puts the source of each into
+// `.mermaid-block > .mermaid-src`. It is drawn beside it, in the colors of the console, and the
+// stylesheet then hides the source. What cannot be drawn stays as its source.
+import { draw, frameOf, type Drawn, type Look } from './frames';
 
-let mermaidPromise: Promise<typeof import('mermaid').default> | null = null;
-let renderSeq = 0;
-
-async function loadMermaid() {
-  if (!mermaidPromise) {
-    mermaidPromise = import('mermaid').then((m) => {
-      const lib = m.default;
-      lib.initialize({ startOnLoad: false, securityLevel: 'strict', ...themeConfig() });
-      return lib;
-    });
-  }
-  return mermaidPromise;
-}
-
-function cssVar(name: string): string {
-  if (typeof document === 'undefined') return '';
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-}
+const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 function themeConfig() {
   // Every diagram color is a console token: nodes on the sunk surface with a
@@ -74,108 +51,40 @@ function themeConfig() {
   };
 }
 
-function hexLuminance(hex: string): number {
-  let h = hex.replace('#', '');
-  if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
-  if (h.length < 6) return -1;
-  const channels = [
-    Number.parseInt(h.slice(0, 2), 16) / 255,
-    Number.parseInt(h.slice(2, 4), 16) / 255,
-    Number.parseInt(h.slice(4, 6), 16) / 255,
-  ];
-  const lin = channels.map((c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)));
-  return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
-}
-
-function fixNodeContrast(container: Element) {
-  const shapes = container.querySelectorAll<SVGElement>(
-    'svg .node rect, svg .node polygon, svg .node circle',
-  );
-  for (const shape of shapes) {
-    const styleAttr = shape.getAttribute('style') ?? '';
-    const match = styleAttr.match(/fill:\s*(#[0-9a-fA-F]{3,8})/);
-    if (!match) continue;
-    const lum = hexLuminance(match[1]);
-    if (lum < 0) continue;
-    const node = shape.closest('.node');
-    if (!node) continue;
-    const labels = node.querySelectorAll<HTMLElement>('.nodeLabel, foreignObject span');
-    // A diagram may color its own nodes; the label takes whichever of ink
-    // and the page surface contrasts with that fill, so it reads in both
-    // themes without a literal color.
-    const ink = cssVar('--ink');
-    const bg = cssVar('--bg');
-    const inkLum = hexLuminance(ink);
-    const bgLum = hexLuminance(bg);
-    const darker = inkLum >= 0 && bgLum >= 0 ? (inkLum < bgLum ? ink : bg) : ink;
-    const lighter = inkLum >= 0 && bgLum >= 0 ? (inkLum < bgLum ? bg : ink) : bg;
-    const colour = lum > 0.5 ? darker : lighter;
-    for (const label of labels) label.style.color = colour;
+async function drawIn(block: HTMLElement): Promise<void> {
+  const code = block.querySelector('.mermaid-src')?.textContent;
+  if (!code) return;
+  const pictures = block.dataset.pictures === 'any' ? 'any' : 'own';
+  const look: Look = { theme: themeConfig(), ink: cssVar('--ink'), ground: cssVar('--bg') };
+  let drawn: Drawn | null = null;
+  try {
+    drawn = await draw(code, pictures, look);
+  } catch (err) {
+    console.error('a diagram was not drawn:', err);
   }
+  block.querySelector('.mermaid-diagram')?.remove();
+  block.classList.toggle('mermaid-rendered', !!drawn);
+  block.classList.toggle('mermaid-error', !drawn);
+  if (!drawn) return;
+  const div = document.createElement('div');
+  div.className = 'mermaid-diagram';
+  div.title = 'Click to expand';
+  const frame = frameOf(drawn, pictures);
+  // It has its room before the frame has loaded.
+  frame.style.width = `${drawn.width}px`;
+  frame.style.aspectRatio = `${drawn.width} / ${drawn.height}`;
+  div.append(frame);
+  div.addEventListener('click', () => expandDiagram(frame, drawn));
+  block.append(div);
 }
 
 export async function enhanceMermaid(container: HTMLElement | null): Promise<void> {
-  if (!container) return;
-  const blocks = container.querySelectorAll<HTMLElement>('.mermaid-block:not(.mermaid-rendered)');
-  if (blocks.length === 0) return;
-  const mermaid = await loadMermaid();
-
-  for (const block of blocks) {
-    const code = block.querySelector('.mermaid-src')?.textContent;
-    if (!code) continue;
-    const id = 'mermaid-diagram-' + Date.now() + '-' + ++renderSeq;
-    // Validate before rendering. mermaid.render() injects a "Syntax error"
-    // bomb SVG into the document and throws on bad input, and that orphaned
-    // bomb is what leaked into the page. parse({ suppressErrors }) returns
-    // false instead of touching the DOM, so an invalid diagram never reaches
-    // render() and the source <pre> fallback stays put.
-    let parsed = false;
-    try {
-      parsed = (await mermaid.parse(code, { suppressErrors: true })) !== false;
-    } catch {
-      parsed = false;
-    }
-    if (!parsed) {
-      block.classList.add('mermaid-error');
-      continue; // Leave the .mermaid-src <pre> visible.
-    }
-    try {
-      const { svg } = await mermaid.render(id, code);
-      const div = document.createElement('div');
-      div.className = 'mermaid-diagram';
-      div.title = 'Click to expand';
-      div.innerHTML = svg;
-      div.addEventListener('click', () => expandDiagram(div));
-      block.appendChild(div);
-      block.classList.add('mermaid-rendered');
-      fixNodeContrast(div);
-    } catch (err) {
-      console.error('mermaid render error:', err);
-      block.classList.add('mermaid-error');
-      // Drop any temporary element render() appended to the body before it
-      // threw, so a half-rendered bomb never lingers.
-      document.getElementById(id)?.remove();
-      document.getElementById('d' + id)?.remove();
-      // Leave the source code visible (the .mermaid-src <pre> already inside).
-    }
-  }
+  for (const block of container?.querySelectorAll<HTMLElement>('.mermaid-block:not(.mermaid-rendered)') ?? []) await drawIn(block);
 }
 
-// Re-initialize mermaid against the current CSS variables and re-render
-// every diagram in the document. Called when `<html data-theme>` changes.
+/** Draws every diagram on the page again, in the colors that it has now. */
 export async function reinitMermaidTheme(): Promise<void> {
-  if (!mermaidPromise) return;
-  const mermaid = await mermaidPromise;
-  mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', ...themeConfig() });
-  if (typeof document === 'undefined') return;
-  const rendered = document.querySelectorAll<HTMLElement>('.mermaid-block.mermaid-rendered');
-  for (const block of rendered) {
-    block.classList.remove('mermaid-rendered');
-    block.querySelector('.mermaid-diagram')?.remove();
-  }
-  // Re-enhance any container that has placeholders. Walking the whole
-  // document is OK — enhanceMermaid is a no-op when nothing matches.
-  await enhanceMermaid(document.body);
+  for (const block of document.querySelectorAll<HTMLElement>('.mermaid-block.mermaid-rendered')) await drawIn(block);
 }
 
 let themeObserver: MutationObserver | null = null;
@@ -192,10 +101,7 @@ export function watchThemeReinit() {
 
 // ── Click-to-expand overlay ────────────────────────────────────────
 
-function expandDiagram(sourceDiv: HTMLElement) {
-  const svg = sourceDiv.querySelector('svg');
-  if (!svg) return;
-
+function expandDiagram(frame: HTMLIFrameElement, { width, height }: Drawn) {
   const overlay = document.createElement('div');
   overlay.className = 'diagram-overlay';
 
@@ -204,16 +110,9 @@ function expandDiagram(sourceDiv: HTMLElement) {
 
   const surface = document.createElement('div');
   surface.className = 'diagram-overlay__surface';
-  const clone = svg.cloneNode(true) as SVGElement;
-  const vb = clone.getAttribute('viewBox');
-  if (vb) {
-    const parts = vb.split(/[\s,]+/);
-    const w = Number.parseFloat(parts[2]) || 800;
-    const h = Number.parseFloat(parts[3]) || 600;
-    clone.setAttribute('width', String(w));
-    clone.setAttribute('height', String(h));
-  }
-  clone.removeAttribute('style');
+  const clone = frame.cloneNode() as HTMLIFrameElement;
+  clone.style.width = `${width}px`;
+  clone.style.height = `${height}px`;
   surface.appendChild(clone);
   viewport.appendChild(surface);
 

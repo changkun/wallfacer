@@ -16,11 +16,13 @@ import { escapeHtml } from './html';
 function markdown(html: boolean): MarkdownIt {
   const md = new MarkdownIt({ html, linkify: true });
 
-  // A diagram is drawn later, from the source in the page; see ui/diagram/diagrams.ts.
+  // A diagram is drawn later, from the source in the page; see ui/diagram/diagrams.ts. As in the
+  // rest of the text, only one in a file loads pictures of other websites.
+  const pictures = html ? ' data-pictures="any"' : '';
   const fence = md.renderer.rules.fence!;
   md.renderer.rules.fence = (tokens, i, options, env, self) => {
     if (tokens[i].info.trim() !== 'mermaid') return fence(tokens, i, options, env, self);
-    return `<div class="mermaid-block"><pre class="mermaid-src"><code>${escapeHtml(tokens[i].content)}</code></pre></div>\n`;
+    return `<div class="mermaid-block"${pictures}><pre class="mermaid-src"><code>${escapeHtml(tokens[i].content)}</code></pre></div>\n`;
   };
 
   // A link that leaves the console opens beside it.

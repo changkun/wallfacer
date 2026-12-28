@@ -12,9 +12,27 @@
   overflow-x: auto;
   cursor: pointer;
 }
-.mermaid-diagram svg {
+/* The frame that shows a diagram, and the one in which all are drawn. */
+.diagram,
+.diagram-drawing {
+  border: 0;
+  /* A frame with other colors than the page would not be transparent. */
+  color-scheme: light;
+  pointer-events: none;
+}
+.diagram {
+  display: block;
   max-width: 100%;
-  height: auto;
+  margin: 0 auto;
+}
+/* Mermaid measures in it, so it must have a size. */
+.diagram-drawing {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1000px;
+  height: 800px;
+  visibility: hidden;
 }
 
 /* Rendered state (applied after successful render) */
@@ -29,10 +47,6 @@
    the previous bold accent outline. */
 .mermaid-rendered:hover {
   border-color: var(--rule-2);
-}
-.mermaid-rendered svg {
-  max-width: 100%;
-  height: auto;
 }
 
 /* Fallback source display */
@@ -76,8 +90,8 @@
   will-change: transform;
   display: inline-block;
 }
-.diagram-overlay__surface svg {
-  display: block;
+.diagram-overlay__surface .diagram {
+  max-width: none;
 }
 .diagram-overlay__toolbar {
   display: flex;
