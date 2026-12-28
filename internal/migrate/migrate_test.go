@@ -187,17 +187,18 @@ func TestAFolderIsConvertedOnce(t *testing.T) {
 func TestAConversionThatWasCutShortIsFinished(t *testing.T) {
 	want := homeWith(t, earlier()).migrated().all(false)
 	files := earlier()
-	delete(files, taskPath+"outputs/turn-0001.json")
-	files[taskPath+"outputs"] = "in the way"
+	const output = taskPath + "outputs/turn-0001.json"
+	delete(files, output)
 	h := homeWith(t, files)
+	h.must(os.MkdirAll(h.path(output), 0o755)) // a folder is in the way
 	if err := migrate.Run(h.Place); err == nil {
 		t.Fatal("the server starts with tasks that are not converted")
 	}
 	if !h.has("format.json") || h.has("data/format.json") {
 		t.Error("it is not known that the chats are done and the tasks are not")
 	}
-	h.must(os.Remove(h.path(taskPath + "outputs")))
-	h.write(map[string]string{taskPath + "outputs/turn-0001.json": earlier()[taskPath+"outputs/turn-0001.json"]})
+	h.must(os.Remove(h.path(output)))
+	h.write(map[string]string{output: earlier()[output]})
 	is := h.migrated().all(false)
 	if len(is) != len(want) {
 		t.Errorf("files = %v, want as many as %v", slices.Sorted(maps.Keys(is)), slices.Sorted(maps.Keys(want)))
