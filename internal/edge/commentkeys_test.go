@@ -276,7 +276,7 @@ func claims(t *testing.T, team *servertest.Team, m servertest.Member) *handler.C
 	answered := make(bell, 1)
 	connector := client.NewConnector(client.Config{
 		Access: func() (client.Access, bool) {
-			return client.Access{URL: coordinator.Address(team.URL), Token: c.Token, Login: c.Account.ID}, true
+			return client.Access{URL: coordinator.Address(team.URL), Token: c.Token}, true
 		},
 		OptedIn: func() bool { return true },
 		Manifest: func() coordinator.Manifest {

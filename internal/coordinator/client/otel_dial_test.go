@@ -34,7 +34,7 @@ func TestDialPropagatesTraceContext(t *testing.T) {
 		coord.HandleWS(w, r.WithContext(ctx))
 	}))
 
-	access := Access{URL: "ws" + strings.TrimPrefix(srv.URL, "http"), Token: "token", Login: "u1"}
+	access := Access{URL: "ws" + strings.TrimPrefix(srv.URL, "http"), Token: "token"}
 	c := NewConnector(Config{
 		Access:   func() (Access, bool) { return access, true },
 		OptedIn:  func() bool { return true },

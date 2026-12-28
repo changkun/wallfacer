@@ -64,22 +64,18 @@ type Access struct {
 	// URL is the coordinator WebSocket endpoint (wss://<host>/api/coordination/ws).
 	URL   string
 	Token string
-	// Login names what the token stands for: who, and at which server. It stays
-	// when a token is renewed, and while there is none for a moment. A connection
-	// ends once the login is another one. It is empty when there is none.
-	Login string
 }
 
 // Config wires the connector to the host instance. The function fields are
 // re-evaluated on each connect and while a connection is held, so a token
-// refresh, another login or an opt-in toggle is picked up without restarting
+// refresh, a new sign-in or an opt-in toggle is picked up without restarting
 // Run. A change of the workspaces is sent at once by Announce.
 type Config struct {
-	// Access returns where to connect now. It is false when there is no token.
+	// Access returns where to connect now. It is false when there is no token. One
+	// that is renewed ends no connection.
 	Access func() (Access, bool)
-	// Forget is called when the login is another one or none, and when the
-	// instance opts out: what has arrived until then was for the login before.
-	// Optional.
+	// Forget is called when the instance opts out, for what has arrived until
+	// then. Without a token for a moment it stays. Optional.
 	Forget func()
 	// OptedIn reports the coordination opt-in (the data-boundary gate).
 	OptedIn func() bool
@@ -115,7 +111,6 @@ type Connector struct {
 	mu      sync.Mutex
 	conn    *websocket.Conn
 	connCtx context.Context
-	login   string // that conn was made with
 	writeMu sync.Mutex
 	// manifestMu is held from building a manifest until it is sent, so an older
 	// one never follows a newer one.
@@ -167,16 +162,19 @@ func (c *Connector) access() (Access, bool) {
 // exponential backoff on every drop.
 func (c *Connector) Run(ctx context.Context) {
 	schedule := retry.Policy{Base: c.cfg.BaseBackoff, Max: c.cfg.MaxBackoff, Jitter: -1}
-	failures, last := 0, ""
+	failures, optedIn, last := 0, false, ""
 	for {
 		if ctx.Err() != nil {
 			return
 		}
-		access, ok := c.access()
-		if access.Login != last {
+		was := optedIn
+		if optedIn = c.cfg.OptedIn(); was && !optedIn {
 			c.cfg.Forget()
-			// What was refused before says nothing about this login.
-			failures, last = 0, access.Login
+		}
+		access, ok := c.access()
+		if access.Token != last {
+			// What was refused before says nothing about this one.
+			failures, last = 0, access.Token
 			c.authRejected.Store(false)
 		}
 		if !ok {
@@ -194,16 +192,16 @@ func (c *Connector) Run(ctx context.Context) {
 		} else {
 			failures++ // dial keeps failing; back off
 		}
-		if c.rest(ctx, c.jitter(schedule.Delay(failures)), access.Login) != nil {
+		if c.rest(ctx, c.jitter(schedule.Delay(failures)), access.Token) != nil {
 			return
 		}
 	}
 }
 
 // rest waits before the next dial, but no longer than until there is another
-// login: a person who has just signed in again looks at whether it helped. It
+// token: a person who has just signed in again looks at whether it helped. It
 // fails when ctx ends.
-func (c *Connector) rest(ctx context.Context, d time.Duration, login string) error {
+func (c *Connector) rest(ctx context.Context, d time.Duration, token string) error {
 	for end := time.Now().Add(d); ; {
 		left := time.Until(end)
 		if left <= 0 {
@@ -212,7 +210,7 @@ func (c *Connector) rest(ctx context.Context, d time.Duration, login string) err
 		if err := wait.Sleep(ctx, min(left, enabledRecheck)); err != nil {
 			return err
 		}
-		if access, _ := c.access(); access.Login != login {
+		if access, _ := c.access(); access.Token != token {
 			return nil
 		}
 	}
@@ -251,14 +249,14 @@ func (c *Connector) connectOnce(ctx context.Context, access Access) bool {
 	connCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	if err := c.register(connCtx, conn, access.Login); err != nil {
+	if err := c.register(connCtx, conn); err != nil {
 		c.cfg.Logger.Debug("coordinator client: manifest send failed", "err", err)
 		return true
 	}
 	defer c.clearConn()
 
 	go c.pinger(connCtx, cancel, conn)
-	go c.watchGate(connCtx, cancel, access.Login)
+	go c.watchGate(connCtx, cancel)
 
 	for {
 		typ, data, err := conn.Read(connCtx)
@@ -276,13 +274,13 @@ func (c *Connector) connectOnce(ctx context.Context, access Access) bool {
 
 // register sends the manifest, which must be the first frame on conn, and then
 // opens conn to Send and Announce.
-func (c *Connector) register(ctx context.Context, conn *websocket.Conn, login string) error {
+func (c *Connector) register(ctx context.Context, conn *websocket.Conn) error {
 	c.manifestMu.Lock()
 	defer c.manifestMu.Unlock()
 	if err := c.write(ctx, conn, c.cfg.Manifest()); err != nil {
 		return err
 	}
-	c.setConn(ctx, conn, login)
+	c.setConn(ctx, conn)
 	if c.cfg.OnConnect != nil {
 		c.cfg.OnConnect()
 	}
@@ -304,15 +302,15 @@ func (c *Connector) Announce() {
 	}
 }
 
-func (c *Connector) setConn(ctx context.Context, conn *websocket.Conn, login string) {
+func (c *Connector) setConn(ctx context.Context, conn *websocket.Conn) {
 	c.mu.Lock()
-	c.conn, c.connCtx, c.login = conn, ctx, login
+	c.conn, c.connCtx = conn, ctx
 	c.mu.Unlock()
 }
 
 func (c *Connector) clearConn() {
 	c.mu.Lock()
-	c.conn, c.connCtx, c.login = nil, nil, ""
+	c.conn, c.connCtx = nil, nil
 	c.mu.Unlock()
 }
 
@@ -335,18 +333,11 @@ func (c *Connector) AuthRejected() bool {
 // Send writes a frame to the live coordinator connection. It is safe for
 // concurrent use (browser-facing handlers call it). Returns ErrNotConnected
 // when no connection is held; the caller treats that as transient.
-func (c *Connector) Send(v any) error { return c.send("", v) }
-
-// SendAs is Send for a frame that only the server of a login may see. Without a
-// connection of that login, there is none.
-func (c *Connector) SendAs(login string, v any) error { return c.send(login, v) }
-
-// send writes a frame to the connection of a login, or of any when it is empty.
-func (c *Connector) send(login string, v any) error {
+func (c *Connector) Send(v any) error {
 	c.mu.Lock()
-	conn, connCtx, of := c.conn, c.connCtx, c.login
+	conn, connCtx := c.conn, c.connCtx
 	c.mu.Unlock()
-	if conn == nil || login != "" && login != of {
+	if conn == nil {
 		return ErrNotConnected
 	}
 	return c.write(connCtx, conn, v)
@@ -380,10 +371,9 @@ func (c *Connector) pinger(ctx context.Context, cancel context.CancelFunc, conn 
 	}
 }
 
-// watchGate cancels the connection when the gate closes (sign-out or opt-out) or
-// the login is another one, giving a clean, prompt teardown rather than waiting
-// for a drop.
-func (c *Connector) watchGate(ctx context.Context, cancel context.CancelFunc, login string) {
+// watchGate cancels the connection when the gate closes (sign-out or opt-out),
+// giving a clean, prompt teardown rather than waiting for a drop.
+func (c *Connector) watchGate(ctx context.Context, cancel context.CancelFunc) {
 	t := time.NewTicker(enabledRecheck)
 	defer t.Stop()
 	for {
@@ -391,7 +381,7 @@ func (c *Connector) watchGate(ctx context.Context, cancel context.CancelFunc, lo
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			if access, ok := c.access(); !ok || access.Login != login {
+			if _, ok := c.access(); !ok {
 				cancel()
 				return
 			}

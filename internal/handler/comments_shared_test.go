@@ -97,7 +97,7 @@ func (s *commentServer) connects(id string) func(*Handler) {
 	return func(h *Handler) {
 		relay := joinsAs(h, id).Comments
 		conn := client.NewConnector(client.Config{
-			Access:    func() (client.Access, bool) { return client.Access{URL: s.url, Token: id, Login: id}, true },
+			Access:    func() (client.Access, bool) { return client.Access{URL: s.url, Token: id}, true },
 			OptedIn:   func() bool { return true },
 			OnInbound: relay.HandleInbound,
 			Manifest: func() coordinator.Manifest {

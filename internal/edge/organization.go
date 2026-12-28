@@ -77,7 +77,7 @@ func (l *links) join(kept joining.Kept, m joining.Membership) *organization {
 	}
 	one := l.connect(m.ID, func(ws workspace.Workspace) bool { return ws.Organization == m.Key() }, func() (client.Access, bool) {
 		value := token.value()
-		return client.Access{URL: coordinator.Address(string(m.Server)), Token: value, Login: m.ID}, value != ""
+		return client.Access{URL: coordinator.Address(string(m.Server)), Token: value}, value != ""
 	})
 	one.Membership = m
 	one.team.ID, one.team.Name, one.team.Member = m.Key(), m.Organization, m.PersonID
@@ -102,7 +102,7 @@ func (l *links) comments() *organization {
 	}
 	return l.connect(instance, func(ws workspace.Workspace) bool { return ws.Organization == "" }, func() (client.Access, bool) {
 		token, ok := l.latere()
-		return client.Access{URL: l.configured, Token: token, Login: "latere.ai"}, ok
+		return client.Access{URL: l.configured, Token: token}, ok
 	})
 }
 

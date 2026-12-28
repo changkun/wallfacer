@@ -60,7 +60,7 @@ func runConnector(t *testing.T, cfg Config) {
 
 // signedInAt is the access of an instance that is signed in at one server.
 func signedInAt(url string) func() (Access, bool) {
-	return func() (Access, bool) { return Access{URL: url, Token: "tok", Login: "u_1"}, true }
+	return func() (Access, bool) { return Access{URL: url, Token: "tok"}, true }
 }
 
 func TestConnectorRegistersWhenEnabled(t *testing.T) {
@@ -106,29 +106,20 @@ func TestConnectorAnnouncesTheWorkspacesOfNow(t *testing.T) {
 	})
 }
 
-// What is for the server of one login does not go to that of another.
-func TestConnectorSendsAsALogin(t *testing.T) {
+// Who is told of a connection can send over it at once.
+func TestConnectorTakesFramesWhenItBegins(t *testing.T) {
 	url, _ := acceptHarness(t, "u_1", "org_1")
-	begun := make(chan bool, 1)
+	sent := make(chan error, 1)
 	var c *Connector
 	c = NewConnector(Config{
 		Access:    signedInAt(url),
 		OptedIn:   func() bool { return true },
 		Manifest:  manifestFor("inst_client"),
-		OnConnect: func() { begun <- c.Connected() },
+		OnConnect: func() { sent <- c.Send(c.cfg.Manifest()) },
 	})
-	if err := c.SendAs("u_1", c.cfg.Manifest()); !errors.Is(err, ErrNotConnected) {
-		t.Errorf("without a connection: %v", err)
-	}
 	go c.Run(t.Context())
-	if !<-begun {
-		t.Error("a connection that has begun takes no frames")
-	}
-	if err := c.SendAs("u_1", c.cfg.Manifest()); err != nil {
-		t.Errorf("to its own server: %v", err)
-	}
-	if err := c.SendAs("u_2", c.cfg.Manifest()); !errors.Is(err, ErrNotConnected) {
-		t.Errorf("to that of another login: %v", err)
+	if err := <-sent; err != nil {
+		t.Errorf("a connection that has begun takes no frames: %v", err)
 	}
 }
 
@@ -249,22 +240,23 @@ func TestJitterFullRange(t *testing.T) {
 	}
 }
 
-// Whoever signs in at another server, or as somebody else, is connected as that
-// without a restart, and also when the connection before was refused. A token
-// that is renewed ends nothing.
-func TestConnectorFollowsTheLogin(t *testing.T) {
-	first, atFirst := acceptHarness(t, "u_1", "org_1")
-	second, atSecond := acceptHarness(t, "u_2", "org_2")
+// Whoever signs in again is connected without a restart, and also when the token before was
+// refused. One that is renewed ends nothing, and what has arrived is forgotten only when the
+// person does not want it any more.
+func TestConnectorFollowsTheToken(t *testing.T) {
+	url, reg := acceptHarness(t, "u_1", "org_1")
 	refusing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUnauthorized) }))
 	t.Cleanup(refusing.Close)
 
 	var access atomic.Value
+	var optedIn atomic.Bool
 	var asked, forgotten atomic.Int32
-	access.Store(Access{URL: "ws" + strings.TrimPrefix(refusing.URL, "http"), Token: "old", Login: "refused"})
+	optedIn.Store(true)
+	access.Store(Access{URL: "ws" + strings.TrimPrefix(refusing.URL, "http"), Token: "old"})
 	c := NewConnector(Config{
-		Access:      func() (Access, bool) { asked.Add(1); return access.Load().(Access), true },
+		Access:      func() (Access, bool) { asked.Add(1); a := access.Load().(Access); return a, a.Token != "" },
 		Forget:      func() { forgotten.Add(1) },
-		OptedIn:     func() bool { return true },
+		OptedIn:     optedIn.Load,
 		Manifest:    manifestFor("inst_client"),
 		BaseBackoff: time.Hour,
 		MaxBackoff:  time.Hour,
@@ -274,27 +266,26 @@ func TestConnectorFollowsTheLogin(t *testing.T) {
 	waittest.For(t, 5*time.Second, c.AuthRejected)
 
 	// A server that is away has refused nobody.
-	access.Store(Access{URL: "ws://127.0.0.1:1", Token: "tok", Login: "away"})
+	access.Store(Access{URL: "ws://127.0.0.1:1", Token: "away"})
 	waittest.For(t, 5*time.Second, func() bool { return !c.AuthRejected() })
 
-	access.Store(Access{URL: first, Token: "tok", Login: "first"})
-	waittest.For(t, 5*time.Second, func() bool { return connected(atFirst) == 1 })
-	held, forgot := atFirst.InstancesForRemote(testRemote)[0], forgotten.Load()
-	access.Store(Access{URL: first, Token: "renewed", Login: "first"})
+	access.Store(Access{URL: url, Token: "tok"})
+	waittest.For(t, 5*time.Second, func() bool { return connected(reg) == 1 })
+	held := reg.InstancesForRemote(testRemote)[0]
+	access.Store(Access{URL: url, Token: "renewed"})
 	before := asked.Load()
 	waittest.For(t, 5*time.Second, func() bool { return asked.Load() > before+1 })
-	if now := atFirst.InstancesForRemote(testRemote); len(now) != 1 || now[0].Conn != held.Conn {
+	if now := reg.InstancesForRemote(testRemote); len(now) != 1 || now[0].Conn != held.Conn {
 		t.Error("the connection ended with the token that was renewed")
 	}
-	if forgotten.Load() != forgot {
-		t.Error("what arrived was forgotten with the token that was renewed")
-	}
 
-	access.Store(Access{URL: second, Token: "tok", Login: "second"})
-	waittest.For(t, 5*time.Second, func() bool { return connected(atSecond) == 1 && connected(atFirst) == 0 })
-	if forgotten.Load() != forgot+1 {
-		t.Errorf("what arrived before was forgotten %d times, want once", forgotten.Load()-forgot)
+	access.Store(Access{URL: url})
+	waittest.For(t, 5*time.Second, func() bool { return connected(reg) == 0 })
+	if forgotten.Load() != 0 {
+		t.Error("what arrived was forgotten without a token")
 	}
+	optedIn.Store(false)
+	waittest.For(t, 5*time.Second, func() bool { return forgotten.Load() == 1 })
 }
 
 // The comments on a repository come as one frame, which can be far more than a frame is by

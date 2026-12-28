@@ -105,7 +105,7 @@ func (r *CommentRelay) apply(ev speccomment.Event) {
 	}
 }
 
-// Forget drops the threads and their authors. They were for the login that they came with.
+// Forget drops the threads and their authors, when the person does not share them any more.
 func (r *CommentRelay) Forget() {
 	r.mu.Lock()
 	clear(r.threads)
