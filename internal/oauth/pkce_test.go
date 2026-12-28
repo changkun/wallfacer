@@ -5,7 +5,6 @@ package oauth
 
 import (
 	"encoding/hex"
-	"errors"
 	"testing"
 )
 
@@ -62,10 +61,4 @@ func TestGenerateState(t *testing.T) {
 	if s == s2 {
 		t.Error("two calls returned the same state")
 	}
-}
-
-type failReader struct{}
-
-func (failReader) Read([]byte) (int, error) {
-	return 0, errors.New("rand failure")
 }
