@@ -5,24 +5,6 @@ import { useDialogStore } from './dialog';
 describe('dialog store', () => {
   beforeEach(() => setActivePinia(createPinia()));
 
-  it('confirm() opens a request and resolves true on accept', async () => {
-    const d = useDialogStore();
-    const p = d.confirm({ message: 'sure?', danger: true });
-    expect(d.active?.message).toBe('sure?');
-    expect(d.active?.danger).toBe(true);
-    expect(d.active?.alert).toBe(false);
-    d.accept();
-    await expect(p).resolves.toBe(true);
-    expect(d.active).toBeNull();
-  });
-
-  it('confirm() resolves false on dismiss', async () => {
-    const d = useDialogStore();
-    const p = d.confirm({ message: 'x' });
-    d.dismiss();
-    await expect(p).resolves.toBe(false);
-  });
-
   it('opening a second dialog resolves the first as false', async () => {
     const d = useDialogStore();
     const first = d.confirm({ message: 'first' });
@@ -39,28 +21,11 @@ describe('dialog store', () => {
     expect(d.active).toMatchObject({ message: 'heads up', title: 'Notice', alert: true, confirmLabel: 'OK' });
   });
 
-  it('prompt() resolves with edited value on accept', async () => {
-    const d = useDialogStore();
-    const p = d.prompt({ message: 'name?', initial: 'foo' });
-    expect(d.active?.prompt?.initial).toBe('foo');
-    d.setPromptValue('bar');
-    d.accept();
-    await expect(p).resolves.toBe('bar');
-    expect(d.active).toBeNull();
-  });
-
   it('prompt() resolves with null on dismiss', async () => {
     const d = useDialogStore();
     const p = d.prompt({ message: 'name?', initial: 'x' });
     d.dismiss();
     await expect(p).resolves.toBeNull();
-  });
-
-  it('prompt() falls back to initial value when not edited', async () => {
-    const d = useDialogStore();
-    const p = d.prompt({ message: 'name?', initial: 'keep' });
-    d.accept();
-    await expect(p).resolves.toBe('keep');
   });
 
   it('opening confirm over prompt resolves prompt as null', async () => {

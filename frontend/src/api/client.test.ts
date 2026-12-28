@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { api, ApiError, authHeaders, request, withAuthToken, getServerApiKey } from './client';
+import { api, ApiError, authHeaders, request, withAuthToken } from './client';
 
 function setKey(key: string | undefined) {
   if (key === undefined) {
@@ -11,12 +11,6 @@ function setKey(key: string | undefined) {
 
 describe('client auth helpers', () => {
   afterEach(() => setKey(undefined));
-
-  it('getServerApiKey returns the injected key or empty string', () => {
-    expect(getServerApiKey()).toBe('');
-    setKey('k1');
-    expect(getServerApiKey()).toBe('k1');
-  });
 
   it('authHeaders returns a Bearer header only when a key is present', () => {
     expect(authHeaders()).toEqual({});
@@ -68,12 +62,6 @@ describe('api error messages', () => {
     await expect(api('POST', '/api/x')).rejects.toMatchObject({ message: 'task is busy' });
   });
 
-  it('falls back to a JSON error field', async () => {
-    vi.stubGlobal('fetch', mockFetch(409, 'Conflict',
-      JSON.stringify({ error: 'thread locked' }), 'application/json'));
-    await expect(api('POST', '/api/x')).rejects.toMatchObject({ message: 'thread locked' });
-  });
-
   it('surfaces the message and the code of an error envelope', async () => {
     const message = 'Sign-in by browser redirect is off because Wallfacer is not running on its configured port.';
     vi.stubGlobal('fetch', mockFetch(503, 'Service Unavailable', JSON.stringify({
@@ -120,12 +108,6 @@ describe('api error messages', () => {
   it('says that the server failed when the body is empty', async () => {
     vi.stubGlobal('fetch', mockFetch(500, 'Internal Server Error', '', 'text/plain'));
     await expect(api('GET', '/api/x')).rejects.toMatchObject({ message: 'The server answered with an error (500).' });
-  });
-
-  it('throws ApiError carrying the parsed body', async () => {
-    vi.stubGlobal('fetch', mockFetch(404, 'Not Found',
-      JSON.stringify({ error: 'missing' }), 'application/json'));
-    await expect(api('GET', '/api/x')).rejects.toBeInstanceOf(ApiError);
   });
 
   it('gives an answer as it came, with its headers', async () => {

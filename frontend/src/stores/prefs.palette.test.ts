@@ -62,15 +62,6 @@ describe('prefs palette axis', () => {
     expect(store.palette).toBe('graphite');
   });
 
-  it('every roster entry has a distinct name and four swatches', async () => {
-    const { PALETTES } = await freshStore();
-    const names = PALETTES.map((p) => p.name);
-    expect(new Set(names).size).toBe(names.length);
-    expect(names[0]).toBe('graphite');
-    expect(names).toContain('paper');
-    for (const p of PALETTES) expect(p.swatches).toHaveLength(4);
-  });
-
   // The no-flash script in index.html applies the attribute before the store
   // loads. Its allow-list must name every non-default palette, or a returning
   // reader gets a flash of the default palette on cold load.

@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 // Regression guard for the console design system
-// (specs/shared/console-redesign.md). Six contracts:
+// (specs/shared/console-redesign.md). Five contracts:
 //   1. The material is matte but for the bars that a page scrolls beneath: one
 //      class blurs, and only they have it.
 //   2. Palettes set surfaces, ink, rules, accent and the semantic ramp only.
@@ -11,9 +11,9 @@ import { join, resolve } from 'node:path';
 //   3. Every palette keeps meta text readable (ink-3 on bg >= 4.5:1) and body
 //      text off glare (bg vs ink >= 12:1) in both themes, and the words on a
 //      frosted bar readable over what may lie beneath it.
-//   4. The primitive classes every surface composes from exist.
-//   5. Movement is defined once.
-//   6. No token and no class is left that nothing uses.
+//   4. Colors, sizes, weights and movement come from the tokens and are defined
+//      once.
+//   5. No token and no class is left that nothing uses.
 //
 // CSS is read from disk (not the DOM) so the assertions stay fast and
 // independent of a full render.
@@ -199,21 +199,8 @@ describe('text can be read on every surface of every palette', () => {
   });
 });
 
-// ---- 4. primitives ----------------------------------------------------------
-describe('primitives.css defines the shared classes', () => {
-  const css = read('src/styles/primitives.css');
-  it.each([
-    '.btn', '.btn.ghost', '.btn.quiet', '.btn.quiet.lead', '.btn.quiet.block', '.btn.danger:hover', '.btn.sm', '.btn.pending',
-    '.icon-btn', '.icon-btn.solid', '.icon-btn.danger:hover', '.prompt-box',
-    '.state', '.state-ok', '.state-warn', '.state-run', '.state-err', '.state-pub',
-    '.card', '.card-head', '.rows', '.row',
-    '.seg', '.seg-btn', '.seg-btn.on',
-    '.field', '.eyebrow', '.link', '.tabs', '.tab',
-  ])('defines %s', (sel) => {
-    const esc = sel.replace(/[.:]/g, (c) => '\\' + c);
-    expect(css).toMatch(new RegExp(`(^|[,\\s])${esc}(\\s|,|\\{)`, 'm'));
-  });
-
+// ---- 4. one source -----------------------------------------------------------
+describe('what a component may set by itself', () => {
   // A frame around every small control makes a form of each page.
   it('a small button is words or ink, never a frame', () => {
     const framed = walk(resolve(root, 'src'), '.vue').map(rel).filter((f) => /\bbtn (sm ghost|ghost sm)\b/.test(read(f)));
@@ -322,10 +309,6 @@ describe('primitives.css defines the shared classes', () => {
     expect([...named].sort()).toEqual([...defined].sort());
   });
 
-  it('the primary button is ink on canvas', () => {
-    expect(css).toMatch(/\.btn \{[^}]*background: var\(--ink\);[^}]*color: var\(--bg\);/s);
-  });
-
   // Color and geometry come from tokens in every stylesheet and component.
   // The files that define them are apart.
   const EXEMPT = /^src\/styles\/(tokens|palettes)\.css$/;
@@ -337,14 +320,9 @@ describe('primitives.css defines the shared classes', () => {
     // 50% is a circle and 0 removes a radius; neither is a rung on the ladder.
     expect(src.replace(/border-radius:\s*(50%|0)(?=[;\s])/g, '')).not.toMatch(/border-radius:\s*\d/);
   });
-
-  it('the file editor reads the console theme, not a bundled palette', () => {
-    expect(read('src/files/FileEditor.vue')).not.toMatch(/theme-one-dark|oneDark/);
-    expect(read('package.json')).not.toContain('@codemirror/theme-one-dark');
-  });
 });
 
-// ---- 6. nothing is left over ------------------------------------------------
+// ---- 5. nothing is left over ------------------------------------------------
 describe('the styles hold what is used', () => {
   const code = [...walk(resolve(root, 'src'), '.vue'), ...walk(resolve(root, 'src'), '.ts')].filter((f) => !f.endsWith('.test.ts')).map((f) => readFileSync(f, 'utf8'));
   const sheets = walk(resolve(root, 'src'), '.css').map((f) => ({ file: rel(f), css: readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '') }));

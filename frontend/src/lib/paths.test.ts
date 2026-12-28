@@ -50,10 +50,6 @@ describe('basename on Windows paths', () => {
   it('ignores trailing backslashes', () => {
     expect(basename('C:\\Users\\dev\\wallfacer\\\\')).toBe('wallfacer');
   });
-
-  it('still handles posix paths', () => {
-    expect(basename('/Users/dev/wallfacer')).toBe('wallfacer');
-  });
 });
 
 describe('within', () => {

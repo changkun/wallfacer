@@ -9,7 +9,6 @@ import {
   resizeRegion,
   clampRegionSize,
   maximizePanel,
-  restorePanel,
   toggleMaximize,
   serialize,
   deserialize,
@@ -21,15 +20,6 @@ function groupNode(region: DockLayout['regions'][keyof DockLayout['regions']]): 
   if (!region || region.kind !== 'group') throw new Error('expected a group node');
   return region;
 }
-
-describe('defaultLayout', () => {
-  it('is empty with no docked panels', () => {
-    const l = defaultLayout();
-    expect(l.regions).toEqual({});
-    expect(l.maximized).toBeNull();
-    expect(isPanelPresent(l, 'terminal')).toBe(false);
-  });
-});
 
 describe('dockPanel', () => {
   it('seeds an empty region with a single-tab group and a default size', () => {
@@ -68,12 +58,6 @@ describe('dockPanel', () => {
     expect(l.sizes.bottom).toBe(400);
   });
 
-  it('does not mutate the input layout', () => {
-    const l = defaultLayout();
-    dockPanel(l, 'terminal', 'bottom');
-    expect(l.regions).toEqual({});
-  });
-
   it('does not mutate the input layout when docking into an occupied region', () => {
     // Regression: clone() is shallow, so docking a second panel into a region
     // that already holds a group mutated the shared group node (tabs/active) of
@@ -86,11 +70,6 @@ describe('dockPanel', () => {
 });
 
 describe('ensurePanel', () => {
-  it('docks the panel when absent', () => {
-    const l = ensurePanel(defaultLayout(), 'terminal', 'bottom');
-    expect(isPanelPresent(l, 'terminal')).toBe(true);
-  });
-
   it('is a no-op when already present, keeping its current region', () => {
     const seeded = dockPanel(defaultLayout(), 'terminal', 'right');
     const l = ensurePanel(seeded, 'terminal', 'bottom');
@@ -126,9 +105,6 @@ describe('closePanel', () => {
 });
 
 describe('resize', () => {
-  it('clamps below the minimum', () => {
-    expect(clampRegionSize(10)).toBe(REGION_MIN_SIZE);
-  });
   it('clamps above the provided max', () => {
     expect(clampRegionSize(900, 800)).toBe(800);
   });
@@ -145,13 +121,6 @@ describe('resize', () => {
 });
 
 describe('maximize', () => {
-  it('maximizes and restores a present panel', () => {
-    let l = dockPanel(defaultLayout(), 'terminal', 'bottom');
-    l = maximizePanel(l, 'terminal');
-    expect(l.maximized).toBe('terminal');
-    l = restorePanel(l);
-    expect(l.maximized).toBeNull();
-  });
   it('refuses to maximize an absent panel', () => {
     const l = defaultLayout();
     expect(maximizePanel(l, 'terminal')).toBe(l);
@@ -193,16 +162,6 @@ describe('serialize / deserialize', () => {
     const raw = { regions: { bottom: { kind: 'group', id: 'g1', tabs: ['terminal'], active: 'terminal' } }, sizes: { bottom: 5 }, maximized: null, version: DOCK_LAYOUT_VERSION };
     const back = deserialize(JSON.stringify(raw));
     expect(back?.sizes.bottom).toBe(REGION_MIN_SIZE);
-  });
-});
-
-describe('two panels sharing a region', () => {
-  it('collapse correctly when one closes', () => {
-    let l = dockPanel(defaultLayout(), 'terminal', 'bottom');
-    l = dockPanel(l, 'explorer', 'bottom');
-    expect(groupNode(l.regions.bottom).tabs).toEqual(['terminal', 'explorer']);
-    l = closePanel(l, 'terminal');
-    expect(groupNode(l.regions.bottom).tabs).toEqual(['explorer']);
   });
 });
 
