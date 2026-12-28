@@ -9,12 +9,15 @@ import { inWorkspace } from '../stores/openWorkspace';
 
 export type FileContent =
   | { kind: 'text'; text: string; version: string }
-  /** Something that is no text, such as a program or a picture. */
-  | { kind: 'binary'; size: number };
+  /** Something that is no text, such as a program, and what it shows if it is a picture. */
+  | { kind: 'binary'; size: number; picture: Blob | null };
 
 export async function readFile(folder: string, path: string): Promise<FileContent> {
   const res = await request('GET', inWorkspace(`/explorer/file?${new URLSearchParams({ workspace: folder, path })}`));
-  if (res.headers.get('X-File-Binary')) return { kind: 'binary', size: Number(res.headers.get('X-File-Size')) };
+  if (res.headers.get('X-File-Binary')) {
+    const picture = res.headers.get('Content-Type')?.startsWith('image/') ? await res.blob() : null;
+    return { kind: 'binary', size: Number(res.headers.get('X-File-Size')), picture };
+  }
   const content = await res.arrayBuffer();
   try {
     // Strict, because a save would destroy what cannot be read. The mark that
@@ -22,7 +25,7 @@ export async function readFile(folder: string, path: string): Promise<FileConten
     const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(content);
     return { kind: 'text', text, version: res.headers.get('ETag') ?? '' };
   } catch {
-    return { kind: 'binary', size: content.byteLength };
+    return { kind: 'binary', size: content.byteLength, picture: null };
   }
 }
 

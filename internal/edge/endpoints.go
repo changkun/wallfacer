@@ -51,7 +51,7 @@ func (e *Edge) guarded(p endpoint) http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// The policy of the console allows the scripts of this server. A file
-		// of the workspace is an answer of it too, and is text.
+		// of the workspace is an answer of it too, and is a text or a picture.
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		next.ServeHTTP(w, r)
 	})

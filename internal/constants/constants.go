@@ -175,6 +175,10 @@ const (
 // ExplorerMaxFileSize is the maximum file size the explorer will read (2 MiB).
 const ExplorerMaxFileSize int64 = 2 * 1024 * 1024
 
+// ExplorerMaxPictureSize is the maximum size of a picture that the explorer shows. A
+// screenshot of a large display has several MiB.
+const ExplorerMaxPictureSize int64 = 20 << 20
+
 // DefaultMaxTurnOutputBytes is the default per-turn stdout/stderr output size
 // budget. Outputs exceeding this limit are truncated server-side.
 const DefaultMaxTurnOutputBytes = 8 * 1024 * 1024 // 8 MB

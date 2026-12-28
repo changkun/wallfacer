@@ -43,6 +43,13 @@ const attach = async (page) => {
   await button(page, 'Remove export.log').waitFor();
 };
 
+/** Every file that is read is a picture: a sign that the browser has drawn before. */
+const asPicture = async (page) => {
+  await page.setContent('<body style="margin:0;display:grid;place-items:center;width:390px;height:300px;background:#dfe7f2;font:600 90px sans-serif">tally</body>');
+  const body = await page.screenshot({ clip: { x: 0, y: 0, width: 390, height: 300 } });
+  await page.route('**/explorer/file?*', (route) => route.fulfill({ body, headers: { 'Content-Type': 'image/png', 'X-File-Binary': 'true' } }));
+};
+
 // On a phone the list of the chats is behind a button.
 // In a narrow window it is over the columns.
 const openProjects = (page) => page.locator('.project-menu:visible').click();
@@ -366,6 +373,7 @@ export const SCENES = {
   'board-line': { at: '/board', before: standsStill, open: steps(lands, press('main')), wide: true },
   'board-letters': { at: '/board', before: talking, open: hasAsked },
   files: { at: '/files' },
+  'files-picture': { at: '/files?file=web/logo.png', before: asPicture },
   'files-found': { at: '/files', open: (page) => page.getByRole('textbox', { name: 'Find a file' }).fill('back') },
   'file-open': { at: '/files', open: openFile },
   'file-comments': { at: '/files', before: withComments, open: steps(openBackup, press('Show 1 comment on line 24')) },

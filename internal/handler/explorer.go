@@ -217,9 +217,19 @@ type binaryFile struct {
 	Size   int64 `json:"size"`
 }
 
+// pictureType returns the content type of a file that a browser shows as a picture, and ""
+// for any other. The text of an SVG is one that a person can change.
+func pictureType(name string) string {
+	ctype, _ := artifactContentType(name)
+	if !strings.HasPrefix(ctype, "image/") || ctype == "image/svg+xml" {
+		return ""
+	}
+	return ctype
+}
+
 // ExplorerReadFile returns the text of a file as it is, with its version in the
 // ETag. For a file that is no text the answer has the header X-File-Binary and
-// a [binaryFile].
+// the picture that it is, or else a [binaryFile].
 func (b *Board) ExplorerReadFile(w http.ResponseWriter, r *http.Request) {
 	path, info, refused := b.findFile(r)
 	if refused != nil {
@@ -227,8 +237,12 @@ func (b *Board) ExplorerReadFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("X-File-Size", strconv.FormatInt(info.Size(), 10))
-	if info.Size() > constants.ExplorerMaxFileSize {
-		failWith(w, r, failFileTooLarge, nil, map[string]any{"size": info.Size(), "max": constants.ExplorerMaxFileSize})
+	picture, limit := pictureType(info.Name()), constants.ExplorerMaxFileSize
+	if picture != "" {
+		limit = constants.ExplorerMaxPictureSize
+	}
+	if info.Size() > limit {
+		failWith(w, r, failFileTooLarge, nil, map[string]any{"size": info.Size(), "max": limit})
 		return
 	}
 	data, err := wholefile.Read(path.real)
@@ -238,6 +252,11 @@ func (b *Board) ExplorerReadFile(w http.ResponseWriter, r *http.Request) {
 	}
 	if bytes.IndexByte(data, 0) >= 0 {
 		w.Header().Set("X-File-Binary", "true")
+		if picture != "" {
+			w.Header().Set("Content-Type", picture)
+			_, _ = w.Write(data) // it fails when the client has gone
+			return
+		}
 		httpjson.Write(w, http.StatusOK, binaryFile{Binary: true, Size: info.Size()})
 		return
 	}

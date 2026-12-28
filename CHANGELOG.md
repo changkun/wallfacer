@@ -70,7 +70,7 @@ committed: the commit log already holds that.
   the open files beside them, and the comments on code. They stood beside the board until now,
   behind a small button. A place such as `main.go:12` in an answer, a file in the changes of a
   commit, and a file that a spec is behind open there, the address names the file, and the
-  search finds files too.
+  search finds files too. A picture is shown as one.
 
 - **Artifacts is a part of Files.** Web pages that agents have made stand above the list, and
   **New page** begins a request for one in the chat. A page is shown as a browser shows it, and

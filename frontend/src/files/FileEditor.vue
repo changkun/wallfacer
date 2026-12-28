@@ -21,6 +21,7 @@ import { useFileTreeStore } from './fileTree';
 import { useCommentsHere } from './commentsHere';
 import { isPage, usePagesStore } from './pages';
 import PageView from './PageView.vue';
+import PictureView from './PictureView.vue';
 
 const props = defineProps<{ path: string }>();
 const tabs = useEditorTabsStore();
@@ -110,6 +111,7 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
         />
       </template>
     </CodeEditor>
+    <PictureView v-else-if="tab.picture" :of="tab.picture" :name="name" />
     <div v-else-if="tab.state === 'binary'" class="file-editor__none">
       <AppIcon name="file" :size="24" />
       <p>This is a binary file of {{ bytes(tab.size) }}. It has no text to show or change here.</p>

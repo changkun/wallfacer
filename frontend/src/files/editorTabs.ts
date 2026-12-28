@@ -23,6 +23,8 @@ export interface FileTab {
   state: 'waiting' | 'loading' | 'text' | 'binary' | 'failed';
   problem: string;
   size: number;
+  /** Of a file that is one. */
+  picture: Blob | null;
   /** What the editor shows, and what of it is on disk under which version. */
   text: string;
   saved: string;
@@ -37,7 +39,7 @@ export interface FileTab {
 
 function newTab(path: string, workspace: string, preview: boolean): FileTab {
   return {
-    path, workspace, preview, state: 'waiting', problem: '', size: 0,
+    path, workspace, preview, state: 'waiting', problem: '', size: 0, picture: null,
     text: '', saved: '', version: '', disk: null, saving: false, failure: '', savedAt: 0,
   };
 }
@@ -112,7 +114,7 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
       const now = await readFile(tab.workspace, tab.path);
       if (late()) return;
       if (now.kind === 'binary') {
-        if (first || !edited(tab)) Object.assign(tab, { state: 'binary', size: now.size });
+        if (first || !edited(tab)) Object.assign(tab, { state: 'binary', size: now.size, picture: now.picture });
       } else if (first || !edited(tab) || now.text === tab.text) {
         Object.assign(tab, { state: 'text', text: now.text, saved: now.text, version: now.version, disk: null });
       } else {

@@ -216,6 +216,23 @@ describe('the pages of the workspace', () => {
     expect(frame()).toBeNull();
   });
 
+  it('can be anywhere in the workspace, and say when they cannot be shown', async () => {
+    let shown: Blob | undefined;
+    const drop = vi.fn();
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => { shown = blob as Blob; return 'blob:logo'; });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(drop);
+    const picture = () => new Response(new Uint8Array([137, 80, 78, 71, 0]), { headers: { 'Content-Type': 'image/png', 'X-File-Binary': 'true', 'X-File-Size': '5' } });
+    await open('/files?file=src/logo.png', { 'GET /explorer/file': picture });
+    const image = document.querySelector<HTMLImageElement>('figure img')!;
+    expect([image.alt, image.src, shown?.size]).toEqual(['logo.png', 'blob:logo', 5]);
+    expect(says()).toContain('5 B');
+    image.dispatchEvent(new Event('error'));
+    await settle();
+    expect(says()).toContain('This picture cannot be shown. Its file has 5 B.');
+    await press('Close logo.png');
+    expect(drop).toHaveBeenCalledWith('blob:logo');
+  });
+
   it('stay as they are when their file changes, and offer the new version', async () => {
     await open('/files?file=artifacts/deck.html');
     const before = frame();
