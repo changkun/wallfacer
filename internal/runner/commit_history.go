@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"maps"
 	"os"
-	"os/exec"
 	"slices"
 	"strings"
 	"time"
@@ -20,21 +19,6 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
 	"latere.ai/x/wallfacer/internal/store"
 )
-
-const maxCommitPatchBytes = 2 * 1024 * 1024
-
-// boundedPatch keeps git output memory bounded while draining the entire pipe.
-type boundedPatch struct {
-	data      []byte
-	truncated bool
-}
-
-func (w *boundedPatch) Write(p []byte) (int, error) {
-	n := min(len(p), maxCommitPatchBytes-len(w.data))
-	w.data = append(w.data, p[:n]...)
-	w.truncated = w.truncated || n != len(p)
-	return len(p), nil
-}
 
 func discoverTaskCommits(ctx context.Context, task *store.Task, turn int, saved []store.TaskCommit) ([]store.TaskCommit, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
@@ -87,13 +71,11 @@ func discoverTaskCommits(ctx context.Context, task *store.Task, turn int, saved 
 			if err != nil {
 				return nil, fmt.Errorf("invalid commit date: %w", err)
 			}
-			patch := &boundedPatch{}
-			cmd := exec.CommandContext(ctx, "git", append([]string{"-C", wt}, gitpatch.Args("show", "--format=", "--first-parent", hash, "--")...)...)
-			cmd.Stdout = patch
-			if err := cmd.Run(); err != nil {
+			patch, cut, err := gitpatch.Read(ctx, wt, "show", "--format=", "--first-parent", hash, "--")
+			if err != nil {
 				return nil, fmt.Errorf("read commit patch: %w", err)
 			}
-			commits = append(commits, store.TaskCommit{Repository: repo, Hash: hash, Subject: fields[0], Author: fields[1], AuthoredAt: date, Attempt: task.ExecutionAttempt, Turn: max(turn, 1), Patch: string(patch.data), PatchTruncated: patch.truncated})
+			commits = append(commits, store.TaskCommit{Repository: repo, Hash: hash, Subject: fields[0], Author: fields[1], AuthoredAt: date, Attempt: task.ExecutionAttempt, Turn: max(turn, 1), Patch: patch, PatchTruncated: cut})
 		}
 	}
 	return commits, nil

@@ -258,15 +258,3 @@ func TestTaskCommitsWhileTheWorktreeGoes(t *testing.T) {
 		}
 	}
 }
-
-func TestCommitPatchLimitIsExplicit(t *testing.T) {
-	t.Parallel()
-	w := &boundedPatch{}
-	data := []byte(strings.Repeat("x", maxCommitPatchBytes+20))
-	if n, err := w.Write(data); err != nil || n != len(data) {
-		t.Fatal("git output not fully drained")
-	}
-	if len(w.data) != maxCommitPatchBytes || !w.truncated {
-		t.Fatal("large patch not bounded and marked")
-	}
-}
