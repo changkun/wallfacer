@@ -394,6 +394,43 @@ test('the week has events at any hour, and an open one lies over it until someth
   expect(document.querySelector('[role="dialog"]')).not.toBeNull();
 });
 
+/** Gives what matches a place on the screen, which a page that is not drawn does not have. */
+function lies(places: Record<string, { left: number; top: number; width: number; height: number }>) {
+  const at = (el: Element) => Object.entries(places).find(([selector]) => el.matches(selector))?.[1] ?? { left: 0, top: 0, width: 0, height: 0 };
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function rect(this: HTMLElement) {
+    const { left, top, width, height } = at(this);
+    return { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => '' };
+  });
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function width(this: HTMLElement) { return at(this).width; });
+}
+const panel = () => details().parentElement!.style;
+
+test('an event of the week opens beside the place that was pressed', async () => {
+  lies({
+    '[title="First"]': { left: 100, top: 40, width: 80, height: 18 }, '[title="Second"]': { left: 400, top: 60, width: 80, height: 18 },
+    '.week__open': { left: 0, top: 0, width: 320, height: 200 },
+  });
+  const whole = { start: dateField(today), end: dateField(addDays(today, 1)), all_day: true };
+  await open([anEvent({ title: 'First', ...whole }), anEvent({ uid: 'e2', id: 'e2', title: 'Second', ...whole })], { at: '/schedule?tab=week' });
+  await press('First');
+  expect([panel().left, panel().top]).toEqual(['184px', '40px']);
+  await press('Second');
+  expect([panel().left, panel().top]).toEqual(['484px', '60px']);
+  await press('Second');
+  expect(details()).toBeNull();
+});
+
+test('an event of several days opens beside the day that was pressed', async () => {
+  await open([anEvent({ title: 'Fair', start: '2027-01-05', end: '2027-01-08', all_day: true })], { at: '/schedule?tab=week&day=2027-01-06' });
+  const fair = [...document.querySelectorAll<HTMLElement>('[title="Fair"]')];
+  expect(fair).toHaveLength(3);
+  lies({ '.week__open': { left: 0, top: 0, width: 320, height: 200 } });
+  fair.forEach((el, i) => { el.getBoundingClientRect = () => ({ left: 100 * (i + 1), top: 40, right: 100 * (i + 1) + 80, bottom: 58, width: 80, height: 18, x: 0, y: 0, toJSON: () => '' }); });
+  fair.at(-1)!.click();
+  await settle();
+  expect(panel().left).toBe('384px');
+});
+
 test('the week folds whole days when there are many', async () => {
   const whole = (n: number, day: number) => anEvent({ uid: `w${n}`, title: `Fair ${n}`, start: withOffset(at(day, 0)), end: withOffset(at(day + 1, 0)), all_day: true });
   await open([1, 2, 3, 4, 5].map((n) => whole(n, 0)), { at: '/schedule?tab=week' });

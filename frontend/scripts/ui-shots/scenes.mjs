@@ -457,6 +457,7 @@ export const SCENES = {
   schedule: { at: '/schedule', open: press(/Talk to an accountant/) },
   'schedule-task': { at: '/schedule', open: press(/Look at the release/) },
   'schedule-week': { at: '/schedule?tab=week' },
+  'schedule-week-open': { at: '/schedule?tab=week', open: press(/Talk to an accountant/) },
   'schedule-found': {
     at: '/board', settle: 900,
     open: steps(search, (page) => page.keyboard.type('library'), (page) => page.getByRole('row', { name: /Go meetup/ }).waitFor(), keys('Enter')),

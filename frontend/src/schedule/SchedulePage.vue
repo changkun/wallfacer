@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Everything that has a time: events, the runs of routines and tasks that start
 // later. As a list of the next days, with the open event beside it or else what the
-// person should look at, or as a week, with the open event over it.
+// person should look at, or as a week, with the open event beside its entry.
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { EditableEvent, EventPlan, Task } from '../api/types';
@@ -16,7 +16,6 @@ import RoutineList from '../routines/RoutineList.vue';
 import { useTaskStore } from '../stores/tasks';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
-import { useLayer } from '../ui/layers';
 import LoadState from '../ui/LoadState.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import PageTabs from '../ui/PageTabs.vue';
@@ -78,7 +77,8 @@ const chosen = computed(() => {
 });
 /** One that could not be read has no calendars here, but is connected. */
 const connected = computed(() => schedule.data.value?.problems.length || schedule.data.value?.calendars.some((c) => c.id !== OWN));
-const calendar = computed(() => schedule.data.value?.calendars.find((c) => c.id === chosen.value?.calendar));
+const chosenKey = computed(() => (chosen.value ? eventKey(chosen.value) : ''));
+const details = computed(() => ({ event: chosen.value!, calendar: schedule.data.value?.calendars.find((c) => c.id === chosen.value?.calendar), now: now.value }));
 const show = (query: { event?: string; at?: string }) =>
   router.replace({ query: { ...route.query, event: undefined, at: undefined, ...query, day: inWeek.value ? dateField(week.value) : undefined } });
 
@@ -89,12 +89,6 @@ function open({ event, task }: Entry) {
   else if (task?.kind === 'routine') routine.value = task;
   else if (task) void router.push(taskLink(task.id));
 }
-
-// Over the week, on the half in which the event is not, so that no day moves or shrinks.
-const calendarBox = ref<HTMLElement | null>(null);
-const over = ref<HTMLElement | null>(null);
-const onTheLeft = computed(() => !!chosen.value && instant(chosen.value.start) >= addDays(week.value, span.value / 2));
-useLayer(over, () => inWeek.value && !!chosen.value, { modal: false, anchor: calendarBox, close: () => { void show({}); } });
 
 /** The dialog for a new entry, for one that is changed, or null. */
 const writing = ref<{ at?: number; event?: EditableEvent; plan?: EventPlan } | null>(null);
@@ -126,7 +120,7 @@ function saved(event?: EditableEvent) {
     <PageTabs v-slot="{ tab }" label="Schedule" :tabs="TABS">
       <RoutineList v-if="tab === 'routines'" @open="routine = $event" />
       <div v-else class="schedule" :class="tab">
-        <div ref="calendarBox" class="schedule__list">
+        <div class="schedule__list">
           <div v-if="tab === 'week'" class="schedule__week">
             <button type="button" class="icon-btn sm" :title="few ? 'Earlier days' : 'The week before'" :aria-label="few ? 'Earlier days' : 'The week before'" @click="toWeek(addDays(week, -span))"><AppIcon name="chevron-left" :size="15" /></button>
             <button type="button" class="icon-btn sm" :title="few ? 'Later days' : 'The week after'" :aria-label="few ? 'Later days' : 'The week after'" @click="toWeek(addDays(week, span))"><AppIcon name="chevron-right" :size="15" /></button>
@@ -139,9 +133,11 @@ function saved(event?: EditableEvent) {
               <AppIcon name="alert" :size="13" />
               <span>{{ p.name || 'Connected calendars' }}: {{ CALENDAR_PROBLEM[p.code] }} <RouterLink class="link" :to="CALENDARS">Settings of the calendars</RouterLink></span>
             </p>
-            <WeekView v-if="tab === 'week'" :entries="entries" :from="week" :span="span" :now="now" :chosen="chosen ? eventKey(chosen) : ''" @open="open" @begin="begin" />
+            <WeekView v-if="tab === 'week'" :entries="entries" :from="week" :span="span" :now="now" :chosen="chosenKey" @open="open" @begin="begin" @close="show({})">
+              <EventDetails v-bind="details" @close="show({})" @edit="editing.run" @changed="schedule.reload()" />
+            </WeekView>
             <template v-else>
-              <AgendaView :entries="entries" :from="today" :to="agendaEnd" :now="now" :chosen="chosen ? eventKey(chosen) : ''" @open="open" />
+              <AgendaView :entries="entries" :from="today" :to="agendaEnd" :now="now" :chosen="chosenKey" @open="open" />
               <p v-if="!entries.length && !connected" class="schedule__connect">
                 Your meetings can be here too. <RouterLink class="btn sm" :to="CALENDARS">Connect a calendar</RouterLink>
               </p>
@@ -150,8 +146,8 @@ function saved(event?: EditableEvent) {
             </template>
           </LoadState>
         </div>
-        <div v-if="chosen" ref="over" class="schedule__side schedule__event" :class="{ left: onTheLeft }">
-          <EventDetails :key="eventKey(chosen)" :event="chosen" :calendar="calendar" :now="now" @close="show({})" @edit="editing.run" @changed="schedule.reload()" />
+        <div v-if="tab === 'agenda' && chosen" :key="chosenKey" class="schedule__side schedule__event">
+          <EventDetails v-bind="details" @close="show({})" @edit="editing.run" @changed="schedule.reload()" />
         </div>
         <ForYou v-else-if="tab === 'agenda'" class="schedule__side" :now="now" />
       </div>
@@ -163,7 +159,6 @@ function saved(event?: EditableEvent) {
 
 <style scoped>
 .schedule {
-  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 20px;
@@ -222,19 +217,6 @@ function saved(event?: EditableEvent) {
 .schedule__event {
   position: sticky;
   top: 16px;
-}
-.schedule.week > .schedule__event {
-  position: absolute;
-  z-index: 3;
-  top: 44px;
-  right: 8px;
-  width: min(320px, calc(100% - 16px));
-  border-radius: var(--r-lg);
-  box-shadow: var(--sh-pop);
-}
-.schedule.week > .schedule__event.left {
-  right: auto;
-  left: 8px;
 }
 /* What is beside the list comes over it where there is no room. */
 @media (max-width: 860px) {

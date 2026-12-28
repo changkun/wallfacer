@@ -1,16 +1,20 @@
 <script setup lang="ts">
 // Some days of the week: a column for each, with the hours from top to bottom. All
 // of it is in sight: the hours are those in which something takes place, and share
-// the height that there is. A press on a free hour begins a new entry there.
-import { computed, ref } from 'vue';
+// the height that there is. A press on a free hour begins a new entry there. What is
+// open lies beside its entry, so that no day moves or shrinks for it.
+import { computed, onMounted, onUpdated, ref } from 'vue';
 import { addDays, startOfDay } from '../lib/days';
 import { time, weekday } from '../lib/format';
 import { useSize } from '../lib/useSize';
 import AppIcon from '../ui/AppIcon.vue';
+import { useLayer } from '../ui/layers';
+import { usePlace } from '../ui/place';
 import { clock, coversDay, hoursOf, onDay, placed, type Entry } from './entries';
 
 const props = defineProps<{ entries: Entry[]; from: number; span: number; now: number; chosen: string }>();
-const emit = defineEmits<{ open: [Entry]; begin: [at: number] }>();
+const emit = defineEmits<{ open: [Entry]; begin: [at: number]; close: [] }>();
+defineSlots<{ default(): unknown }>();
 
 /** The height of a line of text, below which no entry goes. */
 const LINE = 18;
@@ -39,6 +43,25 @@ const at = (hour: number) => ({ top: share(hour - hours.value[0]) });
 
 const unfolded = ref(false);
 const shownOf = (whole: Entry[]) => (unfolded.value || whole.length <= MOST_WHOLE ? whole : whole.slice(0, MOST_WHOLE - 1));
+const isFolded = (whole: Entry[]) => whole.some((e) => e.key === props.chosen) && !shownOf(whole).some((e) => e.key === props.chosen);
+
+const week = ref<HTMLElement | null>(null);
+const panel = ref<HTMLElement | null>(null);
+/** The open entry on the page. One of several days is there more than once. */
+const anchor = ref<HTMLElement | null>(null);
+let pressed: EventTarget | null = null;
+function press(e: MouseEvent, entry: Entry) {
+  pressed = e.currentTarget;
+  emit('open', entry);
+}
+function findAnchor() {
+  const all = [...week.value!.querySelectorAll<HTMLElement>('.chosen')];
+  anchor.value = all.find((el) => el === pressed) ?? all[0] ?? null;
+}
+onMounted(findAnchor);
+onUpdated(findAnchor);
+const style = usePlace(anchor, panel, () => !!props.chosen, { beside: true });
+useLayer(panel, () => !!props.chosen, { modal: false, anchor: week, close: () => emit('close') });
 
 /** The half hour that was pressed. */
 function begin(e: MouseEvent, day: number) {
@@ -50,16 +73,16 @@ function begin(e: MouseEvent, day: number) {
 </script>
 
 <template>
-  <div class="week" :style="{ '--days': span, '--hours': count }">
+  <div ref="week" class="week" :style="{ '--days': span, '--hours': count }">
     <div class="week__head">
       <span />
       <div v-for="{ day, whole } in days" :key="day" class="week__day" :class="{ today: day === today }">
         <span class="week__name">{{ weekday(new Date(day).getDay()) }} <b>{{ new Date(day).getDate() }}</b></span>
         <button
           v-for="e in shownOf(whole)" :key="e.key" type="button" class="week__whole" :class="{ chosen: e.key === chosen, task: e.task }" :style="{ '--of': e.color }"
-          :title="e.title" @click="emit('open', e)"
+          :title="e.title" @click="press($event, e)"
         ><AppIcon v-if="e.task" name="routines" :size="11" /> {{ e.title }}</button>
-        <button v-if="whole.length > MOST_WHOLE" type="button" class="week__fold" :aria-expanded="unfolded" @click="unfolded = !unfolded">
+        <button v-if="whole.length > MOST_WHOLE" type="button" class="week__fold" :class="{ chosen: isFolded(whole) }" :aria-expanded="unfolded" @click="unfolded = !unfolded">
           {{ unfolded ? 'Show fewer' : `${whole.length - MOST_WHOLE + 1} more` }}
         </button>
       </div>
@@ -73,7 +96,7 @@ function begin(e: MouseEvent, day: number) {
             '--of': p.entry.color, ...at(p.from), height: `calc(${share(p.to - p.from)} - 1px)`,
             left: `${(p.column / p.columns) * 100}%`, width: `calc(${100 / p.columns}% - 2px)`,
           }"
-          :title="`${time(p.entry.start)} ${p.entry.title}`" @click="emit('open', p.entry)"
+          :title="`${time(p.entry.start)} ${p.entry.title}`" @click="press($event, p.entry)"
         >
           <span class="week__title"><AppIcon v-if="p.entry.task" :name="p.entry.task.kind === 'routine' ? 'routines' : 'play'" :size="11" /> {{ p.entry.title }}</span>
           <span v-if="(p.to - p.from) * hourHeight >= 2 * LINE" class="week__time">{{ time(p.entry.start) }}</span>
@@ -81,6 +104,9 @@ function begin(e: MouseEvent, day: number) {
         <span v-if="day === today" class="week__now" :style="at(clock(now))" aria-hidden="true" />
       </div>
     </div>
+    <Teleport to="body">
+      <div v-if="chosen" :key="chosen" ref="panel" class="week__open" :style="style"><slot /></div>
+    </Teleport>
   </div>
 </template>
 
@@ -142,7 +168,7 @@ function begin(e: MouseEvent, day: number) {
   background: none;
   color: var(--ink-3);
 }
-.week__fold:hover {
+.week__fold:is(:hover, .chosen) {
   background: var(--bg-hover);
   color: var(--ink);
 }
@@ -209,6 +235,14 @@ function begin(e: MouseEvent, day: number) {
 .week__time {
   font-size: var(--fs-10);
   line-height: 14px;
+}
+.week__open {
+  z-index: var(--z-layer);
+  width: 320px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh-pop);
 }
 .week__now {
   position: absolute;
