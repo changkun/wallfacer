@@ -430,10 +430,15 @@ func (a *api) signIn(t *testing.T, sub, org string) {
 
 // do sends a request through the router, see address.
 func (a *api) do(method, path, body string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(method, a.address(path), strings.NewReader(body))
+	return a.doUntil(context.Background(), method, path, body)
+}
+
+// doUntil is do for a page that is closed at the end of a context.
+func (a *api) doUntil(ctx context.Context, method, path, body string) *httptest.ResponseRecorder {
 	if a.user != nil {
-		req = req.WithContext(auth.WithIdentity(req.Context(), a.user))
+		ctx = auth.WithIdentity(ctx, a.user)
 	}
+	req := httptest.NewRequestWithContext(ctx, method, a.address(path), strings.NewReader(body))
 	rec := httptest.NewRecorder()
 	a.mux.ServeHTTP(rec, req)
 	return rec

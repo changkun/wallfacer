@@ -54,7 +54,7 @@ Under the name of the workspace, each git repository has a row with its branch a
 
 A press on the branch opens the list of branches. You can switch to one, type a new name to create one, or open the folder in the file manager.
 
-While tasks have working copies here, pulling, rebasing and changing the branch are refused, because the tasks were started from what is there now. The message names the tasks. A rebase that meets a conflict is undone and changes nothing.
+You can do all of this while tasks are at work, because each has a working copy of its own. Only while the work of a task lands in the same repository, you are asked to try again in a moment. A rebase that meets a conflict is undone and changes nothing.
 
 When accepted work cannot go onto a branch, the reason stands below it, and the tasks for this branch wait:
 

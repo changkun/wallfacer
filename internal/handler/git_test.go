@@ -134,15 +134,6 @@ type diffResponse struct {
 	BehindCounts map[string]int `json:"behind_counts"`
 }
 
-type gitWorkspaceConflictResponse struct {
-	Error struct {
-		Code    string `json:"code"`
-		Details struct {
-			BlockingTasks []gitBlockingTask `json:"blocking_tasks"`
-		} `json:"details"`
-	} `json:"error"`
-}
-
 func callTaskDiff(t *testing.T, h *Board, taskID uuid.UUID) diffResponse {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+taskID.String()+"/diff", nil)
@@ -379,103 +370,6 @@ func TestGitPush_FailsWithoutRemote(t *testing.T) {
 	// git push with no remote configured exits non-zero → 500.
 	if w.Code != http.StatusInternalServerError {
 		t.Errorf("expected 500 for push without remote, got %d: %s", w.Code, w.Body.String())
-	}
-}
-
-func TestGitCheckout_BlocksWaitingTaskWithWorkspaceWorktree(t *testing.T) {
-	t.Parallel()
-	repo := setupRepo(t)
-	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
-	ctx := context.Background()
-
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "waiting task"})
-	if err := h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatalf("UpdateTaskStatus in_progress: %v", err)
-	}
-	if err := h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: filepath.Join(t.TempDir(), "wt")}, "task-waiting"); err != nil {
-		t.Fatalf("UpdateTaskWorktrees: %v", err)
-	}
-	if err := h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting); err != nil {
-		t.Fatalf("UpdateTaskStatus waiting: %v", err)
-	}
-
-	body := jsonObj("workspace", repo, "branch", "main")
-	req := httptest.NewRequest(http.MethodPost, "/api/git/checkout", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.GitCheckout(w, req)
-
-	if w.Code != http.StatusConflict {
-		t.Fatalf("expected 409, got %d: %s", w.Code, w.Body.String())
-	}
-	var resp gitWorkspaceConflictResponse
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode conflict response: %v", err)
-	}
-	if len(resp.Error.Details.BlockingTasks) != 1 {
-		t.Fatalf("expected 1 blocking task, got %+v", resp.Error.Details.BlockingTasks)
-	}
-	if resp.Error.Details.BlockingTasks[0].Status != string(store.TaskStatusWaiting) {
-		t.Fatalf("expected waiting blocker, got %+v", resp.Error.Details.BlockingTasks[0])
-	}
-}
-
-func TestGitCreateBranch_DoesNotBlockFailedTaskWithMissingWorktreeDir(t *testing.T) {
-	t.Parallel()
-	repo := setupRepo(t)
-	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
-	ctx := context.Background()
-
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "failed task"})
-	if err := h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatalf("UpdateTaskStatus in_progress: %v", err)
-	}
-	missingWorktree := filepath.Join(t.TempDir(), "missing-worktree")
-	if err := h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: missingWorktree}, "task-failed"); err != nil {
-		t.Fatalf("UpdateTaskWorktrees: %v", err)
-	}
-	if err := h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed); err != nil {
-		t.Fatalf("UpdateTaskStatus failed: %v", err)
-	}
-
-	body := jsonObj("workspace", repo, "branch", "new-feature")
-	req := httptest.NewRequest(http.MethodPost, "/api/git/create-branch", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.GitCreateBranch(w, req)
-
-	if w.Code == http.StatusConflict {
-		t.Fatalf("expected failed task with missing worktree dir not to block, got 409: %s", w.Body.String())
-	}
-}
-
-func TestGitRebaseOnMain_BlocksOnlyTargetedWorkspace(t *testing.T) {
-	t.Parallel()
-	repoA := setupRepo(t)
-	repoB := setupRepo(t)
-	h := newStaticWorkspaceHandler(t, []string{repoA, repoB})
-	ctx := context.Background()
-
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "repo B task"})
-	if err := h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatalf("UpdateTaskStatus in_progress: %v", err)
-	}
-	if err := h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repoB: filepath.Join(t.TempDir(), "wt-b")}, "task-b"); err != nil {
-		t.Fatalf("UpdateTaskWorktrees: %v", err)
-	}
-
-	bodyA := jsonObj("workspace", repoA)
-	reqA := httptest.NewRequest(http.MethodPost, "/api/git/rebase-on-main", strings.NewReader(bodyA))
-	wA := httptest.NewRecorder()
-	h.GitRebaseOnMain(wA, reqA)
-	if wA.Code == http.StatusConflict {
-		t.Fatalf("expected repo A rebase not to be blocked by repo B task, got 409: %s", wA.Body.String())
-	}
-
-	bodyB := jsonObj("workspace", repoB)
-	reqB := httptest.NewRequest(http.MethodPost, "/api/git/rebase-on-main", strings.NewReader(bodyB))
-	wB := httptest.NewRecorder()
-	h.GitRebaseOnMain(wB, reqB)
-	if wB.Code != http.StatusConflict {
-		t.Fatalf("expected repo B rebase to be blocked, got %d: %s", wB.Code, wB.Body.String())
 	}
 }
 
@@ -1073,39 +967,6 @@ func TestGitStatusStream_NoFlusher(t *testing.T) {
 	h.GitStatusStream(w, req)
 	if w.code != http.StatusInternalServerError {
 		t.Errorf("expected 500 for non-flusher writer, got %d", w.code)
-	}
-}
-
-// TestTaskBlocksWorkspaceMutation_FailedTaskWithExistingWorktree verifies that
-// a failed task whose worktree directory exists on disk does block a workspace
-// mutation. This exercises the os.Stat success path in taskBlocksWorkspaceMutation.
-func TestTaskBlocksWorkspaceMutation_FailedTaskWithExistingWorktree(t *testing.T) {
-	t.Parallel()
-	repo := setupRepo(t)
-	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
-	ctx := context.Background()
-
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "failed task with worktree"})
-	if err := h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatalf("UpdateTaskStatus in_progress: %v", err)
-	}
-
-	// Create an existing worktree directory so os.Stat succeeds.
-	existingWorktreeDir := t.TempDir()
-	if err := h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: existingWorktreeDir}, "task-failed-existing"); err != nil {
-		t.Fatalf("UpdateTaskWorktrees: %v", err)
-	}
-	if err := h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed); err != nil {
-		t.Fatalf("UpdateTaskStatus failed: %v", err)
-	}
-
-	// A failed task with an existing worktree should block the rebase.
-	body := jsonObj("workspace", repo)
-	req := httptest.NewRequest(http.MethodPost, "/api/git/rebase-on-main", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.GitRebaseOnMain(w, req)
-	if w.Code != http.StatusConflict {
-		t.Errorf("expected 409 when failed task has existing worktree, got %d: %s", w.Code, w.Body.String())
 	}
 }
 

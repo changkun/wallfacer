@@ -4,7 +4,6 @@
 import { computed } from 'vue';
 import { api } from '../api/client';
 import LineQuestion from '../landing/LineQuestion.vue';
-import { naming } from '../landing/naming';
 import AppIcon from '../ui/AppIcon.vue';
 import { useAction } from '../ui/action';
 import { plural } from '../lib/format';
@@ -67,9 +66,6 @@ function offered(f: Folder): { id: keyof typeof OPERATIONS; title: string }[] {
 const operation = useAction(async (f: Folder, id: keyof typeof OPERATIONS) => {
   try {
     await api('POST', inWorkspace(OPERATIONS[id].path), { workspace: f.path });
-  } catch (e) {
-    // Tasks that need the folder as it is keep git from changing it.
-    throw naming(e, 'blocking_tasks', (t: { id: string; title?: string }) => t.title || t.id.slice(0, 8));
   } finally {
     await folders.reload();
   }

@@ -302,7 +302,7 @@ func (b *Board) MakeRelease(w http.ResponseWriter, r *http.Request) {
 	background := context.WithoutCancel(r.Context())
 	if choice.Command != "" {
 		// It works in the folder, and pushes the branch as a landing does.
-		letLand, err := b.holdLine(background, req.Folder)
+		letLand, err := b.holdLine(background, req.Folder, landingLimit)
 		if err != nil {
 			fail(w, r, failReleaseWaits, err)
 			return
@@ -366,9 +366,9 @@ func (b *Board) mayRelease(req *shipping.ReleaseRequest, choice shipchoice.Shipp
 }
 
 // holdLine waits for the work that lands in a repository, and lets no more of it
-// land until release is called.
-func (b *Board) holdLine(ctx context.Context, folder string) (release func(), err error) {
-	ctx, cancel := context.WithTimeout(ctx, landingLimit)
+// land until release is called. It gives up after a while.
+func (b *Board) holdLine(ctx context.Context, folder string, limit time.Duration) (release func(), err error) {
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	return b.runner.HoldRepository(ctx, folder)
 }

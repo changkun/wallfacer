@@ -184,16 +184,14 @@ describe('the branches', () => {
     expect(toasts()).toEqual(['topic is up to date with its remote.']);
   });
 
-  it('names the tasks that stand in the way', async () => {
+  it('says why git changed nothing', async () => {
     serve({
       'GET /git/status': [folder],
-      'POST /git/rebase-on-main': new Refusal(409, 'Tasks still depend on this branch.', 'git_tasks_depend', {
-        blocking_tasks: [{ id: 'aaaaaaaa-1', title: 'Fix the rail' }],
-      }),
+      'POST /git/rebase-on-main': new Refusal(409, 'The work of a task is landing in this repository now.', 'git_work_lands'),
     });
     await show(WorkspaceBranches, { pinia });
     await press('Rebase');
-    expect(toasts()).toEqual([expect.stringContaining('Tasks still depend on this branch. (Fix the rail)')]);
+    expect(toasts()).toEqual([expect.stringContaining('The work of a task is landing in this repository now.')]);
   });
 
   const landing = (id: string, title: string, over: object) => aTask({

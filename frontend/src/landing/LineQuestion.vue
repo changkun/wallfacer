@@ -2,12 +2,11 @@
 // Why nothing lands on the branch of a folder, and what gets it going again; nothing
 // where work lands. Commits of a person are never moved without a press here.
 import { computed } from 'vue';
-import { api } from '../api/client';
+import { ApiError, api } from '../api/client';
 import { plural } from '../lib/format';
 import { useWhileSeen } from '../ui/whileSeen';
 import { inWorkspace } from '../stores/openWorkspace';
 import { useAction } from '../ui/action';
-import { naming } from './naming';
 import { useLineQuestions } from './questions';
 
 const props = defineProps<{ folder: string }>();
@@ -28,11 +27,16 @@ const said = computed(() => {
     title: `Put your ${plural(here, 'commit')} on top of the remote’s ${branch}. You can also do that yourself; the line goes on then.`,
   };
 });
+/** The error with the names of the files in the way, which the server sends beside its sentence. */
+function withFiles(e: unknown): unknown {
+  if (!(e instanceof ApiError) || !Array.isArray(e.details.files) || !e.details.files.length) return e;
+  return new Error(`${e.message} (${e.details.files.join(', ')})`);
+}
 const settle = useAction(async () => {
   try {
     await api('POST', inWorkspace('/git/line-questions'), { folder: props.folder });
   } catch (e) {
-    throw naming(e, 'files', String);
+    throw withFiles(e);
   } finally {
     await questions.answer.reload();
   }

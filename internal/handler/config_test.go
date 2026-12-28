@@ -5,7 +5,6 @@ package handler
 
 import (
 	"bytes"
-	"context"
 	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
@@ -17,7 +16,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
-	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/workspace"
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
@@ -307,28 +305,6 @@ func TestGitCheckout_RejectsInvalidBranchName(t *testing.T) {
 	}
 }
 
-func TestGitCheckout_RejectsWhenTasksInProgress(t *testing.T) {
-	t.Parallel()
-	repo := setupRepo(t)
-	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
-	ctx := context.Background()
-
-	// Create a task and move it to in_progress.
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	_ = h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
-
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: filepath.Join(t.TempDir(), "wt")}, "task-branch")
-
-	body := jsonObj("workspace", repo, "branch", "main")
-	req := httptest.NewRequest(http.MethodPost, "/api/git/checkout", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.GitCheckout(w, req)
-
-	if w.Code != http.StatusConflict {
-		t.Errorf("expected 409 when tasks in progress, got %d", w.Code)
-	}
-}
-
 // --- GitCreateBranch (validation) ---
 
 func TestGitCreateBranch_RejectsInvalidBranchName(t *testing.T) {
@@ -343,27 +319,6 @@ func TestGitCreateBranch_RejectsInvalidBranchName(t *testing.T) {
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("expected 400 for invalid branch name, got %d", w.Code)
-	}
-}
-
-func TestGitCreateBranch_RejectsWhenTasksInProgress(t *testing.T) {
-	t.Parallel()
-	repo := setupRepo(t)
-	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
-	ctx := context.Background()
-
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	_ = h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
-
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: filepath.Join(t.TempDir(), "wt")}, "task-branch")
-
-	body := jsonObj("workspace", repo, "branch", "new-branch")
-	req := httptest.NewRequest(http.MethodPost, "/api/git/create-branch", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.GitCreateBranch(w, req)
-
-	if w.Code != http.StatusConflict {
-		t.Errorf("expected 409 when tasks in progress, got %d", w.Code)
 	}
 }
 

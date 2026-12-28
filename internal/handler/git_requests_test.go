@@ -4,6 +4,8 @@
 package handler_test
 
 import (
+	"context"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -11,6 +13,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // workspaceBody is the body of a request about a workspace, with a branch when
@@ -96,13 +99,59 @@ func TestGitRequest_GitFailuresAreShown(t *testing.T) {
 	}
 }
 
-// The sync of a workspace is refused while a task still needs its local state.
-func TestGitRequest_SyncWaitsForDependingTasks(t *testing.T) {
+// The folder is the person's. What they do there is no matter of the tasks, which have their
+// own copies.
+func TestGitRequest_TheFolderIsFreeWhileTasksWork(t *testing.T) {
+	t.Parallel()
+	repo := newRepo(t)
+	origin := t.TempDir()
+	git(t, origin, "init", "-q", "--bare", "-b", "main")
+	git(t, repo, "remote", "add", "origin", origin)
+	git(t, repo, "push", "-q", "-u", "origin", "main")
+	a := newAPI(t, repo)
+	for _, status := range []store.TaskStatus{store.TaskStatusInProgress, store.TaskStatusWaiting, store.TaskStatusCommitting, store.TaskStatusFailed} {
+		a.seedWith(t, status, "sess-1", repo, t.TempDir())
+	}
+	wantReply(t, a.do(http.MethodPost, "/git/sync", workspaceBody(t, repo)), http.StatusOK, "")
+	wantReply(t, a.do(http.MethodPost, "/git/create-branch", workspaceBody(t, repo, "topic")), http.StatusOK, "topic")
+	wantReply(t, a.do(http.MethodPost, "/git/rebase-on-main", workspaceBody(t, repo)), http.StatusOK, "")
+	wantReply(t, a.do(http.MethodPost, "/git/checkout", workspaceBody(t, repo, "main")), http.StatusOK, "main")
+}
+
+// Work that lands moves a branch of the folder, and that has to be over first.
+func TestGitRequest_WaitsForWorkThatLands(t *testing.T) {
 	t.Parallel()
 	repo := newRepo(t)
 	a := newAPI(t, repo)
-	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, repo)
-	wantReply(t, a.do(http.MethodPost, "/git/sync", workspaceBody(t, repo)), http.StatusConflict, id.String())
+	a.r.HoldErr = context.DeadlineExceeded
+	wantReply(t, a.do(http.MethodPost, "/git/create-branch", workspaceBody(t, repo, "topic")), http.StatusConflict, `"code":"git_work_lands"`)
+	if got := git(t, repo, "branch", "--show-current"); got != "main" {
+		t.Errorf("the folder is on %s", got)
+	}
+}
+
+// Whoever closes the page does not stop git in the middle, which would leave its locks.
+func TestGitRequest_GoesOnWhenThePageIsClosed(t *testing.T) {
+	t.Parallel()
+	repo, signs := newRepo(t), t.TempDir()
+	hook := fmt.Sprintf("#!/bin/sh\n: > '%[1]s/started'\nwhile [ ! -e '%[1]s/closed' ]; do sleep 0.02; done\n: > '%[1]s/ended'\n", filepath.ToSlash(signs))
+	must(t, os.MkdirAll(filepath.Join(repo, ".git", "hooks"), 0o755))
+	must(t, os.WriteFile(filepath.Join(repo, ".git", "hooks", "post-checkout"), []byte(hook), 0o755))
+	a := newAPI(t, repo)
+	page, closes := context.WithCancel(t.Context())
+	answered := make(chan struct{})
+	go func() {
+		defer close(answered)
+		a.doUntil(page, http.MethodPost, "/git/create-branch", workspaceBody(t, repo, "topic"))
+	}()
+	is := func(sign string) bool { _, err := os.Stat(filepath.Join(signs, sign)); return err == nil }
+	testwait.Until(t, func() bool { return is("started") }, "git switches the branch")
+	closes()
+	must(t, os.WriteFile(filepath.Join(signs, "closed"), nil, 0o644))
+	testwait.Closed(t, answered)
+	if !is("ended") || git(t, repo, "branch", "--show-current") != "topic" {
+		t.Error("git was stopped with the request")
+	}
 }
 
 type taskDiff struct {

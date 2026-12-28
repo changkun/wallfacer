@@ -1211,16 +1211,6 @@ export interface FoundPrograms {
   programs: FoundProgram[] | null;
 }
 
-/**
- * gitBlockingTask is a task that keeps a git operation on a workspace folder
- * from running, as listed in the details of the failure git_tasks_depend.
- */
-export interface GitBlockingTask {
-  id: string;
-  title: string;
-  status: string;
-}
-
 /** gitBranch is the branch a workspace folder is on after a switch. */
 export interface GitBranch {
   branch: string;

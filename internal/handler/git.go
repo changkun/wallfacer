@@ -26,6 +26,8 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
+	"latere.ai/x/wallfacer/internal/pkg/gitremote"
+	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
@@ -42,8 +44,8 @@ var (
 		"This is not a valid branch name. Leave out spaces, two dots in a row and a dash at the start.")
 	failGitUnfinished = newFailure(http.StatusConflict, "git_operation_in_progress",
 		"A rebase, merge, cherry-pick or revert is not finished in this folder. Finish or abort it first.")
-	failGitTasksDepend = newFailure(http.StatusConflict, "git_tasks_depend",
-		"Tasks still work on this repository. Finish or cancel them first.")
+	failGitLanding = newFailure(http.StatusConflict, "git_work_lands",
+		"The work of a task is landing in this repository now. Try again when it has.")
 	failGitConflict = newFailure(http.StatusConflict, "git_rebase_conflict",
 		"The local commits conflict with the remote ones, so nothing was changed. Rebase by hand to resolve the conflict.")
 	failGitRebase = newFailure(http.StatusInternalServerError, "git_rebase_failed",
@@ -82,16 +84,6 @@ type gitBranches struct {
 	Current  string   `json:"current"` // empty when no branch is checked out
 }
 
-// gitBlockingTask is a task that keeps a git operation on a workspace folder
-// from running, as listed in the details of the failure git_tasks_depend.
-//
-//ts:export GitBlockingTask
-type gitBlockingTask struct {
-	ID     string `json:"id"`
-	Title  string `json:"title"`
-	Status string `json:"status"`
-}
-
 // collectWorkspaceStatuses fetches git status for all workspaces concurrently,
 // capping parallelism at 4 to avoid overwhelming the system with git subprocesses.
 func collectWorkspaceStatuses(workspaces []string) []gitutil.WorkspaceGitStatus {
@@ -106,63 +98,6 @@ func collectWorkspaceStatuses(workspaces []string) []gitutil.WorkspaceGitStatus 
 	}
 	_ = g.Wait() // every task returns nil
 	return results
-}
-
-// workspaceMutationGuardStatuses returns the task statuses that may block
-// workspace-level git mutations because the task holds worktrees.
-func workspaceMutationGuardStatuses() []store.TaskStatus {
-	return []store.TaskStatus{
-		store.TaskStatusInProgress,
-		store.TaskStatusWaiting,
-		store.TaskStatusCommitting,
-		store.TaskStatusFailed,
-	}
-}
-
-// taskBlocksWorkspaceMutation reports whether the given task holds a live
-// worktree in the specified workspace that would conflict with a git mutation.
-// Failed tasks only block if their worktree directory still exists on disk.
-func taskBlocksWorkspaceMutation(task store.Task, workspace string) bool {
-	worktreePath, ok := task.WorktreePaths[workspace]
-	if !ok || worktreePath == "" {
-		return false
-	}
-	if task.Status != store.TaskStatusFailed {
-		return true
-	}
-	if _, err := os.Stat(worktreePath); err != nil {
-		return false
-	}
-	return true
-}
-
-// refuseIfTasksDepend answers the request when tasks still need the folder's
-// git state as it is, and reports whether it did.
-func (b *Board) refuseIfTasksDepend(w http.ResponseWriter, r *http.Request, folder string) bool {
-	s := b.store
-	var blocking []store.Task
-	for _, status := range workspaceMutationGuardStatuses() {
-		for _, task := range s.ListTasksByStatus(r.Context(), status) {
-			if taskBlocksWorkspaceMutation(task, folder) {
-				blocking = append(blocking, task)
-			}
-		}
-	}
-	if len(blocking) == 0 {
-		return false
-	}
-	// A task of somebody else stands in the way too, but is not named.
-	named := []gitBlockingTask{}
-	for _, task := range blocking {
-		if principalFromRequest(r).Sees(&task) {
-			named = append(named, gitBlockingTask{ID: task.ID.String(), Title: task.Title, Status: string(task.Status)})
-		}
-	}
-	failWith(w, r, failGitTasksDepend, nil, map[string]any{
-		"workspace":      folder,
-		"blocking_tasks": named,
-	})
-	return true
 }
 
 // GitStatus returns git status for every workspace visible to the caller.
@@ -245,6 +180,40 @@ func failGit(w http.ResponseWriter, r *http.Request, f failure, err error, outpu
 	failWith(w, r, f, err, map[string]any{"output": strings.TrimSpace(output)})
 }
 
+// changeFolder calls do for a command that changes the folder of the person, unless an
+// operation is unfinished there. Tasks work in copies of their own and do not mind; only the
+// moment in which work lands has to be over. The context of do goes on when the page that
+// asked is closed, because git would stop in the middle.
+func (b *Board) changeFolder(w http.ResponseWriter, r *http.Request, folder string, do func(ctx context.Context)) {
+	release, err := b.holdLine(r.Context(), folder, gitWaitsForLanding)
+	if err != nil {
+		fail(w, r, failGitLanding, err)
+		return
+	}
+	defer release()
+	if refuseIfUnfinished(w, r, folder) {
+		return
+	}
+	ctx, cancel := outlive(r.Context())
+	defer cancel()
+	do(ctx)
+}
+
+// gitWaitsForLanding is how long the person waits for work that lands before they hear of it.
+const gitWaitsForLanding = 10 * time.Second
+
+// outlive returns the context of a command of git that goes on when nobody asks for it any
+// more, and is asked to end when it takes too long.
+func outlive(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), gitremote.Limit)
+}
+
+// gitAnswer runs a command in a folder of the person and returns all that git printed.
+func gitAnswer(ctx context.Context, folder string, args ...string) (string, error) {
+	out, said, err := gitrun.Run(ctx, folder, args...)
+	return strings.TrimSpace(out + "\n" + said), err
+}
+
 // GitPush runs `git push` for the requested workspace.
 func (b *Board) GitPush(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
@@ -259,7 +228,9 @@ func (b *Board) GitPush(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	logger.Git.Info("push", "workspace", req.Workspace)
-	out, err := cmdexec.Git(req.Workspace, "push").WithContext(r.Context()).Combined()
+	ctx, cancel := outlive(r.Context())
+	defer cancel()
+	out, err := gitAnswer(ctx, req.Workspace, "push")
 	if err != nil {
 		failGit(w, r, failGitPush, err, out)
 		return
@@ -293,32 +264,28 @@ func (b *Board) GitRebaseOnMain(w http.ResponseWriter, r *http.Request) {
 // rebaseFolder fetches what fetchArgs name, rebases the folder's branch onto
 // upstream, and answers the request. A rebase that fails is undone.
 func (b *Board) rebaseFolder(w http.ResponseWriter, r *http.Request, folder, upstream string, fetchArgs ...string) {
-	if refuseIfUnfinished(w, r, folder) || b.refuseIfTasksDepend(w, r, folder) {
-		return
-	}
-	logger.Git.Info("rebase workspace", "workspace", folder, "upstream", upstream)
-
-	fetch := append([]string{"fetch"}, fetchArgs...)
-	if out, err := cmdexec.Git(folder, fetch...).WithContext(r.Context()).Combined(); err != nil {
-		failGit(w, r, failGitFetch, err, out)
-		return
-	}
-	out, err := cmdexec.Git(folder, "rebase", upstream).WithContext(r.Context()).Combined()
-	if err != nil {
-		f := failGitRebase
-		if rebaseLeftConflicts(folder, out) {
-			f = failGitConflict
+	b.changeFolder(w, r, folder, func(ctx context.Context) {
+		logger.Git.Info("rebase workspace", "workspace", folder, "upstream", upstream)
+		if out, err := gitAnswer(ctx, folder, append([]string{"fetch"}, fetchArgs...)...); err != nil {
+			failGit(w, r, failGitFetch, err, out)
+			return
 		}
-		undoRebase(r.Context(), folder)
-		failGit(w, r, f, err, out)
-		return
-	}
-	httpjson.Write(w, http.StatusOK, gitReport{out})
+		out, err := gitAnswer(ctx, folder, "rebase", upstream)
+		if err != nil {
+			f := failGitRebase
+			if rebaseLeftConflicts(folder, out) {
+				f = failGitConflict
+			}
+			undoRebase(ctx, folder)
+			failGit(w, r, f, err, out)
+			return
+		}
+		httpjson.Write(w, http.StatusOK, gitReport{out})
+	})
 }
 
-// undoRebase aborts a rebase that this server has started in the folder. It
-// outlives the request that started it: a client that goes away must not leave
-// the folder in the middle of a rebase.
+// undoRebase aborts a rebase that this server has started in the folder, also one that took
+// too long.
 func undoRebase(ctx context.Context, folder string) {
 	if err := gitbranch.Abandon(context.WithoutCancel(ctx), folder); err != nil {
 		logger.Git.Error("rebase abort failed", "workspace", folder, "error", err)
@@ -521,17 +488,15 @@ func (b *Board) switchBranch(w http.ResponseWriter, r *http.Request, f failure, 
 		fail(w, r, failGitBranchName, nil)
 		return
 	}
-	if refuseIfUnfinished(w, r, req.Workspace) || b.refuseIfTasksDepend(w, r, req.Workspace) {
-		return
-	}
 	args = append(args, req.Branch)
-	logger.Git.Info("switch branch", "workspace", req.Workspace, "args", args)
-	out, err := cmdexec.Git(req.Workspace, args...).WithContext(r.Context()).Combined()
-	if err != nil {
-		failGit(w, r, f, err, out)
-		return
-	}
-	httpjson.Write(w, http.StatusOK, gitBranch{req.Branch})
+	b.changeFolder(w, r, req.Workspace, func(ctx context.Context) {
+		logger.Git.Info("switch branch", "workspace", req.Workspace, "args", args)
+		if out, err := gitAnswer(ctx, req.Workspace, args...); err != nil {
+			failGit(w, r, f, err, out)
+			return
+		}
+		httpjson.Write(w, http.StatusOK, gitBranch{req.Branch})
+	})
 }
 
 // RequireFolder checks that a folder belongs to the workspace, and answers the
