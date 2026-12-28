@@ -27,6 +27,21 @@ describe('place', () => {
     expect(place(anchor(950, 100), { width: 200, height: 50 }, view).left).toBe('792px');
     expect(place(anchor(0, 100), { width: 200, height: 50 }, view, { align: 'end' }).left).toBe('8px');
   });
+  it('goes to the side when asked: right, or left when only there it fits, as high as the anchor', () => {
+    const at = (left: number, top: number) => place(anchor(left, top), { width: 300, height: 400 }, view, { beside: true });
+    expect(at(50, 100)).toMatchObject({ left: '154px', top: '100px', transformOrigin: 'left 0px' });
+    expect(at(700, 100)).toMatchObject({ left: '396px', top: '100px', transformOrigin: 'right 0px' });
+  });
+  it('moves up at the side as far as it has to, and is no higher than the screen', () => {
+    const at = (height: number) => place(anchor(50, 700), { width: 300, height }, view, { beside: true });
+    expect(at(400)).toMatchObject({ top: '392px', transformOrigin: 'left 308px' });
+    expect(at(2000)).toMatchObject({ top: '8px', maxHeight: '784px' });
+  });
+  it('goes below or above when neither side has room', () => {
+    const phone = { width: 390, height: 800 };
+    expect(place(anchor(150, 100), { width: 320, height: 300 }, phone, { beside: true })).toMatchObject({ left: '62px', top: '134px' });
+    expect(place(anchor(150, 700), { width: 320, height: 300 }, phone, { beside: true })).toMatchObject({ left: '62px', bottom: '104px' });
+  });
   it('lines up with the right edge, and is as wide as the anchor, when asked', () => {
     expect(place(anchor(400, 100), { width: 200, height: 50 }, view, { align: 'end', matchWidth: true })).toMatchObject({ left: '300px', minWidth: '100px' });
   });

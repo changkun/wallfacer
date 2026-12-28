@@ -7,6 +7,8 @@ const GAP = 4;
 const EDGE = 8;
 
 export interface PlaceOptions {
+  /** Puts the panel at the side of the anchor when there is room, and otherwise below or above it. */
+  beside?: boolean;
   /** Which edge of the anchor the panel lines up with. */
   align?: 'start' | 'end';
   /** Makes the panel at least as wide as the anchor. */
@@ -15,10 +17,31 @@ export interface PlaceOptions {
   maxHeight?: number;
 }
 
+interface Size { width: number; height: number }
 interface Box { top: number; bottom: number; left: number; right: number; width: number }
 
+const UNFOLD = 'unfold var(--dur-in) var(--ease-fluid)';
+
+/** Right of the anchor, or left of it when only there it fits, and as high as the anchor unless it would leave the screen. */
+function atTheSide(anchor: Box, panel: Size, view: Size): CSSProperties | undefined {
+  const right = anchor.right + GAP;
+  const left = [right, anchor.left - GAP - panel.width].find((x) => x >= EDGE && x + panel.width <= view.width - EDGE);
+  if (left === undefined) return undefined;
+  const top = Math.max(EDGE, Math.min(anchor.top, view.height - panel.height - EDGE));
+  return {
+    position: 'fixed',
+    left: `${left}px`,
+    top: `${top}px`,
+    maxHeight: `${view.height - 2 * EDGE}px`,
+    transformOrigin: `${left === right ? 'left' : 'right'} ${anchor.top - top}px`,
+    animation: UNFOLD,
+  };
+}
+
 /** The panel goes below the anchor, or above it when only there it fits. */
-export function place(anchor: Box, panel: { width: number; height: number }, view: { width: number; height: number }, options: PlaceOptions = {}): CSSProperties {
+export function place(anchor: Box, panel: Size, view: Size, options: PlaceOptions = {}): CSSProperties {
+  const side = options.beside && atTheSide(anchor, panel, view);
+  if (side) return side;
   const below = view.height - anchor.bottom - GAP - EDGE;
   const above = anchor.top - GAP - EDGE;
   const wants = Math.min(panel.height, options.maxHeight ?? Infinity);
@@ -32,7 +55,7 @@ export function place(anchor: Box, panel: { width: number; height: number }, vie
     maxHeight: `${Math.min(Math.max(up ? above : below, 80), options.maxHeight ?? Infinity)}px`,
     maxWidth: `${view.width - 2 * EDGE}px`,
     transformOrigin: `${options.align === 'end' ? 'right' : 'left'} ${up ? 'bottom' : 'top'}`,
-    animation: 'unfold var(--dur-in) var(--ease-fluid)',
+    animation: UNFOLD,
     ...(options.matchWidth ? { minWidth: `${anchor.width}px` } : {}),
   };
 }
@@ -54,10 +77,16 @@ export function usePlace(anchor: Ref<HTMLElement | null>, panel: Ref<HTMLElement
     window[change]('scroll', update, true);
   }
 
-  watch(open, (now) => {
+  // A panel at the side can grow beyond the screen, and its anchor is a part of the page that can change.
+  const sizes = options.beside && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : undefined;
+
+  watch([open, anchor, panel], ([now]) => {
     follow(now);
-    if (now) update();
+    sizes?.disconnect();
+    if (!now) return;
+    for (const el of [anchor.value, panel.value]) if (el) sizes?.observe(el);
+    update();
   }, { immediate: typeof window !== 'undefined', flush: 'post' });
-  onBeforeUnmount(() => follow(false));
+  onBeforeUnmount(() => { follow(false); sizes?.disconnect(); });
   return style;
 }
