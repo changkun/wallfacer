@@ -1,6 +1,6 @@
 # Workspaces and Git
 
-A workspace holds folders that belong together, and everything Wallfacer knows about them: the board, chats, the whiteboard, the costs. This page explains how to work with several of them, and what Wallfacer does in git.
+A workspace holds folders that belong together, and everything Wallfacer knows about them: the board, chats, drawings, the costs. This page explains how to work with several of them, and what Wallfacer does in git.
 
 ## Switching
 

@@ -142,19 +142,25 @@ writes it in a chat.
 ## Whiteboard
 
 - **Several drawings**, each with a name. They are files in the folder
-  `whiteboards/` of the data of the workspace. The drawing that existed becomes
-  the first one.
+  `whiteboards/` of the data of the workspace: for each a folder with
+  `drawing.excalidraw`, as the drawing program writes it, and `about.json` with
+  the name. The drawing that existed becomes the first one. A workspace always
+  has one: without a file, an empty one answers in its place.
 - **What is saved is always said**, beside the name: when it was saved, or why
   not.
 - **Shapes** opens a panel with symbols that come with Wallfacer: machines,
   databases, queues, people, screens, documents, arrows of a process. They are
   drawn from data in the program and ask no other site for anything. What one
-  adds to the library of the drawing program is kept beside them.
-- **Ask an agent** opens the chat with a picture of the drawing attached, or of
-  what is selected, and the texts of the drawing below it, so that an agent whose
-  model reads no pictures has them too.
+  adds to the library of the drawing program stands above them, in the same
+  panel, and the button for its own library goes.
+- **Ask an agent** asks for a spec, for tasks, or for something else. It opens a
+  chat with the beginning of the message and two files: a picture of the drawing,
+  or of what is selected, and an outline in words with its texts and what its
+  arrows connect, so that an agent whose model reads no pictures has them too.
+  The person sends the message.
 - The menu of the drawing program keeps what works here. Opening and saving
-  files goes; a picture can still be saved.
+  files is in the menu of the page, because a file becomes a drawing of its own;
+  a picture is saved from the menu of the drawing program.
 
 ## Agents
 

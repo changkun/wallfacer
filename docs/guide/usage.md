@@ -31,7 +31,7 @@ Start here for the full reading order.
 - [Calendars](calendars.md). Your meetings on the schedule: from a Mac, an address or Google.
 - [Routines](routines.md). Tasks that start again and again.
 - [Notes](notes.md). What was said in a meeting, and the tasks and specs that come of it.
-- [Whiteboard](whiteboard.md). A canvas to draw on, for each workspace.
+- [Whiteboard](whiteboard.md). Draw a design or a screen, with symbols that are ready, and give it to an agent.
 - [Files](files.md). Read and change the files of the workspace, and look at web pages that agents have made.
 
 ### Operate

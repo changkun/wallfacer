@@ -89,12 +89,13 @@ A change of a form raises the number and adds its conversion to this package.
 | Use of tokens | no activity | the work on the task |
 | Copies of folders without git | no record of the folder | the record |
 | Chats | `planning/`, one chat for a workspace, `raw_output`, a session without its harness | `agent-sessions/`, a list of chats, `events`, Claude |
+| Drawings | `whiteboard.json`, one for a workspace | `whiteboards/`, a list of drawings; at every start, whatever the number |
 | Workspaces | `workspace-groups.json`, `workspaces`, `shown_to`, no ID, tasks that no workspace has | `workspaces.json` |
 | Server | one organization | a list of them |
 | Settings | the switch to push for all workspaces | a choice of each workspace |
 | | a program for each activity, a small model for each account | `WALLFACER_MODEL`, `WALLFACER_TEST_MODEL`, `WALLFACER_SMALL_MODEL` |
 | | `WALLFACER_PLANNING_WINDOW_DAYS` | `WALLFACER_AGENT_SESSION_WINDOW_DAYS` |
-| The browser | messages that waited there, the height of the old panel, the filter `incomplete` of the specs | the text of the chat, the present layout, `open` |
+| The browser | messages that waited there, the height of the old panel, the filter `incomplete` of the specs, a drawing that was not saved | the text of the chat, the present layout, `open`, the first drawing |
 
 The settings lose one thing: a program was a choice, and an account is one now. `pi` and
 `opencode` both become `others`, which takes OpenCode when it is there. Titles, summaries and

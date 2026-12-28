@@ -69,6 +69,17 @@ committed: the commit log already holds that.
   **Source** has its text. Old addresses lead there. They are files in the folder `artifacts` of
   the first folder of the workspace, as before.
 
+- **A workspace has several drawings.** The name above the drawing leads to the others and to
+  **New drawing**, and beside it you see when it was saved. A drawing can be downloaded as a
+  file, and a file of Excalidraw opened. Your drawing from before is the first one.
+
+- **Shapes** has symbols for the whiteboard that are ready: servers, databases, people,
+  documents, the steps of a process, the parts of a screen. Press one or drag it to its place.
+  You can keep shapes of your own there, and add libraries of Excalidraw.
+
+- **Ask an agent** gives a drawing, or what is selected in it, to a chat, to write a spec, to
+  propose tasks, or for a question of your own. The agent gets the picture and the words in it.
+
 - **Shipping asks once how your work reaches the people who use it**, with an answer that fits
   your repository and that you can change before you take it.
 

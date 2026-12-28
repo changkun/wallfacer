@@ -11,7 +11,7 @@ A record keeps three things apart:
 | Field | Meaning | Changes |
 |---|---|---|
 | `id` | What the API calls the workspace. A random UUID | Never |
-| `data_key` | Where its data is: `data/<key>/` for tasks, [notes](notes.md) and the whiteboard, `agent-sessions/<key>/` for chats | Never |
+| `data_key` | Where its data is: `data/<key>/` for tasks, [notes](notes.md) and drawings, `agent-sessions/<key>/` for chats | Never |
 | `folders` | The folders the agents work on | Whenever the user edits them |
 
 So a user can add, remove or move folders without losing the history, and two workspaces may have the same folders and separate histories. The key is random and says nothing about the folders.

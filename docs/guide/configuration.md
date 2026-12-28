@@ -602,6 +602,14 @@ Press `?` for this list. Keys without `Cmd` or `Ctrl` do nothing while you write
 |---|---|
 | `Cmd+S` / `Ctrl+S` | Save the open file |
 
+### On the page Whiteboard
+
+| Key | Action |
+|---|---|
+| `Cmd+S` / `Ctrl+S` | Save the drawing now |
+
+While the focus is in the drawing, the other keys belong to it, see [Whiteboard](whiteboard.md#keys).
+
 ### On a card with the focus
 
 | Key | Action |

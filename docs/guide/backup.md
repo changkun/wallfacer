@@ -27,7 +27,7 @@ Two computers can use the same folder. The name of the computer is in the name o
 | In a backup | Not in it |
 |---|---|
 | Tasks with what their agents wrote and did, and what they cost | Your repositories. Push them to a remote |
-| Notes with their sound, chats and whiteboards | The changes of tasks that have not landed. They are in the working copies |
+| Notes with their sound, chats and drawings | The changes of tasks that have not landed. They are in the working copies |
 | Your own events and routines, reminders, and what is planned for events | Events of connected calendars. They are read again |
 | Workspaces, agents, fleets and system prompts | [Pages](files.md#pages) that agents have made. They are files in your repositories |
 | Settings | Keys, tokens and sign-ins |

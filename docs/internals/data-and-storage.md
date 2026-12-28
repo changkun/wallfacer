@@ -36,7 +36,7 @@ A file exists only when there is something to put in it. A directory with a UUID
 
 The rounds of the chat and the write-ups of notes are counted in a separate place, `~/.wallfacer/agent-sessions/<data-key>/usage.jsonl`, because they belong to no task.
 
-Beside the tasks, `notes/` has the [notes](notes.md) of the workspace, `files/` the [files](#files-of-a-person) that nobody has sent yet, `comments.json` the [comments](comments.md) on specs and code, and `projects.json` the [projects](workspaces-and-config.md#projects) once there is more than the first.
+Beside the tasks, `notes/` has the [notes](notes.md) of the workspace, `files/` the [files](#files-of-a-person) that nobody has sent yet, `comments.json` the [comments](comments.md) on specs and code, `whiteboards/` the [drawings](#drawings), and `projects.json` the [projects](workspaces-and-config.md#projects) once there is more than the first.
 
 ### Files of a Person
 
@@ -140,6 +140,14 @@ After each change the store publishes a `TaskDelta`: the whole task, or its ID w
 - A watcher that only needs to know that something changed uses `SubscribeWake`. Many changes in a row arrive as one signal.
 
 The numbers start again each time the store is opened. `OpenID` identifies one opening, and a number means something only together with it. [API & Transport](api-and-transport.md) describes how the browser uses both.
+
+## Drawings
+
+`internal/whiteboard` keeps the drawings of a workspace in `whiteboards/<id>/`. `drawing.excalidraw` is what Excalidraw writes into a file, and `about.json` has the name and when the drawing was made. The list is sorted by the time of the first file, so nothing else has to be written when a drawing is saved.
+
+- **A workspace always has a drawing.** While the folder is empty, the list answers with one whose ID is `first` and that has no file. The first save writes it.
+- **A save names the version that it started from** with `If-Match`, the `ETag` of the answer before. When another one was saved since, it gets 409 `drawing_changed`. The console then reads the drawing, joins both by shape (`frontend/src/whiteboard/merge.ts`) and saves again. The server does not look into a drawing.
+- **What a browser keeps** is a draft of what is not saved yet, by the address of the drawing, and the shapes that a person has added.
 
 ## Limits on What Is Kept
 
@@ -253,7 +261,7 @@ Only `internal/migrate` knows the forms of earlier versions. It converts everyth
 
 `edge.Convert` runs it, before the server reads anything and before `wallfacer backup` does. `wallfacer auth` converts only which organizations the computer has joined. `wallfacer doctor` changes nothing and says when a conversion is due.
 
-**What says that it is done.** `format.json` in `~/.wallfacer` and in the folder of the tasks has the number of the form, which is `format` in `migrate.go`. A lower or missing number starts the conversion, and a higher one ends the start with `ErrNewer`. The settings and `server.json` have no number, because `--env-file` can name another file at each start. They are converted when they have something of an earlier form.
+**What says that it is done.** `format.json` in `~/.wallfacer` and in the folder of the tasks has the number of the form, which is `format` in `migrate.go`. A lower or missing number starts the conversion, and a higher one ends the start with `ErrNewer`. The settings and `server.json` have no number, because `--env-file` can name another file at each start. They are converted when they have something of an earlier form. The drawings are, when there is a file `whiteboard.json`.
 
 **What always holds:**
 

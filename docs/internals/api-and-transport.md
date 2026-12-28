@@ -10,7 +10,7 @@ A request and its answer are JSON. A body with a field that the route does not k
 
 ### The Address of a Workspace
 
-Everything about a workspace has an address that begins with `/api/o/{org}/w/{workspace}`: its tasks, chats, routines, specs, files, repositories and costs, its whiteboard and its terminal. On these pages `…` stands for this beginning, so `…/tasks` is `/api/o/{org}/w/{workspace}/tasks`.
+Everything about a workspace has an address that begins with `/api/o/{org}/w/{workspace}`: its tasks, chats, routines, specs, files, repositories and costs, its drawings and its terminal. On these pages `…` stands for this beginning, so `…/tasks` is `/api/o/{org}/w/{workspace}/tasks`.
 
 - `{workspace}` is the `id` of the workspace in the answer of `GET /api/workspaces`.
 - `{org}` is the `org` beside it: `local` while nobody is signed in, `personal` for a person who works for no organization, and else the id of the organization.
@@ -85,7 +85,7 @@ flowchart LR
 Then come the checks of the single route. `Edge.guarded` in `internal/edge/endpoints.go` applies them in this order, and the tables in the same file say which ones a route has:
 
 1. `superadmin`: the caller administers the platform. This is for rebuilding the search index.
-2. The body is not longer than 1 MiB, or `bodyLimit`: 512 KiB for a message to a task, 13 MiB for saving a file, 32 MiB for the whiteboard. A longer one gets 413 `body_too_large`.
+2. The body is not longer than 1 MiB, or `bodyLimit`: 512 KiB for a message to a task, 13 MiB for saving a file, 32 MiB for a drawing. A longer one gets 413 `body_too_large`.
 3. The [workspace](#the-address-of-a-workspace) in the address, for every route that has one.
 4. `needsFolder`: the workspace has a folder, otherwise 503 `no_workspace`. This is for what makes work run in its folders: creating tasks and routines, running a routine, and messages, resume, sync, test and review of a task. Starting a task with `PATCH …/tasks/{id}` asks the same in its handler. Every other route also answers for a workspace of which only the history is left.
 
