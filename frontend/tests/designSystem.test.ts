@@ -252,7 +252,6 @@ describe('what a component may set by itself', () => {
       'DiffFileView.vue .diff-lines',
       'LinesField.vue .lines-field > .field',
       'LostComments.vue .lost pre',
-      'OpenPull.vue .pull__command > code',
       'OverviewTab.vue .overview__raw, .overview__problem > pre',
       'ProgramCommands.vue .programs code',
       'ProgramForm.vue .field.mono',

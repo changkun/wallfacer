@@ -8,7 +8,7 @@ import type { Task } from '../../api/types';
 import type { TaskPullRequest } from '../../api/types.gen';
 import { useAction } from '../../ui/action';
 import AppIcon from '../../ui/AppIcon.vue';
-import CopyButton from '../../ui/CopyButton.vue';
+import CommandLine from '../../ui/CommandLine.vue';
 import LoadState from '../../ui/LoadState.vue';
 import { useResource } from '../../ui/resource';
 import { notConnected } from '../issues';
@@ -50,7 +50,7 @@ const push = computed(() => `git push origin ${state.value?.branch}`);
       <template #default>
         <template v-if="!state?.branch_on_github">
           <p class="pull__quiet">To open one, push the branch of the task first, from the folder of the project:</p>
-          <div class="pull__command"><code>{{ push }}</code><CopyButton :text="push" label="Copy the command" /></div>
+          <CommandLine :command="push" />
           <button type="button" class="btn quiet" :disabled="pull.loading.value" @click="pull.reload()">{{ pull.loading.value ? 'Looking…' : 'Look again' }}</button>
         </template>
         <button v-else type="button" class="btn quiet" :disabled="creating.busy()" @click="create"><AppIcon name="pull" :size="12" /> {{ creating.busy() ? 'Opening…' : 'Open a pull request' }}</button>
@@ -78,20 +78,6 @@ h3 {
   margin: 0;
   font-size: var(--fs-sm);
   color: var(--ink-3);
-}
-.pull__command {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
-  padding: 2px 4px 2px 8px;
-  border-radius: var(--r-xs);
-  background: var(--bg-sunk);
-}
-.pull__command > code {
-  min-width: 0;
-  font: 11.5px / 1.5 var(--font-mono);
-  overflow-wrap: anywhere;
 }
 .pull__error {
   color: var(--err-ink);

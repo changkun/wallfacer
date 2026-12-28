@@ -9,7 +9,7 @@ import AccountLogo from '../models/AccountLogo.vue';
 import { useConfigStore } from '../stores/config';
 import { Dropped, useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
-import CopyButton from '../ui/CopyButton.vue';
+import CommandLine from '../ui/CommandLine.vue';
 import { useDialogStore } from '../ui/dialog';
 import SettingsCard from '../ui/SettingsCard.vue';
 import { changeOf, problemOf, type AccountField, type AccountSettings, type Drafts } from './accountFields';
@@ -99,7 +99,7 @@ const removing = useAction(async (f: AccountField) => {
     <div v-if="missing || install || of.about || account?.reads" class="row">
       <span class="row-main">
         <span v-if="missing" class="account-why">{{ missing }}</span>
-        <span v-if="install?.command" class="account-install"><code>{{ install.command }}</code><CopyButton :text="install.command" label="Copy the command" /></span>
+        <CommandLine v-if="install?.command" :command="install.command" />
         <a v-if="install?.page" class="link account-page" :href="install.page" target="_blank" rel="noopener">How {{ install.name }} is installed</a>
         <span v-if="of.about" class="row-help">{{ of.about }}</span>
         <span v-if="account?.reads" class="row-help">Its agents can read files on this computer even while they only write up a note. They change none.</span>
@@ -162,20 +162,6 @@ const removing = useAction(async (f: AccountField) => {
 .account-why {
   font-size: var(--fs-base);
   line-height: 1.45;
-}
-.account-install {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 3px 0;
-}
-.account-install code {
-  min-width: 0;
-  padding: 3px 7px;
-  border-radius: var(--r-sm);
-  background: var(--bg-sunk);
-  font-size: var(--fs-sm);
-  overflow-wrap: anywhere;
 }
 .account-page {
   align-self: flex-start;

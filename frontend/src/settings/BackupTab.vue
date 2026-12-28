@@ -9,7 +9,7 @@ import { shortPath } from '../lib/workspaceName';
 import FolderChooser from '../shell/FolderChooser.vue';
 import { useAction } from '../ui/action';
 import AppSwitch from '../ui/AppSwitch.vue';
-import CopyButton from '../ui/CopyButton.vue';
+import CommandLine from '../ui/CommandLine.vue';
 import { keepFresh } from '../ui/keepFresh';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
@@ -98,7 +98,7 @@ const restore = computed(() => {
           <span class="row-main">
             <span class="row-title">Put one back</span>
             <span class="row-help">Stop Wallfacer and run this. What is there now is moved aside.</span>
-            <span class="backup-command"><code>{{ restore }}</code><CopyButton :text="restore" label="Copy the command" /></span>
+            <CommandLine :command="restore" />
           </span>
         </div>
       </SettingsCard>
@@ -115,15 +115,5 @@ const restore = computed(() => {
 }
 .backup-fault {
   color: var(--err-ink);
-}
-.backup-command {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 4px;
-}
-.backup-command > code {
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 </style>
