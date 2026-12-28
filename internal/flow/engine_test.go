@@ -259,13 +259,15 @@ func TestExecute_SideBySide(t *testing.T) {
 
 // When the work of several does not pass, it goes back to the earliest step that one names.
 func TestExecute_SeveralJudges(t *testing.T) {
-	c := &crew{script: map[string][]Outcome{"x": {{Text: "bad", SendsBack: true}, {Text: "ok"}}, "y": {{Text: "worse", SendsBack: true}, {Text: "ok"}}}}
-	_, err := Execute(t.Context(), Flow{Steps: []Step{
-		{AgentSlug: "plan"}, {AgentSlug: "write"},
-		{AgentSlug: "x", BackTo: "write", RunInParallelWith: []string{"y"}}, {AgentSlug: "y", BackTo: "plan"},
-	}}, c.work)
-	if err != nil || !slices.Contains(c.seen, "plan back:x=bad back:y=worse") || !slices.Contains(c.seen, "write<plan=plan2") {
-		t.Errorf("error %v, the steps got %q", err, c.seen)
+	for _, names := range [][2]string{{"write", "plan"}, {"plan", "write"}} {
+		c := &crew{script: map[string][]Outcome{"x": {{Text: "bad", SendsBack: true}, {Text: "ok"}}, "y": {{Text: "worse", SendsBack: true}, {Text: "ok"}}}}
+		_, err := Execute(t.Context(), Flow{Steps: []Step{
+			{AgentSlug: "plan"}, {AgentSlug: "write"},
+			{AgentSlug: "x", BackTo: names[0], RunInParallelWith: []string{"y"}}, {AgentSlug: "y", BackTo: names[1]},
+		}}, c.work)
+		if err != nil || !slices.Contains(c.seen, "plan back:x=bad back:y=worse") || !slices.Contains(c.seen, "write<plan=plan2") {
+			t.Errorf("back to %v: error %v, the steps got %q", names, err, c.seen)
+		}
 	}
 }
 

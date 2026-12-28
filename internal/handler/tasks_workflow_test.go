@@ -12,6 +12,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // A task that names no workflow gets that of the workspace, whoever makes it, and keeps it when
@@ -43,6 +44,9 @@ func TestWorkflowOfAWorkspace(t *testing.T) {
 	waittest.For(t, waitLimit, func() bool { return len(a.s.ListTasks(t.Context(), true)) == len(want)+1 })
 	for _, task := range a.s.ListTasks(t.Context(), true) {
 		if task.IsRoutine() {
+			if task.FlowID != "" {
+				t.Errorf("the routine itself runs %q", task.FlowID)
+			}
 			continue
 		}
 		if flow, known := want[task.Prompt]; !known || task.FlowID != flow {
@@ -52,6 +56,20 @@ func TestWorkflowOfAWorkspace(t *testing.T) {
 	}
 	if len(want) > 0 {
 		t.Errorf("no tasks for %v", want)
+	}
+}
+
+// A workflow is a file, which can be gone when a task is made.
+func TestWorkflowOfAWorkspace_Gone(t *testing.T) {
+	t.Parallel()
+	a := newManagedAPI(t, t.TempDir())
+	_, err := a.m.Update(a.ws, func(ws *workspace.Workspace) error { ws.Workflow = "gone"; return nil })
+	must(t, err)
+	wantReply(t, a.do(http.MethodGet, "/api/workspaces", ""), http.StatusOK, `"workflow":"implement"`)
+	made := a.do(http.MethodPost, "/tasks", `{"prompt":"a"}`)
+	wantReply(t, made, http.StatusCreated, "")
+	if task := decode[store.Task](t, made); task.FlowID != "" {
+		t.Errorf("the task runs %q", task.FlowID)
 	}
 }
 

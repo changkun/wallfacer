@@ -52,7 +52,11 @@ func TestTakeBack_LandsAtOnce(t *testing.T) {
 	f := newShippingFixture(t, byTag)
 	id := f.withCommit(t, "a.txt")
 	f.r.TakenBack = f.undone()
+	wantReply(t, f.do(http.MethodPut, "/api/workspaces/"+f.ws, `{"workflow":"implement-and-check"}`), http.StatusOK, "")
 	made := f.takeBack(t, id, http.StatusCreated, "")
+	if made.FlowID != "" {
+		t.Errorf("work that only takes other work back runs %q", made.FlowID)
+	}
 	if made.Status != store.TaskStatusCommitting || !slices.Contains(f.r.LandCalls, made.ID) || len(f.r.RunBackgroundCalls) != 0 {
 		t.Errorf("the task is %s, landing %v, agents %v", made.Status, f.r.LandCalls, f.r.RunBackgroundCalls)
 	}
