@@ -8,9 +8,9 @@ import { ApiError, api, request } from '../api/client';
 import { enhanceMermaid, watchThemeReinit } from '../lib/mermaidRender';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu from '../ui/AppMenu.vue';
-import AppSelect from '../ui/AppSelect.vue';
 import LoadState from '../ui/LoadState.vue';
 import PageFrame from '../ui/PageFrame.vue';
+import PageList from '../ui/PageList.vue';
 import { useResource } from '../ui/resource';
 import { docPage, headingRead, type DocPage } from './page';
 
@@ -27,9 +27,10 @@ const list = useResource((signal) => api<DocEntry[]>('GET', '/api/docs', undefin
 const sectionOf = (entry: DocEntry) => entry.section || CATEGORY[entry.category] || entry.category;
 const sections = computed(() => {
   const all = list.data.value ?? [];
-  return [...new Set(all.map(sectionOf))].map((name) => ({ name, entries: all.filter((e) => sectionOf(e) === name) }));
+  return [...new Set(all.map(sectionOf))].map((name) => ({
+    name, entries: all.filter((e) => sectionOf(e) === name).map((e) => ({ id: e.slug, label: e.title, to: address(e) })),
+  }));
 });
-const choices = computed(() => (list.data.value ?? []).map((e) => ({ value: e.slug, label: e.title, hint: sectionOf(e) })));
 
 /** null is a page that the docs do not have. */
 const page = useResource<DocPage | null>(async (signal) => {
@@ -55,7 +56,8 @@ const neighbors = computed(() => {
   return { before: all[at - 1], after: at < 0 ? undefined : all[at + 1] };
 });
 
-const reader = ref<HTMLElement | null>(null);
+const frame = ref<{ reader: HTMLElement | null } | null>(null);
+const reader = computed(() => frame.value?.reader);
 const body = ref<HTMLElement | null>(null);
 const contents = computed(() => (page.data.value && page.data.value.contents.length > 1 ? page.data.value.contents : []));
 const read = ref('');
@@ -118,119 +120,50 @@ onMounted(watchThemeReinit);
 </script>
 
 <template>
-  <div class="docs under-bar">
-    <nav class="docs__list" aria-label="Docs">
-      <LoadState :of="list" failed="The list of pages could not be loaded.">
-        <section v-for="{ name, entries } in sections" :key="name" :aria-label="name">
-          <h2 class="eyebrow">{{ name }}</h2>
-          <RouterLink v-for="e in entries" :key="e.slug" :to="address(e)" class="docs__page" :class="{ on: e.slug === slug }" :aria-current="e.slug === slug ? 'page' : undefined">{{ e.title }}</RouterLink>
-        </section>
-      </LoadState>
-    </nav>
-
-    <div ref="reader" class="docs__reader" tabindex="-1" @scroll.passive="mark" @wheel.passive="release" @touchmove.passive="release" @keydown="release" @pointerdown="release">
-      <AppSelect
-        v-if="choices.length" class="docs__choice" block aria-label="Page of the docs" placeholder="Choose a page"
-        :model-value="slug" :options="choices" @update:model-value="router.push(`/docs/${$event}`)"
-      />
-      <PageFrame :title="title">
-        <template v-if="contents.length" #actions>
-          <div class="docs__fold">
-            <AppMenu label="Contents" button-class="btn quiet" :items="contents.map((h) => ({ id: h.id, label: h.text }))" @select="goTo">
-              Contents <AppIcon name="chevron-down" :size="12" />
-            </AppMenu>
+  <PageList
+    ref="frame" label="Docs" choice="Page of the docs" :groups="sections" :open="slug"
+    @scroll.passive="mark" @wheel.passive="release" @touchmove.passive="release" @keydown="release" @pointerdown="release"
+  >
+    <template v-if="!list.data.value" #instead>
+      <LoadState :of="list" failed="The list of pages could not be loaded." />
+    </template>
+    <PageFrame :title="title">
+      <template v-if="contents.length" #actions>
+        <div class="docs__fold">
+          <AppMenu label="Contents" button-class="btn quiet" :items="contents.map((h) => ({ id: h.id, label: h.text }))" @select="goTo">
+            Contents <AppIcon name="chevron-down" :size="12" />
+          </AppMenu>
+        </div>
+      </template>
+      <LoadState :of="page" failed="The page could not be loaded." :is-empty="(p) => p === null">
+        <template #empty>
+          <p class="docs__none">The docs have no page at this address. <RouterLink class="link" :to="`/docs/${FIRST}`">Open the first page</RouterLink></p>
+        </template>
+        <template #default="{ value }">
+          <div class="docs__columns">
+            <article>
+              <!-- eslint-disable-next-line vue/no-v-html -- made by renderDocument -->
+              <div ref="body" class="docs__text prose-content" @click="onLink" @load.capture="keepPlace" v-html="value!.html" />
+              <nav v-if="neighbors.before || neighbors.after" class="docs__next" aria-label="Next pages">
+                <RouterLink v-if="neighbors.before" class="link" :to="address(neighbors.before)"><AppIcon name="chevron-left" :size="14" />{{ neighbors.before.title }}</RouterLink>
+                <RouterLink v-if="neighbors.after" class="link docs__after" :to="address(neighbors.after)">{{ neighbors.after.title }}<AppIcon name="chevron-right" :size="14" /></RouterLink>
+              </nav>
+            </article>
+            <nav v-if="contents.length" class="docs__contents" aria-label="Contents">
+              <div class="eyebrow">Contents</div>
+              <a
+                v-for="h in contents" :key="h.id" :href="`#${h.id}`" :class="{ on: h.id === read, deep: h.level === 3 }"
+                :aria-current="h.id === read ? 'location' : undefined" @click.exact.prevent="goTo(h.id)"
+              >{{ h.text }}</a>
+            </nav>
           </div>
         </template>
-        <LoadState :of="page" failed="The page could not be loaded." :is-empty="(p) => p === null">
-          <template #empty>
-            <p class="docs__none">The docs have no page at this address. <RouterLink class="link" :to="`/docs/${FIRST}`">Open the first page</RouterLink></p>
-          </template>
-          <template #default="{ value }">
-            <div class="docs__columns">
-              <article>
-                <!-- eslint-disable-next-line vue/no-v-html -- made by renderDocument -->
-                <div ref="body" class="docs__text prose-content" @click="onLink" @load.capture="keepPlace" v-html="value!.html" />
-                <nav v-if="neighbors.before || neighbors.after" class="docs__next" aria-label="Next pages">
-                  <RouterLink v-if="neighbors.before" class="link" :to="address(neighbors.before)"><AppIcon name="chevron-left" :size="14" />{{ neighbors.before.title }}</RouterLink>
-                  <RouterLink v-if="neighbors.after" class="link docs__after" :to="address(neighbors.after)">{{ neighbors.after.title }}<AppIcon name="chevron-right" :size="14" /></RouterLink>
-                </nav>
-              </article>
-              <nav v-if="contents.length" class="docs__contents" aria-label="Contents">
-                <div class="eyebrow">Contents</div>
-                <a
-                  v-for="h in contents" :key="h.id" :href="`#${h.id}`" :class="{ on: h.id === read, deep: h.level === 3 }"
-                  :aria-current="h.id === read ? 'location' : undefined" @click.exact.prevent="goTo(h.id)"
-                >{{ h.text }}</a>
-              </nav>
-            </div>
-          </template>
-        </LoadState>
-      </PageFrame>
-    </div>
-  </div>
+      </LoadState>
+    </PageFrame>
+  </PageList>
 </template>
 
 <style scoped>
-.docs {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  background: var(--bg);
-}
-.docs__list {
-  flex: none;
-  box-sizing: border-box;
-  width: 220px;
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  padding: calc(12px + var(--under-bar)) 8px 24px;
-  background: var(--bg-sunk);
-  border-right: 1px solid var(--rule);
-}
-.docs__list h2 {
-  margin: 0;
-  padding: 8px 10px 4px;
-}
-.docs__list section + section {
-  margin-top: 10px;
-}
-/* A failure has room for a few words in a line only with its button below. */
-.docs__list :deep([role='alert']) {
-  flex-wrap: wrap;
-}
-.docs__list :deep([role='alert'] > span) {
-  flex-basis: 70%;
-}
-.docs__page {
-  display: block;
-  padding: 5px 10px;
-  border-radius: var(--r-sm);
-  font-size: var(--fs-base);
-  line-height: 1.4;
-  color: var(--ink-2);
-  text-decoration: none;
-}
-.docs__page:hover {
-  background: var(--bg-hover);
-  color: var(--ink);
-}
-.docs__page.on {
-  background: var(--bg-active);
-  color: var(--ink);
-}
-.docs__reader {
-  flex: 1;
-  min-width: 0;
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  outline: none;
-  container-type: inline-size;
-  padding-top: var(--under-bar);
-  scroll-padding-top: var(--under-bar);
-}
-.docs__choice {
-  display: none;
-}
 .docs__columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 176px;
@@ -314,15 +247,6 @@ onMounted(watchThemeReinit);
   }
   .docs__fold {
     display: block;
-  }
-}
-@media (max-width: 720px) {
-  .docs__list {
-    display: none;
-  }
-  .docs__choice {
-    display: block;
-    margin: 12px 14px 0;
   }
 }
 </style>
