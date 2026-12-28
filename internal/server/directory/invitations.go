@@ -36,7 +36,7 @@ type Invitation struct {
 }
 
 // Invite makes an invitation and returns the secret for its link, which cannot
-// be shown again.
+// be shown again. The error is ErrTooManyInvitations when too many are open.
 func (d *Directory) Invite(ctx context.Context, by, slug string) (_ Invitation, secret string, err error) {
 	secret = rand.Text()
 	var made Invitation
@@ -48,6 +48,13 @@ func (d *Directory) Invite(ctx context.Context, by, slug string) (_ Invitation, 
 		now := now()
 		if err := invitations.RemoveOld(ctx, t, now); err != nil {
 			return err
+		}
+		open, err := invitations.Find(ctx, t, "org", o.ID)
+		if err != nil {
+			return err
+		}
+		if len(open) >= mostInvitations {
+			return ErrTooManyInvitations
 		}
 		i := invitation{ID: uuid.NewString(), Secret: hash(secret), Org: o.ID, By: by, Created: now, Ends: now.Add(InvitationLife)}
 		if err := invitations.Put(ctx, t, i); err != nil {

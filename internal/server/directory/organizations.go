@@ -144,7 +144,7 @@ func (t tx) open(ctx context.Context, person, org string) error {
 }
 
 // CreateOrganization makes an organization with the person as its owner, and
-// opens it.
+// opens it. The error is ErrTooManyOrganizations when they own too many.
 func (d *Directory) CreateOrganization(ctx context.Context, person, name string) (o Organization, err error) {
 	name, err = CleanName(name)
 	if err != nil {
@@ -154,6 +154,13 @@ func (d *Directory) CreateOrganization(ctx context.Context, person, name string)
 		p, err := people.One(ctx, t, "id", person)
 		if err != nil {
 			return err
+		}
+		mine, err := memberships.Find(ctx, t, "person", person)
+		if err != nil {
+			return err
+		}
+		if len(slices.DeleteFunc(mine, func(m membership) bool { return m.Role != Owner })) >= mostOrganizations {
+			return ErrTooManyOrganizations
 		}
 		o, err = t.newOrganization(ctx, p, name, now())
 		return err

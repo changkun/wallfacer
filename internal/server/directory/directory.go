@@ -49,6 +49,16 @@ var (
 	ErrName           = errors.New("the name is empty or too long")
 	ErrNotConfirmed   = errors.New("nobody has confirmed the code yet")
 	ErrTooManyWaiting = errors.New("too many edges wait for a confirmation")
+
+	ErrTooManyOrganizations = errors.New("the person owns too many organizations")
+	ErrTooManyInvitations   = errors.New("too many invitations of the organization are open")
+)
+
+// What one account can fill the database with. Each organization can have boards and files of
+// its own.
+const (
+	mostOrganizations = 50  // that one person owns
+	mostInvitations   = 200 // of one organization that can still be used
 )
 
 // A Person is somebody who signed in here at least once.

@@ -241,6 +241,32 @@ func TestOrganizations_KeepAnOwner(t *testing.T) {
 	}
 }
 
+// One account cannot fill the database. Whoever is at a limit hears what makes room, and
+// others can still go on.
+func TestOrganizations_HaveLimits(t *testing.T) {
+	w := newWorld(t)
+	ada, bob, org := w.found(t)
+	for range 48 { // beside the one that everybody has, and the team
+		ada.ask("POST", "/api/o", NamePatch{Name: "Another"}).ok()
+	}
+	ada.ask("POST", "/api/o", NamePatch{Name: "One more"}).refused(http.StatusConflict, "too_many_organizations")
+	bob.ask("POST", "/api/o", NamePatch{Name: "Bob's"}).ok()
+	bobID := bob.me().ID
+	ada.ask("PATCH", "/api/o/"+org+"/members/"+bobID, RolePatch{Role: "owner"}).ok()
+	ada.ask("DELETE", "/api/o/"+org+"/members/"+ada.me().ID, nil).ok()
+	ada.ask("POST", "/api/o", NamePatch{Name: "One more"}).ok()
+
+	invitations := "/api/o/" + org + "/invitations"
+	for range 200 {
+		bob.ask("POST", invitations, nil).ok()
+	}
+	bob.ask("POST", invitations, nil).refused(http.StatusConflict, "too_many_invitations")
+	ada.invite("one-more")
+	open := read[[]Invitation](bob.ask("GET", invitations, nil))
+	bob.ask("DELETE", invitations+"/"+open[0].ID, nil).ok()
+	bob.ask("POST", invitations, nil).ok()
+}
+
 func TestNames(t *testing.T) {
 	w := newWorld(t)
 	ada := w.arrive(t, "ada")

@@ -31,6 +31,10 @@ var (
 		"The sign-in service does not answer. Try again in a moment.")
 	failInvitationOver = failure.New(http.StatusNotFound, "invitation_over",
 		"This invitation was used, withdrawn or is older than seven days. Ask for a new one.")
+	failTooManyInvitations = failure.New(http.StatusConflict, "too_many_invitations",
+		"The organization has 200 open invitations, and that is the limit. Withdraw one that nobody needs.")
+	failTooManyOrganizations = failure.New(http.StatusConflict, "too_many_organizations",
+		"You own 50 organizations, and that is the limit. Make somebody else the owner of one, then leave it.")
 	failCodeOver = failure.New(http.StatusNotFound, "join_code_over",
 		"No computer waits with this code. A code works for ten minutes. Start again on the computer.")
 	failTooManyCodes = failure.New(http.StatusTooManyRequests, "too_many_codes",
@@ -64,6 +68,8 @@ var reasons = []reason{
 	{directory.ErrLastIdentity, failLastIdentity},
 	{directory.ErrName, failName},
 	{directory.ErrTooManyWaiting, failTooManyJoins},
+	{directory.ErrTooManyOrganizations, failTooManyOrganizations},
+	{directory.ErrTooManyInvitations, failTooManyInvitations},
 	{directory.ErrRulesChanged, failRulesChanged},
 }
 

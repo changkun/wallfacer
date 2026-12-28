@@ -232,6 +232,7 @@ A person is the pair of issuer and subject. Two accounts with the same email add
 - How an organization ships is a row in `organization_shipping`, and there is none while no owner has said it. A computer reads the one of the organization that it joined. See [Shipping and GitHub](shipping.md#the-choices).
 - An organization always has an owner. The last one can neither leave nor become a member. PostgreSQL runs each change as a serializable transaction and repeats it after a conflict, so that two owners who leave at the same moment do not both succeed.
 - Some addresses have a secret in their path: that of an invitation, which lets in whoever has it, and the code of a computer. The operator can send traces and logs to a place that more people read. So such a request has no span, and the log names it without the secret (`internal/server/secrets.go`). **A new address with a secret has to be added to `secretAddresses`.** A test finds the routes that have `{secret}` or `{code}`, but no pages.
+- One person can own 50 organizations, and one organization can have 200 open invitations (`internal/server/directory/directory.go`). A new one after that is refused with 409 `too_many_organizations` or `too_many_invitations`. The organization that somebody gets when they sign in for the first time is never refused.
 - A request that changes something is refused when it comes from a page of another site (`http.CrossOriginProtection`). The page to return to after a sign-in has to be a path of this server.
 
 ### Computers
