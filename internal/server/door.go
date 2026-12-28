@@ -71,7 +71,7 @@ func (d *door) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if t == nil {
 		// The next connection may lead to the process that serves.
 		w.Header().Set("Connection", "close")
-		failStandsBy.AnswerStranger(w, r, why)
+		failStandsBy.AnswerStranger(w, withoutSecret(r), why)
 		return
 	}
 	defer t.work.Done()

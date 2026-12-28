@@ -55,8 +55,7 @@ func Run(addr, version string, console fs.FS) error {
 		if err != nil {
 			return nil, err
 		}
-		// It adds tracing and metrics of requests, and the header X-Trace-Id.
-		return otel.Handler(mux, "wallfacer-web"), nil
+		return traced(mux), nil
 	}, each)
 }
 

@@ -78,7 +78,7 @@ func (s *Server) mount(mux *http.ServeMux, routes map[string]http.HandlerFunc, l
 		mux.Handle(pattern, s.sites.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "no-store")
 			r.Body = http.MaxBytesReader(w, r.Body, largest)
-			handle(w, r)
+			handle(w, withoutSecret(r))
 		})))
 	}
 }
