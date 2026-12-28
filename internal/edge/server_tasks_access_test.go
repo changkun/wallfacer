@@ -108,7 +108,6 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 		"GetDay":              "TestDay_OfAnotherPersonIsHidden",
 		"PreviewOutput":       "TestPreviewsOfTasksThatTheViewerSees",
 		"GetShipping":         "TestShippingPage_TasksOfAnotherPersonAreHidden",
-		"GetRecord":           "TestRecord_NamesTheTasksThatThePersonSees",
 		"GetCommit":           "TestCommit_NamesTheTasksThatThePersonSees",
 		"ListIssues":          "TestIssues_NameTheTaskThatIsForThem",
 		"ListComments":        "TestComments_OfAHiddenTask",
@@ -125,6 +124,7 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 		"GetSpecTree", "SpecTreeStream", "StaleCandidates", "StreamComments", "ListOrganizations",
 		"ListProjects", "ListNotes", "GetNote", "GetNoteTranscript", "PlayNoteSound", "ListArtifacts", "ServeArtifact", "ListDocs", "GetDoc", "SearchDocs", "ServeDocAsset",
 		"HandleTerminalWS", "GetAgentSessionStatus", "GetAgentCommands", "GetChatStarts",
+		"GetRecord", // which has what git says to whoever has the repository
 		"FindPrograms", "GetIssueText", "GetShippingProposals", "GetRuleHolders", "ReleaseRuns", "ShippingChecks", "ShippingCheckLog", "ShippingReviews", "PullToReview", "PullReading",
 		"GetEnvConfig", "ListSystemPrompts", "GetSystemPrompt", "GetWhiteboard",
 		"GitStatus", "GitStatusStream", "GitBranches", "GetLineQuestions",

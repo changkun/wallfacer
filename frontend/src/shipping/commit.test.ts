@@ -1,0 +1,70 @@
+import { expect, test } from 'vitest';
+import type { ShippedChange } from '../api/types.gen';
+import type { Full } from '../api/types';
+import { alerts, control, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
+import { aPage, aRepository, commit, minutesAgo, openShipping } from '../../tests/shipping';
+import CommitPage from './CommitPage.vue';
+
+const PATCH = ['diff --git a/a.go b/a.go', '--- a/a.go', '+++ b/a.go', '@@ -7,2 +7,3 @@', ' func run() {', '-\tonce()', '+\tretry()', '+\twait()', ''].join('\n');
+const TASK = '5b1c9a52-0000-4000-8000-000000000000';
+const aChange = (over: Partial<Full<ShippedChange>> = {}): Full<ShippedChange> => ({
+  commit: commit(3), title: 'Retry in the queue', author: 'Kim Lee', at: minutesAgo(60), commits: 2, pull: 0, release: 'v0.7.0', text: 'It waits **between** the tries.', patch: PATCH, cut: false,
+  entries: [{ task: '5b1c9a52', title: 'Retries', by: 'Anna Berg', tested: 'by an agent, `make check`', reviewed: 'by agents, 2 findings', looked_at: 'a.sql', except: ['landed by a push (the site was down)'] }],
+  tasks: [{ id: TASK, title: 'Retries' }], ...over,
+});
+const answers = (change: unknown = aChange(), page = aPage()) => ({
+  'GET /shipping': page, 'GET /shipping/commit': change, 'GET /shipping/checks': { checks: [{ id: 41, name: 'lint', state: 'passed', required: false, text: '', url: '' }] },
+});
+async function open(...of: Parameters<typeof answers>) {
+  const pinia = stores();
+  const server = serve(answers(...of));
+  await show(CommitPage, { pinia, at: `/shipping/commit?folder=/code/tally&commit=${commit(3)}` });
+  return server;
+}
+const part = (name: string) => document.querySelector(`section[aria-label="${name}"]`);
+
+test('a press anywhere on a commit opens what it changes', async () => {
+  const { router } = await openShipping(aPage(), answers());
+  const row = [...document.querySelectorAll<HTMLElement>('li')].find((li) => wordsOf(li).includes('fix a typo'))!;
+  row.click();
+  await settle();
+  expect(router.currentRoute.value.fullPath).toBe(`/shipping/commit?folder=/code/tally&commit=${commit(2)}`);
+});
+
+test('the page of a commit has its files, who accepted it and its checks', async () => {
+  const server = await open();
+  expect(document.querySelector('h1')!.textContent).toBe('Retry in the queue');
+  expect(server.calls.find((c) => c.call === 'GET /shipping/commit')!.query).toEqual({ folder: '/code/tally', commit: commit(3) });
+  expect(document.body.textContent).toContain('Kim Lee, 1h ago · v0.7.0 · 2 commits · 1 file, 2 lines added, 1 removed');
+  expect(document.querySelector('strong')!.textContent).toBe('between');
+  expect(wordsOf(document.querySelector('.diff-file')!)).toContain('retry()');
+  expect([...part('Record')!.querySelectorAll('dl > *')].map(wordsOf)).toEqual([
+    'Task', 'Retries', 'Accepted', 'by Anna Berg', 'Tested', 'by an agent, make check', 'Reviewed', 'by agents, 2 findings',
+    'Looked at', 'a.sql', 'Exception', 'landed by a push (the site was down)',
+  ]);
+  expect(control('Retries').getAttribute('href')).toBe(`/board?task=${TASK}`);
+  expect(wordsOf(part('Checks')!)).toContain('lint');
+  expect(control('33333333 on GitHub').getAttribute('href')).toBe(`https://github.example/octo/tally/commit/${commit(3)}`);
+});
+
+test('a commit without a record, a host or a file says no more than it has', async () => {
+  await open(aChange({ entries: [], tasks: [], text: '', patch: '', release: '', commits: 1 }), aPage({ repositories: [aRepository({ url: '', known_at: null })] }));
+  expect([part('Record'), part('Checks')]).toEqual([null, null]);
+  expect(document.body.textContent).toContain('It changes no file.');
+  expect(document.body.textContent).not.toContain('on GitHub');
+});
+
+test('the task is named where nothing is recorded, and a long change says that it is cut', async () => {
+  await open(aChange({ entries: [], cut: true }));
+  expect(wordsOf(part('Record')!)).toBe('TaskRetries');
+  expect(document.body.textContent).toContain('The rest is too long to be shown.');
+});
+
+test('a commit that is not there can be asked for again', async () => {
+  let there = false;
+  await open(() => (there ? aChange() : new Refusal(404, 'This repository does not have the commit.', 'commit_not_found')));
+  expect(alerts().join()).toContain('This repository does not have the commit.');
+  there = true;
+  await press('Try again');
+  expect(document.querySelector('.diff-file')).not.toBeNull();
+});

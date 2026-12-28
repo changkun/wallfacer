@@ -48,11 +48,11 @@ A member is offered it in the settings and on the Shipping page of each workspac
 | **In production** | What is wrong with the released app, if you [connected a source](#in-production). |
 | **On the way to main** | Tasks whose work is accepted or in a pull request, with the one thing that holds each of them up. |
 | **By others** | Open pull requests that belong to no task. A press on one opens it for [your review](#reviewing-a-pull-request). |
-| **Not released yet** | What came onto the branch after the last release. |
+| **Not released yet** | What came onto the branch after the last release. A press on a commit opens what it changes. |
 | **Deployed** | The last deployment to each environment, if your project reports them to GitHub. |
 | **Released** | The last versions, and how far the workflows are that they started. |
 
-A row opens to its checks, with the end of the log of each that failed, and to its reviews. Checks, reviews, pull requests and deployments need a [connection to GitHub](configuration.md#github-tab); commits, tags and releases do not.
+A row that is on its way opens to its checks, with the end of the log of each that failed, and to its reviews. The page of a commit shows its changes, its task, who accepted it and its checks. Checks, reviews, pull requests and deployments need a [connection to GitHub](configuration.md#github-tab); commits, tags and releases do not.
 
 The open task shows the same for its own work under **Shipping**, from its pull request to its release.
 
@@ -136,7 +136,7 @@ The name is the one that git has for you. **Accepted-by: automation** means that
 
 It is off at first, because the lines carry the title of the task, and everybody who can read the repository sees them.
 
-**Record**, at the top of the Shipping page, lists what is on the branch: each change with who accepted it, what had checked it, and the first release that has it. You can narrow it to what was accepted without a person, not tested, landed with an [exception](rules.md#doing-it-anyway), or has no record. The last are commits from before, those that somebody made by hand, and those that Wallfacer makes when a spec is complete.
+**Record**, at the top of the Shipping page, lists what is on the branch: each change with who accepted it, what had checked it, and the first release that has it. A press on one opens its changes. You can narrow it to what was accepted without a person, not tested, landed with an [exception](rules.md#doing-it-anyway), or has no record. The last are commits from before, those that somebody made by hand, and those that Wallfacer makes when a spec is complete.
 
 The record is in git and nowhere else, so whoever can read the repository can read it, and nobody else. If GitHub squashes a pull request, it writes its own commit message and the lines may be missing there. The text of the pull request has them.
 

@@ -2895,6 +2895,10 @@ export interface ShippedChange {
   patch: string;
   /** the end of the patch is missing, because it is too long */
   cut: boolean;
+  /**
+   * Tasks are those that the record names, and the one that made the commit where nothing
+   * is recorded.
+   */
   tasks: ShippingTask[] | null;
 }
 
@@ -3052,14 +3056,6 @@ export interface ShippingPull {
 
 /** A Reason is what was found in a repository that speaks for a choice. */
 export type ShippingReason = 'deploys' | 'organization' | 'pull_only' | 'queue' | 'tags';
-
-/**
- * shippingRecord is a part of what git keeps of the changes of a repository, with those of
- * their tasks that are still here.
- */
-export interface ShippingRecord extends RecordPage {
-  tasks: ShippingTask[] | null;
-}
 
 /** Released is one release. */
 export interface ShippingRelease {

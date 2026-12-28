@@ -24,15 +24,6 @@ var (
 		"This repository does not have the commit.")
 )
 
-// shippingRecord is a part of what git keeps of the changes of a repository, with those of
-// their tasks that are still here.
-//
-//ts:export ShippingRecord
-type shippingRecord struct {
-	record.Page
-	Tasks []shipping.TaskName `json:"tasks"`
-}
-
 // GetRecord answers with what came onto the branch of a repository, who accepted it, and
 // what had looked at it before.
 func (b *Board) GetRecord(w http.ResponseWriter, r *http.Request) {
@@ -41,35 +32,31 @@ func (b *Board) GetRecord(w http.ResponseWriter, r *http.Request) {
 	if !b.requireGitFolder(w, r, folder) {
 		return
 	}
-	var answer shippingRecord
+	var page record.Page
 	newest, err := shipping.Newest(r.Context(), folder)
 	if err == nil {
-		answer.Page, err = record.Read(r.Context(), folder, newest, ask.Get("from"), record.Only(ask.Get("only")))
+		page, err = record.Read(r.Context(), folder, newest, ask.Get("from"), record.Only(ask.Get("only")))
 	}
 	switch {
 	case errors.Is(err, record.ErrQuestion):
 		fail(w, r, failRecordQuestion, nil)
 		return
 	case errors.Is(err, shipping.ErrNoBranch):
-		answer.Changes = []record.Change{}
+		page.Changes = []record.Change{}
 	case err != nil:
 		fail(w, r, failRecordUnread, err)
 		return
 	}
-	answer.Tasks = b.tasksIn(r, answer.Changes...)
-	httpjson.Write(w, http.StatusOK, answer)
+	httpjson.Write(w, http.StatusOK, page)
 }
 
-// tasksIn returns the tasks that changes name, as far as whoever asks can open them here.
-func (b *Board) tasksIn(r *http.Request, changes ...record.Change) []shipping.TaskName {
-	named := func(id string) bool {
-		return slices.ContainsFunc(changes, func(c record.Change) bool {
-			return slices.ContainsFunc(c.Entries, func(e record.Entry) bool { return strings.HasPrefix(id, e.Task) })
-		})
-	}
+// tasksOf returns the tasks that made a change of a folder, as far as whoever asks can open
+// them here.
+func (b *Board) tasksOf(r *http.Request, folder string, change record.Change) []shipping.TaskName {
 	tasks := []shipping.TaskName{}
 	for _, t := range b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), true) {
-		if named(t.ID.String()) {
+		named := slices.ContainsFunc(change.Entries, func(e record.Entry) bool { return strings.HasPrefix(t.ID.String(), e.Task) })
+		if named || t.CommitHashes[folder] == change.Commit {
 			tasks = append(tasks, shipping.TaskName{ID: t.ID, Title: t.Label()})
 		}
 	}
@@ -81,6 +68,8 @@ func (b *Board) tasksIn(r *http.Request, changes ...record.Change) []shipping.Ta
 //ts:export ShippedChange
 type shippedChange struct {
 	record.Whole
+	// Tasks are those that the record names, and the one that made the commit where nothing
+	// is recorded.
 	Tasks []shipping.TaskName `json:"tasks"`
 }
 
@@ -99,6 +88,6 @@ func (b *Board) GetCommit(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		fail(w, r, failRecordUnread, err)
 	default:
-		httpjson.Write(w, http.StatusOK, shippedChange{Whole: whole, Tasks: b.tasksIn(r, whole.Change)})
+		httpjson.Write(w, http.StatusOK, shippedChange{Whole: whole, Tasks: b.tasksOf(r, folder, whole.Change)})
 	}
 }

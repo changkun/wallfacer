@@ -20,6 +20,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/plan', component: () => import('./plan/PlanPage.vue'), meta: needsWorkspace },
   { path: '/notes/:id?', component: () => import('./notes/NotesPage.vue'), meta: needsWorkspace },
   { path: SHIPPING, component: () => import('./shipping/ShippingPage.vue'), meta: needsWorkspace },
+  { path: `${SHIPPING}/commit`, component: () => import('./shipping/CommitPage.vue'), meta: needsWorkspace },
   { path: `${SHIPPING}/review`, component: () => import('./shipping/review/ReviewPage.vue'), meta: needsWorkspace },
   { path: '/whiteboard', component: () => import('./whiteboard/WhiteboardPage.vue'), meta: needsWorkspace },
   { path: '/artifacts', component: () => import('./artifacts/ArtifactsView.vue'), meta: needsWorkspace },

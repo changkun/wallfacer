@@ -37,6 +37,6 @@ export async function openShipping(page: unknown, answers: Parameters<typeof ser
   const pinia = stores();
   const server = serve({ 'GET /shipping': page, 'GET /shipping/proposals': { proposals: [] }, 'GET /production': { sources: [], errors: [], older: [] }, 'GET /shipping/runs': { runs: [] }, ...answers });
   useTaskStore().replace([]);
-  await show(Shown, { pinia, at: '/shipping' });
-  return server;
+  const { router } = await show(Shown, { pinia, at: '/shipping' });
+  return { ...server, router };
 }

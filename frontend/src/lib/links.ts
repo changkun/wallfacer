@@ -49,6 +49,11 @@ export function eventLink({ uid, start, all_day }: { uid: string; start: string;
 
 export const SHIPPING = '/shipping';
 
+/** The page of a change of a repository, by its last commit. */
+export function commitLink(folder: string, commit: string): RouteLocationPathRaw {
+  return { path: `${SHIPPING}/commit`, query: { folder, commit } };
+}
+
 /** The page on which a person reviews a pull request of a repository. */
 export function reviewLink(folder: string, number: number): RouteLocationPathRaw {
   return { path: `${SHIPPING}/review`, query: { folder, number: String(number) } };

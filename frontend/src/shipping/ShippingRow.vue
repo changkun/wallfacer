@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // One line of the shipping page: its state, its name, the number or commit it is
-// known by, and the one fact that matters now. A press on the name opens what it
-// is about, and one anywhere else shows what is behind the fact, below the line.
+// known by, and the one fact that matters now. A press anywhere opens what it is
+// about. Where there is something behind the fact, a press beside the name shows
+// that below the line.
 import { ref } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
 import AppIcon from '../ui/AppIcon.vue';
@@ -9,18 +10,19 @@ import { besideControls } from '../ui/besideControls';
 import StateDot from './StateDot.vue';
 import type { Dot } from './facts';
 
-defineProps<{
+const props = defineProps<{
   dot: Dot; state?: string; name: string; to?: RouteLocationRaw; href?: string;
   mark?: string; /** Where its number leads, when the name leads to a task. */ markHref?: string;
   fact?: string; hint?: string; /** What the line has below it, as in "Checks". Without it there is nothing to open. */ more?: string;
 }>();
 const open = ref(false);
 const toggle = () => { open.value = !open.value; };
-const press = besideControls(toggle);
+const row = ref<HTMLElement | null>(null);
+const press = besideControls(() => { if (props.more) toggle(); else row.value?.querySelector<HTMLElement>('a.ship-row__name')?.click(); });
 </script>
 
 <template>
-  <li class="ship-row" :class="{ 'ship-row--open': open && more, 'ship-row--opens': more }" @click="more && press($event)">
+  <li ref="row" class="ship-row" :class="{ 'ship-row--open': open && more, 'ship-row--opens': more || to || href }" @click="press">
     <StateDot class="ship-row__dot" :dot="dot" :label="state" />
     <RouterLink v-if="to" class="ship-row__name" :to="to" :title="name">{{ name }}</RouterLink>
     <a v-else-if="href" class="ship-row__name" :href="href" target="_blank" rel="noopener" :title="name">{{ name }}</a>
@@ -49,7 +51,7 @@ const press = besideControls(toggle);
   font-size: var(--fs-base);
   transition: background-color var(--dur-hover);
 }
-.ship-row:hover:not(.ship-row--open) {
+.ship-row--opens:hover:not(.ship-row--open) {
   background: var(--bg-hover);
 }
 .ship-row--opens {

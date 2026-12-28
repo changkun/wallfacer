@@ -69,7 +69,7 @@ const connected = computed(() => !!production.data.value?.sources.length);
           :several="several(value)" @changed="page.reload()"
         />
       </ShippingSection>
-      <RepositoryPart v-for="r in value.repositories" :key="r.folder" :repository="r" :alone="!several(value)" @release="releasing = r" @changed="page.reload()" />
+      <RepositoryPart v-for="r in value.repositories" :key="r.folder" :repository="r" :alone="!several(value)" @release="releasing = r" />
     </template>
     <template #empty><p class="shipping__none">No folder of this workspace is a git repository.</p></template>
   </LoadState>

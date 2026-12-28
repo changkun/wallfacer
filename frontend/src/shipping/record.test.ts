@@ -8,7 +8,7 @@ const entry = (over: Partial<Entry> = {}): Entry => ({ task: '5b1c9a52', title: 
 const change = (title: string, over: Partial<Change> = {}): Change => ({
   commit: commit(title.length % 10), title, author: 'Kim Lee', at: minutesAgo(60 * 24 * 3), commits: 1, pull: 0, release: 'v0.7.0', entries: [entry()], ...over,
 });
-const answer = (changes: Change[], next = '') => ({ changes, next, tasks: [{ id: '5b1c9a52-0000-4000-8000-000000000000', title: 'Months' }] });
+const answer = (changes: Change[], next = '') => ({ changes, next });
 const RECORD = 'GET /shipping/record';
 /** What is asked: which repository, which of its changes, and from which on. */
 const asks = (folder = '/code/tally', only = '', from = '') => [folder, only, from].join(' ');
@@ -34,14 +34,7 @@ test('each change says who accepted it, what had looked at it and since when use
     'months | 66666666 | Accepted by Anna Berg · tested · reviewed · with an exception | v0.7.0 · 3d ago',
   ]);
   expect(control('#9 on GitHub').getAttribute('href')).toBe('https://github.example/octo/tally/pull/9');
-  expect(control('months').getAttribute('href')).toContain('task=5b1c9a52-0000');
-  expect(control('two at once').getAttribute('href')).toBe(`https://github.example/octo/tally/commit/${commit(1)}`);
-  await press('Record of months: Accepted by Anna Berg · tested · reviewed · with an exception');
-  expect([...document.querySelectorAll('dl > *')].map(wordsOf)).toEqual([
-    'Task', 'Months', 'Accepted', 'by Anna Berg', 'Tested', 'by an agent, make check', 'Reviewed', 'by agents, 2 findings',
-    'Looked at', 'a.sql', 'Exception', 'landed by a push (the site was down)',
-  ]);
-  expect(document.body.textContent).toContain('2 commits by Kim Lee');
+  expect(control('months').getAttribute('href')).toBe(`/shipping/commit?folder=/code/tally&commit=${commit(6)}`);
 });
 
 test('a person looks for what nobody has accepted, in one of the repositories, and further back', async () => {

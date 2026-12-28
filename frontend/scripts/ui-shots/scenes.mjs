@@ -387,6 +387,7 @@ export const SCENES = {
   'shipping-release': { at: '/shipping', before: onItsWay, open: press('Release') },
   'shipping-failing': { at: '/shipping', before: mainFails, open: press('Checks') },
   'shipping-here': { at: '/shipping' },
+  'shipping-commit': { at: '/shipping?tab=record', open: steps((page) => page.locator('.ship-row').nth(1).click(), (page) => page.locator('.diff-file').first().waitFor()) },
   'review-new': { at: REVIEW, before: toReview },
   'review-at-work': { at: REVIEW, before: isRead },
   review: { at: REVIEW, before: wasRead, open: press(/^The choice has no effect/) },

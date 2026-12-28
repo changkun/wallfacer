@@ -5,7 +5,7 @@
 import { computed, ref, watch } from 'vue';
 import { api } from '../api/client';
 import type { Full } from '../api/types';
-import type { RecordOnly, ShippingRecord } from '../api/types.gen';
+import type { RecordOnly, RecordPage } from '../api/types.gen';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useAction } from '../ui/action';
@@ -16,7 +16,7 @@ import RecordRow from './RecordRow.vue';
 import { ONLY, NONE_FOUND } from './record';
 import { useShippingStore } from './state';
 
-type Page = Full<ShippingRecord>;
+type Page = Full<RecordPage>;
 
 const { page: shipping } = useShippingStore();
 const repositories = computed(() => shipping.data.value?.repositories ?? []);
@@ -35,7 +35,6 @@ const older = ref<Page[]>([]);
 watch(first.data, () => { older.value = []; });
 const pages = computed(() => [...(first.data.value ? [first.data.value] : []), ...older.value]);
 const changes = computed(() => pages.value.flatMap((p) => p.changes));
-const tasks = computed(() => pages.value.flatMap((p) => p.tasks));
 const next = computed(() => pages.value.at(-1)?.next ?? '');
 const more = useAction(async (from: string) => {
   const page = await read(from);
@@ -63,7 +62,7 @@ const keeping = useAction(() => workspaces.update(open.id, { recorded: true }), 
     </div>
     <LoadState :of="first" failed="The record could not be loaded.">
       <ul v-if="changes.length" class="record__rows">
-        <RecordRow v-for="change in changes" :key="change.commit" :change="change" :tasks="tasks" :url="repository!.url" />
+        <RecordRow v-for="change in changes" :key="change.commit" :change="change" :folder="repository!.folder" :url="repository!.url" />
       </ul>
       <p v-else class="record__note">{{ next ? 'None among the newest changes.' : NONE_FOUND[only] }}</p>
       <button v-if="next" type="button" class="btn quiet record__more" :disabled="more.busy()" @click="more.run(next)">Show older ones</button>

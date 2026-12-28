@@ -12,8 +12,10 @@ const CHECKS = { checks: [
 const broken = aPull({ checks: { state: 'failed', passed: 1, failed: 2, running: 0, no_result: 0 }, merge: 'now' });
 const checks = () => [...document.querySelectorAll('.check')].map((li) => [...li.children].map(wordsOf).filter(Boolean).join(' '));
 
+const withChecks = aPage({ others: [work('', { task: null, pull: broken })], others_total: 1 });
+
 test('a row opens for its checks, and a failed one for the end of its log', async () => {
-  const server = await open(aPage({ others: [work('', { task: null, pull: broken })], others_total: 1 }), {
+  const server = await open(withChecks, {
     'GET /shipping/checks': CHECKS, 'GET /shipping/checks/42/log': { log: '--- FAIL: TestSum' },
   });
   await press(/^Checks of Quote in a reply/);
@@ -28,11 +30,11 @@ test('a row opens for its checks, and a failed one for the end of its log', asyn
 
 test('a check runs again, and the page follows', async () => {
   let again = false;
-  const server = await open(aPage(), {
+  const server = await open(withChecks, {
     'GET /shipping/checks': () => (again ? { checks: [check(42, 'test', 'running')] } : CHECKS),
     'POST /shipping/checks/42/rerun': () => { again = true; return {}; },
   });
-  await press(/^Checks of New logo/);
+  await press(/^Checks of Quote in a reply/);
   const asked = server.calls.filter((c) => c.call === 'GET /shipping').length;
   await press('Run again');
   expect(server.sent('POST /shipping/checks/42/rerun')).toEqual([{ folder: '/code/tally' }]);
@@ -44,8 +46,8 @@ test('checks that run are asked for again until they have ended', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
   try {
     let state = 'running';
-    const server = await open(aPage(), { 'GET /shipping/checks': () => ({ checks: [check(42, 'test', state)] }) });
-    await press(/^Checks of New logo/);
+    const server = await open(withChecks, { 'GET /shipping/checks': () => ({ checks: [check(42, 'test', state)] }) });
+    await press(/^Checks of Quote in a reply/);
     const asked = async () => {
       vi.advanceTimersByTime(30_000);
       await settle();

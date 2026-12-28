@@ -3,9 +3,8 @@
 // its releases.
 import { computed, ref } from 'vue';
 import { ago, dateTime, plural } from '../lib/format';
-import { taskLink } from '../lib/links';
+import { commitLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
-import CommitChecks from './CommitChecks.vue';
 import DeployedPart from './DeployedPart.vue';
 import ReleasedPart from './ReleasedPart.vue';
 import ShippingRow from './ShippingRow.vue';
@@ -14,7 +13,7 @@ import StateDot from './StateDot.vue';
 import { CHECK, branchFact, waitingText, type Repository } from './facts';
 
 const props = defineProps<{ repository: Repository; /** It is the only one of the workspace. */ alone: boolean }>();
-defineEmits<{ release: []; changed: [] }>();
+defineEmits<{ release: [] }>();
 
 const FEW = 8;
 const now = useNow();
@@ -47,11 +46,8 @@ const why = computed(() => {
       </template>
       <ShippingRow
         v-for="change in waiting" :key="change.commit" :dot="change.checks ? CHECK[change.checks].dot : 'none'" :state="change.checks ? CHECK[change.checks].text : 'No checks'"
-        :name="change.title" :to="change.task ? taskLink(change.task.id) : undefined" :mark="change.commit.slice(0, 8)" :fact="ago(change.at, now)" :hint="dateTime(change.at, now)"
-        :more="change.checks ? 'Checks' : undefined"
-      >
-        <template #below><CommitChecks :folder="repository.folder" :commit="change.commit" @changed="$emit('changed')" /></template>
-      </ShippingRow>
+        :name="change.title" :to="commitLink(repository.folder, change.commit)" :mark="change.commit.slice(0, 8)" :fact="ago(change.at, now)" :hint="dateTime(change.at, now)"
+      />
       <li v-if="repository.waiting.length > FEW" class="repository__more">
         <button type="button" class="btn quiet" @click="all = !all">{{ all ? 'Show fewer' : `Show ${plural(repository.waiting.length - FEW, 'more', 'more')}` }}</button>
       </li>
