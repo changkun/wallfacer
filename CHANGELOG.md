@@ -26,6 +26,15 @@ committed: the commit log already holds that.
 
 - The list of the models of OpenAI is that of today.
 
+### Easier to see and to press
+
+- **A commit opens on one press**, on the Shipping page and in its record: what it does to the
+  files, who accepted it, its task and its checks.
+
+- **An event of the week opens beside it**, and no longer at the far edge of the calendar.
+
+- The search and the chat window have the text size of the rest of the console.
+
 ### The first minutes
 
 - **Wallfacer opens on the chat**, and an empty chat has ways to begin that fit your project:
