@@ -37,7 +37,7 @@ A task that you take comes to your computer and is there like any other: start i
 - **The text** can be changed by everybody while the task is in the backlog, and always by whoever does it. When somebody changes the text of a task of yours, the card says who, and the automation waits until you press **I have read it**. Read it: your agent does what it says, with your rights.
 - **The order of the backlog** is the same for all. Drag a card to change it.
 - **A task can wait** for one of somebody else. It starts when that one is done. A task of your own can wait only for tasks that are on your computer.
-- **Withdraw** takes a task off the board. Whoever wrote it can do that, and the owner of the board, while nobody has it.
+- **Withdraw** takes a task off the board, while nobody has it.
 - **Finished tasks** leave the board after seven days. They stay on the computer that did them.
 - **Files and pictures** go with the text of a task. The others see them, and the agent of whoever takes the task gets them. This does not include files that you send to your agent in a message. A board can have 1 GB of files. One for which there is no room stays on your computer, and the open task says so.
 
@@ -49,7 +49,7 @@ A card that says **Only on this computer** has not reached the server. This is n
 
 What you and the agent have said to each other stays on your computer, and so do files that git ignores. Work that is landing cannot be handed over.
 
-When somebody has left the organization, anybody can take their tasks. The owner of the board can take one from somebody who is away. What they have done and not pushed stays on their computer, so this begins anew.
+**Take over** takes a task from somebody. The lead of its project and the owner of the board can do that, and everybody once that person [has left](#who-can-do-what). What they have done and not pushed stays on their computer, so this begins anew.
 
 ### Writing about a task
 
@@ -61,12 +61,12 @@ Agents do not get these messages. **Pass on to the agent** puts one into the fie
 
 ## Projects and notes
 
-**The [projects](projects.md) are the same for all.** Everybody can make one, change its goal and close it, and a task that you take is in the project that it had. A project is not closed while anybody has open work in it. The first project belongs to the board, too, so its name is that of all.
+**The [projects](projects.md) are the same for all.** Everybody can make one, and whoever makes it leads it: they change its name and its goal, close it, and can leave it to somebody else in its form. A task that you take is in the project that it had. A project is not closed while anybody has open work in it. The owner of the board leads the first one.
 
 **A [note](notes.md) is yours alone until you share it.** Choose **Share with the team** in the menu of an open note. Everybody who sees the board can then read it, write in it and find it, and their agents are told of it. Its recording, its transcript and what Wallfacer proposed from it stay with you, and only you can record, have it written up or delete it.
 
 - **When two people write at the same time**, the text that reaches the server first counts. What the other one wrote becomes a note of their own, with "(my version)" in its title, and the shared note has a link to it.
-- **Stop sharing** takes a note away from the others. You keep it. Whoever owns the board can do this for every note.
+- **Stop sharing** takes a note away from the others. You keep it.
 - **Deleting a shared note** deletes it for everybody, so it needs the server.
 
 Whoever does not see the board any more loses the notes that others have shared. What they wrote in one without a connection stays with them.
@@ -84,6 +84,23 @@ If you do not see a board that you expect:
 - The folders of both of you need the same address of the repository. SSH and HTTPS are the same, but an address with an SSH alias, such as `git@github-work:acme/shop.git`, counts as another repository.
 
 When the host refuses your access, the board is gone for you at the next question. Your own tasks stay on your computer.
+
+## Who can do what
+
+Everybody who sees the board can write tasks, change them in the backlog, take one that nobody has, ask somebody to take it, write about it, make projects and say what belongs to them. The rest is up to these:
+
+| What | Who can do it |
+|---|---|
+| Start, stop and answer the agent of a task, hand the task over | Whoever has the task |
+| Take a task from somebody | The lead of its project, the owner of the board |
+| Withdraw a task | Whoever wrote it, the lead of its project, the owner of the board |
+| Stop sharing a note | Whoever shared it, the lead of its project, the owner of the board |
+| Change the name and the goal of a project, close it, say who leads it | Its lead, the owner of the board |
+| Change the name and the owner of the board, take it down | The owner of the board |
+
+Whoever has left the organization, or cannot read the code at the host any more, holds nothing on the board. Anybody can take their tasks. The owner of the board leads their projects. When it is the owner of the board who has left, anybody can take the board over in its settings. A computer that is switched off changes none of this.
+
+The owners of the organization have no rights of their own on a board. They say who is a member and which [rules](rules.md) hold.
 
 ## What is where
 
@@ -109,7 +126,7 @@ The page of the organization on the server has the same boards, under **Board**.
 
 ## Its name and its end
 
-The settings of the workspace have, under **Team**, the name of the board, its owner and who sees it. Whoever shared the board is its owner, and can give it to somebody else. If the owner has left the organization, anybody can become it.
+The settings of the workspace have, under **Team**, the name of the board, its owner and who sees it. Whoever shared the board is its owner, and can give it to somebody else. If the owner has left, anybody can press **Take it over**.
 
 - **Show only mine…** ends it for your workspace. Your open tasks stay with all that was done, and are yours alone. On the board they are there for whoever wants them, without your changes.
 - **Take it down…** ends it for everybody. Tasks that nobody works on are gone, with what was said about them. Each member keeps the tasks that they work on. Only the owner of the board can do this.

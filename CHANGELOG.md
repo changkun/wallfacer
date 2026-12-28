@@ -130,6 +130,19 @@ committed: the commit log already holds that.
   comments to a computer with v0.8.0 or older. The person at that computer sees only their
   own work there, and the others do not see it.
 
+### Who can do what in a team
+
+- **A project has a lead**: whoever makes it, until they leave it to somebody else in its form. Only
+  the lead and the owner of the board change its name and its goal and close it.
+
+- **The lead can also** take a task of the project from somebody, withdraw one, and end that a
+  note in it is shared, as the owner of the board can.
+
+- When the owner of a board has left, anybody can take it over. It can be renamed and taken
+  down after that.
+
+- The guide says who can do what in [one table](https://github.com/changkun/wallfacer/blob/main/docs/guide/team.md#who-can-do-what).
+
 ### Rules for a team
 
 - **An owner can say what the organization requires** of the work in its repositories: how

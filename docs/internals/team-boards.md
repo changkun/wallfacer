@@ -25,6 +25,15 @@ A board that the person may not see is answered like one that does not exist. Th
 
 The comments on specs have [a key of their own](auth-and-identity.md#the-key-for-comments), because a repository can have comments and be on no board.
 
+## Who may do what
+
+`teamboard.Rights` is the one table: for each act, the parts that may do it, such as the lead of the project. `teamboard.May` answers from it on the server, on the computer and, since each view of a board has the table, in the console (`team/rights.ts`). To let somebody else do something is a change of this table and of nothing else. Whether an act is possible at the moment is no right, and is decided where it is done: a task that is over cannot be taken by anybody.
+
+- The server is the only one that enforces it. The computer asks before it changes a project here, so that the person hears it at once.
+- `View.HasGone` is about somebody who is no member any more, or whom the host refuses the code: there is no row of theirs in `board_readers`. A computer that has not proved its keys for a day has its row, so its person does not see the board and has not gone (`Person.Sees`, `Person.Gone`).
+- Who has gone holds nothing. Their tasks can be taken by anybody, `LeadOf` answers with the owner of the board, and anybody can make themselves the owner of their board. Only then can they rename it or take it down.
+- `board_projects.lead` is known only to the server. A computer sends projects without it, and `POST …/projects/{project}/lead` changes it.
+
 ## What the server keeps
 
 The texts and titles, reporter and owner, order, tags, what a task waits for, messages, who did what, and what the computer of the owner has said last about how a task stands. It gets no output, no changes and no paths.
@@ -66,7 +75,7 @@ A text names its files by ID, name, type and size. `giveFiles` has the server ke
 
 ### Projects
 
-Each side changes a project as a whole, and there is no single writer. `team-projects.json` in the data of the workspace has what both sides had last (`metOnDisk`), and `merging` compares three texts: a field that only one side changed is that of this side, and one that both changed is that of the server. Specs are added and removed one by one. On the board, a spec is named by repository and path; one in a folder without a repository of the board stays here and is not sent.
+Each side changes a project as a whole, and there is no single writer. `team-projects.json` in the data of the workspace has what both sides had last (`metOnDisk`), and `merging` compares three texts: a field that only one side changed is that of this side, and one that both changed is that of the server. The name, the goal and whether it is open are always those of the server when the person may not change them (`mayChange`), so a change that was made while the computer was away goes back. Specs are added and removed one by one. On the board, a spec is named by repository and path; one in a folder without a repository of the board stays here and is not sent.
 
 ### Notes
 

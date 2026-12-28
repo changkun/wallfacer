@@ -49,7 +49,9 @@ A project in which tasks are open or routines are switched on cannot be closed. 
 
 ## In a team
 
-A [board that a team shares](team.md#projects-and-notes) has the same projects for all. When two people change one at the same time, each change stays if they changed different things, such as the name and the goal. Two people who make a project of the same name without a connection get two, and one of them can be renamed.
+A [board that a team shares](team.md#projects-and-notes) has the same projects for all. Whoever makes a project leads it. The lead and the owner of the board change its name and its goal, close it, and choose under **Who leads it** who does so from then on. For the others the menu has **About this project…**, which shows the lead and the goal. Everybody can move work and specs into it.
+
+If you change a project without a connection and somebody else leads it by then, your change of its name or its goal goes back once you are connected. When two people change one at the same time, each change stays if they changed different things, such as the name and the goal. Two people who make a project of the same name without a connection get two, and one of them can be renamed.
 
 A project in which somebody else has open work cannot be closed. Specs belong to a project for all if they are in a repository of the board.
 
