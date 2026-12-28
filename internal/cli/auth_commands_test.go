@@ -7,21 +7,31 @@ import (
 	"encoding/base64"
 	"maps"
 	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"golang.org/x/oauth2"
-
 	"latere.ai/x/pkg/authkit/cli"
 )
 
 // ownSignIn gives the test a home of its own, so the sign-in it stores is
-// seen by no other test, and returns the store at the default path.
+// seen by no other test, and returns the store at the default path. It is a
+// folder in the home of the tests: a command that the test starts would make
+// another home if it found itself outside of that one, and leave it behind.
 func ownSignIn(t *testing.T) *cli.FileTokenStore {
 	t.Helper()
-	home := t.TempDir()
+	all, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	home, err := os.MkdirTemp(all, "own-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(home) }) // it goes with that of the tests at the latest
 	for _, k := range []string{"HOME", "USERPROFILE", "XDG_CONFIG_HOME", "AppData"} {
 		t.Setenv(k, home)
 	}
