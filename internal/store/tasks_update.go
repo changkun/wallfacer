@@ -433,12 +433,29 @@ func (s *Store) UpdateTaskEnvironment(_ context.Context, id uuid.UUID, env Execu
 // asked for it, and grants it a new round of automatic retries. freshStart
 // makes the next run begin without the session and the worktree of the last.
 func (s *Store) ResetTaskForRetry(_ context.Context, id uuid.UUID, newPrompt string, freshStart bool) error {
-	return s.mutateTask(id, func(t *Task) error {
+	return s.startOver(id, func(t *Task) error {
 		t.startOver(newPrompt, freshStart)
 		t.AutoRetryCount = 0
 		t.AutoRetryBudget = maps.Clone(defaultAutoRetryBudget)
 		return nil
 	})
+}
+
+// startOver changes a task that begins again. The turns count from 1 again, so the output of the
+// ones that are given up goes: it would stand among that of the next run.
+func (s *Store) startOver(id uuid.UUID, fn func(t *Task) error) error {
+	if err := s.mutateTask(id, fn); err != nil {
+		return err
+	}
+	keys, err := s.backend.ListBlobs(id, turnPrefix)
+	for _, key := range keys {
+		err = errors.Join(err, s.backend.DeleteBlob(id, key))
+	}
+	if err != nil {
+		// The task begins again nevertheless, and only its record says too much.
+		logger.Store.Warn("the output of an earlier run is still there", "task", id, "error", err)
+	}
+	return nil
 }
 
 // ErrNoAutoRetryLeft is returned by AutoRetryTask for a task that did not
@@ -450,7 +467,7 @@ var ErrNoAutoRetryLeft = errors.New("no automatic retry left")
 // grants new ones. The task gets this moment as its date, so that it starts whether or
 // not the workspace starts tasks by itself: somebody has started this one already.
 func (s *Store) AutoRetryTask(_ context.Context, id uuid.UUID) error {
-	return s.mutateTask(id, func(t *Task) error {
+	return s.startOver(id, func(t *Task) error {
 		if t.Status != TaskStatusFailed || !IsAutoRetryEligible(*t, t.FailureCategory) {
 			return ErrNoAutoRetryLeft
 		}
@@ -490,6 +507,7 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	t.StopReason = nil
 	t.Steps = nil
 	t.Turns = 0
+	t.TruncatedTurns = nil
 	t.CommitHashes = nil
 	t.BaseCommitHashes = nil
 	t.dropTest()
