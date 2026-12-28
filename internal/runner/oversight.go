@@ -8,6 +8,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -18,9 +19,8 @@ import (
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/store"
-
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/store"
 )
 
 // GenerateOversight has an agent summarize what the task's agent did, and
@@ -178,28 +178,23 @@ func (r *Runner) buildActivityLog(ctx context.Context, taskID uuid.UUID, fromTur
 	return activities, nil
 }
 
-// buildTurnTimestamps maps turn number → timestamp by scanning span_start
-// events for the "agent_turn" phase. Using span_start times (when the
-// agent began) rather than output event times (when the agent
-// finished) ensures that phase timestamps align with span.StartedAt in the
-// flamegraph, preventing the first span of each phase from being
-// misattributed to the preceding phase.
+// buildTurnTimestamps maps a turn to the time at which its agent began, which the label of its
+// span names: `agent_turn_3`. A task that began again has a second span for the same number, and
+// its later one is of the output that is there. The time of the end would put the first span of
+// a phase into the phase before.
 func buildTurnTimestamps(events []store.TaskEvent) map[int]time.Time {
 	result := make(map[int]time.Time)
-	turn := 0
 	for _, e := range events {
 		if e.EventType != store.EventTypeSpanStart {
 			continue
 		}
-		var data store.SpanData
-		if err := json.Unmarshal(e.Data, &data, jsonopt.Read); err != nil {
+		var span store.SpanData
+		if err := json.Unmarshal(e.Data, &span, jsonopt.Read); err != nil || span.Phase != "agent_turn" {
 			continue
 		}
-		if data.Phase != "agent_turn" {
-			continue
+		if turn, err := strconv.Atoi(span.Label[strings.LastIndexByte(span.Label, '_')+1:]); err == nil {
+			result[turn] = e.CreatedAt
 		}
-		turn++
-		result[turn] = e.CreatedAt
 	}
 	return result
 }

@@ -23,10 +23,9 @@ import (
 // buildTurnTimestamps
 // ---------------------------------------------------------------------------
 
-// TestBuildTurnTimestampsCountsAgentTurnSpanStarts verifies that each
-// span_start event for the "agent_turn" phase maps to consecutive turn
-// numbers, and that their timestamps represent agent start times.
-func TestBuildTurnTimestampsCountsAgentTurnSpanStarts(t *testing.T) {
+// TestBuildTurnTimestampsOfAgentTurnSpans verifies that each span_start event of the
+// "agent_turn" phase gives the turn that its label names the time at which the agent began.
+func TestBuildTurnTimestampsOfAgentTurnSpans(t *testing.T) {
 	t.Parallel()
 	t1 := time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC)
 	t2 := time.Date(2024, 1, 15, 10, 5, 0, 0, time.UTC)

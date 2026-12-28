@@ -159,8 +159,7 @@ func (x *taskRun) begin(w *worker, from, prompt, fresh string) (turn int, _ runA
 	if x.testing {
 		kind = "test_"
 	}
-	// The summary of a task finds the time of a turn by counting the spans, so they begin in
-	// the order of the turns.
+	// The summary of a task finds the time of a turn by the number in the label.
 	return turn, opts, x.tellOfBudget(w, prompt, talk.ID == "", turn), x.span("agent_turn", kind+strconv.Itoa(turn))
 }
 

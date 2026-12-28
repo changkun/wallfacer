@@ -88,6 +88,23 @@ func TestEdge_TurnTimestampsSkipUnreadableEvents(t *testing.T) {
 	}
 }
 
+// TestEdge_TurnTimestampsOfATaskThatBeganAgain checks that a turn has the time of the last run,
+// whose output is the one that is there.
+func TestEdge_TurnTimestampsOfATaskThatBeganAgain(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	turn := func(label string, after time.Duration) store.TaskEvent {
+		return store.TaskEvent{EventType: store.EventTypeSpanStart, Data: []byte(`{"phase":"agent_turn","label":"` + label + `"}`), CreatedAt: at.Add(after)}
+	}
+	got := buildTurnTimestamps([]store.TaskEvent{
+		turn("agent_turn_1", 0), turn("agent_turn_2", time.Minute),
+		turn("agent_turn_1", time.Hour), turn("test_2", 2*time.Hour),
+	})
+	if !got[1].Equal(at.Add(time.Hour)) || !got[2].Equal(at.Add(2*time.Hour)) || len(got) != 2 {
+		t.Errorf("timestamps = %v, want those of the second run", got)
+	}
+}
+
 // TestEdge_OversightKeepsDistinctTimestamps checks that phases that already
 // carry different times keep them.
 func TestEdge_OversightKeepsDistinctTimestamps(t *testing.T) {
