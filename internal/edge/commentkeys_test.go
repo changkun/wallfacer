@@ -189,7 +189,7 @@ func TestCommentKeys_KeptWhenSomethingFails(t *testing.T) {
 	cy, _ := reading(t, host, testrepo.Write)
 	cy.look(t.Context(), false)
 	cy.workspaces = func() ([]workspace.Workspace, error) { return nil, errors.New("no list") }
-	cy.asked[commentedRepo] = reply{yes: time.Now()}
+	cy.asked[commentedRepo] = hostAnswer{yes: time.Now()}
 	cy.makeFirstKey(t.Context(), commentedRepo) // which does not know the folder
 
 	for _, want := range []string{"can be missing", "takes no key", "goes without a key"} {

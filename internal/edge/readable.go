@@ -41,12 +41,12 @@ type readable struct {
 	ask func(ctx context.Context, folder string) (boardkey.Keys, error)
 
 	mu    sync.Mutex
-	asked map[string]reply           // by coordinator.RepoKey
+	asked map[string]hostAnswer      // by coordinator.RepoKey
 	said  []coordinator.WorkspaceRef // what the server was told last
 }
 
-// A reply is what a host has said about a repository.
-type reply struct {
+// A hostAnswer is what a host has said about a repository.
+type hostAnswer struct {
 	yes  time.Time         // when it said last that the person can read it, or zero
 	keys map[string]string // of the boards, by their IDs
 	// comments are the keys for the comments on specs.
@@ -54,7 +54,7 @@ type reply struct {
 	keyRefused time.Time // when the host last did not take a key for comments, or zero
 }
 
-func (r reply) counts() bool { return time.Since(r.yes) < yesCounts }
+func (r hostAnswer) counts() bool { return time.Since(r.yes) < yesCounts }
 
 // announcer is the connection to the server.
 type announcer interface {
@@ -107,7 +107,7 @@ func (r *readable) look(ctx context.Context, again bool) {
 		return
 	}
 	r.mu.Lock()
-	maps.DeleteFunc(r.asked, func(repo string, _ reply) bool { return folders[repo] == nil })
+	maps.DeleteFunc(r.asked, func(repo string, _ hostAnswer) bool { return folders[repo] == nil })
 	r.mu.Unlock()
 	var questions errgroup.Group
 	questions.SetLimit(askedAtOnce)
@@ -152,12 +152,12 @@ func (r *readable) folders() (map[string][]string, error) {
 // one with a key and one with a password, and one that works is enough.
 func (r *readable) askAbout(ctx context.Context, repo string, folders []string) {
 	before := r.last(repo).comments.Present()
-	var said reply
+	var said hostAnswer
 	for _, folder := range folders {
 		found, err := r.ask(ctx, folder)
 		if err == nil {
 			// By the clock on the wall, because the other one stands still while the computer sleeps.
-			said = reply{yes: time.Now().Round(0), keys: found.Boards, comments: r.commentKeys(ctx, repo, folder, found.Comments)}
+			said = hostAnswer{yes: time.Now().Round(0), keys: found.Boards, comments: r.commentKeys(ctx, repo, folder, found.Comments)}
 			break
 		}
 		logger.Main.InfoContext(ctx, "a host does not let the person read a repository", "repository", repo, "error", err)
@@ -165,7 +165,7 @@ func (r *readable) askAbout(ctx context.Context, repo string, folders []string) 
 	if ctx.Err() != nil {
 		return
 	}
-	r.change(repo, func(last *reply) {
+	r.change(repo, func(last *hostAnswer) {
 		if said.yes.IsZero() {
 			return // the last answer counts for a while
 		}
@@ -178,17 +178,17 @@ func (r *readable) askAbout(ctx context.Context, repo string, folders []string) 
 }
 
 // last returns what is known of a repository.
-func (r *readable) last(repo string) reply {
+func (r *readable) last(repo string) hostAnswer {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.asked[repo]
 }
 
-func (r *readable) change(repo string, how func(*reply)) {
+func (r *readable) change(repo string, how func(*hostAnswer)) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.asked == nil {
-		r.asked = map[string]reply{}
+		r.asked = map[string]hostAnswer{}
 	}
 	said := r.asked[repo]
 	how(&said)

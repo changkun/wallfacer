@@ -25,7 +25,7 @@ const (
 )
 
 // takesKeys reports whether a new key can be offered to the host.
-func (r reply) takesKeys() bool { return time.Since(r.keyRefused) >= keyAgainAfter }
+func (r hostAnswer) takesKeys() bool { return time.Since(r.keyRefused) >= keyAgainAfter }
 
 // commentKeys returns the keys for the comments on a repository, of which the host has
 // just named the present one. The commits behind it are read only when it is another one
@@ -54,7 +54,7 @@ func (r *readable) makeKey(ctx context.Context, repo string, folders []string) {
 	for _, folder := range folders {
 		made, err := boardkey.RenewComments(ctx, folder, last)
 		if err == nil {
-			r.change(repo, func(said *reply) { said.comments = made })
+			r.change(repo, func(said *hostAnswer) { said.comments = made })
 			return
 		}
 		if refused, ok := errors.AsType[*gitremote.Refused](err); ok && refused.Moved {
@@ -63,7 +63,7 @@ func (r *readable) makeKey(ctx context.Context, repo string, folders []string) {
 		}
 		logger.Main.InfoContext(ctx, "a host takes no key for comments from this computer", "repository", repo, "error", err)
 	}
-	r.change(repo, func(said *reply) { said.keyRefused = time.Now() })
+	r.change(repo, func(said *hostAnswer) { said.keyRefused = time.Now() })
 }
 
 // makeFirstKey gives a repository a key when somebody is about to comment there and it has
