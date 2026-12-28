@@ -27,7 +27,7 @@ jobs:
         run: make lint-truncate
 
   # Builds https://changkun.de/tools/wallfacer/ and follows its links; see
-  # site/README.md. Publishing it is `make site-deploy`.
+  # site/README.md. website.yml publishes it.
   site:
     runs-on: ubuntu-latest
     steps:

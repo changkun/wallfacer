@@ -88,7 +88,7 @@ WALLFACER_TEST_DATABASE_URL='postgres://user:pass@localhost:5432/postgres?sslmod
 
 ## The website
 
-<https://changkun.de/tools/wallfacer/> is a folder of files that `make site` builds from [site/](../../site/README.md): the start page, this documentation and the changelog. It is not part of the program. `make site-dev` shows it while you edit, CI builds it and follows its links, and `make site-deploy` publishes it from a clean checkout of `main`.
+<https://changkun.de/tools/wallfacer/> is a folder of files that `make site` builds from [site/](../../site/README.md): the start page, this documentation and the changelog. It is not part of the program. `make site-dev` shows it while you edit, and CI builds it and follows its links. A release publishes it, and `make site-deploy` does so at any other time; see [Publishing](../../site/README.md#publishing).
 
 ## Making a release
 

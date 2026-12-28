@@ -76,8 +76,6 @@ test-frontend:
 # ---- The website ----------------------------------------------------------
 # https://changkun.de/tools/wallfacer/ is the folder site/dist, see
 # site/README.md. The server hands out files and needs no restart.
-SITE_HOST ?= changkunde
-SITE_DIR  := /www/changkun.de/tools/wallfacer
 
 site:                                                                    ## Build the website into site/dist/
 	cd site && bun install --frozen-lockfile && bun run build
@@ -88,13 +86,16 @@ site-dev:                                                                ## Show
 site-test:
 	cd site && bun install --frozen-lockfile && bun run check && bun run test
 
-# The files beside the pages go first and stay when they are replaced: the cache
-# in front of the server can hand out the page of the version before once more,
-# and it names them.
-site-deploy: site-test site                                              ## Publish the website
-	ssh $(SITE_HOST) mkdir -p $(SITE_DIR)/
-	rsync -rltz site/dist/a/ $(SITE_HOST):$(SITE_DIR)/a/
-	rsync -rltz --delete --exclude /a/ site/dist/ $(SITE_HOST):$(SITE_DIR)/
+# GitHub builds and publishes what the branch `website` points to, see
+# .github/workflows/website.yml. No key of the server is needed here.
+SITE_REF ?=
+site-deploy:                                                             ## Publish the website of the newest release, or of SITE_REF=
+	git fetch --quiet --tags origin
+	ref="$(SITE_REF)"; \
+	ref="$${ref:-$$(git tag --list 'v*' --sort=-v:refname | grep -v -m1 -e -)}"; \
+	git cat-file -e "$$ref:.github/workflows/website.yml" || { \
+	  echo "$$ref has no workflow for the website: start the one of main at GitHub, with $$ref" >&2; exit 1; }; \
+	git push --force origin "$$ref^{commit}:refs/heads/website"
 
 # The shared bar plus the frontend typecheck and the guardrails.
 lint-all: check lint-js lint-truncate

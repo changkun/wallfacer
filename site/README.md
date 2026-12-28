@@ -6,7 +6,7 @@ This folder makes <https://changkun.de/tools/wallfacer/>: the start page in Engl
 |---|---|
 | `make site-dev` | shows the site on <http://localhost:8480/tools/wallfacer/> and builds it again when a file changes |
 | `make site-test` | checks the types, builds the site and tests it |
-| `make site-deploy` | tests, builds and publishes it |
+| `make site-deploy` | has GitHub test, build and publish the site of the newest release, or of `SITE_REF=…` |
 
 The site is a folder of files, `site/dist`, that any web server can hand out under any address. The build stops when a link leads nowhere.
 
@@ -27,6 +27,13 @@ The pictures of the console are those of the guide, from `docs/guide/images`. `f
 
 ## Publishing
 
-Publish from a clean checkout of `main`, after a release and whenever the guide or the site has changed: the server shows the state of the last `make site-deploy`. The command copies `site/dist` with `rsync` to `/www/changkun.de/tools/wallfacer` on the host that the SSH settings call `changkunde`; `SITE_HOST=…` names another. Pages that are no longer part of the site are deleted there.
+Every release publishes the site of its commit, so the guide describes what people can install. `.github/workflows/website.yml` does it: it tests and builds the site, copies `site/dist` with `rsync` to the server, and waits until the new pages arrive from <https://changkun.de/tools/wallfacer/>. Pages that are no longer part of the site are deleted there.
 
-Pictures, scripts and styles carry a hash of their content in their name, because the cache in front of the server and the browser keep them for hours. A page can come from that cache once after a change, and the next request brings the new one. The old page names the old files, so these stay on the server in the folder `a`. It can be deleted there at any time; the next `make site-deploy` fills it again.
+There are two ways to publish at another time. Neither needs access to the server, so a session of Claude in the cloud can do it too.
+
+- `make site-deploy` publishes the newest release again, and `make site-deploy SITE_REF=origin/main` what is on `main`. The command moves the branch `website` to that commit, and a push to this branch starts the workflow. The commit must have the workflow, so releases up to v0.8.0 cannot be published in this way. What is on `main` can describe functions that no release has yet.
+- **Run workflow**, on the page of the workflow at GitHub, takes a tag, a branch or a commit. With **dry-run** it only lists what would change.
+
+The workflow signs in to the server as the user `wallfacer-site`, who can write to `/www/changkun.de/tools/wallfacer` and to no other folder of the server's websites, and whose key can only start `rsync` in that folder. The key (`SITE_KEY`), the address (`SITE_HOST`, as `user@host`) and the public keys of the server (`SITE_HOST_KEYS`) are secrets of the environment `website` at GitHub. Only `main`, `website` and the tags of releases can use it.
+
+Pictures, scripts and styles carry a hash of their content in their name, because the cache in front of the server and the browser keep them for hours. A page can come from that cache once after a change, and the next request brings the new one. The old page names the old files, so these stay on the server in the folder `a`. It can be deleted there at any time; the next time the site is published fills it again.

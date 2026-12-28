@@ -6,7 +6,7 @@ name: Release
 # them plus their supply-chain attestation (SHA256 checksums, an SPDX SBOM, and
 # keyless cosign signatures over both).
 #
-# Nothing is deployed. `make site-deploy` publishes the website.
+# After that, website.yml publishes the website of the release.
 #
 # Vendored rather than delegated to a shared reusable workflow: this repo lives
 # under a personal account and GitHub cannot call an org-private reusable
@@ -165,3 +165,14 @@ jobs:
               --notes-file notes.md --verify-tag \
               dist/*
           fi
+
+  # The website describes the newest release, so one for testing leaves it as it is.
+  website:
+    needs: release
+    if: ${{ !contains(github.ref_name, '-') }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/website.yml
+    with:
+      ref: ${{ github.ref_name }}
+    secrets: inherit
