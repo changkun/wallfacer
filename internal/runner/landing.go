@@ -28,6 +28,7 @@ import (
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // landing brings the accepted work of one task onto its targets. It waits for
@@ -235,6 +236,10 @@ type part struct {
 
 func (p *part) name() string { return filepath.Base(p.folder) }
 
+// copy returns the working copy of a part that is not plain. The remote and the branches are
+// reached from the person's folder, which has the commits of the work once they are delivered.
+func (p *part) copy() workcopy.Copy { return workcopy.Copy{Folder: p.folder, Dir: p.worktree} }
+
 // land does all steps, and waits for its turn after the first.
 func (l *landing) land(task *store.Task) error {
 	if len(task.WorktreePaths) == 0 {
@@ -309,16 +314,15 @@ func (p *part) hasNoTarget() error {
 }
 
 // isThere reports whether a target, which is at the commit here, has the recorded
-// work of a task whose worktree is gone. The worktree is the last thing that a
+// work of a task whose working copy is gone. That is the last thing that a
 // landing removes.
 func (l *landing) isThere(task *store.Task, p *part, here string) (bool, error) {
 	recorded := cmp.Or(task.CommitHashes[p.folder], task.BaseCommitHashes[p.folder])
 	if recorded == "" || here == "" || onDisk(p.worktree) {
 		return false, nil
 	}
-	branch, err := gitbranch.Tip(l.ctx, p.folder, gitbranch.Local(task.BranchName))
-	if err != nil || branch != "" {
-		return false, err
+	if p.copy().State() != workcopy.Lost {
+		return false, nil
 	}
 	return gitbranch.Has(l.ctx, p.folder, here, recorded)
 }
@@ -427,7 +431,7 @@ func (l *landing) findBase(ctx context.Context, p *part) error {
 		}
 	}
 	var err error
-	if p.tip, err = gitbranch.Tip(ctx, p.worktree, "HEAD"); err != nil {
+	if p.tip, err = p.copy().Deliver(ctx); err != nil {
 		return err
 	}
 	if _, err := l.isMerged(ctx, p); err != nil || p.merged {
@@ -515,7 +519,7 @@ func (l *landing) putOnBase(ctx context.Context, task *store.Task, p *part) erro
 	}
 	l.putOn(ctx, task.Tested[p.folder], p.folder, p.base)
 	var err error
-	p.tip, err = gitbranch.Tip(ctx, p.worktree, "HEAD")
+	p.tip, err = p.copy().Deliver(ctx)
 	return err
 }
 
@@ -538,22 +542,34 @@ func (r *Runner) build(ctx context.Context, p *part, way shipchoice.Land) error 
 }
 
 func (r *Runner) rebase(ctx context.Context, p *part) error {
-	err := gitbranch.Rebase(ctx, p.worktree, p.base)
-	if conflict, ok := errors.AsType[*gitbranch.Conflict](err); ok {
-		return r.conflictMessage(ctx, p, incoming{branch: p.target, commit: p.base}, conflict.Files)
+	start, err := workcopy.Start(ctx, p.worktree)
+	if err != nil {
+		return err
 	}
-	return err
+	from, err := beginningOf(ctx, p.worktree, start, []string{p.base})
+	if err != nil {
+		return err
+	}
+	err = gitbranch.Rebase(ctx, p.worktree, p.base, from)
+	if conflict, ok := errors.AsType[*gitbranch.Conflict](err); ok {
+		return r.conflictMessage(ctx, p, incoming{branch: p.target, commit: p.base, from: from}, conflict.Files)
+	}
+	if err != nil {
+		return err
+	}
+	return p.copy().Rebased(ctx, p.base)
 }
 
 // incoming is a commit that work does not fit on.
 type incoming struct {
 	branch, commit string
-	merges         bool // it has to be merged, because others can have the branch of the task
+	from           string // where the work begins; empty when it is to be merged
+	merges         bool   // it has to be merged, because others can have the branch of the task
 }
 
 // conflictMessage tells the agent of a task that its work does not fit any more.
 func (r *Runner) conflictMessage(ctx context.Context, p *part, with incoming, files []string) error {
-	fork, err := gitbranch.Fork(ctx, p.worktree, with.commit)
+	fork, err := gitbranch.Fork(ctx, p.worktree, "HEAD", with.commit)
 	if err != nil {
 		return err
 	}
@@ -561,10 +577,14 @@ func (r *Runner) conflictMessage(ctx context.Context, p *part, with incoming, fi
 	if err != nil {
 		return err
 	}
+	from := with.from
+	if from == fork {
+		from = "" // git finds it by itself
+	}
 	return &toAgent{
 		From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict,
 		Text: r.promptsMgr.ConflictResolution(prompts.ConflictData{
-			ContainerPath: p.worktree, DefaultBranch: with.branch, Commit: with.commit, Merge: with.merges, Files: files, CameIn: came,
+			ContainerPath: p.worktree, DefaultBranch: with.branch, Commit: with.commit, From: from, Merge: with.merges, Files: files, CameIn: came,
 		}),
 		note:   fmt.Sprintf("The work conflicts with %s of %s in %s.", with.branch, p.name(), few(files)),
 		detail: strings.Join(files, "\n"),

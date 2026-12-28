@@ -24,7 +24,7 @@ func (r *Runner) TakeOver(ctx context.Context, id uuid.UUID, folder, target stri
 		Branch: branchOf(id), Worktrees: r.planWorktrees(id, []string{folder}), Targets: map[string]string{folder: target},
 		Pulls: map[string]store.PullRef{folder: {ID: pull.ID, Number: pull.Number, URL: pull.URL, Branch: pull.Branch}},
 	}
-	if err := r.beginAt(ctx, folder, work.Worktrees[folder], work.Branch, pull.Head); err != nil {
+	if _, err := newCopy(ctx, folder, work.Worktrees[folder], work.Branch, beginning{commit: pull.Head}); err != nil {
 		r.CleanupWorktrees(id, work.Worktrees, work.Branch)
 		return store.Work{}, err
 	}

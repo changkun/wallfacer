@@ -7,7 +7,7 @@ import (
 	"context"
 	"strings"
 
-	"latere.ai/x/pkg/gitutil"
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // Undo takes back what the commits after from have changed, up to and with the
@@ -18,7 +18,7 @@ import (
 func Undo(ctx context.Context, worktree, from, to, message string) (bool, error) {
 	// As a commit that follows the work and has the files from before it, the way
 	// back can be picked like any other.
-	args := append(gitutil.GlobalIdentityOverrides(ctx), "commit-tree", from+"^{tree}", "-p", to, "-m", message)
+	args := append(workcopy.Identity(ctx, worktree), "commit-tree", from+"^{tree}", "-p", to, "-m", message)
 	back, err := git(ctx, worktree, args...)
 	if err != nil {
 		return false, err

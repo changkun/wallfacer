@@ -129,7 +129,11 @@ func Reapply(ctx context.Context, repo, branch, onto string) error {
 		// Git forgets a working copy whose folder is gone by itself.
 		_ = cmdexec.Git(repo, "worktree", "remove", "--force", copied).WithContext(context.WithoutCancel(ctx)).Run()
 	}()
-	if err := Rebase(ctx, copied, onto); err != nil {
+	from, err := Fork(ctx, copied, "HEAD", onto)
+	if err != nil {
+		return err
+	}
+	if err := Rebase(ctx, copied, onto, from); err != nil {
 		return err
 	}
 	commit, err := Tip(ctx, copied, "HEAD")

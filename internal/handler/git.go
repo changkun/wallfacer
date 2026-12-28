@@ -28,9 +28,9 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/rules"
-	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 var (
@@ -341,41 +341,19 @@ func rebaseLeftConflicts(workspace, out string) bool {
 	return hasConflicts
 }
 
-// diffFromStoredRefs reconstructs a diff from stored commit hashes or branch
-// names when the worktree directory no longer exists (cleaned up after done/cancel).
-// Priority: base..commit hash > git show commit > merge-base..branch > target..branch.
-func diffFromStoredRefs(ctx context.Context, repoPath string, task *store.Task) string {
-	commitHash := task.CommitHashes[repoPath]
-	if commitHash != "" {
-		if baseHash := task.BaseCommitHashes[repoPath]; baseHash != "" {
-			out, gitErr := cmdexec.Git(repoPath, gitpatch.Args("diff", baseHash, commitHash)...).WithContext(ctx).Output()
-			if gitErr != nil {
-				logger.Git.Debug("git diff base..commit failed", "repo", repoPath, "error", gitErr)
-			}
-			return out
-		}
-		out, gitErr := cmdexec.Git(repoPath, gitpatch.Args("show", commitHash)...).WithContext(ctx).Output()
-		if gitErr != nil {
-			logger.Git.Debug("git show commit failed", "repo", repoPath, "error", gitErr)
-		}
-		return out
-	}
-	if task.BranchName == "" {
+// landedDiff returns what a task has brought into a repository, from the commits on record.
+func landedDiff(ctx context.Context, repoPath string, task *store.Task) string {
+	commit := task.CommitHashes[repoPath]
+	if commit == "" {
 		return ""
 	}
-	target, err := runner.Target(task, repoPath)
-	if err != nil {
-		return ""
+	args := gitpatch.Args("show", commit)
+	if base := task.BaseCommitHashes[repoPath]; base != "" {
+		args = gitpatch.Args("diff", base, commit)
 	}
-	// From the last commit in common we only see what the task did, not the
-	// inverse of what came onto the target since.
-	base, err := gitutil.MergeBase(repoPath, target, task.BranchName)
+	out, err := cmdexec.Git(repoPath, args...).WithContext(ctx).Output()
 	if err != nil {
-		base = target
-	}
-	out, gitErr := cmdexec.Git(repoPath, gitpatch.Args("diff", base, task.BranchName)...).WithContext(ctx).Output()
-	if gitErr != nil {
-		logger.Git.Debug("git diff of the task branch failed", "repo", repoPath, "error", gitErr)
+		logger.Git.Debug("read what a task has landed", "repo", repoPath, "error", err)
 	}
 	return out
 }
@@ -442,7 +420,7 @@ func (b *Board) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	}
 	behindCounts := make(map[string]int)
 	for repoPath, worktreePath := range task.WorktreePaths {
-		if _, err := os.Stat(worktreePath); err != nil || !gitutil.IsGitRepo(repoPath) {
+		if _, err := os.Stat(workcopy.At(worktreePath)); err != nil || !gitutil.IsGitRepo(repoPath) {
 			continue
 		}
 		if n, err := b.countBehind(r.Context(), task, repoPath); err == nil && n > 0 {

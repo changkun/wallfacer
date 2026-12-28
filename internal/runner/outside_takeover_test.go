@@ -121,22 +121,12 @@ func TestTakeOver_NotThere(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
 	b, h := onHost(t, pull, nil, repo)
-	theirs := h.byAnother(repo, "typo")
-	id := uuid.New()
-	git(t, repo, "branch", "task/"+id.String()[:8]) // in the way of the one that is made
+	h.byAnother(repo, "typo")
 	deleted := github.Pull{ID: "P7", Number: 7, Branch: "gone", Head: strings.Repeat("7", 40)}
-	for what, of := range map[string]struct {
-		id   uuid.UUID
-		pull github.Pull
-	}{
-		"its commits are not on the remote": {uuid.New(), deleted},
-		"git makes no branch for it":        {id, theirs},
-	} {
-		if work, err := b.TakeOver(t.Context(), of.id, repo, "main", of.pull); err == nil || work.Branch != "" {
-			t.Errorf("%s: %+v, %v", what, work, err)
-		}
+	if work, err := b.TakeOver(t.Context(), uuid.New(), repo, "main", deleted); err == nil || work.Branch != "" {
+		t.Errorf("%+v, %v", work, err)
 	}
-	if trees := git(t, repo, "worktree", "list", "--porcelain"); strings.Count(trees, "worktree ") != 1 {
-		t.Errorf("a working copy is left:\n%s", trees)
+	if refs := git(t, repo, "for-each-ref", "refs/wallfacer"); refs != "" {
+		t.Errorf("a working copy is left:\n%s", refs)
 	}
 }

@@ -53,7 +53,7 @@ func TestEdge_CollectionKeepsUnsavedWork(t *testing.T) {
 	})
 	merged, _ := b.addWorktreeTask(store.TaskStatusWaiting)
 	commit(t, merged.WorktreePaths[repo], "merged.txt", "merged")
-	git(t, repo, "merge", "--ff-only", merged.BranchName)
+	git(t, repo, "pull", "-q", "--ff-only", merged.WorktreePaths[repo], "HEAD")
 	if err := b.store.UpdateTaskCommitHashes(context.Background(), merged.ID, map[string]string{folder: git(t, merged.WorktreePaths[folder], "rev-parse", "HEAD")}); err != nil {
 		t.Fatal(err)
 	}

@@ -34,9 +34,9 @@ func TestNewCriticWorktree_CreatesAndCleansUp(t *testing.T) {
 	runGit("init")
 	runGit("commit", "--allow-empty", "-m", "init")
 
-	path, cleanup, err := newCriticWorktree(t.Context(), repo)
+	path, cleanup, err := newCriticCopy(t.Context(), repo)
 	if err != nil {
-		t.Fatalf("newCriticWorktree: %v", err)
+		t.Fatalf("newCriticCopy: %v", err)
 	}
 	if _, err := os.Stat(path); err != nil {
 		t.Fatalf("throwaway worktree not created: %v", err)

@@ -140,6 +140,8 @@ func TestEdge_RecoveryAfterARestart(t *testing.T) {
 	committing, wt := b.addWorktreeTask(store.TaskStatusCommitting)
 	writeFile(t, filepath.Join(wt, "work.txt"), "not committed yet")
 	lost, wt := b.addWorktreeTask(store.TaskStatusInProgress)
+	lose(t, wt)
+	away, wt := b.addWorktreeTask(store.TaskStatusInProgress)
 	remove(t, wt)
 	if err := b.store.UpdateTaskTestRun(t.Context(), stopped.ID, true, ""); err != nil {
 		t.Fatal(err)
@@ -160,6 +162,7 @@ func TestEdge_RecoveryAfterARestart(t *testing.T) {
 		event  string
 	}{
 		{stopped, store.TaskStatusWaiting, store.EventTypeSystem, "The server was restarted while the agent worked"},
+		{away, store.TaskStatusWaiting, store.EventTypeSystem, "The server was restarted while the agent worked"},
 		{lost, store.TaskStatusFailed, store.EventTypeError, "the working copy of the task is gone"},
 	} {
 		if got := b.task(tc.task).Status; got != tc.status {

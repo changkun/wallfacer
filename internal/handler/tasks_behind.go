@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // tasksBehind holds the tasks whose base branches have moved on.
@@ -39,7 +40,7 @@ func (b *Board) ListTasksBehind(w http.ResponseWriter, r *http.Request) {
 	var checks errgroup.Group
 	checks.SetLimit(8) // each runs git
 	count := func(task *store.Task, repo, worktree string) {
-		if _, err := os.Stat(worktree); err != nil || !gitutil.IsGitRepo(repo) {
+		if _, err := os.Stat(workcopy.At(worktree)); err != nil || !gitutil.IsGitRepo(repo) {
 			return
 		}
 		// The board asks right after a merge, which an earlier count misses.

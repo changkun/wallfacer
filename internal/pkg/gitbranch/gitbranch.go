@@ -117,12 +117,11 @@ func Apart(ctx context.Context, dir, a, b string) (onlyA, onlyB int, err error) 
 	return onlyA, onlyB, errors.Join(errA, errB)
 }
 
-// Fork returns the last commit that the work in dir has in common with any of
-// the refs.
-func Fork(ctx context.Context, dir string, refs ...string) (string, error) {
-	out, err := cmdexec.Git(dir, append([]string{"merge-base", "HEAD"}, refs...)...).WithContext(ctx).Output()
+// Fork returns the last commit that the work up to commit has in common with any of the refs.
+func Fork(ctx context.Context, dir, commit string, refs ...string) (string, error) {
+	out, err := cmdexec.Git(dir, append([]string{"merge-base", commit}, refs...)...).WithContext(ctx).Output()
 	if err != nil {
-		return "", fmt.Errorf("find where %s left %s: %w", dir, strings.Join(refs, " and "), err)
+		return "", fmt.Errorf("find where %s of %s left %s: %w", commit, dir, strings.Join(refs, " and "), err)
 	}
 	return out, nil
 }
@@ -137,6 +136,15 @@ func Missing(ctx context.Context, dir string, refs ...string) (int, error) {
 	out, err := cmdexec.Git(dir, args...).WithContext(ctx).Output()
 	if err != nil {
 		return 0, fmt.Errorf("compare %s with %s: %w", dir, strings.Join(refs, " and "), err)
+	}
+	return strconv.Atoi(out)
+}
+
+// Alone counts the commits up to one that no branch has, here or on a remote.
+func Alone(ctx context.Context, dir, commit string) (int, error) {
+	out, err := cmdexec.Git(dir, "rev-list", "--count", commit, "--not", "--branches", "--remotes", "--").WithContext(ctx).Output()
+	if err != nil {
+		return 0, fmt.Errorf("look for a branch of %s with %s: %w", dir, commit, err)
 	}
 	return strconv.Atoi(out)
 }

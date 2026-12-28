@@ -70,7 +70,7 @@ func (v *ReviewVerifier) Verify(ctx context.Context, in VerifyInput) (*VerifyRes
 	// --dangerously-skip-permissions, so a critic in the real tree could write
 	// to it and run tests that the commit pipeline would stage. Fail the run
 	// rather than fall back to the unsafe real-tree path.
-	criticCwd, cleanup, err := newCriticWorktree(ctx, in.Cwd)
+	criticCwd, cleanup, err := newCriticCopy(ctx, in.Cwd)
 	if err != nil {
 		return nil, fmt.Errorf("review: create critic worktree: %w", err)
 	}

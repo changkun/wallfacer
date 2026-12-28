@@ -29,7 +29,7 @@ Please resolve the conflicts by following these steps:
 6. Run `git commit --no-edit` to finish the merge
 Do NOT rebase and do NOT amend a commit: the branch was published, and others can have its commits. Do NOT push and do NOT switch branches. Leave no merge unfinished. Report what conflicts you found and how you resolved each one.
 {{- else}}
-2. Run `git rebase {{$new}}` to start the rebase
+2. Run `git rebase {{if .From}}--onto {{$new}} {{.From}}{{else}}{{$new}}{{end}}` to start the rebase
 3. When conflicts appear, run `git status` to see which files are conflicted
 4. For each conflicted file: read it carefully, understand both sides of the conflict markers (during this rebase, <<<<<<< HEAD to ======= is what '{{.DefaultBranch}}' has, with the commits of the task that were already moved onto it, and ======= to >>>>>>> is what the task changed), then edit the file to produce the correct merged result. Keep what both sides are for
 5. Run `git add <file>` to mark each file resolved

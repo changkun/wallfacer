@@ -187,8 +187,8 @@ func (x *taskRun) setUp(ctx context.Context) (finish func(), ok bool) {
 	}, true
 }
 
-// prepareWorktrees gives the task a worktree for every folder of its
-// workspace. Those of an earlier run are kept when they are in order.
+// prepareWorktrees gives the task a working copy of every folder of its workspace. Those of an
+// earlier run are kept when they are in order, and hear what is new in the folders.
 func (x *taskRun) prepareWorktrees() error {
 	x.worktrees = x.task.WorktreePaths
 	ready := len(x.worktrees) > 0
@@ -199,8 +199,17 @@ func (x *taskRun) prepareWorktrees() error {
 		}
 	}
 	if ready {
+		for repo := range x.worktrees {
+			if err := x.r.refreshCopy(x.taskRecord, x.task, repo); err != nil { // the work goes on from what the copy has
+				logger.Runner.Warn("a working copy is not up to date", "task", x.id, "folder", repo, "error", err)
+			}
+		}
 		return nil
 	}
+	return x.setUpWorktrees()
+}
+
+func (x *taskRun) setUpWorktrees() error {
 	defer x.span("worktree_setup", "worktree_setup")()
 	// A retry counts its turns from zero and may begin again, and so may a task
 	// whose work has landed, which has no worktree on record. Any other task that

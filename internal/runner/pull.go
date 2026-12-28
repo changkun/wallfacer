@@ -223,7 +223,7 @@ func (r *Runner) grow(ctx context.Context, p *part, published string) error {
 			return err
 		}
 	}
-	fork, err := gitbranch.Fork(ctx, p.worktree, published)
+	fork, err := gitbranch.Fork(ctx, p.worktree, "HEAD", published)
 	if err != nil {
 		return err
 	}

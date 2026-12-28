@@ -5,45 +5,43 @@ package adversarial
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/cmdexec"
-	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gittree"
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
-// newCriticWorktree creates a throwaway git worktree with the content of
-// srcWorktree as it is, uncommitted and untracked files included, so a review
-// critic can read the codebase and run tests in isolation. This matters because
-// wallfacer's claude harness runs every agent with
-// --dangerously-skip-permissions: a critic pointed at the real worktree could
-// write to it and run tests that dirty the tree, which the commit pipeline's
-// `git add -A` would then stage into the task branch.
+// newCriticCopy makes a throwaway working copy with the content of the one at dir as it is,
+// uncommitted and untracked files included, for a critic to read and to run tests in. Agents run
+// without asking for permission, so a critic in the real one could change files, which the
+// landing would then commit as work.
 //
-// The worktree is a sibling of srcWorktree (in the shared per-task dir), so it
-// is never inside the real worktree and is removed by worktree GC if cleanup is
-// missed. cleanup is always safe to call (no-op on partial failure).
-func newCriticWorktree(ctx context.Context, srcWorktree string) (path string, cleanup func(), err error) {
+// It is beside dir, in the folder of the task, and goes with that folder when nobody calls
+// cleanup, which may always be called.
+func newCriticCopy(ctx context.Context, dir string) (path string, cleanup func(), err error) {
 	noop := func() {}
-	commit, err := commitOfContent(ctx, srcWorktree)
+	commit, err := commitOfContent(ctx, dir)
 	if err != nil {
 		return "", noop, err
 	}
-	id := uuid.NewString()[:8]
-	path = filepath.Join(filepath.Dir(srcWorktree), ".review-critic-"+id)
-	branch := "review-critic-" + id
-	if err := gitutil.CreateWorktreeAt(srcWorktree, path, branch, commit); err != nil {
+	name := "review-critic-" + uuid.NewString()[:8]
+	c := workcopy.Copy{Folder: dir, Dir: filepath.Join(filepath.Dir(dir), "."+name)}
+	remove := func() {
+		if err := errors.Join(c.Forget(context.WithoutCancel(ctx), name), workcopy.Remove(c.Dir)); err != nil {
+			logger.Handler.Warn("review: remove the critic's working copy", "path", c.Dir, "error", err)
+		}
+	}
+	if err := c.Make(ctx, name, commit); err != nil {
+		remove()
 		return "", noop, err
 	}
-	return path, func() {
-		if err := gitutil.RemoveWorktree(srcWorktree, path, branch); err != nil {
-			logger.Handler.Warn("review: remove the critic's worktree", "path", path, "error", err)
-		}
-	}, nil
+	return c.Dir, remove, nil
 }
 
 // commitOfContent returns a commit on top of HEAD that holds the files of the

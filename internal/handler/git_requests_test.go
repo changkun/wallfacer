@@ -116,7 +116,7 @@ func TestGitRequest_DiffAfterTheWorktreeIsGone(t *testing.T) {
 	t.Parallel()
 	repo := newRepo(t)
 	base := git(t, repo, "rev-parse", "HEAD")
-	git(t, repo, "checkout", "-q", "-b", "task/kept")
+	git(t, repo, "checkout", "-q", "-b", "theirs")
 	commitFile(t, repo, "parser.go", "package parser\n")
 	commit := git(t, repo, "rev-parse", "HEAD")
 	git(t, repo, "checkout", "-q", "main")
@@ -125,22 +125,19 @@ func TestGitRequest_DiffAfterTheWorktreeIsGone(t *testing.T) {
 
 	cases := []struct {
 		name         string
-		branch       string
 		commit, base string
 		want         string
 	}{
-		{"both commits known", "", commit, base, "+package parser"},
-		{"only the result known", "", commit, "", "+package parser"},
-		{"branch still there", "task/kept", "", "", "+package parser"},
-		{"nothing known", "", "", "", ""},
-		{"branch deleted", "task/deleted", "", "", ""},
-		{"commits collected", "", strings.Repeat("a", 40), strings.Repeat("b", 40), ""},
+		{"both commits known", commit, base, "+package parser"},
+		{"only the result known", commit, "", "+package parser"},
+		{"nothing known", "", "", ""},
+		{"commits collected", strings.Repeat("a", 40), strings.Repeat("b", 40), ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			a := newAPI(t, repo)
 			id := a.seed(t, store.TaskStatusDone, "")
-			must(t, a.s.UpdateTaskWorktrees(t.Context(), id, map[string]string{repo: gone}, tc.branch))
+			must(t, a.s.UpdateTaskWorktrees(t.Context(), id, map[string]string{repo: gone}, "task/a"))
 			if tc.commit != "" {
 				must(t, a.s.UpdateTaskCommitHashes(t.Context(), id, map[string]string{repo: tc.commit}))
 			}

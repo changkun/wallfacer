@@ -4,15 +4,19 @@
 package gitbranch
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"latere.ai/x/pkg/cmdexec"
-	"latere.ai/x/pkg/gitutil"
+
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // A Conflict is work that does not fit on what it was to be put on. Nothing was
@@ -23,10 +27,17 @@ type Conflict struct {
 
 func (e *Conflict) Error() string { return "conflicts in " + strings.Join(e.Files, ", ") }
 
-// Rebase puts the commits of the branch in worktree on top of the commit onto, in
-// one line. The worktree has no uncommitted changes and nothing [Unfinished]. When
-// there are conflicts, the branch is as it was before.
-func Rebase(ctx context.Context, worktree, onto string) error {
+// Rebase puts the commits of the branch in worktree that come after the commit from on top of
+// the commit onto, in one line. The worktree has no uncommitted changes and nothing
+// [Unfinished]. When there are conflicts, the branch is as it was before.
+func Rebase(ctx context.Context, worktree, onto, from string) error {
+	has, err := Has(ctx, worktree, onto, from)
+	if err != nil {
+		return err
+	}
+	if !has { // somebody has taken commits out from under the work
+		return rebase(ctx, worktree, "--onto", onto, from)
+	}
 	on, err := Has(ctx, worktree, "HEAD", onto)
 	if err != nil {
 		return err
@@ -34,6 +45,7 @@ func Rebase(ctx context.Context, worktree, onto string) error {
 	if on {
 		return straighten(ctx, worktree, onto)
 	}
+	// Told only where to go, git leaves out what somebody has brought there already.
 	return rebase(ctx, worktree, onto)
 }
 
@@ -48,7 +60,7 @@ func rebase(ctx context.Context, worktree string, args ...string) error {
 // whole runs a git command that adds commits. When it stops in the middle, the
 // branch is put back to what it was, and conflicts are returned as a [Conflict].
 func whole(ctx context.Context, worktree string, args ...string) error {
-	_, failed := git(ctx, worktree, append(gitutil.GlobalIdentityOverrides(ctx), args...)...)
+	_, failed := git(ctx, worktree, append(workcopy.Identity(ctx, worktree), args...)...)
 	if failed == nil {
 		return nil
 	}
@@ -92,7 +104,7 @@ func straighten(ctx context.Context, worktree, onto string) error {
 	if same := cmdexec.Git(worktree, "diff", "--cached", "--quiet").WithContext(ctx).Run() == nil; same {
 		return nil
 	}
-	args := append(gitutil.GlobalIdentityOverrides(ctx), "commit", "-q", "--no-verify", "-C", last)
+	args := append(workcopy.Identity(ctx, worktree), "commit", "-q", "--no-verify", "-C", last)
 	_, err = git(ctx, worktree, args...)
 	return err
 }
@@ -128,17 +140,18 @@ func Unfinished(ctx context.Context, worktree string) (command string, err error
 	return "", nil
 }
 
-// Unlock removes the lock that a killed git command has left in a working copy
-// that nobody uses.
-func Unlock(ctx context.Context, worktree string) error {
-	dir, err := gitDir(ctx, worktree)
+// Nested returns the repositories inside a working copy that git does not know yet, by their
+// path in it. A commit has only that there is one, and none of its files.
+func Nested(ctx context.Context, worktree string) ([]string, error) {
+	out, err := cmdexec.Git(worktree, "ls-files", "-z", "--others", "--exclude-standard").WithContext(ctx).OutputBytes()
 	if err != nil {
-		return err
+		if exit, ok := errors.AsType[*exec.ExitError](err); ok {
+			err = fmt.Errorf("%w: %s", err, bytes.TrimSpace(exit.Stderr))
+		}
+		return nil, fmt.Errorf("list the files of %s: %w", worktree, err)
 	}
-	if err := os.Remove(filepath.Join(dir, "index.lock")); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	return nil
+	// Of all that git lists here, only a repository ends in a slash.
+	return slices.DeleteFunc(names(out), func(name string) bool { return !strings.HasSuffix(name, "/") }), nil
 }
 
 // Abandon ends what is unfinished in a working copy and puts back what was there
@@ -173,7 +186,7 @@ func Park(ctx context.Context, worktree string) error {
 	if cmdexec.Git(worktree, "diff", "--cached", "--quiet").WithContext(ctx).Run() == nil {
 		return nil
 	}
-	args := append(gitutil.GlobalIdentityOverrides(ctx), "-c", "commit.gpgSign=false", "commit", "-q", "--no-verify", "-m", parked)
+	args := append(workcopy.Identity(ctx, worktree), "-c", "commit.gpgSign=false", "commit", "-q", "--no-verify", "-m", parked)
 	_, err := git(ctx, worktree, args...)
 	return err
 }

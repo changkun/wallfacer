@@ -9,7 +9,8 @@ import (
 	"strings"
 
 	"latere.ai/x/pkg/cmdexec"
-	"latere.ai/x/pkg/gitutil"
+
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // A branch that others have must not lose a commit, or nobody could follow it and
@@ -41,7 +42,7 @@ func merge(ctx context.Context, worktree, commit, message string, how ...string)
 // such as one squashed commit, so it cannot simply be merged: the changes that both
 // have would conflict. The branch keeps done, and with it all that others have.
 func Continue(ctx context.Context, worktree, done, onto string) error {
-	args := append(gitutil.GlobalIdentityOverrides(ctx), "commit-tree", onto+"^{tree}", "-p", done, "-p", onto, "-m", "Merge the work that has landed")
+	args := append(workcopy.Identity(ctx, worktree), "commit-tree", onto+"^{tree}", "-p", done, "-p", onto, "-m", "Merge the work that has landed")
 	joint, err := git(ctx, worktree, args...)
 	if err != nil {
 		return err

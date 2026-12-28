@@ -15,23 +15,26 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// TestEdge_ABrokenLinkKeepsTheWork checks worktrees that are no checkout any
+// TestEdge_ABrokenLinkKeepsTheWork checks working copies that are no checkout any
 // more: the health watcher and the next run link them again, with the commits
-// on the branch and the files nobody committed.
+// on the branch and the files nobody committed. Without their repository, the files are
+// what is left of the commits.
 func TestEdge_ABrokenLinkKeepsTheWork(t *testing.T) {
 	t.Parallel()
 	link := func(t *testing.T, wt string) { remove(t, filepath.Join(wt, ".git")) }
-	registration := func(t *testing.T, wt string) {
+	repository := func(t *testing.T, wt string) {
 		remove(t, git(t, wt, "rev-parse", "--absolute-git-dir"))
 	}
 	for name, tc := range map[string]struct {
 		repo    bool
 		breakIt []func(*testing.T, string)
+		last    string // commit
+		changes string
 	}{
-		"link":                  {true, []func(*testing.T, string){link}},
-		"registration":          {true, []func(*testing.T, string){registration}},
-		"link and registration": {true, []func(*testing.T, string){registration, link}},
-		"copy of a folder":      {false, []func(*testing.T, string){link}},
+		"link":                {true, []func(*testing.T, string){link}, "change work.txt", "?? sub/"},
+		"repository":          {true, []func(*testing.T, string){repository}, "start", "?? sub/\n?? work.txt"},
+		"link and repository": {true, []func(*testing.T, string){repository, link}, "start", "?? sub/\n?? work.txt"},
+		"copy of a folder":    {false, []func(*testing.T, string){link}, "", "?? sub/"},
 	} {
 		for _, by := range []string{"watcher", "run"} {
 			t.Run(name+" by the "+by, func(t *testing.T) {
@@ -65,14 +68,17 @@ func TestEdge_ABrokenLinkKeepsTheWork(t *testing.T) {
 				if got := readFile(filepath.Join(wt, "sub", "draft.txt")); got != "not committed" {
 					t.Errorf("draft.txt = %q, want what was there", got)
 				}
-				if got := git(t, wt, "status", "--porcelain"); got != "?? sub/" {
-					t.Errorf("git status = %q, want the one new folder", got)
+				if got := git(t, wt, "status", "--porcelain"); got != tc.changes {
+					t.Errorf("git status = %q, want %q", got, tc.changes)
 				}
-				if tc.repo && (git(t, wt, "branch", "--show-current") != task.BranchName || git(t, wt, "log", "-1", "--format=%s") != "change work.txt") {
+				if tc.repo && (git(t, wt, "branch", "--show-current") != task.BranchName || git(t, wt, "log", "-1", "--format=%s") != tc.last) {
 					t.Error("the worktree is not on the task's branch")
 				}
 				left, _ := filepath.Glob(filepath.Join(filepath.Dir(wt), "*"))
-				left = slices.DeleteFunc(left, func(path string) bool { return filepath.Base(path) == ".task" })
+				left = slices.DeleteFunc(left, func(path string) bool { return strings.HasPrefix(filepath.Base(path), ".") })
+				if making, _ := filepath.Glob(filepath.Join(filepath.Dir(wt), ".making*")); len(making) > 0 {
+					t.Errorf("left is %v", making)
+				}
 				if len(left) != 1 {
 					t.Errorf("the task's folder holds %v", left)
 				}
@@ -170,21 +176,16 @@ func TestEdge_WorktreesComeAndGoDuringCollections(t *testing.T) {
 	}
 }
 
-// TestEdge_LostWorkIsNotReplaced checks a task whose worktree cannot come back,
-// because its branch or its copy is gone as well: that is an error, and no
-// fresh worktree takes the place of the work.
+// TestEdge_LostWorkIsNotReplaced checks a task whose working copy cannot come back, because
+// nothing of it is left: that is an error, and no fresh one takes the place of the work.
 func TestEdge_LostWorkIsNotReplaced(t *testing.T) {
 	t.Parallel()
 	repo, folder := runner.NewRepo(t), t.TempDir()
 	b := newBench(t, []string{repo, folder}, nil)
 	task, _ := b.addWorktreeTask(store.TaskStatusWaiting)
-	for ws, says := range map[string]string{repo: task.BranchName, folder: "copy"} {
+	for ws, says := range map[string]string{repo: "nothing of the working copy", folder: "copy"} {
 		wt := task.WorktreePaths[ws]
-		remove(t, wt)
-		if ws == repo {
-			git(t, repo, "worktree", "prune")
-			git(t, repo, "branch", "-D", task.BranchName)
-		}
+		lose(t, wt)
 		_, _, err := b.EnsureTaskWorktrees(task.ID, map[string]string{ws: wt}, task.BranchName)
 		if err == nil || !strings.Contains(err.Error(), ws) || !strings.Contains(err.Error(), says) {
 			t.Errorf("err = %v, want %s and %q", err, ws, says)
@@ -209,8 +210,8 @@ func TestEdge_AFailedSetUpKeepsOtherWorktrees(t *testing.T) {
 	if _, _, err := b.EnsureTaskWorktrees(task.ID, task.WorktreePaths, task.BranchName); err == nil {
 		t.Error("the set-up of a repository that is gone passed")
 	}
-	if readFile(draft) != "not committed" || git(t, good, "branch", "--list", task.BranchName) == "" {
-		t.Error("the other worktree or its branch is gone")
+	if readFile(draft) != "not committed" || git(t, task.WorktreePaths[good], "branch", "--show-current") != task.BranchName {
+		t.Error("the other working copy or its branch is gone")
 	}
 }
 

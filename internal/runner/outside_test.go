@@ -23,6 +23,7 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // The tests of this package see the runner from outside: they build it with
@@ -477,6 +478,14 @@ func readFile(path string) string {
 func remove(t *testing.T, path string) {
 	t.Helper()
 	if err := os.RemoveAll(path); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// lose removes a working copy with its repository.
+func lose(t *testing.T, copied string) {
+	t.Helper()
+	if err := workcopy.Remove(copied); err != nil {
 		t.Fatal(err)
 	}
 }

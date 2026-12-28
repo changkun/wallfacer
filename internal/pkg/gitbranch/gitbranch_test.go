@@ -108,7 +108,7 @@ func TestRebase(t *testing.T) {
 	repo, work := withWork(t)
 	commit(t, work, "mine.txt", "mine")
 	onto := commit(t, repo, "theirs.txt", "theirs")
-	if err := gitbranch.Rebase(t.Context(), work, onto); err != nil {
+	if err := gitbranch.Rebase(t.Context(), work, onto, onto); err != nil {
 		t.Fatal(err)
 	}
 	if got := git(t, work, "log", "--format=%s", "-3"); got != "change mine.txt\nchange theirs.txt\ninit" {
@@ -149,7 +149,7 @@ func TestParkAndUnpark(t *testing.T) {
 	if left := git(t, work, "status", "--porcelain"); left != "" {
 		t.Errorf("%q is not put away", left)
 	}
-	if err := gitbranch.Rebase(t.Context(), work, onto); err != nil {
+	if err := gitbranch.Rebase(t.Context(), work, onto, onto); err != nil {
 		t.Fatal(err)
 	}
 	for range 2 { // again, as after a server that was stopped right after it
@@ -204,19 +204,26 @@ func TestUnpark_InAnUnfinishedRebase(t *testing.T) {
 	}
 }
 
-// A git command that was killed has left its lock.
-func TestUnlock(t *testing.T) {
+// Somebody has taken a commit out of the branch that the work was begun from. It is not work.
+func TestRebase_LeavesOutWhatWasTakenOutOfTheBranch(t *testing.T) {
 	t.Parallel()
-	_, work := withWork(t)
-	lock := filepath.Join(git(t, work, "rev-parse", "--absolute-git-dir"), "index.lock")
-	if err := os.WriteFile(lock, nil, 0o644); err != nil {
+	repo, work := withWork(t)
+	first := git(t, repo, "rev-parse", "main")
+	write(t, repo, "wrong.txt", "wrong")
+	git(t, repo, "add", "-A")
+	git(t, repo, "commit", "-q", "-m", "Wrong")
+	wrong := git(t, repo, "rev-parse", "main")
+	git(t, work, "reset", "-q", "--hard", wrong)
+	write(t, work, "work.txt", "work")
+	git(t, work, "add", "-A")
+	git(t, work, "commit", "-q", "-m", "The work")
+	git(t, repo, "reset", "-q", "--hard", first)
+
+	if err := gitbranch.Rebase(t.Context(), work, first, wrong); err != nil {
 		t.Fatal(err)
 	}
-	for range 2 { // the second time there is none
-		if err := gitbranch.Unlock(t.Context(), work); err != nil {
-			t.Fatal(err)
-		}
-		git(t, work, "add", "-A")
+	if got := git(t, work, "log", "--format=%s", first+"..HEAD"); got != "The work" {
+		t.Errorf("the branch has %q, want only the work", got)
 	}
 }
 
@@ -225,7 +232,7 @@ func TestRebase_Conflict(t *testing.T) {
 	repo, work := withWork(t)
 	before := commit(t, work, "a.txt", "mine\n")
 	onto := commit(t, repo, "a.txt", "theirs\n")
-	err := gitbranch.Rebase(t.Context(), work, onto)
+	err := gitbranch.Rebase(t.Context(), work, onto, onto)
 	conflict, ok := errors.AsType[*gitbranch.Conflict](err)
 	if !ok || !slices.Equal(conflict.Files, []string{"a.txt"}) {
 		t.Fatalf("err = %#v", err)
@@ -263,6 +270,44 @@ func TestUnfinishedAndAbandon(t *testing.T) {
 	}
 }
 
+// Only repositories that a commit would hide are meant: not those that git ignores, and not a
+// submodule, whose commit is in the history.
+func TestNested(t *testing.T) {
+	t.Parallel()
+	_, work := withWork(t)
+	write(t, work, ".gitignore", "ignored\n")
+	write(t, work, "new/file.txt", "new\n")
+	for _, dir := range []string{"ignored", "tool", "deep/er é"} {
+		write(t, work, dir+"/x.txt", "x\n")
+		git(t, filepath.Join(work, dir), "init", "-q")
+	}
+	got, err := gitbranch.Nested(t.Context(), work)
+	if err != nil || !slices.Equal(got, []string{"deep/er é/", "tool/"}) {
+		t.Errorf("inside are %q, %v", got, err)
+	}
+}
+
+func TestAlone(t *testing.T) {
+	t.Parallel()
+	repo := testrepo.New(t, "a.txt", "a")
+	git(t, repo, "checkout", "-q", "--detach")
+	commit(t, repo, "b.txt", "b\n")
+	last := commit(t, repo, "c.txt", "c\n")
+	want := func(when string, want int) {
+		t.Helper()
+		if got, err := gitbranch.Alone(t.Context(), repo, last); err != nil || got != want {
+			t.Errorf("%s: %d commits are on no branch (%v), want %d", when, got, err, want)
+		}
+	}
+	want("at first", 2)
+	git(t, repo, "update-ref", "refs/wallfacer/1/start", last)
+	want("with a ref of a copy", 2)
+	git(t, repo, "branch", "theirs", "HEAD~1")
+	want("with a branch on the first", 1)
+	git(t, repo, "update-ref", "refs/remotes/origin/main", last)
+	want("pushed", 0)
+}
+
 // Who resolved the conflicts in a merge is not asked for them again, and the
 // history stays one line.
 func TestRebase_WorkWithAMerge(t *testing.T) {
@@ -277,7 +322,7 @@ func TestRebase_WorkWithAMerge(t *testing.T) {
 	write(t, work, "a.txt", "both\n")
 	git(t, work, "commit", "-qam", "merge main")
 
-	if err := gitbranch.Rebase(t.Context(), work, onto); err != nil {
+	if err := gitbranch.Rebase(t.Context(), work, onto, onto); err != nil {
 		t.Fatal(err)
 	}
 	if got := git(t, work, "log", "--format=%s", onto+"..HEAD"); got != "change a.txt" {
@@ -298,7 +343,7 @@ func TestRebase_NothingButAMerge(t *testing.T) {
 	if git(t, work, "rev-list", "--count", "main..HEAD") == "0" {
 		t.Fatal("the work has no merge")
 	}
-	if err := gitbranch.Rebase(t.Context(), work, git(t, repo, "rev-parse", "main")); err != nil {
+	if err := gitbranch.Rebase(t.Context(), work, git(t, repo, "rev-parse", "main"), "HEAD~1"); err != nil {
 		t.Fatal(err)
 	}
 	if got := git(t, work, "rev-list", "--count", "main..HEAD"); got != "0" {
@@ -497,7 +542,7 @@ func TestApartAndSubjects(t *testing.T) {
 	if n, err := gitbranch.Missing(t.Context(), work, "main"); n != 2 || err != nil {
 		t.Errorf("%d commits are missing (%v), want 2", n, err)
 	}
-	fork, err := gitbranch.Fork(t.Context(), work, gitbranch.Local("main"))
+	fork, err := gitbranch.Fork(t.Context(), work, "HEAD", gitbranch.Local("main"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -564,15 +609,16 @@ func TestNoRepository(t *testing.T) {
 		"Tip":        func() error { _, err := gitbranch.Tip(ctx, dir, "HEAD"); return err },
 		"Has":        func() error { _, err := gitbranch.Has(ctx, dir, "main", "HEAD"); return err },
 		"Apart":      func() error { _, _, err := gitbranch.Apart(ctx, dir, "main", "HEAD"); return err },
-		"Fork":       func() error { _, err := gitbranch.Fork(ctx, dir, "main"); return err },
+		"Fork":       func() error { _, err := gitbranch.Fork(ctx, dir, "HEAD", "main"); return err },
 		"Missing":    func() error { _, err := gitbranch.Missing(ctx, dir, "main"); return err },
 		"Subjects":   func() error { _, err := gitbranch.Subjects(ctx, dir, "main", "HEAD", 3); return err },
 		"Unfinished": func() error { _, err := gitbranch.Unfinished(ctx, dir); return err },
+		"Nested":     func() error { _, err := gitbranch.Nested(ctx, dir); return err },
+		"Alone":      func() error { _, err := gitbranch.Alone(ctx, dir, "HEAD"); return err },
 		"Forward":    func() error { return gitbranch.Forward(ctx, dir, "main", "HEAD") },
 		"CanForward": func() error { return gitbranch.CanForward(ctx, dir, "main", "HEAD") },
 		"Reapply":    func() error { return gitbranch.Reapply(ctx, dir, "main", "main") },
-		"Rebase":     func() error { return gitbranch.Rebase(ctx, dir, "main") },
-		"Unlock":     func() error { return gitbranch.Unlock(ctx, dir) },
+		"Rebase":     func() error { return gitbranch.Rebase(ctx, dir, "main", "main") },
 		"Abandon":    func() error { return gitbranch.Abandon(ctx, dir) },
 		"Park":       func() error { return gitbranch.Park(ctx, dir) },
 		"Unpark":     func() error { return gitbranch.Unpark(ctx, dir) },
@@ -641,7 +687,7 @@ func TestLocked(t *testing.T) {
 
 	other := commit(t, repo, "b.txt", "other\n")
 	write(t, repo, ".git/worktrees/work/index.lock", "")
-	err = gitbranch.Rebase(t.Context(), work, other)
+	err = gitbranch.Rebase(t.Context(), work, other, other)
 	if _, conflict := errors.AsType[*gitbranch.Conflict](err); err == nil || conflict {
 		t.Errorf("Rebase with a lock in the working copy = %v", err)
 	}

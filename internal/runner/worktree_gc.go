@@ -18,14 +18,16 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/folderlist"
+	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
-// repairWorktrees rebuilds the worktrees that tasks under way have lost, in
-// every open workspace, and notes it on the task. A worktree whose work cannot
-// be found stays as it is; the next run or commit of its task fails and says
-// so.
+// repairWorktrees rebuilds the working copies that tasks under way have lost, in every open
+// workspace, and notes it on the task. One whose work cannot be found stays as it is; the next
+// run or commit of its task fails and says so.
 func (r *Runner) repairWorktrees(ctx context.Context) {
 	for _, h := range r.homes() {
 		for _, status := range []store.TaskStatus{store.TaskStatusInProgress, store.TaskStatusWaiting, store.TaskStatusCommitting} {
@@ -48,11 +50,17 @@ func (r *Runner) repairWorktrees(ctx context.Context) {
 	}
 }
 
-// brokenWorktree reports whether a worktree of the task is gone or has lost its
-// link to the repository.
+// brokenWorktree reports whether the files of a working copy of the task are gone or have lost
+// the link to their repository.
 func brokenWorktree(task store.Task) bool {
-	for _, path := range task.WorktreePaths {
-		if !onDisk(path) || !isWorktreeRoot(path) {
+	for _, dir := range task.WorktreePaths {
+		switch (workcopy.Copy{Dir: dir}).State() {
+		case workcopy.Here:
+		case workcopy.Lost: // that of a folder without a repository has none beside it
+			if !onDisk(dir) || !isWorktreeRoot(dir) {
+				return true
+			}
+		default:
 			return true
 		}
 	}
@@ -119,9 +127,9 @@ func (r *Runner) discardWork(workspace string, s *store.Store) {
 			r.StopAgents(task.ID)
 		}
 		if len(task.WorktreePaths) > 0 {
-			r.worktreeMu.Lock()
+			unlock := r.copies.Lock(task.ID)
 			r.cleanupWorktrees(r.recordIn(s, task.ID), task.WorktreePaths, task.BranchName)
-			r.worktreeMu.Unlock()
+			unlock()
 		}
 	}
 }
@@ -151,9 +159,9 @@ func (r *Runner) collectWorktrees(ctx context.Context, s *store.Store) {
 			continue
 		}
 		if i := slices.IndexFunc(deleted, func(t store.Task) bool { return t.ID == id }); i >= 0 {
-			r.worktreeMu.Lock()
+			unlock := r.copies.Lock(id)
 			r.cleanupWorktrees(r.recordIn(s, id), deleted[i].WorktreePaths, deleted[i].BranchName)
-			r.worktreeMu.Unlock()
+			unlock()
 			continue
 		}
 		r.collectTask(r.recordIn(s, id))
@@ -164,8 +172,7 @@ func (r *Runner) collectWorktrees(ctx context.Context, s *store.Store) {
 // under the lock that a run takes to set its worktrees up, so one that starts
 // again keeps them.
 func (r *Runner) collectTask(t taskRecord) {
-	r.worktreeMu.Lock()
-	defer r.worktreeMu.Unlock()
+	defer r.copies.Lock(t.id)()
 	task, err := t.store.GetTask(t.ctx, t.id)
 	if err != nil {
 		return // a task of another workspace, the only reason not to find it
@@ -174,7 +181,7 @@ func (r *Runner) collectTask(t taskRecord) {
 	case store.TaskStatusCancelled:
 	case store.TaskStatusDone:
 		for repo := range task.WorktreePaths {
-			if err := checkSaved(*task, repo); err != nil {
+			if err := checkSaved(t.ctx, *task, repo); err != nil {
 				logger.Runner.Warn("a worktree of a finished task holds work that is nowhere else and stays", "task", t.id, "error", err)
 				return
 			}
@@ -193,40 +200,38 @@ func onDisk(path string) bool {
 	return !errors.Is(err, os.ErrNotExist)
 }
 
-// checkSaved returns the work that would be lost, if any, with the task's
-// worktree and branch of repo.
-func checkSaved(task store.Task, repo string) error {
-	worktree := task.WorktreePaths[repo]
-	if !gitutil.IsGitRepo(repo) || !gitutil.HasCommits(repo) {
-		if !onDisk(worktree) {
-			return nil
-		}
-		return checkCopied(task, repo)
-	}
-	var refs []string
-	if onDisk(worktree) {
-		if err := checkClean(repo, worktree); err != nil {
+// checkSaved returns the work that would be lost, if any, with the task's working copy of
+// repo.
+func checkSaved(ctx context.Context, task store.Task, repo string) error {
+	c := workcopy.Copy{Folder: repo, Dir: task.WorktreePaths[repo]}
+	switch c.State() {
+	case workcopy.Here, workcopy.Unlinked:
+		if err := checkClean(repo, c.Dir); err != nil {
 			return err
 		}
-		head, err := gitutil.GetCommitHash(worktree)
-		if err != nil {
-			return fmt.Errorf("read the commit of the worktree of %s: %w", repo, err)
+	case workcopy.Away: // what was not committed is a commit then
+	default:
+		if !onDisk(c.Dir) {
+			return nil
 		}
-		refs = append(refs, head)
-	}
-	if cmdexec.Git(repo, "rev-parse", "--verify", "--quiet", "refs/heads/"+task.BranchName).Run() == nil {
-		refs = append(refs, "refs/heads/"+task.BranchName)
-	}
-	for _, ref := range refs {
-		out, err := cmdexec.Git(repo, "rev-list", "--count", ref, "--not", "--exclude="+task.BranchName, "--branches", "--remotes").Output()
-		if err != nil {
-			return gitFailure("git rev-list", repo, err, out)
+		if foldercopy.Is(c.Dir) {
+			return checkCopied(task, repo)
 		}
-		if out != "0" {
-			return fmt.Errorf("no other branch of %s has the %s commit(s) of %s", repo, out, ref)
+		return fmt.Errorf("the worktree of %s is of an earlier version and could not be taken over", repo)
+	}
+	head, err := c.Content(ctx)
+	if err != nil {
+		return err
+	}
+	if known, err := gitbranch.Tip(ctx, repo, head); err != nil {
+		return err
+	} else if known != "" {
+		alone, err := gitbranch.Alone(ctx, repo, head)
+		if err != nil || alone == 0 {
+			return err
 		}
 	}
-	return nil
+	return fmt.Errorf("no branch of %s has the commit %s", repo, head)
 }
 
 // checkClean returns an error for a worktree with uncommitted changes.
@@ -264,6 +269,7 @@ func checkCopied(task store.Task, repo string) error {
 // StartWorktreeGC collects worktrees once a day, or at the interval that
 // WALLFACER_WORKTREE_GC_INTERVAL names (such as "6h"), until ctx ends.
 func (r *Runner) StartWorktreeGC(ctx context.Context) {
+	r.deleteRemoved()
 	interval := envutil.Duration("WALLFACER_WORKTREE_GC_INTERVAL", constants.DefaultWorktreeGCInterval)
 	r.every(ctx, "worktree-gc", interval, r.collectAllWorktrees)
 }

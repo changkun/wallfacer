@@ -57,6 +57,8 @@ var (
 		"The work on this task could not be pushed, so the task is still yours. The server log has the reason.")
 	failHandOverHalf = newFailure(http.StatusConflict, "task_work_half_done",
 		"The agent has left a rebase or a merge half way. Ask it to finish that, then hand the task over.")
+	failHandOverNested = newFailure(http.StatusConflict, "task_work_nested",
+		"The agent has made a Git repository inside the working copy, and its files would get lost. Ask it to remove the .git folder there, then hand the task over.")
 	failHandOverLanded = newFailure(http.StatusConflict, "task_work_landed",
 		"The work on this task is landing or has landed, so it cannot be handed over.")
 )
@@ -75,6 +77,7 @@ func failTeam(w http.ResponseWriter, r *http.Request, err error, other failure) 
 	_, away := errors.AsType[*joining.Away](err)
 	_, broken := errors.AsType[*joining.Refusal](err)
 	_, half := errors.AsType[*runner.Unfinished](err)
+	_, nested := errors.AsType[*runner.Nested](err)
 	switch {
 	case errors.Is(err, teamboards.ErrNoServer), errors.Is(err, joining.ErrGone):
 		fail(w, r, failNoTeam, err)
@@ -84,6 +87,8 @@ func failTeam(w http.ResponseWriter, r *http.Request, err error, other failure) 
 		fail(w, r, failTeamAway, err)
 	case half:
 		fail(w, r, failHandOverHalf, err)
+	case nested:
+		fail(w, r, failHandOverNested, err)
 	case errors.Is(err, errAlreadyLanded):
 		fail(w, r, failHandOverLanded, err)
 	default:

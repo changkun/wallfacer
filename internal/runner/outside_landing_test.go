@@ -413,7 +413,7 @@ func TestLine_WhatAPersonDecides(t *testing.T) {
 		problem store.LandingProblem
 		says    string
 	}{
-		{"git is locked", always(says("add work")), func(t *testing.T, _, wt string) { lockIndex(t, wt) }, store.ProblemOther, "index.lock"},
+		{"git cannot read the index", always(says("add work")), func(t *testing.T, _, wt string) { breakIndex(t, wt) }, store.ProblemOther, "index file"},
 		{"no message", always(reply{Stderr: "no agent today", Exit: 1}), func(*testing.T, string, string) {}, store.ProblemMessage, "no agent today"},
 		{"no commit", always(says("add work")), func(t *testing.T, _, wt string) { refuseCommits(t, wt) }, store.ProblemCommit, "no-such-program"},
 		{"the branch is gone", always(says("add work")), func(t *testing.T, repo, _ string) {
@@ -467,7 +467,7 @@ func TestLine_LostWork(t *testing.T) {
 		task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 		commit(t, wt, "work.txt", "edit")
 		if landed {
-			git(t, repo, "merge", "-q", "--ff-only", task.BranchName)
+			git(t, repo, "pull", "-q", "--ff-only", wt, "HEAD")
 			if err := b.store.UpdateTaskCommitHashes(t.Context(), task.ID, map[string]string{repo: git(t, repo, "rev-parse", "HEAD")}); err != nil {
 				t.Fatal(err)
 			}

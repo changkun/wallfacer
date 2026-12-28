@@ -16,6 +16,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/adversarial/adversarialtest"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // changedWorktree adds a worktree in which a task has committed one file,
@@ -99,6 +100,18 @@ func TestTaskDiff_IsTheSameForEveryReader(t *testing.T) {
 	}
 }
 
+// putAway returns the working copy of a repository in which something is committed and
+// something is not, and whose files are away.
+func putAway(t *testing.T, repo string) string {
+	t.Helper()
+	c := workcopy.Copy{Folder: repo, Dir: filepath.Join(t.TempDir(), "app")}
+	must(t, c.Make(t.Context(), "task/away", git(t, repo, "rev-parse", "HEAD")))
+	commitFile(t, c.Dir, "committed.txt", "committed\n")
+	must(t, os.WriteFile(filepath.Join(c.Dir, "new.txt"), []byte("new\n"), 0o644))
+	must(t, c.PutAway(t.Context(), t.TempDir()))
+	return c.Dir
+}
+
 // The automatic test gets the same diff as one that a person starts.
 func TestTaskDiff_NamesFilesTheSameWithAnyGitSettings(t *testing.T) {
 	t.Parallel()
@@ -120,9 +133,7 @@ func TestTaskDiff_NamesFilesTheSameWithAnyGitSettings(t *testing.T) {
 	}
 	names("in the working copy", a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, wt), "committed.txt", "file.txt", "new.txt")
 
-	id := a.seedWith(t, store.TaskStatusWaiting, "sess-2", repo, filepath.Join(t.TempDir(), "gone"))
-	must(t, a.s.UpdateTaskWorktrees(t.Context(), id, map[string]string{repo: filepath.Join(t.TempDir(), "gone")}, "task/a"))
-	names("from the branch", id, "committed.txt")
+	names("while the files are away", a.seedWith(t, store.TaskStatusWaiting, "sess-2", repo, putAway(t, repo)), "committed.txt", "new.txt")
 }
 
 func TestTaskDiff_AutomaticTestSeesUncommittedWork(t *testing.T) {

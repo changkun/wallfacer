@@ -98,12 +98,15 @@ func (x *syncRun) skip(name, why string) {
 func (x *syncRun) syncRepo(ctx context.Context, task *store.Task, repo string) error {
 	name, worktree := filepath.Base(repo), task.WorktreePaths[repo]
 	switch {
-	case !onDisk(worktree):
-		x.skip(name, "its working copy no longer exists")
-		return nil
 	case foldercopy.Is(worktree), !gitutil.IsGitRepo(repo):
 		x.skip(name, "it is not a git repository")
 		return nil
+	case !onDisk(worktree):
+		x.skip(name, "its working copy no longer exists")
+		return nil
+	}
+	if err := x.r.refreshCopy(x.taskRecord, task, repo); err != nil {
+		return err
 	}
 	target, err := Target(task, repo)
 	if err != nil {

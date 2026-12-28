@@ -6,6 +6,7 @@ package runner
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/gitutil"
@@ -15,6 +16,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // Target returns the branch of a repository that the work of a task goes back
@@ -61,23 +63,62 @@ func (t tips) that(land shipchoice.Land) []string {
 	}
 }
 
-// ForkPoint returns the last commit of the target that the work of a task in
-// repo contains, on this computer or on the remote. What comes after it is the
-// work.
+// ForkPoint returns the commit that the work of a task in repo builds on. What comes after it
+// is the work. It is the last commit of the target that the work contains, on this computer or
+// on the remote, or the one that the work was begun from or put on, if that is later: the
+// person can have taken commits out of the target meanwhile, which are not work.
 func ForkPoint(ctx context.Context, task *store.Task, repo string) (string, error) {
 	branch, err := Target(task, repo)
 	if err != nil {
 		return "", err
 	}
-	t, err := readTips(ctx, repo, branch)
+	worktree := workcopy.At(task.WorktreePaths[repo])
+	all, err := onTarget(ctx, repo, worktree, branch, gitbranch.Upstream(ctx, repo, branch))
 	if err != nil {
 		return "", err
 	}
-	all := t.that(shipchoice.LandPush)
 	if len(all) == 0 {
 		return "", fmt.Errorf("%s has no branch %s any more", repo, branch)
 	}
-	return gitbranch.Fork(ctx, task.WorktreePaths[repo], all...)
+	start, err := workcopy.Start(ctx, task.WorktreePaths[repo])
+	if err != nil {
+		return "", err
+	}
+	return beginningOf(ctx, worktree, start, all)
+}
+
+// onTarget returns the commits that the target is at: here, on the remote, and on the remote as
+// the working copy knows it. An agent can have fetched or pushed there itself.
+func onTarget(ctx context.Context, repo, worktree, target, upstream string) (on []string, err error) {
+	for _, at := range []struct{ dir, ref string }{
+		{repo, gitbranch.Local(target)}, {repo, gitbranch.Remote(upstream)}, {worktree, gitbranch.Remote(upstream)},
+	} {
+		tip, err := gitbranch.Tip(ctx, at.dir, at.ref)
+		if err != nil {
+			return nil, err
+		}
+		if tip != "" && !slices.Contains(on, tip) {
+			on = append(on, tip)
+		}
+	}
+	return on, nil
+}
+
+// beginningOf is ForkPoint for a working copy that was begun at start, and the commits that its
+// target is at.
+func beginningOf(ctx context.Context, worktree, start string, on []string) (string, error) {
+	fork, err := gitbranch.Fork(ctx, worktree, "HEAD", on...)
+	if err != nil || start == "" || start == fork {
+		return fork, err
+	}
+	// An agent can have put its work on another commit itself.
+	if later, err := gitbranch.Has(ctx, worktree, start, fork); err != nil || !later {
+		return fork, err
+	}
+	if has, err := gitbranch.Has(ctx, worktree, "HEAD", start); err != nil || !has {
+		return fork, err
+	}
+	return start, nil
 }
 
 // builtOn returns, by repository, the fork points of the work of a task. One that
@@ -132,5 +173,5 @@ func Behind(ctx context.Context, task *store.Task, repo string, land shipchoice.
 	if err != nil {
 		return 0, err
 	}
-	return gitbranch.Missing(ctx, task.WorktreePaths[repo], t.that(land)...)
+	return gitbranch.Missing(ctx, workcopy.At(task.WorktreePaths[repo]), t.that(land)...)
 }

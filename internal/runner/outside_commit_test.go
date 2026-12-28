@@ -25,10 +25,16 @@ func refuseCommits(t *testing.T, dir string) {
 	git(t, dir, "config", "gpg.program", filepath.Join(dir, "no-such-program"))
 }
 
-// lockIndex makes git refuse every change to the index of the checkout in dir.
-func lockIndex(t *testing.T, dir string) {
+// index returns the path of the index of the checkout in dir.
+func index(t *testing.T, dir string) string {
 	t.Helper()
-	writeFile(t, filepath.Join(git(t, dir, "rev-parse", "--absolute-git-dir"), "index.lock"), "")
+	return filepath.Join(git(t, dir, "rev-parse", "--absolute-git-dir"), "index")
+}
+
+// breakIndex makes git refuse to work in the checkout in dir.
+func breakIndex(t *testing.T, dir string) {
+	t.Helper()
+	writeFile(t, index(t, dir), "no index")
 }
 
 // TestEdge_CommitMergesTheWork checks the way of a task's edits into main: one
@@ -116,7 +122,7 @@ func TestEdge_TheConflictPromptNamesTheSides(t *testing.T) {
 	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 	commit(t, wt, "README.md", "task side\n")
 	commit(t, repo, "README.md", "main side\n")
-	_ = exec.Command("git", "-C", wt, "rebase", "main").Run() // stops at the conflict
+	_ = exec.Command("git", "-C", wt, "rebase", git(t, repo, "rev-parse", "main")).Run() // stops at the conflict
 	markers := readFile(filepath.Join(wt, "README.md"))
 	git(t, wt, "rebase", "--abort")
 	if !strings.HasPrefix(markers, "<<<<<<< HEAD\nmain side\n=======\ntask side\n>>>>>>> ") {
@@ -307,7 +313,7 @@ func TestEdge_ASyncThatFailsSaysWhyFirst(t *testing.T) {
 	task, wt := b.addWorktreeTask(store.TaskStatusInProgress)
 	commit(t, wt, "work.txt", "edit")
 	commit(t, repo, "other.txt", "meanwhile")
-	lockIndex(t, wt)
+	refuseCommits(t, wt)
 	id, changes := b.store.Subscribe()
 	defer b.store.Unsubscribe(id)
 	b.SyncWorktrees(task.ID, store.TaskStatusWaiting)
@@ -318,10 +324,10 @@ func TestEdge_ASyncThatFailsSaysWhyFirst(t *testing.T) {
 			if got.Status != store.TaskStatusFailed {
 				continue
 			}
-			if got.FailureCategory != store.FailureCategorySyncError || !strings.Contains(text(got.Result), "index.lock") {
-				t.Errorf("failed with category %q and result %q, want a sync error that names the lock", got.FailureCategory, text(got.Result))
+			if got.FailureCategory != store.FailureCategorySyncError || !strings.Contains(text(got.Result), "no-such-program") {
+				t.Errorf("failed with category %q and result %q, want a sync error that names the program", got.FailureCategory, text(got.Result))
 			}
-			if events := b.events(task, store.EventTypeError); text(got.StopReason) != "sync_failed" || !strings.Contains(events, "index.lock") {
+			if events := b.events(task, store.EventTypeError); text(got.StopReason) != "sync_failed" || !strings.Contains(events, "no-such-program") {
 				t.Errorf("stop reason %q, errors on the timeline %q", text(got.StopReason), events)
 			}
 			return
@@ -337,9 +343,6 @@ func TestEdge_ASyncThatFailsSaysWhyFirst(t *testing.T) {
 // repository it is. Accepted again, the work lands once the cause is gone.
 func TestEdge_CommitOfSeveralRepositoriesIsAllOrNothing(t *testing.T) {
 	t.Parallel()
-	index := func(t *testing.T, dir string) string {
-		return filepath.Join(git(t, dir, "rev-parse", "--absolute-git-dir"), "index.lock")
-	}
 	for _, tc := range []struct {
 		name          string
 		breakIt, mend func(t *testing.T, repo, wt string)
@@ -347,8 +350,8 @@ func TestEdge_CommitOfSeveralRepositoriesIsAllOrNothing(t *testing.T) {
 	}{
 		{"commit refused", func(t *testing.T, _, wt string) { refuseCommits(t, wt) },
 			func(t *testing.T, _, wt string) { git(t, wt, "config", "commit.gpgsign", "false") }, "no-such-program"},
-		{"not staged", func(t *testing.T, _, wt string) { lockIndex(t, wt) },
-			func(t *testing.T, _, wt string) { remove(t, index(t, wt)) }, "index.lock"},
+		{"not staged", func(t *testing.T, _, wt string) { breakIndex(t, wt) },
+			func(t *testing.T, _, wt string) { remove(t, index(t, wt)); git(t, wt, "reset", "-q") }, "index file"},
 		{"changes in the way", func(t *testing.T, repo, _ string) { writeFile(t, filepath.Join(repo, "work.txt"), "mine") },
 			func(t *testing.T, repo, _ string) { remove(t, filepath.Join(repo, "work.txt")) }, "work.txt"},
 	} {
@@ -373,8 +376,8 @@ func TestEdge_CommitOfSeveralRepositoriesIsAllOrNothing(t *testing.T) {
 				t.Error("the worktree of the other repository is gone")
 			}
 			for _, repo := range []string{good, bad} {
-				if git(t, repo, "branch", "--list", task.BranchName) == "" {
-					t.Errorf("the branch in %s is gone", repo)
+				if git(t, task.WorktreePaths[repo], "branch", "--show-current") != task.BranchName {
+					t.Errorf("the branch in the copy of %s is gone", repo)
 				}
 			}
 			if exists(filepath.Join(good, "work.txt")) {

@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 var failTaskDiff = newFailure(http.StatusInternalServerError, "task_diff_failed",
@@ -58,9 +59,12 @@ func taskPatches(ctx context.Context, task *store.Task) ([]taskPatch, error) {
 
 func workspaceDiff(ctx context.Context, task *store.Task, workspace, worktree string) (string, error) {
 	info, _ := os.Stat(worktree)
-	switch exists, isRepo := info != nil, gitutil.IsGitRepo(workspace); {
-	case isRepo && (!exists || hasLanded(ctx, task, workspace, worktree)):
-		return diffFromStoredRefs(ctx, workspace, task), nil
+	c := workcopy.Copy{Folder: workspace, Dir: worktree}
+	switch exists, isRepo, away := info != nil, gitutil.IsGitRepo(workspace), c.State() == workcopy.Away; {
+	case isRepo && (!exists && !away || hasLanded(ctx, task, workspace, workcopy.At(worktree))):
+		return landedDiff(ctx, workspace, task), nil
+	case away:
+		return awayDiff(ctx, task, c)
 	case isRepo:
 		base, err := runner.WorkBegins(ctx, task, workspace)
 		if err != nil {
@@ -76,6 +80,23 @@ func workspaceDiff(ctx context.Context, task *store.Task, workspace, worktree st
 	default:
 		return task.SnapshotDiffs[workspace], nil
 	}
+}
+
+// awayDiff is worktreeDiff for a working copy whose files are away.
+func awayDiff(ctx context.Context, task *store.Task, c workcopy.Copy) (string, error) {
+	base, err := runner.WorkBegins(ctx, task, c.Folder)
+	if err != nil {
+		return "", err
+	}
+	content, err := c.Content(ctx)
+	if err != nil {
+		return "", err
+	}
+	out, err := cmdexec.Git(workcopy.At(c.Dir), gitpatch.Args("diff", base, content, "--")...).WithContext(ctx).OutputBytes()
+	if err != nil {
+		return "", fmt.Errorf("git diff: %w", err)
+	}
+	return string(out), nil
 }
 
 // hasLanded reports whether the work in a worktree is merged and recorded. The

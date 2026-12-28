@@ -165,7 +165,7 @@ func TestHandOver_Nothing(t *testing.T) {
 	}
 	commit(t, worktree, "first.txt", "second")
 	commit(t, app, "first.txt", "another")
-	if exec.Command("git", "-C", worktree, "rebase", "main").Run() == nil {
+	if exec.Command("git", "-C", worktree, "rebase", git(t, app, "rev-parse", "main")).Run() == nil {
 		t.Fatal("there is no conflict")
 	}
 	_, err := hers.HandOver(t.Context(), task)

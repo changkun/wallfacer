@@ -154,7 +154,8 @@ func TestEdge_ADeletedWorkspaceLeavesNothing(t *testing.T) {
 	if err := mgr.Delete(first); err != nil {
 		t.Fatal(err)
 	}
-	if got := git(t, mine, "worktree", "list") + git(t, mine, "branch"); strings.Contains(got, "task/") {
+	b.settle()
+	if got := git(t, mine, "for-each-ref"); strings.Contains(got, "wallfacer") {
 		t.Errorf("the closed workspace leaves:\n%s", got)
 	}
 	if entries, err := os.ReadDir(b.WorktreesDir()); err != nil || len(entries) != 1 || !exists(filepath.Join(running.WorktreePaths[other], "README.md")) {
@@ -178,7 +179,7 @@ func TestEdge_ADeletedWorkspaceLeavesNothing(t *testing.T) {
 	}
 	runner.WaitUntil(t, "the agent has ended", func() bool { return len(b.running()) == 0 })
 	b.settle()
-	if got := git(t, other, "worktree", "list") + git(t, other, "branch"); strings.Contains(got, "task/") {
+	if got := git(t, other, "for-each-ref"); strings.Contains(got, "wallfacer") {
 		t.Errorf("the open workspace leaves:\n%s", got)
 	}
 	if entries, err := os.ReadDir(b.WorktreesDir()); err != nil || len(entries) != 0 {
@@ -202,12 +203,14 @@ func TestEdge_ARunLeavesNoFolderWithoutWorktrees(t *testing.T) {
 	if !exists(filepath.Join(b.taskDir(task), "board.json")) {
 		t.Error("the agent has no board")
 	}
-	removed := os.RemoveAll(b.task(task).WorktreePaths[repo])
+	now := b.task(task)
+	b.CleanupWorktrees(task.ID, now.WorktreePaths, now.BranchName)
+	if exists(now.WorktreePaths[repo]) {
+		b.release()
+		t.Skip("the folder in which a program works cannot be removed here")
+	}
 	b.release()
 	b.settle()
-	if removed != nil {
-		t.Skipf("the folder in which a program works cannot be removed here: %v", removed)
-	}
 	if entries, err := os.ReadDir(b.WorktreesDir()); err != nil || len(entries) != 0 {
 		t.Errorf("folders = %v, %v, want none", entries, err)
 	}

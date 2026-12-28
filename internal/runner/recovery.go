@@ -10,9 +10,9 @@ import (
 	"slices"
 	"strings"
 
-	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // RecoverOrphanedTasks settles the tasks of a store that were under way when
@@ -24,6 +24,7 @@ import (
 //
 // The worktrees of tasks that are over are collected at the end.
 func (r *Runner) RecoverOrphanedTasks(ctx context.Context, s *store.Store) {
+	r.adoptWorktrees(ctx, s)
 	tasks := s.ListTasks(ctx, true)
 	for _, task := range tasks {
 		if task.Status == store.TaskStatusInProgress {
@@ -42,9 +43,9 @@ func recoverRun(ctx context.Context, t taskRecord, task store.Task) {
 		_ = t.force(store.TaskStatusFailed, store.TriggerRecovery) // logged; the next start tries again
 		return
 	}
-	for _, worktree := range task.WorktreePaths {
-		if !foldercopy.Is(worktree) { // a sync may have stopped in the middle
-			t.check("the end of a sync", errors.Join(gitbranch.Unlock(ctx, worktree), gitbranch.Unpark(ctx, worktree)))
+	for folder, dir := range task.WorktreePaths {
+		if c := (workcopy.Copy{Folder: folder, Dir: dir}); c.State() != workcopy.Lost { // a sync may have stopped in the middle
+			t.check("the end of a sync", errors.Join(c.Open(ctx), workcopy.Unlock(ctx, dir), gitbranch.Unpark(ctx, dir)))
 		}
 	}
 	if task.IsTestRun {
@@ -56,11 +57,12 @@ func recoverRun(ctx context.Context, t taskRecord, task store.Task) {
 	}
 }
 
-// missingWorktrees returns the repositories whose worktree is not on disk.
+// missingWorktrees returns the folders whose working copy is gone.
 func missingWorktrees(task store.Task) []string {
 	var missing []string
 	for _, repo := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
-		if !onDisk(task.WorktreePaths[repo]) {
+		dir := task.WorktreePaths[repo]
+		if !onDisk(dir) && (workcopy.Copy{Folder: repo, Dir: dir}).State() == workcopy.Lost {
 			missing = append(missing, repo)
 		}
 	}

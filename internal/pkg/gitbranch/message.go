@@ -13,7 +13,8 @@ import (
 	"strings"
 
 	"latere.ai/x/pkg/cmdexec"
-	"latere.ai/x/pkg/gitutil"
+
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // Reword gives the commits of the branch in worktree that none of others has other messages:
@@ -80,7 +81,7 @@ func unpublished(ctx context.Context, worktree string, others []string) ([]unpub
 // again makes the commit once more, with another message and the parents that have taken the
 // place of its own.
 func (c unpublishedCommit) again(ctx context.Context, worktree, message string, replaced map[string]string, sign bool) (string, error) {
-	args := append(append([]string{"-C", worktree}, gitutil.GlobalIdentityOverrides(ctx)...), "commit-tree", c.hash+"^{tree}", "-m", message)
+	args := append(append([]string{"-C", worktree}, workcopy.Identity(ctx, worktree)...), "commit-tree", c.hash+"^{tree}", "-m", message)
 	if sign {
 		args = append(args, "-S")
 	}
@@ -113,7 +114,7 @@ func signs(ctx context.Context, worktree string) (bool, error) {
 
 // Person returns the name that git has for the person, or "" when it has none.
 func Person(ctx context.Context, dir string) string {
-	args := append(gitutil.GlobalIdentityOverrides(ctx), "var", "GIT_COMMITTER_IDENT")
+	args := append(workcopy.Identity(ctx, dir), "var", "GIT_COMMITTER_IDENT")
 	ident, err := cmdexec.Git(dir, args...).WithContext(ctx).Output()
 	if err != nil {
 		return ""

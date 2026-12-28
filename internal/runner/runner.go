@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/keylock"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/pkg/yamlwatch"
 	"latere.ai/x/wallfacer/internal/preview"
@@ -95,7 +96,7 @@ type Runner struct {
 	rules            *rules.Book                      // nil when no rules can hold here
 	binaries         harness.Binaries                 // see RunnerConfig.Binaries
 	promptsMgr       *prompts.Manager                 // prompt template manager
-	worktreeMu       sync.Mutex                       // serializes all worktree filesystem operations on worktreesDir
+	copies           keylock.Locks[uuid.UUID]         // for the working copies of each task
 	line             line                             // the accepted work and its turn to land
 	changed          changedFiles                     // what the tasks have changed
 	working          workingAgents                    // the agents that work on a task right now

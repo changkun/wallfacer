@@ -18,6 +18,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 func discoverTaskCommits(ctx context.Context, task *store.Task, turn int, saved []store.TaskCommit) ([]store.TaskCommit, error) {
@@ -29,7 +30,7 @@ func discoverTaskCommits(ctx context.Context, task *store.Task, turn int, saved 
 	}
 	commits := []store.TaskCommit{}
 	for _, repo := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
-		wt := task.WorktreePaths[repo]
+		wt := workcopy.At(task.WorktreePaths[repo])
 		if _, err := os.Stat(wt); os.IsNotExist(err) {
 			continue
 		} else if err != nil {

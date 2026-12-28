@@ -66,7 +66,7 @@ func (r *Runner) takeBackIn(ctx context.Context, h home, task *store.Task, folde
 		return false, err
 	}
 	done.Worktrees[folder], done.Targets[folder] = worktree, target
-	if err := r.beginAt(ctx, folder, worktree, done.Branch, start); err != nil {
+	if _, err := newCopy(ctx, folder, worktree, done.Branch, beginning{commit: start}); err != nil {
 		return false, err
 	}
 	undone := false
@@ -106,16 +106,4 @@ func (r *Runner) tipWith(ctx context.Context, h home, task *store.Task, folder, 
 		}
 	}
 	return "", nil
-}
-
-// beginAt makes a worktree on a new branch that starts at a commit, whatever the
-// repository has checked out.
-func (r *Runner) beginAt(ctx context.Context, folder, worktree, branch, commit string) error {
-	r.worktreeMu.Lock()
-	defer r.worktreeMu.Unlock()
-	if err := gitbranch.Create(ctx, folder, branch, commit); err != nil {
-		return err
-	}
-	_, err := ensureWorktree(ctx, folder, worktree, branch, beginning{}, false)
-	return err
 }

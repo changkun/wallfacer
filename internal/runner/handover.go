@@ -7,9 +7,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"maps"
-	"path/filepath"
 	"regexp"
 	"slices"
 
@@ -22,6 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/teamboard"
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // Work that has begun gets from one computer to another by way of the remote of its
@@ -30,13 +29,6 @@ import (
 
 // carriedBranch is the form of a branch that HandOver makes.
 var carriedBranch = regexp.MustCompile(`^task/[0-9a-f]{8}-[0-9a-f]{8}$`)
-
-// An Unfinished says that the agent of a task has left a command of git half way.
-type Unfinished struct{ Command, Folder string }
-
-func (e *Unfinished) Error() string {
-	return fmt.Sprintf("git %s is not finished in %s", e.Command, filepath.Base(e.Folder))
-}
 
 // HandOver commits what a task has not committed, and pushes its work to where another
 // computer can get it. It returns the work by folder, without the names of the repositories,
@@ -56,7 +48,7 @@ func (r *Runner) HandOver(ctx context.Context, task *store.Task) (map[string]tea
 		if !gitutil.IsGitRepo(folder) {
 			continue // a copy, whose work no remote has a place for
 		}
-		if err := commitSoFar(ctx, task, folder); err != nil {
+		if err := r.commitSoFar(ctx, task, folder); err != nil {
 			return nil, err
 		}
 		work, err := r.pushWork(ctx, task, folder)
@@ -72,21 +64,22 @@ func (r *Runner) HandOver(ctx context.Context, task *store.Task) (map[string]tea
 
 // commitSoFar commits what is not in a commit yet. No hook of the person runs, because they
 // check work that is finished.
-func commitSoFar(ctx context.Context, task *store.Task, folder string) error {
+func (r *Runner) commitSoFar(ctx context.Context, task *store.Task, folder string) error {
 	worktree := task.WorktreePaths[folder]
 	if err := checkWorktree(folder, worktree); err != nil {
 		return err
 	}
-	if command, err := gitbranch.Unfinished(ctx, worktree); err != nil {
+	if err := r.refreshCopy(r.record(task.ID), task, folder); err != nil {
 		return err
-	} else if command != "" {
-		return &Unfinished{command, folder}
+	}
+	if err := canBeCommitted(ctx, folder, worktree); err != nil {
+		return err
 	}
 	change, err := stageWorktree(ctx, folder, worktree)
 	if err != nil || change == nil {
 		return err
 	}
-	args := append(append([]string{"-C", worktree}, gitutil.GlobalIdentityOverrides(ctx)...), "commit", "--no-verify", "-m", "Work so far: "+task.Label())
+	args := append(append([]string{"-C", worktree}, workcopy.Identity(ctx, worktree)...), "commit", "--no-verify", "-m", "Work so far: "+task.Label())
 	if out, err := cmdexec.New("git", args...).WithContext(ctx).Combined(); err != nil {
 		return gitFailure("git commit", folder, err, out)
 	}
@@ -106,7 +99,7 @@ func (r *Runner) pushWork(ctx context.Context, task *store.Task, folder string) 
 	if err != nil || !has {
 		return teamboard.Work{}, err
 	}
-	head, err := gitbranch.Tip(ctx, worktree, "HEAD")
+	head, err := workcopy.Copy{Folder: folder, Dir: worktree}.Deliver(ctx)
 	if err != nil {
 		return teamboard.Work{}, err
 	}
@@ -121,15 +114,9 @@ func (r *Runner) pushWork(ctx context.Context, task *store.Task, folder string) 
 // hasWork reports whether a worktree has a commit that is not on its target, here or on the
 // remote.
 func hasWork(ctx context.Context, folder, worktree, target, upstream string) (bool, error) {
-	var on []string
-	for _, ref := range []string{gitbranch.Local(target), gitbranch.Remote(upstream)} {
-		tip, err := gitbranch.Tip(ctx, folder, ref)
-		if err != nil {
-			return false, err
-		}
-		if tip != "" {
-			on = append(on, tip)
-		}
+	on, err := onTarget(ctx, folder, worktree, target, upstream)
+	if err != nil {
+		return false, err
 	}
 	if len(on) == 0 {
 		return true, nil // the target is gone, so nothing says that the work is somewhere else
@@ -138,7 +125,7 @@ func hasWork(ctx context.Context, folder, worktree, target, upstream string) (bo
 	if err != nil {
 		return false, err
 	}
-	fork, err := gitbranch.Fork(ctx, worktree, on...)
+	fork, err := gitbranch.Fork(ctx, worktree, "HEAD", on...)
 	return fork != head, err
 }
 
@@ -156,7 +143,7 @@ func (r *Runner) TakeUp(ctx context.Context, id uuid.UUID, folders []string, han
 			}
 		}
 		if err == nil {
-			err = r.beginWith(ctx, folder, work, theirs, there)
+			err = beginWith(ctx, folder, work, theirs, there)
 		}
 		if err != nil {
 			r.CleanupWorktrees(id, work.Worktrees, work.Branch)
@@ -184,11 +171,9 @@ func fetchWork(ctx context.Context, folder string, w teamboard.Work) (there bool
 
 // beginWith makes the worktree of one folder: at the commit of somebody else's work, or as
 // that of any new task.
-func (r *Runner) beginWith(ctx context.Context, folder string, work store.Work, theirs teamboard.Work, there bool) error {
+func beginWith(ctx context.Context, folder string, work store.Work, theirs teamboard.Work, there bool) error {
 	if !there {
-		r.worktreeMu.Lock()
-		defer r.worktreeMu.Unlock()
-		made, err := ensureWorktree(ctx, folder, work.Worktrees[folder], work.Branch, beginning{}, true)
+		made, err := newCopy(ctx, folder, work.Worktrees[folder], work.Branch, beginning{})
 		if made.target != "" {
 			work.Targets[folder] = made.target
 		}
@@ -202,7 +187,8 @@ func (r *Runner) beginWith(ctx context.Context, folder string, work store.Work, 
 	if p := theirs.Pull; p != nil {
 		work.Pulls[folder] = store.PullRef{ID: p.ID, Number: p.Number, URL: p.URL, Branch: theirs.Branch, Head: theirs.Commit}
 	}
-	return r.beginAt(ctx, folder, work.Worktrees[folder], work.Branch, theirs.Commit)
+	_, err = newCopy(ctx, folder, work.Worktrees[folder], work.Branch, beginning{commit: theirs.Commit})
+	return err
 }
 
 // targetHere returns the branch for the work of somebody else: the one that they name when

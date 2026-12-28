@@ -20,6 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // changedFiles remembers which files each task has changed, because git reads a
@@ -86,6 +87,7 @@ func (r *Runner) filesOf(ctx context.Context, h home, task *store.Task, fresh bo
 // on, committed or not.
 func changedIn(ctx context.Context, task *store.Task, folder string) ([]string, error) {
 	worktree := task.WorktreePaths[folder]
+	c := workcopy.Copy{Folder: folder, Dir: worktree}
 	var base string
 	var err error
 	if foldercopy.Is(worktree) { // its first commit is the folder as the task found it
@@ -96,13 +98,21 @@ func changedIn(ctx context.Context, task *store.Task, folder string) ([]string, 
 	if err != nil {
 		return nil, fmt.Errorf("find what the work is built on: %w", err)
 	}
-	var files []string
-	for _, args := range [][]string{
+	reads := [][]string{
 		{"diff", "--name-only", "-z", "--no-renames", base, "--"},
 		{"ls-files", "-z", "--others", "--exclude-standard"},
-	} {
+	}
+	if c.State() == workcopy.Away {
+		content, err := c.Content(ctx)
+		if err != nil {
+			return nil, err
+		}
+		reads = [][]string{{"diff", "--name-only", "-z", "--no-renames", base, content, "--"}}
+	}
+	var files []string
+	for _, args := range reads {
 		// Separated by NUL, because git quotes unusual names in a list by line.
-		out, err := cmdexec.Git(worktree, args...).WithContext(ctx).OutputBytes()
+		out, err := cmdexec.Git(workcopy.At(worktree), args...).WithContext(ctx).OutputBytes()
 		if err != nil {
 			return nil, fmt.Errorf("git %s: %w", args[0], err)
 		}
