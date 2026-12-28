@@ -26,6 +26,11 @@ var skipDirs = map[string]bool{
 	"target":       true, // Rust/Maven build output
 }
 
+// filesFound are the files that a prompt can name.
+type filesFound struct {
+	Files []string `json:"files"`
+}
+
 // GetFiles returns a flat list of files across all workspace directories.
 // Hidden directories and common generated/dependency directories are skipped.
 // Each path begins with the name of its workspace folder, which tells the
@@ -47,5 +52,5 @@ func (b *Board) GetFiles(w http.ResponseWriter, _ *http.Request) {
 		files = append(files, wsFiles...)
 	}
 
-	httpjson.Write(w, http.StatusOK, map[string]any{"files": files})
+	httpjson.Write(w, http.StatusOK, filesFound{files})
 }

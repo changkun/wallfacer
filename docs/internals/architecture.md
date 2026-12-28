@@ -119,7 +119,7 @@ What happens when the server stops is in [Graceful Shutdown](api-and-transport.m
 
 `frontend/src` has one folder for each screen or feature: `board`, `task`, `chat`, `plan`, `files`, `routines`, `analytics`, `settings` and more. Each holds its components, functions and tests. Under them are three folders that know no feature, which a test checks:
 
-- `api` talks to the server. The types of most answers are written from the Go code into `types.gen.ts`; `types.ts` has the ones that are kept by hand.
+- `api` talks to the server. The types of the answers are written from the Go code into `types.gen.ts`, and which route gives which into `routes.gen.ts`; `types.ts` has the ones that are kept by hand.
 - `lib` has functions without a screen, such as the formats of numbers and the words for states.
 - `ui` has the parts that all screens are built from: dialogs, menus, how something loads (`useResource`), and how something is sent (`useAction`).
 

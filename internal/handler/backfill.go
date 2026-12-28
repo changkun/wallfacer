@@ -7,8 +7,6 @@ import (
 	"net/http"
 	"strconv"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -23,21 +21,20 @@ type backfilled struct {
 
 // runBackfillBatch starts queue for the tasks that eligible picks, at most as
 // many as the request says in ?limit= or in "limit": 10 when it says nothing,
-// and all of them with 0. The answer is what answer makes of the tasks started
-// and of the number of all eligible ones.
+// and all of them with 0. It returns the tasks started and the number of all
+// eligible ones. A request that says a wrong limit is answered, and ok is false.
 func (b *Board) runBackfillBatch(
 	w http.ResponseWriter, r *http.Request,
 	eligible func(store.Task) bool,
 	queue func(store.Task),
-	answer func(started backfilled, total int) any,
-) {
+) (started backfilled, total int, ok bool) {
 	s := b.store
 
 	req, ok := decodeOptionalBody[struct {
 		Limit *int `json:"limit"`
 	}](w, r)
 	if !ok {
-		return
+		return backfilled{}, 0, false
 	}
 	limit := 10
 	if req.Limit != nil {
@@ -52,7 +49,7 @@ func (b *Board) runBackfillBatch(
 	}
 	if limit < 0 {
 		fail(w, r, failBackfillLimit, nil)
-		return
+		return backfilled{}, 0, false
 	}
 
 	tasks := s.TasksForPrincipal(r.Context(), principalFromRequest(r), true)
@@ -64,7 +61,7 @@ func (b *Board) runBackfillBatch(
 		}
 	}
 
-	total := len(picked)
+	total = len(picked)
 	if limit > 0 && len(picked) > limit {
 		picked = picked[:limit]
 	}
@@ -75,5 +72,5 @@ func (b *Board) runBackfillBatch(
 		queue(t)
 	}
 
-	httpjson.Write(w, http.StatusOK, answer(backfilled{Queued: len(picked), TaskIDs: taskIDs}, total))
+	return backfilled{Queued: len(picked), TaskIDs: taskIDs}, total, true
 }

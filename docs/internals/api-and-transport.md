@@ -237,10 +237,11 @@ The connection ends with its last shell. A shell belongs to the workspace in whi
 
 ## Contract and Types
 
-`internal/apicontract/routes.go` lists every route once. `make api-contract` writes two files, and a test fails when one of them is out of date:
+`internal/apicontract/routes.go` lists every route once. `make api-contract` writes three files, and a test fails when one of them is out of date:
 
 - `docs/internals/api-contract.json`, the list of the routes.
 - `frontend/src/api/types.gen.ts`, the Go types that are marked with `//ts:export` and those they use. Comments on fields are carried over. `internal/apicontract/tstypes` explains the translation.
+- `frontend/src/api/routes.gen.ts`, what each route takes and gives, in these types. Nobody writes it down: `internal/apicontract/routetypes` follows the `http.ResponseWriter` through the code of a handler to the call that answers and the call that reads the body, and takes the types from the compiler. A handler whose answer is a `map[string]any`, or that hands the writer to a function that the package does not know, stops `make api-contract` with its place.
 
 The console imports types from `frontend/src/api/types.ts`, which passes the generated ones on.
 
@@ -249,7 +250,7 @@ The console imports types from `frontend/src/api/types.ts`, which passes the gen
 1. Add it to `Routes` in `internal/apicontract/routes.go`. The pattern of a route about a workspace is `InWorkspace` and what follows it.
 2. Write its handler. One about a workspace is a method of `Board` in `internal/handler`, which has the tasks, chats and folders of that workspace. It is called only after the check, so it does not ask who may see the workspace. Any other is a method of `Handler`. Read the body with `decodeBody`, refuse with `fail`, answer with `httpjson.Write`, open a stream with `openStream`. What only the computer of a person can do, such as a window of its system, is a method of `Edge` in `internal/edge`, or a function there that is given the board.
 3. Add it to a table in `internal/edge/endpoints.go`, under the same name, with what a request needs: `coreEndpoints`, or `ownEndpoints` for what is in `internal/edge` or needs the credentials of the person. A handler about a workspace stands in `board`, any other in `serve`. `handler.WithTask` reads the `{id}` of a task. The server does not start with a route that has no entry, with an entry that has no route, nor with a route about a workspace that its board does not answer.
-4. Mark the types of the body and of the answer with `//ts:export`, and run `make api-contract`.
+4. Run `make api-contract`. It finds the types of the body and of the answer itself. `//ts:export Name` gives a type another name in the console, and marks one that no route gives, such as that of an event in a stream.
 5. Test it with a request, and test each refusal by its code. `internal/edge/server_workspace_access_test.go` asks every route as somebody who may not see the workspace, and covers the new one by itself.
 
 ## Metrics

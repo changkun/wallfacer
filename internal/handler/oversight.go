@@ -71,7 +71,7 @@ func (b *Board) GenerateMissingOversight(w http.ResponseWriter, r *http.Request)
 		store.TaskStatusFailed:    true,
 		store.TaskStatusCancelled: true,
 	}
-	b.runBackfillBatch(w, r,
+	started, total, ok := b.runBackfillBatch(w, r,
 		func(t store.Task) bool {
 			if !terminal[t.Status] || t.Turns == 0 {
 				return false
@@ -83,6 +83,8 @@ func (b *Board) GenerateMissingOversight(w http.ResponseWriter, r *http.Request)
 			return o.Status != store.OversightStatusReady && o.Status != store.OversightStatusGenerating
 		},
 		func(t store.Task) { b.runner.GenerateOversightBackground(t.ID) },
-		func(started backfilled, total int) any { return summariesStarted{started, total} },
 	)
+	if ok {
+		httpjson.Write(w, http.StatusOK, summariesStarted{started, total})
+	}
 }

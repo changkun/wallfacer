@@ -4,64 +4,8 @@
 package apicontract
 
 import (
-	"os"
-	"path/filepath"
-	"runtime"
 	"testing"
-
-	"latere.ai/x/wallfacer/internal/apicontract/tstypes"
 )
-
-// repoRoot returns the repository root directory by walking up from this
-// source file. Tests in internal/apicontract are two levels below the root.
-func repoRoot(t *testing.T) string {
-	t.Helper()
-	_, thisFile, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("runtime.Caller failed")
-	}
-	// thisFile = .../internal/apicontract/generate_test.go
-	// Go up two directories to reach the repo root.
-	return filepath.Join(filepath.Dir(thisFile), "..", "..")
-}
-
-// TestGeneratedContractJSON_NotStale fails if docs/internals/api-contract.json
-// does not match what GenerateContractJSON() would produce from the current Routes.
-// Run "make api-contract" to regenerate.
-func TestGeneratedContractJSON_NotStale(t *testing.T) {
-	want, err := GenerateContractJSON()
-	if err != nil {
-		t.Fatalf("GenerateContractJSON: %v", err)
-	}
-
-	path := filepath.Join(repoRoot(t), "docs", "internals", "api-contract.json")
-	got, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read %s: %v\nRun 'make api-contract' to generate it.", path, err)
-	}
-
-	if string(got) != string(want) {
-		t.Errorf("docs/internals/api-contract.json is stale.\n"+
-			"Run 'make api-contract' to regenerate from internal/apicontract/routes.go.\n"+
-			"want len=%d got len=%d", len(want), len(got))
-	}
-}
-
-// The console's types follow the Go types they are generated from.
-func TestGeneratedTypes_NotStale(t *testing.T) {
-	want, err := tstypes.Generate(repoRoot(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(repoRoot(t), "frontend", "src", "api", "types.gen.ts")
-	got, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read %s: %v\nRun 'make api-contract' to generate it.", path, err)
-	}
-	if string(got) != string(want) {
-		t.Error("frontend/src/api/types.gen.ts is stale. Run 'make api-contract'.")
-	}
-}
 
 // TestRoutes_NoDuplicateNames verifies that every Route.Name is unique.
 func TestRoutes_NoDuplicateNames(t *testing.T) {

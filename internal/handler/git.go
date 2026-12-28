@@ -84,15 +84,31 @@ type gitBranches struct {
 	Current  string   `json:"current"` // empty when no branch is checked out
 }
 
+// folderGit is what git says about a folder of the workspace.
+//
+//ts:export FolderGit
+type folderGit struct {
+	Path            string `json:"path"`
+	Name            string `json:"name"`
+	IsGitRepo       bool   `json:"is_git_repo"`
+	Branch          string `json:"branch,omitempty"` // empty when no branch is checked out
+	RemoteURL       string `json:"remote_url,omitempty"`
+	HasRemote       bool   `json:"has_remote"` // whether the branch follows one of a remote
+	AheadCount      int    `json:"ahead_count"`
+	BehindCount     int    `json:"behind_count"`
+	MainBranch      string `json:"main_branch,omitempty"` // the default branch of the remote
+	BehindMainCount int    `json:"behind_main_count"`
+}
+
 // collectWorkspaceStatuses fetches git status for all workspaces concurrently,
 // capping parallelism at 4 to avoid overwhelming the system with git subprocesses.
-func collectWorkspaceStatuses(workspaces []string) []gitutil.WorkspaceGitStatus {
-	results := make([]gitutil.WorkspaceGitStatus, len(workspaces))
+func collectWorkspaceStatuses(workspaces []string) []folderGit {
+	results := make([]folderGit, len(workspaces))
 	var g errgroup.Group
 	g.SetLimit(4) // at most 4 git processes, and at most 4 goroutines
 	for i, ws := range workspaces {
 		g.Go(func() error {
-			results[i] = gitutil.WorkspaceStatus(ws)
+			results[i] = folderGit(gitutil.WorkspaceStatus(ws))
 			return nil
 		})
 	}

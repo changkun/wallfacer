@@ -43,7 +43,7 @@ The development server of Vite reloads a page as you edit it. Start `AUTH_URL=ht
 
 | After a change to | Run | It writes |
 |---|---|---|
-| a route in `internal/apicontract/routes.go`, or a type marked `//ts:export` | `make api-contract` | `docs/internals/api-contract.json` and `frontend/src/api/types.gen.ts` |
+| a route in `internal/apicontract/routes.go`, the body or the answer of a handler, or a type marked `//ts:export` | `make api-contract` | `docs/internals/api-contract.json`, and `types.gen.ts` and `routes.gen.ts` in `frontend/src/api` |
 | the fields of `Task` in `internal/store/models.go` | `go generate ./internal/store/` | `internal/store/tasks_clone_gen.go` |
 
 A test fails when one of the first two is out of date.

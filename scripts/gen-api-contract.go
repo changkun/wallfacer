@@ -3,15 +3,11 @@
 
 //go:build ignore
 
-// gen-api-contract generates derived API contract artifacts from the typed
-// route definitions in internal/apicontract/routes.go.
-//
-// Generated files:
-//   - docs/internals/api-contract.json — machine-readable route catalog
-//   - frontend/src/api/types.gen.ts — the Go types marked //ts:export
-//
-// The Vue frontend uses literal /api/... paths, so no JS path-builder
-// helpers are generated.
+// gen-api-contract writes the files that say to others what the HTTP API is, from the list of
+// routes in internal/apicontract/routes.go and the code of their handlers:
+//   - docs/internals/api-contract.json, the list for programs
+//   - frontend/src/api/types.gen.ts, the Go types that the console uses
+//   - frontend/src/api/routes.gen.ts, what each route takes and gives in these types
 //
 // Usage (from the repository root):
 //
@@ -23,42 +19,27 @@ package main
 import (
 	"fmt"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 
-	"latere.ai/x/wallfacer/internal/apicontract"
-	"latere.ai/x/wallfacer/internal/apicontract/tstypes"
+	"latere.ai/x/wallfacer/internal/apicontract/generated"
 )
 
 func main() {
 	root := repoRoot()
-
-	// Generate docs/internals/api-contract.json
-	contractJSON, err := apicontract.GenerateContractJSON()
-	if err != nil {
-		log.Fatalf("GenerateContractJSON: %v", err)
-	}
-	contractPath := filepath.Join(root, "docs", "internals", "api-contract.json")
-	if err := os.MkdirAll(filepath.Dir(contractPath), 0o755); err != nil {
-		log.Fatalf("mkdir %s: %v", filepath.Dir(contractPath), err)
-	}
-	if err := os.WriteFile(contractPath, contractJSON, 0o644); err != nil {
-		log.Fatalf("write %s: %v", contractPath, err)
-	}
-	fmt.Printf("wrote %s (%d bytes)\n", contractPath, len(contractJSON))
-
-	types, err := tstypes.Generate(root)
+	files, err := generated.Files(root)
 	if err != nil {
 		log.Fatal(err)
 	}
-	typesPath := filepath.Join(root, "frontend", "src", "api", "types.gen.ts")
-	if err := os.WriteFile(typesPath, types, 0o644); err != nil {
-		log.Fatalf("write %s: %v", typesPath, err)
+	for _, path := range slices.Sorted(maps.Keys(files)) {
+		if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(path)), files[path], 0o644); err != nil {
+			log.Fatal(err)
+		}
+		fmt.Printf("wrote %s (%d bytes)\n", path, len(files[path]))
 	}
-	fmt.Printf("wrote %s (%d bytes)\n", typesPath, len(types))
-
-	fmt.Printf("ok — %d routes\n", len(apicontract.Routes))
 }
 
 // repoRoot walks up from this source file to find the repository root

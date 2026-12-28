@@ -203,9 +203,11 @@ type titlesStarted struct {
 
 // GenerateMissingTitles triggers background title generation for untitled tasks.
 func (b *Board) GenerateMissingTitles(w http.ResponseWriter, r *http.Request) {
-	b.runBackfillBatch(w, r,
+	started, total, ok := b.runBackfillBatch(w, r,
 		func(t store.Task) bool { return t.Title == "" },
 		func(t store.Task) { b.runner.GenerateTitleBackground(t.ID, t.Prompt) },
-		func(started backfilled, total int) any { return titlesStarted{started, total} },
 	)
+	if ok {
+		httpjson.Write(w, http.StatusOK, titlesStarted{started, total})
+	}
 }
