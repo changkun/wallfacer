@@ -220,7 +220,7 @@ committed: the commit log already holds that.
 - **Settings** has the tab **Models** in place of **Harness**: a model for work, one for
   tests and one for small things such as titles, and a card for each account. A card says
   what is missing before the account can be used, with the command that installs it.
-  Your earlier settings hold until you choose a model there.
+  Your earlier settings become the new ones when you first start this version.
 
 - One account is enough, whichever it is. Claude Code had to be installed even if you
   used another one. `wallfacer doctor` lists the accounts, and what is missing for each.
@@ -477,6 +477,32 @@ committed: the commit log already holds that.
   `WALLFACER_KEEP_AWAKE=false`.
 
 - `WALLFACER_ARCHIVED_TASKS_PER_PAGE` is gone. It had no effect.
+
+### The first start after this update
+
+- **What earlier versions have stored is converted once**, the first time you start this
+  version: tasks, chats, workspaces and settings. Until now old files were read in their old
+  form each time. The files from before are kept in `~/.wallfacer/before-migration-…`, and
+  the guide says [how to go back](docs/guide/configuration.md#after-an-update).
+
+- **Stop other running Wallfacers before the first start.** This version does not start while
+  another one uses the same folder and something has to be converted, and says so.
+
+- **Settings that named a program name a model now.** `WALLFACER_DEFAULT_SANDBOX` and
+  `WALLFACER_SANDBOX_IMPLEMENTATION` become `WALLFACER_MODEL`, `WALLFACER_SANDBOX_TESTING`
+  becomes `WALLFACER_TEST_MODEL`, and the ones for titles, summaries and commit messages
+  become one `WALLFACER_SMALL_MODEL`, with `CLAUDE_TITLE_MODEL` or `CODEX_TITLE_MODEL`. The
+  program for the work counts before the default one, and one for titles before those for
+  summaries and commit messages. `pi` and `opencode` become the account `others`, which takes
+  OpenCode when it is installed. Look at **Settings › Models** if you had chosen one of these.
+
+- `WALLFACER_AUTO_PUSH` becomes a choice of each workspace, and
+  `WALLFACER_PLANNING_WINDOW_DAYS` is `WALLFACER_AGENT_SESSION_WINDOW_DAYS`. Old names that
+  are written into the env file later are converted at the next start.
+
+- API: `PATCH /api/auth/me` is gone, use `POST /api/me/switch-org`. `POST …/git/open-folder`
+  takes `workspace` and not `path`. A message to an agent is the event `message`, also in
+  older tasks, where it was `feedback`.
 
 ### Fixed
 
