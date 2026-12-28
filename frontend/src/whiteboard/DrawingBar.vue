@@ -71,7 +71,7 @@ const requests = computed<MenuItem<Request>[]>(() => REQUESTS.map(({ id, label, 
       :rename="(to) => renameDrawing(drawing.id, to).then(() => emit('renamed'))" @done="renaming = false"
     />
     <AppMenu v-else :items="others" label="Drawings" align="start" button-class="btn quiet bar__name" @select="(id) => (id === NEW ? emit('create') : emit('open', id))">
-      <span>{{ drawing.name }}</span><AppIcon name="chevron-down" :size="12" />
+      <span :title="drawing.name">{{ drawing.name }}</span><AppIcon name="chevron-down" :size="12" />
     </AppMenu>
     <span class="bar__saved" :class="{ failed: state === 'failed' }" role="status" :title="savedAt ? dateTime(savedAt, now) : undefined">{{ saved }}</span>
     <span class="bar__space" />

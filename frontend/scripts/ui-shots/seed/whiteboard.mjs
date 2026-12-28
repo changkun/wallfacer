@@ -50,5 +50,5 @@ export function writeDrawings(folder) {
     if (scene) writeFileSync(join(folder, id, 'drawing.excalidraw'), JSON.stringify(scene, null, 2));
   };
   write('first', 'How the parts talk', '2026-01-05T09:00:00Z', parts());
-  write('week', 'The page of a week', '2026-01-04T09:00:00Z');
+  write('week', 'The page of a week on a phone', '2026-01-04T09:00:00Z');
 }
