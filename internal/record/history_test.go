@@ -216,7 +216,7 @@ func (r repo) of(ref string) string {
 		r.t.Fatal(err)
 	}
 	text := in(record.Page{Changes: []record.Change{whole.Change}})[0]
-	for _, line := range strings.Split(whole.Patch, "\n") {
+	for line := range strings.SplitSeq(whole.Patch, "\n") {
 		if name, found := strings.CutPrefix(line, "+++ b/"); found {
 			text += " +" + name
 		}
