@@ -14,6 +14,7 @@ import { useSpecStore } from '../stores/specs';
 import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
 import PaneEdge from '../ui/PaneEdge.vue';
+import PaneRail from '../ui/PaneRail.vue';
 import { usePaneWidth } from '../ui/paneWidth';
 import CommentNotices from './CommentNotices.vue';
 import NextSteps from './NextSteps.vue';
@@ -58,7 +59,7 @@ const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] ||
   <div class="plan under-bar" :class="{ 'has-page': open }">
     <SpecList v-show="!folded" class="plan__list" :style="{ '--list-width': `${width}px` }" @fold="fold(true)" />
     <PaneEdge v-show="!folded" class="plan__edge" :pane="pane" />
-    <button v-if="folded" type="button" class="plan__rail" title="Show the list" aria-label="Show the list" @click="fold(false)"><AppIcon name="sidebar" :size="15" /></button>
+    <PaneRail class="plan__rail" :pane="pane" />
 
     <div class="plan__page" data-plan-pane>
       <RouterLink v-if="!empty" class="plan__back" :to="{ path: PLAN }"><AppIcon name="back" :size="13" /> All specs</RouterLink>
@@ -88,22 +89,6 @@ const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] ||
   flex: none;
   width: var(--list-width);
   border-right: 1px solid var(--rule);
-}
-.plan__rail {
-  flex: none;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  width: 30px;
-  padding: calc(12px + var(--under-bar)) 0 12px;
-  border: none;
-  border-right: 1px solid var(--rule);
-  background: var(--bg-sunk);
-  color: var(--ink-3);
-  cursor: pointer;
-}
-.plan__rail:hover {
-  color: var(--ink);
 }
 .plan__page {
   flex: 1;

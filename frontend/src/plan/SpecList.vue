@@ -12,6 +12,7 @@ import { useProjectsStore } from '../projects/projects';
 import { useSpecStore, type Spec, type SpecFolder } from '../stores/specs';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
+import SearchField from '../ui/SearchField.vue';
 import { useDispatch } from './dispatch';
 import MissingHeaders from './MissingHeaders.vue';
 import SpecTree from './SpecTree.vue';
@@ -112,11 +113,7 @@ async function dispatchSelected() {
         <button type="button" class="icon-btn sm list__fold" title="Hide the list" aria-label="Hide the list" @click="emit('fold')"><AppIcon name="chevron-left" :size="15" /></button>
       </div>
       <div class="list__line">
-        <div class="list__search">
-          <AppIcon name="search" :size="13" />
-          <input v-model="text" type="text" aria-label="Find a spec" placeholder="Find a spec" autocomplete="off" @keydown.escape.prevent="text = ''">
-          <button v-if="text" type="button" title="Clear the search" aria-label="Clear the search" @click="text = ''"><AppIcon name="close" :size="12" /></button>
-        </div>
+        <SearchField v-model="text" label="Find a spec" />
         <AppSelect v-model="status" class="list__status" small :options="OPTIONS" aria-label="Which specs are shown" />
       </div>
       <OutdatedSpecs v-model="outdated" />
@@ -166,41 +163,6 @@ async function dispatchSelected() {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-.list__search {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  height: var(--h-control);
-  padding: 0 8px;
-  border: 1px solid var(--rule-2);
-  border-radius: var(--r-sm);
-  background: var(--bg-card);
-  color: var(--ink-3);
-}
-.list__search:focus-within {
-  border-color: var(--ink-4);
-}
-.list__search input {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  border: none;
-  outline: none;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--fs-base);
-}
-.list__search button {
-  display: inline-flex;
-  padding: 2px;
-  border: none;
-  background: none;
-  color: var(--ink-3);
-  cursor: pointer;
 }
 .list__views {
   margin-right: auto;
