@@ -104,15 +104,16 @@ func (s *workspaceServer) workspaces(*workspace.Principal) ([]workspace.Workspac
 
 func (s *workspaceServer) boards() *boards.Client {
 	return boards.New(func() (joining.Server, string, bool) {
-		m, joined, err := s.kept().Membership()
+		all, err := s.kept().Memberships()
+		if err != nil || len(all) == 0 {
+			s.t.Errorf("joined %v, %v", all, err)
+			return "", "", false
+		}
+		token, err := s.kept().Token(all[0])
 		if err != nil {
 			s.t.Error(err)
 		}
-		token, err := s.kept().Token()
-		if err != nil {
-			s.t.Error(err)
-		}
-		return m.Server, token, joined
+		return all[0].Server, token, true
 	})
 }
 

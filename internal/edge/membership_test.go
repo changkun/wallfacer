@@ -83,9 +83,7 @@ func TestRulesOfTheTeam(t *testing.T) {
 
 	says(rules.ByPull)
 	soon(refused)
-	if err := his.kept().Delete(); err != nil {
-		t.Fatal(err)
-	}
+	leave(t, his.kept())
 	if refused() {
 		t.Error("the rule holds on a computer that has left the server")
 	}

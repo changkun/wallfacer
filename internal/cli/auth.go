@@ -24,6 +24,7 @@ import (
 	"latere.ai/x/pkg/authkit/jwt"
 	"latere.ai/x/pkg/authkit/oidc"
 
+	"latere.ai/x/wallfacer/internal/joining"
 	"latere.ai/x/wallfacer/internal/joining/client"
 )
 
@@ -67,12 +68,13 @@ func printAuthUsage() {
 	fmt.Fprint(os.Stderr, `Connect this computer to a server of your own, or sign in at latere.ai.
 
 Usage:
-  wallfacer auth login --server <address>   Connect this computer to a server
+  wallfacer auth login --server <address>   Connect this computer to an organization at a server
   wallfacer auth login                      Sign in at latere.ai
   wallfacer auth logout                     Undo both
   wallfacer auth whoami                     Print who you are there
 
-Both ways to log in show a page to open in the browser.
+Both ways to log in show a page to open in the browser. A computer can be connected to
+several organizations, at one server or at several.
 
 Flags (login):
   --server=<address>  The server that 'wallfacer web' runs, such as https://wallfacer.example.com.
@@ -81,11 +83,12 @@ Flags (login):
   --org=<uuid>        Sign in at latere.ai scoped to the given org_id ("" for personal).
 
 Flags (logout):
-  --server            Disconnect from the server and stay signed in at latere.ai.
+  --server            Disconnect from all servers and stay signed in at latere.ai.
+  --server <address>  The same for the organizations at one server.
 
 The sign-in at latere.ai is stored at <UserConfigDir>/latere/token.json and
-shared with the latere CLI. The connection to a server is kept beside the env
-file of wallfacer, and a running wallfacer takes it up by itself.
+shared with the latere CLI. The connections to servers are kept beside the env
+file of wallfacer, and a running wallfacer takes them up by itself.
 `)
 }
 
@@ -144,17 +147,22 @@ func runAuthLogin(ctx context.Context, configDir string, args []string) error {
 
 func runAuthLogout(ctx context.Context, configDir string, args []string) error {
 	fs := flag.NewFlagSet("auth logout", flag.ExitOnError)
-	serverOnly := fs.Bool("server", false, "disconnect from the server and stay signed in at latere.ai")
+	var servers serverFlag
+	fs.Var(&servers, "server", "disconnect from all servers, or from the one with the `address` behind it, and stay signed in at latere.ai")
 	envFile := envFileFlag(fs, configDir)
 	_ = fs.Parse(args) // it exits on an error
 
-	joined, err := joiner{kept: client.In(*envFile), out: plainText{os.Stderr}}.forget(ctx)
+	server, err := servers.address(fs.Arg(0))
 	if err != nil {
 		return err
 	}
-	if *serverOnly {
-		if !joined {
-			fmt.Fprintln(os.Stderr, "This computer is not connected to a server.")
+	left, err := joiner{kept: client.In(*envFile), out: plainText{os.Stderr}}.leave(ctx, server)
+	if err != nil {
+		return err
+	}
+	if servers.set {
+		if left == 0 {
+			fmt.Fprintln(os.Stderr, "This computer is not connected to "+cmp.Or(string(server), "a server")+".")
 		}
 		return nil
 	}
@@ -167,6 +175,39 @@ func runAuthLogout(ctx context.Context, configDir string, args []string) error {
 	}
 	fmt.Fprintln(os.Stderr, "Signed out.")
 	return nil
+}
+
+// serverFlag is the --server of a logout, which stands alone or has the address of a server.
+type serverFlag struct {
+	set bool
+	one string
+}
+
+func (s *serverFlag) String() string { return s.one }
+
+// IsBoolFlag lets it stand alone. An address behind it is then an argument.
+func (s *serverFlag) IsBoolFlag() bool { return true }
+
+func (s *serverFlag) Set(value string) error {
+	s.set = true
+	if value != "true" {
+		s.one = value
+	}
+	return nil
+}
+
+// address returns the server that is meant, with the argument behind the flag, and "" for
+// all of them.
+func (s *serverFlag) address(argument string) (client.Server, error) {
+	one := cmp.Or(s.one, argument)
+	if one == "" {
+		return "", nil
+	}
+	if !s.set {
+		return "", fmt.Errorf("what is %q? The address of a server stands behind --server", one)
+	}
+	address, err := joining.ServerAddress(one)
+	return client.Server(address), err
 }
 
 func runAuthWhoami(ctx context.Context, configDir string, args []string) error {
@@ -189,7 +230,7 @@ func runAuthWhoami(ctx context.Context, configDir string, args []string) error {
 	switch {
 	case tok != nil:
 		printSignIn(os.Stderr, tok, time.Now())
-	case !joined:
+	case joined == 0:
 		fmt.Fprintln(os.Stderr, "not signed in (no token at", store.Path+")")
 	}
 	return nil

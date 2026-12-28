@@ -4,6 +4,7 @@
 package edge
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -25,13 +26,28 @@ func joinedAt(t *testing.T, server joining.Server) joining.Kept {
 func join(t *testing.T, kept joining.Kept, server joining.Server, id string) {
 	t.Helper()
 	m := joining.Membership{Server: server, ID: id, Computer: "laptop", PersonID: "p-1", Person: "Ada", Organization: "Acme"}
-	if err := kept.Save(m, "t-"+id); err != nil {
+	if _, err := kept.Save(t.Context(), m, "t-"+id); err != nil {
 		t.Fatal(err)
 	}
 }
 
 // A token is good for the server that gave it. Whichever server the comments go
 // to, it is shown its own and never that of the other.
+// leave has a computer leave all organizations. Their servers need not be there.
+func leave(t *testing.T, kept joining.Kept) {
+	t.Helper()
+	all, err := kept.Memberships()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range all {
+		err := kept.Leave(t.Context(), m)
+		if _, ok := errors.AsType[*joining.Untold](err); err != nil && !ok {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestCommentServers_ShowEachServerItsOwnToken(t *testing.T) {
 	kept := joining.In(filepath.Join(t.TempDir(), ".env"))
 	signedIn := true
@@ -55,12 +71,11 @@ func TestCommentServers_ShowEachServerItsOwnToken(t *testing.T) {
 	signedIn = false
 	wants("signed out at latere.ai", first, true)
 
+	leave(t, kept)
 	join(t, kept, "http://localhost:8080", "e-2")
 	wants("after joining another one", client.Access{URL: "ws://localhost:8080/api/coordination/ws", Token: "t-e-2", Login: "e-2"}, true)
 
-	if err := kept.Delete(); err != nil {
-		t.Fatal(err)
-	}
+	leave(t, kept)
 	latere.Token = "actor"
 	wants("after leaving it", latere, false)
 
@@ -86,7 +101,11 @@ func TestCommentServers_WithoutWhatIsKept(t *testing.T) {
 		t.Errorf("got %+v (%+v), want connecting as %+v", got, got.Joined, want)
 	}
 
-	if err := os.Remove(filepath.Join(dir, "server.secret")); err != nil {
+	secrets, err := filepath.Glob(filepath.Join(dir, "*.secret"))
+	if err != nil || len(secrets) != 1 {
+		t.Fatalf("the token is in %v, %v", secrets, err)
+	}
+	if err := os.Remove(secrets[0]); err != nil {
 		t.Fatal(err)
 	}
 	e.sharing.servers.joined = &joinedServer{kept: kept} // as after a restart

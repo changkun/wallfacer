@@ -121,6 +121,7 @@ func TestTeam_GetsNothingForAnother(t *testing.T) {
 	}
 	arrives(t, at.shown)
 
+	leave(t, kept)
 	join(t, kept, "https://another.example.com", "e-2")
 	now := others.Organization()
 	if now == before || now == "" {
@@ -129,9 +130,7 @@ func TestTeam_GetsNothingForAnother(t *testing.T) {
 	if err := others.Show(now, work); !errors.Is(err, client.ErrNotConnected) {
 		t.Errorf("the server before is shown what is for the next: %v", err)
 	}
-	if err := kept.Delete(); err != nil {
-		t.Fatal(err)
-	}
+	leave(t, kept)
 	if now := others.Organization(); now != "" {
 		t.Errorf("after leaving, the organization is %q", now)
 	}

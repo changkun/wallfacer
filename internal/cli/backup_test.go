@@ -119,8 +119,13 @@ func TestCommand_BackupWithTheSecretsOfTheKeyring(t *testing.T) {
 	if err := envconfig.Update(env, envconfig.Updates{SecretStore: &ring}); err != nil {
 		t.Fatal(err)
 	}
-	if err := client.In(env).Save(client.Membership{Server: "https://team.example.com"}, "token"); err != nil {
-		t.Fatal(err)
+	var servers []string
+	for _, organization := range []string{"o-1", "o-2"} {
+		m, err := client.In(env).Save(t.Context(), client.Membership{Server: "https://team.example.com", OrganizationID: organization}, "token")
+		if err != nil {
+			t.Fatal(err)
+		}
+		servers = append(servers, m.Secret+".secret")
 	}
 	for _, name := range []string{"github", "linear", "speech-service", "calendar-google-app", "calendar-a1", "production-s1"} {
 		if err := (envconfig.Secret{EnvFile: env, Name: name}).Save("of " + name); err != nil {
@@ -145,10 +150,11 @@ func TestCommand_BackupWithTheSecretsOfTheKeyring(t *testing.T) {
 		}
 	}
 	slices.Sort(names)
-	if want := []string{"calendar-a1.secret", "calendar-google-app.secret", "github.secret", "linear.secret", "production-s1.secret", "server.secret", "speech-service.secret"}; !slices.Equal(names, want) {
+	slices.Sort(servers)
+	if want := []string{"calendar-a1.secret", "calendar-google-app.secret", "github.secret", "linear.secret", "production-s1.secret", servers[0], servers[1], "speech-service.secret"}; !slices.Equal(names, want) {
 		t.Errorf("the backup has %v, want %v", names, want)
 	}
-	if token, err := fs.ReadFile(archive, "server.secret"); err != nil || string(token) != "token" {
+	if token, err := fs.ReadFile(archive, servers[0]); err != nil || string(token) != "token" {
 		t.Errorf("the token of the server is %q, %v", token, err)
 	}
 }

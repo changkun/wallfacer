@@ -4,11 +4,17 @@
 package client
 
 import (
+	"bytes"
+	"cmp"
+	"context"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+
+	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/joining"
@@ -16,81 +22,190 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
-// A Membership is a server that this computer has joined, and whom it acts for
-// there. The token is kept apart from it.
+// A Membership is an organization at a server that this computer has joined, and whom it
+// acts for there. The token is kept apart from it.
 type Membership struct {
 	Server Server `json:"server"`
 	joining.Account
+	// Secret is the name of the [envconfig.Secret] with the token.
+	Secret string `json:"secret"`
 }
 
-// TokenName is the [envconfig.Secret] with the token for the server.
-const TokenName = "server"
+// Team names the organization in what belongs to it here, such as its workspaces: a server
+// can have several, and two servers can have one of the same name. A server that does not say
+// its ID yet has the computer in its place, which is another one after each joining.
+func (m Membership) Team() string {
+	return string(m.Server) + "/" + cmp.Or(m.OrganizationID, m.ID)
+}
 
-// Kept is where this computer keeps the one server that it has joined: beside
-// the settings, for all that run with them.
+// isSame reports whether two are of one organization. Where an older server says no ID, its
+// name has to do.
+func (m Membership) isSame(o Membership) bool {
+	if m.OrganizationID == "" || o.OrganizationID == "" {
+		return m.Server == o.Server && m.Organization == o.Organization
+	}
+	return m.Server == o.Server && m.OrganizationID == o.OrganizationID
+}
+
+// firstSecret has the token in what version 0.8 has kept, which knew one server.
+const firstSecret = "server"
+
+// Kept is where this computer keeps the organizations that it has joined: beside the
+// settings, for all that run with them.
 //
-// The token is a secret like the others there. What it belongs to stands in a
-// file of its own, so that a running wallfacer can look for a change every other
-// second, and opens the keyring of the system only after one.
-type Kept struct {
-	path  string
-	token envconfig.Secret
+// A token is a secret like the others there. What it belongs to stands in a file of its own,
+// so that a running wallfacer can look for a change every other second, and opens the keyring
+// of the system only after one.
+type Kept struct{ envFile string }
+
+// In returns where a wallfacer whose settings are in envFile keeps them.
+func In(envFile string) Kept { return Kept{envFile} }
+
+func (k Kept) path() string { return filepath.Join(filepath.Dir(k.envFile), "server.json") }
+
+func (k Kept) secret(m Membership) envconfig.Secret {
+	return envconfig.Secret{EnvFile: k.envFile, Name: m.Secret}
 }
 
-// In returns where a wallfacer whose settings are in envFile keeps its server.
-func In(envFile string) Kept {
-	return Kept{
-		path:  filepath.Join(filepath.Dir(envFile), "server.json"),
-		token: envconfig.Secret{EnvFile: envFile, Name: TokenName},
-	}
-}
-
-// Membership returns the server that this computer has joined, or none.
-func (k Kept) Membership() (m Membership, joined bool, err error) {
-	text, err := wholefile.Read(k.path)
+// Memberships returns the organizations that this computer has joined, the one that it joined
+// first at the beginning.
+func (k Kept) Memberships() ([]Membership, error) {
+	text, err := wholefile.Read(k.path())
 	if errors.Is(err, os.ErrNotExist) {
-		return Membership{}, false, nil
+		return nil, nil
 	}
-	if err == nil {
-		err = json.Unmarshal(text, &m, jsonopt.Read)
+	var all []Membership
+	if err == nil && bytes.HasPrefix(bytes.TrimSpace(text), []byte("{")) {
+		one := Membership{Secret: firstSecret}
+		err = json.Unmarshal(text, &one, jsonopt.Read)
+		all = []Membership{one}
+	} else if err == nil {
+		err = json.Unmarshal(text, &all, jsonopt.Read)
 	}
 	if err != nil {
-		return Membership{}, false, fmt.Errorf("read which server this computer has joined: %w", err)
+		return nil, fmt.Errorf("read which organizations this computer has joined: %w", err)
 	}
-	return m, true, nil
+	return all, nil
 }
 
-// Token returns what this computer shows to the server that it has joined.
-func (k Kept) Token() (string, error) {
-	token, err := k.token.Load()
+// Token returns what this computer shows to the server of an organization.
+func (k Kept) Token(m Membership) (string, error) {
+	token, err := k.secret(m).Load()
 	if err != nil {
-		return "", fmt.Errorf("read the token of the server: %w", err)
+		return "", fmt.Errorf("read the token for %s: %w", m.Server, err)
 	}
 	return token, nil
 }
 
-// Save keeps a server in place of the one before. The token comes first: once
-// the file has changed, a running wallfacer takes both.
-func (k Kept) Save(m Membership, token string) error {
-	if err := os.MkdirAll(filepath.Dir(k.path), 0o755); err != nil {
-		return fmt.Errorf("keep the server: %w", err)
+// Untold says that something is done here, and that the server does not know it.
+type Untold struct {
+	Server Server
+	Err    error
+}
+
+func (u *Untold) Error() string { return fmt.Sprintf("%s could not be told: %v", u.Server, u.Err) }
+
+func (u *Untold) Unwrap() error { return u.Err }
+
+// Finish waits until a person has confirmed an offer of a server, and keeps what the server
+// gives this computer then, as Save does.
+func (k Kept) Finish(ctx context.Context, server Server, offer joining.Offer) (Membership, error) {
+	grant, err := server.Await(ctx, offer)
+	if err != nil {
+		return Membership{}, err
 	}
-	if err := k.token.Save(token); err != nil {
-		return fmt.Errorf("keep the token of the server: %w", err)
+	m, err := k.Save(ctx, Membership{Server: server, Account: grant.Account}, grant.Token)
+	if m.Secret == "" {
+		return Membership{}, errors.Join(err, leave(ctx, server, grant.Token)) // nobody could use the token any more
 	}
-	if err := wholefile.WriteJSON(k.path, m, 0o600); err != nil {
-		return fmt.Errorf("keep the server: %w", err)
+	return m, err
+}
+
+// Save keeps an organization behind the others, and returns it as it is kept. When this
+// computer was in it already, that ends, and the new one has its place. With an error that is
+// an [Untold] it is kept all the same.
+//
+// The token comes first: once the file has changed, a running wallfacer takes both.
+func (k Kept) Save(ctx context.Context, m Membership, token string) (Membership, error) {
+	all, err := k.Memberships()
+	if err != nil {
+		return Membership{}, err
+	}
+	if err := os.MkdirAll(filepath.Dir(k.path()), 0o755); err != nil {
+		return Membership{}, fmt.Errorf("keep an organization: %w", err)
+	}
+	m.Secret = firstSecret + "-" + uuid.NewString() // and not what the server says, because it names a file
+	if err := k.secret(m).Save(token); err != nil {
+		return Membership{}, fmt.Errorf("keep the token of an organization: %w", err)
+	}
+	i := slices.IndexFunc(all, m.isSame)
+	next := append(slices.Clone(all), m)
+	if i >= 0 {
+		next = slices.Concat(all[:i], []Membership{m}, all[i+1:])
+	}
+	if err := k.write(next); err != nil {
+		return Membership{}, errors.Join(err, k.secret(m).Delete())
+	}
+	if i < 0 {
+		return m, nil
+	}
+	return m, k.end(ctx, all[i])
+}
+
+func (k Kept) write(all []Membership) error {
+	if err := wholefile.WriteJSON(k.path(), all, 0o600); err != nil {
+		return fmt.Errorf("keep the organizations: %w", err)
 	}
 	return nil
 }
 
-// Delete forgets the server. It is no error when there is none.
-func (k Kept) Delete() error {
-	if err := os.Remove(k.path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("forget the server: %w", err)
+// end deletes the token of an organization that is in the file no more, and tells the server.
+func (k Kept) end(ctx context.Context, m Membership) error {
+	token, unread := k.Token(m)
+	if err := k.secret(m).Delete(); err != nil {
+		return fmt.Errorf("forget the token for %s: %w", m.Server, err)
 	}
-	if err := k.token.Delete(); err != nil {
-		return fmt.Errorf("forget the token of the server: %w", err)
+	if unread != nil {
+		return &Untold{m.Server, unread}
+	}
+	return leave(ctx, m.Server, token)
+}
+
+func leave(ctx context.Context, server Server, token string) error {
+	if err := server.Leave(ctx, token); err != nil {
+		return &Untold{server, err}
+	}
+	return nil
+}
+
+// Leave has this computer leave an organization, and tells its server. It is no error when it
+// has left already. With an error that is an [Untold] it has left all the same.
+func (k Kept) Leave(ctx context.Context, m Membership) error {
+	all, err := k.Memberships()
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(all, func(o Membership) bool { return o.Secret == m.Secret })
+	if i < 0 {
+		return nil
+	}
+	left := slices.Delete(slices.Clone(all), i, i+1)
+	if len(left) > 0 {
+		err = k.write(left)
+	} else {
+		err = os.Remove(k.path())
+	}
+	if err != nil {
+		return fmt.Errorf("leave an organization: %w", err)
+	}
+	return k.end(ctx, m)
+}
+
+// Forget deletes a file that cannot be read, which would be in the way of the next
+// organization.
+func (k Kept) Forget() error {
+	if err := os.Remove(k.path()); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("forget the organizations: %w", err)
 	}
 	return nil
 }

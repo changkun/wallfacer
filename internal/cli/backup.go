@@ -108,7 +108,7 @@ func saveBackup(ctx context.Context, p backup.Place, file string, secrets bool, 
 	}
 	o := backup.Options{Version: versionName(), Secrets: secrets}
 	if secrets {
-		if o.SecretNames, err = edge.SecretNames(p.Config, p.Data); err != nil {
+		if o.SecretNames, err = edge.SecretNames(p.EnvFile, p.Config, p.Data); err != nil {
 			return err
 		}
 	}

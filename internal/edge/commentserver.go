@@ -70,7 +70,7 @@ type joinedServer struct {
 }
 
 func (j *joinedServer) membership() (joining.Membership, bool) {
-	m, joined, err := j.kept.Membership()
+	all, err := j.kept.Memberships()
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	fault := ""
@@ -81,7 +81,10 @@ func (j *joinedServer) membership() (joining.Membership, bool) {
 		logger.Main.Warn("coordination: the server of this computer is unknown; run 'wallfacer auth login --server' again", "error", err)
 	}
 	j.fault = fault
-	return m, joined
+	if len(all) == 0 {
+		return joining.Membership{}, false
+	}
+	return all[0], true
 }
 
 // tokenRetry is how long a token that could not be read is left alone. A keyring
@@ -96,7 +99,7 @@ func (j *joinedServer) tokenOf(m joining.Membership) string {
 	if j.of == m.ID && (j.token != "" || time.Since(j.readAt) < tokenRetry) {
 		return j.token
 	}
-	token, err := j.kept.Token()
+	token, err := j.kept.Token(m)
 	if err != nil {
 		logger.Main.Warn("coordination: the token of the server cannot be read", "server", m.Server, "error", err)
 	}

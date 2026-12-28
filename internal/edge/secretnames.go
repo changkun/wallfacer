@@ -19,10 +19,17 @@ const (
 	speechSecret    = "speech-service"
 )
 
-// SecretNames returns the names of all secrets that the server with these folders can
-// have. The keyring of the system has no list of them.
-func SecretNames(configDir, dataDir string) ([]string, error) {
-	names := []string{githubSecret, linearSecret, googleAppSecret, speechSecret, client.TokenName}
+// SecretNames returns the names of all secrets that the server with these settings and
+// folders can have. The keyring of the system has no list of them.
+func SecretNames(envFile, configDir, dataDir string) ([]string, error) {
+	names := []string{githubSecret, linearSecret, googleAppSecret, speechSecret}
+	joined, err := client.In(envFile).Memberships()
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range joined {
+		names = append(names, m.Secret)
+	}
 	accounts, err := calendar.NewAccounts(filepath.Join(configDir, "calendars"), nil, nil).SecretNames()
 	if err != nil {
 		return nil, err

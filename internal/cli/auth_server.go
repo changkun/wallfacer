@@ -19,8 +19,8 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/loopback"
 )
 
-// A joiner connects this computer to a server of the person's own, and tells
-// them on out what happens.
+// A joiner connects this computer to organizations at servers of the person's own, and
+// tells them on out what happens.
 type joiner struct {
 	kept client.Kept
 	out  io.Writer
@@ -29,51 +29,40 @@ type joiner struct {
 	open func(ctx context.Context, address string) error
 }
 
-// join connects this computer, under a name, to the server at an address. A
-// person who is signed in there confirms it in a browser. The server that the
-// computer was connected to before is told that it has left.
+// join connects this computer, under a name, to the server at an address. A person who is
+// signed in there confirms it in a browser, for one of their organizations.
 func (j joiner) join(ctx context.Context, address, name string) error {
 	address, err := joining.ServerAddress(address)
 	if err != nil {
 		return err
 	}
-	before, joined, err := j.kept.Membership()
-	if err != nil {
-		return err
-	}
-	var oldToken string
-	if joined {
-		if oldToken, err = j.kept.Token(); err != nil {
-			return err
-		}
+	if _, err := j.kept.Memberships(); err != nil {
+		return fmt.Errorf("%w; 'wallfacer auth logout --server' begins anew", err)
 	}
 	server := client.Server(address)
-	grant, err := j.confirm(ctx, server, name)
+	offer, err := j.ask(ctx, server, name)
 	if errors.Is(err, client.ErrNoSignIn) {
 		return fmt.Errorf("%s: %w; whoever runs it turns one on with WALLFACER_SIGNIN and WALLFACER_URL", server, err)
 	}
 	if err != nil {
 		return err
 	}
-	if err := j.kept.Save(client.Membership{Server: server, Account: grant.Account}, grant.Token); err != nil {
-		j.leave(ctx, server, grant.Token) // nobody could use the token any more
+	m, err := j.kept.Finish(ctx, server, offer)
+	if err := j.told(err); err != nil {
 		return err
 	}
-	if joined {
-		j.leave(ctx, before.Server, oldToken)
-	}
-	_, _ = fmt.Fprintln(j.out, describe(client.Membership{Server: server, Account: grant.Account}))
+	_, _ = fmt.Fprintln(j.out, describe(m))
 	return nil
 }
 
-// confirm has a person confirm this computer, and returns what the server gave.
-func (j joiner) confirm(ctx context.Context, server client.Server, name string) (joining.Grant, error) {
+// ask has a server make a code for this computer, and says where a person confirms it.
+func (j joiner) ask(ctx context.Context, server client.Server, name string) (joining.Offer, error) {
 	if exposed(string(server)) {
 		_, _ = fmt.Fprintf(j.out, "Warning: %s does not begin with https://, so others on the network can read what goes there.\n", server)
 	}
 	offer, err := server.Ask(ctx, name)
 	if err != nil {
-		return joining.Grant{}, err
+		return joining.Offer{}, err
 	}
 	_, _ = fmt.Fprintf(j.out, "To connect this computer as %q, open this page and check that it shows the code %s:\n\n  %s\n\n", name, offer.Code, offer.Address)
 	if j.open != nil {
@@ -82,7 +71,7 @@ func (j joiner) confirm(ctx context.Context, server client.Server, name string) 
 		}
 	}
 	_, _ = fmt.Fprintf(j.out, "Waiting until somebody confirms it there. The code works for %d minutes.\n", offer.Seconds/60)
-	return server.Await(ctx, offer)
+	return offer, nil
 }
 
 // exposed reports whether what is sent to an address can be read on its way.
@@ -91,55 +80,67 @@ func exposed(address string) bool {
 	return err != nil || u.Scheme != "https" && !loopback.Host(u.Hostname())
 }
 
-// leave takes this computer off the list of a server. When that fails the person
-// can still do it there, and is told so.
-func (j joiner) leave(ctx context.Context, server client.Server, token string) {
-	if err := server.Leave(ctx, token); err != nil {
-		_, _ = fmt.Fprintf(j.out, "%s could not be told (%v). Disconnect the computer there, under Account.\n", server, err)
+// told takes what is no failure out of an error: that a server does not know that this
+// computer has left it. The person can still say so there, and is told how.
+func (j joiner) told(err error) error {
+	if untold, ok := errors.AsType[*client.Untold](err); ok {
+		_, _ = fmt.Fprintf(j.out, "%s could not be told (%v). Disconnect the computer there, under Account.\n", untold.Server, untold.Err)
+		return nil
 	}
+	return err
 }
 
-// forget undoes join. It reports whether there was a server.
-func (j joiner) forget(ctx context.Context) (bool, error) {
-	was, joined, err := j.kept.Membership()
-	if err != nil || !joined {
-		// What cannot be read is of no use, and would be in the way of the next one.
-		return false, errors.Join(err, j.kept.Delete())
-	}
-	token, err := j.kept.Token()
+// leave undoes join for the organizations at a server, or for all when it is empty. It
+// returns how many there were.
+func (j joiner) leave(ctx context.Context, server client.Server) (int, error) {
+	all, err := j.kept.Memberships()
 	if err != nil {
-		return true, err
+		return 0, errors.Join(err, j.kept.Forget()) // what cannot be read is of no use
 	}
-	if err := j.kept.Delete(); err != nil {
-		return true, err
+	left := 0
+	for _, m := range all {
+		if server != "" && m.Server != server {
+			continue
+		}
+		if err := j.told(j.kept.Leave(ctx, m)); err != nil {
+			return left, err
+		}
+		_, _ = fmt.Fprintf(j.out, "Disconnected from %s.\n", nameOf(m))
+		left++
 	}
-	j.leave(ctx, was.Server, token)
-	_, _ = fmt.Fprintf(j.out, "Disconnected from %s.\n", was.Server)
-	return true, nil
+	return left, nil
 }
 
-// show says which server this computer is connected to and as whom, and asks the
-// server whether that is still so. It reports whether there is one.
-func (j joiner) show(ctx context.Context) (bool, error) {
-	m, joined, err := j.kept.Membership()
-	if err != nil || !joined {
-		return false, err
-	}
-	token, err := j.kept.Token()
+// show says which organizations this computer is connected to and as whom, and asks their
+// servers whether that is still so. It returns how many there are.
+func (j joiner) show(ctx context.Context) (int, error) {
+	all, err := j.kept.Memberships()
 	if err != nil {
-		return true, err
+		return 0, err
+	}
+	for _, m := range all {
+		if err := j.showOne(ctx, m); err != nil {
+			return 0, err
+		}
+	}
+	return len(all), nil
+}
+
+func (j joiner) showOne(ctx context.Context, m client.Membership) error {
+	token, err := j.kept.Token(m)
+	if err != nil {
+		return err
 	}
 	now, err := m.Server.Account(ctx, token)
-	if errors.Is(err, client.ErrGone) {
-		_, _ = fmt.Fprintf(j.out, "No longer connected to %s; run 'wallfacer auth login --server %s'.\n", m.Server, m.Server)
-		return true, nil
-	}
-	if err != nil {
+	switch {
+	case errors.Is(err, client.ErrGone):
+		_, _ = fmt.Fprintf(j.out, "No longer connected to %s; run 'wallfacer auth login --server %s'.\n", nameOf(m), m.Server)
+	case err != nil:
 		_, _ = fmt.Fprintf(j.out, "%s\nWhether that is still so is not known: %v.\n", describe(m), err)
-		return true, nil
+	default:
+		_, _ = fmt.Fprintln(j.out, describe(client.Membership{Server: m.Server, Account: now}))
 	}
-	_, _ = fmt.Fprintln(j.out, describe(client.Membership{Server: m.Server, Account: now}))
-	return true, nil
+	return nil
 }
 
 // plainText writes text without what would steer the terminal. Names, codes and
@@ -161,6 +162,14 @@ func (t plainText) Write(text []byte) (int, error) {
 
 func describe(m client.Membership) string {
 	return fmt.Sprintf("Connected to %s.\n  person:       %s\n  organization: %s\n  computer:     %s", m.Server, m.Person, m.Organization, m.Computer)
+}
+
+// nameOf tells the organizations at one server apart.
+func nameOf(m client.Membership) string {
+	if m.Organization == "" {
+		return string(m.Server)
+	}
+	return fmt.Sprintf("%s (%s)", m.Server, m.Organization)
 }
 
 // computerName is what this computer calls itself.
