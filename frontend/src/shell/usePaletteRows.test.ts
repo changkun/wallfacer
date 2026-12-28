@@ -75,7 +75,7 @@ describe('a type without a text', () => {
       Tasks: ['Fix the rail', 'Ship the sheet'], Chats: ['Newer', 'Older'], Specs: ['Alpha'], Artifacts: ['new.html', 'old.html'], Routines: ['Nightly audit'],
     });
     await choose('Docs');
-    expect(groups().Docs).toContain('Mission Control');
+    expect(groups().Docs).toContain('The map of the plan');
   });
 
   it('asks the server for the notes and the events only then', async () => {
@@ -146,7 +146,7 @@ describe('the search for a text', () => {
 
   it.each([
     ['nightly', 'Nightly audit', '/board?task=eeeeeeee'], ['names of', 'Names of the parts', '/chat'], ['alpha', 'Alpha', '/plan?spec=specs/a.md'],
-    ['style.css', 'style.css', '/artifacts?file=style.css'], ['mission control', 'Mission Control', '/docs/guide/mission-control'],
+    ['style.css', 'style.css', '/artifacts?file=style.css'], ['map of the plan', 'The map of the plan', '/docs/guide/plan-map'],
   ])('for “%s” opens %s where it lives', async (text, title, address) => {
     const { router } = await openSearch();
     await fill(field(), text);

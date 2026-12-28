@@ -105,7 +105,7 @@ git show <commit>^:<path>
 *From* `…/spec-document-model.md`
 
 ### Say what can begin now
-**Open.** When a spec becomes complete, name the specs that waited for it and are ready. Today only `/wrapup` asks an agent to look, and Mission Control shows it for a spec that one selects.
+**Open.** When a spec becomes complete, name the specs that waited for it and are ready. Today only `/wrapup` asks an agent to look, and the map of the plan shows it for a spec that one selects.
 *From* `…/spec-document-model/impact-analysis.md`
 
 ### A summary above a spec that the reader did not write
@@ -117,7 +117,7 @@ git show <commit>^:<path>
 *From* `…/spec-planning-ux/progress-cost-tracking.md`
 
 ### Dependencies between specs of several folders
-**In part.** A dispatch and Mission Control find a dependency in another folder of the workspace, but `wallfacer spec validate` checks one `specs/` folder and calls it missing, and a spec made from a chat always goes into the first folder. The plan was to write the name of the folder before the path. Take it up when people plan over several repositories.
+**In part.** A dispatch and the map of the plan find a dependency in another folder of the workspace, but `wallfacer spec validate` checks one `specs/` folder and calls it missing, and a spec made from a chat always goes into the first folder. The plan was to write the name of the folder before the path. Take it up when people plan over several repositories.
 *From* `…/spec-planning-ux/spec-explorer.md`
 
 ### Show which specs explain a file
@@ -327,16 +327,16 @@ git show <commit>^:<path>
 
 ## Seeing the work
 
-### Mission Control: what an agent is doing, and more to do from there
+### The map: what an agent is doing, and more to do from there
 **Open.** A running task has a ring that spreads. Its current tool, turns and tokens were to be shown there, so that one sees which agent is stuck; that needs a small stream of these facts for all running tasks. The agents of a fleet could open under their task. A person could add a spec after another one, or break one up, where the gap is seen. Dragged nodes lose their place when the graph changes, and the arrangement does not try to reduce crossings.
 *From* `local/mission-control.md`, `local/map-mission-control.md`
 
-### How Mission Control is made
+### How the map of the plan is made
 **Decision.** The server lists the possible actions of each node, because rules worked out a second time in the console would drift. The graph is SVG without a library. The first arrangement looked right with a few nodes and could not be read with 352, so look at any change to it with some hundred nodes, most of them without links.
 *From* `local/map-mission-control.md`
 
 ### A free surface for tasks, chats, specs and changes
-**Open.** Every piece of work would be a box that can be placed anywhere, so that several can be read side by side. It was never started, because a free surface loses the overview that columns give, and Mission Control and the Whiteboard now cover a part. Take it up only if people need the content of several tasks open at once, and as an additional view.
+**Open.** Every piece of work would be a box that can be placed anywhere, so that several can be read side by side. It was never started, because a free surface loses the overview that columns give, and the map of the plan and the Whiteboard now cover a part. Take it up only if people need the content of several tasks open at once, and as an additional view.
 *From* `local/spatial-canvas.md`
 
 ### The whiteboard on several computers

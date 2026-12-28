@@ -1,8 +1,8 @@
-# Mission Control
+# The map of the plan
 
-Mission Control draws every spec and every task of the workspace in one graph, each after what it depends on. Use it to see what holds up what, and what you can do next.
+**Map**, at the top left of [Plan](plan.md), draws every spec and every task of the workspace in one graph, each after what it depends on. Use it to see what holds up what, and what you can do next. **List** goes back. Plan opens with the one that you chose last.
 
-![Mission Control](images/mission.png)
+![The specs and tasks of a workspace as a map](images/plan-map.png)
 
 ## Reading the graph
 
@@ -43,10 +43,10 @@ Select a spec or a task to see its state, what it waits for, what needs it, and 
 
 For a spec:
 
-- **Validate**, **Dispatch**, **Undispatch**, **Mark as complete**, **Reopen as draft** and **Unarchive** are offered when its state allows them. They are the same as in [Plan](plan.md).
+- **Validate**, **Dispatch**, **Undispatch**, **Mark as complete**, **Reopen as draft** and **Unarchive** are offered when its state allows them. They are the same as on the page of the spec.
 - Dispatching asks first and then makes a task in the backlog of the board, which waits there to be started. When the spec builds on others that are not done and have no task, the question names them, because the task will not wait for them.
 - Undispatching asks too, and says whether a task is cancelled by it.
-- **Open** shows its text, **Open in Plan** goes to it, and **Discuss** opens the chat about it.
+- **Open** shows its text, **Open in Plan** goes to its page, and **Discuss** opens the chat about it.
 
 For a task, the same actions are offered as on its card on the [board](board.md), and its pull request is linked when there is one. A [routine](routines.md) can be run and switched off and on.
 

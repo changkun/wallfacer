@@ -19,6 +19,11 @@ dispatched_task_id: null
 
 ## Overview
 
+`PlanPage.vue` has two views (`planView.ts`): this list with its page (`SpecsView.vue`), and the
+map of what depends on what ([Secondary Screens](secondary-screens.md#map-of-the-plan)). The
+address decides: `?view=map` is the map, a spec or a prompt is in the list, and an address
+without either shows the view that was chosen last. The switch stands at the same place in both.
+
 A list beside a page. The list has everything that can be read in the plan; the
 page shows one of it: a spec, the roadmap of a folder, or the prompt of a task.
 The person reads, sees what comes next, and does it from the same place.
@@ -42,17 +47,27 @@ of its own about it. It cuts the header off the text at the same line as the
 server (`specText.ts`), because a comment is kept by its line in the text.
 
 The tree and the open file are streamed, so both follow a change on disk. A tree
-that could not be loaded shows an error with **Try again**. Only a tree that was
-loaded and is empty shows the start page.
+that could not be loaded shows an error with **Try again**.
+
+## What comes next
+
+While the address names nothing, the page beside the list is `NextSteps.vue`: the steps that the
+map marks as next (`nextSteps` in `map/graph.ts`), in three groups, with the button for each. A
+task that waits has no **Done** there, because whether work is good is seen in the task. In a
+workspace without specs the same page says what a spec is and begins one in the chat.
 
 ## List
 
-`SpecList.vue`, from the top: the search, the status, the check for stale specs,
-the offer to add missing headers, the task prompts, then the roadmap and the
+`SpecList.vue`, from the top: the views, the search and the status, the finished specs whose
+code has changed, the offer to add missing headers, the task prompts, then the roadmap and the
 tree of each folder. `tree.ts` turns the specs into rows; a filter opens every
 branch with a match. `SpecTree.vue` is one stop for Tab. Arrow keys, Home and End
 move, Enter opens, Space selects what can be dispatched, and Shift extends the
 selection.
+
+`OutdatedSpecs.vue` is one row that is pressed as a whole. It narrows the list to these specs,
+whatever status was chosen, and only then offers to confirm all of them. It looks by itself:
+when the plan opens, when the page is seen again, and every five minutes.
 
 The list is 200 to 520 px wide and folds to a strip of 30 px.
 

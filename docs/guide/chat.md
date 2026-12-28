@@ -50,7 +50,7 @@ The agent gets the text in Markdown, exactly as it was typed. Tasks, replies, co
 **About**, in the line below the text, says what goes with the message. It is there as soon as the workspace has a spec.
 
 - **The whole workspace**: nothing in particular.
-- **A spec**: the commands work on it. On Plan and in Mission Control it is the spec that is open there; elsewhere it is the one the chat was about last. Choose another one from the list at any time.
+- **A spec**: the commands work on it. On Plan it is the spec that is open there, or selected in the map; elsewhere it is the one the chat was about last. Choose another one from the list at any time.
 - **The prompt of a task**: a chat that belongs to a task. Open the prompt of a task on Plan and then the chat window; the chat is made with your first message. The agent can answer a question about the prompt, and the prompt changes only when the agent proposes a new one.
 
 A chat about the prompt of a task cannot be about a spec as well.

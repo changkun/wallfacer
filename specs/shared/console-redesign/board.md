@@ -30,8 +30,9 @@ The page puts its controls into the top bar (`BoardActions.vue`): the filter,
 the files, the automation and the trash.
 
 `board.ts` sorts the tasks of the store into columns, through the filter and in
-the order of the backlog. A workspace without a task shows a field to write the
-first one (`EmptyBoard.vue`).
+the order of the backlog. A workspace without a task shows the four columns, with **New task**
+in the first one, and above them the board that the team has for the same repository
+(`TeamOffer.vue`).
 
 ## Columns
 

@@ -49,11 +49,12 @@ From top to bottom:
   repository. The branch opens a menu to switch or create one. Beside it stands
   how far it is ahead of the remote or behind it, with the step that evens it
   out.
-- **Search**, Artifacts and Routines: what is looked for and what comes by
-  itself.
-- **Workspace**: the pages in which the work is planned, done and looked at.
-  Board has the number of tasks that run or wait, over all of the workspace and
-  without regard to the filter.
+- **Search**.
+- **The way of the work**, in its order: Chat, Plan, Board, Shipping. Board has the
+  number of tasks that run or wait, over all of the workspace and without regard
+  to the filter.
+- **What is at hand** along it: Schedule, Notes, Artifacts, Whiteboard, Agents. No
+  group has a heading; the order and the gap say enough.
 - Who is working.
 - **The menu at the foot** (`AccountMenu.vue`): Settings, Analytics with
   what was spent lately, Docs, the theme, and the account with its organizations where the server has a sign-in. It is there

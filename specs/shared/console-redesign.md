@@ -67,7 +67,7 @@ same source and uses the tokens, but has styles of its own.
 | [plan](console-redesign/plan.md) | Specs, their tree and their comments |
 | [chat](console-redesign/chat.md) | Conversations with an agent |
 | [agent-graph](console-redesign/agent-graph.md) | Agents and fleets |
-| [secondary-screens](console-redesign/secondary-screens.md) | Analytics, Routines, Mission Control, Whiteboard, Artifacts, Docs |
+| [secondary-screens](console-redesign/secondary-screens.md) | Analytics, Routines, Map of the plan, Whiteboard, Artifacts, Docs |
 | [settings](console-redesign/settings.md) | Settings |
 | [panels-and-overlays](console-redesign/panels-and-overlays.md) | Dialogs, menus, files, editor and terminal |
 | [text-fields](console-redesign/text-fields.md) | Fields in which Markdown is written |

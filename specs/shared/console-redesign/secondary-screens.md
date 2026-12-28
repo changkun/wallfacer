@@ -23,8 +23,8 @@ dispatched_task_id: null
 
 ## Overview
 
-The six screens a session visits less often: Analytics, Routines, Mission
-Control, Whiteboard, Artifacts, and the local docs. Each is small on its own
+The six screens a session visits less often: Analytics, Routines, the map of
+the plan, Whiteboard, Artifacts, and the local docs. Each is small on its own
 and none justifies its own spec.
 
 ## Components
@@ -86,10 +86,11 @@ the limits go to `PATCH /api/routines/{id}`, the interval to its `/schedule`.
 The API takes the fleet and the tags only when a routine is made, so the dialog
 names them for one that exists. Closing it asks before changes are lost.
 
-### Mission Control
+### Map of the plan
 
-`MapPage.vue` is a `PageFrame` of full width: the graph at the left and a panel
-of 320px at the right, both as high as the window. Below 1180px the panel goes
+`plan/map/MapPage.vue` is the second view of Plan (`/plan?view=map`): a bar with the switch, the
+search and the archived ones, below it the graph at the left and a panel of 300px at the right,
+both as high as the window. Below 1180px the panel goes
 under the graph. The graph is the answer of `GET /api/graph` with the generated
 types, asked for again when a task or a spec changes. `graph.ts` holds what the page makes
 of it without drawing: names, the filter, the neighbors of a node, its next step,

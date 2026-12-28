@@ -68,5 +68,5 @@ Whatever is on, you can step in at any time: stop a task, answer the agent, chan
 
 - [Getting Started](getting-started.md): install Wallfacer and finish a first task
 - [Board](board.md): everything about tasks
-- [Mission Control](mission-control.md): specs and tasks in one graph
+- [The map of the plan](plan-map.md): specs and tasks, and what depends on what
 - [Architecture](../internals/architecture.md): how it is built

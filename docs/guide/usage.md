@@ -24,6 +24,7 @@ Start here for the full reading order.
 - [Preview](preview.md). Start the app of a task and try the change before you accept it.
 - [Chat](chat.md). Talk to an agent about the project, and let it write specs and tasks.
 - [Plan](plan.md). Write specs, comment on them, and turn them into tasks.
+- [The map of the plan](plan-map.md). All specs and tasks in one graph, with what holds up what.
 - [Comments](comments.md). Say what should be different beside the lines of a spec, of code or of a change, and an agent does it.
 - [Agents and fleets](agent-graph.md). Define agents and put them together into fleets.
 - [Schedule](schedule.md). What is coming, reminders, and work that starts at a time.
@@ -37,7 +38,6 @@ Start here for the full reading order.
 
 - [Automation](automation.md). What Wallfacer does by itself, how results are checked, retries, and what stops it.
 - [Oversight](oversight.md). What the agents did and changed, what it cost, how long it took.
-- [Mission Control](mission-control.md). All specs and tasks in one graph, with what holds up what.
 - [Shipping](shipping.md). How accepted work gets onto its branch, through pull requests, and into a release.
 - [Rules](rules.md). What your organization requires of the work, what members spend, and exceptions.
 - [Workspaces](workspaces.md). Folders, branches and working copies.
@@ -68,7 +68,7 @@ Say in the text, or under **More options**, how to see that the result is right.
 
 ### Everything by itself
 
-Switch on all of the [automation](automation.md), and give each task a [budget](board.md#writing-a-task), so that its agent knows how much work you expect. Nothing stops when it is used up, so look at [Mission Control](mission-control.md) and [Analytics](oversight.md) from time to time.
+Switch on all of the [automation](automation.md), and give each task a [budget](board.md#writing-a-task), so that its agent knows how much work you expect. Nothing stops when it is used up, so look at [the map of the plan](plan-map.md) and [Analytics](oversight.md) from time to time.
 
 ## For developers
 

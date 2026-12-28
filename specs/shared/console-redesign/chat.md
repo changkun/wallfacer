@@ -62,7 +62,7 @@ storage before it is sent, so that two tabs do not send it twice.
 
 `AboutLine.vue` names it in the box of the field. A chat about the prompt of a task is
 about nothing else. Otherwise it is a spec or the whole workspace: the choice of
-the person, else the spec that Plan or Mission Control shows, else the one the
+the person, else the spec that Plan shows, else the one the
 chat was about last. A command that needs a spec is not sent without one. The
 specs are loaded again when an answer ends, since it may have written one.
 

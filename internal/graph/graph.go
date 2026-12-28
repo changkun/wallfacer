@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package graph builds the graph of specs and tasks that Mission Control draws
+// Package graph builds the graph of specs and tasks that the map of the plan draws
 // and acts on. It holds pure functions of a spec tree and the list of tasks, and
 // neither reads nor changes the store.
 package graph

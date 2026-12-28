@@ -6,16 +6,30 @@ Plan is where work is written down before an agent does it. It is in the navigat
 
 ## The page
 
-On the left is the list, on the right what is open: a spec, the roadmap of a folder, or the prompt of a task. The address names it, so it can be bookmarked and sent, and Back returns to the spec before, at the place where you left it.
+**List** and **Map**, at the top left, are two views of the same specs. This page is about the list. [The map](plan-map.md) shows what depends on what.
 
-- **The list** shows the prompts of the tasks in the backlog, then the roadmap and the specs of each folder of the workspace. Find a spec by its title or path, or choose a status. Archived specs are left out until you choose the status **Archived**. In the list, the arrow keys move, Enter opens and Space selects. Drag the edge to change the width; draw it very narrow, or press the arrow at the top, to hide the list.
+On the left is the list, on the right what is open: a spec, the roadmap of a folder, or the prompt of a task. While nothing is open, the page shows [what comes next](#what-comes-next). The address names it, so it can be bookmarked and sent, and Back returns to the spec before, at the place where you left it.
+
+- **The list** shows the roadmap and the specs of each folder of the workspace, below the [prompts of the tasks](#task-prompts) in the backlog. **+** above it begins a spec in the chat. Find a spec by its title or path, or choose a status. Archived specs are left out until you choose the status **Archived**. In the list, the arrow keys move, Enter opens and Space selects. Drag the edge to change the width; draw it very narrow, or press the arrow at the top, to hide the list.
 - **A spec** starts with its title and what can be done with it. The filled button is the next step; point at it to read why. Below are its status, its task and pull request, the specs it depends on and the files it affects, and what speaks against the next step, if anything does. Then comes the text.
 - **The contents** of the text, and the comments on it, are in a column beside it. In a narrow window, both are behind a button above the text.
 - **The chat** opens above the page with **c**. It knows which spec is open, so `/refine` or `/validate` mean that one.
 
 In a window narrower than 900 pixels, the list and the open page take turns: **All specs** leads back to the list.
 
-A workspace without specs and without a roadmap shows the chat in place of the list. Describe the idea there, or type `/create` and a title. The list appears with the first spec.
+In a workspace without specs, **Write a spec** opens the chat with `/create`. Add what it is about and send it.
+
+## What comes next
+
+While no spec is open, Plan shows **Next**, all that you can go on with:
+
+| Group | What is in it | What the button does |
+|---|---|---|
+| **Waits for you** | Tasks that wait for an answer or a decision, or have failed | **Resume** or **Retry**. A finished task has no button: open it to look at the changes. |
+| **Can start now** | Tasks of the backlog that wait for no other task | **Start** |
+| **Specs to go on with** | Drafts that can be validated, and validated specs without a task | **Validate** or **Dispatch** |
+
+A press on a row opens the task or the spec.
 
 ## What a spec is
 
@@ -109,7 +123,11 @@ What happens when a dispatched task finishes depends on the drift tester gate:
 - **Default** (`WALLFACER_DRIFT_TESTER` unset): the spec's status is written to `complete` directly when its task reaches `done`.
 - **With `WALLFACER_DRIFT_TESTER=1`** (experimental): the spec moves `validated → testing` and records the implementation commit range. A drift-assessment agent compares the implementation against the spec, and the verdict classifies the spec as `complete` or `stale`. A stale verdict fans out: dependent specs (via `depends_on` and overlapping `affects`) are marked stale as well. An **Outcome** section documenting the verdict is appended to the spec. Everything lands in a single commit, so one `git revert` undoes both the status changes and the fan-out. If the tester itself fails, the spec holds in `testing` with the reason in `testing_pending`. The page shows the reason and offers **Mark as complete**.
 
-Plan also looks for complete specs whose `affects` files have changed since. It does so when it opens, and again with **Check for stale specs**. A spec it finds has a sign in the list, and its page names the files: **Mark as stale** changes its status, **Dismiss** confirms that it still describes the code. **Dismiss all** confirms this for every spec found.
+## Finished specs whose code has changed
+
+A complete spec says how the code was when it was built. Plan looks for those whose `affects` files have changed since, and says above the list how many there are: "3 finished specs. Their code has changed since". Press the row to see only them, and once more to see all again.
+
+The page of such a spec names the files. **Mark as stale** changes its status, and **Still right** confirms that it describes the code as it is now. While the list shows only them, **They are still right** confirms this for all.
 
 ## Comments
 
@@ -187,7 +205,7 @@ A Markdown file under `specs/` without a header is shown as a document, without 
 
 ## Task prompts
 
-The list starts with the prompts of the tasks in the backlog; **Include waiting tasks** adds those that wait. A prompt opens like a spec, and looking at it changes nothing. In the chat you can then work on it: a request for a change ("make the error handling explicit") ends with a new prompt on the task, and each change is recorded there as a numbered event. A question gets an answer and leaves the prompt as it is, and so does a question the agent asks back.
+**Task prompts**, above the specs, opens the prompts of the tasks in the backlog; **Include waiting tasks** adds those that wait. A prompt opens like a spec, and looking at it changes nothing. In the chat you can then work on it: a request for a change ("make the error handling explicit") ends with a new prompt on the task, and each change is recorded there as a numbered event. A question gets an answer and leaves the prompt as it is, and so does a question the agent asks back.
 
 **Undo** in the chat about a prompt rewinds the latest round by restoring the previous prompt and recording a revert event; no git operations are involved, since task prompts live in the task store rather than in files. Prompt editing locks as soon as the task leaves the backlog or waiting states and unlocks if it returns.
 
@@ -228,7 +246,7 @@ In a folder without git, a deleted file is gone. There `/condense` writes down t
 
 - [Board](board.md): where dispatched specs execute
 - [Chat](chat.md): the same chat on a page of its own
-- [Mission Control](mission-control.md): specs and tasks on one dependency graph
+- [The map of the plan](plan-map.md): specs and tasks, and what depends on what
 - [Getting Started](getting-started.md): first workspace and first spec
 - [Configuration](configuration.md): sign-in, coordination, and the drift tester gate
 - [Plan Mode internals](../internals/plan-mode.md): tree building, dispatch, drift, and undo implementation

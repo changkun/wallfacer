@@ -141,6 +141,21 @@ const changed = (changes) => (page) => page.routeWebSocket('**/api/live*', (sock
   });
 });
 
+/** Has the server say that the workspace has no task. */
+const withoutTasks = (page) => page.routeWebSocket('**/api/live*', (socket) => {
+  const server = socket.connectToServer();
+  let stream;
+  socket.onMessage((message) => {
+    const { open, path } = JSON.parse(message);
+    if (path?.endsWith('/tasks/stream')) stream = open;
+    server.send(message);
+  });
+  server.onMessage((message) => {
+    const isList = typeof message !== 'string' && message.readUInt32BE(0) === stream && message.includes('event: snapshot');
+    socket.send(isList ? Buffer.concat([message.subarray(0, 4), Buffer.from('event: snapshot\ndata: []\n\n')]) : message);
+  });
+});
+
 // The app of the demo is that of the task about the page, which start.mjs has started.
 const appShows = (page) => page.frameLocator('iframe').getByText('website, for 1 h').waitFor();
 /** Has the server say something else about the open workspace. */
@@ -175,6 +190,11 @@ const ended = (page) => page.routeWebSocket('**/api/live*', (socket) => {
 });
 
 /** Gives the note about the week what a recording has left. */
+const OUTDATED = {
+  candidates: [
+    { path: 'specs/api/http.md', title: 'The HTTP API', files: ['api/http.go'] }, { path: 'specs/core/entries-file.md', title: 'The file of the entries', files: ['store/file.go', 'store/lock.go'] },
+  ],
+};
 const withSound = (sound) => answers('**/notes/*-plan-the-week', { sound });
 const LONG = { seconds: 2712, since: new Date(Date.now() - 4 * 60_000).toISOString() };
 // The sound of a test goes nowhere, so that the note is the same for the next one.
@@ -336,6 +356,7 @@ const pageOfParts = async (page) => {
 
 export const SCENES = {
   board: { at: '/board' },
+  'board-empty': { at: '/board', before: withoutTasks },
   'board-files': { at: '/board', open: press('Files') },
   'board-line': { at: '/board', before: standsStill, open: steps(lands, press('main')), wide: true },
   'board-letters': { at: '/board', before: talking, open: hasAsked },
@@ -403,6 +424,8 @@ export const SCENES = {
   chat: { at: '/chat' },
   plan: { at: '/plan?spec=specs/core/sync.md', settle: 2000 },
   'plan-complete': { at: `/plan?spec=${SPEC}`, settle: 2000 },
+  'plan-next': { at: '/plan' },
+  'plan-outdated': { at: '/plan', before: answers('**/specs/stale-candidates*', OUTDATED), open: press(/finished specs/) },
   'plan-list': { at: '/plan', open: async (page) => { await page.getByRole('treeitem', { name: /^api/ }).click(); } },
   'plan-prompt': { at: `/plan?task=${TASK.signInPage}` },
   'plan-roadmap': { at: '/plan?spec=specs/README.md' },
@@ -477,11 +500,11 @@ export const SCENES = {
   routines: { at: '/schedule?tab=routines' },
   'routine-new': { at: '/schedule?tab=routines', open: steps(press('New routine'), press(/^More options/)) },
   'routine-edit': { at: '/schedule?tab=routines', open: press('Check the links of the docs') },
-  mission: { at: '/mission' },
-  'mission-task': { at: '/mission', open: node('Task “') },
-  'mission-routine': { at: '/mission', open: node('Routine “') },
-  'mission-spec': { at: '/mission', open: node('Spec “Entries on two') },
-  'mission-spec-text': { at: '/mission', open: steps(node('Spec “Entries on two'), press('Open')) },
+  'plan-map': { at: '/plan?view=map' },
+  'plan-map-task': { at: '/plan?view=map', open: node('Task “') },
+  'plan-map-routine': { at: '/plan?view=map', open: node('Routine “') },
+  'plan-map-spec': { at: '/plan?view=map', open: node('Spec “Entries on two') },
+  'plan-map-spec-text': { at: '/plan?view=map', open: steps(node('Spec “Entries on two'), press('Open')) },
   analytics: { at: '/settings?tab=analytics' },
   'analytics-time': { at: '/settings?tab=analytics&view=time' },
   docs: { at: '/docs' },

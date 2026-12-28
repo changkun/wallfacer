@@ -26,6 +26,26 @@ committed: the commit log already holds that.
 
 - The list of the models of OpenAI is that of today.
 
+### Fewer pages, each with one purpose
+
+- **The navigation has two groups**: the way of the work, Chat, Plan, Board and Shipping, and
+  what is at hand along it, Schedule, Notes, Artifacts, Whiteboard and Agents.
+
+- **Mission Control is a view of Plan.** **List** and **Map** at the top left of Plan switch
+  between the two, and Plan opens with the one that you chose last. The map does all that
+  Mission Control did, and its old address leads there.
+
+- **Plan shows what comes next** while no spec is open: tasks that wait for you, tasks that can
+  start, and specs to go on with, each with a button for the step.
+
+- **Finished specs whose code has changed since** are one row above the list. Press it to see
+  only them. **They are still right** confirms all of them at once; it was called **Dismiss
+  all**.
+
+- **An empty board shows its four columns**, and **New task** in the backlog. It no longer
+  looks like the chat. A workspace without specs shows the plan too, and **Write a spec**
+  begins one in the chat.
+
 ### Easier to see and to press
 
 - **A commit opens on one press**, on the Shipping page and in its record: what it does to the
