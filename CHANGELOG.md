@@ -485,8 +485,9 @@ committed: the commit log already holds that.
   form each time. The files from before are kept in `~/.wallfacer/before-migration-…`, and
   the guide says [how to go back](docs/guide/configuration.md#after-an-update).
 
-- **Stop other running Wallfacers before the first start.** This version does not start while
-  another one uses the same folder and something has to be converted, and says so.
+- **Stop Wallfacer before you start this version for the first time.** An earlier one that
+  goes on would write its old form over what was converted. This version does not start while
+  it finds one at its address, by default `:8080`. One at another address is not noticed.
 
 - **Settings that named a program name a model now.** `WALLFACER_DEFAULT_SANDBOX` and
   `WALLFACER_SANDBOX_IMPLEMENTATION` become `WALLFACER_MODEL`, `WALLFACER_SANDBOX_TESTING`
