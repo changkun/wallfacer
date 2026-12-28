@@ -190,9 +190,11 @@ func TestRun_InProcess(t *testing.T) {
 			if _, err := os.Stat(filepath.Join(repo, "one.txt")); err == nil {
 				t.Error("the work is in the repository before anybody has accepted it")
 			}
-			// Every agent asks the model twice: 10 and 20 tokens in, 5 and 3 out.
-			if each := max(1, len(tc.agents)); got.Usage.InputTokens != 30*each || got.Usage.OutputTokens != 8*each {
-				t.Errorf("use = %+v, want that of %d agents", got.Usage, each)
+			// Every agent asks the model twice: 10 and 20 tokens in, 5 and 3 out. The total can
+			// already have the summary of the task, which is written in the background.
+			used := got.UsageBreakdown[store.SandboxActivityImplementation]
+			if each := max(1, len(tc.agents)); used.InputTokens != 30*each || used.OutputTokens != 8*each {
+				t.Errorf("use = %+v, want that of %d agents", used, each)
 			}
 			written, err := s.TurnEvents(t.Context(), task.ID, 1)
 			if err != nil {
