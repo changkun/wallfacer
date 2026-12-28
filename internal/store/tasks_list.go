@@ -67,8 +67,8 @@ func (s *Store) countInProgress(tests bool) int {
 }
 
 // ListSummaries returns the summaries of the tasks that p may see by finding
-// tasks that have a summary.json blob, then reading each one. Tasks that completed before
-// summary.json was introduced will simply have no entry in the returned slice.
+// tasks that have a summary.json blob, then reading each one. Tasks without
+// one have no entry in the returned slice.
 func (s *Store) ListSummaries(ctx context.Context, p *Principal) ([]TaskSummary, error) {
 	owners, err := s.backend.ListBlobOwners("summary.json")
 	if err != nil {

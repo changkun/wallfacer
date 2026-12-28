@@ -84,7 +84,7 @@ func (b *Board) specTree() specTreeResponse {
 
 // GetSpecTree returns the spec tree both merged (flat Nodes/Progress/Index) and
 // grouped per workspace folder (Groups), so the navigation can show specs from
-// different folders separately while older consumers keep working.
+// different folders separately.
 func (b *Board) GetSpecTree(w http.ResponseWriter, _ *http.Request) {
 	httpjson.Write(w, http.StatusOK, b.specTree())
 }

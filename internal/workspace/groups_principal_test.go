@@ -12,7 +12,7 @@ import (
 // fixture builds a groups slice spanning the three shapes.
 func fixture() []workspace.Workspace {
 	return []workspace.Workspace{
-		{Folders: []string{"/unowned"}},                                               // unowned
+		{Folders: []string{"/unowned"}},                                              // unowned
 		{Folders: []string{"/alice-personal"}, CreatedBy: "alice"},                   // alice's personal
 		{Folders: []string{"/bob-personal"}, CreatedBy: "bob"},                       // bob's personal
 		{Folders: []string{"/org-a-shared"}, CreatedBy: "alice", OrgID: "org-a"},     // org-a

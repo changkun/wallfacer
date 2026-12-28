@@ -85,7 +85,7 @@ func TestListTasks_OrgScopedFiltering(t *testing.T) {
 
 	// Pre-populate across the three shapes + cross-user personal.
 	for _, opts := range []store.TaskCreateOptions{
-		{Prompt: "unowned"},                         // unowned (shared)
+		{Prompt: "unowned"},                        // unowned (shared)
 		{Prompt: "bob-personal", CreatedBy: "bob"}, // bob's personal (hidden from alice)
 		{Prompt: "alice1", OrgID: "org-a", CreatedBy: "alice"},
 		{Prompt: "alice2", OrgID: "org-a", CreatedBy: "alice"},

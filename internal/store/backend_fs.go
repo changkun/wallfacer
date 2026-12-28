@@ -47,7 +47,7 @@ func (b *FilesystemBackend) Init(taskID uuid.UUID) error {
 }
 
 // LoadAll scans the data directory and returns all tasks found in task.json
-// files. Tasks are parsed and migrated to the current schema version.
+// files, which have the present form, see package migrate.
 // Errors for individual tasks are logged and skipped.
 func (b *FilesystemBackend) LoadAll() ([]*Task, error) {
 	entries, err := os.ReadDir(b.dir)

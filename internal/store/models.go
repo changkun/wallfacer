@@ -698,9 +698,8 @@ type TaskEvent struct {
 	CreatedAt time.Time      `json:"created_at"`
 
 	// ActorSub is the principal ID (JWT `sub`) of the caller who caused
-	// this event. Empty for events written on anonymous calls, by the
-	// runner's background goroutines, or on
-	// pre-Phase-2 records deserialized from disk. Populated by
+	// this event. Empty for events written on anonymous calls and by the
+	// runner's background goroutines. Populated by
 	// InsertEvent when the context carries a resolved principal.
 	ActorSub string `json:"actor_sub,omitempty"`
 

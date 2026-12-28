@@ -40,7 +40,7 @@ func (b *Board) SearchTasks(w http.ResponseWriter, r *http.Request) {
 // ListSummaries returns the immutable summaries of the completed tasks.
 // Unlike ListTasks, it reads summary.json files directly without loading the
 // full task.json, making it efficient for cost dashboards and analytics.
-// Tasks that completed before summary.json was introduced are omitted.
+// Tasks without one are omitted.
 func (b *Board) ListSummaries(w http.ResponseWriter, r *http.Request) {
 	s := b.store
 	summaries, err := s.ListSummaries(r.Context(), principalFromRequest(r))
