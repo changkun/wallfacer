@@ -20,7 +20,7 @@ export interface PlaceOptions {
 interface Size { width: number; height: number }
 interface Box { top: number; bottom: number; left: number; right: number; width: number }
 
-const UNFOLD = 'unfold var(--dur-in) var(--ease-fluid)';
+const UNFOLDS = { animation: 'unfold var(--dur-in) var(--ease-fluid)' };
 
 /** Right of the anchor, or left of it when only there it fits, and as high as the anchor unless it would leave the screen. */
 function atTheSide(anchor: Box, panel: Size, view: Size): CSSProperties | undefined {
@@ -34,7 +34,7 @@ function atTheSide(anchor: Box, panel: Size, view: Size): CSSProperties | undefi
     top: `${top}px`,
     maxHeight: `${view.height - 2 * EDGE}px`,
     transformOrigin: `${left === right ? 'left' : 'right'} ${anchor.top - top}px`,
-    animation: UNFOLD,
+    ...UNFOLDS,
   };
 }
 
@@ -55,7 +55,7 @@ export function place(anchor: Box, panel: Size, view: Size, options: PlaceOption
     maxHeight: `${Math.min(Math.max(up ? above : below, 80), options.maxHeight ?? Infinity)}px`,
     maxWidth: `${view.width - 2 * EDGE}px`,
     transformOrigin: `${options.align === 'end' ? 'right' : 'left'} ${up ? 'bottom' : 'top'}`,
-    animation: UNFOLD,
+    ...UNFOLDS,
     ...(options.matchWidth ? { minWidth: `${anchor.width}px` } : {}),
   };
 }
