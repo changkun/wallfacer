@@ -29,8 +29,8 @@ license:
 
 hermetic:
   # git for the tests that work on a repository, and bash with the usual tools
-  # for those that run a script: install.sh, the publish step of the release
-  # workflow and the entry points in internal/cli/testdata.
+  # for those that run a script: install.sh and the publish step of the release
+  # workflow.
   allow: [/usr/bin, /bin]
 
 golangci:

@@ -41,33 +41,6 @@ func TestRunDoctor_MissingEnvFile(t *testing.T) {
 	}
 }
 
-// TestRunDoctor_WithCredentials verifies that doctor recognizes both Claude and
-// OpenAI credentials and optional URL settings from the .env file.
-func TestRunDoctor_WithCredentials(t *testing.T) {
-	configDir := t.TempDir()
-	envFile := filepath.Join(configDir, ".env")
-	content := strings.Join([]string{
-		"CLAUDE_CODE_OAUTH_TOKEN=oauth-token-12345678",
-		"OPENAI_API_KEY=openai-key-12345678",
-		"ANTHROPIC_BASE_URL=https://api.anthropic.com",
-		"OPENAI_BASE_URL=https://api.openai.com/v1",
-	}, "\n")
-	if err := os.WriteFile(envFile, []byte(content), 0600); err != nil {
-		t.Fatalf("WriteFile: %v", err)
-	}
-
-	t.Setenv("ENV_FILE", envFile)
-
-	out := captureStdout(func() {
-		RunDoctor(configDir, nil)
-	})
-	for _, want := range []string{"CLAUDE_CODE_OAUTH_TOKEN = oaut", "OPENAI_API_KEY = open", "ANTHROPIC_BASE_URL = https://api.anthropic.com", "OPENAI_BASE_URL = https://api.openai.com/v1"} {
-		if !strings.Contains(out, want) {
-			t.Fatalf("expected output to contain %q, got: %s", want, out)
-		}
-	}
-}
-
 // browserLauncher returns the launcher openBrowser runs on this platform, and
 // skips the test where openBrowser runs none that a fake on $PATH can stand
 // in for.

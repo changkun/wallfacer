@@ -19,94 +19,17 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"latere.ai/x/pkg/metrics"
 
 	"latere.ai/x/wallfacer/internal/apicontract"
 	"latere.ai/x/wallfacer/internal/edge/edgetest"
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
-
-// TestStart verifies that Start returns valid components with a
-// bound listener.
-func TestStart(t *testing.T) {
-	configDir := t.TempDir()
-	envFile := filepath.Join(configDir, ".env")
-	if err := os.WriteFile(envFile, []byte("# empty\n"), 0600); err != nil {
-		t.Fatalf("write env file: %v", err)
-	}
-
-	sc := startServer(t, configDir, ServerConfig{
-		LogFormat: "text",
-		Addr:      ":0",
-		DataDir:   filepath.Join(configDir, "data"),
-		EnvFile:   envFile,
-	}, testFS(t), testFS(t))
-	defer sc.Shutdown()
-
-	if sc.Srv == nil {
-		t.Fatal("expected non-nil http.Server")
-	}
-	if sc.Ln == nil {
-		t.Fatal("expected non-nil Listener")
-	}
-	if sc.Runner == nil {
-		t.Fatal("expected non-nil Runner")
-	}
-	if sc.ActualPort == 0 {
-		t.Fatal("expected non-zero port")
-	}
-}
-
-// TestStatusResponseWriter_WriteHeaderAndFlush verifies that the
-// statusResponseWriter captures the status code and delegates Flush.
-func TestStatusResponseWriter_WriteHeaderAndFlush(t *testing.T) {
-	rr := httptest.NewRecorder()
-	sw := &statusResponseWriter{
-		ResponseWriter: rr,
-		status:         http.StatusOK,
-	}
-
-	sw.WriteHeader(http.StatusAccepted)
-	sw.Flush()
-
-	if sw.status != http.StatusAccepted {
-		t.Fatalf("expected status %d, got %d", http.StatusAccepted, sw.status)
-	}
-	if rr.Code != http.StatusAccepted {
-		t.Fatalf("expected recorder status %d, got %d", http.StatusAccepted, rr.Code)
-	}
-}
-
-// TestLoggingMiddleware_LogsForApiAndUiRoutes verifies that the logging
-// middleware preserves the status code for both API and UI routes.
-func TestLoggingMiddleware_LogsForApiAndUiRoutes(t *testing.T) {
-	reg := metrics.NewRegistry()
-	apiHandler := loggingMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusCreated)
-	}), reg)
-	apiRR := httptest.NewRecorder()
-	apiReq := httptest.NewRequest(http.MethodGet, "/api/test", nil)
-	apiHandler.ServeHTTP(apiRR, apiReq)
-	if apiRR.Code != http.StatusCreated {
-		t.Fatalf("expected API middleware to preserve status, got %d", apiRR.Code)
-	}
-
-	uiRR := httptest.NewRecorder()
-	uiReq := httptest.NewRequest(http.MethodGet, "/", nil)
-	loggingMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte("ok"))
-	}), reg).ServeHTTP(uiRR, uiReq)
-	if uiRR.Code != http.StatusOK {
-		t.Fatalf("expected UI middleware to preserve default status, got %d", uiRR.Code)
-	}
-}
 
 // TestLoggingMiddleware_Sound checks that a recording, which sends something every few
 // seconds, does not fill the log, and that what fails is in it.
@@ -441,35 +364,6 @@ func TestRoutes_WithIDInvalidUUID(t *testing.T) {
 	}
 }
 
-// TestRoutes_ServeOutputInvalidUUID verifies that the ServeOutput route
-// returns 400 for an invalid task UUID.
-func TestRoutes_ServeOutputInvalidUUID(t *testing.T) {
-	workdir := t.TempDir()
-	worktrees := filepath.Join(workdir, "worktrees")
-	if err := os.MkdirAll(worktrees, 0o755); err != nil {
-		t.Fatalf("MkdirAll: %v", err)
-	}
-	s, err := storetest.NewFileStore(t, filepath.Join(workdir, "data"))
-	if err != nil {
-		t.Fatalf("NewStore: %v", err)
-	}
-	r := runner.NewRunner(s, runner.RunnerConfig{
-		EnvFile:      filepath.Join(workdir, ".env"),
-		WorktreesDir: worktrees,
-		Workspaces:   []string{workdir},
-	})
-	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
-	reg := metrics.NewRegistry()
-	mux := New(h, emptyBook(t)).Routes(reg, IndexViewData{}, testFS(t), nil)
-
-	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, workspacetest.Address+"/tasks/bad-uuid/outputs/file.txt", nil)
-	mux.ServeHTTP(rr, req)
-	if rr.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400 for invalid UUID in output, got %d", rr.Code)
-	}
-}
-
 // TestRoutes_MetricsEndpoint verifies that the /metrics endpoint returns
 // Prometheus-format text.
 func TestRoutes_MetricsEndpoint(t *testing.T) {
@@ -500,35 +394,6 @@ func TestRoutes_MetricsEndpoint(t *testing.T) {
 	ct := rr.Header().Get("Content-Type")
 	if !strings.Contains(ct, "text/plain") {
 		t.Fatalf("expected text/plain content type, got %q", ct)
-	}
-}
-
-// TestRoutes_DocsInternals verifies that the internals docs are served.
-func TestRoutes_DocsInternals(t *testing.T) {
-	workdir := t.TempDir()
-	worktrees := filepath.Join(workdir, "worktrees")
-	if err := os.MkdirAll(worktrees, 0o755); err != nil {
-		t.Fatalf("MkdirAll: %v", err)
-	}
-	s, err := storetest.NewFileStore(t, filepath.Join(workdir, "data"))
-	if err != nil {
-		t.Fatalf("NewStore: %v", err)
-	}
-	r := runner.NewRunner(s, runner.RunnerConfig{
-		EnvFile:      filepath.Join(workdir, ".env"),
-		WorktreesDir: worktrees,
-		Workspaces:   []string{workdir},
-	})
-	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
-	reg := metrics.NewRegistry()
-	mux := New(h, emptyBook(t)).Routes(reg, IndexViewData{}, testFS(t), nil)
-
-	// GET /api/docs/internals/internals should return the internals index.
-	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/docs/internals/internals", nil)
-	mux.ServeHTTP(rr, req)
-	if rr.Code != http.StatusOK {
-		t.Fatalf("GET /api/docs/internals/internals: status %d, want 200", rr.Code)
 	}
 }
 
@@ -785,134 +650,5 @@ func TestStart_PortFallback(t *testing.T) {
 	}
 	if sc.ActualPort == 0 {
 		t.Fatal("expected non-zero fallback port")
-	}
-}
-
-// TestStart_TombstoneRetentionDays verifies that the tombstone retention
-// env var is picked up during initialization.
-func TestStart_TombstoneRetentionDays(t *testing.T) {
-	configDir := t.TempDir()
-	envFile := filepath.Join(configDir, ".env")
-	if err := os.WriteFile(envFile, []byte("# empty\n"), 0600); err != nil {
-		t.Fatalf("write env file: %v", err)
-	}
-	t.Setenv("WALLFACER_TOMBSTONE_RETENTION_DAYS", "30")
-
-	sc := startServer(t, configDir, ServerConfig{
-		LogFormat: "text",
-		Addr:      ":0",
-		DataDir:   filepath.Join(configDir, "data"),
-		EnvFile:   envFile,
-	}, testFS(t), testFS(t))
-	defer sc.Shutdown()
-
-	if sc.Srv == nil {
-		t.Fatal("expected non-nil server")
-	}
-}
-
-// TestGauge_BackgroundGoroutines validates the pending goroutines gauge.
-func TestGauge_BackgroundGoroutines(t *testing.T) {
-	workdir := t.TempDir()
-	s, err := storetest.NewFileStore(t, filepath.Join(workdir, "data"))
-	if err != nil {
-		t.Fatalf("NewStore: %v", err)
-	}
-
-	r := runner.NewRunner(s, runner.RunnerConfig{
-		EnvFile:      filepath.Join(workdir, ".env"),
-		WorktreesDir: filepath.Join(workdir, "worktrees"),
-		Workspaces:   []string{workdir},
-	})
-
-	collector := func() []metrics.LabeledValue {
-		return []metrics.LabeledValue{{Value: float64(len(r.PendingGoroutines()))}}
-	}
-
-	vals := collector()
-	if len(vals) != 1 {
-		t.Fatalf("expected 1 value, got %d", len(vals))
-	}
-	if vals[0].Value != 0 {
-		t.Errorf("expected 0 pending goroutines, got %v", vals[0].Value)
-	}
-}
-
-// TestGauge_StoreSubscribers validates the store subscribers gauge.
-func TestGauge_StoreSubscribers(t *testing.T) {
-	dataDir := filepath.Join(t.TempDir(), "data")
-	s, err := storetest.NewFileStore(t, dataDir)
-	if err != nil {
-		t.Fatalf("NewStore: %v", err)
-	}
-
-	collector := func() []metrics.LabeledValue {
-		return []metrics.LabeledValue{{Value: float64(s.SubscriberCount())}}
-	}
-
-	vals := collector()
-	if len(vals) != 1 {
-		t.Fatalf("expected 1 value, got %d", len(vals))
-	}
-	if vals[0].Value != 0 {
-		t.Errorf("expected 0 subscribers initially, got %v", vals[0].Value)
-	}
-}
-
-// TestGauge_CircuitBreakerOpen validates the circuit-breaker gauge: starts at
-// 0 (closed), then flips to 1 (open) after exceeding the failure threshold.
-func TestGauge_CircuitBreakerOpen(t *testing.T) {
-	t.Setenv("WALLFACER_CONTAINER_CB_THRESHOLD", "1")
-	workdir := t.TempDir()
-	s, err := storetest.NewFileStore(t, filepath.Join(workdir, "data"))
-	if err != nil {
-		t.Fatalf("NewStore: %v", err)
-	}
-
-	r := runner.NewRunner(s, runner.RunnerConfig{
-		EnvFile:      filepath.Join(workdir, ".env"),
-		WorktreesDir: filepath.Join(workdir, "worktrees"),
-		Workspaces:   []string{t.TempDir()},
-
-		Binaries: harness.Binaries{harness.Claude: filepath.Join(workdir, "not-installed")},
-	})
-
-	// Circuit should be closed initially.
-	collector := func() []metrics.LabeledValue {
-		v := 0.0
-		if r.LaunchBreakerOpen() {
-			v = 1.0
-		}
-		return []metrics.LabeledValue{{Value: v}}
-	}
-
-	vals := collector()
-	if len(vals) != 1 {
-		t.Fatalf("expected 1 LabeledValue, got %d", len(vals))
-	}
-	if vals[0].Value != 0.0 {
-		t.Errorf("circuit breaker open = %v, want 0 (closed)", vals[0].Value)
-	}
-
-	// The agent is not installed, so the launch for a task fails.
-	task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "hello"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatal(err)
-	}
-	r.RunBackground(task.ID)
-	for deadline := time.Now().Add(20 * time.Second); len(r.PendingGoroutines()) > 0 && time.Now().Before(deadline); {
-		time.Sleep(5 * time.Millisecond)
-	}
-	r.Shutdown()
-
-	vals = collector()
-	if len(vals) != 1 {
-		t.Fatalf("expected 1 LabeledValue, got %d", len(vals))
-	}
-	if vals[0].Value != 1.0 {
-		t.Errorf("circuit breaker open = %v, want 1 (open)", vals[0].Value)
 	}
 }

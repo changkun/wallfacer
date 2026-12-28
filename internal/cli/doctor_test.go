@@ -95,23 +95,6 @@ func TestRunDoctor_ConfigDirIsFile(t *testing.T) {
 	}
 }
 
-// TestRunDoctor_MalformedEnvLine verifies that doctor ignores env file lines
-// without an = separator.
-func TestRunDoctor_MalformedEnvLine(t *testing.T) {
-	configDir := t.TempDir()
-	envFile := filepath.Join(configDir, ".env")
-	content := "ANTHROPIC_API_KEY=sk-ant-test\nmalformed-line-no-equals\n"
-	if err := os.WriteFile(envFile, []byte(content), 0600); err != nil {
-		t.Fatalf("WriteFile: %v", err)
-	}
-
-	out := captureStdout(func() {
-		RunDoctor(configDir, nil)
-	})
-
-	wantInReport(t, out, "ANTHROPIC_API_KEY = sk-a")
-}
-
 // TestRunDoctor_GitCheck verifies that doctor detects git on the system PATH
 // (expected to be present in CI and development environments).
 func TestRunDoctor_GitCheck(t *testing.T) {

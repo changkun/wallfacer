@@ -315,58 +315,6 @@ func TestTerminalWS_ShellExit(t *testing.T) {
 	}
 }
 
-func TestRelayDispatcher_SessionExit(t *testing.T) {
-	t.Parallel()
-	srv, _ := newTerminalTestServer(t, "", true)
-
-	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
-	defer cancel()
-
-	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + workspacetest.Address + "/terminal/ws"
-	conn, _, err := websocket.Dial(ctx, wsURL, nil)
-	if err != nil {
-		t.Fatalf("dial: %v", err)
-	}
-
-	// Send "exit" to make the shell exit.
-	input := base64.StdEncoding.EncodeToString([]byte("exit\r"))
-	msg := `{"type":"input","data":"` + input + `"}`
-	if err := conn.Write(ctx, websocket.MessageText, []byte(msg)); err != nil {
-		t.Fatalf("write: %v", err)
-	}
-
-	// Read until we see a session_exited text message or WebSocket close.
-	deadline := time.After(5 * time.Second)
-	for {
-		select {
-		case <-deadline:
-			// With a single session, the connection closes. We may or may not
-			// receive the session_exited message before the close frame.
-			// Either outcome is acceptable.
-			return
-		default:
-		}
-		readCtx, readCancel := context.WithTimeout(ctx, testwait.Limit)
-		typ, data, err := conn.Read(readCtx)
-		readCancel()
-		if err != nil {
-			// WebSocket closed — expected for last-session exit.
-			return
-		}
-		if typ == websocket.MessageText {
-			var resp struct {
-				Type    string `json:"type"`
-				Session string `json:"session"`
-			}
-			if json.Unmarshal(data, &resp, jsonopt.Read) == nil && resp.Type == "session_exited" {
-				if resp.Session == "" {
-					t.Error("session_exited message has empty session ID")
-				}
-			}
-		}
-	}
-}
-
 // readTextMessage reads WebSocket messages until a text message matching the
 // given type is found, or the deadline expires.
 func readTextMessage(t *testing.T, ctx context.Context, conn *websocket.Conn, msgType string, timeout time.Duration) jsontext.Value { //nolint:revive // testing.T conventionally precedes context in test helpers

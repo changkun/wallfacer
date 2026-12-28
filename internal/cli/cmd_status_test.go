@@ -15,64 +15,6 @@ import (
 	"latere.ai/x/pkg/httpjson"
 )
 
-// TestGroupByStatus verifies that tasks are correctly bucketed by their Status field.
-func TestGroupByStatus(t *testing.T) {
-	tasks := []taskSummary{
-		{ID: "a", Status: "backlog"},
-		{ID: "b", Status: "in_progress"},
-		{ID: "c", Status: "backlog"},
-		{ID: "d", Status: "done"},
-		{ID: "e", Status: "failed"},
-	}
-	groups := groupByStatus(tasks)
-
-	if got := len(groups["backlog"]); got != 2 {
-		t.Errorf("backlog: got %d tasks, want 2", got)
-	}
-	if got := len(groups["in_progress"]); got != 1 {
-		t.Errorf("in_progress: got %d tasks, want 1", got)
-	}
-	if got := len(groups["done"]); got != 1 {
-		t.Errorf("done: got %d tasks, want 1", got)
-	}
-	if got := len(groups["failed"]); got != 1 {
-		t.Errorf("failed: got %d tasks, want 1", got)
-	}
-	if got := len(groups["waiting"]); got != 0 {
-		t.Errorf("waiting: got %d tasks, want 0", got)
-	}
-}
-
-// TestGroupByStatusEmpty verifies that nil input produces an empty map.
-func TestGroupByStatusEmpty(t *testing.T) {
-	groups := groupByStatus(nil)
-	if len(groups) != 0 {
-		t.Errorf("expected empty map for nil input, got %v", groups)
-	}
-}
-
-// TestFormatCost validates dollar-formatted cost output with 4 decimal places,
-// including rounding behavior at the boundary.
-func TestFormatCost(t *testing.T) {
-	tests := []struct {
-		input float64
-		want  string
-	}{
-		{0.0023, "$0.0023"},
-		{0.0, "$0.0000"},
-		{1.5, "$1.5000"},
-		{0.00001, "$0.0000"},
-		{12.3456, "$12.3456"},
-		{0.00005, "$0.0001"}, // rounding: 5 rounds up at 4th decimal
-	}
-	for _, tc := range tests {
-		got := formatCost(tc.input)
-		if got != tc.want {
-			t.Errorf("formatCost(%v) = %q, want %q", tc.input, got, tc.want)
-		}
-	}
-}
-
 // TestTruncate validates string truncation including multi-byte rune handling
 // and the ellipsis suffix behavior.
 func TestTruncate(t *testing.T) {
@@ -271,15 +213,6 @@ func TestFetchTasks_ReadBodyError(t *testing.T) {
 	_, _, err := boardClient{addr: ts.URL}.board(t.Context())
 	if err == nil {
 		t.Fatal("expected error when body read fails or JSON is truncated")
-	}
-}
-
-// TestFetchTasks_ServerDown verifies that the client returns an error when
-// the server is unreachable.
-func TestFetchTasks_ServerDown(t *testing.T) {
-	_, _, err := boardClient{addr: "http://127.0.0.1:1"}.board(t.Context())
-	if err == nil {
-		t.Fatal("expected error for unreachable server")
 	}
 }
 

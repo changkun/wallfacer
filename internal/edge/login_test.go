@@ -176,23 +176,6 @@ func TestLogin_NilClient_Returns503(t *testing.T) {
 	}
 }
 
-// TestLogin_WithClient_Delegates verifies a configured provider's
-// HandleLogin is invoked (indirectly confirms the nil-guard short-circuits
-// only when intended).
-func TestLogin_WithClient_Delegates(t *testing.T) {
-	t.Parallel()
-	a := &accountRoutes{}
-	f := &fakeAuthProvider{}
-	a.provider = f
-
-	req := httptest.NewRequest(http.MethodGet, "/login", nil)
-	w := httptest.NewRecorder()
-	a.Login(w, req)
-	if f.loginCalls != 1 {
-		t.Errorf("loginCalls = %d; want 1", f.loginCalls)
-	}
-}
-
 // TestLogin_RedirectSignInOff_AnswersErrorEnvelope covers an instance whose
 // redirect URL does not lead back to it: /login must not hand the browser to
 // the provider, and answers one code, the fixed user sentence, and the

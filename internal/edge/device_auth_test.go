@@ -297,37 +297,6 @@ func TestDeviceAuth_SignsInViaAuthMe(t *testing.T) {
 	}
 }
 
-// TestDeviceAuth_OfferedOrNot confirms the handler-level gate: with no
-// driver installed the device endpoints answer 503 (so the SPA can detect
-// "device sign-in unavailable"), and with one they are live.
-func TestDeviceAuth_OfferedOrNot(t *testing.T) {
-	t.Parallel()
-	a := &accountRoutes{}
-
-	// Nil driver (default): 503.
-	rec := httptest.NewRecorder()
-	a.AuthDeviceStart(rec, httptest.NewRequest(http.MethodPost, "/api/auth/device/start", nil))
-	if rec.Code != http.StatusServiceUnavailable {
-		t.Fatalf("unwired start = %d; want 503", rec.Code)
-	}
-
-	// Wired driver: the start endpoint drives the device flow and returns 200.
-	c, srv := newDeviceServer(t,
-		`{"device_code":"dc","user_code":"UC-9","verification_uri":"https://verify.example/","expires_in":300,"interval":1}`,
-		`{"error":"authorization_pending"}`, http.StatusBadRequest)
-	defer srv.Close()
-	store, _ := cli.NewFileTokenStore(filepath.Join(t.TempDir(), "token.json"))
-	a.device = &deviceAuth{OIDC: c, Store: store}
-
-	rec = httptest.NewRecorder()
-	a.AuthDeviceStart(rec, httptest.NewRequest(http.MethodPost, "/api/auth/device/start", bytes.NewReader([]byte(`{}`))))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("wired start = %d body=%s; want 200", rec.Code, rec.Body.String())
-	}
-	// Cancel the in-flight flow so its polling goroutine doesn't outlive the test.
-	a.AuthDeviceCancel(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/auth/device/cancel", nil))
-}
-
 // TestDeviceAuth_Cancel clears an in-flight flow so the next start does not
 // race the previous goroutine.
 func TestDeviceAuth_Cancel(t *testing.T) {

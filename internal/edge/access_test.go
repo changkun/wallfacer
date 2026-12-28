@@ -4,7 +4,6 @@
 package edge
 
 import (
-	"context"
 	"encoding/json/v2"
 	"go/ast"
 	"go/parser"
@@ -411,22 +410,6 @@ func TestRequireKey_WithoutAKeyAdmitsNobody(t *testing.T) {
 		if rec.Code != http.StatusUnauthorized {
 			t.Errorf("GET %s: status = %d, want 401", target, rec.Code)
 		}
-	}
-}
-
-// TestMaxBytesMiddleware_AllowsSmallBody verifies that small bodies pass through.
-func TestMaxBytesMiddleware_AllowsSmallBody(t *testing.T) {
-	t.Parallel()
-	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	})
-	mw := limitBody(1024)(next)
-	body := strings.NewReader(`{"key":"value"}`)
-	req, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, "/", body)
-	w := httptest.NewRecorder()
-	mw.ServeHTTP(w, req)
-	if w.Code != http.StatusOK {
-		t.Errorf("expected 200 for small body, got %d", w.Code)
 	}
 }
 

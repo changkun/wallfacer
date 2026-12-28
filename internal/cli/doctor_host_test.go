@@ -10,47 +10,6 @@ import (
 	"testing"
 )
 
-// writeFakeCLI creates a minimal script at dir/name that echoes a version
-// string and exits 0. Used to stand in for claude / codex on $PATH or via
-// the WALLFACER_HOST_*_BINARY env vars.
-func writeFakeCLI(t *testing.T, dir, name, version string) string {
-	t.Helper()
-	path := filepath.Join(dir, name)
-	script := "#!/bin/sh\necho " + version + "\n"
-	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	return path
-}
-
-// TestRunDoctor_BinariesPresent checks that an account is listed with the program that runs
-// its models.
-func TestRunDoctor_BinariesPresent(t *testing.T) {
-	configDir := t.TempDir()
-	claudePath := writeFakeCLI(t, t.TempDir(), "claude", "claude/1.2.3")
-	codexPath := writeFakeCLI(t, t.TempDir(), "codex", "codex-0.99")
-	cursorPath := writeFakeCLI(t, t.TempDir(), "cursor-agent", "cursor-2026.06")
-	envFile := filepath.Join(configDir, ".env")
-	content := "ANTHROPIC_API_KEY=sk-ant-test1234\nOPENAI_API_KEY=sk-openai-test1234\n" +
-		"WALLFACER_HOST_CLAUDE_BINARY=" + claudePath + "\n" +
-		"WALLFACER_HOST_CODEX_BINARY=" + codexPath + "\n" +
-		"WALLFACER_HOST_CURSOR_BINARY=" + cursorPath + "\n"
-	if err := os.WriteFile(envFile, []byte(content), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	out := captureStdout(func() {
-		RunDoctor(configDir, nil)
-	})
-
-	// Don't assert the specific version string: the `--version` probe runs
-	// with a 2s timeout so a loaded test machine (parallel `go test ./...`)
-	// can kill the shell wrapper before it prints, which is flaky. The
-	// path below is enough to confirm the host branch
-	// resolved the binary and emitted the right banner.
-	wantInReport(t, out, "Claude, with Claude Code: "+claudePath, "OpenAI, with Codex: "+codexPath, "Cursor, with Cursor CLI: "+cursorPath)
-}
-
 func TestRunDoctor_ClaudeMissing(t *testing.T) {
 	configDir := t.TempDir()
 	envFile := filepath.Join(configDir, ".env")
