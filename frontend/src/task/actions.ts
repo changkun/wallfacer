@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router';
 import { api, ApiError } from '../api/client';
 import type { Task, TaskRecord, TaskStatus } from '../api/types';
 import type { LookFile } from '../api/types.gen';
+import { useBoardStore } from '../board/board';
 import { canLeave, openPulls, waitsForHost } from '../landing/line';
 import { basename } from '../lib/paths';
 import { excuse, orAnyway, type Excused } from '../rules/anyway';
@@ -14,7 +15,7 @@ import { useConfigStore } from '../stores/config';
 import { inWorkspace } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
-import { useAction } from '../ui/action';
+import { Dropped, useAction } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
 import type { MenuItem } from '../ui/AppMenu.vue';
 import type { IconName } from '../ui/icons';
@@ -24,7 +25,7 @@ import { landedIn, takenBackBy } from './takeBack';
 
 export type TaskAction =
   | 'plan' | 'edit' | 'start' | 'resume' | 'test' | 'review' | 'done' | 'land' | 'sync' | 'retry' | 'archive' | 'unarchive' | 'cancel' | 'delete'
-  | 'restore' | 'take-out' | 'take-back' | 'hand-over';
+  | 'restore' | 'take-out' | 'take-back' | 'hand-over' | 'top';
 
 export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; title: string; danger?: boolean }> = {
   plan: { label: 'Plan', icon: 'plan', title: 'Work on the prompt in a chat' },
@@ -40,6 +41,7 @@ export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; t
   archive: { label: 'Archive', icon: 'archive', title: 'Take it off the board' },
   unarchive: { label: 'Unarchive', icon: 'restore', title: 'Put it back on the board' },
   restore: { label: 'Restore', icon: 'restore', title: 'Take it out of the trash' },
+  top: { label: 'Move to the top', icon: 'up', title: 'Put it first in the backlog' },
   'take-out': { label: 'Take out', icon: 'back', title: 'Take it out of the line. It waits for you again' },
   'take-back': { label: 'Take back', icon: 'back', title: 'Undo what it has changed. That lands like other work' },
   'hand-over': { label: 'Hand over…', icon: 'team', title: 'Leave it to somebody else on the team' },
@@ -72,7 +74,7 @@ export function actionsFor(task: State): TaskAction[] {
   const undo = landedIn(task).length > 0 && 'take-back';
   const team = !!task.shared && 'hand-over';
   const offered: Record<TaskStatus, (TaskAction | false)[]> = {
-    backlog: ['start', 'plan', 'edit', team, 'delete'],
+    backlog: ['start', 'plan', 'edit', 'top', team, 'delete'],
     in_progress: [team, 'cancel', 'delete'],
     committing: [canLeave(task) && 'take-out'],
     waiting: [!waitsForHost(task) && 'done', !waitsForHost(task) && 'land', resume, 'test', !!task.session_id && 'review', copy && 'sync', team, 'cancel', 'delete'],
@@ -89,7 +91,7 @@ export function actionsFor(task: State): TaskAction[] {
 export const STEPS: ReadonlySet<TaskAction> = new Set<TaskAction>(['plan', 'start', 'resume', 'test', 'done', 'retry']);
 
 /** The rare ones and those that destroy something, which an open task keeps in its menu. */
-export const RARE: ReadonlySet<TaskAction> = new Set<TaskAction>(['sync', 'land', 'hand-over', 'take-back', 'cancel', 'delete']);
+export const RARE: ReadonlySet<TaskAction> = new Set<TaskAction>(['top', 'sync', 'land', 'hand-over', 'take-back', 'cancel', 'delete']);
 
 export const menuOf = (ids: readonly TaskAction[]): MenuItem<TaskAction>[] => ids.map((id, i) => ({
   id, label: TASK_ACTIONS[id].label, icon: TASK_ACTIONS[id].icon, danger: TASK_ACTIONS[id].danger,
@@ -112,6 +114,7 @@ export function useTaskActions() {
   const router = useRouter();
   const dialog = useDialogStore();
   const tasks = useTaskStore();
+  const board = useBoardStore();
   const ui = useUiStore();
   const config = useConfigStore();
   const waitsFor = useDependencies();
@@ -215,6 +218,10 @@ export function useTaskActions() {
       case 'delete':
         await api('DELETE', inWorkspace(`/tasks/${task.id}`));
         return tasks.remove(task.id);
+      case 'top':
+        // The board says itself why it was not moved.
+        if (!await board.moveToTop(task.id)) throw new Dropped();
+        return undefined;
       case 'done': case 'land': return accept(task, body);
       case 'take-back': {
         const made = await api<Task>('POST', inWorkspace(`/tasks/${task.id}/take-back`));
@@ -243,6 +250,7 @@ export function useTaskActions() {
   /** What can be done with the task on this computer. */
   const offered = (task: State & Pick<Task, 'id'>) => actionsFor(task).filter((a) => {
     if (a === 'land') return landsByRule(task);
+    if (a === 'top') return board.canMoveUp(task.id);
     if (a === 'take-back') return !takenBackBy(task, tasks.takingBack);
     return a !== 'review' || config.server?.review_supported !== false;
   });

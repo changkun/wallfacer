@@ -82,7 +82,7 @@ A card shows the next step as a button and the rest in its menu. The open task a
 
 | Task | Actions |
 |---|---|
-| in the backlog | **Start**, **Plan** (work on the text in a chat), **Edit**, **Delete** |
+| in the backlog | **Start**, **Plan** (work on the text in a chat), **Edit**, **Move to the top**, **Delete** |
 | in progress | **Cancel**, **Delete** |
 | waiting | **Done**, **Resume**, **Test**, **Review**, **Sync**, **Cancel**, **Delete** |
 | landing | **Take out** |
@@ -252,7 +252,7 @@ An `@` at the start of the filter takes you to the search too.
 
 ## The order of the backlog
 
-**By hand** lets you drag the tasks into order. **By impact** puts the highest `impact:` tag first; the cards cannot be moved then. The choice is kept in this browser.
+**By hand** lets you drag the tasks into order. **Move to the top** in the menu of a card puts it before all others, also those that the filter hides. With the focus on a card, `Alt+↑` and `Alt+↓` (`Option` on a Mac) move it by one place. **By impact** puts the highest `impact:` tag first; the cards cannot be moved then. The choice is kept in this browser.
 
 ## Automation
 

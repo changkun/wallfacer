@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, ref } from 'vue';
-import { alerts, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { alerts, key, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
 import { aPage, aPull, aRepository, work } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
 import type { Task } from '../api/types';
@@ -105,6 +105,90 @@ describe('the board', () => {
     expect(server.sent('POST /tasks/archive-done')).toEqual([{ ids: ['a'] }]);
     await press('Undo');
     expect(server.sent('POST /tasks/unarchive')).toEqual([{ ids: ['a'] }]);
+  });
+});
+
+describe('the order of the backlog', () => {
+  const link = (id: string) => column('Backlog').querySelector<HTMLElement>(`[data-task="${id}"] [data-card-link]`)!;
+  const place = (id: string) => `POST /tasks/${id}/move`;
+  const at = (...ids: string[]) => ids.map((id, position) => ({ id, position, kind: id === 'r' ? 'routine' as const : undefined }));
+  const arrow = (name: string) => key(document.activeElement!, name, { altKey: true });
+
+  it('is changed from the menu of a card, for those that are not at the top', async () => {
+    const server = serve({ [place('c')]: aTask({ id: 'c', title: 'Task c', position: 0 }), [place('r')]: aTask({ id: 'r', title: 'Task r', kind: 'routine', position: 0 }) });
+    await board(at('a', 'b', 'r', 'c'));
+    await press('More for “Task a”');
+    expect(says()).not.toContain('Move to the top');
+    await press('More for “Task a”');
+    await press('More for “Task c”');
+    await press('Move to the top');
+    expect(cards('Backlog')).toEqual(['c', 'a', 'b', 'r']);
+    await press('More for “Task r”');
+    await press('Move to the top');
+    expect(cards('Backlog')).toEqual(['r', 'c', 'a', 'b']);
+    expect([server.sent(place('c')), server.sent(place('r'))]).toEqual([[{ after: null }], [{ after: null }]]);
+  });
+
+  it('has at its top what was moved there, also before what the filter hides', async () => {
+    const server = serve({ [place('c')]: aTask({ id: 'c', title: 'Task c', position: 0 }) });
+    await board(at('a', 'b', 'c'));
+    useBoardStore().filter = 'Task c';
+    await settle();
+    expect(cards('Backlog')).toEqual(['c']);
+    await press('More for “Task c”');
+    await press('Move to the top');
+    expect(server.sent(place('c'))).toEqual([{ after: null }]);
+    await press('More for “Task c”');
+    expect(says()).not.toContain('Move to the top');
+    useBoardStore().showAll();
+    await settle();
+    expect(cards('Backlog')).toEqual(['c', 'a', 'b']);
+  });
+
+  it('is changed with Alt and the arrows, and the card keeps the focus', async () => {
+    const server = serve({ [place('c')]: (_: unknown) => useTaskStore().find('c') });
+    await board(at('a', 'b', 'c'));
+    link('c').focus();
+    await arrow('ArrowUp');
+    expect(cards('Backlog')).toEqual(['a', 'c', 'b']);
+    expect(document.activeElement).toBe(link('c'));
+    await arrow('ArrowUp');
+    await arrow('ArrowUp');
+    expect(cards('Backlog')).toEqual(['c', 'a', 'b']);
+    await arrow('ArrowDown');
+    expect(cards('Backlog')).toEqual(['a', 'c', 'b']);
+    expect(document.activeElement).toBe(link('c'));
+    expect(server.sent(place('c'))).toEqual([{ after: 'a' }, { after: null }, { after: 'a' }]);
+  });
+
+  it('stays what the server knows when a key is pressed again before it has answered', async () => {
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => { answer = resolve; });
+    const server = serve({ [place('c')]: async (_: unknown) => { await answered; return useTaskStore().find('c'); } });
+    await board(at('a', 'b', 'c'));
+    link('c').focus();
+    await arrow('ArrowUp');
+    await arrow('ArrowUp');
+    expect(cards('Backlog')).toEqual(['a', 'c', 'b']);
+    answer();
+    await settle();
+    await arrow('ArrowUp');
+    expect(cards('Backlog')).toEqual(['c', 'a', 'b']);
+    expect(server.sent(place('c'))).toEqual([{ after: 'a' }, { after: null }]);
+  });
+
+  it('is not theirs to change while it is by impact', async () => {
+    const server = serve({});
+    await board(at('a', 'b'));
+    useBoardStore().setSort('impact');
+    await settle();
+    await press('More for “Task b”');
+    expect(says()).not.toContain('Move to the top');
+    await press('More for “Task b”');
+    link('b').focus();
+    await arrow('ArrowUp');
+    expect(server.calls.filter((c) => c.call.endsWith('/move'))).toEqual([]);
+    useBoardStore().setSort('manual');
   });
 });
 

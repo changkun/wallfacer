@@ -668,6 +668,8 @@ While the focus is in the drawing, the other keys belong to it, see [Whiteboard]
 |---|---|
 | `Enter` | Open the task |
 | Arrow keys | Go to the next card |
+| `Option+↑` / `Alt+↑` | Move it up in the backlog |
+| `Option+↓` / `Alt+↓` | Move it down in the backlog |
 | `s` | Start |
 | `d` | Mark as done |
 | `r` | Resume or retry |

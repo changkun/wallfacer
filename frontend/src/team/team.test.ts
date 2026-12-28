@@ -5,7 +5,7 @@ import { aBoardTask, aDetail, aView, hoursAgo } from '../../tests/board';
 import { settingsWith } from '../../tests/models';
 import { anOrganization, chess, joined } from '../../tests/organizations';
 import { aFile, aKept, drop as dropFiles, keeping, listed } from '../../tests/files';
-import { alerts, aWorkspace, control, FakeStream, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../tests/page';
+import { alerts, aWorkspace, control, FakeStream, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../tests/page';
 import { SEARCH, withProjects } from '../../tests/projects';
 import { aTask, historyOf } from '../../tests/task';
 import BoardPage from '../board/BoardPage.vue';
@@ -152,6 +152,21 @@ describe('the board', () => {
     await drop('also', 'Backlog', 1);
     expect(server.sent('POST /tasks/also/move')).toEqual([{ after: null }]);
     expect(moved).toHaveBeenCalledTimes(3);
+  });
+
+  it('takes the keys for the order too, for what is only here among itself', async () => {
+    const moved = vi.fn(() => ({}));
+    const { server } = await open([aTask({ id: 'alone', title: 'alone', position: 0 })], aView([aBoardTask('a', { position: 1 }), aBoardTask('b', { position: 2 })]), { 'POST /team/tasks/b/move': moved });
+    const up = async (title: string) => {
+      const link = card(title).querySelector<HTMLElement>('[data-card-link]')!;
+      link.focus();
+      await key(link, 'ArrowUp', { altKey: true });
+    };
+    await up('b');
+    await up('alone');
+    expect(titles('Backlog')).toEqual(['b', 'a', 'alone']);
+    expect(moved.mock.calls).toEqual([[{ after: '' }, expect.anything()]]);
+    expect(server.calls.filter((c) => c.call === 'POST /tasks/alone/move')).toEqual([]);
   });
 
   it('puts a card back that the server of the team did not move', async () => {

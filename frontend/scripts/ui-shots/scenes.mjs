@@ -416,6 +416,7 @@ export const SCENES = {
   'new-task-issue': { at: '/board', before: onGitHub, open: steps(keys('n'), press('From an issue'), (page) => page.getByRole('option', { name: /#41/ }).click(), (page) => page.getByRole('link', { name: /^#41/ }).waitFor()) },
   trash: { at: '/board', open: press('Trash') },
   archive: { at: '/board', open: steps(press(/^Archived tasks/), (page) => button(page, /^Archived tasks/).scrollIntoViewIfNeeded()) },
+  'card-menu': { at: '/board', open: press('More for “Report of the month”') },
   automation: { at: '/board', open: press(/^Automation/) },
   'automation-stopped': { at: '/board', before: rests, open: press(/^Automation/) },
   'task-detail': { at: task(TASK.signIn) },

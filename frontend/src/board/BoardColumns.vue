@@ -2,7 +2,7 @@
 // The tasks of the workspace in their columns, and those of the team whose board it shows.
 // A task is dragged inside the backlog to change its place, and into In progress to start
 // it, or to take it when nobody has it.
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import draggable from 'vuedraggable';
 import type { TasksArchived, TasksUnarchived, TaskUsage } from '../api/types';
 import { api } from '../api/client';
@@ -15,7 +15,7 @@ import { inputTokens } from '../task/notes';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
-import { hint } from '../ui/shortcuts';
+import { hint, matches } from '../ui/shortcuts';
 import ArchivedTasks from './ArchivedTasks.vue';
 import type { BacklogSortMode } from './backlogSort';
 import { useBoardStore } from './board';
@@ -60,6 +60,17 @@ function reorder({ moved }: Moved) {
   shown.splice(moved.newIndex, 0, moved.element);
   frame.value?.placed();
   void board.drop(moved.element, shown);
+}
+async function onKeydown(e: KeyboardEvent) {
+  const by = matches('cardUp', e) ? -1 : matches('cardDown', e) ? 1 : 0;
+  const links = [...(e.currentTarget as Element).querySelectorAll<HTMLElement>('[data-card-link]')];
+  const at = links.indexOf(e.target as HTMLElement);
+  if (!by || at < 0) return;
+  e.preventDefault();
+  void board.move(columns.value.backlog.shown[at].id, by);
+  // An element that is put elsewhere loses the focus.
+  await nextTick();
+  links[at].focus();
 }
 // The card stays where it was until the server has started it.
 function start({ added }: Moved) {
@@ -106,7 +117,7 @@ const archiving = useAction(
       <draggable
         :model-value="columns.backlog.shown" :group="{ name: 'board', put: false }" item-key="id" class="board__list" :animation="150"
         :sort="byHand" filter="button, input" :prevent-on-filter="false" :delay="150" :delay-on-touch-only="true"
-        ghost-class="board__ghost" @change="reorder"
+        ghost-class="board__ghost" @change="reorder" @keydown="onKeydown"
       >
         <template #item="{ element }">
           <TeamCard v-if="element.team" :board="team.board!" :task="element.team" />

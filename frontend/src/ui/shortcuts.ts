@@ -31,6 +31,8 @@ export const SHORTCUTS = {
   filter: { keys: '/', label: 'Filter the tasks', where: 'Board' },
   cardOpen: { keys: 'enter', label: 'Open the task', where: 'A card with the focus' },
   cardMove: { keys: 'arrows', label: 'Go to the next card', where: 'A card with the focus' },
+  cardUp: { keys: 'alt+arrowup', label: 'Move it up in the backlog', where: 'A card with the focus' },
+  cardDown: { keys: 'alt+arrowdown', label: 'Move it down in the backlog', where: 'A card with the focus' },
   cardPlan: { keys: 'p', label: 'Plan', where: 'A card with the focus' },
   cardStart: { keys: 's', label: 'Start', where: 'A card with the focus' },
   cardDone: { keys: 'd', label: 'Mark as done', where: 'A card with the focus' },
@@ -60,7 +62,7 @@ export function isMac(): boolean {
 export function keysOf(id: ShortcutId, mac = isMac()): string[] {
   const names: Record<string, string | string[]> = {
     mod: mac ? '⌘' : 'Ctrl', ctrl: mac ? '⌃' : 'Ctrl', alt: mac ? '⌥' : 'Alt', shift: mac ? '⇧' : 'Shift', tab: 'Tab', enter: mac ? '↩' : 'Enter', escape: 'Esc',
-    arrows: 'Arrow keys', sideways: ['←', '→'],
+    arrows: 'Arrow keys', arrowup: '↑', arrowdown: '↓', sideways: ['←', '→'],
   };
   return SHORTCUTS[id].keys.split('+').flatMap((k) => names[k] ?? k.toUpperCase());
 }

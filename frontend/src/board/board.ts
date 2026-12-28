@@ -4,6 +4,7 @@ import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { api } from '../api/client';
 import type { Task } from '../api/types';
+import { steady } from '../lib/steady';
 import { ALL, useProjectsStore } from '../projects/projects';
 import { inWorkspace } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
@@ -91,6 +92,9 @@ export const useBoardStore = defineStore('board', () => {
     }
   }, { failed: 'The task was not moved.', key: (id) => id });
 
+  // What is only here has an order of its own, which the team does not know.
+  const alone = (card: Placed) => !team.board || !onTeam(card);
+
   /**
    * Puts a card of the backlog where the person has dropped it, given what is shown in the
    * new order. That shows at once; the server is asked for the one step that makes it.
@@ -105,16 +109,34 @@ export const useBoardStore = defineStore('board', () => {
       const after = before.findLast(onTeam);
       return moving.run(card.id, () => team.board!.ask.move(there, (after && onTeam(after)) ?? ''));
     }
-    const alone = (c: Placed) => !team.board || !onTeam(c);
     order.filter((id) => alone(backlog.get(id)!)).forEach((id, position) => tasks.patch(id, { position }));
     const after = before.findLast(alone)?.id ?? null;
     return moving.run(card.id, () => tasks.send(card.id, api<Task>('POST', inWorkspace(`/tasks/${card.id}/move`), { after })));
   }
+
+  const first = steady(() => {
+    const { backlog } = cards.value;
+    return [backlog.find(alone), backlog.find((c) => !alone(c))].map((c) => c?.id);
+  });
+  /** Whether a card of the backlog can come before others, which the order by impact does not let the person decide. */
+  const canMoveUp = (id: string) => sort.value === 'manual' && !first.value.includes(id);
+
+  /** Moves a card of the backlog by so many places among those that are shown, up when it is negative. */
+  function move(id: string, by: number, among = columns.value.backlog.shown): Promise<boolean> {
+    const card = cards.value.backlog.find((c) => c.id === id);
+    if (!card || sort.value !== 'manual' || moving.busy(id)) return Promise.resolve(false);
+    const all = among.filter((c) => alone(c) === alone(card));
+    const others = all.filter((c) => c !== card);
+    const to = Math.max(0, Math.min(others.length, all.indexOf(card) + by));
+    return all[to] === card ? Promise.resolve(false) : drop(card, others.toSpliced(to, 0, card));
+  }
+  /** Puts a card before all others, also those that the page hides: the automation knows no filter. */
+  const moveToTop = (id: string) => move(id, -Infinity, cards.value.backlog);
 
   /** Filters by one tag, as the filter field takes it. */
   function filterByTag(tag: string) {
     filter.value = tagFilter(tag);
   }
 
-  return { filter, asked, people, whose, filtered, showAll, sort, setSort, columns, drop, filterByTag };
+  return { filter, asked, people, whose, filtered, showAll, sort, setSort, columns, drop, canMoveUp, move, moveToTop, filterByTag };
 });

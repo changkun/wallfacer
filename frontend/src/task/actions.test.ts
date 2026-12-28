@@ -17,7 +17,7 @@ const aLanding = { at: '2026-12-25T10:00:00Z', commits: { '/code/tally': 'c1' } 
 
 describe('what a task offers', () => {
   it('is what the server accepts in that state', () => {
-    expect(offered({ status: 'backlog' })).toBe('start plan edit delete');
+    expect(offered({ status: 'backlog' })).toBe('start plan edit top delete');
     expect(offered({ status: 'in_progress', ...copy })).toBe('cancel delete');
     expect(offered({ status: 'committing', ...copy })).toBe('take-out');
     expect(offered({ status: 'committing', landing: { accepted_at: '', step: 'publish' }, ...copy })).toBe('');
