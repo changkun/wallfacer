@@ -50,6 +50,7 @@ var kept = map[string]string{
 var madeAgain = map[string]string{
 	"worktrees/t1/parser/main.go":           "package main",
 	"tmp/speech/x.wav":                      "x",
+	"processes/4711.json":                   "{}",
 	"instance-id":                           "this computer",
 	"rules.json":                            "of the organization",
 	"spent.json":                            "$5",

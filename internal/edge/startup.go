@@ -30,6 +30,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/device"
 	"latere.ai/x/wallfacer/internal/envconfig"
+	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/linear"
@@ -77,6 +78,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 		}
 	}()
 
+	executor.EndLeftovers(agentsIn(configDir)) // before anything goes on in their working copies
 	wsMgr := workspace.NewManager(workspace.Config{ConfigDir: configDir, DataDir: cfg.DataDir, OpenStore: store.NewFileStore})
 	settings, err := readSettings(configDir, cfg.EnvFile)
 	if err != nil {
@@ -287,6 +289,9 @@ func startTelemetry(logFormat, version string) func(context.Context) error {
 	return shutdown
 }
 
+// agentsIn is the folder that says which agents run.
+func agentsIn(configDir string) string { return filepath.Join(configDir, "processes") }
+
 func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace.Manager, connection *github.Connection, book *rules.Book, reg *metrics.Registry) (*runner.Runner, error) {
 	worktreesDir, tmpDir := filepath.Join(configDir, "worktrees"), filepath.Join(configDir, "tmp")
 	for _, dir := range []string{worktreesDir, tmpDir} {
@@ -299,6 +304,7 @@ func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace
 		DefaultEnvFile:   filepath.Join(configDir, ".env"),
 		WorktreesDir:     worktreesDir,
 		TmpDir:           tmpDir,
+		RunningDir:       agentsIn(configDir),
 		AgentsDir:        cmp.Or(strings.TrimSpace(os.Getenv("WALLFACER_AGENTS_DIR")), filepath.Join(configDir, "agents")),
 		FlowsDir:         cmp.Or(strings.TrimSpace(os.Getenv("WALLFACER_FLOWS_DIR")), filepath.Join(configDir, "flows")),
 		Binaries:         env.Binaries,

@@ -231,6 +231,23 @@ func TestServerProcess_EndsItsAgentsWithoutAReader(t *testing.T) {
 	wantEnded(t, marks)
 }
 
+// The task of a server that was killed goes on with another agent. The first one must not
+// work beside it.
+func TestServerProcess_TheNextEndsWhatADeadOneLeft(t *testing.T) {
+	s, task, pids := withAgent(t)
+	p := s.startProcess(os.Args[0])
+	marks := p.begin(task, pids)
+	p.signal(syscall.SIGKILL)
+	p.end()
+	if !marks[0].Runs() {
+		t.Fatal("the agent has ended with its server, and this test shows nothing")
+	}
+	next := s.startProcess(os.Args[0])
+	wantEnded(t, marks)
+	next.signal(syscall.SIGTERM)
+	next.end()
+}
+
 // A second server would take the task that the first works on for one of a crash, end its
 // agent and put another one to work in its working copy.
 func TestServerProcess_ASecondOneLeavesTheTasksAlone(t *testing.T) {

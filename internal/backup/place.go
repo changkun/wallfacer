@@ -49,7 +49,7 @@ func leftOut(name string, secrets bool) bool {
 		return false
 	}
 	switch name {
-	case "worktrees", "tmp", "instance-id", folderlock.Name:
+	case "worktrees", "tmp", "processes", "instance-id", folderlock.Name:
 		return true
 	// A device that was removed since would be let in again.
 	case "devices.json":

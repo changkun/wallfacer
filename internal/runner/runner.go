@@ -73,6 +73,7 @@ type RunnerConfig struct {
 	MaxAgents        int              // global concurrent agent-process budget (0 ⇒ unlimited)
 	Silence          time.Duration    // how long an agent may print nothing before it is ended (0 ⇒ for good)
 	TmpDir           string           // base dir for the temporary files of agents
+	RunningDir       string           // see executor.HostBackendConfig.Running
 	Prompts          *prompts.Manager // prompt template manager; nil = use prompts.Default
 	WorkspaceManager *workspace.Manager
 	Host             Host              // where work gets pull requests; nil when nowhere
@@ -328,7 +329,7 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 	cbOpenSec := envutil.IntMin("WALLFACER_CONTAINER_CB_OPEN_SECONDS", 30, 1)
 	r.launchCB = circuitbreaker.New(cbThreshold, time.Duration(cbOpenSec)*time.Second)
 	r.backend = executor.NewHostBackend(executor.HostBackendConfig{
-		Binaries: cfg.Binaries, AgentNice: cfg.AgentNice, MaxAgents: cfg.MaxAgents,
+		Binaries: cfg.Binaries, AgentNice: cfg.AgentNice, MaxAgents: cfg.MaxAgents, Running: cfg.RunningDir,
 	})
 	r.maxAgents = cfg.MaxAgents
 	r.reg = cfg.Reg

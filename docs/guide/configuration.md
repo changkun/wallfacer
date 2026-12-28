@@ -235,6 +235,8 @@ wallfacer run [flags]
 
 It starts without an account too. Agents can work once one is ready; see [Models](#models).
 
+Ctrl-C ends Wallfacer and the agents that work at that moment, and so does closing the terminal. A task that was under way waits for you after the next start. To let Wallfacer run without its terminal, start it with `nohup wallfacer run &`.
+
 `:8080` listens on all addresses of the computer, so that [other devices](other-devices.md) in the same network can reach it. Tasks, files and settings open only with the key of the server or with a device that you let in. The empty page of the console and [`/metrics`](oversight.md#from-another-program) need no key. With `-addr 127.0.0.1:8080` only this computer reaches the server.
 
 #### A second Wallfacer
@@ -588,6 +590,7 @@ With `-home` or `WALLFACER_HOME`, that folder takes the place of `~/.wallfacer`.
 | `~/.wallfacer/server.lock` | Keeps a backup from being restored while Wallfacer runs |
 | `~/.wallfacer/data/running/` | Which Wallfacer has these tasks, and its address while it runs |
 | `~/.wallfacer/cookie-key` | Session cookie encryption key |
+| `~/.wallfacer/processes/` | Which agents run at the moment, so that none of them goes on when Wallfacer is killed |
 | `~/.wallfacer/tmp/` | Scratch space |
 | `<UserConfigDir>/latere/token.json` | latere.ai sign-in token, shared with the `latere` CLI |
 

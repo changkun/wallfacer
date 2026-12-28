@@ -284,7 +284,7 @@ If the user allowed it for the task, the agent also learns where the working cop
 
 ## Crash Recovery
 
-An agent is a child process of the server and ends with it. A task that was under way when the server stopped is settled the next time its workspace is opened, by `RecoverOrphanedTasks` in `internal/runner/recovery.go`.
+An agent ends with the server when the server ends in [good order](api-and-transport.md#graceful-shutdown). An agent whose server was killed or has crashed works on, and the next server ends it before it opens any workspace, see [Starting one](agents.md#starting-one). So no second agent is put to work beside it. A task that was under way when the server stopped is settled the next time its workspace is opened, by `RecoverOrphanedTasks` in `internal/runner/recovery.go`.
 
 | State before | Situation | State after |
 |---|---|---|
