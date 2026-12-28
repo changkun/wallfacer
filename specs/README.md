@@ -2,9 +2,10 @@
 
 Wallfacer roadmap, organized by track and connected by shared design foundations.
 
-A spec that shipped or was dropped is archived: it moves to `specs/.archive/`,
-at the same relative path, and its row here goes. After a while `/condense` in the
-chat writes its ideas into [ideas.md](ideas.md) and deletes the file. What shipped
+A spec that shipped or was dropped is archived: it moves to `specs/.archive/`, at
+the same relative path, and its row says **Archived**. After a while `/condense` in
+the chat writes its ideas into [ideas.md](ideas.md), deletes the file and takes the
+row out. What shipped
 is described in the [documentation](../docs/internals/internals.md). A row that says
 **Complete** is built and not archived yet. The console redesign stays, because the
 frontend's tests and the screenshot suite cite it.
