@@ -11,6 +11,7 @@ const TASK: [name: string, hint: string, text: string][] = [
   ['update', 'Update a dependency', 'Update {the dependency} to its latest version. Read what has changed since ours, adapt the code where it has to be, and say what behaves differently now.'],
   ['docs', 'Write documentation', 'Document {what, and for whom}. Check every statement against the code, and improve the page that is there before you add one.'],
   ['speed', 'Make something faster', 'Make {what is slow} faster. Measure first and say what takes the time. Change only that, measure again, and give both numbers.'],
+  ['condense', 'Condense the archived specs', 'Condense the archived specs that have not changed for {30 days}. Write what is worth keeping of them into specs/ideas.md, by subject: ideas that were not built and why, and decisions whose reason still holds. Leave out what the code, the documentation or another spec says already. Then delete their files from specs/.archive, and take them out of depends_on and out of the links in other specs.'],
 ];
 const ANSWER: typeof TASK = [
   ['test', 'Run all tests and repair them', 'Run all tests, and repair what fails because of this change.'],
