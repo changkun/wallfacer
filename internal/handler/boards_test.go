@@ -129,7 +129,7 @@ func TestBoards_NoneOpensOnceTheServerHasStopped(t *testing.T) {
 func TestBoards_AutomationRunsWhereNobodyLooks(t *testing.T) {
 	t.Parallel()
 	a := newManagedAPI(t)
-	a.r.circuitOpen = true // the first server cannot start agents
+	a.r.circuitOpen.Store(true) // the first server cannot start agents
 	alone := a.in(a.createWorkspace(t, "left alone", t.TempDir()))
 	wantReply(t, alone.do(http.MethodPut, "/automation", `{"autoimplement":true}`), http.StatusOK, `"autoimplement":true`)
 	wanted := alone.createTask(t, "add a parser")

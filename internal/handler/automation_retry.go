@@ -26,7 +26,8 @@ var retryableCategories = map[store.FailureCategory]bool{
 // StartAutoRetrier subscribes to store change notifications and automatically
 // retries tasks that failed with a transient infrastructure error category.
 // It also runs a recovery scan on startup to pick up any failed tasks that
-// may have been missed while the server was down.
+// may have been missed while the server was down, and looks at regular intervals:
+// a breaker that lets agents start again changes nothing in the store.
 func (b *Board) StartAutoRetrier(ctx context.Context) {
 	retryAll := func(ctx context.Context) {
 		s := b.store
@@ -35,9 +36,10 @@ func (b *Board) StartAutoRetrier(ctx context.Context) {
 		}
 	}
 	b.startWatcher(ctx, "auto-retry", watcher.Config{
-		Wake:   b.store,
-		Init:   retryAll,
-		Action: retryAll,
+		Wake:     b.store,
+		Interval: constants.AutoPromoteInterval,
+		Init:     retryAll,
+		Action:   retryAll,
 	})
 }
 
@@ -63,8 +65,7 @@ func (b *Board) retries(task *store.Task) (yes bool, suppressed string) {
 func (b *Board) tryAutoRetry(ctx context.Context, s *store.Store, task store.Task) {
 	retries, suppressed := b.retries(&task)
 	if suppressed != "" {
-		logger.Handler.Info("failed task is not retried", "task", task.ID, "reason", suppressed,
-			"category", task.FailureCategory, "auto_retry_count", task.AutoRetryCount)
+		// Not logged: a task without retries left is found again every minute.
 		b.incAutoimplementAction("auto_retrier", suppressed)
 	}
 	if !retries {

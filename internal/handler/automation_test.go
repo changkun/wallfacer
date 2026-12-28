@@ -11,12 +11,15 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/google/uuid"
 
 	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/adversarial/adversarialtest"
+	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
@@ -124,7 +127,7 @@ func TestAutomation_StartContinuesASession(t *testing.T) {
 func TestAutomation_StartsNothingWhileAgentsCannotRun(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
-	a.r.circuitOpen = true
+	a.r.circuitOpen.Store(true)
 	id := a.seed(t, store.TaskStatusBacklog, "")
 	a.switchOn(t, "autoimplement")
 	if a.status(t, id) != store.TaskStatusBacklog || a.r.started() != 0 {
@@ -590,7 +593,7 @@ func TestAutomation_StopsRetryingAFailureThatStays(t *testing.T) {
 func TestAutomation_RetriesNoCrashWhileAgentsCannotRun(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
-	a.r.circuitOpen = true
+	a.r.circuitOpen.Store(true)
 	crashed := a.seed(t, store.TaskStatusFailed, "")
 	must(t, a.s.SetTaskFailureCategory(t.Context(), crashed, store.FailureCategoryContainerCrash))
 	unsynced := a.seed(t, store.TaskStatusFailed, "")
@@ -604,4 +607,26 @@ func TestAutomation_RetriesNoCrashWhileAgentsCannotRun(t *testing.T) {
 	if got := a.status(t, crashed); got != store.TaskStatusFailed {
 		t.Errorf("status = %s, want the crashed task left alone", got)
 	}
+}
+
+// The end of such a time changes no task, and a crash is retried after it all the same.
+func TestAutomation_RetriesACrashOnceAgentsCanRunAgain(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		a := newAPI(t)
+		a.r.circuitOpen.Store(true)
+		crashed := a.seed(t, store.TaskStatusFailed, "")
+		must(t, a.s.SetTaskFailureCategory(t.Context(), crashed, store.FailureCategoryContainerCrash))
+		a.automate(t)
+		synctest.Wait()
+		if got := a.status(t, crashed); got != store.TaskStatusFailed {
+			t.Fatalf("status = %s although no agent can run", got)
+		}
+		a.r.circuitOpen.Store(false)
+		time.Sleep(constants.AutoPromoteInterval)
+		synctest.Wait()
+		if got := a.task(t, crashed).AutoRetryCount; got != 1 {
+			t.Errorf("the task was retried %d times, want once", got)
+		}
+	})
 }

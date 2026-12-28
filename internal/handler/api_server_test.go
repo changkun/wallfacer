@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -151,7 +152,7 @@ type stubRunner struct {
 	takeOutErr  error
 	settleErr   error
 	containers  []executor.Process
-	circuitOpen bool
+	circuitOpen atomic.Bool
 	circuitTry  bool // open, with one launch allowed
 
 	// onStop and onCleanup, when set, see the state in which the agents of a
@@ -269,8 +270,8 @@ func (r *stubRunner) Settle(ctx context.Context, folder string) error {
 
 func (r *stubRunner) ListProcesses() ([]executor.Process, error) { return r.containers, nil }
 
-func (r *stubRunner) LaunchBreakerAllow() bool { return !r.circuitOpen }
-func (r *stubRunner) LaunchBreakerOpen() bool  { return r.circuitOpen || r.circuitTry }
+func (r *stubRunner) LaunchBreakerAllow() bool { return !r.circuitOpen.Load() }
+func (r *stubRunner) LaunchBreakerOpen() bool  { return r.circuitOpen.Load() || r.circuitTry }
 
 // started counts the agents and landings that were started.
 func (r *stubRunner) started() int { return len(r.RunCalls()) + len(r.Landing()) }

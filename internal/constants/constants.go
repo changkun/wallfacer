@@ -29,7 +29,8 @@ const CommitMessageAgentTimeout = 90 * time.Second
 // Polling / watcher intervals
 // ---------------------------------------------------------------------------
 
-// AutoPromoteInterval is the periodic ticker interval for the auto-promoter.
+// AutoPromoteInterval is the periodic ticker interval for the auto-promoter, and for the
+// auto-retrier, which waits for the same breaker.
 const AutoPromoteInterval = 60 * time.Second
 
 // WaitingSyncInterval is the polling interval for syncing waiting tasks.
