@@ -6,7 +6,6 @@ package client_test
 import (
 	"bytes"
 	"errors"
-	"net/http"
 	"strings"
 	"testing"
 
@@ -96,8 +95,8 @@ func TestABoardIsSharedByItsRepository(t *testing.T) {
 	if !client.IsRefused(err, "task_at_work") || client.IsRefused(err, "not_found") {
 		t.Errorf("a refusal is %v", err)
 	}
-	if status, answer, err := his.Pass(ctx, http.MethodGet, "/"+id+"/tasks/none", nil); err != nil || status != http.StatusNotFound || !strings.Contains(string(answer), "not_found") {
-		t.Errorf("a page gets %d %s, %v", status, answer, err)
+	if _, err := his.Task(ctx, id, "none"); !client.IsRefused(err, "not_found") {
+		t.Errorf("a task that is not there is %v", err)
 	}
 
 	before := found(t, adas)
@@ -149,24 +148,24 @@ func TestWithoutAServer(t *testing.T) {
 	if _, err := alone.Show(t.Context(), teamboard.Found{}); !errors.Is(err, client.ErrNoServer) {
 		t.Errorf("err = %v", err)
 	}
-	if _, _, err := alone.Pass(t.Context(), http.MethodGet, "", nil); !errors.Is(err, client.ErrNoServer) {
+	if _, err := alone.List(t.Context()); !errors.Is(err, client.ErrNoServer) {
 		t.Errorf("err = %v", err)
 	}
 	team, ada := servertest.New(t)
 	hers := of(team, ada)
 	team.Down(true)
-	if _, _, err := hers.Pass(t.Context(), http.MethodGet, "", nil); err == nil {
+	if _, err := hers.List(t.Context()); err == nil {
 		t.Error("what stands in front of a server that is away is taken for its answer")
 	}
 	team.Down(false)
-	if status, _, err := hers.Pass(t.Context(), http.MethodGet, "", nil); err != nil || status != http.StatusOK {
-		t.Errorf("status = %d, %v", status, err)
+	if _, err := hers.List(t.Context()); err != nil {
+		t.Errorf("err = %v", err)
 	}
 	stranger := client.New(func() (joining.Server, string, bool) { return joining.Server(team.URL), "guessed", true })
 	if _, err := stranger.Look(t.Context(), "none", 0); !errors.Is(err, joining.ErrGone) {
 		t.Errorf("err = %v", err)
 	}
-	if _, _, err := client.New(func() (joining.Server, string, bool) { return "http://127.0.0.1:1", "x", true }).Pass(t.Context(), http.MethodGet, "", nil); err == nil {
+	if _, err := client.New(func() (joining.Server, string, bool) { return "http://127.0.0.1:1", "x", true }).List(t.Context()); err == nil {
 		t.Error("nobody is there, and it is no error")
 	}
 }

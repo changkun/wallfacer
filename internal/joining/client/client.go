@@ -17,7 +17,6 @@ import (
 	"net/http"
 	"os"
 	"regexp"
-	"strings"
 	"time"
 
 	"latere.ai/x/pkg/httpjson"
@@ -225,22 +224,6 @@ func (s Server) FetchFile(ctx context.Context, path, token string) (name string,
 		return "", nil, s.stranger(answer)
 	}
 	return about["filename"], answer.text, nil
-}
-
-// Pass makes a request for a program that reads the answer itself, such as a page of the
-// console, and returns the answer as it is.
-func (s Server) Pass(ctx context.Context, method, path, token string, body []byte) (status int, text []byte, err error) {
-	answer, err := s.ask(ctx, forRequests, method, path, token, body)
-	if err != nil {
-		return 0, nil, err
-	}
-	switch {
-	case answer.status == http.StatusUnauthorized: // which says nothing about the person who asks here
-		return 0, nil, s.read(answer, nil)
-	case len(answer.text) > 0 && !strings.HasPrefix(answer.header.Get("Content-Type"), "application/json"):
-		return 0, nil, s.stranger(answer)
-	}
-	return answer.status, answer.text, nil
 }
 
 // A reply is what a server has answered, read to its end.

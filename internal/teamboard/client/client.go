@@ -59,16 +59,6 @@ func (c *Client) ask(what func(server joining.Server, token string) error) error
 	return err
 }
 
-// Pass makes a request about boards for a page that reads the answer itself. The path is
-// what comes behind /api/edge/boards.
-func (c *Client) Pass(ctx context.Context, method, path string, body []byte) (status int, answer []byte, err error) {
-	server, token, joined := c.at()
-	if !joined {
-		return 0, nil, ErrNoServer
-	}
-	return server.Pass(ctx, method, root+path, token, body)
-}
-
 // IsRefused reports whether the server has refused something for the reason with this code.
 func IsRefused(err error, code string) bool {
 	refusal, ok := errors.AsType[*joining.Refusal](err)
@@ -111,6 +101,11 @@ func (c *Client) Write(ctx context.Context, board string, n teamboard.NewTask) (
 func (c *Client) Edit(ctx context.Context, board, task string, change teamboard.TextChange) (k teamboard.Task, err error) {
 	err = c.send(ctx, http.MethodPatch, "/"+board+"/tasks/"+task, change, &k)
 	return k, err
+}
+
+// Withdraw takes a task from a board.
+func (c *Client) Withdraw(ctx context.Context, board, task string) error {
+	return c.send(ctx, http.MethodDelete, "/"+board+"/tasks/"+task, nil, nil)
 }
 
 // Own does something about who carries a task.
@@ -157,6 +152,11 @@ func (c *Client) OpenFile(ctx context.Context, board string, id uuid.UUID) (name
 func (c *Client) PutProject(ctx context.Context, board string, p teamboard.Project) (put teamboard.Project, err error) {
 	err = c.send(ctx, http.MethodPut, "/"+board+"/projects", p, &put)
 	return put, err
+}
+
+// HandOn gives a project another lead.
+func (c *Client) HandOn(ctx context.Context, board, project string, to teamboard.NewLead) error {
+	return c.send(ctx, http.MethodPost, "/"+board+"/projects/"+url.PathEscape(project)+"/lead", to, nil)
 }
 
 // Notes names the notes of a board.
@@ -209,6 +209,11 @@ func (c *Client) Share(ctx context.Context, name string, folders map[string]stri
 		return "", err
 	}
 	return id, nil
+}
+
+// Change gives a board another name or another owner.
+func (c *Client) Change(ctx context.Context, board string, change teamboard.BoardChange) error {
+	return c.send(ctx, http.MethodPatch, "/"+board, change, nil)
 }
 
 // Renew gives a board new keys. When this ends half way, the next time makes all of them

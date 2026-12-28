@@ -4,7 +4,6 @@
 package desk_test
 
 import (
-	"encoding/json/v2"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -16,7 +15,6 @@ import (
 
 	"latere.ai/x/pkg/httpjson"
 
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/project"
 	"latere.ai/x/wallfacer/internal/server/servertest"
 	"latere.ai/x/wallfacer/internal/store"
@@ -84,12 +82,7 @@ func (o *office) both() {
 // leads has somebody lead a project that is hers.
 func (o *office) leads(who servertest.Member, id string) {
 	o.t.Helper()
-	body, err := json.Marshal(teamboard.NewLead{Person: who.ID}, jsonopt.Write)
-	o.hers.ok(err)
-	status, _, err := o.hers.at.Pass(o.t.Context(), http.MethodPost, "/"+o.hers.Board()+"/projects/"+id+"/lead", body)
-	if o.hers.ok(err); status != http.StatusNoContent {
-		o.t.Fatalf("the project has the lead that it had: %d", status)
-	}
+	o.hers.ok(o.hers.at.HandOn(o.t.Context(), o.hers.Board(), id, teamboard.NewLead{Person: who.ID}))
 	o.both()
 }
 

@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"net/url"
 	"path/filepath"
 	"slices"
 
@@ -20,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/teamboard"
+	teamboards "latere.ai/x/wallfacer/internal/teamboard/client"
 )
 
 var (
@@ -130,7 +130,9 @@ func (b *Board) HandOnProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if d, ok := b.teamDesk(w, r); ok {
-		b.tellTeam(w, r, d, "/projects/"+url.PathEscape(r.PathValue("project"))+"/lead", req)
+		b.tellTeam(w, r, d, func(at *teamboards.Client) error {
+			return at.HandOn(r.Context(), d.Board(), r.PathValue("project"), *req)
+		})
 	}
 }
 

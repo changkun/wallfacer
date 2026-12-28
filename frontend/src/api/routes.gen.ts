@@ -314,6 +314,14 @@ export interface Routes {
     };
     answer: Workspace;
   };
+  /** Give the board that the workspace shows another name or another owner. */
+  'PATCH /team': {
+    body: {
+      name?: string;
+      owner?: string;
+    };
+    answer: null;
+  };
   /** End that the team shares the board. The tasks of this computer stay in the workspace. */
   'DELETE /team': {
     answer: Workspace;
@@ -321,6 +329,96 @@ export interface Routes {
   /** Have the workspace show the tasks of the person alone again. Those that they have on the board go back to the team. */
   'POST /team/leave': {
     answer: Workspace;
+  };
+  /** Write a task on the board of the team for whoever takes it, or ask somebody to take it. */
+  'POST /team/tasks': {
+    body: {
+      /** empty for one that has none yet */
+      title: string;
+      text: string;
+      /** when it is done */
+      criteria: string;
+      project: string;
+      tags?: string[];
+      needs?: string[];
+      /** those that go with the text */
+      files?: BoardFile[];
+      /** Mine makes whoever writes it the owner. Otherwise Ask is who should take it, or empty. */
+      mine?: boolean;
+      ask?: string;
+      /**
+       * ID and Standing are those of a task that is on a computer already, and ID is empty for
+       * any other one. To write it a second time changes nothing.
+       */
+      id?: string;
+      /** as store.TaskStatus has it */
+      status: string;
+      /** when it was written, its agent started, or it came to rest */
+      since: string;
+      needs_person?: boolean;
+      /** the addresses of its pull requests */
+      pulls?: string[];
+    };
+    answer: BoardTask;
+  };
+  /** Get all of a task on the board of the team: its text, what was said and what has happened. */
+  'GET /team/tasks/{task}': {
+    answer: BoardTaskDetail;
+  };
+  /** Change the text of a task on the board of the team, by the version that was changed. */
+  'PATCH /team/tasks/{task}': {
+    body: {
+      /** empty for one that has none yet */
+      title: string;
+      text: string;
+      /** when it is done */
+      criteria: string;
+      project: string;
+      tags?: string[];
+      needs?: string[];
+      /** those that go with the text */
+      files?: BoardFile[];
+      /**
+       * Version is the one that was changed. When somebody else has changed it since, this
+       * change is refused.
+       */
+      version: number;
+    };
+    answer: BoardTask;
+  };
+  /** Take a task from the board of the team that nobody works on. */
+  'DELETE /team/tasks/{task}': {
+    answer: null;
+  };
+  /** Take a task, ask somebody to take it, decline, or give it back. One that is given back goes with the work that was done here, which is pushed to the remote first. */
+  'POST /team/tasks/{task}/owner': {
+    body: {
+      do: BoardOwnerStep;
+      /** To is who is asked to take it, with Ask and, if anybody is, with GiveBack. */
+      to?: string;
+      /**
+       * From is the owner from whom it is taken, with Take, and empty for a task without one.
+       * When it has another owner by now, nothing is taken.
+       */
+      from?: string;
+      /** what is given back with the task */
+      work?: BoardWork[];
+    };
+    answer: BoardTask | null;
+  };
+  /** Put a task behind another one in the backlog of the team, or first. */
+  'POST /team/tasks/{task}/move': {
+    body: {
+      after: string;
+    };
+    answer: null;
+  };
+  /** Write to the others about a task on the board of the team. */
+  'POST /team/tasks/{task}/messages': {
+    body: {
+      text: string;
+    };
+    answer: null;
   };
   /** List routine task cards with their schedules and next-run times. */
   'GET /routines': {
@@ -804,6 +902,13 @@ export interface Routes {
       closed?: boolean | null;
     };
     answer: Project;
+  };
+  /** Make another member of the team the lead of a project, by the ID of the person. The first project has none: the owner of the board leads it. */
+  'POST /projects/{project}/lead': {
+    body: {
+      person: string;
+    };
+    answer: null;
   };
   /** Have tasks, chats and notes belong to a project, all of them or none. */
   'POST /projects/{project}/work': {
