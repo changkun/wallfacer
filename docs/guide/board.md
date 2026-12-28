@@ -38,7 +38,7 @@ Press `n` or **New task** at the top of the Backlog. What you type is kept until
 
 **Budget** is what you think the task may take: minutes of work, US dollars, or both. The agent knows it, can look at any time how much is used, and brings its work to an end when little is left. **Nothing stops when a budget is used up.** The open task shows what is used, as in "31 of 45 min". Once it is all, the card shows it too, in the color of a warning. The time is that in which agents work, all turns and tests together, and the cost is what they report; not every agent reports one.
 
-A task is named by the first words of its text until a title has been found for it. You can change the text and the settings while the task is in the backlog, with **Edit** on its card.
+A task is named by the first words of its text until a title has been found for it. You can change the text and the settings while the task is in the backlog, with **Edit** on its card. If the text was changed elsewhere while you wrote, for example in a chat about the task, yours does not replace it: the form shows both, and you choose which one stays.
 
 ### A task from an issue
 

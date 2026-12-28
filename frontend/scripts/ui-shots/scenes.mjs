@@ -343,6 +343,17 @@ async function changeNote(page) {
   await text.pressSequentially('Mine. ');
   await page.getByText('This note was changed elsewhere').waitFor();
 }
+/** Has the server refuse a text of a task, because a chat about it has written another one. */
+const hasOtherText = (page) => page.route(`**/tasks/${TASK.month}`, (route) => (route.request().method() !== 'PATCH' ? route.fallback() : route.fulfill({
+  status: 409, json: { error: { code: 'task_text_changed', message: 'The text was changed.', details: {
+    prompt: 'Add `tally month`. It adds up a month as `tally week` does for a week:\n\n- one line for each week, and the sum\n- an earlier month as `2026-02`', criteria: '',
+  } } },
+})));
+async function writeOver(page) {
+  await page.getByRole('textbox', { name: 'What the agent should do' }).fill('Add tally month, and let it write CSV with --csv.');
+  await button(page, 'Save').click();
+  await page.getByText('This task was changed elsewhere').waitFor();
+}
 const SPEC = 'specs/api/device-sign-in.md';
 
 const said = (id, text, by = {}) => ({ id, text, at: '2026-06-01T10:00:00Z', ...by });
@@ -417,6 +428,7 @@ export const SCENES = {
   trash: { at: '/board', open: press('Trash') },
   archive: { at: '/board', open: steps(press(/^Archived tasks/), (page) => button(page, /^Archived tasks/).scrollIntoViewIfNeeded()) },
   'card-menu': { at: '/board', open: press('More for “Report of the month”') },
+  'task-text-changed': { at: '/board', before: hasOtherText, open: steps(press('More for “Report of the month”'), item('Edit'), writeOver), refused: 409 },
   automation: { at: '/board', open: press(/^Automation/) },
   'automation-stopped': { at: '/board', before: rests, open: press(/^Automation/) },
   'task-detail': { at: task(TASK.signIn) },

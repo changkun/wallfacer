@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { alerts, aWorkspace, control, field, fill, key, openWorkspace, press, Refusal, selectedIn, serve, settle, show, stores, textIn } from '../../tests/page';
 import { aFile, aKept, drop, keeping, listed } from '../../tests/files';
 import { settingsWith } from '../../tests/models';
@@ -234,9 +234,67 @@ describe('a task in the backlog', () => {
     expect((control('Save') as HTMLButtonElement).disabled).toBe(true);
     await fill(prompt(), 'Wave');
     await press('Save');
-    expect(s.sent('PATCH /tasks/a')).toEqual([{ prompt: 'Wave' }]);
+    expect(s.sent('PATCH /tasks/a')).toEqual([{ prompt: 'Wave', was: { prompt: 'Greet' } }]);
     expect(useTaskStore().find('a')?.prompt).toBe('Wave');
     expect(closed).toBe(1);
+  });
+
+  describe('whose text was changed elsewhere meanwhile', () => {
+    afterEach(() => { vi.restoreAllMocks(); });
+    /** The server has another text than the form, and takes one that was written for its own. */
+    const changed = (now: { prompt: string; criteria: string }) => serve({
+      'PATCH /tasks/a': (body: { was: Partial<typeof now> }) => (
+        Object.entries(body.was).every(([part, was]) => now[part as keyof typeof now] === was) ? aTask({ ...task, ...now, ...body })
+          : new Refusal(409, 'The text was changed.', 'task_text_changed', now)),
+    });
+
+    it('is not written over before the person has read the other one', async () => {
+      const s = changed({ prompt: 'Greet in Latin', criteria: '' });
+      const brought = vi.spyOn(Element.prototype, 'scrollIntoView');
+      await open();
+      await fill(prompt(), 'Wave');
+      await press('Save');
+      expect(brought.mock.contexts.map((e) => (e as Element).getAttribute('aria-label'))).toEqual(['The task was changed elsewhere']);
+      expect(says()).toContain('This task was changed elsewhere while you wrote.');
+      expect(says()).toContain('Greet in Latin');
+      expect((control('Save') as HTMLButtonElement).disabled).toBe(true);
+      expect(textIn(prompt())).toBe('Wave');
+      await key(prompt(), 'Enter', { metaKey: true });
+      expect(s.sent('PATCH /tasks/a')).toHaveLength(1);
+      expect(closed).toBe(0);
+      await press('Keep what I typed');
+      expect(s.sent('PATCH /tasks/a').at(-1)).toEqual({ prompt: 'Wave', was: { prompt: 'Greet in Latin' } });
+      expect(closed).toBe(1);
+    });
+
+    it('is the one to go on from, when the person takes it', async () => {
+      const s = changed({ prompt: 'Greet in Latin', criteria: '' });
+      await open();
+      await fill(prompt(), 'Wave');
+      await press('Save');
+      await press('Take the other text');
+      expect(textIn(prompt())).toBe('Greet in Latin');
+      expect(says()).not.toContain('changed elsewhere');
+      expect((control('Save') as HTMLButtonElement).disabled).toBe(true);
+      await fill(prompt(), 'Greet in Latin, twice');
+      await press('Save');
+      expect(s.sent('PATCH /tasks/a').at(-1)).toEqual({ prompt: 'Greet in Latin, twice', was: { prompt: 'Greet in Latin' } });
+      expect(closed).toBe(1);
+    });
+
+    it('is asked about for the part that both have changed', async () => {
+      const s = changed({ prompt: 'Greet', criteria: 'It speaks Latin' });
+      await open();
+      await fill(prompt(), 'Wave');
+      await fill(field('What a test should check'), 'It waves');
+      await press('Save');
+      expect(says()).toContain('It speaks Latin');
+      await press('Take the other text');
+      expect(textIn(prompt())).toBe('Wave');
+      await press('Save');
+      expect(s.sent('PATCH /tasks/a').at(-1)).toEqual({ prompt: 'Wave', was: { prompt: 'Greet' } });
+      expect(closed).toBe(1);
+    });
   });
 
   it('has its files, and is sent the list that it is to have', async () => {
