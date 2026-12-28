@@ -5,6 +5,7 @@
 import type { SpanResult, TurnUsageRecord } from '../../api/types';
 import { instant } from '../../lib/format';
 import { ACTIVITY, labelOf } from '../../lib/labels';
+import { costOfTurns } from '../turns';
 
 export type StepKind = 'agent' | 'test' | 'git' | 'other';
 
@@ -36,12 +37,13 @@ const COMMIT: Record<string, string> = {
 };
 
 /** The server's own name of a step, as a person would say it; null for one that is no step of its own. */
-function named({ phase, label }: SpanResult): { name: string; kind: StepKind; turn?: number } | null {
+function named({ phase, label }: SpanResult, agentOf: Around['agentOf']): { name: string; kind: StepKind; turn?: number } | null {
   switch (phase) {
     case 'agent_turn': {
       const turn = Number(/_(\d+)$/.exec(label)?.[1]) || undefined;
       const test = label.startsWith('test_');
-      return { name: `Turn ${turn ?? ''}${test ? ', test' : ''}`.replace('Turn ,', 'Turn,').trim(), kind: test ? 'test' : 'agent', turn };
+      const agent = turn && agentOf(turn);
+      return { name: agent || `Turn ${turn ?? ''}${test ? ', test' : ''}`.replace('Turn ,', 'Turn,').trim(), kind: test ? 'test' : 'agent', turn };
     }
     // The process of an agent. That of a turn is inside the turn.
     case 'container_run':
@@ -60,23 +62,24 @@ export interface Around {
   working: boolean;
   /** Earlier steps belong to an attempt that was given up. */
   since: number;
+  /** The name of the agent in a turn, or '' where one agent does all of them. */
+  agentOf: (turn: number) => string;
 }
 
-export function timelineOf(spans: SpanResult[], usage: TurnUsageRecord[], { now, working, since }: Around): Timeline {
-  const own = usage.filter((u) => instant(u.timestamp) >= since && (!u.sub_agent || ['implementation', 'test', 'testing'].includes(u.sub_agent)));
+export function timelineOf(spans: SpanResult[], usage: TurnUsageRecord[], { now, working, since, agentOf }: Around): Timeline {
+  const costs = costOfTurns(usage, since);
   const steps: Step[] = [];
   spans.forEach((span, i) => {
-    const what = named(span);
+    const what = named(span, agentOf);
     const at = instant(span.started_at);
     if (!what || Number.isNaN(at) || at < since) return;
     const end = instant(span.ended_at);
     const open = Number.isNaN(end);
-    const costs = what.turn ? own.filter((u) => u.turn === what.turn) : [];
     steps.push({
       id: `${span.phase}:${span.label}:${i}`, name: what.name, kind: what.kind, at,
       ms: open ? (working ? Math.max(0, now - at) : 0) : Math.max(0, end - at),
       running: open && working, broken: open && !working, offset: 0,
-      cost: costs.length ? costs.reduce((sum, u) => sum + u.cost_usd, 0) : undefined,
+      cost: what.turn ? costs.get(what.turn) : undefined,
     });
   });
   steps.sort((a, b) => a.at - b.at);

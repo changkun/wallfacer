@@ -24,6 +24,7 @@ import { hasWork } from '../actions';
 import { taskName, useDependencies } from '../dependencies';
 import { notesOf } from '../notes';
 import { takenBackBy } from '../takeBack';
+import { agentOfTurn } from '../turns';
 import TaskNotes from '../TaskNotes.vue';
 import ActivityTab from './ActivityTab.vue';
 import ChangesTab from './ChangesTab.vue';
@@ -108,7 +109,7 @@ useResource(() => threads.load(aboutTask(props.task.id)), { reloadOn: changed })
 const history = computed(() => events.data.value ?? []);
 const present = computed(() => presentOf(history.value, props.task));
 const timeline = computed(() => timelineOf(spans.data.value ?? [], usage.data.value ?? [], {
-  now: working() ? now.value : 0, working: working(), since: attemptStart(props.task),
+  now: working() ? now.value : 0, working: working(), since: attemptStart(props.task), agentOf: (turn) => agentOfTurn(props.task, turn),
 }));
 
 const status = computed(() => TASK_STATUS[props.task.status]);
@@ -150,7 +151,7 @@ const age = computed(() => {
           <AppIcon name="alert" /> <span>The history of the task could not be loaded, so parts of it may be missing here. {{ events.error.value }}</span>
           <button type="button" class="btn quiet" :disabled="events.loading.value" @click="events.reload()">Try again</button>
         </p>
-        <OverviewTab v-if="current === 'overview'" :task="task" :events="present" @goto="goto" />
+        <OverviewTab v-if="current === 'overview'" :task="task" :events="present" :usage="usage.data.value ?? []" @goto="goto" />
         <ActivityTab v-else-if="current === 'activity'" :task="task" />
         <ChangesTab v-else-if="current === 'changes'" :task="task" :target="target" @goto="goto" />
         <PreviewTab v-else-if="current === 'preview'" :task="task" :events="history" @goto="goto" />

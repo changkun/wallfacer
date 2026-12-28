@@ -212,9 +212,28 @@ describe('the open task', () => {
     expect(server.sent('POST /tasks/t1/resume')).toHaveLength(1);
   });
 
-  it('calls the fleet by its name', async () => {
-    await open({ flow_id: 'crew-2' }, { 'GET /api/flows': [{ slug: 'crew-2', name: 'The crew', steps: [] }] });
-    expect(fact('Fleet')).toBe('The crew');
+  it('calls the workflow, or the one agent, by its name', async () => {
+    const answers = { 'GET /api/flows': [{ slug: 'crew-2', name: 'The crew', steps: [] }], 'GET /api/agents': [{ slug: 'scout', title: 'Pathfinder' }] };
+    await open({ flow_id: 'crew-2' }, answers);
+    expect(fact('Workflow')).toBe('The crew');
+    useTaskStore().put(aTask({ flow_id: 'agent/scout' }));
+    await settle();
+    expect(fact('Agent')).toBe('Pathfinder');
+  });
+
+  it('draws the workflow with what its agents have done', async () => {
+    const steps = [{ agent_slug: 'writer', agent_name: 'Writer' }, { agent_slug: 'checker', agent_name: 'Checker', back_to: 'writer' }];
+    await open(
+      { flow_id: 'crew-2', status: 'waiting', steps: [{ agent: 'writer', name: 'Writer', turn: 1, outcome: 'done' }, { agent: 'checker', name: 'Checker', turn: 2, outcome: 'not_passed' }] },
+      { 'GET /api/flows': [{ slug: 'crew-2', name: 'The crew', steps }, { slug: 'implement', name: 'Implement', steps: [{ agent_slug: 'impl' }] }], 'GET /api/agents': [] },
+    );
+    const drawing = document.querySelector('[aria-label="Drawing of the workflow"]')!;
+    expect(drawing.textContent).toMatch(/Writer.*Done.*Checker.*Not passed/);
+    // It is looked at here, and changed on its own page.
+    expect(drawing.querySelector('button')).toBeNull();
+    useTaskStore().put(aTask({ flow_id: 'implement', status: 'waiting', steps: [{ agent: 'impl', turn: 1, outcome: 'done' }] }));
+    await settle();
+    expect(document.querySelector('[aria-label="Drawing of the workflow"]')).toBeNull();
   });
 
   it('names a commit in full where its line is cut off', async () => {

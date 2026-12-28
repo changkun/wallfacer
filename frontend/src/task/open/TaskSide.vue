@@ -3,12 +3,12 @@
 // work is on the way to its users, and its facts.
 import { computed, watch } from 'vue';
 import { RouterLink } from 'vue-router';
-import { api } from '../../api/client';
-import type { Flow, TaskRecord } from '../../api/types';
+import { aloneIn, nameOf, USUAL, useDefinitions } from '../../agents/definitions';
+import type { TaskRecord } from '../../api/types';
 import { orderTags } from '../../board/tagBadge';
 import { modelName, modelOfTask } from '../../models/models';
 import { cost, count, dateTime, duration, tokens } from '../../lib/format';
-import { specLink } from '../../lib/links';
+import { agentLink, specLink, workflowLink } from '../../lib/links';
 import { basename } from '../../lib/paths';
 import { useNow } from '../../lib/useNow';
 import ChatName from '../../chat/ChatName.vue';
@@ -23,7 +23,6 @@ import { useTeamStore } from '../../team/team';
 import AppIcon from '../../ui/AppIcon.vue';
 import AppMenu from '../../ui/AppMenu.vue';
 import CopyButton from '../../ui/CopyButton.vue';
-import { useResource } from '../../ui/resource';
 import { RARE, TASK_ACTIONS, mainActionFor, menuOf, useTaskActions } from '../actions';
 import { usedOf } from '../budget';
 import { dependencies, useDependencies } from '../dependencies';
@@ -73,10 +72,10 @@ const landings = computed(() => {
 });
 
 const model = computed(() => modelOfTask(config.server, props.task));
-const ownFleet = computed(() => (props.task.flow_id && props.task.flow_id !== 'implement' ? props.task.flow_id : ''));
-const fleets = useResource(async (signal) => (ownFleet.value ? await api<Flow[] | null>('GET', '/api/flows', undefined, signal) ?? [] : []), { reloadOn: [ownFleet] });
-// One that has been deleted since is known by its short name alone.
-const fleet = computed(() => fleets.data.value?.find((f) => f.slug === ownFleet.value)?.name || ownFleet.value);
+const definitions = useDefinitions();
+/** The usual one is not worth a row. */
+const workflow = computed(() => (props.task.flow_id && props.task.flow_id !== USUAL ? props.task.flow_id : ''));
+const byAgent = computed(() => aloneIn(workflow.value));
 const usage = computed(() => {
   const u = props.task.usage;
   return { input: inputTokens(u), cached: u.cache_read_input_tokens, output: u.output_tokens, cost: u.cost_usd };
@@ -121,7 +120,7 @@ const reporter = computed(() => {
         <dl>
           <template v-if="projects.several"><dt>Project</dt><dd><ProjectOf :project="task.project" :work="{ tasks: [task.id] }" @moved="tasks.patch(task.id, { project: $event })" /></dd></template>
           <template v-if="model"><dt>Model</dt><dd :title="model">{{ modelName(config.server, model) }}</dd></template>
-          <template v-if="fleet"><dt>Fleet</dt><dd>{{ fleet }}</dd></template>
+          <template v-if="workflow"><dt>{{ byAgent ? 'Agent' : 'Workflow' }}</dt><dd><RouterLink class="link" :to="byAgent ? agentLink(byAgent) : workflowLink(workflow)">{{ definitions.data.value ? nameOf(definitions.data.value, workflow) : '' }}</RouterLink></dd></template>
           <template v-if="working && task.turns && !budgeted('time')"><dt>Worked for</dt><dd title="Without the time in which it waited">{{ duration(working) }}</dd></template>
           <template v-if="usage.cost && !budgeted('cost')"><dt>Cost</dt><dd>{{ cost(usage.cost) }}</dd></template>
           <template v-if="budget.length"><dt>Budget</dt><dd title="What is used of it"><span v-for="p in budget" :key="p.of" class="side__line" :class="{ 'side__over': p.over }">{{ p.text }}</span></dd></template>

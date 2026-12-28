@@ -10,7 +10,7 @@ const span = (phase: string, label: string, from: number, to?: number): SpanResu
 const spent = (turn: number, cost_usd: number, over: Partial<TurnUsageRecord> = {}): TurnUsageRecord => ({
   turn, timestamp: at(turn), input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_tokens: 0, cost_usd, ...over,
 });
-const idle = { now: T + 10_000_000, working: false, since: 0 };
+const idle = { now: T + 10_000_000, working: false, since: 0, agentOf: (_turn: number) => '' };
 const shown = (spans: SpanResult[], around = idle, usage: TurnUsageRecord[] = []) => {
   const { steps, working } = timelineOf(spans, usage, around);
   return { steps: steps.map((s) => `${s.name}: ${s.offset / 1000}+${s.ms / 1000}`), working: working / 1000 };
@@ -40,9 +40,14 @@ describe('the time of a task', () => {
 
   it('lets a step that is not over grow while something works on the task, and only then', () => {
     const open = [span('agent_turn', 'implementation_1', 0)];
-    const running = timelineOf(open, [], { now: T + 7000, working: true, since: 0 });
+    const running = timelineOf(open, [], { ...idle, now: T + 7000, working: true });
     expect(running.steps[0]).toMatchObject({ ms: 7000, running: true, broken: false });
     expect(timelineOf(open, [], idle).steps[0]).toMatchObject({ ms: 0, running: false, broken: true });
+  });
+
+  it('names the agent of a turn where there are several', () => {
+    const agentOf = (turn: number) => ['', 'Writer', 'Checker'][turn];
+    expect(shown([span('agent_turn', 'implementation_1', 0, 10), span('agent_turn', 'implementation_2', 10, 12)], { ...idle, agentOf }).steps).toEqual(['Writer: 0+10', 'Checker: 10+2']);
   });
 
   it('counts only the present attempt', () => {

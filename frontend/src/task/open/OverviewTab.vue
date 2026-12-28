@@ -2,7 +2,8 @@
 // What the task is about and where it stands. A task that has stopped shows
 // first what its agent said, and how to answer; any other, what was asked.
 import { computed, nextTick, ref } from 'vue';
-import type { TaskEvent, TaskRecord } from '../../api/types';
+import { aloneIn } from '../../agents/definitions';
+import type { TaskEvent, TaskRecord, TurnUsageRecord } from '../../api/types';
 import { ago } from '../../lib/format';
 import { FAILURE, labelOf } from '../../lib/labels';
 import { useNow } from '../../lib/useNow';
@@ -20,8 +21,9 @@ import OpenSection from './OpenSection.vue';
 import { useReplyStore } from './reply';
 import ReplyForm from './ReplyForm.vue';
 import TaskRemarks from './TaskRemarks.vue';
+import TaskWorkflow from './TaskWorkflow.vue';
 
-const props = defineProps<{ task: TaskRecord; events: TaskEvent[] }>();
+const props = defineProps<{ task: TaskRecord; events: TaskEvent[]; usage: TurnUsageRecord[] }>();
 const emit = defineEmits<{ goto: [comment: string] }>();
 
 const now = useNow();
@@ -52,6 +54,9 @@ const problem = computed(() => {
   return { title: why, text: '', detail };
 });
 
+// One agent alone needs no drawing.
+const severalWork = computed(() => !!props.task.flow_id && !aloneIn(props.task.flow_id) && !!props.task.steps?.length);
+
 // The answer of a test belongs to the verification, and one that is the error is shown above.
 const answer = computed(() => {
   const last = answersOf(props.events).findLast((a) => !a.test);
@@ -67,6 +72,8 @@ const answer = computed(() => {
       <p v-if="problem.text">{{ problem.text }}</p>
       <pre v-if="problem.detail">{{ problem.detail }}</pre>
     </div>
+
+    <TaskWorkflow v-if="severalWork" class="overview__workflow" :task="task" :usage="usage" />
 
     <TeamNews v-if="task.shared" class="overview__news" :task="task" />
 
@@ -116,6 +123,9 @@ const answer = computed(() => {
 }
 .overview > .overview__news {
   order: -3;
+}
+.overview > .overview__workflow {
+  order: -4;
 }
 .overview__text {
   padding: 12px 16px;
