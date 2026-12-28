@@ -25,7 +25,7 @@ func TestSpending_WhatCounts(t *testing.T) {
 	oneRoundReview(t, a, func(context.Context, string) (string, error) { return noAttacks, nil })
 	spent := func(want float64) {
 		t.Helper()
-		if got := team.book.Report("").Spent; len(got) != 1 || got[0].USD != want {
+		if got := team.book.Report("computer", "").Spent; len(got) != 1 || got[0].USD != want {
 			t.Errorf("the month has %+v, want %v", got, want)
 		}
 	}

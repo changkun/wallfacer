@@ -255,7 +255,7 @@ func (b *Board) GitPush(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if b.landsFromHere(r.Context(), req.Workspace, shipchoice.LandPush) != shipchoice.LandPush {
-		b.against(failRuleLand, rules.RuleLand, false).answer(w, r)
+		b.against(failRuleLand, rules.RuleLand, false, req.Workspace).answer(w, r)
 		return
 	}
 	logger.Git.Info("push", "workspace", req.Workspace)

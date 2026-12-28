@@ -34,10 +34,10 @@ var (
 		"Say in one or two short sentences why the rule does not count here. The commit has your reason.")
 )
 
-// against is the refusal of what a rule does not allow, with whose rule it is. With
-// excusable, the same request goes through with an excuse for it.
-func (h *Handler) against(f failure, rule rules.Rule, excusable bool) *refusal {
-	return &refusal{failure: f, details: map[string]any{"rule": rule, "organization": h.rules.Given().Organization, "excusable": excusable}}
+// against is the refusal of what a rule about some folders does not allow, with whose rule it
+// is. With excusable, the same request goes through with an excuse for it.
+func (h *Handler) against(f failure, rule rules.Rule, excusable bool, folders ...string) *refusal {
+	return &refusal{failure: f, details: map[string]any{"rule": rule, "organization": h.rules.From(folders...).Organization, "excusable": excusable}}
 }
 
 // except makes an exception for a task from each rule that a person has an excuse for, and
@@ -48,7 +48,7 @@ func (b *Board) except(ctx context.Context, task *store.Task, excuses []rules.Ex
 		exception, err := under.ExceptionFor(excuse)
 		switch {
 		case errors.Is(err, rules.ErrFirm):
-			return nil, b.against(failRuleFirm, excuse.Rule, false)
+			return nil, b.against(failRuleFirm, excuse.Rule, false, task.Folders(b.Folders())...)
 		case err != nil:
 			return nil, &refusal{failure: failRuleReason, cause: err}
 		case exception.Rule == "":
@@ -73,7 +73,7 @@ func (b *Board) ruleFor(task *store.Task) rules.Rules {
 	return b.rules.Of(task.Folders(b.Folders())...)
 }
 
-// SetRules has the rules of the organization that this computer has joined hold. The runner
+// SetRules has the rules of the organizations that this computer has joined hold. The runner
 // has the same book.
 func (h *Handler) SetRules(book *rules.Book) { h.rules = book }
 
@@ -138,8 +138,8 @@ type boardRules struct {
 
 // boardRules returns nil when no rules hold for the workspace.
 func (b *Board) boardRules() *boardRules {
-	given := b.rules.Given()
-	shown := boardRules{Organization: given.Organization, Owner: given.Owner, Rules: b.under(), Lands: map[string]shipchoice.Land{}, Idle: []string{}}
+	given := b.rules.From(b.Folders()...)
+	shown := boardRules{Organization: given.Organization, Owner: given.Owner, Rules: given.Rules, Lands: map[string]shipchoice.Land{}, Idle: []string{}}
 	if len(shown.Rules.Repositories) == 0 {
 		return nil
 	}

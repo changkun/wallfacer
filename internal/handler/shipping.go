@@ -335,11 +335,11 @@ func (b *Board) MakeRelease(w http.ResponseWriter, r *http.Request) {
 // releasedBy returns whether a rule leaves releases to the owners of the organization, and
 // this person is none. A command writes its own tag, so there is no place for a reason.
 func (b *Board) releasedBy(folder string, choice shipchoice.Shipping) shipping.OwnersOnly {
-	under := b.rules.Of(folder)
+	given := b.rules.From(folder)
 	switch {
-	case !under.OwnersRelease || b.rules.Given().Owner:
+	case !given.Rules.OwnersRelease || given.Owner:
 		return ""
-	case choice.Command == "" && under.Allows(rules.RuleRelease):
+	case choice.Command == "" && given.Rules.Allows(rules.RuleRelease):
 		return shipping.WithReason
 	}
 	return shipping.Never
@@ -353,7 +353,7 @@ func (b *Board) mayRelease(req *shipping.ReleaseRequest, choice shipchoice.Shipp
 	case by == "":
 		return "", nil
 	case by == shipping.Never || strings.TrimSpace(req.Reason) == "":
-		return "", b.against(failRuleRelease, rules.RuleRelease, by == shipping.WithReason)
+		return "", b.against(failRuleRelease, rules.RuleRelease, by == shipping.WithReason, req.Folder)
 	}
 	exception, err := b.rules.Of(req.Folder).ExceptionFor(rules.Excuse{Rule: rules.RuleRelease, Reason: req.Reason})
 	if err != nil {

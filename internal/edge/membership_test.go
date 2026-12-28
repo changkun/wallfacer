@@ -87,7 +87,10 @@ func TestRulesOfTheTeam(t *testing.T) {
 	if refused() {
 		t.Error("the rule holds on a computer that has left the server")
 	}
-	soon(func() bool { _, err := os.Stat(filepath.Join(his.configDir, "rules.json")); return os.IsNotExist(err) })
+	soon(func() bool {
+		text, err := os.ReadFile(filepath.Join(his.configDir, "rules.json"))
+		return err == nil && !strings.Contains(string(text), string(rules.ByPull))
+	})
 }
 
 // TestRules_AreNotAskedForWhileTheServerIsOff sends nothing for a person who has switched off
@@ -150,7 +153,7 @@ func TestOpenMembership_WithABrokenFile(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "rules.json"), "{")
 	m := openMembership(dir, filepath.Join(dir, ".env"))
-	if n := m.rules.Given().Number; n != 0 {
+	if n := m.rules.Given("").Number; n != 0 {
 		t.Errorf("a broken file has the rules number %d", n)
 	}
 }

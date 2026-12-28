@@ -76,7 +76,7 @@ func (b *Board) mayAccept(ctx context.Context, id uuid.UUID, seen []look.File, a
 		return refused
 	}
 	if b.lacksReview(task, true) {
-		return b.against(failRuleReview, rules.RuleReview, b.ruleFor(task).Allows(rules.RuleReview))
+		return b.against(failRuleReview, rules.RuleReview, b.ruleFor(task).Allows(rules.RuleReview), task.Folders(b.Folders())...)
 	}
 	files, err := b.runner.ToLookAt(ctx, task)
 	if err != nil {

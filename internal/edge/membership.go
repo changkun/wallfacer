@@ -22,9 +22,11 @@ type membership struct {
 func openMembership(configDir, envFile string) membership {
 	m := membership{server: &joinedServer{kept: joining.In(envFile)}}
 	var err error
-	m.rules, err = rules.Open(configDir, func() string {
-		joined, _ := m.server.membership()
-		return joined.ID
+	m.rules, err = rules.Open(configDir, func() []string {
+		if joined, ok := m.server.membership(); ok {
+			return []string{joined.ID}
+		}
+		return nil
 	})
 	if err != nil {
 		logger.Main.Warn("what this computer has kept of its organization is lost until the server says it again", "error", err)
@@ -58,7 +60,8 @@ func (k *ruleKeeper) follow(ruled <-chan struct{}) func(context.Context) {
 			case <-ruled:
 			case <-tick.C:
 			}
-			had := k.book.Given().Number
+			m, _ := k.gate.Joined()
+			had := k.book.Given(m.ID).Number
 			changed, err := k.ask(ctx)
 			if err != nil {
 				logger.Main.InfoContext(ctx, "the rules of the organization may not be up to date", "error", err)
@@ -66,7 +69,7 @@ func (k *ruleKeeper) follow(ruled <-chan struct{}) func(context.Context) {
 			if changed {
 				k.changed()
 			}
-			if k.book.Given().Number == had {
+			if k.book.Given(m.ID).Number == had {
 				continue
 			}
 			if _, err := k.ask(ctx); err != nil { // which tells the server that they are here
@@ -84,7 +87,7 @@ func (k *ruleKeeper) ask(ctx context.Context) (changed bool, err error) {
 	if !k.gate.OptedIn() {
 		return false, nil
 	}
-	given, ok, err := m.Server.Rules(ctx, k.gate.servers.joined.tokenOf(m), k.book.Report(k.version))
+	given, ok, err := m.Server.Rules(ctx, k.gate.servers.joined.tokenOf(m), k.book.Report(m.ID, k.version))
 	if !ok || err != nil {
 		return false, err
 	}

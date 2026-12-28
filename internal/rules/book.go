@@ -21,34 +21,36 @@ import (
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 )
 
-// A Book has the rules of the organization that this computer has joined, and says which of
-// them hold where. It keeps the last ones on the disk, so that they hold without a network.
-// A nil Book has none.
+// A Book has the rules of the organizations that this computer has joined, and says which of
+// them hold where. That is up to the repository and not to the workspace, so nobody gets
+// around them with a workspace of their own. It keeps the last ones on the disk, so that they
+// hold without a network. A nil Book has none.
 type Book struct {
-	path    string        // of the rules
-	spent   string        // the path of the ledger
-	joined  func() string // see [Open]
+	path    string          // of the rules
+	spent   string          // the path of the ledger
+	joined  func() []string // see [Open]
 	origins coordinator.Origins
 
 	mu     sync.Mutex
-	held   held
+	held   []held // replaced as a whole
 	ledger ledger
 }
 
-// held is what the file of a book has.
+// held are the rules of one organization in the file of a book.
 type held struct {
 	Computer string `json:"computer"` // which has been given them, see [Open]
 	Given
 }
 
-// Open reads the book that is kept in a folder. joined returns the ID that this computer has at the server
-// that it has joined, and "" when it has joined none. Rules that were given to it under
-// another one do not hold any more.
+// Open reads the book that is kept in a folder. joined returns the IDs that this computer has
+// at the servers of the organizations that it has joined, one for each, and the one of the
+// organization that it joined first at the beginning. Rules that were given to it under
+// another ID do not hold any more.
 //
 // With an error the book is there all the same. It is empty until the server gives the rules
 // again, and counts from now on in a ledger of another name, which the server adds to the
 // one that cannot be read.
-func Open(dir string, joined func() string) (*Book, error) {
+func Open(dir string, joined func() []string) (*Book, error) {
 	b := &Book{path: filepath.Join(dir, "rules.json"), spent: filepath.Join(dir, "spent.json"), joined: joined}
 	var noRules, noLedger error
 	b.held, noRules = readHeld(b.path)
@@ -56,8 +58,8 @@ func Open(dir string, joined func() string) (*Book, error) {
 	return b, errors.Join(noRules, noLedger)
 }
 
-func readHeld(path string) (held, error) {
-	var h held
+func readHeld(path string) ([]held, error) {
+	var h []held
 	text, err := wholefile.Read(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return h, nil
@@ -66,23 +68,24 @@ func readHeld(path string) (held, error) {
 		err = json.Unmarshal(text, &h, jsonopt.Read)
 	}
 	if err != nil {
-		return held{}, fmt.Errorf("read the rules of the organization: %w", err)
+		return nil, fmt.Errorf("read the rules of the organizations: %w", err)
 	}
 	return h, nil
 }
 
-// Given returns the rules as the server has given them, or the zero value.
-func (b *Book) Given() Given {
-	if b == nil {
-		return Given{}
-	}
+// Given returns the rules as a server has given them to this computer, which has an ID there,
+// or the zero value.
+func (b *Book) Given(computer string) Given {
 	b.mu.Lock()
-	held := b.held
-	b.mu.Unlock()
-	if held.Computer == "" || held.Computer != b.joined() {
-		return Given{}
+	defer b.mu.Unlock()
+	if i := at(b.held, computer); i >= 0 {
+		return b.held[i].Given
 	}
-	return held.Given
+	return Given{}
+}
+
+func at(all []held, computer string) int {
+	return slices.IndexFunc(all, func(h held) bool { return h.Computer == computer })
 }
 
 // Take puts what the server has given a computer in the place of what there was, and
@@ -96,43 +99,58 @@ func (b *Book) Take(computer string, given Given) (bool, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	now := held{computer, given}
-	if reflect.DeepEqual(now, b.held) {
-		return false, nil
+	next := append(slices.Clone(b.held), now)
+	if i := at(b.held, computer); i >= 0 {
+		if reflect.DeepEqual(now, b.held[i]) {
+			return false, nil
+		}
+		next = slices.Concat(b.held[:i], []held{now}, b.held[i+1:])
 	}
-	if err := wholefile.WriteJSON(b.path, now, 0o600); err != nil {
-		return false, fmt.Errorf("keep the rules of the organization: %w", err)
+	if err := wholefile.WriteJSON(b.path, next, 0o600); err != nil {
+		return false, fmt.Errorf("keep the rules of an organization: %w", err)
 	}
-	b.held = now
+	b.held = next
 	return true, nil
 }
 
-// Leave forgets the rules, for a computer that has left its server. It reports whether there
-// were any. What was spent stays, for when it joins the same organization again.
+// Leave forgets the rules of the organizations that this computer has left, and reports
+// whether there were any. What was spent stays, for when it joins one of them again.
 func (b *Book) Leave() (bool, error) {
+	joined := b.joined()
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.held.Computer == "" {
+	left := slices.DeleteFunc(slices.Clone(b.held), func(h held) bool { return !slices.Contains(joined, h.Computer) })
+	if len(left) == len(b.held) {
 		return false, nil
 	}
-	if err := os.Remove(b.path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return false, fmt.Errorf("forget the rules of the organization: %w", err)
+	if err := wholefile.WriteJSON(b.path, left, 0o600); err != nil {
+		return false, fmt.Errorf("forget the rules of an organization: %w", err)
 	}
-	b.held = held{}
+	b.held = left
 	return true, nil
 }
 
-// Of returns the rules for work in these folders: all of them when one is a repository that
-// they are about, because a task works in each of its folders. Otherwise it is the zero
-// value.
-func (b *Book) Of(folders ...string) Rules {
-	given := b.Given()
-	if slices.ContainsFunc(folders, func(folder string) bool {
-		return len(given.Rules.Repositories) > 0 && given.Rules.areAbout(b.origins.Of(folder))
-	}) {
-		return given.Rules
+// From returns the rules for work in these folders, with the organization that they are of:
+// all of them when one is a repository that they are about, because a task works in each of
+// its folders. Of two organizations it is the one that was joined first. Without any it is the
+// zero value.
+func (b *Book) From(folders ...string) Given {
+	if b == nil || len(folders) == 0 {
+		return Given{}
 	}
-	return Rules{}
+	for _, computer := range b.joined() {
+		given := b.Given(computer)
+		if len(given.Rules.Repositories) > 0 && slices.ContainsFunc(folders, func(folder string) bool {
+			return given.Rules.areAbout(b.origins.Of(folder))
+		}) {
+			return given
+		}
+	}
+	return Given{}
 }
+
+// Of returns the rules of [Book.From].
+func (b *Book) Of(folders ...string) Rules { return b.From(folders...).Rules }
 
 // Way returns how work for a branch of the repository in folder lands, when a person has
 // chosen a way and made some exceptions. Only the main branch of the remote is the team's.

@@ -79,7 +79,7 @@ func (l *landing) askHost(ctx context.Context, p *part, way shipchoice.Land) err
 func (l *landing) notOnHost(p *part) error {
 	if !l.r.choicesOf(l.home).ShippingFor(p.folder).Land.ByPull() {
 		return forPerson(store.ProblemHost, nil, "In %s work lands by a pull request, and %s is not on GitHub, so there can be none. An owner of %[1]s can leave it out of the rules.",
-			l.r.rules.Given().Organization, p.name())
+			l.r.rules.From(p.folder).Organization, p.name())
 	}
 	return forPerson(store.ProblemHost, nil, "%s is not on GitHub, so there can be no pull request. Choose another way for it in the settings of the workspace.", p.name())
 }

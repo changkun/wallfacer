@@ -604,7 +604,7 @@ func TestRoutines_NoneRunsWhileNothingStartsWithoutAPerson(t *testing.T) {
 	t.Cleanup(h.background.Wait)
 	testrepo.Init(t, folder)
 	testrepo.AtHost(t, folder, "git@github.com:acme/tally.git", false)
-	book, err := rules.Open(t.TempDir(), func() string { return "computer" })
+	book, err := rules.Open(t.TempDir(), func() []string { return []string{"computer"} })
 	if err != nil {
 		t.Fatal(err)
 	}

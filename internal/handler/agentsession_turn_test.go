@@ -276,7 +276,7 @@ func TestAgentTurn_SpecsArePushed(t *testing.T) {
 			}); err != nil {
 				t.Fatal(err)
 			}
-			book, err := rules.Open(t.TempDir(), func() string { return "computer" })
+			book, err := rules.Open(t.TempDir(), func() []string { return []string{"computer"} })
 			if err == nil {
 				_, err = book.Take("computer", rules.Given{Rules: rules.Rules{Repositories: []string{"github.com/acme/*"}, Land: tc.rule}})
 			}
@@ -593,7 +593,7 @@ func TestAgentTurn_CountsForTheMonth(t *testing.T) {
 	testrepo.AtHost(t, ws, "git@github.com:acme/tally.git", false)
 	const reply = `{"type":"result","result":"Yes.","session_id":"s1","total_cost_usd":0.25,"usage":{"input_tokens":3,"output_tokens":4,"cache_read_input_tokens":5}}`
 	f := newTurnFixture(t, []string{ws}, scriptedTurn{stdout: reply}, scriptedTurn{stdout: strings.Replace(reply, "0.25", "0", 1)})
-	book, err := rules.Open(t.TempDir(), func() string { return "computer" })
+	book, err := rules.Open(t.TempDir(), func() []string { return []string{"computer"} })
 	if err == nil {
 		_, err = book.Take("computer", rules.Given{ID: "acme", Rules: rules.Rules{Repositories: []string{"github.com/acme/*"}}})
 	}
@@ -604,7 +604,7 @@ func TestAgentTurn_CountsForTheMonth(t *testing.T) {
 	for range 2 {
 		f.sendAccepted(t, map[string]any{"message": "can it be done?"})
 	}
-	if got := book.Report("").Spent; len(got) != 1 || got[0].USD != 0.25 || got[0].Tokens != 24 || got[0].Unpriced != 12 {
+	if got := book.Report("computer", "").Spent; len(got) != 1 || got[0].USD != 0.25 || got[0].Tokens != 24 || got[0].Unpriced != 12 {
 		t.Errorf("the month has %+v", got)
 	}
 }

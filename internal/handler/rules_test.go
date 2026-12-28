@@ -40,7 +40,7 @@ type aTeam struct {
 // follows has a server follow the rules of an organization about the repository in folder.
 func (a *api) follows(t *testing.T, folder string) *aTeam {
 	t.Helper()
-	book, err := rules.Open(t.TempDir(), func() string { return "computer" })
+	book, err := rules.Open(t.TempDir(), func() []string { return []string{"computer"} })
 	must(t, err)
 	a.h.SetRules(book)
 	return &aTeam{a, book, coordinator.RepoKey(folder)}

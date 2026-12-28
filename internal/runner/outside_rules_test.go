@@ -25,7 +25,7 @@ type aTeam struct {
 
 func joins(t *testing.T) *aTeam {
 	t.Helper()
-	book, err := rules.Open(t.TempDir(), func() string { return "computer" })
+	book, err := rules.Open(t.TempDir(), func() []string { return []string{"computer"} })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +247,7 @@ func TestRules_WhatAMonthCosts(t *testing.T) {
 	own := serverIn(t, shipsFrom(t, push, runner.NewRepo(t)), nil, team.serve)
 	own.follow(taskRules(says("done")))
 	own.run(own.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
-	if got := team.book.Report("").Spent; len(got) != 0 {
+	if got := team.book.Report("computer", "").Spent; len(got) != 0 {
 		t.Errorf("work for nobody else counts: %+v", got)
 	}
 
@@ -255,7 +255,7 @@ func TestRules_WhatAMonthCosts(t *testing.T) {
 	b := serverIn(t, shipsFrom(t, push, repo), nil, team.serve)
 	b.follow(taskRules(says("done")))
 	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
-	if got := team.book.Report("").Spent; len(got) != 1 || got[0].USD != task.Usage.CostUSD || got[0].USD == 0 || got[0].Tokens != int64(task.Usage.AllTokens()) || got[0].Unpriced != 0 {
+	if got := team.book.Report("computer", "").Spent; len(got) != 1 || got[0].USD != task.Usage.CostUSD || got[0].USD == 0 || got[0].Tokens != int64(task.Usage.AllTokens()) || got[0].Unpriced != 0 {
 		t.Errorf("the month has %+v, and the task %+v", got, task.Usage)
 	}
 }

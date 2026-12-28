@@ -108,8 +108,8 @@ func (l ledger) with(org string, changed Spending, now time.Time) ledger {
 // Spend books what an agent has used for work in these folders, when the rules are about it
 // and an owner may know. An agent that does not say what its work costs has a cost of 0.
 func (b *Book) Spend(usd float64, tokens int64, folders ...string) error {
-	given, under := b.Given(), b.Of(folders...)
-	if given.ID == "" || len(under.Repositories) == 0 || under.SpendingHidden || usd == 0 && tokens == 0 {
+	given := b.From(folders...)
+	if given.ID == "" || given.Rules.SpendingHidden || usd == 0 && tokens == 0 {
 		return nil
 	}
 	used := Spending{USD: usd, Tokens: tokens}
@@ -129,10 +129,10 @@ func (b *Book) Spend(usd float64, tokens int64, folders ...string) error {
 	return nil
 }
 
-// Report returns what this computer says when it asks for the rules. What was spent is in it
-// unless that is not to be said.
-func (b *Book) Report(version string) Report {
-	given := b.Given()
+// Report returns what this computer says when it asks a server for the rules, by the ID that
+// it has there. What was spent under them is in it unless that is not to be said.
+func (b *Book) Report(computer, version string) Report {
+	given := b.Given(computer)
 	says := Report{Number: given.Number, Version: version}
 	if given.ID == "" || given.Rules.SpendingHidden {
 		return says

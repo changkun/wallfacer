@@ -53,7 +53,8 @@ func (l *landing) wantReview(task *store.Task) error {
 	if l.onHost || !task.LacksReview(l.r.rulesOf(task), !task.Landing.ByAutomation) {
 		return nil
 	}
-	return forPerson(store.ProblemReview, nil, "In %s agents look at work before it lands. Have it reviewed, and accept it again.", l.r.rules.Given().Organization)
+	return forPerson(store.ProblemReview, nil, "In %s agents look at work before it lands. Have it reviewed, and accept it again.",
+		l.r.rules.From(task.Folders(l.home.folders)...).Organization)
 }
 
 // tellInstead says that an account does the work of a task in the place of the one that was
@@ -65,7 +66,7 @@ func (r *Runner) tellInstead(t taskRecord, task *store.Task, on harness.Pick) {
 		return
 	}
 	t.note(fmt.Sprintf("%s was chosen, but in %s it may not read this code. %s does the work.",
-		from.Label, r.rules.Given().Organization, on.Harness.Provider().Label))
+		from.Label, r.rules.From(task.Folders(r.homeOf(task.ID).folders)...).Organization, on.Harness.Provider().Label))
 }
 
 // LandsBy returns how the work of a task in a folder gets to others: as it was chosen, unless
