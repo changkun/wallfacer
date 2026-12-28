@@ -102,6 +102,7 @@ func TestPinGoEnvReportsAGoCommandItCannotUse(t *testing.T) {
 		{"no go command", "", "testenv: go env: "},
 		{"go env fails", "#!/bin/sh\nexit 1\n", "testenv: go env: "},
 		{"too few values", "#!/bin/sh\necho /cache\n", "printed 1 values for 4 variables"},
+		{"no possible value", "#!/bin/sh\nprintf '\\n\\n\\na\\000b\\n'\n", "testenv: set " + goEnvVars[3]},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

@@ -61,9 +61,13 @@ func TestEdge_CollectionKeepsUnsavedWork(t *testing.T) {
 		t.Fatal(err)
 	}
 	dropped, _ := b.addWorktreeTask(store.TaskStatusCancelled)
+	deleted, _ := b.addWorktreeTask(store.TaskStatusWaiting)
+	if err := b.store.DeleteTask(context.Background(), deleted.ID, "not needed"); err != nil {
+		t.Fatal(err)
+	}
 
 	b.CollectWorktrees()
-	for what, gone := range map[string]*store.Task{"merged": merged, "cancelled": dropped} {
+	for what, gone := range map[string]*store.Task{"merged": merged, "cancelled": dropped, "deleted": deleted} {
 		if exists(filepath.Join(b.WorktreesDir(), gone.ID.String())) || git(t, repo, "branch", "--list", gone.BranchName) != "" {
 			t.Errorf("%s: the worktree or its branch is still there", what)
 		}

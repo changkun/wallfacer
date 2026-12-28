@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/preview"
@@ -196,6 +198,55 @@ func TestFiles_Stay(t *testing.T) {
 			t.Error("the files are gone")
 		}
 	})
+}
+
+// TestFiles_CannotComeOrGo asks for the files of tasks that have none, and puts them away twice.
+func TestFiles_CannotComeOrGo(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b := newBench(t, []string{repo}, nil)
+	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
+	b.putAway(task, wt)
+	b.putAway(task, wt)
+	if said := b.events(task, store.EventTypeSystem); strings.Count(said, "deleted to free space") != 1 {
+		t.Errorf("the timeline says %s, want one deletion", said)
+	}
+	if err := b.PutFilesAway(t.Context(), uuid.New()); !errors.Is(err, store.ErrTaskNotFound) {
+		t.Errorf("for a task that is not there, the answer is %v", err)
+	}
+	lost, at := b.addWorktreeTask(store.TaskStatusWaiting)
+	lose(t, at)
+	if _, err := b.UseFiles(b.task(lost)); err == nil {
+		t.Error("the files of a task whose folder is gone can be used")
+	}
+	if release, err := b.UseFiles(b.addTask(store.TaskStatusBacklog, store.TaskCreateOptions{})); err != nil {
+		t.Errorf("a task that has not begun: %v", err)
+	} else {
+		release()
+	}
+}
+
+// TestFiles_WorkThatIsNowhereElseStays has a finished task whose files are away and whose
+// commit is in no branch of the person: the collection leaves it, and the files come back.
+func TestFiles_WorkThatIsNowhereElseStays(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b := newBench(t, []string{repo}, nil)
+	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
+	halfDone(t, wt)
+	b.putAway(task, wt)
+	if err := b.store.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusDone); err != nil {
+		t.Fatal(err)
+	}
+	b.CollectWorktrees()
+	release, err := b.UseFiles(b.task(task))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	if got := readFile(filepath.Join(wt, "work.txt")); got != "more work" {
+		t.Errorf("the changed file has %q", got)
+	}
 }
 
 // TestFiles_GoWhenNobodyNeedsThem starts with tasks of long ago. The one that was used within
