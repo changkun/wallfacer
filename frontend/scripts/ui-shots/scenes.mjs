@@ -87,6 +87,18 @@ const answers = (address, what) => (page) => page.route(address, async (route) =
 });
 
 // Another device, and the three ways to this computer. The code is not one of the server.
+/** What the working copies of a few tasks take. */
+const storage = answers('**/api/storage', {
+  copies: [
+    ['Export the table as CSV', 'waiting', 3, 1.9e9, true], ['Upgrade the date library', 'in_progress', 0, 8.4e8, true],
+    ['Keep the filter after a reload', 'failed', 5, 6.1e8, true], ['Show the time zone beside each event in the list and in its window', 'waiting', 2, 2.2e8, true],
+    ['Rename the settings of the mail server', 'waiting', 12, 3.1e5, false],
+  ].map(([title, status, days, bytes, here], i) => ({
+    task: `00000000-0000-4000-8000-00000000000${i}`, title, status, workspace: 'demo', name: i === 3 ? 'docs' : 'shop', bytes, here,
+    used_at: new Date(Date.now() - days * 86_400_000 - 60_000).toISOString(),
+  })),
+  others: 4.2e8,
+});
 const devices = (connected) => async (page) => {
   await answers('**/api/devices', { devices: connected, ways: [
     { by: 'name', address: 'http://studio.local:8080', encrypted: false },
@@ -573,6 +585,8 @@ export const SCENES = {
   'settings-recording-service': {
     at: '/settings?tab=recording', before: steps(speaks, answers('**/api/speech', { by: 'service', problem: undefined, service: { address: 'https://speech.example.com', model: 'whisper-large', has_key: true } })),
   },
+  'settings-storage': { at: '/settings?tab=storage', before: storage },
+  'settings-storage-none': { at: '/settings?tab=storage', before: answers('**/api/storage', { copies: [], others: 0 }) },
   'settings-backup': { at: '/settings?tab=backup' },
   'settings-backup-failed': { at: '/settings?tab=backup', before: answers('**/api/backup', BACKUPS), open: press('Change…') },
   'settings-about': { at: '/settings?tab=about' },

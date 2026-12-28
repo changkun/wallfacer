@@ -12,7 +12,7 @@ export type {
   TaskDiff, TaskEvent, TaskOversight, TaskPage, TaskPromptEntry, TaskRecord, TasksArchived, TaskStatus, TasksUnarchived, TaskUsage, TeamPerson, TeamWorkspaceGone,
   TurnUsageRecord, WaitingChatMessage, WaitingComputer,
 } from './types.gen';
-import type { BoardRules as RulesHere, OrganizationsHere as OrganizationsJoined, OtherDevices as DevicesFound, OrganizationRules as RulesOfOrganization, OrganizationSpending as SpentInOrganization, TeamRules as WrittenRules, BoardTask as BoardTaskRecord, BoardTaskDetail as BoardTaskWhole, CalendarSettings as ConnectedCalendars, Day as TheDay, EnvConfig, ReviewTranscript as Transcript, RoutineRuns as RunsOfRoutines, Schedule as ScheduleAnswer, SharedBoardView as BoardView, SharedRemark, SharedTask as SharedTaskRecord, SpeechSettings as ChosenSpeech, TaskStatus, TeamBoardHere as TeamBoardFound, TeamBoardState, TeamWorkspace as TeamWorkspaceRecord, WorkspaceRecord, WorkspaceList as ListOfWorkspaces, WorkspaceState as OpenWorkspace } from './types.gen';
+import type { BoardRules as RulesHere, OrganizationsHere as OrganizationsJoined, OtherDevices as DevicesFound, OrganizationRules as RulesOfOrganization, OrganizationSpending as SpentInOrganization, TeamRules as WrittenRules, BoardTask as BoardTaskRecord, BoardTaskDetail as BoardTaskWhole, CalendarSettings as ConnectedCalendars, Day as TheDay, EnvConfig, ReviewTranscript as Transcript, RoutineRuns as RunsOfRoutines, Schedule as ScheduleAnswer, SharedBoardView as BoardView, SharedRemark, SharedTask as SharedTaskRecord, SpeechSettings as ChosenSpeech, Storage as StorageOnDisk, StoredCopy, TaskStatus, TeamBoardHere as TeamBoardFound, TeamBoardState, TeamWorkspace as TeamWorkspaceRecord, WorkspaceRecord, WorkspaceList as ListOfWorkspaces, WorkspaceState as OpenWorkspace } from './types.gen';
 
 // Full is a type whose lists, at any depth, are never null: the server writes an
 // empty one.
@@ -36,6 +36,8 @@ export type OtherDevices = Full<DevicesFound>;
 export type OrganizationRules = Full<RulesOfOrganization>;
 export type OrganizationSpending = Full<SpentInOrganization>;
 /** The server passes on no status that it does not know. */
+export type { StoredCopy };
+export type Storage = Full<StorageOnDisk>;
 export type SharedTask = Full<SharedTaskRecord> & { status: TaskStatus };
 export type BoardTask = Full<BoardTaskRecord> & { status: TaskStatus };
 export type BoardTaskDetail = Full<BoardTaskWhole> & { status: TaskStatus };

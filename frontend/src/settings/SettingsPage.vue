@@ -19,11 +19,12 @@ import ModelsTab from './ModelsTab.vue';
 import NotificationsTab from './NotificationsTab.vue';
 import OrganizationsTab from './OrganizationsTab.vue';
 import RecordingTab from './RecordingTab.vue';
+import StorageTab from './StorageTab.vue';
 
 const PANELS = {
   execution: ExecutionTab, models: ModelsTab, appearance: AppearanceTab, notifications: NotificationsTab, analytics: AnalyticsTab,
   github: GithubTab, linear: LinearTab, calendars: CalendarsTab, organizations: OrganizationsTab,
-  devices: DevicesTab, recording: RecordingTab, backup: BackupTab, about: AboutTab,
+  devices: DevicesTab, recording: RecordingTab, storage: StorageTab, backup: BackupTab, about: AboutTab,
 };
 type Id = keyof typeof PANELS;
 const entry = (id: Id, label: string) => ({ id, label, to: { path: '/settings', query: { tab: id } } });
@@ -36,7 +37,7 @@ const GROUPS = [
     ],
   },
   { name: 'Connections', entries: [entry('github', 'GitHub'), entry('linear', 'Linear'), entry('calendars', 'Calendars'), entry('organizations', 'Organizations')] },
-  { name: 'This computer', entries: [entry('devices', 'Other devices'), entry('recording', 'Recording'), entry('backup', 'Backup'), entry('about', 'About')] },
+  { name: 'This computer', entries: [entry('devices', 'Other devices'), entry('recording', 'Recording'), entry('storage', 'Storage'), entry('backup', 'Backup'), entry('about', 'About')] },
 ];
 const ENTRIES = GROUPS.flatMap((g) => g.entries);
 /** Names that links from elsewhere may still use. */
@@ -56,8 +57,8 @@ const whose = computed(() => (open.value.id === 'analytics' && workspaces.active
   <PageList label="Settings" choice="Page of the settings" :groups="GROUPS" :open="open.id">
     <PageFrame :title="open.label" :description="whose">
       <!-- Kept alive: what is typed on one page is still there after a look at another.
-           Analytics has nothing typed, and counts again at each look. -->
-      <div class="settings-tab"><KeepAlive exclude="AnalyticsTab"><component :is="PANELS[open.id]" /></KeepAlive></div>
+           Analytics and Storage have nothing typed, and count again at each look. -->
+      <div class="settings-tab"><KeepAlive exclude="AnalyticsTab,StorageTab"><component :is="PANELS[open.id]" /></KeepAlive></div>
     </PageFrame>
   </PageList>
 </template>
