@@ -25,6 +25,8 @@ import (
 var (
 	failBoardOwner = failure.New(http.StatusForbidden, "board_owner_required",
 		"Only the owner of the board can do this.")
+	failProjectLead = failure.New(http.StatusForbidden, "project_lead_required",
+		"Only the lead of the project and the owner of the board can do this.")
 	failBoardFull = failure.New(http.StatusConflict, "board_full",
 		"This is full, so nothing can be added.")
 	failBoardNoRoom = failure.New(http.StatusConflict, "board_files_full",
@@ -54,7 +56,7 @@ var (
 	failOvertaken = failure.New(http.StatusConflict, "changed_since",
 		"Somebody has changed this in the meantime.")
 	failNotShared = failure.New(http.StatusForbidden, "note_not_shared_by_you",
-		"Somebody else has shared this note. They or the owner of the board can stop that.")
+		"Somebody else has shared this note. They, the lead of its project and the owner of the board can stop that.")
 )
 
 // boardReasons are the answers to what the boards refuse.
@@ -63,6 +65,7 @@ var boardReasons = []reason{
 	{boards.ErrText, failTaskText},
 	{boards.ErrMessage, failRemark},
 	{boards.ErrNotOwner, failBoardOwner},
+	{boards.ErrNotLead, failProjectLead},
 	{boards.ErrTooMany, failBoardFull},
 	{boards.ErrNoRoom, failBoardNoRoom},
 	{boards.ErrTaken, failTaskTaken},
@@ -94,14 +97,15 @@ func (s *Server) boardRoutes() map[string]http.HandlerFunc {
 	routes := map[string]http.HandlerFunc{
 		"GET /api/o/{org}/boards/{board}/live": s.member(s.streamSharedBoard),
 
-		"POST /api/edge/boards":                            s.computer(s.shareBoard),
-		"PUT /api/edge/boards/keys":                        s.computer(s.showKeys),
-		"PUT /api/edge/boards/{board}/keys":                s.computer(s.renewKeys),
-		"PUT /api/edge/boards/{board}/tasks/{task}/status": s.computer(s.reportTask),
-		"PUT /api/edge/boards/{board}/projects":            s.computer(s.putProject),
-		"GET /api/edge/boards/{board}/notes":               s.computer(s.listNotes),
-		"GET /api/edge/boards/{board}/notes/{note}":        s.computer(s.showNote),
-		"DELETE /api/edge/boards/{board}/notes/{note}":     s.computer(s.takeNoteBack),
+		"POST /api/edge/boards":                                 s.computer(s.shareBoard),
+		"PUT /api/edge/boards/keys":                             s.computer(s.showKeys),
+		"PUT /api/edge/boards/{board}/keys":                     s.computer(s.renewKeys),
+		"PUT /api/edge/boards/{board}/tasks/{task}/status":      s.computer(s.reportTask),
+		"PUT /api/edge/boards/{board}/projects":                 s.computer(s.putProject),
+		"POST /api/edge/boards/{board}/projects/{project}/lead": s.computer(s.handOnProject),
+		"GET /api/edge/boards/{board}/notes":                    s.computer(s.listNotes),
+		"GET /api/edge/boards/{board}/notes/{note}":             s.computer(s.showNote),
+		"DELETE /api/edge/boards/{board}/notes/{note}":          s.computer(s.takeNoteBack),
 	}
 	maps.Copy(routes, s.forBoth(map[string]ofBoards{
 		"GET /boards":                                s.listBoards,

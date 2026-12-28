@@ -115,15 +115,18 @@ func (b *Boards) PutNote(ctx context.Context, c Caller, board, id string, change
 	return told, err
 }
 
-// TakeNoteBack ends that a note is shared. That is up to whoever has shared it, and to the
-// owner of the board, because the other one can have left.
+// TakeNoteBack ends that a note is shared.
 func (b *Boards) TakeNoteBack(ctx context.Context, c Caller, board, id string) error {
 	return b.onBoard(ctx, c, board, func(t tx, at *seenBoard) error {
 		n, err := sharedNotes.One(ctx, t, "id", noteID(board, id))
 		if err != nil {
 			return err
 		}
-		if n.SharedBy != c.Person && at.Owner != c.Person {
+		lead, err := t.leadOf(ctx, board, n.Project)
+		if err != nil {
+			return err
+		}
+		if !at.may(c, teamboard.ActUnshare, teamboard.Held{teamboard.PartAuthor: n.SharedBy, teamboard.PartLead: lead}) {
 			return ErrNotShared
 		}
 		at.NotesAt = at.Revision

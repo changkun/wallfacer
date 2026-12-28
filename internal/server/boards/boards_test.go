@@ -62,31 +62,37 @@ func newTeam(t *testing.T, store tables.Store) *team {
 	ctx := t.Context()
 	dir := directory.New(store)
 	b := &team{T: t, dir: dir, Boards: boards.New(store, dir), board: uuid.NewString()}
-	arrive := func(name string) string {
-		session, err := dir.SignIn(ctx, "company", signin.Identity{Issuer: "https://company.example.com", Subject: name, Name: name})
-		b.ok(err)
-		p, err := dir.Session(ctx, session)
-		b.ok(err)
-		return p.ID
-	}
-	ada := arrive("ada")
+	ada := b.arrives("ada")
 	o, err := dir.CreateOrganization(ctx, ada, "Acme")
 	b.ok(err)
 	b.slug = o.Slug
 	b.ada = b.computer(ada)
-	for name, at := range map[string]*boards.Caller{"bob": &b.bob, "eve": &b.eve} {
-		_, link, err := dir.Invite(ctx, ada, o.Slug)
-		b.ok(err)
-		_, err = dir.Accept(ctx, arrive(name), link)
-		b.ok(err)
-		members, err := dir.Members(ctx, ada, o.Slug)
-		b.ok(err)
-		*at = b.computer(members[slices.IndexFunc(members, func(m directory.Member) bool { return m.Name == name })].ID)
-	}
+	b.bob, b.eve = b.joins("bob"), b.joins("eve")
 	b.ok(b.Share(ctx, b.ada, teamboard.NewBoard{ID: b.board, Name: " The  app ", Keys: keys}))
 	b.shows(b.bob, "The app", app, secret)
 	b.shows(b.eve, "", app)
 	return b
+}
+
+// arrives signs somebody in, and returns their ID.
+func (b *team) arrives(name string) string {
+	b.Helper()
+	session, err := b.dir.SignIn(b.Context(), "company", signin.Identity{Issuer: "https://company.example.com", Subject: name, Name: name})
+	b.ok(err)
+	p, err := b.dir.Session(b.Context(), session)
+	b.ok(err)
+	return p.ID
+}
+
+// joins makes somebody new a member of the organization, with a computer.
+func (b *team) joins(name string) boards.Caller {
+	b.Helper()
+	_, link, err := b.dir.Invite(b.Context(), b.ada.Person, b.slug)
+	b.ok(err)
+	id := b.arrives(name)
+	_, err = b.dir.Accept(b.Context(), id, link)
+	b.ok(err)
+	return b.computer(id)
 }
 
 func (b *team) ok(err error) {
@@ -415,6 +421,7 @@ func TestTheOwnerOfABoard(t *testing.T) {
 
 		// Bob leaves, and somebody has to look after the board.
 		b.ok(b.dir.RemoveMember(ctx, b.ada.Person, b.slug, b.bob.Person))
+		b.is(b.TakeDown(ctx, b.ada, b.board), boards.ErrNotOwner)
 		b.ok(b.HandOn(ctx, b.ada, b.board, b.ada.Person))
 		if v := b.look(b.ada, 0); v.Board.Owner != b.ada.Person {
 			b.Errorf("the owner is %s", v.Board.Owner)
@@ -443,7 +450,7 @@ func TestLook(t *testing.T) {
 		if len(v.Tasks) != 2 || v.Tasks[0].ID != first || v.Tasks[0].Title != "First" || v.Tasks[1].Title != "Second "+strings.Repeat("x", 72)+"…" {
 			b.Errorf("its tasks are %+v", v.Tasks)
 		}
-		if got := fmt.Sprint(v.People); got != fmt.Sprintf("[{%s ada  true} {%s bob  true}]", b.ada.Person, b.bob.Person) {
+		if got := fmt.Sprint(v.People); got != fmt.Sprintf("[{%s ada  true false} {%s bob  true false}]", b.ada.Person, b.bob.Person) {
 			b.Errorf("its people are %s", got)
 		}
 		b.ok(b.Say(ctx, b.bob, b.board, second, "Who does it?"))
@@ -460,7 +467,7 @@ func TestLook(t *testing.T) {
 
 		// Whoever has left is still named by what they wrote.
 		b.ok(b.dir.RemoveMember(ctx, b.ada.Person, b.slug, b.bob.Person))
-		if got := fmt.Sprint(b.look(b.ada, 0).People); got != fmt.Sprintf("[{%s ada  true} {%s bob  false}]", b.ada.Person, b.bob.Person) {
+		if got := fmt.Sprint(b.look(b.ada, 0).People); got != fmt.Sprintf("[{%s ada  true false} {%s bob  false true}]", b.ada.Person, b.bob.Person) {
 			b.Errorf("without bob, its people are %s", got)
 		}
 	})

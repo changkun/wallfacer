@@ -14,6 +14,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -33,6 +34,7 @@ var (
 	ErrText      = errors.New("the text of a task is missing or too long")
 	ErrMessage   = errors.New("the message is missing or too long")
 	ErrNotOwner  = errors.New("only the owner of the board may do this")
+	ErrNotLead   = errors.New("only the lead of the project may do this")
 	ErrTooMany   = errors.New("there are too many")
 	ErrNoRoom    = errors.New("the files take up all the room of the board")
 	ErrTaken     = errors.New("the task has an owner")
@@ -171,7 +173,7 @@ func (b *Boards) onBoard(ctx context.Context, c Caller, id string, work func(tx,
 		if err := work(t, &at); err != nil {
 			return err
 		}
-		change.People = at.seenBy
+		change.People = at.sees
 		return boards.Put(ctx, t, at.record)
 	})
 	if err == nil {
@@ -183,7 +185,21 @@ func (b *Boards) onBoard(ctx context.Context, c Caller, id string, work func(tx,
 // A seenBoard is one that the caller sees, with everybody who does.
 type seenBoard struct {
 	record
-	seenBy map[string]bool // by the ID of the person
+	sees, known map[string]bool // see readersOf
+}
+
+// may reports whether the caller may do something to what these people hold.
+func (at *seenBoard) may(c Caller, do teamboard.Act, held teamboard.Held) bool {
+	all := teamboard.Held{teamboard.PartHolder: at.Owner}
+	maps.Copy(all, held)
+	return teamboard.May(c.Person, do, all)
+}
+
+// hasGone reports whether somebody holds nothing on the board any more: they have left the
+// organization, or a host has refused a repository to the last of their computers.
+func (at *seenBoard) hasGone(members map[string]directory.Person, person string) bool {
+	_, stays := members[person]
+	return !stays || !at.known[person]
 }
 
 // board returns a board that the caller sees.
@@ -195,23 +211,25 @@ func (t tx) board(ctx context.Context, id string) (seenBoard, error) {
 	if at.Org != t.Org {
 		return seenBoard{}, ErrNotFound
 	}
-	sees, err := t.seenBy(ctx, id)
+	sees, known, err := t.readersOf(ctx, id)
 	if err == nil && !sees[t.Person] {
 		err = ErrNotFound
 	}
-	return seenBoard{at, sees}, err
+	return seenBoard{at, sees, known}, err
 }
 
-// seenBy returns the people who see a board now.
-func (t tx) seenBy(ctx context.Context, id string) (map[string]bool, error) {
+// readersOf returns the people who see a board now, by their IDs, and with them those who see
+// it again as soon as a computer of theirs is on.
+func (t tx) readersOf(ctx context.Context, id string) (sees, known map[string]bool, err error) {
 	all, err := readers.Find(ctx, t, "board", id)
-	sees := map[string]bool{}
+	sees, known = map[string]bool{}, map[string]bool{}
 	for _, r := range all {
+		known[r.Person] = true
 		if r.counts(t.now) {
 			sees[r.Person] = true
 		}
 	}
-	return sees, err
+	return sees, known, err
 }
 
 func (t tx) describe(ctx context.Context, at record) (teamboard.Board, error) {
@@ -267,7 +285,7 @@ func (t tx) list(ctx context.Context) ([]teamboard.Board, error) {
 // Look returns a board with the tasks that have changed after a revision, and with 0
 // all of them.
 func (b *Boards) Look(ctx context.Context, c Caller, id string, after int64) (teamboard.View, error) {
-	v := teamboard.View{You: c.Person}
+	v := teamboard.View{You: c.Person, Rights: teamboard.Rights}
 	var at seenBoard
 	err := b.view(ctx, c, func(t tx) (err error) {
 		if at, err = t.board(ctx, id); err != nil {
@@ -301,12 +319,16 @@ func (b *Boards) Look(ctx context.Context, c Caller, id string, after int64) (te
 	slices.SortFunc(v.Tasks, func(a, b teamboard.Task) int {
 		return cmp.Or(cmp.Compare(a.Position, b.Position), strings.Compare(a.ID, b.ID))
 	})
-	v.People, err = b.name(ctx, c, at.seenBy, append(mentioned(v.Tasks), v.Board.Owner))
+	v.People, err = b.name(ctx, c, at, mentioned(v))
 	return v, err
 }
 
-func mentioned(list []teamboard.Task) (people []string) {
-	for _, k := range list {
+func mentioned(v teamboard.View) []string {
+	people := []string{v.Board.Owner}
+	for _, p := range v.Projects {
+		people = append(people, p.Lead)
+	}
+	for _, k := range v.Tasks {
 		people = append(people, k.Reporter, k.Owner, k.Asked, k.AskedBy, k.ChangedBy, k.LastBy)
 	}
 	return people
@@ -314,7 +336,7 @@ func mentioned(list []teamboard.Task) (people []string) {
 
 // name returns those who see a board and are in the organization, and others that
 // something on it names.
-func (b *Boards) name(ctx context.Context, c Caller, sees map[string]bool, others []string) ([]teamboard.Person, error) {
+func (b *Boards) name(ctx context.Context, c Caller, at seenBoard, others []string) ([]teamboard.Person, error) {
 	members, err := b.people.Within(ctx, c.Org)
 	if err != nil {
 		return nil, err
@@ -330,16 +352,17 @@ func (b *Boards) name(ctx context.Context, c Caller, sees map[string]bool, other
 		return nil, err
 	}
 	list := []teamboard.Person{}
-	add := func(p directory.Person, sees bool) {
-		list = append(list, teamboard.Person{ID: p.ID, Name: p.Name, Picture: p.Picture, Sees: sees})
+	add := func(p directory.Person) {
+		gone := at.hasGone(members, p.ID)
+		list = append(list, teamboard.Person{ID: p.ID, Name: p.Name, Picture: p.Picture, Sees: at.sees[p.ID] && !gone, Gone: gone})
 	}
 	for id, p := range members {
-		if sees[id] || slices.Contains(others, id) {
-			add(p, sees[id])
+		if at.sees[id] || slices.Contains(others, id) {
+			add(p)
 		}
 	}
 	for _, p := range known {
-		add(p, false)
+		add(p)
 	}
 	slices.SortFunc(list, func(a, b teamboard.Person) int {
 		return cmp.Or(strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), strings.Compare(a.ID, b.ID))
@@ -353,17 +376,27 @@ func (b *Boards) Rename(ctx context.Context, c Caller, id, name string) error {
 	if err != nil {
 		return err
 	}
-	return b.asOwner(ctx, c, id, func(_ tx, at *seenBoard) error {
+	return b.onBoard(ctx, c, id, func(_ tx, at *seenBoard) error {
+		if !at.may(c, teamboard.ActBoard, nil) {
+			return ErrNotOwner
+		}
 		at.Name = name
 		return nil
 	})
 }
 
-// HandOn makes somebody else who sees the board its owner. When its owner has left the
-// organization, anybody who sees it can make themselves the owner.
+// HandOn makes somebody else who sees the board its owner. Once its owner has gone, everybody
+// who sees it can make themselves the owner.
 func (b *Boards) HandOn(ctx context.Context, c Caller, id, to string) error {
-	return b.asOwner(ctx, c, id, func(_ tx, at *seenBoard) error {
-		if !at.seenBy[to] {
+	members, err := b.people.Within(ctx, c.Org)
+	if err != nil {
+		return err
+	}
+	return b.onBoard(ctx, c, id, func(_ tx, at *seenBoard) error {
+		switch {
+		case !at.may(c, teamboard.ActBoard, nil) && (to != c.Person || !at.hasGone(members, at.Owner)):
+			return ErrNotOwner
+		case !at.sees[to]:
 			return ErrCannotSee
 		}
 		at.Owner = to
@@ -371,36 +404,17 @@ func (b *Boards) HandOn(ctx context.Context, c Caller, id, to string) error {
 	})
 }
 
-// asOwner changes a board for its owner, or for anybody who sees it when its owner has
-// left the organization.
-func (b *Boards) asOwner(ctx context.Context, c Caller, id string, work func(tx, *seenBoard) error) error {
-	members, err := b.people.Within(ctx, c.Org)
-	if err != nil {
-		return err
-	}
-	return b.onBoard(ctx, c, id, func(t tx, at *seenBoard) error {
-		if _, stays := members[at.Owner]; at.Owner != c.Person && stays {
-			return ErrNotOwner
-		}
-		return work(t, at)
-	})
-}
-
 // TakeDown removes a board with all that is on it. What its members work on stays on
 // their computers.
 func (b *Boards) TakeDown(ctx context.Context, c Caller, id string) error {
-	members, err := b.people.Within(ctx, c.Org)
-	if err != nil {
-		return err
-	}
 	change := Change{Board: id, Org: c.Org}
-	err = b.change(ctx, c, func(t tx) error {
+	err := b.change(ctx, c, func(t tx) error {
 		at, err := t.board(ctx, id)
 		if err != nil {
 			return err
 		}
-		change.People = at.seenBy
-		if _, stays := members[at.Owner]; at.Owner != c.Person && stays {
+		change.People = at.sees
+		if !at.may(c, teamboard.ActBoard, nil) {
 			return ErrNotOwner
 		}
 		return cmp.Or(

@@ -29,19 +29,25 @@ func (b *Boards) Own(ctx context.Context, c Caller, board, id string, change tea
 		var err error
 		switch change.Do {
 		case teamboard.Take:
-			_, stays := members[k.Owner]
-			err = t.take(ctx, k, k.Owner == "" || k.Owner == change.From && (!stays || at.Owner == c.Person))
+			held, err := t.heldOf(ctx, k)
+			if err != nil {
+				return err
+			}
+			may := k.Owner == "" || k.Owner == change.From && (at.hasGone(members, k.Owner) || at.may(c, teamboard.ActTake, held))
+			if err := t.take(ctx, k, may); err != nil {
+				return err
+			}
 		case teamboard.Ask:
 			if k.Owner != "" {
 				return ErrTaken
 			}
-			err = t.ask(ctx, k, change.To)
+			err = t.ask(ctx, at, k, change.To)
 		case teamboard.Decline:
-			err = t.decline(ctx, k)
+			err = t.decline(ctx, at, k)
 		case teamboard.GiveBack:
-			err = t.giveBack(ctx, k, change)
+			err = t.giveBack(ctx, at, k, change)
 		case teamboard.Carry:
-			err = t.carry(k, slices.ContainsFunc(computers, func(e directory.Edge) bool { return e.ID == k.Computer }))
+			err = t.carry(at, k, slices.ContainsFunc(computers, func(e directory.Edge) bool { return e.ID == k.Computer }))
 		default:
 			err = ErrInvalid
 		}
@@ -68,12 +74,8 @@ func (t tx) take(ctx context.Context, k *task, may bool) error {
 }
 
 // ask leaves the task to somebody who sees the board, if they want it.
-func (t tx) ask(ctx context.Context, k *task, who string) error {
-	sees, err := t.seenBy(ctx, k.Board)
-	if err != nil {
-		return err
-	}
-	if !sees[who] {
+func (t tx) ask(ctx context.Context, at *seenBoard, k *task, who string) error {
+	if !at.sees[who] {
 		return ErrCannotSee
 	}
 	if k.Status != teamboard.Backlog {
@@ -84,8 +86,8 @@ func (t tx) ask(ctx context.Context, k *task, who string) error {
 }
 
 // decline is the answer no. Whoever has asked can take the question back in the same way.
-func (t tx) decline(ctx context.Context, k *task) error {
-	if k.Asked == "" || k.Asked != t.Person && k.AskedBy != t.Person {
+func (t tx) decline(ctx context.Context, at *seenBoard, k *task) error {
+	if !at.may(t.Caller, teamboard.ActAnswer, k.held()) {
 		return ErrNotYours
 	}
 	k.Asked, k.AskedBy = "", ""
@@ -94,9 +96,9 @@ func (t tx) decline(ctx context.Context, k *task) error {
 
 // giveBack leaves a task that the caller owns to others, with the work that is at the
 // host. What only their computer has, only this computer can give.
-func (t tx) giveBack(ctx context.Context, k *task, change teamboard.OwnerChange) error {
+func (t tx) giveBack(ctx context.Context, at *seenBoard, k *task, change teamboard.OwnerChange) error {
 	switch {
-	case k.Owner != t.Person:
+	case !at.may(t.Caller, teamboard.ActWork, k.held()):
 		return ErrNotYours
 	case k.Computer != "" && k.Computer != t.Computer:
 		return ErrElsewhere
@@ -118,16 +120,16 @@ func (t tx) giveBack(ctx context.Context, k *task, change teamboard.OwnerChange)
 	if err := t.note(ctx, k, teamboard.GaveBack, "", ""); err != nil || change.To == "" {
 		return err
 	}
-	return t.ask(ctx, k, change.To)
+	return t.ask(ctx, at, k, change.To)
 }
 
 // carry says that the computer of the caller works on a task that they own. The first one
 // has it, until it is given back or this computer leaves the organization.
-func (t tx) carry(k *task, isCarried bool) error {
+func (t tx) carry(at *seenBoard, k *task, isCarried bool) error {
 	switch {
 	case t.Computer == "":
 		return ErrInvalid
-	case k.Owner != t.Person:
+	case !at.may(t.Caller, teamboard.ActWork, k.held()):
 		return ErrNotYours
 	case isCarried && k.Computer != t.Computer:
 		return ErrElsewhere
@@ -142,8 +144,8 @@ func (b *Boards) Report(ctx context.Context, c Caller, board, id string, stands 
 	if !ok {
 		return ErrInvalid
 	}
-	return b.onTask(ctx, c, board, id, func(t tx, _ *seenBoard, k *task) error {
-		if k.Owner != c.Person || k.Computer == "" || k.Computer != c.Computer {
+	return b.onTask(ctx, c, board, id, func(t tx, at *seenBoard, k *task) error {
+		if !at.may(c, teamboard.ActWork, k.held()) || k.Computer == "" || k.Computer != c.Computer {
 			return ErrNotYours
 		}
 		was := k.Status
@@ -161,6 +163,21 @@ func (b *Boards) Report(ctx context.Context, c Caller, board, id string, stands 
 		}
 		return nil
 	})
+}
+
+// held returns who holds a task.
+func (k *task) held() teamboard.Held {
+	return teamboard.Held{
+		teamboard.PartOwner: k.Owner, teamboard.PartReporter: k.Reporter, teamboard.PartAsked: k.Asked, teamboard.PartAsker: k.AskedBy,
+	}
+}
+
+// heldOf returns who holds a task, with the lead of its project.
+func (t tx) heldOf(ctx context.Context, k *task) (teamboard.Held, error) {
+	held := k.held()
+	lead, err := t.leadOf(ctx, k.Board, k.Project)
+	held[teamboard.PartLead] = lead
+	return held, err
 }
 
 func (k *task) isOver() bool { return teamboard.Standing{Status: k.Status}.IsOver() }

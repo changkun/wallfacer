@@ -50,6 +50,8 @@ type View struct {
 	// changed since the revision that was asked for.
 	Whole bool   `json:"whole"`
 	Tasks []Task `json:"tasks"`
+	// Rights is the table of who may do what, see [Rights].
+	Rights RightsTable `json:"rights"`
 }
 
 // A Person is one of a board.
@@ -59,23 +61,37 @@ type Person struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
 	Picture string `json:"picture,omitempty"`
-	// Sees is whether they see the board now. Somebody else can still have a task on it.
+	// Sees is whether they see the board now, for which a computer of theirs has to be on
+	// at least once a day. Somebody else can still have a task on it.
 	Sees bool `json:"sees"`
+	// Gone is set for somebody who has left the organization, or whom the host does not let read
+	// the code any more. They hold nothing on the board, whatever still names them.
+	Gone bool `json:"gone,omitzero"`
 }
 
 // A Project is one goal on a board, as internal/project has it on a computer.
 //
 //ts:export BoardProject
 type Project struct {
-	ID      string        `json:"id"` // empty for the first one
-	Name    string        `json:"name"`
-	Goal    string        `json:"goal"`
+	ID   string `json:"id"` // empty for the first one
+	Name string `json:"name"`
+	Goal string `json:"goal"`
+	// Lead is who leads it, by their ID, which only the server says. It is empty for the first
+	// one, which is led by the owner of the board.
+	Lead    string        `json:"lead"`
 	Specs   []ProjectSpec `json:"specs"`
 	Created time.Time     `json:"created,omitzero"`
 	Closed  time.Time     `json:"closed,omitzero"` // zero while it is open
 	// Version grows with each change. One that is written names the version it was made from,
 	// and 0 when it is new.
 	Version int64 `json:"version"`
+}
+
+// NewLead says who leads a project from now on.
+//
+//ts:export NewProjectLead
+type NewLead struct {
+	Person string `json:"person"`
 }
 
 // A ProjectSpec is a spec of a project, with those below it.

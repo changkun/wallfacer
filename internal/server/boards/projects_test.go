@@ -23,12 +23,12 @@ func TestProjectsOfABoard(t *testing.T) {
 		specs := []teamboard.ProjectSpec{{Repository: app, Path: "specs/search.md"}}
 		search, err := b.PutProject(ctx, b.ada, b.board, teamboard.Project{ID: "p1", Name: " Search ", Goal: "Find it", Specs: specs, Created: at})
 		b.ok(err)
-		want := teamboard.Project{ID: "p1", Name: "Search", Goal: "Find it", Specs: specs, Created: at, Version: 1}
+		want := teamboard.Project{ID: "p1", Name: "Search", Goal: "Find it", Lead: b.ada.Person, Specs: specs, Created: at, Version: 1}
 		if !reflect.DeepEqual(search, want) {
 			b.Errorf("the project is %+v", search)
 		}
 		// The first project has no ID, and it is there once somebody has changed it.
-		first, err := b.PutProject(ctx, b.bob, b.board, teamboard.Project{Name: "The app", Goal: "Sell it"})
+		first, err := b.PutProject(ctx, b.ada, b.board, teamboard.Project{Name: "The app", Goal: "Sell it"})
 		b.ok(err)
 
 		// Everybody looks at all of them, also who asks for what is new.
@@ -37,7 +37,7 @@ func TestProjectsOfABoard(t *testing.T) {
 			b.Errorf("the board has %+v", seen.Projects)
 		}
 		search.Closed = at.Add(time.Hour)
-		search, err = b.PutProject(ctx, b.bob, b.board, search)
+		search, err = b.PutProject(ctx, b.ada, b.board, search)
 		b.ok(err)
 		if v := b.look(b.ada, seen.Revision); v.Revision == seen.Revision || !reflect.DeepEqual(v.Projects, []teamboard.Project{first, search}) || search.Version != 2 || !search.Closed.Equal(at.Add(time.Hour)) {
 			b.Errorf("the board has %+v", v)

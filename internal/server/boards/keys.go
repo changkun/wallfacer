@@ -83,7 +83,7 @@ func (b *Boards) Renew(ctx context.Context, c Caller, id string, keys map[string
 		if err != nil {
 			return err
 		}
-		if at.Owner != c.Person {
+		if !at.may(c, teamboard.ActBoard, nil) {
 			return ErrNotOwner
 		}
 		of, err := repositories.Find(ctx, t, "board", id)
@@ -135,7 +135,7 @@ func (b *Boards) Show(ctx context.Context, c Caller, found teamboard.Found) (lis
 			if after == before {
 				continue
 			}
-			sees, err := t.seenBy(ctx, at.ID)
+			sees, _, err := t.readersOf(ctx, at.ID)
 			if err != nil {
 				return err
 			}

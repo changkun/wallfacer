@@ -63,6 +63,12 @@ func (s *Server) putProject(w http.ResponseWriter, r *http.Request, c boards.Cal
 	}
 }
 
+func (s *Server) handOnProject(w http.ResponseWriter, r *http.Request, c boards.Caller) {
+	if req, ok := failure.Decode[teamboard.NewLead](w, r); ok {
+		done(w, r, s.boards.HandOnProject(r.Context(), c, r.PathValue("board"), r.PathValue("project"), req.Person))
+	}
+}
+
 func (s *Server) listNotes(w http.ResponseWriter, r *http.Request, c boards.Caller) {
 	list, err := s.boards.Notes(r.Context(), c, r.PathValue("board"))
 	give(w, r, http.StatusOK, teamboard.NoteVersions{Notes: list}, err)

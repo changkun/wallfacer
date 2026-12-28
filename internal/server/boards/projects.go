@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -14,6 +15,8 @@ import (
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/teamboard"
+
+	local "latere.ai/x/wallfacer/internal/project"
 )
 
 type project struct {
@@ -22,6 +25,7 @@ type project struct {
 	Project string    `db:"project"` // its ID on the computers
 	Name    string    `db:"name"`
 	Goal    string    `db:"goal"`
+	Lead    string    `db:"lead"`
 	Specs   string    `db:"specs"` // JSON
 	Created time.Time `db:"created"`
 	Closed  time.Time `db:"closed"`
@@ -29,7 +33,7 @@ type project struct {
 }
 
 func (p project) told() (teamboard.Project, error) {
-	told := teamboard.Project{ID: p.Project, Name: p.Name, Goal: p.Goal, Created: p.Created.UTC(), Closed: p.Closed.UTC(), Version: p.Version}
+	told := teamboard.Project{ID: p.Project, Name: p.Name, Goal: p.Goal, Lead: p.Lead, Created: p.Created.UTC(), Closed: p.Closed.UTC(), Version: p.Version}
 	if err := json.Unmarshal([]byte(p.Specs), &told.Specs, jsonopt.Read); err != nil {
 		return told, fmt.Errorf("read the specs of a project: %w", err)
 	}
@@ -55,8 +59,9 @@ func (t tx) projects(ctx context.Context, board string) ([]teamboard.Project, er
 	return list, nil
 }
 
-// PutProject makes a project or changes one. Two can have the same name: they were made at the
-// same time on two computers, and people tell them apart.
+// PutProject makes a project or changes one. Whoever makes one leads it, and everybody can say
+// which specs belong to it. Two can have the same name: they were made at the same time on two
+// computers, and people tell them apart.
 func (b *Boards) PutProject(ctx context.Context, c Caller, board string, p teamboard.Project) (put teamboard.Project, err error) {
 	p, ok := p.Cleaned()
 	if !ok {
@@ -66,28 +71,72 @@ func (b *Boards) PutProject(ctx context.Context, c Caller, board string, p teamb
 	if err != nil {
 		return teamboard.Project{}, err
 	}
-	err = b.onBoard(ctx, c, board, func(t tx, _ *seenBoard) error {
+	err = b.onBoard(ctx, c, board, func(t tx, at *seenBoard) error {
 		all, err := projects.Find(ctx, t, "board", board)
 		if err != nil {
 			return err
 		}
-		var version int64
+		was := project{ID: projectID(board, p.ID), Board: board, Project: p.ID, Created: p.Created}
+		if p.ID == firstProject {
+			was.Name = local.Untouched().Name
+		}
+		isNew := true
 		if i := slices.IndexFunc(all, func(o project) bool { return o.Project == p.ID }); i >= 0 {
-			version = all[i].Version
-		} else if len(all) >= mostProjects {
-			return ErrTooMany
+			was, isNew = all[i], false
 		}
-		if p.Version != version {
+		switch {
+		case p.Version != was.Version:
 			return ErrOvertaken
+		case isNew && len(all) >= mostProjects:
+			return ErrTooMany
+		case isNew && p.ID != firstProject:
+			was.Lead = c.Person
+		case p.Name != was.Name || p.Goal != was.Goal || !p.Closed.Equal(was.Closed):
+			if !at.may(c, teamboard.ActProject, teamboard.Held{teamboard.PartLead: was.Lead}) {
+				return ErrNotLead
+			}
 		}
-		now := project{
-			ID: board + "/" + p.ID, Board: board, Project: p.ID, Name: p.Name, Goal: p.Goal, Specs: string(specs),
-			Created: p.Created, Closed: p.Closed, Version: version + 1,
-		}
-		if put, err = now.told(); err != nil {
+		was.Name, was.Goal, was.Specs, was.Closed = p.Name, p.Goal, string(specs), p.Closed
+		was.Version++
+		if put, err = was.told(); err != nil {
 			return err
 		}
-		return projects.Put(ctx, t, now)
+		return projects.Put(ctx, t, was)
 	})
 	return put, err
+}
+
+// HandOnProject makes somebody else who sees the board the lead of a project.
+func (b *Boards) HandOnProject(ctx context.Context, c Caller, board, id, to string) error {
+	if id == firstProject {
+		return ErrInvalid
+	}
+	return b.onBoard(ctx, c, board, func(t tx, at *seenBoard) error {
+		p, err := projects.One(ctx, t, "id", projectID(board, id))
+		switch {
+		case err != nil:
+			return err
+		case !at.may(c, teamboard.ActProject, teamboard.Held{teamboard.PartLead: p.Lead}):
+			return ErrNotLead
+		case !at.sees[to]:
+			return ErrCannotSee
+		}
+		p.Lead = to
+		p.Version++
+		return projects.Put(ctx, t, p)
+	})
+}
+
+// firstProject is the ID of the one that a board always has, and which only its owner leads.
+const firstProject = local.First
+
+func projectID(board, id string) string { return board + "/" + id }
+
+// leadOf returns the lead of the project of something on a board, or nobody.
+func (t tx) leadOf(ctx context.Context, board, id string) (string, error) {
+	p, err := projects.One(ctx, t, "id", projectID(board, id))
+	if errors.Is(err, ErrNotFound) {
+		err = nil // nobody has changed the first one, or its computer has not told of a new one yet
+	}
+	return p.Lead, err
 }

@@ -241,7 +241,7 @@ func (b *Boards) Write(ctx context.Context, c Caller, board string, n teamboard.
 		case n.Mine:
 			made.Owner, made.Computer = c.Person, c.Computer
 		case n.Ask != "":
-			if err := t.ask(ctx, &made, n.Ask); err != nil {
+			if err := t.ask(ctx, at, &made, n.Ask); err != nil {
 				return err
 			}
 		}
@@ -270,8 +270,8 @@ func (b *Boards) Edit(ctx context.Context, c Caller, board, id string, change te
 		return teamboard.Task{}, ErrText
 	}
 	var changed task
-	err := b.onTask(ctx, c, board, id, func(t tx, _ *seenBoard, k *task) error {
-		if k.Status != teamboard.Backlog && k.Owner != c.Person {
+	err := b.onTask(ctx, c, board, id, func(t tx, at *seenBoard, k *task) error {
+		if k.Status != teamboard.Backlog && !at.may(c, teamboard.ActWork, k.held()) {
 			return ErrAtWork
 		}
 		if k.Version != change.Version {
@@ -371,12 +371,14 @@ func between(line []task, place int) (position int64, free bool) {
 	return before + (next-before)/2, next-before > 1
 }
 
-// Withdraw takes a task off a board that nobody works on. That is up to whoever wrote it, and
-// to the owner of the board.
+// Withdraw takes a task off a board that nobody works on.
 func (b *Boards) Withdraw(ctx context.Context, c Caller, board, id string) error {
 	return b.onTask(ctx, c, board, id, func(t tx, at *seenBoard, k *task) error {
+		held, err := t.heldOf(ctx, k)
 		switch {
-		case k.Reporter != c.Person && at.Owner != c.Person:
+		case err != nil:
+			return err
+		case !at.may(c, teamboard.ActWithdraw, held):
 			return ErrNotYours
 		case k.Owner != "" && k.Owner != c.Person:
 			return ErrTaken

@@ -80,6 +80,9 @@ var otherSteps = map[string]func(b *team, first, note string, file teamboard.Fil
 		_, err := b.PutProject(b.Context(), b.ada, b.board, teamboard.Project{ID: "p2", Name: "New"})
 		return err
 	},
+	"HandOnProject": func(b *team, _, _ string, _ teamboard.File) error {
+		return b.HandOnProject(b.Context(), b.ada, b.board, "p1", b.bob.Person)
+	},
 	"Notes": func(b *team, _, _ string, _ teamboard.File) error {
 		_, err := b.Notes(b.Context(), b.ada, b.board)
 		return err
@@ -103,6 +106,8 @@ func TestWhatBelongsToTasksWhenTheStoreGoesAway(t *testing.T) {
 			goesAway(t, func(b *team) func() error {
 				first, note, file := b.write(b.ada, "First"), b.share(b.ada, "Said"), b.file("a.txt", "a")
 				_, err := b.Edit(b.Context(), b.ada, b.board, first, teamboard.TextChange{Text: teamboard.Text{Text: "First", Files: []teamboard.File{file}}, Version: 1})
+				b.ok(err)
+				_, err = b.PutProject(b.Context(), b.ada, b.board, teamboard.Project{ID: "p1", Name: "Search"})
 				b.ok(err)
 				return func() error { return do(b, first, note, file) }
 			})
