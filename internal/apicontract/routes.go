@@ -1549,6 +1549,14 @@ var Routes = []Route{
 		Description: "Make a backup in the chosen folder. The answer comes before it is done; GetBackup says how it went.",
 		Tags:        []string{"backup"},
 	}, {
+		Method: http.MethodGet, Pattern: "/api/storage", Name: "GetStorage",
+		Description: "What the working copies of the tasks take on the disk, the largest first.",
+		Tags:        []string{"tasks"},
+	}, {
+		Method: http.MethodDelete, Pattern: "/api/storage/{id}", Name: "FreeStorage",
+		Description: "Delete the files of the working copies of a task until something needs them again. What it has changed is kept.",
+		Tags:        []string{"tasks"},
+	}, {
 		Method: http.MethodGet, Pattern: "/api/github", Name: "GitHubConnection",
 		Description: "The connection to GitHub: whether an app is set, the connected account, and the code that waits for the person.",
 		Tags:        []string{"github"},

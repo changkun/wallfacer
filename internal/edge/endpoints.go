@@ -258,6 +258,8 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"Health":            {serve: h.Health},
 		"GetSpanStats":      {board: (*handler.Board).GetSpanStats},
 		"GetRuntimeStatus":  {serve: h.GetRuntimeStatus},
+		"GetStorage":        {serve: h.GetStorage},
+		"FreeStorage":       {serve: h.FreeStorage},
 		"BoardManifest":     {board: (*handler.Board).BoardManifest},
 		"TaskBoardManifest": {board: handler.WithTask((*handler.Board).TaskBoardManifest)},
 

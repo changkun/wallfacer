@@ -6,6 +6,7 @@ package edge
 import (
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -75,6 +76,7 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 	})
 	mine := create(store.TaskCreateOptions{Prompt: "my own plan", CreatedBy: "bob"})
 
+	must(os.MkdirAll(filepath.Join(dir, "worktrees", waiting.String()), 0o755))
 	r := runner.NewRunner(s, runner.RunnerConfig{EnvFile: filepath.Join(dir, ".env"), WorktreesDir: filepath.Join(dir, "worktrees")})
 	h := newHandler(t, workspacetest.One(t, dir, s), workingRunner{r, waiting.String()}, dir)
 	ask := asker(t, h)
@@ -97,6 +99,7 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 		"GetSpanStats":        {holds: "secret_phase"},
 		"GetRuntimeStatus":    {holds: "run:" + waiting.String()[:8]},
 		"BoardManifest":       {holds: waiting.String()},
+		"GetStorage":          {holds: waiting.String()},
 		"ExplorerTaskPrompts": {holds: routine.String()},
 	}
 	// These answer about tasks too and have a test of their own.

@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 288,
+  "route_count": 290,
   "routes": [
     {
       "method": "GET",
@@ -2544,6 +2544,24 @@
       "description": "Make a backup in the chosen folder. The answer comes before it is done; GetBackup says how it went.",
       "tags": [
         "backup"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/storage",
+      "name": "GetStorage",
+      "description": "What the working copies of the tasks take on the disk, the largest first.",
+      "tags": [
+        "tasks"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "pattern": "/api/storage/{id}",
+      "name": "FreeStorage",
+      "description": "Delete the files of the working copies of a task until something needs them again. What it has changed is kept.",
+      "tags": [
+        "tasks"
       ]
     },
     {

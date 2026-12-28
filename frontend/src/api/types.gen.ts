@@ -3603,6 +3603,32 @@ export interface StepRun {
   outcome?: StepOutcome;
 }
 
+/** storage is what the working copies of the tasks take on the disk. */
+export interface Storage {
+  /** the largest first */
+  copies: StoredCopy[] | null;
+  /** Others is what belongs to tasks of workspaces that are not open. */
+  others: number;
+}
+
+/** storedCopy is what the working copies of one task take. */
+export interface StoredCopy {
+  task: string;
+  title: string;
+  status: TaskStatus;
+  /** its id */
+  workspace: string;
+  /** of the workspace */
+  name: string;
+  used_at: string;
+  bytes: number;
+  /**
+   * Here is whether there are files that can be put away. Without them the repository of
+   * the copy is left.
+   */
+  here: boolean;
+}
+
 /** summariesStarted says for which tasks a summary is being written. */
 export interface SummariesStarted {
   queued: number;
