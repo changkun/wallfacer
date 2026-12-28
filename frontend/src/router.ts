@@ -26,7 +26,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/artifacts', component: () => import('./artifacts/ArtifactsView.vue'), meta: needsWorkspace },
   { path: '/agent-graph', component: () => import('./agents/AgentGraphPage.vue'), meta: needsWorkspace },
   { path: '/schedule', component: () => import('./schedule/SchedulePage.vue'), meta: needsWorkspace },
-  { path: '/mission', component: () => import('./mission/MapPage.vue'), meta: needsWorkspace },
+  { path: '/mission', component: () => import('./plan/map/MapPage.vue'), meta: needsWorkspace },
   { path: '/settings', component: () => import('./settings/SettingsPage.vue') },
   { path: '/docs/:slug(.*)?', component: () => import('./docs/LocalDocsPage.vue') },
   // Addresses these pages had before.

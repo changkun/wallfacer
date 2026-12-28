@@ -1,9 +1,9 @@
 // What can be done with a spec from the graph. The server says which of these
 // a spec allows; Plan has what each of them asks and sends.
-import type { GraphNode } from '../api/types';
-import { useSpecActions } from '../plan/useSpecActions';
-import type { Spec } from '../stores/specs';
-import { useTaskStore } from '../stores/tasks';
+import type { GraphNode } from '../../api/types';
+import { useSpecActions } from '../useSpecActions';
+import type { Spec } from '../../stores/specs';
+import { useTaskStore } from '../../stores/tasks';
 
 export type SpecAction = 'validate' | 'dispatch' | 'undispatch' | 'force-complete' | 'unstale' | 'unarchive';
 

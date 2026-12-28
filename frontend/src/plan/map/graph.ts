@@ -1,9 +1,9 @@
 // The specs and tasks of the workspace and how they depend on each other, as
 // the page shows them.
-import type { Graph as Answer, GraphEdge, GraphNode, SpecStatus, Task } from '../api/types';
-import { TASK_STATUS } from '../lib/labels';
-import { SPEC_STATUS } from '../plan/specStatus';
-import { mainActionFor, TASK_ACTIONS } from '../task/actions';
+import type { Graph as Answer, GraphEdge, GraphNode, SpecStatus, Task } from '../../api/types';
+import { TASK_STATUS } from '../../lib/labels';
+import { SPEC_STATUS } from '../specStatus';
+import { mainActionFor, TASK_ACTIONS } from '../../task/actions';
 import { SPEC_ACTIONS } from './specActions';
 
 export interface Graph {

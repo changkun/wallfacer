@@ -1,14 +1,14 @@
 <script setup lang="ts">
 // The text of a spec, over the graph.
 import { computed, nextTick, ref, watch } from 'vue';
-import { renderDocument } from '../lib/markdown';
-import { enhanceMermaid } from '../lib/mermaidRender';
-import { nameOf } from '../plan/specStatus';
-import { specText, withoutTitle } from '../plan/specText';
-import { useSpecFile } from '../plan/useSpecFile';
-import type { Spec } from '../stores/specs';
-import AppDialog from '../ui/AppDialog.vue';
-import LoadState from '../ui/LoadState.vue';
+import { renderDocument } from '../../lib/markdown';
+import { enhanceMermaid } from '../../lib/mermaidRender';
+import { nameOf } from '../specStatus';
+import { specText, withoutTitle } from '../specText';
+import { useSpecFile } from '../useSpecFile';
+import type { Spec } from '../../stores/specs';
+import AppDialog from '../../ui/AppDialog.vue';
+import LoadState from '../../ui/LoadState.vue';
 
 const props = defineProps<{ spec: Spec }>();
 const emit = defineEmits<{ close: []; discuss: []; plan: [] }>();

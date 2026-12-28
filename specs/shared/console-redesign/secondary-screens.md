@@ -6,7 +6,7 @@ depends_on:
 affects:
   - frontend/src/analytics/
   - frontend/src/routines/
-  - frontend/src/mission/
+  - frontend/src/plan/map/
   - frontend/src/whiteboard/
   - frontend/src/artifacts/
   - frontend/src/docs/
@@ -194,7 +194,7 @@ address without a page says so and leads to the first page.
 
 ## Testing Strategy
 
-- `src/mission/MapPage.test.ts` drives the page: names and states, the filter,
+- `src/plan/map/MapPage.test.ts` drives the page: names and states, the filter,
   every action with its questions and refusals, the keyboard. `layout.test.ts`,
   `view.test.ts` and `names.test.ts` cover the drawing without a page.
 - `src/routines/RoutinesPage.test.ts` drives the page as a person does: the list

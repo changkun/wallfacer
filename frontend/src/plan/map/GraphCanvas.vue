@@ -4,8 +4,8 @@
 // is moved by dragging or scrolling, zoomed with two fingers, the wheel or the
 // buttons, and walked through with the arrow keys.
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
-import type { GraphEdge, GraphNode } from '../api/types';
-import AppIcon from '../ui/AppIcon.vue';
+import type { GraphEdge, GraphNode } from '../../api/types';
+import AppIcon from '../../ui/AppIcon.vue';
 import { stateOf, type Graph } from './graph';
 import { layout } from './layout';
 import { BELOW, LINE, namesWithRoom, type WidthOf } from './names';

@@ -7,7 +7,7 @@ affects:
   - frontend/src/shell/nav.ts
   - frontend/src/board/
   - frontend/src/plan/
-  - frontend/src/mission/
+  - frontend/src/plan/map/
   - frontend/src/notes/
   - frontend/src/shipping/
   - frontend/src/files/

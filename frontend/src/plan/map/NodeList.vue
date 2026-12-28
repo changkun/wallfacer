@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A list of nodes beside the graph, which is the other way to reach them.
-import type { GraphNode } from '../api/types';
+import type { GraphNode } from '../../api/types';
 import { stateOf } from './graph';
 
 defineProps<{ title: string; /** What they are, for a tooltip. */ about: string; items: { node: GraphNode; note: string }[]; selected: string | null }>();

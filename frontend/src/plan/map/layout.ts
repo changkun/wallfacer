@@ -2,7 +2,7 @@
 // a later layer than everything it waits for or is a part of. A layer with many
 // nodes is folded into several columns, as many as fit the shape of the area
 // the graph is shown in, and the nodes are spread over that area.
-import type { GraphEdge, GraphNode } from '../api/types';
+import type { GraphEdge, GraphNode } from '../../api/types';
 import type { Point, Size } from './view';
 
 /** The room for a node with its name, at full size. */

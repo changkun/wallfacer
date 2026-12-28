@@ -2,18 +2,18 @@
 // The selected spec or task: its state, what it depends on, and what can be
 // done with it. Mounted for one node at a time.
 import { computed } from 'vue';
-import type { GraphNode, TaskRecord } from '../api/types';
-import { useNow } from '../lib/useNow';
-import { nextRun, timesText, useRoutineActions } from '../routines/schedule';
-import { useRulesStore } from '../rules/rules';
-import type { Spec } from '../stores/specs';
-import { useTaskStore } from '../stores/tasks';
-import { mainActionFor, TASK_ACTIONS, useTaskActions, type TaskAction } from '../task/actions';
-import { loadPull } from '../task/pull';
-import AppIcon from '../ui/AppIcon.vue';
-import AppMenu from '../ui/AppMenu.vue';
-import AppSwitch from '../ui/AppSwitch.vue';
-import { useResource } from '../ui/resource';
+import type { GraphNode, TaskRecord } from '../../api/types';
+import { useNow } from '../../lib/useNow';
+import { nextRun, timesText, useRoutineActions } from '../../routines/schedule';
+import { useRulesStore } from '../../rules/rules';
+import type { Spec } from '../../stores/specs';
+import { useTaskStore } from '../../stores/tasks';
+import { mainActionFor, TASK_ACTIONS, useTaskActions, type TaskAction } from '../../task/actions';
+import { loadPull } from '../../task/pull';
+import AppIcon from '../../ui/AppIcon.vue';
+import AppMenu from '../../ui/AppMenu.vue';
+import AppSwitch from '../../ui/AppSwitch.vue';
+import { useResource } from '../../ui/resource';
 import { around, stateOf, type Graph } from './graph';
 import { SPEC_ACTIONS, specActionsOf, useSpecSteps } from './specActions';
 

@@ -197,4 +197,4 @@ While such a turn runs, the task is locked: it cannot be started or edited. When
 
 ## Where It Is in the Console
 
-`frontend/src/plan` is the page with the list, the open spec and its comments, and `frontend/src/chat` the conversation, which the Plan page also uses. `frontend/src/mission` draws specs and tasks as one graph from `GET …/graph`, which `internal/graph` computes on the server.
+`frontend/src/plan` is the page with the list, the open spec and its comments, and `frontend/src/chat` the conversation, which the Plan page also uses. `frontend/src/plan/map` draws specs and tasks as one graph from `GET …/graph`, which `internal/graph` computes on the server.

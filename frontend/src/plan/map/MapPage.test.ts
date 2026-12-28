@@ -1,12 +1,12 @@
 import { beforeEach, expect, test } from 'vitest';
-import { alerts, control, FakeStream, fill, key, press, Refusal, serve, settle, show, stores } from '../../tests/page';
-import { aTask } from '../../tests/task';
-import type { Graph, GraphNode, Task } from '../api/types';
-import { useChatWindowStore } from '../chat/chatWindow';
-import { useSpecStore } from '../stores/specs';
-import { useTaskStore } from '../stores/tasks';
-import { useDialogStore } from '../ui/dialog';
-import { useToastStore } from '../ui/toast';
+import { alerts, control, FakeStream, fill, key, press, Refusal, serve, settle, show, stores } from '../../../tests/page';
+import { aTask } from '../../../tests/task';
+import type { Graph, GraphNode, Task } from '../../api/types';
+import { useChatWindowStore } from '../../chat/chatWindow';
+import { useSpecStore } from '../../stores/specs';
+import { useTaskStore } from '../../stores/tasks';
+import { useDialogStore } from '../../ui/dialog';
+import { useToastStore } from '../../ui/toast';
 import MapPage from './MapPage.vue';
 
 const spec = (name: string, status: string, over: Partial<GraphNode> = {}): GraphNode =>
