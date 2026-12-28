@@ -66,7 +66,7 @@ same source and uses the tokens, but has styles of its own.
 | [task-detail](console-redesign/task-detail.md) | An open task |
 | [plan](console-redesign/plan.md) | Specs, their tree and their comments |
 | [chat](console-redesign/chat.md) | Conversations with an agent |
-| [agent-graph](console-redesign/agent-graph.md) | Agents and fleets |
+| [agents-and-workflows](agents-and-workflows.md) | Agents and workflows |
 | [secondary-screens](console-redesign/secondary-screens.md) | Analytics, Routines, Map of the plan, Whiteboard, Artifacts, Docs |
 | [settings](console-redesign/settings.md) | Settings |
 | [panels-and-overlays](console-redesign/panels-and-overlays.md) | Dialogs, menus, files, editor and terminal |

@@ -95,7 +95,7 @@ would look ready and not be.
 **What a person can count on is the same with every program**, since they do not know which one it is. A task
 stops for them before it lands, can be tested, ends when it is cancelled, has its limits, its steps, its use and its summary.
 A run on Topos did none of this: its work was merged at once. It now takes turns like every other one. It still gets a task
-only when somebody has named it, or for a fleet whose agents share out the work, because its agents have fewer tools than the
+only when somebody has named it, because its agents have fewer tools than the
 programs: they cannot search the web, and have no MCP servers.
 
 **A session belongs to the program that began it.** So a task that waits stays on its program, also when the settings change

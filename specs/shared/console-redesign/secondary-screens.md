@@ -73,7 +73,7 @@ routines are the tasks of that kind in the task store, so the list follows the
 server's stream and shows a change made on the board or in another window. The
 store's own error is shown when the list could not be loaded.
 
-A row (`RoutineRow.vue`) has the name, the next and the last run and the fleet,
+A row (`RoutineRow.vue`) has the name, the next and the last run and the workflow,
 and at its end the interval, the switch, Run now, Edit and Delete. On a narrow
 screen the controls go under the name. `schedule.ts` holds how an interval and a
 run read and the two requests for them; the board's card uses it too. Deleting
@@ -83,7 +83,7 @@ is an action of `task/actions.ts`, with the trash and Undo.
 field for the name. The form has a mode for routines, which leaves out the
 choice of a start. `routineForm.ts` turns the form into requests: the text and
 the limits go to `PATCH /api/routines/{id}`, the interval to its `/schedule`.
-The API takes the fleet and the tags only when a routine is made, so the dialog
+The API takes the workflow and the tags only when a routine is made, so the dialog
 names them for one that exists. Closing it asks before changes are lost.
 
 ### Map of the plan

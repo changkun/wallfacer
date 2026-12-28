@@ -152,29 +152,29 @@ git show <commit>^:<path>
 **Decision.** Archiving after some months without a change was rejected: age does not show whether a spec is in use. Deleting without a trace was rejected, because later work rests on the reasons. Archived files left their folders because agents took them for current work. What was built and what was dropped has to be written down, because `archived` replaces the status before; this list is the place.
 *From* `…/spec-archival.md`, `…/spec-archival/archive-relocation.md`
 
-## Agents and fleets
+## Agents and workflows
 
-### Steps that repeat, or wait for a result
-**Open.** A fleet with a fixed order only goes forward. It cannot send work back when a test fails, or have one agent write tests and another the code in turns until they pass. This was put off because errors, stopping and conditions make it hard and nobody had a concrete case. It needs lines with a condition and a limit on repetitions. With both, the built-in Implement could be an ordinary fleet that a user copies and changes. Decide it together with [sessions that spawn and fork](shared/sessions-that-spawn-and-fork.md), where the agent chooses at run time and nobody arranges agents in advance.
+### Conditions other than a verdict
+**Open.** A step can judge the work and send it back, see [Agents and Workflows](shared/agents-and-workflows.md). A workflow cannot choose between two ways by another fact, such as which files have changed, and nobody had a concrete case for that. Decide it together with [sessions that spawn and fork](shared/sessions-that-spawn-and-fork.md), where the agent chooses at run time and nobody arranges agents in advance.
 *From* `local/agents-and-flows.md`, `local/agents-and-flows/flow-engine.md`, `shared/agent-abstraction.md`
 
-### Agents, fleets and prompts that belong to a repository
+### Agents, workflows and prompts that belong to a repository
 **Open.** All three are files in the home directory of one person. Files in the repository that come before the personal ones would give a team the same agents, reviewed like code. One question comes first: a prompt from a repository or from a stranger runs with the rights of the user.
 *From* `local/agents-and-flows.md`, `shared/extensible-prompts.md`
 
-### Keep the fleet that a task was started with
-**Open.** A task has only the name of its fleet. A retry or an answer uses the fleet as it is then, and Implement when it was deleted, and one cannot see later with what a result was made. A copy of the fleet and its agents on the task settles both.
+### Keep the workflow that a task was started with
+**Open.** A task has only the name of its workflow. A retry or an answer uses it as it is then, and Implement when it was deleted, and one cannot see later with what a result was made. A copy of the workflow and its agents on the task settles both.
 *From* `local/agents-and-flows/flow-engine.md`
 
 ### Several models answer the same question
-**Open.** A fleet would give one task to several models and compare or combine the answers. It costs several times as much for each task, so it needs a case where the better result is measured.
+**Open.** A workflow would give one task to several models and compare or combine the answers. It costs several times as much for each task, so it needs a case where the better result is measured.
 *From* `local/agents-and-flows.md`
 
-### A line between agents means "can hand work to"
-**Decision.** The first screens drew a fleet as a pipeline of steps, which confused people. A fixed order is one of the ways to work together, and one choice replaces three switches that could contradict each other. Lines cannot be drawn by hand, because the library that runs these fleets has no rule for single pairs, and a drawing must not show what the run does not follow.
+### Lines are not drawn by hand
+**Decision.** One sentence above the drawing says how the agents work together, in place of three switches that could contradict each other. The lines follow from that and from the place of each agent. The engine has no rule for single pairs of agents, and a drawing must not show what the run does not follow.
 *From* `local/unified-agent-graph-ui.md`, `local/agent-graph-e2e-design.md`
 
-### Built-in agents and fleets are copied, never changed
+### Built-in agents and workflows are copied, never changed
 **Decision.** Whoever changed a built-in one would stay on its old text after every update and not know it. A copy behaves exactly like its original until something in it is changed.
 *From* `local/agents-and-flows.md`
 
@@ -242,7 +242,7 @@ git show <commit>^:<path>
 **Open.** Wallfacer uses Topos v0.7.0. The rebuilt library was read at v0.10.1 on 2026-10-02; check each point again.
 
 - It gives sessions that survive a restart, a change of model within a session, tokens and cost of each request, approvals, a tool to fetch web pages, and the same events locally and hosted.
-- It has to happen all at once. The fleets that share out work and the debate of the review (`internal/adversarial`) use the old interface, and a build holds only one version.
+- It has to happen all at once. The agent inside the server (`internal/inprocess`) and the debate of the review (`internal/adversarial`) use the old interface, and a build holds only one version.
 - There is no package for embedding. Wallfacer has to put together the session store, the model connection, the tools and the runner.
 - Its checkpoints commit each turn to private refs in the user's repository. Keep them off until something reads them.
 - It has about one release a day and promises no stability. Only one package may import it, and each new version is a reviewed change.

@@ -1,6 +1,6 @@
 ---
 title: Agents and Workflows
-status: validated
+status: complete
 depends_on:
   - specs/shared/one-purpose-per-page.md
   - specs/shared/models-not-programs.md
@@ -8,7 +8,7 @@ affects:
   - internal/agents/
   - internal/flow/
   - internal/runner/
-  - internal/agentgraph/
+  - internal/inprocess/
   - internal/store/
   - internal/handler/agents.go
   - internal/handler/flows.go
@@ -29,7 +29,8 @@ What the drawing of a workflow shows is what runs.
 
 ## Why
 
-The page Agents is not understood, and for good reasons. This is what the code does today:
+The page Agents was not understood, and for good reasons. This is what the code did in
+December 2026:
 
 | What the page shows | What runs |
 |---|---|
@@ -41,8 +42,8 @@ The page Agents is not understood, and for good reasons. This is what the code d
 | An agent that reads the files | It can change them too |
 | A run can be shown | Only for the second runtime, and only after it has succeeded |
 
-So there are three engines behind one drawing. A person who makes an agent sees a form that is
-saved and nothing else: no way to try it, and no word on where it is used.
+So there were three engines behind one drawing. A person who made an agent saw a form that was
+saved and nothing else: no way to try it, and no word on where it was used.
 
 ## The model
 
@@ -136,8 +137,9 @@ such as tests, where its program lets it. That is no wall, and the guide says so
 ## The page
 
 A list at the left has the workflows, the agents, and the agents for every task. What is
-selected is at the right and in the address (`?workflow=`, `?agent=`). A page takes the place
-of the dialog of an agent, because trying one needs room and a dialog opens no dialog.
+selected is at the right and in the address (`/agents/workflow/<short name>`,
+`/agents/agent/<short name>`, `/agents/new/…`). A page takes the place of the dialog of an agent,
+because trying one needs room and a dialog opens no dialog.
 
 **A workflow** has its name, its drawing, and its runs.
 
@@ -149,7 +151,8 @@ of the dialog of an agent, because trying one needs room and a dialog opens no d
 - **Try it** asks what the agents should work on, makes a task of it and starts it. The drawing
   follows. It is a task like any other: it is on the board, it changes nothing until somebody
   accepts it, and it can be deleted.
-- **Use for new tasks** makes it the one of the workspace. A task that names no workflow gets
+- **Use as the default** makes it the one of the workspace, which the list marks with the word
+  *Default*. A task that names no workflow gets
   it when it is made, so work that is planned does not change with the choice.
 
 **Editing** happens in the drawing. **+** stands before, between and after the agents and
@@ -164,14 +167,15 @@ good at. An agent writes the draft from that, with a name and instructions; the 
 it and saves it. Filling in the form by hand is one press away.
 
 **A task** can have its workflow chosen until it begins, also after it was made. The choice
-lists the workflows and, under them, the agents. A task whose workflow has several agents shows
+lists the workflows and, under them, the agents, and begins with the default. A task whose workflow has several agents shows
 the same drawing as the page, and names the agent in place of "Turn 3" where it lists turns.
 
 ## Order of the work
 
 1. One engine: `Task.Steps`, what an agent gets, conversations, Implement without its name.
 2. Sending back.
-3. Handing on, and the end of fleets in `internal/agentgraph`.
+3. Handing on, and the end of fleets in the runtime inside the server. Its package runs single
+   agents since then and is called `internal/inprocess`.
 4. Files, one agent as a workflow, the workflow of the workspace, the draft of an agent.
 5. The page, the task, the form of a task.
 6. The guide, the internals, the changelog and the pictures.
@@ -187,6 +191,13 @@ the same drawing as the page, and names the agent in place of "Turn 3" where it 
 - **A try is a task.** A hidden run would need its own list, its own way to be deleted, and its
   own rules about files, and would show less.
 - **The drawing is the editor.** A list beside a drawing says everything twice.
+- **The drawing arranges itself.** The place of an agent says when it works, so a person cannot
+  drag it somewhere else. An agent that judges stands last among those that work at the same time,
+  so that its way back crosses no other.
+- **The way of working is a sentence above the drawing** and not a setting under it, because it
+  changes what the drawing means.
+- **The way of a judge back to a stage, not to one agent of it.** All agents from there run again,
+  since each of them may build on what the first one changes.
 
 ## Not in this spec
 

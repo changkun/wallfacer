@@ -5,7 +5,7 @@ depends_on:
   - specs/shared/console-redesign/task-detail.md
   - specs/shared/console-redesign/plan.md
   - specs/shared/console-redesign/settings.md
-  - specs/shared/console-redesign/agent-graph.md
+  - specs/shared/agents-and-workflows.md
   - specs/shared/console-redesign/panels-and-overlays.md
   - specs/shared/console-redesign/secondary-screens.md
 affects:

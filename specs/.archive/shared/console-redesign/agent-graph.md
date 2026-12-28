@@ -1,18 +1,20 @@
 ---
 title: Agents and Fleets
-status: complete
+status: archived
 depends_on:
   - specs/shared/console-redesign/shell.md
 affects:
   - frontend/src/agents/
 effort: medium
 created: 2026-09-05
-updated: 2026-12-25
+updated: 2026-12-28
 author: changkun
 dispatched_task_id: null
 ---
 
 # Agents and Fleets
+
+Replaced by [Agents and Workflows](../../../shared/agents-and-workflows.md).
 
 ## Overview
 

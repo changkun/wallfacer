@@ -1,6 +1,6 @@
 ---
 title: One Purpose for Each Page
-status: drafted
+status: complete
 depends_on:
   - specs/shared/console-redesign.md
 affects:
