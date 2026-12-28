@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -231,14 +232,15 @@ func TestOrganizations_JoiningFails(t *testing.T) {
 	}
 
 	// The code of this one works for a second, or is refused once it is confirmed.
-	var url, code string
+	var url string
+	var refused atomic.Bool
 	url = answers(func(w http.ResponseWriter, path string) {
 		switch {
 		case path == "/api/edge/join":
 			_, _ = fmt.Fprintf(w, `{"code":"AB-12","address":%q,"secret":"s","seconds":1}`, url+"/connect?code=AB-12")
-		case code != "":
+		case refused.Load():
 			w.WriteHeader(http.StatusForbidden)
-			_, _ = fmt.Fprintf(w, `{"error":{"code":%q,"message":"Ada has left."}}`, code)
+			_, _ = w.Write([]byte(`{"error":{"code":"not_a_member","message":"Ada has left."}}`))
 		default:
 			_, _ = w.Write([]byte(`{}`))
 		}
@@ -252,7 +254,7 @@ func TestOrganizations_JoiningFails(t *testing.T) {
 		}
 	}
 	fails("Nobody confirmed the code in time.")
-	code = "not_a_member"
+	refused.Store(true)
 	fails("Ada has left.")
 	wantResponse(t, s.ask(http.MethodDelete, "/api/organizations/joining"), http.StatusOK, `"organizations":[]`)
 	if now := s.organizations().Joining; now != nil {
