@@ -22,14 +22,16 @@ import (
 // waits until the other side reads.
 type still struct {
 	*testing.T
-	reg   *Registry
-	coord *Coordinator
+	reg      *Registry
+	store    CommentStore
+	comments *CommentService
+	coord    *Coordinator
 }
 
 func newStill(t *testing.T) *still {
-	reg := NewRegistry()
-	s := &still{t, reg, NewCoordinator(reg)}
-	s.coord.SetCommentService(NewCommentService(NewMemCommentStore(), reg))
+	s := &still{T: t, reg: NewRegistry(), store: NewMemCommentStore()}
+	s.comments, s.coord = NewCommentService(s.store, s.reg), NewCoordinator(s.reg)
+	s.coord.SetCommentService(s.comments)
 	return s
 }
 
@@ -97,7 +99,7 @@ func TestSender_NobodyWaitsForAComputerThatReadsNothing(t *testing.T) {
 func TestSender_EndsTheConnectionOfOneThatReadsNothing(t *testing.T) {
 	large := make([]string, 90)
 	for i := range large {
-		large[i] = fmt.Sprintf("%02d%s", i, strings.Repeat("a", 100<<10))
+		large[i] = fmt.Sprintf("%02d%s", i, strings.Repeat("<", 19_000)) // six bytes each in a frame
 	}
 	for name, c := range map[string]struct {
 		texts []string

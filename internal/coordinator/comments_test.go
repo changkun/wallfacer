@@ -361,7 +361,7 @@ func TestCommentSync_MoreThanOneFrame(t *testing.T) {
 	alice := Principal{Sub: "u_alice", OrgID: "org_1"}
 	const threads = 12
 	for i := range threads {
-		body := fmt.Sprintf("%02d%s", i, strings.Repeat("a", 100<<10))
+		body := fmt.Sprintf("%02d%s", i, strings.Repeat("<", 19_000)) // six bytes each in a frame
 		if err := svc.Apply(t.Context(), reader(alice), createEvent("specs/x.md", body, "")); err != nil {
 			t.Fatal(err)
 		}

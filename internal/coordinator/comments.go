@@ -5,14 +5,13 @@ package coordinator
 
 import (
 	"context"
-	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"time"
 
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/speccomment"
 )
 
@@ -79,6 +78,9 @@ func (s *CommentService) create(ctx context.Context, from Instance, ev speccomme
 	if !ok || root.Body == "" {
 		return fmt.Errorf("%w: create needs a root comment body", errInvalid)
 	}
+	if err := ev.Thread.CanBegin(); err != nil {
+		return fmt.Errorf("%w: %w", errInvalid, err)
+	}
 	now := s.now()
 	t := speccomment.Thread{
 		ID:          speccomment.NewID(),
@@ -129,16 +131,19 @@ func (s *CommentService) reply(ctx context.Context, from Instance, ev speccommen
 	if err != nil {
 		return err
 	}
-	now := s.now()
-	t.Comments = append(t.Comments, speccomment.Comment{
-		ID:        speccomment.NewID(),
-		ThreadID:  t.ID,
-		ParentID:  ev.Comment.ParentID,
-		AuthorSub: p.Sub,
-		Agent:     ev.Comment.Agent,
-		Body:      ev.Comment.Body,
-		CreatedAt: now,
-	})
+	c, err := t.Admit(speccomment.Comment{ThreadID: t.ID, ParentID: ev.Comment.ParentID, Agent: ev.Comment.Agent, Body: ev.Comment.Body})
+	if err != nil {
+		return fmt.Errorf("%w: %w", errInvalid, err)
+	}
+	c.ID, c.AuthorSub, c.CreatedAt = speccomment.NewID(), p.Sub, s.now()
+	// An earlier version of Wallfacer sends an answer until it finds all of it in the thread,
+	// so it would send one that was cut again and again.
+	if c.Agent && slices.ContainsFunc(t.Comments, func(said speccomment.Comment) bool {
+		return said.Agent && said.AuthorSub == p.Sub && said.ParentID == c.ParentID && said.Keeps(ev.Comment.Body)
+	}) {
+		return nil
+	}
+	t.Comments = append(t.Comments, c)
 	if err := s.store.PutThread(ctx, t); err != nil {
 		return err
 	}
@@ -218,19 +223,45 @@ func tenantKey(p Principal) string {
 // originator (which adopts the coordinator's ids). The check is the boundary:
 // InstancesForRemote spans tenants, and does not look at keys.
 func (s *CommentService) fanout(ctx context.Context, op string, t speccomment.Thread) {
+	t, fits := s.fit(ctx, t)
+	if !fits {
+		return
+	}
 	ev := speccomment.Event{Type: FrameSpecComment, Op: op, Repo: t.WorkspaceID, Thread: &t, People: s.authors(ctx, t)}
 	for _, inst := range s.reg.InstancesForRemote(t.WorkspaceID) {
 		if !accessOf(inst.Principal, inst.Manifest, t.WorkspaceID).to(t) {
 			continue
 		}
 		if err := inst.Conn.Send(ev); err != nil {
-			s.log.DebugContext(ctx, "coordinator: comment fan-out send failed", "instance", inst.ID(), "err", err)
+			s.notSent(ctx, inst, err)
 		}
 	}
 }
 
+// fit returns a thread as it goes into a frame, or false when it does not go into any.
+func (s *CommentService) fit(ctx context.Context, t speccomment.Thread) (speccomment.Thread, bool) {
+	if t.Fits() {
+		return t, true
+	}
+	short, fits := t.Cut()
+	s.log.WarnContext(ctx, "coordinator: a thread of comments from before there was a limit is too large; its texts are cut, or it is not sent at all",
+		"thread", t.ID, "repo", t.WorkspaceID, "sent", fits)
+	return short, fits
+}
+
+// notSent logs a frame that an instance does not get. Why a connection has ended is in the log
+// of the connection.
+func (s *CommentService) notSent(ctx context.Context, inst Instance, err error) {
+	level := slog.LevelDebug
+	if errors.Is(err, errTooLarge) {
+		level = slog.LevelWarn
+	}
+	s.log.Log(ctx, level, "coordinator: a frame is not sent", "instance", inst.ID(), "err", err)
+}
+
 // authors names whoever wrote in the threads. The comments go out also when their names
-// cannot be read.
+// cannot be read. A picture can be in its address, so together they can be too large for a
+// frame, and then go without.
 func (s *CommentService) authors(ctx context.Context, threads ...speccomment.Thread) map[string]speccomment.Person {
 	ids := speccomment.Authors(threads...)
 	if s.People == nil || len(ids) == 0 {
@@ -239,6 +270,13 @@ func (s *CommentService) authors(ctx context.Context, threads ...speccomment.Thr
 	people, err := s.People(ctx, ids)
 	if err != nil {
 		s.log.WarnContext(ctx, "coordinator: the names of authors cannot be read", "err", err)
+	}
+	if speccomment.Size(people) > roomForAuthors {
+		people = maps.Clone(people)
+		for id, p := range people {
+			p.Picture = ""
+			people[id] = p
+		}
 	}
 	return people
 }
@@ -254,29 +292,35 @@ func (s *CommentService) SyncTo(ctx context.Context, inst Instance) {
 			continue
 		}
 		may := accessOf(inst.Principal, inst.Manifest, repo)
-		threads = slices.DeleteFunc(threads, func(t speccomment.Thread) bool { return !may.to(t) })
-		first := fitting(threads)
-		events := []speccomment.Event{{Op: speccomment.OpSync, Threads: threads[:first], People: s.authors(ctx, threads[:first]...)}}
-		for _, t := range threads[first:] { // each is added to what the instance has
+		var sent []speccomment.Thread
+		for _, t := range threads {
+			if !may.to(t) {
+				continue
+			}
+			if t, fits := s.fit(ctx, t); fits {
+				sent = append(sent, t)
+			}
+		}
+		first := together(sent)
+		events := []speccomment.Event{{Op: speccomment.OpSync, Threads: sent[:first], People: s.authors(ctx, sent[:first]...)}}
+		for _, t := range sent[first:] { // each is added to what the instance has
 			events = append(events, speccomment.Event{Op: speccomment.OpCreate, Thread: &t, People: s.authors(ctx, t)})
 		}
 		for _, ev := range events {
 			ev.Type, ev.Repo = FrameSpecComment, repo
 			if err := inst.Conn.Deliver(ev); err != nil {
-				s.log.DebugContext(ctx, "coordinator: comment sync send failed", "instance", inst.ID(), "err", err)
+				s.notSent(ctx, inst, err)
 				break
 			}
 		}
 	}
 }
 
-// fitting returns how many of the threads go into one frame. Half of the largest one leaves
-// room for the names of their authors.
-func fitting(threads []speccomment.Thread) int {
+// together returns how many of the threads go into one frame.
+func together(threads []speccomment.Thread) int {
 	size := 0
 	for i, t := range threads {
-		b, err := json.Marshal(t, jsonopt.Write)
-		if size += len(b); err != nil || size > LargestFrame/2 {
+		if size += speccomment.Size(t) + len(","); size > speccomment.LargestThread {
 			return i
 		}
 	}

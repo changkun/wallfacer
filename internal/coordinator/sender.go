@@ -31,8 +31,9 @@ type Sender interface {
 const mostWaiting = 8 << 20
 
 var (
-	errUnread  = errors.New("the instance does not take what it is sent")
-	errUntaken = fmt.Errorf("the instance has not taken a frame within %s", writeTimeout)
+	errTooLarge = errors.New("the frame is larger than an instance reads")
+	errUnread   = errors.New("the instance does not take what it is sent")
+	errUntaken  = fmt.Errorf("the instance has not taken a frame within %s", writeTimeout)
 )
 
 // wsSender passes frames to a WebSocket connection, which takes one writer at a time.
@@ -78,6 +79,9 @@ func (s *wsSender) put(frame any, written chan<- struct{}) error {
 	data, err := json.Marshal(frame, jsonopt.Write)
 	if err != nil {
 		return err
+	}
+	if len(data) > LargestFrame {
+		return errTooLarge
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

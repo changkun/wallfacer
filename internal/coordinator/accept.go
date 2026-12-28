@@ -33,8 +33,12 @@ const (
 )
 
 // LargestFrame is how much either side reads as one frame. It is more than a workspace with
-// MostSharedTasks needs. A larger one ends the connection.
-const LargestFrame = 1 << 20
+// MostSharedTasks needs, and than a thread of comments with the names of its authors. A larger
+// one ends the connection.
+const (
+	LargestFrame   = 1 << 20
+	roomForAuthors = LargestFrame - speccomment.LargestThread - 1<<10 // for the rest of the frame
+)
 
 // Coordinator is the accept side of the coordination plane: the part of
 // `wallfacer web` that terminates the outbound WebSocket each signed-in, opted-in local instance

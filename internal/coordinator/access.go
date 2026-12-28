@@ -91,7 +91,7 @@ func (s *CommentService) tellOthers(ctx context.Context, inst Instance, a access
 	}
 	for _, other := range others {
 		if err := other.Conn.Send(teamboard.Notice{Type: teamboard.FrameKeys}); err != nil {
-			s.log.DebugContext(ctx, "coordinator: an instance is not told of a new key", "instance", other.ID(), "err", err)
+			s.notSent(ctx, other, err)
 		}
 	}
 }
