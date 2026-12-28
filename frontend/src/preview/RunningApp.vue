@@ -2,6 +2,7 @@
 // An app that was started: how it stands, its page, and what it prints. One slot is for the
 // front of the bar, the other for what can be done with the output.
 import { computed, ref } from 'vue';
+import { shortAddress } from '../lib/format';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
 import AppSegments from '../ui/AppSegments.vue';
@@ -58,7 +59,7 @@ function choose(id: (typeof more)[number]['id']) {
       {{ several && least.phase !== 'running' ? `${least.name}: ${standingOf(least)}` : standingOf(least) }}
     </span>
     <AppSelect v-if="pages.length > 1" small :model-value="page.name" aria-label="Page of the program" :options="names(pages)" @update:model-value="chosenPage = $event" />
-    <a v-if="page" class="running__address" :href="page.address" target="_blank" rel="noopener" title="Open it in a tab">{{ page.address!.replace(/^https?:\/\/|\/$/g, '') }} <AppIcon name="external" :size="12" /></a>
+    <a v-if="page" class="running__address" :href="page.address" target="_blank" rel="noopener" title="Open it in a tab">{{ shortAddress(page.address!) }} <AppIcon name="external" :size="12" /></a>
     <div class="running__tools">
       <template v-if="page?.framed">
         <AppSegments v-model="width" class="running__width" compact label="Width of the page" :options="[{ value: 'full', label: 'Full' }, { value: 'phone', label: 'Phone' }]" />

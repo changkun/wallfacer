@@ -5,7 +5,7 @@ import { computed, markRaw } from 'vue';
 import { api } from '../api/client';
 import type { Full } from '../api/types';
 import type { Production, ProductionError, ProductionSource } from '../api/types.gen';
-import { ago, plural } from '../lib/format';
+import { ago, plural, shortAddress } from '../lib/format';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import type { Fact } from '../shipping/facts';
@@ -31,9 +31,6 @@ export const useProductionStore = defineStore('production', () => {
 });
 
 export const errorPath = (note: ErrorNote) => inWorkspace(`/production/sources/${note.source}/errors/${encodeURIComponent(note.fault.id)}`);
-
-/** An address without what every address begins with. */
-export const shortAddress = (address: string) => address.replace(/^https?:\/\//, '').replace(/\/$/, '');
 
 /** "Sentry, acme", "tally.example", "npm run errors" */
 export function nameOf(source: Source): string {

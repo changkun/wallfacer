@@ -189,3 +189,6 @@ export function nth(n: number): string {
   const ending = { one: 'st', two: 'nd', few: 'rd', other: 'th', zero: 'th', many: 'th' }[new Intl.PluralRules('en', { type: 'ordinal' }).select(n)];
   return `${n}${ending}`;
 }
+
+/** An address without what every address begins with. */
+export const shortAddress = (address: string) => address.replace(/^https?:\/\//, '').replace(/\/$/, '');
