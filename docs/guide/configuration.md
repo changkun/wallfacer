@@ -188,6 +188,10 @@ Saves your tasks, notes, chats and settings in one file, when you press **Back u
 
 The version, the address of this server, the source and the license; and, as of now, how many agents run, the tasks of the workspace by status and the memory of the server. When starting agents keeps failing, it says so.
 
+When there is a newer version, the page names it, with a link to what is new and the command that installs it. The menu at the bottom of the navigation then has a dot and the row **Update to** with the version, which opens this page. Stop Wallfacer, run the command, and start Wallfacer again. On Windows, and when the program has another name than `wallfacer`, there is only the link: download the new version from that page and put it in the place of the old one.
+
+- **Look for new versions**: Wallfacer asks GitHub when it starts and then once a day which version is the newest. It sends nothing about you, your computer or the version that you have. While this is off, it does not ask, and no newer version is shown. It is on unless you switch it off; `WALLFACER_LOOK_FOR_UPDATES`. A development build never asks.
+
 ## System prompt templates
 
 Built-in Go templates tell each agent what to do. There are nine. Settings → Execution → System prompts lists them by what they do:
@@ -508,6 +512,7 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 | `WALLFACER_HOST_CLAUDE_BINARY` | found on `PATH` | Where the program `claude` is; likewise with `_CODEX_`, `_CURSOR_`, `_OPENCODE_` and `_PI_` |
 | `WALLFACER_TERMINAL_ENABLED` | `true` | Integrated host terminal panel; set `false` to disable |
 | `WALLFACER_KEEP_AWAKE` | `true` | Keeps the computer awake while Wallfacer runs; set `false` to let it sleep |
+| `WALLFACER_LOOK_FOR_UPDATES` | `true` | Asks GitHub once a day whether there is a newer version; set `false` to never ask |
 | `WALLFACER_NOTIFY_WAITING` | `false` | Tells you when work needs you; [Settings › Notifications](#notifications) sets this and the next three |
 | `WALLFACER_NOTIFY_FAILING` | `false` | Tells you when a branch begins to fail |
 | `WALLFACER_NOTIFY_PRODUCTION` | `false` | Tells you of new errors in production, and when an address is down |

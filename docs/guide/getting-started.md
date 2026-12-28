@@ -25,6 +25,8 @@ curl -fsSL https://raw.githubusercontent.com/changkun/wallfacer/main/install.sh 
 
 The script puts the newest release into `/usr/local/bin`, or into `~/.local/bin` when it may not write there. `WALLFACER_INSTALL_DIR` names another folder and `WALLFACER_VERSION` another release. You can also download the program from the [releases page](https://github.com/changkun/wallfacer/releases). It is a single file, with the console and this guide inside: rename it to `wallfacer` (on Windows `wallfacer.exe`), move it to a folder on your `PATH`, and on Linux and macOS make it executable with `chmod +x`.
 
+To update, stop Wallfacer, run the same command again, and start it. Your tasks and settings stay. When there is a newer version, [Settings › About](configuration.md#about) says so and shows the command for the folder in which your Wallfacer is.
+
 ## Start
 
 ```bash

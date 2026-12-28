@@ -694,6 +694,13 @@ Before you update:
   off under **Keep it awake** in **Settings › Execution**, or with
   `WALLFACER_KEEP_AWAKE=false` in `~/.wallfacer/.env`. On Linux it needs GNOME or systemd.
 
+- **Wallfacer says when there is a newer version.** **Settings › About** names it, with a link
+  to what is new and the command that installs it, and the menu at the bottom of the
+  navigation has a dot. For this, Wallfacer asks GitHub once a day which version is the
+  newest, and sends nothing about you or your computer. Switch it off under **Look for new
+  versions** on the same page, or with `WALLFACER_LOOK_FOR_UPDATES=false` in
+  `~/.wallfacer/.env`.
+
 - `WALLFACER_ARCHIVED_TASKS_PER_PAGE` is gone, and with it `archived_tasks_per_page` of
   `/api/env`. It had no effect. `WALLFACER_REFINE_SESSIONS_LIMIT` is gone as well.
 
