@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/migrate"
+	"latere.ai/x/wallfacer/internal/newer"
 )
 
 // warnWithoutAccount warns when no agent can work yet. The console says how to change that.
@@ -49,7 +50,8 @@ func RunServer(configDir string, args []string, vueDist, docsFS fs.FS) {
 	at := place()
 	warnWithoutAccount(at.EnvFile)
 
-	startedIn, _ := os.Getwd() // without it no folder is proposed on the first page
+	startedIn, _ := os.Getwd()    // without it no folder is proposed on the first page
+	program, _ := os.Executable() // without it the console names no command that updates it
 	sc, err := edge.Start(at.Config, edge.ServerConfig{
 		LogFormat: *logFormat,
 		Addr:      *addr,
@@ -57,6 +59,7 @@ func RunServer(configDir string, args []string, vueDist, docsFS fs.FS) {
 		EnvFile:   at.EnvFile,
 		Version:   Version,
 		Awake:     awake.NewKeeper(awake.System),
+		Newer:     newer.NewLooker(newer.Releases, Version, program),
 		StartedIn: startedIn,
 	}, vueDist, docsFS)
 	if errors.Is(err, migrate.ErrInUse) {

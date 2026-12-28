@@ -6,6 +6,8 @@ package handler
 import (
 	"errors"
 	"net/http"
+
+	"latere.ai/x/wallfacer/internal/newer"
 )
 
 // Host is the part of wallfacer that runs the core. The core asks it for what
@@ -22,6 +24,10 @@ type Host interface {
 	Awake() bool
 	// KeepAwake begins to do so, or stops to.
 	KeepAwake(on bool) error
+	// Newer is the release that is newer than this program, or nil when none is known.
+	Newer() *newer.Release
+	// LookForUpdates begins to look for one, or stops to.
+	LookForUpdates(on bool)
 }
 
 // SignIn is how a person signs in to a server. The zero value is a server
@@ -51,3 +57,5 @@ func (noHost) KeepAwake(on bool) error {
 	}
 	return nil
 }
+func (noHost) Newer() *newer.Release { return nil }
+func (noHost) LookForUpdates(bool)   {}

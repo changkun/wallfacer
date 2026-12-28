@@ -1068,6 +1068,8 @@ export interface EnvConfig {
   oversight_interval: number;
   /** whether the computer is kept awake now */
   keep_awake: boolean;
+  /** whether wallfacer looks for a newer release of itself */
+  look_for_updates: boolean;
   /** tells the person when a task waits for them */
   notify_waiting: boolean;
   /** and when a branch fails */
@@ -1714,6 +1716,16 @@ export interface NewPullReview {
   verdict: ReviewVerdict;
   text: string;
   comments: LineComment[] | null;
+}
+
+/** A Release is one that is newer than the program that runs. */
+export interface NewerRelease {
+  /** such as 0.9.0 */
+  version: string;
+  /** where it says what is new */
+  page: string;
+  /** Command updates the program that runs. It is absent where the installer cannot do that. */
+  command?: string;
 }
 
 /** A Note is what its folder has, apart from the transcript. */
@@ -2810,6 +2822,8 @@ export type SenderKind = 'person' | 'task' | 'wallfacer';
 /** configResponse is what the console needs to know about the server. */
 export interface ServerSettings {
   version: string;
+  /** absent when there is none, or the person does not want to know */
+  newer?: NewerRelease;
   prompts_dir: string;
   models: AccountModels[] | null;
   /** of an agent for which nobody has chosen one, or its account */

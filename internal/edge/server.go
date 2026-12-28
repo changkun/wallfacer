@@ -14,6 +14,7 @@ import (
 	"latere.ai/x/wallfacer/internal/awake"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/newer"
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
 	"latere.ai/x/wallfacer/internal/runner"
 )
@@ -26,6 +27,7 @@ type ServerConfig struct {
 	EnvFile   string
 	Version   string        // of this program, empty in a development build
 	Awake     *awake.Keeper // keeps the computer awake; nil for one that nothing keeps awake
+	Newer     *newer.Looker // looks for a newer release; nil for a server that asks nobody
 	StartedIn string        // the folder that the person was in, empty when it is not known
 }
 
@@ -48,6 +50,7 @@ type ServerComponents struct {
 	TelemetryShutdown func(context.Context) error
 
 	awake  *awake.Keeper
+	looker *newer.Looker
 	folder *folderlock.Lock // of the configuration
 	loops  *sync.WaitGroup  // what works by itself until Ctx ends
 }
@@ -95,6 +98,7 @@ func (sc *ServerComponents) Shutdown() {
 	if err := sc.awake.Keep(false); err != nil {
 		logger.Main.Warn("the computer is still kept awake", "error", err)
 	}
+	sc.looker.Look(false)
 
 	logger.Main.Info("shutting down http server")
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)

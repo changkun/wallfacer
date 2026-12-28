@@ -10,14 +10,16 @@ import (
 
 	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/envconfig"
+	"latere.ai/x/wallfacer/internal/newer"
 )
 
 // configResponse is what the console needs to know about the server.
 //
 //ts:export ServerSettings
 type configResponse struct {
-	Version    string `json:"version"`
-	PromptsDir string `json:"prompts_dir"`
+	Version    string         `json:"version"`
+	Newer      *newer.Release `json:"newer,omitzero"` // absent when there is none, or the person does not want to know
+	PromptsDir string         `json:"prompts_dir"`
 
 	Models []accountModels `json:"models"`
 	Model  string          `json:"model"` // of an agent for which nobody has chosen one, or its account
@@ -38,6 +40,7 @@ func (h *Handler) serverSettings() configResponse {
 	signIn := h.host.SignIn()
 	resp := configResponse{
 		Version:                h.version,
+		Newer:                  h.host.Newer(),
 		PromptsDir:             h.runner.Prompts().PromptsDir(),
 		ReviewSupported:        wadversarial.Supported.Load(),
 		TerminalEnabled:        true,

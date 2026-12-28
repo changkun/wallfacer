@@ -13,6 +13,7 @@ import (
 	"latere.ai/x/wallfacer/internal/awake"
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/newer"
 	"latere.ai/x/wallfacer/internal/notice"
 )
 
@@ -40,6 +41,8 @@ type Edge struct {
 	devices deviceRoutes
 	// awake is of the computer. Start names it when there is one to keep awake.
 	awake *awake.Keeper
+	// looker looks for a newer release. Start names it for a program that may ask for one.
+	looker *newer.Looker
 	// startedIn is the repository in which the person started the server, or empty.
 	startedIn string
 }
@@ -47,7 +50,7 @@ type Edge struct {
 // New puts the edge around the core. It has no sign-in and no organization, and nothing
 // follows what the person planned; Start adds these.
 func New(core *handler.Handler, book *calendar.Book) *Edge {
-	e := &Edge{core: core, organizations: new(organizations), awake: new(awake.Keeper), agenda: agenda{core: core, book: book, crier: notice.NewCrier(notice.System)}}
+	e := &Edge{core: core, organizations: new(organizations), awake: new(awake.Keeper), looker: new(newer.Looker), agenda: agenda{core: core, book: book, crier: notice.NewCrier(notice.System)}}
 	core.SetHost(e)
 	return e
 }
@@ -93,3 +96,9 @@ func (e *Edge) Awake() bool { return e.awake.Awake() }
 
 // KeepAwake begins to do so, or stops to.
 func (e *Edge) KeepAwake(on bool) error { return e.awake.Keep(on) }
+
+// Newer is the release that is newer than this program, or nil when none is known.
+func (e *Edge) Newer() *newer.Release { return e.looker.Newer() }
+
+// LookForUpdates begins to look for one, or stops to.
+func (e *Edge) LookForUpdates(on bool) { e.looker.Look(on) }

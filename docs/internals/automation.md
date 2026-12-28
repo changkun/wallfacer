@@ -138,6 +138,18 @@ Cancelling a routine cancels its unfinished tasks. Cancelling its last unfinishe
 
 `GET /api/env` says whether the computer is kept awake now, and not what the setting wants. So the switch is off where nothing can keep it awake.
 
+## Looking for a Newer Release
+
+`internal/newer` asks at the start and then once a day which release is the newest. A `Looker` works between `Look(true)` and `Look(false)`, which also ends a question that is on its way and forgets what was found. What it found is only in memory, so nothing of it is left after an update.
+
+- **It asks as `install.sh` does**: for the address of the newest release, which leads to the page of its tag. The API of GitHub refuses after 60 requests an hour from one network.
+- **It sends nothing but the name of the program.** Its HTTP client is one of its own, because the usual one puts the headers of a trace into each request.
+- **A program without a version never asks.** So a development build does not, and neither does a server in a test.
+- **An answer that fails is logged once** and asked for again a day later. A release that is already known stays known.
+- **The command for the update names the folder of the program**, unless `install.sh` takes that one by itself. There is none on Windows, and none for a program that is not called `wallfacer`, because the script would put a second one beside it.
+
+`GET /api/config` has the release as `newer`. The console reads its configuration when it opens, when the server is back, after a change of the settings, and once an hour.
+
 ## Oversight
 
 Oversight is the summary of what an agent did, divided into phases. It lets a person check a result without reading the whole output. `GenerateOversight` in `internal/runner/oversight.go` shortens the output of the turns and gives it to an agent.

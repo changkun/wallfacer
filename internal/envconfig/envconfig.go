@@ -56,6 +56,8 @@ type Config struct {
 	TerminalEnabled bool // WALLFACER_TERMINAL_ENABLED ("true"/"false"), defaults to true when unset
 	// KeepAwake keeps the computer from going to sleep by itself while the server runs.
 	KeepAwake bool // WALLFACER_KEEP_AWAKE, true when unset
+	// LookForUpdates asks once a day whether there is a newer release.
+	LookForUpdates bool // WALLFACER_LOOK_FOR_UPDATES, true when unset
 
 	// What the person is told while they do not look: that a task waits for them, and
 	// that a branch fails.
@@ -106,6 +108,7 @@ var knownKeys = []string{
 	"WALLFACER_HOST_PI_BINARY",
 	"WALLFACER_TERMINAL_ENABLED",
 	"WALLFACER_KEEP_AWAKE",
+	"WALLFACER_LOOK_FOR_UPDATES",
 	"WALLFACER_NOTIFY_WAITING",
 	"WALLFACER_NOTIFY_FAILING",
 	"WALLFACER_NOTIFY_PRODUCTION",
@@ -136,6 +139,7 @@ func Parse(path string) (Config, error) {
 		SecretStore:            "file",
 		TerminalEnabled:        true,
 		KeepAwake:              true,
+		LookForUpdates:         true,
 		AgentSessionWindowDays: 30,
 		MaxAgents:              constants.DefaultMaxAgents,
 	}
@@ -225,6 +229,8 @@ func Parse(path string) (Config, error) {
 			cfg.TerminalEnabled = v != "false"
 		case "WALLFACER_KEEP_AWAKE":
 			cfg.KeepAwake = v != "false"
+		case "WALLFACER_LOOK_FOR_UPDATES":
+			cfg.LookForUpdates = v != "false"
 		case "WALLFACER_NOTIFY_WAITING":
 			cfg.NotifyWaiting = ParseBoolFlag(v)
 		case "WALLFACER_NOTIFY_FAILING":
@@ -316,6 +322,7 @@ type Updates struct {
 	OversightInterval *string
 	TerminalEnabled   *string
 	KeepAwake         *string
+	LookForUpdates    *string
 	NotifyWaiting     *string
 	NotifyFailing     *string
 	NotifyProduction  *string
@@ -351,6 +358,7 @@ func Update(path string, u Updates) error {
 		"WALLFACER_OVERSIGHT_INTERVAL": u.OversightInterval,
 		"WALLFACER_TERMINAL_ENABLED":   u.TerminalEnabled,
 		"WALLFACER_KEEP_AWAKE":         u.KeepAwake,
+		"WALLFACER_LOOK_FOR_UPDATES":   u.LookForUpdates,
 		"WALLFACER_NOTIFY_WAITING":     u.NotifyWaiting,
 		"WALLFACER_NOTIFY_FAILING":     u.NotifyFailing,
 		"WALLFACER_NOTIFY_PRODUCTION":  u.NotifyProduction,

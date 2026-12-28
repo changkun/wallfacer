@@ -132,6 +132,7 @@ type envConfigResponse struct {
 	ReviewCostCap        int               `json:"review_cost_cap"`
 	OversightInterval    int               `json:"oversight_interval"`
 	KeepAwake            bool              `json:"keep_awake"`        // whether the computer is kept awake now
+	LookForUpdates       bool              `json:"look_for_updates"`  // whether wallfacer looks for a newer release of itself
 	NotifyWaiting        bool              `json:"notify_waiting"`    // tells the person when a task waits for them
 	NotifyFailing        bool              `json:"notify_failing"`    // and when a branch fails
 	NotifyProduction     bool              `json:"notify_production"` // and when something is wrong in production
@@ -191,6 +192,7 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 		ReviewCostCap:        reviewCap,
 		OversightInterval:    cfg.OversightInterval,
 		KeepAwake:            h.host.Awake(),
+		LookForUpdates:       cfg.LookForUpdates,
 		NotifyWaiting:        cfg.NotifyWaiting,
 		NotifyFailing:        cfg.NotifyFailing,
 		NotifyProduction:     cfg.NotifyProduction,
@@ -229,6 +231,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		OversightInterval    *float64           `json:"oversight_interval"`
 		TerminalEnabled      *bool              `json:"terminal_enabled"`
 		KeepAwake            *bool              `json:"keep_awake"`
+		LookForUpdates       *bool              `json:"look_for_updates"`
 		NotifyWaiting        *bool              `json:"notify_waiting"`
 		NotifyFailing        *bool              `json:"notify_failing"`
 		NotifyProduction     *bool              `json:"notify_production"`
@@ -251,6 +254,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		SmallModel:       trimmed(req.SmallModel),
 		TerminalEnabled:  envBool(req.TerminalEnabled),
 		KeepAwake:        envBool(req.KeepAwake),
+		LookForUpdates:   envBool(req.LookForUpdates),
 		NotifyWaiting:    envBool(req.NotifyWaiting),
 		NotifyFailing:    envBool(req.NotifyFailing),
 		NotifyProduction: envBool(req.NotifyProduction),
@@ -310,6 +314,9 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 	if err := envconfig.Update(h.envFile, updates); err != nil {
 		fail(w, r, failSettingsNotSaved, err)
 		return
+	}
+	if req.LookForUpdates != nil {
+		h.host.LookForUpdates(*req.LookForUpdates)
 	}
 
 	// Invalidate the cached parallel-limit values so the next call to

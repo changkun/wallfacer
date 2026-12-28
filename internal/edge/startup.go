@@ -127,6 +127,9 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	if cfg.Awake != nil {
 		e.awake = cfg.Awake
 	}
+	if cfg.Newer != nil {
+		e.looker = cfg.Newer
+	}
 	e.startedIn = repositoryAt(cfg.StartedIn)
 	e.account = signIn.routes()
 	e.calendars = connected
@@ -173,6 +176,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 			logger.Main.Info("the computer may go to sleep while agents work", "reason", err)
 		}
 	}
+	e.looker.Look(settings.LookForUpdates)
 	return &ServerComponents{
 		Srv: &http.Server{
 			Handler:     withMiddleware(mux, reg, settings, signIn, e.devices, normalizeBrowserVisibleHostPort(cfg.Addr, ln.Addr())),
@@ -187,6 +191,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 		URL:               browserURL(cfg.Addr, port),
 		TelemetryShutdown: telemetryShutdown,
 		awake:             e.awake,
+		looker:            e.looker,
 		folder:            folder,
 		loops:             loops,
 	}, nil
