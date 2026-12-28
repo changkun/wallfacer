@@ -5,6 +5,7 @@ package handler_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -475,8 +476,83 @@ func TestAutomation_SyncsWorkThatFellBehind(t *testing.T) {
 			t.Errorf("a task %s was synced", name)
 		}
 	}
-	if got := a.task(t, unreachable); got.LastFetchErrorAt == nil || !strings.Contains(got.LastFetchError, "git fetch origin") {
+	if got := a.task(t, unreachable); got.LastFetchErrorAt == nil || !strings.Contains(got.LastFetchError, "git fetch: ") {
 		t.Errorf("fetch error = %q at %v, want it on the task", got.LastFetchError, got.LastFetchErrorAt)
+	}
+}
+
+// answersWith has the remote of a repository run a script in place of git, with the
+// questions to it as lines in the file that is returned.
+func answersWith(t *testing.T, repo, script string) (asked func() int) {
+	t.Helper()
+	dir := filepath.ToSlash(t.TempDir())
+	must(t, os.WriteFile(dir+"/answer.sh", []byte("echo asked >> '"+dir+"/asked'\n"+script+"\n"), 0o600))
+	git(t, repo, "config", "remote.origin.uploadpack", "sh '"+dir+"/answer.sh'")
+	return func() int {
+		lines, err := os.ReadFile(dir + "/asked")
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			t.Error(err)
+		}
+		return strings.Count(string(lines), "\n")
+	}
+}
+
+// One answer of a remote is for all tasks of its repository, also when it is an error.
+func TestAutomation_AsksARemoteOnceForAllTasks(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		script string
+		fails  bool
+	}{
+		"it answers":         {script: `exec git-upload-pack "$@"`},
+		"it does not answer": {script: "exit 1", fails: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newAPI(t)
+			repo, _ := newClone(t)
+			asked := answersWith(t, repo, tc.script)
+			var tasks []uuid.UUID
+			for _, branch := range []string{"task/a", "task/b", "task/c"} {
+				tasks = append(tasks, a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, addWorktree(t, repo, branch)))
+			}
+			a.switchOn(t, "autosync")
+			if n := asked(); n != 1 {
+				t.Errorf("the remote was asked %d times, want once", n)
+			}
+			for _, id := range tasks {
+				if got := a.task(t, id).LastFetchErrorAt; (got != nil) != tc.fails {
+					t.Errorf("a task has a failed fetch at %v, want that it failed = %v", got, tc.fails)
+				}
+			}
+		})
+	}
+}
+
+// A server that stops does not wait for a remote that takes its time, and asks no other one.
+func TestAutomation_StopsWhileARemoteDoesNotAnswer(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	var asked []func() int
+	var tasks []uuid.UUID
+	for range 2 {
+		repo, _ := newClone(t)
+		asked = append(asked, answersWith(t, repo, "exec sleep 60"))
+		tasks = append(tasks, a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, addWorktree(t, repo, "task/a")))
+	}
+	wantReply(t, a.do(http.MethodPut, "/automation", `{"autosync":true}`), http.StatusOK, "")
+	total := func() int { return asked[0]() + asked[1]() }
+	waittest.For(t, waitLimit, func() bool { return total() == 1 })
+
+	a.h.Close()
+	a.settle(t)
+	if n := total(); n != 1 {
+		t.Errorf("%d remotes were asked, want none after the stop", n)
+	}
+	for _, id := range tasks {
+		if got := a.task(t, id); got.LastFetchError != "" {
+			t.Errorf("a task has the error %q of a fetch that was stopped", got.LastFetchError)
+		}
 	}
 }
 

@@ -6,11 +6,11 @@ package handler
 import (
 	"context"
 
-	"latere.ai/x/pkg/gitutil"
 	"latere.ai/x/pkg/watcher"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -31,10 +31,14 @@ func (b *Board) checkAndSyncWaitingTasks(ctx context.Context) {
 		return
 	}
 	s := b.store
+	fetched := map[string]error{}
 	var behind []store.Task
 	for _, t := range s.ListTasksByStatus(ctx, store.TaskStatusWaiting) {
-		if b.canSync(ctx, s, &t) {
+		if b.canSync(ctx, s, &t, fetched) {
 			behind = append(behind, t)
+		}
+		if ctx.Err() != nil {
+			return
 		}
 	}
 	for i := range behind {
@@ -48,8 +52,8 @@ func (b *Board) checkAndSyncWaitingTasks(ctx context.Context) {
 // canSync fetches the base branches of a task, and reports whether they moved on
 // and no unfinished git operation of the agent is in the way. Work in a pull
 // request stays as it is: a push for this reason alone can take approvals back.
-func (b *Board) canSync(ctx context.Context, s *store.Store, t *store.Task) bool {
-	if t.HasLeft() || t.IsOnHost() || t.IsCutOff() || len(t.WorktreePaths) == 0 || !b.fetchBases(ctx, s, t) {
+func (b *Board) canSync(ctx context.Context, s *store.Store, t *store.Task, fetched map[string]error) bool {
+	if t.HasLeft() || t.IsOnHost() || t.IsCutOff() || len(t.WorktreePaths) == 0 || !b.fetchBases(ctx, s, t, fetched) {
 		return false
 	}
 	behind, err := b.commitsBehind(ctx, t)
@@ -67,11 +71,23 @@ func (b *Board) canSync(ctx context.Context, s *store.Store, t *store.Task) bool
 }
 
 // fetchBases fetches the repositories of a task and reports whether all of them
-// answered. The task remembers when one did not, see mergesCleanly.
-func (h *Handler) fetchBases(ctx context.Context, s *store.Store, t *store.Task) bool {
+// answered. The task remembers when one did not, see mergesCleanly. What a remote
+// has answered is in fetched, so that the other tasks of the repository do not ask it
+// again.
+func (h *Handler) fetchBases(ctx context.Context, s *store.Store, t *store.Task, fetched map[string]error) bool {
 	for repo, worktree := range worktreesWithRemote(t) {
-		if err := gitutil.FetchOrigin(repo); err != nil {
-			logger.Handler.Warn("a repository could not be fetched", "task", t.ID, "repo", repo, "error", err)
+		err, asked := fetched[repo]
+		if !asked {
+			err = gitremote.Fetch(ctx, repo)
+			if ctx.Err() != nil {
+				return false // it was stopped, which says nothing about the remote
+			}
+			fetched[repo] = err
+			if err != nil {
+				logger.Handler.Warn("a repository could not be fetched", "repo", repo, "error", err)
+			}
+		}
+		if err != nil {
 			if err := s.RecordFetchFailure(ctx, t.ID, err.Error()); err != nil {
 				logger.Handler.Warn("remember that a repository could not be fetched", "task", t.ID, "error", err)
 			}

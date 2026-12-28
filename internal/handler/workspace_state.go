@@ -144,13 +144,13 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusOK, b.automationSwitches())
 }
 
-// startPasses runs each pass of the automation once in the background. It has a
-// context of its own and not the request's: it outlives the request, and what it
-// records is the automation's doing and carries no caller.
+// startPasses runs each pass of the automation once in the background, until the
+// board closes. It does not have the context of the request: it outlives the request, and
+// what it records is the automation's doing and carries no caller.
 //
 //nolint:contextcheck // the passes outlive the request that asked for them
 func (b *Board) startPasses(passes ...func(context.Context)) {
 	for _, pass := range passes {
-		b.goBackground("automation-pass", func() { pass(context.Background()) })
+		b.goBackground("automation-pass", func() { pass(b.open) })
 	}
 }
