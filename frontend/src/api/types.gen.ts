@@ -112,8 +112,18 @@ export interface AgentDefinition {
   harness?: string;
   prompt_template_name?: string;
   builtin: boolean;
+  /** works for every task at its own time, and in no workflow */
+  every_task?: boolean;
   /** only populated by GetAgent */
   prompt_tmpl?: string;
+}
+
+/** agentDraft is an agent that nobody has saved yet. */
+export interface AgentDraft {
+  title: string;
+  description: string;
+  prompt_tmpl: string;
+  capabilities: string[] | null;
 }
 
 /**
@@ -2730,7 +2740,7 @@ export interface RulesChange {
  * sandbox-per-activity configuration. Test, OversightTest, Review and Note are
  * usage-attribution-only values that appear in UsageBreakdown and turn logs.
  */
-export type SandboxActivity = 'agent-session' | 'commit_message' | 'implementation' | 'note' | 'oversight' | 'oversight-test' | 'pull-review' | 'refinement' | 'review' | 'test' | 'testing' | 'title';
+export type SandboxActivity = 'agent-draft' | 'agent-session' | 'commit_message' | 'implementation' | 'note' | 'oversight' | 'oversight-test' | 'pull-review' | 'refinement' | 'review' | 'test' | 'testing' | 'title';
 
 /**
  * savedResponse answers a request that stored something and has nothing else to

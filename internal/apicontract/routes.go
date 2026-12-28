@@ -255,6 +255,11 @@ var Routes = []Route{
 		Tags:        []string{"agents"},
 	},
 	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/agents/draft", Name: "DraftAgent",
+		Description: "Have an agent describe a new one from what it is to be good at. Nothing is stored.",
+		Tags:        []string{"agents"},
+	},
+	{
 		Method: http.MethodPut, Pattern: "/api/agents/{slug}", Name: "UpdateAgent",
 		Description: "Update a user-authored agent; 409 for built-in slugs.",
 		Tags:        []string{"agents"},

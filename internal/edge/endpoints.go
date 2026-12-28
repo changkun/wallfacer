@@ -179,6 +179,7 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"PlayNoteSound":     {board: (*handler.Board).PlayNoteSound},
 		"DeleteNoteSound":   {board: (*handler.Board).DeleteNoteSound},
 		"WriteUpNote":       {board: (*handler.Board).WriteUpNote},
+		"DraftAgent":        {board: (*handler.Board).DraftAgent},
 		"AcceptProposal":    {board: (*handler.Board).AcceptProposal, needsFolder: true},
 		"DismissProposal":   {board: (*handler.Board).DismissProposal},
 

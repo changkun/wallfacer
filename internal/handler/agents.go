@@ -55,6 +55,7 @@ type AgentResponse struct {
 	Harness            string   `json:"harness,omitempty"`
 	PromptTemplateName string   `json:"prompt_template_name,omitempty"`
 	Builtin            bool     `json:"builtin"`
+	EveryTask          bool     `json:"every_task,omitzero"`   // works for every task at its own time, and in no workflow
 	PromptTmpl         string   `json:"prompt_tmpl,omitempty"` // only populated by GetAgent
 }
 
@@ -69,6 +70,7 @@ func describeAgent(role agents.Role) AgentResponse {
 		Harness:            role.Harness,
 		PromptTemplateName: role.PromptTemplateName,
 		Builtin:            agents.IsBuiltin(role.Slug),
+		EveryTask:          agents.IsHelper(role.Slug),
 	}
 }
 

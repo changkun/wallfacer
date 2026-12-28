@@ -149,6 +149,8 @@ const (
 	// SandboxActivityPullReview is a usage-attribution-only activity for the review of a pull
 	// request that no task has made.
 	SandboxActivityPullReview SandboxActivity = "pull-review"
+	// SandboxActivityAgentDraft is a usage-attribution-only activity for the draft of an agent.
+	SandboxActivityAgentDraft SandboxActivity = "agent-draft"
 )
 
 // SandboxActivities lists activities that support per-activity sandbox routing.

@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 278,
+  "route_count": 279,
   "routes": [
     {
       "method": "GET",
@@ -350,6 +350,15 @@
       "pattern": "/api/agents",
       "name": "CreateAgent",
       "description": "Create a user-authored agent (rejects slugs that shadow a built-in).",
+      "tags": [
+        "agents"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/agents/draft",
+      "name": "DraftAgent",
+      "description": "Have an agent describe a new one from what it is to be good at. Nothing is stored.",
       "tags": [
         "agents"
       ]

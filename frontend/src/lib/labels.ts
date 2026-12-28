@@ -78,6 +78,7 @@ export const ACTIVITY: Record<SandboxActivity, string> = {
   'agent-session': 'Chat',
   note: 'Notes',
   'pull-review': 'Reviews of pull requests',
+  'agent-draft': 'Drafts of agents',
 };
 
 /** Why an agent without tools gave no answer, to follow a sentence that says what is missing. */

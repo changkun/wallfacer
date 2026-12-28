@@ -1,0 +1,21 @@
+Write the definition of an agent. It will work on software tasks in a repository, alone or beside others: one of them may change the files, another judges what was done. This is what the person wants it to be good at:
+
+{{.Purpose}}
+
+You have no tools and need none. Answer with one JSON object and nothing else, without a code fence:
+
+{
+  "name": "Security reviewer",
+  "description": "Finds ways to misuse a change before it lands.",
+  "instructions": "Read the change…",
+  "files": "read"
+}
+
+- Write in the language of the person.
+- name: one to three words that say what the agent is. It is none of these, which are taken: {{range $i, $name := .Taken}}{{if $i}}, {{end}}"{{$name}}"{{end}}.
+- description: one sentence for a list, on what the agent does. The other agents read it to know what to ask this one for.
+- instructions: what the agent is told before every task, addressed to it as "you". Say what it looks at and in which order, what counts and what does not, and what its answer has: for whom, in which form, how long. Do not repeat the task, which it gets as well. Write what a good colleague would need to hear and nothing that goes without saying. At most 200 words.
+- files: "change" when it has to write or change files, "read" when it reads them and runs commands, "none" when the task and the answers of others are enough for it.
+{{if .Wrong}}
+Your last answer could not be used: {{.Wrong}}. Answer again, in the form above.
+{{end}}

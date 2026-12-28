@@ -376,6 +376,13 @@ type BriefData struct {
 	Open   []string // the tasks at work, and those that wait for the person
 }
 
+// AgentData holds template variables for the draft of an agent.
+type AgentData struct {
+	Purpose string
+	Taken   []string // the names of the agents that there are
+	Wrong   string   // as in NoteData
+}
+
 // TestData holds template variables for the test verification prompt.
 type TestData struct {
 	OriginalPrompt string
@@ -420,6 +427,9 @@ func (m *Manager) PullCheck(d PullData) string { return m.render("pull_check.tmp
 
 // Brief renders the prompt that has a brief about an event written.
 func (m *Manager) Brief(d BriefData) string { return m.render("brief.tmpl", d) }
+
+// Agent renders the prompt that has a new agent described.
+func (m *Manager) Agent(d AgentData) string { return m.render("agent.tmpl", d) }
 
 // ConflictResolution renders the rebase conflict resolution prompt.
 func (m *Manager) ConflictResolution(d ConflictData) string { return m.render("conflict.tmpl", d) }
