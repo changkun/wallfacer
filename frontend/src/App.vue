@@ -1,15 +1,7 @@
 <script setup lang="ts">
-import { RouterView } from 'vue-router';
-import AppLayout from './shell/AppLayout.vue';
-import FirstRunPage from './shell/FirstRunPage.vue';
-import { useWorkspaceGate } from './shell/useWorkspaceGate';
-
-const workspaceMissing = useWorkspaceGate();
+import ConsoleFrame from './shell/ConsoleFrame.vue';
 </script>
 
 <template>
-  <AppLayout>
-    <FirstRunPage v-if="workspaceMissing" />
-    <RouterView v-else />
-  </AppLayout>
+  <ConsoleFrame />
 </template>
