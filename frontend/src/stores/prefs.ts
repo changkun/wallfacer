@@ -20,17 +20,16 @@ export type PaletteName = 'graphite' | 'paper' | 'amber' | 'rose' | 'copper';
 export interface PaletteInfo {
   name: PaletteName;
   label: string;
-  // Representative swatches for picker UIs: [light accent, light canvas,
-  // dark accent, dark canvas].
+  // The accent and the page in light, then in dark, as the stylesheet has them.
   swatches: [string, string, string, string];
 }
 
 export const PALETTES: PaletteInfo[] = [
-  { name: 'graphite', label: 'Graphite', swatches: ['#17171a', '#fcfcfc', '#ededed', '#181818'] },
-  { name: 'paper', label: 'Paper', swatches: ['#3f5f9e', '#f4f1ea', '#93aee0', '#15140f'] },
-  { name: 'amber', label: 'Amber', swatches: ['#d97706', '#fafaf7', '#f59e0b', '#12100d'] },
-  { name: 'rose', label: 'Rose', swatches: ['#c22a56', '#fafaf8', '#e5487f', '#110e0f'] },
-  { name: 'copper', label: 'Copper', swatches: ['#9a5b2e', '#faf8f4', '#c88a4e', '#121009'] },
+  { name: 'graphite', label: 'Graphite', swatches: ['#17171a', '#f8f8f8', '#ededed', '#1c1c1c'] },
+  { name: 'paper', label: 'Paper', swatches: ['#3f5f9e', '#f4f1ea', '#93aee0', '#1a1813'] },
+  { name: 'amber', label: 'Amber', swatches: ['#cb6e05', '#f8f7f3', '#f59e0b', '#1c1814'] },
+  { name: 'rose', label: 'Rose', swatches: ['#c22a56', '#f8f7f6', '#e5487f', '#1c1719'] },
+  { name: 'copper', label: 'Copper', swatches: ['#9a5b2e', '#faf8f4', '#c88a4e', '#1c1810'] },
 ];
 
 // The script in index.html reads both before the first paint.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { PALETTES } from '../src/stores/prefs';
 
 // Regression guard for the console design system
 // (specs/shared/console-redesign.md). Five contracts:
@@ -10,7 +11,8 @@ import { join, resolve } from 'node:path';
 //      Tint pairs, shadows, terminal and glass tokens derive in tokens.css.
 //   3. Every palette keeps meta text readable (ink-3 on bg >= 4.5:1) and body
 //      text off glare (bg vs ink >= 12:1) in both themes, and the words on a
-//      frosted bar readable over what may lie beneath it.
+//      frosted bar readable over what may lie beneath it. The rail, the page
+//      and a card are told apart by their ground alone.
 //   4. Colors, sizes, weights and movement come from the tokens and are defined
 //      once.
 //   5. No token and no class is left that nothing uses.
@@ -50,6 +52,12 @@ function luminance(hex: string): number {
 function contrast(a: string, b: string): number {
   const [l1, l2] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (l1 + 0.05) / (l2 + 0.05);
+}
+
+/** How light a color looks, from 0 for black to 100 for white (the L* of CIELAB). */
+function lightness(hex: string): number {
+  const y = luminance(hex);
+  return y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y;
 }
 
 // ---- token block parsing ----------------------------------------------------
@@ -140,12 +148,35 @@ describe('palettes set only what the system derives from', () => {
 });
 
 // ---- 3. contrast ------------------------------------------------------------
+const palettes: Array<[string, Record<string, string>]> = [
+  ['default light', defaultLight.tokens],
+  ['default dark', { ...defaultLight.tokens, ...defaultDark.tokens }],
+  ...paletteBlocks.map((b) => [b.selector, resolved(b)] as [string, Record<string, string>]),
+];
+
+// In both themes what is nearer to the person is lighter: the rail, a side list, the page, a
+// card. A step of less than this is seen only by who looks for it.
+describe('the rail, the page and a card are told apart at a glance', () => {
+  it.each(palettes)('%s', (name, t) => {
+    const [rail, list, page, card] = ['--bg-deep', '--bg-sunk', '--bg', '--bg-card'].map((token) => lightness(t[token]));
+    expect(page - rail, 'from the rail to the page').toBeGreaterThanOrEqual(4.5);
+    expect(card - page, 'from the page to a card').toBeGreaterThanOrEqual(name.includes('dark') ? 5 : 2);
+    expect(list).toBeGreaterThan(rail);
+    expect(list).toBeLessThan(page);
+  });
+});
+
+it('the choice of the colors shows the ones of each palette', () => {
+  const of = (name: string, dark: boolean) => palettes.find(([selector]) => (name === 'graphite'
+    ? selector === (dark ? 'default dark' : 'default light')
+    : selector.includes(`"${name}"`) && selector.includes('dark') === dark))![1];
+  for (const { name, swatches } of PALETTES) {
+    const [light, dark] = [of(name, false), of(name, true)];
+    expect(swatches, name).toEqual([light['--accent'], light['--bg'], dark['--accent'], dark['--bg']]);
+  }
+});
+
 describe('text can be read on every surface of every palette', () => {
-  const palettes: Array<[string, Record<string, string>]> = [
-    ['default light', defaultLight.tokens],
-    ['default dark', { ...defaultLight.tokens, ...defaultDark.tokens }],
-    ...paletteBlocks.map((b) => [b.selector, resolved(b)] as [string, Record<string, string>]),
-  ];
   const SURFACES = ['--bg', '--bg-card', '--bg-sunk', '--bg-elevated', '--bg-deep'];
 
   /** The share in a color-mix() that derives a token: 0.7 for "70%". */

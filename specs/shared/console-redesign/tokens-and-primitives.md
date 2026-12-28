@@ -28,9 +28,12 @@ writes no color, radius or size of type of its own; it takes them from here.
 sets surfaces, ink, rules, the accent and the five states, and nothing else. All else
 is derived, so a palette cannot leave the system.
 
-The greys have no tint that a person would name. Light is close to white, with the
-rail a step darker. Dark is a dark grey rather than black, and the page is its
-darkest part: the rail around it and each surface on it are a step lighter.
+The greys have no tint. In both themes what is nearer to the person is lighter: the rail,
+a side list, the page, a card. Light ends in white and has a rail that is clearly grey.
+Dark has a page of dark grey rather than black, on a rail that is close to black. Every
+palette keeps these steps, so that the grounds alone tell the parts apart, without a line:
+at least 4.5 of lightness (L* of CIELAB, 0 to 100) from the rail to the page, and from
+the page to a card 2 in light and 5 in dark. The design-system test holds them.
 
 **Controls have no color of their own.** A button, a switch, a checkbox, a chosen
 tab and a tick are ink and grey, and in Graphite the accent is ink too. That leaves
@@ -41,15 +44,15 @@ browser still has stored gives Graphite, which took the place of both.
 
 | Token | Light | Dark | For |
 |---|---|---|---|
-| `--bg-deep` | `#f3f3f4` | `#212121` | the window, with the rail on it |
-| `--bg` | `#fcfcfc` | `#181818` | the page |
-| `--bg-sunk` | `#f6f6f7` | `#1d1d1d` | side lists, wells, code |
-| `--bg-elevated` | `#f9f9fa` | `#1f1f1f` | the head of a table |
-| `--bg-card` | `#ffffff` | `#252525` | cards, fields, menus, dialogs |
+| `--bg-deep` | `#e9e9e9` | `#0f0f0f` | the window, with the rail on it |
+| `--bg` | `#f8f8f8` | `#1c1c1c` | the page |
+| `--bg-sunk` | `#f1f1f1` | `#161616` | side lists, wells, code |
+| `--bg-elevated` | `#f5f5f5` | `#222222` | the head of a table |
+| `--bg-card` | `#ffffff` | `#292929` | cards, fields, menus, dialogs |
 | `--bg-hover`, `--bg-active` | 4 %, 6.5 % ink | 5 %, 8 % white | the row under the pointer, and the one that is open |
 | `--ink` | `#17171a` | `#ededed` | text |
 | `--ink-2` | `#4b4b52` | `#bababa` | text of second rank |
-| `--ink-3` | `#62626a` | `#a3a3a3` | labels and notes |
+| `--ink-3` | `#5c5c64` | `#a3a3a3` | labels and notes |
 | `--ink-4` | `#9a9aa2` | `#6c6c6c` | marks and placeholders, never text to be read |
 | `--rule`, `--rule-2` | 8 %, 14 % ink | 7.5 %, 13 % white | hairlines; the edge of a control |
 | `--accent` | `#17171a` | `#ededed` | links, the focus, what is new |

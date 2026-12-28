@@ -369,6 +369,14 @@ committed: the commit log already holds that.
 
 ### A plainer console
 
+- **The sidebar, the page and the cards are told apart at a glance**, in light and in dark. The
+  light theme was close to white all over, and in dark the sidebar had almost the grey of a
+  card. All five sets of colors have the wider steps.
+
+- The theme and the colors that you choose in one tab hold in the other tabs of the browser at
+  once. Before, a tab that was open kept its theme until you loaded it again, also after you
+  had gone back to **System**.
+
 - **Every screen says less.** Sentences that repeated a title or explained the design are gone,
   and buttons say what they do in a few words. Facts that few need are folded away: in an open
   task under **More**, and what is done rarely is in the menu **⋯**.

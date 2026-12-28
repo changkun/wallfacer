@@ -49,16 +49,16 @@
 
 [data-palette="paper"][data-theme="dark"] {
   --bg-deep: #0c0b08;
-  --bg: #15140f;
-  --bg-sunk: #100f0c;
-  --bg-elevated: #1c1a15;
-  --bg-card: #1e1c17;
+  --bg: #1a1813;
+  --bg-sunk: #12110d;
+  --bg-elevated: #211e18;
+  --bg-card: #27241d;
   --bg-hover: rgba(244, 241, 234, 0.04);
   --bg-active: rgba(244, 241, 234, 0.08);
 
   --ink: #ece6d6;
   --ink-2: #b9b2a0;
-  --ink-3: #9a9484;
+  --ink-3: #a39d8d;
   --ink-4: #5a5449;
 
   --rule: #2a2720;
@@ -83,29 +83,29 @@
    surfaces and the accent family. */
 
 :root[data-palette="amber"] {
-  --bg-deep: #efece4;
-  --bg: #fafaf7;
+  --bg-deep: #edeae1;
+  --bg: #f8f7f3;
   --bg-sunk: #f2f0ea;
-  --bg-elevated: #fdfdfb;
+  --bg-elevated: #fcfcfa;
   --bg-card: #ffffff;
   --rule: rgba(30, 26, 18, 0.09);
   --rule-2: rgba(30, 26, 18, 0.15);
 
-  --ink-3: #62605c;
+  --ink-3: #5d5b57;
 
-  --accent: #d97706;
+  --accent: #cb6e05;
   --accent-2: #b45309;
-  --accent-soft: rgba(217, 119, 6, 0.12);
-  --accent-line: rgba(217, 119, 6, 0.3);
-  --accent-ring: rgba(217, 119, 6, 0.32);
+  --accent-soft: rgba(203, 110, 5, 0.12);
+  --accent-line: rgba(203, 110, 5, 0.3);
+  --accent-ring: rgba(203, 110, 5, 0.32);
 }
 
 [data-palette="amber"][data-theme="dark"] {
   --bg-deep: #0f0d0a;
-  --bg: #16130f;
-  --bg-sunk: #13110d;
-  --bg-elevated: #1c1814;
-  --bg-card: #1f1b16;
+  --bg: #1c1814;
+  --bg-sunk: #15120e;
+  --bg-elevated: #221d18;
+  --bg-card: #28231d;
   --rule: rgba(255, 250, 240, 0.09);
   --rule-2: rgba(255, 250, 240, 0.15);
 
@@ -119,10 +119,10 @@
 /* ---------------- rose — raspberry rose on warm stone ------------------ */
 
 :root[data-palette="rose"] {
-  --bg-deep: #f0ebea;
-  --bg: #fafaf8;
-  --bg-sunk: #f3f0ee;
-  --bg-elevated: #fdfcfb;
+  --bg-deep: #ede8e7;
+  --bg: #f8f7f6;
+  --bg-sunk: #f2efee;
+  --bg-elevated: #fcfbfb;
   --bg-card: #ffffff;
   --rule: rgba(40, 20, 26, 0.09);
   --rule-2: rgba(40, 20, 26, 0.15);
@@ -138,10 +138,10 @@
 
 [data-palette="rose"][data-theme="dark"] {
   --bg-deep: #0f0b0d;
-  --bg: #161113;
-  --bg-sunk: #130f11;
-  --bg-elevated: #1c1619;
-  --bg-card: #1f181b;
+  --bg: #1c1719;
+  --bg-sunk: #151113;
+  --bg-elevated: #231c1f;
+  --bg-card: #292125;
   --rule: rgba(255, 240, 245, 0.09);
   --rule-2: rgba(255, 240, 245, 0.15);
 
@@ -174,10 +174,10 @@
 
 [data-palette="copper"][data-theme="dark"] {
   --bg-deep: #0f0d08;
-  --bg: #16130c;
-  --bg-sunk: #13110b;
-  --bg-elevated: #1c1811;
-  --bg-card: #1f1b13;
+  --bg: #1c1810;
+  --bg-sunk: #15120b;
+  --bg-elevated: #221d15;
+  --bg-card: #28231a;
   --rule: rgba(255, 245, 225, 0.09);
   --rule-2: rgba(255, 245, 225, 0.15);
 
