@@ -127,7 +127,7 @@ func TestAccount_AsksTheAgent(t *testing.T) {
 		{"works", runner.AccountCheck{Answer: "PASS", Verdict: "pass"}, nil, []string{`"works":true`}},
 		{"says no", runner.AccountCheck{Answer: "FAIL: no network", Verdict: "fail"}, nil, []string{`"works":false`, "no network"}},
 		{"says something else", runner.AccountCheck{Answer: "Hello"}, nil, []string{`"works":false`, "Hello"}},
-		{"not signed in", runner.AccountCheck{}, errors.New("Invalid API key"), []string{`"works":false`, "Invalid API key", `"sign_in_again":true`}},
+		{"not signed in", runner.AccountCheck{}, errors.New("Invalid API key"), []string{`"works":false`, "Invalid API key"}},
 		{"not installed", runner.AccountCheck{}, fmt.Errorf("launch agent: %w", &harness.NotInstalledError{Program: harness.Program{Command: "claude", Setting: "WALLFACER_HOST_CLAUDE_BINARY"}}),
 			[]string{`"works":false`, "The command claude was not found. Install it, or set WALLFACER_HOST_CLAUDE_BINARY"}},
 		{"too slow", runner.AccountCheck{}, context.DeadlineExceeded, []string{`"works":false`, "no answer within 2 min"}},

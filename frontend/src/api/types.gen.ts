@@ -83,8 +83,6 @@ export interface AccountTestResponse {
   works: boolean;
   /** of the agent, or why there is none */
   answer?: string;
-  /** when that is what the agent asks for */
-  sign_in_again?: boolean;
 }
 
 /** Choice is what was chosen for an agent. The zero value leaves it to the settings. */

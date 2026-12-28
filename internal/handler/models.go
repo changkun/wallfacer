@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"strings"
 	"time"
 
 	"latere.ai/x/pkg/httpjson"
@@ -120,9 +119,8 @@ type accountTestRequest struct {
 //
 //ts:export AccountTestResponse
 type accountTestResponse struct {
-	Works       bool   `json:"works"`
-	Answer      string `json:"answer,omitempty"`       // of the agent, or why there is none
-	SignInAgain bool   `json:"sign_in_again,omitzero"` // when that is what the agent asks for
+	Works  bool   `json:"works"`
+	Answer string `json:"answer,omitempty"` // of the agent, or why there is none
 }
 
 var (
@@ -176,7 +174,6 @@ func (h *Handler) TestAccount(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		resp.Answer = err.Error()
 	}
-	resp.SignInAgain = !resp.Works && isAuthError(resp.Answer) && signsInHere(req.Account, h.envFile)
 	httpjson.Write(w, http.StatusOK, resp)
 }
 
@@ -215,29 +212,4 @@ func unlessEmpty(key *string) *string {
 		return nil
 	}
 	return key
-}
-
-// isAuthError reports whether what an agent said is about its sign-in.
-func isAuthError(answer string) bool {
-	answer = strings.ToLower(answer)
-	for _, pattern := range []string{
-		"unauthorized", "401", "403",
-		"invalid token", "invalid_token", "invalid api key", "invalid_api_key",
-		"expired token", "expired_token",
-		"authentication", "permission denied",
-		"not logged in", "sign in again", // Claude Code and Codex without a sign-in that holds
-	} {
-		if strings.Contains(answer, pattern) {
-			return true
-		}
-	}
-	return false
-}
-
-// signsInHere reports whether the settings can sign in to an account. An address of the
-// person's own has no such sign-in.
-func signsInHere(a account.ID, envFile string) bool {
-	settings, err := envconfig.Parse(envFile)
-	_, can := harness.SignsIn(a)
-	return err == nil && can && addressOf(a, settings) == ""
 }
