@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+
+	"latere.ai/x/wallfacer/internal/pkg/loopback"
 )
 
 // ServerAddress reads the address of a server as a person writes it, and returns
@@ -23,4 +25,10 @@ func ServerAddress(text string) (string, error) {
 	}
 	usual := map[string]string{"https": ":443", "http": ":80"}[u.Scheme]
 	return u.Scheme + "://" + strings.TrimSuffix(strings.ToLower(u.Host), usual), nil
+}
+
+// Exposed reports whether others on the network can read what is sent to an address.
+func Exposed(address string) bool {
+	u, err := url.Parse(address)
+	return err != nil || u.Scheme != "https" && !loopback.Host(u.Hostname())
 }

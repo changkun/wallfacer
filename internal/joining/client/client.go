@@ -7,6 +7,7 @@ package client
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -14,6 +15,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -72,6 +74,15 @@ func passing(err error) bool {
 		return r.Status >= http.StatusInternalServerError
 	}
 	return !errors.Is(err, ErrNoSignIn) && !errors.Is(err, ErrGone) && !errors.Is(err, ErrLate)
+}
+
+// ComputerName is what this computer calls itself, for Ask.
+func ComputerName() string {
+	name, err := os.Hostname()
+	if err != nil {
+		name = ""
+	}
+	return cmp.Or(name, "computer")
 }
 
 // Ask asks to join under a name.

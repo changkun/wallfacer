@@ -181,7 +181,7 @@ func TestKept_WithoutTheIDOfAnOrganization(t *testing.T) {
 	if token := <-left; token != "t-1" {
 		t.Errorf("the server is told that %q has left", token)
 	}
-	if first.Team() == (Membership{Server: server, ID: "e-2"}).Team() || in(server, "e-1", "o-1").Team() != in(server, "e-2", "o-1").Team() {
+	if first.Key() == (Membership{Server: server, ID: "e-2"}).Key() || in(server, "e-1", "o-1").Key() != in(server, "e-2", "o-1").Key() {
 		t.Error("the name of an organization here does not say which it is")
 	}
 }

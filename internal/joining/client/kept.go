@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
 
 	"github.com/google/uuid"
 
@@ -31,10 +32,10 @@ type Membership struct {
 	Secret string `json:"secret"`
 }
 
-// Team names the organization in what belongs to it here, such as its workspaces: a server
+// Key names the organization in what belongs to it here, such as its workspaces: a server
 // can have several, and two servers can have one of the same name. A server that does not say
 // its ID yet has the computer in its place, which is another one after each joining.
-func (m Membership) Team() string {
+func (m Membership) Key() string {
 	return string(m.Server) + "/" + cmp.Or(m.OrganizationID, m.ID)
 }
 
@@ -127,10 +128,6 @@ func (k Kept) Finish(ctx context.Context, server Server, offer joining.Offer) (M
 //
 // The token comes first: once the file has changed, a running wallfacer takes both.
 func (k Kept) Save(ctx context.Context, m Membership, token string) (Membership, error) {
-	all, err := k.Memberships()
-	if err != nil {
-		return Membership{}, err
-	}
 	if err := os.MkdirAll(filepath.Dir(k.path()), 0o755); err != nil {
 		return Membership{}, fmt.Errorf("keep an organization: %w", err)
 	}
@@ -138,22 +135,42 @@ func (k Kept) Save(ctx context.Context, m Membership, token string) (Membership,
 	if err := k.secret(m).Save(token); err != nil {
 		return Membership{}, fmt.Errorf("keep the token of an organization: %w", err)
 	}
-	i := slices.IndexFunc(all, m.isSame)
-	next := append(slices.Clone(all), m)
-	if i >= 0 {
-		next = slices.Concat(all[:i], []Membership{m}, all[i+1:])
-	}
-	if err := k.write(next); err != nil {
+	var before *Membership
+	err := k.change(func(all []Membership) []Membership {
+		i := slices.IndexFunc(all, m.isSame)
+		if i < 0 {
+			return append(all, m)
+		}
+		before = new(all[i])
+		all[i] = m
+		return all
+	})
+	if err != nil {
 		return Membership{}, errors.Join(err, k.secret(m).Delete())
 	}
-	if i < 0 {
+	if before == nil {
 		return m, nil
 	}
-	return m, k.end(ctx, all[i])
+	return m, k.end(ctx, *before)
 }
 
-func (k Kept) write(all []Membership) error {
-	if err := wholefile.WriteJSON(k.path(), all, 0o600); err != nil {
+// changing keeps two parts of this program from changing the file at the same moment.
+var changing sync.Mutex
+
+// change replaces the organizations by what how makes of them.
+func (k Kept) change(how func([]Membership) []Membership) error {
+	changing.Lock()
+	defer changing.Unlock()
+	all, err := k.Memberships()
+	if err != nil {
+		return err
+	}
+	if all = how(all); len(all) > 0 {
+		err = wholefile.WriteJSON(k.path(), all, 0o600)
+	} else if err = os.Remove(k.path()); errors.Is(err, os.ErrNotExist) {
+		err = nil
+	}
+	if err != nil {
 		return fmt.Errorf("keep the organizations: %w", err)
 	}
 	return nil
@@ -181,22 +198,16 @@ func leave(ctx context.Context, server Server, token string) error {
 // Leave has this computer leave an organization, and tells its server. It is no error when it
 // has left already. With an error that is an [Untold] it has left all the same.
 func (k Kept) Leave(ctx context.Context, m Membership) error {
-	all, err := k.Memberships()
-	if err != nil {
+	was := false
+	err := k.change(func(all []Membership) []Membership {
+		return slices.DeleteFunc(all, func(o Membership) bool {
+			is := o.Secret == m.Secret
+			was = was || is
+			return is
+		})
+	})
+	if err != nil || !was {
 		return err
-	}
-	i := slices.IndexFunc(all, func(o Membership) bool { return o.Secret == m.Secret })
-	if i < 0 {
-		return nil
-	}
-	left := slices.Delete(slices.Clone(all), i, i+1)
-	if len(left) > 0 {
-		err = k.write(left)
-	} else {
-		err = os.Remove(k.path())
-	}
-	if err != nil {
-		return fmt.Errorf("leave an organization: %w", err)
 	}
 	return k.end(ctx, m)
 }

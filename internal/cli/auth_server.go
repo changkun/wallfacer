@@ -5,18 +5,14 @@ package cli
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
-	"net/url"
-	"os"
 	"unicode"
 
 	"latere.ai/x/wallfacer/internal/joining"
 	"latere.ai/x/wallfacer/internal/joining/client"
-	"latere.ai/x/wallfacer/internal/pkg/loopback"
 )
 
 // A joiner connects this computer to organizations at servers of the person's own, and
@@ -57,7 +53,7 @@ func (j joiner) join(ctx context.Context, address, name string) error {
 
 // ask has a server make a code for this computer, and says where a person confirms it.
 func (j joiner) ask(ctx context.Context, server client.Server, name string) (joining.Offer, error) {
-	if exposed(string(server)) {
+	if joining.Exposed(string(server)) {
 		_, _ = fmt.Fprintf(j.out, "Warning: %s does not begin with https://, so others on the network can read what goes there.\n", server)
 	}
 	offer, err := server.Ask(ctx, name)
@@ -72,12 +68,6 @@ func (j joiner) ask(ctx context.Context, server client.Server, name string) (joi
 	}
 	_, _ = fmt.Fprintf(j.out, "Waiting until somebody confirms it there. The code works for %d minutes.\n", offer.Seconds/60)
 	return offer, nil
-}
-
-// exposed reports whether what is sent to an address can be read on its way.
-func exposed(address string) bool {
-	u, err := url.Parse(address)
-	return err != nil || u.Scheme != "https" && !loopback.Host(u.Hostname())
 }
 
 // told takes what is no failure out of an error: that a server does not know that this
@@ -170,13 +160,4 @@ func nameOf(m client.Membership) string {
 		return string(m.Server)
 	}
 	return fmt.Sprintf("%s (%s)", m.Server, m.Organization)
-}
-
-// computerName is what this computer calls itself.
-func computerName() string {
-	name, err := os.Hostname()
-	if err != nil {
-		name = ""
-	}
-	return cmp.Or(name, "computer")
 }

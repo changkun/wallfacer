@@ -19,7 +19,6 @@ import (
 	"time"
 
 	"golang.org/x/oauth2"
-
 	"latere.ai/x/pkg/authkit/cli"
 	"latere.ai/x/pkg/authkit/jwt"
 	"latere.ai/x/pkg/authkit/oidc"
@@ -95,7 +94,7 @@ file of wallfacer, and a running wallfacer takes them up by itself.
 func runAuthLogin(ctx context.Context, configDir string, args []string) error {
 	fs := flag.NewFlagSet("auth login", flag.ExitOnError)
 	server := fs.String("server", "", "address of the server to connect this computer to, in place of latere.ai")
-	name := fs.String("name", computerName(), "what the server calls this computer (with --server)")
+	name := fs.String("name", client.ComputerName(), "what the server calls this computer (with --server)")
 	envFile := envFileFlag(fs, configDir)
 	authURL := fs.String("auth-url", cmp.Or(os.Getenv("AUTH_URL"), "https://auth.latere.ai"), "auth service base URL")
 	clientID := fs.String("client-id", cmp.Or(os.Getenv("AUTH_CLIENT_ID"), "wallfacer-cli"), "OAuth client id")
