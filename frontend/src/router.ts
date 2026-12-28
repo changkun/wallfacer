@@ -1,5 +1,5 @@
 import type { RouteRecordRaw } from 'vue-router';
-import { BOARD, SHIPPING } from './lib/links';
+import { BOARD, MAP, SHIPPING } from './lib/links';
 import { homeRoute } from './shell/home';
 
 declare module 'vue-router' {
@@ -26,7 +26,6 @@ export const routes: RouteRecordRaw[] = [
   { path: '/artifacts', component: () => import('./artifacts/ArtifactsView.vue'), meta: needsWorkspace },
   { path: '/agent-graph', component: () => import('./agents/AgentGraphPage.vue'), meta: needsWorkspace },
   { path: '/schedule', component: () => import('./schedule/SchedulePage.vue'), meta: needsWorkspace },
-  { path: '/mission', component: () => import('./plan/map/MapPage.vue'), meta: needsWorkspace },
   { path: '/settings', component: () => import('./settings/SettingsPage.vue') },
   { path: '/docs/:slug(.*)?', component: () => import('./docs/LocalDocsPage.vue') },
   // Addresses these pages had before.
@@ -34,7 +33,8 @@ export const routes: RouteRecordRaw[] = [
   { path: '/agents', redirect: '/agent-graph' },
   { path: '/workflows', redirect: '/agent-graph' },
   { path: '/flows', redirect: '/agent-graph' },
-  { path: '/map', redirect: '/mission' },
+  { path: '/mission', redirect: MAP },
+  { path: '/map', redirect: MAP },
   {
     path: '/analytics',
     redirect: ({ query: { tab, ...query } }) => ({

@@ -38,7 +38,7 @@ export function useSpecActions() {
     await specs.findStale();
   }, { failed });
   const markStale = answerStale('stale', 'The spec was not marked as stale.');
-  const keepAsIs = answerStale('dismiss-stale', 'The note was not dismissed.');
+  const keepAsIs = answerStale('dismiss-stale', 'This was not saved.');
 
   const archive = useAction((spec: Spec) => transition('archive', spec), {
     failed: 'The spec was not archived.',

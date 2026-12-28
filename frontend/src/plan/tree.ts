@@ -10,6 +10,8 @@ export interface TreeFilter {
   text: string;
   /** Whether the specs of a project are shown at all. Nothing is opened because of it. */
   shows: (project?: string) => boolean;
+  /** Leaves out all others, when it is there. */
+  only?: (spec: Spec) => boolean;
 }
 
 export interface TreeRow {
@@ -26,10 +28,10 @@ export interface TreeRow {
   count?: number;
 }
 
-const narrows = (filter: TreeFilter) => filter.status !== 'all' || filter.text.trim() !== '';
+const narrows = (filter: TreeFilter) => filter.status !== 'all' || filter.text.trim() !== '' || !!filter.only;
 
 function lets(filter: TreeFilter, spec: Spec): boolean {
-  if (!filter.shows(spec.project)) return false;
+  if (!filter.shows(spec.project) || (filter.only && !filter.only(spec))) return false;
   const { status, doc } = spec.spec;
   if (status === 'archived' && filter.status !== 'archived') return false;
   if (filter.status === 'open' && (doc || status === 'complete')) return false;

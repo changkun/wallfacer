@@ -1,19 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SpecNode } from '../api/types';
+import type { GraphNode, SpecNode } from '../api/types';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
-import { alerts, connection, control, FakeStream, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { alerts, connection, control, FakeStream, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
 import { aSpec, aTree } from '../../tests/specs';
 import { aPage, aPull, work } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
+import { routes } from '../router';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
 import Toaster from '../ui/Toaster.vue';
 import PlanPage from './PlanPage.vue';
 
 const mermaid = vi.hoisted(() => ({ enhanceMermaid: vi.fn(), watchThemeReinit: vi.fn() }));
 vi.mock('../lib/mermaidRender', () => mermaid);
-vi.mock('../chat/AgentChatPanel.vue', () => ({ default: { template: '<div>the chat</div>' } }));
 
 const Page = { components: { PlanPage, ConfirmDialog, Toaster }, template: '<PlanPage /><ConfirmDialog /><Toaster />' };
 const WS = '/home/ada/shop';
@@ -37,6 +37,7 @@ async function open(folders: Record<string, SpecNode[]>, at = '/plan', more: Rec
   answers = {
     'GET /specs/tree': aTree(folders, roadmaps),
     'GET /comments': { threads: [] },
+    'GET /graph': { nodes: [], edges: [], critical_path: [], blocked: [] },
     'GET /specs/stale-candidates': { candidates: [] },
     'GET /explorer/task-prompts': [],
     'GET /explorer/file': (_b: never, url: URL) => files[url.searchParams.get('path')!] ?? `${HEADER}# x\n\nThe text of ${url.searchParams.get('path')}.\n`,
@@ -135,6 +136,7 @@ describe('the address and what is open', () => {
     });
     useTaskStore().tasks = [task];
     await settle();
+    await press(/^Task prompts/);
     await press('Tidy up');
     expect(heading()).toBe('Tidy up');
     expect(page().querySelector('strong')?.textContent).toBe('unused');
@@ -470,17 +472,153 @@ describe('the list', () => {
   });
 });
 
+describe('the two views', () => {
+  const PLAN = { [WS]: [aSpec('specs/a.md', { title: 'Alpha' })] };
+  const view = () => document.querySelector('[role="radiogroup"], .seg')!;
+  const isMap = () => !!document.querySelector('main[aria-label="Map of the plan"]');
+
+  it('are one press apart, and the one that was chosen stays', async () => {
+    const { router } = await open(PLAN);
+    await press('Map', view());
+    expect([isMap(), router.currentRoute.value.fullPath]).toEqual([true, '/plan?view=map']);
+    await router.push('/plan');
+    await settle();
+    expect(isMap()).toBe(true);
+    await press('List', view());
+    expect([isMap(), router.currentRoute.value.fullPath]).toEqual([false, '/plan']);
+  });
+
+  it('a link to a spec opens it in the list, whichever was chosen', async () => {
+    localStorage.setItem('wallfacer-plan-view', 'map');
+    await open(PLAN, '/plan?spec=specs/a.md');
+    expect(isMap()).toBe(false);
+    expect(heading()).toBe('Alpha');
+  });
+
+  it.each(['/mission', '/map'])('%s, the old address of the map, leads to it', (old) => {
+    expect(routes.find((r) => r.path === old)?.redirect).toEqual({ path: '/plan', query: { view: 'map' } });
+  });
+});
+
+describe('what comes next', () => {
+  const ref = (node: Partial<GraphNode> & Pick<GraphNode, 'ref' | 'kind' | 'status'>): GraphNode => ({ depth: 0, id: `${node.kind}:${node.ref}`, label: node.ref, workspace: WS, ...node });
+  const group = (name: string) => [...document.querySelectorAll(`section[aria-label="${name}"] li`)].map(wordsOf);
+  const TASKS = [
+    aTask({ id: 'w', title: 'Sum the hours', status: 'waiting' }), aTask({ id: 'b', title: 'Export as a file' }),
+    aTask({ id: 'later', title: 'Print the file' }), aTask({ id: 'd', title: 'Old work', status: 'done' }),
+  ];
+  const GRAPH = {
+    nodes: [
+      ref({ kind: 'spec', ref: 'specs/a.md', label: 'Alpha', status: 'drafted', available_actions: ['validate'] }),
+      ref({ kind: 'spec', ref: 'specs/z.md', label: 'Zeta', status: 'complete' }),
+      ...TASKS.map((t) => ref({ kind: 'task', ref: t.id, label: t.title, status: t.status })),
+    ],
+    edges: [], critical_path: [], blocked: ['task:later'],
+  };
+  const start = async (more: Record<string, unknown> = {}) => {
+    const shown = await open({ [WS]: [aSpec('specs/a.md', { title: 'Alpha', status: 'drafted' })] }, '/plan', { 'GET /graph': GRAPH, ...more });
+    useTaskStore().replace(TASKS);
+    await settle();
+    return shown;
+  };
+
+  it('is what the page shows while no spec is open, and leaves out what cannot go on', async () => {
+    await start();
+    expect(heading()).toBe('Next');
+    expect(group('Waits for you')).toEqual(['Sum the hoursWaiting']);
+    expect(group('Can start now')).toEqual(['Export as a fileBacklogStart']);
+    expect(group('Specs to go on with')).toEqual(['AlphaDraftedValidate']);
+  });
+
+  it('takes the step from the row', async () => {
+    await start({ 'PATCH /tasks/b': aTask({ id: 'b', status: 'in_progress' }), [TRANSITION]: {} });
+    await press('Start');
+    expect(server.sent('PATCH /tasks/b')).toEqual([{ status: 'in_progress' }]);
+    await press('Validate');
+    expect(server.sent(TRANSITION)).toEqual([{ action: 'validate', workspace: WS, path: 'specs/a.md' }]);
+  });
+
+  it('a row opens what it names', async () => {
+    const { router } = await start();
+    await press('Alpha', page());
+    expect(router.currentRoute.value.query.spec).toBe('specs/a.md');
+    await router.push('/plan');
+    await settle();
+    await press('Sum the hours', page());
+    expect(router.currentRoute.value.fullPath).toBe('/board?task=w');
+  });
+
+  it('shows six of many, and the others on a press', async () => {
+    const many = Array.from({ length: 9 }, (_, i) => ref({ kind: 'spec', ref: `specs/${i}.md`, label: `Spec ${i}`, status: 'drafted', available_actions: ['validate'] }));
+    await start({ 'GET /graph': { ...GRAPH, nodes: many } });
+    expect(group('Specs to go on with')).toHaveLength(6);
+    await press('Show 3 more');
+    expect(group('Specs to go on with')).toHaveLength(9);
+  });
+
+  it('says so when nothing is left to do', async () => {
+    await start({ 'GET /graph': { ...GRAPH, nodes: [] } });
+    expect(text()).toContain('Nothing is left to do here.');
+    expect(control('Say in the chat').getAttribute('href')).toBe('/chat');
+  });
+});
+
+describe('finished specs whose code has changed', () => {
+  const folder = { [WS]: ['a', 'b', 'c'].map((n) => aSpec(`specs/${n}.md`, { title: `Spec ${n}`, status: n === 'c' ? 'drafted' : 'complete' })) };
+  const both = { candidates: ['a', 'b'].map((n) => ({ path: `specs/${n}.md`, title: `Spec ${n}`, files: ['src/cart.ts'] })) };
+  const only = () => control(/^2 finished specs/);
+  beforeEach(() => { localStorage.setItem('wallfacer-spec-filter', 'drafted'); });
+
+  it('are one row, which shows only them and then all again', async () => {
+    await open(folder, '/plan', { 'GET /specs/stale-candidates': both });
+    expect(names()).toEqual(['Spec c']);
+    expect(() => control('They are still right')).toThrow();
+    only().click();
+    await settle();
+    expect(names()).toEqual(['Spec a', 'Spec b']);
+    only().click();
+    await settle();
+    expect(names()).toEqual(['Spec c']);
+  });
+
+  it('are kept as they are, all at once, after a question', async () => {
+    let found: unknown = both;
+    await open(folder, '/plan', { 'GET /specs/stale-candidates': () => found, 'POST /specs/dismiss-stale-candidates': () => { found = { candidates: [] }; return { dismissed: 2 }; } });
+    only().click();
+    await settle();
+    await press('They are still right');
+    expect(server.sent('POST /specs/dismiss-stale-candidates')).toEqual([]);
+    await press('They are still right', dialog());
+    expect(server.sent('POST /specs/dismiss-stale-candidates')).toHaveLength(1);
+    expect(only).toThrow();
+    // The list goes back to what it showed before.
+    expect(names()).toEqual(['Spec c']);
+  });
+
+  it('say nothing while there are none, and why when they cannot be found', async () => {
+    let answer: unknown = { candidates: [] };
+    await open(folder, '/plan', { 'GET /specs/stale-candidates': () => answer });
+    expect(document.querySelector('.outdated')).toBeNull();
+    answer = new Refusal(500, 'The history cannot be read.');
+    document.dispatchEvent(new Event('visibilitychange'));
+    await settle();
+    expect(alerts()).toEqual(['The specs were not compared with the code. The history cannot be read.']);
+  });
+});
+
 describe('a plan without specs', () => {
-  it('says what specs are for and shows the chat', async () => {
+  it('says what a spec is, and begins one in the chat', async () => {
     await open({ [WS]: [] });
-    expect(document.querySelector('h1')?.textContent).toBe('Turn an idea into tasks');
-    expect(document.body.textContent).toContain('the chat');
-    expect(document.querySelector('aside')).toBeNull();
+    expect(text()).toContain('A spec says what should happen');
+    expect(document.body.textContent).toContain('No specs yet.');
+    await press('Write a spec', page());
+    expect(useChatWindowStore().open).toBe(true);
+    expect(useChatWindowStore().begun).toEqual({ text: '/create ' });
   });
 
   it('is not what a failed request shows', async () => {
     await open({ [WS]: [] }, '/plan', { 'GET /specs/tree': new Refusal(500, 'The folder cannot be read.') });
-    expect(document.body.textContent).not.toContain('Turn an idea into tasks');
+    expect(document.body.textContent).not.toContain('A spec says what should happen');
     expect(alerts()[0]).toContain('The specs could not be loaded. The folder cannot be read.');
     answers['GET /specs/tree'] = aTree({ [WS]: [aSpec('specs/a.md', { title: 'Alpha' })] });
     await press('Try again');

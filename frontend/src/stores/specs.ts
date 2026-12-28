@@ -1,5 +1,5 @@
 // The specs of the workspace, folder by folder, and the one that has the focus.
-// Plan shows them; the chat, the palette and Mission Control talk about the
+// Plan shows them; the chat and the palette talk about the
 // same one. Two folders can have a spec at the same path, so a spec is known by
 // both.
 import { defineStore } from 'pinia';

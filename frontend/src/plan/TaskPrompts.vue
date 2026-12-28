@@ -26,7 +26,7 @@ const specs = useSpecStore();
 const tasks = useTaskStore();
 const projects = useProjectsStore();
 
-const open = ref(getStored(OPEN_KEY) !== '0');
+const open = ref(getStored(OPEN_KEY) === '1');
 const waiting = ref(getStored(WAITING_KEY) === '1');
 function toggle() {
   open.value = !open.value;

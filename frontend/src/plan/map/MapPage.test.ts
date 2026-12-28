@@ -7,7 +7,7 @@ import { useSpecStore } from '../../stores/specs';
 import { useTaskStore } from '../../stores/tasks';
 import { useDialogStore } from '../../ui/dialog';
 import { useToastStore } from '../../ui/toast';
-import MapPage from './MapPage.vue';
+import PlanPage from '../PlanPage.vue';
 
 const spec = (name: string, status: string, over: Partial<GraphNode> = {}): GraphNode =>
   ({ id: `spec:specs/${name}.md`, kind: 'spec', ref: `specs/${name}.md`, label: name, status, depth: 0, ...over });
@@ -32,7 +32,7 @@ beforeEach(() => { pinia = stores(); });
 async function open(answers: Parameters<typeof serve>[0] = {}, tasks = [backlog, finished, routine]) {
   const server = serve({ 'GET /graph': GRAPH, 'GET /api/config': {}, 'GET /specs/tree': treeOf(treeNode('Login'), treeNode('Logout')), 'POST /specs/transition': {}, ...answers });
   useTaskStore().replace(tasks);
-  const page = await show(MapPage, { pinia, at: '/mission' });
+  const page = await show(PlanPage, { pinia, at: '/plan?view=map' });
   return { ...page, server };
 }
 const drawn = () => [...document.querySelectorAll('svg [role="button"]')].map((el) => el.getAttribute('aria-label')!);
@@ -54,7 +54,7 @@ test('what is finished is hidden, says so, and stays shown once it was asked for
   expect(document.body.textContent).toContain('1 hidden: done.');
   await press('Show all');
   expect(drawn()).toContain('Task “Old work”, done');
-  await show(MapPage, { pinia, at: '/mission' });
+  await show(PlanPage, { pinia, at: '/plan?view=map' });
   expect(drawn().filter((n) => n.includes('Old work'))).toHaveLength(2);
 });
 

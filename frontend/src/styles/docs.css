@@ -1,7 +1,7 @@
 /* --- Pictures of the docs ---
    lib/markdown.ts writes each picture of a file twice, for the light and the
    dark theme; the one that fits is shown. Here and not in a page, because the
-   docs, Plan and Mission Control all show such files. */
+   docs and Plan show such files. */
 .doc-shot {
   display: block;
   margin: 20px 0;

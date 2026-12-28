@@ -20,7 +20,7 @@ defineProps<{ spec: Spec; stale?: SpecStaleCandidate; /** What speaks against it
           <template v-for="(file, i) in stale.files" :key="file"><template v-if="i">, </template><span :title="file">{{ shortened(file) }}</span></template>.
         </span>
         <button type="button" class="btn quiet" :disabled="actions.busy()" @click="actions.markStale(spec)">Mark as stale</button>
-        <button type="button" class="btn quiet" :disabled="actions.busy()" title="The spec still describes the code" @click="actions.keepAsIs(spec)">Dismiss</button>
+        <button type="button" class="btn quiet" :disabled="actions.busy()" title="The spec still describes the code" @click="actions.keepAsIs(spec)">Still right</button>
       </div>
       <div v-if="spec.spec.testing_pending" class="notice notice--warn" role="status">
         <AppIcon name="warning" :size="14" />

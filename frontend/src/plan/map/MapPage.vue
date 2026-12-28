@@ -1,15 +1,13 @@
 <script setup lang="ts">
-// Mission Control: every spec and task of the workspace, in the order in which
-// they depend on each other, and what the person can do next.
+// The map of the plan: every spec and task of the workspace, in the order in which they depend
+// on each other, and what the person can do next.
 import { computed, ref, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { api } from '../../api/client';
-import type { Graph as Answer, GraphNode, SpecTree } from '../../api/types';
+import type { GraphNode } from '../../api/types';
 import { useChatWindowStore } from '../../chat/chatWindow';
 import { getStored, setStored } from '../../lib/storage';
-import { useSse } from '../../lib/useSse';
 import { useSpecLink } from '../useSpecLink';
-import { inWorkspace, useOpenWorkspaceStore } from '../../stores/openWorkspace';
+import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useSpecStore, type Spec } from '../../stores/specs';
 import { useTaskStore } from '../../stores/tasks';
 import TaskDialog from '../../task/open/TaskDialog.vue';
@@ -17,14 +15,14 @@ import { reason } from '../../ui/action';
 import AppIcon from '../../ui/AppIcon.vue';
 import { useDialogStore } from '../../ui/dialog';
 import LoadState from '../../ui/LoadState.vue';
-import PageFrame from '../../ui/PageFrame.vue';
-import { useResource } from '../../ui/resource';
-import { graphOf, narrowed, nextStep, stateOf, statesIn } from './graph';
+import PlanViews from '../PlanViews.vue';
+import { narrowed, nextSteps, stateOf, statesIn } from './graph';
 import GraphCanvas from './GraphCanvas.vue';
 import NodeDetails from './NodeDetails.vue';
 import NodeList from './NodeList.vue';
 import SpecDialog from './SpecDialog.vue';
 import StateFilter from './StateFilter.vue';
+import { useGraph } from './useGraph';
 
 const workspace = useOpenWorkspaceStore();
 const tasks = useTaskStore();
@@ -35,18 +33,7 @@ const router = useRouter();
 const specLink = useSpecLink();
 
 const archived = ref(false);
-useSse({ url: () => inWorkspace('/specs/stream'), listeners: { snapshot: (data) => specs.applyTree(data as SpecTree) } });
-void specs.fetchTree();
-// The server works the graph out from the specs and the tasks. What the streams
-// tell of them is a reason to ask again.
-const answer = useResource((signal) => api<Answer>('GET', inWorkspace(`/graph${archived.value ? '?archived=1' : ''}`), undefined, signal), {
-  reloadOn: [
-    archived, () => specs.tree.map((s) => [s.path, s.spec.title, s.spec.status, s.spec.dispatched_task_id, s.spec.depends_on].join()).join(),
-    () => tasks.tasks.map((t) => [t.id, t.status, t.title, t.depends_on].join()).join(),
-  ],
-  forgetOn: [() => workspace.foldersKey],
-});
-const graph = computed(() => graphOf(answer.data.value ?? { nodes: [], edges: [], critical_path: [], blocked: [] }, tasks.find));
+const { answer, graph } = useGraph(archived);
 const states = computed(() => statesIn(graph.value));
 
 // What is finished is of no use for what comes next, so it is hidden at first.
@@ -63,10 +50,7 @@ const words = ref('');
 const shown = computed(() => narrowed(graph.value, words.value, hidden.value));
 const hiddenNodes = computed(() => states.value.filter((s) => hidden.value.has(s.status)));
 
-const next = computed(() => graph.value.nodes.flatMap((node) => {
-  const note = nextStep(node, graph.value, tasks.find);
-  return note ? [{ node, note }] : [];
-}).sort((a, b) => Number(a.node.kind === 'spec') - Number(b.node.kind === 'spec')));
+const next = computed(() => nextSteps(graph.value, tasks.find));
 const ready = computed(() => new Set(next.value.map((n) => n.node.id)));
 const critical = computed(() => graph.value.critical.flatMap((id) => {
   const node = graph.value.nodes.find((n) => n.id === id);
@@ -104,37 +88,35 @@ function discuss(path: string, folder?: string) {
   chat.show();
 }
 
-watch(() => workspace.foldersKey, (_now, before) => {
-  selected.value = null;
-  if (before) void specs.fetchTree();
-});
+watch(() => workspace.foldersKey, () => { selected.value = null; });
 </script>
 
 <template>
-  <PageFrame title="Mission Control" width="full">
-    <template #actions>
-      <div class="field-wrap mission__search">
+  <main class="map under-bar" aria-label="Map of the plan">
+    <header class="map__bar">
+      <PlanViews />
+      <div class="field-wrap map__search">
         <AppIcon name="search" :size="14" />
         <input v-model="words" type="search" class="field" placeholder="Find by name" aria-label="Find by name" autocomplete="off" @keydown.escape.prevent="words = ''">
       </div>
-      <label class="mission__option"><input v-model="archived" type="checkbox"> Show archived</label>
-    </template>
+      <label class="map__option"><input v-model="archived" type="checkbox"> Show archived</label>
+    </header>
 
     <LoadState :of="answer" failed="The graph could not be loaded." :is-empty="() => !graph.nodes.length">
-      <div class="mission">
-        <div class="card mission__graph">
+      <div class="map__parts">
+        <div class="card map__graph">
           <GraphCanvas :graph="shown" :selected="selected" :ready="ready" @select="selected = $event" @open="openById">
-            <p v-if="!shown.nodes.length" class="mission__note mission__note--none">
+            <p v-if="!shown.nodes.length" class="map__note map__note--none">
               <template v-if="words.trim()">Nothing that is shown has “{{ words.trim() }}” in its name. <button type="button" class="btn quiet" @click="words = ''">Clear</button></template>
               <template v-else>Every state is hidden.</template>
             </p>
-            <p v-if="hiddenNodes.length" class="mission__note">
+            <p v-if="hiddenNodes.length" class="map__note">
               {{ hiddenNodes.reduce((n, s) => n + s.nodes, 0) }} hidden: {{ hiddenNodes.map((s) => s.label.toLowerCase()).join(', ') }}.
-              <button type="button" class="mission__all" @click="showAllStates">Show all</button>
+              <button type="button" class="map__all" @click="showAllStates">Show all</button>
             </p>
           </GraphCanvas>
         </div>
-        <aside class="mission__side" aria-label="Details">
+        <aside class="map__side" aria-label="Details">
           <NodeDetails
             v-if="selectedNode" :key="selectedNode.id" :node="selectedNode" :graph="graph" :spec="specOf(selectedNode)" @select="selected = $event"
             @open="open(selectedNode)" @plan="plan(selectedNode.ref, selectedNode.workspace)" @discuss="discuss(selectedNode.ref, selectedNode.workspace)" @changed="answer.reload()"
@@ -145,20 +127,40 @@ watch(() => workspace.foldersKey, (_now, before) => {
         </aside>
       </div>
       <template #empty>
-        <p class="mission__hint">No specs and no tasks yet.</p>
+        <p class="map__hint">No specs and no tasks yet.</p>
       </template>
     </LoadState>
 
     <SpecDialog v-if="openSpec" :spec="openSpec" @close="openSpec = null" @plan="plan(openSpec.path, openSpec.workspace)" @discuss="discuss(openSpec.path, openSpec.workspace)" />
     <TaskDialog v-if="openTask" :key="openTask.id" v-model:tab="tab" :task="openTask" @close="openTaskId = null" />
-  </PageFrame>
+  </main>
 </template>
 
 <style scoped>
-.mission__search > .field {
+.map {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  min-height: 0;
+  width: 100%;
+  padding: calc(10px + var(--under-bar)) 10px 10px;
+}
+.map__bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.map__search {
+  margin-left: auto;
+}
+.map__search > .field {
   width: 200px;
 }
-.mission__option {
+.map__option {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -166,33 +168,34 @@ watch(() => workspace.foldersKey, (_now, before) => {
   color: var(--ink-2);
   cursor: pointer;
 }
-.mission__option > input {
+.map__option > input {
   margin: 0;
 }
 /* On a wide screen the graph and the panel fill the window and the panel scrolls. */
-.mission {
+.map__parts {
+  flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 14px;
-  height: max(480px, calc(100dvh - 190px));
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 10px;
+  min-height: 0;
 }
-.mission__side {
+.map__side {
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-width: 0;
   overflow-y: auto;
 }
-.mission__side > * {
+.map__side > * {
   flex: none;
 }
-.mission__hint {
+.map__hint {
   margin: 0;
   font-size: var(--fs-base);
   line-height: 1.5;
   color: var(--ink-3);
 }
-.mission__note {
+.map__note {
   width: fit-content;
   margin: 0 0 4px;
   padding: 1px 6px;
@@ -201,10 +204,10 @@ watch(() => workspace.foldersKey, (_now, before) => {
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }
-.mission__note--none {
+.map__note--none {
   font-size: var(--fs-base);
 }
-.mission__all {
+.map__all {
   padding: 0;
   border: none;
   background: none;
@@ -215,14 +218,17 @@ watch(() => workspace.foldersKey, (_now, before) => {
   cursor: pointer;
 }
 @media (max-width: 1180px) {
-  .mission {
-    grid-template-columns: minmax(0, 1fr);
-    height: auto;
+  .map {
+    overflow-y: auto;
   }
-  .mission__graph {
+  .map__parts {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .map__graph {
     height: clamp(340px, 56dvh, 620px);
   }
-  .mission__side {
+  .map__side {
     overflow: visible;
   }
 }

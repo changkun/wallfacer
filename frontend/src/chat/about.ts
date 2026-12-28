@@ -1,5 +1,5 @@
 // What a message is about: a spec, the prompt of a task, or the workspace as a
-// whole. On Plan and in Mission Control it is what has the focus there; in
+// whole. On Plan it is what has the focus there; in
 // other places it is what the chat was about last. The person can choose
 // another spec, and always sees which one it is.
 import { defineStore } from 'pinia';
@@ -33,7 +33,7 @@ const useChoice = defineStore('chatAbout', () => {
 function useFocus() {
   const route = useRoute();
   const specs = useSpecStore();
-  const spec = computed(() => (route.path === '/plan' || route.path === '/mission' ? specs.focusedSpecPath : ''));
+  const spec = computed(() => (route.path === '/plan' ? specs.focusedSpecPath : ''));
   const task = computed(() => (route.path === '/plan' ? specs.focusedTaskId : ''));
   return { spec, task };
 }

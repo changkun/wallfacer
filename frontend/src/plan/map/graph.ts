@@ -61,7 +61,7 @@ export function around(graph: Graph, id: string) {
   ].filter((group) => group.nodes.length);
 }
 
-/** What a person can do to move the node forward, in a word, or null. */
+/** What a person can do to move the node forward, in a few words, or null. */
 export function nextStep(node: GraphNode, graph: Graph, find: Find): string | null {
   if (node.kind === 'spec') {
     const step = (['dispatch', 'validate'] as const).find((a) => node.available_actions?.includes(a));
@@ -70,7 +70,17 @@ export function nextStep(node: GraphNode, graph: Graph, find: Find): string | nu
   const task = find(node.ref);
   if (!task || (task.status === 'backlog' && graph.blocked.has(node.id))) return null;
   const action = mainActionFor(task);
-  return action ? TASK_ACTIONS[action].label : null;
+  if (!action) return null;
+  // The word on the button would read here as if the task were done.
+  return action === 'done' ? 'Look at it' : TASK_ACTIONS[action].label;
+}
+
+/** What a person can go on with, tasks first. */
+export function nextSteps(graph: Graph, find: Find): { node: GraphNode; note: string }[] {
+  return graph.nodes.flatMap((node) => {
+    const note = nextStep(node, graph, find);
+    return note ? [{ node, note }] : [];
+  }).sort((a, b) => Number(a.node.kind === 'spec') - Number(b.node.kind === 'spec'));
 }
 
 const SPEC_COLORS: Record<SpecStatus, string> = {

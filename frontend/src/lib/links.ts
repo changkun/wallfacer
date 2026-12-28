@@ -14,6 +14,9 @@ export const CHAT = '/chat';
 
 export const PLAN = '/plan';
 
+/** The plan as a map of what depends on what. */
+export const MAP: RouteLocationPathRaw = { path: PLAN, query: { view: 'map' } };
+
 /**
  * The plan with a spec open. Two folders of a workspace can have a spec at the
  * same path; without a folder, the first that has one is meant.

@@ -4,6 +4,7 @@
 import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import type { SpecStatus } from '../api/types';
+import { useChatWindowStore } from '../chat/chatWindow';
 import { plural } from '../lib/format';
 import { folderNames } from '../lib/paths';
 import { getStored, setStored } from '../lib/storage';
@@ -15,7 +16,8 @@ import { useDispatch } from './dispatch';
 import MissingHeaders from './MissingHeaders.vue';
 import SpecTree from './SpecTree.vue';
 import { SPEC_STATUS } from './specStatus';
-import StaleCheck from './StaleCheck.vue';
+import OutdatedSpecs from './OutdatedSpecs.vue';
+import PlanViews from './PlanViews.vue';
 import TaskPrompts from './TaskPrompts.vue';
 import { between, nothingFor, rowsOf, wayTo, type TreeFilter, type TreeRow } from './tree';
 import { useSpecLink } from './useSpecLink';
@@ -33,6 +35,7 @@ const OPTIONS: { value: TreeFilter['status']; label: string }[] = [
 const router = useRouter();
 const specs = useSpecStore();
 const projects = useProjectsStore();
+const chat = useChatWindowStore();
 
 function storedStatus(): TreeFilter['status'] {
   const kept = getStored(STATUS_KEY);
@@ -50,7 +53,13 @@ watch(opened, (keys) => setStored(OPEN_KEY, JSON.stringify([...keys])));
 const several = computed(() => specs.folders.length > 1);
 const folderName = computed(() => folderNames(specs.folders.map((f) => f.workspace)));
 const prefix = (folder: string) => (several.value ? folder : '');
-const filter = computed<TreeFilter>(() => ({ status: status.value, text: text.value, shows: projects.shows }));
+/** Only the finished specs whose code has changed since are shown, whatever status was chosen. */
+const outdated = ref(false);
+watch(status, () => { outdated.value = false; });
+const filter = computed<TreeFilter>(() => ({
+  text: text.value, shows: projects.shows,
+  ...(outdated.value ? { status: 'all', only: (spec) => !!specs.staleOf(spec) } : { status: status.value }),
+}));
 const lists = computed(() => specs.folders.map((folder) => ({ folder, rows: rowsOf(folder, filter.value, opened.value, prefix(folder.workspace)) })));
 const nothing = computed(() => specs.tree.length > 0 && lists.value.every((l) => !l.rows.length));
 
@@ -98,16 +107,19 @@ async function dispatchSelected() {
   <aside class="list" aria-label="Specs">
     <div class="list__head">
       <div class="list__line">
+        <PlanViews class="list__views" />
+        <button type="button" class="icon-btn sm" title="Write a spec" aria-label="Write a spec" @click="chat.begin({ text: '/create ' })"><AppIcon name="add" :size="15" /></button>
+        <button type="button" class="icon-btn sm list__fold" title="Hide the list" aria-label="Hide the list" @click="emit('fold')"><AppIcon name="chevron-left" :size="15" /></button>
+      </div>
+      <div class="list__line">
         <div class="list__search">
           <AppIcon name="search" :size="13" />
           <input v-model="text" type="text" aria-label="Find a spec" placeholder="Find a spec" autocomplete="off" @keydown.escape.prevent="text = ''">
           <button v-if="text" type="button" title="Clear the search" aria-label="Clear the search" @click="text = ''"><AppIcon name="close" :size="12" /></button>
         </div>
-        <button type="button" class="icon-btn sm list__fold" title="Hide the list" aria-label="Hide the list" @click="emit('fold')"><AppIcon name="chevron-left" :size="15" /></button>
+        <AppSelect v-model="status" class="list__status" small :options="OPTIONS" aria-label="Which specs are shown" />
       </div>
-      <StaleCheck>
-        <AppSelect v-model="status" class="list__status" small block :options="OPTIONS" aria-label="Which specs are shown" />
-      </StaleCheck>
+      <OutdatedSpecs v-model="outdated" />
       <MissingHeaders />
     </div>
 
@@ -124,7 +136,8 @@ async function dispatchSelected() {
           :current="current" :selected="keys" @open="(s) => router.push(link(s.path, s.workspace))" @toggle="toggle" @select="(row, range) => select(rows, row, range)"
         />
       </section>
-      <p v-if="nothing" class="list__none">{{ nothingFor(filter) }}</p>
+      <p v-if="!specs.tree.length" class="list__none">No specs yet.</p>
+      <p v-else-if="nothing" class="list__none">{{ nothingFor(filter) }}</p>
     </div>
 
     <div v-if="selected.length" class="list__foot">
@@ -189,10 +202,12 @@ async function dispatchSelected() {
   color: var(--ink-3);
   cursor: pointer;
 }
+.list__views {
+  margin-right: auto;
+}
 .list__status {
-  flex: 1;
-  min-width: 0;
-  margin-left: -8px;
+  flex: none;
+  max-width: 45%;
 }
 .list__body {
   flex: 1;
