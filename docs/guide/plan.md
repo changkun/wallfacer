@@ -140,7 +140,7 @@ Comments are not kept in the repository. They are yours alone until you share th
 Only members of your organization who can read the repository at its host. To check this, Wallfacer puts a key into the repository with the first comment: a small reference named `refs/wallfacer/access/comments`, which is no branch and starts no build. Whoever can read the repository can read the key, and their Wallfacer shows it to the server. There is a new one each week. A repository without comments gets no key.
 
 - **You do not have to be able to push** to write comments. Until somebody who can push has commented too, there is no key, and the server relies on what each computer says about its access. Your comments are protected by the key once there is one and your computer has found it.
-- **Everybody needs this version of Wallfacer.** A computer with an older one shows no key, and gets only comments without one. Comments are complete for the whole team when all computers are updated.
+- **Everybody needs this version of Wallfacer.** The server sends no comments to a computer with v0.8.0 or older, and takes none from it. Comments are complete for the whole team when all computers are updated.
 - **If a comment of somebody else is missing**, check that `git fetch` works in the folder. Wallfacer asks the host when it connects, once an hour, and when somebody has made a new key.
 - Whoever loses access to the repository gets no comments after the next question to the host.
 

@@ -369,7 +369,7 @@ Put the server behind a proxy that adds HTTPS and lets WebSocket connections thr
 
 Have your proxy send requests to where `/readyz` answers 200. Whether a process has to be started again is what `/livez` tells.
 
-The process that was started last serves. To update the server, start the new version, wait until its `/readyz` answers 200, and stop the old one.
+The process that was started last serves. To update the server, start the new version, wait until its `/readyz` answers 200, and stop the old one. A server with v0.8.0 or older does not stand by: stop it before you start the new version.
 
 Without a database, do not run a second process. Each would have people and comments of its own.
 
