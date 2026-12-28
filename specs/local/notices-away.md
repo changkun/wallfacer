@@ -1,6 +1,6 @@
 ---
 title: "Notices Away from the Computer"
-status: drafted
+status: complete
 depends_on: []
 affects:
   - internal/notice/
@@ -84,7 +84,7 @@ rights and the ID of the person, and gives nothing more for this purpose.
 The texts were partly written by others, such as the title of an event. They are escaped, so
 that nobody is mentioned and no link hides its address.
 
-A message has the title, the line below it, the name of the workspace and, once
+A message has the title and the line below it, which names the workspace, and, once
 [another device](other-devices.md) can open the board, a link to the page.
 
 ## Not in this step

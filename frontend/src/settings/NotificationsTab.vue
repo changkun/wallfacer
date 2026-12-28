@@ -10,6 +10,7 @@ import type { EnvUpdatePayload } from '../api/types';
 import { askToNotify, mayAskToNotify, mayNotify, notificationsRefused, readPermission } from '../lib/notifications';
 import DayNotice from './DayNotice.vue';
 import { useEnv } from './env';
+import SlackCard from './SlackCard.vue';
 
 const { env, save } = useEnv();
 onActivated(() => readPermission()); // Vue ties the function to the first component that it is given for
@@ -62,4 +63,5 @@ const asking = useAction(askToNotify, { failed: 'The browser did not ask.' });
       </span>
     </div>
   </SettingsCard>
+  <SlackCard />
 </template>

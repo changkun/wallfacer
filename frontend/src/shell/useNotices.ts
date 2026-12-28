@@ -8,6 +8,7 @@ import { useOpenPage } from '../stores/openPage';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useAction } from '../ui/action';
 import { useToastStore } from '../ui/toast';
+import { useBeingHere } from './useBeingHere';
 
 /** Long enough for somebody who comes back to the page. */
 const STAYS_MS = 5 * 60_000;
@@ -17,8 +18,10 @@ export function useNotices() {
   const toasts = useToastStore();
   const workspaces = useWorkspacesStore();
   const opening = useAction(useOpenPage(), { failed: 'The page was not opened.' });
+  const here = useBeingHere();
 
   function tell({ id, title, text, path, workspace, call }: Notice) {
+    here.ask();
     const open = () => { if (path) void opening.run(path, workspace); };
     const looksHere = document.visibilityState === 'visible' && document.hasFocus();
     // Somebody who looks at the page on which it is has seen it happen.

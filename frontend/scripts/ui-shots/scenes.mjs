@@ -545,6 +545,8 @@ export const SCENES = {
   'settings-models': { at: '/settings?tab=models' },
   'settings-appearance': { at: '/settings?tab=appearance' },
   'settings-notifications': { at: '/settings?tab=notifications', open: (page) => page.getByRole('switch', { name: 'Your day' }).click() },
+  'settings-notifications-slack': { at: '/settings?tab=notifications', before: answers('**/api/slack', { connected: true, ended: false }) },
+  'settings-notifications-slack-ended': { at: '/settings?tab=notifications', before: answers('**/api/slack', { connected: true, ended: true }) },
   'settings-organizations': { at: '/settings?tab=organizations', before: inTwo },
   'settings-organizations-none': { at: '/settings?tab=organizations', before: alone },
   'settings-organizations-joining': { at: '/settings?tab=organizations', before: joining },

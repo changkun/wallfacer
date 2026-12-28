@@ -136,3 +136,13 @@ The texts of an event were written by others. They are therefore arguments of th
 Besides the reminders, the boards give it what [needs the person](automation.md#telling-the-person). Such a notice names its workspace, and a page opens that one before it follows the path.
 
 Each tab gets the notice, and one that shows the path of the notice already says nothing. They give the browser the same `tag`, so it shows one notification.
+
+### Away From the Computer
+
+`Crier.Say` also gives each notice to `notice.Away`. It sends the notice when nobody has used Wallfacer for two minutes and drops it when somebody has used it since, so a notice that was seen is not sent. Those that are due together are one message.
+
+- **What counts as use** is a press, a movement of the pointer, a scroll or an input in the page. `useBeingHere` in the console says so with `POST /api/notices/used`, at most once a minute, and with the first use after a notice. The server cannot conclude it from other requests, because an open page asks by itself.
+- **`Messenger` is all that a service has to do**: `Send` takes the notices. With `ErrNowhere` and `ErrRefused` it says that they are not to be tried again, and with `Later` when they are. After any other error they are tried again after a minute, until they are an hour old.
+- **What waits is in memory.** A restart within the two minutes loses it, and the board shows the same afterwards.
+
+[`slack.Connection`](auth-and-identity.md#slack) is the messenger.

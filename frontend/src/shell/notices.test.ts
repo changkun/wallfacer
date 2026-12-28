@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { defineComponent } from 'vue';
+import { defineComponent, ref } from 'vue';
 import { aWorkspace, control, FakeStream, press, Refusal, serve, settle, show, stores } from '../../tests/page';
 import { askToNotify } from '../lib/notifications';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -100,4 +100,42 @@ test('nobody is told what happens on the page that they look at', async () => {
   await say(FAILED);
   expect(document.body.textContent).toContain('add a parser');
   focus.mockRestore();
+});
+
+test('the server hears that somebody is there when they use the page, and not from an open page alone', async () => {
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+  const passes = (ms: number) => clock.mockReturnValue(performance.now() + ms);
+  const answers: Record<string, unknown> = { 'POST /api/notices/used': new Refusal(503, 'The server is stopping.') };
+  const server = serve(answers);
+  const said = () => server.sent('POST /api/notices/used').length;
+  const use = async (kind: string) => { document.body.dispatchEvent(new Event(kind, { bubbles: true })); await settle(); };
+  const open = ref(true);
+  await show(defineComponent({ components: { Page }, setup: () => ({ open }), template: '<Page v-if="open" />' }), { pinia });
+  passes(10 * 60_000);
+  await say(NOTICE);
+  expect(said()).toBe(0);
+
+  await use('pointermove');
+  expect(said()).toBe(1);
+  // It did not arrive, so the next one says it again.
+  answers['POST /api/notices/used'] = {};
+  await use('input');
+  expect(said()).toBe(2);
+  await use('wheel');
+  expect(said()).toBe(2);
+  passes(60_000);
+  await use('wheel');
+  expect(said()).toBe(3);
+  // What comes while they are there is seen with the next use.
+  await say({ ...NOTICE, id: 'n2' });
+  expect(said()).toBe(3);
+  await use('pointerdown');
+  expect(said()).toBe(4);
+
+  open.value = false;
+  await settle();
+  passes(60_000);
+  await use('pointerdown');
+  expect(said()).toBe(4);
+  clock.mockRestore();
 });

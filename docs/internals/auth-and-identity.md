@@ -102,6 +102,18 @@ A failed request has one meaning (`internal/github/errors.go`), and `failGitHub`
 
 `internal/linear` knows only the API, one GraphQL request for each question. `linearFailure` in `internal/handler/linear.go` gives each kind of error its sentence, and `internal/linear/lineartest` is a Linear for tests.
 
+## Slack
+
+`slack.Connection` holds the address of an incoming webhook: whoever has it can write to one place in one Slack, and can do nothing else. The person makes the app for it, with a manifest that the console puts into the link. Wallfacer has no app of its own, because installing one ends with a secret that a program on a computer cannot keep.
+
+- **`Connect` sends a first message** before the address is kept, so a wrong one is refused in the field.
+- **Only the hosts in `slack.Services` are taken**, with a path below `/services/`. Whatever a person enters or is told to enter, a notice goes to no other server.
+- **The address is a secret.** It is kept by an `envconfig.Secret` of the name `slack` and is in no answer, no log and no [backup](data-and-storage.md). It is also the path of each request, so these have no span, and `net/http`'s errors are taken without their address.
+- **Texts that others wrote** are escaped and sent as `verbatim`. Without that, the title of an event could mention a channel or hide where a link leads.
+- **A 403, 404 or 410 ends the connection**, and the person is told at the computer. A 429 is tried again after `Retry-After`.
+
+`internal/slack/slacktest` is a Slack for tests. `TestSlack_…` in `internal/edge` go through the server.
+
 ## Coordination
 
 People who work on the same repository can comment on each other's specs from their own computers. A central server, the coordinator, passes the comments on. `wallfacer run` holds one outgoing WebSocket connection for each [organization that the computer has joined](#the-organizations-of-a-computer).

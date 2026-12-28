@@ -680,6 +680,11 @@ Before you update:
 - **Analytics is a page of Settings.** The menu at the bottom of the navigation leads to it and
   shows what the workspace has spent in the last 30 days. Old links to it go on working.
 
+- **Notifications reach you in Slack while you are away.** Connect it under **Settings ›
+  Notifications**. When nobody has used Wallfacer for two minutes, a notification goes to
+  your own Slack, which brings it to the phone. Only its title and text are sent, and nothing
+  before you connect it.
+
 - **The computer stays awake while Wallfacer runs**, so that agents work on while you are
   away. The screen can still turn off, and a laptop that you close still sleeps. Switch it
   off under **Keep it awake** in **Settings › Execution**, or with

@@ -96,6 +96,18 @@ You are told of each thing once. Several that come together are one notification
 
 **Where** says whether this browser may show notifications. While no page of Wallfacer may, macOS and Linux show them by themselves.
 
+#### Slack, while you are away
+
+Slack brings a notification to your phone when you are not at the computer. It gets one when nobody has used Wallfacer for two minutes, and none that you have seen here: once you use the page again, what waits is not sent. Notifications that come together are one message.
+
+1. Press **Make the app in Slack**, choose your Slack there and press **Create**. The app belongs to you, and the only thing it can do is write to the place that you choose.
+2. In the app, open **Incoming Webhooks** and switch on **Activate Incoming Webhooks**, if it is off. Press **Add New Webhook to Workspace**, choose your own name and press **Allow**. An administrator of your Slack may have to approve the app.
+3. Copy the address under **Webhook URLs for Your Workspace**, enter it here and press **Connect**. A first message arrives at once.
+
+Slack then has the title and the text of each notification, such as the title of a task, of an event or of an error. It gets nothing before you connect it, and never code or the answer of an agent. In a channel, everybody there reads it. If a message in Slack does not reach your phone, look at the notification settings of Slack.
+
+The address is a secret, because whoever has it can write to that place. It is kept where the [API keys](#where-keys-are-kept) are, in the keyring or in the file `slack.secret`. **Disconnect** deletes it from this computer; the app stays in Slack until you delete it there. If Slack no longer takes the messages, for example because the app was removed, you are told here, and the page says **Ended**.
+
 ### Analytics
 
 What the open workspace spent, and how long its tasks took. This page is about one workspace; the others hold for all. See [Oversight and Analytics](oversight.md#the-workspace).
@@ -546,6 +558,7 @@ With `-home` or `WALLFACER_HOME`, that folder takes the place of `~/.wallfacer`.
 | `~/.wallfacer/agent-sessions/` | Chat and Plan session history |
 | `~/.wallfacer/github.secret` | The connection to GitHub, unless it is in the keyring |
 | `~/.wallfacer/linear.secret` | The key for Linear, unless it is in the keyring |
+| `~/.wallfacer/slack.secret` | The address in Slack that takes notifications, unless it is in the keyring |
 | `~/.wallfacer/server.json` | The organizations that this computer has joined, with their servers, and as whom |
 | `~/.wallfacer/server-….secret` | The token for each of them, unless it is in the keyring |
 | `~/.wallfacer/calendars/` | Your events, what is planned for them, and what was read from connected calendars |
