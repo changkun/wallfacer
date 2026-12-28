@@ -5,10 +5,10 @@ import { computed } from 'vue';
 import type { Workspace } from '../api/types';
 import type { Shipping } from '../api/types.gen';
 import { shortPath } from '../lib/workspaceName';
-import ShippingOffers from '../shipping/ShippingOffers.vue';
-import ShippingSentence from '../shipping/ShippingSentence.vue';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu from '../ui/AppMenu.vue';
+import ShippingOffers from './ShippingOffers.vue';
+import ShippingSentence from './ShippingSentence.vue';
 
 const props = defineProps<{ workspace: Workspace; /** It is the one that this tab shows, whose repositories can be asked. */ open: boolean }>();
 const emit = defineEmits<{ save: [patch: { shipping: Shipping } | { shipping_of: Record<string, Shipping> }] }>();

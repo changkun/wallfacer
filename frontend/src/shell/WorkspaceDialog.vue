@@ -14,8 +14,8 @@ import WorkspaceAccepting from './WorkspaceAccepting.vue';
 import WorkspaceFolders from './WorkspaceFolders.vue';
 import WorkspacePrograms from './WorkspacePrograms.vue';
 import WorkspaceRules from './WorkspaceRules.vue';
-import WorkspaceShipping from './WorkspaceShipping.vue';
 import WorkspaceTeams from './WorkspaceTeams.vue';
+import WorkspaceShipping from '../shipping/WorkspaceShipping.vue';
 import TeamSettings from '../team/TeamSettings.vue';
 
 const LIMITS = [
