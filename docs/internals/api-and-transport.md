@@ -137,7 +137,23 @@ A client that shows something live opens a stream. Most are server-sent events: 
 
 Each stream sends an event `heartbeat` every 15 seconds, and ends when its workspace is deleted. The streams that look at fixed intervals send something only when it differs from what they sent last.
 
-Two more routes stream plain text, because they pass on what an agent does. `…/tasks/{id}/logs` sends the stored turns of a task and then, while one is running, what its program prints. `phase=impl` and `phase=test` choose the turns before and after the start of the test. With `format=events` it is what the agents did, one `AgentEvent` a line, in a form that is the same for every program. `…/agent/messages/stream` sends the events of the answer that is being written in a chat, or 204 when there is none. Both send an empty line while nothing arrives, never inside a line. Both start from the beginning when they are opened again.
+Two more routes stream plain text, because they pass on what an agent does. `…/tasks/{id}/logs` sends the stored turns of a task and then, while one is running, what its program prints. `phase=impl` and `phase=test` choose the turns before and after the start of the test. With `format=events` it is what the agents did, one `AgentEvent` a line, in a form that is the same for every program. `…/agent/messages/stream` sends the events of the answer that is being written in a chat, or 204 when there is none. Both send an empty line while nothing arrives, never inside a line.
+
+### Only What Is New
+
+A task and a chat become long, so a client that has the beginning asks for the rest.
+
+| What | Asked with | What the answer begins with |
+|---|---|---|
+| The output of a task, `…/tasks/{id}/logs?format=events` | `after=`: the last turn that the client has whole | the turn after it |
+| The messages of a chat, `…/agent/messages?thread=` | `from=`: the time of the last message that the client has | this message, or the first of the chat when it was emptied meanwhile |
+| The history of a task, `…/tasks/{id}/events` | `after=`: the ID of the last entry, with `limit=` | the entry after it |
+
+In the events of a task a line `{"kind":"turn","turn":12}` comes before each turn. The one that is under way has the line without a number, because its number is known only when it is stored: a client that has lost the connection asks for the turns after the last one with a number, and drops what it has of the one without. When a task is tried again, it has another `execution_attempt` and its turns begin at 1; the output of the earlier attempt is deleted then.
+
+`last=` gives the end of the output of a task: so many bytes, from the beginning of a line on. When something comes before them, the first line is `{"type":"system","subtype":"earlier_left_out"}`. A wrong value of `after` or `last` is answered with 400 and the code `task_log_query_invalid`.
+
+The answer that is being written in a chat, `…/agent/messages/stream`, starts from its beginning when it is opened again.
 
 ### Many Streams over One Connection
 

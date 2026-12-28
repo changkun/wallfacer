@@ -845,6 +845,14 @@ Before you update:
 
 - With several pages open and many tasks, Wallfacer uses less of the processor.
 
+- **Long tasks and long chats stay quick.** The page asks only for what is new, where it loaded
+  everything again after each turn and each message. The steps of an answer in a chat are drawn
+  when you open them, and **Show earlier steps** adds 200 at a time and stays where you read.
+
+- API: with `format=events`, `…/tasks/{id}/logs` has a line of the kind `turn` before each turn.
+  `after` leaves out the turns up to one, `last` gives the end of the output, and `from` in
+  `…/agent/messages` the messages from one time on.
+
 - **Agents no longer get the secrets of Wallfacer itself**: the key of the server, the secret of
   the sign-in and the key of the session, when these are in the settings file or the
   environment. They still get the keys of the model providers and every other variable.

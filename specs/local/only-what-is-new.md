@@ -39,8 +39,9 @@ Measured in Chromium on a desktop computer, on the version of 2026-12-28:
 
 - **All three only grow.** The output of a turn that has ended never changes. A message of a
   chat and an entry of a history stay as they were written.
-- **Two things begin anew.** A chat whose messages were deleted, and a task that was put back and
-  has fewer turns than before.
+- **Two things begin anew.** A chat whose messages were deleted, and a task that is tried again,
+  which has a new `execution_attempt`. Until now such a task kept the output of its earlier run
+  beside that of the new one.
 - **A turn that is under way is not worth a position inside it.** Its output comes from memory,
   with empty lines that keep the connection open, and is stored in another form of the same
   lines. Its beginning is a position; a byte in it is not.
@@ -49,13 +50,13 @@ Measured in Chromium on a desktop computer, on the version of 2026-12-28:
 
 ## Design
 
-**A reader says how far it has come, and gets what follows.** The position is a number that the
-reader understands no more of than that it is sent back:
+**A reader says how far it has come, and gets what follows.** Each position is something that the
+answer has already:
 
 | What | Position | Asked with | Begins anew |
 |---|---|---|---|
-| Output of a task | The last turn that the page has whole | `GET /tasks/{id}/logs?format=events&after=<turn>` | The task has fewer turns than the page |
-| Messages of a chat | Text of the server, made of their number and the time of the first one | `GET /agent/messages?thread=<id>&after=<position>` | The server answers with all of them and says so |
+| Output of a task | The last turn that the page has whole | `GET /tasks/{id}/logs?format=events&after=<turn>` | The task has another `execution_attempt` |
+| Messages of a chat | The time of the last message | `GET /agent/messages?thread=<id>&from=<time>` | The answer begins with a message that the page does not have |
 | History of a task | The ID of the last entry | `GET /tasks/{id}/events?after=<id>`, which exists | Never |
 
 ### The output of a task
@@ -77,15 +78,10 @@ download has the whole output, as before.
 
 ### The messages of a chat
 
-The answer of `GET /agent/messages` is an object and no longer a list:
-
-```json
-{"messages": [], "position": "12-1766959200000000000", "all": false}
-```
-
-`all` is true when the messages are all there are, which is so without `after` and when the position
-is of another chat than the one that is there now. The page then puts them in place of its own, and
-otherwise adds them to them.
+The answer stays a list, and begins with the message of the time that was given, or with the first
+of several. That message proves that the page has the beginning of the same chat, so the page puts
+the answer in the place of this message and what follows it. When there is no message of that time,
+the chat was emptied, and the answer has all of it.
 
 The first look at a chat still loads all of it, once. Its header adds up what all answers have
 used, and an answer's cost, model and problem are read from its steps. To send a chat in pages the
@@ -113,7 +109,7 @@ history, so they are asked for when the history has got longer, and not every 4 
 
 ## Steps
 
-1. The server: `after` and the line of a turn for the output, `last` for its text, `after` for messages.
+1. The server: `after` and the line of a turn for the output, `last` for its text, `from` for messages.
 2. The output of a task on the page, with a list for each turn, and portions.
 3. Chats: added messages, and steps that are drawn when they are opened.
 4. The history and the times.
