@@ -17,7 +17,7 @@ affects:
   - docs/guide/
 effort: xlarge
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-28
 author: changkun
 dispatched_task_id: null
 ---
@@ -151,37 +151,117 @@ boundary that holds against an agent needs agents with rights of their own, whic
 |---|---|
 | The host of a repository | Who may read the code, and all that is about it; who may push |
 | The role in the organization | Who may change the organization itself |
-| Lead of a project, owner or reporter of a task | Who carries the work |
+| Owner of the workspace, lead of a project, owner or reporter of a task | Who carries the work |
 
-There are two roles: **owner** and **member**. An organization has at least one owner and can have several.
+The organization has two roles: **owner** and **member**. It has at least one owner and can have several. What they may
+do is one question, *is this an owner?*, and one place in the server asks it (`directory.own`):
 
-| | Everybody with access | Reporter | Owner of the task | Lead of the project | Owner of the organization |
+| | Member | Owner |
+|---|---|---|
+| Read the members, the rules and how the organization ships | ✓ | ✓ |
+| Invite and remove members, change roles, rename it | | ✓ |
+| Rules, exceptions, how the organization ships | | ✓ |
+
+What is done to the work has a table of its own:
+
+| | Everybody who sees the workspace | Reporter | Owner of the task | Lead of the project | Owner of the workspace |
 |---|---|---|---|---|---|
-| See a workspace and all in it | ✓ | | | | |
-| Write tasks, notes, comments, messages; make a project | ✓ | | | | |
-| Take a task that nobody owns | ✓ | | | | |
-| Withdraw a task that nobody owns | | ✓ | | ✓ | |
-| Start, stop, answer, accept, hand over | | | ✓ | | |
-| Take a task away from an owner who has gone | | | | ✓ | |
-| Rename, close, hand over a project | | | | ✓ | |
-| Take over a project whose lead has gone | ✓ | | | | |
-| Share a workspace, or stop sharing it | whoever shares it | | | | |
-| Invite and remove members, change roles | | | | | ✓ |
-| Rules, exceptions, how the organization ships | | | | | ✓ |
+| See it and all in it; write tasks, notes, comments, messages; make a project; move work to one | ✓ | | | | |
+| Change the text of a task that nobody has begun | ✓ | | | | |
+| Take a task that nobody has | ✓ | | | | |
+| Start, stop, answer, accept, hand over; change the text once it has begun | | | ✓ | | |
+| Withdraw a task that nobody works on | | ✓ | | ✓ | ✓ |
+| Take a task from whoever has it | | | | ✓ | ✓ |
+| End that a note is shared, also its author | | | | ✓ | ✓ |
+| Rename and close a project, change its goal, give it to somebody else | | | | ✓ | ✓ |
+| Rename the shared workspace, stop sharing it, give it to somebody else | | | | | ✓ |
 
-- *With access* is a member who can read every repository of the workspace, at its host, now. **An owner of
-  the organization who cannot read the code is not one of them.**
-- *Has gone* is somebody who is no longer a member or lost access.
-- No right can be given one by one, and there are no roles of one's own. A third role is added to this table when
-  somebody shows what it would be for.
-- One function answers all of it, on the server and on the computer: who, what they want to do, and to what. No
-  screen and no handler has a rule of its own.
+Three rules keep the table short:
+
+- **Who sees the workspace** is a member who can read every repository of it, at its host. An owner of
+  the organization who cannot read the code is not one of them.
+- **Who has gone holds nothing.** That is somebody who is no longer a member, or whom the host refuses the code. Their
+  task is one that nobody has. Their project is led by the owner of the workspace. Their workspace is there for
+  whoever takes it. A computer that is switched off says nothing: its person has not gone.
+- **Whoever holds the larger thing can do what the holder of the smaller one can.** So nothing is stuck while a
+  lead is on holiday, and a project without a lead has the owner of the workspace.
+
+No right can be given one by one, and there are no roles of one's own. A third role is added when
+somebody shows what it would be for.
+
+### One table for all
+
+`teamboard.Rights` is this table: what somebody wants to do, and who may. `teamboard.May` is the only function that reads
+it on the server and on the computer. The server sends the table with each view of a board, so a page offers what the server
+allows and has no rule of its own. Before, both had one, and they had come to disagree: after a day with a computer
+switched off, the page offered everybody to take over the tasks of its person, and the server refused it.
+
+Whether something is *possible now* is not a right. A task that is over cannot be taken by anybody, and
+that stays where the state of a task is looked at.
+
+### The lead
+
+Whoever makes a project leads it. The projects that a workspace has when it is shared are led by whoever shares it. The
+lead is kept on the server with the project and nowhere else: a person who works alone has no lead, because there is
+nobody to tell apart.
+
+A change of a name, a goal or the end of a project that somebody has made on their computer without the right goes
+back to what the team has. The page does not offer it, so this happens only when the lead changed in the meantime.
 
 ## Several organizations on a computer
 
-A workspace belongs to one organization, or to the person. A computer is connected once for each organization, and
-holds these connections beside each other. The menu of workspaces groups them by organization. Which organization's
-rules hold follows from the workspace, as it does today.
+**A workspace belongs to one organization, or to the person.** A computer is connected once for each organization, and
+holds these connections beside each other. They do not have to be at the same server.
+
+`workspace.Workspace` has one field for it, `organization`. It takes the place of the two that named one, for who is shown the tasks
+and for the shared board. It is empty while nobody has said anything:
+
+| The computer has joined | A workspace of which nobody has said it belongs to |
+|---|---|
+| None | The person |
+| One | That one. So who is in one organization never meets the question |
+| A second one | The first, which is written down before anything goes to the second. A new workspace asks |
+
+**An organization is told of its own workspaces and of nothing else.** Its server gets the names of the repositories in them, the keys
+of these, and what people write there. A repository of another employer is not named there, and neither is one of a
+workspace that belongs to the person. Leaving an organization gives its workspaces to nobody: they stay as they are,
+without a team, until the person says otherwise or joins it again.
+
+### What there is once for each organization
+
+One type has all of it, and it is made when the computer joins and ends when it leaves: the connection, the answers of the
+hosts about the repositories of its workspaces, the comments that others have written, the client for the boards, and
+what asks for the rules. A `Board` asks which one its workspace belongs to, each time it needs one.
+
+**Rules follow the repository**, as they do today, and not the workspace. Otherwise, a workspace of one's own with the same
+folder would get around them. When two organizations have rules for one repository, those of the one that was
+joined first hold.
+
+One switch says whether anything goes to a server at all, for all of them.
+
+### Joining and leaving
+
+`server.json` has a list, and each token is a secret of its own. A file with one server, as version 0.8 writes it, is read
+as a list of one.
+
+| | Does |
+|---|---|
+| `wallfacer auth login --server <address>` | Joins one more. The same organization again takes the place of the connection before |
+| `wallfacer auth logout --server <address>` | Leaves those at this server |
+| `wallfacer auth logout` | Leaves all, and signs out at latere.ai |
+| `wallfacer auth whoami` | Lists them |
+
+**Settings → Organizations** lists them with their server, as whom the computer is connected, and whether it is at
+the moment. There one can be left, and another one joined: the page asks for the address, shows the code and opens the page
+of the server that confirms it.
+
+### On the screen
+
+- The menu of workspaces groups them under the names of the organizations, and those of the person under **Only yours**, as soon as there
+  are two groups.
+- The settings of a workspace say under **Team** whom it belongs to. While it shows a board of the team, that is fixed.
+- A new workspace asks for it when the computer has joined two or more.
+- The boards of a team that one can open name their organization when there are two or more.
 
 ## Steps
 
@@ -191,7 +271,8 @@ rules hold follows from the workspace, as it does today.
 4. **Done.** A shared board becomes a shared workspace: its projects, and its [notes and files](shared-notes-and-files.md), are on
    the server.
 5. A project has a lead, once a workspace has more than one person. One function for all rights, with the table above as its test.
-6. Several organizations on a computer.
+6. Several organizations on a computer: a list of memberships, and a workspace that says whom it belongs to.
+7. One can be joined and left in the settings.
 
 ## Tests
 
@@ -203,19 +284,21 @@ rules hold follows from the workspace, as it does today.
 - A message reaches a task of another project.
 - Two tasks of two projects that change one file are both told.
 - A project with open tasks is not closed, and the first one never.
+- Each row of the table of rights, for each of its columns and for somebody who has gone, as requests to the server.
+- After two days with a computer switched off, nobody but the lead can take its tasks.
+- A computer in two organizations tells each server only of the repositories in the workspaces of that one, and shows a comment
+  of one organization in no workspace of the other.
+- What was there before the second organization was joined belongs to the first.
 
 ## Out of scope
 
 - Agents with an identity and rights of their own.
 - Groups inside an organization, roles of one's own, and projects that some members with access cannot see.
 
-## Open questions
+## Decided
 
-Each has the answer that is built unless the person who decides says otherwise.
-
-1. Is an organization a team, without teams inside? **Yes.**
-2. Does everybody who can read the repositories of a workspace see all of its projects? **Yes.** A private project would
+1. An organization is one team, without teams inside.
+2. Everybody who can read the repositories of a workspace sees all of its projects. A private project would
    hide what others are about to change in the same code.
-3. Are two roles enough? **Yes.** Who may only look is somebody whom the host lets read and not push.
-4. May agents read the names of tasks in other projects? **Yes, the names and nothing else.** Without them there is nobody
-   to write to.
+3. Two roles are enough. Who may only look is somebody whom the host lets read and not push.
+4. Agents may read the names of tasks in other projects, and nothing else. Without them there is nobody to write to.
