@@ -446,8 +446,8 @@ describe('the list', () => {
     const edge = document.querySelector<HTMLElement>('[role="separator"]')!;
     const drag = async (by: number) => {
       edge.dispatchEvent(new PointerEvent('pointerdown', { clientX: 280, bubbles: true }));
-      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 280 + by }));
-      document.dispatchEvent(new PointerEvent('pointerup'));
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 280 + by, bubbles: true }));
+      document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
       await settle();
       return edge.getAttribute('aria-valuenow');
     };

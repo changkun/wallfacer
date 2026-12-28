@@ -26,10 +26,10 @@ describe('the list beside the chat', () => {
     await drag(248, 348);
     expect(edge().getAttribute('aria-valuenow')).toBe('348');
     await drag(348, 1000);
-    expect(edge().getAttribute('aria-valuenow')).toBe('480');
-    await drag(480, 380);
+    expect(edge().getAttribute('aria-valuenow')).toBe('520');
+    await drag(520, 420);
     await key(edge(), 'ArrowLeft');
-    expect(localStorage.getItem('wallfacer-chat-sessions-width')).toBe('364');
+    expect(localStorage.getItem('wallfacer-chat-sessions-width')).toBe('400');
   });
 
   it('goes away when it is pulled together, and comes back with its width', async () => {

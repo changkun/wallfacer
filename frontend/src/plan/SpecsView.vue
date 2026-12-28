@@ -13,13 +13,14 @@ import { useOrganizationsNow } from '../stores/organizations';
 import { useSpecStore } from '../stores/specs';
 import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
+import PaneEdge from '../ui/PaneEdge.vue';
+import { usePaneWidth } from '../ui/paneWidth';
 import CommentNotices from './CommentNotices.vue';
 import NextSteps from './NextSteps.vue';
 import PromptPage from './PromptPage.vue';
 import RoadmapPage from './RoadmapPage.vue';
 import SpecList from './SpecList.vue';
 import SpecPage from './SpecPage.vue';
-import { MAX, MIN, usePaneWidth } from './usePaneWidth';
 import { usePlanAddress } from './usePlanAddress';
 
 const auth = useAuthStore();
@@ -28,7 +29,8 @@ const workspace = useOpenWorkspaceStore();
 const specs = useSpecStore();
 
 usePlanAddress();
-const { width, folded, fold, resize, drag } = usePaneWidth();
+const pane = usePaneWidth({ width: 'wallfacer-spec-sidebar-width', folded: 'wallfacer-spec-tree-collapsed' }, 280);
+const { width, folded, fold } = pane;
 
 useFileComments();
 useOrganizationsNow();
@@ -55,10 +57,7 @@ const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] ||
 <template>
   <div class="plan under-bar" :class="{ 'has-page': open }">
     <SpecList v-show="!folded" class="plan__list" :style="{ '--list-width': `${width}px` }" @fold="fold(true)" />
-    <div
-      v-show="!folded" class="plan__edge" role="separator" aria-orientation="vertical" aria-label="Width of the list" tabindex="0"
-      :aria-valuenow="width" :aria-valuemin="MIN" :aria-valuemax="MAX" @pointerdown="drag" @keydown.left.prevent="resize(width - 20)" @keydown.right.prevent="resize(width + 20)"
-    />
+    <PaneEdge v-show="!folded" class="plan__edge" :pane="pane" />
     <button v-if="folded" type="button" class="plan__rail" title="Show the list" aria-label="Show the list" @click="fold(false)"><AppIcon name="sidebar" :size="15" /></button>
 
     <div class="plan__page" data-plan-pane>
@@ -89,18 +88,6 @@ const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] ||
   flex: none;
   width: var(--list-width);
   border-right: 1px solid var(--rule);
-}
-.plan__edge {
-  flex: none;
-  z-index: 1;
-  width: 7px;
-  margin: 0 -4px;
-  cursor: col-resize;
-  touch-action: none;
-}
-.plan__edge:hover,
-.plan__edge:focus-visible {
-  background: var(--rule-2);
 }
 .plan__rail {
   flex: none;
