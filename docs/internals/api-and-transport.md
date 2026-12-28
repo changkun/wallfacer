@@ -188,8 +188,11 @@ A page that takes nothing for 20 seconds loses its connection. One slow stream h
 | `counts` | at the start, and when a number changes in any workspace | how many tasks run and wait in every workspace that the caller may see and that has such tasks |
 | `previews` | at the start, and when one starts, changes or ends | all [previews](preview.md) of the workspace |
 | `projects` | at the start, and when one is made or changed | all [projects](workspaces-and-config.md#projects) of the workspace |
+| `workspace` | at the start, and when it has changed: its settings, a switch of the automation, a limit, Linear, a step that [rests](automation.md#circuit-breakers) | the workspace as `GET …` returns it |
 
 Every event about tasks has an `id`, which says to which workspace, which opening of its store and which change it belongs. A client that connects again passes the latest `id` back unread, as `last_event_id` in the address or in the header `Last-Event-ID`. It gets the changes it missed, or a snapshot when the server no longer has them. How many the store keeps, and why the numbers start again, is in [Telling Others About a Change](data-and-storage.md#telling-others-about-a-change).
+
+`workspace` also tells what the server has changed by itself, as when an answer that was cut off switches Implement off. Whoever changes something that `workspaceState` has publishes `boards.settings`, and each stream sends the state when it differs from what it sent last. A change of a task does not lead to that comparison, because the state is worked out with git.
 
 The stream subscribes before it reads the tasks, so no change falls in between. A client that reads too slowly is cut off and has to connect again. So one slow page cannot hold up the others.
 

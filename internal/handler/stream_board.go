@@ -57,6 +57,7 @@ type boardStream struct {
 	rules  *boardRules       // which it knows
 	ruled  bool              // whether it knows any, or that there are none
 	known  []project.Project // the projects that it knows
+	shown  *workspaceState   // what it knows of the workspace itself
 }
 
 // catchUp brings the client up to date: by the changes since the event it

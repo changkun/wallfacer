@@ -401,7 +401,7 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		failWorkspace(w, r, err, before.Folders, failWorkspaceNotSaved)
 		return
 	}
-	h.boards.changed.Publish(struct{}{})
+	h.boards.tellSettings()
 	if ws.Organization != before.Organization {
 		h.TeamsChanged()
 	}

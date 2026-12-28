@@ -17,16 +17,19 @@ import (
 // It wraps the generic [circuitbreaker.BackoffBreaker] and adds domain-specific
 // metadata (last failure reason and task ID) for health reporting.
 type watcherBreaker struct {
-	breaker    *circuitbreaker.BackoffBreaker
+	breaker *circuitbreaker.BackoffBreaker
+	// changed is called when the watcher begins or ends a pause.
+	changed    func()
 	mu         sync.Mutex
 	lastReason string
 	lastTaskID *uuid.UUID
 }
 
 // newWatcherBreaker creates a watcherBreaker with default backoff configuration.
-func newWatcherBreaker() *watcherBreaker {
+func newWatcherBreaker(changed func()) *watcherBreaker {
 	return &watcherBreaker{
 		breaker: circuitbreaker.NewBackoff(circuitbreaker.BackoffConfig{}),
+		changed: changed,
 	}
 }
 
@@ -47,11 +50,20 @@ func (wb *watcherBreaker) recordFailure(taskID *uuid.UUID, reason string) int {
 		wb.lastTaskID = nil
 	}
 	wb.mu.Unlock()
-	return wb.breaker.RecordFailure()
+	failures := wb.breaker.RecordFailure()
+	wb.changed()
+	// A pause ends without anybody doing anything.
+	if ends, paused := wb.breaker.RetryAt(); paused {
+		time.AfterFunc(time.Until(ends), wb.changed)
+	}
+	return failures
 }
 
 // recordSuccess resets the failure state and clears the last failure metadata.
 func (wb *watcherBreaker) recordSuccess() {
+	if wb.breaker.Failures() > 0 {
+		defer wb.changed()
+	}
 	wb.breaker.RecordSuccess()
 	wb.mu.Lock()
 	wb.lastReason = ""
@@ -59,7 +71,7 @@ func (wb *watcherBreaker) recordSuccess() {
 	wb.mu.Unlock()
 }
 
-// watcherHealthEntry is the per-watcher health state returned by GET /api/config.
+// watcherHealthEntry is how a watcher stands, as [workspaceState] tells it.
 //
 //ts:export WatcherHealth
 type watcherHealthEntry struct {
@@ -70,8 +82,7 @@ type watcherHealthEntry struct {
 	LastReason string     `json:"last_reason,omitempty"`
 }
 
-// healthEntry builds a watcherHealthEntry snapshot for inclusion in the
-// GET /api/config response, reporting current breaker state and last failure.
+// healthEntry is how the watcher of this name stands now. The cause is in it during a pause only.
 func (wb *watcherBreaker) healthEntry(name string) watcherHealthEntry {
 	open := wb.breaker.IsOpen()
 	entry := watcherHealthEntry{

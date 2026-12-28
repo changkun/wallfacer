@@ -165,7 +165,7 @@ A breaker stops something that keeps failing, and lets it try again later. There
 
 **The launch breaker** counts agent processes that could not be started. One that starts and crashes later does not count. After `WALLFACER_CONTAINER_CB_THRESHOLD` failures in a row (5) no agent of a task is started for `WALLFACER_CONTAINER_CB_OPEN_SECONDS` (30), and auto-promote and the retry after a crash wait as well. Then the breaker admits one attempt. A success closes it, a failure blocks again. The names say "container", but the agents are ordinary processes.
 
-**Each watcher has a breaker of its own**, except for the one of the routines. After an error the watcher rests for 30 seconds, and after each further one twice as long, up to five minutes. One success ends this. The others go on, and so does everything that a person does by hand. The breakers belong to the workspace, so an error in one does not stop the automation of another. A commit that failed after auto-submit counts against auto-submit. `GET …`, the workspace itself, lists the states in `watcher_health`, and the console shows them.
+**Each watcher has a breaker of its own**, except for the one of the routines. After an error the watcher rests for 30 seconds, and after each further one twice as long, up to five minutes. One success ends this. The others go on, and so does everything that a person does by hand. The breakers belong to the workspace, so an error in one does not stop the automation of another. A commit that failed after auto-submit counts against auto-submit. `GET …`, the workspace itself, lists the states in `watcher_health`, and its [stream](api-and-transport.md#the-stream-of-tasks) tells when a rest begins and when it is over.
 
 ## Adding a Watcher
 

@@ -323,6 +323,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 	h.cachedMaxParallel.Invalidate()
 	h.cachedMaxTestParallel.Invalidate()
 	h.wishes.Invalidate()
+	h.boards.settings.Publish(struct{}{}) // which has the limit
 
 	// More tasks may run now, in every workspace that has no limit of its own.
 	h.eachBoard(func(b *Board) {

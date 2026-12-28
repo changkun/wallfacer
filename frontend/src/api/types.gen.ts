@@ -4725,7 +4725,7 @@ export interface WaitingComputer {
   name: string;
 }
 
-/** watcherHealthEntry is the per-watcher health state returned by GET /api/config. */
+/** watcherHealthEntry is how a watcher stands, as [workspaceState] tells it. */
 export interface WatcherHealth {
   name: string;
   healthy: boolean;

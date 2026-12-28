@@ -26,10 +26,12 @@ import (
 	"latere.ai/x/pkg/metrics"
 	"latere.ai/x/pkg/wait/waittest"
 
+	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/edge"
 	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/look"
@@ -166,6 +168,8 @@ type stubRunner struct {
 
 	workspaces *workspace.Manager // where the tasks are that it is asked to run
 
+	definitions string // the folder with the person's agents and flows, or empty for the built-in ones only
+
 	mu     sync.Mutex
 	runs   map[uuid.UUID]agentRun
 	synced map[uuid.UUID]bool // task to the session it was synced with
@@ -275,6 +279,31 @@ func (r *stubRunner) HandOver(ctx context.Context, t *store.Task) (map[string]te
 func (r *stubRunner) Settle(ctx context.Context, folder string) error {
 	_ = r.MockRunner.Settle(ctx, folder) // it never fails
 	return r.settleErr
+}
+
+func (r *stubRunner) AgentsDir() string { return filepath.Join(r.definitions, "agents") }
+func (r *stubRunner) FlowsDir() string  { return filepath.Join(r.definitions, "flows") }
+
+func (r *stubRunner) AgentsRegistry() *agents.Registry {
+	if r.definitions == "" {
+		return r.MockRunner.AgentsRegistry()
+	}
+	found, err := agents.NewMergedRegistry(r.AgentsDir())
+	if err != nil {
+		panic(err)
+	}
+	return found
+}
+
+func (r *stubRunner) FlowsRegistry() *flow.Registry {
+	if r.definitions == "" {
+		return r.MockRunner.FlowsRegistry()
+	}
+	found, err := flow.NewMergedRegistry(r.FlowsDir())
+	if err != nil {
+		panic(err)
+	}
+	return found
 }
 
 func (r *stubRunner) ListProcesses() ([]executor.Process, error) { return r.containers, nil }

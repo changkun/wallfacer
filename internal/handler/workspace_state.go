@@ -6,6 +6,7 @@ package handler
 import (
 	"context"
 	"net/http"
+	"reflect"
 
 	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -36,6 +37,21 @@ type workspaceState struct {
 // GetWorkspace returns the workspace with its settings and the state of its
 // automation.
 func (b *Board) GetWorkspace(w http.ResponseWriter, r *http.Request) {
+	reply.JSON(w, http.StatusOK, b.state(r))
+}
+
+// sendWorkspace sends the state of the workspace unless the client knows it.
+func (s *boardStream) sendWorkspace(r *http.Request) error {
+	now := s.state(r)
+	if s.shown != nil && reflect.DeepEqual(*s.shown, now) {
+		return nil
+	}
+	s.shown = &now
+	return s.out.JSON("workspace", now)
+}
+
+// state returns the workspace as the person who asks sees it.
+func (b *Board) state(r *http.Request) workspaceState {
 	state := workspaceState{
 		Workspace:     b.workspaceDTO(r, b.record()),
 		Automation:    b.automationSwitches(),
@@ -57,7 +73,7 @@ func (b *Board) GetWorkspace(w http.ResponseWriter, r *http.Request) {
 	for _, name := range []string{"auto-promote", "auto-retry", "auto-test", "auto-submit", "auto-sync", "auto-review", "host"} {
 		state.WatcherHealth = append(state.WatcherHealth, b.breakers[name].healthEntry(name))
 	}
-	reply.JSON(w, http.StatusOK, state)
+	return state
 }
 
 // automationSwitches says what the automation of a workspace does by itself, as a person
@@ -132,6 +148,7 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	b.startPasses(passes...)
+	b.boards.settings.Publish(struct{}{})
 	if err := b.workspace.SetSwitches(b.id, workspace.Switches{
 		Autoimplement: req.Autoimplement, Autotest: req.Autotest,
 		Autosubmit: req.Autosubmit, Autosync: req.Autosync, Review: req.Review,

@@ -27,6 +27,9 @@ import (
 //	              of it, and null when it shows none any more
 //	rules         the rules of the organization that hold for the workspace, and null
 //	              without any
+//	projects      the projects of the workspace, all of them
+//	workspace     the workspace with its settings and the state of its automation, as
+//	              GetWorkspace returns it, also when the server has changed that by itself
 //	heartbeat     nothing has happened
 //
 // A client that connects again with the id of the last event it received, in
@@ -45,6 +48,8 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 	defer b.store.Unsubscribe(subscription)
 	elsewhere, changed := b.boards.changed.SubscribeWake()
 	defer b.boards.changed.UnsubscribeWake(elsewhere)
+	settings, set := b.boards.settings.SubscribeWake()
+	defer b.boards.settings.UnsubscribeWake(settings)
 	previews, unwatch := b.runner.Previews().Watch()
 	defer unwatch()
 	wrong, ignore := b.production.Watch()
@@ -75,6 +80,9 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 	if err := s.sendProjects(r.Context()); err != nil {
 		return
 	}
+	if err := s.sendWorkspace(r); err != nil {
+		return
+	}
 
 	keepalive := time.NewTicker(constants.SSEKeepaliveInterval)
 	defer keepalive.Stop()
@@ -101,6 +109,8 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 			if err == nil {
 				err = s.sendProjects(r.Context())
 			}
+		case <-set:
+			err = s.sendWorkspace(r)
 		case <-previews:
 			err = s.sendPreviews(r.Context())
 		case <-wrong:

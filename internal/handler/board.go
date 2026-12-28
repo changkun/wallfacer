@@ -116,16 +116,17 @@ func (h *Handler) newBoard(id string, slot *boardSlot) (*Board, error) {
 	if err != nil {
 		return nil, err
 	}
+	rests := func() { h.boards.settings.Publish(struct{}{}) }
 	b := &Board{
 		Handler: h, id: id, key: opened.Key, store: opened.Store, slot: slot, leave: leave,
 		breakers: map[string]*watcherBreaker{
-			"auto-promote": newWatcherBreaker(),
-			"auto-retry":   newWatcherBreaker(),
-			"auto-test":    newWatcherBreaker(),
-			"auto-submit":  newWatcherBreaker(),
-			"auto-sync":    newWatcherBreaker(),
-			"auto-review":  newWatcherBreaker(),
-			"host":         newWatcherBreaker(),
+			"auto-promote": newWatcherBreaker(rests),
+			"auto-retry":   newWatcherBreaker(rests),
+			"auto-test":    newWatcherBreaker(rests),
+			"auto-submit":  newWatcherBreaker(rests),
+			"auto-sync":    newWatcherBreaker(rests),
+			"auto-review":  newWatcherBreaker(rests),
+			"host":         newWatcherBreaker(rests),
 		},
 		reviewInFlight: make(map[uuid.UUID]struct{}),
 		failures:       map[string]string{},

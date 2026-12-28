@@ -1764,7 +1764,7 @@ func TestCreateTask_ScheduledTaskNotAutoPromotedBeforeScheduledAt(t *testing.T) 
 // the failure counter and closes the breaker.
 func TestWatcherBreaker_RecordSuccessResets(t *testing.T) {
 	t.Parallel()
-	wb := newWatcherBreaker()
+	wb := newWatcherBreaker(func() {})
 
 	wb.recordFailure(nil, "error 1")
 	wb.recordFailure(nil, "error 2")

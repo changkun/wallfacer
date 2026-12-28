@@ -151,7 +151,7 @@ func (b *Board) ShareWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	b.readTeamBoard()
 	b.syncTeam(ctx, b.desk.Load(), true)
-	b.boards.changed.Publish(struct{}{})
+	b.boards.tellSettings()
 	reply.JSON(w, http.StatusOK, b.workspaceDTO(r, ws))
 }
 
@@ -201,7 +201,7 @@ func (b *Board) leaveTeamBoard(w http.ResponseWriter, r *http.Request, d *desk.D
 		return
 	}
 	b.readTeamBoard()
-	b.boards.changed.Publish(struct{}{})
+	b.boards.tellSettings()
 	reply.JSON(w, http.StatusOK, b.workspaceDTO(r, ws))
 }
 

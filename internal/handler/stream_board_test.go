@@ -15,11 +15,13 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/auth"
+	"latere.ai/x/wallfacer/internal/linear/lineartest"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
@@ -52,7 +54,9 @@ type boardClient struct {
 	team     chan string // and of the board of the team
 	rules    chan string // and of the rules of the organization
 	projects chan string // and of the projects
-	hangUp   func()
+	// workspace is what the events said of the workspace itself.
+	workspace chan string
+	hangUp    func()
 }
 
 type streamedResponse struct {
@@ -82,7 +86,7 @@ func (a *api) connect(t *testing.T, query, lastEventID string) *boardClient {
 		a.mux.ServeHTTP(streamedResponse{http.Header{}, sent}, req)
 		_ = sent.Close()
 	}()
-	c := &boardClient{events: make(chan boardEvent, 1024), counts: make(chan string, 1024), previews: make(chan string, 1024), wrong: make(chan string, 1024), team: make(chan string, 1024), rules: make(chan string, 1024), projects: make(chan string, 1024)}
+	c := &boardClient{events: make(chan boardEvent, 1024), counts: make(chan string, 1024), previews: make(chan string, 1024), wrong: make(chan string, 1024), team: make(chan string, 1024), rules: make(chan string, 1024), projects: make(chan string, 1024), workspace: make(chan string, 1024)}
 	go func() {
 		defer close(c.events)
 		var event boardEvent
@@ -111,6 +115,8 @@ func (a *api) connect(t *testing.T, query, lastEventID string) *boardClient {
 					c.rules <- event.data
 				case "projects":
 					c.projects <- event.data
+				case "workspace":
+					c.workspace <- event.data
 				case "heartbeat":
 				default:
 					c.events <- event
@@ -141,6 +147,18 @@ func (c *boardClient) next(t *testing.T, name string) boardEvent {
 		t.Fatalf("no event, want %s", name)
 	}
 	return boardEvent{}
+}
+
+// tells returns what the next event says of the workspace.
+func (c *boardClient) tells(t *testing.T) string {
+	t.Helper()
+	select {
+	case state := <-c.workspace:
+		return state
+	case <-time.After(longestPause):
+		t.Fatal("the stream says nothing more of the workspace")
+		return ""
+	}
 }
 
 func (a *api) rename(t *testing.T, id uuid.UUID, title string) {
@@ -247,6 +265,95 @@ func TestTaskStream_SnapshotWhenTheGapIsUnknown(t *testing.T) {
 		a.rename(t, id, fmt.Sprint("title ", i))
 	}
 	a.connect(t, "", first).next(t, "snapshot")
+}
+
+// longestPause is longer than the server takes for anything it does by itself here. In a bubble of synctest it
+// costs nothing.
+const longestPause = 2 * waitLimit
+
+// A page hears of every change to the workspace that it shows, whoever made it.
+func TestTaskStream_TellsOfTheWorkspace(t *testing.T) {
+	t.Parallel()
+	a, there := newManagedAPI(t, t.TempDir()), lineartest.New(t, "ENG")
+	a.reachLinear(there)
+	task := a.createTask(t, "too long")
+	page := a.connect(t, "", "")
+	next := func(want ...string) {
+		t.Helper()
+		state := page.tells(t)
+		for _, part := range want {
+			if !strings.Contains(state, part) {
+				t.Fatalf("the stream says of the workspace %s, want %s", state, part)
+			}
+		}
+	}
+	next(`"id":"`+a.ws+`"`, `"autoimplement":false`, `"autotest":false`, `"parallel_limit":1`, `"linear":false`)
+	put := func(path, body string) {
+		t.Helper()
+		if rec := a.do(http.MethodPut, path, body); rec.Code >= http.StatusBadRequest {
+			t.Fatalf("PUT %s: %d %s", path, rec.Code, rec.Body)
+		}
+	}
+	put("/automation", `{"autoimplement":true,"autotest":true}`)
+	next(`"autoimplement":true`, `"autotest":true`)
+	a.h.StopImplementing(task)
+	next(`"autoimplement":false`, `"autotest":true`)
+	put("/api/env", `{"max_parallel_tasks":7}`)
+	next(`"parallel_limit":7`)
+	put("/api/workspaces/"+a.ws, `{"max_parallel":2,"workflow":"agent/impl"}`)
+	next(`"parallel_limit":2`, `"workflow":"agent/impl"`)
+	put("/api/linear", `{"key":"`+lineartest.Key+`"}`)
+	next(`"linear":true`)
+	wantReply(t, a.do(http.MethodDelete, "/api/linear", ""), http.StatusNoContent, "")
+	next(`"linear":false`)
+	a.r.definitions = t.TempDir()
+	for _, made := range []struct{ all, body, one, workflow string }{
+		{"/api/agents", `{"slug":"mine","title":"Mine","prompt_tmpl":"Do it."}`, "/api/agents/mine", "agent/mine"},
+		{"/api/flows", `{"slug":"ours","name":"Ours","steps":[{"agent_slug":"impl"}]}`, "/api/flows/ours", "ours"},
+	} {
+		wantReply(t, a.do(http.MethodPost, made.all, made.body), http.StatusCreated, "")
+		put("/api/workspaces/"+a.ws, `{"workflow":"`+made.workflow+`"}`)
+		next(`"workflow":"` + made.workflow + `"`)
+		wantReply(t, a.do(http.MethodDelete, made.one, ""), http.StatusNoContent, "")
+		next(`"workflow":"implement"`)
+	}
+}
+
+// A page hears nothing of a request that has left everything as it was.
+func TestTaskStream_TellsOfTheWorkspaceOnce(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		a := newAPI(t)
+		page := a.connect(t, "", "")
+		page.tells(t)
+		wantReply(t, a.do(http.MethodPut, "/automation", `{"autotest":false}`), http.StatusOK, "")
+		synctest.Wait()
+		select {
+		case again := <-page.workspace:
+			t.Errorf("the stream says again %s", again)
+		default:
+		}
+	})
+}
+
+// A page hears when a part of the automation stops after an error, when its pause is over, and when it stops
+// again.
+func TestTaskStream_TellsWhichAutomationPauses(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		a := newAPI(t)
+		a.seed(t, store.TaskStatusBacklog, "")
+		page := a.connect(t, "", "")
+		a.b.failSavesAfter(0)
+		a.switchOn(t, "autoimplement")
+		a.automate(t)
+		for _, want := range []string{`{"name":"auto-promote","healthy":false,"failures":1,"retry_at":"`, `{"name":"auto-promote","healthy":true,"failures":1}`, `{"name":"auto-promote","healthy":false,"failures":2,"retry_at":"`} {
+			said := page.tells(t)
+			for !strings.Contains(said, want) {
+				said = page.tells(t)
+			}
+		}
+	})
 }
 
 // A person hears of the tasks of their organization only, as in the list.
