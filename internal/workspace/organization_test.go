@@ -5,8 +5,6 @@ package workspace
 
 import (
 	"errors"
-	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 )
@@ -108,21 +106,5 @@ func TestUpdate_AnotherOrganization(t *testing.T) {
 	}
 	if got := belongs(t, m); !slices.Equal(got, []string{chess}) {
 		t.Errorf("it belongs to %q", got)
-	}
-}
-
-// Version 0.8 has written to whom a workspace is shown, and nothing about the others.
-func TestListWorkspaces_ShownInVersion08(t *testing.T) {
-	m, dir, _ := newCountingManager(t)
-	text := `[{"id":"a","folders":["/a"],"shown_to":"` + acme + `"},{"id":"b","folders":["/b"]}]`
-	if err := os.WriteFile(filepath.Join(dir, "workspaces.json"), []byte(text), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	list, err := m.ListWorkspaces(nil)
-	if err != nil || len(list) != 2 {
-		t.Fatalf("there are %+v, %v", list, err)
-	}
-	if a, b := list[0], list[1]; a.Organization != acme || !a.Shown || b.Organization != "" || b.Shown {
-		t.Errorf("the first is %+v, the second %+v", a, b)
 	}
 }

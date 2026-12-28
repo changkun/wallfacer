@@ -50,16 +50,3 @@ func (w *Workspace) checkShipping(had []string) error {
 	w.ShippingOf = of
 	return nil
 }
-
-// PushByDefault gives the choice to push to all workspaces that have none. It is
-// for a setting of the whole server that existed before the choices did.
-func (m *Manager) PushByDefault() error {
-	return m.mutateGroups(func(groups []Workspace) ([]Workspace, error) {
-		for i := range groups {
-			if groups[i].Shipping == (shipchoice.Shipping{}) {
-				groups[i].Shipping = shipchoice.Shipping{Land: shipchoice.LandPush, Release: shipchoice.ReleaseNone}
-			}
-		}
-		return groups, nil
-	})
-}

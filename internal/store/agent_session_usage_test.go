@@ -4,17 +4,13 @@
 package store
 
 import (
-	"path/filepath"
-	"strings"
 	"testing"
 	"time"
-
-	"latere.ai/x/wallfacer/internal/prompts"
 )
 
 func TestAppendAgentSessionUsage_RoundtripsRecord(t *testing.T) {
 	root := t.TempDir()
-	key := prompts.WorkspaceDataKey([]string{"/repo/a"})
+	const key = "0123456789abcdef"
 
 	now := time.Now().UTC().Truncate(time.Second)
 	want := TurnUsageRecord{
@@ -46,7 +42,7 @@ func TestAppendAgentSessionUsage_RoundtripsRecord(t *testing.T) {
 
 func TestReadAgentSessionUsage_MissingFileReturnsEmpty(t *testing.T) {
 	root := t.TempDir()
-	key := prompts.WorkspaceDataKey([]string{"/repo/never-written"})
+	const key = "0123456789abcdef"
 
 	got, err := ReadAgentSessionUsage(root, key, time.Time{})
 	if err != nil {
@@ -59,7 +55,7 @@ func TestReadAgentSessionUsage_MissingFileReturnsEmpty(t *testing.T) {
 
 func TestReadAgentSessionUsage_FiltersBySince(t *testing.T) {
 	root := t.TempDir()
-	key := prompts.WorkspaceDataKey([]string{"/repo/a"})
+	const key = "0123456789abcdef"
 
 	base := time.Now().UTC().Truncate(time.Second)
 	records := []TurnUsageRecord{
@@ -81,25 +77,5 @@ func TestReadAgentSessionUsage_FiltersBySince(t *testing.T) {
 	}
 	if len(got) != 1 || got[0].Turn != 3 {
 		t.Fatalf("want only turn 3, got %+v", got)
-	}
-}
-
-func TestAgentSessionUsageDir_UsesWorkspaceDataKey(t *testing.T) {
-	paths := []string{"/repo/a", "/repo/b"}
-	// Use an order-swapped list to confirm the key is order-insensitive
-	// (matches WorkspaceDataKey which sorts before hashing).
-	swapped := []string{"/repo/b", "/repo/a"}
-
-	root := "/tmp/wf-test"
-	want := prompts.WorkspaceDataKey(paths)
-
-	dir := AgentSessionUsageDir(root, prompts.WorkspaceDataKey(paths))
-	if !strings.HasSuffix(dir, string(filepath.Separator)+want) {
-		t.Errorf("dir %q does not end with WorkspaceDataKey %q", dir, want)
-	}
-
-	dirSwapped := AgentSessionUsageDir(root, prompts.WorkspaceDataKey(swapped))
-	if dir != dirSwapped {
-		t.Errorf("key should be order-insensitive: %q vs %q", dir, dirSwapped)
 	}
 }

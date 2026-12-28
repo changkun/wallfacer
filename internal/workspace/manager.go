@@ -13,7 +13,6 @@ import (
 	"sync"
 
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -361,13 +360,4 @@ func cloneStrings(in []string) []string {
 		return nil
 	}
 	return slices.Clone(in)
-}
-
-// dataKeyOf returns the key of a workspace's data. A record of an early version
-// has none, and its data is under the key made from its folders.
-func dataKeyOf(ws Workspace) string {
-	if ws.DataKey != "" {
-		return ws.DataKey
-	}
-	return prompts.WorkspaceDataKey(ws.Folders)
 }

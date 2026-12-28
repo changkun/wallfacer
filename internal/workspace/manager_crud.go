@@ -181,9 +181,6 @@ func folderName(path string) string {
 func (m *Manager) Update(id string, edit func(*Workspace) error) (Workspace, error) {
 	moved, given := false, false
 	ws, err := m.change(id, func(ws *Workspace) error {
-		// Before the folders change, because a record of an early version has its
-		// key from them.
-		ws.DataKey = dataKeyOf(*ws)
 		before, of := slices.Clone(ws.Folders), ws.Organization
 		if err := edit(ws); err != nil {
 			return err
@@ -314,8 +311,8 @@ func (m *Manager) Delete(id string) error {
 	}); err != nil || gone == nil {
 		return err
 	}
-	m.clearTasks(id, dataKeyOf(*gone))
-	m.wipe(dataKeyOf(*gone))
+	m.clearTasks(id, gone.DataKey)
+	m.wipe(gone.DataKey)
 	return nil
 }
 
@@ -399,7 +396,5 @@ func (m *Manager) WorkspaceByID(id string) (Workspace, bool, error) {
 	if i < 0 {
 		return Workspace{}, false, nil
 	}
-	ws := groups[i]
-	ws.DataKey = dataKeyOf(ws)
-	return ws, true, nil
+	return groups[i], true, nil
 }

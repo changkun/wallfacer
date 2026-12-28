@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -24,14 +25,8 @@ import (
 // Workspace is an owned, stably-identified set of folder paths. Its identity
 // (ID) and its storage handle (DataKey) are independent of its membership
 // (Folders), so the owner may change folders without orphaning history.
-//
-// ID and DataKey are empty on records loaded from the legacy
-// workspace-groups.json (which keyed identity off the path set). Migration
-// (see migrate.go) assigns them once and writes workspaces.json; until then
-// the manager derives the scoped-data key from the folder paths exactly as
-// before, so legacy records keep working.
 type Workspace struct {
-	ID      string   `json:"id,omitempty"`       // stable UUIDv4, assigned once at creation/migration
+	ID      string   `json:"id,omitempty"`       // stable UUIDv4, assigned once at creation
 	Name    string   `json:"name,omitempty"`     // optional human label
 	Folders []string `json:"folders"`            // mutable; absolute, clean, sorted, deduped
 	DataKey string   `json:"data_key,omitempty"` // stable storage handle under data/<DataKey>
@@ -96,17 +91,16 @@ type Workspace struct {
 	// nobody was signed in. It means the same as store.Task.CreatedBy.
 	CreatedBy string `json:"created_by,omitempty"`
 	// OrgID records the org context the workspace is scoped to. Empty when
-	// the workspace is personal (CreatedBy!="") or legacy (CreatedBy==""
-	// and OrgID==""). Mirrors store.Task.OrgID semantics.
+	// the workspace is personal (CreatedBy!="") or was made without a sign-in
+	// (CreatedBy==""). Mirrors store.Task.OrgID semantics.
 	OrgID string `json:"org_id,omitempty"`
 
-	// Dormant marks a workspace recovered from orphaned task history during
-	// migration: its DataKey addresses real history but its Folders may be
+	// Dormant marks a workspace that package migrate has made for tasks that
+	// belonged to none: its DataKey addresses real history but its Folders may be
 	// empty or only best-effort recovered. The owner re-points it later.
 	Dormant bool `json:"dormant,omitzero"`
 
-	// CreatedAt/UpdatedAt are RFC3339 timestamps for bookkeeping. Empty on
-	// legacy records.
+	// CreatedAt/UpdatedAt are RFC3339 timestamps for bookkeeping.
 	CreatedAt string `json:"created_at,omitempty"`
 	UpdatedAt string `json:"updated_at,omitempty"`
 	// OpenedAt is when the workspace was opened last, in RFC3339 and UTC. It is
@@ -137,50 +131,17 @@ func (w Workspace) Label() string {
 	return cmp.Or(strings.Join(names, " + "), "Untitled workspace")
 }
 
-// UnmarshalJSON accepts both the current `folders` key and the legacy
-// `workspaces` key (used by the pre-redesign workspace-groups.json), so the
-// existing on-disk file still loads until migration rewrites it. When both are
-// present `folders` wins. Version 0.8 named the organization of a workspace only
-// when its members saw the tasks, in `shown_to`.
-func (w *Workspace) UnmarshalJSON(data []byte) error {
-	type alias Workspace // avoid recursion
-	var shadow struct {
-		alias
-		LegacyWorkspaces []string `json:"workspaces"`
-		LegacyShownTo    string   `json:"shown_to"`
-	}
-	if err := json.Unmarshal(data, &shadow, jsonopt.Read); err != nil {
-		return err
-	}
-	*w = Workspace(shadow.alias)
-	if len(w.Folders) == 0 && len(shadow.LegacyWorkspaces) > 0 {
-		w.Folders = shadow.LegacyWorkspaces
-	}
-	if shadow.LegacyShownTo != "" {
-		w.Organization, w.Shown = shadow.LegacyShownTo, true
-	}
-	return nil
-}
-
 // workspacesFilePath returns the path to the canonical workspaces.json file.
 func workspacesFilePath(configDir string) string {
 	return filepath.Join(configDir, "workspaces.json")
-}
-
-// legacyGroupsFilePath returns the path to the pre-redesign
-// workspace-groups.json file, read as a fallback until migration rewrites it.
-func legacyGroupsFilePath(configDir string) string {
-	return filepath.Join(configDir, "workspace-groups.json")
 }
 
 // fileMu keeps a read of the workspaces and a save apart. A save replaces the
 // file, which Windows refuses while the file is open.
 var fileMu sync.RWMutex
 
-// LoadGroups reads workspaces from the config directory. It prefers the
-// canonical workspaces.json and falls back to the legacy workspace-groups.json
-// (whose records the Workspace UnmarshalJSON still understands) so an
-// un-migrated install keeps working.
+// LoadGroups reads workspaces from the config directory. One that does not say where its
+// data is fails all of them: without the key it would have the data of every other one.
 func LoadGroups(configDir string) ([]Workspace, error) {
 	raw, err := readGroups(configDir)
 	if errors.Is(err, os.ErrNotExist) {
@@ -193,18 +154,18 @@ func LoadGroups(configDir string) ([]Workspace, error) {
 	if err := json.Unmarshal(raw, &groups, jsonopt.Read); err != nil {
 		return nil, err
 	}
-	return NormalizeGroups(groups), nil
+	groups = NormalizeGroups(groups)
+	if i := slices.IndexFunc(groups, func(w Workspace) bool { return w.ID == "" || w.DataKey == "" }); i >= 0 {
+		return nil, fmt.Errorf("the workspace %q in %s has no id or no data_key", groups[i].Label(), workspacesFilePath(configDir))
+	}
+	return groups, nil
 }
 
 // readGroups returns what is in the file of the workspaces.
 func readGroups(configDir string) ([]byte, error) {
 	fileMu.RLock()
 	defer fileMu.RUnlock()
-	raw, err := wholefile.Read(workspacesFilePath(configDir))
-	if errors.Is(err, os.ErrNotExist) {
-		return wholefile.Read(legacyGroupsFilePath(configDir))
-	}
-	return raw, err
+	return wholefile.Read(workspacesFilePath(configDir))
 }
 
 // SaveGroups writes workspaces to the canonical workspaces.json atomically.
@@ -232,19 +193,11 @@ func NormalizeGroups(groups []Workspace) []Workspace {
 		if len(ws) == 0 && !group.Dormant {
 			continue
 		}
-		// Deduplicate by stable identity. A workspace with an ID dedupes by ID,
-		// so two distinct workspaces may share a folder set without collapsing
-		// (the redesign drops the path-set uniqueness constraint). Legacy
-		// records that predate IDs still dedupe by folder set, preserving the
-		// old behavior until migration assigns IDs.
-		dedupKey := group.ID
-		if dedupKey == "" {
-			dedupKey = "folders:" + GroupKey(ws)
-		}
-		if _, ok := seen[dedupKey]; ok {
+		// Two workspaces may have the same folders, but not the same ID.
+		if _, ok := seen[group.ID]; ok {
 			continue
 		}
-		seen[dedupKey] = struct{}{}
+		seen[group.ID] = struct{}{}
 		normalized := group
 		normalized.Folders = ws
 		normalized.MaxParallel = sanitizeLimit(group.MaxParallel)
@@ -290,11 +243,11 @@ func findByID(groups []Workspace, id string) int {
 //	│ Caller view                 │ Sees                             │
 //	├─────────────────────────────┼──────────────────────────────────┤
 //	│ local (nil principal)       │ every workspace                  │
-//	│ personal (OrgID == "")      │ own personal + legacy no-owner   │
+//	│ personal (OrgID == "")      │ own personal + those of no owner │
 //	│ org X (OrgID == "X")        │ only OrgID=="X" workspaces        │
 //	└─────────────────────────────┴──────────────────────────────────┘
 //
-// The org view does NOT include personal or legacy workspaces — those
+// The org view does NOT include personal workspaces or those of no owner — those
 // belong to the user's personal account, not the org. Switching
 // into an org should feel like a clean slate, not a merged
 // view of private + org data.
@@ -365,12 +318,4 @@ func normalizeGroupPaths(paths []string) []string {
 	}
 	slices.Sort(out)
 	return out
-}
-
-// GroupKey returns a canonical, deterministic key for a set of workspace paths.
-// Paths must be pre-sorted (as done by normalizeGroupPaths) so that the same
-// set of folders always produces the same key regardless of input order.
-// The key uses newline as separator because it cannot appear in filesystem paths.
-func GroupKey(paths []string) string {
-	return strings.Join(paths, "\n")
 }

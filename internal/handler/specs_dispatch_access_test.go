@@ -14,6 +14,7 @@ import (
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
+	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
 // askAs calls a handler for a signed-in person.
@@ -29,7 +30,7 @@ func askAs(who string, fn http.HandlerFunc, method, target, body string) *httpte
 func TestUndispatchSpecs_TaskOfAnotherPerson(t *testing.T) {
 	t.Parallel()
 	f := newDispatchFixture(t)
-	if err := workspace.SaveGroups(f.h.configDir, []workspace.Workspace{{Folders: []string{f.ws}}}); err != nil {
+	if err := workspace.SaveGroups(f.h.configDir, []workspace.Workspace{{ID: workspacetest.ID, DataKey: workspacetest.DataKey, Folders: []string{f.ws}}}); err != nil {
 		t.Fatal(err)
 	}
 	const path = "specs/local/a.md"

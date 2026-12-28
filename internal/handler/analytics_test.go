@@ -12,8 +12,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
 type spentRow struct {
@@ -132,7 +132,7 @@ func TestAnalytics_Chats(t *testing.T) {
 	t.Parallel()
 	ws := t.TempDir()
 	a := newAPI(t, ws)
-	for group, usd := range map[string]float64{prompts.WorkspaceDataKey([]string{ws}): 0.25, "another": 4} {
+	for group, usd := range map[string]float64{workspacetest.DataKey: 0.25, "another": 4} {
 		must(t, store.AppendAgentSessionUsage(a.config, group, store.TurnUsageRecord{Timestamp: time.Now(), CostUSD: usd, SubAgent: store.SandboxActivityAgentSession}))
 		must(t, store.AppendAgentSessionUsage(a.config, group, store.TurnUsageRecord{Timestamp: time.Now(), CostUSD: 2 * usd, SubAgent: store.SandboxActivityNote}))
 	}

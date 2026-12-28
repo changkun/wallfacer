@@ -207,25 +207,6 @@ func TestOpen_WithoutFolder(t *testing.T) {
 	}
 }
 
-// A record of an early version has no DataKey: its data is under a key made from
-// its folders, which must not change with them.
-func TestOpen_RecordWithoutDataKey(t *testing.T) {
-	m, configDir, _ := newCountingManager(t)
-	if err := SaveGroups(configDir, []Workspace{{ID: "old", Folders: []string{t.TempDir()}}}); err != nil {
-		t.Fatal(err)
-	}
-	before, release := open(t, m, "old")
-	release()
-	if _, err := m.Update("old", move(t.TempDir())); err != nil {
-		t.Fatal(err)
-	}
-	after, release := open(t, m, "old")
-	defer release()
-	if before.Key == "" || after.Key != before.Key {
-		t.Errorf("key %q became %q with other folders", before.Key, after.Key)
-	}
-}
-
 func TestSubscribe_ToldOfOpenCloseAndFolders(t *testing.T) {
 	m, _, _ := newCountingManager(t)
 	ws := create(t, m, "a", t.TempDir())

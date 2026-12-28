@@ -10,6 +10,4 @@
 // workspaces, opens and closes their stores, and tells its subscribers.
 //
 // Workspaces are in workspaces.json of the configuration directory.
-// [MigrateToWorkspaces] converts the older workspace-groups.json once. Data
-// directories that belong to no workspace become dormant workspaces then.
 package workspace

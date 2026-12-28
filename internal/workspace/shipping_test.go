@@ -131,27 +131,3 @@ func TestShipping_AWrongChoiceChangesNothing(t *testing.T) {
 		t.Errorf("a workspace that does not exist: %v", err)
 	}
 }
-
-func TestPushByDefault_LeavesAChoiceAsItIs(t *testing.T) {
-	m, _, _ := newCountingManager(t)
-	chosen, err := m.Create("chosen", []string{t.TempDir()}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	fresh, err := m.Create("fresh", []string{t.TempDir()}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := m.Update(chosen.ID, choose(unchosen, nil)); err != nil {
-		t.Fatal(err)
-	}
-	if err := m.PushByDefault(); err != nil {
-		t.Fatal(err)
-	}
-	if got := stored(t, m, chosen.ID).ShippingFor("").Land; got != shipchoice.LandHere {
-		t.Errorf("the choice of a person became %q", got)
-	}
-	if got := stored(t, m, fresh.ID).ShippingFor("").Land; got != shipchoice.LandPush {
-		t.Errorf("a workspace without a choice has %q", got)
-	}
-}

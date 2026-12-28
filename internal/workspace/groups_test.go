@@ -4,47 +4,12 @@
 package workspace
 
 import (
-	"encoding/json/v2"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
-
-// TestUnmarshalFoldersKeyWinsOverLegacy verifies the current "folders" key takes
-// precedence when both are present, and that new fields round-trip.
-func TestUnmarshalFoldersKeyWinsOverLegacy(t *testing.T) {
-	const both = `{"id":"id-1","data_key":"abc123","folders":["/new"],"workspaces":["/old"],"dormant":true}`
-	var w Workspace
-	if err := json.Unmarshal([]byte(both), &w, jsonopt.Read); err != nil {
-		t.Fatalf("unmarshal: %v", err)
-	}
-	if len(w.Folders) != 1 || w.Folders[0] != "/new" {
-		t.Errorf("folders key should win over legacy workspaces: got %v", w.Folders)
-	}
-	if w.ID != "id-1" || w.DataKey != "abc123" || !w.Dormant {
-		t.Errorf("new fields did not round-trip: id=%q data_key=%q dormant=%v", w.ID, w.DataKey, w.Dormant)
-	}
-}
-
-// TestNormalizeGroups_DeduplicatesGroups verifies that groups with identical
-// workspace sets (after path sorting) are collapsed to a single entry.
-func TestNormalizeGroups_DeduplicatesGroups(t *testing.T) {
-	wsA := t.TempDir()
-	wsB := t.TempDir()
-
-	// Two groups with same workspaces (but different order to make normalizeGroupPaths sort them).
-	input := []Workspace{
-		{Folders: []string{wsA, wsB}},
-		{Folders: []string{wsB, wsA}}, // same after normalizeGroupPaths sorts
-	}
-	result := NormalizeGroups(input)
-	if len(result) != 1 {
-		t.Fatalf("NormalizeGroups deduplicated %d groups, want 1", len(result))
-	}
-}
 
 // TestNormalizeGroups_RemovesGroupsWithNoValidWorkspaces verifies that groups
 // containing only empty/whitespace paths are dropped entirely.
@@ -55,6 +20,31 @@ func TestNormalizeGroups_RemovesGroupsWithNoValidWorkspaces(t *testing.T) {
 	result := NormalizeGroups(input)
 	if len(result) != 0 {
 		t.Fatalf("expected 0 groups after all-empty workspaces, got %d", len(result))
+	}
+}
+
+// Without its key a workspace would have the data of all of them, and without an ID it
+// cannot be asked for.
+func TestLoadGroups_OneThatDoesNotSayWhereItsDataIs(t *testing.T) {
+	for _, w := range []Workspace{{ID: "a", Name: "Shop", Folders: []string{"/a"}}, {DataKey: "k", Name: "Shop", Folders: []string{"/a"}}} {
+		dir := t.TempDir()
+		if err := SaveGroups(dir, []Workspace{{ID: "b", DataKey: "kb", Folders: []string{"/b"}}, w}); err != nil {
+			t.Fatal(err)
+		}
+		if all, err := LoadGroups(dir); err == nil || !strings.Contains(err.Error(), "Shop") {
+			t.Errorf("%+v is read as %+v, %v", w, all, err)
+		}
+	}
+}
+
+// Two workspaces can have the same folders. One that is in the file twice is one.
+func TestLoadGroups_HasEachWorkspaceOnce(t *testing.T) {
+	dir, folders := t.TempDir(), []string{t.TempDir()}
+	if err := SaveGroups(dir, []Workspace{{ID: "a", DataKey: "ka", Folders: folders}, {ID: "b", DataKey: "kb", Folders: folders}, {ID: "a", DataKey: "ka", Folders: folders}}); err != nil {
+		t.Fatal(err)
+	}
+	if all, err := LoadGroups(dir); err != nil || len(all) != 2 {
+		t.Errorf("workspaces = %+v, %v, want a and b", all, err)
 	}
 }
 
@@ -75,7 +65,7 @@ func TestLoadGroups_MissingDirectory_ReturnsNilNil(t *testing.T) {
 // Windows refuses to replace a file that is open.
 func TestSaveGroups_WhileTheyAreRead(t *testing.T) {
 	dir := t.TempDir()
-	groups := []Workspace{{ID: "a", Folders: []string{t.TempDir()}}}
+	groups := []Workspace{{ID: "a", DataKey: "ka", Folders: []string{t.TempDir()}}}
 	if err := SaveGroups(dir, groups); err != nil {
 		t.Fatal(err)
 	}
@@ -120,9 +110,9 @@ func TestSaveGroups_RoundTrip_WithLimits(t *testing.T) {
 	zero := 0
 	neg := -1
 	input := []Workspace{
-		{Name: "Limited", Folders: []string{wsA}, MaxParallel: &mp, MaxTestParallel: &mtp, MaxTurnsAlone: &mtp},
-		{Name: "Unlimited", Folders: []string{wsB}, MaxParallel: &zero, MaxTurnsAlone: &zero},
-		{Name: "NegativeSanitized", Folders: []string{wsC}, MaxParallel: &neg, MaxTurnsAlone: &neg},
+		{ID: "a", DataKey: "ka", Name: "Limited", Folders: []string{wsA}, MaxParallel: &mp, MaxTestParallel: &mtp, MaxTurnsAlone: &mtp},
+		{ID: "b", DataKey: "kb", Name: "Unlimited", Folders: []string{wsB}, MaxParallel: &zero, MaxTurnsAlone: &zero},
+		{ID: "c", DataKey: "kc", Name: "NegativeSanitized", Folders: []string{wsC}, MaxParallel: &neg, MaxTurnsAlone: &neg},
 	}
 	if err := SaveGroups(configDir, input); err != nil {
 		t.Fatalf("SaveGroups: %v", err)

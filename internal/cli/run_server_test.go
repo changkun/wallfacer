@@ -4,6 +4,8 @@
 package cli
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json/v2"
 	"fmt"
 	"io"
@@ -32,7 +34,6 @@ import (
 	"latere.ai/x/wallfacer/internal/github/githubtest"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
-	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -246,7 +247,8 @@ func TestCommand_RunKeepsEarlierState(t *testing.T) {
 	writeSpecFile(t, filepath.Join(dir, "workspace-groups.json"), string(groups))
 	writeSpecFile(t, filepath.Join(dir, "planning", "group", "usage.jsonl"), "{}\n")
 
-	tasks, err := storetest.NewFileStore(t, filepath.Join(dir, "data", prompts.WorkspaceDataKey([]string{folder})))
+	sum := sha256.Sum256([]byte(folder)) // the tasks were under the paths of the folders
+	tasks, err := storetest.NewFileStore(t, filepath.Join(dir, "data", hex.EncodeToString(sum[:8])))
 	if err != nil {
 		t.Fatal(err)
 	}

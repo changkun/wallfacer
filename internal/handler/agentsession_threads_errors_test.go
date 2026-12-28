@@ -12,9 +12,9 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
-	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
 // TestThreadRoute_NoFolder changes the chats of a workspace that has no folder
@@ -37,7 +37,7 @@ func TestThreadRoute_ChatsNotOpened(t *testing.T) {
 	if err := os.MkdirAll(chats, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(chats, prompts.WorkspaceDataKey(folders)), nil, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(chats, workspacetest.DataKey), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	h := newHandler(t, store.None(), &runnertest.MockRunner{}, configDir, folders, nil)

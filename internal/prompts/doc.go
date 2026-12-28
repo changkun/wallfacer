@@ -8,6 +8,5 @@
 // directory (~/.wallfacer/prompts) replaces one. A new prompt needs its .tmpl
 // file, its name in knownNames and a method of [Manager].
 //
-// [NewDataKey] makes the key of a new workspace, and [WorkspaceDataKey] the one
-// that older versions derived from its folders.
+// [NewDataKey] makes the key of a new workspace.
 package prompts

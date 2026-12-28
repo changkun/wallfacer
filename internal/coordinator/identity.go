@@ -23,7 +23,7 @@ func RepoKey(folder string) string {
 // workspace join key. Two teammates cloning the same repo over different
 // transports (SSH vs HTTPS) or with a trailing .git must resolve to one key, so
 // two instances on the same repo join the same workspace presence and
-// collaboration even though their local paths (and workspace.GroupKey) differ.
+// collaboration even though their local paths differ.
 //
 // The canonical form is "host/owner/repo": scheme, credentials, port, and a
 // trailing .git are stripped and the host is lowercased. The owner/repo path
