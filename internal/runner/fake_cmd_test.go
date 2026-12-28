@@ -28,7 +28,6 @@ import (
 //   - "simple": write WALLFACER_FAKE_DIR/output.txt to stdout, exit with WALLFACER_FAKE_EXIT
 //   - "stateful": counter-based; output out<N>.txt (or last.txt), increment counter. An
 //     agent whose activity is not in of.txt outputs last.txt
-//   - "stderr": like simple but also writes stderr.txt to stderr
 func runFakeCmd(mode string) {
 	dir := os.Getenv("WALLFACER_FAKE_DIR")
 	exitCode, _ := strconv.Atoi(os.Getenv("WALLFACER_FAKE_EXIT"))
@@ -59,13 +58,6 @@ func runFakeCmd(mode string) {
 			}
 		}
 		_, _ = os.Stdout.Write(readFakeFile(outFile))
-		os.Exit(exitCode)
-
-	case "stderr":
-		stdout, _ := os.ReadFile(filepath.Join(dir, "stdout.txt"))
-		stderr, _ := os.ReadFile(filepath.Join(dir, "stderr.txt"))
-		_, _ = os.Stdout.Write(stdout)
-		_, _ = os.Stderr.Write(stderr)
 		os.Exit(exitCode)
 
 	case "blocking":
@@ -170,16 +162,6 @@ func fakeStatefulCmd(t *testing.T, outputs []string, of ...store.SandboxActivity
 	}
 	writeFakeFile(t, dir, "last.txt", outputs[len(outputs)-1])
 	return fakeCmd(t, "stateful", dir, 0)
-}
-
-// fakeCmdScriptWithStderr is an agent that writes to both streams and exits
-// with exitCode.
-func fakeCmdScriptWithStderr(t *testing.T, stdout, stderr string, exitCode int) agentCmd {
-	t.Helper()
-	dir := t.TempDir()
-	writeFakeFile(t, dir, "stdout.txt", stdout)
-	writeFakeFile(t, dir, "stderr.txt", stderr)
-	return fakeCmd(t, "stderr", dir, exitCode)
 }
 
 // fakeBlockingCmd is an agent that runs until it is killed.

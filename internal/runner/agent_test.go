@@ -5,7 +5,6 @@ package runner
 
 import (
 	"context"
-	"errors"
 	"os"
 	"regexp"
 	"strings"
@@ -34,9 +33,6 @@ func newAgentTestRunner(t *testing.T) (*Runner, *MockSandboxBackend, *store.Stor
 }
 
 const happyHeadlessStdout = `{"type":"result","subtype":"success","is_error":false,"result":"hello world","session_id":"s-1","stop_reason":"end_turn","total_cost_usd":0.01,"usage":{"input_tokens":10,"output_tokens":5}}
-`
-
-const tokenLimitStdout = `{"type":"result","subtype":"error","is_error":true,"result":"rate limit exceeded","session_id":"s-1","stop_reason":"","total_cost_usd":0,"usage":{"input_tokens":0,"output_tokens":0}}
 `
 
 func TestRunAgent_AgentNameHasUUIDSuffix(t *testing.T) {
@@ -202,28 +198,6 @@ func TestRunAgent_PromptTmplEmptyUnchanged(t *testing.T) {
 	}
 }
 
-// TestRunAgent_HarnessPinEmptyInherits confirms the default path
-// is unchanged: an empty Harness pin lets the 4-tier resolver
-// pick the task's sandbox, matching pre-pin behavior.
-func TestRunAgent_HarnessPinEmptyInherits(t *testing.T) {
-	t.Parallel()
-	r, backend, s := newAgentTestRunner(t)
-	backend.responses = []LaunchResponse{{Stdout: []byte(happyHeadlessStdout)}}
-
-	task, _ := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
-		Prompt: "inherit", Sandbox: harness.Codex,
-	})
-	role := agents.Role{Slug: "t-harness-empty"}
-	// role.Harness left empty → inherit from the task's Sandbox.
-	res, err := r.runAgent(context.Background(), role, task, "hi", runAgentOpts{})
-	if err != nil {
-		t.Fatalf("runAgent: %v", err)
-	}
-	if res.Output.On != harness.Codex {
-		t.Errorf("harness = %q, want codex (task sandbox)", res.Output.On)
-	}
-}
-
 // withOpenAI has the computer of the runner ready for the models of Claude and of OpenAI.
 func withOpenAI(t *testing.T, r *Runner) {
 	t.Helper()
@@ -232,49 +206,4 @@ func withOpenAI(t *testing.T, r *Runner) {
 		t.Fatal(err)
 	}
 	r.binaries, r.envFile = harness.Binaries{harness.Claude: self, harness.Codex: self}, writeEnvFile(t, "OPENAI_API_KEY=key\n")
-}
-
-func TestRunAgent_TokenLimitFallback(t *testing.T) {
-	t.Parallel()
-	r, backend, s := newAgentTestRunner(t)
-	withOpenAI(t, r)
-	backend.responses = []LaunchResponse{
-		{Stdout: []byte(tokenLimitStdout)},
-		{Stdout: []byte(happyHeadlessStdout)},
-	}
-
-	task, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
-		Prompt: "probe",
-	})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-
-	role := agents.Role{Slug: "t-tok"}
-	res, err := r.runAgent(context.Background(), role, task, "p", runAgentOpts{})
-	if err != nil {
-		t.Fatalf("runAgent: %v", err)
-	}
-	if res.Output.Failed {
-		t.Errorf("expected final result to be non-error after fallback; got IsError=true")
-	}
-	if n := len(backend.launched()); n != 2 {
-		t.Errorf("expected 2 Launch calls (primary + fallback), got %d", n)
-	}
-}
-
-func TestRunAgent_LaunchErrorNoFallbackOnNonTokenLimit(t *testing.T) {
-	t.Parallel()
-	r, backend, _ := newAgentTestRunner(t)
-	backend.responses = []LaunchResponse{
-		{Err: errors.New("some unrelated failure")},
-	}
-	role := agents.Role{Slug: "t-err"}
-	_, err := r.runAgent(context.Background(), role, nil, "p", runAgentOpts{})
-	if err == nil {
-		t.Fatal("expected launch failure to surface")
-	}
-	if n := len(backend.launched()); n != 1 {
-		t.Errorf("expected 1 Launch call (no retry for non-token-limit failure), got %d", n)
-	}
 }

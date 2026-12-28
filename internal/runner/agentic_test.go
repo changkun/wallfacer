@@ -387,6 +387,13 @@ func TestAgenticModelConfigRejectsUnavailableSecret(t *testing.T) {
 	}
 }
 
+// catalogOf holds a registry a test assembled; it has no folder to reload.
+func catalogOf[T any](reg *T) *catalog[T] {
+	c := &catalog[T]{}
+	c.current.Store(reg)
+	return c
+}
+
 // withFlows returns the flows that ship with the program and f.
 func withFlows(f flow.Flow) *catalog[flow.Registry] {
 	return catalogOf(flow.NewRegistry(append(flow.NewBuiltinRegistry().List(), f)...))

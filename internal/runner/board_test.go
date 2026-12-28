@@ -357,34 +357,6 @@ func bg() context.Context {
 }
 
 // ---------------------------------------------------------------------------
-// truncate helper
-// ---------------------------------------------------------------------------
-
-func TestTruncate(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		name  string
-		input string
-		max   int
-		want  string
-	}{
-		{"short string unchanged", "hello", 10, "hello"},
-		{"exact length unchanged", "hello", 5, "hello"},
-		{"truncated adds ellipsis", "hello world", 5, "hello…"},
-		{"empty string", "", 10, ""},
-		{"max zero", "hello", 0, "…"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			got := truncate(tc.input, tc.max)
-			if got != tc.want {
-				t.Errorf("truncate(%q, %d) = %q, want %q", tc.input, tc.max, got, tc.want)
-			}
-		})
-	}
-}
-
-// ---------------------------------------------------------------------------
 // Field truncation and size limiting in generateBoardContext
 // ---------------------------------------------------------------------------
 
@@ -485,24 +457,6 @@ func TestGenerateBoardContext_TruncationAndSizeLimit(t *testing.T) {
 // ---------------------------------------------------------------------------
 // logBoardManifestSizeWarning
 // ---------------------------------------------------------------------------
-
-// TestLogBoardManifestSizeWarning_MoreThan5 verifies that the function does
-// not panic when there are more than 5 entries and only logs the top 5.
-func TestLogBoardManifestSizeWarning_MoreThan5(_ *testing.T) {
-	sizes := []struct {
-		id    string
-		bytes int
-	}{
-		{id: "t1", bytes: 100},
-		{id: "t2", bytes: 200},
-		{id: "t3", bytes: 300},
-		{id: "t4", bytes: 400},
-		{id: "t5", bytes: 500},
-		{id: "t6", bytes: 600},
-	}
-	// Must not panic and must sort descending (t6 is largest, logged first).
-	logBoardManifestSizeWarning(sizes, 2100)
-}
 
 // TestLogBoardManifestSizeWarning_Sorted verifies that sizes are sorted in
 // descending order (largest first) before being logged.

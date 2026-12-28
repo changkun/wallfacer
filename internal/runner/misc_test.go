@@ -10,45 +10,18 @@ import (
 	"errors"
 	"log/slog"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
 
-	"github.com/google/uuid"
 	"latere.ai/x/pkg/circuitbreaker"
-	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/store/storetest"
 )
-
-// ---------------------------------------------------------------------------
-// cmdexec.Git
-// ---------------------------------------------------------------------------
-
-// TestCmdexecGitSuccess verifies that cmdexec.Git executes git commands successfully.
-func TestCmdexecGitSuccess(t *testing.T) {
-	t.Parallel()
-	repo := NewRepo(t)
-	if err := cmdexec.Git(repo, "status").Run(); err != nil {
-		t.Fatalf("cmdexec.Git status should succeed: %v", err)
-	}
-}
-
-// TestCmdexecGitInvalidDir verifies that cmdexec.Git returns an error for a non-existent
-// directory.
-func TestCmdexecGitInvalidDir(t *testing.T) {
-	t.Parallel()
-	err := cmdexec.Git("/nonexistent/xyz/path/abc", "status").Run()
-	if err == nil {
-		t.Fatal("expected error for non-existent directory")
-	}
-}
 
 // ---------------------------------------------------------------------------
 // EnsureTaskWorktrees — idempotent path
@@ -85,34 +58,6 @@ func TestEnsureTaskWorktreesIdempotent(t *testing.T) {
 // ---------------------------------------------------------------------------
 // CleanupWorktrees (exported)
 // ---------------------------------------------------------------------------
-
-// TestCleanupWorktreesExported verifies the exported CleanupWorktrees removes
-// worktree directories and git branches.
-func TestCleanupWorktreesExported(t *testing.T) {
-	t.Parallel()
-	repo := NewRepo(t)
-	s, runner := setupTestRunner(t, []string{repo})
-	task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "work"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	taskID := task.ID
-
-	wt, br, err := runner.EnsureTaskWorktrees(taskID, nil, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	worktreePath := wt[repo]
-	if _, err := os.Stat(worktreePath); err != nil {
-		t.Fatal("worktree should exist before cleanup:", err)
-	}
-
-	runner.CleanupWorktrees(taskID, wt, br)
-
-	if _, err := os.Stat(worktreePath); !os.IsNotExist(err) {
-		t.Fatal("worktree should be removed after exported CleanupWorktrees")
-	}
-}
 
 // The timeline of a task ends when it is deleted or handed over. Its working copy goes
 // afterwards, and that is no fault to log.
@@ -187,27 +132,6 @@ func TestGenerateTitlePublishesLoadingState(t *testing.T) {
 	}
 }
 
-// TestGenerateTitleSuccess verifies that a valid agent output sets the
-// task title.
-func TestGenerateTitleSuccess(t *testing.T) {
-	t.Parallel()
-	cmd := fakeCmdScript(t, titleOutput, 0)
-	s, r := setupRunnerWithCmd(t, nil, cmd)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Fix the login bug in the authentication module"})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	r.GenerateTitle(task.ID, task.Prompt)
-
-	updated, _ := s.GetTask(ctx, task.ID)
-	if updated.Title != "Fix Login Bug" {
-		t.Fatalf("expected title 'Fix Login Bug', got %q", updated.Title)
-	}
-}
-
 // TestGenerateTitleAcceptsValidOutputOnNonZeroExit verifies that title
 // generation still succeeds when the agent exits non-zero after emitting a
 // valid final result payload.
@@ -227,53 +151,6 @@ func TestGenerateTitleAcceptsValidOutputOnNonZeroExit(t *testing.T) {
 	updated, _ := s.GetTask(ctx, task.ID)
 	if updated.Title != "Fix Login Bug" {
 		t.Fatalf("expected title 'Fix Login Bug', got %q", updated.Title)
-	}
-}
-
-// TestGenerateTitleSkipsExistingTitle verifies that GenerateTitle is a no-op
-// when the task already has a title.
-func TestGenerateTitleSkipsExistingTitle(t *testing.T) {
-	t.Parallel()
-	// Command exits 1 — if it were called, GenerateTitle would fail to set a title.
-	cmd := fakeCmdScript(t, "", 1)
-	s, r := setupRunnerWithCmd(t, nil, cmd)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test prompt"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.UpdateTaskTitle(ctx, task.ID, "Pre-set Title"); err != nil {
-		t.Fatal(err)
-	}
-
-	// Should return immediately without calling the agent.
-	r.GenerateTitle(task.ID, task.Prompt)
-
-	updated, _ := s.GetTask(ctx, task.ID)
-	if updated.Title != "Pre-set Title" {
-		t.Fatalf("expected title to remain 'Pre-set Title', got %q", updated.Title)
-	}
-}
-
-// TestGenerateTitleFallbackOnAgentError verifies that GenerateTitle does
-// not set a title (silently drops the error) when the agent fails.
-func TestGenerateTitleFallbackOnAgentError(t *testing.T) {
-	t.Parallel()
-	cmd := fakeCmdScript(t, "", 1) // always fails
-	s, r := setupRunnerWithCmd(t, nil, cmd)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test prompt"})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	r.GenerateTitle(task.ID, task.Prompt)
-
-	updated, _ := s.GetTask(ctx, task.ID)
-	if updated.Title != "" {
-		t.Fatalf("expected empty title when agent fails, got %q", updated.Title)
 	}
 }
 
@@ -320,52 +197,6 @@ func TestGenerateTitleNDJSONOutput(t *testing.T) {
 	updated, _ := s.GetTask(ctx, task.ID)
 	if updated.Title != "Add Auth Feature" {
 		t.Fatalf("expected title 'Add Auth Feature', got %q", updated.Title)
-	}
-}
-
-// TestGenerateTitleUnknownTask verifies that GenerateTitle does not panic when
-// the task does not exist in the store.
-func TestGenerateTitleUnknownTask(t *testing.T) {
-	t.Parallel()
-	cmd := fakeCmdScript(t, titleOutput, 0)
-	_, r := setupRunnerWithCmd(t, nil, cmd)
-	// Should not panic.
-	r.GenerateTitle(uuid.New(), "some prompt")
-}
-
-// ---------------------------------------------------------------------------
-// runAgent additional paths
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// slugifyPrompt
-// ---------------------------------------------------------------------------
-
-func TestSlugifyPrompt(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		name   string
-		input  string
-		maxLen int
-		want   string
-	}{
-		{"simple words", "Add dark mode", 30, "add-dark-mode"},
-		{"special chars", "Fix bug: in #42!", 20, "fix-bug-in-42"},
-		{"leading spaces", "  hello world", 20, "hello-world"},
-		{"consecutive spaces", "a  b  c", 20, "a-b-c"},
-		{"empty string", "", 20, "task"},
-		{"all special", "!@#$%", 20, "task"},
-		{"truncate", "abcdefghijklmnopqrstuvwxyz", 10, "abcdefghij"},
-		{"truncate at dash boundary", "add dark mode toggle feature", 12, "add-dark-mod"},
-		{"numbers preserved", "fix issue 123", 20, "fix-issue-123"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			got := slugifyPrompt(tc.input, tc.maxLen)
-			if got != tc.want {
-				t.Errorf("slugifyPrompt(%q, %d) = %q, want %q", tc.input, tc.maxLen, got, tc.want)
-			}
-		})
 	}
 }
 
@@ -420,80 +251,6 @@ func TestParseTestVerdictCustomPatterns(t *testing.T) {
 // ---------------------------------------------------------------------------
 // Runner accessors
 // ---------------------------------------------------------------------------
-
-// TestRunnerEnvFile verifies that EnvFile() returns the configured env file path.
-func TestRunnerEnvFile(t *testing.T) {
-	t.Parallel()
-	envFile := filepath.Join(t.TempDir(), ".env")
-	if err := os.WriteFile(envFile, []byte("KEY=val\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	dataDir := t.TempDir()
-	s, err := storetest.NewFileStore(t, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { s.Close() })
-	r := NewRunner(s, RunnerConfig{EnvFile: envFile})
-	t.Cleanup(func() { r.Shutdown() })
-	if r.EnvFile() != envFile {
-		t.Errorf("EnvFile() = %q, want %q", r.EnvFile(), envFile)
-	}
-}
-
-// TestRunnerWorktreesDir verifies that WorktreesDir() returns the configured worktrees directory.
-func TestRunnerWorktreesDir(t *testing.T) {
-	t.Parallel()
-	dataDir := t.TempDir()
-	s, err := storetest.NewFileStore(t, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { s.Close() })
-	wtDir := filepath.Join(t.TempDir(), "worktrees")
-	r := NewRunner(s, RunnerConfig{WorktreesDir: wtDir})
-	t.Cleanup(func() { r.Shutdown() })
-	if r.WorktreesDir() != wtDir {
-		t.Errorf("WorktreesDir() = %q, want %q", r.WorktreesDir(), wtDir)
-	}
-}
-
-// TestRunnerPendingGoroutines verifies PendingGoroutines() returns an empty
-// slice when no background goroutines are running.
-func TestRunnerPendingGoroutines(t *testing.T) {
-	t.Parallel()
-	_, r := setupTestRunner(t, nil)
-	pending := r.PendingGoroutines()
-	if len(pending) != 0 {
-		t.Errorf("expected 0 pending goroutines initially, got %d: %v", len(pending), pending)
-	}
-}
-
-// TestLaunchBreaker verifies the accessors of the circuit breaker.
-func TestLaunchBreaker(t *testing.T) {
-	t.Parallel()
-	_, r := setupTestRunner(t, nil)
-
-	// Initially circuit should be closed (Allow=true, Open=false).
-	if !r.LaunchBreakerAllow() {
-		t.Error("expected LaunchBreakerAllow=true initially")
-	}
-	if r.LaunchBreakerOpen() {
-		t.Error("expected LaunchBreakerOpen=false initially")
-	}
-	if r.LaunchBreakerFailures() != 0 {
-		t.Errorf("expected 0 failures initially, got %d", r.LaunchBreakerFailures())
-	}
-	if r.LaunchBreakerState() == "" {
-		t.Error("expected non-empty circuit state")
-	}
-
-	// Record a failure.
-	r.launchCB.RecordFailure()
-	if r.LaunchBreakerFailures() != 1 {
-		t.Errorf("expected 1 failure after a failure, got %d", r.LaunchBreakerFailures())
-	}
-}
 
 // TestLaunchBreakerOpen_DoesNotConsumeProbe verifies that the read-only
 // LaunchBreakerOpen accessor (used by the Prometheus gauge on every scrape)

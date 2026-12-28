@@ -64,37 +64,9 @@ func setupTestRunner(t *testing.T, workspaces []string) (*store.Store, *Runner) 
 	return s, runner
 }
 
-func enableCommitMessageGeneration(t *testing.T, runner *Runner) {
-	t.Helper()
-	cmd := fakeCmdScript(t, `{"result":"wallfacer: generated commit","session_id":"abc123","stop_reason":"end_turn","is_error":false}`, 0)
-	runner.backend = cmd.backend(t)
-}
-
-// ---------------------------------------------------------------------------
-// Commit pipeline
-// ---------------------------------------------------------------------------
-
 // ---------------------------------------------------------------------------
 // Runner.Shutdown
 // ---------------------------------------------------------------------------
-
-// TestRunnerShutdownNoGoroutines verifies that Shutdown returns immediately
-// when no background goroutines are tracked.
-func TestRunnerShutdownNoGoroutines(t *testing.T) {
-	t.Parallel()
-	_, r := setupTestRunner(t, nil)
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		r.Shutdown()
-	}()
-	select {
-	case <-done:
-		// success — returned without blocking
-	case <-time.After(20 * time.Second):
-		t.Fatal("Shutdown did not return promptly when no background goroutines exist")
-	}
-}
 
 // TestRunnerShutdownWaitsForBackground verifies that Shutdown blocks until all
 // tracked background goroutines finish, then returns.

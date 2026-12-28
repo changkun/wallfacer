@@ -18,7 +18,6 @@ import (
 type LaunchResponse struct {
 	Stdout []byte
 	Stderr []byte
-	Err    error
 	// Panic, when true, causes Launch to panic instead of returning a response.
 	Panic bool
 }
@@ -50,18 +49,12 @@ func (m *MockSandboxBackend) Launch(_ context.Context, spec executor.Spec) (exec
 		panic("MockSandboxBackend: simulated panic")
 	}
 
-	h := &mockSandboxHandle{
-		name:     spec.Name,
-		stdout:   io.NopCloser(bytes.NewReader(resp.Stdout)),
-		stderr:   io.NopCloser(bytes.NewReader(resp.Stderr)),
-		exitCode: 0,
-		parent:   m,
-	}
-	if resp.Err != nil {
-		h.exitCode = 1
-		h.waitErr = resp.Err
-	}
-	return h, nil
+	return &mockSandboxHandle{
+		name:   spec.Name,
+		stdout: io.NopCloser(bytes.NewReader(resp.Stdout)),
+		stderr: io.NopCloser(bytes.NewReader(resp.Stderr)),
+		parent: m,
+	}, nil
 }
 
 // List returns an empty agent list.
@@ -78,16 +71,14 @@ func (m *MockSandboxBackend) launched() []executor.Spec {
 
 // mockSandboxHandle is the handle returned by MockSandboxBackend.Launch.
 type mockSandboxHandle struct {
-	name     string
-	stdout   io.ReadCloser
-	stderr   io.ReadCloser
-	exitCode int
-	waitErr  error
-	parent   *MockSandboxBackend
+	name   string
+	stdout io.ReadCloser
+	stderr io.ReadCloser
+	parent *MockSandboxBackend
 }
 
 func (h *mockSandboxHandle) Stdout() io.ReadCloser { return h.stdout }
 func (h *mockSandboxHandle) Stderr() io.ReadCloser { return h.stderr }
-func (h *mockSandboxHandle) Wait() (int, error)    { return h.exitCode, h.waitErr }
+func (h *mockSandboxHandle) Wait() (int, error)    { return 0, nil }
 func (h *mockSandboxHandle) Kill() error           { return nil }
 func (h *mockSandboxHandle) Name() string          { return h.name }

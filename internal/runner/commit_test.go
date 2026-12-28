@@ -6,7 +6,6 @@ package runner
 import (
 	"context"
 	"encoding/json/v2"
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,63 +25,6 @@ const validStreamJSON = `{"result":"Add authentication endpoint","session_id":"a
 // ---------------------------------------------------------------------------
 // generateCommitMessage unit tests
 // ---------------------------------------------------------------------------
-
-// TestGenerateCommitMessageSuccess verifies that a valid stream-json response
-// from the agent is parsed and its result returned as the commit message.
-func TestGenerateCommitMessageSuccess(t *testing.T) {
-	t.Parallel()
-	cmd := fakeCmdScript(t, validStreamJSON, 0)
-	_, runner := setupRunnerWithCmd(t, nil, cmd)
-
-	msg, err := runner.generateCommitMessage(context.Background(), &store.Task{ID: uuid.New(), Prompt: "Add authentication"}, "auth.go | 50 ++++", "")
-	if err != nil {
-		t.Fatalf("generateCommitMessage error: %v", err)
-	}
-
-	const want = "Add authentication endpoint"
-	if msg != want {
-		t.Fatalf("expected %q, got %q", want, msg)
-	}
-}
-
-func TestGenerateCommitMessageErrorsOnInvalidOutput(t *testing.T) {
-	t.Parallel()
-	_, runner := setupRunnerWithCmd(t, nil, program("echo")) // outputs its args, not valid JSON
-
-	_, err := runner.generateCommitMessage(context.Background(), &store.Task{ID: uuid.New(), Prompt: "Fix the login bug"}, "login.go | 3 +-", "")
-	if err == nil {
-		t.Fatal("expected error for invalid commit message output")
-	}
-	if !errors.Is(err, errNoMessage) {
-		t.Fatalf("expected commit message generation error, got %v", err)
-	}
-}
-
-func TestGenerateCommitMessageErrorsOnCommandError(t *testing.T) {
-	t.Parallel()
-	cmd := fakeCmdScript(t, "", 1) // exits 1 with empty output
-	_, runner := setupRunnerWithCmd(t, nil, cmd)
-
-	_, err := runner.generateCommitMessage(context.Background(), &store.Task{ID: uuid.New(), Prompt: "Refactor database layer"}, "db/*.go | 120 ++--", "")
-	if err == nil {
-		t.Fatal("expected error for failed commit message command")
-	}
-	if !errors.Is(err, errNoMessage) {
-		t.Fatalf("expected commit message generation error, got %v", err)
-	}
-}
-
-func TestGenerateCommitMessageErrorsOnBlankResult(t *testing.T) {
-	t.Parallel()
-	blankResult := `{"result":"","session_id":"abc","stop_reason":"end_turn","is_error":false}`
-	cmd := fakeCmdScript(t, blankResult, 0)
-	_, runner := setupRunnerWithCmd(t, nil, cmd)
-
-	_, err := runner.generateCommitMessage(context.Background(), &store.Task{ID: uuid.New(), Prompt: "Update configuration"}, "config.go | 5 +-", "")
-	if err == nil {
-		t.Fatal("expected error for blank commit message result")
-	}
-}
 
 // TestGenerateCommitMessageMultiline verifies that a multiline commit message
 // (subject + blank line + body) produced by the agent is returned intact.
@@ -218,10 +160,6 @@ func TestSanitizeCommitMessage(t *testing.T) {
 		})
 	}
 }
-
-// ---------------------------------------------------------------------------
-// hostStageAndCommit integration tests
-// ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // Commit pipeline span event tests

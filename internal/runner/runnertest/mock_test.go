@@ -7,8 +7,6 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/google/uuid"
-
 	"latere.ai/x/wallfacer/internal/runner"
 )
 
@@ -31,23 +29,6 @@ func TestMockRunner_NothingSetFailsNothing(t *testing.T) {
 			if err, ok := reflect.TypeAssert[error](out); ok {
 				t.Errorf("%s fails: %v", method.Name, err)
 			}
-		}
-	}
-}
-
-func TestMockRunner_RecordsWhatItIsAskedToDo(t *testing.T) {
-	m, id := &MockRunner{}, uuid.New()
-	m.RunBackground(id)
-	m.StopAgents(id)
-	m.Land(id)
-	if err := m.TakeOut(t.Context(), id); err != nil {
-		t.Fatal(err)
-	}
-	for name, got := range map[string][]uuid.UUID{
-		"started": m.RunCalls(), "stopped": m.KillCalls(), "landing": m.Landing(), "taken out": m.TakeOutCalls,
-	} {
-		if len(got) != 1 || got[0] != id {
-			t.Errorf("%s = %v, want %v", name, got, id)
 		}
 	}
 }

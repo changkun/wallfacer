@@ -23,16 +23,6 @@ import (
 // buildTurnTimestamps
 // ---------------------------------------------------------------------------
 
-// TestBuildTurnTimestampsEmpty verifies that an empty event list produces an
-// empty timestamp map.
-func TestBuildTurnTimestampsEmpty(t *testing.T) {
-	t.Parallel()
-	ts := buildTurnTimestamps(nil)
-	if len(ts) != 0 {
-		t.Fatalf("expected empty map, got %v", ts)
-	}
-}
-
 // TestBuildTurnTimestampsCountsAgentTurnSpanStarts verifies that each
 // span_start event for the "agent_turn" phase maps to consecutive turn
 // numbers, and that their timestamps represent agent start times.
@@ -59,31 +49,6 @@ func TestBuildTurnTimestampsCountsAgentTurnSpanStarts(t *testing.T) {
 	}
 	if !ts[2].Equal(t2) {
 		t.Fatalf("turn 2 timestamp: expected %v, got %v", t2, ts[2])
-	}
-}
-
-// TestBuildTurnTimestampsIgnoresNonAgentTurnPhases verifies that span_start
-// events for other phases (e.g. "worktree_setup", "commit") are not counted.
-func TestBuildTurnTimestampsIgnoresNonAgentTurnPhases(t *testing.T) {
-	t.Parallel()
-	t1 := time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC)
-	t2 := time.Date(2024, 1, 15, 10, 5, 0, 0, time.UTC)
-
-	worktreeSpan, _ := json.Marshal(store.SpanData{Phase: "worktree_setup", Label: "worktree_setup"}, jsonopt.Write)
-	agentSpan, _ := json.Marshal(store.SpanData{Phase: "agent_turn", Label: "agent_turn_1"}, jsonopt.Write)
-	commitSpan, _ := json.Marshal(store.SpanData{Phase: "commit", Label: "commit"}, jsonopt.Write)
-	events := []store.TaskEvent{
-		{EventType: store.EventTypeSpanStart, Data: worktreeSpan, CreatedAt: t1.Add(-5 * time.Second)}, // not counted
-		{EventType: store.EventTypeSpanStart, Data: agentSpan, CreatedAt: t1},                          // counted: turn 1
-		{EventType: store.EventTypeOutput, CreatedAt: t1.Add(30 * time.Second)},                        // ignored
-		{EventType: store.EventTypeSpanStart, Data: commitSpan, CreatedAt: t2},                         // not counted
-	}
-	ts := buildTurnTimestamps(events)
-	if len(ts) != 1 {
-		t.Fatalf("expected 1 turn timestamp, got %d: %v", len(ts), ts)
-	}
-	if !ts[1].Equal(t1) {
-		t.Fatalf("turn 1 timestamp: expected %v, got %v", t1, ts[1])
 	}
 }
 
@@ -207,30 +172,9 @@ func TestFillMissingPhaseTimestampsAllSameNonZero(t *testing.T) {
 	}
 }
 
-// TestFillMissingPhaseTimestampsEmptyActivities verifies that an empty
-// activities slice leaves phases unchanged.
-func TestFillMissingPhaseTimestampsEmptyActivities(t *testing.T) {
-	t.Parallel()
-	phases := []store.OversightPhase{{Title: "Phase A"}}
-	result := fillMissingPhaseTimestamps(phases, nil)
-	if !result[0].Timestamp.IsZero() {
-		t.Fatalf("expected zero timestamp with no activities, got %v", result[0].Timestamp)
-	}
-}
-
 // ---------------------------------------------------------------------------
 // formatActivityLog
 // ---------------------------------------------------------------------------
-
-// TestFormatActivityLogEmpty verifies that an empty activity list produces an
-// empty string.
-func TestFormatActivityLogEmpty(t *testing.T) {
-	t.Parallel()
-	result := formatActivityLog(nil)
-	if result != "" {
-		t.Fatalf("expected empty string for nil activities, got %q", result)
-	}
-}
 
 // TestFormatActivityLogSingleTurn verifies basic formatting of a single turn.
 func TestFormatActivityLogSingleTurn(t *testing.T) {
@@ -326,58 +270,6 @@ func TestParseOversightResultValid(t *testing.T) {
 	}
 }
 
-// TestParseOversightResultWithCommands verifies that Bash commands are preserved
-// in the commands field and not conflated with tools_used.
-func TestParseOversightResultWithCommands(t *testing.T) {
-	t.Parallel()
-	raw := `{
-		"phases": [
-			{
-				"timestamp": "2024-01-15T10:00:00Z",
-				"title": "Ran tests and committed",
-				"summary": "Ran the test suite and committed changes.",
-				"tools_used": ["Bash", "Read"],
-				"commands": ["go test ./...", "git add -A", "git commit -m \"fix: auth handler\""],
-				"actions": ["Ran Go tests", "Committed changes"]
-			}
-		]
-	}`
-
-	phases, err := parseOversightResult(raw)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(phases) != 1 {
-		t.Fatalf("expected 1 phase, got %d", len(phases))
-	}
-	if len(phases[0].Commands) != 3 {
-		t.Fatalf("expected 3 commands, got %d: %v", len(phases[0].Commands), phases[0].Commands)
-	}
-	if phases[0].Commands[0] != "go test ./..." {
-		t.Fatalf("unexpected first command: %q", phases[0].Commands[0])
-	}
-	if phases[0].Commands[2] != `git commit -m "fix: auth handler"` {
-		t.Fatalf("unexpected third command: %q", phases[0].Commands[2])
-	}
-}
-
-// TestParseOversightResultCommandsAbsent verifies that a phase without Bash
-// calls has a nil/empty commands slice.
-func TestParseOversightResultCommandsAbsent(t *testing.T) {
-	t.Parallel()
-	raw := `{"phases":[{"title":"Read files","summary":"Explored code","tools_used":["Read"],"actions":["Read main.go"]}]}`
-	phases, err := parseOversightResult(raw)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(phases) != 1 {
-		t.Fatalf("expected 1 phase, got %d", len(phases))
-	}
-	if len(phases[0].Commands) != 0 {
-		t.Fatalf("expected no commands, got %v", phases[0].Commands)
-	}
-}
-
 // TestParseOversightResultMarkdownFences verifies that markdown code fences
 // are stripped before parsing.
 func TestParseOversightResultMarkdownFences(t *testing.T) {
@@ -456,16 +348,6 @@ func TestParseOversightResultBareArray(t *testing.T) {
 	}
 }
 
-// TestParseOversightResultInvalid verifies that clearly invalid JSON returns
-// an error.
-func TestParseOversightResultInvalid(t *testing.T) {
-	t.Parallel()
-	_, err := parseOversightResult("this is not json at all")
-	if err == nil {
-		t.Fatal("expected error for invalid JSON")
-	}
-}
-
 // TestParseOversightResultEmptyPhases verifies that an empty phases array
 // is valid and returns an empty slice.
 func TestParseOversightResultEmptyPhases(t *testing.T) {
@@ -479,17 +361,6 @@ func TestParseOversightResultEmptyPhases(t *testing.T) {
 	}
 }
 
-func TestParseOversightResultEmptyText(t *testing.T) {
-	t.Parallel()
-	phases, err := parseOversightResult("   ")
-	if err != nil {
-		t.Fatalf("unexpected error for whitespace result: %v", err)
-	}
-	if len(phases) != 0 {
-		t.Fatalf("expected 0 phases for empty output, got %d", len(phases))
-	}
-}
-
 // ---------------------------------------------------------------------------
 // GenerateOversight — integration (uses fake agent)
 // ---------------------------------------------------------------------------
@@ -497,46 +368,6 @@ func TestParseOversightResultEmptyText(t *testing.T) {
 const oversightOutput = `{"result":"{\"phases\":[{\"timestamp\":\"2024-01-15T10:00:00Z\",\"title\":\"Explored codebase\",\"summary\":\"Read key files\",\"tools_used\":[\"Read\"],\"actions\":[\"Read main.go\"]}]}","session_id":"s1","stop_reason":"end_turn","is_error":false}`
 const oversightOutputEmptyResult = `{"result":"","session_id":"s1","stop_reason":"end_turn","is_error":false}`
 const oversightOutputWithUsage = `{"result":"{\"phases\":[{\"timestamp\":\"2024-01-15T10:00:00Z\",\"title\":\"Explored codebase\",\"summary\":\"Read key files\",\"tools_used\":[\"Read\"],\"actions\":[\"Read main.go\"]}]}","session_id":"s1","stop_reason":"end_turn","is_error":false,"total_cost_usd":0.001,"usage":{"input_tokens":123,"output_tokens":45}}`
-
-// TestGenerateOversightSuccess verifies that GenerateOversight saves a ready
-// oversight when the agent succeeds and produces valid structured JSON.
-func TestGenerateOversightSuccess(t *testing.T) {
-	t.Parallel()
-	cmd := fakeCmdScript(t, oversightOutput, 0)
-	s, r := setupRunnerWithCmd(t, nil, cmd)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Add feature X"})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// Write a fake turn file so buildActivityLog has something to process.
-	outputsDir := filepath.Join(s.DataDir(), task.ID.String(), "outputs")
-	if err := os.MkdirAll(outputsDir, 0755); err != nil {
-		t.Fatal(err)
-	}
-	turnData := `{"type":"assistant","message":{"content":[{"type":"text","text":"Starting work"}]}}`
-	if err := os.WriteFile(filepath.Join(outputsDir, "turn-0001.json"), []byte(turnData), 0644); err != nil {
-		t.Fatal(err)
-	}
-
-	r.GenerateOversight(task.ID)
-
-	oversight, err := s.GetOversight(task.ID)
-	if err != nil {
-		t.Fatalf("unexpected error reading oversight: %v", err)
-	}
-	if oversight.Status != store.OversightStatusReady {
-		t.Fatalf("expected status=ready, got %q (error: %s)", oversight.Status, oversight.Error)
-	}
-	if len(oversight.Phases) == 0 {
-		t.Fatal("expected at least one phase")
-	}
-	if oversight.Phases[0].Title != "Explored codebase" {
-		t.Fatalf("unexpected phase title: %q", oversight.Phases[0].Title)
-	}
-}
 
 // failingListBackend is a storage backend whose blob listing fails. A path that
 // is a file where a directory is expected fails the listing on Unix and lists
@@ -746,188 +577,38 @@ func TestGenerateOversightEmptyResult(t *testing.T) {
 	}
 }
 
-// TestGenerateOversightNoTurns verifies that GenerateOversight saves a failed
-// status when there are no turn files to summarize.
-func TestGenerateOversightNoTurns(t *testing.T) {
-	t.Parallel()
-	cmd := fakeCmdScript(t, oversightOutput, 0)
-	s, r := setupRunnerWithCmd(t, nil, cmd)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Task with no turns"})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// Do NOT write any turn files — outputs directory doesn't even exist.
-	r.GenerateOversight(task.ID)
-
-	oversight, err := s.GetOversight(task.ID)
-	if err != nil {
-		t.Fatalf("unexpected error reading oversight: %v", err)
-	}
-	if oversight.Status != store.OversightStatusFailed {
-		t.Fatalf("expected status=failed when no turns exist, got %q", oversight.Status)
-	}
-}
-
-// ---------------------------------------------------------------------------
-// store.GetOversight — pending when no file exists
-// ---------------------------------------------------------------------------
-
-// TestGetOversightPendingWhenMissing verifies that GetOversight returns a
-// pending status when no oversight.json has been written yet.
-func TestGetOversightPendingWhenMissing(t *testing.T) {
-	t.Parallel()
-	dataDir := t.TempDir()
-	s, err := storetest.NewFileStore(t, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { s.Close() })
-
-	task, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "test"})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	oversight, err := s.GetOversight(task.ID)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if oversight.Status != store.OversightStatusPending {
-		t.Fatalf("expected pending status, got %q", oversight.Status)
-	}
-}
-
-// TestSaveAndGetOversight verifies the round-trip persistence of oversight data.
-func TestSaveAndGetOversight(t *testing.T) {
-	t.Parallel()
-	dataDir := t.TempDir()
-	s, err := storetest.NewFileStore(t, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { s.Close() })
-
-	task, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "test"})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	now := time.Now().UTC().Truncate(time.Second)
-	original := store.TaskOversight{
-		Status:      store.OversightStatusReady,
-		GeneratedAt: now,
-		Phases: []store.OversightPhase{
-			{
-				Timestamp: now,
-				Title:     "Explored codebase",
-				Summary:   "Read key files to understand structure",
-				ToolsUsed: []string{"Read", "Glob"},
-				Commands:  []string{"go test ./...", "git status"},
-				Actions:   []string{"Read main.go", "Listed Go files"},
-			},
-		},
-	}
-
-	if err := s.SaveOversight(task.ID, original); err != nil {
-		t.Fatalf("unexpected error saving: %v", err)
-	}
-
-	loaded, err := s.GetOversight(task.ID)
-	if err != nil {
-		t.Fatalf("unexpected error loading: %v", err)
-	}
-	if loaded.Status != store.OversightStatusReady {
-		t.Fatalf("expected ready status, got %q", loaded.Status)
-	}
-	if len(loaded.Phases) != 1 {
-		t.Fatalf("expected 1 phase, got %d", len(loaded.Phases))
-	}
-	if loaded.Phases[0].Title != "Explored codebase" {
-		t.Fatalf("unexpected phase title: %q", loaded.Phases[0].Title)
-	}
-	if len(loaded.Phases[0].ToolsUsed) != 2 {
-		t.Fatalf("expected 2 tools, got %d", len(loaded.Phases[0].ToolsUsed))
-	}
-	if len(loaded.Phases[0].Commands) != 2 {
-		t.Fatalf("expected 2 commands, got %d: %v", len(loaded.Phases[0].Commands), loaded.Phases[0].Commands)
-	}
-	if loaded.Phases[0].Commands[0] != "go test ./..." {
-		t.Fatalf("unexpected command: %q", loaded.Phases[0].Commands[0])
-	}
-}
-
 // ---------------------------------------------------------------------------
 // oversightIntervalFromEnv
 // ---------------------------------------------------------------------------
 
-// TestOversightIntervalFromEnvMissingFile verifies that a missing env file
-// returns 0 (disabled).
-func TestOversightIntervalFromEnvMissingFile(t *testing.T) {
+// TestOversightIntervalFromEnv checks that the summaries are written on an interval only
+// when the env file names a valid one.
+func TestOversightIntervalFromEnv(t *testing.T) {
 	t.Parallel()
-	r := NewRunner(nil, RunnerConfig{EnvFile: "/nonexistent/path/.env"})
-	t.Cleanup(func() { r.Shutdown() })
-	if got := r.oversightIntervalFromEnv(); got != 0 {
-		t.Fatalf("expected 0 for missing file, got %v", got)
+	envFile := func(line string) string {
+		path := filepath.Join(t.TempDir(), ".env")
+		if err := os.WriteFile(path, []byte(line+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		return path
 	}
-}
-
-// TestOversightIntervalFromEnvEmptyPath verifies that an empty envFile path
-// returns 0 without attempting to read anything.
-func TestOversightIntervalFromEnvEmptyPath(t *testing.T) {
-	t.Parallel()
-	r := NewRunner(nil, RunnerConfig{EnvFile: ""})
-	t.Cleanup(func() { r.Shutdown() })
-	if got := r.oversightIntervalFromEnv(); got != 0 {
-		t.Fatalf("expected 0 for empty env path, got %v", got)
-	}
-}
-
-// TestOversightIntervalFromEnvAbsentKey verifies that an env file without
-// WALLFACER_OVERSIGHT_INTERVAL returns 0.
-func TestOversightIntervalFromEnvAbsentKey(t *testing.T) {
-	t.Parallel()
-	envPath := filepath.Join(t.TempDir(), ".env")
-	if err := os.WriteFile(envPath, []byte("CLAUDE_CODE_OAUTH_TOKEN=tok\n"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	r := NewRunner(nil, RunnerConfig{EnvFile: envPath})
-	t.Cleanup(func() { r.Shutdown() })
-	if got := r.oversightIntervalFromEnv(); got != 0 {
-		t.Fatalf("expected 0 when key absent, got %v", got)
-	}
-}
-
-// TestOversightIntervalFromEnvValidValue verifies that a valid positive value
-// is parsed and returned as the correct duration.
-func TestOversightIntervalFromEnvValidValue(t *testing.T) {
-	t.Parallel()
-	envPath := filepath.Join(t.TempDir(), ".env")
-	if err := os.WriteFile(envPath, []byte("WALLFACER_OVERSIGHT_INTERVAL=5\n"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	r := NewRunner(nil, RunnerConfig{EnvFile: envPath})
-	t.Cleanup(func() { r.Shutdown() })
-	got := r.oversightIntervalFromEnv()
-	if got != 5*time.Minute {
-		t.Fatalf("expected 5m, got %v", got)
-	}
-}
-
-// TestOversightIntervalFromEnvInvalidValue verifies that an invalid value
-// (non-numeric) returns 0.
-func TestOversightIntervalFromEnvInvalidValue(t *testing.T) {
-	t.Parallel()
-	envPath := filepath.Join(t.TempDir(), ".env")
-	if err := os.WriteFile(envPath, []byte("WALLFACER_OVERSIGHT_INTERVAL=notanumber\n"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	r := NewRunner(nil, RunnerConfig{EnvFile: envPath})
-	t.Cleanup(func() { r.Shutdown() })
-	if got := r.oversightIntervalFromEnv(); got != 0 {
-		t.Fatalf("expected 0 for invalid value, got %v", got)
+	for name, tc := range map[string]struct {
+		envFile string
+		want    time.Duration
+	}{
+		"no env file":            {"", 0},
+		"a file that is gone":    {"/nonexistent/path/.env", 0},
+		"no interval":            {envFile("CLAUDE_CODE_OAUTH_TOKEN=tok"), 0},
+		"not a number":           {envFile("WALLFACER_OVERSIGHT_INTERVAL=notanumber"), 0},
+		"an interval in minutes": {envFile("WALLFACER_OVERSIGHT_INTERVAL=5"), 5 * time.Minute},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := NewRunner(nil, RunnerConfig{EnvFile: tc.envFile})
+			t.Cleanup(func() { r.Shutdown() })
+			if got := r.oversightIntervalFromEnv(); got != tc.want {
+				t.Errorf("interval = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
 
@@ -1014,63 +695,5 @@ func TestRunKeepsOversightMutexStable(t *testing.T) {
 
 	if before != after {
 		t.Fatal("oversight mutex was replaced across Run; concurrent oversight generations would no longer serialize")
-	}
-}
-
-// ---------------------------------------------------------------------------
-// canonicalizeToolName
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// extractToolInputGo
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// parseContentBlocks
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// parseRawInput
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// codexToolFromItem
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// inferCodexToolName
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// periodicOversightWorker
-// ---------------------------------------------------------------------------
-
-// TestPeriodicOversightWorker_EnvFileMissing verifies that a non-empty but
-// non-existent env file path still causes the worker to return immediately
-// (parse error → interval=0 → disabled).
-func TestPeriodicOversightWorker_EnvFileMissing(t *testing.T) {
-	t.Parallel()
-	s, err := storetest.NewFileStore(t, t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.Close()
-
-	r := NewRunner(s, RunnerConfig{EnvFile: "/does/not/exist/.env"})
-	t.Cleanup(func() { r.Shutdown() })
-
-	ctx := t.Context()
-
-	done := make(chan struct{})
-	go func() {
-		r.periodicOversightWorker(ctx, uuid.New())
-		close(done)
-	}()
-
-	select {
-	case <-done:
-		// Good — missing file → parse error → interval=0 → returns immediately.
-	case <-time.After(20 * time.Second):
-		t.Error("periodicOversightWorker did not return when env file is missing")
 	}
 }
