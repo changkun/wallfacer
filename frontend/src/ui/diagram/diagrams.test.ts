@@ -1,11 +1,10 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { drawWith, policyOf } from '../../../tests/diagrams';
+import { aDrawing, drawWith, policyOf } from '../../../tests/diagrams';
 import { show, stores } from '../../../tests/page';
-import type { Drawn, Look } from './frames';
+import type { Look } from './frames';
 
 const SOURCE = 'flowchart LR\n  A["<img src=\'https://elsewhere.example/a.png\'>"] --> B';
 const TEXT = `\`\`\`mermaid\n${SOURCE}\n\`\`\``;
-const drawn: Drawn = { svg: '<svg viewBox="0 0 320 80"><text>A to B</text></svg>', width: 320, height: 80 };
 const frames = () => [...document.querySelectorAll('iframe')];
 const shown = () => [...document.querySelectorAll<HTMLIFrameElement>('iframe[title="Diagram"]')];
 
@@ -29,7 +28,7 @@ async function openFile() {
 }
 
 it('asks no other website for the pictures in a diagram that somebody wrote', async () => {
-  drawWith(() => Promise.resolve(drawn));
+  drawWith(() => Promise.resolve(aDrawing));
   await say(TEXT);
   expect(shown()).toHaveLength(1);
   expect(frames()).toHaveLength(2); // the other one drew it
@@ -38,27 +37,27 @@ it('asks no other website for the pictures in a diagram that somebody wrote', as
     expect(policyOf(frame, 'img-src')).toBe('data:');
   }
   // In the page itself its pictures would be loaded.
-  expect(document.querySelector('svg, img')).toBeNull();
+  expect(document.querySelector('svg:not(.app-icon), img')).toBeNull();
 });
 
 it('shows the pictures in a diagram of a file, as the rest of the file does', async () => {
-  drawWith(() => Promise.resolve(drawn));
+  drawWith(() => Promise.resolve(aDrawing));
   await openFile();
   expect(frames().map((frame) => policyOf(frame, 'img-src'))).toEqual([`data: ${location.origin} https:`, `data: ${location.origin} https:`]);
 });
 
 it('runs no script in the frame that shows a diagram', async () => {
-  drawWith(() => Promise.resolve(drawn));
+  drawWith(() => Promise.resolve(aDrawing));
   await openFile();
   expect(shown()[0].getAttribute('sandbox')).toBe('allow-same-origin');
   expect(policyOf(shown()[0], 'script-src')).toBeUndefined();
 });
 
 it('gives a diagram its room before its frame has loaded', async () => {
-  drawWith(() => Promise.resolve(drawn));
+  drawWith(() => Promise.resolve(aDrawing));
   await say(TEXT);
-  expect(shown()[0].style.width).toBe('320px');
-  expect(shown()[0].style.aspectRatio.replaceAll(' ', '')).toBe('320/80');
+  expect(shown()[0].style.width).toBe('300px');
+  expect(shown()[0].style.aspectRatio.replaceAll(' ', '')).toBe('300/100');
 });
 
 it('leaves the source of what is no diagram', async () => {
@@ -71,7 +70,7 @@ it('leaves the source of what is no diagram', async () => {
 
 it('draws a diagram again in the colors of a new theme', async () => {
   const looks: Look[] = [];
-  drawWith((_code, look) => { looks.push(look); return Promise.resolve({ ...drawn, svg: `<svg><text>${look.ink}</text></svg>` }); });
+  drawWith((_code, look) => { looks.push(look); return Promise.resolve({ ...aDrawing, svg: `<svg><text>${look.ink}</text></svg>` }); });
   const { style } = document.documentElement;
   style.setProperty('--ink', '#111111');
   await say(TEXT);
@@ -90,7 +89,7 @@ it('tries again when the code that draws was not loaded', async () => {
   expect(first.textContent).toContain('flowchart LR');
   expect(frames()).toEqual([]);
   expect(log).toHaveBeenCalledOnce();
-  drawWith(() => Promise.resolve(drawn));
+  drawWith(() => Promise.resolve(aDrawing));
   await say(TEXT);
   expect(shown()).toHaveLength(1);
   log.mockRestore();

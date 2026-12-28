@@ -64,11 +64,7 @@ class Drawn extends WidgetType {
     const drawn = document.createElement('div');
     drawn.className = 'prose-content md-drawn';
     drawn.innerHTML = renderMarkdown(this.source);
-    void enhanceMermaid(drawn).then(() => {
-      // A press on a diagram goes to its source here, and does not enlarge it.
-      for (const el of drawn.querySelectorAll('[title]')) el.removeAttribute('title');
-      view.requestMeasure();
-    });
+    void enhanceMermaid(drawn, { canEnlarge: false }).then(() => { view.requestMeasure(); });
     drawn.addEventListener('mousedown', (e) => {
       e.preventDefault();
       view.dispatch({ selection: { anchor: view.posAtDOM(drawn) } });

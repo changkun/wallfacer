@@ -192,7 +192,9 @@ The contents go into a menu when the text beside them would have fewer than some
 address without a page says so and leads to the first page.
 
 `ui/diagram/` draws the diagrams, in the colors of the tokens. Each is in a frame,
-which in a message or a comment loads no picture of another website.
+which in a message or a comment loads no picture of another website. A press on one
+opens `EnlargedDiagram.vue`, a dialog in which it is moved and scaled like the map:
+`ui/useView.ts` and `ui/view.ts` do both.
 
 ## Testing Strategy
 

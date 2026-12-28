@@ -11,7 +11,9 @@ import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useWorkspacesStore } from '../stores/workspaces';
+import { enlarged } from '../ui/diagram/enlarged';
 import { useToastStore } from '../ui/toast';
+import { aDrawing } from '../../tests/diagrams';
 import { aWorkspace, FakeSocket, FakeStream, openWorkspace, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
 import AppLayout from './AppLayout.vue';
 import { useLiveTasks } from './useLiveTasks';
@@ -246,6 +248,17 @@ it('the page is busy from the start until its first workspace is open', async ()
   opened(aWorkspace('one', ['/srv/app']));
   await settle();
   expect(busy()).toBeNull();
+});
+
+it('an enlarged diagram is over the page, until the page is left', async () => {
+  serve({ 'GET /tasks': [] });
+  const { router } = await show(AppLayout, { pinia });
+  enlarged.value = { drawn: aDrawing, pictures: 'own' };
+  await settle();
+  expect(document.querySelector('[role="dialog"] iframe[title="Diagram"]')).not.toBeNull();
+  await router.push('/plan');
+  await settle();
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 
 it('the key of the files leads to them, and into their list', async () => {

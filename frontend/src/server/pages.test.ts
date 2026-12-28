@@ -1,6 +1,8 @@
 // What the console of a server leaves out: the pages of a person's own computer.
 import { expect, it } from 'vitest';
-import { FakeSocket, FakeStream } from '../../tests/page';
+import { enlarged } from '../ui/diagram/enlarged';
+import { aDrawing } from '../../tests/diagrams';
+import { FakeSocket, FakeStream, press, settle } from '../../tests/page';
 import { open, words } from '../../tests/server';
 
 it('has no schedule and no shipping, and leads to neither', async () => {
@@ -19,4 +21,13 @@ it('listens to no messages for the person', async () => {
   expect(FakeSocket.all).toEqual([]);
   await open('/o/acme');
   expect(FakeStream.all.map((s) => s.url)).toEqual(['/api/o/acme/board']);
+});
+
+it('shows a diagram of a comment enlarged', async () => {
+  await open('/o/acme');
+  enlarged.value = { drawn: aDrawing, pictures: 'own' };
+  await settle();
+  expect(document.querySelector('[role="dialog"] iframe[title="Diagram"]')).not.toBeNull();
+  await press('Close');
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
 });

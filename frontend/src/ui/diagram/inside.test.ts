@@ -20,7 +20,7 @@ beforeEach(() => {
 });
 
 it('gives the diagram and the size that it has by itself', async () => {
-  expect(await draw('flowchart LR\n A --> B', look)).toEqual({ svg: '<svg viewBox="-8 -8 320 80"></svg>', width: 320, height: 80 });
+  expect(await draw('flowchart LR\n A --> B', look)).toEqual({ svg: '<svg viewBox="-8 -8 320 80"></svg>', width: 320, height: 80, links: [] });
   expect(document.body.innerHTML).toBe('');
 });
 
@@ -64,4 +64,11 @@ it('writes the words in a colored node in the color that can be read on it', asy
   const page = document.createElement('div');
   page.innerHTML = svg;
   expect([...page.querySelectorAll<HTMLElement>('.nodeLabel')].map((word) => word.style.color)).toEqual(['#111111', '#eeeeee']);
+});
+
+it('names the links to other websites', async () => {
+  mermaid.render.mockResolvedValue({
+    svg: '<svg viewBox="0 0 10 10"><a xlink:href="https://plans.example/one"><g><text>The plan</text></g></a><a xlink:href="about:blank"><text>Nothing</text></a></svg>',
+  });
+  expect((await draw('flowchart LR\n A', look))!.links).toEqual([{ name: 'The plan', href: 'https://plans.example/one' }]);
 });

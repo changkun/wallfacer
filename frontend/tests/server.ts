@@ -15,8 +15,8 @@ export const ADA: Profile = {
 
 export const nobody = new Refusal(401, 'You are not signed in.', 'signed_out');
 
-let app: App | undefined;
-afterEach(() => { app?.unmount(); app = undefined; });
+let apps: App[] = [];
+afterEach(() => { for (const app of apps) app.unmount(); apps = []; });
 
 /** Opens address. Unless answers say something else, Ada is signed in. */
 export async function open(address: string, answers: Parameters<typeof serve>[0] = {}) {
@@ -32,7 +32,8 @@ export async function open(address: string, answers: Parameters<typeof serve>[0]
   await Promise.all(routes.map((r) => (r.component as () => Promise<unknown>)()));
   const router = createRouter({ history: createMemoryHistory(), routes });
   await router.push(address);
-  app = createApp(ServerApp).use(pinia).use(router).use(createHead());
+  const app = createApp(ServerApp).use(pinia).use(router).use(createHead());
+  apps.push(app);
   app.mount(document.body.appendChild(document.createElement('div')));
   await settle();
   return { ...server, at: () => router.currentRoute.value.fullPath };

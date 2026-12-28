@@ -29,6 +29,13 @@ function sizeOf(svg: Element): { width: number; height: number } {
   return width > 0 && height > 0 ? { width, height } : svg.getBoundingClientRect();
 }
 
+function linksIn(svg: Element): Drawn['links'] {
+  return [...svg.querySelectorAll('a')].flatMap((a) => {
+    const href = a.getAttribute('xlink:href') ?? a.getAttribute('href') ?? '';
+    return /^https?:/i.test(href) ? [{ name: a.textContent.trim() || href, href }] : [];
+  });
+}
+
 async function draw(code: string, look: Look): Promise<Drawn | null> {
   mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', ...look.theme });
   // For a text that is no diagram, render() draws a picture of an error.
@@ -39,7 +46,7 @@ async function draw(code: string, look: Look): Promise<Drawn | null> {
     const drawn = document.body.querySelector('svg')!;
     fixNodeContrast(drawn, look);
     const { width, height } = sizeOf(drawn);
-    return { svg: drawn.outerHTML, width, height };
+    return { svg: drawn.outerHTML, width, height, links: linksIn(drawn) };
   } finally {
     document.body.replaceChildren();
   }

@@ -7,6 +7,7 @@ import { useHead } from '@unhead/vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import BrandMark from '../ui/BrandMark.vue';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
+import EnlargedDiagram from '../ui/diagram/EnlargedDiagram.vue';
 import LoadState from '../ui/LoadState.vue';
 import OfflineBar from '../ui/OfflineBar.vue';
 import Toaster from '../ui/Toaster.vue';
@@ -45,6 +46,7 @@ watch(() => profile.signedOut && !route.meta.signedOut, (away) => {
       <LoadState :of="profile.loaded" failed="Your account could not be loaded." />
     </div>
     <RouterView v-else :key="route.path" />
+    <EnlargedDiagram />
     <ConfirmDialog />
     <Toaster />
   </div>

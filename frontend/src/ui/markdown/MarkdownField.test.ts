@@ -1,6 +1,7 @@
 import { EditorView } from '@codemirror/view';
 import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
+import { aDrawing, drawWith } from '../../../tests/diagrams';
 import { fill, key, press, settle, show, stores, textIn } from '../../../tests/page';
 import type { Source } from './useSuggestions';
 import MarkdownField from './MarkdownField.vue';
@@ -258,6 +259,17 @@ describe('what is seen', () => {
   it('is a bullet as soon as it is typed, also right below a text', async () => {
     await write('text\n- |');
     expect(lines()).toEqual(['text', '•']);
+  });
+
+  it('is a diagram, and a press on it goes to its source instead of enlarging it', async () => {
+    drawWith(() => Promise.resolve(aDrawing));
+    await write('|');
+    await fill(text(), '```mermaid\nflowchart LR\n  A --> B\n```\n\nbelow');
+    await vi.waitFor(() => expect(document.querySelector('.md-drawn iframe')).not.toBeNull());
+    expect(document.querySelector('.md-drawn button')).toBeNull();
+    document.querySelector('.md-drawn .mermaid-block')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    await settle();
+    expect(lines()).toContain('flowchart LR');
   });
 
   it('is a table, until the cursor is in it', async () => {

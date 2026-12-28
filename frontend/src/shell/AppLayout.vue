@@ -6,6 +6,7 @@ import { useRouter } from 'vue-router';
 import AppIcon from '../ui/AppIcon.vue';
 import OfflineBar from '../ui/OfflineBar.vue';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
+import EnlargedDiagram from '../ui/diagram/EnlargedDiagram.vue';
 import Toaster from '../ui/Toaster.vue';
 import { useShortcuts } from '../ui/shortcuts';
 import { BOARD, FILES } from '../lib/links';
@@ -103,6 +104,7 @@ useShortcuts({
     <SystemPromptsManager v-model="ui.showSystemPrompts" />
     <ShortcutsDialog />
     <TaskDialogs />
+    <EnlargedDiagram />
     <ConfirmDialog />
     <Toaster />
   </div>

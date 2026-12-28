@@ -15,7 +15,15 @@ export type Pictures = 'own' | 'any';
 /** How mermaid draws, and the two colors that words in a node with a color of its own can have. */
 export interface Look { theme: object; ink: string; ground: string }
 
-export interface Drawn { svg: string; width: number; height: number }
+export interface Drawn {
+  svg: string;
+  width: number;
+  height: number;
+  /** To other websites, from the words and the nodes. */
+  links: { name: string; href: string }[];
+}
+
+export interface Shown { drawn: Drawn; pictures: Pictures }
 
 /** Draws a diagram, or gives null for a text that is none. */
 export type Draw = (code: string, look: Look) => Promise<Drawn | null>;
@@ -39,17 +47,8 @@ function pageWith(pictures: Pictures, scripts: string, body: string): string {
     + `${scripts}<body style="${look}">${body}`;
 }
 
-/** A frame that shows a diagram. The rest of the page gets the presses on it. */
-export function frameOf({ svg }: Drawn, pictures: Pictures): HTMLIFrameElement {
-  const frame = document.createElement('iframe');
-  frame.className = 'diagram';
-  frame.title = 'Diagram';
-  frame.tabIndex = -1;
-  // The typeface is only given to a page of the same origin.
-  frame.setAttribute('sandbox', 'allow-same-origin');
-  frame.srcdoc = pageWith(pictures, '', svg);
-  return frame;
-}
+/** The page of a frame that shows a diagram. */
+export const pageOf = ({ drawn, pictures }: Shown) => pageWith(pictures, '', drawn.svg);
 
 /** Mermaid takes a moment to load, so one frame draws all diagrams with the same policy. */
 const drawing = new Map<Pictures, Promise<Draw>>();

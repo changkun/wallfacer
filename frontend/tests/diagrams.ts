@@ -1,6 +1,8 @@
 // Stands in for the code in the frame that draws diagrams. No script loads in a frame here.
 import { onTestFinished } from 'vitest';
-import type { Draw, DrawingWindow } from '../src/ui/diagram/frames';
+import type { Draw, Drawn, DrawingWindow } from '../src/ui/diagram/frames';
+
+export const aDrawing: Drawn = { svg: '<svg viewBox="0 0 300 100"><text>A to B</text></svg>', width: 300, height: 100, links: [] };
 
 /** Every frame that is made from now on in this test to draw diagrams draws them like this. */
 export function drawWith(draw: Draw) {

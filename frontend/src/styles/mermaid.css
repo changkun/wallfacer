@@ -6,45 +6,26 @@
   text-align: center;
 }
 
-/* Rendered mermaid diagram wrapper */
-.mermaid-diagram {
-  margin: 12px 0;
-  overflow-x: auto;
-  cursor: pointer;
-}
-/* The frame that shows a diagram, and the one in which all are drawn. */
-.diagram,
-.diagram-drawing {
-  border: 0;
-  /* A frame with other colors than the page would not be transparent. */
-  color-scheme: light;
-  pointer-events: none;
-}
-.diagram {
-  display: block;
-  max-width: 100%;
-  margin: 0 auto;
-}
-/* Mermaid measures in it, so it must have a size. */
+/* The frame in which all diagrams are drawn. Mermaid measures in it, so it must have a size. */
 .diagram-drawing {
   position: fixed;
   top: 0;
   left: 0;
   width: 1000px;
   height: 800px;
+  border: 0;
   visibility: hidden;
 }
 
 /* Rendered state (applied after successful render) */
 .mermaid-rendered {
+  position: relative;
   background: var(--bg-card);
   border: 1px solid var(--rule);
   border-radius: var(--r-lg);
-  padding: 12px;
+  padding: 24px 12px;
   transition: border-color var(--dur-hover), box-shadow var(--dur-hover);
 }
-/* Subtle, neutral hover affordance (the diagram is click-to-expand). Replaces
-   the previous bold accent outline. */
 .mermaid-rendered:hover {
   border-color: var(--rule-2);
 }
@@ -66,58 +47,4 @@
   border-radius: var(--r-sm);
   padding: 12px;
   overflow-x: auto;
-}
-
-/* --- Full-screen diagram overlay (click-to-expand) --- */
-
-.diagram-overlay {
-  position: fixed;
-  inset: 0;
-  /* Also over the dialog that the diagram stands in. */
-  z-index: var(--z-layer);
-  background: var(--bg-card);
-  display: flex;
-  flex-direction: column;
-}
-.diagram-overlay__viewport {
-  flex: 1;
-  overflow: hidden;
-  cursor: grab;
-  position: relative;
-}
-.diagram-overlay__surface {
-  transform-origin: 0 0;
-  will-change: transform;
-  display: inline-block;
-}
-.diagram-overlay__surface .diagram {
-  max-width: none;
-}
-.diagram-overlay__toolbar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 16px;
-  border-top: 1px solid var(--rule);
-  background: var(--bg-card);
-  flex-shrink: 0;
-}
-.diagram-overlay__toolbar button {
-  height: 28px;
-  padding: 0 12px;
-  border: 1px solid var(--rule-2);
-  border-radius: var(--r-sm);
-  background: var(--bg-sunk);
-  color: var(--ink);
-  font-size: var(--fs-sm);
-  cursor: pointer;
-}
-.diagram-overlay__toolbar button:hover {
-  background: var(--bg-active);
-}
-.diagram-overlay__hint {
-  flex: 1;
-  text-align: center;
-  font-size: var(--fs-10);
-  color: var(--ink-3);
 }

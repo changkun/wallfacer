@@ -71,6 +71,10 @@ Nothing starts without your press. You can also ask the agent to change files di
 
 A place such as `internal/parse.go:41` in an answer is a link. It opens the file in the editor, at that line.
 
+## Diagrams
+
+An agent can answer with a diagram. A press on it shows it large. There you move it with the mouse, a finger or the arrow keys, and change its size with the buttons, with two fingers, or with **+** and **-**; **0** shows all of it again. The same works for diagrams in comments, specs and other texts. Pictures of other websites are not loaded in what an agent or a person writes, neither in the text, where they are a link, nor in a diagram.
+
 ## Commands
 
 These work anywhere:
