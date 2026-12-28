@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // A group of settings under one heading: rows, and a foot for what is done
 // with all of them. A row of the class row-stacks has more beside its text than
-// fits on a phone, such as a field, and puts it below the text there.
-defineProps<{ title: string; /** The title only repeats the name of the tab, and is not drawn. */ bare?: boolean }>();
+// fits into a narrow card, such as a field, and puts it below the text there.
+defineProps<{ title: string; /** The title only repeats the name of the page, and is not drawn. */ bare?: boolean }>();
 </script>
 
 <template>
@@ -33,7 +33,11 @@ defineProps<{ title: string; /** The title only repeats the name of the tab, and
 .settings-card__rows :deep(.row-stacks > .field) {
   width: 340px;
 }
-@media (max-width: 720px) {
+.settings-card__rows {
+  container-type: inline-size;
+}
+/* Beside a field, the text would have less than half of the row. */
+@container (max-width: 560px) {
   .settings-card__rows :deep(.row-stacks) {
     flex-direction: column;
     align-items: stretch;
