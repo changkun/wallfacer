@@ -20,7 +20,7 @@ import AccountMenu from './AccountMenu.vue';
 import RailLink from './RailLink.vue';
 import WorkspaceBranches from './WorkspaceBranches.vue';
 import WorkspaceMenu from './WorkspaceMenu.vue';
-import { TOP_PAGES, WORK_PAGES, pageOf } from './nav';
+import { SHELF_PAGES, WAY_PAGES, pageOf } from './nav';
 import { derivePresence } from './presence';
 import { useNewTasks } from './useNewTasks';
 
@@ -82,17 +82,18 @@ watch(() => route.fullPath, closeDrawer);
           <span class="nav-label">Search</span>
           <kbd class="nav-key">{{ hint('palette') }}</kbd>
         </button>
-        <RailLink v-for="item in TOP_PAGES" :key="item.id" :item="item" :current="page === item.id" :folded="folded" />
       </div>
       <div class="rail-group">
-        <div class="eyebrow rail-eyebrow">Workspace</div>
-        <RailLink v-for="item in WORK_PAGES" :key="item.id" :item="item" :current="page === item.id" :folded="folded">
+        <RailLink v-for="item in WAY_PAGES" :key="item.id" :item="item" :current="page === item.id" :folded="folded">
           <template v-if="item.id === 'board'">
             <span v-if="boardCount.total > 0" class="count nav-count" :title="boardCount.text" :aria-label="boardCount.text">{{ boardCount.total }}</span>
             <span v-else-if="hasNewTasks" class="nav-dot" title="New tasks" aria-label="New tasks" />
           </template>
           <span v-if="item.id === 'shipping' && wrong" class="nav-dot nav-dot--err" :title="wrong" :aria-label="wrong" />
         </RailLink>
+      </div>
+      <div class="rail-group">
+        <RailLink v-for="item in SHELF_PAGES" :key="item.id" :item="item" :current="page === item.id" :folded="folded" />
       </div>
     </nav>
 

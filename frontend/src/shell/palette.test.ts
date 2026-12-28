@@ -10,8 +10,8 @@ describe('the search', () => {
   });
 
   it('accepts the letters of a name in order when they lie close together', () => {
-    expect(nameScore('Mission Control', 'misctl')).toBeGreaterThan(0);
-    expect(nameScore('Make the inputs scroll in tall dialogs', 'misctl')).toBe(0);
+    expect(nameScore('Production errors', 'prderr')).toBeGreaterThan(0);
+    expect(nameScore('Make the inputs scroll in tall dialogs', 'prderr')).toBe(0);
   });
 
   it('finds text inside a thing after every name', () => {
