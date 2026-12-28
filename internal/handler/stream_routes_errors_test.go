@@ -99,12 +99,31 @@ func TestStreamRoute_Events(t *testing.T) {
 	task.events.Close()
 	waitClosed(t, done)
 
-	const want = `{"kind":"system_init"}
+	const want = `{"kind":"turn","turn":1}
+{"kind":"system_init"}
 {"kind":"assistant","text":"First done."}
 
+{"kind":"turn"}
 {"kind":"assistant","text":"Working on it."}
 `
 	if got := rec.body(); got != want {
+		t.Errorf("events\n%s\nwant\n%s", got, want)
+	}
+}
+
+// TestStreamRoute_AfterATurn sends a client that has the first turn only what follows it.
+func TestStreamRoute_AfterATurn(t *testing.T) {
+	t.Parallel()
+	task := newRunningTask(t, harness.Codex, `{"type":"item.completed","item":{"type":"agent_message","text":"First done."}}`)
+	rec := newSyncSSERecorder()
+	done, _ := startStream(t, task.logs, rec, "/api/tasks/x/logs?format=events&after=1")
+	_, _ = fmt.Fprintln(task.events, `{"kind":"assistant","text":"Working on it."}`)
+	if !waitForBody(rec, "Working on it.", testwait.Limit) {
+		t.Fatalf("live event is missing: %q", rec.body())
+	}
+	task.events.Close()
+	waitClosed(t, done)
+	if got, want := rec.body(), `{"kind":"turn"}`+"\n"+`{"kind":"assistant","text":"Working on it."}`+"\n"; got != want {
 		t.Errorf("events\n%s\nwant\n%s", got, want)
 	}
 }

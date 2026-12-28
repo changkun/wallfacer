@@ -6,27 +6,48 @@ package handler
 import (
 	"bytes"
 	"context"
+	"encoding/json/v2"
 	"io"
 	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-var failTaskLogUnreadable = newFailure(http.StatusInternalServerError, "task_log_unreadable",
-	"The output of this task could not be read. The server log has the reason.")
+var (
+	failTaskLogUnreadable = newFailure(http.StatusInternalServerError, "task_log_unreadable",
+		"The output of this task could not be read. The server log has the reason.")
+	failTaskLogQuery = newFailure(http.StatusBadRequest, "task_log_query_invalid",
+		"The output of a task can be read from a turn or up to a length, and both are numbers.")
+)
+
+// logQuery is what a client wants of the output of a task.
+type logQuery struct {
+	turns  turnRange
+	events bool
+	last   int // about how many bytes from the end, or 0 for all
+}
 
 // StreamLogs sends the output of a task: what is stored of its turns, then what
 // the agent writes in the present one.
 //
 // ?phase=impl leaves out the turns that tested the work, and ?phase=test the
-// ones before them once the task has stopped. With ?format=events it is what the
-// agents did, one event a line in a form that is the same for every program.
+// ones before them once the task has stopped. ?after= is for a client that has the
+// turns up to this one, and ?last= for one that shows only so many bytes of the end.
+//
+// With ?format=events it is what the agents did, one event a line in a form that is the
+// same for every program. Each turn begins with a line of its number, and the present one
+// with a line that has none, see [harness.KindTurn].
 func (b *Board) StreamLogs(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	s := b.store
 	task, err := s.GetTask(r.Context(), id)
@@ -34,22 +55,19 @@ func (b *Board) StreamLogs(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		fail(w, r, failTaskNotFound, nil)
 		return
 	}
-	query := r.URL.Query()
-	read, follow, none := s.TurnPrinted, b.runner.TaskLogReader, noOutput+"\n"
-	if query.Get("format") == "events" {
-		read, follow, none = s.TurnEvents, b.runner.TaskEventsReader, ""
-	}
 	running := task.Status == store.TaskStatusInProgress || task.Status == store.TaskStatusCommitting
-	var turns turnRange
-	switch phase := query.Get("phase"); {
-	case phase == "impl":
-		turns.last = task.TestRunStartTurn
-	case phase == "test" && !running:
-		turns.after = task.TestRunStartTurn
+	q, wrong := readLogQuery(r.URL.Query(), task.TestRunStartTurn, running)
+	if wrong != "" {
+		failWith(w, r, failTaskLogQuery, nil, map[string]any{"field": wrong})
+		return
+	}
+	read, follow := s.TurnPrinted, b.runner.TaskLogReader
+	if q.events {
+		read, follow = s.TurnEvents, b.runner.TaskEventsReader
 	}
 	// The reader comes first, so that a turn that ends now is not missing.
 	var live *livelog.Reader
-	if running && query.Get("phase") != "impl" {
+	if running && q.turns.last == 0 {
 		live = follow(id)
 	}
 	stored, err := s.Turns(id)
@@ -57,37 +75,128 @@ func (b *Board) StreamLogs(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		fail(w, r, failTaskLogUnreadable, err)
 		return
 	}
+	turns := slices.DeleteFunc(stored, func(turn int) bool { return !q.turns.has(turn) })
 
 	flusher, ok := openTextStream(w, r)
 	if !ok {
 		return
 	}
-	wrote := false
-	for _, turn := range stored {
-		if !turns.has(turn) {
-			continue
-		}
+	wrote, err := q.write(w, turns, func(turn int) []byte {
 		content, err := read(r.Context(), id, turn)
 		if err != nil {
 			logger.Handler.Warn("task log: a turn is not complete", "task", id, "turn", turn, "err", err)
+		}
+		return content
+	})
+	if err != nil {
+		return // the client has gone
+	}
+	if live == nil {
+		if !wrote && !q.events {
+			_, _ = io.WriteString(w, noOutput+"\n") // it fails when the client has gone
+		}
+		return
+	}
+	if q.events {
+		if err := writeTurnLine(w, 0); err != nil {
+			return
+		}
+	}
+	flusher.Flush()
+	relayLiveChunks(r.Context(), w, flusher, live)
+}
+
+const (
+	noOutput = "(no output saved for this task)"
+	// earlierLeftOut stands before the end of an output, in the form of the line that stands
+	// where a turn was cut.
+	earlierLeftOut = `{"type":"system","subtype":"earlier_left_out"}`
+)
+
+// readLogQuery reads the parameters of a request, or names the one that is wrong.
+func readLogQuery(query url.Values, testsFrom int, running bool) (q logQuery, wrong string) {
+	q.events = query.Get("format") == "events"
+	for name, to := range map[string]*int{"after": &q.turns.after, "last": &q.last} {
+		text := query.Get(name)
+		if text == "" {
+			continue
+		}
+		n, err := strconv.Atoi(text)
+		if err != nil || n < 0 {
+			return q, name
+		}
+		*to = n
+	}
+	switch phase := query.Get("phase"); {
+	case phase == "impl":
+		q.turns.last = testsFrom
+	case phase == "test" && !running:
+		q.turns.after = max(q.turns.after, testsFrom)
+	}
+	return q, ""
+}
+
+// write sends what these turns have put out, and reports whether there was anything.
+func (q logQuery) write(w io.Writer, turns []int, read func(turn int) []byte) (wrote bool, err error) {
+	skip := 0
+	if q.last > 0 {
+		all := len(turns)
+		if turns, skip = endOf(turns, q.last, read); skip > 0 || len(turns) < all {
+			if _, err := io.WriteString(w, earlierLeftOut+"\n"); err != nil {
+				return false, err
+			}
+		}
+	}
+	for i, turn := range turns {
+		if q.events {
+			if err := writeTurnLine(w, turn); err != nil {
+				return wrote, err
+			}
+		}
+		content := read(turn)
+		if i == 0 {
+			content = content[min(skip, len(content)):]
 		}
 		if len(bytes.TrimSpace(content)) == 0 {
 			continue
 		}
 		if _, err := w.Write(append(content, '\n')); err != nil {
-			return
+			return wrote, err
 		}
 		wrote = true
 	}
-	flusher.Flush()
-	if live != nil {
-		relayLiveChunks(r.Context(), w, flusher, live)
-	} else if !wrote {
-		_, _ = io.WriteString(w, none) // it fails when the client has gone
-	}
+	return wrote, nil
 }
 
-const noOutput = "(no output saved for this task)"
+// endOf returns the last turns that have so many bytes together, and how many bytes of the
+// first of them come before these and the beginning of a line.
+func endOf(turns []int, size int, read func(turn int) []byte) (rest []int, skip int) {
+	for i := len(turns) - 1; i >= 0; i-- {
+		content := read(turns[i])
+		over := len(content) - size
+		if over < 0 {
+			size -= len(content)
+			continue
+		}
+		if over > 0 {
+			if line := bytes.IndexByte(content[over-1:], '\n'); line >= 0 {
+				over += line
+			}
+		}
+		return turns[i:], over
+	}
+	return turns, 0
+}
+
+// writeTurnLine writes the line before the events of a turn, with 0 for the present one.
+func writeTurnLine(w io.Writer, turn int) error {
+	line, err := json.Marshal(harness.Event{Kind: harness.KindTurn, Turn: turn}, jsonopt.Write)
+	if err != nil {
+		return err
+	}
+	_, err = w.Write(append(line, '\n'))
+	return err
+}
 
 // turnRange selects turns by their number. The zero value selects all.
 type turnRange struct {

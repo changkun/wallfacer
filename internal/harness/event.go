@@ -34,6 +34,9 @@ type Event struct {
 	// that does not change, and the cause in the words of the system.
 	Code   string `json:"code,omitempty"`
 	Detail string `json:"detail,omitempty"`
+	// Turn is the number of the turn that begins, for [KindTurn]. The one that is under way has
+	// none.
+	Turn int `json:"turn,omitzero"`
 
 	// request is the program's own name for the request that Usage is of. More than one line
 	// can tell of it.
@@ -54,6 +57,7 @@ const (
 	KindToolCallEnd   EventKind = "tool_end" // some programs report only this one
 	KindResult        EventKind = "result"   // the run is over
 	KindError         EventKind = "error"    // the run failed, unless a result follows
+	KindTurn          EventKind = "turn"     // written by this server before what a turn of a task did
 )
 
 // KindUnknown is a line that says nothing about the work. It may still name the session or the

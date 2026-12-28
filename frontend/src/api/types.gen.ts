@@ -151,10 +151,15 @@ export interface AgentEvent {
    */
   code?: string;
   detail?: string;
+  /**
+   * Turn is the number of the turn that begins, for [KindTurn]. The one that is under way has
+   * none.
+   */
+  turn?: number;
 }
 
 /** EventKind says what an event is. */
-export type AgentEventKind = '' | 'assistant' | 'error' | 'result' | 'system_init' | 'thinking' | 'tool_end' | 'tool_start';
+export type AgentEventKind = '' | 'assistant' | 'error' | 'result' | 'system_init' | 'thinking' | 'tool_end' | 'tool_start' | 'turn';
 
 export interface AgentSessionStatus {
   running: boolean;

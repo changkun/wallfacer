@@ -52,10 +52,51 @@ func TestStreamLogs_StoredTurns(t *testing.T) {
 		{"/logs", "one\ntwo\nthree\n"},
 		{"/logs?phase=impl", "one\ntwo\n"},
 		{"/logs?phase=test", "three\n"},
+		{"/logs?after=1", "two\nthree\n"},
+		{"/logs?after=1&phase=test", "three\n"},
+		{"/logs?after=5", "(no output saved for this task)\n"},
+		{"/logs?last=1000", "one\ntwo\nthree\n"},
 	} {
 		if got := callRoute(t, logs, http.MethodGet, tc.target, "").Body.String(); got != tc.want {
 			t.Errorf("%s = %q, want %q", tc.target, got, tc.want)
 		}
+	}
+}
+
+// TestStreamLogs_TheEnd sends the last lines of the output and says that others were before
+// them. A line is never cut, as long as there is another one.
+func TestStreamLogs_TheEnd(t *testing.T) {
+	t.Parallel()
+	f := newDispatchFixture(t)
+	id := uuid.MustParse(seedTask(t, f.store, store.TaskStatusDone))
+	outputs := filepath.Join(f.store.DataDir(), id.String(), "outputs")
+	if err := os.MkdirAll(outputs, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range map[string]string{
+		"turn-0001.json": "line 1\nline 2",
+		"turn-0002.json": "line 3\nline 4\nline 5",
+	} {
+		if err := os.WriteFile(filepath.Join(outputs, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	logs := func(w http.ResponseWriter, r *http.Request) { f.h.StreamLogs(w, r, id) }
+	const leftOut = `{"type":"system","subtype":"earlier_left_out"}` + "\n"
+	for _, tc := range []struct{ last, want string }{
+		{"3", leftOut + "e 5\n"},
+		{"12", leftOut + "line 5\n"},
+		{"13", leftOut + "line 4\nline 5\n"},
+		{"20", leftOut + "line 3\nline 4\nline 5\n"},
+		{"27", leftOut + "line 2\nline 3\nline 4\nline 5\n"},
+		{"100", "line 1\nline 2\nline 3\nline 4\nline 5\n"},
+	} {
+		if got := callRoute(t, logs, http.MethodGet, "/logs?last="+tc.last, "").Body.String(); got != tc.want {
+			t.Errorf("last=%s: %q, want %q", tc.last, got, tc.want)
+		}
+	}
+	for _, wrong := range []string{"after=-1", "after=x", "last=-1", "last=x"} {
+		wantResponse(t, callRoute(t, logs, http.MethodGet, "/logs?"+wrong, ""), http.StatusBadRequest, "task_log_query_invalid")
 	}
 }
 
