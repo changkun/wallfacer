@@ -13,6 +13,7 @@ import { ago, cost, dateTime, plural } from '../lib/format';
 import { standing, waitsForHost } from '../landing/line';
 import { taskLink } from '../lib/links';
 import { plainText } from '../lib/plainText';
+import { steady } from '../lib/steady';
 import { useNow } from '../lib/useNow';
 import { leastOf, standingOf, usePreviews } from '../preview/previews';
 import { useProjectsStore } from '../projects/projects';
@@ -68,7 +69,7 @@ const naming = computed(() => !props.task.title && !!props.task.title_generating
 watch(() => (props.task.status === 'backlog' ? props.task.depends_on ?? [] : []), (ids) => {
   for (const id of ids) tasks.load(id).catch(() => { /* It stays unknown, and starting asks again. */ });
 }, { immediate: true });
-const notes = computed(() => [
+const notes = steady(() => [
   ...teamNotes(props.task, team, now.value),
   ...(props.task.status === 'committing' ? [standing(props.task)] : []),
   // In the line, its place there is what holds it up.
@@ -102,12 +103,12 @@ const tags = computed(() => cardTags(props.task.tags ?? [], board.sort === 'impa
 
 const project = computed(() => projects.nameBeside(props.task.project));
 
-const age = computed(() => {
+const since = computed(() => {
   const { status, created_at, updated_at, started_at } = props.task;
   const column = COLUMN_OF[status];
-  const at = column === 'backlog' ? created_at : column === 'progress' ? started_at ?? updated_at : updated_at;
-  return { text: ago(at, now.value), title: `${SINCE[column]} ${dateTime(at, now.value)}` };
+  return { at: column === 'backlog' ? created_at : column === 'progress' ? started_at ?? updated_at : updated_at, what: SINCE[column] };
 });
+const age = computed(() => ago(since.value.at, now.value));
 
 const spent = computed(() => props.task.usage?.cost_usd ?? 0);
 // A budget is on the card once it is used up. The open task shows it from the beginning.
@@ -115,7 +116,7 @@ const exceeded = computed(() => (['in_progress', 'waiting', 'failed'].includes(p
 
 const over = computed(() => props.task.status === 'done' || props.task.status === 'cancelled');
 const main = computed(() => mainActionFor(props.task));
-const offered = computed(() => actions.offered(props.task));
+const offered = steady(() => actions.offered(props.task));
 // A task that is over needs no next step; running it again is in the menu.
 const steps = computed(() => (main.value ? offered.value.filter((a) => STEPS.has(a)) : []));
 const menu = computed(() => menuOf(offered.value.filter((a) => !steps.value.includes(a))));
@@ -179,7 +180,7 @@ onBeforeUnmount(() => clearTimeout(calm));
       <span v-if="reporter" :title="reporter.title">from {{ reporter.name }}</span>
       <span v-if="spent && !exceeded.some((p) => p.of === 'cost')">{{ cost(spent) }}</span>
       <span v-for="p in exceeded" :key="p.of" class="task-card__over" title="Used of its budget">{{ p.text }}</span>
-      <time class="task-card__age" :title="age.title">{{ age.text }}</time>
+      <time class="task-card__age" :title="`${since.what} ${dateTime(since.at)}`">{{ age }}</time>
     </div>
 
     <div v-if="steps.length" class="task-card__steps">

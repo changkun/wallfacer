@@ -20,6 +20,7 @@ const me = computed(() => useProfileStore().me?.id);
 const seen = useSeenRemarksStore();
 
 const task = computed(() => props.of.task);
+const age = computed(() => ago(task.value.since, now.value));
 const over = computed(() => task.value.status === 'done' || task.value.status === 'cancelled');
 const unseen = computed(() => task.value.remarks.findLast((r) => !isMine(r, props.of, me.value) && seen.isNew(task.value.id, r.sent)));
 // The column says the usual, and the card what is different.
@@ -51,7 +52,7 @@ const notes = computed<Note[]>(() => {
     <div class="task-card__foot team-card__foot">
       <span class="team-card__person"><PersonMark :name="of.person.name" :picture="of.person.picture" :size="14" /> <span class="team-card__name">{{ of.person.name }}</span></span>
       <span class="team-card__workspace" :title="of.workspace.name">{{ of.workspace.name }}</span>
-      <time class="task-card__age" :title="`${SINCE[COLUMN_OF[task.status]]} ${dateTime(task.since, now)}`">{{ ago(task.since, now) }}</time>
+      <time class="task-card__age" :title="`${SINCE[COLUMN_OF[task.status]]} ${dateTime(task.since)}`">{{ age }}</time>
     </div>
   </article>
 </template>

@@ -22,17 +22,19 @@ export const useShippingStore = defineStore('shipping', () => {
     (signal) => (workspace.folders.length ? api<Page>('GET', inWorkspace('/shipping'), undefined, signal) : Promise.resolve(NOTHING)),
     { reloadOn: [states, () => workspace.foldersKey], forgetOn: [() => workspace.id] },
   );
+  // The server names the one that is farthest from its branch last.
+  const pulls = computed(() => {
+    const { coming = [], repositories = [] } = page.data.value ?? {};
+    const branches = new Map(repositories.map((r) => [r.name, r.branch]));
+    return new Map<string, TaskPull>(coming.flatMap(({ pull, task, repository }) => (
+      pull && task ? [[task.id, { pull, fact: factOf({ pull, place: 0 }, branches.get(repository) ?? 'its branch') }]] : [])));
+  });
   /**
    * The open pull request of a task, with what holds it up. Of several it is the
-   * one that is farthest from its branch, because the task waits for that.
+   * one that is farthest from its branch, because the task waits for that. It is the
+   * same object until the server has said something else.
    */
-  function pullOf(id: string): TaskPull | undefined {
-    const { coming = [], repositories = [] } = page.data.value ?? {};
-    const work = coming.findLast((c) => c.pull && c.task?.id === id);
-    if (!work?.pull) return undefined;
-    const branch = repositories.find((r) => r.name === work.repository)?.branch ?? 'its branch';
-    return { pull: work.pull, fact: factOf({ pull: work.pull, place: 0 }, branch) };
-  }
+  const pullOf = (id: string): TaskPull | undefined => pulls.value.get(id);
   // Its parts are refs, which the store would take out.
   return { page: markRaw(page), pullOf };
 });

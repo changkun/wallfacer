@@ -30,6 +30,8 @@ const rules = useRulesStore();
 const projects = useProjectsStore();
 
 const name = computed(() => taskName(props.task));
+const next = computed(() => nextRun(props.task, now.value, rules.against('autoimplement')));
+const last = computed(() => lastRun(props.task, now.value));
 const project = computed(() => projects.nameBeside(props.task.project));
 const menu = [{ id: 'delete' as const, label: TASK_ACTIONS.delete.label, icon: TASK_ACTIONS.delete.icon, danger: true }];
 
@@ -56,8 +58,8 @@ function onKeydown(e: KeyboardEvent) {
     <div class="task-card__foot">
       <span v-if="project" :title="`Project ${project}`">{{ project }}</span>
       <span v-if="task.routine_daily">{{ timesText(task) }}</span>
-      <span :title="dateTime(task.routine_next_run, now)">{{ nextRun(task, now, rules.against('autoimplement')) }}</span>
-      <span :title="dateTime(task.routine_last_fired_at, now)">{{ lastRun(task, now) }}</span>
+      <span :title="dateTime(task.routine_next_run)">{{ next }}</span>
+      <span :title="dateTime(task.routine_last_fired_at)">{{ last }}</span>
     </div>
     <div class="routine-card__controls">
       <span class="routine-card__schedule">

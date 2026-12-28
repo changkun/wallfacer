@@ -18,6 +18,7 @@ import { stepsOf, TEAM_STEPS, useTeamSteps, type SentStep } from './steps';
 
 const props = defineProps<{ board: TeamBoard; task: BoardTask }>();
 const now = useNow();
+const age = computed(() => ago(props.task.since, now.value));
 const seen = useSeenRemarksStore();
 const steps = useTeamSteps(() => props.board);
 
@@ -82,7 +83,7 @@ const offered = computed(() => {
       <span v-if="owner" class="team-card__person"><PersonMark :name="owner.name" :picture="owner.picture" :size="14" /> <span>{{ titleOf(view, owner.id) }}</span></span>
       <span v-else class="team-card__person">Nobody has it</span>
       <span v-if="task.reporter !== task.owner" class="team-card__from" :title="`${titleOf(view, task.reporter)} wrote it`">from {{ nameOf(view, task.reporter) }}</span>
-      <time class="task-card__age" :title="`${SINCE[COLUMN_OF[task.status]]} ${dateTime(task.since, now)}`">{{ ago(task.since, now) }}</time>
+      <time class="task-card__age" :title="`${SINCE[COLUMN_OF[task.status]]} ${dateTime(task.since)}`">{{ age }}</time>
     </div>
     <div v-if="offered.length" class="task-card__steps">
       <button

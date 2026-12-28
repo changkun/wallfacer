@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, ref } from 'vue';
 import { alerts, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
 import { aPage, aPull, aRepository, work } from '../../tests/shipping';
@@ -10,6 +10,8 @@ import ConfirmDialog from '../ui/ConfirmDialog.vue';
 import Toaster from '../ui/Toaster.vue';
 import { useBoardStore } from './board';
 import BoardPage from './BoardPage.vue';
+import RoutineCard from './RoutineCard.vue';
+import TaskCard from './TaskCard.vue';
 
 const Page = { components: { BoardPage, ConfirmDialog, Toaster }, template: '<BoardPage /><ConfirmDialog /><Toaster />' };
 
@@ -107,6 +109,44 @@ describe('the board', () => {
 });
 
 describe('a card of a board with many', () => {
+  /** How often the cards have been drawn since this was asked last. */
+  function counted() {
+    const drawn = [TaskCard, RoutineCard].map((c) => vi.spyOn(c as unknown as { render: () => unknown }, 'render'));
+    return () => drawn.reduce((n, { mock }) => n + mock.calls.splice(0).length, 0);
+  }
+  const old = { created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-01T10:00:00Z' };
+  beforeEach(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: Date.parse('2026-12-25T10:00:00Z') }));
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('is drawn again only when it says something else', async () => {
+    serve({ 'GET /shipping': aPage({ repositories: [aRepository()], coming: [work('w', { pull: aPull({ number: 7 }) })] }) });
+    const drawn = counted();
+    await board([
+      { id: 'd', status: 'done', commit_hashes: { '/repo': 'a1' }, ...old }, { id: 'back', takes_back: 'd', ...old }, { id: 'w', status: 'waiting', ...old },
+      { id: 'b', depends_on: ['w'], ...old }, { id: 'new', created_at: '2026-12-25T09:59:30Z' },
+      { id: 'r', kind: 'routine', routine_enabled: true, routine_next_run: '2026-12-25T12:00:45Z', ...old },
+    ]);
+    expect(column('Done').textContent).toContain('Being taken back');
+    expect(column('Waiting').textContent).toContain('#7');
+    drawn();
+    vi.advanceTimersByTime(1000);
+    await settle();
+    expect(drawn()).toBe(0);
+
+    useTaskStore().put(aTask({ id: 'new', title: 'Renamed', created_at: '2026-12-25T09:59:30Z' }));
+    await settle();
+    expect(cards('Backlog')).toContain('new');
+    expect(drawn()).toBe(1);
+
+    vi.advanceTimersByTime(30_000);
+    await settle();
+    expect(column('Backlog').querySelector('[data-task="new"] time')!.textContent).toBe('1m ago');
+    expect(drawn()).toBe(1);
+  });
+
   it('does not go through all tasks for itself', async () => {
     serve({});
     let asked = 0;
