@@ -183,10 +183,11 @@ func TestDeviceAuth_SaveFailureReportsFailedNotDenied(t *testing.T) {
 // registry in internal/edge/endpoints.go does, so these tests drive the same
 // handlers production serves.
 func deviceMux(d *deviceAuth) *http.ServeMux {
+	a := &accountRoutes{device: d}
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /api/auth/device/start", d.start)
-	mux.HandleFunc("GET /api/auth/device/poll", d.poll)
-	mux.HandleFunc("POST /api/auth/device/cancel", d.cancel)
+	mux.HandleFunc("POST /api/auth/device/start", a.AuthDeviceStart)
+	mux.HandleFunc("GET /api/auth/device/poll", a.AuthDevicePoll)
+	mux.HandleFunc("POST /api/auth/device/cancel", a.AuthDeviceCancel)
 	return mux
 }
 

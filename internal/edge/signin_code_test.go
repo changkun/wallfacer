@@ -38,6 +38,13 @@ func (s *codeService) confirmAs(person string) {
 	s.person = person
 }
 
+// lastAsked returns what the last code was asked for with.
+func (s *codeService) lastAsked() url.Values {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.asked
+}
+
 func (s *codeService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -140,5 +147,42 @@ func TestSignIn_TwoServersKeepTheirSessions(t *testing.T) {
 		if got, _ := pages[i].who(); got != want {
 			t.Errorf("server %d has %q signed in, want %q", i+1, got, want)
 		}
+	}
+}
+
+// On a port that was not asked for no redirect comes back, and the code still
+// leads to another organization and to the personal account.
+func TestSignIn_ChangesTheOrganizationOnAnotherPort(t *testing.T) {
+	service, pages := openPages(t, occupyPort(t))
+	service.confirmAs("ada")
+	page := pages[0]
+	page.signIn("")
+
+	for _, step := range []struct{ body, organization string }{
+		{`{"org_id":"org-a"}`, "org-a"},
+		{`{"personal":true}`, ""},
+	} {
+		page.signIn(step.body)
+		if person, organization := page.who(); person != "ada" || organization != step.organization {
+			t.Errorf("after %s the session is of %q for %q, want ada for %q", step.body, person, organization, step.organization)
+		}
+		if asked := service.lastAsked(); !asked.Has("org_id") || asked.Get("org_id") != step.organization {
+			t.Errorf("%s asked the service for a code with %v", step.body, asked)
+		}
+	}
+
+	wantResponse(t, page.send(http.MethodPost, "/api/auth/device/start", `{"org_id":"org-b"}`), http.StatusForbidden, `"code":"organization_not_member"`)
+	if person, _ := page.who(); person != "ada" {
+		t.Errorf("a change that was refused left %q signed in", person)
+	}
+}
+
+// A person whose session has ended signs in for the organization anew.
+func TestSignIn_ForAnOrganizationWithoutASession(t *testing.T) {
+	service, pages := openPages(t, 0)
+	service.confirmAs("ada")
+	pages[0].signIn(`{"org_id":"org-a"}`)
+	if person, organization := pages[0].who(); person != "ada" || organization != "org-a" {
+		t.Errorf("the session is of %q for %q, want ada for org-a", person, organization)
 	}
 }

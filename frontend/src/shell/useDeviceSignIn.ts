@@ -4,7 +4,7 @@
 import { ref } from 'vue';
 
 import { api, ApiError } from '../api/client';
-import type { DeviceStartResponse, DevicePollResponse } from '../api/types';
+import type { DevicePollResponse, DeviceSignInRequest, DeviceStartResponse } from '../api/types';
 
 // idle: nothing in flight. starting: /start in flight. pending: waiting for the
 // user to approve. done: signed in. error: denied/expired/failed.
@@ -42,16 +42,18 @@ export function useDeviceSignIn() {
     error.value = '';
   }
 
-  // start begins the device flow. Returns true when the local flow started (the
-  // caller shows the modal) and false when device sign-in is unavailable (503),
-  // signaling the caller to fall back to the browser redirect. Other failures
-  // reject.
-  async function start(): Promise<boolean> {
+  // start begins the device flow, for an organization, or for the personal
+  // account with an empty id. Without one latere.ai decides. Returns true when
+  // the local flow started (the caller shows the modal) and false when device
+  // sign-in is unavailable (503), signaling the caller to fall back to the
+  // browser redirect. Other failures reject.
+  async function start(organization?: string): Promise<boolean> {
     reset();
     status.value = 'starting';
     let res: DeviceStartResponse;
     try {
-      res = await api<DeviceStartResponse>('POST', '/api/auth/device/start');
+      const forWhom: DeviceSignInRequest = organization ? { org_id: organization } : { personal: organization === '' };
+      res = await api<DeviceStartResponse>('POST', '/api/auth/device/start', forWhom);
     } catch (e) {
       reset();
       if (e instanceof ApiError && e.status === 503) return false;

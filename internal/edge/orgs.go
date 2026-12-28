@@ -4,8 +4,10 @@
 // The organizations of the signed-in person: GET /api/auth/orgs lists them, and
 // POST /api/me/switch-org changes the one they act for.
 //
-// A session is for one organization, so a change ends it and leads through the
-// sign-in again: the console opens the address it is answered with,
+// A session is for one organization, so a change leads through the sign-in
+// again. The console asks for a code first (see AuthDeviceStart), which works on
+// every port. Where there are no codes it uses the second route, which ends the
+// session: the console opens the address it is answered with,
 // /login?org_id=<organization>, and comes back with a session for the other one.
 // The person is still signed in at the sign-in service and is not asked for
 // anything there.
@@ -115,27 +117,28 @@ func (a *accountRoutes) SwitchOrg(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	target := strings.TrimSpace(req.OrgID)
-	if target != "" && a.refuseOutsider(w, r, target) {
-		return
+	if target != "" {
+		if why, err := a.notMember(w, r, target); why != nil {
+			why.Answer(w, r, err)
+			return
+		}
 	}
 	a.provider.ClearSession(w)
 	httpjson.Write(w, http.StatusOK, switchOrgResponse{Redirect: "/login?org_id=" + target})
 }
 
-// refuseOutsider answers the request and returns true, unless the person is a
-// member of the organization. The auth service would ignore another one without a
-// word.
-func (a *accountRoutes) refuseOutsider(w http.ResponseWriter, r *http.Request, organization string) bool {
+// notMember returns why the person cannot act for the organization, with the
+// cause, or nil when they are a member. The auth service would ignore an
+// organization they are not in without a word.
+func (a *accountRoutes) notMember(w http.ResponseWriter, r *http.Request, organization string) (*failure.Failure, error) {
 	me, err := a.accountWithOrgs(w, r)
 	switch {
 	case me == nil:
-		failure.SignInRequired.Answer(w, r, nil)
+		return &failure.SignInRequired, nil
 	case me.Orgs == nil && err != nil:
-		failOrgsUnavailable.Answer(w, r, err)
+		return &failOrgsUnavailable, err
 	case !slices.ContainsFunc(me.Orgs, func(o oidc.OrgEntry) bool { return o.ID == organization }):
-		failNotInOrg.Answer(w, r, nil)
-	default:
-		return false
+		return &failNotInOrg, nil
 	}
-	return true
+	return nil, nil
 }

@@ -9,7 +9,6 @@ import SpentLately from '../analytics/SpentLately.vue';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSegments from '../ui/AppSegments.vue';
 import PersonMark from '../ui/PersonMark.vue';
-import { useAction } from '../ui/action';
 import { useLayer } from '../ui/layers';
 import { usePlace } from '../ui/place';
 import { hint } from '../ui/shortcuts';
@@ -57,16 +56,16 @@ const here = computed(() => MENU_PAGES.some((p) => p.id === page.value));
 
 const PERSONAL = { id: '', name: 'Personal' };
 const organizations = computed(() => (me.value?.orgs?.length ? [PERSONAL, ...me.value.orgs] : []));
-const change = useAction((id: string) => auth.switchOrg(id), { failed: 'The organization was not changed.' });
 /** The id of the organization that is being opened. */
 const switching = ref<string | null>(null);
 async function switchTo(id: string) {
   if (id === (me.value?.org_id ?? '')) return;
-  // The switch goes through the same redirect as a sign-in.
-  if (!signIn.redirectEnabled.value) return signIn.failRedirectUnavailable();
   switching.value = id;
-  // Once it went through, the browser is on its way to another page.
-  if (!await change.run(id)) switching.value = null;
+  const under = await signIn.changeTo(id);
+  // Without a dialog the browser is on its way to another page.
+  if (under && !modalOpen.value) return;
+  switching.value = null;
+  if (under) close();
 }
 
 function start() {
@@ -142,7 +141,7 @@ function leave() {
     </div>
   </Teleport>
 
-  <DeviceSignInModal v-if="modalOpen" v-bind="modalProps" @cancel="signIn.cancel()" @retry="signIn.start()" />
+  <DeviceSignInModal v-if="modalOpen" v-bind="modalProps" @cancel="signIn.cancel()" @retry="signIn.retry()" />
 </template>
 
 <style scoped>

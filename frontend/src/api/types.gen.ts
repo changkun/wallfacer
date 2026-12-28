@@ -949,6 +949,16 @@ export interface DeviceSignInProgress {
   error?: string;
 }
 
+/**
+ * startRequest says for whom the person signs in. Without both, the sign-in
+ * service decides.
+ */
+export interface DeviceSignInRequest {
+  org_id?: string;
+  /** the personal account, and no organization */
+  personal?: boolean;
+}
+
 /** A Way is an address under which a device may find this computer. */
 export interface DeviceWay {
   by: DeviceBy;

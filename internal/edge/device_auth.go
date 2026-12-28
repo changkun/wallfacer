@@ -58,13 +58,26 @@ type deviceFlowState struct {
 	token *oauth2.Token
 }
 
-// AuthDeviceStart begins a sign-in with a code.
+// AuthDeviceStart begins a sign-in with a code. One for an organization is also
+// how the person who is signed in changes to it: the code leads to a session for
+// the other organization, and the present one lasts until then.
 func (a *accountRoutes) AuthDeviceStart(w http.ResponseWriter, r *http.Request) {
 	if a.device == nil {
 		deviceUnavailable(w, r)
 		return
 	}
-	a.device.start(w, r)
+	req, ok := failure.DecodeOptional[startRequest](w, r)
+	if !ok {
+		return
+	}
+	// Whoever is not signed in can be asked for no list, and signs in anew.
+	if req.OrgID != "" {
+		if why, err := a.notMember(w, r, req.OrgID); why != nil && *why != failure.SignInRequired {
+			why.Answer(w, r, err)
+			return
+		}
+	}
+	a.device.start(w, r, *req)
 }
 
 // AuthDevicePoll says how far the sign-in with a code is.
@@ -96,9 +109,13 @@ func deviceUnavailable(w http.ResponseWriter, r *http.Request) {
 	failSignInCodeUnavailable.Answer(w, r, nil)
 }
 
+// startRequest says for whom the person signs in. Without both, the sign-in
+// service decides.
+//
+//ts:export DeviceSignInRequest
 type startRequest struct {
 	OrgID    string `json:"org_id,omitempty"`
-	Personal bool   `json:"personal,omitzero"`
+	Personal bool   `json:"personal,omitzero"` // the personal account, and no organization
 }
 
 // startResponse has the code and the page to enter it on.
@@ -111,12 +128,7 @@ type startResponse struct {
 	ExpiresIn               int    `json:"expires_in"` // seconds
 }
 
-func (d *deviceAuth) start(w http.ResponseWriter, r *http.Request) {
-	body, ok := failure.DecodeOptional[startRequest](w, r)
-	if !ok {
-		return
-	}
-
+func (d *deviceAuth) start(w http.ResponseWriter, r *http.Request, req startRequest) {
 	d.mu.Lock()
 	if d.flow != nil {
 		// Cancel the in-flight flow before starting a new one.
@@ -129,8 +141,8 @@ func (d *deviceAuth) start(w http.ResponseWriter, r *http.Request) {
 	// answered, so the flow drops the request's cancellation.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 15*time.Minute)
 	extra := url.Values{}
-	if body.Personal || body.OrgID != "" {
-		extra["org_id"] = []string{body.OrgID}
+	if req.Personal || req.OrgID != "" {
+		extra["org_id"] = []string{req.OrgID}
 	}
 
 	da, err := d.OIDC.DeviceAuth(ctx, extra)
