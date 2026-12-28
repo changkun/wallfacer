@@ -18,121 +18,6 @@ the spec says which.
 In a route, `…` stands for the address of a workspace,
 `/api/o/{org}/w/{workspace}`, so `…/tasks` is its tasks.
 
-## Status Quo
-
-What has shipped vs what remains. ✅ = complete, ◐ = in progress, ○ = not started, ◌ = dormant (partly shipped, remainder gated), ⊘ = archived.
-
-```
-Foundations - 7/7 complete (see Archive)
-
-Identity - sign-in and isolation shipped; collaboration waits on a hosted board
-  ✅ Authentication                ✅ Auth by Default + Console
-  ✅ Local Device-Code Sign-In (UI re-home)
-  ✅ Local Per-Account/Org Isolation (signed-in scopes projects/tasks)
-  ※ Multi-User Collaboration (stale; waits on a hosted board)
-  ○ Remote Control (→ cloud plane)  ○ Third-Party OIDC (vague)
-  ⊘ RBAC Matrix (built on permissions in tokens, which have none)
-
-Spec Coordination - complete (its own track; spec tree, planning, dispatch)
-  ✅ Document Model                ✅ Spec Archival
-  ✅ Planning UX                   ✅ Chat-First Mode
-  ✅ Planning Chat Threads         ✅ Spec State Control Plane
-
-Local Product - shipped work, 4 designed and 1 vague
-  ⊘ Desktop App (code removed)     ✅ Terminal Sessions
-  ⊘ Container Exec (no containers) ✅ OAuth Token Setup
-  ⊘ Pixel Agent Avatars (removed)  ✅ Routine Tasks
-  ✅ Agents & Flows                ✅ Refinement Into Plan
-  ✅ Vue Frontend Migration        ✅ Rebrand Module Path
-  ✅ Backend Redundancy Cleanup    ✅ Editor Tabs
-  ✅ Diff Review Comments          ✅ Excalidraw Whiteboard
-  ✅ Map Mission Control           ✅ Mission Control
-  ✅ Free-Form Specs               ✅ Archive Active Task Guard
-  ✅ Unified Transcript Render     ✅ Agent Resource Governance
-  ✅ Remove Idea-Agent Subsystem   ✅ Chat Model Transparency
-  ✅ Static Artifacts              ✅ Dockable Terminal (splits closed)
-  ✅ Test Criteria                 ✅ Visual Verification (in CI)
-  ✅ Adversarial Review            ✅ Workspace Model
-  ✅ Files and Pictures for a Task ✅ Preview of a Change (Live Serve)
-  ✅ Backup and Restore            ✅ Budgets (known to the agent, stop nothing)
-
-  Agent graph (in use)
-    ✅ Topos Runtime Integration M1-M5  ✅ Topos Live Agent Events
-    ✅ Unified Agent Graph UI (one page; Agents and Flows pages deleted)
-    ⊘ Workflows Graph UX (its page was deleted)
-    ⊘ Agent Graph E2E Design (withdrawn)
-    ✅ First Run (it begins with a chat; tasks out of an answer)
-
-  Designed, not scheduled (Internal Consolidation is built in part)
-    ○ Commands in Tasks            ○ Host Path References
-    ○ Terminal UI (TUI mode)       ◐ Internal Consolidation
-
-  ⊘ superseded by the Vue/host rewrite: File Attachments,
-    File Panel Viewer, Inline Diff Feedback (old), Spatial Canvas
-
-Shared Design
-  ✅ Agent Abstraction             ✅ Host Exec Mode
-  ✅ Host as Only Backend          ✅ Harness Abstraction (5 command line harnesses)
-  ⊘ Token & Cost Optimization      ⊘ Extensible Prompts
-  ✅ Agent Session Vocabulary      ⊘ Overlay Snapshots (obsolete under host exec)
-  ○ A Person Chooses a Model (no screen names the program that runs it)
-  ○ Sessions That Spawn and Fork (vague; decides what a hosted board hosts)
-  ⊘ Platform-Native Wallfacer, Retire Agent Fleets, Topos as the Only Harness
-    (decided in October 2026 and dropped in December)
-  ✅ Visual Identity Rebrand (tokens · animated site · docs rewrite)
-  ✅ Selectable Color Themes (clay default + 5 palettes, Appearance tab)
-  ✅ Spec Workflow Plugin (spec@latere-ai; no copy in this repository)
-  ✅ Console Redesign (how the console looks and what every screen promises)
-  ○ Comments on Any Artifact (sent to an agent; three systems become one)
-  ○ Organizations, Workspaces, Projects and Roles (one model, open for the maintainer's word)
-  ✅ Messages Between Tasks (for every harness; faster adapters are left for later)
-
-Cloud Platform - two axes over one Latere platform (api.latere.ai)
-  ✅ Local Edge and Server (sign-in, organizations and joined computers)
-    ✅ The Board of a Team (looking, and writing to each other about a task)
-    ✅ One Board for a Team (shared, with a reporter and an owner for each task)
-    ✅ Proof of Access for the Comments on Specs (as the boards have it)
-    ○ Running a Server (one that stands by, and a backup)
-  ✅ Governing (what an organization requires, and a record of who accepted what)
-  ○ Latere Platform Integration (umbrella; one client of the Agents capability)
-  Axis A: Coordination plane (Cloud v1, lead; local stays source of truth)
-    ◐ Coordination Plane (anchor)  ◐ Connection (built) + Presence (not)
-    ○ Metadata Projection          ✅ Spec Comments
-    ○ Remote Control (see Identity) ◐ Data Boundary (switch built)
-  Axis B: Remote execution (Cloud v2+, demand-gated)
-    ○ Hosted Agents Executor (a task runs as a platform agent session)
-    ※ Hosted Board Deployment (stale; `wallfacer run` has no cloud mode)
-  archived: Multi-Tenant, Billing Idempotency, Cella Runtime, Shared Cella
-    Client, Tenant Filesystem, Tenant API (the platform owns the concern);
-    Claude Managed Agents, Antigravity (third-party executors, outdated)
-
-Git Workflow - local git, and GitHub as a place to land
-  ✅ Intent-Driven Commits              ✅ Take Back the Work of a Task
-  ✅ Landing Queue (merge in order, on this computer or the remote)
-  ✅ Shipping (how work lands and is released, for each workspace; one page)
-  ✅ GitHub (pull requests, merge queue, build status, reviews)
-  ✅ Production (errors after a release, with their release and their task)
-  ✅ Issues (a task starts from one of GitHub or Linear, closed when it lands)
-  ○ Reviews (an agent reads a pull request of others, a person posts the review)
-  ⊘ GitHub Integration, Brokered Token, Pull Requests on Tasks,
-    Repo Selection, Read Surface, Cloud Remote Fix
-
-Before the Prompt - what comes before a task, and leads to one
-  ✅ Schedule (calendars, own events, routines, what happens at an event)
-  ✅ Notes (typed, pasted or recorded; written up, with proposals)
-```
-
-In October 2026 it was decided to remove fleets and to run every agent on Topos. In December
-both were dropped: agents and fleets stay, and several programs may run agents, as long as they
-share one base and [no screen asks a person about them](shared/models-not-programs.md). What each
-spec had found out is in the archive.
-
-Spec Coordination and Foundations are complete. In Cloud Platform, the
-coordination connection and spec comments are built; the rest is drafted and
-waits for demand.
-
----
-
 ## Identity
 
 Everything about principals, sessions, delegation, and what data crosses the machine boundary. Authentication is the anchor; the rest build on the principal context it establishes. `wallfacer run` offers a sign-in only where one is set up, and the server takes any provider ([local-edge-and-server](cloud/local-edge-and-server.md)); remaining work is remote control, and other providers for `wallfacer run` itself.
@@ -147,20 +32,6 @@ Everything about principals, sessions, delegation, and what data crosses the mac
 | [third-party-oidc.md](identity/third-party-oidc.md) | Vague | Sign-in to a self-hosted instance through another identity provider, such as Keycloak, Entra ID or Okta. An idea with open questions; what needs latere.ai, such as shared comments, would not work under such a provider. |
 | [remote-control.md](identity/remote-control.md) | Drafted | Watching and operating one's own local instances from latere.ai or a phone, over the connection that the [coordination plane](cloud/latere-integration/coordination-plane.md) has. Unbuilt. |
 | [agent-token-exchange.md](.archive/identity/agent-token-exchange.md) | **Archived** | A token of its own for each task, to call latere.ai services for the person who started it. Archived because the sign-in service no longer issues such tokens; a task that calls a service uses the person's own token. |
-
-### Identity dependencies
-
-```mermaid
-graph LR
-  AUTH[Authentication ✅] --> ABD[Auth by Default ✅]
-  AUTH --> TPO[Third-Party OIDC]
-  AUTH --> RC[Remote Control]
-  AUTH --> MUC[Multi-User Collaboration]
-  MUC --> CH[Cloud team hosting]
-
-  style AUTH fill:#d4edda,stroke:#28a745
-  style ABD fill:#d4edda,stroke:#28a745
-```
 
 Multi-user collaboration is the gate for cloud *team* hosting (org-scoped shared boards).
 
@@ -230,39 +101,6 @@ Desktop experience and developer workflow improvements. No cloud dependency. Shi
 
 Archived local specs (superseded or dropped) are listed in the [Archive](#local-archived-superseded-or-dropped) section below.
 
-### Local product dependencies
-
-```mermaid
-graph LR
-  FE[File Explorer ✅] --> SC[Spec Coordination ✅]
-  FE --> TPA[Task Prompt Attachments ✅]
-  FE --> HPR[Host Path References]
-  FE --> IFP[Editor Tabs]
-  HT[Host Terminal ✅] --> TS[Terminal Sessions ✅] --> CE[Container Exec ✅]
-
-  subgraph IND["No prerequisites"]
-    direction LR
-    EW[Excalidraw Whiteboard]
-    DRC[Diff Review Comments]
-    TC[Test Criteria]
-    VV[Visual Verification]
-    LS[Live Serve]
-    OTS[OAuth Token Setup ✅]
-    TUI[Terminal UI]
-    PA[Pixel Agents ✅]
-    VFM[Vue Frontend Migration ✅]
-  end
-
-  style FE fill:#d4edda,stroke:#28a745
-  style HT fill:#d4edda,stroke:#28a745
-  style TS fill:#d4edda,stroke:#28a745
-  style CE fill:#d4edda,stroke:#28a745
-  style OTS fill:#d4edda,stroke:#28a745
-  style PA fill:#d4edda,stroke:#28a745
-  style VFM fill:#d4edda,stroke:#28a745
-  style SC fill:#d4edda,stroke:#28a745
-```
-
 ---
 
 ## Shared Design
@@ -314,10 +152,6 @@ Specs that serve both tracks. These define interfaces and behaviors that local p
 | ↳ [console-redesign/text-fields.md](shared/console-redesign/text-fields.md) | Complete | Both | Every field in which Markdown is written shows it styled while it is typed, with a row of tools above the text. The stored text stays the Markdown as typed. |
 | ↳ [console-redesign/secondary-screens.md](shared/console-redesign/secondary-screens.md) | **Complete** | Both | Analytics, Routines, Mission Control, Whiteboard, Artifacts and Docs: what each page shows and what can be done there. |
 | ↳ [console-redesign/verification-and-docs.md](shared/console-redesign/verification-and-docs.md) | **Complete** | Both | Tests of the source, of components and in a browser; how the pictures and the guide stay true. |
-
-### Why these are shared
-
-**Agent abstraction** refactors `internal/runner/`, the execution engine both tracks use. **Harness abstraction** puts every coding agent behind one interface, so that the runner does not ask which one it starts.
 
 ---
 
