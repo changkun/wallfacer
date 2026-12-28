@@ -38,7 +38,8 @@ version starts for the first time. All other code reads the present form only.
 |---|---|
 | The new version starts before anything else of it reads the folder | `backup` converts it first as well. `auth` converts only which organizations the computer has joined, which is all that it reads. `doctor` changes nothing, and says that `wallfacer run` converts what is there |
 | An older version does not use the folder afterwards | What it writes is not converted. The files from before are kept, so there is a way back |
-| Nobody else changes the files meanwhile | The conversion needs the folder for itself, by the lock that a restore takes. While another Wallfacer runs, the new one does not start and says why |
+| Nobody else changes the files, meanwhile or later in an old form | The conversion needs the folder for itself, by the lock that a restore takes. While another Wallfacer runs, the new one does not start and says why |
+| A running server holds the lock | Those up to version 0.8 do not. The new one asks at its own address with the key of the folder, and does not start when it gets an answer. An old server at another address is not noticed, so the release notes say to stop it |
 
 What varies:
 
