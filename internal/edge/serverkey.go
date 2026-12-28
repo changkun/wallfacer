@@ -25,9 +25,9 @@ import (
 const serverAPIKeyFile = "server-api-key"
 
 // loadOrCreateServerAPIKey returns the persisted local-mode server API key,
-// generating a 32-byte random one on first use. Stored outside the .env file
-// on purpose: the .env is handed to agent processes, and the key gating the
-// API that supervises those agents must not travel with them.
+// generating a 32-byte random one on first use. It has a file of its own, because
+// the .env file has what the person has chosen. The key gates the API that supervises
+// the agents, so no agent gets it from either, see IsOwnSecret in internal/envconfig.
 func loadOrCreateServerAPIKey(configDir string) (string, error) {
 	return loadOrCreateSecret(filepath.Join(configDir, serverAPIKeyFile), "server api key")
 }

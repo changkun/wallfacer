@@ -10,6 +10,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/zalando/go-keyring"
@@ -48,5 +49,53 @@ func TestHostKeyringCredentialsRefreshBetweenLaunches(t *testing.T) {
 		if _, err := b.Launch(context.Background(), spec); !errors.Is(err, envconfig.ErrSecretStore) {
 			t.Fatalf("%s launched with inaccessible credentials: %v", agent, err)
 		}
+	}
+}
+
+// What opens the server itself stands beside the keys of the models, in the settings or in
+// the terminal that the server was started in. An agent gets only the rest.
+func TestAnAgentGetsNoSecretOfTheServer(t *testing.T) {
+	const own = "secret-of-the-server"
+	settings := filepath.Join(t.TempDir(), ".env")
+	content := "WALLFACER_SERVER_API_KEY=" + own + "\nAUTH_COOKIE_KEY=" + own + "\nOPENAI_API_KEY=key-of-openai\nMY_VALUE=1\n"
+	if err := os.WriteFile(settings, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("WALLFACER_SERVER_API_KEY", own)
+	t.Setenv("AUTH_CLIENT_SECRET", own)
+	t.Setenv("AUTH_DOMAIN", "of-the-project")
+
+	got := filepath.Join(t.TempDir(), "environment")
+	bin := filepath.Join(t.TempDir(), "agent")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\nenv > '"+got+"'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range harness.All() {
+		if harness.InProcess(id) {
+			continue
+		}
+		t.Run(string(id), func(t *testing.T) {
+			b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{id: bin}})
+			h, err := b.Launch(t.Context(), Spec{Name: "environment", EnvFile: settings, Harness: id, Prompt: "hi", Cwd: t.TempDir()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := h.Wait(); err != nil {
+				t.Fatal(err)
+			}
+			raw, err := os.ReadFile(got)
+			if err != nil {
+				t.Fatal(err)
+			}
+			environment := "\n" + string(raw)
+			if strings.Contains(environment, own) {
+				t.Errorf("the agent has a secret of the server:\n%s", environment)
+			}
+			for _, want := range []string{"OPENAI_API_KEY=key-of-openai", "MY_VALUE=1", "AUTH_DOMAIN=of-the-project"} {
+				if !strings.Contains(environment, "\n"+want+"\n") {
+					t.Errorf("the agent lacks %s:\n%s", want, environment)
+				}
+			}
+		})
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 
@@ -35,6 +36,14 @@ var providerSecretKeys = []string{
 	"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN",
 	"OPENAI_API_KEY", "CURSOR_API_KEY", "OPENCODE_SERVER_PASSWORD",
 }
+
+// ownSecrets are the settings that open the server itself: its API, and the sign-in at it.
+var ownSecrets = []string{"WALLFACER_SERVER_API_KEY", "AUTH_CLIENT_SECRET", "AUTH_COOKIE_KEY"}
+
+// IsOwnSecret reports whether the variable with this name has a secret of the server
+// itself. An agent never gets one: it would be in the transcript of an agent that prints
+// its environment. Other names that begin like these can belong to the person's project.
+func IsOwnSecret(name string) bool { return slices.Contains(ownSecrets, name) }
 
 type secretBundle struct {
 	Version int               `json:"version"`

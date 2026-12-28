@@ -56,7 +56,7 @@ func Adopt(raw, portable []byte) []byte {
 }
 
 func isPortable(key string) bool {
-	return key != secretModeKey && key != secretBundleKey && key != "WALLFACER_SERVER_API_KEY" && !slices.Contains(providerSecretKeys, key)
+	return key != secretModeKey && key != secretBundleKey && !IsOwnSecret(key) && !slices.Contains(providerSecretKeys, key)
 }
 
 func hasPassword(value string) bool {

@@ -478,6 +478,8 @@ Where a variable is read from depends on what it is for:
 | `AUTH_…` and `WALLFACER_COORDINATION…` | The environment that Wallfacer is started in, and then the file |
 | The other operational ones, and those of the [flags](#flags-as-environment-variables) | The environment only |
 
+Agents get what is in the file and in the environment, except `WALLFACER_SERVER_API_KEY`, `AUTH_CLIENT_SECRET` and `AUTH_COOKIE_KEY`.
+
 ### Credentials and models
 
 | Variable | Description |
