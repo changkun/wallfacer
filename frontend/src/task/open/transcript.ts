@@ -1,9 +1,11 @@
 // What the agents of a task do, and what they print. While one works the server sends it as it
 // comes, after the output of the earlier turns; otherwise it sends what it has
-// kept.
+// kept. The steps are asked for from the last turn on that is there, and of the output as it is
+// only the end.
 import { onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue';
 import type { Task } from '../../api/types';
-import { createEventReader, type ActivityRow } from '../../steps/events';
+import type { ActivityRow } from '../../steps/events';
+import { createTurnsReader, CUT } from '../../steps/turns';
 import { followText } from '../../lib/followText';
 import { reason } from '../../ui/action';
 import { inWorkspace } from '../../stores/openWorkspace';
@@ -25,8 +27,8 @@ export interface Transcript {
 }
 
 const RAW_LIMIT = 400_000;
-/** What the server puts in place of the rest. */
-const CUT = '"subtype":"truncation_notice"';
+/** What the server puts before the end of an output that is longer. */
+const LEFT_OUT = '{"type":"system","subtype":"earlier_left_out"}\n';
 /** The codes for colours in a terminal, which mean nothing here. */
 // eslint-disable-next-line no-control-regex
 const COLOURS = /\u001b\[[0-9;]*[A-Za-z]/g;
@@ -57,51 +59,38 @@ export function useTranscript(task: () => Task, view: Ref<View>): Transcript {
     follow = undefined;
   }
 
-  let turns = 0;
+  let steps = createTurnsReader();
+  /** Which run of which task the steps are of. */
+  const run = () => `${task().id} ${task().execution_attempt}`;
+  let ofRun = run();
+
   function start() {
     stop();
-    // The task has begun again from nothing, and what is on the page is gone.
-    if (task().turns < turns) { rows.value = []; answer.value = ''; raw.value = ''; }
-    turns = task().turns;
-    const reader = view.value === 'steps' ? createEventReader() : null;
-    let text = '';
-    let [long, broken, over] = [false, false, false];
-
-    // The output is read from its beginning each time. What is on the page
-    // stays there until as much has arrived again.
-    function show() {
-      follow = undefined;
-      if (reader) {
-        if (!over && reader.rows().length < rows.value.length) return;
-        rows.value = [...reader.rows()];
-        answer.value = reader.answer();
-      } else {
-        if (!over && text.length < raw.value.length) return;
-        raw.value = text;
-        shortened.value = long;
-      }
-      cut.value = broken;
-      loading.value = false;
+    if (run() !== ofRun) { // the task has begun again from nothing
+      ofRun = run();
+      steps = createTurnsReader();
+      rows.value = [];
+      answer.value = raw.value = '';
     }
+    if (view.value === 'steps') followSteps();
+    else followRaw();
+  }
 
-    loading.value = !(reader ? rows.value.length || answer.value : raw.value);
-    let tail = '';
-    unfollow = followText(inWorkspace(`/tasks/${task().id}/logs${reader ? '?format=events' : ''}`), {
+  /** Follows the output that query chooses. show is called a few times a second, and when all is there. */
+  function read(query: string, onText: (chunk: string) => void, show: (over: boolean) => void) {
+    const shown = (over: boolean) => {
+      follow = undefined;
+      show(over);
+      loading.value = false;
+    };
+    unfollow = followText(inWorkspace(`/tasks/${task().id}/logs?${query}`), {
       onText: (chunk) => {
-        broken ||= (tail + chunk).includes(CUT);
-        tail = chunk.slice(-CUT.length);
-        reader?.push(chunk);
-        if (!reader) {
-          text += chunk.replace(COLOURS, '');
-          if (text.length > RAW_LIMIT) { text = text.slice(-RAW_LIMIT); long = true; }
-        }
-        follow ??= setTimeout(show, FOLLOW_MS);
+        onText(chunk);
+        follow ??= setTimeout(() => shown(false), FOLLOW_MS);
       },
       onEnd: () => {
-        over = true;
         clearTimeout(follow);
-        reader?.finalize();
-        show();
+        shown(true);
         error.value = '';
         if (works(task())) again = setTimeout(start, AGAIN_MS);
       },
@@ -114,8 +103,39 @@ export function useTranscript(task: () => Task, view: Ref<View>): Transcript {
     });
   }
 
+  function followSteps() {
+    loading.value = !rows.value.length && !answer.value;
+    steps.begin();
+    read(`format=events&after=${steps.whole()}`, steps.push, (over) => {
+      if (over) steps.finalize();
+      const now = steps.rows();
+      // The last turn is read again from its beginning. What is on the page stays there until as
+      // much has arrived.
+      if (!over && now.length < rows.value.length) return;
+      rows.value = now;
+      answer.value = steps.answer();
+      cut.value = steps.cut();
+    });
+  }
+
+  function followRaw() {
+    loading.value = !raw.value;
+    let text = '';
+    let long = false;
+    read(`last=${RAW_LIMIT}`, (chunk) => {
+      text += chunk.replace(COLOURS, '');
+      if (text.startsWith(LEFT_OUT)) { text = text.slice(LEFT_OUT.length); long = true; }
+      if (text.length > RAW_LIMIT) { text = text.slice(-RAW_LIMIT); long = true; }
+    }, (over) => {
+      if (!over && text.length < raw.value.length) return;
+      raw.value = text;
+      shortened.value = long;
+      cut.value = text.includes(CUT);
+    });
+  }
+
   // Another turn, and the end of the work, are a new output.
-  watch(() => [task().id, task().status, task().turns, view.value].join(), start, { immediate: true });
+  watch(() => [run(), task().status, task().turns, view.value].join(), start, { immediate: true });
   onScopeDispose(stop);
   return { rows, answer, raw, shortened, cut, loading, error, reload: start };
 }
