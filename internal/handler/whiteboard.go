@@ -12,38 +12,121 @@ import (
 	"latere.ai/x/pkg/httpjson"
 
 	failures "latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+	"latere.ai/x/wallfacer/internal/whiteboard"
 )
 
-// The whiteboard is a per-workspace infinite drawing canvas. Its scene is
-// persisted as a single opaque JSON file in the workspace's scoped data
-// directory: ~/.wallfacer/data/<workspace-key>/whiteboard.json. This is
-// workspace-level (not task-level) data, so it lives directly under
-// ScopedDataDir rather than under a task UUID. The server stores the bytes
-// verbatim and never parses or validates the scene. Several tabs may draw in
-// it; a save that starts from an older version is refused (see saveFile).
+// The server stores what was drawn as it arrives and never reads it. Several windows may
+// draw in one drawing; a save that starts from an older version is refused (see saveFile),
+// and the window brings both together.
 
 var (
-	failWhiteboardChanged = newFailure(http.StatusConflict, "whiteboard_changed",
-		"The whiteboard was changed in another window since you opened it. Load it again before you save.")
-	failWhiteboardEmpty = newFailure(http.StatusBadRequest, "whiteboard_empty",
+	failDrawingNotFound = newFailure(http.StatusNotFound, "drawing_not_found",
+		"This drawing does not exist or was deleted.")
+	failDrawingName = newFailure(http.StatusUnprocessableEntity, "drawing_name",
+		"A drawing needs a name of one line with at most 100 letters.")
+	failDrawingChanged = newFailure(http.StatusConflict, "drawing_changed",
+		"The drawing was changed in another window since you opened it. Load it again before you save.")
+	failDrawingEmpty = newFailure(http.StatusBadRequest, "drawing_empty",
 		"The drawing arrived without content and was not saved. Reload the page and try again.")
-	failWhiteboardUnreadable = newFailure(http.StatusInternalServerError, "whiteboard_unreadable",
-		"The whiteboard could not be read. The server log has the reason.")
-	failWhiteboardNotSaved = newFailure(http.StatusInternalServerError, "whiteboard_not_saved",
-		"The whiteboard could not be saved. Check the free space on the disk, then try again.")
+	failDrawingsUnreadable = newFailure(http.StatusInternalServerError, "drawings_unreadable",
+		"The drawings could not be read. The server log has the reason.")
+	failDrawingNotSaved = newFailure(http.StatusInternalServerError, "drawing_not_saved",
+		"The drawing could not be saved. Check the free space on the disk, then try again.")
+	failDrawingNotDeleted = newFailure(http.StatusInternalServerError, "drawing_not_deleted",
+		"The drawing could not be deleted. The server log has the reason.")
 )
 
-// whiteboardFile returns the file with the drawing of the workspace.
-func (b *Board) whiteboardFile() string {
-	return filepath.Join(b.workspace.DataDir, b.key, "whiteboard.json")
+// drawings returns the drawings of the workspace.
+func (b *Board) drawings() whiteboard.Folder {
+	return whiteboard.Of(filepath.Join(b.workspace.DataDir, b.key))
 }
 
-// GetWhiteboard returns the drawing of the workspace as it was saved, or an
-// empty body before the first save. The ETag names its version.
-func (b *Board) GetWhiteboard(w http.ResponseWriter, r *http.Request) {
-	data, err := os.ReadFile(b.whiteboardFile())
+// failDrawing answers a request about a drawing that failed with err. otherwise is what a
+// fault of the server is called.
+func failDrawing(w http.ResponseWriter, r *http.Request, err error, otherwise failure) {
+	switch {
+	case errors.Is(err, whiteboard.ErrNotFound):
+		fail(w, r, failDrawingNotFound, nil)
+	case errors.Is(err, whiteboard.ErrName):
+		fail(w, r, failDrawingName, nil)
+	case errors.Is(err, errFileChanged):
+		fail(w, r, failDrawingChanged, nil)
+	default:
+		fail(w, r, otherwise, err)
+	}
+}
+
+// drawingList has the drawings of a workspace, the one that was changed last first.
+//
+//ts:export DrawingList
+type drawingList struct {
+	Drawings []whiteboard.Drawing `json:"drawings"`
+}
+
+// ListDrawings answers with the drawings of the workspace. There is always one.
+func (b *Board) ListDrawings(w http.ResponseWriter, r *http.Request) {
+	list, err := b.drawings().List()
+	if err != nil {
+		fail(w, r, failDrawingsUnreadable, err)
+		return
+	}
+	httpjson.Write(w, http.StatusOK, drawingList{Drawings: list})
+}
+
+// drawingName is the body of a request that names a drawing.
+type drawingName struct {
+	Name string `json:"name"`
+}
+
+// CreateDrawing makes an empty drawing. Without a name it gets a number.
+func (b *Board) CreateDrawing(w http.ResponseWriter, r *http.Request) {
+	req, ok := decodeBody[drawingName](w, r)
+	if !ok {
+		return
+	}
+	d, err := b.drawings().Create(req.Name)
+	if err != nil {
+		failDrawing(w, r, err, failDrawingNotSaved)
+		return
+	}
+	httpjson.Write(w, http.StatusCreated, d)
+}
+
+// RenameDrawing gives a drawing another name.
+func (b *Board) RenameDrawing(w http.ResponseWriter, r *http.Request) {
+	req, ok := decodeBody[drawingName](w, r)
+	if !ok {
+		return
+	}
+	d, err := b.drawings().Rename(r.PathValue("id"), req.Name)
+	if err != nil {
+		failDrawing(w, r, err, failDrawingNotSaved)
+		return
+	}
+	httpjson.Write(w, http.StatusOK, d)
+}
+
+// DeleteDrawing removes a drawing for good.
+func (b *Board) DeleteDrawing(w http.ResponseWriter, r *http.Request) {
+	if err := b.drawings().Delete(r.PathValue("id")); err != nil {
+		failDrawing(w, r, err, failDrawingNotDeleted)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// GetDrawing returns a drawing as it was saved, or an empty body before the first save. The
+// ETag names its version.
+func (b *Board) GetDrawing(w http.ResponseWriter, r *http.Request) {
+	path, err := b.drawings().File(r.PathValue("id"))
+	if err != nil {
+		failDrawing(w, r, err, failDrawingsUnreadable)
+		return
+	}
+	data, err := wholefile.Read(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		fail(w, r, failWhiteboardUnreadable, err)
+		fail(w, r, failDrawingsUnreadable, err)
 		return
 	}
 	w.Header().Set("ETag", fileVersion(data))
@@ -54,30 +137,30 @@ func (b *Board) GetWhiteboard(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(data) // it fails when the browser has left
 }
 
-// PutWhiteboard saves the drawing in the body. If-Match names the version that
-// it started from; the answer is 409 when another one was saved since.
-func (b *Board) PutWhiteboard(w http.ResponseWriter, r *http.Request) {
-	path := b.whiteboardFile()
+// SaveDrawing saves the drawing in the body. If-Match names the version that it started
+// from; the answer is 409 when another one was saved since.
+func (b *Board) SaveDrawing(w http.ResponseWriter, r *http.Request) {
+	path, err := b.drawings().File(r.PathValue("id"))
+	if err != nil {
+		failDrawing(w, r, err, failDrawingNotSaved)
+		return
+	}
 	data, ok := failures.ReadBody(w, r)
 	if !ok {
 		return
 	}
 	// A drawing without a shape is a JSON object all the same.
 	if len(data) == 0 {
-		fail(w, r, failWhiteboardEmpty, nil)
+		fail(w, r, failDrawingEmpty, nil)
 		return
 	}
-	err := os.MkdirAll(filepath.Dir(path), 0o755)
-	if err == nil {
+	if err = os.MkdirAll(filepath.Dir(path), 0o755); err == nil {
 		err = saveFile(path, data, r.Header.Get("If-Match"))
 	}
-	switch {
-	case errors.Is(err, errFileChanged):
-		fail(w, r, failWhiteboardChanged, nil)
-	case err != nil:
-		fail(w, r, failWhiteboardNotSaved, err)
-	default:
-		w.Header().Set("ETag", fileVersion(data))
-		httpjson.Write(w, http.StatusOK, savedResponse{Status: "ok"})
+	if err != nil {
+		failDrawing(w, r, err, failDrawingNotSaved)
+		return
 	}
+	w.Header().Set("ETag", fileVersion(data))
+	httpjson.Write(w, http.StatusOK, savedResponse{Status: "ok"})
 }

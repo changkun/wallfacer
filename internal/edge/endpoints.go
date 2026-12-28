@@ -348,8 +348,12 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"DeleteSystemPrompt": {serve: h.DeleteSystemPrompt},
 
 		// Whiteboard.
-		"GetWhiteboard": {board: (*handler.Board).GetWhiteboard},
-		"PutWhiteboard": {board: (*handler.Board).PutWhiteboard, bodyLimit: constants.BodyLimitWhiteboard},
+		"ListDrawings":  {board: (*handler.Board).ListDrawings},
+		"CreateDrawing": {board: (*handler.Board).CreateDrawing},
+		"GetDrawing":    {board: (*handler.Board).GetDrawing},
+		"SaveDrawing":   {board: (*handler.Board).SaveDrawing, bodyLimit: constants.BodyLimitWhiteboard},
+		"RenameDrawing": {board: (*handler.Board).RenameDrawing},
+		"DeleteDrawing": {board: (*handler.Board).DeleteDrawing},
 
 		// Files that a person gives to an agent.
 		"KeepFile":         {board: (*handler.Board).KeepFile, bodyLimit: attachment.MostBytes},

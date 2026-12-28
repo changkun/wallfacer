@@ -1,11 +1,18 @@
 <script setup lang="ts">
-// Each workspace has its own drawing, and so its own canvas.
-import WhiteboardCanvas from './WhiteboardCanvas.vue';
+// The drawings of the workspace, one at a time: the one that the address names,
+// else the one that was changed last.
+import { watch } from 'vue';
+import { useRouter } from 'vue-router';
+import { WHITEBOARD } from '../lib/links';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
+import WorkspaceDrawings from './WorkspaceDrawings.vue';
 
 const workspace = useOpenWorkspaceStore();
+const router = useRouter();
+// Another workspace does not have the drawing.
+watch(() => workspace.id, (_, before) => { if (before) void router.replace(WHITEBOARD); }, { flush: 'sync' });
 </script>
 
 <template>
-  <WhiteboardCanvas v-if="workspace.id" :key="workspace.id" :workspace="workspace.id" />
+  <WorkspaceDrawings v-if="workspace.id" :key="workspace.id" />
 </template>

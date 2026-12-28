@@ -11,7 +11,7 @@ export interface Shortcut {
   keys: string;
   label: string;
   /** Where it works. */
-  where: 'Everywhere' | 'Search' | 'Board' | 'Files' | 'A card with the focus' | 'Plan' | 'Writing';
+  where: 'Everywhere' | 'Search' | 'Board' | 'Files' | 'Whiteboard' | 'A card with the focus' | 'Plan' | 'Writing';
 }
 
 export const SHORTCUTS = {
@@ -27,6 +27,7 @@ export const SHORTCUTS = {
   searchType: { keys: 'sideways', label: 'Change the type', where: 'Search' },
   searchActions: { keys: 'alt+enter', label: 'What else can be done with the row', where: 'Search' },
   save: { keys: 'mod+s', label: 'Save the open file', where: 'Files' },
+  saveDrawing: { keys: 'mod+s', label: 'Save the drawing now', where: 'Whiteboard' },
   filter: { keys: '/', label: 'Filter the tasks', where: 'Board' },
   cardOpen: { keys: 'enter', label: 'Open the task', where: 'A card with the focus' },
   cardMove: { keys: 'arrows', label: 'Go to the next card', where: 'A card with the focus' },

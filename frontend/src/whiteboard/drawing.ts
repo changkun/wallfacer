@@ -1,11 +1,10 @@
-// The whiteboard of a workspace and its place on the server. It is saved soon
+// An open drawing and its place on the server. It is saved soon
 // after each change, over the version that it was made from; what another
 // window has saved meanwhile is added to it, so that neither loses a shape.
-import { onBeforeUnmount, ref, type Ref } from 'vue';
+import { onBeforeUnmount, ref, shallowRef, type Ref } from 'vue';
 import { ApiError, request } from '../api/client';
-import { inWorkspace } from '../stores/openWorkspace';
 import { reason } from '../ui/action';
-import { openCanvas, type Canvas, type Drawing } from './canvas';
+import { openCanvas, type Canvas, type Scene } from './canvas';
 import { draftsOf, dropDrafts, keepDraft } from './drafts';
 import { hasOther, versionsOf, type Versions } from './merge';
 
@@ -18,19 +17,22 @@ const LAST_RETRY = 30_000;
 const OUTLIVES = 60_000;
 
 /** Tells the other windows of this browser that a drawing was saved. */
-interface SavedNote { workspace: string; version: string }
+interface SavedNote { address: string; version: string }
 
 export type SaveState = 'saved' | 'saving' | 'failed';
 
-export function useDrawing(host: Ref<HTMLElement | null>, workspace: string) {
-  // Also after the tab has gone to another workspace.
-  const address = inWorkspace('/whiteboard');
+/** The address stays the same, also after the tab has gone to another workspace. */
+export function useDrawing(host: Ref<HTMLElement | null>, address: string) {
   const phase = ref<'loading' | 'ready' | 'failed'>('loading');
   const problem = ref('');
   const state = ref<SaveState>('saved');
+  /** When this window has saved last. */
+  const savedAt = ref(0);
+  const shown = shallowRef<Canvas | null>(null);
 
   let canvas: Canvas | null = null;
   let left = false;
+  let deleted = false;
   /** What is on the server, as far as this window knows. */
   let version = '';
   let common: Versions = {};
@@ -46,12 +48,12 @@ export function useDrawing(host: Ref<HTMLElement | null>, workspace: string) {
   const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('wallfacer-whiteboard');
 
   const isDirty = () => !!canvas && (added.length > 0 || hasOther(canvas.shapes(), common) || canvas.settings() !== settings);
-  const keep = () => keepDraft(workspace, { drawing: canvas!.text(), common });
+  const keep = () => keepDraft(address, { drawing: canvas!.text(), common });
 
-  async function read(): Promise<{ drawing: Drawing | null; at: string }> {
+  async function read(): Promise<{ drawing: Scene | null; at: string }> {
     const res = await request('GET', address);
     const text = await res.text();
-    return { drawing: text ? JSON.parse(text) as Drawing : null, at: res.headers.get('ETag') ?? '' };
+    return { drawing: text ? JSON.parse(text) as Scene : null, at: res.headers.get('ETag') ?? '' };
   }
 
   function put(text: string, more: RequestInit = {}) {
@@ -75,7 +77,7 @@ export function useDrawing(host: Ref<HTMLElement | null>, workspace: string) {
     clearTimeout(soon);
     changedSince = 0;
     retrying = false;
-    if (!canvas || left) return;
+    if (!canvas || left || deleted) return;
     if (!isDirty()) {
       state.value = 'saved';
       return;
@@ -89,7 +91,7 @@ export function useDrawing(host: Ref<HTMLElement | null>, workspace: string) {
           version = res.headers.get('ETag') ?? '';
           break;
         } catch (e) {
-          if (left || tries === 4 || !(e instanceof ApiError && e.code === 'whiteboard_changed')) throw e;
+          if (left || tries === 4 || !(e instanceof ApiError && e.code === 'drawing_changed')) throw e;
           await catchUp();
           if (left) return;
           Object.assign(sent, { text: canvas.text(), common: versionsOf(canvas.shapes()), settings: canvas.settings() });
@@ -97,11 +99,12 @@ export function useDrawing(host: Ref<HTMLElement | null>, workspace: string) {
       }
       ({ common, settings } = sent);
       added = [];
-      if (!left) dropDrafts(workspace, sent.added);
-      channel?.postMessage({ workspace, version } satisfies SavedNote);
+      if (!left) dropDrafts(address, sent.added);
+      channel?.postMessage({ address, version } satisfies SavedNote);
       retry = FIRST_RETRY;
       problem.value = '';
       state.value = 'saved';
+      savedAt.value = Date.now();
       if (!left && isDirty()) later();
     } catch (e) {
       if (left) return;
@@ -136,14 +139,14 @@ export function useDrawing(host: Ref<HTMLElement | null>, workspace: string) {
     problem.value = '';
     try {
       const { drawing, at } = await read();
-      const { names, drafts } = draftsOf(workspace);
+      const { names, drafts } = draftsOf(address);
       if (left || !host.value) return;
       const opened = await openCanvas(host.value, drawing, drafts, onChange);
       if (left) {
         opened.close();
         return;
       }
-      canvas = opened;
+      canvas = shown.value = opened;
       version = at;
       common = versionsOf(drawing?.elements ?? []);
       settings = canvas.settings();
@@ -158,7 +161,7 @@ export function useDrawing(host: Ref<HTMLElement | null>, workspace: string) {
   }
 
   function onNote(e: MessageEvent<SavedNote>) {
-    if (e.data.workspace === workspace && e.data.version !== version) lookAgain();
+    if (e.data.address === address && e.data.version !== version) lookAgain();
   }
   // Nothing is shown when it fails: the drawing stays, and the next save tells.
   const lookAgain = () => void inTurn(async () => { try { await catchUp(); } catch { /* see above */ } });
@@ -175,7 +178,7 @@ export function useDrawing(host: Ref<HTMLElement | null>, workspace: string) {
     if (!isDirty()) return;
     keep();
     const text = canvas!.text();
-    if (text.length < OUTLIVES) put(text, { keepalive: true }).then(() => dropDrafts(workspace, added), () => {});
+    if (text.length < OUTLIVES) put(text, { keepalive: true }).then(() => dropDrafts(address, added), () => {});
   }
   function onBeforeUnload(e: BeforeUnloadEvent) {
     if (!isDirty() || keep()) return;
@@ -188,14 +191,20 @@ export function useDrawing(host: Ref<HTMLElement | null>, workspace: string) {
   window.addEventListener('pagehide', onPageHide);
   window.addEventListener('beforeunload', onBeforeUnload);
 
-  // Another page of the console, or another workspace.
+  /** The drawing is not on the server any more, and nothing is saved in its place. */
+  function forget() {
+    deleted = true;
+    dropDrafts(address, added);
+  }
+
+  // Another page of the console, or another drawing.
   onBeforeUnmount(() => {
     clearTimeout(soon);
     channel?.close();
     document.removeEventListener('visibilitychange', onVisibility);
     window.removeEventListener('pagehide', onPageHide);
     window.removeEventListener('beforeunload', onBeforeUnload);
-    if (canvas && isDirty()) {
+    if (canvas && !deleted && isDirty()) {
       keep();
       const text = canvas.text();
       const names = added;
@@ -204,7 +213,7 @@ export function useDrawing(host: Ref<HTMLElement | null>, workspace: string) {
       void inTurn(async () => {
         try {
           await put(text);
-          dropDrafts(workspace, names);
+          dropDrafts(address, names);
         } catch { /* see above */ }
       });
     }
@@ -212,5 +221,5 @@ export function useDrawing(host: Ref<HTMLElement | null>, workspace: string) {
     canvas?.close();
   });
 
-  return { phase, problem, state, open, save };
+  return { phase, problem, state, savedAt, canvas: shown, open, save, forget };
 }

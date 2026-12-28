@@ -79,9 +79,3 @@
 
 /* The links to Excalidraw's own pages in its help; the list of keys stays. */
 .HelpDialog__header { display: none !important; }
-
-/* In the top bar. */
-.whiteboard-status {
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
-}

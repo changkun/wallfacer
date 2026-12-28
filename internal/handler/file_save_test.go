@@ -112,25 +112,3 @@ func TestSaveFile_ArchivedSpec(t *testing.T) {
 		t.Error("the save made a second spec at the old path")
 	}
 }
-
-// TestSaveFile_TwoWhiteboardTabs draws in two tabs that opened the same empty
-// board. The second save is refused until the tab has loaded the first drawing.
-func TestSaveFile_TwoWhiteboardTabs(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	get := func() *httptest.ResponseRecorder {
-		return callRoute(t, h.GetWhiteboard, http.MethodGet, "/api/whiteboard", "")
-	}
-	opened := get().Header().Get("ETag")
-
-	first := save(t, h.PutWhiteboard, `{"elements":["diamond"]}`, opened)
-	wantResponse(t, first, http.StatusOK, "")
-	wantResponse(t, save(t, h.PutWhiteboard, `{"elements":["ellipse"]}`, opened), http.StatusConflict, "whiteboard_changed")
-
-	now := get()
-	wantResponse(t, now, http.StatusOK, "diamond")
-	if now.Header().Get("ETag") != first.Header().Get("ETag") {
-		t.Error("a save and the read after it answer different versions")
-	}
-	wantResponse(t, save(t, h.PutWhiteboard, `{"elements":["diamond","ellipse"]}`, now.Header().Get("ETag")), http.StatusOK, "")
-}

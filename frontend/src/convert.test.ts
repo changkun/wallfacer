@@ -1,14 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { openWorkspace, stores } from '../tests/page';
 import { readKept } from './chat/kept';
 import { convertKept } from './convert';
 import { getStored, setStored } from './lib/storage';
 import { deserialize, dockPanel, isPanelPresent } from './terminal/layout';
 import { DOCK_LAYOUT_KEY } from './terminal/types';
+import { draftsOf } from './whiteboard/drafts';
+import { addressOf } from './whiteboard/drawings';
 
 const layout = () => deserialize(getStored(DOCK_LAYOUT_KEY));
 
 describe('what an earlier version has kept in the browser', () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+    stores();
+  });
 
   it('has messages that waited, which are in the text of their chat now', () => {
     const old = (text: string, at: number) => ({ id: text, text, harness: 'claude', spec: '', at });
@@ -33,6 +39,15 @@ describe('what an earlier version has kept in the browser', () => {
     setStored('wallfacer-spec-filter', 'incomplete');
     convertKept();
     expect(getStored('wallfacer-spec-filter')).toBe('open');
+  });
+
+  it('has what was not saved of the only drawing, which is the first one now', () => {
+    const draft = { drawing: '{}', common: { a: 1 } };
+    setStored('wallfacer-whiteboard-draft:w1:abc', JSON.stringify(draft));
+    openWorkspace('w1', ['/w1']);
+    convertKept();
+    expect(draftsOf(addressOf('first')).drafts).toEqual([draft]);
+    expect(getStored('wallfacer-whiteboard-draft:w1:abc')).toBeNull();
   });
 
   it('is converted once', () => {

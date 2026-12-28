@@ -4,12 +4,13 @@
 import type { ExcalidrawElement, OrderedExcalidrawElement } from '@excalidraw/excalidraw/element/types';
 import type { RemoteExcalidrawElement } from '@excalidraw/excalidraw/data/reconcile';
 import type { AppState, BinaryFileData, BinaryFiles, ExcalidrawImperativeAPI, ExcalidrawProps, LibraryItems } from '@excalidraw/excalidraw/types';
+import { ref, type Ref } from 'vue';
 import { getStored, onStoredElsewhere, setStored } from '../lib/storage';
 import type { Draft } from './drafts';
 import { withoutDeleted, type Shape, type Versions } from './merge';
 
 /** A drawing as Excalidraw writes it into a file. */
-export interface Drawing {
+export interface Scene {
   elements: ExcalidrawElement[];
   appState?: Partial<AppState>;
   files?: BinaryFiles;
@@ -23,12 +24,13 @@ export interface Canvas {
   /** The drawing as it is saved. */
   text: () => string;
   /** Adds what another window has saved; common is what both started from. */
-  add: (theirs: Drawing, common: Versions, takeSettings: boolean) => void;
+  add: (theirs: Scene, common: Versions, takeSettings: boolean) => void;
+  /** How many shapes are on the canvas, and how many of them are selected. */
+  counts: Readonly<Ref<{ all: number; selected: number }>>;
   close: () => void;
 }
 
-// The shapes to reuse belong to the person and not to a workspace. Excalidraw
-// keeps them nowhere by itself.
+// It belongs to the person and not to a workspace.
 const LIBRARY_KEY = 'wallfacer-whiteboard-library';
 
 function library(): LibraryItems | undefined {
@@ -37,7 +39,7 @@ function library(): LibraryItems | undefined {
 
 const theme = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' as const : 'light' as const);
 
-export async function openCanvas(host: HTMLElement, saved: Drawing | null, drafts: Draft[], changed: () => void): Promise<Canvas> {
+export async function openCanvas(host: HTMLElement, saved: Scene | null, drafts: Draft[], changed: () => void): Promise<Canvas> {
   // The build puts the fonts of Excalidraw into /fonts/.
   window.EXCALIDRAW_ASSET_PATH = '/';
   const [{ createElement }, { createRoot }, excalidraw] = await Promise.all([
@@ -50,9 +52,9 @@ export async function openCanvas(host: HTMLElement, saved: Drawing | null, draft
     return reconcileElements(left.mine as OrderedExcalidrawElement[], left.theirs as RemoteExcalidrawElement[], state);
   }
 
-  let start: Drawing = saved ?? { elements: [] };
+  let start: Scene = saved ?? { elements: [] };
   for (const { drawing, common } of drafts) {
-    const draft = JSON.parse(drawing) as Drawing;
+    const draft = JSON.parse(drawing) as Scene;
     start = {
       elements: together(common, restoreElements(draft.elements, null), restoreElements(start.elements, null), {} as AppState) as ExcalidrawElement[],
       appState: draft.appState, files: { ...start.files, ...draft.files },
@@ -62,27 +64,33 @@ export async function openCanvas(host: HTMLElement, saved: Drawing | null, draft
   // React's types for JSX do not fit the menu's parts when they are made by hand.
   const h = createElement as unknown as (type: unknown, props?: unknown, ...children: unknown[]) => never;
   const { DefaultItems: item, Separator } = MainMenu;
-  // Without the links to Excalidraw's own services.
+  // Without the links to Excalidraw's own services, and without files: a drawing
+  // is saved by itself, and its own menu opens and saves files.
   const menu = h(MainMenu, null,
-    h(item.SearchMenu), h(item.CommandPalette), h(Separator),
-    h(item.LoadScene), h(item.SaveAsImage), h(item.Export), h(Separator),
+    h(item.SearchMenu), h(item.CommandPalette), h(Separator), h(item.SaveAsImage), h(Separator),
     h(item.ChangeCanvasBackground), h(Separator), h(item.ClearCanvas), h(item.Help));
   const { Center, Hints } = WelcomeScreen;
   const welcome = h(WelcomeScreen, null,
     h(Hints.MenuHint), h(Hints.ToolbarHint), h(Hints.HelpHint),
-    h(Center, null, h(Center.Heading, null, 'Draw here. The drawing belongs to this workspace and is saved as you go.')));
+    h(Center, null, h(Center.Heading, null, 'Draw here. It is saved as you go.')));
 
   let api!: ExcalidrawImperativeAPI;
   let draw!: () => void;
+  const counts = ref({ all: 0, selected: 0 });
+  function count() {
+    const { selectedElementIds } = api.getAppState();
+    const all = api.getSceneElements();
+    counts.value = { all: all.length, selected: all.filter((e) => selectedElementIds[e.id]).length };
+  }
   const root = createRoot(host);
   const ready = new Promise<void>((done) => {
     const props: ExcalidrawProps = {
-      initialData: { ...start, libraryItems: library() },
+      initialData: { ...start, libraryItems: library(), scrollToContent: true },
       excalidrawAPI: (given) => { api = given; },
       // The first call comes when the drawing is there; before, the canvas is empty.
-      onChange: () => { done(); changed(); },
+      onChange: () => { done(); count(); changed(); },
       onLibraryChange: (items) => setStored(LIBRARY_KEY, JSON.stringify(items)),
-      UIOptions: { canvasActions: { toggleTheme: false } },
+      UIOptions: { canvasActions: { toggleTheme: false, loadScene: false, saveToActiveFile: false, export: false } },
     };
     draw = () => root.render(h(Excalidraw, { ...props, theme: theme() }, menu, welcome));
   });
@@ -94,6 +102,7 @@ export async function openCanvas(host: HTMLElement, saved: Drawing | null, draft
     const items = key === LIBRARY_KEY && library();
     if (items) void api.updateLibrary({ libraryItems: items, merge: false });
   });
+
   // Excalidraw hears Escape only while the focus is in its dialog.
   function onEscape(e: KeyboardEvent) {
     const button = e.key === 'Escape' && document.querySelector<HTMLElement>('.excalidraw-modal-container .Dialog__close');
@@ -113,6 +122,7 @@ export async function openCanvas(host: HTMLElement, saved: Drawing | null, draft
 
   await ready;
   return {
+    counts,
     shapes: () => api.getSceneElementsIncludingDeleted(),
     settings: () => {
       const { viewBackgroundColor, gridModeEnabled, gridSize, gridStep } = api.getAppState();

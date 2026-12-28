@@ -129,6 +129,7 @@ func (m *migration) parts() []part {
 		{"the tasks", func() (bool, error) { return isBehind(m.Data) }, m.convertData},
 		// These two are beside the env file, which can be another one at each start.
 		{"the settings", m.hasEarlierSettings, m.convertSettings},
+		{"the drawings", m.hasSingleDrawings, m.convertDrawings},
 		m.organizations(),
 	}
 }

@@ -64,6 +64,12 @@ export function reviewLink(folder: string, number: number): RouteLocationPathRaw
 
 export const FILES = '/files';
 
+export const WHITEBOARD = '/whiteboard';
+
+export function drawingLink(id: string): RouteLocationPathRaw {
+  return { path: WHITEBOARD, query: { drawing: id } };
+}
+
 /**
  * A file of the workspace, and the line to go to. A path that is not absolute begins in
  * the first folder. Pressed again, it leads there again.

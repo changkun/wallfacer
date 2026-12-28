@@ -4,39 +4,10 @@
 package handler
 
 import (
-	"errors"
 	"net/http"
-	"net/http/httptest"
 	"path/filepath"
 	"testing"
 )
-
-// TestHostRoute_WhiteboardFailures reports a whiteboard that cannot be read or
-// saved and a request body that cannot be read.
-func TestHostRoute_WhiteboardFailures(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	put := func(body string) *httptest.ResponseRecorder {
-		return callRoute(t, h.PutWhiteboard, http.MethodPut, "/api/whiteboard", body)
-	}
-	wantResponse(t, put(`{"elements":[]}`), http.StatusOK, "ok")
-	wantResponse(t, callWithBrokenBody(h.PutWhiteboard, http.MethodPut, "/api/whiteboard", errors.New("connection reset")), http.StatusBadRequest, "invalid_body")
-	wantResponse(t, callWithBrokenBody(h.PutWhiteboard, http.MethodPut, "/api/whiteboard", &http.MaxBytesError{Limit: 1}), http.StatusRequestEntityTooLarge, "body_too_large")
-	get := callRoute(t, h.GetWhiteboard, http.MethodGet, "/api/whiteboard", "")
-	wantResponse(t, get, http.StatusOK, `{"elements":[]}`)
-
-	replaceWithDir(t, h.whiteboardFile())
-	if rec := callRoute(t, h.GetWhiteboard, http.MethodGet, "/api/whiteboard", ""); rec.Code != http.StatusInternalServerError {
-		t.Errorf("read status = %d, want 500", rec.Code)
-	}
-	if rec := put(`{}`); rec.Code != http.StatusInternalServerError {
-		t.Errorf("save status = %d, want 500", rec.Code)
-	}
-	replaceWithFile(t, filepath.Dir(h.whiteboardFile()))
-	if rec := put(`{}`); rec.Code != http.StatusInternalServerError {
-		t.Errorf("save status without a folder = %d, want 500", rec.Code)
-	}
-}
 
 // TestHostRoute_SystemPromptFailures refuses a broken body and reports an
 // override that cannot be removed.

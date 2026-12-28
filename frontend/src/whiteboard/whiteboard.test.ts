@@ -1,77 +1,15 @@
+// How a drawing is loaded and saved, also from several windows at once.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
-import { alerts, connection, gone, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
-import { useUiStore } from '../stores/ui';
+import { Board, shape } from '../../tests/excalidraw';
+import { alerts, connection, control, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
 import { hasOther, versionsOf, withoutDeleted, type Shape } from './merge';
 import WhiteboardPage from './WhiteboardPage.vue';
 
-// Stands in for Excalidraw, which needs a real browser: it holds shapes, counts
-// their versions, and reconciles by the version as the real one does.
-type Props = {
-  initialData: { elements: Shape[]; appState?: object; libraryItems?: unknown }; theme: string;
-  excalidrawAPI: (api: unknown) => void; onChange: () => void; onLibraryChange: (items: unknown) => void;
-};
-class Board {
-  static last: Board;
-  shapes: Shape[] = [];
-  color = 'white';
-  library: unknown;
-  closed = false;
-  props!: Props;
-  constructor() { Board.last = this; }
-  open(props: Props) {
-    const first = !this.props;
-    this.props = props;
-    if (!first) return;
-    props.excalidrawAPI({
-      getSceneElementsIncludingDeleted: () => this.shapes,
-      getSceneElements: () => this.shapes.filter((s) => !s.isDeleted),
-      getAppState: () => ({ viewBackgroundColor: this.color }),
-      getFiles: () => ({}),
-      addFiles: () => {},
-      updateLibrary: ({ libraryItems }: { libraryItems: unknown }) => { this.library = libraryItems; },
-      updateScene: ({ elements, appState }: { elements: Shape[]; appState?: { viewBackgroundColor: string } }) => {
-        this.shapes = elements;
-        if (appState) this.color = appState.viewBackgroundColor;
-        props.onChange();
-      },
-    });
-    queueMicrotask(() => { this.shapes = props.initialData.elements; props.onChange(); });
-  }
-  draw(id: string) {
-    const before = this.shapes.find((s) => s.id === id);
-    this.shapes = [...this.shapes.filter((s) => s !== before), shape(id, (before?.version ?? 0) + 1)];
-    this.props.onChange();
-  }
-  erase(id: string) {
-    this.shapes = this.shapes.map((s) => (s.id === id ? { ...s, version: s.version + 1, isDeleted: true } : s));
-    this.props.onChange();
-  }
-  ids() { return this.shapes.filter((s) => !s.isDeleted).map((s) => s.id).sort(); }
-}
-const shape = (id: string, version = 1): Shape => ({ id, version, versionNonce: version * 7 });
-
-vi.mock('react', () => ({ createElement: (type: unknown, props: unknown) => ({ type, props }) }));
-vi.mock('react-dom/client', () => ({
-  createRoot: () => {
-    const board = new Board();
-    return { render: (el: { props: Props }) => board.open(el.props), unmount: () => { board.closed = true; } };
-  },
-}));
+vi.mock('react', async () => (await import('../../tests/excalidraw')).react);
+vi.mock('react-dom/client', async () => (await import('../../tests/excalidraw')).reactDom);
 vi.mock('@excalidraw/excalidraw/index.css', () => ({}));
-vi.mock('@excalidraw/excalidraw', () => {
-  const part = Object.assign(() => null, { DefaultItems: {}, Hints: {}, Center: { Heading: null } });
-  return {
-    Excalidraw: part, MainMenu: part, WelcomeScreen: part, CaptureUpdateAction: { NEVER: 0 },
-    restoreElements: (shapes: Shape[]) => shapes,
-    reconcileElements: (mine: Shape[], theirs: Shape[]) => {
-      const all = new Map(theirs.map((s) => [s.id, s]));
-      for (const s of mine) if (!all.has(s.id) || s.version > all.get(s.id)!.version) all.set(s.id, s);
-      return [...all.values()];
-    },
-    serializeAsJSON: (elements: Shape[], state: { viewBackgroundColor: string }) => JSON.stringify({ elements, appState: state }),
-  };
-});
+vi.mock('@excalidraw/excalidraw', async () => (await import('../../tests/excalidraw')).excalidraw);
 
 let pinia: ReturnType<typeof stores>;
 let boards: Record<string, string>;
@@ -88,12 +26,13 @@ const elsewhere = (...shapes: Shape[]) => { boards[open] = JSON.stringify({ elem
 
 /** The drawing of a workspace, at the address where the server has it. */
 const board = (at: string, id: () => string) => ({
-  [`GET ${at}/whiteboard`]: () => new Response(boards[id()] ?? '', { headers: { ETag: version(boards[id()] ?? '') } }),
-  [`PUT ${at}/whiteboard`]: (body: unknown) => {
+  [`GET ${at}/whiteboards`]: { drawings: [{ id: 'first', name: 'Drawing 1' }] },
+  [`GET ${at}/whiteboards/first`]: () => new Response(boards[id()] ?? '', { headers: { ETag: version(boards[id()] ?? '') } }),
+  [`PUT ${at}/whiteboards/first`]: (body: unknown) => {
     if (refusal instanceof Error) throw refusal;
     if (refusal) return refusal;
     const { headers } = server.calls.at(-1)!;
-    if (headers['If-Match'] && headers['If-Match'] !== version(boards[id()] ?? '')) return new Refusal(409, 'It was changed.', 'whiteboard_changed');
+    if (headers['If-Match'] && headers['If-Match'] !== version(boards[id()] ?? '')) return new Refusal(409, 'It was changed.', 'drawing_changed');
     boards[id()] = JSON.stringify(body);
     return Response.json({ status: 'ok' }, { headers: { ETag: version(boards[id()]) } });
   },
@@ -116,36 +55,33 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-const Page = defineComponent(() => {
-  const ui = useUiStore();
-  return () => [ui.topbarActions ? h(ui.topbarActions) : null, shown.value ? h(WhiteboardPage) : null];
-});
+const Page = defineComponent(() => () => (shown.value ? h(WhiteboardPage) : null));
 // The page loads the canvas in several steps, each a promise of its own.
 const quiet = async () => { for (let i = 0; i < 6; i++) await settle(); };
 async function start() {
   shown.value = true;
-  await show(Page, { pinia });
-  await vi.waitFor(() => { if (!document.querySelector('.whiteboard-status')) throw new Error('not ready'); });
+  await show(Page, { pinia, at: '/whiteboard' });
+  await vi.waitFor(() => { if ((control(/^More for/) as HTMLButtonElement).disabled) throw new Error('not ready'); });
   await quiet();
   return Board.last;
 }
 const wait = async (ms: number) => { vi.advanceTimersByTime(ms); await quiet(); };
-const saves = () => server.sent('PUT /whiteboard').length;
-const says = () => document.querySelector('.whiteboard-status')?.textContent;
+const saves = () => server.sent('PUT /whiteboards/first').length;
+const says = () => document.querySelector('[role="status"]')?.textContent;
 const event = (name: string) => {
   const e = new Event(name, { cancelable: true });
   window.dispatchEvent(e);
   return e;
 };
 
-describe('the whiteboard', () => {
-  it('shows the drawing of the workspace, and saves nothing until something is drawn', async () => {
+describe('a drawing', () => {
+  it('is shown, and saves nothing until something is drawn', async () => {
     const board = await start();
     expect(board.ids()).toEqual(['a', 'b']);
     board.props.onChange(); // the view was moved
     await wait(20_000);
     expect(saves()).toBe(0);
-    expect(says()).toBe('Saved');
+    expect(says()).toBe('');
   });
 
   it('saves a second after the last change, once', async () => {
@@ -160,7 +96,7 @@ describe('the whiteboard', () => {
     await wait(300);
     expect(saves()).toBe(1);
     expect(stored()).toEqual(['a', 'b', 'c']);
-    expect(says()).toBe('Saved');
+    expect(says()).toBe('Saved just now');
   });
 
   it('saves during long work', async () => {
@@ -202,7 +138,7 @@ describe('the whiteboard', () => {
     await wait(2000);
     expect(stored()).toContain('c');
     expect(alerts()).toEqual([]);
-    expect(says()).toBe('Saved');
+    expect(says()).toBe('Saved just now');
   });
 
   it('can be told to try again', async () => {
@@ -282,30 +218,30 @@ describe('the whiteboard', () => {
   });
 
   it('says why it cannot be loaded, and shows no empty canvas', async () => {
-    const answers = { 'GET /whiteboard': (): unknown => new Refusal(500, 'The file cannot be read.') };
+    const answers = { ...board('', () => 'one'), 'GET /whiteboards/first': (): unknown => new Refusal(500, 'The file cannot be read.') };
     serve(answers);
     shown.value = true;
     const before = Board.last;
-    await show(Page, { pinia });
+    await show(Page, { pinia, at: '/whiteboard' });
     await quiet();
-    expect(alerts()[0]).toContain('The whiteboard could not be loaded. The file cannot be read.');
+    expect(alerts()[0]).toContain('The drawing could not be loaded. The file cannot be read.');
     expect(Board.last).toBe(before);
-    answers['GET /whiteboard'] = () => new Response('');
+    answers['GET /whiteboards/first'] = () => new Response('');
     await press('Try again');
     await vi.waitFor(() => { if (Board.last === before) throw new Error('not opened'); });
   });
 
   it('opens by itself when the server is back', async () => {
-    const answers = { 'GET /whiteboard': (): unknown => gone() };
+    const answers = { ...board('', () => 'one'), 'GET /whiteboards/first': (): unknown => gone() };
     serve(answers);
     shown.value = true;
     const before = Board.last;
-    await show(Page, { pinia });
+    await show(Page, { pinia, at: '/whiteboard' });
     await connection('away');
     await quiet();
-    expect(document.body.textContent).toContain('The whiteboard could not be loaded.');
+    expect(document.body.textContent).toContain('The drawing could not be loaded.');
     expect(alerts()).toEqual([]);
-    answers['GET /whiteboard'] = () => new Response('');
+    answers['GET /whiteboards/first'] = () => new Response('');
     await connection('back');
     await vi.waitFor(() => { if (Board.last === before) throw new Error('not opened'); });
   });
@@ -318,14 +254,12 @@ describe('the whiteboard', () => {
     await vi.waitFor(() => { if (board.props.theme !== 'light') throw new Error('dark'); });
   });
 
-  it('keeps the library in the browser and takes it from another window', async () => {
-    localStorage.setItem('wallfacer-whiteboard-library', '[{"id":"one"}]');
+  it('is saved at once with the key for it', async () => {
     const board = await start();
-    expect(board.props.initialData.libraryItems).toEqual([{ id: 'one' }]);
-    board.props.onLibraryChange([{ id: 'two' }]);
-    expect(localStorage.getItem('wallfacer-whiteboard-library')).toBe('[{"id":"two"}]');
-    window.dispatchEvent(new StorageEvent('storage', { key: 'wallfacer-whiteboard-library' }));
-    expect(board.library).toEqual([{ id: 'two' }]);
+    board.draw('c');
+    await key(document.body, 's', { ctrlKey: true });
+    await quiet();
+    expect(stored()).toContain('c');
   });
 
   it('closes a dialog of Excalidraw with Escape, and leaves the key alone without one', async () => {

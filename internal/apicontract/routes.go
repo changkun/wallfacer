@@ -607,13 +607,33 @@ var Routes = []Route{
 	// --- Whiteboard ---
 
 	{
-		Method: http.MethodGet, Pattern: InWorkspace + "/whiteboard", Name: "GetWhiteboard",
-		Description: "Load the workspace's whiteboard scene JSON (empty body when none saved yet).",
+		Method: http.MethodGet, Pattern: InWorkspace + "/whiteboards", Name: "ListDrawings",
+		Description: "The drawings of the workspace, the one that was changed last first. There is always one.",
 		Tags:        []string{"whiteboard"},
 	},
 	{
-		Method: http.MethodPut, Pattern: InWorkspace + "/whiteboard", Name: "PutWhiteboard",
-		Description: "Save the workspace's whiteboard scene JSON.",
+		Method: http.MethodPost, Pattern: InWorkspace + "/whiteboards", Name: "CreateDrawing",
+		Description: "Make an empty drawing. Without a name it gets a number.",
+		Tags:        []string{"whiteboard"},
+	},
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/whiteboards/{id}", Name: "GetDrawing",
+		Description: "A drawing in the form of an Excalidraw file, or nothing when nothing was drawn yet. The ETag names its version.",
+		Tags:        []string{"whiteboard"},
+	},
+	{
+		Method: http.MethodPut, Pattern: InWorkspace + "/whiteboards/{id}", Name: "SaveDrawing",
+		Description: "Save a drawing. If-Match names the version that it was made from.",
+		Tags:        []string{"whiteboard"},
+	},
+	{
+		Method: http.MethodPatch, Pattern: InWorkspace + "/whiteboards/{id}", Name: "RenameDrawing",
+		Description: "Give a drawing another name.",
+		Tags:        []string{"whiteboard"},
+	},
+	{
+		Method: http.MethodDelete, Pattern: InWorkspace + "/whiteboards/{id}", Name: "DeleteDrawing",
+		Description: "Delete a drawing for good.",
 		Tags:        []string{"whiteboard"},
 	},
 

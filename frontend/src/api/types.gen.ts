@@ -948,6 +948,19 @@ export interface DocSearchHit {
   snippet: string;
 }
 
+/** Drawing is what a list says about one. */
+export interface Drawing {
+  id: string;
+  name: string;
+  /** Changed is when something was last drawn, or when it was made. */
+  changed?: string;
+}
+
+/** drawingList has the drawings of a workspace, the one that was changed last first. */
+export interface DrawingList {
+  drawings: Drawing[] | null;
+}
+
 /**
  * An Entry is an event as the person writes it down, once or again and again. It was
  * made here, or is one of a connected calendar that can be changed.

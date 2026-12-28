@@ -126,7 +126,7 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 		"HandleTerminalWS", "GetAgentSessionStatus", "GetAgentCommands", "GetChatStarts",
 		"GetRecord", // which has what git says to whoever has the repository
 		"FindPrograms", "GetIssueText", "GetShippingProposals", "GetRuleHolders", "ReleaseRuns", "ShippingChecks", "ShippingCheckLog", "ShippingReviews", "PullToReview", "PullReading",
-		"GetEnvConfig", "ListSystemPrompts", "GetSystemPrompt", "GetWhiteboard",
+		"GetEnvConfig", "ListSystemPrompts", "GetSystemPrompt", "ListDrawings", "GetDrawing",
 		"GitStatus", "GitStatusStream", "GitBranches", "GetLineQuestions",
 		"ExplorerTree", "ExplorerStream", "ExplorerReadFile", "ExplorerFileStream", "ServeWaitingFile",
 		"ListTeamBoards", "GetTeamTask", "ServeTeamFile", // which are at the server of the team

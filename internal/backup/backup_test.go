@@ -31,19 +31,19 @@ func TestMain(m *testing.M) { os.Exit(testenv.RunIsolated(m)) }
 
 // kept are files that cannot be made again.
 var kept = map[string]string{
-	"workspaces.json":                         `[{"name":"parser"}]`,
-	"data/0123456789abcdef/t1/task.json":      `{"title":"one"}`,
-	"data/0123456789abcdef/t1/outputs/1.json": "output",
-	"data/0123456789abcdef/notes/n1/me.pcm":   strings.Repeat("sound", 1000),
-	"data/0123456789abcdef/whiteboard.json":   "{}",
-	"agent-sessions/k/s1/messages.jsonl":      "{}\n{}\n",
-	"agents/mine.yaml":                        "slug: mine",
-	"flows/mine.yaml":                         "slug: mine",
-	"prompts/title.tmpl":                      "Name it",
-	"calendars/own.json":                      "[]",
-	"calendars/plans.json":                    "{}",
-	"recording.json":                          `{"by":"nobody"}`,
-	"something-a-later-version-adds.json":     "new",
+	"workspaces.json":                                            `[{"name":"parser"}]`,
+	"data/0123456789abcdef/t1/task.json":                         `{"title":"one"}`,
+	"data/0123456789abcdef/t1/outputs/1.json":                    "output",
+	"data/0123456789abcdef/notes/n1/me.pcm":                      strings.Repeat("sound", 1000),
+	"data/0123456789abcdef/whiteboards/first/drawing.excalidraw": "{}",
+	"agent-sessions/k/s1/messages.jsonl":                         "{}\n{}\n",
+	"agents/mine.yaml":                                           "slug: mine",
+	"flows/mine.yaml":                                            "slug: mine",
+	"prompts/title.tmpl":                                         "Name it",
+	"calendars/own.json":                                         "[]",
+	"calendars/plans.json":                                       "{}",
+	"recording.json":                                             `{"by":"nobody"}`,
+	"something-a-later-version-adds.json":                        "new",
 }
 
 // madeAgain are files that no backup has.

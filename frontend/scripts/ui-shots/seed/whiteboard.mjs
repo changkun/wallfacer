@@ -1,5 +1,8 @@
-// The whiteboard: how the parts of tally talk to each other, in the form in
-// which Excalidraw saves a drawing. Every field is there, so that opening the
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+// The drawings: how the parts of tally talk to each other, in the form in
+// which Excalidraw saves a drawing, and an empty one. Every field is there, so that opening the
 // drawing changes nothing and nothing is saved again.
 const INK = '#1e1e1e';
 const ORDER = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -24,7 +27,7 @@ const BOXES = [
   [600, 230, 'entries.json', 'and ten copies', YELLOW], [920, 230, 'Identity server', 'signs a person in', RED],
 ];
 
-export function whiteboard() {
+function parts() {
   let i = 0;
   const elements = [words(i++, 280, 130, 300, 'How the parts talk', 28)];
   for (const [x, y, name, note, color] of BOXES) {
@@ -37,4 +40,15 @@ export function whiteboard() {
     words(i++, 280, 570, 420, 'The file stays the only place\nwhere entries are kept.', 20),
   );
   return { type: 'excalidraw', version: 2, source: 'http://localhost', elements, appState: { gridSize: 20, gridStep: 5, gridModeEnabled: false, viewBackgroundColor: '#ffffff', lockedMultiSelections: {} }, files: {} };
+}
+
+/** Every drawing has a folder with its name and what was drawn. */
+export function writeDrawings(folder) {
+  const write = (id, name, created, scene) => {
+    mkdirSync(join(folder, id), { recursive: true });
+    writeFileSync(join(folder, id, 'about.json'), JSON.stringify({ name, created }));
+    if (scene) writeFileSync(join(folder, id, 'drawing.excalidraw'), JSON.stringify(scene, null, 2));
+  };
+  write('first', 'How the parts talk', '2026-01-05T09:00:00Z', parts());
+  write('week', 'The page of a week', '2026-01-04T09:00:00Z');
 }

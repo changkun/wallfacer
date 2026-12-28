@@ -8,11 +8,12 @@ import { DOCK_LAYOUT_KEY } from './terminal/types';
 
 /** Names the form of what is kept. */
 const FORMAT_KEY = 'wallfacer-format';
-const FORMAT = '1';
+const FORMAT = '2';
 
 const CHAT = 'wallfacer-chat:';
 const PANEL_HEIGHT = 'wallfacer-panel-height';
 const SPEC_FILTER = 'wallfacer-spec-filter';
+const DRAFT = 'wallfacer-whiteboard-draft:';
 
 /** Messages waited in the browser before the server had them; `at` is when one was sent. */
 type EarlierKept = Kept & { waiting?: { text: string; at: number }[] };
@@ -32,10 +33,25 @@ function takeOverHeight() {
   removeStored(PANEL_HEIGHT);
 }
 
+/**
+ * A workspace had one drawing, and what was not saved of it was kept by the workspace. It is
+ * the first of several now, and each keeps it by its address. The organization of a workspace
+ * is not known here: of a team's, what was not saved is not found again.
+ */
+function nameDrafts() {
+  for (const key of storedKeys(DRAFT)) {
+    const [workspace, window] = key.slice(DRAFT.length).split(':');
+    if (workspace.includes('/')) continue;
+    setStored(`${DRAFT}/api/o/local/w/${workspace}/whiteboards/first:${window}`, getStored(key)!);
+    removeStored(key);
+  }
+}
+
 export function convertKept() {
   if (getStored(FORMAT_KEY) === FORMAT) return;
   for (const key of storedKeys(CHAT)) takeBackWaiting(key.slice(CHAT.length));
   takeOverHeight();
   if (getStored(SPEC_FILTER) === 'incomplete') setStored(SPEC_FILTER, 'open');
+  nameDrafts();
   setStored(FORMAT_KEY, FORMAT);
 }
