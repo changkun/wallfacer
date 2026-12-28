@@ -23,14 +23,15 @@ const output = useTranscript(() => props.task, view);
 
 /** The agents of a task work in copies of the folders. */
 const folders = computed(() => Object.values(props.task.worktree_paths ?? {}));
-const MOST = 200;
-const all = ref(false);
+/** How many steps are drawn, and how many more with each press. */
+const PORTION = 200;
+const portions = ref(1);
 const matching = computed(() => {
   const asked = words.value.trim().toLowerCase();
   if (!asked) return output.rows.value;
   return output.rows.value.filter((r) => [r.label, r.summary, r.preview, r.detail].some((t) => t?.toLowerCase().includes(asked)));
 });
-const shown = computed(() => (all.value ? matching.value : matching.value.slice(-MOST)));
+const shown = computed(() => matching.value.slice(-portions.value * PORTION));
 const earlier = computed(() => matching.value.length - shown.value.length);
 const empty = computed(() => !output.loading.value && !output.error.value && (view.value === 'raw'
   ? !output.raw.value : !output.rows.value.length && !output.answer.value));
@@ -42,6 +43,14 @@ function scroller(): HTMLElement | null {
   let at = host.value?.parentElement ?? null;
   while (at && !/(auto|scroll)/.test(getComputedStyle(at).overflowY)) at = at.parentElement;
   return at;
+}
+/** What is on the screen stays there when earlier steps come above it. */
+async function showEarlier() {
+  const el = scroller();
+  const below = el ? el.scrollHeight - el.scrollTop : 0;
+  portions.value++;
+  await nextTick();
+  if (el) el.scrollTop = el.scrollHeight - below;
 }
 const atEnd = (el: HTMLElement) => el.scrollHeight - el.scrollTop - el.clientHeight < 60;
 let first = true;
@@ -79,7 +88,7 @@ onMounted(() => { first = isWorking(props.task); });
 
       <template v-else-if="view === 'steps' && (output.rows.value.length || output.answer.value)">
         <p v-if="words.trim()" class="transcript__quiet" role="status">{{ matching.length ? `${plural(matching.length, 'step')} of ${count(output.rows.value.length)}` : 'No step contains this.' }}</p>
-        <button v-if="earlier" type="button" class="btn quiet transcript__earlier" @click="all = true">Show {{ plural(earlier, 'earlier step') }}</button>
+        <button v-if="earlier" type="button" class="btn quiet transcript__earlier" @click="showEarlier">Show {{ plural(Math.min(earlier, PORTION), 'earlier step') }}</button>
         <StepList v-if="shown.length" class="transcript" :rows="shown" :before="earlier" :folders="folders" />
         <div v-if="output.answer.value && !words.trim()" class="card transcript__answer"><MarkdownText :text="output.answer.value" /></div>
       </template>

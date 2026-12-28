@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
-import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, textsIn, wordsOf } from '../../../tests/page';
+import { alerts, control, FakeStream, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, textsIn, wordsOf } from '../../../tests/page';
 import { aChat } from '../../../tests/chat';
 import { aThread, keepingComments, said } from '../../../tests/comments';
 import { aFile, aKept, drop, keeping, listed } from '../../../tests/files';
@@ -276,6 +276,35 @@ describe('the open task', () => {
     expect(actions()).toEqual(['Restore']);
     await press('Restore');
     expect(server.sent('PATCH /tasks/t1')).toEqual([{ deleted: false }]);
+  });
+});
+
+describe('the steps of a long task', () => {
+  const steps = (n: number) => Array.from({ length: n }, (_, i) => `${JSON.stringify({ kind: 'tool_start', tool: { name: `tool-${i}` } })}\n`).join('');
+  const drawn = () => [...document.querySelectorAll('.steps__label')].map((s) => s.textContent);
+
+  it('come in portions, the last ones first', async () => {
+    await open({}, {}, 'activity');
+    const output = FakeStream.of('/tasks/t1/logs');
+    output.print(steps(450));
+    output.end();
+    await settle();
+    expect([drawn().length, drawn()[0], drawn().at(-1)]).toEqual([200, 'tool-250', 'tool-449']);
+    await press('Show 200 earlier steps');
+    expect([drawn().length, drawn()[0]]).toEqual([400, 'tool-50']);
+    await press('Show 50 earlier steps');
+    expect(drawn().length).toBe(450);
+    expect(says()).not.toContain('earlier step');
+  });
+
+  it('are looked through when one is searched, also those that are not on the page', async () => {
+    await open({}, {}, 'activity');
+    const output = FakeStream.of('/tasks/t1/logs');
+    output.print(steps(450));
+    output.end();
+    await settle();
+    await fill(field('Filter the steps'), 'tool-7');
+    expect(drawn()).toEqual(['tool-7', ...Array.from({ length: 10 }, (_, i) => `tool-7${i}`)]);
   });
 });
 
