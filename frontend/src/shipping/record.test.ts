@@ -12,11 +12,11 @@ const answer = (changes: Change[], next = '') => ({ changes, next });
 const RECORD = 'GET /shipping/record';
 /** What is asked: which repository, which of its changes, and from which on. */
 const asks = (folder = '/code/tally', only = '', from = '') => [folder, only, from].join(' ');
-const rows = () => [...document.querySelectorAll('li')].map((li) => [...li.children].map(wordsOf).filter(Boolean).join(' | '));
+const rows = () => [...document.querySelectorAll('section[aria-label="Record"] li')].map((li) => [...li.querySelectorAll('.ship-row__text > *, .ship-row__mark, .ship-row__action')].map(wordsOf).filter(Boolean).join(' | '));
 
 async function open(record: Record<string, unknown>, page = aPage(), others = {}) {
   const server = await openShipping(page, { [RECORD]: (_: unknown, { searchParams: q }: URL) => record[asks(q.get('folder')!, q.get('only')!, q.get('from')!)], ...others });
-  await press('Record');
+  await press(/^Record/);
   return server;
 }
 
@@ -29,9 +29,9 @@ test('each change says who accepted it, what had looked at it and since when use
     ]),
   });
   expect(rows()).toEqual([
-    'by hand | 77777777 | Not said · committed by Kim Lee | Not released · 3d ago',
-    'two at once | #9 | Accepted by no person · tested | v0.7.0 · 3d ago',
-    'months | 66666666 | Accepted by Anna Berg · tested · reviewed · with an exception | v0.7.0 · 3d ago',
+    'by hand | Not said · committed by Kim Lee | 77777777 | Not released · 3d ago',
+    'two at once | Accepted by no person · tested | #9 | v0.7.0 · 3d ago',
+    'months | Accepted by Anna Berg · tested · reviewed · with an exception | 66666666 | v0.7.0 · 3d ago',
   ]);
   expect(control('#9 on GitHub').getAttribute('href')).toBe('https://github.example/octo/tally/pull/9');
   expect(control('months').getAttribute('href')).toBe(`/shipping/commit?folder=/code/tally&commit=${commit(6)}`);

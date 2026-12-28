@@ -1,7 +1,10 @@
 import { expect, test } from 'vitest';
 import type { Shipping } from '../api/types.gen';
-import { aWorkspace, control, openWorkspace, press, settle } from '../../tests/page';
+import { aWorkspace, control, openWorkspace, press, serve, settle, show, stores } from '../../tests/page';
 import { aPage, openShipping as open } from '../../tests/shipping';
+import WorkspaceDialog from '../shell/WorkspaceDialog.vue';
+import { useUiStore } from '../stores/ui';
+import { useWorkspacesStore } from '../stores/workspaces';
 import type { Offer } from './choices';
 
 const byPull: Shipping = { land: 'pull', check: '', release: 'tag', command: '' };
@@ -67,4 +70,38 @@ test('how the organization ships comes first, and is not asked for each reposito
   ]);
   await press('Ship like this', document.querySelector('[aria-label="Proposal"]')!);
   expect(server.sent('PUT /api/workspaces/one')).toEqual([{ shipping: byPull }]);
+});
+
+test('while nobody has chosen, the page asks, and the sentence can be changed before it is taken', async () => {
+  const answers = { 'GET /shipping/proposals': { proposals: [proposal('app')], undecided: true }, 'PUT /api/workspaces/one': {} };
+  const server = await open(aPage(), answers);
+  const card = () => document.querySelector('[aria-labelledby="first-choice"]')!;
+  expect(card().textContent).toContain('The branch takes pull requests only, and a version tag starts a workflow.');
+  expect(offers()).toEqual([]);
+  await press('How work lands', card());
+  await press('by a push');
+  await press('Ship like this', card());
+  expect(server.sent('PUT /api/workspaces/one')).toEqual([{ shipping: { ...byPull, land: 'push' } }]);
+});
+
+test('the question can be put aside, and does not come back', async () => {
+  const answers = { 'GET /shipping/proposals': { proposals: [], undecided: true } };
+  await open(aPage(), answers);
+  expect(document.querySelector('[aria-labelledby="first-choice"]')!.textContent).toContain('Work lands');
+  await press('Not now');
+  expect(document.querySelector('[aria-labelledby="first-choice"]')).toBeNull();
+  document.body.innerHTML = '';
+  await open(aPage(), answers);
+  expect(document.querySelector('[aria-labelledby="first-choice"]')).toBeNull();
+});
+
+test('the settings show the proposal beside the sentence, without the question', async () => {
+  const pinia = stores();
+  serve({ 'GET /shipping/proposals': { proposals: [proposal('app')], undecided: true } });
+  useWorkspacesStore().workspaces = [aWorkspace('one', ['/srv/app']).workspace];
+  await show(WorkspaceDialog, { pinia });
+  useUiStore().editWorkspaceId = 'one';
+  await settle();
+  expect(offers()).toHaveLength(1);
+  expect(document.querySelector('[aria-labelledby="first-choice"]')).toBeNull();
 });

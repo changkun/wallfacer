@@ -90,4 +90,6 @@ const ships = (said, rest) => async (browserPage) => {
 };
 const { proposals, ...asked } = REST;
 export const onItsWay = ships(page, { ...asked, proposals: { proposals: [] } });
+/** Nobody has said how the workspace ships, and the repository says what fits. */
+export const undecided = ships(page, { ...asked, proposals: { ...proposals, undecided: true } });
 export const mainFails = ships(failing, { ...asked, proposals });

@@ -12,10 +12,16 @@ const CHECKS = { checks: [
 const broken = aPull({ checks: { state: 'failed', passed: 1, failed: 2, running: 0, no_result: 0 }, merge: 'now' });
 const checks = () => [...document.querySelectorAll('.check')].map((li) => [...li.children].map(wordsOf).filter(Boolean).join(' '));
 
+/** Opens the page with what goes its way without the person. */
+async function onItsWay(...with_: Parameters<typeof open>) {
+  const server = await open(...with_);
+  await press(/^On the way/);
+  return server;
+}
 const withChecks = aPage({ others: [work('', { task: null, pull: broken })], others_total: 1 });
 
 test('a row opens for its checks, and a failed one for the end of its log', async () => {
-  const server = await open(withChecks, {
+  const server = await onItsWay(withChecks, {
     'GET /shipping/checks': CHECKS, 'GET /shipping/checks/42/log': { log: '--- FAIL: TestSum' },
   });
   await press(/^Checks of Quote in a reply/);
@@ -30,7 +36,7 @@ test('a row opens for its checks, and a failed one for the end of its log', asyn
 
 test('a check runs again, and the page follows', async () => {
   let again = false;
-  const server = await open(withChecks, {
+  const server = await onItsWay(withChecks, {
     'GET /shipping/checks': () => (again ? { checks: [check(42, 'test', 'running')] } : CHECKS),
     'POST /shipping/checks/42/rerun': () => { again = true; return {}; },
   });
@@ -46,7 +52,7 @@ test('checks that run are asked for again until they have ended', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
   try {
     let state = 'running';
-    const server = await open(withChecks, { 'GET /shipping/checks': () => ({ checks: [check(42, 'test', state)] }) });
+    const server = await onItsWay(withChecks, { 'GET /shipping/checks': () => ({ checks: [check(42, 'test', state)] }) });
     await press(/^Checks of Quote in a reply/);
     const asked = async () => {
       vi.advanceTimersByTime(30_000);
@@ -73,7 +79,7 @@ test('the checks of a branch that fails are one press away', async () => {
 const others = (merge?: 'now' | 'queue' | 'when_ready', over = {}): Page => aPage({ others: [work('', { task: null, pull: aPull({ ready: true, merge, ...over }) })], others_total: 1 });
 
 test('a merge happens after a question, at the commit that was seen', async () => {
-  const server = await open(others('now'), { 'POST /shipping/merge': {} });
+  const server = await onItsWay(others('now'), { 'POST /shipping/merge': {} });
   await press('Merge');
   expect(document.querySelector('[role="alertdialog"], [role="dialog"]')!.textContent).toContain('Merge #8 into main?');
   await press('Merge', document.querySelector('[role="alertdialog"], [role="dialog"]')!);
@@ -82,20 +88,21 @@ test('a merge happens after a question, at the commit that was seen', async () =
 });
 
 test('what GitHub does later needs no question', async () => {
-  const server = await open(others('queue'), { 'POST /shipping/merge': {} });
+  const server = await onItsWay(others('queue'), { 'POST /shipping/merge': {} });
   await press('Add to queue');
   expect(server.sent('POST /shipping/merge')).toMatchObject([{ way: 'queue' }]);
 });
 
 test('a refused merge says why', async () => {
-  await open(others('when_ready'), { 'POST /shipping/merge': new Refusal(409, 'GitHub did not merge the pull request.') });
+  await onItsWay(others('when_ready'), { 'POST /shipping/merge': new Refusal(409, 'GitHub did not merge the pull request.') });
   await press('Merge when ready');
   expect(useToastStore().toasts.map((t) => t.message)).toEqual(['#8 was not merged. GitHub did not merge the pull request.']);
 });
 
 test('nothing is offered to merge that has failed, or that waits for this person', async () => {
-  await open(others('when_ready', { checks: broken.checks }));
+  await onItsWay(others('when_ready', { checks: broken.checks }));
   expect(() => control('Merge when ready')).toThrow();
+  document.body.innerHTML = '';
   await open(others('now', { waits_for_me: true }));
   expect(() => control('Merge')).toThrow();
   expect(control('Review')).toBeTruthy();
@@ -104,7 +111,7 @@ test('nothing is offered to merge that has failed, or that waits for this person
 
 test('a row opens for its reviews, above the checks', async () => {
   const reviews = { told: [], reviews: [{ id: 'R1', author: 'bob', known: false, changes: false, approves: true, text: 'Nice', url: '', at: minutesAgo(5), comments: [] }] };
-  const server = await open(aPage({ coming: [work('New logo', { pull: aPull({ reviews: 1, review: 'approved' }) })] }), { 'GET /shipping/reviews': reviews, 'GET /shipping/checks': CHECKS });
+  const server = await onItsWay(aPage({ coming: [work('New logo', { pull: aPull({ reviews: 1, review: 'approved' }) })] }), { 'GET /shipping/reviews': reviews, 'GET /shipping/checks': CHECKS });
   await press(/^Reviews and checks of New logo/);
   expect(server.calls.find((c) => c.call === 'GET /shipping/reviews')!.query).toEqual({ folder: '/code/tally', number: '8' });
   for (const text of ['bob approved', '5m ago', 'Nice']) expect(wordsOf(document.querySelector('.reviews')!)).toContain(text);

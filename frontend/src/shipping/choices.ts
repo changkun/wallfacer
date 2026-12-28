@@ -42,7 +42,7 @@ export interface Offer {
 }
 
 export const same = (a: Shipping, b: Shipping) => sentence(a) === sentence(b);
-const forAll = (reasons: ShippingReason[], shipping: Shipping): Offer => ({ names: [], reasons, shipping, patch: { shipping } });
+export const forAll = (reasons: ShippingReason[], shipping: Shipping): Offer => ({ names: [], reasons, shipping, patch: { shipping } });
 
 /**
  * What to ask the person: one thing when all repositories say the same, else one for each.

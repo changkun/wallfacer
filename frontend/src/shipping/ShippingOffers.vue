@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // How the repositories of the open workspace say that they ship, where that is not
 // what is chosen. It changes nothing until the person takes it, and one that they
-// put aside in this browser is not shown there again.
+// put aside in this browser is not shown there again. Where nobody has chosen yet, the
+// Shipping page asks.
 import { computed, ref, watch } from 'vue';
 import { api } from '../api/client';
 import type { Full } from '../api/types';
@@ -11,16 +12,18 @@ import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useAction } from '../ui/action';
 import { useResource } from '../ui/resource';
-import { found, offersOf, sentence, type Offer } from './choices';
+import { forAll, found, offersOf, sentence, type Offer } from './choices';
+import FirstChoice from './FirstChoice.vue';
 
+const props = defineProps<{ /** It asks for a choice when there is none. */ asks?: boolean }>();
 const open = useOpenWorkspaceStore();
 const workspaces = useWorkspacesStore();
 const chosen = computed(() => JSON.stringify([open.state?.workspace.shipping, open.state?.workspace.shipping_of]));
 
 // A failure is not shown: a proposal is a help, and nothing is missing without it.
 const proposals = useResource(async (signal) => {
-  if (!open.folders.length) return [];
-  return (await api<Full<ShippingProposals>>('GET', inWorkspace('/shipping/proposals'), undefined, signal)).proposals;
+  if (!open.folders.length) return { proposals: [] };
+  return api<Full<ShippingProposals>>('GET', inWorkspace('/shipping/proposals'), undefined, signal);
 }, { reloadOn: [chosen, () => open.foldersKey], forgetOn: [() => open.id] });
 
 const key = computed(() => `wallfacer-shipping-aside:${open.id}`);
@@ -29,8 +32,15 @@ watch(key, () => { aside.value = JSON.parse(getStored(key.value) ?? '[]') as str
 const nameOf = (offer: Offer) => `${offer.names.join()}: ${sentence(offer.shipping)}`;
 const offers = computed(() => {
   const workspace = open.state?.workspace;
-  return workspace ? offersOf(proposals.data.value ?? [], workspace).filter((o) => !aside.value.includes(nameOf(o))) : [];
+  return workspace ? offersOf(proposals.data.value?.proposals ?? [], workspace) : [];
 });
+/** What to ask first: what fits all repositories, or else what holds now. */
+const first = computed(() => {
+  if (!props.asks || !proposals.data.value?.undecided) return undefined;
+  return offers.value.find((o) => !o.names.length) ?? forAll([], open.state!.workspace.shipping);
+});
+const shown = (offer: Offer) => !aside.value.includes(nameOf(offer));
+const others = computed(() => offers.value.filter((o) => o !== first.value && shown(o)));
 function putAside(offer: Offer) {
   aside.value = [...aside.value, nameOf(offer)];
   setStored(key.value, JSON.stringify(aside.value));
@@ -40,7 +50,8 @@ const taking = useAction((offer: Offer) => workspaces.update(open.id, offer.patc
 </script>
 
 <template>
-  <section v-for="offer in offers" :key="nameOf(offer)" class="offer" aria-label="Proposal">
+  <FirstChoice v-if="first && shown(first)" :offer="first" :busy="taking.busy()" @take="taking.run({ ...first, patch: { shipping: $event } })" @aside="putAside(first)" />
+  <section v-for="offer in others" :key="nameOf(offer)" class="offer" aria-label="Proposal">
     <div class="offer__text">
       <p class="offer__found">{{ offer.names.length ? `${offer.names.join()}: ` : '' }}{{ found(offer.reasons) }}</p>
       <p>{{ sentence(offer.shipping) }}</p>

@@ -40,7 +40,7 @@ const rows = computed(() => props.repository.releases.map((release) => {
 </script>
 
 <template>
-  <ShippingSection v-if="rows.length" title="Released">
+  <ShippingSection v-if="rows.length" title="Releases">
     <ShippingRow
       v-for="release in rows" :key="release.tag" :dot="release.of?.dot ?? 'ok'" :state="release.of?.text ?? 'Released'" :name="release.tag" :href="release.url || undefined"
       :mark="date(release.at, now)" :fact="release.fact" :hint="dateTime(release.at, now)" :more="release.of ? 'Workflows' : undefined"
