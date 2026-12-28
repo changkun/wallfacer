@@ -167,18 +167,6 @@ An agent works for as long as its task takes. One that has printed nothing for t
 
 A failed task says why on its card: the working copy could not be set up or brought up to date, the agent stopped unexpectedly or reported an error, or there was no access to the model. Some of these are tried again by themselves; see [Automation](automation.md).
 
-## The files of the workspace
-
-The button **Files** in the top bar, or `e`, opens the files beside the board. Every folder of the workspace is listed. One click shows a file in a tab in italics, whose place the next one takes; a double click, or a change to the file, keeps the tab. With the keyboard, the arrow keys move through the list, `Space` shows a file, and `Enter` opens it to write in.
-
-**Save**, or `⌘S` (`Ctrl+S`), writes the file. In a git repository each save also makes a commit. When an agent has changed the file while you were writing, nothing is overwritten: **See the differences** compares both texts, **Reload** takes the one on disk, and **Overwrite** keeps yours. A file that you have not changed follows the disk.
-
-The editor takes text files up to 2 MiB.
-
-**Comments**, below the files, lists the [comments](comments.md) on code that are not resolved. A click opens the file at the comment.
-
-**Task prompts**, below that, lists the tasks of the backlog, and on request those that wait for you. A click opens the task.
-
 ## The open task
 
 A click on a card opens the task. The tabs take most of the room. Beside them stand the next step, the messages to the agent, the details, what the task waits for and its pull request. The address of the page names the task and the tab, so you can send it to somebody or come back to it.
@@ -252,7 +240,7 @@ Once the work is on its way, the task shows how far it is: its pull request with
 
 The field in the top bar filters the board while you type; `/` takes you to it, and Escape clears it. Every word has to be in the title, the text or the tags, or begin the ID of the task. `#bug` shows the tasks with that tag, `#"needs review"` is a tag with a space in it. A press on a tag of a card does the same.
 
-**Cmd+K** (Ctrl+K) opens the search. Before you type, it shows the tasks that wait for you or have failed, what is running, what was changed last, and a few actions such as **New task**. Type a few letters to find tasks, chats, specs, artifacts, routines, [notes](notes.md), [events](schedule.md), docs, pages, commands and other workspaces. Archived tasks, the summaries of their work and the text of the docs are searched too.
+**Cmd+K** (Ctrl+K) opens the search. Before you type, it shows the tasks that wait for you or have failed, what is running, what was changed last, and a few actions such as **New task**. Type a few letters to find tasks, chats, specs, [files](files.md), routines, [notes](notes.md), [events](schedule.md), docs, pages, commands and other workspaces. Archived tasks, the summaries of their work and the text of the docs are searched too.
 
 Notes are found by their title, their people and all of their text, events by their title, place and people. An event opens in its week. Those to come are listed first, then the past ones. A series is found once, with its next event. Your own events are found from a year back to a year ahead, those of a connected calendar up to 60 days ahead. A calendar that you have hidden is left out.
 

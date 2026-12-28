@@ -11,7 +11,6 @@ affects:
   - frontend/src/notes/
   - frontend/src/shipping/
   - frontend/src/files/
-  - frontend/src/artifacts/
   - frontend/src/whiteboard/
   - internal/handler/whiteboard.go
   - docs/guide/
@@ -127,10 +126,13 @@ Wallfacer read from the repository as the proposed answer.
 ## Files
 
 A page with the tree at the side and the open files beside it, under one tab
-each. It takes over what stood beside the board: the tree, the comments on code,
-the prompts of tasks and the editor. `E` leads there from everywhere, and a place
+each. It takes over what stood beside the board: the tree, the comments on code
+and the editor. The list of the prompts of tasks goes, because Plan has the same
+one. `E` leads there from everywhere, and a place
 such as `main.go:12` in an answer opens there. The address names the file and the
-line, so that a file can be linked to.
+line, so that a file can be linked to: from an answer, from the changes of a
+commit, and from a spec that is behind the code. **Find a file** takes a few
+letters of a name, and so does the search.
 
 Artifacts are files, so they are a part of this page: the web pages under
 `artifacts/` stand above the tree. An opened one is shown as a page, and

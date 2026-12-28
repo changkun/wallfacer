@@ -26,7 +26,7 @@ export const docIndex: DocEntry[] = [
   { slug: 'guide/routines', title: "Routines", section: "Use Wallfacer", desc: "Tasks that start again and again." },
   { slug: 'guide/notes', title: "Notes", section: "Use Wallfacer", desc: "What was said in a meeting, and the tasks and specs that come of it." },
   { slug: 'guide/whiteboard', title: "Whiteboard", section: "Use Wallfacer", desc: "A canvas to draw on, for each workspace." },
-  { slug: 'guide/artifacts', title: "Artifacts", section: "Use Wallfacer", desc: "Pages that agents have made, to look at in the console." },
+  { slug: 'guide/files', title: "Files", section: "Use Wallfacer", desc: "Read and change the files of the workspace, and look at web pages that agents have made." },
   { slug: 'guide/automation', title: "Automation", section: "Operate", desc: "What Wallfacer does by itself, how results are checked, retries, and what stops it." },
   { slug: 'guide/oversight', title: "Oversight", section: "Operate", desc: "What the agents did and changed, what it cost, how long it took." },
   { slug: 'guide/shipping', title: "Shipping", section: "Operate", desc: "How accepted work gets onto its branch, through pull requests, and into a release." },

@@ -110,7 +110,7 @@ Three things in the libraries do not fit the policy, and `frontend/vite.config.t
 
 ### Artifacts
 
-A page in `artifacts/` was written by an agent, so it gets no rights in the console:
+The page **Files** shows the web pages of the folder `artifacts/` in a frame. They were written by agents, so they get no rights in the console:
 
 - Its address has a ticket in the path, `/artifact/<ticket>/report/index.html`, and no key. `GET …/artifacts` gives the addresses, and only to a caller who may see the workspace. The files themselves cannot ask for a session, because the browser sends none for this page: whoever has an address can read the folder until the ticket ends, also after a sign-out. A ticket reads one folder of artifacts and nothing else (`internal/handler/artifact_tickets.go`). It is valid for 12 hours and is replaced in the list after 6, so an address works for at least 6 hours. Tickets are in memory and end with the server.
 - Every answer carries the policy `sandbox` without `allow-same-origin`, and the frame of the console has the same sandbox. The page therefore has no origin, in the frame and in a tab of its own. It cannot read an answer of the API or the console around it, the check of the origin refuses what it sends, and the terminal refuses its connection.

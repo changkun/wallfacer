@@ -8,7 +8,7 @@ affects:
   - frontend/src/routines/
   - frontend/src/plan/map/
   - frontend/src/whiteboard/
-  - frontend/src/artifacts/
+  - frontend/src/files/
   - frontend/src/docs/
   - frontend/src/styles/docs.css
   - frontend/src/lib/mermaidRender.ts
@@ -203,7 +203,7 @@ address without a page says so and leads to the first page.
   changed one.
 - `src/analytics/analytics.test.ts` drives the page as a person does, and
   `days.test.ts` covers days, bars and marks. `docsIndex.test.ts` stays.
-- `docs/docs.test.ts`, `artifacts/artifacts.test.ts` and
+- `docs/docs.test.ts`, `files/FilesPage.test.ts` for the web pages of agents, and
   `whiteboard/whiteboard.test.ts` do the same for their pages; the last one has a
   stand-in for Excalidraw, which needs a real browser, and a server that checks
   versions.

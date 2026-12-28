@@ -7,7 +7,7 @@ affects:
   - internal/comments/
   - internal/handler/artifacts.go
   - frontend/src/comments/
-  - frontend/src/artifacts/
+  - frontend/src/files/
   - docs/
 effort: large
 created: 2026-12-25

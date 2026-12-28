@@ -29,7 +29,7 @@ committed: the commit log already holds that.
 ### Fewer pages, each with one purpose
 
 - **The navigation has two groups**: the way of the work, Chat, Plan, Board and Shipping, and
-  what is at hand along it, Schedule, Notes, Artifacts, Whiteboard and Agents.
+  what is at hand along it, Schedule, Notes, Files, Whiteboard and Agents.
 
 - **Mission Control is a view of Plan.** **List** and **Map** at the top left of Plan switch
   between the two, and Plan opens with the one that you chose last. The map does all that
@@ -57,6 +57,17 @@ committed: the commit log already holds that.
   what needs you, then what the next release has. What needs nobody is in one line each: work
   on its way, the last releases and deployments, the app in production, the record, and how
   the work ships, which you can now change there.
+
+- **Files is a page.** It has the files of the workspace with a field that finds them by name,
+  the open files beside them, and the comments on code. They stood beside the board until now,
+  behind a small button. A place such as `main.go:12` in an answer, a file in the changes of a
+  commit, and a file that a spec is behind open there, the address names the file, and the
+  search finds files too.
+
+- **Artifacts is a part of Files.** Web pages that agents have made stand above the list, and
+  **New page** begins a request for one in the chat. A page is shown as a browser shows it, and
+  **Source** has its text. Old addresses lead there. They are files in the folder `artifacts` of
+  the first folder of the workspace, as before.
 
 - **Shipping asks once how your work reaches the people who use it**, with an answer that fits
   your repository and that you can change before you take it.

@@ -7,7 +7,7 @@ Say what should be different at the place where it is: beside the lines of a spe
 | On | How | Who gets it |
 |---|---|---|
 | A spec, in [Plan](plan.md) | Select some text and press **Comment** | The last chat about this spec, or a new one |
-| Code, in the [editor](board.md#the-files-of-the-workspace) | Press **+** beside the number of a line. When several lines are selected, the comment is on all of them | The task that wrote the lines, or a new one |
+| Code, in the [editor](files.md#comments-on-code) | Press **+** beside the number of a line. When several lines are selected, the comment is on all of them | The task that wrote the lines, or a new one |
 | The changes of a task, under [Changes](oversight.md#the-changes) | Press the number of a line | This task |
 
 Comments stay when you close the page. You can change or remove one until an agent has it.
@@ -42,7 +42,7 @@ An answer does not close a comment. Press **Resolve** when you agree, or **Answe
 A comment moves with its lines, also when the agent has rewritten them. When they are gone, the comment is kept with the words that it was about:
 
 - of a spec, below its text
-- of code, in the list **Comments** below the [files](board.md#the-files-of-the-workspace)
+- of code, in the list **Comments** below the [files](files.md#comments-on-code)
 - of the changes of a task, above the files
 
 In the editor, comments are hidden while the text is not saved.

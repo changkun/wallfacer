@@ -127,7 +127,7 @@ What happens when a dispatched task finishes depends on the drift tester gate:
 
 A complete spec says how the code was when it was built. Plan looks for those whose `affects` files have changed since, and says above the list how many there are: "3 finished specs. Their code has changed since". Press the row to see only them, and once more to see all again.
 
-The page of such a spec names the files. **Mark as stale** changes its status, and **Still right** confirms that it describes the code as it is now. While the list shows only them, **They are still right** confirms this for all.
+The page of such a spec names the files, and a click opens one. **Mark as stale** changes its status, and **Still right** confirms that it describes the code as it is now. While the list shows only them, **They are still right** confirms this for all.
 
 ## Comments
 

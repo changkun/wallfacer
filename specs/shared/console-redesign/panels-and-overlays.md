@@ -18,7 +18,7 @@ affects:
   - frontend/src/styles/modal.css
 effort: large
 created: 2026-09-05
-updated: 2026-12-25
+updated: 2026-12-28
 author: changkun
 dispatched_task_id: null
 ---
@@ -37,7 +37,7 @@ describes.
 |---|---|---|
 | Popover, a lifted card near its button or at the top of the window | `.pop`; the menus and lists of `ui/` draw the same surface | Search, menus, lists of a select, notices |
 | Dialog, a card in the middle of the window | `.dialog` | Questions, forms, settings of a workspace, an open task |
-| Panel, a region at an edge of the page | `.dock-region`, `.explorer-panel` | Terminal, files |
+| Panel, a region at an edge of the page | `.dock-region` | Terminal |
 
 ## Popovers
 
@@ -105,9 +105,11 @@ the cursor have the colors of the console (`terminal/theme.ts`).
 
 ## Files
 
-`ExplorerPanel.vue` stands beside the board and lists every folder of the
+`FilesPage.vue` has the list at the side and the open files beside it. It first
+stood beside the board; [One Purpose for Each Page](../one-purpose-per-page.md)
+says why it is a page of its own. `FileTree.vue` lists every folder of the
 workspace as one tree, each folder under its name, open at first. `fileTree.ts`
-holds which folders are open, so they are the same when the panel comes back.
+holds which folders are open, so they are the same when the page comes back.
 Git's own data is left out. A folder that is loading, empty or could not be read
 says so in its place.
 
@@ -115,20 +117,19 @@ The tree works from the keyboard as the ARIA pattern describes: one row takes th
 focus with Tab, the arrow keys go on from there, Space looks at a file and Enter
 opens it to write in. A click looks at a file, a double click keeps it.
 
-Below the tree, `TaskPrompts.vue` lists the tasks whose prompt can still be
-changed. It is closed until the person opens it and takes less than half of the
+`PagesSection.vue` stands above the tree, `CodeComments.vue` below it. The
+comments are closed until the person opens them and take less than half of the
 height, so that the files keep theirs.
 
-The edge of the panel sets its width, with the pointer and with the arrow keys,
-between 200 px and half of the window; the width is remembered, and drawing the
-panel narrower than 150 px closes it. A window of 720
-px or less shows the panel in place of the board, until a file is chosen.
+The edge of the list (`ui/PaneEdge.vue`) sets its width, with the pointer and with
+the arrow keys, between 200 and 520 px; the width is remembered, and drawing the
+list narrower than 150 px folds it away. A window of 900 px or less shows either
+the list or the open file.
 
 ## Editor
 
-Open files are tabs above the board (`EditorTabStrip.vue`), with the board as the
-first; without an open file there is no strip. The strip stands beside the panel,
-so the list does not move when the first file is opened. A file that was only
+Open files are tabs (`EditorTabStrip.vue`); without an open file there is no
+strip. A file that was only
 looked at has its name in italics, and the next one takes its place. A dot marks
 text that is not saved, and closing such a file asks first.
 

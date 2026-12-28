@@ -576,7 +576,7 @@ Press `?` for this list. Keys without `Cmd` or `Ctrl` do nothing while you write
 | `` Ctrl+` `` | Open or close the terminal |
 | `?` | The list of keys |
 | `n` | New task |
-| `e` | Open or close the files |
+| `e` | Files |
 | `p` | Switch between Board and Plan |
 | `c` | Open or close the chat |
 | `Escape` | Close what is on top |
@@ -595,6 +595,11 @@ Press `?` for this list. Keys without `Cmd` or `Ctrl` do nothing while you write
 | Key | Action |
 |---|---|
 | `/` | Filter the tasks |
+
+### On the page Files
+
+| Key | Action |
+|---|---|
 | `Cmd+S` / `Ctrl+S` | Save the open file |
 
 ### On a card with the focus
