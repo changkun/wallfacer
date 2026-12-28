@@ -38,22 +38,22 @@ describe('dockPanel', () => {
 
   it('merges into the primary group as the active tab when the region is occupied', () => {
     let l = dockPanel(defaultLayout(), 'terminal', 'left');
-    l = dockPanel(l, 'explorer', 'left');
+    l = dockPanel(l, 'other', 'left');
     const g = groupNode(l.regions.left);
-    expect(g.tabs).toEqual(['terminal', 'explorer']);
-    expect(g.active).toBe('explorer');
+    expect(g.tabs).toEqual(['terminal', 'other']);
+    expect(g.active).toBe('other');
   });
 
   it('assigns unique group ids across regions', () => {
     let l = dockPanel(defaultLayout(), 'terminal', 'bottom');
-    l = dockPanel(l, 'explorer', 'right');
+    l = dockPanel(l, 'other', 'right');
     expect(groupNode(l.regions.bottom).id).not.toBe(groupNode(l.regions.right).id);
   });
 
   it('preserves a region size that already exists when merging', () => {
     let l = dockPanel(defaultLayout(), 'terminal', 'bottom');
     l = resizeRegion(l, 'bottom', 400);
-    l = dockPanel(l, 'explorer', 'bottom');
+    l = dockPanel(l, 'other', 'bottom');
     expect(l.sizes.bottom).toBe(400);
   });
 
@@ -63,7 +63,7 @@ describe('dockPanel', () => {
     // the input layout. Snapshot the input and assert it is untouched.
     const first = dockPanel(defaultLayout(), 'terminal', 'bottom');
     const snapshot = JSON.parse(JSON.stringify(first));
-    dockPanel(first, 'explorer', 'bottom');
+    dockPanel(first, 'other', 'bottom');
     expect(first).toEqual(snapshot);
   });
 });
@@ -88,8 +88,8 @@ describe('closePanel', () => {
 
   it('keeps the region and reassigns active when closing one of several tabs', () => {
     let l = dockPanel(defaultLayout(), 'terminal', 'left');
-    l = dockPanel(l, 'explorer', 'left'); // active = explorer
-    l = closePanel(l, 'explorer');
+    l = dockPanel(l, 'other', 'left'); // active = other
+    l = closePanel(l, 'other');
     const g = groupNode(l.regions.left);
     expect(g.tabs).toEqual(['terminal']);
     expect(g.active).toBe('terminal');
@@ -143,8 +143,8 @@ describe('maximize', () => {
 describe('serialize / deserialize', () => {
   it('round-trips a non-trivial layout', () => {
     let l = dockPanel(defaultLayout(), 'terminal', 'left');
-    l = dockPanel(l, 'explorer', 'bottom');
-    l = maximizePanel(l, 'explorer');
+    l = resizeRegion(l, 'left', 410);
+    l = maximizePanel(l, 'terminal');
     const back = deserialize(serialize(l));
     expect(back).toEqual(l);
   });
@@ -156,6 +156,16 @@ describe('serialize / deserialize', () => {
   it('rejects a structurally invalid node', () => {
     const bad = { regions: { bottom: { kind: 'group', id: 'g1', tabs: [], active: 'x' } }, sizes: {}, maximized: null, version: DOCK_LAYOUT_VERSION };
     expect(deserialize(JSON.stringify(bad))).toBeNull();
+  });
+  it('leaves out a panel that there is no more, with its region and its size', () => {
+    let l = dockPanel(defaultLayout(), 'explorer', 'left');
+    l = dockPanel(l, 'terminal', 'bottom');
+    l = dockPanel(l, 'notes', 'bottom');
+    l = maximizePanel(l, 'explorer');
+    expect(deserialize(serialize(l))).toEqual({
+      regions: { bottom: { kind: 'group', id: 'g2', tabs: ['terminal'], active: 'terminal' } },
+      sizes: { bottom: DEFAULT_REGION_SIZE.bottom }, maximized: null, version: DOCK_LAYOUT_VERSION,
+    });
   });
   it('clamps an out-of-range stored size on load', () => {
     const raw = { regions: { bottom: { kind: 'group', id: 'g1', tabs: ['terminal'], active: 'terminal' } }, sizes: { bottom: 5 }, maximized: null, version: DOCK_LAYOUT_VERSION };

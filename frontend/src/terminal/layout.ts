@@ -14,6 +14,7 @@ import {
   DEFAULT_REGION_SIZE,
   REGION_MIN_SIZE,
   DOCK_REGIONS,
+  PANELS,
 } from './types';
 
 // ---------------------------------------------------------------------------
@@ -282,6 +283,16 @@ function isValidNode(value: unknown): value is DockNode {
   return false;
 }
 
+// Closes the panels that there are no more. Their region would be empty, with
+// nothing in it that closes it.
+function withoutUnknown(layout: DockLayout): DockLayout {
+  const unknown = new Set<PanelId>();
+  for (const node of Object.values(layout.regions)) {
+    eachGroup(node, (g) => { for (const tab of g.tabs) if (!PANELS.includes(tab)) unknown.add(tab); });
+  }
+  return [...unknown].reduce(closePanel, layout);
+}
+
 // Parse a persisted layout, returning null if it is missing, malformed, or from
 // an unknown version. The store falls back to defaultLayout() on null.
 export function deserialize(raw: string | null): DockLayout | null {
@@ -306,5 +317,5 @@ export function deserialize(raw: string | null): DockLayout | null {
     if (typeof s === 'number' && Number.isFinite(s)) sizes[region] = clampRegionSize(s);
   }
   const maximized = typeof p.maximized === 'string' ? p.maximized : null;
-  return { regions, sizes, maximized, version: DOCK_LAYOUT_VERSION };
+  return withoutUnknown({ regions, sizes, maximized, version: DOCK_LAYOUT_VERSION });
 }

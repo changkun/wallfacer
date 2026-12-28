@@ -87,6 +87,14 @@ it('is not there while no workspace is open, and comes with one', async () => {
   expect(screen()).toHaveLength(1);
 });
 
+it('shows no empty side where an earlier version had the files', async () => {
+  localStorage.setItem('wallfacer-dock-layout-v1', JSON.stringify({
+    regions: { left: { kind: 'group', id: 'g1', tabs: ['explorer'], active: 'explorer' } }, sizes: { left: 320 }, maximized: null, version: 1,
+  }));
+  await show(DockWorkspace, { pinia });
+  expect(document.querySelector('[role="separator"]')).toBeNull();
+});
+
 describe('its size and place', () => {
   beforeEach(async () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 1000, height: 1000 } as DOMRect);

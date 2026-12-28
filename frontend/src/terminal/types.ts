@@ -11,9 +11,13 @@ export type DockRegion = 'left' | 'right' | 'top' | 'bottom';
 
 export const DOCK_REGIONS: readonly DockRegion[] = ['left', 'right', 'top', 'bottom'];
 
-// Identifies a panel body. 'terminal' and 'explorer' ship first; the type stays
-// open so future panels (inline file panel, etc.) slot in without a model change.
+// Identifies a panel body. The type stays open, so that another panel needs no
+// change of the model.
 export type PanelId = string;
+
+// The panels that there are. A stored layout may name others, of an earlier
+// version.
+export const PANELS: readonly PanelId[] = ['terminal'];
 
 // A node in a region's split-tree. A `group` is a tab-group holding one or more
 // panels (only one shows at a time); a `split` divides space among children in a

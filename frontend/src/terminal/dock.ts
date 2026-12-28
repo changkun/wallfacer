@@ -20,17 +20,17 @@ import {
   PanelId,
   DOCK_LAYOUT_KEY,
   DEFAULT_REGION_SIZE,
+  PANELS,
 } from './types';
 
 // Default edge a panel opens into when it has no remembered region.
 const DEFAULT_REGION: Record<PanelId, DockRegion> = {
   terminal: 'bottom',
-  explorer: 'left',
 };
 
 const loadLayout = (): DockLayout => deserialize(getStored(DOCK_LAYOUT_KEY)) ?? defaultLayout();
 
-// Owns the dockable panel layout (terminal, explorer, future panels). The layout
+// Owns the layout of the dockable panels. The layout
 // tree and all mutations live in layout.ts; this store adds Vue reactivity,
 // localStorage persistence, last-region memory, and viewport-aware resize
 // clamping.
@@ -40,7 +40,7 @@ export const useDockStore = defineStore('dock', () => {
   // Remember where each panel last lived so re-opening returns it there rather
   // than always snapping back to the default edge.
   const lastRegion = ref<Record<PanelId, DockRegion>>({});
-  for (const panel of ['terminal', 'explorer'] as const) {
+  for (const panel of PANELS) {
     const r = findPanelRegion(layout.value, panel);
     if (r) lastRegion.value[panel] = r;
   }
