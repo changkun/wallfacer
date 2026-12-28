@@ -7,7 +7,7 @@ import { api, ApiError } from '../api/client';
 import type { ChatAcknowledgement, ChatSession, WaitingChatMessage } from '../api/types';
 import { idsOf } from '../attachments/files';
 import { followTurn } from './follow';
-import { isNew, messagesUrl, type Message, type Talks } from './talks';
+import { isNew, messagesUrl, type Message, type Talk, type Talks } from './talks';
 import { nothingYet } from './turn';
 import { inWorkspace } from '../stores/openWorkspace';
 
@@ -85,6 +85,15 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
     void showAsked(id);
   }
 
+  /** Loads what was said in a chat without this tab, as in another one or on a phone. */
+  async function catchUp(id: string) {
+    const mine = talks.known(id);
+    // The messages are loaded anyway when an answer is complete, and a load that is slow is not begun again.
+    if (!mine?.isBehind() || isAnswering(id) || mine.history.loading.value) return;
+    await mine.history.reload();
+    if (mine.answer && !isAnswering(id) && isStored(mine, mine.answer.asked)) mine.answer = null;
+  }
+
   async function end(id: string) {
     const mine = talk(id);
     const there = await settled(id);
@@ -100,17 +109,19 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
     void ask(); // what waited may be answered now
   }
 
-  /**
-   * Waits until the answer is among the messages. One that was stopped is stored
-   * a moment later. The next message may be there already.
-   */
+  /** Whether the answer to the message `asked` is among the messages. The next message may be there already. */
+  function isStored({ history, stopping }: Talk, asked: number): boolean {
+    const after = (history.data.value ?? []).slice(asked);
+    return !history.error.value && after.some((m) => m.role === 'system' || (m.role !== 'user' && !stopping));
+  }
+
+  /** Waits until the answer is among the messages. One that was stopped is stored a moment later. */
   async function settled(id: string): Promise<boolean> {
     const mine = talk(id);
     const asked = mine.answer?.asked ?? 0;
     for (let tries = 1; ; tries++) {
       await mine.history.reload();
-      const after = (mine.history.data.value ?? []).slice(asked);
-      const there = !mine.history.error.value && after.some((m) => m.role === 'system' || (m.role !== 'user' && !mine.stopping));
+      const there = isStored(mine, asked);
       if (there || tries === 5) return there;
       await pause(300);
     }
@@ -212,5 +223,5 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
   }
   onScopeDispose(reset);
 
-  return { running, busy, isAnswering, waiting, learn, send, stop, takeBack, reset };
+  return { running, busy, isAnswering, waiting, learn, catchUp, send, stop, takeBack, reset };
 }

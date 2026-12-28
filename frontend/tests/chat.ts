@@ -42,11 +42,18 @@ export function serveChats(chats: ChatSession[], answers: Record<string, unknown
   };
   /** The messages that the agent was given. */
   const asked: { thread: string; text: string }[] = [];
+  let changes = 0;
+  /** The list says of each message in a chat that something has happened there. */
+  const touch = (id: string) => {
+    const updated = new Date(Date.now() + ++changes).toISOString();
+    state.chats = state.chats.map((c) => (c.id === id ? { ...c, updated } : c));
+  };
   function give(thread: string, text: string, spec?: string, files?: AttachedFile[]) {
     state.busy = thread;
     output = [];
     asked.push({ thread, text });
     (state.messages[thread] ??= []).push(message('user', text, { focused_spec: spec, files }));
+    touch(thread);
   }
   function next() {
     const seen = new Set<string>();
@@ -125,7 +132,12 @@ export function serveChats(chats: ChatSession[], answers: Record<string, unknown
   }));
 
   return {
-    ...server, state, asked,
+    ...server, state, asked, touch,
+    /** A question and its answer that this page has not followed, as from a phone. */
+    elsewhere(chat: string, question: string, answer: string) {
+      (state.messages[chat] ??= []).push(message('user', question), message('assistant', answer));
+      touch(chat);
+    },
     /** The messages that were sent, with their chats. */
     posted: () => server.sent('POST /agent/messages') as { thread: string; message: string; model?: string; focused_spec?: string; focused_task?: string; files?: string[] }[],
     async print(...frames: unknown[]) {
@@ -137,7 +149,10 @@ export function serveChats(chats: ChatSession[], answers: Record<string, unknown
     /** The agent is done; its answer is stored, and the next message that waits is given to it. */
     async finish(text = 'Done.', over: Partial<ChatMessage> = {}) {
       const chat = state.busy;
-      if (text) state.messages[chat].push(message('assistant', text, over));
+      if (text) {
+        state.messages[chat].push(message('assistant', text, over));
+        touch(chat);
+      }
       state.busy = '';
       next();
       const open = readers;

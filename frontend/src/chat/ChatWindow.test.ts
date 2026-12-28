@@ -52,6 +52,21 @@ describe('the chat window', () => {
     expect(useChatStore().talk('a').unread).toBe(false);
   });
 
+  it('has what was said on another device when it is opened again', async () => {
+    const server = serveChats([aChat('a')]);
+    const store = useChatWindowStore();
+    store.show();
+    await show(ChatWindow, { pinia });
+    store.show(false);
+    await settle();
+    server.elsewhere('a', 'Second question', 'Second answer');
+    await useChatStore().list.reload();
+    expect(document.body.textContent).not.toContain('Second answer');
+    store.show();
+    await settle();
+    expect(document.body.textContent).toContain('Second answer');
+  });
+
   it('sends what other screens want said, once each and in order', async () => {
     const server = serveChats([aChat('a')]);
     const store = useChatWindowStore();

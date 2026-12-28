@@ -51,9 +51,12 @@ export interface Talk {
   /** An answer has come that nobody has seen. */
   unread: boolean;
   stopping: boolean;
+  /** Whether something has happened in the chat since its messages were asked for. */
+  isBehind: () => boolean;
 }
 
-export function useTalks(workspace: () => string) {
+/** changed says when something last happened in a chat, as the list has it, or ''. */
+export function useTalks(workspace: () => string, changed: (key: string) => string) {
   const talks = shallowReactive(new Map<string, Talk>());
   const keptOf = reactive(new Map<string, Kept>());
   const scope = effectScope(true);
@@ -62,10 +65,17 @@ export function useTalks(workspace: () => string) {
   /** The chat; its messages are loaded when it is asked for the first time. */
   function talk(key: string): Talk {
     if (!talks.has(key)) {
-      const history = scope.run(() => useResource(
-        async (signal) => (isNew(key) ? [] : await api<ChatMessage[] | null>('GET', messagesUrl(key), undefined, signal) ?? []),
-      ))!;
-      talks.set(key, reactive({ history: markRaw(history), sent: null, answer: null, unread: false, stopping: false }) as Talk);
+      let loaded = '';
+      const history = scope.run(() => useResource(async (signal) => {
+        if (isNew(key)) return [];
+        // Read before the messages are, so that one that comes meanwhile counts as new.
+        const now = changed(key);
+        const messages = await api<ChatMessage[] | null>('GET', messagesUrl(key), undefined, signal);
+        loaded = now;
+        return messages ?? [];
+      }))!;
+      const isBehind = () => !!changed(key) && changed(key) !== loaded;
+      talks.set(key, reactive({ history: markRaw(history), sent: null, answer: null, unread: false, stopping: false, isBehind }) as Talk);
     }
     return talks.get(key)!;
   }

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { aChat, aSpec, message, said, serveChats, specTree, used } from '../../tests/chat';
 import { aFile, drop, keeping, listed } from '../../tests/files';
@@ -9,6 +9,7 @@ import { useSpecStore } from '../stores/specs';
 import { useDialogStore } from '../ui/dialog';
 import { useToastStore } from '../ui/toast';
 import ChatPage from './ChatPage.vue';
+import { useChatStore } from './chats';
 import { useChatPrefs } from './prefs';
 
 const box = () => field('Message');
@@ -486,5 +487,51 @@ describe('the page', () => {
     await page();
     expect(document.querySelector('nav[aria-label="Chats"]')!.textContent).toContain('The chats could not be loaded.');
     expect(document.querySelector('nav[aria-label="Chats"]')!.textContent).not.toContain('No chats yet');
+  });
+});
+
+describe('a chat that goes on elsewhere', () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }); });
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+  /** The list is asked again. */
+  async function next() {
+    await vi.advanceTimersByTimeAsync(3000);
+    await settle();
+  }
+
+  it('shows what was said on another device while the page was out of sight', async () => {
+    const server = serveChats([aChat('a')]);
+    server.state.messages.a = [message('user', 'First question'), message('assistant', 'First answer')];
+    let hidden = false;
+    vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden);
+    await page();
+    await next();
+    const loads = () => server.calls.filter((c) => c.call === 'GET /agent/messages').length;
+    expect(loads()).toBe(1);
+    hidden = true;
+    server.elsewhere('a', 'Second question', 'Second answer');
+    await next();
+    hidden = false;
+    await next();
+    expect(log()).toContain('Second answer');
+    // Nothing has happened since.
+    await next();
+    expect(loads()).toBe(2);
+  });
+
+  it('shows an answer once that the server has stored late', async () => {
+    const server = serveChats([aChat('a')]);
+    await page();
+    await write('Hello');
+    await key(box(), 'Enter');
+    await server.print(said('Half of it'));
+    await server.finish('');
+    await vi.waitFor(() => { if (useChatStore().busy) throw new Error('still at work'); }, 3000);
+    expect(log()).toContain('Half of it');
+    server.state.messages.a.push(message('assistant', 'All of it'));
+    server.touch('a');
+    await next();
+    expect(log()).toContain('All of it');
+    expect(document.querySelectorAll('[aria-label="Answer"]')).toHaveLength(1);
   });
 });

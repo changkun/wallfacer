@@ -27,7 +27,7 @@ export const useChatStore = defineStore('chats', () => {
   const tasks = useTaskStore();
   const toasts = useToastStore();
   const projects = useProjectsStore();
-  const talks = useTalks(() => workspace.id);
+  const talks = useTalks(() => workspace.id, (key) => find(key)?.updated ?? '');
   const { talk, kept, keep } = talks;
 
   // --- The list -------------------------------------------------------------
@@ -76,6 +76,7 @@ export const useChatStore = defineStore('chats', () => {
     onScreen.set(part, key);
     const known = talks.known(key);
     if (known) known.unread = false;
+    void sending.catchUp(key);
   }
 
   function choose(key: string) {
@@ -192,6 +193,7 @@ export const useChatStore = defineStore('chats', () => {
       if (now.busy) planning.value = now.busy;
     }
     sending.learn(now.busy, now.asked);
+    for (const key of new Set(onScreen.values())) void sending.catchUp(key);
   }, { flush: 'sync', immediate: true });
 
   watch([() => workspace.id, () => workspace.foldersKey], () => {
