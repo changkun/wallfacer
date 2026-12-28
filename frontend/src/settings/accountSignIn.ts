@@ -1,71 +1,41 @@
-// Signing in to a provider: the person agrees in another window, and this one
-// asks the server until it has the answer.
-import { onUnmounted, ref } from 'vue';
+// Signing in to an account. The program of the account does it, on the page of its provider
+// in the browser of this computer, and keeps the sign-in. The server knows how far it is, and
+// with what the agents get in now.
+import { watch } from 'vue';
 import { api } from '../api/client';
-import type { SignInPage } from '../api/types';
-import { reason } from '../ui/action';
+import type { AccountSignIn, ModelAccount } from '../api/types.gen';
+import { useAction } from '../ui/action';
+import { keepFresh } from '../ui/keepFresh';
+import { useResource } from '../ui/resource';
+import { useWhileSeen } from '../ui/whileSeen';
 
-const ASK_MS = 2000;
-const GIVE_UP_MS = 5 * 60_000;
+const ASK_MS = 60_000;
 
-export function useAccountSignIn(provider: string, done: () => unknown) {
-  const state = ref<'none' | 'starting' | 'waiting'>('none');
-  /** Where the person signs in, to open it again. */
-  const address = ref('');
-  const error = ref('');
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let left = false;
+/** changed is called when the agents get in with something else than before. */
+export function useAccountSignIn(account: ModelAccount, changed: () => unknown) {
+  const at = `/api/auth/${account}`;
+  const access = keepFresh(
+    useResource((signal) => api<AccountSignIn>('GET', `${at}/status`, undefined, signal)),
+    (is) => is?.state === 'waiting',
+  );
+  // Somebody can sign in or out in a terminal, and comes back to this page.
+  useWhileSeen(access.reload, ASK_MS);
 
-  function end(why = '') {
-    clearTimeout(timer);
-    state.value = 'none';
-    error.value = why && `You are not signed in. ${why}`;
-  }
-
-  async function start() {
-    if (state.value === 'starting') return;
-    clearTimeout(timer);
-    error.value = '';
-    state.value = 'starting';
-    try {
-      address.value = (await api<SignInPage>('POST', `/api/auth/${provider}/start`)).authorize_url;
-    } catch (e) {
-      return end(reason(e));
-    }
-    if (left) return;
-    state.value = 'waiting';
-    window.open(address.value, '_blank', 'noopener');
-    ask(Date.now() + GIVE_UP_MS);
-  }
-
-  function ask(until: number) {
-    timer = setTimeout(async () => {
-      const mine = timer;
-      // No answer is not the end: the server may only be away for a moment.
-      const answer = await api<{ state: string; error?: string }>('GET', `/api/auth/${provider}/status`).catch(() => null);
-      if (mine !== timer || state.value !== 'waiting') return;
-      if (answer?.state === 'success') {
-        end();
-        await done();
-      } else if (answer?.state === 'error') {
-        end(answer.error);
-      } else if (Date.now() > until) {
-        end('Nothing came back within 5 minutes. Try again.');
-      } else {
-        ask(until);
-      }
-    }, ASK_MS);
-  }
-
-  async function cancel() {
-    end();
-    // The page has stopped waiting either way.
-    await api('POST', `/api/auth/${provider}/cancel`).catch(() => null);
-  }
-
-  onUnmounted(() => {
-    left = true;
-    clearTimeout(timer);
+  let known: AccountSignIn['by'];
+  watch(() => access.data.value?.by, (by) => {
+    if (!by) return; // while somebody signs in
+    if (known && known !== by) void changed();
+    known = by;
   });
-  return { state, address, error, start, cancel };
+
+  const starting = useAction(async () => {
+    await api('POST', `${at}/start`);
+    await access.reload();
+  }, { failed: 'The sign-in did not start.', inline: true });
+  const cancelling = useAction(async () => {
+    await api('POST', `${at}/cancel`);
+    await access.reload();
+  }, { failed: 'The sign-in was not cancelled.', inline: true });
+  return { access, starting, cancelling };
 }
+export type SigningIn = ReturnType<typeof useAccountSignIn>;

@@ -2040,27 +2040,27 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/auth/{provider}/start",
-      "name": "StartOAuth",
-      "description": "Start an OAuth authorization flow for the given provider (claude or codex).",
+      "pattern": "/api/auth/{account}/start",
+      "name": "StartSignIn",
+      "description": "Have the program of an account (claude or openai) sign the person in, in the browser of this computer.",
       "tags": [
         "auth"
       ]
     },
     {
       "method": "GET",
-      "pattern": "/api/auth/{provider}/status",
-      "name": "OAuthStatus",
-      "description": "Poll the current status of an OAuth flow for the given provider.",
+      "pattern": "/api/auth/{account}/status",
+      "name": "SignInStatus",
+      "description": "Return with what the agents of an account get in to it, and how far a sign-in is that was begun here.",
       "tags": [
         "auth"
       ]
     },
     {
       "method": "POST",
-      "pattern": "/api/auth/{provider}/cancel",
-      "name": "CancelOAuth",
-      "description": "Cancel an in-progress OAuth flow for the given provider.",
+      "pattern": "/api/auth/{account}/cancel",
+      "name": "CancelSignIn",
+      "description": "End a sign-in to an account that is under way.",
       "tags": [
         "auth"
       ]

@@ -1255,21 +1255,21 @@ var Routes = []Route{
 		Tags:        []string{"explorer"},
 	},
 
-	// --- OAuth authentication ---
+	// --- Sign-in to an account ---
 
 	{
-		Method: http.MethodPost, Pattern: "/api/auth/{provider}/start", Name: "StartOAuth",
-		Description: "Start an OAuth authorization flow for the given provider (claude or codex).",
+		Method: http.MethodPost, Pattern: "/api/auth/{account}/start", Name: "StartSignIn",
+		Description: "Have the program of an account (claude or openai) sign the person in, in the browser of this computer.",
 		Tags:        []string{"auth"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/auth/{provider}/status", Name: "OAuthStatus",
-		Description: "Poll the current status of an OAuth flow for the given provider.",
+		Method: http.MethodGet, Pattern: "/api/auth/{account}/status", Name: "SignInStatus",
+		Description: "Return with what the agents of an account get in to it, and how far a sign-in is that was begun here.",
 		Tags:        []string{"auth"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/auth/{provider}/cancel", Name: "CancelOAuth",
-		Description: "Cancel an in-progress OAuth flow for the given provider.",
+		Method: http.MethodPost, Pattern: "/api/auth/{account}/cancel", Name: "CancelSignIn",
+		Description: "End a sign-in to an account that is under way.",
 		Tags:        []string{"auth"},
 	},
 

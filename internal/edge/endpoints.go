@@ -434,8 +434,8 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"GetOversight": {board: handler.WithTask((*handler.Board).GetOversight)},
 
 		// Sign-in to the agents' own accounts.
-		"StartOAuth":  {serve: h.StartOAuth},
-		"OAuthStatus": {serve: h.OAuthStatus},
-		"CancelOAuth": {serve: h.CancelOAuth},
+		"StartSignIn":  {serve: h.StartSignIn},
+		"SignInStatus": {serve: h.SignInStatus},
+		"CancelSignIn": {serve: h.CancelSignIn},
 	}
 }

@@ -1,5 +1,4 @@
-// What can be set for each account. How it is signed in to without these is said beside them,
-// since an empty field does not mean that it cannot be used.
+// What can be set for each account.
 import type { EnvConfig } from '../api/types';
 import type { ModelAccount } from '../api/types.gen';
 
@@ -17,29 +16,27 @@ export interface AccountField {
 }
 export interface AccountSettings {
   id: ModelAccount;
-  about: string;
+  /** How it is used without the fields, for one that cannot be signed in to from here. */
+  about?: string;
   fields: AccountField[];
-  /** Offered while the address is the provider's own. The server calls it after a program. */
-  signIn?: { provider: 'claude' | 'codex'; label: string; address: FieldId };
+  signIn?: { label: string; program: string; address: 'base_url' | 'openai_base_url' };
 }
 
 export const ACCOUNTS: AccountSettings[] = [
   {
     id: 'claude',
-    about: 'Without a token or a key, the sign-in of Claude Code on this computer is used.',
-    signIn: { provider: 'claude', label: 'Sign in with Claude', address: 'base_url' },
+    signIn: { label: 'Sign in with Claude', program: 'Claude Code', address: 'base_url' },
     fields: [
-      { id: 'oauth_token', label: 'Sign-in token', help: 'Written by the sign-in, or by claude setup-token. Used before the API key.', kind: 'secret' },
+      { id: 'oauth_token', label: 'Sign-in token', help: 'From the command claude setup-token. Used before the API key.', kind: 'secret' },
       { id: 'api_key', label: 'Anthropic API key', help: 'From the Claude Console', kind: 'secret' },
       { id: 'base_url', label: 'Address of the API', help: 'Empty: the one of Anthropic', kind: 'address', placeholder: 'https://api.anthropic.com' },
     ],
   },
   {
     id: 'openai',
-    about: 'Without a key, the sign-in of Codex on this computer is used.',
-    signIn: { provider: 'codex', label: 'Sign in with OpenAI', address: 'openai_base_url' },
+    signIn: { label: 'Sign in with OpenAI', program: 'Codex', address: 'openai_base_url' },
     fields: [
-      { id: 'openai_api_key', label: 'OpenAI API key', help: 'Written by the sign-in, or entered here', kind: 'secret' },
+      { id: 'openai_api_key', label: 'OpenAI API key', help: 'From the OpenAI platform', kind: 'secret' },
       { id: 'openai_base_url', label: 'Address of the API', help: 'Empty: the one of OpenAI. Another has to be compatible with it', kind: 'address', placeholder: 'https://api.openai.com/v1' },
     ],
   },

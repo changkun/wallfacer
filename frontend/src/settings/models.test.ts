@@ -1,5 +1,4 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { h, ref } from 'vue';
 import { useConfigStore } from '../stores/config';
 import { useDialogStore } from '../ui/dialog';
 import { MODELS, settingsWith } from '../../tests/models';
@@ -11,12 +10,15 @@ const ENV = {
   model: '', test_model: '', small_model: '',
 };
 
+const SIGNED_IN = { state: 'none', by: 'sign_in', signed_in: true, command: 'claude auth login' };
+
 async function open(answers: Record<string, unknown> = {}, over: Record<string, unknown> = {}, config = settingsWith()) {
   const env: Record<string, unknown> = { ...ENV, ...over };
   const server = serve({
     'GET /api/env': () => ({ ...env }),
     'PUT /api/env': (body: Record<string, unknown>) => { Object.assign(env, body); },
     'GET /api/config': config,
+    'GET /api/auth/claude/status': SIGNED_IN, 'GET /api/auth/openai/status': SIGNED_IN,
     ...answers,
   });
   const pinia = stores();
@@ -26,8 +28,7 @@ async function open(answers: Record<string, unknown> = {}, over: Record<string, 
 }
 const card = (name: string) => document.querySelector<HTMLElement>(`section[aria-label="${name}"]`)!;
 function field(harness: string, label: string) {
-  const row = [...card(harness).querySelectorAll('label')].find((l) => l.textContent!.trim().startsWith(label))!;
-  return row.querySelector('input')!;
+  return [...card(harness).querySelectorAll('label')].find((l) => l.textContent!.trim().startsWith(label))!.control as HTMLInputElement;
 }
 const text = (el: Element) => el.textContent!.replace(/\s+/g, ' ').trim();
 
@@ -180,55 +181,89 @@ it('asks before the page is left with something unsaved', async () => {
   expect(router.currentRoute.value.path).toBe('/board');
 });
 
-it('waits for a sign-in that is made on another page, and shows the token it brought', async () => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+it.each([
+  [{ by: 'sign_in', signed_in: true }, 'Signed in', 'Sign in again'],
+  [{ by: 'none' }, 'Not signed in', 'Sign in with Claude'],
+  [{ by: 'token' }, 'The token below is used', 'Sign in with Claude'],
+  [{ by: 'key', signed_in: true }, 'Remove it to use your sign-in.', 'Sign in again'],
+  [{ by: 'shell' }, 'A key of your terminal is used', 'Sign in with Claude'],
+  [{ by: 'command' }, 'The key from the settings of Claude Code is used', 'Sign in with Claude'],
+])('says with what the agents get in, %o', async (is, says, offers) => {
+  await open({ 'GET /api/auth/claude/status': { state: 'none', command: 'claude auth login', ...is } });
+  expect(text(card('Claude'))).toContain(says);
+  expect(text(card('Claude')).includes('Not ready')).toBe(is.by === 'none');
+  expect(control(offers, card('Claude'))).toBeTruthy();
+});
+
+it('shows a sign-in as one once the program has it', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
   const later = (ms: number) => vi.advanceTimersByTimeAsync(ms);
-  const opened = vi.fn();
-  vi.stubGlobal('open', opened);
-  let state = 'pending';
-  const env: Record<string, unknown> = { ...ENV };
-  serve({
+  let is: Record<string, unknown> = { state: 'none', by: 'token', command: 'claude auth login' };
+  const env: Record<string, unknown> = { ...ENV, oauth_token: 'old...oken' };
+  const server = serve({
     'GET /api/env': () => ({ ...env }), 'GET /api/config': settingsWith(),
-    'POST /api/auth/claude/start': { authorize_url: 'https://claude.example/authorize' },
-    'GET /api/auth/claude/status': () => ({ state }),
+    'GET /api/auth/openai/status': SIGNED_IN, 'GET /api/auth/claude/status': () => is,
+    'POST /api/auth/claude/start': () => { is = { state: 'waiting', command: 'claude auth login' }; },
   });
-  const shown = show(ModelsTab, { pinia: stores() });
+  const pinia = stores();
+  useConfigStore().server = settingsWith();
+  const shown = show(ModelsTab, { pinia });
   await later(50);
   await shown;
   control('Sign in with Claude').click();
-  await later(2100);
-  expect(opened).toHaveBeenCalledWith('https://claude.example/authorize', '_blank', 'noopener');
-  expect(control('Open it again').getAttribute('href')).toBe('https://claude.example/authorize');
-  state = 'success';
-  env.oauth_token = 'sk-o...9876';
-  await later(2100);
   await later(50);
-  expect(control('Sign in with Claude')).toBeTruthy();
-  expect(field('Claude', 'Sign-in token').placeholder).toBe('Saved: sk-o...9876');
+  expect(server.sent('POST /api/auth/claude/start')).toHaveLength(1);
+  expect(text(card('Claude'))).toContain('Sign in on the page that opened in your browser');
+  // The person agrees there, and the token of before is gone.
+  is = { state: 'none', by: 'sign_in', signed_in: true, command: 'claude auth login' };
+  env.oauth_token = '';
+  await later(4100);
+  await later(50);
+  expect(text(card('Claude'))).toContain('Signed in');
+  expect(() => control('Sign in with Claude')).toThrow();
+  expect(field('Claude', 'Sign-in token').placeholder).toBe('Not set');
 });
 
-it('opens no page for a sign-in once Settings was left', async () => {
-  const opened = vi.fn();
-  vi.stubGlobal('open', opened);
-  let answer = (_: unknown) => {};
-  serve({ 'GET /api/env': ENV, 'GET /api/config': settingsWith(), 'POST /api/auth/claude/start': () => new Promise((done) => { answer = done; }) });
-  const shown = ref(true);
-  await show({ render: () => (shown.value ? h(ModelsTab) : null) }, { pinia: stores() });
-  await press('Sign in with Claude');
-  shown.value = false;
-  await settle();
-  answer({ authorize_url: 'https://claude.example/authorize' });
-  await settle();
-  expect(opened).not.toHaveBeenCalled();
+it('ends a sign-in that the person does not go on with', async () => {
+  let is: Record<string, unknown> = { state: 'waiting', command: 'codex login' };
+  const { server } = await open({
+    'GET /api/auth/openai/status': () => is,
+    'POST /api/auth/openai/cancel': () => { is = { state: 'none', by: 'none', command: 'codex login' }; },
+  });
+  await press('Cancel the sign-in');
+  expect(server.sent('POST /api/auth/openai/cancel')).toHaveLength(1);
+  expect(text(card('OpenAI'))).toContain('Not signed in');
 });
 
 it('says why a sign-in did not work', async () => {
-  await open({ 'POST /api/auth/codex/start': new Refusal(500, 'The port is in use.') });
-  await press('Sign in with OpenAI');
-  expect(alerts()).toEqual(['You are not signed in. The port is in use.']);
+  await open({
+    'GET /api/auth/claude/status': { state: 'failed', why: 'Nobody has signed in within 10 minutes.', by: 'none', command: 'claude auth login' },
+    'POST /api/auth/openai/start': new Refusal(409, 'The program that signs in is not on this computer.'),
+  });
+  expect(alerts()).toEqual(['Nobody has signed in within 10 minutes. Try again.']);
+  await press('Sign in again', card('OpenAI'));
+  expect(alerts()).toContain('The sign-in did not start. The program that signs in is not on this computer.');
 });
 
 it('offers no sign-in while another address is used', async () => {
-  await open({}, { base_url: 'https://models.example.com' });
-  expect(() => control('Sign in with Claude')).toThrow();
+  await open({ 'GET /api/auth/claude/status': { state: 'none', by: 'none', command: 'claude auth login' } }, { base_url: 'https://models.example.com' });
+  expect(text(card('Claude'))).toContain('No key for this address yet');
+  expect(() => control(/^Sign in/, card('Claude'))).toThrow();
+});
+
+it('takes a saved key away after a question, and asks again with what the agents get in', async () => {
+  let is: Record<string, unknown> = { state: 'none', by: 'key', signed_in: true, command: 'claude auth login' };
+  const { saved } = await open({ 'GET /api/auth/claude/status': () => is });
+  expect(() => control('Remove the Sign-in token')).toThrow(); // none is saved
+  await press('Remove the Anthropic API key');
+  const dialog = useDialogStore();
+  dialog.dismiss();
+  await settle();
+  expect(saved()).toEqual([]);
+  await press('Remove the Anthropic API key');
+  is = SIGNED_IN;
+  dialog.accept();
+  await settle();
+  expect(saved()).toEqual([{ remove: ['api_key'] }]);
+  expect(text(card('Claude'))).toContain('Signed in');
 });

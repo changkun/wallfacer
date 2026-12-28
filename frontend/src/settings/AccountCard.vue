@@ -4,11 +4,13 @@
 import { computed, ref } from 'vue';
 import { api } from '../api/client';
 import type { EnvConfig, EnvUpdatePayload, AccountTestResponse } from '../api/types';
+import AccountAccess from './AccountAccess.vue';
 import AccountLogo from '../models/AccountLogo.vue';
 import { useConfigStore } from '../stores/config';
-import { useAction } from '../ui/action';
+import { Dropped, useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import CopyButton from '../ui/CopyButton.vue';
+import { useDialogStore } from '../ui/dialog';
 import SettingsCard from '../ui/SettingsCard.vue';
 import { changeOf, problemOf, type AccountField, type AccountSettings, type Drafts } from './accountFields';
 import { useAccountSignIn } from './accountSignIn';
@@ -17,6 +19,7 @@ const props = defineProps<{ of: AccountSettings; env: EnvConfig; save: (patch: E
 const drafts = defineModel<Drafts>({ required: true });
 
 const config = useConfigStore();
+const dialog = useDialogStore();
 const account = computed(() => config.server?.models?.find((a) => a.account === props.of.id));
 const name = computed(() => account.value?.label ?? '');
 const install = computed(() => account.value?.install);
@@ -47,6 +50,7 @@ const saving = useAction(async () => {
   const sent = drafts.value;
   await props.save(changes.value);
   forget(sent);
+  await signingIn?.access.reload();
 }, { failed: 'The changes were not saved.', inline: true });
 function discard() {
   forget();
@@ -63,49 +67,63 @@ const testing = useAction(async () => {
   await config.load();
 }, { failed: 'The test did not run.', inline: true });
 
-const address = computed(() => (props.of.signIn ? changes.value[props.of.signIn.address] ?? props.env[props.of.signIn.address] : ''));
-const signIn = useAccountSignIn(props.of.signIn?.provider ?? '', async () => {
+const signingIn = props.of.signIn && useAccountSignIn(props.of.id, async () => {
   result.value = null;
   await Promise.all([props.reload(), config.load()]);
 });
+const by = computed(() => signingIn?.access.data.value?.by);
+const elsewhere = computed(() => !!props.of.signIn && !!props.env[props.of.signIn.address]);
+// Whether anybody is signed in to an account is known to its program alone, which was asked.
+const ready = computed(() => account.value?.ready !== false && by.value !== 'none');
+/** What is missing, unless the line about the sign-in says it. */
+const missing = computed(() => (install.value || !signingIn ? account.value?.missing : ''));
+
+type Secret = NonNullable<EnvUpdatePayload['remove']>[number];
+const removing = useAction(async (f: AccountField) => {
+  const sure = await dialog.confirm({
+    title: `Remove the ${f.label}?`, message: 'It is deleted from this computer. Agents then use what is left to get in.', confirmLabel: 'Remove', danger: true,
+  });
+  if (!sure) throw new Dropped();
+  await props.save({ remove: [f.id as Secret] });
+  result.value = null;
+  await signingIn?.access.reload();
+}, { failed: 'It was not removed.', inline: true });
 </script>
 
 <template>
   <SettingsCard :title="name">
     <template #icon><AccountLogo :account="of.id" /></template>
-    <template v-if="account?.ready === false" #state><span class="state state-warn">Not ready</span></template>
+    <template v-if="!ready" #state><span class="state state-warn">Not ready</span></template>
 
-    <div class="row">
+    <AccountAccess v-if="signingIn && !install" :of="of.signIn!" :signing-in="signingIn" :elsewhere="elsewhere" />
+    <div v-if="missing || install || of.about || account?.reads" class="row">
       <span class="row-main">
-        <span v-if="account?.missing" class="account-why">{{ account.missing }}</span>
+        <span v-if="missing" class="account-why">{{ missing }}</span>
         <span v-if="install?.command" class="account-install"><code>{{ install.command }}</code><CopyButton :text="install.command" label="Copy the command" /></span>
         <a v-if="install?.page" class="link account-page" :href="install.page" target="_blank" rel="noopener">How {{ install.name }} is installed</a>
-        <span class="row-help">{{ of.about }}</span>
+        <span v-if="of.about" class="row-help">{{ of.about }}</span>
         <span v-if="account?.reads" class="row-help">Its agents can read files on this computer even while they only write up a note. They change none.</span>
-        <span v-if="signIn.state.value === 'waiting'" class="row-help" role="status">
-          Sign in on the page that was opened.
-          <a class="link" :href="signIn.address.value" target="_blank" rel="noopener">Open it again</a>
-        </span>
-        <span v-if="signIn.error.value" class="row-help account-wrong" role="alert">{{ signIn.error.value }}</span>
-      </span>
-      <span v-if="of.signIn && !address" class="row-end">
-        <button v-if="signIn.state.value === 'waiting'" type="button" class="btn quiet" @click="signIn.cancel()">Cancel the sign-in</button>
-        <button v-else type="button" class="btn quiet" :disabled="signIn.state.value === 'starting'" @click="signIn.start()">{{ of.signIn.label }}</button>
       </span>
     </div>
 
-    <label v-for="f in of.fields" :key="f.id" class="row row-stacks account-field">
-      <span class="row-main">
+    <div v-for="f in of.fields" :key="f.id" class="row row-stacks">
+      <label class="row-main" :for="`account-${f.id}`">
         <span class="row-title">{{ f.label }}</span>
         <span v-if="problem(f)" class="row-help account-wrong" role="alert">{{ problem(f) }}</span>
         <span v-else class="row-help">{{ f.help }}</span>
+      </label>
+      <span class="row-end account-value">
+        <input
+          :id="`account-${f.id}`" class="field" :type="f.kind === 'secret' ? 'password' : 'text'" :value="valueOf(f)" :placeholder="hintIn(f)"
+          :aria-invalid="!!problem(f)"
+          autocomplete="off" spellcheck="false" @input="type(f.id, ($event.target as HTMLInputElement).value)"
+        >
+        <button
+          v-if="f.kind === 'secret' && env[f.id]" type="button" class="btn quiet danger" :aria-label="`Remove the ${f.label}`" :disabled="removing.busy()"
+          @click="removing.run(f)"
+        >Remove</button>
       </span>
-      <input
-        class="row-end field" :type="f.kind === 'secret' ? 'password' : 'text'" :value="valueOf(f)" :placeholder="hintIn(f)"
-        :aria-invalid="!!problem(f)"
-        autocomplete="off" spellcheck="false" @input="type(f.id, ($event.target as HTMLInputElement).value)"
-      >
-    </label>
+    </div>
 
     <template #foot>
       <button type="button" class="btn quiet" :aria-label="`Test ${name}`" :disabled="testing.busy() || wrong" @click="testing.run()">Test</button>
@@ -115,8 +133,8 @@ const signIn = useAccountSignIn(props.of.signIn?.provider ?? '', async () => {
         <span v-else-if="result" class="account-wrong" role="alert">The test failed. {{ result.answer }}</span>
         <span v-if="testing.error.value" class="account-wrong" role="alert">{{ testing.error.value }}</span>
         <span v-if="saving.error.value" class="account-wrong" role="alert">{{ saving.error.value }}</span>
+        <span v-if="removing.error.value" class="account-wrong" role="alert">{{ removing.error.value }}</span>
       </div>
-      <button v-if="result?.sign_in_again && of.signIn && signIn.state.value === 'none'" type="button" class="btn quiet" @click="signIn.start()">Sign in again</button>
       <template v-if="changed">
         <button type="button" class="btn quiet" :aria-label="`Discard the changes to ${name}`" :disabled="saving.busy()" @click="discard">Discard</button>
         <button type="button" class="btn sm" :aria-label="`Save ${name}`" :disabled="saving.busy() || wrong" @click="saving.run()">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
@@ -126,8 +144,20 @@ const signIn = useAccountSignIn(props.of.signIn?.provider ?? '', async () => {
 </template>
 
 <style scoped>
-.account-field > .field[aria-invalid='true'] {
+.account-value {
+  width: 340px;
+}
+.account-value > .field {
+  flex: 1;
+  min-width: 0;
+}
+.account-value > .field[aria-invalid='true'] {
   border-color: var(--err);
+}
+@media (max-width: 720px) {
+  .account-value {
+    width: 100%;
+  }
 }
 .account-why {
   font-size: var(--fs-base);

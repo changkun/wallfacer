@@ -1,195 +1,149 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
+//go:build !windows
+
 package handler
 
 import (
 	"encoding/json/v2"
-	"io"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/oauth"
+	"latere.ai/x/wallfacer/internal/envconfig"
+	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/programlogin"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store/storetest"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
-func newAuthTestServer(t *testing.T) *httptest.Server {
+// signsIn is a handler for a computer whose claude is a script, and the settings of it. The
+// script gets a folder of its own as $DIR.
+func signsIn(t *testing.T, settings, script string) (h *Handler, envFile, dir string) {
 	t.Helper()
-
-	storeDir := t.TempDir()
-	s, err := storetest.NewFileStore(t, storeDir)
+	dir = t.TempDir()
+	bin, envFile := filepath.Join(dir, "claude"), filepath.Join(dir, ".env")
+	for path, text := range map[string]string{bin: "#!/bin/sh\nDIR='" + dir + "'\n" + script, envFile: settings} {
+		if err := os.WriteFile(path, []byte(text), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, err := storetest.NewFileStore(t, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(s.WaitCompaction)
-
 	ws := t.TempDir()
-	envPath := filepath.Join(t.TempDir(), ".env")
-	if err := os.WriteFile(envPath, []byte(""), 0644); err != nil {
-		t.Fatal(err)
-	}
-
 	r := runner.NewRunner(s, runner.RunnerConfig{
-		WorktreesDir: t.TempDir(),
-		EnvFile:      envPath,
-		Workspaces:   []string{ws},
+		WorktreesDir: t.TempDir(), EnvFile: envFile, Workspaces: []string{ws}, Binaries: harness.Binaries{harness.Claude: bin},
 	})
 	t.Cleanup(r.Shutdown)
-
-	h := newHandler(t, s, r, t.TempDir(), []string{ws}, nil)
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("POST /api/auth/{provider}/start", h.StartOAuth)
-	mux.HandleFunc("GET /api/auth/{provider}/status", h.OAuthStatus)
-	mux.HandleFunc("POST /api/auth/{provider}/cancel", h.CancelOAuth)
-
-	srv := httptest.NewServer(mux)
-	t.Cleanup(srv.Close)
-	// The callback ports of the real providers are fixed, and another program or
-	// test may hold them.
-	providers := oauth.Providers()
-	for i := range providers {
-		providers[i].FixedPort = 0
-	}
-	h.oauthManager = oauth.NewManager(providers...)
-	t.Cleanup(func() {
-		for _, p := range providers {
-			h.oauthManager.Cancel(p.Name)
-		}
-	})
-	return srv
+	h = newHandler(t, s, r, t.TempDir(), []string{ws}, nil).Handler
+	t.Cleanup(h.signIns.Close)
+	return h, envFile, dir
 }
 
-func TestStartOAuth_UnknownProvider(t *testing.T) {
-	t.Parallel()
-	srv := newAuthTestServer(t)
-
-	resp, err := http.Post(srv.URL+"/api/auth/llama/start", "", nil)
-	if err != nil {
-		t.Fatalf("POST: %v", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusNotFound {
-		t.Errorf("status = %d; want 404", resp.StatusCode)
-	}
+func askSignIn(serve http.HandlerFunc, account string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(http.MethodPost, "/api/auth/"+account, nil)
+	r.SetPathValue("account", account)
+	w := httptest.NewRecorder()
+	serve(w, r)
+	return w
 }
 
-func TestStartOAuth_ReturnsAuthorizeURL(t *testing.T) {
-	t.Parallel()
-	srv := newAuthTestServer(t)
-
-	resp, err := http.Post(srv.URL+"/api/auth/claude/start", "", nil)
-	if err != nil {
-		t.Fatalf("POST: %v", err)
+func statusOf(t *testing.T, h *Handler, account string) (is accountSignIn) {
+	t.Helper()
+	w := askSignIn(h.SignInStatus, account)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d %s", w.Code, w.Body)
 	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		t.Fatalf("status = %d; want 200 (body: %s)", resp.StatusCode, body)
-	}
-
-	var result struct {
-		AuthorizeURL string `json:"authorize_url"`
-	}
-	if err := json.UnmarshalRead(resp.Body, &result, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if result.AuthorizeURL == "" {
-		t.Error("authorize_url is empty")
-	}
-	if !strings.Contains(result.AuthorizeURL, "claude.ai") {
-		t.Errorf("authorize_url = %q; want to contain 'claude.ai'", result.AuthorizeURL)
-	}
-}
-
-func TestCancelOAuth_NoActiveFlow(t *testing.T) {
-	t.Parallel()
-	srv := newAuthTestServer(t)
-
-	resp, err := http.Post(srv.URL+"/api/auth/claude/cancel", "", nil)
-	if err != nil {
-		t.Fatalf("POST: %v", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusNoContent {
-		t.Errorf("status = %d; want 204", resp.StatusCode)
-	}
-}
-
-func TestStartOAuth_Integration(t *testing.T) {
-	t.Parallel()
-	srv := newAuthTestServer(t)
-
-	// Start flow.
-	resp, err := http.Post(srv.URL+"/api/auth/codex/start", "", nil)
-	if err != nil {
-		t.Fatalf("start: %v", err)
-	}
-	_ = resp.Body.Close()
-	if resp.StatusCode != 200 {
-		t.Fatalf("start status = %d", resp.StatusCode)
-	}
-
-	// Check status — should be pending.
-	resp, err = http.Get(srv.URL + "/api/auth/codex/status")
-	if err != nil {
-		t.Fatalf("status: %v", err)
-	}
-	var status struct {
-		State string `json:"state"`
-	}
-	_ = json.UnmarshalRead(resp.Body, &status, jsonopt.Read)
-	_ = resp.Body.Close()
-	if status.State != "pending" {
-		t.Errorf("state = %q; want 'pending'", status.State)
-	}
-
-	// Cancel.
-	resp, err = http.Post(srv.URL+"/api/auth/codex/cancel", "", nil)
-	if err != nil {
-		t.Fatalf("cancel: %v", err)
-	}
-	_ = resp.Body.Close()
-	if resp.StatusCode != 204 {
-		t.Errorf("cancel status = %d; want 204", resp.StatusCode)
-	}
-
-	// Status after cancel — should be error (no active flow).
-	resp, err = http.Get(srv.URL + "/api/auth/codex/status")
-	if err != nil {
-		t.Fatalf("status after cancel: %v", err)
-	}
-	_ = json.UnmarshalRead(resp.Body, &status, jsonopt.Read)
-	_ = resp.Body.Close()
-	if status.State != "error" {
-		t.Errorf("state after cancel = %q; want 'error'", status.State)
-	}
-}
-
-func TestStartOAuth_PortInUse(t *testing.T) {
-	t.Parallel()
-	taken, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
+	if err := json.UnmarshalRead(w.Body, &is, jsonopt.Read); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = taken.Close() })
-	claude := oauth.ClaudeProvider
-	claude.FixedPort = taken.Addr().(*net.TCPAddr).Port
-	h := &Handler{oauthManager: oauth.NewManager(claude)}
-	r := httptest.NewRequest(http.MethodPost, "/api/auth/claude/start", nil)
-	r.SetPathValue("provider", "claude")
-	w := httptest.NewRecorder()
-	h.StartOAuth(w, r)
-	wantResponse(t, w, http.StatusConflict, "sign_in_port_in_use")
+	return is
+}
+
+// claude answers as the program does, whose sign-in is a file. It waits until the test lets
+// the person sign in, or refuses.
+const claude = `case "$*" in
+"auth status") [ -e "$DIR/in" ] && echo '{"loggedIn":true,"authMethod":"claude.ai"}' || echo '{"loggedIn":false}' ;;
+"auth login") until [ -e "$DIR/agreed" ]; do [ -e "$DIR/refused" ] && exit 1; sleep 0.01; done; touch "$DIR/in" ;;
+esac
+`
+
+func TestTheSignInOfAnAccount(t *testing.T) {
+	t.Setenv("ANTHROPIC_API_KEY", "of the shell")
+	h, envFile, dir := signsIn(t, "CLAUDE_CODE_OAUTH_TOKEN=ended\n", claude)
+	const command = "claude auth login"
+	if is, want := statusOf(t, h, "claude"), (accountSignIn{State: programlogin.None, By: harness.AccessToken, Command: command}); is != want {
+		t.Errorf("with a token in the settings = %+v, want %+v", is, want)
+	}
+	if w := askSignIn(h.StartSignIn, "claude"); w.Code != http.StatusNoContent {
+		t.Fatalf("start = %d %s", w.Code, w.Body)
+	}
+	if is, want := statusOf(t, h, "claude"), (accountSignIn{State: programlogin.Waiting, Command: command}); is != want {
+		t.Errorf("while the person signs in = %+v, want %+v", is, want)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "agreed"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	testwait.Until(t, func() bool { return statusOf(t, h, "claude").State == programlogin.None }, "the end of the sign-in")
+	// The program would take the token of before in the place of its sign-in.
+	if is, want := statusOf(t, h, "claude"), (accountSignIn{State: programlogin.None, By: harness.AccessSignIn, SignedIn: true, Command: command}); is != want {
+		t.Errorf("after the sign-in = %+v, want %+v", is, want)
+	}
+	if settings, err := envconfig.Parse(envFile); err != nil || settings.OAuthToken != "" {
+		t.Errorf("the token of before is %q, %v", settings.OAuthToken, err)
+	}
+	key := "mine"
+	if err := envconfig.Update(envFile, envconfig.Updates{APIKey: &key}); err != nil {
+		t.Fatal(err)
+	}
+	if is := statusOf(t, h, "claude"); is.By != harness.AccessKey || !is.SignedIn {
+		t.Errorf("with a key in the settings = %+v", is)
+	}
+}
+
+func TestASignInThatEndsWithoutOne(t *testing.T) {
+	h, _, dir := signsIn(t, "", claude)
+	begin := func() {
+		if w := askSignIn(h.StartSignIn, "claude"); w.Code != http.StatusNoContent {
+			t.Fatalf("start = %d %s", w.Code, w.Body)
+		}
+	}
+	begin()
+	if w := askSignIn(h.CancelSignIn, "claude"); w.Code != http.StatusNoContent {
+		t.Fatalf("cancel = %d %s", w.Code, w.Body)
+	}
+	if is := statusOf(t, h, "claude"); is.State != programlogin.None || is.By != harness.AccessNone || is.SignedIn {
+		t.Errorf("after it was cancelled = %+v", is)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "refused"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	begin()
+	testwait.Until(t, func() bool { return statusOf(t, h, "claude").State != programlogin.Waiting }, "the end of the sign-in")
+	if is := statusOf(t, h, "claude"); is.State != programlogin.Failed || is.Why != "The sign-in was not completed." {
+		t.Errorf("after it was refused = %+v", is)
+	}
+}
+
+func TestASignInThatCannotBegin(t *testing.T) {
+	h, _, dir := signsIn(t, "", claude)
+	for _, serve := range []http.HandlerFunc{h.StartSignIn, h.SignInStatus, h.CancelSignIn} {
+		wantResponse(t, askSignIn(serve, "cursor"), http.StatusNotFound, "sign_in_unknown")
+	}
+	wantResponse(t, askSignIn(h.StartSignIn, "openai"), http.StatusConflict, "sign_in_not_installed")
+	if is := statusOf(t, h, "openai"); is.By != harness.AccessNone || is.Command != "codex login" {
+		t.Errorf("without the program = %+v", is)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "claude"), []byte("no program"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	wantResponse(t, askSignIn(h.StartSignIn, "claude"), http.StatusInternalServerError, "sign_in_not_started")
 }

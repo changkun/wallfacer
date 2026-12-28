@@ -37,7 +37,7 @@ async function open(at = '/settings', answers: Record<string, unknown> = {}) {
 export function field(label: string) {
   const row = [...document.querySelectorAll('label')].find((l) => l.textContent!.trim().startsWith(label));
   if (!row) throw new Error(`no field ${label}`);
-  return row.querySelector('input')!;
+  return row.control as HTMLInputElement;
 }
 
 it('shows an error and no values when the settings cannot be loaded', async () => {

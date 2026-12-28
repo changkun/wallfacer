@@ -12,6 +12,12 @@ if (args.includes('--help') || args.includes('--version')) {
   process.exit(0);
 }
 
+// Somebody is signed in to both programs.
+if (args.at(-1) === 'status') {
+  console.log(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai' }));
+  process.exit(0);
+}
+
 const codex = args[0] === 'exec';
 const prompt = (codex ? args.at(-1) : after('-p')) ?? '';
 const session = after('--resume') ?? `demo-${process.pid}`;

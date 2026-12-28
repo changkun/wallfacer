@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -60,7 +59,7 @@ func accountsOf(settings envconfig.Config, computer harness.Computer) []accountM
 			Account: p.Account, Label: p.Label, Ready: true, Harnesses: p.Harnesses(),
 			Model: computer.Models[p.Account], Models: p.Models,
 		}
-		if address := addressOf(p.Account, settings); address != "" && !isOfItsMaker(p.Account, address) {
+		if address := addressOf(p.Account, settings); isElsewhere(p.Account, address) {
 			a.Models = nil
 		}
 		if _, err := computer.For(account, harness.Need{Works: true}); err != nil {
@@ -83,10 +82,11 @@ func addressOf(a account.ID, settings envconfig.Config) string {
 	return map[account.ID]string{account.Claude: settings.BaseURL, account.OpenAI: settings.OpenAIBaseURL}[a]
 }
 
-func isOfItsMaker(a account.ID, address string) bool {
-	maker := map[account.ID]string{account.Claude: "anthropic.com", account.OpenAI: "openai.com"}[a]
-	parsed, err := url.Parse(address)
-	return err == nil && (parsed.Hostname() == maker || strings.HasSuffix(parsed.Hostname(), "."+maker))
+// isElsewhere reports whether an address for an account is not one of its provider.
+func isElsewhere(a account.ID, address string) bool {
+	id, _ := harness.SignsIn(a)
+	login, _ := harness.LoginOf(id)
+	return login.IsElsewhere(address)
 }
 
 // canRun returns nil when agents can run on what somebody chose for a task and for its
@@ -225,6 +225,7 @@ func isAuthError(answer string) bool {
 		"invalid token", "invalid_token", "invalid api key", "invalid_api_key",
 		"expired token", "expired_token",
 		"authentication", "permission denied",
+		"not logged in", "sign in again", // Claude Code and Codex without a sign-in that holds
 	} {
 		if strings.Contains(answer, pattern) {
 			return true
@@ -237,5 +238,6 @@ func isAuthError(answer string) bool {
 // person's own has no such sign-in.
 func signsInHere(a account.ID, envFile string) bool {
 	settings, err := envconfig.Parse(envFile)
-	return err == nil && (a == account.Claude || a == account.OpenAI) && addressOf(a, settings) == ""
+	_, can := harness.SignsIn(a)
+	return err == nil && can && addressOf(a, settings) == ""
 }

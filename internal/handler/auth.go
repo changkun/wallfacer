@@ -5,70 +5,113 @@ package handler
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
+	"os"
+	"strings"
 
 	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/envconfig"
-	"latere.ai/x/wallfacer/internal/oauth"
+	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/programlogin"
 )
 
 var (
-	failSignInProviderUnknown = newFailure(http.StatusNotFound, "provider_unknown",
-		"Wallfacer cannot sign in to this provider.")
-	failSignInPort = newFailure(http.StatusConflict, "sign_in_port_in_use",
-		"The sign-in needs a port that another program on this computer uses. End that program, for example an agent that is signing in, and try again.")
+	failNoSignIn = newFailure(http.StatusNotFound, "sign_in_unknown",
+		"Wallfacer cannot sign in to this account.")
+	failNoProgram = newFailure(http.StatusConflict, "sign_in_not_installed",
+		"The program that signs in is not on this computer. Install it, then try again.")
+	failSignInNotStarted = newFailure(http.StatusInternalServerError, "sign_in_not_started",
+		"The sign-in could not be started. The server log has the reason.")
 )
 
-// oauthStarted names the page of the provider to sign in on.
+// accountSignIn is with what the agents of an account get in to it, and how far a sign-in is
+// that was begun here.
 //
-//ts:export SignInPage
-type oauthStarted struct {
-	AuthorizeURL string `json:"authorize_url"`
+//ts:export AccountSignIn
+type accountSignIn struct {
+	State programlogin.State `json:"state"`
+	Why   string             `json:"why,omitempty"` // a sentence, for one that failed
+	// By and SignedIn are absent while the person signs in.
+	By       harness.AccessBy `json:"by,omitempty"`
+	SignedIn bool             `json:"signed_in,omitzero"` // also when something else counts before that
+	Command  string           `json:"command"`            // does the same in a terminal
 }
 
-// StartOAuth begins an OAuth authorization flow for the given provider.
-func (h *Handler) StartOAuth(w http.ResponseWriter, r *http.Request) {
-	authorizeURL, err := h.oauthManager.Start(r.Context(), r.PathValue("provider"))
-	switch {
-	case errors.Is(err, oauth.ErrUnknownProvider):
-		fail(w, r, failSignInProviderUnknown, err)
-	case errors.Is(err, oauth.ErrNoPort):
-		fail(w, r, failSignInPort, err)
-	case err != nil:
-		fail(w, r, failInternal, err)
-	default:
-		httpjson.Write(w, http.StatusOK, oauthStarted{AuthorizeURL: authorizeURL})
+// signInOf reads which program a request is about. It answers the request when it returns
+// false.
+func signInOf(w http.ResponseWriter, r *http.Request) (harness.ID, harness.Login, bool) {
+	id, ok := harness.SignsIn(account.ID(r.PathValue("account")))
+	if !ok {
+		fail(w, r, failNoSignIn, nil)
+		return "", harness.Login{}, false
 	}
+	login, _ := harness.LoginOf(id)
+	return id, login, true
 }
 
-// OAuthStatus returns the current status of the OAuth flow for a provider.
-func (h *Handler) OAuthStatus(w http.ResponseWriter, r *http.Request) {
-	name := r.PathValue("provider")
-	status := h.oauthManager.Status(name)
-	httpjson.Write(w, http.StatusOK, status)
-}
-
-// CancelOAuth aborts an in-progress OAuth flow for a provider.
-func (h *Handler) CancelOAuth(w http.ResponseWriter, r *http.Request) {
-	name := r.PathValue("provider")
-	h.oauthManager.Cancel(name)
+// StartSignIn has the program of an account sign the person in, in the browser of this
+// computer.
+func (h *Handler) StartSignIn(w http.ResponseWriter, r *http.Request) {
+	id, login, ok := signInOf(w, r)
+	if !ok {
+		return
+	}
+	bin, err := h.runner.Computer().Binaries.Find(id)
+	if err != nil {
+		fail(w, r, failNoProgram, err)
+		return
+	}
+	// The sign-in takes the place of the token of an earlier one, which the program would take
+	// before it.
+	done := func() error {
+		if login.Token == "" {
+			return nil
+		}
+		return envconfig.Set(h.envFile, map[string]string{login.Token: ""})
+	}
+	if err := h.signIns.Start(id, bin, login, done); err != nil {
+		fail(w, r, failSignInNotStarted, err)
+		return
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// newOAuthTokenWriter returns a TokenWriter that persists tokens to the env file.
-func newOAuthTokenWriter(envFile string) oauth.TokenWriter {
-	return func(envKey, token string) error {
-		var u envconfig.Updates
-		switch envKey {
-		case "CLAUDE_CODE_OAUTH_TOKEN":
-			u.OAuthToken = &token
-		case "OPENAI_API_KEY":
-			u.OpenAIAPIKey = &token
-		default:
-			return fmt.Errorf("no setting holds the token %s", envKey)
+// SignInStatus answers with what the agents of an account get in to it.
+func (h *Handler) SignInStatus(w http.ResponseWriter, r *http.Request) {
+	id, login, ok := signInOf(w, r)
+	if !ok {
+		return
+	}
+	state, failed := h.signIns.At(id)
+	program, _ := harness.Lookup(id)
+	is := accountSignIn{State: state, Command: program.Program().Command + " " + strings.Join(login.Start, " ")}
+	switch {
+	case errors.Is(failed, programlogin.ErrTooLate):
+		is.Why = "Nobody has signed in within 10 minutes."
+	case failed != nil:
+		is.Why = "The sign-in was not completed."
+	}
+	if state != programlogin.Waiting {
+		settings, err := envconfig.ReadRaw(h.envFile)
+		if err != nil {
+			fail(w, r, failSettingsNotRead, err)
+			return
 		}
-		return envconfig.Update(envFile, u)
+		var own harness.Own
+		if bin, err := h.runner.Computer().Binaries.Find(id); err == nil { // without it nobody is signed in
+			own = programlogin.Own(r.Context(), bin, login)
+		}
+		is.By, is.SignedIn = login.By(os.Environ(), settings, own), own == harness.OwnSignIn
+	}
+	httpjson.Write(w, http.StatusOK, is)
+}
+
+// CancelSignIn ends a sign-in that is under way.
+func (h *Handler) CancelSignIn(w http.ResponseWriter, r *http.Request) {
+	if id, _, ok := signInOf(w, r); ok {
+		h.signIns.Cancel(id)
+		w.WriteHeader(http.StatusNoContent)
 	}
 }

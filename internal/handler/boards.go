@@ -230,6 +230,7 @@ func (s *boardSlot) close() {
 // Close closes all boards. No board opens afterwards. It can be called more than
 // once.
 func (h *Handler) Close() {
+	h.signIns.Close()
 	h.boards.mu.Lock()
 	h.boards.closed = true
 	open := h.boards.slots

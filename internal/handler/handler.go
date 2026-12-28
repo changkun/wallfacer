@@ -18,7 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/linear"
 	"latere.ai/x/wallfacer/internal/notice"
-	"latere.ai/x/wallfacer/internal/oauth"
+	"latere.ai/x/wallfacer/internal/programlogin"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping"
@@ -48,7 +48,7 @@ type Handler struct {
 	// once in NewHandler and never mutated; ReviewEnabled() is the runtime gate.
 	verifier wadversarial.Verifier
 
-	oauthManager *oauth.Manager
+	signIns *programlogin.Desk
 
 	// artifactTickets are the addresses under which artifacts can be read.
 	artifactTickets artifactTickets
@@ -117,12 +117,10 @@ func NewHandler(workspaces *workspace.Manager, r runner.Interface, configDir str
 		fileIndex:          newFileIndex(),
 		shipped:            shipping.NewStates(nil),
 		hearing:            make(chan struct{}, 1),
+		signIns:            programlogin.NewDesk(),
 		startTime:          time.Now(),
 		reg:                reg,
 	}
-	oauthMgr := oauth.NewManager(oauth.Providers()...)
-	oauthMgr.TokenWriter = newOAuthTokenWriter(h.envFile)
-	h.oauthManager = oauthMgr
 	h.wishes = newLazy(func() wishes { return readWishes(h.envFile) })
 	h.cachedMaxParallel = newLazy(func() int {
 		cfg, err := envconfig.Parse(h.envFile)
