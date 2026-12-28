@@ -39,9 +39,10 @@ const tasks = computed(() => (Object.keys(TASK_STATUS) as TaskStatus[])
       <span class="row-title">Source</span>
       <a class="row-end link" href="https://github.com/changkun/wallfacer" target="_blank" rel="noopener noreferrer">github.com/changkun/wallfacer <AppIcon name="external" /></a>
     </div>
+    <div class="row"><span class="row-title">License</span><span class="row-end">MIT</span></div>
     <div class="row">
-      <span class="row-title">License</span>
-      <span class="row-end about-license">MIT, © 2026 <a href="https://changkun.de" target="_blank" rel="noopener noreferrer" class="link">Changkun Ou</a></span>
+      <span class="row-title">Copyright</span>
+      <span class="row-end about-owner">© 2026 <a href="https://changkun.de" target="_blank" rel="noopener noreferrer" class="link">Changkun Ou</a></span>
     </div>
   </SettingsCard>
   <SettingsCard title="Now">
@@ -66,7 +67,7 @@ const tasks = computed(() => (Object.keys(TASK_STATUS) as TaskStatus[])
 .row-end {
   font-size: var(--fs-base);
 }
-.about-license {
+.about-owner {
   gap: 4px;
 }
 .about-tasks {

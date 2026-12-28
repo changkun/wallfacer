@@ -178,6 +178,13 @@ it('says what runs and where, and that no agent is started while starting them f
   expect(text).toContain('Starting one failed 5 times in a row.');
 });
 
+it('names the license and the owner in a row each', async () => {
+  await open('/settings?tab=about', { 'GET /api/debug/runtime': new Refusal(500, 'No answer.') });
+  const rows = [...document.querySelectorAll('.row')].map((row) => [...row.children].map((c) => c.textContent!.trim()));
+  expect(rows).toContainEqual(['License', 'MIT']);
+  expect(rows).toContainEqual(['Copyright', '© 2026 Changkun Ou']);
+});
+
 it('plays the logo each time it is pressed', async () => {
   await open('/settings?tab=about', { 'GET /api/debug/runtime': new Refusal(500, 'No answer.') });
   const logo = control('Play the animation of the logo');
