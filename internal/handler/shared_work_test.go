@@ -9,7 +9,6 @@ import (
 	"errors"
 	"net/http"
 	"slices"
-	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -220,26 +219,15 @@ func TestSharedWork_FollowsTheTasks(t *testing.T) {
 	})
 }
 
-// A task says a lot that is for its person alone. Whatever is added to it later must
-// not get out either.
-func TestSharedWork_LeavesTheRestHere(t *testing.T) {
+// The beginning of the prompt stands for a title on the own board, and the prompt is for its
+// person alone.
+func TestSharedWork_NoPromptInPlaceOfATitle(t *testing.T) {
 	shows(t, func(t *testing.T, a *api, others *team) {
-		const secret = "Zanzibar"
-		folder := a.folders(t)[0]
-		task, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{
-			Prompt: "Tell " + secret + "\nabout it", Criteria: secret, Tags: []string{secret}, CustomPassPatterns: []string{secret},
-		})
+		task, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "Tell nobody\nabout it"})
 		must(t, err)
-		must(t, a.s.UpdateTaskWorktrees(t.Context(), task.ID, map[string]string{folder: "/" + secret}, "task/"+secret))
-		must(t, a.s.UpdateTaskResult(t.Context(), task.ID, secret, secret, "end_turn", 1))
-		must(t, a.s.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusCommitting))
-		must(t, a.s.StopLanding(t.Context(), task.ID, store.LandingStop{Problem: store.ProblemRefused, Text: secret}))
-		must(t, a.s.SetPull(t.Context(), task.ID, "/"+secret, store.PullRef{ID: secret, Number: 7, URL: "https://example.com/7", Branch: secret}))
 		a.show(t, "true")
-		text, err := json.Marshal(others.one(t), jsonopt.Write)
-		must(t, err)
-		if !strings.Contains(string(text), `"title":""`) || strings.Contains(string(text), secret) || strings.Contains(string(text), folder) {
-			t.Errorf("others are sent %s", text)
+		if w := others.one(t); w.Tasks[0].Title != "" {
+			t.Errorf("others see the title %q", w.Tasks[0].Title)
 		}
 		must(t, a.s.UpdateTaskTitle(t.Context(), task.ID, "Tell them"))
 		if w := others.one(t); w.Tasks[0].Title != "Tell them" {

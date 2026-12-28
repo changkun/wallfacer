@@ -62,6 +62,7 @@ type mate struct {
 	of     memberOf
 	proven atomic.Pointer[time.Time] // when the server has seen the keys last
 	asks   func()                    // is called before the server is asked something, if it is set
+	sends  line                      // to the server
 }
 
 func newOffice(t *testing.T) *office {
@@ -78,12 +79,12 @@ func (o *office) mate(t *testing.T, of servertest.Member) *mate {
 	t.Helper()
 	m := &mate{Member: of, t: t, folder: o.clone(t), news: make(chan struct{}, 1)}
 	m.api = newManagedAPI(t, m.folder)
-	c := of.Computer()
+	c, server := of.Computer(), m.sends.to(t, &o.URL)
 	at := func() (joining.Server, string, bool) {
 		if m.asks != nil {
 			m.asks()
 		}
-		return joining.Server(o.URL), c.Token, true
+		return joining.Server(server), c.Token, true
 	}
 	m.at = teamboards.New(at)
 	m.proven.Store(new(time.Time))
