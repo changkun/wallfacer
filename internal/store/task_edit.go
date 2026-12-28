@@ -19,9 +19,22 @@ import (
 // ErrEditTask refuses a change to what an agent has already been told.
 var ErrEditTask = errors.New("the task is not in the backlog")
 
+// TaskText is what a task asks for in words. A part that is nil is not told.
+type TaskText struct {
+	Prompt   *string `json:"prompt"`
+	Criteria *string `json:"criteria"`
+}
+
+// TextChangedError refuses a text that was written for another one than the task has by now.
+type TextChangedError struct{ Prompt, Criteria string } // as they are
+
+func (*TextChangedError) Error() string { return "the text of the task was changed meanwhile" }
+
 // TaskEdit is a change to what a task asks for and how it runs. A nil field
 // stays as it is.
 type TaskEdit struct {
+	// Was is the text that the change was written for. With another one in its place, there is no change.
+	Was                TaskText
 	Title              *string
 	Prompt             *string
 	Files              *[]attachment.Source // all that the task is to have
@@ -44,12 +57,16 @@ type Schedule struct{ At *time.Time }
 
 // EditTask makes all the changes of e or none. A task in the backlog can be
 // changed in every way, and one that waits or has failed only in its budget.
-// Anything else is an ErrEditTask.
+// Anything else is an ErrEditTask. See [TextChangedError] for a change that comes too late.
 func (s *Store) EditTask(ctx context.Context, id uuid.UUID, e TaskEdit) error {
 	return s.edit(ctx, id, e, func(t *Task) error {
 		stopped := t.Status == TaskStatusWaiting || t.Status == TaskStatusFailed
 		if t.Status != TaskStatusBacklog && (!stopped || !e.onlyBudget()) {
 			return ErrEditTask
+		}
+		other := func(was *string, is string) bool { return was != nil && *was != is }
+		if other(e.Was.Prompt, t.Prompt) || other(e.Was.Criteria, t.Criteria) {
+			return &TextChangedError{Prompt: t.Prompt, Criteria: t.Criteria}
 		}
 		return nil
 	})

@@ -73,6 +73,13 @@ func TestEditTask(t *testing.T) {
 	if got.ModelOverride != nil || len(got.CustomPassPatterns) != 0 || got.ScheduledAt != nil || got.Prompt != "new" {
 		t.Errorf("task = %+v, want no model, pattern or schedule and the rest as it was", got)
 	}
+	late := s.EditTask(ctx, id, store.TaskEdit{Was: store.TaskText{Prompt: new("old")}, Prompt: new("newer"), Model: new("opus")})
+	if other, ok := errors.AsType[*store.TextChangedError](late); !ok || *other != (store.TextChangedError{Prompt: "new"}) {
+		t.Errorf("a prompt written for another one: %v, want the one that is there", late)
+	}
+	if got = edit(store.TaskEdit{Was: store.TaskText{Prompt: new("new"), Criteria: new("")}, Criteria: new("it runs")}); got.Prompt != "new" || got.Criteria != "it runs" || got.ModelOverride != nil {
+		t.Errorf("task = %+v, want the new criteria only", got)
+	}
 	if err := s.EditTask(ctx, uuid.New(), store.TaskEdit{}); err == nil || errors.Is(err, store.ErrEditTask) {
 		t.Errorf("a task that does not exist: %v, want an error of its own", err)
 	}

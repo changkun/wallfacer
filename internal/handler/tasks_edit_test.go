@@ -58,6 +58,30 @@ func TestTaskEdit_ABudgetTakesThePlaceOfTheOneBefore(t *testing.T) {
 	}
 }
 
+// A text that was written for another one than the task has by now is refused as a whole, with
+// the one that is there. Whoever does not say what they had read writes over it.
+func TestTaskEdit_ATextWrittenForAnotherOne(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	id := a.seed(t, store.TaskStatusBacklog, "")
+	wantReply(t, a.patch(id, `{"prompt":"greet","criteria":"it greets"}`), http.StatusOK, "")
+	wantReply(t, a.patch(id, `{"prompt":"greet twice","was":{"prompt":"greet"}}`), http.StatusOK, `"prompt":"greet twice"`)
+
+	for _, late := range []string{
+		`{"prompt":"wave","tags":["ui"],"was":{"prompt":"greet"}}`,
+		`{"prompt":"wave","criteria":"it waves","was":{"prompt":"greet twice","criteria":""}}`,
+	} {
+		rec := a.patch(id, late)
+		wantReply(t, rec, http.StatusConflict, `"code":"task_text_changed"`)
+		wantReply(t, rec, http.StatusConflict, `"details":{"criteria":"it greets","prompt":"greet twice"}`)
+	}
+	if task := a.task(t, id); task.Prompt != "greet twice" || task.Criteria != "it greets" || len(task.Tags) != 0 {
+		t.Errorf("a refused change left %q, %q and the tags %v", task.Prompt, task.Criteria, task.Tags)
+	}
+	wantReply(t, a.patch(id, `{"criteria":"it waves","was":{"criteria":"it greets"}}`), http.StatusOK, `"criteria":"it waves"`)
+	wantReply(t, a.patch(id, `{"prompt":"wave"}`), http.StatusOK, `"prompt":"wave"`)
+}
+
 // What a person changes while they send a task back is the text of its retry.
 func TestTaskEdit_RetryTakesANewPrompt(t *testing.T) {
 	t.Parallel()

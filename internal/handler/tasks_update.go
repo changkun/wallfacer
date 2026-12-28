@@ -27,6 +27,8 @@ var (
 		"This task is not in the trash. It was restored already or removed for good.")
 	failTaskNotOver = newFailure(http.StatusConflict, "task_not_over",
 		"Only a task that is done or cancelled can be archived.")
+	failTaskTextChanged = newFailure(http.StatusConflict, "task_text_changed",
+		"The text of this task was changed while you wrote. Read the other one, then choose which of them stays.")
 	failTaskChatBusy = newFailure(http.StatusConflict, "task_chat_busy",
 		"A chat about this task is at work and may change it. Wait until it is done, or stop it.")
 	failTaskIsRoutine = newFailure(http.StatusUnprocessableEntity, "task_is_routine",
@@ -37,6 +39,9 @@ var (
 
 // taskRefusal is why the store did not change a task, and nil when it did.
 func taskRefusal(err error) *refusal {
+	if other, ok := errors.AsType[*store.TextChangedError](err); ok {
+		return &refusal{failure: failTaskTextChanged, details: map[string]any{"prompt": other.Prompt, "criteria": other.Criteria}}
+	}
 	switch {
 	case err == nil:
 		return nil
@@ -60,6 +65,7 @@ type taskChange struct {
 	Prompt         *string           `json:"prompt"`
 	Files          *[]uuid.UUID      `json:"files"` // all that the task is to have
 	Criteria       *string           `json:"criteria"`
+	Was            store.TaskText    `json:"was"` // the text that the new one was written for, which has to be there still
 	FreshStart     *bool             `json:"fresh_start"`
 	MountWorktrees *bool             `json:"mount_worktrees"`
 	Flow           *string           `json:"flow"`
@@ -193,7 +199,7 @@ func (b *Board) editTask(ctx context.Context, s *store.Store, task *store.Task, 
 // limits. It fails when the schedule cannot be read.
 func (c *taskChange) edit(task *store.Task) (store.TaskEdit, error) {
 	edit := c.taskSettings.edit()
-	edit.Criteria, edit.MountWorktrees, edit.FlowID = c.Criteria, c.MountWorktrees, c.Flow
+	edit.Was, edit.Criteria, edit.MountWorktrees, edit.FlowID = c.Was, c.Criteria, c.MountWorktrees, c.Flow
 	if !c.retries(task) { // a retry takes these two itself
 		edit.Prompt, edit.FreshStart = c.Prompt, c.FreshStart
 	}

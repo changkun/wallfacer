@@ -1082,7 +1082,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodPatch, Pattern: InWorkspace + "/tasks/{id}", Name: "UpdateTask",
-		Description: "Update task fields: status (incl. status=cancelled, which kills the worker and cleans worktrees), prompt, budget, sandbox, dependencies, fresh_start, archived (true/false), deleted=false (restore).",
+		Description: "Update task fields: status (incl. status=cancelled, which kills the worker and cleans worktrees), prompt, budget, sandbox, dependencies, fresh_start, archived (true/false), deleted=false (restore). was has the prompt and the criteria that a new text was written for: with another one in its place the answer is 409 task_text_changed, and details has the present text.",
 		Tags:        []string{"tasks"},
 	},
 	{
