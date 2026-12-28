@@ -473,6 +473,8 @@ export const SCENES = {
   'whiteboard-shapes': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: press('Shapes') },
   'whiteboard-empty': { at: '/whiteboard?drawing=week', settle: 1500, foreign: '.excalidraw' },
   'whiteboard-drawings': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: press('How the parts talk') },
+  'whiteboard-ask': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: press('Ask an agent') },
+  'whiteboard-asked': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: steps(press('Ask an agent'), (page) => page.getByRole('menuitem', { name: 'Write a spec' }).click(), (page) => page.locator('.chat-window').getByText('How the parts talk.png').waitFor()) },
   'file-page': { at: '/files?file=artifacts/month/index.html' },
   'file-page-of-parts': { at: '/files?file=artifacts/month/index.html', open: pageOfParts },
   'file-page-source': { at: '/files?file=artifacts/month/index.html&line=12' },

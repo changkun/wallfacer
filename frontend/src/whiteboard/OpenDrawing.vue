@@ -2,6 +2,7 @@
 // An open drawing: its bar, the canvas, and the shapes to put into it. A failed
 // save has its reason above the canvas.
 import { computed, onMounted, ref } from 'vue';
+import { useChatWindowStore } from '../chat/chatWindow';
 import { onReturn, useConnection } from '../lib/connection';
 import { instant } from '../lib/format';
 import { getStored, setStored } from '../lib/storage';
@@ -13,6 +14,7 @@ import { useShortcuts } from '../ui/shortcuts';
 import { useDrawing } from './drawing';
 import DrawingBar from './DrawingBar.vue';
 import { addressOf, deleteDrawing, type Drawing } from './drawings';
+import { begin, type Request } from './requests';
 import ShapesPanel from './ShapesPanel.vue';
 
 const props = defineProps<{ drawing: Drawing; drawings: Drawing[] }>();
@@ -34,6 +36,9 @@ function showShapes(on: boolean) {
   shapes.value = on;
   setStored(SHAPES, String(on));
 }
+
+const chat = useChatWindowStore();
+const asking = useAction(async (what: Request) => { chat.begin(await begin(what, props.drawing.name, canvas.value!)); }, { failed: 'The drawing was not given to the chat.' });
 
 function download() {
   const address = URL.createObjectURL(new Blob([canvas.value!.text()], { type: 'application/json' }));
@@ -59,9 +64,9 @@ async function remove() {
 <template>
   <div class="whiteboard">
     <DrawingBar
-      :drawing="drawing" :drawings="drawings" :state="phase === 'ready' ? state : ''" :saved-at="lastSaved" :empty="!counts.all"
-      :shapes="shapes" @open="(id) => emit('open', id)" @create="emit('create')" @file="(file) => emit('file', file)" @renamed="emit('renamed')"
-      @save="download" @delete="remove" @shapes="showShapes(!shapes)"
+      :drawing="drawing" :drawings="drawings" :state="phase === 'ready' ? state : ''" :saved-at="lastSaved" :empty="!counts.all" :selected="counts.selected"
+      :shapes="shapes" :asking="asking.busy()" @open="(id) => emit('open', id)" @create="emit('create')" @file="(file) => emit('file', file)" @renamed="emit('renamed')"
+      @save="download" @delete="remove" @shapes="showShapes(!shapes)" @ask="asking.run"
     />
     <div v-if="phase === 'ready' && problem" class="whiteboard__problem" role="alert">
       <AppIcon name="alert" />

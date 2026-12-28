@@ -9,6 +9,7 @@ import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
 import RenameField from '../ui/RenameField.vue';
 import type { SaveState } from './drawing';
 import { renameDrawing, type Drawing } from './drawings';
+import { REQUESTS, type Request } from './requests';
 
 const props = defineProps<{
   drawing: Drawing;
@@ -18,9 +19,11 @@ const props = defineProps<{
   /** When it was saved; 0 when nothing was drawn yet. */
   savedAt: number;
   empty: boolean;
+  selected: number;
   shapes: boolean;
+  asking: boolean;
 }>();
-const emit = defineEmits<{ open: [id: string]; create: []; file: [File]; renamed: []; save: []; delete: []; shapes: [] }>();
+const emit = defineEmits<{ open: [id: string]; create: []; file: [File]; renamed: []; save: []; delete: []; shapes: []; ask: [Request] }>();
 
 const now = useNow();
 const NEW = '';
@@ -55,6 +58,10 @@ function onFile() {
   if (from) emit('file', from);
   file.value!.value = ''; // so that the same file can be chosen again
 }
+
+const requests = computed<MenuItem<Request>[]>(() => REQUESTS.map(({ id, label, icon }, i) => ({
+  id, label, icon, disabled: props.empty, hint: i ? undefined : props.empty ? 'Draw something first' : props.selected ? 'About what is selected' : 'About the whole drawing',
+})));
 </script>
 
 <template>
@@ -69,6 +76,9 @@ function onFile() {
     <span class="bar__saved" :class="{ failed: state === 'failed' }" role="status" :title="savedAt ? dateTime(savedAt, now) : undefined">{{ saved }}</span>
     <span class="bar__space" />
     <button type="button" class="btn quiet" :aria-pressed="shapes" :disabled="!state" @click="emit('shapes')"><AppIcon name="add" /><span>Shapes</span></button>
+    <AppMenu :items="requests" label="Ask an agent" button-class="btn quiet" :disabled="!state || asking" @select="(what) => emit('ask', what)">
+      <AppIcon :name="asking ? 'spinner' : 'chat'" /><span>Ask an agent</span>
+    </AppMenu>
     <AppMenu :items="actions" :label="`More for “${drawing.name}”`" :disabled="!state" @select="act" />
     <input ref="file" type="file" accept=".excalidraw,application/json" hidden @change="onFile">
   </header>

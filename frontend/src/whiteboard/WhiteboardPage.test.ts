@@ -1,8 +1,9 @@
-// The drawings of a workspace, and the shapes to put into them.
+// The drawings of a workspace, the shapes to put into them, and what an agent gets.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick, ref } from 'vue';
 import { Board, Drag, shape, Transfer, type Drawn } from '../../tests/excalidraw';
 import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
+import { useChatWindowStore } from '../chat/chatWindow';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
 import Toaster from '../ui/Toaster.vue';
 import WhiteboardPage from './WhiteboardPage.vue';
@@ -51,6 +52,7 @@ beforeEach(() => {
       kept.unshift(made);
       return made;
     },
+    'POST /attachments': (file: File, url: URL) => ({ id: url.searchParams.get('name'), name: url.searchParams.get('name'), size: file.size, type: file.type }),
   };
   for (const id of ['a', 'b', 'first', 'gone', 'new-2']) addresses(id);
   server = serve(answers);
@@ -270,5 +272,56 @@ describe('the shapes', () => {
     expect(names()).toContain('Database');
     await press('Close the shapes');
     expect(panel()).toBeNull();
+  });
+});
+
+describe('an agent', () => {
+  const sent = async () => Promise.all((server.sent('POST /attachments') as File[]).map(async (f) => [f.name, await f.text()]));
+
+  it('gets the drawing as a picture and in words, with a message that the person sends', async () => {
+    await start();
+    await press('Ask an agent');
+    expect(items()[0]).toBe('Write a spec About the whole drawing');
+    await press(/^Write a spec/);
+    await quiet();
+    const chat = useChatWindowStore();
+    expect(chat.open).toBe(true);
+    expect(chat.begun).toMatchObject({ text: 'Write a spec for what is in the drawing “Sign-in”. ', files: [{ name: 'Sign-in.png' }, { name: 'Sign-in.md' }] });
+    const [picture, words] = await sent();
+    expect(picture).toEqual(['Sign-in.png', 'box,word']);
+    expect(words[1]).toContain('Browser');
+  });
+
+  it('gets only what is selected, with the words in it', async () => {
+    const board = await start();
+    board.draw('other', { type: 'text', text: 'Not this' });
+    board.select('box');
+    await nextTick();
+    await press('Ask an agent');
+    expect(items()[0]).toBe('Write a spec About what is selected');
+    await press(/^Propose tasks/);
+    await quiet();
+    const [picture, words] = await sent();
+    expect(picture[1]).toBe('box,word');
+    expect(words[1]).not.toContain('Not this');
+  });
+
+  it('is not asked about an empty drawing', async () => {
+    await start('/whiteboard?drawing=a');
+    await press('Ask an agent');
+    expect(items()[0]).toBe('Write a spec Draw something first');
+    await press(/^Write a spec/);
+    await quiet();
+    expect(server.sent('POST /attachments')).toHaveLength(0);
+  });
+
+  it('is not asked when the picture could not be kept, and the person is told', async () => {
+    answers['POST /attachments'] = () => new Refusal(500, 'The disk is full.');
+    await start();
+    await press('Ask an agent');
+    await press(/^Write a spec/);
+    await quiet();
+    expect(useChatWindowStore().begun).toBeNull();
+    expect(document.body.textContent).toContain('The disk is full.');
   });
 });

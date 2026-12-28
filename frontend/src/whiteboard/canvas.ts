@@ -34,9 +34,13 @@ export interface Canvas {
   counts: Readonly<Ref<{ all: number; selected: number }>>;
   /** What is selected, or everything. */
   meant: () => readonly ExcalidrawElement[];
+  /** That as a picture. */
+  picture: () => Promise<Blob>;
   close: () => void;
 }
 
+/** The longer side of a picture, in pixels. A model reads no more of it. */
+const PICTURE = 2400;
 /** The room that is left beside a shape. */
 const BETWEEN = 40;
 
@@ -155,10 +159,18 @@ export async function openCanvas(host: HTMLElement, saved: Scene | null, drafts:
     const some = all.filter((e) => selected[e.id] || (e.frameId && selected[e.frameId]) || ('containerId' in e && e.containerId && selected[e.containerId]));
     return some.length ? some : all;
   }
+  const picture = () => excalidraw.exportToBlob({
+    elements: meant() as Parameters<typeof excalidraw.exportToBlob>[0]['elements'], files: api.getFiles(), mimeType: 'image/png', exportPadding: 16,
+    appState: { exportBackground: true, viewBackgroundColor: api.getAppState().viewBackgroundColor },
+    getDimensions(width: number, height: number) {
+      const scale = Math.min(2, PICTURE / Math.max(width, height));
+      return { width: width * scale, height: height * scale, scale };
+    },
+  });
 
   await ready;
   return {
-    stock, dark, put, counts, meant,
+    stock, dark, put, counts, meant, picture,
     shapes: () => api.getSceneElementsIncludingDeleted(),
     settings: () => {
       const { viewBackgroundColor, gridModeEnabled, gridSize, gridStep } = api.getAppState();
