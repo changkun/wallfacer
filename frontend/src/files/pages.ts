@@ -5,7 +5,7 @@ import { defineStore } from 'pinia';
 import { computed, markRaw } from 'vue';
 import { api } from '../api/client';
 import type { ArtifactInfo, ArtifactList } from '../api/types';
-import { within } from '../lib/paths';
+import { pathIn, within } from '../lib/paths';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useResource } from '../ui/resource';
 
@@ -29,7 +29,7 @@ export const usePagesStore = defineStore('pages', () => {
   );
   const pages = computed(() => (list.data.value ?? []).filter((a) => isPage(a.name)));
 
-  const pathOf = (page: ArtifactInfo) => `${home.value[0]}/${FOLDER}/${page.path}`;
+  const pathOf = (page: ArtifactInfo) => pathIn(home.value[0], `${FOLDER}/${page.path}`);
   /** What a browser can show of the file at a path, or undefined. */
   function at(path: string): ArtifactInfo | undefined {
     const label = within(path, home.value)?.label ?? '';

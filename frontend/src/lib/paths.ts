@@ -12,6 +12,12 @@ export function parentOf(path: string): string {
   return /^([\\/]|[A-Za-z]:[\\/])$/.test(parent) ? parent : parent.replace(/[\\/]+$/, '');
 }
 
+/**
+ * The path of something in a folder, from its place there. A file has one path in the console, by
+ * which it is told from others, although Windows takes both separators.
+ */
+export const pathIn = (folder: string, place: string) => `${folder.replace(/[\\/]+$/, '')}/${place}`;
+
 /** Whether a text is meant as a full path: from the root, the home folder or a drive on. */
 export function isPath(text: string): boolean {
   return /^([\\/]|~([\\/]|$)|[A-Za-z]:[\\/])/.test(text);
@@ -53,10 +59,11 @@ export function within(path: string, folders: string[]): Inside | null {
   const plain = (p: string) => p.replace(/\\/g, '/').replace(/\/+$/, '');
   if (!/^([\\/]|[A-Za-z]:[\\/])/.test(path)) {
     const label = plain(path).replace(/^\.\//, '');
-    return folders.length === 1 ? { folder: folders[0], path: `${folders[0]}/${label}`, label } : null;
+    return folders.length === 1 ? { folder: folders[0], path: pathIn(folders[0], label), label } : null;
   }
   const folder = folders.filter((f) => plain(path).startsWith(`${plain(f)}/`)).sort((a, b) => b.length - a.length)[0];
   if (!folder) return null;
   const rest = plain(path).slice(plain(folder).length + 1);
-  return { folder, path, label: folders.length > 1 ? `${basename(folder)}/${rest}` : rest };
+  // A name can have a \ where that separates no folders.
+  return { folder, path: folder.includes('\\') ? pathIn(folder, rest) : path, label: folders.length > 1 ? `${basename(folder)}/${rest}` : rest };
 }

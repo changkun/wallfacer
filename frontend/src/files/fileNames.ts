@@ -1,6 +1,6 @@
 // All files of the workspace by name, for finding one by a few letters of it.
 import { api } from '../api/client';
-import { basename } from '../lib/paths';
+import { basename, pathIn } from '../lib/paths';
 import { inWorkspace } from '../stores/openWorkspace';
 
 /** Each begins with the name of the folder of the workspace that it is in. */
@@ -37,5 +37,5 @@ export function bestNames(
 /** Where a file with such a name can be. Two folders of the workspace may be called the same. */
 export function placesOf(name: string, folders: string[]): { folder: string; path: string }[] {
   const at = name.indexOf('/');
-  return folders.filter((f) => basename(f) === name.slice(0, at)).map((folder) => ({ folder, path: `${folder}${name.slice(at)}` }));
+  return folders.filter((f) => basename(f) === name.slice(0, at)).map((folder) => ({ folder, path: pathIn(folder, name.slice(at + 1)) }));
 }

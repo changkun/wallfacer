@@ -5,7 +5,7 @@ import { defineStore } from 'pinia';
 import { computed, reactive, ref, watch } from 'vue';
 import type { FileEntry } from '../api/types';
 import { api } from '../api/client';
-import { basename, folderNames } from '../lib/paths';
+import { basename, folderNames, pathIn } from '../lib/paths';
 import { reason } from '../ui/action';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 
@@ -30,7 +30,6 @@ export interface FileRow {
   problem: string;
 }
 
-const inside = (folder: string, name: string) => `${folder.replace(/[\\/]+$/, '')}/${name}`;
 // Git's own data; the server refuses to change it.
 const shown = (entry: FileEntry) => entry.name !== '.git';
 
@@ -78,7 +77,7 @@ export const useFileTreeStore = defineStore('fileTree', () => {
       const problem = isOpen ? problems.get(path) ?? '' : '';
       const note = !isOpen ? '' : problem ? 'failed' : !content ? 'loading' : content.length ? '' : 'empty';
       list.push({ id, path, name, root, isFolder, open: isOpen, level, parent, place, of, note, problem });
-      content?.forEach((entry, i) => add(root, inside(path, entry.name), entry.name, entry.type === 'dir', level + 1, id, i + 1, content.length));
+      content?.forEach((entry, i) => add(root, pathIn(path, entry.name), entry.name, entry.type === 'dir', level + 1, id, i + 1, content.length));
     }
     workspace.folders.forEach((root, i) => add(root, root, names.value.get(root)!, true, 1, '', i + 1, workspace.folders.length));
     return list;
@@ -101,7 +100,7 @@ export const useFileTreeStore = defineStore('fileTree', () => {
     const steps = path.slice(root.replace(/[\\/]+$/, '').length + 1).split(/[\\/]/).slice(0, -1);
     let folder = root;
     for (const step of ['', ...steps]) {
-      if (step) folder = inside(folder, step);
+      if (step) folder = pathIn(folder, step);
       if (open.has(folder)) continue;
       open.add(folder);
       void load(root, folder);

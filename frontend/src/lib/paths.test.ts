@@ -19,7 +19,7 @@ describe('paths', () => {
     expect(place('cmd/main.go:12')).toBe('/w/app/cmd/main.go 12');
     expect(place('main.go:12-20')).toBe('/w/app/main.go 12');
     expect(place('/w/lib/a.ts:3:7')).toBe('/w/lib/a.ts 3');
-    expect(place('C:\\w\\a.go:4', ['C:\\w'])).toBe('C:\\w\\a.go 4');
+    expect(place('C:\\w\\a.go:4', ['C:\\w'])).toBe('C:\\w/a.go 4');
     for (const other of ['main.go', 'example.com:443', 'localhost:80', '127.0.0.1:80', 'v1.2:3', 'at main.go:12', '/etc/a.conf:1', 'http://a.go:80']) expect(place(other), other).toBeNull();
     expect(place('main.go:12', [])).toBeNull();
   });

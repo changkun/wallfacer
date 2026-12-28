@@ -5,7 +5,7 @@ import CommentCard from '../comments/CommentCard.vue';
 import LostComments from '../comments/LostComments.vue';
 import { useThreadStore, type Thread } from '../comments/threads';
 import { plural } from '../lib/format';
-import { basename } from '../lib/paths';
+import { basename, pathIn } from '../lib/paths';
 import { plainText } from '../lib/plainText';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppDialog from '../ui/AppDialog.vue';
@@ -29,7 +29,7 @@ const words = (t: Thread) => plainText(t.said.findLast((c) => c.text)?.text);
 const facts = (t: Thread) => `${basename(t.path)}:${t.to} · ${threads.stateOf(t)}`;
 function show(t: Thread) {
   const folder = t.folder || workspace.folders[0];
-  tabs.openFile(folder, `${folder}/${t.path}`, { line: t.to });
+  tabs.openFile(folder, pathIn(folder, t.path), { line: t.to });
   emit('chosen');
 }
 </script>

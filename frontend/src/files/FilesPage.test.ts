@@ -68,6 +68,15 @@ describe('the address of a file', () => {
     expect(tab()).toBe('/w/app/src/cart.ts');
   });
 
+  it('is the one of the list, also when an agent on Windows writes it with other separators', async () => {
+    openWorkspace('one', ['C:\\w\\app']);
+    const { router } = await open('/files?file=C:\\w\\app\\README.md', { 'GET /explorer/tree': [{ name: 'README.md', type: 'file', modified: '' }] });
+    expect(current()).toBe(tab());
+    await router.push(fileLink('README.md'));
+    await settle();
+    expect([...document.querySelectorAll('[role="tab"]')].map((t) => t.getAttribute('title'))).toEqual([tab()]);
+  });
+
   it('leads to the line again when the same link is pressed again', async () => {
     const { router } = await open('/files?file=/w/app/src/cart.ts&line=2');
     editor().dispatch({ selection: { anchor: 0 } });
