@@ -14,9 +14,12 @@ import (
 )
 
 // bootID is another one after each start of the system. The starts of processes count from
-// there.
+// there. A system without /proc has no marks.
 func bootID() (string, error) {
 	id, err := os.ReadFile("/proc/sys/kernel/random/boot_id")
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", errors.ErrUnsupported
+	}
 	return strings.TrimSpace(string(id)), err
 }
 

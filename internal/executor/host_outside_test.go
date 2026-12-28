@@ -283,6 +283,27 @@ func TestEdge_BudgetOfOne(t *testing.T) {
 	}
 }
 
+func TestEdge_AnAgentWhoseOutputNobodyWants(t *testing.T) {
+	h, err := newBackend(t).Launch(t.Context(), agentSpec(t, harness.Codex, "cut off", stayVar, "1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, out := range []io.ReadCloser{h.Stdout(), h.Stderr()} {
+		if err := out.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if n, err := out.Read(make([]byte, 1)); n != 0 || !errors.Is(err, io.ErrClosedPipe) {
+			t.Errorf("Read of a closed output = %d, %v", n, err)
+		}
+	}
+	if err := h.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	if code, err := h.Wait(); code == 0 || err != nil {
+		t.Errorf("Wait = %d, %v, want that it was stopped", code, err)
+	}
+}
+
 // TestEdge_LaunchFailureLeavesNothingBehind launches every agent without a
 // binary, with one that is not where the settings say, and with a file that is no
 // program. Each launch reports the cause, frees its slot of a budget of one, is not

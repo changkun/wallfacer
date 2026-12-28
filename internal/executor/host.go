@@ -18,6 +18,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/procgroup"
 	"latere.ai/x/wallfacer/internal/programlogin"
 )
@@ -35,6 +36,9 @@ type HostBackendConfig struct {
 	// the hard ceiling beneath the per-kind admission gates: Launch blocks until a
 	// slot frees (honoring the caller's context).
 	MaxAgents int
+	// Running is the folder with a file for each agent that runs, by which the next server
+	// ends what this one leaves behind when it dies, see [EndLeftovers]. Empty ⇒ no files.
+	Running string
 }
 
 // DefaultAgentNice is the niceness used when HostBackendConfig.AgentNice is unset
@@ -47,6 +51,7 @@ type HostBackend struct {
 	binaries  harness.Binaries
 	agentNice int           // resolved niceness passed to applyAgentPriority (0 ⇒ disabled)
 	agentSem  chan struct{} // global concurrency budget; nil ⇒ unlimited
+	running   string        // see HostBackendConfig.Running
 
 	procMu sync.Mutex
 	procs  map[string]*hostHandle // keyed by name
@@ -72,6 +77,7 @@ func NewHostBackend(cfg HostBackendConfig) *HostBackend {
 		binaries:  cfg.Binaries,
 		agentNice: nice,
 		agentSem:  sem,
+		running:   cfg.Running,
 		procs:     make(map[string]*hostHandle),
 	}
 }
@@ -133,6 +139,10 @@ func (b *HostBackend) Launch(ctx context.Context, spec Spec) (Handle, error) {
 	return handle, nil
 }
 
+// farewell is how long an agent, and what it has started, may take to put things away once
+// it is asked to end.
+const farewell = 5 * time.Second
+
 // outputGrace is how long the output of an agent that has ended may stay open.
 // A child that it left behind can hold it open for good.
 const outputGrace = 2 * time.Second
@@ -155,6 +165,11 @@ func (b *HostBackend) start(ctx context.Context, spec Spec, bin string, command 
 	if h.group, err = procgroup.Start(h.cmd); err != nil {
 		return nil, fmt.Errorf("start host agent: %w", err)
 	}
+	if h.record, err = remember(b.running, h.name, h.cmd.Process.Pid); err != nil {
+		_ = h.group.Kill() // Wait returns after it, whatever became of it
+		_ = h.cmd.Wait()   // the reason is err
+		return nil, fmt.Errorf("start host agent: %w", err)
+	}
 	applyAgentPriority(h.cmd.Process.Pid, b.agentNice)
 	b.procMu.Lock()
 	b.procs[h.name] = h
@@ -168,6 +183,7 @@ func (b *HostBackend) start(ctx context.Context, spec Spec, bin string, command 
 		}
 		h.stdout.end()
 		h.stderr.end()
+		h.endRest()
 		b.procMu.Lock()
 		if b.procs[h.name] == h {
 			delete(b.procs, h.name)
@@ -270,6 +286,7 @@ type hostHandle struct {
 	name   string
 	cmd    *exec.Cmd
 	group  *procgroup.Group
+	record *record // nil where processes have no marks
 	stdout *stream
 	stderr *stream
 	taskID string
@@ -291,7 +308,7 @@ func (h *hostHandle) Wait() (int, error) {
 	return h.code, h.err
 }
 
-// Kill asks the process to end, forces it after 5 s, and does not wait for it.
+// Kill asks the process to end, forces it after farewell, and does not wait for it.
 func (h *hostHandle) Kill() error {
 	select {
 	case <-h.done:
@@ -301,7 +318,7 @@ func (h *hostHandle) Kill() error {
 	return nil
 }
 
-// signalAndEscalate sends SIGTERM, waits 5 s, then SIGKILL if the process is
+// signalAndEscalate sends SIGTERM, waits for farewell, then sends SIGKILL if the process is
 // still running. Runs in a goroutine so Kill() stays non-blocking. When the
 // graceful signal cannot be delivered (Windows accepts only Kill, so Signal
 // returns an error) there is no point waiting out the grace period, so
@@ -315,7 +332,7 @@ func (h *hostHandle) signalAndEscalate() {
 		return
 	}
 	go func() {
-		timer := time.NewTimer(5 * time.Second)
+		timer := time.NewTimer(farewell)
 		defer timer.Stop()
 		select {
 		case <-h.done:
@@ -326,6 +343,18 @@ func (h *hostHandle) signalAndEscalate() {
 			_ = h.group.Kill()
 		}
 	}()
+}
+
+// endRest ends what the agent has left running, so that nobody but the next agent changes
+// the files that it worked on.
+func (h *hostHandle) endRest() {
+	if h.record == nil {
+		_ = h.group.Kill() // fails when nothing is left
+		return
+	}
+	if err := h.record.end(); err != nil {
+		logger.Runner.Warn("something that an agent has started may still run", "agent", h.name, "error", err)
+	}
 }
 
 // Compile-time interface checks.

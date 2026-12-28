@@ -70,7 +70,7 @@ This happens once, where the output is read (`harness.Listener`). From the event
 - Its environment is that of the server, then the `.env` file, then what the runner sets for this run. Later values win. The [secrets of the server itself](auth-and-identity.md#two-credentials) are left out, and the keys of the model providers are not.
 - It has a lower priority than other programs (`WALLFACER_AGENT_NICE`), and no more than `WALLFACER_MAX_AGENTS` run at once in the whole server, see [Parallel Tasks](automation.md#parallel-tasks). A run over the limit waits.
 - It starts in a process group of its own. To stop it, the group gets a request to end, and is killed five seconds later.
-- When it has ended, its output is read for two more seconds at most, because a program it left behind can hold the output open for good.
+- When it has ended, its output is read for two more seconds at most, because a program it left behind can hold the output open for good. Then what is left of its group is ended in the same way, before the run counts as over, so that nothing changes the working copy while it is committed. The terminal and a [preview](preview.md) start their programs in other groups, and these stay.
 
 A program that is missing makes that run fail, with a sentence that names it and says where to look (`NotInstalledError.Advice`). The server starts without any of them.
 
