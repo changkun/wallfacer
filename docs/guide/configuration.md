@@ -523,7 +523,7 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 | `~/.wallfacer/backup.json` | The folder for [backups](backup.md), and how the last ones went |
 | `~/.wallfacer/before-restore-…/` | What a restored backup has replaced. You can delete it |
 | `~/.wallfacer/before-migration-…/` | What an [update](#after-an-update) has converted, as it was. You can delete it |
-| `~/.wallfacer/format.json` | In which form the files are stored |
+| `~/.wallfacer/format.json`, `~/.wallfacer/data/format.json` | In which form the files are stored |
 | `~/.wallfacer/server.lock` | Keeps a backup from being restored while Wallfacer runs |
 | `~/.wallfacer/cookie-key` | Session cookie encryption key |
 | `~/.wallfacer/tmp/` | Scratch space |
@@ -535,13 +535,15 @@ When a new version stores something in another form, it converts your tasks, cha
 
 Each file that was changed is kept as it was in `before-migration-` and the time, in the same folder. Delete it when everything is as you expect.
 
+Stop the earlier version before you start the new one. While it runs at the same address, the new one does not start.
+
 If something cannot be converted, Wallfacer does not start and says which file it is about. Start it again after you have repaired that; what is converted already stays so.
 
 To go back to the earlier version:
 
 1. Stop Wallfacer.
 2. Copy what is in `before-migration-…` to where it was. Of the settings it has only the lines that were changed: add them to your `.env`.
-3. Delete `format.json`, so that the next update converts the files again.
+3. Delete `format.json` in `~/.wallfacer` and in `~/.wallfacer/data`, so that the next update converts the files again.
 4. Install and start the earlier version.
 
 Tasks and chats that went on after the update are then as they were before it.

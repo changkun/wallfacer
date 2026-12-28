@@ -251,7 +251,7 @@ The server holds a shared lock on `~/.wallfacer/server.lock` from its start to i
 
 Only `internal/migrate` knows the forms of earlier versions. It converts everything once, at the first start of a new version, and all other code reads the present form alone. The reasons and the list of what is converted are in `specs/local/stored-format.md`.
 
-`edge.Start` calls `migrate.Run` before anything reads the folder, and `wallfacer backup` does so too. `wallfacer auth` converts only which organizations the computer has joined. `wallfacer doctor` changes nothing and says when a conversion is due.
+`edge.Convert` runs it, before the server reads anything and before `wallfacer backup` does. `wallfacer auth` converts only which organizations the computer has joined. `wallfacer doctor` changes nothing and says when a conversion is due.
 
 **What says that it is done.** `format.json` in `~/.wallfacer` and in the folder of the tasks has the number of the form, which is `format` in `migrate.go`. A lower or missing number starts the conversion, and a higher one ends the start with `ErrNewer`. The settings and `server.json` have no number, because `--env-file` can name another file at each start. They are converted when they have something of an earlier form.
 
@@ -260,7 +260,7 @@ Only `internal/migrate` knows the forms of earlier versions. It converts everyth
 - **Each step looks at what is in a file**, not at the version that wrote it. Doing it again changes nothing, so it can be cut short. The number is written last.
 - **What is replaced or removed is kept** in `before-migration-<time>/` in the same folder, at its path. Of the settings only the lines that went are there, because the others can be keys. No backup contains this folder, and nothing deletes it.
 - **A failure ends the start.** The rest of the server cannot read an earlier form.
-- **It has the folder alone**, by the [lock that a restore takes](#restoring). While another Wallfacer runs, it ends with `ErrInUse`.
+- **It has the folder alone**, by the [lock that a restore takes](#restoring). While another Wallfacer runs, it ends with `ErrInUse`. Up to version 0.8 a server holds no lock, so `edge.IsServed` asks at the address where this one would listen, with the key of the folder. `wallfacer restore` asks too. One that listens elsewhere is not noticed.
 - **The steps name fields as text** and do not use the types of other packages, because those change later and the earlier forms do not.
 
 To change a form:
