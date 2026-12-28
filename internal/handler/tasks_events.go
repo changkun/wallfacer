@@ -51,7 +51,6 @@ type eventsPageResponse struct {
 var validEventTypes = map[string]store.EventType{
 	string(store.EventTypeStateChange): store.EventTypeStateChange,
 	string(store.EventTypeOutput):      store.EventTypeOutput,
-	string(store.EventTypeFeedback):    store.EventTypeFeedback,
 	string(store.EventTypeMessage):     store.EventTypeMessage,
 	string(store.EventTypeLetter):      store.EventTypeLetter,
 	string(store.EventTypeError):       store.EventTypeError,

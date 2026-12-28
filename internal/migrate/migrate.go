@@ -1,0 +1,206 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+// Package migrate brings what earlier versions have stored into the present form.
+//
+// No other package knows those forms, and it has to run before one of them reads what is
+// stored. Every step looks at what is in a file and not at the version that wrote it, so
+// that it can be cut short and done again.
+//
+// The steps write fields by their names and do not use the types of the packages that read
+// them. When a type changes later, format grows, and a step of its own goes from this form
+// to that one.
+package migrate
+
+import (
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"time"
+
+	"latere.ai/x/wallfacer/internal/backup"
+	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/folderlock"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+)
+
+// format is the number of the present form.
+const format = 1
+
+// numberFile says which form a folder has. The tasks can be in another folder than the rest,
+// and in another one at each start, so they have a number of their own.
+const numberFile = "format.json"
+
+type number struct {
+	Format int `json:"format"`
+}
+
+// ErrNewer is that a later version of Wallfacer has used the folder.
+var ErrNewer = errors.New("a newer version of Wallfacer has used this folder; update this one")
+
+// ErrInUse is that another Wallfacer uses the folder while something in it has to change.
+var ErrInUse = errors.New("another Wallfacer uses this folder; stop it, then try again")
+
+// Run brings what is stored at a place into the present form. When it has that already, this
+// is the reading of a few small files. A fault is no reason to go on: the rest of the server
+// cannot read an earlier form.
+func Run(p backup.Place) error { return run(p, (*migration).parts) }
+
+// Organizations converts only which organizations this computer has joined, for the commands
+// that read nothing else.
+func Organizations(p backup.Place) error {
+	return run(p, func(m *migration) []part { return []part{m.organizations()} })
+}
+
+func run(p backup.Place, of func(*migration) []part) error {
+	m, err := at(p)
+	if err != nil {
+		return err
+	}
+	due, err := m.due(of(m))
+	if err != nil || len(due) == 0 {
+		return err
+	}
+	lock, err := folderlock.Replace(m.Config)
+	if errors.Is(err, folderlock.ErrInUse) {
+		return fmt.Errorf("%s: %w", m.Config, ErrInUse)
+	}
+	if err != nil {
+		logger.Main.Warn("nothing keeps another Wallfacer from using the folder meanwhile", "error", err)
+	}
+	defer lock.Close()
+	for _, part := range due {
+		if err := part.convert(); err != nil {
+			return fmt.Errorf("bring %s into the form of this version: %w", part.name, err)
+		}
+	}
+	m.tell()
+	return nil
+}
+
+// Due reports whether something at a place still has an earlier form.
+func Due(p backup.Place) (bool, error) {
+	m, err := at(p)
+	if err != nil {
+		return false, err
+	}
+	due, err := m.due(m.parts())
+	return len(due) > 0, err
+}
+
+// migration is one run at one place.
+type migration struct {
+	backup.Place
+	// config and data keep what was replaced in each of the two folders.
+	config, data *aside
+}
+
+func at(p backup.Place) (*migration, error) {
+	for _, path := range []*string{&p.Config, &p.Data, &p.EnvFile} {
+		whole, err := filepath.Abs(*path)
+		if err != nil {
+			return nil, err
+		}
+		*path = whole
+	}
+	stamp := time.Now().Format("20060102-150405")
+	m := &migration{Place: p, config: newAside(p.Config, stamp)}
+	m.data = m.config
+	if in, err := filepath.Rel(p.Config, p.Data); err != nil || !filepath.IsLocal(in) {
+		m.data = newAside(p.Data, stamp)
+	}
+	return m, nil
+}
+
+// A part is converted when it is due, without regard to the others.
+type part struct {
+	name    string
+	isDue   func() (bool, error)
+	convert func() error
+}
+
+func (m *migration) parts() []part {
+	return []part{
+		{"the chats and the workspaces", func() (bool, error) { return isBehind(m.Config) }, m.convertFolder},
+		{"the tasks", func() (bool, error) { return isBehind(m.Data) }, m.convertData},
+		// These two are beside the env file, which can be another one at each start.
+		{"the settings", m.hasEarlierSettings, m.convertSettings},
+		m.organizations(),
+	}
+}
+
+func (m *migration) organizations() part {
+	return part{"the organizations", m.hasOneServer, m.convertServer}
+}
+
+// due returns those of the parts that have an earlier form. A folder that is not there has
+// none.
+func (m *migration) due(parts []part) ([]part, error) {
+	if _, err := os.Stat(m.Config); errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	var due []part
+	for _, part := range parts {
+		is, err := part.isDue()
+		if err != nil {
+			return nil, err
+		}
+		if is {
+			due = append(due, part)
+		}
+	}
+	return due, nil
+}
+
+func isBehind(dir string) (bool, error) {
+	raw, err := wholefile.Read(filepath.Join(dir, numberFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return true, nil
+	}
+	var is number
+	if err == nil {
+		err = json.Unmarshal(raw, &is, jsonopt.Read)
+	}
+	if err != nil {
+		return false, fmt.Errorf("read which form %s has: %w", dir, err)
+	}
+	if is.Format > format {
+		return false, fmt.Errorf("%s: %w", dir, ErrNewer)
+	}
+	return is.Format < format, nil
+}
+
+func setNumber(dir string) error {
+	return wholefile.WriteJSON(filepath.Join(dir, numberFile), number{format}, 0o644)
+}
+
+func (m *migration) convertFolder() error {
+	for _, step := range []func() error{m.deleteBorrowedTokens, m.convertChats, m.convertWorkspaces} {
+		if err := step(); err != nil {
+			return err
+		}
+	}
+	return setNumber(m.Config)
+}
+
+// deleteBorrowedTokens deletes the tokens of GitHub that version 0.8 had from latere.ai.
+// They open an account, so they are not kept.
+func (m *migration) deleteBorrowedTokens() error {
+	return os.RemoveAll(filepath.Join(m.Config, "github"))
+}
+
+// tell says where the files from before are, when there were some.
+func (m *migration) tell() {
+	for _, a := range []*aside{m.config, m.data} {
+		if a.used.Load() {
+			logger.Main.Info("what an earlier version has stored is in the form of this one now", "before", a.dir)
+		}
+		if m.config == m.data {
+			return
+		}
+	}
+}

@@ -484,11 +484,11 @@ func TestGetEventsPage_MultiTypeFilter(t *testing.T) {
 	_ = s.InsertEvent(bg(), task.ID, EventTypeStateChange, "s")
 	_ = s.InsertEvent(bg(), task.ID, EventTypeOutput, "o")
 	_ = s.InsertEvent(bg(), task.ID, EventTypeError, "e")
-	_ = s.InsertEvent(bg(), task.ID, EventTypeFeedback, "f")
+	_ = s.InsertEvent(bg(), task.ID, EventTypeSystem, "f")
 
 	typeSet := map[EventType]struct{}{
 		EventTypeStateChange: {},
-		EventTypeFeedback:    {},
+		EventTypeSystem:      {},
 	}
 	page, err := s.GetEventsPage(bg(), task.ID, 0, 100, typeSet)
 	if err != nil {
@@ -498,7 +498,7 @@ func TestGetEventsPage_MultiTypeFilter(t *testing.T) {
 		t.Errorf("expected 2 events, got %d", len(page.Events))
 	}
 	for _, ev := range page.Events {
-		if ev.EventType != EventTypeStateChange && ev.EventType != EventTypeFeedback {
+		if ev.EventType != EventTypeStateChange && ev.EventType != EventTypeSystem {
 			t.Errorf("unexpected event type %q", ev.EventType)
 		}
 	}

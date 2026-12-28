@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"bytes"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -45,7 +46,11 @@ func newRunningTask(t *testing.T, agent harness.ID, storedTurn string) runningTa
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.store.SaveTurnOutput(t.Context(), task.ID, 1, store.TurnOutput{Stdout: []byte(storedTurn), Stderr: []byte("warning from turn 1")}); err != nil {
+	var did bytes.Buffer
+	listener := harness.Listen(agent, &did)
+	_, _ = listener.Write([]byte(storedTurn))
+	listener.End()
+	if err := f.store.SaveTurnOutput(t.Context(), task.ID, 1, store.TurnOutput{Stdout: []byte(storedTurn), Stderr: []byte("warning from turn 1"), Events: did.Bytes()}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.store.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress); err != nil {
@@ -81,7 +86,7 @@ func TestStreamRoute_LiveLogFollowsStoredTurns(t *testing.T) {
 }
 
 // TestStreamRoute_Events asks for what the agents of a running task do: first what is kept of
-// a turn, here one of an earlier version, then what comes. Other output is left out.
+// a turn, then what comes. Other output is left out.
 func TestStreamRoute_Events(t *testing.T) {
 	t.Parallel()
 	task := newRunningTask(t, harness.Codex, `{"type":"item.completed","item":{"type":"agent_message","text":"First done."}}`+"\nnot JSON\n")

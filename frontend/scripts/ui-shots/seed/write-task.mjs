@@ -2,6 +2,7 @@
 // keeps of it: its record, its events, what the agents printed, what they cost,
 // the summary of what they did and, once it is done, its commits. Everything
 // comes from the one story, so that no two screens disagree about it.
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { later } from './clock.mjs';
@@ -104,7 +105,7 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
   };
 
   const task = {
-    schema_version: 6, id: story.id, title: story.title, prompt: story.prompt, ...(story.criteria && { criteria: story.criteria }), status,
+    execution_attempt: 1, id: story.id, title: story.title, prompt: story.prompt, ...(story.criteria && { criteria: story.criteria }), status,
     session_id: turns.length ? `${story.id.slice(0, 8)}-5d1c-4e0b-9a41-6f2d7c3b8e90` : null, result: null, stop_reason: null, turns: turns.length,
     worked_ms: turns.reduce((sum, t) => sum + (t.beside ? 0 : t.minutes * 60_000), 0),
     ...story.fields,
@@ -126,7 +127,7 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
     span('container_run', 'title', 3, () => { spend(1, 'title', 0.002); });
     wait(story.after ?? 40);
     task.started_at = now;
-    task.environment = { container_image: '', container_digest: '', model_name: MODEL[harness], api_base_url: '', sandbox: harness, recorded_at: now };
+    task.environment = { model_name: MODEL[harness], api_base_url: '', sandbox: harness, recorded_at: now };
     if (!story.routine) move('backlog', 'in_progress', 'user');
     span('worktree_setup', 'worktree_setup', 0.4);
   }
@@ -136,7 +137,7 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
     const n = i + 1;
     const test = turn.kind === 'test';
     if (turn.reply) {
-      event('feedback', { message: turn.reply });
+      event('message', { id: randomUUID(), from: { kind: 'person' }, text: turn.reply, sent: now });
       move('waiting', 'in_progress', 'feedback');
       event('span_end', { phase: 'feedback_waiting', label: 'feedback_waiting' });
     } else if (test && !story.fleet) {

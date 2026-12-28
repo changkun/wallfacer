@@ -303,7 +303,7 @@ func TestGetEvents_AllValidTypes(t *testing.T) {
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 
-	allTypes := "state_change,output,error,system,feedback,span_start,span_end"
+	allTypes := "state_change,output,error,system,message,span_start,span_end"
 	req := httptest.NewRequest(http.MethodGet,
 		"/api/tasks/"+task.ID.String()+"/events?types="+allTypes, nil)
 	w := httptest.NewRecorder()

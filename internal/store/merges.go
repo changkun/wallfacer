@@ -39,8 +39,7 @@ func (t *Task) LandedCommits() map[string]string {
 }
 
 // Landings returns each time that work of the task has landed, the first one first.
-// It has one more than Merges while a landing is not over yet, and for a task that was
-// done before they were stored.
+// It has one more than Merges while a landing is not over yet.
 func (t *Task) Landings() []Merge {
 	last := Merge{At: t.UpdatedAt, Commits: map[string]string{}, Bases: map[string]string{}, Pulls: t.Pulls}
 	for folder, commit := range t.CommitHashes {
@@ -82,9 +81,6 @@ func (t *Task) keepMerge(at time.Time) {
 // branch are gone. The new branch has a name of its own, because the host may know
 // the old one by a pull request that is merged.
 func (t *Task) beginAgain() {
-	if len(t.Merges) == 0 {
-		t.keepMerge(t.UpdatedAt) // it was done before the merges were stored
-	}
 	t.Archived = false
 	t.WorktreePaths, t.CommitHashes, t.BaseCommitHashes, t.Pulls = nil, nil, nil, nil
 	t.Exceptions = nil // they were for the work that has landed

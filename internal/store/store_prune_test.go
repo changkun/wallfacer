@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // Tests for payload pruning: pruneTaskPayload, saveTask disk-only truncation,
-// and the loadAll load-time migration path.
+// and pruning when a task is loaded.
 package store
 
 import (
@@ -53,14 +53,6 @@ func TestPruneTaskPayload(t *testing.T) {
 		})
 	}
 
-	// 8 RefineSessions entries (limit = constants.DefaultRefineSessionsLimit = 5).
-	for i := range 8 {
-		tp.RefineSessions = append(tp.RefineSessions, RefinementSession{
-			ID:        fmt.Sprintf("session-%d", i),
-			CreatedAt: now.Add(time.Duration(i) * time.Second),
-		})
-	}
-
 	// 25 PromptHistory entries (limit = constants.DefaultPromptHistoryLimit = 20).
 	for i := range 25 {
 		tp.PromptHistory = append(tp.PromptHistory, fmt.Sprintf("prompt-%d", i))
@@ -86,9 +78,6 @@ func TestPruneTaskPayload(t *testing.T) {
 
 	if got := len(diskTask.RetryHistory); got > constants.DefaultRetryHistoryLimit {
 		t.Errorf("disk RetryHistory len = %d, want ≤ %d", got, constants.DefaultRetryHistoryLimit)
-	}
-	if got := len(diskTask.RefineSessions); got > constants.DefaultRefineSessionsLimit {
-		t.Errorf("disk RefineSessions len = %d, want ≤ %d", got, constants.DefaultRefineSessionsLimit)
 	}
 	if got := len(diskTask.PromptHistory); got > constants.DefaultPromptHistoryLimit {
 		t.Errorf("disk PromptHistory len = %d, want ≤ %d", got, constants.DefaultPromptHistoryLimit)
@@ -117,16 +106,13 @@ func TestPruneTaskPayload(t *testing.T) {
 		}
 	}
 
-	// ── Step 5: GetTask returns in-memory task with full 15/8/25 entries ────
+	// ── Step 5: GetTask returns in-memory task with full 15/25 entries ────
 	got, err := s.GetTask(bg(), task.ID)
 	if err != nil {
 		t.Fatalf("GetTask: %v", err)
 	}
 	if n := len(got.RetryHistory); n != 15 {
 		t.Errorf("in-memory RetryHistory len = %d, want 15 (disk-only pruning)", n)
-	}
-	if n := len(got.RefineSessions); n != 8 {
-		t.Errorf("in-memory RefineSessions len = %d, want 8 (disk-only pruning)", n)
 	}
 	if n := len(got.PromptHistory); n != 25 {
 		t.Errorf("in-memory PromptHistory len = %d, want 25 (disk-only pruning)", n)
@@ -144,18 +130,15 @@ func TestPruneTaskPayload(t *testing.T) {
 	if n := len(reloaded.RetryHistory); n > constants.DefaultRetryHistoryLimit {
 		t.Errorf("reloaded RetryHistory len = %d, want ≤ %d", n, constants.DefaultRetryHistoryLimit)
 	}
-	if n := len(reloaded.RefineSessions); n > constants.DefaultRefineSessionsLimit {
-		t.Errorf("reloaded RefineSessions len = %d, want ≤ %d", n, constants.DefaultRefineSessionsLimit)
-	}
 	if n := len(reloaded.PromptHistory); n > constants.DefaultPromptHistoryLimit {
 		t.Errorf("reloaded PromptHistory len = %d, want ≤ %d", n, constants.DefaultPromptHistoryLimit)
 	}
 }
 
-// TestPruneTaskPayload_LoadTimeMigration verifies that when a task.json on disk
-// already has oversized slices (written before the limits were introduced),
-// loadAll prunes the in-memory task immediately on startup.
-func TestPruneTaskPayload_LoadTimeMigration(t *testing.T) {
+// TestPruneTaskPayload_AtLoadTime verifies that when a task.json on disk has
+// oversized slices, because the limits were higher when it was written, loadAll
+// prunes the in-memory task immediately on startup.
+func TestPruneTaskPayload_AtLoadTime(t *testing.T) {
 	dir := t.TempDir()
 	id := uuid.New()
 	taskDir := filepath.Join(dir, id.String())
@@ -163,14 +146,13 @@ func TestPruneTaskPayload_LoadTimeMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Write a task.json with slices that exceed all three default limits.
+	// Write a task.json with slices that exceed both default limits.
 	overLimit := Task{
-		SchemaVersion: constants.CurrentTaskSchemaVersion,
-		ID:            id,
-		Prompt:        "migration test",
-		Status:        TaskStatusBacklog,
-		CreatedAt:     time.Now(),
-		UpdatedAt:     time.Now(),
+		ID:        id,
+		Prompt:    "load test",
+		Status:    TaskStatusBacklog,
+		CreatedAt: time.Now(),
+		UpdatedAt: time.Now(),
 	}
 	now := time.Now()
 	for i := range 15 {
@@ -178,12 +160,6 @@ func TestPruneTaskPayload_LoadTimeMigration(t *testing.T) {
 			RetiredAt: now.Add(time.Duration(i) * time.Second),
 			Prompt:    fmt.Sprintf("retry-%d", i),
 			Status:    TaskStatusFailed,
-		})
-	}
-	for i := range 8 {
-		overLimit.RefineSessions = append(overLimit.RefineSessions, RefinementSession{
-			ID:        fmt.Sprintf("session-%d", i),
-			CreatedAt: now.Add(time.Duration(i) * time.Second),
 		})
 	}
 	for i := range 25 {
@@ -210,9 +186,6 @@ func TestPruneTaskPayload_LoadTimeMigration(t *testing.T) {
 	}
 	if n := len(loaded.RetryHistory); n > constants.DefaultRetryHistoryLimit {
 		t.Errorf("load-time RetryHistory len = %d, want ≤ %d", n, constants.DefaultRetryHistoryLimit)
-	}
-	if n := len(loaded.RefineSessions); n > constants.DefaultRefineSessionsLimit {
-		t.Errorf("load-time RefineSessions len = %d, want ≤ %d", n, constants.DefaultRefineSessionsLimit)
 	}
 	if n := len(loaded.PromptHistory); n > constants.DefaultPromptHistoryLimit {
 		t.Errorf("load-time PromptHistory len = %d, want ≤ %d", n, constants.DefaultPromptHistoryLimit)
@@ -272,9 +245,6 @@ func TestGetPayloadLimits(t *testing.T) {
 	if limits.RetryHistory != constants.DefaultRetryHistoryLimit {
 		t.Errorf("RetryHistory limit = %d, want %d", limits.RetryHistory, constants.DefaultRetryHistoryLimit)
 	}
-	if limits.RefineSessions != constants.DefaultRefineSessionsLimit {
-		t.Errorf("RefineSessions limit = %d, want %d", limits.RefineSessions, constants.DefaultRefineSessionsLimit)
-	}
 	if limits.PromptHistory != constants.DefaultPromptHistoryLimit {
 		t.Errorf("PromptHistory limit = %d, want %d", limits.PromptHistory, constants.DefaultPromptHistoryLimit)
 	}
@@ -284,7 +254,6 @@ func TestGetPayloadLimits(t *testing.T) {
 // are picked up when creating a new store.
 func TestGetPayloadLimits_EnvOverride(t *testing.T) {
 	t.Setenv("WALLFACER_RETRY_HISTORY_LIMIT", "3")
-	t.Setenv("WALLFACER_REFINE_SESSIONS_LIMIT", "2")
 	t.Setenv("WALLFACER_PROMPT_HISTORY_LIMIT", "7")
 
 	s, err := newTestFileStore(t, t.TempDir())
@@ -294,9 +263,6 @@ func TestGetPayloadLimits_EnvOverride(t *testing.T) {
 	limits := s.GetPayloadLimits()
 	if limits.RetryHistory != 3 {
 		t.Errorf("RetryHistory limit = %d, want 3", limits.RetryHistory)
-	}
-	if limits.RefineSessions != 2 {
-		t.Errorf("RefineSessions limit = %d, want 2", limits.RefineSessions)
 	}
 	if limits.PromptHistory != 7 {
 		t.Errorf("PromptHistory limit = %d, want 7", limits.PromptHistory)

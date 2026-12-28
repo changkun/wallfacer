@@ -49,14 +49,12 @@ func TestEdge_SummaryOfEveryProgram(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			// The second turn is of a version that keeps the events, on whichever program.
-			printed := []byte(strings.Join(tc.lines, "\n"))
 			var events bytes.Buffer
 			agent := harness.Listen(tc.on, &events)
-			_, _ = agent.Write(printed)
+			_, _ = agent.Write([]byte(strings.Join(tc.lines, "\n")))
 			agent.End()
-			for turn, out := range []store.TurnOutput{{Stdout: printed}, {Stdout: []byte("other"), Events: events.Bytes()}} {
-				if err := s.SaveTurnOutput(t.Context(), task.ID, turn+1, out); err != nil {
+			for turn := range 2 {
+				if err := s.SaveTurnOutput(t.Context(), task.ID, turn+1, store.TurnOutput{Events: events.Bytes()}); err != nil {
 					t.Fatal(err)
 				}
 			}

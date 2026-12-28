@@ -134,9 +134,6 @@ func Of(p Period, folders []string, tasks []Task, chats []store.TurnUsageRecord)
 
 	for i := range tasks {
 		t := &tasks[i]
-		if t.IsHarnessTest() {
-			continue
-		}
 		var total store.TaskUsage
 		byActivity := map[store.SandboxActivity]store.TaskUsage{}
 		all := spendings(t)
@@ -172,7 +169,7 @@ func Of(p Period, folders []string, tasks []Task, chats []store.TurnUsageRecord)
 		}
 		u := round.Usage()
 		spend(spending{at: round.Timestamp, usage: u})
-		add(r.ByActivity, cmp.Or(round.SubAgent, store.SandboxActivityAgentSession), u, 1)
+		add(r.ByActivity, round.SubAgent, u, 1)
 		add(r.ByStatus, Unattributed, u, 0)
 		add(r.ByFolder, Unattributed, u, 0)
 	}
@@ -210,9 +207,7 @@ func spendings(t *Task) []spending {
 		sum.Add(u)
 	}
 	for _, turn := range t.Turns {
-		// The first records did not name an activity, and were only written for
-		// the turns of the implementation.
-		record(turn.Timestamp, cmp.Or(turn.SubAgent, store.SandboxActivityImplementation), turn.Usage())
+		record(turn.Timestamp, turn.SubAgent, turn.Usage())
 	}
 	began := t.CreatedAt
 	if t.StartedAt != nil {

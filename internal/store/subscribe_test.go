@@ -155,9 +155,6 @@ func TestSubscribe_DeltaPayloadIsIsolatedFromStoreAndReplay(t *testing.T) {
 	if second.Value.Task.PromptHistory[0] != want.PromptHistory[0] {
 		t.Fatalf("second delta prompt history = %q, want %q", second.Value.Task.PromptHistory[0], want.PromptHistory[0])
 	}
-	if second.Value.Task.RefineSessions[0].Messages[0].Content != want.RefineSessions[0].Messages[0].Content {
-		t.Fatalf("second delta refinement message = %q, want %q", second.Value.Task.RefineSessions[0].Messages[0].Content, want.RefineSessions[0].Messages[0].Content)
-	}
 	if second.Value.Task.WorktreePaths["/repo"] != want.WorktreePaths["/repo"] {
 		t.Fatalf("second delta worktree path = %q, want %q", second.Value.Task.WorktreePaths["/repo"], want.WorktreePaths["/repo"])
 	}

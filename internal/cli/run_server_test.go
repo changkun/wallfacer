@@ -267,10 +267,6 @@ func TestCommand_RunKeepsEarlierState(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// The record of a harness test, as earlier versions kept one, is no task.
-	if _, err := tasks.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", Tags: []string{"sandbox-test"}}); err != nil {
-		t.Fatal(err)
-	}
 	tasks.Close()
 
 	s := startRun(t, dir, edgetest.Docs())
@@ -290,9 +286,6 @@ func TestCommand_RunKeepsEarlierState(t *testing.T) {
 		if !strings.Contains(metrics, want+"\n") {
 			t.Errorf("metrics lack %q:\n%s", want, metrics)
 		}
-	}
-	if strings.Contains(metrics, `status="backlog"`) {
-		t.Errorf("the record of a harness test is counted:\n%s", metrics)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "agent-sessions", "group", "usage.jsonl")); err != nil {
 		t.Errorf("the earlier agent session did not move: %v", err)

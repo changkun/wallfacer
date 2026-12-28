@@ -233,17 +233,12 @@ const LogValueMaxLen = 200
 const DefaultTombstoneRetentionDays = 7
 
 // ---------------------------------------------------------------------------
-// Task schema / pruning limits
+// Task pruning limits
 // ---------------------------------------------------------------------------
 
-// CurrentTaskSchemaVersion is the on-disk schema version for task.json.
-const CurrentTaskSchemaVersion = 6
-
-// DefaultRetryHistoryLimit, DefaultRefineSessionsLimit, and
-// DefaultPromptHistoryLimit cap the number of entries persisted for the three
-// unboundedly-growing task slice fields.
+// DefaultRetryHistoryLimit and DefaultPromptHistoryLimit cap the number of entries
+// persisted for the two unboundedly-growing task slice fields.
 const (
-	DefaultRetryHistoryLimit   = 10
-	DefaultRefineSessionsLimit = 5
-	DefaultPromptHistoryLimit  = 20
+	DefaultRetryHistoryLimit  = 10
+	DefaultPromptHistoryLimit = 20
 )

@@ -29,7 +29,6 @@ func TestGraph_TasksWithoutATitle(t *testing.T) {
 	must(t, a.s.ForceUpdateTaskStatus(t.Context(), finished, store.TaskStatusDone))
 	must(t, a.s.SetTaskArchived(t.Context(), finished, true))
 	next := create(store.TaskCreateOptions{Prompt: "Next", DependsOn: []string{finished.String()}})
-	check := create(store.TaskCreateOptions{Prompt: "Reply with PASS.", Tags: []string{"sandbox-test"}})
 
 	rec := a.do(http.MethodGet, "/graph", "")
 	wantReply(t, rec, http.StatusOK, "")
@@ -51,9 +50,6 @@ func TestGraph_TasksWithoutATitle(t *testing.T) {
 			t.Errorf("node = %+v, want the label %q and start %v", n, tc.label, tc.starts)
 		}
 	}
-	if n := node(check); n != nil {
-		t.Errorf("an old harness test is shown as %+v", n)
-	}
 	if len(g.Blocked) != 0 {
 		t.Errorf("blocked = %v, want none: what they wait for is done", g.Blocked)
 	}
@@ -64,6 +60,6 @@ func TestGraph_TasksWithoutATitle(t *testing.T) {
 		TaskStates map[store.TaskStatus]int `json:"task_states"`
 	}](t, rec)
 	if got := states.TaskStates[store.TaskStatusBacklog]; got != 3 {
-		t.Errorf("%d tasks in the backlog, want 3 without the harness test", got)
+		t.Errorf("%d tasks in the backlog, want 3", got)
 	}
 }

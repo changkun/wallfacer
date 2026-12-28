@@ -465,7 +465,7 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	if t.SessionID != nil {
 		record.SessionID = *t.SessionID
 	}
-	t.ExecutionAttempt = t.CurrentAttempt() + 1
+	t.ExecutionAttempt++
 	t.RetryHistory = append(t.RetryHistory, record)
 	t.PromptHistory = append(t.PromptHistory, t.Prompt)
 
@@ -485,13 +485,11 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	t.Asked = nil
 	t.TestFailCount, t.Alone = 0, 0
 	t.clearReview()
-	t.CurrentRefinement = nil
 	if freshStart {
 		t.WorktreePaths = nil
 		t.BranchName = ""
 		t.Targets = nil
 		t.Pulls = nil
-		t.RefineSessions = nil
 	}
 }
 

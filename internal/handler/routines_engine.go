@@ -342,7 +342,6 @@ func (b *Board) fireRoutine(ctx context.Context, routineID uuid.UUID) {
 		Prompt:             routineTask.Prompt,
 		Files:              files,
 		Criteria:           routineTask.Criteria,
-		Kind:               routineTask.RoutineSpawnKind,
 		FlowID:             b.flowsRegistry().ResolveRoutineFlow(routineTask),
 		Project:            b.projectAfter(routineTask.Project),
 		Tags:               append(slices.Clone(routineTask.Tags), "spawned-by:"+routineID.String()),

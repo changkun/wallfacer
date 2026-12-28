@@ -18,6 +18,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/backup"
 	"latere.ai/x/wallfacer/internal/edge"
+	"latere.ai/x/wallfacer/internal/migrate"
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
 )
 
@@ -104,6 +105,9 @@ func untilInterrupted(work func(context.Context) error) error {
 func saveBackup(ctx context.Context, p backup.Place, file string, secrets bool, out io.Writer) error {
 	file, err := backupPath(file, backup.FileName(time.Now(), false))
 	if err != nil {
+		return err
+	}
+	if err := migrate.Run(p); err != nil {
 		return err
 	}
 	o := backup.Options{Version: versionName(), Secrets: secrets}

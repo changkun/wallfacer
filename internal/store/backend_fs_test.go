@@ -14,7 +14,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
 )
 
@@ -78,12 +77,11 @@ func TestFilesystemBackend_LoadAll_SkipsOrphanDirQuietly(t *testing.T) {
 
 	// Valid task.
 	valid := &Task{
-		ID:            uuid.New(),
-		Prompt:        "valid",
-		Status:        TaskStatusBacklog,
-		SchemaVersion: constants.CurrentTaskSchemaVersion,
-		CreatedAt:     time.Now(),
-		UpdatedAt:     time.Now(),
+		ID:        uuid.New(),
+		Prompt:    "valid",
+		Status:    TaskStatusBacklog,
+		CreatedAt: time.Now(),
+		UpdatedAt: time.Now(),
 	}
 	if err := b.Init(valid.ID); err != nil {
 		t.Fatal(err)

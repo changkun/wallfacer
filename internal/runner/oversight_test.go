@@ -431,14 +431,7 @@ func TestGenerateOversightAcceptsValidOutputOnNonZeroExit(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	outputsDir := filepath.Join(s.DataDir(), task.ID.String(), "outputs")
-	if err := os.MkdirAll(outputsDir, 0755); err != nil {
-		t.Fatal(err)
-	}
-	turnData := `{"type":"assistant","message":{"content":[{"type":"text","text":"Starting work"}]}}`
-	if err := os.WriteFile(filepath.Join(outputsDir, "turn-0001.json"), []byte(turnData), 0644); err != nil {
-		t.Fatal(err)
-	}
+	saveTurn(t, s, task)
 
 	r.GenerateOversight(task.ID)
 
@@ -470,15 +463,8 @@ func TestGenerateOversightAgentError(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Write a turn file so it gets past the "no activity" check.
-	outputsDir := filepath.Join(s.DataDir(), task.ID.String(), "outputs")
-	if err := os.MkdirAll(outputsDir, 0755); err != nil {
-		t.Fatal(err)
-	}
-	turnData := `{"type":"assistant","message":{"content":[{"type":"text","text":"working"}]}}`
-	if err := os.WriteFile(filepath.Join(outputsDir, "turn-0001.json"), []byte(turnData), 0644); err != nil {
-		t.Fatal(err)
-	}
+	// Save a turn so it gets past the "no activity" check.
+	saveTurn(t, s, task)
 
 	r.GenerateOversight(task.ID)
 
@@ -507,14 +493,7 @@ func TestGenerateOversightFallsBackToCodexOnTokenLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	outputsDir := filepath.Join(s.DataDir(), task.ID.String(), "outputs")
-	if err := os.MkdirAll(outputsDir, 0755); err != nil {
-		t.Fatal(err)
-	}
-	turnData := `{"type":"assistant","message":{"content":[{"type":"text","text":"working"}]}}`
-	if err := os.WriteFile(filepath.Join(outputsDir, "turn-0001.json"), []byte(turnData), 0644); err != nil {
-		t.Fatal(err)
-	}
+	saveTurn(t, s, task)
 
 	r.GenerateOversight(task.ID)
 
@@ -551,14 +530,7 @@ func TestGenerateOversightEmptyResult(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	outputsDir := filepath.Join(s.DataDir(), task.ID.String(), "outputs")
-	if err := os.MkdirAll(outputsDir, 0755); err != nil {
-		t.Fatal(err)
-	}
-	turnData := `{"type":"assistant","message":{"content":[{"type":"text","text":"working on task"}]}}`
-	if err := os.WriteFile(filepath.Join(outputsDir, "turn-0001.json"), []byte(turnData), 0644); err != nil {
-		t.Fatal(err)
-	}
+	saveTurn(t, s, task)
 
 	r.GenerateOversight(task.ID)
 

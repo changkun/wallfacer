@@ -260,30 +260,3 @@ func TestLine(t *testing.T) {
 		}
 	}
 }
-
-// Tasks from before there was a line.
-func TestOldTaskHasALanding(t *testing.T) {
-	b := oldTask(t, `"schema_version":4,"status":"committing","worktree_paths":{"/repo":"/wt"}`)
-	for range 2 {
-		task := b.task()
-		if task.Status != store.TaskStatusCommitting || task.Landing == nil || task.Landing.AcceptedAt.Year() != 2026 || task.Landing.AcceptedAt.Minute() != 5 {
-			t.Errorf("status %q, landing %+v, want it accepted when it was stored last", task.Status, task.Landing)
-		}
-		b.restart()
-	}
-
-	b = oldTask(t, `"schema_version":4,"status":"failed","failure_category":"commit_error","worktree_paths":{"/repo":"/wt"}`)
-	for range 2 {
-		task := b.task()
-		if task.Status != store.TaskStatusWaiting || task.FailureCategory != "" || task.Landing == nil || task.Landing.Stop == nil {
-			t.Errorf("status %q (%s), landing %+v, want the work to wait for its person", task.Status, task.FailureCategory, task.Landing)
-		}
-		b.restart()
-	}
-	must(t, b.Accept(t.Context(), b.id, store.Acceptance{By: store.TriggerUser}))
-
-	b = oldTask(t, `"schema_version":4,"status":"failed","failure_category":"timeout","worktree_paths":{"/repo":"/wt"}`)
-	if task := b.task(); task.Status != store.TaskStatusFailed || task.Landing != nil {
-		t.Errorf("status %q, landing %+v, want another failure to stay one", task.Status, task.Landing)
-	}
-}

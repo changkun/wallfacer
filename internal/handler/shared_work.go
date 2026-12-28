@@ -152,7 +152,7 @@ func (b *Board) sharedWork(ctx context.Context, team *Team, now time.Time, origi
 // work, and what has landed lately, also when it is archived since.
 func concernsOthers(t *store.Task, now time.Time) bool {
 	switch {
-	case t.IsRoutine() || t.IsHarnessTest() || t.Status == store.TaskStatusCancelled:
+	case t.IsRoutine() || t.Status == store.TaskStatusCancelled:
 		return false
 	case t.Status == store.TaskStatusDone:
 		return now.Sub(lastLanding(t)) < landedIsNews

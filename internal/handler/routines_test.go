@@ -63,7 +63,6 @@ func TestCreateRoutine_Refusals(t *testing.T) {
 	}{
 		"no prompt":       {map[string]any{"interval_minutes": 10}, http.StatusBadRequest, "routine_prompt_missing"},
 		"an unknown flow": {map[string]any{"prompt": "bogus", "interval_minutes": 5, "spawn_flow": "no-such-flow"}, http.StatusUnprocessableEntity, "routine_flow_unknown"},
-		"an unknown kind": {map[string]any{"prompt": "evil", "interval_minutes": 5, "spawn_kind": "planning"}, http.StatusUnprocessableEntity, "routine_kind_unknown"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			wantResponse(t, postRoutine(t, h, c.body), c.status, c.code)

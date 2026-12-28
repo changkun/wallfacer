@@ -1252,9 +1252,8 @@ func TestUpdateTaskEnvironment_PersistsAcrossLoad(t *testing.T) {
 	}
 
 	env := ExecutionEnvironment{
-		ContainerImage: "wallfacer:test",
-		ModelName:      "claude-sonnet-4",
-		RecordedAt:     time.Now().Truncate(time.Second),
+		ModelName:  "claude-sonnet-4",
+		RecordedAt: time.Now().Truncate(time.Second),
 	}
 	if err := s.UpdateTaskEnvironment(bg(), task.ID, env); err != nil {
 		t.Fatalf("UpdateTaskEnvironment: %v", err)
@@ -1274,9 +1273,6 @@ func TestUpdateTaskEnvironment_PersistsAcrossLoad(t *testing.T) {
 	}
 	if got.Environment == nil {
 		t.Fatal("Environment should not be nil after reload")
-	}
-	if got.Environment.ContainerImage != env.ContainerImage {
-		t.Errorf("ContainerImage = %q, want %q after reload", got.Environment.ContainerImage, env.ContainerImage)
 	}
 	if got.Environment.ModelName != env.ModelName {
 		t.Errorf("ModelName = %q, want %q after reload", got.Environment.ModelName, env.ModelName)

@@ -135,7 +135,6 @@ export function entriesOf(events: TaskEvent[]): Entry[] {
       case 'output':
         if (d.source !== 'agentgraph' && text(d.result)) add(e, tests.has(e.id) ? 'The test agent answered' : 'The agent answered', 'neutral', text(d.result));
         break;
-      case 'feedback': add(e, 'Message to the agent', 'neutral', text(d.message)); break; // of an earlier version
       case 'message':
       case 'letter': {
         // One that was not answered when an agent or the server stopped is given again.

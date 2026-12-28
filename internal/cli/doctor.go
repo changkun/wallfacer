@@ -18,8 +18,10 @@ import (
 	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/account"
+	"latere.ai/x/wallfacer/internal/backup"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/migrate"
 )
 
 // RunDoctor implements the `wallfacer doctor` subcommand. It shows where everything is kept,
@@ -29,14 +31,16 @@ func RunDoctor(configDir string, args []string) {
 	fs := flag.NewFlagSet("doctor", flag.ExitOnError)
 	_ = fs.Parse(args)
 	envFile := defaultEnvFile(configDir)
+	dataDir := cmp.Or(os.Getenv("DATA_DIR"), filepath.Join(configDir, "data"))
 
 	fmt.Printf("wallfacer doctor (%s)\n\n", versionName())
 	fmt.Printf("Config directory:  %s\n", configDir)
-	fmt.Printf("Data directory:    %s\n", cmp.Or(os.Getenv("DATA_DIR"), filepath.Join(configDir, "data")))
+	fmt.Printf("Data directory:    %s\n", dataDir)
 	fmt.Printf("Env file:          %s\n", envFile)
 	fmt.Printf("Prompts dir:       %s\n", filepath.Join(configDir, "prompts"))
 	fmt.Println()
 	issues := checkFiles(configDir, envFile)
+	issues += checkForm(backup.Place{Config: configDir, Data: dataDir, EnvFile: envFile})
 	fmt.Println()
 	issues += checkAccounts(envFile)
 	fmt.Println()
@@ -68,6 +72,18 @@ func checkFiles(configDir, envFile string) (faults int) {
 		faults++
 	default:
 		fmt.Printf("[ok] Env file and credential storage readable\n")
+	}
+	return faults
+}
+
+// checkForm says whether an earlier or a later version has written what is stored.
+func checkForm(p backup.Place) (faults int) {
+	switch due, err := migrate.Due(p); {
+	case err != nil:
+		fmt.Printf("[!] %v\n", err)
+		faults++
+	case due:
+		fmt.Printf("[ ] An earlier version has stored something here; 'wallfacer run' converts it\n")
 	}
 	return faults
 }

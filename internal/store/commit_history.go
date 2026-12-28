@@ -32,15 +32,6 @@ type TaskCommit struct {
 	PatchTruncated bool      `json:"patch_truncated,omitzero"`
 }
 
-// CurrentAttempt returns the task's execution attempt independently of the
-// bounded retry-history payload. Legacy tasks start from retained history.
-func (t *Task) CurrentAttempt() int {
-	if t.ExecutionAttempt > 0 {
-		return t.ExecutionAttempt
-	}
-	return len(t.RetryHistory) + 1
-}
-
 // MergeTaskCommits preserves the first observation of each repository/hash.
 func MergeTaskCommits(saved, discovered []TaskCommit) []TaskCommit {
 	merged := append([]TaskCommit{}, saved...)

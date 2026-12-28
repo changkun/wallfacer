@@ -1055,7 +1055,7 @@ export interface EventPlan {
 }
 
 /** EventType identifies the kind of event stored in a task's audit trail. */
-export type EventType = 'error' | 'feedback' | 'letter' | 'message' | 'output' | 'prompt_round' | 'prompt_round_revert' | 'span_end' | 'span_start' | 'state_change' | 'system';
+export type EventType = 'error' | 'letter' | 'message' | 'output' | 'prompt_round' | 'prompt_round_revert' | 'span_end' | 'span_start' | 'state_change' | 'system';
 
 /**
  * ExecutionEnvironment captures the runtime environment used for a task execution.
@@ -1063,10 +1063,6 @@ export type EventType = 'error' | 'feedback' | 'letter' | 'message' | 'output' |
  * reproducibility auditing and debugging when results differ between runs.
  */
 export interface ExecutionEnvironment {
-  /** set by earlier versions only */
-  container_image: string;
-  /** set by earlier versions only */
-  container_digest: string;
   /** e.g. "claude-opus-4-6" */
   model_name: string;
   /** empty string = default Anthropic endpoint */
@@ -2002,13 +1998,12 @@ export type OwnersOnly = 'never' | 'reason';
 export type Paths = string[];
 
 /**
- * PayloadLimits holds the effective pruning limits for the three
+ * PayloadLimits holds the effective pruning limits for the two
  * unboundedly-growing task slice fields. Values are exposed via GET /api/config
  * so the UI can display "showing last N entries" contextual messages.
  */
 export interface PayloadLimits {
   retry_history: number;
-  refine_sessions: number;
   prompt_history: number;
 }
 
@@ -2386,47 +2381,6 @@ export interface RecordPage {
   next: string;
 }
 
-/** RefinementJob is a run that reworked the prompt of a task in the backlog. */
-export interface RefinementJob {
-  id: string;
-  created_at: string;
-  status: RefinementJobStatus;
-  result?: string;
-  error?: string;
-  /** who created it, such as "runner" */
-  source?: string;
-}
-
-/** RefinementJobStatus represents the lifecycle state of a refinement job. */
-export type RefinementJobStatus = 'done' | 'failed' | 'running';
-
-/**
- * RefinementMessage is a single turn in a refinement chat session.
- * Kept for backward compatibility with older chat-based refinement sessions.
- */
-export interface RefinementMessage {
-  /** "user" or "assistant" */
-  role: string;
-  content: string;
-  created_at: string;
-}
-
-/**
- * RefinementSession records a single sandbox-based refinement run.
- * StartPrompt is the task prompt at the beginning of the session.
- * Result is the raw spec produced by the sandbox agent.
- * ResultPrompt is the prompt the user applied (may differ from Result if edited).
- * Messages is kept for backward compatibility with older chat-based sessions.
- */
-export interface RefinementSession {
-  id: string;
-  created_at: string;
-  start_prompt: string;
-  messages?: RefinementMessage[];
-  result?: string;
-  result_prompt?: string;
-}
-
 /** A ReleaseRequest is what a person chose in the dialog. */
 export interface ReleaseRequest {
   folder: string;
@@ -2637,8 +2591,6 @@ export interface Routine {
   routine_enabled: boolean;
   routine_next_run?: string;
   routine_last_fired_at?: string;
-  /** RoutineSpawnKind is the Kind of the tasks an older routine creates. */
-  routine_spawn_kind?: TaskKind;
   /** RoutineSpawnFlow is the flow of the tasks the routine creates. */
   routine_spawn_flow?: string;
   created_at: string;
@@ -3530,7 +3482,6 @@ export interface SystemPrompt {
 
 /** Task is the core domain model: a unit of work executed by an agent. */
 export interface Task {
-  schema_version: number;
   id: string;
   title?: string;
   title_generating?: boolean;
@@ -3546,10 +3497,11 @@ export interface Task {
   criteria?: string;
   prompt_history?: string[];
   retry_history?: RetryRecord[];
-  /** ExecutionAttempt survives pruning of older retry records. Zero uses the legacy history length. */
-  execution_attempt?: number;
-  refine_sessions?: RefinementSession[];
-  current_refinement?: RefinementJob;
+  /**
+   * ExecutionAttempt counts the times that the task was begun, from 1. RetryHistory has only
+   * the last of them.
+   */
+  execution_attempt: number;
   status: TaskStatus;
   archived?: boolean;
   session_id: string | null;
@@ -3557,8 +3509,6 @@ export interface Task {
   result: string | null;
   /** Trace is the record of an agentic run, a JSON object with nodes and edges. */
   trace?: string;
-  /** Lineage is the old name of Trace in stored tasks, and nil once one is read. */
-  lineage?: string;
   stop_reason: string | null;
   turns: number;
   budget?: Budget;
@@ -3596,7 +3546,7 @@ export interface Task {
   /**
    * Targets is, by folder, the branch that the work goes back onto: the one
    * that was checked out when the task got its worktree. It is absent for a
-   * folder that is no repository, and in tasks from before it was stored.
+   * folder that is no repository.
    */
   targets?: Record<string, string>;
   /** host repoPath → the last commit of the work that landed */
@@ -3624,8 +3574,6 @@ export interface Task {
   /** of the commit that a landing makes of what is uncommitted */
   commit_message?: string;
   mount_worktrees?: boolean;
-  /** deprecated: retained for migration compatibility */
-  model?: string;
   /** per-task model override; nil means use global default */
   model_override?: string;
   /**
@@ -3660,11 +3608,6 @@ export interface Task {
   /** Tested is, by folder, what the test has seen of the target. */
   tested?: Record<string, Tested>;
   /**
-   * PendingTestFeedback is what a failed test said, in tasks stored before it
-   * was a message, and empty once one is read.
-   */
-  pending_test_feedback?: string;
-  /**
    * CustomPassPatterns are user-supplied regex patterns applied to test output
    * before its verdict line is read. A match on any pattern returns "pass".
    */
@@ -3673,7 +3616,7 @@ export interface Task {
   custom_fail_patterns?: string[];
   /**
    * Kind identifies the execution mode (e.g. TaskKindTask, TaskKindRoutine).
-   * Empty string and "task" are equivalent: a standard implementation task.
+   * Empty is a standard implementation task.
    */
   kind?: TaskKind;
   /** FlowID is the flow the task runs; empty means the default for its Kind. */
@@ -3719,7 +3662,7 @@ export interface Task {
   /**
    * DependsOn lists UUIDs of tasks whose work must all have landed
    * before this task is eligible for auto-promotion.
-   * Nil/empty means no dependencies (backward-compatible default).
+   * Nil/empty means no dependencies.
    */
   depends_on?: string[];
   /**
@@ -3790,11 +3733,9 @@ export interface Task {
    * instance task (successful or not). Used by the UI to show "fired Xm ago".
    */
   routine_last_fired_at?: string;
-  /** RoutineSpawnKind is the Kind of the tasks an older routine creates. */
-  routine_spawn_kind?: TaskKind;
   /**
    * RoutineSpawnFlow is the flow of the tasks a routine creates; empty means
-   * the default for RoutineSpawnKind.
+   * the default one.
    */
   routine_spawn_flow?: string;
   /**
@@ -3914,7 +3855,7 @@ export interface TaskEvent {
 
 /**
  * TaskKind identifies the execution mode for a task.
- * The zero value ("") and "task" both mean a standard implementation task.
+ * The zero value means a standard implementation task.
  */
 export type TaskKind = '' | 'routine';
 

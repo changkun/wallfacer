@@ -7,7 +7,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"slices"
 
 	"latere.ai/x/pkg/metrics"
 
@@ -96,12 +95,11 @@ func failedTasksByCategory(wsMgr *workspace.Manager) []metrics.LabeledValue {
 	return vals
 }
 
-// openTasks returns the tasks of the open workspaces, without the records of
-// harness tests.
+// openTasks returns the tasks of the open workspaces.
 func openTasks(wsMgr *workspace.Manager, archived bool) []store.Task {
 	var tasks []store.Task
 	for _, open := range wsMgr.Opened() {
 		tasks = append(tasks, open.Store.ListTasks(context.Background(), archived)...)
 	}
-	return slices.DeleteFunc(tasks, func(t store.Task) bool { return t.IsHarnessTest() })
+	return tasks
 }

@@ -8,8 +8,6 @@ import (
 	"fmt"
 	"testing"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 // TestMutateTask_UpdatedAtPersistedAfterRefactoredMethod verifies that calling
@@ -265,101 +263,6 @@ func TestBuildAndSaveSummary_ExecutionDurationFallbackWithoutStartedAt(t *testin
 		t.Errorf("expected ExecutionDurationSeconds == DurationSeconds when StartedAt is nil, got %v vs %v",
 			summary.ExecutionDurationSeconds, summary.DurationSeconds)
 	}
-}
-
-// TestResetTaskForRetry_ClearsCurrentRefinement verifies that ResetTaskForRetry
-// always clears CurrentRefinement regardless of the freshStart flag.
-func TestResetTaskForRetry_ClearsCurrentRefinement(t *testing.T) {
-	for _, freshStart := range []bool{true, false} {
-		t.Run(fmt.Sprintf("freshStart=%v", freshStart), func(t *testing.T) {
-			s := newTestStore(t)
-			task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original prompt", Kind: TaskKindTask})
-			if err != nil {
-				t.Fatalf("CreateTask: %v", err)
-			}
-
-			// Older versions left such a job in the file.
-			job := &RefinementJob{
-				ID:     "job-1",
-				Status: RefinementJobStatusRunning,
-			}
-			if err := s.mutateTask(task.ID, func(t *Task) error { t.CurrentRefinement = job; return nil }); err != nil {
-				t.Fatal(err)
-			}
-
-			// Verify CurrentRefinement is set before reset.
-			before, _ := s.GetTask(bg(), task.ID)
-			if before.CurrentRefinement == nil {
-				t.Fatal("expected CurrentRefinement to be set before reset")
-			}
-
-			if err := s.ResetTaskForRetry(bg(), task.ID, "new prompt", freshStart); err != nil {
-				t.Fatalf("ResetTaskForRetry: %v", err)
-			}
-
-			got, _ := s.GetTask(bg(), task.ID)
-			if got.CurrentRefinement != nil {
-				t.Errorf("expected CurrentRefinement == nil after reset, got %+v", got.CurrentRefinement)
-			}
-		})
-	}
-}
-
-// TestResetTaskForRetry_ClearsRefinementSessionsOnFreshStart verifies that
-// RefineSessions is cleared when freshStart=true but preserved when freshStart=false.
-func TestResetTaskForRetry_ClearsRefinementSessionsOnFreshStart(t *testing.T) {
-	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original prompt", Kind: TaskKindTask})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-
-	// Older versions left such sessions in the file.
-	refined := func(s *Store, id uuid.UUID) {
-		t.Helper()
-		if err := s.mutateTask(id, func(t *Task) error {
-			t.RefineSessions = []RefinementSession{{ID: "session-1", StartPrompt: "original prompt", Result: "refined spec"}}
-			return nil
-		}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	refined(s, task.ID)
-
-	before, _ := s.GetTask(bg(), task.ID)
-	if len(before.RefineSessions) == 0 {
-		t.Fatal("expected the RefineSessions of the file")
-	}
-
-	t.Run("freshStart=false preserves sessions", func(t *testing.T) {
-		s2 := newTestStore(t)
-		task2, _ := s2.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original prompt", Kind: TaskKindTask})
-		refined(s2, task2.ID)
-
-		if err := s2.ResetTaskForRetry(bg(), task2.ID, "same prompt", false); err != nil {
-			t.Fatalf("ResetTaskForRetry(freshStart=false): %v", err)
-		}
-		got, _ := s2.GetTask(bg(), task2.ID)
-		if len(got.RefineSessions) == 0 {
-			t.Error("expected RefineSessions to be preserved when freshStart=false")
-		}
-		if got.CurrentRefinement != nil {
-			t.Error("expected CurrentRefinement to be nil regardless of freshStart")
-		}
-	})
-
-	t.Run("freshStart=true clears sessions", func(t *testing.T) {
-		if err := s.ResetTaskForRetry(bg(), task.ID, "new prompt", true); err != nil {
-			t.Fatalf("ResetTaskForRetry(freshStart=true): %v", err)
-		}
-		got, _ := s.GetTask(bg(), task.ID)
-		if len(got.RefineSessions) != 0 {
-			t.Errorf("expected RefineSessions to be cleared when freshStart=true, got %d sessions", len(got.RefineSessions))
-		}
-		if got.CurrentRefinement != nil {
-			t.Error("expected CurrentRefinement to be nil")
-		}
-	})
 }
 
 // TestResetTaskForRetry_RefreshesSearchIndex verifies that ResetTaskForRetry

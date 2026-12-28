@@ -4,7 +4,7 @@ import type { Message, Task } from '../src/api/types';
 export function aTask(over: Partial<Task> = {}): Task {
   const at = new Date().toISOString();
   return {
-    schema_version: 1, id: 't1', title: 'Task', prompt: '', status: 'backlog',
+    execution_attempt: 1, id: 't1', title: 'Task', prompt: '', status: 'backlog',
     session_id: null, result: null, stop_reason: null, turns: 0, position: 0,
     usage: { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, cost_usd: 0 },
     created_at: at, updated_at: at, ...over,

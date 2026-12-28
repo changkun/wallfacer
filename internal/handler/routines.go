@@ -40,16 +40,7 @@ var (
 		"This is no time of day. It needs a time like 09:00, days of the week and a time zone.")
 	failRoutineFlowUnknown = newFailure(http.StatusUnprocessableEntity, "routine_flow_unknown",
 		"The routine names a fleet that does not exist. Choose one of those listed.")
-	failRoutineKind = newFailure(http.StatusUnprocessableEntity, "routine_kind_unknown",
-		"A routine cannot start tasks of this kind.")
 )
-
-// allowedRoutineSpawnKinds bounds what a user may set as a routine's
-// spawn_kind at the API boundary. It prevents routines from spawning,
-// say, agent-session tasks that would confuse the lifecycle machinery.
-var allowedRoutineSpawnKinds = []store.TaskKind{
-	store.TaskKindTask,
-}
 
 // minRoutineIntervalMinutes guards against "fire every second" misuse.
 // Engine integration still respects RoutineEnabled=false for a hard pause,
@@ -86,8 +77,6 @@ type RoutineResponse struct {
 	RoutineEnabled     bool            `json:"routine_enabled"`
 	RoutineNextRun     *time.Time      `json:"routine_next_run,omitempty"`
 	RoutineLastFiredAt *time.Time      `json:"routine_last_fired_at,omitempty"`
-	// RoutineSpawnKind is the Kind of the tasks an older routine creates.
-	RoutineSpawnKind store.TaskKind `json:"routine_spawn_kind,omitempty"`
 	// RoutineSpawnFlow is the flow of the tasks the routine creates.
 	RoutineSpawnFlow string    `json:"routine_spawn_flow,omitempty"`
 	CreatedAt        time.Time `json:"created_at"`
@@ -115,7 +104,6 @@ func (h *Handler) routineResponse(t *store.Task) RoutineResponse {
 		RoutineEnabled:         t.RoutineEnabled,
 		RoutineNextRun:         t.RoutineNextRun,
 		RoutineLastFiredAt:     t.RoutineLastFiredAt,
-		RoutineSpawnKind:       t.RoutineSpawnKind,
 		RoutineSpawnFlow:       h.flowsRegistry().ResolveRoutineFlow(t),
 		CreatedAt:              t.CreatedAt,
 		UpdatedAt:              t.UpdatedAt,
@@ -227,7 +215,7 @@ func (b *Board) ListRoutineRuns(w http.ResponseWriter, r *http.Request) {
 }
 
 // CreateRoutine handles POST …/routines. It wraps the generic store
-// creation with routine-specific validation (whitelisted spawn kind,
+// creation with routine-specific validation (a flow that exists,
 // minimum interval), then persists a card with Kind=TaskKindRoutine.
 func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
@@ -237,7 +225,6 @@ func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 		Prompt    string      `json:"prompt"`
 		Files     []uuid.UUID `json:"files"`
 		Criteria  string      `json:"criteria"`
-		SpawnKind string      `json:"spawn_kind"`
 		SpawnFlow string      `json:"spawn_flow"`
 		Enabled   *bool       `json:"enabled"`
 		Tags      []string    `json:"tags"`
@@ -264,16 +251,11 @@ func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// spawn_flow wins over spawn_kind, which only older clients send.
-	spawnKind := store.TaskKind(req.SpawnKind)
 	if req.SpawnFlow != "" {
 		if _, known := b.flowsRegistry().Get(req.SpawnFlow); !known {
 			failWith(w, r, failRoutineFlowUnknown, nil, map[string]any{"flow": req.SpawnFlow})
 			return
 		}
-	} else if !slices.Contains(allowedRoutineSpawnKinds, spawnKind) {
-		fail(w, r, failRoutineKind, nil)
-		return
 	}
 
 	enabled := true
@@ -300,7 +282,6 @@ func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 		RoutineIntervalSeconds: value(req.IntervalMinutes) * 60,
 		RoutineDaily:           req.Daily,
 		RoutineEnabled:         enabled,
-		RoutineSpawnKind:       spawnKind,
 		RoutineSpawnFlow:       req.SpawnFlow,
 	}
 	req.apply(&opts)
@@ -315,7 +296,6 @@ func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 		"interval_seconds": task.RoutineIntervalSeconds,
 		"daily":            task.RoutineDaily,
 		"enabled":          task.RoutineEnabled,
-		"spawn_kind":       string(task.RoutineSpawnKind),
 		"spawn_flow":       task.RoutineSpawnFlow,
 	})
 	httpjson.Write(w, http.StatusCreated, b.routineResponse(task))

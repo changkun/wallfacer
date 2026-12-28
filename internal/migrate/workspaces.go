@@ -1,0 +1,249 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package migrate
+
+import (
+	"cmp"
+	"crypto/sha256"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+)
+
+func (m *migration) workspacesFile() string { return filepath.Join(m.Config, "workspaces.json") }
+
+// convertWorkspaces gives every workspace an ID and a place for its tasks. The first versions
+// had groups of folders in a file of its own, and found the tasks by the paths of the folders.
+func (m *migration) convertWorkspaces() error {
+	groups := filepath.Join(m.Config, "workspace-groups.json")
+	err := m.changeWorkspaces(nameWorkspace)
+	if errors.Is(err, fs.ErrNotExist) {
+		err = m.workspacesOf(groups)
+	}
+	if err != nil {
+		return err
+	}
+	return m.config.move(groups)
+}
+
+// changeWorkspaces has change look at each workspace, and writes the file when one of them
+// has changed.
+func (m *migration) changeWorkspaces(change func(workspace *record, was earlierWorkspace)) error {
+	raw, err := wholefile.Read(m.workspacesFile())
+	if err != nil {
+		return err
+	}
+	all, err := readWorkspaces(raw, change)
+	if err != nil {
+		return fmt.Errorf("read %s: %w", m.workspacesFile(), err)
+	}
+	if !slices.ContainsFunc(all, func(w *record) bool { return w.changed }) {
+		return nil
+	}
+	is, err := listOf(all)
+	if err != nil {
+		return err
+	}
+	return m.config.replace(m.workspacesFile(), is)
+}
+
+// earlierWorkspace has the fields of a workspace that are looked at.
+type earlierWorkspace struct {
+	ID         string            `json:"id"`
+	Folders    []string          `json:"folders"`
+	Workspaces []string          `json:"workspaces"` // its folders
+	DataKey    string            `json:"data_key"`
+	ShownTo    string            `json:"shown_to"` // the organization whose members see it
+	Shipping   map[string]string `json:"shipping"`
+}
+
+func readWorkspaces(raw []byte, change func(*record, earlierWorkspace)) ([]*record, error) {
+	var each []jsontext.Value
+	if err := json.Unmarshal(raw, &each, jsonopt.Read); err != nil {
+		return nil, err
+	}
+	var all []*record
+	for _, one := range each {
+		var was earlierWorkspace
+		w, err := parse(one, &was)
+		if err != nil {
+			return nil, err
+		}
+		change(w, was)
+		all = append(all, w)
+	}
+	return all, nil
+}
+
+func listOf(all []*record) ([]byte, error) {
+	list := []map[string]jsontext.Value{}
+	for _, r := range all {
+		if r.fault != nil {
+			return nil, r.fault
+		}
+		list = append(list, r.fields)
+	}
+	return json.Marshal(list, jsonopt.Write, jsontext.WithIndent("  "))
+}
+
+func nameWorkspace(w *record, was earlierWorkspace) {
+	folders := was.Folders
+	if len(folders) == 0 && len(was.Workspaces) > 0 {
+		folders = cleaned(was.Workspaces)
+		w.set("folders", folders)
+	}
+	if was.ID == "" {
+		w.set("id", uuid.NewString())
+	}
+	if was.DataKey == "" {
+		w.set("data_key", keyOfFolders(folders))
+	}
+	if was.ShownTo != "" {
+		w.set("organization", was.ShownTo)
+		w.set("shown", true)
+	}
+	w.drop("workspaces", "shown_to")
+}
+
+func cleaned(folders []string) []string {
+	var paths []string
+	for _, folder := range folders {
+		if folder = strings.TrimSpace(folder); folder != "" {
+			paths = append(paths, filepath.Clean(folder))
+		}
+	}
+	slices.Sort(paths)
+	return slices.Compact(paths)
+}
+
+// keyOfFolders returns the name of the folder that has the tasks of a group of folders.
+func keyOfFolders(folders []string) string {
+	sum := sha256.Sum256([]byte(strings.Join(slices.Sorted(slices.Values(folders)), ":")))
+	return fmt.Sprintf("%x", sum[:8])
+}
+
+// workspacesOf makes workspaces of the groups in a file, and of the tasks that belong to none
+// of them, because the folders of their group have changed since.
+func (m *migration) workspacesOf(file string) error {
+	raw, err := wholefile.Read(file)
+	if errors.Is(err, fs.ErrNotExist) {
+		raw, err = []byte("[]"), nil
+	}
+	if err != nil {
+		return err
+	}
+	known := map[string]bool{}
+	now := time.Now().UTC().Format(time.RFC3339)
+	all, err := readWorkspaces(raw, func(w *record, was earlierWorkspace) {
+		nameWorkspace(w, was)
+		w.set("created_at", now)
+		w.set("updated_at", now)
+	})
+	if err != nil {
+		return fmt.Errorf("read %s: %w", file, err)
+	}
+	// Two groups of the same folders had the same tasks.
+	all = slices.DeleteFunc(all, func(w *record) bool {
+		key := string(w.fields["data_key"])
+		defer func() { known[key] = true }()
+		return known[key]
+	})
+	lost, err := m.lostTasks(func(key string) bool { return known[`"`+key+`"`] })
+	if err != nil {
+		return err
+	}
+	for _, key := range slices.Sorted(maps.Keys(lost)) {
+		w := &record{fields: map[string]jsontext.Value{}}
+		for name, value := range map[string]any{
+			"id": uuid.NewString(), "name": "Recovered " + key[:6], "folders": lost[key], "data_key": key, "dormant": true,
+			"created_at": now, "updated_at": now,
+		} {
+			w.set(name, value)
+		}
+		all = append(all, w)
+	}
+	if len(all) == 0 {
+		return nil
+	}
+	is, err := listOf(all)
+	if err != nil {
+		return err
+	}
+	return wholefile.Write(m.workspacesFile(), is, 0o644)
+}
+
+// dataKey is how the folders with the tasks of a workspace are called.
+var dataKey = regexp.MustCompile(`^[0-9a-f]{16}$`)
+
+// lostTasks returns the folders with tasks that no workspace has, by their names, with the
+// folders that the tasks worked in.
+func (m *migration) lostTasks(isKnown func(key string) bool) (map[string][]string, error) {
+	dirs, err := foldersIn(m.Data)
+	if err != nil {
+		return nil, err
+	}
+	lost := map[string][]string{}
+	for _, dir := range dirs {
+		key := filepath.Base(dir)
+		if !dataKey.MatchString(key) || isKnown(key) {
+			continue
+		}
+		tasks, err := foldersIn(dir)
+		if err != nil {
+			return nil, err
+		}
+		worked, used := map[string]bool{}, false
+		for _, task := range tasks {
+			raw, err := wholefile.Read(filepath.Join(task, taskFile))
+			if err != nil {
+				continue
+			}
+			used = true
+			var was struct {
+				Worktrees map[string]string `json:"worktree_paths"`
+			}
+			if json.Unmarshal(raw, &was, jsonopt.Read) != nil {
+				continue
+			}
+			for folder := range was.Worktrees {
+				if info, err := os.Stat(folder); err == nil && info.IsDir() {
+					worked[folder] = true
+				}
+			}
+		}
+		if used {
+			lost[key] = cleaned(slices.Collect(maps.Keys(worked)))
+			logger.Main.Info("found tasks that belong to no workspace", "folder", dir)
+		}
+	}
+	return lost, nil
+}
+
+// pushEach has the workspaces push whose owner has not chosen how work lands.
+func (m *migration) pushEach() error {
+	err := m.changeWorkspaces(func(w *record, was earlierWorkspace) {
+		if cmp.Or(was.Shipping["land"], was.Shipping["release"], was.Shipping["check"], was.Shipping["command"]) == "" {
+			w.set("shipping", map[string]string{"land": "push", "check": "", "release": "none", "command": ""})
+		}
+	})
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}

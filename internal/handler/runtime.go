@@ -61,9 +61,7 @@ func (h *Handler) GetRuntimeStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, open := range h.workspace.Opened() {
 		for _, t := range open.Store.TasksForPrincipal(r.Context(), principalFromRequest(r), true) {
-			if !t.IsHarnessTest() {
-				taskStates[t.Status]++
-			}
+			taskStates[t.Status]++
 		}
 	}
 

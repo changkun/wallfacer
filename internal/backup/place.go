@@ -26,6 +26,10 @@ const (
 
 	asidePrefix  = "before-restore-"
 	unpackPrefix = "restoring-"
+
+	// MigrationPrefix begins the name of the folder with the files that package migrate has
+	// replaced.
+	MigrationPrefix = "before-migration-"
 )
 
 // leftOut reports whether a file or folder of the folder stays out of a backup, by its
@@ -35,7 +39,7 @@ func leftOut(name string, secrets bool) bool {
 	base := path.Base(name)
 	switch {
 	case strings.HasPrefix(base, ".tmp-"), // atomicfile is writing it
-		strings.HasPrefix(base, asidePrefix), strings.HasPrefix(base, unpackPrefix):
+		strings.HasPrefix(base, asidePrefix), strings.HasPrefix(base, unpackPrefix), strings.HasPrefix(base, MigrationPrefix):
 		return true
 	case path.Dir(name) == "calendars" && strings.HasPrefix(base, "read-"):
 		return true

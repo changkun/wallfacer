@@ -486,6 +486,16 @@ func (r Retired) Remove(path string) error {
 	return updateFile(path, gone)
 }
 
+// Set changes settings by their names. An empty value takes the line of one out, also when
+// this package does not know the name.
+func Set(path string, values map[string]string) error {
+	updates := map[string]*string{}
+	for name, value := range values {
+		updates[name] = &value
+	}
+	return updateFile(path, updates)
+}
+
 // updateFile reads the env file at path and applies the given updates map.
 // It delegates to updateRawWithUpdates after reading the file contents.
 func updateFile(path string, updates map[string]*string) error {

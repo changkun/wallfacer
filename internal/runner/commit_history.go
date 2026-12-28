@@ -93,7 +93,7 @@ func discoverTaskCommits(ctx context.Context, task *store.Task, turn int, saved 
 			if err := cmd.Run(); err != nil {
 				return nil, fmt.Errorf("read commit patch: %w", err)
 			}
-			commits = append(commits, store.TaskCommit{Repository: repo, Hash: hash, Subject: fields[0], Author: fields[1], AuthoredAt: date, Attempt: task.CurrentAttempt(), Turn: max(turn, 1), Patch: string(patch.data), PatchTruncated: patch.truncated})
+			commits = append(commits, store.TaskCommit{Repository: repo, Hash: hash, Subject: fields[0], Author: fields[1], AuthoredAt: date, Attempt: task.ExecutionAttempt, Turn: max(turn, 1), Patch: string(patch.data), PatchTruncated: patch.truncated})
 		}
 	}
 	return commits, nil

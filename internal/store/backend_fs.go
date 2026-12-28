@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/ndjson"
@@ -81,27 +80,11 @@ func (b *FilesystemBackend) LoadAll() ([]*Task, error) {
 			continue
 		}
 
-		// Determine file mod time for defaulting missing timestamps.
-		var modTime time.Time
-		if fi, err := os.Stat(taskPath); err == nil {
-			modTime = fi.ModTime()
-		} else {
-			modTime = time.Now()
-		}
-
-		task, changed, err := migrateTaskJSON(raw, modTime)
-		if err != nil {
+		var task Task
+		if err := json.Unmarshal(raw, &task, jsonopt.Read); err != nil {
 			logger.Store.Warn("skipping task", "name", entry.Name(), "error", err)
 			continue
 		}
-
-		// Persist migrated task back to disk so future loads skip migration.
-		if changed {
-			if err := b.SaveTask(&task); err != nil {
-				logger.Store.Warn("failed to persist migrated task", "name", entry.Name(), "error", err)
-			}
-		}
-
 		tasks = append(tasks, &task)
 	}
 	return tasks, nil

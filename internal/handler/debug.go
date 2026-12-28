@@ -182,7 +182,6 @@ func (b *Board) GetSpanStats(w http.ResponseWriter, r *http.Request) {
 	period := analytics.Last(days, time.Now())
 
 	tasks := s.TasksForPrincipal(r.Context(), caller, true)
-	tasks = slices.DeleteFunc(tasks, func(t store.Task) bool { return t.IsHarnessTest() })
 	durations := make(map[string][]int64) // phase → []durationMs
 	spansTotal := 0
 

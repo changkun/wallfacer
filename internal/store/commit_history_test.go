@@ -117,7 +117,7 @@ func TestCommitHistoryAttemptSurvivesRetryPruning(t *testing.T) {
 		t.Fatal(err)
 	}
 	updated, err := reopened.GetTask(bg(), task.ID)
-	if err != nil || updated.CurrentAttempt() != 5 || len(updated.RetryHistory) != 1 {
+	if err != nil || updated.ExecutionAttempt != 5 || len(updated.RetryHistory) != 1 {
 		t.Fatal("attempt count followed pruned retry records")
 	}
 }

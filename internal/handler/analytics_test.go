@@ -84,9 +84,6 @@ func TestAnalytics_PagesAgree(t *testing.T) {
 	a.spend(t, both, now.AddDate(0, 0, -40), store.SandboxActivityImplementation, 1)
 	a.spend(t, both, now, store.SandboxActivityImplementation, 2)
 	a.spend(t, both, now, store.SandboxActivityTest, 0.5)
-	probe, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "Reply with PASS.", Tags: []string{"sandbox-test"}})
-	must(t, err)
-	a.spend(t, probe.ID, now, store.SandboxActivityImplementation, 9)
 	a.seed(t, store.TaskStatusDone, "") // spent nothing
 
 	for _, tc := range []struct {
@@ -136,7 +133,7 @@ func TestAnalytics_Chats(t *testing.T) {
 	ws := t.TempDir()
 	a := newAPI(t, ws)
 	for group, usd := range map[string]float64{prompts.WorkspaceDataKey([]string{ws}): 0.25, "another": 4} {
-		must(t, store.AppendAgentSessionUsage(a.config, group, store.TurnUsageRecord{Timestamp: time.Now(), CostUSD: usd}))
+		must(t, store.AppendAgentSessionUsage(a.config, group, store.TurnUsageRecord{Timestamp: time.Now(), CostUSD: usd, SubAgent: store.SandboxActivityAgentSession}))
 		must(t, store.AppendAgentSessionUsage(a.config, group, store.TurnUsageRecord{Timestamp: time.Now(), CostUSD: 2 * usd, SubAgent: store.SandboxActivityNote}))
 	}
 	usage, stats := a.analytics(t, "?days=1")
@@ -167,9 +164,6 @@ func TestAnalytics_Timing(t *testing.T) {
 	a := newManagedAPI(t, t.TempDir())
 	a.seed(t, store.TaskStatusDone, "")
 	a.seed(t, store.TaskStatusFailed, "")
-	probe, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "Reply with PASS.", Tags: []string{"sandbox-test"}})
-	must(t, err)
-	must(t, a.s.ForceUpdateTaskStatus(t.Context(), probe.ID, store.TaskStatusFailed))
 
 	type timing struct {
 		Scanned    int `json:"tasks_scanned"`

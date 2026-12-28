@@ -4,7 +4,6 @@
 package store_test
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -130,8 +129,9 @@ func TestSend_ToATaskThatIsOver(t *testing.T) {
 // A task that goes on after its work has landed can be cancelled. That takes nothing
 // back.
 func TestSend_ToATaskThatWasCancelledLater(t *testing.T) {
-	n := newNeighbours(t, store.TaskStatusInProgress, store.TaskStatusDone)
-	must(t, n.UpdateTaskCommitHashes(t.Context(), n.other, map[string]string{"/a/repo": "abc123"}))
+	n := newNeighbours(t, store.TaskStatusInProgress, store.TaskStatusCommitting)
+	must(t, n.UpdateTaskCommitHashes(t.Context(), n.other, map[string]string{"/a/repo": "abc123"}),
+		n.UpdateTaskStatus(t.Context(), n.other, store.TaskStatusDone))
 	_, err := n.Post(t.Context(), n.other, fromPerson("and the docs"))
 	must(t, err, n.CancelTask(t.Context(), n.other))
 	n.ask("Do you still rename Store.Get?")
@@ -333,31 +333,6 @@ func TestPost_ToATaskThatIsDone(t *testing.T) {
 	b.post(fromPerson("thanks"))
 	if third := land(nil); len(third.Merges) != 2 || third.CommitHashes["/a"] != "a2" {
 		t.Errorf("merges %+v, commits %v, want nothing new", third.Merges, third.CommitHashes)
-	}
-}
-
-// A task that was done before the merges were stored has landed all the same, and
-// keeps its session and its one merge when it goes on.
-func TestPost_ToATaskOfAnEarlierVersion(t *testing.T) {
-	b := oldTask(t, `"schema_version":4,"status":"done","archived":true,"branch_name":"task/old",
-		"worktree_paths":{"/a":"/gone"},"commit_hashes":{"/a":"a1"},"base_commit_hashes":{"/a":"a0"}`)
-	if !b.task().HasLanded() {
-		t.Error("work that is done counts as not landed")
-	}
-	b.post(fromPerson("and the docs"))
-	b.restart()
-	b.wantWaiting("and the docs")
-	task := b.task()
-	if got := task.Landings(); len(got) != 1 || got[0].Commits["/a"] != "a1" {
-		t.Errorf("landings = %+v, want the first", got)
-	}
-	if got := task.Merges; len(got) != 1 || got[0].Commits["/a"] != "a1" || got[0].Bases["/a"] != "a0" || got[0].At.IsZero() {
-		t.Errorf("merges = %+v, want the one of the earlier version", got)
-	}
-	if task.Status != store.TaskStatusInProgress || task.Archived || *task.SessionID != "s1" ||
-		len(task.WorktreePaths) != 0 || task.BranchName != fmt.Sprintf("task/%s-2", b.id.String()[:8]) {
-		t.Errorf("status %s, archived %v, session %s, worktrees %v, branch %s",
-			task.Status, task.Archived, *task.SessionID, task.WorktreePaths, task.BranchName)
 	}
 }
 

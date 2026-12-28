@@ -24,7 +24,6 @@ func mkRoutine(t *testing.T, s *Store) *Task {
 		Kind:                   TaskKindRoutine,
 		RoutineIntervalSeconds: 3600,
 		RoutineEnabled:         true,
-		RoutineSpawnKind:       TaskKindTask,
 	})
 	if err != nil {
 		t.Fatalf("create routine: %v", err)
@@ -62,12 +61,12 @@ func TestCreateTaskWithOptions_NonRoutineIgnoresRoutineFields(t *testing.T) {
 		Prompt:                 "normal task",
 		RoutineIntervalSeconds: 999,
 		RoutineEnabled:         true,
-		RoutineSpawnKind:       TaskKindRoutine,
+		RoutineSpawnFlow:       "implement",
 	})
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	if task.RoutineIntervalSeconds != 0 || task.RoutineEnabled || task.RoutineSpawnKind != "" {
+	if task.RoutineIntervalSeconds != 0 || task.RoutineEnabled || task.RoutineSpawnFlow != "" {
 		t.Fatalf("non-routine task leaked routine fields: %+v", task)
 	}
 }
@@ -194,15 +193,13 @@ func TestUpdateRoutineWriters_UnknownID(t *testing.T) {
 }
 
 func TestRoutineFields_OmitEmptyForNonRoutineTask(t *testing.T) {
-	// A plain task must not serialize any routine_* field, so existing
-	// task.json files on disk remain byte-identical after upgrade.
 	task := &Task{ID: uuid.New(), Kind: TaskKindTask, Status: TaskStatusBacklog}
 	raw, err := json.Marshal(task, jsonopt.Write)
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
 	encoded := string(raw)
-	for _, needle := range []string{"routine_interval", "routine_enabled", "routine_next_run", "routine_last_fired", "routine_spawn_kind"} {
+	for _, needle := range []string{"routine_interval", "routine_enabled", "routine_next_run", "routine_last_fired", "routine_spawn_flow"} {
 		if strings.Contains(encoded, needle) {
 			t.Fatalf("non-routine JSON leaked %q: %s", needle, encoded)
 		}

@@ -17,19 +17,16 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/constants"
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// pruneTaskPayload trims the three unboundedly-growing slice fields on t to
+// pruneTaskPayload trims the two unboundedly-growing slice fields on t to
 // their configured limits, retaining the most-recent (tail) entries. It
 // operates in-place and is a no-op when a limit is 0 or the slice is already
 // within bounds.
 func (s *Store) pruneTaskPayload(t *Task) {
 	t.RetryHistory = lastN(t.RetryHistory, s.retryHistoryLimit)
-	t.RefineSessions = lastN(t.RefineSessions, s.refineSessionsLimit)
 	t.PromptHistory = lastN(t.PromptHistory, s.promptHistoryLimit)
 }
 
@@ -42,11 +39,9 @@ func lastN[T any](s []T, n int) []T {
 	return s[len(s)-n:]
 }
 
-// saveTask stamps the schema version, prunes payload, and delegates
-// persistence to the storage backend.
+// saveTask prunes payload, and delegates persistence to the storage backend.
 // Must be called with s.mu held for writing.
 func (s *Store) saveTask(task *Task) error {
-	task.SchemaVersion = constants.CurrentTaskSchemaVersion
 	// Shallow copy: pruning operates on the copy's slice headers so the
 	// in-memory task retains its full-length slices while the disk copy
 	// is bounded. Slice elements are not mutated, so sharing is safe.
@@ -106,8 +101,8 @@ func (s *Store) SaveTurnOutput(ctx context.Context, taskID uuid.UUID, turn int, 
 	for _, part := range []struct {
 		name   string
 		data   []byte
-		always bool // the turn is known by it
-	}{{turnPrinted, out.Stdout, true}, {turnErrors, out.Stderr, false}, {turnEvents, out.Events, false}} {
+		always bool
+	}{{turnPrinted, out.Stdout, true}, {turnErrors, out.Stderr, false}, {turnEvents, out.Events, true}} {
 		if len(part.data) == 0 && !part.always {
 			continue
 		}
@@ -171,31 +166,9 @@ func (s *Store) TurnPrinted(_ context.Context, id uuid.UUID, turn int) ([]byte, 
 	return slices.Concat(printed, []byte("\n"), faults), errors.Join(err, faultsErr)
 }
 
-// TurnEvents returns what the agent did in a turn, see [harness.ReadEvents]. The turns of
-// earlier versions have only the output, which is read as that of the task's program.
-func (s *Store) TurnEvents(ctx context.Context, id uuid.UUID, turn int) ([]byte, error) {
-	events, err := s.ReadBlob(id, turnKey(turn, turnEvents))
-	if !errors.Is(err, os.ErrNotExist) {
-		return events, err
-	}
-	task, err := s.GetTask(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	printed, err := s.ReadBlob(id, turnKey(turn, turnPrinted))
-	if err != nil {
-		return nil, err
-	}
-	var read bytes.Buffer
-	agent := harness.Listen(task.Sandbox, &read)
-	_, _ = agent.Write(printed) // a listener takes everything
-	agent.End()
-	for line := range bytes.Lines(printed) {
-		if bytes.Contains(line, []byte(truncationNotice)) {
-			read.Write(line)
-		}
-	}
-	return read.Bytes(), nil
+// TurnEvents returns what the agent did in a turn, see [harness.ReadEvents].
+func (s *Store) TurnEvents(_ context.Context, id uuid.UUID, turn int) ([]byte, error) {
+	return s.ReadBlob(id, turnKey(turn, turnEvents))
 }
 
 // SaveSummary atomically writes the immutable task summary for a completed task.

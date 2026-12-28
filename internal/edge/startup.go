@@ -17,7 +17,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/metrics"
@@ -33,6 +32,7 @@ import (
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/linear"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/migrate"
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/rules"
@@ -51,6 +51,9 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	if err := initConfigDir(configDir, cfg.EnvFile); err != nil {
 		return nil, err
 	}
+	if err := migrate.Run(backup.Place{Config: configDir, Data: cfg.DataDir, EnvFile: cfg.EnvFile}); err != nil {
+		return nil, err
+	}
 	folder, err := useFolder(configDir)
 	if err != nil {
 		return nil, err
@@ -60,14 +63,10 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 			folder.Close()
 		}
 	}()
-	migrateConfigDir(configDir, cfg.DataDir)
 
 	wsMgr := workspace.NewManager(workspace.Config{ConfigDir: configDir, DataDir: cfg.DataDir, OpenStore: store.NewFileStore})
 	settings, err := readSettings(configDir, cfg.EnvFile)
 	if err != nil {
-		return nil, err
-	}
-	if err := moveAutoPush(cfg.EnvFile, wsMgr); err != nil {
 		return nil, err
 	}
 	signIn, err := newAccount(settings, cfg.Addr, configDir)
@@ -257,43 +256,6 @@ func startTelemetry(logFormat, version string) func(context.Context) error {
 		logger.Main.Warn("otlp logs init failed; continuing on stdout", "error", err)
 	}
 	return shutdown
-}
-
-// migrateConfigDir brings the files of earlier versions to their present form.
-// It does nothing when there are none, and runs before anything reads them.
-func migrateConfigDir(configDir, dataDir string) {
-	if moved, err := store.MigrateAgentSessionsDir(configDir); err != nil {
-		logger.Main.Warn("agent-sessions dir migration failed", "error", err)
-	} else if moved {
-		logger.Main.Info("migrated legacy planning/ dir to agent-sessions/")
-	}
-	stamp := time.Now().UTC().Format("20060102-150405")
-	if migrated, err := workspace.MigrateToWorkspaces(configDir, dataDir, stamp); err != nil {
-		logger.Main.Warn("workspace migration failed", "error", err)
-	} else if migrated {
-		logger.Main.Info("migrated workspace groups to workspaces.json")
-	}
-	// The tokens of GitHub that were borrowed from latere.ai. Nothing reads them,
-	// so nobody would notice that they are still on the disk.
-	if err := os.RemoveAll(filepath.Join(configDir, "github")); err != nil {
-		logger.Main.Warn("the old tokens of GitHub could not be deleted", "error", err)
-	}
-}
-
-// moveAutoPush makes a choice of each workspace of the switch that had all of them
-// push. Work would not be pushed any more when it was lost, so the server does not
-// start without it.
-func moveAutoPush(envFile string, m *workspace.Manager) error {
-	retired, err := envconfig.ReadRetired(envFile)
-	if err != nil {
-		return err
-	}
-	if retired.AutoPush {
-		if err := m.PushByDefault(); err != nil {
-			return fmt.Errorf("have the workspaces push as WALLFACER_AUTO_PUSH says: %w", err)
-		}
-	}
-	return retired.Remove(envFile)
 }
 
 func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace.Manager, connection *github.Connection, book *rules.Book, reg *metrics.Registry) (*runner.Runner, error) {

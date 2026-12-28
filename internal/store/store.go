@@ -81,9 +81,8 @@ type Store struct {
 	// Payload pruning limits. A value of 0 disables pruning for that field.
 	// Configured at startup from environment variables with fallback to the
 	// Default* constants in models.go.
-	retryHistoryLimit   int
-	refineSessionsLimit int
-	promptHistoryLimit  int
+	retryHistoryLimit  int
+	promptHistoryLimit int
 
 	// maxTurnOutputBytes is the effective per-turn output size limit read from
 	// WALLFACER_MAX_TURN_OUTPUT_BYTES. 0 means unlimited.
@@ -111,21 +110,20 @@ type Store struct {
 // existing tasks from the backend into memory.
 func NewStore(backend StorageBackend) (*Store, error) {
 	s := &Store{
-		backend:             backend,
-		openID:              uuid.NewString(),
-		tasks:               make(map[uuid.UUID]*Task),
-		deleted:             make(map[uuid.UUID]*Task),
-		events:              make(map[uuid.UUID][]TaskEvent),
-		nextSeq:             make(map[uuid.UUID]int),
-		eventsLoaded:        make(map[uuid.UUID]bool),
-		tasksByStatus:       make(map[TaskStatus]map[uuid.UUID]struct{}),
-		searchIndex:         make(map[uuid.UUID]indexedTaskText),
-		hub:                 pubsub.NewHub[TaskDelta](pubsub.WithClone(cloneTaskDelta)),
-		comments:            pubsub.NewHub[struct{}](),
-		retryHistoryLimit:   envutil.Int("WALLFACER_RETRY_HISTORY_LIMIT", constants.DefaultRetryHistoryLimit),
-		refineSessionsLimit: envutil.Int("WALLFACER_REFINE_SESSIONS_LIMIT", constants.DefaultRefineSessionsLimit),
-		promptHistoryLimit:  envutil.Int("WALLFACER_PROMPT_HISTORY_LIMIT", constants.DefaultPromptHistoryLimit),
-		maxTurnOutputBytes:  envutil.Int("WALLFACER_MAX_TURN_OUTPUT_BYTES", constants.DefaultMaxTurnOutputBytes),
+		backend:            backend,
+		openID:             uuid.NewString(),
+		tasks:              make(map[uuid.UUID]*Task),
+		deleted:            make(map[uuid.UUID]*Task),
+		events:             make(map[uuid.UUID][]TaskEvent),
+		nextSeq:            make(map[uuid.UUID]int),
+		eventsLoaded:       make(map[uuid.UUID]bool),
+		tasksByStatus:      make(map[TaskStatus]map[uuid.UUID]struct{}),
+		searchIndex:        make(map[uuid.UUID]indexedTaskText),
+		hub:                pubsub.NewHub[TaskDelta](pubsub.WithClone(cloneTaskDelta)),
+		comments:           pubsub.NewHub[struct{}](),
+		retryHistoryLimit:  envutil.Int("WALLFACER_RETRY_HISTORY_LIMIT", constants.DefaultRetryHistoryLimit),
+		promptHistoryLimit: envutil.Int("WALLFACER_PROMPT_HISTORY_LIMIT", constants.DefaultPromptHistoryLimit),
+		maxTurnOutputBytes: envutil.Int("WALLFACER_MAX_TURN_OUTPUT_BYTES", constants.DefaultMaxTurnOutputBytes),
 	}
 
 	if b, ok := backend.(interface{ Dir() string }); ok {
@@ -196,14 +194,13 @@ func (s *Store) removeFromStatusIndex(status TaskStatus, id uuid.UUID) {
 	delete(s.tasksByStatus[status], id)
 }
 
-// GetPayloadLimits returns the effective pruning limits for the three
+// GetPayloadLimits returns the effective pruning limits for the two
 // unboundedly-growing task slice fields. These are reported via GET /api/config
 // so the UI can display contextual "showing last N entries" messages.
 func (s *Store) GetPayloadLimits() PayloadLimits {
 	return PayloadLimits{
-		RetryHistory:   s.retryHistoryLimit,
-		RefineSessions: s.refineSessionsLimit,
-		PromptHistory:  s.promptHistoryLimit,
+		RetryHistory:  s.retryHistoryLimit,
+		PromptHistory: s.promptHistoryLimit,
 	}
 }
 

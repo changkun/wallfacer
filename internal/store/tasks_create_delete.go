@@ -18,7 +18,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/comments"
-	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -68,8 +67,7 @@ type TaskCreateOptions struct {
 	RoutineIntervalSeconds int
 	RoutineDaily           *schedule.Daily // in place of the interval
 	RoutineEnabled         bool
-	RoutineSpawnKind       TaskKind // legacy; prefer RoutineSpawnFlow
-	RoutineSpawnFlow       string   // flow slug; wins over SpawnKind
+	RoutineSpawnFlow       string // flow slug
 
 	// Principal / org attribution. Empty on anonymous / local calls;
 	// populated at the handler boundary from auth.PrincipalFromContext.
@@ -192,20 +190,20 @@ func newTask(opts TaskCreateOptions) *Task {
 	now := time.Now()
 
 	task := &Task{
-		SchemaVersion:   constants.CurrentTaskSchemaVersion,
-		ID:              id,
-		Title:           opts.Title,
-		Prompt:          opts.Prompt,
-		Criteria:        opts.Criteria,
-		Status:          TaskStatusBacklog,
-		Turns:           0,
-		Budget:          opts.Budget,
-		MountWorktrees:  opts.MountWorktrees,
-		Kind:            opts.Kind,
-		FlowID:          opts.FlowID,
-		CreatedAt:       now,
-		UpdatedAt:       now,
-		AutoRetryBudget: maps.Clone(defaultAutoRetryBudget),
+		ID:               id,
+		Title:            opts.Title,
+		Prompt:           opts.Prompt,
+		Criteria:         opts.Criteria,
+		Status:           TaskStatusBacklog,
+		ExecutionAttempt: 1,
+		Turns:            0,
+		Budget:           opts.Budget,
+		MountWorktrees:   opts.MountWorktrees,
+		Kind:             opts.Kind,
+		FlowID:           opts.FlowID,
+		CreatedAt:        now,
+		UpdatedAt:        now,
+		AutoRetryBudget:  maps.Clone(defaultAutoRetryBudget),
 	}
 
 	// Tags: deep-copy to protect store state from caller mutation.
@@ -273,7 +271,6 @@ func newTask(opts TaskCreateOptions) *Task {
 		task.RoutineIntervalSeconds = opts.RoutineIntervalSeconds
 		task.RoutineDaily = opts.RoutineDaily
 		task.RoutineEnabled = opts.RoutineEnabled
-		task.RoutineSpawnKind = opts.RoutineSpawnKind
 		task.RoutineSpawnFlow = opts.RoutineSpawnFlow
 	}
 

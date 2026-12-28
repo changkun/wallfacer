@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -84,15 +83,11 @@ func newToposPinnedTask(t *testing.T, s *store.Store, prompt string) *store.Task
 	return task
 }
 
-// writeTurnFile gives buildActivityLog one turn of agent activity to summarize.
-func writeTurnFile(t *testing.T, s *store.Store, task *store.Task, name string) {
+// saveTurn gives buildActivityLog one turn of agent activity to summarize.
+func saveTurn(t *testing.T, s *store.Store, task *store.Task) {
 	t.Helper()
-	outputsDir := filepath.Join(s.DataDir(), task.ID.String(), "outputs")
-	if err := os.MkdirAll(outputsDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	turnData := `{"type":"assistant","message":{"content":[{"type":"text","text":"Starting work"}]}}`
-	if err := os.WriteFile(filepath.Join(outputsDir, name), []byte(turnData), 0o644); err != nil {
+	did := store.TurnOutput{Events: []byte(`{"kind":"assistant","text":"Starting work"}` + "\n")}
+	if err := s.SaveTurnOutput(t.Context(), task.ID, 1, did); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -213,7 +208,7 @@ func TestGenerateOversight_ToposPinnedTask(t *testing.T) {
 	envFile, _ := scriptedModel(t, `{"phases":[{"timestamp":"2024-01-15T10:00:00Z","title":"Explored codebase","summary":"Read key files","tools_used":["Read"],"actions":["Read main.go"]}]}`)
 	r.envFile = envFile
 	task := newToposPinnedTask(t, s, "add a health endpoint")
-	writeTurnFile(t, s, task, "turn-0001.json")
+	saveTurn(t, s, task)
 
 	r.GenerateOversight(task.ID)
 	oversight, err := s.GetOversight(task.ID)

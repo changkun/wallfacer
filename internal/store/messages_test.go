@@ -6,8 +6,6 @@ package store_test
 import (
 	"encoding/json/v2"
 	"errors"
-	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 
@@ -382,46 +380,4 @@ func TestRetryKeepsWhatPeopleSaid(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.wantWaiting("use a map")
-}
-
-// A task that an earlier version stored had what a failed test said in a field
-// of its own.
-func TestOldTaskKeepsWhatItsTestSaid(t *testing.T) {
-	b := oldTask(t, `"schema_version":3,"status":"waiting","last_test_result":"fail","test_fail_count":2,
-		"pending_test_feedback":"signs are not read"`)
-	file := filepath.Join(b.dir, b.id.String(), "task.json")
-	old, err := os.ReadFile(file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for range 2 { // the second start reads what the first one has written
-		b.wantWaiting("signs are not read")
-		if m := b.task().Inbox[0]; m.About != store.AboutTest || m.From.Kind != store.FromWallfacer || m.ID == uuid.Nil {
-			t.Errorf("message = %+v", m)
-		}
-		b.restart()
-	}
-	if raw, err := os.ReadFile(file); err != nil || slices.Contains([]string{"", string(old)}, string(raw)) {
-		t.Errorf("the task was not stored in the new form: %v", err)
-	}
-}
-
-// oldTask is a store with a task as an earlier version wrote it. fields are the
-// ones that the test is about.
-func oldTask(t *testing.T, fields string) *mailbox {
-	t.Helper()
-	dir, id := t.TempDir(), uuid.New()
-	old := `{"id":"` + id.String() + `","prompt":"count the signs","session_id":"s1","result":"done","turns":2,"timeout":60,
-		"created_at":"2026-01-02T03:04:05Z","updated_at":"2026-01-02T03:05:05Z","auto_retry_budget":{},"position":0,"usage":{},` + fields + `}`
-	if err := os.MkdirAll(filepath.Join(dir, id.String()), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, id.String(), "task.json"), []byte(old), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	s, err := storetest.NewFileStore(t, dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return &mailbox{Store: s, t: t, dir: dir, id: id}
 }

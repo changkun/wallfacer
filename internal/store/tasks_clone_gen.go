@@ -21,7 +21,6 @@ func deepCloneTask(t *Task) Task {
 	cp.Files = slices.Clone(t.Files)
 	cp.PromptHistory = slices.Clone(t.PromptHistory)
 	cp.RetryHistory = slices.Clone(t.RetryHistory)
-	cp.RefineSessions = cloneRefinementSessionSlice(t.RefineSessions)
 	cp.Exceptions = slices.Clone(t.Exceptions)
 	cp.Told = slices.Clone(t.Told)
 	cp.Inbox = slices.Clone(t.Inbox)
@@ -47,10 +46,6 @@ func deepCloneTask(t *Task) Task {
 	cp.Landing = t.Landing.clone()
 	cp.Shared = t.Shared.clone()
 
-	if t.CurrentRefinement != nil {
-		currentRefinement := *t.CurrentRefinement
-		cp.CurrentRefinement = &currentRefinement
-	}
 	if t.SessionID != nil {
 		sessionID := *t.SessionID
 		cp.SessionID = &sessionID
@@ -62,10 +57,6 @@ func deepCloneTask(t *Task) Task {
 	if t.Trace != nil {
 		trace := *t.Trace
 		cp.Trace = &trace
-	}
-	if t.Lineage != nil {
-		lineage := *t.Lineage
-		cp.Lineage = &lineage
 	}
 	if t.StopReason != nil {
 		stopReason := *t.StopReason

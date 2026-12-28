@@ -6,7 +6,6 @@ package store
 import (
 	"encoding/json/jsontext"
 	"maps"
-	"slices"
 	"strings"
 	"time"
 
@@ -54,11 +53,9 @@ func (u *TaskUsage) Add(other TaskUsage) {
 // It is recorded once at the start of Run() and stored alongside the task for
 // reproducibility auditing and debugging when results differ between runs.
 type ExecutionEnvironment struct {
-	ContainerImage  string     `json:"container_image"`  // set by earlier versions only
-	ContainerDigest string     `json:"container_digest"` // set by earlier versions only
-	ModelName       string     `json:"model_name"`       // e.g. "claude-opus-4-6"
-	APIBaseURL      string     `json:"api_base_url"`     // empty string = default Anthropic endpoint
-	Sandbox         harness.ID `json:"sandbox"`          // configured sandbox: "claude", "codex", etc.
+	ModelName  string     `json:"model_name"`   // e.g. "claude-opus-4-6"
+	APIBaseURL string     `json:"api_base_url"` // empty string = default Anthropic endpoint
+	Sandbox    harness.ID `json:"sandbox"`      // configured sandbox: "claude", "codex", etc.
 	// Chosen is what the person had chosen for the task itself; nothing when the settings
 	// decided.
 	Chosen     harness.Choice `json:"chosen,omitzero"`
@@ -92,31 +89,6 @@ func (r TurnUsageRecord) Usage() TaskUsage {
 	}
 }
 
-// The Refinement types hold how older versions reworked the prompt of a task.
-// Nothing writes them any more. They are here so that a file keeps what it has.
-
-// RefinementMessage is a single turn in a refinement chat session.
-// Kept for backward compatibility with older chat-based refinement sessions.
-type RefinementMessage struct {
-	Role      string    `json:"role"` // "user" or "assistant"
-	Content   string    `json:"content"`
-	CreatedAt time.Time `json:"created_at"`
-}
-
-// RefinementSession records a single sandbox-based refinement run.
-// StartPrompt is the task prompt at the beginning of the session.
-// Result is the raw spec produced by the sandbox agent.
-// ResultPrompt is the prompt the user applied (may differ from Result if edited).
-// Messages is kept for backward compatibility with older chat-based sessions.
-type RefinementSession struct {
-	ID           string              `json:"id"`
-	CreatedAt    time.Time           `json:"created_at"`
-	StartPrompt  string              `json:"start_prompt"`
-	Messages     []RefinementMessage `json:"messages,omitempty"`
-	Result       string              `json:"result,omitempty"`
-	ResultPrompt string              `json:"result_prompt,omitempty"`
-}
-
 // RetryRecord captures the execution outcome of one task lifecycle before it
 // is reset for a retry. Appended to Task.RetryHistory by ResetTaskForRetry.
 type RetryRecord struct {
@@ -130,28 +102,8 @@ type RetryRecord struct {
 	FailureCategory FailureCategory `json:"failure_category,omitempty"` // root cause of the retired run
 }
 
-// RefinementJobStatus represents the lifecycle state of a refinement job.
-type RefinementJobStatus string
-
-// RefinementJobStatus constants.
-const (
-	RefinementJobStatusRunning RefinementJobStatus = "running"
-	RefinementJobStatusDone    RefinementJobStatus = "done"
-	RefinementJobStatusFailed  RefinementJobStatus = "failed"
-)
-
-// RefinementJob is a run that reworked the prompt of a task in the backlog.
-type RefinementJob struct {
-	ID        string              `json:"id"`
-	CreatedAt time.Time           `json:"created_at"`
-	Status    RefinementJobStatus `json:"status"`
-	Result    string              `json:"result,omitempty"`
-	Error     string              `json:"error,omitempty"`
-	Source    string              `json:"source,omitempty"` // who created it, such as "runner"
-}
-
 // TaskKind identifies the execution mode for a task.
-// The zero value ("") and "task" both mean a standard implementation task.
+// The zero value means a standard implementation task.
 type TaskKind string
 
 // TaskKind constants.
@@ -172,8 +124,6 @@ const (
 	SandboxActivityImplementation SandboxActivity = "implementation"
 	// SandboxActivityTesting is the automated test-execution phase.
 	SandboxActivityTesting SandboxActivity = "testing"
-	// SandboxActivityRefinement is the prompt-refinement phase.
-	SandboxActivityRefinement SandboxActivity = "refinement"
 	// SandboxActivityTitle is the background title-generation phase.
 	SandboxActivityTitle SandboxActivity = "title"
 	// SandboxActivityOversight is the oversight summary generation phase.
@@ -191,6 +141,9 @@ const (
 	// adversarial verification (proposer + critics), so its cost is visible in
 	// the task's usage breakdown rather than untracked.
 	SandboxActivityReview SandboxActivity = "review"
+	// SandboxActivityRefinement was the work on a prompt before its task began. No agent does
+	// it any more, and what it cost is part of what tasks have cost.
+	SandboxActivityRefinement SandboxActivity = "refinement"
 	// SandboxActivityNote is a usage-attribution-only activity for the write-up of a note.
 	SandboxActivityNote SandboxActivity = "note"
 	// SandboxActivityPullReview is a usage-attribution-only activity for the review of a pull
@@ -202,7 +155,6 @@ const (
 var SandboxActivities = []SandboxActivity{
 	SandboxActivityImplementation,
 	SandboxActivityTesting,
-	SandboxActivityRefinement,
 	SandboxActivityTitle,
 	SandboxActivityOversight,
 	SandboxActivityCommitMessage,
@@ -281,13 +233,12 @@ var TaskMachine = statemachine.New(map[TaskStatus][]TaskStatus{
 	TaskStatusCancelled:  {TaskStatusBacklog},
 })
 
-// PayloadLimits holds the effective pruning limits for the three
+// PayloadLimits holds the effective pruning limits for the two
 // unboundedly-growing task slice fields. Values are exposed via GET /api/config
 // so the UI can display "showing last N entries" contextual messages.
 type PayloadLimits struct {
-	RetryHistory   int `json:"retry_history"`
-	RefineSessions int `json:"refine_sessions"`
-	PromptHistory  int `json:"prompt_history"`
+	RetryHistory  int `json:"retry_history"`
+	PromptHistory int `json:"prompt_history"`
 }
 
 //go:generate go run ../../scripts/gen-clone.go
@@ -296,7 +247,6 @@ type PayloadLimits struct {
 //
 //ts:export
 type Task struct {
-	SchemaVersion   int       `json:"schema_version"`
 	ID              uuid.UUID `json:"id"`
 	Title           string    `json:"title,omitempty"`
 	TitleGenerating bool      `json:"title_generating,omitzero"`
@@ -310,19 +260,16 @@ type Task struct {
 	Criteria      string        `json:"criteria,omitempty"`
 	PromptHistory []string      `json:"prompt_history,omitempty"`
 	RetryHistory  []RetryRecord `json:"retry_history,omitempty"`
-	// ExecutionAttempt survives pruning of older retry records. Zero uses the legacy history length.
-	ExecutionAttempt  int                 `json:"execution_attempt,omitzero"`
-	RefineSessions    []RefinementSession `json:"refine_sessions,omitempty"`
-	CurrentRefinement *RefinementJob      `json:"current_refinement,omitzero"`
-	Status            TaskStatus          `json:"status"`
-	Archived          bool                `json:"archived,omitzero"`
-	SessionID         *string             `json:"session_id"`
-	FreshStart        bool                `json:"fresh_start,omitzero"`
-	Result            *string             `json:"result"`
+	// ExecutionAttempt counts the times that the task was begun, from 1. RetryHistory has only
+	// the last of them.
+	ExecutionAttempt int        `json:"execution_attempt"`
+	Status           TaskStatus `json:"status"`
+	Archived         bool       `json:"archived,omitzero"`
+	SessionID        *string    `json:"session_id"`
+	FreshStart       bool       `json:"fresh_start,omitzero"`
+	Result           *string    `json:"result"`
 	// Trace is the record of an agentic run, a JSON object with nodes and edges.
-	Trace *string `json:"trace,omitzero"`
-	// Lineage is the old name of Trace in stored tasks, and nil once one is read.
-	Lineage           *string                        `json:"lineage,omitzero"`
+	Trace             *string                        `json:"trace,omitzero"`
 	StopReason        *string                        `json:"stop_reason"`
 	Turns             int                            `json:"turns"`
 	Budget            Budget                         `json:"budget,omitzero"`
@@ -356,7 +303,7 @@ type Task struct {
 	BranchName    string            `json:"branch_name,omitempty"`    // "task/<uuid8>"
 	// Targets is, by folder, the branch that the work goes back onto: the one
 	// that was checked out when the task got its worktree. It is absent for a
-	// folder that is no repository, and in tasks from before it was stored.
+	// folder that is no repository.
 	Targets          map[string]string `json:"targets,omitempty"`
 	CommitHashes     map[string]string `json:"commit_hashes,omitempty"`      // host repoPath → the last commit of the work that landed
 	BaseCommitHashes map[string]string `json:"base_commit_hashes,omitempty"` // host repoPath → the commit that it was put on
@@ -375,7 +322,6 @@ type Task struct {
 	Told           []string `json:"told,omitempty"`
 	CommitMessage  string   `json:"commit_message,omitempty"` // of the commit that a landing makes of what is uncommitted
 	MountWorktrees bool     `json:"mount_worktrees,omitzero"`
-	Model          string   `json:"model,omitempty"`         // deprecated: retained for migration compatibility
 	ModelOverride  *string  `json:"model_override,omitzero"` // per-task model override; nil means use global default
 
 	// Inbox holds what was said to the task and its agent has not answered yet,
@@ -403,9 +349,6 @@ type Task struct {
 	TestRunStartTurn int    `json:"test_run_start_turn,omitzero"` // turn count when the test run started (implementation turn boundary)
 	// Tested is, by folder, what the test has seen of the target.
 	Tested map[string]Tested `json:"tested,omitempty"`
-	// PendingTestFeedback is what a failed test said, in tasks stored before it
-	// was a message, and empty once one is read.
-	PendingTestFeedback string `json:"pending_test_feedback,omitempty"`
 
 	// CustomPassPatterns are user-supplied regex patterns applied to test output
 	// before its verdict line is read. A match on any pattern returns "pass".
@@ -414,7 +357,7 @@ type Task struct {
 	CustomFailPatterns []string `json:"custom_fail_patterns,omitempty"`
 
 	// Kind identifies the execution mode (e.g. TaskKindTask, TaskKindRoutine).
-	// Empty string and "task" are equivalent: a standard implementation task.
+	// Empty is a standard implementation task.
 	Kind TaskKind `json:"kind,omitempty"`
 
 	// FlowID is the flow the task runs; empty means the default for its Kind.
@@ -453,7 +396,7 @@ type Task struct {
 
 	// DependsOn lists UUIDs of tasks whose work must all have landed
 	// before this task is eligible for auto-promotion.
-	// Nil/empty means no dependencies (backward-compatible default).
+	// Nil/empty means no dependencies.
 	DependsOn []string `json:"depends_on,omitempty"`
 
 	// ScheduledAt is when the task starts by itself, once there is room and what it
@@ -493,7 +436,7 @@ type Task struct {
 	// Routine fields — only set when Kind == TaskKindRoutine. A routine card is
 	// a schedule template, not an executable task; the scheduler engine in
 	// internal/routine fires it at RoutineNextRun and spawns a fresh instance
-	// task of RoutineSpawnKind with the routine's prompt.
+	// task with the routine's prompt.
 
 	// RoutineIntervalSeconds is the fixed interval between scheduled fires.
 	// Zero means the routine is paused. Must be >= 60 when set via the API.
@@ -514,11 +457,8 @@ type Task struct {
 	// RoutineLastFiredAt records when the routine most recently spawned an
 	// instance task (successful or not). Used by the UI to show "fired Xm ago".
 	RoutineLastFiredAt *time.Time `json:"routine_last_fired_at,omitempty"`
-	// RoutineSpawnKind is the Kind of the tasks an older routine creates.
-	RoutineSpawnKind TaskKind `json:"routine_spawn_kind,omitempty"`
-
 	// RoutineSpawnFlow is the flow of the tasks a routine creates; empty means
-	// the default for RoutineSpawnKind.
+	// the default one.
 	RoutineSpawnFlow string `json:"routine_spawn_flow,omitempty"`
 
 	// ReviewOutcome is what the last review of the task's work came to; empty
@@ -557,14 +497,12 @@ func IsAutoRetryEligible(t Task, category FailureCategory) bool {
 }
 
 // EffectiveModel returns the per-task model pin, or "" when the task uses the
-// global default. ModelOverride is the live field; Model is the deprecated
-// pre-migration spelling, read only as a fallback for tasks that have not
-// passed through migrateTaskJSON.
+// global default.
 func (t *Task) EffectiveModel() string {
-	if t.ModelOverride != nil {
-		return *t.ModelOverride
+	if t.ModelOverride == nil {
+		return ""
 	}
-	return t.Model
+	return *t.ModelOverride
 }
 
 // IsRoutine reports whether the task is a routine schedule template.
@@ -572,12 +510,6 @@ func (t *Task) EffectiveModel() string {
 // forever and are filtered out of autoimplement, archiving, and dep-graph walks.
 func (t *Task) IsRoutine() bool {
 	return t.Kind == TaskKindRoutine
-}
-
-// IsHarnessTest reports whether the task is the record of a harness test. Such
-// tests ran as archived tasks once; they are not work and appear in no count.
-func (t *Task) IsHarnessTest() bool {
-	return slices.Contains(t.Tags, "sandbox-test")
 }
 
 // Label names the task for a person: its title or, as long as it has none, the
@@ -588,22 +520,6 @@ func (t *Task) Label() string {
 	}
 	first, _, _ := strings.Cut(strings.TrimSpace(t.Prompt), "\n")
 	return strings.TrimSpace(first)
-}
-
-// cloneRefinementSessionSlice deep-copies a []RefinementSession, duplicating
-// each element's Messages slice so the clone does not share backing arrays with
-// the original.  It is called by the generated deepCloneTask function.
-func cloneRefinementSessionSlice(src []RefinementSession) []RefinementSession {
-	if src == nil {
-		return nil
-	}
-
-	dst := make([]RefinementSession, len(src))
-	for i := range src {
-		dst[i] = src[i]
-		dst[i].Messages = slices.Clone(src[i].Messages)
-	}
-	return dst
 }
 
 // Tombstone records when and why a task was soft-deleted.
@@ -684,7 +600,6 @@ type EventType string
 const (
 	EventTypeStateChange       EventType = "state_change"
 	EventTypeOutput            EventType = "output"
-	EventTypeFeedback          EventType = "feedback" // written by earlier versions; now a message
 	EventTypeMessage           EventType = "message"
 	EventTypeLetter            EventType = "letter" // what the agent wrote to another task
 	EventTypeError             EventType = "error"

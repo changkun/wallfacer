@@ -603,7 +603,7 @@ describe('the history', () => {
     await open({ retry_history: [{ retired_at: now.toISOString(), prompt: 'P', status: 'failed', result: 'Half of it', turns: 2, cost_usd: 0.5, failure_category: 'timeout' }] } as never, {
       'GET /tasks/t1/events': [
         event('state_change', { from: '', to: 'backlog', trigger: 'user' }, `${now.getFullYear()}-12-01T10:00:00Z`),
-        event('feedback', { message: 'Shorter' }, `${now.getFullYear()}-12-03T10:00:00Z`),
+        event('message', { id: 'm1', from: { kind: 'person' }, text: 'Shorter' }, `${now.getFullYear()}-12-03T10:00:00Z`),
       ],
     }, 'events');
     expect([...document.querySelectorAll('.history__day')].map((d) => d.textContent)).toEqual(['Dec 3', 'Dec 1']);

@@ -45,9 +45,10 @@ func (f *shippingFixture) way(t *testing.T, id uuid.UUID) string {
 func (f *shippingFixture) landed(t *testing.T, base, tip string) uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
-	id := f.seed(t, store.TaskStatusDone, "")
+	id := f.seed(t, store.TaskStatusCommitting, "")
 	must(t, f.s.UpdateTaskBaseCommitHashes(ctx, id, map[string]string{f.repo: base}))
 	must(t, f.s.UpdateTaskCommitHashes(ctx, id, map[string]string{f.repo: tip}))
+	must(t, f.s.UpdateTaskStatus(ctx, id, store.TaskStatusDone))
 	return id
 }
 

@@ -71,11 +71,22 @@ func copyOf(from, dst string) error {
 	}
 	// The record is of the copy, because that is what the work begins from, also
 	// when somebody has changed the folder while it was copied.
-	was, err := read(dst)
+	return Record(dst, dst)
+}
+
+// Record has a copy remember that it was made from what is in the folder was.
+func Record(dir, was string) error {
+	is, err := read(was)
 	if err != nil {
 		return err
 	}
-	return remember(dst, was)
+	return remember(dir, is)
+}
+
+// IsRecorded reports whether a copy remembers what it was made from.
+func IsRecorded(dir string) bool {
+	_, err := os.Stat(recordFile(dir))
+	return err == nil
 }
 
 // Is reports whether dir is a copy that Make has made, and not a worktree, which

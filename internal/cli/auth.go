@@ -23,8 +23,10 @@ import (
 	"latere.ai/x/pkg/authkit/jwt"
 	"latere.ai/x/pkg/authkit/oidc"
 
+	"latere.ai/x/wallfacer/internal/backup"
 	"latere.ai/x/wallfacer/internal/joining"
 	"latere.ai/x/wallfacer/internal/joining/client"
+	"latere.ai/x/wallfacer/internal/migrate"
 )
 
 // RunAuth dispatches the `wallfacer auth` subcommand:
@@ -91,6 +93,14 @@ file of wallfacer, and a running wallfacer takes them up by itself.
 `)
 }
 
+// joinerIn returns what connects this computer to servers, and keeps that beside the env file.
+func joinerIn(configDir, envFile string) (joiner, error) {
+	if err := migrate.Organizations(backup.Place{Config: configDir, EnvFile: envFile}); err != nil {
+		return joiner{}, err
+	}
+	return joiner{kept: client.In(envFile), out: plainText{os.Stderr}}, nil
+}
+
 func runAuthLogin(ctx context.Context, configDir string, args []string) error {
 	fs := flag.NewFlagSet("auth login", flag.ExitOnError)
 	server := fs.String("server", "", "address of the server to connect this computer to, in place of latere.ai")
@@ -104,7 +114,11 @@ func runAuthLogin(ctx context.Context, configDir string, args []string) error {
 	noBrowser := fs.Bool("no-browser", false, "do not open the browser automatically")
 	_ = fs.Parse(args) // it exits on an error
 	if fsSet(fs, "server") {
-		j := joiner{kept: client.In(*envFile), out: plainText{os.Stderr}, open: openBrowser}
+		j, err := joinerIn(configDir, *envFile)
+		if err != nil {
+			return err
+		}
+		j.open = openBrowser
 		if *noBrowser {
 			j.open = nil
 		}
@@ -155,7 +169,11 @@ func runAuthLogout(ctx context.Context, configDir string, args []string) error {
 	if err != nil {
 		return err
 	}
-	left, err := joiner{kept: client.In(*envFile), out: plainText{os.Stderr}}.leave(ctx, server)
+	j, err := joinerIn(configDir, *envFile)
+	if err != nil {
+		return err
+	}
+	left, err := j.leave(ctx, server)
 	if err != nil {
 		return err
 	}
@@ -214,7 +232,11 @@ func runAuthWhoami(ctx context.Context, configDir string, args []string) error {
 	envFile := envFileFlag(fs, configDir)
 	_ = fs.Parse(args) // it exits on an error
 
-	joined, err := joiner{kept: client.In(*envFile), out: plainText{os.Stderr}}.show(ctx)
+	j, err := joinerIn(configDir, *envFile)
+	if err != nil {
+		return err
+	}
+	joined, err := j.show(ctx)
 	if err != nil {
 		return err
 	}

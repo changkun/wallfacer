@@ -50,11 +50,11 @@ describe('the history of a task', () => {
   it('shows each message to the agent once, also when it was given to it again', () => {
     const message = { id: 'm1', from: { kind: 'person' }, text: 'Port 80' };
     expect(said([
-      event('feedback', { message: 'Of an earlier version' }), event('message', message), event('output', { result: 'Interrupted' }), event('message', message),
+      event('message', message), event('output', { result: 'Interrupted' }), event('message', message),
       event('message', { id: 'm2', from: { kind: 'wallfacer' }, about: 'test', text: 'It does not start' }),
       event('message', { id: 'm3', from: { kind: 'wallfacer' }, about: 'conflict', text: 'a.go' }),
     ])).toEqual([
-      'Message to the agent: Of an earlier version', 'Message to the agent: Port 80', 'The agent answered: Interrupted',
+      'Message to the agent: Port 80', 'The agent answered: Interrupted',
       'The agent was told what the test found: It does not start', 'The agent was asked to resolve a conflict: a.go',
     ]);
   });

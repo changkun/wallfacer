@@ -5,12 +5,10 @@ package handler
 
 import (
 	"net/http"
-	"slices"
 
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/graph"
-	"latere.ai/x/wallfacer/internal/store"
 )
 
 // GetGraph returns the unified spec+task dependency graph the Map renders and
@@ -30,7 +28,6 @@ func (b *Board) GetGraph(w http.ResponseWriter, r *http.Request) {
 	// Archived tasks are always read: one that is done satisfies those that wait
 	// for it, shown or not.
 	tasks := s.TasksForPrincipal(r.Context(), principalFromRequest(r), true)
-	tasks = slices.DeleteFunc(tasks, func(t store.Task) bool { return t.IsHarnessTest() })
 
 	g := graph.Build(tree.Nodes, tasks, includeArchived)
 	httpjson.Write(w, http.StatusOK, g)
