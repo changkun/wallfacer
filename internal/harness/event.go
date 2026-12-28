@@ -232,10 +232,6 @@ func (l *Listener) Tell(e Event) {
 	}
 }
 
-// EarlierForm is the harness in whose form earlier versions kept the output of every program in
-// their chats.
-const EarlierForm = Claude
-
 // Read returns what is known of a run from the whole output of a program.
 func Read(program ID, output string) Output {
 	l := Listen(program, io.Discard)

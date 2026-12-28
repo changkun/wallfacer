@@ -7,7 +7,6 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,7 +16,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
-	"latere.ai/x/wallfacer/internal/workspace"
 
 	"github.com/google/uuid"
 )
@@ -73,99 +71,37 @@ type Manager struct {
 	giving   string     // the one that is being handed to the agent
 }
 
-// NewThreadManager opens (or creates) a thread manager rooted at root.
-// On first open of a legacy single-thread layout — messages.jsonl and/or
-// session.json sitting directly in root — the manager migrates those
-// files into a new thread named "Chat 1" using a crash-safe copy/write/
-// delete sequence.
+// NewThreadManager opens the chats in root. Where there are none yet it makes the first one.
 func NewThreadManager(root string) (*Manager, error) {
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		return nil, err
 	}
 	tm := &Manager{root: root, stores: map[string]*ConversationStore{}}
-	if err := tm.loadOrMigrate(); err != nil {
+	if err := tm.load(); err != nil {
 		return nil, err
 	}
 	return tm, nil
 }
 
-// loadOrMigrate reads threads.json when present; otherwise migrates from
-// the single-thread layout, or creates a fresh manifest with one thread.
-func (m *Manager) loadOrMigrate() error {
-	manifestPath := filepath.Join(m.root, threadsManifestFile)
-	data, err := wholefile.Read(manifestPath)
+func (m *Manager) load() error {
+	data, err := wholefile.Read(filepath.Join(m.root, threadsManifestFile))
 	switch {
 	case err == nil:
 		if err := json.Unmarshal(data, &m.manifest, jsonopt.Read); err != nil {
 			return fmt.Errorf("thread manifest: %w", err)
 		}
-		// Clean up any legacy files that survived a crashed migration:
-		// threads.json is the commit point, so if it exists the copies
-		// under threads/<id>/ are authoritative and the originals in
-		// root are safe to remove on reload.
-		m.removeLegacyFiles()
 	case errors.Is(err, os.ErrNotExist):
-		if err := m.migrateOrInit(); err != nil {
-			return err
+		if _, err := m.Create("", "", ResumeInfo{}); err != nil {
+			return fmt.Errorf("make the first thread: %w", err)
 		}
 	default:
 		return fmt.Errorf("read thread manifest: %w", err)
 	}
-
 	if err := m.loadActive(); err != nil {
 		return err
 	}
 	m.ensureValidActive()
 	return m.loadWaiting()
-}
-
-// migrateOrInit handles the first-load case: either there's a legacy
-// layout to migrate, or there's nothing and we create a fresh thread.
-func (m *Manager) migrateOrInit() error {
-	legacyMsgs := filepath.Join(m.root, messagesFile)
-	legacySess := filepath.Join(m.root, sessionFile)
-
-	hasLegacy := workspace.FileExists(legacyMsgs) || workspace.FileExists(legacySess)
-	id := newThreadID()
-	threadDir := filepath.Join(m.root, threadsSubdir, id)
-	if err := os.MkdirAll(threadDir, 0o755); err != nil {
-		return fmt.Errorf("migrate: mkdir thread: %w", err)
-	}
-
-	if hasLegacy {
-		// Copy (not move) so a crash between copy and manifest write
-		// leaves the originals intact and re-running restarts cleanly.
-		if err := copyIfExists(legacyMsgs, filepath.Join(threadDir, messagesFile)); err != nil {
-			return fmt.Errorf("migrate: copy messages: %w", err)
-		}
-		if err := copyIfExists(legacySess, filepath.Join(threadDir, sessionFile)); err != nil {
-			return fmt.Errorf("migrate: copy session: %w", err)
-		}
-	}
-
-	now := time.Now().UTC()
-	if err := m.saveThreads([]SessionMeta{{ID: id, Name: "Chat 1", Created: now, Updated: now}}); err != nil {
-		return err
-	}
-	m.active = id
-	if err := m.writeActive(); err != nil {
-		return err
-	}
-
-	// Commit point passed — delete legacy files.
-	if hasLegacy {
-		_ = os.Remove(legacyMsgs)
-		_ = os.Remove(legacySess)
-	}
-	return nil
-}
-
-// removeLegacyFiles deletes leftover root-level messages.jsonl /
-// session.json when the manifest already exists (crash between the
-// manifest write and the delete step of migration).
-func (m *Manager) removeLegacyFiles() {
-	_ = os.Remove(filepath.Join(m.root, messagesFile))
-	_ = os.Remove(filepath.Join(m.root, sessionFile))
 }
 
 func (m *Manager) loadActive() error {
@@ -510,26 +446,6 @@ func newThreadID() string {
 		return uuid.New().String()
 	}
 	return id.String()
-}
-
-func copyIfExists(src, dst string) error {
-	in, err := os.Open(src)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
-		}
-		return err
-	}
-	defer func() { _ = in.Close() }()
-	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(out, in); err != nil {
-		_ = out.Close()
-		return err
-	}
-	return out.Close()
 }
 
 // parseChatN returns N if name is "Chat <N>" with integer N; otherwise

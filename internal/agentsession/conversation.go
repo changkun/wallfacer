@@ -54,7 +54,7 @@ func (m Message) Said() string { return comments.Say(m.Content, m.Comments) }
 // ResumeInfo is what the next message of a chat goes on with.
 type ResumeInfo struct {
 	SessionID   string     `json:"session_id"`             // the conversation, as its harness calls it
-	Harness     harness.ID `json:"harness,omitempty"`      // the one that has it; earlier versions do not say
+	Harness     harness.ID `json:"harness,omitempty"`      // the one that has it, empty without a conversation
 	LastActive  time.Time  `json:"last_active"`            // last interaction timestamp
 	FocusedSpec string     `json:"focused_spec,omitempty"` // last focused spec path (spec-mode)
 	FocusedTask string     `json:"focused_task,omitempty"` // last focused task ID (task-mode)
@@ -63,7 +63,7 @@ type ResumeInfo struct {
 // KnownTo returns the session that a harness can go on with, or nothing when it has none:
 // the conversation is then told to it again, see [ConversationStore.BuildHistoryContext].
 func (i ResumeInfo) KnownTo(id harness.ID) string {
-	if i.Harness != "" && i.Harness != id {
+	if i.Harness != id {
 		return ""
 	}
 	return i.SessionID
@@ -84,10 +84,8 @@ const (
 )
 
 // NewConversationStore creates a store rooted at dir. The directory is
-// created if it does not exist. Prior callers that used a
-// (configDir, fingerprint) pair now compose the path themselves — most
-// code should go through [Manager] so that the multi-thread
-// layout (threads/<id>/) is used.
+// created if it does not exist. The conversations of the server are those of a [Manager],
+// which gives each one its directory.
 func NewConversationStore(dir string) (*ConversationStore, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
@@ -164,10 +162,10 @@ func readMessages(r io.Reader, maxLen int) ([]Message, error) {
 			slog.Warn("conversation: skipping oversized record",
 				"line", lineNum, "file", messagesFile, "limit_bytes", maxLen)
 		case len(line) > 0:
-			m, uerr := readMessage(line)
-			if uerr != nil {
+			var m Message
+			if err := json.Unmarshal(line, &m, jsonopt.Read); err != nil {
 				slog.Warn("conversation: skipping malformed line",
-					"line", lineNum, "file", messagesFile, "err", uerr)
+					"line", lineNum, "file", messagesFile, "err", err)
 				break
 			}
 			msgs = append(msgs, m)
@@ -179,45 +177,6 @@ func readMessages(r io.Reader, maxLen int) ([]Message, error) {
 			return msgs, err
 		}
 	}
-}
-
-// readMessage reads a message. In place of its events, those of earlier versions have what the
-// agent's program printed.
-func readMessage(line []byte) (Message, error) {
-	var m struct {
-		Message
-
-		Printed string `json:"raw_output"`
-	}
-	if err := json.Unmarshal(line, &m, jsonopt.Read); err != nil {
-		return Message{}, err
-	}
-	if m.Events == "" && m.Printed != "" {
-		m.Events = eventsIn(m.Printed)
-	}
-	return m.Message, nil
-}
-
-// eventsIn returns the events in the output of a program as earlier versions kept it, see
-// [harness.EarlierForm]. A fault that Wallfacer reported stands there in that form as well,
-// with two fields of its own.
-func eventsIn(printed string) string {
-	var events strings.Builder
-	agent := harness.Listen(harness.EarlierForm, &events)
-	for line := range strings.Lines(printed) {
-		var fault struct {
-			Result string `json:"result"`
-			Code   string `json:"code"`
-			Detail string `json:"detail"`
-		}
-		if json.Unmarshal([]byte(line), &fault, jsonopt.Read) == nil && fault.Code != "" {
-			agent.Tell(harness.Event{Kind: harness.KindError, Text: fault.Result, Code: fault.Code, Detail: fault.Detail})
-			continue
-		}
-		_, _ = io.WriteString(agent, line) // a listener takes everything
-	}
-	agent.End()
-	return events.String()
 }
 
 // readLogicalLine reads one newline-terminated line from br using ReadLine, so a

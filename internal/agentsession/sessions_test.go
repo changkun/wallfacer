@@ -4,13 +4,9 @@
 package agentsession
 
 import (
-	"encoding/json/v2"
 	"errors"
 	"os"
-	"path/filepath"
 	"testing"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func TestIsDefaultThreadName(t *testing.T) {
@@ -164,134 +160,6 @@ func TestThreadManager_ActiveFallsBackWhenArchived(t *testing.T) {
 	}
 	if tm.ActiveID() != second.ID {
 		t.Errorf("active after archive = %q, want %q", tm.ActiveID(), second.ID)
-	}
-}
-
-func TestThreadManager_Migration_FromLegacyLayout(t *testing.T) {
-	root := t.TempDir()
-	// Seed a legacy single-thread layout.
-	legacyMsg := filepath.Join(root, messagesFile)
-	if err := os.WriteFile(legacyMsg,
-		[]byte(`{"role":"user","content":"hello"}`+"\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	legacySess := filepath.Join(root, sessionFile)
-	payload, _ := json.Marshal(ResumeInfo{SessionID: "old-sess"}, jsonopt.Write)
-	if err := os.WriteFile(legacySess, payload, 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	tm, err := NewThreadManager(root)
-	if err != nil {
-		t.Fatalf("NewThreadManager: %v", err)
-	}
-	threads := tm.List(false)
-	if len(threads) != 1 {
-		t.Fatalf("expected 1 migrated thread, got %d", len(threads))
-	}
-	id := threads[0].ID
-
-	// Legacy files should be gone (migrated to threads/<id>/).
-	if _, err := os.Stat(legacyMsg); !os.IsNotExist(err) {
-		t.Errorf("legacy messages.jsonl should be removed: err=%v", err)
-	}
-	if _, err := os.Stat(legacySess); !os.IsNotExist(err) {
-		t.Errorf("legacy session.json should be removed: err=%v", err)
-	}
-
-	// Migrated content should be intact.
-	s, err := tm.Store(id)
-	if err != nil {
-		t.Fatalf("Store: %v", err)
-	}
-	msgs, _ := s.Messages()
-	if len(msgs) != 1 || msgs[0].Content != "hello" {
-		t.Errorf("migrated messages = %+v, want one user/hello", msgs)
-	}
-	sess, _ := s.LoadSession()
-	if sess.SessionID != "old-sess" {
-		t.Errorf("migrated session = %q, want old-sess", sess.SessionID)
-	}
-}
-
-// TestThreadManager_Migration_CrashAfterCopy simulates a crash between
-// the copy step and the manifest write step: the copies exist under
-// threads/<id>/ but threads.json does not. On next load the manager
-// should start fresh (treating the originals as authoritative) rather
-// than leave a half-migrated state.
-func TestThreadManager_Migration_CrashAfterCopy(t *testing.T) {
-	root := t.TempDir()
-	// Set up legacy state.
-	if err := os.WriteFile(filepath.Join(root, messagesFile),
-		[]byte(`{"role":"user","content":"hi"}`+"\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	// Pre-plant a leftover half-migrated thread dir with a different id.
-	// Without threads.json, the manager must ignore it and run a fresh
-	// migration (idempotent re-copy).
-	leftover := filepath.Join(root, threadsSubdir, "leftover-id")
-	if err := os.MkdirAll(leftover, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	_ = os.WriteFile(filepath.Join(leftover, messagesFile),
-		[]byte("stale\n"), 0o644)
-
-	tm, err := NewThreadManager(root)
-	if err != nil {
-		t.Fatalf("NewThreadManager: %v", err)
-	}
-	threads := tm.List(false)
-	if len(threads) != 1 {
-		t.Fatalf("expected 1 thread after recovery, got %d", len(threads))
-	}
-	// The "leftover" id is NOT in the manifest — recovery used a new id.
-	if threads[0].ID == "leftover-id" {
-		t.Errorf("manager adopted stale leftover-id as the migrated thread")
-	}
-	// The chosen thread has the migrated message, not the stale one.
-	s, _ := tm.Store(threads[0].ID)
-	msgs, _ := s.Messages()
-	if len(msgs) != 1 || msgs[0].Content != "hi" {
-		t.Errorf("migrated content = %+v, want the original hi message", msgs)
-	}
-}
-
-// TestThreadManager_Migration_CrashAfterManifest simulates a crash
-// between the manifest write and the delete step: threads.json already
-// points to the migrated copies, but the originals still exist in root.
-// Reloading must not duplicate threads; it should silently clean up the
-// legacy files.
-func TestThreadManager_Migration_CrashAfterManifest(t *testing.T) {
-	root := t.TempDir()
-	// First pass: full migration, originals removed.
-	if err := os.WriteFile(filepath.Join(root, messagesFile),
-		[]byte(`{"role":"user","content":"x"}`+"\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	tm1, err := NewThreadManager(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	firstID := tm1.List(false)[0].ID
-
-	// Re-plant an original as if the delete step had crashed.
-	if err := os.WriteFile(filepath.Join(root, messagesFile),
-		[]byte(`{"role":"user","content":"leftover"}`+"\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	// Reload. Manager should keep the single existing thread and clean
-	// up the stray legacy file.
-	tm2, err := NewThreadManager(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	threads := tm2.List(false)
-	if len(threads) != 1 || threads[0].ID != firstID {
-		t.Errorf("expected single preserved thread %q, got %+v", firstID, threads)
-	}
-	if _, err := os.Stat(filepath.Join(root, messagesFile)); !os.IsNotExist(err) {
-		t.Errorf("stale legacy messages.jsonl should have been cleaned: err=%v", err)
 	}
 }
 

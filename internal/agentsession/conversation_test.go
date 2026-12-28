@@ -4,7 +4,6 @@
 package agentsession
 
 import (
-	"encoding/json/v2"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,7 +13,6 @@ import (
 	"unicode/utf8"
 
 	"latere.ai/x/wallfacer/internal/attachment"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func newTestStore(t *testing.T) *ConversationStore {
@@ -116,36 +114,6 @@ func TestConversationStore_AppendAndRead(t *testing.T) {
 	}
 }
 
-// TestConversationStore_ReplyOfAnEarlierVersion checks that what an agent did is still known
-// of the replies for which the output of its program was kept.
-func TestConversationStore_ReplyOfAnEarlierVersion(t *testing.T) {
-	const printed = `{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"a.go"}}]}}
-{"type":"result","result":"done","total_cost_usd":0.5}
-
-{"type":"result","subtype":"error","is_error":true,"code":"agent_launch_failed","message":"No start.","detail":"not in PATH","result":"No start."}
-`
-	cs := newTestStore(t)
-	line, err := json.Marshal(map[string]string{"role": "assistant", "content": "done", "raw_output": printed}, jsonopt.Write)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(cs.dir, messagesFile), append(line, '\n'), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	got, err := cs.Messages()
-	if err != nil || len(got) != 1 || got[0].Content != "done" {
-		t.Fatalf("messages = %+v, %v", got, err)
-	}
-	const want = `{"kind":"system_init"}
-{"kind":"tool_start","tool":{"name":"Read","input":{"file_path":"a.go"}}}
-{"kind":"result","text":"done","usage":{"cost_usd":0.5}}
-{"kind":"error","text":"No start.","code":"agent_launch_failed","detail":"not in PATH"}
-`
-	if got[0].Events != want {
-		t.Errorf("events\n%s\nwant\n%s", got[0].Events, want)
-	}
-}
-
 func TestConversationStore_AppendConcurrent(t *testing.T) {
 	cs := newTestStore(t)
 
@@ -216,32 +184,16 @@ func TestMessageFocusedTask_SerDe(t *testing.T) {
 		t.Fatalf("AppendMessage: %v", err)
 	}
 
-	// Append a legacy-style record (no focused_task field).
-	legacyLine := `{"role":"user","content":"legacy","timestamp":"2026-01-01T00:00:00Z"}` + "\n"
-	path := filepath.Join(cs.dir, messagesFile)
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o644)
-	if err != nil {
-		t.Fatalf("open: %v", err)
-	}
-	if _, err := f.WriteString(legacyLine); err != nil {
-		t.Fatalf("write legacy: %v", err)
-	}
-	_ = f.Close()
-
 	got, err := cs.Messages()
 	if err != nil {
 		t.Fatalf("Messages: %v", err)
 	}
-	if len(got) != 2 {
-		t.Fatalf("len(Messages) = %d, want 2", len(got))
+	if len(got) != 1 {
+		t.Fatalf("len(Messages) = %d, want 1", len(got))
 	}
 	if got[0].FocusedTask != taskID {
 		t.Errorf("msg[0].FocusedTask = %q, want %q", got[0].FocusedTask, taskID)
 	}
-	if got[1].FocusedTask != "" {
-		t.Errorf("msg[1].FocusedTask = %q, want empty (legacy back-compat)", got[1].FocusedTask)
-	}
-
 	// Also verify ResumeInfo round-trips FocusedTask.
 	sess := ResumeInfo{FocusedTask: taskID}
 	if err := cs.SaveSession(sess); err != nil {

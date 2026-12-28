@@ -26,8 +26,7 @@ const agentSessionTaskID = "agent-session"
 
 // sessionsDirName is the per-config-dir directory holding agent-session state
 // (chat threads). Must match store.agentSessionsDirName; this package stays
-// free of a store dependency, so the constant is duplicated by design and
-// store.MigrateAgentSessionsDir handles the one-time rename from "planning".
+// free of a store dependency, so the constant is duplicated by design.
 const sessionsDirName = "agent-sessions"
 
 // Config holds the configuration for a Runtime.
@@ -53,10 +52,8 @@ type Runtime struct {
 	turn   *Turn // the running turn, nil when idle
 }
 
-// New creates a Runtime from the given configuration. If ConfigDir and
-// Fingerprint are set, a [Manager] is created for multi-thread
-// chat persistence; on first load, any legacy single-thread layout is
-// migrated to "Chat 1".
+// New creates a Runtime from the given configuration. With a ConfigDir and a Fingerprint
+// it has a [Manager] with the chats of the workspace.
 func New(cfg Config) *Runtime {
 	p := &Runtime{
 		backend:     cfg.Backend,

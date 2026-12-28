@@ -904,7 +904,7 @@ func TestAgentTurn_StaleSessionIsRetried(t *testing.T) {
 			if err := cs.AppendMessage(agentsession.Message{Role: "assistant", Content: "We chose cookies."}); err != nil {
 				t.Fatal(err)
 			}
-			if err := cs.SaveSession(agentsession.ResumeInfo{SessionID: "gone", FocusedSpec: focused}); err != nil {
+			if err := cs.SaveSession(agentsession.ResumeInfo{SessionID: "gone", Harness: harness.Claude, FocusedSpec: focused}); err != nil {
 				t.Fatal(err)
 			}
 			f.sendAccepted(t, map[string]any{"message": "go on"})
@@ -945,7 +945,7 @@ func TestAgentTurn_RetryKeepsTheRestrictions(t *testing.T) {
 		scriptedTurn{stdout: agentReply("s2", markedPrompt("Better prompt."))})
 	id := seedTask(t, f.store, store.TaskStatusBacklog)
 	_, cs := f.thread(t)
-	if err := cs.SaveSession(agentsession.ResumeInfo{SessionID: "gone", FocusedTask: id}); err != nil {
+	if err := cs.SaveSession(agentsession.ResumeInfo{SessionID: "gone", Harness: harness.Claude, FocusedTask: id}); err != nil {
 		t.Fatal(err)
 	}
 	f.sendAccepted(t, map[string]any{"message": "refine it"})
