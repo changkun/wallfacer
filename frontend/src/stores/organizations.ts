@@ -16,7 +16,8 @@ export const useOrganizationsStore = defineStore('organizations', () => {
   const list = computed<OrganizationHere[]>(() => here.data.value?.organizations ?? []);
   /** The organization with this ID, or undefined for the person alone. */
   const of = (id: string | undefined) => (id ? list.value.find((o) => o.id === id) : undefined);
-  const joining = computed(() => here.data.value?.joining);
+  /** A code waits to be confirmed, or a connection begins. */
+  const changing = computed(() => here.data.value?.joining?.failure === '' || list.value.some((o) => o.state === 'connecting'));
 
   // Workspaces that belonged to nobody are given to the first one that is joined, and nobody
   // else's are those of one that was left.
@@ -42,7 +43,7 @@ export const useOrganizationsStore = defineStore('organizations', () => {
     await here.reload();
     return told;
   }
-  return { here, list, of, joining, join, stopJoining, connect, leave };
+  return { here, list, of, changing, join, stopJoining, connect, leave };
 });
 
 /**
@@ -52,7 +53,7 @@ export const useOrganizationsStore = defineStore('organizations', () => {
 export function useOrganizationsNow() {
   const organizations = useOrganizationsStore();
   let timer: ReturnType<typeof setInterval> | undefined;
-  watch(() => !!organizations.joining && !organizations.joining.failure, (soon) => {
+  watch(() => organizations.changing, (soon) => {
     clearInterval(timer);
     timer = setInterval(() => { void organizations.here.reload(); }, soon ? 2000 : 5000);
   }, { immediate: true });

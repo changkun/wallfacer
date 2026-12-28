@@ -105,9 +105,12 @@ it('says what is wrong with a connection, and is up to date by itself', async ()
   await open(joined([anOrganization({ state: 'connecting' }), chess({ state: 'refused' })]));
   expect(text()).toContain('Connecting…');
   expect(text()).toContain('the server no longer knows this computer');
+  now = joined([anOrganization(), chess({ state: 'refused' })]);
+  await after(2000); // a connection comes soon after the joining, and is waited for
+  expect(text()).not.toContain('Connecting…');
   now = joined([anOrganization(), chess()]);
   await after(5000);
-  expect(text()).not.toMatch(/Connecting…|no longer knows/);
+  expect(text()).not.toContain('no longer knows');
 });
 
 it('is connected to all of them or to none', async () => {
