@@ -2036,10 +2036,6 @@ export interface OrganizationSpending {
   members: MemberSpending[] | null;
 }
 
-export interface OrganizationSwitch {
-  redirect: string;
-}
-
 /** organizationsHere is what this computer shares work with. */
 export interface OrganizationsHere {
   /** it may connect to them */
@@ -2837,6 +2833,14 @@ export interface ServerSettings {
   auth_enabled: boolean;
   auth_redirect_enabled: boolean;
   auth_url?: string;
+}
+
+/**
+ * sessionChange answers a change of the session that ends at the sign-in service. The
+ * console sends the browser to Redirect.
+ */
+export interface SessionChange {
+  redirect: string;
 }
 
 /**

@@ -92,11 +92,6 @@ type switchOrgRequest struct {
 	OrgID string `json:"org_id"` // empty for the personal account
 }
 
-//ts:export OrganizationSwitch
-type switchOrgResponse struct {
-	Redirect string `json:"redirect"`
-}
-
 // SwitchOrg switches the organization (POST /api/me/switch-org): it ends the session, and
 // answers with the address that signs the user in to the organization they chose. When it
 // refuses, a person who is signed in stays so.
@@ -124,7 +119,7 @@ func (a *accountRoutes) SwitchOrg(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	a.provider.ClearSession(w)
-	httpjson.Write(w, http.StatusOK, switchOrgResponse{Redirect: "/login?org_id=" + target})
+	httpjson.Write(w, http.StatusOK, sessionChange{Redirect: "/login?org_id=" + target})
 }
 
 // notMember returns why the person cannot act for the organization, with the

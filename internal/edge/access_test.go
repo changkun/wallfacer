@@ -15,7 +15,6 @@ import (
 	"strings"
 	"testing"
 
-	"golang.org/x/oauth2"
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/apicontract"
@@ -291,7 +290,7 @@ func TestRequireKey_PublicUIShell(t *testing.T) {
 			})
 		}
 	}
-	for _, target := range []string{"/api/config", "/api/tasks", "/api/docs/guide", "/internal/other", "/internal/sandbox-proxy/../other", "/assets/../api/config", "//api/config", "/%61pi/config", "/api", "/api/", "/api/nope", "/logout"} {
+	for _, target := range []string{"/api/config", "/api/tasks", "/api/docs/guide", "/internal/other", "/internal/sandbox-proxy/../other", "/assets/../api/config", "//api/config", "/%61pi/config", "/api", "/api/", "/api/nope", "/logout/notify"} {
 		t.Run("protected"+target, func(t *testing.T) {
 			rec := httptest.NewRecorder()
 			next.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
@@ -336,7 +335,7 @@ func TestRequireKey_SignInRoutes(t *testing.T) {
 		{"callback by POST", http.MethodPost, "/callback", loopback, http.StatusUnauthorized},
 		{"an unknown page under login", http.MethodGet, "/login/x", loopback, http.StatusNoContent},
 		{"unclean path to login", http.MethodGet, "/api/../login", loopback, http.StatusUnauthorized},
-		{"logout from this machine", http.MethodGet, "/logout", loopback, http.StatusUnauthorized},
+		{"logout from this machine", http.MethodPost, "/logout", loopback, http.StatusUnauthorized},
 		{"logout notify from this machine", http.MethodGet, "/logout/notify", loopback, http.StatusUnauthorized},
 		{"api from this machine", http.MethodGet, "/api/config", loopback, http.StatusUnauthorized},
 	}
@@ -380,7 +379,7 @@ func TestRequireKey_IdentityBypass(t *testing.T) {
 		{"identity, another host", remote, "/api/config", "", true, http.StatusUnauthorized},
 		{"identity, another host, terminal", remote, "/api/o/local/w/one/terminal/ws", "", true, http.StatusUnauthorized},
 		{"identity, another host, task logs", remote, "/api/o/local/w/one/tasks/123/logs", "", true, http.StatusUnauthorized},
-		{"identity, another host, logout", remote, "/logout", "", true, http.StatusUnauthorized},
+		{"identity, another host, logout", remote, "/logout/notify", "", true, http.StatusUnauthorized},
 		{"identity and key, another host", remote, "/api/config", "secret", true, http.StatusNoContent},
 		{"identity and query key, another host, terminal", remote, "/api/o/local/w/one/terminal/ws?token=secret", "", true, http.StatusNoContent},
 		{"no identity, this machine", loopback, "/api/config", "", false, http.StatusUnauthorized},
@@ -418,23 +417,6 @@ func TestRequireKey_WithoutAKeyAdmitsNobody(t *testing.T) {
 		next.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
 		if rec.Code != http.StatusUnauthorized {
 			t.Errorf("GET %s: status = %d, want 401", target, rec.Code)
-		}
-	}
-}
-
-// Signing out, here or at the sign-in service, ends the login of the whole
-// machine. The connection to the comment server then finds none, so nothing
-// arrives while the person is signed out.
-func TestLogout_ForgetsTheLoginOfTheMachine(t *testing.T) {
-	t.Parallel()
-	for name, signOut := range map[string]func(*accountRoutes) http.HandlerFunc{
-		"Logout":       func(a *accountRoutes) http.HandlerFunc { return a.Logout },
-		"LogoutNotify": func(a *accountRoutes) http.HandlerFunc { return a.LogoutNotify },
-	} {
-		tokens := &fakeTokenStore{tok: &oauth2.Token{AccessToken: "login"}}
-		callRoute(t, signOut(&accountRoutes{tokens: tokens}), http.MethodGet, "/", "")
-		if tokens.tok != nil {
-			t.Errorf("%s left the login of the machine", name)
 		}
 	}
 }

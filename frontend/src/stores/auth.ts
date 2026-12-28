@@ -1,11 +1,11 @@
 // Who is signed in, and the ways in and out. The server keeps the session in a
-// cookie, so a sign-in, a sign-out and a change of the organization leave the
-// console for an address of the server, which leads back to a console that
-// starts anew.
+// cookie. A sign-out, a sign-in by redirect and a change of the organization by
+// redirect leave the console for another address, which leads back to a console
+// that starts anew.
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { api, ApiError } from '../api/client';
-import type { Account, OrganizationSwitch } from '../api/types';
+import type { Account, SessionChange } from '../api/types';
 
 export const useAuthStore = defineStore('auth', () => {
   /** Null while nobody is signed in, or nobody was asked for yet. */
@@ -30,8 +30,9 @@ export const useAuthStore = defineStore('auth', () => {
     window.location.href = '/login?return_to=%2F';
   }
 
-  function logout(): void {
-    window.location.href = '/logout';
+  /** Signs out here and, on the page that it leads to, at latere.ai. */
+  async function logout(): Promise<void> {
+    window.location.href = (await api<SessionChange>('POST', '/logout')).redirect;
   }
 
   /**
@@ -45,7 +46,7 @@ export const useAuthStore = defineStore('auth', () => {
   /** The address that signs in to an organization. */
   async function signInTo(id: string): Promise<string> {
     try {
-      return (await api<OrganizationSwitch>('POST', '/api/me/switch-org', { org_id: id })).redirect;
+      return (await api<SessionChange>('POST', '/api/me/switch-org', { org_id: id })).redirect;
     } catch (e) {
       // Without a session there is none to end first.
       if (e instanceof ApiError && e.status === 401) return `/login?org_id=${encodeURIComponent(id)}`;

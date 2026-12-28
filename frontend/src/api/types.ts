@@ -5,7 +5,7 @@ export type {
   ChatSession, ChatSessionList, ChatUndoResult, Computer, ConnectionState, Daily, DefinitionProblem,
   DeviceSignInProgress as DevicePollResponse, DeviceSignInRequest, DeviceSignIn as DeviceStartResponse, DocEntry, EditableEvent, EnvConfig, EventFixed, EventPerson, EventPlan, ExecutionEnvironment, FailureCategory,
   FileEntry, FileSaved, FlowDefinition as Flow, FlowStep, FoldersChanged, GitHubApp, GitHubConnection, GoogleAppSettings, Graph, GraphEdge, GraphNode,
-  Invitation, LinearConnection, Message, MessageTopic, Morning, Notice, OrganizationChoice, OrganizationHere, OrganizationMember, OrganizationPlace, OrganizationShipping, OrganizationSwitch, PlannedEvent, Profile, Project, Question, Remark, RetryRecord, ReviewOutcome, Role, RoutineRun, Sender, SlackConnection,
+  Invitation, LinearConnection, Message, MessageTopic, Morning, Notice, OrganizationChoice, OrganizationHere, OrganizationMember, OrganizationPlace, OrganizationShipping, PlannedEvent, Profile, Project, Question, Remark, RetryRecord, ReviewOutcome, Role, RoutineRun, Sender, SessionChange, SlackConnection,
   SandboxActivity, AccountModels, AccountTestResponse, ServerSettings as ServerConfig, SignInAddress, SignInFailure, SignInIdentity, SignInService,
   SpanResult, SpecDispatchResult, SpecGroup, SpecHeader, SpecIndex, SpecNode, SpecProgress, SpecRefusal, SpecStaleCandidate, SpecStaleCandidates,
   SpecStaleDismissed, SpecStatus, SpecTransitionResult, SpecTree, SpecUndispatchResult, SystemPrompt as SystemPromptTemplate, Task, TaskCommit, TaskCounts,

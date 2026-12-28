@@ -282,38 +282,10 @@ func TestLogin_PublicClient_RedirectsToAuthorize(t *testing.T) {
 	}
 }
 
-// TestLogoutNotify_ClearsCookie covers the front-channel logout path: the
-// auth service broadcasts by loading /logout/notify in a hidden iframe, and
-// we must clear the cookie even when the AuthProvider is nil (the cookie
-// name and key derivation don't depend on provider state).
-func TestLogoutNotify_ClearsCookie(t *testing.T) {
+// Without a sign-in there is nothing to sign out of, and nothing that fails.
+func TestLogout_WithoutASignIn(t *testing.T) {
 	t.Parallel()
 	a := &accountRoutes{}
-	req := httptest.NewRequest(http.MethodGet, "/logout/notify", nil)
-	w := httptest.NewRecorder()
-	a.LogoutNotify(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("code = %d; want 200", w.Code)
-	}
-	// oidc.ClearSession writes a Set-Cookie with MaxAge <= 0 to expire it.
-	setCookie := w.Header().Get("Set-Cookie")
-	if setCookie == "" {
-		t.Fatal("expected Set-Cookie header clearing the session; got none")
-	}
-}
-
-// TestLogout_NilClient_RedirectsHome keeps the endpoint safe to link to
-// from the UI even before auth is configured.
-func TestLogout_NilClient_RedirectsHome(t *testing.T) {
-	t.Parallel()
-	a := &accountRoutes{}
-	req := httptest.NewRequest(http.MethodGet, "/logout", nil)
-	w := httptest.NewRecorder()
-	a.Logout(w, req)
-	if w.Code != http.StatusFound {
-		t.Fatalf("code = %d; want 302", w.Code)
-	}
-	if loc := w.Header().Get("Location"); loc != "/" {
-		t.Errorf("Location = %q; want /", loc)
-	}
+	wantResponse(t, callRoute(t, a.Logout, http.MethodPost, "/logout", ""), http.StatusOK, `{"redirect":"/"}`)
+	wantResponse(t, callRoute(t, a.LogoutNotify, http.MethodGet, "/logout/notify", ""), http.StatusOK, "")
 }

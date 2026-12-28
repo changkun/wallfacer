@@ -9,6 +9,7 @@ import (
 
 	"latere.ai/x/pkg/authkit/cli"
 	"latere.ai/x/pkg/authkit/oidc"
+	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -47,7 +48,8 @@ type authProvider interface {
 	HandleLogout(http.ResponseWriter, *http.Request)
 
 	// HandleLogoutNotify ends the session here because the person signed out at
-	// the sign-in service, which loads this address in a frame.
+	// the sign-in service, which loads this address in a frame. It answers 200
+	// then, and anything else when it was opened in another way.
 	HandleLogoutNotify(http.ResponseWriter, *http.Request)
 
 	// ClearSession ends the session here and leaves the answer to the caller. At
@@ -131,34 +133,52 @@ func (a *accountRoutes) Callback(w http.ResponseWriter, r *http.Request) {
 	a.provider.HandleCallback(w, r)
 }
 
-// Logout clears the session and redirects to the auth service logout.
-// Falls back to a bare cookie clear + redirect to "/" when auth is not
-// configured, so the endpoint remains safe to link to unconditionally.
-func (a *accountRoutes) Logout(w http.ResponseWriter, r *http.Request) {
-	a.forgetLogin()
-	if a.provider == nil {
-		oidc.ClearSession(w)
-		http.Redirect(w, r, "/", http.StatusFound)
-		return
-	}
-	a.provider.HandleLogout(w, r)
+// sessionChange answers a change of the session that ends at the sign-in service. The
+// console sends the browser to Redirect.
+//
+//ts:export SessionChange
+type sessionChange struct {
+	Redirect string `json:"redirect"`
 }
 
-// LogoutNotify is the front-channel logout target: the auth service loads
-// it in a hidden iframe when a user signs out centrally, and we clear our
-// local session cookie in response. Always returns 200 so the iframe load
-// doesn't flag as an error. When the authProvider is configured, delegates
-// to its HandleLogoutNotify so any product-specific cleanup runs; otherwise
-// falls back to a bare cookie clear (the cookie name doesn't depend on
-// provider state).
-func (a *accountRoutes) LogoutNotify(w http.ResponseWriter, r *http.Request) {
-	a.forgetLogin()
-	if a.provider != nil {
-		a.provider.HandleLogoutNotify(w, r)
+// Logout signs out (POST /logout): it ends the session of the browser and the login of the
+// computer, and answers with the address that signs out at the sign-in service.
+//
+// It is no address to open, because a link on any website would then sign the whole
+// computer out: the browser sends the session along. A page of another site cannot send
+// this request (see refuseForeignOrigin).
+func (a *accountRoutes) Logout(w http.ResponseWriter, r *http.Request) {
+	if a.provider == nil {
+		httpjson.Write(w, http.StatusOK, sessionChange{Redirect: "/"})
 		return
 	}
-	oidc.ClearSession(w)
-	w.WriteHeader(http.StatusOK)
+	a.forgetLogin()
+	// The provider knows where the browser may come back to, and tells it only in a redirect.
+	a.provider.HandleLogout(headersOnly{w}, r)
+	next := sessionChange{Redirect: w.Header().Get("Location")}
+	w.Header().Del("Location")
+	httpjson.Write(w, http.StatusOK, next)
+}
+
+// headersOnly takes the headers of an answer and leaves the rest to its owner.
+type headersOnly struct{ http.ResponseWriter }
+
+func (headersOnly) WriteHeader(int)                {}
+func (headersOnly) Write(body []byte) (int, error) { return len(body), nil }
+
+// LogoutNotify ends the session because the person has signed out at the sign-in service,
+// which loads this address in a hidden frame. The provider refuses one that was opened in
+// another way, as by a link on a website, and then the login of the computer stays as well.
+func (a *accountRoutes) LogoutNotify(w http.ResponseWriter, r *http.Request) {
+	if a.provider == nil {
+		w.WriteHeader(http.StatusOK) // there is no session to end
+		return
+	}
+	answer := &statusResponseWriter{ResponseWriter: w, status: http.StatusOK}
+	a.provider.HandleLogoutNotify(answer, r)
+	if answer.status == http.StatusOK {
+		a.forgetLogin()
+	}
 }
 
 // signedInAccount is who is signed in, as the console shows them: the person,

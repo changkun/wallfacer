@@ -75,10 +75,22 @@ type localPage struct {
 
 func (p localPage) send(method, target, body string) *httptest.ResponseRecorder {
 	p.t.Helper()
+	return p.sendWith(method, target, body, nil)
+}
+
+// sendWith is send with more headers, as the browser adds them. Without the key it is what
+// another page can send.
+func (p localPage) sendWith(method, target, body string, headers map[string]string) *httptest.ResponseRecorder {
+	p.t.Helper()
 	r := httptest.NewRequest(method, target, strings.NewReader(body))
 	r.RemoteAddr = keyGateLoopbackPeer
 	r.Host = fmt.Sprintf("localhost:%d", p.server.ActualPort)
-	r.Header.Set("Authorization", "Bearer "+p.key)
+	if p.key != "" {
+		r.Header.Set("Authorization", "Bearer "+p.key)
+	}
+	for name, value := range headers {
+		r.Header.Set(name, value)
+	}
 	at := &url.URL{Scheme: "http", Host: r.Host, Path: "/"}
 	for _, c := range p.jar.Cookies(at) {
 		r.AddCookie(c)
@@ -184,5 +196,53 @@ func TestSignIn_ForAnOrganizationWithoutASession(t *testing.T) {
 	pages[0].signIn(`{"org_id":"org-a"}`)
 	if person, organization := pages[0].who(); person != "ada" || organization != "org-a" {
 		t.Errorf("the session is of %q for %q, want ada for org-a", person, organization)
+	}
+}
+
+// Signing out ends the session and the login of the computer, which the command line uses
+// too. A page of another website cannot do that: not with a link, not with a form, and not
+// with a link to the address that the sign-in service loads.
+func TestSignOut_OnlyFromTheConsoleOrTheSignInService(t *testing.T) {
+	service, pages := openPages(t, 0)
+	service.confirmAs("ada")
+	page, foreign := pages[0], pages[0]
+	foreign.key = ""
+	tokens := newCoordinationTokenStore()
+	signedIn := func() (browser, computer bool) {
+		t.Helper()
+		token, err := tokens.Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return page.send(http.MethodGet, "/api/me", "").Code == http.StatusOK, token != nil
+	}
+
+	page.signIn("")
+	link := map[string]string{"Referer": "https://evil.example/", "Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"}
+	form := map[string]string{"Origin": "https://evil.example", "Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"}
+	for name, send := range map[string]func() *httptest.ResponseRecorder{
+		"a link to the sign-out":     func() *httptest.ResponseRecorder { return foreign.sendWith(http.MethodGet, "/logout", "", link) },
+		"a form":                     func() *httptest.ResponseRecorder { return foreign.sendWith(http.MethodPost, "/logout", "", form) },
+		"a link to the notice of it": func() *httptest.ResponseRecorder { return foreign.sendWith(http.MethodGet, "/logout/notify", "", link) },
+	} {
+		w := send()
+		if browser, computer := signedIn(); !browser || !computer {
+			t.Fatalf("%s was answered %d and left the browser signed in: %v, the computer: %v", name, w.Code, browser, computer)
+		}
+	}
+
+	w := page.send(http.MethodPost, "/logout", "")
+	wantResponse(t, w, http.StatusOK, "/logout?post_logout_redirect_uri=")
+	if at := w.Header().Get("Location"); at != "" {
+		t.Errorf("the answer also redirects to %s", at)
+	}
+	if browser, computer := signedIn(); browser || computer {
+		t.Errorf("after signing out the browser is signed in: %v, the computer: %v", browser, computer)
+	}
+
+	page.signIn("")
+	wantResponse(t, page.sendWith(http.MethodGet, "/logout/notify", "", map[string]string{"Sec-Fetch-Dest": "iframe"}), http.StatusOK, "")
+	if browser, computer := signedIn(); browser || computer {
+		t.Errorf("after signing out at the service the browser is signed in: %v, the computer: %v", browser, computer)
 	}
 }

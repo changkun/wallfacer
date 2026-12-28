@@ -152,12 +152,21 @@ describe('a newer version in the menu', () => {
 
 describe('the account in the menu', () => {
   it('names who is signed in, and signs them out', async () => {
-    await menu({}, { 'GET /api/me': ada });
+    const { server } = await menu({}, { 'GET /api/me': ada, 'POST /logout': { redirect: 'https://auth.example/logout?post_logout_redirect_uri=x' } });
     await press('Ada Lovelace. Personal');
     expect(panel()!.textContent).toContain('ada@example.com');
     await press('Sign out', panel()!);
-    expect(sentTo.href).toBe('/logout');
+    expect(server.sent('POST /logout')).toHaveLength(1);
+    expect(sentTo.href).toBe('https://auth.example/logout?post_logout_redirect_uri=x');
     expect(panel()).toBeNull();
+  });
+
+  it('says so when they are still signed in', async () => {
+    await menu({}, { 'GET /api/me': ada, 'POST /logout': new Refusal(500, 'The server failed.') });
+    await press('Ada Lovelace. Personal');
+    await press('Sign out', panel()!);
+    expect(useToastStore().toasts.map((t) => t.message)).toEqual(['You are still signed in. The server failed.']);
+    expect(sentTo.href).toBe('');
   });
 
   describe('changes the organization with a code', () => {

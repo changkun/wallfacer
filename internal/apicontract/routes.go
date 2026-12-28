@@ -1313,13 +1313,13 @@ var Routes = []Route{
 		Tags:        []string{"login"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/logout", Name: "Logout",
-		Description: "Clear the local session and redirect to the auth service logout.",
+		Method: http.MethodPost, Pattern: "/logout", Name: "Logout",
+		Description: "End the session of the browser and the login of this computer, and return {redirect} to the sign-out of the auth service.",
 		Tags:        []string{"login"},
 	},
 	{
 		Method: http.MethodGet, Pattern: "/logout/notify", Name: "LogoutNotify",
-		Description: "Front-channel logout target: clear the local cookie when the user signs out centrally.",
+		Description: "Front-channel logout target: end the session and the login of this computer when the user signs out centrally. Refused outside of a frame.",
 		Tags:        []string{"login"},
 	},
 	{

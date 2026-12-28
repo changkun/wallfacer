@@ -40,7 +40,7 @@ The console shows the page `/connect` in place of itself when a request is answe
 
 An identity stands in for the key from the same computer only. A signed-in person on another computer still needs the key, because an account says who they are and not that the owner of this computer let them in.
 
-Some requests need none of these: the console and its files, `/metrics`, `POST /api/devices/connect`, and, from the same computer, `/login` and `/callback`. Signing out needs one of the two, because it signs the whole computer out. A sign-out that starts at latere.ai is announced through `/logout/notify` in a hidden frame, which can present neither, so it is answered 401 and the session stays until it is ended here.
+Some requests need none of these: the console and its files, `/metrics`, `POST /api/devices/connect`, and, from the same computer, `/login` and `/callback`. Signing out needs one of the two, because it signs the whole computer out. It is `POST /logout`, which answers with the address that signs out at latere.ai, and no address to open: a browser sends the session along with a link from any website, and the check of the origin holds for changing requests only. A sign-out that starts at latere.ai is announced through `/logout/notify` in a hidden frame, which can present neither, so it is answered 401 and the session stays until it is ended here. When it is opened as a page and not in a frame, it is refused, and the login of the computer stays.
 
 A request from another site is refused before all this: a changing request whose `Origin` or `Referer` names another host gets an error. A request without both headers, as from a script, passes.
 

@@ -9,6 +9,7 @@ import SpentLately from '../analytics/SpentLately.vue';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSegments from '../ui/AppSegments.vue';
 import PersonMark from '../ui/PersonMark.vue';
+import { useAction } from '../ui/action';
 import { useLayer } from '../ui/layers';
 import { usePlace } from '../ui/place';
 import { hint } from '../ui/shortcuts';
@@ -72,9 +73,10 @@ function start() {
   close();
   signIn.start();
 }
+const signOut = useAction(() => auth.logout(), { failed: 'You are still signed in.' });
 function leave() {
   close();
-  void auth.logout();
+  void signOut.run();
 }
 </script>
 
