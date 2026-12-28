@@ -3,9 +3,9 @@ import type { SpecHeader, SpecNode, SpecTree } from '../src/api/types';
 /** A spec as the server sends it. The header can be given in part. */
 export function aSpec(path: string, header: Partial<SpecHeader> = {}, node: Partial<SpecNode> = {}): SpecNode {
   return {
-    path, children: null, is_leaf: true, depth: 0, dispatchable: false, blocked_by: null, ...node,
+    path, children: [], is_leaf: true, depth: 0, dispatchable: false, blocked_by: [], ...node,
     spec: {
-      title: path, status: 'drafted', depends_on: null, affects: null, effort: 'small', created: '2026-12-01', updated: '2026-12-02', author: 'ada',
+      title: path, status: 'drafted', depends_on: [], affects: [], effort: 'small', created: '2026-12-01', updated: '2026-12-02', author: 'ada',
       dispatched_task_id: null, path, track: path.split('/').length > 2 ? path.split('/')[1] : '', doc: false, ...header,
     },
   };
@@ -14,8 +14,8 @@ export function aSpec(path: string, header: Partial<SpecHeader> = {}, node: Part
 /** The specs of each folder, as the server answers. */
 export function aTree(folders: Record<string, SpecNode[]>, roadmaps: string[] = []): SpecTree {
   const groups = Object.entries(folders).map(([workspace, nodes]) => ({
-    workspace, label: workspace.split('/').pop()!, progress: null, nodes: nodes.map((n) => ({ ...n, workspace })),
+    workspace, label: workspace.split('/').pop()!, progress: {}, nodes: nodes.map((n) => ({ ...n, workspace })),
     index: roadmaps.includes(workspace) ? { path: 'specs/README.md', workspace, title: 'Roadmap', modified: '2026-12-01T00:00:00Z' } : undefined,
   }));
-  return { nodes: groups.flatMap((g) => g.nodes), progress: null, groups };
+  return { nodes: groups.flatMap((g) => g.nodes), progress: {}, groups };
 }

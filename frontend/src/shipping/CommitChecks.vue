@@ -3,7 +3,6 @@
 // each and a way to run it again. So "what is broken?" needs no other tab.
 import { onScopeDispose, ref } from 'vue';
 import { api } from '../api/client';
-import type { Full } from '../api/types';
 import type { Check, CheckList } from '../api/types.gen';
 import { elapsed } from '../lib/format';
 import { useNow } from '../lib/useNow';
@@ -23,7 +22,7 @@ const now = useNow();
 const checks = useResource((signal) => {
   const query = new URLSearchParams({ folder: props.folder, commit: props.commit });
   if (props.pull) query.set('pull', String(props.pull));
-  return api<Full<CheckList>>('GET', inWorkspace(`/shipping/checks?${query}`), undefined, signal);
+  return api<CheckList>('GET', inWorkspace(`/shipping/checks?${query}`), undefined, signal);
 }, { reloadOn: [() => props.commit] });
 const again = setInterval(() => {
   if (!document.hidden && checks.data.value?.checks.some((c) => c.state === 'running')) void checks.reload();
@@ -31,14 +30,14 @@ const again = setInterval(() => {
 onScopeDispose(() => { clearInterval(again); });
 
 const log = ref(0);
-const rerun = useAction(async (check: Full<Check>) => {
+const rerun = useAction(async (check: Check) => {
   await api('POST', inWorkspace(`/shipping/checks/${check.id}/rerun`), { folder: props.folder });
   if (log.value === check.id) log.value = 0;
   await checks.reload();
   emit('changed');
 }, { failed: 'The check was not run again.', key: (check) => String(check.id) });
 
-const took = (check: Full<Check>) => (check.started_at ? elapsed(check.started_at, check.ended_at ?? '', now.value) : '');
+const took = (check: Check) => (check.started_at ? elapsed(check.started_at, check.ended_at ?? '', now.value) : '');
 </script>
 
 <template>

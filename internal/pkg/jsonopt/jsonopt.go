@@ -57,6 +57,10 @@ var Write = json.JoinOptions(
 	jsontext.EscapeForJS(true),
 )
 
+// Answer is Write for what the server answers and streams: a nil slice is [] and a nil map is {}.
+// A client then has no list that is null. What is unknown is a pointer or left out.
+var Answer = json.JoinOptions(Write, json.FormatNilSliceAsNull(false), json.FormatNilMapAsNull(false))
+
 // Read is how the tree unmarshals. Each option keeps input encoding/json
 // accepted:
 //

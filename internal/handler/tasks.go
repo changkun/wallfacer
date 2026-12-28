@@ -11,8 +11,8 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -34,7 +34,7 @@ func (b *Board) SearchTasks(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failInternal, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, results)
+	reply.JSON(w, http.StatusOK, results)
 }
 
 // ListSummaries returns the immutable summaries of the completed tasks.
@@ -51,7 +51,7 @@ func (b *Board) ListSummaries(w http.ResponseWriter, r *http.Request) {
 	if summaries == nil {
 		summaries = []store.TaskSummary{}
 	}
-	httpjson.Write(w, http.StatusOK, summaries)
+	reply.JSON(w, http.StatusOK, summaries)
 }
 
 // ListTasks answers GET …/tasks: the live tasks, in the order of the board.
@@ -66,7 +66,7 @@ func (b *Board) ListTasks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if chat := query.Get("chat"); chat != "" {
-		httpjson.Write(w, http.StatusOK, append([]store.Task{}, b.tasksOfChat(r.Context(), chat)...))
+		reply.JSON(w, http.StatusOK, append([]store.Task{}, b.tasksOfChat(r.Context(), chat)...))
 		return
 	}
 	for _, field := range []string{"before", "limit", "q", "project"} {
@@ -88,7 +88,7 @@ func (b *Board) ListTasks(w http.ResponseWriter, r *http.Request) {
 		}
 		tasks = filterByFailureCategory(tasks, category)
 	}
-	httpjson.Write(w, http.StatusOK, tasks)
+	reply.JSON(w, http.StatusOK, tasks)
 }
 
 // filterByFailureCategory returns only those tasks whose FailureCategory
@@ -143,11 +143,11 @@ func (b *Board) CreateTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !created {
-		httpjson.Write(w, http.StatusOK, task)
+		reply.JSON(w, http.StatusOK, task)
 		return
 	}
 	b.afterCreate(r.Context(), s, task)
-	httpjson.Write(w, http.StatusCreated, task)
+	reply.JSON(w, http.StatusCreated, task)
 }
 
 // afterCreate records that a person created the task and has it named, unless they

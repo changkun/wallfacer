@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -62,7 +62,7 @@ func (h *Handler) listArchived(w http.ResponseWriter, r *http.Request, s *store.
 		failWith(w, r, failTaskListQuery, err, map[string]any{"field": "before"})
 		return
 	}
-	httpjson.Write(w, http.StatusOK, taskPage(page))
+	reply.JSON(w, http.StatusOK, taskPage(page))
 }
 
 // taskRecord is a task that is live, archived (archived is true) or deleted
@@ -99,7 +99,7 @@ func (b *Board) GetTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 		fail(w, r, failTaskNotFound, nil)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, b.taskRecord(task))
+	reply.JSON(w, http.StatusOK, b.taskRecord(task))
 }
 
 // ListDeletedTasks returns the tasks that were deleted and can still be
@@ -111,7 +111,7 @@ func (b *Board) ListDeletedTasks(w http.ResponseWriter, r *http.Request) {
 	for i, t := range deleted {
 		out[i] = b.taskRecord(t)
 	}
-	httpjson.Write(w, http.StatusOK, out)
+	reply.JSON(w, http.StatusOK, out)
 }
 
 // tasksArchived names the tasks that a request has archived.
@@ -156,7 +156,7 @@ func (b *Board) ArchiveAllDone(w http.ResponseWriter, r *http.Request) {
 		failWith(w, r, failTaskNotSaved, err, map[string]any{"archived": archived})
 		return
 	}
-	httpjson.Write(w, http.StatusOK, tasksArchived{archived})
+	reply.JSON(w, http.StatusOK, tasksArchived{archived})
 }
 
 // UnarchiveTasks takes the tasks with the given ids out of the archive. The
@@ -184,7 +184,7 @@ func (b *Board) UnarchiveTasks(w http.ResponseWriter, r *http.Request) {
 		failWith(w, r, failTaskNotSaved, err, map[string]any{"unarchived": unarchived})
 		return
 	}
-	httpjson.Write(w, http.StatusOK, tasksUnarchived{unarchived})
+	reply.JSON(w, http.StatusOK, tasksUnarchived{unarchived})
 }
 
 // findTasks returns those of the tasks that exist and the caller may see, each

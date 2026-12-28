@@ -79,7 +79,7 @@ func (s *boardStream) sendSnapshot(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	data, err := json.Marshal(tasks, jsonopt.Write)
+	data, err := json.Marshal(tasks, jsonopt.Answer)
 	if err != nil {
 		return err
 	}
@@ -97,7 +97,7 @@ func (s *boardStream) change(delta pubsub.Sequenced[store.TaskDelta]) error {
 	if delta.Value.Deleted {
 		name, body = "task-deleted", map[string]string{"id": delta.Value.Task.ID.String()}
 	}
-	data, err := json.Marshal(body, jsonopt.Write)
+	data, err := json.Marshal(body, jsonopt.Answer)
 	if err != nil {
 		return err
 	}

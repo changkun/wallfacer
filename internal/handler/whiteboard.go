@@ -9,10 +9,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"latere.ai/x/pkg/httpjson"
-
 	failures "latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/whiteboard"
 )
 
@@ -71,7 +70,7 @@ func (b *Board) ListDrawings(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failDrawingsUnreadable, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, drawingList{Drawings: list})
+	reply.JSON(w, http.StatusOK, drawingList{Drawings: list})
 }
 
 // drawingName is the body of a request that names a drawing.
@@ -90,7 +89,7 @@ func (b *Board) CreateDrawing(w http.ResponseWriter, r *http.Request) {
 		failDrawing(w, r, err, failDrawingNotSaved)
 		return
 	}
-	httpjson.Write(w, http.StatusCreated, d)
+	reply.JSON(w, http.StatusCreated, d)
 }
 
 // RenameDrawing gives a drawing another name.
@@ -104,7 +103,7 @@ func (b *Board) RenameDrawing(w http.ResponseWriter, r *http.Request) {
 		failDrawing(w, r, err, failDrawingNotSaved)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, d)
+	reply.JSON(w, http.StatusOK, d)
 }
 
 // DeleteDrawing removes a drawing for good.
@@ -162,5 +161,5 @@ func (b *Board) SaveDrawing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("ETag", fileVersion(data))
-	httpjson.Write(w, http.StatusOK, savedResponse{Status: "ok"})
+	reply.JSON(w, http.StatusOK, savedResponse{Status: "ok"})
 }

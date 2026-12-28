@@ -4,7 +4,6 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { api } from '../api/client';
-import type { Full } from '../api/types';
 import type { CommentList, CommentThread, ThreadComment } from '../api/types.gen';
 import { COMMENT_STATE, TASK_STATUS } from '../lib/labels';
 import { inProject, useProjectsStore } from '../projects/projects';
@@ -12,7 +11,7 @@ import { inWorkspace } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { reason } from '../ui/action';
 
-export type Thread = Full<CommentThread>;
+export type Thread = CommentThread;
 
 export interface NewComment {
   /** The repository, or nothing when there is one. */
@@ -27,7 +26,7 @@ export interface NewComment {
   text: string;
 }
 
-type Listed = Full<CommentList> & { failed: string };
+type Listed = CommentList & { failed: string };
 const NOTHING: Listed = { threads: [], failed: '' };
 
 export const useThreadStore = defineStore('commentThreads', () => {
@@ -45,7 +44,7 @@ export const useThreadStore = defineStore('commentThreads', () => {
   async function ask(about: string, method: 'GET' | 'POST' | 'PATCH', path = '', body?: unknown) {
     const at = address(about);
     const turn = ++asked;
-    put(at, turn, { ...await api<Full<CommentList>>(method, at + path, body), failed: '' });
+    put(at, turn, { ...await api<CommentList>(method, at + path, body), failed: '' });
   }
   const list = (about: string) => lists.value[address(about)] ?? NOTHING;
 

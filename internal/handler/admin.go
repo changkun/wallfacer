@@ -6,9 +6,8 @@ package handler
 import (
 	"net/http"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 // rebuildIndexResponse is the JSON shape returned by POST /api/admin/rebuild-index.
@@ -29,5 +28,5 @@ func (b *Board) RebuildIndex(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	logger.Handler.Info("search index rebuild complete", "repaired", repaired)
-	httpjson.Write(w, http.StatusOK, rebuildIndexResponse{Repaired: repaired})
+	reply.JSON(w, http.StatusOK, rebuildIndexResponse{Repaired: repaired})
 }

@@ -807,6 +807,8 @@ Before you update:
   `schema_version`, `refine_sessions` and `current_refinement`; the model that was chosen for
   it is `model_override`.
 
+- API: a list without entries is `[]` in every answer and every stream. Some were `null`.
+
 - API: `PATCH /api/auth/me` is gone, use `POST /api/me/switch-org`. `POST …/git/open-folder`
   takes `workspace` and not `path`. A message to an agent is the event `message`, also in
   older tasks, where it was `feedback`.

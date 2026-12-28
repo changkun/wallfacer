@@ -9,9 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/record"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/shipping"
 )
 
@@ -47,7 +46,7 @@ func (b *Board) GetRecord(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failRecordUnread, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, page)
+	reply.JSON(w, http.StatusOK, page)
 }
 
 // tasksOf returns the tasks that made a change of a folder, as far as whoever asks can open
@@ -88,6 +87,6 @@ func (b *Board) GetCommit(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		fail(w, r, failRecordUnread, err)
 	default:
-		httpjson.Write(w, http.StatusOK, shippedChange{Whole: whole, Tasks: b.tasksOf(r, folder, whole.Change)})
+		reply.JSON(w, http.StatusOK, shippedChange{Whole: whole, Tasks: b.tasksOf(r, folder, whole.Change)})
 	}
 }

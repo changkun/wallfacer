@@ -14,11 +14,10 @@ import (
 	"sync"
 	"time"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/issues"
 	"latere.ai/x/wallfacer/internal/linear"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -159,7 +158,7 @@ func (b *Board) ListIssues(w http.ResponseWriter, r *http.Request) {
 	for i, issue := range list.Issues {
 		list.Issues[i].Task = lastTaskFor(tasks, issue)
 	}
-	httpjson.Write(w, http.StatusOK, list)
+	reply.JSON(w, http.StatusOK, list)
 }
 
 // reposOnGitHub returns the repositories that the folders of the workspace come from, each
@@ -329,7 +328,7 @@ func (b *Board) GetIssueText(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, place.failure(err), err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, issueText{
+	reply.JSON(w, http.StatusOK, issueText{
 		About:  store.About{Kind: store.AboutIssue, Tracker: place.name, Source: text.Source, ID: text.ID, Title: text.Title, URL: text.URL},
 		Prompt: issues.Prompt(text),
 	})

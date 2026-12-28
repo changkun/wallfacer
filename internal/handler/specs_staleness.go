@@ -6,8 +6,7 @@ package handler
 import (
 	"net/http"
 
-	"latere.ai/x/pkg/httpjson"
-
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/spec"
 )
 
@@ -29,7 +28,7 @@ func (b *Board) StaleCandidates(w http.ResponseWriter, r *http.Request) {
 	for _, folder := range b.Folders() {
 		resp.Candidates = append(resp.Candidates, spec.StaleCandidates(r.Context(), folder)...)
 	}
-	httpjson.Write(w, http.StatusOK, resp)
+	reply.JSON(w, http.StatusOK, resp)
 }
 
 // DismissAllStaleCandidates records for every stale candidate that it was looked
@@ -43,5 +42,5 @@ func (b *Board) DismissAllStaleCandidates(w http.ResponseWriter, r *http.Request
 	for _, folder := range folders {
 		dismissed += spec.DismissStaleCandidates(r.Context(), folder)
 	}
-	httpjson.Write(w, http.StatusOK, staleDismissedResponse{Dismissed: dismissed})
+	reply.JSON(w, http.StatusOK, staleDismissedResponse{Dismissed: dismissed})
 }

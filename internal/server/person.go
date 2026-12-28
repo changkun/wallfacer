@@ -8,9 +8,8 @@ import (
 	"net/http"
 	"time"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/server/directory"
 )
 
@@ -54,7 +53,7 @@ func (s *Server) showProfile(w http.ResponseWriter, r *http.Request, who directo
 	}
 	// The session was used, so the browser keeps its cookie as long again.
 	s.setCookie(w, sessionCookie, s.cookie(r, sessionCookie), directory.SessionLife)
-	httpjson.Write(w, http.StatusOK, p)
+	reply.JSON(w, http.StatusOK, p)
 }
 
 // A NamePatch gives a person or an organization another name.
@@ -122,7 +121,7 @@ func (s *Server) listIdentities(w http.ResponseWriter, r *http.Request, who dire
 		}
 		list = append(list, SignInIdentity{ID: i.ID, Service: name, Name: i.Name, Email: i.Email, Added: i.Added})
 	}
-	httpjson.Write(w, http.StatusOK, list)
+	reply.JSON(w, http.StatusOK, list)
 }
 
 // A SignInChoice names a sign-in service by its id, and the page to come back
@@ -159,7 +158,7 @@ func (s *Server) addIdentity(w http.ResponseWriter, r *http.Request, who directo
 		failServiceUnavailable.AnswerStranger(w, r, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, SignInAddress{Address: address})
+	reply.JSON(w, http.StatusOK, SignInAddress{Address: address})
 }
 
 func (s *Server) removeIdentity(w http.ResponseWriter, r *http.Request, who directory.Person) {

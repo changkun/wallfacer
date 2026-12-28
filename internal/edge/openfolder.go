@@ -8,10 +8,10 @@ import (
 	"runtime"
 
 	"latere.ai/x/pkg/cmdexec"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 var failOpenFolder = failure.New(http.StatusInternalServerError, "git_open_folder_failed",
@@ -44,5 +44,5 @@ func OpenFolder(b *handler.Board, w http.ResponseWriter, r *http.Request) {
 		failOpenFolder.Answer(w, r, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, map[string]string{"status": "ok"})
+	reply.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }

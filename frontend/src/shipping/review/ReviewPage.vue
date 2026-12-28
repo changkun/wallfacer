@@ -4,7 +4,6 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '../../api/client';
-import type { Full } from '../../api/types';
 import type { PullReadingAnswer } from '../../api/types.gen';
 import { plural } from '../../lib/format';
 import { SHIPPING } from '../../lib/links';
@@ -29,7 +28,7 @@ const query = () => new URLSearchParams({ folder: place.value.folder, number: St
 
 const pull = useResource((signal) => api<Pull>('GET', inWorkspace(`/shipping/review?${query()}`), undefined, signal), { forgetOn: [id] });
 const reading = keepFresh(
-  useResource((signal) => api<Full<PullReadingAnswer>>('GET', inWorkspace(`/shipping/review/reading?${query()}`), undefined, signal), { forgetOn: [id] }),
+  useResource((signal) => api<PullReadingAnswer>('GET', inWorkspace(`/shipping/review/reading?${query()}`), undefined, signal), { forgetOn: [id] }),
   (got) => got?.reading?.state === 'looking' || got?.reading?.state === 'checking',
 );
 const files = computed(() => parseDiff(pull.data.value?.diff ?? ''));
@@ -50,7 +49,7 @@ watch([pull.data, reading.data], ([shown, got]) => {
 }, { immediate: true });
 
 /** Agents read the last commit, which can be a newer one than this page shows. What they find belongs to its lines. */
-async function begun(answer: Full<PullReadingAnswer>) {
+async function begun(answer: PullReadingAnswer) {
   if (answer.reading?.head !== pull.data.value?.head) await pull.reload();
   reading.data.value = answer;
 }

@@ -9,11 +9,10 @@ import (
 	"net/url"
 	"time"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/joining"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/server/directory"
 )
 
@@ -29,7 +28,7 @@ func (s *Server) askToJoin(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, err, failNotFound)
 		return
 	}
-	httpjson.Write(w, http.StatusCreated, joining.Offer{
+	reply.JSON(w, http.StatusCreated, joining.Offer{
 		Code: code, Address: s.base + "/connect?" + url.Values{"code": {code}}.Encode(), Secret: secret,
 		Seconds: int(directory.JoinLife / time.Second),
 	})
@@ -42,14 +41,14 @@ func (s *Server) fetchToken(w http.ResponseWriter, r *http.Request) {
 	}
 	token, joined, err := s.dir.FetchToken(r.Context(), body.Secret)
 	if errors.Is(err, directory.ErrNotConfirmed) {
-		httpjson.Write(w, http.StatusOK, joining.Grant{})
+		reply.JSON(w, http.StatusOK, joining.Grant{})
 		return
 	}
 	if err != nil {
 		refuse(w, r, err, failJoinOver)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, joining.Grant{Token: token, Account: accountOf(joined)})
+	reply.JSON(w, http.StatusOK, joining.Grant{Token: token, Account: accountOf(joined)})
 }
 
 func accountOf(e directory.Edge) joining.Account {
@@ -72,7 +71,7 @@ func (s *Server) showEdge(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, err, failTokenInvalid)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, accountOf(e))
+	reply.JSON(w, http.StatusOK, accountOf(e))
 }
 
 // leaveAsEdge takes the computer that asks away, for a sign-out there.
@@ -108,7 +107,7 @@ func (s *Server) listComputers(w http.ResponseWriter, r *http.Request, who direc
 	for _, e := range all {
 		list = append(list, Computer{ID: e.ID, Name: e.Name, Organization: e.Org.Name, Created: e.Created, Seen: e.Seen})
 	}
-	httpjson.Write(w, http.StatusOK, list)
+	reply.JSON(w, http.StatusOK, list)
 }
 
 func (s *Server) removeComputer(w http.ResponseWriter, r *http.Request, who directory.Person) {
@@ -129,7 +128,7 @@ func (s *Server) showWaitingComputer(w http.ResponseWriter, r *http.Request, who
 		return
 	}
 	s.codes.right(who.ID)
-	httpjson.Write(w, http.StatusOK, WaitingComputer{Name: name})
+	reply.JSON(w, http.StatusOK, WaitingComputer{Name: name})
 }
 
 func (s *Server) confirmComputer(w http.ResponseWriter, r *http.Request, who directory.Person) {

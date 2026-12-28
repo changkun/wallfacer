@@ -13,10 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/pkg/sse"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/server/boards"
 	"latere.ai/x/wallfacer/internal/server/directory"
 	"latere.ai/x/wallfacer/internal/teamboard"
@@ -163,7 +162,7 @@ func give(w http.ResponseWriter, r *http.Request, status int, v any, err error) 
 		refuse(w, r, err, failNotFound)
 		return
 	}
-	httpjson.Write(w, status, v)
+	reply.JSON(w, status, v)
 }
 
 func (s *Server) listBoards(w http.ResponseWriter, r *http.Request, c boards.Caller) {

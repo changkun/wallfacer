@@ -14,9 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 // folderPickerArgs returns the command that pops the host OS native folder
@@ -101,8 +100,8 @@ func PickFolder(w http.ResponseWriter, r *http.Request) {
 	}
 	path := strings.TrimSpace(string(out))
 	if err != nil || path == "" {
-		httpjson.Write(w, http.StatusOK, pickedFolder{Cancelled: true})
+		reply.JSON(w, http.StatusOK, pickedFolder{Cancelled: true})
 		return
 	}
-	httpjson.Write(w, http.StatusOK, pickedFolder{Path: path})
+	reply.JSON(w, http.StatusOK, pickedFolder{Path: path})
 }

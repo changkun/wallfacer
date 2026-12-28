@@ -96,8 +96,8 @@ export interface Task {
   result: string | null;
   started_at?: string;
   tags?: string[];
-  turns: (Turn | null)[] | null;
-  sandbox: Record<string, ID> | null;
+  turns: (Turn | null)[];
+  sandbox: Record<string, ID>;
 }
 
 export interface Turn {
@@ -213,7 +213,7 @@ type forms struct {
 		"  raw?: unknown;\n",
 		"  bytes?: string;\n",
 		"  nested: {\n    n: number;\n  };\n",
-		"  lists?: (string[] | null)[];\n",
+		"  lists?: string[][];\n",
 		"  fixed: Kind[];\n",
 		"  day: Day;\n",
 		"/** Day has no time. */\nexport type Day = string;\n",

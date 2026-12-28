@@ -15,9 +15,9 @@ import (
 	"golang.org/x/oauth2"
 	"latere.ai/x/pkg/authkit/cli"
 	"latere.ai/x/pkg/authkit/oidc"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 // deviceAuth drives the local SPA's RFC 8628 device-code sign-in via three
@@ -193,7 +193,7 @@ func (d *deviceAuth) start(w http.ResponseWriter, r *http.Request, req startRequ
 	}()
 
 	expiresIn := max(int(time.Until(flow.expiresAt).Seconds()), 0)
-	httpjson.Write(w, http.StatusOK, startResponse{
+	reply.JSON(w, http.StatusOK, startResponse{
 		VerificationURI:         da.VerificationURI,
 		VerificationURIComplete: verify,
 		UserCode:                da.UserCode,
@@ -241,7 +241,7 @@ func (d *deviceAuth) poll(w http.ResponseWriter, _ *http.Request) {
 	d.mu.Unlock()
 
 	if flow == nil {
-		httpjson.Write(w, http.StatusOK, pollResponse{Status: deviceIdle})
+		reply.JSON(w, http.StatusOK, pollResponse{Status: deviceIdle})
 		return
 	}
 	select {
@@ -258,7 +258,7 @@ func (d *deviceAuth) poll(w http.ResponseWriter, _ *http.Request) {
 		flow.cancel()
 		if err != nil {
 			slog.Warn("device-auth: sign-in failed", "error", err)
-			httpjson.Write(w, http.StatusOK, signInFailed(err))
+			reply.JSON(w, http.StatusOK, signInFailed(err))
 			return
 		}
 		// Mint the session cookie on this response so /api/me reflects the
@@ -269,9 +269,9 @@ func (d *deviceAuth) poll(w http.ResponseWriter, _ *http.Request) {
 		if err := d.OIDC.SetSession(w, oidc.SessionFromToken(tok, 0)); err != nil {
 			slog.Warn("device-auth: set session cookie", "error", err)
 		}
-		httpjson.Write(w, http.StatusOK, pollResponse{Status: deviceDone})
+		reply.JSON(w, http.StatusOK, pollResponse{Status: deviceDone})
 	default:
-		httpjson.Write(w, http.StatusOK, pollResponse{Status: devicePending})
+		reply.JSON(w, http.StatusOK, pollResponse{Status: devicePending})
 	}
 }
 

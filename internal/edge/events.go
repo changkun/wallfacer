@@ -7,10 +7,9 @@ import (
 	"errors"
 	"net/http"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 var (
@@ -51,7 +50,7 @@ func (a agenda) GetEvent(w http.ResponseWriter, r *http.Request) {
 		failEventIn(w, r, in, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, entry)
+	reply.JSON(w, http.StatusOK, entry)
 }
 
 // CreateEvent handles POST /api/schedule/events. With the same ID, a calendar that lets
@@ -66,7 +65,7 @@ func (a agenda) CreateEvent(w http.ResponseWriter, r *http.Request) {
 		failEventIn(w, r, entry.Calendar, err)
 		return
 	}
-	httpjson.Write(w, http.StatusCreated, saved)
+	reply.JSON(w, http.StatusCreated, saved)
 }
 
 // UpdateEvent handles PUT /api/schedule/events/{id}. The occurrences that were taken
@@ -82,7 +81,7 @@ func (a agenda) UpdateEvent(w http.ResponseWriter, r *http.Request) {
 		failEventIn(w, r, entry.Calendar, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, saved)
+	reply.JSON(w, http.StatusOK, saved)
 }
 
 // DeleteEvent handles DELETE /api/schedule/events/{id}. Of one that was made here only

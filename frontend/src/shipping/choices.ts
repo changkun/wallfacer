@@ -1,8 +1,8 @@
 // How a workspace ships, in words, and what its repositories propose for it.
-import type { Full, Workspace } from '../api/types';
+import type { Workspace } from '../api/types';
 import type { Shipping, ShippingLand, ShippingProposal, ShippingReason, ShippingWhen } from '../api/types.gen';
 
-export type Proposal = Full<ShippingProposal>;
+export type Proposal = ShippingProposal;
 
 /** What follows "Work lands". */
 export const LANDS: Record<ShippingLand, string> = {
@@ -51,7 +51,7 @@ export const forAll = (reasons: ShippingReason[], shipping: Shipping): Offer => 
  */
 export function offersOf(proposals: Proposal[], workspace: Workspace): Offer[] {
   const whole = proposals.filter((p) => !p.folder);
-  const own = proposals.filter((p) => p.folder && (workspace.shipping_of?.[p.folder] || !whole.some((w) => same(w.shipping, p.shipping))));
+  const own = proposals.filter((p) => p.folder && (workspace.shipping_of[p.folder] || !whole.some((w) => same(w.shipping, p.shipping))));
   const [first] = own;
   const agreed = first && own.length === workspace.folders.length && own.every((p) => same(p.shipping, first.shipping));
   return [

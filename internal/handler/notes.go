@@ -10,9 +10,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/notes"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 var (
@@ -82,7 +81,7 @@ func answerNote(w http.ResponseWriter, r *http.Request, status int, n notes.Note
 		failNote(w, r, err, failNoteNotSaved)
 		return
 	}
-	httpjson.Write(w, status, n)
+	reply.JSON(w, status, n)
 }
 
 // noteList has the notes of a workspace, the latest first.
@@ -99,7 +98,7 @@ func (b *Board) ListNotes(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failNotesUnreadable, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, noteList{Notes: list})
+	reply.JSON(w, http.StatusOK, noteList{Notes: list})
 }
 
 // CreateNote makes a note, which may be empty.
@@ -137,7 +136,7 @@ func (b *Board) GetNote(w http.ResponseWriter, r *http.Request) {
 		failNote(w, r, err, failNotesUnreadable)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, n)
+	reply.JSON(w, http.StatusOK, n)
 }
 
 // SaveNote replaces the title and the text of a note. The answer is 409 with the note as
@@ -206,7 +205,7 @@ func (b *Board) GetNoteTranscript(w http.ResponseWriter, r *http.Request) {
 			answer.Lines[i].At = new(l.At.Seconds())
 		}
 	}
-	httpjson.Write(w, http.StatusOK, answer)
+	reply.JSON(w, http.StatusOK, answer)
 }
 
 // AddNoteTranscript puts a transcript that another program wrote behind the one that the

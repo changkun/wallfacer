@@ -5,7 +5,6 @@
 // Shipping page asks.
 import { computed, ref, watch } from 'vue';
 import { api } from '../api/client';
-import type { Full } from '../api/types';
 import type { ShippingProposals } from '../api/types.gen';
 import { getStored, setStored } from '../lib/storage';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -23,7 +22,7 @@ const chosen = computed(() => JSON.stringify([open.state?.workspace.shipping, op
 // A failure is not shown: a proposal is a help, and nothing is missing without it.
 const proposals = useResource(async (signal) => {
   if (!open.folders.length) return { proposals: [] };
-  return api<Full<ShippingProposals>>('GET', inWorkspace('/shipping/proposals'), undefined, signal);
+  return api<ShippingProposals>('GET', inWorkspace('/shipping/proposals'), undefined, signal);
 }, { reloadOn: [chosen, () => open.foldersKey], forgetOn: [() => open.id] });
 
 const key = computed(() => `wallfacer-shipping-aside:${open.id}`);

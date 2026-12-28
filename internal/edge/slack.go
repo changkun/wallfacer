@@ -9,10 +9,9 @@ import (
 	"net/http"
 	"strings"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/notice"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/slack"
 )
 
@@ -66,7 +65,7 @@ func (s slackRoutes) SlackConnection(w http.ResponseWriter, r *http.Request) {
 		failSlackNotRead.Answer(w, r, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, status)
+	reply.JSON(w, http.StatusOK, status)
 }
 
 // SlackConnect handles PUT /api/slack. The address is a secret and is in no answer.
@@ -80,7 +79,7 @@ func (s slackRoutes) SlackConnect(w http.ResponseWriter, r *http.Request) {
 	status, err := s.connection.Connect(r.Context(), strings.TrimSpace(req.Address))
 	switch {
 	case err == nil:
-		httpjson.Write(w, http.StatusOK, status)
+		reply.JSON(w, http.StatusOK, status)
 	case errors.Is(err, slack.ErrAddress):
 		failSlackAddress.Answer(w, r, err)
 	case errors.Is(err, slack.ErrEnded), errors.Is(err, notice.ErrRefused):

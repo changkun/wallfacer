@@ -10,12 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/backup"
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/pkg/backupfile"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -70,7 +69,7 @@ func (b backupRoutes) GetBackup(w http.ResponseWriter, r *http.Request) {
 		failBackupNotRead.Answer(w, r, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, backupSettings{
+	reply.JSON(w, http.StatusOK, backupSettings{
 		Folder: s.Folder, Daily: s.Daily, Making: making, Last: s.Last, Fault: s.Fault, FailedAt: s.FailedAt,
 	})
 }

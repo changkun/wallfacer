@@ -11,11 +11,11 @@ export const MODELS: ServerConfig['models'] = [
     account: 'openai', label: 'OpenAI', ready: false, missing: 'OpenAI is not connected. Sign in or add an API key in Settings > Models.', harnesses: ['codex'], reads: true,
     models: [{ id: 'gpt-5', label: 'GPT-5' }],
   },
-  { account: 'cursor', label: 'Cursor', ready: true, harnesses: ['cursor'], reads: true, models: null },
-  { account: 'others', label: 'Other providers', ready: true, harnesses: ['opencode', 'pi'], reads: true, models: null },
+  { account: 'cursor', label: 'Cursor', ready: true, harnesses: ['cursor'], reads: true, models: [] },
+  { account: 'others', label: 'Other providers', ready: true, harnesses: ['opencode', 'pi'], reads: true, models: [] },
 ];
 
 export const settingsWith = (over: Partial<ServerConfig> = {}) => ({ models: MODELS, model: 'claude', ...over }) as ServerConfig;
 
 /** The same with an account of OpenAI that is connected. */
-export const allReady = () => settingsWith({ models: MODELS!.map(({ missing: _, ...a }) => ({ ...a, ready: true })) });
+export const allReady = () => settingsWith({ models: MODELS.map(({ missing: _, ...a }) => ({ ...a, ready: true })) });

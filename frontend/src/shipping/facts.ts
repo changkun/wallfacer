@@ -1,13 +1,12 @@
 // The one fact that a row of the shipping page tells: what holds the work up, or
 // how far it is. The first that is true counts, so the order is the message.
 import type { CheckCounts, CheckState, MergeWay, ShippingComing, ShippingDeployment, ShippingPage, ShippingProblem, ShippingPull, ShippingRepository, WorkflowRun } from '../api/types.gen';
-import type { Full } from '../api/types';
 import { duration, nth, plural } from '../lib/format';
 import { LANDING_STEP } from '../lib/labels';
 
-export type Page = Full<ShippingPage>;
-export type Repository = Full<ShippingRepository>;
-export type Coming = Full<ShippingComing>;
+export type Page = ShippingPage;
+export type Repository = ShippingRepository;
+export type Coming = ShippingComing;
 
 /** The dot in front of a row. "none" is an empty ring: nothing has happened yet. */
 export type Dot = 'ok' | 'err' | 'run' | 'warn' | 'none';
@@ -39,9 +38,9 @@ export function people(names: string[]): string {
 
 /** ", about 6 min", or nothing when GitHub does not say how long it takes. */
 export const queueLeft = (seconds: number) => (seconds ? `, about ${duration(Math.max(1, Math.round(seconds / 60)) * 60_000)}` : '');
-export const askedText = (pull: Full<ShippingPull>) => (pull.asked_by.length ? `${people(pull.asked_by)} asked for changes` : 'Changes are asked for');
+export const askedText = (pull: ShippingPull) => (pull.asked_by.length ? `${people(pull.asked_by)} asked for changes` : 'Changes are asked for');
 
-function ofPull(pull: Full<ShippingPull>, branch: string): Fact {
+function ofPull(pull: ShippingPull, branch: string): Fact {
   const { checks } = pull;
   if (pull.queue) {
     return pull.queue.fails ? { dot: 'err', text: 'Failed in the merge queue' }
@@ -69,12 +68,12 @@ export function factOf(work: Pick<Coming, 'place' | 'step' | 'pull'>, branch: st
 }
 
 /** Whether a press can bring the pull request into its branch, and nothing else has to happen first. */
-export function mergeable(pull: Full<ShippingPull>): pull is Full<ShippingPull> & { merge: MergeWay } {
+export function mergeable(pull: ShippingPull): pull is ShippingPull & { merge: MergeWay } {
   return !!pull.merge && !pull.checks.failed && pull.review !== 'changes_requested';
 }
 
 /** What a row has below it, when it has something. */
-export function moreOf(pull: Full<ShippingPull> | null): string | undefined {
+export function moreOf(pull: ShippingPull | null): string | undefined {
   const parts = [pull?.reviews && 'Reviews', pull && all(pull.checks) && 'Checks'].filter(Boolean);
   return parts.length === 2 ? 'Reviews and checks' : parts[0] || undefined;
 }

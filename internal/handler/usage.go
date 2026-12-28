@@ -8,10 +8,9 @@ import (
 	"strconv"
 	"time"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/analytics"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -105,5 +104,5 @@ func (b *Board) GetUsageStats(w http.ResponseWriter, r *http.Request) {
 	for activity, row := range report.ByActivity {
 		resp.BySubAgent[activity] = row.TaskUsage
 	}
-	httpjson.Write(w, http.StatusOK, resp)
+	reply.JSON(w, http.StatusOK, resp)
 }

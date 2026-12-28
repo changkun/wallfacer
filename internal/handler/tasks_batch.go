@@ -9,8 +9,8 @@ import (
 	"strconv"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -112,7 +112,7 @@ func (b *Board) BatchCreateTasks(w http.ResponseWriter, r *http.Request) {
 		resp.Tasks[i] = created[n]
 		b.afterCreate(r.Context(), s, &created[n])
 	}
-	httpjson.Write(w, http.StatusCreated, resp)
+	reply.JSON(w, http.StatusCreated, resp)
 }
 
 // dependencies returns what the task waits for: references and IDs.

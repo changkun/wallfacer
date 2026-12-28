@@ -25,9 +25,9 @@ export interface SpecFolder {
 }
 
 function folderOf(group: SpecGroup): SpecFolder {
-  const nodes = (group.nodes ?? []).filter((n) => n.spec)
-    .map((n) => ({ ...n, workspace: group.workspace, spec: n.spec!, children: n.children ?? [] }));
-  return { workspace: group.workspace, label: group.label, nodes, progress: group.progress ?? {}, roadmap: group.index };
+  const nodes = group.nodes.filter((n) => n.spec)
+    .map((n) => ({ ...n, workspace: group.workspace, spec: n.spec!, children: n.children }));
+  return { workspace: group.workspace, label: group.label, nodes, progress: group.progress, roadmap: group.index };
 }
 
 export const useSpecStore = defineStore('specs', () => {
@@ -124,7 +124,7 @@ export const useSpecStore = defineStore('specs', () => {
   async function findStale() {
     const mine = ++askedStale;
     const { candidates } = await api<SpecStaleCandidates>('GET', inWorkspace('/specs/stale-candidates'));
-    if (mine === askedStale) stale.value = candidates ?? [];
+    if (mine === askedStale) stale.value = candidates;
   }
 
   /** Gives a spec, or the roadmap of a folder, the focus; '' takes it away. */

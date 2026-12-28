@@ -48,7 +48,7 @@ describe('the archive', () => {
   });
 
   it('follows the filter of the board and the tasks that enter it', async () => {
-    const server = opened({ tasks: null, next: '', total: 0 });
+    const server = opened({ tasks: [], next: '', total: 0 });
     await show(ArchivedTasks, { pinia });
     await press('Archived tasks');
     await later(() => expect(says()).toContain('No task is archived.'));

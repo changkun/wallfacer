@@ -2,7 +2,6 @@
 // What others wrote about a pull request, the newest first, with a way to answer.
 import { computed, ref } from 'vue';
 import { api } from '../api/client';
-import type { Full } from '../api/types';
 import type { PullReview, PullReviews } from '../api/types.gen';
 import { ago, dateTime } from '../lib/format';
 import { useNow } from '../lib/useNow';
@@ -19,12 +18,12 @@ const props = defineProps<{ folder: string; number: number; /** What the agent s
 const now = useNow();
 const reviews = useResource((signal) => {
   const query = new URLSearchParams({ folder: props.folder, number: String(props.number) });
-  return api<Full<PullReviews>>('GET', inWorkspace(`/shipping/reviews?${query}`), undefined, signal);
+  return api<PullReviews>('GET', inWorkspace(`/shipping/reviews?${query}`), undefined, signal);
 }, { reloadOn: [() => props.number] });
 const newest = computed(() => [...reviews.data.value?.reviews ?? []].reverse());
-const told = (review: Full<PullReview>) => !!reviews.data.value?.told.includes(review.id);
+const told = (review: PullReview) => !!reviews.data.value?.told.includes(review.id);
 
-const says = (r: Full<PullReview>): { dot: Dot; text: string } => (r.changes ? { dot: 'warn', text: 'asked for changes' }
+const says = (r: PullReview): { dot: Dot; text: string } => (r.changes ? { dot: 'warn', text: 'asked for changes' }
   : r.approves ? { dot: 'ok', text: 'approved' } : { dot: 'none', text: 'commented' });
 /** What is answered at the moment: a review by its ID, or a comment by its thread. */
 const answering = ref('');

@@ -7,8 +7,8 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -45,7 +45,7 @@ func (b *Board) GetOversight(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		return
 	}
 
-	httpjson.Write(w, http.StatusOK, oversightResponse{
+	reply.JSON(w, http.StatusOK, oversightResponse{
 		TaskOversight: *oversight,
 		PhaseCount:    len(oversight.Phases),
 	})
@@ -85,6 +85,6 @@ func (b *Board) GenerateMissingOversight(w http.ResponseWriter, r *http.Request)
 		func(t store.Task) { b.runner.GenerateOversightBackground(t.ID) },
 	)
 	if ok {
-		httpjson.Write(w, http.StatusOK, summariesStarted{started, total})
+		reply.JSON(w, http.StatusOK, summariesStarted{started, total})
 	}
 }

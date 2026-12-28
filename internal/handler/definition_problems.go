@@ -7,9 +7,8 @@ import (
 	"net/http"
 	"path/filepath"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/pkg/yamldir"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 // DefinitionProblem is a file of the user's that defines no agent or flow until
@@ -32,5 +31,5 @@ func (h *Handler) ListDefinitionProblems(w http.ResponseWriter, _ *http.Request)
 	}
 	add("agent", h.agentsRegistry().Problems())
 	add("flow", h.flowsRegistry().Problems())
-	httpjson.Write(w, http.StatusOK, out)
+	reply.JSON(w, http.StatusOK, out)
 }

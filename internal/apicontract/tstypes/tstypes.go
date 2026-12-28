@@ -336,8 +336,7 @@ func (g *generator) fields(b *strings.Builder, t *goType, st *ast.StructType, in
 		}
 		typ, null := g.typeOf(t, f.Type, indent), !optional && nullable(f.Type)
 		if body && canBeLeftOut(f.Type) {
-			_, pointer := f.Type.(*ast.StarExpr)
-			optional, null = true, pointer
+			optional, null = true, nullable(f.Type)
 		}
 		b.WriteString(comment(fieldDoc(f), indent))
 		b.WriteString(indent + name)
@@ -372,14 +371,11 @@ func embedded(f *ast.Field) ast.Expr {
 	return f.Type
 }
 
+// nullable reports whether a value can be null. A list and a map cannot: the server writes them
+// with [jsonopt.Answer].
 func nullable(e ast.Expr) bool {
-	switch e := e.(type) {
-	case *ast.StarExpr, *ast.MapType:
-		return true
-	case *ast.ArrayType:
-		return e.Len == nil
-	}
-	return false
+	_, pointer := e.(*ast.StarExpr)
+	return pointer
 }
 
 // resolve finds the declaration e names, or nil for a type that is not in this

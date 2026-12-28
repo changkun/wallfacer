@@ -13,7 +13,7 @@ import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
 
 const props = defineProps<{ of: BoardRules }>();
-const holders = useResource(async (signal) => (await api<RuleHolders>('GET', inWorkspace('/rules/holders'), undefined, signal)).holders ?? {}, { reloadOn: [() => props.of] });
+const holders = useResource(async (signal) => (await api<RuleHolders>('GET', inWorkspace('/rules/holders'), undefined, signal)).holders, { reloadOn: [() => props.of] });
 
 const HOLDER: Record<RuleHolder, string> = {
   host: 'GitHub holds it, too.', wallfacer: 'Only Wallfacer holds it. On GitHub people can do otherwise.', unknown: 'Whether GitHub holds it, too, is not known.',
@@ -21,7 +21,7 @@ const HOLDER: Record<RuleHolder, string> = {
 const notes = computed(() => {
   const all: Partial<Record<RuleName, string>> = {};
   for (const [rule, holder] of Object.entries(holders.data.value ?? {})) all[rule as RuleName] = HOLDER[holder];
-  const here = Object.entries(props.of.lands ?? {}).map(([folder, way]) => `Work in ${basename(folder)} lands ${LANDS[way]}, in place of what is chosen under Shipping.`);
+  const here = Object.entries(props.of.lands).map(([folder, way]) => `Work in ${basename(folder)} lands ${LANDS[way]}, in place of what is chosen under Shipping.`);
   if (here.length) all.land = [...here, all.land ?? ''].join(' ').trim();
   return all;
 });

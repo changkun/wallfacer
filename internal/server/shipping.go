@@ -6,9 +6,8 @@ package server
 import (
 	"net/http"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/server/directory"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 )
@@ -39,7 +38,7 @@ func (s *Server) answerShipping(w http.ResponseWriter, r *http.Request, who dire
 	if said {
 		answer.Shipping = &way
 	}
-	httpjson.Write(w, http.StatusOK, answer)
+	reply.JSON(w, http.StatusOK, answer)
 }
 
 func (s *Server) changeShipping(w http.ResponseWriter, r *http.Request, who directory.Person) {

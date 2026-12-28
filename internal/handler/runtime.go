@@ -8,9 +8,8 @@ import (
 	"runtime"
 	"time"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -65,7 +64,7 @@ func (h *Handler) GetRuntimeStatus(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	httpjson.Write(w, http.StatusOK, runtimeStatusResponse{
+	reply.JSON(w, http.StatusOK, runtimeStatusResponse{
 		Goroutines:       goroutines,
 		GoGoroutineCount: runtime.NumGoroutine(),
 		GoHeapAllocBytes: m.HeapAlloc,

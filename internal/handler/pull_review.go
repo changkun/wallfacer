@@ -12,13 +12,12 @@ import (
 	"strconv"
 	"strings"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/pullreview"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -123,7 +122,7 @@ func (b *Board) PullToReview(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failPullChange, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, pullToReview{
+	reply.JSON(w, http.StatusOK, pullToReview{
 		Number: sub.Number, Title: sub.Title, URL: sub.URL, Author: sub.Author, Text: sub.Text, Head: sub.Head, Mine: sub.Mine, Diff: diff,
 	})
 }
@@ -149,7 +148,7 @@ func (b *Board) PullReading(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failInternal, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, pullReadingAnswer{Reading: reading})
+	reply.JSON(w, http.StatusOK, pullReadingAnswer{Reading: reading})
 }
 
 // ReadPull has agents read an open pull request up to its last commit. When they are at it
@@ -178,7 +177,7 @@ func (b *Board) ReadPull(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		b.goBackground("pull review", func() { b.read(sub, req.Folder) })
 	}
-	httpjson.Write(w, http.StatusAccepted, pullReadingAnswer{Reading: &reading})
+	reply.JSON(w, http.StatusAccepted, pullReadingAnswer{Reading: &reading})
 }
 
 // read has two agents read a pull request.
@@ -235,5 +234,5 @@ func (b *Board) PostReview(w http.ResponseWriter, r *http.Request) {
 		logger.Handler.WarnContext(r.Context(), "what agents found in a pull request stays", "pull", req.Number, "error", err)
 	}
 	b.shipped.Forget(place)
-	httpjson.Write(w, http.StatusCreated, savedResponse{Status: "ok"})
+	reply.JSON(w, http.StatusCreated, savedResponse{Status: "ok"})
 }

@@ -70,7 +70,7 @@ function onKey(e: KeyboardEvent, row: TreeRow) {
 }
 
 const describe = (spec: Spec) => {
-  const blocked = spec.blocked_by?.length ?? 0;
+  const blocked = spec.blocked_by.length;
   return `${nameOf(spec)}\n${statusOf(spec).label}${blocked ? `, depends on ${plural(blocked, 'open spec')} without a task` : ''}`;
 };
 </script>

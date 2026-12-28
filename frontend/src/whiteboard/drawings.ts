@@ -1,16 +1,15 @@
 // The drawings of the open workspace, as the server has them.
 import { api, request } from '../api/client';
-import type { Full } from '../api/types';
-import type { Drawing as DrawingAnswer, DrawingList } from '../api/types.gen';
+import type { Drawing, DrawingList } from '../api/types.gen';
 import { inWorkspace } from '../stores/openWorkspace';
 
-export type Drawing = Full<DrawingAnswer>;
+export type { Drawing };
 
 /** The address of a drawing of the workspace that is open now. */
 export const addressOf = (id: string) => inWorkspace(`/whiteboards/${encodeURIComponent(id)}`);
 
 export async function listDrawings(signal: AbortSignal): Promise<Drawing[]> {
-  return (await api<Full<DrawingList>>('GET', inWorkspace('/whiteboards'), undefined, signal)).drawings;
+  return (await api<DrawingList>('GET', inWorkspace('/whiteboards'), undefined, signal)).drawings;
 }
 /** Makes an empty one. Without a name it gets a number. */
 export const createDrawing = (name = '') => api<Drawing>('POST', inWorkspace('/whiteboards'), { name });

@@ -3,7 +3,6 @@
 // say, to take or to change, or the empty lines where they say nothing.
 import { computed, ref } from 'vue';
 import { api } from '../api/client';
-import type { Full } from '../api/types';
 import type { AppProgram, FoundPrograms } from '../api/types.gen';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useAction } from '../ui/action';
@@ -19,7 +18,7 @@ const props = defineProps<{
 
 const workspace = useOpenWorkspaceStore();
 const found = useResource(
-  async (signal) => (await api<Full<FoundPrograms>>('GET', inWorkspace('/previews/proposals'), undefined, signal)).programs,
+  async (signal) => (await api<FoundPrograms>('GET', inWorkspace('/previews/proposals'), undefined, signal)).programs,
   { reloadOn: [() => workspace.foldersKey] },
 );
 const programs = computed(() => (found.data.value ?? []).map((f) => f.program));

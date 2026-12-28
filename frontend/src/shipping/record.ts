@@ -1,10 +1,9 @@
 // What the record of a repository says in words.
-import type { Full } from '../api/types';
 import type { RecordChange, RecordEntry, RecordOnly } from '../api/types.gen';
 import { people, type Fact } from './facts';
 
-export type Change = Full<RecordChange>;
-export type Entry = Full<RecordEntry>;
+export type Change = RecordChange;
+export type Entry = RecordEntry;
 
 const AUTOMATION = 'automation';
 

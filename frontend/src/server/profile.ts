@@ -3,14 +3,14 @@
 import { defineStore } from 'pinia';
 import { computed, markRaw } from 'vue';
 import { api, ApiError } from '../api/client';
-import type { Profile, Full } from '../api/types';
+import type { Profile } from '../api/types';
 import { useResource } from '../ui/resource';
 
 export const useProfileStore = defineStore('profile', () => {
   /** Null when nobody is signed in. */
-  const loaded = useResource<Full<Profile> | null>(async (signal) => {
+  const loaded = useResource<Profile | null>(async (signal) => {
     try {
-      return await api<Full<Profile>>('GET', '/api/me', undefined, signal);
+      return await api<Profile>('GET', '/api/me', undefined, signal);
     } catch (e) {
       if (signedOutBy(e)) return null;
       throw e;

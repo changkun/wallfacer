@@ -13,8 +13,8 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
@@ -76,7 +76,7 @@ func (b *Board) TakeBackTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		refused.answer(w, r)
 		return
 	}
-	httpjson.Write(w, http.StatusCreated, task)
+	reply.JSON(w, http.StatusCreated, task)
 }
 
 // takesBack reports whether a task is about to undo the work of the task with this ID.

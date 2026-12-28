@@ -12,11 +12,10 @@ import (
 	"os"
 	"time"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -174,7 +173,7 @@ func (h *Handler) TestAccount(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		resp.Answer = err.Error()
 	}
-	httpjson.Write(w, http.StatusOK, resp)
+	reply.JSON(w, http.StatusOK, resp)
 }
 
 func isAccount(a account.ID) bool {

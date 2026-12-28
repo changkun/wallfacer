@@ -4,7 +4,6 @@
 // for work that was done on another computer.
 import { computed, ref, watch } from 'vue';
 import { api } from '../api/client';
-import type { Full } from '../api/types';
 import type { RecordOnly, RecordPage } from '../api/types.gen';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useWorkspacesStore } from '../stores/workspaces';
@@ -16,7 +15,7 @@ import RecordRow from './RecordRow.vue';
 import { ONLY, NONE_FOUND } from './record';
 import { useShippingStore } from './state';
 
-type Page = Full<RecordPage>;
+type Page = RecordPage;
 
 const { page: shipping } = useShippingStore();
 const repositories = computed(() => shipping.data.value?.repositories ?? []);

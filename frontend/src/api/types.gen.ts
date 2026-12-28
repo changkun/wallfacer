@@ -20,10 +20,10 @@ export interface Account {
   /** empty for the personal account */
   org_id: string;
   org_name: string;
-  /** Orgs is null when the sign-in service did not say it. */
-  orgs: AccountOrganization[] | null;
+  /** Orgs is empty as well when the sign-in service did not say it. */
+  orgs: AccountOrganization[];
   /** Roles are for display only. What a person may do is decided from their token. */
-  roles: string[] | null;
+  roles: string[];
   /** address of the sign-in service */
   auth_url?: string;
 }
@@ -44,9 +44,9 @@ export interface AccountModels {
   /** its default one, when the settings name it */
   model?: string;
   /** none for an address of the person's own, which has others */
-  models: ModelChoice[] | null;
+  models: ModelChoice[];
   /** Harnesses are those that tasks and files of agents can name for it. */
-  harnesses: HarnessID[] | null;
+  harnesses: HarnessID[];
   /**
    * Reads says that its agents keep the tools that read when they are given none, as for the
    * write-up of a note.
@@ -127,7 +127,7 @@ export interface AgentDraft {
   title: string;
   description: string;
   prompt_tmpl: string;
-  capabilities: string[] | null;
+  capabilities: string[];
 }
 
 /**
@@ -170,10 +170,10 @@ export type AgentEventKind = '' | 'assistant' | 'error' | 'result' | 'system_ini
 /** AgentSessionGroupStat is what the chats of one workspace have cost. */
 export interface AgentSessionGroupStat {
   label: string;
-  paths: string[] | null;
+  paths: string[];
   usage: UsageStat;
   round_count: number;
-  timeline: RoundPoint[] | null;
+  timeline: RoundPoint[];
 }
 
 export interface AgentSessionStatus {
@@ -243,7 +243,7 @@ export interface ArtifactInfo {
 }
 
 export interface ArtifactList {
-  artifacts: ArtifactInfo[] | null;
+  artifacts: ArtifactInfo[];
 }
 
 /** An Asked is a thread that an agent is asked about. */
@@ -313,23 +313,23 @@ export interface BackupSettings {
 
 /** batchCreateResponse has the created tasks in the order they were sent. */
 export interface BatchCreateResponse {
-  tasks: Task[] | null;
-  ref_to_id: Record<string, string> | null;
+  tasks: Task[];
+  ref_to_id: Record<string, string>;
 }
 
 /** batchTaskInput describes a single task in a BatchCreateTasks request. */
 export interface BatchTaskInput {
   prompt: string;
   /** those that wait */
-  files: string[] | null;
+  files: string[];
   criteria: string;
   mount_worktrees: boolean;
   kind: TaskKind;
   flow: string;
-  tags: string[] | null;
+  tags: string[];
   scheduled_at: string | null;
   /** IDs of tasks */
-  depends_on: string[] | null;
+  depends_on: string[];
   /** empty for the first one */
   project: string;
   /** takes the place of the one before */
@@ -337,12 +337,12 @@ export interface BatchTaskInput {
   model: string | null;
   sandbox: HarnessID | null;
   sandbox_by_activity: Record<string, HarnessID> | null;
-  custom_pass_patterns: string[] | null;
-  custom_fail_patterns: string[] | null;
+  custom_pass_patterns: string[];
+  custom_fail_patterns: string[];
   /** Ref is a name for the task within the batch, for others to depend on. */
   ref: string;
   /** DependsOnRefs holds references of the batch and IDs of existing tasks. */
-  depends_on_refs: string[] | null;
+  depends_on_refs: string[];
   spec_source_path: string;
 }
 
@@ -385,7 +385,7 @@ export interface BoardFile extends AttachedFile {
 export interface BoardManifest {
   generated_at: string;
   self_task_id: string;
-  tasks: BoardTaskForAgent[] | null;
+  tasks: BoardTaskForAgent[];
   /** Elsewhere are the open tasks of the other projects. */
   other_projects?: ElsewhereTask[];
 }
@@ -451,7 +451,7 @@ export interface BoardProject {
    * one, which is led by the owner of the board.
    */
   lead: string;
-  specs: BoardProjectSpec[] | null;
+  specs: BoardProjectSpec[];
   created?: string;
   /** zero while it is open */
   closed?: string;
@@ -492,9 +492,9 @@ export interface BoardRules {
    * Lands has the folders in which work for the main branch lands otherwise than the
    * workspace has chosen.
    */
-  lands: Record<string, ShippingLand> | null;
+  lands: Record<string, ShippingLand>;
   /** Idle has the switches of the automation that do nothing, also when they are on. */
-  idle: string[] | null;
+  idle: string[];
 }
 
 /** A Task is what the card of a task says. */
@@ -515,16 +515,16 @@ export interface BoardTask {
   asked_by: string;
   /** the ID of its project, and empty for the first one */
   project: string;
-  tags: string[] | null;
+  tags: string[];
   /** the IDs of the tasks that have to be done before it */
-  needs: string[] | null;
+  needs: string[];
   /** as store.TaskStatus has it */
   status: string;
   /** when it was written, its agent started, or it came to rest */
   since: string;
   needs_person: boolean;
   /** the addresses of its pull requests */
-  pulls: string[] | null;
+  pulls: string[];
   /** in the backlog, the first is the lowest */
   position: number;
   /** Version grows when the text, or what else a person writes, changes. ChangedBy did it last. */
@@ -550,8 +550,8 @@ export type BoardTaskCarried = '' | 'elsewhere' | 'here';
 export interface BoardTaskDetail extends BoardTask {
   wrote: BoardTaskText;
   /** the first one first */
-  entries: BoardEntry[] | null;
-  work: BoardWork[] | null;
+  entries: BoardEntry[];
+  work: BoardWork[];
 }
 
 /**
@@ -611,10 +611,10 @@ export interface BoardTaskText {
   /** when it is done */
   criteria: string;
   project: string;
-  tags: string[] | null;
-  needs: string[] | null;
+  tags: string[];
+  needs: string[];
   /** those that go with the text */
-  files: BoardFile[] | null;
+  files: BoardFile[];
 }
 
 /** A TextChange replaces what a person wrote. */
@@ -671,7 +671,7 @@ export interface CalendarAccount {
   name: string;
   /** the host of its address, or the person at Google */
   of?: string;
-  calendars: Calendar[] | null;
+  calendars: Calendar[];
   /** when it was read last without a problem */
   read_at?: string;
   reading?: boolean;
@@ -753,7 +753,7 @@ export type CalendarProblemCode = 'api_off' | 'bad_app' | 'denied' | 'ended' | '
 
 /** calendarSettings is what is connected, and what can be. */
 export interface CalendarSettings {
-  accounts: CalendarAccount[] | null;
+  accounts: CalendarAccount[];
   /** what the person is asked for now */
   connecting?: CalendarConnecting;
   /** this computer is one */
@@ -849,7 +849,7 @@ export interface ChatSession {
 }
 
 export interface ChatSessionList {
-  threads: ChatSession[] | null;
+  threads: ChatSession[];
   active_id: string;
   /** the one the agent answers in */
   busy_thread_id: string;
@@ -865,7 +865,7 @@ export interface ChatStart {
 export interface ChatUndoResult {
   round: number;
   summary: string;
-  files_reverted: string[] | null;
+  files_reverted: string[];
   workspace: string;
 }
 
@@ -898,7 +898,7 @@ export interface CheckCounts {
 
 /** checkList has the checks of a commit, those that failed first. */
 export interface CheckList {
-  checks: Check[] | null;
+  checks: Check[];
 }
 
 /** checkLog is the end of the log of a check. */
@@ -910,7 +910,7 @@ export interface CheckLog {
 export type CheckState = 'failed' | 'no_result' | 'passed' | 'running';
 
 export interface CommentList {
-  threads: CommentThread[] | null;
+  threads: CommentThread[];
   /** People are who of a team wrote them, by their ID, as far as the server knows a name. */
   people?: Record<string, SpecCommentPerson>;
   /**
@@ -953,7 +953,7 @@ export interface CommentThread {
   lines: string;
   state: CommentState;
   /** the first one first */
-  said: ThreadComment[] | null;
+  said: ThreadComment[];
   /** Sent is how many of them an agent was given. The others can still be changed. */
   sent: number;
   /**
@@ -1004,13 +1004,13 @@ export interface Daily {
  */
 export interface Day {
   /** what waits for them, such as work that goes no further, the longest wait first */
-  waiting: DayItem[] | null;
+  waiting: DayItem[];
   /** notes with proposals that nobody has decided on, the latest first */
-  to_decide: DayItem[] | null;
+  to_decide: DayItem[];
   /** tasks that have landed since yesterday began, the latest first */
-  landed: DayItem[] | null;
+  landed: DayItem[];
   /** the workspaces of which something could not be read */
-  unread: string[] | null;
+  unread: string[];
 }
 
 /** DayCount holds the number of completed tasks for a single local calendar day. */
@@ -1137,7 +1137,7 @@ export interface Drawing {
 
 /** drawingList has the drawings of a workspace, the one that was changed last first. */
 export interface DrawingList {
-  drawings: Drawing[] | null;
+  drawings: Drawing[];
 }
 
 /**
@@ -1320,7 +1320,7 @@ export interface FileSaved {
 
 /** filesFound are the files that a prompt can name. */
 export interface FilesFound {
-  files: string[] | null;
+  files: string[];
 }
 
 /** FlowResponse is a flow as the console shows it. */
@@ -1329,7 +1329,7 @@ export interface FlowDefinition {
   name: string;
   description?: string;
   builtin: boolean;
-  steps: FlowStep[] | null;
+  steps: FlowStep[];
   /** Dynamic has the agents hand work to each other, as the fields after it say. */
   dynamic?: boolean;
   topology?: string;
@@ -1351,7 +1351,7 @@ export interface FlowStepWriteInput {
   agent_slug: string;
   optional: boolean;
   input_from: string;
-  run_in_parallel_with: string[] | null;
+  run_in_parallel_with: string[];
   back_to: string;
   at_most: number;
 }
@@ -1375,7 +1375,7 @@ export interface FolderGit {
 
 /** Events of the two streams. */
 export interface FoldersChanged {
-  paths: string[] | null;
+  paths: string[];
 }
 
 /**
@@ -1390,7 +1390,7 @@ export interface FoundProgram {
 
 /** foundPrograms has the programs that the repositories of a workspace say they have. */
 export interface FoundPrograms {
-  programs: FoundProgram[] | null;
+  programs: FoundProgram[];
 }
 
 /** gitBranch is the branch a workspace folder is on after a switch. */
@@ -1400,7 +1400,7 @@ export interface GitBranch {
 
 /** gitBranches lists the local branches of a workspace folder. */
 export interface GitBranches {
-  branches: string[] | null;
+  branches: string[];
   /** empty when no branch is checked out */
   current: string;
 }
@@ -1462,12 +1462,12 @@ export interface GoogleAppSettings {
 
 /** Graph is the full serialized response for GET …/graph. */
 export interface Graph {
-  nodes: GraphNode[] | null;
-  edges: GraphEdge[] | null;
+  nodes: GraphNode[];
+  edges: GraphEdge[];
   /** longest dependency chain (node IDs) */
-  critical_path: string[] | null;
+  critical_path: string[];
   /** node IDs whose prerequisites are unmet */
-  blocked: string[] | null;
+  blocked: string[];
 }
 
 /**
@@ -1516,7 +1516,7 @@ export type HarnessID = 'claude' | 'codex' | 'cursor' | 'opencode' | 'pi' | 'top
 /** healthResponse is the JSON shape returned by GET /api/debug/health. */
 export interface HealthResponse {
   goroutines: number;
-  tasks_by_status: Record<string, number> | null;
+  tasks_by_status: Record<string, number>;
   running_containers: RunningAgents;
   uptime_seconds: number;
 }
@@ -1538,9 +1538,9 @@ export interface Invitation {
  * come first, then the last changed.
  */
 export interface IssueList {
-  issues: IssueNote[] | null;
+  issues: IssueNote[];
   /** Unread has those that could not be read. */
-  unread: UnreadIssues[] | null;
+  unread: UnreadIssues[];
 }
 
 /** issueNote is an issue as the list shows it. */
@@ -1714,7 +1714,7 @@ export interface LineQuestion {
 
 /** lineQuestions has one entry for each folder in which no work lands. */
 export interface LineQuestions {
-  questions: LineQuestion[] | null;
+  questions: LineQuestion[];
 }
 
 /** Status is what the settings show about the connection. The key is not in it. */
@@ -1735,7 +1735,7 @@ export interface LinearTeam {
 
 /** linearTeams has the teams of the person, by their names. */
 export interface LinearTeamList {
-  teams: LinearTeam[] | null;
+  teams: LinearTeam[];
 }
 
 /** A File is a change to one file that a person looks at before it lands. */
@@ -1758,7 +1758,7 @@ export interface MemberSpending {
   id: string;
   name: string;
   /** the newest first */
-  months: Spending[] | null;
+  months: Spending[];
 }
 
 /**
@@ -1888,7 +1888,7 @@ export interface NewBoardTask extends BoardTaskText {
   since: string;
   needs_person: boolean;
   /** the addresses of its pull requests */
-  pulls: string[] | null;
+  pulls: string[];
 }
 
 /** NewLead says who leads a project from now on. */
@@ -1904,7 +1904,7 @@ export interface NewPullReview {
   head: string;
   verdict: ReviewVerdict;
   text: string;
-  comments: LineComment[] | null;
+  comments: LineComment[];
 }
 
 /** A Release is one that is newer than the program that runs. */
@@ -1941,13 +1941,13 @@ export interface Note {
   at: string;
   /** Project is the one that the note belongs to, and empty for the first one of the workspace. */
   project?: string;
-  people: string[] | null;
+  people: string[];
   /** the one it comes from, as it was then */
   event?: CalendarEvent;
   brief?: NoteBrief;
   write_up: NoteWriteUp;
   sound?: NoteSound;
-  proposals: NoteProposal[] | null;
+  proposals: NoteProposal[];
   /** nil for one that is on no board */
   shared?: NoteSharing;
 }
@@ -1977,7 +1977,7 @@ export interface NoteEntry {
   /** Project is as for a [Note]. */
   project?: string;
   at: string;
-  people: string[] | null;
+  people: string[];
   /** its first sentence, unless that is its name */
   about: string;
   state: NoteWriteUpState;
@@ -2010,7 +2010,7 @@ export interface NoteLink {
 
 /** noteList has the notes of a workspace, the latest first. */
 export interface NoteList {
-  notes: NoteEntry[] | null;
+  notes: NoteEntry[];
 }
 
 /**
@@ -2100,7 +2100,7 @@ export type NoteSoundState = '' | 'failed' | 'kept' | 'listening' | 'recording' 
 
 /** noteTranscript is what was said. */
 export interface NoteTranscript {
-  lines: NoteLine[] | null;
+  lines: NoteLine[];
 }
 
 /** A WriteUp is how far the agent is that writes a note up. */
@@ -2171,7 +2171,7 @@ export interface OrganizationLeft {
 
 /** orgsResponse lists the organizations and names the one in use. */
 export interface OrganizationList {
-  orgs: Organization[] | null;
+  orgs: Organization[];
   current_id: string;
 }
 
@@ -2202,7 +2202,7 @@ export interface OrganizationRules {
   number: number;
   rules: TeamRules;
   /** Computers are all of the organization for an owner, and their own for others. */
-  computers: RuledComputer[] | null;
+  computers: RuledComputer[];
 }
 
 /**
@@ -2222,14 +2222,14 @@ export interface OrganizationSpending {
   /** which it is now, in UTC */
   month: string;
   /** all for an owner, and only themselves for others */
-  members: MemberSpending[] | null;
+  members: MemberSpending[];
 }
 
 /** organizationsHere is what this computer shares work with. */
 export interface OrganizationsHere {
   /** it may connect to them */
   on: boolean;
-  organizations: OrganizationHere[] | null;
+  organizations: OrganizationHere[];
   /**
    * Comments is the state of the server that whoever runs Wallfacer has named for the
    * comments on specs. It is empty without one, and while an organization is joined.
@@ -2250,12 +2250,12 @@ export interface OtherDevice {
 
 /** otherDevices is what the settings show of them. */
 export interface OtherDevices {
-  devices: OtherDevice[] | null;
+  devices: OtherDevice[];
   /**
    * Ways are the addresses under which a device may find this computer. The first is
    * the one that is used.
    */
-  ways: DeviceWay[] | null;
+  ways: DeviceWay[];
 }
 
 /** OversightPhase is a logical grouping of related agent activities within a task run. */
@@ -2326,7 +2326,7 @@ export interface Preview {
   /** the id of a task, or Folder */
   of: string;
   started_at: string;
-  programs: PreviewProgram[] | null;
+  programs: PreviewProgram[];
 }
 
 /** An End is why a program has ended without having been told to. */
@@ -2353,14 +2353,14 @@ export interface PreviewProgram {
  * and tasks.
  */
 export interface Production {
-  sources: ProductionSourceState[] | null;
+  sources: ProductionSourceState[];
   /**
    * Errors are those to look at: what needs a repair first, then what is in work, then
    * what is gone.
    */
-  errors: ProductionError[] | null;
+  errors: ProductionError[];
   /** Older began before their source was connected, or were put aside. */
-  older: ProductionError[] | null;
+  older: ProductionError[];
 }
 
 /** ErrorNote is an error with where it comes from and what becomes of it. */
@@ -2374,7 +2374,7 @@ export interface ProductionError {
    * Tasks are those whose work can be the reason. It is one when Likely is true, because
    * it wrote the line of code that the error names.
    */
-  tasks: ShippingTask[] | null;
+  tasks: ShippingTask[];
   likely: boolean;
   /** null when no task is for it */
   repair: ProductionRepair | null;
@@ -2396,7 +2396,7 @@ export interface ProductionFault {
   id: string;
   title: string;
   /** At are the places in the code as "file:line", the innermost first. */
-  at: string[] | null;
+  at: string[];
   /** how often it happened, or 0 when nobody counts */
   count: number;
   /** how many it happened to, or 0 when that is not known */
@@ -2486,7 +2486,7 @@ export interface Profile {
   name: string;
   email?: string;
   picture?: string;
-  organizations: OrganizationPlace[] | null;
+  organizations: OrganizationPlace[];
   /**
    * Open is the slug of the organization they had open last. It is empty when
    * they belong to none.
@@ -2521,7 +2521,7 @@ export interface Project {
  * those that are closed at the end.
  */
 export interface ProjectList {
-  projects: Project[] | null;
+  projects: Project[];
 }
 
 /**
@@ -2550,7 +2550,7 @@ export interface PullReading {
   problem?: AnswerProblem;
   summary: string;
   /** the worst first */
-  findings: ReviewFinding[] | null;
+  findings: ReviewFinding[];
   /** how many more did not stand the check */
   refuted: number;
 }
@@ -2604,14 +2604,14 @@ export interface PullReview {
   text: string;
   url: string;
   at: string;
-  comments: ReviewComment[] | null;
+  comments: ReviewComment[];
 }
 
 /** reviewList has the reviews of a pull request, oldest first. */
 export interface PullReviews {
-  reviews: PullReview[] | null;
+  reviews: PullReview[];
   /** Told has the IDs of those that the agent of its task was sent. */
-  told: string[] | null;
+  told: string[];
 }
 
 /** PullState is whether a pull request is open. */
@@ -2666,7 +2666,7 @@ export interface RecordChange {
    * Entries has one record for each task in it, and is empty when nobody says who
    * accepted the change.
    */
-  entries: RecordEntry[] | null;
+  entries: RecordEntry[];
 }
 
 /** An Entry is what is kept of one landing of a task. What nobody did is empty. */
@@ -2681,7 +2681,7 @@ export interface RecordEntry {
   /** the files that the person has looked at, because a rule asks for it */
   looked_at: string;
   /** the rules that did not count for it, each with the reason */
-  except: string[] | null;
+  except: string[];
 }
 
 /** Only is what the changes on a page have in common. */
@@ -2689,7 +2689,7 @@ export type RecordOnly = 'automation' | 'except' | 'unsaid' | 'untested';
 
 /** A Page is a part of the history, the newest change first. */
 export interface RecordPage {
-  changes: RecordChange[] | null;
+  changes: RecordChange[];
   /** Next is where the next page begins, or empty at the end of the history. */
   next: string;
 }
@@ -2790,7 +2790,7 @@ export interface ReviewFinding {
 /** reviewFork is one critic fork's ordered rounds. */
 export interface ReviewFork {
   index: number;
-  rounds: ReviewRound[] | null;
+  rounds: ReviewRound[];
 }
 
 /** ReviewOutcome is what a review of a task's work came to. */
@@ -2817,7 +2817,7 @@ export interface ReviewRunConfig {
   cost_cap: number;
   author: string;
   /** in turns */
-  critics: string[] | null;
+  critics: string[];
 }
 
 /** reviewStarted names the folder that the review writes to. */
@@ -2838,7 +2838,7 @@ export interface ReviewTally {
   /** distinct attacks raised */
   total_attacks: number;
   /** open/conceded/rebutted/... */
-  by_status: Record<string, number> | null;
+  by_status: Record<string, number>;
   wall_seconds: number;
   tokens: number;
 }
@@ -2854,7 +2854,7 @@ export interface ReviewTranscript {
   running: boolean;
   config?: ReviewRunConfig;
   outcome?: ReviewTally;
-  forks: ReviewFork[] | null;
+  forks: ReviewFork[];
   truncated?: boolean;
 }
 
@@ -2922,7 +2922,7 @@ export interface Routine {
 
 /** routineList has the routines of the workspace, oldest first. */
 export interface RoutineList {
-  routines: Routine[] | null;
+  routines: Routine[];
 }
 
 /** routineRun is a run of a routine that is to come. */
@@ -2933,7 +2933,7 @@ export interface RoutineRun {
 
 /** routineRuns has the runs of all routines of the workspace in the order in which they come. */
 export interface RoutineRuns {
-  runs: RoutineRun[] | null;
+  runs: RoutineRun[];
 }
 
 /** routineTriggered says that the routine runs as soon as it can. */
@@ -2966,7 +2966,7 @@ export type RuleHolder = 'host' | 'unknown' | 'wallfacer';
 
 /** ruleHolders are the rules that a host can hold, and whether it does. */
 export interface RuleHolders {
-  holders: Record<string, RuleHolder> | null;
+  holders: Record<string, RuleHolder>;
 }
 
 /** Land is how work for the main branch of a repository gets there. */
@@ -3014,15 +3014,15 @@ export interface RunningAgent {
  */
 export interface RunningAgents {
   count: number;
-  items: RunningAgent[] | null;
+  items: RunningAgent[];
 }
 
 /** runtimeStatusResponse is the JSON shape returned by GET /api/debug/runtime. */
 export interface RuntimeStatusResponse {
-  goroutines: string[] | null;
+  goroutines: string[];
   go_goroutine_count: number;
   go_heap_alloc_bytes: number;
-  task_states: Record<string, number> | null;
+  task_states: Record<string, number>;
   active_containers: number;
   container_circuit: LaunchBreakerStatus;
   worker_stats: WorkerStatsInfo;
@@ -3048,11 +3048,11 @@ export interface Saved {
 
 /** scheduleAnswer is what is coming between two times. */
 export interface Schedule {
-  calendars: Calendar[] | null;
+  calendars: Calendar[];
   /** in the order in which they begin */
-  events: PlannedEvent[] | null;
+  events: PlannedEvent[];
   /** the accounts that could not be read */
-  problems: CalendarProblem[] | null;
+  problems: CalendarProblem[];
 }
 
 /** Sender is who a message is from. */
@@ -3074,7 +3074,7 @@ export interface ServerSettings {
   /** absent when there is none, or the person does not want to know */
   newer?: NewerRelease;
   prompts_dir: string;
-  models: AccountModels[] | null;
+  models: AccountModels[];
   /** of an agent for which nobody has chosen one, or its account */
   model: string;
   /** whether reviews run on this computer; not on Windows */
@@ -3144,7 +3144,7 @@ export interface SharedBoard {
   /** the ID of a person, who can have left since */
   owner: string;
   /** Repositories are those that it is about, in the form of coordinator.NormalizeRemoteURL. */
-  repositories: string[] | null;
+  repositories: string[];
   /** KeysDue is set for its owner when the keys in the repositories are to be new ones. */
   keys_due?: boolean;
 }
@@ -3161,14 +3161,14 @@ export interface SharedBoardView {
   /** the ID of the person who asks */
   you: string;
   /** People are those who see the board, and those whom its tasks name. */
-  people: BoardPerson[] | null;
+  people: BoardPerson[];
   /** Revision is that of the board. What has changed since is asked for with it. */
   revision: number;
   /**
    * Projects are all that the board is divided into. The first one is only among them when
    * somebody has changed it.
    */
-  projects: BoardProject[] | null;
+  projects: BoardProject[];
   /** NotesAt is the revision at which a note of the board changed last, and 0 without any. */
   notes_at: number;
   /**
@@ -3176,14 +3176,14 @@ export interface SharedBoardView {
    * changed since the revision that was asked for.
    */
   whole: boolean;
-  tasks: BoardTask[] | null;
+  tasks: BoardTask[];
   /** Rights is the table of who may do what, see [Rights]. */
   rights: BoardRights;
 }
 
 /** Boards are those that a person sees. */
 export interface SharedBoards {
-  boards: SharedBoard[] | null;
+  boards: SharedBoard[];
 }
 
 /**
@@ -3214,9 +3214,9 @@ export interface SharedTask {
   /** when the work began, or came to rest */
   since: string;
   /** the addresses of its pull requests */
-  pulls: string[] | null;
+  pulls: string[];
   /** Remarks are the latest things that people said about it, the first sent first. */
-  remarks: SharedRemark[] | null;
+  remarks: SharedRemark[];
 }
 
 /** shippedChange is one change with all that the page about it shows. */
@@ -3235,7 +3235,7 @@ export interface ShippedChange {
    * Entries has one record for each task in it, and is empty when nobody says who
    * accepted the change.
    */
-  entries: RecordEntry[] | null;
+  entries: RecordEntry[];
   /** the message below the title, without the record */
   text: string;
   patch: string;
@@ -3245,7 +3245,7 @@ export interface ShippedChange {
    * Tasks are those that the record names, and the one that made the commit where nothing
    * is recorded.
    */
-  tasks: ShippingTask[] | null;
+  tasks: ShippingTask[];
 }
 
 /** Shipping is how the work in a repository gets to its users. */
@@ -3314,7 +3314,7 @@ export interface ShippingFailure {
    * Tasks are those with a commit that can be the reason. When others have one
    * too, Others is true.
    */
-  tasks: ShippingTask[] | null;
+  tasks: ShippingTask[];
   others: boolean;
   /** Repair is the task whose agent was told to repair it, or null. */
   repair: ShippingTask | null;
@@ -3325,17 +3325,17 @@ export type ShippingLand = 'here' | 'pull' | 'pull_auto' | 'push';
 
 /** A Page shows where accepted work is, for all repositories of a workspace. */
 export interface ShippingPage {
-  repositories: ShippingRepository[] | null;
+  repositories: ShippingRepository[];
   /**
    * Coming is the work of tasks that is not on its branch yet, the closest to
    * it first.
    */
-  coming: ShippingComing[] | null;
+  coming: ShippingComing[];
   /**
    * Others are the open pull requests that no task made, and OthersTotal says
    * how many there are.
    */
-  others: ShippingComing[] | null;
+  others: ShippingComing[];
   others_total: number;
 }
 
@@ -3351,7 +3351,7 @@ export interface ShippingProposal {
   folder: string;
   name: string;
   shipping: Shipping;
-  reasons: ShippingReason[] | null;
+  reasons: ShippingReason[];
 }
 
 /**
@@ -3359,7 +3359,7 @@ export interface ShippingProposal {
  * ship than what is chosen for them.
  */
 export interface ShippingProposals {
-  proposals: ShippingProposal[] | null;
+  proposals: ShippingProposal[];
   /** Undecided is true while nobody has said how the workspace ships. */
   undecided?: boolean;
 }
@@ -3374,7 +3374,7 @@ export interface ShippingPull {
   head: string;
   checks: CheckCounts;
   review?: ReviewState;
-  asked_by: string[] | null;
+  asked_by: string[];
   waits_for_me: boolean;
   conflict: boolean;
   behind: boolean;
@@ -3431,7 +3431,7 @@ export interface ShippingRepository {
   checks?: CheckState;
   failure: ShippingFailure | null;
   /** Waiting is what came onto the branch after the newest release, newest first. */
-  waiting: ShippingChange[] | null;
+  waiting: ShippingChange[];
   waiting_tasks: number;
   /** in commits */
   waiting_total: number;
@@ -3441,11 +3441,11 @@ export interface ShippingRepository {
    * release, or empty when none has passed its checks.
    */
   by_tag: boolean;
-  next: string[] | null;
+  next: string[];
   releasable: string;
-  releases: ShippingRelease[] | null;
+  releases: ShippingRelease[];
   /** Deployed has the last deployment to each environment. */
-  deployed: ShippingDeployment[] | null;
+  deployed: ShippingDeployment[];
   /**
    * Command makes the release in place of wallfacer, and is empty when it only
    * makes the tag.
@@ -3492,7 +3492,7 @@ export interface ShippingWay {
   branch: string;
   /** Commit is the one as which the work is on the branch, or empty. */
   commit: string;
-  stages: ShippingStage[] | null;
+  stages: ShippingStage[];
   /** Place and Step are where it is in the line, as in Coming. */
   place: number;
   step?: LandingStep;
@@ -3567,7 +3567,7 @@ export interface SpanResult {
 
 /** spanStatsResponse is the JSON shape returned by GET …/debug/spans. */
 export interface SpanStatsResponse {
-  phases: Record<string, PhaseStats> | null;
+  phases: Record<string, PhaseStats>;
   tasks_scanned: number;
   spans_total: number;
   throughput: TaskThroughput;
@@ -3582,7 +3582,7 @@ export interface SpanStatsResponse {
  * the git SHAs are advisory and never trusted.
  */
 export interface SpecAnchor {
-  section_path: string[] | null;
+  section_path: string[];
   line_hash: string;
   prefix: string;
   suffix: string;
@@ -3603,8 +3603,8 @@ export interface SpecCommentPerson {
 export type SpecDate = string;
 
 export interface SpecDispatchResult {
-  dispatched: SpecTask[] | null;
-  errors: SpecRefusal[] | null;
+  dispatched: SpecTask[];
+  errors: SpecRefusal[];
 }
 
 /** Effort is a rough size estimate for a spec's implementation work. */
@@ -3621,8 +3621,8 @@ export interface SpecGroup {
   workspace: string;
   /** the folder's name */
   label: string;
-  nodes: SpecNode[] | null;
-  progress: Record<string, SpecProgress> | null;
+  nodes: SpecNode[];
+  progress: Record<string, SpecProgress>;
   index?: SpecIndex;
 }
 
@@ -3630,8 +3630,8 @@ export interface SpecGroup {
 export interface SpecHeader {
   title: string;
   status: SpecStatus;
-  depends_on: string[] | null;
-  affects: string[] | null;
+  depends_on: string[];
+  affects: string[];
   effort: SpecEffort;
   created: SpecDate;
   updated: SpecDate;
@@ -3703,7 +3703,7 @@ export interface SpecNode {
   project?: string;
   path: string;
   spec: SpecHeader | null;
-  children: string[] | null;
+  children: string[];
   is_leaf: boolean;
   depth: number;
   /**
@@ -3717,7 +3717,7 @@ export interface SpecNode {
    * a dispatched spec does not wait for these. It waits for a dependency that
    * has a task.
    */
-  blocked_by: string[] | null;
+  blocked_by: string[];
 }
 
 /** Progress tracks completion of leaves in a spec subtree. */
@@ -3744,13 +3744,13 @@ export interface SpecStaleCandidate {
   /** spec tree path */
   path: string;
   /** affects paths that changed since updated */
-  files: string[] | null;
+  files: string[];
   /** human-readable summary */
   reason: string;
 }
 
 export interface SpecStaleCandidates {
-  candidates: SpecStaleCandidate[] | null;
+  candidates: SpecStaleCandidate[];
 }
 
 export interface SpecStaleDismissed {
@@ -3778,8 +3778,8 @@ export interface SpecTransitionResult {
  * Groups. Each node of either names its folder.
  */
 export interface SpecTree {
-  nodes: SpecNode[] | null;
-  progress: Record<string, SpecProgress> | null;
+  nodes: SpecNode[];
+  progress: Record<string, SpecProgress>;
   /**
    * Index describes the workspace's top-level specs/README.md
    * roadmap file when one exists in any mounted workspace. Null
@@ -3789,12 +3789,12 @@ export interface SpecTree {
    * the regular spec tree.
    */
   index?: SpecIndex;
-  groups: SpecGroup[] | null;
+  groups: SpecGroup[];
 }
 
 export interface SpecUndispatchResult {
-  undispatched: SpecTask[] | null;
-  errors: SpecRefusal[] | null;
+  undispatched: SpecTask[];
+  errors: SpecRefusal[];
 }
 
 /** By is who writes down what is said. */
@@ -3821,7 +3821,7 @@ export interface SpeechProgram {
   /** the file that is chosen */
   model: string;
   /** that are found */
-  models: SpeechModel[] | null;
+  models: SpeechModel[];
 }
 
 /** speechService is a service without its key. */
@@ -3870,17 +3870,17 @@ export interface StatsResponse {
   total_cache_creation_tokens: number;
   task_count: number;
   period_days: number;
-  by_status: Record<string, UsageStat> | null;
-  by_activity: Record<string, UsageStat> | null;
-  by_workspace: Record<string, UsageStat> | null;
-  by_failure_category: Record<string, UsageStat> | null;
-  top_tasks: TaskCostEntry[] | null;
-  daily_usage: DayStat[] | null;
+  by_status: Record<string, UsageStat>;
+  by_activity: Record<string, UsageStat>;
+  by_workspace: Record<string, UsageStat>;
+  by_failure_category: Record<string, UsageStat>;
+  top_tasks: TaskCostEntry[];
+  daily_usage: DayStat[];
   /**
    * AgentSessions are the chats of all workspaces that the caller may see, by
    * data key. The tasks above are those of one workspace.
    */
-  agent_sessions: Record<string, AgentSessionGroupStat> | null;
+  agent_sessions: Record<string, AgentSessionGroupStat>;
 }
 
 /** statusAnswer says in a word what a request set off. */
@@ -3909,7 +3909,7 @@ export interface StepRun {
 /** storage is what the working copies of the tasks take on the disk. */
 export interface Storage {
   /** the largest first */
-  copies: StoredCopy[] | null;
+  copies: StoredCopy[];
   /** Others is what belongs to tasks of workspaces that are not open. */
   others: number;
 }
@@ -3935,7 +3935,7 @@ export interface StoredCopy {
 /** summariesStarted says for which tasks a summary is being written. */
 export interface SummariesStarted {
   queued: number;
-  task_ids: string[] | null;
+  task_ids: string[];
   /** before the limit */
   total_without_oversight: number;
 }
@@ -4311,7 +4311,7 @@ export interface TaskDiff {
    * behind its target, by the name of the folder. Those up to date are left
    * out.
    */
-  behind_counts: Record<string, number> | null;
+  behind_counts: Record<string, number>;
 }
 
 /** TaskEvent is a single event in a task's audit trail (event sourcing). */
@@ -4339,7 +4339,7 @@ export interface TaskEvent {
 
 /** eventsPageResponse is the JSON envelope returned when pagination params are present. */
 export interface TaskEventsPage {
-  events: TaskEvent[] | null;
+  events: TaskEvent[];
   next_after: number;
   has_more: boolean;
   total_filtered: number;
@@ -4368,7 +4368,7 @@ export interface TaskOversight {
  * since.
  */
 export interface TaskPage {
-  tasks: Task[] | null;
+  tasks: Task[];
   /** send as before for the next page; empty on the last */
   next: string;
   /** number of archived tasks that match, on all pages */
@@ -4445,12 +4445,12 @@ export interface TaskSearchResult extends Task {
  * it is about the work that has landed.
  */
 export interface TaskShipping {
-  ways: ShippingWay[] | null;
+  ways: ShippingWay[];
 }
 
 /** taskSpans has the spans of a task by their start. */
 export interface TaskSpans {
-  spans: SpanResult[] | null;
+  spans: SpanResult[];
 }
 
 /** TaskStatus represents the lifecycle state of a task. */
@@ -4472,7 +4472,7 @@ export interface TaskSummary {
   execution_duration_seconds: number;
   total_turns: number;
   total_cost_usd: number;
-  by_activity: Record<string, TaskUsage> | null;
+  by_activity: Record<string, TaskUsage>;
   test_result: string;
   phase_count: number;
   failure_category?: FailureCategory;
@@ -4486,7 +4486,7 @@ export interface TaskThroughput {
   avg_execution_s: number;
   median_execution_s: number;
   p95_execution_s: number;
-  daily_completions: DayCount[] | null;
+  daily_completions: DayCount[];
 }
 
 /**
@@ -4504,7 +4504,7 @@ export interface TaskUsage {
 
 /** tasksArchived names the tasks that a request has archived. */
 export interface TasksArchived {
-  archived: string[] | null;
+  archived: string[];
 }
 
 /** tasksBehind holds the tasks whose base branches have moved on. */
@@ -4514,7 +4514,7 @@ export interface TasksBehind {
    * task has not, over all its repositories. Tasks that are up to date are
    * left out.
    */
-  behind: Record<string, number> | null;
+  behind: Record<string, number>;
 }
 
 /**
@@ -4522,12 +4522,12 @@ export interface TasksBehind {
  * land.
  */
 export interface TasksToLookAt {
-  files: Record<string, LookFile[]> | null;
+  files: Record<string, LookFile[]>;
 }
 
 /** tasksUnarchived names the tasks that a request has taken out of the archive. */
 export interface TasksUnarchived {
-  unarchived: string[] | null;
+  unarchived: string[];
 }
 
 /** teamBoardHere is a board of the team as this computer has it. */
@@ -4537,7 +4537,7 @@ export interface TeamBoardHere extends SharedBoard {
   /** the ID of the one here that shows it, or empty */
   workspace: string;
   /** Missing are the repositories of which no workspace here has a folder. */
-  missing: string[] | null;
+  missing: string[];
 }
 
 /** News is what a page is told of the board. */
@@ -4551,7 +4551,7 @@ export type TeamBoardState = 'asking' | 'away' | 'gone' | 'here' | 'left';
 
 /** teamBoardsHere are those that the person sees. */
 export interface TeamBoardsHere {
-  boards: TeamBoardHere[] | null;
+  boards: TeamBoardHere[];
 }
 
 /** A TeamPerson is a member on the board of their organization. */
@@ -4575,21 +4575,21 @@ export interface TeamRules {
    * Repositories are those that the rules are about, as host/owner/name or, for all of an
    * owner, host/owner/*. Except has those that are left out.
    */
-  repositories: string[] | null;
-  except: string[] | null;
+  repositories: string[];
+  except: string[];
   land?: RuleLand;
   review?: RuleReview;
   alone?: RuleAlone;
   /** LookAt names the files whose changes a person looks at before they land. */
   look_at: Paths;
   /** Accounts are those whose models may read the code. */
-  accounts: ModelAccount[] | null;
+  accounts: ModelAccount[];
   /** OwnersRelease is set when only an owner makes a release. */
   owners_release: boolean;
   /** Recorded has each commit say who accepted it. */
   recorded: boolean;
   /** Firm are the rules without an exception. */
-  firm: RuleName[] | null;
+  firm: RuleName[];
   /** SpendingHidden is set when nobody is told what a member spends. */
   spending_hidden: boolean;
 }
@@ -4600,7 +4600,7 @@ export interface TeamWorkspace {
   name: string;
   /** the ID of the member */
   person: string;
-  tasks: SharedTask[] | null;
+  tasks: SharedTask[];
 }
 
 /** A TeamWorkspaceGone names a workspace that is no longer shown. */
@@ -4641,7 +4641,7 @@ export interface ThreadComment {
 /** titlesStarted says for which tasks a title is being written. */
 export interface TitlesStarted {
   queued: number;
-  task_ids: string[] | null;
+  task_ids: string[];
   /** before the limit */
   total_without_title: number;
 }
@@ -4677,7 +4677,7 @@ export interface UnreadIssues {
    * Sources are the repositories or the teams, and empty when it is not known which there
    * are.
    */
-  sources: string[] | null;
+  sources: string[];
   /** Code and Message are what a request says that fails for this reason. */
   code: string;
   message: string;
@@ -4690,8 +4690,8 @@ export interface UnreadIssues {
  */
 export interface UsageResponse {
   total: TaskUsage;
-  by_status: Record<string, TaskUsage> | null;
-  by_sub_agent: Record<string, TaskUsage> | null;
+  by_status: Record<string, TaskUsage>;
+  by_sub_agent: Record<string, TaskUsage>;
   task_count: number;
   period_days: number;
 }
@@ -4757,28 +4757,16 @@ export interface WorkflowRun {
 
 /** runList has what a tag started. */
 export interface WorkflowRuns {
-  runs: WorkflowRun[] | null;
-}
-
-/**
- * workspaceList has the workspaces that the caller may see, the one opened last
- * first.
- */
-export interface WorkspaceList {
-  workspaces: WorkspaceRecord[] | null;
-  /** whether POST /api/workspaces/pick-folder can open a window */
-  folder_window: boolean;
-  /** the repository in which the person started the server */
-  started_in?: string;
+  runs: WorkflowRun[];
 }
 
 /** workspaceDTO is a workspace as the console sees it. */
-export interface WorkspaceRecord {
+export interface Workspace {
   id: string;
   /** what its address names as the organization */
   org: string;
   name: string;
-  folders: string[] | null;
+  folders: string[];
   dormant: boolean;
   max_parallel?: number;
   max_test_parallel?: number;
@@ -4797,7 +4785,7 @@ export interface WorkspaceRecord {
    * has the choices of those that differ, by folder.
    */
   shipping: Shipping;
-  shipping_of: Record<string, Shipping> | null;
+  shipping_of: Record<string, Shipping>;
   /** Recorded is whether each commit says who accepted the work. */
   recorded: boolean;
   /** LookAt names the files whose changes a person looks at before work lands. */
@@ -4806,9 +4794,9 @@ export interface WorkspaceRecord {
    * LinearTeams are the keys of the teams in Linear whose issues are offered, and empty for
    * all.
    */
-  linear_teams: string[] | null;
+  linear_teams: string[];
   /** Programs are those that a preview starts. */
-  programs: AppProgram[] | null;
+  programs: AppProgram[];
   /** NotesHidden is whether the agents are not told of the notes. */
   notes_hidden: boolean;
   /**
@@ -4823,23 +4811,35 @@ export interface WorkspaceRecord {
 }
 
 /**
+ * workspaceList has the workspaces that the caller may see, the one opened last
+ * first.
+ */
+export interface WorkspaceList {
+  workspaces: Workspace[];
+  /** whether POST /api/workspaces/pick-folder can open a window */
+  folder_window: boolean;
+  /** the repository in which the person started the server */
+  started_in?: string;
+}
+
+/**
  * workspaceState is what the console needs to know about the workspace that it
  * shows, apart from its tasks.
  */
 export interface WorkspaceState {
-  workspace: WorkspaceRecord;
+  workspace: Workspace;
   /** how many of its tasks run at once, 0 for any number */
   parallel_limit: number;
   automation: AutomationSwitches;
   /** GitHub has the pages of its repositories there. */
-  github: string[] | null;
+  github: string[];
   /** Linear is whether the person has connected it, also when Linear no longer accepts that. */
   linear: boolean;
-  watcher_health: WatcherHealth[] | null;
+  watcher_health: WatcherHealth[];
   payload_limits: PayloadLimits;
   /**
    * UnreadTasks are the folders of the tasks that are on the disk and cannot be read. No
    * list has them.
    */
-  unread_tasks: string[] | null;
+  unread_tasks: string[];
 }

@@ -10,11 +10,10 @@ import (
 	"strconv"
 	"time"
 
-	"latere.ai/x/pkg/httpjson"
-
 	failures "latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/notes"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/speech"
 )
 
@@ -78,7 +77,7 @@ func (b *Board) RecordNote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b.followRecording(id)
-	httpjson.Write(w, http.StatusCreated, recordingStart{Note: n, Recording: recording})
+	reply.JSON(w, http.StatusCreated, recordingStart{Note: n, Recording: recording})
 }
 
 // AddNoteSound writes a part of one side of a recording. at says with which sample of

@@ -10,10 +10,10 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/pkg/gitcommit"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -76,7 +76,7 @@ func (b *Board) UndoPlanningRound(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		failWith(w, r, failChatNotUndone, err, details)
 	default:
-		httpjson.Write(w, http.StatusOK, undoResponse{
+		reply.JSON(w, http.StatusOK, undoResponse{
 			Round:         undone.Round,
 			Summary:       undone.Summary,
 			FilesReverted: undone.Files,
@@ -116,5 +116,5 @@ func (h *Handler) undoPromptRound(w http.ResponseWriter, r *http.Request, s *sto
 		fail(w, r, failChatNotUndone, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, undoPromptResponse{RevertedRound: round, ThreadID: threadID, Mode: modeTask})
+	reply.JSON(w, http.StatusOK, undoPromptResponse{RevertedRound: round, ThreadID: threadID, Mode: modeTask})
 }

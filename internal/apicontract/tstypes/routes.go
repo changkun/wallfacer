@@ -106,5 +106,12 @@ func (g *generator) body(r Route) string {
 
 // canBeLeftOut reports whether a field of a body can be.
 func canBeLeftOut(e ast.Expr) bool {
-	return nullable(e) || exprString(e) == "bool" || exprString(e) == "jsontext.Value"
+	switch e := e.(type) {
+	case *ast.StarExpr, *ast.MapType:
+		return true
+	case *ast.ArrayType:
+		return e.Len == nil
+	default:
+		return exprString(e) == "bool" || exprString(e) == "jsontext.Value"
+	}
 }

@@ -11,14 +11,13 @@ import (
 	"net/http"
 	"strings"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/calendar/google"
 	"latere.ai/x/wallfacer/internal/calendar/ical"
 	"latere.ai/x/wallfacer/internal/calendar/mac"
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 var (
@@ -138,7 +137,7 @@ func (c connectedCalendars) GetCalendars(w http.ResponseWriter, r *http.Request)
 		failCalendarsNotRead.Answer(w, r, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, calendarSettings{
+	reply.JSON(w, http.StatusOK, calendarSettings{
 		Accounts: accounts, Connecting: connecting, Mac: c.onMac,
 		Google: googleAppSettings{ClientID: app.ClientID, HasSecret: app.ClientSecret != ""},
 	})

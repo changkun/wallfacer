@@ -7,7 +7,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 )
 
@@ -84,18 +83,11 @@ func TestEventID_MultilineData(t *testing.T) {
 func TestJSON_EncodesAndWrites(t *testing.T) {
 	rec := httptest.NewRecorder()
 	s := open(t, rec)
-	if err := s.JSON("snapshot", map[string]int{"n": 7}); err != nil {
+	if err := s.JSON("snapshot", map[string][]int{"n": {7}, "none": nil}); err != nil {
 		t.Fatalf("JSON: %v", err)
 	}
-	got := rec.Body.String()
-	if !strings.HasPrefix(got, "event: snapshot\ndata: ") {
-		t.Errorf("frame prefix wrong: %q", got)
-	}
-	if !strings.Contains(got, `"n":7`) {
-		t.Errorf("frame payload missing n:7: %q", got)
-	}
-	if !strings.HasSuffix(got, "\n\n") {
-		t.Errorf("frame must end with blank line: %q", got)
+	if got, want := rec.Body.String(), "event: snapshot\ndata: {\"n\":[7],\"none\":[]}\n\n"; got != want {
+		t.Errorf("frame = %q, want %q", got, want)
 	}
 }
 

@@ -3,12 +3,11 @@
 import { defineStore } from 'pinia';
 import { ref, watch } from 'vue';
 import { api, ApiError } from '../api/client';
-import type { Full } from '../api/types';
 import type { Preview, PreviewPhase, PreviewProgram } from '../api/types.gen';
 import { PREVIEW_END, PREVIEW_PHASE } from '../lib/labels';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 
-export type Running = Full<Preview>;
+export type Running = Preview;
 
 /** What stands in place of a task for the folders as they are; Folder in internal/preview. */
 export const FOLDER = 'folder';

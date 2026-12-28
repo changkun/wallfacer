@@ -7,8 +7,8 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/runner"
 )
 
@@ -29,5 +29,5 @@ func (b *Board) TaskCommits(w http.ResponseWriter, r *http.Request, id uuid.UUID
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	httpjson.Write(w, http.StatusOK, commits)
+	reply.JSON(w, http.StatusOK, commits)
 }

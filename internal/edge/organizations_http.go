@@ -14,6 +14,7 @@ import (
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/joining"
 	"latere.ai/x/wallfacer/internal/joining/client"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 var (
@@ -102,7 +103,7 @@ func (o *organizations) here() organizationsHere {
 // connected and how far it is in joining another one.
 func (e *Edge) ListOrganizations(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	httpjson.Write(w, http.StatusOK, e.organizations.here())
+	reply.JSON(w, http.StatusOK, e.organizations.here())
 }
 
 // JoinOrganization asks a server for a code, which a person confirms on a page there. This
@@ -129,14 +130,14 @@ func (e *Edge) JoinOrganization(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		failServerAway.Answer(w, r, err)
 	default:
-		httpjson.Write(w, http.StatusAccepted, e.organizations.here())
+		reply.JSON(w, http.StatusAccepted, e.organizations.here())
 	}
 }
 
 // StopJoining gives up joining, or forgets why it has failed.
 func (e *Edge) StopJoining(w http.ResponseWriter, _ *http.Request) {
 	e.organizations.attempt.giveUp()
-	httpjson.Write(w, http.StatusOK, e.organizations.here())
+	reply.JSON(w, http.StatusOK, e.organizations.here())
 }
 
 //ts:export OrganizationLeft
@@ -150,7 +151,7 @@ func (e *Edge) LeaveOrganization(w http.ResponseWriter, r *http.Request) {
 	joined := all(&e.organizations.joined)
 	i := slices.IndexFunc(joined, func(one *organization) bool { return one.Key() == id })
 	if i < 0 {
-		httpjson.Write(w, http.StatusOK, organizationLeft{Told: true}) // in another window or a terminal
+		reply.JSON(w, http.StatusOK, organizationLeft{Told: true}) // in another window or a terminal
 		return
 	}
 	told, err := e.organizations.leave(r.Context(), joined[i].Membership)
@@ -158,7 +159,7 @@ func (e *Edge) LeaveOrganization(w http.ResponseWriter, r *http.Request) {
 		failOrganizationKept.Answer(w, r, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, organizationLeft{Told: told})
+	reply.JSON(w, http.StatusOK, organizationLeft{Told: told})
 }
 
 // SwitchOrganizations says whether this computer may connect to the servers of its
@@ -175,5 +176,5 @@ func (e *Edge) SwitchOrganizations(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	e.core.TeamsChanged()
-	httpjson.Write(w, http.StatusOK, e.organizations.here())
+	reply.JSON(w, http.StatusOK, e.organizations.here())
 }

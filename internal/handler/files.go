@@ -6,9 +6,8 @@ package handler
 import (
 	"net/http"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 // skipDirs lists directory names that should never be traversed during file listing.
@@ -52,5 +51,5 @@ func (b *Board) GetFiles(w http.ResponseWriter, _ *http.Request) {
 		files = append(files, wsFiles...)
 	}
 
-	httpjson.Write(w, http.StatusOK, filesFound{files})
+	reply.JSON(w, http.StatusOK, filesFound{files})
 }

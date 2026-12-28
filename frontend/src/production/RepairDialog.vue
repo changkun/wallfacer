@@ -3,7 +3,6 @@
 // agent does: a part of it was written by strangers.
 import { computed, ref, watch } from 'vue';
 import { api } from '../api/client';
-import type { Full } from '../api/types';
 import type { ProductionErrorDetails, TaskAbout } from '../api/types.gen';
 import { useProjectsStore } from '../projects/projects';
 import { inWorkspace } from '../stores/openWorkspace';
@@ -21,7 +20,7 @@ const props = defineProps<{ note: ErrorNote }>();
 const emit = defineEmits<{ close: []; added: [] }>();
 const dialog = useDialogStore();
 
-const details = useResource((signal) => api<Full<ProductionErrorDetails>>('GET', errorPath(props.note), undefined, signal));
+const details = useResource((signal) => api<ProductionErrorDetails>('GET', errorPath(props.note), undefined, signal));
 const projects = useProjectsStore();
 const form = ref(emptyForm(projects.forNew));
 const fields = ref<InstanceType<typeof TaskForm> | null>(null);

@@ -7,8 +7,8 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -39,5 +39,5 @@ func (b *Board) GetTaskSpans(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	if spans == nil {
 		spans = []store.SpanResult{}
 	}
-	httpjson.Write(w, http.StatusOK, taskSpans{Spans: spans})
+	reply.JSON(w, http.StatusOK, taskSpans{Spans: spans})
 }

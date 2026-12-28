@@ -16,9 +16,9 @@ import (
 	"strconv"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/preview"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -70,7 +70,7 @@ type foundPrograms struct {
 
 // FindPrograms answers with how the repositories of the workspace say that they start.
 func (b *Board) FindPrograms(w http.ResponseWriter, r *http.Request) {
-	httpjson.Write(w, http.StatusOK, foundPrograms{Programs: preview.Find(r.Context(), b.Folders())})
+	reply.JSON(w, http.StatusOK, foundPrograms{Programs: preview.Find(r.Context(), b.Folders())})
 }
 
 // previewKey returns the preview that a request is about. It answers the request when it
@@ -147,7 +147,7 @@ func (b *Board) StartPreview(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failPreviewsClosed, err)
 		return
 	}
-	httpjson.Write(w, http.StatusAccepted, statusAnswer{Status: "starting"})
+	reply.JSON(w, http.StatusAccepted, statusAnswer{Status: "starting"})
 }
 
 func isFolder(path string) error {
@@ -168,7 +168,7 @@ func (b *Board) StopPreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b.runner.Previews().Stop(key) // one that has ended is stopped as well
-	httpjson.Write(w, http.StatusOK, savedResponse{Status: "ok"})
+	reply.JSON(w, http.StatusOK, savedResponse{Status: "ok"})
 }
 
 // PreviewOutput sends what a program prints until it ends or the client goes.

@@ -15,11 +15,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/prompts"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -199,7 +199,7 @@ func (b *Board) UpdateTaskPromptTool(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failChatPromptNotSaved, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, change)
+	reply.JSON(w, http.StatusOK, change)
 }
 
 // findPinnedTask returns the task when the chat is about it.

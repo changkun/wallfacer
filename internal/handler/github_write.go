@@ -7,9 +7,8 @@ import (
 	"net/http"
 	"strings"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 var (
@@ -69,7 +68,7 @@ func (h *Handler) GitHubCreatePull(w http.ResponseWriter, r *http.Request) {
 		failGitHub(w, r, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, newTaskPull(pull))
+	reply.JSON(w, http.StatusOK, newTaskPull(pull))
 }
 
 type createCommentRequest struct {
@@ -110,5 +109,5 @@ func (h *Handler) GitHubCreateComment(w http.ResponseWriter, r *http.Request) {
 		failGitHub(w, r, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, pullComment{URL: address})
+	reply.JSON(w, http.StatusOK, pullComment{URL: address})
 }

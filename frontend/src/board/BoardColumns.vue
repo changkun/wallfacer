@@ -79,7 +79,7 @@ const spent = computed(() => {
   return total ? `${cost(total)}: ${count(sum(inputTokens))} tokens in, ${count(sum((u) => u.output_tokens))} out` : undefined;
 });
 const archiving = useAction(
-  async () => (await api<TasksArchived>('POST', inWorkspace('/tasks/archive-done'), { ids: done.value.map((t) => t.id) })).archived ?? [],
+  async () => (await api<TasksArchived>('POST', inWorkspace('/tasks/archive-done'), { ids: done.value.map((t) => t.id) })).archived,
   {
     failed: 'Not all tasks were archived.',
     done: (ids) => (ids.length ? `${plural(ids.length, 'task')} archived.` : ''),

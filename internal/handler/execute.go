@@ -14,12 +14,12 @@ import (
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/gitutil"
-	"latere.ai/x/pkg/httpjson"
 
 	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/prompts"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
@@ -355,7 +355,7 @@ func (b *Board) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 		fail(w, r, failTaskNotSaved, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, statusAnswer{Status: "testing"})
+	reply.JSON(w, http.StatusOK, statusAnswer{Status: "testing"})
 }
 
 // startTest has an agent of its own judge the work of a waiting task. The caller
@@ -436,7 +436,7 @@ func (b *Board) ReviewTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		}
 	})
 
-	httpjson.Write(w, http.StatusAccepted, reviewStarted{
+	reply.JSON(w, http.StatusAccepted, reviewStarted{
 		Status:   "running",
 		StateDir: stateDir,
 	})
@@ -495,7 +495,7 @@ func (b *Board) SyncTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 		return
 	}
 	if task.Status == store.TaskStatusInProgress {
-		httpjson.Write(w, http.StatusOK, statusAnswer{Status: "already_syncing"})
+		reply.JSON(w, http.StatusOK, statusAnswer{Status: "already_syncing"})
 		return
 	}
 	if task.Status != store.TaskStatusWaiting && task.Status != store.TaskStatusFailed {
@@ -512,7 +512,7 @@ func (b *Board) SyncTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 			fail(w, r, failTaskNotSaved, err)
 			return
 		}
-		httpjson.Write(w, http.StatusOK, statusAnswer{Status: "syncing"})
+		reply.JSON(w, http.StatusOK, statusAnswer{Status: "syncing"})
 		return
 	}
 	if refused := b.unchanged(r.Context(), read); refused != nil {
@@ -531,7 +531,7 @@ func (b *Board) SyncTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 		fail(w, r, failTaskNotSaved, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, statusAnswer{Status: "syncing"})
+	reply.JSON(w, http.StatusOK, statusAnswer{Status: "syncing"})
 }
 
 // startSync rebases the worktrees of a task that waits or has failed, and puts

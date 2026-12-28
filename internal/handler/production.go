@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"latere.ai/x/pkg/httpjson"
 	"latere.ai/x/pkg/sanitize"
 	"latere.ai/x/pkg/watcher"
 
@@ -21,6 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/production"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -130,7 +130,7 @@ func (b *Board) GetProduction(w http.ResponseWriter, r *http.Request) {
 	if len(states) > 0 {
 		sources, work = b.whatShipped(r)
 	}
-	httpjson.Write(w, http.StatusOK, b.origins.Production(r.Context(), states, sources, work, time.Now()))
+	reply.JSON(w, http.StatusOK, b.origins.Production(r.Context(), states, sources, work, time.Now()))
 }
 
 // whatShipped returns the repositories of the workspace and the work in them that the person
@@ -166,7 +166,7 @@ func (b *Board) ConnectProduction(w http.ResponseWriter, r *http.Request) {
 		failProduction(w, r, err)
 		return
 	}
-	httpjson.Write(w, http.StatusCreated, source)
+	reply.JSON(w, http.StatusCreated, source)
 }
 
 // ForgetProduction takes a source away, with its key.
@@ -195,7 +195,7 @@ func (b *Board) GetProductionError(w http.ResponseWriter, r *http.Request) {
 	}
 	sources, work := b.whatShipped(r)
 	note := b.origins.Explain(r.Context(), of, found, sources, work, time.Now())
-	httpjson.Write(w, http.StatusOK, productionError{ErrorNote: note, Prompt: shipping.AboutProduction(note, of)})
+	reply.JSON(w, http.StatusOK, productionError{ErrorNote: note, Prompt: shipping.AboutProduction(note, of)})
 }
 
 // PutErrorAside hides an error until it happens in a newer release.

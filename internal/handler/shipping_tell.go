@@ -11,9 +11,9 @@ import (
 	"slices"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -68,7 +68,7 @@ func (b *Board) RepairBranch(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failBranchPasses, nil)
 		return
 	case broken.note.Repair != nil:
-		httpjson.Write(w, http.StatusOK, toldTask{Task: *broken.note.Repair, Works: true})
+		reply.JSON(w, http.StatusOK, toldTask{Task: *broken.note.Repair, Works: true})
 		return
 	}
 	var owner store.TaskCreateOptions
@@ -78,9 +78,9 @@ func (b *Board) RepairBranch(w http.ResponseWriter, r *http.Request) {
 	case refused != nil:
 		refused.answer(w, r)
 	case made:
-		httpjson.Write(w, http.StatusCreated, told)
+		reply.JSON(w, http.StatusCreated, told)
 	default:
-		httpjson.Write(w, http.StatusOK, told)
+		reply.JSON(w, http.StatusOK, told)
 	}
 }
 
@@ -188,7 +188,7 @@ func (b *Board) TellOfPull(w http.ResponseWriter, r *http.Request) {
 		refused.answer(w, r)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, told)
+	reply.JSON(w, http.StatusOK, told)
 }
 
 // taskOf returns the task whose work in folder a pull request brings to its branch.

@@ -12,9 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/analytics"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
@@ -208,5 +207,5 @@ func (b *Board) GetStats(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	httpjson.Write(w, http.StatusOK, resp)
+	reply.JSON(w, http.StatusOK, resp)
 }

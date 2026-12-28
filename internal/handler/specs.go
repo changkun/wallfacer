@@ -11,11 +11,10 @@ import (
 	"path/filepath"
 	"time"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/project"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/spec"
 )
 
@@ -86,7 +85,7 @@ func (b *Board) specTree() specTreeResponse {
 // grouped per workspace folder (Groups), so the navigation can show specs from
 // different folders separately.
 func (b *Board) GetSpecTree(w http.ResponseWriter, _ *http.Request) {
-	httpjson.Write(w, http.StatusOK, b.specTree())
+	reply.JSON(w, http.StatusOK, b.specTree())
 }
 
 // SpecTreeStream sends SSE notifications when the spec tree changes.
@@ -102,7 +101,7 @@ func (b *Board) SpecTreeStream(w http.ResponseWriter, r *http.Request) {
 	}
 
 	send := func(tree specTreeResponse) ([]byte, bool) {
-		data, err := json.Marshal(tree, jsonopt.Write)
+		data, err := json.Marshal(tree, jsonopt.Answer)
 		if err != nil {
 			return nil, false
 		}
@@ -132,7 +131,7 @@ func (b *Board) SpecTreeStream(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case <-ticker.C:
-			nextData, err := json.Marshal(b.specTree(), jsonopt.Write)
+			nextData, err := json.Marshal(b.specTree(), jsonopt.Answer)
 			if err != nil {
 				continue
 			}

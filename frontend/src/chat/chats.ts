@@ -40,7 +40,7 @@ export const useChatStore = defineStore('chats', () => {
     const asked = tick();
     if (!workspace.id) return { chats: [], active: '', busy: '', asked };
     const answer = await api<ChatSessionList>('GET', inWorkspace('/agent/sessions?includeArchived=true'), undefined, signal);
-    return { chats: answer.threads ?? [], active: answer.active_id, busy: answer.busy_thread_id, asked };
+    return { chats: answer.threads, active: answer.active_id, busy: answer.busy_thread_id, asked };
   });
   const all = computed(() => list.data.value?.chats ?? []);
   const chats = computed(() => all.value.filter((c) => !c.archived));

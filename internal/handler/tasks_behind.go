@@ -13,9 +13,9 @@ import (
 	"github.com/google/uuid"
 	"golang.org/x/sync/errgroup"
 	"latere.ai/x/pkg/gitutil"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
@@ -67,7 +67,7 @@ func (b *Board) ListTasksBehind(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	_ = checks.Wait() // no check returns an error
-	httpjson.Write(w, http.StatusOK, tasksBehind{behind})
+	reply.JSON(w, http.StatusOK, tasksBehind{behind})
 }
 
 // worktreesWithRemote returns the worktrees of a task, by repository, whose base

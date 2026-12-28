@@ -11,9 +11,8 @@ import (
 	"slices"
 	"time"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/schedule"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -50,7 +49,7 @@ func (h *Handler) GetDay(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failDayNotRead, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, d)
+	reply.JSON(w, http.StatusOK, d)
 }
 
 // Day collects the day of the person whom ctx names. A workspace that cannot be read,

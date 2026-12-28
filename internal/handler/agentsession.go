@@ -9,9 +9,8 @@ import (
 	"slices"
 	"time"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/agentsession"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 var (
@@ -87,7 +86,7 @@ type chatOutcomeResponse struct {
 
 // GetAgentSessionStatus reports whether the agent session is running.
 func (b *Board) GetAgentSessionStatus(w http.ResponseWriter, _ *http.Request) {
-	httpjson.Write(w, http.StatusOK, sessionStatusResponse{Running: b.agentSession.IsRunning()})
+	reply.JSON(w, http.StatusOK, sessionStatusResponse{Running: b.agentSession.IsRunning()})
 }
 
 // StartAgentSession starts the agent session, which the first message does as
@@ -102,7 +101,7 @@ func (b *Board) StartAgentSession(w http.ResponseWriter, r *http.Request) {
 		status = http.StatusOK
 	}
 	b.agentSession.Start()
-	httpjson.Write(w, status, sessionStatusResponse{Running: true})
+	reply.JSON(w, status, sessionStatusResponse{Running: true})
 }
 
 // StopAgentSession stops the agent session and the reply it is writing, unless
@@ -113,7 +112,7 @@ func (b *Board) StopAgentSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b.agentSession.Stop()
-	httpjson.Write(w, http.StatusOK, sessionStoppedResponse{Stopped: true})
+	reply.JSON(w, http.StatusOK, sessionStoppedResponse{Stopped: true})
 }
 
 // GetAgentMessages returns the messages of a chat, oldest first, or none for a
@@ -137,7 +136,7 @@ func (b *Board) GetAgentMessages(w http.ResponseWriter, r *http.Request) {
 	id := b.threadIDFromRequest(r)
 	chat := b.lookupThreadStore(id)
 	if chat == nil || b.chatHidden(r, id) {
-		httpjson.Write(w, http.StatusOK, []agentsession.Message{})
+		reply.JSON(w, http.StatusOK, []agentsession.Message{})
 		return
 	}
 	stored, err := chat.Messages()
@@ -151,7 +150,7 @@ func (b *Board) GetAgentMessages(w http.ResponseWriter, r *http.Request) {
 	if !before.IsZero() {
 		stored = slices.DeleteFunc(stored, func(m agentsession.Message) bool { return !m.Timestamp.Before(before) })
 	}
-	httpjson.Write(w, http.StatusOK, append([]agentsession.Message{}, stored...))
+	reply.JSON(w, http.StatusOK, append([]agentsession.Message{}, stored...))
 }
 
 // timeIn reads a time in RFC 3339 from the query, which is zero when there is none.
@@ -204,7 +203,7 @@ func (b *Board) ClearAgentMessages(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	httpjson.Write(w, http.StatusOK, chatOutcomeResponse{Status: chatCleared})
+	reply.JSON(w, http.StatusOK, chatOutcomeResponse{Status: chatCleared})
 }
 
 // InterruptAgentMessage stops the reply that is being written, in the chat that
@@ -214,10 +213,10 @@ func (b *Board) InterruptAgentMessage(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failChatNotRunning, nil)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, chatOutcomeResponse{Status: chatInterrupted})
+	reply.JSON(w, http.StatusOK, chatOutcomeResponse{Status: chatInterrupted})
 }
 
 // GetAgentCommands lists the slash commands.
 func (h *Handler) GetAgentCommands(w http.ResponseWriter, _ *http.Request) {
-	httpjson.Write(w, http.StatusOK, h.commandRegistry.Commands())
+	reply.JSON(w, http.StatusOK, h.commandRegistry.Commands())
 }

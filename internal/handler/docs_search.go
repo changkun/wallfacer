@@ -11,7 +11,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"latere.ai/x/pkg/httpjson"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 // docSearchHit is a page that a search of the docs found, with an excerpt
@@ -29,7 +29,7 @@ const docSearchLimit = 20
 
 // SearchDocs answers a search over the titles and the text of all pages.
 func (d *Docs) SearchDocs(w http.ResponseWriter, r *http.Request) {
-	httpjson.Write(w, http.StatusOK, d.search(r.URL.Query().Get("q")))
+	reply.JSON(w, http.StatusOK, d.search(r.URL.Query().Get("q")))
 }
 
 // search returns the pages that hold query in any case, the ones with it in

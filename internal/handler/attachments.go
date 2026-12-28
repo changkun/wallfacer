@@ -11,10 +11,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -55,7 +55,7 @@ func (b *Board) KeepFile(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failGivenFileNotKept, err)
 		return
 	}
-	httpjson.Write(w, http.StatusCreated, file)
+	reply.JSON(w, http.StatusCreated, file)
 }
 
 // chosenFiles returns the files with these IDs, which wait, or are in the folder of

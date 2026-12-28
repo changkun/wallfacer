@@ -83,7 +83,7 @@ func (s *Writer) EventID(id, name string, data []byte) error {
 // JSON marshals v as JSON and writes it as a named event. Returns
 // the marshal error or the underlying write error.
 func (s *Writer) JSON(name string, v any) error {
-	data, err := json.Marshal(v, jsonopt.Write)
+	data, err := json.Marshal(v, jsonopt.Answer)
 	if err != nil {
 		return err
 	}

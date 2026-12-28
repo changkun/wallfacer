@@ -77,7 +77,7 @@ export function serveChats(chats: ChatSession[], answers: Record<string, unknown
   const of = (url: URL) => url.searchParams.get('thread')!;
 
   const list: Record<string, unknown> = {
-    'GET /agent/sessions': () => ({ threads: state.chats.length ? listed() : null, active_id: state.active, busy_thread_id: state.busy }),
+    'GET /agent/sessions': () => ({ threads: state.chats.length ? listed() : [], active_id: state.active, busy_thread_id: state.busy }),
     'POST /agent/sessions': (body: { name?: string; focused_task?: string }) => {
       const id = `made${state.chats.length}`;
       const chat = aChat(id, body.name ?? `Chat ${state.chats.length + 1}`, {

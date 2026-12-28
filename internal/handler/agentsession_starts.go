@@ -12,10 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/pkg/gitcommit"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/spec"
 )
 
@@ -26,7 +25,7 @@ const startsWithin = 2 * time.Second
 func (b *Board) GetChatStarts(w http.ResponseWriter, r *http.Request) {
 	about := r.URL.Query().Get("spec")
 	if about == "" {
-		httpjson.Write(w, http.StatusOK, b.commandRegistry.Starts(b.whatIsThere(r.Context())))
+		reply.JSON(w, http.StatusOK, b.commandRegistry.Starts(b.whatIsThere(r.Context())))
 		return
 	}
 	file, found := spec.Find(b.Folders(), about)
@@ -36,10 +35,10 @@ func (b *Board) GetChatStarts(w http.ResponseWriter, r *http.Request) {
 	}
 	s, err := file.Read()
 	if err != nil { // the chat can be about how it is repaired
-		httpjson.Write(w, http.StatusOK, b.commandRegistry.StartsAbout(""))
+		reply.JSON(w, http.StatusOK, b.commandRegistry.StartsAbout(""))
 		return
 	}
-	httpjson.Write(w, http.StatusOK, b.commandRegistry.StartsAbout(s.Status))
+	reply.JSON(w, http.StatusOK, b.commandRegistry.StartsAbout(s.Status))
 }
 
 func (b *Board) whatIsThere(ctx context.Context) agentsession.Folders {

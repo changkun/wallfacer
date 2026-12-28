@@ -10,8 +10,8 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -36,7 +36,7 @@ func (b *Board) GetTurnUsage(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		fail(w, r, failTaskUsage, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, records)
+	reply.JSON(w, http.StatusOK, records)
 }
 
 // eventsPageResponse is the JSON envelope returned when pagination params are present.
@@ -92,7 +92,7 @@ func (b *Board) GetEvents(w http.ResponseWriter, r *http.Request, id uuid.UUID) 
 		if events == nil {
 			events = []store.TaskEvent{}
 		}
-		httpjson.Write(w, http.StatusOK, events)
+		reply.JSON(w, http.StatusOK, events)
 		return
 	}
 
@@ -150,7 +150,7 @@ func (b *Board) GetEvents(w http.ResponseWriter, r *http.Request, id uuid.UUID) 
 	if events == nil {
 		events = []store.TaskEvent{}
 	}
-	httpjson.Write(w, http.StatusOK, eventsPageResponse{
+	reply.JSON(w, http.StatusOK, eventsPageResponse{
 		Events:        events,
 		NextAfter:     page.NextAfter,
 		HasMore:       page.HasMore,
@@ -208,6 +208,6 @@ func (b *Board) GenerateMissingTitles(w http.ResponseWriter, r *http.Request) {
 		func(t store.Task) { b.runner.GenerateTitleBackground(t.ID, t.Prompt) },
 	)
 	if ok {
-		httpjson.Write(w, http.StatusOK, titlesStarted{started, total})
+		reply.JSON(w, http.StatusOK, titlesStarted{started, total})
 	}
 }

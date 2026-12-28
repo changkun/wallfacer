@@ -2,7 +2,6 @@
 // and what holds up its pull request. The server answers for the whole board at once.
 import { computed } from 'vue';
 import { api } from '../api/client';
-import type { Full } from '../api/types';
 import type { TasksToLookAt } from '../api/types.gen';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
@@ -25,7 +24,7 @@ export function useBranchFacts() {
   );
   const asks = computed(() => (workspace.state?.workspace.look_at.length ? waiting.value : ''));
   const look = useResource(
-    async (signal) => (asks.value ? (await api<Full<TasksToLookAt>>('GET', inWorkspace('/tasks/to-look-at'), undefined, signal)).files : {}),
+    async (signal) => (asks.value ? (await api<TasksToLookAt>('GET', inWorkspace('/tasks/to-look-at'), undefined, signal)).files : {}),
     { reloadOn: [asks], forgetOn: [here] },
   );
   // A card says nothing of what could not be found out; the open task does.

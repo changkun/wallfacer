@@ -17,12 +17,12 @@ import (
 
 	"golang.org/x/sync/errgroup"
 	"latere.ai/x/pkg/gitutil"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/release"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
@@ -78,7 +78,7 @@ func (b *Board) GetShipping(w http.ResponseWriter, r *http.Request) {
 	sources := b.repositories(r.Context(), b.record())
 	tasks := b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), true)
 	b.followPulls(r.Context(), sources, tasks)
-	httpjson.Write(w, http.StatusOK, shipping.Build(sources, workOf(tasks)))
+	reply.JSON(w, http.StatusOK, shipping.Build(sources, workOf(tasks)))
 }
 
 // shippingProposals has the repositories that say something else about how they
@@ -104,7 +104,7 @@ func (b *Board) GetShippingProposals(w http.ResponseWriter, r *http.Request) {
 			answer.Proposals = append(answer.Proposals, p)
 		}
 	}
-	httpjson.Write(w, http.StatusOK, answer)
+	reply.JSON(w, http.StatusOK, answer)
 }
 
 // organizationAnswers is how long a person waits for a server that does not answer. The
@@ -332,7 +332,7 @@ func (b *Board) MakeRelease(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b.released.Store(new(time.Now()))
-	httpjson.Write(w, http.StatusOK, shipping.ReleaseResult{Tag: order.Tag, Output: output})
+	reply.JSON(w, http.StatusOK, shipping.ReleaseResult{Tag: order.Tag, Output: output})
 }
 
 // releasedBy returns whether a rule leaves releases to the owners of the organization, and

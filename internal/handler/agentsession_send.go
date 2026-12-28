@@ -13,12 +13,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
@@ -80,7 +80,7 @@ func (b *Board) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 		refused.answer(w, r)
 		return
 	}
-	httpjson.Write(w, http.StatusAccepted, chatOutcomeResponse{Status: outcome})
+	reply.JSON(w, http.StatusAccepted, chatOutcomeResponse{Status: outcome})
 }
 
 // checkMessage refuses what no chat could answer, now or later.
@@ -251,7 +251,7 @@ func (b *Board) TakeChatMessageBack(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b.answerNext() // it may have held back those behind it
-	httpjson.Write(w, http.StatusOK, chatOutcomeResponse{Status: chatTakenBack})
+	reply.JSON(w, http.StatusOK, chatOutcomeResponse{Status: chatTakenBack})
 }
 
 // startTurn stores the message in its chat and has the agent answer it in the

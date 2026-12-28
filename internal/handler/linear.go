@@ -8,10 +8,9 @@ import (
 	"net/http"
 	"strings"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/issues"
 	"latere.ai/x/wallfacer/internal/linear"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 var (
@@ -48,7 +47,7 @@ func (h *Handler) SetLinear(c *linear.Connection) { h.linear = c }
 // LinearConnection answers GET /api/linear with the state of the connection.
 func (h *Handler) LinearConnection(w http.ResponseWriter, r *http.Request) {
 	if h.linear == nil {
-		httpjson.Write(w, http.StatusOK, linear.Status{})
+		reply.JSON(w, http.StatusOK, linear.Status{})
 		return
 	}
 	status, err := h.linear.Status()
@@ -56,7 +55,7 @@ func (h *Handler) LinearConnection(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, linearFailure(err), err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, status)
+	reply.JSON(w, http.StatusOK, status)
 }
 
 // LinearConnect answers PUT /api/linear. The key is a secret and is in no answer.
@@ -78,7 +77,7 @@ func (h *Handler) LinearConnect(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		fail(w, r, linearFailure(err), err)
 	default:
-		httpjson.Write(w, http.StatusOK, status)
+		reply.JSON(w, http.StatusOK, status)
 	}
 }
 
@@ -113,7 +112,7 @@ func (h *Handler) ListLinearTeams(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, linearFailure(err), err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, linearTeams{Teams: append([]linear.Team{}, teams...)})
+	reply.JSON(w, http.StatusOK, linearTeams{Teams: append([]linear.Team{}, teams...)})
 }
 
 // linearFailure returns the answer for a question that Linear, or the connection to it,

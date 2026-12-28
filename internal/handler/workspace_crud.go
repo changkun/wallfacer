@@ -14,12 +14,11 @@ import (
 	"net/http"
 	"slices"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/preview"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/workspace"
 
@@ -136,7 +135,7 @@ func parseLimit(raw jsontext.Value) (limit *int, ok bool) {
 
 // workspaceDTO is a workspace as the console sees it.
 //
-//ts:export WorkspaceRecord
+//ts:export Workspace
 type workspaceDTO struct {
 	ID              string   `json:"id"`
 	Org             string   `json:"org"` // what its address names as the organization
@@ -263,7 +262,7 @@ func (h *Handler) ListWorkspaces(w http.ResponseWriter, r *http.Request) {
 	for _, ws := range list {
 		out = append(out, h.workspaceDTO(r, ws))
 	}
-	httpjson.Write(w, http.StatusOK, workspaceList{Workspaces: out, FolderWindow: h.host.FolderWindow(r), StartedIn: h.host.StartedIn()})
+	reply.JSON(w, http.StatusOK, workspaceList{Workspaces: out, FolderWindow: h.host.FolderWindow(r), StartedIn: h.host.StartedIn()})
 }
 
 // CreateWorkspace creates a workspace that belongs to the caller. It does not
@@ -282,7 +281,7 @@ func (h *Handler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 		failWorkspace(w, r, err, nil, failWorkspaceNotSaved)
 		return
 	}
-	httpjson.Write(w, http.StatusCreated, h.workspaceDTO(r, ws))
+	reply.JSON(w, http.StatusCreated, h.workspaceDTO(r, ws))
 }
 
 // UpdateWorkspace changes those settings of a workspace that the request has. A
@@ -406,7 +405,7 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 	if ws.Organization != before.Organization {
 		h.TeamsChanged()
 	}
-	httpjson.Write(w, http.StatusOK, h.workspaceDTO(r, ws))
+	reply.JSON(w, http.StatusOK, h.workspaceDTO(r, ws))
 }
 
 // DeleteWorkspace deletes a workspace for good, with its tasks and its chats. The
@@ -424,7 +423,7 @@ func (h *Handler) DeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.boards.changed.Publish(struct{}{})
-	httpjson.Write(w, http.StatusOK, savedResponse{Status: "ok"})
+	reply.JSON(w, http.StatusOK, savedResponse{Status: "ok"})
 }
 
 // OpenWorkspace opens a workspace and notes it as the one that was opened last,

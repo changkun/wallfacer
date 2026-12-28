@@ -9,11 +9,10 @@ import (
 	"net/http"
 	"strings"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/ask"
 	"latere.ai/x/wallfacer/internal/prompts"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -53,7 +52,7 @@ func (b *Board) DraftAgent(w http.ResponseWriter, r *http.Request) {
 		failWith(w, r, failAgentNotDrafted, err, map[string]any{"problem": ask.ProblemOf(err)})
 		return
 	}
-	httpjson.Write(w, http.StatusOK, draft)
+	reply.JSON(w, http.StatusOK, draft)
 }
 
 // drafted is the form in which an agent describes another one.

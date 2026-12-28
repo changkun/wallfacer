@@ -10,10 +10,10 @@ import (
 
 	"github.com/google/uuid"
 	"golang.org/x/sync/errgroup"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/look"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -54,7 +54,7 @@ func (b *Board) ListTasksToLookAt(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	_ = each.Wait() // none returns an error
-	httpjson.Write(w, http.StatusOK, answer)
+	reply.JSON(w, http.StatusOK, answer)
 }
 
 // toLookAt returns the changes of a task that a person looks at before they land, and

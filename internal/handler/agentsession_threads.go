@@ -11,12 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 // isTaskLockedByAgent reports whether any task-mode agent session currently
@@ -249,7 +248,7 @@ func (b *Board) ListAgentSessions(w http.ResponseWriter, r *http.Request) {
 	if busy := b.agentSession.BusyThreadID(); !b.chatHidden(r, busy) {
 		list.BusyThreadID = busy
 	}
-	httpjson.Write(w, http.StatusOK, list)
+	reply.JSON(w, http.StatusOK, list)
 }
 
 type createThreadRequest struct {
@@ -282,7 +281,7 @@ func (b *Board) CreateAgentSession(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failChatNotSaved, err)
 		return
 	}
-	httpjson.Write(w, http.StatusCreated, b.summarizeThread(r.Context(), meta))
+	reply.JSON(w, http.StatusCreated, b.summarizeThread(r.Context(), meta))
 }
 
 type patchThreadRequest struct {
@@ -333,7 +332,7 @@ func (b *Board) PatchAgentSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b.answerNext() // what waits in an archived chat goes on when it is back
-	httpjson.Write(w, http.StatusOK, b.summarizeThread(r.Context(), meta))
+	reply.JSON(w, http.StatusOK, b.summarizeThread(r.Context(), meta))
 }
 
 // DeleteAgentSession removes an archived chat and its messages for good.

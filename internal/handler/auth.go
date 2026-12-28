@@ -9,12 +9,11 @@ import (
 	"os"
 	"strings"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/programlogin"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 var (
@@ -105,7 +104,7 @@ func (h *Handler) SignInStatus(w http.ResponseWriter, r *http.Request) {
 		}
 		is.By, is.SignedIn = login.By(os.Environ(), settings, own), own == harness.OwnSignIn
 	}
-	httpjson.Write(w, http.StatusOK, is)
+	reply.JSON(w, http.StatusOK, is)
 }
 
 // CancelSignIn ends a sign-in that is under way.

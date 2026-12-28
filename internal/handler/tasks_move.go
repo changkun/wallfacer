@@ -9,8 +9,8 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -52,7 +52,7 @@ func (b *Board) MoveTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 		fail(w, r, failTaskNotFound, nil)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, moved)
+	reply.JSON(w, http.StatusOK, moved)
 }
 
 // move gives a task its place. That of one on the board of a team is the same for all.

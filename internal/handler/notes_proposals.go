@@ -7,9 +7,9 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/notes"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -23,7 +23,7 @@ func (b *Board) AcceptProposal(w http.ResponseWriter, r *http.Request) {
 		failNote(w, r, err, failTaskNotSaved)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, n)
+	reply.JSON(w, http.StatusOK, n)
 }
 
 // DismissProposal puts a proposal aside or takes it back.

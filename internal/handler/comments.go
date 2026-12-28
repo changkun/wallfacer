@@ -13,11 +13,11 @@ import (
 	"sync"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/speccomment"
 	"latere.ai/x/wallfacer/internal/store"
@@ -175,7 +175,7 @@ func (d discussion) answer(w http.ResponseWriter, r *http.Request) {
 	if d.shared != nil {
 		d.shared(&list)
 	}
-	httpjson.Write(w, http.StatusOK, list)
+	reply.JSON(w, http.StatusOK, list)
 }
 
 // begin stores a comment on lines that somebody sees. An agent can have changed them since, and

@@ -6,11 +6,10 @@ package handler
 import (
 	"net/http"
 
-	"latere.ai/x/pkg/httpjson"
-
 	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/newer"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 // configResponse is what the console needs to know about the server.
@@ -68,5 +67,5 @@ func (h *Handler) SetVersion(version string) { h.version = version }
 
 // GetConfig returns the settings of the server.
 func (h *Handler) GetConfig(w http.ResponseWriter, _ *http.Request) {
-	httpjson.Write(w, http.StatusOK, h.serverSettings())
+	reply.JSON(w, http.StatusOK, h.serverSettings())
 }

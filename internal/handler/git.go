@@ -20,7 +20,6 @@ import (
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/cmdexec"
 	"latere.ai/x/pkg/gitutil"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -29,6 +28,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
@@ -118,7 +118,7 @@ func collectWorkspaceStatuses(workspaces []string) []folderGit {
 
 // GitStatus returns git status for every workspace visible to the caller.
 func (b *Board) GitStatus(w http.ResponseWriter, _ *http.Request) {
-	httpjson.Write(w, http.StatusOK, collectWorkspaceStatuses(b.Folders()))
+	reply.JSON(w, http.StatusOK, collectWorkspaceStatuses(b.Folders()))
 }
 
 // gitPollInterval is how often GitStatusStream asks git.
@@ -133,7 +133,7 @@ func (b *Board) GitStatusStream(w http.ResponseWriter, r *http.Request) {
 	}
 	var sent []byte
 	sendChanged := func() error {
-		now, err := json.Marshal(collectWorkspaceStatuses(b.Folders()), jsonopt.Write)
+		now, err := json.Marshal(collectWorkspaceStatuses(b.Folders()), jsonopt.Answer)
 		if err != nil || bytes.Equal(now, sent) {
 			return err
 		}
@@ -251,7 +251,7 @@ func (b *Board) GitPush(w http.ResponseWriter, r *http.Request) {
 		failGit(w, r, failGitPush, err, out)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, gitReport{out})
+	reply.JSON(w, http.StatusOK, gitReport{out})
 }
 
 // GitSyncWorkspace fetches from remote and rebases the current branch onto its upstream.
@@ -296,7 +296,7 @@ func (b *Board) rebaseFolder(w http.ResponseWriter, r *http.Request, folder, ups
 			failGit(w, r, f, err, out)
 			return
 		}
-		httpjson.Write(w, http.StatusOK, gitReport{out})
+		reply.JSON(w, http.StatusOK, gitReport{out})
 	})
 }
 
@@ -365,7 +365,7 @@ func (b *Board) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 		return
 	}
 	if len(task.WorktreePaths) == 0 {
-		httpjson.Write(w, http.StatusOK, taskDiff{BehindCounts: map[string]int{}})
+		reply.JSON(w, http.StatusOK, taskDiff{BehindCounts: map[string]int{}})
 		return
 	}
 
@@ -412,7 +412,7 @@ func (b *Board) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	}
 
 	// Serialize, cache, and write the response.
-	payload, err := json.Marshal(taskDiff{Diff: combined.String(), BehindCounts: behindCounts}, jsonopt.Write)
+	payload, err := json.Marshal(taskDiff{Diff: combined.String(), BehindCounts: behindCounts}, jsonopt.Answer)
 	if err != nil {
 		fail(w, r, failInternal, err)
 		return
@@ -466,7 +466,7 @@ func (b *Board) GitBranches(w http.ResponseWriter, r *http.Request) {
 	if current, err := cmdexec.Git(folder, "branch", "--show-current").WithContext(r.Context()).Output(); err == nil {
 		resp.Current = current
 	}
-	httpjson.Write(w, http.StatusOK, resp)
+	reply.JSON(w, http.StatusOK, resp)
 }
 
 // isValidBranchName rejects branch names that are empty, contain "..", contain
@@ -511,7 +511,7 @@ func (b *Board) switchBranch(w http.ResponseWriter, r *http.Request, f failure, 
 			failGit(w, r, f, err, out)
 			return
 		}
-		httpjson.Write(w, http.StatusOK, gitBranch{req.Branch})
+		reply.JSON(w, http.StatusOK, gitBranch{req.Branch})
 	})
 }
 

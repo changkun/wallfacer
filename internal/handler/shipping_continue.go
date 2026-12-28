@@ -9,9 +9,9 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -47,7 +47,7 @@ func (b *Board) ContinuePull(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if task, taken := taskOf(tasks, req.Folder, pull); taken {
-		httpjson.Write(w, http.StatusOK, toldTask{Task: shipping.TaskName{ID: task.ID, Title: task.Label()}, Works: task.Status == store.TaskStatusInProgress})
+		reply.JSON(w, http.StatusOK, toldTask{Task: shipping.TaskName{ID: task.ID, Title: task.Label()}, Works: task.Status == store.TaskStatusInProgress})
 		return
 	}
 	if pull.Fork {
@@ -66,7 +66,7 @@ func (b *Board) ContinuePull(w http.ResponseWriter, r *http.Request) {
 		refused.answer(w, r)
 		return
 	}
-	httpjson.Write(w, http.StatusCreated, told)
+	reply.JSON(w, http.StatusCreated, told)
 }
 
 // goOnWith makes a task for a pull request that has none, and starts it.

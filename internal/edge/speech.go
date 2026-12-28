@@ -7,9 +7,8 @@ import (
 	"errors"
 	"net/http"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/speech"
 )
 
@@ -116,7 +115,7 @@ func (s speechRoutes) GetSpeech(w http.ResponseWriter, r *http.Request) {
 	if _, _, err := s.choice.Listener(); err != nil {
 		answer.Problem = speech.ProblemOf(err)
 	}
-	httpjson.Write(w, http.StatusOK, answer)
+	reply.JSON(w, http.StatusOK, answer)
 }
 
 // answer answers a request that changes something with what there is afterwards.
@@ -211,5 +210,5 @@ func (s speechRoutes) Dictate(w http.ResponseWriter, r *http.Request) {
 		dictationFailures[speech.ProblemOf(err)].Answer(w, r, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, dictation{Text: text})
+	reply.JSON(w, http.StatusOK, dictation{Text: text})
 }

@@ -9,13 +9,13 @@ import (
 	"slices"
 	"strings"
 
-	"latere.ai/x/pkg/httpjson"
 	"latere.ai/x/pkg/sanitize"
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/yamldir"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 var (
@@ -102,7 +102,7 @@ func (h *Handler) ListAgents(w http.ResponseWriter, _ *http.Request) {
 		}
 		out = append(out, resp)
 	}
-	httpjson.Write(w, http.StatusOK, out)
+	reply.JSON(w, http.StatusOK, out)
 }
 
 // GetAgent returns one agent with the text of its prompt template.
@@ -125,7 +125,7 @@ func (h *Handler) GetAgent(w http.ResponseWriter, r *http.Request) {
 			resp.PromptTmpl = content
 		}
 	}
-	httpjson.Write(w, http.StatusOK, resp)
+	reply.JSON(w, http.StatusOK, resp)
 }
 
 // agentWriteRequest is the body shape for POST/PUT /api/agents. Only
@@ -222,7 +222,7 @@ func (h *Handler) saveAgent(w http.ResponseWriter, r *http.Request, req agentWri
 		fail(w, r, failAgentsNotReloaded, err)
 		return
 	}
-	httpjson.Write(w, status, describeAgent(role))
+	reply.JSON(w, status, describeAgent(role))
 }
 
 // flowsWithAgent returns the names of the flows that have a step for the agent.

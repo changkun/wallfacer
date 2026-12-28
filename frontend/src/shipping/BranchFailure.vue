@@ -2,7 +2,6 @@
 // A branch that fails its checks: since when, whose work can be the reason, and
 // what the checks say.
 import { computed, ref } from 'vue';
-import type { Full } from '../api/types';
 import type { ShippingFailure } from '../api/types.gen';
 import { dateTime, time } from '../lib/format';
 import { taskLink } from '../lib/links';
@@ -12,7 +11,7 @@ import CommitChecks from './CommitChecks.vue';
 import RedNotice from './RedNotice.vue';
 import TakeBackButton from './TakeBackButton.vue';
 
-const props = defineProps<{ branch: string; folder: string; failure: Full<ShippingFailure> }>();
+const props = defineProps<{ branch: string; folder: string; failure: ShippingFailure }>();
 defineEmits<{ changed: [] }>();
 const open = ref(false);
 const now = useNow();

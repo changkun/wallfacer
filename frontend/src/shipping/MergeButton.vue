@@ -3,13 +3,12 @@
 // branch reaches everybody, so the person confirms what happens at once.
 import { computed } from 'vue';
 import { api } from '../api/client';
-import type { Full } from '../api/types';
 import type { MergeRequest, MergeWay, ShippingPull } from '../api/types.gen';
 import { inWorkspace } from '../stores/openWorkspace';
 import { useAction } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
 
-const props = defineProps<{ pull: Full<ShippingPull> & { merge: MergeWay }; folder: string; branch: string }>();
+const props = defineProps<{ pull: ShippingPull & { merge: MergeWay }; folder: string; branch: string }>();
 const emit = defineEmits<{ merged: [] }>();
 
 const WAYS = computed<Record<MergeWay, { does: string; done: string }>>(() => ({

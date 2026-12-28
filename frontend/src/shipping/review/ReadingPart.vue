@@ -3,7 +3,6 @@
 // they found.
 import { computed } from 'vue';
 import { api } from '../../api/client';
-import type { Full } from '../../api/types';
 import type { PullReadingAnswer } from '../../api/types.gen';
 import { duration, instant, plural } from '../../lib/format';
 import { ANSWER_PROBLEM } from '../../lib/labels';
@@ -15,11 +14,11 @@ import MarkdownText from '../../ui/MarkdownText.vue';
 import type { PullPlace, Reading } from './draft';
 
 const props = defineProps<{ place: PullPlace; reading: Reading | null; /** The last commit of the pull request. */ head: string }>();
-const emit = defineEmits<{ begun: [Full<PullReadingAnswer>] }>();
+const emit = defineEmits<{ begun: [PullReadingAnswer] }>();
 
 const now = useNow();
 const starting = useAction(async () => {
-  emit('begun', await api<Full<PullReadingAnswer>>('POST', inWorkspace('/shipping/review/reading'), props.place));
+  emit('begun', await api<PullReadingAnswer>('POST', inWorkspace('/shipping/review/reading'), props.place));
 }, { failed: 'No agent reads it.', inline: true });
 
 const found = computed(() => {

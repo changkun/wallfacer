@@ -10,9 +10,8 @@ import (
 	"strconv"
 	"strings"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -76,7 +75,7 @@ func (b *Board) ShippingChecks(w http.ResponseWriter, r *http.Request) {
 		failGitHub(w, r, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, checkList{Checks: append([]github.Check{}, checks...)})
+	reply.JSON(w, http.StatusOK, checkList{Checks: append([]github.Check{}, checks...)})
 }
 
 // checkLog is the end of the log of a check.
@@ -116,7 +115,7 @@ func (b *Board) ShippingCheckLog(w http.ResponseWriter, r *http.Request) {
 		failGitHub(w, r, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, checkLog{Log: log})
+	reply.JSON(w, http.StatusOK, checkLog{Log: log})
 }
 
 // RunCheckAgain runs a check once more.
@@ -140,7 +139,7 @@ func (b *Board) RunCheckAgain(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b.shipped.Forget(place)
-	httpjson.Write(w, http.StatusAccepted, savedResponse{Status: "ok"})
+	reply.JSON(w, http.StatusAccepted, savedResponse{Status: "ok"})
 }
 
 // runList has what a tag started.
@@ -162,7 +161,7 @@ func (b *Board) ReleaseRuns(w http.ResponseWriter, r *http.Request) {
 		failGitHub(w, r, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, runList{Runs: append([]github.Run{}, runs...)})
+	reply.JSON(w, http.StatusOK, runList{Runs: append([]github.Run{}, runs...)})
 }
 
 // A mergeRequest says what the person saw when they pressed: the pull request with
@@ -203,7 +202,7 @@ func (b *Board) MergePull(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b.shipped.Forget(place)
-	httpjson.Write(w, http.StatusOK, savedResponse{Status: "ok"})
+	reply.JSON(w, http.StatusOK, savedResponse{Status: "ok"})
 }
 
 // openPull returns an open pull request, with its reviews when its ID is in asked.
@@ -256,7 +255,7 @@ func (b *Board) ShippingReviews(w http.ResponseWriter, r *http.Request) {
 			answer.Told = append(answer.Told, review.ID)
 		}
 	}
-	httpjson.Write(w, http.StatusOK, answer)
+	reply.JSON(w, http.StatusOK, answer)
 }
 
 // A reviewAnswer is written in the name of the person, in the thread of a comment
@@ -298,7 +297,7 @@ func (b *Board) AnswerReview(w http.ResponseWriter, r *http.Request) {
 		failSaid(w, r, failAnswer, err)
 		return
 	}
-	httpjson.Write(w, http.StatusCreated, savedResponse{Status: "ok"})
+	reply.JSON(w, http.StatusCreated, savedResponse{Status: "ok"})
 }
 
 // failSaid answers with f and with the reason that GitHub gives in its own words.

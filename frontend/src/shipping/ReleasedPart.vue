@@ -3,7 +3,6 @@
 // only when that has ended, so the newest one shows how far it is.
 import { computed, onScopeDispose } from 'vue';
 import { api } from '../api/client';
-import type { Full } from '../api/types';
 import type { WorkflowRuns } from '../api/types.gen';
 import { date, dateTime, plural } from '../lib/format';
 import { useNow } from '../lib/useNow';
@@ -23,7 +22,7 @@ const newest = computed(() => props.repository.releases[0]?.tag ?? '');
 const started = useResource(async (signal) => {
   if (!newest.value || !props.repository.known_at) return [];
   const query = new URLSearchParams({ folder: props.repository.folder, tag: newest.value });
-  return (await api<Full<WorkflowRuns>>('GET', inWorkspace(`/shipping/runs?${query}`), undefined, signal)).runs;
+  return (await api<WorkflowRuns>('GET', inWorkspace(`/shipping/runs?${query}`), undefined, signal)).runs;
 }, { reloadOn: [() => props.repository.known_at === null], forgetOn: [newest] });
 const runs = computed(() => started.data.value ?? []);
 const again = setInterval(() => {

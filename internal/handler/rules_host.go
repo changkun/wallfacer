@@ -12,11 +12,10 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/release"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/shipping"
 )
@@ -67,7 +66,7 @@ func (b *Board) GetRuleHolders(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	httpjson.Write(w, http.StatusOK, answer)
+	reply.JSON(w, http.StatusOK, answer)
 }
 
 // holdersIn returns the rules that the host of a repository can hold, and whether it does.

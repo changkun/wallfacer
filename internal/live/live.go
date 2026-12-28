@@ -213,7 +213,7 @@ func (c *connection) beat() {
 }
 
 func (c *connection) say(n note) {
-	data, err := json.Marshal(n, jsonopt.Write)
+	data, err := json.Marshal(n, jsonopt.Answer)
 	if err != nil {
 		panic(err) // It has numbers and a truth value only.
 	}

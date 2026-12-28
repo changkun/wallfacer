@@ -31,7 +31,7 @@ const named = computed(() => route.query.board ?? (route.query.task ? SHOWN : un
 // One that is open stays, also when the last computer goes away that shows something.
 const offersShown = computed(() => named.value === SHOWN || !!shown.data.value?.workspaces.length);
 const choices = computed(() => [
-  ...[...boards.data.value ?? []].sort((a, b) => a.name.localeCompare(b.name)).map((b) => ({ value: b.id, label: b.name, hint: b.repositories?.map(shortRepository).join(', ') })),
+  ...[...boards.data.value ?? []].sort((a, b) => a.name.localeCompare(b.name)).map((b) => ({ value: b.id, label: b.name, hint: b.repositories.map(shortRepository).join(', ') })),
   ...(offersShown.value ? [{ value: SHOWN, label: 'Boards of members', hint: 'What members show of their own' }] : []),
 ]);
 const chosen = computed(() => (choices.value.find((c) => c.value === named.value) ?? choices.value[0])?.value ?? '');

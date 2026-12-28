@@ -12,12 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/device"
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/notice"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 var (
@@ -60,7 +59,7 @@ func (d deviceRoutes) List(w http.ResponseWriter, r *http.Request) {
 		failDevicesNotRead.Answer(w, r, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, otherDevices{Devices: list, Ways: ways})
+	reply.JSON(w, http.StatusOK, otherDevices{Devices: list, Ways: ways})
 }
 
 func (d deviceRoutes) ways() ([]device.Way, error) {
@@ -92,7 +91,7 @@ func (d deviceRoutes) Choose(w http.ResponseWriter, r *http.Request) {
 }
 
 func (d deviceRoutes) Offer(w http.ResponseWriter, _ *http.Request) {
-	httpjson.Write(w, http.StatusOK, d.known.Offer())
+	reply.JSON(w, http.StatusOK, d.known.Offer())
 }
 
 // Connect lets the device that sends r in for a code. It needs no key: the device has none

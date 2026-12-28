@@ -2,15 +2,14 @@
 // it decides. What agents found becomes a part of it once; from then on it is the person's.
 import { defineStore } from 'pinia';
 import { api } from '../../api/client';
-import type { Full } from '../../api/types';
 import type { NewPullReview, PullReading, PullToReview, ReviewFinding, ReviewVerdict } from '../../api/types.gen';
 import { keptDrafts } from '../../lib/drafts';
 import { inWorkspace } from '../../stores/openWorkspace';
 import { commentOn, placeOf, type DiffFile, type LineComment } from '../../task/open/diff';
 
 export interface PullPlace { folder: string; number: number }
-export type Pull = Full<PullToReview>;
-export type Reading = Full<PullReading>;
+export type Pull = PullToReview;
+export type Reading = PullReading;
 
 interface ReviewComment extends LineComment {
   /** What agents have put into it. */

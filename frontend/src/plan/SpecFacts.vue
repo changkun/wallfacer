@@ -34,7 +34,7 @@ const folder = computed(() => (specs.folders.length > 1 ? folderNames(specs.fold
 const header = computed(() => props.spec.spec);
 const status = computed(() => statusOf(props.spec));
 const kind = computed(() => (props.spec.is_leaf ? 'Implementation' : 'Design'));
-const dependencies = computed(() => (header.value.depends_on ?? []).map((path) => ({
+const dependencies = computed(() => header.value.depends_on.map((path) => ({
   path, outside: isOutside(path), spec: isOutside(path) ? undefined : specs.find(path, props.spec.workspace),
 })));
 // A date without a time is the same day everywhere.
@@ -81,7 +81,7 @@ const pull = computed(() => shipping.pullOf(linked.value)?.pull);
           </span>
         </dd>
       </template>
-      <template v-if="header.affects?.length">
+      <template v-if="header.affects.length">
         <dt>Affects</dt>
         <dd><span v-for="path in header.affects" :key="path" class="facts__chip" :title="path"><span>{{ shortened(path) }}</span><span v-if="changed.has(path)" class="facts__changed">Changed since</span></span></dd>
       </template>

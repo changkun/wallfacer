@@ -7,10 +7,9 @@ import (
 	"context"
 	"net/http"
 
-	"latere.ai/x/pkg/httpjson"
-
 	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
@@ -58,7 +57,7 @@ func (b *Board) GetWorkspace(w http.ResponseWriter, r *http.Request) {
 	for _, name := range []string{"auto-promote", "auto-retry", "auto-test", "auto-submit", "auto-sync", "auto-review", "host"} {
 		state.WatcherHealth = append(state.WatcherHealth, b.breakers[name].healthEntry(name))
 	}
-	httpjson.Write(w, http.StatusOK, state)
+	reply.JSON(w, http.StatusOK, state)
 }
 
 // automationSwitches says what the automation of a workspace does by itself, as a person
@@ -141,7 +140,7 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 		// The switches are in force either way; only a restart loses them.
 		logger.Handler.WarnContext(r.Context(), "the automation switches could not be saved", "workspace", b.id, "error", err)
 	}
-	httpjson.Write(w, http.StatusOK, b.automationSwitches())
+	reply.JSON(w, http.StatusOK, b.automationSwitches())
 }
 
 // startPasses runs each pass of the automation once in the background, until the

@@ -14,11 +14,10 @@ import (
 	"strings"
 	"time"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 // privateIPNets lists networks blocked for SSRF prevention: RFC 1918 private
@@ -173,7 +172,7 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 	if agentNice == 0 {
 		agentNice = executor.DefaultAgentNice
 	}
-	httpjson.Write(w, http.StatusOK, envConfigResponse{
+	reply.JSON(w, http.StatusOK, envConfigResponse{
 		SecretStore: cfg.SecretStore, OAuthToken: envconfig.MaskToken(cfg.OAuthToken),
 		APIKey:               envconfig.MaskToken(cfg.APIKey),
 		BaseURL:              cfg.BaseURL,

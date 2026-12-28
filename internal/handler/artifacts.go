@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"latere.ai/x/pkg/httpjson"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 // artifactContentTypes whitelists the web content types Wallfacer serves from a
@@ -133,7 +133,7 @@ func (b *Board) ListArtifacts(w http.ResponseWriter, _ *http.Request) {
 		})
 	}
 	slices.SortFunc(out, func(a, b ArtifactInfo) int { return b.Modified.Compare(a.Modified) })
-	httpjson.Write(w, http.StatusOK, artifactList{Artifacts: out})
+	reply.JSON(w, http.StatusOK, artifactList{Artifacts: out})
 }
 
 // ServeArtifact serves one static artifact file from the folder that the ticket

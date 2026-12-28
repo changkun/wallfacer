@@ -7,9 +7,8 @@ import (
 	"net/http"
 	"time"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/server/directory"
 )
 
@@ -23,7 +22,7 @@ func (s *Server) createOrganization(w http.ResponseWriter, r *http.Request, who 
 		refuse(w, r, err, failNotFound)
 		return
 	}
-	httpjson.Write(w, http.StatusCreated, OrganizationPlace{Slug: o.Slug, Name: o.Name, Role: directory.Owner})
+	reply.JSON(w, http.StatusCreated, OrganizationPlace{Slug: o.Slug, Name: o.Name, Role: directory.Owner})
 }
 
 func (s *Server) renameOrganization(w http.ResponseWriter, r *http.Request, who directory.Person) {
@@ -58,7 +57,7 @@ func (s *Server) listMembers(w http.ResponseWriter, r *http.Request, who directo
 			ID: m.ID, Name: m.Name, Email: m.Email, Picture: m.Picture, Role: m.Role, Since: m.Since,
 		})
 	}
-	httpjson.Write(w, http.StatusOK, list)
+	reply.JSON(w, http.StatusOK, list)
 }
 
 // A RolePatch gives a member another role.
@@ -119,7 +118,7 @@ func (s *Server) listInvitations(w http.ResponseWriter, r *http.Request, who dir
 	for _, i := range all {
 		list = append(list, invitationOf(i))
 	}
-	httpjson.Write(w, http.StatusOK, list)
+	reply.JSON(w, http.StatusOK, list)
 }
 
 func (s *Server) invite(w http.ResponseWriter, r *http.Request, who directory.Person) {
@@ -130,7 +129,7 @@ func (s *Server) invite(w http.ResponseWriter, r *http.Request, who directory.Pe
 	}
 	answer := invitationOf(made)
 	answer.Link = s.base + "/invite/" + secret
-	httpjson.Write(w, http.StatusCreated, answer)
+	reply.JSON(w, http.StatusCreated, answer)
 }
 
 func (s *Server) withdrawInvitation(w http.ResponseWriter, r *http.Request, who directory.Person) {
@@ -143,7 +142,7 @@ func (s *Server) showInvitation(w http.ResponseWriter, r *http.Request, _ direct
 		refuse(w, r, err, failInvitationOver)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, invitationOf(found))
+	reply.JSON(w, http.StatusOK, invitationOf(found))
 }
 
 func (s *Server) acceptInvitation(w http.ResponseWriter, r *http.Request, who directory.Person) {
@@ -152,5 +151,5 @@ func (s *Server) acceptInvitation(w http.ResponseWriter, r *http.Request, who di
 		refuse(w, r, err, failInvitationOver)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, OrganizationChoice{Organization: o.Slug})
+	reply.JSON(w, http.StatusOK, OrganizationChoice{Organization: o.Slug})
 }

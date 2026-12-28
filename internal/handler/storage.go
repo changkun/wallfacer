@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -86,7 +86,7 @@ func (h *Handler) GetStorage(w http.ResponseWriter, r *http.Request) {
 	slices.SortFunc(answer.Copies, func(a, b storedCopy) int {
 		return cmp.Or(cmp.Compare(b.Bytes, a.Bytes), a.UsedAt.Compare(b.UsedAt), cmp.Compare(a.Task.String(), b.Task.String()))
 	})
-	httpjson.Write(w, http.StatusOK, answer)
+	reply.JSON(w, http.StatusOK, answer)
 }
 
 // workspaceName returns how a person calls a workspace.
@@ -121,7 +121,7 @@ func (h *Handler) FreeStorage(w http.ResponseWriter, r *http.Request) {
 	_, nested := errors.AsType[*runner.Nested](err)
 	switch {
 	case err == nil:
-		httpjson.Write(w, http.StatusOK, savedResponse{Status: "ok"})
+		reply.JSON(w, http.StatusOK, savedResponse{Status: "ok"})
 	case errors.Is(err, runner.ErrFilesInUse):
 		fail(w, r, failFilesInUse, nil)
 	case errors.Is(err, runner.ErrFilesOnlyHere):

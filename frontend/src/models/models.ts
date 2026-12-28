@@ -25,13 +25,13 @@ const accounts = (settings: Settings) => settings?.models ?? [];
 
 /** The choice in it, or ''. */
 export function chosenModel(settings: Settings, { model, harness }: Chosen): string {
-  return model || (harness && (accounts(settings).find((a) => a.harnesses?.some((h) => h === harness))?.account ?? harness)) || '';
+  return model || (harness && (accounts(settings).find((a) => a.harnesses.some((h) => h === harness))?.account ?? harness)) || '';
 }
 
 /** What a choice is called on the screen: "Opus 5.6", or "Claude" for the default model of Claude. */
 export function modelName(settings: Settings, choice: string): string {
   const all = accounts(settings);
-  const known = (id: string) => all.find((a) => a.account === id)?.label ?? all.flatMap((a) => a.models ?? []).find((m) => m.id === id)?.label;
+  const known = (id: string) => all.find((a) => a.account === id)?.label ?? all.flatMap((a) => a.models).find((m) => m.id === id)?.label;
   const [account, ...rest] = choice.split('/');
   const own = rest.length && account !== 'others' && all.some((a) => a.account === account) ? rest.join('/') : choice;
   return known(own) ?? shortModelName(own);
@@ -58,7 +58,7 @@ export function modelRows(settings: Settings, words: string, rules: BoardRules |
   const rows = accounts(settings).flatMap((a): ModelRow[] => (a.ready && !barred(rules, a.account)
     ? [
       { key: a.account, label: a.label, hint: a.model ? `Its default model: ${modelName(settings, a.model)}` : 'Its default model' },
-      ...(a.models ?? []).map((m) => ({ key: m.id, label: m.label, account: a.label })),
+      ...a.models.map((m) => ({ key: m.id, label: m.label, account: a.label })),
     ]
     : [{ key: a.account, label: a.label, disabled: true, hint: barred(rules, a.account) || a.missing }]))
     .filter((r) => wanted.every((w) => [r.key, r.label, r.account].some((part) => part?.toLowerCase().includes(w))));
@@ -72,7 +72,7 @@ export const someReady = (settings: Settings) => !settings || accounts(settings)
 /** Whether agents can run on a choice, as far as the console knows. */
 export function isReady(settings: Settings, choice: string): boolean {
   const [account] = choice.split('/');
-  return accounts(settings).find((a) => a.account === account || a.models?.some((m) => m.id === choice))?.ready ?? true;
+  return accounts(settings).find((a) => a.account === account || a.models.some((m) => m.id === choice))?.ready ?? true;
 }
 
 /**

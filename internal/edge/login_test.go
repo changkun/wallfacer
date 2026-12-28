@@ -106,7 +106,7 @@ func TestAuthMe_SaysEverythingTheSignInLibraryKnows(t *testing.T) {
 				t.Errorf("GET /api/me = %d with the type %q and the caching %q, want 200, application/json and no-store", w.Code, kind, cache)
 			}
 
-			known, err := json.Marshal(me, jsonopt.Write)
+			known, err := json.Marshal(me, jsonopt.Answer)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -123,13 +123,13 @@ func TestAuthMe_SaysEverythingTheSignInLibraryKnows(t *testing.T) {
 }
 
 // TestAuthMe_WithoutTheOrganizations says who is signed in when the sign-in
-// service does not tell their organizations, and that those are unknown.
+// service does not tell their organizations.
 func TestAuthMe_WithoutTheOrganizations(t *testing.T) {
 	t.Parallel()
 	b := signedInBrowser(t, &accountRoutes{}, &signInService{status: http.StatusInternalServerError})
 	w := b.send(b.routes.AuthMe, b.request(http.MethodGet, "/api/me", ""))
 	wantResponse(t, w, http.StatusOK, `"sub":"u-1"`)
-	wantResponse(t, w, http.StatusOK, `"orgs":null`)
+	wantResponse(t, w, http.StatusOK, `"orgs":[]`)
 }
 
 // TestAuthMe_NilClient_Returns204 confirms local mode silently reports no

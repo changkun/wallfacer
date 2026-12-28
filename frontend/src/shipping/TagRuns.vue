@@ -1,13 +1,12 @@
 <script setup lang="ts">
 // What a version tag started on GitHub, each with its page there.
-import type { Full } from '../api/types';
 import type { WorkflowRun } from '../api/types.gen';
 import { ago } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import StateDot from './StateDot.vue';
 import { CHECK } from './facts';
 
-defineProps<{ runs: Full<WorkflowRun>[] }>();
+defineProps<{ runs: WorkflowRun[] }>();
 const now = useNow();
 </script>
 

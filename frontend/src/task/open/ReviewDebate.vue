@@ -50,7 +50,7 @@ const facts = computed(() => {
 /** Which models took part, for a tooltip. */
 const who = computed(() => {
   const { config } = debate.data.value ?? {};
-  const names = (accounts: string[] | null) => accounts?.map((a) => modelName(settings.server, a)).join(', ');
+  const names = (accounts: string[]) => accounts.map((a) => modelName(settings.server, a)).join(', ');
   return config ? `Critics: ${names(config.critics)}. Author: ${names([config.author])}.` : undefined;
 });
 </script>
@@ -62,11 +62,11 @@ const who = computed(() => {
       <template #default="{ value }">
         <div v-if="verdict?.more" class="card debate__text"><MarkdownText :text="verdict.more" /></div>
         <p v-if="facts" class="debate__quiet" :title="who">{{ facts }}</p>
-        <p v-if="value?.truncated" class="debate__quiet">A part of the record could not be read, so later rounds are missing.</p>
-        <details v-for="fork in value?.forks ?? []" :key="fork.index" class="card debate" :open="running || value!.forks.length === 1 ? true : undefined">
+        <p v-if="value.truncated" class="debate__quiet">A part of the record could not be read, so later rounds are missing.</p>
+        <details v-for="fork in value.forks" :key="fork.index" class="card debate" :open="running || value.forks.length === 1 ? true : undefined">
           <summary>
             <AppIcon name="chevron-right" :size="12" />
-            <span>Critic {{ fork.index + (value!.forks.some((f) => f.index === 0) ? 1 : 0) }}</span>
+            <span>Critic {{ fork.index + (value.forks.some((f) => f.index === 0) ? 1 : 0) }}</span>
             <span class="debate__quiet">{{ plural(new Set(fork.rounds.map((r) => r.round)).size, 'round') }}</span>
           </summary>
           <ol>

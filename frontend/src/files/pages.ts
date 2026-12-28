@@ -23,7 +23,7 @@ export const usePagesStore = defineStore('pages', () => {
     async (signal) => {
       if (!home.value.length) return [];
       const { artifacts } = await api<ArtifactList>('GET', inWorkspace('/artifacts'), undefined, signal);
-      return (artifacts ?? []).filter((a) => isPage(a.name) || PICTURE.test(a.name));
+      return artifacts.filter((a) => isPage(a.name) || PICTURE.test(a.name));
     },
     { forgetOn: [() => workspace.id, () => workspace.foldersKey] },
   );

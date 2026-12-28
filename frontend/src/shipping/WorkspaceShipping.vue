@@ -14,14 +14,14 @@ const props = defineProps<{ workspace: Workspace; /** It is the one that this ta
 const emit = defineEmits<{ save: [patch: { shipping: Shipping } | { shipping_of: Record<string, Shipping> }] }>();
 
 const nameOf = (folder: string) => folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder;
-const own = computed(() => props.workspace.folders.filter((f) => props.workspace.shipping_of?.[f]));
-const others = computed(() => props.workspace.folders.filter((f) => !props.workspace.shipping_of?.[f]).map((f) => ({ id: f, label: nameOf(f), hint: shortPath(f) })));
+const own = computed(() => props.workspace.folders.filter((f) => props.workspace.shipping_of[f]));
+const others = computed(() => props.workspace.folders.filter((f) => !props.workspace.shipping_of[f]).map((f) => ({ id: f, label: nameOf(f), hint: shortPath(f) })));
 
 function set(folder: string, shipping: Shipping) {
   emit('save', { shipping_of: { ...props.workspace.shipping_of, [folder]: shipping } });
 }
 function follow(folder: string) {
-  const { [folder]: _, ...rest } = props.workspace.shipping_of ?? {};
+  const { [folder]: _, ...rest } = props.workspace.shipping_of;
   emit('save', { shipping_of: rest });
 }
 </script>

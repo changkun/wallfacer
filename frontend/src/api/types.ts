@@ -11,41 +11,19 @@ export type {
   SpecStaleDismissed, SpecStatus, SpecTransitionResult, SpecTree, SpecUndispatchResult, SystemPrompt as SystemPromptTemplate, Task, TaskCommit, TaskCounts,
   TaskDiff, TaskEvent, TaskEventsPage, TaskOversight, TaskPage, TaskPromptEntry, TaskRecord, TasksArchived, TaskStatus, TasksUnarchived, TaskUsage, TeamPerson, TeamWorkspaceGone,
   TurnUsageRecord, WaitingChatMessage, WaitingComputer,
+  BoardRules, CalendarSettings, Day, OrganizationRules, OrganizationSpending, OrganizationsHere, OtherDevices, ReviewTranscript, RoutineRuns, Schedule, SharedRemark,
+  SpeechSettings, Storage, StoredCopy, TeamBoardHere, TeamRules, Workspace, WorkspaceList, WorkspaceState,
 } from './types.gen';
-import type { BoardRules as RulesHere, OrganizationsHere as OrganizationsJoined, OtherDevices as DevicesFound, OrganizationRules as RulesOfOrganization, OrganizationSpending as SpentInOrganization, TeamRules as WrittenRules, BoardTask as BoardTaskRecord, BoardTaskDetail as BoardTaskWhole, CalendarSettings as ConnectedCalendars, Day as TheDay, EnvConfig, ReviewTranscript as Transcript, RoutineRuns as RunsOfRoutines, Schedule as ScheduleAnswer, SharedBoardView as BoardView, SharedRemark, SharedTask as SharedTaskRecord, SpeechSettings as ChosenSpeech, Storage as StorageOnDisk, StoredCopy, TaskStatus, TeamBoardHere as TeamBoardFound, TeamBoardState, TeamWorkspace as TeamWorkspaceRecord, WorkspaceRecord, WorkspaceList as ListOfWorkspaces, WorkspaceState as OpenWorkspace } from './types.gen';
+import type { BoardTask as TaskOfBoard, BoardTaskDetail as DetailOfBoard, EnvConfig, SharedBoardView as ViewOfBoard, SharedTask as TaskShown, TaskStatus, TeamBoardState, TeamWorkspace as WorkspaceShown } from './types.gen';
 
-// Full is a type whose lists, at any depth, are never null: the server writes an
-// empty one.
-type Listed<T> = Exclude<T, null> extends unknown[] ? Exclude<T, null> : T;
-export type Full<T> = T extends (infer E)[] ? Full<E>[] : T extends object ? { [K in keyof T]: Full<Listed<T[K]>> } : T;
-
-export type Workspace = Full<WorkspaceRecord>;
-export type WorkspaceList = Omit<ListOfWorkspaces, 'workspaces'> & { workspaces: Workspace[] | null };
-export type WorkspaceState = Omit<OpenWorkspace, 'workspace'> & { workspace: Workspace };
-export type ReviewTranscript = Full<Transcript>;
-export type Schedule = Full<ScheduleAnswer>;
-export type RoutineRuns = Full<RunsOfRoutines>;
-export type CalendarSettings = Full<ConnectedCalendars>;
-export type Day = Full<TheDay>;
-export type SpeechSettings = Full<ChosenSpeech>;
-export type { SharedRemark };
-export type TeamRules = Full<WrittenRules>;
-export type BoardRules = Full<RulesHere>;
-export type OrganizationsHere = Full<OrganizationsJoined>;
-export type OtherDevices = Full<DevicesFound>;
-export type OrganizationRules = Full<RulesOfOrganization>;
-export type OrganizationSpending = Full<SpentInOrganization>;
 /** The server passes on no status that it does not know. */
-export type { StoredCopy };
-export type Storage = Full<StorageOnDisk>;
-export type SharedTask = Full<SharedTaskRecord> & { status: TaskStatus };
-export type BoardTask = Full<BoardTaskRecord> & { status: TaskStatus };
-export type BoardTaskDetail = Full<BoardTaskWhole> & { status: TaskStatus };
+export type SharedTask = TaskShown & { status: TaskStatus };
+export type BoardTask = TaskOfBoard & { status: TaskStatus };
+export type BoardTaskDetail = DetailOfBoard & { status: TaskStatus };
 export type BoardText = BoardTaskDetail['wrote'];
-export type SharedBoardView = Omit<Full<BoardView>, 'tasks'> & { tasks: BoardTask[] };
+export type SharedBoardView = Omit<ViewOfBoard, 'tasks'> & { tasks: BoardTask[] };
+export type TeamWorkspace = Omit<WorkspaceShown, 'tasks'> & { tasks: SharedTask[] };
 export interface TeamBoardNews { state: TeamBoardState; view: SharedBoardView }
-export type TeamBoardHere = Full<TeamBoardFound>;
-export type TeamWorkspace = Omit<TeamWorkspaceRecord, 'tasks'> & { tasks: SharedTask[] };
 
 // A field that is left out stays as it is.
 export type EnvUpdatePayload = Partial<EnvConfig> & {

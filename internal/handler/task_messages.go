@@ -10,10 +10,10 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/comments"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -92,10 +92,10 @@ func (b *Board) say(w http.ResponseWriter, r *http.Request, s *store.Store, id u
 		return
 	}
 	if !posted.Starts {
-		httpjson.Write(w, http.StatusOK, statusAnswer{Status: "waits"})
+		reply.JSON(w, http.StatusOK, statusAnswer{Status: "waits"})
 		return
 	}
-	httpjson.Write(w, http.StatusOK, statusAnswer{Status: "resumed"})
+	reply.JSON(w, http.StatusOK, statusAnswer{Status: "resumed"})
 }
 
 // postRefusal tells the person why a task did not get a message.
@@ -145,7 +145,7 @@ func (b *Board) TakeMessageBack(w http.ResponseWriter, r *http.Request, id uuid.
 	case err != nil:
 		fail(w, r, failTaskNotSaved, err)
 	default:
-		httpjson.Write(w, http.StatusOK, statusAnswer{Status: "ok"})
+		reply.JSON(w, http.StatusOK, statusAnswer{Status: "ok"})
 	}
 }
 
@@ -162,5 +162,5 @@ func (b *Board) StopTurn(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 		return
 	}
 	b.runner.StopAgents(id)
-	httpjson.Write(w, http.StatusOK, statusAnswer{Status: "stopping"})
+	reply.JSON(w, http.StatusOK, statusAnswer{Status: "stopping"})
 }

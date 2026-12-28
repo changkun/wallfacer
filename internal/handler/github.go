@@ -9,10 +9,9 @@ import (
 	"net/url"
 	"strings"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/shipping"
 )
 
@@ -55,7 +54,7 @@ func (h *Handler) SetGitHub(c *github.Connection) {
 // console asks again while a code waits for the person.
 func (h *Handler) GitHubConnection(w http.ResponseWriter, r *http.Request) {
 	if h.github == nil {
-		httpjson.Write(w, http.StatusOK, github.Status{})
+		reply.JSON(w, http.StatusOK, github.Status{})
 		return
 	}
 	status, err := h.github.Status(r.Context())
@@ -63,7 +62,7 @@ func (h *Handler) GitHubConnection(w http.ResponseWriter, r *http.Request) {
 		failGitHub(w, r, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, status)
+	reply.JSON(w, http.StatusOK, status)
 }
 
 // GitHubConnect answers POST /api/github/connect with a code that the person
@@ -78,7 +77,7 @@ func (h *Handler) GitHubConnect(w http.ResponseWriter, r *http.Request) {
 		failGitHub(w, r, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, status)
+	reply.JSON(w, http.StatusOK, status)
 }
 
 // GitHubDisconnect answers DELETE /api/github. It deletes the tokens, and a code

@@ -17,12 +17,12 @@ import (
 	"strings"
 	"time"
 
-	"latere.ai/x/pkg/httpjson"
 	"latere.ai/x/pkg/relpath"
 	"latere.ai/x/pkg/sanitize"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -206,7 +206,7 @@ func (b *Board) ExplorerTree(w http.ResponseWriter, r *http.Request) {
 			strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)),
 		)
 	})
-	httpjson.Write(w, http.StatusOK, list)
+	reply.JSON(w, http.StatusOK, list)
 }
 
 // binaryFile takes the place of the content of a file that is no text.
@@ -257,7 +257,7 @@ func (b *Board) ExplorerReadFile(w http.ResponseWriter, r *http.Request) {
 			_, _ = w.Write(data) // it fails when the client has gone
 			return
 		}
-		httpjson.Write(w, http.StatusOK, binaryFile{Binary: true, Size: info.Size()})
+		reply.JSON(w, http.StatusOK, binaryFile{Binary: true, Size: info.Size()})
 		return
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -326,7 +326,7 @@ func (b *Board) ExplorerWriteFile(w http.ResponseWriter, r *http.Request) {
 	b.commitExplorerWrite(context.WithoutCancel(r.Context()), req.Workspace, path.real)
 
 	w.Header().Set("ETag", fileVersion(data))
-	httpjson.Write(w, http.StatusOK, fileSavedResponse{Status: "ok", Size: len(data)})
+	reply.JSON(w, http.StatusOK, fileSavedResponse{Status: "ok", Size: len(data)})
 }
 
 // taskPromptEntry is the prompt of a task, listed like a file.
@@ -366,5 +366,5 @@ func (b *Board) ExplorerTaskPrompts(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	slices.SortFunc(entries, func(a, b taskPromptEntry) int { return b.UpdatedAt.Compare(a.UpdatedAt) })
-	httpjson.Write(w, http.StatusOK, entries)
+	reply.JSON(w, http.StatusOK, entries)
 }

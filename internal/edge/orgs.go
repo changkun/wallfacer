@@ -22,10 +22,10 @@ import (
 	"time"
 
 	"latere.ai/x/pkg/authkit/oidc"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 // orgsTimeout is how long a request about the organizations waits for the
@@ -77,7 +77,7 @@ func (a *accountRoutes) AuthOrgs(w http.ResponseWriter, r *http.Request) {
 	if who, ok := auth.PrincipalFromContext(r.Context()); ok {
 		answer.CurrentID = who.OrgID
 	}
-	httpjson.Write(w, http.StatusOK, answer)
+	reply.JSON(w, http.StatusOK, answer)
 }
 
 // accountWithOrgs is BuildMe of the provider for a request that cannot be
@@ -119,7 +119,7 @@ func (a *accountRoutes) SwitchOrg(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	a.provider.ClearSession(w)
-	httpjson.Write(w, http.StatusOK, sessionChange{Redirect: "/login?org_id=" + target})
+	reply.JSON(w, http.StatusOK, sessionChange{Redirect: "/login?org_id=" + target})
 }
 
 // notMember returns why the person cannot act for the organization, with the

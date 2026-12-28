@@ -1,22 +1,19 @@
 // The notes of the open workspace, as the server has them.
 import { api, withAuthToken } from '../api/client';
-import type { Full } from '../api/types';
-import type { Note as NoteAnswer, NoteEntry, NoteList, NoteProposal, NoteTranscript, PlannedEvent } from '../api/types.gen';
+import type { Note, NoteEntry, NoteList, NoteProposal, NoteTranscript, PlannedEvent } from '../api/types.gen';
 import { endRecording } from '../recording/server';
 import { inWorkspace } from '../stores/openWorkspace';
 
-export type Note = Full<NoteAnswer>;
-export type Entry = Full<NoteEntry>;
-export type Proposal = Full<NoteProposal>;
-export type Line = Full<NoteTranscript>['lines'][number];
+export type { Note, NoteEntry as Entry, NoteProposal as Proposal };
+export type Line = NoteTranscript['lines'][number];
 
 export interface NewNote { project?: string; title?: string; text?: string; at?: string; transcript?: string }
 
 /** The address of the requests about a note of the workspace that is open now. */
 export const addressOf = (id: string) => inWorkspace(`/notes/${encodeURIComponent(id)}`);
 
-export async function listNotes(search: string, signal: AbortSignal): Promise<Entry[]> {
-  return (await api<Full<NoteList>>('GET', inWorkspace(`/notes${search && `?${new URLSearchParams({ q: search })}`}`), undefined, signal)).notes;
+export async function listNotes(search: string, signal: AbortSignal): Promise<NoteEntry[]> {
+  return (await api<NoteList>('GET', inWorkspace(`/notes${search && `?${new URLSearchParams({ q: search })}`}`), undefined, signal)).notes;
 }
 export const createNote = (note: NewNote) => api<Note>('POST', inWorkspace('/notes'), note);
 export const readNote = (id: string, signal?: AbortSignal) => api<Note>('GET', addressOf(id), undefined, signal);
@@ -26,7 +23,7 @@ export const deleteIfEmpty = (address: string) => api('DELETE', `${address}?if=e
 export const shareNote = (id: string) => api<Note>('POST', `${addressOf(id)}/share`);
 export const takeNoteBack = (id: string) => api('DELETE', `${addressOf(id)}/share`);
 export async function readTranscript(id: string, signal: AbortSignal): Promise<Line[]> {
-  return (await api<Full<NoteTranscript>>('GET', `${addressOf(id)}/transcript`, undefined, signal)).lines;
+  return (await api<NoteTranscript>('GET', `${addressOf(id)}/transcript`, undefined, signal)).lines;
 }
 export const addTranscript = (id: string, text: string) => api<Note>('POST', `${addressOf(id)}/transcript`, { text });
 export const writeBrief = (id: string) => api<Note>('POST', `${addressOf(id)}/brief`);

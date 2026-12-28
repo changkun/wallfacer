@@ -13,10 +13,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
@@ -126,7 +125,7 @@ func (b *Board) TaskPRStatus(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	}
 	branch, ok := b.branchOnGitHub(task)
 	if !ok {
-		httpjson.Write(w, http.StatusOK, taskPullRequest{})
+		reply.JSON(w, http.StatusOK, taskPullRequest{})
 		return
 	}
 	answer := taskPullRequest{Repository: branch.repo.String(), Branch: branch.name, BranchOnGitHub: true}
@@ -143,7 +142,7 @@ func (b *Board) TaskPRStatus(w http.ResponseWriter, r *http.Request, id uuid.UUI
 			return
 		}
 	}
-	httpjson.Write(w, http.StatusOK, answer)
+	reply.JSON(w, http.StatusOK, answer)
 }
 
 // CreateTaskPR creates (or returns the existing) PR for the task's branch.
@@ -186,5 +185,5 @@ func (b *Board) CreateTaskPR(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		// The pull request is open. The shipping page finds it by its branch.
 		logger.Handler.WarnContext(r.Context(), "the pull request of a task is not stored", "task", id, "error", err)
 	}
-	httpjson.Write(w, http.StatusOK, newTaskPull(pull))
+	reply.JSON(w, http.StatusOK, newTaskPull(pull))
 }

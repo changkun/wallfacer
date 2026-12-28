@@ -8,10 +8,9 @@ import (
 	"errors"
 	"net/http"
 
-	"latere.ai/x/pkg/httpjson"
-
 	joining "latere.ai/x/wallfacer/internal/joining/client"
 	"latere.ai/x/wallfacer/internal/notes"
+	"latere.ai/x/wallfacer/internal/reply"
 	teamboards "latere.ai/x/wallfacer/internal/teamboard/client"
 )
 
@@ -30,7 +29,7 @@ func (b *Board) ShareNote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b.toldOfNotes()
-	httpjson.Write(w, http.StatusOK, n)
+	reply.JSON(w, http.StatusOK, n)
 }
 
 // TakeNoteBack ends that a note is shared. It is gone here, too, when somebody else has

@@ -12,8 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/failure"
@@ -21,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/pkg/sse"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 var (
@@ -111,7 +110,7 @@ func (a agenda) GetSchedule(w http.ResponseWriter, r *http.Request) {
 		failScheduleNotRead.Answer(w, r, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, scheduleAnswer{Calendars: calendars, Events: events, Problems: problems})
+	reply.JSON(w, http.StatusOK, scheduleAnswer{Calendars: calendars, Events: events, Problems: problems})
 }
 
 // SearchSchedule handles GET /api/schedule/search: the events that have every word of q,
@@ -122,7 +121,7 @@ func (a agenda) SearchSchedule(w http.ResponseWriter, r *http.Request) {
 		failScheduleNotRead.Answer(w, r, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, events)
+	reply.JSON(w, http.StatusOK, events)
 }
 
 // timeOf reads a time of the query, which is nil when it has none. It answers the

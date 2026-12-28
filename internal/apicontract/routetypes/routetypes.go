@@ -48,7 +48,7 @@ type Body struct {
 
 // The functions that end the search, by their full names without the module.
 var (
-	answers  = []string{"internal/reply.JSON", "latere.ai/x/pkg/httpjson.Write"}
+	answers  = []string{"internal/reply.JSON"}
 	bodies   = []string{"internal/failure.Decode", "internal/handler.decodeBody"}
 	optional = []string{"internal/failure.DecodeOptional", "internal/handler.decodeOptionalBody"}
 	// Every failure has the same form, whatever the route.

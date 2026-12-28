@@ -1,7 +1,8 @@
 import { beforeEach, expect, test } from 'vitest';
 import { alerts, control, FakeStream, fill, key, press, Refusal, serve, settle, show, stores } from '../../../tests/page';
+import { aSpec } from '../../../tests/specs';
 import { aTask, historyOf } from '../../../tests/task';
-import type { Graph, GraphNode, Task } from '../../api/types';
+import type { Graph, GraphNode, SpecHeader, SpecNode, SpecStatus, Task } from '../../api/types';
 import { useChatWindowStore } from '../../chat/chatWindow';
 import { useSpecStore } from '../../stores/specs';
 import { useTaskStore } from '../../stores/tasks';
@@ -14,8 +15,8 @@ const spec = (name: string, status: string, over: Partial<GraphNode> = {}): Grap
 const node = (task: Task, over: Partial<GraphNode> = {}): GraphNode =>
   ({ id: `task:${task.id}`, kind: 'task', ref: task.id, label: task.title ?? '', status: task.status, depth: 0, ...over });
 const treeOf = (...nodes: unknown[]) => ({ nodes, groups: [{ workspace: '/repo', label: 'repo', nodes, progress: {} }] });
-const treeNode = (name: string, over = {}) =>
-  ({ path: `specs/${name}.md`, workspace: '/repo', spec: { title: name, status: 'validated' }, children: [], is_leaf: true, depth: 0, dispatchable: true, blocked_by: [], ...over });
+const treeNode = (name: string, header: Partial<SpecHeader> = {}, node: Partial<SpecNode> = {}) =>
+  aSpec(`specs/${name}.md`, { title: name, status: 'validated', ...header }, { workspace: '/repo', dispatchable: true, ...node });
 
 const backlog = aTask({ id: 't1', title: 'Add the page' });
 const finished = aTask({ id: 't2', title: 'Old work', status: 'done' });
@@ -81,15 +82,15 @@ test('a graph that could not be loaded is not called empty', async () => {
   expect(document.body.textContent).not.toContain('No specs');
 });
 
-test('lists that the server leaves out are empty ones', async () => {
-  await open({ 'GET /graph': { nodes: null, edges: null, critical_path: null, blocked: null } });
+test('a graph without specs and tasks says so', async () => {
+  await open({ 'GET /graph': { nodes: [], edges: [], critical_path: [], blocked: [] } });
   expect(document.body.textContent).toContain('No specs and no tasks yet.');
 });
 
 test('a spec is validated under its own path, in its own folder, and the graph follows', async () => {
-  let status = 'drafted';
+  let status: SpecStatus = 'drafted';
   const { server } = await open({
-    'GET /specs/tree': () => treeOf(treeNode('Login'), treeNode('Logout', { spec: { title: 'Logout', status } })),
+    'GET /specs/tree': () => treeOf(treeNode('Login'), treeNode('Logout', { status })),
     'POST /specs/transition': () => { status = 'validated'; return {}; },
   });
   const before = server.sent('GET /graph').length;
@@ -113,7 +114,7 @@ test('dispatching asks, makes a task and leads to it', async () => {
 
 test('of two specs at the same path, the one that was selected is changed and opened', async () => {
   const at = (folder: string) => spec('Login', 'drafted', { id: `spec:${folder}/specs/Login.md`, label: `Login of ${folder}`, workspace: folder, available_actions: ['validate'] });
-  const group = (workspace: string) => ({ workspace, label: workspace.slice(1), nodes: [treeNode('Login', { workspace })], progress: {} });
+  const group = (workspace: string) => ({ workspace, label: workspace.slice(1), nodes: [treeNode('Login', {}, { workspace })], progress: {} });
   const { server, router } = await open({
     'GET /graph': { nodes: [at('/api'), at('/web')], edges: [], critical_path: [], blocked: [] },
     'GET /specs/tree': { nodes: [], groups: [group('/api'), group('/web')] },
@@ -127,7 +128,7 @@ test('of two specs at the same path, the one that was selected is changed and op
 });
 
 test('before a dispatch, the specs that should come first are named', async () => {
-  const { server } = await open({ 'GET /specs/tree': treeOf(treeNode('Login', { blocked_by: ['specs/Logout.md'] }), treeNode('Logout')) });
+  const { server } = await open({ 'GET /specs/tree': treeOf(treeNode('Login', {}, { blocked_by: ['specs/Logout.md'] }), treeNode('Logout')) });
   await select('Login');
   await press('Dispatch', details());
   expect(useDialogStore().active!.message).toContain('“Logout” has to come first');
@@ -137,7 +138,7 @@ test('before a dispatch, the specs that should come first are named', async () =
 test('undispatching says that a task which still runs is cancelled', async () => {
   const { server } = await open({
     'GET /graph': { ...GRAPH, nodes: [spec('Login', 'validated', { available_actions: ['undispatch'] })], edges: [], critical_path: [], blocked: [] },
-    'GET /specs/tree': treeOf(treeNode('Login', { spec: { title: 'Login', status: 'validated', dispatched_task_id: 't1' } })), 'GET /tasks/t1': backlog,
+    'GET /specs/tree': treeOf(treeNode('Login', { dispatched_task_id: 't1' })), 'GET /tasks/t1': backlog,
   });
   await select('Login');
   await press('Undispatch', details());
@@ -150,7 +151,7 @@ test('undispatching says that a task which still runs is cancelled', async () =>
 test('a spec that changes elsewhere changes in the graph', async () => {
   const { server } = await open();
   const before = server.sent('GET /graph').length;
-  FakeStream.of('/specs/stream').send('snapshot', treeOf(treeNode('Login'), treeNode('Logout', { spec: { title: 'Logout', status: 'complete' } })));
+  FakeStream.of('/specs/stream').send('snapshot', treeOf(treeNode('Login'), treeNode('Logout', { status: 'complete' })));
   await settle();
   expect(server.sent('GET /graph')).toHaveLength(before + 1);
 });

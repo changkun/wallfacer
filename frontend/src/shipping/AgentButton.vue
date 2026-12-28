@@ -2,7 +2,6 @@
 // Sends an agent what the host says about work: the checks that failed with the end
 // of their logs, and what reviews ask for. The server writes the text.
 import { api } from '../api/client';
-import type { Full } from '../api/types';
 import type { ToldTask } from '../api/types.gen';
 import { inWorkspace } from '../stores/openWorkspace';
 import { useAction } from '../ui/action';
@@ -15,7 +14,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ told: [] }>();
 
-const telling = useAction(() => api<Full<ToldTask>>('POST', inWorkspace(`/shipping/${props.to}`), props.of), {
+const telling = useAction(() => api<ToldTask>('POST', inWorkspace(`/shipping/${props.to}`), props.of), {
   failed: 'The agent was not told.',
   done: ({ task, works }) => (works ? `The agent of “${task.title}” works on it` : `“${task.title}” has it, and works on it later`),
 });

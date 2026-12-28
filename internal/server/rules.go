@@ -8,9 +8,8 @@ import (
 	"net/http"
 	"time"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/server/directory"
 )
@@ -60,7 +59,7 @@ func (s *Server) showRules(w http.ResponseWriter, r *http.Request, who directory
 			Current: e.Version != "" && e.Holds == given.Number, Seen: e.Seen,
 		})
 	}
-	httpjson.Write(w, http.StatusOK, answer)
+	reply.JSON(w, http.StatusOK, answer)
 }
 
 // RulesChange is what an owner has made of the rules with a number.
@@ -126,7 +125,7 @@ func (s *Server) giveRules(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, err, failTokenInvalid)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, given)
+	reply.JSON(w, http.StatusOK, given)
 }
 
 // OrganizationSpending is what the members of an organization have spent on work in its
@@ -158,5 +157,5 @@ func (s *Server) showSpending(w http.ResponseWriter, r *http.Request, who direct
 	for _, m := range spenders {
 		answer.Members = append(answer.Members, MemberSpending{ID: m.Person.ID, Name: m.Person.Name, Months: m.Months})
 	}
-	httpjson.Write(w, http.StatusOK, answer)
+	reply.JSON(w, http.StatusOK, answer)
 }

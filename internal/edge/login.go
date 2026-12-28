@@ -8,10 +8,10 @@ import (
 
 	"latere.ai/x/pkg/authkit/cli"
 	"latere.ai/x/pkg/authkit/oidc"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 var (
@@ -147,7 +147,7 @@ type sessionChange struct {
 // this request (see refuseForeignOrigin).
 func (a *accountRoutes) Logout(w http.ResponseWriter, r *http.Request) {
 	if a.provider == nil {
-		httpjson.Write(w, http.StatusOK, sessionChange{Redirect: "/"})
+		reply.JSON(w, http.StatusOK, sessionChange{Redirect: "/"})
 		return
 	}
 	a.forgetLogin()
@@ -155,7 +155,7 @@ func (a *accountRoutes) Logout(w http.ResponseWriter, r *http.Request) {
 	a.provider.HandleLogout(headersOnly{w}, r)
 	next := sessionChange{Redirect: w.Header().Get("Location")}
 	w.Header().Del("Location")
-	httpjson.Write(w, http.StatusOK, next)
+	reply.JSON(w, http.StatusOK, next)
 }
 
 // headersOnly takes the headers of an answer and leaves the rest to its owner.
@@ -192,7 +192,7 @@ type signedInAccount struct {
 	Initials    string `json:"initials"`
 	OrgID       string `json:"org_id"` // empty for the personal account
 	OrgName     string `json:"org_name"`
-	// Orgs is null when the sign-in service did not say it.
+	// Orgs is empty as well when the sign-in service did not say it.
 	Orgs []accountOrganization `json:"orgs"`
 	// Roles are for display only. What a person may do is decided from their token.
 	Roles   []string `json:"roles"`
@@ -210,10 +210,7 @@ type accountOrganization struct {
 }
 
 func newSignedInAccount(me *oidc.Me, authURL string) signedInAccount {
-	var orgs []accountOrganization
-	if me.Orgs != nil {
-		orgs = make([]accountOrganization, len(me.Orgs))
-	}
+	orgs := make([]accountOrganization, len(me.Orgs))
 	for i, o := range me.Orgs {
 		orgs[i] = accountOrganization(o)
 	}
@@ -238,5 +235,5 @@ func (a *accountRoutes) AuthMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	httpjson.Write(w, http.StatusOK, newSignedInAccount(me, a.provider.AuthURL()))
+	reply.JSON(w, http.StatusOK, newSignedInAccount(me, a.provider.AuthURL()))
 }

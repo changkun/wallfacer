@@ -14,11 +14,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/schedule"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -163,7 +162,7 @@ func (b *Board) ListRoutines(w http.ResponseWriter, r *http.Request) {
 	slices.SortFunc(out, func(a, b RoutineResponse) int {
 		return a.CreatedAt.Compare(b.CreatedAt)
 	})
-	httpjson.Write(w, http.StatusOK, routineList{Routines: out})
+	reply.JSON(w, http.StatusOK, routineList{Routines: out})
 }
 
 // routineRun is a run of a routine that is to come.
@@ -212,7 +211,7 @@ func (b *Board) ListRoutineRuns(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	slices.SortStableFunc(runs, func(a, b routineRun) int { return a.At.Compare(b.At) })
-	httpjson.Write(w, http.StatusOK, routineRuns{Runs: runs})
+	reply.JSON(w, http.StatusOK, routineRuns{Runs: runs})
 }
 
 // CreateRoutine handles POST …/routines. It wraps the generic store
@@ -297,7 +296,7 @@ func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 		"enabled":          task.RoutineEnabled,
 		"spawn_flow":       task.RoutineSpawnFlow,
 	})
-	httpjson.Write(w, http.StatusCreated, b.routineResponse(task))
+	reply.JSON(w, http.StatusCreated, b.routineResponse(task))
 }
 
 // requireRoutine returns the routine that the request is about, and answers the
@@ -368,7 +367,7 @@ func (b *Board) UpdateRoutine(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failRoutineNotFound, nil)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, b.routineResponse(updated))
+	reply.JSON(w, http.StatusOK, b.routineResponse(updated))
 }
 
 // UpdateRoutineSchedule handles PATCH …/routines/{id}/schedule. Fields
@@ -422,7 +421,7 @@ func (b *Board) UpdateRoutineSchedule(w http.ResponseWriter, r *http.Request) {
 		"daily":            updated.RoutineDaily,
 		"enabled":          updated.RoutineEnabled,
 	})
-	httpjson.Write(w, http.StatusOK, b.routineResponse(updated))
+	reply.JSON(w, http.StatusOK, b.routineResponse(updated))
 }
 
 // TriggerRoutine handles POST …/routines/{id}/trigger: the routine runs now, also
@@ -439,5 +438,5 @@ func (b *Board) TriggerRoutine(w http.ResponseWriter, r *http.Request) {
 	//nolint:contextcheck // the instance outlives the request, and its events carry no caller
 	b.goBackground("routine", func() { b.fireRoutine(context.Background(), id) })
 	logger.Handler.Info("routine: trigger requested", "routine", id)
-	httpjson.Write(w, http.StatusAccepted, routineTriggered{Queued: true})
+	reply.JSON(w, http.StatusAccepted, routineTriggered{Queued: true})
 }

@@ -20,14 +20,14 @@ type Find = (id: string) => Task | null | undefined;
 /** The answer of the server, with a name for every node and routines told apart from tasks. */
 export function graphOf(answer: Answer, find: Find): Graph {
   return {
-    nodes: (answer.nodes ?? []).map((node) => ({
+    nodes: answer.nodes.map((node) => ({
       ...node,
       label: node.label || (node.kind === 'task' ? 'Untitled task' : node.ref),
       status: node.kind === 'task' && find(node.ref)?.kind === 'routine' ? 'routine' : node.status,
     })),
-    edges: answer.edges ?? [],
-    critical: answer.critical_path ?? [],
-    blocked: new Set(answer.blocked ?? []),
+    edges: answer.edges,
+    critical: answer.critical_path,
+    blocked: new Set(answer.blocked),
   };
 }
 

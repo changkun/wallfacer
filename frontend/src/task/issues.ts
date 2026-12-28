@@ -1,6 +1,6 @@
 // The issues that a task can begin with, on GitHub and in Linear.
 import { ApiError } from '../api/client';
-import type { Full, WorkspaceState } from '../api/types';
+import type { WorkspaceState } from '../api/types';
 import type { IssueNote, TaskAbout, UnreadIssues } from '../api/types.gen';
 
 const UNCONNECTED = new Set(['github_no_app', 'github_not_connected', 'github_connection_ended']);
@@ -83,6 +83,6 @@ export function choices(issues: IssueNote[], words: string, places: Places): Cho
 }
 
 /** What is missing in a list, and why. */
-export function missing({ tracker, sources, message }: Full<UnreadIssues>): string {
+export function missing({ tracker, sources, message }: UnreadIssues): string {
   return `Those ${sources.length ? `of ${sources.join(', ')}` : tracker === 'linear' ? 'in Linear' : 'on GitHub'} are missing. ${message}`;
 }

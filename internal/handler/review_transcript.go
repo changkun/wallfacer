@@ -17,13 +17,12 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/pkg/httpjson"
-
 	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 // maxReviewRoundBytes caps a single round body in the transcript response so one
@@ -121,7 +120,7 @@ func (b *Board) ReviewTranscript(w http.ResponseWriter, r *http.Request, id uuid
 	}
 	sessionDir, sessionID, found := newestReviewSession(reviewStateDir(primaryWorktree(task.WorktreePaths)))
 	if !found {
-		httpjson.Write(w, http.StatusOK, resp)
+		reply.JSON(w, http.StatusOK, resp)
 		return
 	}
 
@@ -152,7 +151,7 @@ func (b *Board) ReviewTranscript(w http.ResponseWriter, r *http.Request, id uuid
 	resp.Forks = transcript
 	resp.Outcome = readReviewOutcome(sessionDir)
 	resp.Truncated = err != nil
-	httpjson.Write(w, http.StatusOK, resp)
+	reply.JSON(w, http.StatusOK, resp)
 }
 
 // readReviewOutcome reads the terminal stats from <sessionDir>/end.json. Returns

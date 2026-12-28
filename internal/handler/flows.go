@@ -8,12 +8,12 @@ import (
 	"net/http"
 	"sync"
 
-	"latere.ai/x/pkg/httpjson"
 	"latere.ai/x/pkg/sanitize"
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/pkg/yamldir"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 // flowRegistry returns the merged built-in + user-authored flow
@@ -142,7 +142,7 @@ func (h *Handler) ListFlows(w http.ResponseWriter, _ *http.Request) {
 	for _, f := range flows {
 		out = append(out, describeFlow(f, known))
 	}
-	httpjson.Write(w, http.StatusOK, out)
+	reply.JSON(w, http.StatusOK, out)
 }
 
 // GetFlow returns one flow.
@@ -152,7 +152,7 @@ func (h *Handler) GetFlow(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failFlowNotFound, nil)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, describeFlow(f, h.agentsRegistry()))
+	reply.JSON(w, http.StatusOK, describeFlow(f, h.agentsRegistry()))
 }
 
 // flowWriteRequest is the body shape for POST/PUT /api/flows. Uses
@@ -278,7 +278,7 @@ func (h *Handler) saveFlow(w http.ResponseWriter, r *http.Request, req flowWrite
 		fail(w, r, failFlowsNotReloaded, err)
 		return
 	}
-	httpjson.Write(w, status, describeFlow(f, known))
+	reply.JSON(w, status, describeFlow(f, known))
 }
 
 // DeleteFlow deletes a flow of the user, or its broken file. It is no error when

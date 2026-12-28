@@ -193,7 +193,7 @@ func endOf(ctx context.Context, turns []int, size int, read readTurn) (rest []in
 
 // writeTurnLine writes the line before the events of a turn, with 0 for the present one.
 func writeTurnLine(w io.Writer, turn int) error {
-	line, err := json.Marshal(harness.Event{Kind: harness.KindTurn, Turn: turn}, jsonopt.Write)
+	line, err := json.Marshal(harness.Event{Kind: harness.KindTurn, Turn: turn}, jsonopt.Answer)
 	if err != nil {
 		return err
 	}

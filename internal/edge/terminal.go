@@ -446,7 +446,7 @@ type terminalEvent struct {
 // send tells the client what happened. A client that is gone needs no message,
 // and the loop that reads from it notices.
 func (r *sessionRegistry) send(conn *websocket.Conn, event terminalEvent) {
-	payload, err := json.Marshal(event, jsonopt.Write)
+	payload, err := json.Marshal(event, jsonopt.Answer)
 	if err != nil {
 		logger.Handler.Error("terminal: encode message", "type", event.Type, "error", err)
 		return

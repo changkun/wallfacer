@@ -15,7 +15,7 @@ const props = defineProps<{ slug: string; name: string; copy?: boolean; taken: R
 const emit = defineEmits<{ saved: [slug: string]; copy: []; deleted: [] }>();
 
 const agent = useResource((signal) => api<Agent>('GET', `/api/agents/${props.slug}`, undefined, signal));
-const usedBy = computed(() => props.flows.filter((f) => f.steps?.some((s) => s.agent_slug === props.slug)));
+const usedBy = computed(() => props.flows.filter((f) => f.steps.some((s) => s.agent_slug === props.slug)));
 </script>
 
 <template>

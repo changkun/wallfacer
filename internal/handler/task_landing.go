@@ -10,10 +10,10 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -59,7 +59,7 @@ func (b *Board) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	case err != nil:
 		fail(w, r, failTaskNotSaved, err)
 	default:
-		httpjson.Write(w, http.StatusOK, statusAnswer{Status: "ok"})
+		reply.JSON(w, http.StatusOK, statusAnswer{Status: "ok"})
 	}
 }
 
@@ -123,7 +123,7 @@ func (b *Board) TakeOutTask(w http.ResponseWriter, r *http.Request, id uuid.UUID
 	case err != nil:
 		fail(w, r, failTaskNotSaved, err)
 	default:
-		httpjson.Write(w, http.StatusOK, statusAnswer{Status: "ok"})
+		reply.JSON(w, http.StatusOK, statusAnswer{Status: "ok"})
 	}
 }
 
@@ -158,7 +158,7 @@ func (b *Board) GetLineQuestions(w http.ResponseWriter, r *http.Request) {
 			})
 		}
 	}
-	httpjson.Write(w, http.StatusOK, answer)
+	reply.JSON(w, http.StatusOK, answer)
 }
 
 // SettleLineQuestion has work land in a repository again: the commits that only
@@ -188,5 +188,5 @@ func (b *Board) SettleLineQuestion(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failGitRebase, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, statusAnswer{Status: "ok"})
+	reply.JSON(w, http.StatusOK, statusAnswer{Status: "ok"})
 }

@@ -13,7 +13,7 @@ import { useFileTreeStore } from './fileTree';
 Object.assign((window as unknown as { happyDOM: { settings: object } }).happyDOM.settings, { disableIframePageLoading: true });
 
 let pinia: ReturnType<typeof stores>;
-let pages: ArtifactInfo[] | Refusal | null;
+let pages: ArtifactInfo[] | Refusal;
 const NAMES = ['app/src/cart.ts', 'app/src/cart.test.ts', 'app/README.md', 'lib/cart/index.ts', 'app/artifacts/deck.html'];
 const page = (path: string, modified = '2026-01-02T10:00:00Z'): ArtifactInfo => ({ name: path.split('/').at(-1)!, path, url: `/artifact/TICKET/${path}`, size: 2048, modified });
 /** What is on disk: a folder holds what its names say, a file its own path. */
@@ -264,7 +264,7 @@ describe('the pages of the workspace', () => {
   });
 
   it('say where they are when there is none, and show the first one that comes', async () => {
-    pages = null;
+    pages = [];
     await open();
     expect(says()).toContain('app/artifacts');
     pages = [page('first.html')];

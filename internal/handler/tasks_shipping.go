@@ -10,8 +10,8 @@ import (
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/gitutil"
-	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -54,5 +54,5 @@ func (b *Board) TaskShipping(w http.ResponseWriter, r *http.Request, id uuid.UUI
 			}
 		}
 	}
-	httpjson.Write(w, http.StatusOK, answer)
+	reply.JSON(w, http.StatusOK, answer)
 }

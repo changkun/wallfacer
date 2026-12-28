@@ -177,8 +177,8 @@ import type {
   UsageResponse,
   WaitingComputer,
   WorkflowRuns,
+  Workspace,
   WorkspaceList,
-  WorkspaceRecord,
   WorkspaceState,
 } from './types.gen';
 
@@ -238,7 +238,7 @@ export interface Routes {
       /** empty for the person alone */
       organization?: string | null;
     };
-    answer: WorkspaceRecord;
+    answer: Workspace;
   };
   /** Rename a workspace and/or replace its folder set without re-keying its history. */
   'PUT /api/workspaces/{id}': {
@@ -268,7 +268,7 @@ export interface Routes {
       organization?: string | null;
       shown?: boolean | null;
     };
-    answer: WorkspaceRecord;
+    answer: Workspace;
   };
   /** Delete a workspace with its tasks and chats. The requests about it that are still open end. */
   'DELETE /api/workspaces/{id}': {
@@ -304,7 +304,7 @@ export interface Routes {
     body?: {
       folders?: string[];
     };
-    answer: WorkspaceRecord;
+    answer: Workspace;
   };
   /** Share the workspace as a board of the team, under a name. All tasks that are not over are on it. */
   'POST /team': {
@@ -312,15 +312,15 @@ export interface Routes {
       /** empty for that of the workspace */
       name: string;
     };
-    answer: WorkspaceRecord;
+    answer: Workspace;
   };
   /** End that the team shares the board. The tasks of this computer stay in the workspace. */
   'DELETE /team': {
-    answer: WorkspaceRecord;
+    answer: Workspace;
   };
   /** Have the workspace show the tasks of the person alone again. Those that they have on the board go back to the team. */
   'POST /team/leave': {
-    answer: WorkspaceRecord;
+    answer: Workspace;
   };
   /** List routine task cards with their schedules and next-run times. */
   'GET /routines': {

@@ -1,6 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { PullReading, PullToReview } from '../../api/types.gen';
-import type { Full } from '../../api/types';
 import { useToastStore } from '../../ui/toast';
 import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../../tests/page';
 import ReviewPage from './ReviewPage.vue';
@@ -9,10 +8,10 @@ const DIFF = [
   'diff --git a/a.go b/a.go', '--- a/a.go', '+++ b/a.go', '@@ -7,3 +7,3 @@', ' func run() {', '-\tonce()', '+\tretry()', ' }',
   'diff --git a/b.go b/b.go', '--- a/b.go', '+++ b/b.go', '@@ -1 +1,2 @@', ' package b', '+var n = 3', '',
 ].join('\n');
-const aPull = (over: Partial<Full<PullToReview>> = {}): Full<PullToReview> => ({
+const aPull = (over: Partial<PullToReview> = {}): PullToReview => ({
   number: 8, title: 'Retry in the queue', url: 'https://github.example/pull/8', author: 'bob', text: 'It retries.', head: 'h1', mine: false, diff: DIFF, ...over,
 });
-const aReading = (over: Partial<Full<PullReading>> = {}): Full<PullReading> => ({
+const aReading = (over: Partial<PullReading> = {}): PullReading => ({
   head: 'h1', state: 'done', since: '2026-12-27T10:00:00Z', summary: 'A job runs again after it failed.', refuted: 1,
   findings: [
     { path: 'a.go', line: 8, title: 'It never ends', text: 'Nothing counts the tries.' },

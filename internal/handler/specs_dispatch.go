@@ -10,9 +10,9 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -123,7 +123,7 @@ func (b *Board) dispatchSpecs(w http.ResponseWriter, r *http.Request, folders []
 			refused = append(refused, newSpecError(task.SpecSourcePath, &refusal{failure: failSpecTaskNotStarted, cause: err}))
 		}
 	}
-	httpjson.Write(w, http.StatusCreated, dispatchResponse{Dispatched: dispatched, Errors: refused})
+	reply.JSON(w, http.StatusCreated, dispatchResponse{Dispatched: dispatched, Errors: refused})
 }
 
 // dispatchedTasks describes the tasks that a plan makes.
@@ -184,7 +184,7 @@ func (b *Board) undispatchSpecs(w http.ResponseWriter, r *http.Request, folders 
 		failWith(w, r, failSpecsNotUndispatched, nil, map[string]any{"errors": resp.Errors})
 		return
 	}
-	httpjson.Write(w, http.StatusOK, resp)
+	reply.JSON(w, http.StatusOK, resp)
 }
 
 // undispatchSpec cancels the task of one spec and takes it out of the spec,

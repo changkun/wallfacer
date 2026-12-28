@@ -27,7 +27,7 @@ it('goes to another organization from the menu', async () => {
 });
 
 it('makes a new organization for somebody who is in none', async () => {
-  let me: Profile = { ...ADA, organizations: null, open: '' };
+  let me: Profile = { ...ADA, organizations: [], open: '' };
   const { at, sent } = await open('/', {
     'GET /api/me': () => me,
     'POST /api/o': () => {

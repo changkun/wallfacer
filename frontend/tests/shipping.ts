@@ -1,5 +1,4 @@
 // What the shipping page shows, for the tests about it.
-import type { Full } from '../src/api/types';
 import type { ShippingPull } from '../src/api/types.gen';
 import type { Coming, Page, Repository } from '../src/shipping/facts';
 import ShippingPage from '../src/shipping/ShippingPage.vue';
@@ -10,7 +9,7 @@ import { serve, show, stores } from './page';
 export const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000).toISOString();
 export const commit = (n: number) => String(n).repeat(40);
 
-type Pull = Full<ShippingPull>;
+type Pull = ShippingPull;
 export const aPull = (over: Partial<Pull> = {}): Pull => ({
   number: 8, title: 'Quote in a reply', url: 'https://github.example/octo/tally/pull/8', author: 'anna', draft: false, head: commit(9),
   checks: { state: 'passed', passed: 5, failed: 0, running: 0, no_result: 0 }, asked_by: [], waits_for_me: false, conflict: false, behind: false, ready: false, auto: false, queue: null,

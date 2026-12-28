@@ -10,9 +10,9 @@ import (
 	"slices"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitcommit"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -128,7 +128,7 @@ func (b *Board) SpecTransition(w http.ResponseWriter, r *http.Request) {
 			specRefusal(err).answer(w, r)
 			return
 		}
-		httpjson.Write(w, http.StatusOK, specTransitionResponse{Path: req.Path, Status: status})
+		reply.JSON(w, http.StatusOK, specTransitionResponse{Path: req.Path, Status: status})
 	}
 }
 

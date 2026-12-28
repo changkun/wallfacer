@@ -23,6 +23,7 @@ import (
 	joining "latere.ai/x/wallfacer/internal/joining/client"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/teamboard"
 	teamboards "latere.ai/x/wallfacer/internal/teamboard/client"
@@ -154,7 +155,7 @@ func (b *Board) ShareWorkspace(w http.ResponseWriter, r *http.Request) {
 	b.readTeamBoard()
 	b.syncTeam(ctx, b.desk.Load(), true)
 	b.boards.changed.Publish(struct{}{})
-	httpjson.Write(w, http.StatusOK, b.workspaceDTO(r, ws))
+	reply.JSON(w, http.StatusOK, b.workspaceDTO(r, ws))
 }
 
 // ChangeTeamBoard gives the board another name or another owner.
@@ -196,7 +197,7 @@ func (b *Board) leaveTeamBoard(w http.ResponseWriter, r *http.Request, d *desk.D
 	}
 	b.readTeamBoard()
 	b.boards.changed.Publish(struct{}{})
-	httpjson.Write(w, http.StatusOK, b.workspaceDTO(r, ws))
+	reply.JSON(w, http.StatusOK, b.workspaceDTO(r, ws))
 }
 
 // passToTeam makes the request of the page at the server, whose answer is that of this one,
@@ -413,7 +414,7 @@ func (h *Handler) ListTeamBoards(w http.ResponseWriter, r *http.Request) {
 		}
 		out.Boards = append(out.Boards, here)
 	}
-	httpjson.Write(w, http.StatusOK, out)
+	reply.JSON(w, http.StatusOK, out)
 }
 
 // ofTeam is a board of an organization.
@@ -470,7 +471,7 @@ func (h *Handler) OpenTeamBoard(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("board")
 	if ws := showing(list, id); ws != nil {
-		httpjson.Write(w, http.StatusOK, h.workspaceDTO(r, *ws))
+		reply.JSON(w, http.StatusOK, h.workspaceDTO(r, *ws))
 		return
 	}
 	boards, err := h.sharedBoards(r.Context())
@@ -507,7 +508,7 @@ func (h *Handler) OpenTeamBoard(w http.ResponseWriter, r *http.Request) {
 		failWorkspace(w, r, err, nil, failWorkspaceNotSaved)
 		return
 	}
-	httpjson.Write(w, http.StatusCreated, h.workspaceDTO(r, ws))
+	reply.JSON(w, http.StatusCreated, h.workspaceDTO(r, ws))
 }
 
 // showing returns the workspace that shows a board, or nil.

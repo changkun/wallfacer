@@ -40,7 +40,7 @@ export function useDispatch() {
   function question(chosen: Spec[]) {
     const leaves = leavesOf(chosen);
     const included = new Set([...chosen, ...leaves]);
-    const open = [...new Set(chosen.flatMap((s) => (s.blocked_by ?? []).flatMap((path) => {
+    const open = [...new Set(chosen.flatMap((s) => s.blocked_by.flatMap((path) => {
       const on = specs.find(path, s.workspace);
       return on && !included.has(on) ? [nameOf(on)] : [];
     })))];
@@ -65,8 +65,8 @@ export function useDispatch() {
       const paths = chosen.filter((s) => s.workspace === folder).map((s) => s.path);
       try {
         const answer = await api<SpecDispatchResult>('POST', inWorkspace('/specs/transition'), { action: 'dispatch', workspace: folder, paths, run: false });
-        tasks.push(...(answer.dispatched ?? []).map((d) => d.task_id));
-        refused.push(...(answer.errors ?? []).map((e) => ({ ...e, folder })));
+        tasks.push(...answer.dispatched.map((d) => d.task_id));
+        refused.push(...answer.errors.map((e) => ({ ...e, folder })));
       } catch (e) {
         const each = e instanceof ApiError ? e.details.errors as SpecRefusal[] | undefined : undefined;
         if (!each?.length && !tasks.length) throw e;

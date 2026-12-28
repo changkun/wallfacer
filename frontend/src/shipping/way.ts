@@ -1,11 +1,10 @@
 // How far the work of a task has come, one line for each stage.
-import type { Full } from '../api/types';
 import type { CheckCounts, ShippingStage, ShippingStageName, ShippingStageState, ShippingWay } from '../api/types.gen';
 import { nth, plural } from '../lib/format';
 import { askedText, factOf, queueLeft, type Dot, type Fact } from './facts';
 
-export type Way = Full<ShippingWay>;
-type Stage = Full<ShippingStage>;
+export type Way = ShippingWay;
+type Stage = ShippingStage;
 
 export interface StageLine extends Fact {
   key: string;

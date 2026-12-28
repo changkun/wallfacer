@@ -3,7 +3,6 @@
 import { defineStore } from 'pinia';
 import { computed, markRaw } from 'vue';
 import { api } from '../api/client';
-import type { Full } from '../api/types';
 import type { Production, ProductionError, ProductionSource } from '../api/types.gen';
 import { ago, plural, shortAddress } from '../lib/format';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -12,9 +11,9 @@ import type { Fact } from '../shipping/facts';
 import { useResource } from '../ui/resource';
 import { useWaitingErrors } from './waiting';
 
-export type State = Full<Production>;
-export type ErrorNote = Full<ProductionError>;
-export type Source = Full<ProductionSource>;
+export type State = Production;
+export type ErrorNote = ProductionError;
+export type Source = ProductionSource;
 
 export const useProductionStore = defineStore('production', () => {
   const workspace = useOpenWorkspaceStore();

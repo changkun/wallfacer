@@ -120,7 +120,7 @@ export function useTaskActions() {
   /** Whether a rule has the work land otherwise than the workspace has chosen, and has exceptions. */
   const landsByRule = (task: State) => {
     const { here } = rules;
-    return !!here && allows(here.rules, 'land') && Object.keys(task.worktree_paths ?? {}).some((folder) => here.lands?.[folder]);
+    return !!here && allows(here.rules, 'land') && Object.keys(task.worktree_paths ?? {}).some((folder) => here.lands[folder]);
   };
 
   /** What the server needs to know, or null when the person changes their mind. */

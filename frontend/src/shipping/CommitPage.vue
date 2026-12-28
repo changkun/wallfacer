@@ -4,7 +4,6 @@
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { api } from '../api/client';
-import type { Full } from '../api/types';
 import type { ShippedChange } from '../api/types.gen';
 import { ago, plural } from '../lib/format';
 import { fileLink } from '../lib/links';
@@ -26,7 +25,7 @@ const now = useNow();
 const folder = computed(() => String(route.query.folder ?? ''));
 const commit = computed(() => String(route.query.commit ?? ''));
 const change = useResource(
-  (signal) => api<Full<ShippedChange>>('GET', inWorkspace(`/shipping/commit?${new URLSearchParams({ folder: folder.value, commit: commit.value })}`), undefined, signal),
+  (signal) => api<ShippedChange>('GET', inWorkspace(`/shipping/commit?${new URLSearchParams({ folder: folder.value, commit: commit.value })}`), undefined, signal),
   { forgetOn: [folder, commit] },
 );
 // Its page on the host, and whether that can be asked for the checks.

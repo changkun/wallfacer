@@ -22,7 +22,7 @@ const dialog = useDialogStore();
 const now = useNow();
 
 const path = `/api/calendars/accounts/${props.account.id}`;
-const calendars = computed(() => props.account.calendars ?? []);
+const calendars = computed(() => props.account.calendars);
 /** With only one there is nothing to choose, unless it was hidden. */
 const choosable = computed(() => calendars.value.length > 1 || calendars.value.some((c) => c.hidden));
 /** Its own calendars could be written to, but nobody has allowed that. */

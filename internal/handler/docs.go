@@ -10,9 +10,8 @@ import (
 	"path"
 	"strings"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 var (
@@ -64,7 +63,7 @@ func (d *Docs) ListDocs(w http.ResponseWriter, _ *http.Request) {
 	for _, tree := range docTrees {
 		entries = append(entries, d.list(tree)...)
 	}
-	httpjson.Write(w, http.StatusOK, entries)
+	reply.JSON(w, http.StatusOK, entries)
 }
 
 // list returns the pages of tree: its index, the ones the index lists, and then

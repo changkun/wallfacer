@@ -14,10 +14,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/analytics"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 
@@ -154,7 +154,7 @@ func (b *Board) answerBoard(w http.ResponseWriter, r *http.Request, self uuid.UU
 	}
 	size, _ := json.Marshal(manifest, jsonopt.Write, jsonopt.Indent)
 	const maxBytes = 64 * 1024
-	httpjson.Write(w, http.StatusOK, boardManifestResponse{
+	reply.JSON(w, http.StatusOK, boardManifestResponse{
 		Manifest:  manifest,
 		SizeBytes: len(size),
 		SizeWarn:  len(size) > maxBytes,
@@ -177,7 +177,7 @@ func (b *Board) GetSpanStats(w http.ResponseWriter, r *http.Request) {
 	b.spanCache.mu.Lock()
 	defer b.spanCache.mu.Unlock()
 	if c := &b.spanCache; c.resp != nil && c.about == about && time.Now().Before(c.expiresAt) {
-		httpjson.Write(w, http.StatusOK, c.resp)
+		reply.JSON(w, http.StatusOK, c.resp)
 		return
 	}
 	period := analytics.Last(days, time.Now())
@@ -287,7 +287,7 @@ func (b *Board) GetSpanStats(w http.ResponseWriter, r *http.Request) {
 	}
 	b.spanCache.resp, b.spanCache.about = resp, about
 	b.spanCache.expiresAt = time.Now().Add(60 * time.Second)
-	httpjson.Write(w, http.StatusOK, resp)
+	reply.JSON(w, http.StatusOK, resp)
 }
 
 // failedAt returns when a failed task failed. A later change, such as putting
@@ -337,5 +337,5 @@ func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
 		},
 		UptimeSeconds: time.Since(h.startTime).Seconds(),
 	}
-	httpjson.Write(w, http.StatusOK, resp)
+	reply.JSON(w, http.StatusOK, resp)
 }

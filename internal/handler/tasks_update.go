@@ -13,10 +13,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 	"latere.ai/x/pkg/statemachine"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -89,7 +89,7 @@ func (b *Board) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		fail(w, r, failTaskNotSaved, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, task)
+	reply.JSON(w, http.StatusOK, task)
 }
 
 // changeTask makes the change, or returns why it was not made. To restore a task

@@ -5,14 +5,14 @@ import { useToastStore } from '../ui/toast';
 import { useSpecStore } from './specs';
 
 const node = (workspace: string, path: string, title: string): SpecNode => ({
-  workspace, path, children: null, is_leaf: true, depth: 0, dispatchable: false, blocked_by: null,
-  spec: { title, status: 'drafted', depends_on: null, affects: null, effort: 'small', created: '', updated: '', author: '', dispatched_task_id: null, path, track: 'local', doc: false },
+  workspace, path, children: [], is_leaf: true, depth: 0, dispatchable: false, blocked_by: [],
+  spec: { title, status: 'drafted', depends_on: [], affects: [], effort: 'small', created: '', updated: '', author: '', dispatched_task_id: null, path, track: 'local', doc: false },
 });
 /** The answer of the server for these folders. */
 const answer = (...folders: { workspace: string; nodes: SpecNode[]; roadmap?: boolean }[]): SpecTree => ({
-  nodes: folders.flatMap((f) => f.nodes), progress: null,
+  nodes: folders.flatMap((f) => f.nodes), progress: {},
   groups: folders.map(({ workspace, nodes, roadmap }) => ({
-    workspace, label: workspace.slice(1), nodes, progress: null,
+    workspace, label: workspace.slice(1), nodes, progress: {},
     index: roadmap ? { path: 'specs/README.md', workspace, title: 'Roadmap', modified: '' } : undefined,
   })),
 });

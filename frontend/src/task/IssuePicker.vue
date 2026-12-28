@@ -4,7 +4,6 @@
 import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { api } from '../api/client';
-import type { Full } from '../api/types';
 import type { IssueList, IssueText, TaskAbout } from '../api/types.gen';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useAction } from '../ui/action';
@@ -25,12 +24,12 @@ const words = ref('');
 const anchor = ref<HTMLElement | null>(null);
 
 // Asked for with each opening. Until the answer is there, the one before is shown.
-let last: Full<IssueList> | undefined;
+let last: IssueList | undefined;
 const connected = ref(true);
 const issues = useResource(async (signal) => {
   if (!open.value) return last;
   try {
-    last = await api<Full<IssueList>>('GET', inWorkspace('/issues'), undefined, signal);
+    last = await api<IssueList>('GET', inWorkspace('/issues'), undefined, signal);
     connected.value = true;
   } catch (e) {
     connected.value = !notConnected(e);

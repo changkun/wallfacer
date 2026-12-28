@@ -46,7 +46,7 @@ async function load(more = false) {
   try {
     const got = await api<TaskPage>('GET', inWorkspace(`/tasks?${query}`));
     if (mine !== asked) return;
-    page.value = more ? { ...got, tasks: [...shown.value, ...(got.tasks ?? [])] } : got;
+    page.value = more ? { ...got, tasks: [...shown.value, ...got.tasks] } : got;
     error.value = '';
   } catch (e) {
     if (mine === asked) error.value = reason(e);
@@ -78,7 +78,7 @@ watch([open, () => workspace.id, () => board.filter.trim(), () => tasks.archiveC
       Archived tasks<template v-if="open && page"> · {{ count(page.total) }}</template>
     </button>
     <template v-if="open">
-      <LoadState :of="archive" failed="The archive could not be loaded." :is-empty="(p) => !p.tasks?.length">
+      <LoadState :of="archive" failed="The archive could not be loaded." :is-empty="(p) => !p.tasks.length">
         <TaskCard v-for="task in shown" :key="task.id" :task="task" />
         <template #empty><p class="archived__say">{{ board.filtered ? 'No archived task matches the filter.' : 'No task is archived.' }}</p></template>
       </LoadState>

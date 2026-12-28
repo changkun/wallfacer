@@ -6,9 +6,8 @@ package handler
 import (
 	"net/http"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/graph"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 // GetGraph returns the unified spec+task dependency graph the Map renders and
@@ -30,5 +29,5 @@ func (b *Board) GetGraph(w http.ResponseWriter, r *http.Request) {
 	tasks := s.TasksForPrincipal(r.Context(), principalFromRequest(r), true)
 
 	g := graph.Build(tree.Nodes, tasks, includeArchived)
-	httpjson.Write(w, http.StatusOK, g)
+	reply.JSON(w, http.StatusOK, g)
 }

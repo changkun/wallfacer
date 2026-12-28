@@ -3,7 +3,6 @@
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { api } from '../api/client';
-import type { Full } from '../api/types';
 import type { TaskShipping } from '../api/types.gen';
 import { TASK_STATUS } from '../lib/labels';
 import { specLink, taskLink } from '../lib/links';
@@ -24,7 +23,7 @@ if (props.proposal.spec && !specs.loaded) void specs.fetchTree();
 
 const EVERY_MS = 30_000;
 const task = computed(() => (props.proposal.task ? tasks.find(props.proposal.task) : undefined));
-const shipping = useResource<Full<TaskShipping>>(async (signal) => {
+const shipping = useResource<TaskShipping>(async (signal) => {
   if (!task.value?.branch_name) return { ways: [] };
   return api('GET', inWorkspace(`/tasks/${task.value.id}/shipping`), undefined, signal);
 }, { reloadOn: [() => task.value?.branch_name, () => task.value?.status] });

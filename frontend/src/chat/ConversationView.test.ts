@@ -194,7 +194,7 @@ describe('writing a message', () => {
   });
 
   it('needs a model that is ready', async () => {
-    useConfigStore().server = { ...settingsWith(), models: [{ account: 'claude', label: 'Claude', ready: false }] } as never;
+    useConfigStore().server = { ...settingsWith(), models: [{ account: 'claude', label: 'Claude', ready: false, harnesses: ['claude'], models: [] }] } as never;
     serveChats([]);
     await page();
     expect(control('Connect one').getAttribute('href')).toBe('/settings?tab=models');

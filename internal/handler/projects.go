@@ -12,11 +12,11 @@ import (
 	"slices"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/project"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/teamboard"
@@ -86,7 +86,7 @@ func (b *Board) ListProjects(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failProjectsNotRead, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, projectList{all})
+	reply.JSON(w, http.StatusOK, projectList{all})
 }
 
 // CreateProject makes a project.
@@ -140,7 +140,7 @@ func (b *Board) answerProject(w http.ResponseWriter, r *http.Request, status int
 		return
 	}
 	b.boards.changed.Publish(struct{}{})
-	httpjson.Write(w, status, p)
+	reply.JSON(w, status, p)
 }
 
 // openWorkOf counts the tasks of a project that somebody works on or will, also somebody else

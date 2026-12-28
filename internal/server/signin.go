@@ -13,10 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/server/directory"
 	"latere.ai/x/wallfacer/internal/signin"
 )
@@ -48,7 +47,7 @@ func (s *Server) listServices(w http.ResponseWriter, _ *http.Request) {
 	for _, v := range s.services {
 		list = append(list, SignInService{ID: v.ID, Name: v.Name})
 	}
-	httpjson.Write(w, http.StatusOK, list)
+	reply.JSON(w, http.StatusOK, list)
 }
 
 // attempt is a sign-in while the browser is at a service.

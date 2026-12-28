@@ -10,7 +10,7 @@ export function useHistory(at: string, reloadOn: (() => unknown)[]): Resource<Ta
     let all = have;
     for (let more = true; more;) {
       const page = await api<TaskEventsPage>('GET', `${at}/events?after=${all.at(-1)?.id ?? 0}&limit=1000`, undefined, signal);
-      if (page.events?.length) all = [...all, ...page.events];
+      if (page.events.length) all = [...all, ...page.events];
       more = page.has_more;
     }
     return all;

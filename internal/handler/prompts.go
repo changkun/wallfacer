@@ -8,9 +8,8 @@ import (
 	"net/http"
 	"os"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/prompts"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
 var (
@@ -57,7 +56,7 @@ func (h *Handler) ListSystemPrompts(w http.ResponseWriter, r *http.Request) {
 		}
 		result = append(result, systemPromptResponse{Name: name, HasOverride: hasOverride, Content: content})
 	}
-	httpjson.Write(w, http.StatusOK, result)
+	reply.JSON(w, http.StatusOK, result)
 }
 
 // GetSystemPrompt returns one prompt.
@@ -68,7 +67,7 @@ func (h *Handler) GetSystemPrompt(w http.ResponseWriter, r *http.Request) {
 		failPrompt(w, r, err, failPromptUnreadable)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, systemPromptResponse{Name: name, HasOverride: hasOverride, Content: content})
+	reply.JSON(w, http.StatusOK, systemPromptResponse{Name: name, HasOverride: hasOverride, Content: content})
 }
 
 type updatePromptRequest struct {
@@ -92,7 +91,7 @@ func (h *Handler) UpdateSystemPrompt(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failPromptNotSaved, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, savedResponse{Status: "ok"})
+	reply.JSON(w, http.StatusOK, savedResponse{Status: "ok"})
 }
 
 // DeleteSystemPrompt goes back to the original prompt.
@@ -104,6 +103,6 @@ func (h *Handler) DeleteSystemPrompt(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		failPrompt(w, r, err, failPromptNotSaved)
 	default:
-		httpjson.Write(w, http.StatusOK, savedResponse{Status: "ok"})
+		reply.JSON(w, http.StatusOK, savedResponse{Status: "ok"})
 	}
 }

@@ -28,7 +28,7 @@ const verdict = computed({ get: () => draft.value.verdict, set: (v) => reviews.w
 const order = computed(() => new Map(props.files.map((f, i) => [f.path, i])));
 const comments = computed(() => [...draft.value.comments].sort((a, b) => (order.value.get(a.path) ?? 0) - (order.value.get(b.path) ?? 0) || a.line - b.line));
 const review = computed(() => reviewOf(props.place, props.pull, props.files, draft.value));
-const problem = computed(() => (review.value.verdict === 'approve' || review.value.text || review.value.comments?.length ? '' : 'Write something first.'));
+const problem = computed(() => (review.value.verdict === 'approve' || review.value.text || review.value.comments.length ? '' : 'Write something first.'));
 
 const posting = useAction(() => reviews.post(props.place, props.pull, props.files), { failed: 'The review was not posted.', done: 'The review is on GitHub.', inline: true });
 async function post() {
@@ -55,7 +55,7 @@ function onKeydown(e: KeyboardEvent) {
     <MarkdownField v-model="text" :rows="3" :sources="[fileSource]" label="Text of the review" placeholder="Write a review" />
     <AppSegments v-if="!pull.mine" v-model="verdict" label="What the review decides" :options="VERDICTS" />
     <button type="submit" class="btn" :disabled="!!problem || posting.busy()" :title="problem || hint('submit')">
-      {{ posting.busy() ? 'Posting…' : review.comments?.length ? `Post with ${plural(review.comments.length, 'comment')}` : 'Post' }}
+      {{ posting.busy() ? 'Posting…' : review.comments.length ? `Post with ${plural(review.comments.length, 'comment')}` : 'Post' }}
     </button>
     <p v-if="posting.error.value" class="review__error" role="alert">{{ posting.error.value }}</p>
   </form>
