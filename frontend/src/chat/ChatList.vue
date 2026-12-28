@@ -10,9 +10,9 @@ import AppIcon from '../ui/AppIcon.vue';
 import { useDialogStore } from '../ui/dialog';
 import LoadState from '../ui/LoadState.vue';
 import { useGlide } from '../ui/motion';
+import RenameField from '../ui/RenameField.vue';
 import { byAge, newestFirst } from './chatList';
 import { useChatStore } from './chats';
-import RenameField from './RenameField.vue';
 import { NEW } from './talks';
 
 const emit = defineEmits<{ close: []; chosen: [] }>();
@@ -62,7 +62,10 @@ async function remove(chat: ChatSession) {
           <h2 class="eyebrow chats__age">{{ group.label }}</h2>
           <ul>
             <li v-for="chat in group.chats" :key="chat.id" :data-chat="chat.id" class="chats__row" :class="{ on: chat.id === chats.open }">
-              <RenameField v-if="renaming === chat.id" :chat="chat.id" @done="renaming = ''" />
+              <RenameField
+                v-if="renaming === chat.id" :name="chats.nameOf(chat.id)" label="Name of the chat" failed="The chat was not renamed."
+                :rename="(to) => chats.rename(chat.id, to)" @done="renaming = ''"
+              />
               <template v-else>
                 <button type="button" class="chats__name" :aria-current="chat.id === chats.open || undefined" :title="`${chats.nameOf(chat.id)}\n${dateTime(chat.updated, now)}`" @click="choose(chat.id)">
                   <span>{{ chats.nameOf(chat.id) }}</span>

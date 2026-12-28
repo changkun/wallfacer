@@ -1,21 +1,26 @@
 <script setup lang="ts">
-// The name of a chat while it is changed. A name that was not saved stays in
-// the field, with the reason.
+// A name in the place where it stands, while it is changed. One that was not saved
+// stays in the field, with the reason.
 import { onMounted, ref } from 'vue';
-import { useAction } from '../ui/action';
-import { useChatStore } from './chats';
-import { isComposing } from '../ui/composing';
+import { useAction } from './action';
+import { isComposing } from './composing';
 
-const props = defineProps<{ chat: string }>();
+const props = defineProps<{
+  name: string;
+  /** What the field is called, as in "Name of the chat". */
+  label: string;
+  /** What did not happen, as in "The chat was not renamed." */
+  failed: string;
+  rename: (to: string) => Promise<unknown>;
+}>();
 const emit = defineEmits<{ done: [] }>();
 
-const chats = useChatStore();
-const before = chats.nameOf(props.chat);
+const before = props.name;
 const name = ref(before);
 const field = ref<HTMLInputElement | null>(null);
 onMounted(() => { field.value?.focus(); field.value?.select(); });
 
-const saving = useAction(async (to: string) => { await chats.rename(props.chat, to); }, { failed: 'The chat was not renamed.', inline: true });
+const saving = useAction((to: string) => props.rename(to), { failed: props.failed, inline: true });
 let left = false;
 async function save() {
   const to = name.value.trim();
@@ -36,7 +41,7 @@ function onKey(e: KeyboardEvent) {
 
 <template>
   <span class="rename" @click.stop>
-    <input ref="field" v-model="name" class="field rename__field" aria-label="Name of the chat" :aria-invalid="!!saving.error.value" @keydown="onKey" @blur="!saving.error.value && save()">
+    <input ref="field" v-model="name" class="field rename__field" :aria-label="label" :aria-invalid="!!saving.error.value" @keydown="onKey" @blur="!saving.error.value && save()">
     <span v-if="saving.error.value" class="rename__error" role="alert">{{ saving.error.value }}</span>
   </span>
 </template>

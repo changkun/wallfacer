@@ -10,10 +10,10 @@ import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
 import { useDialogStore } from '../ui/dialog';
+import RenameField from '../ui/RenameField.vue';
 import { newestFirst } from './chatList';
 import { useChatStore } from './chats';
 import { entriesOf } from './entries';
-import RenameField from './RenameField.vue';
 import { isNew, NEW } from './talks';
 import { sumUsage } from './turn';
 
@@ -82,7 +82,7 @@ async function renamed() {
 
 <template>
   <div ref="bar" class="title">
-    <RenameField v-if="renaming" :chat="chat" @done="renamed" />
+    <RenameField v-if="renaming" :name="name" label="Name of the chat" failed="The chat was not renamed." :rename="(to) => chats.rename(chat, to)" @done="renamed" />
     <AppMenu v-else-if="switcher" :items="others" label="Chats" align="start" button-class="btn quiet title__switch" @select="(id) => emit('choose', id)">
       <span>{{ name }}</span><AppIcon name="chevron-down" :size="12" />
     </AppMenu>
