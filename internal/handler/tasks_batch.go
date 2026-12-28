@@ -101,7 +101,7 @@ func (b *Board) BatchCreateTasks(w http.ResponseWriter, r *http.Request) {
 		}
 		opts = append(opts, o)
 	}
-	created, err := s.CreateTasks(r.Context(), opts)
+	created, err := b.create(r.Context(), opts...)
 	if err != nil {
 		fail(w, r, failTaskNotSaved, err)
 		return

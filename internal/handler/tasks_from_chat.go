@@ -47,7 +47,7 @@ func (b *Board) createOnce(ctx context.Context, opts store.TaskCreateOptions) (t
 			}
 		}
 	}
-	task, err = b.store.CreateTaskWithOptions(ctx, opts)
+	task, err = b.createOne(ctx, opts)
 	return task, err == nil, err
 }
 

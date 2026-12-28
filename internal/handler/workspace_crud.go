@@ -16,6 +16,7 @@ import (
 
 	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/preview"
@@ -147,8 +148,10 @@ type workspaceDTO struct {
 	MaxTurnsAlone   *int     `json:"max_turns_alone,omitzero"`
 	// TurnsAlone is the limit that counts: the default when the workspace has none
 	// of its own, and 0 for no limit.
-	TurnsAlone int    `json:"turns_alone"`
-	OpenedAt   string `json:"opened_at,omitzero"` // when somebody went to it last, in RFC3339
+	TurnsAlone int `json:"turns_alone"`
+	// Workflow is the slug of the one that a new task runs when nothing else is said for it.
+	Workflow string `json:"workflow"`
+	OpenedAt string `json:"opened_at,omitzero"` // when somebody went to it last, in RFC3339
 	// Shipping is how the work of all repositories gets to its users. ShippingOf
 	// has the choices of those that differ, by folder.
 	Shipping   shipchoice.Shipping            `json:"shipping"`
@@ -185,6 +188,10 @@ func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspac
 	if t := h.joined(ws.Organization); t != nil {
 		organization = t.ID
 	}
+	usual := flow.Usual
+	if h.hasWorkflow(ws.Workflow) {
+		usual = ws.Workflow
+	}
 	return workspaceDTO{
 		ID:              ws.ID,
 		Org:             orgOf(h.caller(r)),
@@ -195,6 +202,7 @@ func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspac
 		MaxTestParallel: ws.MaxTestParallel,
 		MaxTurnsAlone:   ws.MaxTurnsAlone,
 		TurnsAlone:      ws.TurnsAlone(),
+		Workflow:        usual,
 		OpenedAt:        ws.OpenedAt,
 		Shipping:        ws.ShippingFor(""), // no folder has this name, so it has no choice of its own
 		ShippingOf:      of,
@@ -302,6 +310,7 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		LinearTeams []string                       `json:"linear_teams"` // all of them
 		Programs    []preview.Program              `json:"programs"`     // all of them
 		NotesHidden *bool                          `json:"notes_hidden"`
+		Workflow    *string                        `json:"workflow"`
 		// Organization is empty for the person alone.
 		Organization *string `json:"organization"`
 		Shown        *bool   `json:"shown"`
@@ -322,6 +331,10 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		limits[field] = limit
+	}
+	if refused := h.checkWorkflow(value(req.Workflow)); refused != nil {
+		refused.answer(w, r)
+		return
 	}
 	if value(req.Shown) && h.joined(cmp.Or(value(req.Organization), before.Organization)) == nil {
 		fail(w, r, failNoTeam, nil)
@@ -367,6 +380,9 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		}
 		if req.NotesHidden != nil {
 			ws.NotesHidden = *req.NotesHidden
+		}
+		if req.Workflow != nil {
+			ws.Workflow = *req.Workflow
 		}
 		if req.Organization != nil {
 			had := ws.Organization

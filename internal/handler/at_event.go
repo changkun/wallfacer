@@ -123,7 +123,7 @@ func writtenUp(n notes.Note) string {
 // of an event can be from somebody else.
 func (b *Board) startPlanned(ctx context.Context, s calendar.Step) error {
 	owner := b.record()
-	task, err := b.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+	task, err := b.createOne(ctx, store.TaskCreateOptions{
 		Prompt: s.Plan.Task, ScheduledAt: new(time.Now()), CreatedBy: owner.CreatedBy, OrgID: owner.OrgID,
 	})
 	if err != nil {

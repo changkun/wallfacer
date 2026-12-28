@@ -5,10 +5,8 @@ package flow
 
 import (
 	"slices"
-	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/yamldir"
-	"latere.ai/x/wallfacer/internal/store"
 )
 
 // Registry is the merged catalog of built-in and user-authored flows.
@@ -50,9 +48,9 @@ func NewRegistry(flows ...Flow) *Registry {
 }
 
 // Get returns a copy of the flow with the given slug, and whether there is one. There is one for
-// every agent, see [OfAgent], whether or not the agent exists.
+// every agent, see [AgentOf], whether or not the agent exists.
 func (r *Registry) Get(slug string) (Flow, bool) {
-	if agent, alone := strings.CutPrefix(slug, ofAgent); alone && agent != "" {
+	if agent, alone := AgentOf(slug); alone {
 		return Flow{Slug: slug, Name: agent, Steps: []Step{{AgentSlug: agent}}}, true
 	}
 	f, ok := r.byKey[slug]
@@ -73,38 +71,13 @@ func (r *Registry) List() []Flow {
 	return out
 }
 
-// resolveExplicit is the shared body of ResolveForTask and
-// ResolveRoutineFlow: prefer the explicit slug field, but only when it still
-// names a registered flow; otherwise default to "implement". explicitFlow
-// differs per caller (FlowID vs RoutineSpawnFlow).
-func (r *Registry) resolveExplicit(t *store.Task, explicitFlow func(*store.Task) string) string {
-	if t == nil {
-		return Usual
+// For returns the flow with a slug, and [Usual] when there is none: a task whose flow was
+// deleted has one agent do the work.
+func (r *Registry) For(slug string) Flow {
+	if f, ok := r.Get(slug); ok {
+		return f
 	}
-	// A task or routine pinned to a since-removed slug must keep dispatching
-	// rather than resolve to a slug that no longer exists; fall back to the
-	// default flow. User-authored flows are registered, so they resolve to
-	// themselves.
-	if s := explicitFlow(t); s != "" {
-		if _, ok := r.Get(s); ok {
-			return s
-		}
-	}
-	return Usual
-}
-
-// ResolveForTask returns the slug of the flow a task should run against: the
-// task's explicit FlowID when it names a registered flow, otherwise "implement".
-// This helper lives on the flow Registry (rather than as a *Task method) because
-// the store package cannot import flow without creating a cycle.
-func (r *Registry) ResolveForTask(t *store.Task) string {
-	return r.resolveExplicit(t, func(t *store.Task) string { return t.FlowID })
-}
-
-// ResolveRoutineFlow returns the slug of the flow a routine spawns instance
-// tasks against: RoutineSpawnFlow when registered, otherwise "implement".
-func (r *Registry) ResolveRoutineFlow(t *store.Task) string {
-	return r.resolveExplicit(t, func(t *store.Task) string { return t.RoutineSpawnFlow })
+	return cloneFlow(r.byKey[Usual])
 }
 
 // cloneFlow produces a defensive deep copy of a Flow. Used by Get and

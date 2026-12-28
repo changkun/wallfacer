@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/agents"
-	"latere.ai/x/wallfacer/internal/store"
 )
 
 // TestBuiltinRegistry_ImplementReferencesRealAgents is the cross-
@@ -26,90 +25,13 @@ func TestBuiltinRegistry_ImplementReferencesRealAgents(t *testing.T) {
 	}
 }
 
-// registryWithUserFlow returns a registry containing the "implement"
-// built-in plus one user-authored flow, mirroring the merged catalog
-// the dispatcher resolves against in production. Used by resolution
-// tests that need a second, distinct, registered flow.
-func registryWithUserFlow(t *testing.T) (*Registry, string) {
-	t.Helper()
-	impl, ok := NewBuiltinRegistry().Get("implement")
-	if !ok {
-		t.Fatal("built-in registry missing implement")
-	}
-	user := Flow{Slug: "custom-flow", Name: "Custom", Steps: []Step{{AgentSlug: "impl"}}}
-	return NewRegistry(impl, user), user.Slug
-}
-
-// TestResolveForTask_ExplicitFlowIDWins confirms a task's explicit,
-// registered FlowID resolves to itself (a user flow is not rewritten to
-// the default).
-func TestResolveForTask_ExplicitFlowIDWins(t *testing.T) {
-	reg, userFlow := registryWithUserFlow(t)
-	got := reg.ResolveForTask(&store.Task{FlowID: userFlow})
-	if got != userFlow {
-		t.Errorf("ResolveForTask = %q, want %q", got, userFlow)
-	}
-}
-
-// TestResolveForTask_EmptyFallsBackToImplement covers pre-migration
-// records with no FlowID and no special Kind.
-func TestResolveForTask_EmptyFallsBackToImplement(t *testing.T) {
-	reg := NewBuiltinRegistry()
-	got := reg.ResolveForTask(&store.Task{})
-	if got != "implement" {
-		t.Errorf("ResolveForTask = %q, want implement", got)
-	}
-}
-
-// TestResolveForTask_RemovedSlugFallsBackToImplement is the regression
-// guard for the fallback safety: a task pinned to a since-removed flow
-// slug (the retired "brainstorm") must keep dispatching against the
-// default flow rather than resolving to a slug that no longer exists.
-func TestResolveForTask_RemovedSlugFallsBackToImplement(t *testing.T) {
-	reg := NewBuiltinRegistry()
-	if got := reg.ResolveForTask(&store.Task{FlowID: "brainstorm"}); got != "implement" {
-		t.Errorf("ResolveForTask(FlowID=brainstorm) = %q, want implement", got)
-	}
-	if got := reg.ResolveForTask(&store.Task{FlowID: "test-only"}); got != "implement" {
-		t.Errorf("ResolveForTask(FlowID=test-only) = %q, want implement", got)
-	}
-}
-
-// TestResolveForTask_NilTaskReturnsDefault covers the defensive nil
-// check so callers can pass task pointers without guarding.
-func TestResolveForTask_NilTaskReturnsDefault(t *testing.T) {
-	reg := NewBuiltinRegistry()
-	if got := reg.ResolveForTask(nil); got != "implement" {
-		t.Errorf("ResolveForTask(nil) = %q, want implement", got)
-	}
-}
-
-// TestResolveRoutineFlow_PrefersSpawnFlow confirms a routine with an
-// explicit, registered RoutineSpawnFlow resolves to that flow.
-func TestResolveRoutineFlow_PrefersSpawnFlow(t *testing.T) {
-	reg, userFlow := registryWithUserFlow(t)
-	got := reg.ResolveRoutineFlow(&store.Task{RoutineSpawnFlow: userFlow})
-	if got != userFlow {
-		t.Errorf("ResolveRoutineFlow = %q, want %q", got, userFlow)
-	}
-}
-
-// TestResolveRoutineFlow_RemovedSlugFallsBackToImplement is the routine
-// half of the fallback-safety guard: a routine pinned to the retired
-// "brainstorm" slug must keep firing against the default flow.
-func TestResolveRoutineFlow_RemovedSlugFallsBackToImplement(t *testing.T) {
-	reg := NewBuiltinRegistry()
-	if got := reg.ResolveRoutineFlow(&store.Task{RoutineSpawnFlow: "brainstorm"}); got != "implement" {
-		t.Errorf("ResolveRoutineFlow(RoutineSpawnFlow=brainstorm) = %q, want implement", got)
-	}
-}
-
-// TestResolveRoutineFlow_EmptyDefaultsToImplement covers routines
-// with neither field set (regular implementation spawns).
-func TestResolveRoutineFlow_EmptyDefaultsToImplement(t *testing.T) {
-	reg := NewBuiltinRegistry()
-	if got := reg.ResolveRoutineFlow(&store.Task{}); got != "implement" {
-		t.Errorf("ResolveRoutineFlow = %q, want implement", got)
+// A slug that names no flow any more stands for the usual one.
+func TestRegistry_For(t *testing.T) {
+	reg := NewRegistry(append(NewBuiltinRegistry().List(), Flow{Slug: "mine", Steps: []Step{{AgentSlug: "a"}}})...)
+	for slug, want := range map[string]string{"mine": "mine", "agent/test": "agent/test", "": Usual, "deleted": Usual} {
+		if got := reg.For(slug); got.Slug != want || len(got.Steps) == 0 {
+			t.Errorf("%q is %+v, want %q", slug, got, want)
+		}
 	}
 }
 

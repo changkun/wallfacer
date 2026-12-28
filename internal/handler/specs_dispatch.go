@@ -103,7 +103,7 @@ func (b *Board) dispatchSpecs(w http.ResponseWriter, r *http.Request, folders []
 		fail(w, r, failSpecNotSaved, err)
 		return
 	}
-	tasks, err := s.CreateTasks(r.Context(), b.dispatchedTasks(r, plan))
+	tasks, err := b.create(r.Context(), b.dispatchedTasks(r, plan)...)
 	if err != nil {
 		fail(w, r, failTaskNotSaved, errors.Join(err, undo()))
 		return

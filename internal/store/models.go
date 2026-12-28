@@ -364,7 +364,7 @@ type Task struct {
 	// Empty is a standard implementation task.
 	Kind TaskKind `json:"kind,omitempty"`
 
-	// FlowID is the flow the task runs; empty means the default for its Kind.
+	// FlowID is the flow the task runs; empty is flow.Usual.
 	FlowID string `json:"flow_id,omitempty"`
 
 	// Tags are labels attached to a task for categorization (e.g.
@@ -461,8 +461,8 @@ type Task struct {
 	// RoutineLastFiredAt records when the routine most recently spawned an
 	// instance task (successful or not). Used by the UI to show "fired Xm ago".
 	RoutineLastFiredAt *time.Time `json:"routine_last_fired_at,omitempty"`
-	// RoutineSpawnFlow is the flow of the tasks a routine creates; empty means
-	// the default one.
+	// RoutineSpawnFlow is the flow of the tasks a routine creates; empty is that
+	// of the workspace.
 	RoutineSpawnFlow string `json:"routine_spawn_flow,omitempty"`
 
 	// ReviewOutcome is what the last review of the task's work came to; empty

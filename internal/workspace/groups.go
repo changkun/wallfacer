@@ -42,6 +42,10 @@ type Workspace struct {
 	// tasks before it waits for its person. 0 is no limit, and nil the default.
 	MaxTurnsAlone *int `json:"max_turns_alone,omitzero"`
 
+	// Workflow is the one that a new task runs when nothing else is said for it. Empty is
+	// flow.Usual.
+	Workflow string `json:"workflow,omitempty"`
+
 	// Automation toggles are per-workspace so that switching workspaces does
 	// not carry an "autoimplement on" state into a workspace the user expected
 	// to operate manually. Pointers so that absent fields in on-disk JSON

@@ -111,7 +111,7 @@ func (b *Board) createWithWork(ctx context.Context, opts store.TaskCreateOptions
 func (b *Board) createUnstarted(ctx context.Context, opts store.TaskCreateOptions, accept bool) (*store.Task, error) {
 	promoteMu.Lock()
 	defer promoteMu.Unlock()
-	task, err := b.store.CreateTaskWithOptions(ctx, opts)
+	task, err := b.createOne(ctx, opts)
 	if err != nil {
 		return nil, err
 	}

@@ -123,8 +123,7 @@ func (r *Runner) newTaskRun(t taskRecord, testPrompt string) (*taskRun, error) {
 	if run.testing {
 		return run, nil
 	}
-	flows := r.flows.get()
-	run.flow, _ = flows.Get(flows.ResolveForTask(task))
+	run.flow = r.flows.get().For(task.FlowID)
 	if task.FlowID != "" && run.flow.Slug != task.FlowID {
 		run.note(fmt.Sprintf("The workflow %q does not exist any more. One agent does the work.", task.FlowID))
 	}

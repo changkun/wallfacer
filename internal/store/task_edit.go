@@ -36,6 +36,7 @@ type TaskEdit struct {
 	Schedule           *Schedule
 	About              **About // to nil for a task that is for nothing outside
 	Budget             *Budget // the whole of it
+	FlowID             *string
 }
 
 // Schedule is when a task may start by itself; nil At stands for any time.
@@ -73,7 +74,7 @@ func (e TaskEdit) onlyBudget() bool {
 	return e.Title == nil && e.Prompt == nil && e.Files == nil && e.Criteria == nil && e.Model == nil &&
 		e.Sandbox == nil && e.SandboxByActivity == nil &&
 		e.CustomPassPatterns == nil && e.CustomFailPatterns == nil &&
-		e.FreshStart == nil && e.MountWorktrees == nil && e.Schedule == nil && e.About == nil
+		e.FreshStart == nil && e.MountWorktrees == nil && e.Schedule == nil && e.About == nil && e.FlowID == nil
 }
 
 // Empty reports whether e changes nothing.
@@ -88,6 +89,7 @@ func (e TaskEdit) apply(t *Task) {
 	set(&t.MountWorktrees, e.MountWorktrees)
 	set(&t.About, e.About)
 	set(&t.Budget, e.Budget)
+	set(&t.FlowID, e.FlowID)
 	if e.Model != nil {
 		t.ModelOverride = modelOverride(*e.Model)
 	}

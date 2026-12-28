@@ -297,7 +297,7 @@ func (b *Board) fireDueRoutine(ctx context.Context, id uuid.UUID) {
 
 // fireRoutine runs a routine now. It runs in a dedicated goroutine
 // with no locks held. It builds the instance task via
-// CreateTaskWithOptions, promotes it to in_progress, emits the
+// createOne, promotes it to in_progress, emits the
 // state-change event, then hands off to the runner.
 //
 // Every early-return path that detects a card the engine should not keep
@@ -337,12 +337,12 @@ func (b *Board) fireRoutine(ctx context.Context, routineID uuid.UUID) {
 	for _, file := range routineTask.Files {
 		files = append(files, s.FilesOf(routineID).Source(file))
 	}
-	instance, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+	instance, err := b.createOne(ctx, store.TaskCreateOptions{
 		Title:              routineTask.Title,
 		Prompt:             routineTask.Prompt,
 		Files:              files,
 		Criteria:           routineTask.Criteria,
-		FlowID:             b.flowsRegistry().ResolveRoutineFlow(routineTask),
+		FlowID:             routineTask.RoutineSpawnFlow,
 		Project:            b.projectAfter(routineTask.Project),
 		Tags:               append(slices.Clone(routineTask.Tags), "spawned-by:"+routineID.String()),
 		Budget:             routineTask.Budget,

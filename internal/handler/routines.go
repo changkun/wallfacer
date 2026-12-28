@@ -77,7 +77,8 @@ type RoutineResponse struct {
 	RoutineEnabled     bool            `json:"routine_enabled"`
 	RoutineNextRun     *time.Time      `json:"routine_next_run,omitempty"`
 	RoutineLastFiredAt *time.Time      `json:"routine_last_fired_at,omitempty"`
-	// RoutineSpawnFlow is the flow of the tasks the routine creates.
+	// RoutineSpawnFlow is the flow of the tasks the routine creates, and empty for that of the
+	// workspace.
 	RoutineSpawnFlow string    `json:"routine_spawn_flow,omitempty"`
 	CreatedAt        time.Time `json:"created_at"`
 	UpdatedAt        time.Time `json:"updated_at"`
@@ -104,7 +105,7 @@ func (h *Handler) routineResponse(t *store.Task) RoutineResponse {
 		RoutineEnabled:         t.RoutineEnabled,
 		RoutineNextRun:         t.RoutineNextRun,
 		RoutineLastFiredAt:     t.RoutineLastFiredAt,
-		RoutineSpawnFlow:       h.flowsRegistry().ResolveRoutineFlow(t),
+		RoutineSpawnFlow:       t.RoutineSpawnFlow,
 		CreatedAt:              t.CreatedAt,
 		UpdatedAt:              t.UpdatedAt,
 	}
@@ -251,11 +252,9 @@ func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.SpawnFlow != "" {
-		if _, known := b.flowsRegistry().Get(req.SpawnFlow); !known {
-			failWith(w, r, failRoutineFlowUnknown, nil, map[string]any{"flow": req.SpawnFlow})
-			return
-		}
+	if req.SpawnFlow != "" && !b.hasWorkflow(req.SpawnFlow) {
+		failWith(w, r, failRoutineFlowUnknown, nil, map[string]any{"flow": req.SpawnFlow})
+		return
 	}
 
 	enabled := true
@@ -286,7 +285,7 @@ func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 	}
 	req.apply(&opts)
 	setOwner(r.Context(), &opts)
-	task, err := s.CreateTaskWithOptions(r.Context(), opts)
+	task, err := b.createOne(r.Context(), opts)
 	if err != nil {
 		fail(w, r, failRoutineNotSaved, err)
 		return

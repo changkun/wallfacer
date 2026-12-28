@@ -60,7 +60,7 @@ func (t noteTasks) Make(note notes.Note, p notes.Proposal) error {
 	}
 	opts := store.TaskCreateOptions{ID: id, Title: p.Title, Prompt: p.Prompt, NoteID: note.ID, Project: t.projectAfter(note.Project)}
 	setOwner(t.r.Context(), &opts)
-	task, err := t.store.CreateTaskWithOptions(t.r.Context(), opts)
+	task, err := t.createOne(t.r.Context(), opts)
 	if err != nil {
 		return err
 	}

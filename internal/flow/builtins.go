@@ -3,7 +3,11 @@
 
 package flow
 
-import "latere.ai/x/wallfacer/internal/agents"
+import (
+	"strings"
+
+	"latere.ai/x/wallfacer/internal/agents"
+)
 
 // Usual is the flow of a task that names none.
 const Usual = "implement"
@@ -28,6 +32,9 @@ var builtins = []Flow{
 // ofAgent begins the name of the flow in which one agent works alone.
 const ofAgent = "agent/"
 
-// OfAgent returns the name of the flow in which one agent works alone. No file can define it,
-// because a short name has no slash.
-func OfAgent(slug string) string { return ofAgent + slug }
+// AgentOf returns the agent of a flow in which one agent works alone, such as agent/review. No
+// file can define such a flow, because a short name has no slash.
+func AgentOf(slug string) (agent string, alone bool) {
+	agent, alone = strings.CutPrefix(slug, ofAgent)
+	return agent, alone && agent != ""
+}

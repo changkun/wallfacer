@@ -2634,7 +2634,10 @@ export interface Routine {
   routine_enabled: boolean;
   routine_next_run?: string;
   routine_last_fired_at?: string;
-  /** RoutineSpawnFlow is the flow of the tasks the routine creates. */
+  /**
+   * RoutineSpawnFlow is the flow of the tasks the routine creates, and empty for that of the
+   * workspace.
+   */
   routine_spawn_flow?: string;
   created_at: string;
   updated_at: string;
@@ -3709,7 +3712,7 @@ export interface Task {
    * Empty is a standard implementation task.
    */
   kind?: TaskKind;
-  /** FlowID is the flow the task runs; empty means the default for its Kind. */
+  /** FlowID is the flow the task runs; empty is flow.Usual. */
   flow_id?: string;
   /**
    * Tags are labels attached to a task for categorization (e.g.
@@ -3824,8 +3827,8 @@ export interface Task {
    */
   routine_last_fired_at?: string;
   /**
-   * RoutineSpawnFlow is the flow of the tasks a routine creates; empty means
-   * the default one.
+   * RoutineSpawnFlow is the flow of the tasks a routine creates; empty is that
+   * of the workspace.
    */
   routine_spawn_flow?: string;
   /**
@@ -4338,6 +4341,8 @@ export interface WorkspaceRecord {
    * of its own, and 0 for no limit.
    */
   turns_alone: number;
+  /** Workflow is the slug of the one that a new task runs when nothing else is said for it. */
+  workflow: string;
   /** when somebody went to it last, in RFC3339 */
   opened_at?: string;
   /**

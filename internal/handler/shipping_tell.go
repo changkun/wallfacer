@@ -121,7 +121,7 @@ func (b *Board) repair(ctx context.Context, broken brokenBranch, by store.Sender
 		}
 	}
 	opts.Title, opts.Prompt, opts.Told = "Repair the checks of "+broken.source.Branch, letter.Text, letter.News
-	task, err := b.store.CreateTaskWithOptions(ctx, opts)
+	task, err := b.createOne(ctx, opts)
 	if err != nil {
 		return toldTask{}, false, &refusal{failure: failTaskNotSaved, cause: err}
 	}

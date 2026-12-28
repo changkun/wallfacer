@@ -62,6 +62,7 @@ type taskChange struct {
 	Criteria       *string           `json:"criteria"`
 	FreshStart     *bool             `json:"fresh_start"`
 	MountWorktrees *bool             `json:"mount_worktrees"`
+	Flow           *string           `json:"flow"`
 	ScheduledAt    jsontext.Value    `json:"scheduled_at"` // null takes the schedule away
 	About          jsontext.Value    `json:"about"`        // null for a task that is for nothing outside
 	Position       *int              `json:"position"`
@@ -139,6 +140,9 @@ func (h *Handler) checkChange(ctx context.Context, s *store.Store, id uuid.UUID,
 	if c.Prompt != nil && strings.TrimSpace(*c.Prompt) == "" {
 		return &refusal{failure: failTaskPromptMissing}
 	}
+	if refused := h.checkWorkflow(value(c.Flow)); refused != nil {
+		return refused
+	}
 	return checkDependencies(ctx, s, id, value(c.DependsOn))
 }
 
@@ -189,7 +193,7 @@ func (b *Board) editTask(ctx context.Context, s *store.Store, task *store.Task, 
 // limits. It fails when the schedule cannot be read.
 func (c *taskChange) edit(task *store.Task) (store.TaskEdit, error) {
 	edit := c.taskSettings.edit()
-	edit.Criteria, edit.MountWorktrees = c.Criteria, c.MountWorktrees
+	edit.Criteria, edit.MountWorktrees, edit.FlowID = c.Criteria, c.MountWorktrees, c.Flow
 	if !c.retries(task) { // a retry takes these two itself
 		edit.Prompt, edit.FreshStart = c.Prompt, c.FreshStart
 	}

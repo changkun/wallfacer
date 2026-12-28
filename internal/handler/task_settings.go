@@ -14,6 +14,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/agents"
+	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -77,10 +79,29 @@ func (b *Board) checkText(t taskText) *refusal {
 	if strings.TrimSpace(t.Prompt) == "" {
 		return &refusal{failure: failTaskPromptMissing}
 	}
-	if _, known := b.flowsRegistry().Get(t.Flow); t.Flow != "" && !known {
-		return &refusal{failure: failTaskFlowUnknown, details: map[string]any{"flow": t.Flow}}
+	if refused := b.checkWorkflow(t.Flow); refused != nil {
+		return refused
 	}
 	return b.checkProject(t.Project)
+}
+
+// checkWorkflow returns why a task cannot run a workflow, or nil. An empty one leaves the
+// choice to the workspace.
+func (h *Handler) checkWorkflow(slug string) *refusal {
+	if slug != "" && !h.hasWorkflow(slug) {
+		return &refusal{failure: failTaskFlowUnknown, details: map[string]any{"flow": slug}}
+	}
+	return nil
+}
+
+// hasWorkflow reports whether there is a workflow, or the agent of one in which it works alone.
+func (h *Handler) hasWorkflow(slug string) bool {
+	if agent, alone := flow.AgentOf(slug); alone {
+		_, known := h.agentsRegistry().Get(agent)
+		return known && !agents.IsHelper(agent)
+	}
+	_, known := h.flowsRegistry().Get(slug)
+	return known
 }
 
 // options describes the task to the store, as one of the person asking.

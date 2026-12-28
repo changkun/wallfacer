@@ -36,17 +36,15 @@ var defaultAutoRetryBudget = map[FailureCategory]int{
 // TaskCreateOptions holds parameters for creating a new task.
 type TaskCreateOptions struct {
 	// ID is an optional pre-assigned UUID. When zero, a new UUID is generated.
-	ID             uuid.UUID
-	Title          string // empty: one is generated from the prompt
-	Prompt         string
-	Files          []attachment.Source // the task takes them into its folder
-	Criteria       string
-	Budget         Budget
-	MountWorktrees bool
-	Kind           TaskKind
-	// FlowID is the slug of the flow this task runs against. Empty means
-	// the runner picks the default ("implement").
-	FlowID             string
+	ID                 uuid.UUID
+	Title              string // empty: one is generated from the prompt
+	Prompt             string
+	Files              []attachment.Source // the task takes them into its folder
+	Criteria           string
+	Budget             Budget
+	MountWorktrees     bool
+	Kind               TaskKind
+	FlowID             string // slug of a flow; empty is flow.Usual
 	Tags               []string
 	Sandbox            harness.ID
 	SandboxByActivity  map[SandboxActivity]harness.ID
