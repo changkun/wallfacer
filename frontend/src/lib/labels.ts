@@ -1,7 +1,7 @@
 // The words the console shows for the values the server sends. A screen never
 // prints a value itself. Each table must name every value of its type, so the
 // type check fails when the server gains one.
-import type { Answer, AnswerProblem, BackupFault, CalendarKind, CalendarProblemCode, CommentState, EventFixed, FailureCategory, LandingProblem, LandingStep, ModelAccount, PreviewEnd, PreviewPhase, ProductionKind, ProductionProblem, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, TaskStatus } from '../api/types.gen';
+import type { Answer, AnswerProblem, BackupFault, CalendarKind, CalendarProblemCode, CommentState, EventFixed, FailureCategory, LandingProblem, LandingStep, ModelAccount, PreviewEnd, PreviewPhase, ProductionKind, ProductionProblem, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, StepOutcome, TaskStatus } from '../api/types.gen';
 
 export type Tone = 'neutral' | 'run' | 'warn' | 'ok' | 'err' | 'pub';
 
@@ -13,6 +13,15 @@ export const TASK_STATUS: Record<TaskStatus, { label: string; tone: Tone }> = {
   done: { label: 'Done', tone: 'ok' },
   failed: { label: 'Failed', tone: 'err' },
   cancelled: { label: 'Cancelled', tone: 'pub' },
+};
+
+/** How a turn of an agent has ended. */
+export const STEP_OUTCOME: Record<StepOutcome, { label: string; tone: Tone }> = {
+  done: { label: 'Done', tone: 'ok' },
+  passed: { label: 'Passed', tone: 'ok' },
+  not_passed: { label: 'Not passed', tone: 'warn' },
+  failed: { label: 'Failed', tone: 'err' },
+  stopped: { label: 'Stopped', tone: 'neutral' },
 };
 
 export const FAILURE: Record<FailureCategory, string> = {

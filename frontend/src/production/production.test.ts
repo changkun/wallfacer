@@ -110,7 +110,7 @@ test('a task that repairs an error is read before an agent gets it', async () =>
   server.says.state = at({ errors: [anError({ repair: { task: { id: 't9', title: 'Total' }, stage: 'in_work', tag: '', at: null } })] });
   await press('Add the task');
   expect(server.sent('POST /tasks')).toEqual([{
-    prompt: 'The users of this project have an error.', flow: 'implement',
+    prompt: 'The users of this project have an error.',
     about: { kind: 'error', source: 's1', id: '71', title: 'TypeError: total is undefined', url: 'https://acme.sentry.example/71' },
   }]);
   await production();

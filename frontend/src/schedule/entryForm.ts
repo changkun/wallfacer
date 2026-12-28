@@ -34,7 +34,8 @@ export interface EntryForm {
   /** What Wallfacer does at the event besides. */
   steps: Steps;
   prompt: string;
-  fleet: string;
+  /** The short name of the workflow, or '' for that of the workspace. */
+  workflow: string;
 }
 
 const HOUR = 3_600_000;
@@ -44,7 +45,7 @@ export function emptyEntry(now: number, at?: number, calendar = OWN): EntryForm 
   const start = at ?? new Date(now + HOUR).setMinutes(0, 0, 0);
   return {
     calendar, title: '', kind: 'event', day: dateField(start), lastDay: dateField(start), allDay: false, from: timeField(start), to: timeField(start + HOUR), moreDays: 0,
-    again: false, days: [], until: '', place: '', text: '', remind: usualReminder(false), steps: {}, prompt: '', fleet: 'implement',
+    again: false, days: [], until: '', place: '', text: '', remind: usualReminder(false), steps: {}, prompt: '', workflow: '',
   };
 }
 
@@ -130,6 +131,6 @@ function newTimes(form: EntryForm): Pick<EditableEvent, 'start' | 'end' | 'all_d
 /** The request that makes the task or the routine. */
 export function workOf(form: EntryForm): { path: string; body: Record<string, unknown> } {
   const common = { title: form.title.trim(), prompt: form.prompt.trim() };
-  if (form.again) return { path: '/routines', body: { ...common, spawn_flow: form.fleet, daily: daily(form, form.from) } };
-  return { path: '/tasks', body: { ...common, flow: form.fleet, scheduled_at: withOffset(at(form.day, form.from)) } };
+  if (form.again) return { path: '/routines', body: { ...common, ...form.workflow && { spawn_flow: form.workflow }, daily: daily(form, form.from) } };
+  return { path: '/tasks', body: { ...common, ...form.workflow && { flow: form.workflow }, scheduled_at: withOffset(at(form.day, form.from)) } };
 }

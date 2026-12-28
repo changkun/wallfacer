@@ -50,6 +50,20 @@ export function eventLink({ uid, start, all_day }: { uid: string; start: string;
   return { path: '/schedule', query: { tab: 'week', day, event: uid, at: start } };
 }
 
+export const AGENTS = '/agents';
+/** The page of a workflow, and of an agent, by their short names. */
+export const workflowLink = (slug: string): RouteLocationPathRaw => ({ path: `${AGENTS}/workflow/${slug}` });
+export const agentLink = (slug: string): RouteLocationPathRaw => ({ path: `${AGENTS}/agent/${slug}` });
+/** The page that makes a new one, from a copy of another when that is named. */
+export const newLink = (what: 'workflow' | 'agent', from?: string): RouteLocationPathRaw => ({ path: `${AGENTS}/new/${what}${from ? `/${from}` : ''}` });
+
+/** What an address below that names: one that there is, or a new one and what it is a copy of. Nothing for the page itself. */
+export function agentsIn(path: string): { what?: 'workflow' | 'agent'; slug?: string; from?: string } {
+  const [, isNew, what, name] = /^\/agents\/(new\/)?(workflow|agent)(?:\/([^/]+))?\/?$/.exec(path) ?? [];
+  if (!what || !(isNew || name)) return {};
+  return { what: what as 'workflow' | 'agent', [isNew ? 'from' : 'slug']: name };
+}
+
 export const SHIPPING = '/shipping';
 
 /** The page of a change of a repository, by its last commit. */

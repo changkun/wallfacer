@@ -1,5 +1,5 @@
 import type { RouteRecordRaw } from 'vue-router';
-import { BOARD, FILES, MAP, SHIPPING } from './lib/links';
+import { AGENTS, BOARD, FILES, MAP, SHIPPING } from './lib/links';
 import { homeRoute } from './shell/home';
 
 declare module 'vue-router' {
@@ -24,15 +24,18 @@ export const routes: RouteRecordRaw[] = [
   { path: `${SHIPPING}/review`, component: () => import('./shipping/review/ReviewPage.vue'), meta: needsWorkspace },
   { path: '/whiteboard', component: () => import('./whiteboard/WhiteboardPage.vue'), meta: needsWorkspace },
   { path: FILES, component: () => import('./files/FilesPage.vue'), meta: needsWorkspace },
-  { path: '/agent-graph', component: () => import('./agents/AgentGraphPage.vue'), meta: needsWorkspace },
+  { path: `${AGENTS}/:rest(.*)*`, component: () => import('./agents/AgentsPage.vue'), meta: needsWorkspace },
   { path: '/schedule', component: () => import('./schedule/SchedulePage.vue'), meta: needsWorkspace },
   { path: '/settings', component: () => import('./settings/SettingsPage.vue') },
   { path: '/docs/:slug(.*)?', component: () => import('./docs/LocalDocsPage.vue') },
   // Addresses these pages had before.
   { path: '/dashboard', redirect: BOARD },
-  { path: '/agents', redirect: '/agent-graph' },
-  { path: '/workflows', redirect: '/agent-graph' },
-  { path: '/flows', redirect: '/agent-graph' },
+  { path: '/workflows', redirect: AGENTS },
+  { path: '/flows', redirect: AGENTS },
+  {
+    path: '/agent-graph',
+    redirect: ({ query: { fleet, ...query } }) => ({ path: typeof fleet === 'string' && fleet ? `${AGENTS}/workflow/${encodeURIComponent(fleet)}` : AGENTS, query }),
+  },
   { path: '/mission', redirect: MAP },
   { path: '/map', redirect: MAP },
   {

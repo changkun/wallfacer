@@ -12,9 +12,9 @@ import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import { useDialogStore } from '../ui/dialog';
 import { hint } from '../ui/shortcuts';
-import { useFleetOf } from './fleets';
 import type { RoutineTimes } from './schedule';
 import { emptyRoutine, newRoutine, routineChanges, routineFormOf } from './routineForm';
+import { useWorkflowOf } from './workflow';
 import { inWorkspace } from '../stores/openWorkspace';
 
 const props = defineProps<{
@@ -26,7 +26,7 @@ const emit = defineEmits<{ close: [] }>();
 const EXAMPLE = 'Review the repository for the three highest-impact improvements and create a task for each.';
 
 const dialog = useDialogStore();
-const fleetOf = useFleetOf();
+const workflowOf = useWorkflowOf();
 const projects = useProjectsStore();
 const start = () => (props.routine ? routineFormOf(props.routine) : emptyRoutine(projects.forNew));
 const before = ref(start());
@@ -84,7 +84,7 @@ function useExample() {
     </label>
     <TaskForm ref="fields" v-model="form.task" routine :task-id="routine?.id" @submit="save" />
     <p v-if="routine" class="routine-dialog__fixed">
-      Fleet: {{ fleetOf(routine) }}<template v-if="routine.tags?.length"> · Tags: {{ routine.tags.join(', ') }}</template>
+      Workflow: {{ workflowOf(routine) }}<template v-if="routine.tags?.length"> · Tags: {{ routine.tags.join(', ') }}</template>
     </p>
     <template #foot>
       <p v-if="error" class="routine-dialog__error" role="alert">{{ error }}</p>

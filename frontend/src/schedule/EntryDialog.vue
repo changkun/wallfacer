@@ -10,7 +10,7 @@ import { taskTexts } from '../task/readyTexts';
 import { askToNotify } from '../lib/notifications';
 import { useUnsaved } from '../settings/unsaved';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
-import FleetField from '../task/FleetField.vue';
+import WorkflowField from '../task/WorkflowField.vue';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import AppSegments from '../ui/AppSegments.vue';
@@ -121,7 +121,7 @@ function onKeydown(e: KeyboardEvent) {
 
       <template v-if="task">
         <MarkdownField v-model="form.prompt" :rows="4" label="What the agent should do" placeholder="Describe the task" :sources="[fileSource, taskTexts]" />
-        <div class="entry-form__line"><span class="entry-form__label">Fleet</span><div class="entry-form__fleet"><FleetField v-model="form.fleet" /></div></div>
+        <div class="entry-form__line"><span class="entry-form__label">Workflow</span><div class="entry-form__workflow"><WorkflowField v-model="form.workflow" /></div></div>
       </template>
       <template v-else>
         <section v-if="!over" class="entry-form__then" aria-label="What should happen">
@@ -196,7 +196,7 @@ function onKeydown(e: KeyboardEvent) {
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
 }
-.entry-form__fleet {
+.entry-form__workflow {
   flex: 0 1 240px;
 }
 .entry-form__note {

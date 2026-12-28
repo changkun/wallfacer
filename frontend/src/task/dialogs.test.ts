@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { alerts, control, field, fill, key, openWorkspace, press, Refusal, selectedIn, serve, settle, show, stores, textIn } from '../../tests/page';
+import { alerts, aWorkspace, control, field, fill, key, openWorkspace, press, Refusal, selectedIn, serve, settle, show, stores, textIn } from '../../tests/page';
 import { aFile, aKept, drop, keeping, listed } from '../../tests/files';
 import { settingsWith } from '../../tests/models';
 import { aTask } from '../../tests/task';
@@ -28,7 +28,7 @@ const options = () => [...document.querySelectorAll<HTMLElement>('[role="option"
 
 describe('a new task', () => {
   const open = () => show(NewTaskDialog, { pinia, props: { open: true, onClose: () => { closed++; } } });
-  const server = (over: Record<string, unknown> = {}) => serve({ 'GET /api/flows': flows, 'POST /tasks': aTask({ id: 'n' }), ...over });
+  const server = (over: Record<string, unknown> = {}) => serve({ 'GET /api/flows': flows, 'GET /api/agents': [], 'POST /tasks': aTask({ id: 'n' }), ...over });
 
   it('is sent with everything that was set, and the form is empty afterwards', async () => {
     const s = server();
@@ -45,7 +45,7 @@ describe('a new task', () => {
     await press('Model');
     await press(/^Opus 4.6/);
     await key(prompt(), 'Enter', { metaKey: true });
-    expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', flow: 'implement', tags: ['ui', 'docs'], budget: { minutes: 45, cost_usd: 2.5 }, model: 'claude-opus-4-6' }]);
+    expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', tags: ['ui', 'docs'], budget: { minutes: 45, cost_usd: 2.5 }, model: 'claude-opus-4-6' }]);
     expect(closed).toBe(1);
     expect(useNewTaskStore().untouched).toBe(true);
   });
@@ -77,14 +77,27 @@ describe('a new task', () => {
     expect([task.form.prompt, task.form.dependsOn]).toEqual(['Greet', []]);
   });
 
-  it('says when the fleets could not be loaded, and asks again', async () => {
+  it('says when the workflows could not be loaded, and asks again', async () => {
     let refuse = true;
     server({ 'GET /api/flows': () => (refuse ? new Refusal(500, 'The disk is full.') : flows) });
     await open();
-    expect(alerts().join()).toContain('The fleets could not be loaded. The disk is full.');
+    expect(alerts().join()).toContain('The workflows could not be loaded. The disk is full.');
     refuse = false;
     await press('Try again');
-    expect(alerts().join()).not.toContain('fleets');
+    expect(alerts().join()).not.toContain('workflows');
+  });
+
+  it('names the workflow of the workspace, and is given another one or a single agent', async () => {
+    openWorkspace('one', ['/srv/app'], { workspace: { ...aWorkspace('one', ['/srv/app']).workspace, workflow: 'crew' } });
+    const s = server({ 'GET /api/agents': [{ slug: 'scout', title: 'Pathfinder' }, { slug: 'title', title: 'Title', every_task: true }] });
+    await open();
+    expect(control('Workflow').textContent).toContain('Crew');
+    await fill(prompt(), 'Greet');
+    await press('Workflow');
+    expect(document.querySelector('[role="listbox"]')!.textContent).not.toContain('Title');
+    await press(/^Pathfinder/);
+    await press('Add the task');
+    expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', flow: 'agent/scout' }]);
   });
 
   it('leaves Enter and Backspace to an input method while it composes a tag', async () => {
@@ -132,7 +145,7 @@ describe('a new task', () => {
     openWorkspace('one');
     await settle();
     await press('Add the task');
-    expect(s.sent('POST /tasks')).toEqual([{ prompt: 'As in the picture', files: ['f1'], flow: 'implement' }]);
+    expect(s.sent('POST /tasks')).toEqual([{ prompt: 'As in the picture', files: ['f1'] }]);
     expect(localStorage.getItem('wallfacer-new-task-files:one')).toBeNull();
   });
 
@@ -147,7 +160,7 @@ describe('a new task', () => {
     arrive(aKept('f1', 'a.txt'));
     await settle();
     await key(prompt(), 'Enter', { metaKey: true });
-    expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', files: ['f1'], flow: 'implement' }]);
+    expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', files: ['f1'] }]);
   });
 
   it('may be several, one for each paragraph', async () => {
@@ -159,7 +172,7 @@ describe('a new task', () => {
     await settle();
     expect(says()).toContain('Make 2 tasks, one for each paragraph');
     await press('Add 2 tasks');
-    expect(s.sent('POST /tasks/batch')).toEqual([{ tasks: [{ prompt: 'One', flow: 'implement' }, { prompt: 'Two', flow: 'implement' }] }]);
+    expect(s.sent('POST /tasks/batch')).toEqual([{ tasks: [{ prompt: 'One' }, { prompt: 'Two' }] }]);
   });
 
   it('says why a model cannot be chosen, and takes any that is written', async () => {
@@ -203,7 +216,7 @@ describe('a new task', () => {
     options()[1].click();
     await settle();
     await press('Add the task');
-    expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', flow: 'implement', depends_on: ['a'] }]);
+    expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', depends_on: ['a'] }]);
   });
 });
 

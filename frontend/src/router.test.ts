@@ -38,6 +38,13 @@ describe('the addresses of the console', () => {
     for (const time of ['time', 'timing']) expect(await wayOf(`/analytics?tab=${time}&days=7`)).toEqual(['/settings?days=7&tab=analytics&view=time']);
   });
 
+  it('leads from the former address of a fleet to the workflow', async () => {
+    expect(await wayOf('/agent-graph')).toEqual(['/agents']);
+    expect(await wayOf('/agent-graph?fleet=careful-change')).toEqual(['/agents/workflow/careful-change']);
+    expect(await wayOf('/workflows')).toEqual(['/agents']);
+    expect(router.resolve('/agents/new/workflow/careful-change').meta.needsWorkspace).toBe(true);
+  });
+
   it('says so when no page has the address', () => {
     expect(router.resolve('/nope').meta.unknown).toBe(true);
   });

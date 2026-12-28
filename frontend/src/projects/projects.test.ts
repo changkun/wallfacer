@@ -36,7 +36,7 @@ const TASKS = [
   aTask({ id: 'c', title: 'Sort the list', position: 2 }), aTask({ id: 'd', title: 'Draw a chart', position: 3, project: 'p1' }),
 ];
 async function board(answers: Record<string, unknown> = {}, tasks = TASKS) {
-  const server = serve({ 'GET /tasks/behind': { behind: {} }, 'GET /api/flows': [], ...answers });
+  const server = serve({ 'GET /tasks/behind': { behind: {} }, 'GET /api/flows': [], 'GET /api/agents': [], ...answers });
   useTaskStore().replace(tasks);
   return { ...await show(Page, { pinia }), server };
 }

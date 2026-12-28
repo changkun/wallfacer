@@ -23,7 +23,7 @@ beforeEach(() => { pinia = stores(); });
 
 async function open(events: PlannedEvent[], { at: address = '/schedule', tasks = [], ...answers }: Record<string, unknown> & { at?: string; tasks?: Task[] } = {}) {
   const server = serve({
-    'GET /api/schedule': { calendars: CALENDARS, events, problems: [] } satisfies Schedule, 'GET /api/day': NOTHING, 'PUT /api/schedule/plan': null, 'GET /api/flows': [], 'GET /routines/runs': { runs: [] },
+    'GET /api/schedule': { calendars: CALENDARS, events, problems: [] } satisfies Schedule, 'GET /api/day': NOTHING, 'PUT /api/schedule/plan': null, 'GET /api/flows': [], 'GET /api/agents': [], 'GET /routines/runs': { runs: [] },
     'POST /api/schedule/events': (e: object) => ({ id: 'new', calendar: 'own', uid: 'new', ...e }), 'PUT /api/schedule/events/e1': (e: object) => ({ id: 'e1', calendar: 'own', uid: 'e1', ...e }),
     'DELETE /api/schedule/events/e1': null, 'POST /tasks': {}, 'POST /routines': {}, ...answers,
   });
@@ -343,8 +343,8 @@ test('work that is put on the schedule is a task, and again and again a routine'
     await press(again ? 'Add the routine' : 'Add the task');
   }
   const common = { title: 'Check the links', prompt: 'Look for links that are dead.' };
-  expect(server.sent('POST /tasks')).toEqual([{ ...common, flow: 'implement', scheduled_at: withOffset(Date.parse('2030-03-04T07:30')) }]);
-  expect(server.sent('POST /routines')).toEqual([{ ...common, spawn_flow: 'implement', daily: expect.objectContaining({ at: '07:30' }) }]);
+  expect(server.sent('POST /tasks')).toEqual([{ ...common, scheduled_at: withOffset(Date.parse('2030-03-04T07:30')) }]);
+  expect(server.sent('POST /routines')).toEqual([{ ...common, daily: expect.objectContaining({ at: '07:30' }) }]);
 });
 
 test('the week shows seven days, goes to the next one, and begins an entry where it is pressed', async () => {

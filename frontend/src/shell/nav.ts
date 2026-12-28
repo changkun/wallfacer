@@ -2,7 +2,7 @@
 // the window's title and the search, so a page has one name everywhere.
 import type { RouteLocation } from 'vue-router';
 import type { IconName } from '../ui/icons';
-import { BOARD, CHAT, FILES, NOTES, PLAN, SHIPPING } from '../lib/links';
+import { AGENTS, BOARD, CHAT, FILES, NOTES, PLAN, SHIPPING } from '../lib/links';
 
 export interface NavItem {
   id: string;
@@ -25,7 +25,7 @@ export const SHELF_PAGES: NavItem[] = [
   { id: 'notes', label: 'Notes', to: NOTES, icon: 'notes' },
   { id: 'files', label: 'Files', to: FILES, icon: 'folder' },
   { id: 'whiteboard', label: 'Whiteboard', to: '/whiteboard', icon: 'whiteboard' },
-  { id: 'agent-graph', label: 'Agents', to: '/agent-graph', icon: 'graph' },
+  { id: 'agents', label: 'Agents', to: AGENTS, icon: 'graph' },
 ];
 
 /** In the menu at the foot of the rail. */

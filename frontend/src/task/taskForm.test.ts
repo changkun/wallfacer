@@ -13,8 +13,8 @@ const settings = {
 
 describe('making', () => {
   it('a task sends everything in one request, and nothing that was left empty', () => {
-    expect(creationOf(form())).toEqual({ path: '/tasks', body: { prompt: 'Greet', flow: 'implement' } });
-    expect(creationOf(form(full))).toEqual({ path: '/tasks', body: { ...settings, flow: 'implement', depends_on: ['b'] } });
+    expect(creationOf(form())).toEqual({ path: '/tasks', body: { prompt: 'Greet' } });
+    expect(creationOf(form(full))).toEqual({ path: '/tasks', body: { ...settings, depends_on: ['b'] } });
   });
 
   it('a task that may start later sends the moment', () => {
@@ -27,7 +27,7 @@ describe('making', () => {
     const { path, body } = creationOf(form({ prompt: 'One\nmore\n\n \nTwo\n', split: true, tags: ['ui'] }));
     expect(path).toBe('/tasks/batch');
     expect(body.tasks).toEqual([
-      { prompt: 'One\nmore', tags: ['ui'], flow: 'implement' }, { prompt: 'Two', tags: ['ui'], flow: 'implement' },
+      { prompt: 'One\nmore', tags: ['ui'] }, { prompt: 'Two', tags: ['ui'] },
     ]);
   });
 
@@ -37,10 +37,10 @@ describe('making', () => {
 
   it('a routine keeps every setting that a routine can have', () => {
     expect(creationOf(form({ ...full, begin: 'repeat', daily: null, every: 30, split: true }))).toEqual({
-      path: '/routines', body: { ...settings, interval_minutes: 30, spawn_flow: 'implement' },
+      path: '/routines', body: { ...settings, interval_minutes: 30 },
     });
     const daily = { at: '08:30', days: [1, 5], zone: 'Europe/Berlin' };
-    expect(creationOf(form({ begin: 'repeat', daily, files: [aKept('f1', 'list.txt')] })).body).toEqual({ prompt: 'Greet', files: ['f1'], daily, spawn_flow: 'implement' });
+    expect(creationOf(form({ begin: 'repeat', daily, files: [aKept('f1', 'list.txt')] })).body).toEqual({ prompt: 'Greet', files: ['f1'], daily });
   });
 });
 
@@ -55,6 +55,13 @@ describe('changing', () => {
 
   it('begins with the model that the task has', () => {
     expect(formOf(aTask({ model_override: 'opus' })).model).toBe('opus');
+  });
+
+  it('begins with the workflow of the task, also when it is not the one for new tasks', () => {
+    const before = formOf(aTask({ flow_id: 'crew' }));
+    expect(before.workflow).toBe('crew');
+    expect(changesOf(before, { ...before, workflow: 'agent/scout' })).toEqual({ flow: 'agent/scout' });
+    expect(formOf(aTask()).workflow).toBe('implement');
   });
 
   it('sends the budget as a whole, with the tokens that a request has given it', () => {

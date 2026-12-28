@@ -1,51 +1,49 @@
 // An agent as the form holds it, and the request that saves it.
 import type { Agent } from '../api/types';
-import { shortNameProblem } from './shortName';
+import type { AgentDraft } from '../api/types.gen';
+
+/** What an agent does with the files of a task. */
+export type Files = 'change' | 'read' | 'none';
 
 export interface AgentForm {
-  slug: string;
   title: string;
   description: string;
   model: string;
   /** A program that its file names, until another model is chosen. */
   harness: string;
-  /** Whether it gets the folders of the task. */
-  folders: boolean;
+  files: Files;
   prompt: string;
 }
 
 const READ = 'workspace.read';
 const WRITE = 'workspace.write';
-export const usesFolders = (agent: Agent) => !!agent.capabilities?.some((c) => c === READ || c === WRITE);
+export const FILES: readonly { value: Files; label: string }[] = [
+  { value: 'change', label: 'Changes files' }, { value: 'read', label: 'Only reads' }, { value: 'none', label: 'Gets no files' },
+];
+export function filesOf({ capabilities: has }: Pick<Agent | AgentDraft, 'capabilities'>): Files {
+  return has?.includes(WRITE) ? 'change' : has?.includes(READ) ? 'read' : 'none';
+}
 
 export function newAgent(): AgentForm {
-  return { slug: '', title: '', description: '', model: '', harness: '', folders: true, prompt: '' };
+  return { title: '', description: '', model: '', harness: '', files: 'change', prompt: '' };
 }
 export function formOf(agent: Agent): AgentForm {
   return {
-    slug: agent.slug, title: agent.title, description: agent.description ?? '', model: agent.model ?? '', harness: agent.harness ?? '',
-    folders: usesFolders(agent), prompt: agent.prompt_tmpl ?? '',
+    title: agent.title, description: agent.description ?? '', model: agent.model ?? '', harness: agent.harness ?? '',
+    files: filesOf(agent), prompt: agent.prompt_tmpl ?? '',
   };
 }
-export function copyOf(agent: Agent): AgentForm {
-  return { ...formOf(agent), slug: '', title: `${agent.title || agent.slug} (copy)` };
-}
+export const copyOf = (agent: Agent): AgentForm => ({ ...formOf(agent), title: `${agent.title || agent.slug} (copy)` });
+export const drafted = (draft: AgentDraft): AgentForm => ({ ...newAgent(), title: draft.title, description: draft.description, files: filesOf(draft), prompt: draft.prompt_tmpl });
 
-/** The body that saves it. What the form does not show stays as it is in from. */
-export function bodyOf(form: AgentForm, from?: Agent) {
+/** The body that saves it under a short name. What the form does not show stays as it is in from. */
+export function bodyOf(form: AgentForm, slug: string, from?: Agent) {
   const has = from?.capabilities ?? [];
-  let capabilities = has;
-  if (!form.folders) capabilities = has.filter((c) => c !== READ && c !== WRITE);
-  else if (!has.includes(READ) && !has.includes(WRITE)) capabilities = [...has, WRITE];
+  const asks: string[] = form.files === 'change' ? [WRITE] : form.files === 'read' ? [READ] : [];
+  const capabilities = [...asks, ...has.filter((c) => c !== READ && c !== WRITE)];
   return {
-    slug: form.slug, title: form.title.trim(), description: form.description.trim(), model: form.model, harness: form.harness,
+    slug, title: form.title.trim(), description: form.description.trim(), model: form.model, harness: form.harness,
     prompt_tmpl: form.prompt, prompt_template_name: from && !from.builtin ? from.prompt_template_name ?? '' : '',
     multiturn: from?.multiturn ?? false, capabilities,
   };
-}
-
-/** What is wrong with it, or ''. taken are the short names of the others, for a new one. */
-export function problemOf(form: AgentForm, taken?: ReadonlySet<string>): string {
-  if (!form.title.trim()) return 'Give the agent a name.';
-  return taken ? shortNameProblem(form.slug, taken) : '';
 }

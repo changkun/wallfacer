@@ -45,7 +45,7 @@ const box = (text: string) => [...document.querySelectorAll('label')].find((l) =
 /** A server with these issues, which reads any of them. */
 function server(list: unknown = LIST, over: Record<string, unknown> = {}) {
   return serve({
-    'GET /api/flows': [], 'POST /tasks': aTask({ id: 'n' }), 'GET /issues': list,
+    'GET /api/flows': [], 'GET /api/agents': [], 'POST /tasks': aTask({ id: 'n' }), 'GET /issues': list,
     'GET /issues/text': (_: never, url: URL) => {
       const called = url.searchParams.get('name') ?? /linear\.app\/.*\/(.*-\d+)$/.exec(url.searchParams.get('url')!)?.[1];
       if (called) {
@@ -76,7 +76,7 @@ describe('a task for an issue', () => {
 
     await press('Add the task');
     expect(s.sent('POST /tasks')).toEqual([{
-      prompt: 'Resolve the issue #3 of acme/app.', flow: 'implement', title: 'The export has the wrong week',
+      prompt: 'Resolve the issue #3 of acme/app.', title: 'The export has the wrong week',
       about: { kind: 'issue', source: 'acme/app', id: '3', title: 'The export has the wrong week', url: `${APP}/issues/3`, closes: true },
     }]);
     expect(useNewTaskStore().untouched).toBe(true);
@@ -95,7 +95,7 @@ describe('a task for an issue', () => {
 
     await press('The task is not for this issue');
     await press('Add the task');
-    expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Look at the time zone first.\n\nResolve the issue #3 of acme/app.', flow: 'implement' }]);
+    expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Look at the time zone first.\n\nResolve the issue #3 of acme/app.' }]);
   });
 
   it('finds an issue by its words, its author and its number', async () => {
@@ -264,7 +264,7 @@ describe('a task for an issue', () => {
 
   it('can still be for none, or leave the issue open, while it is in the backlog', async () => {
     const about: TaskAbout = { kind: 'issue', source: 'acme/app', id: '3', title: 'The wrong week', url: `${APP}/issues/3`, closes: true };
-    const s = serve({ 'GET /api/flows': [], 'PATCH /tasks/t': aTask({ id: 't' }) });
+    const s = serve({ 'GET /api/flows': [], 'GET /api/agents': [], 'PATCH /tasks/t': aTask({ id: 't' }) });
     await show(EditTaskDialog, { pinia, props: { task: aTask({ id: 't', prompt: 'Greet', about }) } });
     box('Close it when the work lands').click();
     await settle();

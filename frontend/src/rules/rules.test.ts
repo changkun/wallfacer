@@ -72,7 +72,7 @@ describe('a card', () => {
 });
 
 it('a routine says that it does not run by itself, in the list and on the board', async () => {
-  serve({ 'GET /api/flows': [] });
+  serve({ 'GET /api/flows': [], 'GET /api/agents': [] });
   const task = aTask({ kind: 'routine', title: 'Weekly cleanup', routine_enabled: true });
   useTaskStore().replace([task]);
   const inTheList = await show(RoutineList, { pinia });
@@ -91,7 +91,7 @@ describe('a choice of the model', () => {
     ['for a task', NewTaskDialog, 'Model', { open: true }],
     ['for a chat', ChatComposer, 'Model for the next message', { chat: 'c1' }],
   ])('%s offers those that a rule allows, and says why not the others', async (_, screen, field, props) => {
-    serve({ 'GET /api/flows': [], 'GET /agent/commands': [], 'GET /files': [] });
+    serve({ 'GET /api/flows': [], 'GET /api/agents': [], 'GET /agent/commands': [], 'GET /files': [] });
     underRules({ accounts: ['claude'] });
     await show(screen, { pinia, props });
     if ('open' in props) await press(/^More options/);

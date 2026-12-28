@@ -15,14 +15,14 @@ const aRoutine = (over: Partial<Task> = {}) => aTask({
   routine_enabled: true, routine_spawn_flow: 'careful', routine_next_run: inMinutes(60), ...over,
 });
 const NO_EVENTS = { calendars: [], events: [], problems: [] };
-const FLEETS = [{ slug: 'implement', name: 'Implement', steps: [] }, { slug: 'careful', name: 'Careful work', steps: [] }];
+const WORKFLOWS = [{ slug: 'implement', name: 'Implement', steps: [] }, { slug: 'careful', name: 'Careful work', steps: [] }];
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); });
 
 async function open(routines: Task[], answers: Parameters<typeof serve>[0] = {}) {
   const server = serve({
-    'GET /api/flows': FLEETS, 'GET /api/config': {}, 'GET /api/schedule': NO_EVENTS, 'GET /routines/runs': { runs: [] }, 'PATCH /routines/r1': {}, 'PATCH /routines/r1/schedule': {},
+    'GET /api/flows': WORKFLOWS, 'GET /api/agents': [], 'GET /api/config': {}, 'GET /api/schedule': NO_EVENTS, 'GET /routines/runs': { runs: [] }, 'PATCH /routines/r1': {}, 'PATCH /routines/r1/schedule': {},
     'POST /routines/r1/trigger': {}, 'POST /routines': {}, ...answers,
   });
   const tasks = useTaskStore();
@@ -32,7 +32,7 @@ async function open(routines: Task[], answers: Parameters<typeof serve>[0] = {})
 }
 const row = (name: string) => [...document.querySelectorAll('li')].find((el) => el.textContent!.includes(name))!;
 
-test('a routine shows its name, its fleet, and when it runs', async () => {
+test('a routine shows its name, its workflow, and when it runs', async () => {
   await open([aRoutine(), aRoutine({ id: 'r2', title: '', prompt: 'Sum up the week\nfor everybody', routine_enabled: false }), aTask({ title: 'An ordinary task' })]);
   expect(row('Weekly cleanup').textContent).toContain('Next run in 1h');
   expect(row('Weekly cleanup').textContent).toContain('Careful work');
@@ -53,7 +53,7 @@ test('the list follows a routine that is changed or added elsewhere', async () =
 });
 
 test('a list that could not be loaded is not called empty', async () => {
-  serve({ 'GET /api/flows': FLEETS, 'GET /api/schedule': NO_EVENTS, 'GET /routines/runs': { runs: [] }, 'GET /tasks': new Refusal(500, 'The disk is full.') });
+  serve({ 'GET /api/flows': WORKFLOWS, 'GET /api/agents': [], 'GET /api/schedule': NO_EVENTS, 'GET /routines/runs': { runs: [] }, 'GET /tasks': new Refusal(500, 'The disk is full.') });
   await useTaskStore().refresh();
   await show(SchedulePage, { pinia, at: '/schedule?tab=routines' });
   expect(alerts()[0]).toContain('The routines could not be loaded. The disk is full.');
@@ -86,7 +86,7 @@ test('a new routine is written in the form of a task and has a name of its own',
   await fill(field('Name'), 'Three ideas');
   await press('Add the routine');
   expect(server.sent('POST /routines')).toEqual([
-    expect.objectContaining({ title: 'Three ideas', prompt: expect.stringContaining('three highest-impact'), daily: { at: '09:00', days: [], zone: zoneHere() }, spawn_flow: 'implement' }),
+    expect.objectContaining({ title: 'Three ideas', prompt: expect.stringContaining('three highest-impact'), daily: { at: '09:00', days: [], zone: zoneHere() } }),
   ]);
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
@@ -94,7 +94,7 @@ test('a new routine is written in the form of a task and has a name of its own',
 test('the prompt of a routine can be changed, and only what changed is sent', async () => {
   const { server } = await open([aRoutine({ tags: ['chore'] })]);
   await press('Weekly cleanup');
-  expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Fleet: Careful work · Tags: chore');
+  expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Workflow: Careful work · Tags: chore');
   await fill(field('What the agent should do'), 'Remove what nobody used for a year.');
   await press('Save');
   expect(server.sent('PATCH /routines/r1')).toEqual([{ prompt: 'Remove what nobody used for a year.' }]);

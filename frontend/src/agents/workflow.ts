@@ -1,8 +1,7 @@
-// A fleet as it is read and edited: stages, one after the other, each with the
+// A workflow as it is read and edited: stages, one after the other, each with the
 // agents that work at the same time. The server calls it a flow and lists its
 // steps, each with the others it runs next to.
-import type { Flow, FlowStep } from '../api/types';
-import { shortNameProblem } from './shortName';
+import type { Agent, Flow, FlowStep } from '../api/types';
 
 /**
  * How the agents share the work: in a fixed order, handed out by the first
@@ -21,25 +20,31 @@ export interface Step {
   name: string;
   /** Whether the run goes on when it fails. */
   optional: boolean;
-  /** The agent whose answer it gets, or '' for the task itself. */
+  /** The one agent whose answer it gets, or '' for the answers of all before it. */
   from: string;
+  /** The agent that gets the work again when this one finds it wanting, or '' for one that does not judge. */
+  backTo: string;
+  /** How often it can send the work back. */
+  atMost: number;
 }
 
-/** How often work can be handed on in a fleet that does not say it. */
+/** How often work can be handed on, and sent back, in a workflow that does not say it. */
 export const DEFAULT_DEPTH = 3;
+export const DEFAULT_ROUNDS = 3;
+export const MOST_ROUNDS = 10;
 
-export interface FleetDraft {
+export interface Workflow {
+  /** Empty for one that is not saved yet. */
   slug: string;
   name: string;
   description: string;
-  isNew: boolean;
   how: Coordination;
   /** How often in a row work can be handed on. */
   depth: number;
   stages: Step[][];
 }
 
-/** Steps that name each other, on either side, are one stage, as when the fleet runs. */
+/** Steps that name each other, on either side, are one stage, as when the workflow runs. */
 export function stagesOf(steps: readonly FlowStep[] | null | undefined): Step[][] {
   const all = steps ?? [];
   const beside = (a: FlowStep, b: FlowStep) => !!a.run_in_parallel_with?.includes(b.agent_slug) || !!b.run_in_parallel_with?.includes(a.agent_slug);
@@ -50,68 +55,81 @@ export function stagesOf(steps: readonly FlowStep[] | null | undefined): Step[][
     const stage = [first];
     for (const step of stage) for (const other of [...left]) if (beside(step, other) && left.delete(other)) stage.push(other);
     stage.sort((a, b) => all.indexOf(a) - all.indexOf(b));
-    stages.push(stage.map((s) => ({ agent: s.agent_slug, name: s.agent_name ?? '', optional: !!s.optional, from: s.input_from ?? '' })));
+    stages.push(stage.map((s) => ({
+      agent: s.agent_slug, name: s.agent_name ?? '', optional: !!s.optional, from: s.input_from ?? '', backTo: s.back_to ?? '', atMost: s.at_most || DEFAULT_ROUNDS,
+    })));
   }
   return stages;
 }
 
-export function newFleet(): FleetDraft {
-  return { slug: '', name: '', description: '', isNew: true, how: 'sequence', depth: DEFAULT_DEPTH, stages: [] };
+export function newWorkflow(): Workflow {
+  return { slug: '', name: '', description: '', how: 'sequence', depth: DEFAULT_DEPTH, stages: [] };
 }
 
-export function draftOf(flow: Flow): FleetDraft {
+export function workflowOf(flow: Flow): Workflow {
   return {
-    slug: flow.slug, name: flow.name, description: flow.description ?? '', isNew: false,
+    slug: flow.slug, name: flow.name, description: flow.description ?? '',
     how: coordinationOf(flow), depth: flow.max_handoff_depth || DEFAULT_DEPTH, stages: stagesOf(flow.steps),
   };
 }
 
-export function copyOf(flow: Flow): FleetDraft {
-  return { ...draftOf(flow), slug: '', name: `${flow.name || flow.slug} (copy)`, isNew: true };
+export function copyOf(flow: Flow): Workflow {
+  return { ...workflowOf(flow), slug: '', name: `${flow.name || flow.slug} (copy)` };
 }
 
-/** The body that saves it. */
-export function bodyOf(draft: FleetDraft) {
+/** The body that saves it under a short name. What does not fit the order any more is left out. */
+export function bodyOf(draft: Workflow, slug: string) {
   const planned = draft.how !== 'sequence';
+  const before = (step: Step, other: string) => (!planned && sourcesFor(draft.stages, step.agent).some((s) => s.agent === other) ? other : '');
   return {
-    slug: draft.slug, name: draft.name.trim(), description: draft.description.trim(),
+    slug, name: draft.name.trim(), description: draft.description.trim(),
     dynamic: planned, topology: draft.how === 'mesh' ? 'mesh' : 'orchestrator-worker',
     max_handoff_depth: draft.how === 'mesh' ? draft.depth : 0,
     steps: draft.stages.flatMap((stage) => stage.map((step) => ({
-      agent_slug: step.agent, optional: step.optional,
-      input_from: sourcesFor(draft.stages, step.agent).some((s) => s.agent === step.from) ? step.from : '',
+      agent_slug: step.agent, optional: step.optional, input_from: before(step, step.from),
+      back_to: before(step, step.backTo), at_most: before(step, step.backTo) ? step.atMost : 0,
       run_in_parallel_with: stage.filter((other) => other !== step).map((other) => other.agent),
     }))),
   };
 }
 
-export function problemOf(draft: FleetDraft, taken: ReadonlySet<string>): string {
-  if (!draft.name.trim()) return 'Give the fleet a name.';
-  const wrong = draft.isNew ? shortNameProblem(draft.slug, taken) : '';
-  if (wrong) return wrong;
+/** Why it cannot be saved, or ''. */
+export function problemOf(draft: Workflow): string {
+  if (!draft.name.trim()) return 'Give the workflow a name.';
   const steps = draft.stages.flat();
   if (!steps.length) return 'Add at least one agent.';
   const missing = steps.find((s) => !s.name);
-  if (missing) return `There is no agent “${missing.agent}” any more. Remove it from the fleet.`;
-  return draft.how === 'mesh' && !(draft.depth > 0 && Number.isInteger(draft.depth)) ? 'The number of handoffs is a whole number from 1.' : '';
+  if (missing) return `There is no agent “${missing.agent}” any more. Take it out.`;
+  const whole = (n: number, most: number) => Number.isInteger(n) && n > 0 && n <= most;
+  if (draft.how === 'mesh' && !whole(draft.depth, Infinity)) return 'The number of handoffs is a whole number from 1.';
+  return steps.every((s) => !s.backTo || whole(s.atMost, MOST_ROUNDS)) ? '' : `Work can be sent back 1 to ${MOST_ROUNDS} times.`;
+}
+
+/** Who works in it and how, in a few words, for a list. */
+export function inWords(flow: Flow): string {
+  const stages = stagesOf(flow.steps).map((stage) => stage.map((s) => s.name || s.agent).join(' and '));
+  if (coordinationOf(flow) === 'sequence') return stages.join(', then ');
+  return `${stages[0]} and ${stages.length - 1} more, who share out the work`;
 }
 
 const stageOf = (stages: Step[][], agent: string) => stages.findIndex((stage) => stage.some((s) => s.agent === agent));
 
-/** The steps whose answer an agent can get: those that are done before it starts. */
+/** The steps that are done before an agent starts. It can get their answers, and send work back to them. */
 export function sourcesFor(stages: Step[][], agent: string): Step[] {
   return stages.slice(0, Math.max(0, stageOf(stages, agent))).flat();
 }
 
 // The changes below give new stages and leave the old ones as they are.
 
-export function added(stages: Step[][], agent: { slug: string; title: string }): Step[][] {
+/** With an agent as a stage of its own, which becomes the one at the given place. */
+export function added(stages: Step[][], agent: Pick<Agent, 'slug' | 'title'>, at: number): Step[][] {
   if (stageOf(stages, agent.slug) >= 0) return stages;
-  return [...stages, [{ agent: agent.slug, name: agent.title || agent.slug, optional: false, from: '' }]];
+  return stages.toSpliced(at, 0, [{ agent: agent.slug, name: agent.title || agent.slug, optional: false, from: '', backTo: '', atMost: DEFAULT_ROUNDS }]);
 }
 
 export function removed(stages: Step[][], agent: string): Step[][] {
-  const left = stages.map((stage) => stage.filter((s) => s.agent !== agent).map((s) => (s.from === agent ? { ...s, from: '' } : s)));
+  const forgets = (s: Step) => ({ ...s, from: s.from === agent ? '' : s.from, backTo: s.backTo === agent ? '' : s.backTo });
+  const left = stages.map((stage) => stage.filter((s) => s.agent !== agent).map(forgets));
   return left.filter((stage) => stage.length);
 }
 
@@ -145,6 +163,11 @@ export function leading(stages: Step[][], agent: string): Step[][] {
   if (!step) return stages;
   return [[step], ...stages.map((stage) => stage.filter((s) => s !== step)).filter((stage) => stage.length)];
 }
+
+/** Those that work at the same time. */
+export const besides = (stages: Step[][], agent: string): Step[] => (stages[stageOf(stages, agent)] ?? []).filter((s) => s.agent !== agent);
+/** Those of the stage before it, which it can join. */
+export const stageBefore = (stages: Step[][], agent: string): Step[] => stages[stageOf(stages, agent) - 1] ?? [];
 
 export function changedStep(stages: Step[][], agent: string, change: Partial<Step>): Step[][] {
   return stages.map((stage) => stage.map((s) => (s.agent === agent ? { ...s, ...change } : s)));

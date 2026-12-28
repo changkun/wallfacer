@@ -98,6 +98,8 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
       recorded?: boolean;
       look_at?: string[]; linear_teams?: string[];
       notes_hidden?: boolean;
+      /** the short name of the one for new tasks, or empty for the usual one */
+      workflow?: string;
       shown?: boolean;
       /** of the one that it belongs to, or empty for the person alone */
       organization?: string;

@@ -25,7 +25,7 @@ beforeEach(() => removeStored('wallfacer-schedule-calendar'));
 
 async function open(events: PlannedEvent[] = [], answers: Record<string, unknown> = {}, calendars = [OWN, READ, HIDDEN, PRIVATE]) {
   const server = serve({
-    'GET /api/schedule': () => ({ calendars, events, problems: [] }), 'GET /api/flows': [], 'PUT /api/schedule/plan': null,
+    'GET /api/schedule': () => ({ calendars, events, problems: [] }), 'GET /api/flows': [], 'GET /api/agents': [], 'PUT /api/schedule/plan': null,
     'POST /api/schedule/events': (e: EditableEvent) => ({ calendar: 'own', ...e, id: `is-${e.id}`, uid: 'new@google.com', version: '"1"' }),
     [ONE]: (_: unknown, url: URL) => (url.searchParams.get('series') ? series : alone),
     'PUT /api/schedule/events/yoga_1': (e: object) => ({ ...alone, ...e }), 'PUT /api/schedule/events/yoga': (e: object) => ({ ...series, ...e }),

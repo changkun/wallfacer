@@ -14,7 +14,7 @@ import AppSwitch from '../ui/AppSwitch.vue';
 import { besideControls } from '../ui/besideControls';
 import { lastRun, nextRun, timesText, useRoutineActions } from './schedule';
 
-const props = defineProps<{ routine: Task; fleet: string }>();
+const props = defineProps<{ routine: Task; workflow: string }>();
 const emit = defineEmits<{ open: [] }>();
 
 const now = useNow();
@@ -41,7 +41,7 @@ const choose = (id: typeof MENU[number]['id']) => (id === 'run' ? schedule.runNo
         <span>{{ timesText(routine) }}</span>
         <span :title="dateTime(routine.routine_next_run, now)">{{ nextRun(routine, now, rules.against('autoimplement')) }}</span>
         <span :title="dateTime(routine.routine_last_fired_at, now)">{{ lastRun(routine, now) }}</span>
-        <span>{{ fleet }}</span>
+        <span>{{ workflow }}</span>
         <span v-if="projects.nameOf(routine.project)">{{ projects.nameOf(routine.project) }}</span>
       </p>
     </div>

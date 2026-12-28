@@ -20,18 +20,18 @@ import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import DependencyPicker from './DependencyPicker.vue';
-import FleetField from './FleetField.vue';
 import IssueLine from './IssueLine.vue';
 import IssuePicker from './IssuePicker.vue';
 import TagField from './TagField.vue';
 import { taskTexts } from './readyTexts';
 import { paragraphs, type Beginning, type TaskForm } from './taskForm';
+import WorkflowField from './WorkflowField.vue';
 
 const form = defineModel<TaskForm>({ required: true });
 const props = defineProps<{
   /** The task that is changed; without one, the form makes a new task. */
   taskId?: string;
-  /** It is a routine, which always repeats. One that exists keeps its fleet and its tags. */
+  /** It is a routine, which always repeats. One that exists keeps its workflow and its tags. */
   routine?: boolean;
 }>();
 const emit = defineEmits<{ submit: [] }>();
@@ -101,9 +101,9 @@ function onKeydown(e: KeyboardEvent) {
         <span class="task-form__label">Project</span>
         <ProjectSelect v-model="form.project" block />
       </div>
-      <div v-if="!taskId" class="task-form__cell">
-        <span class="task-form__label">Fleet</span>
-        <FleetField v-model="form.fleet" />
+      <div v-if="!routine || !taskId" class="task-form__cell">
+        <span class="task-form__label">Workflow</span>
+        <WorkflowField v-model="form.workflow" />
       </div>
       <div v-if="!routine || !taskId" class="task-form__cell">
         <span class="task-form__label">Tags</span>

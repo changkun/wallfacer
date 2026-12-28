@@ -59,13 +59,13 @@ describe('an event', () => {
 describe('work', () => {
   it('that is done once is a task that starts then', () => {
     expect(workOf(form({ kind: 'task', prompt: ' Tidy up ' }))).toEqual({
-      path: '/tasks', body: { title: 'Review', prompt: 'Tidy up', flow: 'implement', scheduled_at: withOffset(at(4, 10)) },
+      path: '/tasks', body: { title: 'Review', prompt: 'Tidy up', scheduled_at: withOffset(at(4, 10)) },
     });
   });
 
   it('that is done again and again is a routine', () => {
     expect(workOf(form({ kind: 'task', prompt: 'Tidy up', again: true, days: [5], from: '16:00' }))).toEqual({
-      path: '/routines', body: { title: 'Review', prompt: 'Tidy up', spawn_flow: 'implement', daily: { at: '16:00', days: [5], zone: zoneHere() } },
+      path: '/routines', body: { title: 'Review', prompt: 'Tidy up', daily: { at: '16:00', days: [5], zone: zoneHere() } },
     });
   });
 });

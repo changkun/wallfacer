@@ -3,6 +3,7 @@
 // changes a task that is still in the backlog.
 import type { AttachedFile, Daily, Task } from '../api/types';
 import type { TaskAbout } from '../api/types.gen';
+import { USUAL } from '../agents/definitions';
 import { idsOf } from '../attachments/files';
 import { momentField, zoneHere } from '../lib/days';
 import { instant } from '../lib/format';
@@ -21,7 +22,8 @@ export interface TaskForm {
   /** Each paragraph of the prompt is a task of its own. */
   split: boolean;
   criteria: string;
-  fleet: string;
+  /** The short name of the workflow, or '' for the one that the workspace has for new tasks. */
+  workflow: string;
   tags: string[];
   dependsOn: string[];
   begin: Beginning;
@@ -47,7 +49,7 @@ const everyMorning = (): Daily => ({ at: '09:00', days: [], zone: zoneHere() });
 
 export function emptyForm(project = ''): TaskForm {
   return {
-    project, prompt: '', files: [], about: null, split: false, criteria: '', fleet: 'implement', tags: [], dependsOn: [], begin: 'manual', at: '', every: 60, daily: everyMorning(),
+    project, prompt: '', files: [], about: null, split: false, criteria: '', workflow: '', tags: [], dependsOn: [], begin: 'manual', at: '', every: 60, daily: everyMorning(),
     harness: '', model: '', minutes: '', cost: '', tokens: 0,
   };
 }
@@ -57,7 +59,7 @@ export function formOf(task: Task): TaskForm {
   const at = Number.isNaN(start) ? '' : momentField(start);
   return {
     ...emptyForm(task.project),
-    prompt: task.prompt, files: [...task.files ?? []], about: task.about ?? null, criteria: task.criteria ?? '', tags: [...task.tags ?? []], dependsOn: [...task.depends_on ?? []],
+    prompt: task.prompt, files: [...task.files ?? []], about: task.about ?? null, criteria: task.criteria ?? '', workflow: task.flow_id || USUAL, tags: [...task.tags ?? []], dependsOn: [...task.depends_on ?? []],
     begin: at ? 'at' : 'manual', at, harness: task.sandbox ?? '', model: task.model_override ?? '',
     minutes: task.budget?.minutes || '', cost: task.budget?.cost_usd || '', tokens: task.budget?.tokens ?? 0,
   };
@@ -92,6 +94,7 @@ function values(form: TaskForm) {
     files: idsOf(form.files),
     about: form.about,
     criteria: form.criteria.trim(),
+    flow: form.workflow,
     tags: form.tags,
     depends_on: form.dependsOn,
     scheduled_at: form.begin === 'at' ? new Date(form.at).toISOString() : null,
@@ -106,14 +109,14 @@ export const timesOf = ({ daily, every }: Pick<TaskForm, 'daily' | 'every'>) => 
 
 /** The request that makes what the form describes. What was left empty is not in it. */
 export function creationOf(form: TaskForm): { path: string; body: Record<string, unknown> } {
-  const { depends_on, scheduled_at, about, ...rest } = values(form);
+  const { depends_on, scheduled_at, about, flow, ...rest } = values(form);
   const common = { project: form.project, ...rest };
   if (form.begin === 'repeat') {
-    return { path: '/routines', body: { ...given(common), ...timesOf(form), spawn_flow: form.fleet } };
+    return { path: '/routines', body: { ...given({ ...common, spawn_flow: flow }), ...timesOf(form) } };
   }
   // An issue has a title that people know. Any other task is named by what it says.
   const title = about?.kind === 'issue' ? about.title : '';
-  const task = { ...given({ ...common, title, about, depends_on, scheduled_at }), flow: form.fleet };
+  const task = given({ ...common, title, about, depends_on, scheduled_at, flow });
   const prompts = form.split ? paragraphs(form.prompt) : [];
   if (prompts.length < 2) return { path: '/tasks', body: task };
   return { path: '/tasks/batch', body: { tasks: prompts.map((prompt) => ({ ...task, prompt })) } };

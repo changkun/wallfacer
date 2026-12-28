@@ -6,8 +6,8 @@ import type { Task } from '../api/types';
 import { instant } from '../lib/format';
 import { useTaskStore } from '../stores/tasks';
 import LoadState from '../ui/LoadState.vue';
-import { useFleetOf } from './fleets';
 import RoutineRow from './RoutineRow.vue';
+import { useWorkflowOf } from './workflow';
 
 const emit = defineEmits<{ open: [Task] }>();
 
@@ -19,13 +19,13 @@ const list = {
   loading: computed({ get: () => !tasks.loaded && !tasks.error, set: () => {} }),
   reload: tasks.refresh,
 };
-const fleetOf = useFleetOf();
+const workflowOf = useWorkflowOf();
 </script>
 
 <template>
   <LoadState :of="list" failed="The routines could not be loaded." :is-empty="(all) => !all.length">
     <ul class="card routines">
-      <RoutineRow v-for="routine in routines" :key="routine.id" :routine="routine" :fleet="fleetOf(routine)" @open="emit('open', routine)" />
+      <RoutineRow v-for="routine in routines" :key="routine.id" :routine="routine" :workflow="workflowOf(routine)" @open="emit('open', routine)" />
     </ul>
     <template #empty>
       <p class="routines__none">No routines yet. One makes a new task again and again, such as an audit of the dependencies each Monday.</p>

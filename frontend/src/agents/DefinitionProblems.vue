@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The files of agents and fleets that could not be used, for the person who
+// The files of agents and workflows that could not be used, for the person who
 // edits them.
 import type { DefinitionProblem } from '../api/types';
 import { plural } from '../lib/format';
@@ -7,7 +7,7 @@ import AppIcon from '../ui/AppIcon.vue';
 
 defineProps<{ problems: DefinitionProblem[]; busy: boolean }>();
 const emit = defineEmits<{ again: [] }>();
-const KIND: Record<string, string> = { agent: 'Agent', flow: 'Fleet' };
+const KIND: Record<string, string> = { agent: 'Agent', flow: 'Workflow' };
 </script>
 
 <template>
@@ -25,7 +25,6 @@ const KIND: Record<string, string> = { agent: 'Agent', flow: 'Fleet' };
 
 <style scoped>
 .file-problems {
-  margin-bottom: 14px;
   padding: 10px 14px;
   border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
   border-radius: var(--r-lg);

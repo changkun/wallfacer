@@ -162,7 +162,7 @@ describe('a routine', () => {
   it('says its project, and changes it in its form', async () => {
     const routine = aTask({ id: 'r1', kind: 'routine', title: 'Weekly cleanup', prompt: 'Clean up.', routine_interval_seconds: 3600, routine_enabled: true, project: 'p1' });
     const server = serve({
-      'GET /api/flows': [], 'GET /api/config': {}, 'GET /api/schedule': { calendars: [], events: [], problems: [] }, 'GET /routines/runs': { runs: [] },
+      'GET /api/flows': [], 'GET /api/agents': [], 'GET /api/config': {}, 'GET /api/schedule': { calendars: [], events: [], problems: [] }, 'GET /routines/runs': { runs: [] },
       ...moved('first'), 'POST /routines': {},
     });
     useTaskStore().replace([routine]);
