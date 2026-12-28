@@ -316,8 +316,8 @@ func TestRenderSpecSystemNonempty_PrefersExisting(t *testing.T) {
 
 // TestPromptRegistry_SpecOverridable exercises the full
 // write → render → delete → render cycle for both spec_system_*
-// templates. Required by agent-system-prompts.md so that users can
-// customize the agent's framing without forking the binary.
+// templates, so that users can customize the agent's framing without
+// forking the binary.
 func TestPromptRegistry_SpecOverridable(t *testing.T) {
 	for _, name := range []string{"spec_system_empty", "spec_system_nonempty"} {
 		t.Run(name, func(t *testing.T) {

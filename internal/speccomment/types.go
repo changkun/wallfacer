@@ -8,8 +8,6 @@
 // instance client (relay to browsers), the anchoring helpers in internal/spec,
 // and the handler (browser endpoints), so they live in a leaf package with no
 // dependency on any of them.
-//
-// See specs/cloud/latere-integration/coordination-plane/spec-comments.md.
 package speccomment
 
 import (

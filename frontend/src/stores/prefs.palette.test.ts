@@ -1,8 +1,7 @@
 // The color-palette axis (Slack-style selectable themes) is orthogonal to
 // light/dark: prefs.palette persists at wallfacer-palette and applies as
 // <html data-palette>, with the default palette (graphite) carrying no attribute
-// so the page matches the default first paint. See
-// specs/shared/visual-identity/theme-system.md.
+// so the page matches the default first paint.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 

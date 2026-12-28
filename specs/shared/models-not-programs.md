@@ -40,7 +40,7 @@ The maintainer decided on 2026-12-26: *no screen makes people aware of the harne
 may stay, as long as they share one base that is easy to maintain.*
 
 This replaces the plan of October 2026 to keep Topos only and to drop fleets
-([platform-native](../.archive/shared/platform-native.md)). Agents and fleets stay.
+([why](../ideas.md#not-one-harness-for-everything)). Agents and fleets stay.
 
 ## What a person sees
 

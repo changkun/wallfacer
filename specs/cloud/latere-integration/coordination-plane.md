@@ -1,8 +1,7 @@
 ---
 title: Cloud Coordination Plane
 status: drafted
-depends_on:
-  - specs/identity/auth-by-default.md
+depends_on: []
 affects:
   - internal/coordinator/
   - internal/server/web.go
@@ -266,9 +265,9 @@ This plane is the one channel by which a **local instance phones home**.
   dashboards + the coordinator read-model store)
 - [remote-control](../../identity/remote-control.md), the command-router
   capability on this connection (phase 3)
-- [spec-comments](../../.archive/cloud/latere-integration/coordination-plane/spec-comments.md)
-  (archived as built; phase 4 cloud-resident threads + relay;
-  export-friendly schema; git-export is a follow-up leaf)
+- spec comments (built, see [Comments](../../../docs/internals/comments.md); phase 4
+  cloud-resident threads + relay; export-friendly schema;
+  [git-export](../../ideas.md#comments-that-are-also-kept-in-the-repository) is an idea without a spec)
 - [data-boundary-enforcement](../data-boundary-enforcement.md), which governs the
   phone-home channel (phase 5, lands with phase 1)
 

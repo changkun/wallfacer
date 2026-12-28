@@ -197,7 +197,7 @@ sentence and what git or the command said, above the buttons.
 
 ## What this changes in earlier decisions
 
-[Platform-native](../.archive/shared/platform-native.md), archived since, lists "changing the
+Platform-native, a plan that was dropped since, lists "changing the
 commit pipeline" as something it does not do. That stays true for that spec; this one does. The
 settings `WALLFACER_AUTO_PUSH` and its threshold are replaced by *where work lands*.
 Who has automatic push on gets *the remote*. The threshold goes away, because a push

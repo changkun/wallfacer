@@ -1,8 +1,7 @@
 ---
 title: Per-Task Host Path References
 status: drafted
-depends_on:
-  - specs/foundations/file-explorer.md
+depends_on: []
 affects:
   - internal/store/models.go
   - internal/runner/execute.go

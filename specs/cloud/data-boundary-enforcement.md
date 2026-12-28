@@ -83,9 +83,7 @@ allow-listed metadata projection, and spec-comment events. Three controls:
    allow-listed classes cross) and the opt-in gate. The precise projection field
    list is owned by the metadata-projection leaf
    (`coordination-plane/metadata-projection.md`); the comment payload schema is
-   owned by the archived
-   [spec-comments](../.archive/cloud/latere-integration/coordination-plane/spec-comments.md)
-   spec. This
+   `internal/speccomment`. This
    spec enforces that whatever those leaves enumerate is the only thing that
    crosses, and that an unlisted field is dropped before export.
 

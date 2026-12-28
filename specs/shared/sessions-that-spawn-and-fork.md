@@ -19,7 +19,7 @@ dispatched_task_id: null
 
 A direction and the questions it raises, not a design. It is recorded so that the board
 and a hosted board are not designed against the old picture. It began as the third
-decision of [platform-native](../.archive/shared/platform-native.md), whose other two are dropped.
+decision of a plan for the platform, whose other two are dropped.
 
 Messages between tasks no longer wait for this:
 [messages between tasks](messages-between-tasks.md) proposes them for every

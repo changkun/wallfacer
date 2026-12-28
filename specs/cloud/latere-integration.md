@@ -1,8 +1,7 @@
 ---
 title: Latere Platform Integration
 status: drafted
-depends_on:
-  - specs/identity/authentication.md
+depends_on: []
 affects:
   - internal/executor/
   - internal/runner/
@@ -91,10 +90,8 @@ Cloud work has two independent axes that share only the signed-in principal.
 
 Axis A is wallfacer's own domain (specs, tasks, board presence across a
 user's own instances) and is not a platform capability. Axis B is one executor
-over `/v1/agents`, and it is the only remote executor. Dispatching to another
-vendor's hosted agents
-([claude-managed-agents.md](../.archive/cloud/claude-managed-agents.md),
-[antigravity.md](../.archive/cloud/antigravity.md)) is archived as outdated.
+over `/v1/agents`, and it is the only remote executor. Another vendor's hosted
+agents are an [idea](../ideas.md#hosted-agents-of-other-vendors).
 
 ## What wallfacer owns
 
@@ -141,7 +138,7 @@ seam is inert and local behavior is byte-identical to a build without it.
 
 | Seam | Platform side | Wallfacer side | Status | Spec |
 |------|---------------|----------------|--------|------|
-| **Identity** | `auth.latere.ai` | `internal/auth` middleware over `authkit/jwt` and `authkit/oidc`; `authkit.Identity{Sub,OrgID}` principal | shipped | [authentication.md](../.archive/identity/authentication.md) |
+| **Identity** | `auth.latere.ai` | `internal/auth` middleware over `authkit/jwt` and `authkit/oidc`; `authkit.Identity{Sub,OrgID}` principal | shipped | [Accounts](../../docs/internals/auth-and-identity.md) |
 | **Models for local runs** | `/v1/models` | The harness's base-URL variable and key in the env file; `agentgraph.ModelConfig` in Lux mode, with `gatewayRoot` in `internal/runner/agentic.go` deriving the gateway root from the harness-shaped URL | shipped | none needed |
 | **Remote execution** | `/v1/agents` | One remote executor that runs a task as a session and maps the session's events onto the task timeline | drafted | [topos-remote-executor.md](latere-integration/topos-remote-executor.md) |
 | **Coordination plane** | none; wallfacer's own server role | One outbound connection per signed-in, opted-in instance; a `store.TaskEvent` tap redacted to an allow-list | part shipped | [coordination-plane.md](latere-integration/coordination-plane.md) |
@@ -191,15 +188,15 @@ seam is inert and local behavior is byte-identical to a build without it.
   agents can be given a budget, and a session's push credential covers the
   platform's git host only.
 
-## Archived designs, and why wallfacer does not build them
+## Designs that were dropped, and why
 
 | Design | What it is | Why not |
 |---|---|---|
-| [cella-runtime.md](../.archive/cloud/latere-integration/cella-runtime.md) | A `CellaBackend` that creates sandboxes, with secrets through a vault | The session opens its own workload |
-| [shared-cella-client.md](../.archive/cloud/latere-integration/shared-cella-client.md) | A sandbox client shared with the agent runtime | Nothing in wallfacer would call it |
-| [tenant-filesystem.md](../.archive/cloud/tenant-filesystem.md) | Staging worktrees through a file service | A session clones and pushes |
-| [tenant-api.md](../.archive/cloud/tenant-api.md) | A wallfacer-issued API key per tenant | One platform key covers every capability; wallfacer keeps no key store |
-| [multi-tenant.md](../.archive/cloud/multi-tenant.md), [billing-idempotency.md](../.archive/cloud/billing-idempotency.md) | One instance per tenant, billing | The concern is the platform's |
+| Sandbox runtime | A `CellaBackend` that creates sandboxes, with secrets through a vault | The session opens its own workload |
+| Shared sandbox client | A sandbox client shared with the agent runtime | Nothing in wallfacer would call it |
+| File service | Staging worktrees through a file service | A session clones and pushes |
+| [API for others](../ideas.md#a-stable-api-for-scripts-and-ci-with-webhooks) | A wallfacer-issued API key per tenant | One platform key covers every capability; wallfacer keeps no key store |
+| Tenants and billing | One instance per tenant, billing | The concern is the platform's |
 
 Two more needs have no design of their own. Model keys are plain configuration
 for a local run, and a hosted session's model access is the platform's. A hosted

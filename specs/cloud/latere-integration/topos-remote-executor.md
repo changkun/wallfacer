@@ -3,7 +3,6 @@ title: Hosted Agents as the Remote Executor
 status: drafted
 depends_on:
   - specs/cloud/latere-integration.md
-  - specs/local/topos-runtime-integration.md
 affects:
   - internal/hostedagents/
   - internal/runner/
@@ -428,12 +427,9 @@ Excluded:
 
 - **A harness that runs a coding CLI remotely.** The platform runs its own
   loop. There is no CLI to select and no NDJSON to parse.
-- **A sandbox backend**
-  ([cella-runtime](../../.archive/cloud/latere-integration/cella-runtime.md)).
-  Creating the sandbox from wallfacer would make
+- **A sandbox backend.** Creating the sandbox from wallfacer would make
   wallfacer responsible for the credentials inside it, the worktree's way
   in and out, and its cleanup. The session does all three.
-- **A file service that carries the worktree**
-  ([tenant-filesystem](../../.archive/cloud/tenant-filesystem.md)). Git is the transport every coding agent
+- **A file service that carries the worktree.** Git is the transport every coding agent
   already assumes, and the session's branch is a reviewable artifact on its
   own. A staged copy of the worktree is neither.

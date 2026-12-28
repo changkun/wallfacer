@@ -23,8 +23,7 @@ import (
 // where every spec has been archived still reads as "empty" from the
 // agent's perspective, keeping the `/spec-new` encouragement active.
 // Unparseable spec files (broken frontmatter) are silently dropped by
-// BuildTree and therefore also don't count, which matches the
-// chat-first-mode spec's definition of an "effectively empty" tree.
+// BuildTree and therefore also don't count.
 func selectSpecSystemPrompt(templates *prompts.Manager, workspaces []string) string {
 	for _, ws := range workspaces {
 		tree, err := spec.BuildTree(filepath.Join(ws, "specs"))

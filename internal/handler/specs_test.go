@@ -481,7 +481,7 @@ func TestGetSpecTree_GroupsByFolder(t *testing.T) {
 // TestSpecTreeStream_IncludesIndex verifies that the SSE snapshot
 // carries the roadmap index alongside the tree, and that creating /
 // modifying specs/README.md fires a fresh snapshot whose JSON body
-// surfaces the index field. Required by spec-tree-index-endpoint.md.
+// surfaces the index field.
 func TestSpecTreeStream_IncludesIndex(t *testing.T) {
 	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)

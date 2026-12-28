@@ -104,7 +104,7 @@ of [GitHub](../../../intent/github.md) stay on the edge of the person they belon
 - Cross-org collaboration. The org boundary is absolute; an external collaborator
   is an Identity/org-membership concern, not this spec.
 - Mirroring repo *contents* to the coordinator. Comments anchor to specs by path
-  and content hash (see [spec-comments](../../../.archive/cloud/latere-integration/coordination-plane/spec-comments.md)); the coordinator never
+  and content hash (see [Comments](../../../../docs/internals/comments.md)); the coordinator never
   holds source.
 
 ## Open questions

@@ -35,9 +35,8 @@ page that shows it. A pull request is one of those ways and none has to use it: 
 pushes to `main` and releases with a tag gets the checks, the logs and the state of the
 release from this connection all the same.
 
-This replaces the plan of October 2026 to
-[remove GitHub](../.archive/shared/platform-native/remove-github-integration.md) and to
-wait for a connector of the platform.
+This replaces the plan of October 2026 to remove GitHub and to wait for a connector of
+the platform.
 
 ## Problem
 
@@ -305,11 +304,11 @@ on them a little:
 
 | Spec | It said | Now |
 |---|---|---|
-| [Remove GitHub](../.archive/shared/platform-native/remove-github-integration.md) | No connection until the platform has a connector | Dropped and archived |
-| [Platform-native](../.archive/shared/platform-native.md) | Four decisions, the fourth is to remove GitHub | It was dropped, and later the others were replaced or dropped, too |
+| Remove GitHub | No connection until the platform has a connector | Dropped |
+| Platform-native | Four decisions, the fourth is to remove GitHub | It was dropped, and later the others were replaced or dropped, too |
 | [Landing queue](landing-queue.md) | Pull requests stay out | They are a way to land |
-| [GitHub integration](../.archive/intent/github-integration.md) | Wallfacer borrows the connection of latere.ai | It has its own |
-| [GitHub integration](../.archive/intent/github-integration.md) | GitHub is a fact on a task and no page | A page for shipping, with or without GitHub, which is not a copy of its lists |
+| GitHub integration | Wallfacer borrows the connection of latere.ai | It has its own |
+| GitHub integration | GitHub is a fact on a task and no page | A page for shipping, with or without GitHub, which is not a copy of its lists |
 
 ## Steps
 

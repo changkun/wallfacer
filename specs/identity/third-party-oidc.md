@@ -1,8 +1,7 @@
 ---
 title: Third-party OIDC providers for self-hosted deployments
 status: vague
-depends_on:
-  - specs/identity/authentication.md
+depends_on: []
 affects:
   - internal/auth/
   - internal/edge/

@@ -69,8 +69,9 @@ An image, a Deployment, and what they need:
 `FilesystemBackend` on a `ReadWriteOnce` volume. One replica follows from
 that access mode, and the rollout replaces the pod instead of surging, as the
 site's does. A store that allows more than one replica (Postgres and object
-storage behind `StorageBackend`) stays deferred with the archived storage
-tasks until one replica is the limit that is hit.
+storage behind `StorageBackend`) is an
+[idea](../ideas.md#tasks-in-a-database-large-outputs-in-object-storage) until one
+replica is the limit that is hit.
 
 ### Release
 
@@ -104,12 +105,11 @@ hosted board at all. See
 - Sandbox scheduling, node pools, network policy for agent workloads. The
   platform's.
 - A wallfacer-held model key or provider credential for hosted runs.
-- A per-tenant instance provisioner or router. Archived with
-  [multi-tenant](../.archive/cloud/multi-tenant.md); one board serves every
+- A per-tenant instance provisioner or router. One board serves every
   signed-in principal, isolated by the principal and organization scoping
   that already ships.
-- An external API for the board. Archived with
-  [tenant-api](../.archive/cloud/tenant-api.md).
+- An external API for the board. It is an
+  [idea](../ideas.md#a-stable-api-for-scripts-and-ci-with-webhooks).
 
 ## Implementation tasks
 

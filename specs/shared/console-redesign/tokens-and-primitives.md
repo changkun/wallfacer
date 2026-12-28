@@ -1,8 +1,7 @@
 ---
 title: Tokens and Primitives
 status: complete
-depends_on:
-  - specs/shared/visual-identity/theme-system.md
+depends_on: []
 affects:
   - frontend/src/styles/
   - frontend/src/stores/prefs.ts

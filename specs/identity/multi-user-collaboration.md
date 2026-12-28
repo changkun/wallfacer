@@ -1,8 +1,7 @@
 ---
 title: Multi-User Collaboration (Org-Scoped Board)
 status: stale
-depends_on:
-  - specs/foundations/storage-backends.md
+depends_on: []
 affects:
   - internal/store/
   - internal/handler/
@@ -34,15 +33,13 @@ dispatched_task_id: null
 > - **The tenant model.** The design assumes one hosted instance per
 >   organization, provisioned and hibernated by an infrastructure layer. No such
 >   layer exists, and one instance serves several contexts: a signed-in instance
->   scopes workspaces and tasks to the active personal account or organization
->   ([local-account-isolation](../.archive/identity/local-account-isolation.md)).
+>   scopes workspaces and tasks to the active personal account or organization.
 >   The hosted board, if it ships, is one board for every principal
 >   ([cloud-infrastructure](../cloud/cloud-infrastructure.md)).
 > - **Authorization by scope.** The design grants permissions by scopes in the
 >   token. Identities carry no scopes. They carry the caller's roles in the
 >   organization (`owner`, `admin`, `member`), which the matrix should be
->   rewritten against ([rbac-matrix](../.archive/identity/multi-user-collaboration/rbac-matrix.md),
->   the archived child for it).
+>   rewritten against.
 > - **Presence in one process.** Sections 1 and 2 of "Real-Time Collaboration" and
 >   the wire protocol describe presence inside one process. The active design
 >   aggregates it across instances on the coordination plane
@@ -88,7 +85,7 @@ A tenant is one **organization** (a team), and one wallfacer instance serves one
 | Collaboration within a tenant | **Yes (primary goal)** |
 | Cross-tenant access | Forbidden (infrastructure layer) |
 
-One instance per tenant keeps the process simple: no store has to be keyed by a tenant id. The archived [multi-tenant](../.archive/cloud/multi-tenant.md) spec gives the reasons at length, with one user as the tenant. The org-scoped read filter exists: `store.TasksForPrincipal` (internal/store/principal.go) filters tasks by `OrgID` for org callers and by `CreatedBy` for personal callers, with legacy (no-owner) tasks treated as deployment-shared.
+One instance per tenant keeps the process simple: no store has to be keyed by a tenant id. The org-scoped read filter exists: `store.TasksForPrincipal` (internal/store/principal.go) filters tasks by `OrgID` for org callers and by `CreatedBy` for personal callers, with legacy (no-owner) tasks treated as deployment-shared.
 
 The spec covers these deployment modes:
 
@@ -617,7 +614,7 @@ Each child is `large` or smaller and dispatchable as a single agent task once it
 ## Open Questions
 
 1. **Spec should be broken down into children before dispatch.** Steps 1-2 (identity plumbing + actor fields) are done, so the breakdown should start from `rbac-matrix.md` (steps 3-4), which everything downstream gates on. See the Dispatch split for the full child list.
-2. **Archived dependencies.** Both `cloud/multi-tenant.md` and `specs/identity/authentication.md` are archived. Confirm there is no live successor spec for the authentication surface that this spec should depend on instead.
+2. **Authentication has no spec any more.** It is built, and [Accounts](../../docs/internals/auth-and-identity.md) describes it. Compare this spec with that page before the breakdown.
 3. **Service-actor naming vs `ActorType`.** The spec wants `service:<name>` sentinel **subs** to distinguish automation loops, but `ActorService` (`"service"`) means "service-account JWT", and the loops have no type at all. Reconcile: probably `ActorType "system"` plus a `service:<name>` sub, decided in `service-actors.md`.
 4. **Roles vs scopes.** A token of the platform has roles (`platform_admin`, and `owner`, `admin` or `member` in the organization) and no scopes, and `auth.Identity` keeps only whether the caller is the administrator. The admin/editor/viewer model must be defined as a scope-to-permission mapping in `rbac-matrix.md`; confirm the platform issues scopes granular enough to express the three groups. In the code: it issues none to Wallfacer.
 5. **`/api/org/members` vs `/api/auth/orgs`.** Org *listing* and switching exist (`/api/auth/orgs`, `/api/me/switch-org`). This spec's `/api/org/members` (members of one org) is related but distinct; confirm the auth service exposes a members endpoint to proxy, and whether the cached member list can reuse the existing orgs-list plumbing in `stores/auth.ts`.

@@ -55,7 +55,7 @@ This works in the same way with every program, because it needs nothing but a pr
 
 | Considered | Why not |
 |---|---|
-| The agent in a worktree of the pull request, as for the [reviews of tasks](../.archive/local/review-adversarial-verification.md) | It would run what the stranger's branch says at the start of the program |
+| The agent in a worktree of the pull request, as for the reviews of tasks | It would run what the stranger's branch says at the start of the program |
 | The same, with tools that only read | The settings in the folder are read before any tool is |
 | Only the diff | Whether a change is wrong is often in the code that calls it |
 
@@ -71,7 +71,7 @@ A finding on a line that the change does not show is named in the text of the re
 ## The page
 
 A pull request without a task opens on a page of its own, from its row on the Shipping page. One of a task has
-[another review](../.archive/local/review-adversarial-verification.md) already.
+[another review](../../docs/internals/automation.md) already.
 
 On the left stand the text of the author and the changes, file by file, with comments on their lines, as in the changes of
 a task. On the right, in view all the time:

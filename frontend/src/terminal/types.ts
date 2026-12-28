@@ -3,8 +3,7 @@
 // The layout is a serializable tree manipulated only through the pure reducers
 // in ./layout.ts. Vue components read this tree and dispatch reducer calls; they
 // never mutate it directly. Keeping the model free of DOM/Vue concerns is what
-// makes dock/split/move/resize/migrate unit-testable without a browser (see the
-// editor-center model in specs/local/dockable-panel-workspace.md).
+// makes dock/split/move/resize/migrate unit-testable without a browser.
 
 // The four edges a panel can dock to. The editor (RouterView page content) is
 // the fixed center and is never part of the tree.
