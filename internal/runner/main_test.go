@@ -22,9 +22,7 @@ func TestMain(m *testing.M) {
 	}
 	previewtest.Run()
 	flag.Parse()
-	// Tests must never touch the user's real configuration: a runner built
-	// without AgentsDir or FlowsDir creates ~/.wallfacer/agents and
-	// ~/.wallfacer/flows. A re-executed fake command inherits the isolated
-	// environment, so the branch above needs none of its own.
+	// Tests must never touch what the person has. A re-executed fake command inherits the
+	// isolated environment, so the branch above needs none of its own.
 	os.Exit(testenv.RunIsolated(m))
 }

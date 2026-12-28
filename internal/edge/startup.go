@@ -269,6 +269,8 @@ func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace
 		DefaultEnvFile:   filepath.Join(configDir, ".env"),
 		WorktreesDir:     worktreesDir,
 		TmpDir:           tmpDir,
+		AgentsDir:        cmp.Or(strings.TrimSpace(os.Getenv("WALLFACER_AGENTS_DIR")), filepath.Join(configDir, "agents")),
+		FlowsDir:         cmp.Or(strings.TrimSpace(os.Getenv("WALLFACER_FLOWS_DIR")), filepath.Join(configDir, "flows")),
 		Binaries:         env.Binaries,
 		AgentNice:        env.AgentNice,
 		MaxAgents:        env.MaxAgents,

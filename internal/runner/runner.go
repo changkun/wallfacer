@@ -5,8 +5,6 @@ package runner
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -79,43 +77,9 @@ type RunnerConfig struct {
 	Host             Host              // where work gets pull requests; nil when nowhere
 	Rules            *rules.Book       // of the organization that this computer has joined, if any
 	Reg              *metrics.Registry // optional metrics registry; nil disables metric collection
-	// AgentsDir is the filesystem directory scanned for user-authored
-	// agent descriptors (*.yaml). Empty falls back to the default
-	// (~/.wallfacer/agents/). Missing dir is not an error — the
-	// runner uses the built-in catalog alone.
-	AgentsDir string
-	// FlowsDir is the filesystem directory scanned for user-authored
-	// flow descriptors (*.yaml). Defaults to ~/.wallfacer/flows/
-	// (overridable via WALLFACER_FLOWS_DIR). Same failure semantics
-	// as AgentsDir.
-	FlowsDir string
-}
-
-func defaultFlowsDir() string {
-	if v := strings.TrimSpace(os.Getenv("WALLFACER_FLOWS_DIR")); v != "" {
-		return v
-	}
-	home, err := os.UserHomeDir()
-	if err != nil || home == "" {
-		return ""
-	}
-	return filepath.Join(home, ".wallfacer", "flows")
-}
-
-// defaultAgentsDir returns the default location for user-authored
-// agent YAML files. Respects WALLFACER_AGENTS_DIR when set; otherwise
-// ~/.wallfacer/agents/. Returns an empty string if neither the env
-// var nor the home directory are available (tests can supply an
-// explicit RunnerConfig.AgentsDir to avoid this branch).
-func defaultAgentsDir() string {
-	if v := strings.TrimSpace(os.Getenv("WALLFACER_AGENTS_DIR")); v != "" {
-		return v
-	}
-	home, err := os.UserHomeDir()
-	if err != nil || home == "" {
-		return ""
-	}
-	return filepath.Join(home, ".wallfacer", "agents")
+	// AgentsDir and FlowsDir have the agents and the fleets that a person has written, one in
+	// each *.yaml. Without a folder there are only those that come with the program.
+	AgentsDir, FlowsDir string
 }
 
 // Runner has agents work on tasks. It manages their worktrees, their processes
@@ -321,20 +285,13 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 		silence:          cfg.Silence,
 		previews:         preview.New(),
 	}
-	agentsDir := cfg.AgentsDir
-	if agentsDir == "" {
-		agentsDir = defaultAgentsDir()
-	}
+	agentsDir, flowsDir := cfg.AgentsDir, cfg.FlowsDir
 	var err error
 	r.agents, err = newCatalog(func() (*agents.Registry, error) { return agents.NewMergedRegistry(agentsDir) }, agents.NewBuiltinRegistry())
 	if err != nil {
 		logger.Runner.Warn("agents: user dir load failed, using built-in registry", "dir", agentsDir, "error", err)
 	}
 	r.agentsDir = agentsDir
-	flowsDir := cfg.FlowsDir
-	if flowsDir == "" {
-		flowsDir = defaultFlowsDir()
-	}
 	r.flows, err = newCatalog(func() (*flow.Registry, error) { return flow.NewMergedRegistry(flowsDir) }, flow.NewBuiltinRegistry())
 	if err != nil {
 		logger.Runner.Warn("flows: user dir load failed, using built-in registry", "dir", flowsDir, "error", err)
