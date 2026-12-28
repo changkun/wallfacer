@@ -69,7 +69,7 @@ func (d deviceRoutes) ways() ([]device.Way, error) {
 
 // Choose keeps under which address the devices find this computer.
 func (d deviceRoutes) Choose(w http.ResponseWriter, r *http.Request) {
-	req, ok := httpjson.DecodeBody[struct {
+	req, ok := failure.Decode[struct {
 		By      device.By `json:"by"`
 		Address string    `json:"address"`
 	}](w, r)
@@ -98,7 +98,7 @@ func (d deviceRoutes) Offer(w http.ResponseWriter, _ *http.Request) {
 // Connect lets the device that sends r in for a code. It needs no key: the device has none
 // yet.
 func (d deviceRoutes) Connect(w http.ResponseWriter, r *http.Request) {
-	req, ok := httpjson.DecodeBody[struct {
+	req, ok := failure.Decode[struct {
 		Code string `json:"code"`
 	}](w, r)
 	if !ok {

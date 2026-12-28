@@ -4,7 +4,6 @@
 package edge
 
 import (
-	"encoding/json/v2"
 	"net/http"
 
 	"latere.ai/x/pkg/authkit/cli"
@@ -13,7 +12,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 var (
@@ -239,7 +237,6 @@ func (a *accountRoutes) AuthMe(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	_ = json.MarshalWrite(w, newSignedInAccount(me, a.provider.AuthURL()), jsonopt.Write)
+	httpjson.Write(w, http.StatusOK, newSignedInAccount(me, a.provider.AuthURL()))
 }
