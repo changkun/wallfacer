@@ -4,7 +4,6 @@
 package client
 
 import (
-	"bytes"
 	"cmp"
 	"context"
 	"encoding/json/v2"
@@ -48,9 +47,6 @@ func (m Membership) isSame(o Membership) bool {
 	return m.Server == o.Server && m.OrganizationID == o.OrganizationID
 }
 
-// firstSecret has the token in what version 0.8 has kept, which knew one server.
-const firstSecret = "server"
-
 // Kept is where this computer keeps the organizations that it has joined: beside the
 // settings, for all that run with them.
 //
@@ -76,11 +72,7 @@ func (k Kept) Memberships() ([]Membership, error) {
 		return nil, nil
 	}
 	var all []Membership
-	if err == nil && bytes.HasPrefix(bytes.TrimSpace(text), []byte("{")) {
-		one := Membership{Secret: firstSecret}
-		err = json.Unmarshal(text, &one, jsonopt.Read)
-		all = []Membership{one}
-	} else if err == nil {
+	if err == nil {
 		err = json.Unmarshal(text, &all, jsonopt.Read)
 	}
 	if err != nil {
@@ -134,7 +126,7 @@ func (k Kept) Save(ctx context.Context, m Membership, token string) (Membership,
 	if err := os.MkdirAll(filepath.Dir(k.path()), 0o755); err != nil {
 		return Membership{}, fmt.Errorf("keep an organization: %w", err)
 	}
-	m.Secret = firstSecret + "-" + uuid.NewString() // and not what the server says, because it names a file
+	m.Secret = "server-" + uuid.NewString() // and not what the server says, because it names a file
 	if err := k.secret(m).Save(token); err != nil {
 		return Membership{}, fmt.Errorf("keep the token of an organization: %w", err)
 	}

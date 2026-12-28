@@ -1955,10 +1955,6 @@ export interface OrganizationSwitch {
   redirect: string;
 }
 
-export interface OrganizationSwitchPatch {
-  redirect_url: string;
-}
-
 /** organizationsHere is what this computer shares work with. */
 export interface OrganizationsHere {
   /** it may connect to them */

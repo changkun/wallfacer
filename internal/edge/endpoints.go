@@ -148,7 +148,6 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"LogoutNotify": {serve: e.account.LogoutNotify},
 		"AuthMe":       {serve: e.account.AuthMe},
 		"AuthOrgs":     {serve: e.account.AuthOrgs},
-		"PatchAuthMe":  {serve: e.account.PatchAuthMe},
 		"SwitchOrg":    {serve: e.account.SwitchOrg},
 
 		// Sign-in with a device code (RFC 8628). Where the token has no place to be

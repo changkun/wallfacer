@@ -97,12 +97,12 @@ func TestTasksForPrincipal_NilReturnsAll(t *testing.T) {
 }
 
 // TestTasksForPrincipal_OrgViewIsStrict: caller in org-a sees only
-// org-a records. Personal + legacy + other-org records all stay
+// org-a records. Personal + unowned + other-org records all stay
 // hidden. This is the user-facing contract: switching into an org
 // gives you a clean workspace, not a merged view with private data.
 func TestTasksForPrincipal_OrgViewIsStrict(t *testing.T) {
 	s, insert := newFiltStore(t)
-	insert("", "")                          // legacy — hidden in org view
+	insert("", "")                          // unowned — hidden in org view
 	insert("", "alice")                     // alice's personal — hidden
 	insert("org-a", "alice")                // visible
 	anotherAID := insert("org-a", "alice2") // visible
@@ -130,36 +130,36 @@ func TestTasksForPrincipal_OrgViewIsStrict(t *testing.T) {
 	}
 }
 
-// TestTasksForPrincipal_PersonalViewSeesLegacy covers the
-// signed-in-to-personal case: legacy (no-owner) records are
+// TestTasksForPrincipal_PersonalViewSeesUnowned covers the
+// signed-in-to-personal case: unowned records are
 // visible there so a single-user upgrade doesn't lose history.
 // The org view no longer admits them.
-func TestTasksForPrincipal_PersonalViewSeesLegacy(t *testing.T) {
+func TestTasksForPrincipal_PersonalViewSeesUnowned(t *testing.T) {
 	s, insert := newFiltStore(t)
 	for range 3 {
-		insert("", "") // three legacy local-mode tasks
+		insert("", "") // three unowned local-mode tasks
 	}
 
 	personal := s.TasksForPrincipal(context.Background(), &store.Principal{Sub: "alice"}, false)
 	if len(personal) != 3 {
-		t.Errorf("personal view saw %d legacy tasks, want 3", len(personal))
+		t.Errorf("personal view saw %d unowned tasks, want 3", len(personal))
 	}
 
-	// Same store, now with an org-scoped caller — legacy should be
+	// Same store, now with an org-scoped caller — unowned should be
 	// hidden from the org view (strict isolation).
 	orgView := s.TasksForPrincipal(context.Background(), &store.Principal{OrgID: "org-fresh"}, false)
 	if len(orgView) != 0 {
-		t.Errorf("org view leaked %d legacy tasks", len(orgView))
+		t.Errorf("org view leaked %d unowned tasks", len(orgView))
 	}
 }
 
-// TestTasksForPrincipal_NoOrgSeesOwnPersonalAndLegacy covers the
+// TestTasksForPrincipal_NoOrgSeesOwnPersonalAndUnowned covers the
 // signed-in user with no current org: sees their own personal-space
-// records (OrgID=="", CreatedBy==Sub) PLUS legacy records (no owner),
+// records (OrgID=="", CreatedBy==Sub) PLUS unowned records,
 // not other users' personal records, not other orgs.
-func TestTasksForPrincipal_NoOrgSeesOwnPersonalAndLegacy(t *testing.T) {
+func TestTasksForPrincipal_NoOrgSeesOwnPersonalAndUnowned(t *testing.T) {
 	s, insert := newFiltStore(t)
-	insert("", "")        // legacy — visible
+	insert("", "")        // unowned — visible
 	insert("", "alice")   // alice's personal — visible to alice
 	insert("", "alice")   // alice's personal — visible to alice
 	insert("", "bob")     // bob's personal — hidden from alice
@@ -167,7 +167,7 @@ func TestTasksForPrincipal_NoOrgSeesOwnPersonalAndLegacy(t *testing.T) {
 
 	got := s.TasksForPrincipal(context.Background(), &store.Principal{Sub: "alice"}, false)
 	if len(got) != 3 {
-		t.Fatalf("alice saw %d tasks, want 3 (2 personal + 1 legacy)", len(got))
+		t.Fatalf("alice saw %d tasks, want 3 (2 personal + 1 unowned)", len(got))
 	}
 	for _, task := range got {
 		if task.OrgID != "" {
@@ -180,7 +180,7 @@ func TestTasksForPrincipal_NoOrgSeesOwnPersonalAndLegacy(t *testing.T) {
 }
 
 // TestTasksForPrincipal_PersonalSpaceIsolationAcrossUsers is the
-// dedicated regression guard for the "personal OrgID=” is not legacy"
+// dedicated regression guard for the "personal OrgID=” is not unowned"
 // insight. Without proper owner filtering, user A's personal tasks
 // would leak to user B simply because both are signed in.
 func TestTasksForPrincipal_PersonalSpaceIsolationAcrossUsers(t *testing.T) {

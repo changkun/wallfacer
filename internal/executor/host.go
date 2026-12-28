@@ -100,11 +100,6 @@ func (b *HostBackend) Launch(ctx context.Context, spec Spec) (Handle, error) {
 	if spec.Prompt == "" && spec.SessionID == "" {
 		return nil, errors.New("host backend: the agent is asked nothing")
 	}
-	// Older versions stored paths of a container. An agent there would work in
-	// the wrong folder.
-	if strings.HasPrefix(spec.Cwd, "/workspace/") || spec.Cwd == "/workspace" {
-		return nil, fmt.Errorf("host backend: %q is a path in a container", spec.Cwd)
-	}
 	bin, err := b.binaries.Find(spec.Harness)
 	if err != nil {
 		return nil, err

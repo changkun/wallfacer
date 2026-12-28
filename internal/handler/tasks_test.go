@@ -143,7 +143,7 @@ func TestDeleteTask_NotFound(t *testing.T) {
 	}
 }
 
-// --- GetEvents backward-compatibility and pagination tests ---
+// --- GetEvents: the whole list, and pages of it ---
 
 // TestGetEvents_Empty verifies that no events returns an empty array.
 func TestGetEvents_Empty(t *testing.T) {

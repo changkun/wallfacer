@@ -287,11 +287,6 @@ func (l *landing) parts(task *store.Task) ([]*part, error) {
 			if p.target, err = Target(task, folder); err != nil {
 				return nil, forPerson(store.ProblemLost, err, "The branch of %s could not be found.", p.name())
 			}
-			if task.Targets[folder] == "" { // from before it was stored; from now on it stays the same
-				if err := l.store.SetTargets(l.taskRecord.ctx, l.id, map[string]string{folder: p.target}); err != nil {
-					return nil, err
-				}
-			}
 			at, err := readTips(l.ctx, folder, p.target)
 			if err != nil {
 				return nil, err

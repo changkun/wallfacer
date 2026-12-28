@@ -1306,11 +1306,6 @@ var Routes = []Route{
 		Tags:        []string{"login"},
 	},
 	{
-		Method: http.MethodPatch, Pattern: "/api/auth/me", Name: "PatchAuthMe",
-		Description: "Mutate the signed-in principal — currently only org_id (active organization). Clears session and returns a redirect to /login?org_id=<target>.",
-		Tags:        []string{"login"},
-	},
-	{
 		Method: http.MethodPost, Pattern: "/api/me/switch-org", Name: "SwitchOrg",
 		Description: "Switch the active organization. Validates membership, clears the session, and returns {redirect} to /login?org_id=<target>.",
 		Tags:        []string{"login"},

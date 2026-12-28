@@ -318,6 +318,8 @@ func TestTryAutoSubmit_LocalRepoIgnoresStaleFetchError(t *testing.T) {
 
 	// Local-only git repo: no origin remote configured.
 	repo := setupRepo(t)
+	wt := filepath.Join(t.TempDir(), "wt")
+	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
 
 	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "local repo stale fetch test"})
 	if err != nil {
@@ -329,7 +331,7 @@ func TestTryAutoSubmit_LocalRepoIgnoresStaleFetchError(t *testing.T) {
 	if err := h.store.UpdateTaskTestRun(ctx, task.ID, false, "pass"); err != nil {
 		t.Fatalf("UpdateTaskTestRun pass: %v", err)
 	}
-	if err := h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: repo}, "task-branch"); err != nil {
+	if err := h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch"); err != nil {
 		t.Fatalf("UpdateTaskWorktrees: %v", err)
 	}
 

@@ -71,12 +71,12 @@ func (p *Principal) Sees(t *Task) bool {
 	}
 	if p.OrgID != "" {
 		// Org view: strictly the active org. Personal tasks and
-		// legacy (no-owner) tasks stay hidden so the org workspace
+		// those without an owner stay hidden so the org workspace
 		// doesn't leak in a user's private items from elsewhere.
 		return t.OrgID == p.OrgID
 	}
-	// Personal view (p.OrgID == ""): caller's own personal + legacy
-	// records. Other users' personal and any org-scoped task hidden.
+	// Personal view (p.OrgID == ""): caller's own personal tasks and
+	// those without an owner, which were made without a sign-in. Other users' personal and any org-scoped task hidden.
 	if t.OrgID != "" {
 		return false
 	}

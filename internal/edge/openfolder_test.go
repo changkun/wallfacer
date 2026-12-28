@@ -33,7 +33,7 @@ func TestOpenFolder_InvalidJSON(t *testing.T) {
 func TestOpenFolder_NotAllowedWorkspace(t *testing.T) {
 	t.Parallel()
 	mux := routes(edgeOver(t, t.TempDir()))
-	body := `{"path":"/tmp/not-a-registered-workspace"}`
+	body := `{"workspace":"/tmp/not-a-registered-workspace"}`
 	req := httptest.NewRequest(http.MethodPost, workspacetest.Address+"/git/open-folder", strings.NewReader(body))
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, req)
@@ -63,30 +63,26 @@ func fileManagerLauncher(t *testing.T) string {
 // launcher and nothing else, so the real one cannot run.
 func TestOpenFolder_AllowedWorkspace(t *testing.T) {
 	launcher := fileManagerLauncher(t)
-	for _, field := range []string{"workspace", "path"} {
-		t.Run(field, func(t *testing.T) {
-			dir := t.TempDir()
-			mux := routes(edgeOver(t, dir))
-			bin := t.TempDir()
-			marker := filepath.Join(bin, "called")
-			script := "#!/bin/sh\necho \"$1\" > \"" + marker + "\"\n"
-			if err := os.WriteFile(filepath.Join(bin, launcher), []byte(script), 0o755); err != nil {
-				t.Fatal(err)
-			}
-			t.Setenv("PATH", bin)
+	dir := t.TempDir()
+	mux := routes(edgeOver(t, dir))
+	bin := t.TempDir()
+	marker := filepath.Join(bin, "called")
+	script := "#!/bin/sh\necho \"$1\" > \"" + marker + "\"\n"
+	if err := os.WriteFile(filepath.Join(bin, launcher), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
 
-			w := httptest.NewRecorder()
-			mux.ServeHTTP(w, httptest.NewRequest(http.MethodPost, workspacetest.Address+"/git/open-folder", strings.NewReader(`{"`+field+`":"`+dir+`"}`)))
-			if w.Code != http.StatusOK {
-				t.Fatalf("status = %d, want 200 for a configured workspace: %s", w.Code, w.Body.String())
-			}
-			got, err := os.ReadFile(marker)
-			if err != nil {
-				t.Fatalf("the launcher did not run: %v", err)
-			}
-			if strings.TrimSpace(string(got)) != dir {
-				t.Errorf("the launcher got %q, want the workspace %q", strings.TrimSpace(string(got)), dir)
-			}
-		})
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest(http.MethodPost, workspacetest.Address+"/git/open-folder", strings.NewReader(`{"workspace":"`+dir+`"}`)))
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200 for a configured workspace: %s", w.Code, w.Body.String())
+	}
+	got, err := os.ReadFile(marker)
+	if err != nil {
+		t.Fatalf("the launcher did not run: %v", err)
+	}
+	if strings.TrimSpace(string(got)) != dir {
+		t.Errorf("the launcher got %q, want the workspace %q", strings.TrimSpace(string(got)), dir)
 	}
 }

@@ -40,7 +40,7 @@ async function open(folders: Record<string, SpecNode[]>, at = '/plan', more: Rec
     'GET /specs/stale-candidates': { candidates: [] },
     'GET /explorer/task-prompts': [],
     'GET /explorer/file': (_b: never, url: URL) => files[url.searchParams.get('path')!] ?? `${HEADER}# x\n\nThe text of ${url.searchParams.get('path')}.\n`,
-    'GET /api/auth/me': null,
+    'GET /api/me': null,
     'GET /shipping': aPage({ repositories: [] }),
     ...more,
   };

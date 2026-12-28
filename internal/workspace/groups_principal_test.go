@@ -12,7 +12,7 @@ import (
 // fixture builds a groups slice spanning the three shapes.
 func fixture() []workspace.Workspace {
 	return []workspace.Workspace{
-		{Folders: []string{"/legacy"}},                                               // legacy
+		{Folders: []string{"/unowned"}},                                               // unowned
 		{Folders: []string{"/alice-personal"}, CreatedBy: "alice"},                   // alice's personal
 		{Folders: []string{"/bob-personal"}, CreatedBy: "bob"},                       // bob's personal
 		{Folders: []string{"/org-a-shared"}, CreatedBy: "alice", OrgID: "org-a"},     // org-a
@@ -31,10 +31,10 @@ func TestGroupsForPrincipal_NilShowsAll(t *testing.T) {
 }
 
 // TestGroupsForPrincipal_AlicePersonal covers alice signed in with
-// no active org: she sees legacy + her personal, nothing else.
+// no active org: she sees unowned + her personal, nothing else.
 func TestGroupsForPrincipal_AlicePersonal(t *testing.T) {
 	got := workspace.WorkspacesForPrincipal(fixture(), &workspace.Principal{Sub: "alice"})
-	wantPaths := []string{"/legacy", "/alice-personal"}
+	wantPaths := []string{"/unowned", "/alice-personal"}
 	if len(got) != len(wantPaths) {
 		t.Fatalf("alice personal view saw %d groups, want %d: %v", len(got), len(wantPaths), got)
 	}
@@ -50,7 +50,7 @@ func TestGroupsForPrincipal_AlicePersonal(t *testing.T) {
 }
 
 // TestGroupsForPrincipal_AliceInOrgA: alice in org-a sees only
-// org-a groups. Her own personal, legacy, other users' personal,
+// org-a groups. Her own personal, unowned, other users' personal,
 // other orgs — all hidden. Org view is strict.
 func TestGroupsForPrincipal_AliceInOrgA(t *testing.T) {
 	got := workspace.WorkspacesForPrincipal(fixture(), &workspace.Principal{Sub: "alice", OrgID: "org-a"})
@@ -67,9 +67,9 @@ func TestGroupsForPrincipal_AliceInOrgA(t *testing.T) {
 
 // TestGroupsForPrincipal_FreshUserInOrgSeesEmpty is the UX you
 // described: a user who signed in to a fresh org with no claimed
-// workspace groups yet should see an empty list (plus legacy).
+// workspace groups yet should see an empty list (plus unowned).
 func TestGroupsForPrincipal_FreshUserInOrgSeesEmpty(t *testing.T) {
-	// No legacy; only alice's stuff and an org-a record.
+	// No unowned; only alice's stuff and an org-a record.
 	groups := []workspace.Workspace{
 		{Folders: []string{"/alice-personal"}, CreatedBy: "alice"},
 		{Folders: []string{"/org-a-shared"}, CreatedBy: "alice", OrgID: "org-a"},

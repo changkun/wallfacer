@@ -168,25 +168,6 @@ func TestHostBackend_Launch_WorkDirIsUsed(t *testing.T) {
 	}
 }
 
-func TestHostBackend_Launch_RejectsContainerPath(t *testing.T) {
-	bin := buildFakeAgent(t, "fakeagent")
-	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: bin, harness.Codex: bin}})
-
-	spec := Spec{
-		Name:    "wallfacer-test-reject",
-		Harness: harness.Claude,
-		Prompt:  "hi",
-		Cwd:     "/workspace/myrepo",
-	}
-	_, err := b.Launch(context.Background(), spec)
-	if err == nil {
-		t.Fatal("expected an error for the path of a container")
-	}
-	if !strings.Contains(err.Error(), "path in a container") {
-		t.Errorf("error should mention the container; got: %v", err)
-	}
-}
-
 func TestWhatIsNotLaunched(t *testing.T) {
 	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: buildFakeAgent(t, "fakeagent")}})
 	for name, c := range map[string]struct {

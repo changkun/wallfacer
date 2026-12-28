@@ -127,7 +127,7 @@ func (b *browser) getOrgs() *httptest.ResponseRecorder {
 }
 
 func (b *browser) switchOrg(orgID string) *httptest.ResponseRecorder {
-	return b.send(b.routes.PatchAuthMe, b.request(http.MethodPatch, "/api/auth/me", `{"org_id":"`+orgID+`"}`))
+	return b.send(b.routes.SwitchOrg, b.request(http.MethodPost, "/api/me/switch-org", `{"org_id":"`+orgID+`"}`))
 }
 
 // TestAuthOrgs_SingleOrgReturns200 confirms a user with one org gets
@@ -183,7 +183,7 @@ func TestAuthOrgs_MultiOrgReturns200(t *testing.T) {
 
 // TestAuthOrgs_NoSessionReturns204 covers the unauthenticated branch:
 // no session cookie means no access token to forward, so we match
-// /api/auth/me's 204-for-anonymous behavior.
+// /api/me's 204-for-anonymous behavior.
 func TestAuthOrgs_NoSessionReturns204(t *testing.T) {
 	t.Parallel()
 	b := openBrowser(t, &accountRoutes{}, &signInService{orgs: `[{"id":"org-a","name":"Alice Inc"}]`})
@@ -203,7 +203,7 @@ func TestOrgs_WithASessionThatRanOut(t *testing.T) {
 	b.keep(ranOut)
 	wantResponse(t, b.getOrgs(), http.StatusOK, `"id":"org-a"`)
 	b.keep(ranOut)
-	wantResponse(t, b.switchOrg("org-a"), http.StatusOK, `{"redirect_url":"/login?org_id=org-a"}`)
+	wantResponse(t, b.switchOrg("org-a"), http.StatusOK, `{"redirect":"/login?org_id=org-a"}`)
 	if b.signedIn() {
 		t.Error("the renewed session was left in the browser")
 	}
@@ -226,23 +226,10 @@ func TestAuthOrgs_LocalModeReturns204(t *testing.T) {
 	}
 }
 
-// TestPatchAuthMe_HappyPath covers the successful switch: valid
-// target, member of that org, response contains the /login URL with
-// org_id, session cookie is cleared.
-func TestPatchAuthMe_HappyPath(t *testing.T) {
-	t.Parallel()
-	b := signedInBrowser(t, &accountRoutes{}, &signInService{orgs: `[{"id":"org-a","name":"Alice Inc"},{"id":"org-b","name":"Bob Corp"}]`})
-
-	wantResponse(t, b.switchOrg("org-b"), http.StatusOK, `{"redirect_url":"/login?org_id=org-b"}`)
-	if b.signedIn() {
-		t.Error("session cookie not cleared on switch")
-	}
-}
-
-// TestPatchAuthMe_NonMemberReturns403 closes the attack/mistake
+// TestSwitchOrg_NonMemberReturns403 closes the attack/mistake
 // case: switching to an org the user is not a member of returns 403
 // instead of silently redirecting.
-func TestPatchAuthMe_NonMemberReturns403(t *testing.T) {
+func TestSwitchOrg_NonMemberReturns403(t *testing.T) {
 	t.Parallel()
 	b := signedInBrowser(t, &accountRoutes{}, &signInService{orgs: `[{"id":"org-a","name":"Alice Inc"}]`})
 
@@ -252,44 +239,44 @@ func TestPatchAuthMe_NonMemberReturns403(t *testing.T) {
 	}
 }
 
-// TestPatchAuthMe_Unauthenticated401 covers the no-session case.
-func TestPatchAuthMe_Unauthenticated401(t *testing.T) {
+// TestSwitchOrg_Unauthenticated401 covers the no-session case.
+func TestSwitchOrg_Unauthenticated401(t *testing.T) {
 	t.Parallel()
 	b := openBrowser(t, &accountRoutes{}, &signInService{orgs: `[{"id":"org-a","name":"Alice Inc"}]`})
 
 	wantResponse(t, b.switchOrg("org-a"), http.StatusUnauthorized, `"code":"sign_in_required"`)
 }
 
-// TestPatchAuthMe_EmptyOrgIDSwitchesToPersonal covers the
+// TestSwitchOrg_EmptyOrgIDSwitchesToPersonal covers the
 // switch-to-personal path: empty org_id is a valid request (not an
 // error), clears the session cookie, and returns a redirect to
 // /login?org_id= which the auth service reads as "clear
 // active_org on this SSO session".
-func TestPatchAuthMe_EmptyOrgIDSwitchesToPersonal(t *testing.T) {
+func TestSwitchOrg_EmptyOrgIDSwitchesToPersonal(t *testing.T) {
 	t.Parallel()
 	b := signedInBrowser(t, &accountRoutes{}, &signInService{orgs: `[]`})
 
-	wantResponse(t, b.switchOrg(""), http.StatusOK, `{"redirect_url":"/login?org_id="}`)
+	wantResponse(t, b.switchOrg(""), http.StatusOK, `{"redirect":"/login?org_id="}`)
 	if b.signedIn() {
 		t.Error("session cookie not cleared on switch-to-personal")
 	}
 }
 
-// TestSwitchOrg_EndsTheSession covers the address that the console uses. The
+// TestSwitchOrg_EndsTheSession covers the cookie of a browser that switches. The
 // client keeps the session of a plain HTTP server under a cookie name without
 // the "__Host-" prefix, and it is that cookie which has to go.
 func TestSwitchOrg_EndsTheSession(t *testing.T) {
 	t.Parallel()
 	b := signedInBrowser(t, &accountRoutes{}, &signInService{orgs: `[{"id":"org-a","name":"Alice Inc"}]`})
 
-	w := b.send(b.routes.SwitchOrg, b.request(http.MethodPost, "/api/me/switch-org", `{"org_id":"org-a"}`))
+	w := b.switchOrg("org-a")
 	wantResponse(t, w, http.StatusOK, `{"redirect":"/login?org_id=org-a"}`)
 	if b.signedIn() {
 		t.Errorf("after the switch the browser still presents its session; Set-Cookie = %v", w.Header().Values("Set-Cookie"))
 	}
 }
 
-// TestOrgSwitch_RedirectSignInOff_KeepsSession covers both switch endpoints on
+// TestOrgSwitch_RedirectSignInOff_KeepsSession covers the switch on
 // an instance whose redirect URL does not lead back to it: the switch would
 // end in a /login that cannot complete, so it is refused with the same error
 // as /login and the session cookie is left in place.
@@ -297,12 +284,10 @@ func TestOrgSwitch_RedirectSignInOff_KeepsSession(t *testing.T) {
 	t.Parallel()
 	b := signedInBrowser(t, &accountRoutes{}, &signInService{})
 	b.routes.strayRedirect = map[string]any{"bound_port": 53211}
-	for name, endpoint := range map[string]http.HandlerFunc{"SwitchOrg": b.routes.SwitchOrg, "PatchAuthMe": b.routes.PatchAuthMe} {
-		w := b.send(endpoint, b.request(http.MethodPost, "/api/me/switch-org", `{"org_id":""}`))
-		wantResponse(t, w, http.StatusServiceUnavailable, `"code":"redirect_sign_in_unavailable"`)
-		if cookies := w.Result().Cookies(); len(cookies) != 0 {
-			t.Errorf("%s: Set-Cookie = %v, want the session left alone", name, cookies)
-		}
+	w := b.switchOrg("")
+	wantResponse(t, w, http.StatusServiceUnavailable, `"code":"redirect_sign_in_unavailable"`)
+	if cookies := w.Result().Cookies(); len(cookies) != 0 {
+		t.Errorf("Set-Cookie = %v, want the session left alone", cookies)
 	}
 }
 

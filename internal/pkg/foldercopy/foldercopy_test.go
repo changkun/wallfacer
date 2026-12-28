@@ -275,18 +275,24 @@ func TestApplyNoticesAChange(t *testing.T) {
 	}
 }
 
-// A copy from before there was a record knows only which files there were.
+// Without its record a copy does not know what its work is, and nothing is brought back.
 func TestCopyWithoutARecord(t *testing.T) {
-	folder, copied := made(t, files{"a": "1", "sub/b": "1", "c": "1", "ü n": "1"})
-	remove(t, copied, ".git/wallfacer-folder.json")
-	files{"a": "work", "new": "work", "ü n": "work"}.write(t, copied)
-	remove(t, copied, "sub", "c")
-	files{"person-new": "person"}.write(t, folder)
-	c := compare(t, copied, folder)
-	if len(c.Clash) != 0 || c.Apply() != nil {
-		t.Fatalf("clash = %q", c.Clash)
+	folder, copied := made(t, files{"a": "1"})
+	files{"a": "work"}.write(t, copied)
+	if !foldercopy.IsRecorded(copied) {
+		t.Error("a new copy does not know what it was made from")
 	}
-	want(t, "the folder", folder, files{"a": "work", "new": "work", "ü n": "work", "person-new": "person"})
+	remove(t, copied, ".git/wallfacer-folder.json")
+	if _, err := foldercopy.Compare(copied, folder); !errors.Is(err, fs.ErrNotExist) || foldercopy.IsRecorded(copied) {
+		t.Errorf("compared with what nobody has written down: %v", err)
+	}
+	if err := foldercopy.Record(copied, folder); err != nil {
+		t.Fatal(err)
+	}
+	if err := compare(t, copied, folder).Apply(); err != nil {
+		t.Error(err)
+	}
+	want(t, "the folder", folder, files{"a": "work"})
 }
 
 // A folder that cannot be read is an error, and not a folder without files: every

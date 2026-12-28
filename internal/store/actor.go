@@ -42,7 +42,7 @@ func WithActorPrincipal(ctx context.Context, sub string, t ActorType) context.Co
 
 // actorFromContext returns (sub, type) strings ready for stamping
 // onto a TaskEvent. Zero value when no actor was attached, which the
-// caller then writes as empty strings (matching legacy behavior).
+// caller then writes as empty strings.
 func actorFromContext(ctx context.Context) (string, string) {
 	if ctx == nil {
 		return "", ""

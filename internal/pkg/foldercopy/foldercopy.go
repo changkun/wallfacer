@@ -43,9 +43,6 @@ type entry struct {
 const (
 	folder = "folder"
 	link   = "link:"
-	// unknown is what a copy from before there was a record says about each file
-	// of its first commit: it was there.
-	unknown = "unknown"
 )
 
 // tree is the content of a folder by path, relative and with slashes.
@@ -121,39 +118,12 @@ func remember(dir string, was tree) error {
 
 func recall(dir string) (tree, error) {
 	raw, err := os.ReadFile(recordFile(dir))
-	if errors.Is(err, fs.ErrNotExist) {
-		return recallNames(dir)
-	}
 	if err != nil {
 		return nil, err
 	}
 	was := tree{}
 	if err := json.Unmarshal(raw, &was, jsonopt.Read); err != nil {
 		return nil, fmt.Errorf("%s: %w", recordFile(dir), err)
-	}
-	return was, nil
-}
-
-// recallNames is recall for a copy that has no record.
-func recallNames(dir string) (tree, error) {
-	first, err := FirstCommit(dir)
-	if err != nil {
-		return nil, err
-	}
-	out, err := cmdexec.Git(dir, "ls-tree", "-r", "-t", "-z", first).OutputBytes()
-	if err != nil {
-		return nil, fmt.Errorf("list the first commit of %s: %w", dir, err)
-	}
-	was := tree{}
-	for line := range strings.SplitSeq(string(out), "\x00") {
-		about, name, ok := strings.Cut(line, "\t") // "100644 blob 3f2a…"
-		switch {
-		case !ok:
-		case strings.Contains(about, " blob "):
-			was[name] = entry{Is: unknown}
-		default: // a folder, or one with a repository of its own
-			was[name] = entry{Is: folder}
-		}
 	}
 	return was, nil
 }
@@ -251,7 +221,7 @@ func Compare(copied, into string) (*Changes, error) {
 		switch {
 		case inMine == before && m == w: // not of the work
 		case inMine == inTheirs && m == t: // both the same, or brought back already
-		case inTheirs != before || t != w && w.Is != unknown:
+		case inTheirs != before || t != w:
 			c.Clash = append(c.Clash, path)
 		case inMine:
 			c.put = append(c.put, path)

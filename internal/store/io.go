@@ -181,8 +181,8 @@ func (s *Store) SaveSummary(id uuid.UUID, summary TaskSummary) error {
 }
 
 // LoadSummary reads the task summary for a completed task.
-// Returns (nil, nil) when no summary file exists (task completed before this
-// feature was introduced, or task is not in done status).
+// Returns (nil, nil) when no summary file exists: it is written when a task
+// is done.
 func (s *Store) LoadSummary(id uuid.UUID) (*TaskSummary, error) {
 	data, err := s.backend.ReadBlob(id, "summary.json")
 	if errors.Is(err, os.ErrNotExist) {

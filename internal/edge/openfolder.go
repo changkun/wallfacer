@@ -4,7 +4,6 @@
 package edge
 
 import (
-	"cmp"
 	"net/http"
 	"runtime"
 
@@ -22,12 +21,11 @@ var failOpenFolder = failure.New(http.StatusInternalServerError, "git_open_folde
 func OpenFolder(b *handler.Board, w http.ResponseWriter, r *http.Request) {
 	req, ok := failure.Decode[struct {
 		Workspace string `json:"workspace"`
-		Path      string `json:"path"` // the older name of workspace
 	}](w, r)
 	if !ok {
 		return
 	}
-	folder := cmp.Or(req.Workspace, req.Path)
+	folder := req.Workspace
 	if !b.RequireFolder(w, r, folder) {
 		return
 	}

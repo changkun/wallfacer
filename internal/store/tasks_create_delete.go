@@ -45,7 +45,7 @@ type TaskCreateOptions struct {
 	MountWorktrees bool
 	Kind           TaskKind
 	// FlowID is the slug of the flow this task runs against. Empty means
-	// the runner's legacy Kind→Flow resolver picks the default ("implement").
+	// the runner picks the default ("implement").
 	FlowID             string
 	Tags               []string
 	Sandbox            harness.ID

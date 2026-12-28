@@ -18,9 +18,9 @@ import (
 )
 
 // Target returns the branch of a repository that the work of a task goes back
-// onto. It is stored with the task, so that a person who checks out another
-// branch meanwhile does not redirect the work. A task from before it was stored
-// has the one that is checked out now.
+// onto. It is stored with the task when its work begins, so that a person who checks
+// out another branch meanwhile does not redirect the work. Until then it is the one
+// that is checked out now.
 func Target(task *store.Task, repo string) (string, error) {
 	if branch := task.Targets[repo]; branch != "" {
 		return branch, nil

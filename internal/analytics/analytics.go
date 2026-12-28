@@ -190,8 +190,8 @@ func add[K ~string](rows map[K]Row, key K, u store.TaskUsage, count int) {
 }
 
 // spendings splits what a task spent into the turns that spent it. What its
-// totals hold beyond the records of its turns, which older versions did not
-// always write, is dated to when the task began.
+// totals hold beyond the records of its turns, of which some can be missing, is
+// dated to when the task began.
 func spendings(t *Task) []spending {
 	var out []spending
 	recorded := map[store.SandboxActivity]store.TaskUsage{}

@@ -144,32 +144,6 @@ func TestKept(t *testing.T) {
 	}
 }
 
-// Version 0.8 knew one server, whose token has a name of its own.
-func TestKept_OfVersion08(t *testing.T) {
-	server, left := aServer(t, http.StatusNoContent)
-	dir := t.TempDir()
-	for name, text := range map[string]string{
-		"server.json":   `{"server":"` + string(server) + `","id":"e-1","computer":"laptop","person_id":"p-1","person":"Ada","organization":"Acme","organization_id":"o-1"}`,
-		"server.secret": "t-1",
-	} {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	kept := In(filepath.Join(dir, ".env"))
-	has(t, "as it was", kept, "e-1 t-1")
-	save(t, kept, in(server, "e-2", "o-2"), "t-2")
-	has(t, "with a second one", kept, "e-1 t-1", "e-2 t-2")
-	save(t, kept, in(server, "e-3", "o-1"), "t-3")
-	has(t, "after joining the first again", kept, "e-3 t-3", "e-2 t-2")
-	if token := <-left; token != "t-1" {
-		t.Errorf("the server is told that %q has left", token)
-	}
-	if _, err := os.Stat(filepath.Join(dir, "server.secret")); !os.IsNotExist(err) {
-		t.Errorf("the token of before is still there: %v", err)
-	}
-}
-
 // A server of before version 0.8 names its organizations without an ID.
 func TestKept_WithoutTheIDOfAnOrganization(t *testing.T) {
 	server, left := aServer(t, http.StatusNoContent)
@@ -315,7 +289,7 @@ func TestKept_SaysThatNothingWasWritten(t *testing.T) {
 // the token the file must not change.
 func TestKept_WithoutATokenThereIsNoOrganization(t *testing.T) {
 	dir := blocked(t, "server.secret")
-	if err := os.WriteFile(filepath.Join(dir, "server.json"), []byte(`{"server":"http://127.0.0.1:1","id":"e-1"}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "server.json"), []byte(`[{"server":"http://127.0.0.1:1","id":"e-1","secret":"server"}]`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	kept := In(filepath.Join(dir, ".env"))

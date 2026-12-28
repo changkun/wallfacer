@@ -95,36 +95,31 @@ type switchOrgResponse struct {
 	Redirect string `json:"redirect"`
 }
 
-//ts:export OrganizationSwitchPatch
-type patchAuthMeResponse struct {
-	RedirectURL string `json:"redirect_url"`
-}
-
-// switchOrg ends the session and returns the address that signs the user in to
-// the organization they chose. It answers the request when it returns false; a
-// person who is signed in then stays so.
+// SwitchOrg switches the organization (POST /api/me/switch-org): it ends the session, and
+// answers with the address that signs the user in to the organization they chose. When it
+// refuses, a person who is signed in stays so.
 //
 // The auth service issues a token for the org_id of /login. An empty org_id is
 // the personal account, while an address without one would keep the last
 // organization.
-func (a *accountRoutes) switchOrg(w http.ResponseWriter, r *http.Request) (redirect string, ok bool) {
+func (a *accountRoutes) SwitchOrg(w http.ResponseWriter, r *http.Request) {
 	if a.provider == nil {
 		failSignInNotConfigured.Answer(w, r, nil)
-		return "", false
+		return
 	}
 	if a.redirectSignInUnavailable(w, r) {
-		return "", false
+		return
 	}
 	req, ok := failure.Decode[switchOrgRequest](w, r)
 	if !ok {
-		return "", false
+		return
 	}
 	target := strings.TrimSpace(req.OrgID)
 	if target != "" && a.refuseOutsider(w, r, target) {
-		return "", false
+		return
 	}
 	a.provider.ClearSession(w)
-	return "/login?org_id=" + target, true
+	httpjson.Write(w, http.StatusOK, switchOrgResponse{Redirect: "/login?org_id=" + target})
 }
 
 // refuseOutsider answers the request and returns true, unless the person is a
@@ -143,20 +138,4 @@ func (a *accountRoutes) refuseOutsider(w http.ResponseWriter, r *http.Request, o
 		return false
 	}
 	return true
-}
-
-// SwitchOrg switches the organization (POST /api/me/switch-org) and answers with
-// the address the browser has to open.
-func (a *accountRoutes) SwitchOrg(w http.ResponseWriter, r *http.Request) {
-	if redirect, ok := a.switchOrg(w, r); ok {
-		httpjson.Write(w, http.StatusOK, switchOrgResponse{Redirect: redirect})
-	}
-}
-
-// PatchAuthMe does the same under an older address (PATCH /api/auth/me), with
-// another name for the field.
-func (a *accountRoutes) PatchAuthMe(w http.ResponseWriter, r *http.Request) {
-	if redirect, ok := a.switchOrg(w, r); ok {
-		httpjson.Write(w, http.StatusOK, patchAuthMeResponse{RedirectURL: redirect})
-	}
 }

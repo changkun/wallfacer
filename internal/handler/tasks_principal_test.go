@@ -77,7 +77,7 @@ func TestCreateTask_AnonymousLeavesPrincipalFieldsEmpty(t *testing.T) {
 }
 
 // TestListTasks_OrgScopedFiltering confirms that GET …/tasks with
-// claims in context shows legacy tasks + caller's org tasks, but
+// claims in context shows unowned tasks + caller's org tasks, but
 // hides other orgs and other users' personal space.
 func TestListTasks_OrgScopedFiltering(t *testing.T) {
 	t.Parallel()
@@ -85,7 +85,7 @@ func TestListTasks_OrgScopedFiltering(t *testing.T) {
 
 	// Pre-populate across the three shapes + cross-user personal.
 	for _, opts := range []store.TaskCreateOptions{
-		{Prompt: "legacy"},                         // legacy (shared)
+		{Prompt: "unowned"},                         // unowned (shared)
 		{Prompt: "bob-personal", CreatedBy: "bob"}, // bob's personal (hidden from alice)
 		{Prompt: "alice1", OrgID: "org-a", CreatedBy: "alice"},
 		{Prompt: "alice2", OrgID: "org-a", CreatedBy: "alice"},
@@ -108,7 +108,7 @@ func TestListTasks_OrgScopedFiltering(t *testing.T) {
 	if err := json.UnmarshalRead(w.Body, &tasks, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	// Alice@orgA sees only org-a tasks (strict). Legacy, bob's
+	// Alice@orgA sees only org-a tasks (strict). Unowned, bob's
 	// personal, and bob-orgB all hidden.
 	if len(tasks) != 2 {
 		t.Fatalf("orgA view returned %d tasks, want 2 (strict org-a)", len(tasks))

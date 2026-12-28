@@ -5,14 +5,11 @@ package store_test
 
 import (
 	"context"
-	"encoding/json/v2"
 	"path/filepath"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // TestInsertEvent_StampsActorFromContext covers the main contract:
@@ -53,7 +50,7 @@ func TestInsertEvent_StampsActorFromContext(t *testing.T) {
 	}
 }
 
-// TestInsertEvent_NoActorCtx covers legacy / anonymous writes: an
+// TestInsertEvent_NoActorCtx covers anonymous writes: an
 // unannotated ctx produces empty attribution, indistinguishable on
 // disk from pre-Phase-2 records.
 func TestInsertEvent_NoActorCtx(t *testing.T) {
@@ -75,20 +72,5 @@ func TestInsertEvent_NoActorCtx(t *testing.T) {
 	last := events[len(events)-1]
 	if last.ActorSub != "" || last.ActorType != "" {
 		t.Errorf("expected empty attribution, got (%q,%q)", last.ActorSub, last.ActorType)
-	}
-}
-
-// TestTaskEvent_LegacyRoundTrip confirms events written without the
-// new fields deserialize cleanly as empty strings. The fields carry
-// `omitempty` so the on-disk JSON stays byte-compatible with old
-// trace files.
-func TestTaskEvent_LegacyRoundTrip(t *testing.T) {
-	legacy := []byte(`{"id":7,"task_id":"00000000-0000-0000-0000-000000000000","event_type":"system","data":null,"created_at":"2026-01-01T00:00:00Z"}`)
-	var got store.TaskEvent
-	if err := json.Unmarshal(legacy, &got, jsonopt.Read); err != nil {
-		t.Fatalf("legacy JSON unmarshal: %v", err)
-	}
-	if got.ActorSub != "" || got.ActorType != "" {
-		t.Errorf("legacy event should round-trip empty, got (%q,%q)", got.ActorSub, got.ActorType)
 	}
 }

@@ -42,7 +42,7 @@ async function open(options: { auth?: boolean; me?: unknown; wide?: boolean; of?
     'GET /specs/stale-candidates': { candidates: [] },
     'GET /explorer/task-prompts': [],
     'GET /explorer/file': '---\ntitle: x\n---\n\nIntro.\n\nThe cart is emptied.\nAt midnight.\n\nLast.\n',
-    'GET /api/auth/me': options.me ?? null,
+    'GET /api/me': options.me ?? null,
     'GET /api/organizations': () => now,
     'GET /agent/sessions?includeArchived=true': { threads: [], active_id: '', busy_thread_id: '' },
     'PATCH /agent/sessions/s1': {},

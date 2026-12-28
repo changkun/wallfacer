@@ -10,7 +10,6 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // publish gives the repository a remote that has its main branch, and returns the
@@ -75,29 +74,6 @@ func TestEdge_ANewStartHasTheBranchOfToday(t *testing.T) {
 	git(t, repo, "switch", "-q", "-c", "next")
 	if got := b.run(task).Targets[repo]; got != "next" {
 		t.Errorf("the target is %q, want next", got)
-	}
-}
-
-// TestEdge_ATaskOfAnEarlierVersion checks work without a stored target. It gets the
-// branch of its first landing, and keeps it when that has to be tried again.
-func TestEdge_ATaskOfAnEarlierVersion(t *testing.T) {
-	t.Parallel()
-	repo := runner.NewRepo(t)
-	b := ships(t, shipchoice.Shipping{Land: shipchoice.LandHere, Check: testrepo.Command(t, repo, "no-such-program-here")}, nil, repo)
-	task := b.addWork("work.txt", "edit")
-	if err := b.store.SetTargets(t.Context(), task.ID, map[string]string{repo: ""}); err != nil {
-		t.Fatal(err)
-	}
-	got := b.land(task)
-	wantStop(t, got, store.ProblemCheck, "could not run")
-	if got.Targets[repo] != "main" {
-		t.Errorf("the target is %q, want main", got.Targets[repo])
-	}
-	git(t, repo, "switch", "-q", "-c", "other")
-	b.choose(shipchoice.Shipping{Land: shipchoice.LandHere})
-	wantDone(t, b.land(got))
-	if last := history(t, repo, "main"); last[len(last)-1] != "change work.txt" {
-		t.Errorf("main has %q", last)
 	}
 }
 
