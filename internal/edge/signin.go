@@ -5,6 +5,8 @@ package edge
 
 import (
 	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net"
@@ -174,7 +176,17 @@ func resolveAuthConfig(cfg oidc.Config, addr, configDir string) (oidc.Config, er
 	if strings.HasPrefix(cfg.RedirectURL, "http://") {
 		cfg.InsecureCookies = true
 	}
+	cfg.CookieName = sessionCookieName(configDir)
 	return cfg, nil
+}
+
+// sessionCookieName names the session cookie after the folder of the settings.
+// Browsers keep one cookie of a name for all ports of a host, so under the same
+// name a sign-in at one server would end the session at another one of the same
+// computer.
+func sessionCookieName(configDir string) string {
+	mark := sha256.Sum256([]byte(configDir))
+	return oidc.SessionCookieName + "-" + hex.EncodeToString(mark[:4])
 }
 
 // defaultRedirectURL derives the OAuth callback URL from the listen address.
