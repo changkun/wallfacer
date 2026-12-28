@@ -30,17 +30,28 @@ tests passed, and every press broke the page.
 - **The handler is the only one that knows.** A list of routes with their types beside the
   handlers would be a second claim. It could be tested against the handlers, but the test needs
   the types out of the code, and with these the list is not needed.
-- **The types can be read from the code.** A handler answers with `httpjson.Write(w, status, v)`
-  and reads its body with `decodeBody[T]`, itself or through a function that it hands `w` to. A trial
+- **The types can be read from the code.** A handler answers through one function that takes the
+  value and reads its body with `decodeBody[T]`, itself or through a function that it hands `w` to. A trial
   on 2026-12-28 followed `w` through the 290 routes in 6 seconds: 222 have one type, 4 have
   several, 3 have one that says nothing (`any`), and 61 answer with no JSON. Nearly all of the
   61 are right: an empty answer, a stream, a file, a page.
+- **An empty list is `null` in 139 places of the types**, because `httpjson.Write` writes a nil
+  slice so. The console says `?? []` 195 times, and for 20 answers it claims by hand that no list
+  in them is null (`Full<…>`). Only one list means something by it: the organizations of a person
+  when the sign-in service did not name them.
 - The console has about 240 calls and its tests more than a thousand stand-in answers. They cannot
   all change at once, so the old call works beside the new one until the last has moved.
 - The console is loaded by phones. A table of all routes in it would cost some kilobytes for
   something that only the compiler needs.
 
 ## Design
+
+### An empty list is a list
+
+The answers and the streams write a nil slice as `[]` and a nil map as `{}`. One function does it,
+`reply.JSON`, in place of `httpjson.Write`, so that the options of the answers are in one place.
+Files keep the form that they have. The generated types say `T[]` where they said `T[] | null`,
+and `Full` goes. A list that can be unknown is a pointer or is left out.
 
 ### The types come from the handlers
 
@@ -50,7 +61,7 @@ follows the `http.ResponseWriter`:
 
 | Found | Means |
 |---|---|
-| `httpjson.Write(w, status, v)`, with a status that is not a failure | the type of `v` is an answer |
+| `reply.JSON(w, status, v)`, with a status that is not a failure | the type of `v` is an answer |
 | `decodeBody[T]`, `decodeOptionalBody[T]` | the body is a `T`, and must or can be there |
 | `fail`, `failWith` | nothing: failures have one form for all routes |
 | `w.WriteHeader(204)` and nothing else | the answer is `null` |
@@ -117,12 +128,13 @@ parts one by one, and a part in braces takes any text. An answer that is meant t
 
 ## Steps
 
-1. The reading of the code, `Gives` on the routes without JSON, and `routes.gen.ts`. Handlers that
+1. Lists that are never null, on the server and in the generated types.
+2. The reading of the code, `Gives` on the routes without JSON, and `routes.gen.ts`. Handlers that
    answer with `any` or a map get a type.
-2. `call`, and the console moves over folder by folder. Writes come first, whose answer goes into a
+3. `call`, and the console moves over folder by folder. Writes come first, whose answer goes into a
    store.
-3. `serve` is typed. Stand-ins that were wrong are repaired, and so is what they hid.
-4. `api` goes. `docs/internals/api-and-transport.md` and `CONTRIBUTING.md` say how a route is added.
+4. `serve` is typed. Stand-ins that were wrong are repaired, and so is what they hid.
+5. `api` goes. `docs/internals/api-and-transport.md` and `CONTRIBUTING.md` say how a route is added.
 
 ## How it is checked
 
