@@ -72,8 +72,8 @@ The coordinator validates it on the **same** `internal/auth` path as every API
 request (`auth.Auth`, `PrincipalFromContext`). A failed validation is answered
 with HTTP 401 before a socket opens, and the connector reports the refusal; this
 is not an auth bypass. The
-validated principal (`Sub`, `OrgID`) is the registry key, never a value taken
-from the manifest body.
+principal of a connection (`Sub`, `OrgID`) is the validated one, never a value
+taken from the manifest body.
 
 ## Manifest registration
 
@@ -101,7 +101,10 @@ each instance can read now.
 
 `instance_id` is generated once and stored at `<configDir>/instance-id`, the same
 load-or-create pattern as `loadOrCreateCookieKey` (`internal/edge/signin.go`). It
-survives restart, so a reconnect re-takes the same registry slot. Two instances
+survives restart and is what the logs call the instance. The registry does not go by
+it: a person can copy the config folder to another computer, and a member can send the
+ID of a colleague. Each connection is an entry of its own, with a number that the
+coordinator gives it. Two instances
 with different `--data` dirs are to get different ids; today they share the one in
 the config folder. Two sharing a data dir is unsupported.
 
@@ -148,8 +151,8 @@ connection's life
 `Send` down that socket. So the registry splits into two roles that must not be
 conflated, or every cross-replica query returns a partial view:
 
-1. **Local socket table (per replica, in-memory).** Answers only "is this
-   `instance_id` terminated **here**, and give me its `Sender`." Used for
+1. **Local socket table (per replica, in-memory).** Answers only "which connections
+   terminated **here** serve this `remote`, and give me their `Sender`." Used for
    delivery. Each replica has its own; it knows nothing about sockets on other
    replicas. This is `internal/coordinator`'s in-memory table.
 2. **Directory (cross-replica query + fan-out).** Answers "who is in this org",
@@ -266,10 +269,11 @@ never on the critical path of a local task.
 2. A manifest cannot set `principal`/`org`; the coordinator derives them from the
    JWT. A forged manifest principal is ignored (test).
 3. Killing the connection drops the registry entry within 60 s (idle) or
-   immediately (graceful close); reconnect re-registers and re-takes the **same**
-   `instance_id` slot, no duplicate entry.
-4. Restarting the local process reuses the persisted `instance_id`; the registry
-   shows one instance, not a new one (no flap).
+   immediately (graceful close).
+4. Restarting the local process reuses the persisted `instance_id`. An old connection
+   that did not close stays in the registry beside the new one until it is dropped. The
+   coordinator does not close it earlier, because two computers with a copied folder would
+   otherwise throw each other out without end.
 5. Two instances on the same repo by **git remote URL** (different local paths,
    different `GroupKey`) register the same `remote` and both appear under that
    `remote-url` index; an instance on a remote-less workspace registers no remote.

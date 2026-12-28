@@ -87,7 +87,7 @@ func TestCoordinator_CommentsEndWithTheAccess(t *testing.T) {
 }
 
 // The ID of an instance is what the instance says. Whoever connects with that of another one
-// does not get what the other one can read.
+// does not get what the other one can read, and takes nothing away from it.
 func TestCoordinator_AnotherInstanceWithTheSameID(t *testing.T) {
 	url, _, _ := commentHarness(t, member)
 	reader, other := dial(t, url), dial(t, url)
@@ -104,8 +104,7 @@ func TestCoordinator_AnotherInstanceWithTheSameID(t *testing.T) {
 		t.Errorf("the first instance gets %+v", ev)
 	}
 	writeFrame(t, reader, opOverTheWire(createEvent("specs/x.md", "secret", "")))
-	writeFrame(t, reader, servingManifest(testRepo))
-	if ev := readEvent(t, reader); ev.Op != speccomment.OpSync || len(ev.Threads) != 1 || ev.Threads[0].AuthorSub != member.Sub {
+	if ev := readEvent(t, reader); ev.Op != speccomment.OpCreate || ev.Thread.AuthorSub != member.Sub {
 		t.Errorf("the comment of the first instance is %+v", ev)
 	}
 	writeFrame(t, other, same)

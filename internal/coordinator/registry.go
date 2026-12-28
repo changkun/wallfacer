@@ -22,82 +22,64 @@ type Instance struct {
 	Manifest  Manifest
 	Conn      Sender
 
-	generation uint64
+	connection uint64 // the number that the registry gave it, or 0
 }
 
-// ID returns the instance's stable, persisted id (the registry key).
+// ID returns what the instance calls itself, for the log. Two that are connected can say the
+// same: a person has copied the folder with the settings to another computer, or somebody
+// sends the ID of a colleague.
 func (i Instance) ID() string { return i.Manifest.InstanceID }
 
-// Registration identifies the exact registry entry created by Join. It lets the
-// connection that joined later leave only its own generation, not a replacement
-// connection that reused the same persisted instance id.
-type Registration struct {
-	InstanceID string
-	generation uint64
-}
-
-// Registry holds the instances connected to this process. It lives in memory and
-// fills again as instances reconnect. An instance connected to another process would
-// not be in it and get nothing that is sent through it, so one process at a time may
+// Registry holds the instances connected to this process, by their connection. It lives in
+// memory and fills again as instances reconnect. An instance connected to another process
+// would not be in it and get nothing that is sent through it, so one process at a time may
 // serve an org.
 type Registry struct {
-	mu         sync.RWMutex
-	byInstance map[string]Instance // instance_id -> instance
-	nextGen    uint64
+	mu        sync.RWMutex
+	connected map[uint64]Instance // by the number of the connection
+	last      uint64              // the highest number that was given
 }
 
 // NewRegistry returns an empty registry.
 func NewRegistry() *Registry {
-	return &Registry{byInstance: make(map[string]Instance)}
+	return &Registry{connected: make(map[uint64]Instance)}
 }
 
-// Join registers an instance. A connection whose instance_id already has a
-// (stale) entry replaces it rather than adding a second, so a restart that
-// reconnects before the prior socket times out does not briefly show two
-// instances.
-func (r *Registry) Join(inst Instance) Registration {
+// Join registers a connection and returns it with its number. A computer that connects again
+// before its old connection has ended is there twice until then, and what goes to the old one
+// is lost. That connection is not closed: of two computers with the same ID, each would end
+// the connection of the other for good.
+func (r *Registry) Join(inst Instance) Instance {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	id := inst.ID()
-	r.nextGen++
-	inst.generation = r.nextGen
-	r.byInstance[id] = inst
-	return Registration{InstanceID: id, generation: inst.generation}
+	r.last++
+	inst.connection = r.last
+	r.connected[inst.connection] = inst
+	return inst
 }
 
-// UpdateManifest replaces the manifest of an entry. It changes nothing once another
-// connection has taken the id: the id comes from the instance, so that connection can be
-// somebody else's, who may not read the same.
-func (r *Registry) UpdateManifest(reg Registration, m Manifest) {
+// UpdateManifest takes the manifest of an instance that has joined, and does nothing for
+// one that has left.
+func (r *Registry) UpdateManifest(inst Instance) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	inst, ok := r.byInstance[reg.InstanceID]
-	if !ok || inst.generation != reg.generation {
-		return
+	if _, ok := r.connected[inst.connection]; ok {
+		r.connected[inst.connection] = inst
 	}
-	inst.Manifest = m
-	r.byInstance[reg.InstanceID] = inst
 }
 
-// LeaveRegistration removes an instance (socket close or liveness timeout), but
-// only if the current registry entry still matches the generation returned by
-// Join. Stale sockets that were replaced by a reconnect become no-ops, as does
-// an unknown instance id.
-func (r *Registry) LeaveRegistration(reg Registration) {
+// Leave removes a connection that has ended.
+func (r *Registry) Leave(inst Instance) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	inst, ok := r.byInstance[reg.InstanceID]
-	if !ok || inst.generation != reg.generation {
-		return
-	}
-	delete(r.byInstance, reg.InstanceID)
+	delete(r.connected, inst.connection)
 }
 
 // All returns the instances, of every tenant.
 func (r *Registry) All() []Instance {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	return slices.Collect(maps.Values(r.byInstance))
+	return slices.Collect(maps.Values(r.connected))
 }
 
 // InstancesForRemote returns the instances, of every tenant, whose person can read the

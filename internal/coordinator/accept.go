@@ -127,9 +127,8 @@ func (c *Coordinator) serve(ctx context.Context, cancel context.CancelFunc, conn
 	}
 
 	sender := &wsSender{conn: conn, ctx: ctx}
-	inst := Instance{Principal: p.Principal, Manifest: m, Conn: sender}
-	reg := c.reg.Join(inst)
-	defer c.reg.LeaveRegistration(reg)
+	inst := c.reg.Join(Instance{Principal: p.Principal, Manifest: m, Conn: sender})
+	defer c.reg.Leave(inst)
 	defer func() { _ = conn.Close(websocket.StatusNormalClosure, "bye") }()
 
 	go c.pinger(ctx, cancel, conn, p)
@@ -161,7 +160,7 @@ func (c *Coordinator) serve(ctx context.Context, cancel context.CancelFunc, conn
 			_ = conn.Close(websocket.StatusPolicyViolation, "no longer allowed")
 			return
 		}
-		c.dispatch(ctx, p, reg, &inst, data)
+		c.dispatch(ctx, p, &inst, data)
 	}
 }
 
@@ -200,7 +199,7 @@ func (c *Coordinator) readManifest(ctx context.Context, conn *websocket.Conn) (M
 // socket opened with, and changes inst, which is what this connection has said.
 // Reserved capability frames and unknown types are ignored without dropping the
 // connection (forward-compatible with newer peers).
-func (c *Coordinator) dispatch(ctx context.Context, p Peer, reg Registration, inst *Instance, data []byte) {
+func (c *Coordinator) dispatch(ctx context.Context, p Peer, inst *Instance, data []byte) {
 	env, err := DecodeEnvelope(data)
 	if err != nil {
 		c.log.WarnContext(ctx, "coordinator: bad frame", "err", err)
@@ -219,7 +218,7 @@ func (c *Coordinator) dispatch(ctx context.Context, p Peer, reg Registration, in
 		}
 		before := inst.Manifest
 		inst.Manifest = m
-		c.reg.UpdateManifest(reg, m)
+		c.reg.UpdateManifest(*inst)
 		if p.Seat != nil {
 			p.Seat.Reads(m.Readable())
 		}

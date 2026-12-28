@@ -21,44 +21,37 @@ func inst(id, sub, org string, remotes ...string) Instance {
 func TestRegistryJoinAndLeave(t *testing.T) {
 	r := NewRegistry()
 	r.Join(inst("i1", "alice", "org1", testRemote))
-	reg2 := r.Join(inst("i2", "bob", "org2", testRemote))
+	second := r.Join(inst("i2", "bob", "org2", testRemote))
 	if got := serving(r); got != 2 {
 		t.Fatalf("%d instances after two joined", got)
 	}
-	r.LeaveRegistration(reg2)
+	r.Leave(second)
 	if got := r.InstancesForRemote(testRemote); len(got) != 1 || got[0].ID() != "i1" {
 		t.Fatalf("instances after i2 left = %+v, want i1", got)
 	}
-	r.LeaveRegistration(Registration{InstanceID: "nonexistent"}) // no-op, no panic
+	r.UpdateManifest(second)
+	r.Leave(second)
 	if got := serving(r); got != 1 {
-		t.Fatalf("%d instances after an unknown one left, want 1", got)
+		t.Fatalf("%d instances after one has left twice, want 1", got)
 	}
 }
 
-func TestRegistryReconnectReplacesSlot(t *testing.T) {
-	// A restart reuses the persisted instance_id and must re-take the same slot,
-	// not create a duplicate (no presence flap).
+// The old connection of a computer that was restarted ends some time after the new one has
+// begun, and takes nothing of it along.
+func TestRegistryKeepsEachConnectionOfAnInstance(t *testing.T) {
 	r := NewRegistry()
-	r.Join(inst("i1", "alice", "org1", testRemote))
-	r.Join(inst("i1", "alice", "org1", testRemote)) // reconnect, same id
-	if serving(r) != 1 {
-		t.Fatalf("reconnect created a duplicate: %d instances, want 1", serving(r))
+	old := r.Join(inst("i1", "alice", "org1", testRemote))
+	now := r.Join(inst("i1", "alice", "org1", testRemote))
+	if serving(r) != 2 {
+		t.Fatalf("%d connections, want both", serving(r))
 	}
-}
-
-func TestRegistryStaleLeaveDoesNotRemoveReplacement(t *testing.T) {
-	r := NewRegistry()
-	oldReg := r.Join(inst("i1", "alice", "org1", testRemote))
-	newReg := r.Join(inst("i1", "alice", "org1", testRemote))
-
-	r.LeaveRegistration(oldReg)
+	r.Leave(old)
 	if serving(r) != 1 {
-		t.Fatalf("stale leave removed replacement: %d instances, want 1", serving(r))
+		t.Fatalf("%d connections after the old one has ended, want the new one", serving(r))
 	}
-
-	r.LeaveRegistration(newReg)
+	r.Leave(now)
 	if serving(r) != 0 {
-		t.Fatalf("current leave left instance registered: %d instances, want 0", serving(r))
+		t.Fatalf("%d connections after both have ended", serving(r))
 	}
 }
 

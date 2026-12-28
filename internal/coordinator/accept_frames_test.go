@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -28,9 +29,17 @@ import (
 	"latere.ai/x/wallfacer/internal/speccomment"
 )
 
-// commentHarness is acceptHarness with the comment capability attached. Its
-// cleanup waits until every connection's handler has returned.
+// commentHarness is teamHarness for a single person.
 func commentHarness(t *testing.T, p Principal) (url string, reg *Registry, store CommentStore) {
+	t.Helper()
+	of, reg, store := teamHarness(t)
+	return of(p), reg, store
+}
+
+// teamHarness is acceptHarness with the comment capability attached. of returns
+// the address at which a person connects. Its cleanup waits until every
+// connection's handler has returned.
+func teamHarness(t *testing.T) (of func(Principal) string, reg *Registry, store CommentStore) {
 	t.Helper()
 	reg, store = NewRegistry(), NewMemCommentStore()
 	coord := NewCoordinator(reg)
@@ -39,14 +48,17 @@ func commentHarness(t *testing.T, p Principal) (url string, reg *Registry, store
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		open.Add(1)
 		defer open.Done()
-		ctx := auth.WithIdentity(r.Context(), &auth.Identity{Sub: p.Sub, OrgID: p.OrgID})
+		who := r.URL.Query()
+		ctx := auth.WithIdentity(r.Context(), &auth.Identity{Sub: who.Get("sub"), OrgID: who.Get("org")})
 		coord.HandleWS(w, r.WithContext(ctx))
 	}))
 	t.Cleanup(func() {
 		srv.Close()
 		open.Wait()
 	})
-	return "ws" + strings.TrimPrefix(srv.URL, "http"), reg, store
+	return func(p Principal) string {
+		return "ws" + strings.TrimPrefix(srv.URL, "http") + "?" + url.Values{"sub": {p.Sub}, "org": {p.OrgID}}.Encode()
+	}, reg, store
 }
 
 func writeRaw(t *testing.T, conn *websocket.Conn, typ websocket.MessageType, data string) {
@@ -207,6 +219,37 @@ func TestCoordinator_CommentsOverTheSocket(t *testing.T) {
 	writeFrame(t, peer, second)
 	if ev := readEvent(t, peer); ev.Op != speccomment.OpSync || len(ev.Threads) != 1 || ev.Threads[0].ID != stored[0].ID {
 		t.Errorf("after the workspace change = %+v, want a sync with the stored thread", ev)
+	}
+}
+
+// TestCoordinator_ComputersWithTheSameID holds that every connection gets what
+// is for it, whoever else is connected with the same id: a copy of the folder
+// with the settings has it as well, and so has whoever read it somewhere.
+func TestCoordinator_ComputersWithTheSameID(t *testing.T) {
+	of, _, _ := teamHarness(t)
+	connect := func(p Principal) *websocket.Conn {
+		conn := dial(t, of(p))
+		t.Cleanup(func() { closeConn(conn) })
+		writeFrame(t, conn, servingManifest(testRepo))
+		readEvent(t, conn) // the threads that are there
+		return conn
+	}
+	desk, laptop, stranger := connect(member), connect(member), connect(Principal{Sub: "u_2", OrgID: "org_2"})
+	for _, w := range []struct {
+		text      string
+		from      *websocket.Conn
+		receivers []*websocket.Conn
+	}{
+		{"from the desk", desk, []*websocket.Conn{desk, laptop}},
+		{"from the laptop", laptop, []*websocket.Conn{desk, laptop}},
+		{"of another organization", stranger, []*websocket.Conn{stranger}},
+	} {
+		writeFrame(t, w.from, opOverTheWire(createEvent("specs/x.md", w.text, "")))
+		for _, conn := range w.receivers {
+			if ev := readEvent(t, conn); ev.Op != speccomment.OpCreate || ev.Thread.Comments[0].Body != w.text {
+				t.Errorf("after a comment %s there is %+v", w.text, ev)
+			}
+		}
 	}
 }
 

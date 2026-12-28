@@ -81,7 +81,7 @@ func (s *CommentService) bind(ctx context.Context, author Principal, a access) {
 func (s *CommentService) tellOthers(ctx context.Context, inst Instance, a access) {
 	var others []Instance
 	for _, other := range s.reg.All() {
-		if other.ID() == inst.ID() || tenantKey(other.Principal) != a.tenant {
+		if other.connection == inst.connection || tenantKey(other.Principal) != a.tenant {
 			continue
 		}
 		if accessOf(other.Principal, other.Manifest, a.repo).shown[a.newest] {

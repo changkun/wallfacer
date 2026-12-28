@@ -91,7 +91,7 @@ type WorkspaceRef struct {
 }
 
 // Principal is the validated identity of a connection, taken from the JWT, never
-// from the manifest body. It is the registry key.
+// from the manifest body.
 type Principal struct {
 	Sub   string
 	OrgID string

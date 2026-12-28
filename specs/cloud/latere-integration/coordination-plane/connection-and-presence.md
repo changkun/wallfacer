@@ -140,8 +140,8 @@ to peers (no 60 s wait on a graceful close).
 ## 2. Coordinator-side registry
 
 In-memory, ephemeral, rebuilt from reconnects. Never persisted (anchor: "lost
-on restart, rebuilt from reconnects"). It holds one map today, from instance id
-to connection, and answers which instances serve a repository, which is what spec
+on restart, rebuilt from reconnects"). It holds the connections, each by a number of
+its own, and answers which instances serve a repository, which is what spec
 comments need. Presence adds two indices, both keyed off the validated principal,
 both guarded by one mutex:
 
@@ -330,23 +330,24 @@ carries its own slice.
 
 ## Instance identity (decided)
 
-`instance_id` is a **persisted per-data-dir id**, not per-process, so a restart
-re-takes the same registry slot and does not cause a presence flap or a dangling
-remote-control target. It is generated once and stored at
-`<configDir>/instance-id`, the same load-or-create pattern as the public-client
-cookie key (`loadOrCreateCookieKey`, `internal/edge/signin.go`). The `host_label`
-travels alongside for the picker UI but is not the identity.
+`instance_id` is a **persisted id**, not per-process, so the logs and a
+remote-control target name the same instance after a restart. It is generated once
+and stored at `<configDir>/instance-id`, the same load-or-create pattern as the
+public-client cookie key (`loadOrCreateCookieKey`, `internal/edge/signin.go`). The
+`host_label` travels alongside for the picker UI but is not the identity.
 
-The coordinator is to key the registry on `(principal, instance_id)`; it keys it
-on `instance_id` alone today. On a new
-connection whose `instance_id` already has a (stale) socket registered, the
-coordinator **replaces** the old entry rather than adding a second, so a restart
-that reconnects before the 60 s liveness timeout does not briefly show two
-instances. Two instances on one machine with **different** `--data` dirs are to
-get different ids, which is the correct disambiguation. The code does not do that:
-the `instance-id` file is in the config folder, which `--data` does not move, so
-such instances share one id and replace each other in the registry. Two instances
-sharing a data dir is unsupported (they would also race the store).
+It does not tell two connections apart. The instance writes it itself, a person can copy
+the config folder to another computer, two instances with different `--data` dirs share
+the file in the config folder, and a member can send the ID of a colleague. So the
+coordinator keys the registry on the **connection**, by a number of its own, and each
+connection gets what its principal and its manifest allow. Whatever needs to know which
+computer it is takes the one that the token proved, as the seats of the team board do.
+
+An instance that reconnects before its old connection has ended is in the registry twice
+for up to 80 s. Presence has to show it once, by its principal and ID. The coordinator
+does not close the old connection: the other side would connect again at once, and two
+computers with a copied folder would throw each other out without end, each time with all
+comments.
 
 ## Open questions
 

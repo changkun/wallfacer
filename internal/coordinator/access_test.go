@@ -34,7 +34,6 @@ type laptop struct {
 	*captureSender
 	at   *plane
 	inst Instance
-	reg  Registration
 }
 
 // connect connects a computer of a person in org_1 that shows these keys, the newest first.
@@ -44,8 +43,7 @@ func (p *plane) connect(sub string, keys ...string) *laptop {
 
 func (p *plane) connectTo(org, sub, repo string, keys ...string) *laptop {
 	l := &laptop{captureSender: &captureSender{}, at: p}
-	l.inst = Instance{Principal: Principal{Sub: sub, OrgID: org}, Conn: l.captureSender, Manifest: showing(org+sub+repo, repo, keys)}
-	l.reg = p.reg.Join(l.inst)
+	l.inst = p.reg.Join(Instance{Principal: Principal{Sub: sub, OrgID: org}, Conn: l.captureSender, Manifest: showing(org+sub+repo, repo, keys)})
 	p.svc.Registered(p.t.Context(), l.inst, Manifest{})
 	return l
 }
@@ -57,7 +55,7 @@ func showing(id, repo string, keys []string) Manifest {
 func (l *laptop) shows(keys ...string) {
 	before := l.inst.Manifest
 	l.inst.Manifest = showing(l.inst.ID(), before.Workspaces[0].Remote, keys)
-	l.at.reg.UpdateManifest(l.reg, l.inst.Manifest)
+	l.at.reg.UpdateManifest(l.inst)
 	l.at.svc.Registered(l.at.t.Context(), l.inst, before)
 }
 
@@ -244,6 +242,16 @@ func TestCommentKeys_TheOthersHearOfANewOne(t *testing.T) {
 	bo.shows("second", "first")
 	heard("after the second key", ada, 1)
 	heard("after the second key", bo, 0)
+}
+
+// A second computer with the ID of the one that shows a new key is another computer.
+func TestCommentKeys_ACopyOfTheSettingsHearsOfANewOne(t *testing.T) {
+	p := newPlane(t)
+	copied, ada := p.connect("ada"), p.connect("ada")
+	ada.shows("first")
+	if len(copied.notices) != 1 || len(ada.notices) != 0 {
+		t.Errorf("the copy has heard %v, and the one with the key %v", copied.notices, ada.notices)
+	}
 }
 
 // The comments still arrive when they cannot be bound or an instance cannot be told.
