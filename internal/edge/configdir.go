@@ -34,7 +34,7 @@ const envTemplate = `# The settings of Wallfacer. The page Settings changes them
 # Models
 # ------
 # What agents run on when nothing else was chosen. It is an account (claude,
-# openai, cursor), a model of it (opus), or both (openai/gpt-5).
+# openai, cursor), a model of it (opus), or both (openai/gpt-6.2-sol).
 # WALLFACER_MODEL=
 # For tests, when that should be another one:
 # WALLFACER_TEST_MODEL=

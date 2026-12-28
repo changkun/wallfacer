@@ -65,12 +65,15 @@ var providers = []Provider{
 	{
 		Account: account.OpenAI, Label: "OpenAI",
 		Models: []Model{
-			{"gpt-5-codex", "GPT-5 Codex"}, {"gpt-5", "GPT-5"}, {"gpt-5-mini", "GPT-5 mini"},
-			{"gpt-4.1", "GPT-4.1"}, {"gpt-4.1-mini", "GPT-4.1 mini"}, {"o4-mini", "o4-mini"}, {"o3-mini", "o3-mini"},
+			{"gpt-6.3-astra", "GPT-6.3 Astra"}, {"gpt-6.2-sol", "GPT-6.2 Sol"}, {"gpt-6.1-terra", "GPT-6.1 Terra"},
+			{"gpt-6-luna", "GPT-6 Luna"},
+			{"gpt-6.2-astra", "GPT-6.2 Astra"}, {"gpt-6.1-sol", "GPT-6.1 Sol"}, {"gpt-6-astra", "GPT-6 Astra"},
+			{"gpt-6-sol", "GPT-6 Sol"}, {"gpt-5.6-sol", "GPT-5.6 Sol"}, {"gpt-5.6-terra", "GPT-5.6 Terra"},
+			{"gpt-5.6-luna", "GPT-5.6 Luna"}, {"gpt-5.5", "GPT-5.5"},
 		},
 		ways: []way{
 			{Codex, func(c Computer) bool { return c.Keys[account.OpenAI] || c.codexSignedIn() }, asIs},
-			{Pi, hasKey(account.OpenAI), func(m string) string { return "openai/" + orDefault(m, "gpt-5-codex") }},
+			{Pi, hasKey(account.OpenAI), func(m string) string { return "openai/" + orDefault(m, "gpt-5.5") }},
 		},
 	},
 	{

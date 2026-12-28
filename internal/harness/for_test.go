@@ -65,13 +65,13 @@ func TestFor_WhatRunsAModel(t *testing.T) {
 		"another provider":                   {has: []ID{Claude, OpenCode, Pi}, choice: "groq/kimi-k2", need: work, want: Pick{OpenCode, "groq/kimi-k2"}},
 		"another provider with Pi alone":     {has: []ID{Claude, Pi}, choice: "groq/kimi-k2", need: work, want: Pick{Pi, "groq/kimi-k2"}},
 		"Claude with a key and Pi alone":     {has: []ID{Pi}, keys: []account.ID{account.Claude}, choice: "sonnet", need: work, want: Pick{Pi, "anthropic/claude-sonnet-5-6"}},
-		"OpenAI with a key and Pi alone":     {has: []ID{Pi}, keys: []account.ID{account.OpenAI}, choice: "openai", need: work, want: Pick{Pi, "openai/gpt-5-codex"}},
+		"OpenAI with a key and Pi alone":     {has: []ID{Pi}, keys: []account.ID{account.OpenAI}, choice: "openai", need: work, want: Pick{Pi, "openai/gpt-5.5"}},
 		"nothing chosen":                     {has: []ID{Claude, Codex}, keys: []account.ID{account.OpenAI}, need: work, want: Pick{Claude, ""}},
 		"nothing chosen, only OpenAI":        {has: []ID{Codex}, keys: []account.ID{account.OpenAI}, need: work, want: Pick{Codex, ""}},
 		"nothing chosen, only Pi":            {has: []ID{Pi}, need: work, want: Pick{Pi, ""}},
 		"a name that says nothing":           {has: []ID{Codex}, keys: []account.ID{account.OpenAI}, choice: "house-model", need: work, want: Pick{Codex, "house-model"}},
 		"an answer needs no program":         {keys: []account.ID{account.Claude}, choice: "haiku", want: Pick{Topos, "claude-haiku-5-5"}},
-		"an answer to text of strangers":     {has: []ID{Codex, Pi}, keys: []account.ID{account.OpenAI}, choice: "openai", need: Need{Toolless: true}, want: Pick{Pi, "openai/gpt-5-codex"}},
+		"an answer to text of strangers":     {has: []ID{Codex, Pi}, keys: []account.ID{account.OpenAI}, choice: "openai", need: Need{Toolless: true}, want: Pick{Pi, "openai/gpt-5.5"}},
 		"only one that reads, for strangers": {has: []ID{Codex}, keys: []account.ID{account.OpenAI}, choice: "openai", need: Need{Toolless: true}, want: Pick{Codex, ""}},
 	} {
 		t.Run(name, func(t *testing.T) {
