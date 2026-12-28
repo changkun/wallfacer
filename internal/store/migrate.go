@@ -52,7 +52,8 @@ func migrateTaskJSON(raw []byte, fileModTime time.Time) (Task, bool, error) {
 
 	// Migrate deprecated Model field to ModelOverride.
 	if task.Model != "" && task.ModelOverride == nil {
-		task.ModelOverride = &task.Model
+		model := task.Model // a copy: the field itself is emptied below
+		task.ModelOverride = &model
 		task.Model = ""
 		changed = true
 	}

@@ -175,19 +175,31 @@ func TestMigrateTaskJSON_NamesTheOutcomeOfAReview(t *testing.T) {
 	}
 }
 
+// A task of the old format keeps the model it was pinned to, also once its file
+// is written again.
 func TestMigrateTaskJSON_ModelToModelOverride(t *testing.T) {
-	raw := `{"id":"` + uuid.New().String() + `","model":"claude-opus-4-5","prompt":"test","status":"backlog","timeout":60}`
+	const model = "claude-opus-4-5"
+	raw := `{"id":"` + uuid.New().String() + `","model":"` + model + `","prompt":"test","status":"backlog","timeout":60}`
 	task, changed, err := migrateTaskJSON([]byte(raw), time.Now())
 	if err != nil || !changed {
-		t.Fatal("expected changed=true")
+		t.Fatalf("changed = %v, err = %v; want a changed task", changed, err)
 	}
-	// The migration sets ModelOverride = &Model then clears Model to "",
-	// which means ModelOverride points to the now-empty field.
-	// This covers the migration branch regardless of the aliasing outcome.
 	if task.Model != "" {
-		t.Error("Model should be cleared after migration")
+		t.Errorf("Model = %q, want it empty", task.Model)
 	}
-	if task.ModelOverride == nil {
-		t.Error("ModelOverride should be set")
+	if got := task.EffectiveModel(); got != model {
+		t.Errorf("model of the task = %q, want %q", got, model)
+	}
+
+	written, err := json.Marshal(&task, jsonopt.Write)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, _, err := migrateTaskJSON(written, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := again.EffectiveModel(); got != model {
+		t.Errorf("model after a second load = %q, want %q", got, model)
 	}
 }
