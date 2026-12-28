@@ -6,6 +6,7 @@ package store_test
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -228,5 +229,36 @@ func TestTasksForPrincipal_ArchivedFlag(t *testing.T) {
 	got = s.TasksForPrincipal(context.Background(), &store.Principal{OrgID: "org-a"}, true)
 	if len(got) != 2 {
 		t.Fatalf("archived=true saw %d tasks, want 2", len(got))
+	}
+}
+
+// TestCountForPrincipal has the count agree with the list, and look at no task to get it: a
+// page asks for it at every change of any workspace.
+func TestCountForPrincipal(t *testing.T) {
+	s, insert := newFiltStore(t)
+	statuses := []store.TaskStatus{store.TaskStatusInProgress, store.TaskStatusCommitting, store.TaskStatusWaiting, store.TaskStatusDone}
+	for _, status := range statuses {
+		for _, who := range []store.Principal{{}, {Sub: "alice"}, {Sub: "alice", OrgID: "acme"}, {Sub: "bob"}} {
+			for _, archived := range []bool{false, true} {
+				id := insert(who.OrgID, who.Sub)
+				must(t, s.ForceUpdateTaskStatus(t.Context(), id, status), s.SetTaskArchived(t.Context(), id, archived))
+			}
+		}
+	}
+	for _, viewer := range []*store.Principal{nil, {Sub: "alice"}, {Sub: "alice", OrgID: "acme"}, {Sub: "carol"}} {
+		for _, of := range [][]store.TaskStatus{{store.TaskStatusWaiting}, {store.TaskStatusInProgress, store.TaskStatusCommitting}, {store.TaskStatusFailed}, {}} {
+			want := 0
+			for _, task := range s.TasksForPrincipal(t.Context(), viewer, false) {
+				if slices.Contains(of, task.Status) {
+					want++
+				}
+			}
+			if got := s.CountForPrincipal(viewer, of...); got != want {
+				t.Errorf("%+v has %d tasks with %v, want %d", viewer, got, of, want)
+			}
+		}
+	}
+	if copies := testing.AllocsPerRun(10, func() { s.CountForPrincipal(nil, store.TaskStatusWaiting) }); copies != 0 {
+		t.Errorf("a count takes memory %v times, want none", copies)
 	}
 }

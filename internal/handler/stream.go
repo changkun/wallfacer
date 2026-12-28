@@ -57,7 +57,7 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 	if err := s.catchUp(r.Context(), lastEventID); err != nil {
 		return
 	}
-	if err := s.sendCounts(r.Context()); err != nil {
+	if err := s.sendCounts(); err != nil {
 		return
 	}
 	if err := s.sendPreviews(r.Context()); err != nil {
@@ -92,7 +92,7 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 				err = s.sendProduction(r.Context())
 			}
 		case <-changed:
-			if err = s.sendCounts(r.Context()); err == nil {
+			if err = s.sendCounts(); err == nil {
 				err = s.sendTeam()
 			}
 			if err == nil {

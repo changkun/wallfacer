@@ -163,8 +163,8 @@ type taskCounts struct {
 
 // sendCounts sends the counts of all open workspaces unless the client knows
 // them.
-func (s *boardStream) sendCounts(ctx context.Context) error {
-	counts := s.taskCounts(ctx, s.viewer)
+func (s *boardStream) sendCounts() error {
+	counts := s.taskCounts(s.viewer)
 	if s.counts != nil && slices.Equal(s.counts, counts) {
 		return nil
 	}
@@ -174,17 +174,13 @@ func (s *boardStream) sendCounts(ctx context.Context) error {
 
 // taskCounts counts the tasks of all open workspaces that the viewer may see,
 // which leaves out the workspaces of others.
-func (h *Handler) taskCounts(ctx context.Context, viewer *store.Principal) []taskCounts {
+func (h *Handler) taskCounts(viewer *store.Principal) []taskCounts {
 	counts := []taskCounts{}
 	for _, open := range h.workspace.Opened() {
-		c := taskCounts{Workspace: open.WorkspaceID}
-		for _, t := range open.Store.TasksForPrincipal(ctx, viewer, false) {
-			switch t.Status {
-			case store.TaskStatusInProgress, store.TaskStatusCommitting:
-				c.InProgress++
-			case store.TaskStatusWaiting:
-				c.Waiting++
-			}
+		c := taskCounts{
+			Workspace:  open.WorkspaceID,
+			InProgress: open.Store.CountForPrincipal(viewer, store.TaskStatusInProgress, store.TaskStatusCommitting),
+			Waiting:    open.Store.CountForPrincipal(viewer, store.TaskStatusWaiting),
 		}
 		if c.InProgress+c.Waiting > 0 {
 			counts = append(counts, c)

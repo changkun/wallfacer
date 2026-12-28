@@ -23,7 +23,7 @@ func TestTaskCounts_CountWhatTheCallerSees(t *testing.T) {
 		t.Fatal(err)
 	}
 	waiting := func(viewer *store.Principal) (n int) {
-		for _, workspace := range h.taskCounts(t.Context(), viewer) {
+		for _, workspace := range h.taskCounts(viewer) {
 			n += workspace.Waiting
 		}
 		return n

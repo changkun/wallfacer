@@ -44,6 +44,23 @@ func (s *Store) TasksForPrincipal(_ context.Context, p *Principal, includeArchiv
 	return s.tasksForPrincipal(p, includeArchived)
 }
 
+// CountForPrincipal returns how many tasks TasksForPrincipal has with one of the statuses,
+// without the archived ones. It looks at no task with another status, so it costs little in a
+// store with a long history.
+func (s *Store) CountForPrincipal(p *Principal, statuses ...TaskStatus) int {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	count := 0
+	for _, status := range statuses {
+		for id := range s.tasksByStatus[status] {
+			if t := s.tasks[id]; t != nil && !t.Archived && p.Sees(t) {
+				count++
+			}
+		}
+	}
+	return count
+}
+
 // tasksForPrincipal is TasksForPrincipal for a caller that holds s.mu.
 func (s *Store) tasksForPrincipal(p *Principal, includeArchived bool) []Task {
 	tasks := make([]Task, 0, len(s.tasks))

@@ -118,3 +118,28 @@ func BenchmarkCreateTask_LargeOversight(b *testing.B) {
 		b.StartTimer()
 	}
 }
+
+// BenchmarkCountForPrincipal counts what a page shows of a workspace: ten tasks that wait
+// among four hundred that have ended.
+func BenchmarkCountForPrincipal(b *testing.B) {
+	s := newBenchStore(b)
+	ctx := context.Background()
+	for i := range 410 {
+		task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: strings.Repeat("word ", 40)})
+		if err != nil {
+			b.Fatal(err)
+		}
+		status := TaskStatusDone
+		if i < 10 {
+			status = TaskStatusWaiting
+		}
+		if err := s.ForceUpdateTaskStatus(ctx, task.ID, status); err != nil {
+			b.Fatal(err)
+		}
+	}
+	for b.Loop() {
+		if n := s.CountForPrincipal(nil, TaskStatusWaiting); n != 10 {
+			b.Fatalf("%d tasks wait, want 10", n)
+		}
+	}
+}
