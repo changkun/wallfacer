@@ -12,7 +12,7 @@ export interface DocEntry {
 export const docIndex: DocEntry[] = [
   { slug: 'guide/usage', title: "Usage Guide", section: "Get Started", desc: "Reading order and common workflows." },
   { slug: 'guide/getting-started', title: "Getting Started", section: "Get Started", desc: "Install Wallfacer and finish a first task." },
-  { slug: 'guide/concepts', title: "Concepts", section: "Get Started", desc: "What workspaces, tasks, specs, agents and fleets are, and how they fit together." },
+  { slug: 'guide/concepts', title: "Concepts", section: "Get Started", desc: "What workspaces, tasks, specs, agents and workflows are, and how they fit together." },
   { slug: 'guide/board', title: "Board", section: "Use Wallfacer", desc: "Write tasks, start them, check and accept the results." },
   { slug: 'guide/team', title: "Team", section: "Use Wallfacer", desc: "One board for all of you: write tasks, take them, hand them over." },
   { slug: 'guide/preview', title: "Preview", section: "Use Wallfacer", desc: "Start the app of a task and try the change before you accept it." },
@@ -20,7 +20,7 @@ export const docIndex: DocEntry[] = [
   { slug: 'guide/plan', title: "Plan", section: "Use Wallfacer", desc: "Write specs, comment on them, and turn them into tasks." },
   { slug: 'guide/plan-map', title: "The map of the plan", section: "Use Wallfacer", desc: "All specs and tasks in one graph, with what holds up what." },
   { slug: 'guide/comments', title: "Comments", section: "Use Wallfacer", desc: "Say what should be different beside the lines of a spec, of code or of a change, and an agent does it." },
-  { slug: 'guide/agent-graph', title: "Agents and fleets", section: "Use Wallfacer", desc: "Define agents and put them together into fleets." },
+  { slug: 'guide/agent-graph', title: "Agents and workflows", section: "Use Wallfacer", desc: "Make agents, let them check each other, and try them at once." },
   { slug: 'guide/schedule', title: "Schedule", section: "Use Wallfacer", desc: "What is coming, reminders, and work that starts at a time." },
   { slug: 'guide/calendars', title: "Calendars", section: "Use Wallfacer", desc: "Your meetings on the schedule: from a Mac, an address or Google." },
   { slug: 'guide/routines', title: "Routines", section: "Use Wallfacer", desc: "Tasks that start again and again." },

@@ -36,13 +36,13 @@ A chat is a conversation with an agent that knows the open workspace. It reads t
 
 A note keeps what was said in a meeting or what you thought of. An agent can write it up and propose tasks and specs, and you decide which of them are made. See [Notes](notes.md).
 
-## Agent, fleet and model
+## Agent, workflow and model
 
 - An **agent** is a role with instructions of its own. Wallfacer comes with five: one writes the change, one tests it, and three find the title, summarize the work and write the commit message. You can add your own.
-- A **fleet** is a group of agents that work on one task, one after the other or together. Every task has one; **Implement** is the usual one.
+- A **workflow** says which agents work on a task, in which order, and who checks whom. Every task runs one. With **Implement**, one agent works and you look at the result; that is the default.
 - A **model** is what an agent thinks with, such as Claude Opus or GPT-5. It belongs to an **account** that you have with its provider. You choose a model for everything, and if you like another one for tests, for small things such as titles, for an agent or for a single task. Wallfacer finds the program on your computer that runs it.
 
-See [Agents and fleets](agent-graph.md), and [Configuration](configuration.md#models) for the models and accounts.
+See [Agents and workflows](agent-graph.md), and [Configuration](configuration.md#models) for the models and accounts.
 
 ## Schedule and routine
 

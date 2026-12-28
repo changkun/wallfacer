@@ -666,6 +666,6 @@ While the focus is in the drawing, the other keys belong to it, see [Whiteboard]
 - [Getting Started](getting-started.md): installation and first run
 - [Concepts](concepts.md): the mental model and primitives
 - [Automation](automation.md): toggles, retries, and guard rails
-- [Agents and fleets](agent-graph.md): your own agents and fleets, and the model of each
+- [Agents and workflows](agent-graph.md): your own agents and workflows, and the model of each
 - [Workspaces](workspaces.md): folder sets and per-workspace settings
 - [Architecture](../internals/architecture.md): internals for contributors

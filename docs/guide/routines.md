@@ -12,7 +12,7 @@ Open the [Schedule](schedule.md), choose the tab **Routines** and press **New ro
 |---|---|
 | Name | What the routine and its tasks are called. Without one, they go by the first line of the prompt. |
 | Prompt | What every task should do. A task knows nothing of the runs before it, so the prompt has to say everything. |
-| Fleet | The agents that work on the tasks, see [Agents and fleets](agent-graph.md). |
+| Workflow | The agents that work on the tasks; see [Agents and workflows](agent-graph.md). Without a choice, it is the default of the workspace at the time of each run. |
 | Files | Every task of the routine gets them; see [Files and pictures](board.md#files-and-pictures). |
 | Tags | Given to every task of the routine. |
 | Runs | **At a time** of day, on every day or on the days that you choose. Or **At an interval**, from once a minute upwards; **Other…** takes any number of minutes. |
@@ -28,9 +28,9 @@ The time is that of the place where you were when you chose it, and stays so whi
 
 ## Changing and pausing it
 
-The list shows when each routine runs, when it runs next and ran last, and which fleet its tasks go to.
+The list shows when each routine runs, when it runs next and ran last, and which workflow its tasks run.
 
-- A press on a routine opens its prompt, its name, when it runs and its budget. Tasks that exist already keep what they were given. The fleet and the tags of a routine stay as they are; make a new routine to change them.
+- A press on a routine opens its prompt, its name, when it runs and its budget. Tasks that exist already keep what they were given. The workflow and the tags of a routine stay as they are; make a new routine to change them.
 - The switch pauses it, and switches it on again.
 - **Run now**, in the menu at the end of the row, makes a task at once. With an interval, the next run is then one interval later. A time of day stays as it is.
 - **Delete**, in the same menu, moves the routine to the trash of the board, from which it can be restored. Its tasks stay.
@@ -48,6 +48,6 @@ Runs go past the backlog: their task starts at once, whatever is set under [Auto
 
 When you cancel the only task of a routine that is still open, the routine is switched off. Switch it on again to go on.
 
-When the fleet of a routine has been deleted, its tasks go to the fleet Implement.
+When the workflow of a routine has been deleted, its tasks run Implement.
 
 A routine is not part of any chain of tasks: nothing can wait for it, and it waits for nothing. Every task it makes has the tag `spawned-by:` with the ID of the routine, which finds all of its runs.

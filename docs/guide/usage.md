@@ -15,7 +15,7 @@ Start here for the full reading order.
 ### Get Started
 
 - [Getting Started](getting-started.md). Install Wallfacer and finish a first task.
-- [Concepts](concepts.md). What workspaces, tasks, specs, agents and fleets are, and how they fit together.
+- [Concepts](concepts.md). What workspaces, tasks, specs, agents and workflows are, and how they fit together.
 
 ### Use Wallfacer
 
@@ -26,7 +26,7 @@ Start here for the full reading order.
 - [Plan](plan.md). Write specs, comment on them, and turn them into tasks.
 - [The map of the plan](plan-map.md). All specs and tasks in one graph, with what holds up what.
 - [Comments](comments.md). Say what should be different beside the lines of a spec, of code or of a change, and an agent does it.
-- [Agents and fleets](agent-graph.md). Define agents and put them together into fleets.
+- [Agents and workflows](agent-graph.md). Make agents, let them check each other, and try them at once.
 - [Schedule](schedule.md). What is coming, reminders, and work that starts at a time.
 - [Calendars](calendars.md). Your meetings on the schedule: from a Mac, an address or Google.
 - [Routines](routines.md). Tasks that start again and again.

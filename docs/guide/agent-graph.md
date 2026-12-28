@@ -1,74 +1,121 @@
-# Agents and fleets
+# Agents and workflows
 
-An **agent** is a prompt and the model that it runs on. A **fleet** is the agents that work on a task, and how they share the work. Every task runs with one fleet. The page **Agents** in the navigation has both: the lists are on the left, and the fleet you select is on the right with a drawing of it.
+An **agent** has instructions, a model, and a rule for what it does with files. A **workflow** says which agents work on a task, in which order, and who checks whom. Every task runs a workflow. The page **Agents** has both in the list at its left, and what you select beside it.
 
-![Agents, and a fleet with its drawing](images/agents.png)
+![A workflow on the page Agents](images/agents.png)
 
-## The built-in agents
+## Your first own workflow
 
-| Agent | What it does |
+1. Press **+** beside **Workflows**, and give it a name.
+2. Press **+** in the drawing between **Task** and **You**, and choose **Implementation**. It does the work.
+3. Press **+** after it and choose **Testing**. Select it in the drawing, and turn on **Sends the work back when it is not good enough**.
+4. Press **Save**, then **Try it**. Say what the agents should work on and press **Start**.
+
+The drawing shows how each agent does. What you started is a task like any other: it is on the [board](board.md), and nothing lands until you accept it.
+
+## The built-in workflows
+
+| Workflow | What it does |
 |---|---|
-| Implementation | Works on the task in its folders. |
-| Testing | Checks the result and says whether it holds. |
-| Title | Writes the short title of a task. |
-| Oversight | Sums up what an agent did. |
-| Commit message | Writes the message when a task is committed. |
+| Implement | One agent works on the task. You look at the result. |
+| Implement and check | A second agent tests the work and sends it back until it holds, at most 3 times. |
 
-They stay as they are. Open one to read its prompt, and make a copy to change it.
+They stay as they are. **Make a copy** gives you one that you can change.
 
-## The built-in fleet
+New tasks run **Implement**. To give them another one, open it and choose **Use as the default** in its `⋯` menu. This is for the workspace that is open, and for tasks that you make from then on. The list says **Default** beside it.
 
-New tasks run with **Implement**. Its implementation agent works on the task, and the task then waits for your review. A test starts when you ask for it on the task, or by [automation](automation.md). The title, the summary and the commit message are written for every task at their own time, whatever its fleet is.
+## The drawing
 
-## Making an agent
+The drawing shows what happens, from the task at the left to you at the right. On a narrow screen it goes from top to bottom.
 
-Press **New agent**, or open an agent and press **Make a copy**.
-
-- **Name** and **What it does** are what you see in the lists.
-- **Short name** names the file of the agent. It has 2 to 40 lower-case letters, digits and hyphens, and cannot be changed later.
-- **Model** is the one it always runs on, whatever the task says. Without a choice, it is the one of the task.
-- **Works in the folders of the task** decides whether the agent gets the files. With it, the agent can read and change them. Without it, the agent gets an empty folder and can only answer.
-- **Prompt** comes before the text the agent gets. It can stay empty.
-
-An agent that a fleet uses cannot be deleted. Its window names the fleets; remove it from them first.
-
-## Making a fleet
-
-Press **New fleet**, or select a fleet and press **Make a copy** or **Edit**. Add agents with **Add an agent**, or drag them from the list. Each agent can be in a fleet once. For a second step of the same kind, make a copy of the agent.
+- **+** puts an agent in at that place. Each agent can be in a workflow once. For a second step of the same kind, make a copy of the agent.
+- A press on an agent shows its settings below. The arrows there move it earlier or later, and **Take out** removes it from the workflow. The agent itself stays.
+- Agents one above the other work at the same time.
+- An arrow back means that an agent judges the work and can send it back.
 
 You are asked before changes that are not saved are lost.
 
-### In a fixed order
+### What an agent gets
 
-The agents work one after the other, from the top of the list to the bottom.
+Every agent gets its instructions, the task, and what the agents before it have answered. With **Gets the task and** you can limit that to the answer of one of them. All of them work in the task's own copy of the folders, so an agent also finds the files as the ones before it have left them.
 
-- The arrows move an agent up or down. The menu of an agent puts it beside the one above, so that both work at the same time.
-- **Gets** is what an agent starts from: the task, or the answer of an agent before it. Testing is always asked to check what the agents before it did.
-- With **Go on when this agent fails** in its menu, a failure of the agent does not end the run.
+When you write to the agent of a task, your message goes to the first agent, and the work goes through the others again. Each agent remembers what was said to it before. Testing is the exception: it begins anew each time, so that it judges only what is there.
 
-All of them work in the task's own copy of the folders. The answer of the last one is the result, and the task then waits for your review. When you write to the agent or try again, the first agent begins again with the files as they are. Each of them knows the [budget](board.md#writing-a-task) of the task and what is used of it.
+### Checking the work
 
-Title, Oversight and Commit message start nothing in such a fleet, because every task gets their work anyway.
+**Sends the work back when it is not good enough** makes an agent a judge. It ends its answer with **PASS** or **FAIL**, which Wallfacer asks it to do; you do not have to write that into its instructions.
 
-### When agents share out the work themselves
+- With **PASS**, the work goes on to the next agent.
+- With **FAIL**, the agent that you name gets the work again, with the reason. All agents from there on work again.
+- An answer without either counts as **FAIL**.
+- When the work was sent back as often as you allow and still does not pass, the task waits for you, with what is wrong.
 
-Two other ways are experimental:
+The answer of Testing is also the test result of the task. [Automation](automation.md) that submits tested work goes by it.
 
-- **The first agent hands out the work.** It gets the task and decides what the others do.
-- **Every agent can hand on work.** Each can pass work to another one. The number of handoffs in a row is limited, and is 3 if you set nothing.
+### When an agent fails
 
-Their work waits for your review like that of every other task, and when you write to the agent, the fleet begins again with your message and the files as they are.
+A failure ends the run, and the task says why. With **The work goes on when it fails**, the next agent works without the answer of this one.
 
-These agents run inside Wallfacer. They need an API key for Claude, which you add in **Settings > Models**; the sign-in of your Claude subscription does not work here. Without a key, the task fails before an agent runs. The agents can read and write files and run commands, but they cannot search the web, and MCP servers are not available to them.
+### Agents that share out the work
 
-The task shows what each agent did. In the drawing of such a fleet, the agents can be dragged to where they read best. After a run, **Show a run** marks which agents ran and how they ended.
+**The agents work** above the drawing has two other ways beside the order of the drawing:
 
-## Choosing a fleet
+- **As the first one hands it out.** Only the first agent begins. It decides what the others do, gets their answers, and says what the work has come to.
+- **And hand it on to each other.** Every agent can ask another one, and gets its answer. You choose how often in a row work can be handed on.
 
-Choose the fleet in the form of a [task](board.md) or a [routine](routines.md). When a fleet is deleted, the tasks and routines that name it run with Implement.
+They work one after the other, because they share one copy of the files. In one run, work is handed on at most 20 times. If you know the order beforehand, a fixed order is faster and costs less.
+
+## Seeing a run
+
+**Runs** below a workflow lists the tasks that it has worked on. A press puts one on the drawing: whether each agent works, is done, has passed the work or failed, with its time and cost. The arrow in the row opens the task.
+
+The page of a task shows the same drawing when several agents work on it, and its **Timeline** names the agent of each turn.
+
+## Making an agent
+
+Press **+** beside **Agents**. Write what the agent should be good at, for example "finds input that a change does not check", and press **Write it for me**. An agent writes the name, the description and the instructions. Read them, change what you want, and press **Save**. **Fill it in myself** gives you the empty form.
+
+- **Instructions** come before the task. They can stay empty.
+- **Files of the task** says what it does with them:
+
+| Choice | What it means |
+|---|---|
+| Changes files | It works in the task's copy of the folders. |
+| Only reads | It gets the same folders and is started so that it does not change them. It can still run commands, such as tests, where its program allows that, so take this as an instruction and not as a lock. |
+| Gets no files | It works in an empty folder and answers from the task and the answers before it. |
+
+- **Model** is the one that it always runs on, whatever the task says. Without a choice, it is the one of the task.
+
+**Try it** gives a task to this agent alone. **Used in** names the workflows that have it; an agent that is used cannot be deleted before you take it out of them.
+
+**Implementation** and **Testing** are built in. You can read their instructions and copy them.
+
+## The agents for every task
+
+**Title**, **Oversight** and **Commit message** write the title of a task, the summary of what an agent did, and the message of the commit. They work for every task at their own time and are not part of a workflow.
+
+## Choosing who works on a task
+
+**Workflow** in the form of a [task](board.md), an [entry of the schedule](schedule.md) or a [routine](routines.md) offers your workflows and, below them, every agent on its own. A task in the backlog can be given another one with **Edit**.
+
+When a workflow is deleted, the tasks and routines that name it run Implement.
 
 ## The files
 
-Your agents are YAML files in `~/.wallfacer/agents/`, and your fleets in `~/.wallfacer/flows/`. `WALLFACER_AGENTS_DIR` and `WALLFACER_FLOWS_DIR` set other places. You can edit the files yourself; Wallfacer reads them again when they change.
+Your agents are YAML files in `~/.wallfacer/agents/`, and your workflows in `~/.wallfacer/flows/`. `WALLFACER_AGENTS_DIR` and `WALLFACER_FLOWS_DIR` set other places. You can edit the files yourself; Wallfacer reads them again when they change.
+
+This is the workflow of the steps above:
+
+```yaml
+slug: implement-and-test
+name: Implement and test
+steps:
+  - agent_slug: impl
+  - agent_slug: test
+    back_to: impl
+    at_most: 3
+```
+
+`slug` is the short name of the workflow and stays the same when you rename it. A step can also have `input_from` (the one agent whose answer it gets), `run_in_parallel_with` (a list of agents that work at the same time) and `optional: true` (the work goes on when it fails).
 
 A file that cannot be used, for example because its YAML is broken or its short name is taken, is left out. The page **Agents** names it with the reason. Repair it and press **Look again**.

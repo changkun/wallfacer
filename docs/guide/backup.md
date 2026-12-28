@@ -29,7 +29,7 @@ Two computers can use the same folder. The name of the computer is in the name o
 | Tasks with what their agents wrote and did, and what they cost | Your repositories. Push them to a remote |
 | Notes with their sound, chats and drawings | The changes of tasks that have not landed. They are in the working copies |
 | Your own events and routines, reminders, and what is planned for events | Events of connected calendars. They are read again |
-| Workspaces, agents, fleets and system prompts | [Pages](files.md#pages) that agents have made. They are files in your repositories |
+| Workspaces, agents, workflows and system prompts | [Pages](files.md#pages) that agents have made. They are files in your repositories |
 | Settings | Keys, tokens and sign-ins |
 | | The [rules](rules.md) of your organization, which come from the server, and what you have spent under them |
 
@@ -67,7 +67,7 @@ Install Wallfacer and restore the file before you start it.
 
 - Backups are not encrypted. Keep them on an encrypted disk where that matters.
 - With `WALLFACER_HOME`, `DATA_DIR` or `ENV_FILE`, or the flags for them, your things are in other places. Set the same for both commands.
-- Agents and fleets are not in it when `WALLFACER_AGENTS_DIR` or `WALLFACER_FLOWS_DIR` names another folder for them.
+- Agents and workflows are not in it when `WALLFACER_AGENTS_DIR` or `WALLFACER_FLOWS_DIR` names another folder for them.
 - `wallfacer web`, the server for several people, has a [backup of its own](configuration.md#backup-of-a-server).
 
 ## See also

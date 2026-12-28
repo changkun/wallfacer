@@ -27,7 +27,7 @@ Press `n` or **New task** at the top of the Backlog. What you type is kept until
 | **From an issue** | Takes the text from an issue on GitHub or in Linear; see [A task from an issue](#a-task-from-an-issue). |
 | Files | Pictures and other files for the agent; see [Files and pictures](#files-and-pictures). |
 | **Make 3 tasks, one for each paragraph** | Is offered when the text has several paragraphs. All of the tasks are added, or none. |
-| **Fleet** | The agents that work on it, one after another or together; see [Agents](agent-graph.md). |
+| **Workflow** | The agents that work on it, or one agent alone; see [Agents and workflows](agent-graph.md). It begins with the default of the workspace. |
 | **Tags** | Words to filter by. `priority:high` and `impact:8` are shown first on the card, and the backlog can be ordered by impact. |
 | **Starts** | By hand or by the automation, at a date and time, or again and again as a [routine](routines.md). The [schedule](schedule.md) shows what is coming. |
 | **Waits for** | Tasks whose work has to land first. |
@@ -66,7 +66,7 @@ The agent is told where the files are. They are kept with the task and are not i
 
 When each paragraph becomes a task, every one gets all of the files. A task that is tried again keeps them.
 
-Whether an agent can look at a picture depends on its model. Agents that [share out the work themselves](agent-graph.md#when-agents-share-out-the-work-themselves) cannot; they read the text files.
+Whether an agent can look at a picture depends on its model.
 
 ## Starting a task
 
@@ -267,7 +267,7 @@ The button in the top bar opens the switches **Implement**, **Test**, **Review**
 - [Plan](plan.md): author and dispatch specs that become board tasks
 - [Chat](chat.md): conversational planning with the same agent engine
 - [The map of the plan](plan-map.md): specs and tasks, and what depends on what
-- [Agents and fleets](agent-graph.md): define agents and put together the fleets that tasks run with
+- [Agents and workflows](agent-graph.md): define agents and build the workflows that tasks run
 - [Automation](automation.md): watchers, retry budgets, and circuit breakers
 - [Oversight](oversight.md): summaries, usage, cost, and timing analytics
 - [Workspaces](workspaces.md): folders, worktrees, and per-workspace settings

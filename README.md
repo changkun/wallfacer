@@ -41,7 +41,7 @@ You need Git and one account for the models, such as a Claude subscription or an
 3. **Look at the result.** The diff, every step of the agent, a summary, the cost and the time are all there. Comment on a line or write to the agent, and it goes on. A second agent can test the result, or several can review it.
 4. **Accept it.** Wallfacer commits the work and merges it into your branch.
 
-Larger work starts as a [spec](docs/guide/plan.md), which an agent can improve, split into parts and turn into tasks that wait for each other. [Agents and fleets](docs/guide/agent-graph.md) set who works on a task and with which model. [Routines](docs/guide/routines.md) start tasks on a schedule, and [automation](docs/guide/automation.md) starts, tests, submits and repeats them without you.
+Larger work starts as a [spec](docs/guide/plan.md), which an agent can improve, split into parts and turn into tasks that wait for each other. [Agents and workflows](docs/guide/agent-graph.md) set who works on a task, who checks the work, and with which model. [Routines](docs/guide/routines.md) start tasks on a schedule, and [automation](docs/guide/automation.md) starts, tests, submits and repeats them without you.
 
 ## Documentation
 
