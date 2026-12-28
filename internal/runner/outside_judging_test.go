@@ -242,6 +242,19 @@ func TestEdge_AWorkflowThatIsGone(t *testing.T) {
 	}
 }
 
+// TestEdge_AnAgentChangesFilesWhenItAsksTo checks what the agents of a workflow may do: only
+// the one that asks to change files gets the right to.
+func TestEdge_AnAgentChangesFilesWhenItAsksTo(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{runner.NewRepo(t)}, crewRules(says("wrote it"), says("it is good"), says("done")), crewOf(t, inSequence))
+	b.run(b.addCrewTask(store.TaskCreateOptions{}))
+	for i, reads := range []bool{false, true, true} {
+		if told := b.launchedWith("I am the")[i]; strings.Contains(told, "--disallowedTools") != reads {
+			t.Errorf("launch %d is %q, want it to read only: %t", i+1, told, reads)
+		}
+	}
+}
+
 // TestEdge_AnAgentThatIsGone checks a task whose workflow names an agent that was deleted: it
 // fails and says which one.
 func TestEdge_AnAgentThatIsGone(t *testing.T) {

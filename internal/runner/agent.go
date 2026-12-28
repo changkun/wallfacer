@@ -106,6 +106,7 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 		events:   opts.Events,
 		launched: opts.Launched,
 		breaker:  opts.Breaker,
+		reads:    binding.ReadsOnly,
 	}
 	if opts.Writable != "" {
 		run.writable = []string{opts.Writable}

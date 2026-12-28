@@ -33,7 +33,8 @@ type worker struct {
 // changesFiles reports whether an agent works on the files, rather than on what others have
 // done to them.
 func (w *worker) changesFiles() bool {
-	return bindingFor(w.role).Workspace && w.role.Slug != agents.Testing.Slug
+	b := bindingFor(w.role)
+	return b.Workspace && !b.ReadsOnly && w.role.Slug != agents.Testing.Slug
 }
 
 // worker returns the agent of a step, which stays the same for the whole run.

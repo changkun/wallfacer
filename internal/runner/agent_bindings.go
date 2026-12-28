@@ -22,6 +22,9 @@ type agentBinding struct {
 	// Workspace is set for a role that works in the task's folders. The others
 	// only read their prompt.
 	Workspace bool
+	// ReadsOnly is set for a role that changes no file. Its harness is told so, and most of
+	// them still let it run commands.
+	ReadsOnly bool
 	// Parse turns the agent's answer into the value the caller uses.
 	Parse func(answer string) (any, error)
 }
@@ -36,13 +39,14 @@ var agentBindings = map[string]agentBinding{
 
 // bindingFor returns the binding of a built-in role. A role the user wrote is
 // treated like the implementation: it gets the task's folders when it asks for
-// a part of the workspace, and its answer is handed on as it is.
+// a part of the workspace, changes them only when it asks for that, and its answer is handed
+// on as it is.
 func bindingFor(role AgentRole) agentBinding {
 	if b, ok := agentBindings[role.Slug]; ok {
 		return b
 	}
-	usesFolders := slices.Contains(role.Capabilities, agents.CapWorkspaceRead) || slices.Contains(role.Capabilities, agents.CapWorkspaceWrite)
-	return agentBinding{Activity: activityImplementation, Workspace: usesFolders, Parse: plainAnswer}
+	reads, writes := slices.Contains(role.Capabilities, agents.CapWorkspaceRead), slices.Contains(role.Capabilities, agents.CapWorkspaceWrite)
+	return agentBinding{Activity: activityImplementation, Workspace: reads || writes, ReadsOnly: !writes, Parse: plainAnswer}
 }
 
 func plainAnswer(answer string) (any, error) { return answer, nil }
