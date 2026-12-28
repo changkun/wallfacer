@@ -4,10 +4,8 @@
 package agentsession
 
 import (
-	"bufio"
 	"encoding/json/v2"
 	"errors"
-	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -20,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/pkg/jsonlines"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
@@ -119,93 +118,18 @@ func (s *ConversationStore) AppendMessage(msg Message) error {
 	return closeErr
 }
 
-// Messages reads all messages from the JSONL log in order.
-// Malformed lines are skipped with a log warning.
+// maxMessageBytes is the longest message that is read. One of an agent carries everything
+// that the agent did for it, which can be some megabytes.
+const maxMessageBytes = 32 * 1024 * 1024
+
+// Messages reads all messages from the JSONL log in order. One that cannot be read, or is
+// too long, is left out with a warning.
 func (s *ConversationStore) Messages() ([]Message, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
-	f, err := os.Open(filepath.Join(s.dir, messagesFile))
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil, nil
-		}
-		return nil, err
-	}
-	defer func() { _ = f.Close() }()
-
-	return readMessages(f, maxMessageBytes)
-}
-
-// maxMessageBytes caps the size of a single JSONL record. A single assistant
-// message carries everything that the agent did for it, which can easily exceed the default 64 KiB Scanner token limit; 32 MiB
-// covers even lengthy agent transcripts. A record over the cap is skipped, not
-// fatal.
-const maxMessageBytes = 32 * 1024 * 1024
-
-// readMessages parses newline-delimited Message records from r. Malformed lines
-// are skipped with a warning. A record longer than maxLen is skipped (drained to
-// the next newline) rather than halting the read: bufio.Scanner cannot resume
-// after ErrTooLong, so a single oversized record would otherwise truncate the
-// entire rest of the history.
-func readMessages(r io.Reader, maxLen int) ([]Message, error) {
-	var msgs []Message
-	// 1 MiB read buffer keeps ReadLine fragment churn low for ordinary records
-	// while still allowing lines far larger than the buffer via isPrefix.
-	br := bufio.NewReaderSize(r, 1024*1024)
-	lineNum := 0
-	for {
-		lineNum++
-		line, oversized, err := readLogicalLine(br, maxLen)
-		switch {
-		case oversized:
-			slog.Warn("conversation: skipping oversized record",
-				"line", lineNum, "file", messagesFile, "limit_bytes", maxLen)
-		case len(line) > 0:
-			var m Message
-			if err := json.Unmarshal(line, &m, jsonopt.Read); err != nil {
-				slog.Warn("conversation: skipping malformed line",
-					"line", lineNum, "file", messagesFile, "err", err)
-				break
-			}
-			msgs = append(msgs, m)
-		}
-		if err != nil {
-			if errors.Is(err, io.EOF) {
-				return msgs, nil
-			}
-			return msgs, err
-		}
-	}
-}
-
-// readLogicalLine reads one newline-terminated line from br using ReadLine, so a
-// line larger than the read buffer is assembled from fragments without buffering
-// the whole oversized record up front (unlike ReadBytes/ReadString). If the line
-// exceeds maxLen, it is drained to the newline and (nil, true, nil) is returned.
-// On the final line without a trailing newline the line is returned with a nil
-// error; io.EOF is reported on the subsequent call.
-func readLogicalLine(br *bufio.Reader, maxLen int) (line []byte, oversized bool, err error) {
-	var buf []byte
-	for {
-		frag, isPrefix, e := br.ReadLine()
-		if e != nil {
-			if len(buf) > 0 {
-				return buf, oversized, nil
-			}
-			return nil, oversized, e
-		}
-		if !oversized && len(buf)+len(frag) > maxLen {
-			oversized = true
-			buf = nil
-		}
-		if !oversized {
-			buf = append(buf, frag...)
-		}
-		if !isPrefix {
-			return buf, oversized, nil
-		}
-	}
+	return jsonlines.Read[Message](filepath.Join(s.dir, messagesFile), maxMessageBytes, func(line int, why error) {
+		slog.Warn("a chat is shown without a message that cannot be read", "file", filepath.Join(s.dir, messagesFile), "line", line, "error", why)
+	})
 }
 
 // Clear removes the message log, the files and the session file, starting a fresh
