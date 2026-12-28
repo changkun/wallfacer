@@ -12,7 +12,7 @@ export function usePageTitle() {
   const workspaces = useWorkspacesStore();
   useHead(computed(() => {
     const running = tasks.counts.running;
-    const names = [pageOf(route.path)?.label, workspaces.activeName, 'Wallfacer'].filter(Boolean).join(' · ');
+    const names = [pageOf(route)?.label, workspaces.activeName, 'Wallfacer'].filter(Boolean).join(' · ');
     return { title: running > 0 ? `(${running}) ${names}` : names };
   }));
 }

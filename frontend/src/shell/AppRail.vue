@@ -34,7 +34,7 @@ const workspace = useOpenWorkspaceStore();
 const auth = useAuthStore();
 const ui = useUiStore();
 
-const page = computed(() => pageOf(route.path)?.id);
+const page = computed(() => pageOf(route)?.id);
 const hasNewTasks = useNewTasks();
 const waitingErrors = useWaitingErrors();
 const wrong = computed(() => (waitingErrors.count ? `${plural(waitingErrors.count, 'new error')} in production` : ''));

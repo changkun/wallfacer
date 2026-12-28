@@ -508,6 +508,9 @@ committed: the commit log already holds that.
   a row. In a narrow window they are in a list to choose from. Links to a page of the
   settings go on working, and what you typed on one is still there after a look at another.
 
+- **Analytics is a page of Settings.** The menu at the bottom of the navigation leads to it and
+  shows what the workspace has spent in the last 30 days. Old links to it go on working.
+
 - **The computer stays awake while Wallfacer runs**, so that agents work on while you are
   away. The screen can still turn off, and a laptop that you close still sleeps. Switch it
   off under **Keep it awake** in **Settings › Execution**, or with

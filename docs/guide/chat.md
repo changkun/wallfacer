@@ -121,7 +121,7 @@ An answer that has changed specs, or the prompt of a task, has the button **Undo
 
 ## Costs
 
-The heading of a chat shows what it has cost; point at it for the tokens. The costs of all chats together are in [Analytics](oversight.md).
+The heading of a chat shows what it has cost; point at it for the tokens. The costs of all chats together are in [Analytics](oversight.md#the-workspace).
 
 ## See also
 

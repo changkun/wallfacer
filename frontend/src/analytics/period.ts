@@ -4,7 +4,14 @@
 import { computed, type Ref } from 'vue';
 import { api } from '../api/client';
 import { useResource, type Resource } from '../ui/resource';
+import { useConfigStore } from '../stores/config';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+
+/** The period that holds while the person has chosen none, in days; 0 is all time. */
+export function useUsualPeriod() {
+  const config = useConfigStore();
+  return computed(() => config.server?.agent_session_window_days ?? 30);
+}
 
 export interface OfPeriod<T> {
   days: number;

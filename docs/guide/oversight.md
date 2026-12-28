@@ -44,7 +44,7 @@ Each step of the work has a bar on an axis of working time, with how long it too
 
 ## The workspace
 
-**Analytics** in the navigation adds up the open workspace. The period at the top holds for the whole page and is part of its address, so a view can be kept as a bookmark.
+**Analytics** adds up the open workspace. It is in the menu at the bottom of the navigation, which also shows what was spent lately, and among the pages of [Settings](configuration.md#analytics). The period at the top holds for both views and is part of the address, so a view can be kept as a bookmark.
 
 ![Costs of the last weeks](images/analytics.png)
 

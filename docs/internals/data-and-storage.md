@@ -218,7 +218,7 @@ The Analytics page reads two sources: the turns in `turn-usage.jsonl` and the ch
 
 ## Backups
 
-`internal/backup` saves the whole of `~/.wallfacer` in one zip and puts it back. `wallfacer backup`, `wallfacer restore` and the **Backup** tab of the settings use it. The reasons are in `specs/local/backup.md`.
+`internal/backup` saves the whole of `~/.wallfacer` in one zip and puts it back. `wallfacer backup`, `wallfacer restore` and **Settings › Backup** use it. The reasons are in `specs/local/backup.md`.
 
 **A new file is saved by default.** `leftOut` in `place.go` names what stays out: what can be made again, what belongs to this computer, and secrets. Whoever adds a file with a secret to the folder either gives it the ending `.secret`, which `envconfig.Secret` does, or names it there. Only then is it in no backup. For a secret in the keyring, add its name to `SecretNames` in `internal/edge/secretnames.go`; the keyring cannot be listed, so `--with-secrets` would miss it.
 

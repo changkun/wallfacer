@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ServerConfig } from '../api/types';
 import { useConfigStore } from '../stores/config';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { alerts, control, key, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
-import AnalyticsPage from './AnalyticsPage.vue';
+import AnalyticsTab from './AnalyticsTab.vue';
 
 const usage = (cost_usd: number, input_tokens = 0, count = 1) => ({
   cost_usd, input_tokens, output_tokens: 0, cache_read_tokens: 0, cache_creation_tokens: 0, count,
@@ -33,11 +34,11 @@ const TIMES = {
   throughput: { total_completed: 2, total_failed: 1, success_rate_pct: 66.67, avg_execution_s: 100, median_execution_s: 65, p95_execution_s: 0, daily_completions: [{ date: '2026-12-25', count: 2 }] },
 };
 
-async function open(at = '/analytics', answers: Record<string, unknown> = {}, period = 30) {
+async function open(at = '/settings?tab=analytics', answers: Record<string, unknown> = {}, period = 30) {
   const server = serve({ 'GET /stats': SPENDING, 'GET /debug/spans': TIMES, ...answers });
   const pinia = stores();
   useConfigStore().server = { agent_session_window_days: period } as ServerConfig;
-  return { ...(await show(AnalyticsPage, { pinia, at })), server };
+  return { ...(await show(AnalyticsTab, { pinia, at })), server };
 }
 const card = (title: string) => document.querySelector<HTMLElement>(`section[aria-label="${title}"]`)!;
 const rowsOf = (title: string) => [...card(title).querySelectorAll('tbody tr, tfoot tr')].map((tr) => [...tr.children].map((c) => c.textContent!.trim()));
@@ -79,24 +80,20 @@ it('has a row for the chats of each workspace that had any, and shows no key', a
 });
 
 it('has one period for the page, which starts as set and stays in the address', async () => {
-  const { server, router } = await open('/analytics', {}, 90);
+  const { server, router } = await open('/settings?tab=analytics', {}, 90);
   expect(control('Period').textContent).toContain('Last 90 days');
   await press('Period');
   await press('Last 7 days');
   expect(router.currentRoute.value.query.days).toBe('7');
   await press('Time');
+  expect(router.currentRoute.value.query).toEqual({ tab: 'analytics', days: '7', view: 'time' });
   expect(server.calls.map((c) => [c.call, c.query.days])).toEqual([['GET /stats', '90'], ['GET /stats', '7'], ['GET /debug/spans', '7']]);
   expect(control('Period').textContent).toContain('Last 7 days');
 });
 
 it('says that the days of all time are only the last 30', async () => {
-  await open('/analytics?days=0');
+  await open('/settings?tab=analytics&days=0');
   expect(card('Cost per day, last 30 days')).toBeTruthy();
-});
-
-it('opens the tab that an earlier link names', async () => {
-  await open('/analytics?tab=timing');
-  expect(card('Steps of a task')).toBeTruthy();
 });
 
 it('shows the value of a day with the arrow keys and on hover, and all of them in a table', async () => {
@@ -113,7 +110,7 @@ it('shows the value of a day with the arrow keys and on hover, and all of them i
 });
 
 it('says so when nothing was spent, and leads to all time', async () => {
-  await open('/analytics', { 'GET /stats': (_: unknown, url: URL) => (url.searchParams.get('days') === '0' ? SPENDING : NOTHING) });
+  await open('/settings?tab=analytics', { 'GET /stats': (_: unknown, url: URL) => (url.searchParams.get('days') === '0' ? SPENDING : NOTHING) });
   expect(words()).toContain('No spend in this period.');
   expect(document.querySelector('table')).toBeNull();
   await press('Show all time');
@@ -122,7 +119,7 @@ it('says so when nothing was spent, and leads to all time', async () => {
 
 it('says that loading failed, and tries again', async () => {
   let down = true;
-  await open('/analytics', { 'GET /stats': () => (down ? new Refusal(500, 'The data folder cannot be read.') : SPENDING) });
+  await open('/settings?tab=analytics', { 'GET /stats': () => (down ? new Refusal(500, 'The data folder cannot be read.') : SPENDING) });
   expect(alerts()[0]).toContain('The costs could not be loaded. The data folder cannot be read.');
   expect(document.querySelector('table')).toBeNull();
   down = false;
@@ -131,7 +128,7 @@ it('says that loading failed, and tries again', async () => {
 });
 
 it('writes times in one way, and names the steps in the order of a task', async () => {
-  await open('/analytics?tab=time');
+  await open('/settings?tab=analytics&view=time');
   expect(rowsOf('Steps of a task').map((r) => r.slice(0, 5))).toEqual([
     ['Run of the agent', '2', '1m 5s', '1m 5s', '1m 5s'], ['Commit', '2', '1.5s', '1.5s', '1.5s'], ['Another step', '2', '10ms', '10ms', '10ms'],
   ]);
@@ -139,7 +136,7 @@ it('writes times in one way, and names the steps in the order of a task', async 
 });
 
 it('takes the numbers of the last period away when those of the next cannot be loaded', async () => {
-  await open('/analytics?days=30', { 'GET /stats': (_: unknown, url: URL) => (url.searchParams.get('days') === '7' ? new Refusal(500, 'No answer.') : SPENDING) });
+  await open('/settings?tab=analytics&days=30', { 'GET /stats': (_: unknown, url: URL) => (url.searchParams.get('days') === '7' ? new Refusal(500, 'No answer.') : SPENDING) });
   expect(card('By folder')).toBeTruthy();
   await press('Period');
   await press('Last 7 days');
@@ -149,7 +146,7 @@ it('takes the numbers of the last period away when those of the next cannot be l
 
 it('shows the numbers of the workspace that is open', async () => {
   let answer: unknown = SPENDING;
-  await open('/analytics', { 'GET /stats': () => answer });
+  await open('/settings?tab=analytics', { 'GET /stats': () => answer });
   answer = new Refusal(500, 'No answer.');
   openWorkspace('two');
   await settle();
@@ -157,4 +154,13 @@ it('shows the numbers of the workspace that is open', async () => {
   answer = { ...SPENDING, task_count: 77 };
   await press('Try again');
   expect(tiles().Tasks).toBe('77');
+});
+
+it('says what is missing while no workspace is open', async () => {
+  const server = serve({});
+  const pinia = stores();
+  useOpenWorkspaceStore().state = null;
+  await show(AnalyticsTab, { pinia, at: '/settings?tab=analytics' });
+  expect(words()).toBe('Open a workspace to see what its agents cost.');
+  expect(server.calls).toEqual([]);
 });

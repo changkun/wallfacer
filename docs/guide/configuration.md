@@ -96,6 +96,10 @@ You are told of each thing once. Several that come together are one notification
 
 **Where** says whether this browser may show notifications. While no page of Wallfacer may, macOS and Linux show them by themselves.
 
+### Analytics
+
+What the open workspace spent, and how long its tasks took. This page is about one workspace; the others hold for all. See [Oversight and Analytics](oversight.md#the-workspace).
+
 ### Organizations
 
 The organizations that this computer has joined, each with its server and as whom, and what is wrong when it is not connected. A team shares its [board](team.md), its [rules](rules.md) and [comments on specs](comments.md#in-a-team) there.

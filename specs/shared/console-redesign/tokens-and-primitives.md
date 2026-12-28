@@ -9,7 +9,7 @@ affects:
   - frontend/tests/designSystem.test.ts
 effort: large
 created: 2026-09-05
-updated: 2026-12-25
+updated: 2026-12-28
 author: changkun
 dispatched_task_id: null
 ---

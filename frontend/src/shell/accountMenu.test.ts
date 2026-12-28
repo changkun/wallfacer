@@ -19,7 +19,7 @@ beforeEach(() => { pinia = stores(); });
 
 async function menu(config: Partial<ServerConfig>, answers: Record<string, unknown> = {}, at = '/board') {
   useConfigStore().server = { auth_enabled: true, auth_redirect_enabled: true, ...config } as ServerConfig;
-  const server = serve({ 'GET /api/me': new Refusal(401, 'not signed in'), ...answers });
+  const server = serve({ 'GET /api/me': new Refusal(401, 'not signed in'), 'GET /stats': { total_cost_usd: 6.871 }, ...answers });
   const page = await show(AccountMenu, { pinia, props: { collapsed: false }, at });
   return { server, ...page };
 }
@@ -43,12 +43,32 @@ describe('the menu at the foot of the rail', () => {
     expect(panel()).toBeNull();
   });
 
+  it('leads to Analytics, with what the workspace spent lately', async () => {
+    const { server, router } = await menu({ agent_session_window_days: 30 }, {}, '/settings?tab=models');
+    expect(server.calls.some((c) => c.call === 'GET /stats'), 'asked for only when the menu opens').toBe(false);
+    await press(/^Settings and docs/);
+    expect([...panel()!.querySelectorAll('a')].map((a) => a.dataset.nav)).toEqual(['settings', 'analytics', 'docs']);
+    expect(server.calls.find((c) => c.call === 'GET /stats')?.query.days).toBe('30');
+    expect(control(/^Analytics/, panel()!).textContent).toContain('$6.87 in 30 days');
+    await press(/^Analytics/, panel()!);
+    expect(router.currentRoute.value.fullPath).toBe('/settings?tab=analytics');
+    await press(/^Settings and docs/);
+    expect([...panel()!.querySelectorAll<HTMLElement>('[aria-current="page"]')].map((a) => a.dataset.nav)).toEqual(['analytics']);
+  });
+
+  it('leads to Analytics also when the costs are not known', async () => {
+    await menu({}, { 'GET /stats': new Refusal(500, 'The data folder cannot be read.') });
+    await press(/^Settings and docs/);
+    expect(control('Analytics', panel()!)).toBeTruthy();
+    expect(useToastStore().toasts).toEqual([]);
+  });
+
   it('is there without a sign-in, and offers none', async () => {
     const { server } = await menu({ auth_enabled: false });
     await press('Settings and docs');
     expect(control(/^Settings/, panel()!)).toBeTruthy();
     expect(panel()!.textContent).not.toMatch(/sign/i);
-    expect(server.calls, 'nobody is asked for').toEqual([]);
+    expect(server.calls.map((c) => c.call), 'nobody is asked for').toEqual(['GET /stats']);
   });
 
   it('is marked while one of its pages is on screen', async () => {

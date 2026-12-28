@@ -1,8 +1,10 @@
 <script setup lang="ts">
-// What holds for this computer, one subject on a page. The address names the open one
-// (?tab=), so a link can lead to it and a reload stays on it.
+// What holds for this computer, one subject on a page, and what the open workspace spent.
+// The address names the open page (?tab=), so a link can lead to it and a reload stays on it.
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
+import AnalyticsTab from '../analytics/AnalyticsTab.vue';
+import { useWorkspacesStore } from '../stores/workspaces';
 import PageFrame from '../ui/PageFrame.vue';
 import PageList from '../ui/PageList.vue';
 import AboutTab from './AboutTab.vue';
@@ -18,14 +20,20 @@ import OrganizationsTab from './OrganizationsTab.vue';
 import RecordingTab from './RecordingTab.vue';
 
 const PANELS = {
-  execution: ExecutionTab, models: ModelsTab, appearance: AppearanceTab, notifications: NotificationsTab,
+  execution: ExecutionTab, models: ModelsTab, appearance: AppearanceTab, notifications: NotificationsTab, analytics: AnalyticsTab,
   github: GithubTab, linear: LinearTab, calendars: CalendarsTab, organizations: OrganizationsTab,
   recording: RecordingTab, backup: BackupTab, about: AboutTab,
 };
 type Id = keyof typeof PANELS;
 const entry = (id: Id, label: string) => ({ id, label, to: { path: '/settings', query: { tab: id } } });
 const GROUPS = [
-  { name: 'General', entries: [entry('execution', 'Execution'), entry('models', 'Models'), entry('appearance', 'Appearance'), entry('notifications', 'Notifications')] },
+  {
+    name: 'General',
+    entries: [
+      entry('execution', 'Execution'), entry('models', 'Models'), entry('appearance', 'Appearance'), entry('notifications', 'Notifications'),
+      entry('analytics', 'Analytics'),
+    ],
+  },
   { name: 'Connections', entries: [entry('github', 'GitHub'), entry('linear', 'Linear'), entry('calendars', 'Calendars'), entry('organizations', 'Organizations')] },
   { name: 'This computer', entries: [entry('recording', 'Recording'), entry('backup', 'Backup'), entry('about', 'About')] },
 ];
@@ -38,13 +46,17 @@ const open = computed(() => {
   const asked = String(route.query.tab);
   return ENTRIES.find((e) => e.id === (EARLIER[asked] ?? asked)) ?? ENTRIES[0];
 });
+// The other pages are the same in every workspace.
+const workspaces = useWorkspacesStore();
+const whose = computed(() => (open.value.id === 'analytics' && workspaces.activeName ? `Workspace ${workspaces.activeName}` : undefined));
 </script>
 
 <template>
   <PageList label="Settings" choice="Page of the settings" :groups="GROUPS" :open="open.id">
-    <PageFrame :title="open.label">
-      <!-- Kept alive: what is typed on one page is still there after a look at another. -->
-      <div class="settings-tab"><KeepAlive><component :is="PANELS[open.id]" /></KeepAlive></div>
+    <PageFrame :title="open.label" :description="whose">
+      <!-- Kept alive: what is typed on one page is still there after a look at another.
+           Analytics has nothing typed, and counts again at each look. -->
+      <div class="settings-tab"><KeepAlive exclude="AnalyticsTab"><component :is="PANELS[open.id]" /></KeepAlive></div>
     </PageFrame>
   </PageList>
 </template>

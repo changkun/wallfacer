@@ -20,7 +20,7 @@ const dock = useDockStore();
 const workspaces = useWorkspacesStore();
 const projects = useProjectsStore();
 
-const page = computed(() => pageOf(route.path));
+const page = computed(() => pageOf(route));
 </script>
 
 <template>
@@ -38,7 +38,7 @@ const page = computed(() => pageOf(route.path));
       <template v-if="page">
         <span v-if="workspaces.activeName" class="sep" aria-hidden="true">›</span>
         <!-- Below the page there is a way back to it. -->
-        <RouterLink v-if="route.path !== page.to" class="leaf" :to="page.to">{{ page.label }}</RouterLink>
+        <RouterLink v-if="!page.to.startsWith(route.path)" class="leaf" :to="page.to">{{ page.label }}</RouterLink>
         <span v-else class="leaf">{{ page.label }}</span>
       </template>
     </nav>

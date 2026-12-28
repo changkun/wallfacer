@@ -17,7 +17,8 @@ dispatched_task_id: null
 
 ## Overview
 
-What holds for the whole installation, with a page for each subject. A page is a
+What holds for the whole installation, with a page for each subject, and what the open
+workspace spent. A page is a
 column of cards whose rows pair a name and a sentence with one control.
 
 ## Page
@@ -28,7 +29,7 @@ its own name.
 
 | Group | Pages |
 |---|---|
-| General | Execution, Models, Appearance, Notifications |
+| General | Execution, Models, Appearance, Notifications, [Analytics](secondary-screens.md#analytics) |
 | Connections | GitHub, Linear, Calendars, Organizations |
 | This computer | Recording, Backup, About |
 
@@ -39,7 +40,8 @@ twelfth.
 The address names the open page (`?tab=`). `harness` and `sandbox`, earlier names of Models,
 still open it. An unknown name opens the first. Each name in the list is a link, so the way
 back in the browser leads to the page before. A page that was opened stays alive while another
-is looked at, so text that was typed is still there.
+is looked at, so text that was typed is still there. Analytics is the exception: nothing is
+typed there, and its numbers are counted again at each look.
 
 `SettingsCard.vue` is the card: a title with an optional icon and state, the
 rows, and an optional foot. Rows are the shared `.row`: name, sentence, and the

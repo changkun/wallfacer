@@ -141,6 +141,24 @@ it('has its pages in groups at the side, each with an address of its own', async
   expect([current(), document.querySelector('h1')!.textContent]).toEqual(['Backup', 'Backup']);
 });
 
+it('says of which workspace the numbers of Analytics are, and asks for them again at each look', async () => {
+  let spent = 2;
+  const { server } = await open('/settings?tab=models', { 'GET /stats': () => ({
+    total_cost_usd: spent, total_input_tokens: 1, total_output_tokens: 1, total_cache_read_tokens: 0, total_cache_creation_tokens: 0, task_count: 1,
+    by_status: {}, by_activity: {}, by_workspace: {}, by_failure_category: {}, top_tasks: [], agent_sessions: {}, daily_usage: [],
+  }) });
+  const head = () => document.querySelector('header')!.textContent;
+  expect(head()).toBe('Models');
+  await press('Analytics');
+  expect(head()).toBe('AnalyticsWorkspace app');
+  expect(document.body.textContent).toContain('$2.00');
+  await press('Models');
+  spent = 3;
+  await press('Analytics');
+  expect(document.body.textContent).toContain('$3.00');
+  expect(server.calls.filter((c) => c.call === 'GET /stats')).toHaveLength(2);
+});
+
 it('opens the page an earlier link names, and keeps what is typed while another is looked at', async () => {
   await open('/settings?tab=sandbox');
   await fill(field('Cursor API key'), 'key-1');

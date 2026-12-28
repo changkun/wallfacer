@@ -1,0 +1,15 @@
+<script setup lang="ts">
+// What the open workspace spent in the usual period, in a few words beside the way to
+// Analytics. It is asked for when it is shown, and a failure shows nothing: the page
+// behind it gives the reason.
+import { cost, plural } from '../lib/format';
+import type { Spending } from './answers';
+import { useOfPeriod, useUsualPeriod } from './period';
+
+const usual = useUsualPeriod();
+const spending = useOfPeriod<Spending>('/stats', () => usual.value);
+</script>
+
+<template>
+  <span v-if="spending.data.value">{{ cost(spending.data.value.figures.total_cost_usd) }} {{ usual ? `in ${plural(usual, 'day')}` : 'in all' }}</span>
+</template>

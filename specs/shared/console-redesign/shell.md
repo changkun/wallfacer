@@ -12,7 +12,7 @@ affects:
   - frontend/src/styles/topbar.css
 effort: large
 created: 2026-09-05
-updated: 2026-12-25
+updated: 2026-12-28
 author: changkun
 dispatched_task_id: null
 ---
@@ -55,9 +55,9 @@ From top to bottom:
   Board has the number of tasks that run or wait, over all of the workspace and
   without regard to the filter.
 - Who is working.
-- **The menu at the foot** (`AccountMenu.vue`): Settings, Docs, the theme, and
-  the account with its organizations where the server has a sign-in. It is there
-  without one, too. It is marked while Settings or Docs is on screen.
+- **The menu at the foot** (`AccountMenu.vue`): Settings, Analytics with
+  what was spent lately, Docs, the theme, and the account with its organizations where the server has a sign-in. It is there
+  without one, too. It is marked while one of its pages is on screen.
 
 `nav.ts` lists the pages, and is the one source for the rail, the menu, the
 crumb, the title of the browser tab and the search.
@@ -182,7 +182,7 @@ windows.
 ## Decisions
 
 - The rail belongs to Wallfacer, and the session behind it (`stores/auth.ts`).
-- Settings and Docs stand in the menu at the foot and not in the list, because
+- Settings, Analytics and Docs stand in the menu at the foot and not in the list, because
   they are opened now and then, and the pages of the work all day. The button
   says "Settings and docs" to somebody who is not signed in, so that they are
   found without an account.

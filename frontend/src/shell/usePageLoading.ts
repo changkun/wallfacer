@@ -23,7 +23,7 @@ export function usePageLoading() {
   });
 
   onBeforeUnmount(router.onError((_error, to: RouteLocationNormalized) => {
-    const page = pageOf(to.path)?.label ?? 'The page';
+    const page = pageOf(to)?.label ?? 'The page';
     toasts.push(`${page} was not opened: Wallfacer does not answer.`, { kind: 'error' });
   }));
 }

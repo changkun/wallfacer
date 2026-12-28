@@ -1,10 +1,11 @@
 <script setup lang="ts">
-// The menu at the foot of the rail: Settings, Docs and the theme, and the
+// The menu at the foot of the rail: Settings, Analytics, Docs and the theme, and the
 // account where the server has a sign-in. It is there without one as well,
 // because it is the way to the settings.
 import { computed, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { storeToRefs } from 'pinia';
+import SpentLately from '../analytics/SpentLately.vue';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSegments from '../ui/AppSegments.vue';
 import PersonMark from '../ui/PersonMark.vue';
@@ -14,6 +15,7 @@ import { usePlace } from '../ui/place';
 import { hint } from '../ui/shortcuts';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { THEMES, usePrefsStore } from '../stores/prefs';
 import DeviceSignInModal from './DeviceSignInModal.vue';
 import { nameOf, standing } from './account';
@@ -25,6 +27,7 @@ defineProps<{ collapsed: boolean }>();
 const auth = useAuthStore();
 const config = useConfigStore();
 const prefs = usePrefsStore();
+const workspace = useOpenWorkspaceStore();
 const route = useRoute();
 const { theme } = storeToRefs(prefs);
 const { modalOpen, modalProps, ...signIn } = useSignIn();
@@ -42,9 +45,8 @@ useLayer(panel, () => open.value, { modal: false, anchor: button, close });
 
 const title = computed(() => (me.value ? nameOf(me.value) : 'Settings and docs'));
 const line = computed(() => (me.value ? standing(me.value) : signInOffered.value ? 'Not signed in' : ''));
-const page = computed(() => pageOf(route.path)?.id);
+const page = computed(() => pageOf(route)?.id);
 const here = computed(() => MENU_PAGES.some((p) => p.id === page.value));
-
 
 const PERSONAL = { id: '', name: 'Personal' };
 const organizations = computed(() => (me.value?.orgs?.length ? [PERSONAL, ...me.value.orgs] : []));
@@ -112,6 +114,7 @@ function leave() {
           <AppIcon :name="p.icon" :size="14" />
           <span class="account-title">{{ p.label }}</span>
           <kbd v-if="p.id === 'settings'" class="account-line">{{ hint('settings') }}</kbd>
+          <SpentLately v-else-if="p.id === 'analytics' && workspace.id" class="account-line" />
         </RouterLink>
         <div class="account-row account-theme">
           <AppIcon name="contrast" :size="14" />

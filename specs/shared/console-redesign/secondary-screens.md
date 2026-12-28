@@ -14,7 +14,7 @@ affects:
   - frontend/src/lib/mermaidRender.ts
 effort: large
 created: 2026-09-05
-updated: 2026-12-25
+updated: 2026-12-28
 author: changkun
 dispatched_task_id: null
 ---
@@ -31,11 +31,16 @@ and none justifies its own spec.
 
 ### Analytics
 
-`AnalyticsPage.vue` is a `PageFrame` of reading width with two tabs, Cost and
-Time, and one period for everything on it. The period is in the address
-(`?days=`, 0 is all time) and starts as the server's
-`agent_session_window_days`. The names of earlier tabs (`usage`, `analytics`,
-`timing`) still open the tab that has their content.
+A page of Settings (`/settings?tab=analytics`), because it is looked at now and then and not
+worked in. The menu at the foot of the rail leads to it and has beside it what was spent in
+the usual period (`SpentLately.vue`, one request when the menu opens). The other settings
+hold for the whole computer, so the workspace is named below the heading. Without an open
+one the page says that it needs one.
+
+`AnalyticsTab.vue` has two views, Cost and Time, and one period for both, in one row above
+the figures. Both are in the address (`view=`, and `days=`, where 0 is all time). The period
+starts as the server's `agent_session_window_days`. The former address `/analytics` leads
+here, with its view (`tab=`, also `timing`) and its period.
 
 - **Cost** is drawn from one answer of `/api/stats`: six figures in a row, the
   cost per day, tables by kind of work, by status and by folder, the ten most
