@@ -5,7 +5,7 @@ package dagscorer
 
 // Score returns the length of the longest downstream dependency chain from
 // start. The children function returns the direct dependents of a node.
-// An unknown node (one not returned by any children call) scores 0.
+// A node without children, also one that is not in the graph, scores 1.
 //
 // The graph is expected to be acyclic; results are best-effort (and may
 // under-count) for cyclic input. A back-edge is broken to avoid infinite

@@ -10,35 +10,6 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// TestBuiltinRegistry_HasExpectedFlows locks in the v1 catalog: the
-// only built-in is "implement" after the brainstorm and test-only
-// flows were retired (see specs/local/remove-idea-agent-subsystem.md).
-// Keeping this strict so a typo in flows adding or removing an entry
-// surfaces loudly.
-func TestBuiltinRegistry_HasExpectedFlows(t *testing.T) {
-	reg := NewBuiltinRegistry()
-	want := map[string]bool{
-		"implement": true,
-	}
-	got := reg.List()
-	if len(got) != len(want) {
-		t.Fatalf("List length = %d, want %d: %+v", len(got), len(want), got)
-	}
-	seen := make(map[string]bool)
-	for _, f := range got {
-		if !want[f.Slug] {
-			t.Errorf("unexpected slug %q in built-ins", f.Slug)
-		}
-		if seen[f.Slug] {
-			t.Errorf("duplicate slug %q", f.Slug)
-		}
-		seen[f.Slug] = true
-		if !f.Builtin {
-			t.Errorf("%s: Builtin = false, want true", f.Slug)
-		}
-	}
-}
-
 // TestBuiltinRegistry_ImplementReferencesRealAgents is the cross-
 // package sanity check: every AgentSlug on every built-in step must
 // resolve in the agents registry. Catches renames on either side

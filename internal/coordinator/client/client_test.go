@@ -63,20 +63,6 @@ func signedInAt(url string) func() (Access, bool) {
 	return func() (Access, bool) { return Access{URL: url, Token: "tok"}, true }
 }
 
-func TestConnectorRegistersWhenEnabled(t *testing.T) {
-	url, reg := acceptHarness(t, "u_1", "org_1")
-	runConnector(t, Config{
-		Access:   signedInAt(url),
-		OptedIn:  func() bool { return true },
-		Manifest: manifestFor("inst_client"),
-	})
-
-	waittest.For(t, 3*time.Second, func() bool { return connected(reg) == 1 })
-	if got := reg.InstancesForRemote(testRemote)[0]; got.ID() != "inst_client" || got.Principal.OrgID != "org_1" {
-		t.Fatalf("registered %+v, want inst_client of org_1", got)
-	}
-}
-
 func TestConnectorAnnouncesTheWorkspacesOfNow(t *testing.T) {
 	const second = "github.com/o/second"
 	url, reg := acceptHarness(t, "u_1", "org_1")

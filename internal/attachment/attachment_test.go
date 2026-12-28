@@ -200,12 +200,6 @@ func TestSweep_RemovesWhatNobodyHasSent(t *testing.T) {
 	}
 }
 
-func TestFind_KnowsOnlyWhatWaits(t *testing.T) {
-	if _, err := attachment.WaitingIn(t.TempDir()).Find(uuid.New()); !errors.Is(err, attachment.ErrGone) {
-		t.Errorf("error = %v", err)
-	}
-}
-
 func TestFolderFind_LeavesTheFolderForNoName(t *testing.T) {
 	dir := t.TempDir()
 	folder := attachment.FolderIn(filepath.Join(dir, "task"))

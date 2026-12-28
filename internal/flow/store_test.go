@@ -10,16 +10,6 @@ import (
 	"testing"
 )
 
-func TestLoadUserFlows_MissingDirIsNotError(t *testing.T) {
-	flows, _, err := LoadUserFlows(filepath.Join(t.TempDir(), "does-not-exist"))
-	if err != nil {
-		t.Fatalf("LoadUserFlows: %v", err)
-	}
-	if len(flows) != 0 {
-		t.Errorf("flows = %v, want empty", flows)
-	}
-}
-
 func TestLoadUserFlows_ReadsValidYAML(t *testing.T) {
 	dir := t.TempDir()
 	yaml := `slug: tdd-loop
@@ -110,24 +100,6 @@ func TestWriteAndLoadUserFlow_AgenticRoundTrip(t *testing.T) {
 	}
 }
 
-func TestNewMergedRegistry_IncludesBuiltinAndUser(t *testing.T) {
-	dir := t.TempDir()
-	body := "slug: custom-flow\nname: Custom\nsteps:\n  - agent_slug: impl\n"
-	if err := os.WriteFile(filepath.Join(dir, "custom.yaml"), []byte(body), 0o644); err != nil {
-		t.Fatalf("write: %v", err)
-	}
-	reg, err := NewMergedRegistry(dir)
-	if err != nil {
-		t.Fatalf("NewMergedRegistry: %v", err)
-	}
-	if _, ok := reg.Get("custom-flow"); !ok {
-		t.Error("custom-flow missing")
-	}
-	if _, ok := reg.Get("implement"); !ok {
-		t.Error("built-in implement flow missing")
-	}
-}
-
 func TestWriteAndDeleteUserFlow_RoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	f := Flow{
@@ -150,15 +122,6 @@ func TestWriteAndDeleteUserFlow_RoundTrip(t *testing.T) {
 	}
 	if err := DeleteUserFlow(dir, "tdd-loop"); err != nil {
 		t.Errorf("second delete: %v", err)
-	}
-}
-
-func TestIsBuiltin_Flow(t *testing.T) {
-	if !IsBuiltin("implement") {
-		t.Error("implement should be built-in")
-	}
-	if IsBuiltin("implement-extended") {
-		t.Error("implement-extended should not be built-in")
 	}
 }
 

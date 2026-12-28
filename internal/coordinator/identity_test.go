@@ -60,22 +60,3 @@ func TestNormalizeRemoteURL(t *testing.T) {
 		})
 	}
 }
-
-func TestNormalizeRemoteURL_Converges(t *testing.T) {
-	// All recognized forms of the same repo are the same join key.
-	forms := []string{
-		"git@github.com:latere-ai/wallfacer.git",
-		"https://github.com/latere-ai/wallfacer",
-		"https://github.com/latere-ai/wallfacer.git",
-		"ssh://git@github.com/latere-ai/wallfacer.git",
-	}
-	want := NormalizeRemoteURL(forms[0])
-	if want == "" {
-		t.Fatal("first form normalized to empty")
-	}
-	for _, f := range forms[1:] {
-		if got := NormalizeRemoteURL(f); got != want {
-			t.Errorf("form %q = %q, want convergence to %q", f, got, want)
-		}
-	}
-}

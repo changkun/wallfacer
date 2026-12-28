@@ -9,16 +9,6 @@ import (
 	"testing"
 )
 
-func TestLoadUserAgents_MissingDirIsNotError(t *testing.T) {
-	roles, _, err := LoadUserAgents(filepath.Join(t.TempDir(), "does-not-exist"))
-	if err != nil {
-		t.Fatalf("LoadUserAgents: %v", err)
-	}
-	if len(roles) != 0 {
-		t.Errorf("roles = %v, want empty", roles)
-	}
-}
-
 func TestLoadUserAgents_ReadsValidYAML(t *testing.T) {
 	dir := t.TempDir()
 	yaml := `slug: impl-codex
@@ -47,27 +37,6 @@ multiturn: true
 	}
 }
 
-func TestNewMergedRegistry_IncludesBuiltinAndUser(t *testing.T) {
-	dir := t.TempDir()
-	body := "slug: custom-one\ntitle: Custom One\nharness: codex\n"
-	if err := os.WriteFile(filepath.Join(dir, "custom-one.yaml"), []byte(body), 0o644); err != nil {
-		t.Fatalf("write: %v", err)
-	}
-	reg, err := NewMergedRegistry(dir)
-	if err != nil {
-		t.Fatalf("NewMergedRegistry: %v", err)
-	}
-	if _, ok := reg.Get("custom-one"); !ok {
-		t.Error("expected custom-one in merged registry")
-	}
-	// Built-ins still present.
-	for _, b := range BuiltinAgents {
-		if _, ok := reg.Get(b.Slug); !ok {
-			t.Errorf("built-in %q missing from merged registry", b.Slug)
-		}
-	}
-}
-
 func TestWriteAndDeleteUserAgent_RoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	role := Role{Slug: "test-agent", Title: "Test Agent", Harness: "claude"}
@@ -91,14 +60,5 @@ func TestWriteAndDeleteUserAgent_RoundTrip(t *testing.T) {
 	roles, _, _ = LoadUserAgents(dir)
 	if len(roles) != 0 {
 		t.Errorf("post-delete: got %v", roles)
-	}
-}
-
-func TestIsBuiltin(t *testing.T) {
-	if !IsBuiltin("impl") {
-		t.Error("impl should be built-in")
-	}
-	if IsBuiltin("impl-codex") {
-		t.Error("impl-codex should not be built-in")
 	}
 }

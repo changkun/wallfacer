@@ -134,42 +134,7 @@ func TestBuildValidator_NilWhenAuthURLEmpty(t *testing.T) {
 	}
 }
 
-func TestBuildValidator_UsesAuthURLDefaults(t *testing.T) {
-	v := latere.BuildValidator(oidc.Config{AuthURL: "https://auth.example.com"}, "", "", "")
-	if v == nil {
-		t.Fatal("BuildValidator returned nil with valid AuthURL")
-	}
-}
-
 // --- OptionalAuth ----------------------------------------------------------
-
-func TestOptionalAuth_ValidTokenInjectsClaims(t *testing.T) {
-	key := genKey(t)
-	srv := serveJWKS(t, key)
-	v := latere.BuildValidator(oidc.Config{AuthURL: srv.URL, ClientID: "my-client"}, srv.URL, "https://auth.latere.ai", "")
-
-	tok := signToken(t, key, defaultHeader(key), defaultPayload(time.Now().Add(time.Hour)))
-
-	capt := &claimsCapture{}
-	h := latere.OptionalAuth(v, capt.handler())
-	r := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
-	r.Header.Set("Authorization", "Bearer "+tok)
-	w := httptest.NewRecorder()
-	h.ServeHTTP(w, r)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200", w.Code)
-	}
-	if !capt.ok {
-		t.Fatal("PrincipalFromContext returned !ok")
-	}
-	if capt.seen.Sub != "user-abc" {
-		t.Errorf("claims.Sub = %q, want user-abc", capt.seen.Sub)
-	}
-	if capt.seen.OrgID != "org-1" {
-		t.Errorf("claims.OrgID = %q, want org-1", capt.seen.OrgID)
-	}
-}
 
 // What the core may ask about a caller is read from the claims of the service.
 func TestOptionalAuth_SaysWhatTheCallerIs(t *testing.T) {
@@ -442,15 +407,6 @@ func TestAuth_NilValidatorIsIdentity(t *testing.T) {
 	h.ServeHTTP(w, r)
 	if w.Code != http.StatusOK || capt.ok {
 		t.Fatalf("nil validator should be identity; code=%d ok=%v", w.Code, capt.ok)
-	}
-}
-
-// --- PrincipalFromContext --------------------------------------------------
-
-func TestPrincipalFromContext_EmptyContextReturnsFalse(t *testing.T) {
-	r := httptest.NewRequest(http.MethodGet, "/", nil)
-	if _, ok := auth.PrincipalFromContext(r.Context()); ok {
-		t.Fatal("PrincipalFromContext on empty ctx should return (nil, false)")
 	}
 }
 

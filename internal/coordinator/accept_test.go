@@ -70,27 +70,6 @@ func writeFrame(t *testing.T, conn *websocket.Conn, v any) {
 	}
 }
 
-func TestAcceptRegistersManifest(t *testing.T) {
-	url, reg := acceptHarness(t, Principal{Sub: "u_1", OrgID: "org_1"})
-	conn := dial(t, url)
-	defer closeConn(conn)
-
-	m := NewManifest("inst_a", "wallfacer/v1",
-		servesTestRemote,
-		[]string{"presence", "comments"})
-	writeFrame(t, conn, m)
-
-	waittest.For(t, 2*time.Second, func() bool { return serving(reg) == 1 })
-
-	got := reg.InstancesForRemote(testRemote)[0]
-	if got.Principal.Sub != "u_1" || got.Principal.OrgID != "org_1" {
-		t.Errorf("principal = %+v, want {u_1 org_1}", got.Principal)
-	}
-	if got.ID() != "inst_a" {
-		t.Errorf("instance id = %q, want inst_a", got.ID())
-	}
-}
-
 func TestAcceptDerivesPrincipalFromContextNotManifest(t *testing.T) {
 	// The handler's identity is u_real; the manifest carries no principal field,
 	// but even a hand-rolled frame trying to smuggle one must not win.

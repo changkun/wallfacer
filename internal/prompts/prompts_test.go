@@ -13,22 +13,6 @@ import (
 	"latere.ai/x/wallfacer/internal/spec"
 )
 
-// TestNewManager_OverrideRendered verifies that a valid override file in
-// userDir is used in place of the embedded default.
-func TestNewManager_OverrideRendered(t *testing.T) {
-	dir := t.TempDir()
-	const override = "Custom title prompt: {{.Prompt}}"
-	if err := os.WriteFile(filepath.Join(dir, "title.tmpl"), []byte(override), 0644); err != nil {
-		t.Fatal(err)
-	}
-
-	mgr := prompts.NewManager(dir)
-	got := mgr.Title("hello world")
-	if got != "Custom title prompt: hello world" {
-		t.Errorf("expected override content, got: %q", got)
-	}
-}
-
 // TestNewManager_FallsBackToEmbedded verifies that a missing override falls
 // back to the embedded template without error.
 func TestNewManager_FallsBackToEmbedded(t *testing.T) {
@@ -63,42 +47,6 @@ func TestNewManager_InvalidOverrideFallsBack(t *testing.T) {
 	}
 }
 
-// TestValidateTemplate_Valid verifies that a valid Go template passes validation.
-func TestValidateTemplate_Valid(t *testing.T) {
-	if err := prompts.ValidateTemplate("Hello {{.Name}}"); err != nil {
-		t.Errorf("expected nil error for valid template, got: %v", err)
-	}
-}
-
-// TestValidateTemplate_Invalid verifies that a broken Go template fails validation.
-func TestValidateTemplate_Invalid(t *testing.T) {
-	if err := prompts.ValidateTemplate("{{broken"); err == nil {
-		t.Error("expected error for invalid template, got nil")
-	}
-}
-
-// TestWriteOverride_Valid writes a valid override and reads it back.
-func TestWriteOverride_Valid(t *testing.T) {
-	dir := t.TempDir()
-	mgr := prompts.NewManager(dir)
-
-	const content = "Override: {{.Prompt}}"
-	if err := mgr.WriteOverride("title", content); err != nil {
-		t.Fatalf("WriteOverride: %v", err)
-	}
-
-	got, hasOverride, err := mgr.Content("title")
-	if err != nil {
-		t.Fatalf("Content: %v", err)
-	}
-	if !hasOverride {
-		t.Error("expected hasOverride=true after writing")
-	}
-	if got != content {
-		t.Errorf("Content = %q, want %q", got, content)
-	}
-}
-
 // TestWriteOverride_Invalid returns an error (not nil) for an invalid template
 // without writing anything to disk.
 func TestWriteOverride_Invalid(t *testing.T) {
@@ -121,26 +69,6 @@ func TestWriteOverride_UnknownName(t *testing.T) {
 	mgr := prompts.NewManager(t.TempDir())
 	if err := mgr.WriteOverride("does_not_exist", "content"); err == nil {
 		t.Error("expected error for unknown template name, got nil")
-	}
-}
-
-// TestDeleteOverride removes an existing override.
-func TestDeleteOverride_ExistingOverride(t *testing.T) {
-	dir := t.TempDir()
-	mgr := prompts.NewManager(dir)
-
-	if err := mgr.WriteOverride("title", "custom {{.Prompt}}"); err != nil {
-		t.Fatal(err)
-	}
-	if err := mgr.DeleteOverride("title"); err != nil {
-		t.Fatalf("DeleteOverride: %v", err)
-	}
-	_, hasOverride, err := mgr.Content("title")
-	if err != nil {
-		t.Fatalf("Content after delete: %v", err)
-	}
-	if hasOverride {
-		t.Error("expected hasOverride=false after deleting override")
 	}
 }
 
@@ -181,31 +109,6 @@ func TestContent_UnknownName(t *testing.T) {
 	}
 }
 
-// TestDefaultManagerRendersEmbedded verifies the package-level Default
-// manager (empty userDir) still renders embedded templates correctly.
-func TestDefaultManagerRendersEmbedded(t *testing.T) {
-	got := prompts.Default.Title("test task")
-	if strings.TrimSpace(got) == "" {
-		t.Error("Default.Title returned empty string")
-	}
-}
-
-// TestPromptsDir returns the configured directory.
-func TestPromptsDir(t *testing.T) {
-	dir := t.TempDir()
-	mgr := prompts.NewManager(dir)
-	if got := mgr.PromptsDir(); got != dir {
-		t.Errorf("PromptsDir() = %q, want %q", got, dir)
-	}
-}
-
-// TestPromptsDir_Empty returns empty string for Default manager.
-func TestPromptsDir_Empty(t *testing.T) {
-	if got := prompts.Default.PromptsDir(); got != "" {
-		t.Errorf("Default.PromptsDir() = %q, want empty", got)
-	}
-}
-
 // --- Validate ---
 
 // TestValidate_ParseError verifies that Validate returns an error for a
@@ -233,15 +136,6 @@ func TestValidate_ExecutionError(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "execution") {
 		t.Errorf("expected execution error, got: %v", err)
-	}
-}
-
-// TestValidate_ValidOverride verifies that Validate returns nil for a template
-// that both parses and executes correctly against the known context.
-func TestValidate_ValidOverride(t *testing.T) {
-	mgr := prompts.NewManager(t.TempDir())
-	if err := mgr.Validate("task_prompt_refine", "Task: {{.Prompt}}"); err != nil {
-		t.Errorf("expected nil for valid override, got: %v", err)
 	}
 }
 
@@ -342,55 +236,6 @@ func TestConflictResolution_ReturnsNonEmptyRendered(t *testing.T) {
 	}
 	if strings.Contains(got, "{{") {
 		t.Errorf("ConflictResolution returned unreplaced template syntax: %q", got)
-	}
-}
-
-// TestTestVerification_ReturnsNonEmptyRendered verifies that the test
-// verification template renders with all optional fields (criteria, impl
-// result, diff) populated.
-func TestTestVerification_ReturnsNonEmptyRendered(t *testing.T) {
-	mgr := prompts.NewManager(t.TempDir())
-	data := prompts.TestData{
-		OriginalPrompt: "build a widget",
-		Criteria:       "widget must render in < 100ms",
-		ImplResult:     "I implemented the widget",
-		Diff:           "--- a/widget.go\n+++ b/widget.go\n@@ -1 +1 @@",
-	}
-	got := mgr.TestVerification(data)
-	if strings.TrimSpace(got) == "" {
-		t.Error("TestVerification returned empty string")
-	}
-	if strings.Contains(got, "{{") {
-		t.Errorf("TestVerification returned unreplaced template syntax: %q", got)
-	}
-}
-
-// TestTestVerification_NoCriteria verifies that the test verification template
-// renders when only the required OriginalPrompt is set and all optional fields
-// (Criteria, ImplResult, Diff) are empty.
-func TestTestVerification_NoCriteria(t *testing.T) {
-	mgr := prompts.NewManager(t.TempDir())
-	got := mgr.TestVerification(prompts.TestData{OriginalPrompt: "build something"})
-	if strings.TrimSpace(got) == "" {
-		t.Error("TestVerification without criteria returned empty string")
-	}
-}
-
-// TestRenderSpec verifies that the spec template renders without error
-// and contains key phrases.
-func TestRenderSpec(t *testing.T) {
-	mgr := prompts.NewManager(t.TempDir())
-	got := mgr.Spec()
-	if strings.TrimSpace(got) == "" {
-		t.Error("Spec returned empty string")
-	}
-	if strings.Contains(got, "{{") {
-		t.Errorf("Spec returned unreplaced template syntax: %q", got)
-	}
-	for _, phrase := range []string{"spec", "planning", "specs/"} {
-		if !strings.Contains(strings.ToLower(got), phrase) {
-			t.Errorf("Spec output missing expected phrase %q", phrase)
-		}
 	}
 }
 

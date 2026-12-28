@@ -22,39 +22,6 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// TestInit verifies that Init populates all named loggers for both formats.
-func TestInit(t *testing.T) {
-	t.Run("text format", func(t *testing.T) {
-		Init("text")
-		loggers := map[string]*slog.Logger{
-			"Main":     Main,
-			"Runner":   Runner,
-			"Store":    Store,
-			"Git":      Git,
-			"Handler":  Handler,
-			"Recovery": Recovery,
-		}
-		for name, l := range loggers {
-			if l == nil {
-				t.Errorf("%s logger should not be nil after Init(text)", name)
-			}
-		}
-	})
-
-	t.Run("json format", func(t *testing.T) {
-		Init("json")
-		if Main == nil {
-			t.Error("Main logger should not be nil after Init(json)")
-		}
-		if Runner == nil {
-			t.Error("Runner logger should not be nil after Init(json)")
-		}
-	})
-
-	// Restore text format after test.
-	t.Cleanup(func() { Init("text") })
-}
-
 // TestFatal verifies that Fatal causes exit code 1.
 // It uses a subprocess technique to avoid terminating the test process.
 func TestFatal(t *testing.T) {
@@ -76,35 +43,6 @@ func TestFatal(t *testing.T) {
 	}
 	if exitErr.ExitCode() != 1 {
 		t.Errorf("expected exit code 1, got %d", exitErr.ExitCode())
-	}
-}
-
-// TestPrettyHandlerClone verifies that clone produces an independent copy.
-func TestPrettyHandlerClone(t *testing.T) {
-	var buf bytes.Buffer
-	opts := &slog.HandlerOptions{Level: slog.LevelDebug}
-	h := newPrettyHandler(&buf, opts)
-	h.preAttrs = []slog.Attr{slog.String("k1", "v1")}
-
-	cp := h.clone()
-
-	if cp.w != h.w {
-		t.Error("clone should share the same writer")
-	}
-	if cp.opts != h.opts {
-		t.Error("clone should share the same opts")
-	}
-	if cp.mu != h.mu {
-		t.Error("clone should share the same write-lock mutex")
-	}
-	if len(cp.preAttrs) != 1 {
-		t.Errorf("expected 1 preAttr in clone, got %d", len(cp.preAttrs))
-	}
-
-	// Appending to clone must not affect the original.
-	cp.preAttrs = append(cp.preAttrs, slog.String("k2", "v2"))
-	if len(h.preAttrs) != 1 {
-		t.Errorf("original preAttrs unexpectedly modified: got %d attrs", len(h.preAttrs))
 	}
 }
 

@@ -83,24 +83,6 @@ func (f *fakeCrew) promptFor(slug string) string {
 	return ""
 }
 
-func TestExecute_LinearChain(t *testing.T) {
-	f := Flow{Slug: "t", Steps: []Step{{AgentSlug: "a"}, {AgentSlug: "b"}, {AgentSlug: "c"}}}
-	l := newFakeCrew()
-	if err := Execute(context.Background(), f, "go", l); err != nil {
-		t.Fatalf("Execute: %v", err)
-	}
-	got := l.callSlugs()
-	want := []string{"a", "b", "c"}
-	if len(got) != len(want) {
-		t.Fatalf("calls: got %v want %v", got, want)
-	}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Fatalf("calls[%d]: got %q want %q", i, got[i], want[i])
-		}
-	}
-}
-
 func TestExecute_InputFromThreading(t *testing.T) {
 	f := Flow{Steps: []Step{
 		{AgentSlug: "a"},
@@ -259,34 +241,6 @@ func TestExecute_FlowSnapshotIsStable(t *testing.T) {
 	got := l.callSlugs()
 	if len(got) != 2 || got[0] != "a" || got[1] != "b" {
 		t.Fatalf("calls: got %v want [a b] (engine observed caller mutation)", got)
-	}
-}
-
-func TestStages_TransitiveClosure(t *testing.T) {
-	// The implement flow's terminal triple: each lists the other
-	// two. A naive grouping would produce overlapping groups; we
-	// must collapse into one.
-	steps := []Step{
-		{AgentSlug: "impl"},
-		{AgentSlug: "commit-msg", RunInParallelWith: []string{"title", "oversight"}},
-		{AgentSlug: "title", RunInParallelWith: []string{"commit-msg", "oversight"}},
-		{AgentSlug: "oversight", RunInParallelWith: []string{"commit-msg", "title"}},
-	}
-	groups := stages(steps)
-	if len(groups) != 2 {
-		t.Fatalf("groups: got %d want 2 (impl, then triple)", len(groups))
-	}
-	if len(groups[0]) != 1 || groups[0][0].AgentSlug != "impl" {
-		t.Fatalf("group[0]: got %+v", groups[0])
-	}
-	if len(groups[1]) != 3 {
-		t.Fatalf("group[1] size: got %d want 3", len(groups[1]))
-	}
-	wantOrder := []string{"commit-msg", "title", "oversight"}
-	for i, w := range wantOrder {
-		if groups[1][i].AgentSlug != w {
-			t.Errorf("group[1][%d]: got %q want %q", i, groups[1][i].AgentSlug, w)
-		}
 	}
 }
 

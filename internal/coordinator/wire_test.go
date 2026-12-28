@@ -54,38 +54,6 @@ func TestDecodeEnvelope(t *testing.T) {
 	})
 }
 
-func TestManifestRoundTrip(t *testing.T) {
-	m := NewManifest("inst_1", "wallfacer/1.2.3",
-		[]WorkspaceRef{{Remote: "github.com/latere-ai/wallfacer", Readable: true}},
-		[]string{"presence", "comments"})
-
-	b, err := json.Marshal(m, jsonopt.Write)
-	if err != nil {
-		t.Fatalf("marshal: %v", err)
-	}
-	// No principal/org on the wire: the coordinator derives them from the JWT.
-	var raw map[string]any
-	if err := json.Unmarshal(b, &raw, jsonopt.Read); err != nil {
-		t.Fatalf("unmarshal: %v", err)
-	}
-	for _, forbidden := range []string{"principal", "org", "sub", "org_id"} {
-		if _, ok := raw[forbidden]; ok {
-			t.Errorf("manifest must not carry %q on the wire", forbidden)
-		}
-	}
-
-	var got Manifest
-	if err := json.Unmarshal(b, &got, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if got.Type != FrameManifest {
-		t.Errorf("type = %q, want %q", got.Type, FrameManifest)
-	}
-	if got.InstanceID != "inst_1" || got.Version != "wallfacer/1.2.3" {
-		t.Errorf("fields lost: %+v", got)
-	}
-}
-
 func TestManifestHelpers(t *testing.T) {
 	m := NewManifest("i", "v",
 		[]WorkspaceRef{

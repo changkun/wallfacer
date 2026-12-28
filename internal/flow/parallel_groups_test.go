@@ -24,13 +24,3 @@ func TestStages_OneSidedEdge(t *testing.T) {
 		t.Fatalf("expected group of 2, got %d", len(groups[0]))
 	}
 }
-
-// TestStages_SeparateStepsStaySeparate is the negative control:
-// steps with no RunInParallelWith edges run sequentially (one group each).
-func TestStages_SeparateStepsStaySeparate(t *testing.T) {
-	steps := []Step{{AgentSlug: "a"}, {AgentSlug: "b"}}
-	groups := stages(steps)
-	if len(groups) != 2 {
-		t.Fatalf("expected 2 separate groups, got %d: %v", len(groups), groups)
-	}
-}

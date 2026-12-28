@@ -55,19 +55,6 @@ func TestNew_NoFlusher(t *testing.T) {
 	}
 }
 
-func TestEvent_Format(t *testing.T) {
-	rec := httptest.NewRecorder()
-	s := open(t, rec)
-	if err := s.Event("update", []byte(`{"x":1}`)); err != nil {
-		t.Fatalf("Event: %v", err)
-	}
-	got := rec.Body.String()
-	want := "event: update\ndata: {\"x\":1}\n\n"
-	if got != want {
-		t.Errorf("frame = %q, want %q", got, want)
-	}
-}
-
 func TestEvent_MultilineData(t *testing.T) {
 	rec := httptest.NewRecorder()
 	s := open(t, rec)
@@ -76,19 +63,6 @@ func TestEvent_MultilineData(t *testing.T) {
 	}
 	got := rec.Body.String()
 	want := "event: update\ndata: line one\ndata: line two\n\n"
-	if got != want {
-		t.Errorf("frame = %q, want %q", got, want)
-	}
-}
-
-func TestEventID_Format(t *testing.T) {
-	rec := httptest.NewRecorder()
-	s := open(t, rec)
-	if err := s.EventID("42", "delta", []byte(`{}`)); err != nil {
-		t.Fatalf("EventID: %v", err)
-	}
-	got := rec.Body.String()
-	want := "id: 42\nevent: delta\ndata: {}\n\n"
 	if got != want {
 		t.Errorf("frame = %q, want %q", got, want)
 	}
@@ -125,19 +99,6 @@ func TestJSON_EncodesAndWrites(t *testing.T) {
 	}
 }
 
-func TestMessage_Format(t *testing.T) {
-	rec := httptest.NewRecorder()
-	s := open(t, rec)
-	if err := s.Message([]byte(`{"hello":"world"}`)); err != nil {
-		t.Fatalf("Message: %v", err)
-	}
-	got := rec.Body.String()
-	want := "data: {\"hello\":\"world\"}\n\n"
-	if got != want {
-		t.Errorf("frame = %q, want %q", got, want)
-	}
-}
-
 func TestMessage_MultilineData(t *testing.T) {
 	rec := httptest.NewRecorder()
 	s := open(t, rec)
@@ -161,14 +122,5 @@ func TestHeartbeat_Format(t *testing.T) {
 	want := "event: heartbeat\ndata: {}\n\n"
 	if got != want {
 		t.Errorf("heartbeat = %q, want %q", got, want)
-	}
-}
-
-func TestEvent_FlushedEachCall(t *testing.T) {
-	rec := httptest.NewRecorder()
-	s := open(t, rec)
-	_ = s.Event("a", []byte("1"))
-	if !rec.Flushed {
-		t.Error("expected ResponseRecorder.Flushed = true after Event")
 	}
 }

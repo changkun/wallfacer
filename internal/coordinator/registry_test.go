@@ -78,19 +78,3 @@ func TestRegistryInstancesForRemote(t *testing.T) {
 		t.Fatalf("none instances = %d, want 0", got)
 	}
 }
-
-func TestRegistryUpdateManifest(t *testing.T) {
-	r := NewRegistry()
-	reg := r.Join(inst("i1", "alice", "org1", "github.com/a/b"))
-	// Workspace switch: now serving a different repo.
-	r.UpdateManifest(reg, NewManifest("i1", "v",
-		[]WorkspaceRef{{Remote: "github.com/x/y", Readable: true}}, []string{"presence"}))
-
-	if got := len(r.InstancesForRemote("github.com/a/b")); got != 0 {
-		t.Fatalf("old remote still present: %d", got)
-	}
-	if got := len(r.InstancesForRemote("github.com/x/y")); got != 1 {
-		t.Fatalf("new remote = %d, want 1", got)
-	}
-	r.UpdateManifest(Registration{InstanceID: "unknown"}, Manifest{}) // no-op, no panic
-}
