@@ -444,14 +444,11 @@ Where a variable is read from depends on what it is for:
 | `CURSOR_API_KEY` | Cursor API key; not needed after `cursor-agent login` |
 | `OPENCODE_SERVER_PASSWORD` | Reserved for a future OpenCode server-attach path |
 
-Earlier versions had other settings for the models. They hold until a model is chosen in their place:
+Which model `claude` or `openai` stands for when no certain one is chosen:
 
 | Variable | Description |
 |---|---|
 | `CLAUDE_DEFAULT_MODEL`, `CODEX_DEFAULT_MODEL` | The default model of Claude and of OpenAI |
-| `CLAUDE_TITLE_MODEL`, `CODEX_TITLE_MODEL` | Their models for titles and summaries |
-| `WALLFACER_DEFAULT_SANDBOX` | The program for all agents: `claude`, `codex`, `cursor`, `opencode` or `pi` |
-| `WALLFACER_SANDBOX_IMPLEMENTATION`, `…_TESTING`, `…_TITLE`, `…_OVERSIGHT`, `…_COMMIT_MESSAGE` | The program for one kind of work |
 
 ### Runtime knobs
 
@@ -465,7 +462,7 @@ Earlier versions had other settings for the models. They hold until a model is c
 | `WALLFACER_REVIEW_FORKS` | `1` | Independent critic forks per Review verification run |
 | `WALLFACER_REVIEW_ROUNDS` | `3` | Per-fork debate round cap |
 | `WALLFACER_REVIEW_COST_CAP` | `50000` | Soft token budget per Review run. Tokens read from or written to the cache do not count |
-| `WALLFACER_AGENT_SESSION_WINDOW_DAYS` | `30` | Default window for session cost analytics; 0 = all time. `WALLFACER_PLANNING_WINDOW_DAYS` is a deprecated alias |
+| `WALLFACER_AGENT_SESSION_WINDOW_DAYS` | `30` | Default window for session cost analytics; 0 = all time |
 | `WALLFACER_HOST_CLAUDE_BINARY` | found on `PATH` | Where the program `claude` is; likewise with `_CODEX_`, `_CURSOR_`, `_OPENCODE_` and `_PI_` |
 | `WALLFACER_TERMINAL_ENABLED` | `true` | Integrated host terminal panel; set `false` to disable |
 | `WALLFACER_KEEP_AWAKE` | `true` | Keeps the computer awake while Wallfacer runs; set `false` to let it sleep |
@@ -492,7 +489,6 @@ Earlier versions had other settings for the models. They hold until a model is c
 | `WALLFACER_AGENTS_DIR` | `~/.wallfacer/agents` | Directory scanned for user agent descriptors; loaded and reloaded the same way |
 | `WALLFACER_PROMPT_HISTORY_LIMIT` | | Cap on retained prompt revisions per task |
 | `WALLFACER_RETRY_HISTORY_LIMIT` | | Cap on retained retry records per task |
-| `WALLFACER_REFINE_SESSIONS_LIMIT` | | Cap on retained refine sessions per task |
 | `WALLFACER_COORDINATION_URL` | | Address of a server that shares [comments on specs](plan.md#with-an-account-at-latereai) between people with an account at latere.ai, `wss://<host>/api/coordination/ws`. It has no effect on a computer that has joined an [organization](#organizations-tab) |
 | `WALLFACER_COORDINATION` | on | Set `0` to keep Wallfacer from connecting to a server until somebody switches it on in the [Organizations tab](#organizations-tab) |
 
@@ -526,10 +522,29 @@ Earlier versions had other settings for the models. They hold until a model is c
 | `~/.wallfacer/speech-service.secret` | The service that writes it down, with its key, unless it is in the keyring |
 | `~/.wallfacer/backup.json` | The folder for [backups](backup.md), and how the last ones went |
 | `~/.wallfacer/before-restore-…/` | What a restored backup has replaced. You can delete it |
+| `~/.wallfacer/before-migration-…/` | What an [update](#after-an-update) has converted, as it was. You can delete it |
+| `~/.wallfacer/format.json` | In which form the files are stored |
 | `~/.wallfacer/server.lock` | Keeps a backup from being restored while Wallfacer runs |
 | `~/.wallfacer/cookie-key` | Session cookie encryption key |
 | `~/.wallfacer/tmp/` | Scratch space |
 | `<UserConfigDir>/latere/token.json` | latere.ai sign-in token, shared with the `latere` CLI |
+
+### After an update
+
+When a new version stores something in another form, it converts your tasks, chats and settings once, the first time you start it. A folder that has tasks outside of `~/.wallfacer`, set with `-data` or `DATA_DIR`, is converted when you first start with it.
+
+Each file that was changed is kept as it was in `before-migration-` and the time, in the same folder. Delete it when everything is as you expect.
+
+If something cannot be converted, Wallfacer does not start and says which file it is about. Start it again after you have repaired that; what is converted already stays so.
+
+To go back to the earlier version:
+
+1. Stop Wallfacer.
+2. Copy what is in `before-migration-…` to where it was. Of the settings it has only the lines that were changed: add them to your `.env`.
+3. Delete `format.json`, so that the next update converts the files again.
+4. Install and start the earlier version.
+
+Tasks and chats that went on after the update are then as they were before it.
 
 ## Keyboard shortcuts
 

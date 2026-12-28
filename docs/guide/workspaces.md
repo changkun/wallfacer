@@ -40,7 +40,7 @@ The gear beside a workspace in the menu opens its settings. Every change is save
 | **Teams in Linear** | The teams whose issues a [new task](board.md#a-task-from-an-issue) can begin with. While none is on, those of all your teams are offered. It is there once [Linear is connected](configuration.md#linear-tab). |
 | **Delete the workspace…** | Deletes its tasks, with their working copies and branches, their history, its chats and its notes for good. The files in its folders stay as they are. |
 
-A workspace that says **needs a folder** was found in the stored data of an older version, without knowing where its project is now. Open its settings and add the folder to use it again.
+A workspace that says **needs a folder** has tasks of an earlier version of Wallfacer, which did not store where their project is. Open its settings and add the folder to use it again.
 
 ## Branches
 

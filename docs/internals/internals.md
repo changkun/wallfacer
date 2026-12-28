@@ -9,7 +9,7 @@ Read the first two pages in order. After that, read the page of the part you wan
 1. [Architecture](architecture.md): the parts of the program, the way of a task through them, and what holds everywhere.
 2. [Development Setup](development.md): how to build, run and check Wallfacer, and how a release is made.
 3. [Task Lifecycle](task-lifecycle.md): the states of a task, what happens in a run, and what follows when it fails or the server stops.
-4. [Data and Storage](data-and-storage.md): what is stored about a task, in which files, how long, and how old files are brought up to date.
+4. [Data and Storage](data-and-storage.md): what is stored about a task, in which files, how long, and how the files of an earlier version are converted.
 5. [Working Copies and Git](git-worktrees.md): how a task gets its own copy of the project, and how its work is committed and merged.
 6. [Preview](preview.md): how the app of a task is started, how its page is found, and what the page may do.
 7. [Shipping and GitHub](shipping.md): how work goes through pull requests and into releases, what the server asks GitHub, and how a task begins with an issue.

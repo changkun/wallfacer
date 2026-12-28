@@ -63,21 +63,19 @@ A person can give files with a task, a routine, a message to an agent and a mess
 | State | `Status`, `Archived`, `Position`, `CreatedAt`, `StartedAt`, `UpdatedAt`, `ScheduledAt`, `DependsOn` | Which status may follow which is in [Task Lifecycle](task-lifecycle.md). |
 | Request | `Prompt`, `Files`, `Criteria`, `PromptHistory` | `Files` came with the prompt; a message has its own. Whoever tells an agent the prompt tells it their paths too. `Criteria` are the acceptance criteria. The test agent and the reviewers read them. |
 | Run | `SessionID`, `FreshStart`, `Result`, `StopReason`, `Turns`, `ExecutionAttempt`, `Trace`, `Environment`, `TruncatedTurns` | `ExecutionAttempt` counts the attempts, also those whose record was dropped. `Trace` is the record of a run in the server's own process, see [Agents, Fleets and Harnesses](agent-graph-runtime.md). |
-| Agent | `ModelOverride`, `Sandbox`, `SandboxByActivity` | `ModelOverride` is the model that was chosen. The other two name a harness and come from earlier versions and the API, see [Choosing What an Agent Runs On](workspaces-and-config.md#choosing-what-an-agent-runs-on). |
+| Agent | `ModelOverride`, `Sandbox`, `SandboxByActivity` | `ModelOverride` is the model that was chosen. The other two name a harness and come from the API, see [Choosing What an Agent Runs On](workspaces-and-config.md#choosing-what-an-agent-runs-on). |
 | Budget | `Budget`, `WorkedMS` | Nothing is stopped by a budget. A part of it that is zero is not set. Its tokens are all input tokens, also those that were read from the cache or written to it. `WorkedMS` is counted with or without a budget, see [The Budget](task-lifecycle.md#the-budget). |
 | Messages | `Inbox`, `Told`, `Asked`, `Alone` | `Inbox` is what was said to the agent and is not answered yet, see [Messages](task-lifecycle.md#messages). `Told` names the news that it was given, so that none is said twice. `Asked` has the questions to other tasks that are open, and `Alone` counts the turns in a row that no person started, see [Messages Between Tasks](task-lifecycle.md#messages-between-tasks). |
 | Failure and retry | `FailureCategory`, `AutoRetryBudget`, `AutoRetryCount`, `RetryHistory` | See [Auto-Retry](task-lifecycle.md#auto-retry). |
 | Usage | `Usage`, `UsageBreakdown` | The totals of the task, and the same by activity. |
 | Working copies | `WorktreePaths`, `BranchName`, `BaseCommitHashes`, `CommitHashes`, `SnapshotDiffs`, `CommitMessage`, `MountWorktrees`, `LastFetchError`, `LastFetchErrorAt` | The maps are keyed by the path of the folder. `SnapshotDiffs` is only for folders without git. `MountWorktrees` lets the agent see the files of related tasks, see [Worktrees & Git](git-worktrees.md#sibling-worktree-access). |
-| Landings | `Merges` | Each time that work of the task has landed, with its commits. It is filled when the task is done, and for a task of an earlier version when it goes on. |
+| Landings | `Merges` | Each time that work of the task has landed, with its commits. It is filled when the task is done. |
 | Outside | `About`, `IssueOutcome` | `About` names the issue or the error that the task is for. `IssueOutcome` is what became of an issue that Wallfacer has to close itself, see [A Task for an Issue](shipping.md#closing-it). It belongs to the last landing and goes when the task goes on. |
 | Test | `IsTestRun`, `LastTestResult`, `TestRunStartTurn`, `TestFailCount`, `CustomPassPatterns`, `CustomFailPatterns` | `LastTestResult` is `pass`, `fail`, `unknown` (the test gave no answer) or empty (not tested). |
 | Review | `ReviewOutcome`, `ReviewReason`, `ReviewUnresolved`, `ReviewHeadline`, `ReviewSessionDir` | The outcome is `clean`, `attacks`, `unfinished` or empty. Only a clean one lets work be submitted. |
-| Routine | `RoutineIntervalSeconds`, `RoutineDaily`, `RoutineSetAt`, `RoutineEnabled`, `RoutineNextRun`, `RoutineLastFiredAt`, `RoutineSpawnKind`, `RoutineSpawnFlow` | Set only when `Kind` is `routine`, which has either an interval or a time of day. See [Automation](automation.md#routines). |
+| Routine | `RoutineIntervalSeconds`, `RoutineDaily`, `RoutineSetAt`, `RoutineEnabled`, `RoutineNextRun`, `RoutineLastFiredAt`, `RoutineSpawnFlow` | Set only when `Kind` is `routine`, which has either an interval or a time of day. See [Automation](automation.md#routines). |
 | Team | `Shared`, `Remarks` | `Shared` ties the task to a [board of a team](team-boards.md#how-a-computer-keeps-in-step) and is nil for one that is only here. `Remarks` is what the team has said about it, which no agent is told. |
 | Owner | `CreatedBy`, `OrgID` | Empty when nobody was signed in. See [Tenant Filtering](#tenant-filtering). |
-
-Five fields are only read from older files or never filled: `Model`, `Lineage`, `RefineSessions`, `CurrentRefinement` and `PendingTestFeedback`, which becomes a message when the task is loaded. Leave them in place, because stored tasks still have them.
 
 ### Activities
 
@@ -149,11 +147,10 @@ The numbers start again each time the store is opened. `OpenID` identifies one o
 |---|---|---|
 | Records of earlier attempts in a task | 10 | `WALLFACER_RETRY_HISTORY_LIMIT` |
 | Earlier prompts in a task | 20 | `WALLFACER_PROMPT_HISTORY_LIMIT` |
-| Earlier refinement sessions in a task | 5 | `WALLFACER_REFINE_SESSIONS_LIMIT` |
 | Output of one turn, stdout and stderr each | 8 MB | `WALLFACER_MAX_TURN_OUTPUT_BYTES` |
 | Days until a deleted task is removed | 7 | `WALLFACER_TOMBSTONE_RETENTION_DAYS` |
 
-The first three are applied when a task is saved and when it is loaded, and the oldest entries go first. Zero turns such a limit off. The full list stays in memory until the store is opened again.
+The first two are applied when a task is saved and when it is loaded, and the oldest entries go first. Zero turns such a limit off. The full list stays in memory until the store is opened again.
 
 An output that is too long is cut at the end of a line. A last line of the type `truncation_notice` says so, and the number of the turn is added to `TruncatedTurns`.
 
@@ -167,7 +164,6 @@ What happened to a task is a list of events that only grows. An event has a numb
 | `output` | the answer at the end of a turn, with its stop reason and session |
 | `message` | a message to the agent, when it is given to it: its ID, sender, topic and text |
 | `letter` | a message that the agent has written to another task (`to`) |
-| `feedback` | the same as `message` in the tasks of earlier versions, with the text only |
 | `error`, `system` | a message |
 | `span_start`, `span_end` | a phase and a label that mark the beginning and end of a piece of work |
 | `prompt_round`, `prompt_round_revert` | a change of the prompt that was made in the chat, and its undoing |
@@ -251,19 +247,30 @@ The server holds a shared lock on `~/.wallfacer/server.lock` from its start to i
 - **A new table** belongs into `savedTables`, after the tables that it refers to, or into `unsavedTables` with the reason. `TestBackup_KnowsAllTables` fails otherwise. `edge_joins` is left out: its codes are there as they are and open the way for a computer, for ten minutes.
 - **The daily one** is made by the process that serves (`internal/server/daily.go`). What is in the folder says whether a day has one, because another process may have made it.
 
-## Migration System
+## What Earlier Versions Have Stored
 
-A task that is read from disk passes through `migrateTaskJSON` in `internal/store/migrate.go`. The version of the format is `CurrentTaskSchemaVersion` in `internal/constants`, 6 at present. The steps run in this order:
+Only `internal/migrate` knows the forms of earlier versions. It converts everything once, at the first start of a new version, and all other code reads the present form alone. The reasons and the list of what is converted are in `specs/local/stored-format.md`.
 
-1. Move the value of `Model` to `ModelOverride`.
-2. Fill in missing values: the status `backlog`, and times from the date of the file.
-3. Clean up `DependsOn`: valid IDs only, sorted, each once.
-4. Clean up the names of harnesses.
-5. Give tasks from before version 2 their budget for automatic retries.
-6. Move `Lineage` to `Trace` (version 3), and give a finished review an outcome.
-7. Make a message of what a failed test said (version 4).
-8. Give accepted work its landing (version 5).
-9. Make a `Budget` of `timeout`, `max_cost_usd` and `max_input_tokens` (version 6). A time of 60 minutes goes, because every task had it without anybody having chosen it.
-10. Set the version.
+`edge.Start` calls `migrate.Run` before anything reads the folder, and `wallfacer backup` does so too. `wallfacer auth` converts only which organizations the computer has joined. `wallfacer doctor` changes nothing and says when a conversion is due.
 
-A task that a step changed is saved again. To add a step, raise the version, write the step so that running it twice does no harm, and add a test with a stored file of the earlier version. There is no way back to an earlier version.
+**What says that it is done.** `format.json` in `~/.wallfacer` and in the folder of the tasks has the number of the form, which is `format` in `migrate.go`. A lower or missing number starts the conversion, and a higher one ends the start with `ErrNewer`. The settings and `server.json` have no number, because `--env-file` can name another file at each start. They are converted when they have something of an earlier form.
+
+**What always holds:**
+
+- **Each step looks at what is in a file**, not at the version that wrote it. Doing it again changes nothing, so it can be cut short. The number is written last.
+- **What is replaced or removed is kept** in `before-migration-<time>/` in the same folder, at its path. Of the settings only the lines that went are there, because the others can be keys. No backup contains this folder, and nothing deletes it.
+- **A failure ends the start.** The rest of the server cannot read an earlier form.
+- **It has the folder alone**, by the [lock that a restore takes](#restoring). While another Wallfacer runs, it ends with `ErrInUse`.
+- **The steps name fields as text** and do not use the types of other packages, because those change later and the earlier forms do not.
+
+To change a form:
+
+1. Change the type and the code that reads it. Do not read both forms there.
+2. Raise `format`, and add a step that goes from the last form to the new one. Skip it for a folder whose number says that it has the new form.
+3. Add a test in `internal/migrate` that writes a file of the last form, runs `migrate.Run` and compares the files.
+
+A field that is added needs none of this when its zero value is right for what is stored already.
+
+`frontend/src/convert.ts` does the same for what a browser keeps for the console. Its number is `wallfacer-format` in the storage of the browser.
+
+The tables of a server have [numbered migrations](#a-server-for-several-people) of their own. What a computer and a server of a team send each other is not converted, because the two can have different versions at the same time.

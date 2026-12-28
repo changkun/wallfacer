@@ -21,8 +21,8 @@ Wallfacer is one program written in Go. `wallfacer run` starts a server on the u
 | fleet | flow: `internal/flow`, `/api/flows`, the task field `flow_id` |
 | agent | role: `agents.Role`; `/api/agents`. In `…/agent`, without the s, it is the chat |
 | chat | agent session: `internal/agentsession`, `…/agent` below the [address of the workspace](api-and-transport.md#the-address-of-a-workspace) |
-| model, account | `harness.Choice`, `harness.Account`. The program that runs a model is a harness, or `sandbox` in the fields of tasks and in older settings |
-| workspace | workspace, and in older names group: `LoadGroups`, `GroupKey` |
+| model, account | `harness.Choice`, `harness.Account`. The program that runs a model is a harness, or `sandbox` in the fields of tasks |
+| workspace | workspace, and group in the names of `internal/workspace`, such as `LoadGroups` |
 | open workspace | `Board` in `internal/handler` |
 | working copy | worktree |
 | summary of a run | oversight |
@@ -141,7 +141,7 @@ The board does not ask again and again for tasks. `shell/useLiveTasks.ts` opens 
 | To change | Begin at |
 |---|---|
 | a route | `internal/apicontract/routes.go` and the table in `internal/edge/endpoints.go`, then `make api-contract` |
-| a field of a task | `internal/store/models.go`, then `go generate ./internal/store/`; a new meaning of old files needs a [migration](data-and-storage.md#migration-system) |
+| a field of a task | `internal/store/models.go`, then `go generate ./internal/store/`; another form of what is stored needs a [step that converts it](data-and-storage.md#what-earlier-versions-have-stored) |
 | what a run does | `Run` and `takeTurns` in `internal/runner/execute.go` |
 | the commit | `internal/runner/commit.go` |
 | how an agent is started | `runOn` in `internal/runner/agent.go`, `internal/executor/host.go` |

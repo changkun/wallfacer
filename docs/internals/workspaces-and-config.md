@@ -14,13 +14,13 @@ A record keeps three things apart:
 | `data_key` | Where its data is: `data/<key>/` for tasks, [notes](notes.md) and the whiteboard, `agent-sessions/<key>/` for chats | Never |
 | `folders` | The folders the agents work on | Whenever the user edits them |
 
-So a user can add, remove or move folders without losing the history, and two workspaces may have the same folders and separate histories. A workspace that is created gets a random key. A key that was computed from the folder paths belongs to a workspace that was migrated from an older format, or opened by its paths alone. It names the data directory that already existed.
+So a user can add, remove or move folders without losing the history, and two workspaces may have the same folders and separate histories. The key is random and says nothing about the folders.
 
 The record also has the limits for parallel tasks, five of the [automation switches](automation.md#the-watchers), in `notes_hidden` whether its agents are kept from knowing of the [notes](notes.md#what-agents-are-told), in `organization` to whom it [belongs](auth-and-identity.md#the-organizations-of-a-computer), in `team_board` the [board of a team](team-boards.md) that it shows, in `linear_teams` the teams of Linear whose [issues](shipping.md#a-task-for-an-issue) it offers (none for all of them), and in `created_by` and `org_id` its owner. Who sees which workspace is decided by `WorkspacesForPrincipal`, see [Sign-in and Identity](auth-and-identity.md).
 
-`opened_at` is when a person last went to the workspace. `GET /api/workspaces` sorts by it, the latest first, and a console that is opened without a workspace in its address begins with the first one that has a folder. It decides an order and nothing else: also which workspace `wallfacer status` prints, which one is taken when several have the same folder, and which opens first when the server starts. A record from before this field existed has none and comes after the others, in the order of the file.
+`opened_at` is when a person last went to the workspace. `GET /api/workspaces` sorts by it, the latest first, and a console that is opened without a workspace in its address begins with the first one that has a folder. It decides an order and nothing else: also which workspace `wallfacer status` prints, which one is taken when several have the same folder, and which opens first when the server starts. One that nobody has opened comes after the others, in the order of the file.
 
-A workspace marked `dormant` was found by the migration: its data was there, but no record named it. Its history can be seen, and the user has to set its folders before anything can run there.
+A workspace marked `dormant` was made for data that no record named, when what an earlier version had stored was [converted](data-and-storage.md#what-earlier-versions-have-stored). Its history can be seen, and the user has to set its folders before anything can run there.
 
 ### Open Workspaces
 
@@ -102,17 +102,15 @@ A person chooses a **model**. It belongs to an **account**: `claude`, `openai`, 
 
 ### What Was Chosen
 
-A choice (`harness.Choice`) is a word such as `opus`, `openai` or `ollama/qwen3-coder`. `AccountOf` reads it: the name of an account, of a model, or both with a slash between them. A name that tells nothing about its account belongs to that of the default model. A choice can also name a harness. No screen writes that, but tasks, settings and agent files of earlier versions have it, in the field `sandbox` and the variables `WALLFACER_SANDBOX_*`. There is no isolation behind that word.
+A choice (`harness.Choice`) is a word such as `opus`, `openai` or `ollama/qwen3-coder`. `AccountOf` reads it: the name of an account, of a model, or both with a slash between them. A name that tells nothing about its account belongs to that of the default model. A choice can also name a harness. No screen writes that, but a task that a request has made can have it in the field `sandbox`, and an agent file in `harness`. There is no isolation behind the word sandbox.
 
 `choiceFor` in `internal/runner/routing.go` takes the first of these that says something:
 
 1. The agent definition.
-2. The task's harness for this activity (`sandbox_by_activity`), for tests, titles, summaries and commit messages. Only the API and older tasks set it.
+2. The task's harness for this activity (`sandbox_by_activity`), for tests, titles, summaries and commit messages. Only the API sets it.
 3. For the work on a task, the task's own model, and then the settings. For a test it is the other way around: `WALLFACER_TEST_MODEL` first, because a person sets it to have another model look at the work. For titles, summaries and commit messages it is `WALLFACER_SMALL_MODEL` alone.
 4. The default, `WALLFACER_MODEL`.
 5. The first account that is ready, in the order of `providers`.
-
-A setting of an earlier version counts in the place of the new one until a model is chosen there (`Config.ChoiceFor`).
 
 ### What Runs It
 
