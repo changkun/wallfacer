@@ -3236,6 +3236,13 @@ export interface SignInService {
 /** State is how far a sign-in is that was begun here. */
 export type SignInState = 'failed' | 'none' | 'waiting';
 
+/** Status is what the settings show about the connection. The address is not in it. */
+export interface SlackConnection {
+  connected: boolean;
+  /** Ended is true when Slack no longer takes what is sent. */
+  ended: boolean;
+}
+
 /** Keep is how long the sound of a note stays after its transcript is there. */
 export type SoundKeep = 'month' | 'not' | 'note' | 'week';
 

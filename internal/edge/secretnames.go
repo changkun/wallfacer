@@ -15,6 +15,7 @@ import (
 const (
 	githubSecret    = "github"
 	linearSecret    = "linear"
+	slackSecret     = "slack"
 	googleAppSecret = "calendar-google-app"
 	speechSecret    = "speech-service"
 )
@@ -22,7 +23,7 @@ const (
 // SecretNames returns the names of all secrets that the server with these settings and
 // folders can have. The keyring of the system has no list of them.
 func SecretNames(envFile, configDir, dataDir string) ([]string, error) {
-	names := []string{githubSecret, linearSecret, googleAppSecret, speechSecret}
+	names := []string{githubSecret, linearSecret, slackSecret, googleAppSecret, speechSecret}
 	joined, err := client.In(envFile).Memberships()
 	if err != nil {
 		return nil, err

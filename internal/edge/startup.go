@@ -37,6 +37,7 @@ import (
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping"
+	"latere.ai/x/wallfacer/internal/slack"
 	"latere.ai/x/wallfacer/internal/speech"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -121,6 +122,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	})
 	e := New(h, book)
 	h.SetCrier(e.agenda.crier.Say)
+	away := e.tellAway(slack.NewConnection(slack.Services, envconfig.Secret{EnvFile: cfg.EnvFile, Name: slackSecret}))
 	if cfg.Awake != nil {
 		e.awake = cfg.Awake
 	}
@@ -148,6 +150,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	h.StartAutomation(ctx)
 	loop(e.agenda.follow)
 	loop(e.agenda.mornings)
+	loop(away.Run)
 	loop(connected.accounts.Run)
 	loop(h.DeleteDueSound)
 	registerMetrics(reg, wsMgr, r)

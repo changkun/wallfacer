@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // Package notice tells the person something that they should know now, also when
-// they do not look at wallfacer.
+// they do not look at wallfacer, or are not at their computer.
 package notice
 
 import (
@@ -43,6 +43,7 @@ const (
 // that can show them outside of its window, and else over the system.
 type Crier struct {
 	system func(context.Context, Notice) error
+	away   *Away // nil where nobody is told away from the computer
 
 	mu    sync.Mutex
 	pages map[*page]struct{}
@@ -59,6 +60,16 @@ type page struct {
 // is that of this computer.
 func NewCrier(system func(context.Context, Notice) error) *Crier {
 	return &Crier{system: system, pages: map[*page]struct{}{}}
+}
+
+// Follow has away get each notice too. It is called before the first one.
+func (c *Crier) Follow(away *Away) { c.away = away }
+
+// Used says that the person is here, and so has seen what there was to see.
+func (c *Crier) Used() {
+	if c.away != nil {
+		c.away.change(func() { c.away.used, c.away.waiting = time.Now(), nil })
+	}
 }
 
 // Listen gives a page the notices until stop is called. shows says whether the page
@@ -84,6 +95,9 @@ func (c *Crier) Listen(shows bool) (notices <-chan Notice, stop func()) {
 // Say shows a notice to the person. It sets its ID and time.
 func (c *Crier) Say(ctx context.Context, n Notice) {
 	n.ID, n.At = uuid.NewString(), time.Now()
+	if c.away != nil {
+		c.away.take(n)
+	}
 	c.mu.Lock()
 	listened, shown := c.tellPages(n)
 	c.mu.Unlock()

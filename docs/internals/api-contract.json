@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 279,
+  "route_count": 283,
   "routes": [
     {
       "method": "GET",
@@ -2301,6 +2301,42 @@
         "schedule"
       ],
       "key_in_url": true
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/notices/used",
+      "name": "SayUsed",
+      "description": "Say that a person uses the console now. A notice that comes before this goes nowhere else; one after which nobody has for two minutes goes to Slack.",
+      "tags": [
+        "schedule"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/slack",
+      "name": "SlackConnection",
+      "description": "The connection to Slack: whether there is one, and whether Slack still takes what is sent.",
+      "tags": [
+        "slack"
+      ]
+    },
+    {
+      "method": "PUT",
+      "pattern": "/api/slack",
+      "name": "SlackConnect",
+      "description": "Connect to Slack with the address of an incoming webhook. A first message is sent at once, and the address is kept as a secret when Slack takes it.",
+      "tags": [
+        "slack"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "pattern": "/api/slack",
+      "name": "SlackDisconnect",
+      "description": "Delete the address of the webhook.",
+      "tags": [
+        "slack"
+      ]
     },
     {
       "method": "GET",

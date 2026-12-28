@@ -156,6 +156,13 @@ func (a agenda) StreamNotices(w http.ResponseWriter, r *http.Request) {
 	stream(w, r, notices, func(out *sse.Writer, n notice.Notice) error { return out.JSON("notice", n) })
 }
 
+// SayUsed handles POST /api/notices/used: somebody uses the console, and so has seen the
+// notices that there were.
+func (a agenda) SayUsed(w http.ResponseWriter, _ *http.Request) {
+	a.crier.Used()
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // stream sends what comes from a channel until the page goes.
 func stream[T any](w http.ResponseWriter, r *http.Request, from <-chan T, send func(*sse.Writer, T) error) {
 	out, err := sse.New(w)

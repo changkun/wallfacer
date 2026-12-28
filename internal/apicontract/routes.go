@@ -1408,6 +1408,26 @@ var Routes = []Route{
 		KeyInURL:    true,
 	},
 	{
+		Method: http.MethodPost, Pattern: "/api/notices/used", Name: "SayUsed",
+		Description: "Say that a person uses the console now. A notice that comes before this goes nowhere else; one after which nobody has for two minutes goes to Slack.",
+		Tags:        []string{"schedule"},
+	},
+	{
+		Method: http.MethodGet, Pattern: "/api/slack", Name: "SlackConnection",
+		Description: "The connection to Slack: whether there is one, and whether Slack still takes what is sent.",
+		Tags:        []string{"slack"},
+	},
+	{
+		Method: http.MethodPut, Pattern: "/api/slack", Name: "SlackConnect",
+		Description: "Connect to Slack with the address of an incoming webhook. A first message is sent at once, and the address is kept as a secret when Slack takes it.",
+		Tags:        []string{"slack"},
+	},
+	{
+		Method: http.MethodDelete, Pattern: "/api/slack", Name: "SlackDisconnect",
+		Description: "Delete the address of the webhook.",
+		Tags:        []string{"slack"},
+	},
+	{
 		Method: http.MethodGet, Pattern: "/api/calendars", Name: "GetCalendars",
 		Description: "The calendars that the person has connected, with when they were read and why they could not be, and what is being connected.",
 		Tags:        []string{"calendars"},

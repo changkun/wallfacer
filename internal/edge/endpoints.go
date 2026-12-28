@@ -113,6 +113,7 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"PlanEvent":      {serve: e.agenda.PlanEvent},
 		"OpenEventNote":  {board: e.agenda.OpenEventNote},
 		"StreamNotices":  {serve: e.agenda.StreamNotices},
+		"SayUsed":        {serve: e.agenda.SayUsed},
 		"GetDay":         {serve: e.core.GetDay},
 
 		// The calendars that the person has connected. Their secrets are on this
@@ -135,6 +136,11 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"SetSpeechService":    {serve: e.speech.SetSpeechService},
 		"ForgetSpeechService": {serve: e.speech.ForgetSpeechService},
 		"Dictate":             {serve: e.speech.Dictate, bodyLimit: constants.BodyLimitDictation},
+
+		// Slack, to which goes what the person has not seen.
+		"SlackConnection": {serve: e.slack.SlackConnection},
+		"SlackConnect":    {serve: e.slack.SlackConnect},
+		"SlackDisconnect": {serve: e.slack.SlackDisconnect},
 
 		// The backups that this server makes.
 		"GetBackup":    {serve: e.backups.GetBackup},

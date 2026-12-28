@@ -33,6 +33,8 @@ type Edge struct {
 	speech speechRoutes
 	// backups are those that the server makes. They are set by Start as well.
 	backups backupRoutes
+	// slack is where the person is told while they are away. It is set by Start too.
+	slack slackRoutes
 	// awake is of the computer. Start names it when there is one to keep awake.
 	awake *awake.Keeper
 	// startedIn is the repository in which the person started the server, or empty.
