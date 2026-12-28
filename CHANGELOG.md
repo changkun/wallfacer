@@ -343,6 +343,18 @@ Before you update:
 - Comments on specs have the name and the picture of who wrote them. Others were
   "Person 1" and so on. The server has to be of this version, too.
 
+- What you share with your team in a comment can have 20,000 characters, and so can the lines
+  that it is on. Wallfacer says so before it sends more. When a thread has no more room, begin
+  another one on the same lines. A longer answer of an agent is cut and says so at its end; its
+  chat has all of it.
+
+- A very long thread disconnected every computer of the team from the server, again and again.
+  Threads that are too long already are shortened when they are sent, and the server keeps the
+  whole text.
+
+- On a server with a database, an agent's answer to a comment stays marked as the agent's.
+  After the next answer or a new connection it stood there as the words of its person.
+
 - API: `…/comments` has the comments on specs and code, and `…/tasks/{id}/comments` those on
   the changes of a task, both with `POST`, `PATCH` and, for the first, `/send` and `/stream`.
   `…/spec-comments` is gone. In `POST …/tasks/{id}/feedback`, `comments` has the IDs of the
@@ -678,6 +690,17 @@ Before you update:
 
 - `wallfacer web` followed by a word that is no command says so. It started a server.
 
+- One person can own 50 organizations, and one organization can have 200 open invitations.
+
+- A computer that is asleep or has a very slow connection no longer holds up the comments of
+  the others. The server disconnects it after a moment, and it gets all comments when it is back.
+
+- Two computers with a copy of the same settings both get the comments of the team. Only the one
+  that had connected last did.
+
+- The secret of an invitation and the code of a computer that asks to join no longer appear in
+  the logs and traces of the server.
+
 ### Windows
 
 - The terminal works on Windows, from Windows 10 1809. It opens PowerShell, or the
@@ -789,6 +812,10 @@ Before you update:
   older tasks, where it was `feedback`.
 
 ### Fixed
+
+- **A task that begins again no longer shows the steps of its earlier run.** After a retry the
+  last turns of the run before stood among the new ones, and the summary told of both. How the
+  earlier run ended is still in the task.
 
 - **A review counts only for the work that it looked at.** When you wrote to the agent while a
   review ran, its result could count for the changed work, which could then be submitted
