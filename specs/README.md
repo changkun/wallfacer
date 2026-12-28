@@ -18,6 +18,10 @@ the spec says which.
 In a route, `…` stands for the address of a workspace,
 `/api/o/{org}/w/{workspace}`, so `…/tasks` is its tasks.
 
+| Document | Status | Has |
+|------|--------|----------|
+| [ideas.md](ideas.md) | Vague | Ideas that were not built and why, what was built and removed, and decisions whose reason still holds, by subject. Look there before you design something new. |
+
 ## Identity
 
 Everything about principals, sessions, delegation, and what data crosses the machine boundary. Authentication is the anchor; the rest build on the principal context it establishes. `wallfacer run` offers a sign-in only where one is set up, and the server takes any provider ([local-edge-and-server](cloud/local-edge-and-server.md)); remaining work is remote control, and other providers for `wallfacer run` itself.
