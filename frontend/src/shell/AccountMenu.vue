@@ -13,6 +13,7 @@ import { useAction } from '../ui/action';
 import { useLayer } from '../ui/layers';
 import { usePlace } from '../ui/place';
 import { hint } from '../ui/shortcuts';
+import { useWhileSeen } from '../ui/whileSeen';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -23,6 +24,7 @@ import { MENU_PAGES, pageOf } from './nav';
 import { useSignIn } from './useSignIn';
 
 defineProps<{ collapsed: boolean }>();
+const HOUR_MS = 3_600_000;
 
 const auth = useAuthStore();
 const config = useConfigStore();
@@ -36,6 +38,10 @@ const signInOffered = computed(() => config.server?.auth_enabled === true);
 watch(signInOffered, (on) => { if (on && !auth.loaded) void auth.fetchMe(); }, { immediate: true });
 const me = computed(() => (signInOffered.value ? auth.me : null));
 
+/** The release that is newer than the one that runs. The server can find it while the page is open. */
+const newer = computed(() => config.server?.newer?.version);
+useWhileSeen(config.load, HOUR_MS);
+
 const open = ref(false);
 const button = ref<HTMLElement | null>(null);
 const panel = ref<HTMLElement | null>(null);
@@ -45,6 +51,7 @@ useLayer(panel, () => open.value, { modal: false, anchor: button, close });
 
 const title = computed(() => (me.value ? nameOf(me.value) : 'Settings and docs'));
 const line = computed(() => (me.value ? standing(me.value) : signInOffered.value ? 'Not signed in' : ''));
+const news = computed(() => (newer.value ? `${newer.value} is available` : ''));
 const page = computed(() => pageOf(route)?.id);
 const here = computed(() => MENU_PAGES.some((p) => p.id === page.value));
 
@@ -75,7 +82,7 @@ function leave() {
 <template>
   <button
     ref="button" type="button" class="account-button" :class="{ 'account-button--fold': collapsed, 'is-here': here }"
-    :title="collapsed ? title : undefined" :aria-label="[title, line].filter(Boolean).join('. ')"
+    :title="collapsed ? title : undefined" :aria-label="[title, line, news].filter(Boolean).join('. ')"
     aria-haspopup="dialog" :aria-expanded="open" @click="open = !open"
   >
     <PersonMark v-if="me" class="account-person" :name="nameOf(me)" :picture="me.avatar_url" :initials="me.initials" />
@@ -83,8 +90,9 @@ function leave() {
     <template v-if="!collapsed">
       <span class="account-title">{{ title }}</span>
       <span v-if="me" class="account-line">{{ line }}</span>
-      <AppIcon name="chevron-up" :size="12" />
     </template>
+    <span v-if="newer" class="nav-dot account-news" :title="news" />
+    <AppIcon v-if="!collapsed" name="chevron-up" :size="12" />
   </button>
 
   <Teleport to="body">
@@ -115,6 +123,11 @@ function leave() {
           <span class="account-title">{{ p.label }}</span>
           <kbd v-if="p.id === 'settings'" class="account-line">{{ hint('settings') }}</kbd>
           <SpentLately v-else-if="p.id === 'analytics' && workspace.id" class="account-line" />
+        </RouterLink>
+        <!-- A link marks itself as the open page unless it is told not to. That is Settings here. -->
+        <RouterLink v-if="newer" to="/settings?tab=about" class="account-row" :aria-current="undefined" @click="close">
+          <AppIcon name="download" :size="14" />
+          <span class="account-title">Update to {{ newer }}</span>
         </RouterLink>
         <div class="account-row account-theme">
           <AppIcon name="contrast" :size="14" />
@@ -163,9 +176,18 @@ function leave() {
   margin-left: auto;
   color: var(--ink-3);
 }
+.account-button > .account-news + svg {
+  margin-left: 0;
+}
 .account-button--fold {
+  position: relative;
   justify-content: center;
   padding: 0;
+}
+/* Beside the icon and not on it, also when that is the portrait of the person. */
+.account-button--fold > .account-news {
+  top: 2px;
+  right: 2px;
 }
 .account-button > .account-mark {
   margin-left: 0;

@@ -148,7 +148,7 @@ Cancelling a routine cancels its unfinished tasks. Cancelling its last unfinishe
 - **An answer that fails is logged once** and asked for again a day later. A release that is already known stays known.
 - **The command for the update names the folder of the program**, unless `install.sh` takes that one by itself. There is none on Windows, and none for a program that is not called `wallfacer`, because the script would put a second one beside it.
 
-`GET /api/config` has the release as `newer`. The console reads its configuration when it opens, when the server is back, after a change of the settings, and once an hour.
+`GET /api/config` has the release as `newer`. The console reads its configuration when it opens, when the server is back, after a change of the settings, when somebody comes back to its window, and once an hour while they look at it.
 
 ## Oversight
 

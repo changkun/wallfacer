@@ -4,7 +4,7 @@ import { en } from '../i18n/en';
 import { useConfigStore } from '../stores/config';
 import { usePrefsStore } from '../stores/prefs';
 import { useToastStore } from '../ui/toast';
-import { Refusal, control, press, serve, show, stores } from '../../tests/page';
+import { Refusal, control, press, serve, settle, show, stores } from '../../tests/page';
 import AccountMenu from './AccountMenu.vue';
 
 const ada = {
@@ -95,6 +95,55 @@ describe('the menu at the foot of the rail', () => {
     await new Promise((r) => { setTimeout(r, 0); });
     expect(panel()).toBeNull();
     expect(document.activeElement).toBe(button());
+  });
+});
+
+describe('a newer version in the menu', () => {
+  const newer = { version: '0.9.0', page: 'https://github.com/changkun/wallfacer/releases/tag/v0.9.0' };
+  const mark = () => button().querySelector('[title="0.9.0 is available"]');
+
+  it('has a mark on the closed button and one row that leads to it', async () => {
+    const { router } = await menu({ newer });
+    expect(mark()).not.toBeNull();
+    await press('Settings and docs. Not signed in. 0.9.0 is available');
+    await press('Update to 0.9.0', panel()!);
+    expect(router.currentRoute.value.fullPath).toBe('/settings?tab=about');
+    expect(panel()).toBeNull();
+    expect(useToastStore().toasts).toEqual([]);
+  });
+
+  it('leaves the mark of the open page to Settings', async () => {
+    await menu({ newer }, {}, '/settings?tab=about');
+    await press(/^Settings and docs/);
+    expect([...panel()!.querySelectorAll('[aria-current]')].map((a) => a.getAttribute('data-nav'))).toEqual(['settings']);
+  });
+
+  it('is not there without one', async () => {
+    await menu({});
+    expect(button().querySelector('.nav-dot')).toBeNull();
+    await press('Settings and docs. Not signed in');
+    expect(panel()!.textContent).not.toContain('Update');
+  });
+
+  it('comes when the server found it meanwhile, and goes after the update', async () => {
+    let now: Partial<ServerConfig> = { newer };
+    await menu({}, { 'GET /api/config': () => now });
+    expect(mark()).toBeNull();
+    document.dispatchEvent(new Event('visibilitychange'));
+    await settle();
+    expect(mark()).not.toBeNull();
+    now = {};
+    document.dispatchEvent(new Event('visibilitychange'));
+    await settle();
+    expect(mark()).toBeNull();
+  });
+
+  it('is on the folded rail too, where the button has only its icon', async () => {
+    useConfigStore().server = { newer } as ServerConfig;
+    serve({});
+    await show(AccountMenu, { pinia, props: { collapsed: true } });
+    expect(mark()).not.toBeNull();
+    expect(button().getAttribute('aria-label')).toBe('Settings and docs. 0.9.0 is available');
   });
 });
 
