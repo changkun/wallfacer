@@ -928,12 +928,12 @@ export interface Routes {
   /** Make a note with a title, a text and a transcript, each of which can be left out. */
   'POST /notes': {
     body: {
-      title: string;
-      text: string;
+      title?: string;
+      text?: string;
       /** when it was said; now when it is left out */
-      at: string;
-      transcript: string;
-      project: string;
+      at?: string;
+      transcript?: string;
+      project?: string;
     };
     answer: Note;
   };

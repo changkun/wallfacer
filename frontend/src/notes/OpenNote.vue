@@ -5,6 +5,7 @@ import { computed, nextTick, onScopeDispose, toRef } from 'vue';
 import { useRouter } from 'vue-router';
 import { dateTime } from '../lib/format';
 import { useNow } from '../lib/useNow';
+import { here } from '../stores/openWorkspace';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
@@ -17,7 +18,7 @@ import NoteSound from './NoteSound.vue';
 import { useNoteText } from './noteText';
 import NoteTranscript from './NoteTranscript.vue';
 import RecordButton from './RecordButton.vue';
-import { addressOf, deleteIfEmpty, writeUp, type Note } from './server';
+import { deleteIfEmpty, writeUp, type Note } from './server';
 import { isCopy } from './shared';
 import WriteUpLine from './WriteUpLine.vue';
 
@@ -38,8 +39,8 @@ const saved = computed(() => {
 });
 // What nobody has put anything into is not kept. The next page waits for that, since it may
 // be the list.
-const address = addressOf(props.note.id); // Another workspace may be open when it is left.
-const leaving = useAction(() => deleteIfEmpty(address), { failed: 'The empty note was not deleted.' });
+const within = here(); // Another workspace may be open when it is left.
+const leaving = useAction(() => deleteIfEmpty(within, props.note.id), { failed: 'The empty note was not deleted.' });
 const stop = useRouter().beforeEach(async (to, from) => {
   if (to.path === from.path) return;
   await nextTick(); // What was typed last has been saved before this, and is in the note then.

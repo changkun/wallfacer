@@ -104,11 +104,11 @@ func (b *Board) ListNotes(w http.ResponseWriter, r *http.Request) {
 // CreateNote makes a note, which may be empty.
 func (b *Board) CreateNote(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
-		Title      string    `json:"title"`
-		Text       string    `json:"text"`
-		At         time.Time `json:"at"` // when it was said; now when it is left out
-		Transcript string    `json:"transcript"`
-		Project    string    `json:"project"`
+		Title      string    `json:"title,omitzero"`
+		Text       string    `json:"text,omitzero"`
+		At         time.Time `json:"at,omitzero"` // when it was said; now when it is left out
+		Transcript string    `json:"transcript,omitzero"`
+		Project    string    `json:"project,omitzero"`
 	}](w, r)
 	if !ok {
 		return

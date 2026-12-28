@@ -3,18 +3,21 @@
 // overwritten: the person then chooses between the two.
 import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { api, ApiError } from '../api/client';
+import { ApiError } from '../api/client';
 import { onReturn } from '../lib/connection';
 import { useUnsaved } from '../settings/unsaved';
+import { call } from '../stores/call';
+import { here } from '../stores/openWorkspace';
 import { useAction } from '../ui/action';
-import { addressOf, type Note } from './server';
+import type { Note } from './server';
 
 /** How long somebody has to stop writing before the text is saved. */
 const PAUSE_MS = 800;
 
 /** For a component that shows one note for as long as it is mounted. onSaved gets the note as it is then. */
 export function useNoteText(note: Ref<Note>, onSaved: (note: Note) => void) {
-  const address = addressOf(note.value.id); // Another workspace may be open when the last of it is saved.
+  const { id } = note.value;
+  const within = here(); // Another workspace may be open when the last of it is saved.
   const title = ref(note.value.title);
   const text = ref(note.value.text);
   /** What the server has, and in which version. */
@@ -34,7 +37,7 @@ export function useNoteText(note: Ref<Note>, onSaved: (note: Note) => void) {
     const sent = { title: title.value, text: text.value };
     let now: Note;
     try {
-      now = await api<Note>('PUT', address, { ...sent, version: known.value.version });
+      now = await call('PUT /notes/{note}', { within, note: id, body: { ...sent, version: known.value.version } });
     } catch (e) {
       if (!(e instanceof ApiError && e.code === 'note_changed')) throw e;
       other.value = e.details.note as Note;

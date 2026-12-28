@@ -30,6 +30,9 @@ export const useOpenWorkspaceStore = defineStore('openWorkspace', () => {
   return { state, id, folders, foldersKey, load };
 });
 
+/** The workspace that is open now, for what goes on with it when another one is opened. */
+export const here = () => inWorkspace('');
+
 /** The address of a request about the open workspace. Without one the server answers that there is none. */
 export function inWorkspace(path: string): string {
   const of = useOpenWorkspaceStore().state?.workspace;

@@ -2,12 +2,11 @@
 // A task or a spec that came of the note, and how far it is.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
-import { api } from '../api/client';
 import type { TaskShipping } from '../api/types.gen';
 import { TASK_STATUS } from '../lib/labels';
 import { specLink, taskLink } from '../lib/links';
 import { statusOf } from '../plan/specStatus';
-import { inWorkspace } from '../stores/openWorkspace';
+import { call } from '../stores/call';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
@@ -25,7 +24,7 @@ const EVERY_MS = 30_000;
 const task = computed(() => (props.proposal.task ? tasks.find(props.proposal.task) : undefined));
 const shipping = useResource<TaskShipping>(async (signal) => {
   if (!task.value?.branch_name) return { ways: [] };
-  return api('GET', inWorkspace(`/tasks/${task.value.id}/shipping`), undefined, signal);
+  return call('GET /tasks/{id}/shipping', { id: task.value.id, signal });
 }, { reloadOn: [() => task.value?.branch_name, () => task.value?.status] });
 useWhileSeen(() => { if (shipping.data.value?.ways.length) void shipping.reload(); }, EVERY_MS);
 

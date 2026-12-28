@@ -1,43 +1,34 @@
 // The notes of the open workspace, as the server has them.
-import { api, withAuthToken } from '../api/client';
-import type { Note, NoteEntry, NoteList, NoteProposal, NoteTranscript, PlannedEvent } from '../api/types.gen';
-import { endRecording } from '../recording/server';
+import { withAuthToken } from '../api/client';
+import type { Note, NoteEntry, NoteProposal, NoteTranscript, PlannedEvent } from '../api/types.gen';
+import { call, type BodyOf } from '../stores/call';
 import { inWorkspace } from '../stores/openWorkspace';
 
 export type { Note, NoteEntry as Entry, NoteProposal as Proposal };
 export type Line = NoteTranscript['lines'][number];
+export type NewNote = BodyOf<'POST /notes'>;
 
-export interface NewNote { project?: string; title?: string; text?: string; at?: string; transcript?: string }
-
-/** The address of the requests about a note of the workspace that is open now. */
-export const addressOf = (id: string) => inWorkspace(`/notes/${encodeURIComponent(id)}`);
-
-export async function listNotes(search: string, signal: AbortSignal): Promise<NoteEntry[]> {
-  return (await api<NoteList>('GET', inWorkspace(`/notes${search && `?${new URLSearchParams({ q: search })}`}`), undefined, signal)).notes;
-}
-export const createNote = (note: NewNote) => api<Note>('POST', inWorkspace('/notes'), note);
-export const readNote = (id: string, signal?: AbortSignal) => api<Note>('GET', addressOf(id), undefined, signal);
-export const deleteNote = (id: string) => api('DELETE', addressOf(id));
-/** Deletes the note at an address unless there is something in it by now. */
-export const deleteIfEmpty = (address: string) => api('DELETE', `${address}?if=empty`);
-export const shareNote = (id: string) => api<Note>('POST', `${addressOf(id)}/share`);
-export const takeNoteBack = (id: string) => api('DELETE', `${addressOf(id)}/share`);
-export async function readTranscript(id: string, signal: AbortSignal): Promise<Line[]> {
-  return (await api<NoteTranscript>('GET', `${addressOf(id)}/transcript`, undefined, signal)).lines;
-}
-export const addTranscript = (id: string, text: string) => api<Note>('POST', `${addressOf(id)}/transcript`, { text });
-export const writeBrief = (id: string) => api<Note>('POST', `${addressOf(id)}/brief`);
+export const listNotes = async (search: string, signal: AbortSignal) => (await call('GET /notes', { query: { q: search || undefined }, signal })).notes;
+export const createNote = (note: NewNote) => call('POST /notes', { body: note });
+export const readNote = (note: string, signal?: AbortSignal) => call('GET /notes/{note}', { note, signal });
+export const deleteNote = (note: string) => call('DELETE /notes/{note}', { note });
+/** Deletes a note of a workspace unless there is something in it by now. */
+export const deleteIfEmpty = (within: string, note: string) => call('DELETE /notes/{note}', { within, note, query: { if: 'empty' } });
+export const shareNote = (note: string) => call('POST /notes/{note}/share', { note });
+export const takeNoteBack = (note: string) => call('DELETE /notes/{note}/share', { note });
+export const readTranscript = async (note: string, signal: AbortSignal) => (await call('GET /notes/{note}/transcript', { note, signal })).lines;
+export const addTranscript = (note: string, text: string) => call('POST /notes/{note}/transcript', { note, body: { text } });
+export const writeBrief = (note: string) => call('POST /notes/{note}/brief', { note });
 /** The note of an event of the schedule, which is made when there is none. */
-export const noteOf = ({ calendar, uid, start }: Pick<PlannedEvent, 'calendar' | 'uid' | 'start'>) => api<Note>('POST', inWorkspace('/notes/event'), { calendar, uid, start });
+export const noteOf = ({ calendar, uid, start }: Pick<PlannedEvent, 'calendar' | 'uid' | 'start'>) => call('POST /notes/event', { body: { calendar, uid, start } });
 
 /** The sound of a note as a file that the browser can play. since names the recording that it has now. */
-export const soundOf = (note: Note) => withAuthToken(`${addressOf(note.id)}/sound?${new URLSearchParams({ since: note.sound?.since ?? '' })}`);
-export const writeDown = (id: string) => api<Note>('POST', `${addressOf(id)}/sound/transcribe`);
-export const deleteSound = (id: string) => api<Note>('DELETE', `${addressOf(id)}/sound`);
-export const stopRecording = (id: string) => endRecording(addressOf(id));
+export const soundOf = (note: Note) => withAuthToken(inWorkspace(`/notes/${encodeURIComponent(note.id)}/sound?${new URLSearchParams({ since: note.sound?.since ?? '' })}`));
+export const writeDown = (note: string) => call('POST /notes/{note}/sound/transcribe', { note });
+export const deleteSound = (note: string) => call('DELETE /notes/{note}/sound', { note });
+/** Ends whichever recording of the note goes on. */
+export const stopRecording = (note: string) => call('POST /notes/{note}/sound/stop', { note, body: { recording: '' } });
 
-export const writeUp = (id: string) => api<Note>('POST', `${addressOf(id)}/write-up`);
-
-const proposalAt = (id: string, proposal: string) => `${addressOf(id)}/proposals/${encodeURIComponent(proposal)}`;
-export const makeTask = (id: string, proposal: string) => api<Note>('POST', `${proposalAt(id, proposal)}/task`);
-export const dismiss = (id: string, proposal: string, dismissed: boolean) => api<Note>('PUT', proposalAt(id, proposal), { dismissed });
+export const writeUp = (note: string) => call('POST /notes/{note}/write-up', { note });
+export const makeTask = (note: string, proposal: string) => call('POST /notes/{note}/proposals/{proposal}/task', { note, proposal });
+export const dismiss = (note: string, proposal: string, dismissed: boolean) => call('PUT /notes/{note}/proposals/{proposal}', { note, proposal, body: { dismissed } });

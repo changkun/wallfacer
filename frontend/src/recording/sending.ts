@@ -2,7 +2,7 @@
 // sound stays here and is sent when it does.
 import { ApiError } from '../api/client';
 import { RATE } from './resample';
-import { beginRecording, endRecording, sendSound, type Note, type Side } from './server';
+import { beginRecording, endRecording, sendSound, type Note, type NoteAt, type Side } from './server';
 
 const EVERY = 5 * RATE;
 /** The most that one request has, below the limit of the server. */
@@ -61,7 +61,7 @@ export class Sending {
   /** The server has ended the recording, and nobody has asked it to. */
   private alone = false;
 
-  constructor(private readonly note: string, private readonly call: boolean, private readonly reached: (is: boolean) => void) {
+  constructor(private readonly note: NoteAt, private readonly call: boolean, private readonly reached: (is: boolean) => void) {
     this.boxes.set('me', new Outbox());
     if (call) this.boxes.set('others', new Outbox());
   }

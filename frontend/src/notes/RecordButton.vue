@@ -4,11 +4,11 @@
 import { computed, ref } from 'vue';
 import { useRecorder } from '../recording/recorder';
 import { canRecord, canShareSound } from '../recording/sound';
-import { useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { here, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import RecordDialog from './RecordDialog.vue';
-import { addressOf, deleteNote, type Note } from './server';
+import { deleteNote, type Note } from './server';
 
 const props = defineProps<{ note?: Note; /** Makes the note when there is none. */ make?: () => Promise<Note>; quiet?: boolean }>();
 const emit = defineEmits<{ begun: [Note] }>();
@@ -21,7 +21,7 @@ const asking = ref(false);
 const beginning = useAction(async (call: boolean) => {
   const note = props.note ?? await props.make!();
   try {
-    await recorder.start({ id: note.id, title: note.name, workspace: workspace.id, address: addressOf(note.id) }, call);
+    await recorder.start({ id: note.id, title: note.name, workspace: workspace.id, within: here() }, call);
   } catch (e) {
     // Why nothing is recorded matters more than a note that is left over, which can be deleted by hand.
     if (!props.note) await deleteNote(note.id).catch(() => {});

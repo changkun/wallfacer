@@ -232,6 +232,18 @@ describe('while it is recorded', () => {
     await vi.waitFor(() => expect(wordsOf(line()!)).toContain('Retro'), { timeout: 5000 });
   });
 
+  it('is not taken for that of a note with the same name in another workspace', async () => {
+    const { router } = await open();
+    await begin();
+    openWorkspace('two');
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/notes')); // The note is not in this one.
+    await router.push(HERE);
+    await settle();
+    await fill(field('Title'), 'Retro');
+    await vi.waitFor(() => expect(says()).toContain('Saved'), { timeout: 5000 });
+    expect(wordsOf(line()!)).toContain('Planning');
+  });
+
   it('asks before the window is closed, and only then', async () => {
     const { browser } = await open();
     const asks = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));

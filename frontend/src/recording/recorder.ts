@@ -2,6 +2,7 @@
 // of its note, so it goes on when the person goes to another page or workspace.
 import { defineStore } from 'pinia';
 import { computed, reactive, ref, shallowRef } from 'vue';
+import { here } from '../stores/openWorkspace';
 import { reason } from '../ui/action';
 import { useToastStore } from '../ui/toast';
 import { RATE } from './resample';
@@ -13,8 +14,8 @@ export interface RecordedNote {
   id: string;
   title: string;
   workspace: string;
-  /** Where its requests go. */
-  address: string;
+  /** The same, for the requests about the note. */
+  within: string;
 }
 
 /** A microphone of a quiet room has more than this, of 32,768. One that is muted has not. */
@@ -37,7 +38,7 @@ export const useRecorder = defineStore('recorder', () => {
   const toasts = useToastStore();
   const note = shallowRef<RecordedNote | null>(null);
   /** The note of the last recording, as it was when that had ended. */
-  const ended = shallowRef<{ address: string; note: Note } | null>(null);
+  const ended = shallowRef<{ within: string; note: Note } | null>(null);
   const state = ref<'idle' | 'starting' | 'recording' | 'ending'>('idle');
   const samples = ref(0);
   const seconds = computed(() => Math.floor(samples.value / RATE));
@@ -64,7 +65,7 @@ export const useRecorder = defineStore('recorder', () => {
     Object.assign(is, { away: false, muted: false, noMicrophone: false, notShared: false, heardMe: 0, heardOthers: 0, call });
     samples.value = 0;
     try {
-      const mine = new Sending(of.address, call, (reached) => { is.away = !reached; });
+      const mine = new Sending({ note: of.id, within: of.within }, call, (reached) => { is.away = !reached; });
       sending = mine;
       listening = await listen(call, { samples: take, ended: lost, muted: (now) => { is.muted = now; } });
       await mine.begin();
@@ -100,11 +101,11 @@ export const useRecorder = defineStore('recorder', () => {
   async function end(why = '') {
     if (state.value !== 'recording') return;
     state.value = 'ending';
-    const { title, address } = note.value!;
+    const { title, within } = note.value!;
     try {
       await listening!.stop();
       const now = await sending!.finish();
-      ended.value = now && { address, note: now };
+      ended.value = now && { within, note: now };
     } catch (e) {
       why ||= whyOf(e);
     }
@@ -112,9 +113,9 @@ export const useRecorder = defineStore('recorder', () => {
     if (why) toasts.push(`The recording of “${title}” has ended. ${why}`, { kind: 'error', timeout: 0 });
   }
 
-  /** Tells what a note is called now. Many get their title while they are recorded. */
-  function renamed(address: string, title: string) {
-    if (note.value?.address === address) note.value = { ...note.value, title };
+  /** Tells what a note of the open workspace is called now. Many get their title while they are recorded. */
+  function renamed(now: Note) {
+    if (note.value?.id === now.id && note.value.within === here()) note.value = { ...note.value, title: now.name };
   }
 
   function over() {

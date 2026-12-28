@@ -2,11 +2,12 @@
 // One note, as the server has it now.
 import { watch } from 'vue';
 import { useRecorder } from '../recording/recorder';
+import { here } from '../stores/openWorkspace';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
 import { useKeptUp } from './keptUp';
 import OpenNote from './OpenNote.vue';
-import { addressOf, readNote, type Note } from './server';
+import { readNote, type Note } from './server';
 
 const props = defineProps<{ id: string }>();
 const note = useResource((signal) => readNote(props.id, signal));
@@ -15,11 +16,11 @@ useKeptUp(note.reload, () => [note.data.value?.write_up, note.data.value?.brief]
 const recorder = useRecorder();
 watch(() => recorder.state, (is) => {
   const { ended } = recorder;
-  if (is === 'idle' && ended?.address === addressOf(props.id)) put(ended.note);
+  if (is === 'idle' && ended?.note.id === props.id && ended.within === here()) put(ended.note);
   else void note.reload();
 });
-watch([() => recorder.note?.address, () => note.data.value?.name], () => {
-  if (note.data.value) recorder.renamed(addressOf(note.data.value.id), note.data.value.name);
+watch([() => recorder.note?.id, () => note.data.value?.name], () => {
+  if (note.data.value) recorder.renamed(note.data.value);
 });
 /** Shows the note as an action left it. What was asked for before that is dropped. */
 function put(now: Note) {
