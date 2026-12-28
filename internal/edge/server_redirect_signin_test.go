@@ -35,10 +35,12 @@ const redirectSignInUnavailable = "redirect_sign_in_unavailable"
 const latereSignIn = "AUTH_URL=https://auth.latere.ai\n"
 
 // occupyPort binds an OS-assigned port for the life of the test and returns
-// it, so a server asked for that port has to fall back to another one.
+// it, so a server asked for that port has to fall back to another one. It is
+// the address that runServerOn asks for: on macOS and Windows one listener can
+// have a port on all addresses and another the same port on one of them.
 func occupyPort(t *testing.T) int {
 	t.Helper()
-	ln, err := net.Listen("tcp", ":0")
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
@@ -78,7 +80,7 @@ func runServerOn(t *testing.T, port int, env string) (*ServerComponents, string)
 // between.
 func runServerOnFreePort(t *testing.T) (sc *ServerComponents, configDir string, port int) {
 	t.Helper()
-	ln, err := net.Listen("tcp", ":0")
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
