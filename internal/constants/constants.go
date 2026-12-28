@@ -79,6 +79,10 @@ const (
 // in bytes from its end.
 const LandingOutputLimit = 8 << 10
 
+// EventTextLimit is how much the history of a task keeps of a message about a problem, in
+// bytes. A hook of a repository can print megabytes.
+const EventTextLimit = 64 << 10
+
 // LineQuestionInterval is the time after which a repository is looked at again in
 // which nothing lands for now.
 const LineQuestionInterval = 30 * time.Second

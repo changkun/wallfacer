@@ -189,6 +189,7 @@ The events of tasks that have ended or are archived are read from disk only when
 
 - **A history that cannot be read is an error, never an empty one.** The task and the workspace open all the same. Until the history can be read, `GetEvents` and `InsertEvent` fail and nothing is packed: a new event would get the number of an old one, and packing would write over the file that has the others. Each question tries again.
 - **An event has at most 32 MiB** (`longestEvent`). `internal/pkg/jsonlines` leaves out a line of `compact.ndjson` that is longer or cannot be read, and goes on with the next one.
+- **What a program printed is kept without its middle.** `InsertEvent` cuts each text of an `error` or `system` event to its first and last 32 KiB, because a hook of a repository can print megabytes. What a person or an agent has said is kept whole.
 
 ## Deleting and Restoring
 

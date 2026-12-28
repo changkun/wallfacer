@@ -113,3 +113,43 @@ func TestHistory_ThatCannotBeRead(t *testing.T) {
 		t.Errorf("the history has %v, want its 2 events", got)
 	}
 }
+
+// A program can print megabytes before it fails. The history has how that began and how it
+// ended, and nothing less of what was said to an agent.
+func TestHistory_ShortensWhatAProgramPrints(t *testing.T) {
+	s := storeIn(t, t.TempDir())
+	task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p"})
+	must(t, err)
+	printed := "git commit: failed\n" + strings.Repeat("é", 2<<20) + "\nmain.go:7: unused"
+	for _, e := range []struct {
+		kind  store.EventType
+		field string
+		text  string
+		kept  bool
+	}{
+		{store.EventTypeError, "error", printed, false},
+		{store.EventTypeSystem, "result", printed, false},
+		{store.EventTypeError, "error", strings.Repeat("x", 60<<10), true},
+		{store.EventTypeMessage, "text", printed, true},
+		{store.EventTypeOutput, "result", printed, true},
+	} {
+		must(t, s.InsertEvent(t.Context(), task.ID, e.kind, map[string]any{e.field: e.text, "turn": 7}))
+		events, err := s.GetEvents(t.Context(), task.ID)
+		must(t, err)
+		var data map[string]any
+		must(t, json.Unmarshal(events[len(events)-1].Data, &data, jsonopt.Read))
+		got, _ := data[e.field].(string)
+		if data["turn"] != 7. {
+			t.Errorf("%s: the turn is %v", e.kind, data["turn"])
+		}
+		if e.kept {
+			if got != e.text {
+				t.Errorf("%s: %d of %d bytes are kept", e.kind, len(got), len(e.text))
+			}
+			continue
+		}
+		if len(got) > 65<<10 || !strings.HasPrefix(got, "git commit: failed\n") || !strings.HasSuffix(got, "\nmain.go:7: unused") || !strings.Contains(got, "4033 KB are left out") {
+			t.Errorf("%s: %d bytes are kept, which begin with %.40q", e.kind, len(got), got)
+		}
+	}
+}
