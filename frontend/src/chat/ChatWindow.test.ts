@@ -87,6 +87,20 @@ describe('the chat window', () => {
     expect(server.posted()).toMatchObject([{ thread: 'made1', focused_spec: 'specs/x.md' }]);
   });
 
+  it('begins a new message for the person, after what they have not sent yet', async () => {
+    const server = serveChats([aChat('a', 'Rail')]);
+    await show(ChatWindow, { pinia });
+    useChatWindowStore().begin({ text: '/create ' });
+    await settle();
+    expect(useChatStore().open).toBe('new');
+    expect(textIn(box())).toBe('/create ');
+    await fill(box(), 'Two people edit one entry.');
+    useChatWindowStore().begin({ text: 'Look at this.' });
+    await settle();
+    expect(textIn(box())).toBe('Two people edit one entry.\n\nLook at this.');
+    expect(server.calls.filter((c) => c.call.startsWith('POST'))).toEqual([]);
+  });
+
   it('says that a message was refused', async () => {
     serveChats([aChat('a')], { 'POST /agent/messages': new Refusal(409, 'The spec has no title.', 'chat_spec_without_title') });
     await show(ChatWindow, { pinia });

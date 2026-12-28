@@ -13,6 +13,7 @@ import ChatTitle from './ChatTitle.vue';
 import { useChatWindowStore } from './chatWindow';
 import ConversationView from './ConversationView.vue';
 import { useChatPrefs } from './prefs';
+import { NEW } from './talks';
 import { useWindowFrame, type Edges } from './windowFrame';
 
 const HANDLES: Exclude<Edges, ''>[] = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
@@ -57,6 +58,17 @@ watch([() => chatWindow.outbox.length, () => !!chats.list.data.value || !!chats.
     }
   }
 }, { immediate: true });
+
+// Another screen has begun a message. What the person has not sent yet stands before it.
+watch(() => chatWindow.begun, async (begun) => {
+  if (!begun) return;
+  chatWindow.begun = null;
+  choose(NEW);
+  const { text, files } = chats.kept(NEW);
+  chats.keep(NEW, { text: text.trim() ? `${text.trimEnd()}\n\n${begun.text}` : begun.text, files: [...files, ...begun.files ?? []] });
+  await nextTick();
+  talk.value?.focus();
+}, { immediate: true, flush: 'post' });
 </script>
 
 <template>

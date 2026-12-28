@@ -2,14 +2,19 @@
 // it something to say; ChatWindow.vue is the window itself.
 import { defineStore } from 'pinia';
 import { onScopeDispose, ref, watchEffect } from 'vue';
+import type { AttachedFile } from '../api/types';
 import { getStored, setStored } from '../lib/storage';
 
 const KEY = 'wallfacer-chat-window-open';
+
+/** The beginning of a message that the person goes on with. */
+export interface Begun { text: string; files?: AttachedFile[] }
 
 export const useChatWindowStore = defineStore('chatWindow', () => {
   const open = ref(getStored(KEY) === 'true');
   // Messages other screens want sent; the window takes them.
   const outbox = ref<string[]>([]);
+  const begun = ref<Begun | null>(null);
   // The page on screen has a chat of its own, and a second one beside it would
   // write into the same session.
   const pageHasChat = ref(false);
@@ -23,8 +28,13 @@ export const useChatWindowStore = defineStore('chatWindow', () => {
     outbox.value.push(text);
     show();
   }
+  /** Opens a new chat with this in its field. Nothing is sent before the person does. */
+  function begin(message: Begun) {
+    begun.value = message;
+    show();
+  }
 
-  return { open, outbox, pageHasChat, show, toggle, say };
+  return { open, outbox, begun, pageHasChat, show, toggle, say, begin };
 });
 
 /** Tells the console that the page on screen shows the chat itself while has() is true. */
