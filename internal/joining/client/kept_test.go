@@ -4,6 +4,7 @@
 package client
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -227,6 +228,30 @@ func TestKept_FinishesWhatAPersonHasConfirmed(t *testing.T) {
 	}
 	if left.Load() != 1 {
 		t.Errorf("the server is told %d times that the computer has left", left.Load())
+	}
+}
+
+// The answer of the server can come while the person gives up. Which of the two the program
+// sees first is chance, so this is tried often.
+func TestKept_JoinsNothingThatAPersonHasGivenUp(t *testing.T) {
+	kept := In(filepath.Join(t.TempDir(), ".env"))
+	for range 200 {
+		ctx, giveUp := context.WithCancel(t.Context())
+		server := answering(t, func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodDelete {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+			giveUp()
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"token":"t-1","id":"e-1","organization":"Acme","organization_id":"o-1"}`)
+		})
+		if _, err := kept.Finish(ctx, server, joining.Offer{Secret: "s", Seconds: 60}); !errors.Is(err, context.Canceled) {
+			t.Errorf("after giving up: %v", err)
+		}
+		if has(t, "after giving up", kept); t.Failed() {
+			return
+		}
 	}
 }
 

@@ -115,6 +115,9 @@ func (k Kept) Finish(ctx context.Context, server Server, offer joining.Offer) (M
 	if err != nil {
 		return Membership{}, err
 	}
+	if err := ctx.Err(); err != nil { // the person gave up while the answer was on its way
+		return Membership{}, errors.Join(err, leave(context.WithoutCancel(ctx), server, grant.Token))
+	}
 	m, err := k.Save(ctx, Membership{Server: server, Account: grant.Account}, grant.Token)
 	if m.Secret == "" {
 		return Membership{}, errors.Join(err, leave(ctx, server, grant.Token)) // nobody could use the token any more
