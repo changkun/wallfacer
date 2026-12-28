@@ -2,7 +2,7 @@
 // light/dark: prefs.palette persists at wallfacer-palette and applies as
 // <html data-palette>, with the default palette (graphite) carrying no attribute
 // so the page matches the default first paint.
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 
 // The environment's localStorage is not fully implemented; back it with a
@@ -70,5 +70,50 @@ describe('prefs palette axis', () => {
     const { resolve } = await import('node:path');
     const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
     for (const p of PALETTES.slice(1)) expect(html).toContain(`p === '${p.name}'`);
+  });
+});
+
+describe('what another tab does', () => {
+  /** Another tab stores a value, and the browser tells this one. */
+  const elsewhere = async (key: string, value: string) => {
+    window.localStorage.setItem(key, value);
+    window.dispatchEvent(new StorageEvent('storage', { key, newValue: value }));
+    await Promise.resolve();
+  };
+
+  it('holds here at once, for the theme and for the colors', async () => {
+    const { store } = await freshStore();
+    await elsewhere('wallfacer-theme', 'dark');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    await elsewhere('wallfacer-theme', 'light');
+    expect(document.documentElement.dataset.theme).toBe('light');
+    await elsewhere('wallfacer-theme', 'auto');
+    expect(store.theme).toBe('auto');
+    await elsewhere('wallfacer-palette', 'paper');
+    expect(document.documentElement.dataset.palette).toBe('paper');
+  });
+});
+
+describe('the theme of the system', () => {
+  it('holds from the start and when it changes, unless one was chosen', async () => {
+    let dark = true;
+    const told: (() => void)[] = [];
+    vi.stubGlobal('matchMedia', () => ({ get matches() { return dark; }, addEventListener: (_: string, f: () => void) => told.push(f) }));
+    vi.resetModules();
+    backing.delete('wallfacer-theme');
+    const { store } = await freshStore();
+    const turn = (to: boolean) => { dark = to; for (const tell of told) tell(); };
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    turn(false);
+    expect(document.documentElement.dataset.theme).toBe('light');
+    store.setTheme('dark');
+    await Promise.resolve();
+    turn(true);
+    turn(false);
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    store.setTheme('auto');
+    await Promise.resolve();
+    expect(document.documentElement.dataset.theme).toBe('light');
+    vi.unstubAllGlobals();
   });
 });

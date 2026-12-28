@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref, watch } from 'vue';
+import { getStored, onStoredElsewhere, setStored } from '../lib/storage';
 
 export type Theme = 'light' | 'dark' | 'auto';
 
@@ -36,21 +37,14 @@ export const PALETTES: PaletteInfo[] = [
 const THEME_KEY = 'wallfacer-theme';
 const PALETTE_KEY = 'wallfacer-palette';
 
-function hasStorage(): boolean {
-  try { return typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function'; }
-  catch { return false; }
-}
-
 function readTheme(): Theme {
-  if (!hasStorage()) return 'auto';
-  const v = localStorage.getItem(THEME_KEY);
-  return v === 'light' || v === 'dark' || v === 'auto' ? v : 'auto';
+  const v = getStored(THEME_KEY);
+  return THEMES.find((t) => t.value === v)?.value ?? 'auto';
 }
 
 function readPalette(): PaletteName {
-  if (!hasStorage()) return 'graphite';
-  const v = localStorage.getItem(PALETTE_KEY);
-  return PALETTES.some((p) => p.name === v) ? (v as PaletteName) : 'graphite';
+  const v = getStored(PALETTE_KEY);
+  return PALETTES.find((p) => p.name === v)?.name ?? 'graphite';
 }
 
 function resolveTheme(t: Theme): 'light' | 'dark' {
@@ -78,12 +72,18 @@ export const usePrefsStore = defineStore('prefs', () => {
   applyPalette(palette.value);
 
   watch(theme, (t) => {
-    if (hasStorage()) localStorage.setItem(THEME_KEY, t);
+    setStored(THEME_KEY, t);
     applyTheme(t);
   });
   watch(palette, (p) => {
-    if (hasStorage()) localStorage.setItem(PALETTE_KEY, p);
+    setStored(PALETTE_KEY, p);
     applyPalette(p);
+  });
+
+  // What is chosen holds for this browser, so also for the tabs that are open already.
+  onStoredElsewhere((key) => {
+    if (key === THEME_KEY) theme.value = readTheme();
+    if (key === PALETTE_KEY) palette.value = readPalette();
   });
 
   if (mediaQuery) {

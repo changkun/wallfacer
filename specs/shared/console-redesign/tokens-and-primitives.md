@@ -213,7 +213,7 @@ palette, those on a frosted bar included, and refuses a color, a weight, a radiu
 written in a component and has a token, a state that changes the weight, a blur
 outside `.frost`, a movement or a time for one outside `motion.css` and the tokens, a small button with a frame,
 a palette that sets a derived value, and the monospace font, the strong weight or
-a round shape where this page does not name it. `stores/prefs.palette.test.ts` holds the list
+a round shape where this page does not name it. `stores/prefs.test.ts` holds the list
 of palettes in step with the script in `index.html` that sets the palette before
 the first paint.
 
