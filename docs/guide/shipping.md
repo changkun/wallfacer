@@ -4,7 +4,7 @@ This page explains how work gets from a task you accepted to the people who use 
 
 ## Two choices
 
-**Shipping**, in the settings of a [workspace](workspaces.md#changing-one), says how its work ships. It is two sentences that you change by pressing their words.
+**How it ships**, at the end of the [Shipping page](#the-shipping-page), says how the work of a workspace ships. The settings of the [workspace](workspaces.md#changing-one) have the same under **Shipping**. It is two sentences that you change by pressing their words.
 
 **Work lands …**
 
@@ -39,20 +39,34 @@ A member is offered it in the settings and on the Shipping page of each workspac
 
 ## The Shipping page
 
-**Shipping** in the navigation shows what is on its way. A dot beside it says that a branch fails, or that an [error in production](#in-production) waits for you.
+**Shipping** in the navigation answers one question: what do the people who use your project not have yet? The heading says it, for example "3 tasks are not released", with the release since which they wait and whether the checks passed. If your project makes no releases, the heading says how much came onto the branch in the last seven days.
 
-![The Shipping page with work on its way to main, what is not released yet and the last releases](images/shipping.png)
+![The Shipping page with what is not released, what needs you and what the next release has](images/shipping.png)
+
+The first time, the page asks how your work reaches the people who use it, with the sentences from above as they fit your repository. Change them if you like and press **Ship like this**. **Not now** puts the question aside.
+
+Below the heading:
 
 | Part | What it shows |
 |---|---|
-| **In production** | What is wrong with the released app, if you [connected a source](#in-production). |
-| **On the way to main** | Tasks whose work is accepted or in a pull request, with the one thing that holds each of them up. |
-| **By others** | Open pull requests that belong to no task. A press on one opens it for [your review](#reviewing-a-pull-request). |
-| **Not released yet** | What came onto the branch after the last release. A press on a commit opens what it changes. |
-| **Deployed** | The last deployment to each environment, if your project reports them to GitHub. |
-| **Released** | The last versions, and how far the workflows are that they started. |
+| **Needs you** | What goes on only after you press something: a pull request to merge, checks that failed, a review, a deployment to approve, an [error in production](#in-production). |
+| **In the next release** | What came onto the branch after the last release. A press on a commit opens what it changes. |
 
-A row that is on its way opens to its checks, with the end of the log of each that failed, and to its reviews. The page of a commit shows its changes, its task, who accepted it and its checks. Checks, reviews, pull requests and deployments need a [connection to GitHub](configuration.md#github); commits, tags and releases do not.
+What needs nobody is in one line each, and opens on a press:
+
+| Line | What it shows |
+|---|---|
+| **On the way** | Accepted work and pull requests that go on by themselves or wait for somebody else. A press on a pull request that belongs to no task opens it for [your review](#reviewing-a-pull-request). |
+| **Released** | The last versions, how far the workflows are that they started, and the last deployment to each environment, if your project reports them to GitHub. |
+| **In production** | How the released app does, if you [connected a source](#in-production). |
+| **Record** | Who accepted [each change](#the-record). |
+| **How it ships** | The two sentences from above, to change them here. |
+
+With several repositories, the heading counts all of them, and each has its own part with its own **Release**.
+
+A dot beside **Shipping** in the navigation says that a branch fails, or that an error in production waits for you.
+
+A row with a small arrow opens to its checks, with the end of the log of each that failed, and to its reviews. The page of a commit shows its changes, its task, who accepted it and its checks. Checks, reviews, pull requests and deployments need a [connection to GitHub](configuration.md#github); commits, tags and releases do not.
 
 The open task shows the same for its own work under **Shipping**, from its pull request to its release.
 
@@ -136,13 +150,13 @@ The name is the one that git has for you. **Accepted-by: automation** means that
 
 It is off at first, because the lines carry the title of the task, and everybody who can read the repository sees them.
 
-**Record**, at the top of the Shipping page, lists what is on the branch: each change with who accepted it, what had checked it, and the first release that has it. A press on one opens its changes. You can narrow it to what was accepted without a person, not tested, landed with an [exception](rules.md#doing-it-anyway), or has no record. The last are commits from before, those that somebody made by hand, and those that Wallfacer makes when a spec is complete.
+**Record**, a line at the end of the Shipping page, lists what is on the branch: each change with who accepted it, what had checked it, and the first release that has it. A press on one opens its changes. You can narrow it to what was accepted without a person, not tested, landed with an [exception](rules.md#doing-it-anyway), or has no record. The last are commits from before, those that somebody made by hand, and those that Wallfacer makes when a spec is complete.
 
 The record is in git and nowhere else, so whoever can read the repository can read it, and nobody else. If GitHub squashes a pull request, it writes its own commit message and the lines may be missing there. The text of the pull request has them.
 
 ## In production
 
-After a release, the Shipping page can also show how your app does for the people who use it. Press **Show errors of the released app…** at the bottom of the page and choose who says what is wrong:
+After a release, the Shipping page can also show how your app does for the people who use it. Press **Show errors of the released app…** at the end of the page and choose who says what is wrong:
 
 | Source | What you enter | What counts as an error |
 |---|---|---|
@@ -152,7 +166,9 @@ After a release, the Shipping page can also show how your app does for the peopl
 
 Wallfacer asks each source once before it keeps it. The key stays on your computer, and no agent gets it. For a Sentry of your own, enter the address of your organization's page in place of its name.
 
-![In production on the Shipping page: an error with the release and the task that it came with, and one that is repaired](images/production.png)
+![An error on the Shipping page, with the release and the task that it came with](images/production.png)
+
+A new error stands under **Needs you**. One that somebody repairs is behind the line **In production**, where **Sources…** also changes who is asked.
 
 Each error names the release that it came with. If Wallfacer finds the line of code in your repository, it names the task that wrote this line as well: "Since v0.8.0, probably from …". Otherwise the opened row lists the tasks of that release.
 

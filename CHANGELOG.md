@@ -53,6 +53,14 @@ committed: the commit log already holds that.
 - **Every note has a name.** Without a title, it is its first sentence, and a recording is
   called by its day and time. A note that is still empty when you leave it is deleted.
 
+- **Shipping says what is not released**, in its heading, with **Release** beside it. Below is
+  what needs you, then what the next release has. What needs nobody is in one line each: work
+  on its way, the last releases and deployments, the app in production, the record, and how
+  the work ships, which you can now change there.
+
+- **Shipping asks once how your work reaches the people who use it**, with an answer that fits
+  your repository and that you can change before you take it.
+
 ### Easier to see and to press
 
 - **A commit opens on one press**, on the Shipping page and in its record: what it does to the

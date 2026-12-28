@@ -106,8 +106,8 @@ question, since nothing is lost.
 
 The heading is the answer: how many tasks and commits are not released, since
 when, and whether the checks pass. The button beside it releases, or says why it
-cannot. Where nothing is released, it says how much came onto the branch this
-week, without a button.
+cannot. Where nothing is released, it says how much came onto the branch in the
+last seven days, without a button.
 
 Below it are, in this order and only if there is something:
 
@@ -115,9 +115,11 @@ Below it are, in this order and only if there is something:
    review that somebody waits for, an error in production.
 2. What will be in the release: five rows, and the rest behind one press.
 3. One line each, folded: what is on its way and needs nobody, what is released
-   and where it runs, and the record of who accepted what.
+   and where it runs, how the released app does, the record of who accepted what,
+   and how the work ships.
 
-With several repositories, the second part has one group for each.
+With several repositories, the heading has their sum, and the second part has one
+group for each with its own button.
 
 Before anybody has said how the work ships, one card asks for it, with what
 Wallfacer read from the repository as the proposed answer.
