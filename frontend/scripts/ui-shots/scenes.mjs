@@ -277,10 +277,11 @@ const talking = changed({
 });
 const letters = async (page) => {
   await talking(page);
-  await page.route(`**/tasks/${TASK.csv}/events`, async (route) => {
+  await page.route(`**/tasks/${TASK.csv}/events?after=0&*`, async (route) => {
     const answer = await route.fetch();
+    const page = await answer.json();
     const said = [['letter', { ...asks, to: runs }], ['message', { ...asks, id: 'm3', from: runs, asks: false, answers: 'm1', text: 'Yes, it is `store.Entries` now.' }]];
-    await route.fulfill({ response: answer, json: [...await answer.json(), ...said.map(([event_type, data], i) => ({ id: 9000 + i, task_id: TASK.csv, event_type, data, created_at: now() }))] });
+    await route.fulfill({ response: answer, json: { ...page, events: [...page.events, ...said.map(([event_type, data], i) => ({ id: 9000 + i, task_id: TASK.csv, event_type, data, created_at: now() }))] } });
   });
 };
 const hasAsked = (page) => page.getByText('Waits for an answer from').first().waitFor({ state: 'attached' });

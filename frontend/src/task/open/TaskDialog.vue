@@ -3,7 +3,7 @@
 // about it, in tabs. Mounted for one task at a time.
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { api } from '../../api/client';
-import type { SpanResult, TaskEvent, TaskRecord, TurnUsageRecord } from '../../api/types';
+import type { SpanResult, TaskRecord, TurnUsageRecord } from '../../api/types';
 import { useThreadStore } from '../../comments/threads';
 import { waitsForHost } from '../../landing/line';
 import { ago, dateTime, duration } from '../../lib/format';
@@ -29,6 +29,7 @@ import TaskNotes from '../TaskNotes.vue';
 import ActivityTab from './ActivityTab.vue';
 import ChangesTab from './ChangesTab.vue';
 import { attemptStart, presentOf, runStart } from './events';
+import { useHistory } from './history';
 import HistoryTab from './HistoryTab.vue';
 import { isWorking } from './live';
 import OverviewTab from './OverviewTab.vue';
@@ -98,8 +99,9 @@ function goto(comment: string) {
 const working = () => isWorking(props.task);
 const at = inWorkspace(`/tasks/${props.task.id}`);
 const changed = [() => props.task.updated_at];
-const events = keepFresh(useResource(async (signal) => (await api<TaskEvent[] | null>('GET', `${at}/events`, undefined, signal)) ?? [], { reloadOn: changed }), working);
-const spans = keepFresh(useResource(async (signal) => (await api<{ spans: SpanResult[] | null }>('GET', `${at}/spans`, undefined, signal)).spans ?? [], { reloadOn: changed }), working);
+const events = keepFresh(useHistory(at, changed), working);
+// The times are those of entries in the history.
+const spans = useResource(async (signal) => (await api<{ spans: SpanResult[] | null }>('GET', `${at}/spans`, undefined, signal)).spans ?? [], { reloadOn: [() => events.data.value?.length] });
 const usage = useResource(async (signal) => (await api<TurnUsageRecord[] | null>('GET', `${at}/turn-usage`, undefined, signal)) ?? [], { reloadOn: changed });
 
 // The comments that go with the next message are said beside its field, on several tabs.

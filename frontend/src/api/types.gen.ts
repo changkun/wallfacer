@@ -4045,6 +4045,14 @@ export interface TaskEvent {
   actor_type?: string;
 }
 
+/** eventsPageResponse is the JSON envelope returned when pagination params are present. */
+export interface TaskEventsPage {
+  events: TaskEvent[] | null;
+  next_after: number;
+  has_more: boolean;
+  total_filtered: number;
+}
+
 /**
  * TaskKind identifies the execution mode for a task.
  * The zero value means a standard implementation task.

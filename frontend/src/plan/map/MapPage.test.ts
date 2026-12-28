@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from 'vitest';
 import { alerts, control, FakeStream, fill, key, press, Refusal, serve, settle, show, stores } from '../../../tests/page';
-import { aTask } from '../../../tests/task';
+import { aTask, historyOf } from '../../../tests/task';
 import type { Graph, GraphNode, Task } from '../../api/types';
 import { useChatWindowStore } from '../../chat/chatWindow';
 import { useSpecStore } from '../../stores/specs';
@@ -211,7 +211,7 @@ test('a spec is discussed in the chat, which then talks about it', async () => {
 
 test('a double click opens a task, also one that is not on the board', async () => {
   const old = aTask({ id: 't8', title: 'Put away', status: 'failed', archived: true });
-  await open({ 'GET /graph': { ...GRAPH, nodes: [node(old)] }, 'GET /tasks/t8': old, 'GET /tasks/t8/events': [], 'GET /tasks/t8/spans': { spans: [] }, 'GET /tasks/t8/turn-usage': [] });
+  await open({ 'GET /graph': { ...GRAPH, nodes: [node(old)] }, 'GET /tasks/t8': old, 'GET /tasks/t8/events': historyOf([]), 'GET /tasks/t8/spans': { spans: [] }, 'GET /tasks/t8/turn-usage': [] });
   mark('Put away').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
   await settle();
   expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Put away');

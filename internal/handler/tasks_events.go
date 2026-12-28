@@ -40,6 +40,8 @@ func (b *Board) GetTurnUsage(w http.ResponseWriter, r *http.Request, id uuid.UUI
 }
 
 // eventsPageResponse is the JSON envelope returned when pagination params are present.
+//
+//ts:export TaskEventsPage
 type eventsPageResponse struct {
 	Events        []store.TaskEvent `json:"events"`
 	NextAfter     int64             `json:"next_after"`

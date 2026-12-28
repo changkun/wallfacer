@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { alerts, control, field, fill, FakeStream, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../tests/page';
 import { aPerson, aView } from '../../tests/board';
 import { choose, GENERAL, REPORTS, SEARCH, withProjects } from '../../tests/projects';
-import { aTask } from '../../tests/task';
+import { aTask, historyOf } from '../../tests/task';
 import type { Project, SharedBoardView } from '../api/types';
 import BoardPage from '../board/BoardPage.vue';
 import Topbar from '../shell/Topbar.vue';
@@ -174,7 +174,7 @@ describe('an open task', () => {
   const side = () => document.querySelector<HTMLElement>('aside.side')!;
   it('goes to another project, and stays when the server refuses', async () => {
     const refused = new Refusal(409, 'This project is closed. Open it again first.');
-    const answers = { 'POST /projects/p1/work': refused as unknown, 'GET /tasks/a': TASKS[0], 'GET /tasks/a/events': [] };
+    const answers = { 'POST /projects/p1/work': refused as unknown, 'GET /tasks/a': TASKS[0], 'GET /tasks/a/events': historyOf([]) };
     const server = serve({ 'GET /tasks/behind': { behind: {} }, ...answers });
     useTaskStore().replace(TASKS);
     await withProjects();

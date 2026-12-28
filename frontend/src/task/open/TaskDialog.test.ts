@@ -1,11 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
 import { alerts, control, FakeStream, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, textsIn, wordsOf } from '../../../tests/page';
 import { aChat } from '../../../tests/chat';
 import { aThread, keepingComments, said } from '../../../tests/comments';
 import { aFile, aKept, drop, keeping, listed } from '../../../tests/files';
 import { settingsWith } from '../../../tests/models';
-import { aTask, toTask } from '../../../tests/task';
+import { aTask, historyOf, toTask } from '../../../tests/task';
 import type { TaskEvent, TaskRecord } from '../../api/types';
 import { useChatStore } from '../../chat/chats';
 import { useConfigStore } from '../../stores/config';
@@ -36,10 +36,11 @@ async function open(over: Partial<TaskRecord> = {}, answers: Record<string, unkn
   const store = useTaskStore();
   store.put(task);
   const at = `/tasks/${task.id}`;
+  const events = answers[`GET ${at}/events`] ?? [];
   const server = serve({
-    [`GET ${at}/events`]: [], [`GET ${at}/spans`]: { spans: [] }, [`GET ${at}/turn-usage`]: [], [`GET ${at}/commits`]: [], [`GET ${at}/comments`]: { threads: [] },
+    [`GET ${at}/spans`]: { spans: [] }, [`GET ${at}/turn-usage`]: [], [`GET ${at}/commits`]: [], [`GET ${at}/comments`]: { threads: [] },
     [`GET ${at}/diff`]: { diff: '', behind_counts: {} }, [`GET ${at}/oversight`]: { status: 'pending' }, [`GET ${at}/pr`]: { repository: '', branch: '', branch_on_github: false, pull_request: null }, [`GET ${at}/shipping`]: { ways: [] }, [`GET ${at}/review/transcript`]: { session_id: '', running: false, forks: [] },
-    ...answers,
+    ...answers, [`GET ${at}/events`]: Array.isArray(events) ? historyOf(events as TaskEvent[]) : events,
   });
   const close = vi.fn();
   const { router } = await show(defineComponent(() => {
@@ -276,6 +277,33 @@ describe('the open task', () => {
     expect(actions()).toEqual(['Restore']);
     await press('Restore');
     expect(server.sent('PATCH /tasks/t1')).toEqual([{ deleted: false }]);
+  });
+});
+
+describe('the history', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('is asked for from its last entry on while the agent works', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const happened = [event('state_change', { from: 'backlog', to: 'in_progress', trigger: 'user' }), event('system', { result: 'Set up.' })];
+    const { server } = await open({ status: 'in_progress' }, { 'GET /tasks/t1/events': historyOf(happened, 1) }, 'events');
+    const asked = () => server.calls.filter((c) => c.call === 'GET /tasks/t1/events').map((c) => c.query.after);
+    const [first, second] = happened.map((e) => String(e.id));
+    expect(asked()).toEqual(['0', first]);
+    expect(says()).toContain('Set up.');
+    const times = () => server.calls.filter((c) => c.call === 'GET /tasks/t1/spans').length;
+    const before = times();
+    await vi.advanceTimersByTimeAsync(4000);
+    await settle();
+    expect(asked()).toEqual(['0', first, second]);
+    expect(times()).toBe(before); // nothing has happened
+    happened.push(event('system', { result: 'It looks around.' }));
+    await vi.advanceTimersByTimeAsync(4000);
+    await settle();
+    expect(asked().at(-1)).toBe(second);
+    expect(says()).toContain('Set up.');
+    expect(says()).toContain('It looks around.');
+    expect(times()).toBe(before + 1);
   });
 });
 

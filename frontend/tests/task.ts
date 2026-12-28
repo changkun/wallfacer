@@ -1,4 +1,4 @@
-import type { Message, Task } from '../src/api/types';
+import type { Message, Task, TaskEvent, TaskEventsPage } from '../src/api/types';
 
 /** A task as the server sends it: what is empty is left out. */
 export function aTask(over: Partial<Task> = {}): Task {
@@ -20,3 +20,10 @@ export const onGitHub = (...numbers: number[]): Partial<Task> => ({
 /** A message that the agent has not read; one with a turn was given to it. */
 export const toTask = (id: string, text: string, over: Partial<Message> = {}): Message => (
   { id, text, from: { kind: 'person' }, sent: new Date().toISOString(), ...over });
+
+/** Answers a request for the history of a task: the entries after the one that it names. */
+export const historyOf = (events: TaskEvent[], page = 1000) => (_: unknown, url: URL): TaskEventsPage => {
+  const left = events.filter((e) => e.id > Number(url.searchParams.get('after')));
+  const some = left.slice(0, page);
+  return { events: some, next_after: some.at(-1)?.id ?? 0, has_more: left.length > page, total_filtered: events.length };
+};

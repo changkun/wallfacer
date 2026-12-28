@@ -7,7 +7,7 @@ import { anOrganization, chess, joined } from '../../tests/organizations';
 import { aFile, aKept, drop as dropFiles, keeping, listed } from '../../tests/files';
 import { alerts, aWorkspace, control, FakeStream, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../tests/page';
 import { SEARCH, withProjects } from '../../tests/projects';
-import { aTask } from '../../tests/task';
+import { aTask, historyOf } from '../../tests/task';
 import BoardPage from '../board/BoardPage.vue';
 import { useBoardStore } from '../board/board';
 import WorkspaceDialog from '../shell/WorkspaceDialog.vue';
@@ -50,7 +50,7 @@ async function says(view: SharedBoardView | null, state: TeamBoardState = 'here'
 const about = (id: string) => {
   const at = `/tasks/${id}`;
   return {
-    [`GET ${at}/events`]: [], [`GET ${at}/spans`]: { spans: [] }, [`GET ${at}/turn-usage`]: [], [`GET ${at}/commits`]: [], [`GET ${at}/diff`]: { diff: '', behind_counts: {} },
+    [`GET ${at}/events`]: historyOf([]), [`GET ${at}/spans`]: { spans: [] }, [`GET ${at}/turn-usage`]: [], [`GET ${at}/commits`]: [], [`GET ${at}/diff`]: { diff: '', behind_counts: {} },
     [`GET ${at}/oversight`]: { status: 'pending' }, [`GET ${at}/pr`]: { repository: '', branch: '', branch_on_github: false, pull_request: null },
     [`GET ${at}/shipping`]: { ways: [] }, [`GET ${at}/review/transcript`]: { session_id: '', running: false, forks: [] },
   };
