@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The note was changed by somebody else while this person wrote in it. Both texts are
-// there until one of them is chosen.
+// The note was changed by somebody else while this person wrote in it.
+import ChangedElsewhere from '../ui/ChangedElsewhere.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
 import type { Note } from './server';
 
@@ -9,47 +9,18 @@ defineEmits<{ mine: []; other: [] }>();
 </script>
 
 <template>
-  <section class="conflict" role="alert" aria-label="The note was changed elsewhere">
-    <p>This note was changed elsewhere while you wrote. What you typed is below and is not saved yet. The other text is:</p>
-    <div class="conflict__text" tabindex="0">
-      <h2 v-if="other.title !== mine.title">{{ other.name }}</h2>
-      <MarkdownText :text="other.text" />
-    </div>
-    <div class="conflict__choice">
-      <button type="button" class="btn ghost" @click="$emit('mine')">Keep what I typed</button>
-      <button type="button" class="btn ghost" @click="$emit('other')">Take the other text</button>
-    </div>
-  </section>
+  <ChangedElsewhere of="note" class="conflict" @mine="$emit('mine')" @other="$emit('other')">
+    <h2 v-if="other.title !== mine.title">{{ other.name }}</h2>
+    <MarkdownText :text="other.text" />
+  </ChangedElsewhere>
 </template>
 
 <style scoped>
 .conflict {
   margin-top: 12px;
-  padding: 12px 14px;
-  border-radius: var(--r-lg);
-  background: var(--bg-sunk);
-  font-size: var(--fs-base);
-}
-p {
-  margin: 0;
-  line-height: 1.5;
-}
-.conflict__text {
-  max-height: 240px;
-  margin: 10px 0;
-  padding: 10px 12px;
-  overflow: auto;
-  border: 1px solid var(--rule);
-  border-radius: var(--r-sm);
-  background: var(--bg-card);
 }
 h2 {
   margin: 0 0 6px;
   font-size: var(--fs-lg);
-}
-.conflict__choice {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 </style>
