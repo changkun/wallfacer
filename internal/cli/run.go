@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/migrate"
 	"latere.ai/x/wallfacer/internal/newer"
+	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 )
 
 // warnWithoutAccount warns when no agent can work yet. The console says how to change that.
@@ -49,6 +50,11 @@ func RunServer(configDir string, args []string, vueDist, docsFS fs.FS) {
 
 	at := place()
 	warnWithoutAccount(at.EnvFile)
+	// Started from a hook or an alias of git, every git and every agent would work in the
+	// repository of that one.
+	if err := gitrun.LeaveOuter(); err != nil {
+		logger.Fatal("forget the repository of the git that started this", "error", err)
+	}
 
 	startedIn, _ := os.Getwd()    // without it no folder is proposed on the first page
 	program, _ := os.Executable() // without it the console names no command that updates it

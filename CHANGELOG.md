@@ -785,6 +785,9 @@ Before you update:
 
 - With a `textconv` filter in your git settings, comments were on the wrong lines of a file.
 
+- Started from an alias or a hook of git, Wallfacer and its agents worked in the repository of
+  that command, and not in the folders of the workspace.
+
 - A message to an agent that you had not sent yet was lost when you wrote one in another tab
   of the browser.
 

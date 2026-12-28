@@ -27,6 +27,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"latere.ai/x/pkg/cmdexec"
 	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/edge/edgetest"
@@ -36,6 +37,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/workspace"
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
@@ -588,6 +590,21 @@ func TestCommand_RunGitHubConnection(t *testing.T) {
 			t.Errorf("status = %+v, want the account and the app from before", status)
 		}
 	})
+}
+
+// A hook or an alias of git that starts the server names its own repository to all that runs in
+// it.
+func TestCommand_RunFromAHookOfGit(t *testing.T) {
+	hook, folder := testrepo.New(t, "a.txt", "a"), testrepo.New(t, "a.txt", "a")
+	if err := cmdexec.Git(folder, "switch", "-q", "-c", "theirs").Run(); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_DIR", filepath.Join(hook, ".git"))
+	s := startRun(t, t.TempDir(), nil)
+	at := s.createWorkspace(t, folder)
+	if _, status := s.do(t, http.MethodGet, at+"/git/status", ""); !strings.Contains(status, `"theirs"`) {
+		t.Errorf("the state of the folder is %s", status)
+	}
 }
 
 // createWorkspace creates a workspace of one folder and returns its address.

@@ -28,7 +28,6 @@ package testenv
 
 import (
 	"context"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -44,6 +43,7 @@ import (
 	"github.com/zalando/go-keyring"
 
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 )
 
 // AgentCLIs maps every harness that runs as a subprocess to the executable
@@ -80,17 +80,6 @@ func AgentCLIsOnPath() []string {
 // `go list` keep the developer's build cache, module cache and go env file
 // instead of starting from empty ones under the isolated home.
 var goEnvVars = []string{"GOCACHE", "GOMODCACHE", "GOPATH", "GOENV"}
-
-// repositoryVars tell git which repository to work on, whatever folder it is
-// started in. Git sets them for its hooks and for the commands of a rebase, so
-// tests started from one would commit into the developer's own repository. The
-// names are those of `git rev-parse --local-env-vars`; the count of the
-// settings is among them and is set by isolate.
-var repositoryVars = []string{
-	"GIT_DIR", "GIT_WORK_TREE", "GIT_IMPLICIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_PREFIX",
-	"GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_SHALLOW_FILE", "GIT_GRAFT_FILE",
-	"GIT_NO_REPLACE_OBJECTS", "GIT_REPLACE_REF_BASE", "GIT_CONFIG", "GIT_CONFIG_PARAMETERS",
-}
 
 // goEnvTimeout bounds the `go env` call so a stalled go command delays the
 // test binary's start by at most this long instead of hanging it.
@@ -294,16 +283,7 @@ func isolate(root string) error {
 			return fmt.Errorf("the %s directory resolves to %s, outside the isolated home %s", r.name, dir, root)
 		}
 	}
-	return forgetRepository()
-}
-
-// forgetRepository unsets repositoryVars.
-func forgetRepository() error {
-	var err error
-	for _, name := range repositoryVars {
-		err = errors.Join(err, os.Unsetenv(name))
-	}
-	return err
+	return gitrun.LeaveOuter()
 }
 
 // pinGoEnv sets each unset variable in goEnvVars to the value `go env` reports
