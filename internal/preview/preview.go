@@ -253,12 +253,22 @@ func (p *Previews) StopOf(workspace string) {
 	p.endAll(func(v *preview) bool { return v.key.Workspace == workspace })
 }
 
+// RunsIn reports whether a preview runs in dir or below it.
+func (p *Previews) RunsIn(dir string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, v := range p.open {
+		if v.isIn(dir) && !v.hasEnded() {
+			return true
+		}
+	}
+	return false
+}
+
 // StopIn ends the previews that run in dir or below it. It is for a folder that will be
 // deleted, and returns when nothing uses it any more.
 func (p *Previews) StopIn(dir string) {
-	p.endAll(func(v *preview) bool {
-		return slices.ContainsFunc(v.programs, func(prog *program) bool { return isIn(prog.dir, dir) })
-	})
+	p.endAll(func(v *preview) bool { return v.isIn(dir) })
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	maps.DeleteFunc(p.prepared, func(done preparation, _ bool) bool { return isIn(done.dir, dir) })
@@ -293,6 +303,19 @@ func (p *Previews) endAll(fn func(*preview) bool) int {
 		p.changed.Publish(struct{}{})
 	}
 	return len(picked)
+}
+
+func (v *preview) hasEnded() bool {
+	select {
+	case <-v.ended:
+		return true
+	default:
+		return false
+	}
+}
+
+func (v *preview) isIn(dir string) bool {
+	return slices.ContainsFunc(v.programs, func(prog *program) bool { return isIn(prog.dir, dir) })
 }
 
 func isIn(path, dir string) bool {

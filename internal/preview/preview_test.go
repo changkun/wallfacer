@@ -313,6 +313,9 @@ func TestAFolderIsLeftBeforeItIsDeleted(t *testing.T) {
 		start(t, p, of(name), one(dir, app("silent")))
 		says(t, p, name, "works")
 	}
+	if !p.RunsIn(filepath.Join(tasks, "a")) || p.RunsIn(filepath.Join(tasks, "b")) {
+		t.Error("it is not known where a preview runs")
+	}
 	p.StopIn(filepath.Join(tasks, "a"))
 	left := p.Of("w")
 	if len(left) != 1 || left[0].Of != "ab" {
@@ -351,6 +354,9 @@ func TestWhatIsPreparedOnceInEachCopy(t *testing.T) {
 	}
 	// A copy that is made again has nothing in it.
 	p.StopIn(dir)
+	if p.RunsIn(dir) {
+		t.Error("a preview that has ended runs")
+	}
 	if run(preview.PrepareOnce); count() != 3 {
 		t.Errorf("prepared %d times after the folder was deleted, want 3", count())
 	}
