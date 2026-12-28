@@ -2,7 +2,7 @@
 // The board, with the files of the workspace beside it and the open task on
 // top, which can be one of the team that is not on this computer. An open file takes the
 // board's place under a tab of its own.
-import { computed, markRaw, onMounted, onUnmounted, ref, toRef, watch } from 'vue';
+import { computed, markRaw, onMounted, onUnmounted, toRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useFileComments } from '../comments/fileComments';
 import { BOARD_TAB_ID, useEditorTabsStore } from '../files/editorTabs';
@@ -11,11 +11,13 @@ import ExplorerPanel from '../files/ExplorerPanel.vue';
 import FileEditor from '../files/FileEditor.vue';
 import ProjectMenu from '../projects/ProjectMenu.vue';
 import { useProjectsStore } from '../projects/projects';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import NewTaskDialog from '../task/NewTaskDialog.vue';
 import TaskDialog from '../task/open/TaskDialog.vue';
 import { useTeamStore } from '../team/team';
+import TeamOffer from '../team/TeamOffer.vue';
 import TeamStanding from '../team/TeamStanding.vue';
 import TeamTask from '../team/TeamTask.vue';
 import { reason } from '../ui/action';
@@ -24,12 +26,12 @@ import LoadState from '../ui/LoadState.vue';
 import { useBoardStore } from './board';
 import BoardActions from './BoardActions.vue';
 import BoardColumns from './BoardColumns.vue';
-import EmptyBoard from './EmptyBoard.vue';
 import TrashDialog from './TrashDialog.vue';
 
 const route = useRoute();
 const router = useRouter();
 const tasks = useTaskStore();
+const workspace = useOpenWorkspaceStore();
 const board = useBoardStore();
 const ui = useUiStore();
 const dialog = useDialogStore();
@@ -56,15 +58,6 @@ const list = {
   reload: tasks.refresh,
 };
 
-const DISMISSED_KEY = 'wallfacer-empty-composer-dismissed';
-const dismissed = ref(readDismissed());
-function readDismissed(): boolean {
-  try { return sessionStorage.getItem(DISMISSED_KEY) === '1'; } catch { return false; }
-}
-function dismiss() {
-  dismissed.value = true;
-  try { sessionStorage.setItem(DISMISSED_KEY, '1'); } catch { /* Then it is shown again after a reload. */ }
-}
 const isEmpty = computed(() => Object.values(board.columns).every((c) => !c.all.length));
 
 // The open task is in the address, so that it can be linked to and the back
@@ -117,8 +110,8 @@ watch(openTask, (task, before) => { if (!task && before && before.id === openId.
           <!-- In a narrow window the controls of the board take the place of the bar where it is otherwise. -->
           <div v-if="projects.several" class="board-host__project"><ProjectMenu /></div>
           <TeamStanding />
-          <EmptyBoard v-if="isEmpty && !dismissed" @dismiss="dismiss" />
-          <BoardColumns v-else />
+          <div v-if="isEmpty && !workspace.state?.workspace.team_board" class="board-host__offer"><TeamOffer /></div>
+          <BoardColumns />
         </template>
       </main>
       <FileEditor v-for="tab in files.tabs" v-show="files.activeId === tab.path" :key="tab.path" :path="tab.path" />
@@ -153,6 +146,9 @@ watch(openTask, (task, before) => { if (!task && before && before.id === openId.
 }
 .board-host__state {
   padding: var(--sp-4) var(--sp-5) 0;
+}
+.board-host__offer:not(:empty) {
+  padding: var(--sp-3) var(--sp-5) 0;
 }
 .board-host__project {
   display: none;

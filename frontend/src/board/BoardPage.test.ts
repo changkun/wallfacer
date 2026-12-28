@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { h, ref } from 'vue';
-import { alerts, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { alerts, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
 import { aPage, aPull, aRepository, work } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
 import type { Task } from '../api/types';
@@ -32,7 +32,7 @@ describe('the board', () => {
     serve({});
     await show(Page, { pinia });
     expect(document.querySelector('[role="status"][aria-label="Loading"]')).toBeTruthy();
-    expect(says()).not.toContain('What do you want to work on?');
+    expect(document.querySelector('section[aria-label="Backlog"]')).toBeNull();
     useTaskStore().error = 'No connection.';
     await settle();
     expect(alerts().join()).toContain('The tasks could not be loaded. No connection.');
@@ -116,20 +116,14 @@ describe('the dialogs of the board', () => {
 });
 
 describe('a workspace without a task', () => {
-  it('asks what to work on, and adds it', async () => {
-    const server = serve({ 'POST /tasks': aTask({ id: 'n' }) });
-    await board([]);
-    expect((control(/^Add the task/) as HTMLButtonElement).disabled).toBe(true);
-    await fill(field('What the agent should do'), 'Say hello');
-    await press('Add the task');
-    expect(server.sent('POST /tasks')).toEqual([{ prompt: 'Say hello', flow: 'implement' }]);
-  });
-
-  it('shows the empty board when that is wanted', async () => {
+  it('has its columns, and one place for the first task', async () => {
     serve({});
     await board([]);
-    await press('Show the empty board');
-    expect(says()).toContain('Nothing is planned.');
+    expect([...document.querySelectorAll('section[aria-label]')].map((s) => s.getAttribute('aria-label'))).toEqual(expect.arrayContaining(['Backlog', 'In progress', 'Waiting', 'Done']));
+    expect(column('Backlog').textContent).toContain('Nothing is planned.');
+    expect(document.querySelector('.board textarea, .board [contenteditable]')).toBeNull();
+    await press('New task');
+    expect(useUiStore().newTask).toBe(true);
   });
 });
 
