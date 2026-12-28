@@ -18,7 +18,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/backup"
 	"latere.ai/x/wallfacer/internal/edge"
-	"latere.ai/x/wallfacer/internal/migrate"
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
 )
 
@@ -107,7 +106,7 @@ func saveBackup(ctx context.Context, p backup.Place, file string, secrets bool, 
 	if err != nil {
 		return err
 	}
-	if err := migrate.Run(p); err != nil {
+	if err := edge.Convert(ctx, p, defaultAddr()); err != nil {
 		return err
 	}
 	o := backup.Options{Version: versionName(), Secrets: secrets}
@@ -136,7 +135,10 @@ func saveBackup(ctx context.Context, p backup.Place, file string, secrets bool, 
 // restoreBackup puts a backup in its place, and says on out where the state from before
 // is.
 func restoreBackup(ctx context.Context, p backup.Place, file string, out io.Writer) error {
-	done, err := backup.Restore(ctx, p, file)
+	done, err := backup.Restored{}, folderlock.ErrInUse
+	if !edge.IsServed(ctx, p, defaultAddr()) {
+		done, err = backup.Restore(ctx, p, file)
+	}
 	switch {
 	case errors.Is(err, folderlock.ErrInUse):
 		return fmt.Errorf("Wallfacer uses %s. Stop it, then restore again", p.Config) //nolint:staticcheck // it begins with a name

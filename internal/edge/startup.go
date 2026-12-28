@@ -32,7 +32,6 @@ import (
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/linear"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/migrate"
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/rules"
@@ -51,7 +50,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	if err := initConfigDir(configDir, cfg.EnvFile); err != nil {
 		return nil, err
 	}
-	if err := migrate.Run(backup.Place{Config: configDir, Data: cfg.DataDir, EnvFile: cfg.EnvFile}); err != nil {
+	if err := Convert(context.Background(), backup.Place{Config: configDir, Data: cfg.DataDir, EnvFile: cfg.EnvFile}, cfg.Addr); err != nil {
 		return nil, err
 	}
 	folder, err := useFolder(configDir)

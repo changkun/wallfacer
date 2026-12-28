@@ -43,6 +43,9 @@ func envFileFlag(fs *flag.FlagSet, configDir string) *string {
 	return fs.String("env-file", defaultEnvFile(configDir), "env file with credentials and runtime settings")
 }
 
+// defaultAddr is where `wallfacer run` listens unless it is told another address.
+func defaultAddr() string { return cmp.Or(os.Getenv("ADDR"), ":8080") }
+
 // dataDirFlag adds the flag that names the folder of the tasks and notes.
 func dataDirFlag(fs *flag.FlagSet, configDir string) *string {
 	return fs.String("data", cmp.Or(os.Getenv("DATA_DIR"), filepath.Join(configDir, "data")), "data directory")

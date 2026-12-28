@@ -7,6 +7,7 @@ import (
 	"archive/zip"
 	"io/fs"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -72,6 +73,40 @@ func TestCommand_BackupAndRestore(t *testing.T) {
 			t.Errorf("the workspaces are %s", body)
 		}
 	})
+}
+
+// A server of version 0.8 holds no lock on its folder, so it is asked.
+func TestCommand_BackupWhileAnEarlierVersionRuns(t *testing.T) {
+	parent := t.TempDir()
+	config := filepath.Join(parent, "config")
+	if err := os.Mkdir(config, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const settings = "WALLFACER_SERVER_API_KEY=key-1\nWALLFACER_PLANNING_WINDOW_DAYS=7\n"
+	if err := os.WriteFile(filepath.Join(config, ".env"), []byte(settings), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := runCommand(t, parent, nil, "backup", "saved.zip"); code != 0 {
+		t.Fatalf("backup: %d %s", code, out)
+	}
+	if err := os.WriteFile(filepath.Join(config, ".env"), []byte(settings), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	earlier := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer key-1" {
+			w.WriteHeader(http.StatusUnauthorized)
+		}
+	}))
+	defer earlier.Close()
+	at := []string{"ADDR=" + earlier.Listener.Addr().String()}
+	for command, want := range map[string]string{"backup": "stop it, then try again", "restore": "Stop it, then restore again"} {
+		if code, out := runCommand(t, parent, at, command, "saved.zip"); code != 1 || !strings.Contains(out, want) {
+			t.Errorf("%s: %d %s", command, code, out)
+		}
+	}
+	if is, err := os.ReadFile(filepath.Join(config, ".env")); err != nil || string(is) != settings {
+		t.Errorf("the settings are %q, %v", is, err)
+	}
 }
 
 func TestCommand_RestoreOfANewerVersion(t *testing.T) {

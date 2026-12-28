@@ -33,7 +33,7 @@ func RunServer(configDir string, args []string, vueDist, docsFS fs.FS) {
 	fs := flag.NewFlagSet("run", flag.ExitOnError)
 
 	logFormat := fs.String("log-format", cmp.Or(os.Getenv("LOG_FORMAT"), "text"), `log output format: "text" or "json"`)
-	addr := fs.String("addr", cmp.Or(os.Getenv("ADDR"), ":8080"), "listen address")
+	addr := fs.String("addr", defaultAddr(), "listen address")
 	dataDir := dataDirFlag(fs, configDir)
 	envFile := envFileFlag(fs, configDir)
 	noBrowser := fs.Bool("no-browser", false, "do not open browser on start")

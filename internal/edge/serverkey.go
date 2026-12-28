@@ -58,6 +58,11 @@ func ReadServerAPIKey(configDir string) string {
 	if k := strings.TrimSpace(os.Getenv("WALLFACER_SERVER_API_KEY")); k != "" {
 		return k
 	}
+	return generatedKeyIn(configDir)
+}
+
+// generatedKeyIn returns the key that a server has generated for a folder, or "".
+func generatedKeyIn(configDir string) string {
 	b, err := os.ReadFile(filepath.Join(configDir, serverAPIKeyFile))
 	if err != nil {
 		return ""
