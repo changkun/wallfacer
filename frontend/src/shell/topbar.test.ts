@@ -29,6 +29,10 @@ describe('the top bar', () => {
     await nextTick();
     await press('Shipping');
     expect(router.currentRoute.value.fullPath).toBe('/shipping');
+    await router.push('/settings?tab=analytics');
+    await nextTick();
+    expect(document.querySelector('.crumb')!.textContent).toContain('Analytics');
+    expect(() => control('Analytics'), 'a page of the settings is below none').toThrow();
   });
 
   it('shows the controls of the page while it is there', async () => {
