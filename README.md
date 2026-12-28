@@ -12,7 +12,7 @@
 
 Wallfacer is an autonomous engineering platform. Agents write code faster than anyone can read it, so it brings the engineering around the code as well. Talk an idea through in a chat, write it down as a spec and split it into tasks. Agents carry them out side by side, other agents test and review the result, and what is accepted is merged and pushed. You decide how much of this happens by itself: each step has a switch.
 
-It is open source and runs on your computer, with the accounts you already have: Claude, OpenAI, Cursor or another provider. You choose a model, and Wallfacer runs it.
+It is open source and runs on your computer, with the accounts you already have: Claude, OpenAI, Cursor or another provider. You choose a model, and Wallfacer runs it. Most of Wallfacer was built with Wallfacer.
 
 | ![The board, with a column for each state of a task](./assets/overview-board.png) |
 |:--:|
@@ -49,7 +49,6 @@ Larger work starts as a [spec](docs/guide/plan.md), which an agent can improve, 
 - [Configuration](docs/guide/configuration.md): settings, commands, variables and shortcuts.
 - [Internals](docs/internals/internals.md): the architecture, the [HTTP API](docs/internals/api-and-transport.md), and how the parts work.
 - [Contributing](CONTRIBUTING.md): build, test and send a change. [Known problems](BUGS.md) and the [design documents](specs/README.md) say what is open and what is planned.
-- [Origin](docs/origin.md): how the project came to be. Most of Wallfacer was built with Wallfacer.
 
 ## Status
 
