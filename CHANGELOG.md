@@ -771,6 +771,34 @@ Before you update:
 
 ### Fixed
 
+- **A review counts only for the work that it looked at.** When you wrote to the agent while a
+  review ran, its result could count for the changed work, which could then be submitted
+  without a review.
+
+- A loss of power no longer takes a task that was just created, the history of a task that has
+  just ended, or the list of workspaces.
+
+- The board says when it cannot read the file of a task, and names its folder. Such a task was
+  missing without a word.
+
+- A very long entry no longer hides the history of its task or keeps the workspace from
+  opening. Of a program that printed very much, the history has the beginning and the end.
+
+- A repository with a slow disk or a large diff no longer holds up replies and starts in all
+  other workspaces while a task is tested, synced or accepted. When the task has changed
+  meanwhile, the request is refused with a sentence; in the API this is the code `task_changed`.
+
+- A remote is asked once for all waiting tasks and not once for each. One that does not answer
+  no longer holds up the end of Wallfacer.
+
+- A task whose agent crashed while no agents could be started is tried again by itself once
+  they can.
+
+- A chat says that its reply was stopped when Wallfacer or the computer ended while the agent
+  answered.
+
+- With several pages open and many tasks, Wallfacer uses less of the processor.
+
 - A switch of the **automation** on the board can be pressed again. In v0.8.0 the switch did
   change, but the page said that it had not, and then showed an empty board until it was
   loaded again.
