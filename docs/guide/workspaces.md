@@ -6,7 +6,7 @@ A workspace holds folders that belong together, and everything Wallfacer knows a
 
 The button at the top of the navigation names the workspace that you see. Its menu lists all of them, the one you opened last first, with what is going on in each, and opens the one you choose. Type in the field above the list to find one by its name or its folder. The arrow keys go through the list, and Enter opens the marked one.
 
-Everything goes on in the other one: its tasks, its [routines](routines.md), the answer of its chat, and its [automation](automation.md) as far as its switches are on. The dot on the button shows the connection to the server.
+Everything goes on in the other one: its tasks, its [routines](routines.md), the answer of its chat, and its [automation](automation.md) as far as its switches are on. The dot on the button shows whether the page reaches Wallfacer. If your computer has joined [several organizations](team.md#several-organizations), the list has a group for each of them.
 
 Two tabs of the browser can show two workspaces. The address of the page contains the workspace, so a link or a bookmark opens the right one. Without it, the console begins with the workspace that you opened last.
 
@@ -33,7 +33,7 @@ The gear beside a workspace in the menu opens its settings. Every change is save
 | **Tests at the same time** | The same for tests. |
 | **Turns without you** | How often in a row a task goes on because another task has written to it. Then it waits for you. Without a number it is 5; 0 is no limit. See [Messages between tasks](board.md#messages-between-tasks). |
 | **Agents know the notes** | Whether the agents of its tasks and chats are told where its [notes](notes.md) are. |
-| **Team** | Sharing the board with your team, and what it is called there. It is there once the computer is [connected to a server](plan.md#connecting-to-a-server). See [Team](team.md). |
+| **Team** | To which organization the workspace belongs, sharing the board with it, and what the board is called there. It is there once the computer is [connected to a server](plan.md#connecting-to-a-server). See [Team](team.md). |
 | **Folders** | Add folders, with the folder window or by their path, or remove them. The tasks stay, whatever you change. |
 | **How the app starts** | The commands that a [preview](preview.md) of a task runs. |
 | **Shipping** | How accepted work gets onto its branch and to the people who use it. See [Shipping](shipping.md). |

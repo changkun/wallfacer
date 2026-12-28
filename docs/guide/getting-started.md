@@ -61,11 +61,7 @@ If a task fails, its card says why; **Resume** and **Run again** try it again.
 
 ## Signing in
 
-Everything above works without an account, and Wallfacer asks for none. To share [comments on specs](comments.md#in-a-team) with others, connect the computer to a server that one of you runs:
-
-```bash
-wallfacer auth login --server https://wallfacer.example.com
-```
+Everything above works without an account, and Wallfacer asks for none. To share [comments on specs](comments.md#in-a-team) with others, or a board with your team, connect the computer to a server that one of you runs: enter its address in **Settings › Organizations**. [Connecting to a server](plan.md#connecting-to-a-server) has the steps.
 
 If you have an account at latere.ai, you can use it as well. Add this line to `~/.wallfacer/.env` and start Wallfacer again:
 

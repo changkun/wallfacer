@@ -128,17 +128,17 @@ Only members of your organization who can read the repository at its host. To ch
 
 ### Connecting to a server
 
-On your computer, run this command with the address of the server:
+1. Open **Settings › Organizations**, enter the address of the server and press **Join**.
+2. Press **Open the page** and sign in there.
+3. Check that the page shows the same code as the settings, choose the organization to work for, and press **Connect**.
 
-```bash
-wallfacer auth login --server https://wallfacer.example.com
-```
+The organization is then in the list, and nobody has to sign in to the console for it. In a terminal, `wallfacer auth login --server https://wallfacer.example.com` does the same. A Wallfacer that is already running takes the connection up within a few seconds.
 
-It opens a page of the server. Sign in there, check that the page shows the same code as the terminal, choose the organization to work for, and press **Connect**. A Wallfacer that is already running takes the connection up within a few seconds, and nobody has to sign in to the console for it.
+If you work for several organizations, join each of them in this way. [Several organizations](team.md#several-organizations) says how they are kept apart.
 
-The server learns the name of your computer, its version of Wallfacer and the addresses of those repositories in your workspaces that you can read at their host. To find these, Wallfacer runs `git ls-remote` with your git credentials when it connects, and once an hour. The server also gets the [keys](#who-gets-a-comment) in these repositories, and keeps only a hash of those that a comment has. It gets your comments with the text of the spec that they are about, but no code and no paths of your computer. Of your tasks it gets something only when you [share a board](team.md#what-is-where).
+The server learns the name of your computer, its version of Wallfacer and the addresses of those repositories that you can read at their host. It is told only of those in workspaces that belong to its organization. To find these, Wallfacer runs `git ls-remote` with your git credentials when it connects, and once an hour. The server also gets the [keys](#who-gets-a-comment) in these repositories, and keeps only a hash of those that a comment has. It gets your comments with the text of the spec that they are about, but no code and no paths of your computer. Of your tasks it gets something only when you [share a board](team.md#what-is-where).
 
-`wallfacer auth whoami` says which server the computer is connected to and as whom, and `wallfacer auth logout` disconnects it. You can also disconnect a computer in the browser, on the server under **Account → Computers**. When you leave an organization, your computers that work for it are disconnected.
+**Settings › Organizations** shows which organizations the computer has joined and as whom. **Leave** disconnects it from one; you are still a member. You can also disconnect a computer on the server, under **Account → Computers**. When you leave an organization there, your computers that work for it are disconnected.
 
 The comments of others have the name and the picture that they have on the server, and a new name also appears on older comments. The names of people who have left the organization stay on what they wrote. A server of an older version sends no names; people are "Person 1", "Person 2" and so on then.
 
@@ -179,7 +179,7 @@ People with an account at latere.ai can connect to a server without signing in o
 
 2. [Sign in to latere.ai](getting-started.md#signing-in) in the console.
 
-Comments then reach the people of your organization at latere.ai, and without one only your own computers. They do not reach those who are connected as described above. Wallfacer presents your sign-in to this address, so name only a server whose owner you trust. A computer that is connected with `wallfacer auth login --server` uses that connection and not this one.
+Comments then reach the people of your organization at latere.ai, and without one only your own computers. They do not reach those who are connected as described above. Wallfacer presents your sign-in to this address, so name only a server whose owner you trust. A computer that has joined an organization as described above uses that connection and not this one.
 
 ## Documents without a header
 

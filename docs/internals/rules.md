@@ -36,10 +36,10 @@ There is no rule on money. An organization can have stored one before there was 
 
 ## How the Rules Get Here
 
-The server sends the frame `rules` over the connection of a computer, with nothing in it. The computer then asks with `PUT /api/edge/rules`. So nothing is lost when a frame is: it also asks when it connects and every ten minutes (`internal/edge/membership.go`).
+The server sends the frame `rules` over the connection of a computer, with nothing in it. The computer then asks with `PUT /api/edge/rules`. So nothing is lost when a frame is: it also asks when it connects and every ten minutes (`ruleKeeper` in `internal/edge/rulekeeper.go`). There is one for each [organization that the computer has joined](auth-and-identity.md#the-organizations-of-a-computer).
 
 - The request says what the computer has: the number of its rules, its version, and what was spent. The answer has the rules with their number, and whether the person is an owner.
-- The computer keeps the answer in `rules.json`, beside `server.json`, with the ID under which the server knows it. They hold without a connection and after a restart. When the computer has left, or belongs to another organization, the file counts no more, whatever is in it.
+- The computer keeps the answer in `rules.json`, beside `server.json`, by the ID under which each server knows it. They hold without a connection and after a restart. What is there for an organization that the computer has left counts no more, and is removed when it leaves.
 - A file that cannot be read is an error in the log, and the book is usable without rules until the server is asked.
 - An owner sends the number of the rules that they have changed. If somebody else was faster, the answer is `rules_changed`, and nothing is written over.
 
@@ -85,4 +85,4 @@ The page asks the computer that shows it (`GET …/shipping/record`). Nothing of
 
 ## Tests
 
-`internal/runner/outside_rules_test.go` and `internal/handler/rules_test.go` change the rules of a book while tasks run, and look at what lands. `internal/edge/membership_test.go` has a server that answers. `internal/server/directory` runs against memory and PostgreSQL.
+`internal/runner/outside_rules_test.go` and `internal/handler/rules_test.go` change the rules of a book while tasks run, and look at what lands. `internal/edge/rulekeeper_test.go` has a server that answers. `internal/server/directory` runs against memory and PostgreSQL.

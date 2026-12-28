@@ -1,6 +1,6 @@
 ---
 title: "Organizations, Workspaces, Projects and Roles"
-status: validated
+status: complete
 depends_on:
   - specs/cloud/local-edge-and-server.md
   - specs/cloud/local-edge-and-server/shared-board.md
@@ -270,9 +270,9 @@ of the server that confirms it.
 3. **Done.** Specs belong to a project.
 4. **Done.** A shared board becomes a shared workspace: its projects, and its [notes and files](shared-notes-and-files.md), are on
    the server.
-5. A project has a lead, once a workspace has more than one person. One function for all rights, with the table above as its test.
-6. Several organizations on a computer: a list of memberships, and a workspace that says whom it belongs to.
-7. One can be joined and left in the settings.
+5. **Done.** A project has a lead, once a workspace has more than one person. One function for all rights, with the table above as its test.
+6. **Done.** Several organizations on a computer: a list of memberships, and a workspace that says whom it belongs to.
+7. **Done.** One can be joined and left in the settings.
 
 ## Tests
 

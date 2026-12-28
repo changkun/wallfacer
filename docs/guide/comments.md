@@ -49,7 +49,7 @@ In the editor, comments are hidden while the text is not saved.
 
 ## In a team
 
-Comments on specs can be shared with everybody who works on the same repository, over a [server of your own](plan.md#running-a-server). **Share comments** under a spec turns it on, once the computer is [connected](plan.md#connecting-to-a-server). Comments that you wrote before stay yours.
+Comments on specs can be shared with everybody who works on the same repository, over a [server of your own](plan.md#running-a-server). That happens by itself once the computer is [connected](plan.md#connecting-to-a-server) and the workspace belongs to an organization. If the connection is switched off, the notice under a spec says so, and **Turn it on** shares them. Comments that you wrote before stay yours.
 
 - The others see your comments and what your agent says about them, as "Kim's agent".
 - **Your agent gets only what you send.** Comments of others do not go with **Send 3 comments**, because an agent works with all of your rights. Read one first, and press **Send to the agent** below it.

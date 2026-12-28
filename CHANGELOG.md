@@ -143,6 +143,35 @@ committed: the commit log already holds that.
 
 - The guide says who can do what in [one table](https://github.com/changkun/wallfacer/blob/main/docs/guide/team.md#who-can-do-what).
 
+### Several organizations
+
+- **A computer can join several organizations**, also at different servers, and you work for all of
+  them at the same time. Until now, joining a second one ended the first.
+
+- **Each workspace belongs to one organization, or only to you.** **Belongs to**, under **Team** in
+  the settings of a workspace, says to which. What you have stays with the first one that you
+  join. With two or more, Wallfacer asks when you open a new folder, and the menu of
+  workspaces has a group for each.
+
+- **A server is told only of the workspaces of its organization.** It does not learn the
+  repositories of another one, or of a workspace that is only yours.
+
+- **Settings › Organizations** joins an organization and leaves one, without a terminal. It says
+  what is wrong when one is not connected.
+
+- When a computer leaves an organization, its workspaces stay, and are only yours until it joins
+  again. The section
+  [Several organizations](https://github.com/changkun/wallfacer/blob/main/docs/guide/team.md#several-organizations)
+  of the guide has the details.
+
+- `wallfacer auth logout --server <address>` leaves the organizations at that server. Without
+  the address, `logout` leaves all of them. Until now, `--server` took no address.
+
+- API: `/api/organizations` has the organizations and the switch for their connections, in place
+  of `/api/coordination/status` and `/api/coordination/opt-in`. A workspace has `organization`.
+  `POST /api/workspaces` takes it, and with several organizations a new workspace is refused
+  without it.
+
 ### Rules for a team
 
 - **An owner can say what the organization requires** of the work in its repositories: how

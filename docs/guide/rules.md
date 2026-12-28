@@ -35,7 +35,7 @@ A rule holds for repositories. A board with one of them follows the rules, wheth
 - **Models**: a task that has chosen another one runs on one that is allowed, and says so. If none of those is connected, no agent starts.
 - **Money** is not limited by a rule. A task can have a [budget](board.md#writing-a-task), and owners see [what members spend](#what-members-spend).
 
-The rules also hold while your computer has no connection, and after a restart. They end when you disconnect it from the server.
+The rules also hold while your computer has no connection, and after a restart. They end when the computer leaves the organization. If it has joined [several](team.md#several-organizations) that have rules for the same repository, those of the first one hold.
 
 ## Doing it anyway
 

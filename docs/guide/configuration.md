@@ -85,6 +85,16 @@ You are told of each thing once. Several that come together are one notification
 
 **Where** says whether this browser may show notifications. While no page of Wallfacer may, macOS and Linux show them by themselves.
 
+### Organizations tab
+
+The organizations that this computer has joined, each with its server and as whom, and what is wrong when it is not connected. A team shares its [board](team.md), its [rules](rules.md) and [comments on specs](comments.md#in-a-team) there.
+
+- **Join** takes the address of a server. [Connecting to a server](plan.md#connecting-to-a-server) has the steps.
+- **Leave** disconnects this computer from one. You are still a member, and your workspaces stay.
+- **Connect to them** is on unless you switch it off. While it is off, nothing goes to any of them.
+
+If Wallfacer was started with [`WALLFACER_COORDINATION_URL`](#operational) and has joined no organization, the switch is called **Share comments on specs**.
+
 ### GitHub tab
 
 Connects your GitHub account. No other sign-in is needed for it.
@@ -262,25 +272,26 @@ A line with `[ok]` is in order, one with `[!]` has to be repaired, and one with 
 Connect this computer to a [server](#wallfacer-web), or sign in at latere.ai.
 
 ```
-wallfacer auth login --server <address>   # Connect this computer to a server
-wallfacer auth login                      # Sign in at latere.ai
-wallfacer auth logout                     # Undo both
-wallfacer auth whoami                     # Print who you are there
+wallfacer auth login --server <address>    # Join an organization at a server
+wallfacer auth login                       # Sign in at latere.ai
+wallfacer auth logout --server <address>   # Leave the organizations at this server
+wallfacer auth logout                      # Leave all of them, and sign out at latere.ai
+wallfacer auth whoami                      # Print who you are there
 ```
 
-Both ways to log in open a page in the browser, where you confirm a code. [Connecting to a server](plan.md#connecting-to-a-server) describes the first.
+Both ways to log in open a page in the browser, where you confirm a code. The first can be repeated for [several organizations](team.md#several-organizations), and the [Organizations tab](#organizations-tab) of the settings does the same without a terminal.
 
 | Flag | Command | Description |
 |---|---|---|
 | `-server <address>` | `login` | Server to connect to, such as `https://wallfacer.example.com` |
 | `-name` | `login -server` | What the server calls this computer. The default is its own name |
-| `-server` | `logout` | Only disconnect from the server, and stay signed in at latere.ai |
+| `-server <address>` | `logout` | Leave only the organizations at this server, and stay signed in at latere.ai |
 | `-no-browser` | `login` | Print the address of the page and do not open it |
 | `-env-file` | all | Env file of the Wallfacer that is connected, as for `wallfacer run` |
 | `-org`, `-personal` | `login` at latere.ai | Sign in for an organization, or for none |
 | `-auth-url`, `-client-id`, `-scopes` | `login` at latere.ai | Another service of the same kind (default `https://auth.latere.ai`), its client (default `wallfacer-cli`), and what to ask it for |
 
-`whoami` asks the server whether the computer is still connected. The sign-in at latere.ai is shared with the `latere` command.
+`whoami` asks each server whether the computer is still connected. The sign-in at latere.ai is shared with the `latere` command.
 
 ### wallfacer web
 
@@ -482,8 +493,8 @@ Earlier versions had other settings for the models. They hold until a model is c
 | `WALLFACER_PROMPT_HISTORY_LIMIT` | | Cap on retained prompt revisions per task |
 | `WALLFACER_RETRY_HISTORY_LIMIT` | | Cap on retained retry records per task |
 | `WALLFACER_REFINE_SESSIONS_LIMIT` | | Cap on retained refine sessions per task |
-| `WALLFACER_COORDINATION_URL` | | Address of a server that shares [comments on specs](plan.md#with-an-account-at-latereai) between people with an account at latere.ai, `wss://<host>/api/coordination/ws`. It is not needed on a computer that is connected with `wallfacer auth login --server`, and has no effect there |
-| `WALLFACER_COORDINATION` | on | Set `0` to keep Wallfacer from connecting to a server until somebody turns comments on in Plan |
+| `WALLFACER_COORDINATION_URL` | | Address of a server that shares [comments on specs](plan.md#with-an-account-at-latereai) between people with an account at latere.ai, `wss://<host>/api/coordination/ws`. It has no effect on a computer that has joined an [organization](#organizations-tab) |
+| `WALLFACER_COORDINATION` | on | Set `0` to keep Wallfacer from connecting to a server until somebody switches it on in the [Organizations tab](#organizations-tab) |
 
 ### Sign-in (OIDC)
 
@@ -507,8 +518,8 @@ Earlier versions had other settings for the models. They hold until a model is c
 | `~/.wallfacer/agent-sessions/` | Chat and Plan session history |
 | `~/.wallfacer/github.secret` | The connection to GitHub, unless it is in the keyring |
 | `~/.wallfacer/linear.secret` | The key for Linear, unless it is in the keyring |
-| `~/.wallfacer/server.json` | The server that this computer is connected to, and as whom |
-| `~/.wallfacer/server.secret` | The token for that server, unless it is in the keyring |
+| `~/.wallfacer/server.json` | The organizations that this computer has joined, with their servers, and as whom |
+| `~/.wallfacer/server-….secret` | The token for each of them, unless it is in the keyring |
 | `~/.wallfacer/calendars/` | Your events, what is planned for them, and what was read from connected calendars |
 | `~/.wallfacer/calendar-….secret` | The addresses of calendars and connections to Google, unless they are in the keyring |
 | `~/.wallfacer/recording.json` | Who writes down what is said, and how long sound is kept |

@@ -104,13 +104,13 @@ A failed request has one meaning (`internal/github/errors.go`), and `failGitHub`
 
 ## Coordination
 
-People who work on the same repository can comment on each other's specs from their own computers. A central server, the coordinator, passes the comments on. `wallfacer run` holds one outgoing WebSocket connection to it.
+People who work on the same repository can comment on each other's specs from their own computers. A central server, the coordinator, passes the comments on. `wallfacer run` holds one outgoing WebSocket connection for each [organization that the computer has joined](#the-organizations-of-a-computer).
 
-- `commentServers` in `internal/edge/commentserver.go` says which server that is and what it is shown. A server that the computer [has joined](#computers) comes first and gets the token that it gave. Otherwise `WALLFACER_COORDINATION_URL` names one, which gets an actor token of latere.ai. There is no default, because a token of the person goes to whatever answers there. Each token goes only to the server that it is for.
-- Without either, nothing is dialed and no token is asked for; `GET /api/coordination/status` answers with the state `no-server`, and the console says below a spec how to connect.
-- The connector asks for the access before each try and once a second while it is connected. Another login therefore counts without a restart: `Access.Login` names it, a connection ends when it is another one, and the comments that came with the one before are dropped. It stays the same when a token is renewed.
-- With a server and a login, the connection is on by default. `WALLFACER_COORDINATION=0` changes the default, and a choice made in the console is kept in `~/.wallfacer/coordination-opt-in` and wins. Without a login nothing is ever sent.
-- The server tells the coordinator a random id of the installation, its version and the repositories of the workspaces that the person can read, in the form `host/owner/repo`. Local paths stay on the computer. A folder without a remote takes no part.
+- Each connection gets the token that its server gave, and each token goes only to the server that it is for. While nothing is joined, `WALLFACER_COORDINATION_URL` can name a server for the comments, which gets an actor token of latere.ai. There is no default, because a token of the person goes to whatever answers there.
+- Without either, nothing is dialed and no token is asked for.
+- The connector asks for the access before each try and once a second while it is connected, so a new sign-in counts without a restart. A token that is renewed ends no connection.
+- The connections are on by default, all or none (`optIn` in `internal/edge/coordination.go`). `WALLFACER_COORDINATION=0` changes the default, and a choice made in the console is kept in `~/.wallfacer/coordination-opt-in` and wins. While they are off, nothing is sent and the comments that had come are dropped.
+- The computer tells a coordinator a random id, its version and the repositories that the person can read in the workspaces of the organization, in the form `host/owner/repo`. Local paths stay on the computer. A folder without a remote takes no part.
 - Who cannot read a repository gets nothing that is about it, see [Access follows the repository](#access-follows-the-repository).
 - For latere.ai it presents an actor token and renews the sign-in when it has expired. The token of a server that was joined does not end by time.
 - Comments are kept by the coordinator only. It stamps the author from the token, and passes a comment on within the same organization to those who can read the repository, or, for a person without one, between that person's own computers.
@@ -118,7 +118,7 @@ People who work on the same repository can comment on each other's specs from th
 - While the connection is down, writing a comment fails with an error that tells the person to try again.
 - Signing out, or `wallfacer auth logout`, removes the token, and the connection ends.
 
-`internal/coordinator/client` is the local end, `internal/coordinator` the central one, and `internal/handler/commentrelay.go` stands between the connection and the [comments](comments.md#what-a-team-shares) of a workspace. `internal/edge/coordination.go` connects them and has the switch.
+`internal/coordinator/client` is the local end, `internal/coordinator` the central one, and `internal/handler/commentrelay.go` stands between the connection and the [comments](comments.md#what-a-team-shares) of a workspace. `internal/edge/organization.go` connects them.
 
 `wallfacer web` mounts the coordinator at `/api/coordination/ws` (`internal/server/coordination.go`). A token of its own is tried first. When the database cannot be asked about one, the answer is 500 and not 401, so that a short outage does not tell the computer that it was disconnected. Every other token is checked like one at the API of `wallfacer run`, against the audience in `AUTH_AUDIENCE`, else `AUTH_CLIENT_ID`, else `wallfacer`, which is what `wallfacer run` asks for by default. An audience is always required, because a token that was made out to another service would otherwise open the comments of its owner. The two kinds of people do not meet: the comments of an organization of this server and of one at latere.ai are kept under different keys.
 
@@ -171,7 +171,7 @@ This is what there was before [boards of a team](team-boards.md). It goes on for
 
 The same connection carries what a person shows of their work to their organization. The [spec](../../specs/cloud/local-edge-and-server/team-board.md) has the reasons.
 
-- `shown_to` of a workspace in `workspaces.json` has the ID of the organization whose members see it, as far as they can read its code. The API gives and takes it as `shown`, for the organization that the computer has joined now. Another organization that the computer joins later sees nothing.
+- `shown` of a workspace in `workspaces.json` says whether the members of the organization that it belongs to see it, as far as they can read its code. It is false again when the workspace is given to another one. A file of version 0.8 has the ID of the organization in `shown_to` instead, and is read as both.
 - `internal/handler/shared_work.go` makes the frame `coordinator.SharedWork` out of a workspace. Each field is copied by name, so a new field of a task is not shown until somebody decides that it is. It sends one after each connect, and again when it differs from the last one, once a second at most. A workspace that is shown stays open.
 - `internal/coordinator/work.go` checks what arrives, because others see it: at most 300 tasks, titles of 200 letters, statuses that it knows, and addresses with `https://`. It keeps the last frame of each connection in memory and drops it with the connection. Only connections with a token of this server take part.
 - `GET /api/o/{org}/board` is the stream of the page (`internal/server/board.go`), over the [connection of the page](api-and-transport.md#many-streams-over-one-connection). It begins with every workspace that the reader may see, then has the members with whether they are connected, which is the end of the beginning, and goes on with each change. It asks every 15 seconds whether the reader is a member still and what they can read.
@@ -218,11 +218,34 @@ A computer proves itself with a token of this server, so that comments do not de
 1. `wallfacer auth login --server` sends `POST /api/edge/join`, which gives a code, the address where it is confirmed, and a secret. They last ten minutes.
 2. A signed-in person opens the address, compares the code, chooses an organization and confirms. A code has eight letters. After ten wrong ones the server answers that person for ten minutes with 429 `too_many_codes` (`internal/server/codetries.go`), so nobody finds the computer of somebody else by trying.
 3. The computer asks `POST /api/edge/token` with the secret once a second and gets the token, once, with the names of the person and the organization. The server keeps the hash of it.
-4. `client.Kept` writes the server and the names to `server.json` beside the settings file, and the token to the keyring or to `server.secret`, whichever the person uses for the other keys. The server that the computer was connected to before is told that it has left.
+4. `client.Kept` adds the server and the names to the list in `server.json` beside the settings file, and writes the token to the keyring or to `server-<random>.secret`, whichever the person uses for the other keys. The same organization joined again takes the place of the one before, whose server is told.
 
-`wallfacer auth whoami` asks `GET /api/edge`, and `wallfacer auth logout` sends `DELETE /api/edge`; when the server is away, the computer forgets its token all the same and says that it has to be removed there.
+The page Organizations of the settings does the same with `POST /api/organizations` (`internal/edge/joinserver.go`). One attempt waits at a time, and the page asks for its state with the list.
+
+`wallfacer auth whoami` asks `GET /api/edge`, and leaving sends `DELETE /api/edge`; when the server is away, the computer forgets its token all the same and says that it has to be removed there (`client.Untold`).
 
 `Server.Edge` reads the token of a request. The person has to be a member of that organization still; otherwise the token is worth nothing. `Coordinator.Serve` takes a connection together with `Peer.Still`, which says whether its person may still take part, asks it before each message and at each ping, and ends the connection when the answer is no. Only "not found" is a no. A database that cannot be asked ends no connection.
+
+### The organizations of a computer
+
+A computer can have joined several organizations, at one server or at several. `organizations` in `internal/edge/organizations.go` has them, and the [spec](../../specs/shared/organizations-and-projects.md#several-organizations-on-a-computer) the reasons.
+
+- **An `organization` has everything that there is once for each** (`internal/edge/organization.go`): the connection, what the hosts say about its repositories, the comments of others, the client for the boards and what asks for the [rules](rules.md#how-the-rules-get-here). It is made when the computer joins, and its context ends when the computer leaves. Nothing in it is changed to another organization.
+- **`look` compares** the list in `server.json` with what is connected, every two seconds and after each change of the page. So a command in a terminal and the page need not know of each other. `Kept.change` replaces the file as a whole, under a lock of the program. A command and a running program that write in the same moment can lose one of the two changes.
+- **`Workspace.Organization` says to whom a workspace belongs**: the key of an organization, `workspace.Personal` for the person alone, or nothing while nobody has said it. `Membership.Key` is made of the server and the ID of the organization there, so it is the same after the computer has left and joined again.
+- **`Manager.Settle` writes down what nobody has said** when the number of organizations changes: all workspaces belong to the one that was joined first, before anything goes to the second. A new workspace belongs to the only one that there is. With several, a request to open a folder without `organization` is answered with 409 `workspace_organization_needed`, and the console asks.
+- **`handler.Teams` is what the handler knows of it.** A `Board` asks for the one of its workspace each time (`Board.team`) and keeps none. For a workspace of an organization that was left, the answer is nil, as for one of the person alone. The API shows both as `""`.
+- While a workspace has a `team_board`, it cannot be given away (`workspace_organization_fixed`).
+- **The rules are the exception**: they follow the repository, so `rules.Book` has those of all organizations and takes the first one that is about a repository.
+- The server of `WALLFACER_COORDINATION_URL` is an `organization` without an ID. It is there only while nothing is joined, and has comments and nothing else.
+
+| Request | Does |
+|---|---|
+| `GET /api/organizations` | The list, each with its `state`: `connected`, `connecting`, `refused` (the server does not know the computer), `signed-out` (there is no token), or `off`; whether the connections are on; and an attempt to join |
+| `POST /api/organizations` | Asks a server for a code |
+| `DELETE /api/organizations/joining` | Gives up waiting for its confirmation |
+| `PUT /api/organizations` | Switches the connections on or off |
+| `DELETE /api/organizations/{organization}` | Leaves one |
 
 ### Trying it
 

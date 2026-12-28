@@ -2,7 +2,7 @@
 
 A team can work on one board. Everybody writes tasks on it, takes them, and sees who does what. The agents of each member run on their own computer, with their own accounts.
 
-Your computer has to be [connected to a server](plan.md#connecting-to-a-server) of your team. There is no public one, so somebody has to [run it](plan.md#running-a-server). It needs a version newer than v0.8.0. Without a server, your board is yours alone, as before.
+Your computer has to be [connected to a server](plan.md#connecting-to-a-server) of your team. There is no public one, so somebody has to [run it](plan.md#running-a-server). It needs a version newer than v0.8.0. Without a server, your board is yours alone, as before. If you work for more than one team, see [Several organizations](#several-organizations).
 
 ## Sharing a board
 
@@ -132,6 +132,25 @@ The settings of the workspace have, under **Team**, the name of the board, its o
 - **Take it down…** ends it for everybody. Tasks that nobody works on are gone, with what was said about them. Each member keeps the tasks that they work on. Only the owner of the board can do this.
 
 In both cases the notes that others have shared are gone from your computer, and your own stay.
+
+## Several organizations
+
+A computer can join several [organizations](plan.md#connecting-to-a-server), also at different servers: for example the one of your company, and one of an open source project. You work for all of them at the same time, without switching.
+
+**Each workspace belongs to one organization, or only to you.** **Belongs to**, under **Team** in its settings, says to which. It decides who can share its board and who sees the comments on its specs.
+
+- What you have is of the first organization that you join. If you join a second one, that stays so.
+- With two or more, Wallfacer asks **Who is this workspace for?** when you open a new folder.
+- The menu of workspaces then has a group for each organization, and **Only you** for the rest.
+- While a workspace shows a board of the team, it cannot be given to another organization. Press **Show only mine…** first.
+
+A server is told only of the workspaces of its organization. It does not learn the repositories of another one, or of what is only yours. If a repository is in workspaces of two organizations, both servers know of it, and the comments that you write go to the organization of the workspace in which you write them.
+
+**[Rules](rules.md) follow the repository**, not the workspace. When two organizations have rules for the same repository, those of the one that you joined first hold.
+
+**When you leave one** in **Settings › Organizations**, its workspaces stay with all that is in them. They are only yours then, and their comments go to nobody. If you join it again, they belong to it as before.
+
+**Connect to them**, on the same page, is for all organizations at once. While it is off, nothing goes to any server, and the rules that are here still hold.
 
 ## Workspaces that you show
 

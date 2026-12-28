@@ -32,11 +32,11 @@ console itself sends no measurements to anybody.
 
 Built:
 
-- The coordination opt-in gate (`coordinationGate` in
-  `internal/edge/coordination.go`), on by default for a signed-in instance and
-  without effect for an anonymous one or without a coordinator. The console can switch it on (under Plan,
-  beside a spec's comments). Switching it off takes `WALLFACER_COORDINATION=0`
-  or `POST /api/coordination/opt-in` with `{"enabled": false}`. What crosses the
+- The coordination opt-in gate (`optIn` in
+  `internal/edge/coordination.go`), on by default for a computer that has joined an organization or is signed in, and
+  without effect without a coordinator. It is a switch in the settings, under Organizations, for all of them at once, and
+  `WALLFACER_COORDINATION=0` changes its default. An organization is told only of the workspaces that
+  [belong to it](../shared/organizations-and-projects.md#several-organizations-on-a-computer). What crosses the
   channel is the manifest (an instance ID, the version, the host, owner and name of each
   open repository's git remote with its [keys for comments](local-edge-and-server/comment-keys.md), and a list of capabilities) and spec comments,
   each with the path of the spec in its repository, the headings above the place,

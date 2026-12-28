@@ -35,7 +35,7 @@ A push is never forced, and a tag is never moved or deleted.
 
 On a [Wallfacer server](configuration.md#wallfacer-web), an owner can say how the organization ships: on its page, under **Shipping**, with the same two sentences. **Propose it** offers that to the members.
 
-A member is offered it in the settings and on the Shipping page of each workspace that shows a [board of the team](team.md). It changes nothing until they press **Ship like this**. Read the commands before: they run on your computer. Where the organization names no command, yours stays. When the owner proposes something else later, you are asked again.
+A member is offered it in the settings and on the Shipping page of each workspace that shows a [board of the team](team.md), by the organization that the workspace belongs to. It changes nothing until they press **Ship like this**. Read the commands before: they run on your computer. Where the organization names no command, yours stays. When the owner proposes something else later, you are asked again.
 
 ## The Shipping page
 
