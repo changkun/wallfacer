@@ -118,13 +118,14 @@ func loggingMiddleware(next http.Handler, reg *metrics.Registry) http.Handler {
 			route = "<unmatched>"
 		}
 
+		method := methodLabel(r.Method)
 		httpReqs.Inc(map[string]string{
-			"method": r.Method,
+			"method": method,
 			"route":  route,
 			"status": strconv.Itoa(sw.status),
 		})
 		httpDur.Observe(map[string]string{
-			"method": r.Method,
+			"method": method,
 			"route":  route,
 		}, dur.Seconds())
 
@@ -134,4 +135,15 @@ func loggingMiddleware(next http.Handler, reg *metrics.Registry) http.Handler {
 			logger.Handler.Debug(r.Method+" "+r.URL.Path, "status", sw.status, "dur", dur.Round(time.Millisecond))
 		}
 	})
+}
+
+// methodLabel is the method of a request as the metrics have it. Whoever reaches the
+// server can invent methods, also without the key, and each label is a series that stays
+// in memory.
+func methodLabel(method string) string {
+	switch method {
+	case http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodOptions:
+		return method
+	}
+	return "other"
 }

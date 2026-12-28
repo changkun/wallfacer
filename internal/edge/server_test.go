@@ -81,6 +81,29 @@ func TestLoggingMiddleware_UnmatchedRoutesCollapseToSentinel(t *testing.T) {
 	}
 }
 
+// Everybody who reaches the server can send a method of their own making. The series of
+// all of them is one.
+func TestMetrics_CountInventedMethodsTogether(t *testing.T) {
+	reg := metrics.NewRegistry()
+	h := loggingMiddleware(http.NotFoundHandler(), reg)
+	for _, method := range []string{"AAAA1", "AAAA2", http.MethodGet} {
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(method, "/random", nil))
+	}
+	var out strings.Builder
+	reg.WritePrometheus(&out)
+	for _, want := range []string{
+		`wallfacer_http_requests_total{method="other",route="<unmatched>",status="404"} 2`,
+		`wallfacer_http_requests_total{method="GET",route="<unmatched>",status="404"} 1`,
+	} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("the metrics lack %s", want)
+		}
+	}
+	if strings.Contains(out.String(), "AAAA") {
+		t.Errorf("the metrics have a series of an invented method:\n%s", &out)
+	}
+}
+
 // TestRoutes_RoutesServeKnownPaths verifies that the mux returns the
 // expected HTTP status codes for a selection of known paths (health, config,
 // tasks, events, outputs).

@@ -77,7 +77,7 @@ flowchart LR
 | Layer | What it does |
 |---|---|
 | Trace | starts a span, except for `/metrics` |
-| Log and metrics | logs the request and counts it by the pattern of its route, so that a thousand tasks make one series |
+| Log and metrics | logs the request and counts it by the pattern of its route, so that a thousand tasks make one series; a method that HTTP does not know counts as `other` |
 | Origin | refuses a changing request from the page of another site |
 | Session token bridge | copies the sign-in of the browser to the token file of the computer |
 | Session, token | read who the caller is; the token wins over the cookie |
