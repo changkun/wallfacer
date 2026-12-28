@@ -44,7 +44,7 @@ export function usePlanAddress() {
     const old = /^#(?:plan|spec)\/(.+)$/.exec(route.hash);
     if (old) {
       void router.replace(specLink(decodeURIComponent(old[1])));
-    } else if (!spec.value && !task.value && (specs.focusedSpecPath || specs.focusedTaskId)) {
+    } else if (!spec.value && !task.value && !route.query.view && (specs.focusedSpecPath || specs.focusedTaskId)) {
       // Coming back to the plan finds it as it was left.
       void router.replace(focused());
     } else {

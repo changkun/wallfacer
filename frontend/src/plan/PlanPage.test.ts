@@ -530,6 +530,21 @@ describe('what comes next', () => {
     expect(group('Specs to go on with')).toEqual(['AlphaDraftedValidate']);
   });
 
+  it('takes the place of the list on a narrow screen', async () => {
+    const { host, router } = await start();
+    const side = () => (host.querySelector('.plan')!.classList.contains('has-page') ? 'page' : 'list');
+    expect(side()).toBe('list');
+    await press('What comes next');
+    expect([side(), heading()]).toEqual(['page', 'Next']);
+    await press('All specs');
+    expect(side()).toBe('list');
+
+    await router.push('/plan?spec=specs/a.md');
+    await settle();
+    await press('What comes next');
+    expect([side(), heading()]).toEqual(['page', 'Next']);
+  });
+
   it('takes the step from the row', async () => {
     await start({ 'PATCH /tasks/b': aTask({ id: 'b', status: 'in_progress' }), [TRANSITION]: {} });
     await press('Start');

@@ -2,7 +2,7 @@
 // The list of specs, and beside it the spec, the roadmap or the prompt that the address names,
 // or what can be done next while it names none. On a narrow screen it is the list or the page.
 import { computed, onMounted, toRef } from 'vue';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRoute } from 'vue-router';
 import { watchThemeReinit } from '../lib/mermaidRender';
 import { PLAN } from '../lib/links';
 import { useFileComments } from '../comments/fileComments';
@@ -24,6 +24,7 @@ import SpecList from './SpecList.vue';
 import SpecPage from './SpecPage.vue';
 import { usePlanAddress } from './usePlanAddress';
 
+const route = useRoute();
 const auth = useAuthStore();
 const config = useConfigStore();
 const workspace = useOpenWorkspaceStore();
@@ -51,7 +52,7 @@ const list = {
 // to start from nothing.
 const empty = computed(() => specs.loaded && !specs.folders.some((f) => f.nodes.length || f.roadmap) && !specs.focusedTaskId);
 
-const open = computed(() => empty.value || !!(specs.focusedSpecPath || specs.focusedTaskId));
+const open = computed(() => empty.value || !!(specs.focusedSpecPath || specs.focusedTaskId || route.query.view));
 const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] || '');
 </script>
 

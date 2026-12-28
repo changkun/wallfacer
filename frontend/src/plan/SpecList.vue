@@ -2,11 +2,12 @@
 // The column with everything that can be opened in the plan: the prompts of
 // tasks, and for each folder its roadmap and its specs.
 import { computed, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { RouterLink, useRouter } from 'vue-router';
 import type { SpecStatus } from '../api/types';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { plural } from '../lib/format';
 import { folderNames } from '../lib/paths';
+import { NEXT } from '../lib/links';
 import { getStored, setStored } from '../lib/storage';
 import { useProjectsStore } from '../projects/projects';
 import { useSpecStore, type Spec, type SpecFolder } from '../stores/specs';
@@ -116,6 +117,7 @@ async function dispatchSelected() {
         <SearchField v-model="text" label="Find a spec" />
         <AppSelect v-model="status" class="list__status" small :options="OPTIONS" aria-label="Which specs are shown" />
       </div>
+      <RouterLink class="list__next" :to="NEXT">What comes next <AppIcon name="chevron-right" :size="13" /></RouterLink>
       <OutdatedSpecs v-model="outdated" />
       <MissingHeaders />
     </div>
@@ -216,6 +218,9 @@ async function dispatchSelected() {
 .list__roadmap svg {
   color: var(--ink-3);
 }
+.list__next {
+  display: none;
+}
 .list__none {
   margin: 0;
   padding: 10px 8px;
@@ -235,6 +240,24 @@ async function dispatchSelected() {
 @media (max-width: 900px) {
   .list__fold {
     display: none;
+  }
+  /* On a wide screen it stands beside the list. */
+  .list__next {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 40px;
+    padding: 0 10px;
+    border: 1px solid var(--rule-2);
+    border-radius: var(--r-sm);
+    background: var(--bg-card);
+    color: var(--ink);
+    font-size: var(--fs-base);
+    font-weight: var(--fw-medium);
+    text-decoration: none;
+  }
+  .list__next svg {
+    color: var(--ink-3);
   }
   .list__search input {
     font-size: 16px;

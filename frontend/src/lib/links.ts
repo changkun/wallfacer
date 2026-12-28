@@ -14,6 +14,9 @@ export const CHAT = '/chat';
 
 export const PLAN = '/plan';
 
+/** What comes next in the plan, which a narrow screen shows in place of the list. */
+export const NEXT: RouteLocationPathRaw = { path: PLAN, query: { view: 'next' } };
+
 /** The plan as a map of what depends on what. */
 export const MAP: RouteLocationPathRaw = { path: PLAN, query: { view: 'map' } };
 

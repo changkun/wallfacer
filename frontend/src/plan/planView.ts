@@ -26,7 +26,7 @@ export function usePlanView() {
   return computed<PlanView>({
     get() {
       if (route.query.view === 'map') return 'map';
-      return route.query.spec || route.query.task ? 'list' : kept.chosen;
+      return route.query.spec || route.query.task || route.query.view ? 'list' : kept.chosen;
     },
     set(view) {
       kept.choose(view);
