@@ -52,7 +52,7 @@ directions:
 
 This is how a person moves between levels of detail. Each page shows its own level, with
 the way up ("comes from") and the way down ("became"). There is no further page for it,
-and [Mission Control](../../docs/guide/mission-control.md) stays the picture of the whole.
+and [the map of the plan](../../docs/guide/plan-map.md) stays the picture of the whole.
 
 ## Four levels of autonomy, with the same words everywhere
 
