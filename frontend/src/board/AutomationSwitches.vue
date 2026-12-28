@@ -7,7 +7,7 @@ import { useAction } from '../ui/action';
 import { useRulesStore } from '../rules/rules';
 import { useConfigStore } from '../stores/config';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
-import type { WorkspaceState } from '../api/types';
+import type { AutomationSwitches as Switches } from '../api/types.gen';
 import { AUTOMATION, useAutomation, type Automation } from './automation';
 
 const config = useConfigStore();
@@ -21,8 +21,8 @@ const possible = computed(() => AUTOMATION.filter(({ id }) => {
 }));
 const saving = useAction(async (id: Automation, on: boolean) => {
   const here = workspace.id;
-  const now = await api<WorkspaceState>('PUT', inWorkspace('/automation'), { [id]: on });
-  if (here === workspace.id) workspace.state = now;
+  const now = await api<Switches>('PUT', inWorkspace('/automation'), { [id]: on });
+  if (here === workspace.id && workspace.state) workspace.state.automation = now;
 }, { failed: 'The switch was not changed.', key: (id) => id });
 </script>
 

@@ -729,6 +729,9 @@ Before you update:
 
 ### Fixed
 
+- A switch of the **automation** on the board can be pressed again. In v0.8.0 the switch did
+  change, but the page said that it had not, and then showed an empty board until it was
+  loaded again.
 - **The key of the console is given only to a browser at this computer.** Whoever opened the
   console through a proxy or a tunnel on your computer got it with the page, and so could a
   website whose name was made to lead there. With the key, one can start agents. If you have

@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { ServerConfig } from '../api/types';
 import type { AutomationSwitches } from '../api/types.gen';
 import { useConfigStore } from '../stores/config';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useToastStore } from '../ui/toast';
-import { aWorkspace, control, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { control, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
 import AutomationMenu from './AutomationMenu.vue';
 
 const on = (...which: (keyof AutomationSwitches)[]) => {
@@ -11,6 +12,8 @@ const on = (...which: (keyof AutomationSwitches)[]) => {
   for (const id of which) automation[id] = true;
   return { automation };
 };
+/** What the server answers to a change: the switches, and nothing else of the workspace. */
+const nowOn = (...which: (keyof AutomationSwitches)[]) => on(...which).automation;
 const switches = () => [...document.querySelectorAll('[role=switch]')].map((s) => s.getAttribute('aria-label'));
 
 let pinia: ReturnType<typeof stores>;
@@ -30,16 +33,17 @@ describe('the automation', () => {
   });
 
   it('changes one switch of the workspace', async () => {
-    const server = serve({ 'PUT /automation': aWorkspace('one', ['/srv/app'], on('autotest', 'autosubmit')) });
+    const server = serve({ 'PUT /automation': nowOn('autotest', 'autosubmit') });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
     await press('Submit');
     expect(server.calls.map((c) => [c.call, c.body])).toEqual([['PUT /automation', { autosubmit: true }]]);
     expect(control('Submit').getAttribute('aria-checked')).toBe('true');
+    expect(useOpenWorkspaceStore().folders).toEqual(['/srv/app']);
   });
 
   it('has a switch for each step, in the order in which they follow each other', async () => {
-    const server = serve({ 'PUT /automation': aWorkspace('one', ['/srv/app'], on('review')) });
+    const server = serve({ 'PUT /automation': nowOn('review') });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
     expect(switches()).toEqual(['Implement', 'Test', 'Review', 'Submit', 'Catch up']);
@@ -57,7 +61,7 @@ describe('the automation', () => {
 
   it('has a switch for the checks and one for the reviews of a repository on GitHub', async () => {
     openWorkspace('one', ['/srv/app'], { ...on('repair'), github: ['https://github.com/acme/app'] });
-    const server = serve({ 'PUT /automation': aWorkspace('one', ['/srv/app'], { ...on('repair', 'revise'), github: ['https://github.com/acme/app'] }) });
+    const server = serve({ 'PUT /automation': nowOn('repair', 'revise') });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
     expect(switches()).toEqual(['Implement', 'Test', 'Review', 'Submit', 'Catch up', 'Repair', 'Revise']);
