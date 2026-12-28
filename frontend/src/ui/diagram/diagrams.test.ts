@@ -10,7 +10,7 @@ vi.mock('mermaid', () => ({
 }));
 
 import mermaid from 'mermaid';
-import { enhanceMermaid, reinitMermaidTheme } from './mermaidRender';
+import { enhanceMermaid, reinitMermaidTheme } from './diagrams';
 
 // makeBlock builds the placeholder the markdown fence renderer emits: a
 // .mermaid-block with the source in a .mermaid-src <pre>, which is shown until

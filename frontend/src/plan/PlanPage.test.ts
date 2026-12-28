@@ -13,7 +13,7 @@ import Toaster from '../ui/Toaster.vue';
 import PlanPage from './PlanPage.vue';
 
 const mermaid = vi.hoisted(() => ({ enhanceMermaid: vi.fn(), watchThemeReinit: vi.fn() }));
-vi.mock('../lib/mermaidRender', () => mermaid);
+vi.mock('../ui/diagram/diagrams', () => mermaid);
 
 const Page = { components: { PlanPage, ConfirmDialog, Toaster }, template: '<PlanPage /><ConfirmDialog /><Toaster />' };
 const WS = '/home/ada/shop';

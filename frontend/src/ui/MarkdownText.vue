@@ -3,7 +3,7 @@
 // diagrams drawn. Its HTML is shown as text; see lib/markdown.ts.
 import { computed, nextTick, ref, watch } from 'vue';
 import { renderMarkdown } from '../lib/markdown';
-import { enhanceMermaid } from '../lib/mermaidRender';
+import { enhanceMermaid } from './diagram/diagrams';
 import { placeIn, type Inside } from '../lib/paths';
 
 const props = defineProps<{

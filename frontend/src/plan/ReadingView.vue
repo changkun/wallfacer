@@ -9,7 +9,7 @@ import CommentForm from '../comments/CommentForm.vue';
 import SendComments from '../comments/SendComments.vue';
 import { ownUnsent, useThreadStore } from '../comments/threads';
 import { renderDocument, renderMarkdown } from '../lib/markdown';
-import { enhanceMermaid } from '../lib/mermaidRender';
+import { enhanceMermaid } from '../ui/diagram/diagrams';
 import { getStored, setStored } from '../lib/storage';
 import { useSize } from '../lib/useSize';
 import AppDialog from '../ui/AppDialog.vue';

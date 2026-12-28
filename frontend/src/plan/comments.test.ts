@@ -11,7 +11,7 @@ import { alerts, control, FakeStream, field, fill, openWorkspace, press, Refusal
 import { aSpec, aTree } from '../../tests/specs';
 import PlanPage from './PlanPage.vue';
 
-vi.mock('../lib/mermaidRender', () => ({ enhanceMermaid: vi.fn(), watchThemeReinit: vi.fn() }));
+vi.mock('../ui/diagram/diagrams', () => ({ enhanceMermaid: vi.fn(), watchThemeReinit: vi.fn() }));
 
 const WS = '/home/ada/shop';
 /** One on the sentence in the middle of the spec. */

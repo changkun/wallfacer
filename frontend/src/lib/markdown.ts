@@ -16,7 +16,7 @@ import { escapeHtml } from './html';
 function markdown(html: boolean): MarkdownIt {
   const md = new MarkdownIt({ html, linkify: true });
 
-  // A diagram is drawn later, from the source in the page; see mermaidRender.ts.
+  // A diagram is drawn later, from the source in the page; see ui/diagram/diagrams.ts.
   const fence = md.renderer.rules.fence!;
   md.renderer.rules.fence = (tokens, i, options, env, self) => {
     if (tokens[i].info.trim() !== 'mermaid') return fence(tokens, i, options, env, self);

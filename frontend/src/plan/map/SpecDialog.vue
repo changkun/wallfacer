@@ -2,7 +2,7 @@
 // The text of a spec, over the graph.
 import { computed, nextTick, ref, watch } from 'vue';
 import { renderDocument } from '../../lib/markdown';
-import { enhanceMermaid } from '../../lib/mermaidRender';
+import { enhanceMermaid } from '../../ui/diagram/diagrams';
 import { nameOf } from '../specStatus';
 import { specText, withoutTitle } from '../specText';
 import { useSpecFile } from '../useSpecFile';

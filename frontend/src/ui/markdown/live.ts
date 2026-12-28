@@ -5,7 +5,7 @@ import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import { EditorSelection, EditorState, Prec, RangeSet, StateEffect, StateField, type Extension, type Line, type Range } from '@codemirror/state';
 import { Decoration, EditorView, keymap, WidgetType, type DecorationSet } from '@codemirror/view';
 import { renderMarkdown } from '../../lib/markdown';
-import { enhanceMermaid } from '../../lib/mermaidRender';
+import { enhanceMermaid } from '../diagram/diagrams';
 import { BEGUN } from './formats';
 
 type SyntaxNode = ReturnType<ReturnType<typeof syntaxTree>['resolveInner']>;

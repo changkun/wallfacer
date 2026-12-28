@@ -4,7 +4,7 @@ import LocalDocsPage from './LocalDocsPage.vue';
 import { docPage, headingRead } from './page';
 
 const { enhanceMermaid, watchThemeReinit } = vi.hoisted(() => ({ enhanceMermaid: vi.fn(), watchThemeReinit: vi.fn() }));
-vi.mock('../lib/mermaidRender', () => ({ enhanceMermaid, watchThemeReinit }));
+vi.mock('../ui/diagram/diagrams', () => ({ enhanceMermaid, watchThemeReinit }));
 
 const LIST = [
   { slug: 'guide/usage', title: 'Usage Guide', category: 'guide', section: 'Get Started', order: 0 },

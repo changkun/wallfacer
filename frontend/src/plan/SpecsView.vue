@@ -3,7 +3,7 @@
 // or what can be done next while it names none. On a narrow screen it is the list or the page.
 import { computed, onMounted, toRef } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
-import { watchThemeReinit } from '../lib/mermaidRender';
+import { watchThemeReinit } from '../ui/diagram/diagrams';
 import { PLAN } from '../lib/links';
 import { useFileComments } from '../comments/fileComments';
 import { useAuthStore } from '../stores/auth';
