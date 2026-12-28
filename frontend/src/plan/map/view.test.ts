@@ -1,11 +1,12 @@
 import { expect, test } from 'vitest';
-import { fit, LARGEST, MARGIN, neighbour, reveal, zoom } from './view';
+import { fit, LARGEST, zoom } from '../../ui/view';
+import { MARGIN, neighbour, reveal } from './view';
 
 const seen = (view: { x: number; y: number; scale: number }, p: { x: number; y: number }) => ({ x: p.x * view.scale + view.x, y: p.y * view.scale + view.y });
 
 test.each([[390, 420], [760, 560], [1100, 700]])('a wide graph is wholly in sight at %i by %i, with room for its names', (width, height) => {
   const corners = [{ x: 0, y: 0 }, { x: 2400, y: 0 }, { x: 0, y: 900 }, { x: 2400, y: 900 }];
-  const view = fit(corners, { width, height });
+  const view = fit(corners, { width, height }, MARGIN);
   for (const p of corners.map((c) => seen(view, c))) {
     expect(p.x).toBeGreaterThanOrEqual(MARGIN.side - 0.01);
     expect(p.x).toBeLessThanOrEqual(width - MARGIN.side + 0.01);
@@ -15,7 +16,7 @@ test.each([[390, 420], [760, 560], [1100, 700]])('a wide graph is wholly in sigh
 });
 
 test('a small graph is not blown up, and one node is in the middle', () => {
-  const view = fit([{ x: 50, y: 50 }], { width: 400, height: 300 });
+  const view = fit([{ x: 50, y: 50 }], { width: 400, height: 300 }, MARGIN);
   expect(view.scale).toBe(1);
   expect(seen(view, { x: 50, y: 50 }).x).toBe(200);
 });

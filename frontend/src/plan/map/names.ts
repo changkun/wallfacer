@@ -1,7 +1,7 @@
 // The names of the nodes on the drawing. They have the same size however far
 // the graph is zoomed out, so there is not always room for all of them: those
 // that matter most get it first, and zooming in brings the others.
-import type { Point } from './view';
+import type { Point } from '../../ui/view';
 
 /** What a letter takes where the text cannot be measured. */
 const LETTER = 5.9;

@@ -3,13 +3,15 @@
 // what comes first to what comes after. It starts with everything in sight; it
 // is moved by dragging or scrolling, zoomed with two fingers, the wheel or the
 // buttons, and walked through with the arrow keys.
-import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
+import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue';
 import type { GraphEdge, GraphNode } from '../../api/types';
-import AppIcon from '../../ui/AppIcon.vue';
+import { useView } from '../../ui/useView';
+import { fit, type Point } from '../../ui/view';
+import ViewTools from '../../ui/ViewTools.vue';
 import { stateOf, type Graph } from './graph';
 import { layout } from './layout';
 import { BELOW, LINE, namesWithRoom, type WidthOf } from './names';
-import { fit, MARGIN, neighbour, reveal, zoom, type Point, type View } from './view';
+import { MARGIN, neighbour, reveal } from './view';
 
 const props = defineProps<{
   graph: Graph;
@@ -20,10 +22,6 @@ const props = defineProps<{
 const emit = defineEmits<{ select: [id: string]; open: [id: string] }>();
 
 const area = ref<HTMLElement | null>(null);
-const size = reactive({ width: 800, height: 600 });
-const view = ref<View>({ x: 0, y: 0, scale: 1 });
-/** Whether the person has chosen the part in sight. */
-let chosen = false;
 
 // The nodes that were dragged stay where they were put until the graph has others.
 const moved = reactive(new Map<string, Point>());
@@ -33,10 +31,16 @@ const at = computed(() => new Map([...placed.value, ...[...moved].filter(([id]) 
 function place() {
   placed.value = layout(props.graph.nodes, props.graph.edges, { width: size.width - 2 * MARGIN.side, height: size.height - MARGIN.top - MARGIN.bottom });
 }
-function showAll() {
-  view.value = fit(at.value.values(), size);
-  chosen = false;
-}
+const { view, size, showAll, zoomBy, pressed, on } = useView(area, {
+  whole: (room) => fit(at.value.values(), room, MARGIN),
+  onSize() { if (!moved.size) place(); },
+  // A node goes with the pointer that is on it.
+  grab(e) {
+    const id = (e.target as Element).closest<SVGElement>('[data-node]')?.dataset.node;
+    const from = id && at.value.get(id);
+    return from ? (by) => moved.set(id, { x: from.x + by.x / view.value.scale, y: from.y + by.y / view.value.scale }) : undefined;
+  },
+});
 function reset() {
   moved.clear();
   place();
@@ -45,15 +49,6 @@ function reset() {
 const structure = computed(() => `${props.graph.nodes.map((n) => n.id).join()}|${props.graph.edges.map((e) => `${e.from}>${e.to}`).join()}`);
 watch(structure, reset, { immediate: true });
 
-function measure() {
-  const el = area.value;
-  if (!el?.clientWidth || !el.clientHeight) return;
-  if (el.clientWidth === size.width && el.clientHeight === size.height) return;
-  [size.width, size.height] = [el.clientWidth, el.clientHeight];
-  if (chosen) return;
-  if (!moved.size) place();
-  showAll();
-}
 /** Measures a name in the typeface of the page, once that is loaded. */
 const widthOf = shallowRef<WidthOf>();
 async function measureText() {
@@ -68,14 +63,7 @@ async function measureText() {
     return known.get(text)!;
   };
 }
-let resized: ResizeObserver | undefined;
-onMounted(() => {
-  measure();
-  void measureText();
-  resized = new ResizeObserver(measure);
-  resized.observe(area.value!);
-});
-onBeforeUnmount(() => resized?.disconnect());
+onMounted(measureText);
 
 // --- What is drawn, in points of the screen relative to view.x and view.y. ---
 
@@ -109,66 +97,6 @@ function path({ from, to }: GraphEdge): string {
   return `M${x1} ${a.y}C${x1 + bend} ${a.y} ${x2 - bend} ${b.y} ${x2} ${b.y}`;
 }
 
-// --- Moving it. One finger or the mouse moves the graph or a node, two zoom. ---
-
-const fingers = new Map<number, Point>();
-let drag: { id: string | null; start: Point; origin: Point; going: boolean } | null = null;
-const local = (e: { clientX: number; clientY: number }): Point => {
-  const box = area.value!.getBoundingClientRect();
-  return { x: e.clientX - box.left, y: e.clientY - box.top };
-};
-const gap = ([a, b]: Point[]) => Math.hypot(a.x - b.x, a.y - b.y) || 1;
-const middle = ([a, b]: Point[]) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-
-function onDown(e: PointerEvent) {
-  if (e.button) return;
-  fingers.set(e.pointerId, local(e));
-  if (fingers.size > 1) {
-    drag = null;
-    return;
-  }
-  const id = (e.target as Element).closest<SVGElement>('[data-node]')?.dataset.node ?? null;
-  drag = { id, start: local(e), origin: id ? at.value.get(id)! : view.value, going: false };
-}
-function onMove(e: PointerEvent) {
-  const before = [...fingers.values()];
-  if (!fingers.has(e.pointerId)) return;
-  const now = local(e);
-  fingers.set(e.pointerId, now);
-  if (before.length > 1) {
-    const after = [...fingers.values()];
-    const zoomed = zoom(view.value, gap(after) / gap(before), middle(before));
-    view.value = { ...zoomed, x: zoomed.x + middle(after).x - middle(before).x, y: zoomed.y + middle(after).y - middle(before).y };
-    chosen = true;
-    return;
-  }
-  if (!drag) return;
-  const by = { x: now.x - drag.start.x, y: now.y - drag.start.y };
-  if (!drag.going) {
-    // A press that trembles is still a press.
-    if (Math.hypot(by.x, by.y) < 5) return;
-    drag.going = true;
-    area.value!.setPointerCapture?.(e.pointerId);
-  }
-  chosen = true;
-  if (drag.id) moved.set(drag.id, { x: drag.origin.x + by.x / view.value.scale, y: drag.origin.y + by.y / view.value.scale });
-  else view.value = { ...view.value, x: drag.origin.x + by.x, y: drag.origin.y + by.y };
-}
-function onUp(e: PointerEvent) {
-  fingers.delete(e.pointerId);
-  drag = null;
-}
-function onWheel(e: WheelEvent) {
-  view.value = e.ctrlKey || e.metaKey
-    ? zoom(view.value, Math.exp(-e.deltaY / 200), local(e))
-    : { ...view.value, x: view.value.x - e.deltaX, y: view.value.y - e.deltaY };
-  chosen = true;
-}
-function zoomBy(by: number) {
-  view.value = zoom(view.value, by, { x: size.width / 2, y: size.height / 2 });
-  chosen = true;
-}
-
 // --- The keyboard. Tab reaches one node, the arrow keys go to the others. ---
 
 const entry = computed(() => [focused.value, props.selected, props.graph.nodes[0]?.id].find((id) => id && at.value.has(id)));
@@ -183,10 +111,7 @@ function onKeydown(e: KeyboardEvent) {
   const next = id && neighbour(at.value, id, e.key);
   if (next) area.value!.querySelector<SVGElement>(`[data-node="${CSS.escape(next)}"]`)?.focus();
   else if (id && (e.key === 'Enter' || e.key === ' ')) emit('select', id);
-  else if (e.key === '+' || e.key === '=') zoomBy(1.3);
-  else if (e.key === '-') zoomBy(1 / 1.3);
-  else if (e.key === '0') showAll();
-  else if (!id || !e.key.startsWith('Arrow')) return;
+  else if (!pressed(e.key) && !(id && e.key.startsWith('Arrow'))) return;
   e.preventDefault();
 }
 // Selected in a list beside the drawing, it may be out of sight.
@@ -196,10 +121,7 @@ const describe = (n: GraphNode) => `${n.kind === 'spec' ? 'Spec' : n.status === 
 </script>
 
 <template>
-  <div
-    ref="area" class="graph" @wheel.prevent="onWheel" @keydown="onKeydown"
-    @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointercancel="onUp"
-  >
+  <div ref="area" class="graph" @keydown="onKeydown" v-on="on">
     <svg class="graph__svg" role="group" aria-label="Specs and tasks. The arrow keys go from one to the next.">
       <defs>
         <marker v-for="kind in ['plain', 'dispatch', 'chain']" :id="`graph-arrow-${kind}`" :key="kind" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto">
@@ -228,12 +150,9 @@ const describe = (n: GraphNode) => `${n.kind === 'spec' ? 'Spec' : n.status === 
         </g>
       </g>
     </svg>
-    <div class="graph__tools" @pointerdown.stop>
+    <ViewTools :zoom-by="zoomBy" :show-all="showAll">
       <button v-if="moved.size" type="button" class="btn quiet" @click="reset">Reset layout</button>
-      <button type="button" class="icon-btn" title="Smaller (-)" aria-label="Smaller" @click="zoomBy(1 / 1.3)"><AppIcon name="minus" :size="14" /></button>
-      <button type="button" class="icon-btn" title="Larger (+)" aria-label="Larger" @click="zoomBy(1.3)"><AppIcon name="add" :size="14" /></button>
-      <button type="button" class="icon-btn" title="Show everything (0)" aria-label="Show everything" @click="showAll"><AppIcon name="fit" :size="14" /></button>
-    </div>
+    </ViewTools>
     <div class="graph__note"><slot /></div>
   </div>
 </template>
@@ -350,19 +269,6 @@ const describe = (n: GraphNode) => `${n.kind === 'spec' ? 'Spec' : n.status === 
   transform: scale(1.5);
   opacity: 0.5;
   animation: spread 2s ease-out infinite;
-}
-.graph__tools {
-  position: absolute;
-  right: 8px;
-  top: 8px;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--rule);
-  border-radius: var(--r-sm);
-  background: var(--bg-card);
-  cursor: default;
 }
 .graph__note {
   position: absolute;
