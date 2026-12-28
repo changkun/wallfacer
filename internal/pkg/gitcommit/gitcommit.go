@@ -19,10 +19,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 
 	"latere.ai/x/pkg/cmdexec"
 	"latere.ai/x/pkg/gitutil"
+
+	"latere.ai/x/wallfacer/internal/pkg/keylock"
 )
 
 var (
@@ -36,24 +37,9 @@ var (
 	ErrEditsStashed = errors.New("uncommitted edits are kept in the stash")
 )
 
-var (
-	locksMu sync.Mutex
-	locks   = map[string]*sync.Mutex{}
-)
-
-// lock keeps two commits of this process out of one repository's index at the
+// locks keep two commits of this process out of one repository's index at the
 // same time. The key is the root, so that directories of one repository share it.
-func lock(root string) func() {
-	locksMu.Lock()
-	mu, ok := locks[root]
-	if !ok {
-		mu = &sync.Mutex{}
-		locks[root] = mu
-	}
-	locksMu.Unlock()
-	mu.Lock()
-	return mu.Unlock
-}
+var locks keylock.Locks[string]
 
 // repo is a directory inside a repository.
 type repo struct {
@@ -191,7 +177,7 @@ func Files(ctx context.Context, dir, message string, paths []string, flags ...st
 	if !ok || len(paths) == 0 {
 		return nil, nil
 	}
-	defer lock(r.root)()
+	defer locks.Lock(r.root)()
 	return r.commit(ctx, message, paths, flags)
 }
 
@@ -245,7 +231,7 @@ func Revert(ctx context.Context, dir, sha, message string) ([]string, error) {
 	if !ok {
 		return nil, fmt.Errorf("%s is not inside a repository", dir)
 	}
-	defer lock(r.root)()
+	defer locks.Lock(r.root)()
 
 	out, err := cmdexec.Git(dir, "diff-tree", "-r", "-z", "--root", "--no-commit-id", "--name-only",
 		"--no-renames", "--relative", sha).WithContext(ctx).OutputBytes()
