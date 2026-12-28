@@ -5,6 +5,7 @@ package flow
 
 import (
 	"slices"
+	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/yamldir"
 	"latere.ai/x/wallfacer/internal/store"
@@ -48,10 +49,12 @@ func NewRegistry(flows ...Flow) *Registry {
 	return reg
 }
 
-// Get returns the Flow with the given slug and whether it was found.
-// The returned Flow is a deep copy so the caller cannot mutate
-// registry state by assigning to Steps or RunInParallelWith.
+// Get returns a copy of the flow with the given slug, and whether there is one. There is one for
+// every agent, see [OfAgent], whether or not the agent exists.
 func (r *Registry) Get(slug string) (Flow, bool) {
+	if agent, alone := strings.CutPrefix(slug, ofAgent); alone && agent != "" {
+		return Flow{Slug: slug, Name: agent, Steps: []Step{{AgentSlug: agent}}}, true
+	}
 	f, ok := r.byKey[slug]
 	if !ok {
 		return Flow{}, false
@@ -76,18 +79,18 @@ func (r *Registry) List() []Flow {
 // differs per caller (FlowID vs RoutineSpawnFlow).
 func (r *Registry) resolveExplicit(t *store.Task, explicitFlow func(*store.Task) string) string {
 	if t == nil {
-		return "implement"
+		return Usual
 	}
 	// A task or routine pinned to a since-removed slug must keep dispatching
 	// rather than resolve to a slug that no longer exists; fall back to the
 	// default flow. User-authored flows are registered, so they resolve to
 	// themselves.
 	if s := explicitFlow(t); s != "" {
-		if _, ok := r.byKey[s]; ok {
+		if _, ok := r.Get(s); ok {
 			return s
 		}
 	}
-	return "implement"
+	return Usual
 }
 
 // ResolveForTask returns the slug of the flow a task should run against: the

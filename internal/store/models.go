@@ -268,9 +268,13 @@ type Task struct {
 	SessionID        *string    `json:"session_id"`
 	FreshStart       bool       `json:"fresh_start,omitzero"`
 	Result           *string    `json:"result"`
-	// Trace is the record of an agentic run, a JSON object with nodes and edges.
-	Trace             *string                        `json:"trace,omitzero"`
-	StopReason        *string                        `json:"stop_reason"`
+	StopReason       *string    `json:"stop_reason"`
+	// Steps are the turns of the agents in the present attempt, the first one first. A task
+	// that is in progress has those that work now among them.
+	Steps []StepRun `json:"steps,omitempty"`
+	// Conversations are, by the short name of an agent, where it goes on. SessionID is the one
+	// of the agent that has changed the files last.
+	Conversations     map[string]Conversation        `json:"conversations,omitempty"`
 	Turns             int                            `json:"turns"`
 	Budget            Budget                         `json:"budget,omitzero"`
 	Usage             TaskUsage                      `json:"usage"`

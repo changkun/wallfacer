@@ -5,9 +5,8 @@
 // a directory, and the order in which their steps run.
 //
 // A [Flow] is an ordered list of steps. Each step names a role of
-// [latere.ai/x/wallfacer/internal/agents]; some run side by side, and some may
-// be left out. [Execute] walks the steps and leaves the work of each one to its
-// [Crew], which internal/runner implements. The built-in flow implement and the
-// flows marked as agentic do not go through it; the runner has its own ways for
-// them.
+// [latere.ai/x/wallfacer/internal/agents]; some are done side by side, and some judge the work
+// and send it back. [Execute] walks the steps, and leaves the work of each one to the function
+// that it is given, which is in internal/runner. There is no other way in which a task is
+// worked on.
 package flow

@@ -6,123 +6,70 @@ package handler
 import (
 	"encoding/json/v2"
 	"net/http"
-	"net/http/httptest"
-	"strings"
+	"reflect"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/agents"
-	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// TestDescribeFlow_AgenticFields asserts describeFlow serializes the agentic
-// execution fields (agentic/dynamic/topology/max_handoff_depth), and that an
-// ordinary flow omits them so its response stays byte-identical.
-func TestDescribeFlow_AgenticFields(t *testing.T) {
+// What is saved of a workflow comes back as it was, with the names of its agents.
+func TestCreateFlow_KeepsAllOfIt(t *testing.T) {
 	t.Parallel()
-	resp := describeFlow(flow.Flow{
-		Slug: "mesh", Name: "Mesh", Agentic: true, Dynamic: true,
-		Topology: flow.TopologyMesh, MaxHandoffDepth: 4,
-		Steps: []flow.Step{{AgentSlug: "lead"}},
-	}, agents.NewBuiltinRegistry())
-	if !resp.Agentic || !resp.Dynamic || resp.Topology != "mesh" || resp.MaxHandoffDepth != 4 {
-		t.Errorf("agentic fields not serialized: %+v", resp)
-	}
-	plain, _ := json.Marshal(describeFlow(flow.Flow{
-		Slug: "impl", Name: "Implement", Steps: []flow.Step{{AgentSlug: "impl"}},
-	}, agents.NewBuiltinRegistry()), jsonopt.Write)
-	for _, k := range []string{"agentic", "dynamic", "topology", "max_handoff_depth"} {
-		if strings.Contains(string(plain), k) {
-			t.Errorf("ordinary flow leaked %q: %s", k, plain)
-		}
+	h, _ := newTestHandlerWithPrompts(t)
+	for name, tc := range map[string]struct {
+		body string
+		want FlowResponse
+	}{
+		"in order": {
+			`{"slug":"checked","name":"Checked","description":"D","steps":[{"agent_slug":"impl"},{"agent_slug":"test","back_to":"impl","at_most":2,"input_from":"impl","optional":true}]}`,
+			FlowResponse{Slug: "checked", Name: "Checked", Description: "D", Steps: []StepResponse{
+				{AgentSlug: "impl", AgentName: "Implementation"},
+				{AgentSlug: "test", AgentName: "Testing", Optional: true, InputFrom: "impl", BackTo: "impl", AtMost: 2},
+			}},
+		},
+		"handing on": {
+			`{"slug":"mesh","name":"Mesh","dynamic":true,"topology":"mesh","max_handoff_depth":4,"steps":[{"agent_slug":"impl"},{"agent_slug":"test"}]}`,
+			FlowResponse{Slug: "mesh", Name: "Mesh", Dynamic: true, Topology: "mesh", MaxHandoffDepth: 4, Steps: []StepResponse{
+				{AgentSlug: "impl", AgentName: "Implementation"}, {AgentSlug: "test", AgentName: "Testing"},
+			}},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			created := callRoute(t, h.CreateFlow, http.MethodPost, "/api/flows", tc.body)
+			if created.Code != http.StatusCreated {
+				t.Fatalf("status %d: %s", created.Code, created.Body)
+			}
+			read := callRoute(t, h.GetFlow, http.MethodGet, "/", "", "slug", tc.want.Slug)
+			var got FlowResponse
+			if err := json.UnmarshalRead(read.Body, &got, jsonopt.Read); err != nil || !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("read %+v, %v, want %+v", got, err, tc.want)
+			}
+		})
 	}
 }
 
-// TestFlowWrite_AgenticFieldsRoundTrip asserts the write request carries the
-// agentic execution knobs onto the flow (so the editor can persist them), and
-// that a topology has to exist and a depth cannot be negative.
-func TestFlowWrite_AgenticFieldsRoundTrip(t *testing.T) {
+// The workflows that come with the program are those that run, without the agents that work for
+// every task.
+func TestListFlows_BuiltIn(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
-
-	req := flowWriteRequest{
-		Slug: "mesh-demo", Name: "Mesh Demo",
-		Agentic: true, Dynamic: true, Topology: "mesh", MaxHandoffDepth: 4,
-		Steps: []flowStepWriteInput{{AgentSlug: "impl"}, {AgentSlug: "test"}},
-	}
-	f := req.toFlow()
-	if !f.Agentic || !f.Dynamic || f.Topology != flow.TopologyMesh || f.MaxHandoffDepth != 4 {
-		t.Errorf("agentic fields not carried onto flow: %+v", f)
-	}
-	known := h.agentsRegistry()
-	if refused := req.refusal(known); refused != nil {
-		t.Errorf("a mesh was refused with %s", refused.failure.Code())
-	}
-
-	unknown, negative, standard := req, req, req
-	unknown.Topology = "ring"
-	negative.MaxHandoffDepth = -1
-	standard.Topology = ""
-	if refused := unknown.refusal(known); refused == nil || refused.failure != failFlowTopology {
-		t.Errorf("an unknown topology: %+v", refused)
-	}
-	if refused := negative.refusal(known); refused == nil || refused.failure != failFlowHandoffDepth {
-		t.Errorf("a negative depth: %+v", refused)
-	}
-	if refused := standard.refusal(known); refused != nil {
-		t.Errorf("no topology was refused with %s", refused.failure.Code())
-	}
-}
-
-// TestListFlows_ReturnsBuiltins asserts every built-in flow shows up
-// with a non-empty slug/name, declares builtin=true, and that the
-// "implement" flow includes the terminal parallel triple.
-func TestListFlows_ReturnsBuiltins(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithPrompts(t)
-	req := httptest.NewRequest(http.MethodGet, "/api/flows", nil)
-	w := httptest.NewRecorder()
-	h.ListFlows(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200; body=%s", w.Code, w.Body.String())
-	}
+	listed := callRoute(t, h.ListFlows, http.MethodGet, "/api/flows", "")
 	var got []FlowResponse
-	if err := json.UnmarshalRead(w.Body, &got, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
+	if err := json.UnmarshalRead(listed.Body, &got, jsonopt.Read); err != nil {
+		t.Fatal(err)
 	}
-	bySlug := map[string]FlowResponse{}
+	steps := map[string][]StepResponse{}
 	for _, f := range got {
-		if f.Slug == "" {
-			t.Errorf("empty slug in response")
+		if !f.Builtin || f.Name == "" || f.Description == "" {
+			t.Errorf("%+v is not a workflow of the program that says what it does", f)
 		}
-		if f.Name == "" {
-			t.Errorf("%s: empty name", f.Slug)
-		}
-		if !f.Builtin {
-			t.Errorf("%s: expected builtin=true", f.Slug)
-		}
-		bySlug[f.Slug] = f
+		steps[f.Slug] = f.Steps
 	}
-	for _, slug := range []string{"implement"} {
-		if _, ok := bySlug[slug]; !ok {
-			t.Errorf("missing expected flow %q", slug)
-		}
+	want := map[string][]StepResponse{
+		"implement":           {{AgentSlug: "impl", AgentName: "Implementation"}},
+		"implement-and-check": {{AgentSlug: "impl", AgentName: "Implementation"}, {AgentSlug: "test", AgentName: "Testing", BackTo: "impl", AtMost: 3}},
 	}
-	impl, ok := bySlug["implement"]
-	if !ok {
-		t.Fatal("implement flow missing")
-	}
-	// Confirm parallel triple surfaces in the step list.
-	triple := map[string]bool{"commit-msg": false, "title": false, "oversight": false}
-	for _, s := range impl.Steps {
-		if _, ok := triple[s.AgentSlug]; ok {
-			triple[s.AgentSlug] = len(s.RunInParallelWith) == 2
-		}
-	}
-	for slug, ok := range triple {
-		if !ok {
-			t.Errorf("implement step %q missing expected run_in_parallel_with pair", slug)
-		}
+	if !reflect.DeepEqual(steps, want) {
+		t.Errorf("steps %+v, want %+v", steps, want)
 	}
 }

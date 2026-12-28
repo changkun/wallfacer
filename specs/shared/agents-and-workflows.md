@@ -120,7 +120,7 @@ the server loses its fleets. `agentic` in a file is read and means nothing.
 ### What is recorded
 
 `Task.Steps` has an entry for each turn of an agent in the present attempt: the agent, the
-turn, when it began and ended, how it ended (`done`, `passed`, `sent_back`, `failed`,
+turn, when it began and ended, how it ended (`done`, `passed`, `not_passed`, `failed`,
 `stopped`), who gave it the work, and the conversation. It is written when the turn begins and
 when it ends, so a screen that shows the task shows the workflow live. Time and cost come from
 the records that a turn has already. `Task.Trace`, its route and its events go. A trace that a

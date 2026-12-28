@@ -3,19 +3,17 @@
 // one of its runs.
 import { computed, ref } from 'vue';
 import { api } from '../api/client';
-import type { Flow, TaskTrace } from '../api/types';
+import type { Flow } from '../api/types';
 import { instant } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
-import { inWorkspace } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
 import { useDialogStore } from '../ui/dialog';
-import { useResource } from '../ui/resource';
 import FleetDrawing from './FleetDrawing.vue';
-import { INSIDE, whatItDoes } from './fleetText';
+import { whatItDoes } from './fleetText';
 import { coordinationOf, stagesOf } from './flowDraft';
 
 const props = defineProps<{ fleet: Flow }>();
@@ -27,20 +25,15 @@ const dialog = useDialogStore();
 const how = computed(() => coordinationOf(props.fleet));
 const stages = computed(() => stagesOf(props.fleet.steps));
 const missing = computed(() => stages.value.flat().filter((s) => !s.name).map((s) => `“${s.agent}”`));
-const inside = computed(() => how.value !== 'sequence' || !!props.fleet.agentic);
 
-const runs = computed(() => tasks.tasks.filter((t) => t.flow_id === props.fleet.slug && t.trace).sort((a, b) => instant(b.created_at) - instant(a.created_at)));
+const runs = computed(() => tasks.tasks.filter((t) => t.flow_id === props.fleet.slug && t.steps?.length).sort((a, b) => instant(b.created_at) - instant(a.created_at)));
 const run = ref('');
 const choices = computed(() => [
   { value: '', label: 'No run' },
   ...runs.value.map((t) => ({ value: t.id, label: taskName(t), hint: TASK_STATUS[t.status].label })),
 ]);
-const trace = useResource(
-  async (signal) => (run.value ? api<TaskTrace>('GET', inWorkspace(`/tasks/${run.value}/trace`), undefined, signal) : null),
-  { reloadOn: [() => runs.value.find((t) => t.id === run.value)?.updated_at], forgetOn: [run] },
-);
-// The runtime names each agent of a run by its short name.
-const states = computed(() => Object.fromEntries((trace.data.value?.nodes ?? []).map((n) => [n.name, n.status])));
+/** How the last turn of each agent has ended. */
+const states = computed(() => Object.fromEntries((runs.value.find((t) => t.id === run.value)?.steps ?? []).map((s) => [s.agent, s.outcome || 'running'])));
 
 const deleting = useAction(() => api('DELETE', `/api/flows/${props.fleet.slug}`), { failed: 'The fleet was not deleted.' });
 async function remove() {
@@ -69,11 +62,9 @@ async function remove() {
       <AppIcon name="alert" :size="14" /> This fleet names {{ missing.length > 1 ? 'agents that do' : 'an agent that does' }} not exist: {{ missing.join(', ') }}. Tasks that use it fail until you edit it.
     </p>
     <p v-if="whatItDoes(fleet)" class="fleet__about">{{ whatItDoes(fleet) }}</p>
-    <p v-if="inside" class="fleet__about">{{ INSIDE }}</p>
     <div v-if="runs.length" class="fleet__run">
       <span>Show a run</span>
       <AppSelect v-model="run" :options="choices" aria-label="Show a run" small />
-      <span v-if="trace.error.value" class="fleet__failed" role="alert">The run could not be loaded. {{ trace.error.value }}</span>
     </div>
     <div class="fleet__drawing">
       <FleetDrawing :key="fleet.slug" :stages="stages" :how="how" :fleet="fleet.slug" :states="states" @open="emit('open-agent', $event)" />
@@ -144,9 +135,6 @@ async function remove() {
   margin-top: 12px;
   font-size: var(--fs-base);
   color: var(--ink-2);
-}
-.fleet__failed {
-  color: var(--err-ink);
 }
 .fleet__drawing {
   margin-top: 20px;

@@ -6,6 +6,7 @@ package flow
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -39,64 +40,43 @@ steps:
 	}
 }
 
-func TestLoadUserFlows_ReadsAgenticDynamicFields(t *testing.T) {
+// A file of an earlier version is read as what it says, without what means nothing any more.
+func TestLoadUserFlows_OfAnEarlierVersion(t *testing.T) {
 	dir := t.TempDir()
-	yaml := `slug: mesh-flow
-name: Mesh Flow
-agentic: true
-dynamic: true
-topology: mesh
-max_handoff_depth: 4
-steps:
-  - agent_slug: planner
-  - agent_slug: builder
-`
-	if err := os.WriteFile(filepath.Join(dir, "mesh.yaml"), []byte(yaml), 0o644); err != nil {
-		t.Fatalf("write: %v", err)
+	for name, content := range map[string]string{
+		"a.yaml": "slug: mesh-flow\nname: Mesh\nagentic: true\ndynamic: true\ntopology: mesh\nmax_handoff_depth: 4\nsteps:\n  - agent_slug: planner\n  - agent_slug: builder\n",
+		"b.yaml": "slug: a-copy\nname: Copy\nsteps:\n  - agent_slug: impl\n  - agent_slug: commit-msg\n    run_in_parallel_with: [title]\n  - agent_slug: title\n" +
+			"  - agent_slug: late\n    input_from: title\n    run_in_parallel_with: [oversight]\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
-	flows, _, err := LoadUserFlows(dir)
-	if err != nil {
-		t.Fatalf("LoadUserFlows: %v", err)
+	flows, problems, err := LoadUserFlows(dir)
+	if err != nil || len(problems) > 0 {
+		t.Fatalf("%v, %v", err, problems)
 	}
-	if len(flows) != 1 {
-		t.Fatalf("flows = %d, want 1", len(flows))
+	want := []Flow{
+		{Slug: "mesh-flow", Name: "Mesh", Dynamic: true, Topology: TopologyMesh, MaxHandoffDepth: 4, Steps: []Step{{AgentSlug: "planner"}, {AgentSlug: "builder"}}},
+		{Slug: "a-copy", Name: "Copy", Steps: []Step{{AgentSlug: "impl"}, {AgentSlug: "late", RunInParallelWith: []string{}}}},
 	}
-	f := flows[0]
-	if !f.Agentic || !f.Dynamic {
-		t.Errorf("agentic=%v dynamic=%v, want both true", f.Agentic, f.Dynamic)
-	}
-	if f.Topology != TopologyMesh {
-		t.Errorf("topology = %q, want mesh", f.Topology)
-	}
-	if f.MaxHandoffDepth != 4 {
-		t.Errorf("max_handoff_depth = %d, want 4", f.MaxHandoffDepth)
+	if !reflect.DeepEqual(flows, want) {
+		t.Errorf("read %+v, want %+v", flows, want)
 	}
 }
 
-func TestWriteAndLoadUserFlow_AgenticRoundTrip(t *testing.T) {
+func TestWriteUserFlow_KeepsAllOfIt(t *testing.T) {
 	dir := t.TempDir()
 	f := Flow{
-		Slug:            "mesh-flow",
-		Name:            "Mesh Flow",
-		Agentic:         true,
-		Dynamic:         true,
-		Topology:        TopologyMesh,
-		MaxHandoffDepth: 3,
-		Steps:           []Step{{AgentSlug: "planner"}, {AgentSlug: "builder"}},
+		Slug: "mesh-flow", Name: "Mesh", Description: "All of it", Dynamic: true, Topology: TopologyMesh, MaxHandoffDepth: 3,
+		Steps: []Step{{AgentSlug: "planner"}, {AgentSlug: "judge", Optional: true, InputFrom: "planner", BackTo: "planner", AtMost: 2}, {AgentSlug: "other", RunInParallelWith: []string{"judge"}}},
 	}
 	if err := WriteUserFlow(dir, f); err != nil {
-		t.Fatalf("WriteUserFlow: %v", err)
+		t.Fatal(err)
 	}
 	flows, _, err := LoadUserFlows(dir)
-	if err != nil {
-		t.Fatalf("LoadUserFlows: %v", err)
-	}
-	if len(flows) != 1 {
-		t.Fatalf("flows = %d, want 1", len(flows))
-	}
-	got := flows[0]
-	if !got.Agentic || !got.Dynamic || got.Topology != TopologyMesh || got.MaxHandoffDepth != 3 {
-		t.Errorf("round-trip mismatch: %+v", got)
+	if err != nil || len(flows) != 1 || !reflect.DeepEqual(flows[0], f) {
+		t.Errorf("read %+v, %v, want %+v", flows, err, f)
 	}
 }
 
@@ -132,11 +112,16 @@ func TestBrokenFlowFile(t *testing.T) {
 	const steps = "steps:\n  - agent_slug: impl\n"
 	for name, tc := range map[string]struct{ body, want string }{
 		"not YAML":           {"slug: [unclosed", "yaml:"},
-		"no name":            {"slug: some-flow\n" + steps, "name is required"},
-		"no steps":           {"slug: some-flow\nname: N\n", "at least one step"},
-		"step without agent": {"slug: some-flow\nname: N\nsteps:\n  - optional: true\n", "missing agent_slug"},
-		"agent twice":        {"slug: some-flow\nname: N\n" + steps + "  - agent_slug: impl\n", "duplicate agent_slug"},
+		"no name":            {"slug: some-flow\n" + steps, "it has no name"},
+		"no steps":           {"slug: some-flow\nname: N\n", "it has no steps"},
+		"step without agent": {"slug: some-flow\nname: N\nsteps:\n  - optional: true\n", "step 1: a step has no agent"},
+		"agent twice":        {"slug: some-flow\nname: N\n" + steps + "  - agent_slug: impl\n", "an agent has two steps"},
 		"unknown topology":   {"slug: some-flow\nname: N\ntopology: clique\n" + steps, "topology"},
+		"only helpers":       {"slug: some-flow\nname: N\nsteps:\n  - agent_slug: title\n", "it has no steps"},
+		"beside a stranger":  {"slug: some-flow\nname: N\n" + steps + "    run_in_parallel_with: [other]\n", "beside it"},
+		"back to itself":     {"slug: some-flow\nname: N\n" + steps + "    back_to: impl\n", "does not come before it"},
+		"back too often":     {"slug: some-flow\nname: N\n" + steps + "  - agent_slug: test\n    back_to: impl\n    at_most: 11\n", "more than 10 times"},
+		"fewer than none":    {"slug: some-flow\nname: N\nmax_handoff_depth: -1\n" + steps, "negative"},
 		"built-in slug":      {"slug: implement\nname: Shadowed\n" + steps, "built in"},
 	} {
 		t.Run(name, func(t *testing.T) {

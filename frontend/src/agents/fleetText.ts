@@ -4,11 +4,9 @@ import { coordinationOf, DEFAULT_DEPTH, type Coordination, type Step } from './f
 
 export const WAYS: Record<Coordination, { label: string; hint: string }> = {
   sequence: { label: 'In a fixed order', hint: 'One after the other, or some at the same time' },
-  lead: { label: 'The first agent hands out the work', hint: 'Experimental' },
-  mesh: { label: 'Every agent can hand on work', hint: 'Experimental' },
+  lead: { label: 'The first agent hands out the work', hint: 'It gets the answers, and says what the work has come to' },
+  mesh: { label: 'Every agent can hand on work', hint: 'Each one can ask another, and gets its answer' },
 };
-
-export const INSIDE = 'Experimental. The agents need an API key for Claude (Settings > Models), and cannot search the web.';
 
 /** Agents whose work every task gets at its own time, so in a fixed order they start nothing. */
 const FOR_EVERY_TASK: Record<string, string> = {

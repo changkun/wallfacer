@@ -3,93 +3,67 @@
 
 package flow
 
-// Flow is an ordered composition of sub-agent roles that a task
-// executes against: linear, with siblings that run in parallel.
+// Flow says which agents work on a task, and how they share the work. In the console it is
+// called a workflow.
 type Flow struct {
-	// Slug is the kebab-case identifier used in API URLs, task
-	// references, and flow-to-flow lookups. Required and unique
-	// within a registry.
+	// Slug names the flow in addresses, in tasks and in files. It is unique in a registry.
 	Slug string
 
-	// Name is the human-readable label shown in UI.
-	Name string
+	// Name and Description are what a person reads.
+	Name, Description string
 
-	// Description is the one-line summary the composer renders.
-	Description string
-
-	// Steps runs in declared order. Steps that share a
-	// RunInParallelWith entry execute concurrently (the flow
-	// engine owns that semantics). Empty is legal but uncommon.
+	// Steps are done in their order, see [Execute].
 	Steps []Step
 
-	// Builtin is true for flows shipped in the embedded catalog, and
-	// false for those that a user wrote.
+	// Builtin is true for a flow that comes with the program.
 	Builtin bool
 
-	// Agentic marks a flow that executes through the in-process topos
-	// agent-graph runtime (internal/agentgraph) instead of the flow
-	// engine. The runner dispatch builds a topos.Region from the
-	// flow's steps + the agents registry, runs it, and persists the
-	// resulting trace on the task.
-	Agentic bool
-
-	// Dynamic, on an agentic flow, opts the region into model-driven
-	// delegation (topos Autonomy: Dynamic) instead of the deterministic
-	// pinned chain: the entry agent gets a delegate tool over the peers
-	// directory and the model decides whom to hand off to. Default false
-	// keeps the pinned chain (Autonomy: Pinned). Ignored for non-agentic
-	// flows.
+	// Dynamic has the agents share out the work themselves: the first one gets the task, and
+	// the others what an agent hands to them.
 	Dynamic bool
 
-	// Topology, on a dynamic flow, decides whom an agent may delegate to:
-	// orchestrator-worker (the default) lets only the entry agent delegate;
-	// mesh lets any agent delegate recursively (bounded by MaxHandoffDepth).
-	// Empty maps to orchestrator-worker. Ignored when Dynamic is false.
+	// Topology says who may hand on work in a dynamic flow. Empty is
+	// [TopologyOrchestratorWorker].
 	Topology Topology
 
-	// MaxHandoffDepth, on a mesh flow, bounds the recursive delegation
-	// depth. Zero leaves the topos default (3). Ignored outside a mesh
-	// region.
+	// MaxHandoffDepth is how deep work may be handed on with [TopologyMesh]. Zero is 3.
 	MaxHandoffDepth int
 }
 
-// Topology selects whom an agent in a dynamic agentic flow may delegate
-// to. It is wallfacer's own enum; the agentgraph seam maps it onto the
-// topos topology constants so only that package names a topos type.
+// Topology says which agents of a dynamic flow may hand on work.
 type Topology string
 
 const (
-	// TopologyOrchestratorWorker (the zero value) lets only the entry
-	// agent delegate to peers; a delegated peer runs without a delegate
-	// tool. The safe default.
+	// TopologyOrchestratorWorker lets only the first agent hand on work.
 	TopologyOrchestratorWorker Topology = "orchestrator-worker"
 
-	// TopologyMesh lets any agent delegate to a peer recursively, bounded
-	// by Flow.MaxHandoffDepth. Opt-in.
+	// TopologyMesh lets every agent hand on what it gets.
 	TopologyMesh Topology = "mesh"
 )
 
-// Step is a single node in a Flow. AgentSlug references a role in
-// internal/agents by slug; resolution happens at engine execute time
-// so flows don't hold direct agent pointers.
+// Step is what one agent does in a flow.
 type Step struct {
-	// AgentSlug references agents.Role.Slug. The flow engine
-	// resolves it via the agents registry at execute time.
+	// AgentSlug is the short name of the agent, see agents.Role. An agent has one step in a
+	// flow, because its answer is found by its name.
 	AgentSlug string
 
-	// Optional steps can be skipped by the composer (e.g.
-	// refinement before implement). The engine treats skipped
-	// steps as no-ops.
+	// Optional lets the run go on when the step fails.
 	Optional bool
 
-	// InputFrom names a previous step whose parsed result feeds
-	// this step's prompt. Empty means the engine uses the task's
-	// prompt verbatim.
+	// InputFrom is the step before this one whose answer it gets. Empty: those of all.
 	InputFrom string
 
-	// RunInParallelWith names sibling step AgentSlugs that
-	// execute concurrently with this one. All steps in a parallel
-	// group must list each other so the engine can group them
-	// deterministically.
+	// RunInParallelWith are steps that are done at the same time. It is enough that one of two
+	// names the other.
 	RunInParallelWith []string
+
+	// BackTo has the step judge the work. When it does not pass, the run goes back to this
+	// earlier step, and all steps from there are done again.
+	BackTo string
+
+	// AtMost is how often the step sends the work back. Zero is 3.
+	AtMost int
 }
+
+// MostRounds is the largest AtMost.
+const MostRounds = 10

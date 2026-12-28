@@ -35,8 +35,8 @@ func TestEdge_AnAgentThatHangsIsEnded(t *testing.T) {
 				b = newBench(t, []string{t.TempDir()}, taskRules(hangs), quietFor(50*time.Millisecond))
 				task = b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})
 			} else {
-				b = newBench(t, []string{runner.NewRepo(t)}, fleetRules(hangs, says("too late")), fleet(t, steps), quietFor(50*time.Millisecond))
-				task = b.addFleetTask(store.TaskCreateOptions{})
+				b = newBench(t, []string{runner.NewRepo(t)}, crewRules(hangs, says("too late")), crewOf(t, steps), quietFor(50*time.Millisecond))
+				task = b.addCrewTask(store.TaskCreateOptions{})
 			}
 			task = b.run(task)
 			if task.Status != store.TaskStatusWaiting || task.FailureCategory != store.FailureCategorySilent || !task.IsCutOff() {

@@ -159,12 +159,6 @@ func (c Computer) Stay(id ID, chosen Choice, need Need) (Pick, error) {
 	return pick, cmp.Or(c.Allows(pick), err)
 }
 
-// Fleet returns what runs agents that hand work to each other, which only one harness can.
-func (c Computer) Fleet(chosen Choice) Pick {
-	on, _ := c.Stay(Topos, chosen, Need{})
-	return on
-}
-
 // settle puts the default in the place of no choice, and an account that may be used in the
 // place of any other.
 func (c Computer) settle(chosen Choice) Choice {

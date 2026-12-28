@@ -180,8 +180,8 @@ func TestEdge_CommentsReachASteppedFlow(t *testing.T) {
 		{Match: oversightPrompt, Replies: []reply{oversightReply, oversightReply}},
 		{Match: writer, Replies: []reply{says("wrote it"), says("wrote again\n--- comment 1\nRenamed.")}},
 		{Match: checker, Replies: []reply{says("good"), says("better")}},
-	}, fleet(t, "  - agent_slug: writer\n  - agent_slug: checker\n"))
-	task := b.addFleetTask(store.TaskCreateOptions{})
+	}, crewOf(t, "  - agent_slug: writer\n  - agent_slug: checker\n"))
+	task := b.addCrewTask(store.TaskCreateOptions{})
 	b.run(task)
 	ids := b.asks(task, b.store.CommentsOn(task.ID), "Rename it.", "Test it.")
 	b.settle()

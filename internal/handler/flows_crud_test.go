@@ -24,6 +24,11 @@ func TestCreateFlow_Refusals(t *testing.T) {
 		"the slug of a built-in flow": {`{"slug":"implement","name":"Shadow","steps":[{"agent_slug":"impl"}]}`, http.StatusConflict, "flow_exists"},
 		"a step parallel to itself":   {`{"slug":"self-par","name":"Self","steps":[{"agent_slug":"impl","run_in_parallel_with":["impl"]}]}`, http.StatusUnprocessableEntity, "flow_parallel_invalid"},
 		"one agent in two steps":      {`{"slug":"dup","name":"Dup","steps":[{"agent_slug":"impl"},{"agent_slug":"impl","input_from":"impl"}]}`, http.StatusUnprocessableEntity, "flow_agent_repeated"},
+		"an agent of every task":      {`{"slug":"title-1","name":"T","steps":[{"agent_slug":"title"}]}`, http.StatusUnprocessableEntity, "flow_step_agent_unknown"},
+		"back to a later step":        {`{"slug":"back","name":"B","steps":[{"agent_slug":"impl","back_to":"test"},{"agent_slug":"test"}]}`, http.StatusUnprocessableEntity, "flow_back_to_invalid"},
+		"back too often":              {`{"slug":"often","name":"O","steps":[{"agent_slug":"impl"},{"agent_slug":"test","back_to":"impl","at_most":11}]}`, http.StatusUnprocessableEntity, "flow_rounds_invalid"},
+		"an unknown topology":         {`{"slug":"ring","name":"R","topology":"ring","steps":[{"agent_slug":"impl"}]}`, http.StatusUnprocessableEntity, "flow_topology_unknown"},
+		"fewer than no handoffs":      {`{"slug":"less","name":"L","max_handoff_depth":-1,"steps":[{"agent_slug":"impl"}]}`, http.StatusUnprocessableEntity, "flow_handoff_depth_invalid"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			wantResponse(t, callRoute(t, h.CreateFlow, http.MethodPost, "/api/flows", c.body), c.status, c.code)

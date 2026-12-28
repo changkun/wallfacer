@@ -176,8 +176,8 @@ func TestEdge_AMessageOutlivesTheServer(t *testing.T) {
 	if n := len(b.taskLaunches()); n != 2 {
 		t.Errorf("%d turns, want the message to be read once", n)
 	}
-	if second := b.told(1); !strings.Contains(second, "keep the old name") || !strings.Contains(second, "do the work") {
-		t.Errorf("the turn after the restart was told %q", second)
+	if second := b.told(1); !strings.Contains(second, "keep the old name") || !strings.Contains(second, "--resume s1") {
+		t.Errorf("the turn after the restart was told %q, want it to go on in its conversation", second)
 	}
 }
 
@@ -205,8 +205,8 @@ func TestEdge_MessagesReachASteppedFlow(t *testing.T) {
 		{Match: oversightPrompt, Replies: []reply{oversightReply, oversightReply}},
 		{Match: writer, Replies: []reply{held(says("wrote it")), says("wrote again")}},
 		{Match: checker, Replies: []reply{says("good"), says("better")}},
-	}, fleet(t, "  - agent_slug: writer\n  - agent_slug: checker\n"))
-	task := b.addFleetTask(store.TaskCreateOptions{})
+	}, crewOf(t, "  - agent_slug: writer\n  - agent_slug: checker\n"))
+	task := b.addCrewTask(store.TaskCreateOptions{})
 	b.RunBackground(task.ID)
 	runner.WaitUntil(t, "the writer works", func() bool { return len(b.launches()) == 1 })
 	b.say(task, "add a test")

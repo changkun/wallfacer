@@ -19,7 +19,7 @@ import (
 func TestReadRequest_UnknownTask(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
-	for _, suffix := range []string{"/diff", "/trace", "/spans", "/commits", "/oversight", "/review/transcript", "/board"} {
+	for _, suffix := range []string{"/diff", "/spans", "/commits", "/oversight", "/review/transcript", "/board"} {
 		wantReply(t, a.get(uuid.New(), suffix), http.StatusNotFound, `"code":"task_not_found"`)
 	}
 }
@@ -69,25 +69,6 @@ func TestReadRequest_WhatTheHistoryDoesNotKnow(t *testing.T) {
 	wantReply(t, a.get(id, "/outputs/turn-0009.json"), http.StatusNotFound, `"code":"task_output_not_found"`)
 	wantReply(t, a.get(id, "/outputs/..%2f..%2ftask.json"), http.StatusBadRequest, `"code":"task_output_name_invalid"`)
 	wantReply(t, a.get(id, "/outputs/a..json"), http.StatusBadRequest, `"code":"task_output_name_invalid"`)
-}
-
-func TestReadRequest_TraceOfATask(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		name, trace string
-		code        int
-		want        string
-	}{
-		{"no steps", `{}`, http.StatusOK, `"nodes":[],"edges":[]`},
-		{"damaged", `{`, http.StatusInternalServerError, `"code":"task_trace_unreadable"`},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			a := newAPI(t)
-			id := a.seed(t, store.TaskStatusDone, "")
-			must(t, a.s.UpdateTaskTrace(t.Context(), id, tc.trace))
-			wantReply(t, a.get(id, "/trace"), tc.code, tc.want)
-		})
-	}
 }
 
 // The transcript keeps what can be read, and never leaves the folder of the

@@ -191,8 +191,8 @@ func TestEdge_ATestKnowsNoBudget(t *testing.T) {
 func TestEdge_StepsShareABudget(t *testing.T) {
 	t.Parallel()
 	const sideBySide = "  - agent_slug: writer\n  - agent_slug: checker\n    run_in_parallel_with: [thinker]\n  - agent_slug: thinker\n    run_in_parallel_with: [checker]\n"
-	b := newBench(t, []string{runner.NewRepo(t)}, fleetRules(says("wrote it"), held(says("good")), held(says("fine"))), fleet(t, sideBySide))
-	task := b.addFleetTask(store.TaskCreateOptions{Budget: store.Budget{Minutes: 45}})
+	b := newBench(t, []string{runner.NewRepo(t)}, crewRules(says("wrote it"), held(says("good")), held(says("fine"))), crewOf(t, sideBySide))
+	task := b.addCrewTask(store.TaskCreateOptions{Budget: store.Budget{Minutes: 45}})
 	begun := time.Now()
 	b.RunBackground(task.ID)
 	runner.WaitUntil(t, "both work", func() bool { return len(b.running()) == 2 })

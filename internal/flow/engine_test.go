@@ -6,296 +6,296 @@ package flow
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
-	"time"
 )
 
-type fakeCall struct {
-	slug   string
-	prompt string
+// crew does the steps of a run as its script says, and notes what each step was given.
+type crew struct {
+	mu     sync.Mutex
+	script map[string][]Outcome // the last one counts for all turns after it
+	errs   map[string]error
+	turns  map[string]int
+	seen   []string
 }
 
-type fakeCrew struct {
-	mu      sync.Mutex
-	calls   []fakeCall
-	results map[string]string
-	errs    map[string]error
-	// hooks fires after recording the call; tests use it to
-	// observe concurrency or inject delays.
-	hooks map[string]func(ctx context.Context)
-
-	stages int   // how many are done
-	end    error // what the first StageDone returns
-}
-
-func (f *fakeCrew) StageDone() error {
-	f.stages++
-	return f.end
-}
-
-func newFakeCrew() *fakeCrew {
-	return &fakeCrew{
-		results: map[string]string{},
-		errs:    map[string]error{},
-		hooks:   map[string]func(context.Context){},
+func (c *crew) work(_ context.Context, step Step, in Input) (Outcome, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.seen = append(c.seen, step.AgentSlug+in.String())
+	if c.turns == nil {
+		c.turns = map[string]int{}
 	}
+	turn := c.turns[step.AgentSlug]
+	c.turns[step.AgentSlug]++
+	if err := c.errs[step.AgentSlug]; err != nil {
+		return Outcome{}, err
+	}
+	plan := c.script[step.AgentSlug]
+	if len(plan) == 0 {
+		return Outcome{Text: fmt.Sprintf("%s%d", step.AgentSlug, turn+1)}, nil
+	}
+	return plan[min(turn, len(plan)-1)], nil
 }
 
-func (f *fakeCrew) RunStep(ctx context.Context, step Step, prompt string) (string, error) {
-	slug := step.AgentSlug
-	f.mu.Lock()
-	f.calls = append(f.calls, fakeCall{slug: slug, prompt: prompt})
-	hook := f.hooks[slug]
-	f.mu.Unlock()
-	if hook != nil {
-		hook(ctx)
-	}
-	if err := ctx.Err(); err != nil {
-		return "", err
-	}
-	if err := f.errs[slug]; err != nil {
-		return "", err
-	}
-	return f.results[slug], nil
-}
-
-func (f *fakeCrew) callSlugs() []string {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	out := make([]string, len(f.calls))
-	for i, c := range f.calls {
-		out[i] = c.slug
-	}
-	return out
-}
-
-func (f *fakeCrew) promptFor(slug string) string {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	for _, c := range f.calls {
-		if c.slug == slug {
-			return c.prompt
+func (in Input) String() string {
+	var b strings.Builder
+	for _, part := range []struct {
+		name string
+		of   []Answer
+	}{{"<", in.Answers}, {" back:", in.Back}, {" returned:", in.Returned}} {
+		for _, a := range part.of {
+			fmt.Fprintf(&b, "%s%s=%s", part.name, a.Agent, a.Text)
 		}
 	}
-	return ""
+	if in.Asked != nil {
+		fmt.Fprintf(&b, " asked:%s=%s", in.Asked.Agent, in.Asked.Text)
+	}
+	for _, s := range in.HandsTo {
+		b.WriteString(" >" + s.AgentSlug)
+	}
+	return b.String()
 }
 
-func TestExecute_InputFromThreading(t *testing.T) {
-	f := Flow{Steps: []Step{
-		{AgentSlug: "a"},
-		{AgentSlug: "b", InputFrom: "a"},
-	}}
-	l := newFakeCrew()
-	l.results["a"] = "refined prompt"
-	if err := Execute(context.Background(), f, "original", l); err != nil {
-		t.Fatalf("Execute: %v", err)
-	}
-	if got := l.promptFor("a"); got != "original" {
-		t.Errorf("step a prompt: got %q want %q", got, "original")
-	}
-	if got := l.promptFor("b"); got != "refined prompt" {
-		t.Errorf("step b prompt: got %q want %q", got, "refined prompt")
-	}
-}
+var errCrash = errors.New("crashed")
 
-func TestExecute_ParallelSiblings_RunConcurrently(t *testing.T) {
-	// Three-way mutual-ref shape, matching the "implement" flow's
-	// terminal triple. The transitive closure must collapse this
-	// into a single group.
-	f := Flow{Steps: []Step{
-		{AgentSlug: "x", RunInParallelWith: []string{"y", "z"}},
-		{AgentSlug: "y", RunInParallelWith: []string{"x", "z"}},
-		{AgentSlug: "z", RunInParallelWith: []string{"x", "y"}},
-	}}
-	l := newFakeCrew()
-
-	var inflight atomic.Int32
-	var peak atomic.Int32
-	barrier := make(chan struct{})
-	var once sync.Once
-	releaseOnReady := func(ctx context.Context) {
-		n := inflight.Add(1)
-		for {
-			p := peak.Load()
-			if n <= p || peak.CompareAndSwap(p, n) {
-				break
+func TestExecute(t *testing.T) {
+	says := func(text string) Outcome { return Outcome{Text: text} }
+	sendsBack := func(text string) Outcome { return Outcome{Text: text, SendsBack: true} }
+	hands := func(text string, to ...string) Outcome {
+		o := Outcome{Text: text}
+		for _, agent := range to {
+			o.Hands = append(o.Hands, Answer{agent, "do it"})
+		}
+		return o
+	}
+	judged := []Step{{AgentSlug: "plan"}, {AgentSlug: "write"}, {AgentSlug: "judge", BackTo: "write", AtMost: 2}, {AgentSlug: "tidy"}}
+	three := []Step{{AgentSlug: "lead"}, {AgentSlug: "b"}, {AgentSlug: "c"}}
+	for name, tc := range map[string]struct {
+		flow   Flow
+		script map[string][]Outcome
+		errs   map[string]error
+		want   []string // what the steps got, in order
+		err    error
+		not    string // the judge that the work did not pass
+		answer string // of the run
+	}{
+		"each gets the answers of all before it": {
+			flow:   Flow{Steps: []Step{{AgentSlug: "a"}, {AgentSlug: "b"}, {AgentSlug: "c"}}},
+			want:   []string{"a", "b<a=a1", "c<a=a1<b=b1"},
+			answer: "c1",
+		},
+		"or of the one that it names": {
+			flow:   Flow{Steps: []Step{{AgentSlug: "a"}, {AgentSlug: "b"}, {AgentSlug: "c", InputFrom: "a"}}},
+			want:   []string{"a", "b<a=a1", "c<a=a1"},
+			answer: "c1",
+		},
+		"no answer is not passed on": {
+			flow:   Flow{Steps: []Step{{AgentSlug: "a"}, {AgentSlug: "b"}}},
+			script: map[string][]Outcome{"a": {says("")}},
+			want:   []string{"a", "b"},
+			answer: "b1",
+		},
+		"a failure ends the run": {
+			flow: Flow{Steps: []Step{{AgentSlug: "a"}, {AgentSlug: "b"}}},
+			errs: map[string]error{"a": errCrash}, want: []string{"a"}, err: errCrash,
+		},
+		"unless the step is optional": {
+			flow: Flow{Steps: []Step{{AgentSlug: "a", Optional: true}, {AgentSlug: "b"}}},
+			errs: map[string]error{"a": errCrash}, want: []string{"a", "b"},
+			answer: "b1",
+		},
+		"or the run was ended": {
+			flow: Flow{Steps: []Step{{AgentSlug: "a", Optional: true}, {AgentSlug: "b"}}},
+			errs: map[string]error{"a": fmt.Errorf("%w: stopped", ErrEnd)}, want: []string{"a"}, err: ErrEnd,
+		},
+		"nothing left to do": {
+			flow:   Flow{Steps: []Step{{AgentSlug: "a"}, {AgentSlug: "b"}}},
+			script: map[string][]Outcome{"a": {{Text: "answered", Over: true}}},
+			want:   []string{"a"},
+			answer: "answered",
+		},
+		"work that passes goes on": {
+			flow:   Flow{Steps: judged},
+			want:   []string{"plan", "write<plan=plan1", "judge<plan=plan1<write=write1", "tidy<plan=plan1<write=write1<judge=judge1"},
+			answer: "tidy1",
+		},
+		"work that does not pass goes back": {
+			flow:   Flow{Steps: judged},
+			script: map[string][]Outcome{"judge": {sendsBack("no tests"), says("good")}},
+			want: []string{
+				"plan", "write<plan=plan1", "judge<plan=plan1<write=write1",
+				"write<plan=plan1 back:judge=no tests", "judge<plan=plan1<write=write2",
+				"tidy<plan=plan1<write=write2<judge=good",
+			},
+			answer: "tidy1",
+		},
+		"as often as the step may send it": {
+			flow:   Flow{Steps: judged},
+			script: map[string][]Outcome{"judge": {sendsBack("no")}},
+			want: []string{
+				"plan", "write<plan=plan1", "judge<plan=plan1<write=write1",
+				"write<plan=plan1 back:judge=no", "judge<plan=plan1<write=write2",
+				"write<plan=plan1 back:judge=no", "judge<plan=plan1<write=write3",
+			},
+			not:    "judge",
+			answer: "no",
+		},
+		"which is three times when it says nothing": {
+			flow:   Flow{Steps: []Step{{AgentSlug: "w"}, {AgentSlug: "j", BackTo: "w"}}},
+			script: map[string][]Outcome{"j": {sendsBack("no")}},
+			want: []string{
+				"w", "j<w=w1", "w back:j=no", "j<w=w2", "w back:j=no", "j<w=w3", "w back:j=no", "j<w=w4",
+			},
+			not:    "j",
+			answer: "no",
+		},
+		"the first agent hands on": {
+			flow:   Flow{Dynamic: true, Steps: three},
+			script: map[string][]Outcome{"lead": {hands("", "c", "b"), says("done")}},
+			want:   []string{"lead >b >c", "c asked:lead=do it", "b asked:lead=do it", "lead returned:c=c1 returned:b=b1 >b >c"},
+			answer: "done",
+		},
+		"one that fails is told of": {
+			flow:   Flow{Dynamic: true, Steps: three},
+			script: map[string][]Outcome{"lead": {hands("", "b"), says("done")}}, errs: map[string]error{"b": errCrash},
+			want:   []string{"lead >b >c", "b asked:lead=do it", "lead returned:b=This was not done: crashed >b >c"},
+			answer: "done",
+		},
+		"a stop is not": {
+			flow:   Flow{Dynamic: true, Steps: three},
+			script: map[string][]Outcome{"lead": {hands("", "b"), says("done")}}, errs: map[string]error{"b": ErrEnd},
+			want: []string{"lead >b >c", "b asked:lead=do it"}, err: ErrEnd,
+		},
+		"every agent hands on, but not to one that waits for it": {
+			flow:   Flow{Dynamic: true, Topology: TopologyMesh, Steps: three},
+			script: map[string][]Outcome{"lead": {hands("", "b"), says("done")}, "b": {hands("", "c", "lead"), says("both")}},
+			want: []string{
+				"lead >b >c", "b asked:lead=do it >c", "c asked:b=do it",
+				"b returned:c=c1 returned:lead=This was not done: no more work can be handed on in this run. >c",
+				"lead returned:b=both >b >c",
+			},
+			answer: "done",
+		},
+		"not deeper than the flow says": {
+			flow:   Flow{Dynamic: true, Topology: TopologyMesh, MaxHandoffDepth: 1, Steps: three},
+			script: map[string][]Outcome{"lead": {hands("", "b"), says("done")}},
+			want:   []string{"lead >b >c", "b asked:lead=do it", "lead returned:b=b1 >b >c"},
+			answer: "done",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := &crew{script: tc.script, errs: tc.errs}
+			answer, err := Execute(t.Context(), tc.flow, c.work)
+			if !slices.Equal(c.seen, tc.want) {
+				t.Errorf("the steps got\n\t%s\nwant\n\t%s", strings.Join(c.seen, "\n\t"), strings.Join(tc.want, "\n\t"))
 			}
-		}
-		if n == 3 {
-			once.Do(func() { close(barrier) })
-		}
-		select {
-		case <-barrier:
-		case <-ctx.Done():
-		case <-time.After(2 * time.Second):
-		}
-		inflight.Add(-1)
-	}
-	l.hooks["x"] = releaseOnReady
-	l.hooks["y"] = releaseOnReady
-	l.hooks["z"] = releaseOnReady
-
-	if err := Execute(context.Background(), f, "go", l); err != nil {
-		t.Fatalf("Execute: %v", err)
-	}
-	if got := peak.Load(); got != 3 {
-		t.Fatalf("peak in-flight: got %d want 3 (siblings did not run concurrently)", got)
-	}
-	if len(l.callSlugs()) != 3 {
-		t.Fatalf("expected 3 calls, got %v", l.callSlugs())
+			if not, is := errors.AsType[*NotPassedError](err); is != (tc.not != "") || is && not.Agent != tc.not {
+				t.Errorf("error %v, want the work not to pass %q", err, tc.not)
+			} else if !is && !errors.Is(err, tc.err) {
+				t.Errorf("error %v, want %v", err, tc.err)
+			}
+			if answer != tc.answer {
+				t.Errorf("the run answers %q, want %q", answer, tc.answer)
+			}
+		})
 	}
 }
 
-func TestExecute_MandatoryStepError_StopsChain(t *testing.T) {
-	f := Flow{Steps: []Step{{AgentSlug: "a"}, {AgentSlug: "b"}, {AgentSlug: "c"}}}
-	l := newFakeCrew()
-	boom := errors.New("boom")
-	l.errs["b"] = boom
-	err := Execute(context.Background(), f, "go", l)
-	if err == nil || !errors.Is(err, boom) {
-		t.Fatalf("Execute err: got %v want wrap of %v", err, boom)
-	}
-	got := l.callSlugs()
-	want := []string{"a", "b"}
-	if len(got) != len(want) {
-		t.Fatalf("calls: got %v want %v (c must not run)", got, want)
+// Agents that keep handing work to each other come to an end.
+func TestExecute_HandsOnOnlySoOften(t *testing.T) {
+	c := &crew{script: map[string][]Outcome{"lead": {{Hands: []Answer{{"b", "again"}, {"b", "and again"}}}}}}
+	stop := errors.New("enough")
+	turns := 0
+	_, err := Execute(t.Context(), Flow{Dynamic: true, Steps: []Step{{AgentSlug: "lead"}, {AgentSlug: "b"}}}, func(ctx context.Context, step Step, in Input) (Outcome, error) {
+		if step.AgentSlug == "lead" && len(in.HandsTo) == 0 {
+			return Outcome{Text: "done"}, nil
+		}
+		if turns++; turns > 100 {
+			return Outcome{}, stop
+		}
+		return c.work(ctx, step, in)
+	})
+	if err != nil || c.turns["b"] != mostHanded {
+		t.Errorf("error %v after %d handovers, want %d", err, c.turns["b"], mostHanded)
 	}
 }
 
-func TestExecute_OptionalStepError_Continues(t *testing.T) {
-	f := Flow{Steps: []Step{
-		{AgentSlug: "a", Optional: true},
-		{AgentSlug: "b"},
-	}}
-	l := newFakeCrew()
-	l.errs["a"] = errors.New("skip-me")
-	if err := Execute(context.Background(), f, "go", l); err != nil {
-		t.Fatalf("Execute: %v", err)
+// The steps of a stage run at the same time, and the first that fails stops the others.
+func TestExecute_SideBySide(t *testing.T) {
+	stage := []Step{{AgentSlug: "a", RunInParallelWith: []string{"b"}}, {AgentSlug: "b"}, {AgentSlug: "c"}}
+	var both sync.WaitGroup
+	both.Add(2)
+	var mu sync.Mutex
+	after := ""
+	if _, err := Execute(t.Context(), Flow{Steps: stage}, func(_ context.Context, step Step, in Input) (Outcome, error) {
+		if step.AgentSlug == "c" {
+			mu.Lock()
+			defer mu.Unlock()
+			after = in.String()
+			return Outcome{}, nil
+		}
+		both.Done()
+		both.Wait() // ends only when the other one works too
+		return Outcome{Text: "ok"}, nil
+	}); err != nil || after != "<a=ok<b=ok" {
+		t.Errorf("error %v, and the step after them got %q", err, after)
 	}
-	got := l.callSlugs()
-	if len(got) != 2 || got[0] != "a" || got[1] != "b" {
-		t.Fatalf("calls: got %v want [a b]", got)
+
+	_, err := Execute(t.Context(), Flow{Steps: stage}, func(ctx context.Context, step Step, _ Input) (Outcome, error) {
+		if step.AgentSlug == "a" {
+			return Outcome{}, errCrash
+		}
+		<-ctx.Done()
+		return Outcome{}, ctx.Err()
+	})
+	if !errors.Is(err, errCrash) {
+		t.Errorf("error %v, want that of the step that failed first", err)
 	}
 }
 
-func TestExecute_CancellationAbortsInFlight(t *testing.T) {
-	f := Flow{Steps: []Step{
-		{AgentSlug: "x", RunInParallelWith: []string{"y"}},
-		{AgentSlug: "y", RunInParallelWith: []string{"x"}},
-	}}
-	l := newFakeCrew()
-
-	ctx, cancel := context.WithCancel(context.Background())
-	l.hooks["x"] = func(c context.Context) {
-		cancel()
-		select {
-		case <-c.Done():
-		case <-time.After(time.Second):
-			t.Error("x: ctx not cancelled")
-		}
-	}
-	l.hooks["y"] = func(c context.Context) {
-		select {
-		case <-c.Done():
-		case <-time.After(time.Second):
-			t.Error("y: ctx not cancelled")
-		}
-	}
-	err := Execute(ctx, f, "go", l)
-	if err == nil {
-		t.Fatalf("Execute: expected error on cancellation, got nil")
+// When the work of several does not pass, it goes back to the earliest step that one names.
+func TestExecute_SeveralJudges(t *testing.T) {
+	c := &crew{script: map[string][]Outcome{"x": {{Text: "bad", SendsBack: true}, {Text: "ok"}}, "y": {{Text: "worse", SendsBack: true}, {Text: "ok"}}}}
+	_, err := Execute(t.Context(), Flow{Steps: []Step{
+		{AgentSlug: "plan"}, {AgentSlug: "write"},
+		{AgentSlug: "x", BackTo: "write", RunInParallelWith: []string{"y"}}, {AgentSlug: "y", BackTo: "plan"},
+	}}, c.work)
+	if err != nil || !slices.Contains(c.seen, "plan back:x=bad back:y=worse") || !slices.Contains(c.seen, "write<plan=plan2") {
+		t.Errorf("error %v, the steps got %q", err, c.seen)
 	}
 }
 
-func TestExecute_FlowSnapshotIsStable(t *testing.T) {
-	// The engine must deep-copy Flow at entry so mutating the
-	// caller-held Flow mid-execution doesn't change what runs.
-	started := make(chan struct{})
-	block := make(chan struct{})
-	l := newFakeCrew()
-	l.hooks["a"] = func(ctx context.Context) {
-		close(started)
-		select {
-		case <-block:
-		case <-ctx.Done():
+func TestExecute_NobodyWorksAfterTheEnd(t *testing.T) {
+	t.Run("the server stops during an optional step", func(t *testing.T) {
+		ctx, stop := context.WithCancel(t.Context())
+		_, err := Execute(ctx, Flow{Steps: []Step{{AgentSlug: "a", Optional: true}}}, func(context.Context, Step, Input) (Outcome, error) {
+			stop()
+			return Outcome{}, errCrash
+		})
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("error %v, want that the run was stopped", err)
 		}
-	}
-	l.hooks["b"] = func(context.Context) {}
+	})
+	t.Run("a step breaks down", func(t *testing.T) {
+		_, err := Execute(t.Context(), Flow{Steps: []Step{{AgentSlug: "a"}}}, func(context.Context, Step, Input) (Outcome, error) { panic("oh") })
+		if err == nil || !strings.Contains(err.Error(), "oh") {
+			t.Errorf("error %v, want what broke", err)
+		}
+	})
+}
 
+// A flow that is changed while it runs is done as it was at the start.
+func TestExecute_KeepsTheFlowOfItsStart(t *testing.T) {
 	f := Flow{Steps: []Step{{AgentSlug: "a"}, {AgentSlug: "b"}}}
-	done := make(chan error, 1)
-	go func() { done <- Execute(context.Background(), f, "go", l) }()
-
-	// Wait until the engine is past cloneFlow (i.e. already
-	// dispatching step "a"), then mutate the caller's Flow.
-	<-started
-	f.Steps[1].AgentSlug = "mutated"
-	close(block)
-
-	if err := <-done; err != nil {
-		t.Fatalf("Execute: %v", err)
-	}
-	got := l.callSlugs()
-	if len(got) != 2 || got[0] != "a" || got[1] != "b" {
-		t.Fatalf("calls: got %v want [a b] (engine observed caller mutation)", got)
-	}
-}
-
-// TestExecute_StageDone checks that the crew hears of every stage, also of one
-// whose optional step failed, and that it can end the run there.
-func TestExecute_StageDone(t *testing.T) {
-	f := Flow{Steps: []Step{
-		{AgentSlug: "a", Optional: true},
-		{AgentSlug: "b", RunInParallelWith: []string{"c"}},
-		{AgentSlug: "c", RunInParallelWith: []string{"b"}},
-	}}
-	l := newFakeCrew()
-	l.errs["a"] = errors.New("skip-me")
-	if err := Execute(context.Background(), f, "go", l); err != nil || l.stages != 2 {
-		t.Errorf("%d stages done, error %v, want 2 and none", l.stages, err)
-	}
-	l = newFakeCrew()
-	l.errs["a"], l.end = errors.New("skip-me"), errors.New("enough")
-	if err := Execute(context.Background(), f, "go", l); !errors.Is(err, l.end) || len(l.callSlugs()) != 1 {
-		t.Errorf("error %v after %v, want the crew's after a", err, l.callSlugs())
-	}
-}
-
-// TestExecute_NoAnswerToPassOn checks a step whose input step has no answer: it
-// gets the prompt of the run.
-func TestExecute_NoAnswerToPassOn(t *testing.T) {
-	f := Flow{Steps: []Step{{AgentSlug: "a", Optional: true}, {AgentSlug: "b", InputFrom: "a"}}}
-	for _, failed := range []error{nil, errors.New("skip-me")} {
-		l := newFakeCrew()
-		l.errs["a"] = failed
-		if err := Execute(context.Background(), f, "go", l); err != nil || l.promptFor("b") != "go" {
-			t.Errorf("a ended with %v: b got %q, error %v", failed, l.promptFor("b"), err)
-		}
-	}
-}
-
-// TestExecute_TimeUpInTheLastStage checks that a run whose time is up does not
-// count as finished because its last step was optional.
-func TestExecute_TimeUpInTheLastStage(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	l := newFakeCrew()
-	l.hooks["a"] = func(context.Context) { cancel() }
-	f := Flow{Steps: []Step{{AgentSlug: "a", Optional: true}}}
-	if err := Execute(ctx, f, "go", l); !errors.Is(err, context.Canceled) {
-		t.Errorf("error = %v, want the cancellation", err)
-	}
-}
-
-// TestExecute_AStepBreaksDown checks that a panic in a step is an error of the
-// run, also when others run beside it.
-func TestExecute_AStepBreaksDown(t *testing.T) {
-	l := newFakeCrew()
-	l.hooks["b"] = func(context.Context) { panic("out of paper") }
-	f := Flow{Steps: []Step{{AgentSlug: "a", RunInParallelWith: []string{"b"}}, {AgentSlug: "b"}}}
-	if err := Execute(context.Background(), f, "go", l); err == nil || !strings.Contains(err.Error(), "out of paper") {
-		t.Errorf("error = %v, want the panic", err)
+	c := &crew{}
+	if _, err := Execute(t.Context(), f, func(ctx context.Context, step Step, in Input) (Outcome, error) {
+		f.Steps[1].AgentSlug = "other"
+		return c.work(ctx, step, in)
+	}); err != nil || !slices.Equal(c.seen, []string{"a", "b<a=a1"}) {
+		t.Errorf("error %v after %q", err, c.seen)
 	}
 }

@@ -102,8 +102,8 @@ func TestModelOptions_Mapping(t *testing.T) {
 	})
 }
 
-// TestRunWithoutModelCredentialIsRefused asserts that neither entry point starts
-// a run for a config that carries no credential: the zero value and a real mode
+// TestRunWithoutModelCredentialIsRefused asserts that no run starts
+// for a config that carries no credential: the zero value and a real mode
 // missing its key both return ErrNoModelCredential, and nothing is written to
 // the worktree.
 func TestRunWithoutModelCredentialIsRefused(t *testing.T) {
@@ -112,16 +112,12 @@ func TestRunWithoutModelCredentialIsRefused(t *testing.T) {
 		"lux without key":    {Mode: agentgraph.ModelModeLux, BaseURL: "https://models.example.com/v1/models"},
 		"direct without key": {Mode: agentgraph.ModelModeDirect},
 	}
-	reg, f := twoAgentFixture()
 	for name, cfg := range configs {
 		t.Run(name, func(t *testing.T) {
 			worktree := t.TempDir()
 			work := agentgraph.Work{ID: "run-refused", Model: cfg, Prompt: "hi > marker.txt", Dir: worktree}
-			if _, err := agentgraph.RunAgent(t.Context(), work, "implement", ""); !errors.Is(err, agentgraph.ErrNoModelCredential) {
-				t.Errorf("RunAgent: err = %v, want ErrNoModelCredential", err)
-			}
-			if _, err := agentgraph.RunFleet(t.Context(), work, f, reg); !errors.Is(err, agentgraph.ErrNoModelCredential) {
-				t.Errorf("RunFleet: err = %v, want ErrNoModelCredential", err)
+			if _, err := agentgraph.Run(t.Context(), work); !errors.Is(err, agentgraph.ErrNoModelCredential) {
+				t.Errorf("err = %v, want ErrNoModelCredential", err)
 			}
 			if _, err := os.Stat(filepath.Join(worktree, "marker.txt")); err == nil {
 				t.Error("marker.txt exists in the worktree; a refused run must not run anything")

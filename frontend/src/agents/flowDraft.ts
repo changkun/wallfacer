@@ -33,8 +33,6 @@ export interface FleetDraft {
   name: string;
   description: string;
   isNew: boolean;
-  /** A fixed order that is stored to run inside the server; saving it ends that. */
-  inside: boolean;
   how: Coordination;
   /** How often in a row work can be handed on. */
   depth: number;
@@ -58,12 +56,12 @@ export function stagesOf(steps: readonly FlowStep[] | null | undefined): Step[][
 }
 
 export function newFleet(): FleetDraft {
-  return { slug: '', name: '', description: '', isNew: true, inside: false, how: 'sequence', depth: DEFAULT_DEPTH, stages: [] };
+  return { slug: '', name: '', description: '', isNew: true, how: 'sequence', depth: DEFAULT_DEPTH, stages: [] };
 }
 
 export function draftOf(flow: Flow): FleetDraft {
   return {
-    slug: flow.slug, name: flow.name, description: flow.description ?? '', isNew: false, inside: !!flow.agentic && !flow.dynamic,
+    slug: flow.slug, name: flow.name, description: flow.description ?? '', isNew: false,
     how: coordinationOf(flow), depth: flow.max_handoff_depth || DEFAULT_DEPTH, stages: stagesOf(flow.steps),
   };
 }
@@ -77,8 +75,7 @@ export function bodyOf(draft: FleetDraft) {
   const planned = draft.how !== 'sequence';
   return {
     slug: draft.slug, name: draft.name.trim(), description: draft.description.trim(),
-    // Only a fleet that plans itself runs inside the server, where nothing waits for review.
-    agentic: planned, dynamic: planned, topology: draft.how === 'mesh' ? 'mesh' : 'orchestrator-worker',
+    dynamic: planned, topology: draft.how === 'mesh' ? 'mesh' : 'orchestrator-worker',
     max_handoff_depth: draft.how === 'mesh' ? draft.depth : 0,
     steps: draft.stages.flatMap((stage) => stage.map((step) => ({
       agent_slug: step.agent, optional: step.optional,

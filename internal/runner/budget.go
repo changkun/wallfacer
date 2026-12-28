@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/pkg/money"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -77,14 +78,15 @@ func (u used) sentence() string {
 
 // tellOfBudget adds to a prompt what the agent has to know of the budget of the task: what is used
 // when somebody has worked on it before, and what the budget is when the agent is new to
-// the task. Without a budget the prompt stays as it is.
-func (x *taskRun) tellOfBudget(prompt string, isNew bool, turn int) string {
+// the task. Without a budget the prompt stays as it is. The tester hears nothing of it, because
+// it judges the work and does not plan it.
+func (x *taskRun) tellOfBudget(w *worker, prompt string, isNew bool, turn int) string {
 	task, err := x.read()
 	if err != nil {
 		x.check("the budget of a task", err)
 		return prompt
 	}
-	if x.testing || task.Budget == (store.Budget{}) {
+	if w.role.Slug == agents.Testing.Slug || task.Budget == (store.Budget{}) {
 		return prompt
 	}
 	soFar, about := "", ""

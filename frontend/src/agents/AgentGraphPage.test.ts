@@ -20,7 +20,7 @@ const REVIEW = {
   slug: 'review-twice', name: 'Review twice', builtin: false, description: 'Two looks at it',
   steps: [step('scout', 'Pathfinder'), step('impl', 'Implementation', { input_from: 'scout', optional: true }), step('critic', 'Careful critic', { run_in_parallel_with: ['impl'] })],
 };
-const TEAM = { slug: 'team', name: 'Team', builtin: false, agentic: true, dynamic: true, topology: 'mesh', max_handoff_depth: 4, steps: [step('impl', 'Implementation'), step('scout', 'Pathfinder')] };
+const TEAM = { slug: 'team', name: 'Team', builtin: false, dynamic: true, topology: 'mesh', max_handoff_depth: 4, steps: [step('impl', 'Implementation'), step('scout', 'Pathfinder')] };
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
@@ -75,7 +75,6 @@ test('the fleet that is shown is in the address', async () => {
   const { router } = await open('/agent-graph?fleet=team');
   expect(control(/^Team/).getAttribute('aria-current')).toBe('true');
   expect(text()).toContain('up to 4 times in a row.');
-  expect(text()).toContain('The agents need an API key for Claude');
   await press(/^Review twice/);
   expect(router.currentRoute.value.query.fleet).toBe('review-twice');
   expect(text()).toContain('Those side by side work at the same time.');
@@ -120,15 +119,7 @@ test('a fleet goes back to a fixed order for good', async () => {
   await press('How the agents share the work');
   await press(/^In a fixed order/);
   await press('Save');
-  expect(server.sent('PUT /api/flows/team')[0]).toMatchObject({ agentic: false, dynamic: false });
-});
-
-test('a fixed order that still runs inside Wallfacer is mended by saving it', async () => {
-  const { server } = await open('/agent-graph?fleet=team', { 'GET /api/flows': [{ ...TEAM, dynamic: false }] });
-  expect(text()).toContain('cannot search the web');
-  await press('Edit');
-  await press('Save');
-  expect(server.sent('PUT /api/flows/team')[0]).toMatchObject({ agentic: false, dynamic: false });
+  expect(server.sent('PUT /api/flows/team')[0]).toMatchObject({ dynamic: false });
 });
 
 test('a new fleet is put together from agents and saved under a short name', async () => {
@@ -226,10 +217,8 @@ test('a changed agent is not closed without a question', async () => {
 });
 
 test('a run is shown on the drawing, with the name of its task', async () => {
-  useTaskStore().replace([aTask({ id: 'run-1', title: '', prompt: 'Mend the login\nand more', status: 'done', flow_id: 'team', trace: { nodes: [], edges: [] } as never })]);
-  await open('/agent-graph?fleet=team', {
-    'GET /tasks/run-1/trace': { nodes: [{ id: 'x/impl', name: 'impl', role: '', status: 'done' }, { id: 'x/scout', name: 'scout', role: '', status: 'failed' }], edges: [] },
-  });
+  useTaskStore().replace([aTask({ id: 'run-1', title: '', prompt: 'Mend the login\nand more', status: 'done', flow_id: 'team', steps: [{ agent: 'impl', turn: 1, outcome: 'done' }, { agent: 'scout', turn: 2, outcome: 'failed' }] })]);
+  await open('/agent-graph?fleet=team');
   await press('Show a run');
   await press(/^Mend the login/);
   const drawing = document.querySelector('[aria-label="Drawing of the fleet"]')!;

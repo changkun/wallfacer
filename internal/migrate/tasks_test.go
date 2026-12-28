@@ -4,7 +4,6 @@
 package migrate_test
 
 import (
-	"cmp"
 	"fmt"
 	"maps"
 	"os"
@@ -80,13 +79,18 @@ func TestFieldsOfTasks(t *testing.T) {
 		},
 		"dependencies that are none": {`,"depends_on":["no id"]`, 0, func(t *store.Task) any { return len(t.DependsOn) }},
 
-		"limits":              {`,"timeout":30,"max_cost_usd":1.5,"max_input_tokens":9`, store.Budget{Minutes: 30, CostUSD: 1.5, Tokens: 9}, func(t *store.Task) any { return t.Budget }},
-		"the hour of all":     {`,"timeout":60`, store.Budget{}, func(t *store.Task) any { return t.Budget }},
-		"a budget":            {`,"schema_version":6,"budget":{"minutes":5}`, store.Budget{Minutes: 5}, func(t *store.Task) any { return t.Budget }},
-		"no count":            {`,"retry_history":[{},{}]`, 3, func(t *store.Task) any { return t.ExecutionAttempt }},
-		"a count":             {`,"retry_history":[{}],"execution_attempt":7`, 7, func(t *store.Task) any { return t.ExecutionAttempt }},
-		"a graph":             {`,"lineage":"{}"`, "{}", func(t *store.Task) any { return cmp.Or(t.Trace, new(string)) }},
-		"both names of it":    {`,"lineage":"old","trace":"new"`, "new", func(t *store.Task) any { return cmp.Or(t.Trace, new(string)) }},
+		"limits":          {`,"timeout":30,"max_cost_usd":1.5,"max_input_tokens":9`, store.Budget{Minutes: 30, CostUSD: 1.5, Tokens: 9}, func(t *store.Task) any { return t.Budget }},
+		"the hour of all": {`,"timeout":60`, store.Budget{}, func(t *store.Task) any { return t.Budget }},
+		"a budget":        {`,"schema_version":6,"budget":{"minutes":5}`, store.Budget{Minutes: 5}, func(t *store.Task) any { return t.Budget }},
+		"no count":        {`,"retry_history":[{},{}]`, 3, func(t *store.Task) any { return t.ExecutionAttempt }},
+		"a count":         {`,"retry_history":[{}],"execution_attempt":7`, 7, func(t *store.Task) any { return t.ExecutionAttempt }},
+		"agents in a graph": {
+			`,"lineage":"old","trace":"{\"Nodes\":[{\"ID\":\"x/plan\",\"Name\":\"plan\",\"Role\":\"Planner\",\"Status\":\"done\"},{\"Name\":\"build\",\"Status\":\"failed\"}],\"Edges\":[]}"`,
+			[]store.StepRun{{Agent: "plan", Name: "Planner", Turn: 1, Outcome: store.StepDone}, {Agent: "build", Turn: 1, Outcome: store.StepFailed}},
+			func(t *store.Task) any { return t.Steps },
+		},
+		"its first name":      {`,"lineage":"{\"Nodes\":[{\"Name\":\"plan\"}]}"`, "plan", func(t *store.Task) any { return t.Steps[0].Agent }},
+		"a graph without end": {`,"trace":"{"`, 0, func(t *store.Task) any { return len(t.Steps) }},
 		"a clean review":      {`,"review_unresolved":0`, store.ReviewClean, func(t *store.Task) any { return t.ReviewOutcome }},
 		"a review":            {`,"review_unresolved":2`, store.ReviewAttacks, func(t *store.Task) any { return t.ReviewOutcome }},
 		"no review":           {``, store.ReviewOutcome(""), func(t *store.Task) any { return t.ReviewOutcome }},

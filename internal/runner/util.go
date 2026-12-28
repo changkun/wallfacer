@@ -11,8 +11,3 @@ import "latere.ai/x/pkg/sanitize"
 func truncate(s string, n int) string {
 	return sanitize.Truncate(s, n)
 }
-
-// slugifyPrompt is a package-level alias for sanitize.Slug.
-func slugifyPrompt(s string, maxLen int) string {
-	return sanitize.Slug(s, maxLen)
-}

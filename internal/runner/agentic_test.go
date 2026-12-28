@@ -132,17 +132,18 @@ func TestAgenticModelConfig(t *testing.T) {
 }
 
 // inProcess returns a store and a runner for tasks whose agents run in this process, with the
-// fleet "pair" of two. For the agents that do not, there is the program that cmd stands for.
+// workflow "pair" of two. For the agents that do not, there is the program that cmd stands for.
 func inProcess(t *testing.T, cmd agentCmd, repo string) (*store.Store, *Runner) {
 	t.Helper()
 	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
 	r.envFile = writeEnvFile(t, "ANTHROPIC_API_KEY=test-key\nANTHROPIC_BASE_URL="+graphtest.ServeModel(t)+"\n")
 	r.agents = catalogOf(agents.NewRegistry(
-		agents.Role{Slug: "ag-planner", Title: "Planner", PromptTmpl: "you plan"},
-		agents.Role{Slug: "ag-builder", Title: "Builder", PromptTmpl: "you build"},
+		agents.Implementation,
+		agents.Role{Slug: "ag-planner", Title: "Planner", PromptTmpl: "you plan", Capabilities: []string{agents.CapWorkspaceRead}},
+		agents.Role{Slug: "ag-builder", Title: "Builder", PromptTmpl: "you build", Capabilities: []string{agents.CapWorkspaceWrite}},
 	))
 	r.flows = withFlows(flow.Flow{
-		Slug: "pair", Name: "Pair", Agentic: true,
+		Slug: "pair", Name: "Pair",
 		Steps: []flow.Step{{AgentSlug: "ag-planner"}, {AgentSlug: "ag-builder"}},
 	})
 	return s, r
@@ -155,10 +156,11 @@ func TestRun_InProcess(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
 		opts   store.TaskCreateOptions
-		agents []string // in the graph of the fleet
+		agents []string
+		starts string // the first line that an agent is told, which the model echoes
 	}{
-		"one agent": {store.TaskCreateOptions{Sandbox: harness.Topos}, nil},
-		"a fleet":   {store.TaskCreateOptions{FlowID: "pair"}, []string{"ag-planner", "ag-builder"}},
+		"one agent": {store.TaskCreateOptions{Sandbox: harness.Topos}, []string{"impl"}, "first > one.txt"},
+		"two":       {store.TaskCreateOptions{Sandbox: harness.Topos, FlowID: "pair"}, []string{"ag-planner", "ag-builder"}, "you plan"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -184,7 +186,7 @@ func TestRun_InProcess(t *testing.T) {
 				t.Fatal(err)
 			}
 			got := run()
-			if got.Status != store.TaskStatusWaiting || got.Turns != 1 || got.Result == nil || *got.Result != "The command ran." {
+			if got.Status != store.TaskStatusWaiting || got.Turns != len(tc.agents) || got.Result == nil || *got.Result != "The command ran." {
 				t.Fatalf("status %s after turn %d with result %v, want the work to wait with its answer", got.Status, got.Turns, got.Result)
 			}
 			if _, err := os.Stat(filepath.Join(repo, "one.txt")); err == nil {
@@ -193,7 +195,7 @@ func TestRun_InProcess(t *testing.T) {
 			// Every agent asks the model twice: 10 and 20 tokens in, 5 and 3 out. The total can
 			// already have the summary of the task, which is written in the background.
 			used := got.UsageBreakdown[store.SandboxActivityImplementation]
-			if each := max(1, len(tc.agents)); used.InputTokens != 30*each || used.OutputTokens != 8*each {
+			if each := len(tc.agents); used.InputTokens != 30*each || used.OutputTokens != 8*each {
 				t.Errorf("use = %+v, want that of %d agents", used, each)
 			}
 			written, err := s.TurnEvents(t.Context(), task.ID, 1)
@@ -212,29 +214,26 @@ func TestRun_InProcess(t *testing.T) {
 				}
 				steps = append(steps, step)
 			}
-			one := []string{"assistant", "tool_start Bash echo first > one.txt", "tool_end Bash echo first > one.txt", "assistant"}
-			want := append([]string{"system_init"}, slices.Repeat(one, max(1, len(tc.agents)))...)
-			if want = append(want, "result"); !slices.Equal(steps, want) {
+			command := "Bash echo " + tc.starts
+			want := []string{"system_init", "assistant", "tool_start " + command, "tool_end " + command, "assistant", "result"}
+			if !slices.Equal(steps, want) {
 				t.Errorf("steps = %q, want %q", steps, want)
 			}
-			var graph agentgraph.Trace
-			if got.Trace != nil {
-				if err := json.Unmarshal([]byte(*got.Trace), &graph, jsonopt.Read); err != nil {
-					t.Fatal(err)
+			var took []string
+			for _, step := range got.Steps {
+				took = append(took, step.Agent)
+				if step.Outcome != store.StepDone || step.Ended.Before(step.Started) {
+					t.Errorf("%+v has not come to its end", step)
 				}
 			}
-			var took []string
-			for _, n := range graph.Nodes {
-				took = append(took, n.Name)
-			}
-			if !slices.Equal(took, tc.agents) || len(graph.Edges) != max(0, len(tc.agents)-1) {
-				t.Errorf("graph = %+v, want the agents %q", graph, tc.agents)
+			if !slices.Equal(took, tc.agents) {
+				t.Errorf("%q worked, want %q", took, tc.agents)
 			}
 
 			if _, err := s.Post(t.Context(), task.ID, store.Message{ID: uuid.New(), Text: "Go on"}); err != nil {
 				t.Fatal(err)
 			}
-			if got = run(); got.Status != store.TaskStatusWaiting || got.Turns != 2 {
+			if got = run(); got.Status != store.TaskStatusWaiting || got.Turns != 2*len(tc.agents) {
 				t.Fatalf("status %s after turn %d, want it to wait again", got.Status, got.Turns)
 			}
 			landWork(t, s, r, task.ID, store.TaskStatusDone)
@@ -245,9 +244,9 @@ func TestRun_InProcess(t *testing.T) {
 	}
 }
 
-// TestTest_Fleet checks that the work of a fleet is tested by the agent for tests. The fleet
-// itself does not do its work once more.
-func TestTest_Fleet(t *testing.T) {
+// TestTest_OfTwo checks that the work of two agents is tested by the agent for tests. They do
+// not do their work once more.
+func TestTest_OfTwo(t *testing.T) {
 	t.Parallel()
 	repo := NewRepo(t)
 	s, r := inProcess(t, fakeCmdScript(t, `{"type":"result","result":"All checks passed. **PASS**","session_id":"test"}`, 0), repo)
@@ -266,13 +265,13 @@ func TestTest_Fleet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Status != store.TaskStatusWaiting || got.LastTestResult != "pass" || got.Trace != nil {
-		t.Errorf("status %s, test %q, graph %v, want a test of its own that passed", got.Status, got.LastTestResult, got.Trace)
+	if got.Status != store.TaskStatusWaiting || got.LastTestResult != "pass" || len(got.Steps) != 1 || got.Steps[0].Agent != "test" || got.Steps[0].Outcome != store.StepPassed {
+		t.Errorf("status %s, test %q, steps %+v, want a test of its own that passed", got.Status, got.LastTestResult, got.Steps)
 	}
 }
 
 // TestRun_NothingToRunOn covers tasks whose agent cannot start: one in the server without a
-// model credential, for a task and for a fleet, and one whose program is not on this
+// model credential, for one agent and for two, and one whose program is not on this
 // computer. No agent runs: the task fails with a sentence that says what to do, the error
 // event keeps the cause in its own field, and the workspace repository is untouched.
 func TestRun_NothingToRunOn(t *testing.T) {
@@ -287,7 +286,7 @@ func TestRun_NothingToRunOn(t *testing.T) {
 	}{
 		{"native run", store.TaskCreateOptions{Prompt: "native change > refused-marker.txt", Sandbox: harness.Topos},
 			store.FailureCategoryModelCredential, harness.ToposCredentialRequired, agentgraph.ErrNoModelCredential.Error()},
-		{"delegating fleet", store.TaskCreateOptions{Prompt: "fleet change > refused-marker.txt", FlowID: "agentic-pair"},
+		{"two agents", store.TaskCreateOptions{Prompt: "a change > refused-marker.txt", FlowID: "agentic-pair", Sandbox: harness.Topos},
 			store.FailureCategoryModelCredential, harness.ToposCredentialRequired, agentgraph.ErrNoModelCredential.Error()},
 		{"program not on this computer", store.TaskCreateOptions{Prompt: "change > refused-marker.txt", Sandbox: harness.Claude},
 			store.FailureCategoryUnknown, "Claude Code is not at /no/such/agent, which WALLFACER_HOST_CLAUDE_BINARY names.", "there is no program at /no/such/agent"},
@@ -297,13 +296,13 @@ func TestRun_NothingToRunOn(t *testing.T) {
 			repo := NewRepo(t)
 			s, r := setupRunnerWithCmd(t, []string{repo}, program("/no/such/agent"))
 			r.agents = catalogOf(agents.NewRegistry(
+				agents.Implementation,
 				agents.Role{Slug: "ag-planner", Title: "Planner", PromptTmpl: "you plan"},
 				agents.Role{Slug: "ag-builder", Title: "Builder", PromptTmpl: "you build"},
 			))
 			r.flows = withFlows(flow.Flow{
 				Slug:    "agentic-pair",
 				Name:    "Agentic Pair",
-				Agentic: true,
 				Dynamic: true,
 				Steps:   []flow.Step{{AgentSlug: "ag-planner"}, {AgentSlug: "ag-builder"}},
 			})

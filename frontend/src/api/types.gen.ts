@@ -855,6 +855,15 @@ export interface Computer {
 /** connectionState is what a person has to know about the connection to a server. */
 export type ConnectionState = 'connected' | 'connecting' | 'off' | 'refused' | 'signed-out';
 
+/** Conversation is where an agent goes on with what it has said and heard. */
+export interface Conversation {
+  id: string;
+  /** the only one that knows it */
+  on?: HarnessID;
+  /** Chosen is what a person had chosen for the agent when the conversation began. */
+  chosen?: AgentChoice;
+}
+
 /** A Daily is a time of day, on every day or on some days of the week. */
 export interface Daily {
   /** "09:00", from 00:00 to 23:59 */
@@ -1137,8 +1146,7 @@ export interface FlowDefinition {
   description?: string;
   builtin: boolean;
   steps: FlowStep[] | null;
-  /** Agentic runs the flow in the topos runtime, which the fields after it set. */
-  agentic?: boolean;
+  /** Dynamic has the agents hand work to each other, as the fields after it say. */
   dynamic?: boolean;
   topology?: string;
   max_handoff_depth?: number;
@@ -1151,6 +1159,8 @@ export interface FlowStep {
   optional?: boolean;
   input_from?: string;
   run_in_parallel_with?: string[];
+  back_to?: string;
+  at_most?: number;
 }
 
 /** Events of the two streams. */
@@ -1614,7 +1624,7 @@ export interface Message {
 }
 
 /** MessageTopic is what a message of Wallfacer is about. */
-export type MessageTopic = 'check' | 'conflict' | 'files' | 'handover' | 'test';
+export type MessageTopic = 'check' | 'conflict' | 'files' | 'handover' | 'test' | 'verdict';
 
 /**
  * ID is whose models an agent uses, and so whom the person pays for it. A person chooses
@@ -3517,6 +3527,24 @@ export interface StatusAnswer {
   status: string;
 }
 
+/** StepOutcome is how a turn of an agent has ended. */
+export type StepOutcome = 'done' | 'failed' | 'not_passed' | 'passed' | 'stopped';
+
+/** StepRun is one turn of an agent on a task. */
+export interface StepRun {
+  /** its short name, see agents.Role */
+  agent: string;
+  /** its title at that time */
+  name?: string;
+  turn: number;
+  /** From is the agent that has sent the work back or handed it on, if one has. */
+  from?: string;
+  started?: string;
+  ended?: string;
+  /** Outcome is empty while the agent works. */
+  outcome?: StepOutcome;
+}
+
 /** summariesStarted says for which tasks a summary is being written. */
 export interface SummariesStarted {
   queued: number;
@@ -3561,9 +3589,17 @@ export interface Task {
   session_id: string | null;
   fresh_start?: boolean;
   result: string | null;
-  /** Trace is the record of an agentic run, a JSON object with nodes and edges. */
-  trace?: string;
   stop_reason: string | null;
+  /**
+   * Steps are the turns of the agents in the present attempt, the first one first. A task
+   * that is in progress has those that work now among them.
+   */
+  steps?: StepRun[];
+  /**
+   * Conversations are, by the short name of an agent, where it goes on. SessionID is the one
+   * of the agent that has changed the files last.
+   */
+  conversations?: Record<string, Conversation>;
   turns: number;
   budget?: Budget;
   usage: TaskUsage;
@@ -4040,17 +4076,6 @@ export interface TaskSummary {
 }
 
 /**
- * taskTraceResp is the GET …/tasks/{id}/trace body: the agent-graph of a
- * single agentic run. Nodes and edges are always non-nil so the frontend can
- * render an empty graph without nil checks; a task with no trace yields both
- * empty.
- */
-export interface TaskTrace {
-  nodes: TraceNode[] | null;
-  edges: TraceEdge[] | null;
-}
-
-/**
  * TaskUsage tracks token consumption and cost for a task across all turns.
  * Each run of an agent in -p mode reports the totals of that run (not
  * session-cumulative), so values are accumulated directly without deltas.
@@ -4215,31 +4240,6 @@ export interface ToldTask {
    * for room, or its agent reads the message with its next turn.
    */
   works: boolean;
-}
-
-/**
- * traceEdge is one handoff between agents. Kind is "delegate", "deliver", or
- * "next".
- */
-export interface TraceEdge {
-  from: string;
-  to: string;
-  kind: string;
-}
-
-/**
- * traceNode is one agent in an agentic run's trace graph. It is the thin,
- * frontend-facing projection of the topos trace node persisted opaquely on the
- * task (see internal/agentgraph and Task.Trace). Status is "running", "done",
- * or "failed".
- */
-export interface TraceNode {
-  id: string;
-  name: string;
-  role: string;
-  status: string;
-  grants?: string[];
-  sandbox?: string;
 }
 
 /** TurnUsageRecord captures token consumption and stop reason for a single agent turn. */

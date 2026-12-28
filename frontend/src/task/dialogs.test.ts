@@ -19,7 +19,7 @@ beforeEach(() => {
 });
 const flows = [
   { slug: 'implement', name: 'Implement', builtin: true, steps: [{ agent_slug: 'impl' }] },
-  { slug: 'crew', name: 'Crew', builtin: true, agentic: true, dynamic: true, topology: { shape: 'supervised' } },
+  { slug: 'crew', name: 'Crew', builtin: true, dynamic: true, topology: { shape: 'supervised' } },
 ];
 const says = () => document.body.textContent!.replace(/\s+/g, ' ');
 const prompt = () => field('What the agent should do');

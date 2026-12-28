@@ -18,7 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/agentgraph"
 )
 
-func TestRunAgentRejectsFileToolSymlinkEscape(t *testing.T) {
+func TestRunRejectsFileToolSymlinkEscape(t *testing.T) {
 	worktree, outside := t.TempDir(), t.TempDir()
 	const privateData = "outside-worktree-private-data"
 	if err := os.WriteFile(filepath.Join(outside, "note.txt"), []byte(privateData), 0600); err != nil {
@@ -48,9 +48,9 @@ func TestRunAgentRejectsFileToolSymlinkEscape(t *testing.T) {
 	defer model.Close()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	_, err := agentgraph.RunAgent(ctx, agentgraph.Work{ID: "symlink-run", Model: agentgraph.ModelConfig{
+	_, err := agentgraph.Run(ctx, agentgraph.Work{ID: "symlink-run", Model: agentgraph.ModelConfig{
 		Mode: agentgraph.ModelModeLux, BaseURL: model.URL, APIKey: "test-key", Model: "test",
-	}, Prompt: "read the file", Dir: worktree}, "reader", "")
+	}, Prompt: "read the file", Dir: worktree})
 	if err != nil {
 		t.Fatal(err)
 	}

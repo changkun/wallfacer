@@ -1178,11 +1178,6 @@ var Routes = []Route{
 		Description: "Read the review verification trajectory (per-fork, per-round transcripts).",
 		Tags:        []string{"tasks"},
 	},
-	{
-		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/trace", Name: "TaskTrace",
-		Description: "Read the agent-graph trace (nodes + edges) of an agentic-flow run.",
-		Tags:        []string{"tasks"},
-	},
 
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/commits", Name: "TaskCommits",

@@ -81,8 +81,8 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 		{name: "UpdateTaskResult", update: func(s *store.Store, id uuid.UUID) error {
 			return s.UpdateTaskResult(ctx, id, text, text, text, number)
 		}},
-		{name: "UpdateTaskTrace", update: func(s *store.Store, id uuid.UUID) error {
-			return s.UpdateTaskTrace(ctx, id, text)
+		{name: "BeginStep", update: func(s *store.Store, id uuid.UUID) error {
+			return s.BeginStep(ctx, id, store.StepRun{Agent: text})
 		}},
 		{name: "UpdateTaskReview", update: func(s *store.Store, id uuid.UUID) error {
 			return s.UpdateTaskReview(ctx, id, number, text, text)

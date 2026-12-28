@@ -28,7 +28,7 @@ var (
 	failAgentFileTaken = newFailure(http.StatusConflict, "agent_file_taken",
 		"There is already a file for this agent, and it cannot be read. Repair or delete the file, or use another name.")
 	failAgentInUse = newFailure(http.StatusConflict, "agent_in_use",
-		"A fleet uses this agent. Remove the agent from the fleet first.")
+		"A workflow uses this agent. Remove the agent from the workflow first.")
 	failAgentSlug = newFailure(http.StatusUnprocessableEntity, "agent_slug_invalid",
 		"The short name of an agent has 2 to 40 lower-case letters, digits and hyphens, like code-review.")
 	failAgentTitleMissing = newFailure(http.StatusUnprocessableEntity, "agent_title_missing",

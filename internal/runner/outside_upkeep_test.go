@@ -206,7 +206,7 @@ func TestEdge_ReloadOfUserFiles(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, nil, nil)
 	writeFile(t, filepath.Join(b.AgentsDir(), "mine.yaml"), "slug: mine\ntitle: Mine\n")
-	writeFile(t, filepath.Join(b.FlowsDir(), "mine.yaml"), "slug: mine\nname: Mine\nsteps:\n  - agent_slug: title\n")
+	writeFile(t, filepath.Join(b.FlowsDir(), "mine.yaml"), "slug: mine\nname: Mine\nsteps:\n  - agent_slug: mine\n")
 	known := func() bool {
 		_, role := b.AgentsRegistry().Get("mine")
 		_, flow := b.FlowsRegistry().Get("mine")

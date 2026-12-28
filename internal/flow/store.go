@@ -4,24 +4,22 @@
 package flow
 
 import (
-	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
 
 	"gopkg.in/yaml.v3"
 
+	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/pkg/yamldir"
 )
 
-// diskFlow is the on-disk YAML shape for a user-authored flow. It
-// mirrors Flow with store-friendly types and a steps array that
-// carries every field flow.Step exposes.
+// diskFlow is a flow in its file. Files of an earlier version can have more fields, such as
+// agentic, which mean nothing any more.
 type diskFlow struct {
 	Slug            string     `yaml:"slug"`
 	Name            string     `yaml:"name"`
 	Description     string     `yaml:"description,omitempty"`
-	Agentic         bool       `yaml:"agentic,omitempty"`
 	Dynamic         bool       `yaml:"dynamic,omitempty"`
 	Topology        string     `yaml:"topology,omitempty"`
 	MaxHandoffDepth int        `yaml:"max_handoff_depth,omitempty"`
@@ -33,59 +31,43 @@ type diskStep struct {
 	Optional          bool     `yaml:"optional,omitempty"`
 	InputFrom         string   `yaml:"input_from,omitempty"`
 	RunInParallelWith []string `yaml:"run_in_parallel_with,omitempty"`
+	BackTo            string   `yaml:"back_to,omitempty"`
+	AtMost            int      `yaml:"at_most,omitempty"`
 }
 
 var userFlows = yamldir.Kind[Flow]{Label: "flows", Parse: parseFlow, Reserved: IsBuiltin}
 
 func parseFlow(body []byte) (string, Flow, error) {
-	var f diskFlow
-	if err := yaml.Unmarshal(body, &f); err != nil {
+	var d diskFlow
+	if err := yaml.Unmarshal(body, &d); err != nil {
 		return "", Flow{}, err
 	}
-	if f.Name == "" {
-		return f.Slug, Flow{}, errors.New("name is required")
+	f := Flow{
+		Slug: d.Slug, Name: d.Name, Description: d.Description,
+		Dynamic: d.Dynamic, Topology: Topology(d.Topology), MaxHandoffDepth: d.MaxHandoffDepth,
 	}
-	if len(f.Steps) == 0 {
-		return f.Slug, Flow{}, errors.New("at least one step is required")
+	for _, s := range d.Steps {
+		f.Steps = append(f.Steps, Step(s))
 	}
-	// A topology typo would silently default to orchestrator-worker in
-	// the agentgraph seam; reject it at load so it doesn't vanish.
-	switch Topology(f.Topology) {
-	case "", TopologyOrchestratorWorker, TopologyMesh:
-	default:
-		return f.Slug, Flow{}, fmt.Errorf("topology %q is not one of %q, %q",
-			f.Topology, TopologyOrchestratorWorker, TopologyMesh)
+	f.Steps = withoutHelpers(f.Steps)
+	if p := f.Check(); p != nil {
+		return d.Slug, Flow{}, p
 	}
-	steps := make([]Step, 0, len(f.Steps))
-	seenSlugs := make(map[string]bool, len(f.Steps))
-	for i, s := range f.Steps {
-		if s.AgentSlug == "" {
-			return f.Slug, Flow{}, fmt.Errorf("step %d missing agent_slug", i)
+	return d.Slug, f, nil
+}
+
+// withoutHelpers leaves out the agents whose work every task gets at its own time. Earlier
+// versions had them in the built-in flow, where they did nothing, and so in every copy of it.
+func withoutHelpers(steps []Step) []Step {
+	helps := func(s Step) bool { return agents.IsHelper(s.AgentSlug) }
+	steps = slices.DeleteFunc(steps, helps)
+	for i := range steps {
+		steps[i].RunInParallelWith = slices.DeleteFunc(steps[i].RunInParallelWith, agents.IsHelper)
+		if agents.IsHelper(steps[i].InputFrom) {
+			steps[i].InputFrom = ""
 		}
-		// AgentSlug is the unique key for result wiring and parallel
-		// grouping in the engine; duplicates silently clobber each other.
-		if seenSlugs[s.AgentSlug] {
-			return f.Slug, Flow{}, fmt.Errorf("duplicate agent_slug %q at step %d", s.AgentSlug, i)
-		}
-		seenSlugs[s.AgentSlug] = true
-		//nolint:staticcheck // S1016: diskStep is the wire format, Step is the runtime shape; keep the literal copy explicit.
-		steps = append(steps, Step{
-			AgentSlug:         s.AgentSlug,
-			Optional:          s.Optional,
-			InputFrom:         s.InputFrom,
-			RunInParallelWith: s.RunInParallelWith,
-		})
 	}
-	return f.Slug, Flow{
-		Slug:            f.Slug,
-		Name:            f.Name,
-		Description:     f.Description,
-		Agentic:         f.Agentic,
-		Dynamic:         f.Dynamic,
-		Topology:        Topology(f.Topology),
-		MaxHandoffDepth: f.MaxHandoffDepth,
-		Steps:           steps,
-	}, nil
+	return steps
 }
 
 // LoadUserFlows returns the flows defined under dir and the files that define
@@ -97,26 +79,14 @@ func LoadUserFlows(dir string) ([]Flow, []yamldir.Problem, error) {
 // WriteUserFlow stores a user-authored flow under dir. See
 // [yamldir.Kind.Write].
 func WriteUserFlow(dir string, f Flow) error {
-	steps := make([]diskStep, len(f.Steps))
-	for i, s := range f.Steps {
-		//nolint:staticcheck // S1016: see parseFlow — keep diskStep distinct from Step.
-		steps[i] = diskStep{
-			AgentSlug:         s.AgentSlug,
-			Optional:          s.Optional,
-			InputFrom:         s.InputFrom,
-			RunInParallelWith: s.RunInParallelWith,
-		}
+	d := diskFlow{
+		Slug: f.Slug, Name: f.Name, Description: f.Description,
+		Dynamic: f.Dynamic, Topology: string(f.Topology), MaxHandoffDepth: f.MaxHandoffDepth,
 	}
-	body, err := yaml.Marshal(diskFlow{
-		Slug:            f.Slug,
-		Name:            f.Name,
-		Description:     f.Description,
-		Agentic:         f.Agentic,
-		Dynamic:         f.Dynamic,
-		Topology:        string(f.Topology),
-		MaxHandoffDepth: f.MaxHandoffDepth,
-		Steps:           steps,
-	})
+	for _, s := range f.Steps {
+		d.Steps = append(d.Steps, diskStep(s))
+	}
+	body, err := yaml.Marshal(d)
 	if err != nil {
 		return fmt.Errorf("marshal: %w", err)
 	}

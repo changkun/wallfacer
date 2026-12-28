@@ -17,6 +17,7 @@ import (
 	"latere.ai/x/pkg/sanitize"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -90,7 +91,7 @@ func splitAnswer(text string) (answer string, letters []string) {
 	return strings.TrimSpace(parts[0]), parts[1:]
 }
 
-// An office sends what the agent of one task writes.
+// An office sends what the agents of one task write: to other tasks, and to each other.
 type office struct {
 	taskRecord
 	folder taskFolder
@@ -98,6 +99,8 @@ type office struct {
 	sent   int              // in this turn
 	seen   map[string]stamp // the files of the outbox at the last look
 	failed []string         // what was not sent, and why, until the agent is told
+	crew   []flow.Step      // the agents of the task that can get work from the one that writes
+	handed []flow.Answer    // the work for them
 }
 
 // stamp is what tells whether a file has changed.
@@ -163,7 +166,7 @@ func (o *office) takeFile(name string, at stamp) error {
 	return nil
 }
 
-// send gives one letter to the task that it is for. When that one has asked
+// send gives one letter to the agent or the task that it is for. When that task has asked
 // something, the letter is the answer.
 func (o *office) send(id uuid.UUID, content string) error {
 	if o.sent >= constants.MaxLettersPerTurn {
@@ -172,6 +175,11 @@ func (o *office) send(id uuid.UUID, content string) error {
 	l, err := readLetter(content)
 	if err != nil {
 		return err
+	}
+	if slices.ContainsFunc(o.crew, func(s flow.Step) bool { return s.AgentSlug == l.to }) {
+		o.handed = append(o.handed, flow.Answer{Agent: l.to, Text: l.text})
+		o.sent++
+		return nil
 	}
 	to, err := o.receiver(l.to)
 	if err != nil {

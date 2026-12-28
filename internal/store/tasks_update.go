@@ -204,16 +204,6 @@ func (s *Store) UpdateTaskSession(_ context.Context, id uuid.UUID, sessionID str
 	})
 }
 
-// UpdateTaskTrace stores the JSON-marshaled topos trace graph produced by
-// an agentic-flow run (see internal/agentgraph). The store keeps it as an opaque
-// string so it never imports the topos package; the graph endpoint unmarshals it.
-func (s *Store) UpdateTaskTrace(_ context.Context, id uuid.UUID, traceJSON string) error {
-	return s.mutateTask(id, func(t *Task) error {
-		t.Trace = &traceJSON
-		return nil
-	})
-}
-
 // UpdateTaskReview stores the verdict of a review that has judged the work.
 // unresolved is the number of attacks that stand, headline the claim of the most
 // disputed one, and sessionDir the .review/sessions/<id>/ folder of the run.
@@ -475,6 +465,7 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	t.FailureCategory = ""
 	t.Result = nil
 	t.StopReason = nil
+	t.Steps = nil
 	t.Turns = 0
 	t.CommitHashes = nil
 	t.BaseCommitHashes = nil
@@ -486,6 +477,7 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	t.TestFailCount, t.Alone = 0, 0
 	t.clearReview()
 	if freshStart {
+		t.Conversations = nil
 		t.WorktreePaths = nil
 		t.BranchName = ""
 		t.Targets = nil

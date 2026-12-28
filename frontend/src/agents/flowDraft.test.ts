@@ -19,7 +19,7 @@ test('a fleet that is saved as it was keeps everything it had', () => {
     description: 'Finds and mends',
     steps: [step('a'), step('b', { optional: true, input_from: 'a', run_in_parallel_with: ['c'] }), step('c')],
   })));
-  expect(body).toMatchObject({ slug: 'mine', name: 'Mine', description: 'Finds and mends', agentic: false, dynamic: false });
+  expect(body).toMatchObject({ slug: 'mine', name: 'Mine', description: 'Finds and mends', dynamic: false });
   expect(body.steps).toEqual([
     { agent_slug: 'a', optional: false, input_from: '', run_in_parallel_with: [] },
     { agent_slug: 'b', optional: true, input_from: 'a', run_in_parallel_with: ['c'] },
@@ -27,12 +27,12 @@ test('a fleet that is saved as it was keeps everything it had', () => {
   ]);
 });
 
-test('a fleet that goes back to a fixed order no longer runs inside the server', () => {
-  const draft = draftOf(flow({ agentic: true, dynamic: true, topology: 'mesh', max_handoff_depth: 5 }));
+test('agents that hand on work can go back to a fixed order', () => {
+  const draft = draftOf(flow({ dynamic: true, topology: 'mesh', max_handoff_depth: 5 }));
   expect(draft).toMatchObject({ how: 'mesh', depth: 5 });
-  expect(bodyOf(draft)).toMatchObject({ agentic: true, dynamic: true, topology: 'mesh', max_handoff_depth: 5 });
-  expect(bodyOf({ ...draft, how: 'lead' })).toMatchObject({ agentic: true, dynamic: true, topology: 'orchestrator-worker', max_handoff_depth: 0 });
-  expect(bodyOf({ ...draft, how: 'sequence' })).toMatchObject({ agentic: false, dynamic: false });
+  expect(bodyOf(draft)).toMatchObject({ dynamic: true, topology: 'mesh', max_handoff_depth: 5 });
+  expect(bodyOf({ ...draft, how: 'lead' })).toMatchObject({ dynamic: true, topology: 'orchestrator-worker', max_handoff_depth: 0 });
+  expect(bodyOf({ ...draft, how: 'sequence' })).toMatchObject({ dynamic: false });
 });
 
 test('a step gets the answer only of one that is done before it', () => {

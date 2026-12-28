@@ -19,10 +19,8 @@ import (
 
 	"latere.ai/x/pkg/circuitbreaker"
 
-	"latere.ai/x/wallfacer/internal/agentgraph"
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/executor"
-	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
@@ -65,10 +63,6 @@ type runAgentOpts struct {
 	Meter *meter
 	// Breaker keeps the agent from starting while launches keep failing.
 	Breaker *circuitbreaker.Breaker
-	// Fleet has the agents of an agentic flow do the work, which hand it to each other. They
-	// run in this process, and Told gets what happens there.
-	Fleet *flow.Flow
-	Told  func(agentgraph.Event)
 }
 
 // agentResult is what a run left. A failed run has one as well when its
@@ -78,8 +72,7 @@ type agentResult struct {
 	Parsed    any
 	RawStdout []byte
 	RawStderr []byte
-	Events    []byte            // what the agent did, see [harness.Listen]
-	Graph     *agentgraph.Trace // of agents that run in this process
+	Events    []byte // what the agent did, see [harness.Listen]
 }
 
 // agentOutput is what an agent has said, and the harness that it ran on.
@@ -113,8 +106,6 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 		events:   opts.Events,
 		launched: opts.Launched,
 		breaker:  opts.Breaker,
-		fleet:    opts.Fleet,
-		told:     opts.Told,
 	}
 	if opts.Writable != "" {
 		run.writable = []string{opts.Writable}
@@ -164,9 +155,6 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 			r.recordUsage(task.ID, activity, opts.Turn, res.Output)
 		}
 		return res, err
-	}
-	if opts.Fleet != nil {
-		return attempt(on) // no other harness has fleets, and its answer is not parsed
 	}
 	res, err := withRelief(run.computer, on, need, attempt, func(from, to harness.Provider) {
 		logger.Runner.Warn("an account is at its limit; another one takes over", "role", role.Slug, "agent", run.name, "account", from.Account, "next", to.Account)
@@ -254,8 +242,6 @@ type agentRun struct {
 	launched func(executor.Handle)
 	shift    *shift
 	breaker  *circuitbreaker.Breaker
-	fleet    *flow.Flow // see runAgentOpts
-	told     func(agentgraph.Event)
 }
 
 // runOn runs the agent on a pick and returns when it has ended. The error

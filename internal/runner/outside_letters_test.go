@@ -435,13 +435,13 @@ func TestEdge_ALetterOutlivesTheServer(t *testing.T) {
 	}
 }
 
-// TestEdge_AFleetAnswers checks a task with several agents: what the last of them
+// TestEdge_AWorkflowAnswers checks a task with several agents: what the first of them
 // says is the answer, and any of them can ask.
-func TestEdge_AFleetAnswers(t *testing.T) {
+func TestEdge_AWorkflowAnswers(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, []string{runner.NewRepo(t)}, nil, fleet(t, inSequence))
+	b := newBench(t, []string{runner.NewRepo(t)}, nil, crewOf(t, inSequence))
 	asking := b.addTask(store.TaskStatusBacklog, store.TaskCreateOptions{Prompt: "call Find"})
-	task := b.addFleetTask(store.TaskCreateOptions{Prompt: "rename Get"})
+	task := b.addCrewTask(store.TaskCreateOptions{Prompt: "rename Get"})
 	question := store.Message{Text: "Is it Find now?", Asks: true}
 	question.ID[0] = 1
 	if err := b.store.Send(t.Context(), asking.ID, task.ID, question); err != nil {
@@ -450,17 +450,22 @@ func TestEdge_AFleetAnswers(t *testing.T) {
 	work := says("renamed it")
 	work.Files = map[string]string{"$WALLFACER_TASK_DIR/outbox/note.md": "to: " + shortID(asking) + "\nasks: yes\n\nDo you call Get?"}
 	b.follow(among(
-		rule{Match: writer, Replies: []reply{says("renamed it")}},
+		rule{Match: writer, Replies: []reply{says("It is Find.")}},
 		rule{Match: checker, Replies: []reply{work}},
-		rule{Match: thinker, Replies: []reply{says("It is Find.")}},
+		rule{Match: thinker, Replies: []reply{says("all done")}},
 	))
 	got := b.run(task)
 	if got.Status != store.TaskStatusWaiting || len(got.Inbox) != 0 || len(got.Asked) != 1 {
 		t.Errorf("status %s, inbox %+v, open questions %+v", got.Status, got.Inbox, got.Asked)
 	}
 	inbox := b.task(asking).Inbox
-	if len(inbox) != 1 || inbox[0].Text != "Do you call Get?" || inbox[0].Answers != question.ID || !inbox[0].Asks {
-		t.Errorf("the task that asked has %+v, want what was written to it as the answer", inbox)
+	if len(inbox) != 2 || inbox[0].Text != "It is Find." || inbox[0].Answers != question.ID || inbox[1].Text != "Do you call Get?" || !inbox[1].Asks {
+		t.Errorf("the task that asked has %+v, want the answer and a question", inbox)
+	}
+	for i, line := range b.launchedWith("I am the") {
+		if strings.Contains(line, "Is it Find now?") != (i == 0) {
+			t.Errorf("agent %d was told %q, want the question to be put to the first one", i+1, line)
+		}
 	}
 }
 

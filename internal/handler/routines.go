@@ -39,7 +39,7 @@ var (
 	failRoutineDaily = newFailure(http.StatusUnprocessableEntity, "routine_time_of_day",
 		"This is no time of day. It needs a time like 09:00, days of the week and a time zone.")
 	failRoutineFlowUnknown = newFailure(http.StatusUnprocessableEntity, "routine_flow_unknown",
-		"The routine names a fleet that does not exist. Choose one of those listed.")
+		"The routine names a workflow that does not exist. Choose one of those listed.")
 )
 
 // minRoutineIntervalMinutes guards against "fire every second" misuse.

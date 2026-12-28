@@ -77,7 +77,7 @@ type RunnerConfig struct {
 	Host             Host              // where work gets pull requests; nil when nowhere
 	Rules            *rules.Book       // of the organization that this computer has joined, if any
 	Reg              *metrics.Registry // optional metrics registry; nil disables metric collection
-	// AgentsDir and FlowsDir have the agents and the fleets that a person has written, one in
+	// AgentsDir and FlowsDir have the agents and the workflows that a person has written, one in
 	// each *.yaml. Without a folder there are only those that come with the program.
 	AgentsDir, FlowsDir string
 }

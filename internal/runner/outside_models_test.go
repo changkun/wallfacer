@@ -74,7 +74,7 @@ func TestEdge_WhatATaskRunsOn(t *testing.T) {
 	}
 }
 
-// TestEdge_AnAgentHasAModelOfItsOwn checks that an agent of a fleet runs on what its file
+// TestEdge_AnAgentHasAModelOfItsOwn checks that an agent of a workflow runs on what its file
 // says, whatever the task has, and that the others follow the task.
 func TestEdge_AnAgentHasAModelOfItsOwn(t *testing.T) {
 	t.Parallel()
@@ -88,11 +88,11 @@ func TestEdge_AnAgentHasAModelOfItsOwn(t *testing.T) {
 		t.Run(file, func(t *testing.T) {
 			t.Parallel()
 			b := newBench(t, []string{t.TempDir()}, nil, func(c *runner.RunnerConfig) {
-				fleet(t, "  - agent_slug: writer\n  - agent_slug: critic\n")(c)
+				crewOf(t, "  - agent_slug: writer\n  - agent_slug: critic\n")(c)
 				writeFile(t, filepath.Join(c.AgentsDir, "critic.yaml"), "slug: critic\ntitle: critic\ncapabilities: [workspace.write]\n"+file+"\n")
 			})
-			b.follow(fleetRules(b.replyOf(want, 0), b.replyOf(want, 1)))
-			b.run(b.addFleetTask(store.TaskCreateOptions{ModelOverride: "sonnet"}))
+			b.follow(crewRules(b.replyOf(want, 0), b.replyOf(want, 1)))
+			b.run(b.addCrewTask(store.TaskCreateOptions{ModelOverride: "sonnet"}))
 			if got := b.ranOn(); got != want {
 				t.Errorf("the agents ran on %q, want %q", got, want)
 			}

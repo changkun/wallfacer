@@ -85,7 +85,4 @@ func TestOnly_NothingElse(t *testing.T) {
 	if on.Harness != Cursor || !errors.As(err, &missing) || missing.Account.Account != account.Cursor {
 		t.Errorf("runs on %+v: %v", on, err)
 	}
-	if err := c.Allows(c.Fleet(Choice{})); !errors.As(err, &refused) || refused.Account.Account != account.Claude {
-		t.Errorf("a fleet runs on Claude: %v", err)
-	}
 }

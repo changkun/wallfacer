@@ -9,13 +9,12 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strconv"
+	"sync"
 
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/flow"
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gittree"
 	"latere.ai/x/wallfacer/internal/store"
@@ -27,33 +26,38 @@ type taskRun struct {
 	taskRecord
 	r       *Runner
 	task    *store.Task // as it was at the start
-	env     store.ExecutionEnvironment
-	on      harness.Pick // what does the work, or the test of it
 	flow    flow.Flow
 	testing bool // the run verifies the work of an earlier one
 
-	prompt  string // of the next turn; empty to go on after a cut
-	fresh   string // for an agent that does not know the conversation
-	session string // the conversation to go on with
-	turns   int
-	goesOn  bool // messages came during the run, and the task did not stop
+	first, others briefing
+	testPrompt    string // of a test, which says all of what it is about
 
-	given  []store.Message // to the agent, at the start of the run
+	given  []store.Message // to the agents, at the start of the run
 	meter  *meter          // of the agents that work or test
 	mail   *mail           // nil for a test, which has nothing to say to other tasks
-	aside  bool            // the run is about something else than the work, until files change
-	before trees           // the files at the start of a run aside
+	goesOn bool            // messages came during the run, and the task did not stop
 
 	worktrees map[string]string
+	scratch   string // the empty folder of the agents that ask for none
+
+	mu      sync.Mutex // guards what follows, because the steps of a stage work at the same time
+	workers map[string]*worker
+	working int // how many of them have a turn
+	turns   int
+	env     store.ExecutionEnvironment
+	session string // the conversation that the task goes on with
+	result  string // the last answer
+	stop    string // why the last turn ended
+	aside   bool   // the run is about something else than the work, until files change
+	judged  *trees // the files as they were when somebody judged the work; nil when nobody has
+	history error  // the commits could not be recorded
+	broken  error  // why the run broke off, see brokeOff
 }
 
-// Run works on a task that is in progress until it is not any more. The agent
-// is told the task or, when it has worked on it before, what was said to the task
-// since. What is said during a turn starts the next one.
-//
-// A task without a flow of its own takes turns with one agent until it has an
-// answer. The steps of another flow run in their order. Either way the task then
-// waits for review. An agentic flow runs in this process and ends in done.
+// Run works on a task that is in progress until it is not any more. The agents of its
+// workflow are told the task or, when they have worked on it before, what was said to the
+// task since. What is said while they work starts the next run. When they have come to an
+// answer, the task waits for its person.
 func (r *Runner) Run(taskID uuid.UUID) {
 	t := r.record(taskID)
 	for again := true; again; {
@@ -78,25 +82,28 @@ func (r *Runner) runOnce(t taskRecord, testPrompt string) (goesOn bool) {
 		r.failTask(t, failure{err: err})
 		return false
 	}
-	run.work()
+	run.work(r.shutdownCtx)
 	// Also when it failed, so that nothing that was said to it is left unread.
 	return run.goesOn || r.wake(t)
 }
 
-func (x *taskRun) work() {
+func (x *taskRun) work(ctx context.Context) {
 	// Whatever happens, the task does not stay in progress without a run.
 	defer func() {
 		if p := recover(); p != nil {
 			x.r.failTask(x.taskRecord, failure{err: fmt.Errorf("the run broke down: %v", p)})
 		}
 	}()
-	// Agents that hand work to each other do it as one, and a test has one agent, whatever did
-	// the work.
-	if x.flow.Slug == "implement" || x.flow.Agentic || x.testing {
-		x.takeTurns(x.r.shutdownCtx)
-	} else {
-		x.runSteps(x.r.shutdownCtx)
+	finish, ok := x.setUp(ctx)
+	if !ok {
+		return
 	}
+	defer finish()
+	if x.testing {
+		x.test(ctx)
+		return
+	}
+	x.end(flow.Execute(ctx, x.flow, x.step))
 }
 
 // newTaskRun reads the task and what was said to it, and records what it runs
@@ -106,42 +113,39 @@ func (r *Runner) newTaskRun(t taskRecord, testPrompt string) (*taskRun, error) {
 	if err != nil {
 		return nil, err
 	}
-	flows := r.flows.get()
-	f, ok := flows.Get(flows.ResolveForTask(task))
-	if !ok {
-		return nil, fmt.Errorf("unknown flow %q", task.FlowID)
-	}
 	run := &taskRun{
-		taskRecord: t, r: r, task: task, flow: f, testing: task.IsTestRun,
-		turns: task.Turns, meter: &meter{task: t},
+		taskRecord: t, r: r, task: task, testing: task.IsTestRun, testPrompt: testPrompt,
+		turns: task.Turns, meter: &meter{task: t}, workers: map[string]*worker{},
 	}
-	if run.testing {
-		settings := r.settings()
-		run.on, _ = r.computerFor(task).For(choiceFor(settings, agents.Testing, task), needOf(agents.Testing)) // see runAgent
-		// Without a session, so that the agent does not go on with the work. A
-		// test says all of what it is about by itself. It is not told of the budget,
-		// because it judges the work and does not plan it.
-		run.prompt, run.fresh = testPrompt, testPrompt
-		return run, nil
-	}
-	run.meter.file = r.folderOf(t.id).budget()
-	messages, err := t.store.GiveMessages(t.ctx, t.id, task.Turns+1)
-	if err != nil {
-		return nil, fmt.Errorf("give the agent its messages: %w", err)
-	}
-	run.given = messages
-	run.aside = task.Result != nil && len(messages) > 0 && !slices.ContainsFunc(messages, func(m store.Message) bool { return !m.Aside })
-	run.prompt, run.fresh = promptsFor(task, t.store.FilesOf(t.id), paragraphs(t.store.Projects().Tell(task.Project), r.tellOfOthers(t), r.tellOfNotes(t, task)), messages)
-	if task.SessionID != nil && (task.Turns > 0 || !task.FreshStart) {
+	if task.SessionID != nil {
 		run.session = *task.SessionID
 	}
-	if run.session == "" {
-		run.prompt = run.fresh
+	if run.testing {
+		return run, nil
 	}
-	run.on = r.worksOn(task, f, run.session != "")
-	r.tellInstead(t, task, run.on)
-	run.env = r.environment(task, run.on)
-	t.check("the environment", t.store.UpdateTaskEnvironment(t.ctx, t.id, run.env))
+	flows := r.flows.get()
+	run.flow, _ = flows.Get(flows.ResolveForTask(task))
+	if task.FlowID != "" && run.flow.Slug != task.FlowID {
+		run.note(fmt.Sprintf("The workflow %q does not exist any more. One agent does the work.", task.FlowID))
+	}
+	if task.Turns == 0 && task.FreshStart {
+		run.session, task.SessionID = "", nil // of an attempt that was given up
+	}
+	run.meter.file = r.folderOf(t.id).budget()
+	if run.given, err = t.store.GiveMessages(t.ctx, t.id, task.Turns+1); err != nil {
+		return nil, fmt.Errorf("give the agent its messages: %w", err)
+	}
+	run.aside = task.Result != nil && len(run.given) > 0 && !slices.ContainsFunc(run.given, func(m store.Message) bool { return !m.Aside })
+	run.brief(run.given)
+
+	first, err := run.worker(run.flow.Steps[0])
+	if err != nil {
+		return nil, err
+	}
+	on, _ := r.runsOn(task, first.role, first.talk)
+	r.tellInstead(t, task, on)
+	run.env = r.environment(task, on)
+	run.setEnvironment(run.env)
 	return run, nil
 }
 
@@ -162,29 +166,26 @@ func (x *taskRun) setUp(ctx context.Context) (finish func(), ok bool) {
 		})
 		return nil, false
 	}
+	x.stepsStopped()
 	if x.testing {
 		x.testedOn(x.r.builtOn(ctx, x.id))
 		return stop, true
 	}
+	remove, err := x.makeScratch()
+	if err != nil {
+		stop()
+		x.r.failTask(x.taskRecord, failure{err: err})
+		return nil, false
+	}
 	if x.aside {
-		x.before = readTrees(ctx, x.worktrees)
+		x.judged = new(readTrees(ctx, x.worktrees))
 	}
 	closeMail := x.openMail(ctx)
 	return func() {
 		stop()
 		closeMail()
+		remove()
 	}, true
-}
-
-// takeTurns runs the task's agent, or its agentic fleet, until it has an answer or fails.
-func (x *taskRun) takeTurns(ctx context.Context) {
-	finish, ok := x.setUp(ctx)
-	if !ok {
-		return
-	}
-	defer finish()
-	for x.turn(ctx) {
-	}
 }
 
 // prepareWorktrees gives the task a worktree for every folder of its
@@ -213,152 +214,45 @@ func (x *taskRun) prepareWorktrees() error {
 	return x.store.UpdateTaskWorktrees(x.ctx, x.id, worktrees, branch)
 }
 
-// turn runs the agent once and reports whether it has to go on.
-func (x *taskRun) turn(ctx context.Context) (goOn bool) {
-	x.turns++
-	logger.Runner.Info("turn", "task", x.id, "turn", x.turns, "session", x.session)
-	res, err := x.launch(ctx)
-	if x.session != "" && (errors.Is(err, errSessionLost) || errors.Is(err, errEmptyOutput)) {
-		x.keepOutput(res)
-		x.startOver(err)
-		return true
+// step has the agent of a step work until it has come to an answer, see [flow.Work].
+func (x *taskRun) step(ctx context.Context, step flow.Step, in flow.Input) (flow.Outcome, error) {
+	if x.r.isCancelled(x.id) {
+		return flow.Outcome{}, fmt.Errorf("%w: %w", flow.ErrEnd, errStopped)
 	}
-	x.keepOutput(res)
-	// A failure that the agent reported is an answer as well.
-	_, reported := errors.AsType[*agentError](err)
-	if x.mail != nil {
-		final := (*agentOutput)(nil)
-		if err == nil && !cut(res.Output) {
-			final = res.Output
-		}
-		if err == nil || reported {
-			x.takeAnswers(res.Output)
-		}
-		if final != nil {
-			x.endComments()
-		}
-		x.mail.endTurn(ctx, x.turns, final)
-	}
-	if err == nil || reported {
-		x.keepAnswer(ctx, res.Output)
-	}
-	if err := x.keepCommits(x.turns); err != nil {
-		x.r.failTask(x.taskRecord, commitHistoryFailure(err))
-		return false
-	}
-	if x.brokeOff(err) {
-		x.breakOff(res, err)
-		return false
-	}
+	w, err := x.worker(step)
 	if err != nil {
-		x.fail(res, err)
-		return false
+		return flow.Outcome{}, err
 	}
-	return x.next(res.Output)
-}
-
-// launch runs the agent for the current turn.
-func (x *taskRun) launch(ctx context.Context) (*agentResult, error) {
-	role, label := agents.Implementation, "implementation_"+strconv.Itoa(x.turns)
-	if x.testing {
-		role, label = agents.Testing, "test_"+strconv.Itoa(x.turns)
+	tests := w.role.Slug == agents.Testing.Slug
+	if tests {
+		x.testedOn(x.r.builtOn(ctx, x.id))
 	}
-	prompt := x.tellOfBudget(x.prompt, x.session == "", x.turns)
-	opts := runAgentOpts{
-		Name:    "wallfacer-" + slugifyPrompt(x.prompt, 30) + "-" + x.id.String()[:8],
-		Session: x.session, Fresh: x.tellOfBudget(x.fresh, true, x.turns),
-		On: x.on, Turn: x.turns, Worktrees: x.worktrees, Meter: x.meter,
-	}
-	x.connect(&opts)
-	defer x.span("agent_turn", label)()
-	if !x.flow.Agentic || x.testing {
-		return x.r.runTaskAgent(ctx, role, x.task, prompt, opts)
-	}
-	told, done := x.watchFleet()
-	defer done()
-	opts.Fleet, opts.Told = &x.flow, told
-	res, err := x.r.runTaskAgent(ctx, role, x.task, prompt, opts)
-	if err == nil {
-		x.keepGraph(res.Graph)
-	}
-	return res, err
-}
-
-// connect tells an agent where the other tasks are described and, unless it tests,
-// where it writes to them.
-func (x *taskRun) connect(opts *runAgentOpts) {
-	defer x.span("board_context", "board_context_"+strconv.Itoa(x.turns))()
-	folder := x.r.folderOf(x.id)
-	opts.Env = boardEnv(folder, x.writeBoard())
-	if x.mail != nil {
-		opts.Env["WALLFACER_TASK_DIR"], opts.Writable = string(folder), string(folder)
-	}
-}
-
-// writeBoard writes the tasks of the workspace as they are now into the folder of
-// the task, and returns the worktrees that the agent may read. The agent can do
-// without, so a board that cannot be written is only logged.
-func (x *taskRun) writeBoard() (siblings map[string]map[string]string) {
-	board, siblings, err := x.r.generateBoardContextAndMounts(x.r.homeOf(x.id), x.id, x.task.MountWorktrees)
-	if err == nil {
-		err = x.r.folderOf(x.id).writeBoard(board)
-	}
+	x.mail.handsTo(in.HandsTo)
+	prompt, fresh := x.tell(w, step, in)
+	out, err := x.untilAnswered(ctx, w, givenBy(in), prompt, fresh)
 	if err != nil {
-		logger.Runner.Warn("describe the board", "task", x.id, "error", err)
+		return flow.Outcome{}, err
 	}
-	return siblings
+	if tests {
+		x.keepVerdict(ctx, w)
+	}
+	text, _ := splitAnswer(out.Answer)
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	return flow.Outcome{Text: text, SendsBack: w.ended == store.StepNotPassed, Hands: x.mail.handed(), Over: x.aside}, nil
 }
 
-// keepOutput stores what the agent printed.
-func (x *taskRun) keepOutput(res *agentResult) {
-	if res == nil {
-		return // no process ran
+// givenBy returns the agent because of which a step is done, if there is one.
+func givenBy(in flow.Input) string {
+	switch {
+	case in.Asked != nil:
+		return in.Asked.Agent
+	case len(in.Back) > 0:
+		return in.Back[0].Agent
+	case len(in.Returned) > 0:
+		return in.Returned[len(in.Returned)-1].Agent
 	}
-	x.saveTurn(x.turns, res, nil)
-}
-
-// keepCommits records the commits that the agent made up to a turn.
-func (x *taskRun) keepCommits(turn int) error {
-	return x.r.captureTaskCommits(x.ctx, x.id, turn)
-}
-
-// keepAnswer stores the agent's answer, with the session it can be resumed in.
-// A test leaves the answer and the session of the work that it verifies.
-func (x *taskRun) keepAnswer(ctx context.Context, out *agentOutput) {
-	x.event(store.EventTypeOutput, map[string]string{
-		"result": out.Answer, "stop_reason": out.StopReason, "session_id": out.SessionID,
-	})
-	if out.SessionID != "" {
-		x.session = out.SessionID
-	}
-	if x.testing {
-		x.setTurns(x.turns)
-		return
-	}
-	x.keepResult(ctx, out)
-	// The harness may have chosen the model itself.
-	if out.Model != "" && out.Model != x.env.ModelName {
-		x.env.ModelName = out.Model
-		x.setEnvironment(x.env)
-	}
-}
-
-// keepResult stores what the task has come to. What an agent answers to another task
-// is not that, unless it has changed files: then nobody has judged the work as it
-// is now.
-func (x *taskRun) keepResult(ctx context.Context, out *agentOutput) {
-	if x.aside && readTrees(ctx, x.worktrees).same(x.before) {
-		x.setSession(x.session, x.turns)
-	} else {
-		if x.aside {
-			x.workChanged()
-		}
-		x.aside = false
-		x.setResult(out.Answer, x.session, out.StopReason, x.turns)
-	}
-	if x.mail == nil || !x.mail.owes() {
-		x.messagesRead()
-	}
+	return ""
 }
 
 // trees are the files of the worktrees of a task, by folder. It is nil when git
@@ -381,56 +275,54 @@ func readTrees(ctx context.Context, worktrees map[string]string) trees {
 // same reports whether the files are known to be the same.
 func (t trees) same(other trees) bool { return t != nil && other != nil && maps.Equal(t, other) }
 
-// startOver drops a conversation that the agent cannot go on with.
-func (x *taskRun) startOver(why error) {
-	logger.Runner.Warn("the agent starts over without its session", "task", x.id, "session", x.session, "error", why)
-	if errors.Is(why, errSessionLost) {
-		x.note("The agent's earlier session no longer exists. It starts again in a new one.")
-	} else {
-		x.note("The agent gave no answer in its earlier session. It starts again in a new one.")
+// end stores what the run has come to, and what the task does next.
+func (x *taskRun) end(answer string, err error) {
+	notPassed, sentBack := errors.AsType[*flow.NotPassedError](err)
+	if !x.aside && x.history == nil && answer != "" && answer != x.result && (err == nil || sentBack) {
+		x.setResult(answer, x.session, x.stop, x.turns) // another step has ended after the last one
 	}
-	x.session, x.prompt = "", x.fresh
+	switch {
+	case x.history != nil:
+		x.r.failTask(x.taskRecord, commitHistoryFailure(x.history))
+	case x.broken != nil:
+		x.breakOff()
+	case sentBack:
+		x.notPassed(flow.Answer{Agent: notPassed.Agent, Text: answer})
+	case err != nil:
+		x.r.failTask(x.taskRecord, failure{err: err, session: x.session, turns: x.turns, stop: x.stop})
+	default:
+		x.wait()
+	}
+}
+
+// notPassed hands work to its person that an agent has sent back as often as it may.
+func (x *taskRun) notPassed(verdict flow.Answer) {
+	x.note(fmt.Sprintf("The work still does not pass %s and goes back no more. Read why, then write to the task.", x.titleOf(verdict.Agent)))
+	x.check("that the work does not land", x.store.GiveUpLanding(x.ctx, x.id))
+	x.waitAfter(x.store.EndNotPassed(x.ctx, x.id, x.sayNotPassed(verdict)))
 }
 
 // wait hands the task to its user, with a summary of what was done. When
 // something was said to the task meanwhile, it goes on with that instead.
 func (x *taskRun) wait() {
-	x.end(x.endTurn())
+	x.waitAfter(x.store.EndTurn(x.ctx, x.id, x.r.choicesOf(x.r.homeOf(x.id)).TurnsAlone()))
+}
+
+func (x *taskRun) waitAfter(next store.TaskStatus, err error) {
+	x.goOnWith(next, err)
 	if !x.goesOn {
 		x.r.GenerateOversightBackground(x.id)
 	}
 }
 
-// endTurn stores that the agent has ended, and returns what the task does next.
-func (x *taskRun) endTurn() (store.TaskStatus, error) {
-	return x.store.EndTurn(x.ctx, x.id, x.r.choicesOf(x.r.homeOf(x.id)).TurnsAlone())
-}
-
-// end does what follows after the work of a run ended: another turn, or the
+// goOnWith does what follows after the work of a run ended: another turn, or the
 // landing of work that was accepted before the agent had to touch it again.
-func (x *taskRun) end(next store.TaskStatus, err error) {
+func (x *taskRun) goOnWith(next store.TaskStatus, err error) {
 	x.check("the end of a turn", err)
 	x.goesOn = next == store.TaskStatusInProgress && x.r.shutdownCtx.Err() == nil
 	if next == store.TaskStatusCommitting {
 		x.r.Land(x.id)
 	}
-}
-
-// fail ends a run whose agent did not come to an end by itself.
-func (x *taskRun) fail(res *agentResult, err error) {
-	if x.testing {
-		x.failTest(err)
-		return
-	}
-	f := failure{err: err, session: x.session, turns: x.turns}
-	if res != nil && res.Output != nil {
-		f.stop = res.Output.StopReason
-		if f.session == "" {
-			// A run that was cut off can still be resumed.
-			f.session = res.Output.SessionID
-		}
-	}
-	x.r.failTask(x.taskRecord, f)
 }
 
 // brokeOff reports whether the turn was ended before the agent had answered, by a person or
@@ -440,9 +332,9 @@ func (x *taskRun) brokeOff(err error) bool {
 	return (silent || errors.Is(err, errStopped)) && x.r.shutdownCtx.Err() == nil && !x.r.isCancelled(x.id)
 }
 
-// breakOff hands a task whose turn broke off to its person. What the agent did so far stays.
-func (x *taskRun) breakOff(res *agentResult, why error) {
-	if silent, ok := errors.AsType[*silentError](why); ok {
+// breakOff hands a task whose turn broke off to its person. What the agents did so far stays.
+func (x *taskRun) breakOff() {
+	if silent, ok := errors.AsType[*silentError](x.broken); ok {
 		x.note(silent.Error())
 		if !x.testing {
 			x.failsFor(store.FailureCategorySilent)
@@ -452,41 +344,8 @@ func (x *taskRun) breakOff(res *agentResult, why error) {
 	}
 	x.check("that the work does not land", x.store.GiveUpLanding(x.ctx, x.id))
 	if x.testing {
-		x.setTurns(x.turns)
 		x.dropTest()
 		return
 	}
-	if res != nil && res.Output != nil && res.Output.SessionID != "" {
-		x.session = res.Output.SessionID
-	}
-	x.setSession(x.session, x.turns)
-	if h, ok := harness.Lookup(x.on.Harness); ok && h.Can().Resume && x.session != "" && !x.mail.owes() {
-		x.messagesRead() // they are in the conversation that it goes on with
-	}
 	x.wait()
-}
-
-// cut reports whether the agent stopped at a limit on one answer, and so has
-// more to say.
-func cut(out *agentOutput) bool {
-	return out.StopReason == "max_tokens" || out.StopReason == "pause_turn"
-}
-
-// next decides what follows an answer, and reports whether the agent has to go
-// on.
-func (x *taskRun) next(out *agentOutput) (goOn bool) {
-	if cut(out) {
-		if out.StopReason == "max_tokens" {
-			x.r.notifyStopReason(x.id, out.StopReason)
-		}
-		logger.Runner.Info("auto-continuing", "task", x.id, "stop_reason", out.StopReason)
-		x.prompt = ""
-		return true
-	}
-	if x.testing {
-		x.finishTest(out.Answer)
-		return false
-	}
-	x.wait()
-	return false
 }

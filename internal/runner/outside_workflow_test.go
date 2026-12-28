@@ -17,10 +17,10 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// fleet adds three agents and the fleet "crew" with the given steps. The writer
+// crewOf adds three agents and the workflow "crew" with the given steps. The writer
 // and the checker ask for the workspace, the thinker does not. Each says its
 // name in its prompt, by which a rule can tell them apart.
-func fleet(t *testing.T, steps string) func(*runner.RunnerConfig) {
+func crewOf(t *testing.T, steps string) func(*runner.RunnerConfig) {
 	t.Helper()
 	return func(c *runner.RunnerConfig) {
 		for name, needs := range map[string]string{"writer": "workspace.write", "checker": "workspace.read", "thinker": ""} {
@@ -37,8 +37,8 @@ const (
 	thinker = "I am the thinker"
 )
 
-// fleetRules answers the runner's own agents, and those of the fleet in order.
-func fleetRules(replies ...reply) []rule {
+// crewRules answers the runner's own agents, and those of the workflow in order.
+func crewRules(replies ...reply) []rule {
 	return append([]rule{{Match: commitPrompt, Replies: []reply{says("add the file")}}}, taskRules(replies...)...)
 }
 
@@ -54,7 +54,7 @@ func (b *bench) crew() string {
 	return strings.Join(who, " ")
 }
 
-func (b *bench) addFleetTask(opts store.TaskCreateOptions) *store.Task {
+func (b *bench) addCrewTask(opts store.TaskCreateOptions) *store.Task {
 	b.t.Helper()
 	opts.FlowID = "crew"
 	return b.addTask(store.TaskStatusInProgress, opts)
@@ -62,11 +62,11 @@ func (b *bench) addFleetTask(opts store.TaskCreateOptions) *store.Task {
 
 const inSequence = "  - agent_slug: writer\n  - agent_slug: checker\n  - agent_slug: thinker\n    input_from: checker\n"
 
-// TestEdge_FleetWorksOnABranch checks a fleet with a fixed sequence: its agents
+// TestEdge_WorkflowWorksOnABranch checks a workflow with a fixed sequence: its agents
 // work in the task's worktree or not in any folder of the user, each leaves a
 // turn, and the task waits with the last answer. The user's folder is as it was
 // until the task is committed.
-func TestEdge_FleetWorksOnABranch(t *testing.T) {
+func TestEdge_WorkflowWorksOnABranch(t *testing.T) {
 	t.Parallel()
 	for name, folder := range map[string]func(*testing.T) string{
 		"repository": runner.NewRepo,
@@ -79,14 +79,14 @@ func TestEdge_FleetWorksOnABranch(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			ws := folder(t)
-			b := newBench(t, []string{ws}, fleetRules(
+			b := newBench(t, []string{ws}, crewRules(
 				reply{Files: map[string]string{"new.txt": "written\n"}, Stdout: says("wrote it").Stdout}, says("it is good"), says("all done"),
-			), fleet(t, inSequence))
+			), crewOf(t, inSequence))
 			head := ""
 			if name == "repository" {
 				head = git(t, ws, "rev-parse", "HEAD")
 			}
-			task := b.addFleetTask(store.TaskCreateOptions{})
+			task := b.addCrewTask(store.TaskCreateOptions{})
 			task = b.run(task)
 
 			if task.Status != store.TaskStatusWaiting || text(task.Result) != "all done" || text(task.SessionID) != "s1" {
@@ -115,8 +115,11 @@ func TestEdge_FleetWorksOnABranch(t *testing.T) {
 			if exists(ran[2].Dir) {
 				t.Errorf("%s is left", ran[2].Dir)
 			}
-			if got := strings.Join(ran[2].Args, " "); !strings.Contains(got, thinker+"\n\nit is good") {
-				t.Errorf("the thinker got %q, want the checker's answer", got)
+			if got := strings.Join(ran[2].Args, " "); !strings.Contains(got, thinker+"\n\n"+task.Prompt) || !strings.Contains(got, "it is good") || strings.Contains(got, "wrote it") {
+				t.Errorf("the thinker got %q, want the task and the checker's answer", got)
+			}
+			if got := strings.Join(ran[1].Args, " "); !strings.Contains(got, "wrote it") || !strings.Contains(got, `You are "checker"`) {
+				t.Errorf("the checker got %q, want the writer's answer and its place", got)
 			}
 			if task.Turns != 3 || task.Usage.CostUSD < 1.5 {
 				t.Errorf("%d turns for $%v, want three with their cost", task.Turns, task.Usage.CostUSD)
@@ -145,23 +148,23 @@ func (b *bench) turn(task *store.Task, n int) string {
 	return string(data)
 }
 
-// TestEdge_FleetGoesOnBeyondTheBudget checks that every step works although the first one
+// TestEdge_WorkflowGoesOnBeyondTheBudget checks that every step works although the first one
 // has used more than the task is to take.
-func TestEdge_FleetGoesOnBeyondTheBudget(t *testing.T) {
+func TestEdge_WorkflowGoesOnBeyondTheBudget(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, []string{runner.NewRepo(t)}, fleetRules(ends("wrote half", "max_tokens", false), says("wrote it"), says("it is good"), says("all done")),
-		fleet(t, inSequence))
-	task := b.run(b.addFleetTask(store.TaskCreateOptions{Budget: store.Budget{CostUSD: 0.4, Tokens: 1}}))
+	b := newBench(t, []string{runner.NewRepo(t)}, crewRules(ends("wrote half", "max_tokens", false), says("wrote it"), says("it is good"), says("all done")),
+		crewOf(t, inSequence))
+	task := b.run(b.addCrewTask(store.TaskCreateOptions{Budget: store.Budget{CostUSD: 0.4, Tokens: 1}}))
 	if task.Status != store.TaskStatusWaiting || task.FailureCategory != "" || text(task.Result) != "all done" || b.crew() != "writer writer checker thinker" {
 		t.Errorf("status %s, category %q, result %q after %q, want the work of all", task.Status, task.FailureCategory, text(task.Result), b.crew())
 	}
 }
 
-// TestEdge_StopAFleet checks a task that is stopped while a step works: the
+// TestEdge_StopAWorkflow checks a task that is stopped while a step works: the
 // agent ends, no other starts, and a cancelled task stays cancelled. Any other
 // task waits for its person. The stop
 // comes before the task is stored as cancelled.
-func TestEdge_StopAFleet(t *testing.T) {
+func TestEdge_StopAWorkflow(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
 		steps  string
@@ -173,8 +176,8 @@ func TestEdge_StopAFleet(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			b := newBench(t, []string{runner.NewRepo(t)}, fleetRules(reply{Hold: true}, says("too late")), fleet(t, tc.steps))
-			task := b.addFleetTask(store.TaskCreateOptions{})
+			b := newBench(t, []string{runner.NewRepo(t)}, crewRules(reply{Hold: true}, says("too late")), crewOf(t, tc.steps))
+			task := b.addCrewTask(store.TaskCreateOptions{})
 			b.RunBackground(task.ID)
 			runner.WaitUntil(t, "the writer works", func() bool { return len(b.launches()) == 1 })
 			if tc.cancel {
@@ -191,17 +194,17 @@ func TestEdge_StopAFleet(t *testing.T) {
 	}
 }
 
-// TestEdge_FleetStartsOver checks that a retry, and a round with feedback, go
-// through the whole sequence again in the same worktree, and that the first
-// agent is told what the round is for.
-func TestEdge_FleetStartsOver(t *testing.T) {
+// TestEdge_WorkflowStartsOver checks that a retry, and a round with feedback, go
+// through the whole sequence again in the same worktree, and that each agent goes on
+// in its own conversation, where it is told what is new.
+func TestEdge_WorkflowStartsOver(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, []string{runner.NewRepo(t)}, []rule{
 		{Match: oversightPrompt, Replies: []reply{oversightReply, oversightReply, oversightReply}},
 		{Match: writer, Replies: []reply{{Files: map[string]string{"new.txt": "written\n"}, Stdout: says("wrote it").Stdout}, says("wrote again"), says("and again")}},
 		{Match: checker, Replies: []reply{{Exit: 1, Stderr: "segfault"}, says("good"), says("better")}},
-	}, fleet(t, "  - agent_slug: writer\n  - agent_slug: checker\n"))
-	task := b.addFleetTask(store.TaskCreateOptions{})
+	}, crewOf(t, "  - agent_slug: writer\n  - agent_slug: checker\n"))
+	task := b.addCrewTask(store.TaskCreateOptions{})
 	task = b.run(task)
 	if task.Status != store.TaskStatusFailed || task.FailureCategory != store.FailureCategoryContainerCrash || !strings.Contains(text(task.Result), "segfault") {
 		t.Fatalf("status %s, category %q, result %q, want the crash", task.Status, task.FailureCategory, text(task.Result))
@@ -228,8 +231,19 @@ func TestEdge_FleetStartsOver(t *testing.T) {
 		t.Errorf("result %q after %d turns, want the third round after the %d before", text(task.Result), task.Turns, turns)
 	}
 	ran := b.taskLaunches()
-	if got := strings.Join(ran[4].Args, " "); !strings.Contains(got, task.Prompt+"\n\nYou have worked on this before. Your last turn ended with:\n\ngood\n\nadd a test") {
-		t.Errorf("the writer got %q, want the task and the feedback", got)
+	for i, wants := range [][]string{
+		4: {"--resume s1", "add a test"},
+		5: {"--resume s1", "add a test", "and again"},
+	} {
+		got := strings.Join(ran[i].Args, " ")
+		for _, want := range wants {
+			if !strings.Contains(got, want) {
+				t.Errorf("launch %d is %q, want %q in it", i+1, got, want)
+			}
+		}
+		if len(wants) > 0 && strings.Contains(got, task.Prompt) {
+			t.Errorf("launch %d is %q, and tells the task again", i+1, got)
+		}
 	}
 	for _, l := range ran {
 		if !sameFile(l.Dir, worktree) {
@@ -243,16 +257,16 @@ func TestEdge_FleetStartsOver(t *testing.T) {
 
 const sideBySide = "  - agent_slug: writer\n    run_in_parallel_with: [checker]\n  - agent_slug: checker\n    run_in_parallel_with: [writer]\n"
 
-// TestEdge_FleetSideBySide checks steps that run at the same time: each is
+// TestEdge_WorkflowSideBySide checks steps that run at the same time: each is
 // listed, both are in the live log line by line, and each has a turn of its own.
-func TestEdge_FleetSideBySide(t *testing.T) {
+func TestEdge_WorkflowSideBySide(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, []string{runner.NewRepo(t)}, []rule{
 		{Match: oversightPrompt, Replies: []reply{oversightReply}},
 		{Match: writer, Replies: []reply{{Hold: true, Stdout: says("wrote it").Stdout}}},
 		{Match: checker, Replies: []reply{{Hold: true, Stdout: says("it is good").Stdout}}},
-	}, fleet(t, sideBySide))
-	task := b.addFleetTask(store.TaskCreateOptions{})
+	}, crewOf(t, sideBySide))
+	task := b.addCrewTask(store.TaskCreateOptions{})
 	b.RunBackground(task.ID)
 	runner.WaitUntil(t, "both work", func() bool { return len(b.launches()) == 2 && len(b.running()) == 2 })
 	seen := readLines(t, b.TaskLogReader(task.ID), 2)
@@ -287,15 +301,15 @@ func readLines(t *testing.T, log *livelog.Reader, n int) string {
 	return seen
 }
 
-// TestEdge_StopAFleetSideBySide checks that a task whose steps run at the same
+// TestEdge_StopAWorkflowSideBySide checks that a task whose steps run at the same
 // time can be stopped after one of them has ended.
-func TestEdge_StopAFleetSideBySide(t *testing.T) {
+func TestEdge_StopAWorkflowSideBySide(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, []string{runner.NewRepo(t)}, []rule{
 		{Match: writer, Replies: []reply{says("wrote it")}},
 		{Match: checker, Replies: []reply{{Hold: true, Stdout: started}}},
-	}, fleet(t, sideBySide))
-	task := b.addFleetTask(store.TaskCreateOptions{})
+	}, crewOf(t, sideBySide))
+	task := b.addCrewTask(store.TaskCreateOptions{})
 	b.RunBackground(task.ID)
 	runner.WaitUntil(t, "the writer has ended", func() bool {
 		return len(b.launches()) == 2 && strings.Contains(b.turn(task, 1)+b.turn(task, 2), "wrote it") && len(b.running()) == 1
@@ -313,12 +327,12 @@ func TestEdge_StopAFleetSideBySide(t *testing.T) {
 	}
 }
 
-// TestEdge_TestOfAFleetsWork checks that a test of a task that waits after a
-// fleet has one agent, the tester, and stores its verdict.
-func TestEdge_TestOfAFleetsWork(t *testing.T) {
+// TestEdge_TestOfAWorkflow checks that a test of a task that waits after a
+// workflow has one agent, the tester, and stores its verdict.
+func TestEdge_TestOfAWorkflow(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, []string{runner.NewRepo(t)}, fleetRules(says("wrote it"), says("it is good"), says("all done"), says("**PASS**")), fleet(t, inSequence))
-	task := b.run(b.addFleetTask(store.TaskCreateOptions{}))
+	b := newBench(t, []string{runner.NewRepo(t)}, crewRules(says("wrote it"), says("it is good"), says("all done"), says("**PASS**")), crewOf(t, inSequence))
+	task := b.run(b.addCrewTask(store.TaskCreateOptions{}))
 	ctx := context.Background()
 	if err := b.store.UpdateTaskTestRun(ctx, task.ID, true, ""); err != nil {
 		t.Fatal(err)
@@ -328,7 +342,7 @@ func TestEdge_TestOfAFleetsWork(t *testing.T) {
 	}
 	task = b.test(task, "check the work")
 	if task.Status != store.TaskStatusWaiting || task.LastTestResult != "pass" || text(task.Result) != "all done" {
-		t.Errorf("status %s, verdict %q, result %q, want a pass beside the fleet's answer", task.Status, task.LastTestResult, text(task.Result))
+		t.Errorf("status %s, verdict %q, result %q, want a pass beside the workflow's answer", task.Status, task.LastTestResult, text(task.Result))
 	}
 	ran := b.taskLaunches()
 	if b.crew() != "writer checker thinker other" || !sameFile(ran[3].Dir, task.WorktreePaths[b.cfg.Workspaces[0]]) {
@@ -336,17 +350,17 @@ func TestEdge_TestOfAFleetsWork(t *testing.T) {
 	}
 }
 
-// TestEdge_FleetLikeImplement checks a copy of the built-in fleet: the tester
+// TestEdge_WorkflowLikeImplement checks a copy of the built-in workflow: the tester
 // is asked to verify the work, and the title, the summary and the commit
 // message come when they do for every task, not from agents in the sequence.
-func TestEdge_FleetLikeImplement(t *testing.T) {
+func TestEdge_WorkflowLikeImplement(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, []string{runner.NewRepo(t)}, fleetRules(says("wrote it"), says("**PASS**")),
-		fleet(t, "  - agent_slug: impl\n  - agent_slug: test\n"+
+	b := newBench(t, []string{runner.NewRepo(t)}, crewRules(says("wrote it"), says("**PASS**")),
+		crewOf(t, "  - agent_slug: impl\n  - agent_slug: test\n"+
 			"  - agent_slug: commit-msg\n    run_in_parallel_with: [title, oversight]\n"+
 			"  - agent_slug: title\n    run_in_parallel_with: [commit-msg, oversight]\n"+
 			"  - agent_slug: oversight\n    run_in_parallel_with: [commit-msg, title]\n"))
-	task := b.addFleetTask(store.TaskCreateOptions{Criteria: "it compiles"})
+	task := b.addCrewTask(store.TaskCreateOptions{Criteria: "it compiles"})
 	task = b.run(task)
 	if task.Status != store.TaskStatusWaiting || text(task.Result) != "**PASS**" || task.Turns != 2 {
 		t.Fatalf("status %s, result %q, %d turns, want it to wait after two", task.Status, text(task.Result), task.Turns)
@@ -367,9 +381,9 @@ func TestEdge_FleetLikeImplement(t *testing.T) {
 // end of what it said.
 func TestEdge_AStepGoesOnAfterACut(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, []string{runner.NewRepo(t)}, fleetRules(ends("the first half", "max_tokens", false), says("the rest"), says("all done")),
-		fleet(t, "  - agent_slug: checker\n  - agent_slug: thinker\n    input_from: checker\n"))
-	task := b.run(b.addFleetTask(store.TaskCreateOptions{}))
+	b := newBench(t, []string{runner.NewRepo(t)}, crewRules(ends("the first half", "max_tokens", false), says("the rest"), says("all done")),
+		crewOf(t, "  - agent_slug: checker\n  - agent_slug: thinker\n    input_from: checker\n"))
+	task := b.run(b.addCrewTask(store.TaskCreateOptions{}))
 	ran := b.taskLaunches()
 	if task.Status != store.TaskStatusWaiting || task.Turns != 3 || len(ran) != 3 {
 		t.Fatalf("status %s after %d turns and %d launches, want three", task.Status, task.Turns, len(ran))
@@ -387,9 +401,9 @@ func TestEdge_AStepGoesOnAfterACut(t *testing.T) {
 // gets the whole prompt of the step.
 func TestEdge_ACutStepThatCodexTakesOver(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, []string{runner.NewRepo(t)}, fleetRules(ends("the first half", "max_tokens", false), ends("You have hit your limit", "", true), codexSays("done")),
-		fleet(t, "  - agent_slug: writer\n"))
-	task := b.addFleetTask(store.TaskCreateOptions{})
+	b := newBench(t, []string{runner.NewRepo(t)}, crewRules(ends("the first half", "max_tokens", false), ends("You have hit your limit", "", true), codexSays("done")),
+		crewOf(t, "  - agent_slug: writer\n"))
+	task := b.addCrewTask(store.TaskCreateOptions{})
 	task = b.run(task)
 	ran := b.taskLaunches()
 	if text(task.Result) != "done" || len(ran) != 3 || ran[2].Harness != "codex" {

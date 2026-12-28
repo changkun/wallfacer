@@ -72,14 +72,17 @@ const ROUTINE: Record<string, string> = {
 const isTurn = (e: TaskEvent) => e.event_type === 'span_start' && data(e).phase === 'agent_turn';
 const isTest = (label: unknown) => text(label).startsWith('test_');
 
-/** The answers in the order they were given. Those inside an agent graph belong to the graph. */
+/** Tasks of the versions up to 0.8 have each word of the agents that ran inside the server on record. */
+const fromInside = (e: TaskEvent) => data(e).source === 'agentgraph';
+
+/** The answers in the order they were given. */
 export function answersOf(events: TaskEvent[]): Answer[] {
   const answers: Answer[] = [];
   let test = false;
   for (const e of events) {
     const d = data(e);
     if (isTurn(e)) test = isTest(d.label);
-    if (e.event_type !== 'output' || d.source === 'agentgraph' || !text(d.result)) continue;
+    if (e.event_type !== 'output' || fromInside(e) || !text(d.result)) continue;
     answers.push({ id: e.id, at: e.created_at, text: text(d.result), test, cut: d.stop_reason === 'max_tokens' || d.stop_reason === 'pause_turn' });
   }
   return answers;
@@ -90,6 +93,7 @@ const TOLD: Record<MessageTopic, string> = {
   test: 'The agent was told what the test found',
   conflict: 'The agent was asked to resolve a conflict',
   check: 'The agent was told that the check failed',
+  verdict: 'The agent was told why the work did not pass',
   files: 'The agent was told which other tasks change the same files',
   handover: 'The agent was told what somebody else has done on the task',
 };
@@ -133,7 +137,7 @@ export function entriesOf(events: TaskEvent[]): Entry[] {
         break;
       }
       case 'output':
-        if (d.source !== 'agentgraph' && text(d.result)) add(e, tests.has(e.id) ? 'The test agent answered' : 'The agent answered', 'neutral', text(d.result));
+        if (!fromInside(e) && text(d.result)) add(e, tests.has(e.id) ? 'The test agent answered' : 'The agent answered', 'neutral', text(d.result));
         break;
       case 'message':
       case 'letter': {
@@ -153,7 +157,7 @@ export function entriesOf(events: TaskEvent[]): Entry[] {
           break;
         }
         const said = ROUTINE[text(d.kind)] ?? (text(d.result) || text(d.message));
-        if (said && d.source !== 'agentgraph') add(e, said);
+        if (said && !fromInside(e)) add(e, said);
         break;
       }
       case 'prompt_round': add(e, 'The prompt was changed in a chat'); break;

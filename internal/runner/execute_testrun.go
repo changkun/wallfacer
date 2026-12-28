@@ -4,10 +4,12 @@
 package runner
 
 import (
+	"context"
 	"regexp"
 	"slices"
 	"strings"
 
+	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -17,18 +19,58 @@ import (
 // and the "--- PASS: TestX" of a log are none.
 var verdictLine = regexp.MustCompile(`(?im)(?:^|[.!?:])[^\w\n]*(PASS|PASSED|FAIL|FAILED)[^\w\n]*$`)
 
-// finishTest stores the verdict in the test agent's answer and hands the task
-// to its user. An answer without a verdict counts as a failure, so that nothing
-// is merged on the strength of it.
-func (x *taskRun) finishTest(answer string) {
-	verdict := parseTestVerdict(answer, x.task.CustomPassPatterns, x.task.CustomFailPatterns)
-	if verdict == "" {
-		verdict = "fail"
+// passes reports whether an agent has said that the work holds. An answer without a verdict
+// counts as one against it, so that nothing goes on by mistake. The patterns of the task are
+// for its test.
+func (x *taskRun) passes(w *worker, answer string) bool {
+	var pass, fail []string
+	if w.role.Slug == agents.Testing.Slug {
+		pass, fail = x.task.CustomPassPatterns, x.task.CustomFailPatterns
 	}
+	answer, _ = splitAnswer(answer)
+	return parseTestVerdict(answer, pass, fail) == "pass"
+}
+
+// verdictOf is what the last turn of a tester has come to, as a task stores it.
+func verdictOf(w *worker) string {
+	if w.ended == store.StepPassed {
+		return "pass"
+	}
+	return "fail"
+}
+
+// test has the tester judge the work of an earlier run. It gets a conversation of its own, so
+// that it does not go on with the work.
+func (x *taskRun) test(ctx context.Context) {
+	w := &worker{role: agents.Testing, judges: true}
+	out, err := x.untilAnswered(ctx, w, "", x.testPrompt, x.testPrompt)
+	switch {
+	case x.history != nil:
+		x.r.failTask(x.taskRecord, commitHistoryFailure(x.history))
+	case x.broken != nil:
+		x.breakOff()
+	case err != nil:
+		x.failTest(err)
+	default:
+		x.finishTest(verdictOf(w), out.Answer)
+	}
+}
+
+// keepVerdict stores what a tester in the workflow has found. It is the test of the task as
+// long as nobody changes the work.
+func (x *taskRun) keepVerdict(ctx context.Context, w *worker) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	x.judged = new(readTrees(ctx, x.worktrees))
+	x.setTestResult(verdictOf(w))
+}
+
+// finishTest stores a verdict and hands the task to its user.
+func (x *taskRun) finishTest(verdict, answer string) {
 	// The summary of the test is there when the task shows its verdict.
 	x.r.GenerateTestOversight(x.id, x.task.TestRunStartTurn)
 	x.note("The test " + map[string]string{"pass": "passed.", "fail": "failed."}[verdict])
-	x.end(x.store.EndTest(x.ctx, x.id, verdict, buildTestFailureFeedback(answer)))
+	x.goOnWith(x.store.EndTest(x.ctx, x.id, verdict, buildTestFailureFeedback(answer)))
 }
 
 // failTest ends a test whose agent failed. The failure is on the task's
@@ -43,7 +85,6 @@ func (x *taskRun) failTest(err error) {
 	if _, ok := x.r.underWay(x.taskRecord); !ok {
 		return
 	}
-	x.setTurns(x.turns)
 	x.event(store.EventTypeError, failureEvent(err))
 	x.dropTest()
 }
@@ -53,7 +94,7 @@ func (x *taskRun) failTest(err error) {
 // task to its user: it submits after a pass, sends the work back after a
 // failure, and tests what has no verdict yet.
 func (x *taskRun) dropTest() {
-	x.end(x.store.EndTest(x.ctx, x.id, "unknown", ""))
+	x.goOnWith(x.store.EndTest(x.ctx, x.id, "unknown", ""))
 }
 
 // parseTestVerdict returns "pass" or "fail", or "" when the answer has no

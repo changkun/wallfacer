@@ -19,7 +19,7 @@ import (
 // One event on a line of JSON is the output of the run, as [harness.Topos] reads it.
 type Event struct {
 	Name    string         `json:"name"`            // as the library calls it, or one of those below
-	Node    string         `json:"node,omitempty"`  // the agent in the trace
+	Node    string         `json:"node,omitempty"`  // the agent, as <run>/<name>
 	AgentID string         `json:"agent,omitempty"` // its name, where the library says it
 	At      time.Time      `json:"at,omitzero"`
 	Payload jsontext.Value `json:"payload,omitzero"` // depends on the name
@@ -29,11 +29,11 @@ const (
 	// EventBegin is the first event of a run. Its payload names the model.
 	EventBegin = "Begin"
 	// EventResult is the last event of a run that came to its end. Its payload has the answer
-	// and what all agents have used.
+	// and what the agent has used.
 	EventResult = "Result"
 )
 
-// Usage is what agents have used.
+// Usage is what an agent has used.
 type Usage struct {
 	InputTokens      int   `json:"input_tokens"` // without those from the cache
 	OutputTokens     int   `json:"output_tokens"`
@@ -44,7 +44,7 @@ type Usage struct {
 
 // watch passes on what the library tells about a run, and adds up what is used.
 type watch struct {
-	mu   sync.Mutex // agents can work side by side
+	mu   sync.Mutex // the library tells from several goroutines
 	told func(Event)
 	used Usage
 }
@@ -81,7 +81,7 @@ func (w *watch) tell(e Event) {
 	}
 }
 
-// begin tells which model the agents run on.
+// begin tells which model the agent runs on.
 func (w *watch) begin(model string) error {
 	return w.say(EventBegin, struct {
 		Model string `json:"model"`

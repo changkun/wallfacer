@@ -9,7 +9,7 @@ import AppSelect from '../ui/AppSelect.vue';
 import { useDialogStore } from '../ui/dialog';
 import FleetDrawing from './FleetDrawing.vue';
 import FleetSteps from './FleetSteps.vue';
-import { INSIDE, WAYS } from './fleetText';
+import { WAYS } from './fleetText';
 import { bodyOf, problemOf, type Coordination, type FleetDraft } from './flowDraft';
 import { shortNameFor } from './shortName';
 
@@ -77,7 +77,6 @@ defineExpose({ mayLeave });
       <span>Handoffs in a row</span>
       <input v-model.number="draft.depth" type="number" min="1" step="1" class="field">
     </label>
-    <p v-if="draft.how !== 'sequence'" class="fleet-editor__note">{{ INSIDE }}</p>
 
     <h3>Agents</h3>
     <FleetSteps v-model="draft.stages" :how="draft.how" :agents="agents" @open="emit('open-agent', $event)" />
@@ -86,7 +85,7 @@ defineExpose({ mayLeave });
     <footer>
       <p :class="{ 'fleet-editor__error': saving.error.value }" :role="saving.error.value ? 'alert' : undefined">{{ saving.error.value || (changed ? problem : '') }}</p>
       <button type="button" class="btn ghost" @click="cancel">Cancel</button>
-      <button type="button" class="btn" :disabled="!!problem || saving.busy() || !(draft.isNew || draft.inside || changed)" :title="problem" @click="save">{{ saving.busy() ? 'Saving…' : draft.isNew ? 'Add the fleet' : 'Save' }}</button>
+      <button type="button" class="btn" :disabled="!!problem || saving.busy() || !(draft.isNew || changed)" :title="problem" @click="save">{{ saving.busy() ? 'Saving…' : draft.isNew ? 'Add the fleet' : 'Save' }}</button>
     </footer>
   </section>
 </template>
@@ -130,12 +129,6 @@ defineExpose({ mayLeave });
   color: var(--ink-2);
 }
 .fleet-editor small,
-.fleet-editor__note {
-  margin: 0;
-  font-size: var(--fs-sm);
-  line-height: 1.5;
-  color: var(--ink-3);
-}
 .fleet-editor__depth > .field {
   width: 90px;
 }

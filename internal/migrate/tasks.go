@@ -4,6 +4,7 @@
 package migrate
 
 import (
+	"cmp"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -233,6 +234,7 @@ func (c *conversion) convertRecord(raw []byte, modified time.Time) (*record, err
 	t.makeBudget()
 	t.countAttempts()
 	t.nameOutcomes()
+	t.listSteps()
 	t.makeLanding()
 	t.listMerge()
 	c.nameTargets(t)
@@ -320,11 +322,35 @@ func (t *task) countAttempts() {
 	}
 }
 
+// listSteps names the agents that took part in a run of the engine that is gone. When each of
+// them worked was not stored.
+func (t *task) listSteps() {
+	was := cmp.Or(t.was.Trace, t.was.Lineage)
+	t.drop("trace", "lineage")
+	if was == nil {
+		return
+	}
+	var graph struct {
+		Nodes []struct{ Name, Role, Status string }
+	}
+	if err := json.Unmarshal([]byte(*was), &graph, jsonopt.Read); err != nil {
+		return // the drawing of a run is no reason to give up the task
+	}
+	var steps []map[string]any
+	for _, n := range graph.Nodes {
+		outcome := "done"
+		if n.Status == "failed" {
+			outcome = "failed"
+		}
+		steps = append(steps, map[string]any{"agent": n.Name, "name": n.Role, "turn": 1, "outcome": outcome})
+	}
+	if len(steps) > 0 {
+		t.set("steps", steps)
+	}
+}
+
 // nameOutcomes says of a review and of a test what they came to, as it is said today.
 func (t *task) nameOutcomes() {
-	if t.was.Trace == nil && t.was.Lineage != nil {
-		t.set("trace", *t.was.Lineage)
-	}
 	if t.was.ReviewOutcome == "" && t.was.ReviewUnresolved != nil {
 		outcome := "attacks"
 		if *t.was.ReviewUnresolved == 0 {

@@ -54,6 +54,24 @@ func (t taskRecord) setResult(result, session, stop string, turns int) {
 	t.check("the result", t.store.UpdateTaskResult(t.ctx, t.id, result, session, stop, turns))
 }
 
+// stepBegins stores that an agent works, stepEnds how that has ended, and stepsStopped that the
+// server ended while agents worked.
+func (t taskRecord) stepBegins(s store.StepRun) {
+	t.check("that an agent works", t.store.BeginStep(t.ctx, t.id, s))
+}
+
+func (t taskRecord) stepEnds(turn int, how store.StepOutcome) {
+	t.check("that an agent has ended", t.store.EndStep(t.ctx, t.id, turn, how))
+}
+
+func (t taskRecord) stepsStopped() {
+	t.check("which agents have stopped", t.store.StopSteps(t.ctx, t.id))
+}
+
+func (t taskRecord) setTestResult(verdict string) {
+	t.check("the verdict of a test", t.store.SetTestResult(t.ctx, t.id, verdict))
+}
+
 // setSession stores the conversation, for a turn whose answer is not the result.
 func (t taskRecord) setSession(session string, turns int) {
 	t.check("the session", t.store.UpdateTaskSession(t.ctx, t.id, session, turns))

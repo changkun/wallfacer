@@ -28,7 +28,7 @@ var (
 	failTaskModelUnusable = newFailure(http.StatusBadRequest, "task_model_unusable",
 		"The model chosen for the task is not ready. Connect its account in Settings > Models, then try again.")
 	failTaskFlowUnknown = newFailure(http.StatusUnprocessableEntity, "task_flow_unknown",
-		"The task names a fleet that does not exist. Choose one of those listed.")
+		"The task names a workflow that does not exist. Choose one of those listed.")
 	failTaskNotSaved = newFailure(http.StatusInternalServerError, "task_not_saved",
 		"The task could not be saved. Check that there is room on the disk, then try again.")
 	failTaskNotInBacklog = newFailure(http.StatusConflict, "task_not_in_backlog",

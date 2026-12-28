@@ -42,36 +42,40 @@ func flowRegistry() *flow.Registry {
 	return flowReg
 }
 
-// In the console a flow is called a fleet.
+// In the console a flow is called a workflow.
 var (
 	failFlowNotFound = newFailure(http.StatusNotFound, "flow_not_found",
-		"This fleet does not exist or was deleted.")
+		"This workflow does not exist or was deleted.")
 	failFlowBuiltIn = newFailure(http.StatusConflict, "flow_built_in",
-		"This fleet is built in and stays as it is. Make a copy and change the copy.")
+		"This workflow is built in and stays as it is. Make a copy and change the copy.")
 	failFlowExists = newFailure(http.StatusConflict, "flow_exists",
-		"There is already a fleet with this short name. Choose another one.")
+		"There is already a workflow with this short name. Choose another one.")
 	failFlowFileTaken = newFailure(http.StatusConflict, "flow_file_taken",
-		"There is already a file for this fleet, and it cannot be read. Repair or delete the file, or use another name.")
+		"There is already a file for this workflow, and it cannot be read. Repair or delete the file, or use another name.")
 	failFlowSlug = newFailure(http.StatusUnprocessableEntity, "flow_slug_invalid",
-		"The short name of a fleet has 2 to 40 lower-case letters, digits and hyphens, like build-and-test.")
+		"The short name of a workflow has 2 to 40 lower-case letters, digits and hyphens, like build-and-test.")
 	failFlowNameMissing = newFailure(http.StatusUnprocessableEntity, "flow_name_missing",
-		"The fleet has no name. Write one and save again.")
+		"The workflow has no name. Write one and save again.")
 	failFlowStepsMissing = newFailure(http.StatusUnprocessableEntity, "flow_steps_missing",
-		"The fleet has no steps. Add at least one agent.")
+		"The workflow has no steps. Add at least one agent.")
 	failFlowStepAgent = newFailure(http.StatusUnprocessableEntity, "flow_step_agent_unknown",
-		"A step of the fleet has no agent, or one that does not exist. Choose an agent for it.")
+		"A step of the workflow has no agent, or one that does not exist. Choose an agent for it.")
 	failFlowAgentTwice = newFailure(http.StatusUnprocessableEntity, "flow_agent_repeated",
 		"The same agent has two steps. Every step needs an agent of its own; make a copy of the agent for the second one.")
 	failFlowParallel = newFailure(http.StatusUnprocessableEntity, "flow_parallel_invalid",
-		"A step runs next to a step that is not in the fleet, or next to itself. Choose another step of the fleet.")
+		"A step runs next to a step that is not in the workflow, or next to itself. Choose another step of the workflow.")
+	failFlowBackTo = newFailure(http.StatusUnprocessableEntity, "flow_back_to_invalid",
+		"An agent can send work back only to one that comes before it. Choose another one.")
+	failFlowRounds = newFailure(http.StatusUnprocessableEntity, "flow_rounds_invalid",
+		"An agent can send work back between 1 and 10 times.")
 	failFlowTopology = newFailure(http.StatusUnprocessableEntity, "flow_topology_unknown",
-		"The fleet names a way of working together that does not exist. Choose one of those listed.")
+		"The workflow names a way of working together that does not exist. Choose one of those listed.")
 	failFlowHandoffDepth = newFailure(http.StatusUnprocessableEntity, "flow_handoff_depth_invalid",
 		"The number of handoffs cannot be negative. Enter 0 or more.")
 	failFlowNotSaved = newFailure(http.StatusInternalServerError, "flow_not_saved",
-		"The change to the fleet could not be saved. Check its folder and the free space on the disk, then try again.")
+		"The change to the workflow could not be saved. Check its folder and the free space on the disk, then try again.")
 	failFlowsNotReloaded = newFailure(http.StatusInternalServerError, "flows_not_reloaded",
-		"The change is saved, but the fleets could not be read again. Restart Wallfacer to use it.")
+		"The change is saved, but the workflows could not be read again. Restart Wallfacer to use it.")
 )
 
 // StepResponse is one step of a flow, with the title of its agent.
@@ -83,6 +87,8 @@ type StepResponse struct {
 	Optional          bool     `json:"optional,omitzero"`
 	InputFrom         string   `json:"input_from,omitempty"`
 	RunInParallelWith []string `json:"run_in_parallel_with,omitempty"`
+	BackTo            string   `json:"back_to,omitempty"`
+	AtMost            int      `json:"at_most,omitzero"`
 }
 
 // FlowResponse is a flow as the console shows it.
@@ -94,8 +100,7 @@ type FlowResponse struct {
 	Description string         `json:"description,omitempty"`
 	Builtin     bool           `json:"builtin"`
 	Steps       []StepResponse `json:"steps"`
-	// Agentic runs the flow in the topos runtime, which the fields after it set.
-	Agentic         bool   `json:"agentic,omitzero"`
+	// Dynamic has the agents hand work to each other, as the fields after it say.
 	Dynamic         bool   `json:"dynamic,omitzero"`
 	Topology        string `json:"topology,omitempty"`
 	MaxHandoffDepth int    `json:"max_handoff_depth,omitzero"`
@@ -113,6 +118,8 @@ func describeFlow(f flow.Flow, known *agents.Registry) FlowResponse {
 			Optional:          s.Optional,
 			InputFrom:         s.InputFrom,
 			RunInParallelWith: s.RunInParallelWith,
+			BackTo:            s.BackTo,
+			AtMost:            s.AtMost,
 		})
 	}
 	return FlowResponse{
@@ -121,7 +128,6 @@ func describeFlow(f flow.Flow, known *agents.Registry) FlowResponse {
 		Description:     f.Description,
 		Builtin:         f.Builtin,
 		Steps:           steps,
-		Agentic:         f.Agentic,
 		Dynamic:         f.Dynamic,
 		Topology:        string(f.Topology),
 		MaxHandoffDepth: f.MaxHandoffDepth,
@@ -157,7 +163,6 @@ type flowWriteRequest struct {
 	Name            string               `json:"name"`
 	Description     string               `json:"description"`
 	Steps           []flowStepWriteInput `json:"steps"`
-	Agentic         bool                 `json:"agentic"`
 	Dynamic         bool                 `json:"dynamic"`
 	Topology        string               `json:"topology"`
 	MaxHandoffDepth int                  `json:"max_handoff_depth"`
@@ -168,67 +173,56 @@ type flowStepWriteInput struct {
 	Optional          bool     `json:"optional"`
 	InputFrom         string   `json:"input_from"`
 	RunInParallelWith []string `json:"run_in_parallel_with"`
+	BackTo            string   `json:"back_to"`
+	AtMost            int      `json:"at_most"`
 }
 
 func (req flowWriteRequest) toFlow() flow.Flow {
 	steps := make([]flow.Step, len(req.Steps))
 	for i, s := range req.Steps {
-		steps[i] = flow.Step{
-			AgentSlug:         s.AgentSlug,
-			Optional:          s.Optional,
-			InputFrom:         s.InputFrom,
-			RunInParallelWith: s.RunInParallelWith,
-		}
+		steps[i] = flow.Step(s)
 	}
 	return flow.Flow{
 		Slug:            req.Slug,
 		Name:            req.Name,
 		Description:     req.Description,
 		Steps:           steps,
-		Agentic:         req.Agentic,
 		Dynamic:         req.Dynamic,
 		Topology:        flow.Topology(req.Topology),
 		MaxHandoffDepth: req.MaxHandoffDepth,
 	}
 }
 
-// refusal returns why the flow cannot be stored as it is, or nil. A refusal about
+// refusals are the answers to what [flow.Flow.Check] finds.
+var refusals = map[flow.Reason]failure{
+	flow.NoName:       failFlowNameMissing,
+	flow.NoSteps:      failFlowStepsMissing,
+	flow.NoAgent:      failFlowStepAgent,
+	flow.AgentTwice:   failFlowAgentTwice,
+	flow.BadParallel:  failFlowParallel,
+	flow.BadBackTo:    failFlowBackTo,
+	flow.BadRounds:    failFlowRounds,
+	flow.BadTopology:  failFlowTopology,
+	flow.BadHandovers: failFlowHandoffDepth,
+}
+
+// refusalOf returns why the flow cannot be stored as it is, or nil. A refusal about
 // a step has its number, counted from 1, in details.step.
-func (req flowWriteRequest) refusal(known *agents.Registry) *refusal {
-	switch {
-	case !sanitize.IsSlug(req.Slug):
+func refusalOf(f flow.Flow, known *agents.Registry) *refusal {
+	if !sanitize.IsSlug(f.Slug) {
 		return &refusal{failure: failFlowSlug}
-	case req.Name == "":
-		return &refusal{failure: failFlowNameMissing}
-	case len(req.Steps) == 0:
-		return &refusal{failure: failFlowStepsMissing}
 	}
-	// The result of a step is found by its agent, so an agent has one step.
-	hasStep := make(map[string]bool, len(req.Steps))
-	for i, s := range req.Steps {
-		details := map[string]any{"step": i + 1, "agent": s.AgentSlug}
-		if _, ok := known.Get(s.AgentSlug); !ok {
-			return &refusal{failure: failFlowStepAgent, details: details}
+	if p := f.Check(); p != nil {
+		refused := &refusal{failure: refusals[p.Reason], cause: p}
+		if p.Step > 0 {
+			refused.details = map[string]any{"step": p.Step, "agent": p.Name}
 		}
-		if hasStep[s.AgentSlug] {
-			return &refusal{failure: failFlowAgentTwice, details: details}
+		return refused
+	}
+	for i, s := range f.Steps {
+		if _, ok := known.Get(s.AgentSlug); !ok || agents.IsHelper(s.AgentSlug) {
+			return &refusal{failure: failFlowStepAgent, details: map[string]any{"step": i + 1, "agent": s.AgentSlug}}
 		}
-		hasStep[s.AgentSlug] = true
-	}
-	for i, s := range req.Steps {
-		for _, peer := range s.RunInParallelWith {
-			if peer == s.AgentSlug || !hasStep[peer] {
-				return &refusal{failure: failFlowParallel, details: map[string]any{"step": i + 1, "agent": peer}}
-			}
-		}
-	}
-	switch flow.Topology(req.Topology) {
-	case "", flow.TopologyOrchestratorWorker, flow.TopologyMesh:
-	default:
-		return &refusal{failure: failFlowTopology, details: map[string]any{"topology": req.Topology}}
-	}
-	if req.MaxHandoffDepth < 0 {
-		return &refusal{failure: failFlowHandoffDepth}
 	}
 	return nil
 }
@@ -268,12 +262,11 @@ func (h *Handler) UpdateFlow(w http.ResponseWriter, r *http.Request) {
 
 // saveFlow stores the flow and answers with it and the given status.
 func (h *Handler) saveFlow(w http.ResponseWriter, r *http.Request, req flowWriteRequest, status int) {
-	known := h.agentsRegistry()
-	if refused := req.refusal(known); refused != nil {
+	known, f := h.agentsRegistry(), req.toFlow()
+	if refused := refusalOf(f, known); refused != nil {
 		refused.answer(w, r)
 		return
 	}
-	f := req.toFlow()
 	if err := flow.WriteUserFlow(h.runner.FlowsDir(), f); errors.Is(err, yamldir.ErrFileTaken) {
 		fail(w, r, failFlowFileTaken, err)
 		return

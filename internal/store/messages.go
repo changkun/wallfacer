@@ -79,6 +79,7 @@ type MessageTopic string
 // The topics of messages.
 const (
 	AboutTest     MessageTopic = "test"     // a test of the work failed
+	AboutVerdict  MessageTopic = "verdict"  // an agent of the workflow sent the work back once too often
 	AboutConflict MessageTopic = "conflict" // the work does not fit what others merged
 	AboutCheck    MessageTopic = "check"    // the check of the workspace failed on it
 	AboutFiles    MessageTopic = "files"    // another task changes the same files
@@ -278,6 +279,15 @@ func (s *Store) EndTest(ctx context.Context, id uuid.UUID, verdict, report strin
 			t.TestFailCount++
 			t.put(Message{ID: uuid.New(), From: Sender{Kind: FromWallfacer}, About: AboutTest, Text: report, Sent: time.Now()})
 		}
+		return t.hasNewsIn(TaskStatusWaiting)
+	})
+}
+
+// EndNotPassed is EndTurn for work that an agent of the workflow has sent back as often as it
+// may. What it said waits as a message for the agents, which go on when the person writes.
+func (s *Store) EndNotPassed(ctx context.Context, id uuid.UUID, report string) (next TaskStatus, err error) {
+	return s.endWork(ctx, id, func(t *Task) bool {
+		t.put(Message{ID: uuid.New(), From: Sender{Kind: FromWallfacer}, About: AboutVerdict, Text: report, Sent: time.Now()})
 		return t.hasNewsIn(TaskStatusWaiting)
 	})
 }

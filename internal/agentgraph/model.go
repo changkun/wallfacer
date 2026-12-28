@@ -8,12 +8,10 @@ import (
 	"fmt"
 
 	"latere.ai/x/topos"
-
-	"latere.ai/x/wallfacer/internal/flow"
 )
 
 // ErrNoModelCredential reports that a ModelConfig carries no model credential.
-// Every entry point of the seam returns it before a runner is built, so a run
+// It is returned before a runner is built, so a run
 // without a credential never starts and never touches its working directory.
 var ErrNoModelCredential = errors.New("agentgraph: model config carries no credential")
 
@@ -78,22 +76,4 @@ func modelOptions(c ModelConfig) (topos.ModelOptions, error) {
 	default:
 		return topos.ModelOptions{}, fmt.Errorf("agentgraph: unknown model mode %q", c.Mode)
 	}
-}
-
-// runOptions builds the topos.Options for an agentic run from the session id,
-// the model config, and the flow. It is the single place that names
-// topos.Options: the model selection comes from the config and the recursion
-// bound (MaxHandoffDepth) rides on the flow, so a zero flow depth passes 0 and
-// the topos runner applies its own default (3). It returns modelOptions' error
-// for a config that selects no model.
-func runOptions(sessionID string, c ModelConfig, f flow.Flow) (topos.Options, error) {
-	model, err := modelOptions(c)
-	if err != nil {
-		return topos.Options{}, err
-	}
-	return topos.Options{
-		SessionID:       sessionID,
-		Model:           model,
-		MaxHandoffDepth: f.MaxHandoffDepth,
-	}, nil
 }

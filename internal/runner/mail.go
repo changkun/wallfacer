@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/logger"
 )
 
@@ -127,6 +128,23 @@ func (m *mail) endTurn(ctx context.Context, turn int, out *agentOutput) {
 		m.desk.endTurn(turn, out.Answer)
 	}
 	m.x.r.tellOfSharedFiles(ctx, m.x.r.homeOf(m.x.id), m.x.id, true)
+}
+
+// handsTo says which agents of the workflow can get work from the one that writes now.
+func (m *mail) handsTo(steps []flow.Step) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.desk.crew = steps
+}
+
+// handed returns the work for other agents of the workflow that was written since the last
+// time.
+func (m *mail) handed() []flow.Answer {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	handed := m.desk.handed
+	m.desk.handed = nil
+	return handed
 }
 
 // owes reports whether a question of another task has no answer yet.
