@@ -173,8 +173,12 @@ func TestTerminalWS_Resize(t *testing.T) {
 	t.Parallel()
 	conn, ctx := dialShell(t, "?cols=93&rows=24")
 	columns := onSystem("stty size", "mode con")
-	typeInto(t, ctx, conn, columns)
-	awaitOutput(t, ctx, conn, "93")
+	// macOS drops what is typed while the shell takes the terminal back from a command, so the
+	// second line waits for the prompt. This one is not in the line that sets it.
+	typeInto(t, ctx, conn, onSystem("PS1='>''>'; ", "")+columns)
+	if said := awaitOutput(t, ctx, conn, onSystem(">>", "93")); !strings.Contains(said, "93") {
+		t.Errorf("the shell says %q, want 93 columns", said)
+	}
 	if err := conn.Write(ctx, websocket.MessageText, []byte(`{"type":"resize","cols":127,"rows":40}`)); err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +216,7 @@ func typeInto(t *testing.T, ctx context.Context, conn *websocket.Conn, line stri
 	}
 }
 
-func awaitOutput(t *testing.T, ctx context.Context, conn *websocket.Conn, want string) { //nolint:revive // testing.T conventionally precedes context in test helpers
+func awaitOutput(t *testing.T, ctx context.Context, conn *websocket.Conn, want string) (said string) { //nolint:revive // testing.T conventionally precedes context in test helpers
 	t.Helper()
 	var output []byte
 	for !strings.Contains(string(output), want) {
@@ -224,6 +228,7 @@ func awaitOutput(t *testing.T, ctx context.Context, conn *websocket.Conn, want s
 			output = append(output, data...)
 		}
 	}
+	return string(output)
 }
 
 func TestTerminalWS_Ping(t *testing.T) {
