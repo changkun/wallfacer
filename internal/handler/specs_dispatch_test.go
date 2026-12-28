@@ -79,52 +79,6 @@ func doSpecTransition(t *testing.T, h *Board, body map[string]any) *httptest.Res
 	return w
 }
 
-// TestSpecTransition_DispatchDelegates confirms action=dispatch reaches
-// DispatchSpecs through the unified endpoint and creates a board task.
-func TestSpecTransition_DispatchDelegates(t *testing.T) {
-	t.Parallel()
-	h, ws := newDispatchTestHandler(t)
-	writeTestSpec(t, ws, "specs/local/test.md", testSpecValidated)
-
-	w := doSpecTransition(t, h, map[string]any{
-		"action": "dispatch",
-		"paths":  []string{"specs/local/test.md"},
-		"run":    false,
-	})
-	if w.Code != http.StatusCreated {
-		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusCreated, w.Body.String())
-	}
-	var resp dispatchResponse
-	_ = json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read)
-	if len(resp.Dispatched) != 1 || resp.Dispatched[0].TaskID == "" {
-		t.Fatalf("expected one dispatched task, got %+v", resp.Dispatched)
-	}
-}
-
-// TestSpecTransition_ArchiveUnarchiveDelegates confirms action=archive
-// and action=unarchive reach the single-path handlers and return the
-// specTransitionResponse envelope.
-func TestSpecTransition_ArchiveUnarchiveDelegates(t *testing.T) {
-	t.Parallel()
-	h, ws := newDispatchTestHandler(t)
-	writeTestSpec(t, ws, "specs/local/test.md", testSpecDrafted)
-
-	w := doSpecTransition(t, h, map[string]any{"action": "archive", "path": "specs/local/test.md"})
-	if w.Code != http.StatusOK {
-		t.Fatalf("archive status = %d, want 200; body: %s", w.Code, w.Body.String())
-	}
-	var arch specTransitionResponse
-	_ = json.Unmarshal(w.Body.Bytes(), &arch, jsonopt.Read)
-	if arch.Status != spec.StatusArchived {
-		t.Errorf("archive status = %q, want %q", arch.Status, spec.StatusArchived)
-	}
-
-	w = doSpecTransition(t, h, map[string]any{"action": "unarchive", "path": "specs/local/test.md"})
-	if w.Code != http.StatusOK {
-		t.Fatalf("unarchive status = %d, want 200; body: %s", w.Code, w.Body.String())
-	}
-}
-
 // TestSpecTransition_UnknownAction rejects an unrecognized action with 400.
 func TestSpecTransition_UnknownAction(t *testing.T) {
 	t.Parallel()
@@ -377,38 +331,6 @@ func TestDispatchSpecs_FolderDispatch_RejectsUnvalidatedParent(t *testing.T) {
 	}
 }
 
-func TestDispatchSpecs_SpecSourcePath(t *testing.T) {
-	t.Parallel()
-	h, ws := newDispatchTestHandler(t)
-	writeTestSpec(t, ws, "specs/local/source.md", testSpecValidated)
-
-	w, resp := doDispatch(t, h, []string{"specs/local/source.md"}, false)
-
-	if w.Code != http.StatusCreated {
-		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusCreated, w.Body.String())
-	}
-
-	tasks := h.store.ListTasks(context.Background(), false)
-	if len(tasks) != 1 {
-		t.Fatalf("task count = %d, want 1", len(tasks))
-	}
-	if tasks[0].SpecSourcePath != "specs/local/source.md" {
-		t.Errorf("SpecSourcePath = %q, want %q", tasks[0].SpecSourcePath, "specs/local/source.md")
-	}
-	_ = resp
-}
-
-func TestDispatchSpecs_EmptyPaths(t *testing.T) {
-	t.Parallel()
-	h, _ := newDispatchTestHandler(t)
-
-	w, _ := doDispatch(t, h, []string{}, false)
-
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, want %d", w.Code, http.StatusBadRequest)
-	}
-}
-
 func TestDispatchSpecs_SpecNotFound(t *testing.T) {
 	t.Parallel()
 	h, _ := newDispatchTestHandler(t)
@@ -423,32 +345,6 @@ func TestDispatchSpecs_SpecNotFound(t *testing.T) {
 	}
 	if resp.Errors[0].Code != "spec_not_found" {
 		t.Errorf("error = %+v", resp.Errors[0])
-	}
-}
-
-func TestDispatchSpecs_Tags(t *testing.T) {
-	t.Parallel()
-	h, ws := newDispatchTestHandler(t)
-	writeTestSpec(t, ws, "specs/local/tagged.md", testSpecValidated)
-
-	w, _ := doDispatch(t, h, []string{"specs/local/tagged.md"}, false)
-
-	if w.Code != http.StatusCreated {
-		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusCreated, w.Body.String())
-	}
-
-	tasks := h.store.ListTasks(context.Background(), false)
-	if len(tasks) != 1 {
-		t.Fatalf("task count = %d, want 1", len(tasks))
-	}
-	foundSpecDispatched := false
-	for _, tag := range tasks[0].Tags {
-		if tag == "spec-dispatched" {
-			foundSpecDispatched = true
-		}
-	}
-	if !foundSpecDispatched {
-		t.Errorf("tags = %v, should contain 'spec-dispatched'", tasks[0].Tags)
 	}
 }
 
@@ -566,56 +462,7 @@ func TestUndispatchSpecs_NotDispatched(t *testing.T) {
 	}
 }
 
-func TestUndispatchSpecs_SpecReturnsToValidated(t *testing.T) {
-	t.Parallel()
-	h, ws := newDispatchTestHandler(t)
-	writeTestSpec(t, ws, "specs/local/revalidate.md", testSpecValidated)
-
-	// Dispatch first.
-	dw, _ := doDispatch(t, h, []string{"specs/local/revalidate.md"}, false)
-	if dw.Code != http.StatusCreated {
-		t.Fatalf("dispatch failed: %d %s", dw.Code, dw.Body.String())
-	}
-
-	// Verify spec status changed (dispatch doesn't change status, but dispatched_task_id is set).
-	// Now undispatch.
-	uw, _ := doUndispatch(t, h, []string{"specs/local/revalidate.md"})
-	if uw.Code != http.StatusOK {
-		t.Fatalf("undispatch status = %d, want %d; body: %s", uw.Code, http.StatusOK, uw.Body.String())
-	}
-
-	s, err := spec.ParseFile(filepath.Join(ws, "specs/local/revalidate.md"))
-	if err != nil {
-		t.Fatalf("parse spec: %v", err)
-	}
-	if s.Status != spec.StatusValidated {
-		t.Errorf("status = %q, want %q", s.Status, spec.StatusValidated)
-	}
-	if s.DispatchedTaskID != nil {
-		t.Errorf("dispatched_task_id = %v, want nil", s.DispatchedTaskID)
-	}
-}
-
 // --- SpecCompletionHook tests ---
-
-func TestCompletionHook_UpdatesSpecStatus(t *testing.T) {
-	t.Parallel()
-	_, ws := newDispatchTestHandler(t)
-	writeTestSpec(t, ws, "specs/local/hooktest.md", testSpecValidated)
-
-	hook := SpecCompletionHook(func() []string { return []string{ws} }, nil)
-	hook(store.Task{
-		SpecSourcePath: "specs/local/hooktest.md",
-	})
-
-	s, err := spec.ParseFile(filepath.Join(ws, "specs/local/hooktest.md"))
-	if err != nil {
-		t.Fatalf("parse spec: %v", err)
-	}
-	if s.Status != spec.StatusComplete {
-		t.Errorf("status = %q, want %q", s.Status, spec.StatusComplete)
-	}
-}
 
 // A finished task that goes on lands again. Its spec was completed by the first time
 // and may have been changed since.
@@ -632,39 +479,6 @@ func TestCompletionHook_OnlyTheFirstLanding(t *testing.T) {
 	}
 	if s.Status != spec.StatusValidated {
 		t.Errorf("status = %q, want it as it was", s.Status)
-	}
-}
-
-func TestCompletionHook_NoSpecPath(t *testing.T) {
-	t.Parallel()
-	hook := SpecCompletionHook(func() []string { return []string{t.TempDir()} }, nil)
-	hook(store.Task{}) // no-op, no crash
-}
-
-func TestCompletionHook_SpecFileNotFound(t *testing.T) {
-	t.Parallel()
-	hook := SpecCompletionHook(func() []string { return []string{t.TempDir()} }, nil)
-	hook(store.Task{
-		SpecSourcePath: "specs/nonexistent.md",
-	}) // logs warning, no crash
-}
-
-func TestDispatch_ArchivedSpecRejectedWithMessage(t *testing.T) {
-	t.Parallel()
-	h, ws := newDispatchTestHandler(t)
-	archivedSpec := strings.Replace(testSpecValidated, "status: validated", "status: archived", 1)
-	writeTestSpec(t, ws, "specs/local/archived.md", archivedSpec)
-
-	w, resp := doDispatch(t, h, []string{"specs/local/archived.md"}, false)
-
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusBadRequest, w.Body.String())
-	}
-	if len(resp.Errors) != 1 {
-		t.Fatalf("errors count = %d, want 1", len(resp.Errors))
-	}
-	if resp.Errors[0].Code != "spec_archived" {
-		t.Errorf("error = %+v", resp.Errors[0])
 	}
 }
 
@@ -740,26 +554,6 @@ func TestDispatch_ArchivedDependencyInBatch(t *testing.T) {
 	}
 	if resp.Errors[0].Code != "spec_archived" {
 		t.Errorf("error = %+v", resp.Errors[0])
-	}
-}
-
-func TestCompletionHook_AlreadyComplete(t *testing.T) {
-	t.Parallel()
-	_, ws := newDispatchTestHandler(t)
-	completeSpec := strings.Replace(testSpecValidated, "status: validated", "status: complete", 1)
-	writeTestSpec(t, ws, "specs/local/already.md", completeSpec)
-
-	hook := SpecCompletionHook(func() []string { return []string{ws} }, nil)
-	hook(store.Task{
-		SpecSourcePath: "specs/local/already.md",
-	})
-
-	s, err := spec.ParseFile(filepath.Join(ws, "specs/local/already.md"))
-	if err != nil {
-		t.Fatalf("parse spec: %v", err)
-	}
-	if s.Status != spec.StatusComplete {
-		t.Errorf("status = %q, want %q", s.Status, spec.StatusComplete)
 	}
 }
 

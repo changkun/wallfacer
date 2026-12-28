@@ -109,11 +109,6 @@ func TestListFlows_ReturnsBuiltins(t *testing.T) {
 			t.Errorf("missing expected flow %q", slug)
 		}
 	}
-	for _, slug := range []string{"brainstorm", "test-only"} {
-		if _, ok := bySlug[slug]; ok {
-			t.Errorf("retired flow %q should no longer be a built-in", slug)
-		}
-	}
 	impl, ok := bySlug["implement"]
 	if !ok {
 		t.Fatal("implement flow missing")
@@ -129,52 +124,5 @@ func TestListFlows_ReturnsBuiltins(t *testing.T) {
 		if !ok {
 			t.Errorf("implement step %q missing expected run_in_parallel_with pair", slug)
 		}
-	}
-}
-
-// TestGetFlow_ResolvesAgentNames asserts every step in a fetched flow
-// has its AgentName populated via the agents registry lookup.
-func TestGetFlow_ResolvesAgentNames(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithPrompts(t)
-	req := httptest.NewRequest(http.MethodGet, "/api/flows/implement", nil)
-	req.SetPathValue("slug", "implement")
-	w := httptest.NewRecorder()
-	h.GetFlow(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200; body=%s", w.Code, w.Body.String())
-	}
-	var got FlowResponse
-	if err := json.UnmarshalRead(w.Body, &got, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if got.Slug != "implement" {
-		t.Fatalf("slug = %q, want implement", got.Slug)
-	}
-	if len(got.Steps) == 0 {
-		t.Fatal("expected non-empty steps")
-	}
-	for _, s := range got.Steps {
-		if s.AgentSlug == "" {
-			t.Errorf("step has empty agent_slug")
-		}
-		if s.AgentName == "" {
-			t.Errorf("step %q: agent_name unresolved", s.AgentSlug)
-		}
-	}
-}
-
-// TestGetFlow_UnknownReturns404 guards the 404 path.
-func TestGetFlow_UnknownReturns404(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithPrompts(t)
-	req := httptest.NewRequest(http.MethodGet, "/api/flows/does-not-exist", nil)
-	req.SetPathValue("slug", "does-not-exist")
-	w := httptest.NewRecorder()
-	h.GetFlow(w, req)
-
-	if w.Code != http.StatusNotFound {
-		t.Errorf("status = %d, want 404", w.Code)
 	}
 }

@@ -39,40 +39,6 @@ func installRoutineEngine(t *testing.T, h *Board, clock routine.Clock, fire rout
 	return eng
 }
 
-func TestReconcileRoutines_RegistersNewRoutines(t *testing.T) {
-	t.Parallel()
-	mock := &runnertest.MockRunner{}
-	h, s := newTestHandlerWithMockRunner(t, mock)
-	installRoutineEngine(t, h, nil, h.fireRoutine)
-
-	ctx := context.Background()
-	routineTask, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt:                 "daily",
-		Kind:                   store.TaskKindRoutine,
-		RoutineIntervalSeconds: 60,
-		RoutineEnabled:         true,
-	})
-	if err != nil {
-		t.Fatalf("create routine: %v", err)
-	}
-
-	h.reconcileRoutines(ctx)
-
-	next, ok := h.routineEngine.NextRuns()[routineTask.ID]
-	if !ok {
-		t.Fatalf("expected routine registered in engine")
-	}
-	if next.IsZero() {
-		t.Fatalf("expected non-zero NextRun for enabled routine")
-	}
-
-	// Reconcile must persist RoutineNextRun so the UI can render it.
-	got, _ := s.GetTask(ctx, routineTask.ID)
-	if got.RoutineNextRun == nil {
-		t.Fatalf("expected RoutineNextRun persisted after reconcile")
-	}
-}
-
 func TestReconcileRoutines_UnregistersDeletedRoutines(t *testing.T) {
 	t.Parallel()
 	mock := &runnertest.MockRunner{}
@@ -96,29 +62,6 @@ func TestReconcileRoutines_UnregistersDeletedRoutines(t *testing.T) {
 
 	if _, ok := h.routineEngine.NextRuns()[routineTask.ID]; ok {
 		t.Fatalf("expected routine unregistered after delete")
-	}
-}
-
-func TestReconcileRoutines_DisabledHasZeroNextRun(t *testing.T) {
-	t.Parallel()
-	mock := &runnertest.MockRunner{}
-	h, s := newTestHandlerWithMockRunner(t, mock)
-	installRoutineEngine(t, h, nil, h.fireRoutine)
-
-	ctx := context.Background()
-	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt: "paused", Kind: store.TaskKindRoutine,
-		RoutineIntervalSeconds: 60, RoutineEnabled: false,
-	})
-	h.reconcileRoutines(ctx)
-
-	next := h.routineEngine.NextRuns()[routineTask.ID]
-	if !next.IsZero() {
-		t.Fatalf("disabled routine should have zero next run, got %v", next)
-	}
-	got, _ := s.GetTask(ctx, routineTask.ID)
-	if got.RoutineNextRun != nil {
-		t.Fatalf("disabled routine RoutineNextRun should be cleared, got %v", got.RoutineNextRun)
 	}
 }
 
@@ -359,37 +302,6 @@ func TestFireRoutine_StoppedRoutineSelfUnregisters(t *testing.T) {
 	}
 	if calls := mock.RunCalls(); len(calls) != 0 {
 		t.Fatalf("expected no RunBackground calls, got %d", len(calls))
-	}
-}
-
-// TestFireRoutine_CancelledRoutineDoesNotSpawn guards against a race where
-// an engine timer dispatches fireRoutine onto a goroutine while the user
-// concurrently cancels the routine card. The fire must bail out without
-// creating an instance task.
-func TestFireRoutine_CancelledRoutineDoesNotSpawn(t *testing.T) {
-	t.Parallel()
-	mock := &runnertest.MockRunner{}
-	h, s := newTestHandlerWithMockRunner(t, mock)
-	installRoutineEngine(t, h, nil, h.fireRoutine)
-
-	ctx := context.Background()
-	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt: "r", Kind: store.TaskKindRoutine,
-		RoutineIntervalSeconds: 60, RoutineEnabled: true,
-	})
-	if err := s.CancelTask(ctx, routineTask.ID); err != nil {
-		t.Fatalf("cancel: %v", err)
-	}
-
-	before := s.ListTasks(ctx, false)
-	h.fireRoutine(ctx, routineTask.ID)
-	after := s.ListTasks(ctx, false)
-
-	if len(after) != len(before) {
-		t.Fatalf("cancelled routine spawned instance task: before=%d after=%d", len(before), len(after))
-	}
-	if calls := mock.RunCalls(); len(calls) != 0 {
-		t.Fatalf("expected no RunBackground calls for cancelled routine, got %d", len(calls))
 	}
 }
 

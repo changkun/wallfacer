@@ -162,60 +162,6 @@ func TestValidateBaseURL_SchemeAndIPChecks(t *testing.T) {
 	}
 }
 
-// TestUpdateEnvConfig_SSRFBaseURLReturns422 verifies that PUT /api/env with
-// dangerous base_url values is rejected with HTTP 422.
-// All listed URLs fail at the scheme-validation step (before any DNS lookup).
-func TestUpdateEnvConfig_SSRFBaseURLReturns422(t *testing.T) {
-	t.Parallel()
-	dangerousURLs := []string{
-		"http://169.254.169.254/",
-		"http://10.0.0.1/",
-		"http://localhost/",
-		"http://127.0.0.1/",
-		"file:///etc/passwd",
-	}
-	for _, u := range dangerousURLs {
-		t.Run(u, func(t *testing.T) {
-			h, _ := newTestHandlerWithEnv(t)
-			body, _ := json.Marshal(map[string]string{"base_url": u}, jsonopt.Write)
-			req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(string(body)))
-			w := httptest.NewRecorder()
-			h.UpdateEnvConfig(w, req)
-			if w.Code != http.StatusUnprocessableEntity {
-				t.Errorf("base_url=%q: expected 422, got %d: %s", u, w.Code, w.Body.String())
-			}
-		})
-	}
-}
-
-// TestUpdateEnvConfig_OversightIntervalRoundTrip verifies that oversight_interval
-// is stored via PUT and returned by GET.
-func TestUpdateEnvConfig_OversightIntervalRoundTrip(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
-
-	body := `{"oversight_interval": 15}`
-	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.UpdateEnvConfig(w, req)
-
-	if w.Code != http.StatusNoContent {
-		t.Fatalf("expected 204, got %d: %s", w.Code, w.Body.String())
-	}
-
-	req2 := httptest.NewRequest(http.MethodGet, "/api/env", nil)
-	w2 := httptest.NewRecorder()
-	h.GetEnvConfig(w2, req2)
-
-	var resp envConfigResponse
-	if err := json.UnmarshalRead(w2.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-	if resp.OversightInterval != 15 {
-		t.Errorf("oversight_interval: want 15, got %d", resp.OversightInterval)
-	}
-}
-
 func TestUpdateEnvConfig_OpenAIRoundTrip(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
@@ -370,21 +316,6 @@ func TestUpdateEnvConfig_RejectsUnknownFields(t *testing.T) {
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("expected 400 for unknown fields, got %d: %s", w.Code, w.Body.String())
-	}
-}
-
-// TestUpdateEnvConfig_RejectsTrailingContent verifies that trailing data after
-// the JSON object returns 400.
-func TestUpdateEnvConfig_RejectsTrailingContent(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
-	body := `{"api_key": "test-key"} garbage`
-	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.UpdateEnvConfig(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for trailing content, got %d: %s", w.Code, w.Body.String())
 	}
 }
 

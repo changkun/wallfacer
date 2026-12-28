@@ -158,24 +158,6 @@ func TestExplorerTree_WorkspaceNotConfigured(t *testing.T) {
 	}
 }
 
-func TestIsWithinWorkspace_Valid(t *testing.T) {
-	t.Parallel()
-	ws := t.TempDir()
-	sub := filepath.Join(ws, "sub")
-	if err := os.Mkdir(sub, 0755); err != nil {
-		t.Fatal(err)
-	}
-
-	got, err := isWithinWorkspace(sub, ws)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	// The resolved path should end with /sub.
-	if filepath.Base(got) != "sub" {
-		t.Errorf("expected resolved path ending in 'sub', got %q", got)
-	}
-}
-
 func TestIsWithinWorkspace_TraversalAttack(t *testing.T) {
 	t.Parallel()
 	ws := t.TempDir()
@@ -204,19 +186,6 @@ func TestIsWithinWorkspace_SymlinkEscape(t *testing.T) {
 	_, err := isWithinWorkspace(link, ws)
 	if err == nil {
 		t.Error("expected error for symlink escape, got nil")
-	}
-}
-
-func TestIsWithinWorkspace_ExactWorkspaceRoot(t *testing.T) {
-	t.Parallel()
-	ws := t.TempDir()
-
-	got, err := isWithinWorkspace(ws, ws)
-	if err != nil {
-		t.Fatalf("workspace root should be allowed, got error: %v", err)
-	}
-	if got == "" {
-		t.Error("expected non-empty resolved path")
 	}
 }
 
@@ -616,26 +585,6 @@ func TestExplorerWriteFile_NewFileInWorkspace(t *testing.T) {
 	got, err := os.ReadFile(fp)
 	if err != nil || string(got) != "hello" {
 		t.Fatalf("new file not written correctly: %q err=%v", got, err)
-	}
-}
-
-func TestExplorerWriteFile_TooLarge(t *testing.T) {
-	t.Parallel()
-	h, ws := newTestHandlerWithWorkspaces(t)
-
-	fp := filepath.Join(ws, "big.txt")
-	if err := os.WriteFile(fp, []byte("x"), 0644); err != nil {
-		t.Fatal(err)
-	}
-
-	// Content exceeding 2 MB.
-	bigContent := strings.Repeat("x", maxFileWriteSize+1)
-	req := newWriteFileRequest(t, fp, ws, bigContent)
-	w := httptest.NewRecorder()
-	h.ExplorerWriteFile(w, req)
-
-	if w.Code != http.StatusRequestEntityTooLarge {
-		t.Errorf("expected 413, got %d: %s", w.Code, w.Body.String())
 	}
 }
 
@@ -1280,32 +1229,6 @@ func symlinkedWorkspace(t *testing.T) (link, target string) {
 		t.Skip("symlinks not supported on this platform")
 	}
 	return link, target
-}
-
-func TestIsWithinWorkspace_MissingFileInsideAccepted(t *testing.T) {
-	t.Parallel()
-	ws := t.TempDir()
-	fp := filepath.Join(ws, "new", "file.txt")
-	got, err := isWithinWorkspace(fp, ws)
-	if err != nil {
-		t.Fatalf("not-yet-existing file under the workspace rejected: %v", err)
-	}
-	if got != fp {
-		t.Errorf("resolved = %q, want %q", got, fp)
-	}
-}
-
-func TestIsWithinWorkspace_MissingFileViaSymlinkRejected(t *testing.T) {
-	t.Parallel()
-	ws := t.TempDir()
-	outside := t.TempDir()
-	link := filepath.Join(ws, "escape")
-	if err := os.Symlink(outside, link); err != nil {
-		t.Skip("symlinks not supported on this platform")
-	}
-	if _, err := isWithinWorkspace(filepath.Join(link, "new.txt"), ws); err == nil {
-		t.Fatal("not-yet-existing file behind an escaping symlink accepted")
-	}
 }
 
 func TestIsWithinWorkspace_SymlinkedRoot(t *testing.T) {

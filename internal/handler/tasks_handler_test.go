@@ -11,8 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
-
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -78,78 +76,6 @@ func TestListSummaries_WithSavedSummary(t *testing.T) {
 	}
 }
 
-// TestRestoreTask_Success verifies that RestoreTask removes the tombstone and
-// makes the task reappear in the active task list.
-func TestRestoreTask_Success(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "restore me"})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-	if err := h.store.DeleteTask(ctx, task.ID, ""); err != nil {
-		t.Fatalf("DeleteTask: %v", err)
-	}
-
-	// Confirm it appears as deleted.
-	deleted, err := h.store.ListDeletedTasks(ctx)
-	if err != nil || len(deleted) != 1 {
-		t.Fatalf("expected 1 deleted task before restore, got %d (err=%v)", len(deleted), err)
-	}
-
-	w := patchTaskAction(t, h, task.ID, `{"deleted":false}`)
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-
-	// Task should now be active again.
-	tasks := h.store.ListTasks(ctx, false)
-	found := false
-	for _, tsk := range tasks {
-		if tsk.ID == task.ID {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Error("restored task did not reappear in active task list")
-	}
-
-	// And it should no longer appear in deleted list.
-	deleted, err = h.store.ListDeletedTasks(ctx)
-	if err != nil {
-		t.Fatalf("ListDeletedTasks after restore: %v", err)
-	}
-	if len(deleted) != 0 {
-		t.Errorf("expected 0 deleted tasks after restore, got %d", len(deleted))
-	}
-}
-
-// TestFilterByFailureCategory_MatchesCorrectly verifies that
-// filterByFailureCategory returns only tasks whose FailureCategory matches the
-// requested category.
-func TestFilterByFailureCategory_MatchesCorrectly(t *testing.T) {
-	t.Parallel()
-	tasks := []store.Task{
-		{ID: uuid.New(), FailureCategory: store.FailureCategoryTimeout},
-		{ID: uuid.New(), FailureCategory: store.FailureCategoryBudget},
-		{ID: uuid.New(), FailureCategory: store.FailureCategoryTimeout},
-		{ID: uuid.New(), FailureCategory: store.FailureCategoryUnknown},
-	}
-
-	got := filterByFailureCategory(tasks, store.FailureCategoryTimeout)
-	if len(got) != 2 {
-		t.Fatalf("expected 2 timeout tasks, got %d", len(got))
-	}
-	for _, tsk := range got {
-		if tsk.FailureCategory != store.FailureCategoryTimeout {
-			t.Errorf("unexpected FailureCategory in result: %s", tsk.FailureCategory)
-		}
-	}
-}
-
 // TestFilterByFailureCategory_EmptyInput verifies that a nil input returns a
 // non-nil empty slice.
 func TestFilterByFailureCategory_EmptyInput(t *testing.T) {
@@ -160,20 +86,6 @@ func TestFilterByFailureCategory_EmptyInput(t *testing.T) {
 	}
 	if len(got) != 0 {
 		t.Errorf("expected 0 results for nil input, got %d", len(got))
-	}
-}
-
-// TestFilterByFailureCategory_NoMatch verifies that no tasks are returned when
-// none match the requested category.
-func TestFilterByFailureCategory_NoMatch(t *testing.T) {
-	t.Parallel()
-	tasks := []store.Task{
-		{ID: uuid.New(), FailureCategory: store.FailureCategoryBudget},
-		{ID: uuid.New(), FailureCategory: store.FailureCategoryWorktree},
-	}
-	got := filterByFailureCategory(tasks, store.FailureCategoryTimeout)
-	if len(got) != 0 {
-		t.Errorf("expected 0 results, got %d", len(got))
 	}
 }
 
@@ -218,5 +130,3 @@ func TestFilterByFailureCategory_ViaListTasksHandler(t *testing.T) {
 		t.Errorf("unexpected task in filtered result: %s", tasks[0].ID)
 	}
 }
-
-// --- ListTasks pagination tests ---

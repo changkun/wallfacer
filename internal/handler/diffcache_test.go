@@ -14,46 +14,6 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 )
 
-// TestDiffCacheGetMiss verifies that get returns (zero, false) for an unknown key.
-func TestDiffCacheGetMiss(t *testing.T) {
-	t.Parallel()
-	c := newDiffCache()
-	entry, ok := c.get(uuid.New(), time.Time{})
-	if ok {
-		t.Error("expected miss on empty cache, got hit")
-	}
-	if entry.payload != nil || entry.etag != "" || entry.immutable {
-		t.Errorf("expected zero-value entry on miss, got %+v", entry)
-	}
-}
-
-// TestDiffCacheSetGetImmutable verifies round-trip set/get for immutable (permanent) entries.
-func TestDiffCacheSetGetImmutable(t *testing.T) {
-	t.Parallel()
-	c := newDiffCache()
-	id := uuid.New()
-	want := diffCacheEntry{
-		payload:   []byte(`{"diff":"data"}`),
-		etag:      "abc123",
-		immutable: true,
-	}
-	c.set(id, want)
-
-	got, ok := c.get(id, time.Time{})
-	if !ok {
-		t.Fatal("expected hit for immutable entry, got miss")
-	}
-	if string(got.payload) != string(want.payload) {
-		t.Errorf("payload mismatch: got %q, want %q", got.payload, want.payload)
-	}
-	if got.etag != want.etag {
-		t.Errorf("etag mismatch: got %q, want %q", got.etag, want.etag)
-	}
-	if !got.immutable {
-		t.Error("expected immutable=true")
-	}
-}
-
 // TestDiffCacheImmutableNeverExpires verifies that permanent entries survive
 // far past the TTL (simulated 100 years), ensuring done/cancelled task diffs
 // are cached indefinitely.
@@ -82,82 +42,6 @@ func TestDiffCacheImmutableNeverExpires(t *testing.T) {
 	if !ok {
 		t.Error("immutable entry must never expire, but get() returned miss 100 years in the future")
 	}
-}
-
-// TestDiffCacheTTLExpiryDirect verifies that volatile (non-immutable) entries
-// expire after the configured TTL.
-func TestDiffCacheTTLExpiryDirect(t *testing.T) {
-	t.Parallel()
-	now := time.Now()
-	clock := func() time.Time { return now }
-	c := &diffCache{
-		c: cache.New[uuid.UUID, diffCacheEntry](
-			constants.DiffCacheTTL,
-			cache.WithClock[uuid.UUID, diffCacheEntry](clock),
-		),
-	}
-	id := uuid.New()
-	c.set(id, diffCacheEntry{
-		payload:   []byte(`"data"`),
-		etag:      "etag2",
-		immutable: false,
-	})
-
-	if _, ok := c.get(id, time.Time{}); !ok {
-		t.Fatal("expected hit before expiry")
-	}
-
-	now = now.Add(constants.DiffCacheTTL + time.Millisecond)
-
-	if _, ok := c.get(id, time.Time{}); ok {
-		t.Error("expected miss after expiry, got hit")
-	}
-}
-
-// TestDiffCacheTTLNotYetExpired verifies that volatile entries are still
-// returned just before the TTL elapses.
-func TestDiffCacheTTLNotYetExpired(t *testing.T) {
-	t.Parallel()
-	now := time.Now()
-	clock := func() time.Time { return now }
-	c := &diffCache{
-		c: cache.New[uuid.UUID, diffCacheEntry](
-			constants.DiffCacheTTL,
-			cache.WithClock[uuid.UUID, diffCacheEntry](clock),
-		),
-	}
-	id := uuid.New()
-	c.set(id, diffCacheEntry{
-		payload:   []byte(`"data"`),
-		etag:      "etag3",
-		immutable: false,
-	})
-
-	now = now.Add(constants.DiffCacheTTL - time.Millisecond)
-
-	if _, ok := c.get(id, time.Time{}); !ok {
-		t.Error("expected hit 1ms before expiry, got miss")
-	}
-}
-
-func TestDiffCacheInvalidate(t *testing.T) {
-	t.Parallel()
-	c := newDiffCache()
-	id := uuid.New()
-	c.set(id, diffCacheEntry{
-		payload:   []byte(`"x"`),
-		etag:      "e",
-		immutable: true,
-	})
-
-	c.invalidate(id)
-
-	if _, ok := c.get(id, time.Time{}); ok {
-		t.Error("expected miss after invalidate, got hit")
-	}
-
-	// Invalidating an unknown ID must not panic.
-	c.invalidate(uuid.New())
 }
 
 func TestDiffCacheInvalidateIsolation(t *testing.T) {

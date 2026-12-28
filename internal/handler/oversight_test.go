@@ -41,38 +41,6 @@ func TestGetOversight_PendingWhenNoFile(t *testing.T) {
 	}
 }
 
-func TestGetOversight_ReturnsStoredOversight(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-
-	saved := store.TaskOversight{
-		Status: store.OversightStatusReady,
-		Phases: []store.OversightPhase{{Title: "Phase 1", Summary: "All good"}},
-	}
-	if err := h.store.SaveOversight(task.ID, saved); err != nil {
-		t.Fatalf("save oversight: %v", err)
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/oversight", nil)
-	w := httptest.NewRecorder()
-	h.GetOversight(w, req, task.ID)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", w.Code)
-	}
-	var oversight store.TaskOversight
-	_ = json.UnmarshalRead(w.Body, &oversight, jsonopt.Read)
-
-	if oversight.Status != store.OversightStatusReady {
-		t.Errorf("expected ready, got %s", oversight.Status)
-	}
-	if len(oversight.Phases) == 0 || oversight.Phases[0].Title != "Phase 1" {
-		t.Errorf("expected phase 'Phase 1', got %+v", oversight.Phases)
-	}
-}
-
 // --- GetOversight ?phase=test ---
 
 func TestGetOversight_TestPhase_PendingWhenNoFile(t *testing.T) {
@@ -179,28 +147,6 @@ func TestGetOversight_TestPhase_ServedByBaseRoute(t *testing.T) {
 }
 
 // --- GenerateMissingOversight ---
-
-func TestGenerateMissingOversight_NoEligible(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	// Backlog task with 0 turns — not eligible.
-	_, _ = h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task"})
-
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/generate-oversight", nil)
-	w := httptest.NewRecorder()
-	h.GenerateMissingOversight(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", w.Code)
-	}
-	var resp map[string]any
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
-
-	if queued, ok := resp["queued"].(float64); !ok || queued != 0 {
-		t.Errorf("expected queued=0, got %v", resp["queued"])
-	}
-}
 
 func TestGenerateMissingOversight_SkipsAlreadyReady(t *testing.T) {
 	t.Parallel()

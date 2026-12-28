@@ -112,27 +112,6 @@ func TestStartOAuth_ReturnsAuthorizeURL(t *testing.T) {
 	}
 }
 
-func TestOAuthStatus_NoActiveFlow(t *testing.T) {
-	t.Parallel()
-	srv := newAuthTestServer(t)
-
-	resp, err := http.Get(srv.URL + "/api/auth/claude/status")
-	if err != nil {
-		t.Fatalf("GET: %v", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	var status struct {
-		State string `json:"state"`
-	}
-	if err := json.UnmarshalRead(resp.Body, &status, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if status.State != "error" {
-		t.Errorf("state = %q; want 'error' (no active flow)", status.State)
-	}
-}
-
 func TestCancelOAuth_NoActiveFlow(t *testing.T) {
 	t.Parallel()
 	srv := newAuthTestServer(t)

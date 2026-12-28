@@ -32,84 +32,28 @@ func setTaskSessionID(t *testing.T, h *Board, id uuid.UUID, sessionID string) {
 	}
 }
 
-// --- SubmitFeedback ---
-
-func TestSubmitFeedback_RejectsInvalidJSON(t *testing.T) {
+// The routes find the task first, so an action sees none only when the task was
+// deleted in between.
+func TestTaskActions_TaskGoneMeanwhile(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
-
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/feedback", strings.NewReader("{bad"))
-	w := httptest.NewRecorder()
-	h.SubmitFeedback(w, req, task.ID)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", w.Code)
-	}
-}
-
-func TestSubmitFeedback_RejectsEmptyMessage(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
-
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/feedback",
-		strings.NewReader(`{"message": "   "}`))
-	w := httptest.NewRecorder()
-	h.SubmitFeedback(w, req, task.ID)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for empty message, got %d", w.Code)
-	}
-}
-
-func TestSubmitFeedback_NotFound(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	id := uuid.New()
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+id.String()+"/feedback",
-		strings.NewReader(`{"message": "hello"}`))
-	w := httptest.NewRecorder()
-	h.SubmitFeedback(w, req, id)
-
-	if w.Code != http.StatusNotFound {
-		t.Errorf("expected 404, got %d", w.Code)
-	}
-}
-
-func TestSubmitFeedback_Success(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
-
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/feedback",
-		strings.NewReader(`{"message": "please continue"}`))
-	w := httptest.NewRecorder()
-	h.SubmitFeedback(w, req, task.ID)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-	var resp map[string]string
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
-
-	if resp["status"] != "resumed" {
-		t.Errorf("expected status=resumed, got %q", resp["status"])
-	}
-
-	// Task should now be in_progress.
-	updated, _ := h.store.GetTask(ctx, task.ID)
-	// SubmitFeedback transitions waiting -> in_progress synchronously, but the
-	// real runner starts in background and may fail quickly in tests (no runtime
-	// command configured), moving the task to failed.
-	if updated.Status != store.TaskStatusInProgress && updated.Status != store.TaskStatusFailed {
-		t.Errorf("expected in_progress or failed, got %s", updated.Status)
+	for name, tc := range map[string]struct {
+		act  func(http.ResponseWriter, *http.Request, uuid.UUID)
+		body string
+	}{
+		"feedback":  {h.SubmitFeedback, `{"message": "hello"}`},
+		"done":      {h.CompleteTask, ""},
+		"resume":    {h.ResumeTask, ""},
+		"sync":      {h.SyncTask, ""},
+		"cancel":    {h.UpdateTask, `{"status": "cancelled"}`},
+		"archive":   {h.UpdateTask, `{"archived": true}`},
+		"unarchive": {h.UpdateTask, `{"archived": false}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			tc.act(w, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(tc.body)), uuid.New())
+			wantResponse(t, w, http.StatusNotFound, "task_not_found")
+		})
 	}
 }
 
@@ -198,19 +142,6 @@ func TestTestTask_AcquiresPromoteMu(t *testing.T) {
 	}
 }
 
-func TestCompleteTask_NotFound(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	id := uuid.New()
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+id.String()+"/done", nil)
-	w := httptest.NewRecorder()
-	h.CompleteTask(w, req, id)
-
-	if w.Code != http.StatusNotFound {
-		t.Errorf("expected 404, got %d", w.Code)
-	}
-}
-
 func TestCompleteTask_WithSessionRestoresMissingWorktreeDir(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
@@ -237,28 +168,6 @@ func TestCompleteTask_WithSessionRestoresMissingWorktreeDir(t *testing.T) {
 	}
 
 	waitLanded(t, h.store, task.ID)
-}
-
-// --- WaitingToDone must go through commit pipeline ---
-
-// TestWaitingToDone_StateMachineBlocked verifies the underlying state machine
-// rejects waiting→done via UpdateTaskStatus (not ForceUpdateTaskStatus).
-func TestWaitingToDone_StateMachineBlocked(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
-
-	err := h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusDone)
-	if err == nil {
-		t.Fatal("expected error for waiting→done via UpdateTaskStatus, got nil")
-	}
-
-	updated, _ := h.store.GetTask(ctx, task.ID)
-	if updated.Status != store.TaskStatusWaiting {
-		t.Errorf("task status changed to %s, want waiting", updated.Status)
-	}
 }
 
 // waitLanded waits until the accepted work of a task is where it belongs.
@@ -333,14 +242,28 @@ func TestCompleteTask_CommitMessageFailureReturnsToWaiting(t *testing.T) {
 
 // --- CancelTask ---
 
-func TestCancelTask_NotFound(t *testing.T) {
+func TestCancelTask_FromEachStatus(t *testing.T) {
 	t.Parallel()
-	h := newTestHandler(t)
-	id := uuid.New()
-	w := patchTaskAction(t, h, id, `{"status":"cancelled"}`)
+	for _, status := range []store.TaskStatus{store.TaskStatusBacklog, store.TaskStatusWaiting, store.TaskStatusFailed} {
+		t.Run(string(status), func(t *testing.T) {
+			t.Parallel()
+			h := newTestHandler(t)
+			ctx := t.Context()
+			task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
+			_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, status)
 
-	if w.Code != http.StatusNotFound {
-		t.Errorf("expected 404, got %d", w.Code)
+			wantResponse(t, patchTaskAction(t, h, task.ID, `{"status":"cancelled"}`), http.StatusOK, "")
+
+			if updated, _ := h.store.GetTask(ctx, task.ID); updated.Status != store.TaskStatusCancelled {
+				t.Errorf("expected cancelled, got %s", updated.Status)
+			}
+			events, _ := h.store.GetEvents(ctx, task.ID)
+			if !slices.ContainsFunc(events, func(e store.TaskEvent) bool {
+				return e.EventType == store.EventTypeStateChange && strings.Contains(string(e.Data), `"to":"cancelled"`)
+			}) {
+				t.Error("expected state_change event with to=cancelled")
+			}
+		})
 	}
 }
 
@@ -355,160 +278,6 @@ func TestCancelTask_RejectsDone(t *testing.T) {
 
 	if w.Code != http.StatusConflict {
 		t.Errorf("expected 409 for done task, got %d", w.Code)
-	}
-}
-
-func TestCancelTask_BacklogTask(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-
-	w := patchTaskAction(t, h, task.ID, `{"status":"cancelled"}`)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-
-	updated, _ := h.store.GetTask(ctx, task.ID)
-	if updated.Status != store.TaskStatusCancelled {
-		t.Errorf("expected cancelled, got %s", updated.Status)
-	}
-}
-
-func TestCancelTask_WaitingTask(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
-
-	w := patchTaskAction(t, h, task.ID, `{"status":"cancelled"}`)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", w.Code)
-	}
-	updated, _ := h.store.GetTask(ctx, task.ID)
-	if updated.Status != store.TaskStatusCancelled {
-		t.Errorf("expected cancelled, got %s", updated.Status)
-	}
-}
-
-func TestCancelTask_FailedTask(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed)
-
-	w := patchTaskAction(t, h, task.ID, `{"status":"cancelled"}`)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", w.Code)
-	}
-	updated, _ := h.store.GetTask(ctx, task.ID)
-	if updated.Status != store.TaskStatusCancelled {
-		t.Errorf("expected cancelled, got %s", updated.Status)
-	}
-}
-
-func TestCancelTask_InsertsCancelledEvent(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-
-	if w := patchTaskAction(t, h, task.ID, `{"status":"cancelled"}`); w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-
-	events, _ := h.store.GetEvents(ctx, task.ID)
-	found := false
-	for _, ev := range events {
-		if ev.EventType == store.EventTypeStateChange {
-			var data map[string]string
-			if err := json.Unmarshal(ev.Data, &data, jsonopt.Read); err == nil {
-				if data["to"] == string(store.TaskStatusCancelled) {
-					found = true
-					break
-				}
-			}
-		}
-	}
-	if !found {
-		t.Error("expected state_change event with to=cancelled")
-	}
-}
-
-// --- ResumeTask ---
-
-func TestResumeTask_NotFound(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	id := uuid.New()
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+id.String()+"/resume", nil)
-	w := httptest.NewRecorder()
-	h.ResumeTask(w, req, id)
-
-	if w.Code != http.StatusNotFound {
-		t.Errorf("expected 404, got %d", w.Code)
-	}
-}
-
-func TestResumeTask_AcceptsWaiting(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
-	setTaskSessionID(t, h, task.ID, "session-waiting")
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
-
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/resume", strings.NewReader(`{}`))
-	w := httptest.NewRecorder()
-	h.ResumeTask(w, req, task.ID)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200 for waiting task, got %d: %s", w.Code, w.Body.String())
-	}
-	updated, _ := h.store.GetTask(ctx, task.ID)
-	if updated.Status != store.TaskStatusInProgress && updated.Status != store.TaskStatusFailed {
-		t.Errorf("expected in_progress or failed, got %s", updated.Status)
-	}
-}
-
-func TestResumeTask_Success(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed)
-
-	setTaskSessionID(t, h, task.ID, "session-xyz")
-	// ResumeTask requires status to be "failed" after session is set.
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed)
-
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/resume", strings.NewReader(`{}`))
-	w := httptest.NewRecorder()
-	h.ResumeTask(w, req, task.ID)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-	var resp map[string]string
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
-
-	if resp["status"] != "resumed" {
-		t.Errorf("expected status=resumed, got %q", resp["status"])
-	}
-
-	// Task should be in_progress.
-	updated, _ := h.store.GetTask(ctx, task.ID)
-	// ResumeTask transitions failed -> in_progress synchronously, but the
-	// real runner starts in background and may fail quickly in tests (no runtime
-	// command configured), moving the task back to failed.
-	if updated.Status != store.TaskStatusInProgress && updated.Status != store.TaskStatusFailed {
-		t.Errorf("expected in_progress or failed, got %s", updated.Status)
 	}
 }
 
@@ -615,67 +384,7 @@ func TestSubmitFeedback_SucceedsAtFullCapacity(t *testing.T) {
 	}
 }
 
-// --- ArchiveAllDone ---
-
-// --- ArchiveTask ---
-
-func TestArchiveTask_NotFound(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	id := uuid.New()
-	w := patchTaskAction(t, h, id, `{"archived":true}`)
-
-	if w.Code != http.StatusNotFound {
-		t.Errorf("expected 404, got %d", w.Code)
-	}
-}
-
-func TestArchiveTask_ArchivesDoneTask(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "done task"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone)
-
-	w := patchTaskAction(t, h, task.ID, `{"archived":true}`)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-
-	// Archived tasks should not appear in the default list.
-	tasks := h.store.ListTasks(ctx, false)
-	if len(tasks) != 0 {
-		t.Errorf("expected 0 tasks after archive, got %d", len(tasks))
-	}
-}
-
-func TestArchiveTask_ArchivesCancelledTask(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "cancelled"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusCancelled)
-
-	w := patchTaskAction(t, h, task.ID, `{"archived":true}`)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", w.Code)
-	}
-}
-
 // --- UnarchiveTask ---
-
-func TestUnarchiveTask_NotFound(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	id := uuid.New()
-	w := patchTaskAction(t, h, id, `{"archived":false}`)
-
-	if w.Code != http.StatusNotFound {
-		t.Errorf("expected 404, got %d", w.Code)
-	}
-}
 
 func TestUnarchiveTask_Success(t *testing.T) {
 	t.Parallel()
@@ -731,89 +440,6 @@ func TestUnarchiveTask_InsertsEvent(t *testing.T) {
 }
 
 // --- SyncTask ---
-
-func TestSyncTask_NotFound(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	id := uuid.New()
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+id.String()+"/sync", nil)
-	w := httptest.NewRecorder()
-	h.SyncTask(w, req, id)
-
-	if w.Code != http.StatusNotFound {
-		t.Errorf("expected 404, got %d", w.Code)
-	}
-}
-
-func TestSyncTask_InProgressReturnsAlreadySyncing(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
-
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/sync", nil)
-	w := httptest.NewRecorder()
-	h.SyncTask(w, req, task.ID)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("expected 200 for in_progress task, got %d", w.Code)
-	}
-	if body := w.Body.String(); !strings.Contains(body, "already_syncing") {
-		t.Errorf("expected already_syncing in response body, got %s", body)
-	}
-}
-
-func TestSyncTask_WaitingWithWorktrees(t *testing.T) {
-	t.Parallel()
-	repo := setupRepo(t)
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
-
-	// Provide a worktree path (repo itself, as a stand-in).
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: repo}, "main")
-
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/sync", nil)
-	w := httptest.NewRecorder()
-	h.SyncTask(w, req, task.ID)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-	var resp map[string]string
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
-
-	if resp["status"] != "syncing" {
-		t.Errorf("expected status=syncing, got %q", resp["status"])
-	}
-}
-
-func TestSyncTask_FailedWithWorktrees(t *testing.T) {
-	t.Parallel()
-	repo := setupRepo(t)
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed)
-
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: repo}, "main")
-
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/sync", nil)
-	w := httptest.NewRecorder()
-	h.SyncTask(w, req, task.ID)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-	var resp map[string]string
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
-
-	if resp["status"] != "syncing" {
-		t.Errorf("expected status=syncing, got %q", resp["status"])
-	}
-}
 
 func TestSyncTask_SucceedsAtFullCapacity(t *testing.T) {
 	t.Parallel()

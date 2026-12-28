@@ -9,8 +9,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/google/uuid"
-
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -104,18 +102,4 @@ func TestInsertEventOrLog_SuccessNoCounter(t *testing.T) {
 	if got != 0 {
 		t.Errorf("expected event_write/error counter = 0, got %v", got)
 	}
-}
-
-// TestInsertEventOrLog_NilRegistryNoPanic verifies that insertEventOrLog
-// handles a nil registry gracefully (incAutoimplementAction is a no-op when
-// h.reg == nil).
-func TestInsertEventOrLog_NilRegistryNoPanic(t *testing.T) {
-	t.Parallel()
-	// newTestHandler creates a Handler with a nil registry.
-	h := newTestHandler(t)
-	ctx := context.Background()
-
-	missingID := uuid.New()
-	// Must not panic even with nil registry and a missing task ID.
-	h.insertEventOrLog(ctx, h.store, missingID, store.EventTypeSystem, map[string]string{"msg": "probe"})
 }

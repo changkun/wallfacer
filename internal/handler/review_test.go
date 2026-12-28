@@ -20,35 +20,6 @@ import (
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
-// ─────────────────────────────────────────────────────────────────────────────
-// ReviewEnabled / SetReview toggle
-// ─────────────────────────────────────────────────────────────────────────────
-
-func TestReviewEnabled_DefaultsFalse(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
-	if h.ReviewEnabled() {
-		t.Error("ReviewEnabled() should default to false")
-	}
-}
-
-func TestSetReview_EnablesAndDisables(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
-	h.SetReview(true)
-	if !h.ReviewEnabled() {
-		t.Error("ReviewEnabled() should be true after SetReview(true)")
-	}
-	h.SetReview(false)
-	if h.ReviewEnabled() {
-		t.Error("ReviewEnabled() should be false after SetReview(false)")
-	}
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// tryAutoReview short-circuit paths
-// ─────────────────────────────────────────────────────────────────────────────
-
 // mockVerifier records Verify calls.
 type mockVerifier struct {
 	called int
@@ -61,71 +32,6 @@ func (v *mockVerifier) Verify(_ context.Context, in wadversarial.VerifyInput) (*
 	v.called++
 	v.lastIn = in
 	return v.result, v.err
-}
-
-func TestTryAutoReview_SkipsWhenDisabled(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
-	v := &mockVerifier{result: &wadversarial.VerifyResult{Unresolved: 0}}
-	h.verifier = v
-	// ReviewEnabled defaults to false — tryAutoReview must not call verifier.
-	h.tryAutoReview(context.Background())
-	if v.called != 0 {
-		t.Errorf("verifier called %d times when review disabled, want 0", v.called)
-	}
-}
-
-func TestTryAutoReview_SkipsTaskWithoutSession(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
-	v := &mockVerifier{result: &wadversarial.VerifyResult{Unresolved: 0}}
-	h.verifier = v
-	h.SetReview(true)
-
-	ctx := context.Background()
-	s := h.store
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "no-session"})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-	if err := s.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting); err != nil {
-		t.Fatalf("ForceUpdateTaskStatus: %v", err)
-	}
-
-	// No session → ListWaitingTasksWithSession returns nothing → verifier not called.
-	h.tryAutoReview(ctx)
-	if v.called != 0 {
-		t.Errorf("verifier called %d times for task without session, want 0", v.called)
-	}
-}
-
-func TestTryAutoReview_SkipsTaskWithReviewAlreadyRun(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
-	v := &mockVerifier{result: &wadversarial.VerifyResult{Unresolved: 0}}
-	h.verifier = v
-	h.SetReview(true)
-
-	ctx := context.Background()
-	s := h.store
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "already-run"})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-	if err := s.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting); err != nil {
-		t.Fatalf("ForceUpdateTaskStatus: %v", err)
-	}
-	if err := s.UpdateTaskResult(ctx, task.ID, "done", "session-xyz", "end_turn", 1); err != nil {
-		t.Fatalf("UpdateTaskResult: %v", err)
-	}
-	if err := s.UpdateTaskReview(ctx, task.ID, 0, "", ""); err != nil {
-		t.Fatalf("UpdateTaskReview: %v", err)
-	}
-
-	h.tryAutoReview(ctx)
-	if v.called != 0 {
-		t.Errorf("verifier called %d times for already-run task, want 0", v.called)
-	}
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

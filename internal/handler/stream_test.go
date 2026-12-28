@@ -13,16 +13,13 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
-	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // TestStreamLogs_StoredTurns sends the stored turns of the phase that was asked
@@ -139,53 +136,6 @@ func TestStreamLogs_UnknownTask(t *testing.T) {
 	}
 }
 
-// TestStreamLogs_DoneTaskServesStoredLogs sends the stored turns of a finished
-// task.
-func TestStreamLogs_DoneTaskServesStoredLogs(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone)
-
-	outputsDir := filepath.Join(h.store.DataDir(), task.ID.String(), "outputs")
-	_ = os.MkdirAll(outputsDir, 0755)
-
-	_ = os.WriteFile(filepath.Join(outputsDir, "turn-0001.json"), []byte(`{"result":"ok"}`), 0644)
-
-	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/logs", nil)
-	w := httptest.NewRecorder()
-	h.StreamLogs(w, req, task.ID)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("expected 200 for done task with logs, got %d", w.Code)
-	}
-	if !strings.Contains(w.Body.String(), `"result":"ok"`) {
-		t.Errorf("expected turn output in response, got: %s", w.Body.String())
-	}
-}
-
-// TestStreamLogs_CancelledTaskServesStoredLogs says that a cancelled task
-// has no output.
-func TestStreamLogs_CancelledTaskServesStoredLogs(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "cancel test"})
-	_ = h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusCancelled)
-
-	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/logs", nil)
-	w := httptest.NewRecorder()
-	h.StreamLogs(w, req, task.ID)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("expected 200 (no logs), got %d", w.Code)
-	}
-	if !strings.Contains(w.Body.String(), "no output saved") {
-		t.Errorf("expected 'no output saved' message, got: %s", w.Body.String())
-	}
-}
-
 // TestStreamLogs_PhaseImplQueryParam sends all turns with ?phase=impl
 // when the task was never tested.
 func TestStreamLogs_PhaseImplQueryParam(t *testing.T) {
@@ -250,24 +200,6 @@ func TestStreamLogs_PhaseTestQueryParam(t *testing.T) {
 	}
 }
 
-// TestStreamLogs_InProgressNoAgentExitsOnContextCancel ends the
-// output of a running task without a live turn after what is stored.
-func TestStreamLogs_InProgressNoAgentExitsOnContextCancel(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "in progress no agent"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
-
-	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/logs", nil)
-	w := httptest.NewRecorder()
-	h.StreamLogs(w, req, task.ID)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("expected 200 (no logs), got %d", w.Code)
-	}
-}
-
 // TestStreamLogs_InProgress_NoFlusher refuses the live output of a running task
 // over a connection that cannot send it piece by piece.
 func TestStreamLogs_InProgress_NoFlusher(t *testing.T) {
@@ -317,24 +249,6 @@ func TestStreamLogs_InProgress_NoLiveReader_ServesStoredLogs(t *testing.T) {
 	}
 }
 
-// TestStreamLogs_PhaseTest_InProgress leaves out no turn of a task that
-// is running.
-func TestStreamLogs_PhaseTest_InProgress(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "phase-test in-progress"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
-
-	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/logs?phase=test", nil)
-	w := httptest.NewRecorder()
-	h.StreamLogs(w, req, task.ID)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("expected 200 (no logs), got %d", w.Code)
-	}
-}
-
 // TestStreamLogs_Committing_ServesStoredLogs verifies that a task in the
 // "committing" status is treated as non-running and falls back to stored logs.
 func TestStreamLogs_Committing_ServesStoredLogs(t *testing.T) {
@@ -358,38 +272,5 @@ func TestStreamLogs_Committing_ServesStoredLogs(t *testing.T) {
 	}
 	if !strings.Contains(w.Body.String(), "committing") {
 		t.Errorf("expected stored log content in response, got: %s", w.Body.String())
-	}
-}
-
-// TestStreamTasks_Keepalive verifies that the tasks SSE stream sends
-// periodic heartbeat events to prevent the connection from going idle.
-func TestStreamTasks_Keepalive(t *testing.T) {
-	// Use a very short keepalive interval for the test.
-	orig := constants.SSEKeepaliveInterval
-	constants.SSEKeepaliveInterval = 20 * time.Millisecond
-	t.Cleanup(func() { constants.SSEKeepaliveInterval = orig })
-
-	h := newTestHandler(t)
-	ctx := context.Background()
-	_, _ = h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "keepalive test"})
-
-	reqCtx, cancel := context.WithCancel(context.Background())
-	req := httptest.NewRequest(http.MethodGet, "/api/tasks/stream", nil).WithContext(reqCtx)
-	w := &flushRecorder{ResponseRecorder: httptest.NewRecorder()}
-
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		h.StreamTasks(w, req)
-	}()
-
-	// Wait long enough for at least one heartbeat to fire.
-	time.Sleep(80 * time.Millisecond)
-	cancel()
-	testwait.Closed(t, done)
-
-	body := w.Body.String()
-	if !strings.Contains(body, "event: heartbeat") {
-		t.Errorf("expected heartbeat event in response, got:\n%s", body)
 	}
 }

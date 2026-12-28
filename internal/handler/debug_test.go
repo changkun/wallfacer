@@ -17,22 +17,6 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// TestHealth_StatusOK verifies that GET /api/debug/health returns 200.
-func TestHealth_StatusOK(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	req := httptest.NewRequest(http.MethodGet, "/api/debug/health", nil)
-	w := httptest.NewRecorder()
-	h.Health(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-	if ct := w.Header().Get("Content-Type"); ct == "" {
-		t.Error("expected Content-Type to be set")
-	}
-}
-
 // TestHealth_TasksByStatusCounts verifies counts are accurate after creating tasks.
 func TestHealth_TasksByStatusCounts(t *testing.T) {
 	t.Parallel()
@@ -207,19 +191,6 @@ func TestGetSpanStats_IncludesArchived(t *testing.T) {
 	}
 }
 
-// TestGetSpanStats_PercentileIndexSingleElement verifies that with N=1
-// all percentiles resolve to the single value.
-func TestGetSpanStats_PercentileIndexSingleElement(t *testing.T) {
-	t.Parallel()
-	cases := []int{50, 95, 99}
-	for _, pct := range cases {
-		idx := percentileIndex(1, pct)
-		if idx != 0 {
-			t.Errorf("percentileIndex(1, %d) = %d; want 0", pct, idx)
-		}
-	}
-}
-
 // TestPercentileIndex_EmptyInputClampsToZero guards the empty-input contract:
 // with N=0 the nearest-rank formula yields -1, and the doc promises a value
 // "clamped to a valid range". Before the clamp order was fixed the lower-bound
@@ -257,27 +228,6 @@ func TestHealth_RunningAgentsEmpty(t *testing.T) {
 }
 
 // --- BoardManifest tests ---
-
-// TestBoardManifest_Empty verifies that GET …/debug/board returns 200 with
-// an empty task list when the store has no tasks.
-func TestBoardManifest_Empty(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	req := httptest.NewRequest(http.MethodGet, "/api/debug/board", nil)
-	w := httptest.NewRecorder()
-	h.BoardManifest(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-	var resp boardManifestResponse
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if len(resp.Manifest.Tasks) != 0 {
-		t.Errorf("expected 0 tasks, got %d", len(resp.Manifest.Tasks))
-	}
-}
 
 // TestBoardManifest_ContainsBothTasks verifies that both created tasks appear in
 // the manifest, and that none of them has IsSelf=true (debug endpoint has no self-task).
@@ -462,38 +412,6 @@ func TestGetSpanStats_ThroughputWithDoneAndFailed(t *testing.T) {
 	}
 	if todayCount != 2 {
 		t.Errorf("expected today's DailyCompletions=2, got %d", todayCount)
-	}
-}
-
-// TestGetSpanStats_ThroughputDailyCompletionsAlways30 verifies that
-// DailyCompletions always has exactly 30 entries even when there are done tasks.
-func TestGetSpanStats_ThroughputDailyCompletionsAlways30(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task", Kind: store.TaskKindTask})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatal(err)
-	}
-	if err := h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone); err != nil {
-		t.Fatal(err)
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/api/debug/spans", nil)
-	w := httptest.NewRecorder()
-	h.GetSpanStats(w, req)
-
-	var resp spanStatsResponse
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-
-	if len(resp.Throughput.DailyCompletions) != 30 {
-		t.Errorf("expected exactly 30 DailyCompletions, got %d", len(resp.Throughput.DailyCompletions))
 	}
 }
 

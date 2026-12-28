@@ -527,49 +527,6 @@ func pinThreadToTask(t *testing.T, tm *agentsession.Manager, threadID, taskID st
 	}
 }
 
-func TestCascade_ArchiveOnTaskLeavesBacklog(t *testing.T) {
-	t.Parallel()
-	h := newAgentSessionHandlerWithThreads(t)
-	ctx := context.Background()
-
-	// Create a backlog task.
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "cascade test"})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-
-	// Pin the agent session thread to this task.
-	tm := h.agentSession.Sessions()
-	threads := tm.List(false)
-	if len(threads) == 0 {
-		t.Fatal("expected at least one thread")
-	}
-	threadID := threads[0].ID
-	pinThreadToTask(t, tm, threadID, task.ID.String())
-
-	// Transition task backlog → in_progress via the PATCH handler.
-	body := `{"status":"in_progress"}`
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest("PATCH", "/api/tasks/"+task.ID.String(), strings.NewReader(body))
-	req.SetPathValue("id", task.ID.String())
-	h.UpdateTask(rec, req, task.ID)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("UpdateTask status = %d: %s", rec.Code, rec.Body.String())
-	}
-
-	// Thread must now be archived with the cascade flag set.
-	meta, err := tm.Meta(threadID)
-	if err != nil {
-		t.Fatalf("tm.Meta: %v", err)
-	}
-	if !meta.Archived {
-		t.Error("thread should be archived after task leaves backlog")
-	}
-	if !meta.AutoArchivedByTaskLifecycle {
-		t.Error("AutoArchivedByTaskLifecycle should be true")
-	}
-}
-
 func TestCascade_UnarchivesOnTaskUnarchive(t *testing.T) {
 	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)

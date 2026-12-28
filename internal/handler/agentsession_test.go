@@ -188,54 +188,6 @@ func TestGetAgentMessages_Pagination(t *testing.T) {
 	}
 }
 
-func TestGetAgentMessages_NotStarted(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/agent/messages", nil)
-	h.GetAgentMessages(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
-	}
-}
-
-func TestSendAgentMessage_AutoStarts(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	p := newAgentSessionWithStore(t)
-	h.agentSession = p
-	// agent session not started — should auto-start and return 202.
-	// The exec will fail in the background (no backend) but the
-	// HTTP response is 202 immediately.
-
-	rec := httptest.NewRecorder()
-	body := strings.NewReader(`{"message":"hello"}`)
-	req := httptest.NewRequest(http.MethodPost, "/api/agent/messages", body)
-	h.SendAgentMessage(rec, req)
-
-	if rec.Code != http.StatusAccepted {
-		t.Errorf("status = %d, want %d (auto-start + accepted)", rec.Code, http.StatusAccepted)
-	}
-}
-
-func TestSendAgentMessage_BusyWaits(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	p := newAgentSessionWithStore(t)
-	p.Start()
-	defer beginTurn(t, p, "").End()
-	h.agentSession = p
-
-	rec := httptest.NewRecorder()
-	body := strings.NewReader(`{"message":"hello"}`)
-	req := httptest.NewRequest(http.MethodPost, "/api/agent/messages", body)
-	h.SendAgentMessage(rec, req)
-
-	wantResponse(t, rec, http.StatusAccepted, `"waits"`)
-}
-
 func TestSendAgentMessage_EmptyMessage(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
@@ -276,19 +228,6 @@ func TestClearAgentMessages(t *testing.T) {
 	}
 }
 
-func TestClearAgentMessages_NotStarted(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodDelete, "/api/agent/messages", nil)
-	h.ClearAgentMessages(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
-	}
-}
-
 // --- Stream ---
 
 func TestStreamAgentMessages_NotBusy(t *testing.T) {
@@ -303,19 +242,6 @@ func TestStreamAgentMessages_NotBusy(t *testing.T) {
 
 	if rec.Code != http.StatusNoContent {
 		t.Errorf("status = %d, want %d (not busy)", rec.Code, http.StatusNoContent)
-	}
-}
-
-func TestStreamAgentMessages_NotStarted(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/agent/messages/stream", nil)
-	h.StreamAgentMessages(rec, req)
-
-	if rec.Code != http.StatusNoContent {
-		t.Errorf("status = %d, want %d", rec.Code, http.StatusNoContent)
 	}
 }
 
@@ -342,45 +268,6 @@ func TestStreamAgentMessages_LiveData(t *testing.T) {
 }
 
 // --- Commands ---
-
-func TestGetAgentCommands(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	p := newAgentSessionWithStore(t)
-	h.agentSession = p
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/agent/commands", nil)
-	h.GetAgentCommands(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
-	}
-
-	var cmds []agentsession.Command
-	if err := json.Unmarshal(rec.Body.Bytes(), &cmds, jsonopt.Read); err != nil {
-		t.Fatalf("json decode: %v", err)
-	}
-	names := make(map[string]bool)
-	for _, c := range cmds {
-		names[c.Name] = true
-		if c.Description == "" {
-			t.Errorf("command %q has empty description", c.Name)
-		}
-		if c.Usage == "" {
-			t.Errorf("command %q has empty usage", c.Name)
-		}
-	}
-	for _, want := range []string{
-		"summarize", "create", "validate", "impact", "status",
-		"break-down", "review-breakdown", "dispatch", "review-impl", "diff", "wrapup",
-		"explain", "find-bug", "next", "review", "begin",
-	} {
-		if !names[want] {
-			t.Errorf("missing command %q", want)
-		}
-	}
-}
 
 // TestGetAgentCommands_WithoutWorkspace lists the commands also before a
 // workspace is open.

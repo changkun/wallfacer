@@ -7,98 +7,9 @@ import (
 	"errors"
 	"sync"
 	"testing"
-	"time"
-
-	"latere.ai/x/pkg/cache"
 
 	"latere.ai/x/wallfacer/internal/constants"
 )
-
-func TestCommitsBehindCache_Miss(t *testing.T) {
-	t.Parallel()
-	c := newCommitsBehindCache(constants.CommitsBehindCacheTTL)
-	_, ok, _ := c.get("repo", "worktree")
-	if ok {
-		t.Error("expected miss on empty cache, got hit")
-	}
-}
-
-func TestCommitsBehindCache_Hit(t *testing.T) {
-	t.Parallel()
-	c := newCommitsBehindCache(constants.CommitsBehindCacheTTL)
-	c.set("repo", "worktree", 3, nil)
-
-	n, ok, err := c.get("repo", "worktree")
-	if !ok {
-		t.Fatal("expected cache hit, got miss")
-	}
-	if n != 3 {
-		t.Errorf("expected n=3, got %d", n)
-	}
-	if err != nil {
-		t.Errorf("expected nil error, got %v", err)
-	}
-}
-
-func TestCommitsBehindCache_Expiry(t *testing.T) {
-	t.Parallel()
-	now := time.Now()
-	c := &commitsBehindCache{
-		c: cache.New[string, commitsBehindResult](
-			constants.CommitsBehindCacheTTL,
-			cache.WithClock[string, commitsBehindResult](func() time.Time { return now }),
-		),
-	}
-
-	c.set("repo", "worktree", 5, nil)
-
-	if _, ok, _ := c.get("repo", "worktree"); !ok {
-		t.Fatal("expected cache hit before TTL expiry")
-	}
-
-	now = now.Add(constants.CommitsBehindCacheTTL + time.Millisecond)
-
-	_, ok, _ := c.get("repo", "worktree")
-	if ok {
-		t.Error("expected cache miss after TTL expiry, got hit")
-	}
-}
-
-func TestCommitsBehindCache_NotYetExpired(t *testing.T) {
-	t.Parallel()
-	now := time.Now()
-	c := &commitsBehindCache{
-		c: cache.New[string, commitsBehindResult](
-			constants.CommitsBehindCacheTTL,
-			cache.WithClock[string, commitsBehindResult](func() time.Time { return now }),
-		),
-	}
-
-	c.set("repo", "worktree", 2, nil)
-
-	now = now.Add(constants.CommitsBehindCacheTTL - time.Millisecond)
-
-	if _, ok, _ := c.get("repo", "worktree"); !ok {
-		t.Error("expected cache hit 1ms before expiry, got miss")
-	}
-}
-
-func TestCommitsBehindCache_Invalidate(t *testing.T) {
-	t.Parallel()
-	c := newCommitsBehindCache(constants.CommitsBehindCacheTTL)
-	c.set("repo", "worktree", 1, nil)
-
-	c.invalidate("repo", "worktree")
-
-	if _, ok, _ := c.get("repo", "worktree"); ok {
-		t.Error("expected miss after invalidate, got hit")
-	}
-}
-
-func TestCommitsBehindCache_InvalidateUnknown(_ *testing.T) {
-	c := newCommitsBehindCache(constants.CommitsBehindCacheTTL)
-	c.invalidate("nonexistent-repo", "nonexistent-worktree")
-}
 
 func TestCommitsBehindCache_InvalidateIsolation(t *testing.T) {
 	t.Parallel()

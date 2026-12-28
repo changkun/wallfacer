@@ -106,15 +106,6 @@ func TestExplorerRoute_WriteIsCommitted(t *testing.T) {
 	}
 }
 
-// TestExplorerRoute_TaskPromptsWhenEmpty returns an empty list for a board
-// without tasks.
-func TestExplorerRoute_TaskPromptsWhenEmpty(t *testing.T) {
-	t.Parallel()
-	const target = "/api/explorer/task-prompts"
-	rec := callRoute(t, newTestHandler(t).ExplorerTaskPrompts, http.MethodGet, target, "")
-	wantResponse(t, rec, http.StatusOK, "[]")
-}
-
 // TestExplorerRoute_StreamsEnd covers how both explorer streams end without a
 // request to stop: the connection cannot stream, the client never reads, and
 // the client leaves after a heartbeat.

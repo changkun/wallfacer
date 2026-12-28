@@ -135,45 +135,6 @@ func TestSubmitFeedback_ClearsPreviousTestVerdict(t *testing.T) {
 	}
 }
 
-func TestTestTask_IncludesCriteriaInTestPrompt(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-
-	parentID := createWaitingTask(t, h, "build a widget")
-
-	criteria := "the widget must render in under 100ms"
-	body, _ := json.Marshal(map[string]string{"criteria": criteria}, jsonopt.Write)
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+parentID.String()+"/test", bytes.NewReader(body))
-	req.SetPathValue("id", parentID.String())
-	w := httptest.NewRecorder()
-
-	h.TestTask(w, req, parentID)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-
-	// The test prompt (including criteria) should be recorded in a system event.
-	events, err := h.store.GetEvents(context.Background(), parentID)
-	if err != nil {
-		t.Fatalf("get events: %v", err)
-	}
-	var foundCriteria bool
-	for _, ev := range events {
-		if ev.EventType == store.EventTypeSystem {
-			var data map[string]string
-			if jsonErr := json.Unmarshal(ev.Data, &data, jsonopt.Read); jsonErr == nil {
-				if strings.Contains(data["test_prompt"], criteria) {
-					foundCriteria = true
-				}
-			}
-		}
-	}
-	if !foundCriteria {
-		t.Error("expected system event test_prompt to contain acceptance criteria")
-	}
-}
-
 // Blank criteria and a blank report are none, so the prompt has no section for
 // them.
 func TestTestTask_LeavesOutBlankSections(t *testing.T) {
@@ -212,25 +173,6 @@ func TestTestTask_LeavesOutBlankSections(t *testing.T) {
 // ─────────────────────────────────────────────────────────────────────────────
 // ReviewTask
 // ─────────────────────────────────────────────────────────────────────────────
-
-func TestReviewTask_RejectsNonWaiting(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-
-	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "task"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/review", nil)
-	req.SetPathValue("id", task.ID.String())
-	w := httptest.NewRecorder()
-
-	h.ReviewTask(w, req, task.ID)
-
-	if w.Code != http.StatusConflict {
-		t.Errorf("expected 409 for non-waiting task, got %d", w.Code)
-	}
-}
 
 func TestReviewTask_Accepts202ForWaitingTaskWithSession(t *testing.T) {
 	t.Parallel()

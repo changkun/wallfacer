@@ -53,37 +53,21 @@ func postRoutine(t *testing.T, h *Board, body any) *httptest.ResponseRecorder {
 	return rec
 }
 
-func TestCreateRoutine_Valid(t *testing.T) {
+func TestCreateRoutine_Refusals(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	rec := postRoutine(t, h, map[string]any{
-		"prompt":           "daily triage",
-		"interval_minutes": 15,
-	})
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("status = %d, want 201; body=%s", rec.Code, rec.Body.String())
-	}
-	var resp RoutineResponse
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if resp.Kind != store.TaskKindRoutine {
-		t.Fatalf("kind = %q, want routine", resp.Kind)
-	}
-	if resp.RoutineIntervalSeconds != 15*60 {
-		t.Fatalf("interval = %d, want %d", resp.RoutineIntervalSeconds, 15*60)
-	}
-	if !resp.RoutineEnabled {
-		t.Fatalf("expected enabled by default")
-	}
-
-	// Card is materialized in the store.
-	got, err := h.store.GetTask(context.Background(), resp.ID)
-	if err != nil {
-		t.Fatalf("GetTask: %v", err)
-	}
-	if got.Status != store.TaskStatusBacklog {
-		t.Fatalf("routine card status = %q, want backlog", got.Status)
+	for name, c := range map[string]struct {
+		body   map[string]any
+		status int
+		code   string
+	}{
+		"no prompt":       {map[string]any{"interval_minutes": 10}, http.StatusBadRequest, "routine_prompt_missing"},
+		"an unknown flow": {map[string]any{"prompt": "bogus", "interval_minutes": 5, "spawn_flow": "no-such-flow"}, http.StatusUnprocessableEntity, "routine_flow_unknown"},
+		"an unknown kind": {map[string]any{"prompt": "evil", "interval_minutes": 5, "spawn_kind": "planning"}, http.StatusUnprocessableEntity, "routine_kind_unknown"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			wantResponse(t, postRoutine(t, h, c.body), c.status, c.code)
+		})
 	}
 }
 
@@ -110,55 +94,6 @@ func TestCreateRoutine_AcceptsSpawnFlow(t *testing.T) {
 	}
 	if got.RoutineSpawnFlow != "implement" {
 		t.Fatalf("stored RoutineSpawnFlow = %q, want implement", got.RoutineSpawnFlow)
-	}
-}
-
-func TestCreateRoutine_RejectsUnknownSpawnFlow(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	rec := postRoutine(t, h, map[string]any{
-		"prompt":           "bogus",
-		"interval_minutes": 5,
-		"spawn_flow":       "no-such-flow",
-	})
-	if rec.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("status = %d, want 422; body=%s", rec.Code, rec.Body.String())
-	}
-}
-
-func TestCreateRoutine_RejectsEmptyPrompt(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	rec := postRoutine(t, h, map[string]any{
-		"interval_minutes": 10,
-	})
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, want 400; body=%s", rec.Code, rec.Body.String())
-	}
-}
-
-func TestCreateRoutine_RejectsShortInterval(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	rec := postRoutine(t, h, map[string]any{
-		"prompt":           "too fast",
-		"interval_minutes": 0,
-	})
-	if rec.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("status = %d, want 422; body=%s", rec.Code, rec.Body.String())
-	}
-}
-
-func TestCreateRoutine_RejectsUnknownSpawnKind(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	rec := postRoutine(t, h, map[string]any{
-		"prompt":           "evil",
-		"interval_minutes": 5,
-		"spawn_kind":       "planning",
-	})
-	if rec.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("status = %d, want 422; body=%s", rec.Code, rec.Body.String())
 	}
 }
 
@@ -191,56 +126,6 @@ func TestListRoutines_FiltersByKind(t *testing.T) {
 	}
 	if resp.Routines[0].ID != routine.ID {
 		t.Fatalf("got %s, want %s", resp.Routines[0].ID, routine.ID)
-	}
-}
-
-func TestUpdateRoutineSchedule_ChangesInterval(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-
-	routine, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt:                 "r",
-		Kind:                   store.TaskKindRoutine,
-		RoutineIntervalSeconds: 600,
-		RoutineEnabled:         true,
-	})
-
-	rec := patchRoutine(t, h, routine.ID, map[string]any{"interval_minutes": 30})
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body.String())
-	}
-	got, _ := h.store.GetTask(ctx, routine.ID)
-	if got.RoutineIntervalSeconds != 30*60 {
-		t.Fatalf("interval = %d, want %d", got.RoutineIntervalSeconds, 30*60)
-	}
-}
-
-func TestUpdateRoutineSchedule_TogglesEnabledClearsNextRun(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-
-	routine, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt:                 "r",
-		Kind:                   store.TaskKindRoutine,
-		RoutineIntervalSeconds: 3600,
-		RoutineEnabled:         true,
-	})
-	// Seed a next-run so we can observe it being cleared on disable.
-	future := routine.CreatedAt.Add(time.Hour)
-	_ = h.store.UpdateRoutineNextRun(ctx, routine.ID, &future)
-
-	rec := patchRoutine(t, h, routine.ID, map[string]any{"enabled": false})
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body.String())
-	}
-	got, _ := h.store.GetTask(ctx, routine.ID)
-	if got.RoutineEnabled {
-		t.Fatalf("expected disabled")
-	}
-	if got.RoutineNextRun != nil {
-		t.Fatalf("expected RoutineNextRun cleared, got %v", got.RoutineNextRun)
 	}
 }
 

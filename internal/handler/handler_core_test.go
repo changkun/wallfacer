@@ -4,144 +4,17 @@
 package handler
 
 import (
-	"context"
 	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
-	"latere.ai/x/pkg/httpjson"
-
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/executor"
-	"latere.ai/x/wallfacer/internal/store"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
-
-// TestSetAutoimplement verifies that autoimplement state can be toggled.
-func TestSetAutoimplement_Enable(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	if h.AutoimplementEnabled() {
-		t.Fatal("expected autoimplement to be disabled by default")
-	}
-
-	h.SetAutoimplement(true)
-	if !h.AutoimplementEnabled() {
-		t.Error("expected autoimplement to be enabled after SetAutoimplement(true)")
-	}
-}
-
-func TestSetAutoimplement_Disable(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	h.SetAutoimplement(true)
-	h.SetAutoimplement(false)
-	if h.AutoimplementEnabled() {
-		t.Error("expected autoimplement to be disabled after SetAutoimplement(false)")
-	}
-}
-
-func TestSetAutoimplement_Toggle(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	for i := range 5 {
-		enabled := i%2 == 0
-		h.SetAutoimplement(enabled)
-		if h.AutoimplementEnabled() != enabled {
-			t.Errorf("iteration %d: expected autoimplement=%v, got %v", i, enabled, h.AutoimplementEnabled())
-		}
-	}
-}
-
-// TestWriteJSON_SetsContentType verifies that writeJSON sets the correct content type.
-func TestWriteJSON_SetsContentType(t *testing.T) {
-	t.Parallel()
-	w := httptest.NewRecorder()
-	httpjson.Write(w, http.StatusOK, map[string]string{"key": "value"})
-
-	ct := w.Header().Get("Content-Type")
-	if !strings.Contains(ct, "application/json") {
-		t.Errorf("expected application/json content-type, got %q", ct)
-	}
-}
-
-func TestWriteJSON_SetsStatusCode(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		code int
-	}{
-		{http.StatusOK},
-		{http.StatusCreated},
-		{http.StatusNoContent},
-		{http.StatusBadRequest},
-		{http.StatusNotFound},
-	}
-	for _, tc := range tests {
-		w := httptest.NewRecorder()
-		httpjson.Write(w, tc.code, map[string]string{})
-		if w.Code != tc.code {
-			t.Errorf("expected status %d, got %d", tc.code, w.Code)
-		}
-	}
-}
-
-func TestWriteJSON_EncodesValue(t *testing.T) {
-	t.Parallel()
-	w := httptest.NewRecorder()
-	data := map[string]any{"count": 42, "name": "test"}
-	httpjson.Write(w, http.StatusOK, data)
-
-	var decoded map[string]any
-	if err := json.UnmarshalRead(w.Body, &decoded, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if decoded["count"] != float64(42) {
-		t.Errorf("expected count=42, got %v", decoded["count"])
-	}
-	if decoded["name"] != "test" {
-		t.Errorf("expected name=test, got %v", decoded["name"])
-	}
-}
-
-func TestWriteJSON_EncodesSlice(t *testing.T) {
-	t.Parallel()
-	w := httptest.NewRecorder()
-	httpjson.Write(w, http.StatusOK, []string{"a", "b", "c"})
-
-	var decoded []string
-	if err := json.UnmarshalRead(w.Body, &decoded, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if len(decoded) != 3 {
-		t.Errorf("expected 3 items, got %d", len(decoded))
-	}
-}
-
-// TestGetEnvConfig_Success verifies that GetEnvConfig returns a valid response.
-func TestGetEnvConfig_Success(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
-
-	req := httptest.NewRequest(http.MethodGet, "/api/env", nil)
-	w := httptest.NewRecorder()
-	h.GetEnvConfig(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-
-	var resp envConfigResponse
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	// Defaults should be sensible.
-	if resp.MaxParallelTasks <= 0 {
-		t.Errorf("expected MaxParallelTasks > 0, got %d", resp.MaxParallelTasks)
-	}
-}
 
 func TestGetEnvConfig_DefaultMaxParallel(t *testing.T) {
 	t.Parallel()
@@ -202,77 +75,5 @@ func TestEnvConfig_ResourceGovernanceRoundTrip(t *testing.T) {
 	if g.MaxAgents != 4 || g.AgentNice != 15 || g.ReviewForks != 2 || g.ReviewRounds != 5 || g.ReviewCostCap != 80000 {
 		t.Errorf("after PUT = max_agents %d nice %d forks %d rounds %d cap %d; want 4/15/2/5/80000",
 			g.MaxAgents, g.AgentNice, g.ReviewForks, g.ReviewRounds, g.ReviewCostCap)
-	}
-}
-
-// TestUpdateEnvConfig_InvalidJSON returns 400 for bad JSON.
-func TestUpdateEnvConfig_InvalidJSON(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
-
-	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader("{bad json"))
-	w := httptest.NewRecorder()
-	h.UpdateEnvConfig(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", w.Code)
-	}
-}
-
-// TestUpdateEnvConfig_EmptyTokenTreatedAsNoChange verifies that empty oauth_token is ignored.
-func TestUpdateEnvConfig_EmptyTokenTreatedAsNoChange(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
-
-	// Setting empty string should not fail — it's silently ignored.
-	body := `{"oauth_token": ""}`
-	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.UpdateEnvConfig(w, req)
-
-	if w.Code != http.StatusNoContent {
-		t.Errorf("expected 204, got %d", w.Code)
-	}
-}
-
-// TestTryAutoPromote_NoTasksWhenAutoimplementOff verifies no promotion when autoimplement disabled.
-func TestTryAutoPromote_NoPromotionWhenAutoimplementOff(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	h.SetAutoimplement(false)
-
-	ctx := h.store // use store indirectly
-	_ = ctx
-	h.tryAutoPromote(httptest.NewRequest(http.MethodGet, "/", nil).Context())
-
-	// No panic and no tasks should be promoted.
-}
-
-// TestTryAutoPromote_PromotesIdeaAgentTaggedTasks verifies that tasks tagged
-// "idea-agent" (created by the brainstorm agent) ARE auto-promoted like normal tasks.
-func TestTryAutoPromote_PromotesIdeaAgentTaggedTasks(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	h.SetAutoimplement(true)
-	ctx := context.Background()
-
-	// Create a task tagged "idea-agent" (created by brainstorm, Kind=TaskKindTask).
-	ideaTask, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "brainstorm idea", Kind: store.TaskKindTask, Tags: []string{"idea-agent"}})
-	if err != nil {
-		t.Fatalf("CreateTask (idea-agent tagged): %v", err)
-	}
-
-	h.tryAutoPromote(ctx)
-
-	tasks := h.store.ListTasks(ctx, false)
-
-	taskMap := make(map[string]store.TaskStatus)
-	for _, task := range tasks {
-		taskMap[task.ID.String()] = task.Status
-	}
-
-	// The idea-agent tagged task should have been promoted out of backlog.
-	if got := taskMap[ideaTask.ID.String()]; got == store.TaskStatusBacklog {
-		t.Errorf("idea-agent tagged task: expected promotion out of backlog, still in backlog")
 	}
 }

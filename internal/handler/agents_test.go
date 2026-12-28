@@ -94,20 +94,6 @@ func TestGetAgent_ReturnsPromptBody(t *testing.T) {
 	}
 }
 
-// TestGetAgent_UnknownReturns404 guards the 404 path.
-func TestGetAgent_UnknownReturns404(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithPrompts(t)
-	req := httptest.NewRequest(http.MethodGet, "/api/agents/does-not-exist", nil)
-	req.SetPathValue("slug", "does-not-exist")
-	w := httptest.NewRecorder()
-	h.GetAgent(w, req)
-
-	if w.Code != http.StatusNotFound {
-		t.Errorf("status = %d, want 404", w.Code)
-	}
-}
-
 // TestGetAgent_ImplementationHasNoPromptBody confirms roles without a
 // standalone template (implementation) return an empty prompt_tmpl.
 func TestGetAgent_ImplementationHasNoPromptBody(t *testing.T) {

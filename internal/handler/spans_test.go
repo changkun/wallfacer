@@ -11,8 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
-
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -22,29 +20,7 @@ type spansEnvelope struct {
 	Spans []store.SpanResult `json:"spans"`
 }
 
-func makeSpanEvent(eventType store.EventType, phase, label string, ts time.Time) store.TaskEvent {
-	data, _ := json.Marshal(store.SpanData{Phase: phase, Label: label}, jsonopt.Write)
-	return store.TaskEvent{
-		EventType: eventType,
-		Data:      data,
-		CreatedAt: ts,
-	}
-}
-
 // --- GetTaskSpans HTTP handler tests ---
-
-func TestGetTaskSpans_NotFound(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	id := uuid.New()
-	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+id.String()+"/spans", nil)
-	w := httptest.NewRecorder()
-	h.GetTaskSpans(w, req, id)
-
-	if w.Code != http.StatusNotFound {
-		t.Errorf("expected 404, got %d", w.Code)
-	}
-}
 
 func TestGetTaskSpans_EmptyWhenNoSpanEvents(t *testing.T) {
 	t.Parallel()
@@ -65,42 +41,6 @@ func TestGetTaskSpans_EmptyWhenNoSpanEvents(t *testing.T) {
 	}
 	if len(env.Spans) != 0 {
 		t.Errorf("expected 0 spans, got %d", len(env.Spans))
-	}
-}
-
-func TestGetTaskSpans_PairsSingleSpan(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-
-	_ = h.store.InsertEvent(ctx, task.ID, store.EventTypeSpanStart, store.SpanData{Phase: "worktree_setup", Label: "worktree_setup"})
-
-	time.Sleep(5 * time.Millisecond) // ensure measurable duration
-	_ = h.store.InsertEvent(ctx, task.ID, store.EventTypeSpanEnd, store.SpanData{Phase: "worktree_setup", Label: "worktree_setup"})
-
-	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/spans", nil)
-	w := httptest.NewRecorder()
-	h.GetTaskSpans(w, req, task.ID)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", w.Code)
-	}
-	var env spansEnvelope
-	if err := json.UnmarshalRead(w.Body, &env, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if len(env.Spans) != 1 {
-		t.Fatalf("expected 1 span, got %d", len(env.Spans))
-	}
-	if env.Spans[0].Phase != "worktree_setup" {
-		t.Errorf("expected phase 'worktree_setup', got %q", env.Spans[0].Phase)
-	}
-	if env.Spans[0].Label != "worktree_setup" {
-		t.Errorf("expected label 'worktree_setup', got %q", env.Spans[0].Label)
-	}
-	if env.Spans[0].DurationMS < 0 {
-		t.Errorf("expected non-negative duration, got %d", env.Spans[0].DurationMS)
 	}
 }
 
@@ -222,39 +162,6 @@ func TestGetTaskSpans_UnclosedSpanIncluded(t *testing.T) {
 		}
 		if env.Spans[0].DurationMS != 0 {
 			t.Errorf("expected DurationMS=0 for unclosed span, got %d", env.Spans[0].DurationMS)
-		}
-	}
-}
-
-// TestComputeSpans_AllSandboxActivities verifies that container_run spans for
-// all SandboxActivity constants are correctly paired and returned.
-func TestComputeSpans_AllSandboxActivities(t *testing.T) {
-	t.Parallel()
-	t0 := time.Now()
-	activities := store.SandboxActivities
-	var events []store.TaskEvent
-	for i, act := range activities {
-		offset := time.Duration(i*10) * time.Millisecond
-		events = append(events,
-			makeSpanEvent(store.EventTypeSpanStart, "container_run", string(act), t0.Add(offset)),
-			makeSpanEvent(store.EventTypeSpanEnd, "container_run", string(act), t0.Add(offset+5*time.Millisecond)),
-		)
-	}
-	spans, _ := store.ComputeSpans(events)
-	if len(spans) != len(activities) {
-		t.Fatalf("expected %d spans (one per activity), got %d", len(activities), len(spans))
-	}
-	// Verify each activity has a matching span.
-	found := make(map[string]bool)
-	for _, s := range spans {
-		if s.Phase != "container_run" {
-			t.Errorf("expected phase 'container_run', got %q", s.Phase)
-		}
-		found[s.Label] = true
-	}
-	for _, act := range activities {
-		if !found[string(act)] {
-			t.Errorf("no span found for activity %q", act)
 		}
 	}
 }

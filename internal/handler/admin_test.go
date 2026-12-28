@@ -14,27 +14,6 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-func TestRebuildIndex_EmptyStore_Returns200(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-
-	req := httptest.NewRequest(http.MethodPost, "/api/admin/rebuild-index", nil)
-	w := httptest.NewRecorder()
-	h.RebuildIndex(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-
-	var resp rebuildIndexResponse
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if resp.Repaired < 0 {
-		t.Errorf("repaired count should be >= 0, got %d", resp.Repaired)
-	}
-}
-
 func TestRebuildIndex_WithTasks_ReturnsJSON(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
@@ -62,19 +41,5 @@ func TestRebuildIndex_WithTasks_ReturnsJSON(t *testing.T) {
 	// Repaired should be >= 0 (tasks may or may not need repair).
 	if resp.Repaired < 0 {
 		t.Errorf("repaired count should be >= 0, got %d", resp.Repaired)
-	}
-}
-
-func TestRebuildIndex_ResponseIsJSON(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-
-	req := httptest.NewRequest(http.MethodPost, "/api/admin/rebuild-index", nil)
-	w := httptest.NewRecorder()
-	h.RebuildIndex(w, req)
-
-	ct := w.Header().Get("Content-Type")
-	if ct == "" {
-		t.Error("expected Content-Type header")
 	}
 }

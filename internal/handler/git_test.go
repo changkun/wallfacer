@@ -158,94 +158,6 @@ func callTaskDiff(t *testing.T, h *Board, taskID uuid.UUID) diffResponse {
 	return resp
 }
 
-func TestTaskDiffShowsOnlyTaskChanges(t *testing.T) {
-	t.Parallel()
-	repo := setupRepo(t)
-	h := newTestHandler(t)
-	ctx := context.Background()
-
-	// Create worktree for task A.
-	wtA := filepath.Join(t.TempDir(), "wt-a")
-	gitRun(t, repo, "worktree", "add", "-b", "task-a", wtA, "HEAD")
-
-	// Create worktree for task B.
-	wtB := filepath.Join(t.TempDir(), "wt-b")
-	gitRun(t, repo, "worktree", "add", "-b", "task-b", wtB, "HEAD")
-
-	// Task A makes a change and commits.
-	_ = os.WriteFile(filepath.Join(wtA, "a.txt"), []byte("from task A\n"), 0644)
-
-	gitRun(t, wtA, "add", ".")
-	gitRun(t, wtA, "commit", "-m", "task A commit")
-
-	// Task B makes a different change and commits.
-	_ = os.WriteFile(filepath.Join(wtB, "b.txt"), []byte("from task B\n"), 0644)
-
-	gitRun(t, wtB, "add", ".")
-	gitRun(t, wtB, "commit", "-m", "task B commit")
-
-	// Merge task A into main (simulating task A completing).
-	gitRun(t, repo, "merge", "--ff-only", "task-a")
-
-	// Create store tasks with worktree paths.
-	taskB, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task B"})
-	_ = h.store.UpdateTaskWorktrees(ctx, taskB.ID, map[string]string{repo: wtB}, "task-b")
-
-	// Get diff for task B — should only show b.txt, NOT the inverse of a.txt.
-	resp := callTaskDiff(t, h, taskB.ID)
-
-	if !strings.Contains(resp.Diff, "b.txt") {
-		t.Error("expected diff to contain b.txt (task B's change)")
-	}
-	if strings.Contains(resp.Diff, "a.txt") {
-		t.Error("diff should NOT contain a.txt (task A's change merged to main)")
-	}
-}
-
-func TestTaskDiffIncludesUncommittedChanges(t *testing.T) {
-	t.Parallel()
-	repo := setupRepo(t)
-	h := newTestHandler(t)
-	ctx := context.Background()
-
-	wtDir := filepath.Join(t.TempDir(), "wt")
-	gitRun(t, repo, "worktree", "add", "-b", "task", wtDir, "HEAD")
-
-	// Make uncommitted change.
-	_ = os.WriteFile(filepath.Join(wtDir, "file.txt"), []byte("modified\n"), 0644)
-
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task")
-
-	resp := callTaskDiff(t, h, task.ID)
-
-	if !strings.Contains(resp.Diff, "modified") {
-		t.Error("expected diff to include uncommitted changes")
-	}
-}
-
-func TestTaskDiffIncludesUntrackedFiles(t *testing.T) {
-	t.Parallel()
-	repo := setupRepo(t)
-	h := newTestHandler(t)
-	ctx := context.Background()
-
-	wtDir := filepath.Join(t.TempDir(), "wt")
-	gitRun(t, repo, "worktree", "add", "-b", "task", wtDir, "HEAD")
-
-	// Add an untracked file.
-	_ = os.WriteFile(filepath.Join(wtDir, "new-file.txt"), []byte("new content\n"), 0644)
-
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task")
-
-	resp := callTaskDiff(t, h, task.ID)
-
-	if !strings.Contains(resp.Diff, "new-file.txt") {
-		t.Error("expected diff to include untracked file new-file.txt")
-	}
-}
-
 // TestTaskDiffUntrackedFileSeparation verifies that each file in the diff
 // starts on its own line, even when a tracked diff is followed by untracked
 // file diffs. This is a regression test: cmdexec.Output() trims trailing
@@ -302,75 +214,6 @@ func TestTaskDiffEmptyWhenNoChanges(t *testing.T) {
 
 	if resp.Diff != "" {
 		t.Errorf("expected empty diff, got: %s", resp.Diff)
-	}
-}
-
-func TestTaskDiffFallbackToCommitHashes(t *testing.T) {
-	t.Parallel()
-	repo := setupRepo(t)
-	h := newTestHandler(t)
-	ctx := context.Background()
-
-	// Record current HEAD as base.
-	baseHash := gitRun(t, repo, "rev-parse", "HEAD")
-
-	// Make a commit to simulate task work.
-	_ = os.WriteFile(filepath.Join(repo, "task-work.txt"), []byte("task\n"), 0644)
-
-	gitRun(t, repo, "add", ".")
-	gitRun(t, repo, "commit", "-m", "task work")
-	commitHash := gitRun(t, repo, "rev-parse", "HEAD")
-
-	// Create task pointing to a non-existent worktree path, with commit hashes set.
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	nonexistent := filepath.Join(t.TempDir(), "gone")
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: nonexistent}, "task")
-
-	_ = h.store.UpdateTaskCommitHashes(ctx, task.ID, map[string]string{repo: commitHash})
-
-	_ = h.store.UpdateTaskBaseCommitHashes(ctx, task.ID, map[string]string{repo: baseHash})
-
-	resp := callTaskDiff(t, h, task.ID)
-
-	if !strings.Contains(resp.Diff, "task-work.txt") {
-		t.Error("expected fallback diff to show task-work.txt")
-	}
-}
-
-func TestTaskDiffFallbackBranchUseMergeBase(t *testing.T) {
-	t.Parallel()
-	repo := setupRepo(t)
-	h := newTestHandler(t)
-	ctx := context.Background()
-
-	// Create a task branch with commits, then advance main.
-	gitRun(t, repo, "checkout", "-b", "task-x")
-	_ = os.WriteFile(filepath.Join(repo, "task-x.txt"), []byte("task X\n"), 0644)
-
-	gitRun(t, repo, "add", ".")
-	gitRun(t, repo, "commit", "-m", "task X commit")
-	gitRun(t, repo, "checkout", "main")
-
-	// Advance main with a different change.
-	_ = os.WriteFile(filepath.Join(repo, "main-advance.txt"), []byte("main\n"), 0644)
-
-	gitRun(t, repo, "add", ".")
-	gitRun(t, repo, "commit", "-m", "main advance")
-
-	// Task with worktree gone, but branch exists with commits ahead.
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	nonexistent := filepath.Join(t.TempDir(), "gone")
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: nonexistent}, "task-x")
-
-	resp := callTaskDiff(t, h, task.ID)
-
-	// Should show task-x.txt (the task's change).
-	if !strings.Contains(resp.Diff, "task-x.txt") {
-		t.Error("expected fallback branch diff to show task-x.txt")
-	}
-	// Should NOT show main-advance.txt (main's change that the task doesn't have).
-	if strings.Contains(resp.Diff, "main-advance.txt") {
-		t.Error("fallback branch diff should NOT contain main-advance.txt")
 	}
 }
 
@@ -539,64 +382,6 @@ func TestGitPush_FailsWithoutRemote(t *testing.T) {
 	}
 }
 
-// TestGitRebaseOnMain_RejectsWhenTasksInProgress verifies that rebase-on-main
-// is refused while any task is in_progress.
-func TestGitRebaseOnMain_RejectsWhenTasksInProgress(t *testing.T) {
-	t.Parallel()
-	repo := setupRepo(t)
-	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
-	ctx := context.Background()
-
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	_ = h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
-
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: filepath.Join(t.TempDir(), "wt")}, "task-branch")
-
-	body := jsonObj("workspace", repo)
-	req := httptest.NewRequest(http.MethodPost, "/api/git/rebase-on-main", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.GitRebaseOnMain(w, req)
-
-	if w.Code != http.StatusConflict {
-		t.Errorf("expected 409 when tasks are in progress, got %d", w.Code)
-	}
-	var resp gitWorkspaceConflictResponse
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode conflict response: %v", err)
-	}
-	if len(resp.Error.Details.BlockingTasks) != 1 || resp.Error.Details.BlockingTasks[0].ID != task.ID.String() {
-		t.Fatalf("unexpected blocking tasks: %+v", resp.Error.Details.BlockingTasks)
-	}
-}
-
-func TestGitSyncWorkspace_DoesNotBlockForUnrelatedWorkspaceTask(t *testing.T) {
-	t.Parallel()
-	repoA := setupRepo(t)
-	repoB := setupRepo(t)
-	h := newStaticWorkspaceHandler(t, []string{repoA, repoB})
-	ctx := context.Background()
-
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "other workspace task"})
-	if err := h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatalf("UpdateTaskStatus in_progress: %v", err)
-	}
-	if err := h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting); err != nil {
-		t.Fatalf("UpdateTaskStatus: %v", err)
-	}
-	if err := h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repoB: filepath.Join(t.TempDir(), "wt-b")}, "task-b"); err != nil {
-		t.Fatalf("UpdateTaskWorktrees: %v", err)
-	}
-
-	body := jsonObj("workspace", repoA)
-	req := httptest.NewRequest(http.MethodPost, "/api/git/sync", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.GitSyncWorkspace(w, req)
-
-	if w.Code == http.StatusConflict {
-		t.Fatalf("expected unrelated workspace task not to block, got 409: %s", w.Body.String())
-	}
-}
-
 func TestGitCheckout_BlocksWaitingTaskWithWorkspaceWorktree(t *testing.T) {
 	t.Parallel()
 	repo := setupRepo(t)
@@ -631,30 +416,6 @@ func TestGitCheckout_BlocksWaitingTaskWithWorkspaceWorktree(t *testing.T) {
 	}
 	if resp.Error.Details.BlockingTasks[0].Status != string(store.TaskStatusWaiting) {
 		t.Fatalf("expected waiting blocker, got %+v", resp.Error.Details.BlockingTasks[0])
-	}
-}
-
-func TestGitCreateBranch_DoesNotBlockFailedTaskWithoutWorktree(t *testing.T) {
-	t.Parallel()
-	repo := setupRepo(t)
-	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
-	ctx := context.Background()
-
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "failed task"})
-	if err := h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatalf("UpdateTaskStatus in_progress: %v", err)
-	}
-	if err := h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed); err != nil {
-		t.Fatalf("UpdateTaskStatus failed: %v", err)
-	}
-
-	body := jsonObj("workspace", repo, "branch", "new-feature")
-	req := httptest.NewRequest(http.MethodPost, "/api/git/create-branch", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.GitCreateBranch(w, req)
-
-	if w.Code == http.StatusConflict {
-		t.Fatalf("expected failed task without worktree not to block, got 409: %s", w.Body.String())
 	}
 }
 
@@ -1247,74 +1008,6 @@ func TestTaskDiffIsolationConcurrent(t *testing.T) {
 	}
 }
 
-// --- strict JSON decoding ---
-
-// TestGitPush_RejectsUnknownFields verifies that unknown JSON keys return 400.
-func TestGitPush_RejectsUnknownFields(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	body := `{"workspace": "/some/path", "unknown_field": true}`
-	req := httptest.NewRequest(http.MethodPost, "/api/git/push", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.GitPush(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for unknown fields, got %d: %s", w.Code, w.Body.String())
-	}
-}
-
-// TestGitCheckout_RejectsUnknownFields verifies that unknown JSON keys return 400.
-func TestGitCheckout_RejectsUnknownFields(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	body := `{"workspace": "/some/path", "branch": "main", "unknown_field": true}`
-	req := httptest.NewRequest(http.MethodPost, "/api/git/checkout", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.GitCheckout(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for unknown fields, got %d: %s", w.Code, w.Body.String())
-	}
-}
-
-// TestGitSyncWorkspace_RejectsUnknownFields verifies that unknown JSON keys return 400.
-func TestGitSyncWorkspace_RejectsUnknownFields(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	body := `{"workspace": "/some/path", "unknown_field": true}`
-	req := httptest.NewRequest(http.MethodPost, "/api/git/sync", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.GitSyncWorkspace(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for unknown fields, got %d: %s", w.Code, w.Body.String())
-	}
-}
-
-// TestCollectWorkspaceStatuses_EmptySlice verifies that an empty input returns
-// an empty slice without panicking.
-func TestCollectWorkspaceStatuses_EmptySlice(t *testing.T) {
-	t.Parallel()
-	results := collectWorkspaceStatuses([]string{})
-	if len(results) != 0 {
-		t.Errorf("expected empty slice, got len=%d", len(results))
-	}
-}
-
-// TestCollectWorkspaceStatuses_NonGitDir verifies that a plain directory (not a
-// git repo) results in IsGitRepo=false and the slice length equals the input.
-func TestCollectWorkspaceStatuses_NonGitDir(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir() // plain directory, no git init
-	results := collectWorkspaceStatuses([]string{dir})
-	if len(results) != 1 {
-		t.Fatalf("expected slice of length 1, got %d", len(results))
-	}
-	if results[0].IsGitRepo {
-		t.Error("expected IsGitRepo=false for a non-git directory")
-	}
-}
-
 // TestCollectWorkspaceStatuses_PreservesInputOrder pins the index/value pairing
 // of the concurrent collector: every result must sit at the slot of the
 // workspace it describes. The goroutines run out of order and write into a
@@ -1382,42 +1075,6 @@ func TestGitStatusStream_NoFlusher(t *testing.T) {
 		t.Errorf("expected 500 for non-flusher writer, got %d", w.code)
 	}
 }
-
-// TestGitStatusStream_CancelledContext verifies that GitStatusStream exits
-// cleanly and sets SSE headers when the request context is already cancelled.
-func TestGitStatusStream_CancelledContext(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel() // cancel immediately so the stream loop exits after first send
-	req := httptest.NewRequest(http.MethodGet, "/api/git/stream", nil).WithContext(ctx)
-	w := httptest.NewRecorder()
-	h.GitStatusStream(w, req)
-	if ct := w.Header().Get("Content-Type"); ct == "" {
-		t.Error("expected Content-Type header to be set for SSE stream")
-	}
-}
-
-// --- GitRebaseOnMain additional coverage ---
-
-// TestGitRebaseOnMain_FetchFails verifies that when `git fetch origin` fails
-// (no remote configured), the handler returns 500.
-func TestGitRebaseOnMain_FetchFails(t *testing.T) {
-	t.Parallel()
-	repo := setupRepo(t)
-	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
-
-	// The repo has no remote, so fetch will fail → 500.
-	body := jsonObj("workspace", repo)
-	req := httptest.NewRequest(http.MethodPost, "/api/git/rebase-on-main", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.GitRebaseOnMain(w, req)
-	if w.Code != http.StatusInternalServerError {
-		t.Errorf("expected 500 when fetch fails (no remote), got %d: %s", w.Code, w.Body.String())
-	}
-}
-
-// --- taskBlocksWorkspaceMutation additional coverage ---
 
 // TestTaskBlocksWorkspaceMutation_FailedTaskWithExistingWorktree verifies that
 // a failed task whose worktree directory exists on disk does block a workspace

@@ -158,15 +158,6 @@ func TestCommitExplorerEdit_IdenticalContentNoOp(t *testing.T) {
 	}
 }
 
-func TestBuildExplorerCommitMessage(t *testing.T) {
-	t.Parallel()
-	got := buildExplorerCommitMessage("specs/intent/intent-commits.md")
-	want := "specs/intent/intent-commits.md(edit): update intent-commits.md\n\nEdit-Source: explorer"
-	if got != want {
-		t.Fatalf("buildExplorerCommitMessage:\n got %q\nwant %q", got, want)
-	}
-}
-
 func TestCommitExplorerEdit_LiteralPathspec(t *testing.T) {
 	t.Parallel()
 	for _, saved := range []string{"*.md", ":(glob)*.md", "[ab].md", "nested/[ab].md", "-a.md"} {

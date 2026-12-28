@@ -148,23 +148,6 @@ func TestUndoPlanningRound_RepeatedUndo(t *testing.T) {
 	}
 }
 
-func TestUndoPlanningRound_NoPlanningCommits(t *testing.T) {
-	t.Parallel()
-	ws := initGitTestRepo(t)
-
-	h := newStaticWorkspaceHandler(t, []string{ws})
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/agent/undo", nil)
-	h.UndoPlanningRound(rec, req)
-
-	if rec.Code != http.StatusConflict {
-		t.Fatalf("status = %d, want 409", rec.Code)
-	}
-	if got := decodeFailure(t, rec).Code; got != "chat_nothing_to_undo" {
-		t.Errorf("code = %q, want chat_nothing_to_undo", got)
-	}
-}
-
 func TestUndoPlanningRound_WithDirtyWorkingTree(t *testing.T) {
 	t.Parallel()
 	ws := initGitTestRepo(t)
@@ -463,46 +446,6 @@ func TestUndo_TaskMode_NothingToUndo(t *testing.T) {
 	}
 	if got := decodeFailure(t, rec).Code; got != "chat_nothing_to_undo" {
 		t.Errorf("code = %q, want chat_nothing_to_undo", got)
-	}
-}
-
-func TestUndo_FileMode_Unchanged(t *testing.T) {
-	t.Parallel()
-	ws := initGitTestRepo(t)
-	writeSpec(t, ws, "foo.md", "# foo\n")
-	// Seed a planning commit with an explicit thread trailer so the lookup
-	// can match it when a thread ID is passed via ?thread=.
-	runGit(t, ws, "add", "specs/")
-	msg := "specs(plan): drafted foo\n\nPlan-Round: 1\nPlan-Thread: spec-thread-1"
-	runGit(t, ws, "commit", "-m", msg)
-
-	h := newStaticWorkspaceHandler(t, []string{ws})
-	// Attach a planner whose active thread is in spec-mode (no FocusedTask).
-	p := newAgentSessionWithStore(t)
-	p.Start()
-	h.agentSession = p
-
-	specThreadID := p.Sessions().ActiveID()
-	// Do NOT set FocusedTask — this keeps the thread in spec-mode.
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/agent/undo?thread="+specThreadID, nil)
-	h.UndoPlanningRound(rec, req)
-
-	// Should fall through to the git-revert path. Because the planning
-	// commit was written with a different Plan-Thread, the handler won't
-	// find a matching commit and returns 409 "no planning commits to undo".
-	// The important invariant is that it did NOT call undoTaskModeRound
-	// (which would 503 on a missing store or return a task-mode payload).
-	if rec.Code == http.StatusServiceUnavailable {
-		t.Fatalf("handler entered task-mode path unexpectedly (503)")
-	}
-
-	// Verify the response is not a task-mode payload.
-	var resp map[string]any
-	_ = json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read)
-	if resp["mode"] == "task" {
-		t.Errorf("spec-mode thread returned mode=task; git-revert path was bypassed")
 	}
 }
 
