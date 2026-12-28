@@ -6,6 +6,7 @@ package cli
 import (
 	"cmp"
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io/fs"
@@ -16,6 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/migrate"
 )
 
 // warnWithoutAccount warns when no agent can work yet. The console says how to change that.
@@ -34,8 +36,7 @@ func RunServer(configDir string, args []string, vueDist, docsFS fs.FS) {
 
 	logFormat := fs.String("log-format", cmp.Or(os.Getenv("LOG_FORMAT"), "text"), `log output format: "text" or "json"`)
 	addr := fs.String("addr", defaultAddr(), "listen address")
-	dataDir := dataDirFlag(fs, configDir)
-	envFile := envFileFlag(fs, configDir)
+	place := placeFlags(fs, configDir)
 	noBrowser := fs.Bool("no-browser", false, "do not open browser on start")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: wallfacer run [flags]\n\n")
@@ -45,18 +46,22 @@ func RunServer(configDir string, args []string, vueDist, docsFS fs.FS) {
 	}
 	_ = fs.Parse(args)
 
-	warnWithoutAccount(*envFile)
+	at := place()
+	warnWithoutAccount(at.EnvFile)
 
 	startedIn, _ := os.Getwd() // without it no folder is proposed on the first page
-	sc, err := edge.Start(configDir, edge.ServerConfig{
+	sc, err := edge.Start(at.Config, edge.ServerConfig{
 		LogFormat: *logFormat,
 		Addr:      *addr,
-		DataDir:   *dataDir,
-		EnvFile:   *envFile,
+		DataDir:   at.Data,
+		EnvFile:   at.EnvFile,
 		Version:   Version,
 		Awake:     awake.NewKeeper(awake.System),
 		StartedIn: startedIn,
 	}, vueDist, docsFS)
+	if errors.Is(err, migrate.ErrInUse) {
+		err = fmt.Errorf("%w; or start this one with a folder of its own, with -home", err)
+	}
 	if err != nil {
 		logger.Fatal(err.Error())
 	}

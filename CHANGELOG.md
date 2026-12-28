@@ -26,6 +26,13 @@ committed: the commit log already holds that.
 
 - The list of the models of OpenAI is that of today.
 
+### A second Wallfacer beside the first
+
+- **`wallfacer run -home <folder>` starts one with a folder of its own**: its workspaces, tasks,
+  chats and settings are separate from yours, so you can try something and delete the folder.
+  The variable for it is `WALLFACER_HOME`, and the other commands have the flag too. `-data`
+  moves only the tasks and notes, as before.
+
 ### Fewer pages, each with one purpose
 
 - **The navigation has two groups**: the way of the work, Chat, Plan, Board and Shipping, and

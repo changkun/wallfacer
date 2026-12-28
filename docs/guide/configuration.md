@@ -207,12 +207,27 @@ wallfacer run [flags]
 | Flag | Env var | Default | Description |
 |---|---|---|---|
 | `-addr` | `ADDR` | `:8080` | Listen address |
-| `-data` | `DATA_DIR` | `~/.wallfacer/data` | Task data directory |
-| `-env-file` | `ENV_FILE` | `~/.wallfacer/.env` | Env file with credentials and runtime settings |
+| `-home` | `WALLFACER_HOME` | `~/.wallfacer` | Folder for everything that Wallfacer keeps |
+| `-data` | `DATA_DIR` | `data` in that folder | Folder of the tasks and notes only |
+| `-env-file` | `ENV_FILE` | `.env` in that folder | Env file with credentials and runtime settings |
 | `-no-browser` | | `false` | Skip auto-opening the browser |
 | `-log-format` | `LOG_FORMAT` | `text` | Log output format: `text` or `json` |
 
 It starts without an account too. Agents can work once one is ready; see [Models](#models).
+
+#### A second Wallfacer
+
+To try something without touching your work, start another one with a folder of its own:
+
+```
+wallfacer run -home /tmp/try
+```
+
+It begins empty: no workspaces, tasks, chats, keys or connections of the first. A sign-in to Claude or OpenAI on this computer counts for both. When the port `8080` is taken, it listens on a free one and opens that in the browser. To be rid of it, stop it and delete the folder. Keys that you have entered there can be in the keyring of the system; remove them in its settings before.
+
+Both can run at the same time. Work on a repository in one of them only: each starts its agents without knowing of the other's.
+
+`-home` moves everything, also when `DATA_DIR` or `ENV_FILE` are set. `-data` alone moves the tasks and notes. Workspaces, chats and settings are then still shared.
 
 ### wallfacer status
 
@@ -225,6 +240,7 @@ wallfacer status [flags]
 | Flag | Default | Description |
 |---|---|---|
 | `-addr` | `http://localhost:8080` | Server address |
+| `-home` | `~/.wallfacer` | Folder of the Wallfacer that is asked, as for `wallfacer run` |
 | `-workspace` | the one opened last | Name or id of the workspace |
 | `-watch` | `false` | Re-render every 2 seconds until Ctrl-C |
 | `-json` | `false` | Print the tasks of the workspace as JSON, for scripts |
@@ -244,8 +260,7 @@ Without a name, or with that of a folder, the file is called `wallfacer-<compute
 | Flag | Default | Description |
 |---|---|---|
 | `-with-secrets` | `false` | Add keys, tokens and sign-ins, also those in the keyring |
-| `-data` | `~/.wallfacer/data` | Task data directory, as for `wallfacer run` |
-| `-env-file` | `~/.wallfacer/.env` | Env file, as for `wallfacer run` |
+| `-home`, `-data`, `-env-file` | `~/.wallfacer` | Where the things are, as for `wallfacer run` |
 
 Exit codes: `0` saved, `1` not saved, `2` on a wrong flag.
 
@@ -257,7 +272,7 @@ Put a backup in place of what is there, which is moved aside and not deleted. It
 wallfacer restore [flags] <file>
 ```
 
-The flags `-data` and `-env-file` are those of `wallfacer backup`. Exit codes: `0` restored, `1` when nothing was changed, `2` on a wrong flag or without a file.
+The flags `-home`, `-data` and `-env-file` are those of `wallfacer backup`. Exit codes: `0` restored, `1` when nothing was changed, `2` on a wrong flag or without a file.
 
 ### wallfacer spec
 
@@ -277,7 +292,7 @@ wallfacer spec validate [flags] [paths...]
 Check whether agents can work here: the folders, the `.env` file, each account with the program that runs its models and its version, the chosen models, and git. `wallfacer env` is an alias.
 
 ```
-wallfacer doctor
+wallfacer doctor [flags]
 ```
 
 A line with `[ok]` is in order, one with `[!]` has to be repaired, and one with `[ ]` is missing but not needed. One account is enough, so only the one that agents use when nobody chooses can be marked with `[!]`. Keys are shown only in part.
@@ -302,7 +317,7 @@ Both ways to log in open a page in the browser, where you confirm a code. The fi
 | `-name` | `login -server` | What the server calls this computer. The default is its own name |
 | `-server <address>` | `logout` | Leave only the organizations at this server, and stay signed in at latere.ai |
 | `-no-browser` | `login` | Print the address of the page and do not open it |
-| `-env-file` | all | Env file of the Wallfacer that is connected, as for `wallfacer run` |
+| `-home`, `-env-file` | all | Folder and env file of the Wallfacer that is connected, as for `wallfacer run` |
 | `-org`, `-personal` | `login` at latere.ai | Sign in for an organization, or for none |
 | `-auth-url`, `-client-id`, `-scopes` | `login` at latere.ai | Another service of the same kind (default `https://auth.latere.ai`), its client (default `wallfacer-cli`), and what to ask it for |
 
@@ -515,9 +530,11 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 
 ### Flags as environment variables
 
-`LOG_FORMAT`, `ADDR`, `DATA_DIR`, and `ENV_FILE` mirror the `wallfacer run` flags of the same names.
+`LOG_FORMAT`, `ADDR`, `WALLFACER_HOME`, `DATA_DIR`, and `ENV_FILE` stand for the flags `-log-format`, `-addr`, `-home`, `-data` and `-env-file` of `wallfacer run`. Every command that has the flag reads the variable too.
 
 ## Files and locations
+
+With `-home` or `WALLFACER_HOME`, that folder takes the place of `~/.wallfacer`.
 
 | Path | Contents |
 |---|---|

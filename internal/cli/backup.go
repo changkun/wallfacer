@@ -58,12 +58,6 @@ func RunRestore(configDir string, args []string) {
 	}
 }
 
-// placeFlags adds the flags with which `wallfacer run` is told where its things are.
-func placeFlags(fs *flag.FlagSet, configDir string) func() backup.Place {
-	data, env := dataDirFlag(fs, configDir), envFileFlag(fs, configDir)
-	return func() backup.Place { return backup.Place{Config: configDir, Data: *data, EnvFile: *env} }
-}
-
 func usage(fs *flag.FlagSet, line, about string) {
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: wallfacer %s %s\n\n%s\n", fs.Name(), line, about)

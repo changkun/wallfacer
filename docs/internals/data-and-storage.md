@@ -8,6 +8,8 @@ Two kinds of data live elsewhere. The coordination server, which a team can shar
 
 ## Where the Files Are
 
+`placeOf` in `internal/cli/place.go` decides it once for every command: the folder of `-home` or `WALLFACER_HOME`, else `~/.wallfacer`, and in it `data/` and `.env`, unless a flag or a variable names another place for one of them. What is typed counts more than a variable. No other package looks for the home folder to find something of Wallfacer. On these pages `~/.wallfacer` stands for that folder.
+
 Each workspace has a storage key, called `DataKey` in the code: 16 hexadecimal characters that stay the same when the folders of the workspace change. Its tasks are in `~/.wallfacer/data/<data-key>/`. [Workspaces & Configuration](workspaces-and-config.md) explains where the key comes from and what else is in `~/.wallfacer`.
 
 ```

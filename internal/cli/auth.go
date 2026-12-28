@@ -94,18 +94,18 @@ file of wallfacer, and a running wallfacer takes them up by itself.
 }
 
 // joinerIn returns what connects this computer to servers, and keeps that beside the env file.
-func joinerIn(configDir, envFile string) (joiner, error) {
-	if err := migrate.Organizations(backup.Place{Config: configDir, EnvFile: envFile}); err != nil {
+func joinerIn(p backup.Place) (joiner, error) {
+	if err := migrate.Organizations(p); err != nil {
 		return joiner{}, err
 	}
-	return joiner{kept: client.In(envFile), out: plainText{os.Stderr}}, nil
+	return joiner{kept: client.In(p.EnvFile), out: plainText{os.Stderr}}, nil
 }
 
 func runAuthLogin(ctx context.Context, configDir string, args []string) error {
 	fs := flag.NewFlagSet("auth login", flag.ExitOnError)
 	server := fs.String("server", "", "address of the server to connect this computer to, in place of latere.ai")
 	name := fs.String("name", client.ComputerName(), "what the server calls this computer (with --server)")
-	envFile := envFileFlag(fs, configDir)
+	home, envFile := homeFlag(fs), envFileFlag(fs)
 	authURL := fs.String("auth-url", cmp.Or(os.Getenv("AUTH_URL"), "https://auth.latere.ai"), "auth service base URL")
 	clientID := fs.String("client-id", cmp.Or(os.Getenv("AUTH_CLIENT_ID"), "wallfacer-cli"), "OAuth client id")
 	scopes := fs.String("scopes", "openid email profile offline_access", "space-separated scopes")
@@ -114,7 +114,7 @@ func runAuthLogin(ctx context.Context, configDir string, args []string) error {
 	noBrowser := fs.Bool("no-browser", false, "do not open the browser automatically")
 	_ = fs.Parse(args) // it exits on an error
 	if fsSet(fs, "server") {
-		j, err := joinerIn(configDir, *envFile)
+		j, err := joinerIn(placeOf(configDir, *home, "", *envFile))
 		if err != nil {
 			return err
 		}
@@ -162,14 +162,14 @@ func runAuthLogout(ctx context.Context, configDir string, args []string) error {
 	fs := flag.NewFlagSet("auth logout", flag.ExitOnError)
 	var servers serverFlag
 	fs.Var(&servers, "server", "disconnect from all servers, or from the one with the `address` behind it, and stay signed in at latere.ai")
-	envFile := envFileFlag(fs, configDir)
+	home, envFile := homeFlag(fs), envFileFlag(fs)
 	_ = fs.Parse(args) // it exits on an error
 
 	server, err := servers.address(fs.Arg(0))
 	if err != nil {
 		return err
 	}
-	j, err := joinerIn(configDir, *envFile)
+	j, err := joinerIn(placeOf(configDir, *home, "", *envFile))
 	if err != nil {
 		return err
 	}
@@ -229,10 +229,10 @@ func (s *serverFlag) address(argument string) (client.Server, error) {
 
 func runAuthWhoami(ctx context.Context, configDir string, args []string) error {
 	fs := flag.NewFlagSet("auth whoami", flag.ExitOnError)
-	envFile := envFileFlag(fs, configDir)
+	home, envFile := homeFlag(fs), envFileFlag(fs)
 	_ = fs.Parse(args) // it exits on an error
 
-	j, err := joinerIn(configDir, *envFile)
+	j, err := joinerIn(placeOf(configDir, *home, "", *envFile))
 	if err != nil {
 		return err
 	}

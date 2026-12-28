@@ -99,7 +99,7 @@ func TestCommand_BackupWhileAnEarlierVersionRuns(t *testing.T) {
 	}))
 	defer earlier.Close()
 	at := []string{"ADDR=" + earlier.Listener.Addr().String()}
-	for command, want := range map[string]string{"backup": "stop it, then try again", "restore": "Stop it, then restore again"} {
+	for command, want := range map[string]string{"backup": "stop it, then try again\n", "restore": "Stop it, then restore again", "run": "with a folder of its own, with -home"} {
 		if code, out := runCommand(t, parent, at, command, "saved.zip"); code != 1 || !strings.Contains(out, want) {
 			t.Errorf("%s: %d %s", command, code, out)
 		}

@@ -66,7 +66,7 @@ Install Wallfacer and restore the file before you start it.
 ## Limits
 
 - Backups are not encrypted. Keep them on an encrypted disk where that matters.
-- With `DATA_DIR` or `ENV_FILE`, or the flags for them, your data or settings are in other places. Set the same for both commands.
+- With `WALLFACER_HOME`, `DATA_DIR` or `ENV_FILE`, or the flags for them, your things are in other places. Set the same for both commands.
 - Agents and fleets are not in it when `WALLFACER_AGENTS_DIR` or `WALLFACER_FLOWS_DIR` names another folder for them.
 - `wallfacer web`, the server for several people, has a [backup of its own](configuration.md#backup-of-a-server).
 

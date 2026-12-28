@@ -1,0 +1,68 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package cli
+
+import (
+	"cmp"
+	"flag"
+	"os"
+	"path/filepath"
+
+	"latere.ai/x/wallfacer/internal/backup"
+	"latere.ai/x/wallfacer/internal/logger"
+)
+
+// ConfigDir returns the folder in which everything of Wallfacer is, unless a command is told
+// another one.
+func ConfigDir() string {
+	if named := os.Getenv("WALLFACER_HOME"); named != "" {
+		return whole(named)
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		logger.Fatal("home dir", "error", err)
+	}
+	return filepath.Join(home, ".wallfacer")
+}
+
+// whole returns path as one that means the same in every folder: agents work in others.
+func whole(path string) string {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		logger.Fatal("find the folder of Wallfacer", "error", err)
+	}
+	return abs
+}
+
+// placeFlags adds the flags that say where the things of a Wallfacer are, and returns what
+// they say, which is known once they were read. Without them it is configDir.
+func placeFlags(fs *flag.FlagSet, configDir string) func() backup.Place {
+	home := homeFlag(fs)
+	data := fs.String("data", "", "folder of the tasks and notes only, or DATA_DIR (default: data in the `folder` of -home)")
+	env := envFileFlag(fs)
+	return func() backup.Place { return placeOf(configDir, *home, *data, *env) }
+}
+
+func homeFlag(fs *flag.FlagSet) *string {
+	return fs.String("home", "", "`folder` for everything that Wallfacer keeps, or WALLFACER_HOME (default ~/.wallfacer)")
+}
+
+func envFileFlag(fs *flag.FlagSet) *string {
+	return fs.String("env-file", "", "`file` with the settings and keys, or ENV_FILE (default: .env in the folder of -home)")
+}
+
+// placeOf returns the place that the flags name; one that was not given is empty. A folder
+// for everything that was typed counts more than a variable that names a part.
+func placeOf(configDir, home, data, env string) backup.Place {
+	if home != "" {
+		configDir = whole(home)
+	} else {
+		data, env = cmp.Or(data, os.Getenv("DATA_DIR")), cmp.Or(env, os.Getenv("ENV_FILE"))
+	}
+	return backup.Place{
+		Config:  configDir,
+		Data:    cmp.Or(data, filepath.Join(configDir, "data")),
+		EnvFile: cmp.Or(env, filepath.Join(configDir, ".env")),
+	}
+}

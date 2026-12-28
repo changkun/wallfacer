@@ -257,10 +257,11 @@ func RunStatus(configDir string, args []string) {
 	watch := fs.Bool("watch", false, "re-render every 2 seconds until Ctrl-C")
 	jsonOut := fs.Bool("json", false, "print the tasks as the JSON that the server sends, for scripting")
 	workspace := fs.String("workspace", "", "name or id of the workspace (default: the one opened last)")
+	home := homeFlag(fs)
 	_ = fs.Parse(args)
 
 	serverAddr := strings.TrimRight(*addr, "/")
-	client := boardClient{addr: serverAddr, key: edge.ReadServerAPIKey(configDir), workspace: *workspace}
+	client := boardClient{addr: serverAddr, key: edge.ReadServerAPIKey(placeOf(configDir, *home, "", "").Config), workspace: *workspace}
 	// The command's own root: Ctrl-C ends the process, so nothing cancels it.
 	ctx := context.Background()
 

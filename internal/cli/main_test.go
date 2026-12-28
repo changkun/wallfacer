@@ -114,6 +114,12 @@ func TestConfigDir_ReturnsPath(t *testing.T) {
 	if got != want {
 		t.Fatalf("ConfigDir() = %q, want %q", got, want)
 	}
+	folder := t.TempDir()
+	t.Chdir(filepath.Dir(folder))
+	t.Setenv("WALLFACER_HOME", filepath.Base(folder)) // agents work in other folders, where it would mean another one
+	if got := ConfigDir(); !filepath.IsAbs(got) || filepath.Base(got) != filepath.Base(folder) {
+		t.Errorf("ConfigDir() = %q with WALLFACER_HOME, want %q", got, folder)
+	}
 }
 
 // TestPrintUsage_IncludesVersion verifies that PrintUsage includes the version

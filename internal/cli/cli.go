@@ -6,14 +6,10 @@ package cli
 import (
 	"cmp"
 	"context"
-	"flag"
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"runtime"
-
-	"latere.ai/x/wallfacer/internal/logger"
 )
 
 // Version is set at build time via -ldflags (e.g. -X cli.Version=1.2.3).
@@ -23,33 +19,8 @@ var Version = ""
 // versionName is the version as a person reads it.
 func versionName() string { return cmp.Or(Version, "dev") }
 
-// ConfigDir returns the default wallfacer configuration directory.
-func ConfigDir() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		logger.Fatal("home dir", "error", err)
-	}
-	return filepath.Join(home, ".wallfacer")
-}
-
-// defaultEnvFile is the file of the settings that a command uses unless it is told
-// another one.
-func defaultEnvFile(configDir string) string {
-	return cmp.Or(os.Getenv("ENV_FILE"), filepath.Join(configDir, ".env"))
-}
-
-// envFileFlag adds the flag that names the file of the settings.
-func envFileFlag(fs *flag.FlagSet, configDir string) *string {
-	return fs.String("env-file", defaultEnvFile(configDir), "env file with credentials and runtime settings")
-}
-
 // defaultAddr is where `wallfacer run` listens unless it is told another address.
 func defaultAddr() string { return cmp.Or(os.Getenv("ADDR"), ":8080") }
-
-// dataDirFlag adds the flag that names the folder of the tasks and notes.
-func dataDirFlag(fs *flag.FlagSet, configDir string) *string {
-	return fs.String("data", cmp.Or(os.Getenv("DATA_DIR"), filepath.Join(configDir, "data")), "data directory")
-}
 
 // PrintUsage writes the CLI help text to stderr.
 func PrintUsage() {
