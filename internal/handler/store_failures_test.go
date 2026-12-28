@@ -151,3 +151,24 @@ func TestStoreFailure_EventsAreBestEffort(t *testing.T) {
 		t.Error("an event is listed although it was not written")
 	}
 }
+
+// The history of a task that cannot be read is an error, and not an empty one. The task and
+// everything else of its workspace are there.
+func TestStoreFailure_UnreadableHistory(t *testing.T) {
+	t.Parallel()
+	a := newManagedAPI(t, t.TempDir())
+	id := a.seed(t, store.TaskStatusCancelled, "")
+	must(t, a.s.UpdateTaskTitle(t.Context(), id, "Parser"))
+	a.s.WaitCompaction()
+	traces := filepath.Join(a.s.DataDir(), id.String(), "traces")
+	must(t, os.RemoveAll(traces))
+	must(t, os.WriteFile(traces, nil, 0o600)) // not a folder on any system
+	must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusDone))
+
+	a = a.restart(t)
+	for _, of := range []string{"/events", "/events?limit=10", "/spans"} {
+		wantReply(t, a.get(id, of), http.StatusInternalServerError, `"code":"task_history_unreadable"`)
+	}
+	wantReply(t, a.do(http.MethodGet, "/tasks", ""), http.StatusOK, "Parser")
+	wantReply(t, a.do(http.MethodGet, "/debug/spans", ""), http.StatusOK, `"total_completed":1`)
+}

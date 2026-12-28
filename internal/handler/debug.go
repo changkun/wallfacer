@@ -17,6 +17,7 @@ import (
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/analytics"
+	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 
@@ -194,7 +195,7 @@ func (b *Board) GetSpanStats(w http.ResponseWriter, r *http.Request) {
 	for _, t := range tasks {
 		events, err := s.GetEvents(r.Context(), t.ID)
 		if err != nil {
-			continue
+			logger.Handler.Warn("the timings leave out the phases of a task", "task", t.ID, "error", err)
 		}
 		spans, _ := store.ComputeSpans(events)
 		for _, sr := range spans {

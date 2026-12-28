@@ -14,10 +14,10 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/ndjson"
 
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/folderlist"
+	"latere.ai/x/wallfacer/internal/pkg/jsonlines"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
@@ -113,6 +113,10 @@ func (b *FilesystemBackend) SaveEvent(taskID uuid.UUID, seq int, event TaskEvent
 	return wholefile.WriteJSON(path, event, 0644)
 }
 
+// longestEvent is the longest event in compact.ndjson that is read, in bytes. The answer of
+// an agent is one, and so is what somebody has pasted into a message.
+const longestEvent = 32 << 20
+
 // LoadEvents reads all events for a task from compact.ndjson and individual
 // trace files. Returns the sorted events and the highest sequence number.
 func (b *FilesystemBackend) LoadEvents(taskID uuid.UUID) ([]TaskEvent, int64, error) {
@@ -128,12 +132,9 @@ func (b *FilesystemBackend) LoadEvents(taskID uuid.UUID) ([]TaskEvent, int64, er
 
 	// Phase 1: Read the compact file which contains events from previous sessions.
 	compactPath := filepath.Join(tracesDir, "compact.ndjson")
-	events, err := ndjson.ReadFile[TaskEvent](compactPath,
-		ndjson.WithBufferSize(64*1024, 1024*1024),
-		ndjson.WithOnError(func(lineNum int, err error) {
-			logger.Store.Warn("skipping compact trace line", "task", dirName, "trace", "compact.ndjson", "line", lineNum, "error", err)
-		}),
-	)
+	events, err := jsonlines.Read[TaskEvent](compactPath, longestEvent, func(line int, why error) {
+		logger.Store.Warn("skipping compact trace line", "task", dirName, "trace", "compact.ndjson", "line", line, "error", why)
+	})
 	if err != nil {
 		return nil, 0, err
 	}

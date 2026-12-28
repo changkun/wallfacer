@@ -31,7 +31,7 @@ func (b *Board) GetTaskSpans(w http.ResponseWriter, r *http.Request, id uuid.UUI
 
 	events, err := s.GetEvents(r.Context(), id)
 	if err != nil {
-		fail(w, r, failInternal, err)
+		fail(w, r, failTaskHistory, err)
 		return
 	}
 

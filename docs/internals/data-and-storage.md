@@ -187,6 +187,9 @@ Each event is a file in `traces/`. When a task becomes done, failed or cancelled
 
 The events of tasks that have ended or are archived are read from disk only when somebody asks for them.
 
+- **A history that cannot be read is an error, never an empty one.** The task and the workspace open all the same. Until the history can be read, `GetEvents` and `InsertEvent` fail and nothing is packed: a new event would get the number of an old one, and packing would write over the file that has the others. Each question tries again.
+- **An event has at most 32 MiB** (`longestEvent`). `internal/pkg/jsonlines` leaves out a line of `compact.ndjson` that is longer or cannot be read, and goes on with the next one.
+
 ## Deleting and Restoring
 
 `DeleteTask` writes `tombstone.json` and leaves everything else in place. The task disappears from the board and the search, and tasks that depended on it lose this dependency. `RestoreTask` removes the file and brings the task back.

@@ -39,7 +39,9 @@ func (s *Store) InsertEvent(ctx context.Context, taskID uuid.UUID, eventType Eve
 
 	actorSub, actorType := actorFromContext(ctx)
 
-	s.ensureEventsLoadedLocked(taskID)
+	if err := s.loadEvents(taskID); err != nil {
+		return err
+	}
 	seq := s.nextSeq[taskID]
 	event := TaskEvent{
 		ID:        int64(seq),
@@ -61,26 +63,24 @@ func (s *Store) InsertEvent(ctx context.Context, taskID uuid.UUID, eventType Eve
 }
 
 // GetEvents returns a copy of all events for a task in order.
-// If events have not been loaded yet (lazy loading for terminal tasks),
-// this method upgrades from a read lock to a write lock, loads the events,
-// then downgrades back to a read lock. The brief window between RUnlock
-// and Lock where s.mu is unheld is safe because ensureEventsLoadedLocked
-// is idempotent — a concurrent goroutine loading the same events is harmless.
 func (s *Store) GetEvents(_ context.Context, taskID uuid.UUID) ([]TaskEvent, error) {
-	s.mu.RLock()
-	if !s.eventsLoaded[taskID] {
-		// Events not yet loaded — release read lock, acquire write lock to load.
-		s.mu.RUnlock()
-		s.mu.Lock()
-		s.ensureEventsLoadedLocked(taskID)
-		s.mu.Unlock()
-		s.mu.RLock()
-	}
-	defer s.mu.RUnlock()
+	events, err := s.eventsOf(taskID)
+	return slices.Clone(events), err
+}
 
-	events := s.events[taskID]
-	out := slices.Clone(events)
-	return out, nil
+// eventsOf returns the events of a task, which nobody may change. Those of a task that has
+// ended are read from disk when somebody asks for them first.
+func (s *Store) eventsOf(id uuid.UUID) ([]TaskEvent, error) {
+	s.mu.RLock()
+	events, loaded := s.events[id], s.eventsLoaded[id]
+	s.mu.RUnlock()
+	if loaded {
+		return events, nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	err := s.loadEvents(id)
+	return s.events[id], err
 }
 
 // EventsPage holds the result of a paginated event query.
@@ -102,15 +102,10 @@ type EventsPage struct {
 // typeSet restricts results to the given event types. A nil or empty map means
 // all event types are included.
 func (s *Store) GetEventsPage(_ context.Context, taskID uuid.UUID, afterID int64, limit int, typeSet map[EventType]struct{}) (EventsPage, error) {
-	s.mu.RLock()
-	if !s.eventsLoaded[taskID] {
-		s.mu.RUnlock()
-		s.mu.Lock()
-		s.ensureEventsLoadedLocked(taskID)
-		s.mu.Unlock()
-		s.mu.RLock()
+	events, err := s.eventsOf(taskID)
+	if err != nil {
+		return EventsPage{}, err
 	}
-	defer s.mu.RUnlock()
 
 	var filter func(TaskEvent) bool
 	if len(typeSet) > 0 {
@@ -123,7 +118,7 @@ func (s *Store) GetEventsPage(_ context.Context, taskID uuid.UUID, afterID int64
 	// Paginate using event ID as the cursor key.
 	// Default page size is 200, hard max is 1000.
 	p := pagination.Paginate(
-		s.events[taskID],
+		events,
 		func(ev TaskEvent) int64 { return ev.ID },
 		afterID, limit, 200, 1000,
 		filter,

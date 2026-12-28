@@ -246,7 +246,6 @@ func (s *Store) loadAll() error {
 					"task", id, "error", perr)
 			}
 			s.deleted[id] = task
-			s.eventsLoaded[id] = false
 			continue
 		}
 
@@ -265,14 +264,12 @@ func (s *Store) loadAll() error {
 		s.tasks[id] = task
 		s.searchIndex[id] = indexEntry
 
-		// Eagerly load events only for tasks that may still be active.
-		if isTerminalStatus(task.Status) || task.Archived {
-			s.eventsLoaded[id] = false
-		} else {
+		// Eagerly load events only for tasks that may still be active. One whose
+		// history cannot be read is shown all the same, and so are the others.
+		if !isTerminalStatus(task.Status) && !task.Archived {
 			if err := s.loadEvents(id); err != nil {
-				return err
+				logger.Store.Error("the history of a task cannot be read", "task", id, "error", err)
 			}
-			s.eventsLoaded[id] = true
 		}
 	}
 
@@ -370,29 +367,20 @@ func (s *Store) reindexLocked(before, after *Task) {
 	s.searchIndex[after.ID] = entry
 }
 
-// ensureEventsLoadedLocked lazily loads events for a task if they haven't been
-// loaded yet. Must be called while s.mu is held for writing.
-func (s *Store) ensureEventsLoadedLocked(id uuid.UUID) {
-	if s.eventsLoaded[id] {
-		return
-	}
-	if err := s.loadEvents(id); err != nil {
-		logger.Store.Warn("lazy event load failed", "task", id, "error", err)
-	}
-	s.eventsLoaded[id] = true
-}
-
-// loadEvents delegates to the backend to read all events for a task.
+// loadEvents has the backend read all events of a task, unless they are in memory. A
+// history that cannot be read is an error each time and is not taken for an empty one: new
+// events would get the numbers of those in it, and packing them would write over it. The
+// caller holds s.mu for writing.
 func (s *Store) loadEvents(id uuid.UUID) error {
+	if s.eventsLoaded[id] {
+		return nil
+	}
 	events, maxSeq, err := s.backend.LoadEvents(id)
 	if err != nil {
-		return err
+		return fmt.Errorf("read the history of the task: %w", err)
 	}
 	s.events[id] = events
-	if maxSeq == 0 && len(events) == 0 {
-		s.nextSeq[id] = 1
-	} else {
-		s.nextSeq[id] = int(maxSeq) + 1
-	}
+	s.nextSeq[id] = int(maxSeq) + 1
+	s.eventsLoaded[id] = true
 	return nil
 }
