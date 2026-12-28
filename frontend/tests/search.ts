@@ -18,7 +18,7 @@ export const chat = (id: string, name: string, day: number, rest: Partial<ChatSe
 export const file = (path: string, day: number) => ({ name: path.split('/').at(-1)!, path, url: `/artifact/T/${path}`, size: 1, modified: at(day) });
 
 export const note = (id: string, title: string, rest: Partial<Note> = {}): Note =>
-  ({ id, title, at: at(3), people: [], about: '', state: '', open: 0, ...rest }) as Note;
+  ({ id, name: title, at: at(3), people: [], about: '', state: '', open: 0, ...rest }) as Note;
 /** An event of an hour on a day of September, at ten. */
 export const event = (uid: string, title: string, day: number, rest: Partial<CalendarEvent> = {}): CalendarEvent =>
   ({ calendar: 'work', uid, title, start: `2026-09-${String(day).padStart(2, '0')}T10:00:00`, end: `2026-09-${String(day).padStart(2, '0')}T11:00:00`, ...rest });

@@ -104,6 +104,14 @@ func firstSentence(text string) string {
 	return ""
 }
 
+var (
+	mdLink  = regexp.MustCompile(`!?\[([^\]]*)\]\([^)]*\)`)
+	mdMarks = strings.NewReplacer("**", "", "__", "", "~~", "", "`", "")
+)
+
+// inWords is a line of Markdown without its marks, for a place that shows them as they are.
+func inWords(line string) string { return mdMarks.Replace(mdLink.ReplaceAllString(line, "$1")) }
+
 // endOfSentence returns where the first sentence of a line ends. A point inside of a
 // word, as in 1.5, is no end.
 func endOfSentence(line string) int {

@@ -2,7 +2,6 @@
 // The note was changed by somebody else while this person wrote in it. Both texts are
 // there until one of them is chosen.
 import MarkdownText from '../ui/MarkdownText.vue';
-import { titleOf } from './facts';
 import type { Note } from './server';
 
 defineProps<{ mine: Pick<Note, 'title' | 'text'>; other: Note }>();
@@ -13,7 +12,7 @@ defineEmits<{ mine: []; other: [] }>();
   <section class="conflict" role="alert" aria-label="The note was changed elsewhere">
     <p>This note was changed elsewhere while you wrote. What you typed is below and is not saved yet. The other text is:</p>
     <div class="conflict__text" tabindex="0">
-      <h2 v-if="other.title !== mine.title">{{ titleOf(other) }}</h2>
+      <h2 v-if="other.title !== mine.title">{{ other.name }}</h2>
       <MarkdownText :text="other.text" />
     </div>
     <div class="conflict__choice">

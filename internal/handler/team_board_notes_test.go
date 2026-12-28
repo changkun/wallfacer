@@ -21,7 +21,7 @@ func (m *mate) reads(t *testing.T, title, text string) (n notes.Note) {
 	t.Helper()
 	waittest.For(t, waitLimit, func() bool {
 		list := m.listNotes(t, "")
-		i := slices.IndexFunc(list, func(e notes.Entry) bool { return e.Title == title })
+		i := slices.IndexFunc(list, func(e notes.Entry) bool { return e.Name == title })
 		if i < 0 {
 			return false
 		}
@@ -35,7 +35,7 @@ func (m *mate) noteTitles(t *testing.T) string {
 	t.Helper()
 	var all []string
 	for _, e := range m.listNotes(t, "") {
-		all = append(all, e.Title)
+		all = append(all, e.Name)
 	}
 	slices.Sort(all)
 	return strings.Join(all, ", ")

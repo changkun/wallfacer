@@ -4,9 +4,7 @@ import { aSpec, specTree } from '../../tests/chat';
 import { aNote, aProposal, NotesWithQuestions } from '../../tests/notes';
 import { control, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
 import { aTask } from '../../tests/task';
-import { useChatStore } from '../chat/chats';
 import { useChatWindowStore } from '../chat/chatWindow';
-import { NEW } from '../chat/talks';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useToastStore } from '../ui/toast';
@@ -107,13 +105,13 @@ describe('a proposal', () => {
 });
 
 describe('the chat', () => {
-  const draft = () => useChatStore().kept(NEW).text;
+  /** What the window puts into the field of a new chat, after what is there. */
+  const draft = () => useChatWindowStore().begun?.text;
 
-  it('gets a proposal as a draft that is not sent, after what was typed there', async () => {
+  it('gets a proposal as the beginning of a message, which is not sent', async () => {
     const server = await open({ proposals: [aProposal()] });
-    useChatStore().keep(NEW, { text: 'Typed before' });
     await press('Discuss');
-    expect(draft()).toBe('Typed before\n\nAbout “Add a search” from the note “Planning” (2026-12-21-planning):\n\nAdd a search to the **list**.');
+    expect(draft()).toBe('About “Add a search” from the note “Planning” (2026-12-21-planning):\n\nAdd a search to the **list**.');
     expect(useChatWindowStore().open).toBe(true);
     expect(server.calls.filter((c) => !c.call.startsWith('GET'))).toEqual([]);
   });

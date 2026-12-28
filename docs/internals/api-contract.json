@@ -1007,7 +1007,7 @@
       "method": "DELETE",
       "pattern": "/api/o/{org}/w/{workspace}/notes/{note}",
       "name": "DeleteNote",
-      "description": "Delete a note with its files, for everybody who it is shared with.",
+      "description": "Delete a note with its files, for everybody who it is shared with; with ?if=empty only one that has nothing in it.",
       "tags": [
         "notes"
       ]

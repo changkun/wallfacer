@@ -157,7 +157,7 @@ it('says where the text is that was written at the same time', async () => {
 });
 
 it('is named in the list with who has shared it, and the list is read again', async () => {
-  const list = { notes: [anEntry({ shared: bos, people: ['Dora'] }), anEntry({ id: 'b', title: 'Budget', shared: mine }), anEntry({ id: 'c', title: 'Private' })] };
+  const list = { notes: [anEntry({ shared: bos, people: ['Dora'] }), anEntry({ id: 'b', name: 'Budget', shared: mine }), anEntry({ id: 'c', name: 'Private' })] };
   serve({ 'GET /notes': () => list });
   news();
   await show(NotesWithQuestions, { pinia, at: '/notes' });

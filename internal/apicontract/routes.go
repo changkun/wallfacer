@@ -669,7 +669,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodDelete, Pattern: InWorkspace + "/notes/{note}", Name: "DeleteNote",
-		Description: "Delete a note with its files, for everybody who it is shared with.",
+		Description: "Delete a note with its files, for everybody who it is shared with; with ?if=empty only one that has nothing in it.",
 		Tags:        []string{"notes"},
 	},
 	{

@@ -12,7 +12,6 @@ import { docIndex } from '../docs/docIndex';
 import { ago, date, instant } from '../lib/format';
 import { eventLink, noteLink } from '../lib/links';
 import { plainText } from '../lib/plainText';
-import { titleOf } from '../notes/facts';
 import type { Entry as Note } from '../notes/server';
 import { nameOf } from '../plan/specStatus';
 import { useSpecLink } from '../plan/useSpecLink';
@@ -106,9 +105,9 @@ export function useNoteSource(answer: Answer<Note>, query: () => string, now: nu
   const row = (note: Note, text: string): PaletteRow => {
     const about = plainText(note.about);
     return {
-      id: `note-${note.id}`, title: titleOf(note), icon: 'notes', context: date(note.at, now),
+      id: `note-${note.id}`, title: note.name, icon: 'notes', context: date(note.at, now),
       // What was found can be far down in the note, or in its transcript.
-      snippet: beside(titleOf(note), [note.people.join(', '), about], text) ?? about,
+      snippet: beside(note.name, [note.people.join(', '), about], text) ?? about,
       run: () => router.push(noteLink(note.id)),
     };
   };

@@ -57,7 +57,7 @@ func onBoard(t *testing.T, f notes.Folder) notes.Note {
 func titles(t *testing.T, f notes.Folder) (all []string) {
 	t.Helper()
 	for _, e := range a[[]notes.Entry](t)(f.List("")) {
-		all = append(all, e.Title)
+		all = append(all, e.Name)
 	}
 	slices.Sort(all)
 	return all

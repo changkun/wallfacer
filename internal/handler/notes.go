@@ -158,8 +158,17 @@ func (b *Board) SaveNote(w http.ResponseWriter, r *http.Request) {
 	answerNote(w, r, http.StatusOK, n, err)
 }
 
-// DeleteNote deletes a note with its files. The tasks that came from it stay.
+// DeleteNote deletes a note with its files. The tasks that came from it stay. With if=empty it
+// deletes only one into which nobody has put anything, and the answer is the same.
 func (b *Board) DeleteNote(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Get("if") == "empty" {
+		if err := b.Notes().DeleteEmpty(r.PathValue("note")); err != nil {
+			failNote(w, r, err, failNoteNotDeleted)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	if err := b.deleteNote(context.WithoutCancel(r.Context()), r.PathValue("note")); err != nil {
 		failSharing(w, r, err, failNoteNotDeleted)
 		return

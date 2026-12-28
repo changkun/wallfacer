@@ -67,7 +67,7 @@ describe('the open task', () => {
   });
 
   it('says which note it comes from, also when that was deleted', async () => {
-    await open({ note_id: 'n1' }, { 'GET /notes/n1': { id: 'n1', title: 'Weekly planning' } });
+    await open({ note_id: 'n1' }, { 'GET /notes/n1': { id: 'n1', name: 'Weekly planning' } });
     expect(fact('Comes from')).toBe('Weekly planning');
     expect(control('Weekly planning').getAttribute('href')).toBe('/notes/n1');
     document.body.replaceChildren();

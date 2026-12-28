@@ -117,7 +117,7 @@ func (f Folder) brief(ctx context.Context, n Note, agent ask.Agent, work Work) (
 			since = e.At
 		}
 		d.Notes = append(d.Notes, earlierText(e, work))
-		from = append(from, Reference{ID: e.ID, Title: e.Title, At: e.At})
+		from = append(from, Reference{ID: e.ID, Title: e.Name, At: e.At})
 	}
 	d.Landed = work.Landed(since)
 	answer, err := agent(ctx, prompts.Default.Brief(d))
@@ -180,7 +180,7 @@ func haveMet(e calendar.Event, n Note) bool {
 // that were to be done.
 func earlierText(n Note, work Work) string {
 	var b strings.Builder
-	b.WriteString("“" + oneLine(n.Title) + "”, " + n.At.Format("Monday, 2 January 2006") + "\n\n")
+	b.WriteString("“" + oneLine(n.Name) + "”, " + n.At.Format("Monday, 2 January 2006") + "\n\n")
 	b.WriteString(partsOf(n.Text, longestEarlier)[0])
 	for i, p := range n.Proposals {
 		if i == 0 {

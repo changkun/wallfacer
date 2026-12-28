@@ -4,6 +4,7 @@
 package notes
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 	"time"
@@ -16,10 +17,12 @@ import (
 //
 //ts:export
 type Note struct {
-	ID      string `json:"id"`      // the name of its folder
-	Title   string `json:"title"`   // empty when it has none
-	Text    string `json:"text"`    // Markdown, without the title
-	Version string `json:"version"` // of the title and the text, see [Folder.Save]
+	ID      string `json:"id"`             // the name of its folder
+	Title   string `json:"title"`          // empty when it has none
+	Name    string `json:"name"`           // what to call it: the title, or what stands for it
+	Empty   bool   `json:"empty,omitzero"` // nobody has put anything into it yet
+	Text    string `json:"text"`           // Markdown, without the title
+	Version string `json:"version"`        // of the title and the text, see [Folder.Save]
 	// Transcript is whether there is one, see [Folder.Lines].
 	Transcript bool `json:"transcript"`
 	// Broken is a note.json that cannot be read. What it has is missing here.
@@ -41,6 +44,24 @@ type Record struct {
 	Sound     Sound           `json:"sound,omitzero"`
 	Proposals []Proposal      `json:"proposals"`
 	Shared    *Sharing        `json:"shared,omitzero"` // nil for one that is on no board
+}
+
+func (n Note) empty() bool {
+	return n.Title == "" && n.Text == "" && !n.Transcript && !n.Broken && n.Event == nil && n.Shared == nil &&
+		n.Sound.State == NoSound && n.Brief.State == NotWritten && len(n.Proposals) == 0
+}
+
+// name returns how to call a note. One without a title is known by how its text begins,
+// and one without a text by when it was.
+func (n Note) name() string {
+	if name := cmp.Or(n.Title, inWords(firstSentence(n.Text))); name != "" {
+		return name
+	}
+	what := "Note"
+	if n.Transcript || n.Sound.State != NoSound {
+		what = "Recording"
+	}
+	return what + " of " + n.At.Local().Format("Jan 2, 15:04")
 }
 
 // complete gives the lists that are missing in a file that somebody wrote by hand.

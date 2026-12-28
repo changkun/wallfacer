@@ -10,7 +10,7 @@ export type Entry = Full<NoteEntry>;
 export type Proposal = Full<NoteProposal>;
 export type Line = Full<NoteTranscript>['lines'][number];
 
-export interface NewNote { project?: string; title?: string; at?: string; transcript?: string }
+export interface NewNote { project?: string; title?: string; text?: string; at?: string; transcript?: string }
 
 /** The address of the requests about a note of the workspace that is open now. */
 export const addressOf = (id: string) => inWorkspace(`/notes/${encodeURIComponent(id)}`);
@@ -21,6 +21,8 @@ export async function listNotes(search: string, signal: AbortSignal): Promise<En
 export const createNote = (note: NewNote) => api<Note>('POST', inWorkspace('/notes'), note);
 export const readNote = (id: string, signal?: AbortSignal) => api<Note>('GET', addressOf(id), undefined, signal);
 export const deleteNote = (id: string) => api('DELETE', addressOf(id));
+/** Deletes the note at an address unless there is something in it by now. */
+export const deleteIfEmpty = (address: string) => api('DELETE', `${address}?if=empty`);
 export const shareNote = (id: string) => api<Note>('POST', `${addressOf(id)}/share`);
 export const takeNoteBack = (id: string) => api('DELETE', `${addressOf(id)}/share`);
 export async function readTranscript(id: string, signal: AbortSignal): Promise<Line[]> {

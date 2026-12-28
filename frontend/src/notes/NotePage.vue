@@ -4,7 +4,6 @@ import { watch } from 'vue';
 import { useRecorder } from '../recording/recorder';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
-import { titleOf } from './facts';
 import { useKeptUp } from './keptUp';
 import OpenNote from './OpenNote.vue';
 import { addressOf, readNote, type Note } from './server';
@@ -19,8 +18,8 @@ watch(() => recorder.state, (is) => {
   if (is === 'idle' && ended?.address === addressOf(props.id)) put(ended.note);
   else void note.reload();
 });
-watch([() => recorder.note?.address, () => note.data.value?.title], () => {
-  if (note.data.value) recorder.renamed(addressOf(note.data.value.id), titleOf(note.data.value));
+watch([() => recorder.note?.address, () => note.data.value?.name], () => {
+  if (note.data.value) recorder.renamed(addressOf(note.data.value.id), note.data.value.name);
 });
 /** Shows the note as an action left it. What was asked for before that is dropped. */
 function put(now: Note) {

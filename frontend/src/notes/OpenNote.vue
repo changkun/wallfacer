@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // An open note: its title and its text, which a person writes, the brief for its event
 // and the transcript in tabs, and beside them what comes of it.
-import { computed, toRef } from 'vue';
+import { computed, nextTick, onScopeDispose, toRef } from 'vue';
+import { useRouter } from 'vue-router';
 import { dateTime } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import { useAction } from '../ui/action';
@@ -16,7 +17,7 @@ import NoteSound from './NoteSound.vue';
 import { useNoteText } from './noteText';
 import NoteTranscript from './NoteTranscript.vue';
 import RecordButton from './RecordButton.vue';
-import { writeUp, type Note } from './server';
+import { addressOf, deleteIfEmpty, writeUp, type Note } from './server';
 import { isCopy } from './shared';
 import WriteUpLine from './WriteUpLine.vue';
 
@@ -35,6 +36,17 @@ const saved = computed(() => {
   if (!props.note.shared) return 'Saved';
   return props.note.sent ? 'Saved for all' : 'Saved here';
 });
+// What nobody has put anything into is not kept. The next page waits for that, since it may
+// be the list.
+const address = addressOf(props.note.id); // Another workspace may be open when it is left.
+const leaving = useAction(() => deleteIfEmpty(address), { failed: 'The empty note was not deleted.' });
+const stop = useRouter().beforeEach(async (to, from) => {
+  if (to.path === from.path) return;
+  await nextTick(); // What was typed last has been saved before this, and is in the note then.
+  if (props.note.empty && !typed.changed.value) await leaving.run();
+});
+onScopeDispose(stop);
+
 const tabs = computed(() => [
   { id: 'text', label: 'Note' }, ...(props.note.event ? [{ id: 'brief', label: 'Brief' } as const] : []), { id: 'transcript', label: 'Transcript' },
 ] as const);
@@ -48,7 +60,7 @@ const writing = useAction(async () => {
 
 <template>
   <header class="note__head">
-    <input v-model="title" class="note__title" type="text" aria-label="Title" placeholder="Title" autocomplete="off">
+    <input v-model="title" class="note__title" type="text" :placeholder="note.text ? 'Title' : note.name" aria-label="Title" autocomplete="off">
     <button v-if="!copy && !note.write_up.state" type="button" class="btn ghost" title="An agent sums it up and proposes what to do" :disabled="!something || writing.busy()" @click="writing.run()"><AppIcon name="text-style" :size="14" /> Write up</button>
     <RecordButton v-if="!copy" :note="note" />
     <NoteMenu :note="note" :save="typed.save" @change="emit('change', $event)" @gone="typed.drop()" />

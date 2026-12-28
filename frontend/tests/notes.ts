@@ -4,12 +4,12 @@ import ConfirmDialog from '../src/ui/ConfirmDialog.vue';
 
 /** A note as the server sends it. */
 export const aNote = (over: Partial<Note> = {}): Note => ({
-  id: '2026-12-21-planning', title: 'Planning', text: 'Ship it.', version: 'v1', transcript: false, at: '2026-12-21T10:00:00Z',
+  id: '2026-12-21-planning', title: 'Planning', name: over.title ?? 'Planning', text: 'Ship it.', version: 'v1', transcript: false, at: '2026-12-21T10:00:00Z',
   people: [], write_up: { state: '' }, proposals: [], ...over,
 });
 
 export const anEntry = (over: Partial<Entry> = {}): Entry => ({
-  id: '2026-12-21-planning', title: 'Planning', at: '2026-12-21T10:00:00Z', people: [], about: 'Ship it.', state: '', open: 0, ...over,
+  id: '2026-12-21-planning', name: 'Planning', at: '2026-12-21T10:00:00Z', people: [], about: 'Ship it.', state: '', open: 0, ...over,
 });
 
 export const aProposal = (over: Partial<Proposal> = {}): Proposal => ({

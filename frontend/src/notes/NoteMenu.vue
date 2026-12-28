@@ -7,7 +7,6 @@ import { useTeamStore } from '../team/team';
 import { useAction } from '../ui/action';
 import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
 import { useDialogStore } from '../ui/dialog';
-import { titleOf } from './facts';
 import { deleteNote, readNote, shareNote, takeNoteBack, type Note } from './server';
 import { canTakeBack, isCopy } from './shared';
 
@@ -44,7 +43,7 @@ const deleting = useAction(async () => {
 }, { failed: 'The note was not deleted.', done: 'The note was deleted.' });
 async function remove() {
   const sure = await dialog.confirm({
-    title: `Delete “${titleOf(props.note)}”?`,
+    title: `Delete “${props.note.name}”?`,
     message: `Its text, its transcript and its recording are deleted for good${props.note.shared ? ', and the team loses it, too' : ''}. Tasks and specs that came of it stay.`,
     confirmLabel: 'Delete the note', danger: true,
   });

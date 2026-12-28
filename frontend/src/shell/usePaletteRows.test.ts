@@ -79,13 +79,13 @@ describe('a type without a text', () => {
   });
 
   it('asks the server for the notes and the events only then', async () => {
-    const { server } = await openSearch({ answers: { 'GET /notes': { notes: [note('n1', 'Weekly planning'), note('n2', '')] }, 'GET /api/schedule/search': [event('e1', 'Review', 4)] } });
+    const { server } = await openSearch({ answers: { 'GET /notes': { notes: [note('n1', 'Weekly planning'), note('n2', 'Recording of Dec 21, 10:00')] }, 'GET /api/schedule/search': [event('e1', 'Review', 4)] } });
     const asked = () => server.calls.filter((c) => /notes|schedule/.test(c.call)).map((c) => [c.call, c.query.q ?? '']);
     await later();
     expect(asked()).toEqual([]);
     await choose('Notes');
     await later();
-    expect(groups()).toEqual({ Notes: ['Weekly planning', 'Without a title'] });
+    expect(groups()).toEqual({ Notes: ['Weekly planning', 'Recording of Dec 21, 10:00'] });
     await choose('Events');
     await later();
     expect(groups()).toEqual({ Events: ['Review'] });

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A note in the list: its title, its first sentence and its people, and what is left to do.
+// A note in the list: its name, its first sentence and its people, and what is left to do.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { time } from '../lib/format';
@@ -9,7 +9,6 @@ import { useProjectsStore } from '../projects/projects';
 import { people } from '../shipping/facts';
 import { useTeamStore } from '../team/team';
 import AppIcon from '../ui/AppIcon.vue';
-import { titleOf } from './facts';
 import type { Entry } from './server';
 import { sharedBy } from './shared';
 
@@ -22,7 +21,7 @@ const about = computed(() => [projects.nameBeside(props.note.project), sharedBy(
 <template>
   <li>
     <RouterLink class="note-row" :to="noteLink(note.id)">
-      <span class="note-row__title">{{ titleOf(note) }}</span>
+      <span class="note-row__title">{{ note.name }}</span>
       <span class="note-row__state">
         <template v-if="note.state === 'writing'"><AppIcon name="spinner" :size="12" /> Is written up</template>
         <template v-else-if="note.state === 'failed'">Not written up</template>

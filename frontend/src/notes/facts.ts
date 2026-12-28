@@ -1,8 +1,6 @@
 // What the pages of the notes say about the values of the server.
 import type { Way } from '../shipping/way';
-import type { Note, Proposal } from './server';
-
-export const titleOf = (note: Pick<Note, 'title'>) => note.title || 'Without a title';
+import type { Proposal } from './server';
 
 /** A proposal that nobody has decided about, or whose task is gone. */
 export const isOpen = (p: Proposal, taskIsGone: (id: string) => boolean) => !p.dismissed && !p.spec && (!p.task || taskIsGone(p.task));

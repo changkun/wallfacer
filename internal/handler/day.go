@@ -99,7 +99,7 @@ func (b *Board) addTo(ctx context.Context, d *Day, now time.Time) error {
 	}
 	for _, n := range list {
 		if n.Open > 0 {
-			d.ToDecide = append(d.ToDecide, DayItem{Workspace: b.id, Title: cmp.Or(n.Title, "A note without a title"), Text: thingsToDecide(n.Open), Path: "/notes/" + n.ID, At: n.At})
+			d.ToDecide = append(d.ToDecide, DayItem{Workspace: b.id, Title: n.Name, Text: thingsToDecide(n.Open), Path: "/notes/" + n.ID, At: n.At})
 		}
 	}
 	return nil

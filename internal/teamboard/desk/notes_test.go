@@ -43,7 +43,7 @@ func (c *computer) note(title string) notes.Note {
 	all, err := c.notes().List("")
 	c.ok(err)
 	for _, e := range all {
-		if e.Title == title {
+		if e.Name == title {
 			n, err := c.notes().Read(e.ID)
 			c.ok(err)
 			found = append(found, n)
@@ -61,7 +61,7 @@ func (c *computer) titles() []string {
 	c.ok(err)
 	titles := []string{}
 	for _, e := range all {
-		titles = append(titles, e.Title)
+		titles = append(titles, e.Name)
 	}
 	slices.Sort(titles)
 	return titles

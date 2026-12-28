@@ -45,8 +45,11 @@ func (n Note) Said() teamboard.NoteText {
 	return said
 }
 
-// compare finds out whether the others have what the note says now.
-func (n *Note) compare() { n.Sent = n.Shared != nil && n.Shared.Sum == sumOf(n.Said()) }
+// derive works out what follows from the rest of the note.
+func (n *Note) derive() {
+	n.Name, n.Empty = n.name(), n.empty()
+	n.Sent = n.Shared != nil && n.Shared.Sum == sumOf(n.Said())
+}
 
 func sumOf(said teamboard.NoteText) string {
 	data, err := json.Marshal(said, jsonopt.Write)

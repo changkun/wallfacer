@@ -93,6 +93,8 @@ func TestNotes(t *testing.T) {
 	wantReply(t, a.do(http.MethodGet, "/notes/"+plan.ID, ""), http.StatusNotFound, `"code":"note_not_found"`)
 	a.ws = first
 
+	wantReply(t, a.do(http.MethodDelete, "/notes/"+plan.ID+"?if=empty", ""), http.StatusNoContent, "")
+	a.readNote(t, plan.ID) // It has a text, so it stays.
 	wantReply(t, a.do(http.MethodDelete, "/notes/"+plan.ID, ""), http.StatusNoContent, "")
 	for _, method := range []string{http.MethodGet, http.MethodDelete} {
 		wantReply(t, a.do(method, "/notes/"+plan.ID, ""), http.StatusNotFound, `"code":"note_not_found"`)

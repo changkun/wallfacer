@@ -29,20 +29,23 @@ people said, and no instruction.
 //
 //ts:export NoteEntry
 type Entry struct {
-	ID    string `json:"id"`
-	Title string `json:"title"`
+	ID   string `json:"id"`
+	Name string `json:"name"` // as for a [Note]
 	// Project is as for a [Note].
 	Project string       `json:"project,omitempty"`
 	At      time.Time    `json:"at"`
 	People  []string     `json:"people"`
-	About   string       `json:"about"` // its first sentence
+	About   string       `json:"about"` // its first sentence, unless that is its name
 	State   WriteUpState `json:"state"`
 	Open    int          `json:"open"` // proposals that nobody has decided about
 	Shared  *Sharing     `json:"shared,omitzero"`
 }
 
 func entryOf(n Note) Entry {
-	e := Entry{ID: n.ID, Title: n.Title, Project: n.Project, At: n.At, People: n.People, About: firstSentence(n.Text), State: n.WriteUp.State, Shared: n.Shared}
+	e := Entry{ID: n.ID, Name: n.Name, Project: n.Project, At: n.At, People: n.People, State: n.WriteUp.State, Shared: n.Shared}
+	if about := firstSentence(n.Text); inWords(about) != n.Name {
+		e.About = about
+	}
 	for _, p := range n.Proposals {
 		if p.Open() {
 			e.Open++
@@ -134,7 +137,7 @@ func (f Folder) writeList(name string, notes []Note) {
 	b.WriteString(indexHead)
 	for _, n := range notes {
 		e := entryOf(n)
-		fmt.Fprintf(&b, "\n- %s [%s](<%s/%s>)", e.At.Local().Format(time.DateOnly), bracketed.Replace(cmp.Or(e.Title, "Without a title")), e.ID, textFile)
+		fmt.Fprintf(&b, "\n- %s [%s](<%s/%s>)", e.At.Local().Format(time.DateOnly), bracketed.Replace(e.Name), e.ID, textFile)
 		if len(e.People) > 0 {
 			fmt.Fprintf(&b, ", with %s", strings.Join(e.People, ", "))
 		}

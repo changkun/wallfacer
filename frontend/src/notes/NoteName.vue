@@ -1,11 +1,10 @@
 <script setup lang="ts">
-// The note that something comes from, by its title.
+// The note that something comes from, by its name.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { ApiError } from '../api/client';
 import { noteLink } from '../lib/links';
 import { useResource } from '../ui/resource';
-import { titleOf } from './facts';
 import { readNote } from './server';
 
 const props = defineProps<{ id: string }>();
@@ -18,7 +17,7 @@ const note = useResource(async (signal) => {
     throw e;
   }
 }, { forgetOn: [() => props.id] });
-const name = computed(() => (note.data.value ? titleOf(note.data.value) : 'A note'));
+const name = computed(() => note.data.value?.name ?? 'A note');
 </script>
 
 <template>

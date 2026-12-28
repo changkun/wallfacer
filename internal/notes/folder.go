@@ -215,6 +215,18 @@ func (f Folder) Delete(id string) error {
 	return f.remove(id)
 }
 
+// DeleteEmpty removes a note into which nobody has put anything, and leaves every other one.
+// Whoever leaves such a note cannot know whether somebody writes in it in another window.
+func (f Folder) DeleteEmpty(id string) error {
+	changing.Lock()
+	defer changing.Unlock()
+	n, err := f.read(id)
+	if err != nil || !n.Empty {
+		return err
+	}
+	return f.remove(id)
+}
+
 func (f Folder) remove(id string) error {
 	if err := os.RemoveAll(filepath.Join(f.dir, id)); err != nil {
 		return fmt.Errorf("delete the note %s: %w", id, err)
@@ -235,7 +247,7 @@ func (f Folder) change(id string, fn func(*Note) error) (Note, error) {
 	if err := fn(&n); err != nil {
 		return n, err
 	}
-	n.compare()
+	n.derive()
 	return n, f.writeRecord(id, n.Record)
 }
 
@@ -299,9 +311,9 @@ func (f Folder) read(id string) (Note, error) {
 	if n.At.IsZero() {
 		n.At = f.dateOf(id)
 	}
-	n.compare()
 	info, err := os.Stat(filepath.Join(f.dir, id, transcriptFile))
 	n.Transcript = err == nil && info.Size() > 0
+	n.derive()
 	return n, nil
 }
 

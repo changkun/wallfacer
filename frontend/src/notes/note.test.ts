@@ -38,7 +38,7 @@ async function open(over: Partial<Note> = {}, answers: Record<string, unknown> =
     [`GET ${HERE}`]: () => now,
     [`PUT ${HERE}`]: (body: { title: string; text: string; version: string }) => {
       if (body.version !== now.version) return new Refusal(409, 'The note was changed meanwhile.', 'note_changed', { note: now });
-      store({ title: body.title.trim(), text: body.text.trim() });
+      store({ title: body.title.trim(), text: body.text.trim(), empty: !body.title.trim() && !body.text.trim() });
       return now;
     },
     'GET /notes': { notes: [] },
@@ -48,6 +48,26 @@ async function open(over: Partial<Note> = {}, answers: Record<string, unknown> =
   return { server, router, store, note: () => now };
 }
 const write = (text: string) => during(fill(field('Text'), text));
+
+describe('leaving', () => {
+  const nothing = { title: '', name: 'Note of Dec 21, 10:00', text: '', empty: true };
+
+  it('deletes a note into which nobody has put anything', async () => {
+    const { server, router } = await open(nothing, { [`DELETE ${HERE}`]: null });
+    await during(router.push('/notes'));
+    expect(server.calls.filter((c) => c.call === `DELETE ${HERE}`).map((c) => c.query)).toEqual([{ if: 'empty' }]);
+    // The list is read once the note is gone.
+    expect(server.calls.map((c) => c.call).slice(-2)).toEqual([`DELETE ${HERE}`, 'GET /notes']);
+  });
+
+  it('keeps one in which somebody has just written', async () => {
+    const { server, router } = await open(nothing, { [`DELETE ${HERE}`]: null });
+    await write('Ship it.');
+    await during(router.push('/notes'));
+    expect(server.sent(`PUT ${HERE}`)).toHaveLength(1);
+    expect(server.sent(`DELETE ${HERE}`)).toEqual([]);
+  });
+});
 
 describe('writing', () => {
   it('saves by itself after a pause, and says so', async () => {

@@ -10,7 +10,6 @@ import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
 import { ANSWER_PROBLEM } from '../lib/labels';
-import { titleOf } from './facts';
 import { writeBrief, type Note } from './server';
 
 const props = defineProps<{ note: Note }>();
@@ -30,7 +29,7 @@ const starting = useAction(async () => { emit('change', await writeBrief(props.n
   </template>
   <MarkdownText v-if="brief?.text" class="brief__text" :text="brief.text" />
   <p v-if="brief?.text && brief.state === 'done'" class="brief__line brief__from">
-    Written {{ dateTime(brief.since!, now) }}<template v-if="brief.from?.length">, from <template v-for="(from, i) in brief.from" :key="from.id">{{ i ? ', ' : '' }}<RouterLink class="link" :to="noteLink(from.id)">{{ titleOf(from) }}</RouterLink> of {{ dateTime(from.at, now) }}</template></template>.
+    Written {{ dateTime(brief.since!, now) }}<template v-if="brief.from?.length">, from <template v-for="(from, i) in brief.from" :key="from.id">{{ i ? ', ' : '' }}<RouterLink class="link" :to="noteLink(from.id)">{{ from.title || 'a note' }}</RouterLink> of {{ dateTime(from.at, now) }}</template></template>.
   </p>
   <button v-if="brief?.state !== 'writing'" type="button" class="btn sm" :class="{ ghost: brief?.text }" :disabled="starting.busy()" @click="starting.run()">
     {{ brief?.text ? 'Write it again' : brief?.problem ? 'Try again' : 'Write a brief' }}

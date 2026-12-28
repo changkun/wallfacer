@@ -1673,6 +1673,10 @@ export interface Note {
   id: string;
   /** empty when it has none */
   title: string;
+  /** what to call it: the title, or what stands for it */
+  name: string;
+  /** nobody has put anything into it yet */
+  empty?: boolean;
   /** Markdown, without the title */
   text: string;
   /** of the title and the text, see [Folder.Save] */
@@ -1718,12 +1722,13 @@ export interface NoteBrief {
 /** An Entry is a note in a list. */
 export interface NoteEntry {
   id: string;
-  title: string;
+  /** as for a [Note] */
+  name: string;
   /** Project is as for a [Note]. */
   project?: string;
   at: string;
   people: string[] | null;
-  /** its first sentence */
+  /** its first sentence, unless that is its name */
   about: string;
   state: NoteWriteUpState;
   /** proposals that nobody has decided about */

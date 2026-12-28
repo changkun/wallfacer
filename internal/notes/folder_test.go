@@ -141,7 +141,7 @@ func TestByHand(t *testing.T) {
 	if want := []string{"2026-11-02 shopping", "broken", "ideas"}; !slices.Equal(ids, want) {
 		t.Fatalf("the list has %q, want %q", ids, want)
 	}
-	if last := list[len(list)-1]; last.ID != "2026-11-02 shopping" || last.At.Format(time.DateOnly) != "2026-11-02" || last.About != "Buy milk." || last.People == nil {
+	if last := list[len(list)-1]; last.ID != "2026-11-02 shopping" || last.At.Format(time.DateOnly) != "2026-11-02" || last.Name != "Buy milk." || last.About != "" || last.People == nil {
 		t.Errorf("the oldest note is %+v", last)
 	}
 	n, err := f.Read("broken")
@@ -208,6 +208,46 @@ func TestList(t *testing.T) {
 	}
 	if _, err := os.Stat(nothing); !os.IsNotExist(err) {
 		t.Error("asking for the notes made a folder")
+	}
+}
+
+// TestName checks how a note is called that nobody has given a title.
+func TestName(t *testing.T) {
+	when := monday.Local().Format("Jan 2, 15:04")
+	for want, n := range map[string]notes.New{
+		"Plan":                 {Title: "Plan", Text: "One."},
+		"Ship it on Friday.":   {Text: "## Later\n\n- **Ship** [it](https://example.com) on Friday. Ben writes the text."},
+		"Note of " + when:      {},
+		"Recording of " + when: {Transcript: []notes.Line{{Speaker: "Emil", Text: "The cache is cold."}}},
+	} {
+		n.At = monday
+		f, _, made := newNote(t, n)
+		if made.Name != want {
+			t.Errorf("the name is %q, want %q", made.Name, want)
+		}
+		list, err := f.List("")
+		if err != nil || len(list) != 1 || list[0].Name != want || list[0].About == want {
+			t.Errorf("the list has %+v, %v, want the name %q and that only once", list, err, want)
+		}
+	}
+}
+
+// TestDeleteEmpty checks that only a note goes into which nobody has put anything.
+func TestDeleteEmpty(t *testing.T) {
+	for name, n := range map[string]notes.New{
+		"title": {Title: "Plan"}, "text": {Text: "One."}, "transcript": {Transcript: []notes.Line{{Text: "Hello."}}}, "event": {Event: &calendar.Event{UID: "1"}}, "nothing": {},
+	} {
+		f, _, made := newNote(t, n)
+		if err := f.DeleteEmpty(made.ID); err != nil {
+			t.Fatal(err)
+		}
+		_, err := f.Read(made.ID)
+		if gone := errors.Is(err, notes.ErrNotFound); gone != (name == "nothing") {
+			t.Errorf("a note with %s: gone is %v", name, gone)
+		}
+	}
+	if err := notes.In(t.TempDir()).DeleteEmpty("x"); !errors.Is(err, notes.ErrNotFound) {
+		t.Errorf("a note that is not there: %v", err)
 	}
 }
 
