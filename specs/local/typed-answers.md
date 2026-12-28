@@ -64,14 +64,17 @@ follows the `http.ResponseWriter`:
 | `reply.JSON(w, status, v)`, with a status that is not a failure | the type of `v` is an answer |
 | `decodeBody[T]`, `decodeOptionalBody[T]` | the body is a `T`, and must or can be there |
 | `fail`, `failWith` | nothing: failures have one form for all routes |
-| `w.WriteHeader(204)` and nothing else | the answer is `null` |
+| `w.WriteHeader(204)` | the answer can be `null` |
+| `w.Write`, `http.ServeContent`, a `Content-Type` that is set | the answer can be a text, and a route that gives nothing else is not in the file: a stream, a file, a page |
 | a function that gets `w`, a function value, a type parameter | followed with what is given to it |
 
-A route whose answer cannot be read this way is an error of the command that names the route and
-the call. Two things repair it: the handler uses a type that says what it is, or the route is
-marked in `Routes` as one that answers with something else than JSON, with the word for it:
-`Gives: "stream"`, `"file"` or `"page"`. The test that compares the generated files with the
-committed ones, which exists, then finds every answer that has changed.
+A call that is none of these is an error of the command that names the route and the place, and the
+handler is written more plainly. The test that compares the generated files with the committed ones,
+which exists, then finds every answer that has changed.
+
+A field of a body can be left out when it is a pointer, a list, a map or a bool, or when its tag has
+`omitzero`, which on a body says just that. The server for several people is read in the same way,
+because the console calls its boards with the same functions.
 
 What a route gives in several forms is written as a union. `ListTasks` with and without pages is
 one of the four.
@@ -123,14 +126,11 @@ parts one by one, and a part in braces takes any text. An answer that is meant t
   that no type finds here. Reading them from the code is possible in the same way, and worth
   it when this has settled.
 - What a stream sends. Its events have names and types of their own.
-- The server for several people. It uses the same handlers for its boards, and its own pages are
-  few.
 
 ## Steps
 
 1. Lists that are never null, on the server and in the generated types.
-2. The reading of the code, `Gives` on the routes without JSON, and `routes.gen.ts`. Handlers that
-   answer with `any` or a map get a type.
+2. The reading of the code and `routes.gen.ts`. Handlers that answer with `any` or a map get a type.
 3. `call`, and the console moves over folder by folder. Writes come first, whose answer goes into a
    store.
 4. `serve` is typed. Stand-ins that were wrong are repaired, and so is what they hid.
