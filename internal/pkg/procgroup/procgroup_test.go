@@ -34,6 +34,10 @@ func TestMain(m *testing.M) {
 		if os.Getenv(role) == "waits" {
 			_ = child.Wait()
 		}
+	case "stubborn":
+		signal.Ignore(syscall.SIGTERM)
+		startChild()
+		time.Sleep(5 * time.Minute)
 	case "grows":
 		for range 50 {
 			startChild()
