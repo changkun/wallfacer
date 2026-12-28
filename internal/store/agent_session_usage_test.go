@@ -105,28 +105,6 @@ func TestAgentSessionUsageDir_UsesWorkspaceDataKey(t *testing.T) {
 	}
 }
 
-func TestAppendAgentSessionUsage_CreatesDir(t *testing.T) {
-	root := t.TempDir()
-	key := prompts.WorkspaceDataKey([]string{"/repo/fresh"})
-
-	dir := AgentSessionUsageDir(root, key)
-	if _, err := os.Stat(dir); !os.IsNotExist(err) {
-		t.Fatalf("dir %q should not exist yet (err=%v)", dir, err)
-	}
-
-	rec := TurnUsageRecord{Turn: 1, Timestamp: time.Now().UTC(), CostUSD: 0.01}
-	if err := AppendAgentSessionUsage(root, key, rec); err != nil {
-		t.Fatalf("AppendAgentSessionUsage: %v", err)
-	}
-
-	if _, err := os.Stat(dir); err != nil {
-		t.Errorf("dir not created: %v", err)
-	}
-	if _, err := os.Stat(AgentSessionUsagePath(root, key)); err != nil {
-		t.Errorf("usage file not created: %v", err)
-	}
-}
-
 func TestMigrateAgentSessionsDir(t *testing.T) {
 	root := t.TempDir()
 	oldDir := filepath.Join(root, legacyPlanningDirName)

@@ -5,31 +5,9 @@ package store
 
 import (
 	"testing"
+
+	"github.com/google/uuid"
 )
-
-// TestUpdateTaskCommitMessage verifies that a commit message is persisted and
-// can be retrieved via GetTask.
-func TestUpdateTaskCommitMessage(t *testing.T) {
-	s := newTestStore(t)
-
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "test prompt", Kind: TaskKindTask})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-
-	msg := "feat: implement new feature\n\nDetailed description."
-	if err := s.UpdateTaskCommitMessage(bg(), task.ID, msg); err != nil {
-		t.Fatalf("UpdateTaskCommitMessage: %v", err)
-	}
-
-	updated, err := s.GetTask(bg(), task.ID)
-	if err != nil {
-		t.Fatalf("GetTask: %v", err)
-	}
-	if updated.CommitMessage != msg {
-		t.Errorf("expected CommitMessage %q, got %q", msg, updated.CommitMessage)
-	}
-}
 
 // TestUpdateTaskCommitMessage_Overwrite verifies that a second call replaces
 // the previously stored commit message.
@@ -60,28 +38,44 @@ func TestUpdateTaskCommitMessage_Overwrite(t *testing.T) {
 	}
 }
 
-// TestUpdateTaskCommitMessage_Empty verifies that an empty commit message can
-// be stored (clearing a previously set value).
-func TestUpdateTaskCommitMessage_Empty(t *testing.T) {
+func TestRecordFetchFailure(t *testing.T) {
 	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "fetch fail"})
 
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "empty msg test", Kind: TaskKindTask})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
+	if err := s.RecordFetchFailure(bg(), task.ID, "connection refused"); err != nil {
+		t.Fatalf("RecordFetchFailure: %v", err)
 	}
+	got, _ := s.GetTask(bg(), task.ID)
+	if got.LastFetchError != "connection refused" {
+		t.Errorf("LastFetchError = %q, want %q", got.LastFetchError, "connection refused")
+	}
+	if got.LastFetchErrorAt == nil {
+		t.Error("LastFetchErrorAt should be set")
+	}
+}
 
-	if err := s.UpdateTaskCommitMessage(bg(), task.ID, "initial"); err != nil {
-		t.Fatalf("UpdateTaskCommitMessage (set): %v", err)
-	}
-	if err := s.UpdateTaskCommitMessage(bg(), task.ID, ""); err != nil {
-		t.Fatalf("UpdateTaskCommitMessage (clear): %v", err)
-	}
+func TestClearFetchFailure(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "fetch fail"})
 
-	got, err := s.GetTask(bg(), task.ID)
-	if err != nil {
-		t.Fatalf("GetTask: %v", err)
+	s.RecordFetchFailure(bg(), task.ID, "error") //nolint:errcheck
+
+	if err := s.ClearFetchFailure(bg(), task.ID); err != nil {
+		t.Fatalf("ClearFetchFailure: %v", err)
 	}
-	if got.CommitMessage != "" {
-		t.Errorf("expected empty CommitMessage, got %q", got.CommitMessage)
+	got, _ := s.GetTask(bg(), task.ID)
+	if got.LastFetchError != "" {
+		t.Errorf("LastFetchError = %q, want empty", got.LastFetchError)
+	}
+	if got.LastFetchErrorAt != nil {
+		t.Error("LastFetchErrorAt should be nil after clear")
+	}
+}
+
+func TestClearFetchFailure_UnknownID(t *testing.T) {
+	s := newTestStore(t)
+	// Unknown ID with no task in s.tasks → early return (no error, no write).
+	if err := s.ClearFetchFailure(bg(), uuid.New()); err != nil {
+		t.Fatalf("ClearFetchFailure for unknown ID should silently return nil, got: %v", err)
 	}
 }

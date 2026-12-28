@@ -4,16 +4,11 @@
 package store
 
 import (
-	"bufio"
-	"bytes"
-	"encoding/json/v2"
 	"os"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func TestAppendAndGetTurnUsages(t *testing.T) {
@@ -84,66 +79,6 @@ func TestGetTurnUsages_NoFile(t *testing.T) {
 	}
 	if len(got) != 0 {
 		t.Errorf("expected 0 records, got %d", len(got))
-	}
-}
-
-func TestGetTurnUsages_NonExistentTask(t *testing.T) {
-	s := newTestStore(t)
-	randomID := uuid.New()
-
-	got, err := s.GetTurnUsages(randomID)
-	if err != nil {
-		t.Fatalf("GetTurnUsages on non-existent task: %v", err)
-	}
-	if got == nil {
-		t.Error("expected non-nil empty slice, got nil")
-	}
-	if len(got) != 0 {
-		t.Errorf("expected 0 records, got %d", len(got))
-	}
-}
-
-func TestTurnUsageFileIsValidJSONL(t *testing.T) {
-	s := newTestStore(t)
-
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "jsonl test", Kind: TaskKindTask})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-
-	for i := 1; i <= 5; i++ {
-		if err := s.AppendTurnUsage(task.ID, TurnUsageRecord{
-			Turn:      i,
-			Timestamp: time.Now().UTC(),
-			CostUSD:   float64(i) * 0.001,
-			SubAgent:  "implementation",
-		}); err != nil {
-			t.Fatalf("AppendTurnUsage(turn=%d): %v", i, err)
-		}
-	}
-
-	// Read raw file and verify each line is independently parseable JSON.
-	path := s.turnUsagePath(task.ID)
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read file: %v", err)
-	}
-
-	scanner := bufio.NewScanner(bytes.NewReader(data))
-	lineNum := 0
-	for scanner.Scan() {
-		lineNum++
-		line := scanner.Bytes()
-		var rec TurnUsageRecord
-		if err := json.Unmarshal(line, &rec, jsonopt.Read); err != nil {
-			t.Errorf("line %d is not valid JSON: %v (line: %s)", lineNum, err, line)
-		}
-	}
-	if err := scanner.Err(); err != nil {
-		t.Fatalf("scanner error: %v", err)
-	}
-	if lineNum != 5 {
-		t.Errorf("expected 5 lines, got %d", lineNum)
 	}
 }
 

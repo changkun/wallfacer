@@ -58,15 +58,6 @@ func TestMutateTask_UpdatedAtPersistedAfterRefactoredMethod(t *testing.T) {
 	}
 }
 
-// TestMutateTask_ErrorOnTaskNotFound verifies that mutateTask propagates a
-// "task not found" error when the supplied ID does not exist.
-func TestMutateTask_ErrorOnTaskNotFound(t *testing.T) {
-	s := newTestStore(t)
-	if err := s.UpdateTaskPosition(bg(), uuid.New(), 1); err == nil {
-		t.Fatal("expected error for non-existent task, got nil")
-	}
-}
-
 // TestMutateTask_AbortOnFnError verifies that when fn returns an error the task
 // is not saved and UpdatedAt is not changed.
 func TestMutateTask_AbortOnFnError(t *testing.T) {
@@ -411,5 +402,18 @@ func TestResetTaskForRetry_RefreshesSearchIndex(t *testing.T) {
 	}
 	if len(oldHits) != 0 {
 		t.Fatalf("expected old prompt to be unfindable: got %d hits, want 0", len(oldHits))
+	}
+}
+
+func TestBuildAndSaveSummary_WithOversight(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "summary"})
+	s.SaveOversight(task.ID, TaskOversight{Status: OversightStatusReady, Phases: []OversightPhase{{Title: "P1"}, {Title: "P2"}}}) //nolint:errcheck
+	s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusInProgress)                                                                  //nolint:errcheck
+	s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusDone)                                                                        //nolint:errcheck
+	s.WaitCompaction()
+	summary, _ := s.LoadSummary(task.ID)
+	if summary == nil || summary.PhaseCount != 2 {
+		t.Error("expected summary with PhaseCount=2")
 	}
 }

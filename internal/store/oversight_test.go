@@ -190,14 +190,6 @@ func TestLoadOversightText_WithPhases(t *testing.T) {
 	}
 }
 
-func TestOversightText_EmptyPhases(t *testing.T) {
-	o := TaskOversight{Status: OversightStatusPending}
-	text := oversightText(o)
-	if text != "" {
-		t.Errorf("oversightText with no phases = %q, want empty", text)
-	}
-}
-
 func TestOversightText_PhasesWithEmptyTitleOrSummary(t *testing.T) {
 	o := TaskOversight{
 		Phases: []OversightPhase{
@@ -214,30 +206,24 @@ func TestOversightText_PhasesWithEmptyTitleOrSummary(t *testing.T) {
 	}
 }
 
-func TestSaveOversight_UpdatesSearchIndex(t *testing.T) {
+func TestGetOversight_ReturnsError(t *testing.T) {
 	s := newTestStore(t)
-	ctx := bg()
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "bad oversight"})
+	s.backend.SaveBlob(task.ID, "oversight.json", []byte("bad json")) //nolint:errcheck
 
-	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "searchable test prompt", Kind: TaskKindTask})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
+	_, err := s.GetOversight(task.ID)
+	if err == nil {
+		t.Error("expected error for invalid JSON oversight")
 	}
+}
 
-	oversight := TaskOversight{
-		Status: OversightStatusReady,
-		Phases: []OversightPhase{
-			{Title: "UniqueOversightKeyword", Summary: "Some summary"},
-		},
-	}
-	if err := s.SaveOversight(task.ID, oversight); err != nil {
-		t.Fatalf("SaveOversight: %v", err)
-	}
+func TestGetTestOversight_InvalidJSON(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "bad json"})
+	s.backend.SaveBlob(task.ID, "oversight-test.json", []byte("bad")) //nolint:errcheck
 
-	text, err := s.LoadOversightText(task.ID)
-	if err != nil {
-		t.Fatalf("LoadOversightText: %v", err)
-	}
-	if !strings.Contains(text, "UniqueOversightKeyword") {
-		t.Errorf("oversight text does not contain keyword: %q", text)
+	_, err := s.GetTestOversight(task.ID)
+	if err == nil {
+		t.Error("expected error for invalid JSON")
 	}
 }

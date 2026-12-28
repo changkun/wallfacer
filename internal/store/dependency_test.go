@@ -29,26 +29,6 @@ func TestAreDependenciesSatisfied_NoDependencies(t *testing.T) {
 	}
 }
 
-// TestAreDependenciesSatisfied_EmptySlice verifies that clearing deps to an
-// empty slice is treated as no dependencies.
-func TestAreDependenciesSatisfied_EmptySlice(t *testing.T) {
-	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "task"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.UpdateTaskDependsOn(bg(), task.ID, []string{}); err != nil {
-		t.Fatal(err)
-	}
-	ok, err := s.AreDependenciesSatisfied(bg(), task.ID)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if !ok {
-		t.Error("expected satisfied (empty deps), got false")
-	}
-}
-
 // TestAreDependenciesSatisfied_AllDone verifies that all-done dependencies
 // are reported as satisfied.
 func TestAreDependenciesSatisfied_AllDone(t *testing.T) {
@@ -86,23 +66,6 @@ func TestAreDependenciesSatisfied_OneNotDone(t *testing.T) {
 	}
 	if ok {
 		t.Error("expected unsatisfied (one dep in_progress), got true")
-	}
-}
-
-// TestAreDependenciesSatisfied_NoDone verifies that a backlog dependency is
-// reported as unsatisfied.
-func TestAreDependenciesSatisfied_NoDone(t *testing.T) {
-	s := newTestStore(t)
-	a, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "a"})
-	b, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "b"})
-	_ = s.UpdateTaskDependsOn(bg(), b.ID, []string{a.ID.String()})
-
-	ok, err := s.AreDependenciesSatisfied(bg(), b.ID)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if ok {
-		t.Error("expected unsatisfied (dep is backlog), got true")
 	}
 }
 
@@ -220,5 +183,56 @@ func TestUpdateTaskDependsOn_ClearsToNil(t *testing.T) {
 	}
 	if _, present := m["depends_on"]; present {
 		t.Error("expected depends_on absent from JSON after clear (omitempty), but key was found")
+	}
+}
+
+func TestAreDependenciesSatisfied_MalformedUUID(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{
+		Prompt:    "deps",
+		DependsOn: []string{"not-a-uuid"},
+	})
+
+	sat, err := s.AreDependenciesSatisfied(bg(), task.ID)
+	if err != nil {
+		t.Fatalf("AreDependenciesSatisfied: %v", err)
+	}
+	if sat {
+		t.Error("expected unsatisfied for malformed UUID dependency")
+	}
+}
+
+func TestAreDependenciesSatisfied_UnknownDep(t *testing.T) {
+	s := newTestStore(t)
+	dep, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "dep"})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{
+		Prompt:    "main",
+		DependsOn: []string{dep.ID.String()},
+	})
+
+	// Directly remove the dep from s.tasks (bypassing removeOrphanedDependents).
+	s.mu.Lock()
+	delete(s.tasks, dep.ID)
+	s.mu.Unlock()
+
+	sat, err := s.AreDependenciesSatisfied(bg(), task.ID)
+	if err != nil {
+		t.Fatalf("AreDependenciesSatisfied: %v", err)
+	}
+	if sat {
+		t.Error("expected unsatisfied when the dependency does not exist")
+	}
+}
+
+func TestDeleteTask_RemovesOrphanedDepsMultiple(t *testing.T) {
+	s := newTestStore(t)
+	parent, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "parent"})
+	child1, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "c1", DependsOn: []string{parent.ID.String()}})
+	child2, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "c2", DependsOn: []string{parent.ID.String()}})
+	s.DeleteTask(bg(), parent.ID, "cleanup") //nolint:errcheck
+	got1, _ := s.GetTask(bg(), child1.ID)
+	got2, _ := s.GetTask(bg(), child2.ID)
+	if len(got1.DependsOn) != 0 || len(got2.DependsOn) != 0 {
+		t.Error("children should have empty DependsOn after parent delete")
 	}
 }

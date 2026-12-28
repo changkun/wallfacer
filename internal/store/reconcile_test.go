@@ -4,6 +4,7 @@
 package store
 
 import (
+	"context"
 	"testing"
 	"time"
 )
@@ -89,5 +90,34 @@ func TestRebuildSearchIndex(t *testing.T) {
 	}
 	if repaired2 != 0 {
 		t.Errorf("expected 0 repaired on second call (idempotent), got %d", repaired2)
+	}
+}
+
+func TestRebuildSearchIndex_CancelledContext(t *testing.T) {
+	s := newTestStore(t)
+	for range 10 {
+		s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "rebuild"}) //nolint:errcheck
+	}
+	ctx, cancel := context.WithCancel(bg())
+	cancel()
+	_, err := s.RebuildSearchIndex(ctx)
+	if err == nil {
+		t.Error("expected error from cancelled context")
+	}
+}
+
+func TestRebuildSearchIndex_RepairsChangedEntries(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "rebuild repair"})
+	s.SaveOversight(task.ID, TaskOversight{Status: OversightStatusReady, Phases: []OversightPhase{{Title: "Phase1", Summary: "New"}}}) //nolint:errcheck
+	s.mu.Lock()
+	if entry, ok := s.searchIndex[task.ID]; ok {
+		entry.oversight = "stale"
+		s.searchIndex[task.ID] = entry
+	}
+	s.mu.Unlock()
+	repaired, _ := s.RebuildSearchIndex(bg())
+	if repaired == 0 {
+		t.Error("expected at least 1 repaired entry")
 	}
 }

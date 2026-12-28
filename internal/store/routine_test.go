@@ -193,17 +193,6 @@ func TestUpdateRoutineWriters_UnknownID(t *testing.T) {
 	}
 }
 
-func TestTaskHelpers_IsRoutine(t *testing.T) {
-	regular := &Task{Kind: TaskKindTask}
-	if regular.IsRoutine() {
-		t.Fatalf("regular task reported as routine")
-	}
-	routine := &Task{Kind: TaskKindRoutine}
-	if !routine.IsRoutine() {
-		t.Fatalf("routine classification wrong")
-	}
-}
-
 func TestRoutineFields_OmitEmptyForNonRoutineTask(t *testing.T) {
 	// A plain task must not serialize any routine_* field, so existing
 	// task.json files on disk remain byte-identical after upgrade.

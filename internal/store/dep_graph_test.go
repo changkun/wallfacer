@@ -83,3 +83,11 @@ func unknownScore(s *Store) int {
 	id := uuid.New()
 	return s.CriticalPathScores([]uuid.UUID{id})[id]
 }
+
+func TestCriticalPathScores_MalformedDep(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "bad dep", DependsOn: []string{"not-a-uuid"}})
+	if score := s.CriticalPathScores([]uuid.UUID{task.ID})[task.ID]; score != 1 {
+		t.Errorf("expected 1, got %d", score)
+	}
+}

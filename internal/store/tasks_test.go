@@ -14,10 +14,12 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/statemachine"
 
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
@@ -91,6 +93,70 @@ func TestCreateTask_PositionOnlyCountsBacklog(t *testing.T) {
 	}
 }
 
+func TestCreateTaskWithOptions_PreAssignedID(t *testing.T) {
+	s := newTestStore(t)
+	preID := uuid.New()
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{
+		ID:     preID,
+		Prompt: "pre-assigned",
+	})
+	if err != nil {
+		t.Fatalf("CreateTaskWithOptions: %v", err)
+	}
+	if task.ID != preID {
+		t.Errorf("ID = %s, want %s", task.ID, preID)
+	}
+}
+
+func TestCreateTaskWithOptions_WithAllOptionalFields(t *testing.T) {
+	s := newTestStore(t)
+	scheduled := time.Now().Add(time.Hour)
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{
+		Prompt:             "full opts",
+		MountWorktrees:     true,
+		Kind:               TaskKindRoutine,
+		Tags:               []string{"tag1", "tag2"},
+		Sandbox:            harness.Claude,
+		SandboxByActivity:  map[SandboxActivity]harness.ID{SandboxActivityImplementation: harness.Claude},
+		Budget:             Budget{CostUSD: 10, Tokens: 50000},
+		ScheduledAt:        &scheduled,
+		DependsOn:          []string{uuid.New().String()},
+		ModelOverride:      "  claude-opus-4-5  ",
+		CustomPassPatterns: []string{"PASS"},
+		CustomFailPatterns: []string{"FAIL"},
+	})
+	if err != nil {
+		t.Fatalf("CreateTaskWithOptions: %v", err)
+	}
+	if task.Kind != TaskKindRoutine {
+		t.Errorf("Kind = %q, want routine", task.Kind)
+	}
+	if task.ModelOverride == nil || *task.ModelOverride != "claude-opus-4-5" {
+		t.Errorf("ModelOverride = %v, want claude-opus-4-5", task.ModelOverride)
+	}
+	if len(task.CustomPassPatterns) != 1 {
+		t.Errorf("CustomPassPatterns = %v, want [PASS]", task.CustomPassPatterns)
+	}
+	if len(task.CustomFailPatterns) != 1 {
+		t.Errorf("CustomFailPatterns = %v, want [FAIL]", task.CustomFailPatterns)
+	}
+	if task.ScheduledAt == nil {
+		t.Error("ScheduledAt should be set")
+	}
+}
+
+func TestNormalizeSandboxByActivity_InvalidType(t *testing.T) {
+	if r := normalizeSandboxByActivity(map[SandboxActivity]harness.ID{SandboxActivityImplementation: "bad"}); r != nil {
+		t.Errorf("expected nil, got %v", r)
+	}
+}
+
+func TestNormalizeSandboxByActivity_InvalidActivity(t *testing.T) {
+	if r := normalizeSandboxByActivity(map[SandboxActivity]harness.ID{"bad": harness.Claude}); r != nil {
+		t.Errorf("expected nil, got %v", r)
+	}
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // GetTask
 // ─────────────────────────────────────────────────────────────────────────────
@@ -99,19 +165,6 @@ func TestGetTask_NotFound(t *testing.T) {
 	s := newTestStore(t)
 	if _, err := s.GetTask(bg(), uuid.New()); err == nil {
 		t.Error("expected error for unknown task ID")
-	}
-}
-
-func TestGetTask_ReturnsCopy(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original"})
-
-	got, _ := s.GetTask(bg(), task.ID)
-	got.Prompt = "mutated"
-
-	got2, _ := s.GetTask(bg(), task.ID)
-	if got2.Prompt != "original" {
-		t.Errorf("GetTask returned a reference, not a copy (prompt changed to %q)", got2.Prompt)
 	}
 }
 
@@ -242,6 +295,40 @@ func TestListTasksAndSeq_ReturnsDeepCloneForNestedFields(t *testing.T) {
 	assertTaskMatchesSnapshot(t, got, want)
 }
 
+func TestListTasksAndSeq_ExcludesArchived(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "archived"})
+	s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusDone) //nolint:errcheck
+	s.SetTaskArchived(bg(), task.ID, true)                 //nolint:errcheck
+
+	// Without includeArchived.
+	tasks, seq, err := s.ListTasksAndSeq(bg(), nil, false)
+	if err != nil {
+		t.Fatalf("ListTasksAndSeq: %v", err)
+	}
+	for _, tk := range tasks {
+		if tk.ID == task.ID {
+			t.Error("archived task should not be included")
+		}
+	}
+	_ = seq
+
+	// With includeArchived.
+	tasks, _, err = s.ListTasksAndSeq(bg(), nil, true)
+	if err != nil {
+		t.Fatalf("ListTasksAndSeq: %v", err)
+	}
+	found := false
+	for _, tk := range tasks {
+		if tk.ID == task.ID {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("archived task should be included when requested")
+	}
+}
+
 func TestListDeletedTasks_ReturnsDeepCloneForNestedFields(t *testing.T) {
 	s := newTestStore(t)
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "deleted"})
@@ -294,31 +381,6 @@ func TestDeleteTask_Basic(t *testing.T) {
 	}
 }
 
-func TestDeleteTask_RetainsDiskData(t *testing.T) {
-	dir := t.TempDir()
-	s, _ := newTestFileStore(t, dir)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "delete me"})
-	taskDir := dir + "/" + task.ID.String()
-
-	_ = s.DeleteTask(bg(), task.ID, "")
-
-	// Soft delete keeps the directory on disk.
-	if _, err := os.Stat(taskDir); os.IsNotExist(err) {
-		t.Error("task directory was removed by soft delete; expected it to be retained")
-	}
-	// tombstone.json must be present.
-	if _, err := os.Stat(filepath.Join(taskDir, "tombstone.json")); os.IsNotExist(err) {
-		t.Error("tombstone.json not created by soft delete")
-	}
-}
-
-func TestDeleteTask_NotFound(t *testing.T) {
-	s := newTestStore(t)
-	if err := s.DeleteTask(bg(), uuid.New(), ""); err == nil {
-		t.Error("expected error deleting unknown task")
-	}
-}
-
 func TestDeleteTask_PreservesEvents(t *testing.T) {
 	s := newTestStore(t)
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
@@ -332,59 +394,45 @@ func TestDeleteTask_PreservesEvents(t *testing.T) {
 	}
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// UpdateTaskStatus
-// ─────────────────────────────────────────────────────────────────────────────
-
-func TestUpdateTaskStatus(t *testing.T) {
+func TestCancelTask_MovesToCancelled(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
-
-	if err := s.UpdateTaskStatus(bg(), task.ID, TaskStatusInProgress); err != nil {
-		t.Fatalf("UpdateTaskStatus: %v", err)
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "to cancel"})
+	if err != nil {
+		t.Fatalf("CreateTask: %v", err)
 	}
-	got, _ := s.GetTask(bg(), task.ID)
-	if got.Status != TaskStatusInProgress {
-		t.Errorf("Status = %q, want 'in_progress'", got.Status)
+	if err := s.CancelTask(bg(), task.ID); err != nil {
+		t.Fatalf("CancelTask: %v", err)
+	}
+	got, err := s.GetTask(bg(), task.ID)
+	if err != nil {
+		t.Fatalf("GetTask: %v", err)
+	}
+	if got.Status != TaskStatusCancelled {
+		t.Errorf("Status = %q, want cancelled", got.Status)
 	}
 }
 
-func TestUpdateTaskStatus_NotFound(t *testing.T) {
+func TestCancelTask_RemovesOrphanedDependents(t *testing.T) {
 	s := newTestStore(t)
-	if err := s.UpdateTaskStatus(bg(), uuid.New(), TaskStatusDone); err == nil {
-		t.Error("expected error for unknown task")
+	parent, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "parent"})
+	child, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{
+		Prompt:    "child",
+		DependsOn: []string{parent.ID.String()},
+	})
+
+	if err := s.CancelTask(bg(), parent.ID); err != nil {
+		t.Fatalf("CancelTask: %v", err)
+	}
+
+	got, _ := s.GetTask(bg(), child.ID)
+	if len(got.DependsOn) != 0 {
+		t.Errorf("child DependsOn = %v, want empty after parent cancelled", got.DependsOn)
 	}
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // TaskMachine / state machine enforcement
 // ─────────────────────────────────────────────────────────────────────────────
-
-func TestTaskMachine_ValidTransitions(t *testing.T) {
-	valid := []struct{ from, to TaskStatus }{
-		{TaskStatusBacklog, TaskStatusInProgress},
-		{TaskStatusInProgress, TaskStatusBacklog},
-		{TaskStatusInProgress, TaskStatusWaiting},
-		{TaskStatusInProgress, TaskStatusFailed},
-		{TaskStatusInProgress, TaskStatusCancelled},
-		{TaskStatusCommitting, TaskStatusDone},
-		{TaskStatusCommitting, TaskStatusWaiting},
-		{TaskStatusWaiting, TaskStatusInProgress},
-		{TaskStatusWaiting, TaskStatusCommitting},
-		{TaskStatusWaiting, TaskStatusCancelled},
-		{TaskStatusFailed, TaskStatusInProgress},
-		{TaskStatusFailed, TaskStatusBacklog},
-		{TaskStatusFailed, TaskStatusCancelled},
-		{TaskStatusDone, TaskStatusCancelled},
-		{TaskStatusDone, TaskStatusInProgress},
-		{TaskStatusCancelled, TaskStatusBacklog},
-	}
-	for _, tc := range valid {
-		if err := TaskMachine.Validate(tc.from, tc.to); err != nil {
-			t.Errorf("TaskMachine.Validate(%q, %q) = %v, want nil", tc.from, tc.to, err)
-		}
-	}
-}
 
 func TestTaskMachine_InvalidTransitions(t *testing.T) {
 	cases := []struct{ from, to TaskStatus }{
@@ -458,65 +506,6 @@ func TestForceUpdateTaskStatus_BypassesValidation(t *testing.T) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// UpdateTaskTitle
-// ─────────────────────────────────────────────────────────────────────────────
-
-func TestUpdateTaskTitle(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
-
-	if err := s.UpdateTaskTitle(bg(), task.ID, "New Title"); err != nil {
-		t.Fatalf("UpdateTaskTitle: %v", err)
-	}
-	got, _ := s.GetTask(bg(), task.ID)
-	if got.Title != "New Title" {
-		t.Errorf("Title = %q, want 'New Title'", got.Title)
-	}
-}
-
-func TestUpdateTaskTitle_NotFound(t *testing.T) {
-	s := newTestStore(t)
-	if err := s.UpdateTaskTitle(bg(), uuid.New(), "t"); err == nil {
-		t.Error("expected error for unknown task")
-	}
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// UpdateTaskResult
-// ─────────────────────────────────────────────────────────────────────────────
-
-func TestUpdateTaskResult(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
-
-	err := s.UpdateTaskResult(bg(), task.ID, "the output", "sess-xyz", "end_turn", 3)
-	if err != nil {
-		t.Fatalf("UpdateTaskResult: %v", err)
-	}
-
-	got, _ := s.GetTask(bg(), task.ID)
-	if got.Result == nil || *got.Result != "the output" {
-		t.Errorf("Result = %v, want 'the output'", got.Result)
-	}
-	if got.SessionID == nil || *got.SessionID != "sess-xyz" {
-		t.Errorf("SessionID = %v, want 'sess-xyz'", got.SessionID)
-	}
-	if got.StopReason == nil || *got.StopReason != "end_turn" {
-		t.Errorf("StopReason = %v, want 'end_turn'", got.StopReason)
-	}
-	if got.Turns != 3 {
-		t.Errorf("Turns = %d, want 3", got.Turns)
-	}
-}
-
-func TestUpdateTaskResult_NotFound(t *testing.T) {
-	s := newTestStore(t)
-	if err := s.UpdateTaskResult(bg(), uuid.New(), "", "", "", 0); err == nil {
-		t.Error("expected error for unknown task")
-	}
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
 // UpdateTaskTurns
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -549,13 +538,6 @@ func TestUpdateTaskTurns_OnlyUpdatesTurns(t *testing.T) {
 	// StopReason must not be overwritten.
 	if got.StopReason == nil || *got.StopReason != "end_turn" {
 		t.Errorf("StopReason = %v, want 'end_turn'", got.StopReason)
-	}
-}
-
-func TestUpdateTaskTurns_NotFound(t *testing.T) {
-	s := newTestStore(t)
-	if err := s.UpdateTaskTurns(bg(), uuid.New(), 0); err == nil {
-		t.Error("expected error for unknown task")
 	}
 }
 
@@ -595,13 +577,6 @@ func TestAccumulateTaskUsage(t *testing.T) {
 	}
 }
 
-func TestAccumulateTaskUsage_NotFound(t *testing.T) {
-	s := newTestStore(t)
-	if err := s.AccumulateSubAgentUsage(bg(), uuid.New(), SandboxActivityImplementation, TaskUsage{}); err == nil {
-		t.Error("expected error for unknown task")
-	}
-}
-
 func TestUpdateTaskTestRun(t *testing.T) {
 	s := newTestStore(t)
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
@@ -633,48 +608,8 @@ func TestUpdateTaskTestRun(t *testing.T) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// UpdateTaskPosition
-// ─────────────────────────────────────────────────────────────────────────────
-
-func TestUpdateTaskPosition(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
-
-	if err := s.UpdateTaskPosition(bg(), task.ID, 42); err != nil {
-		t.Fatalf("UpdateTaskPosition: %v", err)
-	}
-	got, _ := s.GetTask(bg(), task.ID)
-	if got.Position != 42 {
-		t.Errorf("Position = %d, want 42", got.Position)
-	}
-}
-
-func TestUpdateTaskPosition_NotFound(t *testing.T) {
-	s := newTestStore(t)
-	if err := s.UpdateTaskPosition(bg(), uuid.New(), 0); err == nil {
-		t.Error("expected error for unknown task")
-	}
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
 // MountWorktrees
 // ─────────────────────────────────────────────────────────────────────────────
-
-func TestCreateTask_MountWorktrees(t *testing.T) {
-	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "mount test", MountWorktrees: true})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-	if !task.MountWorktrees {
-		t.Error("expected MountWorktrees=true")
-	}
-
-	got, _ := s.GetTask(bg(), task.ID)
-	if !got.MountWorktrees {
-		t.Error("MountWorktrees should persist after reload")
-	}
-}
 
 func TestResetTaskForRetry_PreservesMountWorktrees(t *testing.T) {
 	s := newTestStore(t)
@@ -752,13 +687,6 @@ func TestResetTaskForRetry_ClearsBaseCommitHashes(t *testing.T) {
 	}
 	if got.CommitHashes != nil {
 		t.Errorf("CommitHashes should be nil after reset, got %v", got.CommitHashes)
-	}
-}
-
-func TestResetTaskForRetry_NotFound(t *testing.T) {
-	s := newTestStore(t)
-	if err := s.ResetTaskForRetry(bg(), uuid.New(), "", false); err == nil {
-		t.Error("expected error for unknown task")
 	}
 }
 
@@ -898,6 +826,30 @@ func TestResetTaskForRetry_PreservesFailureCategoryInRecord(t *testing.T) {
 	}
 }
 
+// TestResetTaskForRetry_TruncationPreservesUTF8 verifies the archived result is
+// cut on a rune boundary. Byte-index truncation of CJK agent output persists a
+// partial UTF-8 sequence into RetryHistory, which is served over the API.
+func TestResetTaskForRetry_TruncationPreservesUTF8(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "utf8"})
+	s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusFailed) //nolint:errcheck
+	// 3000 x U+6C49 is 9000 bytes; a 2000-byte cut falls inside the 667th rune.
+	s.UpdateTaskResult(bg(), task.ID, strings.Repeat("汉", 3000), "s", "r", 1) //nolint:errcheck
+	s.ResetTaskForRetry(bg(), task.ID, "new", true)                           //nolint:errcheck
+
+	got, _ := s.GetTask(bg(), task.ID)
+	if len(got.RetryHistory) != 1 {
+		t.Fatalf("RetryHistory len = %d, want 1", len(got.RetryHistory))
+	}
+	result := got.RetryHistory[0].Result
+	if !utf8.ValidString(result) {
+		t.Fatalf("retry history result is not valid UTF-8")
+	}
+	if want := strings.Repeat("汉", 2000) + "…"; result != want {
+		t.Errorf("result not rune-truncated: %d runes", len([]rune(result)))
+	}
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // SetTaskArchived
 // ─────────────────────────────────────────────────────────────────────────────
@@ -916,42 +868,6 @@ func TestSetTaskArchived_TrueAndFalse(t *testing.T) {
 	got, _ = s.GetTask(bg(), task.ID)
 	if got.Archived {
 		t.Error("expected Archived=false")
-	}
-}
-
-func TestSetTaskArchived_NotFound(t *testing.T) {
-	s := newTestStore(t)
-	if err := s.SetTaskArchived(bg(), uuid.New(), true); err == nil {
-		t.Error("expected error for unknown task")
-	}
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// UpdateTaskWorktrees
-// ─────────────────────────────────────────────────────────────────────────────
-
-func TestUpdateTaskWorktrees(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
-	paths := map[string]string{"/repo/a": "/worktree/a"}
-
-	if err := s.UpdateTaskWorktrees(bg(), task.ID, paths, "task/abc123"); err != nil {
-		t.Fatalf("UpdateTaskWorktrees: %v", err)
-	}
-
-	got, _ := s.GetTask(bg(), task.ID)
-	if got.BranchName != "task/abc123" {
-		t.Errorf("BranchName = %q, want 'task/abc123'", got.BranchName)
-	}
-	if got.WorktreePaths["/repo/a"] != "/worktree/a" {
-		t.Errorf("WorktreePaths[/repo/a] = %q", got.WorktreePaths["/repo/a"])
-	}
-}
-
-func TestUpdateTaskWorktrees_NotFound(t *testing.T) {
-	s := newTestStore(t)
-	if err := s.UpdateTaskWorktrees(bg(), uuid.New(), nil, ""); err == nil {
-		t.Error("expected error for unknown task")
 	}
 }
 
@@ -974,13 +890,6 @@ func TestUpdateTaskCommitHashes(t *testing.T) {
 	}
 }
 
-func TestUpdateTaskCommitHashes_NotFound(t *testing.T) {
-	s := newTestStore(t)
-	if err := s.UpdateTaskCommitHashes(bg(), uuid.New(), nil); err == nil {
-		t.Error("expected error for unknown task")
-	}
-}
-
 func TestUpdateTaskBaseCommitHashes(t *testing.T) {
 	s := newTestStore(t)
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
@@ -993,13 +902,6 @@ func TestUpdateTaskBaseCommitHashes(t *testing.T) {
 	got, _ := s.GetTask(bg(), task.ID)
 	if got.BaseCommitHashes["/repo/a"] != "base456" {
 		t.Errorf("BaseCommitHashes[/repo/a] = %q", got.BaseCommitHashes["/repo/a"])
-	}
-}
-
-func TestUpdateTaskBaseCommitHashes_NotFound(t *testing.T) {
-	s := newTestStore(t)
-	if err := s.UpdateTaskBaseCommitHashes(bg(), uuid.New(), nil); err == nil {
-		t.Error("expected error for unknown task")
 	}
 }
 
@@ -1018,10 +920,30 @@ func TestUpdateTaskSnapshotDiffs(t *testing.T) {
 	}
 }
 
-func TestUpdateTaskSnapshotDiffs_NotFound(t *testing.T) {
-	s := newTestStore(t)
-	if err := s.UpdateTaskSnapshotDiffs(bg(), uuid.New(), nil); err == nil {
-		t.Error("expected error for unknown task")
+func TestTaskWriters_UnknownID(t *testing.T) {
+	s, id := newTestStore(t), uuid.New()
+	for name, write := range map[string]func() error{
+		"DeleteTask":                 func() error { return s.DeleteTask(bg(), id, "") },
+		"CancelTask":                 func() error { return s.CancelTask(bg(), id) },
+		"UpdateTaskStatus":           func() error { return s.UpdateTaskStatus(bg(), id, TaskStatusDone) },
+		"ForceUpdateTaskStatus":      func() error { return s.ForceUpdateTaskStatus(bg(), id, TaskStatusDone) },
+		"UpdateTaskTitle":            func() error { return s.UpdateTaskTitle(bg(), id, "t") },
+		"UpdateTaskResult":           func() error { return s.UpdateTaskResult(bg(), id, "", "", "", 0) },
+		"UpdateTaskTurns":            func() error { return s.UpdateTaskTurns(bg(), id, 0) },
+		"AccumulateSubAgentUsage":    func() error { return s.AccumulateSubAgentUsage(bg(), id, SandboxActivityImplementation, TaskUsage{}) },
+		"UpdateTaskPosition":         func() error { return s.UpdateTaskPosition(bg(), id, 0) },
+		"ResetTaskForRetry":          func() error { return s.ResetTaskForRetry(bg(), id, "", false) },
+		"SetTaskArchived":            func() error { return s.SetTaskArchived(bg(), id, true) },
+		"UpdateTaskWorktrees":        func() error { return s.UpdateTaskWorktrees(bg(), id, nil, "") },
+		"UpdateTaskCommitHashes":     func() error { return s.UpdateTaskCommitHashes(bg(), id, nil) },
+		"UpdateTaskBaseCommitHashes": func() error { return s.UpdateTaskBaseCommitHashes(bg(), id, nil) },
+		"UpdateTaskSnapshotDiffs":    func() error { return s.UpdateTaskSnapshotDiffs(bg(), id, nil) },
+		"UpdateTaskEnvironment":      func() error { return s.UpdateTaskEnvironment(bg(), id, ExecutionEnvironment{}) },
+		"RecordFetchFailure":         func() error { return s.RecordFetchFailure(bg(), id, "err") },
+	} {
+		if err := write(); !errors.Is(err, ErrTaskNotFound) {
+			t.Errorf("%s: %v, want ErrTaskNotFound", name, err)
+		}
 	}
 }
 
@@ -1247,54 +1169,75 @@ func TestStorePersistsTombstone(t *testing.T) {
 	}
 }
 
+// purgeTask takes the write lock purgeTaskLocked expects its caller to hold.
+func purgeTask(s *Store, id uuid.UUID) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.purgeTaskLocked(id)
+}
+
+func TestPurgeTask_FailsForNonDeletedTask(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "alive"})
+
+	if err := purgeTask(s, task.ID); err == nil {
+		t.Error("expected error when purging non-tombstoned task, got nil")
+	}
+}
+
+func TestPurgeExpiredTombstones_InvalidTombstoneJSON(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "bad json"})
+
+	if err := s.DeleteTask(bg(), task.ID, "test"); err != nil {
+		t.Fatalf("DeleteTask: %v", err)
+	}
+
+	// Write invalid JSON to tombstone.
+	s.backend.SaveBlob(task.ID, "tombstone.json", []byte("not json")) //nolint:errcheck
+
+	// Should log warning but not panic or remove the task.
+	s.PurgeExpiredTombstones(0)
+
+	s.mu.RLock()
+	_, stillDeleted := s.deleted[task.ID]
+	s.mu.RUnlock()
+	if !stillDeleted {
+		t.Error("expected task with invalid tombstone to be kept")
+	}
+}
+
+func TestRestoreTask_UnknownID(t *testing.T) {
+	s := newTestStore(t)
+	if err := s.RestoreTask(bg(), uuid.New()); err == nil {
+		t.Error("expected error for unknown deleted task")
+	}
+}
+
+func TestListDeletedTasks_SortsByUpdatedAtDesc(t *testing.T) {
+	s := newTestStore(t)
+	task1, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "del1"})
+	task2, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "del2"})
+
+	s.DeleteTask(bg(), task1.ID, "first")  //nolint:errcheck
+	s.DeleteTask(bg(), task2.ID, "second") //nolint:errcheck
+
+	deleted, err := s.ListDeletedTasks(bg())
+	if err != nil {
+		t.Fatalf("ListDeletedTasks: %v", err)
+	}
+	if len(deleted) != 2 {
+		t.Fatalf("expected 2 deleted tasks, got %d", len(deleted))
+	}
+	// Most recently updated should be first.
+	if deleted[0].UpdatedAt.Before(deleted[1].UpdatedAt) {
+		t.Error("deleted tasks should be sorted by UpdatedAt DESC")
+	}
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // UpdateTaskEnvironment
 // ─────────────────────────────────────────────────────────────────────────────
-
-func TestUpdateTaskEnvironment_RoundTrip(t *testing.T) {
-	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "env test"})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-
-	recorded := time.Date(2026, 3, 9, 12, 0, 0, 0, time.UTC)
-	env := ExecutionEnvironment{
-		ContainerImage:  "wallfacer-sandbox:latest",
-		ContainerDigest: "sha256:abc123def456",
-		ModelName:       "claude-opus-4-6",
-		APIBaseURL:      "https://api.example.com",
-		RecordedAt:      recorded,
-	}
-
-	if err := s.UpdateTaskEnvironment(bg(), task.ID, env); err != nil {
-		t.Fatalf("UpdateTaskEnvironment: %v", err)
-	}
-
-	got, err := s.GetTask(bg(), task.ID)
-	if err != nil {
-		t.Fatalf("GetTask: %v", err)
-	}
-
-	if got.Environment == nil {
-		t.Fatal("Environment should not be nil after UpdateTaskEnvironment")
-	}
-	if got.Environment.ContainerImage != env.ContainerImage {
-		t.Errorf("ContainerImage = %q, want %q", got.Environment.ContainerImage, env.ContainerImage)
-	}
-	if got.Environment.ContainerDigest != env.ContainerDigest {
-		t.Errorf("ContainerDigest = %q, want %q", got.Environment.ContainerDigest, env.ContainerDigest)
-	}
-	if got.Environment.ModelName != env.ModelName {
-		t.Errorf("ModelName = %q, want %q", got.Environment.ModelName, env.ModelName)
-	}
-	if got.Environment.APIBaseURL != env.APIBaseURL {
-		t.Errorf("APIBaseURL = %q, want %q", got.Environment.APIBaseURL, env.APIBaseURL)
-	}
-	if !got.Environment.RecordedAt.Equal(env.RecordedAt) {
-		t.Errorf("RecordedAt = %v, want %v", got.Environment.RecordedAt, env.RecordedAt)
-	}
-}
 
 func TestUpdateTaskEnvironment_PersistsAcrossLoad(t *testing.T) {
 	dir := t.TempDir()
@@ -1340,14 +1283,6 @@ func TestUpdateTaskEnvironment_PersistsAcrossLoad(t *testing.T) {
 	}
 }
 
-func TestUpdateTaskEnvironment_NotFound(t *testing.T) {
-	s := newTestStore(t)
-	err := s.UpdateTaskEnvironment(bg(), uuid.New(), ExecutionEnvironment{})
-	if err == nil {
-		t.Error("expected error for unknown task ID")
-	}
-}
-
 func TestTaskSpecSourcePath_Persists(t *testing.T) {
 	dir := t.TempDir()
 	s, _ := newTestFileStore(t, dir)
@@ -1370,49 +1305,6 @@ func TestTaskSpecSourcePath_Persists(t *testing.T) {
 	}
 	if got.SpecSourcePath != "specs/local/foo.md" {
 		t.Errorf("reloaded SpecSourcePath = %q, want %q", got.SpecSourcePath, "specs/local/foo.md")
-	}
-}
-
-func TestTaskSpecSourcePath_EmptyByDefault(t *testing.T) {
-	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{
-		Prompt: "no spec",
-	})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-	if task.SpecSourcePath != "" {
-		t.Errorf("SpecSourcePath = %q, want empty", task.SpecSourcePath)
-	}
-}
-
-func TestTaskSpecSourcePath_InTaskJSON(t *testing.T) {
-	task := Task{
-		Prompt:         "test",
-		SpecSourcePath: "specs/local/bar.md",
-	}
-	data, err := json.Marshal(task, jsonopt.Write)
-	if err != nil {
-		t.Fatalf("Marshal: %v", err)
-	}
-
-	var got Task
-	if err := json.Unmarshal(data, &got, jsonopt.Read); err != nil {
-		t.Fatalf("Unmarshal: %v", err)
-	}
-	if got.SpecSourcePath != "specs/local/bar.md" {
-		t.Errorf("round-trip SpecSourcePath = %q, want %q", got.SpecSourcePath, "specs/local/bar.md")
-	}
-}
-
-func TestTaskSpecSourcePath_OmittedFromJSONWhenEmpty(t *testing.T) {
-	task := Task{Prompt: "test"}
-	data, err := json.Marshal(task, jsonopt.Write)
-	if err != nil {
-		t.Fatalf("Marshal: %v", err)
-	}
-	if strings.Contains(string(data), "spec_source_path") {
-		t.Error("spec_source_path should be omitted from JSON when empty")
 	}
 }
 

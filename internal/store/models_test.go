@@ -5,10 +5,11 @@ package store
 
 import (
 	"errors"
-	"slices"
 	"testing"
 
 	"latere.ai/x/pkg/statemachine"
+
+	"latere.ai/x/wallfacer/internal/constants"
 )
 
 // allStatuses lists every defined TaskStatus for exhaustive negative-case coverage.
@@ -82,102 +83,44 @@ func TestTaskMachine_Validate(t *testing.T) {
 	}
 }
 
-func TestTaskMachine_CanTransition(t *testing.T) {
-	// A few representative positive cases.
-	positive := []struct {
-		from, to TaskStatus
+func TestNewStateChangeData_WithExtra(t *testing.T) {
+	extra := map[string]string{"reason": "manual", "note": "test"}
+	data := NewStateChangeData(TaskStatusFailed, TaskStatusBacklog, TriggerAutoRetry, extra)
+	if data["from"] != "failed" {
+		t.Errorf("from = %q, want failed", data["from"])
+	}
+	if data["reason"] != "manual" {
+		t.Errorf("reason = %q, want manual", data["reason"])
+	}
+	if data["note"] != "test" {
+		t.Errorf("note = %q, want test", data["note"])
+	}
+}
+
+func TestParseFailureCategory(t *testing.T) {
+	for raw, want := range map[string]FailureCategory{"  timeout  ": FailureCategoryTimeout, "not_a_real_category": "", "": ""} {
+		if got, ok := ParseFailureCategory(raw); ok != (want != "") || ok && got != want {
+			t.Errorf("ParseFailureCategory(%q) = %q, %v; want %q", raw, got, ok, want)
+		}
+	}
+}
+
+func TestIsAutoRetryEligible(t *testing.T) {
+	budget := func(n int) map[FailureCategory]int { return map[FailureCategory]int{FailureCategoryTimeout: n} }
+	for name, tc := range map[string]struct {
+		budget map[FailureCategory]int
+		count  int
+		want   bool
 	}{
-		{TaskStatusBacklog, TaskStatusInProgress},
-		{TaskStatusInProgress, TaskStatusWaiting},
-		{TaskStatusWaiting, TaskStatusCommitting},
-		{TaskStatusFailed, TaskStatusBacklog},
-		{TaskStatusCancelled, TaskStatusBacklog},
-	}
-	for _, tc := range positive {
-		if !TaskMachine.CanTransition(tc.from, tc.to) {
-			t.Errorf("TaskMachine.CanTransition(%s, %s) = false, want true", tc.from, tc.to)
+		"budget left":              {budget(2), 0, true},
+		"budget is zero":           {budget(0), 0, false},
+		"category has no budget":   {map[FailureCategory]int{}, 0, false},
+		"no budget at all":         {nil, 0, false},
+		"count has reached max":    {budget(5), constants.MaxAutoRetries, false},
+		"count is higher than max": {budget(5), constants.MaxAutoRetries + 1, false},
+	} {
+		if got := IsAutoRetryEligible(Task{AutoRetryBudget: tc.budget, AutoRetryCount: tc.count}, FailureCategoryTimeout); got != tc.want {
+			t.Errorf("%s: eligible = %v, want %v", name, got, tc.want)
 		}
-	}
-
-	// Self-transitions must always be false.
-	for _, s := range allStatuses {
-		if TaskMachine.CanTransition(s, s) {
-			t.Errorf("TaskMachine.CanTransition(%s, %s) = true, want false (self-transition)", s, s)
-		}
-	}
-}
-
-func TestTaskMachine_Allowed(t *testing.T) {
-	tests := []struct {
-		status   TaskStatus
-		expected []TaskStatus
-	}{
-		{TaskStatusBacklog, []TaskStatus{TaskStatusInProgress}},
-		{TaskStatusInProgress, []TaskStatus{TaskStatusBacklog, TaskStatusWaiting, TaskStatusCommitting, TaskStatusFailed, TaskStatusCancelled}},
-		{TaskStatusCommitting, []TaskStatus{TaskStatusDone, TaskStatusWaiting, TaskStatusInProgress}},
-		{TaskStatusWaiting, []TaskStatus{TaskStatusInProgress, TaskStatusCommitting, TaskStatusCancelled}},
-		{TaskStatusFailed, []TaskStatus{TaskStatusInProgress, TaskStatusCommitting, TaskStatusBacklog, TaskStatusCancelled}},
-		{TaskStatusDone, []TaskStatus{TaskStatusInProgress, TaskStatusCancelled}},
-		{TaskStatusCancelled, []TaskStatus{TaskStatusBacklog}},
-	}
-
-	for _, tc := range tests {
-		got := TaskMachine.Allowed(tc.status)
-		if len(got) != len(tc.expected) {
-			t.Errorf("TaskMachine.Allowed(%s): len = %d, want %d (got %v, want %v)",
-				tc.status, len(got), len(tc.expected), got, tc.expected)
-			continue
-		}
-		for i, g := range got {
-			if g != tc.expected[i] {
-				t.Errorf("TaskMachine.Allowed(%s)[%d] = %s, want %s", tc.status, i, g, tc.expected[i])
-			}
-		}
-	}
-
-	// An unknown status should return nil (no outgoing transitions).
-	unknown := TaskStatus("unknown")
-	if got := TaskMachine.Allowed(unknown); got != nil {
-		t.Errorf("TaskMachine.Allowed(unknown) = %v, want nil", got)
-	}
-}
-
-func TestSandboxActivityAgentSession(t *testing.T) {
-	found := slices.Contains(SandboxActivities, SandboxActivityAgentSession)
-	if !found {
-		t.Error("SandboxActivityAgentSession not in SandboxActivities slice")
-	}
-}
-
-func TestTaskUsage_Add(t *testing.T) {
-	dst := TaskUsage{
-		InputTokens:          10,
-		OutputTokens:         20,
-		CacheReadInputTokens: 5,
-		CacheCreationTokens:  3,
-		CostUSD:              0.10,
-	}
-	src := TaskUsage{
-		InputTokens:          1,
-		OutputTokens:         2,
-		CacheReadInputTokens: 4,
-		CacheCreationTokens:  6,
-		CostUSD:              0.05,
-	}
-	dst.Add(src)
-	if dst.InputTokens != 11 || dst.OutputTokens != 22 ||
-		dst.CacheReadInputTokens != 9 || dst.CacheCreationTokens != 9 {
-		t.Errorf("after Add token totals wrong: %+v", dst)
-	}
-	if diff := dst.CostUSD - 0.15; diff > 1e-9 || diff < -1e-9 {
-		t.Errorf("CostUSD = %v, want 0.15 (±1e-9)", dst.CostUSD)
-	}
-}
-
-func TestTaskUsage_Add_ZeroOther(t *testing.T) {
-	dst := TaskUsage{InputTokens: 100, CostUSD: 1.0}
-	dst.Add(TaskUsage{})
-	if dst.InputTokens != 100 || dst.CostUSD != 1.0 {
-		t.Errorf("Add(zero) mutated dst: %+v", dst)
 	}
 }

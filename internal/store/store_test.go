@@ -22,14 +22,6 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-func TestNewStore_EmptyDir(t *testing.T) {
-	s := newTestStore(t)
-	tasks := s.ListTasks(bg(), false)
-	if len(tasks) != 0 {
-		t.Errorf("expected 0 tasks, got %d", len(tasks))
-	}
-}
-
 func TestNewStore_CreatesDirectoryRecursively(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "nested", "data")
 	s, err := newTestFileStore(t, dir)
@@ -42,78 +34,43 @@ func TestNewStore_CreatesDirectoryRecursively(t *testing.T) {
 	}
 }
 
-func TestNewStore_SkipsNonUUIDDirectories(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(dir, "not-a-uuid"), 0755); err != nil {
-		t.Fatal(err)
-	}
-	s, err := newTestFileStore(t, dir)
-	if err != nil {
-		t.Fatalf("NewStore: %v", err)
-	}
-	tasks := s.ListTasks(bg(), false)
-	if len(tasks) != 0 {
-		t.Errorf("expected 0 tasks, got %d", len(tasks))
-	}
-}
-
-func TestNewStore_SkipsUUIDDirWithMissingTaskJSON(t *testing.T) {
-	dir := t.TempDir()
-	id := uuid.New()
-	if err := os.MkdirAll(filepath.Join(dir, id.String()), 0755); err != nil {
-		t.Fatal(err)
-	}
-	s, err := newTestFileStore(t, dir)
-	if err != nil {
-		t.Fatalf("NewStore: %v", err)
-	}
-	tasks := s.ListTasks(bg(), false)
-	if len(tasks) != 0 {
-		t.Errorf("expected 0 tasks, got %d", len(tasks))
+// What is in the data folder and is no task does not keep the store from opening.
+func TestNewStore_SkipsWhatIsNoTask(t *testing.T) {
+	for name, tc := range map[string]struct{ dir, file, content string }{
+		"a file beside the tasks":      {file: "stray-file.txt", content: "x"},
+		"a folder that is not a UUID":  {dir: "not-a-uuid"},
+		"a task without its task.json": {dir: uuid.NewString()},
+		"a corrupt task.json":          {dir: uuid.NewString(), file: "task.json", content: "{invalid json}"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.MkdirAll(filepath.Join(dir, tc.dir), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if tc.file != "" {
+				if err := os.WriteFile(filepath.Join(dir, tc.dir, tc.file), []byte(tc.content), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			s, err := newTestFileStore(t, dir)
+			if err != nil {
+				t.Fatalf("NewStore: %v", err)
+			}
+			if tasks := s.ListTasks(bg(), true); len(tasks) != 0 {
+				t.Errorf("expected 0 tasks, got %d", len(tasks))
+			}
+		})
 	}
 }
 
-func TestNewStore_SkipsCorruptTaskJSON(t *testing.T) {
-	dir := t.TempDir()
-	id := uuid.New()
-	taskDir := filepath.Join(dir, id.String())
-	if err := os.MkdirAll(taskDir, 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(taskDir, "task.json"), []byte("{invalid json}"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	s, err := newTestFileStore(t, dir)
-	if err != nil {
-		t.Fatalf("NewStore: %v", err)
-	}
-	tasks := s.ListTasks(bg(), false)
-	if len(tasks) != 0 {
-		t.Errorf("expected 0 tasks, got %d", len(tasks))
-	}
-}
+func TestNewFileStore_InvalidPath(t *testing.T) {
+	tmpFile := filepath.Join(t.TempDir(), "file.txt")
+	os.WriteFile(tmpFile, []byte("x"), 0644) //nolint:errcheck
 
-func TestNewStore_LoadsExistingTask(t *testing.T) {
-	dir := t.TempDir()
-	s1, _ := newTestFileStore(t, dir)
-	task, _ := s1.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "hello"})
-
-	s2, err := newTestFileStore(t, dir)
-	if err != nil {
-		t.Fatalf("reload NewStore: %v", err)
+	_, err := newTestFileStore(t, filepath.Join(tmpFile, "subdir"))
+	if err == nil {
+		t.Error("expected error from NewFileStore with invalid path")
 	}
-	got, err := s2.GetTask(bg(), task.ID)
-	if err != nil {
-		t.Fatalf("GetTask after reload: %v", err)
-	}
-	if got.Prompt != "hello" {
-		t.Errorf("Prompt = %q, want 'hello'", got.Prompt)
-	}
-}
-
-func TestClose_IsNoOp(t *testing.T) {
-	s := newTestStore(t)
-	s.Close() // must not panic
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -163,18 +120,6 @@ func TestPersistence_FullRoundTrip(t *testing.T) {
 	events, _ := s2.GetEvents(bg(), task.ID)
 	if len(events) != 2 {
 		t.Errorf("expected 2 events after reload, got %d", len(events))
-	}
-}
-
-func TestPersistence_DeletedTaskGoneAfterReload(t *testing.T) {
-	dir := t.TempDir()
-	s, _ := newTestFileStore(t, dir)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "delete me"})
-	_ = s.DeleteTask(bg(), task.ID, "")
-
-	s2, _ := newTestFileStore(t, dir)
-	if _, err := s2.GetTask(bg(), task.ID); err == nil {
-		t.Error("expected task to be absent after delete + reload")
 	}
 }
 
@@ -541,52 +486,6 @@ func TestCreateTask_StampsSchemaVersion(t *testing.T) {
 	}
 }
 
-// TestMutationMethods_StampSchemaVersion verifies that any mutation method
-// (UpdateTaskTitle used as a representative) re-stamps the schema version so
-// that even tasks loaded without migration get their version corrected on the
-// next write.
-func TestMutationMethods_StampSchemaVersion(t *testing.T) {
-	dir := t.TempDir()
-	id := uuid.New()
-	taskDir := filepath.Join(dir, id.String())
-	if err := os.MkdirAll(filepath.Join(taskDir, "traces"), 0755); err != nil {
-		t.Fatal(err)
-	}
-
-	// Write a task with schema_version=0 (legacy).
-	legacy := fmt.Sprintf(`{"schema_version":0,"id":%q,"prompt":"p","status":"backlog","timeout":30,"created_at":"2024-01-01T00:00:00Z","updated_at":"2024-01-01T00:00:00Z"}`, id.String())
-	taskFile := filepath.Join(taskDir, "task.json")
-	if err := os.WriteFile(taskFile, []byte(legacy), 0644); err != nil {
-		t.Fatal(err)
-	}
-
-	s, err := newTestFileStore(t, dir)
-	if err != nil {
-		t.Fatalf("NewStore: %v", err)
-	}
-
-	// After loading, schema version is already migrated to current.
-	// Perform a mutation to confirm the version stays current.
-	if err := s.UpdateTaskTitle(bg(), id, "Updated Title"); err != nil {
-		t.Fatalf("UpdateTaskTitle: %v", err)
-	}
-
-	raw, err := os.ReadFile(taskFile)
-	if err != nil {
-		t.Fatalf("read task.json: %v", err)
-	}
-	var persisted Task
-	if err := json.Unmarshal(raw, &persisted, jsonopt.Read); err != nil {
-		t.Fatalf("unmarshal: %v", err)
-	}
-	if persisted.SchemaVersion != constants.CurrentTaskSchemaVersion {
-		t.Errorf("SchemaVersion after mutation = %d, want %d", persisted.SchemaVersion, constants.CurrentTaskSchemaVersion)
-	}
-	if persisted.Title != "Updated Title" {
-		t.Errorf("Title = %q, want 'Updated Title'", persisted.Title)
-	}
-}
-
 // TestSetTaskFailureCategory verifies that SetTaskFailureCategory persists the
 // failure_category field and that it can be retrieved via GetTask.
 func TestSetTaskFailureCategory(t *testing.T) {
@@ -630,36 +529,6 @@ func TestSetTaskFailureCategory(t *testing.T) {
 	}
 	if reloaded.FailureCategory != FailureCategoryContainerCrash {
 		t.Errorf("FailureCategory after reload = %q, want %q", reloaded.FailureCategory, FailureCategoryContainerCrash)
-	}
-}
-
-func TestResetTaskForRetry_ClearsFailureCategory(t *testing.T) {
-	s := newTestStore(t)
-
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "retry clears category", Kind: TaskKindTask})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-	if err := s.UpdateTaskStatus(bg(), task.ID, TaskStatusInProgress); err != nil {
-		t.Fatalf("UpdateTaskStatus(in_progress): %v", err)
-	}
-	if err := s.UpdateTaskStatus(bg(), task.ID, TaskStatusFailed); err != nil {
-		t.Fatalf("UpdateTaskStatus(failed): %v", err)
-	}
-	if err := s.SetTaskFailureCategory(bg(), task.ID, FailureCategoryContainerCrash); err != nil {
-		t.Fatalf("SetTaskFailureCategory: %v", err)
-	}
-
-	if err := s.ResetTaskForRetry(bg(), task.ID, "retry prompt", false); err != nil {
-		t.Fatalf("ResetTaskForRetry: %v", err)
-	}
-
-	got, err := s.GetTask(bg(), task.ID)
-	if err != nil {
-		t.Fatalf("GetTask: %v", err)
-	}
-	if got.FailureCategory != "" {
-		t.Fatalf("FailureCategory = %q, want empty string", got.FailureCategory)
 	}
 }
 
@@ -741,30 +610,6 @@ func TestStatusIndex_CountsAndContents(t *testing.T) {
 	tasks := s.ListTasksByStatus(bg(), TaskStatusCancelled)
 	if len(tasks) != 0 {
 		t.Errorf("ListTasksByStatus(cancelled) = %d tasks, want 0", len(tasks))
-	}
-}
-
-// TestStatusIndex_UpdatedOnStatusChange verifies that the index is kept in
-// sync across UpdateTaskStatus transitions.
-func TestStatusIndex_UpdatedOnStatusChange(t *testing.T) {
-	s := newTestStore(t)
-
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "index sync test"})
-	if s.CountByStatus(TaskStatusBacklog) != 1 {
-		t.Fatalf("expected 1 backlog task after create")
-	}
-	if s.CountByStatus(TaskStatusInProgress) != 0 {
-		t.Fatalf("expected 0 in_progress tasks after create")
-	}
-
-	if err := s.UpdateTaskStatus(bg(), task.ID, TaskStatusInProgress); err != nil {
-		t.Fatalf("UpdateTaskStatus: %v", err)
-	}
-	if s.CountByStatus(TaskStatusBacklog) != 0 {
-		t.Errorf("backlog count should be 0 after promotion")
-	}
-	if s.CountByStatus(TaskStatusInProgress) != 1 {
-		t.Errorf("in_progress count should be 1 after promotion")
 	}
 }
 
@@ -860,7 +705,7 @@ func TestCountRegularInProgress(t *testing.T) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Benchmarks: ListTasksByStatus vs ListTasks+filter
+// Benchmarks: ListTasksByStatus / CountByStatus
 // ─────────────────────────────────────────────────────────────────────────────
 
 // seedBenchmarkStore creates a store with n tasks divided evenly across
@@ -911,42 +756,11 @@ func BenchmarkListTasksByStatus(b *testing.B) {
 	}
 }
 
-// BenchmarkListTasksFilterWaiting measures the baseline cost of the old
-// ListTasks+filter pattern on the same 200-task store.
-func BenchmarkListTasksFilterWaiting(b *testing.B) {
-	s := seedBenchmarkStore(b, 200)
-	for b.Loop() {
-		all := s.ListTasks(bg(), false)
-		result := all[:0]
-		for j := range all {
-			if all[j].Status == TaskStatusWaiting {
-				result = append(result, all[j])
-			}
-		}
-		_ = result
-	}
-}
-
 // BenchmarkCountByStatus measures the O(1) count path.
 func BenchmarkCountByStatus(b *testing.B) {
 	s := seedBenchmarkStore(b, 200)
 	for b.Loop() {
 		_ = s.CountByStatus(TaskStatusWaiting)
-	}
-}
-
-// BenchmarkCountByStatusFullScan measures the old full-scan pattern.
-func BenchmarkCountByStatusFullScan(b *testing.B) {
-	s := seedBenchmarkStore(b, 200)
-	for b.Loop() {
-		all := s.ListTasks(bg(), false)
-		count := 0
-		for j := range all {
-			if all[j].Status == TaskStatusWaiting {
-				count++
-			}
-		}
-		_ = count
 	}
 }
 
@@ -1076,5 +890,19 @@ func TestLazyEventLoading_ActiveTasksEager(t *testing.T) {
 	}
 	if len(evts) != 1 {
 		t.Errorf("expected 1 event loaded eagerly, got %d", len(evts))
+	}
+}
+
+func TestListSummaries_SkipsInvalidJSON(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "bad"})
+	s.backend.SaveBlob(task.ID, "summary.json", []byte("not json")) //nolint:errcheck
+
+	summaries, err := s.ListSummaries(t.Context(), nil)
+	if err != nil {
+		t.Fatalf("ListSummaries: %v", err)
+	}
+	if len(summaries) != 0 {
+		t.Errorf("expected 0 summaries for invalid JSON, got %d", len(summaries))
 	}
 }

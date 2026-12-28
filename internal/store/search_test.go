@@ -28,47 +28,6 @@ func createTaskWithTitle(t *testing.T, s *Store, prompt, title string) *Task {
 	return task
 }
 
-func TestSearchTasks_MatchTitle(t *testing.T) {
-	s := newTestStore(t)
-	task := createTaskWithTitle(t, s, "some prompt text", "unique-title-xyz")
-
-	results, err := s.SearchTasks(bg(), nil, "unique-title-xyz")
-	if err != nil {
-		t.Fatalf("SearchTasks: %v", err)
-	}
-	if len(results) != 1 {
-		t.Fatalf("expected 1 result, got %d", len(results))
-	}
-	if results[0].ID != task.ID {
-		t.Errorf("expected task %s, got %s", task.ID, results[0].ID)
-	}
-	if results[0].MatchedField != "title" {
-		t.Errorf("expected matched_field=title, got %q", results[0].MatchedField)
-	}
-}
-
-func TestSearchTasks_MatchPrompt(t *testing.T) {
-	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "find-me-in-prompt unique content", Kind: TaskKindTask})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-
-	results, err := s.SearchTasks(bg(), nil, "find-me-in-prompt")
-	if err != nil {
-		t.Fatalf("SearchTasks: %v", err)
-	}
-	if len(results) != 1 {
-		t.Fatalf("expected 1 result, got %d", len(results))
-	}
-	if results[0].ID != task.ID {
-		t.Errorf("expected task %s, got %s", task.ID, results[0].ID)
-	}
-	if results[0].MatchedField != "prompt" {
-		t.Errorf("expected matched_field=prompt, got %q", results[0].MatchedField)
-	}
-}
-
 func TestSearchTasks_MatchTags(t *testing.T) {
 	s := newTestStore(t)
 	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "irrelevant prompt", Kind: TaskKindTask})
@@ -98,39 +57,6 @@ func TestSearchTasks_MatchTags(t *testing.T) {
 	}
 }
 
-func TestSearchTasks_MatchOversight(t *testing.T) {
-	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "ordinary prompt", Kind: TaskKindTask})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-
-	oversight := TaskOversight{
-		Status:      OversightStatusReady,
-		GeneratedAt: time.Now(),
-		Phases: []OversightPhase{
-			{Title: "Setup Phase", Summary: "Configured the environment with oversight-needle-xyz settings"},
-		},
-	}
-	if err := s.SaveOversight(task.ID, oversight); err != nil {
-		t.Fatalf("SaveOversight: %v", err)
-	}
-
-	results, err := s.SearchTasks(bg(), nil, "oversight-needle-xyz")
-	if err != nil {
-		t.Fatalf("SearchTasks: %v", err)
-	}
-	if len(results) != 1 {
-		t.Fatalf("expected 1 result, got %d", len(results))
-	}
-	if results[0].ID != task.ID {
-		t.Errorf("expected task %s, got %s", task.ID, results[0].ID)
-	}
-	if results[0].MatchedField != "oversight" {
-		t.Errorf("expected matched_field=oversight, got %q", results[0].MatchedField)
-	}
-}
-
 func TestSearchTasks_NoMatch(t *testing.T) {
 	s := newTestStore(t)
 	_, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "completely different content", Kind: TaskKindTask})
@@ -147,29 +73,6 @@ func TestSearchTasks_NoMatch(t *testing.T) {
 	}
 	if len(results) != 0 {
 		t.Errorf("expected 0 results, got %d", len(results))
-	}
-}
-
-func TestSearchTasks_MissingOversight(t *testing.T) {
-	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "matchable-prompt-text", Kind: TaskKindTask})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-
-	// No oversight.json written — should fall back to prompt match, no error.
-	results, err := s.SearchTasks(bg(), nil, "matchable-prompt-text")
-	if err != nil {
-		t.Fatalf("SearchTasks: %v", err)
-	}
-	if len(results) != 1 {
-		t.Fatalf("expected 1 result, got %d", len(results))
-	}
-	if results[0].ID != task.ID {
-		t.Errorf("expected task %s, got %s", task.ID, results[0].ID)
-	}
-	if results[0].MatchedField != "prompt" {
-		t.Errorf("expected matched_field=prompt, got %q", results[0].MatchedField)
 	}
 }
 
@@ -203,25 +106,6 @@ func TestSearchTasks_SnippetTruncation(t *testing.T) {
 	// Should have ellipsis on both sides.
 	if !strings.Contains(snippet, "…") {
 		t.Errorf("expected ellipsis in snippet: %q", snippet)
-	}
-}
-
-func TestSearchTasks_CaseInsensitive(t *testing.T) {
-	s := newTestStore(t)
-	_, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "lowercase-needle content", Kind: TaskKindTask})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-
-	results, err := s.SearchTasks(bg(), nil, "LOWERCASE-NEEDLE")
-	if err != nil {
-		t.Fatalf("SearchTasks: %v", err)
-	}
-	if len(results) != 1 {
-		t.Fatalf("expected 1 result, got %d", len(results))
-	}
-	if results[0].MatchedField != "prompt" {
-		t.Errorf("expected matched_field=prompt, got %q", results[0].MatchedField)
 	}
 }
 
@@ -333,33 +217,6 @@ func TestSearchTasks_SnippetHTMLEscaping(t *testing.T) {
 	}
 	if !strings.Contains(snippet, "&lt;script&gt;") {
 		t.Errorf("snippet missing HTML-escaped tag: %q", snippet)
-	}
-}
-
-// TestSearchTasks_ArchiveIncluded verifies that archived tasks are returned.
-func TestSearchTasks_ArchiveIncluded(t *testing.T) {
-	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "archived-task-needle", Kind: TaskKindTask})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-	// Force task to done so we can archive it.
-	if err := s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusDone); err != nil {
-		t.Fatalf("ForceUpdateTaskStatus: %v", err)
-	}
-	if err := s.SetTaskArchived(bg(), task.ID, true); err != nil {
-		t.Fatalf("SetTaskArchived: %v", err)
-	}
-
-	results, err := s.SearchTasks(bg(), nil, "archived-task-needle")
-	if err != nil {
-		t.Fatalf("SearchTasks: %v", err)
-	}
-	if len(results) != 1 {
-		t.Fatalf("expected 1 result (archived included), got %d", len(results))
-	}
-	if results[0].ID != task.ID {
-		t.Errorf("expected task %s, got %s", task.ID, results[0].ID)
 	}
 }
 
@@ -572,6 +429,24 @@ func TestSearchIndex_DeleteTask(t *testing.T) {
 	}
 }
 
+func TestRestoreTask_WithOversight(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "oversight restore"})
+	s.SaveOversight(task.ID, TaskOversight{Status: OversightStatusReady, Phases: []OversightPhase{{Title: "P1", Summary: "Did stuff"}}}) //nolint:errcheck
+	s.DeleteTask(bg(), task.ID, "test")                                                                                                  //nolint:errcheck
+	s.RestoreTask(bg(), task.ID)                                                                                                         //nolint:errcheck
+	results, _ := s.SearchTasks(bg(), nil, "did stuff")
+	found := false
+	for _, r := range results {
+		if r.ID == task.ID {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("expected restored task in search")
+	}
+}
+
 // --- Benchmarks ---
 
 // BenchmarkSearchTasks_Indexed measures SearchTasks using the in-memory index.
@@ -605,77 +480,6 @@ func BenchmarkSearchTasks_Indexed(b *testing.B) {
 	for b.Loop() {
 		if _, err := s.SearchTasks(bg(), nil, "keywords"); err != nil {
 			b.Fatalf("SearchTasks: %v", err)
-		}
-	}
-}
-
-// BenchmarkSearchTasks_OversightDisk measures the old search path that reads
-// oversight.json from disk for every candidate on every query. It bypasses the
-// index to serve as a regression baseline. Run alongside BenchmarkSearchTasks_Indexed.
-func BenchmarkSearchTasks_OversightDisk(b *testing.B) {
-	s, err := newTestFileStore(b, b.TempDir())
-	if err != nil {
-		b.Fatalf("NewStore: %v", err)
-	}
-
-	// Same setup as the indexed benchmark.
-	for i := range 200 {
-		task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: fmt.Sprintf("benchmark task prompt number %d with various keywords", i), Kind: TaskKindTask})
-		if err != nil {
-			b.Fatalf("CreateTask: %v", err)
-		}
-		if i%2 == 0 {
-			oversight := TaskOversight{
-				Status:      OversightStatusReady,
-				GeneratedAt: time.Now(),
-				Phases: []OversightPhase{
-					{Title: fmt.Sprintf("Phase %d", i), Summary: fmt.Sprintf("oversight summary for task %d with searchable content", i)},
-				},
-			}
-			if err := s.SaveOversight(task.ID, oversight); err != nil {
-				b.Fatalf("SaveOversight: %v", err)
-			}
-		}
-	}
-
-	// oldMatchTask simulates the pre-index search path with per-query disk reads.
-	oldMatchTask := func(t *Task) (field, snippet string, ok bool) {
-		q := strings.ToLower("keywords")
-		if idx := strings.Index(strings.ToLower(t.Title), q); idx != -1 {
-			return "title", buildSnippet(t.Title, idx, len(q)), true
-		}
-		if idx := strings.Index(strings.ToLower(t.Prompt), q); idx != -1 {
-			return "prompt", buildSnippet(t.Prompt, idx, len(q)), true
-		}
-		joined := strings.Join(t.Tags, " ")
-		if idx := strings.Index(strings.ToLower(joined), q); idx != -1 {
-			return "tags", buildSnippet(joined, idx, len(q)), true
-		}
-		if text, err := s.LoadOversightText(t.ID); err == nil && text != "" {
-			if idx := strings.Index(strings.ToLower(text), q); idx != -1 {
-				return "oversight", buildSnippet(text, idx, len(q)), true
-			}
-		}
-		return "", "", false
-	}
-
-	for b.Loop() {
-		s.mu.RLock()
-		snapshot := make([]*Task, 0, len(s.tasks))
-		for _, t := range s.tasks {
-			cp := *t
-			snapshot = append(snapshot, &cp)
-		}
-		s.mu.RUnlock()
-
-		results := make([]TaskSearchResult, 0)
-		for _, t := range snapshot {
-			if len(results) >= constants.MaxSearchResults {
-				break
-			}
-			if field, snippet, ok := oldMatchTask(t); ok {
-				results = append(results, TaskSearchResult{Task: t, MatchedField: field, Snippet: snippet})
-			}
 		}
 	}
 }

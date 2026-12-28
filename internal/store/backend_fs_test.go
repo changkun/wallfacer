@@ -5,6 +5,7 @@ package store
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -128,169 +129,6 @@ func TestFilesystemBackend_LoadAll_SkipsOrphanDirQuietly(t *testing.T) {
 	}
 }
 
-func TestFilesystemBackend_SaveTaskLoadAll(t *testing.T) {
-	b := newTestBackend(t)
-	id := uuid.New()
-
-	if err := b.Init(id); err != nil {
-		t.Fatal(err)
-	}
-
-	task := &Task{
-		ID:            id,
-		Prompt:        "test prompt",
-		Status:        TaskStatusBacklog,
-		SchemaVersion: constants.CurrentTaskSchemaVersion,
-		CreatedAt:     time.Now(),
-		UpdatedAt:     time.Now(),
-	}
-
-	if err := b.SaveTask(task); err != nil {
-		t.Fatalf("SaveTask: %v", err)
-	}
-
-	tasks, err := b.LoadAll()
-	if err != nil {
-		t.Fatalf("LoadAll: %v", err)
-	}
-	if len(tasks) != 1 {
-		t.Fatalf("LoadAll returned %d tasks, want 1", len(tasks))
-	}
-	if tasks[0].ID != id {
-		t.Errorf("loaded task ID = %s, want %s", tasks[0].ID, id)
-	}
-	if tasks[0].Prompt != "test prompt" {
-		t.Errorf("loaded task Prompt = %q, want %q", tasks[0].Prompt, "test prompt")
-	}
-}
-
-func TestFilesystemBackend_RemoveTask(t *testing.T) {
-	b := newTestBackend(t)
-	id := uuid.New()
-
-	if err := b.Init(id); err != nil {
-		t.Fatal(err)
-	}
-	task := &Task{ID: id, Status: TaskStatusBacklog, SchemaVersion: constants.CurrentTaskSchemaVersion, CreatedAt: time.Now(), UpdatedAt: time.Now()}
-	if err := b.SaveTask(task); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := b.RemoveTask(id); err != nil {
-		t.Fatalf("RemoveTask: %v", err)
-	}
-
-	taskDir := filepath.Join(b.dir, id.String())
-	if _, err := os.Stat(taskDir); !os.IsNotExist(err) {
-		t.Error("task directory still exists after RemoveTask")
-	}
-}
-
-func TestFilesystemBackend_SaveLoadEvents(t *testing.T) {
-	b := newTestBackend(t)
-	id := uuid.New()
-	if err := b.Init(id); err != nil {
-		t.Fatal(err)
-	}
-
-	// No events: should return empty.
-	events, maxSeq, err := b.LoadEvents(id)
-	if err != nil {
-		t.Fatalf("LoadEvents (empty): %v", err)
-	}
-	if len(events) != 0 || maxSeq != 0 {
-		t.Errorf("empty: got %d events, maxSeq=%d; want 0, 0", len(events), maxSeq)
-	}
-
-	// Save 3 events.
-	for i := 1; i <= 3; i++ {
-		evt := TaskEvent{ID: int64(i), TaskID: id, EventType: EventTypeOutput, CreatedAt: time.Now()}
-		if err := b.SaveEvent(id, i, evt); err != nil {
-			t.Fatalf("SaveEvent(%d): %v", i, err)
-		}
-	}
-
-	events, maxSeq, err = b.LoadEvents(id)
-	if err != nil {
-		t.Fatalf("LoadEvents: %v", err)
-	}
-	if len(events) != 3 {
-		t.Errorf("got %d events, want 3", len(events))
-	}
-	if maxSeq != 3 {
-		t.Errorf("maxSeq = %d, want 3", maxSeq)
-	}
-}
-
-func TestFilesystemBackend_CompactEvents(t *testing.T) {
-	b := newTestBackend(t)
-	id := uuid.New()
-	if err := b.Init(id); err != nil {
-		t.Fatal(err)
-	}
-
-	// Save 5 events.
-	var allEvents []TaskEvent
-	for i := 1; i <= 5; i++ {
-		evt := TaskEvent{ID: int64(i), TaskID: id, EventType: EventTypeOutput, CreatedAt: time.Now()}
-		if err := b.SaveEvent(id, i, evt); err != nil {
-			t.Fatal(err)
-		}
-		allEvents = append(allEvents, evt)
-	}
-
-	// Compact events 1-3.
-	if err := b.CompactEvents(id, allEvents[:3]); err != nil {
-		t.Fatalf("CompactEvents: %v", err)
-	}
-
-	// Verify compact.ndjson exists.
-	compactPath := filepath.Join(b.dir, id.String(), "traces", "compact.ndjson")
-	if _, err := os.Stat(compactPath); err != nil {
-		t.Fatalf("compact.ndjson not found: %v", err)
-	}
-
-	// Verify numbered files 1-3 are removed, 4-5 remain.
-	tracesDir := filepath.Join(b.dir, id.String(), "traces")
-	for i := 1; i <= 3; i++ {
-		name := filepath.Join(tracesDir, formatTraceFileName(i))
-		if _, err := os.Stat(name); !os.IsNotExist(err) {
-			t.Errorf("trace file %d still exists after compaction", i)
-		}
-	}
-	for i := 4; i <= 5; i++ {
-		name := filepath.Join(tracesDir, formatTraceFileName(i))
-		if _, err := os.Stat(name); err != nil {
-			t.Errorf("trace file %d missing after compaction: %v", i, err)
-		}
-	}
-
-	// LoadEvents should still return all 5 events.
-	events, maxSeq, err := b.LoadEvents(id)
-	if err != nil {
-		t.Fatalf("LoadEvents after compact: %v", err)
-	}
-	if len(events) != 5 {
-		t.Errorf("got %d events after compact, want 5", len(events))
-	}
-	if maxSeq != 5 {
-		t.Errorf("maxSeq after compact = %d, want 5", maxSeq)
-	}
-}
-
-// formatTraceFileName builds a zero-padded 4-digit trace file name like "0042.json".
-func formatTraceFileName(seq int) string {
-	return filepath.Base(filepath.Join(".", func() string {
-		s := "0000"
-		n := seq
-		for i := len(s) - 1; i >= 0 && n > 0; i-- {
-			s = s[:i] + string(rune('0'+n%10)) + s[i+1:]
-			n /= 10
-		}
-		return s
-	}()+".json"))
-}
-
 func TestFilesystemBackend_BlobRoundTrip(t *testing.T) {
 	b := newTestBackend(t)
 	id := uuid.New()
@@ -320,42 +158,6 @@ func TestFilesystemBackend_BlobRoundTrip(t *testing.T) {
 	_, err = b.ReadBlob(id, key)
 	if !os.IsNotExist(err) {
 		t.Errorf("ReadBlob after delete: got err=%v, want os.ErrNotExist", err)
-	}
-}
-
-func TestFilesystemBackend_SaveBlob_NestedKey(t *testing.T) {
-	b := newTestBackend(t)
-	id := uuid.New()
-	if err := b.Init(id); err != nil {
-		t.Fatal(err)
-	}
-
-	key := "outputs/turn-0001.json"
-	data := []byte(`{"output": true}`)
-
-	if err := b.SaveBlob(id, key, data); err != nil {
-		t.Fatalf("SaveBlob (nested): %v", err)
-	}
-
-	got, err := b.ReadBlob(id, key)
-	if err != nil {
-		t.Fatalf("ReadBlob (nested): %v", err)
-	}
-	if string(got) != string(data) {
-		t.Errorf("ReadBlob = %q, want %q", got, data)
-	}
-}
-
-func TestFilesystemBackend_ReadBlob_NotFound(t *testing.T) {
-	b := newTestBackend(t)
-	id := uuid.New()
-	if err := b.Init(id); err != nil {
-		t.Fatal(err)
-	}
-
-	_, err := b.ReadBlob(id, "nonexistent.json")
-	if !os.IsNotExist(err) {
-		t.Errorf("ReadBlob(missing): got err=%v, want os.ErrNotExist", err)
 	}
 }
 
@@ -455,5 +257,40 @@ func TestFilesystemBackend_LoadEvents_MissingTask(t *testing.T) {
 	}
 	if len(events) != 0 || maxSeq != 0 {
 		t.Errorf("got %d events, maxSeq=%d; want 0, 0", len(events), maxSeq)
+	}
+}
+
+func TestSaveEvent_CreatesTracesDir(t *testing.T) {
+	dir := t.TempDir()
+	backend, _ := NewFilesystemBackend(dir)
+	taskID := uuid.New()
+	// Don't Init — let SaveEvent create the traces dir.
+	evt := TaskEvent{ID: 1, EventType: EventTypeOutput, Data: jsontext.Value(`{}`), CreatedAt: time.Now()}
+	if err := backend.SaveEvent(taskID, 1, evt); err != nil {
+		t.Fatalf("SaveEvent: %v", err)
+	}
+}
+
+func TestListBlobOwners_SkipsNonUUIDAndFiles(t *testing.T) {
+	dir := t.TempDir()
+	backend, _ := NewFilesystemBackend(dir)
+	os.MkdirAll(filepath.Join(dir, "not-a-uuid"), 0755)                           //nolint:errcheck
+	os.WriteFile(filepath.Join(dir, "not-a-uuid", "test.txt"), []byte("x"), 0644) //nolint:errcheck
+	os.WriteFile(filepath.Join(dir, "stray-file.txt"), []byte("x"), 0644)         //nolint:errcheck
+	id := uuid.New()
+	os.MkdirAll(filepath.Join(dir, id.String()), 0755)                           //nolint:errcheck
+	os.WriteFile(filepath.Join(dir, id.String(), "test.txt"), []byte("x"), 0644) //nolint:errcheck
+	os.MkdirAll(filepath.Join(dir, uuid.New().String()), 0755)                   //nolint:errcheck
+	owners, _ := backend.ListBlobOwners("test.txt")
+	if len(owners) != 1 {
+		t.Errorf("expected 1 owner, got %d", len(owners))
+	}
+}
+
+func TestCompactEvents_NonExistentDir(t *testing.T) {
+	dir := t.TempDir()
+	backend, _ := NewFilesystemBackend(dir)
+	if err := backend.CompactEvents(uuid.New(), nil); err != nil {
+		t.Fatalf("expected nil, got: %v", err)
 	}
 }

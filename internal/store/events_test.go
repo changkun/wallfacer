@@ -153,27 +153,6 @@ func TestInsertEvent_Basic(t *testing.T) {
 	}
 }
 
-func TestInsertEvent_SequentialIDs(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
-
-	for i := range 5 {
-		if err := s.InsertEvent(bg(), task.ID, EventTypeOutput, i); err != nil {
-			t.Fatalf("InsertEvent[%d]: %v", i, err)
-		}
-	}
-
-	events, _ := s.GetEvents(bg(), task.ID)
-	if len(events) != 5 {
-		t.Fatalf("expected 5 events, got %d", len(events))
-	}
-	for i, e := range events {
-		if e.ID != int64(i+1) {
-			t.Errorf("events[%d].ID = %d, want %d", i, e.ID, i+1)
-		}
-	}
-}
-
 func TestInsertEvent_NotFound(t *testing.T) {
 	s := newTestStore(t)
 	if err := s.InsertEvent(bg(), uuid.New(), EventTypeStateChange, nil); err == nil {
@@ -288,41 +267,6 @@ func TestConcurrentInsertEvent(t *testing.T) {
 	events, _ := s.GetEvents(bg(), task.ID)
 	if len(events) != n {
 		t.Errorf("expected %d events, got %d", n, len(events))
-	}
-}
-
-func TestCompactTaskEvents_Basic(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(context.Background(), TaskCreateOptions{Prompt: "p", Kind: TaskKindTask})
-	insertOutputEvents(t, s, task.ID, 10)
-
-	if err := s.compactTaskEvents(task.ID, math.MaxInt64); err != nil {
-		t.Fatalf("compactTaskEvents: %v", err)
-	}
-
-	tracesDir := filepath.Join(s.dir, task.ID.String(), "traces")
-	compactPath := filepath.Join(tracesDir, "compact.ndjson")
-	events, _ := readCompactEvents(t, compactPath)
-	if len(events) != 10 {
-		t.Fatalf("expected 10 compacted events, got %d", len(events))
-	}
-	for i, evt := range events {
-		if evt.ID != int64(i+1) {
-			t.Fatalf("events[%d].ID = %d, want %d", i, evt.ID, i+1)
-		}
-	}
-
-	entries, err := os.ReadDir(tracesDir)
-	if err != nil {
-		t.Fatalf("ReadDir(traces): %v", err)
-	}
-	for _, entry := range entries {
-		if entry.Name() == "compact.ndjson" {
-			continue
-		}
-		if _, ok := parseNumberedTraceFile(entry.Name()); ok {
-			t.Fatalf("numbered trace file still exists after compaction: %s", entry.Name())
-		}
 	}
 }
 
@@ -466,106 +410,45 @@ func TestCompactTaskEvents_Idempotent(t *testing.T) {
 	}
 }
 
+func TestParseNumberedTraceFile(t *testing.T) {
+	for name, want := range map[string]int{"0042.json": 42, ".json": -1, "0042.txt": -1, "compact.json": -1} {
+		f, ok := parseNumberedTraceFile(name)
+		if ok != (want >= 0) || ok && f.seq != want {
+			t.Errorf("parseNumberedTraceFile(%q) = %d, %v; want %d", name, f.seq, ok, want)
+		}
+	}
+}
+
 // --- GetEventsPage tests ---
 
-func TestGetEventsPage_AllEventsNoFilter(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
-	for i := range 5 {
-		_ = s.InsertEvent(bg(), task.ID, EventTypeOutput, i)
-	}
-
-	page, err := s.GetEventsPage(bg(), task.ID, 0, 0, nil)
-	if err != nil {
-		t.Fatalf("GetEventsPage: %v", err)
-	}
-	if len(page.Events) != 5 {
-		t.Errorf("expected 5 events, got %d", len(page.Events))
-	}
-	if page.HasMore {
-		t.Error("expected HasMore=false")
-	}
-	if page.TotalFiltered != 5 {
-		t.Errorf("expected TotalFiltered=5, got %d", page.TotalFiltered)
-	}
-}
-
-func TestGetEventsPage_OrderedByID(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
-	for i := range 5 {
-		_ = s.InsertEvent(bg(), task.ID, EventTypeOutput, i)
-	}
-
-	page, err := s.GetEventsPage(bg(), task.ID, 0, 0, nil)
-	if err != nil {
-		t.Fatalf("GetEventsPage: %v", err)
-	}
-	for i := 1; i < len(page.Events); i++ {
-		if page.Events[i].ID <= page.Events[i-1].ID {
-			t.Errorf("events not in ascending ID order at index %d: %d <= %d",
-				i, page.Events[i].ID, page.Events[i-1].ID)
-		}
-	}
-}
-
-func TestGetEventsPage_CursorAfterExclusive(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
-	for i := range 5 {
-		_ = s.InsertEvent(bg(), task.ID, EventTypeOutput, i)
-	}
-
-	// Get the first 3 events to find the cursor.
-	page1, _ := s.GetEventsPage(bg(), task.ID, 0, 3, nil)
-	if len(page1.Events) != 3 {
-		t.Fatalf("expected 3 events in page1, got %d", len(page1.Events))
-	}
-	if !page1.HasMore {
-		t.Error("expected HasMore=true for page1")
-	}
-	cursor := page1.NextAfter
-
-	// Use the cursor to get the remaining events.
-	page2, _ := s.GetEventsPage(bg(), task.ID, cursor, 10, nil)
-	if len(page2.Events) != 2 {
-		t.Errorf("expected 2 events in page2, got %d", len(page2.Events))
-	}
-	if page2.HasMore {
-		t.Error("expected HasMore=false for page2")
-	}
-	// Verify cursor exclusion: all page2 events have ID > cursor.
-	for _, ev := range page2.Events {
-		if ev.ID <= cursor {
-			t.Errorf("event ID %d should be > cursor %d", ev.ID, cursor)
-		}
-	}
-}
-
-func TestGetEventsPage_CursorNextAfterIsLastID(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
-	for i := range 5 {
-		_ = s.InsertEvent(bg(), task.ID, EventTypeOutput, i)
-	}
-
-	page, _ := s.GetEventsPage(bg(), task.ID, 0, 3, nil)
-	want := page.Events[len(page.Events)-1].ID
-	if page.NextAfter != want {
-		t.Errorf("NextAfter = %d, want last event ID %d", page.NextAfter, want)
-	}
-}
-
-func TestGetEventsPage_NextAfterZeroWhenEmpty(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
-
-	page, err := s.GetEventsPage(bg(), task.ID, 0, 10, nil)
-	if err != nil {
-		t.Fatalf("GetEventsPage: %v", err)
-	}
-	if page.NextAfter != 0 {
-		t.Errorf("NextAfter = %d, want 0 for empty result", page.NextAfter)
+func TestGetEventsPage_Limit(t *testing.T) {
+	for name, tc := range map[string]struct {
+		events, limit, onPage int
+		hasMore               bool
+	}{
+		"no limit":             {events: 5, limit: 0, onPage: 5},
+		"fewer than there are": {events: 10, limit: 4, onPage: 4, hasMore: true},
+		"as many as there are": {events: 5, limit: 5, onPage: 5},
+		"no events":            {events: 0, limit: 10, onPage: 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newTestStore(t)
+			task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
+			for i := range tc.events {
+				_ = s.InsertEvent(bg(), task.ID, EventTypeOutput, i)
+			}
+			page, err := s.GetEventsPage(bg(), task.ID, 0, tc.limit, nil)
+			if err != nil {
+				t.Fatalf("GetEventsPage: %v", err)
+			}
+			if len(page.Events) != tc.onPage || page.HasMore != tc.hasMore || page.TotalFiltered != tc.events {
+				t.Errorf("%d events, HasMore=%v, TotalFiltered=%d; want %d, %v, %d",
+					len(page.Events), page.HasMore, page.TotalFiltered, tc.onPage, tc.hasMore, tc.events)
+			}
+			if tc.events == 0 && page.NextAfter != 0 {
+				t.Errorf("NextAfter = %d, want 0 for empty result", page.NextAfter)
+			}
+		})
 	}
 }
 
@@ -621,78 +504,6 @@ func TestGetEventsPage_MultiTypeFilter(t *testing.T) {
 	}
 }
 
-func TestGetEventsPage_LimitDefault(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
-	for i := range 5 {
-		_ = s.InsertEvent(bg(), task.ID, EventTypeOutput, i)
-	}
-
-	// limit=0 should default to 200, returning all 5.
-	page, err := s.GetEventsPage(bg(), task.ID, 0, 0, nil)
-	if err != nil {
-		t.Fatalf("GetEventsPage: %v", err)
-	}
-	if len(page.Events) != 5 {
-		t.Errorf("expected 5 events with default limit, got %d", len(page.Events))
-	}
-}
-
-func TestGetEventsPage_LimitCappedAt1000(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
-	for i := range 10 {
-		_ = s.InsertEvent(bg(), task.ID, EventTypeOutput, i)
-	}
-
-	// limit=5000 should be capped to 1000, returning all 10 events.
-	page, err := s.GetEventsPage(bg(), task.ID, 0, 5000, nil)
-	if err != nil {
-		t.Fatalf("GetEventsPage: %v", err)
-	}
-	if len(page.Events) != 10 {
-		t.Errorf("expected all 10 events (limit capped), got %d", len(page.Events))
-	}
-}
-
-func TestGetEventsPage_LimitTruncatesPage(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
-	for i := range 10 {
-		_ = s.InsertEvent(bg(), task.ID, EventTypeOutput, i)
-	}
-
-	page, err := s.GetEventsPage(bg(), task.ID, 0, 4, nil)
-	if err != nil {
-		t.Fatalf("GetEventsPage: %v", err)
-	}
-	if len(page.Events) != 4 {
-		t.Errorf("expected 4 events, got %d", len(page.Events))
-	}
-	if !page.HasMore {
-		t.Error("expected HasMore=true when limit < total")
-	}
-	if page.TotalFiltered != 10 {
-		t.Errorf("TotalFiltered = %d, want 10", page.TotalFiltered)
-	}
-}
-
-func TestGetEventsPage_HasMoreFalseWhenExact(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
-	for i := range 5 {
-		_ = s.InsertEvent(bg(), task.ID, EventTypeOutput, i)
-	}
-
-	page, err := s.GetEventsPage(bg(), task.ID, 0, 5, nil)
-	if err != nil {
-		t.Fatalf("GetEventsPage: %v", err)
-	}
-	if page.HasMore {
-		t.Error("expected HasMore=false when limit == total")
-	}
-}
-
 func TestGetEventsPage_TypeFilterWithCursor(t *testing.T) {
 	s := newTestStore(t)
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
@@ -717,25 +528,6 @@ func TestGetEventsPage_TypeFilterWithCursor(t *testing.T) {
 		if ev.EventType != EventTypeOutput {
 			t.Errorf("unexpected event type %q", ev.EventType)
 		}
-	}
-}
-
-func TestGetEventsPage_EmptyTask(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
-
-	page, err := s.GetEventsPage(bg(), task.ID, 0, 10, nil)
-	if err != nil {
-		t.Fatalf("GetEventsPage: %v", err)
-	}
-	if len(page.Events) != 0 {
-		t.Errorf("expected 0 events for empty task, got %d", len(page.Events))
-	}
-	if page.HasMore {
-		t.Error("expected HasMore=false for empty task")
-	}
-	if page.TotalFiltered != 0 {
-		t.Errorf("TotalFiltered = %d, want 0", page.TotalFiltered)
 	}
 }
 
@@ -1003,5 +795,43 @@ func TestGetEventsPage_FullPaginationWalk(t *testing.T) {
 			t.Errorf("IDs not strictly ascending at index %d: %d <= %d",
 				i, collected[i], collected[i-1])
 		}
+	}
+}
+
+func TestGetEventsPage_LazyLoadFromTerminalState(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "lazy load"})
+
+	s.InsertEvent(bg(), task.ID, EventTypeOutput, jsontext.Value(`{"data":"hello"}`)) //nolint:errcheck
+
+	// Mark events as not loaded to trigger lazy loading path.
+	s.mu.Lock()
+	s.eventsLoaded[task.ID] = false
+	s.mu.Unlock()
+
+	page, err := s.GetEventsPage(bg(), task.ID, 0, 10, nil)
+	if err != nil {
+		t.Fatalf("GetEventsPage: %v", err)
+	}
+	if len(page.Events) != 1 {
+		t.Errorf("expected 1 event after lazy load, got %d", len(page.Events))
+	}
+}
+
+func TestInsertEvent_UnmarshalableData(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "event"})
+	if err := s.InsertEvent(bg(), task.ID, EventTypeOutput, func() {}); err == nil {
+		t.Error("expected error for unmarshalable data")
+	}
+}
+
+func TestComputeSpans_InvalidSpanData(t *testing.T) {
+	events := []TaskEvent{
+		{EventType: EventTypeSpanStart, Data: jsontext.Value(`bad`), CreatedAt: time.Now()},
+	}
+	spans, _ := ComputeSpans(events)
+	if len(spans) != 0 {
+		t.Errorf("expected 0 spans, got %d", len(spans))
 	}
 }

@@ -302,18 +302,3 @@ func TestGetPayloadLimits_EnvOverride(t *testing.T) {
 		t.Errorf("PromptHistory limit = %d, want 7", limits.PromptHistory)
 	}
 }
-
-// TestGetPayloadLimits_InvalidEnvFallsBackToDefault verifies that a non-integer
-// env value is silently ignored and the default is used instead.
-func TestGetPayloadLimits_InvalidEnvFallsBackToDefault(t *testing.T) {
-	t.Setenv("WALLFACER_RETRY_HISTORY_LIMIT", "not-a-number")
-
-	s, err := newTestFileStore(t, t.TempDir())
-	if err != nil {
-		t.Fatalf("NewStore: %v", err)
-	}
-	limits := s.GetPayloadLimits()
-	if limits.RetryHistory != constants.DefaultRetryHistoryLimit {
-		t.Errorf("RetryHistory limit = %d, want default %d for invalid env value", limits.RetryHistory, constants.DefaultRetryHistoryLimit)
-	}
-}

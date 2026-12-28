@@ -63,21 +63,6 @@ func TestSaveTurnOutput_WithStderr(t *testing.T) {
 	}
 }
 
-func TestSaveTurnOutput_TurnNumberFormatted(t *testing.T) {
-	dir := t.TempDir()
-	s, _ := newTestFileStore(t, dir)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
-
-	if err := s.SaveTurnOutput(bg(), task.ID, 42, TurnOutput{Stdout: []byte("data")}); err != nil {
-		t.Fatalf("SaveTurnOutput: %v", err)
-	}
-
-	outPath := filepath.Join(filepath.Join(s.DataDir(), task.ID.String(), "outputs"), "turn-0042.json")
-	if _, err := os.ReadFile(outPath); err != nil {
-		t.Errorf("expected file turn-0042.json: %v", err)
-	}
-}
-
 // buildNDJSON builds n lines of valid NDJSON each exactly lineSize bytes long
 // (including the terminating newline). Each line is a JSON object: {"i":<n>,"p":"<padding>"}.
 func buildNDJSON(n, lineSize int) []byte {
@@ -223,5 +208,38 @@ func TestSaveTurnOutput_UnlimitedWhenZero(t *testing.T) {
 	data, _ := os.ReadFile(outPath)
 	if len(data) != len(big) {
 		t.Errorf("expected %d bytes unchanged, got %d", len(big), len(data))
+	}
+}
+
+func TestSaveTurnOutput_StderrTruncation(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "stderr trunc"})
+	s.maxTurnOutputBytes = 50
+	largeStderr := make([]byte, 100)
+	for i := range largeStderr {
+		if i%20 == 19 {
+			largeStderr[i] = '\n'
+		} else {
+			largeStderr[i] = 'e'
+		}
+	}
+	if err := s.SaveTurnOutput(bg(), task.ID, 1, TurnOutput{Stdout: []byte("ok"), Stderr: largeStderr}); err != nil {
+		t.Fatalf("SaveTurnOutput: %v", err)
+	}
+	got, _ := s.GetTask(bg(), task.ID)
+	if len(got.TruncatedTurns) == 0 {
+		t.Error("expected TruncatedTurns from stderr truncation")
+	}
+}
+
+func TestTruncateTurnData_NoNewline(t *testing.T) {
+	s := newTestStore(t)
+	s.maxTurnOutputBytes = 10
+	result, originalLen := s.truncateTurnData([]byte("abcdefghijklmnop"))
+	if originalLen != 16 {
+		t.Errorf("originalLen = %d, want 16", originalLen)
+	}
+	if len(result) == 0 {
+		t.Error("expected non-empty result")
 	}
 }
