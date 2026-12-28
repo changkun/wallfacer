@@ -466,6 +466,7 @@ export const SCENES = {
 
   chat: { at: '/chat' },
   plan: { at: '/plan?spec=specs/core/sync.md', settle: 2000 },
+  'plan-diagram': { at: '/plan?spec=specs/core/sync.md', open: press('Enlarge the diagram') },
   'plan-complete': { at: `/plan?spec=${SPEC}`, settle: 2000 },
   'plan-next': { at: '/plan' },
   'plan-next-narrow': { at: '/plan?view=next', narrow: true },
