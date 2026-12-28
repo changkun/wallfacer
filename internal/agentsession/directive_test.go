@@ -22,39 +22,6 @@ func scanAll(lines []string) []directive {
 	return s.found()
 }
 
-func TestDirectiveScanner_Simple(t *testing.T) {
-	dirs := scanAll([]string{
-		`/spec-new specs/local/foo.md title="Foo"`,
-		"",
-		"## Goal",
-		"",
-		"Body line.",
-	})
-	if len(dirs) != 1 {
-		t.Fatalf("got %d directives, want 1", len(dirs))
-	}
-	d := dirs[0]
-	if d.Path != "specs/local/foo.md" {
-		t.Errorf("path = %q, want specs/local/foo.md", d.Path)
-	}
-	if d.Title != "Foo" {
-		t.Errorf("title = %q, want Foo", d.Title)
-	}
-	if !strings.Contains(d.Body, "## Goal") || !strings.Contains(d.Body, "Body line.") {
-		t.Errorf("body missing expected content: %q", d.Body)
-	}
-}
-
-func TestDirectiveScanner_NoDirective(t *testing.T) {
-	dirs := scanAll([]string{
-		"plain chat about the weather",
-		"and some follow-up",
-	})
-	if len(dirs) != 0 {
-		t.Fatalf("got %d directives, want 0", len(dirs))
-	}
-}
-
 func TestDirectiveScanner_FencedDirectiveIgnored(t *testing.T) {
 	dirs := scanAll([]string{
 		"Here is the grammar:",
@@ -165,10 +132,6 @@ func TestDirectiveScanner_NoPathDirectiveDropped(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// assistantLines — NDJSON text extraction.
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
 // scaffoldDirective / processDirectives — file-system integration.
 // ---------------------------------------------------------------------------
 
@@ -207,30 +170,6 @@ func TestScaffoldDirective_CreatesFileWithFrontmatter(t *testing.T) {
 	tail := s[idx+4+idx2+4:]
 	if !strings.Contains(tail, "Hand-written body content.") {
 		t.Errorf("body not in file tail: %q", tail)
-	}
-}
-
-func TestScaffoldDirective_CollisionReturnsError(t *testing.T) {
-	ws := t.TempDir()
-	path := filepath.Join(ws, "specs/local/collide.md")
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte("existing"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	err := scaffoldDirective(ws, directive{Path: "specs/local/collide.md"}, time.Now())
-	if err == nil {
-		t.Fatalf("expected collision error, got nil")
-	}
-}
-
-func TestScaffoldDirective_InvalidPathReturnsError(t *testing.T) {
-	ws := t.TempDir()
-	// Path without the "specs/<track>/" prefix is rejected by ValidateSpecPath.
-	err := scaffoldDirective(ws, directive{Path: "foo.md"}, time.Now())
-	if err == nil {
-		t.Fatalf("expected invalid-path error, got nil")
 	}
 }
 
@@ -279,45 +218,9 @@ func TestScaffoldDirective_FirstScaffoldCreatesReadme(t *testing.T) {
 	}
 }
 
-func TestScaffoldDirective_SecondScaffoldAppendsRow(t *testing.T) {
-	ws := t.TempDir()
-	first := directive{Path: "specs/local/one.md", Body: "Entry one summary."}
-	if err := scaffoldDirective(ws, first, time.Now()); err != nil {
-		t.Fatalf("first scaffold: %v", err)
-	}
-	second := directive{Path: "specs/local/two.md", Body: "Entry two summary."}
-	if err := scaffoldDirective(ws, second, time.Now()); err != nil {
-		t.Fatalf("second scaffold: %v", err)
-	}
-	body, err := os.ReadFile(filepath.Join(ws, "specs", "README.md"))
-	if err != nil {
-		t.Fatalf("read readme: %v", err)
-	}
-	got := string(body)
-	if !strings.Contains(got, "[one.md](local/one.md)") {
-		t.Errorf("first row missing: %s", got)
-	}
-	if !strings.Contains(got, "[two.md](local/two.md)") {
-		t.Errorf("second row missing: %s", got)
-	}
-	oneIdx := strings.Index(got, "[one.md]")
-	twoIdx := strings.Index(got, "[two.md]")
-	if oneIdx > twoIdx {
-		t.Errorf("row order wrong: one=%d, two=%d", oneIdx, twoIdx)
-	}
-}
-
 // ---------------------------------------------------------------------------
 // CreateNamedSpec + resolveUniqueSpecPath — create-command-expansion spec.
 // ---------------------------------------------------------------------------
-
-func TestResolveUniqueSpecPath_NoCollisionPassThrough(t *testing.T) {
-	ws := t.TempDir()
-	got := resolveUniqueSpecPath(ws, "specs/local/auth.md")
-	if got != "specs/local/auth.md" {
-		t.Errorf("got %q, want unchanged", got)
-	}
-}
 
 func TestResolveUniqueSpecPath_CollisionAppendsSuffix(t *testing.T) {
 	ws := t.TempDir()

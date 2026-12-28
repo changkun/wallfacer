@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-	"time"
 
 	gentree "latere.ai/x/pkg/tree"
 )
@@ -43,95 +42,78 @@ func buildTestTree(specs map[string]*Spec) *Tree {
 	return tree
 }
 
-func baseSpec() *Spec {
-	return &Spec{
-		Title:   "Test",
-		Status:  StatusValidated,
-		Effort:  EffortSmall,
-		Created: Date{time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)},
-		Updated: Date{time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)},
-		Author:  "test",
-		Body:    "# Test\n\nContent.",
+// TestValidateTree checks what the rules between specs find, and what they leave alone.
+func TestValidateTree(t *testing.T) {
+	spec := func(status Status, dependsOn ...string) *Spec {
+		s := newTestSpec("")
+		s.Status, s.DependsOn = status, dependsOn
+		return s
 	}
-}
-
-func TestValidateTree_Valid(t *testing.T) {
-	a := baseSpec()
-	a.Track = "local"
-	b := baseSpec()
-	b.Track = "local"
-	b.DependsOn = []string{"local/a.md"}
-
-	tree := buildTestTree(map[string]*Spec{
-		"local/a.md": a,
-		"local/b.md": b,
-	})
-	results := ValidateTree(tree, "")
-
-	for _, r := range results {
-		if r.Severity == SeverityError {
-			t.Errorf("unexpected error: [%s] %s: %s", r.Rule, r.Path, r.Message)
-		}
+	sent := func() *Spec {
+		s, task := spec(StatusValidated), "550e8400-e29b-41d4-a716-446655440000"
+		s.DispatchedTaskID = &task
+		return s
 	}
-}
-
-func TestValidateTree_DirectCycle(t *testing.T) {
-	a := baseSpec()
-	a.DependsOn = []string{"local/b.md"}
-	b := baseSpec()
-	b.DependsOn = []string{"local/a.md"}
-
-	tree := buildTestTree(map[string]*Spec{
-		"local/a.md": a,
-		"local/b.md": b,
-	})
-	results := ValidateTree(tree, "")
-
-	if !hasRule(results, "dag-acyclic", SeverityError) {
-		t.Error("expected dag-acyclic error for direct cycle")
-	}
-}
-
-func TestValidateTree_TransitiveCycle(t *testing.T) {
-	a := baseSpec()
-	a.DependsOn = []string{"local/b.md"}
-	b := baseSpec()
-	b.DependsOn = []string{"local/c.md"}
-	c := baseSpec()
-	c.DependsOn = []string{"local/a.md"}
-
-	tree := buildTestTree(map[string]*Spec{
-		"local/a.md": a,
-		"local/b.md": b,
-		"local/c.md": c,
-	})
-	results := ValidateTree(tree, "")
-
-	if !hasRule(results, "dag-acyclic", SeverityError) {
-		t.Error("expected dag-acyclic error for transitive cycle")
-	}
-}
-
-func TestValidateTree_NoCycle(t *testing.T) {
-	// Diamond: A -> B, A -> C, B -> D, C -> D
-	a := baseSpec()
-	a.DependsOn = []string{"local/b.md", "local/c.md"}
-	b := baseSpec()
-	b.DependsOn = []string{"local/d.md"}
-	c := baseSpec()
-	c.DependsOn = []string{"local/d.md"}
-	d := baseSpec()
-
-	tree := buildTestTree(map[string]*Spec{
-		"local/a.md": a,
-		"local/b.md": b,
-		"local/c.md": c,
-		"local/d.md": d,
-	})
-	results := ValidateTree(tree, "")
-
-	if hasRule(results, "dag-acyclic", SeverityError) {
-		t.Error("diamond dependency is not a cycle")
+	untitled := spec(StatusValidated)
+	untitled.Title = ""
+	for name, tc := range map[string]struct {
+		specs map[string]*Spec
+		want  []string
+	}{
+		"no specs": {nil, nil},
+		"a dependency": {map[string]*Spec{
+			"local/a.md": spec(StatusValidated),
+			"local/b.md": spec(StatusValidated, "local/a.md"),
+		}, nil},
+		"a cycle of two": {map[string]*Spec{
+			"local/a.md": spec(StatusValidated, "local/b.md"),
+			"local/b.md": spec(StatusValidated, "local/a.md"),
+		}, []string{"error dag-acyclic"}},
+		"a cycle of three": {map[string]*Spec{
+			"local/a.md": spec(StatusValidated, "local/b.md"),
+			"local/b.md": spec(StatusValidated, "local/c.md"),
+			"local/c.md": spec(StatusValidated, "local/a.md"),
+		}, []string{"error dag-acyclic"}},
+		"two ways to one spec are no cycle": {map[string]*Spec{
+			"local/a.md": spec(StatusValidated, "local/b.md", "local/c.md"),
+			"local/b.md": spec(StatusValidated, "local/d.md"),
+			"local/c.md": spec(StatusValidated, "local/d.md"),
+			"local/d.md": spec(StatusValidated),
+		}, nil},
+		"complete with an open child": {map[string]*Spec{
+			"local/parent.md":       spec(StatusComplete),
+			"local/parent/child.md": spec(StatusValidated),
+		}, []string{"warning status-consistency"}},
+		"archived with an open child": {map[string]*Spec{
+			"local/parent.md":       spec(StatusArchived),
+			"local/parent/child.md": spec(StatusValidated),
+		}, nil},
+		"validated and depends on a stale spec": {map[string]*Spec{
+			"local/dep.md":       spec(StatusStale),
+			"local/dependent.md": spec(StatusValidated, "local/dep.md"),
+		}, []string{"warning stale-propagation"}},
+		"archived and depends on a stale spec": {map[string]*Spec{
+			"local/dep.md":       spec(StatusStale),
+			"local/dependent.md": spec(StatusArchived, "local/dep.md"),
+		}, nil},
+		"depends on an archived spec": {map[string]*Spec{
+			"local/archived.md": spec(StatusArchived),
+			"local/live.md":     spec(StatusValidated, "local/archived.md"),
+		}, []string{"warning dependency-is-archived"}},
+		"archived and depends on a missing spec": {map[string]*Spec{
+			"local/archived.md": spec(StatusArchived, "specs/nonexistent.md"),
+		}, []string{"error depends-on-exist"}},
+		"two specs with one task": {map[string]*Spec{
+			"local/a.md": sent(),
+			"local/b.md": sent(),
+		}, []string{"error unique-dispatches"}},
+		"a rule that concerns one spec": {map[string]*Spec{"local/a.md": untitled}, []string{"error required-fields"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := findings(ValidateTree(buildTestTree(tc.specs), t.TempDir())); !slices.Equal(got, tc.want) {
+				t.Errorf("found %q, want %q", got, tc.want)
+			}
+		})
 	}
 }
 
@@ -148,7 +130,7 @@ func TestValidateTree_OrphanDirectory(t *testing.T) {
 	}
 	results := ValidateTree(tree, repoRoot)
 
-	if !hasRule(results, "no-orphan-directories", SeverityWarning) {
+	if !slices.Contains(findings(results), "warning no-orphan-directories") {
 		t.Error("expected no-orphan-directories warning")
 	}
 }
@@ -170,170 +152,7 @@ func TestValidateTree_OrphanSpec(t *testing.T) {
 	results := ValidateTree(tree, repoRoot)
 
 	// No orphan warnings for this case.
-	if hasRule(results, "no-orphan-directories", SeverityWarning) {
+	if slices.Contains(findings(results), "warning no-orphan-directories") {
 		t.Error("empty subdirectory should not trigger orphan warning")
-	}
-}
-
-func TestValidateTree_StatusConsistency(t *testing.T) {
-	parent := baseSpec()
-	parent.Status = StatusComplete
-	child := baseSpec()
-	child.Status = StatusValidated // incomplete
-
-	tree := buildTestTree(map[string]*Spec{
-		"local/parent.md":       parent,
-		"local/parent/child.md": child,
-	})
-	results := ValidateTree(tree, "")
-
-	if !hasRule(results, "status-consistency", SeverityWarning) {
-		t.Error("expected status-consistency warning for complete parent with incomplete child")
-	}
-}
-
-func TestValidateTree_StalePropagate(t *testing.T) {
-	dep := baseSpec()
-	dep.Status = StatusStale
-	dependent := baseSpec()
-	dependent.Status = StatusValidated
-	dependent.DependsOn = []string{"local/dep.md"}
-
-	tree := buildTestTree(map[string]*Spec{
-		"local/dep.md":       dep,
-		"local/dependent.md": dependent,
-	})
-	results := ValidateTree(tree, "")
-
-	if !hasRule(results, "stale-propagation", SeverityWarning) {
-		t.Error("expected stale-propagation warning")
-	}
-}
-
-func TestValidateTree_UniqueDispatches(t *testing.T) {
-	id := "550e8400-e29b-41d4-a716-446655440000"
-	a := baseSpec()
-	a.DispatchedTaskID = &id
-	b := baseSpec()
-	b.DispatchedTaskID = &id
-
-	tree := buildTestTree(map[string]*Spec{
-		"local/a.md": a,
-		"local/b.md": b,
-	})
-	results := ValidateTree(tree, "")
-
-	if !hasRule(results, "unique-dispatches", SeverityError) {
-		t.Error("expected unique-dispatches error")
-	}
-}
-
-func TestValidateTree_NullDispatchesOK(t *testing.T) {
-	a := baseSpec()
-	b := baseSpec()
-	// Both have nil DispatchedTaskID.
-
-	tree := buildTestTree(map[string]*Spec{
-		"local/a.md": a,
-		"local/b.md": b,
-	})
-	results := ValidateTree(tree, "")
-
-	if hasRule(results, "unique-dispatches", SeverityError) {
-		t.Error("null dispatches should not trigger error")
-	}
-}
-
-func TestValidateTree_ArchivedNonLeafIncompleteChildren(t *testing.T) {
-	parent := baseSpec()
-	parent.Status = StatusArchived
-	child := baseSpec()
-	child.Status = StatusValidated // incomplete by live-graph reckoning
-
-	tree := buildTestTree(map[string]*Spec{
-		"local/parent.md":       parent,
-		"local/parent/child.md": child,
-	})
-	results := ValidateTree(tree, "")
-
-	if hasRule(results, "status-consistency", SeverityWarning) {
-		t.Error("archived non-leaf should be exempt from status-consistency check")
-	}
-}
-
-func TestValidateTree_ArchivedDependencyNoStalePropagation(t *testing.T) {
-	dep := baseSpec()
-	dep.Status = StatusStale
-	dependent := baseSpec()
-	dependent.Status = StatusArchived
-	dependent.DependsOn = []string{"local/dep.md"}
-
-	tree := buildTestTree(map[string]*Spec{
-		"local/dep.md":       dep,
-		"local/dependent.md": dependent,
-	})
-	results := ValidateTree(tree, "")
-
-	if hasRule(results, "stale-propagation", SeverityWarning) {
-		t.Error("archived dependent should not trigger stale-propagation")
-	}
-}
-
-func TestValidateTree_LiveSpecDependsOnArchived(t *testing.T) {
-	archived := baseSpec()
-	archived.Status = StatusArchived
-	live := baseSpec()
-	live.Status = StatusValidated
-	live.DependsOn = []string{"local/archived.md"}
-
-	tree := buildTestTree(map[string]*Spec{
-		"local/archived.md": archived,
-		"local/live.md":     live,
-	})
-	results := ValidateTree(tree, "")
-
-	if !hasRule(results, "dependency-is-archived", SeverityWarning) {
-		t.Error("expected dependency-is-archived warning for live spec depending on archived")
-	}
-	if hasRule(results, "dependency-is-archived", SeverityError) {
-		t.Error("dependency-is-archived should be warning, not error")
-	}
-}
-
-func TestValidateTree_ArchivedSpecDependsOnMissing(t *testing.T) {
-	repoRoot := t.TempDir()
-	s := baseSpec()
-	s.Status = StatusArchived
-	s.DependsOn = []string{"specs/nonexistent.md"}
-
-	tree := buildTestTree(map[string]*Spec{
-		"local/archived.md": s,
-	})
-	results := ValidateTree(tree, repoRoot)
-
-	if !hasRule(results, "depends-on-exist", SeverityError) {
-		t.Error("structural depends-on-exist should still fire for archived specs")
-	}
-}
-
-func TestValidateTree_IncludesPerSpecErrors(t *testing.T) {
-	s := baseSpec()
-	s.Title = "" // per-spec required-fields error
-
-	tree := buildTestTree(map[string]*Spec{
-		"local/test.md": s,
-	})
-	results := ValidateTree(tree, "")
-
-	if !hasRule(results, "required-fields", SeverityError) {
-		t.Error("expected per-spec required-fields error in tree validation")
-	}
-}
-
-func TestValidateTree_EmptyTree(t *testing.T) {
-	tree := &Tree{Tree: gentree.New[string, *Spec]()}
-	results := ValidateTree(tree, "")
-	if len(results) != 0 {
-		t.Errorf("expected no results for empty tree, got %d", len(results))
 	}
 }

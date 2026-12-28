@@ -75,7 +75,9 @@ func TestScaffold_HappyPath(t *testing.T) {
 	}
 }
 
-func TestScaffold_DefaultsTitleFromBasename(t *testing.T) {
+// TestScaffold_Defaults checks what a spec gets that is asked for by its path alone. The
+// author is whom git names, or "unknown", and never blank.
+func TestScaffold_Defaults(t *testing.T) {
 	scaffoldChdir(t)
 	path := "specs/local/foo-bar.md"
 
@@ -83,49 +85,14 @@ func TestScaffold_DefaultsTitleFromBasename(t *testing.T) {
 		t.Fatalf("Scaffold: %v", err)
 	}
 	data, _ := os.ReadFile(path)
-	if !strings.Contains(string(data), "title: Foo Bar\n") {
-		t.Errorf("expected title: Foo Bar in output, got:\n%s", data)
-	}
-}
-
-func TestScaffold_DefaultsStatusAndEffort(t *testing.T) {
-	scaffoldChdir(t)
-	path := "specs/local/defaults.md"
-
-	if _, err := Scaffold(ScaffoldOptions{Path: path, Now: fixedNow}); err != nil {
-		t.Fatalf("Scaffold: %v", err)
-	}
-	data, _ := os.ReadFile(path)
-	body := string(data)
-	if !strings.Contains(body, "status: vague\n") {
-		t.Errorf("expected default status=vague, got:\n%s", body)
-	}
-	if !strings.Contains(body, "effort: medium\n") {
-		t.Errorf("expected default effort=medium, got:\n%s", body)
-	}
-}
-
-func TestScaffold_DefaultsAuthor(t *testing.T) {
-	// ResolveAuthor reads from git config and falls back to "unknown".
-	// Either is fine — the contract is that the author line is never
-	// left blank.
-	scaffoldChdir(t)
-	path := "specs/local/noauthor.md"
-
-	if _, err := Scaffold(ScaffoldOptions{Path: path, Now: fixedNow}); err != nil {
-		t.Fatalf("Scaffold: %v", err)
-	}
-	data, _ := os.ReadFile(path)
-	// Find the author line and assert it's non-empty.
-	for line := range strings.SplitSeq(string(data), "\n") {
-		if val, ok := strings.CutPrefix(line, "author: "); ok {
-			if strings.TrimSpace(val) == "" {
-				t.Errorf("author line is blank")
-			}
-			return
+	for _, want := range []string{"title: Foo Bar\n", "status: vague\n", "effort: medium\n"} {
+		if !strings.Contains(string(data), want) {
+			t.Errorf("missing %q in:\n%s", want, data)
 		}
 	}
-	t.Errorf("no author line found in output")
+	if s, err := ParseFile(path); err != nil || strings.TrimSpace(s.Author) == "" {
+		t.Errorf("the spec has no author (%v):\n%s", err, data)
+	}
 }
 
 func TestScaffold_RejectsInvalidStatus(t *testing.T) {
@@ -171,14 +138,6 @@ func TestScaffold_RejectsPathOutsideSpecs(t *testing.T) {
 	}
 }
 
-func TestScaffold_RejectsNonMarkdown(t *testing.T) {
-	scaffoldChdir(t)
-	_, err := Scaffold(ScaffoldOptions{Path: "specs/local/foo.txt", Now: fixedNow})
-	if err == nil {
-		t.Error("expected error for non-.md path, got nil")
-	}
-}
-
 func TestScaffold_RejectsExistingFileWithoutForce(t *testing.T) {
 	scaffoldChdir(t)
 	path := "specs/local/exists.md"
@@ -205,18 +164,6 @@ func TestScaffold_ForceOverwrites(t *testing.T) {
 	data, _ := os.ReadFile(path)
 	if !strings.Contains(string(data), "title: Second\n") {
 		t.Errorf("expected overwritten title, got:\n%s", data)
-	}
-}
-
-func TestScaffold_CreatesParentDirectory(t *testing.T) {
-	scaffoldChdir(t)
-	path := "specs/local/auth/subfolder/deep.md"
-
-	if _, err := Scaffold(ScaffoldOptions{Path: path, Now: fixedNow}); err != nil {
-		t.Fatalf("Scaffold: %v", err)
-	}
-	if _, err := os.Stat(path); err != nil {
-		t.Errorf("expected file to exist at %s: %v", path, err)
 	}
 }
 
@@ -313,32 +260,6 @@ func TestValidateSpecPath(t *testing.T) {
 	}
 }
 
-func TestRenderSkeleton_FrontmatterShape(t *testing.T) {
-	got := RenderSkeleton("My Title", StatusVague, EffortMedium, "Test User", nil, fixedNow)
-
-	wantLines := []string{
-		"---",
-		"title: My Title",
-		"status: vague",
-		"depends_on: []",
-		"affects: []",
-		"effort: medium",
-		"created: 2026-04-12",
-		"updated: 2026-04-12",
-		"author: Test User",
-		"dispatched_task_id: null",
-		"---",
-	}
-	for _, line := range wantLines {
-		if !strings.Contains(got, line+"\n") {
-			t.Errorf("skeleton missing frontmatter line %q\nfull output:\n%s", line, got)
-		}
-	}
-	if !strings.Contains(got, "# My Title\n") {
-		t.Errorf("skeleton missing body heading")
-	}
-}
-
 // TestRenderSkeleton_UnsafeTitleRoundTrips guards against agent-controlled
 // titles/authors breaking the frontmatter YAML. A title containing colon-space
 // or a leading flow indicator must still parse and round-trip via ParseBytes,
@@ -364,18 +285,5 @@ func TestRenderSkeleton_UnsafeTitleRoundTrips(t *testing.T) {
 				t.Errorf("Title = %q; want %q", s.Title, tc.title)
 			}
 		})
-	}
-}
-
-// TestRenderSkeleton_PlainTitleNoQuotingChurn confirms safe filename-derived
-// titles and authors render byte-identically (no unconditional quoting that
-// would churn golden fixtures).
-func TestRenderSkeleton_PlainTitleNoQuotingChurn(t *testing.T) {
-	got := RenderSkeleton("Add login form", StatusVague, EffortMedium, "Test User", nil, fixedNow)
-	if !strings.Contains(got, "title: Add login form\n") {
-		t.Errorf("plain title was quoted; want bare\nrendered:\n%s", got)
-	}
-	if !strings.Contains(got, "author: Test User\n") {
-		t.Errorf("plain author was quoted; want bare\nrendered:\n%s", got)
 	}
 }

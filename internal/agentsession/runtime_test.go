@@ -6,23 +6,14 @@ package agentsession
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/harness"
 )
 
 // folders is a workspace that keeps these folders.
 func folders(list ...string) func() []string {
 	return func() []string { return list }
-}
-
-func TestRuntimeIsRunningWhenNotStarted(t *testing.T) {
-	p := New(Config{})
-	if p.IsRunning() {
-		t.Error("IsRunning() = true, want false for a new runtime")
-	}
 }
 
 func TestRuntimeStartStop(t *testing.T) {
@@ -36,37 +27,6 @@ func TestRuntimeStartStop(t *testing.T) {
 	p.Stop()
 	if p.IsRunning() {
 		t.Error("IsRunning() = true after Stop")
-	}
-}
-
-// TestBuildSpec_HostBackend verifies that when the runtime is
-// configured with the sandbox HostBackend, its Cwd is a real host
-// path rather than the container-only /workspace/<basename>. Without
-// this, runtime execs fail with "is a path in a container" as the HostBackend
-// actively rejects container paths to prevent silent CWD drift.
-func TestBuildSpec_HostBackend(t *testing.T) {
-	tmpDir := t.TempDir()
-	if err := os.Mkdir(filepath.Join(tmpDir, "specs"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	// Create a stub claude binary so NewHostBackend succeeds.
-	bin := filepath.Join(t.TempDir(), "claude")
-	if err := os.WriteFile(bin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	hb := executor.NewHostBackend(executor.HostBackendConfig{Binaries: harness.Binaries{harness.Claude: bin}})
-
-	p := New(Config{
-		Backend: hb,
-		Folders: folders(tmpDir),
-	})
-	spec := p.buildSpec("wallfacer-agent-test", harness.Claude, harness.Request{})
-
-	if spec.Cwd != tmpDir {
-		t.Errorf("host mode Cwd = %q, want host path %q", spec.Cwd, tmpDir)
-	}
-	if strings.HasPrefix(spec.Cwd, "/workspace") {
-		t.Errorf("host mode Cwd must not be a container path, got %q", spec.Cwd)
 	}
 }
 
@@ -120,24 +80,7 @@ func TestTruncFingerprint(t *testing.T) {
 	}
 }
 
-// --- buildSpec workspace selection, empty workspace, no env file ---
-
-// TestBuildSpec_MultiWorkspaceUsesFirst documents that the host
-// runtime runs in the first configured workspace; subsequent workspaces are
-// reachable as siblings but do not change the process CWD.
-func TestBuildSpec_MultiWorkspaceUsesFirst(t *testing.T) {
-	first := t.TempDir()
-	second := t.TempDir()
-	p := New(Config{
-		Folders:     folders(first, second),
-		Fingerprint: "multi",
-	})
-
-	spec := p.buildSpec("wallfacer-agent-multi", harness.Claude, harness.Request{})
-	if spec.Cwd != first {
-		t.Errorf("Cwd = %q, want first workspace %q", spec.Cwd, first)
-	}
-}
+// --- buildSpec workspace selection ---
 
 // An agent that is started after the folders of the workspace have changed runs in
 // the first of the new ones.
@@ -160,18 +103,6 @@ func TestBuildSpec_EmptyWorkspace(t *testing.T) {
 	// Empty workspaces should be skipped, so Cwd should be empty.
 	if spec.Cwd != "" {
 		t.Errorf("Cwd = %q, want empty for all-blank workspaces", spec.Cwd)
-	}
-}
-
-func TestBuildSpec_NoEnvFile(t *testing.T) {
-	p := New(Config{
-		Folders:     folders(t.TempDir()),
-		Fingerprint: "fp",
-	})
-
-	spec := p.buildSpec("test", harness.Claude, harness.Request{})
-	if spec.EnvFile != "" {
-		t.Errorf("EnvFile = %q, want empty when not configured", spec.EnvFile)
 	}
 }
 

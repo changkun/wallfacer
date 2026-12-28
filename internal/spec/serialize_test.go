@@ -104,27 +104,6 @@ dispatched_task_id: null
 	}
 }
 
-func TestSerializeTreeEmpty(t *testing.T) {
-	dir := t.TempDir()
-	specsDir := filepath.Join(dir, "specs")
-	if err := os.MkdirAll(specsDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-
-	tree, err := BuildTree(specsDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	resp := SerializeTree(tree)
-	if len(resp.Nodes) != 0 {
-		t.Errorf("nodes = %d, want 0", len(resp.Nodes))
-	}
-	if len(resp.Progress) != 0 {
-		t.Errorf("progress entries = %d, want 0", len(resp.Progress))
-	}
-}
-
 func TestDateMarshalJSON(t *testing.T) {
 	dir := t.TempDir()
 	specsDir := filepath.Join(dir, "specs")

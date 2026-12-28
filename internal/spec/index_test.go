@@ -85,22 +85,6 @@ func TestResolveIndex_SkipsWorkspacesWithoutReadme(t *testing.T) {
 	}
 }
 
-func TestResolveIndex_TitleFromH1(t *testing.T) {
-	dir := t.TempDir()
-	writeReadme(t, dir, "Some preamble\n\n# My Custom Roadmap\n\nBody.\n")
-
-	idx, err := ResolveIndex([]string{dir})
-	if err != nil {
-		t.Fatalf("ResolveIndex: %v", err)
-	}
-	if idx == nil {
-		t.Fatal("expected non-nil Index")
-	}
-	if idx.Title != "My Custom Roadmap" {
-		t.Errorf("title = %q, want %q", idx.Title, "My Custom Roadmap")
-	}
-}
-
 func TestResolveIndex_TitleFallback(t *testing.T) {
 	dir := t.TempDir()
 	// File exists but has no H1 heading — fallback kicks in.

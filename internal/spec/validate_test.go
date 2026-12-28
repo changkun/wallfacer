@@ -6,6 +6,7 @@ package spec
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -23,226 +24,62 @@ func newTestSpec(path string) *Spec {
 	}
 }
 
-func hasRule(results []Result, rule string, severity Severity) bool {
+// findings names what the rules found, as "severity rule", in order.
+func findings(results []Result) []string {
+	var got []string
 	for _, r := range results {
-		if r.Rule == rule && r.Severity == severity {
-			return true
-		}
+		got = append(got, string(r.Severity)+" "+r.Rule)
 	}
-	return false
+	slices.Sort(got)
+	return got
 }
 
-func countRule(results []Result, rule string) int {
-	n := 0
-	for _, r := range results {
-		if r.Rule == rule {
-			n++
-		}
-	}
-	return n
-}
-
-func TestValidateSpec_Valid(t *testing.T) {
-	s := newTestSpec("local/test.md")
-	results := validateSpec(s, "", true, nil)
-	if len(results) != 0 {
-		t.Errorf("expected no results, got %d: %v", len(results), results)
-	}
-}
-
-func TestValidateSpec_MissingTitle(t *testing.T) {
-	s := newTestSpec("local/test.md")
-	s.Title = ""
-	results := validateSpec(s, "", true, nil)
-	if !hasRule(results, "required-fields", SeverityError) {
-		t.Error("expected required-fields error for missing title")
-	}
-}
-
-func TestValidateSpec_MissingMultipleFields(t *testing.T) {
-	s := newTestSpec("local/test.md")
-	s.Title = ""
-	s.Author = ""
-	s.Effort = ""
-	results := validateSpec(s, "", true, nil)
-	n := countRule(results, "required-fields")
-	if n != 3 {
-		t.Errorf("expected 3 required-fields errors, got %d", n)
-	}
-}
-
-func TestValidateSpec_InvalidStatus(t *testing.T) {
-	s := newTestSpec("local/test.md")
-	s.Status = "bogus"
-	results := validateSpec(s, "", true, nil)
-	if !hasRule(results, "valid-status", SeverityError) {
-		t.Error("expected valid-status error")
-	}
-}
-
-func TestValidateSpec_InvalidEffort(t *testing.T) {
-	s := newTestSpec("local/test.md")
-	s.Effort = "bogus"
-	results := validateSpec(s, "", true, nil)
-	if !hasRule(results, "valid-effort", SeverityError) {
-		t.Error("expected valid-effort error")
-	}
-}
-
-func TestValidateSpec_DateOrdering(t *testing.T) {
-	s := newTestSpec("local/test.md")
-	s.Updated = Date{time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC)}
-	results := validateSpec(s, "", true, nil)
-	if !hasRule(results, "date-ordering", SeverityError) {
-		t.Error("expected date-ordering error")
-	}
-}
-
-func TestValidateSpec_SelfDependency(t *testing.T) {
-	s := newTestSpec("local/test.md")
-	s.DependsOn = []string{"local/test.md"}
-	results := validateSpec(s, "", true, nil)
-	if !hasRule(results, "no-self-dependency", SeverityError) {
-		t.Error("expected no-self-dependency error")
-	}
-}
-
-func TestValidateSpec_NonLeafWithDispatch(t *testing.T) {
-	s := newTestSpec("local/test.md")
-	id := "550e8400-e29b-41d4-a716-446655440000"
-	s.DispatchedTaskID = &id
-	results := validateSpec(s, "", false, nil) // non-leaf
-	if !hasRule(results, "dispatch-consistency", SeverityError) {
-		t.Error("expected dispatch-consistency error for non-leaf with dispatch ID")
-	}
-}
-
-func TestValidateSpec_LeafWithDispatch(t *testing.T) {
-	s := newTestSpec("local/test.md")
-	id := "550e8400-e29b-41d4-a716-446655440000"
-	s.DispatchedTaskID = &id
-	results := validateSpec(s, "", true, nil) // leaf
-	if hasRule(results, "dispatch-consistency", SeverityError) {
-		t.Error("leaf spec with dispatch ID should not trigger error")
-	}
-}
-
-func TestValidateSpec_DependsOnMissing(t *testing.T) {
-	repoRoot := t.TempDir()
-	s := newTestSpec("local/test.md")
-	s.DependsOn = []string{"specs/nonexistent.md"}
-	results := validateSpec(s, repoRoot, true, nil)
-	if !hasRule(results, "depends-on-exist", SeverityError) {
-		t.Error("expected depends-on-exist error")
-	}
-}
-
-func TestValidateSpec_DependsOnExists(t *testing.T) {
-	repoRoot := t.TempDir()
-	depPath := filepath.Join(repoRoot, "specs", "dep.md")
-	if err := os.MkdirAll(filepath.Dir(depPath), 0755); err != nil {
+// TestValidateSpec checks what each rule that concerns one spec finds, and what it leaves
+// alone. The repository holds specs/dep.md and nothing else.
+func TestValidateSpec(t *testing.T) {
+	repo := t.TempDir()
+	if err := os.Mkdir(filepath.Join(repo, "specs"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(depPath, []byte("---\ntitle: Dep\n---\n"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(repo, "specs", "dep.md"), []byte("---\ntitle: Dep\n---\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-
-	s := newTestSpec("local/test.md")
-	s.DependsOn = []string{"specs/dep.md"}
-	results := validateSpec(s, repoRoot, true, nil)
-	if hasRule(results, "depends-on-exist", SeverityError) {
-		t.Error("existing dependency should not trigger error")
-	}
-}
-
-func TestValidateSpec_AffectsMissing(t *testing.T) {
-	repoRoot := t.TempDir()
-	s := newTestSpec("local/test.md")
-	s.Affects = []string{"internal/nonexistent/"}
-	results := validateSpec(s, repoRoot, true, nil)
-	if !hasRule(results, "affects-exist", SeverityWarning) {
-		t.Error("expected affects-exist warning")
-	}
-	// Should be warning, not error.
-	if hasRule(results, "affects-exist", SeverityError) {
-		t.Error("affects-exist should be warning, not error")
-	}
-}
-
-func TestValidateSpec_EmptyBodyWarning(t *testing.T) {
-	s := newTestSpec("local/test.md")
-	s.Status = StatusDrafted
-	s.Body = ""
-	results := validateSpec(s, "", true, nil)
-	if !hasRule(results, "body-not-empty", SeverityWarning) {
-		t.Error("expected body-not-empty warning for drafted spec")
-	}
-}
-
-func TestValidateSpec_VagueEmptyBody(t *testing.T) {
-	s := newTestSpec("local/test.md")
-	s.Status = StatusVague
-	s.Body = ""
-	results := validateSpec(s, "", true, nil)
-	if hasRule(results, "body-not-empty", SeverityWarning) {
-		t.Error("vague spec with empty body should not trigger warning")
-	}
-}
-
-func TestValidateSpec_ArchivedBodyEmpty(t *testing.T) {
-	s := newTestSpec("local/test.md")
-	s.Status = StatusArchived
-	s.Body = ""
-	results := validateSpec(s, "", true, nil)
-	if hasRule(results, "body-not-empty", SeverityWarning) {
-		t.Error("archived spec with empty body should not trigger warning")
-	}
-}
-
-func TestValidateSpec_ArchivedAffectsMissing(t *testing.T) {
-	repoRoot := t.TempDir()
-	s := newTestSpec("local/test.md")
-	s.Status = StatusArchived
-	s.Affects = []string{"internal/nonexistent/"}
-	results := validateSpec(s, repoRoot, true, nil)
-	if hasRule(results, "affects-exist", SeverityWarning) {
-		t.Error("archived spec with missing affects should not trigger warning")
-	}
-}
-
-func TestValidateSpec_ArchivedStatusValid(t *testing.T) {
-	s := newTestSpec("local/test.md")
-	s.Status = StatusArchived
-	results := validateSpec(s, "", true, nil)
-	if hasRule(results, "valid-status", SeverityError) {
-		t.Error("archived should be a valid status")
-	}
-}
-
-func TestValidateSpec_AllRulesRun(t *testing.T) {
-	s := &Spec{
-		Title:  "",
-		Status: "invalid",
-		Effort: "invalid",
-		Author: "",
-		Path:   "local/test.md",
-		Body:   "",
-	}
-	results := validateSpec(s, "", true, nil)
-
-	// Should have at least: required-fields (title, created, updated, author),
-	// valid-status, valid-effort.
-	rules := map[string]bool{}
-	for _, r := range results {
-		rules[r.Rule] = true
-	}
-	expected := []string{"required-fields", "valid-status", "valid-effort"}
-	for _, rule := range expected {
-		if !rules[rule] {
-			t.Errorf("expected rule %q to fire", rule)
-		}
-	}
-	if len(results) < 3 {
-		t.Errorf("expected at least 3 results, got %d", len(results))
+	task := "550e8400-e29b-41d4-a716-446655440000"
+	for name, tc := range map[string]struct {
+		change func(*Spec)
+		parent bool
+		want   []string
+	}{
+		"valid":    {func(*Spec) {}, false, nil},
+		"no title": {func(s *Spec) { s.Title = "" }, false, []string{"error required-fields"}},
+		"nothing filled in": {func(s *Spec) { *s = Spec{Path: s.Path} }, false, []string{
+			"error required-fields", "error required-fields", "error required-fields",
+			"error required-fields", "error required-fields", "error required-fields",
+		}},
+		"unknown status": {func(s *Spec) { s.Status = "bogus" }, false, []string{"error valid-status"}},
+		"unknown effort": {func(s *Spec) { s.Effort = "bogus" }, false, []string{"error valid-effort"}},
+		"updated before it was created": {func(s *Spec) {
+			s.Updated = Date{time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC)}
+		}, false, []string{"error date-ordering"}},
+		"depends on itself": {func(s *Spec) { s.DependsOn = []string{s.Path} }, false,
+			[]string{"error depends-on-exist", "error no-self-dependency"}},
+		"depends on a spec that is there": {func(s *Spec) { s.DependsOn = []string{"specs/dep.md"} }, false, nil},
+		"depends on a missing spec": {func(s *Spec) { s.DependsOn = []string{"specs/nonexistent.md"} }, false,
+			[]string{"error depends-on-exist"}},
+		"a task for a leaf":                   {func(s *Spec) { s.DispatchedTaskID = &task }, false, nil},
+		"a task for a parent":                 {func(s *Spec) { s.DispatchedTaskID = &task }, true, []string{"error dispatch-consistency"}},
+		"affects a missing path":              {func(s *Spec) { s.Affects = []string{"internal/gone/"} }, false, []string{"warning affects-exist"}},
+		"archived and affects a missing path": {func(s *Spec) { s.Status, s.Affects = StatusArchived, []string{"internal/gone/"} }, false, nil},
+		"drafted and empty":                   {func(s *Spec) { s.Status, s.Body = StatusDrafted, "" }, false, []string{"warning body-not-empty"}},
+		"vague and empty":                     {func(s *Spec) { s.Status, s.Body = StatusVague, "" }, false, nil},
+		"archived and empty":                  {func(s *Spec) { s.Status, s.Body = StatusArchived, "" }, false, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newTestSpec("local/test.md")
+			tc.change(s)
+			if got := findings(validateSpec(s, repo, !tc.parent, nil)); !slices.Equal(got, tc.want) {
+				t.Errorf("found %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

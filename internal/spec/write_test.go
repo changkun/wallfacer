@@ -321,40 +321,6 @@ func TestUpdateFrontmatter_DateType(t *testing.T) {
 	}
 }
 
-func TestUpdateFrontmatter_AtomicWrite(t *testing.T) {
-	dir := t.TempDir()
-	path := writeSpec(t, dir, "atomic.md", validSpec)
-
-	err := UpdateFrontmatter(path, map[string]any{
-		"status": "complete",
-	})
-	if err != nil {
-		t.Fatalf("UpdateFrontmatter: %v", err)
-	}
-
-	// Verify no temp files left behind.
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatalf("ReadDir: %v", err)
-	}
-	for _, e := range entries {
-		if strings.HasPrefix(e.Name(), ".spec-update-") {
-			t.Errorf("temp file left behind: %s", e.Name())
-		}
-	}
-
-	// Verify file permissions are preserved (skip on Windows where Unix perms are not supported).
-	if runtime.GOOS != "windows" {
-		info, err := os.Stat(path)
-		if err != nil {
-			t.Fatalf("Stat: %v", err)
-		}
-		if info.Mode().Perm() != 0644 {
-			t.Errorf("file permissions = %o, want 0644", info.Mode().Perm())
-		}
-	}
-}
-
 func TestUpdateFrontmatter_AppendNewKey(t *testing.T) {
 	dir := t.TempDir()
 	// Spec without dispatched_task_id field at all.

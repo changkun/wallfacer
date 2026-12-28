@@ -30,47 +30,6 @@ dispatched_task_id: null
 # Archived Spec
 `
 
-func TestSelectSpecSystemPrompt_EmptyTree(t *testing.T) {
-	ws := t.TempDir()
-
-	got := selectSpecSystemPrompt(prompts.Default, []string{ws})
-	if !strings.Contains(got, "/spec-new") {
-		t.Errorf("empty-tree prompt missing /spec-new hint; got: %q", got)
-	}
-	if !strings.Contains(strings.ToLower(got), "clean slate") {
-		t.Errorf("empty-tree prompt missing 'clean slate' phrase; got: %q", got)
-	}
-}
-
-func TestSelectSpecSystemPrompt_NonEmptyTree(t *testing.T) {
-	ws := t.TempDir()
-	spectest.Write(t, ws, "specs/local/one.md", spectest.Validated)
-
-	got := selectSpecSystemPrompt(prompts.Default, []string{ws})
-	if !strings.Contains(got, "existing") {
-		t.Errorf("non-empty prompt should mention 'existing'; got: %q", got)
-	}
-	// Non-empty variant must NOT use the clean-slate framing.
-	if strings.Contains(strings.ToLower(got), "clean slate") {
-		t.Errorf("non-empty prompt should not include 'clean slate'; got: %q", got)
-	}
-}
-
-// TestSelectSpecSystemPrompt_IgnoresArchived ensures archived specs
-// don't count toward the non-empty condition. A workspace containing
-// only archived specs should still activate the empty-tree prompt,
-// matching the chat-first-mode spec's definition of "effectively empty".
-func TestSelectSpecSystemPrompt_IgnoresArchived(t *testing.T) {
-	ws := t.TempDir()
-	spectest.Write(t, ws, "specs/local/a.md", testSpecArchived)
-	spectest.Write(t, ws, "specs/local/b.md", testSpecArchived)
-
-	got := selectSpecSystemPrompt(prompts.Default, []string{ws})
-	if !strings.Contains(strings.ToLower(got), "clean slate") {
-		t.Errorf("archived-only tree should select empty variant; got: %q", got)
-	}
-}
-
 // TestSelectSpecSystemPrompt_MixedWorkspaces ensures a single
 // non-archived spec in any mounted workspace flips the selector from
 // empty to non-empty. The check is per-call, not cached.

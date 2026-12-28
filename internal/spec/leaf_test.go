@@ -6,66 +6,41 @@ package spec
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
-func TestIsLeafPath_NoSubdirectory(t *testing.T) {
-	dir := t.TempDir()
-	specPath := filepath.Join(dir, "leaf.md")
-	if err := os.WriteFile(specPath, []byte("---\ntitle: Leaf\n---\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	if !IsLeafPath(specPath) {
-		t.Error("spec without subdirectory should be leaf")
-	}
-}
-
-func TestIsLeafPath_EmptySubdirectory(t *testing.T) {
-	dir := t.TempDir()
-	specPath := filepath.Join(dir, "empty.md")
-	if err := os.WriteFile(specPath, []byte("---\ntitle: Empty\n---\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Join(dir, "empty"), 0755); err != nil {
-		t.Fatal(err)
-	}
-	if !IsLeafPath(specPath) {
-		t.Error("spec with empty subdirectory should be leaf")
-	}
-}
-
-func TestIsLeafPath_SubdirectoryWithChildren(t *testing.T) {
-	dir := t.TempDir()
-	specPath := filepath.Join(dir, "parent.md")
-	if err := os.WriteFile(specPath, []byte("---\ntitle: Parent\n---\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	childDir := filepath.Join(dir, "parent")
-	if err := os.MkdirAll(childDir, 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(childDir, "child.md"), []byte("---\ntitle: Child\n---\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	if IsLeafPath(specPath) {
-		t.Error("spec with child specs in subdirectory should be non-leaf")
-	}
-}
-
-func TestIsLeafPath_SubdirectoryWithOnlyNonMd(t *testing.T) {
-	dir := t.TempDir()
-	specPath := filepath.Join(dir, "misc.md")
-	if err := os.WriteFile(specPath, []byte("---\ntitle: Misc\n---\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	childDir := filepath.Join(dir, "misc")
-	if err := os.MkdirAll(childDir, 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(childDir, "notes.txt"), []byte("not a spec"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	if !IsLeafPath(specPath) {
-		t.Error("spec with subdirectory containing only non-.md files should be leaf")
+// TestIsLeafPath checks that only a folder with specs in it makes a spec a parent.
+func TestIsLeafPath(t *testing.T) {
+	for name, tc := range map[string]struct {
+		below string // in the folder of the spec: a file, "" for none, "/" for the empty folder
+		want  bool
+	}{
+		"no folder":            {"", true},
+		"an empty folder":      {"/", true},
+		"a spec in the folder": {"child.md", false},
+		"another kind of file": {"notes.txt", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			spec := filepath.Join(t.TempDir(), "spec.md")
+			files := []string{spec}
+			if tc.below != "" {
+				folder := strings.TrimSuffix(spec, ".md")
+				if err := os.Mkdir(folder, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if tc.below != "/" {
+					files = append(files, filepath.Join(folder, tc.below))
+				}
+			}
+			for _, file := range files {
+				if err := os.WriteFile(file, []byte("---\ntitle: X\n---\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if got := IsLeafPath(spec); got != tc.want {
+				t.Errorf("leaf = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }

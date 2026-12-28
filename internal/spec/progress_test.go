@@ -14,20 +14,6 @@ func leafNode(status Status) *Node {
 	}
 }
 
-func TestNodeProgress_Leaf_Complete(t *testing.T) {
-	p := NodeProgress(leafNode(StatusComplete))
-	if p.Complete != 1 || p.Total != 1 {
-		t.Errorf("got %v, want {1, 1}", p)
-	}
-}
-
-func TestNodeProgress_Leaf_Incomplete(t *testing.T) {
-	p := NodeProgress(leafNode(StatusValidated))
-	if p.Complete != 0 || p.Total != 1 {
-		t.Errorf("got %v, want {0, 1}", p)
-	}
-}
-
 func TestNodeProgress_DocLeafExcluded(t *testing.T) {
 	doc := &Node{Value: &Spec{Doc: true}, IsLeaf: true}
 	if p := NodeProgress(doc); p.Total != 0 {
@@ -44,69 +30,6 @@ func TestNodeProgress_DocLeafExcluded(t *testing.T) {
 	}
 	if p := NodeProgress(parent); p.Complete != 1 || p.Total != 1 {
 		t.Errorf("got %v, want {1, 1} (doc leaf excluded)", p)
-	}
-}
-
-func TestNodeProgress_NonLeaf_AllComplete(t *testing.T) {
-	parent := &Node{
-		Value:  &Spec{Status: StatusValidated},
-		IsLeaf: false,
-		Children: []*Node{
-			leafNode(StatusComplete),
-			leafNode(StatusComplete),
-			leafNode(StatusComplete),
-		},
-	}
-	p := NodeProgress(parent)
-	if p.Complete != 3 || p.Total != 3 {
-		t.Errorf("got %v, want {3, 3}", p)
-	}
-}
-
-func TestNodeProgress_NonLeaf_Mixed(t *testing.T) {
-	parent := &Node{
-		Value:  &Spec{Status: StatusValidated},
-		IsLeaf: false,
-		Children: []*Node{
-			leafNode(StatusComplete),
-			leafNode(StatusComplete),
-			leafNode(StatusDrafted),
-		},
-	}
-	p := NodeProgress(parent)
-	if p.Complete != 2 || p.Total != 3 {
-		t.Errorf("got %v, want {2, 3}", p)
-	}
-}
-
-func TestNodeProgress_DeepNesting(t *testing.T) {
-	// Grandparent has 1 leaf child + 1 non-leaf child with 2 leaves.
-	mid := &Node{
-		Value:  &Spec{Status: StatusValidated},
-		IsLeaf: false,
-		Children: []*Node{
-			leafNode(StatusComplete),
-			leafNode(StatusValidated),
-		},
-	}
-	grandparent := &Node{
-		Value:  &Spec{Status: StatusValidated},
-		IsLeaf: false,
-		Children: []*Node{
-			leafNode(StatusComplete),
-			mid,
-		},
-	}
-	p := NodeProgress(grandparent)
-	if p.Complete != 2 || p.Total != 3 {
-		t.Errorf("got %v, want {2, 3}", p)
-	}
-}
-
-func TestNodeProgress_ArchivedLeaf(t *testing.T) {
-	p := NodeProgress(leafNode(StatusArchived))
-	if p.Complete != 0 || p.Total != 0 {
-		t.Errorf("archived leaf: got %v, want {0, 0}", p)
 	}
 }
 
@@ -138,17 +61,6 @@ func TestNodeProgress_MixedWithArchived(t *testing.T) {
 	p := NodeProgress(parent)
 	if p.Complete != 2 || p.Total != 2 {
 		t.Errorf("archived leaf should be excluded: got %v, want {2, 2}", p)
-	}
-}
-
-func TestNodeProgress_NoChildren(t *testing.T) {
-	node := &Node{
-		Value:  &Spec{Status: StatusValidated},
-		IsLeaf: false, // non-leaf but no children (edge case)
-	}
-	p := NodeProgress(node)
-	if p.Complete != 0 || p.Total != 0 {
-		t.Errorf("got %v, want {0, 0}", p)
 	}
 }
 

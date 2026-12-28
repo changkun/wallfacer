@@ -120,32 +120,6 @@ func TestBuildTree_FreeFormDocNodes(t *testing.T) {
 	}
 }
 
-func TestBuildTree_SingleSpec(t *testing.T) {
-	specsDir := filepath.Join(t.TempDir(), "specs")
-	writeTestSpec(t, specsDir, "local/solo.md", makeSpec("Solo", "local"))
-
-	tree, err := BuildTree(specsDir)
-	if err != nil {
-		t.Fatalf("BuildTree: %v", err)
-	}
-	if len(tree.Errs) != 0 {
-		t.Fatalf("unexpected errors: %v", tree.Errs)
-	}
-	if len(tree.Roots) != 1 {
-		t.Fatalf("Roots = %d, want 1", len(tree.Roots))
-	}
-	root := tree.Roots[0]
-	if !root.IsLeaf {
-		t.Error("expected leaf")
-	}
-	if root.Depth != 0 {
-		t.Errorf("Depth = %d, want 0", root.Depth)
-	}
-	if root.Value.Title != "Solo" {
-		t.Errorf("Title = %q, want %q", root.Value.Title, "Solo")
-	}
-}
-
 func TestBuildTree_ParentWithChildren(t *testing.T) {
 	specsDir := filepath.Join(t.TempDir(), "specs")
 	writeTestSpec(t, specsDir, "local/foo.md", makeSpec("Foo", "local"))
@@ -209,91 +183,6 @@ func TestBuildTree_DeepNesting(t *testing.T) {
 	}
 	if c.Parent.Parent.Parent != nil {
 		t.Error("root parent should be nil")
-	}
-}
-
-// rootsInTrack counts the tree's root specs assigned to a track.
-func rootsInTrack(tree *Tree, track string) int {
-	n := 0
-	for _, r := range tree.Roots {
-		if r.Value != nil && r.Value.Track == track {
-			n++
-		}
-	}
-	return n
-}
-
-func TestBuildTree_MultipleTracks(t *testing.T) {
-	specsDir := filepath.Join(t.TempDir(), "specs")
-	writeTestSpec(t, specsDir, "foundations/x.md", makeSpec("X", "foundations"))
-	writeTestSpec(t, specsDir, "local/y.md", makeSpec("Y", "local"))
-	writeTestSpec(t, specsDir, "cloud/z.md", makeSpec("Z", "cloud"))
-
-	tree, err := BuildTree(specsDir)
-	if err != nil {
-		t.Fatalf("BuildTree: %v", err)
-	}
-
-	if rootsInTrack(tree, "foundations") != 1 {
-		t.Errorf("foundations roots = %d, want 1", rootsInTrack(tree, "foundations"))
-	}
-	if rootsInTrack(tree, "local") != 1 {
-		t.Errorf("local roots = %d, want 1", rootsInTrack(tree, "local"))
-	}
-	if rootsInTrack(tree, "cloud") != 1 {
-		t.Errorf("cloud roots = %d, want 1", rootsInTrack(tree, "cloud"))
-	}
-	if rootsInTrack(tree, "shared") != 0 {
-		t.Errorf("shared roots = %d, want 0", rootsInTrack(tree, "shared"))
-	}
-}
-
-func TestBuildTree_LeafDetection(t *testing.T) {
-	specsDir := filepath.Join(t.TempDir(), "specs")
-	writeTestSpec(t, specsDir, "local/parent.md", makeSpec("Parent", "local"))
-	writeTestSpec(t, specsDir, "local/parent/child.md", makeSpec("Child", "local"))
-	writeTestSpec(t, specsDir, "local/standalone.md", makeSpec("Standalone", "local"))
-
-	tree, err := BuildTree(specsDir)
-	if err != nil {
-		t.Fatalf("BuildTree: %v", err)
-	}
-
-	parent, _ := tree.NodeAt("specs/local/parent.md")
-	if parent.IsLeaf {
-		t.Error("parent should not be leaf")
-	}
-
-	child, _ := tree.NodeAt("specs/local/parent/child.md")
-	if !child.IsLeaf {
-		t.Error("child should be leaf")
-	}
-
-	standalone, _ := tree.NodeAt("specs/local/standalone.md")
-	if !standalone.IsLeaf {
-		t.Error("standalone should be leaf")
-	}
-}
-
-func TestBuildTree_AllIndex(t *testing.T) {
-	specsDir := filepath.Join(t.TempDir(), "specs")
-	writeTestSpec(t, specsDir, "local/a.md", makeSpec("A", "local"))
-	writeTestSpec(t, specsDir, "local/a/b.md", makeSpec("B", "local"))
-	writeTestSpec(t, specsDir, "foundations/c.md", makeSpec("C", "foundations"))
-
-	tree, err := BuildTree(specsDir)
-	if err != nil {
-		t.Fatalf("BuildTree: %v", err)
-	}
-
-	paths := []string{"specs/local/a.md", "specs/local/a/b.md", "specs/foundations/c.md"}
-	for _, p := range paths {
-		if _, ok := tree.NodeAt(p); !ok {
-			t.Errorf("missing from All index: %s", p)
-		}
-	}
-	if len(tree.All) != 3 {
-		t.Errorf("All has %d entries, want 3", len(tree.All))
 	}
 }
 

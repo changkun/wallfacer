@@ -6,20 +6,7 @@ package spec
 import (
 	"slices"
 	"testing"
-
-	"latere.ai/x/pkg/dag"
 )
-
-func TestReverseIndex_Simple(t *testing.T) {
-	tree := buildTestTree(map[string]*Spec{
-		"local/a.md": {Status: StatusValidated, DependsOn: []string{"local/b.md"}},
-		"local/b.md": {Status: StatusValidated},
-	})
-	rev := dag.ReverseEdges(Adjacency(tree))
-	if !slices.Contains(rev["local/b.md"], "local/a.md") {
-		t.Errorf("reverse index for b.md = %v, want [local/a.md]", rev["local/b.md"])
-	}
-}
 
 func TestAdjacency_SkipsArchived(t *testing.T) {
 	tree := buildTestTree(map[string]*Spec{

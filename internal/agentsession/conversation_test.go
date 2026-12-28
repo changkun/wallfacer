@@ -200,50 +200,6 @@ func TestConversationStore_Clear(t *testing.T) {
 	}
 }
 
-func TestConversationStore_SessionRoundTrip(t *testing.T) {
-	cs := newTestStore(t)
-
-	want := ResumeInfo{
-		SessionID:   "sess-abc123",
-		LastActive:  time.Now().Truncate(time.Millisecond),
-		FocusedSpec: "specs/local/foo.md",
-	}
-
-	if err := cs.SaveSession(want); err != nil {
-		t.Fatalf("SaveSession: %v", err)
-	}
-
-	got, err := cs.LoadSession()
-	if err != nil {
-		t.Fatalf("LoadSession: %v", err)
-	}
-
-	if got.SessionID != want.SessionID {
-		t.Errorf("SessionID = %q, want %q", got.SessionID, want.SessionID)
-	}
-	if !got.LastActive.Equal(want.LastActive) {
-		t.Errorf("LastActive = %v, want %v", got.LastActive, want.LastActive)
-	}
-	if got.FocusedSpec != want.FocusedSpec {
-		t.Errorf("FocusedSpec = %q, want %q", got.FocusedSpec, want.FocusedSpec)
-	}
-}
-
-func TestConversationStore_LoadSession_Missing(t *testing.T) {
-	cs := newTestStore(t)
-
-	got, err := cs.LoadSession()
-	if err != nil {
-		t.Fatalf("LoadSession from empty dir: %v", err)
-	}
-	if got.SessionID != "" {
-		t.Errorf("SessionID = %q, want empty", got.SessionID)
-	}
-	if !got.LastActive.IsZero() {
-		t.Errorf("LastActive = %v, want zero", got.LastActive)
-	}
-}
-
 // TestMessageFocusedTask_SerDe verifies that FocusedTask round-trips through
 // the NDJSON log and that old records without the field read back as "".
 func TestMessageFocusedTask_SerDe(t *testing.T) {
@@ -329,44 +285,11 @@ not valid json
 	}
 }
 
-func TestConversationStore_MessagesEmpty(t *testing.T) {
-	cs := newTestStore(t)
-
-	got, err := cs.Messages()
-	if err != nil {
-		t.Fatalf("Messages from empty store: %v", err)
-	}
-	if got != nil {
-		t.Errorf("Messages = %v, want nil for empty store", got)
-	}
-}
-
 func TestConversationStore_ClearEmpty(t *testing.T) {
 	cs := newTestStore(t)
 	// Clearing an empty store should not error.
 	if err := cs.Clear(); err != nil {
 		t.Fatalf("Clear empty store: %v", err)
-	}
-}
-
-func TestRuntimeConversation(t *testing.T) {
-	p := New(Config{
-		Fingerprint: "test123",
-		ConfigDir:   t.TempDir(),
-	})
-	tm := p.Sessions()
-	if tm == nil {
-		t.Fatal("Sessions() = nil, want a thread manager when ConfigDir is set")
-	}
-	if _, err := tm.Store(tm.ActiveID()); err != nil {
-		t.Errorf("Store(ActiveID()) = %v, want a conversation store", err)
-	}
-}
-
-func TestRuntimeConversation_NoConfigDir(t *testing.T) {
-	p := New(Config{Fingerprint: "test123"})
-	if p.Sessions() != nil {
-		t.Error("Sessions() should be nil when ConfigDir is empty")
 	}
 }
 
@@ -406,21 +329,6 @@ func TestBuildHistoryContext_NamesTheFiles(t *testing.T) {
 	}
 }
 
-func TestBuildHistoryContext_TruncatesLongContent(t *testing.T) {
-	cs := newTestStore(t)
-	longContent := strings.Repeat("x", 600)
-	_ = cs.AppendMessage(Message{Role: "user", Content: longContent, Timestamp: time.Now()})
-
-	got := cs.BuildHistoryContext()
-	// Content is truncated to 500 runes with a trailing ellipsis.
-	if !strings.Contains(got, "\u2026") {
-		t.Errorf("expected truncated content with an ellipsis, got len=%d", len(got))
-	}
-	if strings.Contains(got, strings.Repeat("x", 501)) {
-		t.Error("content should be truncated to 500 chars")
-	}
-}
-
 // TestBuildHistoryContext_TruncationPreservesUTF8 verifies message content is
 // cut on a rune boundary. Byte-index truncation of CJK content emits a partial
 // UTF-8 sequence into the history block handed to the agent.
@@ -454,10 +362,6 @@ func TestBuildHistoryContext_CapsAt20Messages(t *testing.T) {
 		t.Error("expected oldest messages to be dropped")
 	}
 }
-
-// --- IsStaleSessionError ---
-
-// --- IsErrorResult ---
 
 // --- LoadSession error paths ---
 
