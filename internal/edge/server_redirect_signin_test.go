@@ -20,6 +20,7 @@ import (
 	"latere.ai/x/pkg/authkit/oidc"
 	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/edge/edgetest"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
@@ -63,10 +64,10 @@ func runServerOn(t *testing.T, port int, env string) (*ServerComponents, string)
 	}
 	sc := startServer(t, configDir, ServerConfig{
 		LogFormat: "text",
-		Addr:      fmt.Sprintf(":%d", port),
+		Addr:      fmt.Sprintf("127.0.0.1:%d", port),
 		DataDir:   filepath.Join(configDir, "data"),
 		EnvFile:   envFile,
-	}, testFS(t), testFS(t))
+	}, edgetest.Console(), testFS(t))
 	t.Cleanup(sc.Shutdown)
 	return sc, configDir
 }
