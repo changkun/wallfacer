@@ -605,6 +605,8 @@ committed: the commit log already holds that.
 
 - Something is no longer lost now and then on Windows because it was read while it was saved.
 
+- A file has one tab on Windows. It got a second one when an agent named it by its full path.
+
 ### Notices
 
 - A notice that your computer cannot show, for example that the daily backup failed, now
