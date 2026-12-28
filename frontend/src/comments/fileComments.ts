@@ -3,12 +3,9 @@ import { useSse } from '../lib/useSse';
 import { inWorkspace } from '../stores/openWorkspace';
 import { useThreadStore } from './threads';
 
-/**
- * For as long as the caller lives and needed is true. What changed before the server began to
- * listen is asked for.
- */
-export function useFileComments(needed = () => true) {
+/** For as long as the caller lives. What changed before the server began to listen is asked for. */
+export function useFileComments() {
   const threads = useThreadStore();
   const load = () => { void threads.load(''); };
-  useSse({ url: () => (needed() ? inWorkspace('/comments/stream') : ''), listeners: { comments: load }, onOpen: load });
+  useSse({ url: () => inWorkspace('/comments/stream'), listeners: { comments: load }, onOpen: load });
 }

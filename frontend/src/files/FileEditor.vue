@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// One open file: what it is called, whether it is saved, and its text. When the
-// file was changed by someone else meanwhile, it says so and waits for the
-// person to choose.
+// One open file: what it is called, whether it is saved, and its text, or what a
+// browser makes of it. When the file was changed by someone else meanwhile, it says
+// so and waits for the person to choose.
 import { computed, nextTick, ref, watch } from 'vue';
 import CommentCard from '../comments/CommentCard.vue';
 import CommentForm from '../comments/CommentForm.vue';
@@ -10,6 +10,7 @@ import { bytes, time } from '../lib/format';
 import { basename } from '../lib/paths';
 import AppDialog from '../ui/AppDialog.vue';
 import AppIcon from '../ui/AppIcon.vue';
+import AppSegments from '../ui/AppSegments.vue';
 import LoadingLines from '../ui/LoadingLines.vue';
 import { hint } from '../ui/shortcuts';
 import DiffFileView from '../task/open/DiffFileView.vue';
@@ -18,6 +19,8 @@ import { compare } from './compare';
 import { useEditorTabsStore } from './editorTabs';
 import { useFileTreeStore } from './fileTree';
 import { useCommentsHere } from './commentsHere';
+import { isPage, usePagesStore } from './pages';
+import PageView from './PageView.vue';
 
 const props = defineProps<{ path: string }>();
 const tabs = useEditorTabsStore();
@@ -34,6 +37,16 @@ const said = computed(() => {
   if (edited.value) return tabs.repositories.includes(t.workspace) ? 'Not saved. Saving also makes a commit.' : 'Not saved';
   return t.savedAt ? `Saved ${time(t.savedAt)}` : '';
 });
+
+const pages = usePagesStore();
+const page = computed(() => pages.at(props.path));
+const look = ref<'page' | 'source'>('page');
+const LOOKS = computed(() => [{ value: 'page', label: isPage(name.value) ? 'Page' : 'Picture' }, { value: 'source', label: 'Source' }] as const);
+// A page can be too long for the editor, and a picture has no text.
+const asPage = computed(() => page.value && (look.value === 'page' || ['failed', 'binary'].includes(tab.value?.state ?? '')));
+// A line, and a place to write in, are only in the source.
+watch(() => tabs.wanted, (wanted) => { if (wanted?.path === props.path) look.value = wanted.line ? 'source' : look.value; }, { immediate: true });
+watch(() => tab.value?.savedAt, () => { if (page.value) void pages.list.reload(); });
 
 const comparing = ref(false);
 const changes = computed(() => (comparing.value && tab.value?.disk ? compare(tree.placeOf(tab.value.workspace, props.path), tab.value.text, tab.value.disk.text) : null));
@@ -56,8 +69,12 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
     <header>
       <span class="file-editor__path" :title="tab.path"><bdi>{{ tree.placeOf(tab.workspace, tab.path) }}</bdi></span>
       <span class="file-editor__said" role="status">{{ said }}</span>
+      <template v-if="page">
+        <AppSegments v-if="tab.state === 'text'" v-model="look" compact label="How the file is shown" :options="LOOKS" />
+        <a class="icon-btn sm" :href="page.url" target="_blank" rel="noopener" title="Open in a new tab" aria-label="Open in a new tab"><AppIcon name="external" :size="14" /></a>
+      </template>
       <button
-        v-if="tab.state === 'text'" type="button" class="btn sm" :disabled="!edited || tab.saving || !!tab.disk"
+        v-if="tab.state === 'text' && (!asPage || edited)" type="button" class="btn sm" :disabled="!edited || tab.saving || !!tab.disk"
         :title="`Save (${hint('save')})`" @click="tabs.save(path)"
       >Save</button>
     </header>
@@ -80,8 +97,9 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
       <AppIcon name="alert" /><p>The file was not saved. {{ tab.failure }}</p>
     </div>
 
+    <PageView v-if="asPage" :key="page!.path" :of="page!" />
     <CodeEditor
-      v-if="tab.state === 'text'" ref="editor" class="file-editor__text" :text="tab.text" :name="name" :signs="comments.signs.value" :below="comments.below.value"
+      v-else-if="tab.state === 'text'" ref="editor" class="file-editor__text" :text="tab.text" :name="name" :signs="comments.signs.value" :below="comments.below.value"
       @change="tabs.setText(path, $event)" @comment="comments.press"
     >
       <template #below="{ line }">

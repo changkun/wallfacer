@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The files of every folder of the workspace, as a tree. One row takes the
 // focus with Tab; the arrow keys go on from there.
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
 import LoadingLines from '../ui/LoadingLines.vue';
 import { useEditorTabsStore } from './editorTabs';
@@ -25,8 +25,14 @@ async function go(row: FileRow | undefined) {
   await nextTick();
   host.value?.querySelector<HTMLElement>(`[data-row="${CSS.escape(row.id)}"]`)?.focus();
 }
-// Opened with its key, the panel is there to be used with the keys.
-onMounted(() => { if (document.activeElement === document.body) void go(reached.value); });
+watch(() => tree.wanted, (wanted) => {
+  if (!wanted) return;
+  tree.wanted = false;
+  void go(reached.value);
+}, { immediate: true, flush: 'post' });
+watch(() => shownRow.value?.id, (id) => {
+  if (id) host.value?.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' });
+}, { flush: 'post' });
 
 /** One click or Space looks at a file; a double click or Enter opens it to stay. */
 function choose(row: FileRow, options: { keep?: boolean; focus?: boolean } = {}) {
@@ -87,9 +93,7 @@ function onKey(e: KeyboardEvent, row: FileRow) {
 
 <style scoped>
 .file-tree {
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  padding: 6px 6px 12px;
+  padding: 0 6px 12px;
 }
 .file-row {
   display: flex;

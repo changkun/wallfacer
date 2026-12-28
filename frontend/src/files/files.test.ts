@@ -1,20 +1,10 @@
 import { EditorView } from '@codemirror/view';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { defineComponent, h } from 'vue';
 import { alerts, control, FakeStream, key, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
-import { aTask } from '../../tests/task';
-import { useTaskStore } from '../stores/tasks';
 import { useDialogStore } from '../ui/dialog';
-import EditorTabStrip from './EditorTabStrip.vue';
-import ExplorerPanel from './ExplorerPanel.vue';
-import FileEditor from './FileEditor.vue';
-import { BOARD_TAB_ID, useEditorTabsStore } from './editorTabs';
-
-const Page = defineComponent(() => {
-  const tabs = useEditorTabsStore();
-  tabs.restore();
-  return () => [h(ExplorerPanel), h(EditorTabStrip), tabs.tabs.map((t) => h(FileEditor, { key: t.path, path: t.path }))];
-});
+import FilesPage from './FilesPage.vue';
+import { useEditorTabsStore } from './editorTabs';
+import { useFileTreeStore } from './fileTree';
 
 type Refused = Refusal | Uint8Array;
 let disk: Record<string, string | Refused>;
@@ -41,6 +31,8 @@ function start(more: Parameters<typeof serve>[0] = {}) {
       return new Response(file, { headers: { 'Content-Type': 'text/plain; charset=utf-8', ETag: version(file) } });
     },
     'GET /git/status': [{ path: '/w/app', is_git_repo: true }],
+    'GET /artifacts': { artifacts: [] },
+    'GET /comments': { threads: [] },
     ...more,
   });
 }
@@ -73,14 +65,14 @@ describe('the files', () => {
     openWorkspace('one', ['/w/app', '/w/lib']);
     disk['/w/lib/util.go'] = 'x';
     start();
-    await show(Page, { pinia });
+    await show(FilesPage, { pinia, at: '/files' });
     expect(rows()).toEqual(['app', 'a.txt', 'src', 'z.txt', 'lib', 'util.go']);
   });
 
   it('tells two folders of one name apart', async () => {
     openWorkspace('one', ['/x/app', '/w/app']);
     start();
-    await show(Page, { pinia });
+    await show(FilesPage, { pinia, at: '/files' });
     expect(rows().filter((r) => r.endsWith('app'))).toEqual(['x/app', 'w/app']);
   });
 
@@ -88,14 +80,16 @@ describe('the files', () => {
     openWorkspace('one', ['/w/app', '/w/lib']);
     disk['/w/lib/util.go'] = 'x';
     const server = start();
-    await show(Page, { pinia });
+    await show(FilesPage, { pinia, at: '/files' });
     await open('util.go');
     expect(server.calls.find((c) => c.call === 'GET /explorer/file')!.query).toEqual({ workspace: '/w/lib', path: '/w/lib/util.go' });
   });
 
   it('is used with the keys', async () => {
     start();
-    await show(Page, { pinia });
+    await show(FilesPage, { pinia, at: '/files' });
+    useFileTreeStore().wanted = true;
+    await settle();
     expect(document.activeElement).toBe(row('app'));
     await key(document.activeElement!, 'ArrowDown');
     await key(document.activeElement!, 'ArrowDown');
@@ -118,7 +112,7 @@ describe('the files', () => {
   it('says why a folder cannot be read, and tries again', async () => {
     let fails = true;
     start({ 'GET /explorer/tree': () => (fails ? new Refusal(500, 'No permission.') : [{ name: 'c.txt', type: 'file' }]) });
-    await show(Page, { pinia });
+    await show(FilesPage, { pinia, at: '/files' });
     expect(alerts()[0]).toContain('The folder could not be read. No permission.');
     fails = false;
     await press('Try again');
@@ -127,24 +121,10 @@ describe('the files', () => {
 
   it('follows what happens in an open folder', async () => {
     start();
-    await show(Page, { pinia });
+    await show(FilesPage, { pinia, at: '/files' });
     disk['/w/app/new.txt'] = '';
     await changedOnDisk();
     expect(rows()).toContain('new.txt');
-  });
-
-  it('has the task prompts below, closed, with their state and age in words', async () => {
-    const ago = new Date(Date.now() - 3 * 3600_000).toISOString();
-    useTaskStore().replace([aTask({ id: '1', title: 'Rotate the keys', updated_at: ago }), aTask({ id: '2', title: 'Look again', status: 'waiting' }), aTask({ id: '3', title: 'Nightly', kind: 'routine' })]);
-    start();
-    const { router } = await show(Page, { pinia });
-    expect(document.body.textContent).not.toContain('Rotate the keys');
-    await press(/^Task prompts/);
-    expect(control(/^Rotate/).textContent).toContain('Backlog · 3h ago');
-    expect(document.body.textContent).not.toMatch(/Look again|Nightly/);
-    await press('Include waiting tasks');
-    await press(/^Look again/);
-    expect(router.currentRoute.value.fullPath).toBe('/board?task=2');
   });
 });
 
@@ -159,7 +139,7 @@ describe('the editor', () => {
   ])('shows and saves the exact text: %s', async (_, text) => {
     disk['/w/app/a.txt'] = text;
     const server: ReturnType<typeof start> = start({ 'PUT /explorer/file': saving(() => server) });
-    await show(Page, { pinia });
+    await show(FilesPage, { pinia, at: '/files' });
     await open('a.txt');
     expect(shownText()).toBe(text);
     await write('!');
@@ -171,7 +151,7 @@ describe('the editor', () => {
     disk['/w/app/a.txt'] = 'a\0b';
     disk['/w/app/z.txt'] = new Uint8Array([0x63, 0x61, 0x66, 0xe9]);
     start();
-    await show(Page, { pinia });
+    await show(FilesPage, { pinia, at: '/files' });
     await open('a.txt');
     expect(document.querySelector('.file-editor')!.textContent).toContain('This is a binary file of 7 B.');
     await open('z.txt');
@@ -182,14 +162,14 @@ describe('the editor', () => {
   it('names the size and the limit of a file that is too large', async () => {
     disk['/w/app/a.txt'] = new Refusal(413, 'Too large.', 'file_too_large', { size: 5 * 1024 * 1024, max: 2 * 1024 * 1024 });
     start();
-    await show(Page, { pinia });
+    await show(FilesPage, { pinia, at: '/files' });
     await open('a.txt');
     expect(alerts()[0]).toContain('It has 5 MB, and this editor takes files up to 2 MB.');
   });
 
   it('follows a file that changes on disk', async () => {
     start();
-    await show(Page, { pinia });
+    await show(FilesPage, { pinia, at: '/files' });
     await open('a.txt');
     disk['/w/app/a.txt'] = 'by an agent\n';
     await changedOnDisk();
@@ -199,7 +179,7 @@ describe('the editor', () => {
 
   it('keeps both texts when a file changes that is being edited', async () => {
     const server: ReturnType<typeof start> = start({ 'PUT /explorer/file': saving(() => server) });
-    await show(Page, { pinia });
+    await show(FilesPage, { pinia, at: '/files' });
     await open('a.txt');
     await write('mine\n');
     disk['/w/app/a.txt'] = 'hello\nby an agent\n';
@@ -218,7 +198,7 @@ describe('the editor', () => {
 
   it('tells of a change that came after the one it told about', async () => {
     const server: ReturnType<typeof start> = start({ 'PUT /explorer/file': saving(() => server) });
-    await show(Page, { pinia });
+    await show(FilesPage, { pinia, at: '/files' });
     await open('a.txt');
     await write('mine');
     disk['/w/app/a.txt'] = 'second';
@@ -231,7 +211,7 @@ describe('the editor', () => {
 
   it('asks before it takes the text from the disk instead', async () => {
     start();
-    await show(Page, { pinia });
+    await show(FilesPage, { pinia, at: '/files' });
     await open('a.txt');
     await write('mine');
     disk['/w/app/a.txt'] = 'theirs';
@@ -249,7 +229,7 @@ describe('the editor', () => {
 
   it('keeps the text of a file that was deleted, and can save it again', async () => {
     const server: ReturnType<typeof start> = start({ 'PUT /explorer/file': saving(() => server) });
-    await show(Page, { pinia });
+    await show(FilesPage, { pinia, at: '/files' });
     await open('a.txt');
     delete disk['/w/app/a.txt'];
     await changedOnDisk();
@@ -261,7 +241,7 @@ describe('the editor', () => {
   it('says that a save makes a commit, what went wrong, and when it is saved', async () => {
     let fails = true;
     start({ 'PUT /explorer/file': () => (fails ? new Refusal(500, 'The disk is full.') : Response.json({}, { headers: { ETag: '"new"' } })) });
-    await show(Page, { pinia });
+    await show(FilesPage, { pinia, at: '/files' });
     await open('a.txt');
     await write('mine');
     expect(said()).toBe('Not saved. Saving also makes a commit.');
@@ -276,7 +256,7 @@ describe('the editor', () => {
   it('still counts as not saved what was written during the save', async () => {
     let answer = () => {};
     start({ 'PUT /explorer/file': () => new Promise((done) => { answer = () => done(Response.json({}, { headers: { ETag: '"new"' } })); }) });
-    await show(Page, { pinia });
+    await show(FilesPage, { pinia, at: '/files' });
     await open('a.txt');
     await write('one');
     await press('Save');
@@ -289,7 +269,7 @@ describe('the editor', () => {
 
   it('keeps the browser from offering to save the page', async () => {
     start();
-    await show(Page, { pinia });
+    await show(FilesPage, { pinia, at: '/files' });
     const press = new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true });
     document.dispatchEvent(press);
     expect(press.defaultPrevented).toBe(true);
@@ -299,36 +279,36 @@ describe('the editor', () => {
 describe('the tabs', () => {
   it('uses one tab for the files that are only looked at', async () => {
     start();
-    await show(Page, { pinia });
+    await show(FilesPage, { pinia, at: '/files' });
     await open('a.txt');
     await open('z.txt');
-    expect(tabNames()).toEqual(['Board', 'z.txt']);
+    expect(tabNames()).toEqual(['z.txt']);
     row('z.txt').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     await open('a.txt');
-    expect(tabNames()).toEqual(['Board', 'z.txt', 'a.txt']);
+    expect(tabNames()).toEqual(['z.txt', 'a.txt']);
   });
 
   it('keeps a file that was edited, and asks before it is closed', async () => {
     start();
-    await show(Page, { pinia });
+    await show(FilesPage, { pinia, at: '/files' });
     await open('a.txt');
     await write('mine');
     await open('z.txt');
-    expect(tabNames()).toEqual(['Board', 'a.txt, not saved', 'z.txt']);
+    expect(tabNames()).toEqual(['a.txt, not saved', 'z.txt']);
     await press('Close a.txt');
     useDialogStore().dismiss();
     await settle();
-    expect(tabNames()).toHaveLength(3);
+    expect(tabNames()).toHaveLength(2);
     await press('Close a.txt');
     useDialogStore().accept();
     await settle();
-    expect(tabNames()).toEqual(['Board', 'z.txt']);
+    expect(tabNames()).toEqual(['z.txt']);
   });
 
-  it('shows the neighbor of a file that is closed, and the board after the last', async () => {
+  it('shows the neighbor of a file that is closed, and what to do after the last', async () => {
     disk['/w/app/m.txt'] = 'm';
     start();
-    await show(Page, { pinia });
+    await show(FilesPage, { pinia, at: '/files' });
     const tabs = useEditorTabsStore();
     for (const name of ['a', 'm', 'z']) tabs.openFile('/w/app', `/w/app/${name}.txt`, { keep: true });
     tabs.activeId = '/w/app/m.txt';
@@ -337,35 +317,36 @@ describe('the tabs', () => {
     expect(tabs.activeId).toBe('/w/app/z.txt');
     await press('Close z.txt');
     await press('Close a.txt');
-    expect(tabs.activeId).toBe(BOARD_TAB_ID);
+    expect(tabNames()).toEqual([]);
+    expect(document.body.textContent).toContain('Choose a file to read or change it.');
   });
 
   it('puts the folder before the name of two files that have the same', async () => {
     disk['/w/app/src/a.txt'] = 'other';
     start();
-    await show(Page, { pinia });
+    await show(FilesPage, { pinia, at: '/files' });
     const tabs = useEditorTabsStore();
     tabs.openFile('/w/app', '/w/app/a.txt', { keep: true });
     tabs.openFile('/w/app', '/w/app/src/a.txt', { keep: true });
     await settle();
-    expect(tabNames()).toEqual(['Board', 'app/a.txt', 'src/a.txt']);
+    expect(tabNames()).toEqual(['app/a.txt', 'src/a.txt']);
   });
 
   it('brings the open files back after a reload', async () => {
     start();
-    await show(Page, { pinia });
+    await show(FilesPage, { pinia, at: '/files' });
     await open('a.txt');
     pinia = stores();
     openWorkspace('one', ['/w/app']);
     document.body.innerHTML = '';
-    await show(Page, { pinia });
-    expect(tabNames()).toEqual(['Board', 'a.txt']);
+    await show(FilesPage, { pinia, at: '/files' });
+    expect(tabNames()).toEqual(['a.txt']);
     expect(shownText()).toBe('hello\n');
   });
 
   it('follows a folder in the workspace that is open now, also when both have it', async () => {
     start();
-    await show(Page, { pinia });
+    await show(FilesPage, { pinia, at: '/files' });
     openWorkspace('two', ['/w/app']);
     await settle();
     const [one, two] = FakeStream.all.filter((f) => f.address.includes('/explorer/stream'));
@@ -375,13 +356,13 @@ describe('the tabs', () => {
 
   it('keeps the files of a workspace, with what was written, while another one is open', async () => {
     start();
-    await show(Page, { pinia });
+    await show(FilesPage, { pinia, at: '/files' });
     await open('a.txt');
     await write('mine');
     openWorkspace('two', ['/w/other']);
     await settle();
     expect(document.querySelectorAll('[role="tab"]')).toHaveLength(0);
-    expect(useEditorTabsStore().activeId).toBe(BOARD_TAB_ID);
+    expect(useEditorTabsStore().activeId).toBe('');
     const leaving = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(leaving);
     expect(leaving.defaultPrevented).toBe(true);
@@ -394,10 +375,10 @@ describe('the tabs', () => {
 describe('the connection for changes', () => {
   it('is one for the list and the open files, and rests while the page is out of sight', async () => {
     start();
-    await show(Page, { pinia });
+    await show(FilesPage, { pinia, at: '/files' });
     await open('src');
     await open('b.txt');
-    const live = FakeStream.held;
+    const live = () => FakeStream.held().filter((s) => s.url.startsWith('/explorer/stream'));
     expect(live()).toHaveLength(1);
     expect(new URL(live()[0].url, 'http://x').searchParams.get('paths')!.split(',').sort()).toEqual(['/w/app', '/w/app/src']);
     Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
@@ -410,47 +391,5 @@ describe('the connection for changes', () => {
     live()[0].send('connected', {});
     await settle();
     expect(shownText()).toBe('later');
-  });
-});
-
-describe('the width', () => {
-  const drag = (from: number, to: number) => {
-    const edge = document.querySelector('[role="separator"]')!;
-    edge.dispatchEvent(new MouseEvent('pointerdown', { clientX: from, bubbles: true }));
-    window.dispatchEvent(new MouseEvent('pointermove', { clientX: to }));
-    window.dispatchEvent(new MouseEvent('pointerup'));
-    return settle();
-  };
-  it('changes by dragging and with the keys, within limits, and closes when drawn shut', async () => {
-    start();
-    let closed = 0;
-    await show(ExplorerPanel, { pinia, props: { onClose: () => { closed++; } } });
-    const width = () => Number(document.querySelector('[role="separator"]')!.getAttribute('aria-valuenow'));
-    await drag(260, 360);
-    expect(width()).toBe(360);
-    await key(document.querySelector('[role="separator"]')!, 'ArrowLeft');
-    expect(width()).toBe(340);
-    await drag(340, 160);
-    expect(width()).toBe(200);
-    expect(closed).toBe(0);
-    await drag(200, 40);
-    expect(closed).toBe(1);
-  });
-  it('is let go when the browser takes the finger for itself', async () => {
-    start();
-    await show(ExplorerPanel, { pinia });
-    const edge = document.querySelector('[role="separator"]')!;
-    const before = edge.getAttribute('aria-valuenow');
-    edge.dispatchEvent(new MouseEvent('pointerdown', { clientX: 260, bubbles: true }));
-    window.dispatchEvent(new MouseEvent('pointercancel'));
-    window.dispatchEvent(new MouseEvent('pointermove', { clientX: 360 }));
-    await settle();
-    expect(edge.getAttribute('aria-valuenow')).toBe(before);
-  });
-  it('is at most half the window, also when it was chosen in a larger one', async () => {
-    localStorage.setItem('wallfacer-explorer-width', '5000');
-    start();
-    await show(ExplorerPanel, { pinia });
-    expect(document.querySelector('[role="separator"]')!.getAttribute('aria-valuenow')).toBe(String(window.innerWidth / 2));
   });
 });

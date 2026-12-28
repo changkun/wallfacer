@@ -8,7 +8,7 @@ import OfflineBar from '../ui/OfflineBar.vue';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
 import Toaster from '../ui/Toaster.vue';
 import { useShortcuts } from '../ui/shortcuts';
-import { BOARD } from '../lib/links';
+import { BOARD, FILES } from '../lib/links';
 import { getStored, setStored } from '../lib/storage';
 import ChatWindow from '../chat/ChatWindow.vue';
 import { useChatWindowStore } from '../chat/chatWindow';
@@ -19,6 +19,7 @@ import TaskDialogs from '../task/TaskDialogs.vue';
 import OpenBoardDialog from '../team/OpenBoardDialog.vue';
 import DockWorkspace from '../terminal/DockWorkspace.vue';
 import { useDockStore } from '../terminal/dock';
+import { useFileTreeStore } from '../files/fileTree';
 import { useConfigStore } from '../stores/config';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
@@ -64,14 +65,13 @@ const chatShown = computed(() => workspaces.activeId !== '' && chat.open && !cha
 const chatStarted = ref(false);
 watch(chatShown, (on) => { if (on) chatStarted.value = true; }, { immediate: true });
 
-const onBoard = () => router.currentRoute.value.path === BOARD;
 useShortcuts({
   palette: () => { ui.showPalette = true; },
   newTask: () => { ui.newTask = true; void router.push(BOARD); },
   terminal: () => { if (workspaces.activeId) dock.toggleTerminal(); },
-  explorer: () => {
-    ui.showExplorer = !(onBoard() && ui.showExplorer);
-    if (!onBoard()) void router.push(BOARD);
+  files: () => {
+    if (workspaces.activeId) useFileTreeStore().wanted = true;
+    void router.push(FILES);
   },
   plan: () => { void router.push(router.currentRoute.value.path === '/plan' ? BOARD : '/plan'); },
   chat: () => { if (workspaces.activeId && !chat.pageHasChat) chat.toggle(); },

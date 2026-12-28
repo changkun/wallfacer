@@ -1,21 +1,24 @@
-// The chats, specs, artifacts, notes, events and docs in the search. The chats and the
-// artifacts are loaded when it opens, the specs when they are not there yet, and notes
+// The chats, specs, files, notes, events and docs in the search. The chats and the
+// names of the files are loaded when it opens, the specs when they are not there yet, and notes
 // and events are what the server finds.
 import { computed, type Ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { isPage, loadArtifacts } from '../artifacts/artifactList';
-import type { ArtifactInfo, CalendarEvent, ChatSession } from '../api/types';
+import type { CalendarEvent, ChatSession } from '../api/types';
 import type { DocSearchHit } from '../api/types.gen';
 import { newestFirst } from '../chat/chatList';
 import { useChatStore } from '../chat/chats';
 import { docIndex } from '../docs/docIndex';
+import { fileIcon } from '../files/fileIcon';
+import { loadFileNames, placesOf } from '../files/fileNames';
 import { ago, date, instant } from '../lib/format';
-import { eventLink, noteLink } from '../lib/links';
+import { eventLink, fileLink, noteLink } from '../lib/links';
+import { basename, parentOf } from '../lib/paths';
 import { plainText } from '../lib/plainText';
 import type { Entry as Note } from '../notes/server';
 import { nameOf } from '../plan/specStatus';
 import { useSpecLink } from '../plan/useSpecLink';
 import { eventTitle, eventWhen } from '../schedule/entries';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useSpecStore, type Spec } from '../stores/specs';
 import { useResource } from '../ui/resource';
 import { beside, find, type PaletteRow, type PaletteSource } from './palette';
@@ -70,20 +73,18 @@ export function useSpecSource(): PaletteSource {
   };
 }
 
-export function useArtifactSource(now: number): PaletteSource {
+export function useFileSource(): PaletteSource {
   const router = useRouter();
-  const list = useResource(loadArtifacts);
-  const files = computed(() => list.data.value ?? []);
-  // The parts of the pages are only found by their names.
-  const pages = computed(() => files.value.filter(isPage));
-  const row = (file: ArtifactInfo): PaletteRow => ({
-    id: `artifact-${file.path}`, title: file.path, icon: 'artifacts', context: ago(file.modified, now),
-    run: () => router.push({ path: '/artifacts', query: { file: file.path } }),
-  });
+  const workspace = useOpenWorkspaceStore();
+  const list = useResource(loadFileNames);
+  const names = computed(() => [...new Set(list.data.value ?? [])]);
+  const rowsOf = (name: string): PaletteRow[] => placesOf(name, workspace.folders).map(({ path }) => ({
+    id: `file-${path}`, title: basename(name), icon: fileIcon(name), context: parentOf(name), run: () => router.push(fileLink(path)),
+  }));
   return {
-    id: 'artifacts', label: 'Artifacts', none: 'No artifacts yet.',
-    rows: (query, limit) => find(query ? files.value : pages.value, query, limit, (f) => ({ name: f.path })).map(row),
-    total: () => pages.value.length,
+    id: 'files', label: 'Files', none: 'No files yet.',
+    rows: (query, limit) => find(names.value, query, limit, (name) => ({ name: basename(name), text: [name] })).flatMap(rowsOf),
+    total: () => names.value.length,
     loading: () => list.loading.value && !list.data.value,
     error: () => list.error.value,
   };

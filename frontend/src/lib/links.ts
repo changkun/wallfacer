@@ -62,5 +62,15 @@ export function reviewLink(folder: string, number: number): RouteLocationPathRaw
   return { path: `${SHIPPING}/review`, query: { folder, number: String(number) } };
 }
 
+export const FILES = '/files';
+
+/**
+ * A file of the workspace, and the line to go to. A path that is not absolute begins in
+ * the first folder. Pressed again, it leads there again.
+ */
+export function fileLink(path: string, line?: number): RouteLocationPathRaw {
+  return { path: FILES, query: line ? { file: path, line: String(line) } : { file: path }, force: true };
+}
+
 /** Where the person chooses what writes down what is said. */
 export const SETTINGS_RECORDING: RouteLocationPathRaw = { path: '/settings', query: { tab: 'recording' } };

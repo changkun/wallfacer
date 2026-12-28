@@ -25,7 +25,7 @@ describe('the rail', () => {
     const { host } = await rail({ collapsed: false });
     const groups = [...host.querySelectorAll('.rail-group')].map((g) => [...g.querySelectorAll('.nav-label')].map((l) => l.textContent));
     expect(groups).toEqual([
-      ['Search'], ['Chat', 'Plan', 'Board', 'Shipping'], ['Schedule', 'Notes', 'Artifacts', 'Whiteboard', 'Agents'],
+      ['Search'], ['Chat', 'Plan', 'Board', 'Shipping'], ['Schedule', 'Notes', 'Files', 'Whiteboard', 'Agents'],
     ]);
   });
 

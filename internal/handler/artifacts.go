@@ -146,7 +146,7 @@ func (b *Board) ListArtifacts(w http.ResponseWriter, _ *http.Request) {
 func (h *Handler) ServeArtifact(w http.ResponseWriter, r *http.Request) {
 	base := h.artifactTickets.folder(r.PathValue("ticket"), time.Now())
 	if base == "" {
-		http.Error(w, "This address is not valid any more. Open the file again on the page Artifacts of the console.", http.StatusNotFound)
+		http.Error(w, "This address is not valid any more. Open the page again from Files in the console.", http.StatusNotFound)
 		return
 	}
 	rel := r.PathValue("path")

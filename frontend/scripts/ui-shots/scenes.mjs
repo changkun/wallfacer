@@ -271,7 +271,7 @@ async function comment(page) {
   await file.getByRole('textbox').fill('`tally help` has to name this command too.');
 }
 const row = (name) => (page) => page.getByRole('treeitem', { name, exact: true }).first().click();
-const openFile = steps(press('Files'), row('docs'), row('usage.md'));
+const openFile = steps(row('docs'), row('usage.md'));
 /** Writes into the open file, and into the same file on disk. */
 async function changeBoth(page) {
   await page.locator('.cm-content').click();
@@ -334,7 +334,7 @@ const withComments = givenComments('**/comments', { people: { bo: { name: 'Bo Li
   thread('c2', BACKUP, 31, 'given', { receiver: toTask, said: [said('f', 'Close the file before it is renamed.')] }),
 ] });
 const openMark = (page) => page.locator('mark').nth(1).click();
-const openBackup = steps(press('Files'), row('internal'), row('entries'), row('backup.go'));
+const openBackup = steps(row('internal'), row('entries'), row('backup.go'));
 
 // A page of several files gets each of them, whatever way the browser asks for
 // it in, and leads to its second page.
@@ -349,7 +349,7 @@ const pageOfParts = async (page) => {
       ...[...body.querySelectorAll('img')].filter((i) => !i.naturalWidth).map((i) => i.src),
     ];
   });
-  if (missing.length) throw new Error(`the artifact did not get ${missing.join(', ')}`);
+  if (missing.length) throw new Error(`the page did not get ${missing.join(', ')}`);
   await frame.getByRole('link', { name: 'Hours by project' }).click();
   await frame.getByRole('heading', { name: 'Hours by project' }).waitFor();
 };
@@ -357,15 +357,15 @@ const pageOfParts = async (page) => {
 export const SCENES = {
   board: { at: '/board' },
   'board-empty': { at: '/board', before: withoutTasks },
-  'board-files': { at: '/board', open: press('Files') },
   'board-line': { at: '/board', before: standsStill, open: steps(lands, press('main')), wide: true },
   'board-letters': { at: '/board', before: talking, open: hasAsked },
-  'file-open': { at: '/board', open: openFile },
-  'file-comments': { at: '/board', before: withComments, open: steps(openBackup, press('Show 1 comment on line 24')) },
-  'file-comment': { at: '/board', before: withComments, open: steps(openBackup, press('Comment on line 12'), (page) => page.getByRole('textbox', { name: 'Comment on line 12' }).fill('Why not next to the entries?')) },
-  'file-comments-list': { at: '/board', before: withComments, open: steps(press('Files'), press(/^Comments/)) },
-  'file-changed': { at: '/board', open: steps(openFile, changeBoth) },
-  'task-prompts': { at: '/board', open: steps(press('Files'), press(/^Task prompts/)) },
+  files: { at: '/files' },
+  'files-found': { at: '/files', open: (page) => page.getByRole('textbox', { name: 'Find a file' }).fill('back') },
+  'file-open': { at: '/files', open: openFile },
+  'file-comments': { at: '/files', before: withComments, open: steps(openBackup, press('Show 1 comment on line 24')) },
+  'file-comment': { at: '/files', before: withComments, open: steps(openBackup, press('Comment on line 12'), (page) => page.getByRole('textbox', { name: 'Comment on line 12' }).fill('Why not next to the entries?')) },
+  'file-comments-list': { at: '/files', before: withComments, open: press(/^Comments/) },
+  'file-changed': { at: '/files', open: steps(openFile, changeBoth) },
   'new-task': { at: '/board', open: steps(keys('n'), press(/^More options/)) },
   'new-task-files': { at: '/board', open: steps(keys('n'), (page) => page.getByRole('textbox', { name: 'What the agent should do' }).fill('The export leaves out the last day. See the picture.'), attach) },
   'new-task-issues': { at: '/board', before: onGitHub, open: steps(keys('n'), press('From an issue'), (page) => page.getByRole('option').first().waitFor()) },
@@ -470,9 +470,9 @@ export const SCENES = {
   },
   'note-speaking': { at: '/notes', before: speaks, open: steps(openNote(/^Ideas for/), press('Speak'), (page) => button(page, 'Stop and write it down').waitFor()) },
   whiteboard: { at: '/whiteboard', settle: 1500, foreign: '.excalidraw' },
-  artifacts: { at: '/artifacts' },
-  'artifact-of-parts': { at: '/artifacts?file=month/index.html', open: pageOfParts },
-  'artifacts-list': { at: '/artifacts', open: choose('Artifact') },
+  'file-page': { at: '/files?file=artifacts/month/index.html' },
+  'file-page-of-parts': { at: '/files?file=artifacts/month/index.html', open: pageOfParts },
+  'file-page-source': { at: '/files?file=artifacts/month/index.html&line=12' },
   agents: { at: '/agent-graph' },
   'agent-built-in': { at: '/agent-graph', open: press(/^Commit message/) },
   'agent-new': { at: '/agent-graph', open: press('New agent') },
@@ -552,7 +552,7 @@ export const SCENES = {
   'project-routines': { at: '/schedule?tab=routines', before: inProjects() },
 
   search: { at: '/board', before: answering, open: search },
-  'search-type': { at: '/board', open: steps(search, (page) => page.getByRole('radio', { name: 'Artifacts' }).click()) },
+  'search-type': { at: '/board', open: steps(search, (page) => page.getByRole('radio', { name: 'Files' }).click()) },
   'search-typed': { at: '/board', open: steps(search, (page) => page.keyboard.type('re')), settle: 900 },
   'search-nothing': { at: '/board', open: steps(search, (page) => page.keyboard.type('zebra')), settle: 900 },
   'search-notes': { at: '/board', open: steps(search, (page) => page.keyboard.type('plan the week'), (page) => page.getByRole('radio', { name: 'Notes' }).click()), settle: 900 },
@@ -613,7 +613,7 @@ const NO_FAULT = /^Failed to load resource|^Permissions policy violation: unload
 export async function visit(browser, base, name, { width, height, theme = 'light', scale = 1 }) {
   const scene = SCENES[name];
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, colorScheme: theme, reducedMotion: 'reduce' });
-  // It runs in the frame of an artifact too, which has no storage.
+  // It runs in the frame of a page of the workspace too, which has no storage.
   await context.addInitScript((t) => { if (window === top) localStorage.setItem('wallfacer-theme', t); }, theme);
   // A browser without a window refuses notifications whatever it is told, which most people's does not.
   await context.addInitScript(() => Object.defineProperty(Notification, 'permission', { get: () => 'granted' }));

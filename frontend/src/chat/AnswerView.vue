@@ -3,11 +3,10 @@
 // went wrong. While it is being written, one line says what the agent does now.
 import { computed } from 'vue';
 import { useRouter } from 'vue-router';
-import { useEditorTabsStore } from '../files/editorTabs';
 import { shortModelName } from '../models/models';
 import StepList from '../steps/StepList.vue';
 import { cost, count, elapsed } from '../lib/format';
-import { BOARD } from '../lib/links';
+import { fileLink } from '../lib/links';
 import type { Inside } from '../lib/paths';
 import { useNow } from '../lib/useNow';
 import AppIcon from '../ui/AppIcon.vue';
@@ -39,7 +38,6 @@ const emit = defineEmits<{ undo: []; retry: [] }>();
 
 const workspace = useOpenWorkspaceStore();
 const router = useRouter();
-const editor = useEditorTabsStore();
 const now = useNow();
 
 const line = computed(() => {
@@ -72,8 +70,7 @@ const used = computed(() => {
 });
 
 function openFile(file: Inside, line?: number) {
-  editor.openFile(file.folder, file.path, { line });
-  void router.push(BOARD);
+  void router.push(fileLink(file.path, line));
 }
 </script>
 

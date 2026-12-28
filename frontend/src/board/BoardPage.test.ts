@@ -88,16 +88,6 @@ describe('the board', () => {
     await press('Undo');
     expect(server.sent('POST /tasks/unarchive')).toEqual([{ ids: ['a'] }]);
   });
-
-  it('shows the files beside the tasks', async () => {
-    serve({ 'GET /explorer/tree': [], 'GET /api/config': {} });
-    await board([{ id: 'a' }]);
-    expect(document.querySelector('.explorer-panel')).toBeNull();
-    useUiStore().showExplorer = true;
-    await settle();
-    expect(document.querySelector('.explorer-panel')).not.toBeNull();
-    expect(cards('Backlog')).toEqual(['a']);
-  });
 });
 
 describe('the dialogs of the board', () => {

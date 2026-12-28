@@ -34,7 +34,6 @@ export const useUiStore = defineStore('ui', () => {
 
   // The dialog that writes a new task is open.
   const newTask = ref(false);
-  const showExplorer = ref(false);
   const showTrash = ref(false);
   // The task whose settings are being changed.
   const editTaskId = ref<string | null>(null);
@@ -69,7 +68,7 @@ export const useUiStore = defineStore('ui', () => {
     showPalette, paletteSeed, openPaletteWith,
     showShortcuts, showWorkspaces, folderWanted, openFolder, folderToGive, editWorkspaceId, showSystemPrompts,
     switchingWorkspace, railOpen,
-    newTask, editTaskId, lookFirst, handOverTaskId, openBoard, showExplorer, showTrash,
+    newTask, editTaskId, lookFirst, handOverTaskId, openBoard, showTrash,
     topbarActions, setTopbarActions, clearTopbarActions,
     dispatchedIds, markDispatched, consumeDispatched,
   };

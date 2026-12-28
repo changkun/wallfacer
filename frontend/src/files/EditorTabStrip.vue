@@ -1,20 +1,16 @@
 <script setup lang="ts">
-// The board and the open files as tabs, above what they show. With the board
-// alone there is nothing to choose, and the strip is not there.
+// The open files as tabs, above what they show.
 import { nextTick, ref, watch } from 'vue';
-import { plural } from '../lib/format';
 import { basename, parentOf } from '../lib/paths';
-import { useTaskStore } from '../stores/tasks';
 import AppIcon from '../ui/AppIcon.vue';
 import { useShortcuts } from '../ui/shortcuts';
-import { BOARD_TAB_ID, useEditorTabsStore } from './editorTabs';
+import { useEditorTabsStore } from './editorTabs';
 import { fileIcon } from './fileIcon';
 import { useFolderChanges } from './folderChanges';
 
 const tabs = useEditorTabsStore();
-const tasks = useTaskStore();
 
-// On the board too, where the browser would offer to save the page.
+// With nothing to save too, where the browser would offer to save the page.
 useShortcuts({ save: () => { void tabs.save(tabs.activeId); } });
 useFolderChanges(() => tabs.tabs.map((t) => parentOf(t.path)), tabs.lookAgain);
 
@@ -26,7 +22,7 @@ watch(() => [tabs.activeId, tabs.tabs.length], async () => {
 }, { immediate: true });
 
 async function onKey(e: KeyboardEvent, id: string) {
-  const ids = [BOARD_TAB_ID, ...tabs.tabs.map((t) => t.path)];
+  const ids = tabs.tabs.map((t) => t.path);
   const at = ids.indexOf(id);
   const to = { ArrowRight: ids[at + 1] ?? ids[0], ArrowLeft: ids.at(at - 1)!, Home: ids[0], End: ids.at(-1)! }[e.key];
   if (to !== undefined) tabs.activeId = to;
@@ -39,21 +35,7 @@ async function onKey(e: KeyboardEvent, id: string) {
 </script>
 
 <template>
-  <div v-if="tabs.tabs.length" ref="strip" class="editor-tabs" role="tablist" aria-label="The board and the open files">
-    <div class="editor-tab" :class="{ on: tabs.activeId === BOARD_TAB_ID }" role="presentation">
-      <button
-        type="button" class="editor-tab__name" role="tab" :aria-selected="tabs.activeId === BOARD_TAB_ID"
-        :tabindex="tabs.activeId === BOARD_TAB_ID ? 0 : -1" @click="tabs.activeId = BOARD_TAB_ID" @keydown="onKey($event, BOARD_TAB_ID)"
-      >
-        <AppIcon name="board" :size="14" /> Board
-        <span v-if="tasks.counts.running" class="editor-tab__running" :title="`${plural(tasks.counts.running, 'task')} in progress`">
-          <AppIcon name="spinner" :size="12" /><span class="editor-tab__said">{{ plural(tasks.counts.running, 'task') }} in progress</span>
-        </span>
-        <span v-if="tasks.counts.waiting" class="editor-tab__dot" :title="`${plural(tasks.counts.waiting, 'task')} waiting for you`">
-          <span class="editor-tab__said">{{ plural(tasks.counts.waiting, 'task') }} waiting for you</span>
-        </span>
-      </button>
-    </div>
+  <div v-if="tabs.tabs.length" ref="strip" class="editor-tabs" role="tablist" aria-label="Open files">
     <div
       v-for="tab in tabs.tabs" :key="tab.path" class="editor-tab" :class="{ on: tabs.activeId === tab.path, edited: tabs.isDirty(tab.path) }"
       role="presentation" @auxclick="$event.button === 1 && tabs.close(tab.path)"
@@ -141,10 +123,6 @@ async function onKey(e: KeyboardEvent, id: string) {
 }
 .editor-tab__label--preview {
   font-style: italic;
-}
-.editor-tab__running {
-  display: flex;
-  color: var(--run);
 }
 .editor-tab__dot {
   flex: none;

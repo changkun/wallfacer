@@ -1,8 +1,8 @@
-// The folders of the workspace as the panel lists them: what is in each folder
+// The folders of the workspace as the page lists them: what is in each folder
 // that was opened, as one list of rows from top to bottom. It outlives the
-// panel, so that the same folders are open when the panel comes back.
+// page, so that the same folders are open when the person comes back.
 import { defineStore } from 'pinia';
-import { computed, reactive, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import type { FileEntry } from '../api/types';
 import { api } from '../api/client';
 import { basename, folderNames } from '../lib/paths';
@@ -39,6 +39,8 @@ export const useFileTreeStore = defineStore('fileTree', () => {
   const entries = reactive(new Map<string, FileEntry[]>());
   const problems = reactive(new Map<string, string>());
   const open = reactive(new Set<string>());
+  /** The list is to have the focus as soon as it is there. */
+  const wanted = ref(false);
 
   const asked = new Map<string, number>();
   async function load(root: string, folder: string) {
@@ -94,6 +96,18 @@ export const useFileTreeStore = defineStore('fileTree', () => {
     for (const at of openRows.value) if (at.id === row.id || at.id.startsWith(`${row.id}/`)) void load(at.root, at.path);
   }
 
+  /** Opens the folders that a file is in, so that its row is there. */
+  function reveal(root: string, path: string) {
+    const steps = path.slice(root.replace(/[\\/]+$/, '').length + 1).split(/[\\/]/).slice(0, -1);
+    let folder = root;
+    for (const step of ['', ...steps]) {
+      if (step) folder = inside(folder, step);
+      if (open.has(folder)) continue;
+      open.add(folder);
+      void load(root, folder);
+    }
+  }
+
   /** Reads the open folders again, or those of them that are named. */
   function lookAgain(folders: string[] | null) {
     for (const row of openRows.value) if (!folders || folders.includes(row.path)) void load(row.root, row.path);
@@ -104,5 +118,5 @@ export const useFileTreeStore = defineStore('fileTree', () => {
     return `${names.value.get(root) ?? basename(root)}${path.slice(root.replace(/[\\/]+$/, '').length)}`;
   }
 
-  return { rows, openFolders: computed(() => openRows.value.map((row) => row.path)), toggle, lookAgain, load, placeOf };
+  return { rows, wanted, openFolders: computed(() => openRows.value.map((row) => row.path)), toggle, reveal, lookAgain, load, placeOf };
 });

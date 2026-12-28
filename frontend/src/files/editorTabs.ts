@@ -1,6 +1,5 @@
-// The files that are open beside the board, with the text the person has
-// written in them. They live here and not in the editor, so that nothing is
-// lost when another page is opened. The board itself is the first tab.
+// The files that are open, with the text the person has written in them. They live
+// here and not in the editor, so that nothing is lost when another page is opened.
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { api } from '../api/client';
@@ -9,8 +8,6 @@ import { getStored, removeStored, setStored } from '../lib/storage';
 import { useDialogStore } from '../ui/dialog';
 import { hasChanged, isGone, readFile, saveFile, whyNot } from './file';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
-
-export const BOARD_TAB_ID = 'board';
 
 // Browsers keep ⌘W for themselves, so a page can only bring the tabs back.
 const STORAGE_KEY = 'wallfacer-editor-tabs';
@@ -55,13 +52,13 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
   // workspace is opened again: the server gives and takes files of the open one.
   const all = ref<FileTab[]>([]);
   const tabs = computed(() => all.value.filter((t) => workspace.folders.includes(t.workspace)));
-  const chosen = ref(BOARD_TAB_ID);
+  const chosen = ref('');
   const find = (path: string) => tabs.value.find((t) => t.path === path);
+  /** The path of the file on top, or '' when none is open. */
   const activeId = computed<string>({
-    get: () => (find(chosen.value) ? chosen.value : BOARD_TAB_ID),
+    get: () => (find(chosen.value) ?? tabs.value[0])?.path ?? '',
     set: (id) => { chosen.value = id; },
   });
-  /** The file whose editor is to take the focus. */
   /** The file that is to have the focus when its text is there, and on which line. */
   const wanted = ref<{ path: string; line?: number } | null>(null);
 
@@ -202,7 +199,7 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
     if (!tab || (edited(tab) && !(await discard(tab)))) return;
     const at = tabs.value.indexOf(tab);
     const next = tabs.value[at + 1] ?? tabs.value[at - 1];
-    if (activeId.value === path) chosen.value = next?.path ?? BOARD_TAB_ID;
+    if (activeId.value === path) chosen.value = next?.path ?? '';
     all.value.splice(all.value.indexOf(tab), 1);
   }
 
@@ -216,7 +213,7 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
     for (const t of kept.tabs ?? []) {
       if (all.value.every((open) => open.path !== t.path)) all.value.push(newTab(t.path, t.workspace, !!t.preview));
     }
-    if (kept.activeId && chosen.value === BOARD_TAB_ID) chosen.value = kept.activeId;
+    if (kept.activeId && !chosen.value) chosen.value = kept.activeId;
   }
   watch(() => JSON.stringify({ tabs: all.value.map(({ path, workspace, preview }) => ({ path, workspace, preview })), activeId: chosen.value }), (now) => {
     if (all.value.length) setStored(STORAGE_KEY, now);

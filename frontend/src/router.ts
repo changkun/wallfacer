@@ -1,5 +1,5 @@
 import type { RouteRecordRaw } from 'vue-router';
-import { BOARD, MAP, SHIPPING } from './lib/links';
+import { BOARD, FILES, MAP, SHIPPING } from './lib/links';
 import { homeRoute } from './shell/home';
 
 declare module 'vue-router' {
@@ -23,7 +23,7 @@ export const routes: RouteRecordRaw[] = [
   { path: `${SHIPPING}/commit`, component: () => import('./shipping/CommitPage.vue'), meta: needsWorkspace },
   { path: `${SHIPPING}/review`, component: () => import('./shipping/review/ReviewPage.vue'), meta: needsWorkspace },
   { path: '/whiteboard', component: () => import('./whiteboard/WhiteboardPage.vue'), meta: needsWorkspace },
-  { path: '/artifacts', component: () => import('./artifacts/ArtifactsView.vue'), meta: needsWorkspace },
+  { path: FILES, component: () => import('./files/FilesPage.vue'), meta: needsWorkspace },
   { path: '/agent-graph', component: () => import('./agents/AgentGraphPage.vue'), meta: needsWorkspace },
   { path: '/schedule', component: () => import('./schedule/SchedulePage.vue'), meta: needsWorkspace },
   { path: '/settings', component: () => import('./settings/SettingsPage.vue') },
@@ -35,6 +35,10 @@ export const routes: RouteRecordRaw[] = [
   { path: '/flows', redirect: '/agent-graph' },
   { path: '/mission', redirect: MAP },
   { path: '/map', redirect: MAP },
+  {
+    path: '/artifacts',
+    redirect: ({ query: { file, ...query } }) => ({ path: FILES, query: { ...query, ...(typeof file === 'string' && file ? { file: `artifacts/${file}` } : {}) } }),
+  },
   {
     path: '/analytics',
     redirect: ({ query: { tab, ...query } }) => ({

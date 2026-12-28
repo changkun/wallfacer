@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import type { Task, Workspace } from '../api/types';
+import { useFileTreeStore } from '../files/fileTree';
 import { useConnection } from '../lib/connection';
 import { usePreviews } from '../preview/previews';
 import { useConfigStore } from '../stores/config';
@@ -245,6 +246,16 @@ it('the page is busy from the start until its first workspace is open', async ()
   opened(aWorkspace('one', ['/srv/app']));
   await settle();
   expect(busy()).toBeNull();
+});
+
+it('the key of the files leads to them, and into their list', async () => {
+  serve({ 'GET /tasks': [], 'GET /explorer/tree': [], 'GET /git/status': [] });
+  openWorkspace('one', ['/srv/app']);
+  const { router } = await show(AppLayout, { pinia, at: '/board' });
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', bubbles: true }));
+  await settle();
+  expect(router.currentRoute.value.path).toBe('/files');
+  expect(useFileTreeStore().wanted).toBe(true);
 });
 
 it('the page is busy and covered while another workspace is opened', async () => {

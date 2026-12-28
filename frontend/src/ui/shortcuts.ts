@@ -11,14 +11,14 @@ export interface Shortcut {
   keys: string;
   label: string;
   /** Where it works. */
-  where: 'Everywhere' | 'Search' | 'Board' | 'A card with the focus' | 'Plan' | 'Writing';
+  where: 'Everywhere' | 'Search' | 'Board' | 'Files' | 'A card with the focus' | 'Plan' | 'Writing';
 }
 
 export const SHORTCUTS = {
   palette: { keys: 'mod+k', label: 'Search and run commands', where: 'Everywhere' },
   newTask: { keys: 'n', label: 'New task', where: 'Everywhere' },
   terminal: { keys: 'ctrl+`', label: 'Open or close the terminal', where: 'Everywhere' },
-  explorer: { keys: 'e', label: 'Open or close the files', where: 'Everywhere' },
+  files: { keys: 'e', label: 'Files', where: 'Everywhere' },
   plan: { keys: 'p', label: 'Switch between Board and Plan', where: 'Everywhere' },
   chat: { keys: 'c', label: 'Open or close the chat', where: 'Everywhere' },
   settings: { keys: 'mod+,', label: 'Settings', where: 'Everywhere' },
@@ -26,7 +26,7 @@ export const SHORTCUTS = {
   close: { keys: 'escape', label: 'Close what is on top', where: 'Everywhere' },
   searchType: { keys: 'sideways', label: 'Change the type', where: 'Search' },
   searchActions: { keys: 'alt+enter', label: 'What else can be done with the row', where: 'Search' },
-  save: { keys: 'mod+s', label: 'Save the open file', where: 'Board' },
+  save: { keys: 'mod+s', label: 'Save the open file', where: 'Files' },
   filter: { keys: '/', label: 'Filter the tasks', where: 'Board' },
   cardOpen: { keys: 'enter', label: 'Open the task', where: 'A card with the focus' },
   cardMove: { keys: 'arrows', label: 'Go to the next card', where: 'A card with the focus' },

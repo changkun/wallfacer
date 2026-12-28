@@ -1,14 +1,8 @@
 <script setup lang="ts">
-// The board, with the files of the workspace beside it and the open task on
-// top, which can be one of the team that is not on this computer. An open file takes the
-// board's place under a tab of its own.
+// The board, and the open task on top, which can be one of the team that is not on this
+// computer.
 import { computed, markRaw, onMounted, onUnmounted, toRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { useFileComments } from '../comments/fileComments';
-import { BOARD_TAB_ID, useEditorTabsStore } from '../files/editorTabs';
-import EditorTabStrip from '../files/EditorTabStrip.vue';
-import ExplorerPanel from '../files/ExplorerPanel.vue';
-import FileEditor from '../files/FileEditor.vue';
 import ProjectMenu from '../projects/ProjectMenu.vue';
 import { useProjectsStore } from '../projects/projects';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -35,21 +29,17 @@ const workspace = useOpenWorkspaceStore();
 const board = useBoardStore();
 const ui = useUiStore();
 const dialog = useDialogStore();
-const files = useEditorTabsStore();
 const team = useTeamStore();
 const projects = useProjectsStore();
-useFileComments(() => ui.showExplorer || files.tabs.length > 0);
 
 const controls = markRaw(BoardActions);
-onMounted(() => { ui.setTopbarActions(controls); void files.restore(); });
+onMounted(() => ui.setTopbarActions(controls));
 onUnmounted(() => {
   ui.clearTopbarActions(controls);
   // The Back button leaves the page with a dialog open, which must not come back with it.
   ui.newTask = false;
   ui.showTrash = false;
 });
-// A new task is written on the board, not beside an open file.
-watch(() => ui.newTask, (on) => { if (on) files.activeId = BOARD_TAB_ID; }, { immediate: true });
 
 const list = {
   data: computed({ get: () => (tasks.loaded ? tasks.tasks : undefined), set: () => {} }),
@@ -99,24 +89,16 @@ watch(openTask, (task, before) => { if (!task && before && before.id === openId.
 </script>
 
 <template>
-  <div class="board-page">
-    <ExplorerPanel v-if="ui.showExplorer" @close="ui.showExplorer = false" />
-    <div class="board-page__main">
-      <EditorTabStrip />
-      <!-- Kept in place while a file is on top, so that nothing on it is lost. -->
-      <main v-show="files.activeId === BOARD_TAB_ID" class="board-host">
-        <div v-if="!tasks.loaded || tasks.error" class="board-host__state"><LoadState :of="list" failed="The tasks could not be loaded."><template #default /></LoadState></div>
-        <template v-if="tasks.loaded">
-          <!-- In a narrow window the controls of the board take the place of the bar where it is otherwise. -->
-          <div v-if="projects.several" class="board-host__project"><ProjectMenu /></div>
-          <TeamStanding />
-          <div v-if="isEmpty && !workspace.state?.workspace.team_board" class="board-host__offer"><TeamOffer /></div>
-          <BoardColumns />
-        </template>
-      </main>
-      <FileEditor v-for="tab in files.tabs" v-show="files.activeId === tab.path" :key="tab.path" :path="tab.path" />
-    </div>
-  </div>
+  <main class="board-host">
+    <div v-if="!tasks.loaded || tasks.error" class="board-host__state"><LoadState :of="list" failed="The tasks could not be loaded."><template #default /></LoadState></div>
+    <template v-if="tasks.loaded">
+      <!-- In a narrow window the controls of the board take the place of the bar where it is otherwise. -->
+      <div v-if="projects.several" class="board-host__project"><ProjectMenu /></div>
+      <TeamStanding />
+      <div v-if="isEmpty && !workspace.state?.workspace.team_board" class="board-host__offer"><TeamOffer /></div>
+      <BoardColumns />
+    </template>
+  </main>
 
   <TaskDialog v-if="openTask" :key="openTask.id" :task="openTask" :tab="text(route.query.tab)" @update:tab="showTab" @close="close" />
   <TeamTask v-if="openTeamId && team.board" :id="openTeamId" :key="openTeamId" :board="team.board" @close="close" />
@@ -125,18 +107,6 @@ watch(openTask, (task, before) => { if (!task && before && before.id === openId.
 </template>
 
 <style scoped>
-.board-page {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-}
-.board-page__main {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
 .board-host {
   flex: 1;
   min-width: 0;
@@ -158,11 +128,6 @@ watch(openTask, (task, before) => { if (!task && before && before.id === openId.
     display: block;
     flex: none;
     padding: var(--sp-3) var(--sp-4) 0;
-  }
-}
-@media (max-width: 720px) {
-  .explorer-panel + .board-page__main {
-    display: none;
   }
 }
 </style>

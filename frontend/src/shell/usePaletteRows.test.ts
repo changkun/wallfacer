@@ -4,7 +4,7 @@ import { useSpecStore } from '../stores/specs';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { Refusal, alerts, fill, key, press, settle } from '../../tests/page';
-import { TASKS, chat, event, field, file, groups, look, menu, note, openSearch, rowOf, says, selected, task } from '../../tests/search';
+import { TASKS, chat, event, field, groups, look, menu, note, openSearch, rowOf, says, selected, task } from '../../tests/search';
 
 const state = (title: string) => rowOf(title).querySelector('[data-state]')?.getAttribute('data-state');
 const said = () => document.querySelector('[role="dialog"] [role="status"]');
@@ -63,16 +63,15 @@ describe('a type without a text', () => {
   it('shows its things, the newest first', async () => {
     await openSearch({
       chats: [chat('one', 'Older', 3), chat('two', 'Newer', 4)],
-      answers: { 'GET /artifacts': { artifacts: [file('new.html', 5), file('style.css', 4), file('old.html', 1)] } },
     });
     const shown: Record<string, string[]> = {};
-    for (const name of ['Tasks', 'Chats', 'Specs', 'Artifacts', 'Routines']) {
+    for (const name of ['Tasks', 'Chats', 'Specs', 'Files', 'Routines']) {
       await choose(name);
       expect(Object.keys(groups())).toEqual([name]);
       Object.assign(shown, groups());
     }
     expect(shown).toEqual({
-      Tasks: ['Fix the rail', 'Ship the sheet'], Chats: ['Newer', 'Older'], Specs: ['Alpha'], Artifacts: ['new.html', 'old.html'], Routines: ['Nightly audit'],
+      Tasks: ['Fix the rail', 'Ship the sheet'], Chats: ['Newer', 'Older'], Specs: ['Alpha'], Files: ['style.css', 'week.html'], Routines: ['Nightly audit'],
     });
     await choose('Docs');
     expect(groups().Docs).toContain('The map of the plan');
@@ -93,19 +92,19 @@ describe('a type without a text', () => {
   });
 
   it('says in one sentence that there are none', async () => {
-    await openSearch({ tasks: [], chats: [], answers: { 'GET /artifacts': { artifacts: null }, 'GET /specs/tree': { groups: [] } } });
+    await openSearch({ tasks: [], chats: [], answers: { 'GET /files': { files: [] }, 'GET /specs/tree': { groups: [] } } });
     const said: unknown[] = [];
-    for (const name of ['Tasks', 'Chats', 'Specs', 'Artifacts', 'Routines', 'Notes', 'Events']) { await choose(name); await later(); said.push(nothing()); }
+    for (const name of ['Tasks', 'Chats', 'Specs', 'Files', 'Routines', 'Notes', 'Events']) { await choose(name); await later(); said.push(nothing()); }
     expect(said).toEqual([
-      'There are no tasks on the board.', 'No chats yet.', 'No specs yet.', 'No artifacts yet.', 'No routines yet.', 'No notes yet.', 'No events from a year ago to a year ahead.',
+      'There are no tasks on the board.', 'No chats yet.', 'No specs yet.', 'No files yet.', 'No routines yet.', 'No notes yet.', 'No events from a year ago to a year ahead.',
     ]);
   });
 
   it('says why its things could not be loaded, and not that there are none', async () => {
-    await openSearch({ answers: { 'GET /artifacts': new Refusal(500, 'The disk is gone.') } });
+    await openSearch({ answers: { 'GET /files': new Refusal(500, 'The disk is gone.') } });
     expect(alerts()).toEqual([]);
-    await choose('Artifacts');
-    expect(alerts()).toEqual(['The artifacts could not be loaded. The disk is gone.']);
+    await choose('Files');
+    expect(alerts()).toEqual(['The files could not be loaded. The disk is gone.']);
     expect(nothing()).toBeUndefined();
   });
 
@@ -119,8 +118,8 @@ describe('a type without a text', () => {
 
   it('says that its things are on their way', async () => {
     const never = new Promise(() => {});
-    await openSearch({ answers: { 'GET /artifacts': never, 'GET /notes': never } });
-    for (const name of ['Artifacts', 'Notes']) {
+    await openSearch({ answers: { 'GET /files': never, 'GET /notes': never } });
+    for (const name of ['Files', 'Notes']) {
       await choose(name);
       expect(said()?.getAttribute('aria-label')).toBe('Loading');
     }
@@ -132,12 +131,12 @@ describe('the search for a text', () => {
     await openSearch({
       tasks: [task('aaaaaaaa', 'Alpha task', 'done', 4), task('eeeeeeee', 'Alpha routine', 'backlog', 9, { kind: 'routine', routine_interval_seconds: 86400 })],
       chats: [chat('one', 'Alpha chat', 3)],
-      answers: { 'GET /artifacts': { artifacts: [file('alpha.css', 2)] }, 'GET /api/docs-search': [{ slug: 'guide/board', title: 'Board', snippet: 'the alpha of it' }] },
+      answers: { 'GET /files': { files: ['app/docs/alpha.css'] }, 'GET /api/docs-search': [{ slug: 'guide/board', title: 'Board', snippet: 'the alpha of it' }] },
     });
     useWorkspacesStore().workspaces = [{ id: 'two', name: 'Alpha space', folders: ['/srv/alpha'] }] as never;
     await look('alpha');
     expect(Object.entries(groups())).toEqual([
-      ['Tasks', ['Alpha task']], ['Chats', ['Alpha chat']], ['Specs', ['Alpha']], ['Artifacts', ['alpha.css']],
+      ['Tasks', ['Alpha task']], ['Chats', ['Alpha chat']], ['Specs', ['Alpha']], ['Files', ['alpha.css']],
       ['Routines', ['Alpha routine']], ['Docs', ['Board']], ['Actions', ['Open the workspace Alpha space']],
     ]);
     await choose('Chats');
@@ -146,7 +145,7 @@ describe('the search for a text', () => {
 
   it.each([
     ['nightly', 'Nightly audit', '/board?task=eeeeeeee'], ['names of', 'Names of the parts', '/chat'], ['alpha', 'Alpha', '/plan?spec=specs/a.md'],
-    ['style.css', 'style.css', '/artifacts?file=style.css'], ['map of the plan', 'The map of the plan', '/docs/guide/plan-map'],
+    ['style.css', 'style.css', '/files?file=/srv/app/style.css'], ['map of the plan', 'The map of the plan', '/docs/guide/plan-map'],
   ])('for “%s” opens %s where it lives', async (text, title, address) => {
     const { router } = await openSearch();
     await fill(field(), text);

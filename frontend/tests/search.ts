@@ -15,7 +15,6 @@ const at = (day: number) => `2026-09-${String(day).padStart(2, '0')}T10:00:00Z`;
 export const task = (id: string, title: string, status: Task['status'], day: number, rest: Partial<Task> = {}) =>
   aTask({ id, title, status, prompt: `do ${id}`, created_at: at(day), updated_at: at(day), ...rest });
 export const chat = (id: string, name: string, day: number, rest: Partial<ChatSession> = {}) => aChat(id, name, { updated: at(day), ...rest });
-export const file = (path: string, day: number) => ({ name: path.split('/').at(-1)!, path, url: `/artifact/T/${path}`, size: 1, modified: at(day) });
 
 export const note = (id: string, title: string, rest: Partial<Note> = {}): Note =>
   ({ id, name: title, at: at(3), people: [], about: '', state: '', open: 0, ...rest }) as Note;
@@ -39,7 +38,7 @@ export async function openSearch({ tasks = TASKS, chats = [chat('one', 'Names of
     'GET /api/docs-search': [],
     'GET /notes': { notes: [] },
     'GET /api/schedule/search': [],
-    'GET /artifacts': { artifacts: [file('style.css', 2), file('week.html', 1)] },
+    'GET /files': { files: ['app/style.css', 'app/artifacts/week.html'] },
     'GET /specs/tree': specTree(aSpec('specs/a.md', 'Alpha')),
     ...answers,
   });

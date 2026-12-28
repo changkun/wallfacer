@@ -1,22 +1,12 @@
 import { EditorView } from '@codemirror/view';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { defineComponent, h } from 'vue';
 import type { CommentThread } from '../api/types.gen';
 import { aThread, keepingComments, said } from '../../tests/comments';
 import { aTask } from '../../tests/task';
 import { control, FakeStream, field, fill, openWorkspace, press, serve, settle, show, stores, textsIn } from '../../tests/page';
-import { useFileComments } from '../comments/fileComments';
 import { useTaskStore } from '../stores/tasks';
-import EditorTabStrip from './EditorTabStrip.vue';
-import ExplorerPanel from './ExplorerPanel.vue';
-import FileEditor from './FileEditor.vue';
 import { useEditorTabsStore } from './editorTabs';
-
-const Page = defineComponent(() => {
-  const tabs = useEditorTabsStore();
-  useFileComments();
-  return () => [h(ExplorerPanel), h(EditorTabStrip), tabs.tabs.map((t) => h(FileEditor, { key: t.path, path: t.path }))];
-});
+import FilesPage from './FilesPage.vue';
 
 const TEXT = 'package cart\n\nfunc a() {}\nfunc b() {}\n';
 const task = { kind: 'task', id: 't1', name: 'Build the cart' } as const;
@@ -38,10 +28,11 @@ async function open(name = 'cart.go') {
       return new Response(text, { headers: { 'Content-Type': 'text/plain; charset=utf-8', ETag: `"${text.length}"` } });
     },
     'GET /git/status': [],
+    'GET /artifacts': { artifacts: [] },
     ...keepingComments('', threads),
   });
   openWorkspace('one', ['/w/app']);
-  const page = await show(Page, { pinia });
+  const page = await show(FilesPage, { pinia, at: '/files' });
   if (name) {
     [...document.querySelectorAll<HTMLElement>('[role="treeitem"]')].find((r) => r.textContent!.trim() === name)!.click();
     await settle();

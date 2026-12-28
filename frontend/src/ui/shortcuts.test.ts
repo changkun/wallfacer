@@ -15,7 +15,7 @@ describe('shortcuts', () => {
 
   // ⌘P prints and ⌘E searches; the letters alone are ours.
   it('leaves the browser\'s own keys alone', () => {
-    for (const [id, k] of [['plan', 'p'], ['explorer', 'e'], ['newTask', 'n']] as [ShortcutId, string][]) {
+    for (const [id, k] of [['plan', 'p'], ['files', 'e'], ['newTask', 'n']] as [ShortcutId, string][]) {
       expect(matches(id, key(k), true)).toBe(true);
       for (const held of ['metaKey', 'ctrlKey', 'altKey'] as const) expect(matches(id, key(k, { [held]: true }), true)).toBe(false);
     }
