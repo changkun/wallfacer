@@ -80,7 +80,7 @@ One agent defends the change, and one or more critics attack it over several rou
 
 - The defender is the agent that wrote the change. It knows what it was asked and what it did, and it cannot edit anything during the review.
 - The critics use the account that did the work. If that is Claude and OpenAI is ready as well, every second critic uses OpenAI.
-- A review in which nothing stays open lets the task be submitted. If something stays open, the task waits for you: close it yourself, or write to the agent, which discards the verdict and leads to a new review.
+- A review in which nothing stays open lets the task be submitted. If something stays open, the task waits for you: close it yourself, or write to the agent, which discards the verdict and leads to a new review. When you write while a review runs, that review does not count either, and the changed work is reviewed once it has ended.
 - A review that ends early, because its tokens are used up or an agent failed, is **not finished**. It submits nothing and is not repeated by itself. Start it again on the task.
 - The tab **Verification** of the task shows the verdict and what was said. The cost is part of the cost of the task.
 

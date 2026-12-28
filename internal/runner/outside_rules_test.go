@@ -148,7 +148,7 @@ func TestRules_WhoLooksBefore(t *testing.T) {
 	task := b.addWork("db/a.sql", "create table a;")
 	reviewed := func(open int) {
 		t.Helper()
-		if err := b.store.UpdateTaskReview(t.Context(), task.ID, open, "", ""); err != nil {
+		if err := b.store.UpdateTaskReview(t.Context(), b.task(task), open, "", ""); err != nil {
 			t.Fatal(err)
 		}
 	}

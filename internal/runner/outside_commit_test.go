@@ -174,13 +174,14 @@ func TestEdge_SyncHandsAConflictToTheAgent(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
 	b := newBench(t, []string{repo}, taskRules(says("merged by hand")))
-	task, wt := b.addWorktreeTask(store.TaskStatusInProgress)
+	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 	commit(t, wt, "README.md", "task side\n")
 	commit(t, repo, "README.md", "main side\n")
 	if err := errors.Join(
 		b.store.UpdateTaskResult(t.Context(), task.ID, "changed it", "s0", "end_turn", 0),
 		b.store.UpdateTaskTestRun(t.Context(), task.ID, false, "pass"),
-		b.store.UpdateTaskReview(t.Context(), task.ID, 0, "", "/sessions/1"),
+		b.store.UpdateTaskReview(t.Context(), task, 0, "", "/sessions/1"),
+		b.store.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress),
 	); err != nil {
 		t.Fatal(err)
 	}

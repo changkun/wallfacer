@@ -77,10 +77,10 @@ func TestNeeds_WhyATaskWaits(t *testing.T) {
 			return s.SetTaskFailureCategory(ctx, id, store.FailureCategorySilent)
 		}},
 		"review found faults": {status: store.TaskStatusWaiting, why: "The review found faults", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
-			return s.UpdateTaskReview(ctx, id, 2, "", "")
+			return s.UpdateTaskReview(ctx, &store.Task{ID: id}, 2, "", "")
 		}},
 		"review ended early": {status: store.TaskStatusWaiting, why: "The review came to no result", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
-			return s.UpdateTaskReviewUnfinished(ctx, id, "", "")
+			return s.UpdateTaskReviewUnfinished(ctx, &store.Task{ID: id}, "", "")
 		}},
 		"did not land": {status: store.TaskStatusCommitting, why: "The remote does not take it.", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
 			return s.StopLanding(ctx, id, store.LandingStop{Problem: store.ProblemRefused, Text: "The remote does not take it."})

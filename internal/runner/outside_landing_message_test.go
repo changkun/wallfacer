@@ -73,7 +73,7 @@ func TestRecord_SaysWhoAcceptedAndWhatHadLooked(t *testing.T) {
 				if err := b.store.UpdateTaskTestRun(t.Context(), task.ID, false, "pass"); err != nil {
 					t.Fatal(err)
 				}
-				if err := b.store.UpdateTaskReview(t.Context(), task.ID, 0, "", ""); err != nil {
+				if err := b.store.UpdateTaskReview(t.Context(), b.task(task), 0, "", ""); err != nil {
 					t.Fatal(err)
 				}
 			},
@@ -82,7 +82,7 @@ func TestRecord_SaysWhoAcceptedAndWhatHadLooked(t *testing.T) {
 		"with what the review has found": {
 			ships: push, by: store.TriggerUser,
 			looks: func(t *testing.T, b *bench, task *store.Task) {
-				if err := b.store.UpdateTaskReview(t.Context(), task.ID, 2, "it counts twice", ""); err != nil {
+				if err := b.store.UpdateTaskReview(t.Context(), b.task(task), 2, "it counts twice", ""); err != nil {
 					t.Fatal(err)
 				}
 			},

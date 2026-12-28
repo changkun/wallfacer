@@ -146,7 +146,7 @@ func TestPost_StartsWithoutTheOldVerdicts(t *testing.T) {
 	if _, err := b.EndTest(t.Context(), b.id, "fail", "signs are not read"); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.UpdateTaskReview(t.Context(), b.id, 2, "it is slow", ""); err != nil {
+	if err := b.UpdateTaskReview(t.Context(), b.task(), 2, "it is slow", ""); err != nil {
 		t.Fatal(err)
 	}
 	b.post(fromPerson("use a map"))

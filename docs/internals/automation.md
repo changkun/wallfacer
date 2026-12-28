@@ -112,7 +112,7 @@ When the switch is on, a review takes the place of the test for every task with 
 | `attacks` | At least one attack is open | Waits for a person |
 | `unfinished` | The token limit was reached or a critic failed. `ReviewReason` says which | Waits for a person. It is not repeated by itself |
 
-Resume, and a message that starts a turn, remove the outcome, so the changed work is reviewed again. An outcome is thrown away if the task left `waiting` during the review. The tokens are booked on the task as `review` in either case.
+Resume, and a message that starts a turn, remove the outcome, so the changed work is reviewed again. A review that ran meanwhile was about the work before: its outcome is stored only if the task waits with the work that the review began with, which the store compares in the change that stores the outcome (`ErrWorkMovedOn`). Otherwise it is thrown away and the timeline says so. The next review of the task begins when the old one has ended. The tokens are booked on the task as `review` in either case.
 
 The numbers of critics, rounds and tokens are `WALLFACER_REVIEW_FORKS` (1), `WALLFACER_REVIEW_ROUNDS` (3) and `WALLFACER_REVIEW_COST_CAP` (50000). Fewer than three rounds make no sense: the critic has to see the answer to its attack. The records of a debate are in `.review`, beside the working copies of the task, and are removed with them. Reviews do not run on Windows.
 

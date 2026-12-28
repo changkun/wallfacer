@@ -226,7 +226,7 @@ func TestIsAsked_NotForever(t *testing.T) {
 func TestGoOn_AsideKeepsTheVerdicts(t *testing.T) {
 	n := newNeighbours(t, store.TaskStatusInProgress, store.TaskStatusInProgress)
 	_, err := n.EndTest(t.Context(), n.id, "pass", "")
-	must(t, err, n.UpdateTaskReview(t.Context(), n.id, 0, "", ""),
+	must(t, err, n.UpdateTaskReview(t.Context(), n.task(), 0, "", ""),
 		n.Send(t.Context(), n.other, n.id, store.Message{ID: uuid.New(), Text: "Which port?", Asks: true}))
 	if goesOn, err := n.Wake(t.Context(), n.id, func(t *store.Task) bool { return t.IsAsked(0) }); !goesOn || err != nil {
 		t.Fatalf("Wake = %v, %v", goesOn, err)

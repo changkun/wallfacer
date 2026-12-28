@@ -240,13 +240,8 @@ func (b *Board) runReview(ctx context.Context, s *store.Store, t store.Task) err
 	}
 	if err != nil {
 		b.breakers["auto-review"].recordFailure(&t.ID, err.Error())
-		b.insertEventOrLog(ctx, s, t.ID, store.EventTypeSystem, map[string]string{
-			"result": "The review was not finished: " + err.Error(),
-		})
-		if sErr := b.storeUnfinishedReview(ctx, s, t.ID, reviewFailed, ""); sErr != nil {
-			return errors.Join(err, sErr)
-		}
-		return err
+		return errors.Join(err, b.reviewEnded(ctx, s, t.ID, "The review was not finished: "+err.Error(),
+			s.UpdateTaskReviewUnfinished(ctx, &t, reviewFailed, "")))
 	}
 	b.breakers["auto-review"].recordSuccess()
 	if result == nil {
@@ -257,8 +252,8 @@ func (b *Board) runReview(ctx context.Context, s *store.Store, t store.Task) err
 	// Attribute the run's complete usage to the task so review spend shows in the
 	// usage breakdown instead of being untracked. Tokens come from review's
 	// session end.json, except the proposer's cache tokens; cost is the USD
-	// review reports. This runs before the still-waiting guard because the spend
-	// happened regardless of whether the result is persisted below.
+	// review reports. The spend happened regardless of whether the result is
+	// persisted below.
 	usage := readReviewUsage(result.SessionDir)
 	usage.CostUSD = result.USD
 	usage.CacheReadInputTokens += result.Unbudgeted.Read
@@ -283,30 +278,33 @@ func (b *Board) runReview(ctx context.Context, s *store.Store, t store.Task) err
 		if !ok {
 			reason = reviewFailed
 		}
-		b.insertEventOrLog(ctx, s, t.ID, store.EventTypeSystem, map[string]string{
-			"result": "The review was not finished. " + reason,
-		})
-		return b.storeUnfinishedReview(ctx, s, t.ID, reason, result.SessionDir)
-	}
-	if !stillWaiting(ctx, s, t.ID) {
-		return nil
-	}
-	if err := s.UpdateTaskReview(ctx, t.ID, result.Unresolved, result.Headline, result.SessionDir); err != nil {
-		return err
+		return b.reviewEnded(ctx, s, t.ID, "The review was not finished. "+reason,
+			s.UpdateTaskReviewUnfinished(ctx, &t, reason, result.SessionDir))
 	}
 
 	// Only a clean outcome lets autoimplement submit the task. With an open
 	// attack the task stays in waiting until a person confirms the work or
 	// resumes it, which clears the outcome and leads to a new review.
-	if result.Unresolved == 0 {
-		b.insertEventOrLog(ctx, s, t.ID, store.EventTypeSystem, map[string]string{
-			"result": "The review found no problems.",
-		})
-	} else {
-		b.insertEventOrLog(ctx, s, t.ID, store.EventTypeSystem, map[string]string{
-			"result": fmt.Sprintf("The review found %s. Reply to the agent, or finish the task as it is.", counted(result.Unresolved, "problem")),
-		})
+	says := "The review found no problems."
+	if result.Unresolved > 0 {
+		says = fmt.Sprintf("The review found %s. Reply to the agent, or finish the task as it is.", counted(result.Unresolved, "problem"))
 	}
+	return b.reviewEnded(ctx, s, t.ID, says,
+		s.UpdateTaskReview(ctx, &t, result.Unresolved, result.Headline, result.SessionDir))
+}
+
+// reviewEnded says on the timeline of a task what a review came to, or that this does not
+// count. stored is what storing it returned.
+func (b *Board) reviewEnded(ctx context.Context, s *store.Store, id uuid.UUID, says string, stored error) error {
+	switch {
+	case errors.Is(stored, store.ErrTaskNotFound):
+		return nil // deleted, or in another workspace now
+	case errors.Is(stored, store.ErrWorkMovedOn):
+		says = "The task has moved on since the review began. What the review came to does not count."
+	case stored != nil:
+		return stored
+	}
+	b.insertEventOrLog(ctx, s, id, store.EventTypeSystem, map[string]string{"result": says})
 	return nil
 }
 
@@ -318,19 +316,4 @@ var reviewStopReasons = map[wadversarial.StopReason]string{
 	wadversarial.StoppedByCostCap:   "The token limit for reviews was reached before the reviewers were done.",
 	wadversarial.StoppedByBadOutput: "A reviewer did not answer in the expected form.",
 	wadversarial.StoppedByInterrupt: "The review was interrupted.",
-}
-
-func (h *Handler) storeUnfinishedReview(ctx context.Context, s *store.Store, id uuid.UUID, reason, sessionDir string) error {
-	if !stillWaiting(ctx, s, id) {
-		return nil
-	}
-	return s.UpdateTaskReviewUnfinished(ctx, id, reason, sessionDir)
-}
-
-// stillWaiting reports whether the task has stayed in waiting during a review.
-// Once it was resumed, submitted or removed the review speaks of work that has
-// moved on, and its outcome is dropped.
-func stillWaiting(ctx context.Context, s *store.Store, id uuid.UUID) bool {
-	t, err := s.GetTask(ctx, id)
-	return err == nil && t.Status == store.TaskStatusWaiting
 }

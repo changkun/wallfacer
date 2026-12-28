@@ -84,11 +84,11 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 		{name: "BeginStep", update: func(s *store.Store, id uuid.UUID) error {
 			return s.BeginStep(ctx, id, store.StepRun{Agent: text})
 		}},
-		{name: "UpdateTaskReview", update: func(s *store.Store, id uuid.UUID) error {
-			return s.UpdateTaskReview(ctx, id, number, text, text)
+		{name: "UpdateTaskReview", status: store.TaskStatusWaiting, update: func(s *store.Store, id uuid.UUID) error {
+			return s.UpdateTaskReview(ctx, &store.Task{ID: id}, number, text, text)
 		}},
-		{name: "UpdateTaskReviewUnfinished", update: func(s *store.Store, id uuid.UUID) error {
-			return s.UpdateTaskReviewUnfinished(ctx, id, text, text)
+		{name: "UpdateTaskReviewUnfinished", status: store.TaskStatusWaiting, update: func(s *store.Store, id uuid.UUID) error {
+			return s.UpdateTaskReviewUnfinished(ctx, &store.Task{ID: id}, text, text)
 		}},
 		{name: "ClearReviewResult", update: func(s *store.Store, id uuid.UUID) error {
 			return s.ClearReviewResult(ctx, id)

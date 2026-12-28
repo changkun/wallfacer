@@ -274,7 +274,7 @@ func TestRules_ReviewBeforeTheWorkLands(t *testing.T) {
 		t.Fatalf("work that nobody has reviewed is %s", got)
 	}
 
-	must(t, a.s.UpdateTaskReview(t.Context(), id, 1, "", "a fault"))
+	must(t, a.s.UpdateTaskReview(t.Context(), a.task(t, id), 1, "", "a fault"))
 	a.switchOn(t, "autosubmit")
 	if got := a.status(t, id); got != store.TaskStatusWaiting {
 		t.Fatalf("the automation has accepted work in which agents have found a fault: it is %s", got)

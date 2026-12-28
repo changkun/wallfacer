@@ -73,6 +73,54 @@ func TestReviewOutcome_UnfinishedReviewSubmitsNothing(t *testing.T) {
 	}
 }
 
+// A review takes minutes. When the agent has changed the work in the meantime and the task waits
+// again, what the review says is about other work: it is not stored, and the timeline says so.
+// The work as it is now can be reviewed.
+func TestReviewOutcome_OfEarlierWorkDoesNotCount(t *testing.T) {
+	t.Parallel()
+	adversarialtest.NeedEngine(t)
+	repo := newRepo(t)
+	for name, says := range map[string]error{"nothing found": nil, "not finished": errors.New("no credits")} {
+		t.Run(name, func(t *testing.T) {
+			a := newAPI(t)
+			begun, answer := make(chan struct{}), make(chan struct{})
+			oneRoundReview(t, a, func(context.Context, string) (string, error) {
+				begun <- struct{}{}
+				<-answer
+				return noAttacks, says
+			})
+			id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, addWorktree(t, repo, "task/"+strings.ReplaceAll(name, " ", "-")))
+			wantReply(t, a.post(id, "/review", ""), http.StatusAccepted, "running")
+			<-begun
+
+			wantReply(t, a.post(id, "/feedback", `{"message":"use a map"}`), http.StatusOK, "")
+			_, err := a.s.GiveMessages(t.Context(), id, 2)
+			must(t, err)
+			must(t, a.s.MessagesRead(t.Context(), id))
+			if next, err := a.s.EndTurn(t.Context(), id, 5); next != store.TaskStatusWaiting || err != nil {
+				t.Fatalf("after the turn the task is %s, %v", next, err)
+			}
+			close(answer)
+			a.settle(t)
+
+			if task := a.task(t, id); task.ReviewOutcome != "" || task.ReviewReason != "" {
+				t.Errorf("the changed work has the outcome %q because %q", task.ReviewOutcome, task.ReviewReason)
+			}
+			if !a.hasEvent(t, id, store.EventTypeSystem, "What the review came to does not count") {
+				t.Error("the timeline does not say that the review does not count")
+			}
+
+			reviewed := 0
+			oneRoundReview(t, a, func(context.Context, string) (string, error) { reviewed++; return noAttacks, nil })
+			wantReply(t, a.post(id, "/review", ""), http.StatusAccepted, "running")
+			a.settle(t)
+			if task := a.task(t, id); reviewed != 1 || task.ReviewOutcome != store.ReviewClean {
+				t.Errorf("the changed work was reviewed %d times and has the outcome %q", reviewed, task.ReviewOutcome)
+			}
+		})
+	}
+}
+
 // Attacks that stand are reported as such even when the review was cut short.
 func TestReviewOutcome_OpenAttacksOutweighAnUnfinishedReview(t *testing.T) {
 	t.Parallel()

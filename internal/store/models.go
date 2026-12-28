@@ -479,6 +479,9 @@ type Task struct {
 	// ReviewHeadline is the claim of the most disputed attack that stands.
 	ReviewHeadline   string `json:"review_headline,omitempty"`
 	ReviewSessionDir string `json:"review_session_dir,omitempty"`
+	// work tells the work of the task from what it was before the outcome of a review was
+	// cleared. It is not stored, because no review outlives the server.
+	work int
 }
 
 // ReviewOutcome is what a review of a task's work came to.

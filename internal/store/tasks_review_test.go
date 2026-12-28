@@ -69,7 +69,7 @@ func TestListWaitingTasksWithSession_ExcludesAlreadyRun(t *testing.T) {
 	if err := s.UpdateTaskResult(ctx, task.ID, "done", "session-xyz", "end_turn", 1); err != nil {
 		t.Fatalf("UpdateTaskResult: %v", err)
 	}
-	if err := s.UpdateTaskReview(ctx, task.ID, 0, "", ""); err != nil {
+	if err := s.UpdateTaskReview(ctx, task, 0, "", ""); err != nil {
 		t.Fatalf("UpdateTaskReview: %v", err)
 	}
 
@@ -94,7 +94,7 @@ func TestClearReviewResult_MakesTaskReeligible(t *testing.T) {
 		t.Fatalf("UpdateTaskResult: %v", err)
 	}
 	// Review ran: task is excluded from the eligible set.
-	if err := s.UpdateTaskReview(ctx, task.ID, 2, "boom", "/sessions/1"); err != nil {
+	if err := s.UpdateTaskReview(ctx, task, 2, "boom", "/sessions/1"); err != nil {
 		t.Fatalf("UpdateTaskReview: %v", err)
 	}
 	if got := s.ListWaitingTasksWithSession(ctx); len(got) != 0 {
@@ -127,7 +127,10 @@ func TestUpdateTaskReview_PersistsAllFields(t *testing.T) {
 		t.Fatalf("CreateTask: %v", err)
 	}
 
-	if err := s.UpdateTaskReview(ctx, task.ID, 2, "Some attack claim", "/tmp/review/sessions/abc"); err != nil {
+	if err := s.ForceUpdateTaskStatus(ctx, task.ID, TaskStatusWaiting); err != nil {
+		t.Fatalf("ForceUpdateTaskStatus: %v", err)
+	}
+	if err := s.UpdateTaskReview(ctx, task, 2, "Some attack claim", "/tmp/review/sessions/abc"); err != nil {
 		t.Fatalf("UpdateTaskReview: %v", err)
 	}
 
@@ -157,7 +160,10 @@ func TestUpdateTaskReview_ZeroUnresolved_IsClean(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
-	if err := s.UpdateTaskReview(ctx, task.ID, 0, "", "/sess"); err != nil {
+	if err := s.ForceUpdateTaskStatus(ctx, task.ID, TaskStatusWaiting); err != nil {
+		t.Fatalf("ForceUpdateTaskStatus: %v", err)
+	}
+	if err := s.UpdateTaskReview(ctx, task, 0, "", "/sess"); err != nil {
 		t.Fatalf("UpdateTaskReview: %v", err)
 	}
 	got, err := s.GetTask(ctx, task.ID)
@@ -181,7 +187,8 @@ func TestRetry_ForgetsTheReview(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, err := range []error{
-			s.UpdateTaskReview(bg(), task.ID, 0, "", "/sessions/1"),
+			s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusWaiting),
+			s.UpdateTaskReview(bg(), task, 0, "", "/sessions/1"),
 			s.SetTaskFailureCategory(bg(), task.ID, FailureCategorySyncError),
 			s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusFailed),
 			retry(task.ID),
