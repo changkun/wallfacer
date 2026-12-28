@@ -13,13 +13,14 @@ export interface Resource<T> {
 }
 
 /**
- * Loads at once, and again when one of the sources in reloadOn changes. The
+ * Loads at once, and again when one of the sources in reloadOn changes. load gets what is there
+ * already, so that it can ask for the rest of something that only grows. The
  * answer to a load that a later one has overtaken is dropped. forgetOn names
  * what the data belongs to: when it changes, the old data is not shown again.
  * What the server did not answer is asked again when it is back.
  */
 export function useResource<T>(
-  load: (signal: AbortSignal) => Promise<T>,
+  load: (signal: AbortSignal, have: T | undefined) => Promise<T>,
   options: { reloadOn?: WatchSource<unknown>[]; forgetOn?: WatchSource<unknown>[] } = {},
 ): Resource<T> {
   const data = shallowRef<T | undefined>();
@@ -34,7 +35,7 @@ export function useResource<T>(
     current = mine;
     loading.value = true;
     try {
-      const value = await load(mine.signal);
+      const value = await load(mine.signal, data.value);
       if (current !== mine) return;
       data.value = value;
       error.value = '';
