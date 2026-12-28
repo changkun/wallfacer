@@ -18,6 +18,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/folderlist"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
@@ -222,8 +223,8 @@ func nameActivity(only string) func(line []byte) (*record, error) {
 
 // foldersIn returns the paths of the folders in one, and none when it is not there.
 func foldersIn(dir string) ([]string, error) {
-	entries, err := os.ReadDir(dir)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	entries, err := folderlist.Read(dir)
+	if err != nil {
 		return nil, err
 	}
 	var folders []string

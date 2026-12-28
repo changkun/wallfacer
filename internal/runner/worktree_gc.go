@@ -18,6 +18,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/folderlist"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -130,8 +131,8 @@ func (r *Runner) discardWork(workspace string, s *store.Store) {
 // unless a worktree holds work that is nowhere else. An archived task that
 // failed keeps its worktrees, because it can come back.
 func (r *Runner) collectWorktrees(ctx context.Context, s *store.Store) {
-	entries, err := os.ReadDir(r.worktreesDir)
-	if err != nil && !os.IsNotExist(err) {
+	entries, err := folderlist.Read(r.worktreesDir)
+	if err != nil {
 		logger.Runner.Warn("worktree collection: read the folder of worktrees", "error", err)
 	}
 	if len(entries) == 0 {

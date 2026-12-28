@@ -19,6 +19,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/folderlist"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
@@ -253,8 +254,8 @@ func (f Folder) change(id string, fn func(*Note) error) (Note, error) {
 
 // all reads every note, the latest first. What cannot be read is left out and logged.
 func (f Folder) all() ([]Note, error) {
-	entries, err := os.ReadDir(f.dir)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	entries, err := folderlist.Read(f.dir)
+	if err != nil {
 		return nil, fmt.Errorf("list the notes: %w", err)
 	}
 	notes := []Note{}

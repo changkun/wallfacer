@@ -6,7 +6,6 @@ package runner
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -19,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/folderlist"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -122,8 +122,8 @@ func (r *Runner) officeOf(t taskRecord, given []store.Message) *office {
 // take sends what lies in the outbox. While the agent works, a file that it may
 // still be writing stays until the next look; at the end all of them go.
 func (o *office) take(end bool) {
-	entries, err := os.ReadDir(o.folder.outbox())
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	entries, err := folderlist.Read(o.folder.outbox())
+	if err != nil {
 		logger.Runner.Warn("read the outbox of a task", "task", o.id, "error", err)
 	}
 	for _, entry := range entries {

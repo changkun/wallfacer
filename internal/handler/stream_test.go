@@ -10,7 +10,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -63,9 +62,6 @@ func TestStreamLogs_StoredTurns(t *testing.T) {
 // TestStreamLogs_UnreadableOutput reports output that cannot be listed.
 func TestStreamLogs_UnreadableOutput(t *testing.T) {
 	t.Parallel()
-	if runtime.GOOS == "windows" {
-		t.Skip("Windows reports a file in place of the folder as a missing folder")
-	}
 	f := newDispatchFixture(t)
 	id := uuid.MustParse(seedTask(t, f.store, store.TaskStatusDone))
 	replaceWithFile(t, filepath.Join(f.store.DataDir(), id.String(), "outputs"))

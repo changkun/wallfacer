@@ -17,6 +17,7 @@ import (
 	"latere.ai/x/pkg/ndjson"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/folderlist"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
@@ -117,12 +118,12 @@ func (b *FilesystemBackend) SaveEvent(taskID uuid.UUID, seq int, event TaskEvent
 func (b *FilesystemBackend) LoadEvents(taskID uuid.UUID) ([]TaskEvent, int64, error) {
 	dirName := taskID.String()
 	tracesDir := filepath.Join(b.dir, dirName, "traces")
-	traceEntries, err := os.ReadDir(tracesDir)
+	traceEntries, err := folderlist.Read(tracesDir)
 	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, 0, nil
-		}
 		return nil, 0, err
+	}
+	if len(traceEntries) == 0 {
+		return nil, 0, nil
 	}
 
 	// Phase 1: Read the compact file which contains events from previous sessions.
@@ -275,11 +276,8 @@ func (b *FilesystemBackend) ListBlobs(taskID uuid.UUID, prefix string) ([]string
 	}
 
 	dir := filepath.Join(b.dir, taskID.String(), dirPart)
-	entries, err := os.ReadDir(dir)
+	entries, err := folderlist.Read(dir)
 	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, nil
-		}
 		return nil, err
 	}
 

@@ -15,6 +15,8 @@ import (
 	"strings"
 
 	gentree "latere.ai/x/pkg/tree"
+
+	"latere.ai/x/wallfacer/internal/pkg/folderlist"
 )
 
 // Node is a spec document within the spec tree.
@@ -47,19 +49,12 @@ func (e *FileError) Unwrap() error { return e.Err }
 func BuildTree(specsDir string) (*Tree, error) {
 	tree := &Tree{Tree: gentree.New[string, *Spec]()}
 
-	// Windows reads a file as a folder that is missing, so ask what it is.
-	info, err := os.Stat(specsDir)
-	if os.IsNotExist(err) {
-		return tree, nil
-	}
-	if err == nil && !info.IsDir() {
-		err = fmt.Errorf("%s is not a folder", specsDir)
-	}
-	if err == nil {
-		_, err = os.ReadDir(specsDir)
-	}
+	entries, err := folderlist.Read(specsDir)
 	if err != nil {
 		return nil, fmt.Errorf("read specs dir: %w", err)
+	}
+	if len(entries) == 0 {
+		return tree, nil
 	}
 
 	// Scan specs/ as a single directory: scanDir handles loose .md files,

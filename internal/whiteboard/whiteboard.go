@@ -22,6 +22,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/folderlist"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
@@ -73,8 +74,8 @@ var changing sync.Mutex
 
 // List returns the drawings, the one that was changed last first. There is always one.
 func (f Folder) List() ([]Drawing, error) {
-	entries, err := os.ReadDir(f.dir)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	entries, err := folderlist.Read(f.dir)
+	if err != nil {
 		return nil, fmt.Errorf("list the drawings: %w", err)
 	}
 	drawings := []Drawing{}
