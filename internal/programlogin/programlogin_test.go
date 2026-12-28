@@ -79,7 +79,7 @@ func TestASignInIsThatOfTheProgram(t *testing.T) {
 	gate := filepath.Join(t.TempDir(), "signed in")
 	bin := program(t, `[ "$*" = "auth login" ] || exit 2; until [ -e "`+gate+`" ]; do sleep 0.01; done`)
 	done := make(chan struct{})
-	if err := d.Start(harness.Claude, bin, login(t, harness.Claude), func() error { close(done); return nil }); err != nil {
+	if err := d.Start(t.Context(), harness.Claude, bin, login(t, harness.Claude), func() error { close(done); return nil }); err != nil {
 		t.Fatal(err)
 	}
 	if state, _ := d.At(harness.Claude); state != programlogin.Waiting {
@@ -98,7 +98,7 @@ func TestASignInThatDoesNotWork(t *testing.T) {
 	d := programlogin.NewDesk()
 	defer d.Close()
 	l := login(t, harness.Codex)
-	if err := d.Start(harness.Codex, program(t, "echo 'open https://example.com/?code=secret'; echo denied >&2; exit 3"), l, nil); err != nil {
+	if err := d.Start(t.Context(), harness.Codex, program(t, "echo 'open https://example.com/?code=secret'; echo denied >&2; exit 3"), l, nil); err != nil {
 		t.Fatal(err)
 	}
 	state, err := ends(t, d, harness.Codex)
@@ -106,13 +106,13 @@ func TestASignInThatDoesNotWork(t *testing.T) {
 		t.Errorf("a program that fails = %q, %v", state, err)
 	}
 	full := errors.New("the disk is full")
-	if err := d.Start(harness.Codex, program(t, "exit 0"), l, func() error { return full }); err != nil {
+	if err := d.Start(t.Context(), harness.Codex, program(t, "exit 0"), l, func() error { return full }); err != nil {
 		t.Fatal(err)
 	}
 	if state, err := ends(t, d, harness.Codex); state != programlogin.Failed || !errors.Is(err, full) {
 		t.Errorf("a sign-in that is not kept = %q, %v", state, err)
 	}
-	if err := d.Start(harness.Codex, filepath.Join(t.TempDir(), "gone"), l, nil); err == nil {
+	if err := d.Start(t.Context(), harness.Codex, filepath.Join(t.TempDir(), "gone"), l, nil); err == nil {
 		t.Error("a program that is not there was started")
 	}
 }
@@ -124,7 +124,7 @@ func TestASignInThatIsCancelled(t *testing.T) {
 	waits := program(t, "sleep 600")
 	never := func() error { t.Error("a sign-in that was taken away was completed"); return nil }
 	for range 2 {
-		if err := d.Start(harness.Codex, waits, l, never); err != nil {
+		if err := d.Start(t.Context(), harness.Codex, waits, l, never); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -132,7 +132,7 @@ func TestASignInThatIsCancelled(t *testing.T) {
 	if state, err := d.At(harness.Codex); state != programlogin.None || err != nil {
 		t.Errorf("after it was taken away = %q, %v", state, err)
 	}
-	if err := d.Start(harness.Codex, waits, l, never); err != nil {
+	if err := d.Start(t.Context(), harness.Codex, waits, l, never); err != nil {
 		t.Fatal(err)
 	}
 	d.Close() // ends it, and would wait for ten minutes otherwise

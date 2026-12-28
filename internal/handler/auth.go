@@ -71,7 +71,7 @@ func (h *Handler) StartSignIn(w http.ResponseWriter, r *http.Request) {
 		}
 		return envconfig.Set(h.envFile, map[string]string{login.Token: ""})
 	}
-	if err := h.signIns.Start(id, bin, login, done); err != nil {
+	if err := h.signIns.Start(r.Context(), id, bin, login, done); err != nil {
 		fail(w, r, failSignInNotStarted, err)
 		return
 	}

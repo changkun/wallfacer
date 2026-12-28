@@ -86,9 +86,9 @@ func NewDesk() *Desk { return &Desk{at: map[harness.ID]*attempt{}} }
 // Start begins the sign-in of a program, in the place of one that is under way. It outlives
 // the request that began it. done is called when the person has signed in; its error makes the
 // sign-in a failed one.
-func (d *Desk) Start(id harness.ID, bin string, login harness.Login, done func() error) error {
+func (d *Desk) Start(ctx context.Context, id harness.ID, bin string, login harness.Login, done func() error) error {
 	d.Cancel(id)
-	ctx, cancel := context.WithTimeout(context.Background(), patience)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), patience)
 	cmd := command(ctx, bin, login, login.Start)
 	said := &tail{}
 	cmd.Stdout, cmd.Stderr = said, said
