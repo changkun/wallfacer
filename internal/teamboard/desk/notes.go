@@ -83,7 +83,7 @@ func (d *Desk) releaseNotes(which func(notes.Note) bool) error {
 // when one of them has changed there.
 func (r *round) sameNotes(ctx context.Context) error {
 	r.mu.Lock()
-	news := r.notesOf != r.notesAt
+	news := r.told.NotesAt != r.notesAt
 	r.mu.Unlock()
 	if !r.written.Swap(false) && !news {
 		return nil
@@ -116,7 +116,7 @@ func (r *round) sameNotes(ctx context.Context) error {
 		}
 		if news && all && !r.did {
 			r.mu.Lock()
-			r.notesAt = r.notesOf
+			r.notesAt = r.told.NotesAt
 			r.changes++
 			r.mu.Unlock()
 			r.here.Changed()

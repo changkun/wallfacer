@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 271,
+  "route_count": 272,
   "routes": [
     {
       "method": "GET",
@@ -918,6 +918,15 @@
       "pattern": "/api/o/{org}/w/{workspace}/projects/{project}",
       "name": "ChangeProject",
       "description": "Change the name or the goal of a project, close it or open it again. \"first\" stands for the first one. A project with open tasks is not closed.",
+      "tags": [
+        "projects"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/projects/{project}/lead",
+      "name": "HandOnProject",
+      "description": "Make another member of the team the lead of a project, by the ID of the person. The first project has none: the owner of the board leads it.",
       "tags": [
         "projects"
       ]

@@ -93,13 +93,16 @@ func (f Folder) List() ([]Project, error) {
 		return nil, fmt.Errorf("read the projects: %w", err)
 	}
 	if !slices.ContainsFunc(kept.Projects, isFirst) {
-		kept.Projects = append(kept.Projects, Project{Name: firstName})
+		kept.Projects = append(kept.Projects, Untouched())
 	}
 	slices.SortStableFunc(kept.Projects, inOrder)
 	return kept.Projects, nil
 }
 
 func isFirst(p Project) bool { return p.ID == First }
+
+// Untouched returns the first project as each workspace has it at the beginning.
+func Untouched() Project { return Project{Name: firstName} }
 
 // IsUntouched reports whether nobody has said anything about the project, which is the first
 // one of a workspace.

@@ -4,6 +4,7 @@
 package desk_test
 
 import (
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -15,8 +16,11 @@ import (
 
 	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/project"
+	"latere.ai/x/wallfacer/internal/server/servertest"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/teamboard"
 	"latere.ai/x/wallfacer/internal/teamboard/desk"
 )
 
@@ -77,6 +81,18 @@ func (o *office) both() {
 	o.hers.sync()
 }
 
+// leads has somebody lead a project that is hers.
+func (o *office) leads(who servertest.Member, id string) {
+	o.t.Helper()
+	body, err := json.Marshal(teamboard.NewLead{Person: who.ID}, jsonopt.Write)
+	o.hers.ok(err)
+	status, _, err := o.hers.at.Pass(o.t.Context(), http.MethodPost, "/"+o.hers.Board()+"/projects/"+id+"/lead", body)
+	if o.hers.ok(err); status != http.StatusNoContent {
+		o.t.Fatalf("the project has the lead that it had: %d", status)
+	}
+	o.both()
+}
+
 func ref[T any](v T) *T { return &v }
 
 func TestProjectsAreTheSameForAll(t *testing.T) {
@@ -107,7 +123,8 @@ func TestProjectsAreTheSameForAll(t *testing.T) {
 		t.Errorf("his task belongs to %q", mine.Project)
 	}
 
-	// Closed by one, it is closed for all, and opened again by another one.
+	// Closed by its lead, it is closed for all, and opened again by the owner of the board.
+	o.leads(o.bob, reports.ID)
 	o.his.changes(reports.ID, project.Change{Closed: ref(true)})
 	o.his.sync()
 	o.hers.sync()
@@ -137,6 +154,7 @@ func TestAProjectThatBothHaveChanged(t *testing.T) {
 		o.hers.givesSpec(p.ID, path)
 	}
 	o.both()
+	o.leads(o.bob, p.ID)
 
 	o.hers.changes(p.ID, project.Change{Name: ref("Statistics")})
 	o.hers.givesSpec(p.ID, "specs/hers.md")
@@ -157,6 +175,45 @@ func TestAProjectThatBothHaveChanged(t *testing.T) {
 	o.both()
 	if hers, his := o.hers.project(p.ID).Name, o.his.project(p.ID).Name; hers != his {
 		t.Errorf("it is %q for her and %q for him", hers, his)
+	}
+}
+
+// What a project is called is up to its lead. A computer that did not know this yet takes it
+// back, and what everybody may do goes on.
+func TestAProjectOfSomebodyElse(t *testing.T) {
+	o := plans(t)
+	p := o.hers.makes("Reports", "Fast reports")
+	mine := o.his.makes("Mine", "")
+	for _, id := range []string{p.ID, project.First} {
+		if !o.his.MayChangeProject(id) {
+			t.Error("before he has heard of the board, he may not change what is his alone")
+		}
+	}
+	o.both()
+	for id, may := range map[string]bool{p.ID: false, project.First: false, mine.ID: true, "new": true} {
+		if o.his.MayChangeProject(id) != may || !o.hers.MayChangeProject(id) {
+			t.Errorf("for %q he may: %v, and she may: %v", id, !may, o.hers.MayChangeProject(id))
+		}
+	}
+	o.his.changes(p.ID, project.Change{Name: ref("His"), Goal: ref("Slow ones"), Closed: ref(true)})
+	o.his.givesSpec(p.ID, "specs/his.md")
+	o.his.changes(project.First, project.Change{Name: ref("All else")})
+	o.his.givesSpec(project.First, "specs/his/part.md") // below one that the other project names
+	o.both()
+	for _, c := range []*computer{o.hers, o.his} {
+		if got := c.project(p.ID); got.Name != "Reports" || got.Goal != "Fast reports" || !got.Closed.IsZero() || !slices.Equal(c.specsOf(p.ID), []string{"specs/his.md"}) {
+			t.Errorf("it is %+v", got)
+		}
+		if got := c.project(project.First); got.Name != "General" || !slices.Equal(c.specsOf(project.First), []string{"specs/his/part.md"}) {
+			t.Errorf("the first one is %+v", got)
+		}
+	}
+
+	o.leads(o.bob, p.ID)
+	o.his.changes(p.ID, project.Change{Goal: ref("Slow ones")})
+	o.both()
+	if got := o.hers.project(p.ID); got.Goal != "Slow ones" || !o.his.MayChangeProject(p.ID) {
+		t.Errorf("it is %+v", got)
 	}
 }
 

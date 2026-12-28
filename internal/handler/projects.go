@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"slices"
 
@@ -18,11 +19,14 @@ import (
 	"latere.ai/x/wallfacer/internal/project"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/teamboard"
 )
 
 var (
 	failProjectNotFound = newFailure(http.StatusNotFound, "project_not_found",
 		"This project does not exist any more. Reload the page.")
+	failProjectLead = newFailure(http.StatusForbidden, "project_not_led",
+		"Somebody else leads this project. They and the owner of the board can change it.")
 	failProjectClosed = newFailure(http.StatusConflict, "project_closed",
 		"This project is closed. Open it again or choose another one.")
 	failProjectName = newFailure(http.StatusUnprocessableEntity, "project_name_invalid",
@@ -105,6 +109,10 @@ func (b *Board) ChangeProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := projectInURL(r.PathValue("project"))
+	if d := b.desk.Load(); d != nil && !d.MayChangeProject(id) {
+		fail(w, r, failProjectLead, nil)
+		return
+	}
 	if value(change.Closed) {
 		if open := b.openWorkOf(r.Context(), id); open > 0 {
 			failWith(w, r, failProjectHasWork, nil, map[string]any{"open": open})
@@ -113,6 +121,17 @@ func (b *Board) ChangeProject(w http.ResponseWriter, r *http.Request) {
 	}
 	changed, err := b.store.Projects().Change(id, *change)
 	b.answerProject(w, r, http.StatusOK, changed, err)
+}
+
+// HandOnProject makes another member of the team the lead of a project.
+func (b *Board) HandOnProject(w http.ResponseWriter, r *http.Request) {
+	req, ok := decodeBody[teamboard.NewLead](w, r)
+	if !ok {
+		return
+	}
+	if d, ok := b.teamDesk(w, r); ok {
+		b.tellTeam(w, r, d, "/projects/"+url.PathEscape(r.PathValue("project"))+"/lead", req)
+	}
 }
 
 func (b *Board) answerProject(w http.ResponseWriter, r *http.Request, status int, p project.Project, err error) {

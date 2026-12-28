@@ -48,6 +48,8 @@ func TestTeamBoard_Projects(t *testing.T) {
 		wantReply(t, m.do(http.MethodPatch, "/projects/"+reports.ID, `{"closed":true}`), status, text)
 	}
 	closing(ada, http.StatusConflict, `"open":1`)
+	wantReply(t, ada.do(http.MethodPost, "/projects/"+reports.ID+"/lead", body(t, map[string]any{"person": bob.ID})), http.StatusNoContent, "")
+	reaches(bob, func(p teamboard.Project) bool { return p.ID == reports.ID && p.Lead == bob.ID })
 	bob.owns(k.ID, `{"do":"take"}`, http.StatusOK, "")
 	task := bob.has("add totals", anyTask)
 	if task.Project != reports.ID {
@@ -61,4 +63,52 @@ func TestTeamBoard_Projects(t *testing.T) {
 	closing(ada, http.StatusOK, "")
 	reaches(bob, func(p teamboard.Project) bool { return p.ID == reports.ID && !p.Closed.IsZero() })
 	waittest.For(t, waitLimit, func() bool { return bob.projects(t) == "General Reports." })
+}
+
+// TestTeamBoard_LeadOfAProject checks that a project is up to whoever leads it and to the owner
+// of the board, and that the lead can be somebody else.
+func TestTeamBoard_LeadOfAProject(t *testing.T) {
+	o := newOffice(t)
+	board := o.shareWithBob()
+	ada, bob := o.hers, o.his
+	led := func(id string, by *mate) {
+		t.Helper()
+		waittest.For(t, waitLimit, func() bool {
+			v := ada.board(board)
+			return slices.ContainsFunc(v.Projects, func(p teamboard.Project) bool { return p.ID == id }) && v.LeadOf(id) == by.ID
+		})
+	}
+	names := func(m *mate, id, name string, status int, text string) {
+		t.Helper()
+		wantReply(t, m.do(http.MethodPatch, "/projects/"+id, body(t, map[string]any{"name": name})), status, text)
+	}
+	handsOn := func(m *mate, id string, to *mate, status int, text string) {
+		t.Helper()
+		wantReply(t, m.do(http.MethodPost, "/projects/"+id+"/lead", body(t, map[string]any{"person": to.ID})), status, text)
+	}
+	reports, search := ada.project(t, "Reports", ""), bob.project(t, "Search", "")
+	led(reports.ID, ada)
+	led(search.ID, bob)
+	names(bob, search.ID, "Find", http.StatusOK, "")
+	bob.news <- struct{}{}
+	waittest.For(t, waitLimit, func() bool { return bob.projects(t) == "General Find Reports" })
+
+	names(bob, reports.ID, "Mine", http.StatusForbidden, "project_not_led")
+	names(bob, "first", "Mine", http.StatusForbidden, "project_not_led")
+	handsOn(bob, reports.ID, bob, http.StatusForbidden, "project_lead_required")
+	handsOn(ada, "first", bob, http.StatusNotFound, "not_found")
+	handsOn(ada, reports.ID, bob, http.StatusNoContent, "")
+	led(reports.ID, bob)
+	bob.news <- struct{}{}
+	waittest.For(t, waitLimit, func() bool {
+		return bob.do(http.MethodPatch, "/projects/"+reports.ID, `{"goal":"Slow ones"}`).Code == http.StatusOK
+	})
+	waittest.For(t, waitLimit, func() bool {
+		return slices.ContainsFunc(ada.board(board).Projects, func(p teamboard.Project) bool { return p.ID == reports.ID && p.Goal == "Slow ones" })
+	})
+
+	// Without a team there is nobody else.
+	wantReply(t, ada.do(http.MethodDelete, "/team", ""), http.StatusOK, "")
+	names(ada, search.ID, "Mine", http.StatusOK, "")
+	handsOn(ada, reports.ID, bob, http.StatusNotFound, "team_board_not_shown")
 }

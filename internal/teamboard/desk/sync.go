@@ -72,8 +72,7 @@ type round struct {
 	all   []store.Task           // every task here
 	did   bool
 
-	projects []teamboard.Project // those of the board
-	notesOf  int64               // the revision at which a note of the board changed last
+	told teamboard.View // the board as the server said it last, without its tasks
 }
 
 func (d *Desk) compare(ctx context.Context) (did bool, err error) {
@@ -85,7 +84,7 @@ func (d *Desk) compare(ctx context.Context) (did bool, err error) {
 	if err != nil {
 		return false, err
 	}
-	r.me, r.cards, r.projects, r.notesOf = view.You, cards, view.Projects, view.NotesAt
+	r.me, r.cards, r.told = view.You, cards, view
 	for _, step := range []func(context.Context) error{r.sameProjects, r.sameNotes, r.takeUp, r.goAlong, r.publish, r.order} {
 		if err := step(ctx); err != nil {
 			return r.did, err

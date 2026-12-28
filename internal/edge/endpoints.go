@@ -158,6 +158,7 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"ListProjects":      {board: (*handler.Board).ListProjects},
 		"CreateProject":     {board: (*handler.Board).CreateProject},
 		"ChangeProject":     {board: (*handler.Board).ChangeProject},
+		"HandOnProject":     {board: (*handler.Board).HandOnProject},
 		"MoveToProject":     {board: (*handler.Board).MoveToProject},
 		"ListNotes":         {board: (*handler.Board).ListNotes},
 		"CreateNote":        {board: (*handler.Board).CreateNote, bodyLimit: constants.BodyLimitFile},

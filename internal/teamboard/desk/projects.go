@@ -69,7 +69,7 @@ func (r *round) sameProjects(ctx context.Context) error {
 			return err
 		}
 		// Most rounds are about tasks, and to compare the specs asks git about each folder.
-		now := settled{here, r.projects}
+		now := settled{here, r.told.Projects}
 		if reflect.DeepEqual(now, r.settled) {
 			return nil
 		}
@@ -106,7 +106,7 @@ func (r *round) bringProjects(ctx context.Context, here []project.Project) (all 
 			return false, err
 		}
 	}
-	for _, p := range r.projects {
+	for _, p := range r.told.Projects {
 		if !slices.ContainsFunc(here, func(h project.Project) bool { return h.ID == p.ID }) {
 			if err := bring(p.ID, nil); err != nil {
 				return false, err
@@ -125,19 +125,22 @@ type merging struct {
 
 // bring has a project be the same on both sides. mine is nil when it is not here.
 func (m *merging) bring(ctx context.Context, id string, mine *project.Project) error {
-	i := slices.IndexFunc(m.projects, func(p teamboard.Project) bool { return p.ID == id })
+	i := indexOf(m.told, id)
 	if i < 0 && mine.IsUntouched() {
 		return nil // everybody has it
 	}
 	var theirs teamboard.Project
-	if i >= 0 {
-		theirs = m.projects[i]
+	switch {
+	case i >= 0:
+		theirs = m.told.Projects[i]
+	case id == project.First:
+		theirs = m.of(project.Untouched())
 	}
 	both := theirs
 	if mine != nil {
 		both = m.merged(*mine, theirs)
 	}
-	if i < 0 || !same(both, theirs) {
+	if theirs.Name == "" || !same(both, theirs) {
 		var err error
 		if both, err = m.at.PutProject(ctx, m.board, both); err != nil {
 			return err
@@ -145,15 +148,9 @@ func (m *merging) bring(ctx context.Context, id string, mine *project.Project) e
 		m.did = true
 	}
 	if mine == nil || !same(m.withFolders(both), m.of(*mine)) {
-		m.did = true
-		err := m.tasks.Projects().Take(mine, m.from(both, mine))
-		if errors.Is(err, project.ErrChanged) {
-			return nil // the next round knows
-		}
-		if err != nil {
+		if err := m.take(mine, m.from(both, mine)); err != nil {
 			return err
 		}
-		m.here.Changed()
 	}
 	if last, ok := m.known[id]; ok && last.Version == both.Version {
 		return nil
@@ -162,25 +159,61 @@ func (m *merging) bring(ctx context.Context, id string, mine *project.Project) e
 	return m.writeMet(m.known)
 }
 
-// merged returns what a project becomes that is here and that is theirs on the server, of
-// which the version is zero when it is not there.
+// take has a project here become another one.
+func (m *merging) take(was *project.Project, now project.Project) error {
+	m.did = true
+	err := m.tasks.Projects().Take(was, now)
+	if errors.Is(err, project.ErrChanged) {
+		return nil // the next round knows
+	}
+	if err != nil {
+		return err
+	}
+	m.here.Changed()
+	return nil
+}
+
+// MayChangeProject reports whether the person may change a project of the board, and not only
+// say what belongs to it.
+func (d *Desk) MayChangeProject(id string) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return mayChange(d.view, id)
+}
+
+// mayChange is true for one that the board does not have yet, too, because whoever has made it
+// leads it, and while nothing is known of the board.
+func mayChange(v teamboard.View, id string) bool {
+	return v.You == "" || id != project.First && indexOf(v, id) < 0 ||
+		teamboard.May(v.You, teamboard.ActProject, teamboard.Held{teamboard.PartLead: v.LeadOf(id), teamboard.PartHolder: v.Board.Owner})
+}
+
+func indexOf(v teamboard.View, id string) int {
+	return slices.IndexFunc(v.Projects, func(p teamboard.Project) bool { return p.ID == id })
+}
+
+// merged returns what a project becomes that is here and that is theirs on the server, which
+// has no name when it is not there. The name, the goal and whether it is open are
+// theirs when the person may not change them, which was so when they did or has come since.
 func (m *merging) merged(here project.Project, theirs teamboard.Project) teamboard.Project {
 	mine := m.of(here)
-	if theirs.Version == 0 {
-		return mine
-	}
 	last, ok := m.known[mine.ID]
-	if !ok {
+	switch {
+	case theirs.Name == "":
+		return mine
+	case theirs.Version == 0:
+		last = theirs
+	case !ok:
 		return theirs
 	}
-	both := theirs
-	if mine.Name != last.Name {
+	both, may := theirs, mayChange(m.told, mine.ID)
+	if may && mine.Name != last.Name {
 		both.Name = mine.Name
 	}
-	if mine.Goal != last.Goal {
+	if may && mine.Goal != last.Goal {
 		both.Goal = mine.Goal
 	}
-	if !mine.Closed.Equal(last.Closed) {
+	if may && !mine.Closed.Equal(last.Closed) {
 		both.Closed = mine.Closed
 	}
 	both.Specs = slices.Clone(theirs.Specs)

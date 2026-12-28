@@ -620,6 +620,11 @@ var Routes = []Route{
 		Tags:        []string{"projects"},
 	},
 	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/projects/{project}/lead", Name: "HandOnProject",
+		Description: "Make another member of the team the lead of a project, by the ID of the person. The first project has none: the owner of the board leads it.",
+		Tags:        []string{"projects"},
+	},
+	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/projects/{project}/work", Name: "MoveToProject",
 		Description: "Have tasks, chats and notes belong to a project, all of them or none.",
 		Tags:        []string{"projects"},

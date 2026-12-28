@@ -271,6 +271,9 @@ export interface BinaryFile {
   size: number;
 }
 
+/** An Act is something on a board that not everybody who sees it may do. All else they may. */
+export type BoardAct = 'answer' | 'board' | 'project' | 'take' | 'unshare' | 'withdraw' | 'work';
+
 /** An Entry is something that happened to a task. */
 export interface BoardEntry {
   id: string;
@@ -315,13 +318,24 @@ export interface BoardOwnerChange {
 /** OwnerStep is what a person does about the owner of a task. */
 export type BoardOwnerStep = 'ask' | 'carry' | 'decline' | 'give_back' | 'take';
 
+/** A Part is what somebody is to that which an act is about. */
+export type BoardPart = 'asked' | 'asker' | 'author' | 'holder' | 'lead' | 'owner' | 'reporter';
+
 /** A Person is one of a board. */
 export interface BoardPerson {
   id: string;
   name: string;
   picture?: string;
-  /** Sees is whether they see the board now. Somebody else can still have a task on it. */
+  /**
+   * Sees is whether they see the board now, for which a computer of theirs has to be on
+   * at least once a day. Somebody else can still have a task on it.
+   */
   sees: boolean;
+  /**
+   * Gone is set for somebody who has left the organization, or whom the host does not let read
+   * the code any more. They hold nothing on the board, whatever still names them.
+   */
+  gone?: boolean;
 }
 
 /** A Project is one goal on a board, as internal/project has it on a computer. */
@@ -330,6 +344,11 @@ export interface BoardProject {
   id: string;
   name: string;
   goal: string;
+  /**
+   * Lead is who leads it, by their ID, which only the server says. It is empty for the first
+   * one, which is led by the owner of the board.
+   */
+  lead: string;
   specs: BoardProjectSpec[] | null;
   created?: string;
   /** zero while it is open */
@@ -357,6 +376,9 @@ export interface BoardPull {
   /** the last commit that was pushed for it */
   head: string;
 }
+
+/** RightsTable has for each act the parts that may do it. */
+export type BoardRights = Record<string, BoardPart[]>;
 
 /** boardRules are the rules that hold for a workspace. */
 export interface BoardRules {
@@ -1628,6 +1650,11 @@ export interface NewBoardTask extends BoardTaskText {
   pulls: string[] | null;
 }
 
+/** NewLead says who leads a project from now on. */
+export interface NewProjectLead {
+  person: string;
+}
+
 /** A pullReview is what a person says about a pull request. */
 export interface NewPullReview {
   folder: string;
@@ -2817,6 +2844,8 @@ export interface SharedBoardView {
    */
   whole: boolean;
   tasks: BoardTask[] | null;
+  /** Rights is the table of who may do what, see [Rights]. */
+  rights: BoardRights;
 }
 
 /** Boards are those that a person sees. */
