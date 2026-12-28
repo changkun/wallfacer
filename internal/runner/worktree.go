@@ -300,7 +300,7 @@ func relinkFolderCopy(folder, dir string) error {
 }
 
 // refreshCopy readies a copy in which nothing works for what comes next: locks that a killed git
-// has left go, and it hears what is new in the folder of the person.
+// has left go, its files are there, and it hears what is new in the folder of the person.
 func (r *Runner) refreshCopy(t taskRecord, task *store.Task, folder string) error {
 	defer r.copies.Lock(t.id)()
 	c := workcopy.Copy{Folder: folder, Dir: task.WorktreePaths[folder]}
@@ -311,6 +311,9 @@ func (r *Runner) refreshCopy(t taskRecord, task *store.Task, folder string) erro
 		if err := r.adopt(t, c, task.BranchName); err != nil {
 			return err
 		}
+	}
+	if err := c.Open(t.ctx); err != nil {
+		return err
 	}
 	return c.Refresh(t.ctx)
 }
@@ -395,7 +398,7 @@ func (r *Runner) cleanupWorktrees(t taskRecord, worktreePaths map[string]string,
 	if _, err := t.read(); err == nil { // one that was deleted, or not made after all, has no timeline
 		defer t.span("worktree_cleanup", "worktree_cleanup")()
 	}
-	dir := filepath.Join(r.worktreesDir, t.id.String())
+	dir := r.copiesOf(t.id)
 	// Before its files go, which fails on Windows while a program is in it.
 	r.previews.StopIn(dir)
 	forget(t.ctx, worktreePaths, branchName)
@@ -443,6 +446,11 @@ func (r *Runner) removeFolder(dir string) {
 		}
 		return
 	}
+	r.deleteInBackground(aside)
+}
+
+// deleteInBackground deletes a folder that moveAside has made.
+func (r *Runner) deleteInBackground(aside string) {
 	const label = "remove-files"
 	if !r.backgroundWg.Add(label) {
 		return // the server stops, and the next start deletes them
@@ -495,7 +503,7 @@ func (r *Runner) dropFolderWithoutWorktrees(task uuid.UUID, worktrees map[string
 			return
 		}
 	}
-	r.removeFolder(filepath.Join(r.worktreesDir, task.String()))
+	r.removeFolder(r.copiesOf(task))
 }
 
 // cwdInDir reports whether cwdPath is dir itself or a path strictly inside dir.

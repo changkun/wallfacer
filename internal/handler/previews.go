@@ -119,6 +119,14 @@ func (b *Board) StartPreview(w http.ResponseWriter, r *http.Request) {
 	if req.Prepare {
 		app.Prepare = preview.PrepareAgain
 	}
+	if task != nil {
+		release, err := b.runner.UseFiles(&task.Task)
+		if err != nil {
+			fail(w, r, failPreviewNoCopy, err)
+			return
+		}
+		defer release() // from then on the preview counts as their user
+	}
 	for _, p := range ws.Programs {
 		root := p.Folder
 		if task != nil {

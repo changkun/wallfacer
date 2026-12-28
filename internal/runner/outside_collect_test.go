@@ -84,12 +84,13 @@ func TestEdge_UpkeepReachesEveryOpenWorkspace(t *testing.T) {
 	b, mgr, _ := newManagedBench(t, runner.NewRepo(t), nil)
 	broken, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 	_, over := b.addWorktreeTask(store.TaskStatusCancelled)
-	remove(t, wt)
+	link := filepath.Join(wt, ".git")
+	remove(t, link)
 	openFolder(t, mgr, runner.NewRepo(t))
 	start(t, b.StartWorktreeHealthWatcher)
 	start(t, b.StartWorktreeGC)
 	runner.WaitUntil(t, "the worktree is back", func() bool {
-		return strings.Contains(b.events(broken, store.EventTypeSystem), "is restored") && exists(wt)
+		return strings.Contains(b.events(broken, store.EventTypeSystem), "is restored") && exists(link)
 	})
 	runner.WaitUntil(t, "the cancelled task's worktree is gone", func() bool { return !exists(filepath.Dir(over)) })
 }

@@ -152,10 +152,8 @@ func sharesWorkspace(worktreePaths map[string]string, selfWorkspaces map[string]
 // for read-only mounting based on its status.
 func canMountWorktree(status store.TaskStatus, worktreePaths map[string]string) bool {
 	switch status {
-	case store.TaskStatusWaiting, store.TaskStatusFailed:
-		return true
-	case store.TaskStatusDone:
-		// Only if at least one worktree directory still exists on disk.
+	case store.TaskStatusWaiting, store.TaskStatusFailed, store.TaskStatusDone:
+		// Only when files are there: they can be put away, or have landed.
 		for _, wt := range worktreePaths {
 			if info, err := os.Stat(wt); err == nil && info.IsDir() {
 				return true

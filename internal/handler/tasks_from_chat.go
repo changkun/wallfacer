@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 var failTaskFromChat = newFailure(http.StatusBadRequest, "task_chat_invalid",
@@ -80,8 +81,8 @@ func (b *Board) tellOfTasks(ctx context.Context, chat string) string {
 		for _, folder := range slices.Sorted(maps.Keys(where)) {
 			if len(t.CommitHashes) > 0 {
 				fmt.Fprintf(&said, ", landed in %s as %s", folder, where[folder])
-			} else {
-				fmt.Fprintf(&said, ", works in %s", where[folder])
+			} else if dir := where[folder]; workcopy.At(dir) == dir {
+				fmt.Fprintf(&said, ", works in %s", dir)
 			}
 		}
 	}

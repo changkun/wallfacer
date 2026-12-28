@@ -19,7 +19,11 @@ func TestMockRunner_NothingSetFailsNothing(t *testing.T) {
 		call := v.MethodByName(method.Name)
 		args := make([]reflect.Value, 0, call.Type().NumIn())
 		for in := range call.Type().Ins() {
-			args = append(args, reflect.Zero(in))
+			arg := reflect.Zero(in)
+			if in.Kind() == reflect.Pointer {
+				arg = reflect.New(in.Elem()) // nobody calls the runner without a task
+			}
+			args = append(args, arg)
 		}
 		invoke := call.Call
 		if call.Type().IsVariadic() {

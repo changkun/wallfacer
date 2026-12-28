@@ -154,6 +154,25 @@ func TestRunReview_PersistsWhenWaiting(t *testing.T) {
 	}
 }
 
+// A review of a task whose files are lost has no outcome, and the timeline says why.
+func TestRunReview_WithoutTheFiles(t *testing.T) {
+	t.Parallel()
+	h, _ := newTestHandlerWithEnv(t)
+	h.verifier = &mockVerifier{result: &wadversarial.VerifyResult{}}
+	task := waitingTaskWithSession(t, h.store)
+	for _, dir := range task.WorktreePaths {
+		if err := os.RemoveAll(dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := h.runReview(t.Context(), h.store, task); err == nil {
+		t.Error("the review ran")
+	}
+	if got, err := h.store.GetTask(t.Context(), task.ID); err != nil || got.ReviewOutcome != store.ReviewUnfinished {
+		t.Errorf("the outcome is %+v, %v", got.ReviewOutcome, err)
+	}
+}
+
 // TestRunReview_AttributesCost proves the review run's USD is added to the task's
 // usage total and recorded under the "review" sub-agent breakdown.
 func TestRunReview_AttributesCost(t *testing.T) {

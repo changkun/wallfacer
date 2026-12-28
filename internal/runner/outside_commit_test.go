@@ -220,8 +220,8 @@ func TestEdge_SyncSaysWhatItDid(t *testing.T) {
 	b := newBench(t, []string{behind, current, gone, broken, folder}, nil)
 	task, _ := b.addWorktreeTask(store.TaskStatusInProgress)
 	commit(t, behind, "other.txt", "meanwhile")
-	remove(t, task.WorktreePaths[gone])
-	writeFile(t, filepath.Join(task.WorktreePaths[broken], ".git"), "no link")
+	lose(t, task.WorktreePaths[gone])
+	writeFile(t, filepath.Join(task.WorktreePaths[broken], ".git"), "no link") // which is repaired
 
 	b.SyncWorktrees(task.ID, store.TaskStatusWaiting)
 	if got := b.task(task).Status; got != store.TaskStatusWaiting {
@@ -230,7 +230,7 @@ func TestEdge_SyncSaysWhatItDid(t *testing.T) {
 	notes := strings.Split(strings.TrimSpace(b.events(task, store.EventTypeSystem)), "\n")
 	wants := []string{
 		"Brought 1 commit of main into behind.", "current was already up to date with main.",
-		"broken is not synced: it could not be compared with main", "gone is not synced: its working copy no longer exists.",
+		"broken was already up to date with main.", "gone is not synced: its working copy no longer exists.",
 		"plainfolder is not synced: it is not a git repository.",
 	}
 	all := strings.Join(notes, "\n")

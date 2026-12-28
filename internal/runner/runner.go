@@ -97,6 +97,7 @@ type Runner struct {
 	binaries         harness.Binaries                 // see RunnerConfig.Binaries
 	promptsMgr       *prompts.Manager                 // prompt template manager
 	copies           keylock.Locks[uuid.UUID]         // for the working copies of each task
+	uses             uses                             // of their files, outside of a run
 	line             line                             // the accepted work and its turn to land
 	changed          changedFiles                     // what the tasks have changed
 	working          workingAgents                    // the agents that work on a task right now

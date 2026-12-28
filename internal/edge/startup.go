@@ -95,6 +95,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	prepareStores(ctx, wsMgr, r)
 	loop(r.KeepLine)
 	loop(r.StartWorktreeGC)
+	loop(r.StartPuttingFilesAway)
 	loop(r.StartWorktreeHealthWatcher)
 
 	h := handler.NewHandler(wsMgr, r, configDir, reg)

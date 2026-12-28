@@ -56,6 +56,10 @@ func brokenWorktree(task store.Task) bool {
 	for _, dir := range task.WorktreePaths {
 		switch (workcopy.Copy{Dir: dir}).State() {
 		case workcopy.Here:
+		case workcopy.Away: // on purpose, unless something works there
+			if task.Status != store.TaskStatusWaiting {
+				return true
+			}
 		case workcopy.Lost: // that of a folder without a repository has none beside it
 			if !onDisk(dir) || !isWorktreeRoot(dir) {
 				return true
@@ -266,10 +270,15 @@ func checkCopied(task store.Task, repo string) error {
 	return nil
 }
 
-// StartWorktreeGC collects worktrees once a day, or at the interval that
+// StartWorktreeGC collects worktrees and puts idle files away once a day, or at the interval that
 // WALLFACER_WORKTREE_GC_INTERVAL names (such as "6h"), until ctx ends.
 func (r *Runner) StartWorktreeGC(ctx context.Context) {
 	r.deleteRemoved()
 	interval := envutil.Duration("WALLFACER_WORKTREE_GC_INTERVAL", constants.DefaultWorktreeGCInterval)
-	r.every(ctx, "worktree-gc", interval, r.collectAllWorktrees)
+	r.every(ctx, "worktree-gc", interval, func(ctx context.Context) {
+		r.collectAllWorktrees(ctx)
+		for _, h := range r.homes() {
+			r.putIdleFilesAway(ctx, h.store)
+		}
+	})
 }

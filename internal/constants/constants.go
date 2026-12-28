@@ -88,6 +88,10 @@ const DefaultWorktreeHealthInterval = 2 * time.Minute
 // DefaultWorktreeGCInterval is the interval between worktree garbage collection runs.
 const DefaultWorktreeGCInterval = 24 * time.Hour
 
+// FilesStayFor is how long the files of a working copy stay when nothing happens with its task.
+// They can be written again, but the packages that an agent has installed cannot.
+const FilesStayFor = 7 * 24 * time.Hour
+
 // SSEKeepaliveInterval controls how often SSE streams send keepalive comments
 // to prevent proxy and OS-level TCP idle timeouts from silently closing the
 // connection. Tests can lower this for faster verification.

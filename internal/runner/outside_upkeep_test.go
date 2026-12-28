@@ -21,17 +21,17 @@ import (
 )
 
 // TestEdge_HealthWatcherRestoresAWorktree checks the first scan of the watcher
-// on worktrees that lost their folder or their link to the repository: they
-// are rebuilt with the work committed on the branch, and the task's events and
-// the counter record it. The watcher ends with its context.
+// on worktrees that lost their folder while something works in them, or their link to the
+// repository: they are rebuilt with the work committed on the branch, and the task's events
+// and the counter record it. The watcher ends with its context.
 func TestEdge_HealthWatcherRestoresAWorktree(t *testing.T) {
 	t.Parallel()
-	for _, lost := range []string{"", ".git"} {
+	for lost, status := range map[string]store.TaskStatus{"": store.TaskStatusInProgress, ".git": store.TaskStatusWaiting} {
 		t.Run("lost folder/"+lost, func(t *testing.T) {
 			t.Parallel()
 			reg := metrics.NewRegistry()
 			b := newBench(t, []string{runner.NewRepo(t)}, nil, func(c *runner.RunnerConfig) { c.Reg = reg })
-			task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
+			task, wt := b.addWorktreeTask(status)
 			commit(t, wt, "work.txt", "committed work")
 			remove(t, filepath.Join(wt, lost))
 
@@ -49,6 +49,25 @@ func TestEdge_HealthWatcherRestoresAWorktree(t *testing.T) {
 				t.Errorf("metrics lack the restoration:\n%s", sb.String())
 			}
 		})
+	}
+}
+
+// TestEdge_HealthWatcherLeavesFilesAway checks that files which were put away are not taken for
+// lost. The task that is looked at last tells that the watcher has seen all.
+func TestEdge_HealthWatcherLeavesFilesAway(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{runner.NewRepo(t)}, nil)
+	waits, away := b.addWorktreeTask(store.TaskStatusWaiting)
+	b.putAway(waits, away)
+	lands, lost := b.addWorktreeTask(store.TaskStatusCommitting)
+	remove(t, lost)
+	stop := start(t, b.StartWorktreeHealthWatcher)
+	runner.WaitUntil(t, "the copy of the task that lands is restored", func() bool {
+		return strings.Contains(b.events(lands, store.EventTypeSystem), "is restored")
+	})
+	stop()
+	if exists(away) {
+		t.Error("the files that were put away are there again")
 	}
 }
 
@@ -182,7 +201,7 @@ func TestEdge_BoardShowsTheWorkspace(t *testing.T) {
 	b := newBench(t, nil, nil)
 	add := func(repo, prompt string) *store.Task {
 		task := b.addTask(store.TaskStatusWaiting, store.TaskCreateOptions{Prompt: prompt})
-		if err := b.store.UpdateTaskWorktrees(t.Context(), task.ID, map[string]string{repo: "wt"}, "task/x"); err != nil {
+		if err := b.store.UpdateTaskWorktrees(t.Context(), task.ID, map[string]string{repo: t.TempDir()}, "task/x"); err != nil {
 			t.Fatal(err)
 		}
 		return task

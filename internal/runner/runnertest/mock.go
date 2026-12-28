@@ -81,6 +81,11 @@ type MockRunner struct {
 	// HoldErr is what HoldRepository fails with.
 	HoldErr error
 
+	// FilesErr is what the methods about the files of a task fail with, and Disk what DiskUse
+	// answers.
+	FilesErr error
+	Disk     []runner.TaskFiles
+
 	// Questions has what Question answers, by folder.
 	Questions map[string]*runner.Question
 
@@ -243,9 +248,23 @@ func (m *MockRunner) IsHeld(folder string) bool {
 func (m *MockRunner) SyncWorktreesBackground(_ uuid.UUID, _ store.TaskStatus, _ ...func()) {
 }
 
-// EnsureTaskWorktrees returns the provided worktrees unchanged.
-func (m *MockRunner) EnsureTaskWorktrees(_ uuid.UUID, existing map[string]string, branchName string) (map[string]string, string, error) {
-	return existing, branchName, nil
+// UseFiles notes that somebody works with the files of the task until release is called, or
+// fails with FilesErr.
+func (m *MockRunner) UseFiles(task *store.Task) (release func(), err error) {
+	if m.FilesErr != nil {
+		return nil, m.FilesErr
+	}
+	folder := task.ID.String()
+	m.setHeld(folder, 1)
+	return sync.OnceFunc(func() { m.setHeld(folder, -1) }), nil
+}
+
+// PutFilesAway answers with FilesErr.
+func (m *MockRunner) PutFilesAway(context.Context, uuid.UUID) error { return m.FilesErr }
+
+// DiskUse answers with Disk.
+func (m *MockRunner) DiskUse(context.Context) (known []runner.TaskFiles, others int64, err error) {
+	return m.Disk, 0, m.FilesErr
 }
 
 // CleanupWorktrees records the call for later assertions.

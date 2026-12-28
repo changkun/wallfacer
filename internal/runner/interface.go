@@ -49,7 +49,9 @@ type Interface interface {
 	HoldRepository(ctx context.Context, folder string) (release func(), err error)
 
 	// Worktree management.
-	EnsureTaskWorktrees(taskID uuid.UUID, existing map[string]string, branchName string) (map[string]string, string, error)
+	UseFiles(task *store.Task) (release func(), err error)
+	PutFilesAway(ctx context.Context, taskID uuid.UUID) error
+	DiskUse(ctx context.Context) (known []TaskFiles, others int64, err error)
 	CleanupWorktrees(taskID uuid.UUID, worktreePaths map[string]string, branchName string)
 	CollectWorktrees()
 

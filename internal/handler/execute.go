@@ -21,6 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // closeFeedbackWaitingSpan emits a span_end event to close the feedback_waiting
@@ -53,8 +54,9 @@ func worktreeMissing(path string) bool {
 	if path == "" {
 		return true // git would look at the folder the server runs in
 	}
-	_, err := os.Stat(path)
-	return err != nil || !gitutil.IsGitRepo(path)
+	at := workcopy.At(path) // the files can be away, and are written when they are needed
+	_, err := os.Stat(at)
+	return err != nil || !gitutil.IsGitRepo(at)
 }
 
 var (

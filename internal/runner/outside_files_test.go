@@ -4,66 +4,279 @@
 package runner_test
 
 import (
+	"encoding/json/v2"
+	"errors"
 	"os"
 	"path/filepath"
-	"regexp"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
-	"latere.ai/x/wallfacer/internal/attachment"
+	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/preview"
+	"latere.ai/x/wallfacer/internal/preview/previewtest"
 	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
-// TestEdge_AnAgentIsToldOfItsFiles checks that the agent of a task finds what a person
-// gave it at the paths that it is told, with the task and with a message, and that
-// none of it is in the folder that it works in.
-func TestEdge_AnAgentIsToldOfItsFiles(t *testing.T) {
+// putAway puts the files of a task away, which has to work.
+func (b *bench) putAway(task *store.Task, wt string) {
+	b.t.Helper()
+	if err := b.PutFilesAway(b.t.Context(), task.ID); err != nil {
+		b.t.Fatal(err)
+	}
+	if exists(wt) {
+		b.t.Fatalf("%s is still there", wt)
+	}
+}
+
+// halfDone gives a working copy a commit, two changes that are in none, and a file that git
+// ignores.
+func halfDone(t *testing.T, wt string) {
+	t.Helper()
+	commit(t, wt, ".gitignore", "installed\n")
+	commit(t, wt, "work.txt", "work")
+	writeFile(t, filepath.Join(wt, "work.txt"), "more work")
+	writeFile(t, filepath.Join(wt, "db", "new.sql"), "new")
+	writeFile(t, filepath.Join(wt, "installed"), "a package")
+}
+
+// TestFiles_ATaskGoesOnWithoutThem puts the files of a task away and lets it go on in each way.
+func TestFiles_ATaskGoesOnWithoutThem(t *testing.T) {
+	t.Parallel()
+	for name, goesOn := range map[string]func(b *bench, task *store.Task) *store.Task{
+		"it is told something": func(b *bench, task *store.Task) *store.Task { return b.tell(task, "go on") },
+		"it is synced": func(b *bench, task *store.Task) *store.Task {
+			b.SyncWorktrees(task.ID, store.TaskStatusWaiting)
+			return b.task(task)
+		},
+		"somebody uses them": func(b *bench, task *store.Task) *store.Task {
+			release, err := b.UseFiles(b.task(task))
+			if err != nil {
+				b.t.Fatal(err)
+			}
+			b.t.Cleanup(release)
+			return b.task(task)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			repo := runner.NewRepo(t)
+			b := newBench(t, []string{repo}, always(says("done")))
+			task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
+			halfDone(t, wt)
+			before := git(t, wt, "status", "--porcelain")
+			b.putAway(task, wt)
+			commit(t, repo, "of-others.txt", "others")
+			if got := goesOn(b, task); got.Status != store.TaskStatusWaiting {
+				t.Fatalf("the task is %s: %s", got.Status, b.events(task, store.EventTypeError))
+			}
+			if got := git(t, wt, "status", "--porcelain"); got != before {
+				t.Errorf("git says\n%s\nwant\n%s", got, before)
+			}
+			if got := readFile(filepath.Join(wt, "work.txt")); got != "more work" {
+				t.Errorf("the changed file has %q", got)
+			}
+			if exists(filepath.Join(wt, "installed")) {
+				t.Error("what git ignores is there again")
+			}
+			if said := b.events(task, store.EventTypeSystem); !strings.Contains(said, "deleted to free space") {
+				t.Errorf("the timeline says %s", said)
+			}
+		})
+	}
+}
+
+func TestFiles_WorkLandsWithoutThem(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	b, _, _ := newManagedBench(t, repo, taskRules(says("one"), says("two"), says("three")))
-	waiting := attachment.WaitingIn(b.store.DataDir())
-	give := func(name, content string) attachment.Source {
-		file, err := waiting.Keep(name, strings.NewReader(content))
-		if err != nil {
-			t.Fatal(err)
-		}
-		source, err := waiting.Find(file.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return source
+	b := newBench(t, []string{repo}, always(says("tasks: the work is done")))
+	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
+	halfDone(t, wt)
+	b.putAway(task, wt)
+	wantDone(t, b.land(task))
+	if work, more := readFile(filepath.Join(repo, "work.txt")), readFile(filepath.Join(repo, "db", "new.sql")); work != "more work" || more != "new" {
+		t.Errorf("%q and %q landed", work, more)
 	}
-	listed := regexp.MustCompile(`(?m)^- (\S+)`)
-	turn := func(task *store.Task, want ...string) {
-		t.Helper()
-		b.RunBackground(task.ID)
-		b.settle()
-		told := b.told(len(b.taskLaunches()) - 1)
-		paths := listed.FindAllStringSubmatch(told, -1)
-		if len(paths) != len(want) {
-			t.Fatalf("the agent is told %q, want %d files", told, len(want))
-		}
-		for i, path := range paths {
-			content, err := os.ReadFile(path[1])
-			if err != nil || string(content) != want[i] {
-				t.Errorf("the agent finds %q at %s, %v, want %q", content, path[1], err, want[i])
-			}
-			for _, tree := range b.task(task).WorktreePaths {
-				if strings.HasPrefix(path[1], tree+string(filepath.Separator)) {
-					t.Errorf("%s is in the folder of the work", path[1])
-				}
-			}
-		}
-	}
+}
 
-	task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{
-		Prompt: "Make it as in the picture.", Files: []attachment.Source{give("image.png", "first"), give("log.txt", "log")},
+// TestFiles_ThePersonSeesTheSame checks what is read of the work while the files are away.
+func TestFiles_ThePersonSeesTheSame(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b := looksAt(t, shipchoice.Shipping{Land: shipchoice.LandHere}, repo)
+	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
+	halfDone(t, wt)
+	before := b.toLookAt(task)
+	if len(before) != 1 || before[0].Path != "db/new.sql" {
+		t.Fatalf("a person looks at %+v", before)
+	}
+	b.putAway(task, wt)
+	if after := b.toLookAt(task); !slices.Equal(after, before) {
+		t.Errorf("a person looks at %+v, which was %+v", after, before)
+	}
+}
+
+// TestFiles_Stay checks the tasks whose files could not come back, or are used.
+func TestFiles_Stay(t *testing.T) {
+	t.Parallel()
+	repo, plain := runner.NewRepo(t), t.TempDir()
+	writeFile(t, filepath.Join(plain, "a.txt"), "a")
+	b := newBench(t, []string{repo}, nil)
+	inUse := func(err error) bool { return errors.Is(err, runner.ErrFilesInUse) }
+	for name, c := range map[string]struct {
+		status  store.TaskStatus
+		prepare func(task *store.Task, wt string)
+		why     func(error) bool
+	}{
+		"an agent works": {status: store.TaskStatusInProgress, why: inUse},
+		"the work lands": {status: store.TaskStatusCommitting, why: inUse},
+		"somebody uses it": {
+			prepare: func(task *store.Task, _ string) {
+				release, err := b.UseFiles(b.task(task))
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(release)
+			},
+			why: inUse,
+		},
+		"a preview runs": {
+			prepare: func(task *store.Task, wt string) {
+				app := preview.Program{Name: "web", Folder: repo, Start: previewtest.App("silent")}.In(wt)
+				if err := b.Previews().Start(preview.Key{Workspace: "w", Of: task.ID.String()}, preview.App{Programs: []preview.Place{app}}); err != nil {
+					t.Fatal(err)
+				}
+			},
+			why: inUse,
+		},
+		"a repository inside": {
+			prepare: func(_ *store.Task, wt string) {
+				git(t, wt, "init", "-q", "inside")
+				writeFile(t, filepath.Join(wt, "inside", "a"), "a")
+			},
+			why: func(err error) bool { _, ok := errors.AsType[*runner.Nested](err); return ok },
+		},
+		"a merge half way": {
+			prepare: func(_ *store.Task, wt string) {
+				writeFile(t, filepath.Join(git(t, wt, "rev-parse", "--absolute-git-dir"), "MERGE_HEAD"), git(t, wt, "rev-parse", "HEAD")+"\n")
+			},
+			why: func(err error) bool { _, ok := errors.AsType[*runner.Unfinished](err); return ok },
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			status := c.status
+			if status == "" {
+				status = store.TaskStatusWaiting
+			}
+			task, wt := b.addWorktreeTask(status)
+			if c.prepare != nil {
+				c.prepare(task, wt)
+			}
+			if err := b.PutFilesAway(t.Context(), task.ID); !c.why(err) {
+				t.Errorf("the answer is %v", err)
+			}
+			if !exists(wt) {
+				t.Error("the files are gone")
+			}
+		})
+	}
+	t.Run("a folder without git", func(t *testing.T) {
+		b := newBench(t, []string{plain}, nil)
+		task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
+		if err := b.PutFilesAway(t.Context(), task.ID); !errors.Is(err, runner.ErrFilesOnlyHere) {
+			t.Errorf("the answer is %v", err)
+		}
+		if !exists(wt) {
+			t.Error("the files are gone")
+		}
 	})
-	turn(task, "first", "log")
-	if _, err := b.store.Post(t.Context(), task.ID, store.Message{From: store.Sender{Kind: store.FromPerson}}, give("image.png", "second")); err != nil {
+}
+
+// TestFiles_GoWhenNobodyNeedsThem starts with tasks of long ago. The one that was used within
+// the last days keeps its files.
+func TestFiles_GoWhenNobodyNeedsThem(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	before := newBench(t, []string{repo}, nil)
+	for range 3 {
+		before.addWorktreeTask(store.TaskStatusWaiting)
+	}
+	tasks := before.store.ListTasks(t.Context(), true) // in the order in which they are looked at
+	used, idle, archived := &tasks[0], &tasks[1], &tasks[2]
+	if err := before.store.SetTaskArchived(t.Context(), archived.ID, true); err != nil {
 		t.Fatal(err)
 	}
-	// The agent knows the first ones from the turn before.
-	turn(task, "second")
+	before.store.Close()
+	lastUsed(t, before.data, used, constants.FilesStayFor-time.Hour)
+	lastUsed(t, before.data, idle, constants.FilesStayFor+time.Hour)
+
+	s, err := storetest.NewFileStore(t, before.data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := runner.NewRunner(s, before.cfg)
+	t.Cleanup(r.Shutdown)
+	stop := start(t, r.StartPuttingFilesAway)
+	testwait.Until(t, func() bool { return !exists(idle.WorktreePaths[repo]) && !exists(archived.WorktreePaths[repo]) }, "the files of the idle and of the archived task go")
+	stop() // when it has looked at all
+	if !exists(used.WorktreePaths[repo]) {
+		t.Error("the files of the task that was used lately are gone")
+	}
+}
+
+// lastUsed has something happen last with a task so long ago.
+func lastUsed(t *testing.T, data string, task *store.Task, ago time.Duration) {
+	t.Helper()
+	path := filepath.Join(data, task.ID.String(), "task.json")
+	var record map[string]any
+	if err := json.Unmarshal([]byte(readFile(path)), &record, jsonopt.Read); err != nil {
+		t.Fatal(err)
+	}
+	record["updated_at"] = time.Now().Add(-ago)
+	content, err := json.Marshal(record, jsonopt.Write)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, path, string(content))
+}
+
+func TestFiles_WhatTheyTake(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b := newBench(t, []string{repo}, nil)
+	big, bigAt := b.addWorktreeTask(store.TaskStatusWaiting)
+	small, _ := b.addWorktreeTask(store.TaskStatusWaiting)
+	writeFile(t, filepath.Join(bigAt, "big"), strings.Repeat("x", 1<<20))
+	elsewhere := filepath.Join(filepath.Dir(filepath.Dir(bigAt)), "11111111-1111-4111-8111-111111111111")
+	writeFile(t, filepath.Join(elsewhere, "repo", "a"), "12345")
+	take := func() (all map[string]runner.TaskFiles, others int64) {
+		known, others, err := b.DiskUse(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		all = map[string]runner.TaskFiles{}
+		for _, k := range known {
+			all[k.Task.String()] = k
+		}
+		return all, others
+	}
+	all, others := take()
+	before := all[big.ID.String()]
+	if diff := before.Bytes - all[small.ID.String()].Bytes; len(all) != 2 || !before.Here || diff < 1<<20 || diff > 1<<20+4096 || others != 5 {
+		t.Errorf("the copies take %+v, and others %d", all, others)
+	}
+	if err := os.Remove(filepath.Join(bigAt, "big")); err != nil {
+		t.Fatal(err)
+	}
+	b.putAway(big, bigAt)
+	b.settle()
+	if all, _ = take(); all[big.ID.String()].Here || all[big.ID.String()].Bytes >= before.Bytes {
+		t.Errorf("after they are put away, the copies take %+v", all)
+	}
 }

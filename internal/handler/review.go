@@ -199,7 +199,12 @@ func (b *Board) runReview(ctx context.Context, s *store.Store, t store.Task) err
 	}
 
 	cwd := primaryWorktree(t.WorktreePaths)
-	diff, diffErr := taskDiffForAgent(ctx, &t)
+	release, err := b.runner.UseFiles(&t)
+	var diff string
+	if err == nil {
+		defer release()
+		diff, err = taskDiffForAgent(ctx, &t)
+	}
 
 	forks, rounds, costCap := b.reviewTuning()
 
@@ -225,7 +230,6 @@ func (b *Board) runReview(ctx context.Context, s *store.Store, t store.Task) err
 	})
 
 	var result *wadversarial.VerifyResult
-	err := diffErr
 	if err == nil {
 		result, err = b.verifier.Verify(ctx, input)
 	}
