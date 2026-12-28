@@ -21,15 +21,14 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/agentgraph"
-	"latere.ai/x/wallfacer/internal/agentgraph/graphtest"
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/harness"
-	"latere.ai/x/wallfacer/internal/store"
-
+	"latere.ai/x/wallfacer/internal/inprocess"
+	"latere.ai/x/wallfacer/internal/inprocess/modeltest"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/store"
 )
 
 // writeEnvFile writes lines to a temp .env file and returns its path.
@@ -42,13 +41,13 @@ func writeEnvFile(t *testing.T, lines string) string {
 	return path
 }
 
-// TestAgenticModelConfig covers the runner-side derivation of a ModelConfig from
+// TestInProcessModel covers the runner-side derivation of a ModelConfig from
 // wallfacer's .env credential settings: a bare key selects Direct, a key plus a
 // base URL routes through Lux (passing the URL/key/model through), and the
 // absence of an env file or an Anthropic key is refused with
 // ErrNoModelCredential. No model is
 // called.
-func TestAgenticModelConfig(t *testing.T) {
+func TestInProcessModel(t *testing.T) {
 	t.Parallel()
 	noCredential := map[string]func(t *testing.T) *Runner{
 		"no env file": func(*testing.T) *Runner { return &Runner{} },
@@ -61,11 +60,11 @@ func TestAgenticModelConfig(t *testing.T) {
 	}
 	for name, newRunner := range noCredential {
 		t.Run(name+" is refused", func(t *testing.T) {
-			cfg, err := newRunner(t).agenticModelConfig("claude-sonnet-4-6")
-			if !errors.Is(err, agentgraph.ErrNoModelCredential) {
+			cfg, err := newRunner(t).inProcessModel("claude-sonnet-4-6")
+			if !errors.Is(err, inprocess.ErrNoModelCredential) {
 				t.Fatalf("err = %v, want ErrNoModelCredential", err)
 			}
-			if cfg != (agentgraph.ModelConfig{}) {
+			if cfg != (inprocess.ModelConfig{}) {
 				t.Errorf("config = %+v, want zero alongside the refusal", cfg)
 			}
 		})
@@ -73,9 +72,9 @@ func TestAgenticModelConfig(t *testing.T) {
 
 	t.Run("bare key selects direct", func(t *testing.T) {
 		r := &Runner{envFile: writeEnvFile(t, "ANTHROPIC_API_KEY=sk-test\n")}
-		cfg := mustAgenticModelConfig(t, r)
-		want := agentgraph.ModelConfig{
-			Mode:     agentgraph.ModelModeDirect,
+		cfg := mustModelConfig(t, r)
+		want := inprocess.ModelConfig{
+			Mode:     inprocess.ModelModeDirect,
 			Provider: "anthropic",
 			Model:    "claude-sonnet-4-6",
 			APIKey:   "sk-test",
@@ -91,9 +90,9 @@ func TestAgenticModelConfig(t *testing.T) {
 		// lux-native dialect lives under.
 		r := &Runner{envFile: writeEnvFile(t,
 			"ANTHROPIC_API_KEY=lux_test\nANTHROPIC_BASE_URL=https://lux.example.com/anthropic\n")}
-		cfg := mustAgenticModelConfig(t, r)
-		want := agentgraph.ModelConfig{
-			Mode:     agentgraph.ModelModeLux,
+		cfg := mustModelConfig(t, r)
+		want := inprocess.ModelConfig{
+			Mode:     inprocess.ModelModeLux,
 			Provider: "anthropic",
 			Model:    "claude-sonnet-4-6",
 			BaseURL:  "https://lux.example.com",
@@ -107,7 +106,7 @@ func TestAgenticModelConfig(t *testing.T) {
 	t.Run("origin-shaped base url passes through unchanged", func(t *testing.T) {
 		r := &Runner{envFile: writeEnvFile(t,
 			"ANTHROPIC_API_KEY=lux_test\nANTHROPIC_BASE_URL=https://lux.example.com\n")}
-		if got := mustAgenticModelConfig(t, r).BaseURL; got != "https://lux.example.com" {
+		if got := mustModelConfig(t, r).BaseURL; got != "https://lux.example.com" {
 			t.Errorf("BaseURL = %q, want origin unchanged", got)
 		}
 	})
@@ -124,7 +123,7 @@ func TestAgenticModelConfig(t *testing.T) {
 			"https://api.example.com/v1/models/":           "https://api.example.com/v1/models",
 		} {
 			r := &Runner{envFile: writeEnvFile(t, "ANTHROPIC_API_KEY=lux_test\nANTHROPIC_BASE_URL="+in+"\n")}
-			if got := mustAgenticModelConfig(t, r).BaseURL; got != want {
+			if got := mustModelConfig(t, r).BaseURL; got != want {
 				t.Errorf("ANTHROPIC_BASE_URL=%s: BaseURL = %q, want %q", in, got, want)
 			}
 		}
@@ -136,7 +135,7 @@ func TestAgenticModelConfig(t *testing.T) {
 func inProcess(t *testing.T, cmd agentCmd, repo string) (*store.Store, *Runner) {
 	t.Helper()
 	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
-	r.envFile = writeEnvFile(t, "ANTHROPIC_API_KEY=test-key\nANTHROPIC_BASE_URL="+graphtest.ServeModel(t)+"\n")
+	r.envFile = writeEnvFile(t, "ANTHROPIC_API_KEY=test-key\nANTHROPIC_BASE_URL="+modeltest.ServeModel(t)+"\n")
 	r.agents = catalogOf(agents.NewRegistry(
 		agents.Implementation,
 		agents.Role{Slug: "ag-planner", Title: "Planner", PromptTmpl: "you plan", Capabilities: []string{agents.CapWorkspaceRead}},
@@ -285,9 +284,9 @@ func TestRun_NothingToRunOn(t *testing.T) {
 		detail   string
 	}{
 		{"native run", store.TaskCreateOptions{Prompt: "native change > refused-marker.txt", Sandbox: harness.Topos},
-			store.FailureCategoryModelCredential, harness.ToposCredentialRequired, agentgraph.ErrNoModelCredential.Error()},
-		{"two agents", store.TaskCreateOptions{Prompt: "a change > refused-marker.txt", FlowID: "agentic-pair", Sandbox: harness.Topos},
-			store.FailureCategoryModelCredential, harness.ToposCredentialRequired, agentgraph.ErrNoModelCredential.Error()},
+			store.FailureCategoryModelCredential, harness.ToposCredentialRequired, inprocess.ErrNoModelCredential.Error()},
+		{"two agents", store.TaskCreateOptions{Prompt: "a change > refused-marker.txt", FlowID: "pair", Sandbox: harness.Topos},
+			store.FailureCategoryModelCredential, harness.ToposCredentialRequired, inprocess.ErrNoModelCredential.Error()},
 		{"program not on this computer", store.TaskCreateOptions{Prompt: "change > refused-marker.txt", Sandbox: harness.Claude},
 			store.FailureCategoryUnknown, "Claude Code is not at /no/such/agent, which WALLFACER_HOST_CLAUDE_BINARY names.", "there is no program at /no/such/agent"},
 	}
@@ -301,8 +300,8 @@ func TestRun_NothingToRunOn(t *testing.T) {
 				agents.Role{Slug: "ag-builder", Title: "Builder", PromptTmpl: "you build"},
 			))
 			r.flows = withFlows(flow.Flow{
-				Slug:    "agentic-pair",
-				Name:    "Agentic Pair",
+				Slug:    "pair",
+				Name:    "Pair",
 				Dynamic: true,
 				Steps:   []flow.Step{{AgentSlug: "ag-planner"}, {AgentSlug: "ag-builder"}},
 			})
@@ -368,20 +367,20 @@ func TestRun_NothingToRunOn(t *testing.T) {
 	}
 }
 
-func mustAgenticModelConfig(t *testing.T, r *Runner) agentgraph.ModelConfig {
+func mustModelConfig(t *testing.T, r *Runner) inprocess.ModelConfig {
 	t.Helper()
-	cfg, err := r.agenticModelConfig("claude-sonnet-4-6")
+	cfg, err := r.inProcessModel("claude-sonnet-4-6")
 	if err != nil {
 		t.Fatal(err)
 	}
 	return cfg
 }
 
-func TestAgenticModelConfigRejectsUnavailableSecret(t *testing.T) {
+func TestInProcessModelRejectsUnavailableSecret(t *testing.T) {
 	t.Parallel()
 	path := writeEnvFile(t, "WALLFACER_SECRET_STORE=keyring\nWALLFACER_SECRET_BUNDLE=invalid\n")
 	r := &Runner{envFile: path}
-	if _, err := r.agenticModelConfig("claude-sonnet-4-6"); !errors.Is(err, envconfig.ErrSecretStore) {
+	if _, err := r.inProcessModel("claude-sonnet-4-6"); !errors.Is(err, envconfig.ErrSecretStore) {
 		t.Fatalf("err = %v, want ErrSecretStore", err)
 	}
 }

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package agentgraph_test
+package inprocess_test
 
 import (
 	"context"
@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/wallfacer/internal/agentgraph"
+	"latere.ai/x/wallfacer/internal/inprocess"
 )
 
 func TestRunRejectsFileToolSymlinkEscape(t *testing.T) {
@@ -48,8 +48,8 @@ func TestRunRejectsFileToolSymlinkEscape(t *testing.T) {
 	defer model.Close()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	_, err := agentgraph.Run(ctx, agentgraph.Work{ID: "symlink-run", Model: agentgraph.ModelConfig{
-		Mode: agentgraph.ModelModeLux, BaseURL: model.URL, APIKey: "test-key", Model: "test",
+	_, err := inprocess.Run(ctx, inprocess.Work{ID: "symlink-run", Model: inprocess.ModelConfig{
+		Mode: inprocess.ModelModeLux, BaseURL: model.URL, APIKey: "test-key", Model: "test",
 	}, Prompt: "read the file", Dir: worktree})
 	if err != nil {
 		t.Fatal(err)

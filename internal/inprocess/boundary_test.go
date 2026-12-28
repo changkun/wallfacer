@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package agentgraph_test
+package inprocess_test
 
 import (
 	"os/exec"

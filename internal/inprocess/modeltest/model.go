@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package graphtest has a model for the tests of agents that run in this
+// Package modeltest has a model for the tests of agents that run in this
 // process, so that they need neither a credential nor a network.
-package graphtest
+package modeltest
 
 import (
 	"encoding/json/v2"

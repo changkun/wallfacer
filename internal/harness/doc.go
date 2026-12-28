@@ -13,5 +13,5 @@
 // and passes the env file on whole. internal/runner and internal/handler parse the
 // output with it.
 //
-// [Topos] has no program: its agents run inside the server, by internal/agentgraph.
+// [Topos] has no program: its agents run inside the server, by internal/inprocess.
 package harness

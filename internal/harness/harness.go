@@ -24,8 +24,7 @@ const (
 
 	// Topos is the native, in-process latere.ai harness. Unlike the Tier-A
 	// CLI harnesses it does not shell out to a subprocess; the runner drives
-	// it in-process through internal/agentgraph (a single-agent run is a
-	// one-node topos region). Launch therefore returns an error — see
+	// it in-process through internal/inprocess. Launch therefore returns an error — see
 	// topos.go — and callers must route Topos through the in-process seam.
 	Topos ID = "topos"
 )

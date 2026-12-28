@@ -8,7 +8,7 @@
 // This package is the single wallfacer seam onto the topos adversarial engine
 // (latere.ai/x/topos/adversarial and its claude proposer): it holds the engine
 // implementations, so it names the engine, and the embeddable-boundary guard
-// (internal/agentgraph) permits those imports only here. Every other wallfacer
+// (internal/inprocess) permits those imports only here. Every other wallfacer
 // package depends on this package's own types instead.
 //
 // [ReviewVerifier] is the only implementation. It is constructed once at

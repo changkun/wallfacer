@@ -17,7 +17,7 @@ func init() {
 
 // ErrInProcess is returned by the Launch of an in-process harness to signal that
 // it has no subprocess argv: the caller must drive it through the in-process
-// execution seam (the runner's agent-graph path) rather than the executor.
+// execution seam ([latere.ai/x/wallfacer/internal/inprocess]) rather than the executor.
 var ErrInProcess = errors.New("harness: in-process harness has no argv; drive it through the in-process seam")
 
 // InProcess reports whether id names a harness that runs in-process rather than
@@ -36,7 +36,7 @@ const ToposCredentialRequired = "This needs an API key for Claude: add one in Se
 // toposHarness is the native, in-process latere.ai harness. It is a registry
 // citizen so the config/UI selector, default resolution, and per-task pinning
 // treat it uniformly with the CLI harnesses; its actual execution is handled
-// in-process by the runner via internal/agentgraph, not by the executor.
+// in-process by the runner via internal/inprocess, not by the executor.
 type toposHarness struct{}
 
 // ID returns the Topos identifier.
@@ -44,12 +44,12 @@ func (toposHarness) ID() ID { return Topos }
 
 // Launch returns ErrInProcess: Topos runs in-process and has no CLI argv.
 // Callers must detect an in-process harness (see InProcess) and route it
-// through the agent-graph seam instead of the subprocess executor.
+// through the in-process seam instead of the subprocess executor.
 func (toposHarness) Launch(Request) (Command, error) {
 	return Command{}, ErrInProcess
 }
 
-// Events implements [Harness]. A line is an event of internal/agentgraph.
+// Events implements [Harness]. A line is an event of internal/inprocess.
 func (toposHarness) Events(line []byte) []Event {
 	var e struct {
 		Name    string `json:"name"`

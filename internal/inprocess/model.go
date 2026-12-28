@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package agentgraph
+package inprocess
 
 import (
 	"errors"
@@ -13,9 +13,9 @@ import (
 // ErrNoModelCredential reports that a ModelConfig carries no model credential.
 // It is returned before a runner is built, so a run
 // without a credential never starts and never touches its working directory.
-var ErrNoModelCredential = errors.New("agentgraph: model config carries no credential")
+var ErrNoModelCredential = errors.New("inprocess: model config carries no credential")
 
-// ModelMode selects how an agent-graph run reaches a model. It is the
+// ModelMode selects how a run reaches a model. It is the
 // wallfacer-side, topos-free mirror of topos.ModelKind: the host configures a
 // ModelConfig in these terms and the seam maps it onto topos.ModelOptions, so no
 // wallfacer package outside this seam names a topos model type. The zero value
@@ -30,7 +30,7 @@ const (
 	ModelModeDirect ModelMode = "direct"
 )
 
-// ModelConfig is wallfacer's topos-free description of the model an agentic run
+// ModelConfig is wallfacer's topos-free description of the model a run
 // should use. The runner derives it from wallfacer's existing credential
 // settings (the .env file: ANTHROPIC_API_KEY / ANTHROPIC_BASE_URL /
 // CLAUDE_DEFAULT_MODEL) and hands it to the seam; only the seam turns it into a
@@ -74,6 +74,6 @@ func modelOptions(c ModelConfig) (topos.ModelOptions, error) {
 			APIKey:   c.APIKey,
 		}, nil
 	default:
-		return topos.ModelOptions{}, fmt.Errorf("agentgraph: unknown model mode %q", c.Mode)
+		return topos.ModelOptions{}, fmt.Errorf("inprocess: unknown model mode %q", c.Mode)
 	}
 }

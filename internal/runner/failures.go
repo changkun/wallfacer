@@ -8,8 +8,8 @@ import (
 	"errors"
 	"fmt"
 
-	"latere.ai/x/wallfacer/internal/agentgraph"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/inprocess"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -78,7 +78,7 @@ func classifyFailure(err error) store.FailureCategory {
 	if errors.Is(err, errStopped) {
 		return store.FailureCategoryUnknown // a retry would undo the cancellation
 	}
-	if errors.Is(err, agentgraph.ErrNoModelCredential) {
+	if errors.Is(err, inprocess.ErrNoModelCredential) {
 		return store.FailureCategoryModelCredential
 	}
 	if _, ok := errors.AsType[*agentError](err); ok {
@@ -168,7 +168,7 @@ func failureEvent(err error) map[string]string {
 // failureText is an error as the user reads it, with the cause beside it where the user can do
 // without. An agent's own words need no name in front of them.
 func failureText(err error) (text, detail string) {
-	if errors.Is(err, agentgraph.ErrNoModelCredential) {
+	if errors.Is(err, inprocess.ErrNoModelCredential) {
 		return harness.ToposCredentialRequired, err.Error()
 	}
 	if missing, ok := errors.AsType[*harness.NotInstalledError](err); ok {

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package agentgraph_test
+package inprocess_test
 
 import (
 	"errors"
@@ -9,12 +9,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/agentgraph"
+	"latere.ai/x/wallfacer/internal/inprocess"
 )
 
 // TestModelOptions_Mapping asserts the ModelConfig -> topos.ModelOptions mapping
 // without running a model. It reads the returned value's fields structurally, so
-// the test never names a topos type (the agentgraph seam stays the only place
+// the test never names a topos type (this package stays the only place
 // that does). Kind is compared via its string form for the same reason.
 func TestModelOptions_Mapping(t *testing.T) {
 	const (
@@ -24,8 +24,8 @@ func TestModelOptions_Mapping(t *testing.T) {
 	)
 
 	t.Run("configured lux", func(t *testing.T) {
-		opts, err := agentgraph.ModelOptions(agentgraph.ModelConfig{
-			Mode:     agentgraph.ModelModeLux,
+		opts, err := inprocess.ModelOptions(inprocess.ModelConfig{
+			Mode:     inprocess.ModelModeLux,
 			Provider: "anthropic",
 			Model:    model,
 			BaseURL:  luxURL,
@@ -52,8 +52,8 @@ func TestModelOptions_Mapping(t *testing.T) {
 	})
 
 	t.Run("configured direct", func(t *testing.T) {
-		opts, err := agentgraph.ModelOptions(agentgraph.ModelConfig{
-			Mode:   agentgraph.ModelModeDirect,
+		opts, err := inprocess.ModelOptions(inprocess.ModelConfig{
+			Mode:   inprocess.ModelModeDirect,
 			APIKey: key,
 		})
 		if err != nil {
@@ -68,8 +68,8 @@ func TestModelOptions_Mapping(t *testing.T) {
 	})
 
 	t.Run("unconfigured is refused", func(t *testing.T) {
-		opts, err := agentgraph.ModelOptions(agentgraph.ModelConfig{})
-		if !errors.Is(err, agentgraph.ErrNoModelCredential) {
+		opts, err := inprocess.ModelOptions(inprocess.ModelConfig{})
+		if !errors.Is(err, inprocess.ErrNoModelCredential) {
 			t.Fatalf("err = %v, want ErrNoModelCredential", err)
 		}
 		if opts.Kind != "" {
@@ -80,11 +80,11 @@ func TestModelOptions_Mapping(t *testing.T) {
 	t.Run("real mode without credential is refused", func(t *testing.T) {
 		// A Lux mode with no key cannot authenticate, and it must not resolve
 		// to any other model either.
-		opts, err := agentgraph.ModelOptions(agentgraph.ModelConfig{
-			Mode:    agentgraph.ModelModeLux,
+		opts, err := inprocess.ModelOptions(inprocess.ModelConfig{
+			Mode:    inprocess.ModelModeLux,
 			BaseURL: luxURL,
 		})
-		if !errors.Is(err, agentgraph.ErrNoModelCredential) {
+		if !errors.Is(err, inprocess.ErrNoModelCredential) {
 			t.Fatalf("err = %v, want ErrNoModelCredential", err)
 		}
 		if opts.Kind != "" {
@@ -93,8 +93,8 @@ func TestModelOptions_Mapping(t *testing.T) {
 	})
 
 	t.Run("credential under an unset or unknown mode is refused", func(t *testing.T) {
-		for _, mode := range []agentgraph.ModelMode{"", "gateway"} {
-			opts, err := agentgraph.ModelOptions(agentgraph.ModelConfig{Mode: mode, APIKey: key})
+		for _, mode := range []inprocess.ModelMode{"", "gateway"} {
+			opts, err := inprocess.ModelOptions(inprocess.ModelConfig{Mode: mode, APIKey: key})
 			if err == nil {
 				t.Errorf("mode %q: no error, got Kind %q", mode, opts.Kind)
 			}
@@ -107,16 +107,16 @@ func TestModelOptions_Mapping(t *testing.T) {
 // missing its key both return ErrNoModelCredential, and nothing is written to
 // the worktree.
 func TestRunWithoutModelCredentialIsRefused(t *testing.T) {
-	configs := map[string]agentgraph.ModelConfig{
+	configs := map[string]inprocess.ModelConfig{
 		"unconfigured":       {},
-		"lux without key":    {Mode: agentgraph.ModelModeLux, BaseURL: "https://models.example.com/v1/models"},
-		"direct without key": {Mode: agentgraph.ModelModeDirect},
+		"lux without key":    {Mode: inprocess.ModelModeLux, BaseURL: "https://models.example.com/v1/models"},
+		"direct without key": {Mode: inprocess.ModelModeDirect},
 	}
 	for name, cfg := range configs {
 		t.Run(name, func(t *testing.T) {
 			worktree := t.TempDir()
-			work := agentgraph.Work{ID: "run-refused", Model: cfg, Prompt: "hi > marker.txt", Dir: worktree}
-			if _, err := agentgraph.Run(t.Context(), work); !errors.Is(err, agentgraph.ErrNoModelCredential) {
+			work := inprocess.Work{ID: "run-refused", Model: cfg, Prompt: "hi > marker.txt", Dir: worktree}
+			if _, err := inprocess.Run(t.Context(), work); !errors.Is(err, inprocess.ErrNoModelCredential) {
 				t.Errorf("err = %v, want ErrNoModelCredential", err)
 			}
 			if _, err := os.Stat(filepath.Join(worktree, "marker.txt")); err == nil {

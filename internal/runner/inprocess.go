@@ -14,14 +14,13 @@ import (
 	"slices"
 	"strings"
 
-	"latere.ai/x/wallfacer/internal/agentgraph"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
-
+	"latere.ai/x/wallfacer/internal/inprocess"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// agenticModelConfig derives how an in-process run reaches a model from
+// inProcessModel derives how an in-process run reaches a model from
 // wallfacer's global credential settings (the .env file), the same source the
 // subprocess harnesses read. A configured ANTHROPIC_BASE_URL routes through Lux
 // (the gateway); a bare key talks to the provider directly. Only the static
@@ -30,30 +29,30 @@ import (
 // per-call BearerSource).
 //
 // Without an ANTHROPIC_API_KEY (no env file, an unreadable one, or one that
-// does not set the key) it returns agentgraph.ErrNoModelCredential, and a
+// does not set the key) it returns inprocess.ErrNoModelCredential, and a
 // secret-store failure returns envconfig.ErrSecretStore: either way the caller
 // has no config to run with.
-func (r *Runner) agenticModelConfig(model string) (agentgraph.ModelConfig, error) {
+func (r *Runner) inProcessModel(model string) (inprocess.ModelConfig, error) {
 	var cfg envconfig.Config
 	if r.envFile != "" {
 		parsed, err := envconfig.Parse(r.envFile)
 		if errors.Is(err, envconfig.ErrSecretStore) {
-			return agentgraph.ModelConfig{}, err
+			return inprocess.ModelConfig{}, err
 		}
 		// Parse returns an empty Config on ordinary file errors, which reads
 		// as no credential below.
 		cfg = parsed
 	}
 	if cfg.APIKey == "" {
-		return agentgraph.ModelConfig{}, agentgraph.ErrNoModelCredential
+		return inprocess.ModelConfig{}, inprocess.ErrNoModelCredential
 	}
-	mode := agentgraph.ModelModeDirect
+	mode := inprocess.ModelModeDirect
 	baseURL := ""
 	if cfg.BaseURL != "" {
-		mode = agentgraph.ModelModeLux
+		mode = inprocess.ModelModeLux
 		baseURL = gatewayRoot(cfg.BaseURL)
 	}
-	return agentgraph.ModelConfig{
+	return inprocess.ModelConfig{
 		Mode:     mode,
 		Provider: "anthropic",
 		Model:    model,
@@ -83,7 +82,7 @@ func gatewayRoot(harnessBase string) string {
 
 // runInProcess is runOn for the harness that is a part of this program.
 func (r *Runner) runInProcess(ctx context.Context, on harness.Pick, run agentRun) (*agentResult, error) {
-	model, err := r.agenticModelConfig(on.Model)
+	model, err := r.inProcessModel(on.Model)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", run.role, err)
 	}
@@ -95,9 +94,9 @@ func (r *Runner) runInProcess(ctx context.Context, on harness.Pick, run agentRun
 	defer heard.stop()
 	run.shift.begin()
 	output := tee(&printed, run.live, listen(agent, run.shift), heard)
-	work := agentgraph.Work{
+	work := inprocess.Work{
 		ID: run.name, Agent: run.role, Model: model, Prompt: run.prompt + tellVariables(run.env), Dir: run.dir,
-		Told: func(e agentgraph.Event) {
+		Told: func(e inprocess.Event) {
 			if line, err := json.Marshal(e, jsonopt.Write); err == nil { // it was read from JSON
 				_, _ = output.Write(append(line, '\n')) // buffers and live logs take everything
 			}
@@ -106,7 +105,7 @@ func (r *Runner) runInProcess(ctx context.Context, on harness.Pick, run agentRun
 	if run.anywhere || run.need.Toolless {
 		work.Dir = ""
 	}
-	_, err = agentgraph.Run(ctx, work) // the answer is in the output as well
+	_, err = inprocess.Run(ctx, work) // the answer is in the output as well
 
 	out := &agentOutput{Output: agent.Output, On: on.Harness}
 	res := &agentResult{RawStdout: printed.Bytes(), Events: events.Bytes()}
