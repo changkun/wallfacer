@@ -6,7 +6,8 @@ import { useAction } from '../ui/action';
 import AppSelect from '../ui/AppSelect.vue';
 import { useDialogStore } from '../ui/dialog';
 import PersonMark from '../ui/PersonMark.vue';
-import { personOf, shortRepository, titleOf, type TeamBoard } from './board';
+import { shortRepository, titleOf, type TeamBoard } from './board';
+import { hasLeft, may } from './rights';
 
 const props = defineProps<{ board: TeamBoard }>();
 /** The board was taken down, with what the server has said to it. */
@@ -14,9 +15,10 @@ const emit = defineEmits<{ down: [answer: unknown] }>();
 const dialog = useDialogStore();
 
 const view = computed(() => props.board.view);
-const owner = computed(() => personOf(view.value, view.value.board.owner));
-/** Its owner decides, or anybody once that person is not there any more. */
-const decides = computed(() => view.value.board.owner === view.value.you || !owner.value?.sees);
+const owner = computed(() => titleOf(view.value, view.value.board.owner));
+const decides = computed(() => may(view.value, 'board'));
+/** Its owner has left, and anybody can become the next one. */
+const isFree = computed(() => hasLeft(view.value, view.value.board.owner));
 const see = computed(() => view.value.people.filter((p) => p.sees));
 const repositories = computed(() => view.value.board.repositories.map(shortRepository).join(' and '));
 
@@ -31,7 +33,7 @@ function rename() {
 }
 async function handOn(to: string) {
   if (to === view.value.board.owner) return;
-  const sure = to === view.value.you || await dialog.confirm({
+  const sure = await dialog.confirm({
     title: `Give the board to ${titleOf(view.value, to)}?`, message: 'They decide about its name and about taking it down from then on, and you do not any more.', confirmLabel: 'Give the board',
   });
   if (sure) await changing.run({ owner: to });
@@ -59,14 +61,15 @@ async function takeDown() {
   <div class="row">
     <span class="row-main">
       <span class="row-title">Owner of the board</span>
-      <span class="row-help">{{ owner?.sees ? 'Decides about its name and about taking it down.' : 'Is not here any more. Anybody can become the owner.' }}</span>
+      <span class="row-help">{{ isFree ? `${owner} has left. Anybody can take the board over.` : 'Decides about its name and about taking it down.' }}</span>
     </span>
     <span class="row-end">
       <AppSelect
-        v-if="decides" :model-value="view.board.owner" :options="see.map((p) => ({ value: p.id, label: titleOf(view, p.id) }))" :placeholder="owner?.name ?? 'Nobody'"
+        v-if="decides" :model-value="view.board.owner" :options="see.map((p) => ({ value: p.id, label: titleOf(view, p.id) }))"
         aria-label="Owner of the board" small @update:model-value="handOn"
       />
-      <template v-else>{{ titleOf(view, view.board.owner) }}</template>
+      <button v-else-if="isFree" type="button" class="btn ghost" :disabled="changing.busy('owner')" @click="changing.run({ owner: view.you })">Take it over</button>
+      <template v-else>{{ owner }}</template>
     </span>
   </div>
   <div class="row">

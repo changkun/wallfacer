@@ -13,9 +13,15 @@ export const aBoardTask = (title: string, more: Partial<BoardTask> = {}): BoardT
   needs_person: false, pulls: [], position: 0, version: 1, changed_by: 'bo', messages: 0, last_by: '', has_work: false, ...more,
 });
 
+/** Who may do what, as every server says it (internal/teamboard/rights.go). */
+const RIGHTS: SharedBoardView['rights'] = {
+  work: ['owner'], take: ['lead', 'holder'], answer: ['asked', 'asker'], withdraw: ['reporter', 'lead', 'holder'],
+  unshare: ['author', 'lead', 'holder'], project: ['lead', 'holder'], board: ['holder'],
+};
+
 /** The board "app", which Bo has made and Ada looks at. */
 export const aView = (tasks: BoardTask[] = [], more: Partial<Omit<SharedBoardView, 'board'>> & { board?: Partial<SharedBoardView['board']> } = {}): SharedBoardView => ({
-  you: 'ada', people: [aPerson('ada'), aPerson('bo'), aPerson('chen')], revision: 1, notes_at: 0, whole: true, projects: [], tasks, ...more,
+  you: 'ada', people: [aPerson('ada'), aPerson('bo'), aPerson('chen')], revision: 1, notes_at: 0, whole: true, projects: [], tasks, rights: RIGHTS, ...more,
   board: { id: 'app', name: 'App', owner: 'bo', repositories: ['git.example.com/acme/app'], ...more.board },
 });
 

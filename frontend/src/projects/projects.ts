@@ -97,7 +97,9 @@ export const useProjectsStore = defineStore('projects', () => {
     put(await api<Project>('PATCH', at(id), to));
     if (to.closed && view.value === id) show(ALL);
   }
+  /** Has another member of the team lead a project. */
+  const handOn = (id: string, person: string) => api('POST', `${at(id)}/lead`, { person });
   const take = (id: string, work: Work) => api('POST', `${at(id)}/work`, work);
 
-  return { all, open, closed, several, find, view, choices, show, shown, shows, forNew, nameOf, nameBeside, editing, tell, create, change, take };
+  return { all, open, closed, several, find, view, choices, show, shown, shows, forNew, nameOf, nameBeside, editing, tell, create, change, handOn, take };
 });

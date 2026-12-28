@@ -2,9 +2,10 @@
 // the board and the task forms make of them.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { alerts, control, field, fill, FakeStream, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../tests/page';
+import { aPerson, aView } from '../../tests/board';
 import { choose, GENERAL, REPORTS, SEARCH, withProjects } from '../../tests/projects';
 import { aTask } from '../../tests/task';
-import type { Project } from '../api/types';
+import type { Project, SharedBoardView } from '../api/types';
 import BoardPage from '../board/BoardPage.vue';
 import Topbar from '../shell/Topbar.vue';
 import { useLiveTasks } from '../shell/useLiveTasks';
@@ -12,6 +13,7 @@ import WorkspaceMenu from '../shell/WorkspaceMenu.vue';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
+import { useTeamStore } from '../team/team';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
 import Toaster from '../ui/Toaster.vue';
 import ProjectDialog from './ProjectDialog.vue';
@@ -257,5 +259,82 @@ describe('the dialog', () => {
     await press('Close the project');
     expect(alerts().join()).toContain('The project was not changed. 2 tasks of this project are open.');
     expect(dialog()).toBeTruthy();
+  });
+});
+
+describe('a project of a team', () => {
+  const at = '/projects/p1';
+  const onBoard = (lead: string, of: Project = REPORTS): SharedBoardView['projects'][number] => ({ ...of, lead, specs: [], version: 1 });
+  async function team(lead: string, owner = 'bo', answers: Record<string, unknown> = {}) {
+    const { server } = await board({ [`PATCH ${at}`]: REPORTS, [`POST ${at}/lead`]: null, ...answers });
+    await withProjects(SEARCH);
+    useTeamStore().tell({ state: 'here', view: aView([], { projects: [onBoard(lead)], board: { owner } }) });
+    await open('Reports');
+    return server;
+  }
+  const words = () => wordsOf(dialog());
+
+  it('is changed by its lead, who can leave it to somebody', async () => {
+    const server = await team('ada');
+    await openMenu();
+    await press('Edit this project…');
+    expect(wordsOf(control('Who leads it'))).toBe('You');
+    await fill(field('Name'), 'Month end');
+    await press('Save');
+    await openMenu();
+    await press('Edit this project…');
+    await choose('Who leads it', 'Chen');
+    await press('Save');
+    expect(server.sent(`PATCH ${at}`)).toHaveLength(2);
+    expect(server.sent(`POST ${at}/lead`)).toEqual([{ person: 'chen' }]);
+  });
+
+  it('is only read by the others', async () => {
+    await team('chen');
+    await openMenu();
+    await press('About this project…');
+    expect(words()).toContain('Chen leads it.');
+    expect(words()).toContain('A PDF each month');
+    expect(() => field('Name')).toThrow();
+    expect(() => control('Close the project')).toThrow();
+    // Chen has left, and nobody else leads it than the owner of the board.
+    useTeamStore().tell({ state: 'here', view: aView([], { projects: [onBoard('chen')], people: [aPerson('ada'), aPerson('bo'), aPerson('chen', { sees: false, gone: true })] }) });
+    await settle();
+    expect(words()).toContain('Bo leads it.');
+  });
+
+  it('is up to the owner of the board, too, as is all other work', async () => {
+    await team('chen', 'ada');
+    await openMenu();
+    await press('Edit this project…');
+    expect(wordsOf(control('Who leads it'))).toBe('Chen');
+    await press('Close');
+    await open('General');
+    await openMenu();
+    await press('Edit this project…');
+    expect(() => control('Who leads it')).toThrow();
+    expect(field('Name')).toBeTruthy();
+  });
+
+  it('is the own one of whoever has just made it', async () => {
+    await team('chen');
+    await open('Search');
+    await openMenu();
+    await press('Edit this project…');
+    expect(field('Name')).toBeTruthy();
+    expect(() => control('Who leads it')).toThrow();
+    await press('Close');
+    await open('General');
+    await openMenu();
+    expect(control('About this project…')).toBeTruthy();
+  });
+
+  it('stays with its lead when the server says no', async () => {
+    await team('ada', 'bo', { [`POST ${at}/lead`]: new Refusal(403, 'Only the lead can do that.') });
+    await openMenu();
+    await press('Edit this project…');
+    await choose('Who leads it', 'Chen');
+    await press('Save');
+    expect(alerts()).toEqual(['The project was not saved. Only the lead can do that.']);
   });
 });

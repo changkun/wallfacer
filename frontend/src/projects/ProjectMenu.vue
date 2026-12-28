@@ -3,9 +3,13 @@
 import { computed } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
+import { mayChangeProject } from '../team/rights';
+import { useTeamStore } from '../team/team';
 import { ALL, useProjectsStore } from './projects';
 
 const projects = useProjectsStore();
+const team = useTeamStore();
+const mayChange = computed(() => !team.board || mayChangeProject(team.board.view, projects.view));
 
 const NEW = '+';
 const EDIT = '…';
@@ -16,7 +20,7 @@ const items = computed<MenuItem[]>(() => {
     ...projects.open.map(row),
     ...projects.closed.map((p, i) => ({ ...row(p), hint: 'Closed', separated: i === 0 })),
     { id: NEW, label: 'New project…', icon: 'add', separated: true },
-    ...(projects.shown ? [{ id: EDIT, label: 'Edit this project…', icon: 'edit' as const }] : []),
+    ...(projects.shown ? [mayChange.value ? { id: EDIT, label: 'Edit this project…', icon: 'edit' as const } : { id: EDIT, label: 'About this project…', icon: 'docs' as const }] : []),
   ];
 });
 function choose(id: string) {

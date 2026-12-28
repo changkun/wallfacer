@@ -108,6 +108,17 @@ describe('one of somebody else', () => {
     for (const name of ['Write up', 'Record', 'Transcript', 'More for this note']) expect(names).not.toContain(name);
   });
 
+  it('can be taken off the board by the lead of its project', async () => {
+    const reports = { id: 'p1', name: 'Reports', goal: '', lead: 'ada', specs: [], version: 1 };
+    await open({ shared: bos, sent: true, project: 'p1' });
+    news({ projects: [{ ...reports, lead: 'bo' }] });
+    await settle();
+    expect(document.querySelector('[aria-label="More for this note"]')).toBeNull();
+    news({ projects: [reports] });
+    await settle();
+    expect(await choices()).toEqual(['Stop sharing']);
+  });
+
   it('can be taken off the board by the owner of the board, and is gone then', async () => {
     const { server, router } = await open({ shared: bos, sent: true }, {}, { owner: 'ada' });
     expect(await choices()).toEqual(['Stop sharing']);

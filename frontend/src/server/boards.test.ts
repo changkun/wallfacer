@@ -1,6 +1,6 @@
 // A board that the team shares, on the page of its server.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { BoardTask, SharedBoardView } from '../api/types';
+import type { BoardPerson, BoardTask, SharedBoardView } from '../api/types';
 import { aBoardTask, aDetail, anEntry, aPerson, aView, hoursAgo } from '../../tests/board';
 import { aFile, aKept, drop, keeping, listed } from '../../tests/files';
 import { alerts, control, FakeStream, field, fill, press, Refusal, serve, settle, textIn, wordsOf } from '../../tests/page';
@@ -67,7 +67,7 @@ describe('the columns', () => {
 
   it('say the project of a task, when there are several', async () => {
     const task = aBoardTask('totals', { project: 'p1' });
-    const project = { id: 'p1', name: 'Reports', goal: '', specs: [], version: 1 };
+    const project = { id: 'p1', name: 'Reports', goal: '', lead: 'bo', specs: [], version: 1 };
     const { sent } = await openBoard(aView([task, aBoardTask('free')], { projects: [project, { ...project, id: 'p2', name: 'Old', closed: hoursAgo(1) }] }), {
       [`GET ${AT}/app/tasks/totals`]: aDetail(task), [`GET ${AT}/app/tasks/free`]: aDetail(aBoardTask('free')), [`PATCH ${AT}/app/tasks/totals`]: null,
     });
@@ -226,8 +226,11 @@ describe('a task', () => {
     const answers = { [`GET ${AT}/app/tasks/his`]: aDetail(task), [`POST ${AT}/app/tasks/his/owner`]: null };
     const { sent } = await openBoard(aView([task]), answers, '/o/acme?board=app&task=his');
     expect(() => control('Take over', dialog())).toThrow();
-    // Chen sees the board no more.
-    await says(aView([], { whole: false, people: [aPerson('ada'), aPerson('bo'), aPerson('chen', { sees: false })] }));
+    const withChen = (now: Partial<BoardPerson>) => says(aView([], { whole: false, people: [aPerson('ada'), aPerson('bo'), aPerson('chen', { sees: false, ...now })] }));
+    // The computer of Chen is off for some days.
+    await withChen({});
+    expect(() => control('Take over', dialog())).toThrow();
+    await withChen({ gone: true });
     await press('Take over', dialog());
     expect(wordsOf(dialog())).toContain('Take it from Chen?');
     await press('Cancel', dialog());
@@ -235,6 +238,18 @@ describe('a task', () => {
     await press('Take over', dialog());
     await press('Take over', dialog());
     expect(sent(`POST ${AT}/app/tasks/his/owner`)).toEqual([{ do: 'take', from: 'chen' }]);
+  });
+
+  it('is up to the lead of its project, too', async () => {
+    const reports = { id: 'p1', name: 'Reports', goal: '', lead: 'ada', specs: [], version: 1 };
+    const [his, free] = [aBoardTask('his', { owner: 'chen', status: 'waiting', project: 'p1' }), aBoardTask('free', { project: 'p1' })];
+    await openBoard(aView([his, free], { projects: [reports] }), { [`GET ${AT}/app/tasks/his`]: aDetail(his), [`GET ${AT}/app/tasks/free`]: aDetail(free) }, '/o/acme?board=app&task=his');
+    expect(control('Take over', dialog())).toBeTruthy();
+    await press('Close');
+    await press('free', card('free'));
+    expect(control('Withdraw', dialog())).toBeTruthy();
+    await says(aView([], { whole: false, projects: [{ ...reports, lead: 'chen' }] }));
+    expect(() => control('Withdraw', dialog())).toThrow();
   });
 
   it('is withdrawn by whoever wrote it', async () => {
@@ -383,15 +398,21 @@ describe('the settings of a board', () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
-  it('are only told to the others, until the owner is not there any more', async () => {
-    await openBoard(aView([]));
+  it('are only told to the others, until the owner has left', async () => {
+    const { sent } = await openBoard(aView([]), { [`PATCH ${AT}/app`]: null });
     await press('Settings of the board');
     expect(wordsOf(dialog())).toContain('Members who can read acme/app');
     expect(() => field('Name of the board')).toThrow();
     expect(() => control('Take it down…')).toThrow();
-    await says(aView([], { people: [aPerson('ada'), aPerson('bo', { sees: false })] }));
-    expect(wordsOf(dialog())).toContain('Anybody can become the owner.');
-    expect(control('Take it down…')).toBeTruthy();
+    const withBo = (now: Partial<BoardPerson>) => says(aView([], { people: [aPerson('ada'), aPerson('bo', { sees: false, ...now })] }));
+    // The computer of Bo is off for some days.
+    await withBo({});
+    expect(() => control('Take it over')).toThrow();
+    await withBo({ gone: true });
+    expect(wordsOf(dialog())).toContain('Bo has left. Anybody can take the board over.');
+    expect(() => control('Take it down…')).toThrow();
+    await press('Take it over');
+    expect(sent(`PATCH ${AT}/app`)).toEqual([{ owner: 'ada' }]);
   });
 });
 

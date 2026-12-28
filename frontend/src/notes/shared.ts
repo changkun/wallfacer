@@ -1,5 +1,6 @@
 // What a note has to do with the team whose board the workspace shows.
 import { nameOf, titleOf } from '../team/board';
+import { leadOf, may } from '../team/rights';
 import type { useTeamStore } from '../team/team';
 import type { Note } from './server';
 
@@ -18,6 +19,6 @@ export function sharedBy({ shared }: Pick<Note, 'shared'>, { board }: Team): str
 export const authorOf = ({ shared }: Pick<Note, 'shared'>, { board }: Team) => (board && shared ? titleOf(board.view, shared.from || board.view.you) : '');
 
 /** Whether this person can end that it is shared. */
-export function canTakeBack({ shared }: Pick<Note, 'shared'>, { board }: Team): boolean {
-  return !!shared && !!board && (!shared.from || [shared.from, board.view.board.owner].includes(board.view.you));
+export function canTakeBack({ shared, project = '' }: Pick<Note, 'shared' | 'project'>, { board }: Team): boolean {
+  return !!shared && !!board && may(board.view, 'unshare', { author: shared.from || board.view.you, lead: leadOf(board.view, project) });
 }

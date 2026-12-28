@@ -1,9 +1,10 @@
-// What a person can do with a task on the board of their team, by the rules of its server
-// (internal/server/boards). A task that is on this computer has its own actions beside these.
+// What a person can do with a task on the board of their team. A task that is on this computer
+// has its own actions beside these.
 import type { BoardTask, SharedBoardView } from '../api/types';
 import { useAction } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
-import { isOver, nameOf, personOf, titleOf, type TeamBoard } from './board';
+import { isOver, nameOf, titleOf, type TeamBoard } from './board';
+import { hasLeft, holdersOf, may } from './rights';
 
 export type TeamStep = 'take' | 'decline' | 'ask' | 'call-off' | 'edit' | 'give-back' | 'take-away' | 'withdraw';
 
@@ -20,20 +21,22 @@ export const TEAM_STEPS: Record<TeamStep, { label: string; title: string; danger
 
 /** Those that the server allows, in the order in which they are offered. */
 export function stepsOf(view: SharedBoardView, task: BoardTask): TeamStep[] {
-  const { you, board, people } = view;
+  const { you, people } = view;
+  const held = holdersOf(view, task);
   const planned = task.status === 'backlog';
   const free = !task.owner;
-  const mine = task.owner === you;
+  const mine = may(view, 'work', held);
+  const answers = may(view, 'answer', held);
   const asked = task.asked === you;
   const allowed: Record<TeamStep, boolean> = {
     take: free && !isOver(task),
-    decline: asked,
+    decline: answers && asked,
     ask: free && planned && people.some((p) => p.sees && p.id !== you),
-    'call-off': !!task.asked && !asked && task.asked_by === you,
+    'call-off': answers && !!task.asked && !asked,
     edit: planned || mine,
     'give-back': mine && !isOver(task) && task.carried !== 'elsewhere',
-    'take-away': !free && !mine && !isOver(task) && (board.owner === you || !personOf(view, task.owner)?.sees),
-    withdraw: planned && (free || mine) && !task.carried && (task.reporter === you || board.owner === you),
+    'take-away': !free && !mine && !isOver(task) && (may(view, 'take', held) || hasLeft(view, task.owner)),
+    withdraw: planned && (free || mine) && !task.carried && may(view, 'withdraw', held),
   };
   return (Object.keys(allowed) as TeamStep[]).filter((step) => allowed[step]);
 }
