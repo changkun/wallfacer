@@ -12,6 +12,7 @@ import (
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // WorkBegins returns the commit after which the changes of a task in a folder begin. It
@@ -37,15 +38,22 @@ func (r *Runner) ToLookAt(ctx context.Context, task *store.Task) ([]look.File, e
 	h := r.homeOf(task.ID)
 	var all []look.File
 	for _, folder := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
-		paths, worktree := r.lookPaths(h, folder), task.WorktreePaths[folder]
-		if len(paths) == 0 || !onDisk(worktree) {
+		paths, c := r.lookPaths(h, folder), workcopy.Copy{Folder: folder, Dir: task.WorktreePaths[folder]}
+		away := c.State() == workcopy.Away
+		if len(paths) == 0 || !away && !onDisk(c.Dir) {
 			continue // it has landed there, or is lost, which the landing says
 		}
 		from, err := WorkBegins(ctx, task, folder)
 		if err != nil {
 			return nil, err
 		}
-		files, err := look.Read(ctx, folder, worktree, from, paths)
+		to := ""
+		if away {
+			if to, err = c.Content(ctx); err != nil {
+				return nil, err
+			}
+		}
+		files, err := look.Read(ctx, folder, workcopy.At(c.Dir), from, to, paths)
 		if err != nil {
 			return nil, err
 		}
@@ -69,7 +77,7 @@ func (l *landing) wantLooks(ctx context.Context, task *store.Task, p *part) erro
 			return err
 		}
 	}
-	files, err := look.Read(ctx, p.folder, p.worktree, from, paths)
+	files, err := look.Read(ctx, p.folder, p.worktree, from, "", paths)
 	if err != nil {
 		return err
 	}

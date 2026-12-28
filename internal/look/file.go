@@ -40,18 +40,25 @@ func Missing(now, seen []File) []File {
 }
 
 // Read returns the changes to the files that paths name, in the working copy dir of the
-// folder and since the commit from. What is not committed yet counts as well.
-func Read(ctx context.Context, folder, dir, from string, paths Paths) ([]File, error) {
+// folder and since the commit from. What is not committed yet counts as well. A working copy
+// without files is read at the commit to, which is empty for one that has them.
+func Read(ctx context.Context, folder, dir, from, to string, paths Paths) ([]File, error) {
 	if len(paths) == 0 {
 		return nil, nil
 	}
-	tracked, err := list(ctx, dir, "diff", "--name-only", "--no-renames", "-z", from, "--")
+	span := []string{from}
+	if to != "" {
+		span = append(span, to)
+	}
+	tracked, err := list(ctx, dir, slices.Concat([]string{"diff", "--name-only", "--no-renames", "-z"}, span, []string{"--"})...)
 	if err != nil {
 		return nil, err
 	}
-	untracked, err := list(ctx, dir, "ls-files", "-z", "--others", "--exclude-standard")
-	if err != nil {
-		return nil, err
+	var untracked []string
+	if to == "" {
+		if untracked, err = list(ctx, dir, "ls-files", "-z", "--others", "--exclude-standard"); err != nil {
+			return nil, err
+		}
 	}
 	var files []File
 	for _, path := range paths.Of(append(tracked, untracked...)) {
@@ -64,7 +71,7 @@ func Read(ctx context.Context, folder, dir, from string, paths Paths) ([]File, e
 	for i := range files {
 		f := &files[i]
 		prints.Go(func() (err error) {
-			f.Print, err = printOf(ctx, dir, from, f.Path, slices.Contains(untracked, f.Path))
+			f.Print, err = printOf(ctx, dir, span, f.Path, slices.Contains(untracked, f.Path))
 			return err
 		})
 	}
@@ -83,8 +90,8 @@ func list(ctx context.Context, dir string, args ...string) ([]string, error) {
 	return strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 }), nil
 }
 
-func printOf(ctx context.Context, dir, from, path string, untracked bool) (string, error) {
-	of := []string{from, "--", ":(literal)" + path}
+func printOf(ctx context.Context, dir string, span []string, path string, untracked bool) (string, error) {
+	of := append(slices.Clone(span), "--", ":(literal)"+path)
 	if untracked {
 		of = []string{"--no-index", "--", os.DevNull, path}
 	}

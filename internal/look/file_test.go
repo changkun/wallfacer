@@ -44,7 +44,7 @@ func commit(t *testing.T, dir string) string {
 // prints reads the changes to files below db since a commit, by their path.
 func prints(t *testing.T, dir, from string) map[string]string {
 	t.Helper()
-	files, err := look.Read(t.Context(), "/folder", dir, from, look.Paths{"db/"})
+	files, err := look.Read(t.Context(), "/folder", dir, from, "", look.Paths{"db/"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,10 +126,10 @@ func TestRead_WhatOthersChangeIsNoOtherChange(t *testing.T) {
 func TestRead_WithoutPathsOrWithoutTheCommit(t *testing.T) {
 	t.Parallel()
 	repo := testrepo.New(t, "db/a.sql", table)
-	if files, err := look.Read(t.Context(), repo, repo, "nothing", nil); err != nil || files != nil {
+	if files, err := look.Read(t.Context(), repo, repo, "nothing", "", nil); err != nil || files != nil {
 		t.Errorf("without a path there is %v, %v", files, err)
 	}
-	if _, err := look.Read(t.Context(), repo, repo, "nothing", look.Paths{"db/"}); err == nil {
+	if _, err := look.Read(t.Context(), repo, repo, "nothing", "", look.Paths{"db/"}); err == nil {
 		t.Error("a commit that is not there was read")
 	}
 }
