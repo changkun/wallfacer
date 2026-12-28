@@ -5,6 +5,7 @@ import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { api, ApiError } from '../api/client';
 import type { Task, TaskRecord } from '../api/types';
+import { byTakenBack } from '../task/takeBack';
 import { reason } from '../ui/action';
 import { inWorkspace, useOpenWorkspaceStore } from './openWorkspace';
 
@@ -21,6 +22,8 @@ export const useTaskStore = defineStore('tasks', () => {
   const others = ref(new Map<string, TaskRecord | null>());
 
   const byId = computed(() => new Map(tasks.value.map((t) => [t.id, t])));
+  /** For takenBackBy, which every finished card asks. */
+  const takingBack = computed(() => byTakenBack(tasks.value));
 
   /** The task; null when there is none, undefined while that is not known. See load. */
   function find(id: string): TaskRecord | null | undefined {
@@ -152,5 +155,5 @@ export const useTaskStore = defineStore('tasks', () => {
     return n;
   });
 
-  return { tasks, loaded, error, counts, archiveChanges, find, load, send, put, remove, replace, patch, refresh };
+  return { tasks, loaded, error, takingBack, counts, archiveChanges, find, load, send, put, remove, replace, patch, refresh };
 });

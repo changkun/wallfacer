@@ -243,7 +243,7 @@ export function useTaskActions() {
   /** What can be done with the task on this computer. */
   const offered = (task: State & Pick<Task, 'id'>) => actionsFor(task).filter((a) => {
     if (a === 'land') return landsByRule(task);
-    if (a === 'take-back') return !takenBackBy(task, tasks.tasks);
+    if (a === 'take-back') return !takenBackBy(task, tasks.takingBack);
     return a !== 'review' || config.server?.review_supported !== false;
   });
   const busy = (task: Pick<Task, 'id'>) => away.busy(task.id) || here.busy(task.id);

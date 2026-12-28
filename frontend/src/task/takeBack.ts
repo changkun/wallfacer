@@ -4,14 +4,23 @@ import type { Task } from '../api/types';
 
 type Related = Pick<Task, 'id' | 'status' | 'takes_back' | 'created_at' | 'merges'>;
 
+/** The tasks that take another one back, by the ID of that one, so that asking about one does not go through all. */
+export function byTakenBack<T extends Related>(tasks: readonly T[]): Map<string, T[]> {
+  const by = new Map<string, T[]>();
+  for (const t of tasks) {
+    if (t.takes_back && t.status !== 'cancelled') by.set(t.takes_back, [...by.get(t.takes_back) ?? [], t]);
+  }
+  return by;
+}
+
 /**
  * The task that takes this one back, or has done so. One whose own work was taken back in turn does not count, and
  * neither does one from before the task went on and landed again.
  */
-export function takenBackBy<T extends Related>(task: Pick<Task, 'id' | 'merges'>, tasks: readonly T[]): T | undefined {
+export function takenBackBy<T extends Related>(task: Pick<Task, 'id' | 'merges'>, by: ReadonlyMap<string, T[]>): T | undefined {
   const landed = Date.parse(task.merges?.at(-1)?.at ?? '');
-  const isOver = (by: T) => by.status === 'done' && (landed > Date.parse(by.created_at) || takenBackBy(by, tasks)?.status === 'done');
-  return tasks.find((t) => t.takes_back === task.id && t.status !== 'cancelled' && !isOver(t));
+  const isOver = (t: T) => t.status === 'done' && (landed > Date.parse(t.created_at) || takenBackBy(t, by)?.status === 'done');
+  return by.get(task.id)?.find((t) => !isOver(t));
 }
 
 /**

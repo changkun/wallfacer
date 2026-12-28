@@ -73,7 +73,7 @@ const notes = computed(() => [
   ...(props.task.status === 'committing' ? [standing(props.task)] : []),
   // In the line, its place there is what holds it up.
   ...notesOf(props.task, {
-    now: now.value, dependencies: waitsFor(props.task), takenBack: takenBackBy(props.task, tasks.tasks),
+    now: now.value, dependencies: waitsFor(props.task), takenBack: takenBackBy(props.task, tasks.takingBack),
     pull: props.task.status === 'committing' ? undefined : props.pull, look: props.look, turnsAlone: workspace.state?.workspace.turns_alone,
     implement: workspace.state?.automation.autoimplement, idleBy: rules.against('autoimplement'),
   }),

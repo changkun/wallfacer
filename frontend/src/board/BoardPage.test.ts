@@ -106,6 +106,18 @@ describe('the board', () => {
   });
 });
 
+describe('a card of a board with many', () => {
+  it('does not go through all tasks for itself', async () => {
+    serve({});
+    let asked = 0;
+    const many = Array.from({ length: 40 }, (_, i) => ({ id: `d${i}`, status: 'done' as const, commit_hashes: { '/repo': 'a1' }, get takes_back() { asked++; return undefined; } }));
+    useTaskStore().replace(many.map((t) => Object.defineProperties(aTask(), Object.getOwnPropertyDescriptors(t)) as Task));
+    await show(Page, { pinia });
+    expect(cards('Done')).toHaveLength(many.length);
+    expect(asked).toBeLessThan(5 * many.length);
+  });
+});
+
 describe('the dialogs of the board', () => {
   it('do not come back with it after the person has gone to another page', async () => {
     serve({});
