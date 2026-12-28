@@ -57,6 +57,7 @@ func TestAPIRoutes_JWTWithStaticKeySet_BypassesKeyCheck(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
 	// The token alone, from this machine, stands in for the key.
 	req.RemoteAddr = "127.0.0.1:5000"
+	req.Host = "localhost:8080"
 	req.Header.Set("Authorization", "Bearer "+tok)
 	rec := httptest.NewRecorder()
 	stack.ServeHTTP(rec, req)

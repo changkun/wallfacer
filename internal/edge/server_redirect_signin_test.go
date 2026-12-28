@@ -227,6 +227,7 @@ func TestStart_PortFallback_RedirectSignInOff(t *testing.T) {
 	// request past the server key check.
 	signedIn := httptest.NewRequest(http.MethodGet, "/login?org_id=", nil)
 	signedIn.RemoteAddr = "127.0.0.1:52100"
+	signedIn.Host = "localhost:8080"
 	for _, c := range cookies {
 		signedIn.AddCookie(c)
 	}
@@ -240,6 +241,7 @@ func TestStart_PortFallback_RedirectSignInOff(t *testing.T) {
 	// server key check's 401.
 	anon := httptest.NewRequest(http.MethodGet, "/login", nil)
 	anon.RemoteAddr = "127.0.0.1:52100"
+	anon.Host = "localhost:8080"
 	wantRedirectSignInUnavailable(t, "GET /login, signed out, from this machine", serve(sc, anon))
 
 	// The org switch ends in /login, so it is refused before it gives up the
@@ -247,6 +249,7 @@ func TestStart_PortFallback_RedirectSignInOff(t *testing.T) {
 	switchOrg := httptest.NewRequest(http.MethodPost, "/api/me/switch-org", strings.NewReader(`{"org_id":""}`))
 	switchOrg.Header.Set("Content-Type", "application/json")
 	switchOrg.RemoteAddr = "127.0.0.1:52100"
+	switchOrg.Host = "localhost:8080"
 	for _, c := range cookies {
 		switchOrg.AddCookie(c)
 	}
@@ -319,6 +322,7 @@ func TestStart_RequestedPortBound_RedirectSignInOn(t *testing.T) {
 	// back through /callback.
 	anon := httptest.NewRequest(http.MethodGet, "/login", nil)
 	anon.RemoteAddr = "127.0.0.1:52100"
+	anon.Host = "localhost:8080"
 	w = serve(sc, anon)
 	if w.Code != http.StatusFound {
 		t.Fatalf("GET /login, signed out, from this machine: status = %d, want 302; body %s", w.Code, w.Body.String())
@@ -330,6 +334,7 @@ func TestStart_RequestedPortBound_RedirectSignInOn(t *testing.T) {
 	// here is that the handler, not the server key check, answers.
 	back := httptest.NewRequest(http.MethodGet, "/callback?code=c&state=s", nil)
 	back.RemoteAddr = "127.0.0.1:52100"
+	back.Host = "localhost:8080"
 	w = serve(sc, back)
 	if w.Code != http.StatusFound || w.Header().Get("Location") != "/login" {
 		t.Errorf("GET /callback, signed out, from this machine: status = %d Location %q, want 302 to /login; body %s",
@@ -341,6 +346,7 @@ func TestStart_RequestedPortBound_RedirectSignInOn(t *testing.T) {
 	for _, target := range []string{"/login", "/callback?code=c&state=s"} {
 		remote := httptest.NewRequest(http.MethodGet, target, nil)
 		remote.RemoteAddr = "192.168.1.20:52100"
+		remote.Host = "localhost:8080"
 		if w := serve(sc, remote); w.Code != http.StatusUnauthorized {
 			t.Errorf("GET %s, signed out, from another host: status = %d, want 401", target, w.Code)
 		}
@@ -364,6 +370,7 @@ func TestStart_OrgSwitch_ClearsSessionAndReachesLogin(t *testing.T) {
 	switchOrg := httptest.NewRequest(http.MethodPost, "/api/me/switch-org", strings.NewReader(`{"org_id":""}`))
 	switchOrg.Header.Set("Content-Type", "application/json")
 	switchOrg.RemoteAddr = "127.0.0.1:52100"
+	switchOrg.Host = "localhost:8080"
 	switchOrg.AddCookie(cookies[0])
 	w := serve(sc, switchOrg)
 	if w.Code != http.StatusOK {
@@ -391,6 +398,7 @@ func TestStart_OrgSwitch_ClearsSessionAndReachesLogin(t *testing.T) {
 	// The browser follows the redirect with the session gone.
 	follow := httptest.NewRequest(http.MethodGet, body.Redirect, nil)
 	follow.RemoteAddr = "127.0.0.1:52100"
+	follow.Host = "localhost:8080"
 	w = serve(sc, follow)
 	if w.Code != http.StatusFound {
 		t.Fatalf("GET %s without a session: status = %d, want 302; body %s", body.Redirect, w.Code, w.Body.String())

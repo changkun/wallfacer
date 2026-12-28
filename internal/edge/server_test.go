@@ -424,6 +424,7 @@ func TestRoutes_ServesVueSPA(t *testing.T) {
 	rr := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.RemoteAddr = "127.0.0.1:4321"
+	req.Host = "localhost:8080"
 	mux.ServeHTTP(rr, req)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("GET /: status %d, want 200", rr.Code)

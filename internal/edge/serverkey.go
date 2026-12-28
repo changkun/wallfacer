@@ -94,9 +94,7 @@ func loadOrCreateSecret(path, label string) (string, error) {
 // server API key. GET / is deliberately public so the SPA shell loads, which
 // makes the injected key the one secret an anonymous caller could read; it is
 // released only to a caller that already holds it (Authorization: Bearer or
-// ?token=, the same forms requireKey accepts) or that connects from
-// this machine. RemoteAddr is the TCP peer, never a forwarded header, so a
-// reverse proxy in front of the server does not make every client loopback.
+// ?token=, the same forms requireKey accepts) or that sits at this computer.
 func indexKeyAllowed(r *http.Request, key string) bool {
 	if key == "" {
 		return false
@@ -107,5 +105,5 @@ func indexKeyAllowed(r *http.Request, key string) bool {
 	if tok := r.URL.Query().Get("token"); tok != "" && bearer.Equal(tok, key) {
 		return true
 	}
-	return isLoopbackPeer(r.RemoteAddr)
+	return fromThisComputer(r)
 }

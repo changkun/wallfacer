@@ -100,6 +100,7 @@ func TestIndexKeyAllowed(t *testing.T) {
 			}
 			r := httptest.NewRequest(http.MethodGet, target, nil)
 			r.RemoteAddr = tc.remote
+			r.Host = "localhost:8080"
 			if tc.bearer != "" {
 				r.Header.Set("Authorization", "Bearer "+tc.bearer)
 			}

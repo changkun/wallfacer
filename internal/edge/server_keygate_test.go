@@ -52,6 +52,7 @@ func keyGateRequest(t *testing.T, target, peer, bearer string, cookies []*http.C
 	t.Cleanup(cancel)
 	req := httptest.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	req.RemoteAddr = peer
+	req.Host = "localhost:8080"
 	if bearer != "" {
 		req.Header.Set("Authorization", "Bearer "+bearer)
 	}
@@ -105,6 +106,51 @@ func TestStart_LocalKeyGate_IdentityDoesNotReplaceKeyFromAnotherHost(t *testing.
 			w := serve(sc, keyGateRequest(t, tc.target, tc.peer, tc.bearer, tc.cookies))
 			if w.Code != tc.want {
 				t.Errorf("GET %s with %s: status = %d, want %d; body %s", tc.target, tc.name, w.Code, tc.want, w.Body.String())
+			}
+		})
+	}
+}
+
+// TestStart_KeyIsForThisComputerOnly holds that the page of the console has the key
+// of the server only for somebody at this computer. A proxy on it, and a website
+// whose name leads to it, connect from the same address.
+func TestStart_KeyIsForThisComputerOnly(t *testing.T) {
+	_, jwks := lateretest.Keys(t)
+	isolateKeyGateEnv(t)
+	sc, configDir := runServerOn(t, 0, "AUTH_JWKS_URL="+jwks.URL+"\n")
+	key, cookies := ReadServerAPIKey(configDir), sessionCookies(t, 0, configDir)
+
+	for _, tt := range []struct {
+		name, peer, host string
+		header           string
+		want             bool
+	}{
+		{"by the name of this computer", keyGateLoopbackPeer, "localhost:8080", "", true},
+		{"by its address", keyGateLoopbackPeer, "127.0.0.1:8080", "", true},
+		{"by its address, version 6", "[::1]:52100", "[::1]:8080", "", true},
+		{"without a port", keyGateLoopbackPeer, "localhost", "", true},
+		{"from another computer", keyGateRemotePeer, "localhost:8080", "", false},
+		{"by the name of a website", keyGateLoopbackPeer, "rebound.example:8080", "", false},
+		{"through a tunnel", keyGateLoopbackPeer, "board.example.com", "X-Forwarded-For", false},
+		{"through a proxy that hides the name", keyGateLoopbackPeer, "localhost:8080", "X-Forwarded-For", false},
+		{"through a proxy that names itself", keyGateLoopbackPeer, "localhost:8080", "Forwarded", false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ask := func(target string, cookies []*http.Cookie) *httptest.ResponseRecorder {
+				req := keyGateRequest(t, target, tt.peer, "", cookies)
+				req.Host = tt.host
+				if tt.header != "" {
+					req.Header.Set(tt.header, "203.0.113.9")
+				}
+				return serve(sc, req)
+			}
+			if got := strings.Contains(ask("/board", nil).Body.String(), key); got != tt.want {
+				t.Errorf("the page has the key: %v, want %v", got, tt.want)
+			}
+			// Somebody who is signed in needs no key at this computer.
+			want := map[bool]int{true: http.StatusOK, false: http.StatusUnauthorized}[tt.want]
+			if got := ask("/api/config", cookies).Code; got != want {
+				t.Errorf("signed in: status %d, want %d", got, want)
 			}
 		})
 	}

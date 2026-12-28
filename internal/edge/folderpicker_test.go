@@ -59,6 +59,7 @@ func TestHostRoute_PickFolder(t *testing.T) {
 	call := func(fn http.HandlerFunc) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodPost, "/", nil)
 		req.RemoteAddr = from
+		req.Host = "localhost:8080"
 		rec := httptest.NewRecorder()
 		fn(rec, req)
 		return rec

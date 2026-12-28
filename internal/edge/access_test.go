@@ -337,6 +337,7 @@ func TestRequireKey_SignInRoutes(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			req := httptest.NewRequest(tc.method, tc.target, nil)
 			req.RemoteAddr = tc.peer
+			req.Host = "localhost:8080"
 			rec := httptest.NewRecorder()
 			next.ServeHTTP(rec, req)
 			if rec.Code != tc.want {
@@ -384,6 +385,7 @@ func TestRequireKey_IdentityBypass(t *testing.T) {
 			}))
 			req := httptest.NewRequest(http.MethodGet, tc.target, nil)
 			req.RemoteAddr = tc.peer
+			req.Host = "localhost:8080"
 			if tc.bearer != "" {
 				req.Header.Set("Authorization", "Bearer "+tc.bearer)
 			}

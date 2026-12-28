@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"latere.ai/x/pkg/bearer"
@@ -15,6 +16,7 @@ import (
 	"latere.ai/x/wallfacer/internal/apicontract"
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/pkg/loopback"
 )
 
 // limitBody limits the size of the request body for downstream handlers.
@@ -91,11 +93,11 @@ func refuseForeignOrigin(serverHostPort string) func(http.Handler) http.Handler 
 //
 // A request that already carries an identity, from the session cookie or a
 // token (see latere.CookieAuth and latere.OptionalAuth), passes without the key only
-// when its TCP peer is loopback. The index page already hands such a peer the
-// key (see indexKeyAllowed in internal/edge), so the identity grants it nothing
-// it could not present anyway. A peer on another host needs the key whatever
-// identity it presents: an identity says who the caller is, not that the owner
-// of this machine admitted them.
+// from this computer. The index page already hands such a caller the key (see
+// indexKeyAllowed), so the identity grants it nothing it could not present
+// anyway. Any other caller needs the key whatever identity it presents: an
+// identity says who the caller is, not that the owner of this machine admitted
+// them.
 func requireKey(apiKey string) func(http.Handler) http.Handler {
 	key := strings.TrimSpace(apiKey)
 	// Constant-time compares: a plain == returns on the first differing byte and
@@ -109,7 +111,7 @@ func requireKey(apiKey string) func(http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
-			if _, ok := auth.PrincipalFromContext(r.Context()); ok && isLoopbackPeer(r.RemoteAddr) {
+			if _, ok := auth.PrincipalFromContext(r.Context()); ok && fromThisComputer(r) {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -148,10 +150,10 @@ func keyInURLMatcher() func(*http.Request) bool {
 // navigations, which cannot carry an Authorization header, and a signed-out
 // browser has no session to pass the key check with either.
 //
-// They pass only from a peer on this machine. A session passes the key check,
-// so a peer on another host that could reach both routes would sign in with an
-// account of its own and hold a session the key no longer stops. A loopback peer
-// is handed the key with the index page, so admitting it grants nothing it could
+// They pass only from this computer. A session passes the key check, so another
+// caller that could reach both routes would sign in with an account of its own
+// and hold a session the key no longer stops. A caller from this computer is
+// handed the key with the index page, so admitting it grants nothing it could
 // not already present.
 //
 // The ways to sign out need a credential. They sign the whole machine out,
@@ -159,20 +161,26 @@ func keyInURLMatcher() func(*http.Request) bool {
 // signed-in browser reaches them through its session.
 func signInRoute(r *http.Request) bool {
 	return r.Method == http.MethodGet && (r.URL.Path == "/login" || r.URL.Path == "/callback") &&
-		isLoopbackPeer(r.RemoteAddr)
+		fromThisComputer(r)
 }
 
-// isLoopbackPeer reports whether remoteAddr, a host:port TCP peer address as
-// in http.Request.RemoteAddr, is a loopback IP: the caller runs on this
-// machine. It reads the peer address and never a forwarded header, so a
-// reverse proxy on another host does not make its clients loopback.
-func isLoopbackPeer(remoteAddr string) bool {
-	host, _, err := net.SplitHostPort(remoteAddr)
+// passedOn are the headers in which a proxy names the caller that it speaks for.
+var passedOn = []string{"Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "X-Real-Ip"}
+
+// fromThisComputer reports whether the person who sends r sits at this computer.
+// The connection has to come from it, and that is not enough: a proxy or a tunnel
+// on this computer connects from here for everybody, and says so in a header. The
+// address that the browser was given has to name this computer as well, because a
+// website can have its own name lead here, and its page would then read what the
+// console is told. A proxy that hides both is not noticed.
+func fromThisComputer(r *http.Request) bool {
+	peer, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		host = remoteAddr
+		return false
 	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
+	asked, _ := splitHostPortDefault(r.Host, "http")
+	return loopback.Host(peer) && loopback.Host(asked) &&
+		!slices.ContainsFunc(passedOn, func(name string) bool { return r.Header.Get(name) != "" })
 }
 
 // openMatcher returns a function that reports whether a request needs no key:

@@ -54,7 +54,7 @@ type pickedFolder struct {
 // Wallfacer runs on, so it is of no use to a browser on another machine, or
 // without a screen.
 func folderWindow(r *http.Request) []string {
-	if !isLoopbackPeer(r.RemoteAddr) {
+	if !fromThisComputer(r) {
 		return nil
 	}
 	if runtime.GOOS == "linux" && os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {

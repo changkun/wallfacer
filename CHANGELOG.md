@@ -720,6 +720,12 @@ Before you update:
 
 ### Fixed
 
+- **The key of the console is given only to a browser at this computer.** Whoever opened the
+  console through a proxy or a tunnel on your computer got it with the page, and so could a
+  website whose name was made to lead there. With the key, one can start agents. If you have
+  opened your console to others in this way, delete `~/.wallfacer/server-api-key` and start
+  Wallfacer again: it makes a new key.
+
 - With `diff.mnemonicPrefix` in your git settings, the changes of a task showed wrong paths,
   such as `w/main.go`, and comments on lines named them too.
 
