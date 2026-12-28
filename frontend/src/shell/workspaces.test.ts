@@ -1,11 +1,12 @@
 // The controls around workspaces: changing, setting up, and their branches.
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { CoordinationStatus, Workspace } from '../api/types';
+import type { Workspace } from '../api/types';
 import { useConnection } from '../lib/connection';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useToastStore } from '../ui/toast';
-import { alerts, aWorkspace, connection, control, FakeStream, field, fill, gone, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { anOrganization, chess, joined } from '../../tests/organizations';
+import { alerts, aWorkspace, connection, control, FakeStream, field, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
 import { aRepository } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
 import { useTaskStore } from '../stores/tasks';
@@ -49,6 +50,21 @@ describe('the list of workspaces', () => {
     expect(control(/^site/).textContent).toContain('2 running, 1 waiting');
   });
 
+  it('has them by whom they belong to, once that is not the same for all', async () => {
+    const [mine, club] = [{ ...one, organization: '' }, { ...two, organization: chess().id }];
+    useWorkspacesStore().workspaces = [mine, club, { ...empty, organization: 'https://left.example.com/x' }];
+    serve({ 'GET /api/workspaces': { workspaces: [mine, club, empty] }, 'GET /api/organizations': joined([anOrganization(), chess()]) });
+    await menu();
+    const search = document.querySelector<HTMLInputElement>('[role="combobox"]')!;
+    const groups = () => [...document.querySelectorAll('.workspace-panel [role="group"]')].map((g) => [g.getAttribute('aria-label'), ...[...g.querySelectorAll('.workspace-label')].map(wordsOf)]);
+    expect(groups()).toEqual([['Chess club', 'site'], ['Only you', 'app', 'old']]);
+    // The arrows go the same way.
+    await key(search, 'ArrowDown');
+    expect(wordsOf(document.querySelector('[aria-selected="true"]')!)).toContain('app');
+    await fill(search, 'sit');
+    expect(groups()).toEqual([['Chess club', 'site']]);
+  });
+
   it('opens another one', async () => {
     const server = serve({ 'POST /api/workspaces/two/open': aWorkspace('two', two.folders), 'GET /tasks': [] });
     await menu();
@@ -85,7 +101,7 @@ describe('the list of workspaces', () => {
   it('is asked for when a workspace is open that is not in it', async () => {
     const server = serve({ 'GET /api/workspaces': { workspaces: [one, { ...two, id: 'four', name: 'new here' }] } });
     await show(WorkspaceMenu, { pinia, props: { collapsed: false } });
-    expect(server.calls).toEqual([]);
+    expect(server.sent('GET /api/workspaces')).toEqual([]);
     openWorkspace('four', two.folders);
     await settle();
     expect(control('Workspace: new here. Not connected.')).toBeTruthy();
@@ -113,7 +129,7 @@ describe('the list of workspaces', () => {
     await show(WorkspaceMenu, { pinia, props: { collapsed: false } });
     openWorkspace('two', two.folders);
     await settle();
-    expect(server.calls.map((c) => c.call)).toEqual(['GET /api/workspaces']);
+    expect(server.sent('GET /api/workspaces')).toHaveLength(1);
     expect(useWorkspacesStore().workspaces[0].id).toBe('two');
   });
 
@@ -276,9 +292,8 @@ describe('the branches', () => {
 });
 
 describe('the settings of a workspace', () => {
-  const ALONE: CoordinationStatus = { available: false, opted_in: false, signed_in: false, connected: false, auth_rejected: false };
   const dialog = async (answers: Parameters<typeof serve>[0]) => {
-    const server = serve({ 'GET /api/coordination/status': ALONE, ...answers });
+    const server = serve({ 'GET /api/organizations': joined([]), ...answers });
     await show(WorkspaceDialog, { pinia });
     useUiStore().editWorkspaceId = 'two';
     await settle();

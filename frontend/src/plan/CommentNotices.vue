@@ -5,6 +5,7 @@ import { computed } from 'vue';
 import CommentCard from '../comments/CommentCard.vue';
 import LostComments from '../comments/LostComments.vue';
 import { useThreadStore, type Thread } from '../comments/threads';
+import { useOrganizationsStore } from '../stores/organizations';
 import { useSpecStore } from '../stores/specs';
 import { useAction } from '../ui/action';
 import { useSharingStore } from './sharing';
@@ -14,6 +15,7 @@ const props = defineProps<{ path: string; folder: string }>();
 
 const specs = useSpecStore();
 const comments = useThreadStore();
+const organizations = useOrganizationsStore();
 const sharing = useSharingStore();
 /** No page shows what was said about a spec that is gone. */
 const isGone = (t: Thread) => specs.loaded && t.receiver?.kind === 'chat' && !specs.find(t.path, t.folder || undefined) && !specs.folders.some((f) => f.roadmap?.path === t.path);
@@ -21,7 +23,7 @@ const lost = computed(() => comments.of('')
   .filter((t) => t.from === 0 && (isOn(t, props) || isGone(t)))
   .map((t) => ({ id: t.id, path: isOn(t, props) ? '' : t.path, lines: t.lines, resolved: t.state === 'resolved', thread: t })));
 const turnOn = useAction(async () => {
-  await sharing.turnOn();
+  await organizations.connect(true);
   await comments.load('');
 }, { failed: 'Comments are still only yours.' });
 </script>
@@ -39,8 +41,9 @@ const turnOn = useAction(async () => {
     <template v-if="sharing.available">
       <p v-if="sharing.signedOut">Sign in to see what your team says about specs.</p>
       <p v-else-if="!sharing.on">
-        <span>Only you see your comments. Shared, everybody in {{ sharing.joined ? `“${sharing.joined.organization}”` : 'your organization' }} who works on this repository sees those on specs.</span>
-        <button type="button" class="btn quiet" :disabled="turnOn.busy()" @click="turnOn.run()">Share comments</button>
+        <span v-if="sharing.organization">The connection to {{ sharing.organization.name }} is off, so only you see your comments.</span>
+        <span v-else>Only you see your comments. Shared, everybody in your organization who works on this repository sees those on specs.</span>
+        <button type="button" class="btn quiet" :disabled="turnOn.busy()" @click="turnOn.run()">{{ sharing.organization ? 'Turn it on' : 'Share comments' }}</button>
       </p>
       <p v-else-if="sharing.trouble" role="status">{{ sharing.trouble }}</p>
       <p v-if="comments.unreadable.length">

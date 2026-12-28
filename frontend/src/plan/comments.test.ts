@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import type { OrganizationsHere } from '../api/types';
 import type { CommentThread, SpecCommentPerson } from '../api/types.gen';
 import { aThread, keepingComments, said } from '../../tests/comments';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { anOrganization, joined } from '../../tests/organizations';
 import { alerts, control, FakeStream, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn } from '../../tests/page';
 import { aSpec, aTree } from '../../tests/specs';
 import PlanPage from './PlanPage.vue';
@@ -11,7 +14,6 @@ import PlanPage from './PlanPage.vue';
 vi.mock('../lib/mermaidRender', () => ({ enhanceMermaid: vi.fn(), watchThemeReinit: vi.fn() }));
 
 const WS = '/home/ada/shop';
-const joined = { server: 'https://wallfacer.example.com', person_id: 'p-1', person: 'Ada', organization: 'Acme' };
 /** One on the sentence in the middle of the spec. */
 const onCart = (id: string, state: CommentThread['state'] = 'open', over: Partial<CommentThread> = {}) => aThread(id, state, {
   path: 'specs/a.md', from: 7, to: 7, lines: 'The cart is emptied.', receiver: { kind: 'chat', id: '', name: '' }, ...over,
@@ -21,17 +23,18 @@ const teams = (id: string, over: Partial<CommentThread> = {}) => onCart(id, 'ope
 let threads: CommentThread[];
 let people: Record<string, SpecCommentPerson>;
 let unreadable: string[];
-let status: Record<string, unknown>;
+/** With nothing joined, comments go over the server that Wallfacer was started with. */
+let now: OrganizationsHere;
 let answers: Record<string, unknown>;
 let server: ReturnType<typeof serve>;
 beforeEach(() => {
   threads = [onCart('c1')];
   people = {};
   unreadable = [];
-  status = { available: true, opted_in: true, signed_in: true, connected: true, state: 'connected' };
+  now = joined([], { comments: 'connected' });
 });
 
-async function open(options: { auth?: boolean; me?: unknown; wide?: boolean } = {}) {
+async function open(options: { auth?: boolean; me?: unknown; wide?: boolean; of?: string } = {}) {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(options.wide === false ? 500 : 1000);
   const pinia = stores();
   answers = {
@@ -40,13 +43,14 @@ async function open(options: { auth?: boolean; me?: unknown; wide?: boolean } = 
     'GET /explorer/task-prompts': [],
     'GET /explorer/file': '---\ntitle: x\n---\n\nIntro.\n\nThe cart is emptied.\nAt midnight.\n\nLast.\n',
     'GET /api/auth/me': options.me ?? null,
-    'GET /api/coordination/status': () => status,
+    'GET /api/organizations': () => now,
     'GET /agent/sessions?includeArchived=true': { threads: [], active_id: '', busy_thread_id: '' },
     'PATCH /agent/sessions/s1': {},
     ...keepingComments('', threads, () => ({ people, unreadable })),
   };
   server = serve(answers);
   openWorkspace('one', [WS]);
+  useOpenWorkspaceStore().state!.workspace.organization = options.of ?? '';
   useConfigStore().$patch({ server: { auth_enabled: options.auth ?? false } as never });
   if (options.me) useAuthStore().$patch({ me: options.me, loaded: true } as never);
   return show(PlanPage, { pinia, at: '/plan?spec=specs/a.md' });
@@ -198,20 +202,35 @@ describe('the comments of a team', () => {
     expect(card().textContent).toContain('Words of c1');
   });
   it('need no sign-in on a computer that is connected to a server', async () => {
-    status.joined = joined;
-    await open({ auth: true, me: null });
+    now = joined();
+    await open({ auth: true, me: null, of: anOrganization().id });
     expect(text()).not.toContain('Sign in');
   });
   it('are shared once the person says so, who is told with whom', async () => {
-    status = { ...status, opted_in: false, joined };
+    now = joined([], { on: false, comments: 'off' });
     await open();
-    answers['POST /api/coordination/opt-in'] = () => { status.opted_in = true; return {}; };
-    expect(text()).toContain('Only you see your comments. Shared, everybody in “Acme” who works on this repository sees those on specs.');
+    answers['PUT /api/organizations'] = () => { now = joined([], { comments: 'connected' }); };
+    expect(text()).toContain('Only you see your comments. Shared, everybody in your organization who works on this repository sees those on specs.');
     await press('Share comments');
+    expect(server.sent('PUT /api/organizations')).toEqual([{ on: true }]);
     expect(text()).not.toContain('Only you see');
   });
+  it('do not go to the organization while the connection to it is off', async () => {
+    now = joined([anOrganization({ state: 'off' })], { on: false });
+    await open({ of: anOrganization().id });
+    answers['PUT /api/organizations'] = () => { now = joined(); };
+    expect(text()).toContain('The connection to Acme is off, so only you see your comments.');
+    await press('Turn it on');
+    expect(text()).not.toContain('only you see');
+  });
+  it('are nobody else’s in a workspace that belongs to none', async () => {
+    now = joined();
+    await open();
+    await unfold();
+    expect(text()).not.toMatch(/share|only you|only on this/i);
+  });
   it('are no matter without a server', async () => {
-    status = { available: false, opted_in: false, signed_in: false, connected: false, state: 'no-server' };
+    now = joined([]);
     await open();
     expect(text()).not.toMatch(/share|only on this/i);
     await unfold();
@@ -226,21 +245,21 @@ describe('the comments of a team', () => {
     expect(text()).not.toContain('are not here');
   });
   it.each([
-    ['unauthorized', undefined, 'the comment server refuses your sign-in'], ['connecting', undefined, 'Connecting to the comment server…'],
-    ['unauthorized', joined, 'the server no longer knows this computer'], ['signed-out', joined, 'Connect it to the server again'],
-  ])('do not come while the connection is %s', async (state, joined, words) => {
-    status = { ...status, connected: false, state, joined };
-    await open();
+    ['refused', '', 'the comment server refuses your sign-in'], ['connecting', '', 'Connecting to the comment server…'],
+    ['refused', anOrganization().id, 'the server no longer knows this computer'], ['signed-out', anOrganization().id, 'Join the organization again'],
+  ] as const)('do not come while the connection is %s', async (state, of, words) => {
+    now = of ? joined([anOrganization({ state })]) : joined([], { comments: state });
+    await open({ of });
     expect(text()).toContain(words);
   });
   it('come as soon as the computer is connected', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     onTestFinished(() => { vi.useRealTimers(); });
-    const connected = status;
-    status = { ...status, connected: false, state: 'connecting' };
+    const connected = now;
+    now = joined([], { comments: 'connecting' });
     await open();
     expect(text()).toContain('Connecting');
-    status = connected;
+    now = connected;
     vi.advanceTimersByTime(5000);
     await vi.waitFor(() => expect(text()).not.toContain('Connecting'));
   });

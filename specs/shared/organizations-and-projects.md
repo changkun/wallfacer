@@ -257,7 +257,7 @@ of the server that confirms it.
 
 ### On the screen
 
-- The menu of workspaces groups them under the names of the organizations, and those of the person under **Only yours**, as soon as there
+- The menu of workspaces groups them under the names of the organizations, and those of the person under **Only you**, as soon as there
   are two groups.
 - The settings of a workspace say under **Team** whom it belongs to. While it shows a board of the team, that is fixed.
 - A new workspace asks for it when the computer has joined two or more.

@@ -119,7 +119,7 @@ async function remove() {
         </div>
       </div>
 
-      <TeamSettings :workspace="workspace" :open="workspaces.isActive(workspace.id)" :busy="saving.busy('shown')" @hide="save({ shown: false })" />
+      <TeamSettings :workspace="workspace" :open="workspaces.isActive(workspace.id)" :busy="saving.busy" @save="save" />
 
       <template v-if="rules.here && workspaces.isActive(workspace.id)">
         <h3 class="workspace-heading">Rules of {{ rules.here.organization }}</h3>

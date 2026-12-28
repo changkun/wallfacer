@@ -2,10 +2,12 @@
 // Tells a person whose own board is empty that the team has one for a repository that they
 // have here.
 import { computed } from 'vue';
+import { useOrganizationsStore } from '../stores/organizations';
 import AppIcon from '../ui/AppIcon.vue';
 import { shortRepository } from './board';
 import { useUnopenedBoards } from './openBoard';
 
+const organizations = useOrganizationsStore();
 const { boards, open, busy } = useUnopenedBoards();
 const complete = computed(() => boards.value.filter((b) => !b.missing.length));
 </script>
@@ -13,7 +15,7 @@ const complete = computed(() => boards.value.filter((b) => !b.missing.length));
 <template>
   <div v-for="b in complete" :key="b.id" class="team-news">
     <AppIcon name="team" :size="14" />
-    <p>Your team has the board <strong>{{ b.name }}</strong> for {{ b.repositories.map(shortRepository).join(' and ') }}.</p>
+    <p>{{ organizations.of(b.organization)?.name ?? 'Your team' }} has the board <strong>{{ b.name }}</strong> for {{ b.repositories.map(shortRepository).join(' and ') }}.</p>
     <button type="button" class="btn quiet lead" :disabled="busy()" @click="open(b)">Open it</button>
   </div>
 </template>

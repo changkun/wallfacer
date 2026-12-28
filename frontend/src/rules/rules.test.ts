@@ -1,6 +1,7 @@
 // What the rules of an organization change on the screens of a workspace.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { settingsWith } from '../../tests/models';
+import { joined } from '../../tests/organizations';
 import { alerts, aWorkspace, control, FakeStream, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
 import { underRules } from '../../tests/rules';
 import { aTask } from '../../tests/task';
@@ -104,7 +105,7 @@ describe('a choice of the model', () => {
 
 describe('the settings of a workspace', () => {
   const settings = async (id: string, answer: unknown = { holders: {} }) => {
-    serve({ 'GET /api/coordination/status': {}, 'GET /shipping/proposals': { proposals: [] }, 'GET /rules/holders': answer });
+    serve({ 'GET /api/organizations': joined([]), 'GET /shipping/proposals': { proposals: [] }, 'GET /rules/holders': answer });
     useWorkspacesStore().workspaces = ['one', 'two'].map((w) => aWorkspace(w, ['/srv/app', '/srv/tool']).workspace);
     await show(WorkspaceDialog, { pinia });
     useUiStore().editWorkspaceId = id;

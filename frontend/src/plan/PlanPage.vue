@@ -12,6 +12,7 @@ import { useFileComments } from '../comments/fileComments';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { useOrganizationsNow } from '../stores/organizations';
 import { useSpecStore } from '../stores/specs';
 import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
@@ -19,7 +20,6 @@ import CommentNotices from './CommentNotices.vue';
 import PlanStart from './PlanStart.vue';
 import PromptPage from './PromptPage.vue';
 import RoadmapPage from './RoadmapPage.vue';
-import { useSharingStatus } from './sharing';
 import SpecList from './SpecList.vue';
 import SpecPage from './SpecPage.vue';
 import { MAX, MIN, usePaneWidth } from './usePaneWidth';
@@ -34,7 +34,7 @@ usePlanAddress();
 const { width, folded, fold, resize, drag } = usePaneWidth();
 
 useFileComments();
-useSharingStatus();
+useOrganizationsNow();
 useSse({ url: () => inWorkspace('/specs/stream'), listeners: { snapshot: (data) => specs.applyTree(data as SpecTree) } });
 onMounted(() => {
   watchThemeReinit();

@@ -7,6 +7,7 @@ import AppIcon from '../ui/AppIcon.vue';
 import { useLayer } from '../ui/layers';
 import { usePlace } from '../ui/place';
 import { useConnection } from '../lib/connection';
+import { useOrganizationsStore } from '../stores/organizations';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import WorkspaceInitial from './WorkspaceInitial.vue';
@@ -16,6 +17,8 @@ defineProps<{ collapsed: boolean }>();
 
 const ui = useUiStore();
 const workspaces = useWorkspacesStore();
+// Asked now, so that the menu opens with its groups.
+const organizations = useOrganizationsStore();
 const link = useConnection();
 
 const { showWorkspaces: open } = storeToRefs(ui);
@@ -27,7 +30,11 @@ useLayer(panel, () => open.value, { modal: false, anchor: button, close });
 
 // Another window may have added, renamed or deleted one, and the one opened last
 // comes first.
-watch(open, (on) => { if (on) void workspaces.list(); });
+watch(open, (on) => {
+  if (!on) return;
+  void workspaces.list();
+  void organizations.here.reload();
+});
 watch(() => workspaces.activeId, (id, before) => {
   if (id && (before || !workspaces.workspaces.some((w) => w.id === id))) void workspaces.list();
 });

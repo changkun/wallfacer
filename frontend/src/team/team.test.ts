@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BoardTask, SharedBoardView, Task, TeamBoardState } from '../api/types';
 import { aBoardTask, aDetail, aView, hoursAgo } from '../../tests/board';
 import { settingsWith } from '../../tests/models';
+import { anOrganization, chess, joined } from '../../tests/organizations';
 import { aFile, aKept, drop as dropFiles, keeping, listed } from '../../tests/files';
 import { alerts, aWorkspace, control, FakeStream, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../tests/page';
 import { SEARCH, withProjects } from '../../tests/projects';
@@ -27,7 +28,6 @@ const Page = {
   setup() { useLiveTasks(); return { ui: useUiStore() }; },
   template: '<WorkspaceMenu :collapsed="false" /><component :is="ui.topbarActions" /><BoardPage /><TaskDialogs /><WorkspaceDialog /><OpenBoardDialog /><ConfirmDialog /><Toaster />',
 };
-const JOINED = { available: true, opted_in: true, signed_in: true, connected: true, auth_rejected: false, joined: { server: 'https://team.example.com', person_id: 'ada', person: 'Ada', organization: 'Acme' } };
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
@@ -56,7 +56,7 @@ const about = (id: string) => {
   };
 };
 async function open(tasks: Task[], view: SharedBoardView | null, answers: Parameters<typeof serve>[0] = {}, at = '/board') {
-  const server = serve({ 'GET /api/team/boards': { boards: [] }, 'GET /api/coordination/status': JOINED, ...answers });
+  const server = serve({ 'GET /api/team/boards': { boards: [] }, 'GET /api/organizations': joined(), ...answers });
   useTaskStore().replace(tasks);
   const page = await show(Page, { pinia, at });
   stream().begin();
@@ -314,8 +314,9 @@ describe('a new task', () => {
 });
 
 describe('the settings of a workspace', () => {
+  const ofAcme = { ...aWorkspace('one', ['/srv/app']).workspace, organization: anOrganization().id };
   const settings = async (more: Partial<ReturnType<typeof aWorkspace>['workspace']>, view: SharedBoardView | null, answers: Parameters<typeof serve>[0] = {}) => {
-    const ws = { ...aWorkspace('one', ['/srv/app']).workspace, ...more };
+    const ws = { ...ofAcme, ...more };
     useWorkspacesStore().workspaces = [ws];
     const { server } = await open([], view, { 'GET /': aWorkspace('one', ['/srv/app']), ...answers });
     useUiStore().editWorkspaceId = 'one';
@@ -325,12 +326,33 @@ describe('the settings of a workspace', () => {
   const team = () => document.querySelector('section[aria-label="Team"]');
 
   it('share its board with the team, after they have said what that stores', async () => {
-    const server = await settings({}, null, { 'POST /team': { ...aWorkspace('one', ['/srv/app']).workspace, team_board: 'app' } });
+    const server = await settings({}, null, { 'POST /team': { ...ofAcme, team_board: 'app' } });
     await press('Share…', team()!);
     expect(wordsOf(dialog())).toContain('are stored on https://team.example.com');
     await press('Share the board', dialog());
     expect(server.sent('POST /team')).toEqual([{}]);
     expect(wordsOf(team()!)).toContain('It shows a board of the team');
+  });
+
+  it('say to whom it belongs, and give it to somebody else', async () => {
+    const two = joined([anOrganization(), chess()]);
+    const server = await settings({}, null, { 'GET /api/organizations': two, 'PUT /api/workspaces/one': (body: object) => ({ ...ofAcme, ...body }) });
+    expect(wordsOf(team()!)).toContain('Its rules hold here');
+    await press(/^Belongs to/, team()!);
+    expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['Acme', 'Chess club', 'Only you']);
+    await pick('Chess club');
+    expect(wordsOf(team()!)).toContain('Share this board with Chess club');
+    await press(/^Belongs to/, team()!);
+    await pick('Only you');
+    expect(server.sent('PUT /api/workspaces/one')).toEqual([{ organization: chess().id }, { organization: '' }]);
+    expect(wordsOf(team()!)).toContain('Nobody else sees anything of it.');
+    expect(wordsOf(team()!)).not.toContain('Share this board');
+  });
+
+  it('keep whose it is while it shows a board of the team', async () => {
+    await settings({ team_board: 'app' }, aView([]));
+    expect((control(/^Belongs to/, team()!) as HTMLButtonElement).disabled).toBe(true);
+    expect(wordsOf(team()!)).toContain('Fixed while it shows a board of the team.');
   });
 
   it('say why it is not shared', async () => {
@@ -341,22 +363,22 @@ describe('the settings of a workspace', () => {
   });
 
   it('offer nothing of a team without its server, and say when that is not known', async () => {
-    await settings({}, null, { 'GET /api/coordination/status': { ...JOINED, joined: undefined } });
+    await settings({}, null, { 'GET /api/organizations': joined([]) });
     expect(team()).toBeNull();
     pinia = stores();
-    await settings({}, null, { 'GET /api/coordination/status': new Refusal(500, 'broken') });
+    await settings({}, null, { 'GET /api/organizations': new Refusal(500, 'broken') });
     expect(alerts().join()).toContain('Whether you can share this board could not be loaded.');
   });
 
   it('only stop showing it to those who look', async () => {
-    const server = await settings({ shown: true }, null, { 'PUT /api/workspaces/one': aWorkspace('one', ['/srv/app']).workspace });
+    const server = await settings({ shown: true }, null, { 'PUT /api/workspaces/one': ofAcme });
     await press('Stop showing it', team()!);
     expect(server.sent('PUT /api/workspaces/one')).toEqual([{ shown: false }]);
     expect(() => control('Stop showing it')).toThrow();
   });
 
   it('leave the board, or take down one of the person', async () => {
-    const alone = aWorkspace('one', ['/srv/app']).workspace;
+    const alone = ofAcme;
     const server = await settings({ team_board: 'app' }, aView([], { board: { owner: 'ada' } }), { 'POST /team/leave': alone, 'DELETE /team': alone });
     await press('Show only mine…', team()!);
     expect(wordsOf(dialog())).toContain('Your open tasks stay in this workspace');
@@ -370,7 +392,7 @@ describe('the settings of a workspace', () => {
 });
 
 describe('the boards of the team', () => {
-  const board = (more = {}) => ({ id: 'site', name: 'Site', owner: 'bo', repositories: ['git.example.com/acme/site', 'git.example.com/acme/api'], workspace: '', missing: [], ...more });
+  const board = (more = {}) => ({ id: 'site', name: 'Site', owner: 'bo', organization: anOrganization().id, repositories: ['git.example.com/acme/site', 'git.example.com/acme/api'], workspace: '', missing: [], ...more });
   const two = aWorkspace('two', ['/srv/site', '/srv/api'], {});
   const answers = { 'POST /api/team/boards/site/open': { ...two.workspace, team_board: 'site' }, 'POST /api/workspaces/two/open': two, 'GET /api/workspaces': { workspaces: [], folder_window: false } };
 
@@ -378,15 +400,24 @@ describe('the boards of the team', () => {
     const { server } = await open([], null, { ...answers, 'GET /api/team/boards': { boards: [board(), board({ id: 'open', name: 'Open here', workspace: 'one' })] } });
     await press(/^Workspace:/);
     expect(() => control(/^Open here/)).toThrow();
+    expect(wordsOf(control(/^Site/))).not.toContain('Acme');
     await press(/^Site/);
     expect(server.sent('POST /api/team/boards/site/open')).toEqual([{ folders: [] }]);
     expect(server.sent('POST /api/workspaces/two/open')).toHaveLength(1);
   });
 
+  it('say of which organization they are, when there are several', async () => {
+    const boards = [board(), board({ id: 'club', name: 'Openings', organization: chess().id })];
+    await open([], null, { 'GET /api/team/boards': { boards }, 'GET /api/organizations': joined([anOrganization(), chess()]) });
+    await press(/^Workspace:/);
+    expect(wordsOf(control(/^Site/))).toContain('Acme · acme/site, acme/api');
+    expect(wordsOf(control(/^Openings/))).toContain('Chess club · acme/site');
+  });
+
   it('are offered where the person has no task of their own', async () => {
     const complete = board({ repositories: ['git.example.com/acme/app'] });
     const { server } = await open([], null, { ...answers, 'GET /api/team/boards': { boards: [complete, board({ id: 'other', name: 'Other', missing: ['git.example.com/acme/other'] })] } });
-    expect(says_()).toContain('Your team has the board Site for acme/app.');
+    expect(says_()).toContain('Acme has the board Site for acme/app.');
     expect(says_()).not.toContain('Other');
     await press('Open it');
     expect(server.sent('POST /api/workspaces/two/open')).toHaveLength(1);

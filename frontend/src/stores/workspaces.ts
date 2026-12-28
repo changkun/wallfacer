@@ -99,6 +99,8 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
       look_at?: string[]; linear_teams?: string[];
       notes_hidden?: boolean;
       shown?: boolean;
+      /** of the one that it belongs to, or empty for the person alone */
+      organization?: string;
     },
   ): Promise<Workspace> {
     error.value = null;
@@ -135,8 +137,11 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
 
   const activate = (id: string) => open(`/api/workspaces/${id}/open`);
 
-  /** Opens the workspace of a folder. The server knows whether there is one, and makes it if not. */
-  const openFolder = (path: string) => open('/api/workspaces/open', { path });
+  /**
+   * Opens the workspace of a folder. The server knows whether there is one, and makes it if not.
+   * It refuses that without the organization, when there are several that it could belong to.
+   */
+  const openFolder = (path: string, organization?: string) => open('/api/workspaces/open', { path, ...(organization === undefined ? {} : { organization }) });
 
   // The page is covered for the whole way, or it would show the new name over
   // the old content.

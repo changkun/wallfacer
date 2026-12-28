@@ -29,7 +29,7 @@ export function openWorkspace(id = 'one', folders = ['/srv/app'], over: Partial<
 
 /** What the server says about a workspace. */
 export const aWorkspace = (id: string, folders: string[], over: Partial<WorkspaceState> = {}): WorkspaceState => ({
-  workspace: { id, org: 'local', name: '', folders, dormant: !folders.length, programs: [], turns_alone: 5, shipping: { land: 'here', check: '', release: 'none', command: '' }, shipping_of: {}, recorded: false, look_at: [], linear_teams: [], notes_hidden: false, shown: false, team_board: '' },
+  workspace: { id, org: 'local', name: '', folders, dormant: !folders.length, programs: [], turns_alone: 5, shipping: { land: 'here', check: '', release: 'none', command: '' }, shipping_of: {}, recorded: false, look_at: [], linear_teams: [], notes_hidden: false, organization: '', shown: false, team_board: '' },
   automation: { autoimplement: false, autotest: false, autosubmit: false, autosync: false, review: false, repair: false, revise: false },
   github: [], linear: false, parallel_limit: 5, watcher_health: [], payload_limits: { task_prompt_bytes: 0 } as never, ...over,
 });

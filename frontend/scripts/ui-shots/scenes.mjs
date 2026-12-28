@@ -5,6 +5,7 @@
 import { CHAT, TASK } from './ids.mjs';
 import { issuesOf } from './issues.mjs';
 import { addressDown, allIsWell, errorsInProduction } from './production.mjs';
+import { alone, inTwo, joining } from './organizations.mjs';
 import { EMPTY, WEB, inProjects } from './projects.mjs';
 import { REVIEW, isRead, toReview, wasRead } from './review.mjs';
 import { mainFails, onItsWay } from './shipping.mjs';
@@ -489,6 +490,9 @@ export const SCENES = {
   'settings-models': { at: '/settings?tab=models' },
   'settings-appearance': { at: '/settings?tab=appearance' },
   'settings-notifications': { at: '/settings?tab=notifications', open: (page) => page.getByRole('switch', { name: 'Your day' }).click() },
+  'settings-organizations': { at: '/settings?tab=organizations', before: inTwo },
+  'settings-organizations-none': { at: '/settings?tab=organizations', before: alone },
+  'settings-organizations-joining': { at: '/settings?tab=organizations', before: joining },
   'settings-github': { at: '/settings?tab=github' },
   'settings-linear': { at: '/settings?tab=linear' },
   'settings-linear-connected': { at: '/settings?tab=linear', before: answers('**/api/linear', { connected: true, name: 'Mara Lind' }) },
@@ -527,6 +531,12 @@ export const SCENES = {
   'chat-window': { at: '/board', open: press('Chat') },
   terminal: { at: '/board', open: press('Terminal'), settle: 800, foreign: '.xterm' },
   workspaces: { at: '/board', open: press(/^Workspace:/), wide: true },
+  'workspaces-of-two': { at: '/board', before: inTwo, open: press(/^Workspace:/), wide: true },
+  'workspace-for-whom': {
+    at: '/board', before: inTwo, wide: true, refused: 409,
+    open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a path' }).fill('~/projects/tally'), keys('Enter')),
+  },
+  'workspace-of-one': { at: '/board', before: inTwo, open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
   'workspace-settings': { at: '/board', open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
   'workspace-teams': {
     at: '/board', before: onGitHub, wide: true,

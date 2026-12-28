@@ -1,18 +1,19 @@
 <script setup lang="ts">
 // What is in the menu of workspaces: a field to search or to enter a path, the
-// workspaces, the boards of the team that none of them shows, and the way to open another
-// folder. The field keeps the focus
-// while the arrows move through the rows, as in the search of the console.
+// workspaces by whom they belong to, the boards of the team that none of them shows, and the
+// way to open another folder. The field keeps the focus while the arrows move through the rows,
+// as in the search of the console.
 import { computed, nextTick, onMounted, ref, useId, watch } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
 import { useAction } from '../ui/action';
 import { isComposing } from '../ui/composing';
 import { isPath } from '../lib/paths';
 import { shortPath } from '../lib/workspaceName';
-import type { Workspace } from '../api/types';
+import type { TeamBoardHere, Workspace } from '../api/types';
 import { useProjectsStore } from '../projects/projects';
 import { shortRepository } from '../team/board';
 import { useUnopenedBoards } from '../team/openBoard';
+import { ONLY_YOU, useOrganizationsStore } from '../stores/organizations';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
@@ -24,6 +25,7 @@ import { useOpenFolder } from './openFolder';
 const emit = defineEmits<{ close: [] }>();
 
 const tasks = useTaskStore();
+const organizations = useOrganizationsStore();
 const projects = useProjectsStore();
 const ui = useUiStore();
 const workspaces = useWorkspacesStore();
@@ -48,6 +50,14 @@ const found = computed(() => {
   return workspaces.workspaces.filter((w) =>
     [workspaces.partsOf(w.id).label, ...w.folders, ...w.folders.map(shortPath)].some((t) => t.toLowerCase().includes(wanted)));
 });
+const ownerOf = (w: Workspace) => organizations.of(w.organization)?.id ?? '';
+// As one list while all belong to the same.
+const groups = computed(() => {
+  if (new Set(workspaces.workspaces.map(ownerOf)).size < 2) return [{ id: '', name: 'Recent', workspaces: found.value }].filter((g) => g.workspaces.length);
+  return [...organizations.list, ONLY_YOU]
+    .map(({ id: of, name }) => ({ id: of, name, workspaces: found.value.filter((w) => ownerOf(w) === of) }))
+    .filter((g) => g.workspaces.length);
+});
 
 const { boards: unopened, open: openBoard } = useUnopenedBoards();
 const boards = computed(() => {
@@ -55,10 +65,13 @@ const boards = computed(() => {
   return unopened.value.filter((b) => [b.name, ...b.repositories].some((t) => t.toLowerCase().includes(wanted)));
 });
 
+/** Its repositories, and whose it is when it could be of several. */
+const whereIs = (b: TeamBoardHere) => [organizations.list.length > 1 && organizations.of(b.organization)?.name, b.repositories.map(shortRepository).join(', ')].filter(Boolean).join(' · ');
+
 const PATH = 'path';
 const PROJECT = 'project';
 const CHOOSE = 'choose';
-const rows = computed(() => [...(isPath(text.value) ? [PATH] : []), ...found.value.map((w) => w.id), ...boards.value.map((b) => b.id), ...(workspaces.activeId && !text.value ? [PROJECT] : []), CHOOSE]);
+const rows = computed(() => [...(isPath(text.value) ? [PATH] : []), ...groups.value.flatMap((g) => g.workspaces.map((w) => w.id)), ...boards.value.map((b) => b.id), ...(workspaces.activeId && !text.value ? [PROJECT] : []), CHOOSE]);
 const selected = ref('');
 watch(text, () => { selected.value = ''; });
 // Enter must not open anything new when the search has found nothing.
@@ -134,9 +147,9 @@ function activity(of: string): string {
       >
         <AppIcon name="folder" :size="14" /><span>Open{{ ' ' }}</span><span class="workspace-text path-line">{{ text }}</span>
       </div>
-      <div v-if="found.length" role="group" aria-label="Recent">
-        <div class="eyebrow workspace-group">Recent</div>
-        <div v-for="w in found" :key="w.id" class="workspace-row">
+      <div v-for="g in groups" :key="g.id" role="group" :aria-label="g.name">
+        <div class="eyebrow workspace-group">{{ g.name }}</div>
+        <div v-for="w in g.workspaces" :key="w.id" class="workspace-row">
           <div
             :id="`${id}-${w.id}`" class="workspace-pick" role="option" :aria-selected="row === w.id" :aria-current="workspaces.isActive(w.id) || undefined"
             :title="[workspaces.partsOf(w.id).label, ...w.folders].join('\n')" @click="run(w.id)" @mousemove="selected = w.id"
@@ -165,7 +178,7 @@ function activity(of: string): string {
           <WorkspaceInitial :name="b.name" />
           <span class="workspace-text">
             <span class="workspace-label">{{ b.name }}</span>
-            <span class="workspace-quiet">{{ b.repositories.map(shortRepository).join(', ') }}</span>
+            <span class="workspace-quiet">{{ whereIs(b) }}</span>
           </span>
           <span v-if="b.missing.length" class="workspace-note">{{ b.missing.length === 1 ? 'needs a folder' : 'needs folders' }}</span>
         </div>

@@ -24,6 +24,8 @@ export const useUiStore = defineStore('ui', () => {
   }
   // The workspace whose settings are open.
   const editWorkspaceId = ref<string | null>(null);
+  // The folder of a new workspace, while it is asked to whom that belongs.
+  const folderToGive = ref('');
   const showSystemPrompts = ref(false);
   // True while the server changes the workspace: the page still shows the old one.
   const switchingWorkspace = ref(false);
@@ -65,7 +67,7 @@ export const useUiStore = defineStore('ui', () => {
 
   return {
     showPalette, paletteSeed, openPaletteWith,
-    showShortcuts, showWorkspaces, folderWanted, openFolder, editWorkspaceId, showSystemPrompts,
+    showShortcuts, showWorkspaces, folderWanted, openFolder, folderToGive, editWorkspaceId, showSystemPrompts,
     switchingWorkspace, railOpen,
     newTask, editTaskId, lookFirst, handOverTaskId, openBoard, showExplorer, showTrash,
     topbarActions, setTopbarActions, clearTopbarActions,
