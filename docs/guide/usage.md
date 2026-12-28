@@ -42,6 +42,7 @@ Start here for the full reading order.
 - [Rules](rules.md). What your organization requires of the work, what members spend, and exceptions.
 - [Workspaces](workspaces.md). Folders, branches and working copies.
 - [Projects](projects.md). Several goals in one workspace, kept apart for you and for the agents.
+- [Other devices](other-devices.md). Open your board on a phone or another computer.
 - [Backup](backup.md). One file with all that you have done, made each day if you like, and how to put it back.
 - [Configuration](configuration.md). Settings, models and accounts, commands, variables and shortcuts.
 

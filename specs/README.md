@@ -56,7 +56,7 @@ Desktop experience and developer workflow improvements. No cloud dependency. Shi
 | [host-mounts.md](local/host-mounts.md) | Drafted | Paths on the machine that a task may read, named in its first prompt. Nothing is copied, and read-only is a request to the agent. Unbuilt. |
 | [live-serve.md](local/live-serve.md) | **Complete** | A preview starts the app from the working copy of a task and shows it beside the changes. Several run at once, each on a port of its own; the programs are a choice of the workspace, proposed from what the repository says. |
 | [notices-away.md](local/notices-away.md) | Complete | A notice that nobody has seen for two minutes goes to Slack, by an app that the person makes there with one press and that can do nothing else. |
-| [other-devices.md](local/other-devices.md) | Drafted | A code in the settings lets a phone in. It gets a key of its own that can be taken away, and only a page of this computer gets the server key. |
+| [other-devices.md](local/other-devices.md) | Complete | A code in the settings lets a phone in. It gets a key of its own that can be taken away, and only a page of this computer gets the server key. |
 | [backup.md](local/backup.md) | **Complete** | One file with everything that cannot be made again, by command, by a button or once a day, without keys unless one asks for them. A restore replaces only what a backup holds and deletes nothing. |
 | [stored-format.md](local/stored-format.md) | Complete | Files of earlier versions are converted once, when the new version starts first. All other code reads the present form only. |
 | [terminal-ui.md](local/terminal-ui.md) | Drafted | The board, the logs and the steps of a task in a terminal program over the same HTTP API. Unbuilt. |

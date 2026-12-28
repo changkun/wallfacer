@@ -1,0 +1,98 @@
+import { expect, it, vi } from 'vitest';
+import type { OtherDevices } from '../api/types';
+import { useDialogStore } from '../ui/dialog';
+import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import DevicesTab from './DevicesTab.vue';
+
+const NETWORK = { by: 'network', address: 'http://192.168.1.20:8080', encrypted: false } as const;
+const TAILSCALE = { by: 'tailscale', address: 'http://100.101.102.103:8080', encrypted: true } as const;
+const PHONE = { id: 'd1', name: 'iPhone', added: '2027-01-03T10:00:00Z', seen: '2027-01-04T09:00:00Z' };
+
+async function open(first: OtherDevices, answers: Record<string, unknown> = {}) {
+  const state = { is: first };
+  const server = serve({
+    'GET /api/devices': () => state.is,
+    'POST /api/devices/code': { code: 'ABCDEFGH', until: new Date(Date.now() + 600_000).toISOString() },
+    'PUT /api/devices/way': (body: { by: string; address: string }) => {
+      const chosen = body.by === 'own' ? { by: 'own' as const, address: body.address, encrypted: true } : [NETWORK, TAILSCALE].find((w) => w.by === body.by)!;
+      return (state.is = { ...state.is, ways: [chosen, ...state.is.ways.filter((w) => w.by !== chosen.by)] });
+    },
+    'DELETE /api/devices/d1': () => { state.is = { ...state.is, devices: [] }; },
+    ...answers,
+  });
+  await show(DevicesTab, { pinia: stores() });
+  /** What the server says from now on. */
+  const becomes = async (next: OtherDevices) => {
+    state.is = next;
+    document.dispatchEvent(new Event('visibilitychange'));
+    await settle();
+  };
+  return { server, becomes };
+}
+const text = () => document.body.textContent!.replace(/\s+/g, ' ');
+
+it('shows a code for the camera and for the hand, until a device has used it', async () => {
+  const { becomes } = await open({ devices: [], ways: [NETWORK, TAILSCALE] });
+  expect(text()).toContain('192.168.1.20:8080. Not encrypted');
+  await press('Show a code');
+  expect(document.querySelector('[aria-label="Code for the camera of the phone"]')).not.toBeNull();
+  expect(text()).toContain('ABCD-EFGH');
+  await becomes({ devices: [PHONE], ways: [NETWORK, TAILSCALE] });
+  expect(text()).toContain('iPhone');
+  expect(text()).not.toContain('ABCD-EFGH');
+  expect(control('Show a code')).toBeTruthy();
+});
+
+it('says that a code has ended', async () => {
+  await open({ devices: [], ways: [NETWORK] }, { 'POST /api/devices/code': { code: 'ABCDEFGH', until: '2020-01-01T00:00:00Z' } });
+  await press('Show a code');
+  expect(text()).toContain('The code has ended');
+  expect(text()).not.toContain('ABCD-EFGH');
+  expect(control('Show a new code')).toBeTruthy();
+});
+
+it('uses another way to this computer', async () => {
+  const { server } = await open({ devices: [], ways: [NETWORK, TAILSCALE] });
+  await press('Where you use it');
+  await press(/^Anywhere, over Tailscale/);
+  expect(server.sent('PUT /api/devices/way')).toEqual([{ by: 'tailscale', address: '' }]);
+  expect(text()).toContain('100.101.102.103:8080');
+  expect(text()).not.toContain('Not encrypted');
+});
+
+it('takes an address that the person has set up, and keeps what was typed when it is none', async () => {
+  let answer: unknown = new Refusal(400, 'This is not the address of a server.');
+  const { server } = await open({ devices: [], ways: [NETWORK] }, { 'PUT /api/devices/way': () => answer });
+  await press('Where you use it');
+  await press(/^Your own address/);
+  // No code leads to an address that is not there yet.
+  expect(text()).not.toContain('Show a code');
+  await fill(field('Your own address'), 'board');
+  await press('Save');
+  expect(alerts()).toEqual(['The address was not saved. This is not the address of a server.']);
+  expect((field('Your own address') as HTMLInputElement).value).toBe('board');
+  answer = { devices: [], ways: [{ by: 'own', address: 'https://board.example.com', encrypted: true }, NETWORK] };
+  await fill(field('Your own address'), 'https://board.example.com');
+  await press('Save');
+  expect(server.sent('PUT /api/devices/way').at(-1)).toEqual({ by: 'own', address: 'https://board.example.com' });
+  expect(text()).toContain('board.example.com');
+  expect(control('Show a code')).toBeTruthy();
+});
+
+it('says how others reach this computer when they cannot', async () => {
+  await open({ devices: [], ways: [] });
+  expect(text()).toContain('Wallfacer listens only on this computer. Start it with -addr :8080');
+  expect(field('Your own address')).toBeTruthy();
+  expect(text()).not.toContain('Show a code');
+});
+
+it('removes a device once the person is sure', async () => {
+  const { server } = await open({ devices: [PHONE], ways: [NETWORK] });
+  const asked = vi.spyOn(useDialogStore(), 'confirm').mockResolvedValue(false);
+  await press('Remove the iPhone');
+  expect(server.sent('DELETE /api/devices/d1')).toEqual([]);
+  asked.mockResolvedValue(true);
+  await press('Remove the iPhone');
+  expect(server.sent('DELETE /api/devices/d1')).toHaveLength(1);
+  expect(text()).not.toContain('iPhone');
+});

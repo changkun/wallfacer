@@ -680,10 +680,14 @@ Before you update:
 - **Analytics is a page of Settings.** The menu at the bottom of the navigation leads to it and
   shows what the workspace has spent in the last 30 days. Old links to it go on working.
 
+- **Open your board on a phone.** **Settings › Other devices** shows a code for the camera of
+  the phone, in your own network or over Tailscale. You can shut each device out again. The
+  guide says [how](https://github.com/changkun/wallfacer/blob/main/docs/guide/other-devices.md).
+
 - **Notifications reach you in Slack while you are away.** Connect it under **Settings ›
   Notifications**. When nobody has used Wallfacer for two minutes, a notification goes to
-  your own Slack, which brings it to the phone. Only its title and text are sent, and nothing
-  before you connect it.
+  your own Slack, which brings it to the phone. Only its title and text are sent, with
+  a link once a phone is connected, and nothing before you connect it.
 
 - **The computer stays awake while Wallfacer runs**, so that agents work on while you are
   away. The screen can still turn off, and a laptop that you close still sleeps. Switch it

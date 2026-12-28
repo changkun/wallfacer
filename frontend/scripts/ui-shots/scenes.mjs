@@ -86,6 +86,16 @@ const answers = (address, what) => (page) => page.route(address, async (route) =
   await route.fulfill({ response: answer, json: { ...await answer.json(), ...what } });
 });
 
+// Another device, and the three ways to this computer. The code is not one of the server.
+const devices = (connected) => async (page) => {
+  await answers('**/api/devices', { devices: connected, ways: [
+    { by: 'name', address: 'http://studio.local:8080', encrypted: false },
+    { by: 'network', address: 'http://192.168.1.20:8080', encrypted: false },
+    { by: 'tailscale', address: 'http://100.101.102.103:8080', encrypted: true },
+  ] })(page);
+  await answers('**/api/devices/code', { code: 'ABCDEFGH' })(page);
+};
+
 // The calendars of somebody on a Mac: one that is read, one that macOS has to be asked
 // about again, and an account at Google in which nobody has allowed changes yet.
 const CALENDARS = {
@@ -547,6 +557,10 @@ export const SCENES = {
   'settings-notifications': { at: '/settings?tab=notifications', open: (page) => page.getByRole('switch', { name: 'Your day' }).click() },
   'settings-notifications-slack': { at: '/settings?tab=notifications', before: answers('**/api/slack', { connected: true, ended: false }) },
   'settings-notifications-slack-ended': { at: '/settings?tab=notifications', before: answers('**/api/slack', { connected: true, ended: true }) },
+  'settings-devices': { at: '/settings?tab=devices', before: devices([{ id: 'd1', name: 'iPhone', added: '2026-12-20T10:00:00Z', seen: new Date().toISOString() }]) },
+  'settings-devices-code': { at: '/settings?tab=devices', before: devices([]), open: press('Show a code') },
+  'settings-devices-none': { at: '/settings?tab=devices', before: answers('**/api/devices', { devices: [], ways: [] }) },
+  connect: { at: '/connect' },
   'settings-organizations': { at: '/settings?tab=organizations', before: inTwo },
   'settings-organizations-none': { at: '/settings?tab=organizations', before: alone },
   'settings-organizations-joining': { at: '/settings?tab=organizations', before: joining },
@@ -654,7 +668,7 @@ export async function visit(browser, base, name, { width, height, theme = 'light
   await page.goto(base + scene.at, { waitUntil: 'load' });
   // The streams of the console stay open, so the page is never idle. It is
   // ready once the frame stands and nothing says that it is loading.
-  await page.locator('.app-main').waitFor();
+  await page.locator('.app-main, .connect-page').first().waitFor();
   await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]')).catch(() => errors.push('something is still loading after 8 seconds'));
   await page.waitForTimeout(400);
   await scene.open?.(page);

@@ -33,6 +33,7 @@ export const docIndex: DocEntry[] = [
   { slug: 'guide/rules', title: "Rules", section: "Operate", desc: "What your organization requires of the work, what members spend, and exceptions." },
   { slug: 'guide/workspaces', title: "Workspaces", section: "Operate", desc: "Folders, branches and working copies." },
   { slug: 'guide/projects', title: "Projects", section: "Operate", desc: "Several goals in one workspace, kept apart for you and for the agents." },
+  { slug: 'guide/other-devices', title: "Other devices", section: "Operate", desc: "Open your board on a phone or another computer." },
   { slug: 'guide/backup', title: "Backup", section: "Operate", desc: "One file with all that you have done, made each day if you like, and how to put it back." },
   { slug: 'guide/configuration', title: "Configuration", section: "Operate", desc: "Settings, models and accounts, commands, variables and shortcuts." },
 ];

@@ -1,3 +1,5 @@
+import { ref } from 'vue';
+
 // ApiError is a failed API call: the HTTP status, the parsed body, the sentence
 // to show (message), and the server's stable error code. code is set when the
 // body is the error envelope and is '' otherwise; callers branch on it instead
@@ -40,6 +42,12 @@ function errorFields(data: unknown): { message: string; code: string } {
   return { message: text(obj.message) || text(obj.error), code: '' };
 }
 
+/**
+ * The server does not know this browser: it runs on another device than the server, and has
+ * no key or no longer. A page that has a key asks again with the next load instead.
+ */
+export const shutOut = ref(false);
+
 // getServerApiKey reads the local-mode server API key injected into the page.
 // It is the single source for the key so callers don't each reach into the
 // window global; if auth ever moves off window.__WALLFACER__ only this changes.
@@ -81,7 +89,9 @@ export async function request(method: string, path: string, init: Omit<RequestIn
     throw noAnswer();
   }
   if (res.ok) return res;
-  throw refusal(res.status, await textOf(res, init.signal));
+  const refused = refusal(res.status, await textOf(res, init.signal));
+  if (refused.code === 'unauthorized' && !getServerApiKey()) shutOut.value = true;
+  throw refused;
 }
 
 /** What the server says when it refuses: its own sentence, if it has one. */

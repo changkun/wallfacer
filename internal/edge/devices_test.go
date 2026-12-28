@@ -181,7 +181,7 @@ func TestDevices_ChooseAnAddress(t *testing.T) {
 	key := ReadServerAPIKey(configDir)
 	var now otherDevices
 	// The server of a test listens on this computer alone.
-	if status, body := atComputer(t, sc, key, http.MethodGet, "/api/devices", "", &now); status != http.StatusOK || len(now.Ways) > 0 || now.Devices == nil {
+	if status, body := atComputer(t, sc, key, http.MethodGet, "/api/devices", "", &now); status != http.StatusOK || len(now.Ways) > 0 || now.Devices == nil || now.Ways == nil {
 		t.Fatalf("before: %d %s", status, body)
 	}
 	if status, body := atComputer(t, sc, key, http.MethodPut, "/api/devices/way", `{"by":"own","address":"board"}`, nil); status != http.StatusBadRequest || !strings.Contains(body, "device_address_wrong") {

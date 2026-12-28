@@ -1,6 +1,6 @@
 ---
 title: "The Board on a Phone"
-status: drafted
+status: complete
 depends_on: []
 affects:
   - internal/device/
@@ -57,7 +57,7 @@ is not built.
 
 ## The device
 
-1. The computer makes a code of eight signs. It is good for one device and for ten minutes,
+1. The computer makes a code of eight signs when the person asks for one. It is good for one device and for ten minutes,
    and ends after ten wrong tries.
 2. The phone opens `<address>/connect#<code>`. What follows `#` is in no log.
 3. The page sends the code. The answer sets a cookie that no script can read and that is sent

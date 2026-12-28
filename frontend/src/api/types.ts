@@ -1,7 +1,7 @@
 // The types of what the server sends. Those that the server's Go types are
 // written out to come from types.gen.ts, here under the names the console uses.
 export type {
-  Account, AgentDefinition as Agent, BoardAct, BoardPart, BoardPerson, SharedBoard, TeamBoardState, AgentEvent, AgentToolCall, AgentUsage, ArtifactInfo, ArtifactList, AttachedFile, BackupSettings, Calendar, CalendarAccount, CalendarConnecting, CalendarEvent, ChatAcknowledgement, ChatCommand, ChatMessage, ChatStart, ChatMode, ChatOutcome, ChatPromptUndoResult,
+  Account, DeviceBy, DeviceCode, DeviceWay, OtherDevice, AgentDefinition as Agent, BoardAct, BoardPart, BoardPerson, SharedBoard, TeamBoardState, AgentEvent, AgentToolCall, AgentUsage, ArtifactInfo, ArtifactList, AttachedFile, BackupSettings, Calendar, CalendarAccount, CalendarConnecting, CalendarEvent, ChatAcknowledgement, ChatCommand, ChatMessage, ChatStart, ChatMode, ChatOutcome, ChatPromptUndoResult,
   ChatSession, ChatSessionList, ChatUndoResult, Computer, ConnectionState, Daily, DefinitionProblem,
   DeviceSignInProgress as DevicePollResponse, DeviceSignIn as DeviceStartResponse, DocEntry, EditableEvent, EnvConfig, EventFixed, EventPerson, EventPlan, ExecutionEnvironment, FailureCategory,
   FileEntry, FileSaved, FlowDefinition as Flow, FlowStep, FoldersChanged, GitHubApp, GitHubConnection, GoogleAppSettings, Graph, GraphEdge, GraphNode,
@@ -12,7 +12,7 @@ export type {
   TaskDiff, TaskEvent, TaskOversight, TaskPage, TaskPromptEntry, TaskRecord, TasksArchived, TaskStatus, TasksUnarchived, TaskUsage, TeamPerson, TeamWorkspaceGone,
   TurnUsageRecord, WaitingChatMessage, WaitingComputer,
 } from './types.gen';
-import type { BoardRules as RulesHere, OrganizationsHere as OrganizationsJoined, OrganizationRules as RulesOfOrganization, OrganizationSpending as SpentInOrganization, TeamRules as WrittenRules, BoardTask as BoardTaskRecord, BoardTaskDetail as BoardTaskWhole, CalendarSettings as ConnectedCalendars, Day as TheDay, EnvConfig, ReviewTranscript as Transcript, RoutineRuns as RunsOfRoutines, Schedule as ScheduleAnswer, SharedBoardView as BoardView, SharedRemark, SharedTask as SharedTaskRecord, SpeechSettings as ChosenSpeech, TaskStatus, TeamBoardHere as TeamBoardFound, TeamBoardState, TeamWorkspace as TeamWorkspaceRecord, WorkspaceRecord, WorkspaceList as ListOfWorkspaces, WorkspaceState as OpenWorkspace } from './types.gen';
+import type { BoardRules as RulesHere, OrganizationsHere as OrganizationsJoined, OtherDevices as DevicesFound, OrganizationRules as RulesOfOrganization, OrganizationSpending as SpentInOrganization, TeamRules as WrittenRules, BoardTask as BoardTaskRecord, BoardTaskDetail as BoardTaskWhole, CalendarSettings as ConnectedCalendars, Day as TheDay, EnvConfig, ReviewTranscript as Transcript, RoutineRuns as RunsOfRoutines, Schedule as ScheduleAnswer, SharedBoardView as BoardView, SharedRemark, SharedTask as SharedTaskRecord, SpeechSettings as ChosenSpeech, TaskStatus, TeamBoardHere as TeamBoardFound, TeamBoardState, TeamWorkspace as TeamWorkspaceRecord, WorkspaceRecord, WorkspaceList as ListOfWorkspaces, WorkspaceState as OpenWorkspace } from './types.gen';
 
 // Full is a type whose lists, at any depth, are never null: the server writes an
 // empty one.
@@ -32,6 +32,7 @@ export type { SharedRemark };
 export type TeamRules = Full<WrittenRules>;
 export type BoardRules = Full<RulesHere>;
 export type OrganizationsHere = Full<OrganizationsJoined>;
+export type OtherDevices = Full<DevicesFound>;
 export type OrganizationRules = Full<RulesOfOrganization>;
 export type OrganizationSpending = Full<SpentInOrganization>;
 /** The server passes on no status that it does not know. */

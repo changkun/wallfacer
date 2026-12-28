@@ -51,6 +51,7 @@ An address under `/api/` that no route has is refused in the same form: `unknown
 |---|---|---|
 | the server key | `Authorization: Bearer <key>` | the caller may use this server |
 | the key in the address | `?token=<key>`, on routes marked `KeyInURL` only | the same, for what a browser opens without being able to set a header |
+| the key of a device | the cookie of a phone or another computer that was let in with a code | the same; see [Sign-in and Identity](auth-and-identity.md#two-credentials) |
 | a session | the cookie of a browser that is signed in | who the caller is |
 | a token of latere.ai | `Authorization: Bearer <JWT>` | who the caller is |
 

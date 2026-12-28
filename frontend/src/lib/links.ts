@@ -12,6 +12,9 @@ export function taskLink(id: string, tab?: string): RouteLocationPathRaw {
 
 export const CHAT = '/chat';
 
+/** Where a phone enters the code that the settings show. */
+export const CONNECT = '/connect';
+
 export const PLAN = '/plan';
 
 /** What comes next in the plan, which a narrow screen shows in place of the list. */

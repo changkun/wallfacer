@@ -16,6 +16,8 @@ import (
 )
 
 // By is how a device reaches this computer.
+//
+//ts:export DeviceBy
 type By string
 
 // The ways that there can be.
@@ -65,7 +67,7 @@ func (d *Devices) Choose(way Way) error {
 // person has chosen, if it is still there.
 func (d *Devices) Ways(found []Way) ([]Way, error) {
 	now, err := d.file.View()
-	ways := slices.Clone(found)
+	ways := append([]Way{}, found...) // the console gets a list, also an empty one
 	if now.Way.By == ByOwn {
 		ways = append(ways, now.Way)
 	}

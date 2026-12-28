@@ -1,11 +1,13 @@
 import type { RouteRecordRaw } from 'vue-router';
-import { AGENTS, BOARD, FILES, MAP, SHIPPING } from './lib/links';
+import { AGENTS, BOARD, CONNECT, FILES, MAP, SHIPPING } from './lib/links';
 import { homeRoute } from './shell/home';
 
 declare module 'vue-router' {
   interface RouteMeta {
     /** The page shows a workspace, and the first-run page stands in for it while there is none. */
     needsWorkspace?: boolean;
+    /** The page has no frame around it, and is none to come back to. */
+    alone?: boolean;
     /** No page has this address. */
     unknown?: boolean;
   }
@@ -27,6 +29,7 @@ export const routes: RouteRecordRaw[] = [
   { path: `${AGENTS}/:rest(.*)*`, component: () => import('./agents/AgentsPage.vue'), meta: needsWorkspace },
   { path: '/schedule', component: () => import('./schedule/SchedulePage.vue'), meta: needsWorkspace },
   { path: '/settings', component: () => import('./settings/SettingsPage.vue') },
+  { path: CONNECT, component: () => import('./shell/ConnectPage.vue'), meta: { alone: true } },
   { path: '/docs/:slug(.*)?', component: () => import('./docs/LocalDocsPage.vue') },
   // Addresses these pages had before.
   { path: '/dashboard', redirect: BOARD },

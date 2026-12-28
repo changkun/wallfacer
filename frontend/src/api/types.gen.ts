@@ -532,9 +532,6 @@ export interface Budget {
   tokens?: number;
 }
 
-/** By is how a device reaches this computer. */
-export type By = 'name' | 'network' | 'own' | 'tailscale';
-
 /** A Calendar is one list of events with a name and a color. */
 export interface Calendar {
   /** unique among all calendars of the person */
@@ -925,6 +922,9 @@ export interface DefinitionProblem {
   reason: string;
 }
 
+/** By is how a device reaches this computer. */
+export type DeviceBy = 'name' | 'network' | 'own' | 'tailscale';
+
 /** A Code lets one device in, until it ends. */
 export interface DeviceCode {
   code: string;
@@ -951,7 +951,7 @@ export interface DeviceSignInProgress {
 
 /** A Way is an address under which a device may find this computer. */
 export interface DeviceWay {
-  by: By;
+  by: DeviceBy;
   /** without a slash at its end */
   address: string;
   /** Encrypted means that nobody on the way can read along. */

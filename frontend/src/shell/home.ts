@@ -10,7 +10,7 @@ const KEY = 'wallfacer-last-route';
 const TASK_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export function rememberRoute(to: RouteLocationNormalized) {
-  if (to.matched.length > 0 && !to.meta.unknown) setStored(KEY, to.fullPath);
+  if (to.matched.length > 0 && !to.meta.unknown && !to.meta.alone) setStored(KEY, to.fullPath);
 }
 
 function fromHash(hash: string): RouteLocationRaw | null {

@@ -288,6 +288,7 @@ describe('what a component may set by itself', () => {
     const strong = where('--fw-strong').filter((at) => !at.startsWith('prose.css'));
     expect(strong).toEqual([
       'CodeToEnter.vue .code-to-enter',
+      'ConnectPage.vue h1',
       'ConversationView.vue .talk__title',
       'FirstRunPage.vue .first-run h1, .first-run h2',
       'NameFields.vue .name-fields .name-fields__name',

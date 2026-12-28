@@ -11,6 +11,7 @@ import AboutTab from './AboutTab.vue';
 import AppearanceTab from './AppearanceTab.vue';
 import BackupTab from './BackupTab.vue';
 import CalendarsTab from './CalendarsTab.vue';
+import DevicesTab from './DevicesTab.vue';
 import ExecutionTab from './ExecutionTab.vue';
 import GithubTab from './GithubTab.vue';
 import LinearTab from './LinearTab.vue';
@@ -22,7 +23,7 @@ import RecordingTab from './RecordingTab.vue';
 const PANELS = {
   execution: ExecutionTab, models: ModelsTab, appearance: AppearanceTab, notifications: NotificationsTab, analytics: AnalyticsTab,
   github: GithubTab, linear: LinearTab, calendars: CalendarsTab, organizations: OrganizationsTab,
-  recording: RecordingTab, backup: BackupTab, about: AboutTab,
+  devices: DevicesTab, recording: RecordingTab, backup: BackupTab, about: AboutTab,
 };
 type Id = keyof typeof PANELS;
 const entry = (id: Id, label: string) => ({ id, label, to: { path: '/settings', query: { tab: id } } });
@@ -35,7 +36,7 @@ const GROUPS = [
     ],
   },
   { name: 'Connections', entries: [entry('github', 'GitHub'), entry('linear', 'Linear'), entry('calendars', 'Calendars'), entry('organizations', 'Organizations')] },
-  { name: 'This computer', entries: [entry('recording', 'Recording'), entry('backup', 'Backup'), entry('about', 'About')] },
+  { name: 'This computer', entries: [entry('devices', 'Other devices'), entry('recording', 'Recording'), entry('backup', 'Backup'), entry('about', 'About')] },
 ];
 const ENTRIES = GROUPS.flatMap((g) => g.entries);
 /** Names that links from elsewhere may still use. */

@@ -30,7 +30,7 @@ Two computers can use the same folder. The name of the computer is in the name o
 | Notes with their sound, chats and drawings | The changes of tasks that have not landed. They are in the working copies |
 | Your own events and routines, reminders, and what is planned for events | Events of connected calendars. They are read again |
 | Workspaces, agents, workflows and system prompts | [Pages](files.md#pages) that agents have made. They are files in your repositories |
-| Settings | Keys, tokens and sign-ins |
+| Settings | Keys, tokens and sign-ins, and the [other devices](other-devices.md) that are connected |
 | | The [rules](rules.md) of your organization, which come from the server, and what you have spent under them |
 
 A backup can be read by everybody who gets the file, also the notes in it. Choose the folder with that in mind.

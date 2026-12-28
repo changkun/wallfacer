@@ -104,7 +104,7 @@ Slack brings a notification to your phone when you are not at the computer. It g
 2. In the app, open **Incoming Webhooks** and switch on **Activate Incoming Webhooks**, if it is off. Press **Add New Webhook to Workspace**, choose your own name and press **Allow**. An administrator of your Slack may have to approve the app.
 3. Copy the address under **Webhook URLs for Your Workspace**, enter it here and press **Connect**. A first message arrives at once.
 
-Slack then has the title and the text of each notification, such as the title of a task, of an event or of an error. It gets nothing before you connect it, and never code or the answer of an agent. In a channel, everybody there reads it. If a message in Slack does not reach your phone, look at the notification settings of Slack.
+Slack then has the title and the text of each notification, such as the title of a task, of an event or of an error. When a [phone](other-devices.md#links-in-slack) is connected, it also has a link to the page. It gets nothing before you connect it, and never code or the answer of an agent. In a channel, everybody there reads it. If a message in Slack does not reach your phone, look at the notification settings of Slack.
 
 The address is a secret, because whoever has it can write to that place. It is kept where the [API keys](#where-keys-are-kept) are, in the keyring or in the file `slack.secret`. **Disconnect** deletes it from this computer; the app stays in Slack until you delete it there. If Slack no longer takes the messages, for example because the app was removed, you are told here, and the page says **Ended**.
 
@@ -557,6 +557,7 @@ With `-home` or `WALLFACER_HOME`, that folder takes the place of `~/.wallfacer`.
 | `~/.wallfacer/prompts/` | System prompt template overrides |
 | `~/.wallfacer/agent-sessions/` | Chat and Plan session history |
 | `~/.wallfacer/github.secret` | The connection to GitHub, unless it is in the keyring |
+| `~/.wallfacer/devices.json` | The [other devices](other-devices.md) that may use the console, without their keys |
 | `~/.wallfacer/linear.secret` | The key for Linear, unless it is in the keyring |
 | `~/.wallfacer/slack.secret` | The address in Slack that takes notifications, unless it is in the keyring |
 | `~/.wallfacer/server.json` | The organizations that this computer has joined, with their servers, and as whom |
