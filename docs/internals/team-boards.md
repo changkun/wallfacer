@@ -93,9 +93,9 @@ Opening a board makes a workspace of its own, because everything in a workspace 
 
 `Desk.GiveBack` has the workspace ready the work first and tells the server afterwards, so that a push that fails changes nothing.
 
-- `HandOver` of the workspace (`internal/handler/team_board.go`) stops the agent. `Runner.HandOver` then commits what is in the worktrees, without the hooks of the person, and pushes it. The branch is `task/<task>-<commit>`, which nobody has had before, so nothing is ever forced. With an open pull request it is the branch of that one.
+- `HandOver` of the workspace (`internal/handler/team_board.go`) stops the agent. `Runner.HandOver` then commits what is in the working copies, without the hooks of the person, and pushes it. The branch is `task/<task>-<commit>`, which nobody has had before, so nothing is ever forced. With an open pull request it is the branch of that one.
 - A rebase or merge that is half done is refused (`task_work_half_done`), a repository that the agent has made inside the copy as well (`task_work_nested`), and so is work that lands (`task_work_landed`).
-- `Runner.TakeUp` on the other computer fetches the commit, makes worktrees that begin there, and has the pull request go on. Then `DropBranch` removes the branch from the remote, unless it is that of a pull request or somebody has pushed to it since. Where the remote has lost the commit, the task begins anew, and its agent is told so.
+- `Runner.TakeUp` on the other computer fetches the commit, makes working copies that begin there, and has the pull request go on. Then `DropBranch` removes the branch from the remote, unless it is that of a pull request or somebody has pushed to it since. Where the remote has lost the commit, the task begins anew, and its agent is told so.
 - The task that was handed over goes to the trash on the first computer. When somebody took it away, it stays, with `Shared.Left`, for what is in its working copies.
 
 ## Tests

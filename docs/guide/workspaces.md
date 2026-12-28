@@ -65,11 +65,11 @@ The list that opens with a press on the branch also names the tasks that land th
 
 ## The working copy of a task
 
-When a task starts, Wallfacer makes a branch `task/…` for it in each repository, and checks it out in a folder of its own under `~/.wallfacer/worktrees/`. The agent works there. Files that git ignores, such as installed packages, are not in the copy; an agent installs what it needs.
+When a task starts, Wallfacer makes a copy of each repository in a folder of its own under `~/.wallfacer/worktrees/`, on a branch `task/…`. The agent works there. The copy takes little space, because it uses the history of your repository. Your branches and your stash are left as they are. Files that git ignores, such as installed packages, are not in the copy; an agent installs what it needs.
 
 **Done** has the work [land](board.md#landing), and the copy is removed when it has. Until then it stays, whatever happens. Cancelling a task removes its copy with the changes. Your own uncommitted changes in the folder are left as they are.
 
-Copies that are no longer needed are cleaned up once a day (`WALLFACER_WORKTREE_GC_INTERVAL`), and one that has disappeared while its task still needs it is restored.
+After 7 days without use, or when you archive the task, the files of the copy are deleted to free space. The changes are kept, and the files are written again when the task goes on; only what git ignores has to be installed again. **Settings › Storage** shows what each task takes, and **Free space** does this at once.
 
 ### Folders without git
 

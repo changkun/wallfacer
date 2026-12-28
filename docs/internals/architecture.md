@@ -8,7 +8,7 @@ Wallfacer is one program written in Go. `wallfacer run` starts a server on the u
 
 **Agents are ordinary processes.** The server starts the agent programs that are installed on the computer, such as Claude Code, with the rights of the user. There is no container and no virtual machine. This needs no setup, and the agent finds the same tools and accounts as the user. It also means that nothing but the agent program itself keeps an agent from reading or changing other files.
 
-**Each task has a working copy.** An agent works in a git worktree, a second folder of the same repository on a branch of its own. So tasks can run side by side without touching each other or the user's files. Their changes meet only when a task is committed, and conflicts are handled there.
+**Each task has a working copy.** An agent works in a repository of its own that borrows the commits of the user's, on a branch that only this copy has. So tasks can run side by side without touching each other or the user's files. Their changes meet only when a task is committed, and conflicts are handled there.
 
 **Files are the database.** Every task is a folder with JSON files, a spec is a Markdown file in the user's repository, and settings are in one `.env` file. A person can read and repair all of it, and `wallfacer backup` copies the files into one, see [Backups](data-and-storage.md#backups). The server keeps the tasks of open workspaces in memory and writes each change to disk before anybody sees it. Only the server for shared comments on specs uses a database, see [Data and Storage](data-and-storage.md).
 
@@ -107,7 +107,7 @@ There is no pool of workers. Each run of a task, each title and each summary is 
 |---|---|
 | `Store.mu` | change the tasks of a workspace; many may read |
 | `promoteMu` in `internal/handler` | decide that a task starts, resumes, is tested, synced or submitted, so that two decisions together cannot pass the limit of parallel tasks |
-| `Runner.worktreeMu` | create or remove working copies |
+| `Runner.copies`, one for each task | create, repair, put away or remove its working copies |
 | `Runner.line`, by repository | land work; other work on a branch takes its turn with `HoldRepository` |
 | `Runner.oversightMu`, one for each task | write the summary of that task |
 

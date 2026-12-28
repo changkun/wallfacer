@@ -671,6 +671,37 @@ Before you update:
 
 - A file has one tab on Windows. It got a second one when an agent named it by its full path.
 
+### Working copies of tasks
+
+- **Many tasks at once leave your repository alone.** Each task works in a copy that shares
+  nothing with your repository but its history. Until now all copies had one list of branches,
+  one stash and one configuration with it: `git branch` showed a branch for every task, an agent
+  that ran `git stash pop` could take the changes of another one or yours, and one that ran
+  `git config` changed your settings.
+
+- **You can pull, rebase, switch and create branches while tasks are at work.** This was refused
+  as long as a task was in progress or waited. Now it is refused only while work lands in the
+  same repository.
+
+- **Files that nobody needs are deleted.** After 7 days without use, or when you archive a task,
+  the files of its copy go and its changes stay. When the task goes on, the files are written
+  again; installed packages have to be installed again. **Settings › Storage** shows what each
+  task takes and frees it at once.
+
+- Two folders of a workspace in one repository share one copy. Each had its own, and the
+  commit of the second undid the work of the first.
+
+- When you have taken a commit out of your branch, a task that began on it no longer brings it
+  back when it lands.
+
+- A repository that an agent makes inside the copy no longer lands as an empty entry. Its files
+  were lost. The agent is asked to put it right.
+
+- An agent finds the branches of your repository as they were at the start of its turn.
+
+- API: `GET /api/storage` and `DELETE /api/storage/{id}`. The code `git_tasks_depend` is gone;
+  `git_work_lands` says that work lands in the repository now.
+
 ### Settings
 
 - **The pages of Settings are a list at the side**, in three groups, in place of eleven tabs in
@@ -714,6 +745,10 @@ Before you update:
 - **Stop Wallfacer before you start this version for the first time.** An earlier one that
   goes on would write its old form over what was converted. This version does not start while
   it finds one at its address, by default `:8080`. One at another address is not noticed.
+
+- **An earlier version cannot go on with tasks that this one has opened.** Their working copies
+  are turned into the new kind when their workspace is opened. Accept or cancel what is under
+  way first if you may want to go back.
 
 - **Settings that named a program name a model now.** `WALLFACER_DEFAULT_SANDBOX` and
   `WALLFACER_SANDBOX_IMPLEMENTATION` become `WALLFACER_MODEL`, `WALLFACER_SANDBOX_TESTING`

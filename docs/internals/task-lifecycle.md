@@ -76,7 +76,7 @@ A run has no limit of time, cost or tokens. Two things end the agents of a run f
 
 ### Before the Agent Starts
 
-The runner makes sure that the task has a working copy, a git worktree, of every folder of its workspace. [Worktrees & Git](git-worktrees.md) explains how it is created and repaired. When that fails, the task fails with `worktree_setup`. Then it opens the [folder of the task](#the-folder-of-a-task), and a goroutine keeps that folder up to date as long as the run lasts (`mail` in `mail.go`).
+The runner makes sure that the task has a working copy of every folder of its workspace. [Worktrees & Git](git-worktrees.md) explains how it is created and repaired. When that fails, the task fails with `worktree_setup`. Then it opens the [folder of the task](#the-folder-of-a-task), and a goroutine keeps that folder up to date as long as the run lasts (`mail` in `mail.go`).
 
 ### One Turn
 

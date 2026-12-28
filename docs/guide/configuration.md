@@ -180,6 +180,10 @@ For **A service**, enter its address, the name of a model and your key. It can b
 - **Language**: found out by itself. Choose one when all speak the same; short sentences are understood better then.
 - **Keep the sound**: until it is written down, for 7 or 30 days, or until you delete it. It holds for what is recorded from then on.
 
+### Storage
+
+What the working copy of each task takes, the largest first. A press on a row opens the task. **Free space** deletes the files of the copy; its changes are kept, and the files come back when the task goes on. This is done by itself after 7 days without use. See [The working copy of a task](workspaces.md#the-working-copy-of-a-task).
+
 ### Backup
 
 Saves your tasks, notes, chats and settings in one file, when you press **Back up now** and, with **Every day**, once a day. Both use the folder that you choose here. [Backup](backup.md) says what is in it and how to put it back.
@@ -531,7 +535,7 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 | `WALLFACER_MAX_TURN_OUTPUT_BYTES` | `8388608` | Per-turn output budget; longer output is truncated (0 = unlimited) |
 | `WALLFACER_CONTAINER_CB_THRESHOLD` | `5` | Consecutive agent launch failures before the circuit breaker opens |
 | `WALLFACER_CONTAINER_CB_OPEN_SECONDS` | `30` | Seconds the circuit breaker stays open before probing |
-| `WALLFACER_WORKTREE_GC_INTERVAL` | `24h` | Interval between worktree garbage collection runs (duration syntax, e.g. `6h`) |
+| `WALLFACER_WORKTREE_GC_INTERVAL` | `24h` | How often working copies that no task needs are removed, and files that were not used for 7 days are deleted (such as `6h`) |
 | `WALLFACER_FLOWS_DIR` | `~/.wallfacer/flows` | Directory scanned for user flow descriptors; loaded at startup, merged with the built-ins, and reloaded when the directory changes |
 | `WALLFACER_AGENTS_DIR` | `~/.wallfacer/agents` | Directory scanned for user agent descriptors; loaded and reloaded the same way |
 | `WALLFACER_PROMPT_HISTORY_LIMIT` | | Cap on retained prompt revisions per task |
@@ -558,7 +562,7 @@ With `-home` or `WALLFACER_HOME`, that folder takes the place of `~/.wallfacer`.
 | `~/.wallfacer/.env` | Credentials and runtime settings |
 | `~/.wallfacer/data/` | Task board state and events, and the [notes](notes.md) |
 | `~/.wallfacer/workspaces.json` | Workspace definitions |
-| `~/.wallfacer/worktrees/` | Per-task git worktrees |
+| `~/.wallfacer/worktrees/` | The [working copies](workspaces.md#the-working-copy-of-a-task) of the tasks |
 | `~/.wallfacer/prompts/` | System prompt template overrides |
 | `~/.wallfacer/agent-sessions/` | Chat and Plan session history |
 | `~/.wallfacer/github.secret` | The connection to GitHub, unless it is in the keyring |
@@ -598,6 +602,8 @@ To go back to the earlier version:
 4. Install and start the earlier version.
 
 Tasks and chats that went on after the update are then as they were before it.
+
+From version 0.8.0 or before, the [working copies](workspaces.md#the-working-copy-of-a-task) of tasks that have begun are converted as well, and the earlier version cannot go on with them. Accept or cancel these tasks before you go back.
 
 ## Keyboard shortcuts
 

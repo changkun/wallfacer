@@ -2,7 +2,7 @@
 
 This page says how each task gets a copy of the code to work in, how that work reaches the user's folders, and when the copies are removed. Read it before you change anything that runs git.
 
-A **folder** is a directory of the user that belongs to the workspace. A **working copy** is what a task has in its place, so that several tasks can run at once and the user's files stay as they are until the task is done. For a git repository the working copy is a git worktree: a second checkout of the same repository with its own branch. The code calls all working copies worktrees.
+A **folder** is a directory of the user that belongs to the workspace. A **working copy** is what a task has in its place, so that several tasks can run at once and the user's files stay as they are until the task is done. For a git repository the working copy is a repository of its own that borrows the commits of the user's. Many names in the code, and the folder on the disk, still say worktree, which is what a working copy was up to version 0.8.
 
 ```mermaid
 graph LR
@@ -12,24 +12,45 @@ graph LR
     subgraph Worktree["The working copy (~/.wallfacer/worktrees/&lt;task id&gt;/myapp)"]
         TB["branch: task/a1b2c3d4<br/>the agent runs here"]
     end
-    Main -->|"git worktree add"| Worktree
-    Worktree -->|"rebase, then move the branch forward"| Main
+    Main -->|"commits are read from it"| Worktree
+    Worktree -->|"rebase, deliver the commits, move the branch forward"| Main
 ```
 
-The code is in `internal/runner`: `worktree.go` (create and repair), `line.go` (whose turn it is to land), `landing.go` (one landing), `target.go` (the branch that the work belongs on), `sync.go` (bring a working copy up to date) and `worktree_gc.go` (repair and removal in the background). The git commands are in `internal/pkg/gitbranch` (branches and rebases), `internal/pkg/gitremote` (fetch and push) and the shared package `latere.ai/x/pkg/gitutil`.
+The copies themselves are made, opened, put away and removed by `internal/workcopy`, which knows no tasks. What a task does with them is in `internal/runner`: `worktree.go` (create and repair), `files.go` (put files away, and what they take), `line.go` (whose turn it is to land), `landing.go` (one landing), `target.go` (the branch that the work belongs on), `sync.go` (bring a working copy up to date) and `worktree_gc.go` (repair and removal in the background). The git commands are in `internal/pkg/gitbranch` (branches and rebases), `internal/pkg/gitremote` (fetch and push) and the shared package `latere.ai/x/pkg/gitutil`.
+
+## What a Working Copy Is
+
+A git worktree has its own files, index and `HEAD`. Everything else belongs to the repository of the user: the branches, the stash, the configuration, the locks. So `git stash pop` of one agent could take the changes of another, and a branch of a task was in the user's list. A working copy shares none of this:
+
+| Path in `~/.wallfacer/worktrees/<task id>/` | What it holds |
+|---|---|
+| `<name>/` | The files. `.git` in it is a file that names the repository |
+| `.repositories/<name>.git/` | The repository of the copy: its branches, index, configuration and the objects that were made in it. `objects/info/alternates` names the objects of the user's repository, which are only read |
+
+The configuration of the user's repository is included in that of the copy, with the values that hold for its folder. The user's hooks run in the copy. Its branches and remotes are there as they are at the start of each turn, so an agent sees `main` as it was then.
+
+The user's repository has only refs below `refs/wallfacer/`, which `git branch` and `git tag` do not list. They keep the commits that a copy needs when the user rewrites a branch and git cleans up. They go with the copy.
+
+The work is known by the commit at which it begins, which is a ref in the copy. A landing takes the commits after it and no other: one that the user has taken out of their branch meanwhile does not come back.
+
+`Deliver` brings the commits of a copy into the user's repository, before a branch there moves.
 
 ## Creating a Working Copy
 
-A run begins with `EnsureTaskWorktrees`. For each folder it creates `~/.wallfacer/worktrees/<task id>/<folder name>` on the branch `task/<first 8 characters of the task id>`. Two folders with the same name get a number, such as `api-2`. The paths and the branch are stored on the task, and later runs use the same copies.
+A run begins with `EnsureTaskWorktrees`. For each folder it creates `~/.wallfacer/worktrees/<task id>/<folder name>` on the branch `task/<first 8 characters of the task id>`, which exists in the copy alone. Two folders with the same name get a number, such as `api-2`. Two folders in one repository get one copy, which has all of the repository. The paths and the branch are stored on the task, and later runs use the same copies.
 
 When a stored working copy is not in order, the function repairs it and never replaces it with an empty one:
 
 | What it finds | What it does |
 |---|---|
-| A usable checkout | Leaves it as it is |
-| A folder without its link to the repository | Links it again. The files in it stay |
-| No folder, but the branch | Checks the branch out again |
-| Neither folder nor branch | Fails, because the work is lost. A task that starts from its first turn gets a new copy |
+| Files that name their repository | Leaves them as they are |
+| Files without the link to their repository | Links them again. The files stay |
+| The repository without files | Writes the files, with the changes that were not committed when they were [put away](#putting-files-away) |
+| A worktree of version 0.8 or before | Turns it into a copy, with its files in place |
+| Files without a repository | Makes a repository again from where the work began. All that differs from there is not committed |
+| Nothing | Fails, because the work is lost. A task that starts from its first turn gets a new copy |
+
+Each of these can be cut off at any point and is then done again. A test has every command of git fail once.
 
 If one folder fails, the copies that this call created are removed, and the others stay.
 
@@ -149,13 +170,35 @@ The results of the last test and the last review are dropped when there was a co
 
 A sync is refused while a rebase, merge, cherry-pick or revert is unfinished in a working copy.
 
+## Putting Files Away
+
+The files of a copy are needed only while something works with them. The repository beside them is small. So `putFilesAway` saves what is not committed as a commit below `refs/wallfacer/saved` in the copy, and deletes the files:
+
+- when the task is archived, or nothing has happened with it for 7 days (`constants.FilesStayFor`). This is looked at when a workspace is opened and once a day.
+- at once, when the user asks for it under **Settings › Storage** (`DELETE /api/storage/{id}`).
+
+Whatever needs the files writes them again first: a turn, a sync, a landing, handing the work over. What works with them outside of a run holds them with `UseFiles`, as a review and the start of a preview do. What only reads the work, such as the diff, the list of changed files and the count of commits behind, asks the repository, at the folder that `workcopy.At` names.
+
+The files stay when they could not all be brought back or something uses them:
+
+| Files | Why they stay |
+|---|---|
+| Of a task in progress, that lands, or with a running review or preview | They are used |
+| With a repository inside that the agent has made | Git would save only its name |
+| With an unfinished rebase, merge, cherry-pick or revert | The state of the operation would be lost |
+| Of a folder without git | What was left out of the copy is not known |
+
+Files that git ignores, such as installed packages, are not saved. The timeline says so.
+
+`Runner.DiskUse` adds up what each task takes, for the same page.
+
 ## Repair and Removal
 
-A working copy is removed when its task has landed, was cancelled or deleted, and when a retry asks for a fresh start. Processes that still run in it are stopped first. The folders beside it go with it: [`.task`](task-lifecycle.md#the-folder-of-a-task) and the records of a [review](automation.md#review). The records of the task stay (see [Data and Storage](data-and-storage.md)).
+A working copy is removed when its task has landed, was cancelled or deleted, and when a retry asks for a fresh start. Its folder is moved aside at once, to `.removed-…` in `~/.wallfacer/worktrees`, and deleted in the background; the next start deletes what is left of it. Processes that still run in it are stopped first. The folders beside it go with it: [`.task`](task-lifecycle.md#the-folder-of-a-task) and the records of a [review](automation.md#review). The records of the task stay (see [Data and Storage](data-and-storage.md)).
 
 Two background jobs cover what a crash or a stray command leaves behind.
 
-**The health watcher** runs at start and every 2 minutes. It repairs damaged working copies of tasks that are in progress, waiting or committing, in every open workspace, and notes it on the timeline. If the work cannot be found, it changes nothing, and the next run or commit of the task fails with the reason.
+**The health watcher** runs at start and every 2 minutes. It repairs damaged working copies of tasks that are in progress, waiting or committing, in every open workspace, and notes it on the timeline. The files of a waiting task may be away. If the work cannot be found, it changes nothing, and the next run or commit of the task fails with the reason.
 
 **The collection** removes working copies that nobody needs. It runs when a workspace is opened or deleted, and once a day. `WALLFACER_WORKTREE_GC_INTERVAL` sets another interval, such as `6h`.
 
@@ -164,10 +207,12 @@ Two background jobs cover what a crash or a stray command leaves behind.
 | Cancelled or deleted | Removed |
 | Done, and the work is on another branch, on a remote, or copied back | Removed |
 | Done, with work that is nowhere else | Kept, with a warning in the log |
-| Any other status, archived or not | Kept |
+| Any other status, archived or not | Kept, and the files [put away](#putting-files-away) after a while |
 | Of a workspace that is not open | Kept |
 
-Creating, repairing and removing all hold `worktreeMu`, and the collection reads the task under that lock. A task that starts again at that moment keeps its copies.
+Creating, repairing, putting away and removing hold a lock of the task (`Runner.copies`), and the collection reads the task under that lock. A task that starts again at that moment keeps its copies, and tasks do not wait for each other.
+
+When a workspace is opened, the worktrees of version 0.8 and before are turned into copies (`adoptWorktrees`), and their branches in the user's repository are removed. A branch whose commits are nowhere else stays, and the log names it. An older Wallfacer cannot read the copies.
 
 ## Going On After a Landing
 
@@ -187,11 +232,11 @@ A task can be allowed to read the working copies of other tasks. This is the fie
 }
 ```
 
-It lists the tasks that share a folder with this one and wait or have failed, and those that are done while their copies still exist. A task in progress is left out, because its files change all the time. Nothing prevents the agent from writing to these paths. It is only told that they exist.
+It lists the tasks that share a folder with this one and wait, have failed or are done, while their files are there. A task in progress is left out, because its files change all the time. Nothing prevents the agent from writing to these paths. It is only told that they exist.
 
 ## The Diff of a Task
 
-`GET …/tasks/{id}/diff` compares each working copy with the commit it began from, including files that git does not track yet. When the copy is gone, it uses the commits stored on the task. The answer also says how many commits each repository is behind its target.
+`GET …/tasks/{id}/diff` compares each working copy with the commit it began from, including files that git does not track yet. While the files are away, it reads what was saved of them. When the copy is gone, it uses the commits stored on the task. The answer also says how many commits each repository is behind its target.
 
 The diff is kept in memory: without a limit of time for tasks that are done, cancelled or archived, and for 10 seconds for others. The diff of a task in progress is computed for each request.
 
@@ -199,9 +244,9 @@ The diff is kept in memory: without a limit of time for tasks that are done, can
 
 The console can fetch, rebase, push, switch and create branches in a folder of the workspace. The routes are under `…/git/`, the code in `internal/handler/git.go`.
 
-Everything that moves the checked-out branch (sync, rebase, switch, create) is refused with 409 in two cases:
+Tasks do not mind what happens in the folder, because their copies hang on commits and not on branches. Everything that moves the checked-out branch (sync, rebase, switch, create) is refused with 409 in two cases:
 
 - An unfinished rebase, merge, cherry-pick or revert is in the folder.
-- A task depends on the folder: it is in progress, waiting or committing, or it has failed and its working copy exists. The answer lists these tasks. The target branch would otherwise change under them.
+- Work lands in the repository at this moment, and does not end within ten seconds. The request holds the repository as a landing does, so the two never meet.
 
-A rebase that fails is undone. A push has neither check.
+A command goes on when the page that asked for it is closed. After two minutes it is asked to end (SIGTERM), so that git removes its locks, and a rebase that fails or takes too long is undone. A push has neither check.

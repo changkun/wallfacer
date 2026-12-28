@@ -1,6 +1,6 @@
 # Board
 
-The board is where tasks are written, worked on by agents, checked and merged. Each task gets a working copy of its own (a git worktree on its own branch), so an agent never touches your checkout or the base branch before you accept the result. [Concepts](concepts.md) explains tasks, specs and agents; [Getting Started](getting-started.md) leads through the first run.
+The board is where tasks are written, worked on by agents, checked and merged. Each task gets a working copy of its own, so an agent never touches your checkout or the base branch before you accept the result. [Concepts](concepts.md) explains tasks, specs and agents; [Getting Started](getting-started.md) leads through the first run.
 
 ![The four columns of the board](images/board.png)
 
@@ -270,6 +270,6 @@ The button in the top bar opens the switches **Implement**, **Test**, **Review**
 - [Agents and workflows](agent-graph.md): define agents and build the workflows that tasks run
 - [Automation](automation.md): watchers, retry budgets, and circuit breakers
 - [Oversight](oversight.md): summaries, usage, cost, and timing analytics
-- [Workspaces](workspaces.md): folders, worktrees, and per-workspace settings
+- [Workspaces](workspaces.md): folders, working copies and the settings of a workspace
 - [Configuration](configuration.md): environment variables and the settings
 - [API & Transport internals](../internals/api-and-transport.md): the HTTP API behind every board action

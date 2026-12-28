@@ -1,6 +1,6 @@
 ---
 title: "Working Copies of Their Own"
-status: validated
+status: complete
 depends_on:
   - specs/intent/landing-queue.md
 affects:
@@ -98,10 +98,10 @@ The copy has two parts, beside each other in the folder of the task:
 So the files can go without the work: by a mistake of an agent, or on purpose when nobody needs
 them. They are written again from the repository.
 
-In the person's repository there is one ref for each copy, on the commit where the work
-begins. It keeps `git gc` from removing what the copy borrows. It is under `refs/wallfacer/`,
-which no command shows unless it is asked for all refs, and it names a commit that the person
-has made or fetched themselves.
+In the person's repository there are refs for each copy, on the commits that it borrows: the one
+where the work begins, and those that the work has taken in since. They keep `git gc` from
+removing these. They are under `refs/wallfacer/`, which no command shows unless it is asked for
+all refs, and name commits that the person has made or fetched themselves.
 
 The branch of the task is in the copy only. On the remote there is one when the work goes there
 as a pull request, or to another computer.
@@ -146,7 +146,8 @@ What is there when a task goes on decides what is done:
 | Both parts | Nothing |
 | The files without their link | The link is written. The files stay |
 | The repository alone, or files with the mark | The files are written |
-| No repository | The work is lost, and the task says so. One that starts from its first turn gets a new copy |
+| The files alone | The repository is made again where the work began, and all that differs from there is not committed |
+| Neither | The work is lost, and the task says so. One that starts from its first turn gets a new copy |
 
 To remove one, its folder is moved aside, and its ref goes. The place is free at once. In the
 background the programs that still run in it are ended, and the files are deleted. What a crash
@@ -192,7 +193,8 @@ is asked to end and is not killed, so that it removes its locks.
 ## Putting files away
 
 The files of a copy are needed while somebody works with them. After 7 days in which nothing has
-happened with a task, or when it is archived, they are deleted, and the repository stays:
+happened with a task, or when it is archived, they are deleted, and the repository stays. This
+is looked at when a workspace is opened and once a day:
 
 1. What is not committed becomes a commit under `refs/wallfacer/saved`. The branch does not move.
 2. The files are moved aside and deleted.
