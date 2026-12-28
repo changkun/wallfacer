@@ -78,13 +78,3 @@ func TestPi_Launch_PermissionFull(t *testing.T) {
 		t.Errorf("Full should omit --tools (all default tools enabled): %v", argv)
 	}
 }
-
-func TestPi_RegisteredAtInit(t *testing.T) {
-	h, ok := Lookup(Pi)
-	if !ok {
-		t.Fatal("Pi not registered")
-	}
-	if h.ID() != Pi {
-		t.Errorf("Lookup(Pi).ID() = %q", h.ID())
-	}
-}

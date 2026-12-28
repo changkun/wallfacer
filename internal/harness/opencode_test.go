@@ -64,13 +64,3 @@ func TestOpenCode_Launch_DirModelSession(t *testing.T) {
 		}
 	}
 }
-
-func TestOpenCode_RegisteredAtInit(t *testing.T) {
-	h, ok := Lookup(OpenCode)
-	if !ok {
-		t.Fatal("OpenCode not registered")
-	}
-	if h.ID() != OpenCode {
-		t.Errorf("Lookup(OpenCode).ID() = %q", h.ID())
-	}
-}

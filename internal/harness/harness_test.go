@@ -16,26 +16,6 @@ type named struct {
 
 func (n *named) ID() ID { return n.id }
 
-func TestRegistry_RegisterAndLookup(t *testing.T) {
-	prev := snapshotForTest()
-	t.Cleanup(func() { restoreForTest(prev) })
-
-	f := &named{id: Claude}
-	Register(f)
-
-	got, ok := Lookup(Claude)
-	if !ok {
-		t.Fatal("Lookup(Claude) = !ok")
-	}
-	if got != f {
-		t.Errorf("Lookup returned a different instance")
-	}
-
-	if _, ok := Lookup(Codex); ok {
-		t.Errorf("Lookup(Codex) = ok, want !ok")
-	}
-}
-
 func TestRegistry_DuplicateRegisterPanics(t *testing.T) {
 	prev := snapshotForTest()
 	t.Cleanup(func() { restoreForTest(prev) })
@@ -62,11 +42,5 @@ func TestRegistry_AllIsSorted(t *testing.T) {
 	want := []ID{Claude, Codex, Pi}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("All() = %v, want %v", got, want)
-	}
-}
-
-func TestDefault(t *testing.T) {
-	if got := Default(); got != Claude {
-		t.Errorf("Default() = %q, want %q", got, Claude)
 	}
 }

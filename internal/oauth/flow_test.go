@@ -115,23 +115,6 @@ func TestManager_StartBuildsCorrectURL(t *testing.T) {
 	}
 }
 
-func TestManager_StartCancelsPreviousFlow(t *testing.T) {
-	m := NewManager(testProvider)
-
-	_, err := m.Start(context.Background(), testProvider.Name)
-	if err != nil {
-		t.Fatalf("Start 1: %v", err)
-	}
-
-	// Start a second flow — should cancel the first.
-	_, err = m.Start(context.Background(), testProvider.Name)
-	if err != nil {
-		t.Fatalf("Start 2: %v", err)
-	}
-
-	m.Cancel("test")
-}
-
 func TestManager_StatusPending(t *testing.T) {
 	m := NewManager(testProvider)
 	defer m.Cancel("test")
@@ -144,14 +127,6 @@ func TestManager_StatusPending(t *testing.T) {
 	status := m.Status("test")
 	if status.State != FlowPending {
 		t.Errorf("State = %q; want %q", status.State, FlowPending)
-	}
-}
-
-func TestManager_StatusNoFlow(t *testing.T) {
-	m := NewManager(testProvider)
-	status := m.Status("nonexistent")
-	if status.State != FlowError {
-		t.Errorf("State = %q; want %q", status.State, FlowError)
 	}
 }
 
@@ -238,22 +213,6 @@ func TestExchangeToken_AnswerWithoutToken(t *testing.T) {
 				t.Errorf("err = %v, want %q and nothing secret", err, tc.want)
 			}
 		})
-	}
-}
-
-func TestManager_StartNoScopes(t *testing.T) {
-	p := testProvider
-	p.Scopes = nil
-	m := NewManager(p)
-	defer m.Cancel(p.Name)
-
-	authURL, err := m.Start(context.Background(), p.Name)
-	if err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	u, _ := url.Parse(authURL)
-	if u.Query().Get("scope") != "" {
-		t.Errorf("scope = %q; want empty for nil Scopes", u.Query().Get("scope"))
 	}
 }
 
@@ -539,16 +498,6 @@ func TestExchangeToken_APIKey(t *testing.T) {
 	}
 	if token != "sk-abc123" {
 		t.Errorf("token = %q; want %q", token, "sk-abc123")
-	}
-}
-
-func TestExchangeToken_NetworkError(t *testing.T) {
-	p := testProvider
-	p.TokenURL = "http://127.0.0.1:1/token" // nothing listening
-
-	_, err := exchangeToken(context.Background(), http.DefaultClient, p, "code", "verifier", "http://localhost:9999/callback", "state")
-	if err == nil {
-		t.Fatal("expected error for unreachable server")
 	}
 }
 

@@ -23,15 +23,6 @@ func ParseID(value string) (ID, bool) {
 	return "", false
 }
 
-// DefaultFrom returns the parsed ID, or Default() if the value names no
-// registered harness. Mirrors the old sandbox.Default helper.
-func DefaultFrom(value string) ID {
-	if id, ok := ParseID(value); ok {
-		return id
-	}
-	return Default()
-}
-
 // IsValid reports whether id names a registered harness.
 func (id ID) IsValid() bool {
 	_, ok := Lookup(id)

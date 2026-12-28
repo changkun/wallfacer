@@ -40,15 +40,6 @@ func TestParseID(t *testing.T) {
 	}
 }
 
-func TestDefaultFrom(t *testing.T) {
-	if got := DefaultFrom("codex"); got != Codex {
-		t.Errorf("DefaultFrom(codex) = %q", got)
-	}
-	if got := DefaultFrom("nope"); got != Default() {
-		t.Errorf("DefaultFrom(nope) = %q, want %q", got, Default())
-	}
-}
-
 func TestIDIsValidOrDefault(t *testing.T) {
 	if !Claude.IsValid() {
 		t.Error("Claude should be valid (registered)")

@@ -35,11 +35,3 @@ func TestManagerDefaultClientPropagatesTraceContext(t *testing.T) {
 		t.Fatal("token exchange client recorded no client span")
 	}
 }
-
-func TestManagerKeepsCustomHTTPClient(t *testing.T) {
-	custom := &http.Client{}
-	m := &Manager{HTTPClient: custom}
-	if m.httpClient() != custom {
-		t.Fatal("Manager must return the configured HTTP client unchanged")
-	}
-}

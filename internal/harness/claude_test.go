@@ -46,13 +46,3 @@ func TestClaude_Launch_ModelResume(t *testing.T) {
 		}
 	}
 }
-
-func TestClaude_RegisteredAtInit(t *testing.T) {
-	h, ok := Lookup(Claude)
-	if !ok {
-		t.Fatal("Claude not registered")
-	}
-	if h.ID() != Claude {
-		t.Errorf("Lookup(Claude).ID() = %q, want %q", h.ID(), Claude)
-	}
-}

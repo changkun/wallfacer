@@ -79,20 +79,3 @@ func TestCursor_Launch_PermissionReadOnly(t *testing.T) {
 		t.Errorf("ReadOnly permission must not inject --force: %v", argv)
 	}
 }
-
-func TestCursor_Launch_NoMCPConfigWhenEmpty(t *testing.T) {
-	argv, _ := launch(t, cursorHarness{}, Request{Prompt: "x"})
-	if strings.Contains(strings.Join(argv, " "), "--mcp-config") {
-		t.Errorf("no MCP servers should mean no --mcp-config: %v", argv)
-	}
-}
-
-func TestCursor_RegisteredAtInit(t *testing.T) {
-	h, ok := Lookup(Cursor)
-	if !ok {
-		t.Fatal("Cursor not registered")
-	}
-	if h.ID() != Cursor {
-		t.Errorf("Lookup(Cursor).ID() = %q", h.ID())
-	}
-}

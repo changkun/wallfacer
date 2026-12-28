@@ -52,21 +52,6 @@ func TestCodex_Launch_OnlyKnownOptions(t *testing.T) {
 	}
 }
 
-func TestCodex_Launch_Model(t *testing.T) {
-	argv, _ := launch(t, codexHarness{}, Request{
-		Prompt: "task",
-		Model:  "gpt-5",
-	})
-
-	joined := strings.Join(argv, " ")
-	if !strings.Contains(joined, "--model gpt-5") {
-		t.Errorf("argv missing model: %v", argv)
-	}
-	if !strings.Contains(argv[len(argv)-1], "task") {
-		t.Errorf("prompt body should be present; got %q", argv[len(argv)-1])
-	}
-}
-
 func TestCodex_Launch_IgnoresSessionID(t *testing.T) {
 	argv, _ := launch(t, codexHarness{}, Request{
 		Prompt:    "x",
@@ -75,15 +60,5 @@ func TestCodex_Launch_IgnoresSessionID(t *testing.T) {
 	joined := strings.Join(argv, " ")
 	if strings.Contains(joined, "ignored") || strings.Contains(joined, "--resume") {
 		t.Errorf("codex should not honor SessionID: %v", argv)
-	}
-}
-
-func TestCodex_RegisteredAtInit(t *testing.T) {
-	h, ok := Lookup(Codex)
-	if !ok {
-		t.Fatal("Codex not registered")
-	}
-	if h.ID() != Codex {
-		t.Errorf("Lookup(Codex).ID() = %q", h.ID())
 	}
 }

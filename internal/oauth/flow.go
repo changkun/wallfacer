@@ -72,15 +72,11 @@ type Manager struct {
 	mu          sync.Mutex
 	flows       map[string]*Flow
 	TokenWriter TokenWriter
-	HTTPClient  *http.Client // for token exchange; nil uses an otel-instrumented default
 }
 
-// httpClient returns the configured token-exchange client, defaulting to an
-// otel-instrumented client so the outbound hop records a client span.
+// httpClient returns the client for the token exchange. It is otel-instrumented,
+// so that the outbound hop records a client span.
 func (m *Manager) httpClient() *http.Client {
-	if m.HTTPClient != nil {
-		return m.HTTPClient
-	}
 	return otel.HTTPClient()
 }
 

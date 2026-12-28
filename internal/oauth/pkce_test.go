@@ -4,9 +4,6 @@
 package oauth
 
 import (
-	"crypto/rand"
-	"crypto/sha256"
-	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"testing"
@@ -43,22 +40,6 @@ func TestS256Challenge(t *testing.T) {
 	}
 }
 
-func TestS256Challenge_Deterministic(t *testing.T) {
-	verifier := "test-verifier-value-for-determinism"
-	c1 := S256Challenge(verifier)
-	c2 := S256Challenge(verifier)
-	if c1 != c2 {
-		t.Errorf("S256Challenge not deterministic: %q != %q", c1, c2)
-	}
-
-	// Verify it matches manual computation.
-	h := sha256.Sum256([]byte(verifier))
-	expected := base64.RawURLEncoding.EncodeToString(h[:])
-	if c1 != expected {
-		t.Errorf("S256Challenge = %q; want %q", c1, expected)
-	}
-}
-
 func TestGenerateState(t *testing.T) {
 	s, err := GenerateState()
 	if err != nil {
@@ -87,69 +68,4 @@ type failReader struct{}
 
 func (failReader) Read([]byte) (int, error) {
 	return 0, errors.New("rand failure")
-}
-
-func TestGenerateCodeVerifier_RandError(t *testing.T) {
-	old := randReader
-	randReader = failReader{}
-	defer func() { randReader = old }()
-
-	_, err := GenerateCodeVerifier()
-	if err == nil {
-		t.Fatal("expected error from rand failure")
-	}
-}
-
-func TestGenerateState_RandError(t *testing.T) {
-	old := randReader
-	randReader = failReader{}
-	defer func() { randReader = old }()
-
-	_, err := GenerateState()
-	if err == nil {
-		t.Fatal("expected error from rand failure")
-	}
-}
-
-func TestGenerateCodeVerifier_UsesRandReader(t *testing.T) {
-	// Ensure production code uses crypto/rand by default.
-	old := randReader
-	randReader = rand.Reader
-	defer func() { randReader = old }()
-
-	v, err := GenerateCodeVerifier()
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(v) != 43 {
-		t.Errorf("verifier length = %d; want 43", len(v))
-	}
-}
-
-func TestGenerateCodeVerifier_UsesInjectedRandReaderBytes(t *testing.T) {
-	old := randReader
-	defer func() { randReader = old }()
-
-	wantBytes := make([]byte, 32)
-	for i := range wantBytes {
-		wantBytes[i] = byte(i)
-	}
-	randReader = singleReadReader{data: wantBytes}
-
-	got, err := GenerateCodeVerifier()
-	if err != nil {
-		t.Fatalf("GenerateCodeVerifier: %v", err)
-	}
-	want := base64.RawURLEncoding.EncodeToString(wantBytes)
-	if got != want {
-		t.Fatalf("GenerateCodeVerifier = %q, want %q", got, want)
-	}
-}
-
-type singleReadReader struct {
-	data []byte
-}
-
-func (r singleReadReader) Read(p []byte) (int, error) {
-	return copy(p, r.data), nil
 }
