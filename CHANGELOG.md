@@ -147,6 +147,15 @@ Before you update:
 
 - The search and the chat window have the text size of the rest of the console.
 
+- **A diagram opens from the keyboard.** **Tab** goes to it and **Enter** enlarges it. The
+  enlarged diagram is moved with the mouse, a finger or the arrow keys, and its links are
+  listed below it. Two fingers, the buttons, **+** and **-** change its size, and **0** shows
+  all of it again. The mouse wheel now moves it, as it moves the map of Plan; with **Ctrl** or
+  **⌘** the wheel changes its size.
+
+- **The terminal changes its size with a finger**, and with the arrow keys once its edge has the
+  focus. A finger can also move it to another side.
+
 ### Agents and workflows
 
 - **A workflow is built on its drawing.** Until now it was called a fleet. **+** puts an agent in
@@ -814,6 +823,18 @@ Before you update:
   older tasks, where it was `feedback`.
 
 ### Fixed
+
+- **A diagram that an agent draws loads nothing from other websites** when it is in a chat, a
+  message, a comment or a review. The address of a picture could have told another server what
+  the agent had read. Diagrams in files still show such pictures.
+
+- A chat that is open in one tab shows what was said in it in another tab or on another device,
+  without a reload.
+
+- An empty panel that an older version had left beside the board is gone.
+
+- When the theme changes, a diagram changes its colors in place. Before, its source was seen for
+  a moment.
 
 - **A task that begins again no longer shows the steps of its earlier run.** After a retry the
   last turns of the run before stood among the new ones, and the summary told of both. How the
