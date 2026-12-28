@@ -67,6 +67,8 @@ The chat keeps the same rule. While the agent answers in a chat about such a tas
 
 ## The Way of a Request
 
+A connection is closed when the head of a request takes longer than 10 seconds, or when 2 minutes pass without a request. Everybody in the network can open one, and each takes one of the files that the process may have open. A stream or a WebSocket that is under way has no limit, and neither has the body of a request, also of one without a key.
+
 Every request passes the same layers. `withMiddleware` in `internal/edge/middleware.go` puts them together:
 
 ```mermaid

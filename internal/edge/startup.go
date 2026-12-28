@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/metrics"
@@ -182,6 +183,10 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 		Srv: &http.Server{
 			Handler:     withMiddleware(mux, reg, settings, signIn, e.devices, normalizeBrowserVisibleHostPort(cfg.Addr, ln.Addr())),
 			BaseContext: func(net.Listener) context.Context { return ctx },
+			// Everybody in the network can connect, and a connection takes one of the files
+			// that this process may have open.
+			ReadHeaderTimeout: 10 * time.Second,
+			IdleTimeout:       2 * time.Minute,
 		},
 		Ln:                ln,
 		Handler:           h,

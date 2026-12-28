@@ -235,6 +235,8 @@ wallfacer run [flags]
 
 It starts without an account too. Agents can work once one is ready; see [Models](#models).
 
+`:8080` listens on all addresses of the computer, so that [other devices](other-devices.md) in the same network can reach it. Tasks, files and settings open only with the key of the server or with a device that you let in. The empty page of the console and [`/metrics`](oversight.md#from-another-program) need no key. With `-addr 127.0.0.1:8080` only this computer reaches the server.
+
 #### A second Wallfacer
 
 To try something without touching your work, start another one with a folder of its own:
