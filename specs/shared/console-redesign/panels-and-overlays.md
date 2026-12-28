@@ -53,7 +53,7 @@ not fit scrolls inside it.
   How it finds things is part of the [shell](shell.md).
 - **Menus and lists** (`AppMenu.vue` for commands, `AppSelect.vue` for a value):
   `ui/place.ts` puts them beside their button and keeps them inside the window.
-- **Notices** (`Toaster.vue`): at the bottom right, at most five, each with a dot
+- **Notices** (`Toaster.vue`): in the middle of the top bar, at most five, each with a dot
   in the color of its kind. A notice may carry one button. It goes by itself
   after six seconds unless its sender says otherwise.
 

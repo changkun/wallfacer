@@ -43,7 +43,8 @@ committed: the commit log already holds that.
   Mission Control did, and its old address leads there.
 
 - **Plan shows what comes next** while no spec is open: tasks that wait for you, tasks that can
-  start, and specs to go on with, each with a button for the step.
+  start, and specs to go on with, each with a button for the step. On a phone, **What comes
+  next** above the list leads there.
 
 - **Finished specs whose code has changed since** are one row above the list. Press it to see
   only them. **They are still right** confirms all of them at once; it was called **Dismiss
@@ -528,6 +529,8 @@ committed: the commit log already holds that.
 - `Cmd+K` finds notes and events as well: notes by their title, people and text, events
   by their title, place and people. An event opens in its week.
 
+- It finds agents and workflows, by their name and by what they are for.
+
 - API: `GET /api/schedule/search?q=` finds events.
 
 ### Backup
@@ -606,6 +609,9 @@ committed: the commit log already holds that.
 
 - A notice that your computer cannot show, for example that the daily backup failed, now
   also reaches a page that you open at that moment. Before, only the page after it got it.
+
+- Notices appear at the top of the window. At the bottom right they covered the field of the
+  chat window.
 
 ### Settings
 

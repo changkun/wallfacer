@@ -34,17 +34,22 @@ useGlide(stack, 'toast', () => toast.toasts.map((t) => t.id).join());
 </template>
 
 <style scoped>
-/* A bottom-right stack of popover rows: a tone dot, the message, an optional
-   ink action and a quiet dismiss. The tone lives in the dot, not a stripe. */
+/* A stack of popover rows: a tone dot, the message, an optional ink action and
+   a quiet dismiss. In the middle of the top bar they lie over no field on a wide
+   screen, and over the fewest on a narrow one; texts are written at the bottom.
+   It is centered without a transform, which would move what fades out: that is
+   placed in the window (useGlide). */
 .toaster {
   position: fixed;
-  right: 16px;
-  bottom: 16px;
+  top: 8px;
+  left: 0;
+  right: 0;
   z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
   gap: 8px;
   width: min(380px, calc(100vw - 32px));
+  margin: 0 auto;
 }
 .toast {
   flex-direction: row;

@@ -80,6 +80,14 @@ export function inspect({ foreign }) {
     }
   }
 
+  //    A notice comes by itself, so it never lies over a text that a person writes.
+  for (const field of all.filter((e) => e.matches('textarea, [role=textbox]'))) {
+    const box = shown(field);
+    const over = box && [...document.querySelectorAll('[data-toast]')].map((n) => n.getBoundingClientRect())
+      .some((n) => n.left < box.right && n.right > box.left && n.top < box.bottom && n.bottom > box.top);
+    if (over) say('a notice lies over a text field', field);
+  }
+
   // 3. Text can be read against what is behind it, and what is cut off can be
   //    read in full somewhere.
   const canvas = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });

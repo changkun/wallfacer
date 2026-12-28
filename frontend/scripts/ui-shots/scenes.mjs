@@ -25,6 +25,12 @@ const choose = (name) => (page) => page.getByRole('combobox', { name }).click();
 const keys = (...all) => async (page) => { for (const k of all) await page.keyboard.press(k); };
 const steps = (...all) => async (page) => { for (const s of all) await s(page); };
 
+/** Runs a routine, of which a notice tells. The chat window can lie over its button. */
+const notice = async (page) => {
+  await button(page, 'Run now').first().dispatchEvent('click');
+  await page.locator('[data-toast]').waitFor();
+};
+
 const search = keys('ControlOrMeta+k');
 const write = (text) => (page) => page.getByRole('textbox', { name: 'Message', exact: true }).fill(text);
 
@@ -431,6 +437,7 @@ export const SCENES = {
   plan: { at: '/plan?spec=specs/core/sync.md', settle: 2000 },
   'plan-complete': { at: `/plan?spec=${SPEC}`, settle: 2000 },
   'plan-next': { at: '/plan' },
+  'plan-next-narrow': { at: '/plan?view=next', narrow: true },
   'plan-outdated': { at: '/plan', before: answers('**/specs/stale-candidates*', OUTDATED), open: press(/finished specs/) },
   'plan-list': { at: '/plan', open: async (page) => { await page.getByRole('treeitem', { name: /^api/ }).click(); } },
   'plan-prompt': { at: `/plan?task=${TASK.signInPage}` },
@@ -569,6 +576,7 @@ export const SCENES = {
   'search-actions': { at: '/board', open: steps(search, keys('Alt+Enter')) },
   shortcuts: { at: '/board', open: keys('?') },
   'chat-window': { at: '/board', open: press('Chat') },
+  notice: { at: '/board', before: (page) => page.route('**/routines/*/trigger', (route) => route.fulfill({ json: {} })), open: steps(press('Chat'), notice) },
   terminal: { at: '/board', open: press('Terminal'), settle: 800, foreign: '.xterm' },
   workspaces: { at: '/board', open: press(/^Workspace:/), wide: true },
   'workspaces-of-two': { at: '/board', before: inTwo, open: press(/^Workspace:/), wide: true },
