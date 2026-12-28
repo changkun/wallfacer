@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Workspace } from '../api/types';
 import { useConnection } from '../lib/connection';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useToastStore } from '../ui/toast';
@@ -298,6 +299,23 @@ describe('the settings of a workspace', () => {
     const [name, tasks] = document.querySelectorAll<HTMLInputElement>('.app-dialog .rows input');
     return { server, name, tasks };
   };
+
+  it('are what another window has made of them, and what is being typed stays', async () => {
+    const both = { components: { WorkspaceMenu, WorkspaceDialog }, template: '<WorkspaceMenu :collapsed="false" /><WorkspaceDialog />' };
+    serve({ 'GET /api/organizations': joined([]), 'GET /shipping/proposals': { proposals: [] } });
+    await show(both, { pinia });
+    useUiStore().editWorkspaceId = 'one';
+    await settle();
+    const check = field('Command that has to pass first') as HTMLInputElement;
+    check.value = 'make ch';
+    check.dispatchEvent(new Event('input'));
+    const open = useOpenWorkspaceStore();
+    open.tell({ ...open.state!, workspace: named('one', 'renamed', [...one.folders, '/Users/me/lib']) });
+    await settle();
+    expect(control('Workspace: renamed')).toBeTruthy();
+    expect(control('Remove /Users/me/lib')).toBeTruthy();
+    expect(check.value).toBe('make ch');
+  });
 
   it('saves a limit, and nothing as "as in the settings"', async () => {
     const { server, tasks } = await dialog({ 'PUT /api/workspaces/two': two });

@@ -20,9 +20,10 @@ const possible = computed(() => AUTOMATION.filter(({ id }) => {
   return true;
 }));
 const saving = useAction(async (id: Automation, on: boolean) => {
-  const here = workspace.id;
+  const before = workspace.state;
   const now = await api<Switches>('PUT', inWorkspace('/automation'), { [id]: on });
-  if (here === workspace.id && workspace.state) workspace.state.automation = now;
+  // Into the state that was changed: another one that the stream has told meanwhile is as new.
+  if (before) before.automation = now;
 }, { failed: 'The switch was not changed.', key: (id) => id });
 </script>
 

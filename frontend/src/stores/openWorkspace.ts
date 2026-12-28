@@ -27,7 +27,14 @@ export const useOpenWorkspaceStore = defineStore('openWorkspace', () => {
     }
   }
 
-  return { state, id, folders, foldersKey, load };
+  /** Takes what the stream of its tasks says, which is newer than the answer to any request before it. */
+  function tell(now: WorkspaceState) {
+    if (now.workspace.id !== id.value) return;
+    asked++;
+    state.value = now;
+  }
+
+  return { state, id, folders, foldersKey, load, tell };
 });
 
 /** The workspace that is open now, for what goes on with it when another one is opened. */

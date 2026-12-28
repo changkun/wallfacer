@@ -42,6 +42,22 @@ describe('the automation', () => {
     expect(useOpenWorkspaceStore().folders).toEqual(['/srv/app']);
   });
 
+  it('keeps what the stream says while a switch is saved', async () => {
+    const at = useOpenWorkspaceStore();
+    serve({
+      // The server has switched Test off meanwhile, and says so before the answer is here.
+      'PUT /automation': () => {
+        at.tell({ ...at.state!, ...on('autosubmit') });
+        return nowOn('autotest', 'autosubmit');
+      },
+    });
+    await show(AutomationMenu, { pinia });
+    await press('Automation: on');
+    await press('Submit');
+    expect(control('Submit').getAttribute('aria-checked')).toBe('true');
+    expect(control('Test').getAttribute('aria-checked')).toBe('false');
+  });
+
   it('has a switch for each step, in the order in which they follow each other', async () => {
     const server = serve({ 'PUT /automation': nowOn('review') });
     await show(AutomationMenu, { pinia });

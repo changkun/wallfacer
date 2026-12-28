@@ -6,6 +6,7 @@
 import { computed, ref, watch } from 'vue';
 import { api } from '../api/client';
 import type { ShippingProposals } from '../api/types.gen';
+import { steady } from '../lib/steady';
 import { getStored, setStored } from '../lib/storage';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useWorkspacesStore } from '../stores/workspaces';
@@ -33,8 +34,11 @@ const offers = computed(() => {
   const workspace = open.state?.workspace;
   return workspace ? offersOf(proposals.data.value?.proposals ?? [], workspace) : [];
 });
-/** What to ask first: what fits all repositories, or else what holds now. */
-const first = computed(() => {
+/**
+ * What to ask first: what fits all repositories, or else what holds now. It begins a sentence that the person
+ * changes, which a new state of the workspace does not undo.
+ */
+const first = steady(() => {
   if (!props.asks || !proposals.data.value?.undecided) return undefined;
   return offers.value.find((o) => !o.names.length) ?? forAll([], open.state!.workspace.shipping);
 });

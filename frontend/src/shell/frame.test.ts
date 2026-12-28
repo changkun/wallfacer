@@ -131,14 +131,32 @@ describe('the live tasks', () => {
   });
 
   it('come with the settings of the server that was started again', async () => {
-    const server = serve({ 'GET /api/config': { version: 'new' }, 'GET /': aWorkspace('one', ['/srv/app'], { parallel_limit: 9 }) });
+    const server = serve({ 'GET /api/config': { version: 'new' } });
     await use(useLiveTasks);
     expect(server.calls).toEqual([]);
     useConnection().now('reconnecting');
     useConnection().now('ok');
     await settle();
     expect(useConfigStore().server?.version).toBe('new');
-    expect(useOpenWorkspaceStore().state?.parallel_limit).toBe(9);
+  });
+
+  it('come with the workspace itself, which a slower answer to a request does not take back', async () => {
+    const limit = () => useOpenWorkspaceStore().state?.parallel_limit;
+    const asOf = (parallel_limit: number, id = 'one') => aWorkspace(id, ['/srv/app'], { parallel_limit });
+    let answer = (_: unknown) => {};
+    serve({ 'GET /': () => new Promise((r) => { answer = r; }) });
+    await use(useLiveTasks);
+    const stream = FakeStream.of('/tasks/stream');
+    stream.send('workspace', asOf(7));
+    expect(limit()).toBe(7);
+
+    const loading = useOpenWorkspaceStore().load();
+    stream.send('workspace', asOf(9));
+    answer(asOf(8));
+    await loading;
+    expect(limit()).toBe(9);
+    stream.send('workspace', asOf(3, 'two'));
+    expect(limit()).toBe(9);
   });
 });
 

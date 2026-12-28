@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest';
 import type { Shipping } from '../api/types.gen';
-import { aWorkspace, control, openWorkspace, press, serve, settle, show, stores } from '../../tests/page';
+import { aWorkspace, control, field, fill, openWorkspace, press, serve, settle, show, stores } from '../../tests/page';
 import { aPage, openShipping as open } from '../../tests/shipping';
 import WorkspaceDialog from '../shell/WorkspaceDialog.vue';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import type { Offer } from './choices';
@@ -82,6 +83,17 @@ test('while nobody has chosen, the page asks, and the sentence can be changed be
   await press('by a push');
   await press('Ship like this', card());
   expect(server.sent('PUT /api/workspaces/one')).toEqual([{ shipping: { ...byPull, land: 'push' } }]);
+});
+
+test('what the person has chosen in the question stays when something else of the workspace changes', async () => {
+  const server = await open(aPage(), { 'GET /shipping/proposals': { proposals: [], undecided: true }, 'PUT /api/workspaces/one': {} });
+  await press('How work lands');
+  await press('by a push');
+  await fill(field('Command that has to pass first'), 'make check');
+  useOpenWorkspaceStore().tell(aWorkspace('one', ['/srv/app'], { parallel_limit: 9 }));
+  await settle();
+  await press('Ship like this');
+  expect(server.sent('PUT /api/workspaces/one')).toEqual([{ shipping: { land: 'push', check: 'make check', release: 'none', command: '' } }]);
 });
 
 test('the question can be put aside, and does not come back', async () => {

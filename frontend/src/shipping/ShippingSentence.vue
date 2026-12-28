@@ -17,7 +17,9 @@ const emit = defineEmits<{ change: [Shipping] }>();
 
 const check = ref('');
 const command = ref('');
-watch(() => props.shipping, (s) => { check.value = s.check; command.value = s.command; }, { immediate: true });
+// By what they say: the server tells the choices again whenever anything of the workspace has changed.
+watch(() => props.shipping.check, (now) => { check.value = now; }, { immediate: true });
+watch(() => props.shipping.command, (now) => { command.value = now; }, { immediate: true });
 function change(part: Partial<Shipping>) {
   const next = { ...props.shipping, ...part };
   if ((Object.keys(part) as (keyof Shipping)[]).some((k) => next[k] !== props.shipping[k])) emit('change', next);

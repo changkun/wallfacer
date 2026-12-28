@@ -2,7 +2,7 @@
 // a fresh list whenever something may have been missed. The connection of the
 // stream also tells whether the server answers at all.
 import { onBeforeUnmount, onMounted, onScopeDispose, watch } from 'vue';
-import type { BoardRules, Project, Task, TaskCounts, TeamBoardNews } from '../api/types';
+import type { BoardRules, Project, Task, TaskCounts, TeamBoardNews, WorkspaceState } from '../api/types';
 import { onReturn, useConnection } from '../lib/connection';
 import { connState, stayConnected } from '../lib/live';
 import { useSse } from '../lib/useSse';
@@ -40,6 +40,7 @@ export function useLiveTasks() {
       snapshot: (data) => tasks.replace(data as Task[]),
       'task-updated': (data) => tasks.put(data as Task),
       'task-deleted': (data) => tasks.remove((data as { id: string }).id),
+      workspace: (data) => workspace.tell(data as WorkspaceState),
       rules: (data) => { rules.here = data as BoardRules | null; },
       projects: (data) => projects.tell(data as Project[]),
       team: (data) => team.tell(data as TeamBoardNews | null),
@@ -61,7 +62,7 @@ export function useLiveTasks() {
 
   watch(connState, useConnection().now, { immediate: true });
   // It may have been started with other settings.
-  onReturn(() => { void config.load(); void workspace.load(); });
+  onReturn(() => { void config.load(); });
 
   // A browser may hold back the stream of a tab in the background.
   function onVisible() {

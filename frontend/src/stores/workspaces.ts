@@ -1,6 +1,6 @@
 // The workspaces of this server, and the way from one to another.
 import { defineStore } from 'pinia';
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 
 import { api, ApiError } from '../api/client';
 import { useOpenWorkspaceStore } from './openWorkspace';
@@ -69,6 +69,11 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
   }
 
   onReturn(() => { if (error.value) void list(); });
+  // The stream tells what has become of the open one, and the list has that one too.
+  watch(() => opened.state?.workspace, (now) => {
+    const at = workspaces.value.findIndex((w) => w.id === now?.id);
+    if (at >= 0) workspaces.value[at] = now!;
+  });
 
   // pickFolder opens the folder window of the system and gives the path of the
   // folder chosen in it, or '' for none. Where it turns out that there is no

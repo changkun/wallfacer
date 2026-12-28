@@ -6,7 +6,7 @@ import { CHAT, TASK } from './ids.mjs';
 import { issuesOf } from './issues.mjs';
 import { addressDown, allIsWell, errorsInProduction } from './production.mjs';
 import { alone, inTwo, joining } from './organizations.mjs';
-import { EMPTY, WEB, inProjects } from './projects.mjs';
+import { EMPTY, WEB, inProjects, withEvents } from './projects.mjs';
 import { REVIEW, isRead, toReview, wasRead } from './review.mjs';
 import { mainFails, onItsWay, undecided } from './shipping.mjs';
 import { inTeam } from './team.mjs';
@@ -200,6 +200,7 @@ const opens = (change) => async (page) => {
     await route.fulfill({ response: answer, json: change(await answer.json()) });
   };
   for (const address of ['**/api/o/*/w/*', '**/api/workspaces/*/open']) await page.route(address, changed);
+  await withEvents({ '/tasks/stream': { workspace: change } })(page);
 };
 // A workspace in which nobody has said how the app starts.
 const unsaid = opens((state) => ({ ...state, workspace: { ...state.workspace, programs: [] } }));

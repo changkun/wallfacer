@@ -19,7 +19,7 @@ const node = (n) => ({ ...n, ...(/sync|reports/.test(n.path) && { project: /sync
 const placedSpecs = (tree) => ({ ...tree, nodes: tree.nodes.map(node), groups: tree.groups.map((g) => ({ ...g, nodes: g.nodes.map(node) })) });
 
 /** Changes the events of the streams in changes on their way. The number of its stream is in front of each. */
-const withEvents = (changes) => (page) => page.routeWebSocket('**/api/live*', (socket) => {
+export const withEvents = (changes) => (page) => page.routeWebSocket('**/api/live*', (socket) => {
   const server = socket.connectToServer();
   const streams = new Map();
   socket.onMessage((message) => {
