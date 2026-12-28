@@ -82,7 +82,7 @@ func TestEdge_AnAgentKnowsItsBudget(t *testing.T) {
 // that it is stored by then: a server that comes after a crash goes on from there.
 func TestEdge_TheTimeOfABudget(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, []string{runner.NewRepo(t)}, taskRules(held(says("done")), says("again")))
+	b := newBench(t, []string{runner.NewRepo(t)}, taskRules(held(says("done")), held(says("again"))))
 	task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Budget: store.Budget{Minutes: 45}})
 	b.workedFor(task, 31*time.Minute-200*time.Millisecond)
 	b.RunBackground(task.ID)
@@ -97,8 +97,17 @@ func TestEdge_TheTimeOfABudget(t *testing.T) {
 	if got := b.task(task).Worked(); got != before {
 		t.Errorf("the time went from %s to %s while nobody worked", before, got)
 	}
-	if after := b.tell(task, "again").Worked(); after <= before {
-		t.Errorf("the time went from %s to %s in another turn, want more", before, after)
+
+	b.holdAgain()
+	b.workedFor(task, 32*time.Minute-200*time.Millisecond-before)
+	b.say(task, "again")
+	runner.WaitUntil(t, "the file says the minutes of another turn", func() bool {
+		return strings.HasPrefix(readFile(b.budgetFile(task)), "time: 32 of 45 minutes\n")
+	})
+	b.release()
+	b.settle()
+	if got := b.task(task).Worked(); got < 32*time.Minute {
+		t.Errorf("%s are stored after another turn, want its time as well", got)
 	}
 }
 

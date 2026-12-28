@@ -270,6 +270,14 @@ func (b *bench) release() {
 	writeFile(b.t, filepath.Join(b.dir, "release"), "")
 }
 
+// holdAgain has the agents that start from now on wait for the next release.
+func (b *bench) holdAgain() {
+	b.t.Helper()
+	if err := os.Remove(filepath.Join(b.dir, "release")); err != nil {
+		b.t.Fatal(err)
+	}
+}
+
 // launches returns the launches so far, in order.
 func (b *bench) launches() []launch {
 	b.t.Helper()
