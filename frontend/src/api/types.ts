@@ -6,7 +6,7 @@ export type {
   DeviceSignInProgress as DevicePollResponse, DeviceSignIn as DeviceStartResponse, DocEntry, EditableEvent, EnvConfig, EventFixed, EventPerson, EventPlan, ExecutionEnvironment, FailureCategory,
   FileEntry, FileSaved, FlowDefinition as Flow, FlowStep, FoldersChanged, GitHubApp, GitHubConnection, GoogleAppSettings, Graph, GraphEdge, GraphNode,
   Invitation, LinearConnection, Message, MessageTopic, Morning, Notice, OrganizationChoice, OrganizationHere, OrganizationMember, OrganizationPlace, OrganizationShipping, OrganizationSwitch, PlannedEvent, Profile, Project, Question, Remark, RetryRecord, ReviewOutcome, Role, RoutineRun, Sender,
-  SandboxActivity, AccountModels, AccountTestResponse, ServerSettings as ServerConfig, SignInAddress, SignInFailure, SignInIdentity, SignInPage, SignInService,
+  SandboxActivity, AccountModels, AccountTestResponse, ServerSettings as ServerConfig, SignInAddress, SignInFailure, SignInIdentity, SignInService,
   SpanResult, SpecDispatchResult, SpecGroup, SpecHeader, SpecIndex, SpecNode, SpecProgress, SpecRefusal, SpecStaleCandidate, SpecStaleCandidates,
   SpecStaleDismissed, SpecStatus, SpecTransitionResult, SpecTree, SpecUndispatchResult, SystemPrompt as SystemPromptTemplate, Task, TaskCommit, TaskCounts,
   TaskDiff, TaskEvent, TaskOversight, TaskPage, TaskPromptEntry, TaskRecord, TasksArchived, TaskStatus, TasksUnarchived, TaskUsage, TeamPerson, TeamWorkspaceGone,
@@ -46,4 +46,7 @@ export type TeamBoardHere = Full<TeamBoardFound>;
 export type TeamWorkspace = Omit<TeamWorkspaceRecord, 'tasks'> & { tasks: SharedTask[] };
 
 // A field that is left out stays as it is.
-export type EnvUpdatePayload = Partial<EnvConfig>;
+export type EnvUpdatePayload = Partial<EnvConfig> & {
+  /** The secrets to take away. An empty one means that it stays as it is. */
+  remove?: ('oauth_token' | 'api_key' | 'openai_api_key' | 'cursor_api_key')[];
+};

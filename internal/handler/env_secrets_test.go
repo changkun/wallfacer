@@ -49,22 +49,18 @@ func TestEnvKeyringSettingsAndTestIsolation(t *testing.T) {
 	if err != nil || cfg.APIKey != "provider-secret-value" {
 		t.Fatal("test modified saved credentials")
 	}
-	if err := newOAuthTokenWriter(path)("CLAUDE_CODE_OAUTH_TOKEN", "oauth-secret"); err != nil {
-		t.Fatal(err)
+	put = httptest.NewRecorder()
+	h.UpdateEnvConfig(put, httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(`{"oauth_token":"oauth-secret"}`)))
+	if put.Code != 204 {
+		t.Fatalf("save the token: %d %s", put.Code, put.Body.String())
 	}
 	cfg, err = envconfig.Parse(path)
 	if err != nil || cfg.OAuthToken != "oauth-secret" || cfg.APIKey != "provider-secret-value" {
-		t.Fatal("OAuth did not preserve provider storage")
-	}
-	if err := newOAuthTokenWriter(path)("OTHER_TOKEN", "other-secret"); err == nil {
-		t.Fatal("a token without a setting was stored")
-	}
-	if cfg, err = envconfig.Parse(path); err != nil || cfg.OAuthToken != "oauth-secret" {
-		t.Fatal("a token without a setting replaced the Claude token")
+		t.Fatal("the token did not preserve provider storage")
 	}
 	raw, _ = os.ReadFile(path)
 	if strings.Contains(string(raw), "oauth-secret") {
-		t.Fatal("OAuth wrote plaintext")
+		t.Fatal("the token is in the file as it is")
 	}
 	keyring.MockInitWithError(errors.New("locked"))
 	failed := httptest.NewRecorder()
@@ -72,6 +68,39 @@ func TestEnvKeyringSettingsAndTestIsolation(t *testing.T) {
 	if failed.Code != 500 {
 		t.Fatal("locked keyring should be a visible failure")
 	}
+}
+
+// A field of a secret is empty while the secret is set, so that saving the others leaves it.
+func TestASecretIsRemovedByItsName(t *testing.T) {
+	t.Parallel()
+	h, path := newTestHandlerWithEnv(t)
+	put := func(body string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		h.UpdateEnvConfig(w, httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body)))
+		return w
+	}
+	saved := func() (keys [4]string) {
+		is, err := envconfig.Parse(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return [4]string{is.OAuthToken, is.APIKey, is.OpenAIAPIKey, is.CursorAPIKey}
+	}
+	if w := put(`{"oauth_token":"a","api_key":"b","openai_api_key":"c","cursor_api_key":"d"}`); w.Code != http.StatusNoContent {
+		t.Fatalf("save = %d %s", w.Code, w.Body)
+	}
+	if put(`{"api_key":""}`); saved() != [4]string{"a", "b", "c", "d"} {
+		t.Errorf("after an empty field = %q", saved())
+	}
+	for i, name := range []string{"oauth_token", "api_key", "openai_api_key", "cursor_api_key"} {
+		if w := put(`{"remove":["` + name + `"]}`); w.Code != http.StatusNoContent || saved()[i] != "" {
+			t.Errorf("remove %s = %d %s, %q", name, w.Code, w.Body, saved())
+		}
+		if i < 3 && saved()[3] != "d" {
+			t.Errorf("removing %s took another one away: %q", name, saved())
+		}
+	}
+	wantResponse(t, put(`{"remove":["base_url"]}`), http.StatusUnprocessableEntity, "settings_remove_unknown")
 }
 
 func TestEnvRejectsUnknownSecretStore(t *testing.T) {

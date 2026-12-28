@@ -205,8 +205,8 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 //   - field present with a value          → update
 //   - field present with ""               → clear (for non-secret fields)
 //
-// For token fields (oauth_token, api_key, openai_api_key), an empty value is treated
-// as "no change" to prevent accidental token deletion.
+// For a secret, an empty value is "no change", since its field is empty while it is set. It is
+// removed by its name in "remove".
 func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
 		SecretStore          *string            `json:"secret_store"`
@@ -233,6 +233,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		NotifyFailing        *bool              `json:"notify_failing"`
 		NotifyProduction     *bool              `json:"notify_production"`
 		NotifyDay            *envconfig.Morning `json:"notify_day"`
+		Remove               []string           `json:"remove"`
 	}](w, r)
 	if !ok {
 		return
@@ -253,6 +254,17 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		NotifyWaiting:    envBool(req.NotifyWaiting),
 		NotifyFailing:    envBool(req.NotifyFailing),
 		NotifyProduction: envBool(req.NotifyProduction),
+	}
+	for _, name := range req.Remove {
+		secret, known := map[string]**string{
+			"oauth_token": &updates.OAuthToken, "api_key": &updates.APIKey,
+			"openai_api_key": &updates.OpenAIAPIKey, "cursor_api_key": &updates.CursorAPIKey,
+		}[name]
+		if !known {
+			fail(w, r, failSettingsRemove, nil)
+			return
+		}
+		*secret = new("")
 	}
 	for _, n := range []envNumber{
 		{"max_parallel_tasks", req.MaxParallelTasks, 1, noMaximum, &updates.MaxParallel},
@@ -323,6 +335,8 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 var (
 	failSettingsNumber = newFailure(http.StatusUnprocessableEntity, "settings_number_out_of_range",
 		"A number is outside the range of its setting. Enter a whole number within the range.")
+	failSettingsRemove = newFailure(http.StatusUnprocessableEntity, "settings_remove_unknown",
+		"Only a saved token or key can be removed.")
 	failSettingsURL = newFailure(http.StatusUnprocessableEntity, "settings_url_invalid",
 		"This address cannot be used. Enter the full address of a public server, starting with https://.")
 	failSettingsSecretStore = newFailure(http.StatusUnprocessableEntity, "settings_secret_store_unknown",
