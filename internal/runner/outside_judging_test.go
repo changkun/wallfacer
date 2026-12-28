@@ -188,6 +188,9 @@ func TestEdge_WorkIsHandedOn(t *testing.T) {
 		if strings.Contains(told[i], "--resume") != resumes {
 			t.Errorf("launch %d is %q, want it to go on: %t", i+1, told[i], resumes)
 		}
+		if resumes && strings.Contains(told[i], "To hand on work") {
+			t.Errorf("launch %d is %q, and says again how to hand on work", i+1, told[i])
+		}
 	}
 }
 
