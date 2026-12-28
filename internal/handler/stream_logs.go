@@ -81,8 +81,8 @@ func (b *Board) StreamLogs(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	if !ok {
 		return
 	}
-	wrote, err := q.write(w, turns, func(turn int) []byte {
-		content, err := read(r.Context(), id, turn)
+	wrote, err := q.write(r.Context(), w, turns, func(ctx context.Context, turn int) []byte {
+		content, err := read(ctx, id, turn)
 		if err != nil {
 			logger.Handler.Warn("task log: a turn is not complete", "task", id, "turn", turn, "err", err)
 		}
@@ -136,12 +136,15 @@ func readLogQuery(query url.Values, testsFrom int, running bool) (q logQuery, wr
 	return q, ""
 }
 
+// readTurn returns what there is of a turn.
+type readTurn func(ctx context.Context, turn int) []byte
+
 // write sends what these turns have put out, and reports whether there was anything.
-func (q logQuery) write(w io.Writer, turns []int, read func(turn int) []byte) (wrote bool, err error) {
+func (q logQuery) write(ctx context.Context, w io.Writer, turns []int, read readTurn) (wrote bool, err error) {
 	skip := 0
 	if q.last > 0 {
 		all := len(turns)
-		if turns, skip = endOf(turns, q.last, read); skip > 0 || len(turns) < all {
+		if turns, skip = endOf(ctx, turns, q.last, read); skip > 0 || len(turns) < all {
 			if _, err := io.WriteString(w, earlierLeftOut+"\n"); err != nil {
 				return false, err
 			}
@@ -153,7 +156,7 @@ func (q logQuery) write(w io.Writer, turns []int, read func(turn int) []byte) (w
 				return wrote, err
 			}
 		}
-		content := read(turn)
+		content := read(ctx, turn)
 		if i == 0 {
 			content = content[min(skip, len(content)):]
 		}
@@ -170,9 +173,9 @@ func (q logQuery) write(w io.Writer, turns []int, read func(turn int) []byte) (w
 
 // endOf returns the last turns that have so many bytes together, and how many bytes of the
 // first of them come before these and the beginning of a line.
-func endOf(turns []int, size int, read func(turn int) []byte) (rest []int, skip int) {
-	for i := len(turns) - 1; i >= 0; i-- {
-		content := read(turns[i])
+func endOf(ctx context.Context, turns []int, size int, read readTurn) (rest []int, skip int) {
+	for i, turn := range slices.Backward(turns) {
+		content := read(ctx, turn)
 		over := len(content) - size
 		if over < 0 {
 			size -= len(content)
