@@ -38,33 +38,42 @@ var earlierSettings = map[string]bool{
 	oldTitles: true, oldOversight: true, oldCommits: true, oldClaudeSmall: true, oldOpenAISmall: true,
 }
 
-// earlierLines returns the lines of the env file with settings of earlier versions.
-func (m *migration) earlierLines() ([]byte, error) {
+// The template of a first version had a word in the place of a token.
+const (
+	claudeToken = "CLAUDE_CODE_OAUTH_TOKEN"
+	noToken     = "your-oauth-token-here"
+)
+
+// earlierLines divides the env file into the lines with settings of earlier versions and the
+// others.
+func (m *migration) earlierLines() (earlier, others []byte, err error) {
 	raw, err := wholefile.Read(m.EnvFile)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
+		return nil, nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read the settings: %w", err)
+		return nil, nil, fmt.Errorf("read the settings: %w", err)
 	}
-	var lines []byte
 	for line := range bytes.Lines(raw) {
-		if name, _, ok := dotenv.ParseLine(string(line)); ok && earlierSettings[name] {
-			lines = append(lines, line...)
+		name, value, _ := dotenv.ParseLine(string(line))
+		if earlierSettings[name] || name == claudeToken && value == noToken {
+			earlier = append(earlier, line...)
+		} else {
+			others = append(others, line...)
 		}
 	}
-	return lines, nil
+	return earlier, others, nil
 }
 
 func (m *migration) hasEarlierSettings() (bool, error) {
-	lines, err := m.earlierLines()
+	lines, _, err := m.earlierLines()
 	return len(lines) > 0, err
 }
 
 // convertSettings gives the settings their present names. One that has been chosen under its
 // present name already counts.
 func (m *migration) convertSettings() error {
-	lines, err := m.earlierLines()
+	lines, others, err := m.earlierLines()
 	if err != nil {
 		return err
 	}
@@ -76,10 +85,7 @@ func (m *migration) convertSettings() error {
 	if err := wholefile.Write(kept, lines, 0o600); err != nil {
 		return err
 	}
-	was, present, err := m.readSettings(lines)
-	if err != nil {
-		return err
-	}
+	was, present := dotenv.Parse(lines), dotenv.Parse(others)
 	if was[oldPush] == "true" {
 		if err := m.pushEach(); err != nil {
 			return err
@@ -87,7 +93,7 @@ func (m *migration) convertSettings() error {
 	}
 	changes := map[string]string{}
 	for name := range was {
-		changes[name] = ""
+		changes[name] = present[name] // the token of Claude, and no other one
 	}
 	if _, chosen := present["WALLFACER_AGENT_SESSION_WINDOW_DAYS"]; !chosen {
 		changes["WALLFACER_AGENT_SESSION_WINDOW_DAYS"] = was[oldWindow]
@@ -102,12 +108,6 @@ func (m *migration) convertSettings() error {
 		}
 	}
 	return envconfig.Set(m.EnvFile, changes)
-}
-
-// readSettings returns the settings of earlier versions and those of this one.
-func (m *migration) readSettings(lines []byte) (was, present map[string]string, err error) {
-	raw, err := wholefile.Read(m.EnvFile)
-	return dotenv.Parse(lines), dotenv.Parse(raw), err
 }
 
 // accountOf returns the account whose models a program runs, as a choice of a model. A program
@@ -136,11 +136,12 @@ func (m *migration) smallModel(was map[string]string, model string) (string, err
 	}
 	settings.Model = model
 	used := settings.Computer().Account()
-	if small[used] == "" {
-		return "", nil
+	for _, p := range harness.Providers() {
+		if p.Account == used && small[used] != "" {
+			return harness.Choice{Harness: p.Harnesses()[0], Model: small[used]}.Named(), nil
+		}
 	}
-	program := map[account.ID]harness.ID{account.Claude: harness.Claude, account.OpenAI: harness.Codex}[used]
-	return harness.Choice{Harness: program, Model: small[used]}.Named(), nil
+	return "", nil
 }
 
 func (m *migration) serverFile() string { return filepath.Join(filepath.Dir(m.EnvFile), "server.json") }

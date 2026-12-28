@@ -136,12 +136,15 @@ func convertMessage(line []byte) (*record, error) {
 	return r, nil
 }
 
-// eventsOfAnswer reads the output that was kept for an answer. It was in the form of Claude
-// Code for every program. A fault that Wallfacer had found stands in it in that form as well,
+// ofChats is the harness that chats of the first versions ran on. What they kept of an answer
+// has its form, whatever the program was.
+const ofChats harness.ID = "claude"
+
+// eventsOfAnswer reads the output that was kept for an answer. A fault that Wallfacer had found stands in it in that form as well,
 // with two fields of its own.
 func eventsOfAnswer(printed string) string {
 	var events strings.Builder
-	agent := harness.Listen(harness.Claude, &events)
+	agent := harness.Listen(ofChats, &events)
 	for line := range strings.Lines(printed) {
 		var fault struct {
 			Result string `json:"result"`
@@ -168,7 +171,7 @@ func (m *migration) nameHarness(file string) error {
 		}
 		r, err := parse(raw, &was)
 		if err == nil && was.Session != "" && was.Harness == "" {
-			r.set("harness", harness.Claude)
+			r.set("harness", ofChats)
 		}
 		return r, err
 	})

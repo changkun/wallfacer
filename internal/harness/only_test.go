@@ -16,23 +16,21 @@ func TestOnly_AnotherAccountTakesThePlace(t *testing.T) {
 	work := Need{Works: true, Turns: true}
 	for name, tc := range map[string]struct {
 		only     []account.ID
-		standard Choice
+		standard string
 		chosen   Choice
 		need     Need
 		want     Pick
 	}{
-		"a model of an account that may be used":  {only: []account.ID{account.Claude}, chosen: Choice{Model: "sonnet"}, need: work, want: Pick{Claude, "sonnet"}},
-		"a model of another":                      {only: []account.ID{account.Claude}, chosen: Choice{Model: "gpt-5"}, need: work, want: Pick{Claude, ""}},
-		"the harness of another":                  {only: []account.ID{account.OpenAI}, chosen: Choice{Harness: Claude}, need: work, want: Pick{Codex, ""}},
-		"a default of another":                    {only: []account.ID{account.OpenAI}, standard: Choice{Model: "opus"}, need: work, want: Pick{Codex, ""}},
-		"a default harness of another":            {only: []account.ID{account.OpenAI}, standard: Choice{Harness: Claude}, need: work, want: Pick{Codex, ""}},
-		"a name that says nothing":                {only: []account.ID{account.OpenAI}, chosen: Choice{Model: "house-model"}, need: work, want: Pick{Codex, "house-model"}},
-		"the first that is ready, not the first":  {only: []account.ID{account.Cursor, account.OpenAI}, chosen: Choice{Model: "opus"}, need: work, want: Pick{Codex, ""}},
-		"the smaller model of the one that takes": {only: []account.ID{account.OpenAI}, chosen: Choice{Model: "opus"}, need: Need{Small: true}, want: Pick{Codex, "gpt-5-mini"}},
+		"a model of an account that may be used": {only: []account.ID{account.Claude}, chosen: Choice{Model: "sonnet"}, need: work, want: Pick{Claude, "sonnet"}},
+		"a model of another":                     {only: []account.ID{account.Claude}, chosen: Choice{Model: "gpt-5"}, need: work, want: Pick{Claude, ""}},
+		"the harness of another":                 {only: []account.ID{account.OpenAI}, chosen: Choice{Harness: Claude}, need: work, want: Pick{Codex, ""}},
+		"a default of another":                   {only: []account.ID{account.OpenAI}, standard: "opus", need: work, want: Pick{Codex, ""}},
+		"a name that says nothing":               {only: []account.ID{account.OpenAI}, chosen: Choice{Model: "house-model"}, need: work, want: Pick{Codex, "house-model"}},
+		"the first that is ready, not the first": {only: []account.ID{account.Cursor, account.OpenAI}, chosen: Choice{Model: "opus"}, need: work, want: Pick{Codex, ""}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			c := computerWith(t, Claude, Codex)
-			c.Keys[account.OpenAI], c.Small[account.OpenAI] = true, "gpt-5-mini"
+			c.Keys[account.OpenAI] = true
 			c.Only, c.Default = tc.only, tc.standard
 			got, err := c.For(tc.chosen, tc.need)
 			if err != nil || got != tc.want {
@@ -76,7 +74,7 @@ func TestOnly_NothingElse(t *testing.T) {
 	if from, instead := c.Instead(Choice{Model: "gpt-5"}); !instead || from.Account != account.OpenAI {
 		t.Errorf("another account does not take the place of %+v: %t", from, instead)
 	}
-	c.Default = Choice{Model: "gpt-5"}
+	c.Default = "gpt-5"
 	if got := c.Standard(); got != "claude" {
 		t.Errorf("the default is %q", got)
 	}

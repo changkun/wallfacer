@@ -60,7 +60,7 @@ func (l *landing) wantReview(task *store.Task) error {
 // tellInstead says that an account does the work of a task in the place of the one that was
 // chosen for it, when that is new.
 func (r *Runner) tellInstead(t taskRecord, task *store.Task, on harness.Pick) {
-	chosen := cmp.Or(ownChoice(task), r.settings().ChoiceFor(activityImplementation), r.settings().Computer().Default)
+	chosen := cmp.Or(ownChoice(task), r.settings().ChoiceFor(activityImplementation))
 	from, instead := r.computerFor(task).Instead(chosen)
 	if !instead || task.Environment != nil && task.Environment.Sandbox == on.Harness {
 		return

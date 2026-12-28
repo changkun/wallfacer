@@ -13,7 +13,6 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/dotenv"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
-	"latere.ai/x/wallfacer/internal/store"
 )
 
 // Config holds the known configuration values from the .env file.
@@ -28,7 +27,6 @@ type Config struct {
 	TestModel              string // WALLFACER_TEST_MODEL (empty: Model)
 	SmallModel             string // WALLFACER_SMALL_MODEL, for titles, summaries and commit messages (empty: Model)
 	DefaultModel           string // CLAUDE_DEFAULT_MODEL
-	TitleModel             string // CLAUDE_TITLE_MODEL
 	MaxParallelTasks       int    // WALLFACER_MAX_PARALLEL (0 means use default)
 	MaxTestParallelTasks   int    // WALLFACER_MAX_TEST_PARALLEL (0 means use default)
 	MaxAgents              int    // WALLFACER_MAX_AGENTS global agent-process budget (0 means unlimited, unset the default)
@@ -37,13 +35,12 @@ type Config struct {
 	ReviewForkCount        int    // WALLFACER_REVIEW_FORKS (0 means use default)
 	ReviewMaxRounds        int    // WALLFACER_REVIEW_ROUNDS (0 means use default)
 	ReviewCostCap          int    // WALLFACER_REVIEW_COST_CAP in tokens (0 means use default)
-	AgentSessionWindowDays int    // WALLFACER_AGENT_SESSION_WINDOW_DAYS (deprecated alias: WALLFACER_PLANNING_WINDOW_DAYS) — default agent-session cost window (days); 0 = all time
+	AgentSessionWindowDays int    // WALLFACER_AGENT_SESSION_WINDOW_DAYS — default agent-session cost window (days); 0 = all time
 
 	// OpenAI Codex sandbox fields.
 	OpenAIAPIKey      string // OPENAI_API_KEY
 	OpenAIBaseURL     string // OPENAI_BASE_URL
 	CodexDefaultModel string // CODEX_DEFAULT_MODEL
-	CodexTitleModel   string // CODEX_TITLE_MODEL
 
 	// Cursor sandbox fields.
 	CursorAPIKey string // CURSOR_API_KEY
@@ -52,13 +49,6 @@ type Config struct {
 	// itself (`opencode auth login`); only the server-mode password is read
 	// here, for the future `opencode run --attach` warm-start path.
 	OpenCodeServerPassword string // OPENCODE_SERVER_PASSWORD
-
-	DefaultSandbox        harness.ID // WALLFACER_DEFAULT_SANDBOX
-	ImplementationSandbox harness.ID // WALLFACER_SANDBOX_IMPLEMENTATION
-	TestingSandbox        harness.ID // WALLFACER_SANDBOX_TESTING
-	TitleSandbox          harness.ID // WALLFACER_SANDBOX_TITLE
-	OversightSandbox      harness.ID // WALLFACER_SANDBOX_OVERSIGHT
-	CommitMessageSandbox  harness.ID // WALLFACER_SANDBOX_COMMIT_MESSAGE
 
 	// Binaries are the places of the programs of harnesses that are not looked for in PATH,
 	// each by the variable that its [harness.Program] names.
@@ -97,9 +87,7 @@ var knownKeys = []string{
 	"WALLFACER_TEST_MODEL",
 	"WALLFACER_SMALL_MODEL",
 	"CLAUDE_DEFAULT_MODEL",
-	"CLAUDE_TITLE_MODEL",
 	"CODEX_DEFAULT_MODEL",
-	"CODEX_TITLE_MODEL",
 	"CURSOR_API_KEY",
 	"OPENCODE_SERVER_PASSWORD",
 	"WALLFACER_MAX_PARALLEL",
@@ -111,13 +99,6 @@ var knownKeys = []string{
 	"WALLFACER_REVIEW_ROUNDS",
 	"WALLFACER_REVIEW_COST_CAP",
 	"WALLFACER_AGENT_SESSION_WINDOW_DAYS",
-	"WALLFACER_PLANNING_WINDOW_DAYS",
-	"WALLFACER_DEFAULT_SANDBOX",
-	"WALLFACER_SANDBOX_IMPLEMENTATION",
-	"WALLFACER_SANDBOX_TESTING",
-	"WALLFACER_SANDBOX_TITLE",
-	"WALLFACER_SANDBOX_OVERSIGHT",
-	"WALLFACER_SANDBOX_COMMIT_MESSAGE",
 	"WALLFACER_HOST_CLAUDE_BINARY",
 	"WALLFACER_HOST_CODEX_BINARY",
 	"WALLFACER_HOST_CURSOR_BINARY",
@@ -159,7 +140,7 @@ func Parse(path string) (Config, error) {
 		MaxAgents:              constants.DefaultMaxAgents,
 	}
 	for line := range strings.SplitSeq(string(raw), "\n") {
-		k, v, ok := parseEnvLine(line)
+		k, v, ok := dotenv.ParseLine(line)
 		if !ok {
 			continue
 		}
@@ -184,8 +165,6 @@ func Parse(path string) (Config, error) {
 			cfg.SmallModel = v
 		case "CLAUDE_DEFAULT_MODEL":
 			cfg.DefaultModel = v
-		case "CLAUDE_TITLE_MODEL":
-			cfg.TitleModel = v
 		case "WALLFACER_MAX_PARALLEL":
 			if n, err := strconv.Atoi(v); err == nil && n > 0 {
 				cfg.MaxParallelTasks = n
@@ -220,10 +199,9 @@ func Parse(path string) (Config, error) {
 			if n, err := strconv.Atoi(v); err == nil && n > 0 {
 				cfg.ReviewCostCap = n
 			}
-		case "WALLFACER_AGENT_SESSION_WINDOW_DAYS", "WALLFACER_PLANNING_WINDOW_DAYS":
+		case "WALLFACER_AGENT_SESSION_WINDOW_DAYS":
 			// 0 means "all time"; negative values are rejected silently (keeps
-			// the initialized default of 30). WALLFACER_PLANNING_WINDOW_DAYS is
-			// the deprecated alias; when both appear, file order decides.
+			// the initialized default of 30).
 			if n, err := strconv.Atoi(v); err == nil && n >= 0 {
 				cfg.AgentSessionWindowDays = n
 			}
@@ -239,24 +217,10 @@ func Parse(path string) (Config, error) {
 			cfg.OpenAIBaseURL = v
 		case "CODEX_DEFAULT_MODEL":
 			cfg.CodexDefaultModel = v
-		case "CODEX_TITLE_MODEL":
-			cfg.CodexTitleModel = v
 		case "CURSOR_API_KEY":
 			cfg.CursorAPIKey = v
 		case "OPENCODE_SERVER_PASSWORD":
 			cfg.OpenCodeServerPassword = v
-		case "WALLFACER_DEFAULT_SANDBOX":
-			cfg.DefaultSandbox = harness.NormalizeID(v)
-		case "WALLFACER_SANDBOX_IMPLEMENTATION":
-			cfg.ImplementationSandbox = harness.NormalizeID(v)
-		case "WALLFACER_SANDBOX_TESTING":
-			cfg.TestingSandbox = harness.NormalizeID(v)
-		case "WALLFACER_SANDBOX_TITLE":
-			cfg.TitleSandbox = harness.NormalizeID(v)
-		case "WALLFACER_SANDBOX_OVERSIGHT":
-			cfg.OversightSandbox = harness.NormalizeID(v)
-		case "WALLFACER_SANDBOX_COMMIT_MESSAGE":
-			cfg.CommitMessageSandbox = harness.NormalizeID(v)
 		case "WALLFACER_TERMINAL_ENABLED":
 			cfg.TerminalEnabled = v != "false"
 		case "WALLFACER_KEEP_AWAKE":
@@ -323,40 +287,6 @@ func ParseBoolFlag(v string) bool {
 	return false
 }
 
-// SandboxByActivity returns the per-activity sandbox type overrides derived from config.
-func (c Config) SandboxByActivity() map[store.SandboxActivity]harness.ID {
-	out := map[store.SandboxActivity]harness.ID{}
-	if c.ImplementationSandbox != "" {
-		out[store.SandboxActivityImplementation] = c.ImplementationSandbox
-	}
-	if c.TestingSandbox != "" {
-		out[store.SandboxActivityTesting] = c.TestingSandbox
-	}
-	if c.TitleSandbox != "" {
-		out[store.SandboxActivityTitle] = c.TitleSandbox
-	}
-	if c.OversightSandbox != "" {
-		out[store.SandboxActivityOversight] = c.OversightSandbox
-	}
-	if c.CommitMessageSandbox != "" {
-		out[store.SandboxActivityCommitMessage] = c.CommitMessageSandbox
-	}
-	if len(out) == 0 {
-		return nil
-	}
-	return out
-}
-
-// parseEnvLine reads one line of the file. The template of an early version had a word in
-// the place of a token, which is no token.
-func parseEnvLine(line string) (key, value string, ok bool) {
-	key, value, ok = dotenv.ParseLine(line)
-	if key == "CLAUDE_CODE_OAUTH_TOKEN" && value == "your-oauth-token-here" {
-		return "", "", false
-	}
-	return key, value, ok
-}
-
 // Updates holds optional changes for each env key.
 //
 // Each pointer field controls how the corresponding key is handled:
@@ -372,11 +302,9 @@ type Updates struct {
 	OpenAIAPIKey  *string
 	OpenAIBaseURL *string
 	CursorAPIKey  *string
-	// Each of these takes the settings of earlier versions out that it stands for, so that
-	// they do not come back when it is cleared.
-	Model      *string
-	TestModel  *string
-	SmallModel *string
+	Model         *string
+	TestModel     *string
+	SmallModel    *string
 
 	MaxParallel       *string
 	MaxTestParallel   *string
@@ -431,59 +359,7 @@ func Update(path string, u Updates) error {
 		"WALLFACER_GITHUB_CLIENT_ID":   u.GitHubClientID,
 		"WALLFACER_GITHUB_APP":         u.GitHubApp,
 	}
-	for _, chosen := range []struct {
-		model    *string
-		replaces []string
-	}{
-		{u.Model, []string{"WALLFACER_DEFAULT_SANDBOX", "WALLFACER_SANDBOX_IMPLEMENTATION"}},
-		{u.TestModel, []string{"WALLFACER_SANDBOX_TESTING"}},
-		{u.SmallModel, []string{"WALLFACER_SANDBOX_TITLE", "WALLFACER_SANDBOX_OVERSIGHT", "WALLFACER_SANDBOX_COMMIT_MESSAGE", "CLAUDE_TITLE_MODEL", "CODEX_TITLE_MODEL"}},
-	} {
-		if chosen.model != nil {
-			for _, key := range chosen.replaces {
-				updates[key] = new(string)
-			}
-		}
-	}
 	return updateFile(path, updates)
-}
-
-// Retired holds settings that this version has at another place.
-type Retired struct {
-	// AutoPush was the switch for all workspaces to push what automation commits.
-	AutoPush bool
-	keys     []string // that are in the file
-}
-
-// ReadRetired returns the settings of an env file that have moved.
-func ReadRetired(path string) (Retired, error) {
-	raw, err := wholefile.Read(path)
-	if err != nil {
-		return Retired{}, fmt.Errorf("read env file: %w", err)
-	}
-	var r Retired
-	for line := range strings.Lines(string(raw)) {
-		switch key, value, _ := parseEnvLine(line); key {
-		case "WALLFACER_AUTO_PUSH":
-			r.AutoPush = value == "true"
-			r.keys = append(r.keys, key)
-		case "WALLFACER_AUTO_PUSH_THRESHOLD":
-			r.keys = append(r.keys, key)
-		}
-	}
-	return r, nil
-}
-
-// Remove takes the settings out of the env file, once they are at their place.
-func (r Retired) Remove(path string) error {
-	if len(r.keys) == 0 {
-		return nil
-	}
-	gone := map[string]*string{}
-	for _, key := range r.keys {
-		gone[key] = new(string)
-	}
-	return updateFile(path, gone)
 }
 
 // Set changes settings by their names. An empty value takes the line of one out, also when

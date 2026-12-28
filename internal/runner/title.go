@@ -11,7 +11,6 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/agents"
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 )
 
@@ -73,7 +72,6 @@ func (r *Runner) GenerateAgentSessionTitle(ctx context.Context, folders []string
 		role:   "planttitle",
 		prompt: r.promptsMgr.Title(firstUserMessage), folders: folders,
 		labels: map[string]string{"wallfacer.task.activity": "title_planning"},
-		need:   harness.Need{Small: true},
 	})
 	if err != nil {
 		return "", err

@@ -35,7 +35,7 @@ type accountModels struct {
 	Install *programToGet   `json:"install,omitzero"`  // when that is a program
 	Model   string          `json:"model,omitempty"`   // its default one, when the settings name it
 	Models  []harness.Model `json:"models"`            // none for an address of the person's own, which has others
-	// Harnesses are those whose names tasks of earlier versions and files of agents have for it.
+	// Harnesses are those that tasks and files of agents can name for it.
 	Harnesses []harness.ID `json:"harnesses"`
 	// Reads says that its agents keep the tools that read when they are given none, as for the
 	// write-up of a note.

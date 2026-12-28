@@ -52,7 +52,6 @@ func TestRunDoctor_Settings(t *testing.T) {
 		want, absent []string
 	}{
 		"none":                  {"# empty\n", []string{"Model for work:          that of the first account that is ready"}, []string{"_API_KEY", "_TOKEN"}},
-		"an example, no secret": {"CLAUDE_CODE_OAUTH_TOKEN=your-oauth-token-here\n", nil, []string{"_TOKEN"}},
 		"a token":               {"CLAUDE_CODE_OAUTH_TOKEN=real-oauth-token-value\n", []string{"CLAUDE_CODE_OAUTH_TOKEN = real"}, []string{"real-oauth-token-value"}},
 		"all accounts": {
 			"ANTHROPIC_API_KEY=sk-ant-test\nOPENAI_API_KEY=sk-openai-test\nOPENAI_BASE_URL=https://llm.example.com\nCURSOR_API_KEY=key-cursor-test\nWALLFACER_MODEL=openai/gpt-5\nWALLFACER_TEST_MODEL=opus\nWALLFACER_SMALL_MODEL=haiku\n",

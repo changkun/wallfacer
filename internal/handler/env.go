@@ -4,7 +4,6 @@
 package handler
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"math"
@@ -20,7 +19,6 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/executor"
-	"latere.ai/x/wallfacer/internal/store"
 )
 
 // privateIPNets lists networks blocked for SSRF prevention: RFC 1918 private
@@ -181,9 +179,9 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 		OpenAIAPIKey:         envconfig.MaskToken(cfg.OpenAIAPIKey),
 		OpenAIBaseURL:        cfg.OpenAIBaseURL,
 		CursorAPIKey:         envconfig.MaskToken(cfg.CursorAPIKey),
-		Model:                cmp.Or(cfg.ChoiceFor(store.SandboxActivityImplementation), cfg.Computer().Default).Named(),
-		TestModel:            cfg.ChoiceFor(store.SandboxActivityTesting).Named(),
-		SmallModel:           cfg.ChoiceFor(store.SandboxActivityTitle).Named(),
+		Model:                cfg.Model,
+		TestModel:            cfg.TestModel,
+		SmallModel:           cfg.SmallModel,
 		MaxParallelTasks:     maxParallel,
 		MaxTestParallelTasks: maxTestParallel,
 		MaxAgents:            cfg.MaxAgents,

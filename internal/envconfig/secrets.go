@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/zalando/go-keyring"
 
+	"latere.ai/x/wallfacer/internal/pkg/dotenv"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
@@ -43,7 +44,7 @@ type secretBundle struct {
 func rawValues(raw []byte) map[string]string {
 	values := make(map[string]string)
 	for line := range strings.SplitSeq(string(raw), "\n") {
-		if k, v, ok := parseEnvLine(line); ok {
+		if k, v, ok := dotenv.ParseLine(line); ok {
 			values[k] = v
 		}
 	}

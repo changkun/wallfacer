@@ -89,8 +89,7 @@ func TestModels_OfAnAddressOfOnesOwn(t *testing.T) {
 	}
 }
 
-// The settings hold a model for each kind of work. Settings of an earlier version name
-// harnesses, and are shown as the accounts of those until a model is chosen in their place.
+// The settings hold a model for each kind of work.
 func TestModels_AreChosenInTheSettings(t *testing.T) {
 	t.Parallel()
 	type chosen struct {
@@ -99,10 +98,10 @@ func TestModels_AreChosenInTheSettings(t *testing.T) {
 		Small string `json:"small_model"`
 	}
 	a := newAPI(t)
-	must(t, os.WriteFile(a.env, []byte("WALLFACER_DEFAULT_SANDBOX=codex\nWALLFACER_SANDBOX_TITLE=claude\n"), 0o600))
+	must(t, os.WriteFile(a.env, []byte("WALLFACER_MODEL=openai\nWALLFACER_SMALL_MODEL=claude\n"), 0o600))
 	settings := func() chosen { return decode[chosen](t, a.do(http.MethodGet, "/api/env", "")) }
 	if got, want := settings(), (chosen{"openai", "", "claude"}); got != want {
-		t.Errorf("settings of an earlier version = %+v, want %+v", got, want)
+		t.Errorf("settings of the file = %+v, want %+v", got, want)
 	}
 	wantReply(t, a.do(http.MethodPut, "/api/env", `{"model":" opus ","test_model":"gpt-5"}`), http.StatusNoContent, "")
 	if got, want := settings(), (chosen{"opus", "gpt-5", "claude"}); got != want {

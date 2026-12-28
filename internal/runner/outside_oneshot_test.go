@@ -233,11 +233,11 @@ func sameFile(a, b string) bool {
 }
 
 // TestEdge_SessionTitle checks that a blank message starts no agent, that
-// quotes around the title are dropped, and that the title harness and model of
-// the env file are used.
+// quotes around the title are dropped, and that the model of the env file for
+// small things is used.
 func TestEdge_SessionTitle(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, nil, always(codexSays(` 'Fix the login' `)), withEnv(t, "WALLFACER_SANDBOX_TITLE=codex", "CODEX_TITLE_MODEL=small-model"))
+	b := newBench(t, nil, always(codexSays(` 'Fix the login' `)), withEnv(t, "WALLFACER_SMALL_MODEL=openai/small-model"))
 	if got, err := b.GenerateAgentSessionTitle(context.Background(), nil, " \n"); got != "" || err != nil || len(b.launches()) != 0 {
 		t.Errorf("blank message: got %q, %v after %d launches, want nothing", got, err, len(b.launches()))
 	}
@@ -275,14 +275,14 @@ func TestEdge_AccountCheck(t *testing.T) {
 	}
 }
 
-// TestEdge_ModelsOfEarlierSettings checks that an agent is started with a model of its own
+// TestEdge_ModelsOfAccounts checks that an agent is started with a model of its own
 // account: the default of Claude means nothing to Cursor or to the programs of the others,
 // which choose their model themselves.
-func TestEdge_ModelsOfEarlierSettings(t *testing.T) {
+func TestEdge_ModelsOfAccounts(t *testing.T) {
 	t.Parallel()
-	models := []string{"CLAUDE_DEFAULT_MODEL=claude-default", "CLAUDE_TITLE_MODEL=claude-title", "CODEX_DEFAULT_MODEL=codex-default"}
+	models := []string{"CLAUDE_DEFAULT_MODEL=claude-default", "CODEX_DEFAULT_MODEL=codex-default"}
 	for account, want := range map[account.ID][2]string{
-		account.Claude: {"claude claude-default", "claude claude-title"},
+		account.Claude: {"claude claude-default", "claude claude-default"},
 		account.OpenAI: {"codex codex-default", "codex codex-default"},
 		account.Cursor: {"cursor ", "cursor "},
 		account.Others: {"opencode ", "opencode "},

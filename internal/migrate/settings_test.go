@@ -61,6 +61,22 @@ func TestSettingsHaveTheirPresentNames(t *testing.T) {
 	}
 }
 
+// A template of the first version had a word in the place of the token. It says that somebody
+// is signed in who is not.
+func TestAWordInThePlaceOfAToken(t *testing.T) {
+	const word = "export CLAUDE_CODE_OAUTH_TOKEN='your-oauth-token-here' # from claude setup-token\n"
+	for was, want := range map[string]string{
+		word:                                    "",
+		word + "CLAUDE_CODE_OAUTH_TOKEN=real\n": "real",
+		"CLAUDE_CODE_OAUTH_TOKEN=real\n" + word: "real",
+	} {
+		h := homeWith(t, map[string]string{".env": was + "# mine\n"}).migrated()
+		if is, err := envconfig.Parse(h.EnvFile); err != nil || is.OAuthToken != want || !strings.Contains(h.read(".env"), "# mine\n") {
+			t.Errorf("%q has become %q, %v, want the token %q", was, h.read(".env"), err, want)
+		}
+	}
+}
+
 func TestDaysOfTheCostsOfChats(t *testing.T) {
 	for was, want := range map[string]int{
 		"WALLFACER_PLANNING_WINDOW_DAYS=7\n":                                        7,

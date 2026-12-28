@@ -540,7 +540,7 @@ func TestAgentTurn_Model(t *testing.T) {
 	f := newTurnFixture(t, []string{t.TempDir()},
 		scriptedTurn{stdout: agentReply("s1", "Cookies are simpler.")}, scriptedTurn{stdout: agentReply("s1", "Yes.")},
 		scriptedTurn{stdout: agentReply("s2", "No.")}, scriptedTurn{stdout: agentReply("s2", "Yes.")})
-	f.runner.On.Default = harness.Choice{Model: "opus"}
+	f.runner.On.Default = "opus"
 	for i, want := range []struct {
 		chosen, on, session string
 		told                bool

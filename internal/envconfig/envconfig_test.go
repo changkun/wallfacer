@@ -33,7 +33,6 @@ CLAUDE_CODE_OAUTH_TOKEN=oauth-abc
 ANTHROPIC_API_KEY=sk-ant-123
 ANTHROPIC_BASE_URL=https://example.com
 CLAUDE_DEFAULT_MODEL=claude-opus-4-5
-CLAUDE_TITLE_MODEL=claude-haiku-4-5
 UNKNOWN_KEY=ignored
 `
 	path := writeEnvFile(t, content)
@@ -52,9 +51,6 @@ UNKNOWN_KEY=ignored
 	}
 	if cfg.DefaultModel != "claude-opus-4-5" {
 		t.Errorf("DefaultModel = %q; want claude-opus-4-5", cfg.DefaultModel)
-	}
-	if cfg.TitleModel != "claude-haiku-4-5" {
-		t.Errorf("TitleModel = %q; want claude-haiku-4-5", cfg.TitleModel)
 	}
 }
 
@@ -178,7 +174,7 @@ func TestUpdateExistingKeys(t *testing.T) {
 // removed every whitespace-only line, collapsing the seeded template's blank
 // separators on the first update.
 func TestUpdatePreservesBlankSeparators(t *testing.T) {
-	content := "CLAUDE_DEFAULT_MODEL=m1\nANTHROPIC_BASE_URL=https://old\n\nCLAUDE_TITLE_MODEL=m2\n"
+	content := "CLAUDE_DEFAULT_MODEL=m1\nANTHROPIC_BASE_URL=https://old\n\nMY_OWN=m2\n"
 	path := writeEnvFile(t, content)
 
 	// Clear only the middle key; the blank separator after it must survive.
@@ -242,7 +238,6 @@ func TestParseCodexFields(t *testing.T) {
 	content := `OPENAI_API_KEY=sk-openai-abc
 OPENAI_BASE_URL=https://api.openai.com/v1
 CODEX_DEFAULT_MODEL=codex-mini-latest
-CODEX_TITLE_MODEL=codex-mini-latest
 `
 	path := writeEnvFile(t, content)
 	cfg, err := envconfig.Parse(path)
@@ -257,9 +252,6 @@ CODEX_TITLE_MODEL=codex-mini-latest
 	}
 	if cfg.CodexDefaultModel != "codex-mini-latest" {
 		t.Errorf("CodexDefaultModel = %q; want codex-mini-latest", cfg.CodexDefaultModel)
-	}
-	if cfg.CodexTitleModel != "codex-mini-latest" {
-		t.Errorf("CodexTitleModel = %q; want codex-mini-latest", cfg.CodexTitleModel)
 	}
 }
 
@@ -335,32 +327,6 @@ func TestUpdateOversightInterval(t *testing.T) {
 	}
 }
 
-// TestRetired reads the settings that have moved, once: they are gone afterwards,
-// and the rest of the file is as it was.
-func TestRetired(t *testing.T) {
-	for _, tc := range []struct {
-		name, content, left string
-		push                bool
-	}{
-		{"on", "# mine\nWALLFACER_AUTO_PUSH=true\nWALLFACER_AUTO_PUSH_THRESHOLD=3\nMY_OWN=1\n", "# mine\nMY_OWN=1\n", true},
-		{"off", "WALLFACER_AUTO_PUSH=false\nMY_OWN=1\n", "MY_OWN=1\n", false},
-		{"in quotes", "export WALLFACER_AUTO_PUSH='true' # yes\n", "", true},
-		{"none", "\n# WALLFACER_AUTO_PUSH=true\nMY_OWN=1", "\n# WALLFACER_AUTO_PUSH=true\nMY_OWN=1", false},
-	} {
-		path := writeEnvFile(t, tc.content)
-		retired, err := envconfig.ReadRetired(path)
-		if err != nil || retired.AutoPush != tc.push {
-			t.Errorf("%s: push = %v, %v, want %v", tc.name, retired.AutoPush, err, tc.push)
-		}
-		if err := retired.Remove(path); err != nil {
-			t.Fatal(err)
-		}
-		if got, err := os.ReadFile(path); err != nil || strings.TrimRight(string(got), "\n") != strings.TrimRight(tc.left, "\n") {
-			t.Errorf("%s: %q is left (%v), want %q", tc.name, got, err, tc.left)
-		}
-	}
-}
-
 // TestMaskToken verifies token redaction: empty stays empty, short tokens are fully masked,
 // and longer tokens show first 4 and last 4 characters with "..." in between.
 func TestMaskToken(t *testing.T) {
@@ -426,41 +392,15 @@ func TestParse_AgentSessionWindowDaysDefault(t *testing.T) {
 	}
 }
 
-func TestParse_AgentSessionWindowDays_DeprecatedAlias(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		raw  string
-		want int
-	}{
-		{"positive", "WALLFACER_PLANNING_WINDOW_DAYS=14", 14},
-		{"zero means all time", "WALLFACER_PLANNING_WINDOW_DAYS=0", 0},
-		{"large value", "WALLFACER_PLANNING_WINDOW_DAYS=365", 365},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			path := writeEnvFile(t, tc.raw)
-			cfg, err := envconfig.Parse(path)
-			if err != nil {
-				t.Fatalf("Parse: %v", err)
-			}
-			if cfg.AgentSessionWindowDays != tc.want {
-				t.Errorf("AgentSessionWindowDays = %d; want %d", cfg.AgentSessionWindowDays, tc.want)
-			}
-		})
-	}
-}
-
-// TestParse_AgentSessionWindowDays covers the canonical env var name. The
-// deprecated alias WALLFACER_PLANNING_WINDOW_DAYS is exercised by
-// TestParse_AgentSessionWindowDays_DeprecatedAlias above; both must set the
-// same field.
 func TestParse_AgentSessionWindowDays(t *testing.T) {
-	path := writeEnvFile(t, "WALLFACER_AGENT_SESSION_WINDOW_DAYS=21")
-	cfg, err := envconfig.Parse(path)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	if cfg.AgentSessionWindowDays != 21 {
-		t.Errorf("AgentSessionWindowDays = %d; want 21 from canonical var", cfg.AgentSessionWindowDays)
+	for value, want := range map[string]int{"14": 14, "0": 0, "365": 365} { // 0 is all time
+		cfg, err := envconfig.Parse(writeEnvFile(t, "WALLFACER_AGENT_SESSION_WINDOW_DAYS="+value))
+		if err != nil {
+			t.Fatalf("Parse: %v", err)
+		}
+		if cfg.AgentSessionWindowDays != want {
+			t.Errorf("%s is read as %d", value, cfg.AgentSessionWindowDays)
+		}
 	}
 }
 
@@ -472,9 +412,9 @@ func TestParse_AgentSessionWindowDaysInvalid(t *testing.T) {
 		name string
 		raw  string
 	}{
-		{"non-numeric", "WALLFACER_PLANNING_WINDOW_DAYS=soon"},
-		{"negative", "WALLFACER_PLANNING_WINDOW_DAYS=-5"},
-		{"float", "WALLFACER_PLANNING_WINDOW_DAYS=1.5"},
+		{"non-numeric", "WALLFACER_AGENT_SESSION_WINDOW_DAYS=soon"},
+		{"negative", "WALLFACER_AGENT_SESSION_WINDOW_DAYS=-5"},
+		{"float", "WALLFACER_AGENT_SESSION_WINDOW_DAYS=1.5"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := writeEnvFile(t, tc.raw)

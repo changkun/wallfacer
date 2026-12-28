@@ -28,10 +28,9 @@ type Computer struct {
 	Home     string                // the folder of the person
 	Keys     map[account.ID]bool   // the accounts whose key is in the settings
 	Models   map[account.ID]string // the default model of an account; empty: its program chooses
-	Small    map[account.ID]string // the one for a [Need] that is small; empty: the default one
-	// Default is for agents for which nobody has chosen. Without it they get the first
-	// account that is ready.
-	Default Choice
+	// Default is the model for agents for which nobody has chosen, see [AccountOf]. Without
+	// it they get the first account that is ready.
+	Default string
 	// Only are the accounts whose models may be used. With none all may. A choice of another
 	// one counts as no choice, and then as the first of these that is ready.
 	Only []account.ID
@@ -82,8 +81,8 @@ func (e *NotAllowedError) Error() string {
 //ts:export AgentChoice
 type Choice struct {
 	Model string `json:"model,omitempty"` // see [AccountOf]
-	// Harness is set by older settings and tasks and by the files of agents, which can name
-	// one. Model is then the name that this harness has for it.
+	// Harness is set by tasks and by the files of agents, which can name one. Model is then
+	// the name that this harness has for it.
 	Harness ID `json:"harness,omitempty"`
 }
 
@@ -111,7 +110,6 @@ type Need struct {
 	Works    bool // it is the work on a task, see [Abilities]
 	Turns    bool // it goes on after an answer, as a chat does
 	Toolless bool // it has text of strangers to read, so a harness that needs no tool is better
-	Small    bool // the smaller model of an account will do
 }
 
 // can reports whether a harness that somebody has named can do the work. No agent of this
@@ -134,7 +132,7 @@ type Pick struct {
 // chosen or that the maker of the model has, so that who starts it all the same learns what
 // its program says.
 func (c Computer) For(chosen Choice, need Need) (Pick, error) {
-	chosen = c.settle(chosen, need)
+	chosen = c.settle(chosen)
 	if chosen.Harness != "" {
 		return c.named(chosen, need)
 	}
@@ -146,14 +144,14 @@ func (c Computer) For(chosen Choice, need Need) (Pick, error) {
 // begun a conversation, which no other one knows. It is the model that was chosen, when the
 // harness runs that, and otherwise the default one of its account.
 func (c Computer) Stay(id ID, chosen Choice, need Need) (Pick, error) {
-	chosen = c.settle(chosen, need)
+	chosen = c.settle(chosen)
 	if chosen.Harness != id {
 		account, model := c.read(chosen)
 		chosen = Choice{Harness: id}
 		provider, _ := providerOf(account)
 		for _, w := range provider.ways {
 			if w.id == id {
-				return Pick{Harness: id, Model: w.called(c.model(account, model, need))}, c.Ready(id)
+				return Pick{Harness: id, Model: w.called(c.model(account, model))}, c.Ready(id)
 			}
 		}
 	}
@@ -169,23 +167,12 @@ func (c Computer) Fleet(chosen Choice) Pick {
 
 // settle puts the default in the place of no choice, and an account that may be used in the
 // place of any other.
-func (c Computer) settle(chosen Choice, need Need) Choice {
+func (c Computer) settle(chosen Choice) Choice {
 	if chosen.IsZero() {
-		chosen = c.standard(need)
+		chosen = Choice{Model: c.Default}
 	}
 	if _, other := c.Instead(chosen); other {
 		return Choice{Model: string(c.Account())}
-	}
-	return chosen
-}
-
-func (c Computer) standard(need Need) Choice {
-	chosen := c.Default
-	if a := c.Account(); need.Small && c.Small[a] != "" {
-		chosen.Model = "" // of the same account, which has a smaller one
-		if chosen.Harness == "" {
-			chosen.Model = string(a)
-		}
 	}
 	return chosen
 }
@@ -210,18 +197,13 @@ func (c Computer) named(chosen Choice, need Need) (Pick, error) {
 	}
 	model := chosen.Model
 	if called != nil {
-		model = called(c.model(account, model, need))
+		model = called(c.model(account, model))
 	}
 	return Pick{Harness: chosen.Harness, Model: model}, c.Ready(chosen.Harness)
 }
 
-// model returns the model of an account for a need, where chosen is empty for its default.
-func (c Computer) model(a account.ID, chosen string, need Need) string {
-	if chosen == "" && need.Small {
-		chosen = c.Small[a]
-	}
-	return cmp.Or(chosen, c.Models[a])
-}
+// model returns the model of an account, where chosen is empty for its default.
+func (c Computer) model(a account.ID, chosen string) string { return cmp.Or(chosen, c.Models[a]) }
 
 // accountOf returns the account whose models a harness runs. For one that runs those of
 // several, called is nil: a model has to be named as the harness calls it.
@@ -245,19 +227,15 @@ func accountOf(id ID) (a account.ID, called func(string) string) {
 
 // Standard returns what runs an agent for which nobody has chosen, as a person would choose it.
 func (c Computer) Standard() string {
-	if _, other := c.Instead(c.Default); other {
+	if _, other := c.Instead(Choice{Model: c.Default}); other {
 		return string(c.Account())
 	}
-	return cmp.Or(c.Default.Named(), string(c.Account()))
+	return cmp.Or(c.Default, string(c.Account()))
 }
 
 // Account returns that of the default model, which agents use for which nobody has chosen.
 func (c Computer) Account() account.ID {
-	if c.Default.Harness != "" {
-		if a, _ := accountOf(c.Default.Harness); c.may(a) {
-			return a
-		}
-	} else if a, _, known := AccountOf(c.Default.Model); known && c.may(a) {
+	if a, _, known := AccountOf(c.Default); known && c.may(a) {
 		return a
 	}
 	var first account.ID
@@ -276,7 +254,7 @@ func (c Computer) Account() account.ID {
 // on returns what runs a model of an account.
 func (c Computer) on(a account.ID, model string, need Need) (Pick, error) {
 	provider, _ := providerOf(a)
-	model = c.model(a, model, need)
+	model = c.model(a, model)
 	var first, reads *Pick
 	missing := &NotReadyError{Account: provider}
 	for _, w := range provider.ways {

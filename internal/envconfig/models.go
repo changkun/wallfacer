@@ -25,43 +25,18 @@ func (c Config) Computer() harness.Computer {
 			account.Claude: c.DefaultModel,
 			account.OpenAI: c.CodexDefaultModel,
 		},
-		Small: map[account.ID]string{
-			account.Claude: c.TitleModel,
-			account.OpenAI: c.CodexTitleModel,
-		},
-		Default: c.standard(),
+		Default: c.Model,
 	}
-}
-
-// standard is what agents run on when neither they nor their activity have a choice.
-func (c Config) standard() harness.Choice {
-	if c.Model != "" {
-		return harness.Choice{Model: c.Model}
-	}
-	return named(c.DefaultSandbox)
 }
 
 // ChoiceFor returns what the settings have for an activity, and nothing for one that
-// follows the default. Settings of earlier versions name a harness for an activity. They
-// hold until a model is chosen for it.
+// follows the default.
 func (c Config) ChoiceFor(activity store.SandboxActivity) harness.Choice {
-	chosen := c.Model
 	switch activity {
 	case store.SandboxActivityTesting:
-		chosen = c.TestModel
+		return harness.Choice{Model: c.TestModel}
 	case store.SandboxActivityTitle, store.SandboxActivityOversight, store.SandboxActivityCommitMessage:
-		chosen = c.SmallModel
+		return harness.Choice{Model: c.SmallModel}
 	}
-	if chosen != "" {
-		return harness.Choice{Model: chosen}
-	}
-	return named(c.SandboxByActivity()[activity])
-}
-
-// named is the choice of a harness; the name of one that this version does not know is none.
-func named(id harness.ID) harness.Choice {
-	if !id.IsValid() {
-		return harness.Choice{}
-	}
-	return harness.Choice{Harness: id}
+	return harness.Choice{Model: c.Model}
 }

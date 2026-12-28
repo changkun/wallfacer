@@ -42,7 +42,7 @@ export interface AccountModels {
   model?: string;
   /** none for an address of the person's own, which has others */
   models: ModelChoice[] | null;
-  /** Harnesses are those whose names tasks of earlier versions and files of agents have for it. */
+  /** Harnesses are those that tasks and files of agents can name for it. */
   harnesses: HarnessID[] | null;
   /**
    * Reads says that its agents keep the tools that read when they are given none, as for the
@@ -73,8 +73,8 @@ export interface AgentChoice {
   /** see [AccountOf] */
   model?: string;
   /**
-   * Harness is set by older settings and tasks and by the files of agents, which can name
-   * one. Model is then the name that this harness has for it.
+   * Harness is set by tasks and by the files of agents, which can name one. Model is then
+   * the name that this harness has for it.
    */
   harness?: HarnessID;
 }

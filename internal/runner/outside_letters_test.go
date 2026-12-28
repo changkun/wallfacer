@@ -88,7 +88,7 @@ func TestEdge_QuestionAndAnswer(t *testing.T) {
 	for id, end := range map[harness.ID]func(string) reply{harness.Claude: says, harness.Codex: codexSays} {
 		t.Run(string(id), func(t *testing.T) {
 			t.Parallel()
-			b := newBench(t, []string{runner.NewRepo(t)}, nil, withEnv(t, "WALLFACER_SANDBOX_OVERSIGHT=claude"))
+			b := newBench(t, []string{runner.NewRepo(t)}, nil, withEnv(t, "WALLFACER_SMALL_MODEL=claude"))
 			opts := store.TaskCreateOptions{Prompt: "rename Get", Sandbox: id, SandboxByActivity: map[store.SandboxActivity]harness.ID{store.SandboxActivityOversight: harness.Claude}}
 			other := b.addTask(store.TaskStatusInProgress, opts)
 			renamed := end("renamed it")

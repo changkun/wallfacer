@@ -23,7 +23,7 @@ func computerWith(t *testing.T, programs ...ID) Computer {
 	empty := t.TempDir()
 	t.Setenv("PATH", empty)
 	t.Setenv("CODEX_HOME", "")
-	c := Computer{Binaries: Binaries{}, Home: empty, Keys: map[account.ID]bool{}, Models: map[account.ID]string{}, Small: map[account.ID]string{}}
+	c := Computer{Binaries: Binaries{}, Home: empty, Keys: map[account.ID]bool{}, Models: map[account.ID]string{}}
 	for _, id := range programs {
 		at := filepath.Join(t.TempDir(), string(id))
 		if err := os.WriteFile(at, nil, 0o755); err != nil {
@@ -135,7 +135,7 @@ func TestFor_TheDefaultOfTheSettings(t *testing.T) {
 	c.Models[account.OpenAI] = "gpt-5-mini"
 	work := Need{Works: true}
 
-	c.Default = Choice{Model: "gpt-5"}
+	c.Default = "gpt-5"
 	if got, err := c.For(Choice{}, work); err != nil || got != (Pick{Codex, "gpt-5"}) {
 		t.Errorf("the default is %+v, %v", got, err)
 	}
@@ -146,15 +146,6 @@ func TestFor_TheDefaultOfTheSettings(t *testing.T) {
 		t.Errorf("the default model of an account is %+v, %v", got, err)
 	}
 
-	// Settings of earlier versions name the harness.
-	c.Default = Choice{Harness: Codex}
-	if got, err := c.For(Choice{}, work); err != nil || got != (Pick{Codex, "gpt-5-mini"}) {
-		t.Errorf("the harness of older settings runs %+v, %v", got, err)
-	}
-	c.Default = Choice{Harness: OpenCode}
-	if got, err := c.For(Choice{}, work); err != nil || got != (Pick{OpenCode, ""}) {
-		t.Errorf("the harness of older settings runs %+v, %v", got, err)
-	}
 	if got, err := c.For(Choice{Model: "sonnet"}, work); err != nil || got != (Pick{Claude, "sonnet"}) {
 		t.Errorf("a choice runs on %+v, %v", got, err)
 	}
@@ -173,36 +164,6 @@ func TestFor_AHarnessKeepsTheNameOfAModel(t *testing.T) {
 	}
 }
 
-func TestFor_SmallThings(t *testing.T) {
-	c := computerWith(t, Claude, Codex)
-	c.Keys[account.OpenAI] = true
-	c.Models[account.Claude], c.Small[account.Claude] = "opus", "haiku"
-	small := Need{Small: true}
-	for name, tc := range map[string]struct {
-		standard, chosen Choice
-		want             Pick
-	}{
-		"nothing chosen":                    {want: Pick{Claude, "haiku"}},
-		"another default model":             {standard: Choice{Model: "sonnet"}, want: Pick{Claude, "haiku"}},
-		"the harness of older settings":     {standard: Choice{Harness: Claude}, want: Pick{Claude, "haiku"}},
-		"an account without a small model":  {standard: Choice{Model: "gpt-5"}, want: Pick{Codex, "gpt-5"}},
-		"a model that is chosen":            {chosen: Choice{Model: "fable"}, want: Pick{Claude, "fable"}},
-		"an account that is chosen":         {standard: Choice{Model: "gpt-5"}, chosen: Choice{Model: "claude"}, want: Pick{Claude, "haiku"}},
-		"a harness of older settings alone": {chosen: Choice{Harness: Codex}, want: Pick{Codex, ""}},
-	} {
-		t.Run(name, func(t *testing.T) {
-			c.Default = tc.standard
-			if got, err := c.For(tc.chosen, small); err != nil || got != tc.want {
-				t.Errorf("For = %+v, %v; want %+v", got, err, tc.want)
-			}
-		})
-	}
-	c.Default = Choice{}
-	if got, _ := c.For(Choice{}, Need{Works: true}); got.Model != "opus" {
-		t.Errorf("the work is done by %+v", got)
-	}
-}
-
 // A conversation is known only to the harness that had it.
 func TestStay(t *testing.T) {
 	c, work := computerWith(t, Claude, Codex, OpenCode, Pi), Need{Works: true}
@@ -210,17 +171,17 @@ func TestStay(t *testing.T) {
 	c.Keys[account.Claude], c.Models[account.Claude] = true, "opus"
 	for name, tc := range map[string]struct {
 		on       ID
-		standard Choice
+		standard string
 		chosen   Choice
 		want     Pick
 	}{
 		"nothing has changed":                 {on: Claude, want: Pick{Claude, "opus"}},
 		"another model of the same account":   {on: Claude, chosen: Choice{Model: "sonnet"}, want: Pick{Claude, "sonnet"}},
-		"the default is another account now":  {on: Claude, standard: Choice{Model: "gpt-5"}, want: Pick{Claude, "opus"}},
+		"the default is another account now":  {on: Claude, standard: "gpt-5", want: Pick{Claude, "opus"}},
 		"another program of the account":      {on: Topos, chosen: Choice{Model: "sonnet"}, want: Pick{Topos, "claude-sonnet-5-6"}},
 		"the harness that is chosen":          {on: Codex, chosen: Choice{"gpt-5", Codex}, want: Pick{Codex, "gpt-5"}},
 		"one of several providers":            {on: Pi, chosen: Choice{Model: "groq/kimi-k2"}, want: Pick{Pi, "groq/kimi-k2"}},
-		"a program that comes first is there": {on: Pi, standard: Choice{Model: "groq/kimi-k2"}, want: Pick{Pi, "groq/kimi-k2"}},
+		"a program that comes first is there": {on: Pi, standard: "groq/kimi-k2", want: Pick{Pi, "groq/kimi-k2"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			c.Default = tc.standard

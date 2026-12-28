@@ -445,7 +445,7 @@ func TestConfigResponse_IncludesAgentSessionWindowDays(t *testing.T) {
 	// Seed the env file with an explicit override so we can verify that
 	// /api/config surfaces the parsed value (not just the default).
 	envPath := filepath.Join(t.TempDir(), ".env")
-	if err := os.WriteFile(envPath, []byte("WALLFACER_PLANNING_WINDOW_DAYS=14\n"), 0600); err != nil {
+	if err := os.WriteFile(envPath, []byte("WALLFACER_AGENT_SESSION_WINDOW_DAYS=14\n"), 0600); err != nil {
 		t.Fatalf("write env: %v", err)
 	}
 

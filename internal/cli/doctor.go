@@ -112,7 +112,7 @@ func checkAccounts(envFile string) (faults int) {
 		saySettings(p.Account, values)
 	}
 	fmt.Println()
-	fmt.Printf("Model for work:          %s\n", cmp.Or(computer.Default.Named(), "that of the first account that is ready"))
+	fmt.Printf("Model for work:          %s\n", cmp.Or(computer.Default, "that of the first account that is ready"))
 	fmt.Printf("Model for tests:         %s\n", cmp.Or(settings.TestModel, "that of the task"))
 	fmt.Printf("Model for small things:  %s\n", cmp.Or(settings.SmallModel, "that for work"))
 	return faults
@@ -150,8 +150,8 @@ func sayWhatIsMissing(mark string, p harness.Provider, err error) {
 // settingsOf names what the env file can have for an account. Those of others belong to their
 // own programs.
 var settingsOf = map[account.ID][]string{
-	account.Claude: {"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "CLAUDE_DEFAULT_MODEL", "CLAUDE_TITLE_MODEL"},
-	account.OpenAI: {"OPENAI_API_KEY", "OPENAI_BASE_URL", "CODEX_DEFAULT_MODEL", "CODEX_TITLE_MODEL"},
+	account.Claude: {"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "CLAUDE_DEFAULT_MODEL"},
+	account.OpenAI: {"OPENAI_API_KEY", "OPENAI_BASE_URL", "CODEX_DEFAULT_MODEL"},
 	account.Cursor: {"CURSOR_API_KEY"},
 }
 
