@@ -1,0 +1,285 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+//go:build linux || darwin
+
+package edge
+
+import (
+	"bufio"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"latere.ai/x/pkg/wait/waittest"
+
+	"latere.ai/x/wallfacer/internal/pkg/procgroup"
+	"latere.ai/x/wallfacer/internal/running"
+	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workspace"
+)
+
+// serverProcess is a server in a process of its own, which can die.
+type serverProcess struct {
+	*testing.T
+	cmd  *exec.Cmd
+	pipe io.Closer // that out reads
+	out  *bufio.Reader
+	url  string
+}
+
+// startProcess starts a server in the folder of s, with this command line, and returns when
+// it answers.
+func (s *workspaceServer) startProcess(line ...string) *serverProcess {
+	s.t.Helper()
+	p := s.launch(line...)
+	p.url = p.waitFor(servesAt)
+	return p
+}
+
+// launch is startProcess without waiting for the answer.
+func (s *workspaceServer) launch(line ...string) *serverProcess {
+	s.t.Helper()
+	p := &serverProcess{T: s.t, cmd: exec.CommandContext(s.t.Context(), line[0], line[1:]...)}
+	p.cmd.Env = append(os.Environ(), processVar+"="+s.configDir)
+	out, err := p.cmd.StdoutPipe()
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	if err := p.cmd.Start(); err != nil {
+		s.t.Fatal(err)
+	}
+	p.pipe, p.out = out, bufio.NewReader(out)
+	return p
+}
+
+// waitFor returns what stands behind these words, in the first line with them that the
+// server prints from now on.
+func (p *serverProcess) waitFor(words string) string {
+	p.Helper()
+	var said strings.Builder
+	for {
+		line, err := p.out.ReadString('\n')
+		if _, value, ok := strings.Cut(line, words); ok {
+			return strings.TrimSpace(value)
+		}
+		said.WriteString(line)
+		if err != nil {
+			p.Fatalf("the server has ended without %q: %v\n%s", words, err, said.String())
+		}
+	}
+}
+
+func (p *serverProcess) signal(sig os.Signal) {
+	p.Helper()
+	if err := p.cmd.Process.Signal(sig); err != nil {
+		p.Fatal(err)
+	}
+}
+
+// hold begins a request that the server waits for before it ends, and returns what ends
+// the request.
+func (p *serverProcess) hold() (release func()) {
+	p.Helper()
+	conn, err := new(net.Dialer).DialContext(p.Context(), "tcp", strings.TrimPrefix(p.url, "http://"))
+	if err != nil {
+		p.Fatal(err)
+	}
+	release = func() { _ = conn.Close() }
+	p.Cleanup(release)
+	const head = "PUT /api/env HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer key-1\r\nExpect: 100-continue\r\nContent-Length: 2\r\n\r\n"
+	if _, err := io.WriteString(conn, head); err != nil {
+		p.Fatal(err)
+	}
+	// The server asks for the body when a handler reads it.
+	if line, err := bufio.NewReader(conn).ReadString('\n'); err != nil || !strings.Contains(line, "100 Continue") {
+		p.Fatalf("the server answered %q, %v before it had the whole request", line, err)
+	}
+	return release
+}
+
+// waitForItsEnd returns when the server has begun to end.
+func (p *serverProcess) waitForItsEnd() {
+	p.Helper()
+	waittest.For(p, 20*time.Second, func() bool {
+		conn, err := new(net.Dialer).DialContext(p.Context(), "tcp", strings.TrimPrefix(p.url, "http://"))
+		if err == nil {
+			_ = conn.Close()
+		}
+		return err != nil
+	})
+}
+
+// end waits until the process is gone.
+func (p *serverProcess) end() {
+	p.Helper()
+	_, _ = io.Copy(io.Discard, p.out)
+	_ = p.cmd.Wait() // a signal is no way to end without an error
+}
+
+// begin starts a task and returns the marks of the processes that its agent then has.
+func (p *serverProcess) begin(task, pids string) []procgroup.Mark {
+	p.Helper()
+	req, err := http.NewRequestWithContext(p.Context(), http.MethodPatch, p.url+task, strings.NewReader(`{"status":"in_progress"}`))
+	if err != nil {
+		p.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer key-1")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		p.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	if body, err := io.ReadAll(res.Body); err != nil || res.StatusCode != http.StatusOK {
+		p.Fatalf("start the task: %d %s %v", res.StatusCode, body, err)
+	}
+	waittest.For(p, 20*time.Second, func() bool { _, err := os.Stat(pids); return err == nil })
+	raw, err := os.ReadFile(pids)
+	if err != nil {
+		p.Fatal(err)
+	}
+	var marks []procgroup.Mark
+	for field := range strings.FieldsSeq(string(raw)) {
+		pid, err := strconv.Atoi(field)
+		if err != nil {
+			p.Fatal(err)
+		}
+		mark, err := procgroup.MarkOf(pid)
+		if err != nil {
+			p.Fatal(err)
+		}
+		p.Cleanup(func() {
+			if mark.Runs() {
+				_ = syscall.Kill(mark.PID, syscall.SIGKILL)
+			}
+		})
+		marks = append(marks, mark)
+	}
+	return marks
+}
+
+// withAgent prepares the folder of a server with one task, whose agent starts a program,
+// writes the ids of both into the file pids, and works until it is stopped.
+func withAgent(t *testing.T) (s *workspaceServer, task, pids string) {
+	t.Helper()
+	s = newWorkspaceServer(t)
+	_, task = s.add("first", store.TaskStatusBacklog)
+	if err := workspace.SaveGroups(s.configDir, s.list); err != nil {
+		t.Fatal(err)
+	}
+	pids = filepath.Join(t.TempDir(), "pids")
+	agent := filepath.Join(t.TempDir(), "claude")
+	script := "#!/bin/sh\nsleep 600 &\necho $$ $! > '" + pids + ".tmp' && mv '" + pids + ".tmp' '" + pids + "'\nwait\n"
+	if err := os.WriteFile(agent, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	settings := "WALLFACER_SERVER_API_KEY=key-1\nWALLFACER_HOST_CLAUDE_BINARY=" + agent + "\n"
+	if err := os.WriteFile(filepath.Join(s.configDir, ".env"), []byte(settings), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return s, task, pids
+}
+
+func wantEnded(t *testing.T, marks []procgroup.Mark) {
+	t.Helper()
+	for i, what := range []string{"the agent", "what the agent has started"} {
+		if marks[i].Runs() {
+			t.Errorf("%s still runs", what)
+		}
+	}
+}
+
+// Whoever closes the terminal ends the server and its agents. The shell passes the signal on
+// and ends, and then the system sends it once more.
+func TestServerProcess_EndsWithItsTerminal(t *testing.T) {
+	s, task, pids := withAgent(t)
+	p := s.startProcess(os.Args[0])
+	marks := p.begin(task, pids)
+	release := p.hold()
+	p.signal(syscall.SIGHUP)
+	p.waitForItsEnd()
+	p.signal(syscall.SIGHUP)
+	release()
+	if by := p.waitFor(endedBy); !strings.Contains(by, "hangup") {
+		t.Errorf("the server was ended by %q", by)
+	}
+	p.end()
+	wantEnded(t, marks)
+}
+
+// In "wallfacer run | tee log", a Ctrl-C ends tee as well, and nobody reads what the server
+// says from then on.
+func TestServerProcess_EndsItsAgentsWithoutAReader(t *testing.T) {
+	s, task, pids := withAgent(t)
+	p := s.startProcess(os.Args[0])
+	marks := p.begin(task, pids)
+	if err := p.pipe.Close(); err != nil {
+		t.Fatal(err)
+	}
+	p.signal(os.Interrupt)
+	p.end()
+	wantEnded(t, marks)
+}
+
+// A second server would take the task that the first works on for one of a crash, end its
+// agent and put another one to work in its working copy.
+func TestServerProcess_ASecondOneLeavesTheTasksAlone(t *testing.T) {
+	s, task, pids := withAgent(t)
+	p := s.startProcess(os.Args[0])
+	marks := p.begin(task, pids)
+	second, err := s.tryStart()
+	if err == nil {
+		second.Shutdown()
+	}
+	if there, ok := errors.AsType[*running.Elsewhere](err); !ok || there.URL != p.url {
+		t.Errorf("the second start ended with %v, want the address %s of the first", err, p.url)
+	}
+	if !marks[0].Runs() {
+		t.Error("the second server has ended the agent of the first")
+	}
+	file := filepath.Join(s.configDir, "data", "tasks-first", filepath.Base(task), "task.json")
+	if raw, err := os.ReadFile(file); err != nil || !regexp.MustCompile(`"status":\s*"in_progress"`).Match(raw) {
+		t.Errorf("after the second start the task is %s, %v", raw, err)
+	}
+	p.signal(syscall.SIGTERM)
+	p.end()
+}
+
+// Whoever stops a server and starts one at once gets the new one, and is not led to the one
+// that ends.
+func TestServerProcess_TheNextWaitsForOneThatEnds(t *testing.T) {
+	s, _, _ := withAgent(t)
+	p := s.startProcess(os.Args[0])
+	release := p.hold()
+	p.signal(syscall.SIGTERM)
+	p.waitForItsEnd()
+	next := s.launch(os.Args[0])
+	next.waitFor("waiting for another Wallfacer")
+	release()
+	next.waitFor(servesAt)
+	p.end()
+	next.signal(syscall.SIGTERM)
+	next.end()
+}
+
+// A server that was started with nohup outlives its terminal.
+func TestServerProcess_OutlivesItsTerminalOnRequest(t *testing.T) {
+	s, _, _ := withAgent(t)
+	p := s.startProcess("sh", "-c", `trap "" HUP; exec "$0"`, os.Args[0])
+	p.signal(syscall.SIGHUP)
+	p.signal(syscall.SIGTERM)
+	if by := p.waitFor(endedBy); !strings.Contains(by, "terminated") {
+		t.Errorf("the server was ended by %q, want only SIGTERM", by)
+	}
+	p.end()
+}

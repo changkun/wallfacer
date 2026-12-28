@@ -15,6 +15,9 @@ import (
 // configuration, and this package saves and clears the shared latere token.
 // TestSignInIsIsolated fails without it.
 func TestMain(m *testing.M) {
+	if dir := os.Getenv(processVar); dir != "" { // started by a test, whose directories it has
+		os.Exit(serveAsProcess(dir))
+	}
 	os.Exit(testenv.RunIsolated(m))
 }
 

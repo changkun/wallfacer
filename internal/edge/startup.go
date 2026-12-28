@@ -94,7 +94,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 		return nil, err
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), shutdownSignals...)
+	ctx, stop := signal.NotifyContext(context.Background(), shutdownSignals()...)
 	loops := new(sync.WaitGroup)
 	loop := func(run func(context.Context)) { loops.Go(func() { run(ctx) }) }
 	defer func() {
