@@ -678,7 +678,7 @@ func TestLine_ACheckThatCannotRun(t *testing.T) {
 	b := ships(t, here, nil, repo).checked(testrepo.Command(t, repo, "no-such-program-here"))
 	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 	commit(t, wt, "work.txt", "edit")
-	wantStop(t, b.land(task), store.ProblemCheck, "did not finish")
+	wantStop(t, b.land(task), store.ProblemCheck, "could not run")
 }
 
 // TestLine_AFolderWithoutHistory checks a folder that is no repository, in which
