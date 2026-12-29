@@ -780,7 +780,7 @@ export const SCENES = {
   'task-review-passed': { at: task(TASK.csv, 'overview'), before: hasPassed, open: steps(proven, opened(/^Review/)) },
   'task-review-debate': { at: task(TASK.running, 'overview'), open: opened(/^app\.js:31/) },
   'task-prompt': { at: task(TASK.csv), open: steps(opened(/^Prompt/), opened(/^Details/)) },
-  'task-details': { at: task(TASK.csv), open: steps(opened(/^Details/), (page) => page.locator('.details').evaluate((e) => e.scrollIntoView({ block: 'center' }))) },
+  'task-details': { at: task(TASK.csv), before: changed({ [TASK.csv]: () => ({ depends_on: [TASK.signIn], from_chat: { chat: CHAT.polling } }) }), open: steps(opened(/^Details/), (page) => page.locator('.details').evaluate((e) => e.scrollIntoView({ block: 'center' }))) },
   'task-review-ways': { at: task(TASK.csv), open: (page) => button(page.getByRole('dialog'), page.viewportSize().width > 600 ? 'Review method' : 'More actions').first().click() },
   'task-workflow': { at: task(TASK.running, 'overview') },
   'task-workflow-activity': { at: task(TASK.running, 'activity') },
@@ -1060,7 +1060,7 @@ export const SCENES = {
   'workspace-team': { at: '/settings?tab=team', before: steps(inTwo, opens((state) => ({ ...state, workspace: { ...state.workspace, organization: 'https://wallfacer.example.com/1' } }))) },
   'workspace-linear-teams': { at: '/settings?tab=linear-teams', before: onGitHub },
   'board-hooks-after': { at: '/board', before: afterMerging, open: steps(inColumn('Done'), (page) => page.getByText('“Deploy” failed').first().waitFor()) },
-  'task-hooks-after': { at: task(TASK.signIn), before: afterMerging, open: (page) => page.getByText('Deploy', { exact: true }).first().waitFor() },
+  'task-hooks-after': { at: task(TASK.signIn), before: afterMerging, open: (page) => page.getByText(/^\s*Deploy\s+Failed/).first().waitFor() },
   'board-hooks-to-allow': { at: '/board', before: bringsHooks(), open: (page) => page.getByText('Hooks to allow').first().waitFor() },
   'workspaces-path': {
     at: '/board', before: answers('**/api/workspaces', { folder_window: false }), wide: true,
