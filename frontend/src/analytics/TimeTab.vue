@@ -16,14 +16,14 @@ const times = useOfPeriod((given) => call('GET /debug/spans', given), () => prop
 
 // In the order in which a task goes through them.
 const STEPS: Record<string, { name: string; about: string }> = {
-  worktree_setup: { name: 'Set up', about: 'Creates the working copy' },
+  worktree_setup: { name: 'Setup', about: 'Creates the working copy' },
   hook: { name: 'Hook', about: 'Runs a command of the workspace' },
-  board_context: { name: 'Gather context', about: 'Collects the status of other tasks' },
-  container_run: { name: 'Agent process', about: 'From start to exit' },
-  agent_turn: { name: 'Agent turn', about: 'From prompt to answer' },
-  feedback_waiting: { name: 'Waiting for you', about: 'From the end of a turn to your reply' },
+  board_context: { name: 'Context', about: 'Collects the status of other tasks' },
+  container_run: { name: 'Process', about: 'From start to exit' },
+  agent_turn: { name: 'Turn', about: 'From prompt to answer' },
+  feedback_waiting: { name: 'Waiting', about: 'From the end of a turn to your reply' },
   commit: { name: 'Commit', about: 'Commits, rebases and pushes the changes' },
-  worktree_cleanup: { name: 'Clean up', about: 'Removes the working copy' },
+  worktree_cleanup: { name: 'Cleanup', about: 'Removes the working copy' },
 };
 const COLUMNS = ['Count', 'Shortest', 'Median', 'Average', '95%', '99%', 'Longest'] as const;
 const cellsOf = (p: PhaseStats) => [
@@ -44,9 +44,9 @@ function tilesOf({ throughput: t }: SpanStatsResponse) {
   return [
     { name: 'Done', value: count(t.total_completed) },
     { name: 'Failed', value: count(t.total_failed) },
-    { name: 'Success rate', value: ended ? percent(t.success_rate_pct / 100) : '–' },
-    { name: 'Median time', value: took(t.median_execution_s) },
-    { name: 'Average time', value: took(t.avg_execution_s) },
+    { name: 'Success', value: ended ? percent(t.success_rate_pct / 100) : '–' },
+    { name: 'Median', value: took(t.median_execution_s) },
+    { name: 'Average', value: took(t.avg_execution_s) },
     { name: '95th percentile', value: took(t.p95_execution_s) },
   ];
 }
@@ -60,11 +60,11 @@ const nothing = (t: SpanStatsResponse) => !Object.keys(t.phases).length && !t.th
       <div class="figures-page" :class="{ stale: times.loading.value }" :aria-busy="times.loading.value">
         <FigureTiles :tiles="tilesOf(value)" />
         <DayChart
-          :title="of ? 'Tasks done per day' : 'Tasks done per day, last 30 days'" unit="Tasks" :format="count" whole
+          :title="of ? 'Tasks done' : 'Tasks done, last 30 days'" unit="Tasks" :format="count" whole
           :days="value.throughput.daily_completions.map((d) => ({ date: d.date, value: d.count }))" none="No tasks done on these days."
         />
         <FigureTable
-          v-if="stepsOf(value).length" title="Steps of a task" of="Step"
+          v-if="stepsOf(value).length" title="Steps" of="Step"
           :columns="COLUMNS" :rows="stepsOf(value)"
         />
       </div>

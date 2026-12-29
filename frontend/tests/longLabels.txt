@@ -10,8 +10,6 @@ agents/WorkflowView.vue: Delete this workflow?
 agents/WorkflowView.vue: First agent delegates
 agents/WorkflowView.vue: Use as default
 agents/agentForm.ts: Read and write
-analytics/CostTab.vue: By task status
-analytics/NothingYet.vue: Show all time
 board/ArchivedTasks.vue: Show more left)
 board/AutomationSwitches.vue: Stopped by an error. Retrying soon.
 board/tagBadge.ts: from a routine
