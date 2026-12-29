@@ -28,7 +28,7 @@ watch(body, async () => {
     <LoadState :of="text" failed="The spec could not be loaded." :is-empty="() => !body.trim()">
       <!-- eslint-disable-next-line vue/no-v-html -->
       <div ref="host" class="prose-content spec-text" v-html="renderDocument(body)" />
-      <template #empty><p class="spec-none">This spec has no text yet.</p></template>
+      <template #empty><p class="spec-none">No text yet.</p></template>
     </LoadState>
     <template #foot>
       <button type="button" class="btn ghost" @click="emit('discuss')">Discuss</button>

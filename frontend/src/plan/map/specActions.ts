@@ -8,12 +8,12 @@ import { useTaskStore } from '../../stores/tasks';
 export type SpecAction = 'validate' | 'dispatch' | 'undispatch' | 'force-complete' | 'unstale' | 'unarchive';
 
 export const SPEC_ACTIONS: Record<SpecAction, { label: string; title: string }> = {
-  dispatch: { label: 'Dispatch', title: 'Make a task of it on the board' },
-  validate: { label: 'Validate', title: 'Mark it as ready to be built' },
+  dispatch: { label: 'Dispatch', title: 'Create a task from it' },
+  validate: { label: 'Validate', title: 'Mark it as ready to dispatch' },
   undispatch: { label: 'Undispatch', title: 'Cancel its task' },
-  'force-complete': { label: 'Mark as complete', title: 'Close it, whatever its tests say' },
-  unstale: { label: 'Reopen as draft', title: 'Work on it again' },
-  unarchive: { label: 'Unarchive', title: 'Bring it back among the specs' },
+  'force-complete': { label: 'Mark as complete', title: 'Complete it without a check' },
+  unstale: { label: 'Reopen as draft', title: 'Edit it again' },
+  unarchive: { label: 'Unarchive', title: 'Move it back to the list' },
 };
 
 export const specActionsOf = (node: GraphNode) =>

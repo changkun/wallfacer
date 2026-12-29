@@ -52,12 +52,12 @@ export function around(graph: Graph, id: string) {
     .filter((e) => e[own] === id && kinds.includes(e.kind))
     .map((e) => byId.get(e[own === 'from' ? 'to' : 'from'])!).filter(Boolean);
   return [
-    { label: 'Waits for', nodes: pick('to', ['spec_dep', 'task_dep']) },
-    { label: 'Needed by', nodes: pick('from', ['spec_dep', 'task_dep']) },
+    { label: 'Blocked by', nodes: pick('to', ['spec_dep', 'task_dep']) },
+    { label: 'Blocks', nodes: pick('from', ['spec_dep', 'task_dep']) },
     { label: 'Part of', nodes: pick('to', ['containment']) },
     { label: 'Parts', nodes: pick('from', ['containment']) },
-    { label: 'Made from', nodes: pick('to', ['dispatch']) },
-    { label: 'Its task', nodes: pick('from', ['dispatch']) },
+    { label: 'Created from', nodes: pick('to', ['dispatch']) },
+    { label: 'Task', nodes: pick('from', ['dispatch']) },
   ].filter((group) => group.nodes.length);
 }
 
@@ -71,8 +71,7 @@ export function nextStep(node: GraphNode, graph: Graph, find: Find): string | nu
   if (!task || (task.status === 'backlog' && graph.blocked.has(node.id))) return null;
   const action = mainActionFor(task);
   if (!action) return null;
-  // The word on the button would read here as if the task were done.
-  return action === 'done' ? 'Look at it' : TASK_ACTIONS[action].label;
+  return TASK_ACTIONS[action].label;
 }
 
 /** What a person can go on with, tasks first. */

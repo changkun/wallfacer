@@ -47,9 +47,9 @@ const groups = computed(() => {
   const steps = nextSteps(graph.value, tasks.find).map(({ node }) => stepOf(node));
   const ready = ({ node }: Step) => node.kind === 'task' && node.status === 'backlog';
   return [
-    { name: 'Waits for you', steps: steps.filter((s) => s.node.kind === 'task' && !ready(s)) },
-    { name: 'Can start now', steps: steps.filter(ready) },
-    { name: 'Specs to go on with', steps: steps.filter((s) => s.node.kind === 'spec') },
+    { name: 'Waiting for you', steps: steps.filter((s) => s.node.kind === 'task' && !ready(s)) },
+    { name: 'Ready to start', steps: steps.filter(ready) },
+    { name: 'Specs in progress', steps: steps.filter((s) => s.node.kind === 'spec') },
   ].filter((g) => g.steps.length);
 });
 const all = reactive(new Set<string>());
@@ -57,10 +57,10 @@ const all = reactive(new Set<string>());
 
 <template>
   <main class="next">
-    <h1>Next</h1>
-    <LoadState :of="answer" failed="What comes next could not be loaded." :is-empty="() => !groups.length && !withoutSpecs">
+    <h1>Next steps</h1>
+    <LoadState :of="answer" failed="The next steps could not be loaded." :is-empty="() => !groups.length && !withoutSpecs">
       <template #empty>
-        <p class="next__none">Nothing is left to do here. <RouterLink class="link" :to="CHAT">Say in the chat</RouterLink> what you want next.</p>
+        <p class="next__none">Nothing to do. <RouterLink class="link" :to="CHAT">Plan in the chat</RouterLink></p>
       </template>
       <section v-for="{ name, steps } in groups" :key="name" :aria-label="name">
         <h2>{{ name }}</h2>
@@ -75,8 +75,8 @@ const all = reactive(new Set<string>());
         <button v-if="steps.length > FEW && !all.has(name)" type="button" class="btn quiet next__more" @click="all.add(name)">Show {{ plural(steps.length - FEW, 'more', 'more') }}</button>
       </section>
       <div v-if="withoutSpecs" class="next__first">
-        <p>A spec says what should happen, and how to tell that it is done. An agent writes it with you, and tasks are made from it.</p>
-        <button type="button" class="btn" @click="chat.begin({ text: '/create ' })">Write a spec</button>
+        <p>A spec describes a feature. Agents turn it into tasks.</p>
+        <button type="button" class="btn" @click="chat.begin({ text: '/create ' })">New spec</button>
       </div>
     </LoadState>
   </main>

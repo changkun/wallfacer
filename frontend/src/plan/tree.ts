@@ -112,6 +112,6 @@ export function below(specs: Spec[], spec: Spec): Spec[] {
 /** What to say when nothing is left to show. */
 export function nothingFor(filter: TreeFilter): string {
   const words = filter.text.trim();
-  const what = filter.status === 'all' ? 'No specs' : filter.status === 'open' ? 'No open specs' : `No specs that are ${SPEC_STATUS[filter.status].label.toLowerCase()}`;
-  return words ? `${what} match “${words}”.` : `${what} here.`;
+  const what = filter.status === 'all' ? 'No specs' : filter.status === 'open' ? 'No open specs' : `No ${SPEC_STATUS[filter.status].label.toLowerCase()} specs`;
+  return words ? `${what} match “${words}”.` : `${what}.`;
 }

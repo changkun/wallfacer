@@ -3,7 +3,7 @@
 import type { GraphNode } from '../../api/types';
 import { stateOf } from './graph';
 
-defineProps<{ title: string; /** What they are, for a tooltip. */ about: string; items: { node: GraphNode; note: string }[]; selected: string | null }>();
+defineProps<{ title: string; /** What they are, for a tooltip. */ about?: string; items: { node: GraphNode; note: string }[]; selected: string | null }>();
 const emit = defineEmits<{ select: [id: string] }>();
 </script>
 
