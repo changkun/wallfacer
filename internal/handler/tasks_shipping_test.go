@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 func (f *shippingFixture) ways(t *testing.T, id uuid.UUID) []shipping.Way {
@@ -63,10 +64,10 @@ func (f *shippingFixture) wantWay(t *testing.T, id uuid.UUID, want string) {
 func TestTaskShipping_ByAPushToATag(t *testing.T) {
 	t.Parallel()
 	f := newShippingFixture(t, byTag)
-	start := git(t, f.repo, "rev-parse", "HEAD")
+	start := testrepo.Tip(t, f.repo, "HEAD")
 	setIdentity(t, f.repo)
 	commitFile(t, f.repo, "a.txt", "a")
-	tip := git(t, f.repo, "rev-parse", "HEAD")
+	tip := testrepo.Tip(t, f.repo, "HEAD")
 	id := f.landed(t, start, tip)
 
 	f.wantWay(t, id, "branch waits, released ahead") // it is only on this computer
@@ -89,7 +90,7 @@ func TestTaskShipping_ByAPushToATag(t *testing.T) {
 func TestTaskShipping_ByAPullRequestToAnEnvironment(t *testing.T) {
 	t.Parallel()
 	f := newShippingFixture(t, shipchoice.Shipping{Land: shipchoice.LandPullAuto, Release: shipchoice.ReleaseLanding})
-	start := git(t, f.repo, "rev-parse", "HEAD")
+	start := testrepo.Tip(t, f.repo, "HEAD")
 	f.deploys = []map[string]any{{"commitOid": start, "environment": "production", "state": "ACTIVE"}}
 	id := f.seedWith(t, store.TaskStatusWaiting, "", f.repo, addWorktree(t, f.repo, "task/x"))
 	if ways := f.ways(t, id); len(ways) != 0 {
@@ -140,7 +141,7 @@ func TestTaskShipping_ByAPullRequestToAnEnvironment(t *testing.T) {
 func TestTaskShipping_OfATaskThatGoesOn(t *testing.T) {
 	t.Parallel()
 	f, ctx := newShippingFixture(t, byTag), context.Background()
-	start := git(t, f.repo, "rev-parse", "HEAD")
+	start := testrepo.Tip(t, f.repo, "HEAD")
 	first := f.commit(t, "a.txt")
 	id := f.landed(t, start, first)
 	git(t, f.repo, "tag", "v0.1.0", first)
@@ -166,10 +167,10 @@ func TestTaskShipping_OfATaskThatGoesOn(t *testing.T) {
 func TestTaskShipping_OnThisComputer(t *testing.T) {
 	t.Parallel()
 	f := newShippingFixture(t, shipchoice.Shipping{Land: shipchoice.LandHere, Release: shipchoice.ReleaseNone})
-	start := git(t, f.repo, "rev-parse", "HEAD")
+	start := testrepo.Tip(t, f.repo, "HEAD")
 	setIdentity(t, f.repo)
 	commitFile(t, f.repo, "a.txt", "a")
-	id := f.landed(t, start, git(t, f.repo, "rev-parse", "HEAD"))
+	id := f.landed(t, start, testrepo.Tip(t, f.repo, "HEAD"))
 	f.wantWay(t, id, "branch done")
 
 	f.connect("")

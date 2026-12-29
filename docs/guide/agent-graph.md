@@ -15,7 +15,7 @@ The card of an agent has an eye when it only reads files, and a pencil when it c
 3. Press **+** after it and choose **Testing**. Select it in the drawing, and turn on **Send back until it passes**.
 4. Press **Save**, then **Try**. Say what the agents should work on and press **Start**.
 
-The drawing shows how each agent does. What you started is a task like any other: it is on the [board](board.md), and nothing is merged until you accept it.
+The drawing shows how each agent does. What you started is a task like any other: it is on the [board](board.md), and nothing is merged until you do it.
 
 ## The built-in workflows
 
@@ -100,7 +100,7 @@ To begin with nothing, press **New agent**. Write what the agent should be good 
 |---|---|
 | Read and write | It works in the task's copy of the folders. |
 | Read-only | It gets the same folders and is started so that it does not change them. It can still run commands, such as tests, where its program allows that, so take this as an instruction and not as a lock. |
-| None | It works in an empty folder and answers from the task and the answers before it. |
+| None | It works in an empty folder and answers from the task and the answers before it. Some programs keep the tools that read files; the page names them then. |
 
 - **Model** is the one that it always runs on, whatever the task says. Without a choice, it is the one of the task.
 

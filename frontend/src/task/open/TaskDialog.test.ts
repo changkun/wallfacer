@@ -722,8 +722,8 @@ describe('beside the task', () => {
     other.put(aTask({ id: 't2', title: 'Revert “Greeting”', status: 'committing', takes_back: 't1' }));
     await open({ status: 'done', takes_back: 't0' }, { 'GET /tasks/t0': aTask({ id: 't0', title: 'Hello', status: 'done' }) });
     const list = (title: string) => wordsOf([...document.querySelectorAll('h3')].find((h) => h.textContent === title)!.closest('section')!);
-    expect(list('Reverted by')).toBe('Reverted byRevert “Greeting”Open');
-    expect(list('Reverts')).toBe('RevertsHelloDone');
+    expect(list('Reverted by')).toBe('Reverted byMergingRevert “Greeting”');
+    expect(list('Reverts')).toBe('RevertsDoneHello');
   });
 
   it('stand its facts', async () => {

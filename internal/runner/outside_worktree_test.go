@@ -13,6 +13,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // TestEdge_ABrokenLinkKeepsTheWork checks working copies that are no checkout any
@@ -96,7 +97,7 @@ func TestEdge_ALostFolderComesBack(t *testing.T) {
 	b := newBench(t, []string{repo}, taskRules(says("done")))
 	task, wt := b.addWorktreeTask(store.TaskStatusInProgress)
 	commit(t, wt, "work.txt", "committed")
-	work := git(t, wt, "rev-parse", "HEAD")
+	work := testrepo.Tip(t, wt, "HEAD")
 	remove(t, wt)
 	got := b.run(task)
 	if got.Status != store.TaskStatusWaiting || got.WorktreePaths[repo] != wt || got.BranchName != task.BranchName {

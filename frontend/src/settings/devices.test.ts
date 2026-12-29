@@ -79,11 +79,27 @@ it('takes an address that the person has set up, and keeps what was typed when i
   expect(control('Show code')).toBeTruthy();
 });
 
-it('says how others reach this computer when they cannot', async () => {
-  await open({ devices: [], ways: [] });
-  expect(text()).toContain('Wallfacer only accepts connections from this computer. Start it with -addr :8080');
+it('has the command that lets others in when the server takes only this computer', async () => {
+  const command = "wallfacer run -addr :8403 -home '/srv/it is a try'";
+  const { becomes } = await open({ devices: [], ways: [], command });
+  const copied = vi.fn(async () => {});
+  vi.stubGlobal('navigator', { clipboard: { writeText: copied } });
+  expect(text()).toContain(`To connect over the network, stop Wallfacer and run${command}`);
+  await press('Copy command');
+  expect(copied).toHaveBeenCalledWith(command);
   expect(field('Custom address')).toBeTruthy();
   expect(text()).not.toContain('Show code');
+  // An address of their own leads here without it.
+  await becomes({ devices: [], ways: [{ by: 'own', address: 'https://board.example.com', encrypted: true }], command });
+  expect(text()).not.toContain('stop Wallfacer');
+  expect(control('Show code')).toBeTruthy();
+});
+
+it('names no command when the server takes others and the computer is in no network', async () => {
+  await open({ devices: [], ways: [] });
+  expect(text()).toContain('Connect overNo network address found');
+  expect(text()).not.toContain('stop Wallfacer');
+  expect(field('Custom address')).toBeTruthy();
 });
 
 it('removes a device once the person is sure', async () => {

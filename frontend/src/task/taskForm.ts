@@ -135,9 +135,12 @@ function taskOf(form: TaskForm): BodyOf<'POST /tasks'> & BatchTaskInput {
   return { prompt, ...given({ ...rest, project: form.project, about, title: about?.kind === 'issue' ? about.title : '' }) };
 }
 
-/** Makes what the form describes: a routine, a task, or one for each paragraph. With start, agents begin with the tasks as far as there is room. */
+/** Makes what the form describes: a routine, or a task or one for each paragraph, which it returns. With start, agents begin with the tasks as far as there is room. */
 export async function create(form: TaskForm, start = false): Promise<Task[]> {
-  if (form.begin === 'repeat') return [await call('POST /routines', { body: routineOf(form) })];
+  if (form.begin === 'repeat') {
+    await call('POST /routines', { body: routineOf(form) });
+    return [];
+  }
   const task = taskOf(form);
   const prompts = form.split ? paragraphs(form.prompt) : [];
   if (prompts.length < 2) return [await call('POST /tasks', { body: { ...task, ...(start && { start }) } })];

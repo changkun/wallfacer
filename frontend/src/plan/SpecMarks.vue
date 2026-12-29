@@ -33,7 +33,7 @@ const task = computed(() => {
 
 <template>
   <span class="marks">
-    <AppIcon v-if="specs.staleOf(spec)" class="marks__stale" name="warning" :size="13" role="img" aria-hidden="false" aria-label="May be stale" />
+    <AppIcon v-if="specs.staleOf(spec)" class="marks__stale" name="warning" :size="13" role="img" aria-hidden="false" aria-label="Outdated" />
     <span v-if="shows('progress') && progress?.Total" :title="`${progress.Complete} of ${plural(progress.Total, 'spec')} complete`">{{ progress.Complete }}/{{ progress.Total }}</span>
     <time v-if="shows('changed')">{{ date(dayNamedBy(spec.spec.updated)) }}</time>
     <span v-if="shows('task')" class="marks__one"><span v-if="task" class="marks__task" :class="`marks__task--${task.tone}`" role="img" :aria-label="task.title" :title="task.title"><AppIcon name="board" :size="12" /></span></span>

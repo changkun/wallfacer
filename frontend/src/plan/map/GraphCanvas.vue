@@ -5,10 +5,11 @@
 // buttons, and walked through with the arrow keys.
 import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue';
 import type { GraphEdge, GraphNode } from '../../api/types';
+import { GLYPH_COLOR } from '../../lib/labels';
 import { useView } from '../../ui/useView';
 import { fit, type Point } from '../../ui/view';
 import ViewTools from '../../ui/ViewTools.vue';
-import { stateOf, type Graph } from './graph';
+import { onPath, stateOf, type Graph } from './graph';
 import { layout } from './layout';
 import { BELOW, LINE, namesWithRoom, type WidthOf } from './names';
 import { MARGIN, neighbour, reveal } from './view';
@@ -88,7 +89,8 @@ const names = computed(() => {
   return namesWithRoom(nodes.map((n) => ({ id: n.id, name: n.label, point: spot(n.id), always: weight(n) === 0 })), widthOf.value);
 });
 
-const chain = computed(() => new Set(props.graph.critical.slice(1).map((id, i) => `${props.graph.critical[i]}>${id}`)));
+const isOnPath = computed(() => onPath(props.graph));
+const colorOf = (n: GraphNode) => GLYPH_COLOR[stateOf(n.status).glyph];
 function path({ from, to }: GraphEdge): string {
   const [a, b] = [spot(from), spot(to)];
   const way = b.x >= a.x ? 1 : -1;
@@ -131,8 +133,8 @@ const describe = (n: GraphNode) => `${n.kind === 'spec' ? 'Spec' : n.status === 
       <g :transform="`translate(${view.x} ${view.y})`">
         <path
           v-for="e in graph.edges" :key="`${e.kind}:${e.from}>${e.to}`" :d="path(e)"
-          class="graph__edge" :class="[`graph__edge--${e.kind}`, { 'graph__edge--chain': chain.has(`${e.from}>${e.to}`), 'graph__edge--near': e.from === selected || e.to === selected }]"
-          :marker-end="`url(#graph-arrow-${chain.has(`${e.from}>${e.to}`) ? 'chain' : e.kind === 'dispatch' ? 'dispatch' : 'plain'})`"
+          class="graph__edge" :class="[`graph__edge--${e.kind}`, { 'graph__edge--chain': isOnPath(e), 'graph__edge--near': e.from === selected || e.to === selected }]"
+          :marker-end="`url(#graph-arrow-${isOnPath(e) ? 'chain' : e.kind === 'dispatch' ? 'dispatch' : 'plain'})`"
         />
         <g
           v-for="n in graph.nodes" :key="n.id" :data-node="n.id" :transform="`translate(${spot(n.id).x} ${spot(n.id).y})`"
@@ -143,9 +145,9 @@ const describe = (n: GraphNode) => `${n.kind === 'spec' ? 'Spec' : n.status === 
         >
           <title>{{ describe(n) }}</title>
           <circle class="graph__reach" r="18" />
-          <circle v-if="LIVE.has(n.status)" class="graph__pulse" :r="radius" :style="{ stroke: stateOf(n.status).color }" />
-          <circle v-if="n.kind === 'task'" class="graph__mark" :r="radius" :style="{ '--state': stateOf(n.status).color }" />
-          <rect v-else class="graph__mark" :x="-radius * 0.9" :y="-radius * 0.9" :width="radius * 1.8" :height="radius * 1.8" :rx="radius * 0.35" :style="{ '--state': stateOf(n.status).color }" />
+          <circle v-if="LIVE.has(n.status)" class="graph__pulse" :r="radius" :style="{ stroke: colorOf(n) }" />
+          <circle v-if="n.kind === 'task'" class="graph__mark" :r="radius" :style="{ '--state': colorOf(n) }" />
+          <rect v-else class="graph__mark" :x="-radius * 0.9" :y="-radius * 0.9" :width="radius * 1.8" :height="radius * 1.8" :rx="radius * 0.35" :style="{ '--state': colorOf(n) }" />
           <text v-if="names.has(n.id)" class="graph__name"><tspan v-for="(line, i) in names.get(n.id)" :key="i" x="0" :y="BELOW + i * LINE">{{ line }}</tspan></text>
         </g>
       </g>

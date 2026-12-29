@@ -15,6 +15,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // refuseCommits makes git refuse every commit in the repository of dir: it
@@ -47,12 +48,12 @@ func TestEdge_CommitMergesTheWork(t *testing.T) {
 	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 	writeFile(t, filepath.Join(wt, "work.txt"), "edit")
 	commit(t, repo, "other.txt", "meanwhile")
-	base := git(t, repo, "rev-parse", "main")
+	base := testrepo.Tip(t, repo, "main")
 
 	if got := b.land(task); got.Status != store.TaskStatusDone || got.Landing != nil {
 		t.Fatalf("status %s with landing %+v, want done", got.Status, got.Landing)
 	}
-	head := git(t, repo, "rev-parse", "main")
+	head := testrepo.Tip(t, repo, "main")
 	if got := git(t, repo, "log", "-1", "--format=%s %P", "main"); got != "sum: add the operand "+base {
 		t.Errorf("last commit = %q, want the agent's message on top of %s", got, base)
 	}
@@ -78,11 +79,11 @@ func TestEdge_CommitWithoutChanges(t *testing.T) {
 	repo := runner.NewRepo(t)
 	b := newBench(t, []string{repo}, nil)
 	task, _ := b.addWorktreeTask(store.TaskStatusWaiting)
-	before := git(t, repo, "rev-parse", "main")
+	before := testrepo.Tip(t, repo, "main")
 	if got := b.land(task); got.Status != store.TaskStatusDone {
 		t.Fatalf("status %s with landing %+v, want done", got.Status, got.Landing)
 	}
-	if got := git(t, repo, "rev-parse", "main"); got != before {
+	if got := testrepo.Tip(t, repo, "main"); got != before {
 		t.Errorf("main moved from %s to %s", before, got)
 	}
 	if got := b.task(task).BaseCommitHashes[repo]; got != before {
@@ -122,7 +123,7 @@ func TestEdge_TheConflictPromptNamesTheSides(t *testing.T) {
 	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 	commit(t, wt, "README.md", "task side\n")
 	commit(t, repo, "README.md", "main side\n")
-	_ = exec.Command("git", "-C", wt, "rebase", git(t, repo, "rev-parse", "main")).Run() // stops at the conflict
+	_ = exec.Command("git", "-C", wt, "rebase", testrepo.Tip(t, repo, "main")).Run() // stops at the conflict
 	markers := readFile(filepath.Join(wt, "README.md"))
 	git(t, wt, "rebase", "--abort")
 	if !strings.HasPrefix(markers, "<<<<<<< HEAD\nmain side\n=======\ntask side\n>>>>>>> ") {
@@ -393,7 +394,7 @@ func TestEdge_CommitOfSeveralRepositoriesIsAllOrNothing(t *testing.T) {
 				if got := readFile(filepath.Join(repo, "work.txt")); got != "edit of "+repo {
 					t.Errorf("%s holds %q, want its own work", repo, got)
 				}
-				if head := git(t, repo, "rev-parse", "main"); got.CommitHashes[repo] != head || got.BaseCommitHashes[repo] == head {
+				if head := testrepo.Tip(t, repo, "main"); got.CommitHashes[repo] != head || got.BaseCommitHashes[repo] == head {
 					t.Errorf("stored hashes of %s: %s on %s, main is at %s", repo, got.CommitHashes[repo], got.BaseCommitHashes[repo], head)
 				}
 			}

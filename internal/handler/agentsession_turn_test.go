@@ -257,7 +257,7 @@ func TestAgentTurn_CondensesTheArchive(t *testing.T) {
 	writeFanoutSpec(t, ws, "local/client.md", "complete", "The client.", []string{"specs/local/api.md"}, []string{"internal/api/client/"})
 	gitRun(t, ws, "add", "specs")
 	gitRun(t, ws, "commit", "-q", "-m", "specs")
-	before := gitRun(t, ws, "rev-parse", "HEAD")
+	before := testrepo.Tip(t, ws, "HEAD")
 
 	f := newTurnFixture(t, []string{ws}, scriptedTurn{
 		stdout: agentReply("s1", "Condensed one spec."),
@@ -330,12 +330,8 @@ func TestAgentTurn_SpecsArePushed(t *testing.T) {
 // onGitHub gives a repository a remote that has all of it, and returns where that is.
 func onGitHub(t *testing.T, ws string) (origin string) {
 	t.Helper()
-	origin = t.TempDir()
-	gitRun(t, origin, "init", "-q", "--bare")
-	gitRun(t, ws, "remote", "add", "origin", origin)
-	gitRun(t, ws, "push", "-q", "-u", "origin", "HEAD")
+	origin = testrepo.Publish(t, ws)
 	testrepo.Behind(t, ws, "git@github.com:acme/tally.git", origin, testrepo.Write)
-	gitRun(t, ws, "fetch", "-q", "origin")
 	return origin
 }
 

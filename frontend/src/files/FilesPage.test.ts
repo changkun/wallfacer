@@ -65,6 +65,51 @@ const found = () => [...document.querySelectorAll('[aria-label="Search results"]
 const list = () => document.querySelector<HTMLElement>('section[aria-labelledby="files-pages"]')!;
 const listed = () => [...list().querySelectorAll('button[title]')].map((row) => row.getAttribute('title'));
 
+describe('a file in Markdown', () => {
+  const read = () => document.querySelector<HTMLElement>('.markdown-file__text')!;
+  const photo = () => new Response('png', { headers: { 'Content-Type': 'image/png', 'X-File-Binary': 'true', 'X-File-Size': '3' } });
+  const holds = (text: string) => ({ 'GET /explorer/file': (_: never, url: URL) => (
+    url.searchParams.get('path')!.endsWith('.md') ? new Response(text, { headers: { 'Content-Type': 'text/plain', ETag: '"1"' } }) : photo()) });
+
+  it('is read as it looks, and written in its source', async () => {
+    await open('/files?file=/w/app/README.md', holds('Some **bold** words.\n\n# Cart\n'));
+    expect(read().querySelector('h1')!.textContent).toBe('Cart');
+    expect(read().querySelector('strong')!.textContent).toBe('bold');
+    expect(control('Preview').getAttribute('aria-pressed')).toBe('true');
+    expect(() => control('Save')).toThrow();
+    await press('Source');
+    expect(editor().state.doc.toString()).toContain('**bold**');
+    editor().dispatch({ changes: { from: 0, to: 4, insert: 'More' } });
+    await press('Preview');
+    expect(wordsOf(read())).toContain('More bold words.');
+    expect(control('Save')).toBeTruthy();
+  });
+
+  it('leads to the files that it names, and shows its pictures', async () => {
+    const made = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:one');
+    const { server } = await open('/files?file=/w/app/README.md', holds('![Logo](artifacts/photo.png)\n\n[The code](src/cart.ts) [up](#cart)\n'));
+    await vi.waitFor(() => expect(read().querySelector('img')!.getAttribute('src')).toBe('blob:one'));
+    expect(server.calls.filter((c) => c.call === 'GET /explorer/file').map((c) => c.query.path)).toEqual(['/w/app/README.md', '/w/app/artifacts/photo.png']);
+    await press('The code');
+    expect(tab()).toBe('/w/app/src/cart.ts');
+    made.mockRestore();
+  });
+
+  it('opens in its source at a line, and where something is not saved', async () => {
+    const { router } = await open('/files?file=/w/app/README.md&line=2', holds('One\ntwo\n'));
+    expect(line()).toBe(2);
+    editor().dispatch({ changes: { from: 0, insert: 'my ' } });
+    await settle();
+    document.body.replaceChildren();
+    await show({ render: () => [h(Topbar), h(FilesPage)] }, { pinia, at: router.currentRoute.value.fullPath.replace(/&line=2/, '') });
+    expect(editor().state.doc.toString()).toBe('my One\ntwo\n');
+  });
+  it('opens in its source when it is empty', async () => {
+    await open('/files?file=/w/app/README.md', holds(''));
+    expect(editor().state.doc.toString()).toBe('');
+  });
+});
+
 describe('the address of a file', () => {
   it('opens the file on its line, and shows it among the others', async () => {
     await open('/files?file=/w/app/src/cart.ts&line=2');
@@ -411,6 +456,13 @@ describe('a narrow window', () => {
     expect(() => control('Source')).toThrow();
     await inMenu('Source');
     expect(frame()).toBeNull();
+  });
+
+  it('has the choice between Markdown and its source in a menu', async () => {
+    await open('/files?file=README.md');
+    expect(document.querySelector('.cm-editor')).toBeNull();
+    await inMenu('Source');
+    expect(editor().state.doc.toString()).toContain('README.md');
   });
 
   it('is at the list again when the page is asked for without a file', async () => {

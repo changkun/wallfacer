@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gittree"
 )
 
@@ -29,12 +30,14 @@ func (c Copy) Deliver(ctx context.Context) (string, error) {
 }
 
 // Head returns the last commit of a copy, whether or not its files are there.
-func (c Copy) Head(ctx context.Context) (string, error) { return tip(ctx, c.repository(), "HEAD") }
+func (c Copy) Head(ctx context.Context) (string, error) {
+	return gitref.Tip(ctx, c.repository(), "HEAD")
+}
 
 // Content returns the commit with all that is in a copy whose files are away. It is not the
 // last one of the work when something was not committed.
 func (c Copy) Content(ctx context.Context) (string, error) {
-	if saved, err := tip(ctx, c.repository(), savedRef); err != nil || saved != "" {
+	if saved, err := gitref.Tip(ctx, c.repository(), savedRef); err != nil || saved != "" {
 		return saved, err
 	}
 	return c.Head(ctx)

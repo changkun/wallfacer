@@ -274,8 +274,8 @@ describe('the text of a task', () => {
     expect((control('Save') as HTMLButtonElement).disabled).toBe(true);
     await fill(field('Description'), 'Do it');
     await press('Choose tasks');
-    expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['lexer Backlog'.replace(' ', '')]);
-    await pick(/^lexer/);
+    expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['Backloglexer']);
+    await pick(/lexer$/);
     await press('Save');
     expect(sent(`PATCH ${AT}/app/tasks/parser`)).toEqual([{ title: '', text: 'Do it', criteria: '', project: '', tags: [], needs: ['lexer'], files: [], version: 1 }]);
     expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);

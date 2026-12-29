@@ -14,7 +14,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/pullreview"
 	"latere.ai/x/wallfacer/internal/reply"
@@ -67,7 +67,7 @@ var errNotFetched = errors.New("fetch the commits of the pull request")
 func changeOf(ctx context.Context, folder string, sub github.Submission) (pullreview.Change, error) {
 	var missing []string
 	for _, commit := range []string{sub.Target, sub.Head} {
-		here, err := gitbranch.Tip(ctx, folder, commit)
+		here, err := gitref.Tip(ctx, folder, commit)
 		if err != nil {
 			return pullreview.Change{}, err
 		}

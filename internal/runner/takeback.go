@@ -13,6 +13,7 @@ import (
 	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -57,7 +58,7 @@ func (r *Runner) takeBackIn(ctx context.Context, h home, task *store.Task, folde
 	if len(landings) == 0 || !gitutil.IsGitRepo(folder) {
 		return false, nil
 	}
-	target, err := Target(task, folder)
+	target, err := Target(ctx, task, folder)
 	if err != nil {
 		return false, err
 	}
@@ -96,7 +97,7 @@ func (r *Runner) tipWith(ctx context.Context, h home, task *store.Task, folder, 
 	if err != nil {
 		return "", err
 	}
-	if known, err := gitbranch.Tip(ctx, folder, commit); err != nil || known == "" {
+	if known, err := gitref.Tip(ctx, folder, commit); err != nil || known == "" {
 		return "", err // the history was written anew
 	}
 	// The remote first, where the work has to go. It can be behind this computer.

@@ -178,7 +178,7 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
     const n = i + 1;
     const test = turn.kind === 'test';
     if (turn.reply) {
-      event('message', { id: randomUUID(), from: { kind: 'person' }, text: turn.reply, sent: now });
+      event('message', { id: randomUUID(), from: { kind: 'person' }, text: turn.reply, sent: now, turn: n });
       move('waiting', 'in_progress', 'feedback');
       event('span_end', { phase: 'feedback_waiting', label: 'feedback_waiting' });
     } else if (test && !story.workflow) {

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { Storage, StoredCopy } from '../api/types';
 import { useToastStore } from '../ui/toast';
-import { aWorkspace, openWorkspace, press, Refusal, serve, show, stores, type Answers } from '../../tests/page';
+import { aWorkspace, control, openWorkspace, press, Refusal, serve, show, stores, type Answers } from '../../tests/page';
 import StorageTab from './StorageTab.vue';
 
 const GB = 1024 ** 3;
@@ -28,6 +28,7 @@ it('lists what each task takes, and frees it', async () => {
   expect(text()).toContain('Importshop · last used 3d ago · files deleted');
   expect(text()).toContain('In other workspaces3 GB');
   expect(document.querySelectorAll('.btn')).toHaveLength(1);
+  expect(control('Free space: Export').title).toBe('Deletes the files, keeps the changes');
   await press('Free space: Export');
   expect(server.sent('DELETE /api/storage/Export')).toHaveLength(1);
   expect(text()).not.toContain('Free space');

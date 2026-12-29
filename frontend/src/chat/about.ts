@@ -138,5 +138,9 @@ export function useAbout(key: () => string): About {
     choice.chosen.delete(from);
     choice.chosen.set(to, chosen);
   }
-  return { spec, task, choices, nameOf, choose: (path) => { choice.chosen.set(key(), path); }, moved };
+  function choose(path: string) {
+    choice.chosen.set(key(), path);
+    if (chats.kept(key()).writtenFor !== null) chats.keep(key(), { writtenFor: path });
+  }
+  return { spec, task, choices, nameOf, choose, moved };
 }

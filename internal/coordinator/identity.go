@@ -4,24 +4,16 @@
 package coordinator
 
 import (
+	"context"
 	"strings"
 
-	"latere.ai/x/pkg/cmdexec"
-
-	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
+	"latere.ai/x/wallfacer/internal/pkg/gitorigin"
 )
 
 // RepoKey returns the key of the repository that folder is checked out from,
 // in the form of NormalizeRemoteURL. It is "" for a folder with no origin.
 func RepoKey(folder string) string {
-	if gitfolder.InNone(folder) {
-		return ""
-	}
-	origin, err := cmdexec.Git(folder, "remote", "get-url", "origin").Output()
-	if err != nil {
-		return ""
-	}
-	return NormalizeRemoteURL(origin)
+	return NormalizeRemoteURL(gitorigin.Address(context.Background(), folder))
 }
 
 // NormalizeRemoteURL canonicalizes a git remote URL into the cross-machine

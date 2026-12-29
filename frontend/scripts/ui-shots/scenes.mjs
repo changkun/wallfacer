@@ -8,7 +8,7 @@ import { addressDown, allIsWell, errorsInProduction } from './production.mjs';
 import { alone, inTwo, joining } from './organizations.mjs';
 import { EMPTY, WEB, inProjects, withEvents } from './projects.mjs';
 import { REVIEW, isRead, toReview, wasRead } from './review.mjs';
-import { allReleased, fourRepositories, mainFails, onItsWay, undecided, withoutGitHub } from './shipping.mjs';
+import { allReleased, fourRepositories, mainFails, neverReleased, onItsWay, undecided, withoutGitHub } from './shipping.mjs';
 import { inTeam } from './team.mjs';
 
 const button = (page, name, options = {}) => page.getByRole('button', { name, exact: typeof name === 'string', ...options });
@@ -216,6 +216,16 @@ const withoutTasks = (page) => page.routeWebSocket('**/api/live*', (socket) => {
   });
 });
 
+/** Has the server say that the workspace has neither a task nor a spec. */
+const withoutWork = async (page) => {
+  const without = (tree) => ({ ...tree, groups: tree.groups.map((group) => ({ ...group, nodes: [], progress: {}, index: null })) });
+  await withEvents({ '/tasks/stream': { snapshot: () => [] }, '/specs/stream': { snapshot: without } })(page);
+  await page.route('**/api/o/**/specs/tree', async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, json: without(await answer.json()) });
+  });
+};
+
 // The app of the demo is that of the task about the page, which start.mjs has started.
 const appShows = (page) => page.frameLocator('iframe').getByText('website, for 1 h').waitFor();
 /** Has the server say something else about the open workspace. */
@@ -352,8 +362,20 @@ async function comment(page) {
   await file.getByRole('button', { name: 'Comment on line 28' }).last().click();
   await file.getByRole('textbox').fill('`tally help` has to name this command too.');
 }
+// On a phone it is in the menu.
+const showSource = async (page) => {
+  if (page.viewportSize().width > 600) return press('Source')(page);
+  await press(/^More for/)(page);
+  return page.getByRole('menuitemcheckbox', { name: 'Source' }).click();
+};
 const row = (name) => (page) => page.getByRole('treeitem', { name, exact: true }).first().click();
 const openFile = steps(row('docs'), row('usage.md'));
+/** The menu of a row is there for the pointer, or on a screen for fingers. */
+const inRow = (name, command) => async (page) => {
+  await page.getByRole('treeitem', { name, exact: true }).first().hover();
+  await press(`More for “${name}”`)(page);
+  if (command) await item(command)(page);
+};
 /** Writes into the open file, and into the same file on disk. */
 async function changeBoth(page) {
   await page.locator('.cm-content').click();
@@ -428,16 +450,19 @@ const withComments = givenComments('**/comments', { people: { bo: { name: 'Bo Li
 ] });
 const openMark = (page) => page.locator('mark').nth(1).click();
 const openBackup = steps(row('internal'), row('entries'), row('backup.go'));
+const writeIn = async (page) => {
+  await page.locator('.cm-content:visible').click();
+  await page.keyboard.type('mine ');
+};
+/** The list gives its place to the open file in a narrow window. */
+const allFiles = async (page) => {
+  const back = page.getByLabel('All files', { exact: true });
+  if (await back.isVisible()) await back.click();
+};
 
 // A page of several files gets each of them, whatever way the browser asks for
 // it in, and leads to its second page.
 const openPage = press(/^The month in hours/);
-// On a phone it is in the menu.
-const showSource = async (page) => {
-  if (page.viewportSize().width > 600) return press('Source')(page);
-  await press(/^More for/)(page);
-  return page.getByRole('menuitemcheckbox', { name: 'Source' }).click();
-};
 const pageOfParts = async (page) => {
   const frame = page.frameLocator('iframe');
   await frame.getByText('Work on 19 of 22 days.').waitFor();
@@ -467,10 +492,16 @@ export const SCENES = {
   'files-picture': { at: '/files?file=web/logo.png', before: asPicture },
   'files-found': { at: '/files', open: (page) => page.getByRole('textbox', { name: 'Find a file' }).fill('back') },
   'file-open': { at: '/files', open: openFile },
+  'file-readme': { at: '/files', open: row('README.md') },
+  'file-source': { at: '/files', open: steps(openFile, showSource) },
+  'file-menu': { at: '/files', open: inRow('docs') },
+  'file-new': { at: '/files', open: steps(inRow('docs', 'New file'), (page) => page.getByRole('textbox', { name: 'File name' }).fill('usage.md'), keys('Enter')) },
+  'file-delete': { at: '/files', open: inRow('docs', 'Delete') },
+  'files-edited': { at: '/files', open: steps(openFile, showSource, writeIn, allFiles, openBackup, writeIn) },
   'file-comments': { at: '/files', before: withComments, open: steps(openBackup, press('Show 1 comment on line 24')) },
   'file-comment': { at: '/files', before: withComments, open: steps(openBackup, press('Comment on line 12'), (page) => page.getByRole('textbox', { name: 'Comment on line 12' }).fill('Why not next to the entries?')) },
   'file-comments-list': { at: '/files', before: withComments, open: press(/^Comments/) },
-  'file-changed': { at: '/files', open: steps(openFile, changeBoth) },
+  'file-changed': { at: '/files', open: steps(openFile, showSource, changeBoth) },
   'new-task': { at: '/board', open: steps(keys('n'), press(/^More options/)) },
   'new-task-workflow': { at: '/board', open: steps(keys('n'), choose('Workflow')) },
   'new-task-files': { at: '/board', open: steps(keys('n'), (page) => page.getByRole('textbox', { name: 'Prompt' }).fill('The export leaves out the last day. See the picture.'), attach) },
@@ -521,6 +552,7 @@ export const SCENES = {
   'shipping-release': { at: '/shipping', before: onItsWay, open: press('Release…') },
   'shipping-failing': { at: '/shipping', before: mainFails, open: press('Checks') },
   'shipping-here': { at: '/shipping' },
+  'shipping-no-releases': { at: '/shipping', before: neverReleased },
   'shipping-first': { at: '/shipping', before: undecided },
   'shipping-released': { at: '/shipping', before: allReleased },
   'shipping-several': { at: '/shipping', before: fourRepositories },
@@ -551,6 +583,7 @@ export const SCENES = {
   'plan-list': { at: '/plan', open: async (page) => { await page.getByRole('treeitem', { name: /^api/ }).click(); } },
   'plan-by-status': { at: '/plan', before: shownAs({ group: 'status', order: 'changed', shown: ['status', 'progress', 'changed', 'task'] }, 'plan') },
   'plan-display': { at: '/plan', open: press('Display') },
+  'plan-empty': { at: '/plan', before: withoutWork },
   'plan-prompt': { at: `/plan?task=${TASK.signInPage}` },
   'plan-roadmap': { at: '/plan?spec=specs/README.md' },
   'plan-archived': { at: '/plan?spec=specs/core/sqlite.md' },
@@ -619,6 +652,7 @@ export const SCENES = {
   'agent-built-in': { at: '/agents/agent/commit-msg' },
   'agent-own': { at: '/agents/agent/planner' },
   'agent-new': { at: '/agents/new/agent' },
+  'agent-no-files': { at: '/agents/new/agent', open: press('None') },
   'schedule-day': { at: '/schedule' },
   schedule: { at: '/schedule', open: press(/Talk to an accountant/) },
   'schedule-task': { at: '/schedule', open: press(/Look at the release/) },

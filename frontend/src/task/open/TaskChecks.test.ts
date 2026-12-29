@@ -4,6 +4,7 @@ import type { Requirement, TaskEvent, TaskRecord } from '../../api/types';
 import type { Evidence, ReviewTranscript } from '../../api/types.gen';
 import { alerts, press, Refusal, serve, settle, show, stores, textsIn, wordsOf } from '../../../tests/page';
 import { aTask } from '../../../tests/task';
+import { GLYPH_COLOR } from '../../lib/labels';
 import { useTaskStore } from '../../stores/tasks';
 import TaskChecks from './TaskChecks.vue';
 
@@ -38,7 +39,8 @@ async function open({ requirements = [], review = NO_REVIEW, events = [] }: With
 }
 /** The lines that are to be seen. */
 const rows = (within: ParentNode = document) => [...within.querySelectorAll('.check')].filter((r) => !r.closest('details:not([open]) > :not(summary)')).map(textsIn);
-const marks = () => [...document.querySelectorAll('.check__mark > svg')].map((m) => /glyph--(\w+)/.exec(m.getAttribute('class') ?? '')?.[1]);
+/** The states that the marks have a color for. */
+const marks = () => [...document.querySelectorAll('.check__mark > svg')].map((m) => Object.entries(GLYPH_COLOR).find(([, color]) => m.getAttribute('style')?.includes(color))?.[0]);
 const shown = () => [...document.querySelectorAll('details[open] > :not(summary)')].map(textsIn);
 
 test('a line for each requirement ends with what the agent shows for it, which is never called passed', async () => {

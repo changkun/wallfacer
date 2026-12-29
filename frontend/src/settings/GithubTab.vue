@@ -42,7 +42,7 @@ const disconnecting = useAction(async () => { await forget(); after.value = 'dis
 <template>
   <LoadState :of="connection" failed="The GitHub connection could not be loaded.">
     <template #default="{ value: now }">
-      <SettingsCard title="Account" bare>
+      <SettingsCard v-if="now.available || now.login" title="Account" bare>
         <div v-if="now.code" class="row row-stacks">
           <span class="row-main">
             <CodeToEnter :code="now.code.code" />
@@ -72,7 +72,6 @@ const disconnecting = useAction(async () => { await forget(); after.value = 'dis
             <span v-else-if="after === 'disconnected'" class="row-help" role="status">
               Disconnected. You can also <a class="link" :href="now.forget_url" target="_blank" rel="noopener">remove the app on GitHub</a>.
             </span>
-            <span v-else-if="!now.available" class="row-help">Enter a client ID below first</span>
           </span>
           <span class="row-end">
             <span class="state" :class="now.ended ? 'state-warn' : 'state-neutral'">{{ now.ended ? 'Expired' : 'Not connected' }}</span>

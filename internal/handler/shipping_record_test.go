@@ -16,6 +16,7 @@ import (
 	"latere.ai/x/wallfacer/internal/record"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 func (a *api) changes(folder, only string) *httptest.ResponseRecorder {
@@ -63,7 +64,7 @@ func TestCommit_NamesTheTasksThatThePersonSees(t *testing.T) {
 	at := func(commit string) *httptest.ResponseRecorder {
 		return f.do(http.MethodGet, "/shipping/commit?"+url.Values{"folder": {f.repo}, "commit": {commit}}.Encode(), "")
 	}
-	hash := strings.TrimSpace(git(t, f.repo, "rev-parse", "HEAD"))
+	hash := strings.TrimSpace(testrepo.Tip(t, f.repo, "HEAD"))
 	for person, org := range map[string]string{"alice": "acme", "bob": "globex"} {
 		f.signIn(t, person, org)
 		got := decode[struct {

@@ -47,6 +47,12 @@ export function modelName(settings: Settings, choice: string): string {
   return known(own) ?? shortModelName(own);
 }
 
+/** The accounts whose agents read files on this computer also when they are given none: that of the choice, or any that works. */
+export function readsAnyway(settings: Settings, choice: string): string[] {
+  const own = (a: ReturnType<typeof accounts>[number]) => a.account === choice.split('/')[0] || a.models.some((m) => m.id === choice);
+  return accounts(settings).filter((a) => a.reads && (choice ? own(a) : a.ready)).map((a) => a.label);
+}
+
 /**
  * The model that a task runs on: the chosen one, else the one of its last run, else the default
  * one. Who chose an account chose no certain model, so the last run on it knows better.

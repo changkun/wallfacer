@@ -213,6 +213,7 @@ func TestSharedWork_FollowsTheTasks(t *testing.T) {
 		}
 		must(t, a.s.SetTaskArchived(t.Context(), id, true))
 		others.nothing(t, "when landed work is archived")
+		a.stop() // the automation would look at everything thousands of times in this week
 		time.Sleep(7 * 24 * time.Hour)
 		if w := others.one(t); len(w.Tasks) != 0 {
 			t.Errorf("a week later they see %+v", w)

@@ -56,7 +56,7 @@ const files = markdown(true).use(anchor, {
 });
 
 interface DocumentOptions {
-  /** The folder of the docs that the file is in; its pictures are next to it. */
+  /** The folder of the docs that the file is in; its pictures are next to it. Those of any other file keep their address. */
   baseDir?: string;
   /**
    * Marks each block with the line it starts on, counted from 1, in
@@ -78,8 +78,9 @@ files.core.ruler.push('source_line', (state) => {
 const image = files.renderer.rules.image!;
 files.renderer.rules.image = (tokens, i, options, env, self) => {
   const src = tokens[i].attrGet('src') ?? '';
-  if (/^(https?:)?\/\/|^\/|^data:/.test(src)) return image(tokens, i, options, env, self);
-  const folder = ((env as DocumentOptions).baseDir ?? '').replace(/\/+$/, '');
+  const { baseDir } = env as DocumentOptions;
+  if (baseDir === undefined || /^(https?:)?\/\/|^\/|^data:/.test(src)) return image(tokens, i, options, env, self);
+  const folder = baseDir.replace(/\/+$/, '');
   const name = src.replace(/^\.?\//, '');
   const alt = escapeHtml(self.renderInlineAsText(tokens[i].children ?? [], options, env));
   const one = (theme: 'light' | 'dark', path: string) => {
