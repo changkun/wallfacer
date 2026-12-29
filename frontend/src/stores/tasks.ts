@@ -10,6 +10,9 @@ import { reason } from '../ui/action';
 import { call } from './call';
 import { useOpenWorkspaceStore } from './openWorkspace';
 
+/** How agents name a task, and links to it in a text. */
+export const shortId = (id: string) => id.slice(0, 8);
+
 export const useTaskStore = defineStore('tasks', () => {
   /** Every task that is not archived. */
   const tasks = ref<Task[]>([]);
@@ -26,9 +29,16 @@ export const useTaskStore = defineStore('tasks', () => {
   /** For takenBackBy, which every finished card asks. */
   const takingBack = computed(() => byTakenBack(tasks.value));
 
-  /** The task; null when there is none, undefined while that is not known. See load. */
+  /** Agents name a task by the first 8 characters of its ID. Null stands for several with the same ones. */
+  const byShortId = computed(() => {
+    const all = new Map<string, TaskRecord | null>();
+    for (const task of [...tasks.value, ...others.value.values()]) if (task) all.set(shortId(task.id), all.has(shortId(task.id)) ? null : task);
+    return all;
+  });
+
+  /** The task with this ID, or with one that begins so; null when there is none, undefined while that is not known. See load. */
   function find(id: string): TaskRecord | null | undefined {
-    return byId.value.get(id) ?? others.value.get(id);
+    return byId.value.get(id) ?? (byShortId.value.has(id) ? byShortId.value.get(id) : others.value.get(id));
   }
 
   // An answer is as old as its request. What the stream has brought since then

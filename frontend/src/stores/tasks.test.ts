@@ -66,6 +66,14 @@ describe('the list', () => {
   });
 });
 
+it('finds a task by the first 8 characters of its ID, unless several have the same', () => {
+  const [one, other, third] = ['1a2b3c4d-1', '1a2b3c4d-2', '9f8e7d6c-3'].map((start) => `${start}111-4111-8111-111111111111`);
+  tasks.replace([aTask({ id: one }), aTask({ id: other }), aTask({ id: third })]);
+  expect(tasks.find('9f8e7d6c')?.id).toBe(third);
+  expect(tasks.find('1a2b3c4d')).toBeNull();
+  expect(tasks.find(other)?.id).toBe(other);
+});
+
 describe('a task that is asked for', () => {
   it('is loaded once when it is not in the list', async () => {
     const server = serve({ 'GET /tasks/old': aTask({ id: 'old', archived: true, status: 'done' }) });
