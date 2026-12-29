@@ -81,7 +81,7 @@ const canMove = (by: -1 | 1) => !!beside.value.length || !stages.value.at(by < 0
       </div>
     </template>
     <div class="row step__tools">
-      <RouterLink v-if="agent" class="reach link" :to="agentLink(slug)" aria-label="Open agent">Open</RouterLink>
+      <RouterLink v-if="agent" class="btn quiet at-edge" :to="agentLink(slug)" aria-label="Open agent">Open</RouterLink>
       <span class="row-end">
         <template v-if="inOrder">
           <button type="button" class="icon-btn sm" aria-label="Move earlier" title="Move earlier" :disabled="!canMove(-1)" @click="move(-1, $event)"><AppIcon name="up" :size="13" /></button>
@@ -109,9 +109,6 @@ const canMove = (by: -1 | 1) => !!beside.value.length || !stages.value.at(by < 0
 /* What belongs to the switch above it. */
 .step > .step__of {
   padding-left: 64px;
-}
-.step__tools .btn {
-  margin-right: -9px;
 }
 @media (max-width: 720px) {
   .step > .row {

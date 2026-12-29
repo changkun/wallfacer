@@ -52,7 +52,7 @@ function byHand() {
           <SendButton v-if="phone" label="Generate" title="Generate" :disabled="!purpose.trim()" :busy="writing.busy()" @click="writing.run()" />
         </MarkdownField>
       </AtFoot>
-      <button v-if="!phone" type="button" class="btn new-agent__write" :disabled="!purpose.trim() || writing.busy()" @click="writing.run()">
+      <button v-if="!phone" type="button" class="btn sm new-agent__write" :disabled="!purpose.trim() || writing.busy()" @click="writing.run()">
         {{ writing.busy() ? 'Generating…' : 'Generate' }}
       </button>
       <TemplateList class="new-agent__templates" :disabled="writing.busy()" @blank="byHand" />
