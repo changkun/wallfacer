@@ -17,9 +17,9 @@ func TestLoadUserFlows_ReadsValidYAML(t *testing.T) {
 name: TDD Loop
 description: Test first, implement second.
 steps:
-  - agent_slug: test
+  - agent_slug: tester
   - agent_slug: impl
-    input_from: test
+    input_from: tester
 `
 	if err := os.WriteFile(filepath.Join(dir, "tdd.yaml"), []byte(yaml), 0o644); err != nil {
 		t.Fatalf("write: %v", err)
@@ -35,8 +35,8 @@ steps:
 	if f.Slug != "tdd-loop" || len(f.Steps) != 2 {
 		t.Errorf("parsed flow mismatch: %+v", f)
 	}
-	if f.Steps[1].InputFrom != "test" {
-		t.Errorf("input_from = %q, want test", f.Steps[1].InputFrom)
+	if f.Steps[1].InputFrom != "tester" {
+		t.Errorf("input_from = %q, want tester", f.Steps[1].InputFrom)
 	}
 }
 
@@ -85,7 +85,7 @@ func TestWriteAndDeleteUserFlow_RoundTrip(t *testing.T) {
 	f := Flow{
 		Slug:  "tdd-loop",
 		Name:  "TDD Loop",
-		Steps: []Step{{AgentSlug: "test"}, {AgentSlug: "impl"}},
+		Steps: []Step{{AgentSlug: "tester"}, {AgentSlug: "impl"}},
 	}
 	if err := WriteUserFlow(dir, f); err != nil {
 		t.Fatalf("WriteUserFlow: %v", err)
@@ -120,7 +120,7 @@ func TestBrokenFlowFile(t *testing.T) {
 		"only helpers":       {"slug: some-flow\nname: N\nsteps:\n  - agent_slug: title\n", "it has no steps"},
 		"beside a stranger":  {"slug: some-flow\nname: N\n" + steps + "    run_in_parallel_with: [other]\n", "beside it"},
 		"back to itself":     {"slug: some-flow\nname: N\n" + steps + "    back_to: impl\n", "does not come before it"},
-		"back too often":     {"slug: some-flow\nname: N\n" + steps + "  - agent_slug: test\n    back_to: impl\n    at_most: 11\n", "more than 10 times"},
+		"back too often":     {"slug: some-flow\nname: N\n" + steps + "  - agent_slug: judge\n    back_to: impl\n    at_most: 11\n", "more than 10 times"},
 		"fewer than none":    {"slug: some-flow\nname: N\nmax_handoff_depth: -1\n" + steps, "negative"},
 		"built-in slug":      {"slug: implement\nname: Shadowed\n" + steps, "built in"},
 	} {

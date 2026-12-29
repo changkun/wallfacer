@@ -6,7 +6,7 @@ An **agent** has instructions, a model, and a rule for what it does with files. 
 
 The workflow at the top, marked **Default**, takes your new tasks. A task goes from one agent to the next and comes to you at the end. Beside each agent stands the task that it works on now, and beside **You** the one that waits for you. A press on a task opens it.
 
-Below are your other workflows, and then all agents that a workflow can have. At the end of a row stands how the last run ended, with the same marks as [on the board](board.md#the-state-of-a-task), and when. A press on a row opens the workflow or the agent.
+Below are your other workflows, and then your own agents. At the end of a row stands how the last run ended, with the same marks as [on the board](board.md#the-state-of-a-task), and when. A press on a row opens the workflow or the agent.
 
 ## Your first own workflow
 
@@ -20,7 +20,12 @@ The page shows how each agent does. What you started is a task like any other: i
 
 ## The built-in workflow
 
-**Implement** is one agent that does the work and shows how it has checked it. It stays as it is; **Duplicate** gives you one that you can change.
+**Implement** is one agent that does the work and shows how it has checked it. The step is called **Implementation**, and it has nothing of its own to set up:
+
+- **Model** is the one of the task. If the task has none either, it is the [default model](configuration.md#models). A press on the row opens that setting.
+- **Instructions** are those in your folders: `AGENTS.md` or `CLAUDE.md`, which a press opens. The programs that run agents read them by themselves.
+
+The workflow stays as it is; **Duplicate** gives you one that you can change. **Implementation** can be a step of every workflow, and shows the same there. For an agent with a model or instructions of its own, [make one](#making-an-agent) and put it in its place.
 
 New tasks run **Implement**. To have other agents look at the work before it is merged, you need no other workflow: set a [review](workspaces.md#review) in the workspace. To give tasks another workflow, open it and choose **Default** in its menu. This is for the workspace that is open, and for tasks that you make from then on.
 
@@ -100,15 +105,13 @@ To have an agent written for you, write under **Purpose** what the agent should 
 
 **Try** gives a task to this agent alone. **Workflows** names those that have it; an agent that is used cannot be deleted before you remove it from them.
 
-**Implementation** is built in and is not among your agents. To read or copy its instructions, press it in a workflow and then **Open**.
-
 If a workflow of yours had the agent **Testing** of an earlier version, it goes on with an agent of that name, which is yours now.
 
-Wallfacer also has small helpers that write the title of a task, the summary of what an agent did, and the message of the commit. They work for every task by themselves. Which model they use is a [setting](configuration.md#models).
+Wallfacer also has small helpers that write the title of a task, the summary of what an agent did, and the message of the commit. They work for every task by themselves and are not in your list. Their [model](configuration.md#models) and their [prompts](configuration.md#system-prompt-templates) are settings.
 
 ## Choosing who works on a task
 
-**Workflow** in the form of a [task](board.md), an [entry of the schedule](schedule.md) or a [routine](routines.md) offers your workflows and, below them, every agent on its own. A task in the backlog can be given another one with **Edit**.
+**Workflow** in the form of a [task](board.md), an [entry of the schedule](schedule.md) or a [routine](routines.md) offers your workflows and, below them, each of your agents on its own. A task in the backlog can be given another one with **Edit**.
 
 When a workflow is deleted, the tasks and routines that name it run Implement.
 

@@ -101,15 +101,14 @@ export const useDockStore = defineStore('dock', () => {
   }
 
   const terminalOpen = computed(() => isOpen('terminal'));
-  function openTerminal() { openPanel('terminal'); }
   function closeTerminal() { closePanel('terminal'); }
   function toggleTerminal() { togglePanel('terminal'); }
 
   return {
     layout, maximized,
     isOpen, regionOf, sizeOf, regionMax,
-    openPanel, closePanel, togglePanel, dockTo, resize,
+    openPanel, closePanel, dockTo, resize,
     toggleMaximize, restore,
-    terminalOpen, openTerminal, closeTerminal, toggleTerminal,
+    terminalOpen, closeTerminal, toggleTerminal,
   };
 });

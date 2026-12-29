@@ -1450,16 +1450,11 @@ export interface GoogleAppSettings {
 export interface Graph {
   nodes: GraphNode[];
   edges: GraphEdge[];
-  /** longest dependency chain of open work (node IDs) */
-  critical_path: string[];
   /** node IDs whose prerequisites are unmet */
   blocked: string[];
 }
 
-/**
- * Edge is one directed relationship; direction is prerequisite → dependent so a
- * longest-path walk follows the flow of work.
- */
+/** Edge is one directed relationship, from what comes first to what depends on it. */
 export interface GraphEdge {
   from: string;
   to: string;
@@ -1479,15 +1474,12 @@ export interface GraphNode {
   label: string;
   /** spec lifecycle or task status */
   status: string;
-  /** spec path or task id, for deep-jumps + actions */
+  /** spec path or task id, which its page is opened with */
   ref: string;
   /** the folder that the path of a spec is relative to */
   workspace?: string;
-  /** tree depth hint (specs); 0 for tasks */
-  depth: number;
   /** in the graph only because the archive was asked for */
   archived?: boolean;
-  available_actions?: string[];
 }
 
 /** NodeKind distinguishes spec nodes from task nodes. */
@@ -1690,6 +1682,11 @@ export interface IssueList {
   issues: IssueNote[];
   /** Unread has those that could not be read. */
   unread: UnreadIssues[];
+  /**
+   * Unconnected are the trackers that could have more for the workspace once the person
+   * connects them, or connects them again.
+   */
+  unconnected: IssueTracker[];
 }
 
 /** issueNote is an issue as the list shows it. */
@@ -2770,11 +2767,6 @@ export interface RecordChange {
   commits: number;
   /** the number of the pull request, or 0 */
   pull: number;
-  /**
-   * Kind is what the commits say they are: a feature when one of them is, or else what the
-   * last one says. Breaking is true when one of them says that others have to follow.
-   */
-  kind: string;
   breaking: boolean;
   /**
    * Entries has one record for each task in it, and is empty when nobody says who
@@ -2975,9 +2967,8 @@ export interface RoundPoint {
 }
 
 /**
- * RoutineResponse is the JSON shape returned by the routines API. It is
- * a deliberate subset of store.Task: only the fields the UI needs to
- * render a routine card.
+ * RoutineResponse is a routine as the answers have it that make or change one. All of them
+ * are in the answer of GET …/tasks.
  */
 export interface Routine {
   id: string;
@@ -3014,11 +3005,6 @@ export interface Routine {
   routine_spawn_flow?: string;
   created_at: string;
   updated_at: string;
-}
-
-/** routineList has the routines of the workspace, oldest first. */
-export interface RoutineList {
-  routines: Routine[];
 }
 
 /** routineRun is a run of a routine that is to come. */
@@ -3321,11 +3307,6 @@ export interface ShippedChange {
   commits: number;
   /** the number of the pull request, or 0 */
   pull: number;
-  /**
-   * Kind is what the commits say they are: a feature when one of them is, or else what the
-   * last one says. Breaking is true when one of them says that others have to follow.
-   */
-  kind: string;
   breaking: boolean;
   /**
    * Entries has one record for each task in it, and is empty when nobody says who
@@ -4871,7 +4852,6 @@ export interface Workspace {
   org: string;
   name: string;
   folders: string[];
-  dormant: boolean;
   max_parallel?: number;
   max_checks?: number;
   max_turns_alone?: number;
@@ -4882,8 +4862,6 @@ export interface Workspace {
   turns_alone: number;
   /** Workflow is the slug of the one that a new task runs when nothing else is said for it. */
   workflow: string;
-  /** when somebody went to it last, in RFC3339 */
-  opened_at?: string;
   /**
    * Shipping is how the work of all repositories gets to its users. ShippingOf
    * has the choices of those that differ, by folder.

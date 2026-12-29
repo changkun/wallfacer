@@ -18,6 +18,9 @@ export interface AgentForm {
   prompt: string;
 }
 
+/** The model of an agent that has none of its own. */
+export const NO_MODEL = 'Same as the task';
+
 const READ = 'workspace.read';
 const WRITE = 'workspace.write';
 export const FILES: readonly { value: Files; label: string }[] = [
@@ -46,7 +49,7 @@ export function bodyOf(form: AgentForm, slug: string, from?: Agent) {
   const capabilities = [...asks, ...has.filter((c) => c !== READ && c !== WRITE)];
   return {
     slug, title: form.title.trim(), description: form.description.trim(), icon: form.icon, model: form.model, harness: form.harness,
-    prompt_tmpl: form.prompt, prompt_template_name: from && !from.builtin ? from.prompt_template_name ?? '' : '',
+    prompt_tmpl: form.prompt, prompt_template_name: from?.prompt_template_name ?? '',
     multiturn: from?.multiturn ?? false, capabilities,
   } satisfies BodyOf<'PUT /api/agents/{slug}'>;
 }

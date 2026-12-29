@@ -73,14 +73,6 @@ func TestGetGraph_Shape(t *testing.T) {
 	if !found {
 		t.Errorf("dispatch edge missing; edges=%+v", g.Edges)
 	}
-	// A ready backlog task offers the start action.
-	for _, n := range g.Nodes {
-		if n.ID == graph.TaskID(taskID) {
-			if len(n.AvailableActions) != 1 || n.AvailableActions[0] != graph.ActionStart {
-				t.Errorf("task actions = %v, want [start]", n.AvailableActions)
-			}
-		}
-	}
 }
 
 // TestGetGraph_SpecDepEdgeFromRealTree proves spec_dep edges resolve against

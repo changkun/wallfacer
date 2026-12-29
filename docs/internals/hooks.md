@@ -32,7 +32,7 @@ A moment is an entry in `usualLimits` of `internal/hooks` and in `HOOK_MOMENT` o
 
 A repository can have hooks in `neutron.yaml`. Whoever can write to it could then run any command on every computer that has a copy, and an agent could decide what checks its own work. Two things prevent that.
 
-**The version that counts is never the one of the working copy.** `Runner.hookFileFor` reads it from a commit with git: at `made` the one that the work begins at, at `done` the tip of the target, at `landing` the commit that the work was put on, and at `landed` and `released` the commit that others have now. Only a folder without git has no other than the file in the folder of the person.
+**The version that counts is never the one of the working copy.** `Runner.hookFileFor` reads it from a commit with git: at `made` the one that the work begins at, at `done` the tip of the target, at `landing` the commit that the work was put on, and at `landed` and `released` the commit that others have now. When the person has deleted the target, `done` and a review that a person starts take the version that the work begins at (`Runner.hookFileToJudge`): the work can be judged without its branch, and only the landing stops there. Only a folder without git has no other than the file in the folder of the person.
 
 **Nothing of it runs before a person has read it.** `hookfile.Book` keeps their answer in `hook-trust.json`, by the SHA-256 of the folder and the content, so an answer holds for one version in one folder. The file is in no backup (`internal/backup`), because it is about this computer. `Book.Before` has the content of the version that was allowed last, for the comparison on the screen.
 

@@ -32,7 +32,7 @@ const line = (points: Point[], backgroundColor = 'transparent'): Part => {
 const curve = (...args: Parameters<typeof line>): Part => ({ ...line(...args), roundness: { type: 2 } } as Part);
 const arrow = (points: Point[]): Part => ({ ...line(points), type: 'arrow' } as Part);
 const words = (x: number, y: number, text: string, fontSize = INSIDE, more = {}): Part => ({ type: 'text', x, y, text, fontSize, ...more });
-const centered = (x: number, y: number, text: string, fontSize = INSIDE): Part => words(x, y, text, fontSize, { textAlign: 'center', verticalAlign: 'middle' });
+const centered = (x: number, y: number, text: string): Part => words(x, y, text, INSIDE, { textAlign: 'center', verticalAlign: 'middle' });
 
 /** Points on a circle around the middle of a field of 100, from the top on. */
 const around = (count: number, radius: (i: number) => number): Point[] => Array.from({ length: count }, (_, i) => {

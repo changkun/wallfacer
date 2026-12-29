@@ -5,8 +5,12 @@ package runner_test
 
 import (
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/adversarial"
+	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
@@ -126,5 +130,74 @@ func TestEdge_WorkWhoseTargetIsGone(t *testing.T) {
 	}
 	if commits, err := runner.TaskCommits(t.Context(), b.store, task.ID); len(commits) != 1 || err != nil {
 		t.Errorf("the task has %+v (%v), want its commit", commits, err)
+	}
+}
+
+// TestEdge_AReviewWhoseTargetIsGone has each method judge such work, and judge it again. It goes by
+// what the repository has set for it on the commit that the work was begun from, and compares the
+// work with that commit.
+func TestEdge_AReviewWhoseTargetIsGone(t *testing.T) {
+	t.Parallel()
+	const nothing = "# Critic 1 - round 1 attacks\n\naspect: functional-logic\n"
+	for method, set := range map[hooks.Method]struct{ reviewers, twice string }{
+		hooks.OneReviewer: {"[opus]", "claude opus, claude opus"},
+		hooks.Consensus:   {"[opus, sonnet]", "claude opus, claude opus, claude sonnet, claude sonnet"},
+		hooks.Debate:      {"[opus, sonnet]", "claude opus, claude opus, claude sonnet, claude sonnet"},
+	} {
+		t.Run(string(method), func(t *testing.T) {
+			t.Parallel()
+			if method == hooks.Debate && !adversarial.Supported {
+				t.Skip("the engine does not run on this system")
+			}
+			repo := runner.NewRepo(t)
+			git(t, repo, "switch", "-q", "-c", "feature")
+			commit(t, repo, hookfile.Name, "hooks: {landing: [{review: "+string(method)+", reviewers: "+set.reviewers+"}]}")
+			begun := testrepo.Tip(t, repo, "feature")
+			b := asks(t, among(reviewers(slices.Repeat([]reply{says(passes)}, 4)...),
+				rule{Match: "The change is not repeated in this message.", Replies: slices.Repeat([]reply{says(nothing)}, 4)}), repo)
+			b.allow(repo)
+			task := b.addWork("work.txt", "work")
+			git(t, repo, "switch", "-q", "main")
+			git(t, repo, "branch", "-q", "-D", "feature")
+
+			for _, when := range []string{"at first", "again"} {
+				got := b.review(task, method)
+				if run, _ := got.Reviewed(); got.Status != store.TaskStatusWaiting || outcomes(got) != "Review: passed" || run.Method != method {
+					t.Fatalf("%s: the task is %s with the runs %+v: %s", when, got.Status, got.Hooks, b.events(got, store.EventTypeError))
+				}
+			}
+			on := strings.Split(b.ranOn(), ", ")
+			slices.Sort(on)
+			if ran := strings.Join(on, ", "); ran != set.twice {
+				t.Errorf("the reviewers ran on %q, want %q", ran, set.twice)
+			}
+			for _, l := range b.taskLaunches() {
+				if told := strings.Join(l.Args, " ") + l.Input; !strings.Contains(told, "diff --stat "+begun) {
+					t.Errorf("a reviewer is not told to compare the work with %s:\n%s", begun, told)
+				}
+			}
+		})
+	}
+}
+
+// TestEdge_AnotherHistoryWhoseTargetIsGone reviews work that an agent has put on a history of its
+// own, so that nothing of the commit that it was begun from is in it.
+func TestEdge_AnotherHistoryWhoseTargetIsGone(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	git(t, repo, "switch", "-q", "-c", "feature")
+	begun := testrepo.Tip(t, repo, "feature")
+	b := ships(t, here, among(reviewers(says(passes))), repo)
+	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
+	git(t, wt, "switch", "-q", "--orphan", "anew")
+	commit(t, wt, "work.txt", "work")
+	git(t, wt, "branch", "-q", "-M", "anew", task.BranchName)
+	git(t, repo, "switch", "-q", "main")
+	git(t, repo, "branch", "-q", "-D", "feature")
+	if got := b.review(task, hooks.OneReviewer); outcomes(got) != "Review: passed" {
+		t.Fatalf("the runs are %q, and the task is %s: %s", outcomes(got), got.Status, b.events(got, store.EventTypeError))
+	}
+	if told := b.told(0); !strings.Contains(told, "diff --stat "+begun) {
+		t.Errorf("the reviewer is not told to compare the work with %s:\n%s", begun, told)
 	}
 }

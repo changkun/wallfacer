@@ -58,7 +58,7 @@ async function go(id: string, folders = [`/srv/${id}`]) {
 }
 
 it('has shells of its own in every workspace, which go on while another one is shown', async () => {
-  useDockStore().openTerminal();
+  useDockStore().openPanel('terminal');
   await show(DockWorkspace, { pinia });
   await go('one');
   Shells.of('one')[0].prints('in one');
@@ -72,7 +72,7 @@ it('has shells of its own in every workspace, which go on while another one is s
 });
 
 it('opens a shell in the folder that is chosen, and shows where each one is', async () => {
-  useDockStore().openTerminal();
+  useDockStore().openPanel('terminal');
   await show(DockWorkspace, { pinia });
   await go('one', ['/srv/app', '/srv/server']);
   await press('New shell');
@@ -84,7 +84,7 @@ it('opens a shell in the folder that is chosen, and shows where each one is', as
 });
 
 it('asks for no folder in a workspace that has one', async () => {
-  useDockStore().openTerminal();
+  useDockStore().openPanel('terminal');
   await show(DockWorkspace, { pinia });
   await go('one');
   await press('New shell');
@@ -95,7 +95,7 @@ it('asks for no folder in a workspace that has one', async () => {
 });
 
 it('ends the connection to a workspace that is deleted', async () => {
-  useDockStore().openTerminal();
+  useDockStore().openPanel('terminal');
   await show(DockWorkspace, { pinia });
   await go('one');
   await go('two');
@@ -106,7 +106,7 @@ it('ends the connection to a workspace that is deleted', async () => {
 
 it('is not there while no workspace is open, and comes with one', async () => {
   openWorkspace('');
-  useDockStore().openTerminal();
+  useDockStore().openPanel('terminal');
   await show(DockWorkspace, { pinia });
   expect(screen()).toEqual([]);
   expect(Shells.all).toEqual([]);
@@ -126,7 +126,7 @@ it('shows no empty side where an earlier version had the files', async () => {
 describe('its size and place', () => {
   beforeEach(async () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 1000, height: 1000 } as DOMRect);
-    useDockStore().openTerminal();
+    useDockStore().openPanel('terminal');
     await show(DockWorkspace, { pinia });
     await go('one');
   });

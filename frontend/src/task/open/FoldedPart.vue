@@ -18,6 +18,7 @@ defineProps<{ title: string }>();
   align-items: center;
   gap: 8px;
   min-height: max(36px, var(--touch));
+  margin-inline: -6px;
   padding: 0 6px;
   border-radius: var(--r-sm);
   list-style: none;
@@ -36,6 +37,18 @@ defineProps<{ title: string }>();
   rotate: 90deg;
 }
 .part__in {
-  padding: 4px 6px 18px 26px;
+  padding: 4px 0 18px 20px;
+}
+/* On a phone the arrow follows the word, as in the lines of the checks. */
+@media (max-width: 860px) {
+  .part > summary {
+    gap: 4px;
+  }
+  .part__opens {
+    order: 1;
+  }
+  .part__in {
+    padding-left: 0;
+  }
 }
 </style>

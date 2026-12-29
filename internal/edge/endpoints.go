@@ -308,7 +308,6 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"ListDefinitionProblems": {serve: h.ListDefinitionProblems},
 
 		// Routines.
-		"ListRoutines":          {board: (*handler.Board).ListRoutines},
 		"ListRoutineRuns":       {board: (*handler.Board).ListRoutineRuns},
 		"CreateRoutine":         {board: (*handler.Board).CreateRoutine, needsFolder: true},
 		"UpdateRoutine":         {board: (*handler.Board).UpdateRoutine},

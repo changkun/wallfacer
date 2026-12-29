@@ -153,7 +153,7 @@ func TestRoutes_TaskOfAnotherPerson(t *testing.T) {
 	// These name no task. TestRoutes_TasksOfAnotherPerson asks the lists of tasks.
 	withoutTask := []string{
 		"ListTasks", "StreamTasks", "SearchTasks", "ListArchivedTasks", "ListDeletedTasks", "ListTasksBehind", "ListTaskSizes", "ListTasksToLookAt", "ListSummaries",
-		"ListRoutines", "ListRoutineRuns", "CreateRoutine",
+		"ListRoutineRuns", "CreateRoutine",
 		"ListAgentSessions", "GetAgentCommands", "GetChatStarts",
 	}
 
@@ -197,7 +197,7 @@ func TestRoutes_TaskOfAnotherPerson(t *testing.T) {
 		}
 	}
 	// The lists leave them out, and their owner still has them all.
-	for _, list := range []string{"/routines", "/agent/sessions", "/agent/messages?thread=" + chat.ID, "/tasks/" + theirs} {
+	for _, list := range []string{"/agent/sessions", "/agent/messages?thread=" + chat.ID, "/tasks/" + theirs} {
 		if got := ask("bob", http.MethodGet, apicontract.InWorkspace+list, "").Body.String(); strings.Contains(got, "secret") {
 			t.Errorf("GET %s shows %s", list, got)
 		}

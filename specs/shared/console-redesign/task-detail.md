@@ -26,7 +26,7 @@ times. The parts are divided by the question that a person has:
 | The question | The place |
 |---|---|
 | Where does it stand, and does it need me? | the line above the title |
-| What is it: model, budget, tags, issue? | the line under the title; on a phone the first line of **Overview**, so that only the title and the tabs stand above the content |
+| What is it: model, budget, tags, issue? | the line under the title, which goes on in a second one where the window is narrow. On a phone it is the first line of **Overview**, so that only the title and the tabs stand above the content, and has what helps to decide: the model, the spec, the time and the cost, and an issue only where it could not be closed. The project, the workflow, the issue and the tags are among the details there |
 | What came out, what is open, what is proven, what was asked? | **Overview** |
 | What has happened? | **Activity** |
 | What has changed? | **Changes**, and **Preview** where the app can run |
@@ -83,6 +83,11 @@ each problem of a review by itself, a requirement without proof. The question is
 (**Retry** where the work goes into a pull request), and **Resume** ends a pause. Below a stopped merge are the output
 of git and the files that Wallfacer can commit. The report of a check is in the inbox of the task already and goes to the agent with the next message,
 so the text of Fix is short.
+
+A line that has something behind it is pressed anywhere and has an arrow; one without has none. The arrow stands before
+the mark, and on a phone after the last word, where it takes no width from the text: the mark is on the edge of the text
+there. A closed line has two lines of text at most, and where its words are cut, "…" stands in the place of the arrow.
+Mark, arrow, logos and button stand beside the first line of the text.
 
 **Merge is the main step only when nothing is open.** One function decides that, `leavesOpen` in `task/notes.ts`, and
 every screen that offers a main step asks it through `useTaskActions().main`: the card, the page, the start page and
