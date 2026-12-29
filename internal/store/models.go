@@ -113,6 +113,7 @@ type TaskKind string
 const (
 	TaskKindTask    TaskKind = ""        // default; regular implementation task
 	TaskKindRoutine TaskKind = "routine" // scheduler template; spawns instance tasks on its interval
+	TaskKindPart    TaskKind = "part"    // a piece of the work of another task, see [Part]
 )
 
 // SandboxActivity identifies which phase of a task a run of an agent belongs to.
@@ -378,6 +379,12 @@ type Task struct {
 	// Kind identifies the execution mode (e.g. TaskKindTask, TaskKindRoutine).
 	// Empty is a standard implementation task.
 	Kind TaskKind `json:"kind,omitempty"`
+	// Part is set for the kind TaskKindPart.
+	Part *Part `json:"part,omitzero"`
+	// Plan are the times that the agent of the task has split its work, the first one first, and
+	// Parts is how far that is.
+	Plan  []PlanChange `json:"plan,omitempty"`
+	Parts PartsCount   `json:"parts,omitzero"`
 
 	// FlowID is the flow the task runs; empty is flow.Usual.
 	FlowID string `json:"flow_id,omitempty"`

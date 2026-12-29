@@ -64,7 +64,7 @@ A person can give files with a task, a routine, a message to an agent and a mess
 
 | Group | Fields | What to know |
 |---|---|---|
-| Identity | `ID`, `Title`, `TitleGenerating`, `Tags`, `Kind`, `FlowID`, `SpecSourcePath`, `NoteID` | `Kind` is empty for a task and `routine` for a routine. `FlowID` names the workflow, or one agent as `agent/<slug>`; an empty or unknown one means `implement`. |
+| Identity | `ID`, `Title`, `TitleGenerating`, `Tags`, `Kind`, `FlowID`, `SpecSourcePath`, `NoteID` | `Kind` is empty for a task, `routine` for a routine and `part` for a [part](#parts) of a task. `FlowID` names the workflow, or one agent as `agent/<slug>`; an empty or unknown one means `implement`. |
 | State | `Status`, `Archived`, `Position`, `CreatedAt`, `StartedAt`, `UpdatedAt`, `ScheduledAt`, `DependsOn` | Which status may follow which is in [Task Lifecycle](task-lifecycle.md). |
 | Request | `Prompt`, `Files`, `Criteria`, `PromptHistory` | `Files` came with the prompt; a message has its own. Whoever tells an agent the prompt tells it their paths too. `Criteria` are the requirements that the person has written, one per line or as any other text. Every agent that changes files and the reviewers read them. |
 | Run | `SessionID`, `FreshStart`, `Result`, `StopReason`, `Turns`, `ExecutionAttempt`, `Steps`, `Conversations`, `Environment` | `ExecutionAttempt` counts the attempts, also those whose record was dropped. `Steps` are the turns of the agents in this attempt, and `Conversations` where each agent goes on; `SessionID` is that of the agent that has changed the files last. See [Workflows](agents.md#workflows). |
@@ -79,8 +79,27 @@ A person can give files with a task, a routine, a message to an agent and a mess
 | Hooks | `Hooks`, `HookRounds` | The last run of each hook in each folder, and of the [review](hooks.md#how-a-review-runs), with the files that it ran on, see [The Runs](hooks.md#the-runs). `HookRounds` counts how often in a row they have failed on finished work. |
 | Outside | `About`, `IssueOutcome` | `About` names the issue or the error that the task is for. `IssueOutcome` is what became of an issue that Wallfacer has to close itself, see [A Task for an Issue](shipping.md#closing-it). It belongs to the last landing and goes when the task goes on. |
 | Routine | `RoutineIntervalSeconds`, `RoutineDaily`, `RoutineSetAt`, `RoutineEnabled`, `RoutineNextRun`, `RoutineLastFiredAt`, `RoutineSpawnFlow` | Set only when `Kind` is `routine`, which has either an interval or a time of day. See [Automation](automation.md#routines). |
+| Parts | `Part`, `Plan`, `Parts` | `Part` is set on a part, the other two on the task that has parts, see [Parts](#parts). |
 | Team | `Shared`, `Remarks` | `Shared` ties the task to a [board of a team](team-boards.md#how-a-computer-keeps-in-step) and is nil for one that is only here. `Remarks` is what the team has said about it, which no agent is told. |
 | Owner | `CreatedBy`, `OrgID` | Empty when nobody was signed in. See [Tenant Filtering](#tenant-filtering). |
+
+### Parts
+
+The agent of a task, the *lead*, can split its work into parts that other agents do. A part is a task of the kind `part`, so its turns, messages, evidence, reviews, costs and copies are kept as those of every task. `Task.Part` has its name, the ID of the lead and how it is worked on. What it has to do is `Prompt`, what it has to show `Criteria`, and the parts that it comes after `DependsOn`.
+
+A person works with the task and not with its parts, so a list that nobody thought about must not have them:
+
+| Asks for | Gets |
+|---|---|
+| `ListTasks`, `ListTasksByStatus`, `TasksForPrincipal`, the archive, the trash, the search | tasks without parts |
+| `PartsOf(lead)` | the parts of one task, in the order in which they were added |
+| `ListWork`, `ListDeletedWork` | tasks and parts: for whatever looks after agents, copies and files |
+| `GetTask` | either, by its ID |
+| `CountByStatus` | both, because a part at work takes a place |
+
+The lead does not list its parts. It has `Parts`, how many there are, how many are done and go on, and what all of them have used. The store counts them anew with each change of a part and when it is opened, and does not save the number. `Plan` has each time that the lead has split its work or changed how, with its reason.
+
+A part shares what becomes of its lead: deleting, restoring and cancelling the task does the same to its parts, and they are archived with it without a mark of their own. When a task begins again from nothing, its parts are cancelled and `Dropped`. They count for the costs only.
 
 ### Activities
 
@@ -223,7 +242,7 @@ The events of tasks that have ended or are archived are read from disk only when
 
 ## Deleting and Restoring
 
-`DeleteTask` writes `tombstone.json` and leaves everything else in place. The task disappears from the board and the search, and tasks that depended on it lose this dependency. `RestoreTask` removes the file and brings the task back.
+`DeleteTask` writes `tombstone.json` and leaves everything else in place. The task disappears from the board and the search, and tasks that depended on it lose this dependency. `RestoreTask` removes the file and brings the task back. The [parts](#parts) of a task are deleted and restored with it. When one of the files cannot be written, those that were are removed again, and nothing is deleted.
 
 The presence of the file is what counts. A tombstone that cannot be read still means that the task is deleted, because a deleted task that came back could be started by the automation. Such a task is never removed for good, because nobody can tell when it was deleted.
 

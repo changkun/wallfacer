@@ -95,7 +95,7 @@ func (s *Store) setStatus(id uuid.UUID, fn func(t *Task) error) error {
 	if err != nil {
 		return err
 	}
-	if t.Status == TaskStatusDone {
+	if t.Status == TaskStatusDone && !t.IsPart() { // the task has one for its parts too
 		s.buildAndSaveSummary(*t)
 		if s.OnDone != nil {
 			go s.OnDone(deepCloneTask(t))
@@ -252,7 +252,7 @@ func (s *Store) MoveTask(_ context.Context, id uuid.UUID, after *uuid.UUID) erro
 
 	var backlog []Task
 	for taskID := range s.tasksByStatus[TaskStatusBacklog] {
-		if t := s.tasks[taskID]; t != nil && !t.Archived {
+		if t := s.tasks[taskID]; t != nil && !t.Archived && !t.IsPart() {
 			backlog = append(backlog, deepCloneTask(t))
 		}
 	}
@@ -374,8 +374,13 @@ func (s *Store) UpdateTaskEnvironment(_ context.Context, id uuid.UUID, env Execu
 
 // ResetTaskForRetry puts a task that ended back in the backlog because a person
 // asked for it, and grants it a new round of automatic retries. freshStart
-// makes the next run begin without the session and the worktree of the last.
-func (s *Store) ResetTaskForRetry(_ context.Context, id uuid.UUID, newPrompt string, freshStart bool) error {
+// makes the next run begin without the session, the worktree and the parts of the last.
+func (s *Store) ResetTaskForRetry(ctx context.Context, id uuid.UUID, newPrompt string, freshStart bool) error {
+	if freshStart {
+		if err := s.dropParts(ctx, id); err != nil {
+			return err
+		}
+	}
 	err := s.startOver(id, func(t *Task) error {
 		t.startOver(newPrompt, freshStart)
 		t.AutoRetryCount = 0
@@ -465,6 +470,7 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	t.Asked = nil
 	t.HookRounds, t.Alone = 0, 0
 	if freshStart {
+		t.Plan = nil
 		t.Evidence, t.Unchanged = evidence.Count{}, false
 		t.Conversations = nil
 		t.WorktreePaths = nil
@@ -476,10 +482,18 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 
 // SetTaskArchived sets the archived flag on a task.
 func (s *Store) SetTaskArchived(_ context.Context, id uuid.UUID, archived bool) error {
-	return s.mutateTask(id, func(t *Task) error {
+	if err := s.mutateTask(id, func(t *Task) error {
 		t.Archived = archived
 		return nil
-	})
+	}); err != nil {
+		return err
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	for _, part := range partsIn(s.tasks, id) { // whoever has left them out with their task needs them again
+		s.notify(part, false)
+	}
+	return nil
 }
 
 // UpdateRoutineSchedule sets the routine's fixed-interval schedule in place of the

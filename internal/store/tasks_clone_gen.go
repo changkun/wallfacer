@@ -30,6 +30,7 @@ func deepCloneTask(t *Task) Task {
 	cp.Comments = slices.Clone(t.Comments)
 	cp.Remarks = slices.Clone(t.Remarks)
 	cp.Merges = slices.Clone(t.Merges)
+	cp.Plan = slices.Clone(t.Plan)
 	cp.Tags = slices.Clone(t.Tags)
 	cp.DependsOn = slices.Clone(t.DependsOn)
 	cp.Conversations = maps.Clone(t.Conversations)
@@ -76,6 +77,10 @@ func deepCloneTask(t *Task) Task {
 	if t.ModelOverride != nil {
 		modelOverride := *t.ModelOverride
 		cp.ModelOverride = &modelOverride
+	}
+	if t.Part != nil {
+		part := *t.Part
+		cp.Part = &part
 	}
 	if t.FromChat != nil {
 		fromChat := *t.FromChat

@@ -98,7 +98,7 @@ func (s *Store) SearchTasks(_ context.Context, p *Principal, text string) ([]Tas
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	for id, t := range s.tasks {
-		if !p.Sees(t) {
+		if t.IsPart() || !p.Sees(t) {
 			continue
 		}
 		if field, snippet, ok := filter.match(t, s.searchIndex[id]); ok {
