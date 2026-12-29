@@ -213,8 +213,8 @@ func (c Copy) write(ctx context.Context, saved string) error {
 	if err := c.link(); err != nil {
 		return err
 	}
-	// The index says that all files are there.
-	for _, stale := range []string{"index", "index.lock"} {
+	// The index says that all files are there, and a note is about those from before.
+	for _, stale := range []string{"index", "index.lock", noted} {
 		if err := remove(filepath.Join(repo, stale)); err != nil {
 			return err
 		}
