@@ -218,7 +218,7 @@ function begin(e: MouseEvent, day: number) {
   color: var(--ink);
 }
 :is(.week__entry, .week__whole).task:is(:hover, .chosen) {
-  background: var(--bg-deep);
+  background: color-mix(in srgb, var(--ink) 11%, var(--bg-card));
 }
 .week__title,
 .week__time,
