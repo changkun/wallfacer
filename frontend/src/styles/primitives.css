@@ -14,18 +14,33 @@ button {
   -webkit-appearance: button;
 }
 
-/* ---- what is lower than a finger needs, and is reached around it too ---- */
+/* ---- what is lower than a finger needs, and is reached around it too ----
+   Small buttons, tabs and segments have it on a phone. They stand side by side, so the
+   areas of two meet in the middle of the room between them (--between). */
 .reach {
   position: relative;
+  --least: var(--touch);
 }
-.reach::after {
-  content: '';
+.reach::after,
+:is(.btn:is(.sm, .quiet), .topbar .btn, .tab, .seg-btn)::after {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: max(100%, var(--touch));
+  width: max(100% + var(--between, 0px), var(--least, 0px));
   height: max(100%, var(--touch));
   transform: translate(-50%, -50%);
+}
+.reach::after {
+  content: '';
+}
+@media (max-width: 860px) {
+  .btn:is(.sm, .quiet),
+  .topbar .btn {
+    position: relative;
+  }
+  :is(.btn:is(.sm, .quiet), .topbar .btn, .tab, .seg-btn)::after {
+    content: '';
+  }
 }
 /* A box to tick is pressed on its words. */
 label:has(> :is([type='checkbox'], [type='radio'])) {
@@ -369,6 +384,9 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   align-items: center;
   gap: var(--gap-inline);
 }
+.row-end > .btn {
+  --between: var(--gap-inline);
+}
 
 /* ---- segmented control: a track, and a thumb under the one that is on ---- */
 .seg {
@@ -392,6 +410,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
   cursor: pointer;
+  --between: 1px;
   transition:
     background var(--dur-hover),
     color var(--dur-hover);
@@ -407,16 +426,10 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   padding: 0 8px;
   font-size: var(--fs-10);
 }
-/* The track is no higher than a button, and the thumb lies inside it. */
+/* The track is as high as a small button. */
 @media (max-width: 860px) {
-  .seg {
-    padding: 0 2px;
-  }
   .seg .seg-btn.seg-btn {
-    height: var(--h-control);
-  }
-  .seg .seg-btn.on::before {
-    inset: 2px 0;
+    height: calc(var(--h-control-sm) - 4px);
   }
 }
 
@@ -504,9 +517,15 @@ kbd.key {
   font-weight: var(--fw-medium);
   cursor: pointer;
   white-space: nowrap;
+  --between: 2px;
   transition:
     background var(--dur-hover),
     color var(--dur-hover);
+}
+@media (max-width: 860px) {
+  .tab {
+    height: var(--h-control-sm);
+  }
 }
 .tab:hover {
   background: var(--bg-hover);

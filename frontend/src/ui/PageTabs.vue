@@ -63,6 +63,7 @@ async function onKey(e: KeyboardEvent) {
 <style scoped>
 /* The ground of the open one stands at the edge of the page, as that of a card does. */
 .page-tabs {
+  min-height: var(--touch); /* what is pressed around a tab is not cut off */
   margin: 0 0 16px;
   overflow-x: auto;
   scrollbar-width: none;
@@ -71,9 +72,6 @@ async function onKey(e: KeyboardEvent) {
   min-width: 0;
   margin: 0;
   overflow-y: hidden;
-}
-.page-tabs--bar > .tab {
-  height: max(28px, var(--touch));
 }
 .topbar--tight .page-tabs--bar > .tab {
   padding-inline: 7px;
