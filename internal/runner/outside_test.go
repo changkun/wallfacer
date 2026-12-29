@@ -59,8 +59,10 @@ type launch struct {
 	Harness string
 	Dir     string
 	Empty   bool // the folder had no file
-	Args    []string
-	Input   string
+	// Material is what lay in a folder that was made for the agent to read, by the name of the file.
+	Material map[string]string
+	Args     []string
+	Input    string
 }
 
 func init() {
@@ -86,7 +88,9 @@ func runFakeAgent(dir string) int {
 	cwd, _ := os.Getwd()
 	files, _ := os.ReadDir(".")
 	input, _ := io.ReadAll(os.Stdin)
-	record, err := json.Marshal(launch{Harness: os.Getenv("WALLFACER_AGENT"), Dir: cwd, Empty: len(files) == 0, Args: os.Args[1:], Input: string(input)}, jsonopt.Write)
+	record, err := json.Marshal(launch{
+		Harness: os.Getenv("WALLFACER_AGENT"), Dir: cwd, Empty: len(files) == 0, Material: materialIn(cwd), Args: os.Args[1:], Input: string(input),
+	}, jsonopt.Write)
 	if err != nil {
 		return fail(err)
 	}
@@ -139,6 +143,21 @@ func runFakeAgent(dir string) int {
 	return rep.Exit
 }
 
+// materialIn returns the files of a folder that was made for one agent, and nothing for any
+// other folder.
+func materialIn(dir string) map[string]string {
+	if !strings.HasPrefix(filepath.Base(dir), "wallfacer-material-") {
+		return nil
+	}
+	files, _ := os.ReadDir(dir)
+	all := map[string]string{}
+	for _, f := range files {
+		content, _ := os.ReadFile(filepath.Join(dir, f.Name()))
+		all[f.Name()] = string(content)
+	}
+	return all
+}
+
 // claim returns how many times name was claimed before. Making a folder either
 // succeeds or finds it taken, so two agents never get the same number.
 func claim(dir, name string) int {
@@ -176,7 +195,7 @@ func always(replies ...reply) []rule { return []rule{{Match: "", Replies: replie
 
 // Phrases by which a rule tells the prompts of the roles apart.
 const (
-	oversightPrompt = "analyzing the execution trace"
+	oversightPrompt = "Summarize what a coding agent did"
 	commitPrompt    = "Write a git commit message"
 	conflictPrompt  = "needs to be rebased onto"
 	titlePrompt     = "word title that captures"

@@ -161,4 +161,10 @@ What the agents are told is in templates (`internal/prompts/*.tmpl`), which are 
 
 A `Manager` with a prompt directory reads the file each time it renders a prompt, so a change counts at once. A template that cannot be parsed or executed is logged, and the built-in one is used. `PUT /api/system-prompts/{name}` also tries the template with sample data before it saves it, so a misspelled field is refused.
 
+A variable that a template had in an earlier version keeps its meaning, because somebody's own template may use it: `{{.ActivityLog}}` of `oversight` is what `{{.Record}}` is now.
+
+### Long Material
+
+An agent pays for its whole prompt, again with every request that it makes, and seldom needs all of a long text. So a prompt has no long material, such as the record of a task or a diff. `internal/material` decides it for all prompts: `Folder.Tell` returns the text itself when it has at most 4,000 characters, and otherwise writes it into a file and returns the sentence that names the folder, the file, its size and, where there is one, its time. The agent then starts in that folder and may only read (`agentRun.readFrom`); without a file it gets no tool at all. The folder is removed when the agent has ended.
+
 The manager of the runner has the prompt directory, and tasks, tests and chats are told what it renders. The templates that cannot be replaced, for notes, reviews of pull requests and the draft of an agent, are rendered by `prompts.Default`.

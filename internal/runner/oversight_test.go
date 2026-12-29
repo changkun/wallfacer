@@ -89,20 +89,20 @@ func TestBuildTurnTimestampsIgnoresNewInstrumentedPhases(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 // TestFillMissingPhaseTimestampsAllZero verifies that when every phase has a
-// zero timestamp, proportional timestamps from the activity log are assigned.
+// zero timestamp, proportional timestamps from the turns are assigned.
 func TestFillMissingPhaseTimestampsAllZero(t *testing.T) {
 	t.Parallel()
 	t1 := time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC)
 	t2 := time.Date(2024, 1, 15, 10, 5, 0, 0, time.UTC)
-	activities := []turnActivity{
-		{Turn: 1, Timestamp: t1},
-		{Turn: 2, Timestamp: t2},
+	turns := []turnRecord{
+		{Turn: 1, Began: t1},
+		{Turn: 2, Began: t2},
 	}
 	phases := []store.OversightPhase{
 		{Title: "Phase A"}, // zero timestamp
 		{Title: "Phase B"}, // zero timestamp
 	}
-	result := fillMissingPhaseTimestamps(phases, activities)
+	result := fillMissingPhaseTimestamps(phases, turns)
 	if result[0].Timestamp.IsZero() {
 		t.Fatal("phase A should have received a timestamp")
 	}
@@ -124,12 +124,12 @@ func TestFillMissingPhaseTimestampsPartialValid(t *testing.T) {
 	t.Parallel()
 	t0 := time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC)
 	t1 := time.Date(2024, 1, 15, 10, 3, 0, 0, time.UTC)
-	activities := []turnActivity{{Turn: 1, Timestamp: t0}, {Turn: 2, Timestamp: t1}}
+	turns := []turnRecord{{Turn: 1, Began: t0}, {Turn: 2, Began: t1}}
 	phases := []store.OversightPhase{
 		{Title: "Phase A", Timestamp: t0}, // already set
 		{Title: "Phase B"},                // zero timestamp
 	}
-	result := fillMissingPhaseTimestamps(phases, activities)
+	result := fillMissingPhaseTimestamps(phases, turns)
 	// Phase B should remain zero — partial valid means we trust the provided data.
 	if !result[0].Timestamp.Equal(t0) {
 		t.Fatalf("phase A timestamp should be unchanged: %v", result[0].Timestamp)
@@ -141,16 +141,16 @@ func TestFillMissingPhaseTimestampsPartialValid(t *testing.T) {
 
 // TestFillMissingPhaseTimestampsAllSameNonZero verifies that when multiple
 // phases all carry the same non-zero timestamp, the timestamps are treated as
-// degenerate model output and rebalanced across the activity log.
+// degenerate model output and rebalanced across the turns.
 func TestFillMissingPhaseTimestampsAllSameNonZero(t *testing.T) {
 	t.Parallel()
 	t0 := time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC)
 	t1 := time.Date(2024, 1, 15, 10, 3, 0, 0, time.UTC)
 	t2 := time.Date(2024, 1, 15, 10, 6, 0, 0, time.UTC)
-	activities := []turnActivity{
-		{Turn: 1, Timestamp: t0},
-		{Turn: 2, Timestamp: t1},
-		{Turn: 3, Timestamp: t2},
+	turns := []turnRecord{
+		{Turn: 1, Began: t0},
+		{Turn: 2, Began: t1},
+		{Turn: 3, Began: t2},
 	}
 	phases := []store.OversightPhase{
 		{Title: "Phase A", Timestamp: t0},
@@ -158,7 +158,7 @@ func TestFillMissingPhaseTimestampsAllSameNonZero(t *testing.T) {
 		{Title: "Phase C", Timestamp: t0},
 	}
 
-	result := fillMissingPhaseTimestamps(phases, activities)
+	result := fillMissingPhaseTimestamps(phases, turns)
 
 	if !result[0].Timestamp.Equal(t0) {
 		t.Fatalf("phase A timestamp: expected %v, got %v", t0, result[0].Timestamp)
@@ -169,52 +169,6 @@ func TestFillMissingPhaseTimestampsAllSameNonZero(t *testing.T) {
 	if !result[2].Timestamp.Equal(t2) {
 		t.Fatalf("phase C timestamp: expected %v, got %v", t2, result[2].Timestamp)
 	}
-}
-
-// ---------------------------------------------------------------------------
-// formatActivityLog
-// ---------------------------------------------------------------------------
-
-// TestFormatActivityLogSingleTurn verifies basic formatting of a single turn.
-func TestFormatActivityLogSingleTurn(t *testing.T) {
-	t.Parallel()
-	ts := time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC)
-	activities := []turnActivity{
-		{
-			Turn:      1,
-			Timestamp: ts,
-			TextNotes: []string{"Exploring the codebase"},
-			ToolCalls: []string{"Read(/workspace/main.go)", "Glob(**/*.go)"},
-		},
-	}
-	result := formatActivityLog(activities)
-	if result == "" {
-		t.Fatal("expected non-empty result")
-	}
-	// Should contain turn header.
-	if !containsStr(result, "[Turn 1") {
-		t.Errorf("expected turn header in output, got: %q", result)
-	}
-	// Should contain text note.
-	if !containsStr(result, "Exploring the codebase") {
-		t.Errorf("expected text note in output, got: %q", result)
-	}
-	// Should contain tool call.
-	if !containsStr(result, "Read(/workspace/main.go)") {
-		t.Errorf("expected tool call in output, got: %q", result)
-	}
-}
-
-func containsStr(s, substr string) bool {
-	return len(s) >= len(substr) && (s == substr || len(substr) == 0 ||
-		func() bool {
-			for i := 0; i <= len(s)-len(substr); i++ {
-				if s[i:i+len(substr)] == substr {
-					return true
-				}
-			}
-			return false
-		}())
 }
 
 // ---------------------------------------------------------------------------

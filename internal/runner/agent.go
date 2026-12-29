@@ -24,6 +24,7 @@ import (
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/material"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
@@ -52,6 +53,8 @@ type runAgentOpts struct {
 	// Scratch is the folder for a role that works in none of the task's. Empty:
 	// that of this program.
 	Scratch string
+	// Material has the files that the prompt names, for a role that works in no folder.
+	Material *material.Folder
 	// Env is passed to the agent.
 	Env map[string]string
 	// Writable are the folders outside of the worktrees that the agent writes into.
@@ -127,6 +130,9 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 		run.dir = r.homeOf(owner).workDir(opts.Worktrees)
 	} else {
 		run.dir, run.anywhere = opts.Scratch, true
+	}
+	if opts.Material != nil {
+		run.readFrom(opts.Material)
 	}
 	if binding.Timeout > 0 {
 		var cancel context.CancelFunc
@@ -242,6 +248,23 @@ type agentRun struct {
 	launched func(executor.Handle)
 	shift    *shift
 	breaker  *circuitbreaker.Breaker
+}
+
+// readFrom has the agent read the files that its prompt names, and nothing else. Without any
+// it has all that it needs, and no tool.
+func (run *agentRun) readFrom(files *material.Folder) {
+	run.dir, run.anywhere, run.reads = files.Path(), false, true
+	run.need.Toolless = files.Path() == ""
+}
+
+// material returns a folder for what an agent has to read, and what removes it.
+func (r *Runner) material() (*material.Folder, func()) {
+	files := material.In(r.tmpDir)
+	return files, func() {
+		if err := files.Remove(); err != nil {
+			logger.Runner.Warn("what an agent had to read stays", "folder", files.Path(), "error", err)
+		}
+	}
 }
 
 // runOn runs the agent on a pick and returns when it has ended. The error

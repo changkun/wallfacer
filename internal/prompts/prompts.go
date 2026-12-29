@@ -256,7 +256,7 @@ func mockContextFor(apiName string) (any, bool) {
 	case "test_verification":
 		return TestData{OriginalPrompt: "example prompt"}, true
 	case "oversight":
-		return struct{ ActivityLog string }{ActivityLog: "example activity log"}, true
+		return newOversightData("example record"), true
 	case "title":
 		return struct{ Prompt string }{Prompt: "example task"}, true
 	case "spec":
@@ -302,6 +302,18 @@ type RefinementData struct {
 	Status           string
 	Prompt           string
 	UserInstructions string // optional; rendered only when non-empty
+}
+
+// OversightData holds template variables for the prompt of a summary.
+type OversightData struct {
+	Record string // of the turns, or where the files with it are
+	// ActivityLog is Record by the name that it had before. Templates that people have written
+	// use it.
+	ActivityLog string
+}
+
+func newOversightData(record string) OversightData {
+	return OversightData{Record: record, ActivityLog: record}
 }
 
 // CommitData holds template variables for the commit message prompt.
@@ -400,10 +412,10 @@ func (m *Manager) TaskPromptRefine(d RefinementData) string {
 	return m.render("task_prompt_refine.tmpl", d)
 }
 
-// Oversight renders the oversight summarization prompt for the given
-// pre-formatted activity log text.
-func (m *Manager) Oversight(activityLog string) string {
-	return m.render("oversight.tmpl", struct{ ActivityLog string }{activityLog})
+// Oversight renders the prompt of a summary for the record of the turns, or for what says
+// where that is.
+func (m *Manager) Oversight(record string) string {
+	return m.render("oversight.tmpl", newOversightData(record))
 }
 
 // Title renders the title-generation prompt for the given task prompt.

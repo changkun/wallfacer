@@ -8,23 +8,21 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/agents"
-	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/material"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
 // GenerateOversight has an agent summarize what the task's agent did, and
-// stores the summary. The agent gets a compact log of the turns and groups it
+// stores the summary. The agent gets the record of the turns and groups them
 // into phases. One summary of a task is made at a time.
 func (r *Runner) GenerateOversight(taskID uuid.UUID) {
 	mu := r.oversightLock(taskID)
@@ -65,14 +63,14 @@ func (r *Runner) summarize(taskID uuid.UUID, activity store.SandboxActivity, fir
 }
 
 func (r *Runner) summaryOf(taskID uuid.UUID, activity store.SandboxActivity, firstTurn int) ([]store.OversightPhase, error) {
-	log, err := r.buildActivityLog(r.shutdownCtx, taskID, firstTurn)
+	turns, err := r.turnRecords(r.shutdownCtx, taskID, firstTurn)
 	if err != nil {
 		return nil, fmt.Errorf("build activity log: %w", err)
 	}
-	if len(log) == 0 {
+	if len(turns) == 0 {
 		return nil, errors.New("no agent activity found")
 	}
-	phases, err := r.runOversightAgent(taskID, activity, log)
+	phases, err := r.runOversightAgent(taskID, activity, turns)
 	if err != nil {
 		return nil, fmt.Errorf("oversight agent: %w", err)
 	}
@@ -139,123 +137,6 @@ func (r *Runner) periodicOversightWorker(ctx context.Context, taskID uuid.UUID) 
 	}
 }
 
-// turnActivity is a pre-processed per-turn summary used to build the oversight prompt.
-type turnActivity struct {
-	Turn      int
-	Timestamp time.Time
-	TextNotes []string // assistant text snippets (≤200 chars each)
-	ToolCalls []string // "ToolName(input)" format
-}
-
-// buildActivityLog returns what the agents of a task did from a turn on, in short, with the
-// time at which each turn began.
-func (r *Runner) buildActivityLog(ctx context.Context, taskID uuid.UUID, fromTurn int) ([]turnActivity, error) {
-	s := r.taskStore(taskID)
-	turns, err := s.Turns(taskID)
-	if err != nil || len(turns) == 0 {
-		return nil, err
-	}
-	events, err := s.GetEvents(ctx, taskID)
-	if err != nil {
-		logger.Runner.Warn("oversight: GetEvents failed", "task", taskID, "error", err)
-	}
-	began := buildTurnTimestamps(events)
-
-	var activities []turnActivity
-	for _, turn := range turns {
-		if turn < fromTurn {
-			continue
-		}
-		did, err := s.TurnEvents(ctx, taskID, turn)
-		if err != nil {
-			logger.Runner.Warn("the summary leaves out a turn", "task", taskID, "turn", turn, "error", err)
-			continue
-		}
-		act := activityOf(turn, did)
-		act.Timestamp = began[turn]
-		activities = append(activities, act)
-	}
-	return activities, nil
-}
-
-// buildTurnTimestamps maps a turn to the time at which its agent began, which the label of its
-// span names: `agent_turn_3`. A task that began again has a second span for the same number, and
-// its later one is of the output that is there. The time of the end would put the first span of
-// a phase into the phase before.
-func buildTurnTimestamps(events []store.TaskEvent) map[int]time.Time {
-	result := make(map[int]time.Time)
-	for _, e := range events {
-		if e.EventType != store.EventTypeSpanStart {
-			continue
-		}
-		var span store.SpanData
-		if err := json.Unmarshal(e.Data, &span, jsonopt.Read); err != nil || span.Phase != "agent_turn" {
-			continue
-		}
-		if turn, err := strconv.Atoi(span.Label[strings.LastIndexByte(span.Label, '_')+1:]); err == nil {
-			result[turn] = e.CreatedAt
-		}
-	}
-	return result
-}
-
-// activityOf shortens the events of a turn to what the agent said and the tools it used.
-func activityOf(turn int, events []byte) turnActivity {
-	act := turnActivity{Turn: turn}
-	begun := map[string]bool{}
-	for e := range harness.ReadEvents(events) {
-		switch e.Kind {
-		case harness.KindAssistantText:
-			if text := strings.TrimSpace(e.Text); text != "" {
-				act.TextNotes = append(act.TextNotes, truncate(text, 200))
-			}
-		case harness.KindToolCallStart, harness.KindToolCallEnd:
-			// Some programs tell only the start of a use, some only its end, and some both.
-			if e.Tool == nil || e.Tool.Name == "" || begun[e.Tool.ID] {
-				continue
-			}
-			begun[e.Tool.ID] = e.Tool.ID != ""
-			use := e.Tool.Name
-			if on := e.Tool.On(); on != "" {
-				use += "(" + truncate(on, 120) + ")"
-			}
-			act.ToolCalls = append(act.ToolCalls, use)
-		default:
-		}
-	}
-	return act
-}
-
-// formatActivityLog renders the pre-processed activities as a human-readable text block for the prompt.
-func formatActivityLog(activities []turnActivity) string {
-	var sb strings.Builder
-	for _, a := range activities {
-		ts := ""
-		if !a.Timestamp.IsZero() {
-			ts = a.Timestamp.Format("2006-01-02 15:04:05")
-		}
-		fmt.Fprintf(&sb, "[Turn %d%s]\n", a.Turn, ifStr(ts != "", " – "+ts, ""))
-		for _, note := range a.TextNotes {
-			// Indent and prefix with dash; only include if meaningful.
-			note = strings.ReplaceAll(strings.TrimSpace(note), "\n", " ")
-			fmt.Fprintf(&sb, "  TEXT: %s\n", note)
-		}
-		for _, call := range a.ToolCalls {
-			fmt.Fprintf(&sb, "  TOOL: %s\n", call)
-		}
-		sb.WriteString("\n")
-	}
-	return sb.String()
-}
-
-// ifStr returns a when cond is true, b otherwise. A ternary helper for strings.
-func ifStr(cond bool, a, b string) string {
-	if cond {
-		return a
-	}
-	return b
-}
-
 // oversightPhaseRaw is the JSON shape for a single phase as the agent produces it.
 type oversightPhaseRaw struct {
 	Timestamp string   `json:"timestamp"`
@@ -280,35 +161,34 @@ func parseOversight(answer string) (any, error) {
 	return phases, nil
 }
 
-// runOversightAgent asks an agent about the activity log and
-// parses the structured JSON it produces. agent is the sub-agent activity used for
-// usage attribution (SandboxActivityOversight or SandboxActivityOversightTest).
-func (r *Runner) runOversightAgent(taskID uuid.UUID, agent store.SandboxActivity, activities []turnActivity) ([]store.OversightPhase, error) {
-	log := formatActivityLog(activities)
-
-	// Cap total log size to avoid exceeding prompt limits.
-	if len(log) > constants.MaxOversightLogBytes {
-		log = strings.ToValidUTF8(log[:constants.MaxOversightLogBytes], "") + "\n[...truncated...]"
+// runOversightAgent asks an agent about the records of turns and returns the phases that it
+// finds. activity is what its tokens are booked on: a summary of the work or of a test.
+func (r *Runner) runOversightAgent(taskID uuid.UUID, activity store.SandboxActivity, turns []turnRecord) ([]store.OversightPhase, error) {
+	files, remove := r.material()
+	defer remove()
+	pieces := make([]material.Piece, len(turns))
+	for i, t := range turns {
+		pieces[i] = material.Piece{Name: fmt.Sprintf("turn-%03d.txt", t.Turn), Text: t.String(), At: t.Began}
 	}
-
-	prompt := r.promptsMgr.Oversight(log)
+	record, err := files.Tell(pieces...)
+	if err != nil {
+		return nil, err
+	}
 
 	task, err := r.taskStore(taskID).GetTask(r.shutdownCtx, taskID)
 	if err != nil {
 		logger.Runner.Warn("oversight: get task", "task", taskID, "error", err)
 	}
-
-	res, err := r.runAgent(r.shutdownCtx, agents.Oversight, task, prompt, runAgentOpts{
-		Activity: agent,
+	res, err := r.runAgent(r.shutdownCtx, agents.Oversight, task, r.promptsMgr.Oversight(record), runAgentOpts{
+		Activity: activity, Material: files,
 	})
 	if err != nil {
 		logger.Runner.Warn("oversight: agent failed",
-			"task", taskID, "agent", agent, "error", err)
+			"task", taskID, "agent", activity, "error", err)
 		return nil, err
 	}
 	phases, _ := res.Parsed.([]store.OversightPhase)
-	phases = fillMissingPhaseTimestamps(phases, activities)
-	return phases, nil
+	return fillMissingPhaseTimestamps(phases, turns), nil
 }
 
 // fillMissingPhaseTimestamps assigns proportional timestamps to oversight
@@ -318,12 +198,12 @@ func (r *Runner) runOversightAgent(taskID uuid.UUID, agent store.SandboxActivity
 //
 // In those cases, phases are distributed evenly across the available turn
 // timestamps: phase i is anchored to the first turn in its proportional slice
-// of the activity log.
+// of the record.
 //
 // If the phase timestamps contain multiple distinct non-zero values, the slice
 // is returned unchanged so valid model output is preserved.
-func fillMissingPhaseTimestamps(phases []store.OversightPhase, activities []turnActivity) []store.OversightPhase {
-	if len(phases) == 0 || len(activities) == 0 {
+func fillMissingPhaseTimestamps(phases []store.OversightPhase, turns []turnRecord) []store.OversightPhase {
+	if len(phases) == 0 || len(turns) == 0 {
 		return phases
 	}
 	firstNonZero := time.Time{}
@@ -353,11 +233,11 @@ func fillMissingPhaseTimestamps(phases []store.OversightPhase, activities []turn
 	}
 
 	numPhases := len(phases)
-	numTurns := len(activities)
+	numTurns := len(turns)
 	for i := range phases {
 		turnIdx := i * numTurns / numPhases
-		if turnIdx < numTurns && !activities[turnIdx].Timestamp.IsZero() {
-			phases[i].Timestamp = activities[turnIdx].Timestamp
+		if turnIdx < numTurns && !turns[turnIdx].Began.IsZero() {
+			phases[i].Timestamp = turns[turnIdx].Began
 		}
 	}
 	return phases

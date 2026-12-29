@@ -83,7 +83,7 @@ func newToposPinnedTask(t *testing.T, s *store.Store, prompt string) *store.Task
 	return task
 }
 
-// saveTurn gives buildActivityLog one turn of agent activity to summarize.
+// saveTurn gives a summary one turn of agent activity to summarize.
 func saveTurn(t *testing.T, s *store.Store, task *store.Task) {
 	t.Helper()
 	did := store.TurnOutput{Events: []byte(`{"kind":"assistant","text":"Starting work"}` + "\n")}

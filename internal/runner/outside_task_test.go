@@ -31,7 +31,7 @@ func (b *bench) taskLaunches() []launch {
 	b.t.Helper()
 	var out []launch
 	for _, l := range b.launches() {
-		if !strings.Contains(strings.Join(l.Args, " "), oversightPrompt) {
+		if !strings.Contains(strings.Join(l.Args, " ")+l.Input, oversightPrompt) {
 			out = append(out, l)
 		}
 	}

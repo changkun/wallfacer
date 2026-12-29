@@ -18,8 +18,8 @@ const AgentSilence = 2 * time.Hour
 const TitleAgentTimeout = 60 * time.Second
 
 // OversightAgentTimeout bounds the oversight-summary agent. Generous
-// because oversight reads the full task event timeline before summarizing.
-const OversightAgentTimeout = 3 * time.Minute
+// because the agent opens the record of a long task file by file.
+const OversightAgentTimeout = 5 * time.Minute
 
 // CommitMessageAgentTimeout bounds the commit-message agent. Shorter than
 // oversight because the input (diff stat + recent log) is small.
@@ -195,9 +195,6 @@ const DefaultMaxTurnOutputBytes = 8 * 1024 * 1024 // 8 MB
 // MaxDiffBytes is the maximum number of bytes to include from the git diff in
 // the test prompt.
 const MaxDiffBytes = 16000
-
-// MaxOversightLogBytes caps the total log size to avoid exceeding prompt limits.
-const MaxOversightLogBytes = 40000
 
 // DefaultTurnsAlone is how many turns in a row a task takes on messages alone
 // before it waits for its person. A workspace can have a number of its own.
