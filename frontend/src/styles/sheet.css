@@ -14,7 +14,9 @@
   gap: 8px;
 }
 
-.sheet > .under-field {
+/* As long as the field, whatever is chosen. The element is named, as the part has rules of its own. */
+div.sheet > .under-field {
+  flex-wrap: nowrap;
   gap: 0;
 }
 
