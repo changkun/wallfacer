@@ -33,11 +33,12 @@ const withdrawing = useAction(async (i: Invitation) => {
 <template>
   <SettingsCard title="Invitations">
     <template #state>
-      <button type="button" class="btn quiet" :disabled="inviting.busy()" @click="inviting.run()"><AppIcon name="add" :size="12" />Create link</button>
+      <button type="button" class="btn quiet" aria-label="New invitation" :disabled="inviting.busy()" @click="inviting.run()"><AppIcon name="add" :size="12" />New</button>
     </template>
     <div v-if="made?.link" class="row made">
       <div class="row-main">
-        <span class="row-title">Works for one person. This link is not shown again.</span>
+        <span class="row-title">New link</span>
+        <span class="row-help">For one person. It is not shown again.</span>
         <div class="made-link">
           <input class="field" readonly :value="made.link" aria-label="Invitation link" @focus="($event.target as HTMLInputElement).select()">
           <CopyButton :text="made.link" label="Copy link" word />
@@ -48,7 +49,7 @@ const withdrawing = useAction(async (i: Invitation) => {
       <template #default="{ value }">
         <div v-for="i in value" :key="i.id" class="row">
           <div class="row-main">
-            <span class="row-title">Created by {{ i.by }}</span>
+            <span class="row-title">From {{ i.by }}</span>
             <span class="row-help">{{ date(i.created) }} · Expires {{ date(i.ends) }}</span>
           </div>
           <button type="button" class="btn quiet danger" :disabled="withdrawing.busy(i.id)" @click="withdrawing.run(i)">Revoke</button>

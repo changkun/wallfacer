@@ -60,11 +60,11 @@ A task whose agent waits for an answer is not finished. The watchers for tests, 
 
 ### What the Host Says
 
-The host watcher does by itself what a person does with "Fix it" and "Send to agent" on the shipping page, through the same functions (`repair` and `tellOf` in `internal/handler/shipping_tell.go`). `repair` is the switch for all of it: checks that failed, conflicts, and reviews.
+The host watcher does by itself what a person does with "Fix" on the shipping page, for a branch and for a pull request, through the same functions (`repair` and `tellOf` in `internal/handler/shipping_tell.go`). `repair` is the switch for all of it: checks that failed, conflicts, and reviews.
 
 - **Each piece of news is sent once.** Its name, such as `checks:<commit>` or `review:<id>`, is stored in the `told` list of the task together with the message, so neither a restart nor a press sends it again.
 - **A review by somebody who may not write to the repository is never sent.** Its text could tell the agent to do anything. The person can send it with a press.
-- **A branch is repaired only when a task can be the reason**, and once for each failure. If the repair does not help, or the commits are all by people, "Fix it" is left to the person.
+- **A branch is repaired only when a task can be the reason**, and once for each failure. If the repair does not help, or the commits are all by people, "Fix" is left to the person.
 - **A repair that does not help has an end.** Each push of the agent has checks of its own, which are news again. A turn that no person has asked for counts in `Task.Alone`, like one that another task has started, and after the [turns without a person](task-lifecycle.md#messages-between-tasks) the message stays in the mailbox. The task then needs its person.
 - **A task that failed, or whose agent was ended in the middle of its work, does not go on.** The message waits in its mailbox.
 - **Work in pull requests is followed also with the switch off**, because it was accepted; see [What the Watcher Does](shipping.md#what-the-watcher-does).
@@ -72,7 +72,7 @@ The host watcher does by itself what a person does with "Fix it" and "Send to ag
 
 ### Tasks That Make Themselves
 
-`tasksFromIssues` in `internal/handler/automation_labels.go` makes a task of each open issue with the label of the workspace. `tasksFromErrors` in `automation_errors.go` makes one of each error that began after `errors_since`, the time at which the switch was switched on, with the text of "Fix it" (`lookInto`). Both go into the backlog, so whether they start is another switch.
+`tasksFromIssues` in `internal/handler/automation_labels.go` makes a task of each open issue with the label of the workspace. `tasksFromErrors` in `automation_errors.go` makes one of each error that began after `errors_since`, the time at which the switch was switched on, with the text of "Fix" (`lookInto`). Both go into the backlog, so whether they start is another switch.
 
 - **One task for each, ever.** The tasks of the workspace say what they are for (`About`), also archived and cancelled ones. What outlasts a deleted task is `automation.json` beside them, the `Book` of `internal/automation`. A task is made first and noted then: when the server stops in between, the next look finds the task. All open workspaces are looked at, because two can have the same repository, and also the names that an issue in Linear had in other teams.
 - **Ten in 24 hours** (`mostFromErrors`), counted in the book. In an outage hundreds of errors have one reason. The person is told once a day how many wait.

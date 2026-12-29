@@ -43,7 +43,7 @@ export function useEntries() {
     const full = row.isFolder && await hasContent(row);
     const lost = `“${row.name}”${full ? ' and everything in it' : ''} will be permanently deleted${tabs.isEditedIn(row.path) ? ', with your unsaved changes' : ''}.`;
     const sure = await dialog.confirm({
-      title: row.isFolder ? 'Delete this folder?' : 'Delete this file?', message: lost, confirmLabel: 'Delete', danger: true,
+      title: row.isFolder ? 'Delete folder?' : 'Delete file?', message: lost, confirmLabel: 'Delete', danger: true,
     });
     return sure && deleting.run(row, full);
   }

@@ -153,7 +153,7 @@ describe('a drawing', () => {
     await wait(60_000);
     expect(saves()).toBe(1);
     refusal = null;
-    await press('Try again');
+    await press('Retry');
     await quiet();
     expect(stored()).toContain('c');
   });
@@ -231,7 +231,7 @@ describe('a drawing', () => {
     expect(alerts()[0]).toContain('The drawing could not be loaded. The file cannot be read.');
     expect(Board.last).toBe(before);
     server.answers({ 'GET /whiteboards/first': () => new Response('') });
-    await press('Try again');
+    await press('Retry');
     await vi.waitFor(() => { if (Board.last === before) throw new Error('not opened'); });
   });
 

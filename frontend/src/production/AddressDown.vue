@@ -24,7 +24,7 @@ const culprit = computed(() => culpritOf(props.note));
     <template #actions>
       <a class="btn quiet" :href="source.address" target="_blank" rel="noopener">Open</a>
       <TakeBackButton v-if="culprit" :id="culprit.id" @done="emit('changed')" />
-      <button v-if="waitsForMe(note)" type="button" class="btn quiet lead" @click="repairing = true">Fix it</button>
+      <button v-if="waitsForMe(note)" type="button" class="btn quiet lead" @click="repairing = true">Fix</button>
     </template>
   </BrokenRow>
   <RepairDialog v-if="repairing" :note="note" @close="repairing = false" @added="repairing = false; emit('changed')" />

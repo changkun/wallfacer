@@ -68,7 +68,7 @@ describe('the archive', () => {
     await press('Archived');
     await later(() => expect(alerts().join()).toContain('Archived tasks could not be loaded. The disk is full.'));
     up = true;
-    await press('Try again');
+    await press('Retry');
     expect(says()).toContain('Old 1');
   });
 

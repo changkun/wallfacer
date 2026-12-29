@@ -87,7 +87,8 @@ watch(inView, (i) => bringIntoView(names.value?.children[i], { block: 'nearest',
   }
   .board__names > button {
     flex: 1 0 auto;
-    padding: 0 9px;
+    gap: 4px;
+    padding: 0 5px; /* what is left of the width is shared by all */
     justify-content: center;
   }
 }

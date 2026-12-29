@@ -30,27 +30,27 @@ async function open<Call extends string>(answers?: Answers<Call>) {
 const area = () => document.querySelector('[role="textbox"]')!;
 const write = (text: string) => fill(area(), text);
 async function choose(label: string) {
-  await press('System prompt');
+  await press('Prompt');
   await press(new RegExp(`^${label}`));
 }
 
 it('shows each prompt by what it is for, and which are changed', async () => {
   await open();
   expect(textIn(area())).toBe('My title');
-  expect(control('System prompt').textContent).toContain('Write a title');
+  expect(control('Prompt').textContent).toContain('Title');
   expect(document.body.textContent).not.toContain('commit_message');
-  await choose('Write a commit message');
+  await choose('Commit');
   expect(textIn(area())).toBe('Write a message for {{.Prompt}}.');
 });
 
 it('saves a changed prompt', async () => {
   const { server } = await open();
-  await choose('Write a commit message');
+  await choose('Commit');
   expect((control('Save') as HTMLButtonElement).disabled).toBe(true);
   await write('Shorter.');
   await press('Save');
   expect(server.sent('PUT /api/system-prompts/commit_message')).toEqual([{ content: 'Shorter.' }]);
-  expect(control('Reset to default')).toBeTruthy();
+  expect(control('Reset')).toBeTruthy();
   expect((control('Save') as HTMLButtonElement).disabled).toBe(true);
 });
 
@@ -85,7 +85,7 @@ it('says what is wrong with a prompt that cannot be used, and keeps the text', a
 
 it('restores the original after asking', async () => {
   const { server } = await open();
-  await press('Reset to default');
+  await press('Reset');
   expect(server.sent('DELETE /api/system-prompts/title')).toEqual([]);
   useDialogStore().accept();
   await settle();
@@ -100,7 +100,7 @@ it('asks before unsaved text is lost, on closing and on choosing another prompt'
   dialog.dismiss();
   await settle();
   expect(shown.value).toBe(true);
-  await choose('Write a commit message');
+  await choose('Commit');
   expect(dialog.active).not.toBeNull();
   dialog.dismiss();
   await settle();

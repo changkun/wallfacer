@@ -95,9 +95,9 @@ export function useSpecActions() {
 
     async markComplete(spec: Spec) {
       const ok = await dialog.confirm({
-        title: `Mark “${nameOf(spec)}” as complete?`,
+        title: `Complete “${nameOf(spec)}”?`,
         message: 'The work will not be checked against the spec.',
-        confirmLabel: 'Mark as complete',
+        confirmLabel: 'Complete',
       });
       if (ok) await complete.run(spec);
     },

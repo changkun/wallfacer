@@ -33,7 +33,7 @@ const onPage = computed(() => specs.none && props.layout === 'list' && !specs.fo
     <BarSearch v-if="layout !== 'list'" :label="find" :width="200" :text="words" @clear="words = ''"><SearchField v-model="words" :label="find" /></BarSearch>
     <PlanViewMenu v-if="!nothing" :words="words" />
     <FootButton v-if="!onPage" label="New spec" @press="begin">
-      <button type="button" class="btn quiet" aria-label="New spec" @click="begin"><AppIcon name="add" :size="14" /> <span class="topbar__word">New spec</span></button>
+      <button type="button" class="btn quiet" aria-label="New spec" @click="begin"><AppIcon name="add" :size="14" /> <span class="topbar__word">New</span></button>
     </FootButton>
   </InBar>
 </template>

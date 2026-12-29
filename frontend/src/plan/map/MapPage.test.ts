@@ -54,8 +54,8 @@ test('every spec and task is drawn with its name and its state in words', async 
 
 test('what is finished is hidden, says so, and stays shown once it was asked for', async () => {
   await open();
-  expect(document.body.textContent).toMatch(/1 hidden\s*Show all/);
-  await press('Show all');
+  expect(document.body.textContent).toMatch(/1 hidden\s*Show/);
+  await press('Show');
   expect(drawn()).toContain('Task “Old work”, done');
   await show(PlanPage, { pinia, at: '/plan?view=map' });
   expect(drawn().filter((n) => n.includes('Old work'))).toHaveLength(2);
@@ -66,7 +66,7 @@ test('a state is hidden and shown by its box', async () => {
   box('Drafted').click();
   await settle();
   expect(drawn().join()).not.toContain('Logout');
-  expect(document.body.textContent).toMatch(/2 hidden\s*Show all/);
+  expect(document.body.textContent).toMatch(/2 hidden\s*Show/);
 });
 
 test('a state has the mark and the color that it has in the list', async () => {
@@ -162,7 +162,7 @@ test('of two specs at the same path, the one that was selected is changed and op
   await press('Validate', details());
   expect(server.sent('POST /specs/transition')).toEqual([{ action: 'validate', path: 'specs/Login.md', workspace: '/web' }]);
   await press('Open', details());
-  await press('Open in Plan');
+  await press('Open', document.querySelector('[role="dialog"]')!);
   expect(router.currentRoute.value.query).toEqual({ spec: 'specs/Login.md', folder: '/web' });
 });
 
@@ -225,7 +225,7 @@ test('a routine can be run, and is not offered a start', async () => {
   const { server } = await open({ 'POST /routines/t3/trigger': {} });
   await select('Audit the packages');
   expect(() => control('Start', details())).toThrow();
-  await press('Run now', details());
+  await press('Run', details());
   expect(server.sent('POST /routines/t3/trigger')).toHaveLength(1);
 });
 

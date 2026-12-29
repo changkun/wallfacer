@@ -9,11 +9,11 @@ export type Entry = RecordEntry;
 const AUTOMATION = 'automation';
 
 export const ONLY: { value: RecordOnly | ''; label: string }[] = [
-  { value: '', label: 'All changes' },
-  { value: 'automation', label: 'Not approved by a person' },
-  { value: 'untested', label: 'Not tested' },
-  { value: 'except', label: 'With an exception' },
-  { value: 'unsaid', label: 'Not recorded' },
+  { value: '', label: 'All' },
+  { value: 'automation', label: 'Automatic' },
+  { value: 'untested', label: 'Untested' },
+  { value: 'except', label: 'Exceptions' },
+  { value: 'unsaid', label: 'Unrecorded' },
 ];
 
 export const NONE_FOUND: Record<RecordOnly | '', string> = {
@@ -39,7 +39,7 @@ export function signsOf({ entries }: Change): Sign[] {
   return [
     ...(every((e) => e.tested) ? [{ icon: 'test', name: 'Tested', hue: 'var(--ok)' } as const] : []),
     ...(every((e) => e.reviewed) ? [{ icon: 'review', name: 'Reviewed', hue: 'var(--ok)' } as const] : []),
-    ...(entries.some((e) => e.except.length) ? [{ icon: 'warning', name: 'With an exception', hue: 'var(--warn)' } as const] : []),
+    ...(entries.some((e) => e.except.length) ? [{ icon: 'warning', name: 'Exception', hue: 'var(--warn)' } as const] : []),
   ];
 }
 
@@ -49,7 +49,7 @@ export function entryLines(entry: Entry): { name: string; text: string }[] {
     { name: 'Approved', text: entry.by && `by ${entry.by}` },
     { name: 'Tested', text: entry.tested.replaceAll('`', '') },
     { name: 'Reviewed', text: entry.reviewed },
-    { name: 'Reviewed by a person', text: entry.looked_at },
+    { name: 'Files reviewed', text: entry.looked_at },
     ...entry.except.map((text) => ({ name: 'Exception', text })),
   ].filter((l) => l.text);
 }

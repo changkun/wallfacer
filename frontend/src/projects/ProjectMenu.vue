@@ -19,8 +19,8 @@ const items = computed<MenuItem[]>(() => {
     { id: ALL, label: 'All projects', checked: projects.view === ALL },
     ...projects.open.map(row),
     ...projects.closed.map((p, i) => ({ ...row(p), hint: 'Closed', separated: i === 0 })),
-    { id: NEW, label: 'New project…', icon: 'add', separated: true },
-    ...(projects.shown ? [mayChange.value ? { id: EDIT, label: 'Edit project…', icon: 'edit' as const } : { id: EDIT, label: 'Project details…', icon: 'docs' as const }] : []),
+    { id: NEW, label: 'New…', icon: 'add', separated: true },
+    ...(projects.shown ? [mayChange.value ? { id: EDIT, label: 'Edit…', icon: 'edit' as const } : { id: EDIT, label: 'Details…', icon: 'docs' as const }] : []),
   ];
 });
 function choose(id: string) {

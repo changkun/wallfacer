@@ -89,7 +89,7 @@ function leave() {
     <PersonMark v-if="me" class="account-person" :name="nameOf(me)" :picture="me.avatar_url" :initials="me.initials" />
     <AppIcon v-else class="account-mark" name="settings" />
     <template v-if="!collapsed">
-      <span class="account-title">{{ title }}</span>
+      <span class="account-title">{{ me ? title : 'Settings' }}</span>
       <span v-if="me" class="account-line">{{ line }}</span>
     </template>
     <span v-if="newer" class="nav-dot account-news" :title="news" />
@@ -128,7 +128,8 @@ function leave() {
         <!-- A link marks itself as the open page unless it is told not to. That is Settings here. -->
         <RouterLink v-if="newer" to="/settings?tab=about" class="account-row" :aria-current="undefined" @click="close">
           <AppIcon name="download" :size="14" />
-          <span class="account-title">Update to {{ newer }}</span>
+          <span class="account-title">Update</span>
+          <span class="account-line">{{ newer }}</span>
         </RouterLink>
         <div class="account-row account-theme">
           <AppIcon name="contrast" :size="14" />
@@ -138,7 +139,7 @@ function leave() {
       </div>
       <div v-if="signInOffered" class="account-part">
         <button v-if="me" type="button" class="account-row" @click="leave"><AppIcon name="sign-out" :size="14" />Sign out</button>
-        <button v-else type="button" class="account-row" @click="start"><AppIcon name="user" :size="14" />Sign in via latere.ai</button>
+        <button v-else type="button" class="account-row" @click="start"><AppIcon name="user" :size="14" />Sign in</button>
       </div>
     </div>
   </Teleport>

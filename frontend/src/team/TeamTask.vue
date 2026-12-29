@@ -110,11 +110,11 @@ const send = (text: string) => props.board.ask.say(props.id, text);
     </LoadState>
     <template v-if="card && offered.length" #foot>
       <button v-if="offered.includes('edit')" type="button" class="btn ghost team-task__first" :disabled="!detail.data.value" @click="editing = true">{{ TEAM_STEPS.edit.label }}</button>
-      <AppMenu v-if="offered.includes('ask')" :items="others" label="Ask a member" button-class="btn ghost" :disabled="steps.busy(card)" @select="run('ask', $event)">{{ TEAM_STEPS.ask.label }}</AppMenu>
+      <AppMenu v-if="offered.includes('ask')" :items="others" label="Members" button-class="btn ghost" :disabled="steps.busy(card)" @select="run('ask', $event)">{{ TEAM_STEPS.ask.label }}</AppMenu>
       <AppMenu
-        v-if="offered.includes('give-back')" :items="[{ id: '', label: 'Unassigned' }, ...others]" label="New assignee" button-class="btn ghost" :disabled="steps.busy(card)"
+        v-if="offered.includes('give-back')" :items="[{ id: '', label: 'Unassigned' }, ...others]" label="Assignee" button-class="btn ghost" :disabled="steps.busy(card)"
         @select="run('give-back', $event || undefined)"
-      >{{ TEAM_STEPS['give-back'].label }}…</AppMenu>
+      >{{ TEAM_STEPS['give-back'].label }}</AppMenu>
       <button
         v-for="step in plain" :key="step" type="button" class="btn" :class="[step === 'take' ? '' : 'ghost', { danger: TEAM_STEPS[step].danger }]"
         :title="TEAM_STEPS[step].title" :disabled="steps.busy(card)" @click="run(step)"

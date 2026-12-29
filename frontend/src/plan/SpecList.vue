@@ -4,7 +4,6 @@
 import { computed, ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { choicesIn } from '../lib/display';
-import { plural } from '../lib/format';
 import { folderNames } from '../lib/paths';
 import { NEXT } from '../lib/links';
 import ProjectInBar from '../projects/ProjectInBar.vue';
@@ -94,7 +93,7 @@ async function dispatchSelected() {
     </div>
 
     <div v-if="selected.length" class="list__foot">
-      <button type="button" class="btn sm" :disabled="busy()" @click="dispatchSelected">{{ busy() ? 'Dispatching…' : `Dispatch ${plural(selected.length, 'spec')}` }}</button>
+      <button type="button" class="btn sm" :disabled="busy()" @click="dispatchSelected">{{ busy() ? 'Dispatching…' : `Dispatch ${selected.length}` }}</button>
       <button type="button" class="btn quiet" @click="keys = new Set()">Clear</button>
     </div>
   </aside>

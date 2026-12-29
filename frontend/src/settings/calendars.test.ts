@@ -40,7 +40,7 @@ async function later() {
 
 it('connects the calendar at an address, and forgets the address', async () => {
   const { server, now } = await open(NOTHING, { 'POST /api/calendars/addresses': (): CalendarSettings => (now.is = { ...NOTHING, accounts: [WORK] }) });
-  expect(text()).not.toContain('Your calendars');
+  expect(text()).not.toContain('Connected');
   expect((control('Connect iCal URL') as HTMLButtonElement).disabled).toBe(true);
   await fill(field('iCal URL'), ' https://calendar.example.com/secret.ics ');
   await connect('iCal URL');
@@ -61,7 +61,7 @@ it('says what to allow while macOS asks, and waits for the answer', async () => 
   const { server, now } = await open({ ...NOTHING, mac: true }, {
     'POST /api/calendars/mac': (): CalendarSettings => (now.is = { ...NOTHING, mac: true, connecting: { kind: 'mac' } }),
   });
-  expect(rowsOf('Add calendar')).toEqual(['Apple Calendar Connect', 'iCal URL Connect', 'Google account Set up a Google app below first']);
+  expect(rowsOf('Add')).toEqual(['Apple Calendar Connect', 'iCal URL Connect', 'Google Needs a Google app']);
   await connect('Apple Calendar');
   expect(text()).toContain('Allow full access in the macOS dialog');
   await later();
@@ -103,7 +103,7 @@ it('connects Google through an app of the person', async () => {
     'POST /api/calendars/google': (): CalendarSettings => (now.is = { ...mine, connecting: { kind: 'google', page } }),
     'DELETE /api/calendars/connecting': (): CalendarSettings => (now.is = mine),
   });
-  expect(offered('Google account')).toBe(false);
+  expect(offered('Google')).toBe(false);
   expect(control('Steps').getAttribute('href')).toBe('/docs/guide/calendars#a-google-account');
   await fill(field('Client ID'), 'mine');
   await fill(field('Client secret'), 'hush');
@@ -113,11 +113,11 @@ it('connects Google through an app of the person', async () => {
   expect(field('Client secret').getAttribute('placeholder')).toBe('Saved');
   expect(document.querySelector('footer')).toBeNull();
 
-  await connect('Google account');
+  await connect('Google');
   expect(control(/Open Google/).getAttribute('href')).toBe(page);
   await press('Cancel');
   expect(text()).not.toContain('Open Google');
-  await connect('Google account');
+  await connect('Google');
   now.is = { ...mine, connecting: { kind: 'google', problem: 'denied' } };
   await later();
   expect(alerts()).toEqual(['The calendar was not connected. Access was denied.']);
@@ -136,13 +136,13 @@ it('has the person allow changes in an account at Google that is only read', asy
   await press('Allow changes: ana@example.com');
   expect(control(/Open Google/).getAttribute('href')).toBe(page);
   expect(text()).toContain('select all permissions.');
-  expect(offered('Google account')).toBe(true); // Another account is not what the person is asked for.
+  expect(offered('Google')).toBe(true); // Another account is not what the person is asked for.
 
   now.is = { ...read, connecting: { kind: 'google', account: 'a3', problem: 'denied' } };
   await later();
   expect(alerts()).toEqual(['Access was not changed. Access was denied.']);
   now.is = { ...NOTHING, google, accounts: [WORK, { ...ana, calendars: [{ ...mine, only_read: false, writable: true }] }] };
-  await press('Sync now');
+  await press('Sync');
   expect(text()).not.toContain('Allow changes…');
 });
 
@@ -165,7 +165,7 @@ it('takes a new secret of the same app', async () => {
   await press('Save');
   expect(server.sent('PUT /api/calendars/google/app')).toEqual([{ client_id: 'mine', client_secret: 'hush' }]);
   expect(document.querySelector('footer')).toBeNull();
-  await connect('Google account');
+  await connect('Google');
   expect(alerts()).toEqual(['The calendar was not connected. The disk is full.']);
 });
 
@@ -207,7 +207,7 @@ it('renames an account, and removes one after a question', async () => {
   dialog.accept();
   await settle();
   expect(server.sent('DELETE /api/calendars/accounts/a1')).toHaveLength(1);
-  expect(text()).not.toContain('Your calendars');
+  expect(text()).not.toContain('Connected');
 });
 
 it('reads everything at once, and follows what is read already', async () => {
@@ -217,7 +217,7 @@ it('reads everything at once, and follows what is read already', async () => {
   await later();
   expect(text()).toContain('The calendar service did not respond.');
   now.is = { ...NOTHING, accounts: [WORK] };
-  await press('Sync now');
+  await press('Sync');
   expect(server.sent('POST /api/calendars/reload')).toHaveLength(1);
   expect(text()).not.toContain('did not answer');
 });

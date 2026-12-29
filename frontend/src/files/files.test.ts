@@ -115,7 +115,7 @@ describe('the files', () => {
     await show(FilesPage, { pinia, at: '/files' });
     expect(alerts()[0]).toContain('The folder could not be opened. No permission.');
     fails = false;
-    await press('Try again');
+    await press('Retry');
     expect(rows()).toEqual(['app', 'c.txt']);
   });
 
@@ -244,7 +244,7 @@ describe('the editor', () => {
     delete disk['/w/app/a.txt'];
     await changedOnDisk();
     expect(alerts()[0]).toContain('This file was deleted on disk.');
-    await press('Restore file');
+    await press('Restore');
     expect(disk['/w/app/a.txt']).toBe('hello\n');
   });
 

@@ -52,8 +52,8 @@ const repeats = computed(() => (props.event.occurrence ? 'Repeats' : ''));
       <li title="Calendar"><span class="event__dot" :style="{ '--of': calendar && colorOf(calendar) }" /> {{ calendar?.name ?? 'Unknown calendar' }}</li>
     </ul>
     <div class="event__ways">
-      <a v-if="event.call" class="btn" :href="event.call" target="_blank" rel="noopener noreferrer"><AppIcon name="call" :size="14" /> Join call</a>
-      <button type="button" class="btn ghost" :disabled="noting.busy()" @click="noting.run()"><AppIcon name="notes" :size="14" /> Open note</button>
+      <a v-if="event.call" class="btn" :href="event.call" target="_blank" rel="noopener noreferrer"><AppIcon name="call" :size="14" /> Join</a>
+      <button type="button" class="btn ghost" aria-label="Open note" :disabled="noting.busy()" @click="noting.run()"><AppIcon name="notes" :size="14" /> Note</button>
     </div>
     <PlanField v-if="comes" :key="`${event.uid}/${event.occurrence}`" :event="event" :started="!!task" @saved="emit('changed')" />
     <section v-if="task" aria-label="Task">

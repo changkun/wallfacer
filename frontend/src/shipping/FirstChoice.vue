@@ -13,9 +13,9 @@ defineEmits<{ take: []; change: []; aside: [] }>();
     <h1>{{ text }}</h1>
     <ShipFlow :shipping="offer.shipping" :check="offer.check" of="the workspace" fixed />
     <div class="first__actions">
-      <button type="button" class="btn" :disabled="busy" @click="$emit('take')">Use this</button>
+      <button type="button" class="btn" :disabled="busy" @click="$emit('take')">Use</button>
       <button type="button" class="btn quiet" @click="$emit('change')">Change…</button>
-      <button type="button" class="btn quiet" @click="$emit('aside')">Not now</button>
+      <button type="button" class="btn quiet" @click="$emit('aside')">Dismiss</button>
     </div>
   </section>
 </template>

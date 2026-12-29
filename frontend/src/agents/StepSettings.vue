@@ -34,7 +34,7 @@ const judged = computed(() => before.value.find((s) => s.agent === props.step.ba
 const TASK_ONLY = '/';
 const input = computed(() => (props.step.taskOnly ? TASK_ONLY : before.value.some((s) => s.agent === props.step.from) ? props.step.from : ''));
 const inputs = computed(() => [
-  { value: '', label: 'Task and all results' }, ...before.value.map((s) => ({ value: s.agent, label: `Task and result of ${nameOf(s)}` })), { value: TASK_ONLY, label: 'Task only' },
+  { value: '', label: 'All' }, ...before.value.map((s) => ({ value: s.agent, label: nameOf(s) })), { value: TASK_ONLY, label: 'Task' },
 ]);
 
 const change = (to: Partial<Step>) => { stages.value = changedStep(stages.value, slug.value, to); };
@@ -48,7 +48,7 @@ const canMove = (by: -1 | 1) => !!beside.value.length || !stages.value.at(by < 0
   <section class="card" :aria-label="nameOf(step)">
     <header class="card-head step__head">
       <h2>{{ nameOf(step) }}</h2>
-      <RouterLink v-if="agent" class="reach link" :to="agentLink(slug)">Open agent</RouterLink>
+      <RouterLink v-if="agent" class="reach link" :to="agentLink(slug)" aria-label="Open agent">Open</RouterLink>
       <span v-if="!builtin" class="step__tools">
         <template v-if="inOrder">
           <button type="button" class="icon-btn sm" aria-label="Move earlier" title="Move earlier" :disabled="!canMove(-1)" @click="move(-1)"><AppIcon name="back" :size="13" /></button>
@@ -60,26 +60,26 @@ const canMove = (by: -1 | 1) => !!beside.value.length || !stages.value.at(by < 0
     </header>
 
     <div v-if="builtin && judged" class="rows step__rows">
-      <div class="row"><span class="row-main row-title">Send back to</span><span class="row-end">{{ nameOf(judged) }}</span></div>
+      <div class="row"><span class="row-main row-title">Send back</span><span class="row-end">{{ nameOf(judged) }}</span></div>
       <div class="row"><span class="row-main row-title">Rounds</span><span class="row-end">{{ step.atMost }}</span></div>
     </div>
     <div v-else-if="!builtin && inOrder" class="rows step__rows">
       <div v-if="before.length" class="row">
-        <span class="row-main row-title">Input</span>
+        <span class="row-main row-title" title="The task is always included">Input</span>
         <span class="row-end"><AppSelect :model-value="input" :options="inputs" aria-label="Input" small @update:model-value="change($event === TASK_ONLY ? { from: '', taskOnly: true } : { from: $event, taskOnly: false })" /></span>
       </div>
       <div v-if="together.length" class="row">
-        <span class="row-main row-title">{{ parallel }}</span>
+        <span class="row-main row-title" :title="parallel">Parallel</span>
         <AppSwitch class="row-end" :on="!!beside.length" :label="parallel" hide-label @change="stages = $event ? joined(stages, slug) : moved(stages, slug, 1)" />
       </div>
       <template v-if="before.length">
         <div class="row">
-          <span class="row-main row-title">Send back until it passes</span>
-          <AppSwitch class="row-end" :on="!!step.backTo" label="Send back until it passes" hide-label @change="judge" />
+          <span class="row-main row-title" title="Until the work passes">Send back</span>
+          <AppSwitch class="row-end" :on="!!step.backTo" label="Send back" hide-label @change="judge" />
         </div>
         <template v-if="step.backTo">
           <div class="row step__of">
-            <span class="row-main row-title">Send back to</span>
+            <span class="row-main row-title">To</span>
             <span class="row-end"><AppSelect :model-value="step.backTo" :options="before.map((s) => ({ value: s.agent, label: nameOf(s) }))" aria-label="Send back to" small @update:model-value="change({ backTo: $event })" /></span>
           </div>
           <label class="row step__of">
@@ -92,8 +92,8 @@ const canMove = (by: -1 | 1) => !!beside.value.length || !stages.value.at(by < 0
         </template>
       </template>
       <div v-if="!step.backTo || step.optional" class="row">
-        <span class="row-main row-title">Continue if it fails</span>
-        <AppSwitch class="row-end" :on="step.optional" label="Continue if it fails" hide-label @change="change({ optional: $event })" />
+        <span class="row-main row-title" title="The workflow continues when this agent fails">Optional</span>
+        <AppSwitch class="row-end" :on="step.optional" label="Optional" hide-label @change="change({ optional: $event })" />
       </div>
     </div>
   </section>

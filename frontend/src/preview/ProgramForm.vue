@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The programs of an app, to write down. One line is enough for most; the rest is for
 // apps of several programs.
-import { computed, ref } from 'vue';
+import { computed, ref, useId } from 'vue';
 import { ApiError } from '../api/client';
 import type { AppProgram } from '../api/types.gen';
 import { useAction } from '../ui/action';
@@ -18,6 +18,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: [] }>();
 
+const port = useId();
 const draft = ref<AppProgram[]>(props.programs.length ? props.programs.map((p) => ({ ...p })) : [another([], props.folders)]);
 const several = computed(() => draft.value.length > 1);
 const folderOptions = computed(() => props.folders.map((f) => ({ value: f, label: placeOf({ folder: f, within: '' }), hint: f })));
@@ -48,10 +49,10 @@ function remove(i: number) {
     <fieldset v-for="(p, i) in draft" :key="i" :class="{ 'is-wrong': wrong === i }" :aria-label="several ? `Program ${i + 1}` : 'The app'">
       <label v-if="several"><span>Name</span><input v-model="p.name" class="field" type="text" autocomplete="off" spellcheck="false"></label>
       <label>
-        <span>Start command</span>
-        <input v-model="p.start" class="field mono" type="text" placeholder="npm run dev, make run, …" autocomplete="off" spellcheck="false">
-        <small v-if="i === 0">Must listen on the port in <code>PORT</code> or <code>{port}</code></small>
+        <span>Command</span>
+        <input v-model="p.start" class="field mono" type="text" placeholder="npm run dev, make run, …" :aria-describedby="i ? undefined : port" autocomplete="off" spellcheck="false">
       </label>
+      <small v-if="i === 0" :id="port">Must listen on the port in <code>PORT</code> or <code>{port}</code></small>
       <div class="program-form__line">
         <span>Folder</span>
         <AppSelect v-if="folders.length > 1" v-model="p.folder" aria-label="Folder" :options="folderOptions" />
@@ -59,14 +60,14 @@ function remove(i: number) {
         <input v-model="p.within" class="field mono" type="text" aria-label="Subfolder" placeholder="Subfolder" autocomplete="off" spellcheck="false">
       </div>
       <label>
-        <span>Environment file</span>
+        <span title="A file with environment variables">Environment</span>
         <input v-model="p.variables" class="field mono" type="text" placeholder=".env" autocomplete="off" spellcheck="false">
       </label>
       <button v-if="several" type="button" class="icon-btn sm program-form__remove" :aria-label="`Remove ${p.name || 'program'}`" title="Remove" @click="remove(i)"><AppIcon name="close" :size="13" /></button>
     </fieldset>
     <p v-if="saving.error.value" class="program-form__error" role="alert">{{ saving.error.value }}</p>
     <div class="program-form__foot">
-      <button type="button" class="btn quiet" @click="add"><AppIcon name="add" :size="14" /> Add program</button>
+      <button type="button" class="btn quiet" aria-label="Add program" @click="add"><AppIcon name="add" :size="14" /> Program</button>
       <button type="button" class="btn quiet program-form__cancel" @click="emit('close')">Cancel</button>
       <button type="submit" class="btn" :disabled="saving.busy()">{{ verb }}</button>
     </div>
@@ -109,8 +110,8 @@ label > span,
 .program-form__line > span:first-child {
   color: var(--ink-2);
 }
-label > small {
-  grid-column: 2;
+fieldset > small {
+  margin: -6px 0 0 124px;
   color: var(--ink-3);
   font-size: var(--fs-sm);
 }

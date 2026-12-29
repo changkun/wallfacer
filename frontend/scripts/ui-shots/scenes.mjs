@@ -237,19 +237,7 @@ const changed = (changes) => (page) => page.routeWebSocket('**/api/live*', (sock
 });
 
 /** Has the server say that the workspace has no task. */
-const withoutTasks = (page) => page.routeWebSocket('**/api/live*', (socket) => {
-  const server = socket.connectToServer();
-  let stream;
-  socket.onMessage((message) => {
-    const { open, path } = JSON.parse(message);
-    if (path?.endsWith('/tasks/stream')) stream = open;
-    server.send(message);
-  });
-  server.onMessage((message) => {
-    const isList = typeof message !== 'string' && message.readUInt32BE(0) === stream && message.includes('event: snapshot');
-    socket.send(isList ? Buffer.concat([message.subarray(0, 4), Buffer.from('event: snapshot\ndata: []\n\n')]) : message);
-  });
-});
+const withoutTasks = withEvents({ '/tasks/stream': { snapshot: () => [] } });
 
 /** Has the server say that the workspace has neither a task nor a spec. */
 const withoutWork = async (page) => {
@@ -658,7 +646,7 @@ export const SCENES = {
   shipping: { at: '/shipping', before: onItsWay },
   'shipping-reviews': { at: '/shipping', before: onItsWay, open: steps(press(/^Reviews and checks of Export/), press('Log'), (page) => page.getByText('want Monday').waitFor()) },
   'shipping-release': { at: '/shipping', before: onItsWay, open: press('Release…') },
-  'shipping-release-held': { at: '/shipping', before: releaseHeld, open: steps(press('Release…'), press('Release v0.4.1'), (page) => page.getByText('Allow hooks…').waitFor()), refused: 409 },
+  'shipping-release-held': { at: '/shipping', before: releaseHeld, open: steps(press('Release…'), press('Release v0.4.1'), (page) => page.getByText('Allow…').waitFor()), refused: 409 },
   'shipping-failing': { at: '/shipping', before: mainFails, open: press('Checks') },
   'shipping-here': { at: '/shipping' },
   'shipping-no-releases': { at: '/shipping', before: neverReleased },
@@ -676,7 +664,7 @@ export const SCENES = {
   'review-comment': { at: REVIEW, before: toReview, open: press('Comment on line 22') },
   production: { at: '/shipping', before: errorsInProduction, open: press(/^Details of TypeError: week/) },
   'production-older': { at: '/shipping?tab=errors', before: errorsInProduction, open: press('2 older') },
-  'production-repair': { at: '/shipping', before: errorsInProduction, open: press('Fix it') },
+  'production-repair': { at: '/shipping', before: errorsInProduction, open: press('Fix') },
   'production-down': { at: '/shipping', before: addressDown },
   'production-silent': { at: '/shipping?tab=errors', before: allIsWell },
   'production-sources': { at: '/shipping?tab=errors', before: allIsWell, open: press('Sources…') },
@@ -710,7 +698,8 @@ export const SCENES = {
   'chat-commands': { at: '/chat?view=chat', open: write('/') },
   'chat-attach': { at: '/chat?view=chat', open: adds('Attach') },
   'chat-attach-spec': { at: '/chat?view=chat', open: steps(adds('Attach'), (page) => page.getByRole('menuitem', { name: 'Spec…' }).click()) },
-  'chat-model': { at: '/chat?view=chat', open: press(/^Model:/) },
+  // A phone shows the model once somebody writes.
+  'chat-model': { at: '/chat?view=chat', open: steps((page) => page.getByRole('textbox', { name: 'Message' }).first().click(), press(/^Model:/)) },
   'chat-list': { at: '/chat', narrow: true },
   notes: { at: '/notes' },
   'notes-empty': { at: '/notes', before: answers('**/api/o/**/notes', { notes: [] }) },
@@ -729,7 +718,7 @@ export const SCENES = {
   'note-record': { at: '/notes', open: steps(openNote(/^Plan the week/), press('Record')) },
   'note-recording': {
     at: '/notes', before: takesSound,
-    open: steps(openNote(/^Plan the week/), press('Record'), press('Start recording'), (page) => page.getByRole('region', { name: 'Recording' }).getByText('0:01').waitFor()),
+    open: steps(openNote(/^Plan the week/), press('Record'), press('Start'), (page) => page.getByRole('region', { name: 'Recording' }).getByText('0:01').waitFor()),
   },
   'note-listening': { at: '/notes', before: withSound({ ...LONG, state: 'listening', done: 0.4 }), open: openNote(/^Plan the week/) },
   'note-not-heard': { at: '/notes', before: withSound({ ...LONG, state: 'failed', problem: 'refused' }), open: openNote(/^Plan the week/) },
@@ -750,14 +739,14 @@ export const SCENES = {
   'file-page': { at: '/files', open: openPage },
   'file-page-of-parts': { at: '/files', open: steps(openPage, pageOfParts) },
   'file-page-source': { at: '/files', open: steps(openPage, showSource) },
-  'file-page-delete': { at: '/files', open: steps(openPage, more(/^More for/), item('Delete page')) },
+  'file-page-delete': { at: '/files', open: steps(openPage, more(/^More for/), item('Delete')) },
   'file-pages-none': { at: '/files', before: answers('**/pages', { pages: [] }) },
   agents: { at: '/agents' },
   'agent-template': { at: '/agents/new/agent?template=bugs' },
   'workflow-step': { at: '/agents/workflow/careful-change', open: press(/^Test/) },
   'workflow-run': { at: '/agents/workflow/careful-change', open: press(/Show what is running/) },
   'workflow-new': { at: '/agents/new/workflow', open: press('Add agent') },
-  'workflow-hands-on': { at: '/agents/workflow/careful-change', open: chooseIn('Order', 'Agents hand off freely') },
+  'workflow-hands-on': { at: '/agents/workflow/careful-change', open: chooseIn('Order', 'Handoffs') },
   'workflow-try': { at: '/agents/workflow/careful-change', open: press('Try') },
   'workflow-gone': { at: '/agents/workflow/gone' },
   'agent-built-in': { at: '/agents/agent/commit-msg' },
@@ -778,12 +767,12 @@ export const SCENES = {
     before: answers('**/api/schedule?*', { problems: [{ account: 'a1', name: 'Team', code: 'refused', since: new Date().toISOString() }] }),
   },
   'schedule-new': { at: '/schedule', open: press('New event') },
-  'schedule-new-with': { at: '/schedule', open: steps(press('New event'), press('Automations: None'), (page) => page.getByRole('switch', { name: 'Start a task at the start' }).click()) },
+  'schedule-new-with': { at: '/schedule', open: steps(press('New event'), press('Automation: None'), (page) => page.getByRole('switch', { name: 'Task' }).click()) },
   'schedule-new-in': { at: '/schedule', before: withGoogle, open: steps(press('New event'), chooseIn('Calendar', /^mara/)) },
   'schedule-of-series': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit event')) },
-  'schedule-one-alone': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit event'), item('Edit this event')) },
+  'schedule-one-alone': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit event'), item('Event')) },
   'schedule-of-others': { at: '/schedule', before: withGoogle, open: press(/What counts as an hour/) },
-  'schedule-work': { at: '/schedule', open: steps(press('New event'), press('Task'), chooseIn('Repeat', 'Repeats')) },
+  'schedule-work': { at: '/schedule', open: steps(press('New event'), press('Task'), chooseIn('Repeat', 'Daily')) },
   routines: { at: '/schedule?tab=routines' },
   'routine-new': { at: '/schedule?tab=routines', open: press('New routine') },
   'routine-times': { at: '/schedule?tab=routines', open: steps(press('New routine'), press(/^Schedule/)) },
@@ -808,7 +797,7 @@ export const SCENES = {
     at: '/settings?tab=models',
     before: accounts(MARA, { by: 'shell' }, { claude: { works: false, answer: 'OAuth token has expired. Please obtain a new token or refresh your existing token.' }, others: { works: false, answer: 'The agent did not respond within 3 min. Check its sign-in and the network, then try again.' } }),
   },
-  'settings-models-none': { at: '/settings?tab=models', before: accounts(), open: press('Use an API key instead') },
+  'settings-models-none': { at: '/settings?tab=models', before: accounts(), open: press('API key') },
   'settings-models-signing-in': { at: '/settings?tab=models', before: accounts({ state: 'waiting', by: undefined }) },
   'settings-appearance': { at: '/settings?tab=appearance' },
   'settings-notifications': { at: '/settings?tab=notifications', open: (page) => page.getByRole('switch', { name: 'Daily summary' }).click() },

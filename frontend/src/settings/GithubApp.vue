@@ -10,11 +10,14 @@ import SettingsCard from '../ui/SettingsCard.vue';
 const props = defineProps<{ app: GitHubApp }>();
 const emit = defineEmits<{ saved: [connection: GitHubConnection] }>();
 
-const FIELDS: { id: keyof GitHubApp; label: string; placeholder: string }[] = [
+const FIELDS: { id: keyof GitHubApp; label: string; about?: string; placeholder: string }[] = [
   { id: 'client_id', label: 'Client ID', placeholder: 'Iv23…' },
-  { id: 'name', label: 'App name in its URL', placeholder: 'wallfacer' },
-  { id: 'url', label: 'GitHub Enterprise Server', placeholder: 'https://github.com' },
+  { id: 'name', label: 'Name', about: 'The name in the URL of the app', placeholder: 'wallfacer' },
+  { id: 'url', label: 'Server', about: 'GitHub Enterprise Server', placeholder: 'https://github.com' },
 ];
+
+/** GitHub's form for a new app has no way to switch this on for the person. */
+const FLOW = 'Of an app with device flow enabled';
 
 const typed = reactive({ ...props.app });
 const reset = () => Object.assign(typed, props.app);
@@ -36,10 +39,11 @@ function discard() {
 
 <template>
   <SettingsCard title="GitHub app">
-    <label v-for="f in FIELDS" :key="f.id" class="row row-stacks">
+    <template #state><a class="btn quiet" :href="form" target="_blank" rel="noopener" aria-label="Create a GitHub app">Create <AppIcon name="external" /></a></template>
+    <label v-for="f in FIELDS" :key="f.id" class="row row-field">
       <span class="row-main">
-        <span class="row-title">{{ f.label }}</span>
-        <span v-if="f.id === 'client_id'" class="row-help"><a class="link" :href="form" target="_blank" rel="noopener">Create a GitHub app with device flow <AppIcon name="external" :size="11" /></a></span>
+        <span class="row-title" :title="f.about">{{ f.label }}</span>
+        <span v-if="f.id === 'client_id'" class="row-help">{{ FLOW }}</span>
       </span>
       <input v-model="typed[f.id]" class="row-end field" type="text" :aria-label="f.label" :placeholder="f.placeholder" autocomplete="off" spellcheck="false">
     </label>
