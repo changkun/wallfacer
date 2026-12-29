@@ -216,7 +216,7 @@ export const useChatStore = defineStore('chats', () => {
     open, planning, choose, shows,
     talk, kept, keep, known: talks.known,
     running: sending.running, busy: sending.busy, isAnswering: sending.isAnswering,
-    send: sending.send, stop: sending.stop,
+    send: sending.send, giveBack: sending.giveBack, stop: sending.stop,
     waiting: sending.waiting, takeBack: sending.takeBack,
     rename, setArchived, remove, clear, undo,
   };

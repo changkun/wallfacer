@@ -222,5 +222,5 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
   }
   onScopeDispose(reset);
 
-  return { running, busy, isAnswering, waiting, learn, catchUp, send, stop, takeBack, reset };
+  return { running, busy, isAnswering, waiting, learn, catchUp, send, giveBack, stop, takeBack, reset };
 }

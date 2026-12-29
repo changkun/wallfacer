@@ -4,6 +4,7 @@ import { defineStore } from 'pinia';
 import { onScopeDispose, ref, watchEffect } from 'vue';
 import type { AttachedFile } from '../api/types';
 import { getStored, setStored } from '../lib/storage';
+import { useSubjectStore } from './subject';
 
 const KEY = 'wallfacer-chat-window-open';
 
@@ -23,7 +24,11 @@ export const useChatWindowStore = defineStore('chatWindow', () => {
     open.value = on;
     setStored(KEY, String(on));
   }
-  function toggle() { show(!open.value); }
+  /** For the chat button, its key and its command: opens the window with what the page shows attached, or closes it. */
+  function toggle() {
+    if (!open.value) useSubjectStore().attach();
+    show(!open.value);
+  }
   function say(text: string) {
     outbox.value.push(text);
     show();

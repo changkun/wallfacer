@@ -122,6 +122,7 @@ defineExpose({
   <div class="files-field" :class="{ 'files-field--over': over }" @dragover.capture="onDragOver" @dragleave="onDragLeave" @drop.capture="onDrop" @paste.capture="onPaste">
     <MarkdownField ref="field" v-model="text" :label="label" :placeholder="placeholder" :rows="rows" :sources="sources" :line="line" @keydown="emit('keydown', $event)">
       <template #under>
+        <slot name="with" />
         <FileList class="files-field__list" label="Files that go with the text" removable :files="files.map(at)" :coming="coming.map((c) => c.file.name)" @remove="remove" />
       </template>
       <button v-if="!line" type="button" class="icon-btn sm" aria-label="Add files" title="Add files. They can be dropped or pasted here as well." @mousedown.prevent @click="chooser?.click()"><AppIcon name="attach" :size="15" /></button>

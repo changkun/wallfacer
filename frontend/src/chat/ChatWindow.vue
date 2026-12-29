@@ -6,7 +6,7 @@ import AppIcon from '../ui/AppIcon.vue';
 import { focusPlace, giveFocusBack, type FocusPlace } from '../ui/keptFocus';
 import { layerOpen } from '../ui/layers';
 import { useToastStore } from '../ui/toast';
-import { reason } from '../ui/action';
+import { reason, useAction } from '../ui/action';
 import { hint } from '../ui/shortcuts';
 import { useWindowChat } from './about';
 import { useChatStore } from './chats';
@@ -14,6 +14,7 @@ import ChatTitle from './ChatTitle.vue';
 import { useChatWindowStore } from './chatWindow';
 import ConversationView from './ConversationView.vue';
 import { useChatPrefs } from './prefs';
+import { useSubjectStore, withSubject, type Subject } from './subject';
 import { NEW } from './talks';
 import { useWindowFrame, type Edges } from './windowFrame';
 
@@ -70,6 +71,18 @@ watch(() => chatWindow.begun, async (begun) => {
   await nextTick();
   talk.value?.focus();
 }, { immediate: true, flush: 'post' });
+
+// What was attached stays with a message that is begun, also when the page shows something else.
+const subject = useSubjectStore();
+const keeping = useAction(async (to: string, it: Subject) => {
+  const { text, files } = await withSubject({ text: '' }, it);
+  const { text: written, files: chosen } = chats.kept(to);
+  chats.keep(to, { text: [written.trimEnd(), text].filter(Boolean).join('\n\n'), files: [...chosen, ...files] });
+}, { failed: 'What was attached is not with the message any more.' });
+watch(() => subject.left, (it) => {
+  const { text, files } = chats.kept(key.value);
+  if (it && (text.trim() || files.length)) void keeping.run(key.value, it);
+}, { flush: 'sync' });
 </script>
 
 <template>

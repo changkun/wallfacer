@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// What the next message is about, in the box in which it is written.
+// What the next message is about, among the tools of the field. A spec that was chosen is
+// above them, see SubjectLine.
 import { onMounted } from 'vue';
 import { useSpecStore } from '../stores/specs';
 import AppSelect from '../ui/AppSelect.vue';
@@ -14,7 +15,7 @@ onMounted(() => { if (!specs.tree.length) void specs.fetchTree(); });
 
 <template>
   <div v-if="task" class="about"><span class="about__word">About</span> <span class="about__name" :title="task">the prompt of “{{ task }}”</span></div>
-  <div v-else-if="choices.length > 1" class="about">
+  <div v-else-if="!spec && choices.length > 1" class="about">
     <span class="about__word">About</span> <AppSelect small class="about__spec" :model-value="spec" :options="choices" aria-label="What the message is about" @update:model-value="choose" />
   </div>
 </template>

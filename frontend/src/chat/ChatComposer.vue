@@ -11,7 +11,10 @@ import AppIcon from '../ui/AppIcon.vue';
 import { firstWord, type Source } from '../ui/markdown/useSuggestions';
 import AboutLine from './AboutLine.vue';
 import { useAbout } from './about';
+import SubjectLine from './SubjectLine.vue';
+import { useSubjectStore, withSubject, type Subject } from './subject';
 import { useChatStore } from './chats';
+import type { Begun } from './chatWindow';
 import { useCommands } from './commands';
 import { fileSource } from './mentions';
 import { ENTER, MOD_ENTER, useChatPrefs } from './prefs';
@@ -28,6 +31,7 @@ const rules = useRulesStore();
 const prefs = useChatPrefs();
 const commands = useCommands();
 const about = useAbout(() => props.chat);
+const subject = useSubjectStore();
 
 const field = ref<InstanceType<typeof FilesField> | null>(null);
 const text = computed({
@@ -56,9 +60,20 @@ const SOURCES = [fileSource, commandSource];
 const missing = ref('');
 watch([text, files, about.spec, () => props.chat], () => { missing.value = ''; });
 
-const sending = useAction(async (key: string, message: string, given: AttachedFile[]) => {
+/** Takes what is attached into the message. Without it the message is not sent, and is in the field again. */
+async function complete(key: string, message: Begun, attached: Subject | null) {
+  if (!attached) return message;
+  try {
+    return await withSubject(message, attached);
+  } catch (e) {
+    chats.giveBack(key, message);
+    subject.attach();
+    throw e;
+  }
+}
+const sending = useAction(async (key: string, message: string, given: AttachedFile[], attached: Subject | null = null) => {
   const { spec } = about;
-  const out = { text: message, files: given, model: prefs.model, spec: spec.value };
+  const out = { ...await complete(key, { text: message, files: given }, attached), model: prefs.model, spec: spec.value };
   emit('sent');
   about.moved(key, await chats.send(key, out));
 }, { failed: 'The message was not sent.', inline: true, key: (key) => key });
@@ -66,12 +81,14 @@ watch(() => props.chat, sending.clearError);
 
 function send() {
   const message = text.value.trim();
-  if (!message && !files.value.length) return;
+  const { attached } = subject;
+  if (!message && !files.value.length && !attached) return;
   missing.value = field.value?.problem ?? '';
   if (missing.value) return;
   const given = files.value;
   chats.keep(props.chat, { text: '', files: [] });
-  void sending.run(props.chat, message, given);
+  subject.detach();
+  void sending.run(props.chat, message, given, attached);
 }
 const stopping = useAction((id: string) => chats.stop(id), { failed: 'The answer was not stopped.' });
 
@@ -101,12 +118,13 @@ defineExpose({
   <div class="composer">
     <p v-if="missing || sending.error.value" class="composer__error" role="alert"><AppIcon name="alert" :size="14" /> {{ missing || sending.error.value }}</p>
     <FilesField ref="field" v-model="text" v-model:files="files" :of="chat" label="Message" :placeholder="asks ?? 'Message the agent…'" :rows="asks ? 2 : 1" :sources="SOURCES" @keydown="onKeydown">
+      <template #with><SubjectLine :chat="chat" /></template>
       <AboutLine :chat="chat" />
       <ModelField v-model="prefs.model" small :rules="rules.here" class="composer__model" label="Model for the next message" />
       <button
         v-if="answering" type="button" class="icon-btn" aria-label="Stop" title="Stop the answer" :disabled="stopping.busy() || chats.talk(chat).stopping" @click="stopping.run(chat)"
       ><AppIcon name="stop" :size="14" /></button>
-      <button type="button" class="icon-btn solid" aria-label="Send" :disabled="!(text.trim() || files.length) || !!field?.problem || sending.busy(chat)" :title="`Send (${sendKeys})`" @click="send"><AppIcon name="send" :size="15" /></button>
+      <button type="button" class="icon-btn solid" aria-label="Send" :disabled="!(text.trim() || files.length || subject.attached) || !!field?.problem || sending.busy(chat)" :title="`Send (${sendKeys})`" @click="send"><AppIcon name="send" :size="15" /></button>
     </FilesField>
   </div>
 </template>

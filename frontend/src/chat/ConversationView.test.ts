@@ -96,7 +96,7 @@ describe('writing a message', () => {
     expect(listed('Files that go with the text')).toEqual([]);
     const [there] = document.querySelectorAll('[aria-label="Files that came with the message"] a');
     expect(there.getAttribute('href')).toBe(`/api/o/local/w/one/agent/sessions/${server.posted()[0].thread}/files/f1.txt`);
-    expect(document.querySelector('h1')!.textContent).toBe('wanted.png');
+    expect(document.querySelector('.title__name')!.textContent).toBe('wanted.png');
     // The next one waits, and comes back into the field with its file.
     await write('and this');
     await drop(box(), { files: [aFile('more.txt')] });
@@ -397,7 +397,7 @@ describe('messages that wait', () => {
     await press('New chat');
     await write('second');
     await press('Send');
-    expect(document.querySelector('h1')!.textContent).toBe('second');
+    expect(document.querySelector('.title__name')!.textContent).toBe('second');
     expect(waits()).toContain('Waiting for “Rail” to finish.');
     expect(() => control('Stop')).toThrow();
     await press('Edit the message');
@@ -451,7 +451,7 @@ describe('the page', () => {
   it('has the name of the chat as its heading, and keeps a name that was not saved', async () => {
     serveChats([aChat('a', 'Rail')], { 'PATCH /agent/sessions/a': (b: { name?: string }) => (b.name ? new Refusal(500, 'The disk is full.') : aChat('a', 'Rail')) });
     await page();
-    expect(document.querySelector('h1')!.textContent).toBe('Rail');
+    expect(document.querySelector('.title__name')!.textContent).toBe('Rail');
     await press('More for “Rail”');
     await press('Rename');
     await fill(field('Name of the chat'), 'Trains');
@@ -480,7 +480,7 @@ describe('the page', () => {
     expect(server.state.chats.find((c) => c.id === 'b')!.archived).toBe(true);
     await press(/^Archived/);
     await press('Restore “Docs”');
-    expect(document.querySelector('h1')!.textContent).toBe('Docs');
+    expect(document.querySelector('.title__name')!.textContent).toBe('Docs');
   });
 
   it('says that the chats could not be loaded', async () => {
