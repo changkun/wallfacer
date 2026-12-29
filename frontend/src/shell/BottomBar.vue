@@ -8,17 +8,14 @@ import { oneThing } from '../ui/bar';
 import { vMarker } from '../ui/motion';
 import { useKeyboard } from '../lib/keyboard';
 import { PHONE, useMedia } from '../lib/useSize';
-import { useWaitingErrors } from '../production/waiting';
-import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { useBranchesStore } from './branches';
 import { PHONE_PAGES, pageOf } from './nav';
 import { useNewTasks } from './useNewTasks';
+import { useWaits } from './waits';
 
 const route = useRoute();
 const ui = useUiStore();
-const tasks = useTaskStore();
-const errors = useWaitingErrors();
 const branches = useBranchesStore();
 const hasNewTasks = useNewTasks();
 
@@ -26,14 +23,10 @@ const phone = useMedia(PHONE);
 const { up: keyboard } = useKeyboard();
 
 const current = computed(() => PHONE_PAGES.find((p) => p.id === pageOf(route)?.id));
-const needsYou = computed(() => {
-  const { waiting, failed } = tasks.counts;
-  return { total: waiting + failed, text: [waiting && `${waiting} waiting`, failed && `${failed} failed`].filter(Boolean).join(', ') };
-});
-/** What an entry says besides its name: with a number, or with a dot alone. */
-const says = computed<Record<string, { text: string; count?: number; wrong?: boolean } | undefined>>(() => ({
-  board: needsYou.value.total ? { text: needsYou.value.text, count: needsYou.value.total } : hasNewTasks.value ? { text: 'New tasks' } : undefined,
-  shipping: errors.words ? { text: errors.words, wrong: true } : undefined,
+const waits = useWaits();
+/** What an entry has besides its name: a number, or a dot alone. */
+const more = computed<Record<string, { text: string; count?: number } | undefined>>(() => ({
+  ...waits.value, board: waits.value.board ?? (hasNewTasks.value ? { text: 'New tasks' } : undefined),
 }));
 </script>
 
@@ -41,12 +34,12 @@ const says = computed<Record<string, { text: string; count?: number; wrong?: boo
   <nav v-if="phone && !oneThing" v-marker class="bottom-bar frost frost--float" :class="{ 'bottom-bar--away': keyboard }" aria-label="Main pages">
     <RouterLink
       v-for="page in PHONE_PAGES" :key="page.id" :to="page.to" class="bottom-bar__entry" :aria-current="page === current ? 'page' : undefined"
-      :aria-label="says[page.id] ? `${page.label}, ${says[page.id]!.text}` : undefined"
+      :aria-label="more[page.id] ? `${page.label}, ${more[page.id]!.text}` : undefined"
     >
       <AppIcon :name="page.icon" :size="20" />
       <span>{{ page.label }}</span>
-      <span v-if="says[page.id]?.count" class="bottom-bar__count" aria-hidden="true">{{ says[page.id]!.count }}</span>
-      <span v-else-if="says[page.id]" class="bottom-bar__dot" :class="{ 'bottom-bar__dot--wrong': says[page.id]!.wrong }" />
+      <span v-if="more[page.id]?.count" class="bottom-bar__count" aria-hidden="true">{{ more[page.id]!.count }}</span>
+      <span v-else-if="more[page.id]" class="bottom-bar__dot" />
     </RouterLink>
     <button
       type="button" class="bottom-bar__entry" :aria-expanded="ui.railOpen" :aria-current="current ? undefined : 'true'"
@@ -124,9 +117,6 @@ const says = computed<Record<string, { text: string; count?: number; wrong?: boo
   height: 7px;
   border-radius: 50%;
   background: var(--accent);
-}
-.bottom-bar__dot--wrong {
-  background: var(--err);
 }
 /* The color of the buttons that More leads to. */
 .bottom-bar__dot--waits {
