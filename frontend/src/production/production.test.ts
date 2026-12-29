@@ -106,9 +106,9 @@ test('a task that repairs an error is read before an agent gets it', async () =>
   });
   await press('Fix it');
   expect(textIn(field('Prompt'))).toBe('The users of this project have an error.');
-  expect(document.body.textContent).not.toContain('one per paragraph'); // it is one error
+  expect(document.body.textContent).not.toContain('Split into'); // it is one error
   server.says.state = at({ errors: [anError({ repair: { task: { id: 't9', title: 'Total' }, stage: 'in_work', tag: '', at: null } })] });
-  await press('Add task');
+  await press('Add');
   expect(server.sent('POST /tasks')).toEqual([{
     prompt: 'The users of this project have an error.',
     about: { kind: 'error', source: 's1', id: '71', title: 'TypeError: total is undefined', url: 'https://acme.sentry.example/71' },

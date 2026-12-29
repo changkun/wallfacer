@@ -214,7 +214,7 @@ describe('a task of the others', () => {
     const { router } = await open([linked('next', {}, { needs: ['parser', 'unknown'] })], aView([
       aBoardTask('next', { id: 't-next', owner: 'ada', carried: 'here', needs: ['parser', 'unknown'] }), aBoardTask('parser', { owner: 'bo', status: 'in_progress' }),
     ]), { ...about, 'GET /team/tasks/parser': aDetail(aBoardTask('parser')) });
-    expect(wordsOf(card('next'))).toContain('Blocked by 1 task');
+    expect(wordsOf(card('next'))).toContain('Blocked');
     await press('next');
     await press(/^parser/, dialog());
     expect(router.currentRoute.value.query).toEqual({ team: 'parser' });
@@ -236,7 +236,7 @@ describe('a task on this computer', () => {
 
   it('is handed to somebody else with its work', async () => {
     const { server } = await open(...both({ status: 'waiting', session_id: 's', worktree_paths: { '/srv/app': '/tmp/w' } }), { ...about, 'POST /team/tasks/t-mine/owner': {} }, '/board?task=mine');
-    await more('Hand over…');
+    await more('Assign…');
     expect(wordsOf(dialog())).toContain('its work so far is shared as a branch');
     await choose('New assignee', /^Chen/);
     await press('Hand over', dialog());
@@ -246,7 +246,7 @@ describe('a task on this computer', () => {
 
   it('stays with the person when it could not be handed over', async () => {
     await open(...both(), { ...about, 'POST /team/tasks/t-mine/owner': new Refusal(502, 'The work could not be pushed.') }, '/board?task=mine');
-    await more('Hand over…');
+    await more('Assign…');
     expect(wordsOf(dialog())).not.toContain('is shared as a branch');
     await press('Hand over', dialog());
     expect(alerts()).toEqual(['The task was not handed over. The work could not be pushed.']);
@@ -266,7 +266,7 @@ describe('a task on this computer', () => {
   it('is cancelled for the team when it is deleted, and says so before', async () => {
     const { server } = await open(...both(), { ...about, 'DELETE /tasks/mine': null }, '/board?task=mine');
     await more('Delete');
-    expect(wordsOf(dialog())).toContain('Your team sees it as cancelled. Hand it over instead to give it to a teammate.');
+    expect(wordsOf(dialog())).toContain('Your team sees it as cancelled. Assign it to a teammate instead.');
     expect(server.sent('DELETE /tasks/mine')).toEqual([]);
   });
 
@@ -300,7 +300,7 @@ describe('a new task', () => {
     await fill(field('Description', dialog()), 'Round the totals');
     expect(control('Project', dialog()).textContent).toContain('Reports');
     await choose('Project', 'Search');
-    await press('Add task', dialog());
+    await press('Add', dialog());
     expect(server.sent('POST /team/tasks')).toEqual([expect.objectContaining({ project: 'p2', ask: 'bo' })]);
   });
 
@@ -317,7 +317,7 @@ describe('a new task', () => {
     // The title does not repeat the text while it is empty.
     expect((field('Title', dialog()) as HTMLInputElement).placeholder).toBe('Title');
     await fill(field('Title', dialog()), 'Rounding');
-    await press('Add task', dialog());
+    await press('Add', dialog());
     expect(server.sent('POST /team/tasks')).toEqual([{
       title: 'Rounding', text: 'Round the totals', criteria: '', project: '', tags: [], needs: [], files: [{ ...aKept('f1', 'totals.txt') }], ask: 'bo',
     }]);

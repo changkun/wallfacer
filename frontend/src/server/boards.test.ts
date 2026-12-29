@@ -164,7 +164,7 @@ describe('a task', () => {
     expect(facts('parser')).toContain('New message from Bo');
     await press('parser');
     expect(at()).toBe('/o/acme?board=app&task=parser');
-    await press('Show 4 earlier');
+    await press('4 earlier');
     const said = [...dialog().querySelectorAll('.thread li')].map(wordsOf);
     expect(said).toEqual([
       'You created the task 9h ago', 'You asked Chen to take it 8h ago', 'Chen declined 7h ago', 'You asked someone to take it 6h ago', 'You withdrew the request 5h ago',
