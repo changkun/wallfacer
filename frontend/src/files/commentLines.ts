@@ -109,7 +109,7 @@ export function commentLines(press: (line: number) => void): Extension {
         display: 'grid', placeItems: 'center', width: '18px', height: '20px', margin: '0 0 0 2px', padding: '0',
         border: 'none', borderRadius: 'var(--r-xs)', background: 'none', color: 'var(--ink-3)', opacity: '0', cursor: 'pointer',
       },
-      '.cm-comments button:is(:hover, :focus-visible, .is-current, .is-sign)': { opacity: '1' },
+      '.cm-comments button:hover, .cm-comments button:focus-visible, .cm-comments button.is-current, .cm-comments button.is-sign': { opacity: '1' },
       '.cm-comments button:hover': { background: 'var(--bg-hover)', color: 'var(--ink)' },
       '.cm-comments button.is-sign': { color: 'var(--accent-ink)' },
       '.cm-comments button.is-done': { color: 'var(--ink-3)' },

@@ -391,6 +391,7 @@ describe('what a component may set by itself', () => {
       'LinesField.vue .lines-field > .field',
       'LostComments.vue .lost pre',
       'OverviewTab.vue .overview__problem',
+      'ProblemCard.vue .problem__code',
       'ProgramCommands.vue .programs code',
       'ProgramForm.vue .field.mono',
       'ProgramOffer.vue .offer__row code',

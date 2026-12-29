@@ -142,21 +142,6 @@ function hooked(task: Task, moment: 'done' | 'landed' = 'done'): Note | null {
   return note(ended('failed'), 'failed', 'err') ?? note(ended('impossible'), 'could not run', 'warn') ?? (moment === 'landed' ? note(ended('stopped'), 'was interrupted', 'warn') : null);
 }
 
-/** What its agent has asked the person at the end of its work, or ''. */
-export function questionOf(task: Task): string {
-  if (task.status !== 'waiting' || waitsForHost(task) || task.asked?.length || task.held_hooks || isCutOff(task)) return '';
-  const last = lastWords(task.result);
-  return last?.asks ? last.text : '';
-}
-
-/**
- * Whether the work that waits for the person leaves something open: a check has not passed it or
- * could not run, a requirement has no proof, or its agent asks something. To accept it is not the
- * next step then.
- */
-export const leavesOpen = (task: Task): boolean => task.status === 'waiting' && !waitsForHost(task)
-  && (task.landing?.stop?.problem === 'check' || !!questionOf(task) || [hooked(task), unchecked(task), tested(task), reviewed(task)].some((n) => n && n.tone !== 'ok'));
-
 /** The hooks of a repository that the person has to allow before the task goes on, or anything follows its merge. */
 const toAllow = ({ held_hooks: held }: Task): Note | null => (held ? { text: 'Hooks to allow', tone: 'warn', title: `From ${HOOK_FILE} of ${basename(held.folder)}` } : null);
 

@@ -169,9 +169,8 @@ saved.
 A save names the version that the drawing was made from. When the server has
 another one, both drawings are put together and saved again (`merge.ts`):
 
-- Excalidraw's `reconcileElements` decides about a shape that both sides have
-  changed, by its version. One that was not changed here is taken as it comes, because an
-  agent may count the version of a shape anew.
+- A shape that was not changed here is taken as it comes, because an agent may count the
+  version of a shape anew.
 - A shape that only one side has is new there, or was deleted on the other side.
   The versions of the last common drawing tell which. A shape that was changed on
   one side and deleted on the other stays.
@@ -194,7 +193,7 @@ before the window is closed.
 Beside the name of the drawing the bar says **Saved**, **Saving…** or **Not saved**. A failed save has its
 reason above the canvas and is tried again after 2 seconds, then after longer
 times up to 30. A drawing that the server refuses is sent again only after a
-change or by **Try again**. A failed load shows the reason and no canvas, since
+change or by **Retry**. A failed load shows the reason and no canvas, since
 an empty one would invite to draw over what is there.
 
 ### Artifacts

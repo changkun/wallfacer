@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Component } from 'vue';
 import type { GraphNode, Project, SpecNode } from '../api/types';
 import { GLYPH_COLOR } from '../lib/labels';
-import type { HookRun } from '../api/types.gen';
 import { useChatStore } from '../chat/chats';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { useProjectsStore } from '../projects/projects';

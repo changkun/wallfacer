@@ -15,7 +15,7 @@ defineEmits<{ take: []; aside: [] }>();
       <span class="row-help" :title="found(offer, tag)">{{ found(offer, tag) }}</span>
     </div>
     <div class="row-end">
-      <button type="button" class="btn" :class="{ ghost: !first }" :disabled="busy" @click="$emit('take')">Use</button>
+      <button type="button" class="btn" :class="first ? 'sm' : 'quiet lead'" :disabled="busy" @click="$emit('take')">Use</button>
       <slot />
       <button type="button" class="icon-btn" aria-label="Dismiss" title="Dismiss" @click="$emit('aside')"><AppIcon name="close" :size="14" /></button>
     </div>

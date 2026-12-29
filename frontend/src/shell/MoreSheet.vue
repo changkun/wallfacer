@@ -1,0 +1,98 @@
+<script setup lang="ts">
+// What the bar at the foot of a phone has no room for, in a sheet that comes from there: the
+// workspace with its branches, what runs, the other pages, the account, and the search, which
+// stands where the thumb is. The bar is away while a page shows one thing, and its pages are
+// here then.
+import { computed, watch } from 'vue';
+import { RouterLink, useRoute } from 'vue-router';
+import AppDialog from '../ui/AppDialog.vue';
+import AppIcon from '../ui/AppIcon.vue';
+import { oneThing } from '../ui/bar';
+import { useConfigStore } from '../stores/config';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { useUiStore } from '../stores/ui';
+import AccountMenu from './AccountMenu.vue';
+import { MENU_PAGES, PHONE_PAGES, SHELF_PAGES, pageOf } from './nav';
+import { usePageSigns } from './pageSigns';
+import PageTile from './PageTile.vue';
+import RunningList from './RunningList.vue';
+import WorkspaceBranches from './WorkspaceBranches.vue';
+import WorkspaceMenu from './WorkspaceMenu.vue';
+
+const route = useRoute();
+const config = useConfigStore();
+const workspace = useOpenWorkspaceStore();
+const ui = useUiStore();
+const signs = usePageSigns();
+
+const page = computed(() => pageOf(route)?.id);
+// Without a workspace the others all lead to its first page.
+const pages = computed(() => [...(workspace.id ? [...(oneThing.value ? PHONE_PAGES : []), ...SHELF_PAGES] : []), ...MENU_PAGES]);
+const newer = computed(() => config.server?.newer?.version);
+
+// The search opens the menu of workspaces, which is in the sheet.
+const open = computed(() => ui.showMore || ui.showWorkspaces);
+function close() {
+  ui.showMore = false;
+  ui.showWorkspaces = false;
+}
+watch([() => route.fullPath, () => workspace.id], close);
+
+function search() {
+  close();
+  ui.showPalette = true;
+}
+</script>
+
+<template>
+  <AppDialog :open="open" title="More" @close="close">
+    <div class="more">
+      <div v-if="workspace.id" class="more__workspace">
+        <WorkspaceMenu :collapsed="false" />
+        <WorkspaceBranches />
+      </div>
+      <RunningList />
+      <nav class="more__pages" aria-label="Pages">
+        <PageTile v-for="p in pages" :key="p.id" class="more__page" :icon="p.icon" :label="p.label" :to="p.to" :current="p.id === page" :sign="signs[p.id]" @click="close" />
+      </nav>
+      <RouterLink v-if="newer" to="/settings?tab=about" class="btn quiet block" :aria-current="undefined" @click="close">
+        <AppIcon name="download" :size="14" /> Update <span class="more__version">{{ newer }}</span>
+      </RouterLink>
+      <AccountMenu v-if="config.server?.auth_enabled" account :collapsed="false" />
+      <div v-if="workspace.id" class="field-wrap">
+        <AppIcon name="search" :size="14" />
+        <button type="button" class="field more__search" @click="search">Search</button>
+      </div>
+    </div>
+  </AppDialog>
+</template>
+
+<style scoped>
+.more {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+/* What can be pressed begins where the text of the sheet does. */
+.more__workspace,
+.more > .running {
+  margin-inline: -8px;
+}
+.more__pages {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.more__page {
+  min-height: 56px;
+  color: var(--ink-2);
+}
+.more__version {
+  margin-left: auto;
+  color: var(--ink-3);
+}
+.more__search {
+  color: var(--ink-3);
+  text-align: left;
+}
+</style>

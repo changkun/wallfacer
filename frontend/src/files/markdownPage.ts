@@ -3,6 +3,8 @@
 import { renderDocument } from '../lib/markdown';
 import { pathIn } from '../lib/paths';
 
+export const isMarkdown = (path: string) => /\.(md|markdown)$/i.test(path);
+
 /** What tools read at the top of a file. As Markdown it would be a line and a heading. */
 const FRONT = /^---\r?\n([\s\S]*?\r?\n)---[ \t]*(?:\r?\n|$)/;
 

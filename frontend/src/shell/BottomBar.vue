@@ -1,12 +1,11 @@
 <script setup lang="ts">
-// The bar at the foot of a phone, with the pages that are used most, and the rail for all
+// The bar at the foot of a phone, with the pages that are used most, and the sheet for all
 // others. It is away while the page shows one thing (useOneThing) or the keyboard is up.
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { oneThing } from '../ui/bar';
 import { vMarker } from '../ui/motion';
 import { useKeyboard } from '../lib/keyboard';
-import { PHONE, useMedia } from '../lib/useSize';
 import { useUiStore } from '../stores/ui';
 import { useBranchesStore } from './branches';
 import { PHONE_PAGES, pageOf } from './nav';
@@ -16,20 +15,20 @@ import PageTile from './PageTile.vue';
 const route = useRoute();
 const ui = useUiStore();
 const branches = useBranchesStore();
+branches.follow();
 const signs = usePageSigns();
 /** The buttons for it are behind More. */
 const atMore = computed<PageSign | undefined>(() => (branches.words ? { text: branches.words, waits: true } : undefined));
 
-const phone = useMedia(PHONE);
 const { up: keyboard } = useKeyboard();
 
 const current = computed(() => PHONE_PAGES.find((p) => p.id === pageOf(route)?.id));
 </script>
 
 <template>
-  <nav v-if="phone && !oneThing" v-marker class="bottom-bar frost frost--float" :class="{ 'bottom-bar--away': keyboard }" aria-label="Main pages">
+  <nav v-if="!oneThing" v-marker class="bottom-bar frost frost--float" :class="{ 'bottom-bar--away': keyboard }" aria-label="Main pages">
     <PageTile v-for="p in PHONE_PAGES" :key="p.id" class="bottom-bar__entry" :icon="p.icon" :label="p.label" :to="p.to" :current="p === current" :sign="signs[p.id]" />
-    <PageTile class="bottom-bar__entry" icon="menu" label="More" :current="!current" :sign="atMore" :aria-expanded="ui.railOpen" @click="ui.railOpen = true" />
+    <PageTile class="bottom-bar__entry" icon="menu" label="More" :current="!current" :sign="atMore" aria-haspopup="dialog" :aria-expanded="ui.showMore" @click="ui.showMore = true" />
   </nav>
 </template>
 

@@ -7,6 +7,7 @@ import { elapsed } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
+import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
 import CheckLog from './CheckLog.vue';
@@ -48,7 +49,7 @@ const took = (check: Check) => (check.started_at ? elapsed(check.started_at, che
           <span v-else class="check__name">{{ check.name }}</span>
           <span class="check__text">{{ [took(check), check.required && 'required', check.text].filter(Boolean).join(' · ') }}</span>
           <template v-if="check.id && check.state === 'failed'">
-            <button type="button" class="btn quiet" :aria-expanded="log === check.id" @click="log = log === check.id ? 0 : check.id">Log</button>
+            <button type="button" class="btn quiet" :aria-expanded="log === check.id" @click="log = log === check.id ? 0 : check.id">Log <AppIcon class="check__arrow" name="chevron-down" :size="12" /></button>
             <button type="button" class="btn quiet" :disabled="rerun.busy(String(check.id))" @click="rerun.run(check)">Rerun</button>
           </template>
           <div v-if="log === check.id && check.id" class="check__log"><CheckLog :folder="folder" :job="check.id" /></div>
@@ -93,6 +94,12 @@ a.check__name:hover {
   font-size: var(--fs-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.check__arrow {
+  transition: transform var(--dur-hover);
+}
+[aria-expanded='true'] > .check__arrow {
+  transform: rotate(180deg);
 }
 .check__log {
   flex: 1 1 100%;

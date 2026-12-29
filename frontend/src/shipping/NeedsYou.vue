@@ -6,10 +6,10 @@ import AddressDown from '../production/AddressDown.vue';
 import ErrorRow from '../production/ErrorRow.vue';
 import type { State } from '../production/production';
 import BranchFailure from './BranchFailure.vue';
-import BrokenRow from './BrokenRow.vue';
 import ComingRow from './ComingRow.vue';
 import DeploymentRow from './DeploymentRow.vue';
 import type { Page } from './facts';
+import FailedRelease from './FailedRelease.vue';
 import { needsOf } from './needs';
 
 const props = defineProps<{ page: Page; /** Nothing while no source is connected. */ production?: State }>();
@@ -27,9 +27,7 @@ const needs = computed(() => needsOf(props.page, props.production));
         v-for="{ repository: r, failure } in needs.failing" :key="r.folder"
         :branch="several ? `${r.branch} of ${r.name}` : r.branch" :folder="r.folder" :failure="failure" @changed="$emit('changed')"
       />
-      <BrokenRow v-for="{ repository: r, failed } in needs.unreleased" :key="`${r.folder} release`" :title="`${failed.version}${several ? ` of ${r.name}` : ''} was not released`" :label="`Release of ${r.name}`">
-        <p>{{ failed.reason }}</p>
-      </BrokenRow>
+      <FailedRelease v-for="{ repository: r, failed } in needs.unreleased" :key="`${r.folder} release`" :failed="failed" :folder="r.folder" :of="several ? r.name : undefined" />
       <ErrorRow v-for="note in needs.errors" :key="`${note.source} ${note.fault.id}`" :note="note" @changed="$emit('errorsChanged')" />
       <ComingRow v-for="{ work, repository } in needs.works" :key="`${work.repository} ${work.pull?.number}`" :work="work" :repository="repository" :several="several" @changed="$emit('changed')" />
       <DeploymentRow v-for="d in needs.deployments" :key="`${d.environment} ${d.commit}`" :deployment="d" />

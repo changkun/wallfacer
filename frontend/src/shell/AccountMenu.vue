@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // The menu at the foot of the rail: Settings, Analytics, Docs, the shortcuts and the theme, and the
 // account where the server has a sign-in. It is there without one as well,
-// because it is the way to the settings.
-import { computed, ref, watch } from 'vue';
+// because it is the way to the settings. The sheet of a phone has those pages itself, and there it
+// is the account alone.
+import { computed, ref } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import SpentLately from '../analytics/SpentLately.vue';
@@ -13,8 +14,6 @@ import { useAction } from '../ui/action';
 import { useLayer } from '../ui/layers';
 import { usePlace } from '../ui/place';
 import { hint } from '../ui/shortcuts';
-import { useWhileSeen } from '../ui/whileSeen';
-import { PHONE, useMedia } from '../lib/useSize';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -26,26 +25,22 @@ import { MENU_PAGES, pageOf } from './nav';
 import PageSign from './PageSign.vue';
 import { useSignIn } from './useSignIn';
 
-defineProps<{ collapsed: boolean }>();
-const HOUR_MS = 3_600_000;
+const props = defineProps<{ collapsed: boolean; /** Without what is not about who is signed in. */ account?: boolean }>();
 
 const auth = useAuthStore();
 const config = useConfigStore();
 const prefs = usePrefsStore();
 const ui = useUiStore();
-const phone = useMedia(PHONE);
 const workspace = useOpenWorkspaceStore();
 const route = useRoute();
 const { theme } = storeToRefs(prefs);
 const { modalOpen, modalProps, ...signIn } = useSignIn();
 
 const signInOffered = computed(() => config.server?.auth_enabled === true);
-watch(signInOffered, (on) => { if (on && !auth.loaded) void auth.fetchMe(); }, { immediate: true });
 const me = computed(() => (signInOffered.value ? auth.me : null));
 
-/** The release that is newer than the one that runs. The server can find it while the page is open. */
-const newer = computed(() => config.server?.newer?.version);
-useWhileSeen(config.load, HOUR_MS);
+/** The release that is newer than the one that runs. */
+const newer = computed(() => (props.account ? undefined : config.server?.newer?.version));
 
 const open = ref(false);
 const button = ref<HTMLElement | null>(null);
@@ -54,11 +49,11 @@ const close = () => { open.value = false; };
 const style = usePlace(button, panel, () => open.value, { matchWidth: true });
 useLayer(panel, () => open.value, { modal: false, anchor: button, close });
 
-const title = computed(() => (me.value ? nameOf(me.value) : 'Settings and docs'));
-const line = computed(() => (me.value ? standing(me.value) : signInOffered.value ? 'Not signed in' : ''));
+const title = computed(() => (me.value ? nameOf(me.value) : props.account ? 'Sign in' : 'Settings and docs'));
+const line = computed(() => (me.value ? standing(me.value) : signInOffered.value && !props.account ? 'Not signed in' : ''));
 const news = computed(() => (newer.value ? `${newer.value} is available` : ''));
 const page = computed(() => pageOf(route)?.id);
-const here = computed(() => MENU_PAGES.some((p) => p.id === page.value));
+const here = computed(() => !props.account && MENU_PAGES.some((p) => p.id === page.value));
 
 const PERSONAL = { id: '', name: 'Personal' };
 const organizations = computed(() => (me.value?.orgs?.length ? [PERSONAL, ...me.value.orgs] : []));
@@ -90,8 +85,9 @@ function leave() {
 </script>
 
 <template>
+  <button v-if="account && !me" type="button" class="btn quiet block" @click="start"><AppIcon name="user" :size="14" /> Sign in</button>
   <button
-    ref="button" type="button" class="account-button" :class="{ 'account-button--fold': collapsed, 'is-here': here }"
+    v-else ref="button" type="button" class="account-button" :class="{ 'account-button--fold': collapsed, 'is-here': here }"
     :title="collapsed ? title : undefined" :aria-label="[title, line, news].filter(Boolean).join('. ')"
     aria-haspopup="dialog" :aria-expanded="open" @click="open = !open"
   >
@@ -124,7 +120,7 @@ function leave() {
           <AppIcon v-if="o.id === (me?.org_id ?? '')" class="account-check" name="check" :size="14" />
         </button>
       </div>
-      <div class="account-part">
+      <div v-if="!account" class="account-part">
         <RouterLink
           v-for="p in MENU_PAGES" :key="p.id" :to="p.to" class="account-row" :data-nav="p.id"
           :aria-current="page === p.id ? 'page' : undefined" @click="close"
@@ -134,7 +130,7 @@ function leave() {
           <kbd v-if="p.id === 'settings'" class="account-line">{{ hint('settings') }}</kbd>
           <SpentLately v-else-if="p.id === 'analytics' && workspace.id" class="account-line" />
         </RouterLink>
-        <button v-if="!phone" type="button" class="account-row" @click="showShortcuts">
+        <button type="button" class="account-row" @click="showShortcuts">
           <AppIcon name="keyboard" :size="14" />
           <span class="account-title">Shortcuts</span>
           <kbd class="account-line">{{ hint('help') }}</kbd>
@@ -297,10 +293,5 @@ function leave() {
 }
 .account-theme .seg {
   flex: none;
-}
-@media (max-width: 860px) {
-  kbd {
-    display: none;
-  }
 }
 </style>

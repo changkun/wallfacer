@@ -17,7 +17,7 @@ With several repositories, press one to see it. The page opens with one that fai
 | Tab | What it has |
 |---|---|
 | **Unreleased** | The tasks and pull requests on their way, those of others, and the commits that no release has yet. If your project makes no releases, the tab has all commits. |
-| **Releases** | The last deployment to each environment and the versions, each with a bar of its features, fixes and other kinds of commits if your messages begin with one, such as `fix:`. Press a version to see its commits, the workflows that it started, and the [hooks](workspaces.md#after-merging-and-after-a-release) that ran after it. |
+| **Releases** | The last deployment to each environment and the versions, each with a bar of its features, fixes and other kinds of commits if your messages begin with one, such as `fix:`. Press a version to see its commits, the workflows that it started, and the [hooks](workspaces.md#after-merging-and-after-release) that ran after it. |
 | **Errors** | The errors of the released app that are being repaired or are old, once you [connected a source](#in-production) |
 
 The commits of a task are one row, wherever it stands. A row says only what is missing: **Not tested** or **Not approved** (see [Who approved a change](#who-approved-a-change)). The filter above the rows shows only those.
@@ -34,7 +34,9 @@ A press on a commit opens what it changes. A press on a pull request that belong
 
 The number beside **Shipping** in the navigation is how many things wait for you there. The one beside **Board** counts the tasks that wait for you or have failed.
 
-A row with a small arrow opens to its checks, with the end of the log of each that failed, and to its reviews. The page of a commit shows its changes, its task, who approved it and its checks. Checks, reviews, pull requests and deployments need a [connection to GitHub](configuration.md#github); commits, tags and releases do not.
+A row with a small arrow opens to its checks, with the end of the log of each that failed, and to its reviews. Checks, reviews, pull requests and deployments need a [connection to GitHub](configuration.md#github); commits, tags and releases do not.
+
+The page of a commit begins with its task and the files that it changed, each with the size of the change. Press a file to see its changes. A new Markdown file is shown as it looks. Who approved the commit and its checks are beside them, or below on a phone.
 
 The open task shows the same for its own work under **Shipping**, from its pull request to its release.
 
@@ -99,14 +101,29 @@ When others are merged first and the repository wants the newest commits in each
 
 ### Reviewing a pull request
 
-A pull request that belongs to no task opens on a page with its description and all of its changes. Press the number of a line to comment on it. Beside the changes you write a text and choose what your review does: **Comment**, **Approve** or **Request changes**. **Post** sends all of it to GitHub as one review in your name.
+A pull request that belongs to no task opens on a page of its own. **Agent review** asks two agents to read it: one looks for problems, and another one checks what it found. Only you see the result.
 
-**Agent review** asks two agents first. One looks for problems, and another one checks what it found. What holds up becomes a part of your review, each problem as a comment on its line. A problem in a line that GitHub does not show is named in the text instead. Change or remove what you do not want to say. Only you see any of it before you post.
+The page begins with how many problems there are and what the pull request does. Each problem is a card with a few lines of the code:
+
+- **Keep** makes it a comment of your review. Press it again to edit the comment.
+- **Drop** leaves it out.
+
+What you do not decide is not posted. **Description** and **Changes** are below the problems. In the changes, press **+** beside the number of a line to write a comment of your own.
+
+At the foot you can write a text. Each of the three buttons posts your review to GitHub in your name, with the comments that you kept or wrote:
+
+| Button | What the author sees |
+|---|---|
+| **Approve** | You approved the pull request |
+| **Send back** | You requested changes. Needs a text or a comment |
+| **Comment** | A review without a decision. Needs a text or a comment |
+
+A comment on a line that GitHub does not show is named in the text instead.
 
 - The agents cannot change files or start programs, and they do not run the code of the pull request.
 - What you have written stays in your browser until you post it.
-- After new commits, **Rerun** has the agents look at the pull request as it is now. What they found before goes, unless you have changed it.
-- GitHub lets nobody approve their own pull request, so a review of yours can only comment.
+- After new commits, **Rerun** has the agents look at the pull request as it is now. A problem that they find again keeps your decision. One that they no longer find goes, unless you have edited its comment.
+- GitHub lets nobody approve their own pull request, so yours has only **Comment**.
 
 ### A pull request for a single task
 

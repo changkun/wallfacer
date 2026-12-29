@@ -66,7 +66,7 @@ describe('the rail', () => {
 
   it('says what an agent does only when it is more than that it runs, which is the name of the list', async () => {
     useConfigStore().server = settingsWith();
-    useTaskStore().replace([aTask({ id: 'a', title: 'Greet', status: 'in_progress' }), aTask({ id: 'b', title: 'Wave', status: 'in_progress', is_test_run: true }), aTask({ id: 'c', title: 'Sing', status: 'committing' })]);
+    useTaskStore().replace([aTask({ id: 'a', title: 'Greet', status: 'in_progress' }), aTask({ id: 'b', title: 'Wave', status: 'in_progress' }), aTask({ id: 'c', title: 'Sing', status: 'committing' })]);
     await rail({ collapsed: false }, '/plan');
     expect(textsIn(document.querySelector('[role="group"][aria-label="Running"]')!)).toBe('Running Greet Wave Testing Sing Merging');
   });
@@ -150,20 +150,6 @@ describe('the rail', () => {
     await router.push('/plan');
     await settle();
     expect(dot()).toBeNull();
-  });
-
-  it('is a drawer that leaves with Escape and with a change of page', async () => {
-    const ui = useUiStore();
-    const { host, router } = await rail({ collapsed: true });
-    ui.railOpen = true;
-    await settle();
-    expect(host.querySelector('.app-rail')!.classList.contains('app-rail--fold'), 'a drawer has its words').toBe(false);
-    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect(ui.railOpen).toBe(false);
-    ui.railOpen = true;
-    await router.push('/plan');
-    await settle();
-    expect(ui.railOpen).toBe(false);
   });
 
   it('opens the search', async () => {

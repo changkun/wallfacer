@@ -31,6 +31,7 @@ import EntryName from './EntryName.vue';
 import { entryAt, useFileTreeStore } from './fileTree';
 import { useCommentsHere } from './commentsHere';
 import MarkdownFile from './MarkdownFile.vue';
+import { isMarkdown } from './markdownPage';
 import PageMenu from './PageMenu.vue';
 import { usePageOf } from './pageOf';
 import { isWebPage, usePagesStore } from './pages';
@@ -57,18 +58,17 @@ const said = computed(() => {
 const pages = usePagesStore();
 const { page, coming } = usePageOf(() => tab.value);
 const isKept = computed(() => !!page.value && pages.isKept(page.value));
-const isMarkdown = computed(() => /\.(md|markdown)$/i.test(props.path));
 /** A picture that is text, with the changes that are not saved yet. */
 const drawn = computed(() => (!page.value && tab.value?.state === 'text' && /\.svg$/i.test(props.path) ? new Blob([tab.value.text], { type: 'image/svg+xml' }) : null));
 /** What is not saved yet was written in the source. */
 const look = ref<'page' | 'source'>(edited.value ? 'source' : 'page');
-const LOOKS = computed(() => [{ value: 'page', label: isMarkdown.value ? 'Preview' : isWebPage(props.path) ? 'Page' : 'Picture' }, { value: 'source', label: 'Source' }] as const);
-const hasLooks = computed(() => tab.value?.state === 'text' && (!!page.value || !!coming.value || !!drawn.value || isMarkdown.value));
+const LOOKS = computed(() => [{ value: 'page', label: isMarkdown(props.path) ? 'Preview' : isWebPage(props.path) ? 'Page' : 'Picture' }, { value: 'source', label: 'Source' }] as const);
+const hasLooks = computed(() => tab.value?.state === 'text' && (!!page.value || !!coming.value || !!drawn.value || isMarkdown(props.path)));
 // A page can be too long for the editor, and a picture has no text.
 const asPage = computed(() => page.value && (look.value === 'page' || ['failed', 'binary'].includes(tab.value?.state ?? '')));
 /** Whether its text is seen as what it stands for. */
 const asRead = computed(() => hasLooks.value && look.value === 'page');
-watch(() => tab.value?.state, () => { if (isMarkdown.value && tab.value?.state === 'text' && !tab.value.text) look.value = 'source'; }, { immediate: true });
+watch(() => tab.value?.state, () => { if (isMarkdown(props.path) && tab.value?.state === 'text' && !tab.value.text) look.value = 'source'; }, { immediate: true });
 // A line is only in the source.
 watch(() => tabs.wanted, (wanted) => { if (wanted?.path === props.path) look.value = wanted.line ? 'source' : look.value; }, { immediate: true });
 watch(() => tab.value?.savedAt, () => { if (isKept.value) void pages.list.reload(); });
@@ -146,7 +146,7 @@ function pick(id: string) {
       </template>
     </div>
     <div v-if="tab.failure" class="file-editor__bar file-editor__bar--failed" role="alert">
-      <AppIcon name="alert" /><p>The file was not saved. {{ tab.failure }}</p>
+      <p><AppIcon name="alert" /> The file was not saved. {{ tab.failure }}</p>
     </div>
 
     <PageView v-if="asPage" :key="pages.pathOf(page!)" :of="page!" />
@@ -232,7 +232,7 @@ function pick(id: string) {
 .file-editor__bar--failed {
   background: var(--tint-red);
 }
-.file-editor__bar--failed > svg {
+.file-editor__bar--failed svg {
   color: var(--err);
 }
 .file-editor__bar > p {

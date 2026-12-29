@@ -77,7 +77,7 @@ const most = computed(() => Math.max(1, ...all.value.map((r) => r.commits)));
 }
 .releases {
   display: grid;
-  grid-template-columns: 27px auto auto auto minmax(0, 1fr) 24px auto;
+  grid-template-columns: 27px auto auto auto minmax(0, 1fr) 24px auto 14px;
   column-gap: 10px;
   margin: 0;
   padding: 0;
@@ -89,7 +89,7 @@ const most = computed(() => Math.max(1, ...all.value.map((r) => r.commits)));
 }
 @media (max-width: 600px) {
   .releases {
-    grid-template-columns: 27px auto auto minmax(0, 1fr) 24px auto;
+    grid-template-columns: 27px auto auto minmax(0, 1fr) 24px auto 14px;
   }
   .releases__kinds {
     display: none;

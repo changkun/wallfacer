@@ -505,6 +505,8 @@ const isNarrow = (page) => page.viewportSize().width <= 900;
 const row = (name) => (page) => (isNarrow(page)
   ? page.locator('.entry-row').filter({ has: page.getByText(name, { exact: true }) }).last()
   : page.getByRole('treeitem', { name, exact: true }).first()).click();
+/** The page of a commit that wrote several specs. */
+const aCommit = steps((page) => page.locator('.changes .ship-row').nth(1).click(), (page) => page.locator('.diff-file').first().waitFor());
 const openFile = steps(row('docs'), row('usage.md'));
 /** What can be done with a row is in its menu, which is there for the pointer, or in that of its page. */
 const inRow = (name, command) => async (page) => {
@@ -756,11 +758,13 @@ export const SCENES = {
   'shipping-unset': { at: '/shipping', before: notSetUp },
   'shipping-setup': { at: '/shipping', before: notSetUp, open: press('Set up…') },
   'shipping-change': { at: '/shipping', before: undecided, open: press('Change') },
-  'shipping-commit': { at: '/shipping', open: steps((page) => page.locator('.changes .ship-row').nth(1).click(), (page) => page.locator('.diff-file').first().waitFor()) },
+  'shipping-commit': { at: '/shipping', open: aCommit },
+  'shipping-commit-file': { at: '/shipping', open: steps(aCommit, (page) => page.locator('.diff-file').filter({ hasText: 'New' }).first().getByRole('button').click(), (page) => page.locator('.markdown-file').waitFor()) },
   'review-new': { at: REVIEW, before: toReview },
   'review-at-work': { at: REVIEW, before: isRead },
-  review: { at: REVIEW, before: wasRead, open: press(/^The choice has no effect/) },
-  'review-comment': { at: REVIEW, before: toReview, open: async (page) => { await fileOfDiff(page, 'internal/report/page.go'); await press('Comment on line 22')(page); } },
+  review: { at: REVIEW, before: wasRead },
+  'review-decided': { at: REVIEW, before: wasRead, open: steps(press('Keep'), press('Drop'), press(/^The choice has no effect/)) },
+  'review-comment': { at: REVIEW, before: toReview, open: async (page) => { await opened(/^Changes/)(page); await fileOfDiff(page, 'internal/report/page.go'); await press('Comment on line 22')(page); } },
   production: { at: '/shipping', before: errorsInProduction, open: press(/^Details of TypeError: week/) },
   'production-older': { at: '/shipping?tab=errors', before: errorsInProduction, open: press('2 older') },
   'production-repair': { at: '/shipping', before: errorsInProduction, open: press('Fix') },
