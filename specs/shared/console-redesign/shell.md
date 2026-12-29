@@ -110,7 +110,8 @@ the page (`stays`). `inspect.mjs` fails on a field for something new in the uppe
 
 **What a finger presses is 40px high.** `--touch` is 40px below 860 px and 0 above. A row takes
 `min-height: max(28px, var(--touch))`; what must stay small to look at has the class `.reach`,
-which makes the room around it part of it.
+which makes the room around it part of it. Small buttons, tabs and segments have that without the
+class ([Shape](tokens-and-primitives.md#shape)).
 
 ## Top bar
 

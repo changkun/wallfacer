@@ -140,16 +140,16 @@ such as tests, where its program lets it. That is no wall, and the guide says so
 ## The page
 
 `/agents` answers one question: who does my work? What is selected there opens as a page of its own
-(`/agents/workflow/<short name>`, `/agents/agent/<short name>`, `/agents/new/…`), whose name the bar
-has with the way back. A page takes the place of the dialog of an agent, because trying one needs
+(`/agents/workflow/<short name>`, `/agents/agent/<short name>`, `/agents/new/…`) with its name as the
+heading. The bar names the page Agents and has the way back. A page takes the place of the dialog of an agent, because trying one needs
 room and a dialog opens no dialog.
 
 **The overview** begins with the workflow that takes new tasks, drawn as a relay with names: Task,
 each agent, You (`Relay.vue`). Beside each agent stands the task that it has now, and beside *You*
 the one that waits for the person. It is a line from left to right where every place has 150px, and
 a list otherwise. The other workflows are rows with their marks in a line (`RelayLine.vue`), and
-under them are all agents that a workflow can have, those of Wallfacer too, each with its last runs
-as marks. The runs of an agent are counted by one function, alone and in workflows
+under them are all agents that a workflow can have, those of Wallfacer too. A row says how the last
+run ended, and when; marks alone say nothing on a phone, which has no tooltips. The runs of an agent are counted by one function, alone and in workflows
 (`usage.ts`). The templates are on the page of a new agent.
 
 `legsOf` in `workflow.ts` turns the steps into the legs of the relay for all of these. A leg can be
