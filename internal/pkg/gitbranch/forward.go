@@ -82,14 +82,14 @@ func behind(ctx context.Context, repo, branch, commit string) (old string, there
 	if old == "" {
 		return "", false, fmt.Errorf("%s has no branch %s any more", repo, branch)
 	}
-	if there, err = Has(ctx, repo, old, commit); err != nil || there {
-		return old, there, err
+	if old == commit {
+		return old, true, nil
 	}
-	builds, err := Has(ctx, repo, commit, old)
-	if err == nil && !builds {
+	alone, missing, err := Apart(ctx, repo, old, commit)
+	if err == nil && missing > 0 && alone > 0 {
 		err = ErrMoved
 	}
-	return old, false, err
+	return old, err == nil && missing == 0, err
 }
 
 // CanForward returns the error that Forward would have now, and moves nothing.

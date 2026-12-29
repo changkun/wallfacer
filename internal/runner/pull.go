@@ -285,14 +285,13 @@ func (l *landing) propose(ctx context.Context, p *part) error {
 			return err
 		}
 		repo, _ := l.r.repoOnHost(p.folder)
-		onto := gitbranch.Upstream(ctx, p.folder, p.target)
 		var kept string
 		if e := l.keeps(ctx, task, p); e != nil {
 			kept = e.String()
 		}
-		title, text := shipping.PullText(task, l.shipping(p).Check, shipping.Closing(ctx, task, repo, p.folder, onto), kept)
+		title, text := shipping.PullText(task, l.shipping(p).Check, shipping.Closing(ctx, task, repo, p.folder, p.onto), kept)
 		pull, err := l.r.host.Propose(ctx, repo, github.Proposal{
-			Branch: p.branchThere(), Onto: onto, Title: title, Text: text,
+			Branch: p.branchThere(), Onto: p.onto, Title: title, Text: text,
 		})
 		if err != nil {
 			return l.hostRefuses(ctx, p, err)

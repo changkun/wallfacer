@@ -222,6 +222,10 @@ type part struct {
 	target   string // the branch that the work belongs on; empty for a plain folder
 	recorded string // the last commit that an earlier landing has recorded here
 
+	// As it is when a try to bring the work begins.
+	way  shipchoice.Land // how the work gets to others
+	onto string          // the name of the target on the remote
+
 	base, tip string // what is published: the commit that the work is on, and its last one
 	empty     bool   // there is nothing to bring
 	changes   *foldercopy.Changes
@@ -407,24 +411,17 @@ func (l *landing) bring(task *store.Task, parts []*part) error {
 
 func (l *landing) shipping(p *part) shipchoice.Shipping { return l.r.shippingFor(l.home, p.folder) }
 
-// way returns how the work of a part gets to others.
-func (l *landing) way(p *part) shipchoice.Land {
-	if p.plain {
-		return shipchoice.LandHere
-	}
-	return l.r.wayOf(l.ctx, l.home, l.task, p.folder)
-}
-
 // findBase finds the commit that the work of a part is put on, and whether an
 // earlier try has published it.
 func (l *landing) findBase(ctx context.Context, p *part) error {
+	p.way = shipchoice.LandHere
 	if p.plain {
 		return nil
 	}
 	p.base, p.published, p.empty, p.merged = "", false, false, false
-	way := l.way(p)
-	if way != shipchoice.LandHere || p.pull.IsOpen() {
-		if err := gitremote.Fetch(ctx, p.folder); err != nil && (ctx.Err() != nil || way != shipchoice.LandHere) {
+	p.way, p.onto = l.r.wayOf(ctx, l.home, l.task, p.folder), gitbranch.Upstream(ctx, p.folder, p.target)
+	if p.way != shipchoice.LandHere || p.pull.IsOpen() {
+		if err := gitremote.Fetch(ctx, p.folder); err != nil && (ctx.Err() != nil || p.way != shipchoice.LandHere) {
 			if ctx.Err() != nil {
 				return err
 			}
@@ -438,14 +435,14 @@ func (l *landing) findBase(ctx context.Context, p *part) error {
 	if _, err := l.isMerged(ctx, p); err != nil || p.merged {
 		return err
 	}
-	if err := l.askHost(ctx, p, way); err != nil || p.published {
+	if err := l.askHost(ctx, p, p.way); err != nil || p.published {
 		return err
 	}
-	at, err := readTips(ctx, p.folder, p.target)
+	at, err := tipsOf(ctx, p.folder, p.target, p.onto)
 	if err != nil {
 		return err
 	}
-	if p.base, err = baseOf(ctx, p.folder, p.target, at, way); err != nil {
+	if p.base, err = baseOf(ctx, p.folder, p.target, at, p.way); err != nil {
 		return err
 	}
 	if p.base == "" {
@@ -512,13 +509,16 @@ func (l *landing) putOnBase(ctx context.Context, task *store.Task, p *part) erro
 	} else if err != nil {
 		return err
 	}
-	if err := l.r.build(ctx, p, l.way(p)); err != nil {
+	if err := l.r.build(ctx, p, p.way); err != nil {
 		return err
 	}
 	if err := l.finishMessages(ctx, task, p); err != nil {
 		return err
 	}
 	l.putOn(ctx, task.Tested[p.folder], p.folder, p.base)
+	if head, err := p.copy().Head(ctx); err != nil || head == p.tip { // the folder has it already
+		return err
+	}
 	var err error
 	p.tip, err = p.copy().Deliver(ctx)
 	return err
@@ -555,7 +555,7 @@ func (r *Runner) rebase(ctx context.Context, p *part) error {
 	if conflict, ok := errors.AsType[*gitbranch.Conflict](err); ok {
 		return r.conflictMessage(ctx, p, incoming{branch: p.target, commit: p.base, from: from}, conflict.Files)
 	}
-	if err != nil {
+	if err != nil || start == p.base {
 		return err
 	}
 	return p.copy().Rebased(ctx, p.base)
@@ -688,7 +688,7 @@ func lastPart(text string, limit int) string {
 // from the beginning. It then stores what is about to be published.
 func (l *landing) canPublish(parts []*part) error {
 	for _, p := range parts {
-		if p.plain || p.empty || p.merged || l.way(p) != shipchoice.LandHere {
+		if p.plain || p.empty || p.merged || p.way != shipchoice.LandHere {
 			continue
 		}
 		if err := l.inTheWay(p, gitbranch.CanForward(l.ctx, p.folder, p.target, p.tip)); err != nil {
@@ -719,15 +719,14 @@ func (l *landing) publish(ctx context.Context, p *part) error {
 	if p.empty || p.published {
 		return nil
 	}
-	return publishers[l.way(p)](l, ctx, p)
+	return publishers[p.way](l, ctx, p)
 }
 
 func (l *landing) push(ctx context.Context, p *part) error {
-	onto := gitbranch.Upstream(ctx, p.folder, p.target)
-	if err := l.send(ctx, p, onto); err != nil {
+	if err := l.send(ctx, p, p.onto); err != nil {
 		return err
 	}
-	l.note(fmt.Sprintf("Pushed to %s of %s as commit %s.", onto, p.name(), short(p.tip)))
+	l.note(fmt.Sprintf("Pushed to %s of %s as commit %s.", p.onto, p.name(), short(p.tip)))
 	return nil
 }
 
@@ -778,7 +777,7 @@ func (l *landing) moveHere(ctx context.Context, p *part) error {
 			l.note(fmt.Sprintf("The pull request #%d of %s was merged as commit %s.", p.pull.Number, p.name(), short(p.tip)))
 		}
 		return errors.Join(l.followMerge(ctx, p), l.landedIn(p.folder, got))
-	case l.way(p) == shipchoice.LandHere:
+	case p.way == shipchoice.LandHere:
 		if err := l.inTheWay(p, gitbranch.Forward(ctx, p.folder, p.target, p.tip)); err != nil {
 			return err
 		}
@@ -802,7 +801,7 @@ func (l *landing) leavePull(p *part) {
 // followMerge is follow for a pull request, which somebody can have merged into
 // another branch.
 func (l *landing) followMerge(ctx context.Context, p *part) error {
-	at, err := readTips(ctx, p.folder, p.target)
+	at, err := tipsOf(ctx, p.folder, p.target, p.onto)
 	if err != nil || at.remote == "" {
 		return err
 	}

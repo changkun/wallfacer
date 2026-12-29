@@ -123,6 +123,9 @@ func IsMain(ctx context.Context, repo, branch string) bool {
 
 // Has reports whether commit is part of the history of ref.
 func Has(ctx context.Context, dir, ref, commit string) (bool, error) {
+	if ref == commit {
+		return true, nil
+	}
 	err := cmdexec.Git(dir, "merge-base", "--is-ancestor", commit, ref).WithContext(ctx).Run()
 	if saidNo(err) {
 		return false, nil

@@ -22,7 +22,7 @@ import (
 // taken out, also where none is kept, because it could be taken for one.
 func (l *landing) finishMessages(ctx context.Context, task *store.Task, p *part) error {
 	others := []string{p.base}
-	if l.way(p).ByPull() {
+	if p.way.ByPull() {
 		published, err := gitref.Tip(ctx, p.folder, gitbranch.Remote(p.branchThere()))
 		if err != nil {
 			return err
@@ -59,10 +59,10 @@ func (l *landing) finishMessages(ctx context.Context, task *store.Task, p *part)
 // the text of that.
 func (l *landing) closes(ctx context.Context, task *store.Task, p *part) string {
 	repo, known := l.r.repoOnHost(p.folder)
-	if !known || l.way(p).ByPull() {
+	if !known || p.way.ByPull() {
 		return ""
 	}
-	return shipping.Closing(ctx, task, repo, p.folder, gitbranch.Upstream(ctx, p.folder, p.target))
+	return shipping.Closing(ctx, task, repo, p.folder, p.onto)
 }
 
 // keeps returns the record of the work in a part, or nil when none is kept.
