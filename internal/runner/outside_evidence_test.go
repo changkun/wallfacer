@@ -5,6 +5,7 @@ package runner_test
 
 import (
 	"errors"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -28,9 +29,7 @@ const (
 func showing(text, evidence string, files map[string]string) reply {
 	rep := says(text)
 	rep.Mute, rep.Files = true, map[string]string{}
-	for name, content := range files {
-		rep.Files[name] = content
-	}
+	maps.Copy(rep.Files, files)
 	if evidence != "" {
 		rep.Files[handedIn] = evidence
 	}

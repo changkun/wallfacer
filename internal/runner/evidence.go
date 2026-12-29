@@ -213,6 +213,11 @@ func (x *taskRun) takeEvidence(ctx context.Context, w *worker, out *agentOutput,
 		return
 	}
 	s.entries = now.Entries
+	x.keepEvidence(now)
+}
+
+// keepEvidence stores what was handed in, also when the run was stopped meanwhile.
+func (x *taskRun) keepEvidence(now evidence.Handed) {
 	x.check("the evidence of a task", x.store.KeepEvidence(x.ctx, x.id, now.Entries, now.Pictures))
 }
 

@@ -147,7 +147,7 @@ func Read(content []byte, given []string, picture func(name string) ([]byte, err
 	if err := json.Unmarshal(object(content), &file, jsonopt.Read); err != nil {
 		return Handed{}, fmt.Errorf("read %s: %w", FileName, err)
 	}
-	r := reader{given: given, picture: picture, Handed: Handed{Question: strings.TrimSpace(file.Question), Pictures: map[string][]byte{}}}
+	r := reader{given: given, picture: picture, Question: strings.TrimSpace(file.Question), Pictures: map[string][]byte{}}
 	for _, e := range file.Requirements {
 		r.add(e)
 	}
