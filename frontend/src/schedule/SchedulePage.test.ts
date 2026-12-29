@@ -279,6 +279,43 @@ test('a new event is made with its reminder', async () => {
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 
+test('the end of a new event goes along with its start, and one on the next day says so', async () => {
+  const { server } = await open([]);
+  await press('New event');
+  await fill(field('Title'), 'Dentist');
+  await fill(field('Day'), '2030-03-04');
+  await fill(field('From'), '14:00');
+  await fill(field('To'), '14:45');
+  await fill(field('From'), '');
+  await fill(field('From'), '16:30');
+  expect(textIn(field('To'))).toBe('17:15');
+  const dialog = document.querySelector('[role="dialog"]')!;
+  const nextDay = `on ${date(Date.parse('2030-03-05T00:00'))}`;
+  expect(wordsOf(dialog)).not.toContain(nextDay);
+  await fill(field('To'), '16:00');
+  expect(wordsOf(dialog)).toContain(nextDay);
+  await fill(field('From'), '09:00');
+  await fill(field('To'), '10:00');
+  await press('Add event');
+  expect(server.sent('POST /api/schedule/events')).toEqual([
+    expect.objectContaining({ start: withOffset(Date.parse('2030-03-04T09:00')), end: withOffset(Date.parse('2030-03-04T10:00')) }),
+  ]);
+});
+
+test('the last day of a new event goes along with its first day', async () => {
+  const { server } = await open([]);
+  await press('New event');
+  await fill(field('Title'), 'Fair');
+  await fill(field('Day'), '2030-03-04');
+  document.querySelector<HTMLElement>('[role="dialog"] input[type="checkbox"]')!.click();
+  await settle();
+  await fill(field('Last day'), '2030-03-06');
+  await fill(field('Day'), '2030-04-10');
+  expect(textIn(field('Last day'))).toBe('2030-04-12');
+  await press('Add event');
+  expect(server.sent('POST /api/schedule/events')).toEqual([expect.objectContaining({ all_day: true, end: withOffset(Date.parse('2030-04-13T00:00')) })]);
+});
+
 test('what happens at a new event is chosen with it', async () => {
   const { server } = await open([]);
   await press('New event');

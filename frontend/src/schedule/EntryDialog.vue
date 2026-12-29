@@ -22,7 +22,7 @@ import { hint } from '../ui/shortcuts';
 import CalendarField from './CalendarField.vue';
 import { newName, saveEvent, usualCalendar } from './changes';
 import { OWN } from './entries';
-import { emptyEntry, endOf, entryFormOf, eventOf, isOver, planOf, problemOfEntry, routineOf, taskOf, type EntryForm } from './entryForm';
+import { emptyEntry, endOf, endsLater, entryFormOf, eventOf, isOver, planOf, problemOfEntry, routineOf, startingAt, taskOf, type EntryForm, type Start } from './entryForm';
 import PlanSteps from './PlanSteps.vue';
 import { NO_REMINDER, reminders, usualReminder } from './reminders';
 
@@ -51,10 +51,18 @@ const over = computed(() => !task.value && isOver(form.value, Date.now()));
 const KINDS = [{ value: 'event', label: 'Event' }, { value: 'task', label: 'Task' }] as const;
 const OFTEN = [{ value: 0, label: 'Does not repeat' }, { value: 1, label: 'Repeats' }];
 
+const last: Start = { day: before.day, from: before.from };
+function begin(now: Partial<Start>) {
+  form.value = startingAt(form.value, last, now);
+  if (now.day) last.day = now.day;
+  if (now.from) last.from = now.from;
+}
 function setAllDay(on: boolean) {
   form.value.allDay = on;
   form.value.remind = form.value.remind === NO_REMINDER ? NO_REMINDER : usualReminder(on);
 }
+
+const valueOf = (e: Event) => (e.target as HTMLInputElement).value;
 
 const planned = (of: EntryForm) => JSON.stringify([planOf(of), of.allDay]);
 
@@ -96,13 +104,13 @@ function onKeydown(e: KeyboardEvent) {
       <input v-model="form.title" type="text" class="field entry-form__title" aria-label="Title" placeholder="Title" autocomplete="off" @keydown.enter="save">
 
       <div class="entry-form__line">
-        <input v-model="form.day" type="date" class="field" :aria-label="form.again ? 'First day' : 'Day'" :disabled="event?.other_repeat">
+        <input :value="form.day" type="date" class="field" :aria-label="form.again ? 'First day' : 'Day'" :disabled="event?.other_repeat" @input="begin({ day: valueOf($event) })">
         <template v-if="form.allDay && !task">
           <template v-if="!form.again">to <input v-model="form.lastDay" type="date" class="field" aria-label="Last day" :min="form.day"></template>
         </template>
         <template v-else>
-          <input v-model="form.from" type="time" class="field" :aria-label="task ? 'Time' : 'From'">
-          <template v-if="!task">to <input v-model="form.to" type="time" class="field" aria-label="To"><template v-if="form.moreDays"> on {{ date(endOf(form)) }}</template></template>
+          <input :value="form.from" type="time" class="field" :aria-label="task ? 'Time' : 'From'" @input="begin({ from: valueOf($event) })">
+          <template v-if="!task">to <input v-model="form.to" type="time" class="field" aria-label="To"><template v-if="endsLater(form)"> on {{ date(endOf(form)) }}</template></template>
         </template>
         <label v-if="!task" class="entry-form__check"><input type="checkbox" :checked="form.allDay" :disabled="event?.other_repeat" @change="setAllDay(($event.target as HTMLInputElement).checked)"> All day</label>
       </div>

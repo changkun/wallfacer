@@ -40,6 +40,7 @@ export interface EntryForm {
 }
 
 const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
 
 /** Begins at the next full hour, or at the moment that was chosen. */
 export function emptyEntry(now: number, at?: number, calendar = OWN): EntryForm {
@@ -70,12 +71,27 @@ function wholeDays(start: number, end: number): number {
 
 const at = (day: string, time: string) => new Date(`${day}T${time}`).getTime();
 
+export type Start = Pick<EntryForm, 'day' | 'from'>;
+
+/** The form with another start. The end goes along, so that the event keeps its length; was has the last complete start, since a field is empty while it is typed into. */
+export function startingAt(form: EntryForm, was: Start, now: Partial<Start>): EntryForm {
+  const next = { ...form, ...now };
+  if (now.day && form.lastDay) next.lastDay = dateField(addDays(at(now.day, '12:00'), Math.round((at(form.lastDay, '12:00') - at(was.day, '12:00')) / DAY)));
+  if (now.from && form.to) next.to = timeField(clockAt(form.to) + clockAt(now.from) - clockAt(was.from));
+  return next;
+}
+/** On a day on which no clock was changed. */
+const clockAt = (time: string) => at('2000-01-01', time);
+
 /** When an event ends. */
 export function endOf(form: EntryForm): number {
   if (form.allDay) return addDays(at(form.again ? form.day : form.lastDay, '00:00'), 1);
   const end = at(form.day, form.to);
   return addDays(end, form.moreDays + Number(end < at(form.day, form.from)));
 }
+
+/** Whether an event of some hours ends on another day than that on which it begins. */
+export const endsLater = ({ allDay, day, from, to, moreDays }: EntryForm) => !allDay && !!day && !!from && !!to && (moreDays > 0 || to < from);
 
 /** Whether nothing can happen at the event any more. */
 export const isOver = (form: EntryForm, now: number) => !form.again && endOf(form) <= now;
