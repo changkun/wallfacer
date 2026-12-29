@@ -270,8 +270,9 @@ is over or for an hour.
 ## Being reminded
 
 A browser shows a notification while a page of the console is open. When none is open, the
-edge asks the system: `osascript` on a Mac, `notify-send` on Linux. Windows has no such
-command and shows it in the console only.
+edge asks the system, with `notify-send` on Linux. macOS and Windows take messages only from
+installed apps, and one of `osascript` came in the name of Script Editor. There the reminder
+waits for the next page.
 
 With it, other things can be told to a person who is not looking, which was missing in
 [Shipping](../shipping.md): a task waits for them, work cannot land, `main` fails. Each is
