@@ -290,7 +290,7 @@ func TestTaskStream_TellsOfTheWorkspace(t *testing.T) {
 			}
 		}
 	}
-	next(`"id":"`+a.ws+`"`, `"autoimplement":false`, `"autosubmit":false`, `"parallel_limit":1`, `"linear":false`)
+	next(`"id":"`+a.ws+`"`, `"autoimplement":false`, `"autosubmit":false`, `"parallel_limit":3`, `"linear":false`)
 	put := func(path, body string) {
 		t.Helper()
 		if rec := a.do(http.MethodPut, path, body); rec.Code >= http.StatusBadRequest {

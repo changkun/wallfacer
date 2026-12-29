@@ -61,6 +61,7 @@ func TestChatsAboutATask_FollowIt(t *testing.T) {
 			wantReply(t, a.patch(id, `{"status":"backlog"}`), http.StatusOK, "backlog")
 		}, true},
 		"it begins again by itself": {func(t *testing.T, a *api, id uuid.UUID) {
+			a.hasRoomFor(t, 1)
 			fail(t, a, id)
 			a.seed(t, store.TaskStatusInProgress, "") // has the only place
 			a.automate(t)

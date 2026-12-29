@@ -5,6 +5,7 @@ package handler
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
@@ -148,17 +150,27 @@ func TestDispatchRoute_RunStartsTheTask(t *testing.T) {
 func TestDispatchRoute_RunStartsNoMoreThanThereIsRoomFor(t *testing.T) {
 	t.Parallel()
 	f := newDispatchFixture(t)
-	writeTestSpec(t, f.ws, "specs/local/a.md", testSpecValidated)
-	writeTestSpec(t, f.ws, "specs/local/b.md", testSpecValidated)
-	resp := f.dispatch(t, true, "specs/local/a.md", "specs/local/b.md")
-	if len(resp.Dispatched) != 2 || len(resp.Errors) != 0 {
-		t.Errorf("the answer is %+v, want two tasks", resp)
+	const places = constants.DefaultMaxConcurrentTasks
+	var paths []string
+	for i := range places + 1 {
+		paths = append(paths, fmt.Sprintf("specs/local/%d.md", i))
+		writeTestSpec(t, f.ws, paths[i], testSpecValidated)
 	}
-	if queued := f.tasks(t); (queued[0].QueuedAt == nil) == (queued[1].QueuedAt == nil) {
-		t.Errorf("the tasks are queued at %v and %v, want the one without a place queued", queued[0].QueuedAt, queued[1].QueuedAt)
+	resp := f.dispatch(t, true, paths...)
+	if len(resp.Dispatched) != len(paths) || len(resp.Errors) != 0 {
+		t.Errorf("the answer is %+v, want a task for each spec", resp)
 	}
-	if calls := f.runner.RunCalls(); len(calls) != 1 || f.store.CountByStatus(store.TaskStatusInProgress) != 1 {
-		t.Errorf("%d agents work on %d tasks, and the workspace has one place", len(calls), f.store.CountByStatus(store.TaskStatusInProgress))
+	queued := 0
+	for _, task := range f.tasks(t) {
+		if task.QueuedAt != nil {
+			queued++
+		}
+	}
+	if queued != 1 {
+		t.Errorf("%d tasks are queued, want the one without a place", queued)
+	}
+	if calls := f.runner.RunCalls(); len(calls) != places || f.store.CountByStatus(store.TaskStatusInProgress) != places {
+		t.Errorf("%d agents work on %d tasks, and the workspace has %d places", len(calls), f.store.CountByStatus(store.TaskStatusInProgress), places)
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -420,6 +421,12 @@ func (a *api) automate(t *testing.T) {
 	t.Cleanup(stop) // before the work in the background is waited for
 	a.stop = stop
 	a.h.StartAutomation(ctx)
+}
+
+// hasRoomFor lets so many tasks run at once.
+func (a *api) hasRoomFor(t *testing.T, tasks int) {
+	t.Helper()
+	must(t, os.WriteFile(a.env, fmt.Appendf(nil, "WALLFACER_MAX_PARALLEL=%d\n", tasks), 0o600))
 }
 
 func buildAPI(t *testing.T, s *store.Store, folders []string) *api {

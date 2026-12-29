@@ -65,6 +65,7 @@ func (a *api) status(t *testing.T, id uuid.UUID) store.TaskStatus {
 func TestAutomation_StartsTheMostBlockingTaskFirst(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
+	a.hasRoomFor(t, 1)
 	create := func(position int, deps ...string) uuid.UUID {
 		t.Helper()
 		task, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", DependsOn: deps})
@@ -93,6 +94,7 @@ func TestAutomation_StartsTheMostBlockingTaskFirst(t *testing.T) {
 func TestAutomation_StartsWhatAPersonHasQueued(t *testing.T) {
 	t.Parallel()
 	a := newManagedAPI(t, t.TempDir())
+	a.hasRoomFor(t, 1)
 	create := func(opts store.TaskCreateOptions) uuid.UUID {
 		t.Helper()
 		opts.Prompt = "p"
@@ -115,6 +117,7 @@ func TestAutomation_StartsWhatAPersonHasQueued(t *testing.T) {
 	}
 
 	next := a.restart(t)
+	next.hasRoomFor(t, 1)
 	next.openStore(t)
 	next.automate(t)
 	for _, step := range []struct{ ends, starts uuid.UUID }{{busy, first}, {first, second}, {second, due}} {
@@ -133,7 +136,7 @@ func TestAutomation_StartsWhatAPersonHasQueued(t *testing.T) {
 func TestAutomation_FillsTheLimitAndNoMore(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
-	must(t, os.WriteFile(a.env, []byte("WALLFACER_MAX_PARALLEL=2\n"), 0o600))
+	a.hasRoomFor(t, 2)
 	for range 5 {
 		a.seed(t, store.TaskStatusBacklog, "")
 	}
@@ -175,7 +178,7 @@ func TestAutomation_StartsNothingWhileAgentsCannotRun(t *testing.T) {
 func TestAutomation_StartsOneTaskAsATrial(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
-	must(t, os.WriteFile(a.env, []byte("WALLFACER_MAX_PARALLEL=3\n"), 0o600))
+	a.hasRoomFor(t, 3)
 	a.r.circuitTry = true
 	a.seed(t, store.TaskStatusBacklog, "")
 	a.seed(t, store.TaskStatusBacklog, "")

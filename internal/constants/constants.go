@@ -132,11 +132,10 @@ const (
 // before its person is asked.
 const MaxHookRounds = 3
 
-// DefaultMaxConcurrentTasks is how many tasks run at once when the settings do
-// not say. The programs of the agents share their state in ~/.claude and
-// ~/.codex, and running several at once can go wrong there, so more than one is
-// for the user to choose.
-const DefaultMaxConcurrentTasks = 1
+// DefaultMaxConcurrentTasks is how many tasks run at once in a workspace when the settings do not
+// say. Their agents share the sign-in in ~/.claude and ~/.codex; Claude Code locks it while it
+// renews it.
+const DefaultMaxConcurrentTasks = 3
 
 // DefaultMaxAgents is how many agents run at once in the whole server when the
 // settings do not say. The automation of every workspace runs at the same time,

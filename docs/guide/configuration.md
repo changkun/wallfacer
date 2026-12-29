@@ -9,7 +9,7 @@ Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,`
 ### Execution
 
 - **Automation**: the same switches as in the board's Automation menu. See [Automation](automation.md).
-- **Parallel tasks**: how many tasks run at the same time in each workspace, 1 or more (`WALLFACER_MAX_PARALLEL`). A workspace can have a number of its own, in [its settings](workspaces.md#changing-one). The commands of [hooks](workspaces.md#hooks) are counted separately, two at a time.
+- **Parallel tasks**: how many tasks run at the same time in each workspace, 3 unless you change it (`WALLFACER_MAX_PARALLEL`). A workspace can have a number of its own, in [its settings](workspaces.md#changing-one). The commands of [hooks](workspaces.md#hooks) are counted separately, two at a time.
 - **Prevent sleep**: the computer does not go to sleep by itself while Wallfacer runs, so that agents work on while you are away. The screen can still turn off. A laptop that you close still sleeps, and so does a computer that you put to sleep yourself. It is on unless you switch it off; `WALLFACER_KEEP_AWAKE`. On Linux it needs GNOME or systemd, and outside GNOME the system can ask for your password when you put the computer to sleep yourself.
 
 How many commands of hooks run at once is only in the [settings file](#files-and-locations) (`WALLFACER_MAX_CHECKS`), because nearly nobody changes it. Once you have, it is shown here, with **Reset**.
@@ -525,7 +525,7 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 
 | Variable | Default | Description |
 |---|---|---|
-| `WALLFACER_MAX_PARALLEL` | `1` | Concurrent running tasks. It is 1 at first because the programs that run the models share state in folders such as `~/.claude` and `~/.codex` |
+| `WALLFACER_MAX_PARALLEL` | `3` | How many tasks run at the same time in a workspace |
 | `WALLFACER_MAX_CHECKS` | `2` | How many commands of [hooks](workspaces.md#hooks) run at the same time |
 | `WALLFACER_MAX_AGENTS` | `8` | How many agents run at the same time in all workspaces together. Further ones wait, and [Automation](automation.md) starts no task while so many tasks run. `0` is no limit |
 | `WALLFACER_AGENT_NICE` | | Niceness applied to agent processes; negative disables |

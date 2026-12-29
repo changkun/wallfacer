@@ -62,6 +62,7 @@ func TestComments_OnCode(t *testing.T) {
 	repo := newRepo(t)
 	commitFile(t, repo, "store.go", "package store\n\nfunc Get() {}\n")
 	a := newAPI(t, repo)
+	a.hasRoomFor(t, 1)
 	commitFile(t, repo, "store.go", "package store\n\nfunc Get() {}\n\nfunc Put() {}\n")
 	wrote := a.wrote(t, repo, "Add Put")
 	must(t, os.WriteFile(filepath.Join(repo, "new.go"), []byte("package store\n"), 0o600))
