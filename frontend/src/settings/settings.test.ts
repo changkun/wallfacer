@@ -219,10 +219,10 @@ it('plays the logo each time it is pressed', async () => {
   const logo = control('Play logo animation');
   for (let time = 0; time < 2; time++) {
     await press('Play logo animation');
-    expect(logo.className).toContain('mark--runs');
+    expect(logo.className).toContain('mark--rolls');
     logo.querySelector('circle')!.dispatchEvent(new Event('animationend', { bubbles: true }));
     await nextTick();
-    expect(logo.className).not.toContain('mark--runs');
+    expect(logo.className).not.toContain('mark--rolls');
   }
 });
 
