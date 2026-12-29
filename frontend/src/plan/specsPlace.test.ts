@@ -7,7 +7,7 @@ import { useWorkspacesStore } from '../stores/workspaces';
 import { commentsOnFiles } from '../../tests/comments';
 import { theText } from '../../tests/files';
 import { joined } from '../../tests/organizations';
-import { alerts, aWorkspace, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, wordsOf, type Answers } from '../../tests/page';
+import { alerts, aWorkspace, control, field, fill, openWorkspace, press, Refusal, serve, show, stores, textsIn, wordsOf, type Answers } from '../../tests/page';
 import { showSettings } from '../../tests/settings';
 import { aSpec, aTree } from '../../tests/specs';
 import PlanPage from './PlanPage.vue';

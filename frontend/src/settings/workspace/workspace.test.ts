@@ -334,7 +334,7 @@ it('never takes the last folder away', async () => {
 });
 
 it('asks before a workspace is deleted, and then leaves its page', async () => {
-  const { server, router } = await settings('workspace', { 'DELETE /api/workspaces/two': null });
+  const { server, router } = await settings('workspace', { 'DELETE /api/workspaces/two': { status: 'ok' } });
   await press('Delete workspace…');
   expect(question().textContent).toContain('Delete workspace site?');
   await press('Cancel', question());
