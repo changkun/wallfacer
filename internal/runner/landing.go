@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -51,6 +52,7 @@ type landing struct {
 
 	// Under the lock of the line.
 	ready   bool // the work is committed and waits for its turn
+	yields  bool // others may land before it, although they were accepted later
 	running bool
 	late    bool // others may have the work by now
 	again   bool // the task was accepted anew before this one was over
@@ -264,6 +266,9 @@ func (l *landing) land(task *store.Task) error {
 	}); err != nil {
 		return err
 	}
+	if err := l.followInstructions(); err != nil {
+		return err
+	}
 	for {
 		if err := l.store.SetLandingStep(l.ctx, l.id, ""); err != nil {
 			return err
@@ -386,8 +391,11 @@ func (l *landing) bring(task *store.Task, parts []*part) error {
 		if p.empty || p.published {
 			continue
 		}
+		if err := l.makeReady(p); err != nil {
+			return err
+		}
 		for _, hook := range l.hooks(p) {
-			if err := l.step(store.StepCheck, hook.Limit(), func(ctx context.Context) error { return l.runHook(ctx, p, hook) }); err != nil {
+			if err := l.step(store.StepCheck, hook.Limit(hooks.Landing), func(ctx context.Context) error { return l.runHook(ctx, p, hook) }); err != nil {
 				return err
 			}
 		}
@@ -418,13 +426,16 @@ func (l *landing) bring(task *store.Task, parts []*part) error {
 	return nil
 }
 
-// hooks returns what runs before the work of a part is published.
+// hooks returns the commands that run before the work of a part is published. For the
+// instructions see [landing.followInstructions].
 func (l *landing) hooks(p *part) []hooks.Hook {
-	return l.r.choicesOf(l.home).HooksAt(p.folder, hooks.Landing)
+	return slices.DeleteFunc(slices.Clone(l.r.choicesOf(l.home).HooksAt(p.folder, hooks.Landing)), func(h hooks.Hook) bool {
+		return h.Kind() != hooks.Command
+	})
 }
 
-// commands returns the commands of the hooks of a part. Nothing is published before they
-// have passed.
+// commands returns the commands of the hooks of a part as they are typed. Nothing is published
+// before they have passed.
 func (l *landing) commands(p *part) []string {
 	var lines []string
 	for _, hook := range l.hooks(p) {
@@ -667,21 +678,52 @@ func (l *landing) runHook(ctx context.Context, p *part, hook hooks.Hook) error {
 			return err
 		}
 	}
-	end, err := l.taskRecord.runHook(ctx, hook, hooks.Work{
+	end, err := l.r.runHook(ctx, l.taskRecord, hook, hooks.Work{
 		Task: l.id.String(), Moment: hooks.Landing, Folder: p.folder, Copy: p.worktree, Base: base, Commit: p.tip,
 	})
 	// All of the work is committed, so what the command has left is not part of it.
 	if err := errors.Join(err, dropChanges(context.WithoutCancel(ctx), p.worktree, p.tip)); err != nil {
 		return err
 	}
+	return l.judge(p, hook, end)
+}
+
+// makeReady has the working copy of a part ready for the hooks that run before it is published.
+// The commits that came in can ask for other packages, and the files can have been away.
+func (l *landing) makeReady(p *part) error {
+	limit := time.Duration(0)
+	for _, hook := range l.r.choicesOf(l.home).HooksAt(p.folder, hooks.Made) {
+		limit += hook.Limit(hooks.Made)
+	}
+	if limit == 0 || len(l.hooks(p)) == 0 {
+		return nil
+	}
+	ready := making{
+		taskRecord: l.taskRecord, r: l.r, folders: []string{p.folder}, inLine: true, beside: io.Discard,
+		tidy: func(ctx context.Context, _ hooks.Hook, on hooks.Work, _ string) error {
+			return dropChanges(ctx, on.Copy, p.tip)
+		},
+	}
+	return l.step(store.StepCheck, limit+constants.LandingStepTimeout, func(ctx context.Context) error {
+		err := ready.run(ctx)
+		if failed, ok := errors.AsType[*notReady](err); ok {
+			return l.judge(p, failed.hook, failed.hookEnd)
+		}
+		return err
+	})
+}
+
+// judge returns what follows from how a hook has ended on the work of a part, which is nothing
+// when it has passed.
+func (l *landing) judge(p *part, hook hooks.Hook, end hookEnd) error {
 	line := hook.Line()
-	switch end.how {
+	switch end.Outcome {
 	case hooks.Passed:
 		return nil
 	case hooks.Stopped:
 		return end.err
 	case hooks.Impossible:
-		return forPerson(store.ProblemCheck, end.err, "The check `%s` could not run in %s.", line, p.name())
+		return forPerson(store.ProblemCheck, end.err, "%s", notPossible(hook, " in "+p.name(), end.err))
 	}
 	onto := p.name()
 	if !p.plain {
@@ -690,9 +732,9 @@ func (l *landing) runHook(ctx context.Context, p *part, hook hooks.Hook) error {
 	return &toAgent{
 		From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutCheck,
 		Text: fmt.Sprintf("Your work was accepted and put onto %s, and `%s` fails on the result (%v). Find out why, and change your work so that it passes. %s",
-			onto, line, end.err, l.r.folderOf(l.id).howToRepeat(hook, end.output)),
+			onto, line, end.err, l.r.folderOf(l.id).howToRepeat(hook, end.output())),
 		note:   fmt.Sprintf("`%s` fails with the work on %s.", line, onto),
-		detail: lastPart(end.output, constants.LandingOutputLimit),
+		detail: lastPart(end.output(), constants.HookOutputLimit),
 	}
 }
 

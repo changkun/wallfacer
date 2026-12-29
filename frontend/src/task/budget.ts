@@ -1,7 +1,7 @@
 // What a task has used, beside the budget that a person has given it. Nothing is stopped by a
 // budget. One that is used up is shown in the color of a warning.
 import type { Task } from '../api/types';
-import { cost, tokens } from '../lib/format';
+import { amount, cost, tokens } from '../lib/format';
 import { inputTokens } from './notes';
 
 export interface UsedPart {
@@ -20,3 +20,6 @@ export function usedOf({ budget = {}, worked_ms = 0, usage }: Pick<Task, 'budget
     ...part('tokens', inputTokens(usage), budget.tokens, tokens, ' tokens'),
   ];
 }
+
+/** "45 min, $5": the budget that a person sets, or '' for none. */
+export const budgetInWords = (minutes: number | '', usd: number | '') => [minutes && `${minutes} min`, usd && amount(usd)].filter(Boolean).join(', ');

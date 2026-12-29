@@ -26,13 +26,13 @@ const ORDER: Record<ColumnId, (a: BoardTask, b: BoardTask) => number> = {
 const placed = ref<string[]>();
 watch(() => props.board.view, () => { placed.value = undefined; });
 
-const { isFolded, open } = useFolding();
+const { canFold, isFolded, turn } = useFolding('wallfacer-team-folded');
 const columns = computed(() => (Object.keys(COLUMNS) as ColumnId[]).map((id) => {
   const all = props.board.view.tasks.filter((t) => COLUMN_OF[t.status] === id).sort(ORDER[id]);
   const { value: order } = placed;
   if (id === 'backlog' && order) all.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   const column = { ...statusHead(id), all, shown: all.filter((t) => isOf(t, props.whose)) };
-  return { ...column, folded: isFolded(column) };
+  return { ...column, folded: isFolded(id) };
 }));
 const order = computed(() => columns.value.map((c) => c.shown.map((t) => t.id).join()).join('|'));
 
@@ -60,7 +60,7 @@ function reorder({ moved }: { moved?: { element: BoardTask; newIndex: number } }
 <template>
   <EmptyPage v-if="!board.view.tasks.length" line="No tasks yet"><button type="button" class="btn" @click="emit('write')">New task</button></EmptyPage>
   <BoardFrame v-else ref="frame" :columns="columns" :order="order">
-    <BoardColumn v-for="c in columns" :key="c.id" :of="c" :filtered="whose !== EVERYBODY" :folded="c.folded" @open="open(c.id)">
+    <BoardColumn v-for="c in columns" :key="c.id" :of="c" :filtered="whose !== EVERYBODY" :folded="c.folded" :can-fold="canFold" @fold="turn(c.id)">
       <template v-if="c.id === 'backlog'" #top>
         <button type="button" class="btn quiet block" @click="emit('write')"><AppIcon name="add" :size="14" /> New task</button>
       </template>

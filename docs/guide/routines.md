@@ -8,19 +8,22 @@ A routine makes the same task again and again, for example an audit of the depen
 
 Open the [Schedule](schedule.md), choose the tab **Routines** and press **New routine**. The form is that of a task:
 
-| Field | What it means |
+- **The name** is what the routine and its tasks are called. Without one, they go by the first line of the prompt.
+- **The prompt** is what every task should do. A task knows nothing of the runs before it, so the prompt has to say everything. Every task also gets the [files](board.md#files-and-pictures) that you add.
+
+The line under the prompt shows the rest. Press a value to change it:
+
+| Value | What it means |
 |---|---|
-| Name | What the routine and its tasks are called. Without one, they go by the first line of the prompt. |
-| Prompt | What every task should do. A task knows nothing of the runs before it, so the prompt has to say everything. |
 | Workflow | The agents that work on the tasks; see [Agents and workflows](agent-graph.md). Without a choice, it is the default of the workspace at the time of each run. |
-| Files | Every task of the routine gets them; see [Files and pictures](board.md#files-and-pictures). |
-| Tags | Given to every task of the routine. |
-| Runs | **Time of day**, on every day or on the days that you choose. Or **Interval**, from once a minute upwards; **Other…** takes any number of minutes. |
-| More options | The [requirements](board.md#requirements), the model, and a [budget](board.md#writing-a-task) for each task. |
+| Model | The model that the agents use. |
+| Schedule | **Time of day**, on every day or on the days that you choose. Or **Interval**, from once a minute upwards; **Other…** takes any number of minutes. |
+
+**+** adds tags, [requirements](board.md#writing-a-task) and a [budget](board.md#writing-a-task). Every task of the routine gets them.
 
 **Use an example** fills in a prompt that asks for the three most useful improvements of the repository, with a task for each.
 
-A routine can also be made with **New task** on the board, by choosing **Repeatedly** as its start, and with **New event** on the schedule.
+A routine can also be made with **New task** on the board, by choosing **Repeatedly** as its schedule, and with **New event** on the schedule.
 
 A new routine is switched on. It runs every day at 9 unless you change that. With an interval, its first run is one interval after it was made.
 
@@ -35,7 +38,7 @@ The list shows when each routine runs, when it runs next and ran last, and which
 - **Run now**, in the menu at the end of the row, makes a task at once, which **Open task** in the notice opens. With an interval, the next run is then one interval later. A time of day stays as it is.
 - **Delete**, in the same menu, moves the routine to the trash of the board, from which it can be restored. Its tasks stay.
 
-The card of a routine on the board has the switch and **Run now** too, and an interval can be changed there. Changes show in both places.
+The card of a routine on the board says when it runs next. It has the switch and **Run now** too, and an interval can be changed there. Changes show in both places.
 
 ## When it runs
 

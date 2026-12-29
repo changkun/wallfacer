@@ -58,6 +58,7 @@ import type {
   FlowDefinition,
   FlowStepWriteInput,
   FolderGit,
+  FoundHooks,
   FoundPrograms,
   GitBranch,
   GitBranches,
@@ -1114,6 +1115,10 @@ export interface Routes {
   'POST /production/sources/{source}/errors/{error}/aside': {
     answer: null;
   };
+  /** The hooks that the files of the workspace call for, such as the installation of the packages. None runs before it is saved with the workspace. */
+  'GET /hooks/proposals': {
+    answer: FoundHooks;
+  };
   /** The programs that the repositories of the workspace say they have. None runs before it is saved with the workspace and started. */
   'GET /previews/proposals': {
     answer: FoundPrograms;
@@ -1121,7 +1126,7 @@ export interface Routes {
   /** Start the programs of the workspace in the working copy of a task, or with the word folder in the folders as they are. A preview that is there starts again. Its state comes with the tasks, as the event previews. */
   'POST /previews/{of}': {
     body: {
-      /** repeat the commands before the first start */
+      /** repeat the hooks that make a working copy ready */
       prepare?: boolean;
     };
     answer: StatusAnswer;
@@ -1345,6 +1350,8 @@ export interface Routes {
       about?: TaskAbout | null;
       /** where it was proposed, or null */
       from_chat?: ChatOrigin | null;
+      /** now, or when there is room for one more */
+      start?: boolean;
     };
     answer: Task;
   };
@@ -1352,6 +1359,11 @@ export interface Routes {
   'POST /tasks/batch': {
     body: {
       tasks?: BatchTaskInput[];
+      /**
+       * Start has an agent begin with each of them, now or when there is room for it. What a task
+       * depends on does not hold it up then, as with any start by a person.
+       */
+      start?: boolean;
     };
     answer: BatchCreateResponse;
   };
@@ -1536,8 +1548,11 @@ export interface Routes {
   'POST /tasks/{id}/seen': {
     answer: null;
   };
-  /** End the present turn of a task. Its agent then reads the messages that wait, and without any the task waits for its person. */
+  /** End the present turn of a task. Its agent then reads the messages that wait, and without any the task waits for its person. With wait, it waits for its person in any case. */
   'POST /tasks/{id}/stop': {
+    body?: {
+      wait?: boolean;
+    };
     answer: StatusAnswer;
   };
   /** Accept the work of a waiting task, so that it lands when it is its turn. A commit message may come along, that it goes into a pull request, and that the changes of the person are committed first that kept it from being merged. */
@@ -1579,6 +1594,10 @@ export interface Routes {
     body?: {
       criteria?: string;
     };
+    answer: StatusAnswer;
+  };
+  /** Runs a hook of a waiting task again that ran when its agent was done. */
+  'POST /tasks/{id}/hooks/{run}/again': {
     answer: StatusAnswer;
   };
   /** Trigger adversarial review verification for a task. */

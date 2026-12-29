@@ -1,7 +1,7 @@
 // The words the console shows for the values the server sends. A screen never
 // prints a value itself. Each table must name every value of its type, so the
 // type check fails when the server gains one.
-import type { Answer, AnswerProblem, BackupFault, CalendarKind, CalendarProblemCode, CommentState, EventFixed, EvidenceKind, FailureCategory, HookMoment, LandingProblem, LandingStep, ModelAccount, PreviewEnd, PreviewPhase, ProductionKind, ProductionProblem, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, StepOutcome, TaskStatus } from '../api/types.gen';
+import type { Answer, AnswerProblem, BackupFault, CalendarKind, CalendarProblemCode, CommentState, EventFixed, EvidenceKind, FailureCategory, HookMoment, HookOutcome, LandingProblem, LandingStep, ModelAccount, PreviewEnd, PreviewPhase, ProductionKind, ProductionProblem, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, StepOutcome, TaskStatus } from '../api/types.gen';
 
 export type Tone = 'neutral' | 'run' | 'warn' | 'ok' | 'err' | 'pub';
 
@@ -45,8 +45,10 @@ export const EVIDENCE: Record<EvidenceKind, string> = { picture: 'Screenshot', t
 export const FAILURE: Record<FailureCategory, string> = {
   timeout: 'Timed out',
   budget_exceeded: 'Budget used up',
+  stopped: 'Stopped',
   silent: 'The agent did not respond',
   worktree_setup: 'The working copy could not be set up',
+  hook: 'A hook failed',
   container_crash: 'The agent stopped unexpectedly',
   agent_error: 'The agent reported an error',
   sync_error: 'Could not update from the base branch',
@@ -56,7 +58,10 @@ export const FAILURE: Record<FailureCategory, string> = {
 };
 
 /** When a hook runs, in the order of a task. */
-export const HOOK_MOMENT: Record<HookMoment, string> = { landing: 'Before merging' };
+export const HOOK_MOMENT: Record<HookMoment, string> = { made: 'After checkout', done: 'When the agent is done', landing: 'Before merging' };
+
+/** How a run of a hook has ended. */
+export const HOOK_OUTCOME: Record<HookOutcome, string> = { passed: 'Passed', failed: 'Failed', impossible: 'Could not run', stopped: 'Stopped' };
 
 /** What is done with accepted work until it is on its branch. */
 export const LANDING_STEP: Record<LandingStep, string> = {
@@ -81,19 +86,19 @@ export const LANDING_PROBLEM: Record<LandingProblem, string> = {
   merged: 'Merged without the last changes',
   look: 'Needs your review',
   review: 'Needs an agent review',
-  changed: 'Changed after it was accepted',
+  changed: 'Changed after it was approved',
   lost: 'The branch or the working copy is gone',
   other: 'Not merged',
 };
 
 /** How far a program of a preview is. */
 export const PREVIEW_PHASE: Record<PreviewPhase, string> = {
-  preparing: 'Setting up', starting: 'Starting', running: 'Running', ended: 'Exited',
+  preparing: 'Running hooks', starting: 'Starting', running: 'Running', ended: 'Exited',
 };
 
 /** Why a program of a preview does not run any more. */
 export const PREVIEW_END: Record<PreviewEnd, string> = {
-  itself: 'Exited', preparing: 'Setup exited', not_started: 'Could not start', time: 'Stopped after 8 hours',
+  itself: 'Exited', preparing: 'Hook failed', not_started: 'Could not start', time: 'Stopped after 8 hours',
 };
 
 export const ACTIVITY: Record<SandboxActivity, string> = {
@@ -107,6 +112,7 @@ export const ACTIVITY: Record<SandboxActivity, string> = {
   'oversight-test': 'Test summary',
   commit_message: 'Commit message',
   'agent-session': 'Chat',
+  hook: 'Checks',
   note: 'Notes',
   'pull-review': 'Pull request reviews',
   'agent-draft': 'Agent drafts',

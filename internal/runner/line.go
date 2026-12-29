@@ -24,7 +24,8 @@ import (
 
 // line gives accepted work its turn to land. A landing has its turn when no
 // earlier one shares a repository with it, so the work for one repository lands
-// in the order in which it was accepted, and work for others does not wait.
+// in the order in which it was accepted, and work for others does not wait. An
+// earlier one that an agent looks at first is passed by those that are ready.
 //
 // The line is not stored: it is the tasks that are TaskStatusCommitting, by the
 // time that they were accepted, and after a restart it is as it was.
@@ -126,6 +127,13 @@ func (n *line) look() {
 	ahead := map[string]int{}
 	for _, l := range n.landings {
 		places, free := map[string]store.LandingIn{}, l.ready
+		if l.yields {
+			for folder, repo := range l.repos {
+				places[folder] = store.LandingIn{Place: ahead[repo] + 1, Held: n.stopped[repo] != nil}
+			}
+			l.tellPlaces(places)
+			continue
+		}
 		for _, repo := range slices.Compact(slices.Sorted(maps.Values(l.repos))) {
 			ahead[repo]++
 			if ahead[repo] > 1 || n.stopped[repo] != nil || n.taken[repo] > 0 {
@@ -145,6 +153,14 @@ func (n *line) look() {
 		close(n.changed)
 		n.changed = nil
 	}
+}
+
+// yield has others land before a landing that needs time, or ends that. It keeps its place.
+func (n *line) yield(l *landing, does bool) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	l.yields = does
+	n.look()
 }
 
 // waitTurn returns when it is the turn of a landing whose work is committed.

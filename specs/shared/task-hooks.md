@@ -282,13 +282,14 @@ An agent is a program of the same user; nothing here is a wall against one.
 ```go
 type HookRun struct { // in Task.Hooks: the last run of each hook in each folder, at most 40
 	ID, Name       string
+	Kind           hooks.Kind        // command, instruction, later review
 	Moment         hooks.Moment
 	Of             string            // hash of what ran, to find it again
 	Folder         string            // empty for an instruction
 	Trees          map[string]string // by folder, when it began
 	Since          int               // changes of others that the work was put on afterwards
 	Outcome        Outcome           // empty while it runs; passed, failed, impossible, stopped
-	Round, Turn    int               // Turn: that of the agent, for an instruction
+	Answers        []HookAnswer      // Turn, Model and Outcome of each agent; none for a command
 	Started, Ended time.Time
 }
 ```
@@ -301,8 +302,9 @@ type HookRun struct { // in Task.Hooks: the last run of each hook in each folder
 | `PUT /api/workspaces/{id}` | Takes `hooks` and `hooks_of` too |
 | `GET …/hooks`, `GET …/hooks/proposals` | For each repository the list that counts, where it is from, whether it is confirmed; what its files suggest |
 | `PUT …/hooks/trust` | `{folder, hash, answer}`; 409 when the file is another one by now |
-| `POST …/tasks/{id}/hooks` | `{moment}` or `{review: true}`: run it now. In place of `…/test` and `…/review` |
-| `GET …/tasks/{id}/hooks/{run}/output` | The output, once the run has ended; from step 3 on it follows while it runs |
+| `POST …/tasks/{id}/hooks/{run}/again` | Run a hook again that ran at `done`, while the task waits |
+| `POST …/tasks/{id}/hooks` | `{review: true}`: run it now. In place of `…/test` and `…/review` |
+| `GET …/tasks/{id}/hooks/{run}/output` | The output, followed while the hook runs; `?answer=` for one of several agents |
 | `GET …/tasks/{id}/evidence`, `…/evidence/{file}` | The list, and a picture |
 
 Runs of `released` belong to no task. The workspace keeps the last 50, and Shipping shows them at the release.
@@ -321,13 +323,13 @@ function, which moves from `internal/preview/proposal.go` to `internal/hooks`.
 ## Screens
 
 **Settings of the workspace**, section *Hooks*, in place of the check in *Shipping* and the preparation in *How
-the app starts*. Four rows: *Before the agent starts*, *When the agent is done*, *Before it lands*, *After it
+the app starts*. Four rows: *After checkout*, *When the agent is done*, *Before it lands*, *After it
 landed*. Each has its hooks as chips and a `+`; the third also has the switch *Review*. A suggestion is a grey
 chip that one press takes. With several repositories a menu chooses all or one. Hooks of a repository have its
 glyph and are not edited here. Until they are confirmed the row has *Read and allow*, which opens a part of the
 same dialog.
 
-**The open task, tab Verification**
+**The open task, *Checks* of the overview**, one list ([Task Detail](console-redesign/task-detail.md)):
 
 - *Requirements*: a row for each, with the glyph of its kind or the picture in small. A fault has `✕ → ✓`, what
   was not checked a dash and the reason. A press opens the picture or the output.
@@ -351,7 +353,7 @@ title, summary and commit message, each with a choice of its own.
 | Today | Afterwards |
 |---|---|
 | `Check` of `Shipping` and `ShippingOf` | A command at `landing`, for the workspace or as an exception |
-| `Program.Prepare` | A command at `made`, once if several programs have it. It now runs for each task, which one notice says. A preview runs `made` itself when its copy has not had it |
+| `Program.Prepare` | A command at `made`, once if several programs have it. It now runs for each task. No notice says so, because no released version had a setup command. A preview runs `made` itself when its copy has not had it |
 | `Autotest` or `Review` on | Review on |
 | `Autosubmit` | Accepts when the agent ended normally, the hooks of `done` passed on these files and the evidence is complete |
 | `implement-and-check` as a default, in a routine or a task | `implement`; Review on for the workspace if it was the default |
@@ -392,8 +394,8 @@ request.
 | Step | What | Needs |
 |---|---|---|
 | 1. The base (done) | `internal/hooks`, `HookRun`, output files; commands at `landing` in place of `Check`; the section *Hooks* with this row | |
-| 2. `made` | In place of `Prepare`; `Again`; copies that were put away; proposals | 1 |
-| 3. `done` | Commands and instructions, rounds, the message to the agent, *Checks* in the open task and on the card | 1 |
+| 2. `made` (done) | In place of `Prepare`; `Again`; copies that were put away; the proposals for `made` | 1 |
+| 3. `done` (done) | Commands and instructions, rounds, the message to the agent, *Checks* in the open task and on the card; instructions at `landing` too. *Run again* is at each hook and not in the head. The proposals for `done` and `landing` are open | 1 |
 | 4. Evidence | Done. Template, folder and the way for Cursor, storage, *Requirements*, the field of the form | |
 | 5. Review | The hook, the rule, *Submit*; Testing goes with its switches, routes and settings; the page Agents, Settings › Models | 3, 4 |
 | 6. Repositories | The file, confirmation, waiting in automation and in the line, the proposal of an organization | 1 |

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io/fs"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -193,9 +194,32 @@ func (b *Board) ServeOutput(w http.ResponseWriter, r *http.Request, id uuid.UUID
 	_, _ = w.Write(data)
 }
 
-// ServeHookOutput answers with what a run of a hook has printed, once it has ended.
+// ServeHookOutput answers with what a run of a hook has printed, or follows it while it runs.
+// With ?answer= it is what one of several agents has answered, by its place in the run.
 func (b *Board) ServeHookOutput(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	printed, err := b.store.HookOutput(r.Context(), id, r.PathValue("run"))
+	run, answer := r.PathValue("run"), 0
+	if place := r.URL.Query().Get("answer"); place != "" {
+		var err error
+		if answer, err = strconv.Atoi(place); err != nil {
+			fail(w, r, failHookOutput, err)
+			return
+		}
+	}
+	task, err := b.store.GetTask(r.Context(), id)
+	if err != nil {
+		fail(w, r, failTaskNotFound, nil)
+		return
+	}
+	if slices.ContainsFunc(task.Hooks, func(h store.HookRun) bool { return h.ID == run }) {
+		if live := b.runner.HookReader(run); live != nil {
+			if flusher, ok := openTextStream(w, r); ok {
+				flusher.Flush()
+				relayLiveChunks(r.Context(), w, flusher, live)
+			}
+			return
+		}
+	}
+	printed, err := b.store.HookOutput(r.Context(), id, run, answer)
 	switch {
 	case errors.Is(err, store.ErrHookRunNotFound), errors.Is(err, fs.ErrNotExist):
 		fail(w, r, failHookOutput, err)

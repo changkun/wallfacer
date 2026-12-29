@@ -160,7 +160,7 @@ it('sets and edits the start command', async () => {
   await press('Add start command');
   await fill(field('Start command'), 'make dev');
   await press('Save');
-  expect(server.sent('PUT /api/workspaces/two')).toEqual([{ programs: [{ name: 'app', folder: two.folders[0], within: '', prepare: '', start: 'make dev', variables: '' }] }]);
+  expect(server.sent('PUT /api/workspaces/two')).toEqual([{ programs: [{ name: 'app', folder: two.folders[0], within: '', start: 'make dev', variables: '' }] }]);
   expect(document.querySelector('.programs code')!.textContent).toBe('make dev');
   expect(control('Edit start command')).toBeTruthy();
 });

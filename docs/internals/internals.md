@@ -11,7 +11,7 @@ Read the first two pages in order. After that, read the page of the part you wan
 3. [Task Lifecycle](task-lifecycle.md): the states of a task, what happens in a run, and what follows when it fails or the server stops.
 4. [Data and Storage](data-and-storage.md): what is stored about a task, in which files, how long, and how the files of an earlier version are converted.
 5. [Working Copies and Git](git-worktrees.md): how a task gets its own copy of the project, and how its work is committed and merged.
-6. [Hooks](hooks.md): the commands that a person has set for the moments of a task, how one runs, and what follows when it does not pass.
+6. [Hooks](hooks.md): the commands and instructions that a person has set for the moments of a task, how one runs, and what follows when it does not pass.
 7. [Preview](preview.md): how the app of a task is started, how its page is found, and what the page may do.
 8. [Shipping and GitHub](shipping.md): how work goes through pull requests and into releases, what the server asks GitHub, and how a task begins with an issue.
 9. [Agents, Workflows and Harnesses](agents.md): how an agent program is started and read, and how the agents of a workflow follow each other.

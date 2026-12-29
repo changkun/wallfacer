@@ -72,7 +72,7 @@ function follow(repository: string) {
       <AppMenu
         :label="row.name" button-class="btn quiet at-edge" :items="itemsOf(row)"
         :disabled="busy('specs') || busy('specs_of')" @select="choose(row, $event)"
-      ><span :class="{ mono: row.folder }">{{ row.folder || APP }}</span> <AppIcon name="chevron-down" :size="13" /></AppMenu>
+      >{{ row.folder || APP }} <AppIcon name="chevron-down" :size="13" /></AppMenu>
     </span>
     <SpecsFolder v-if="asking === row.repository" class="specs-row__folder" :workspace="workspace" :repository="row.repository" @close="asking = null" />
   </div>
@@ -89,9 +89,5 @@ function follow(repository: string) {
 }
 .specs-row__folder {
   flex: 1 1 100%;
-}
-.mono {
-  font-family: var(--font-mono);
-  font-size: var(--fs-sm);
 }
 </style>

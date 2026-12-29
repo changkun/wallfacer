@@ -11,6 +11,6 @@ const workspaces = useWorkspacesStore();
 </script>
 
 <template>
-  <WorkspaceHooks :workspace="workspace" :save="(change) => workspaces.update(workspace.id, change)" />
+  <WorkspaceHooks :workspace="workspace" :asks="workspaces.isActive(workspace.id)" :save="(change) => workspaces.update(workspace.id, change)" />
   <WorkspacePrograms :workspace="workspace" :save="(programs) => workspaces.update(workspace.id, { programs })" />
 </template>

@@ -1,29 +1,14 @@
 <script setup lang="ts">
-// Who does a task that is being written.
+// Who does a task that is being written: one of the controls in the line under its text. The
+// form is another one for somebody else, and the focus stays on this control in both.
 import AppSelect from '../ui/AppSelect.vue';
 import type { TeamBoard } from './board';
-import { whoChoices } from './form';
+import { ME, whoChoices } from './form';
 
 defineProps<{ board: TeamBoard }>();
 const who = defineModel<string>({ required: true });
 </script>
 
 <template>
-  <div class="who">
-    <span class="who__label">Assignee</span>
-    <AppSelect v-model="who" :options="whoChoices(board.view, board.here)" aria-label="Assignee" small />
-  </div>
+  <span data-keeps-focus="assignee"><AppSelect v-model="who" :options="whoChoices(board.view, board.here)" aria-label="Assignee" title="Assignee" inline icon="user" :usual="who === ME" /></span>
 </template>
-
-<style scoped>
-.who {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--fs-sm);
-}
-.who__label {
-  font-weight: var(--fw-medium);
-  color: var(--ink-2);
-}
-</style>

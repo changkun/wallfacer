@@ -47,6 +47,7 @@ func (a *agents) heard() []string {
 
 func (a *agents) RunBackground(uuid.UUID)                   { a.note("runs") }
 func (a *agents) TestBackground(_ uuid.UUID, prompt string) { a.note("tests: " + prompt) }
+func (a *agents) HooksBackground(_ uuid.UUID, again string) { a.note("hooks: " + again) }
 func (a *agents) Land(uuid.UUID)                            { a.note("lands") }
 func (a *agents) StopAgents(uuid.UUID)                      { a.note("stops") }
 func (a *agents) MaxAgents() int                            { return a.most }

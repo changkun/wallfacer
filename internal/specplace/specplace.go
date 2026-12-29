@@ -114,7 +114,7 @@ func (k *Keeper) Ready(ctx context.Context, p spec.Place) error {
 	}
 	record := filepath.Join(root, recordName)
 	if _, err := os.Stat(record); errors.Is(err, fs.ErrNotExist) {
-		if err := wholefile.WriteJSONSync(record, repository{Folder: p.Folder, First: k.firstCommit(ctx, p.Folder)}, 0o644); err != nil {
+		if err := wholefile.WriteJSONSync(record, repository{Folder: p.Folder, First: k.firstCommit(p.Folder)}, 0o644); err != nil {
 			return fmt.Errorf("write down whose specs are in %s: %w", root, err)
 		}
 	}
@@ -206,20 +206,20 @@ func (k *Keeper) hasMoved(r repository, folder string) bool {
 	if _, err := os.Stat(r.Folder); !errors.Is(err, fs.ErrNotExist) || !isFolder(folder) {
 		return false
 	}
-	first := k.firstCommit(context.Background(), folder)
+	first := k.firstCommit(folder)
 	return first == r.First && (first != "" || filepath.Base(folder) == filepath.Base(r.Folder))
 }
 
 // firstCommit returns the commit with which the history of a folder begins, or "" when it has
 // none. The caller holds mu.
-func (k *Keeper) firstCommit(ctx context.Context, folder string) string {
+func (k *Keeper) firstCommit(folder string) string {
 	if first := k.first[folder]; first != "" {
 		return first
 	}
 	if gitfolder.InNone(folder) {
 		return ""
 	}
-	out, err := cmdexec.Git(folder, "rev-list", "--max-parents=0", "HEAD").WithContext(ctx).Output()
+	out, err := cmdexec.Git(folder, "rev-list", "--max-parents=0", "HEAD").Output()
 	if err != nil {
 		return "" // there is no commit yet
 	}

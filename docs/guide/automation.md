@@ -11,7 +11,7 @@ The button with the bolt in the bar over the [board](board.md) opens its switche
 | **Start tasks from the backlog** | As many as may run at the same time. |
 | **Test each result** | An agent checks what another one did. |
 | **Review each result** | Agents argue about it, in place of the test. |
-| **Merge finished work** | Accepts finished tasks, so that their work is merged. When results are tested or reviewed, only those that passed. |
+| **Merge finished work** | Merges the work of finished tasks, or opens their pull requests. When results are tested or reviewed, only those that passed. |
 | **Sync waiting tasks with the base branch** | Rebases them when the branch has moved on. |
 | **Send failed GitHub checks to the agent** | With a repository on GitHub. Conflicts of a pull request are sent too. |
 | **Send GitHub reviews to the agent** | With a repository on GitHub. Only reviews of people who may write to it. |
@@ -44,17 +44,19 @@ Every waiting task with a session of its agent gets a review, two at the same ti
 
 ### Merging
 
-A waiting task is accepted, so that it is [merged](board.md#merging), when it passed its test, or its review if **Review each result** is on. When neither is on, it is enough that the agent finished in the usual way. In every case the working copy has to be up to date with the base branch and free of conflicts. A task whose test failed is never accepted, and neither is one whose work could not be merged and waits for you.
+A waiting task is [merged](board.md#merging) when it passed its test, or its review if **Review each result** is on. When neither is on, it is enough that the agent finished in the usual way. In every case the working copy has to be up to date with the base branch and free of conflicts. A task whose test failed is never merged by itself, and neither is one whose work could not be merged and waits for you.
 
-A task with a [requirement](board.md#requirements) that is **Not checked**, or was checked **Before the last change**, waits for you as well, also when its test passed. Its card has "1 not checked". So does a task whose agent has changed files and shown nothing for it; its card has "Not checked". Accept the work yourself, or have the agent check the rest. If the agent has changed no files, there is nothing to check, and the automation goes on.
+A task with a [requirement](board.md#checks) that is **Not checked**, or was checked **Before the last change**, waits for you as well, also when its test passed. Its card has "1 not checked". So does a task whose agent has changed files and shown nothing for it; its card has "Not checked". Merge the work yourself, or have the agent check the rest. If the agent has changed no files, there is nothing to check, and the automation goes on.
 
-The same is asked again before the merge if the agent had to change accepted work, for example to solve a conflict.
+The same is asked again before the merge if the agent had to change the work after that, for example to solve a conflict.
+
+So does a task with a [hook](workspaces.md#when-the-agent-is-done) that has not passed when its agent was done. It is not tested or reviewed by itself either.
 
 #### Files that a person always looks at
 
 Some changes should never be merged without you, such as those to a database. Enter their files under **Files a person must review**, on the page **Shipping** of the [settings of the workspace](workspaces.md#changing-one), one path in each line as in a `.gitignore` file: `migrations/`, `*.sql`.
 
-A task that changes one of them is tested and reviewed as usual, but not accepted by itself. Its card says how many files wait for you. When you press **Accept**, you see these changes first and say that you have looked at them. If the work has to be changed before it is merged, for example after a conflict, you are asked again.
+A task that changes one of them is tested and reviewed as usual, but not merged by itself. Its card says how many files wait for you. When you press **Merge**, you see these changes first and say that you have looked at them. If the work has to be changed before it is merged, for example after a conflict, you are asked again.
 
 An [organization](rules.md) can name such files too. Those of both count.
 
@@ -68,7 +70,7 @@ Both need the [connection to GitHub](configuration.md#github), and look every tw
 
 - Everything is sent once. If the first repair did not help, the next step is yours.
 - Reviews of people who may not write to the repository are never sent by themselves, because their text could tell the agent to do anything. Read them, then press **Send to agent**.
-- Once you have accepted the work, what the agent changes goes into the same pull request by itself. Before that it waits for you, as always.
+- Once you have created the pull request, what the agent changes goes into the same pull request by itself. Before that it waits for you, as always.
 
 ## What the switches leave alone
 
@@ -76,7 +78,7 @@ What a [rule of your organization](rules.md) does not allow is not done, also wh
 
 When a task goes no further without you, you can be [told](configuration.md#notifications) while you look at something else.
 
-A task whose agent has asked another task something is not finished. Until the answer is there, it is not tested, reviewed or accepted by itself.
+A task whose agent has asked another task something is not finished. Until the answer is there, it is not tested, reviewed or merged by itself.
 
 ## How a review works
 
@@ -84,9 +86,9 @@ One agent defends the change, and one or more critics attack it over several rou
 
 - The defender is the agent that wrote the change. It knows what it was asked and what it did, and it cannot edit anything during the review.
 - The critics use the account that did the work. If that is Claude and OpenAI is ready as well, every second critic uses OpenAI.
-- A review in which nothing stays open lets the task be accepted. If something stays open, the task waits for you: close it yourself, or write to the agent, which discards the verdict and leads to a new review. When you write while a review runs, that review does not count either, and the changed work is reviewed once it has ended.
-- A review that ends early, because its tokens are used up or an agent failed, is **incomplete**. It accepts nothing and is not repeated by itself. Start it again on the task.
-- The tab **Verification** of the task shows the verdict and what was said. The cost is part of the cost of the task.
+- A review in which nothing stays open lets the task be merged. If something stays open, the task waits for you: close it yourself, or write to the agent, which discards the verdict and leads to a new review. When you write while a review runs, that review does not count either, and the changed work is reviewed once it has ended.
+- A review that ends early, because its tokens are used up or an agent failed, is **incomplete**. It merges nothing and is not repeated by itself. Start it again on the task.
+- **Checks**, in the overview of the task, shows what the review found and what was said about it. The cost is part of the cost of the task.
 
 Settings › Execution has three numbers for it, which the environment can set too:
 
@@ -107,8 +109,10 @@ Some failures pass by themselves. Such a task is started again by itself, whethe
 | The agent stopped unexpectedly | `container_crash` | twice |
 | Sync with the base branch failed | `sync_error` | twice |
 | The working copy could not be set up | `worktree_setup` | once |
+| A hook failed | `hook` | no; correct the [hook](workspaces.md#after-checkout) first |
 | The changes could not be committed | `commit_error` | no |
 | The agent did not respond | `silent` | no; the task waits for you |
+| Stopped | `stopped` | no; you stopped the agent, and the task waits for you |
 | The agent reported an error | `agent_error` | no |
 | No access to the model | `model_credential_missing` | no |
 | Unknown reason | `unknown` | no |

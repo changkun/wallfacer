@@ -198,6 +198,58 @@ func TestACheckBecomesAHook(t *testing.T) {
 	}
 }
 
+// Setup commands of the programs of an app, in one folder and in several, and one that two
+// programs share.
+const workspacesWithSetup = `[
+  {"id":"w1","data_key":"0000000000000001","name":"Shop","folders":["/a"],"hooks":{"landing":[{"run":"make check","minutes":5}]},"later":1,"programs":[
+    {"name":"web","folder":"/a","within":"web","prepare":" npm ci ","start":"npm run dev","variables":".env"},
+    {"name":"docs","folder":"/a","within":"web","prepare":"npm ci","start":"npm run docs","variables":""},
+    {"name":"api","folder":"/a","within":"","prepare":"","start":"make run","variables":""}]},
+  {"id":"w2","data_key":"0000000000000002","folders":["/a","/b","/c"],"hooks_of":{"/b":{"landing":[]},"/c":{"landing":[{"run":"make"}]}},"programs":[
+    {"name":"web","folder":"/b","within":"","prepare":"bundle install","start":"bin/rails server","variables":""},
+    {"name":"gone","folder":"/gone","within":"","prepare":"make deps","start":"make run","variables":""}]},
+  {"id":"w3","data_key":"0000000000000003","folders":["/a"],"programs":[{"name":"web","folder":"/a","within":"","start":"make run","variables":""}]}
+]`
+
+func TestASetupCommandBecomesAHook(t *testing.T) {
+	h := homeWith(t, map[string]string{"workspaces.json": workspacesWithSetup, "format.json": `{"format":2}`, "data/format.json": `{"format":2}`}).migrated()
+	all := h.workspaces()
+	type at struct {
+		workspace int
+		folder    string
+		moment    hooks.Moment
+	}
+	for a, want := range map[at]string{
+		{0, "/a", hooks.Made}: "npm ci in web", {0, "/a", hooks.Landing}: "make check",
+		{1, "/a", hooks.Made}: "", {1, "/b", hooks.Made}: "bundle install", {1, "/b", hooks.Landing}: "",
+		{1, "/c", hooks.Made}: "", {1, "/c", hooks.Landing}: "make",
+		{2, "/a", hooks.Made}: "",
+	} {
+		var runs []string
+		for _, hook := range all[a.workspace].HooksAt(a.folder, a.moment) {
+			run := hook.Run
+			if hook.Within != "" {
+				run += " in " + hook.Within
+			}
+			runs = append(runs, run)
+		}
+		if is := strings.Join(runs, ", "); is != want {
+			t.Errorf("at %s in %s of workspace %d runs %q, want %q", a.moment, a.folder, a.workspace+1, is, want)
+		}
+	}
+	if web := all[0].Programs; len(web) != 3 || web[0].Start != "npm run dev" || web[0].Variables != ".env" || all[0].Hooks[hooks.Landing][0].Minutes != 5 {
+		t.Errorf("the rest of the workspace became %+v", all[0])
+	}
+	is := h.read("workspaces.json")
+	if strings.Contains(is, `"prepare"`) || !strings.Contains(is, `"later"`) {
+		t.Errorf("the workspaces are\n%s\nwant no setup command, and what is not known as it was", is)
+	}
+	h.write(map[string]string{"format.json": `{"format":2}`})
+	if h.migrated(); h.read("workspaces.json") != is {
+		t.Errorf("a second time has made\n%s\nof\n%s", h.read("workspaces.json"), is)
+	}
+}
+
 // What has the first form already is not converted into it again.
 func TestOnlyWhatChangedSinceTheFirstForm(t *testing.T) {
 	const task, workspaces = `{"id":"` + aTask + `","prompt":"As it is","sandbox":"claude"}`, `[{"id":"w1","folders":["/a"],"shown_to":"o1"}]`

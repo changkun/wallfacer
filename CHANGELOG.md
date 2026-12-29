@@ -298,13 +298,19 @@ Before you update:
   something is there, not that it is right.
 
 - **Automation leaves work to you when a requirement was not checked**, also when a test has
-  passed. The card says how many. You can accept it all the same, or tell the agent what is missing.
+  passed. The card says how many. You can merge it all the same, or tell the agent what is missing.
 
-- **A hook is a command that has to pass before the work is merged**, such as `make check`. A
-  workspace can have several, each with a name, a time limit and a command of its own for Windows,
-  and a repository can have others. They are in the settings of the workspace, and take the place
-  of the one command under **Shipping**, which is kept as the first of them. The output of each is
-  at the task.
+- **Hooks run at three moments of every task**: **After checkout**, such as `npm ci`, before the
+  agent starts; **When the agent is done**, such as `make test`; and **Before merging**, such as
+  `make check`. When one fails, the agent reads why and goes on working.
+
+- **A hook is a command, or an agent with instructions of yours**, such as "Check that every new
+  option is documented". A workspace can have several, and a repository can have others. They are
+  in the settings of the workspace. The one command under **Shipping** and the one that prepared
+  an app for its preview are kept as hooks.
+
+- **Everything that was checked is one list at the task**: the requirements, the hooks, the test and
+  the review. A line opens to the output or to what was found.
 
 - API: `GET …/tasks/{id}/evidence` has what was shown, and `…/hooks/{run}/output` what a hook printed.
 
@@ -328,8 +334,9 @@ Before you update:
 - **An open task has one field for messages**, at the bottom, at the same place on every tab. There
   was one on Overview, another one on Changes and a third in the preview.
 
-- **The timeline of a task is under History**, above the events, and has one row for its landing,
-  "Commit and merge" or "Commit and push". There were five rows "Commit" for the parts of it.
+- **An open task has three tabs**: **Overview** with the result, what was checked and what you
+  asked for, **Activity** with all that has happened, and **Changes**. Preview comes with changes.
+  The merge of a task is one row in Activity; there were five rows "Commit" for the parts of it.
 
 - **A card of the board says one thing about its task**, which is what matters most. The open task
   has the rest.
@@ -776,7 +783,7 @@ Before you update:
 - **A press anywhere on a row opens it.** A routine opens like this too, and **Run now** and
   **Delete** are in its menu.
 
-- **Buttons, settings and error messages use the usual words**: Merge, Revert, Accept, Sync, Retry,
+- **Buttons, settings and error messages use the usual words**: Merge, Revert, Sync, Retry,
   Blocked by, Requirements, Assignee, Default model, Summarize. An error says what happened
   and what to do.
 
@@ -790,6 +797,12 @@ Before you update:
 - The lower parts of letters such as g and y are no longer cut off in titles and on buttons.
 
 ### Specs
+
+- **Specs no longer need a folder in your repository.** In a repository without `specs/`, they are
+  in the app: planning leaves no files and no commits there. **Move to repository…** in the
+  settings of the workspace commits them to the folder that you choose. A repository that has
+  `specs/` stays as it is, and one that keeps such texts elsewhere, in `docs/specs` for example,
+  can use that folder.
 
 - **`/dispatch`, `/status` and `/validate` in a chat work at once**, cost nothing, and link to the new
   task. An agent was asked to do it, and it often could not.
@@ -830,6 +843,19 @@ Before you update:
 - Archived specs are found with the status **Archived**. The switch for them is gone.
 
 ### The board
+
+- **A new task is a text and one line.** The line shows how the task will run, such as its workflow,
+  its model and its schedule, and a press on a value changes it. **Add and start** starts it at
+  once. The form had eight fields, one below the other.
+
+- **Stop ends the turn of an agent and keeps its changes.** The task waits for you, and you can
+  write to the agent or merge what there is. Until now an agent at work could only be cancelled,
+  which threw its changes away.
+
+- **Retry starts the task.** It went to the backlog, where you had to start it a second time.
+
+- **The button on finished work says what happens**: **Merge**, **Create pull request** or **Update
+  pull request**, by how your workspace ships.
 
 - **The board is a list or has columns**, as you like. **Display** in the bar groups the tasks by
   status, project, person, tag or model, orders them, and chooses what a card shows.

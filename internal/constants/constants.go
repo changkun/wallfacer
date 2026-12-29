@@ -73,9 +73,9 @@ const FetchErrorGracePeriod = 5 * time.Minute
 // others wait for it. A hook has a limit of its own.
 const LandingStepTimeout = 10 * time.Minute
 
-// LandingOutputLimit is how much an agent is told of what a failed hook printed,
+// HookOutputLimit is how much an agent is told of what a failed hook printed,
 // in bytes from its end.
-const LandingOutputLimit = 8 << 10
+const HookOutputLimit = 8 << 10
 
 // EventTextLimit is how much the history of a task keeps of a message about a problem, in
 // bytes. A hook of a repository can print megabytes.
@@ -129,6 +129,10 @@ const (
 	// MaxLandingTries is how often work is put on a target that moves meanwhile.
 	MaxLandingTries = 3
 )
+
+// MaxHookRounds is how many times in a row hooks can fail on the work of an agent that is done
+// before its person is asked.
+const MaxHookRounds = 3
 
 // MaxTestFailRetries is the maximum number of consecutive test failures before
 // the auto-resume cycle is halted.

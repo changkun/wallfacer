@@ -1,6 +1,6 @@
 # Board
 
-The board is where tasks are written, worked on by agents, checked and merged. Each task gets a working copy of its own, so an agent never touches your checkout or the base branch before you accept the result. [Concepts](concepts.md) explains tasks, specs and agents; [Getting Started](getting-started.md) leads through the first run.
+The board is where tasks are written, worked on by agents, checked and merged. Each task gets a working copy of its own, so an agent never touches your checkout or the base branch before you merge the result. [Concepts](concepts.md) explains tasks, specs and agents; [Getting Started](getting-started.md) leads through the first run.
 
 ![The four columns of the board](images/board.png)
 
@@ -28,7 +28,7 @@ The marks are the same everywhere in Wallfacer. On the board a card has none whe
 
 The header of **In progress** names how many tasks may run at the same time; select it to change the number for this workspace. The number for all others is under Settings › Execution; see [Workspaces](workspaces.md).
 
-A column with nothing in it is a narrow strip. A press opens it, and a card can be dropped on it.
+A press on the name of a column folds it into a narrow strip, and another opens it again. A card can be dropped on the strip too. Your browser keeps which columns are folded.
 
 Point at the number in the header of a column to see what its tasks have cost.
 
@@ -38,20 +38,31 @@ If Wallfacer cannot read the file of a task, for example because the computer lo
 
 Press `n` or **New task** at the top of the Backlog. What you type is kept until the task is added, also when you close the dialog or reload the page.
 
-| Field | What it does |
+Write what the agent should do and press **Add task**. The task is then in the backlog. **Add and start** starts an agent on it at once. If as many tasks run as the limit allows, it starts when another one ends. A task with a schedule, or one that is blocked by unfinished tasks, can only be added.
+
+`/` at the beginning of the text offers texts that are ready, such as **Fix a bug with a test**: choose one and write over the part that is selected. `@` offers the files and the [pages](files.md#pages) of the workspace. **Aa** shows the tools that format the text; see [Formatting a text](chat.md#formatting-a-text). Beside it you add [files and pictures](#files-and-pictures) and choose [an issue](#a-task-from-an-issue).
+
+When the text has several paragraphs, **Create 3 tasks, one per paragraph** makes a task of each. All of them are added, or none.
+
+The line under the text shows how the task will run. What you have changed is darker than the rest. Press a value to change it:
+
+| Value | What it does |
 |---|---|
-| The text | What the agent is asked to do. `/` at the beginning offers texts that are ready, such as **Fix a bug with a test**: choose one and write over the part that is selected. `@` offers the files and the [pages](files.md#pages) of the workspace, and the tools above the text format it; see [Formatting a text](chat.md#formatting-a-text). |
-| **From issue** | Takes the text from an issue on GitHub or in Linear; see [A task from an issue](#a-task-from-an-issue). |
-| Files | Pictures and other files for the agent; see [Files and pictures](#files-and-pictures). |
-| **Create 3 tasks, one per paragraph** | Is offered when the text has several paragraphs. All of the tasks are added, or none. |
-| **Workflow** | The agents that work on it, or one agent alone; see [Agents and workflows](agent-graph.md). It begins with the default of the workspace. |
+| Project | Where the task belongs, in a workspace with several [projects](projects.md). |
+| Workflow | The agents that work on it, or one agent alone; see [Agents and workflows](agent-graph.md). It begins with the default of the workspace. |
+| Model | The model that the agents use. It begins with the default of the workspace. |
+| Schedule | **Manually**, at a date and time, or repeatedly as a [routine](routines.md). The [schedule](schedule.md) shows what is coming. |
+
+**+** at the end of the line adds what most tasks do not need:
+
+| Option | What it does |
+|---|---|
 | **Tags** | Words to filter by. `priority:high` and `impact:8` are shown first on the card, and the backlog can be ordered by impact. |
-| **Starts** | Manually or by the automation, at a date and time, or repeatedly as a [routine](routines.md). The [schedule](schedule.md) shows what is coming. |
 | **Blocked by** | Tasks whose work has to be merged first. |
+| **Requirements** | What has to be true when the task is done. |
+| **Budget** | How much time and money you think the task may take. |
 
-**More options** holds the requirements, the model, and a budget.
-
-**Requirements** are what has to be true when the task is done, one per line. The agent has to show how it checked each of them; see [Requirements](#requirements). Tests and reviews go by them too. You can leave the field empty: the agent then lists what your text asks for.
+**Requirements** are what has to be true when the task is done, one per line. The agent has to show how it checked each of them; see [Checks](#checks). Tests and reviews go by them too. You can leave the field empty: the agent then lists what your text asks for.
 
 **Budget** is what you think the task may take: minutes of work, US dollars, or both. The agent knows it, can look at any time how much is used, and brings its work to an end when little is left. **Nothing stops when a budget is used up.** The open task shows what is used, as in "31 of 45 min". Once it is all, the card shows it too, in the color of a warning. The time is that in which agents work, all turns and tests together, and the cost is what they report; not every agent reports one.
 
@@ -89,7 +100,7 @@ Whether an agent can look at a picture depends on its model.
 
 ## Starting a task
 
-Drag it into **In progress**, press **Start** (▷) on its card, or let the automation start it. Wallfacer then makes a branch and a working copy for each folder of the workspace, starts the agent in it, and shows what the agent does while it works.
+Press **Start** on its card (▷) or **Add and start** in the form, drag it into **In progress**, or let the automation start it. Wallfacer then makes a branch and a working copy for each folder of the workspace, starts the agent in it, and shows what the agent does while it works.
 
 A task that waits for others, or for a date, is not started by the automation before its turn. You can start it yourself; Wallfacer first asks and names what is still open. No more tasks run than the limit allows. A task that you start beyond it is queued: its card says **Starts next**, and it starts when another task ends, before the ones that the automation would start. This also holds after a restart of Wallfacer.
 
@@ -101,22 +112,24 @@ A card shows the next step as a button and the rest in its menu. The open task a
 |---|---|
 | in the backlog | **Start**, **Plan** (work on the text in a chat), **Edit**, **Move to top**, **Delete** |
 | in the backlog, starts next | **Remove from queue** in place of **Start** |
-| in progress | **Cancel**, **Delete** |
-| waiting | **Accept**, **Resume**, **Test**, **Review**, **Sync**, **Cancel**, **Delete** |
+| in progress | **Stop**, **Cancel**, **Delete** |
+| waiting | **Merge**, **Resume**, **Test**, **Review**, **Sync**, **Cancel**, **Delete** |
 | merging | **Remove from queue** |
-| failed | **Resume**, **Retry**, **Sync**, **Cancel**, **Delete** |
-| done | **Archive**, **Retry**, **Delete** |
-| cancelled | **Retry**, **Archive**, **Delete** |
+| failed | **Resume**, **Retry**, **Move to backlog**, **Sync**, **Cancel**, **Delete** |
+| done | **Archive**, **Retry**, **Move to backlog**, **Delete** |
+| cancelled | **Retry**, **Move to backlog**, **Archive**, **Delete** |
 | archived | **Unarchive**, **Delete** |
 
-- **Accept** accepts the work, so that it goes onto its branch; see [Merging](#merging).
+- **Merge** commits the work and brings it onto its branch; see [Merging](#merging). In a workspace that ships by [pull request](shipping.md#pull-requests), the button is **Create pull request**, or **Update pull request** when one is open.
 - **Remove from queue** takes the work out of the queue again. The task waits for you as before. For a task in the backlog that starts next, it takes back the start.
+- **Stop** ends the turn of the agent. Its changes stay, and the task waits for you.
 - **Resume** goes on in the same session of the agent.
 - **Test** lets another agent check the result. You can say what it should look at.
 - **Review** lets agents argue about the result; see [below](#test-and-review).
 - **Sync** rebases the working copy on the base branch and merges nothing.
-- **Retry** puts the task back in the backlog.
-- **Cancel** stops the agent and throws its changes away. The history stays.
+- **Retry** starts an agent on the task again. If as many tasks run as the limit allows, it **Starts next**.
+- **Move to backlog** puts the task back without starting it, so that you can edit it first.
+- **Cancel** ends the task and throws its changes away. The history stays.
 
 **Resume** and **Review** need a session of the agent, **Sync** a working copy; without one they are not offered.
 
@@ -124,24 +137,24 @@ You can also write to the agent of a task, whether it works, waits, has failed o
 
 ## Merging
 
-Work that you accept is merged into its branch: the one that was checked out in your folder when the task started. Accepted tasks for the same repository are merged one after the other, in the order in which you accepted them. The card says "2nd for main" while the task waits for its turn, and then what is done with it, such as "Rebasing" or "Checking".
+Press **Merge** on a task that waits, and its work goes into its branch: the one that was checked out in your folder when the task started. Tasks for the same repository are merged one after the other, in the order in which you pressed it. The card says "2nd for main" while the task waits for its turn, and then what is done with it, such as "Rebasing" or "Checking".
 
-How work is merged is a choice of the workspace: on this computer only, by a push to the remote, or by a pull request. [Shipping](shipping.md) explains them. A workspace can also have [hooks](workspaces.md#hooks), which are commands that must pass first, such as `make check`. They run on the work together with everything that was merged before it.
+How work is merged is a choice of the workspace: on this computer only, by a push to the remote, or by a pull request. [Shipping](shipping.md) explains them. A workspace can also have [hooks](workspaces.md#hooks), which must pass first, such as the command `make check`. They run on the work together with everything that was merged before it.
 
-Work that was accepted is not lost and does not fail. If it cannot be merged, the others go on, and:
+Work that waits to be merged is not lost and does not fail. If it cannot be merged, the others go on, and:
 
 - **After a conflict or a failed check**, the agent of the task gets a message about it and goes on. The task is merged afterwards, in its old place. After three attempts it waits for you.
-- **When you have to decide**, the task waits, and says why on its card and in full when you open it. Do what it says, then press **Accept** again.
+- **When you have to decide**, the task waits, and says why on its card and in full when you open it. Do what it says, then press **Merge** again.
 
 | The card says | What you can do |
 |---|---|
-| **Needs a commit message** | No agent could write one. **Accept** asks you for it. |
+| **Needs a commit message** | No agent could write one. **Merge** asks you for it. |
 | **Blocked by uncommitted changes** | You have uncommitted changes in a file that the work changes too. Select **Commit these changes** in the task to commit the files that it names, and to merge the work after that. You can also commit or stash them yourself. Wallfacer changes nothing in them. |
 | **The remote rejected the push** | The remote does not take the push, for example because the branch is protected. If it takes pull requests only, choose them under [Shipping](shipping.md#setup). |
-| **The pull request was closed** | Someone closed it without merging. **Accept** opens another one. |
+| **The pull request was closed** | Someone closed it without merging. **Create pull request** opens another one. |
 | **Held by a rule** | A [rule of your organization](rules.md) stops it. Open the task to read which one. |
 | **The check failed** | The agent could not make a [hook](workspaces.md#hooks) pass, or the hook could not run. Look at its output in the task. |
-| **Changed after it was accepted** | The [automation](automation.md#merging) accepted the work, and the agent then changed it because of a conflict or a failed check, without checking [all of it](#requirements) again. Look at the changes and accept them, or have the agent check the rest. |
+| **Changed after it was approved** | The [automation](automation.md#merging) approved the work, and the agent then changed it because of a conflict or a failed check, without checking [all of it](#checks) again. Look at the changes and merge them, or have the agent check the rest. |
 | **Merging into main paused** | Something about the branch has to be settled first. The reason and a button are below the branch in the navigation. See [Branches](workspaces.md#branches). |
 
 After a test passed, others may be merged before the task. Its card then says "Test passed, 2 commits since". The work can still be merged; if that is not enough for you, test it again, or add a [hook](workspaces.md#hooks) that checks each result.
@@ -196,18 +209,18 @@ A click on a card opens the task. The tabs take most of the room. Beside them st
 
 | Tab | What it shows |
 |---|---|
-| **Overview** | The text of the task and the last answer of the agent. |
-| **Activity** | What the agent did, step by step, with your messages between the steps and a summary for each phase of its work. The output can also be read as it came. |
+| **Overview** | The last answer of the agent, the [checks](#checks) of its work, and the text of the task. |
+| **Activity** | What has happened to the task from its beginning: your messages, what the agent did and said, tests, merges. See [One task](oversight.md#one-task). |
 | **Changes** | The commits of the task and all changes against the base branch, file by file. |
 | **Preview** | Your app, started from the working copy of the task. See [Preview](preview.md). |
-| **Verification** | The [requirements](#requirements) and how the agent checked them, the result of the test and the rounds of the review. |
-| **History** | How long each part of the work took, every event with its time, what the work has cost, and earlier runs and texts. |
 
-A task in the backlog has only **Overview** and **History**.
+A task in the backlog has only **Overview** and **Activity**.
 
-### Requirements
+### Checks
 
-An agent that has changed files shows how it checked its work. **Verification** has a line for each requirement: those that you have written, those under the heading "Acceptance" of the spec, and what the agent has found in the text of the task and your messages.
+**Checks**, in the overview, has a line for everything that was checked: each requirement, each [hook](workspaces.md#hooks), the test and the review. What came of it is at the end of the line. Press a line to see what there is for it.
+
+An agent that has changed files shows how it checked each requirement: those that you have written, those under the heading "Acceptance" of the spec, and what the agent has found in the text of the task and your messages.
 
 | At the end of the line | What there is |
 |---|---|
@@ -217,11 +230,11 @@ An agent that has changed files shows how it checked its work. **Verification** 
 | **Not checked** | Nothing. The reason is below the line if the agent has given one |
 | **Before the last change** | The agent has changed files since, and has not checked it again. It counts as not checked. What others have merged meanwhile does not matter, unless there was a conflict |
 
-Press a line to see the picture or the output.
-
-All of this comes from the agent. Wallfacer checks that something was handed in for each requirement, not that it is right. If something is missing or from before the last change when the agent is done, Wallfacer asks for it once. What is still missing is **Not checked**, and the card of the waiting task has "2 not checked", or only "Not checked" if the agent has shown nothing at all. [Automation](automation.md#merging) never accepts such a task. You can accept it all the same, or write to the agent what it should check.
+These lines have a grey mark, because they come from the agent. Wallfacer checks that something was handed in for each requirement, not that it is right. If something is missing or from before the last change when the agent is done, Wallfacer asks for it once. What is still missing is **Not checked**, and the card of the waiting task has "2 not checked", or only "Not checked" if the agent has shown nothing at all. [Automation](automation.md#merging) never merges such a task. You can merge it all the same, or write to the agent what it should check.
 
 An agent sees your app only if it can start it. It is given the start commands of the [preview](preview.md). The pictures and outputs stay on this computer and are never part of the commit. Only the last ones are kept.
+
+A hook has its command or its name, and **Passed**, **Failed**, **Could not run** or **Stopped**. Its line opens to the output, also while it runs, or to what its agent has found. **Run again** runs this hook once more while the task waits. If one has not passed, the card has it too, for example "make test failed".
 
 ### Writing to the agent
 
@@ -241,20 +254,20 @@ When a test has failed, what it found is there as a message **From Wallfacer**. 
 
 ### Going on after the merge
 
-A task that is done keeps its conversation. Write what else you want, and its agent goes on in the same session, with a new working copy of the branch as it is now. When you accept the work, it is merged a second time. This can be repeated.
+A task that is done keeps its conversation. Write what else you want, and its agent goes on in the same session, with a new working copy of the branch as it is now. When you press **Merge**, it is merged a second time. This can be repeated.
 
-The details beside the tabs list each merge. **Changes** has all commits of the task, and below them the files that have changed since the last one. Tasks that waited for this one do not wait again. If you cancel it now, only the new changes are thrown away.
+**Activity** shows each merge, and **More**, beside the tabs, lists them. **Changes** has all commits of the task, and below them the files that have changed since the last one. Tasks that waited for this one do not wait again. If you cancel it now, only the new changes are thrown away.
 
 ### Messages between tasks
 
 Agents that work at the same time know of each other. Each one can read which tasks there are, what they are for, and which files they have changed. It can also write to another task of the same workspace, for example to ask whether a function will be renamed. You set nothing up for this, and it works between different models. In a workspace with several [projects](projects.md#what-agents-know-of-each-other), an agent reads the work of its own project, and of the others only which tasks there are.
 
 - **A question** is read when the present turn of the other agent ends. If that task waits for you, it goes on for the answer, as soon as there is room for one more task. The answer comes back in the same way.
-- **The task that asked** waits meanwhile. Its card says "Waiting for an answer from" and the name of the other task. The automation does not test, review or accept it until then. You can: write to it, or press **Accept**.
+- **The task that asked** waits meanwhile. Its card says "Waiting for an answer from" and the name of the other task. The automation does not test, review or merge it until then. You can: write to it, or press **Merge**.
 - **A task that is done, has failed or was cancelled** does not answer. Wallfacer says so in its place, and names the commit when the work is merged.
 - **The same file.** When two tasks at work change the same file, both agents are told. This is often enough to avoid a conflict later.
 
-Messages stand under **History** on both tasks, each with a link to the other one.
+Messages stand under **Activity** on both tasks, each with a link to the other one.
 
 So that two agents do not talk without end, a task goes on by itself at most five times in a row. Then its card says "Paused after 5 turns". Write to the agent, and it goes on and reads what has come in. The number is a setting of the [workspace](workspaces.md#changing-one).
 
@@ -266,9 +279,9 @@ The list of commits stays after the working copy is gone, and keeps commits that
 
 ### Test and review
 
-A **test** runs an agent in the working copy of the task. It ends with **passed** or **failed**, or without a verdict when it could not finish. A new test replaces the result of the last one.
+A **test** runs an agent in the working copy of the task. It ends with **passed** or **failed**, or without a verdict when it could not finish. A new test replaces the result of the last one. Its line in **Checks** opens to the report.
 
-A **review** is a debate: one agent defends the change, others attack it over several rounds. What nobody could answer stays open. It takes minutes and costs more than a test, and stops at a number of tokens of its own; [Automation](automation.md) names the settings.
+A **review** is a debate: one agent defends the change, others attack it over several rounds. What nobody could answer stays open. Its line in **Checks** opens to the problems that were found: where, in one sentence, and what became of each. Press a problem to read why it matters, how to see it, and what the reviewer and the agent said about it. A review takes minutes and costs more than a test, and stops at a number of tokens of its own; [Automation](automation.md) names the settings.
 
 ### Shipping
 
@@ -297,7 +310,7 @@ An `@` at the start of the filter takes you to the search too.
 | **Rows** | Divides the columns once more, across, for example into a row for each project. |
 | **Order** | **Manual**, the newest first, the last changed first, by cost, or by impact: the highest `impact:` tag first. |
 | **Finished tasks** | All, those of the past week, or none. |
-| **Empty columns** | Gives a column with nothing in it its whole width. |
+| **Empty groups**, in a list | Shows the groups with nothing in them too. |
 | **Show** | What stands on a card: the model, the project, the tags, the person, the size of the change, the time, the cost, the spec and the text. A card says one thing about its task, which is what matters most; **All notes** shows the others too. |
 
 A task with several tags is in the group of its first one. `priority:` and `impact:` are no groups.

@@ -15,7 +15,7 @@ affects:
   - frontend/src/settings/SystemPromptsEditor.vue
 effort: large
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-29
 author: changkun
 dispatched_task_id: null
 ---
@@ -81,7 +81,10 @@ line gets an indent. The text is never written from what is shown.
 - The row is one stop for Tab; the arrow keys move in it. In a narrow field the last
   four tools are in a menu.
 - **Aa** in the bar below the text hides the row, in every field, and is remembered. In the
-  field of the chat the row is hidden until it is asked for, with a choice of its own.
+  field of the chat and in the form of a task the row is hidden until it is asked for,
+  with a choice of its own.
+- **Without a frame** (`bare`) the field is the content of its window, as in the form of a
+  task.
 - **Preview** is gone from the prompt of a task and from the system prompts. The field
   shows all that it showed.
 

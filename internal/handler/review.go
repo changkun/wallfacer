@@ -289,7 +289,7 @@ func (b *Board) runReview(ctx context.Context, s *store.Store, t store.Task) err
 	// resumes it, which clears the outcome and leads to a new review.
 	says := "The review found no problems."
 	if result.Unresolved > 0 {
-		says = fmt.Sprintf("The review found %s. Message the agent, or merge the work as it is.", counted(result.Unresolved, "problem"))
+		says = fmt.Sprintf("The review found %s.", counted(result.Unresolved, "problem"))
 	}
 	return b.reviewEnded(ctx, s, t.ID, says,
 		s.UpdateTaskReview(ctx, &t, result.Unresolved, result.Headline, result.SessionDir))
@@ -310,7 +310,7 @@ func (b *Board) reviewEnded(ctx context.Context, s *store.Store, id uuid.UUID, s
 	return nil
 }
 
-const reviewFailed = "A reviewer could not be run or stopped with an error. The timeline of the task has the details."
+const reviewFailed = "A reviewer could not be run or stopped with an error. Activity has the details."
 
 // reviewStopReasons say to the person who reads the task why a review ended
 // before the critics were done.

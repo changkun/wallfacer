@@ -99,13 +99,9 @@ export const TURNS = [
 export const PHASES = [
   {
     title: 'Print the entries of one project', summary: 'tally list takes the name of a project and leaves out the entries of all others.',
-    tools_used: ['Read', 'Edit', 'Write', 'Bash'], commands: ['go test ./internal/cli', 'go test ./...'],
-    actions: ['Changed internal/cli/cli.go', 'Added a test with two projects', 'Changed docs/usage.md'],
   },
   {
     title: 'Say when there are none', summary: 'A project without entries gets an answer of its own.',
-    tools_used: ['Edit', 'Write', 'Bash'], commands: ['go test ./...'],
-    actions: ['Changed internal/cli/cli.go', 'Added a test with a project that has no entries'],
   },
 ];
 

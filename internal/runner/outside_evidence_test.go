@@ -23,7 +23,7 @@ const (
 	handedIn = "$WALLFACER_TASK_DIR/evidence/evidence.json"
 	aPicture = "GIF89a of the dark theme" // the script of an agent has only text
 	// asksForEvidence is what an agent is told that has not handed in all of it.
-	asksForEvidence = "You have changed files, and this is missing"
+	asksForEvidence = "Files have changed, and this is missing"
 )
 
 // showing is a run that ends with text, writes files, and hands in evidence, or nothing for "".
@@ -426,14 +426,14 @@ func TestEdge_ThePrograms(t *testing.T) {
 	b, mgr, _ := newManagedBench(t, repo, among(rule{Match: "", Replies: []reply{says("ok")}}))
 	for _, ws := range mgr.Opened() {
 		if _, err := mgr.Update(ws.WorkspaceID, func(w *workspace.Workspace) error {
-			w.Programs = []preview.Program{{Name: "web", Folder: repo, Within: "site", Prepare: "npm ci", Start: "npm run dev -- --port {port}"}}
+			w.Programs = []preview.Program{{Name: "web", Folder: repo, Within: "site", Start: "npm run dev -- --port {port}"}}
 			return nil
 		}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
-	want := "- web, in " + filepath.Join(task.WorktreePaths[repo], "site") + ": `npm ci` once, then `npm run dev -- --port {port}`"
+	want := "- web, in " + filepath.Join(task.WorktreePaths[repo], "site") + ": `npm run dev -- --port {port}`"
 	if told := b.told(0); !strings.Contains(told, want) {
 		t.Errorf("the agent is told %q, want %q in it", told, want)
 	}

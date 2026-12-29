@@ -31,7 +31,7 @@ import (
 )
 
 // format is the number of the present form.
-const format = 2
+const format = 3
 
 // numberFile says which form a folder has. The tasks can be in another folder than the rest,
 // and in another one at each start, so they have a number of their own.
@@ -261,6 +261,7 @@ func (m *migration) convertFolder() error {
 	}{
 		{1, m.deleteBorrowedTokens}, {1, m.convertChats}, {1, m.convertWorkspaces},
 		{2, m.convertChecks},
+		{3, m.convertSetups},
 	} {
 		if step.to <= was {
 			continue

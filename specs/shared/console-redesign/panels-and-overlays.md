@@ -18,7 +18,7 @@ affects:
   - frontend/src/styles/modal.css
 effort: large
 created: 2026-09-05
-updated: 2026-12-28
+updated: 2026-12-29
 author: changkun
 dispatched_task_id: null
 ---
@@ -53,6 +53,10 @@ not fit scrolls inside it.
   How it finds things is part of the [shell](shell.md).
 - **Menus and lists** (`AppMenu.vue` for commands, `AppSelect.vue` for a value):
   `ui/place.ts` puts them beside their button and keeps them inside the window.
+- **Panels at a control** (`AppPanel.vue`) hold a few fields or switches that belong to
+  it. `ValuePanel.vue` is one with its control, for a line of values under a text; a
+  value that is chosen from a list stands in the same line as an `AppSelect` that is
+  `inline`. ⌘Enter in a panel closes it and sends the form that its control is in.
 - **Notices** (`Toaster.vue`): in the middle of the top bar, at most five, each with a dot
   in the color of its kind. A notice may carry one button. It goes by itself
   after six seconds unless its sender says otherwise.
