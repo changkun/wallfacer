@@ -193,7 +193,7 @@ What happened to a task is a list of events that only grows. An event has a numb
 
 The trigger of a `state_change` says who or what caused it: `user`, `feedback`, `auto_promote`, `auto_retry`, `auto_test`, `auto_submit`, `sync`, `recovery` or `system`.
 
-`ComputeSpans` pairs the beginning and end of each span, and the timeline of a task is drawn from the result. A span without an end is returned with an empty end time. When the same phase and label begin twice, the later beginning counts.
+`ComputeSpans` pairs the beginning and end of each span, and the timeline of a task is drawn from the result. A span without an end is returned with an empty end time. When the same phase and label begin twice, the later beginning counts. The steps of a landing have the phase `commit`, and the name of the step (`store.LandingStep`) or `cleanup` as the label. The timeline shows them as one row (`frontend/src/task/open/spans.ts`).
 
 Each event is a file in `traces/`. When a task becomes done, failed or cancelled, its events are packed into `compact.ndjson` in the background and the single files are removed. If the task starts again, new events are single files with higher numbers, and both are read together. `Store.Close` waits until this packing has finished.
 

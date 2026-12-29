@@ -40,7 +40,7 @@ Every event stays, with its time and what led to it: you, the automation, or a r
 
 ### The timeline
 
-Each step of the work has a bar on an axis of working time, with how long it took and what it cost. The time in which the task waited for you is left out, so that one night does not hide the work.
+Each step of the work has a bar on an axis of working time, with how long it took and what it cost. The time in which the task waited for you is left out, so that one night does not hide the work. What follows when you accept the work is one bar, such as **Commit and merge**, or **Check for changes** when the task has changed nothing.
 
 ## The workspace
 
