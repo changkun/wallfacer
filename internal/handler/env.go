@@ -272,7 +272,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 	for _, n := range []envNumber{
 		{"max_parallel_tasks", req.MaxParallelTasks, 1, noMaximum, &updates.MaxParallel},
 		{"max_test_parallel_tasks", req.MaxTestParallelTasks, 0, noMaximum, &updates.MaxTestParallel}, // 0 means the default
-		{"max_agents", req.MaxAgents, 0, noMaximum, &updates.MaxAgents}, // 0 means no limit
+		{"max_agents", req.MaxAgents, 0, noMaximum, &updates.MaxAgents},                               // 0 means no limit
 		// -1 leaves the priority of agents alone, 0 means the default one.
 		{"agent_nice", req.AgentNice, -1, 19, &updates.AgentNice},
 		{"review_forks", req.ReviewForks, 1, noMaximum, &updates.ReviewForks},
