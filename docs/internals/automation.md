@@ -179,6 +179,8 @@ It is made when a run hands the task to its user, so when the task begins to wai
 
 What is missing is written when the workspace is opened, for ten tasks each time and the newest first (`DescribeTasks` in `internal/runner/describe.go`): the summaries of tasks on which agents have worked and work no more, and the titles of tasks that have none, but not those of the runs of a routine. One agent works at a time, with the small model. The first one that fails ends the round, because the reason is often one that all tasks have, such as an account without a sign-in. Its task is marked (`Undescribed`) and not tried again. It keeps its try when no program is ready or the account is at its limit.
 
+It is about the work: the turns of hooks, a review among them, are left out of the record. A summary keeps when the last turn began that it tells of (`UpTo`), and is not written again while that is still the last one, such as after a review.
+
 Only one summary per task is made at a time. The task does not wait for it, and a summary that fails changes nothing but its own status (`generating`, `ready` or `failed`).
 
 ## Circuit Breakers
