@@ -222,3 +222,13 @@ func TestEdge_StepsShareABudget(t *testing.T) {
 		t.Errorf("%s of work within %s, want the time of both once", got, most)
 	}
 }
+
+// TestEdge_ASmallBudget is told in words that an agent reads right: one minute is no "1 minutes".
+func TestEdge_ASmallBudget(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{runner.NewRepo(t)}, taskRules(says("done")))
+	b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Budget: store.Budget{Minutes: 1, Tokens: 25_000}}))
+	if told := b.told(0); !strings.Contains(told, "a budget of about 1 minute and 25 thousand tokens.") {
+		t.Errorf("the agent is told %q", told)
+	}
+}

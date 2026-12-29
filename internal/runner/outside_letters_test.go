@@ -15,6 +15,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -589,5 +591,33 @@ func TestEdge_AFinishedTaskGoesOn(t *testing.T) {
 	}
 	if git(t, repo, "branch", "--show-current") != "elsewhere" || git(t, repo, "branch", "--list", "task/*") != "" {
 		t.Errorf("branches: %s", git(t, repo, "branch"))
+	}
+}
+
+// TestEdge_AnIdThatFitsSeveralTasks is not sent to any of them. A message that asks nothing is,
+// and says that it needs no answer.
+func TestEdge_AnIdThatFitsSeveralTasks(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{runner.NewRepo(t)}, nil)
+	var others []*store.Task
+	for _, id := range []string{"aaaaaaaa-1111-4111-8111-111111111111", "aaaaaaaa-2222-4222-8222-222222222222"} {
+		others = append(others, b.addTask(store.TaskStatusBacklog, store.TaskCreateOptions{ID: uuid.MustParse(id), Prompt: "rename Get"}))
+	}
+	b.follow(among(
+		rule{Match: "remove Get", Replies: []reply{writes("done", "to: aaaaaaaa\n\nGet is gone.")}},
+		rule{Match: "Several tasks have an id that begins with", Replies: []reply{writes("done", "to: aaaaaaaa-2222\n\nGet is gone.")}},
+		rule{Match: "rename Get", Replies: []reply{says("I see")}},
+	))
+	b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Prompt: "remove Get"}))
+	if told := b.launchedWith("Several tasks have an id that begins with"); len(told) != 1 {
+		t.Errorf("the agent was told %q", told)
+	}
+	if first, second := b.task(others[0]).Inbox, b.task(others[1]).Inbox; len(first) != 0 || len(second) != 1 {
+		t.Fatalf("the first has %+v, and the second %+v", first, second)
+	}
+	b.again(others[1])
+	b.run(others[1])
+	if told := b.launchedWith("It needs no answer:"); len(told) != 1 || !strings.Contains(told[0], "Get is gone.") {
+		t.Errorf("the other task was told %q", told)
 	}
 }
