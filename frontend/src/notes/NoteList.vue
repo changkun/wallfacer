@@ -1,15 +1,17 @@
 <script setup lang="ts">
-// Where a note begins, and below it all notes by day, the latest first, with a search.
+// Where a note begins, and below it all notes by day, the latest first. Their search is in
+// the bar.
 import { computed, onScopeDispose, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { startOfDay } from '../lib/days';
 import { date, dayName, instant } from '../lib/format';
 import { noteLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
+import ProjectInBar from '../projects/ProjectInBar.vue';
 import { useProjectsStore } from '../projects/projects';
-import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
 import PageFrame from '../ui/PageFrame.vue';
+import SearchField from '../ui/SearchField.vue';
 import { useResource } from '../ui/resource';
 import { useKeptUp } from './keptUp';
 import NewNote from './NewNote.vue';
@@ -60,14 +62,12 @@ function drop(e: DragEvent) {
 
 <template>
   <PageFrame
-    title="Notes" class="notes" :class="{ 'notes--over': over }"
+    class="notes" :class="{ 'notes--over': over }"
     @dragover.prevent="over = true" @dragleave.self="over = false" @drop.prevent="drop"
   >
+    <template #actions><SearchField v-model="search" class="notes__search topbar__yields" label="Search the notes" title="In titles, people and what was said" /></template>
+    <ProjectInBar class="notes__project" />
     <NewNote @saved="list.reload" @transcript="paste()" />
-    <div v-if="days.length || asked || !list.data.value" class="field-wrap notes__search">
-      <AppIcon name="search" :size="13" />
-      <input v-model="search" type="search" class="field" aria-label="Search the notes" placeholder="Search titles, people and what was said" autocomplete="off">
-    </div>
     <LoadState :of="list" failed="The notes could not be loaded." :is-empty="() => !days.length">
       <template #default>
         <section v-for="{ day, notes } in days" :key="day" class="notes__day" :aria-label="date(day, now)">
@@ -93,8 +93,10 @@ function drop(e: DragEvent) {
   outline-offset: -8px;
 }
 .notes__search {
-  max-width: 420px;
-  margin-top: 20px;
+  width: 240px;
+}
+.notes__project {
+  margin: 0 0 8px -8px;
 }
 .notes__day {
   margin-top: 20px;

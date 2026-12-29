@@ -3,6 +3,9 @@
 import { useChatWindowStore } from '../chat/chatWindow';
 import type { Note, Proposal } from './server';
 
+/** Says to an agent which note is meant; it reads the note by its ID. */
+export const aboutNote = ({ id, name }: Pick<Note, 'id' | 'name'>) => `About the note “${name}” (${id}).`;
+
 export function useDraft() {
   const { begin } = useChatWindowStore();
   return {

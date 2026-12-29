@@ -3,6 +3,7 @@
 // and the transcript in tabs, and beside them what comes of it.
 import { computed, nextTick, onScopeDispose, toRef } from 'vue';
 import { useRouter } from 'vue-router';
+import { useSubject } from '../chat/subject';
 import { dateTime } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import { here } from '../stores/openWorkspace';
@@ -10,6 +11,7 @@ import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import PageTabs from '../ui/PageTabs.vue';
+import { aboutNote } from './draft';
 import NoteBrief from './NoteBrief.vue';
 import NoteConflict from './NoteConflict.vue';
 import NoteMenu from './NoteMenu.vue';
@@ -29,6 +31,11 @@ const now = useNow();
 const typed = useNoteText(toRef(props, 'note'), (note) => emit('change', note));
 const { title, text, other, error } = typed;
 const something = computed(() => !!text.value.trim() || props.note.transcript);
+
+useSubject(() => {
+  const { id, name, empty } = props.note;
+  return empty ? null : { kind: 'note', id, name, give: async () => ({ text: aboutNote(props.note) }) };
+});
 
 const copy = computed(() => isCopy(props.note));
 const saved = computed(() => {
