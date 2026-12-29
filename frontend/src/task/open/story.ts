@@ -116,7 +116,7 @@ function worthTelling(all: (Entry | Block)[], task: TaskRecord): (Entry | Block)
     const last = !all.slice(i + 1).some((n) => isBlock(n) || n.state);
     if (x.text === 'Resumed with a message' && near.some((n) => n.person)) return [];
     if (x.text === 'Waiting for you' && !last) return [];
-    if (x.tone === 'err' && x.body && isBlock(all[i - 1]) && (all[i - 1] as Block).rows.some((r) => r.error === x.body)) return [];
+    if (x.tone === 'err' && isBlock(all[i - 1]) && (all[i - 1] as Block).rows.some((r) => r.error && [x.text, x.body].includes(r.error))) return [];
     if (last && (x.state === 'waiting' || x.state === 'failed') && task.failure_category && task.status === x.state) {
       const why = labelOf(FAILURE, task.failure_category, FAILURE.unknown);
       return [{ ...x, text: x.state === 'failed' ? `Failed: ${why}` : why }];

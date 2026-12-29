@@ -33,7 +33,8 @@ const glyphOf = ({ state }: Entry) => (state && ['waiting', 'done', 'failed', 'c
       <span class="happened__what">{{ entry.task ? `${entry.text} ` : entry.text }}<RouterLink v-if="entry.task" class="link" :to="taskLink(entry.task.id)">{{ entry.task.name }}</RouterLink></span>
       <time :datetime="entry.at" :title="dateTime(entry.at, now)">{{ time }}</time>
     </component>
-    <MarkdownText v-if="entry.body" class="happened__text" :text="entry.body" />
+    <pre v-if="entry.printed" class="happened__text happened__printed">{{ entry.body }}</pre>
+    <MarkdownText v-else-if="entry.body" class="happened__text" :text="entry.body" />
     <FileList v-if="entry.files" class="happened__text" label="Attachments" :files="filesOf(`/tasks/${of}`, entry.files)" />
   </component>
 </template>
@@ -105,5 +106,13 @@ summary.happened__line:hover {
   padding: 2px 6px 10px 26px;
   color: var(--ink-2);
   overflow-wrap: anywhere;
+}
+.happened__printed {
+  max-height: 200px;
+  margin: 0;
+  overflow-y: auto;
+  font: 12px / 1.55 var(--font-mono);
+  letter-spacing: 0;
+  white-space: pre-wrap;
 }
 </style>

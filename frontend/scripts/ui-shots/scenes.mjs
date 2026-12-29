@@ -26,7 +26,7 @@ const node = (name) => (page) => page.locator(`svg [aria-label^="${name}"]`).fir
 const choose = (name) => (page) => page.getByRole('combobox', { name }).click();
 const keys = (...all) => async (page) => { for (const k of all) await page.keyboard.press(k); };
 /** How the board is shown, as the person has chosen it in this browser. */
-const shownAs = (view) => (page) => page.addInitScript((v) => localStorage.setItem('wallfacer-display:board', v), JSON.stringify(view));
+const shownAs = (view, on = 'board') => (page) => page.addInitScript(([key, v]) => localStorage.setItem(key, v), [`wallfacer-display:${on}`, JSON.stringify(view)]);
 const steps = (...all) => async (page) => { for (const s of all) await s(page); };
 /** Opens the shapes of a drawing, which a tight bar has in its menu. */
 const shapes = async (page) => {
@@ -549,6 +549,8 @@ export const SCENES = {
   'plan-next-narrow': { at: '/plan?view=next', narrow: true },
   'plan-outdated': { at: '/plan', before: answers('**/specs/stale-candidates*', OUTDATED), open: press(/outdated specs/) },
   'plan-list': { at: '/plan', open: async (page) => { await page.getByRole('treeitem', { name: /^api/ }).click(); } },
+  'plan-by-status': { at: '/plan', before: shownAs({ group: 'status', order: 'changed', shown: ['status', 'progress', 'changed', 'task'] }, 'plan') },
+  'plan-display': { at: '/plan', open: press('Display') },
   'plan-prompt': { at: `/plan?task=${TASK.signInPage}` },
   'plan-roadmap': { at: '/plan?spec=specs/README.md' },
   'plan-archived': { at: '/plan?spec=specs/core/sqlite.md' },
@@ -570,7 +572,7 @@ export const SCENES = {
   notes: { at: '/notes' },
   'notes-empty': { at: '/notes', before: answers('**/api/o/**/notes', { notes: [] }) },
   'notes-writing': { at: '/notes', open: (page) => page.getByRole('textbox', { name: 'New note' }).fill('Ask who may see the **export**') },
-  'notes-nothing': { at: '/notes', open: (page) => page.getByRole('searchbox', { name: 'Search notes' }).fill('zebra'), settle: 900 },
+  'notes-nothing': { at: '/notes', open: (page) => page.getByRole('textbox', { name: 'Search notes' }).fill('zebra'), settle: 900 },
   'notes-paste': { at: '/notes', open: press('Transcript') },
   note: { at: '/notes', open: openNote(/^Plan the week/) },
   'note-transcript': { at: '/notes', open: steps(openNote(/^Plan the week/), (page) => page.getByRole('tab', { name: 'Transcript' }).click()) },

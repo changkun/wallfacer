@@ -19,6 +19,8 @@ export interface Entry {
   person?: boolean;
   /** The state that the task has since then. */
   state?: TaskStatus;
+  /** The body is what a program has printed, and no Markdown. */
+  printed?: boolean;
   /** What came with a message. */
   files?: AttachedFile[];
   tone: Tone;
@@ -151,6 +153,21 @@ function received({ from, about, asks, answers }: Data): Pick<Entry, 'text' | 't
 const sent = ({ to, asks, answers }: Data): Pick<Entry, 'text' | 'task'> => (
   { task: taskOf((to ?? {}) as Partial<Sender>), text: asks ? 'Question to' : answers ? 'Answer to' : 'Message to' });
 
+/** An error as one sentence, and what a program has printed about it. */
+function errorOf(d: Data): { sentence: string; output: string } {
+  const [error, detail] = [text(d.error) || text(d.message), text(d.detail)];
+  if (error.length > 200 || error.includes('\n')) return { sentence: 'Error', output: [error, detail].filter(Boolean).join('\n\n') };
+  return { sentence: error || 'Error', output: detail };
+}
+
+/** All that is known about the last error. */
+export function problemOf(events: TaskEvent[]): string {
+  const last = events.findLast((e) => e.event_type === 'error');
+  if (!last) return '';
+  const { sentence, output } = errorOf(data(last));
+  return [sentence === 'Error' ? '' : sentence, output].filter(Boolean).join('\n\n');
+}
+
 /** All the words of a message, those of the comments that went with it too, as the agent was given them. */
 const wordsIn = ({ text: said, comments }: Data) => [text(said), ...((comments ?? []) as Asked[]).map((c) => c.words ?? '')].filter(Boolean).join('\n\n');
 
@@ -158,7 +175,7 @@ const wordsIn = ({ text: said, comments }: Data) => [text(said), ...((comments ?
 export function entriesOf(events: TaskEvent[]): Entry[] {
   const entries: Entry[] = [];
   let turned = false; // a turn has begun since the last entry
-  const add = (e: TaskEvent, sentence: string, tone: Tone = 'neutral', body = '', more: Pick<Entry, 'task' | 'files' | 'person' | 'state'> = {}) => {
+  const add = (e: TaskEvent, sentence: string, tone: Tone = 'neutral', body = '', more: Pick<Entry, 'task' | 'files' | 'person' | 'state' | 'printed'> = {}) => {
     const last = entries.at(-1);
     // A watcher may report the same thing again and again.
     if (last && !turned && !more.files && last.text === sentence && (last.body ?? '') === body && last.task?.id === more.task?.id) { last.at = e.created_at; return; }
@@ -184,7 +201,11 @@ export function entriesOf(events: TaskEvent[]): Entry[] {
         if (!again) add(e, said.text, 'neutral', wordsIn(d), { ...said, files: d.files as AttachedFile[] | undefined });
         break;
       }
-      case 'error': add(e, 'Error', 'err', text(d.error) || text(d.message)); break;
+      case 'error': {
+        const { sentence, output } = errorOf(d);
+        add(e, sentence, 'err', output, output ? { printed: true } : {});
+        break;
+      }
       case 'system': {
         if (d.test_prompt) {
           // The server reports the change of the state first, and only here what it was for.

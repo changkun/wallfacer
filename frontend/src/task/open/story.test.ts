@@ -100,7 +100,7 @@ test('the end says why, where the agent did not finish', () => {
 test('an error that is among the steps is not said again', () => {
   const failed = (error: string) => told([...span(10, 60, 1), event(61, 'error', { error })], [turn(1, '', did('a', 11), { kind: 'problem', label: 'Error', error: 'No access.' })]);
   expect(failed('No access.')).toEqual(['- Turn 1: a, Error']);
-  expect(failed('exit status 1')).toEqual(['- Turn 1: a, Error', 'Error']);
+  expect(failed('exit status 1')).toEqual(['- Turn 1: a, Error', 'exit status 1']);
 });
 
 test('a turn whose steps were not kept has its answer', () => {

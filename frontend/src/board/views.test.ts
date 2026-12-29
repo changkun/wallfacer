@@ -53,16 +53,19 @@ async function drag(id: string, from: string, to: string): Promise<boolean> {
 }
 
 describe('the state of a task', () => {
-  it('is on a card only where its column does not say it', async () => {
+  it('is on a card or a line only where the head over it does not say it', async () => {
     serve({});
     await board();
     expect(TASKS.map((t) => states(t.id!))).toEqual([[], [], [], ['Failed'], []]);
     useBoardStore().change({ group: 'project' });
     await settle();
     expect(TASKS.map((t) => states(t.id!))).toEqual([['Backlog'], ['In progress'], ['Waiting'], ['Failed'], ['Done']]);
-    useBoardStore().change({ group: 'status', layout: 'list' });
+    useBoardStore().change({ layout: 'list' });
     await settle();
     expect(TASKS.map((t) => states(t.id!))).toEqual([['Backlog'], ['In progress'], ['Waiting'], ['Failed'], ['Done']]);
+    useBoardStore().change({ group: 'status' });
+    await settle();
+    expect(TASKS.map((t) => states(t.id!))).toEqual([[], [], [], ['Failed'], []]);
   });
 });
 
@@ -107,6 +110,37 @@ describe('the groups', () => {
     useBoardStore().change({ finished: 'none' });
     await settle();
     expect(group('Done')).toBeNull();
+  });
+});
+
+describe('the menu of the board', () => {
+  const line = (name: string) => document.querySelector<HTMLElement>(`[role="combobox"][aria-label="${name}"]`);
+  async function choose(name: string, option: string) {
+    line(name)!.click();
+    await settle();
+    await press(option, document.querySelector('[role="listbox"]')!);
+  }
+
+  it('has rows only for columns, and never the same as these', async () => {
+    serve({});
+    await board();
+    await press('Display');
+    await choose('Rows', 'Project');
+    await choose('Columns', 'Project');
+    expect(useBoardStore().view).toMatchObject({ group: 'project', rows: 'none' });
+    await press('List');
+    expect(useBoardStore().view.layout).toBe('list');
+    expect([line('Rows'), line('Columns')]).toEqual([null, null]);
+    expect(line('Groups')).toBeTruthy();
+  });
+
+  it('offers no rows where there is nothing else to divide by', async () => {
+    serve({});
+    await board({}, []);
+    useProjectsStore().tell([]);
+    await press('Display');
+    expect(line('Columns')).toBeTruthy();
+    expect(line('Rows')).toBeNull();
   });
 });
 

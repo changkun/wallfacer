@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The map of the plan: every spec and task of the workspace, in the order in which they depend
 // on each other, and what the person can do next.
-import { computed, ref, shallowRef, watch } from 'vue';
+import { computed, ref, shallowRef, toRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import type { GraphNode } from '../../api/types';
 import { useChatWindowStore } from '../../chat/chatWindow';
@@ -12,12 +12,8 @@ import { useSpecStore, type Spec } from '../../stores/specs';
 import { useTaskStore } from '../../stores/tasks';
 import TaskDialog from '../../task/open/TaskDialog.vue';
 import { reason } from '../../ui/action';
-import AppMenu from '../../ui/AppMenu.vue';
-import { barIsTight } from '../../ui/bar';
 import { useDialogStore } from '../../ui/dialog';
-import InBar from '../../ui/InBar.vue';
 import LoadState from '../../ui/LoadState.vue';
-import SearchField from '../../ui/SearchField.vue';
 import ProjectInBar from '../../projects/ProjectInBar.vue';
 import { useTaskActions } from '../../task/actions';
 import { narrowed, nextSteps, stateOf, statesIn } from './graph';
@@ -28,6 +24,10 @@ import SpecDialog from './SpecDialog.vue';
 import StateFilter from './StateFilter.vue';
 import { useGraph } from './useGraph';
 
+const props = defineProps<{ /** Whether what is archived is there too. */ archived: boolean }>();
+/** Only what has them in its name is shown. */
+const words = defineModel<string>('words', { required: true });
+
 const workspace = useOpenWorkspaceStore();
 const tasks = useTaskStore();
 const specs = useSpecStore();
@@ -36,8 +36,7 @@ const dialog = useDialogStore();
 const router = useRouter();
 const specLink = useSpecLink();
 
-const archived = ref(false);
-const { answer, graph } = useGraph(archived);
+const { answer, graph } = useGraph(toRef(props, 'archived'));
 const states = computed(() => statesIn(graph.value));
 
 // What is finished is of no use for what comes next, so it is hidden at first.
@@ -50,7 +49,6 @@ function hide(next: Set<string>) {
 const toggle = (status: string) => hide(new Set(hidden.value.has(status) ? [...hidden.value].filter((s) => s !== status) : [...hidden.value, status]));
 const showAllStates = () => hide(new Set());
 
-const words = ref('');
 const shown = computed(() => narrowed(graph.value, words.value, hidden.value));
 const hiddenNodes = computed(() => states.value.filter((s) => hidden.value.has(s.status)));
 
@@ -98,11 +96,6 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
 </script>
 
 <template>
-  <InBar place="tools">
-    <SearchField v-model="words" class="map__search topbar__yields" label="Find a spec or task" />
-    <AppMenu v-if="barIsTight" :items="[{ id: 'archived', label: 'Show archived', checked: archived }]" label="More for the map" @select="archived = !archived" />
-    <label v-else class="map__option"><input v-model="archived" type="checkbox"> Show archived</label>
-  </InBar>
   <main class="map under-bar" aria-label="Map of the plan">
     <ProjectInBar />
 
@@ -150,21 +143,6 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
   min-height: 0;
   width: 100%;
   padding: calc(10px + var(--under-bar)) 10px 10px;
-}
-.map__search {
-  width: 200px;
-}
-.map__option {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--fs-base);
-  color: var(--ink-2);
-  cursor: pointer;
-}
-.map__option > input {
-  margin: 0;
 }
 /* On a wide screen the graph and the panel fill the window and the panel scrolls. */
 .map__parts {

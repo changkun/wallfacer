@@ -62,6 +62,16 @@ describe('the open task', () => {
     expect(document.querySelector('.landing pre')!.textContent).toBe(stop.detail);
   });
 
+  it('names its branch once it is at the host, where git finds it', async () => {
+    const branch_name = 'task/5b1c9a52';
+    const pull = { id: 'P7', number: 7, url: '' };
+    for (const [pulls, shown] of [[undefined, undefined], [{ '/srv/app': pull }, branch_name], [{ '/srv/app': { ...pull, merged: 'c1' } }, undefined]] as const) {
+      document.body.replaceChildren();
+      await open({ branch_name, pulls });
+      expect(fact('Branch')).toBe(shown);
+    }
+  });
+
   it('shows the files that came with its prompt', async () => {
     await open({ files: [aKept('f1', 'server.log')] }, {}, 'overview');
     expect(document.querySelector('[aria-label="Attachments"] a')!.getAttribute('href')).toBe('/api/o/local/w/one/tasks/t1/files/server.log');
@@ -139,12 +149,20 @@ describe('the open task', () => {
     expect(control('login').getAttribute('href')).toBe('/plan?spec=specs/login.md');
   });
 
-  it('shows what goes on while an agent works, and what it said once it has stopped', async () => {
+  it('opens on what fits its state, and changes the tab only for the person', async () => {
     await open({ status: 'in_progress' });
     expect(tabs()).toEqual(['Overview', '*Activity', 'Changes']);
     useTaskStore().put(aTask({ id: 't1', status: 'waiting', turns: 1 }));
     await settle();
-    expect(tabs()[0]).toBe('*Overview');
+    expect(tabs()).toContain('*Activity');
+    document.body.replaceChildren();
+    await open();
+    expect(tabs()).toContain('*Overview');
+    useTaskStore().put(aTask({ id: 't1', status: 'in_progress', turns: 1 }));
+    await settle();
+    expect(tabs()).toContain('*Overview');
+    await press('Activity');
+    expect(tabs()).toContain('*Activity');
   });
 
   it('runs the app while there is a working copy', async () => {
@@ -300,6 +318,13 @@ describe('what the agent said', () => {
     });
     expect(says()).toContain('The agent reported an error');
     expect(says().split(error)).toHaveLength(2);
+  });
+
+  it('shows what the program of the agent has printed when it broke down', async () => {
+    await open({ status: 'failed', failure_category: 'container_crash' }, {
+      'GET /tasks/t1/events': historyOf([event('error', { error: 'The agent exited with code 3.', detail: 'segfault' })]),
+    });
+    expect(document.querySelector('.overview__problem')!.textContent).toBe('The agent exited with code 3.\n\nsegfault');
   });
 });
 

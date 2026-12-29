@@ -2,17 +2,19 @@
 // The tasks as a list with a head for each group.
 import { computed, ref } from 'vue';
 import { useUiStore } from '../stores/ui';
+import { mainActionFor, useTaskActions } from '../task/actions';
 import AppIcon from '../ui/AppIcon.vue';
+import GroupHead from '../ui/GroupHead.vue';
+import { useTurned } from '../ui/groups';
 import { useGlide } from '../ui/motion';
 import { hint } from '../ui/shortcuts';
 import ArchivedTasks from './ArchivedTasks.vue';
 import { useBoardStore } from './board';
 import BoardCards from './BoardCards.vue';
 import GroupControls from './GroupControls.vue';
-import GroupHead from './GroupHead.vue';
-import type { Group } from './grouping';
 import type { Parts } from './parts';
 import { spentOn } from './spent';
+import { isLong } from './step';
 
 const props = defineProps<{ parts: Parts }>();
 const board = useBoardStore();
@@ -22,8 +24,14 @@ const { groups, group } = props.parts.grouping;
 const byStatus = computed(() => group.value === 'status');
 /** A task is added to the backlog and dropped into what is at work, so both have their heads also with nothing in them. */
 const shown = computed(() => groups.value.filter((g) => g.all.length || board.view.empty || (byStatus.value && ['backlog', 'progress'].includes(g.id))));
-const closed = ref(new Set<string>());
-const toggle = ({ id }: Group) => { if (!closed.value.delete(id)) closed.value.add(id); };
+const { turned: closed, turn } = useTurned();
+
+const actions = useTaskActions();
+/** The buttons have one place in all lines, which is as wide as the longest needs. */
+const hasLongStep = computed(() => groups.value.some((g) => g.shown.some(({ task }) => {
+  const main = task && mainActionFor(task);
+  return !!main && isLong(actions.named(task, main).label);
+})));
 
 const root = ref<HTMLElement | null>(null);
 const glide = useGlide(root, 'task', () => groups.value.map((g) => g.shown.map((c) => c.id).join()).join('|'));
@@ -31,10 +39,10 @@ const parts = { ...props.parts, placed: glide.placed };
 </script>
 
 <template>
-  <div ref="root" class="board-list" data-board-column>
+  <div ref="root" class="board-list" :class="{ 'board-list--wide-steps': hasLongStep }" data-board-column>
     <section v-for="g in shown" :key="g.id" class="board-list__group" :class="{ 'board-list__group--headed': group !== 'none' }" :aria-label="g.name">
       <header v-if="group !== 'none'" class="board-list__head frost">
-        <button type="button" class="board-list__toggle" :aria-expanded="!closed.has(g.id)" @click="toggle(g)">
+        <button type="button" class="board-list__toggle" :aria-expanded="!closed.has(g.id)" @click="turn(g.id)">
           <AppIcon :name="closed.has(g.id) ? 'chevron-right' : 'chevron-down'" :size="13" /><GroupHead :of="g" :filtered="board.filtered" :spent="spentOn(g.shown)" />
         </button>
         <GroupControls :of="g" />
@@ -82,6 +90,9 @@ const parts = { ...props.parts, placed: glide.placed };
   background: none;
   color: var(--ink-3);
   cursor: pointer;
+}
+.board-list--wide-steps {
+  --steps: 148px;
 }
 /* The states stand under the mark of their group. */
 .board-list__group--headed :deep(.task-card--row) {

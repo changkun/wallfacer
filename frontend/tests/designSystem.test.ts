@@ -281,6 +281,7 @@ describe('what a component may set by itself', () => {
       'StepDetail.vue .detail pre',
       'StepDetail.vue .detail__line',
       'StepRow.vue .step__line > code',
+      'StoryLine.vue .happened__printed',
       'TaskLanding.vue .landing pre',
       'WorkLine.vue code',
       'base.css code, pre, samp',
@@ -381,7 +382,8 @@ describe('what a component may set by itself', () => {
 describe('the styles hold what is used', () => {
   const code = [...walk(resolve(root, 'src'), '.vue'), ...walk(resolve(root, 'src'), '.ts')].filter((f) => !f.endsWith('.test.ts')).map((f) => readFileSync(f, 'utf8'));
   const sheets = walk(resolve(root, 'src'), '.css').map((f) => ({ file: rel(f), css: readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '') }));
-  const ours = [...code, ...sheets.map((s) => s.css)].join('\n');
+  const drawings = walk(resolve(root, 'src'), '.svg').map((f) => readFileSync(f, 'utf8'));
+  const ours = [...code, ...drawings, ...sheets.map((s) => s.css)].join('\n');
   const readIn = (text: string) => new Set([...text.matchAll(/var\((--[\w-]+)|['"`](--[\w-]+)['"`]/g)].map((m) => m[1] ?? m[2]));
   const defined = new Set([...read('src/styles/tokens.css').matchAll(/^ {2}(--[\w-]+):/gm)].map((m) => m[1]));
 
