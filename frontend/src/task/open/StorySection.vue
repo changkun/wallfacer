@@ -6,7 +6,7 @@ import { useRouter } from 'vue-router';
 import { cost, duration } from '../../lib/format';
 import { fileLink } from '../../lib/links';
 import type { Now } from '../../steps/events';
-import { linesOf, onlySteps, type Line } from '../../steps/lines';
+import { linesOf, type Line } from '../../steps/lines';
 import StepList from '../../steps/StepList.vue';
 import AppIcon from '../../ui/AppIcon.vue';
 import MarkdownText from '../../ui/MarkdownText.vue';
@@ -29,13 +29,13 @@ const emit = defineEmits<{ toggle: [] }>();
 const router = useRouter();
 
 type Drawn = { key: string; lines: Line[] } | { key: string; entry: Entry };
-/** The steps in lines. Below the name of a phase that has nothing else they need no second fold. */
+/** The steps in lines. The name of a phase is the fold of what is below it. */
 const drawn = computed((): Drawn[] => {
   if (!props.open) return [];
   let at = 0;
   return props.section.parts.map((part): Drawn => {
     if ('entry' in part) return { key: `e${part.entry.id}`, entry: part.entry };
-    const lines = linesOf(part.rows, { now: props.now?.row, fold: !(props.section.told && onlySteps(part.rows)) }).map((l) => ({ ...l, at: l.at + at }));
+    const lines = linesOf(part.rows, { now: props.now?.row, fold: props.section.told ? 'several' : true }).map((l) => ({ ...l, at: l.at + at }));
     at += part.rows.length;
     return { key: `s${at}`, lines };
   });
