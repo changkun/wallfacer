@@ -5,6 +5,7 @@ package handler_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -19,35 +20,96 @@ import (
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
-func (a *api) changes(folder, only string) *httptest.ResponseRecorder {
-	return a.do(http.MethodGet, "/shipping/record?"+url.Values{"folder": {folder}, "only": {only}}.Encode(), "")
+// changes asks for the changes of the repository, with these names and values.
+func (f *shippingFixture) changes(ask ...string) *httptest.ResponseRecorder {
+	of := url.Values{"folder": {f.repo}}
+	for i := 0; i < len(ask); i += 2 {
+		of.Set(ask[i], ask[i+1])
+	}
+	return f.do(http.MethodGet, "/shipping/changes?"+of.Encode(), "")
 }
 
-// TestRecord reads from git who accepted a change, and what has no record.
-func TestRecord(t *testing.T) {
+// TestShippingChanges_HaveTheirRecord reads from git who accepted a change, and what has no
+// record. It has one name on the page and in each list: that of its task.
+func TestShippingChanges_HaveTheirRecord(t *testing.T) {
 	t.Parallel()
 	f := newShippingFixture(t, byTag)
-	git(t, f.repo, "commit", "-q", "--allow-empty", "-m", "report: months\n\nTask: 5b1c9a52 Months\nAccepted-by: Anna Berg")
+	git(t, f.repo, "tag", "v0.0.1")
+	git(t, f.repo, "commit", "-q", "--allow-empty", "-m", "report: months\n\nTask: 5b1c9a52 A page for each month\nAccepted-by: Anna Berg")
+	git(t, f.repo, "commit", "-q", "--allow-empty", "-m", "by hand")
+	waiting := decode[shipping.MoreChanges](t, f.changes()).Changes
+	page := f.only(t).Waiting
+	for _, seen := range [][]shipping.Change{waiting, page} {
+		if len(seen) != 2 || seen[1].Title != "A page for each month" || seen[1].Entries[0].By != "Anna Berg" || len(seen[0].Entries) != 0 {
+			t.Errorf("not released is %+v", seen)
+		}
+	}
+	if unsaid := decode[shipping.MoreChanges](t, f.changes("only", "unsaid")).Changes; len(unsaid) != 1 || unsaid[0].Title != "by hand" {
+		t.Errorf("without a record are %+v", unsaid)
+	}
 	git(t, f.repo, "tag", "v0.1.0")
-	page := decode[record.Page](t, f.changes(f.repo, ""))
-	if len(page.Changes) != 2 || page.Changes[0].Title != "report: months" || page.Changes[0].Release != "v0.1.0" || page.Changes[0].Entries[0].By != "Anna Berg" {
-		t.Errorf("the record is %+v", page.Changes)
+	if r := f.only(t); r.Releases[0].Tasks != 1 {
+		t.Errorf("v0.1.0 has the work of %d tasks", r.Releases[0].Tasks)
 	}
-	if page := decode[record.Page](t, f.changes(f.repo, "unsaid")); len(page.Changes) != 1 || len(page.Changes[0].Entries) != 0 {
-		t.Errorf("without a record are %+v", page)
+	if untested := decode[shipping.MoreChanges](t, f.changes("release", "v0.1.0", "only", "untested")).Changes; len(untested) != 1 || untested[0].Title != "A page for each month" {
+		t.Errorf("not tested are %+v", untested)
 	}
 }
 
-func TestRecord_WhatCannotBeAsked(t *testing.T) {
+// The page has the newest releases, and the ones before them are asked for.
+func TestShippingReleases_ThatThePageHasNoRoomFor(t *testing.T) {
 	t.Parallel()
 	f := newShippingFixture(t, byTag)
-	wantReply(t, f.changes(f.repo, "mine"), http.StatusBadRequest, "record_question_invalid")
-	wantReply(t, f.changes(filepath.Dir(f.repo), ""), http.StatusBadRequest, "git_folder_not_in_workspace")
+	for n := range 14 {
+		git(t, f.repo, "commit", "-q", "--allow-empty", "-m", "report: months\n\nTask: 5b1c9a52 A page for each month")
+		git(t, f.repo, "tag", fmt.Sprintf("v0.%d.0", n))
+	}
+	r := f.only(t)
+	if len(r.Releases) != 12 || r.ReleasesTotal != 14 || r.Releases[11].Tag != "v0.2.0" {
+		t.Fatalf("the page has %d of %d releases", len(r.Releases), r.ReleasesTotal)
+	}
+	ask := func(folder, before string) *httptest.ResponseRecorder {
+		return f.do(http.MethodGet, "/shipping/releases?"+url.Values{"folder": {folder}, "before": {before}}.Encode(), "")
+	}
+	older := decode[shipping.MoreReleases](t, ask(f.repo, "v0.2.0")).Releases
+	if len(older) != 2 || older[0].Tag != "v0.1.0" || older[0].Tasks != 1 || older[1].Commits != 2 {
+		t.Errorf("before v0.2.0 came %+v", older)
+	}
+	if first := decode[shipping.MoreReleases](t, ask(f.repo, "v0.0.0")).Releases; first == nil || len(first) != 0 {
+		t.Errorf("before the first release came %+v", first)
+	}
+	wantReply(t, ask(f.repo, "v9.0.0"), http.StatusNotFound, "release_not_found")
+	wantReply(t, ask(filepath.Dir(f.repo), "v0.2.0"), http.StatusBadRequest, "git_folder_not_in_workspace")
+}
+
+func TestShippingChanges_WhatCannotBeAsked(t *testing.T) {
+	t.Parallel()
+	f := newShippingFixture(t, byTag)
+	wantReply(t, f.changes("only", "mine"), http.StatusBadRequest, "shipping_changes_question_invalid")
+	wantReply(t, f.changes("folder", filepath.Dir(f.repo)), http.StatusBadRequest, "git_folder_not_in_workspace")
 	git(t, f.repo, "remote", "remove", "origin")
 	git(t, f.repo, "checkout", "-q", "--orphan", "empty")
 	git(t, f.repo, "branch", "-q", "-D", "main")
-	if page := decode[record.Page](t, f.changes(f.repo, "")); page.Changes == nil || len(page.Changes) != 0 {
-		t.Errorf("a branch without a commit has %+v", page)
+	if none := decode[shipping.MoreChanges](t, f.changes()); none.Changes == nil || len(none.Changes) != 0 {
+		t.Errorf("a branch without a commit has %+v", none)
+	}
+}
+
+// A merge that git named has the checks, and what it brought can be released with it.
+func TestShippingPage_AMergeWithoutAName(t *testing.T) {
+	t.Parallel()
+	f := newShippingFixture(t, byTag)
+	setIdentity(t, f.repo)
+	git(t, f.repo, "tag", "v0.1.0")
+	git(t, f.repo, "checkout", "-q", "-b", "side")
+	git(t, f.repo, "commit", "-q", "--allow-empty", "-m", "feat: a page")
+	git(t, f.repo, "checkout", "-q", "main")
+	git(t, f.repo, "merge", "-q", "--no-ff", "--no-edit", "side")
+	git(t, f.repo, "push", "-q", "origin", "main")
+	merge := testrepo.Tip(t, f.repo, "main")
+	r := f.only(t)
+	if len(r.Waiting) != 1 || r.Waiting[0].Title != "feat: a page" || r.Waiting[0].CameWith != merge || r.Releasable != merge {
+		t.Errorf("waiting is %+v, and %q can be released, want %s", r.Waiting, r.Releasable, merge)
 	}
 }
 

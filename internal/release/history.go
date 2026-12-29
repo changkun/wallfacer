@@ -23,7 +23,9 @@ import (
 // A Commit is one commit of the branch that releases are made from.
 type Commit struct {
 	Hash    string    `json:"hash"`
+	Parents []string  `json:"parents"`
 	Subject string    `json:"subject"`
+	Body    string    `json:"body"` // the message below the subject
 	Author  string    `json:"author"`
 	At      time.Time `json:"at"`
 }
@@ -44,10 +46,9 @@ type History struct {
 	// 500 of them. WaitingTotal is how many there are.
 	Waiting      []Commit `json:"waiting"`
 	WaitingTotal int      `json:"waiting_total"`
-	// Course is when they came, or before the first release what came in the last 30 days.
-	Course Course `json:"course"`
-	// Releases are the newest ones, newest first.
-	Releases []Release `json:"releases"`
+	// Releases are the newest ones, newest first, and ReleasesTotal is how many there are.
+	Releases      []Release `json:"releases"`
+	ReleasesTotal int       `json:"releases_total"`
 	// Next are the versions that can follow. It is empty before the first
 	// release, because nothing says yet how a version looks here.
 	Next []string `json:"next"`
@@ -61,39 +62,45 @@ func Read(ctx context.Context, dir, ref string, n int) (History, error) {
 	if err != nil {
 		return History{}, err
 	}
-	var h History
-	waiting := []string{ref}
+	h := History{ReleasesTotal: len(tags)}
 	if len(tags) > 0 {
-		waiting = append(waiting, "^"+tags[0].Commit)
 		for _, v := range tags[0].version.Next() {
 			h.Next = append(h.Next, v.String())
 		}
 	}
-	now := time.Now()
-	since := now.AddDate(0, 0, -recentDays)
-	if len(tags) > 0 {
-		since = tags[0].At
-	}
-	if h.Waiting, err = commits(ctx, dir, courseLimit, waiting...); err != nil {
+	if h.Waiting, h.WaitingTotal, err = newest(ctx, dir, after(ref, tags)...); err != nil {
 		return History{}, err
 	}
-	h.Course = CourseOf(h.Waiting, since, now, len(tags) > 0)
-	if h.Waiting, h.WaitingTotal, err = shown(ctx, dir, h.Waiting, courseLimit, waiting...); err != nil {
-		return History{}, err
+	h.Releases, err = withCommits(ctx, dir, tags, 0, n)
+	return h, err
+}
+
+// Older returns at most n releases of ref that come after the one of a tag, newest first.
+func Older(ctx context.Context, dir, ref, tag string, n int) ([]Release, error) {
+	tags, err := versionTags(ctx, dir, ref)
+	if err != nil {
+		return nil, err
 	}
-	for i, tag := range tags[:min(n, len(tags))] {
+	i := slices.IndexFunc(tags, func(t versionTag) bool { return t.Tag == tag })
+	if i < 0 {
+		return nil, fmt.Errorf("%s in %s: %w", tag, dir, ErrNoRelease)
+	}
+	return withCommits(ctx, dir, tags, i+1, n)
+}
+
+// withCommits returns at most n releases with what came with each, beginning with the one at
+// from, of all with the highest first.
+func withCommits(ctx context.Context, dir string, tags []versionTag, from, n int) (list []Release, err error) {
+	for i := from; i < min(from+n, len(tags)); i++ {
 		// A tag on an older line of versions can be made after a newer one, so all
 		// lower versions are left out and not only the one before.
-		revs := withoutLower(tags, i)
-		if tag.Commits, err = commits(ctx, dir, commitLimit, revs...); err != nil {
-			return History{}, err
+		r := tags[i].Release
+		if r.Commits, r.Total, err = newest(ctx, dir, withoutLower(tags, i)...); err != nil {
+			return nil, err
 		}
-		if tag.Commits, tag.Total, err = shown(ctx, dir, tag.Commits, commitLimit, revs...); err != nil {
-			return History{}, err
-		}
-		h.Releases = append(h.Releases, tag.Release)
+		list = append(list, r)
 	}
-	return h, nil
+	return list, nil
 }
 
 // withoutLower are the revisions of what came with the tag at i, of all with the highest
@@ -109,25 +116,31 @@ func withoutLower(tags []versionTag, i int) []string {
 // ErrNoRelease is returned for a version that was not released from the branch.
 var ErrNoRelease = errors.New("there is no such release")
 
-// Commits returns at most the newest n commits that came with a release, or without one
-// those of ref that are not released.
-func Commits(ctx context.Context, dir, ref, tag string, n int) ([]Commit, error) {
+// Range returns the revisions of what came with a release, or without a tag of what of ref is
+// not released: the commit that it ends with, and after that those whose history is left out,
+// each with a "^".
+func Range(ctx context.Context, dir, ref, tag string) ([]string, error) {
 	tags, err := versionTags(ctx, dir, ref)
 	if err != nil {
 		return nil, err
 	}
-	if tag != "" {
-		i := slices.IndexFunc(tags, func(t versionTag) bool { return t.Tag == tag })
-		if i < 0 {
-			return nil, fmt.Errorf("%s in %s: %w", tag, dir, ErrNoRelease)
-		}
-		return commits(ctx, dir, n, withoutLower(tags, i)...)
+	if tag == "" {
+		return after(ref, tags), nil
 	}
-	waiting := []string{ref}
-	if len(tags) > 0 {
-		waiting = append(waiting, "^"+tags[0].Commit)
+	i := slices.IndexFunc(tags, func(t versionTag) bool { return t.Tag == tag })
+	if i < 0 {
+		return nil, fmt.Errorf("%s in %s: %w", tag, dir, ErrNoRelease)
 	}
-	return commits(ctx, dir, n, waiting...)
+	return withoutLower(tags, i), nil
+}
+
+// after are the revisions of what of ref is in none of the releases, of all with the highest
+// first.
+func after(ref string, tags []versionTag) []string {
+	if len(tags) == 0 {
+		return []string{ref}
+	}
+	return []string{ref, "^" + tags[0].Commit}
 }
 
 // First returns, by commit, the first release that has it, for those of the commits that
@@ -195,40 +208,42 @@ func listTags(ctx context.Context, dir string, filter ...string) ([]versionTag, 
 	return tags, nil
 }
 
-const (
-	// commitLimit bounds a list that a person reads. A repository without a release has its
-	// whole history waiting.
-	commitLimit = 500
-	// courseLimit bounds the commits whose course is drawn.
-	courseLimit = 5000
-	// recentDays is how far back the course of a branch without a release goes.
-	recentDays = 30
-)
+// commitLimit bounds a list that a person reads. A repository without a release has its
+// whole history waiting.
+const commitLimit = 500
 
-// shown keeps of a list, which was read with a limit, what a person reads, and counts the
-// whole of it.
-func shown(ctx context.Context, dir string, list []Commit, limit int, revs ...string) (first []Commit, total int, err error) {
-	total = len(list)
-	if total == limit {
-		if total, err = count(ctx, dir, revs...); err != nil {
-			return nil, 0, err
-		}
+// newest returns the newest commits of the revisions, and how many there are in all.
+func newest(ctx context.Context, dir string, revs ...string) (list []Commit, total int, err error) {
+	if list, err = Log(ctx, dir, commitLimit, revs...); err != nil || len(list) < commitLimit {
+		return list, len(list), err
 	}
-	return list[:min(len(list), commitLimit)], total, nil
+	total, err = count(ctx, dir, revs...)
+	return list, total, err
 }
 
-func commits(ctx context.Context, dir string, most int, revs ...string) ([]Commit, error) {
-	args := append([]string{"log", "--format=%H%x00%ct%x00%an%x00%s", "--max-count=" + strconv.Itoa(most)}, revs...)
+// Log returns at most so many commits of the revisions, the newest first. What a merge has
+// brought follows on it, before the older commits of the line that it is on.
+func Log(ctx context.Context, dir string, most int, revs ...string) ([]Commit, error) {
+	if len(revs) == 1 { // git looks at everything it may list before it knows this order
+		older, err := cmdexec.Git(dir, "rev-list", "--first-parent", "--skip="+strconv.Itoa(most), "--max-count=1", revs[0], "--").WithContext(ctx).Output()
+		if err != nil {
+			return nil, fmt.Errorf("list the commits of %s: %w", dir, err)
+		}
+		if older != "" {
+			revs = []string{revs[0], "^" + older}
+		}
+	}
+	args := append([]string{"log", "-z", "--topo-order", "--format=%H%x00%P%x00%ct%x00%an%x00%s%x00%b", "--max-count=" + strconv.Itoa(most)}, revs...)
 	out, err := cmdexec.Git(dir, append(args, "--")...).WithContext(ctx).Output()
 	if err != nil {
 		return nil, fmt.Errorf("list the commits of %s: %w", dir, err)
 	}
 	var list []Commit
-	for line := range strings.Lines(out) {
-		fields := strings.SplitN(strings.TrimSuffix(line, "\n"), "\x00", 4)
-		if len(fields) == 4 {
-			list = append(list, Commit{Hash: fields[0], At: unix(fields[1]), Author: fields[2], Subject: fields[3]})
+	for f := range slices.Chunk(strings.Split(out, "\x00"), 6) {
+		if len(f) < 6 {
+			break // what follows the last commit
 		}
+		list = append(list, Commit{Hash: strings.TrimSpace(f[0]), Parents: strings.Fields(f[1]), At: unix(f[2]), Author: f[3], Subject: f[4], Body: strings.TrimSpace(f[5])})
 	}
 	return list, nil
 }

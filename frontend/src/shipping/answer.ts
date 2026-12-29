@@ -18,7 +18,8 @@ export function whyNot(r: Repository): string {
 
 /** How much work that is, in tasks: "9 tasks". What no task has made is only known in commits. */
 export function amountOf(changes: Repository['waiting']): string {
-  const tasks = new Set(changes.flatMap((c) => (c.task ? [c.task.id] : []))).size;
+  // A record names a task by the beginning of its id.
+  const tasks = new Set(changes.flatMap((c) => [...c.entries.map((e) => e.task), ...(c.task ? [c.task.id.slice(0, 8)] : [])])).size;
   return tasks ? plural(tasks, 'task') : plural(commitsOf(changes), 'commit');
 }
 

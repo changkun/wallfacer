@@ -73,8 +73,8 @@ test('the page begins with how much is ready to release, in tasks, and the work 
   expect(document.querySelector('h1')!.title).toBe('6 commits since v0.7.0');
   expect(about()).toMatch(/^Last release v0\.7\.0, Oct 2/);
   expect(control('Release…').classList).not.toContain('ghost');
-  expect(tabs()).toEqual(['Unreleased', 'Releases', 'Activity', 'Setup']);
-  expect(rows('Commits')).toEqual(['New logo 5m ago', 'fix a typo 3h ago', 'Smaller menus 4 commits 3h ago']);
+  expect(tabs()).toEqual(['Unreleased', 'Releases', 'Setup']);
+  expect(rows('Commits')).toEqual(['New logo Checks: running 5m ago', 'fix a typo 3h ago', 'Smaller menus 3h ago']);
   expect(document.querySelector('main figure')).toBeNull();
   expect(control('tally on GitHub').getAttribute('href')).toBe('https://github.example/octo/tally');
 });
@@ -88,21 +88,21 @@ test('the heading fits what there is to release', async () => {
   const [logo, typo] = aRepository().waiting;
   const last = expect.stringMatching(/^Last release v0\.7\.0, Oct 2/);
   expect(await shown({ waiting: [], waiting_total: 0 })).toEqual(['Everything is released', last]);
-  expect(tabs()).toEqual(['Releases', 'Activity', 'Setup']);
+  expect(tabs()).toEqual(['Releases', 'Setup']);
   expect(() => control('Release…')).toThrow();
   expect(await shown({ releases: [], next: [] })).toEqual(['1 task ready to release', 'No release yet']);
   expect(await shown({ releasable: '' })).toEqual(['2 tasks not released', 'No commit after v0.7.0 has passed its checks.']);
   expect(await shown({ by_tag: false })).toEqual(['2 tasks not released', last]);
   expect(() => control('Release…')).toThrow();
   // A task that landed twice is one, and what no task has made is only known in commits.
-  expect(await shown({ waiting: [logo!, { ...logo!, commit: commit(4) }], releasable: logo!.commit })).toEqual(['1 task ready to release', last]);
+  expect(await shown({ waiting: [logo!, { ...logo!, commit: commit(4), came_with: commit(4) }], releasable: logo!.commit })).toEqual(['1 task ready to release', last]);
   expect(await shown({ waiting: [typo!], waiting_total: 1 })).toEqual(['1 commit ready to release', last]);
 });
 
 test('a repository without releases has its commits and no number', async () => {
   await open(aPage({ repositories: [aRepository({ by_tag: false, releases: [], next: [] })] }));
   expect(document.querySelector('.standing')).toBeNull();
-  expect(tabs()).toEqual(['Activity', 'Setup']);
+  expect(tabs()).toEqual(['Commits', 'Setup']);
   expect(() => control('Release…')).toThrow();
 });
 
@@ -114,11 +114,10 @@ test('what an agent repairs is on its way and does not wait', async () => {
 });
 
 test('without releases, what comes onto the branch stands above what is on it', async () => {
-  const record = { changes: [{ commit: commit(3), title: 'New logo', author: 'Kim Lee', at: minutesAgo(5), commits: 1, pull: 0, release: '', entries: [] }], next: '' };
   const none = { by_tag: false, releases: [], next: [], problem: 'not_connected' as const };
   const shown = async (coming: Coming[]) => {
     document.body.innerHTML = '';
-    await open(aPage({ repositories: [aRepository(none)], coming }), { 'GET /shipping/record': record });
+    await open(aPage({ repositories: [aRepository(none)], coming }));
     return [...document.querySelectorAll('main h2')].map(wordsOf);
   };
   expect(await shown([work('Quote in a reply')])).toEqual(['Pending', 'Commits']);
@@ -130,17 +129,17 @@ test('without releases, what comes onto the branch stands above what is on it', 
 
 test('the commits beyond the page are loaded in parts', async () => {
   const many = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => aChange(`Commit ${from + i}`, (from + i) % 10));
-  const parts: Record<string, ShippingChanges> = { 40: { changes: many(40, 65), next: 65 }, 65: { changes: many(65, 70), next: 0 } };
-  const server = await open(aPage({ repositories: [aRepository({ waiting: many(0, 40), waiting_total: 70 })] }), { 'GET /shipping/changes': (_: unknown, { searchParams: q }: URL) => parts[q.get('after')!]! });
+  const parts: Record<string, ShippingChanges> = { [commit(4)]: { changes: many(40, 65), next: commit(5) }, [commit(5)]: { changes: many(65, 70), next: '' } };
+  const server = await open(aPage({ repositories: [aRepository({ waiting: many(0, 40), waiting_next: commit(4), waiting_total: 70 })] }), { 'GET /shipping/changes': (_: unknown, { searchParams: q }: URL) => parts[q.get('from')!]! });
   const asked = () => server.calls.filter((c) => c.call === 'GET /shipping/changes').map((c) => c.query);
   expect(rows('Commits')).toHaveLength(30);
   await press('More');
   expect(rows('Commits')).toHaveLength(60);
-  expect(asked()).toEqual([{ folder: '/code/tally', after: '40' }]);
+  expect(asked()).toEqual([{ folder: '/code/tally', release: '', from: commit(4), only: '' }]);
   await press('More');
   expect(rows('Commits')).toHaveLength(70);
   expect(rows('Commits').at(-1)).toContain('Commit 69');
-  expect(asked().at(-1)).toEqual({ folder: '/code/tally', after: '65' });
+  expect(asked().at(-1)).toMatchObject({ from: commit(5) });
   expect(() => control('More')).toThrow();
 });
 
@@ -383,7 +382,7 @@ test('a version has what ran after it here, which can run again', async () => {
   const server = await open(aPage(), {
     'GET /shipping/hooks': () => ({ runs }),
     [AGAIN]: () => { runs = [run('3', 'npm publish', { outcome: undefined, ended: undefined })]; return { status: 'running' }; },
-    'GET /shipping/changes': { changes: [], next: 0 },
+    'GET /shipping/changes': { changes: [], next: '' },
   }, '/shipping?tab=releases');
   expect(server.calls.find((c) => c.call === 'GET /shipping/hooks')!.query).toEqual({ folder: '/code/tally' });
   expect(textsIn(part('Releases').querySelector('.release')!)).toMatch(/^v0\.7\.0 npm publish: Failed/);
@@ -449,10 +448,10 @@ test('a version opens its commits and what its tag started', async () => {
   ];
   const server = await open(aPage({ repositories: [aRepository({ releases })] }), {
     'GET /shipping/runs': { runs: [run('Release', 'passed'), run('Image', 'running')] },
-    'GET /shipping/changes': (_: unknown, { searchParams: q }: URL) => (q.get('after') === '0' ? { changes: [aChange('one lock', 1)], next: 1 } : { changes: [aChange('Two menus', 2)], next: 0 }),
+    'GET /shipping/changes': (_: unknown, { searchParams: q }: URL) => (q.get('from') ? { changes: [aChange('Two menus', 2)], next: '' } : { changes: [aChange('one lock', 1)], next: commit(2) }),
   }, '/shipping?tab=releases');
   const lines = [...part('Releases').querySelectorAll('.release')];
-  expect(lines.map(textsIn)).toEqual([expect.stringMatching(/^v0\.8\.0 1 of 2 workflows finished 40 commits , 2 tasks /), expect.stringMatching(/^v0\.7\.0 9 commits /)]);
+  expect(lines.map(textsIn)).toEqual([expect.stringMatching(/^v0\.8\.0 1 of 2 workflows finished 2 tasks /), expect.stringMatching(/^v0\.7\.0 9 commits /)]);
   expect(control('v0.8.0 on GitHub').getAttribute('href')).toBe('https://github.example/v0.8.0');
   await press('v0.8.0');
   expect(control('Image').getAttribute('href')).toBe('https://github.example/Image');
@@ -460,7 +459,7 @@ test('a version opens its commits and what its tag started', async () => {
   await press('More');
   expect(rows('Releases').join()).toMatch(/one lock.*Two menus/);
   expect(server.calls.filter((c) => c.call === 'GET /shipping/changes').map((c) => c.query)).toEqual([
-    { folder: '/code/tally', release: 'v0.8.0', after: '0' }, { folder: '/code/tally', release: 'v0.8.0', after: '1' },
+    { folder: '/code/tally', release: 'v0.8.0', from: '', only: '' }, { folder: '/code/tally', release: 'v0.8.0', from: commit(2), only: '' },
   ]);
 });
 
