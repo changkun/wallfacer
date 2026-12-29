@@ -645,7 +645,7 @@ Up to version 0.8.0, Neutron was called Wallfacer.
 - **The folder:** the first start renames `~/.wallfacer` to `~/.neutron` and leaves a file `~/.wallfacer` that says so. Scripts that read something in the folder need the new path. A folder that you chose with `-home` or `NEUTRON_HOME` keeps its name. When the folder cannot be renamed, for example on Windows while a program has one of its files open, Neutron goes on with the old one and tries again at the next start.
 - **Tasks that have begun:** the working copies move with the folder. Each agent starts a new conversation once and is told what happened so far. A tool that has stored the path of the copy, such as a Python environment, has to be set up again.
 - **Variables:** those that begin with `WALLFACER_` still work. When the one with `NEUTRON_` is set as well, that one counts.
-- **The command:** the install script leaves `wallfacer` as a second name of `neutron`.
+- **The command:** it is `neutron`. The install script leaves `wallfacer` as a second name of it. If you download the file, name it `neutron` and delete the old one.
 
 To go back to version 0.8.0 or before, also delete the file `~/.wallfacer` and rename `~/.neutron` to `~/.wallfacer` before you start it.
 
