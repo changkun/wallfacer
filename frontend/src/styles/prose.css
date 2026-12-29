@@ -158,7 +158,6 @@
   font-weight: var(--fw-medium);
   color: var(--ink);
 }
-/* On a phone the names of files and functions in it give way before the table does. */
 @media (max-width: 860px) {
   .prose-content :is(th, td) {
     padding-right: 16px;
@@ -166,16 +165,14 @@
   .prose-content :is(th, td code) {
     white-space: normal;
   }
-  .prose-content td code {
-    overflow-wrap: anywhere;
-  }
 }
-/* What goes on beyond an edge fades out there, so that nobody takes it for the end. */
+/* What goes on beyond an edge fades out there, so that nobody takes it for the end. Nothing moves
+   by itself in it, so it is there for who wants less motion as well, against base.css. */
 @supports (animation-timeline: scroll()) {
   .prose-content table {
     mask-image: linear-gradient(to right, transparent, black var(--before), black calc(100% - var(--after)), transparent);
-    animation: beyond-the-edge linear;
-    animation-timeline: scroll(self inline);
+    animation: beyond-the-edge linear !important;
+    animation-timeline: scroll(self inline) !important;
   }
 }
 
