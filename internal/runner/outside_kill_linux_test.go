@@ -101,7 +101,7 @@ func TestLanding_AKillAfterEachStep(t *testing.T) {
 			got := next.task(task)
 			wantDone(t, got)
 			wantBoth(t, origin, repo, "change theirs.txt", "work: add it")
-			if tip := git(t, origin, "rev-parse", "main"); got.CommitHashes[repo] != tip || got.BaseCommitHashes[repo] != git(t, origin, "rev-parse", "main~1") {
+			if tip := testrepo.Tip(t, origin, "main"); got.CommitHashes[repo] != tip || got.BaseCommitHashes[repo] != git(t, origin, "rev-parse", "main~1") {
 				t.Errorf("on record are %q and %q, want %s and the one before", got.BaseCommitHashes[repo], got.CommitHashes[repo], tip)
 			}
 			if git(t, repo, "status", "--porcelain") != "?? mine.txt" || readFile(filepath.Join(repo, "mine.txt")) != "my side \r\n\x00" {

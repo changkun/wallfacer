@@ -450,9 +450,9 @@ func TestLine_WhatAPersonDecides(t *testing.T) {
 			task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 			writeFile(t, filepath.Join(wt, "work.txt"), "edit")
 			tc.prepare(t, repo, wt)
-			head := git(t, repo, "rev-parse", "HEAD")
+			head := testrepo.Tip(t, repo, "HEAD")
 			wantStop(t, b.land(task), tc.problem, tc.says)
-			if readFile(filepath.Join(wt, "work.txt")) != "edit" || git(t, repo, "rev-parse", "HEAD") != head {
+			if readFile(filepath.Join(wt, "work.txt")) != "edit" || testrepo.Tip(t, repo, "HEAD") != head {
 				t.Errorf("work.txt = %q, or the branch has moved", readFile(filepath.Join(wt, "work.txt")))
 			}
 		})
@@ -490,7 +490,7 @@ func TestLine_LostWork(t *testing.T) {
 		commit(t, wt, "work.txt", "edit")
 		if landed {
 			git(t, repo, "pull", "-q", "--ff-only", wt, "HEAD")
-			if err := b.store.UpdateTaskCommitHashes(t.Context(), task.ID, map[string]string{repo: git(t, repo, "rev-parse", "HEAD")}); err != nil {
+			if err := b.store.UpdateTaskCommitHashes(t.Context(), task.ID, map[string]string{repo: testrepo.Tip(t, repo, "HEAD")}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -566,7 +566,7 @@ func TestLine_ATestIsOlderThanWhatCameIn(t *testing.T) {
 	b := newBench(t, []string{repo}, always(says("**PASS**")))
 	task, worktree := b.addWorktreeTask(store.TaskStatusWaiting)
 	commit(t, worktree, "mine.txt", "mine\n")
-	was := git(t, repo, "rev-parse", "main")
+	was := testrepo.Tip(t, repo, "main")
 	since := func() store.Tested { return b.task(task).Tested[repo] }
 
 	if err := errors.Join(b.store.UpdateTaskTestRun(t.Context(), task.ID, true, ""), b.store.UpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress)); err != nil {

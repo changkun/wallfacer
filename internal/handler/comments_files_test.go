@@ -15,6 +15,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // onFiles asks for the comments on files of the workspace, or changes them, and returns them.
@@ -41,7 +42,7 @@ func (a *api) wrote(t *testing.T, repo, title string) uuid.UUID {
 	t.Helper()
 	id := a.seed(t, store.TaskStatusCommitting, "sess-1")
 	must(t, a.s.UpdateTaskTitle(t.Context(), id, title))
-	must(t, a.s.LandedIn(t.Context(), id, repo, store.LandedCommits{Base: git(t, repo, "rev-parse", "HEAD~1"), Tip: git(t, repo, "rev-parse", "HEAD")}))
+	must(t, a.s.LandedIn(t.Context(), id, repo, store.LandedCommits{Base: git(t, repo, "rev-parse", "HEAD~1"), Tip: testrepo.Tip(t, repo, "HEAD")}))
 	must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusDone))
 	return id
 }

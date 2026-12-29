@@ -257,7 +257,7 @@ func TestAgentTurn_CondensesTheArchive(t *testing.T) {
 	writeFanoutSpec(t, ws, "local/client.md", "complete", "The client.", []string{"specs/local/api.md"}, []string{"internal/api/client/"})
 	gitRun(t, ws, "add", "specs")
 	gitRun(t, ws, "commit", "-q", "-m", "specs")
-	before := gitRun(t, ws, "rev-parse", "HEAD")
+	before := testrepo.Tip(t, ws, "HEAD")
 
 	f := newTurnFixture(t, []string{ws}, scriptedTurn{
 		stdout: agentReply("s1", "Condensed one spec."),

@@ -116,7 +116,7 @@ func TestRecord_SaysWhoAcceptedAndWhatHadLooked(t *testing.T) {
 			of := "Task: " + task.ID.String()[:8] + " " + got.Label()
 			wantSaid(t, said(t, repo, "main"), "The first half\n\n"+of,
 				"change more.txt\n\n"+of+"\n"+strings.ReplaceAll(c.says, "{me}", git(t, repo, "log", "-1", "--format=%cn", "main")))
-			if tip := git(t, repo, "rev-parse", "main"); got.CommitHashes[repo] != tip {
+			if tip := testrepo.Tip(t, repo, "main"); got.CommitHashes[repo] != tip {
 				t.Errorf("on record is %s, and main is at %s", got.CommitHashes[repo], tip)
 			}
 		})

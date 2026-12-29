@@ -65,11 +65,11 @@ func TestGitRequest_ConflictLeavesTheWorkspaceAsItWas(t *testing.T) {
 	repo, origin := newClone(t)
 	pushFrom(t, origin, "file.txt", "remote\n")
 	commitFile(t, repo, "file.txt", "local\n")
-	head := git(t, repo, "rev-parse", "HEAD")
+	head := testrepo.Tip(t, repo, "HEAD")
 
 	a := newAPI(t, repo)
 	wantReply(t, a.do(http.MethodPost, "/git/sync", workspaceBody(t, repo)), http.StatusConflict, `"code":"git_rebase_conflict"`)
-	if got := git(t, repo, "rev-parse", "HEAD"); got != head {
+	if got := testrepo.Tip(t, repo, "HEAD"); got != head {
 		t.Errorf("HEAD moved from %s to %s", head, got)
 	}
 	if got := git(t, repo, "status", "--porcelain"); got != "" {
@@ -162,10 +162,10 @@ type taskDiff struct {
 func TestGitRequest_DiffAfterTheWorktreeIsGone(t *testing.T) {
 	t.Parallel()
 	repo := newRepo(t)
-	base := git(t, repo, "rev-parse", "HEAD")
+	base := testrepo.Tip(t, repo, "HEAD")
 	git(t, repo, "checkout", "-q", "-b", "theirs")
 	commitFile(t, repo, "parser.go", "package parser\n")
-	commit := git(t, repo, "rev-parse", "HEAD")
+	commit := testrepo.Tip(t, repo, "HEAD")
 	git(t, repo, "checkout", "-q", "main")
 	commitFile(t, repo, "later.txt", "later\n")
 	gone := filepath.Join(t.TempDir(), "gone")
