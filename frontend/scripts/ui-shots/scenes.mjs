@@ -607,7 +607,7 @@ export const SCENES = {
     before: answers('**/api/schedule?*', { problems: [{ account: 'a1', name: 'Team', code: 'refused', since: new Date().toISOString() }] }),
   },
   'schedule-new': { at: '/schedule', open: press('New event') },
-  'schedule-new-with': { at: '/schedule', open: steps(press('New event'), (page) => page.getByRole('switch', { name: 'Start a task at the start' }).click()) },
+  'schedule-new-with': { at: '/schedule', open: steps(press('New event'), press('Automations: None'), (page) => page.getByRole('switch', { name: 'Start a task at the start' }).click()) },
   'schedule-new-in': { at: '/schedule', before: withGoogle, open: steps(press('New event'), chooseIn('Calendar', /^mara/)) },
   'schedule-of-series': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit event')) },
   'schedule-one-alone': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit event'), item('Edit this event')) },

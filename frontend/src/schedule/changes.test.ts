@@ -84,7 +84,7 @@ test('an event that the schedule does not show yet says so', async () => {
   await press(/^Private/);
   expect(dialog().textContent).not.toContain('60 days');
   await fill(field('Day'), dateField(addDays(Date.now(), 90)));
-  expect(dialog().textContent).toContain('Appears here 60 days before.');
+  expect(dialog().textContent).toContain('Appears here 60 days before');
   await press('Calendar', dialog());
   await press(/^Wallfacer/);
   expect(dialog().textContent).not.toContain('60 days');

@@ -379,7 +379,7 @@ test('the last day of a new event goes along with its first day', async () => {
   await press('New event');
   await fill(field('Title'), 'Fair');
   await fill(field('Day'), '2030-03-04');
-  document.querySelector<HTMLElement>('[role="dialog"] input[type="checkbox"]')!.click();
+  field('All day').click();
   await settle();
   await fill(field('Last day'), '2030-03-06');
   await fill(field('Day'), '2030-04-10');
@@ -392,11 +392,13 @@ test('what happens at a new event is chosen with it', async () => {
   const { server } = await open([]);
   await press('New event');
   await fill(field('Title'), 'Planning');
+  await press('Automations: None');
   await press('Write a brief before');
   await press('Summarize the note afterwards');
   await press('Start a task at the start');
   expect((control('Add event') as HTMLButtonElement).disabled).toBe(true);
   await fill(field('Prompt'), 'Collect the open questions.');
+  expect(control('Automations: 3 on')).toBeTruthy();
   await press('Add event');
   expect(server.sent('PUT /api/schedule/plan')).toEqual([
     { calendar: 'own', uid: 'new', workspace: 'one', all_day: false, remind: 10, prepare: true, write_up: true, task: 'Collect the open questions.' },
@@ -407,6 +409,7 @@ test('nothing is planned for a new event that is over', async () => {
   const { server } = await open([]);
   await press('New event');
   await fill(field('Title'), 'Dentist');
+  await press('Automations: None');
   await press('Write a brief before');
   await fill(field('Day'), '2020-03-04');
   expect(() => control('Write a brief before')).toThrow();
@@ -441,6 +444,7 @@ test('an event whose reminder was not saved is not made twice', async () => {
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 
+const dialogTitle = () => document.querySelector('[role="dialog"] h2')!.textContent;
 test('work that is put on the schedule is a task, and again and again a routine', async () => {
   const { server } = await open([]);
   for (const again of [false, true]) {
@@ -451,8 +455,12 @@ test('work that is put on the schedule is a task, and again and again a routine'
     await fill(field('Time'), '07:30');
     await fill(field('Prompt'), 'Look for links that are dead.');
     if (again) {
+      expect(dialogTitle()).toBe('New task');
       await press('Repeat');
       await press('Repeats');
+      expect(dialogTitle()).toBe('New routine');
+      // It has no first day, since it runs from now on.
+      expect(() => field('First day')).toThrow();
     }
     await press(again ? 'Add routine' : 'Add task');
   }
@@ -545,6 +553,13 @@ test('an event of several days opens beside the day that was pressed', async () 
   expect(panel().left).toBe('384px');
 });
 
+test('the line of the present time does not cross out the event that is on', async () => {
+  await open([anEvent({ start: withOffset(Date.now() - 60_000), end: withOffset(Date.now() + 60_000) })], {}, { at: '/schedule?tab=week' });
+  // What comes later in the page lies over what comes before it.
+  const line = document.querySelector('.week__now')!;
+  expect(line.compareDocumentPosition(inWeek(/Review/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
 test('the week folds whole days when there are many', async () => {
   const whole = (n: number, day: number) => anEvent({ uid: `w${n}`, title: `Fair ${n}`, start: withOffset(at(day, 0)), end: withOffset(at(day + 1, 0)), all_day: true });
   await open([1, 2, 3, 4, 5].map((n) => whole(n, 0)), {}, { at: '/schedule?tab=week' });
@@ -571,13 +586,6 @@ test.each([[1200, true], [700, false]])('the days of the week are in a bar of %i
   windowIs(width);
   serve({ 'GET /api/schedule': { calendars: CALENDARS, events: [], problems: [] } satisfies Schedule, 'GET /api/flows': [], 'GET /routines/runs': { runs: [] } });
   await show({ render: () => [h(Topbar), h(SchedulePage)] }, { pinia, at: '/schedule?tab=week' });
-test('the line of the present time does not cross out the event that is on', async () => {
-  await open([anEvent({ start: withOffset(Date.now() - 60_000), end: withOffset(Date.now() + 60_000) })], {}, { at: '/schedule?tab=week' });
-  // What comes later in the page lies over what comes before it.
-  const line = document.querySelector('.week__now')!;
-  expect(line.compareDocumentPosition(inWeek(/Review/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-});
-
   expect(document.querySelector('header')!.contains(control(/^(Next week|Next days)$/))).toBe(inBar);
 });
 
@@ -621,16 +629,6 @@ test('a routine is opened from the day on which it runs, and all of them have a 
   expect(control('Runs “Audit” on schedule')).toBeTruthy();
 });
 
-test('the browser is asked whether it may show reminders when the first one is set', async () => {
-  const ask = vi.fn(async () => 'granted');
-  vi.stubGlobal('Notification', { permission: 'default', requestPermission: ask });
-  await open([anEvent()]);
-  expect(ask).not.toHaveBeenCalled();
-  await press(/Review/);
-  await press('Reminder');
-  await press('At the start');
-  expect(ask).toHaveBeenCalledTimes(1);
-});
 test('an event with a reminder says so when the browser blocks notifications', async () => {
   vi.stubGlobal('Notification', { permission: 'denied' });
   readPermission();
@@ -643,3 +641,13 @@ test('an event with a reminder says so when the browser blocks notifications', a
   expect(details().textContent).not.toContain('Notifications are blocked');
 });
 
+test('the browser is asked whether it may show reminders when the first one is set', async () => {
+  const ask = vi.fn(async () => 'granted');
+  vi.stubGlobal('Notification', { permission: 'default', requestPermission: ask });
+  await open([anEvent()]);
+  expect(ask).not.toHaveBeenCalled();
+  await press(/Review/);
+  await press('Reminder');
+  await press('At the start');
+  expect(ask).toHaveBeenCalledTimes(1);
+});
