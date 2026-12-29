@@ -195,8 +195,12 @@ type code struct {
 func (c *code) add(p *packages.Package) {
 	for _, file := range p.Syntax {
 		for _, decl := range file.Decls {
-			if decl, ok := decl.(*ast.FuncDecl); ok && decl.Body != nil {
-				c.functions[p.TypesInfo.Defs[decl.Name].(*types.Func)] = function{decl, p}
+			decl, ok := decl.(*ast.FuncDecl)
+			if !ok || decl.Body == nil {
+				continue
+			}
+			if f, ok := p.TypesInfo.Defs[decl.Name].(*types.Func); ok {
+				c.functions[f] = function{decl, p}
 			}
 		}
 	}
@@ -235,21 +239,24 @@ func (w *walk) handler(at place, e ast.Expr) {
 		w.body(at, e.Body)
 	case *ast.CallExpr: // it makes one, from others or not
 		w.call(at, e)
-	case *ast.Ident, *ast.SelectorExpr:
-		id, ok := e.(*ast.Ident)
-		if !ok {
-			id = e.(*ast.SelectorExpr).Sel
+	case *ast.Ident:
+		w.named(at, e)
+	case *ast.SelectorExpr:
+		w.named(at, e.Sel)
+	}
+}
+
+// named follows a handler that is written as a name.
+func (w *walk) named(at place, id *ast.Ident) {
+	switch o := at.pkg.TypesInfo.Uses[id].(type) {
+	case *types.Func:
+		if _, ours := w.code.functions[o.Origin()]; !ours {
+			w.fail(at, id, "the handler %s is not in this module", w.code.name(o))
+			return
 		}
-		switch o := at.pkg.TypesInfo.Uses[id].(type) {
-		case *types.Func:
-			if _, ours := w.code.functions[o.Origin()]; !ours {
-				w.fail(at, e, "the handler %s is not in this module", w.code.name(o))
-				return
-			}
-			w.function(o, nil, nil)
-		case *types.Var:
-			w.handed(at, e, o)
-		}
+		w.function(o, nil, nil)
+	case *types.Var:
+		w.handed(at, id, o)
 	}
 }
 

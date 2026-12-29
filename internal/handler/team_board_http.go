@@ -162,7 +162,7 @@ func (b *Board) ChangeTeamBoard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if change, ok := decodeBody[teamboard.BoardChange](w, r); ok {
-		b.tellTeam(w, r, d, func(at *teamboards.Client) error { return at.Change(r.Context(), d.Board(), *change) })
+		b.tellTeam(w, r, d, func(ctx context.Context, at *teamboards.Client) error { return at.Change(ctx, d.Board(), *change) })
 	}
 }
 
@@ -208,8 +208,8 @@ func (b *Board) leaveTeamBoard(w http.ResponseWriter, r *http.Request, d *desk.D
 // askTeam does something at the server of the team, or answers why it was not done. When that
 // is a change, the workspace is brought up to date, also when it was refused: what the page
 // shows may be old then.
-func (b *Board) askTeam(w http.ResponseWriter, r *http.Request, d *desk.Desk, do func(at *teamboards.Client) error) bool {
-	err := do(b.boardsOf(b.record().Organization))
+func (b *Board) askTeam(w http.ResponseWriter, r *http.Request, d *desk.Desk, do func(ctx context.Context, at *teamboards.Client) error) bool {
+	err := do(r.Context(), b.boardsOf(b.record().Organization))
 	if r.Method != http.MethodGet {
 		b.syncTeam(context.WithoutCancel(r.Context()), d, true)
 	}
@@ -220,7 +220,7 @@ func (b *Board) askTeam(w http.ResponseWriter, r *http.Request, d *desk.Desk, do
 }
 
 // tellTeam is askTeam for a request that is answered without a word.
-func (b *Board) tellTeam(w http.ResponseWriter, r *http.Request, d *desk.Desk, do func(at *teamboards.Client) error) {
+func (b *Board) tellTeam(w http.ResponseWriter, r *http.Request, d *desk.Desk, do func(ctx context.Context, at *teamboards.Client) error) {
 	if b.askTeam(w, r, d, do) {
 		w.WriteHeader(http.StatusNoContent)
 	}
@@ -256,8 +256,8 @@ func (b *Board) WriteTeamTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var written teamboard.Task
-	if b.askTeam(w, r, d, func(at *teamboards.Client) (err error) {
-		written, err = at.Write(r.Context(), d.Board(), *n)
+	if b.askTeam(w, r, d, func(ctx context.Context, at *teamboards.Client) (err error) {
+		written, err = at.Write(ctx, d.Board(), *n)
 		return err
 	}) {
 		reply.JSON(w, http.StatusCreated, written)
@@ -300,8 +300,8 @@ func (b *Board) GetTeamTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var all teamboard.Detail
-	if b.askTeam(w, r, d, func(at *teamboards.Client) (err error) {
-		all, err = at.Task(r.Context(), d.Board(), id)
+	if b.askTeam(w, r, d, func(ctx context.Context, at *teamboards.Client) (err error) {
+		all, err = at.Task(ctx, d.Board(), id)
 		return err
 	}) {
 		reply.JSON(w, http.StatusOK, all)
@@ -319,8 +319,8 @@ func (b *Board) EditTeamTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var changed teamboard.Task
-	if b.askTeam(w, r, d, func(at *teamboards.Client) (err error) {
-		changed, err = at.Edit(r.Context(), d.Board(), id, *change)
+	if b.askTeam(w, r, d, func(ctx context.Context, at *teamboards.Client) (err error) {
+		changed, err = at.Edit(ctx, d.Board(), id, *change)
 		return err
 	}) {
 		reply.JSON(w, http.StatusOK, changed)
@@ -330,7 +330,7 @@ func (b *Board) EditTeamTask(w http.ResponseWriter, r *http.Request) {
 // WithdrawTeamTask takes a task from the board.
 func (b *Board) WithdrawTeamTask(w http.ResponseWriter, r *http.Request) {
 	if d, id, ok := b.deskTask(w, r); ok {
-		b.tellTeam(w, r, d, func(at *teamboards.Client) error { return at.Withdraw(r.Context(), d.Board(), id) })
+		b.tellTeam(w, r, d, func(ctx context.Context, at *teamboards.Client) error { return at.Withdraw(ctx, d.Board(), id) })
 	}
 }
 
@@ -341,7 +341,9 @@ func (b *Board) MoveTeamTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if place, ok := decodeBody[teamboard.Place](w, r); ok {
-		b.tellTeam(w, r, d, func(at *teamboards.Client) error { return at.Move(r.Context(), d.Board(), id, place.After) })
+		b.tellTeam(w, r, d, func(ctx context.Context, at *teamboards.Client) error {
+			return at.Move(ctx, d.Board(), id, place.After)
+		})
 	}
 }
 
@@ -352,7 +354,9 @@ func (b *Board) SayOnTeamTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if message, ok := decodeBody[teamboard.Message](w, r); ok {
-		b.tellTeam(w, r, d, func(at *teamboards.Client) error { return at.Say(r.Context(), d.Board(), id, message.Text) })
+		b.tellTeam(w, r, d, func(ctx context.Context, at *teamboards.Client) error {
+			return at.Say(ctx, d.Board(), id, message.Text)
+		})
 	}
 }
 
@@ -369,8 +373,8 @@ func (b *Board) ChangeTeamTaskOwner(w http.ResponseWriter, r *http.Request) {
 	}
 	if change.Do != teamboard.GiveBack {
 		var changed teamboard.Task
-		if b.askTeam(w, r, d, func(at *teamboards.Client) (err error) {
-			changed, err = at.Own(r.Context(), d.Board(), id, *change)
+		if b.askTeam(w, r, d, func(ctx context.Context, at *teamboards.Client) (err error) {
+			changed, err = at.Own(ctx, d.Board(), id, *change)
 			return err
 		}) {
 			reply.JSON(w, http.StatusOK, changed)

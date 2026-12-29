@@ -130,8 +130,8 @@ func (b *Board) HandOnProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if d, ok := b.teamDesk(w, r); ok {
-		b.tellTeam(w, r, d, func(at *teamboards.Client) error {
-			return at.HandOn(r.Context(), d.Board(), r.PathValue("project"), *req)
+		b.tellTeam(w, r, d, func(ctx context.Context, at *teamboards.Client) error {
+			return at.HandOn(ctx, d.Board(), r.PathValue("project"), *req)
 		})
 	}
 }
