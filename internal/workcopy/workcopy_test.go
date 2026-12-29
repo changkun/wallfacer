@@ -541,6 +541,30 @@ func TestDeliver_WorkOnWhatTheFolderWasClonedWithout(t *testing.T) {
 	git(t, folder, "fsck", "--full", "--strict", "--no-dangling", head)
 }
 
+// When git cannot write one of the files, as on a full disk, the next time brings all of them.
+func TestDeliver_AfterOneThatGotHalfWay(t *testing.T) {
+	folder := aFolder(t)
+	c := aCopy(t, folder, "one")
+	inTheWay := ""
+	for i := 0; inTheWay == ""; i++ {
+		write(t, c.Dir, "b.txt", strconv.Itoa(i))
+		of := filepath.Join(folder, ".git", "objects", git(t, c.Dir, "hash-object", "b.txt")[:2])
+		if _, err := os.Stat(of); err != nil {
+			inTheWay = of
+		}
+	}
+	must(t, os.WriteFile(inTheWay, nil, 0o600))
+	head := commit(t, c.Dir, "c.txt", "c\n")
+	if _, err := c.Deliver(t.Context()); err != nil {
+		t.Log(err)
+	}
+	must(t, os.Remove(inTheWay))
+	must(t, c.Refresh(t.Context()))
+	_, err := c.Deliver(t.Context())
+	must(t, err)
+	git(t, folder, "rev-list", "--objects", head)
+}
+
 // A workspace can have a folder inside a repository.
 func TestDeliver_IntoAFolderInsideARepository(t *testing.T) {
 	repo := aFolder(t)

@@ -62,7 +62,15 @@ func (c Copy) deliver(ctx context.Context, commit string) error {
 		}
 		return err
 	}
-	return add(ctx, at.Common, pack)
+	begun := filepath.Join(c.repository(), begunFile)
+	if err := os.WriteFile(begun, nil, 0o600); err != nil {
+		return err
+	}
+	if err := add(ctx, at.Common, pack); err != nil {
+		return err
+	}
+	_ = os.Remove(begun) // when it stays, the next time only brings more than it has to
+	return nil
 }
 
 // pack writes some commits into a file, with all that is new in them. ends is the file in which the
@@ -96,6 +104,11 @@ func add(ctx context.Context, repo string, pack *os.File) error {
 	return finish(ctx, cmd, pack, nil)
 }
 
+// begunFile is in the repository of a copy while its work is brought. When it is still there the next
+// time, the disk was full or git was killed. The person's repository can then have a commit without its
+// files, which counts as there when it gets a ref.
+const begunFile = "wallfacer-delivers"
+
 // known returns the objects that both repositories are known to have with all that they are made
 // on. A ref that only the copy has says nothing about the person's repository, and one that only
 // that has can be of an object that is damaged.
@@ -107,6 +120,9 @@ func (c Copy) known(ctx context.Context) (map[string]bool, error) {
 	ours, err := refsOf(ctx, c.repository(), append([]string{startRef}, mirrored...)...)
 	if err != nil {
 		return nil, err
+	}
+	if there(filepath.Join(c.repository(), begunFile)) {
+		maps.DeleteFunc(theirs.at, func(ref, _ string) bool { return strings.HasPrefix(ref, c.kept()) && ref != c.kept()+"start" })
 	}
 	known, has := ours.objects(), theirs.objects()
 	maps.DeleteFunc(known, func(object string, _ bool) bool { return !has[object] })

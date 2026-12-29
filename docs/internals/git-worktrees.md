@@ -35,7 +35,7 @@ The user's repository has only refs below `refs/wallfacer/`, which `git branch` 
 
 The work is known by the commit at which it begins, which is a ref in the copy. A landing takes the commits after it and no other: one that the user has taken out of their branch meanwhile does not come back.
 
-`Deliver` brings the commits of a copy into the user's repository, before a branch there moves. It packs those that the user's repository does not have and unpacks them there, without a ref. Work on commits that an agent has fetched with a limit is refused, because the user's repository would have a history without its beginning; the message names `git fetch --unshallow`.
+`Deliver` brings the commits of a copy into the user's repository, before a branch there moves. It packs those that the user's repository does not have and unpacks them there, without a ref. When that did not end, because the disk was full or git was killed, the next time brings all of it again. Work on commits that an agent has fetched with a limit is refused, because the user's repository would have a history without its beginning; the message names `git fetch --unshallow`.
 
 ## Creating a Working Copy
 
