@@ -53,5 +53,7 @@ function choose(id: string) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  /* The line is as high as its letters, which cuts the ends of some. */
+  line-height: 1.4;
 }
 </style>
