@@ -96,6 +96,7 @@ func TestRead_WhyAFileCannotBeUsed(t *testing.T) {
 	for name, c := range map[string]struct{ content, want string }{
 		"an unknown key":                  {"hooks: {}\npreview: {}\n", "Line 2 of neutron.yaml has the unknown key “preview”."},
 		"an unknown key of a hook":        {"hooks:\n  done:\n    - run: make\n      runs: make\n", "Line 4 of neutron.yaml has the unknown key “runs”."},
+		"variables of the person":         {"hooks:\n  landed:\n    - run: make deploy\n      variables: ~/deploy.env\n", "Line 4 of neutron.yaml has the unknown key “variables”."},
 		"an unknown moment":               {"hooks: {maed: [{run: make}]}", "neutron.yaml has the unknown key “maed” in its hooks."},
 		"no YAML":                         {"hooks:\n  done: [\n", "neutron.yaml is not valid YAML, see line 2."},
 		"a key twice":                     {"hooks:\n  done: []\n  done: [{run: make}]\n", "Line 3 of neutron.yaml has the key “done” a second time."},
@@ -149,6 +150,41 @@ func TestRead_OfACommit(t *testing.T) {
 	if f, err := hookfile.Read(t.Context(), repo, "no-such-branch"); err == nil {
 		t.Errorf("a commit that is not there has %+v", f)
 	}
+}
+
+// A commit is looked at once, also when it has no file, and a branch each time.
+func TestRead_TheSameCommitAgain(t *testing.T) {
+	t.Parallel()
+	repo := testrepo.New(t, "a.txt", t.Name())
+	without := git(t, repo, "rev-parse", "HEAD")
+	commit := func(command string) string {
+		write(t, repo, "hooks: {done: [{run: "+command+"}]}")
+		git(t, repo, "add", ".")
+		git(t, repo, "commit", "-q", "-m", command)
+		return git(t, repo, "rev-parse", "HEAD")
+	}
+	want := func(commit, command string) {
+		t.Helper()
+		got := ""
+		if f := read(t, repo, commit); f != nil {
+			got = f.Hooks[hooks.Done][0].Run
+		}
+		if got != command {
+			t.Errorf("%s has the hook %q, want %q", commit, got, command)
+		}
+	}
+	want(without, "")
+	want("main", "")
+	with := commit("first")
+	want(with, "first")
+	want("main", "first")
+	commit("second")
+	want("main", "second")
+	if err := os.RemoveAll(filepath.Join(repo, ".git", "objects")); err != nil {
+		t.Fatal(err)
+	}
+	want(without, "")
+	want(with, "first")
 }
 
 func TestRead_WhatIsNoFile(t *testing.T) {

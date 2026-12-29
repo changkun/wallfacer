@@ -8,11 +8,11 @@ The list shows the notes by day, the latest first. The search looks at titles, p
 
 ## Making a note
 
-The page begins with a field for a new note:
+The page begins with a field for a new note, which is at the foot of the window on a phone:
 
 - Type, and press **Save** (Cmd+Enter, Ctrl+Enter). What you have not saved stays in the field, also when you close the tab.
 - **Record** records what is said. The note opens when the recording begins, with what is in the field. See [Recording](#recording).
-- **Transcript** makes a note from the text that another program wrote of a meeting. Paste it, choose the file, or drop the file on the page.
+- **Transcript** makes a note from the text that another program wrote of a meeting. Paste it, choose the file, or drop the file on the page. On a phone it is behind **+**.
 
 A note without a title is called by its first sentence, and a recording by its day and time. You can give it a title when it is open; everything there is saved by itself. A note that is still empty when you leave it is deleted.
 

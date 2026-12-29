@@ -172,7 +172,6 @@ function onKey(e: KeyboardEvent, row: FileRow) {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: max(26px, var(--touch));
   /* A file stands under the icon of its folder, which has an arrow in front. */
   padding: 0 8px 0 calc(6px + var(--level) * 14px + 18px);
   border-radius: var(--r-sm);
@@ -180,6 +179,9 @@ function onKey(e: KeyboardEvent, row: FileRow) {
   color: var(--ink-2);
   cursor: pointer;
   user-select: none;
+}
+.file-row:not(.file-row--naming) { /* while it is named, an error can stand below */
+  height: max(26px, var(--touch));
 }
 .file-row[aria-expanded] {
   padding-left: calc(6px + var(--level) * 14px);
@@ -202,14 +204,12 @@ function onKey(e: KeyboardEvent, row: FileRow) {
 }
 .file-row--naming {
   align-items: flex-start;
-  height: auto;
-  min-height: 26px;
   padding-right: 2px;
   cursor: default;
 }
 .file-row--naming > .file-row__icon {
   flex: none;
-  margin-top: 7px;
+  margin-top: calc((max(28px, var(--touch)) - 14px) / 2);
 }
 .file-row__more {
   display: flex;
@@ -251,7 +251,7 @@ function onKey(e: KeyboardEvent, row: FileRow) {
   color: var(--err-ink);
 }
 @media (pointer: coarse) {
-  .file-row {
+  .file-row:not(.file-row--naming) {
     height: max(36px, var(--touch));
   }
 }

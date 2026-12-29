@@ -8,18 +8,19 @@ import ModelField from '../models/ModelField.vue';
 import { useAction } from '../ui/action';
 import AppSegments from '../ui/AppSegments.vue';
 import MinutesField from '../ui/MinutesField.vue';
-import { CHECKOUT, isInstruction, tidied } from './hooks';
+import { CHECKOUT, isAfter, isInstruction, tidied } from './hooks';
 
 const props = defineProps<{ moment: HookMoment; /** Undefined for a new one. */ hook?: Hook; save: (hook: Hook) => Promise<unknown>; remove: () => Promise<unknown> }>();
 const emit = defineEmits<{ close: [] }>();
 
-const KINDS: { value: HookKind; label: string }[] = [{ value: 'command', label: 'Command' }, { value: 'instruction', label: 'Agent' }];
+/** What an agent changes after a merge has to be merged as well, so it gets a task of its own. */
+const KINDS: { value: HookKind; label: string }[] = [{ value: 'command', label: 'Command' }, { value: 'instruction', label: isAfter(props.moment) ? 'New task' : 'Agent' }];
 const ACCESS = FILES.filter((f) => f.value !== 'none');
 const LIMITS = [{ value: 0, label: 'Default' }, ...[5, 10, 30, 60, 120].map((value) => ({ value, label: minutes(value) }))];
 
 const kind = ref<HookKind>(props.hook && isInstruction(props.hook) ? 'instruction' : 'command');
 const asks = computed(() => kind.value === 'instruction');
-const draft = ref({ name: '', run: '', within: '', windows: '', ask: '', model: '', ...props.hook });
+const draft = ref({ name: '', run: '', within: '', windows: '', variables: '', ask: '', model: '', ...props.hook });
 const access = ref<string>(props.hook?.changes ? 'change' : 'read');
 const limit = ref<number | null>(props.hook?.minutes ?? 0);
 /** The files of `again` as one line. */
@@ -28,10 +29,10 @@ const all = ref(Object.keys(props.hook ?? {}).length > 1);
 
 /** What was written for the other kind is not saved. */
 function written(): Hook {
-  const { name, run, within, windows, ask, model } = draft.value;
+  const { name, run, within, windows, variables, ask, model } = draft.value;
   const own = asks.value
     ? { ask, model, changes: props.moment === 'done' && access.value === 'change' }
-    : { run, within, windows, again: files.value.split(',').map((file) => file.trim()).filter(Boolean) };
+    : { run, within, windows, variables, again: files.value.split(',').map((file) => file.trim()).filter(Boolean) };
   return tidied({ ...own, name, minutes: limit.value ?? 0 });
 }
 const missing = computed(() => !(asks.value ? draft.value.ask : draft.value.run).trim());
@@ -83,8 +84,13 @@ onMounted(() => form.value?.querySelector<HTMLElement>('.field')?.focus());
           <span>Rerun if changed</span>
           <input v-model="files" class="field mono" type="text" placeholder="package-lock.json, …" autocomplete="off" spellcheck="false">
         </label>
+        <label v-if="isAfter(moment)">
+          <span>Environment file</span>
+          <input v-model="draft.variables" class="field mono" type="text" placeholder="~/deploy.env" autocomplete="off" spellcheck="false">
+        </label>
       </template>
-      <div class="hook-form__line">
+      <!-- A task has the budget of the workspace. -->
+      <div v-if="!(asks && isAfter(moment))" class="hook-form__line">
         <span>Time limit</span>
         <MinutesField v-model="limit" :presets="LIMITS" label="Time limit" />
       </div>

@@ -14,6 +14,7 @@ import (
 
 	"latere.ai/x/pkg/cmdexec"
 
+	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
@@ -107,7 +108,7 @@ func (c unpublishedCommit) again(ctx context.Context, worktree, message string, 
 // signs reports whether the person has git sign their commits. commit-tree does not look.
 func signs(ctx context.Context, worktree string) (bool, error) {
 	out, err := cmdexec.Git(worktree, "config", "--type=bool", "--get", "commit.gpgsign").WithContext(ctx).Output()
-	if err != nil && !saidNo(err) {
+	if err != nil && !gitrun.SaidNo(err) {
 		return false, fmt.Errorf("find out whether commits in %s are signed: %w", worktree, err)
 	}
 	return out == "true", nil

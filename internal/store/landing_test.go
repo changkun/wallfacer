@@ -185,7 +185,7 @@ func TestWaitForHost(t *testing.T) {
 	if next, err := b.EndTurn(t.Context(), b.id, 5); next != store.TaskStatusCommitting || err != nil || !b.task().Landing.OnHost {
 		t.Fatalf("EndTurn = %q, %v, landing %+v, want the task to land again", next, err, b.task().Landing)
 	}
-	must(t, b.Landed(t.Context(), b.id))
+	must(t, b.Landed(t.Context(), b.id, store.Following{}))
 	if task := b.task(); task.Status != store.TaskStatusDone || task.Landing != nil {
 		t.Errorf("status %q, landing %+v", task.Status, task.Landing)
 	}
@@ -224,7 +224,7 @@ func TestLandedIn(t *testing.T) {
 		// The next try has nothing to add to the first folder.
 		b.LandedIn(t.Context(), b.id, "/repo", store.LandedCommits{Base: "t1"}),
 		b.LandedIn(t.Context(), b.id, "/folder", store.LandedCommits{Tip: "c1", Diff: "+a"}),
-		b.Landed(t.Context(), b.id))
+		b.Landed(t.Context(), b.id, store.Following{}))
 	task := b.task()
 	if task.Status != store.TaskStatusDone || task.Landing != nil {
 		t.Errorf("status %q, landing %+v", task.Status, task.Landing)

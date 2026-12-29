@@ -49,7 +49,7 @@ not fit scrolls inside it.
   and a foot with the keys. The chosen type and the chosen row lie on
   `--bg-active`. The ground of a row reaches a little beyond the edge that the
   field, the types, the headings and the foot share. On a phone the panel is
-  almost as wide as the window, the types scroll sideways and there is no foot.
+  the window, its list ends above the keyboard, the types scroll sideways and there is no foot.
   How it finds things is part of the [shell](shell.md).
 - **Menus and lists** (`AppMenu.vue` for commands, `AppSelect.vue` for a value):
   `ui/place.ts` puts them beside their button and keeps them inside the window.

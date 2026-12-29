@@ -1,6 +1,7 @@
 // What can be done with a spec from the graph. The server says which of these
 // a spec allows; Plan has what each of them asks and sends.
 import type { GraphNode } from '../../api/types';
+import { isOver } from '../../lib/taskStatus';
 import { useSpecActions } from '../useSpecActions';
 import type { Spec } from '../../stores/specs';
 import { useTaskStore } from '../../stores/tasks';
@@ -27,7 +28,7 @@ export function useSpecSteps() {
     const id = spec.spec.dispatched_task_id;
     // A task that cannot be read is taken for one that still runs.
     const task = id ? await tasks.load(id).catch(() => undefined) : null;
-    await actions.undispatch(spec, task === undefined || (!!task && !['done', 'cancelled'].includes(task.status)));
+    await actions.undispatch(spec, task === undefined || (!!task && !isOver(task)));
   }
   const run: Record<SpecAction, (spec: Spec) => unknown> = {
     validate: actions.validate, dispatch: actions.dispatch, undispatch, 'force-complete': actions.markComplete, unstale: actions.reopen, unarchive: actions.unarchive,

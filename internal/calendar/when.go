@@ -24,7 +24,7 @@ const near = 90 * time.Minute
 func (e Event) When(now time.Time) string {
 	start := e.Start.Local()
 	if e.AllDay {
-		switch today := midnight(now); {
+		switch today := Midnight(now); {
 		case !start.After(today):
 			return "Today"
 		case start.Equal(today.AddDate(0, 0, 1)):
@@ -41,9 +41,9 @@ func (e Event) When(now time.Time) string {
 		return "Now"
 	case left <= near:
 		return "In " + inMinutes(left)
-	case midnight(start).Equal(midnight(now)):
+	case Midnight(start).Equal(Midnight(now)):
 		return "Today, " + e.Clock()
-	case midnight(start).Equal(midnight(now).AddDate(0, 0, 1)):
+	case Midnight(start).Equal(Midnight(now).AddDate(0, 0, 1)):
 		return "Tomorrow, " + e.Clock()
 	}
 	return start.Format("Monday, 2 January, ") + e.Clock()
@@ -56,7 +56,8 @@ func inMinutes(d time.Duration) string {
 	return fmt.Sprintf("%d minutes", d/time.Minute)
 }
 
-func midnight(t time.Time) time.Time {
+// Midnight returns the beginning of the day of t on this computer.
+func Midnight(t time.Time) time.Time {
 	year, month, day := t.Local().Date()
 	return time.Date(year, month, day, 0, 0, 0, 0, time.Local)
 }

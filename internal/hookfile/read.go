@@ -14,7 +14,10 @@ import (
 	"strconv"
 	"strings"
 
+	"latere.ai/x/pkg/cache"
 	"latere.ai/x/pkg/cmdexec"
+
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 )
 
 // Read returns the file as it is in a commit of the repository that a folder is in. Without a
@@ -23,7 +26,7 @@ import (
 func Read(ctx context.Context, folder, commit string) (*File, error) {
 	of := ofFolder
 	if commit != "" {
-		of = func(folder string) ([]byte, error) { return ofCommit(ctx, folder, commit) }
+		of = func(folder string) ([]byte, error) { return ofCommitOnce(ctx, folder, commit) }
 	}
 	content, err := of(folder)
 	switch {
@@ -51,6 +54,28 @@ func ofFolder(folder string) ([]byte, error) {
 	}
 	defer func() { _ = file.Close() }() // it was only read
 	return io.ReadAll(io.LimitReader(file, largest+1))
+}
+
+// inCommits has what the commits have that were asked about last. The same few are looked at
+// before each step of a task, and a commit never changes, in whichever repository it is.
+var inCommits = cache.New(0, cache.WithMaxSize[string, inCommit](128))
+
+type inCommit struct {
+	content []byte
+	none    error // why there is no content
+}
+
+// ofCommitOnce is ofCommit without a git for a commit that was looked at before.
+func ofCommitOnce(ctx context.Context, folder, commit string) ([]byte, error) {
+	if has, ok := inCommits.Get(commit); ok {
+		return has.content, has.none
+	}
+	content, err := ofCommit(ctx, folder, commit)
+	isAnswer := err == nil || errors.Is(err, fs.ErrNotExist) || errors.Is(err, errNoFile)
+	if isAnswer && gitref.IsHash(commit) { // a branch has another commit next time
+		inCommits.SetPermanent(commit, inCommit{content, err})
+	}
+	return content, err
 }
 
 // ofCommit is ofFolder for a commit.

@@ -4,7 +4,9 @@
 // the newest one shows how far it is.
 import { computed, onScopeDispose } from 'vue';
 import { call } from '../stores/call';
+import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
+import { useWhileSeen } from '../ui/whileSeen';
 import EnvironmentCards from './EnvironmentCards.vue';
 import ReleaseEntry from './ReleaseEntry.vue';
 import type { Repository } from './facts';
@@ -13,6 +15,7 @@ import { allKinds, huesOf, partsOf } from './kinds';
 
 const props = defineProps<{ repository: Repository }>();
 const EVERY_MS = 30_000;
+const HOOKS_EVERY_MS = 3_000; // they run here
 const newest = computed(() => props.repository.releases[0]?.tag ?? '');
 
 // Its failure is not shown: the reason why GitHub says nothing is under Unreleased.
@@ -28,6 +31,10 @@ const again = setInterval(() => {
 }, EVERY_MS);
 onScopeDispose(() => { clearInterval(again); });
 
+const hooked = useResource(async (signal) => (await call('GET /shipping/hooks', { query: { folder: props.repository.folder }, signal })).runs, { reloadOn: [newest], forgetOn: [() => props.repository.folder] });
+const hooks = computed(() => hooked.data.value ?? []);
+useWhileSeen(() => { if (hooks.value.some((r) => !r.outcome)) void hooked.reload(); }, HOOKS_EVERY_MS);
+
 const hueOf = computed(() => huesOf(props.repository));
 const legend = computed(() => partsOf(allKinds(props.repository.releases.map((r) => r.kinds)), hueOf.value));
 const most = computed(() => Math.max(1, ...props.repository.releases.map((r) => r.commits)));
@@ -35,9 +42,11 @@ const most = computed(() => Math.max(1, ...props.repository.releases.map((r) => 
 
 <template>
   <EnvironmentCards v-if="repository.deployed.length" :deployed="repository.deployed" />
+  <LoadState v-if="hooked.error.value" :of="hooked" failed="The hooks after the releases could not be loaded." />
   <ol v-if="repository.releases.length" class="releases" aria-label="Releases">
     <ReleaseEntry
       v-for="release in repository.releases" :key="`${repository.folder} ${release.tag}`" :release="release" :folder="repository.folder" :runs="release.tag === newest ? runs : []"
+      :hooks="hooks.filter((r) => r.version === release.tag)" @again="hooked.reload()"
       :hue-of="hueOf" :share="release.commits / most"
     />
   </ol>

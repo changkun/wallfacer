@@ -9,6 +9,7 @@ package gitremote
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -85,9 +86,6 @@ type Refused struct {
 	// Moved reports that the remote has commits which are not in what was
 	// pushed. Another try on top of them can succeed.
 	Moved bool
-	// Rule reports that a rule of the remote is the reason, such as a protected
-	// branch. Another try meets the same rule.
-	Rule bool
 	// Output is what git and the remote said.
 	Output string
 }
@@ -117,17 +115,16 @@ func push(ctx context.Context, dir string, args ...string) error {
 func refusal(line, said string) *Refused {
 	_, reason, _ := strings.Cut(line, "[")
 	reason = strings.TrimSpace("[" + reason)
-	refused := &Refused{Output: strings.TrimSpace(reason + "\n" + said)}
-	switch {
-	case strings.Contains(reason, "fetch first"), strings.Contains(reason, "non-fast-forward"), strings.Contains(reason, "stale info"),
-		// Somebody else pushed between the remote's answer and its write. From version 2.50
-		// on, git names the reason in other words.
-		strings.Contains(reason, "cannot lock ref"), strings.Contains(reason, "failed to update ref"),
-		strings.Contains(reason, "incorrect old value"), strings.Contains(reason, "reference already exists"),
-		strings.Contains(reason, "reference does not exist"):
-		refused.Moved = true
-	case strings.HasPrefix(reason, "[remote rejected]"):
-		refused.Rule = true
+	return &Refused{
+		Moved:  slices.ContainsFunc(moved, func(words string) bool { return strings.Contains(reason, words) }),
+		Output: strings.TrimSpace(reason + "\n" + said),
 	}
-	return refused
+}
+
+// moved are the words of git for a remote that has commits which are not in what was pushed.
+var moved = []string{
+	"fetch first", "non-fast-forward", "stale info",
+	// Somebody else pushed between the remote's answer and its write. From version 2.50
+	// on, git names the reason in other words.
+	"cannot lock ref", "failed to update ref", "incorrect old value", "reference already exists", "reference does not exist",
 }

@@ -11,6 +11,7 @@ import { canLeave, openPulls, waitsForHost } from '../landing/line';
 import { useWay, type Way } from '../landing/way';
 import { hookFileLink } from '../lib/links';
 import { basename } from '../lib/paths';
+import { isOver } from '../lib/taskStatus';
 import { excuse, orAnyway, type Excused } from '../rules/anyway';
 import { useRulesStore } from '../rules/rules';
 import { allows, LANDS } from '../rules/words';
@@ -89,7 +90,7 @@ export function actionsFor(task: State): TaskAction[] {
   if (task.deleted_at) return ['restore'];
   if (task.archived) return ['unarchive', 'delete'];
   // Somebody else goes on with it.
-  if (task.kind === 'routine' || (task.shared?.left && !['done', 'cancelled'].includes(task.status))) return ['delete'];
+  if (task.kind === 'routine' || (task.shared?.left && !isOver(task))) return ['delete'];
   const resume = !!task.session_id && 'resume';
   const copy = hasWork(task);
   const undo = landedIn(task).length > 0 && 'take-back';
@@ -101,7 +102,7 @@ export function actionsFor(task: State): TaskAction[] {
     // Its agent has not begun.
     waiting: isBeforeWork(task) ? ['hooks', team, 'cancel', 'delete'] : [!!task.held_hooks && 'hooks', !waitsForHost(task) && 'done', !waitsForHost(task) && 'land', resume, 'test', !!task.session_id && 'review', copy && 'sync', team, 'cancel', 'delete'],
     failed: [resume, 'retry', 'to-backlog', copy && 'sync', team, 'cancel', 'delete'],
-    done: ['archive', undo, 'retry', 'to-backlog', 'delete'],
+    done: [!!task.held_hooks && 'hooks', 'archive', undo, 'retry', 'to-backlog', 'delete'],
     cancelled: ['retry', 'to-backlog', 'archive', undo, 'delete'],
   };
   const main = mainActionFor(task);
@@ -132,6 +133,7 @@ export function mainActionFor(task: State): TaskAction | null {
     case 'backlog': return task.queued_at ? null : 'start';
     case 'waiting': return task.held_hooks ? 'hooks' : isCutOff(task) && task.session_id ? 'resume' : waitsForHost(task) ? null : 'done';
     case 'failed': return task.session_id ? 'resume' : 'retry';
+    case 'done': return task.held_hooks ? 'hooks' : null; // those for after the merge
     default: return null;
   }
 }
@@ -206,7 +208,7 @@ export function useTaskActions() {
       });
       case 'delete':
         // The trash keeps the task, not its working copy.
-        if (task.status === 'done' || task.status === 'cancelled' || !(hasWork(task) || seenEnding(task))) return {};
+        if (isOver(task) || !(hasWork(task) || seenEnding(task))) return {};
         return agreed({
           title: 'Delete this task?',
           message: `“${taskName(task)}” moves to the trash.${hasWork(task) ? ' The agent’s changes will be discarded.' : ''}${staysOpen(task)}${seenEnding(task)}`,

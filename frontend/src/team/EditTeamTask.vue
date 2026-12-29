@@ -37,9 +37,7 @@ async function save() {
   if (problem.value) return;
   if (!changed.value || await saving.run()) emit('close');
 }
-const mayLeave = () => !changed.value || dialog.confirm({
-  title: 'Discard changes?', message: 'Your changes to this task are not saved.', confirmLabel: 'Discard', cancelLabel: 'Keep editing', danger: true,
-});
+const mayLeave = () => !changed.value || dialog.discard('Your changes to this task are not saved.');
 </script>
 
 <template>

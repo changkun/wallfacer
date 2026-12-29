@@ -263,4 +263,10 @@ watch(() => props.target, async (at) => {
     margin-left: 14px;
   }
 }
+/* On a phone it would be a second bar below that of the page. */
+@media (max-width: 860px) {
+  .diff-file > header {
+    position: static;
+  }
+}
 </style>

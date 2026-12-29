@@ -196,7 +196,7 @@ func TestWhatLeaves_ToTheBoardOfATeam(t *testing.T) {
 			ada.card(id, task.Title, anyCard)
 			if status == store.TaskStatusWaiting {
 				must(t, ada.s.Accept(t.Context(), task.ID, store.Acceptance{By: store.TriggerUser}))
-				must(t, ada.s.Landed(t.Context(), task.ID))
+				must(t, ada.s.Landed(t.Context(), task.ID, store.Following{}))
 				ada.card(id, task.Title, func(k teamboard.Task) bool { return k.Status == teamboard.Done })
 			}
 			want := []string{"Criteria", "Files.Name", "Files.Size", "Files.Type", "Files.content", "Prompt", "Pulls.URL", "Tags", "Title"}

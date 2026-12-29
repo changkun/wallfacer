@@ -2,6 +2,7 @@
 // has gone on, and what holds up its pull request. The server answers for the whole board at once.
 import { computed } from 'vue';
 import type { ChangeSize, LookFile } from '../api/types.gen';
+import { isOver } from '../lib/taskStatus';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
@@ -42,7 +43,7 @@ export function useBranchFacts() {
   );
   // The work of a finished task does not change any more.
   const worked = computed(() => (board.view.shown.includes('size')
-    ? tasks.tasks.filter((t) => t.worktree_paths).map((t) => t.id + (t.status === 'done' || t.status === 'cancelled' ? t.status : t.updated_at)).sort().join() : ''));
+    ? tasks.tasks.filter((t) => t.worktree_paths).map((t) => t.id + (isOver(t) ? t.status : t.updated_at)).sort().join() : ''));
   const sizes = useResource(
     async (signal) => (worked.value ? (await call('GET /tasks/sizes', { signal })).sizes : {}),
     { reloadOn: [worked], forgetOn: [here] },

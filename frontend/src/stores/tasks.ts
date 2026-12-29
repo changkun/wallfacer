@@ -5,6 +5,7 @@ import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { ApiError } from '../api/client';
 import type { Task, TaskRecord } from '../api/types';
+import { isWorking } from '../lib/taskStatus';
 import { byTakenBack } from '../task/takeBack';
 import { reason } from '../ui/action';
 import { call } from './call';
@@ -149,7 +150,7 @@ export const useTaskStore = defineStore('tasks', () => {
     const n = { running: 0, waiting: 0, failed: 0 };
     for (const t of tasks.value) {
       if (t.kind === 'routine') continue;
-      if (t.status === 'in_progress' || t.status === 'committing') n.running++;
+      if (isWorking(t)) n.running++;
       else if (t.status === 'waiting') n.waiting++;
       else if (t.status === 'failed') n.failed++;
     }

@@ -28,12 +28,10 @@ type endpoint struct {
 	// needsFolder refuses the request while the workspace has no folder: it makes
 	// work run in one.
 	needsFolder bool
-	// superadmin asks for a platform administrator.
-	superadmin bool
 }
 
-// guarded returns the handler behind its checks. The sign-in is asked for
-// first, then the workspace, then its folder.
+// guarded returns the handler behind its checks. The workspace is asked for first, then its
+// folder.
 func (e *Edge) guarded(p endpoint) http.Handler {
 	var next http.Handler = p.serve
 	if p.board != nil {
@@ -44,9 +42,6 @@ func (e *Edge) guarded(p endpoint) http.Handler {
 		next = e.core.InWorkspace(board)
 	}
 	next = limitBody(cmp.Or(p.bodyLimit, constants.BodyLimitDefault))(next)
-	if p.superadmin {
-		next = requireAdministrator(next)
-	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// The policy of the console allows the scripts of this server. A file
 		// of the workspace is an answer of it too, and is a text or a picture.
@@ -69,7 +64,6 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 	h := e.core
 	return map[string]endpoint{
 		// Administration. A server without sign-in has nobody to tell apart.
-		"RebuildIndex": {board: (*handler.Board).RebuildIndex, superadmin: e.account.provider != nil},
 
 		// The windows and the terminal of this computer.
 		"PickFolder":       {serve: PickFolder},
@@ -219,27 +213,30 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"GetProductionError": {board: (*handler.Board).GetProductionError},
 		"PutErrorAside":      {board: (*handler.Board).PutErrorAside},
 
-		"MakeRelease":      {board: (*handler.Board).MakeRelease},
-		"ReleaseRuns":      {board: (*handler.Board).ReleaseRuns},
-		"ShippingChecks":   {board: (*handler.Board).ShippingChecks},
-		"ShippingCheckLog": {board: (*handler.Board).ShippingCheckLog},
-		"ShippingReviews":  {board: (*handler.Board).ShippingReviews},
-		"PullToReview":     {board: (*handler.Board).PullToReview},
-		"PullReading":      {board: (*handler.Board).PullReading},
-		"ReadPull":         {board: (*handler.Board).ReadPull},
-		"PostReview":       {board: (*handler.Board).PostReview},
-		"AnswerReview":     {board: (*handler.Board).AnswerReview},
-		"RunCheckAgain":    {board: (*handler.Board).RunCheckAgain},
-		"MergePull":        {board: (*handler.Board).MergePull},
-		"TellOfPull":       {board: (*handler.Board).TellOfPull},
-		"ContinuePull":     {board: (*handler.Board).ContinuePull, needsFolder: true},
-		"RepairBranch":     {board: (*handler.Board).RepairBranch},
-		"TaskShipping":     {board: handler.WithTask((*handler.Board).TaskShipping)},
-		"TaskPRStatus":     {board: handler.WithTask((*handler.Board).TaskPRStatus)},
-		"GitHubConnection": {serve: h.GitHubConnection},
-		"GitHubConnect":    {serve: h.GitHubConnect},
-		"GitHubDisconnect": {serve: h.GitHubDisconnect},
-		"SetGitHubApp":     {serve: h.SetGitHubApp},
+		"MakeRelease":             {board: (*handler.Board).MakeRelease},
+		"ReleaseRuns":             {board: (*handler.Board).ReleaseRuns},
+		"ListReleasedHooks":       {board: (*handler.Board).ListReleasedHooks},
+		"ServeReleasedHookOutput": {board: (*handler.Board).ServeReleasedHookOutput},
+		"RunReleasedHookAgain":    {board: (*handler.Board).RunReleasedHookAgain, needsFolder: true},
+		"ShippingChecks":          {board: (*handler.Board).ShippingChecks},
+		"ShippingCheckLog":        {board: (*handler.Board).ShippingCheckLog},
+		"ShippingReviews":         {board: (*handler.Board).ShippingReviews},
+		"PullToReview":            {board: (*handler.Board).PullToReview},
+		"PullReading":             {board: (*handler.Board).PullReading},
+		"ReadPull":                {board: (*handler.Board).ReadPull},
+		"PostReview":              {board: (*handler.Board).PostReview},
+		"AnswerReview":            {board: (*handler.Board).AnswerReview},
+		"RunCheckAgain":           {board: (*handler.Board).RunCheckAgain},
+		"MergePull":               {board: (*handler.Board).MergePull},
+		"TellOfPull":              {board: (*handler.Board).TellOfPull},
+		"ContinuePull":            {board: (*handler.Board).ContinuePull, needsFolder: true},
+		"RepairBranch":            {board: (*handler.Board).RepairBranch},
+		"TaskShipping":            {board: handler.WithTask((*handler.Board).TaskShipping)},
+		"TaskPRStatus":            {board: handler.WithTask((*handler.Board).TaskPRStatus)},
+		"GitHubConnection":        {serve: h.GitHubConnection},
+		"GitHubConnect":           {serve: h.GitHubConnect},
+		"GitHubDisconnect":        {serve: h.GitHubDisconnect},
+		"SetGitHubApp":            {serve: h.SetGitHubApp},
 
 		// Linear, with the key of the person, which is on this computer as well.
 		"LinearConnection": {serve: h.LinearConnection},

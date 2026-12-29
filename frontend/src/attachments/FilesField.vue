@@ -165,6 +165,7 @@ defineExpose({
   max-height: 116px;
   padding: 2px 12px 10px;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 .files-field--bare {
   flex: 1;

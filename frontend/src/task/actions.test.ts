@@ -70,6 +70,11 @@ it('has the hooks that a task waits for read first, and nothing judged before it
   expect(held('landing', { session_id: 's' })).toBe('hooks done land resume test review cancel delete');
 });
 
+it('has the hooks for after a merge read first', () => {
+  const held = aTask({ status: 'done', held_hooks: { moment: 'landed', folder: '/srv/app' } });
+  expect([actionsFor(held)[0], mainActionFor(held), actionsFor(aTask({ status: 'done' }))[0]]).toEqual(['hooks', 'hooks', 'archive']);
+});
+
 describe('doing it', () => {
   let actions: ReturnType<typeof useTaskActions>;
   let tasks: ReturnType<typeof useTaskStore>;

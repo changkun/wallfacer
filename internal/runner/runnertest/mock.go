@@ -103,6 +103,17 @@ type MockRunner struct {
 	HeldTasks map[uuid.UUID]bool
 	HeldNew   *hookfile.File
 
+	// FilesAt are what HookFiles answers besides for a commit. Again are the runs that were to
+	// run again once work was with others, and Releases the folder and the tag of each release
+	// that hooks follow. AfterErr is what these and MayRelease fail with, ReleasedErr is that
+	// of Released.
+	FilesAt     map[string]*hookfile.File
+	Again       []store.HookRun
+	Releases    []string
+	AfterErr    error
+	ReleasedErr error
+	wentOn      []uuid.UUID
+
 	// Looks has what ToLookAt answers, by task, and LooksErr what it fails with.
 	Looks    map[uuid.UUID][]look.File
 	LooksErr error
@@ -154,11 +165,66 @@ func (m *MockRunner) TestBackground(taskID uuid.UUID, _ string) { m.RunBackgroun
 // HooksBackground records the hooks as a run, too.
 func (m *MockRunner) HooksBackground(taskID uuid.UUID, _ string) { m.RunBackground(taskID) }
 
-// HookFiles returns the Files of a folder.
-func (m *MockRunner) HookFiles(_ context.Context, _, folder string) ([]*hookfile.File, error) {
+// HookFiles returns the Files of a folder, and the FilesAt the commits.
+func (m *MockRunner) HookFiles(_ context.Context, _, folder string, commits ...string) ([]*hookfile.File, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.Files[folder], nil
+	all := slices.Clone(m.Files[folder])
+	for _, commit := range commits {
+		if file := m.FilesAt[commit]; file != nil {
+			all = append(all, file)
+		}
+	}
+	return all, nil
+}
+
+// GoOnAfterLanding records the task for TakeWentOn.
+func (m *MockRunner) GoOnAfterLanding(taskID uuid.UUID) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.wentOn = append(m.wentOn, taskID)
+	return nil
+}
+
+// TakeWentOn returns the tasks of GoOnAfterLanding since the last time.
+func (m *MockRunner) TakeWentOn() []uuid.UUID {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	taken := m.wentOn
+	m.wentOn = nil
+	return taken
+}
+
+// RunAgainAfterLanding records the run in Again, or fails with AfterErr.
+func (m *MockRunner) RunAgainAfterLanding(_ context.Context, _ uuid.UUID, run store.HookRun) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.AfterErr == nil {
+		m.Again = append(m.Again, run)
+	}
+	return m.AfterErr
+}
+
+// RunAgainAfterRelease is RunAgainAfterLanding for a release.
+func (m *MockRunner) RunAgainAfterRelease(ctx context.Context, _ string, run store.HookRun) error {
+	return m.RunAgainAfterLanding(ctx, uuid.Nil, run)
+}
+
+// MayRelease fails with AfterErr.
+func (m *MockRunner) MayRelease(context.Context, string, string, string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.AfterErr
+}
+
+// Released records the release in Releases, or fails with ReleasedErr.
+func (m *MockRunner) Released(_ context.Context, _, folder, version string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.ReleasedErr == nil {
+		m.Releases = append(m.Releases, folder+" "+version)
+	}
+	return m.ReleasedErr
 }
 
 // HooksHold looks in HeldTasks.

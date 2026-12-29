@@ -16,7 +16,6 @@ import (
 	"latere.ai/x/wallfacer/internal/project"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/spec"
-	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/teamboard"
 	teamboards "latere.ai/x/wallfacer/internal/teamboard/client"
 )
@@ -149,7 +148,7 @@ func (b *Board) answerProject(w http.ResponseWriter, r *http.Request, status int
 func (b *Board) openWorkOf(ctx context.Context, id string) (open int) {
 	here := map[string]bool{} // by the IDs on the board of the team
 	for _, t := range b.store.ListTasks(ctx, false) {
-		over := t.Status == store.TaskStatusDone || t.Status == store.TaskStatusCancelled
+		over := t.Status.IsFinished()
 		if t.IsRoutine() {
 			over = !t.RoutineEnabled
 		}

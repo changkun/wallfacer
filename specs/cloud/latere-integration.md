@@ -139,7 +139,7 @@ seam is inert and local behavior is byte-identical to a build without it.
 | Seam | Platform side | Wallfacer side | Status | Spec |
 |------|---------------|----------------|--------|------|
 | **Identity** | `auth.latere.ai` | `internal/auth` middleware over `authkit/jwt` and `authkit/oidc`; `authkit.Identity{Sub,OrgID}` principal | shipped | [Accounts](../../docs/internals/auth-and-identity.md) |
-| **Models for local runs** | `/v1/models` | The harness's base-URL variable and key in the env file; `agentgraph.ModelConfig` in Lux mode, with `gatewayRoot` in `internal/runner/agentic.go` deriving the gateway root from the harness-shaped URL | shipped | none needed |
+| **Models for local runs** | `/v1/models` | The harness's base-URL variable and key in the env file; `inprocess.ModelConfig` in Lux mode, with `gatewayRoot` in `internal/runner/inprocess.go` deriving the gateway root from the harness-shaped URL | shipped | none needed |
 | **Remote execution** | `/v1/agents` | One remote executor that runs a task as a session and maps the session's events onto the task timeline | drafted | [topos-remote-executor.md](latere-integration/topos-remote-executor.md) |
 | **Coordination plane** | none; wallfacer's own server role | One outbound connection per signed-in, opted-in instance; a `store.TaskEvent` tap redacted to an allow-list | part shipped | [coordination-plane.md](latere-integration/coordination-plane.md) |
 | **Hosted board** | the cluster the board is deployed into | A second workload beside the public site, with a volume for task data | drafted | [cloud-infrastructure.md](cloud-infrastructure.md) |

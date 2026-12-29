@@ -4,7 +4,6 @@
 package store
 
 import (
-	"cmp"
 	"encoding/json/jsontext"
 	"maps"
 	"strings"
@@ -18,6 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/pkg/headline"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/schedule"
@@ -183,6 +183,14 @@ const (
 	TaskStatusCancelled  TaskStatus = "cancelled"   // user-cancelled; can be retried to backlog
 )
 
+// IsAtWork reports whether something works on the task right now.
+func (s TaskStatus) IsAtWork() bool {
+	return s == TaskStatusInProgress || s == TaskStatusCommitting
+}
+
+// IsFinished reports whether nothing is left to do. A task that has failed can go on.
+func (s TaskStatus) IsFinished() bool { return s == TaskStatusDone || s == TaskStatusCancelled }
+
 // FailureCategory identifies the root cause of a task failure.
 type FailureCategory string
 
@@ -342,6 +350,9 @@ type Task struct {
 	Pulls map[string]PullRef `json:"pulls,omitempty"`
 	// TakesBack is the task whose work this one undoes.
 	TakesBack *uuid.UUID `json:"takes_back,omitzero"`
+	// FromHook is the moment whose hook has made the task. Its work can start no other task by
+	// a hook, because the two would go on for ever.
+	FromHook hooks.Moment `json:"from_hook,omitempty"`
 	// Told names what the host has said about the work and was passed on: to the
 	// agent, or to the line.
 	Told           []string `json:"told,omitempty"`
@@ -541,10 +552,7 @@ func (t *Task) IsRoutine() bool {
 
 // Label names the task for a person: its title or, as long as it has none, what its
 // prompt begins with.
-func (t *Task) Label() string {
-	first, _, _ := strings.Cut(strings.TrimSpace(t.Prompt), "\n")
-	return cmp.Or(t.Title, headline.Title(t.Prompt), first)
-}
+func (t *Task) Label() string { return headline.Name(t.Title, t.Prompt) }
 
 // Tombstone records when and why a task was soft-deleted.
 // A tombstone.json file in the task directory marks the task as deleted but

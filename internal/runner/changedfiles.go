@@ -43,7 +43,7 @@ func (r *Runner) filesOf(ctx context.Context, h home, task *store.Task, fresh bo
 	c := &r.changed
 	c.mu.Lock()
 	known, ok := c.of[task.ID]
-	if task.Status == store.TaskStatusDone || task.Status == store.TaskStatusCancelled {
+	if task.Status.IsFinished() {
 		delete(c.of, task.ID)
 	}
 	c.mu.Unlock()

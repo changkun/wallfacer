@@ -147,7 +147,7 @@ func (b *Board) ArchiveAllDone(w http.ResponseWriter, r *http.Request) {
 	}
 	done := make([]store.Task, 0, len(tasks))
 	for _, t := range tasks {
-		if !t.Archived && (t.Status == store.TaskStatusDone || t.Status == store.TaskStatusCancelled) {
+		if !t.Archived && t.Status.IsFinished() {
 			done = append(done, t)
 		}
 	}

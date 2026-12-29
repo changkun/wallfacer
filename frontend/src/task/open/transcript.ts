@@ -7,6 +7,7 @@ import type { Task } from '../../api/types';
 import { NOT_BEGUN, type Now } from '../../steps/events';
 import { createTurnsReader, CUT, type TurnDone } from '../../steps/turns';
 import { followText } from '../../lib/followText';
+import { isWorking } from '../../lib/taskStatus';
 import { reason } from '../../ui/action';
 import { inWorkspace } from '../../stores/openWorkspace';
 
@@ -39,7 +40,6 @@ const FOLLOW_MS = 150;
 const AGAIN_MS = 2000;
 
 const stepsIn = (turns: TurnDone[]) => turns.reduce((n, t) => n + t.rows.length, 0);
-const works = (task: Task) => task.status === 'in_progress' || task.status === 'committing';
 
 export function useTranscript(task: () => Task, view: Ref<View>): Transcript {
   const turns = shallowRef<TurnDone[]>([]);
@@ -95,7 +95,7 @@ export function useTranscript(task: () => Task, view: Ref<View>): Transcript {
         clearTimeout(follow);
         shown(true);
         error.value = '';
-        if (works(task())) again = setTimeout(start, AGAIN_MS);
+        if (isWorking(task())) again = setTimeout(start, AGAIN_MS);
       },
       onRefused: (why) => {
         clearTimeout(follow);

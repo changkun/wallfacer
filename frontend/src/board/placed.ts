@@ -5,7 +5,6 @@ import { instant } from '../lib/format';
 import { personOf } from '../team/board';
 import type { ColumnId } from './columns';
 import { COLUMN_OF } from './columns';
-import { isSystemRoutineCard } from './boardVisibility';
 import { passes, type TaskFilter } from './taskFilter';
 
 export type Placed = { id: string; tags: string[]; place: number; made: number; changed: number } & (
@@ -26,7 +25,7 @@ export const columnOf = ({ task, team }: Placed): ColumnId => COLUMN_OF[(task ??
 export function cardsOf(tasks: readonly Task[], view: SharedBoardView | undefined): Placed[] {
   // The team says where one of its tasks stands, before the task here has heard of it.
   const places = new Map(view?.tasks.map((t) => [t.id, t.position]));
-  const mine = tasks.filter((t) => !isSystemRoutineCard(t)).map((t) => own(t, places.get(t.shared?.id ?? '')));
+  const mine = tasks.map((t) => own(t, places.get(t.shared?.id ?? '')));
   const here = new Set(mine.map(onTeam));
   // One that is here can be archived, and is not on the board then.
   return [...mine, ...(view?.tasks ?? []).filter((t) => !here.has(t.id) && t.carried !== 'here').map(ofTeam)];

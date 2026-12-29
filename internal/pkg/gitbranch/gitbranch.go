@@ -15,7 +15,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os/exec"
 	"slices"
 	"strconv"
 	"strings"
@@ -23,6 +22,7 @@ import (
 	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
+	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 )
 
 // git runs one command in dir. What git said is in the error.
@@ -49,12 +49,6 @@ func verb(args []string) string {
 		}
 	}
 	return ""
-}
-
-// saidNo reports whether git answered a question with no, which is the exit code 1.
-func saidNo(err error) bool {
-	exit, ok := errors.AsType[*exec.ExitError](err)
-	return ok && exit.ExitCode() == 1
 }
 
 // Local is the full name of a branch of the repository itself.
@@ -101,7 +95,7 @@ func Has(ctx context.Context, dir, ref, commit string) (bool, error) {
 		return true, nil
 	}
 	err := cmdexec.Git(dir, "merge-base", "--is-ancestor", commit, ref).WithContext(ctx).Run()
-	if saidNo(err) {
+	if gitrun.SaidNo(err) {
 		return false, nil
 	}
 	if err != nil {

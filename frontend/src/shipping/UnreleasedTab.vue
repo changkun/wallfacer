@@ -11,6 +11,7 @@ import ChangeRows from './ChangeRows.vue';
 import type { Page, Repository } from './facts';
 import { huesOf } from './kinds';
 import { onItsWay } from './needs';
+import { commitsOf } from './release';
 import ShippingSection from './ShippingSection.vue';
 
 const props = defineProps<{ page: Page; repository: Repository }>();
@@ -26,7 +27,6 @@ watch(() => props.repository.folder, () => { asMany.value = AT_ONCE; });
 watch(() => props.repository.waiting[0]?.commit, () => { rest.value = []; });
 const all = computed(() => [...props.repository.waiting, ...rest.value.flatMap((r) => r.changes)]);
 const shown = computed(() => all.value.slice(0, asMany.value));
-const commitsOf = (changes: Repository['waiting']) => changes.reduce((n, c) => n + c.commits, 0);
 const left = computed(() => props.repository.waiting_total - commitsOf(shown.value));
 const next = computed(() => rest.value.at(-1)?.next ?? commitsOf(props.repository.waiting));
 

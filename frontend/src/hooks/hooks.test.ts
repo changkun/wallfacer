@@ -1,6 +1,6 @@
 // What runs by itself in the life of a task, as a person sets it for a workspace.
 import { beforeEach, expect, it } from 'vitest';
-import type { FoundHook, Hooks } from '../api/types.gen';
+import type { FoundHook, Hooks, ShippingWhen } from '../api/types.gen';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { joined } from '../../tests/organizations';
 import { alerts, aWorkspace, control, field, fill, openWorkspace, press, Refusal, serve, stores, wordsOf } from '../../tests/page';
@@ -12,8 +12,8 @@ beforeEach(() => { pinia = stores(); openWorkspace(); });
 const PUT = 'PUT /api/workspaces/two';
 
 /** Opens the hooks of a workspace with these folders and hooks, and gives what is saved in them. */
-async function settings(folders: string[], hooks: Hooks = {}, hooks_of: Record<string, Hooks> = {}, { answer, found = [] }: { answer?: Refusal; found?: FoundHook[] } = {}) {
-  const two = { ...aWorkspace('two', folders).workspace, hooks, hooks_of };
+async function settings(folders: string[], hooks: Hooks = {}, hooks_of: Record<string, Hooks> = {}, { answer, found = [], release = 'none' }: { answer?: Refusal; found?: FoundHook[]; release?: ShippingWhen } = {}) {
+  const two = { ...aWorkspace('two', folders).workspace, shipping: { land: 'here' as const, release, command: '' }, hooks, hooks_of };
   useWorkspacesStore().workspaces = [two];
   if (found.length) openWorkspace('two', folders, { workspace: two });
   let now = two;
@@ -130,6 +130,46 @@ it('has the hooks of a new working copy, with the files that make them run again
   await press('make check');
   await press('More options');
   expect(() => field('Rerun if changed')).toThrow(); // it runs each time
+});
+
+it('has the hooks for after a merge, whose commands can read secrets', async () => {
+  const { saved } = await settings(['/srv/api'], { landing: [{ run: 'make check' }] });
+  await add('After merging');
+  await fill(field('Command'), './deploy.sh');
+  await press('More options');
+  await fill(field('Environment file'), '~/deploy.env');
+  await press('Save');
+  const deploy = { run: './deploy.sh', variables: '~/deploy.env' };
+  expect(saved()).toEqual([{ hooks: { landing: [{ run: 'make check' }], landed: [deploy] } }]);
+
+  await press('make check');
+  await press('More options');
+  expect(() => field('Environment file')).toThrow(); // an agent would see them
+});
+
+it('has a new task follow a merge, which has the limits of a task', async () => {
+  const { saved } = await settings(['/srv/api']);
+  await add('After merging');
+  await press('New task');
+  await fill(field('Instructions'), 'Update the docs');
+  await press('More options');
+  for (const name of ['Time limit', 'File access']) expect(() => control(name)).toThrow();
+  await press('Save');
+  expect(saved()).toEqual([{ hooks: { landed: [{ ask: 'Update the docs' }] } }]);
+});
+
+it('has the hooks for after a release where a version tag makes one', async () => {
+  await settings(['/srv/api']);
+  expect(row('After a release')).toBeNull();
+  document.body.innerHTML = '';
+  await settings(['/srv/api'], { released: [{ run: 'npm publish' }] }); // they are there, whatever makes a release
+  expect(hooks('After a release')).toEqual(['npm publish']);
+  document.body.innerHTML = '';
+  const { saved } = await settings(['/srv/api'], {}, {}, { release: 'tag' });
+  await add('After a release');
+  await fill(field('Command'), 'npm publish');
+  await press('Save');
+  expect(saved()).toEqual([{ hooks: { released: [{ run: 'npm publish' }] } }]);
 });
 
 it('suggests what the files call for, taken with one press', async () => {

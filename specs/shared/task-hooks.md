@@ -399,7 +399,7 @@ request.
 | 4. Evidence | Done. Template, folder and the way for Cursor, storage, *Requirements*, the field of the form | |
 | 5. Review | The hook, the rule, *Submit*; Testing goes with its switches, routes and settings; the page Agents, Settings › Models | 3, 4 |
 | 6. Repositories (done) | The file, confirmation, waiting in automation and in the line. A check that an organization proposes is offered as a hook at `landing` already | 1 |
-| 7. Afterwards | `landed`, `released`, `Variables`, hiding secrets, tasks made by a hook | 1 |
+| 7. Afterwards (done) | `landed`, `released`, `Variables`, hiding secrets, tasks made by a hook | 1 |
 
 1 and 4 can begin at the same time; after 1 also 2, 3, 6 and 7. Until step 5 the test agent works as today. Each
 step updates its guide.

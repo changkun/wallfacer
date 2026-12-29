@@ -20,6 +20,7 @@ allowed() {
 internal/apicontract*   scripts/gen-api-contract.go runs it, which is no part of the program
 internal/testenv*       what the tests of several packages share
 internal/*test          the doubles that a package gives to the tests of others
+internal/parts          step 2 of specs/shared/workflows-by-agents.md calls it, and takes this line out
 EOF
 }
 

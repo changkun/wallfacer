@@ -117,7 +117,7 @@ When one is connected, they appear.
 
 ## Decisions
 
-- **Agents and fleets are not part of a first run.** A task needs neither.
+- **Agents and workflows are not part of a first run.** A task needs neither.
 - **No number of TODOs beside a start.** Most of them stand in code that was copied into a repository, so the number would
   say something wrong in the first line that a new person reads.
 - **A review proposes no tasks.** A task begins with what is committed and would not have the changes that were reviewed, so

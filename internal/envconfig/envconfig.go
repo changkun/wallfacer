@@ -20,7 +20,6 @@ type Config struct {
 	SecretStore            string // WALLFACER_SECRET_STORE (file or keyring)
 	OAuthToken             string // CLAUDE_CODE_OAUTH_TOKEN
 	APIKey                 string // ANTHROPIC_API_KEY
-	AuthToken              string // ANTHROPIC_AUTH_TOKEN (gateway proxy token)
 	BaseURL                string // ANTHROPIC_BASE_URL
 	ServerAPIKey           string // WALLFACER_SERVER_API_KEY
 	Model                  string // WALLFACER_MODEL, see harness.AccountOf
@@ -47,7 +46,6 @@ type Config struct {
 	// OpenCode sandbox fields. Provider auth is managed by the opencode CLI
 	// itself (`opencode auth login`); only the server-mode password is read
 	// here, for the future `opencode run --attach` warm-start path.
-	OpenCodeServerPassword string // OPENCODE_SERVER_PASSWORD
 
 	// Binaries are the places of the programs of harnesses that are not looked for in PATH,
 	// each by the variable that its [harness.Program] names.
@@ -153,8 +151,6 @@ func Parse(path string) (Config, error) {
 			cfg.OAuthToken = v
 		case "ANTHROPIC_API_KEY":
 			cfg.APIKey = v
-		case "ANTHROPIC_AUTH_TOKEN":
-			cfg.AuthToken = v
 		case "ANTHROPIC_BASE_URL":
 			cfg.BaseURL = v
 		case "WALLFACER_SERVER_API_KEY":
@@ -217,8 +213,6 @@ func Parse(path string) (Config, error) {
 			cfg.CodexDefaultModel = v
 		case "CURSOR_API_KEY":
 			cfg.CursorAPIKey = v
-		case "OPENCODE_SERVER_PASSWORD":
-			cfg.OpenCodeServerPassword = v
 		case "WALLFACER_TERMINAL_ENABLED":
 			cfg.TerminalEnabled = v != "false"
 		case "WALLFACER_KEEP_AWAKE":
@@ -244,10 +238,8 @@ func Parse(path string) (Config, error) {
 	}
 	cfg.OAuthToken = values["CLAUDE_CODE_OAUTH_TOKEN"]
 	cfg.APIKey = values["ANTHROPIC_API_KEY"]
-	cfg.AuthToken = values["ANTHROPIC_AUTH_TOKEN"]
 	cfg.OpenAIAPIKey = values["OPENAI_API_KEY"]
 	cfg.CursorAPIKey = values["CURSOR_API_KEY"]
-	cfg.OpenCodeServerPassword = values["OPENCODE_SERVER_PASSWORD"]
 	return cfg, nil
 }
 
