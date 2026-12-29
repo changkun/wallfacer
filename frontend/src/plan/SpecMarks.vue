@@ -19,8 +19,6 @@ const specs = useSpecStore();
 const taskOf = useTaskOf();
 
 const shows = (what: Property) => props.shown.includes(what);
-/** Its status is no longer true, so this stands in its place, and is not left out. */
-const outdated = computed(() => specs.isOutdated(props.spec));
 const status = computed(() => statusOf(props.spec));
 const progress = computed(() => (props.spec.is_leaf ? undefined : specs.progressOf(props.spec)));
 const task = computed(() => {
@@ -36,9 +34,8 @@ const task = computed(() => {
     <span v-if="shows('progress') && progress?.Total" :title="`${progress.Complete} of ${plural(progress.Total, 'spec')} complete`">{{ progress.Complete }}/{{ progress.Total }}</span>
     <time v-if="shows('changed')">{{ date(dayNamedBy(spec.spec.updated)) }}</time>
     <span v-if="shows('task')" class="marks__one"><span v-if="task" class="marks__task" :class="`marks__task--${task.tone}`" role="img" :aria-label="task.title" :title="task.title"><AppIcon name="board" :size="12" /></span></span>
-    <span v-if="outdated || shows('status')" class="marks__one">
-      <AppIcon v-if="outdated" class="marks__outdated" name="warning" :size="14" role="img" aria-hidden="false" aria-label="Outdated" title="Outdated: its code has changed" />
-      <AppIcon v-else-if="isArchived(spec)" name="archive" :size="12" role="img" aria-hidden="false" :aria-label="status.label" />
+    <span v-if="shows('status')" class="marks__one">
+      <AppIcon v-if="isArchived(spec)" name="archive" :size="12" role="img" aria-hidden="false" :aria-label="status.label" />
       <StateGlyph v-else :glyph="status.glyph" :share="status.share" :label="status.label" :size="14" />
     </span>
   </span>
@@ -62,9 +59,6 @@ const task = computed(() => {
 .marks > time {
   min-width: 42px;
   text-align: right;
-}
-.marks__outdated {
-  color: var(--warn);
 }
 .marks__task {
   display: inline-flex;

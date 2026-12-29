@@ -27,7 +27,7 @@ export const EFFORT: Record<SpecEffort, string> = { small: 'Small', medium: 'Med
 
 /** A file without a spec header has no status; it is a document among the specs. */
 export function statusOf(spec: Spec): Standing {
-  return spec.spec.doc ? { label: 'Document', tone: 'neutral', glyph: 'ready' } : SPEC_STATUS[spec.spec.status] ?? { label: 'Unknown', tone: 'neutral', glyph: 'todo' };
+  return spec.spec.doc ? { label: 'Document', tone: 'neutral', glyph: 'ready' } : SPEC_STATUS[spec.state] ?? { label: 'Unknown', tone: 'neutral', glyph: 'todo' };
 }
 
 const isOne = ({ spec }: Spec, ...of: SpecStatus[]) => !spec.doc && of.includes(spec.status);

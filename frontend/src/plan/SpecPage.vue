@@ -45,13 +45,12 @@ const linked = computed(() => spec.value?.spec.dispatched_task_id ?? '');
 const task = computed(() => (linked.value ? tasks.find(linked.value) : null));
 watch(linked, (id) => { if (id && tasks.find(id) === undefined) tasks.load(id).catch(() => { /* It stays unknown. */ }); }, { immediate: true });
 
-const stale = computed(() => (spec.value ? specs.staleOf(spec.value) : undefined));
-const outdated = computed(() => !!spec.value && specs.isOutdated(spec.value));
+const changed = computed(() => (spec.value ? specs.changesOf(spec.value) : undefined));
 const waitsFor = computed(() => (spec.value?.blocked_by ?? []).map((path) => {
   const other = specs.find(path, props.folder);
   return other ? nameOf(other) : path;
 }));
-const next = computed(() => (spec.value ? nextFor(spec.value, { task: task.value, waitsFor: waitsFor.value, outdated: outdated.value }) : null));
+const next = computed(() => (spec.value ? nextFor(spec.value, { task: task.value, waitsFor: waitsFor.value }) : null));
 /** Nobody has to describe what an agent is writing now. */
 const reason = computed(() => (next.value && !next.value.step && chats.busy ? undefined : next.value?.reason));
 const more = ref(false);
@@ -79,14 +78,13 @@ useShortcuts({
   <PageFrame :title="title" width="full" class="spec-page">
     <div class="spec-page__top">
       <template v-if="spec">
-        <SpecMenu :spec="spec" :task="task" :outdated="outdated" :actions="actions" />
+        <SpecMenu :spec="spec" :task="task" :actions="actions" />
         <div class="spec-page__now">
           <span class="spec-page__state">
-            <template v-if="outdated"><AppIcon name="warning" class="spec-page__outdated" :size="16" /> Outdated</template>
-            <template v-else><StateGlyph :glyph="statusOf(spec).glyph" :share="statusOf(spec).share" label="" /> {{ statusOf(spec).label }}</template>
+            <StateGlyph :glyph="statusOf(spec).glyph" :share="statusOf(spec).share" label="" /> {{ statusOf(spec).label }}
           </span>
           <span v-if="reason" class="spec-page__reason" role="status">{{ reason }}</span>
-          <ChangedCode v-if="stale" :spec="spec" :of="stale" />
+          <ChangedCode v-if="changed" :spec="spec" :of="changed" />
           <AtFoot v-if="main" as="step"><button type="button" class="btn" :disabled="actions.busy()" :title="main.hint" @click="main.run(spec)">{{ main.label }}</button></AtFoot>
           <button v-if="other" type="button" class="btn quiet" :disabled="actions.busy()" :title="other.hint" @click="other.run(spec)">{{ other.label }}</button>
           <button type="button" class="btn quiet" :aria-expanded="more" @click="more = !more">More <AppIcon :name="more ? 'chevron-up' : 'chevron-down'" :size="12" /></button>
@@ -131,9 +129,6 @@ useShortcuts({
   align-items: center;
   gap: 6px;
   color: var(--ink);
-}
-.spec-page__outdated {
-  color: var(--warn);
 }
 .spec-page__reason {
   min-width: 0;

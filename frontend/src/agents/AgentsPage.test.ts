@@ -48,7 +48,7 @@ const section = (name: string) => document.querySelector(`section[aria-label="${
 /** Back to all of them, and on to one. */
 async function goTo(name: RegExp) {
   await press('Agents');
-  if (section('Agents')) await press(name);
+  if (section('All agents')) await press(name);
 }
 const drawing = () => document.querySelector('[aria-label="Workflow"]')!;
 /** The workflow as the list that it is changed in. */
@@ -108,7 +108,7 @@ test('each agent of the workflow for new tasks has the task that it works on, an
     at('r4', 'Of another', { status: 'in_progress', flow_id: 'team', steps: [{ agent: 'scout', turn: 1 }] }),
   ]);
   const { router } = await open();
-  expect(relay()).toEqual(['Task', 'Pathfinder', 'Implementation In progress Mend the login', 'Careful critic', 'You Waiting Shorten the logs +1']);
+  expect(relay()).toEqual(['Task', 'Pathfinder', 'Implementation Running Mend the login', 'Careful critic', 'You Waiting Shorten the logs +1']);
   await press(/Mend the login$/, section('Workflows'));
   expect(router.currentRoute.value.query.task).toBe('r1');
 });
@@ -134,26 +134,29 @@ test('agents that get parts of the work from another are together', async () => 
 
 test('every agent that a workflow can have is a row, those that come with Wallfacer too', async () => {
   await open();
-  expect(rowsOf('Agents')).toEqual(['Implementation', 'Pathfinder', 'Careful critic', 'Spare']);
-  expect(saysOf(row('Agents', 'Pathfinder'))).toBe('Pathfinder Finds the places to change');
+  expect(rowsOf('All agents')).toEqual(['Implementation', 'Pathfinder', 'Careful critic', 'Spare']);
+  expect(saysOf(row('All agents', 'Pathfinder'))).toBe('Pathfinder Finds the places to change');
   expect(text()).not.toMatch(/review-twice|\bimpl\b|\bscout\b|opencode|Templates/);
 });
 
-test('a row shows how the last runs ended', async () => {
+test('a row shows how the last run ended, and when', async () => {
+  const at = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
   useTaskStore().replace([
-    aTask({ id: 'r1', status: 'done', flow_id: 'team', steps: [{ agent: 'scout', turn: 1, outcome: 'not_passed' }, { agent: 'scout', turn: 2, outcome: 'done' }] }),
-    aTask({ id: 'r2', status: 'failed', flow_id: 'team', steps: [{ agent: 'impl', turn: 1, outcome: 'failed' }] }),
-    aTask({ id: 'r3', status: 'backlog', flow_id: 'team', steps: [] }),
+    aTask({ id: 'r1', status: 'done', flow_id: 'team', created_at: at(300), updated_at: at(60), steps: [{ agent: 'scout', turn: 1, outcome: 'not_passed', ended: at(280) }, { agent: 'scout', turn: 2, outcome: 'done', ended: at(180) }] }),
+    aTask({ id: 'r2', status: 'failed', flow_id: 'team', created_at: at(200), updated_at: at(120), steps: [{ agent: 'impl', turn: 1, outcome: 'failed', ended: at(120) }] }),
+    aTask({ id: 'r3', status: 'backlog', flow_id: 'team', created_at: at(1), steps: [] }),
+    aTask({ id: 'r4', status: 'in_progress', flow_id: 'implement', created_at: at(20), updated_at: at(20), steps: [{ agent: 'critic', turn: 1, started: at(20) }] }),
   ]);
   await open();
-  const runs = (of: string, name: string) => row(of, name).querySelector('.runs')?.getAttribute('aria-label');
-  expect(runs('Workflows', 'Team')).toBe('The last 2 runs: 1 done, 1 failed');
+  const last = (of: string, name: string) => { const run = row(of, name).querySelector('.last-run'); return run && textsIn(run); };
+  expect(last('Workflows', 'Team')).toBe('Failed 2h ago');
   // The last thing that it did in the task counts.
-  expect(runs('Agents', 'Pathfinder')).toBe('The last 1 run: 1 done');
-  expect(runs('Agents', 'Spare')).toBeUndefined();
+  expect(last('All agents', 'Pathfinder')).toBe('Done 3h ago');
+  expect(last('All agents', 'Careful critic')).toBe('Running now');
+  expect(last('All agents', 'Spare')).toBeNull();
 });
 
-test('the page of an agent has its runs alone and in workflows, as many as the list counts', async () => {
+test('the page of an agent has its runs alone and in workflows', async () => {
   useTaskStore().replace([
     aTask({ id: 'r1', title: 'In a workflow', status: 'done', flow_id: 'review-twice', steps: [{ agent: 'scout', turn: 1, outcome: 'done' }, { agent: 'impl', turn: 2, outcome: 'done' }] }),
     aTask({ id: 'r2', title: 'Alone', status: 'waiting', flow_id: 'agent/scout', steps: [{ agent: 'scout', turn: 1, outcome: 'done' }] }),
@@ -161,7 +164,6 @@ test('the page of an agent has its runs alone and in workflows, as many as the l
   ]);
   const { router } = await open();
   const runs = () => [...section('Runs').querySelectorAll('.runs__name')].map(wordsOf).sort();
-  expect(row('Agents', 'Pathfinder').querySelector('.runs')!.getAttribute('aria-label')).toBe('The last 2 runs: 2 done');
   await router.push('/agents/agent/scout');
   await settle();
   expect(runs()).toEqual(['Alone', 'In a workflow']);
@@ -203,14 +205,14 @@ test('a template, a copy and an empty form are left without a question until som
   expect(canSave()).toBe(true);
   await press('Agents');
   expect(useDialogStore().active).toBeNull();
-  await press(/^Pathfinder/, section('Agents'));
+  await press(/^Pathfinder/, section('All agents'));
   await press('More actions');
   await press('Duplicate', menu());
   expect(canSave()).toBe(true);
   await press('Agents');
   expect(useDialogStore().active).toBeNull();
   await press('New agent');
-  await press('Blank agent');
+  await press('Blank', section('Templates'));
   await press('Agents');
   expect(router.currentRoute.value.path).toBe('/agents');
 
@@ -230,7 +232,7 @@ test('what was written for a new agent is not left without a question', async ()
   expect(await answer(true)).toBe('This new agent will be lost.');
   await press('New agent');
   await fill(field('Purpose'), 'finds missing checks');
-  await press('Blank agent');
+  await press('Blank', section('Templates'));
   await press('Agents');
   await answer(false);
   expect(textIn(field('Instructions'))).toBe('finds missing checks');
@@ -245,7 +247,7 @@ test('on a phone the purpose of a new agent is written at the foot', async () =>
   await press('Generate');
   expect(server.sent('POST /agents/draft')).toEqual([{ purpose: 'finds missing checks' }]);
   expect(atFoot()[0].textContent).toContain('No agent is set up.');
-  await press('Blank agent');
+  await press('Blank', section('Templates'));
   expect(textIn(field('Instructions'))).toBe('finds missing checks');
 });
 
@@ -300,30 +302,27 @@ test('a row opens its workflow, and the way back leads to all of them', async ()
 });
 
 const bar = () => saysOf(document.querySelector('.topbar')!);
-test('the bar names what is open as it is saved', async () => {
+test('the bar names the page, and only the heading what is open', async () => {
   const { router } = await open('/agents/workflow/review-twice');
-  expect(bar()).toBe('Agents Review twice');
-  await fill(field('Name'), 'Review three times');
-  expect(bar()).toBe('Agents Review twice');
-  await press('Agents');
-  await answer(true);
-  expect(bar()).toBe('Agents');
-  await router.push('/agents/new/workflow');
-  await settle();
-  expect(bar()).toBe('Agents New workflow');
+  for (const at of ['workflow/review-twice', 'agent/scout', 'agent/impl', 'new/agent']) {
+    await router.push(`/agents/${at}`);
+    await settle();
+    expect(document.querySelector('.topbar__name')!.textContent).toBe('Agents');
+    expect(bar()).toMatch(/^Agents( Try)?( Duplicate)?$/);
+  }
 });
 
 test('a phone has the controls of what is open in the bar', async () => {
   windowIs(390);
   const { router } = await open('/agents/agent/scout');
-  expect(bar()).toBe('Agents Pathfinder Try');
+  expect(bar()).toBe('Agents Try');
   await fill(field('Name'), 'Guide');
-  expect(bar()).toBe('Agents Pathfinder Save Try');
+  expect(bar()).toBe('Agents Save Try');
   await press('Save');
   for (const at of ['agent/impl', 'workflow/implement']) {
     await router.push(`/agents/${at}`);
     await settle();
-    expect(bar()).toMatch(/^Agents Implement(ation)? Try$/);
+    expect(bar()).toBe('Agents Try');
     await press('More actions');
     await press('Duplicate', menu());
     expect(heading()).toMatch(/^Implement(ation)? \(copy\)$/);
@@ -658,13 +657,13 @@ test('when no draft came, the reason is said and the words stay', async () => {
   await fill(field('Purpose'), 'finds missing checks');
   await press('Generate');
   expect(alerts()[0]).toBe('The agent was not generated. The model is not connected. Choose another one in Settings › Models.');
-  await press('Blank agent');
+  await press('Blank', section('Templates'));
   expect(textIn(field('Instructions'))).toBe('finds missing checks');
 });
 
 test('it asks before the page is left with an agent that is not saved', async () => {
   const { router } = await open('/agents/new/agent');
-  await press('Blank agent');
+  await press('Blank', section('Templates'));
   await fill(field('Name'), 'Half an agent');
   const leaving = router.push('/board');
   await settle();

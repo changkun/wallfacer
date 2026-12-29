@@ -115,9 +115,9 @@ dependency, the title and state of the task. On a phone the next step is at the 
 page (`ui/AtFoot.vue`). What is needed less often is in the menu of the bar
 (`SpecMenu.vue`): break down, undispatch, unlink, reopen, archive.
 
-A complete spec whose files have changed is outdated, like one with the status `stale`
-(`isOutdated` in `stores/specs.ts`), and has the same word and mark in the list and on the
-page. Nobody has to agree first: Reopen makes either a draft again. "Code changed" opens
+A complete spec whose files have changed is outdated, like one with the status `stale`.
+Every spec in the store has its status as it is shown (`state` in `stores/specs.ts`), so the
+list, its groups and filter, the columns and the page have one word and one mark for both. Nobody has to agree first: Reopen makes either a draft again. "Code changed" opens
 what has changed (`SpecChanges.vue`): the patch of the files in `affects` between the last
 commit before the check counts, the end of the day of the last update, and `HEAD`.
 
