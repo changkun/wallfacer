@@ -3,6 +3,7 @@
 import type { RouteLocationRaw } from 'vue-router';
 import type { AttachedFile, BoardPerson, BoardTask, BoardTaskDetail, BoardText, Project, SharedBoardView, Workspace } from '../api/types';
 import { listed } from '../attachments/files';
+import { isOver } from '../lib/taskStatus';
 import type { BodyOf } from '../stores/call';
 import type { ListedFile } from '../ui/FileList.vue';
 
@@ -71,8 +72,6 @@ export function titleOf(view: SharedBoardView, id: string): string {
   const name = nameOf(view, id);
   return id === view.you || !personOf(view, id) ? name[0].toUpperCase() + name.slice(1) : name;
 }
-
-export const isOver = ({ status }: Pick<BoardTask, 'status'>) => status === 'done' || status === 'cancelled';
 
 /** The tasks of the board that have to be done before this one. */
 export function needsOf(view: SharedBoardView, task: Pick<BoardTask, 'needs'>): BoardTask[] {

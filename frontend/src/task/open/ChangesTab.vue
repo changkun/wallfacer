@@ -15,7 +15,7 @@ import { takesMessages } from '../messages';
 import { commentOn, fileKey, parseDiff, placeIn, placeOf, type DiffFile, type DiffLine } from './diff';
 import DiffFileView from './DiffFileView.vue';
 import LineField from './LineField.vue';
-import { isWorking } from './live';
+import { isWorking } from '../../lib/taskStatus';
 import OpenSection from './OpenSection.vue';
 import { aboutTask, useReplyStore } from './reply';
 import TaskCommits from './TaskCommits.vue';

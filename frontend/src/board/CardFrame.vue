@@ -7,6 +7,7 @@ import { computed } from 'vue';
 import { RouterLink, type RouteLocationRaw } from 'vue-router';
 import type { TaskStatus } from '../api/types';
 import { TASK_STATUS } from '../lib/labels';
+import { isOver } from '../lib/taskStatus';
 import type { Note } from '../task/notes';
 import TaskNotes from '../task/TaskNotes.vue';
 import AppIcon from '../ui/AppIcon.vue';
@@ -31,7 +32,7 @@ const props = defineProps<{
 }>();
 
 const state = computed(() => TASK_STATUS[props.status]);
-const over = computed(() => props.status === 'done' || props.status === 'cancelled');
+const over = computed(() => isOver(props));
 /** Where tasks of every state are listed, the marks stand under each other before the titles. */
 const leads = computed(() => props.row && !props.inColumn);
 const marked = computed(() => !leads.value && (!!props.icon || !props.inColumn || !saidByColumn(props.status)));
