@@ -89,6 +89,11 @@ type WriteUp struct {
 	After  string `json:"after,omitempty"`
 }
 
+// become goes on to another state. The versions stay: what the agent wrote is still in the note.
+func (w *WriteUp) become(state WriteUpState, why ask.Problem) {
+	w.State, w.Problem, w.Since = state, why, time.Now()
+}
+
 // wantsMore lets a note that is written up be written up once more, because there is
 // something in it that the agent did not know.
 func (w *WriteUp) wantsMore() {

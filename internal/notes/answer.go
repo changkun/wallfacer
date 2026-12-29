@@ -125,7 +125,7 @@ func fits(name, text string, most int) error {
 // text writes an answer as a person reads it. A part without anything is left out.
 func (a *answer) text() string {
 	var b strings.Builder
-	b.WriteString("## Summary\n\n" + strings.Join(a.Summary, " ") + "\n")
+	b.WriteString(summary + "\n\n" + strings.Join(a.Summary, " ") + "\n")
 	list := func(title string, entries []string) {
 		if len(entries) > 0 {
 			b.WriteString("\n## " + title + "\n\n- " + strings.Join(entries, "\n- ") + "\n")

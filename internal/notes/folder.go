@@ -178,8 +178,12 @@ func (f Folder) Save(id, title, text, version string) (Note, error) {
 			return now, nil
 		}
 	case version != "" && version == up.Before && now.Version == up.After:
-		written, _ := cutMine(now.Text)
-		title, text = cmp.Or(title, now.Title), withMine(written, text)
+		if versionOf(join(title, text)) == version {
+			return now, nil
+		}
+		written, _ := now.parts()
+		_, typed := cutMine(text)
+		title, text = cmp.Or(title, now.Title), withMine(written, typed)
 		now.WriteUp.After = versionOf(join(title, text))
 		if err := f.writeRecord(id, now.Record); err != nil {
 			return Note{}, err

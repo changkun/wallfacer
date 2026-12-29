@@ -66,7 +66,7 @@ The agent uses the [model for work](configuration.md#models) and gets what you t
 
 The note of an event can be [summarized by itself](schedule.md#what-happens-at-an-event) when the event is over. If it is still recorded at that time, or the recording is not transcribed yet, that happens as soon as it is.
 
-A note is summarized once. It can be done again when it failed, or when there is more in the transcript. If it failed, the note says why, and your text is as it was.
+A note is summarized once. It can be done again when it failed, or when there is more in the transcript. The new summary takes the place of the one before, and the agent knows what you have corrected in that. What is under **My notes** stays. If it failed, the note says why, and your text is as it was.
 
 ## Proposals
 

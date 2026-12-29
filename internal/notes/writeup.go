@@ -46,7 +46,7 @@ func (f Folder) Begin(id string) (Note, error) {
 		case n.Text == "" && !n.Transcript:
 			return ErrEmpty
 		}
-		n.WriteUp = WriteUp{State: Writing, Since: time.Now()}
+		n.WriteUp.become(Writing, "")
 		return nil
 	})
 }
@@ -58,7 +58,7 @@ func (f Folder) Begin(id string) (Note, error) {
 func (f Folder) Plan(id string) (Note, error) {
 	return f.change(id, func(n *Note) error {
 		if n.WriteUp.State == NotWritten || n.WriteUp.State == Failed {
-			n.WriteUp = WriteUp{State: Planned, Since: time.Now()}
+			n.WriteUp.become(Planned, "")
 		}
 		return nil
 	})
@@ -75,7 +75,7 @@ func (f Folder) Unplan(id string) error {
 
 func (w *WriteUp) unplan() {
 	if w.State == Planned {
-		*w = WriteUp{}
+		w.State, w.Since = NotWritten, time.Time{}
 	}
 }
 
@@ -94,7 +94,7 @@ func (f Folder) Interrupt() error {
 			continue
 		}
 		if n.WriteUp.State == Writing {
-			n.WriteUp = WriteUp{State: Failed, Problem: ask.Interrupted, Since: time.Now()}
+			n.WriteUp.become(Failed, ask.Interrupted)
 		}
 		if n.Brief.State == Writing {
 			n.Brief.State, n.Brief.Problem, n.Brief.Since = Failed, ask.Interrupted, time.Now()
@@ -108,7 +108,7 @@ func (f Folder) Interrupt() error {
 // no word.
 func (f Folder) failed(id string, why ask.Problem) error {
 	_, err := f.change(id, func(n *Note) error {
-		n.WriteUp = WriteUp{State: Failed, Problem: why, Since: time.Now()}
+		n.WriteUp.become(Failed, why)
 		return nil
 	})
 	if errors.Is(err, ErrNotFound) {
@@ -117,8 +117,8 @@ func (f Folder) failed(id string, why ask.Problem) error {
 	return err
 }
 
-// WriteUp has an agent write up a note after [Folder.Begin]. What the person has typed,
-// also meanwhile, stays below it. known are the open tasks and the specs of the
+// WriteUp has an agent write up a note after [Folder.Begin], in place of an earlier write-up.
+// What the person has typed, also meanwhile, stays below it. known are the open tasks and the specs of the
 // workspace, so that nothing is proposed twice.
 //
 // When it fails, the note says why, and the error is for the log.
@@ -151,11 +151,16 @@ func labelsOf(known []Link) []string {
 	return labels
 }
 
-// saidIn is everything that a note has to be written up from.
+// saidIn is everything that a note has to be written up from. That is an earlier write-up, too,
+// once the person has changed the note: a correction would be lost with it.
 func saidIn(n Note, lines []Line) string {
 	var parts []string
-	if n.Text != "" {
-		parts = append(parts, "What this person typed:\n\n"+n.Text)
+	before, typed := n.parts()
+	if before != "" && n.Version != n.WriteUp.After {
+		parts = append(parts, "An earlier summary, which this person may have corrected:\n\n"+before)
+	}
+	if typed != "" {
+		parts = append(parts, "What this person typed:\n\n"+typed)
 	}
 	if len(lines) > 0 {
 		parts = append(parts, "The transcript:\n\n"+written(lines))
@@ -226,11 +231,12 @@ func (f Folder) finish(id string, heard int, a answer, known []Link) error {
 	if err != nil {
 		return err
 	}
-	lines, said := readLines(transcript), letters(n.Text)
+	_, typed := n.parts()
+	lines, said := readLines(transcript), letters(typed)
 	for _, l := range lines {
 		said += letters(l.Text)
 	}
-	content := join(cmp.Or(n.Title, a.Title), withMine(a.text(), n.Text))
+	content := join(cmp.Or(n.Title, a.Title), withMine(a.text(), typed))
 	n.WriteUp = WriteUp{State: Written, Since: time.Now(), Before: n.Version, After: versionOf(content)}
 	if len(lines) != heard {
 		n.WriteUp.State = NotWritten // it goes on, and the rest can be written up too

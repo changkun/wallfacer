@@ -4,13 +4,18 @@
 package notes
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"strings"
 )
 
-// mine is the heading of what the person typed, below what the agent wrote.
-const mine = "## My notes"
+// The text of a note that an agent wrote up begins with the first of these headings. Below the
+// second is what the person typed.
+const (
+	summary = "## Summary"
+	mine    = "## My notes"
+)
 
 // split takes the title off the content of note.md. It is a heading of the first level
 // in the first line.
@@ -51,10 +56,26 @@ func withMine(written, typed string) string {
 	}
 }
 
-// cutMine takes a text apart again that withMine put together.
+// cutMine takes a text apart again that withMine put together. All of a text without the two
+// headings is typed. An older write-up that was taken for typed text is left out.
 func cutMine(text string) (written, typed string) {
-	written, typed, _ = strings.Cut(text, "\n"+mine+"\n")
-	return strings.TrimSpace(written), strings.TrimSpace(typed)
+	typed = strings.TrimSpace(text)
+	for strings.HasPrefix(typed, summary+"\n") {
+		above, below, found := strings.Cut(typed, "\n"+mine+"\n")
+		if !found {
+			break
+		}
+		written, typed = cmp.Or(written, strings.TrimSpace(above)), strings.TrimSpace(below)
+	}
+	return written, typed
+}
+
+// parts returns what an agent wrote into the note, and what the person typed.
+func (n Note) parts() (written, typed string) {
+	if written, typed = cutMine(n.Text); written == "" && n.Version == n.WriteUp.After {
+		return n.Text, ""
+	}
+	return written, typed
 }
 
 // oneLine makes one line of a text that is a part of another one.

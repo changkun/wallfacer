@@ -133,11 +133,71 @@ Ask Ben.`
 	}
 	a = &answers{texts: []string{answer(t, "There was more.", todo{Title: "ship!", Source: "One more thing."}, todo{Title: "Test", Source: "One more thing."})}}
 	again := writeUp(t, f, n.ID, a)
-	if again.Title != n.Title || !strings.HasPrefix(again.Text, "## Summary\n\nThere was more.") || !strings.HasSuffix(again.Text, "## My notes\n\n"+text) {
+	if again.Title != n.Title || again.Text != strings.NewReplacer("It was about version 2.", "There was more.", "- Ben: Ship", "- ship!\n- Test").Replace(text) {
 		t.Errorf("after the second time the note is %q", again.Text)
 	}
 	if len(again.Proposals) != 2 || again.Proposals[0] != n.Proposals[0] || again.Proposals[1].Title != "Test" {
 		t.Errorf("after the second time it proposes %+v", again.Proposals)
+	}
+	if strings.Contains(a.asked[0], "It was about version 2.") {
+		t.Errorf("the agent is told its own words as if somebody had said them:\n%s", a.asked[0])
+	}
+}
+
+// TestWriteUp_Again checks what is left of the text when a recording goes on after its
+// write-up: only what the person typed, and the agent knows what they have corrected.
+func TestWriteUp_Again(t *testing.T) {
+	const first = "## Summary\n\nFirst."
+	for name, c := range map[string]struct {
+		change func(text string) string
+		typed  string // below the second write-up
+		told   string // to the agent beside the transcript
+	}{
+		"nothing typed":          {func(text string) string { return text }, "", ""},
+		"typed below":            {func(text string) string { return text + "\n\n## My notes\n\nAsk Ben." }, "\n\n## My notes\n\nAsk Ben.", "First."},
+		"typed under no heading": {func(text string) string { return "Ask Ben.\n\n" + text }, "\n\n## My notes\n\nAsk Ben.\n\n" + first, "First."},
+		"corrected": {func(text string) string {
+			return strings.Replace(text, "First.", "Second.", 1) + "\n\n## My notes\n\nAsk Ben."
+		}, "\n\n## My notes\n\nAsk Ben.", "An earlier summary, which this person may have corrected:\n\n## Summary\n\nSecond."},
+		"written up twice before": {func(text string) string {
+			return text + "\n\n## My notes\n\n" + text + "\n\n## My notes\n\nAsk Ben."
+		}, "\n\n## My notes\n\nAsk Ben.", "First."},
+	} {
+		f, _, n := newNote(t, notes.New{Title: "Plan", Transcript: []notes.Line{{Text: "We ship."}}})
+		n = writeUp(t, f, n.ID, &answers{texts: []string{answer(t, "First.")}})
+		if !strings.HasPrefix(n.Text, first) || strings.Contains(n.Text, "My notes") {
+			t.Fatalf("the note is %q", n.Text)
+		}
+		if _, err := f.Save(n.ID, n.Title, c.change(n.Text), n.Version); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.AddTranscript(n.ID, []notes.Line{{Text: "And more."}}); err != nil {
+			t.Fatal(err)
+		}
+		a := &answers{texts: []string{answer(t, "Last.")}}
+		again := writeUp(t, f, n.ID, a)
+		if left, _ := strings.CutPrefix(again.Text, strings.Replace(n.Text, "First.", "Last.", 1)); !strings.HasPrefix(left, c.typed) || c.typed == "" && left != "" || strings.Count(left, "Ask Ben.") > 1 {
+			t.Errorf("%s: the note is\n%s", name, again.Text)
+		}
+		if told := strings.Contains(a.asked[0], "First.") || strings.Contains(a.asked[0], "Second."); told != (c.told != "") || !strings.Contains(a.asked[0], c.told) {
+			t.Errorf("%s: the agent is asked\n%s", name, a.asked[0])
+		}
+	}
+}
+
+// TestWriteUp_AgainWhileTyped checks a save from before the second write-up.
+func TestWriteUp_AgainWhileTyped(t *testing.T) {
+	f, _, n := newNote(t, notes.New{Title: "Plan", Text: "One.", Transcript: []notes.Line{{Text: "We ship."}}})
+	n = writeUp(t, f, n.ID, &answers{texts: []string{answer(t, "First.")}})
+	if _, err := f.AddTranscript(n.ID, []notes.Line{{Text: "And more."}}); err != nil {
+		t.Fatal(err)
+	}
+	last := writeUp(t, f, n.ID, &answers{texts: []string{answer(t, "Last.")}})
+	for _, more := range []string{"", " Two."} {
+		saved, err := f.Save(n.ID, "Plan", n.Text+more, n.Version)
+		if err != nil || saved.Text != last.Text+more {
+			t.Errorf("a save of\n%s\ngives\n%s\n%v", n.Text+more, saved.Text, err)
+		}
 	}
 }
 
