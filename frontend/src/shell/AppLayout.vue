@@ -140,8 +140,9 @@ useShortcuts({
   background: var(--bg);
   border: 1px solid var(--rule);
   border-radius: var(--r-xl);
-  /* The card clips its corners; the page scrolls inside its own column. */
-  overflow: hidden;
+  /* The card clips its corners; the page scrolls inside its own column. What reaches out of it,
+     such as the blur of a bar, is no reason to move it. */
+  overflow: clip;
 }
 .rail-scrim {
   display: none;
