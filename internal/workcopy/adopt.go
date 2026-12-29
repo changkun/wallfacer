@@ -53,7 +53,7 @@ func (c Copy) adopt(ctx context.Context, branch, start string) error {
 		}
 	}
 	// From here on nothing needs what is in the person's repository, except for the commits.
-	if err := c.keep(ctx); err != nil {
+	if err := c.keepNow(ctx); err != nil {
 		return err
 	}
 	if entry != "" {

@@ -360,6 +360,20 @@ func TestRefresh_BringsTheRefsAndKeepsTheWork(t *testing.T) {
 	same(t, "x/y", at("x/y"), moved)
 }
 
+// Git lists neither a name of a branch that came later nor a branch without a commit as it does
+// the others.
+func TestRefresh_NamesWithoutACommitOfTheirOwn(t *testing.T) {
+	folder := aFolder(t)
+	c := aCopy(t, folder, "one")
+	git(t, folder, "update-ref", "refs/remotes/origin/release", "HEAD")
+	git(t, folder, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/release")
+	git(t, c.Dir, "checkout", "-q", "--orphan", "fresh")
+	git(t, folder, "branch", "fresh")
+	must(t, c.Refresh(t.Context()))
+	same(t, "the first branch of the remote", git(t, c.Dir, "symbolic-ref", "refs/remotes/origin/HEAD"), "refs/remotes/origin/release")
+	gitFails(t, c.Dir, "rev-parse", "--verify", "HEAD") // the agent is still at its beginning
+}
+
 // Git gives a new repository a first branch, whose name the person can use as well.
 func TestMake_BringsEveryBranch(t *testing.T) {
 	fresh := t.TempDir()

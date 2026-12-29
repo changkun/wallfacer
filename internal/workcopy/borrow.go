@@ -4,38 +4,34 @@
 package workcopy
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 )
 
 // A theirs is where the repository of the person has what a copy uses.
 type theirs struct {
-	folder  string
-	common  string // the repository, which several worktrees can share
-	own     string // what git keeps for this folder; the same as common unless it is a worktree
-	objects string
-	format  string // of the names of the objects
-	config  configuration
+	folder string
+	common string // the repository, which several worktrees can share
+	own    string // what git keeps for this folder; the same as common unless it is a worktree
+	config configuration
 }
 
 func lookAt(ctx context.Context, folder string) (theirs, error) {
-	out, err := output(ctx, folder, "rev-parse", "--path-format=absolute",
-		"--git-common-dir", "--absolute-git-dir", "--git-path", "objects", "--show-object-format")
+	place, err := gitfolder.Of(ctx, folder)
 	if err != nil {
 		return theirs{}, err
-	}
-	at := strings.Split(out, "\n")
-	if len(at) != 4 {
-		return theirs{}, fmt.Errorf("git says %q about %s", out, folder)
 	}
 	config, err := configured(ctx, folder)
 	if err != nil {
 		return theirs{}, err
 	}
-	return theirs{folder: folder, common: filepath.FromSlash(at[0]), own: filepath.FromSlash(at[1]), objects: at[2], format: at[3], config: config}, nil
+	return theirs{folder: folder, common: place.Common, own: place.Own, config: config}, nil
 }
 
 // borrow makes the repository of a copy whose work is on a branch, at a commit of the person's
@@ -61,11 +57,7 @@ func (c Copy) borrow(ctx context.Context, branch, start, commit string, more fun
 	if err := from.lend(ctx, next, branch); err != nil {
 		return err
 	}
-	work := "refs/heads/" + branch
-	if err := updateRefs(ctx, next, []string{"update " + startRef + " " + start, "update " + work + " " + commit}); err != nil {
-		return err
-	}
-	if err := run(ctx, next, "symbolic-ref", workRef, work); err != nil {
+	if err := from.fill(ctx, next, "refs/heads/"+branch, start, commit); err != nil {
 		return err
 	}
 	if more != nil {
@@ -79,11 +71,11 @@ func (c Copy) borrow(ctx context.Context, branch, start, commit string, more fun
 	return os.Rename(next, repo)
 }
 
-// lend makes a repository at repo that has the objects, the settings and the refs of theirs. It
-// is on the branch of the work from the beginning: a new repository is on the one that the
-// settings of the person name, often main, which would then count as the work and not be theirs.
+// lend makes a repository at repo that has the objects and the settings of theirs. It is on the
+// branch of the work from the beginning: a new repository is on the one that the settings of the
+// person name, often main, which would then count as the work and not be theirs.
 func (t theirs) lend(ctx context.Context, repo, branch string) error {
-	if err := run(ctx, filepath.Dir(repo), "init", "-q", "--bare", "--template=", "--initial-branch="+branch, "--object-format="+t.format, repo); err != nil {
+	if err := run(ctx, filepath.Dir(repo), "init", "-q", "--bare", "--template=", "--initial-branch="+branch, "--object-format="+cmp.Or(t.config.value("extensions.objectFormat"), "sha1"), repo); err != nil {
 		return err
 	}
 	info := filepath.Join(repo, "info")
@@ -92,10 +84,10 @@ func (t theirs) lend(ctx context.Context, repo, branch string) error {
 			return err
 		}
 	}
-	if err := os.WriteFile(filepath.Join(repo, "objects", "info", "alternates"), []byte(t.objects+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(repo, "objects", "info", "alternates"), []byte(filepath.ToSlash(filepath.Join(t.common, "objects"))+"\n"), 0o644); err != nil {
 		return err
 	}
-	if err := t.settle(ctx, repo); err != nil {
+	if err := t.settle(repo); err != nil {
 		return err
 	}
 	if err := copyIfNewer(filepath.Join(t.own, "info", "sparse-checkout"), filepath.Join(info, "sparse-checkout")); err != nil {
@@ -135,7 +127,7 @@ func (c Copy) Refresh(ctx context.Context) error {
 		err = from.refresh(ctx, c.repository())
 	}
 	if err == nil {
-		err = c.keep(ctx)
+		err = c.refreshRefs(ctx)
 	}
 	if err != nil {
 		return fmt.Errorf("bring the working copy of %s up to date: %w", c.Folder, err)
@@ -143,6 +135,23 @@ func (c Copy) Refresh(ctx context.Context) error {
 	return nil
 }
 
+// refreshRefs is Refresh for the branches and tags of both repositories.
+func (c Copy) refreshRefs(ctx context.Context) error {
+	theirs, err := refsOf(ctx, c.Folder, append([]string{c.kept()}, mirrored...)...)
+	if err != nil {
+		return err
+	}
+	ours, err := refsOf(ctx, c.repository(), append([]string{"refs/wallfacer"}, mirrored...)...)
+	if err != nil {
+		return err
+	}
+	if err := c.mirror(ctx, theirs, ours); err != nil {
+		return err
+	}
+	return c.keep(ctx, theirs, ours)
+}
+
+// refresh brings the settings and the files of theirs into a copy.
 func (t theirs) refresh(ctx context.Context, repo string) error {
 	if err := t.writeSettings(ctx, repo); err != nil {
 		return err
@@ -152,10 +161,7 @@ func (t theirs) refresh(ctx context.Context, repo string) error {
 			return err
 		}
 	}
-	if err := t.copyShallow(repo); err != nil {
-		return err
-	}
-	return t.mirror(ctx, repo)
+	return t.copyShallow(repo)
 }
 
 // copyShallow tells the copy where the history of theirs ends, in a repository that does not
