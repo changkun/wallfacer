@@ -211,7 +211,7 @@ What happened to a task is a list of events that only grows. An event has a numb
 | `span_start`, `span_end` | a phase and a label that mark the beginning and end of a piece of work |
 | `prompt_round`, `prompt_round_revert` | a change of the prompt that was made in the chat, and its undoing |
 
-The trigger of a `state_change` says who or what caused it: `user`, `feedback`, `auto_promote`, `auto_retry`, `auto_test`, `auto_submit`, `sync`, `recovery` or `system`.
+The trigger of a `state_change` says who or what caused it: `user`, `feedback`, `auto_promote`, `auto_retry`, `auto_test`, `auto_submit`, `sync`, `recovery` or `system`. A task that was made by itself has `issue` or `error`, by what it is for.
 
 `ComputeSpans` pairs the beginning and end of each span, and the timeline of a task is drawn from the result. A span without an end is returned with an empty end time. When the same phase and label begin twice, the later beginning counts. The steps of a landing have the phase `commit`, and the name of the step (`store.LandingStep`) or `cleanup` as the label. The timeline shows them as one row (`frontend/src/task/open/spans.ts`).
 
