@@ -200,7 +200,10 @@ const (
 	FailureCategoryModelCredential FailureCategory = "model_credential_missing"
 	// FailureCategorySilent marks a task that waits because its agent printed nothing for
 	// too long and was ended.
-	FailureCategorySilent  FailureCategory = "silent"
+	FailureCategorySilent FailureCategory = "silent"
+	// FailureCategoryHook marks a task of which a hook has not passed that has to before an
+	// agent can work. The same command would fail again, so it is not retried by itself.
+	FailureCategoryHook    FailureCategory = "hook"
 	FailureCategoryUnknown FailureCategory = "unknown"
 )
 
@@ -217,6 +220,7 @@ func ParseFailureCategory(raw string) (FailureCategory, bool) {
 		FailureCategoryCommit,
 		FailureCategoryModelCredential,
 		FailureCategorySilent,
+		FailureCategoryHook,
 		FailureCategoryUnknown:
 		return category, true
 	default:

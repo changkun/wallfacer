@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -27,6 +28,11 @@ type hookEnd struct {
 	output string
 }
 
+// runOf is a run of a hook on the files of a tree.
+func runOf(hook hooks.Hook, on hooks.Work, tree string) store.HookRun {
+	return store.HookRun{Name: hook.Label(), Moment: on.Moment, Of: hook.Of(), Folder: on.Folder, Trees: map[string]string{on.Folder: tree}}
+}
+
 // runHook runs a hook on the work of a task and stores the run. What has passed on the same
 // files is not run again. The error is about what is around the hook, and not about the hook.
 func (t taskRecord) runHook(ctx context.Context, hook hooks.Hook, on hooks.Work) (hookEnd, error) {
@@ -34,7 +40,7 @@ func (t taskRecord) runHook(ctx context.Context, hook hooks.Hook, on hooks.Work)
 	if err != nil {
 		return hookEnd{}, err
 	}
-	run := store.HookRun{Name: hook.Label(), Moment: on.Moment, Of: hook.Of(), Folder: on.Folder, Trees: map[string]string{on.Folder: tree}}
+	run := runOf(hook, on, tree)
 	task, err := t.read()
 	if err != nil {
 		return hookEnd{}, err
@@ -42,12 +48,16 @@ func (t taskRecord) runHook(ctx context.Context, hook hooks.Hook, on hooks.Work)
 	if task.HasPassed(run) {
 		return hookEnd{how: hooks.Passed}, nil
 	}
+	return t.execHook(ctx, hook, on, run, io.Discard)
+}
+
+// execHook runs a hook and stores the run. What it prints goes to beside as well, while it runs.
+func (t taskRecord) execHook(ctx context.Context, hook hooks.Hook, on hooks.Work, run store.HookRun, beside io.Writer) (end hookEnd, err error) {
 	if run.ID, err = t.store.BeginHook(t.ctx, t.id, run); err != nil {
 		return hookEnd{}, err
 	}
 	var printed hooks.Output
-	end := hookEnd{}
-	end.how, end.err = hook.Exec(ctx, on, &printed)
+	end.how, end.err = hook.Exec(ctx, on, io.MultiWriter(&printed, beside))
 	end.output = printed.String()
 	t.check("how a hook has ended", t.store.EndHook(t.ctx, t.id, run.ID, end.how, end.output))
 	return end, nil

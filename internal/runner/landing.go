@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -375,6 +376,9 @@ func (l *landing) bring(task *store.Task, parts []*part) error {
 		if p.empty || p.published {
 			continue
 		}
+		if err := l.makeReady(p); err != nil {
+			return err
+		}
 		for _, hook := range l.hooks(p) {
 			if err := l.step(store.StepCheck, hook.Limit(hooks.Landing), func(ctx context.Context) error { return l.runHook(ctx, p, hook) }); err != nil {
 				return err
@@ -666,6 +670,37 @@ func (l *landing) runHook(ctx context.Context, p *part, hook hooks.Hook) error {
 	if err := errors.Join(err, dropChanges(context.WithoutCancel(ctx), p.worktree, p.tip)); err != nil {
 		return err
 	}
+	return l.judge(p, hook, end)
+}
+
+// makeReady has the working copy of a part ready for the hooks that run before it is published.
+// The commits that came in can ask for other packages, and the files can have been away.
+func (l *landing) makeReady(p *part) error {
+	limit := time.Duration(0)
+	for _, hook := range l.r.choicesOf(l.home).HooksAt(p.folder, hooks.Made) {
+		limit += hook.Limit(hooks.Made)
+	}
+	if limit == 0 || len(l.hooks(p)) == 0 {
+		return nil
+	}
+	ready := making{
+		taskRecord: l.taskRecord, r: l.r, folders: []string{p.folder}, inLine: true, beside: io.Discard,
+		tidy: func(ctx context.Context, _ hooks.Hook, on hooks.Work, _ string) error {
+			return dropChanges(ctx, on.Copy, p.tip)
+		},
+	}
+	return l.step(store.StepCheck, limit+constants.LandingStepTimeout, func(ctx context.Context) error {
+		err := ready.run(ctx)
+		if failed, ok := errors.AsType[*notReady](err); ok {
+			return l.judge(p, failed.hook, failed.hookEnd)
+		}
+		return err
+	})
+}
+
+// judge returns what follows from how a hook has ended on the work of a part, which is nothing
+// when it has passed.
+func (l *landing) judge(p *part, hook hooks.Hook, end hookEnd) error {
 	line := hook.Line()
 	switch end.how {
 	case hooks.Passed:

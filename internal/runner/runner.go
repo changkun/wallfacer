@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"golang.org/x/sync/semaphore"
 	"latere.ai/x/pkg/circuitbreaker"
 	"latere.ai/x/pkg/envutil"
 	"latere.ai/x/pkg/metrics"
@@ -99,7 +100,9 @@ type Runner struct {
 	binaries         harness.Binaries                 // see RunnerConfig.Binaries
 	promptsMgr       *prompts.Manager                 // prompt template manager
 	copies           keylock.Locks[uuid.UUID]         // for the working copies of each task
+	making           keylock.Locks[uuid.UUID]         // for the hooks that make the copies of each task ready
 	uses             uses                             // of their files, outside of a run
+	hookPlaces       *semaphore.Weighted              // of the hooks that run at the same time
 	line             line                             // the accepted work and its turn to land
 	changed          changedFiles                     // what the tasks have changed
 	working          workingAgents                    // the agents that work on a task right now
@@ -289,6 +292,7 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 		rules:            cfg.Rules,
 		silence:          cfg.Silence,
 		previews:         preview.New(),
+		hookPlaces:       semaphore.NewWeighted(constants.MaxHooksAtOnce),
 	}
 	agentsDir, flowsDir := cfg.AgentsDir, cfg.FlowsDir
 	r.defined = pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0))

@@ -73,6 +73,10 @@ const FetchErrorGracePeriod = 5 * time.Minute
 // others wait for it. A hook has a limit of its own.
 const LandingStepTimeout = 10 * time.Minute
 
+// MaxHooksAtOnce is how many commands of hooks run at the same time on a computer, before an
+// agent works and after. One can build the whole project. Where work lands, its line is the limit.
+const MaxHooksAtOnce = 2
+
 // LandingOutputLimit is how much an agent is told of what a failed hook printed,
 // in bytes from its end.
 const LandingOutputLimit = 8 << 10

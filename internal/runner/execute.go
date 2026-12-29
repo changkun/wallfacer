@@ -170,6 +170,10 @@ func (x *taskRun) setUp(ctx context.Context) (finish func(), ok bool) {
 		return nil, false
 	}
 	x.stepsStopped()
+	if !x.makeReady(ctx) {
+		stop()
+		return nil, false
+	}
 	if x.testing {
 		x.testedOn(x.r.builtOn(ctx, x.id))
 		return stop, true
