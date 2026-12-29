@@ -4,7 +4,6 @@
 package workcopy
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -55,7 +54,7 @@ func (c Copy) borrow(ctx context.Context, branch, start, commit string, more fun
 	if err := os.MkdirAll(filepath.Dir(repo), 0o755); err != nil {
 		return err
 	}
-	if err := from.lend(ctx, next, branch); err != nil {
+	if err := from.lend(ctx, next); err != nil {
 		return err
 	}
 	if err := from.fill(ctx, next, "refs/heads/"+branch, start, commit); err != nil {
@@ -72,20 +71,17 @@ func (c Copy) borrow(ctx context.Context, branch, start, commit string, more fun
 	return wholefile.Rename(next, repo)
 }
 
-// lend makes a repository at repo that has the objects and the settings of theirs. It is on the
-// branch of the work from the beginning: a new repository is on the one that the settings of the
-// person name, often main, which would then count as the work and not be theirs.
-func (t theirs) lend(ctx context.Context, repo, branch string) error {
-	if err := run(ctx, filepath.Dir(repo), "init", "-q", "--bare", "--template=", "--initial-branch="+branch, "--object-format="+cmp.Or(t.config.value("extensions.objectFormat"), "sha1"), repo); err != nil {
-		return err
-	}
-	info := filepath.Join(repo, "info")
-	for _, dir := range []string{info, filepath.Join(repo, "objects", "info")} {
+// lend makes a repository at repo that has the objects and the settings of theirs, and no refs. The
+// files are those that git itself would make: three of its starts are most of the time that a copy
+// takes on Windows.
+func (t theirs) lend(ctx context.Context, repo string) error {
+	info, borrowed := filepath.Join(repo, "info"), filepath.Join(repo, "objects", "info")
+	for _, dir := range []string{info, borrowed, filepath.Join(repo, "refs")} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return err
 		}
 	}
-	if err := os.WriteFile(filepath.Join(repo, "objects", "info", "alternates"), []byte(filepath.ToSlash(filepath.Join(t.common, "objects"))+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(borrowed, "alternates"), []byte(filepath.ToSlash(filepath.Join(t.common, "objects"))+"\n"), 0o644); err != nil {
 		return err
 	}
 	if err := t.settle(repo); err != nil {

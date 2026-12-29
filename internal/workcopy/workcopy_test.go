@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -452,6 +453,25 @@ func starts(t *testing.T, do func(t *testing.T)) (commands []string) {
 		}
 	}
 	return commands
+}
+
+// The settings are read, what the copy borrows is kept, and the files are written. A repository is made
+// without git, with what git itself would put into it.
+func TestMake_WithFewStartsOfGit(t *testing.T) {
+	folder := aFolder(t)
+	git(t, folder, "tag", "-a", "-m", "with a text", "v1")
+	git(t, folder, "update-ref", "refs/remotes/origin/main", "HEAD")
+	git(t, folder, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+	c, start := workcopy.Copy{Folder: folder, Dir: filepath.Join(t.TempDir(), "app")}, git(t, folder, "rev-parse", "HEAD")
+	if got := starts(t, func(t *testing.T) { must(t, c.Make(t.Context(), "task/one", start)) }); !slices.Equal(got, []string{"config", "update-ref", "checkout"}) {
+		t.Errorf("it took %q", got)
+	}
+	git(t, c.Dir, "fsck", "--strict")
+	same(t, "the refs", git(t, c.Dir, "for-each-ref", "--format=%(refname) %(*objecttype) %(symref)", "refs/heads", "refs/remotes", "refs/tags"),
+		"refs/heads/main  \nrefs/heads/task/one  \nrefs/remotes/origin/HEAD  refs/remotes/origin/main\nrefs/remotes/origin/main  \nrefs/tags/v1 commit")
+	git(t, c.Dir, "pack-refs", "--all")
+	same(t, "the tag", git(t, c.Dir, "describe"), "v1")
+	same(t, "what has changed", git(t, c.Dir, "status", "--porcelain"), "")
 }
 
 // The work comes with what an agent has merged, however much it is, and nothing is brought twice.

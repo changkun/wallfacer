@@ -21,37 +21,25 @@ const settingsFile = "wallfacer-config"
 func (t theirs) settle(repo string) error {
 	// What git asks before it knows which repository it is in, it reads from the configuration
 	// itself and not from one that is included. So of the person's repository neither the
-	// place of the files holds here nor how it keeps its refs. Where a partial clone gets
-	// the rest from has to be said again.
-	set := []setting{{"core.bare", "false", true}}
-	if remote := t.config.value("extensions.partialClone"); remote != "" {
-		set = append(set, setting{"core.repositoryformatversion", "1", true}, setting{"extensions.partialClone", remote, true})
+	// place of the files holds here nor how it keeps its refs. How objects are named, and where a
+	// partial clone gets the rest from, has to be said again.
+	var extensions []setting
+	for _, name := range []string{"extensions.objectFormat", "extensions.partialClone"} {
+		if value := t.config.value(name); value != "" {
+			extensions = append(extensions, setting{name, value, true})
+		}
 	}
-	isSet := func(name string) bool {
-		return slices.ContainsFunc(set, func(s setting) bool { return s.name == "core."+name })
-	}
-	path := filepath.Join(repo, "config")
-	own, err := os.ReadFile(path)
-	if err != nil {
-		return err
+	version := "0" // in which extensions do not count
+	if len(extensions) > 0 {
+		version = "1"
 	}
 	var file strings.Builder
 	setting{"include.path", settingsFile, true}.write(&file) // first, because of two the later counts
-	for line := range strings.Lines(string(own)) {
-		name, _, _ := strings.Cut(strings.TrimSpace(line), " = ")
-		if !isSet(name) && (!slices.Contains(ofTheDisk, name) || t.config.last("core."+name).name == "") {
-			file.WriteString(line)
-		}
-	}
-	for _, s := range set {
+	for _, s := range append([]setting{{"core.repositoryformatversion", version, true}, {"core.bare", "false", true}}, extensions...) {
 		s.write(&file)
 	}
-	return replace(path, []byte(file.String()))
+	return replace(filepath.Join(repo, "config"), []byte(file.String()))
 }
-
-// ofTheDisk are settings of the section core that git writes into a new repository after a look
-// at the disk. What the person's repository says about them counts more.
-var ofTheDisk = []string{"filemode", "symlinks", "ignorecase", "precomposeunicode"}
 
 func (t theirs) writeSettings(ctx context.Context, repo string) error {
 	var file strings.Builder

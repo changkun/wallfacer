@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
@@ -43,8 +44,8 @@ func (c Copy) deliver(ctx context.Context, commit string) error {
 		return err
 	}
 	since := commit + "\n"
-	for object := range known {
-		since += "^" + object + "\n"
+	if len(known) > 0 {
+		since += "^" + strings.Join(slices.Sorted(maps.Keys(known)), "\n^") + "\n"
 	}
 	if err := c.hasBeginning(ctx, since); err != nil {
 		return err

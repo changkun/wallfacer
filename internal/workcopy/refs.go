@@ -6,6 +6,7 @@ package workcopy
 import (
 	"context"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -62,21 +63,42 @@ func (t theirs) fill(ctx context.Context, repo, work, start, commit string) erro
 	if err != nil {
 		return err
 	}
+	all := refs{at: map[string]string{startRef: start, work: commit}, sameAs: map[string]string{"HEAD": work, workRef: work}}
 	stays := map[string]bool{work: true}
-	changed := []string{"update " + startRef + " " + start, "update " + work + " " + commit}
 	for ref, object := range from.at {
 		if !stays[ref] && !inTheWay(ref, stays) {
-			changed = append(changed, "update "+ref+" "+object)
+			all.at[ref] = object
 		}
 	}
-	slices.Sort(changed)
-	if err := updateRefs(ctx, repo, changed); err != nil {
+	for name, ref := range from.sameAs {
+		if !stays[name] && !inTheWay(name, stays) {
+			all.sameAs[name] = ref
+		}
+	}
+	return all.write(repo)
+}
+
+// write puts all refs into a repository that has none, in the files that git has them in: one with
+// a line for each, and one for each other name.
+func (r refs) write(repo string) error {
+	var list strings.Builder
+	list.WriteString("# pack-refs with: sorted \n")
+	for _, ref := range slices.Sorted(maps.Keys(r.at)) {
+		list.WriteString(r.at[ref] + " " + ref + "\n")
+	}
+	if err := os.WriteFile(filepath.Join(repo, "packed-refs"), []byte(list.String()), 0o644); err != nil {
 		return err
 	}
-	if err := run(ctx, repo, "symbolic-ref", workRef, work); err != nil {
-		return err
+	for name, ref := range r.sameAs {
+		file := filepath.Join(repo, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(file, []byte("ref: "+ref+"\n"), 0o644); err != nil {
+			return err
+		}
 	}
-	return nameRefs(ctx, repo, from.sameAs, nil, len(changed))
+	return nil
 }
 
 // nameRefs gives a repository the other names of refs that it does not have, after so many refs
