@@ -12,7 +12,10 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/pkg/wait/waittest"
+
 	"latere.ai/x/wallfacer/internal/project"
+	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -282,5 +285,57 @@ func TestProjects_Specs(t *testing.T) {
 		if want := map[string]string{"specs/export/csv.md": reports.ID}[task.SpecSourcePath]; task.Project != want {
 			t.Errorf("the task of %s is in %q, want %q", task.SpecSourcePath, task.Project, want)
 		}
+	}
+}
+
+// TestProjects_Alone has the agents of a project change the board by themselves, unless a rule
+// of the organization lets nothing start without a person. The rule leaves the choice as it is.
+func TestProjects_Alone(t *testing.T) {
+	t.Parallel()
+	repo := atHost(t)
+	a := newAPI(t, repo).follows(t, repo)
+	reports := a.project(t, "Reports", "")
+	at := "/projects/" + reports.ID
+	now := func() (alone bool, held string) {
+		t.Helper()
+		rec := a.do(http.MethodGet, "/projects", "")
+		wantReply(t, rec, http.StatusOK, "")
+		p := decode[struct {
+			Projects []struct {
+				Alone bool   `json:"alone"`
+				Held  string `json:"alone_held"`
+			}
+		}](t, rec).Projects[1]
+		return p.Alone, p.Held
+	}
+	if alone, held := now(); alone || held != "" {
+		t.Errorf("a new project does it alone: %t, held by %q", alone, held)
+	}
+	wantReply(t, a.do(http.MethodPatch, at, `{"alone":true}`), http.StatusOK, `"alone":true`)
+	wantReply(t, a.do(http.MethodPatch, at, `{"goal":"One file."}`), http.StatusOK, `"alone":true`)
+
+	page := a.connect(t, "", "")
+	a.says(t, rules.Rules{Alone: rules.AloneNothing})
+	const why = "Acme does not allow automatic starts."
+	waittest.For(t, waitLimit, func() bool {
+		select {
+		case got := <-page.projects:
+			return strings.Contains(got, why)
+		default:
+			return false
+		}
+	})
+	if alone, held := now(); !alone || held != why {
+		t.Errorf("under the rule, the project does it alone: %t, held by %q", alone, held)
+	}
+	wantRule(t, a.do(http.MethodPatch, at, `{"alone":true}`), "rule_alone", rules.RuleAlone)
+	wantReply(t, a.do(http.MethodPatch, at, `{"name":"Export"}`), http.StatusOK, why)
+	a.says(t, rules.Rules{Alone: rules.AloneStart})
+	if alone, held := now(); !alone || held != "" {
+		t.Errorf("without the rule, the project does it alone: %t, held by %q", alone, held)
+	}
+	wantReply(t, a.do(http.MethodPatch, at, `{"alone":false}`), http.StatusOK, `"name":"Export"`)
+	if alone, _ := now(); alone {
+		t.Error("the project does it alone after that was switched off")
 	}
 }
