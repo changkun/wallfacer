@@ -5,11 +5,8 @@ import { plural } from '../lib/format';
 import { within, withoutArchive } from '../lib/paths';
 import type { Sign } from './commentLines';
 import type { FileTab } from './editorTabs';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 
-/** The path of a file in its folder. An archived spec has the comments that it had before. */
-function pathOf(tab: FileTab): string {
-  return withoutArchive(within(tab.path, [tab.workspace])?.label ?? '');
-}
 
 /**
  * asSaved says whether the text in the editor is the one on disk. In any other the lines are
@@ -17,12 +14,12 @@ function pathOf(tab: FileTab): string {
  */
 export function useCommentsHere(tab: Ref<FileTab | undefined>, asSaved: () => boolean) {
   const threads = useThreadStore();
+  const workspace = useOpenWorkspaceStore();
   const all = computed(() => threads.of(''));
-  const here = computed(() => {
-    const at = tab.value;
-    const path = at && pathOf(at);
-    return at ? all.value.filter((t) => t.path === path && (!t.folder || t.folder === at.workspace)) : [];
-  });
+  /** The folder and the path of the file, as comments name it. */
+  const at = computed(() => tab.value && (workspace.specIn(tab.value.path)
+    ?? { folder: tab.value.workspace, path: withoutArchive(within(tab.value.path, [tab.value.workspace])?.label ?? '') }));
+  const here = computed(() => (at.value ? all.value.filter((t) => t.path === at.value!.path && (!t.folder || t.folder === at.value!.folder)) : []));
   watch(() => tab.value?.version, (_now, before) => { if (before) void threads.load(''); });
 
   const byLine = computed(() => {
@@ -63,7 +60,7 @@ export function useCommentsHere(tab: Ref<FileTab | undefined>, asSaved: () => bo
   }
   async function write(words: string) {
     const known = new Set(all.value.map((t) => t.id));
-    await threads.begin('', { ...writing.value!, folder: tab.value!.workspace, path: pathOf(tab.value!), text: words });
+    await threads.begin('', { ...writing.value!, ...at.value!, text: words });
     for (const t of all.value) if (!known.has(t.id)) opened.value.add(t.id);
     stop();
   }

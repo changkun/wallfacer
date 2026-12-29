@@ -29,17 +29,18 @@ The gear beside a workspace in the menu opens its settings. Every change is save
 | Setting | What it does |
 |---|---|
 | **Name** | What the workspace is called. |
+| **Specs** | [Where the specs are](plan.md#where-specs-are): in the app, or in a folder of the repository. |
 | **Parallel tasks** | How many tasks can run at the same time. If empty, the default under Settings › Execution applies. |
 | **Parallel tests** | The same for tests. |
 | **Turns without you before a pause** | How many times in a row tasks can message each other without you. Then the task waits for you. The default is 5; 0 means no limit. See [Messages between tasks](board.md#messages-between-tasks). |
 | **Share notes with agents** | Whether agents in tasks and chats can read its [notes](notes.md). |
 | **Team** | To which organization the workspace belongs, sharing the board with it, and what the board is called there. It is there once the computer is [connected to a server](plan.md#connecting-to-a-server). See [Team](team.md). |
-| **Folders** | Add folders, with the folder window or by their path, or remove them. The tasks stay, whatever you change. |
+| **Folders** | Add folders, with the folder window or by their path, or remove them. The tasks stay, whatever you change. Specs in the app of a removed folder are hidden until you add it again. |
 | **Start command** | The commands that a [preview](preview.md) of a task runs. |
 | **Hooks** | What runs in every task, such as the installation of packages, your tests, or an agent that looks at the result. See [Hooks](#hooks). |
 | **Shipping** | How a finished task is merged and released. See [Shipping](shipping.md#setup). |
 | **Linear teams** | The teams whose issues a [new task](board.md#a-task-from-an-issue) can begin with. **All teams** is what counts while none is on. It is there once [Linear is connected](configuration.md#linear). |
-| **Delete workspace…** | Deletes its tasks, with their working copies and branches, their history, its chats, notes, drawings and [pages](files.md#pages) for good. The files in its folders stay as they are. |
+| **Delete workspace…** | Deletes its tasks, with their working copies and branches, their history, its chats, notes, drawings and [pages](files.md#pages) for good, and specs in the app when no other workspace has their folder. The files in its folders stay as they are. |
 
 A workspace marked **No folder** has tasks of an earlier version of Wallfacer, which did not store where their project is. Open its settings and add the folder to use it again.
 

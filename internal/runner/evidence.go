@@ -65,7 +65,7 @@ func (x *taskRun) openEvidence(ctx context.Context) {
 	x.check("the evidence of a task", err)
 	s.entries = evidence.Carry(before, s.given)
 	if x.task.Unchanged { // until this run has ended, nobody knows
-		x.check("that files can change", x.store.SetUnchanged(x.ctx, x.id, false))
+		x.filesUnchanged(false)
 	}
 	if err := x.layOutEvidence(before); err != nil {
 		logger.Runner.Warn("an agent does not find its earlier evidence", "task", x.id, "error", err)
@@ -208,7 +208,7 @@ func (x *taskRun) takeEvidence(ctx context.Context, w *worker, out *agentOutput,
 		now = x.pause(now)
 	}
 	evidence.Follow(s.entries, now.Entries, changed)
-	s.missing, s.pauses = append(now.Missing, evidence.ToRepeat(now.Entries)...), now.Question != ""
+	s.missing, s.pauses = slices.Concat(now.Missing, evidence.ToRepeat(now.Entries)), now.Question != ""
 	if len(now.Entries) == 0 || !changed && slices.Equal(now.Entries, s.entries) {
 		return
 	}
@@ -400,7 +400,7 @@ func (x *taskRun) sayUnchanged(ctx context.Context) {
 			return
 		}
 	}
-	x.check("that no file has changed", x.store.SetUnchanged(x.ctx, x.id, true))
+	x.filesUnchanged(true)
 }
 
 // isNeeded reports whether the task goes on after this run, so that its work is not finished: it

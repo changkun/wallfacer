@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"maps"
-	"path/filepath"
 	"slices"
 
 	"github.com/google/uuid"
@@ -120,10 +119,10 @@ type Refusal struct {
 	Err  error
 }
 
-// PlanDispatch looks up the specs at the given paths in folders and decides what becomes a
-// task. A parent stands for the leaves below it. What they depend on can be in any folder of
+// PlanDispatch looks up the specs at the given paths in places and decides what becomes a
+// task. A parent stands for the leaves below it. What they depend on can be in any place of
 // the workspace, and one that names something else is refused. Nothing is changed.
-func PlanDispatch(folders, workspace, paths []string) DispatchPlan {
+func PlanDispatch(places, workspace []Place, paths []string) DispatchPlan {
 	var plan DispatchPlan
 	planned := map[string]bool{}
 	add := func(path string, withParent bool) {
@@ -131,7 +130,7 @@ func PlanDispatch(folders, workspace, paths []string) DispatchPlan {
 			return
 		}
 		planned[path] = true
-		p, err := planSpec(folders, workspace, path, withParent)
+		p, err := planSpec(places, workspace, path, withParent)
 		if err != nil {
 			plan.Refused = append(plan.Refused, Refusal{path, err})
 			return
@@ -139,7 +138,7 @@ func PlanDispatch(folders, workspace, paths []string) DispatchPlan {
 		plan.Specs = append(plan.Specs, p)
 	}
 	for _, path := range paths {
-		f, found := Find(folders, path)
+		f, found := Find(places, path)
 		if !found || IsLeafPath(f.Abs) {
 			add(path, false)
 			continue
@@ -154,7 +153,7 @@ func PlanDispatch(folders, workspace, paths []string) DispatchPlan {
 			add(leaf, true)
 		}
 		for _, draft := range drafts {
-			if d, found := Find(folders, draft); found && !slices.Contains(plan.Promote, d) {
+			if d, found := Find(places, draft); found && !slices.Contains(plan.Promote, d) {
 				plan.Promote = append(plan.Promote, d)
 			}
 		}
@@ -163,8 +162,8 @@ func PlanDispatch(folders, workspace, paths []string) DispatchPlan {
 	return plan
 }
 
-func planSpec(folders, workspace []string, path string, withParent bool) (PlannedSpec, error) {
-	f, found := Find(folders, path)
+func planSpec(places, workspace []Place, path string, withParent bool) (PlannedSpec, error) {
+	f, found := Find(places, path)
 	if !found {
 		return PlannedSpec{}, ErrNotFound
 	}
@@ -180,7 +179,7 @@ func planSpec(folders, workspace []string, path string, withParent bool) (Planne
 
 // dispatchableBelow returns the paths of the leaves below a validated parent, and
 // of its parents that are drafts.
-func (f File) dispatchableBelow(workspace []string) (leaves, drafts []string, err error) {
+func (f File) dispatchableBelow(workspace []Place) (leaves, drafts []string, err error) {
 	s, err := f.Read()
 	if err != nil {
 		return nil, nil, err
@@ -191,7 +190,7 @@ func (f File) dispatchableBelow(workspace []string) (leaves, drafts []string, er
 	if err := f.checkDependencies(workspace, s); err != nil {
 		return nil, nil, err
 	}
-	tree, err := BuildTree(filepath.Join(f.Folder, "specs"))
+	tree, err := f.Tree()
 	if err != nil {
 		return nil, nil, err
 	}
@@ -213,7 +212,7 @@ func (f File) dispatchableBelow(workspace []string) (leaves, drafts []string, er
 // linkDependencies fills in the tasks that each planned spec waits for: those of
 // the same plan and those that are on the board. An open dependency without a
 // task holds nothing up; the tree names it in [Readiness].
-func (p *DispatchPlan) linkDependencies(workspace []string) {
+func (p *DispatchPlan) linkDependencies(workspace []Place) {
 	taskOf := map[string]string{} // by where the file of the spec is
 	for _, s := range p.Specs {
 		taskOf[s.File.Abs] = s.TaskID.String()
@@ -265,12 +264,12 @@ func (p *DispatchPlan) Link() (undo func() error, err error) {
 	return undo, nil
 }
 
-// changes returns what the plan does to the specs, one change for each folder.
+// changes returns what the plan does to the specs, one change for each place.
 func (p *DispatchPlan) changes() []Change {
-	byFolder := map[string]Change{}
+	byPlace := map[Place]Change{}
 	add := func(f File, fields map[string]any) {
-		c := byFolder[f.Folder]
-		byFolder[f.Folder] = Change{folder: f.Folder, turns: append(c.turns, f.with(fields))}
+		c := byPlace[f.Place]
+		byPlace[f.Place] = Change{place: f.Place, turns: append(c.turns, f.with(fields))}
 	}
 	for _, s := range p.Specs {
 		add(s.File, map[string]any{"dispatched_task_id": s.TaskID.String(), "status": string(StatusValidated)})
@@ -278,7 +277,7 @@ func (p *DispatchPlan) changes() []Change {
 	for _, f := range p.Promote {
 		add(f, map[string]any{"status": string(StatusValidated)})
 	}
-	return slices.Collect(maps.Values(byFolder))
+	return slices.Collect(maps.Values(byPlace))
 }
 
 // Commit commits what Link wrote.
@@ -286,6 +285,6 @@ func (p *DispatchPlan) Commit(ctx context.Context) { CommitAll(ctx, p.linked, "d
 
 // Unlink takes the task out of a dispatched spec. The caller commits, with [CommitAll].
 func (f File) Unlink() (Change, error) {
-	c := Change{folder: f.Folder, turns: []turn{f.with(map[string]any{"dispatched_task_id": nil, "status": string(StatusValidated)})}}
+	c := Change{place: f.Place, turns: []turn{f.with(map[string]any{"dispatched_task_id": nil, "status": string(StatusValidated)})}}
 	return c, c.make()
 }

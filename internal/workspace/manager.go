@@ -13,6 +13,7 @@ import (
 	"sync"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/specplace"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -54,6 +55,7 @@ type Config struct {
 // a store is never closed under a request or an agent.
 type Manager struct {
 	Config
+	specs *specplace.Keeper
 
 	// persistMu makes one read, change and write of the list at a time. It is
 	// never taken while mu is held.
@@ -74,7 +76,7 @@ type Manager struct {
 
 // NewManager returns a manager with no workspace open.
 func NewManager(cfg Config) *Manager {
-	return &Manager{Config: cfg, open: map[string]*openWorkspace{}, subs: map[int]chan struct{}{}}
+	return &Manager{Config: cfg, specs: specplace.New(cfg.ConfigDir), open: map[string]*openWorkspace{}, subs: map[int]chan struct{}{}}
 }
 
 // Open opens the tasks of a workspace, or joins those who have it open already,

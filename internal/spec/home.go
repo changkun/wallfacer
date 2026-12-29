@@ -16,22 +16,22 @@ import (
 // name the same (spec_system_empty.tmpl).
 const firstTrack = "default"
 
-// A Home is where new specs go: a track in a folder of the workspace.
+// A Home is where new specs go: a track of the specs of a workspace folder.
 type Home struct {
-	Folder string
-	Track  string
-	open   int // specs that are neither complete nor archived
-	all    int
+	Place Place
+	Track string
+	open  int // specs that are neither complete nor archived
+	all   int
 }
 
 // HomeOf returns where a new spec of the workspace goes: to the track with most open specs.
 // Without an open one it is the track with most specs, archived ones too, or a directory
 // that is there for them. A track that is named is looked for in all folders first. In a
 // workspace without specs it is made in the first folder.
-func HomeOf(folders []string, track string) Home {
+func HomeOf(places []Place, track string) Home {
 	var homes []Home
-	for _, folder := range folders {
-		homes = append(homes, homesIn(folder)...)
+	for _, place := range places {
+		homes = append(homes, homesIn(place)...)
 	}
 	named := slices.DeleteFunc(slices.Clone(homes), func(h Home) bool { return h.Track != track })
 	if len(named) > 0 {
@@ -42,28 +42,27 @@ func HomeOf(folders []string, track string) Home {
 		// Of equals the first is taken: of the first folder, and by name in it.
 		slices.SortStableFunc(homes, func(a, b Home) int { return cmp.Or(b.open-a.open, b.all-a.all) })
 		home = homes[0]
-	} else if len(folders) > 0 {
-		home.Folder = folders[0]
+	} else if len(places) > 0 {
+		home.Place = places[0]
 	}
 	home.Track = cmp.Or(track, home.Track)
 	return home
 }
 
-// homesIn returns the tracks of a folder by name. One whose specs cannot be read has none.
-func homesIn(folder string) []Home {
-	dir := filepath.Join(folder, "specs")
-	entries, err := folderlist.Read(dir)
+// homesIn returns the tracks of a place by name. One whose specs cannot be read has none.
+func homesIn(place Place) []Home {
+	entries, err := folderlist.Read(place.Dir)
 	if err != nil {
 		return nil
 	}
-	tree, err := BuildTree(dir)
+	tree, err := place.Tree()
 	if err != nil {
 		return nil
 	}
 	tracks := map[string]*Home{}
 	for _, e := range entries {
 		if e.IsDir() && !strings.HasPrefix(e.Name(), ".") && filepath.Ext(e.Name()) != ".md" {
-			tracks[e.Name()] = &Home{Folder: folder, Track: e.Name()}
+			tracks[e.Name()] = &Home{Place: place, Track: e.Name()}
 		}
 	}
 	for path, node := range tree.All {
@@ -72,7 +71,7 @@ func homesIn(folder string) []Home {
 			continue
 		}
 		if tracks[track] == nil { // all of its specs are archived
-			tracks[track] = &Home{Folder: folder, Track: track}
+			tracks[track] = &Home{Place: place, Track: track}
 		}
 		tracks[track].all++
 		if !node.Value.Settled() {

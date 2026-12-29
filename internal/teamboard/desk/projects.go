@@ -238,11 +238,14 @@ func same(a, b teamboard.Project) bool {
 		!slices.ContainsFunc(a.Specs, func(s teamboard.ProjectSpec) bool { return !slices.Contains(b.Specs, s) })
 }
 
-// of returns a project that is here as the board has it. A spec in a folder that the others
-// cannot have is not in it.
+// of returns a project that is here as the board has it. A spec that the others cannot have is
+// not in it.
 func (m *merging) of(p project.Project) teamboard.Project {
 	on := teamboard.Project{ID: p.ID, Name: p.Name, Goal: p.Goal, Created: p.Created, Closed: p.Closed}
 	for _, s := range p.Specs {
+		if !m.here.SharesSpecs(s.Folder) {
+			continue
+		}
 		for repository, folder := range m.places() {
 			if folder == s.Folder {
 				on.Specs = append(on.Specs, teamboard.ProjectSpec{Repository: repository, Path: s.Path})

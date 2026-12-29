@@ -42,6 +42,7 @@ import (
 	"latere.ai/x/wallfacer/internal/running"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/slack"
+	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/speech"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -329,9 +330,9 @@ func prepareStores(ctx context.Context, wsMgr *workspace.Manager, r *runner.Runn
 	retentionDays := tombstoneRetentionDays()
 	wsMgr.OnStoreOpen(func(snap workspace.Snapshot) {
 		logger.Main.Info("store loaded", "path", snap.ScopedDataDir)
-		folders := func() []string { return wsMgr.FoldersForKey(snap.Key) }
+		places := func() []spec.Place { return wsMgr.SpecPlaces(snap.Key) }
 		//nolint:contextcheck // the hook runs when a task finishes and has no caller's context
-		snap.Store.OnDone = handler.SpecCompletionHook(folders, driftTester)
+		snap.Store.OnDone = handler.SpecCompletionHook(places, driftTester)
 		snap.Store.PurgeExpiredTombstones(retentionDays)
 		r.RecoverOrphanedTasks(ctx, snap.Store)
 	})

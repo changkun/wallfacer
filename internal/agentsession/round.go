@@ -8,14 +8,12 @@ import (
 	"log/slog"
 	"os"
 	"path"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 
 	"latere.ai/x/pkg/cmdexec"
 
-	"latere.ai/x/wallfacer/internal/pkg/gitcommit"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/workcopy"
@@ -74,40 +72,34 @@ const (
 	roundBodyWrap   = 72
 )
 
-// A SpecsSnapshot is the state of a workspace's uncommitted specs when a round
-// began. What differs from it afterwards was written by the round.
-type SpecsSnapshot struct {
-	Workspace string
-	files     gitcommit.Snapshot
-	by        workcopy.Person // before an agent could set another one
-}
-
-// SnapshotSpecs leaves out a workspace git cannot read: without its state, the
-// round could not be told from the user's own edits.
-func SnapshotSpecs(ctx context.Context, workspaces []string) []SpecsSnapshot {
-	var out []SpecsSnapshot
-	for _, ws := range workspaces {
-		files, err := gitcommit.Take(ctx, ws, "specs")
+// SnapshotSpecs returns the state of the uncommitted specs when a round begins. What differs
+// from it afterwards was written by the round. A place that git cannot read is left out: without
+// its state, the round could not be told from the user's own edits.
+func SnapshotSpecs(ctx context.Context, places []spec.Place) []spec.Snapshot {
+	var out []spec.Snapshot
+	for _, place := range places {
+		snapshot, err := place.Snapshot(ctx)
 		if err != nil {
-			slog.Warn("the round's specs will not be committed", "workspace", ws, "err", err)
+			slog.Warn("the round's specs will not be committed", "workspace", place.Folder, "err", err)
 			continue
 		}
-		out = append(out, SpecsSnapshot{Workspace: ws, files: files, by: workcopy.PersonOf(ctx, ws)})
+		out = append(out, snapshot)
 	}
 	return out
 }
 
-// Written returns the specs that the round has written, as far as they are there now.
-func (s SpecsSnapshot) Written(ctx context.Context) (WrittenSpecs, error) {
-	files, err := s.files.Written(ctx, s.Workspace)
-	return WrittenSpecs{Workspace: s.Workspace, files: files, by: s.by}, err
+// SpecsWritten returns the specs that a round has written since the snapshot, as far as they are
+// there now.
+func SpecsWritten(ctx context.Context, before spec.Snapshot) (WrittenSpecs, error) {
+	files, err := before.Written(ctx)
+	return WrittenSpecs{Place: before.Place, files: files, by: before.By}, err
 }
 
-// WrittenSpecs are the files of a workspace that a round has written.
+// WrittenSpecs are the files of a place that a round has written.
 type WrittenSpecs struct {
-	Workspace string
-	files     []string
-	by        workcopy.Person
+	Place spec.Place
+	files []string
+	by    workcopy.Person
 }
 
 // A Round is a message of the user and the reply to it.
@@ -115,7 +107,7 @@ type Round struct {
 	Message string
 	Reply   string
 	Thread  string
-	// Change is what the server has done to the specs of the workspace because of the round,
+	// Change is what the server has done to the specs of the place because of the round,
 	// after it was asked what the round has written.
 	Change spec.Change
 }
@@ -141,14 +133,14 @@ func (w WrittenSpecs) Commit(ctx context.Context, round Round, generate CommitMe
 	if len(w.files) == 0 {
 		return 0, nil
 	}
-	stale := spreadStale(ctx, w.Workspace, w.files)
-	n := nextPlanRound(ctx, w.Workspace)
+	stale := spreadStale(ctx, w.Place, w.files)
+	n := nextPlanRound(ctx, w.Place)
 	generated := ""
 	if generate != nil {
 		generated = w.generateMessage(ctx, round, slices.Concat(w.files, stale.Specs()), generate)
 	}
 	message := buildPlanCommitMessage(generated, round.Reply, primaryPlanPath(w.files), n, round.Thread)
-	committed, err := gitcommit.FilesAndEdit(ctx, w.Workspace, w.by, message, w.files, round.Change.And(stale).Edit())
+	committed, err := w.Place.Commit(ctx, w.by, message, w.files, round.Change.And(stale))
 	if err != nil || len(committed) == 0 {
 		return 0, err
 	}
@@ -158,17 +150,17 @@ func (w WrittenSpecs) Commit(ctx context.Context, round Round, generate CommitMe
 // generateMessage has the agent write the message of the commit. It is empty
 // when the agent fails.
 func (w WrittenSpecs) generateMessage(ctx context.Context, round Round, files []string, generate CommitMessageGenerator) string {
-	recentLog, err := cmdexec.Git(w.Workspace, "log", "-n", "10", "--format=%s").WithContext(ctx).Output()
+	recentLog, err := cmdexec.Git(w.Place.Versioned(), "log", "-n", "10", "--format=%s").WithContext(ctx).Output()
 	if err != nil {
 		recentLog = "" // a repository without commits
 	}
 	message, err := generate(ctx, prompts.CommitData{
 		Prompt:    planCommitScopeInstruction + strings.TrimSpace(round.Message),
-		DiffStat:  planDiffStat(ctx, w.Workspace, files),
+		DiffStat:  planDiffStat(ctx, w.Place, files),
 		RecentLog: recentLog,
 	})
 	if err != nil {
-		slog.Warn("planning commit agent failed; using deterministic fallback", "workspace", w.Workspace, "err", err)
+		slog.Warn("planning commit agent failed; using deterministic fallback", "workspace", w.Place.Folder, "err", err)
 		return ""
 	}
 	return strings.TrimSpace(message)
@@ -176,11 +168,15 @@ func (w WrittenSpecs) generateMessage(ctx context.Context, round Round, files []
 
 // planDiffStat summarizes the changes to files for the commit-message agent.
 // It is empty in a repository without commits.
-func planDiffStat(ctx context.Context, ws string, files []string) string {
+func planDiffStat(ctx context.Context, place spec.Place, files []string) string {
 	const readable = "core.quotePath=false" // git writes other letters than those of ASCII as numbers
-	stat, _ := cmdexec.Git(ws, append([]string{"-c", readable, "--literal-pathspecs", "diff", "--stat", "HEAD", "--"}, files...)...).
+	ws, inGit := place.Versioned(), make([]string, len(files))
+	for i, file := range files {
+		inGit[i] = place.InGit(file)
+	}
+	stat, _ := cmdexec.Git(ws, append([]string{"-c", readable, "--literal-pathspecs", "diff", "--stat", "HEAD", "--"}, inGit...)...).
 		WithContext(ctx).Output()
-	created, _ := cmdexec.Git(ws, append([]string{"-c", readable, "--literal-pathspecs", "ls-files", "--others", "--"}, files...)...).
+	created, _ := cmdexec.Git(ws, append([]string{"-c", readable, "--literal-pathspecs", "ls-files", "--others", "--"}, inGit...)...).
 		WithContext(ctx).Output()
 	if created == "" {
 		return stat
@@ -191,16 +187,16 @@ func planDiffStat(ctx context.Context, ws string, files []string) string {
 // spreadStale marks the dependents of the specs in files as stale. A spec that asks for the
 // same as before has no impact, and neither has a round that deletes archived specs: what it
 // changes in others is what pointed at them.
-func spreadStale(ctx context.Context, ws string, files []string) (stale spec.Change) {
-	if slices.ContainsFunc(files, func(file string) bool { return deletedFromArchive(ws, file) }) {
+func spreadStale(ctx context.Context, place spec.Place, files []string) (stale spec.Change) {
+	if slices.ContainsFunc(files, func(file string) bool { return deletedFromArchive(place, file) }) {
 		return stale
 	}
 	modified := planModifiedSpecs(files)
-	sources := slices.DeleteFunc(slices.Clone(modified), func(path string) bool { return staysTheSame(ctx, ws, path) })
+	sources := slices.DeleteFunc(slices.Clone(modified), func(path string) bool { return staysTheSame(ctx, place, path) })
 	if len(sources) == 0 {
 		return stale
 	}
-	return spec.SpreadStale(ws, func(tree *spec.Tree) []string {
+	return spec.SpreadStale(place, func(tree *spec.Tree) []string {
 		var impacted []string
 		for _, source := range sources {
 			impacted = slices.Concat(impacted, spec.DependsOnImpact(tree, source), spec.AffectsImpactFromSpec(tree, source))
@@ -212,13 +208,13 @@ func spreadStale(ctx context.Context, ws string, files []string) (stale spec.Cha
 
 // deletedFromArchive reports whether the round deleted this file, and it was that of an
 // archived spec. One that was brought back is at its old path again.
-func deletedFromArchive(ws, file string) bool {
+func deletedFromArchive(place spec.Place, file string) bool {
 	live := spec.LogicalPath(file)
-	return live != file && !exists(ws, file) && !exists(ws, live)
+	return live != file && !exists(place, file) && !exists(place, live)
 }
 
-func exists(ws, file string) bool {
-	_, err := os.Lstat(filepath.Join(ws, filepath.FromSlash(file)))
+func exists(place spec.Place, file string) bool {
+	_, err := os.Lstat(place.File(file))
 	return err == nil
 }
 
@@ -237,8 +233,8 @@ func planModifiedSpecs(files []string) []string {
 // staysTheSame reports whether the round leaves what the spec at relPath asks for: only its
 // date is new, or it is complete now, which is what its dependents wait for. A new file
 // (absent at HEAD) and one that cannot be read are changes.
-func staysTheSame(ctx context.Context, ws, relPath string) bool {
-	pre, err := cmdexec.Git(ws, "show", "HEAD:./"+relPath).WithContext(ctx).Output()
+func staysTheSame(ctx context.Context, place spec.Place, relPath string) bool {
+	pre, err := cmdexec.Git(place.Versioned(), "show", "HEAD:./"+place.InGit(relPath)).WithContext(ctx).Output()
 	if err != nil {
 		return false
 	}
@@ -246,7 +242,7 @@ func staysTheSame(ctx context.Context, ws, relPath string) bool {
 	if err != nil {
 		return false
 	}
-	postSpec, err := spec.ParseFile(filepath.Join(ws, filepath.FromSlash(relPath)))
+	postSpec, err := spec.ParseFile(place.File(relPath))
 	if err != nil {
 		return false
 	}

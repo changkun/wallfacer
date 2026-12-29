@@ -4052,6 +4052,27 @@ export interface SpecUndispatchResult {
   errors: SpecRefusal[];
 }
 
+/** A Choice is where a person wants the specs of a repository. */
+export interface SpecsChoice {
+  /** Folder is relative to the repository, with slashes. It is empty for specs in the app. */
+  folder: string;
+}
+
+/** specsAt is where the specs of a repository are. */
+export interface SpecsPlace {
+  /** from the repository on, and empty for specs in the app */
+  folder: string;
+  /** the directory with the files, which need not be there */
+  dir: string;
+  /** how many specs are in the app, and 1 when it has only a roadmap */
+  kept: number;
+  /**
+   * Found is set when the repository has a folder with specs that nobody sees, because its
+   * specs in the app count.
+   */
+  found?: boolean;
+}
+
 /** By is who writes down what is said. */
 export type SpeechBy = 'nobody' | 'program' | 'service';
 
@@ -5116,6 +5137,13 @@ export interface Workspace {
    */
   hooks: Hooks;
   hooks_of: Record<string, Hooks>;
+  /**
+   * Specs is where repositories keep their specs that have none yet, and SpecsOf has the
+   * choices for single ones, by folder. SpecsAt says of all where they are.
+   */
+  specs: SpecsChoice;
+  specs_of: Record<string, SpecsChoice>;
+  specs_at: Record<string, SpecsPlace>;
   /** Recorded is whether each commit says who accepted the work. */
   recorded: boolean;
   /** LookAt names the files whose changes a person looks at before work lands. */

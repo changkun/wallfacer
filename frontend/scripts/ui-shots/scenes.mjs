@@ -246,12 +246,8 @@ const suggests = (page) => page.route('**/hooks/proposals', async (route) => {
   const state = await (await route.fetch({ url: route.request().url().replace('/hooks/proposals', '') })).json();
   await route.fulfill({ json: { hooks: [{ moment: 'made', folder: state.workspace.folders[0], hook: INSTALL, file: INSTALL.again[0] }] } });
 });
-/** The workspace has two repositories, and what runs in a new working copy and before work is merged. */
-const hooked = (own) => async (page) => {
-  const change = (workspace) => {
-    const [folder] = workspace.folders;
-    return { ...workspace, folders: [folder, `${folder}-site`], hooks: { made: own ? [] : [INSTALL], done: [{ run: 'make test' }, { ask: 'Simplify it.', changes: true, minutes: 10 }], landing: [{ run: 'make lint', name: 'Lint' }, { run: 'npm --prefix frontend run test:unit -- --reporter=dot' }] }, hooks_of: own ? { [folder]: { landing: [{ run: 'make check' }] } } : {} };
-  };
+/** Has the server say something else about every workspace. */
+const workspacesAre = (change) => async (page) => {
   await opens((state) => ({ ...state, workspace: change(state.workspace) }))(page);
   await page.route('**/api/workspaces', async (route) => {
     const answer = await route.fetch();
@@ -259,6 +255,20 @@ const hooked = (own) => async (page) => {
     await route.fulfill({ response: answer, json: { ...all, workspaces: all.workspaces.map(change) } });
   });
 };
+const specsIn = (folder, more = {}) => ({ folder, dir: `/home/ada/.wallfacer/specs/tally-1a2b3c4d/${folder || 'specs'}`, kept: 0, ...more });
+/** The app has specs of the only repository, which has got others. */
+const specsInApp = workspacesAre((w) => ({ ...w, specs_at: { [w.folders[0]]: specsIn('', { kept: 3, found: true }) } }));
+/** Three repositories, of which two have their specs elsewhere than the others. */
+const specsApart = workspacesAre((w) => {
+  const [folder] = w.folders;
+  const all = { [folder]: specsIn('specs'), [`${folder}-site`]: specsIn('docs/specs'), [`${folder}-cli`]: specsIn('') };
+  return { ...w, folders: Object.keys(all), specs_at: all, specs_of: { [`${folder}-site`]: { folder: 'docs/specs' } } };
+});
+/** The workspace has two repositories, and what runs in a new working copy, when the agent is done and before work is merged. */
+const hooked = (own) => workspacesAre((workspace) => {
+  const [folder] = workspace.folders;
+  return { ...workspace, folders: [folder, `${folder}-site`], specs_at: { [folder]: specsIn('specs'), [`${folder}-site`]: specsIn('specs') }, hooks: { made: own ? [] : [INSTALL], done: [{ run: 'make test' }, { ask: 'Simplify it.', changes: true, minutes: 10 }], landing: [{ run: 'make lint', name: 'Lint' }, { run: 'npm --prefix frontend run test:unit -- --reporter=dot' }] }, hooks_of: own ? { [folder]: { landing: [{ run: 'make check' }] } } : {} };
+});
 const settingsOf = steps(pressIfShown('Open the navigation'), press(/^Workspace:/), press(/^Settings of/));
 // The disk is full, so nothing that is ready is accepted by itself.
 const rests = opens((state) => ({
@@ -604,6 +614,7 @@ export const SCENES = {
   'plan-display': { at: '/plan', open: press('Display') },
   'plan-empty': { at: '/plan', before: withoutWork },
   'plan-prompt': { at: `/plan?task=${TASK.signInPage}` },
+  'plan-in-the-app': { at: '/plan?spec=specs/core/sync.md', before: specsInApp, settle: 2000 },
   'plan-roadmap': { at: '/plan?spec=specs/README.md' },
   'plan-archived': { at: '/plan?spec=specs/core/sqlite.md' },
   'plan-dispatched': { at: '/plan?spec=specs/reports/csv-export.md' },
@@ -780,6 +791,8 @@ export const SCENES = {
   },
   'workspace-of-one': { at: '/board', before: inTwo, open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
   'workspace-settings': { at: '/board', open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
+  'workspace-specs': { at: '/board', before: specsApart, open: steps(settingsOf, press('In the app')) },
+  'workspace-specs-move': { at: '/board', before: specsInApp, open: steps(settingsOf, press('In the app'), item('Move to repository…')) },
   'workspace-hooks': { at: '/board', before: hooked(false), open: steps(settingsOf, press('Lint')) },
   'workspace-hooks-checkout': { at: '/board', before: hooked(false), open: steps(settingsOf, press(/^npm ci/)) },
   'workspace-hooks-agent': { at: '/board', before: hooked(false), open: steps(settingsOf, press('Simplify it.')) },

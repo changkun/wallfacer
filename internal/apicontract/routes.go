@@ -123,6 +123,11 @@ var Routes = []Route{
 		Tags:        []string{"workspaces"},
 	},
 	{
+		Method: http.MethodPost, Pattern: "/api/workspaces/{id}/move-specs", Name: "MoveSpecs",
+		Description: "Write the specs that the app has of a repository into a folder of it, and commit them there. All of them, or none.",
+		Tags:        []string{"workspaces", "specs"},
+	},
+	{
 		Method: http.MethodGet, Pattern: InWorkspace, Name: "GetWorkspace",
 		Description: "Get a workspace: its folders, its limit of parallel tasks, its automation switches and the state of its watchers.",
 		Tags:        []string{"workspaces"},

@@ -146,6 +146,7 @@ import type {
   SpecTransitionResult,
   SpecTree,
   SpecUndispatchResult,
+  SpecsChoice,
   SpeechBy,
   SpeechSettings,
   StatsResponse,
@@ -260,12 +261,17 @@ export interface Routes {
       max_parallel?: unknown;
       max_test_parallel?: unknown;
       max_turns_alone?: unknown;
-      /** ShippingOf replaces the choices of all repositories that differ, and so does HooksOf. */
+      /**
+       * ShippingOf replaces the choices of all repositories that differ, and so do HooksOf and
+       * SpecsOf.
+       */
       shipping?: Shipping | null;
       shipping_of?: Record<string, Shipping>;
       /** of all moments */
       hooks?: Hooks;
       hooks_of?: Record<string, Hooks>;
+      specs?: SpecsChoice | null;
+      specs_of?: Record<string, SpecsChoice>;
       recorded?: boolean | null;
       /** all of them */
       look_at?: Paths;
@@ -288,6 +294,16 @@ export interface Routes {
   /** Open a workspace, remember it as the one opened last, and return what GetWorkspace does. Nobody else's window changes. */
   'POST /api/workspaces/{id}/open': {
     answer: WorkspaceState;
+  };
+  /** Write the specs that the app has of a repository into a folder of it, and commit them there. All of them, or none. */
+  'POST /api/workspaces/{id}/move-specs': {
+    body: {
+      /** the folder of the workspace */
+      repository: string;
+      /** in the repository */
+      folder: string;
+    };
+    answer: Workspace;
   };
   /** Get a workspace: its folders, its limit of parallel tasks, its automation switches and the state of its watchers. */
   'GET ': {

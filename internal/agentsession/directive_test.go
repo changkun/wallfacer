@@ -144,7 +144,7 @@ func TestScaffoldDirective_CreatesFileWithFrontmatter(t *testing.T) {
 		Body:  "## Problem\n\nHand-written body content.",
 	}
 	now := time.Date(2026, 4, 13, 0, 0, 0, 0, time.UTC)
-	err := scaffoldDirective(ws, d, now)
+	err := scaffoldDirective(spec.In(ws, spec.Usual), d, now)
 	if err != nil {
 		t.Fatalf("scaffoldDirective: %v", err)
 	}
@@ -181,7 +181,7 @@ func TestCreateRequestedSpecs(t *testing.T) {
 	ws := t.TempDir()
 	spectest.Write(t, ws, "specs/local/taken.md", "x")
 	said := []string{"/spec-new specs/local/taken.md\n/spec-new specs/local/free.md", "Body."}
-	made, problems := CreateRequestedSpecs([]string{ws}, said, "focus.md", time.Now())
+	made, problems := CreateRequestedSpecs(spectest.In(ws), said, "focus.md", time.Now())
 	if want := []NewSpec{{Path: "specs/local/free.md", Folder: ws}}; !slices.Equal(made, want) {
 		t.Errorf("created %+v, want %+v", made, want)
 	}
@@ -201,7 +201,7 @@ func TestCreateRequestedSpecs_InTheRoadmap(t *testing.T) {
 	with, without := t.TempDir(), t.TempDir()
 	spectest.Write(t, with, "specs/README.md", "# Plans\n")
 	for _, ws := range []string{with, without} {
-		if _, problems := CreateRequestedSpecs([]string{ws}, said, "", time.Now()); len(problems) != 0 {
+		if _, problems := CreateRequestedSpecs(spectest.In(ws), said, "", time.Now()); len(problems) != 0 {
 			t.Errorf("problems: %+v", problems)
 		}
 	}
@@ -228,7 +228,7 @@ func TestResolveUniqueSpecPath_CollisionAppendsSuffix(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "auth.md"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	got := resolveUniqueSpecPath([]string{ws}, "specs/local/auth.md")
+	got := resolveUniqueSpecPath(spectest.In(ws), "specs/local/auth.md")
 	if got != "specs/local/auth-2.md" {
 		t.Errorf("got %q, want specs/local/auth-2.md", got)
 	}
@@ -236,7 +236,7 @@ func TestResolveUniqueSpecPath_CollisionAppendsSuffix(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "auth-2.md"), []byte("y"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	got2 := resolveUniqueSpecPath([]string{ws}, "specs/local/auth.md")
+	got2 := resolveUniqueSpecPath(spectest.In(ws), "specs/local/auth.md")
 	if got2 != "specs/local/auth-3.md" {
 		t.Errorf("got %q, want specs/local/auth-3.md", got2)
 	}
@@ -247,7 +247,7 @@ func TestCreateNamedSpec_ScaffoldsAndStripsDirective(t *testing.T) {
 	prompt := `/spec-new specs/local/auth.md title="Auth"
 User requested a spec with title "Auth". Write a first-draft body for it below.
 `
-	rest, made, err := CreateNamedSpec(prompt, []string{ws}, time.Now())
+	rest, made, err := CreateNamedSpec(prompt, spectest.In(ws), time.Now())
 	if err != nil {
 		t.Fatalf("CreateNamedSpec: %v", err)
 	}
@@ -284,7 +284,7 @@ func TestCreateNamedSpec_CollisionBumpsSuffix(t *testing.T) {
 	prompt := `/spec-new specs/local/auth.md title="Auth"
 Body.
 `
-	_, made, err := CreateNamedSpec(prompt, []string{ws}, time.Now())
+	_, made, err := CreateNamedSpec(prompt, spectest.In(ws), time.Now())
 	if err != nil {
 		t.Fatalf("CreateNamedSpec: %v", err)
 	}
@@ -298,7 +298,7 @@ Body.
 
 func TestCreateNamedSpec_NoDirectivePassThrough(t *testing.T) {
 	prompt := "Just a plain message.\n"
-	rest, made, err := CreateNamedSpec(prompt, []string{t.TempDir()}, time.Now())
+	rest, made, err := CreateNamedSpec(prompt, spectest.In(t.TempDir()), time.Now())
 	if err != nil {
 		t.Fatalf("unexpected err: %v", err)
 	}
@@ -314,13 +314,13 @@ func TestCreateNamedSpec_InvalidDirectiveErrors(t *testing.T) {
 	ws := t.TempDir()
 	// No path after /spec-new — invalid.
 	prompt := "/spec-new\nsome body\n"
-	_, _, err := CreateNamedSpec(prompt, []string{ws}, time.Now())
+	_, _, err := CreateNamedSpec(prompt, spectest.In(ws), time.Now())
 	if err == nil {
 		t.Fatalf("expected error for missing path")
 	}
 	// Path missing the specs/<track>/ prefix — invalid.
 	prompt2 := "/spec-new foo.md\nbody\n"
-	_, _, err2 := CreateNamedSpec(prompt2, []string{ws}, time.Now())
+	_, _, err2 := CreateNamedSpec(prompt2, spectest.In(ws), time.Now())
 	if err2 == nil {
 		t.Fatalf("expected error for bad path")
 	}
@@ -332,7 +332,7 @@ func TestCreateNamedSpec_EmptySlugFromBlankCreate(t *testing.T) {
 	// specs/local/.md — invalid. CreateNamedSpec must surface that.
 	ws := t.TempDir()
 	prompt := "/spec-new specs/local/.md title=\"\"\nbody\n"
-	_, _, err := CreateNamedSpec(prompt, []string{ws}, time.Now())
+	_, _, err := CreateNamedSpec(prompt, spectest.In(ws), time.Now())
 	if err == nil {
 		t.Fatalf("expected error for empty slug path")
 	}

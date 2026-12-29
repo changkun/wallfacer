@@ -44,7 +44,7 @@ async function open<Call extends string>(folders: Record<string, SpecNode[]>, at
     'GET /specs/stale-candidates': { candidates: [] },
     'GET /explorer/task-prompts': [],
     'GET /explorer/file': (_b: never, url: URL) => {
-      const path = url.searchParams.get('path')!;
+      const path = `${url.searchParams.get('workspace')}/${url.searchParams.get('spec')}`;
       const file = files[path] ?? `${HEADER}# x\n\nThe text of ${path}.\n`;
       return typeof file === 'string' ? theText(file) : file;
     },

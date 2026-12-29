@@ -12,8 +12,11 @@ export type FileContent =
   /** Something that is no text, such as a program, and what it shows if it is a picture. */
   | { kind: 'binary'; size: number; picture: Blob | null };
 
-export async function readFile(folder: string, path: string, signal?: AbortSignal): Promise<FileContent> {
-  const res = await request('GET', inWorkspace(`/explorer/file?${new URLSearchParams({ workspace: folder, path })}`), { signal });
+/** One file: by its full path, or a spec by the path that links have, wherever its file is. */
+export type Which = { workspace: string } & ({ path: string } | { spec: string });
+
+export async function readFile(which: Which, signal?: AbortSignal): Promise<FileContent> {
+  const res = await request('GET', inWorkspace(`/explorer/file?${new URLSearchParams(which)}`), { signal });
   if (res.headers.get('X-File-Binary')) {
     const picture = res.headers.get('Content-Type')?.startsWith('image/') ? await res.blob() : null;
     return { kind: 'binary', size: Number(res.headers.get('X-File-Size')), picture };

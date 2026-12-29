@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/spec"
+	"latere.ai/x/wallfacer/internal/spec/spectest"
 )
 
 // TestCommandRegistry_Commands checks that every command has the words a person reads of it.
@@ -74,11 +75,11 @@ func TestCreate(t *testing.T) {
 		"深色模式。跟随系统设置。":                                                 {"深色模式", "深色模式"},
 	} {
 		folder := t.TempDir()
-		expanded, ok := r.Expand("/create "+asked, "", []string{folder})
+		expanded, ok := r.Expand("/create "+asked, "", spectest.In(folder))
 		if !ok || !strings.HasSuffix(expanded, "\n\n"+asked+"\n") {
 			t.Errorf("/create %q does not end with what was asked: %q", asked, expanded)
 		}
-		rest, made, err := CreateNamedSpec(expanded, []string{folder}, time.Now())
+		rest, made, err := CreateNamedSpec(expanded, spectest.In(folder), time.Now())
 		if err != nil || made.Path != "specs/default/"+want.file+".md" {
 			t.Errorf("/create %q makes %q, %v, want %s", asked, made.Path, err, want.file)
 			continue
