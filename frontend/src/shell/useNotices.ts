@@ -2,12 +2,13 @@
 // the page and, while they look at something else, as a notification of the browser.
 import { useRouter } from 'vue-router';
 import type { Notice } from '../api/types';
-import { mayNotify } from '../lib/notifications';
+import { mayNotify, notify } from '../lib/notifications';
 import { useSse } from '../lib/useSse';
 import { useOpenPage } from '../stores/openPage';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useAction } from '../ui/action';
 import { useToastStore } from '../ui/toast';
+import { looksHere, useOtherTabs } from './otherTabs';
 import { useBeingHere } from './useBeingHere';
 
 /** Long enough for somebody who comes back to the page. */
@@ -20,23 +21,51 @@ export function useNotices() {
   const opening = useAction(useOpenPage(), { failed: 'The page was not opened.' });
   const here = useBeingHere();
 
-  function tell({ id, title, text, path, workspace, call }: Notice) {
-    here.ask();
-    const open = () => { if (path) void opening.run(path, workspace); };
-    const looksHere = document.visibilityState === 'visible' && document.hasFocus();
-    // Somebody who looks at the page on which it is has seen it happen.
-    if (looksHere && path && workspace && workspaces.isActive(workspace) && router.resolve(path).path === router.currentRoute.value.path) return;
-    if (mayNotify.value && !looksHere) {
-      // Each tab of the console shows it. With one tag they are one notification.
-      const shown = new Notification(title, { body: text, tag: id, icon: '/static/wallfacer-icon.png' });
-      shown.onclick = () => { window.focus(); open(); shown.close(); };
-    }
-    const words = text ? `${title}: ${text}` : title;
-    if (call) toasts.pushWithAction(words, 'Join', () => { window.open(call, '_blank', 'noopener'); }, { timeout: STAYS_MS });
-    else if (path) toasts.pushWithAction(words, 'Open', open, { timeout: STAYS_MS });
-    else toasts.push(words, { timeout: STAYS_MS });
+  /** What was told while nobody looked at this tab, by the ID of the notice. */
+  const unseen = new Map<string, { toast: number; shown: Notification | null }>();
+  const tabs = useOtherTabs({
+    onLook() {
+      if (!unseen.size) return;
+      for (const { shown } of unseen.values()) shown?.close();
+      tabs.seen([...unseen.keys()]);
+      unseen.clear();
+    },
+    onSeen(ids) {
+      for (const id of ids) {
+        const told = unseen.get(id);
+        if (!told) continue;
+        toasts.dismiss(told.toast);
+        told.shown?.close();
+        unseen.delete(id);
+      }
+    },
+  });
+
+  /** Whether this page shows what the notice is about, and nothing else over it. */
+  function isOpen({ path, workspace }: Notice) {
+    if (!path || !workspace || !workspaces.isActive(workspace)) return false;
+    const there = router.resolve(path);
+    const now = router.currentRoute.value;
+    return there.path === now.path && [...Object.keys(there.query), 'task'].every((key) => !now.query[key] || now.query[key] === there.query[key]);
   }
 
-  // The computer shows it by itself when no page says that it can.
-  useSse({ url: () => `/api/notices/stream?shows=${mayNotify.value}`, always: true, listeners: { notice: (data) => tell(data as Notice) } });
+  async function tell(notice: Notice) {
+    const { id, title, text, path, workspace, call } = notice;
+    here.ask();
+    if (looksHere() ? isOpen(notice) : await tabs.lookedAt()) return;
+    const open = () => { if (path) void opening.run(path, workspace); };
+    const stays = { text, timeout: STAYS_MS };
+    let toast: number;
+    if (call) toast = toasts.pushWithAction(title, 'Join', () => { window.open(call, '_blank', 'noopener'); }, stays);
+    else if (path) toast = toasts.pushWithAction(title, 'Open', open, stays);
+    else toast = toasts.push(title, stays);
+    if (!looksHere()) {
+      const shown = notify(id, title, text);
+      if (shown) shown.onclick = () => { window.focus(); toasts.dismiss(toast); shown.close(); open(); };
+      unseen.set(id, { toast, shown });
+    }
+  }
+
+  // The computer shows it by itself, where it can, when no page says that it does.
+  useSse({ url: () => `/api/notices/stream?shows=${mayNotify.value}`, always: true, listeners: { notice: (data) => { void tell(data as Notice); } } });
 }

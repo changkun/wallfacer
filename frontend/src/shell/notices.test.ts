@@ -1,29 +1,68 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { defineComponent, ref } from 'vue';
-import { aWorkspace, control, FakeStream, press, Refusal, serve, settle, show, stores } from '../../tests/page';
-import { askToNotify } from '../lib/notifications';
+import { defineComponent, effectScope, ref } from 'vue';
+import { aWorkspace, control, FakeStream, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
+import { askToNotify, readPermission } from '../lib/notifications';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import Toaster from '../ui/Toaster.vue';
+import { useOtherTabs } from './otherTabs';
 import { useNotices } from './useNotices';
 
 const Page = defineComponent({ components: { Toaster }, setup() { useNotices(); }, template: '<Toaster />' });
-const shown: { title: string; tag?: string; onclick?: () => void }[] = [];
+interface Shown { title: string; options: NotificationOptions; onclick?: () => void; closed: boolean }
+const shown: Shown[] = [];
 
-/** A browser in which the person has given this answer. */
-async function browser(permission: NotificationPermission) {
-  vi.stubGlobal('Notification', class {
+/** A browser in which the person has given this answer, or gives it when they are asked. */
+async function browser(permission: NotificationPermission, asked = permission) {
+  const requestPermission = vi.fn(async () => (Notice.permission = asked));
+  class Notice implements Shown {
     static permission = permission;
+    static requestPermission = requestPermission;
     onclick?: () => void;
-    tag?: string;
-    constructor(public title: string, options: NotificationOptions) { this.tag = options.tag; shown.push(this); }
-    close() {}
-  });
-  await askToNotify();
+    closed = false;
+    constructor(public title: string, public options: NotificationOptions) { shown.push(this); }
+    close() { this.closed = true; }
+  }
+  vi.stubGlobal('Notification', Notice);
+  if (permission === 'default') readPermission();
+  else await askToNotify();
+  return requestPermission;
 }
+
+/** What tabs of one browser have in common. */
+function shareTheBrowser() {
+  const held = new Set<string>();
+  Object.defineProperty(navigator, 'locks', { configurable: true, value: {
+    request: async (name: string, work: () => Promise<void>) => { held.add(name); await work(); held.delete(name); },
+    query: async () => ({ held: [...held].map((name) => ({ name })) }),
+  } });
+  const channels = new Set<{ onmessage?: (e: { data: unknown }) => void }>();
+  vi.stubGlobal('BroadcastChannel', class {
+    onmessage?: (e: { data: unknown }) => void;
+    constructor() { channels.add(this); }
+    postMessage(data: unknown) { for (const other of channels) if (other !== this) other.onmessage?.({ data }); }
+    close() { channels.delete(this); }
+  });
+}
+
+/** Another tab, at which the person looks from now on. */
+function anotherTab() {
+  const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+  const seenHere: string[][] = [];
+  const scope = effectScope();
+  const tab = scope.run(() => useOtherTabs({ onLook: () => {}, onSeen: (ids) => seenHere.push(ids) }))!;
+  focus.mockReturnValue(false);
+  return { ...tab, seenHere, close: () => { scope.stop(); } };
+}
+
+const said = () => wordsOf(document.querySelector('.toaster')!);
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); shown.length = 0; serve({}); });
-afterEach(async () => { await browser('denied'); });
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await browser('denied');
+  Reflect.deleteProperty(navigator, 'locks');
+});
 
 const NOTICE = { id: 'n1', title: 'Review', text: 'In 10 minutes, 10:00', path: '/schedule?event=e1', at: '2027-01-04T09:50:00Z' };
 async function say(notice: object) {
@@ -34,7 +73,7 @@ async function say(notice: object) {
 test('what the person should know is in the page and leads to what it is about', async () => {
   const { router } = await show(Page, { pinia });
   await say(NOTICE);
-  expect(document.body.textContent).toContain('Review: In 10 minutes, 10:00');
+  expect(said()).toMatch(/^Review ?In 10 minutes, 10:00 ?Open$/);
   await press('Open');
   expect(router.currentRoute.value.fullPath).toBe('/schedule?event=e1');
   expect(shown).toEqual([]);
@@ -57,7 +96,7 @@ test('the browser shows it while the person looks at something else, and the ser
   expect(FakeStream.held().map((s) => s.url)).toEqual(['/api/notices/stream?shows=true']);
   const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
   await say(NOTICE);
-  expect(shown.map((n) => [n.title, n.tag])).toEqual([['Review', 'n1']]);
+  expect(shown.map((n) => [n.title, n.options])).toEqual([['Review', { body: 'In 10 minutes, 10:00', tag: 'n1', icon: '/static/wallfacer-icon.png' }]]);
   focus.mockReturnValue(true);
   await say({ ...NOTICE, id: 'n2' });
   expect(shown).toHaveLength(1);
@@ -136,4 +175,77 @@ test('the server hears that somebody is there when they use the page, and not fr
   await use('pointerdown');
   expect(said()).toBe(4);
   clock.mockRestore();
+});
+
+test('a press on the notification opens what it is about, and nothing is left of it', async () => {
+  vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+  const focus = vi.spyOn(window, 'focus').mockReturnValue();
+  await browser('granted');
+  const { router } = await show(Page, { pinia });
+  await say(NOTICE);
+  shown[0].onclick!();
+  await settle();
+  expect(focus).toHaveBeenCalledOnce();
+  expect(router.currentRoute.value.fullPath).toBe('/schedule?event=e1');
+  expect(shown[0].closed).toBe(true);
+  expect(said()).toBe('');
+});
+
+test('the task that is open says by itself how it stands, and another one does not', async () => {
+  useOpenWorkspaceStore().state = aWorkspace('w2', ['/src/parser']);
+  const { router } = await show(Page, { pinia, at: '/board?task=t1' });
+  await say(FAILED);
+  expect(said()).toBe('');
+  await router.push('/board?task=t2');
+  await say(FAILED);
+  expect(said()).toContain('add a parser');
+  await say({ ...FAILED, title: '2 tasks need you', path: '/board' });
+  expect(said()).toContain('2 tasks need you');
+});
+
+test('the tab at which the person looks tells it alone', async () => {
+  shareTheBrowser();
+  vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+  await browser('granted');
+  await show(Page, { pinia });
+  const other = anotherTab();
+  await say(NOTICE);
+  expect([said(), shown]).toEqual(['', []]);
+  other.close();
+  await settle();
+  await say({ ...NOTICE, id: 'n2' });
+  expect(said()).toContain('Review');
+  expect(shown).toHaveLength(1);
+});
+
+test('what the person has seen in one tab goes from the others', async () => {
+  shareTheBrowser();
+  const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+  await browser('granted');
+  await show(Page, { pinia });
+  await say(NOTICE);
+  await say({ ...NOTICE, id: 'n2', title: 'Lunch' });
+  const other = anotherTab();
+  other.seen(['n1']);
+  await settle();
+  expect(said()).toMatch(/^Lunch/);
+  expect(shown.map((n) => n.closed)).toEqual([true, false]);
+
+  // They come to this tab, where it stays until they have read it.
+  focus.mockReturnValue(true);
+  window.dispatchEvent(new Event('focus'));
+  expect(shown[1].closed).toBe(true);
+  expect(other.seenHere).toEqual([['n2']]);
+  expect(said()).toMatch(/^Lunch/);
+});
+
+// It holds for as long as the page is open, so this test is the last.
+test('a browser that shows none for a page has it in the page, and the server hears so', async () => {
+  vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+  await browser('granted');
+  vi.stubGlobal('Notification', class { static permission = 'granted'; constructor() { throw new TypeError('Illegal constructor'); } });
+  await show(Page, { pinia });
+  await say(NOTICE);
+  expect(said()).toContain('Review');
+  expect(FakeStream.held().map((s) => s.url)).toEqual(['/api/notices/stream?shows=false']);
 });
