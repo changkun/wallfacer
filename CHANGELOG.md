@@ -1163,8 +1163,9 @@ Before you update:
 
 - API: these addresses are gone, because nothing used them: `…/agent` (`GET`, `POST` and `DELETE`),
   `…/agent/tool/update_task_prompt`, `…/debug/board`, `…/tasks/{id}/board`,
-  `…/tasks/{id}/outputs/{filename}`, `/api/auth/orgs`, `/api/github/pulls` and
-  `/api/github/comments`. `…/usage` is gone too, use `…/stats`. A task has no `truncated_turns` and `last_fetch_error` any more.
+  `…/tasks/{id}/outputs/{filename}`, `…/rebuild-index`, `/api/auth/orgs`, `/api/github/pulls` and
+  `/api/github/comments`. `…/usage` is gone too, use `…/stats`. A task has no `truncated_turns` and
+  `last_fetch_error` any more.
 
 - API: on the server of a team, what an account shows is at `/api/me/profile`, in place of
   `/api/me`.

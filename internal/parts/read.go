@@ -75,8 +75,8 @@ func read(content string) (is written, wrong string) {
 		return is, ""
 	}
 	at, says := problemOf(err)
-	above := strings.Count(content[:strings.Index(content, text)], "\n")
-	return written{}, fmt.Sprintf("line %d: %s", above+lineOf(text, at), says)
+	fence, _, _ := strings.Cut(content, text)
+	return written{}, fmt.Sprintf("line %d: %s", strings.Count(fence, "\n")+lineOf(text, at), says)
 }
 
 // lineOf returns the line of a text on which its byte at is, counted after the text was escaped.

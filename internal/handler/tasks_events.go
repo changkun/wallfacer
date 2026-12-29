@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"net/http"
@@ -170,11 +171,11 @@ func (b *Board) ServeHookOutput(w http.ResponseWriter, r *http.Request, id uuid.
 		fail(w, r, failTaskNotFound, nil)
 		return
 	}
-	b.serveRun(w, r, run, task.Hooks, func() ([]byte, error) { return b.store.HookOutput(r.Context(), id, run, answer) })
+	b.serveRun(w, r, run, task.Hooks, func(ctx context.Context) ([]byte, error) { return b.store.HookOutput(ctx, id, run, answer) })
 }
 
 // serveRun answers with what one of some runs prints now, or with what is stored of it.
-func (b *Board) serveRun(w http.ResponseWriter, r *http.Request, run string, of []store.HookRun, stored func() ([]byte, error)) {
+func (b *Board) serveRun(w http.ResponseWriter, r *http.Request, run string, of []store.HookRun, stored func(context.Context) ([]byte, error)) {
 	if slices.ContainsFunc(of, func(h store.HookRun) bool { return h.ID == run }) {
 		if live := b.runner.HookReader(run); live != nil {
 			if flusher, ok := openTextStream(w, r); ok {
@@ -184,7 +185,7 @@ func (b *Board) serveRun(w http.ResponseWriter, r *http.Request, run string, of 
 			return
 		}
 	}
-	printed, err := stored()
+	printed, err := stored(r.Context())
 	switch {
 	case errors.Is(err, store.ErrHookRunNotFound), errors.Is(err, fs.ErrNotExist):
 		fail(w, r, failHookOutput, err)

@@ -461,8 +461,7 @@ describe('a narrow window', () => {
   it('has the choice between Markdown and its source in a menu', async () => {
     await open('/files?file=README.md');
     expect(document.querySelector('.cm-editor')).toBeNull();
-    // The bar has one menu, and only the row of the list has one for the file.
-    expect([...document.querySelectorAll('[aria-label^="More for"]')].filter((b) => !b.closest('.file-row'))).toEqual([]);
+    expect(() => control(/^More for/, document.querySelector('.topbar')!)).toThrow(); // the bar has one menu
     await inMenu('Source');
     expect(editor().state.doc.toString()).toContain('README.md');
   });
