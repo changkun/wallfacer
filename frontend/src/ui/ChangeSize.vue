@@ -1,0 +1,61 @@
+<script setup lang="ts">
+// How large a change is: the lines it adds and those it takes away, as one bar whose length
+// grows with the size, and as numbers. The bar tells a small change from a large one in a
+// row of many; ten times as many lines make it longer by a third.
+import { computed } from 'vue';
+import { count, plural } from '../lib/format';
+
+const props = defineProps<{ added: number; removed: number; files?: number; bare?: boolean }>();
+const LONGEST = 34;
+
+const total = computed(() => props.added + props.removed);
+const length = computed(() => Math.min(LONGEST, Math.max(6, Math.round((Math.log10(total.value + 1) / 3.2) * LONGEST))));
+/** A side that has lines is never too thin to be seen. */
+const green = computed(() => {
+  if (!props.removed) return length.value;
+  if (!props.added) return 0;
+  return Math.min(length.value - 2, Math.max(2, Math.round((props.added / total.value) * length.value)));
+});
+const says = computed(() => `${plural(props.added, 'line')} added, ${count(props.removed)} removed${props.files ? ` in ${plural(props.files, 'file')}` : ''}`);
+</script>
+
+<template>
+  <span class="size" role="img" :aria-label="says" :title="says">
+    <span class="size__bar">
+      <span v-if="green" class="size__added" :style="{ width: `${green}px` }" />
+      <span v-if="length > green" class="size__removed" :style="{ width: `${length - green}px` }" />
+    </span>
+    <span v-if="!bare" class="size__numbers"><span v-if="added">+{{ count(added) }}</span><span v-if="removed">−{{ count(removed) }}</span></span>
+  </span>
+</template>
+
+<style scoped>
+.size {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.size__bar {
+  display: inline-flex;
+  gap: 2px;
+}
+.size__added,
+.size__removed {
+  height: 6px;
+  border-radius: calc(var(--r-xs) / 2);
+}
+.size__added {
+  background: var(--ok);
+}
+.size__removed {
+  background: var(--err);
+}
+.size__numbers {
+  display: inline-flex;
+  gap: 5px;
+  font-size: var(--fs-10);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+}
+</style>

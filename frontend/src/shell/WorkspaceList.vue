@@ -5,6 +5,7 @@
 // as in the search of the console.
 import { computed, nextTick, onMounted, ref, useId, watch } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
+import MarkTile from '../ui/MarkTile.vue';
 import { useAction } from '../ui/action';
 import { isComposing } from '../ui/composing';
 import { isPath } from '../lib/paths';
@@ -17,7 +18,6 @@ import { ONLY_YOU, useOrganizationsStore } from '../stores/organizations';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
-import WorkspaceInitial from './WorkspaceInitial.vue';
 import WorkspacesProblem from './WorkspacesProblem.vue';
 import { useFolderChoice } from './useFolderChoice';
 import { useOpenFolder } from './openFolder';
@@ -154,7 +154,7 @@ function activity(of: string): string {
             :id="`${id}-${w.id}`" class="workspace-pick" role="option" :aria-selected="row === w.id" :aria-current="workspaces.isActive(w.id) || undefined"
             :title="[workspaces.partsOf(w.id).label, ...w.folders].join('\n')" @click="run(w.id)" @mousemove="selected = w.id"
           >
-            <WorkspaceInitial :name="workspaces.partsOf(w.id).label" />
+            <MarkTile :name="workspaces.partsOf(w.id).label" />
             <span class="workspace-text">
               <span class="workspace-label">{{ workspaces.partsOf(w.id).label }}</span>
               <span v-if="workspaces.partsOf(w.id).place" class="workspace-quiet path-line">{{ workspaces.partsOf(w.id).place }}</span>
@@ -175,7 +175,7 @@ function activity(of: string): string {
           v-for="b in boards" :id="`${id}-${b.id}`" :key="b.id" class="workspace-pick" role="option" :aria-selected="row === b.id" :title="b.repositories.join('\n')"
           @click="run(b.id)" @mousemove="selected = b.id"
         >
-          <WorkspaceInitial :name="b.name" />
+          <MarkTile :name="b.name" />
           <span class="workspace-text">
             <span class="workspace-label">{{ b.name }}</span>
             <span class="workspace-quiet">{{ whereIs(b) }}</span>

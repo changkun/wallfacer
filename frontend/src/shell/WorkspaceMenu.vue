@@ -3,12 +3,12 @@
 import { computed, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import AppIcon from '../ui/AppIcon.vue';
+import MarkTile from '../ui/MarkTile.vue';
 import { useLayer } from '../ui/layers';
 import { usePlace } from '../ui/place';
 import { useOrganizationsStore } from '../stores/organizations';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
-import WorkspaceInitial from './WorkspaceInitial.vue';
 import WorkspaceList from './WorkspaceList.vue';
 
 defineProps<{ collapsed: boolean }>();
@@ -48,7 +48,7 @@ const shared = computed(() => !!workspaces.workspaces.find((w) => w.id === works
     :title="name" :aria-label="`Workspace: ${name}`"
     aria-haspopup="dialog" :aria-expanded="open" @click="open = !open"
   >
-    <WorkspaceInitial :name="label" />
+    <MarkTile :name="label" />
     <span v-if="!collapsed" class="workspace-name">{{ label }}</span>
     <AppIcon v-if="!collapsed && shared" name="team" :size="13" />
     <AppIcon v-if="!collapsed" name="chevron-down" :size="12" />
