@@ -276,11 +276,8 @@ before you merge it.
 ### Preview
 
 - **Preview starts the app from the working copy of a task**, so that you can try a change
-  before you merge it.
-
-- **Wallfacer suggests how the app starts** from files such as `package.json` or `Makefile`.
-  You save it once for the workspace. See
-  [Preview](https://github.com/changkun/wallfacer/blob/main/docs/guide/preview.md).
+  before you merge it. Wallfacer suggests the command, and you save it once for the workspace.
+  See [Preview](https://github.com/changkun/wallfacer/blob/main/docs/guide/preview.md).
 
 ### Comments
 
@@ -315,8 +312,11 @@ before you merge it.
   command that prints them. An error names the task that probably caused it; **Fix** begins a
   new task, and **Revert** undoes the earlier one.
 
-- **Commits can record who approved the work**, and what checked it. Switch on **Approval** on
-  the page **Shipping** of the settings of the workspace.
+- **A press on a commit shows its task and its files**, each with the size of the change. A new
+  Markdown file is shown formatted.
+
+- **Commits can record who approved the work**, and what checked it. Switch on **Approval**
+  where Merge and Release are set.
 
 - **New commits of a remote are found every three minutes**, on any host. **Pull**, **Push**
   and **Rebase** appear with their number under the name of the workspace. See
@@ -337,15 +337,15 @@ before you merge it.
 
 - **The files of a copy are deleted after 7 days without a change**, and written again when the
   task goes on. What git ignores does not come back, such as installed packages. A copy with a
-  `.env` file, a key or a database that your folder does not have keeps its files, and so does
-  one in a folder without git.
+  `.env` file, a key or a database that your folder does not have is kept, and so is one
+  without git.
 
 - **Settings › This computer shows what the copies take.** **Free space** there deletes the
   files of all that are not in use, also those with a `.env` file, a key or a database.
 
 - **Two folders of a workspace in one repository share one copy.** Until now the commit of the
-  second undid the work of the first. A task that began before the update still has two, so
-  look closely at the result when you merge it.
+  second undid the work of the first. A task from before the update still has two, so look
+  closely at what it merges.
 
 ### Plan and specs
 
@@ -419,18 +419,23 @@ before you merge it.
 
 ### Files, pages and whiteboard
 
-- **Files is a page of its own** and no longer opens beside the board. Files and folders can be
-  made, renamed and deleted there.
+- **Files is a page of its own** and no longer opens beside the board. It begins with your
+  pages and the files that tasks changed last. Files and folders can be made, renamed and
+  deleted there.
+
+- **When a task changes a file that you are writing in, it is named** beside **Compare**.
 
 - **Artifacts are called Pages and are part of Files.** Wallfacer keeps new ones for each
   workspace, so they are no files of your repository. Those in a folder `artifacts` still open,
   as does any other `.html` file.
 
-- **An agent can draw on the whiteboard.** Ask for a change in the chat with the drawing
-  attached. **Spec** and **Tasks** make a spec or tasks of a drawing.
+- **An agent can change a drawing.** Ask for it in the chat with the drawing attached, and undo
+  it with `Cmd+Z` or `Ctrl+Z`. **Spec** and **Tasks** make a spec or tasks of a drawing.
 
-- **A workspace can have several drawings**, and each can be downloaded and opened as a file of
-  Excalidraw. Your drawing from before is the first one.
+- **What you draw while an agent changes the same drawing is kept** as a second one. So is a
+  shape that two windows changed; one of the changes was lost before.
+
+- **A workspace can have several drawings.** Your drawing from before is the first one.
 
 ### Notes and schedule
 
