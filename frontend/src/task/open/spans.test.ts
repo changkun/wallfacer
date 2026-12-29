@@ -25,14 +25,14 @@ describe('the time of a task', () => {
       span('container_run', 'implementation', 2, 12), span('container_run', 'oversight', 12, 15), span('agent_turn', 'test_2', 15, 20),
       span('container_run', 'testing', 15, 20), span('worktree_cleanup', 'worktree_cleanup', 20, 21),
     ])).toEqual({
-      steps: ['Set up the working copy: 0+2', 'Turn 1: 2+10', 'Summary: 12+3', 'Test: 15+5', 'Remove the working copy: 20+1'],
+      steps: ['Setup: 0+2', 'Turn 1: 2+10', 'Summary: 12+3', 'Test: 15+5', 'Cleanup: 20+1'],
       working: 21,
     });
   });
 
   it('has the hooks by their names', () => {
     expect(shown([span('worktree_setup', 'worktree_setup', 0, 2), span('hook', 'npm ci', 2, 30), span('hook', 'Generate', 30, 30.01), span('agent_turn', 'implementation_1', 30, 40), span('agent_turn', 'agent_turn_2', 40, 50), span('container_run', 'hook', 40, 50)], { ...idle, agentOf: (turn) => ['', '', 'Look for leaks'][turn] }).steps)
-      .toEqual(['Set up the working copy: 0+2', 'npm ci: 2+28', 'Turn 1: 30+10', 'Look for leaks: 40+10']);
+      .toEqual(['Setup: 0+2', 'npm ci: 2+28', 'Turn 1: 30+10', 'Look for leaks: 40+10']);
   });
 
   it('leaves out the time in which nothing was done', () => {
@@ -63,7 +63,7 @@ describe('the time of a task', () => {
 
   it('has no row for what was over at once, except for a turn', () => {
     expect(shown([span('worktree_setup', 'worktree_setup', 0, 0.02), span('agent_turn', 'implementation_1', 1, 1.02), span('worktree_cleanup', 'worktree_cleanup', 2, 2.06)]))
-      .toEqual({ steps: ['Turn 1: 0.02+0.02', 'Remove the working copy: 0.04+0.06'], working: 0.1 });
+      .toEqual({ steps: ['Turn 1: 0.02+0.02', 'Cleanup: 0.04+0.06'], working: 0.1 });
   });
 
   it('puts the cost of a turn beside it, and that of the summary nowhere', () => {
@@ -120,7 +120,7 @@ describe('the landing of a task', () => {
   it('leaves out the time in which it waits for its turn', () => {
     const waits = [span('commit', 'commit', 0, 2), span('commit', 'base', 600, 601), span('commit', 'here', 601, 602)];
     expect(shown([...waits, span('worktree_cleanup', 'worktree_cleanup', 602, 603)], { ...idle, task: { merges: [landed(604)] } }))
-      .toEqual({ steps: ['Commit and merge: 0+4', 'Remove the working copy: 4+1'], working: 5 });
+      .toEqual({ steps: ['Commit and merge: 0+4', 'Cleanup: 4+1'], working: 5 });
   });
 
   it('grows while it goes on, and says when it was broken off', () => {
