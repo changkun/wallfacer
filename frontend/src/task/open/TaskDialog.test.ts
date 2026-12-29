@@ -610,11 +610,11 @@ describe('the changes', () => {
     await open({}, changed(), 'changes');
     const list = () => document.querySelector('[aria-label="Attached comments"]');
     await press('Comment on line 2', document.querySelector('.diff-line.is-add')!);
-    await fill(field('Comment on line 2'), 'Not this word');
+    await fill(field('Comment on line 2'), 'Not `this` **word**\n\nIt is old.');
     expect(says()).toContain('Send with 1 comment');
     expect(list()).toBeNull();
     await press('Comment', document.querySelector('.diff-below')!);
-    expect(list()?.textContent).toContain('Not this word');
+    expect(textsIn(list()!)).toBe('greeting.go:2 Not this word');
   });
 
   it('show each comment below its line, with what the agent says and how far it is', async () => {
