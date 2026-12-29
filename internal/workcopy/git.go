@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"strings"
@@ -20,17 +21,23 @@ func git(ctx context.Context, dir, input string, args ...string) ([]byte, error)
 }
 
 func read(ctx context.Context, cmd *exec.Cmd, input string) ([]byte, error) {
+	var out bytes.Buffer
+	err := finish(ctx, cmd, strings.NewReader(input), &out)
+	return out.Bytes(), err
+}
+
+// finish runs a command of git to its end, from its input into its output.
+func finish(ctx context.Context, cmd *exec.Cmd, input io.Reader, output io.Writer) error {
+	var said bytes.Buffer
 	cmd.Env = append(cmd.Environ(), "LC_ALL=C")
-	cmd.Stdin = strings.NewReader(input)
-	var out, said bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &said
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = input, output, &said
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() != nil {
 			err = context.Cause(ctx)
 		}
-		return out.Bytes(), fmt.Errorf("git %s in %s: %w: %s", cmd.Args[1], cmd.Dir, err, strings.TrimSpace(said.String()))
+		return fmt.Errorf("git %s in %s: %w: %s", cmd.Args[1], cmd.Dir, err, strings.TrimSpace(said.String()))
 	}
-	return out.Bytes(), nil
+	return nil
 }
 
 func run(ctx context.Context, dir string, args ...string) error {

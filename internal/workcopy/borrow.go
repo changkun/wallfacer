@@ -168,27 +168,16 @@ func (t theirs) refresh(ctx context.Context, repo string) error {
 // copyShallow tells the copy where the history of theirs ends, in a repository that does not
 // have all of it. What the copy has fetched itself can end elsewhere, and that stays.
 func (t theirs) copyShallow(repo string) error {
-	read := func(path string) (map[string]bool, error) {
-		content, err := os.ReadFile(path)
-		if err != nil && !os.IsNotExist(err) {
-			return nil, err
-		}
-		ends := map[string]bool{}
-		for commit := range strings.FieldsSeq(string(content)) {
-			ends[commit] = true
-		}
-		return ends, nil
-	}
 	mine, was := filepath.Join(repo, "shallow"), filepath.Join(repo, "wallfacer-shallow")
-	now, err := read(filepath.Join(t.common, "shallow"))
+	now, err := endsOf(t.common)
 	if err != nil {
 		return err
 	}
-	have, err := read(mine)
+	have, err := endsOf(repo)
 	if err != nil {
 		return err
 	}
-	before, err := read(was)
+	before, err := commitsIn(was)
 	if err != nil {
 		return err
 	}
@@ -212,4 +201,20 @@ func (t theirs) copyShallow(repo string) error {
 		return err
 	}
 	return replace(mine, []byte(all.String()))
+}
+
+// endsOf returns the commits whose parents a repository does not have, because it was cloned or
+// fetched with a limit.
+func endsOf(repo string) (map[string]bool, error) { return commitsIn(filepath.Join(repo, "shallow")) }
+
+func commitsIn(path string) (map[string]bool, error) {
+	content, err := os.ReadFile(path)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, err
+	}
+	commits := map[string]bool{}
+	for commit := range strings.FieldsSeq(string(content)) {
+		commits[commit] = true
+	}
+	return commits, nil
 }

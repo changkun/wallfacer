@@ -5,6 +5,7 @@ package workcopy_test
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -429,6 +430,90 @@ func TestDeliver_LeavesNoRef(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(folder, ".git", "FETCH_HEAD")); err == nil {
 		t.Error("the person has a FETCH_HEAD that they did not fetch")
 	}
+}
+
+// starts returns the commands of git that something starts, those that git starts itself included.
+func starts(t *testing.T, do func(t *testing.T)) (commands []string) {
+	t.Helper()
+	trace := filepath.Join(t.TempDir(), "trace")
+	t.Run("traced", func(t *testing.T) {
+		t.Setenv("GIT_TRACE2_EVENT", trace)
+		do(t)
+	})
+	said, err := os.ReadFile(trace)
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	for line := range strings.Lines(string(said)) {
+		if _, name, ok := strings.Cut(line, `"event":"cmd_name"`); ok {
+			_, name, _ = strings.Cut(name, `"name":"`)
+			name, _, _ = strings.Cut(name, `"`)
+			commands = append(commands, name)
+		}
+	}
+	return commands
+}
+
+// The work comes with what an agent has merged, however much it is, and nothing is brought twice.
+func TestDeliver_WithFewStartsOfGit(t *testing.T) {
+	for name, files := range map[string]int{"a file": 1, "many files": 150} {
+		t.Run(name, func(t *testing.T) {
+			folder := aFolder(t)
+			c := aCopy(t, folder, "one")
+			git(t, c.Dir, "checkout", "-q", "-b", "side")
+			for n := range files {
+				write(t, c.Dir, fmt.Sprintf("dir/%d.txt", n), fmt.Sprintf("%d\n", n))
+			}
+			git(t, c.Dir, "add", "-A")
+			git(t, c.Dir, "commit", "-q", "-m", "side")
+			git(t, c.Dir, "checkout", "-q", "task/one")
+			commit(t, c.Dir, "a.txt", "changed by the work\n")
+			git(t, c.Dir, "merge", "-q", "-m", "merge", "side")
+			commit(t, folder, "theirs.txt", "theirs\n") // which the copy has not heard of
+
+			var head string
+			deliver := func(t *testing.T) {
+				var err error
+				head, err = c.Deliver(t.Context())
+				must(t, err)
+			}
+			if got := starts(t, deliver); len(got) != 2 {
+				t.Errorf("it took %q, want two commands", got)
+			}
+			git(t, folder, "fsck", "--full", "--strict", "--no-dangling", head)
+			git(t, folder, "update-ref", "refs/heads/task/one", head)
+			same(t, "the files", git(t, folder, "ls-tree", "-r", "--name-only", head, "dir"), git(t, c.Dir, "ls-files", "dir"))
+			if got := starts(t, deliver); len(got) != 0 {
+				t.Errorf("a branch has the work already, and it took %q", got)
+			}
+			if left, err := filepath.Glob(filepath.Join(filepath.Dir(c.Dir), workcopy.Repositories, "*", "wallfacer-pack-*")); err != nil || len(left) != 0 {
+				t.Errorf("there is still %q, %v", left, err)
+			}
+		})
+	}
+}
+
+// What an agent has fetched with a limit has no beginning. It can be in a copy, but work that is
+// made on it cannot be brought.
+func TestDeliver_WorkWithoutItsBeginning(t *testing.T) {
+	folder, far := aFolder(t), aFolder(t)
+	commit(t, far, "far.txt", "far\n")
+	c := aCopy(t, folder, "one")
+	git(t, c.Dir, "fetch", "-q", "--depth=1", "file://"+filepath.ToSlash(far), "main:far")
+	work := commit(t, c.Dir, "b.txt", "b\n")
+	head, err := c.Deliver(t.Context())
+	must(t, err)
+	same(t, "the work", git(t, folder, "rev-parse", head+"^{commit}"), work)
+
+	git(t, c.Dir, "merge", "-q", "--allow-unrelated-histories", "-m", "merge", "far")
+	if _, err := c.Deliver(t.Context()); err == nil || !strings.Contains(err.Error(), "--unshallow") {
+		t.Errorf("the error is %v, want what helps", err)
+	}
+	git(t, c.Dir, "fetch", "-q", "--unshallow", "file://"+filepath.ToSlash(far), "main")
+	must(t, c.Refresh(t.Context()))
+	head, err = c.Deliver(t.Context())
+	must(t, err)
+	same(t, "the commits", git(t, folder, "rev-list", "--count", head), git(t, c.Dir, "rev-list", "--count", "HEAD"))
 }
 
 func TestStart_MovesWithTheWork(t *testing.T) {

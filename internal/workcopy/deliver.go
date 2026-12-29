@@ -5,9 +5,17 @@ package workcopy
 
 import (
 	"context"
+	"encoding/binary"
+	"errors"
 	"fmt"
+	"io"
+	"maps"
+	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 
+	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gittree"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
@@ -19,14 +27,113 @@ import (
 func (c Copy) Deliver(ctx context.Context) (string, error) {
 	head, err := c.Head(ctx)
 	if err == nil {
-		// The setting is the person's, and it is about repositories of strangers.
-		err = run(context.WithoutCancel(ctx), c.Folder, "-c", "protocol.file.allow=always", "-c", "gc.auto=0", "-c", "maintenance.auto=false",
-			"fetch", "-q", "--no-tags", "--no-write-fetch-head", c.repository(), "HEAD")
+		err = c.deliver(context.WithoutCancel(ctx), head)
 	}
 	if err != nil {
 		return "", fmt.Errorf("bring the work into %s: %w", c.Folder, err)
 	}
 	return head, nil
+}
+
+// deliver brings a commit of a copy into the person's repository. It takes two starts of git, where
+// a fetch takes a shell and six.
+func (c Copy) deliver(ctx context.Context, commit string) error {
+	known, err := c.known(ctx)
+	if err != nil || known[commit] {
+		return err
+	}
+	since := commit + "\n"
+	for object := range known {
+		since += "^" + object + "\n"
+	}
+	if err := c.hasBeginning(ctx, since); err != nil {
+		return err
+	}
+	pack, err := os.CreateTemp(c.repository(), "wallfacer-pack-")
+	if err != nil {
+		return err
+	}
+	defer func() { _, _ = pack.Close(), os.Remove(pack.Name()) }() // else it goes with the copy
+	if err := c.pack(ctx, pack, since); err != nil {
+		return err
+	}
+	return unpack(ctx, c.Folder, pack)
+}
+
+// pack writes some commits into a file, with all that is new in them.
+func (c Copy) pack(ctx context.Context, into *os.File, commits string) error {
+	cmd := exec.CommandContext(ctx, "git", "pack-objects", "-q", "--revs", "--thin", "--stdout")
+	cmd.Dir = c.repository()
+	return finish(ctx, cmd, strings.NewReader(commits), into)
+}
+
+// unpack puts the objects of a pack into a repository: each into a file, or all in one when they are
+// so many that git would do so.
+func unpack(ctx context.Context, dir string, pack *os.File) error {
+	const many = 100
+	header := make([]byte, 12) // the last four bytes are how many there are
+	if _, err := pack.ReadAt(header, 0); err != nil {
+		return err
+	}
+	if _, err := pack.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+	args := []string{"unpack-objects", "-q"}
+	if binary.BigEndian.Uint32(header[8:]) >= many {
+		args = []string{"index-pack", "--stdin", "--fix-thin"}
+	}
+	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.Dir = dir
+	return finish(ctx, cmd, pack, nil)
+}
+
+// known returns the objects that both repositories are known to have with all that they are made
+// on. A ref that only the copy has says nothing about the person's repository, and one that only
+// that has can be of an object that is damaged.
+func (c Copy) known(ctx context.Context) (map[string]bool, error) {
+	theirs, err := refsOf(ctx, c.Folder, append([]string{c.kept()}, mirrored...)...)
+	if err != nil {
+		return nil, err
+	}
+	ours, err := refsOf(ctx, c.repository(), append([]string{startRef}, mirrored...)...)
+	if err != nil {
+		return nil, err
+	}
+	known, has := ours.objects(), theirs.objects()
+	maps.DeleteFunc(known, func(object string, _ bool) bool { return !has[object] })
+	return known, nil
+}
+
+// errNoBeginning is work that the person's repository could not read, because an agent has merged
+// what it had fetched with a limit.
+var errNoBeginning = errors.New("the work has commits that were fetched without those before them; git fetch --unshallow in the working copy brings them")
+
+// hasBeginning returns errNoBeginning when the history of some commits ends in the copy where that of
+// the person's repository does not.
+func (c Copy) hasBeginning(ctx context.Context, commits string) error {
+	ends, err := endsOf(c.repository())
+	if err != nil || len(ends) == 0 {
+		return err
+	}
+	at, err := gitfolder.Of(ctx, c.Folder)
+	if err != nil {
+		return err
+	}
+	theirs, err := endsOf(at.Common)
+	maps.DeleteFunc(ends, func(commit string, _ bool) bool { return theirs[commit] })
+	if err != nil || len(ends) == 0 {
+		return err
+	}
+	brought, err := git(ctx, c.repository(), commits, "rev-list", "--stdin")
+	if err != nil {
+		return err
+	}
+	for commit := range strings.FieldsSeq(string(brought)) {
+		if ends[commit] {
+			return errNoBeginning
+		}
+	}
+	return nil
 }
 
 // Head returns the last commit of a copy, whether or not its files are there.
