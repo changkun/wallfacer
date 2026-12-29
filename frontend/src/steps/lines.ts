@@ -12,7 +12,8 @@ export interface Line {
 /** Fewer than this take no room. */
 const MANY = 3;
 
-const isStep = (row: ActivityRow) => row.kind === 'tool' || row.kind === 'thinking';
+/** One that has started another agent is as much as many steps, and has them inside. */
+const isStep = (row: ActivityRow) => (row.kind === 'tool' || row.kind === 'thinking') && !row.within;
 
 const isChain = (line: Line) => line.rows.length > 1;
 const single = (rows: ActivityRow[], from = 0): Line[] => rows.map((row, i) => ({ at: from + i, rows: [row] }));

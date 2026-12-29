@@ -124,7 +124,7 @@ export function partsOf(row: ActivityRow): Part[] {
   return [
     ...(said ? [] : parts),
     ...(row.detail ? [{ kind: 'words', text: row.detail } as const] : []),
-    ...(row.output && !written ? [answerOf(row.output)] : []),
+    ...(row.output && !written ? [row.within ? { kind: 'words', text: row.output } as const : answerOf(row.output)] : []),
     ...(row.error ? [{ kind: 'error', text: row.error } as const] : []),
   ];
 }

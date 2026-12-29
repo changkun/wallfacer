@@ -158,6 +158,19 @@ describe('many steps in a row', () => {
     expect(inFold([...many, text('And now?'), ...many])).toEqual([[0, 3], [3, 1], [4, 3]]);
   });
 
+  it('of another agent stand in a line of their own, which says what it does and opens to all of them', async () => {
+    const helper = step('Agent', { summary: 'Write parse.py', output: '**58 tests** pass.', within: [step('Read'), step('Write'), text('It is written.'), step('Bash', { summary: 'Run the tests', running: true })] });
+    const { host } = await draw([step('Read'), step('Read'), step('Read'), { ...helper, running: true }]);
+    const line = host.querySelectorAll('summary')[1];
+    expect(textsIn(line)).toBe('Agent Write parse.py Run the tests 4 steps');
+
+    const done = await draw([helper]);
+    expect(textsIn(done.host)).toBe('Agent Write parse.py 4 steps');
+    done.host.querySelector('details')!.open = true;
+    await settle();
+    expect(textsIn(done.host)).toContain('58 tests pass. Read Read it Write Write it It is written.');
+  });
+
   it('leave out the one that goes on, which the last line shows', () => {
     const goes = step('Bash', { running: true });
     expect(linesOf([step('Read'), step('Read'), step('Read'), goes], { now: goes }).map((l) => l.rows.length)).toEqual([3]);

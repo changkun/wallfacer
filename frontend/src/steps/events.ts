@@ -31,6 +31,8 @@ export interface ActivityRow {
   input?: unknown;
   output?: string;
   error?: string;
+  /** What a helper did that the tool has started. The agent can go on meanwhile. */
+  within?: ActivityRow[];
   /** About how many tokens a thought took, of agents that tell. */
   tokens?: number;
   /** When it began and ended, in milliseconds since 1970, where the output has times. */
@@ -42,7 +44,7 @@ export interface ActivityRow {
 
 /** What an agent is at. */
 export interface Now {
-  /** In a few words: "Reading token.go", "Run the tests", "Thinking". */
+  /** In a few words: "Reading token.go", "Run the tests", "Thinking", "3 agents at work". */
   what: string;
   /** Since when, where the output has times. */
   since?: number;
@@ -105,9 +107,13 @@ function use(tool: unknown): Pick<ActivityRow, 'summary' | 'counted' | 'preview'
 /** An agent answers each comment that it was given below a line such as "--- comment 2". */
 export const withCommentNames = (text: string) => text.replace(/^[ \t]*--- comment (\d+)[ \t]*:?[ \t]*$/gim, '\n**Comment $1**\n');
 
+/** The tools with which an agent starts another one, by the names that they have in every program. */
+const STARTS_AGENTS = new Set(['Agent', 'Task']);
+
 /** Reads the events while they arrive, each line once. */
 export interface EventReader {
   push(chunk: string): void;
+  read(event: AgentEvent): void;
   finalize(): void;
   rows(): ActivityRow[];
   answer(): string;
@@ -135,6 +141,7 @@ export const NOT_BEGUN: Now = { what: 'Starting the agent' };
 export function createEventReader(onEvent?: (event: AgentEvent) => void): EventReader {
   const rows: ActivityRow[] = [];
   const tools = new Map<string, number>(); // the row of each tool that has begun
+  const helpers = new Map<string, EventReader>(); // what each tool has started
   // What an agent says between two steps ("Let me check the specs…") is part of its work and
   // becomes a row at its place. What it says after the last step is the answer.
   let said = '';
@@ -164,7 +171,10 @@ export function createEventReader(onEvent?: (event: AgentEvent) => void): EventR
     let i = kind === 'tool_start' ? undefined : tools.get(tool.id ?? '');
     if (i === undefined) {
       if (kind === 'tool_end' && !tool.name && !tool.error) return;
-      add({ kind: 'tool', label: tool.name || 'Tool', ...use(tool.input), input: tool.input, from: at, running: kind === 'tool_start' || undefined });
+      add({
+        kind: 'tool', label: tool.name || 'Tool', ...use(tool.input), input: tool.input, from: at, running: kind === 'tool_start' || undefined,
+        within: STARTS_AGENTS.has(tool.name ?? '') ? [] : undefined,
+      });
       i = rows.length - 1;
       if (tool.id) tools.set(tool.id, i);
     }
@@ -172,6 +182,24 @@ export function createEventReader(onEvent?: (event: AgentEvent) => void): EventR
     // Some tell only now what the tool was given.
     if (tool.input != null) change(i, { ...use(tool.input), input: tool.input });
     change(i, { running: undefined, to: at, output: tool.output || undefined, error: tool.error || undefined });
+    endHelper(tool.id);
+  }
+
+  /** What a helper does belongs to the step that has started it. A helper of a helper is only a step. */
+  function readHelper({ helper = '', ...event }: AgentEvent) {
+    const i = tools.get(helper);
+    if (i === undefined) return;
+    if (!helpers.has(helper)) helpers.set(helper, createEventReader());
+    const reader = helpers.get(helper)!;
+    reader.read(event);
+    change(i, { within: [...reader.rows()] });
+  }
+
+  function endHelper(tool = '') {
+    const reader = helpers.get(tool);
+    if (!reader) return;
+    reader.finalize();
+    change(tools.get(tool)!, { within: [...reader.rows()] });
   }
 
   /** While an agent thinks it tells how much so far, and at the end perhaps what. */
@@ -192,9 +220,11 @@ export function createEventReader(onEvent?: (event: AgentEvent) => void): EventR
 
   function endAll(at?: number) {
     rows.forEach((r, i) => { if (r.running) change(i, { running: undefined, to: at }); });
+    [...helpers.keys()].forEach(endHelper);
   }
 
-  function read(event: AgentEvent) {
+  function understand(event: AgentEvent) {
+    if (event.helper) { readHelper(event); return; }
     // Each event about the use has all of the run so far, and the end of a run has the final sum.
     if (event.usage) used = tokensOf(event.usage) || used;
     if (event.kind === 'used') return;
@@ -208,6 +238,7 @@ export function createEventReader(onEvent?: (event: AgentEvent) => void): EventR
         used = 0;
         endAll(event.at);
         tools.clear(); // the next turn may count its tools from the start again
+        helpers.clear();
         if (rows.length || said) add({ kind: 'turn', label: `Turn ${rows.filter((r) => r.kind === 'turn').length + 2}` });
         break;
       case 'assistant':
@@ -239,7 +270,8 @@ export function createEventReader(onEvent?: (event: AgentEvent) => void): EventR
     state = event.kind === 'result' || event.kind === 'error' ? 'over' : 'works';
   }
 
-  const running = () => rows.findLast((r) => r.running);
+  const running = () => rows.findLast((r) => r.running && !r.within);
+  const agents = () => rows.filter((r) => r.running && r.within);
 
   function now(): Now {
     if (state === 'new') return NOT_BEGUN;
@@ -247,20 +279,26 @@ export function createEventReader(onEvent?: (event: AgentEvent) => void): EventR
     const row = running();
     if (row?.kind === 'tool') return { what: inWords(row), since: row.from, row };
     if (row) return { what: 'Thinking', since: row.from, row };
+    const [first, ...others] = agents();
+    if (first) return { what: others.length ? `${others.length + 1} agents at work` : inWords(first), since: first.from };
     return { what: said.trim() ? 'Writing' : 'Thinking', since };
   }
 
-  function take(line: string) {
-    const event = parse(line.trim());
-    if (!event) return;
+  function read(event: AgentEvent) {
     const before = now().what;
-    read(event);
+    understand(event);
     last = event.at ?? last;
     if (now().what !== before || event.kind === 'tool_end') since = event.at;
     onEvent?.(event);
   }
 
+  function take(line: string) {
+    const event = parse(line.trim());
+    if (event) read(event);
+  }
+
   return {
+    read,
     push(chunk) {
       const lines = (rest + chunk).split('\n');
       rest = lines.pop()!;

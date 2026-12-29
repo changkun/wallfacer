@@ -133,6 +133,40 @@ describe('what goes on', () => {
   });
 });
 
+describe('an agent that another one has started', () => {
+  const by = (helper: string, e: AgentEvent): AgentEvent => ({ ...e, helper });
+  const starts = (id: string, description: string) => uses('Agent', { description, prompt: `${description}.` }, id);
+  const work = [
+    init, starts('a', 'Write parse.py'), starts('b', 'Write show.py'), by('a', says('I help you with a parser.')), says('I wait for both.'),
+    by('a', uses('Write', { file_path: 'parse.py' }, 'x')), by('a', ended('x')), by('b', { kind: 'thinking', text: 'A date in words.' }), by('a', uses('Bash', { command: 'pytest' }, 'y')),
+  ];
+
+  it('has its steps and its words in the step that started it, and not among those of the agent', () => {
+    const { rows, answer } = read(...work, { kind: 'tool_end', tool: { id: 'a', output: 'The parser is written.' } }, says('All is written.'));
+    expect(rows.map((r) => [r.label, r.summary, r.within?.map((s) => s.summary)])).toEqual([
+      ['Agent', 'Write parse.py', ['I help you with a parser.', 'parse.py', 'pytest']],
+      ['Agent', 'Write show.py', ['A date in words.']],
+    ]);
+    expect(rows[0].output).toBe('The parser is written.');
+    expect(answer).toBe('I wait for both.\n\nAll is written.');
+  });
+
+  it('is at work until it has ended, whatever the agent does meanwhile', () => {
+    expect(now(...work).what).toBe('2 agents at work');
+    expect(now(...work, ended('a')).what).toBe('Write show.py');
+    expect(now(...work, uses('Read', { file_path: 'a.py' }, 'r')).what).toBe('Reading a.py');
+    const reader = createEventReader();
+    reader.push(`${lines(...work, ended('a'))}\n`);
+    expect(reader.rows().map((r) => [r.running, r.within?.some((s) => s.running)])).toEqual([[undefined, false], [true, false]]);
+    reader.finalize();
+    expect(reader.rows().some((r) => r.running)).toBe(false);
+  });
+
+  it('leaves nothing on the page when nobody knows who started it', () => {
+    expect(read(init, by('gone', says('Hello'))).rows).toEqual([]);
+  });
+});
+
 it('counts the tokens of each run once, and says nothing else of them', () => {
   const reader = createEventReader();
   const tells = (...events: AgentEvent[]) => { reader.push(`${lines(...events)}\n`); return reader.used(); };
