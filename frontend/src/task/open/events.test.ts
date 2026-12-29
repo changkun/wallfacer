@@ -24,7 +24,7 @@ describe('the history of a task', () => {
     ])).toEqual([
       'Created', 'Started by automation', 'Agent answered: Which port?', 'Waiting for you', 'Message to the agent: Port 80\n\n**Comment 1** on `a.go`',
       'Resumed with a message', 'Agent answered: Built it.', 'Waiting for you', 'Test started by automation',
-      'Test agent answered: All good. PASS', 'Waiting for you', 'Accepted by automation', 'Done',
+      'Test agent answered: All good. PASS', 'Waiting for you', 'Merge started by automation', 'Done',
     ]);
   });
 
@@ -33,7 +33,7 @@ describe('the history of a task', () => {
       to('waiting', 'committing'), to('committing', 'in_progress', 'feedback'), to('in_progress', 'committing', 'system'), to('committing', 'waiting', 'system'),
       to('waiting', 'committing'), to('committing', 'waiting'),
     ])).toEqual([
-      'Accepted', 'Not merged yet, the agent continues', 'Accepted', 'Not merged, waiting for you', 'Accepted', 'Removed from the queue',
+      'Merge started', 'Not merged yet, the agent continues', 'Merge started', 'Not merged, waiting for you', 'Merge started', 'Removed from the queue',
     ]);
   });
 

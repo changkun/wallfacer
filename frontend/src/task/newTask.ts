@@ -10,7 +10,8 @@ import { useProjectsStore } from '../projects/projects';
 import { getStored, removeStored, setStored } from '../lib/storage';
 import { useAction } from '../ui/action';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
-import { create, emptyForm, paragraphs, problemOf, type TaskForm } from './taskForm';
+import { useTaskStore } from '../stores/tasks';
+import { beginningsOf, create, emptyForm, lackedRoom, problemOf, type Beginnings, type TaskForm } from './taskForm';
 
 const DRAFT_KEY = 'wallfacer-new-task-draft';
 // Each with the workspace after it, which has the files and the repository of the issue.
@@ -62,28 +63,25 @@ export const useNewTaskStore = defineStore('newTask', () => {
 
   const problem = computed(() => (who.value === ME ? problemOf(form) : form.prompt.trim() ? '' : 'Describe the task.'));
   const untouched = computed(() => JSON.stringify(form) === JSON.stringify(emptyForm(projects.forNew)) && !forOthers.title && !forOthers.needs.length);
-  const label = computed(() => {
-    if (who.value !== ME) return 'Add task';
-    if (form.begin === 'repeat') return 'Add routine';
-    const n = form.split ? paragraphs(form.prompt).length : 1;
-    return n > 1 ? `Add ${n} tasks` : 'Add task';
-  });
+  const tasks = useTaskStore();
+  const names = computed((): Beginnings => (who.value === ME ? beginningsOf(form, tasks.find) : { add: 'Add task', start: '' }));
 
   function clear() {
     Object.assign(form, emptyForm(projects.forNew));
     forgetOthers();
   }
 
-  const adding = useAction(async () => {
-    if (who.value === ME) await create(form);
-    else await writeTask(team.board!, forOthers, who.value);
+  const adding = useAction(async (start: boolean) => {
+    if (who.value !== ME) await writeTask(team.board!, forOthers, who.value);
+    const made = who.value === ME ? await create(form, start) : [];
     clear();
-  }, { failed: 'The task was not added.', inline: true });
+    return made;
+  }, { failed: 'The task was not added.', inline: true, done: (made, start) => (start ? lackedRoom(made) : '') });
 
   /** Answers whether it was added. */
-  async function add(): Promise<boolean> {
-    return !problem.value && adding.run();
+  async function add(start: boolean): Promise<boolean> {
+    return !problem.value && adding.run(start);
   }
 
-  return { form, who, forOthers, problem, untouched, label, clear, add, busy: computed(() => adding.busy()), error: adding.error };
+  return { form, who, forOthers, problem, untouched, names, clear, add, busy: computed(() => adding.busy()), error: adding.error };
 });

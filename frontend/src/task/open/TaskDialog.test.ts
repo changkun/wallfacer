@@ -119,7 +119,7 @@ describe('the open task', () => {
     const { server } = await open({ status: 'committing', targets: { '/code/tally': 'main' }, landing: { accepted_at: new Date().toISOString(), in: { '/code/tally': { place: 1, held: true } } } }, {
       'GET /git/line-questions': () => ({ questions }), 'POST /git/line-questions': () => { questions = []; return {}; },
     });
-    expect(says()).toContain('Accepted just now');
+    expect(says()).toContain('Merge started just now');
     expect(actions()).toEqual(['Remove from queue']);
     expect(says()).toContain('Merging into main is paused: local and remote have diverged (1 local commit, 2 remote commits).');
     await press('Rebase local commits');
@@ -429,6 +429,7 @@ describe('the end of the steps', () => {
 
   it.each([
     ['waiting', {}, 'Finished 12s'], ['done', {}, 'Finished 12s'], ['cancelled', {}, 'Cancelled 12s'],
+    ['waiting', { failure_category: 'stopped' as const }, 'Stopped 12s'],
     ['failed', { failure_category: 'container_crash' as const }, 'Failed: The agent stopped unexpectedly 12s'],
   ] as const)('says how it ended: %s', async (status, over, words) => {
     await open({ status, ...over }, {}, 'activity');
@@ -588,6 +589,22 @@ describe('messages to the agent', () => {
     await press('Send now');
     expect(server.calls.filter((c) => c.call === 'POST /tasks/t1/stop')).toHaveLength(1);
     expect((control('Stopping…') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('wait for the person once they have stopped the agent, and that is no fault of the task', async () => {
+    const { server } = await open({ ...working, inbox: [toTask('m1', 'Use port 80')] }, { 'POST /tasks/t1/stop': { status: 'stopping' } }, 'overview');
+    await press('Stop');
+    expect(server.sent('POST /tasks/t1/stop')).toEqual([{ wait: true }]);
+    useTaskStore().put(aTask({ ...working, failure_category: 'stopped', inbox: [toTask('m1', 'Use port 80')] }));
+    await settle();
+    expect(says()).toContain('Stopping');
+    expect(unread()).toContain('Sent with your next message.');
+    for (const name of ['Stop', 'Send now']) expect(() => control(name)).toThrow();
+    useTaskStore().put(aTask({ status: 'waiting', session_id: 's', failure_category: 'stopped' }));
+    await settle();
+    expect(document.querySelector('.open-task__notes')!.textContent).toContain('Stopped');
+    expect(document.querySelector('.overview__problem')).toBeNull();
+    expect(control('Resume')).toBeTruthy();
   });
 
   it('of Wallfacer itself are shown with its name, and stay', async () => {
@@ -851,7 +868,7 @@ describe('the budget of a task', () => {
     await open({ budget: { minutes: 30, cost_usd: 5, tokens: 1_000_000 }, worked_ms: 31 * 60_000, usage });
     expect(parts()).toEqual(['over: 31 of 30 min', '$3.10 of $5.00', 'over: 1.2M of 1M tokens']);
     expect(document.querySelector('.overview__problem')).toBeNull();
-    expect(actions()[0]).toBe('Accept');
+    expect(actions()[0]).toBe('Merge');
   });
 });
 

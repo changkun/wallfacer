@@ -44,7 +44,9 @@ describe('the notes on a card', () => {
 
   it('say what an agent does apart from the work itself', () => {
     expect(notes({ status: 'in_progress', is_test_run: true })).toEqual(['run: Testing']);
-    expect(notes({ status: 'in_progress', landing: { accepted_at: '' } })).toEqual(['run: Accepted, merges after this turn']);
+    const lands = (around = {}) => notes({ status: 'in_progress', landing: { accepted_at: '' } }, around);
+    expect(lands()).toEqual(['run: Merges after this turn']);
+    expect(lands({ way: 'pull' })).toEqual(['run: Creates a pull request after this turn']);
   });
 
   it('say how many messages the agent has not read', () => {

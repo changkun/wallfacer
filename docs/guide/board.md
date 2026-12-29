@@ -38,6 +38,8 @@ If Wallfacer cannot read the file of a task, for example because the computer lo
 
 Press `n` or **New task** at the top of the Backlog. What you type is kept until the task is added, also when you close the dialog or reload the page.
 
+**Start** adds the task and starts an agent on it. If as many tasks run as the limit allows, it stays in the backlog. **Add to backlog** only adds it. A task with a schedule, or one that is blocked by unfinished tasks, can only be added.
+
 | Field | What it does |
 |---|---|
 | The text | What the agent is asked to do. `/` at the beginning offers texts that are ready, such as **Fix a bug with a test**: choose one and write over the part that is selected. `@` offers the files and the [pages](files.md#pages) of the workspace, and the tools above the text format it; see [Formatting a text](chat.md#formatting-a-text). |
@@ -46,7 +48,7 @@ Press `n` or **New task** at the top of the Backlog. What you type is kept until
 | **Create 3 tasks, one per paragraph** | Is offered when the text has several paragraphs. All of the tasks are added, or none. |
 | **Workflow** | The agents that work on it, or one agent alone; see [Agents and workflows](agent-graph.md). It begins with the default of the workspace. |
 | **Tags** | Words to filter by. `priority:high` and `impact:8` are shown first on the card, and the backlog can be ordered by impact. |
-| **Starts** | Manually or by the automation, at a date and time, or repeatedly as a [routine](routines.md). The [schedule](schedule.md) shows what is coming. |
+| **Schedule** | None, at a date and time, or repeatedly as a [routine](routines.md). The [schedule](schedule.md) shows what is coming. |
 | **Blocked by** | Tasks whose work has to be merged first. |
 
 **More options** holds the requirements, the model, and a budget.
@@ -89,7 +91,7 @@ Whether an agent can look at a picture depends on its model.
 
 ## Starting a task
 
-Drag it into **In progress**, press **Start** (▷) on its card, or let the automation start it. Wallfacer then makes a branch and a working copy for each folder of the workspace, starts the agent in it, and shows what the agent does while it works.
+Press **Start** in the form or on its card (▷), drag it into **In progress**, or let the automation start it. Wallfacer then makes a branch and a working copy for each folder of the workspace, starts the agent in it, and shows what the agent does while it works.
 
 A task that waits for others, or for a date, is not started by the automation before its turn. You can start it yourself; Wallfacer first asks and names what is still open. A start by the automation also needs room: no more tasks run than the limit allows.
 
@@ -100,22 +102,24 @@ A card shows the next step as a button and the rest in its menu. The open task a
 | Task | Actions |
 |---|---|
 | in the backlog | **Start**, **Plan** (work on the text in a chat), **Edit**, **Move to top**, **Delete** |
-| in progress | **Cancel**, **Delete** |
+| in progress | **Stop**, **Cancel**, **Delete** |
 | waiting | **Accept**, **Resume**, **Test**, **Review**, **Sync**, **Cancel**, **Delete** |
 | merging | **Remove from queue** |
-| failed | **Resume**, **Retry**, **Sync**, **Cancel**, **Delete** |
-| done | **Archive**, **Retry**, **Delete** |
-| cancelled | **Retry**, **Archive**, **Delete** |
+| failed | **Resume**, **Retry**, **Move to backlog**, **Sync**, **Cancel**, **Delete** |
+| done | **Archive**, **Retry**, **Move to backlog**, **Delete** |
+| cancelled | **Retry**, **Move to backlog**, **Archive**, **Delete** |
 | archived | **Unarchive**, **Delete** |
 
 - **Accept** accepts the work, so that it goes onto its branch; see [Merging](#merging).
 - **Remove from queue** takes the work out of the queue again. The task waits for you as before.
+- **Stop** ends the turn of the agent. Its changes stay, and the task waits for you.
 - **Resume** goes on in the same session of the agent.
 - **Test** lets another agent check the result. You can say what it should look at.
 - **Review** lets agents argue about the result; see [below](#test-and-review).
 - **Sync** rebases the working copy on the base branch and merges nothing.
-- **Retry** puts the task back in the backlog.
-- **Cancel** stops the agent and throws its changes away. The history stays.
+- **Retry** starts an agent on the task again. If as many tasks run as the limit allows, it goes to the backlog.
+- **Move to backlog** puts the task back without starting it, so that you can edit it first.
+- **Cancel** ends the task and throws its changes away. The history stays.
 
 **Resume** and **Review** need a session of the agent, **Sync** a working copy; without one they are not offered.
 

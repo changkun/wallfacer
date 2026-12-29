@@ -34,6 +34,7 @@ const talks = computed(() => (props.task.shared ? !!team.board && !props.task.sh
 const stopped = computed(() => props.task.status !== 'backlog' && !isWorking(props.task));
 const problem = computed(() => {
   const { task } = props;
+  if (task.failure_category === 'stopped') return null; // the person knows, for it was they
   const why = labelOf(FAILURE, task.failure_category, FAILURE.unknown) || FAILURE.unknown;
   if (isCutOff(task)) {
     return { title: why, text: 'Its changes so far are kept.', detail: '' };

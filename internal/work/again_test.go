@@ -4,6 +4,7 @@
 package work_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/google/uuid"
@@ -28,6 +29,33 @@ func TestBeginAgain_PutsATaskIntoTheBacklog(t *testing.T) {
 	b.heard("cleans up", "done to backlog by user")
 	if task := b.now(id); task.Prompt != "Write a lexer" || !task.FreshStart || len(task.WorktreePaths) != 0 {
 		t.Errorf("the task has %q, begins afresh: %t, with %v", task.Prompt, task.FreshStart, task.WorktreePaths)
+	}
+}
+
+// A task that is run once more keeps its conversation. It stays in the backlog when it cannot
+// begin, and is as it was when it cannot run again.
+func TestRunAgain(t *testing.T) {
+	t.Parallel()
+	for _, status := range []store.TaskStatus{store.TaskStatusFailed, store.TaskStatusDone, store.TaskStatusCancelled} {
+		b := newBench(t)
+		id := b.task(status)
+		must(t, b.RunAgain(t.Context(), id))
+		b.heard(string(status)+" to backlog by user", "backlog to in_progress by user", "runs")
+		if task := b.now(id); task.Status != store.TaskStatusInProgress || task.SessionID == nil {
+			t.Errorf("from %s, the task is %s with the conversation %v", status, task.Status, task.SessionID)
+		}
+	}
+	b := newBench(t)
+	b.most = 1
+	at := b.task(store.TaskStatusInProgress)
+	id := b.task(store.TaskStatusFailed)
+	b.refused(b.RunAgain(t.Context(), at), &work.StatusError{Status: store.TaskStatusInProgress})
+	if err := b.RunAgain(t.Context(), id); !errors.As(err, new(*work.NoRoomError)) {
+		t.Errorf("without room for it, RunAgain returns %v", err)
+	}
+	b.heard("failed to backlog by user")
+	if got := b.now(id).Status; got != store.TaskStatusBacklog {
+		t.Errorf("without room for it, the task is %s", got)
 	}
 }
 

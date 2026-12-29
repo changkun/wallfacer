@@ -74,9 +74,9 @@ const hasFacts = computed(() => !!(project.value || tags.value.length || spec.va
         <time v-if="!marked && age" class="task-card__age" :title="age.title">{{ age.text }}</time>
       </div>
       <button
-        v-if="main" type="button" class="btn task-card__step" :class="main === 'start' ? 'quiet task-card__step--icon' : 'ghost'"
-        :title="TASK_ACTIONS[main].title" :aria-label="TASK_ACTIONS[main].label" :disabled="actions.busy(task)" @click="actions.run(task, main)"
-      ><AppIcon v-if="main === 'start'" name="play" :size="14" /><template v-else>{{ TASK_ACTIONS[main].label }}</template></button>
+        v-if="main" type="button" class="btn task-card__step" :class="main.id === 'start' ? 'quiet task-card__step--icon' : 'ghost'"
+        :title="main.title" :aria-label="main.label" :disabled="actions.busy(task)" @click="actions.run(task, main.id)"
+      ><AppIcon v-if="main.id === 'start'" :name="main.icon" :size="14" /><template v-else>{{ main.label }}</template></button>
     </div>
   </article>
 </template>
