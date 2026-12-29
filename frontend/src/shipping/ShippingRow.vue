@@ -1,19 +1,19 @@
 <script setup lang="ts">
-// One line of the page Shipping: its state, its name and the one fact that matters now, then
+// One line of the page Shipping: its mark, its name and the one fact that matters now, then
 // what can be done. A press anywhere opens what it is about. What it has below the line comes
-// with the arrow at its end, and with a press on the line where it is about nothing that has a
-// page.
+// with the arrow after the fact, and with a press on the line where it is about nothing that
+// has a page.
 import { ref } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
 import AppIcon from '../ui/AppIcon.vue';
 import { besideControls } from '../ui/besideControls';
+import type { IconName } from '../ui/icons';
 import PersonMark from '../ui/PersonMark.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
 import { GLYPH_OF, type Dot } from './facts';
 
 const props = defineProps<{
-  /** Without one, the name begins where the line does. */
-  dot?: Dot; state?: string; name: string; to?: RouteLocationRaw; href?: string;
+  dot?: Dot; state?: string; /** Its mark while no state has to be known. */ icon?: IconName; name: string; to?: RouteLocationRaw; href?: string;
   /** When it was, at the end of the line. */
   mark?: string;
   person?: string; /** What is known of the person, in place of the name. */ who?: string;
@@ -28,18 +28,20 @@ const press = besideControls(() => { if (props.to || props.href) row.value?.quer
 <template>
   <li ref="row" class="ship-row" :class="{ 'ship-row--open': open && more, 'ship-row--opens': more || to || href }" @click="press">
     <StateGlyph v-if="dot" class="ship-row__glyph" :glyph="GLYPH_OF[dot]" :label="state ?? ''" />
+    <AppIcon v-else-if="icon" class="ship-row__glyph ship-row__glyph--plain" :name="icon" :size="16" />
     <span class="ship-row__text">
       <RouterLink v-if="to" class="ship-row__name" :to="to" :title="name">{{ name }}</RouterLink>
       <a v-else-if="href" class="ship-row__name" :href="href" target="_blank" rel="noopener" :title="name">{{ name }}</a>
       <span v-else class="ship-row__name" :title="name">{{ name }}</span>
+      <span v-if="$slots.beside" class="ship-row__beside"><slot name="beside" /></span>
       <span v-if="fact" class="ship-row__fact" :class="{ 'ship-row__fact--lacks': lacks }" :title="hint">{{ fact }}</span>
     </span>
+    <button v-if="more" type="button" class="icon-btn sm ship-row__arrow" :title="more" :aria-label="`${more} of ${name}`" :aria-expanded="open" @click="toggle"><AppIcon name="chevron-down" :size="14" /></button>
     <span v-if="$slots.default" class="ship-row__action"><slot /></span>
     <span v-if="person || mark" class="ship-row__end">
-      <span v-if="person" :title="who ?? person"><PersonMark :name="person" :size="18" /></span>
+      <span v-if="person" class="ship-row__person" :title="who ?? person"><PersonMark :name="person" :size="18" /></span>
       <span class="ship-row__mark" :title="hint">{{ mark }}</span>
     </span>
-    <button v-if="more" type="button" class="icon-btn ship-row__arrow" :title="more" :aria-label="`${more} of ${name}`" :aria-expanded="open" @click="toggle"><AppIcon name="chevron-down" :size="14" /></button>
     <div v-if="open && more" class="ship-row__below" @click.stop>
       <slot name="below" />
       <div v-if="$slots.acts" class="ship-row__acts"><slot name="acts" /></div>
@@ -51,11 +53,12 @@ const press = besideControls(() => { if (props.to || props.href) row.value?.quer
 /* Its ground reaches past the text, which stands at the edge of what is around it. */
 .ship-row {
   display: grid;
-  grid-template: minmax(max(36px, var(--touch)), auto) auto / auto minmax(0, 1fr) auto auto auto;
+  grid-template: minmax(var(--h-control), auto) auto / auto minmax(0, auto) auto minmax(0, 1fr) auto auto;
   align-items: center;
   margin: 0 -10px;
   padding: 0 10px;
   border-radius: var(--r-sm);
+  color: var(--ink);
   font-size: var(--fs-base);
   transition: background-color var(--dur-hover);
 }
@@ -67,6 +70,9 @@ const press = besideControls(() => { if (props.to || props.href) row.value?.quer
 }
 .ship-row__glyph {
   margin-right: 10px;
+}
+.ship-row__glyph--plain {
+  color: var(--ink-3);
 }
 .ship-row__text {
   grid-column: 2;
@@ -84,9 +90,38 @@ const press = besideControls(() => { if (props.to || props.href) row.value?.quer
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.ship-row__beside {
+  flex: none;
+  color: var(--ink-3);
+}
+/* What it is called matters more than the end of a long fact. */
+.ship-row__fact {
+  flex: 0 1000 auto;
+  overflow: hidden;
+  color: var(--ink-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ship-row__fact--lacks {
+  color: var(--warn-ink);
+}
+.ship-row__arrow {
+  grid-column: 3;
+  margin-left: 4px;
+}
+.ship-row__arrow > svg {
+  transition: transform var(--dur-hover);
+}
+.ship-row__arrow[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+.ship-row__action {
+  grid-column: 5;
+  margin-left: 10px;
+}
 /* As wide in each row, so that people and times are two columns. */
 .ship-row__end {
-  grid-column: 4;
+  grid-column: 6;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -101,37 +136,11 @@ const press = besideControls(() => { if (props.to || props.href) row.value?.quer
   text-align: right;
   white-space: nowrap;
 }
-/* What it is called matters more than the end of a long fact. */
-.ship-row__fact {
-  flex: 0 1000 auto;
-  overflow: hidden;
-  color: var(--ink-3);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ship-row__fact--lacks {
-  color: var(--warn-ink);
-}
-.ship-row__action {
-  grid-column: 3;
-  margin-left: 10px;
-}
-.ship-row__arrow {
-  grid-column: 5;
-  margin: 0 -6px 0 4px;
-}
-.ship-row__arrow > svg {
-  transition: transform var(--dur-hover);
-}
-.ship-row__arrow[aria-expanded='true'] > svg {
-  transform: rotate(180deg);
-}
 .ship-row__below {
   grid-column: 2 / -1;
   min-width: 0;
-  padding: 0 0 8px;
+  padding: 0 0 10px;
   color: var(--ink-2);
-  font-size: var(--fs-sm);
   line-height: 1.6;
   cursor: auto;
 }
@@ -142,13 +151,18 @@ const press = besideControls(() => { if (props.to || props.href) row.value?.quer
 .ship-row__below :deep(> p > a) {
   color: var(--ink);
 }
+.ship-row__below :deep(> ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 .ship-row__acts {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   margin: 2px 0 0 calc(-1 * var(--beside));
 }
-/* The fact stands right below the name, and what can be done beside both: 50px. */
+/* The fact stands right below the name, and what can be done beside both. */
 @media (max-width: 600px) {
   .ship-row__text {
     flex-direction: column;
@@ -161,12 +175,14 @@ const press = besideControls(() => { if (props.to || props.href) row.value?.quer
     font-size: var(--fs-sm);
     line-height: 18px;
   }
+  /* The page of the row has them. */
+  .ship-row__beside,
+  .ship-row__person {
+    display: none;
+  }
   .ship-row__end {
     min-width: 0;
     margin-left: 8px;
-  }
-  .ship-row__arrow {
-    margin-left: 0;
   }
 }
 </style>

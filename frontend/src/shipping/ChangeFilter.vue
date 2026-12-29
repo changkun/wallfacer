@@ -8,5 +8,5 @@ const only = defineModel<RecordOnly | ''>({ required: true });
 </script>
 
 <template>
-  <AppSelect v-model="only" small aria-label="Commits" :options="ONLY" />
+  <AppSelect v-model="only" inline icon="filter" :usual="!only" aria-label="Commits" title="Filter" :options="ONLY" />
 </template>

@@ -1,13 +1,13 @@
 <script setup lang="ts">
-// What of the work is out and what is not. What waits for the person comes first, then how
-// much is ready to go out, with the button that releases it, and below that the work itself.
-import { computed, onMounted, ref, watch } from 'vue';
+// What of the work is out and what is not, as groups of rows on one page: what waits for the
+// person, what would go out with the next release, what is on its way there, what is out, and the
+// errors of what is out. All but the first are about one repository.
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { workspaceSettings } from '../lib/links';
-import ErrorsTab from '../production/ErrorsTab.vue';
+import ErrorList from '../production/ErrorList.vue';
 import { useProductionStore } from '../production/production';
 import SourcesDialog from '../production/SourcesDialog.vue';
-import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppIcon from '../ui/AppIcon.vue';
 import { barIsTight, useBarCommands } from '../ui/bar';
 import EmptyPage from '../ui/EmptyPage.vue';
@@ -15,22 +15,20 @@ import InBar from '../ui/InBar.vue';
 import LoadState from '../ui/LoadState.vue';
 import LogoMark from '../ui/LogoMark.vue';
 import PageFrame from '../ui/PageFrame.vue';
-import PageTabs from '../ui/PageTabs.vue';
 import { useWhileSeen } from '../ui/whileSeen';
-import { releases } from './answer';
-import type { Patch } from './choices';
+import DeploymentRow from './DeploymentRow.vue';
 import type { Page, Repository } from './facts';
-import { needsOf, onItsWay } from './needs';
+import HostProblem from './HostProblem.vue';
+import { needsOf } from './needs';
 import NeedsYou from './NeedsYou.vue';
 import { useOffersStore } from './offers';
-import ReleaseButton from './ReleaseButton.vue';
+import PendingWork from './PendingWork.vue';
 import ReleaseDialog from './ReleaseDialog.vue';
-import ReleasesTab from './ReleasesTab.vue';
-import RepositoryTiles from './RepositoryTiles.vue';
-import ShipSetup from './ShipSetup.vue';
-import StandingHead from './StandingHead.vue';
+import ReleaseList from './ReleaseList.vue';
+import RepositoryNames from './RepositoryNames.vue';
+import ShippingSection from './ShippingSection.vue';
 import { useShippingStore } from './state';
-import UnreleasedTab from './UnreleasedTab.vue';
+import UnreleasedChanges from './UnreleasedChanges.vue';
 
 const EVERY_MS = 30_000;
 const { page } = useShippingStore();
@@ -52,8 +50,10 @@ const several = computed(() => repositories.value.length > 1);
 /** The one that the address names, or the first with something to do. */
 const repository = computed(() => repositories.value.find((r) => r.name === route.query.repository)
   ?? repositories.value.find((r) => r.failure) ?? repositories.value.find((r) => r.failed_release) ?? repositories.value.find((r) => r.by_tag && r.waiting_total) ?? repositories.value[0]);
-const linkOf = (r: Repository) => ({ path: route.path, query: { ...route.query, repository: r.name } });
-const needs = computed(() => !!page.data.value && needsOf(page.data.value, production.data.value).count > 0);
+const linkOf = (r: Repository) => ({ path: route.path, query: { repository: r.name } });
+const waits = computed(() => !!page.data.value && needsOf(page.data.value, production.data.value).count > 0);
+/** One that waits for the person is among what does. */
+const deployed = computed(() => repository.value?.deployed.filter((d) => !d.waits) ?? []);
 
 const github = computed(() => repository.value?.url || undefined);
 const SETUP = workspaceSettings('shipping');
@@ -62,69 +62,54 @@ useBarCommands(() => (!repository.value ? [] : [
   ...(github.value ? [{ id: 'github', label: 'GitHub', icon: 'github', run: () => { window.open(github.value, '_blank', 'noopener'); } } as const] : []),
 ]));
 
-// Until a repository makes releases, the page has what was found in it, and the way to begin.
-const open = useOpenWorkspaceStore();
-const draft = ref<Patch | null>(null);
-watch(() => repository.value?.folder, () => { draft.value = null; });
-const isUnset = (r: Repository) => !r.by_tag && (open.state?.workspace.shipping_of[r.folder] ?? open.state?.workspace.shipping)?.release === 'none';
-const offer = computed(() => offers.offers.find((o) => (!o.names.length || o.names.includes(repository.value?.name ?? ''))
-  && (offers.undecided || (o.shipping.release === 'tag' && !!repository.value && isUnset(repository.value)))));
-function begin({ folder }: Repository) {
-  const { shipping, shipping_of, folders } = open.state!.workspace;
-  const own = shipping_of[folder];
-  draft.value = own || folders.length > 1 ? { shipping_of: { ...shipping_of, [folder]: own ?? shipping } } : { shipping };
-}
-const hasHead = (r: Repository) => releases(r) || offers.undecided;
-
-const sources = computed(() => production.data.value?.sources.length ?? 0);
+const hasErrors = computed(() => !!production.data.value?.sources.length || !!production.error.value);
 const choosingSources = ref(false);
-type Tab = 'unreleased' | 'releases' | 'errors';
-const show = (tab: Tab) => router.replace({ query: { ...route.query, tab } });
-const isWaiting = (r: Repository) => r.waiting.length > 0 || !!r.problem || onItsWay(page.data.value!, production.data.value, r.folder).any;
-const tabsOf = (r: Repository) => [
-  ...(!releases(r) || isWaiting(r) ? [{ id: 'unreleased', label: releases(r) ? 'Unreleased' : 'Commits' } as const] : []),
-  ...(r.releases.length || r.deployed.length ? [{ id: 'releases', label: 'Releases' } as const] : []),
-  ...(sources.value || production.error.value ? [{ id: 'errors', label: 'Errors' } as const] : []),
-];
+
+// A link can lead to one of the groups, which is there once it is loaded.
+const GROUPS = ['releases', 'errors'];
+const wanted = ref('');
+async function lead() {
+  await nextTick();
+  const group = GROUPS.includes(wanted.value) && document.getElementById(`shipping-${wanted.value}`);
+  if (!group) return;
+  wanted.value = '';
+  group.scrollIntoView();
+}
+onMounted(() => {
+  watch(() => route.query.tab, (tab) => { wanted.value = String(tab ?? ''); }, { immediate: true });
+  watch([wanted, page.data, production.data, () => offers.known], lead, { immediate: true });
+});
 
 const releasing = ref<Repository | null>(null);
-function released() {
+async function released() {
   releasing.value = null;
-  void show('releases');
-  void page.reload();
+  await page.reload();
+  wanted.value = 'releases';
 }
 const nothing = (all: Page) => !all.repositories.length;
 </script>
 
 <template>
   <PageFrame class="shipping" title="Shipping">
-    <template #before>
-      <NeedsYou v-if="page.data.value" :page="page.data.value" :production="production.data.value" @changed="page.reload()" @errors-changed="production.reload()" />
-      <RepositoryTiles v-if="several" :repositories="repositories" :chosen="repository!.folder" :link-of="linkOf" />
-    </template>
-    <template v-if="repository ? hasHead(repository) || !offers.known : page.loading.value" #name>
-      <h1 v-if="!repository || !offers.known" class="shipping__blank" aria-label="Shipping" />
-      <StandingHead v-else :repository="repository" />
-    </template>
-    <template v-if="repository && offers.known && hasHead(repository)" #actions>
-      <button v-if="isUnset(repository) && !offer && !draft" type="button" class="btn ghost" @click="begin(repository)">Set up…</button>
-      <ReleaseButton v-else :repository="repository" :second="needs" @release="releasing = repository" />
-    </template>
     <InBar v-if="repository && !barIsTight" place="tools">
       <RouterLink class="icon-btn" :to="SETUP" aria-label="Setup" title="Setup"><AppIcon name="settings" :size="16" /></RouterLink>
       <a v-if="github" class="icon-btn" :href="github" target="_blank" rel="noopener" :aria-label="`${repository!.name} on GitHub`" title="GitHub"><LogoMark name="github" plain :size="18" /></a>
     </InBar>
-    <LoadState :of="page" failed="The repositories could not be loaded." :is-empty="nothing">
+    <LoadState :of="page" failed="The repositories could not be loaded." :is-empty="nothing" :lines="8">
       <template #default="{ value }">
-        <template v-if="repository">
-          <PageTabs v-slot="{ tab }" label="Shipping" :tabs="tabsOf(repository)" of-page>
-            <ShipSetup v-if="tab !== 'errors'" v-model:draft="draft" :repository="repository" :offer="offer" :first="!needs && !repository.by_tag" />
-            <UnreleasedTab v-if="tab === 'unreleased'" :page="value" :production="production.data.value" :repository="repository" @changed="page.reload()" @errors-changed="production.reload()" />
-            <ReleasesTab v-else-if="tab === 'releases'" :repository="repository" />
-            <LoadState v-else :of="production" failed="The errors could not be loaded.">
-              <template #default="{ value: state }"><ErrorsTab :state="state" @sources="choosingSources = true" @changed="production.reload()" /></template>
-            </LoadState>
-          </PageTabs>
+        <NeedsYou :page="value" :production="production.data.value" @changed="page.reload()" @errors-changed="production.reload()" />
+        <RepositoryNames v-if="several" :repositories="repositories" :chosen="repository!.folder" :link-of="linkOf" />
+        <template v-if="repository && offers.known">
+          <HostProblem v-if="repository.problem" :problem="repository.problem" />
+          <UnreleasedChanges :repository="repository" :first="!waits" @release="releasing = repository" />
+          <PendingWork :page="value" :production="production.data.value" :repository="repository" @changed="page.reload()" @errors-changed="production.reload()" />
+          <ShippingSection v-if="deployed.length" title="Deployments">
+            <DeploymentRow v-for="d in deployed" :key="d.environment" :deployment="d" />
+          </ShippingSection>
+          <ReleaseList id="shipping-releases" :repository="repository" />
+          <LoadState v-if="hasErrors" :of="production" failed="The errors could not be loaded.">
+            <template #default="{ value: state }"><ErrorList id="shipping-errors" :state="state" @sources="choosingSources = true" @changed="production.reload()" /></template>
+          </LoadState>
         </template>
       </template>
       <template #empty>
@@ -139,17 +124,8 @@ const nothing = (all: Page) => !all.repositories.length;
 </template>
 
 <style scoped>
-/* What is ready and the button that releases it are one line, on a phone too. */
-.shipping :deep(> .page__head) {
-  flex-wrap: nowrap;
-  align-items: center;
-}
-.shipping :deep(.page__name) {
-  flex-basis: 0;
-}
-/* The room of the heading until it is known. */
-.shipping__blank {
-  height: 50px;
-  margin: 0;
+/* The groups are told apart by room alone. */
+.shipping :deep(> * + *) {
+  margin-top: 26px;
 }
 </style>
