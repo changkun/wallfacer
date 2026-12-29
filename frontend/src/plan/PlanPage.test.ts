@@ -646,7 +646,7 @@ describe('how the list shows the specs', () => {
     await press('Updated', chips);
     await press('Task', chips);
     await press('Status', chips);
-    expect([marks('Big'), marks('One'), marks('Read me')]).toEqual([['1/2', 'Dec 1'], ['Dec 20', 'Task: Build it, in progress'], ['']]);
+    expect([marks('Big'), marks('One'), marks('Read me')]).toEqual([['1/2', 'Dec 1'], ['Dec 20', 'Task: Build it, running'], ['']]);
   });
 
   it('opens the group of the spec that is open', async () => {

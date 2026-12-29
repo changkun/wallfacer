@@ -71,7 +71,7 @@ describe('a proposed task', () => {
     expect(server.sent('POST /tasks')).toEqual([{
       title: 'Reject an empty title', prompt: 'It is accepted in `spec.go:12`.', from_chat: { chat: 'a', proposal }, start: true,
     }]);
-    expect(row().textContent).toContain('In progress');
+    expect(row().textContent).toContain('Running');
     expect(row().querySelector('a')!.getAttribute('href')).toBe('/board?task=t1');
     expect(document.activeElement).toBe(row().querySelector('a'));
     expect(() => control('Start')).toThrow();

@@ -59,10 +59,10 @@ describe('the state of a task', () => {
     expect(TASKS.map((t) => states(t.id!))).toEqual([[], [], [], ['Failed'], []]);
     useBoardStore().change({ group: 'project' });
     await settle();
-    expect(TASKS.map((t) => states(t.id!))).toEqual([['Backlog'], ['In progress'], ['Waiting'], ['Failed'], ['Done']]);
+    expect(TASKS.map((t) => states(t.id!))).toEqual([['Backlog'], ['Running'], ['Waiting'], ['Failed'], ['Done']]);
     useBoardStore().change({ layout: 'list' });
     await settle();
-    expect(TASKS.map((t) => states(t.id!))).toEqual([['Backlog'], ['In progress'], ['Waiting'], ['Failed'], ['Done']]);
+    expect(TASKS.map((t) => states(t.id!))).toEqual([['Backlog'], ['Running'], ['Waiting'], ['Failed'], ['Done']]);
     useBoardStore().change({ group: 'status' });
     await settle();
     expect(TASKS.map((t) => states(t.id!))).toEqual([[], [], [], ['Failed'], []]);

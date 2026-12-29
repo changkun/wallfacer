@@ -221,7 +221,7 @@ test('an event shows the task that was started at it, in place of what to start'
   await press(/Review/);
   expect(control('Note', details())).toBeTruthy();
   expect(() => control('Task', details())).toThrow();
-  expect(wordsOf(taskShown()!)).toBe('TaskIn progressUpdate the numbers');
+  expect(wordsOf(taskShown()!)).toBe('TaskRunningUpdate the numbers');
   await press(/Update the numbers/, details());
   expect(router.currentRoute.value.fullPath).toBe('/board?task=t1');
 });

@@ -32,7 +32,7 @@ describe('the search before anything is typed', () => {
     await openSearch({ tasks: [...TASKS, task('cccccccc', 'Sum the hours', 'failed', 6), task('dddddddd', 'Sign out', 'in_progress', 1)], busy: 'one' });
     expect([state('Fix the rail'), says('Fix the rail')]).toEqual(['Waiting', expect.stringMatching(/^Fix the rail · Waiting · \S/)]);
     expect([state('Sum the hours'), says('Sum the hours')]).toEqual(['Failed', expect.stringContaining('· Failed ·')]);
-    expect([state('Sign out'), says('Sign out')]).toEqual(['Running', expect.stringContaining('· In progress ·')]);
+    expect([state('Sign out'), says('Sign out')]).toEqual(['Running', expect.stringContaining('· Running ·')]);
     expect([state('Names of the parts'), says('Names of the parts')]).toEqual(['Running', 'Names of the parts · Answering']);
     expect(state('Ship the sheet')).toBe('Not started');
   });
