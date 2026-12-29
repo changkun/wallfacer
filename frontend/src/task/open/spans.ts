@@ -2,7 +2,8 @@
 // axis of working time. The hours in which the task waited for its user, or for
 // its turn, are left out of the axis; otherwise one long night would press all
 // the work into a corner of it.
-import type { SpanResult, TurnUsageRecord } from '../../api/types';
+import type { SpanResult, Task, TurnUsageRecord } from '../../api/types';
+import type { LandingStep } from '../../api/types.gen';
 import { instant } from '../../lib/format';
 import { ACTIVITY, labelOf } from '../../lib/labels';
 import { costOfTurns } from '../turns';
@@ -31,10 +32,10 @@ export interface Timeline {
   working: number;
 }
 
-const COMMIT: Record<string, string> = {
-  stage: 'Commit the changes',
-  rebase_merge: 'Rebase and merge',
-};
+/** A step of git that took less has done nothing, such as the push of work that stays here. */
+const MOMENT = 50;
+
+const lasted = (span: SpanResult) => instant(span.ended_at) - instant(span.started_at);
 
 /** The server's own name of a step, as a person would say it; null for one that is no step of its own. */
 function named({ phase, label }: SpanResult, agentOf: Around['agentOf']): { name: string; kind: StepKind; turn?: number } | null {
@@ -50,10 +51,37 @@ function named({ phase, label }: SpanResult, agentOf: Around['agentOf']): { name
       return ['implementation', 'test', 'testing'].includes(label) ? null : { name: labelOf(ACTIVITY, label, 'Another agent'), kind: 'other' };
     case 'worktree_setup': return { name: 'Set up the working copy', kind: 'git' };
     case 'worktree_cleanup': return { name: 'Remove the working copy', kind: 'git' };
-    // The removal of the working copy is timed on its own.
-    case 'commit': return label === 'cleanup' ? null : { name: COMMIT[label] ?? (label.startsWith('push_') ? `Push ${label.slice(5)}` : 'Commit'), kind: 'git' };
     default: return null; // waiting is not work, and writing the board to a file takes no time
   }
+}
+
+// --- A landing ----------------------------------------------------------------
+// The server times each of its steps, and in between it waits for its turn. For a
+// person all of it is one thing: the work was accepted, and got to its place.
+
+const BEGINS: LandingStep = 'commit';
+const PUBLISHES: LandingStep = 'publish';
+/** The last one, once every folder has the work. The removal of the working copy is timed on its own. */
+const ENDS = 'cleanup';
+
+/** The spans of each landing. */
+function landingsOf(spans: SpanResult[]): SpanResult[][] {
+  const landings: SpanResult[][] = [];
+  for (const span of spans.filter((s) => s.phase === 'commit')) {
+    if (span.label === BEGINS || !landings.length) landings.push([]);
+    landings.at(-1)!.push(span);
+  }
+  return landings;
+}
+
+/** What came of the landing that began at a time, when the next one began at another. */
+function landingName(spans: SpanResult[], next: number, { merges = [], commit_hashes = {} }: Around['task']): string {
+  const merge = merges.find(({ at }) => instant(at) >= instant(spans[0].started_at) && instant(at) < next);
+  if (Object.values(merge?.pulls ?? {}).some((p) => p.merged)) return 'Merge the pull request';
+  if (spans.some((s) => s.label === PUBLISHES && !(lasted(s) < MOMENT))) return 'Commit and push';
+  // A task of an earlier version has its commits and not the times at which they landed.
+  if (merge || (!merges.length && Object.keys(commit_hashes).length)) return 'Commit and merge';
+  return spans.some((s) => s.label === ENDS) ? 'Check for changes' : 'Commit';
 }
 
 export interface Around {
@@ -64,37 +92,52 @@ export interface Around {
   since: number;
   /** The name of the agent in a turn, or '' where one agent does all of them. */
   agentOf: (turn: number) => string;
+  /** What has landed of it. */
+  task: Pick<Task, 'merges' | 'commit_hashes'>;
 }
 
-export function timelineOf(spans: SpanResult[], usage: TurnUsageRecord[], { now, working, since, agentOf }: Around): Timeline {
+export function timelineOf(all: SpanResult[], usage: TurnUsageRecord[], { now, working, since, agentOf, task }: Around): Timeline {
   const costs = costOfTurns(usage, since);
-  const steps: Step[] = [];
-  spans.forEach((span, i) => {
-    const what = named(span, agentOf);
-    const at = instant(span.started_at);
-    if (!what || Number.isNaN(at) || at < since) return;
-    const end = instant(span.ended_at);
-    const open = Number.isNaN(end);
-    steps.push({
-      id: `${span.phase}:${span.label}:${i}`, name: what.name, kind: what.kind, at,
-      ms: open ? (working ? Math.max(0, now - at) : 0) : Math.max(0, end - at),
-      running: open && working, broken: open && !working, offset: 0,
-      cost: what.turn ? costs.get(what.turn) : undefined,
-    });
-  });
-  steps.sort((a, b) => a.at - b.at);
-
-  // Go through the steps in time and take out what lies between them.
-  let [covered, reached] = [0, -Infinity];
-  for (const step of steps) {
-    if (step.at > reached) {
-      step.offset = covered;
-      reached = step.at;
-    } else {
-      step.offset = covered - (reached - step.at);
+  const spans = all.filter((s) => instant(s.started_at) >= since);
+  const parts: { of: Step; at: number; ms: number }[] = [];
+  /** Adds a step that was done in the time of some spans, and in between them not. */
+  function add(name: string, kind: StepKind, done: SpanResult[], cost?: number) {
+    const at = instant(done[0].started_at);
+    const step: Step = { id: `${done[0].phase}:${done[0].label}:${at}`, name, kind, at, ms: 0, running: false, broken: false, offset: 0, cost };
+    for (const span of done) {
+      const open = Number.isNaN(instant(span.ended_at));
+      const ms = open ? (working ? Math.max(0, now - instant(span.started_at)) : 0) : Math.max(0, lasted(span));
+      step.ms += ms;
+      step.running ||= open && working;
+      step.broken ||= open && !working;
+      parts.push({ of: step, at: instant(span.started_at), ms });
     }
-    const further = step.at + step.ms - reached;
+    return step;
+  }
+  const landings = landingsOf(spans);
+  const steps = [
+    ...spans.flatMap((span) => {
+      const what = named(span, agentOf);
+      return what ? [add(what.name, what.kind, [span], what.turn ? costs.get(what.turn) : undefined)] : [];
+    }),
+    ...landings.flatMap((landing, i) => {
+      const done = landing.filter((s) => s.label !== ENDS);
+      return done.length ? [add(landingName(landing, instant(landings[i + 1]?.[0].started_at) || Infinity, task), 'git', done)] : [];
+    }),
+  ];
+
+  // Go through the parts in time and take out what lies between them.
+  let [covered, reached] = [0, -Infinity];
+  for (const { of, at, ms } of parts.sort((a, b) => a.at - b.at)) {
+    if (at > reached) {
+      if (at === of.at) of.offset = covered;
+      reached = at;
+    } else if (at === of.at) {
+      of.offset = covered - (reached - at);
+    }
+    const further = at + ms - reached;
     if (further > 0) { covered += further; reached += further; }
   }
-  return { steps, working: covered };
+  const worth = (s: Step) => s.ms >= MOMENT || s.running || s.broken || s.kind === 'agent' || s.kind === 'test';
+  return { steps: steps.filter(worth).sort((a, b) => a.at - b.at), working: covered };
 }

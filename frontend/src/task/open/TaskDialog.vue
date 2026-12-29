@@ -131,7 +131,7 @@ useResource(() => threads.load(aboutTask(props.task.id)), { reloadOn: changed })
 const history = computed(() => events.data.value ?? []);
 const present = computed(() => presentOf(history.value, props.task));
 const timeline = computed(() => timelineOf(spans.data.value ?? [], usage.data.value ?? [], {
-  now: working() ? now.value : 0, working: working(), since: attemptStart(props.task), agentOf: (turn) => agentOfTurn(props.task, turn),
+  now: working() ? now.value : 0, working: working(), since: attemptStart(props.task), agentOf: (turn) => agentOfTurn(props.task, turn), task: props.task,
 }));
 
 const status = computed(() => TASK_STATUS[props.task.status]);
