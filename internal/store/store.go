@@ -52,11 +52,13 @@ type Store struct {
 	mu      sync.RWMutex
 	dir     string
 	backend StorageBackend
-	closed  atomic.Bool
-	tasks   map[uuid.UUID]*Task
-	deleted map[uuid.UUID]*Task // tombstoned tasks (soft-deleted, not yet purged)
-	events  map[uuid.UUID][]TaskEvent
-	nextSeq map[uuid.UUID]int // next event sequence number to assign per task
+	// released has what ran after a release, which belongs to no task.
+	released *Released
+	closed   atomic.Bool
+	tasks    map[uuid.UUID]*Task
+	deleted  map[uuid.UUID]*Task // tombstoned tasks (soft-deleted, not yet purged)
+	events   map[uuid.UUID][]TaskEvent
+	nextSeq  map[uuid.UUID]int // next event sequence number to assign per task
 
 	// tasksByStatus is a secondary index from status → set of task IDs.
 	// It enables O(1) CountByStatus and O(k) ListTasksByStatus (where k is the
@@ -132,6 +134,7 @@ func NewStore(backend StorageBackend) (*Store, error) {
 	if b, ok := backend.(interface{ Dir() string }); ok {
 		s.dir = b.Dir()
 	}
+	s.released = openReleased(s.dir)
 
 	if err := s.loadAll(); err != nil {
 		return nil, fmt.Errorf("load store: %w", err)
@@ -228,7 +231,7 @@ func (s *Store) loadAll() error {
 	for _, task := range allTasks {
 		// Title agents and hooks do not survive a server restart.
 		task.TitleGenerating = false
-		task.stopHooks()
+		stopHooks(task.Hooks)
 		id := task.ID
 
 		// Check for a tombstone marker; if present this task is soft-deleted.

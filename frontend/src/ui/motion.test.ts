@@ -17,7 +17,7 @@ function boxOf(el: Element): DOMRect {
   return el === list ? box(left, 0, 100, 200) : box(left, [...list.children].indexOf(el) * 50, 100, 50);
 }
 
-const lessMotion = (yes: boolean) => { vi.stubGlobal('matchMedia', () => ({ matches: yes })); };
+const lessMotion = (yes: boolean) => { vi.stubGlobal('matchMedia', () => ({ matches: yes, addEventListener() {}, removeEventListener() {} })); };
 
 beforeEach(() => {
   moves = [];

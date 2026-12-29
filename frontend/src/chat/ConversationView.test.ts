@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { aChat, attach, message, said, serveChats, specTree, used } from '../../tests/chat';
+import { fieldAtFoot, withFoot } from '../../tests/foot';
 import { aFile, drop, keeping, listed } from '../../tests/files';
 import { settingsWith } from '../../tests/models';
-import { alerts, control, field, fill, key, openWorkspace, press, Refusal, settle, show, stores, textIn, wordsOf, type Said } from '../../tests/page';
+import { alerts, control, field, fill, key, openWorkspace, press, Refusal, settle, show, stores, textIn, windowIs, wordsOf, type Said } from '../../tests/page';
 import { aSpec } from '../../tests/specs';
 import { useConfigStore } from '../stores/config';
 import { useSpecStore } from '../stores/specs';
@@ -692,5 +693,29 @@ describe('a chat that goes on elsewhere', () => {
     await next();
     expect(log()).toContain('All of it');
     expect(document.querySelectorAll('[aria-label="Answer"]')).toHaveLength(1);
+  });
+});
+
+describe('the field on a phone', () => {
+  it.each([['a new chat', []], ['a chat', [aChat('a')]]])('is at the foot in %s', async (_, chats) => {
+    windowIs(390);
+    const server = serveChats(chats);
+    await show(withFoot(ChatPage), { pinia, at: '/chat?view=chat' });
+    expect(fieldAtFoot()).toBe(box());
+    await write('Hello');
+    await press('Send');
+    expect(server.posted()).toMatchObject([{ message: 'Hello' }]);
+  });
+
+  it('keeps the model out of the way until somebody writes', async () => {
+    windowIs(390);
+    serveChats([aChat('a')]);
+    await show(withFoot(ChatPage), { pinia, at: '/chat?view=chat' });
+    expect(() => control(/^Model/)).toThrow();
+    box().focus();
+    box().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    await settle();
+    await press(/^Model/);
+    expect(document.querySelector('[aria-label="Models"]'), 'the list stays, although it has the focus').not.toBeNull();
   });
 });

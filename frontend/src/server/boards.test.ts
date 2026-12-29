@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BoardPerson, BoardTask, SharedBoardView } from '../api/types';
 import { aBoardTask, aDetail, anEntry, aPerson, aView, hoursAgo } from '../../tests/board';
 import { aFile, aKept, drop, keeper, listed } from '../../tests/files';
-import { alerts, control, FakeStream, field, fill, press, Refusal, settle, textIn, together, wordsOf, type Answers } from '../../tests/page';
+import { atFoot, fieldAtFoot } from '../../tests/foot';
+import { alerts, control, FakeStream, field, fill, press, Refusal, settle, textIn, together, windowIs, wordsOf, type Answers } from '../../tests/page';
 import { open, words } from '../../tests/server';
 
 afterEach(() => { localStorage.clear(); vi.restoreAllMocks(); });
@@ -369,6 +370,16 @@ describe('a new task', () => {
     expect(sent(`POST ${AT}/app/tasks`)).toEqual([
       { ...empty, title: '', text: 'Read tabs' }, { ...empty, title: 'Chen', text: 'For Chen', ask: 'chen' }, { ...empty, title: 'Me', text: 'For Me', mine: true },
     ]);
+  });
+
+  it('is written at the foot of a phone', async () => {
+    windowIs(390);
+    const { sent } = await openBoard(aView([]), { [`POST ${AT}/app/tasks`]: aBoardTask('new') });
+    await press('New task');
+    expect(fieldAtFoot()).toBe(field('Description'));
+    await fill(field('Description'), 'Read tabs');
+    await press('Add task', atFoot()[0]);
+    expect(sent(`POST ${AT}/app/tasks`)).toMatchObject([{ text: 'Read tabs' }]);
   });
 
   it('stays in the form when it does not arrive', async () => {

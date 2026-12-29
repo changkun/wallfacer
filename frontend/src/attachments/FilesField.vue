@@ -7,6 +7,7 @@ import type { AttachedFile } from '../api/types';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
+import { useIsAtFoot } from '../ui/foot';
 import FileList, { type ListedFile } from '../ui/FileList.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import type { Source } from '../ui/markdown/useSuggestions';
@@ -75,6 +76,8 @@ function forget() {
 }
 watch(() => props.of, forget);
 
+// There the field has one button for all that can be added.
+const atFoot = useIsAtFoot();
 const FILES = 'files';
 const kinds = computed<MenuItem[]>(() => [{ id: FILES, label: 'Files…', icon: 'folder' }, ...props.more]);
 function attach(what: string) {
@@ -134,15 +137,17 @@ defineExpose({
 
 <template>
   <div class="files-field" :class="{ 'files-field--over': over, 'files-field--bare': bare }" @dragover.capture="onDragOver" @dragleave="onDragLeave" @drop.capture="onDrop" @paste.capture="onPaste">
-    <MarkdownField ref="field" v-model="text" :label="label" :placeholder="placeholder" :rows="rows" :sources="sources" :line="line" :quiet="quiet" :bare="bare" @keydown="emit('keydown', $event)">
+    <MarkdownField ref="field" v-model="text" :label="label" :placeholder="placeholder" :rows="rows" :sources="sources" :line="line" :quiet="quiet" :bare="bare" :adds="kinds" @add="attach" @keydown="emit('keydown', $event)">
       <template #under>
         <slot name="with" />
         <FileList class="files-field__list" label="Files to attach" removable :files="files.map(at)" :coming="coming.map((c) => c.file.name)" @remove="remove" />
       </template>
-      <AppMenu v-if="more.length && !line" :items="kinds" label="Attach" icon="attach" align="start" button-class="icon-btn sm" @select="attach" />
-      <button v-else-if="!line" type="button" class="icon-btn sm" aria-label="Attach files" title="Attach files. You can also drop or paste them." @mousedown.prevent @click="chooser?.click()"><AppIcon name="attach" :size="15" /></button>
-      <input ref="chooser" type="file" multiple hidden aria-label="Files to add" @change="onChosen">
-      <slot />
+      <template #default="{ resting }">
+        <AppMenu v-if="more.length && !line && !atFoot" :items="kinds" label="Attach" icon="attach" align="start" button-class="icon-btn sm" @select="attach" />
+        <button v-else-if="!line && !atFoot" type="button" class="icon-btn sm" aria-label="Attach files" title="Attach files. You can also drop or paste them." @mousedown.prevent @click="chooser?.click()"><AppIcon name="attach" :size="15" /></button>
+        <input ref="chooser" type="file" multiple hidden aria-label="Files to add" @change="onChosen">
+        <slot :resting="resting" />
+      </template>
     </MarkdownField>
     <p v-if="refused || adding.error.value" class="files-field__error" role="alert">{{ refused || adding.error.value }}</p>
   </div>
@@ -160,6 +165,7 @@ defineExpose({
   max-height: 116px;
   padding: 2px 12px 10px;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 .files-field--bare {
   flex: 1;

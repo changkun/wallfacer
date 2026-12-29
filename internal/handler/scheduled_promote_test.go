@@ -6,122 +6,91 @@ package handler
 import (
 	"context"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
-// TestScheduledTaskPromotedOnTime verifies that a backlog task with a
-// ScheduledAt in the future is NOT promoted immediately, but IS promoted
-// after its due time by a timer.
-func TestScheduledTaskPromotedOnTime(t *testing.T) {
+// onSchedule runs a test with the clock of a bubble, in which a slow computer makes nothing due.
+func onSchedule(t *testing.T, test func(t *testing.T, h *scheduled)) {
+	t.Helper()
 	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
-	h.autoimplement.Store(true)
-
-	ctx := t.Context()
-
-	// Create a backlog task scheduled 200ms from now.
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "scheduled soon"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	due := time.Now().Add(200 * time.Millisecond)
-	if err := h.store.EditTask(ctx, task.ID, store.TaskEdit{Schedule: &store.Schedule{At: &due}}); err != nil {
-		t.Fatalf("EditTask: %v", err)
-	}
-
-	// First call: task is not yet due, should stay in backlog.
-	// This also arms the precise timer.
-	h.tryAutoPromote(ctx)
-
-	got, err := h.store.GetTask(ctx, task.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Status != store.TaskStatusBacklog {
-		t.Fatalf("expected task to remain in backlog before due time, got %s", got.Status)
-	}
-
-	// Poll until the timer fires and promotes the task out of backlog.
-	waittest.For(t, testwait.Limit, func() bool {
-		got, err := h.store.GetTask(ctx, task.ID)
-		return err == nil && got.Status != store.TaskStatusBacklog
+	synctest.Test(t, func(t *testing.T) {
+		h := &scheduled{newTestHandler(t)}
+		h.autoimplement.Store(true)
+		t.Cleanup(h.stopScheduledPromote)
+		test(t, h)
 	})
 }
 
-// TestScheduledTaskTimerCancelsOnContextDone verifies that cancelling the
-// context prevents the timer from promoting a scheduled task.
-func TestScheduledTaskTimerCancelsOnContextDone(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
-	h.autoimplement.Store(true)
+type scheduled struct{ *Board }
 
-	ctx, cancel := context.WithCancel(context.Background())
-
-	// Create a backlog task scheduled 200ms from now.
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "cancel test"})
+// add makes a task that starts at a time from now, and has the automation look at it.
+func (h *scheduled) add(t *testing.T, in time.Duration) uuid.UUID {
+	t.Helper()
+	task, err := h.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	due := time.Now().Add(200 * time.Millisecond)
-	if err := h.store.EditTask(ctx, task.ID, store.TaskEdit{Schedule: &store.Schedule{At: &due}}); err != nil {
-		t.Fatalf("EditTask: %v", err)
+	due := time.Now().Add(in)
+	if err := h.store.EditTask(t.Context(), task.ID, store.TaskEdit{Schedule: &store.Schedule{At: &due}}); err != nil {
+		t.Fatal(err)
 	}
+	h.tryAutoPromote(t.Context())
+	return task.ID
+}
 
-	// Arm the timer.
-	h.tryAutoPromote(ctx)
-
-	// Cancel the context and stop the timer manually (as StartAutoPromoter would).
-	cancel()
-	h.stopScheduledPromote()
-
-	// Wait past the due time.
-	time.Sleep(350 * time.Millisecond)
-
-	// Task must still be in backlog because the timer was stopped.
-	got, err := h.store.GetTask(context.Background(), task.ID)
+// waits reports whether a task is still in the backlog when nothing goes on any more.
+func (h *scheduled) waits(t *testing.T, id uuid.UUID) bool {
+	t.Helper()
+	synctest.Wait()
+	task, err := h.store.GetTask(t.Context(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Status != store.TaskStatusBacklog {
-		t.Errorf("expected task to remain in backlog after timer cancellation, got %s", got.Status)
-	}
+	return task.Status == store.TaskStatusBacklog
+}
+
+// A task starts at its time, and not at the next look of the automation after it.
+func TestScheduledTask_StartsOnTime(t *testing.T) {
+	onSchedule(t, func(t *testing.T, h *scheduled) {
+		task := h.add(t, time.Hour)
+		time.Sleep(time.Hour - time.Second)
+		if !h.waits(t, task) {
+			t.Error("the task has started before its time")
+		}
+		time.Sleep(time.Second)
+		if h.waits(t, task) {
+			t.Error("the task has not started at its time")
+		}
+	})
+}
+
+// Nothing starts any more once the automation is stopped.
+func TestScheduledTask_StaysWhenTheAutomationStops(t *testing.T) {
+	onSchedule(t, func(t *testing.T, h *scheduled) {
+		ctx, stop := context.WithCancel(t.Context())
+		h.StartAutoPromoter(ctx)
+		task := h.add(t, time.Hour)
+		stop()
+		time.Sleep(2 * time.Hour)
+		if !h.waits(t, task) {
+			t.Error("the task has started")
+		}
+	})
 }
 
 // A task that is due sooner than the one a timer waits for has it wait for the
 // sooner one.
 func TestScheduledTask_SoonerOneReplacesTheTimer(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	s := h.store
-	h.SetAutoimplement(true)
-	t.Cleanup(h.stopScheduledPromote)
-	schedule := func(in time.Duration) uuid.UUID {
-		t.Helper()
-		task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p"})
-		if err != nil {
-			t.Fatal(err)
+	onSchedule(t, func(t *testing.T, h *scheduled) {
+		later, sooner := h.add(t, 2*time.Hour), h.add(t, time.Hour)
+		time.Sleep(time.Hour)
+		if h.waits(t, sooner) || !h.waits(t, later) {
+			t.Error("the later task has started, or the sooner one has not")
 		}
-		due := time.Now().Add(in)
-		if err := s.EditTask(t.Context(), task.ID, store.TaskEdit{Schedule: &store.Schedule{At: &due}}); err != nil {
-			t.Fatal(err)
-		}
-		h.tryAutoPromote(t.Context())
-		return task.ID
-	}
-	later := schedule(time.Hour)
-	sooner := schedule(50 * time.Millisecond)
-
-	waittest.For(t, testwait.Limit, func() bool {
-		task, err := s.GetTask(t.Context(), sooner)
-		return err == nil && task.Status != store.TaskStatusBacklog
 	})
-	if task, err := s.GetTask(t.Context(), later); err != nil || task.Status != store.TaskStatusBacklog {
-		t.Errorf("the later task: %v, %v, want it in the backlog", task, err)
-	}
 }

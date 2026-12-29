@@ -52,7 +52,7 @@ function onClick(e: MouseEvent) {
 .markdown-file {
   flex: 1;
   min-height: 0;
-  padding: 24px 32px 48px;
+  padding: 24px 32px calc(48px + var(--foot-room));
   overflow-y: auto;
 }
 .markdown-file__text {
@@ -62,7 +62,7 @@ function onClick(e: MouseEvent) {
 }
 @media (max-width: 900px) {
   .markdown-file {
-    padding: 16px 16px 40px;
+    padding: 16px 16px calc(40px + var(--foot-room));
   }
 }
 </style>

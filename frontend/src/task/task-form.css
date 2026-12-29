@@ -7,15 +7,14 @@
   min-height: 100%;
   font-size: var(--fs-base);
 }
-.task-form__split {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-  font-size: var(--fs-sm);
-  color: var(--ink-2);
-  cursor: pointer;
+/* A title is nearer to its text than the parts are to each other. */
+.task-form > .title-field {
+  margin-bottom: -8px;
 }
-.task-form__split > input {
-  margin: 0;
+.task-form__split {
+  margin-left: auto;
+}
+/* What belongs to a text that is written at the foot stands right above it. */
+.task-form--foot {
+  justify-content: flex-end;
 }

@@ -1,12 +1,22 @@
 <script setup lang="ts">
 // The one bar over a page: the name of the page, what the page puts beside that and at the
-// right (InBar), and in the default slot what is at hand on every page.
-import { onScopeDispose, ref, watch } from 'vue';
+// right (InBar), and in the default slot what is at hand on every page. In a narrow window it
+// begins with the way back from the one thing that the page shows. A tight bar has a menu with
+// the commands of the page, and after them those of the frame.
+import { computed, onScopeDispose, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
-import { barIsTight, barWidth, nameInBar, pageHasHeading, places } from './bar';
-import { useSize } from '../lib/useSize';
+import AppIcon from './AppIcon.vue';
+import AppMenu from './AppMenu.vue';
+import { barCommands, barIsTight, barMenuButton, barWidth, nameInBar, pageHasHeading, places, wayBack, type BarCommand } from './bar';
+import { NARROW, useMedia, useSize } from '../lib/useSize';
 
-const props = defineProps<{ name?: string; /** Where the name leads. */ to?: string }>();
+const props = withDefaults(defineProps<{
+  name?: string;
+  /** Where the name leads. */
+  to?: string;
+  /** Those of the frame, for the menu of a tight bar. */
+  commands?: BarCommand[];
+}>(), { name: undefined, to: undefined, commands: () => [] });
 watch(() => props.name, (name = '') => { nameInBar.value = name; }, { immediate: true, flush: 'sync' });
 onScopeDispose(() => {
   nameInBar.value = '';
@@ -17,17 +27,34 @@ const { beside, tools } = places;
 const bar = ref<HTMLElement | null>(null);
 const size = useSize(bar);
 watch(() => size.width, (width) => { barWidth.value = width; }, { flush: 'sync' });
+
+const narrow = useMedia(NARROW);
+const back = computed(() => (narrow.value ? wayBack.value : undefined));
+
+const groups = computed(() => [barCommands.value, props.commands].filter((g) => g.length));
+const menu = computed(() => groups.value.flatMap((g, n) => g.map((c, i) => ({ ...c, id: `${n} ${i}`, separated: i ? c.separated : n > 0 }))));
+const dot = computed(() => ['warn', 'run'].find((is) => menu.value.some((c) => c.dot === is)));
+const more = ref<{ button: HTMLElement | null } | null>(null);
+watch(() => more.value?.button ?? null, (button) => { barMenuButton.value = button; });
+const run = (id: string) => menu.value.find((c) => c.id === id)?.run();
 </script>
 
 <template>
   <header ref="bar" class="topbar frost" :class="{ 'topbar--tight': barIsTight }">
     <slot name="before" />
+    <RouterLink v-if="back" :to="back.to" class="icon-btn topbar__back" :aria-label="back.label" :title="back.label"><AppIcon name="back" /></RouterLink>
     <component :is="pageHasHeading ? 'span' : 'h1'" v-if="name" class="topbar__name">
       <RouterLink v-if="to" :to="to">{{ name }}</RouterLink>
       <template v-else>{{ name }}</template>
     </component>
     <div ref="beside" class="topbar__beside" />
     <div ref="tools" class="topbar__tools" />
-    <div class="topbar__always"><slot /></div>
+    <div class="topbar__always">
+      <slot />
+      <AppMenu
+        v-if="barIsTight && menu.length" ref="more" :items="menu" label="More actions"
+        :button-class="`icon-btn topbar__more${dot ? ` topbar__more--${dot}` : ''}`" @select="run"
+      />
+    </div>
   </header>
 </template>

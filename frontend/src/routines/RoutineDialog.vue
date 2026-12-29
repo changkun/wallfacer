@@ -3,7 +3,7 @@
 // routine at a time.
 import { computed, ref } from 'vue';
 import type { Task } from '../api/types';
-import { firstLine } from '../lib/plainText';
+import { PHONE, useMedia } from '../lib/useSize';
 import { useProjectsStore } from '../projects/projects';
 import { useUnsaved } from '../settings/unsaved';
 import { problemOf, routineOf } from '../task/taskForm';
@@ -14,6 +14,7 @@ import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import { useDialogStore } from '../ui/dialog';
 import { hint } from '../ui/shortcuts';
+import SendButton from '../ui/SendButton.vue';
 import TitleField from '../ui/TitleField.vue';
 import { runsOf, type RoutineTimes } from './schedule';
 import { emptyRoutine, routineChanges, routineFormOf } from './routineForm';
@@ -30,13 +31,14 @@ const EXAMPLE = 'Review the repository for the three highest-impact improvements
 const dialog = useDialogStore();
 const projects = useProjectsStore();
 const tasks = useTaskStore();
+const phone = useMedia(PHONE);
+/** A new one is written there on a phone. */
+const atFoot = computed(() => phone.value && !props.routine);
 const start = () => (props.routine ? routineFormOf(props.routine) : emptyRoutine(projects.forNew));
 const before = ref(start());
 const form = ref(start());
 const fields = ref<InstanceType<typeof TaskForm> | null>(null);
 
-/** Without a name of its own it has the first line of what it does. */
-const usualName = computed(() => firstLine(form.value.task.prompt));
 const changed = computed(() => JSON.stringify(form.value) !== JSON.stringify(before.value));
 const problem = computed(() => problemOf(form.value.task) || fields.value?.problem || '');
 
@@ -77,11 +79,15 @@ function useExample() {
     @close="emit('close')"
   >
     <div class="routine-dialog">
-      <TitleField v-model="form.title" label="Name" :placeholder="usualName" @keydown.enter="save" />
-      <TaskForm ref="fields" v-model="form.task" routine :task-id="routine?.id" @submit="save" />
+      <TitleField v-model="form.title" label="Name" @keydown.enter="save" />
+      <TaskForm ref="fields" v-model="form.task" routine :task-id="routine?.id" :at-foot="!routine" @submit="save">
+        <template #error><p v-if="error" class="routine-dialog__error" role="alert">{{ error }}</p></template>
+        <template #send><SendButton label="Add routine" :busy="busy" :disabled="!!problem" :title="problem" @click="save" /></template>
+      </TaskForm>
+      <button v-if="atFoot && !form.task.prompt" type="button" class="btn ghost" @click="useExample">Use an example</button>
     </div>
     <TaskRuns v-if="routine" :runs="runsOf(tasks.tasks, routine)" :first="5" title="Last runs" />
-    <template #foot>
+    <template v-if="!atFoot" #foot>
       <p v-if="error" class="routine-dialog__error" role="alert">{{ error }}</p>
       <button v-if="!routine && !form.task.prompt" type="button" class="btn ghost" @click="useExample">Use an example</button>
       <button type="button" class="btn" :disabled="!!problem || busy || (!!routine && !changed)" :title="problem || hint('submit')" @click="save">
@@ -98,7 +104,10 @@ function useExample() {
   gap: 4px;
   min-height: 100%;
 }
-.routine-dialog > :last-child {
+.routine-dialog > .btn {
+  align-self: flex-start;
+}
+.routine-dialog > .task-form {
   flex: 1;
   min-height: 0;
 }

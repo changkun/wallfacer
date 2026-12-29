@@ -73,5 +73,5 @@ func (a *aside) move(path string) error {
 	if err != nil {
 		return err
 	}
-	return os.Rename(path, to)
+	return wholefile.Rename(path, to)
 }

@@ -49,7 +49,7 @@ not fit scrolls inside it.
   and a foot with the keys. The chosen type and the chosen row lie on
   `--bg-active`. The ground of a row reaches a little beyond the edge that the
   field, the types, the headings and the foot share. On a phone the panel is
-  almost as wide as the window, the types scroll sideways and there is no foot.
+  the window, its list ends above the keyboard, the types scroll sideways and there is no foot.
   How it finds things is part of the [shell](shell.md).
 - **Menus and lists** (`AppMenu.vue` for commands, `AppSelect.vue` for a value):
   `ui/place.ts` puts them beside their button and keeps them inside the window.
@@ -80,7 +80,8 @@ hidden, because it has to take the focus when it comes back.
 
 The cross, Escape and a press beside the dialog close it, so the foot has no button
 that only does the same. It has one where leaving means something else than closing,
-such as **Not now**. All ways out ask the content first.
+such as **Not now**. All ways out ask the content first. On a phone a full dialog is a page:
+it has an arrow at the left in the place of the cross.
 A dialog that holds text which the person typed asks before the text is lost. At
 720 px or less, a dialog lies at the bottom of the window, and the wide and full
 ones fill it.
@@ -129,7 +130,7 @@ height, so that the files keep theirs.
 The edge of the list (`ui/PaneEdge.vue`) sets its width, with the pointer and with
 the arrow keys, between 200 and 520 px; the width is remembered, and drawing the
 list narrower than 150 px folds it away. A window of 900 px or less shows either
-the list or the open file.
+the list or the open file, by whether the address names one.
 
 ## Editor
 

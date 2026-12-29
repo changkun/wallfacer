@@ -63,7 +63,54 @@ From top to bottom:
 `nav.ts` lists the pages, and is the one source for the rail, the menu, the
 name in the bar, the title of the browser tab and the search.
 
-Below 860 px the rail is a drawer that the top bar opens.
+Below 860 px the rail is a drawer, which **More** at the foot of the window opens.
+
+## The bar at the foot of a phone
+
+Below 860 px `BottomBar.vue` floats over the end of the page: Chat, Board, Plan, Shipping
+(`PHONE_PAGES` in `nav.ts`) and **More**. More is marked while a page is open that is in the
+drawer only. The board has the number of tasks that wait or have failed, in gold; new tasks and
+new errors in production are a dot. The top bar has no menu button then, so the navigation is
+there once.
+
+**It steps aside for one thing.** A page that shows a single thing calls
+`useOneThing(() => …)` (`ui/bar.ts`) with the way back from it, `{ label, to }`, or with `true`
+when it is in no list. The bar at the foot is gone then, and `PageBar` has the way back as an
+arrow at the left. An open chat, spec, file, note, commit, review, agent and workflow do so. A
+drawing and an open terminal are in no list: the menu button stands at the top there. An open
+task is a dialog over the whole window, with the arrow in the place of the cross.
+
+While the keyboard is up (`lib/keyboard.ts`) the bar moves out of the window and keeps its
+place, so nothing on the page moves.
+
+**What scrolls under it ends above it.** `--foot-room` is the height that a list leaves free at
+its end: that of the bar while it is there, else `env(safe-area-inset-bottom)`. A page adds it to
+the padding of what scrolls. `inspect.mjs` fails on a page whose end stays under the bar.
+
+**What a person writes stands at the foot, within reach of the thumb.** `ui/FootPlace.vue` is
+the place for it: the frame, every dialog and the window of the chat have one after what
+scrolls, directly above the bar of the pages, or on the keyboard while that is up. A page puts
+something there by `<AtFoot>` and positions nothing itself. In a wider window `AtFoot` leaves
+its content where the page has it.
+
+| `as` | What | When it is away |
+|---|---|---|
+| `field` | what a person writes in: a note, a message, a comment, the text of a new task | while another field was asked for later; `leave` gives it a way out |
+| `step` | the main step of what is open, such as "Merge", above the field | while somebody writes |
+| `button` | the first step of a list (`FootButton.vue`), a round button over its end | while one thing is open, and with the keyboard |
+
+The place sets `--foot-room` to its own height, so what is behind it ends above it. At rest a
+field is one line: its placeholder, **+** (`adds` of `MarkdownField`) and the microphone. It
+grows to 40% of what is seen, and has the tools behind **Aa**. `SendButton.vue` is round there. A
+text that is there already, such as that of a task, a note or a file, is read as well: it stays in
+the page (`stays`). `inspect.mjs` fails on a field for something new in the upper half.
+
+**A search or a filter is no field in a tight bar** but an icon that opens one over the bar
+(`BarSearch.vue`).
+
+**What a finger presses is 40px high.** `--touch` is 40px below 860 px and 0 above. A row takes
+`min-height: max(28px, var(--touch))`; what must stay small to look at has the class `.reach`,
+which makes the room around it part of it.
 
 ## Top bar
 
@@ -76,7 +123,7 @@ draws it, here and on the console of a server. From left to right:
 | Name | The page, as `nav.ts` calls it. Not the workspace, which the rail names. |
 | `beside` | What is open in the page: a drawing, the files, a chat, the tabs, the project |
 | `tools` | What can be done with the page or with what is open |
-| After a hairline | The chat window, the terminal and the list of shortcuts, the same on every page |
+| After a hairline, in a wide bar | The chat window, the terminal and the list of shortcuts, the same on every page |
 
 A page puts its parts there with `<InBar place="…">`, a `Teleport` that needs no
 registration: the part belongs to the page, and goes with it. Where there is no bar,
@@ -88,8 +135,12 @@ or no room (`off`), the part stands where the page has it.
   spec or a note, stays in the page with its actions.
 - **Below 560px the bar is tight** (`barIsTight`): what is open takes the place of
   the name, `.topbar__word` hides the word beside an icon, and what has no room goes
-  into the "…" menu of the page. The bar measures itself, since the rail and a wide
+  into the one "…" menu at the right. The bar measures itself, since the rail and a wide
   window decide as well.
+- **The "…" menu** has what the page puts there: `BarMenu` is the menu of a page that joins it
+  in a tight bar, `useBarCommands` adds single commands, and `useBarPanel` a panel such as
+  Display. After a line it has the chat about what is open, and the terminal. The bar itself
+  keeps two or three tools.
 - `.topbar__yields` marks the one part that gets narrower, such as a search.
 
 `shell/pages.test.ts` opens each page and holds it to one heading, and the rules

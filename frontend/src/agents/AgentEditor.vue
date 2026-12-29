@@ -13,7 +13,7 @@ import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import TaskRuns from '../task/TaskRuns.vue';
 import { useAction } from '../ui/action';
-import AppMenu from '../ui/AppMenu.vue';
+import BarMenu from '../ui/BarMenu.vue';
 import AppSegments from '../ui/AppSegments.vue';
 import { useDialogStore } from '../ui/dialog';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
@@ -98,7 +98,7 @@ const trying = ref(false);
     <template #actions>
       <button v-if="slug" type="button" class="btn ghost" :disabled="changed" :title="changed ? 'Save your changes first' : undefined" @click="trying = true">Try</button>
       <button type="button" class="btn" :disabled="!!problem || !(changed || isNew) || saving.busy()" :title="problem" @click="saving.run()">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
-      <AppMenu v-if="slug" :items="menu" label="More actions" :disabled="deleting.busy()" @select="$event === 'copy' ? emit('copy') : remove()" />
+      <BarMenu v-if="slug" :items="menu" label="More actions" :disabled="deleting.busy()" @select="$event === 'copy' ? emit('copy') : remove()" />
     </template>
 
     <p v-if="saving.error.value" class="agent__error" role="alert">{{ saving.error.value }}</p>
@@ -120,7 +120,7 @@ const trying = ref(false);
       </div>
       <section v-if="usedBy?.length">
         <h2>Used in</h2>
-        <p><template v-for="(f, i) in usedBy" :key="f.slug">{{ i ? ', ' : '' }}<RouterLink class="link" :to="workflowLink(f.slug)">{{ f.name || f.slug }}</RouterLink></template></p>
+        <p><template v-for="(f, i) in usedBy" :key="f.slug">{{ i ? ', ' : '' }}<RouterLink class="reach link" :to="workflowLink(f.slug)">{{ f.name || f.slug }}</RouterLink></template></p>
       </section>
     </div>
     <TaskRuns v-if="slug" :runs="runsOf(tasks.tasks, alone(slug))" />

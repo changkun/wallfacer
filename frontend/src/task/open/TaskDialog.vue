@@ -17,6 +17,7 @@ import { teamNotes } from '../../team/here';
 import { useTeamStore } from '../../team/team';
 import AppDialog from '../../ui/AppDialog.vue';
 import AppIcon from '../../ui/AppIcon.vue';
+import AtFoot from '../../ui/AtFoot.vue';
 import { vMarker } from '../../ui/motion';
 import { keepFresh } from '../../ui/keepFresh';
 import { useKeptEnd } from '../../ui/keptEnd';
@@ -182,7 +183,9 @@ const age = computed(() => {
           <ChangesTab v-else-if="current === 'changes'" :task="task" :target="target" />
           <PreviewTab v-else :task="task" :events="history" @write="write" />
         </div>
-        <div v-if="writes" ref="foot" class="open-task__foot frost frost--foot"><ReplyForm ref="form" v-model:used="writing" :task="task" @goto="goto" /></div>
+        <AtFoot v-if="writes" v-slot="{ there }">
+          <div ref="foot" :class="there ? 'open-task__there' : 'open-task__foot frost frost--foot'"><ReplyForm ref="form" v-model:used="writing" :task="task" @goto="goto" /></div>
+        </AtFoot>
       </div>
       <TaskSide class="open-task__side" :task="task" :working="timeline.working" @click="writing = false" />
     </div>
@@ -270,7 +273,7 @@ const age = computed(() => {
   margin-bottom: -1px;
   padding: 0 20px 17px;
 }
-.open-task__foot :deep(.queue) {
+:is(.open-task__foot, .open-task__there) :deep(.queue) {
   max-height: 116px;
 }
 .open-task__side {
@@ -314,7 +317,7 @@ const age = computed(() => {
   .open-task__foot {
     order: 1;
     margin-top: auto;
-    padding-bottom: 13px;
+    padding-bottom: calc(13px + env(safe-area-inset-bottom, 0px));
   }
   .open-task__side :deep(.landing) {
     order: -1;
@@ -328,7 +331,7 @@ const age = computed(() => {
   }
   .open-task__side :deep(.side__rest) {
     margin: 0;
-    padding: 16px 20px 24px;
+    padding: 16px 20px calc(24px + var(--foot-room));
     border-top: 1px solid var(--rule);
   }
 }

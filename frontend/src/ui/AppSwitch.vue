@@ -30,6 +30,13 @@ const emit = defineEmits<{ change: [boolean] }>();
   text-align: left;
   cursor: pointer;
 }
+@media (max-width: 860px) {
+  .app-switch {
+    min-width: 40px;
+    min-height: 40px;
+    justify-content: center;
+  }
+}
 .app-switch:disabled {
   cursor: default;
   opacity: 0.55;

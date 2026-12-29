@@ -19,6 +19,11 @@ export function inspect({ foreign }) {
     cut({ left: 0, top: 0, right: innerWidth, bottom: innerHeight });
     return right - left > 1 && bottom - top > 1 ? { left, top, right, bottom } : null;
   }
+  /** From where to where the panes let through in which an element is scrolled. */
+  function windowOf(el) {
+    const panes = [...parents(el)].filter((p) => /auto|scroll/.test(style(p).overflowY)).map((p) => p.getBoundingClientRect());
+    return { top: Math.max(0, ...panes.map((r) => r.top)), bottom: Math.min(innerHeight, ...panes.map((r) => r.bottom)) };
+  }
   /** Whether an element begins below the edge of a box that cuts it off, and no scrolling brings it back. */
   function lost(el, { top }) {
     for (const p of parents(el)) {
@@ -45,8 +50,10 @@ export function inspect({ foreign }) {
   for (const other of dialogs) if (!top.contains(other) && !other.contains(top)) say('two dialogs are seen at once', other);
 
   // 1. The page never scrolls sideways.
-  const wide = document.documentElement.scrollWidth - innerWidth;
-  if (wide > 1) found.push(`the page is ${wide}px wider than the window`);
+  for (const el of [document.documentElement, document.querySelector('#app')]) {
+    const wide = (el?.scrollWidth ?? 0) - innerWidth;
+    if (wide > 1) say('the page is wider than the window', el, `(${wide}px)`);
+  }
 
   //    Nor does a list or a menu by the few pixels that its content is too wide.
   //    A table is as wide as its text wants.
@@ -66,16 +73,18 @@ export function inspect({ foreign }) {
     const by = (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join('');
     const name = [el.getAttribute('aria-label'), by, label, el.textContent, el.title, el.placeholder, el.querySelector('img')?.alt].find((t) => t?.trim());
     if (!name) say('a control without a name', el, el.outerHTML.slice(0, 120));
+    // The line around it does not make room for its padding, which lies over what is above and below.
+    if (style(el).display === 'inline' && parseFloat(style(el).paddingTop) >= 4) say('a control in a line has padding', el);
     const real = el.getBoundingClientRect();
     if (lost(el, real)) say('a control lies below the edge of a box that does not scroll', el);
     const box = shown(el);
-    if (!box) continue;
+    if (!box || style(el).pointerEvents === 'none') continue;
     const scrolls = [...parents(el)].some((p) => /auto|scroll/.test(style(p).overflowX) && p.scrollWidth > p.clientWidth + 1);
     if (!scrolls && real.right > innerWidth + 1) say('a control leaves the window', el, `by ${Math.round(real.right - innerWidth)}px`);
     const x = (box.left + box.right) / 2, y = (box.top + box.bottom) / 2;
     const hit = document.elementFromPoint(x, y);
     const floats = hit && [hit, ...parents(hit)].some((p) => (style(p).position === 'fixed' || (style(p).position === 'absolute' && style(p).zIndex > 0 && style(p).boxShadow !== 'none')) && !p.contains(el));
-    const bar = hit && [hit, ...parents(hit)].find((p) => (p.matches('.frost') || style(p).position === 'sticky') && !p.contains(el));
+    const bar = hit && [hit, ...parents(hit)].find((p) => (p.matches('.frost, .foot-button') || style(p).position === 'sticky') && !p.contains(el));
     if (hit && !floats && !(bar && comesOut(el, bar)) && !el.contains(hit) && !hit.contains(el) && !el.labels?.[0]?.contains(hit) && !hit.closest('label')?.contains(el)) {
       say('a control is covered', el, `by ${describe(hit)}`);
     }
@@ -196,6 +205,56 @@ export function inspect({ foreign }) {
       const box = el.getBoundingClientRect();
       const under = Math.abs(box.top - edge.bottom) < 3 && box.width > edge.width * 0.9 && box.height >= 28 && box.height <= 60;
       if (under && parseFloat(style(el).borderBottomWidth) > 0 && el.querySelector(CONTROL)) say('a second bar lies under that of the page', el);
+    }
+  }
+
+  // 9. A finger presses everything on a phone, so what it presses is 40px high, with the room
+  //    around it that belongs to it: around a name, the row that does the same. A link within a
+  //    text is as high as its line, and so are the lines of a diff and what is drawn to a scale.
+  const inText = (el) => el.matches('a') && (!!el.closest('.prose-content') || (style(el).display.startsWith('inline') && [...el.parentElement.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.data.trim())));
+  const inRow = (el) => {
+    const row = el.closest('li, .release__line, .pick, [data-task]');
+    const over = getComputedStyle(el, '::after');
+    return !!row && row.getBoundingClientRect().height >= 39.5 && (style(row).cursor === 'pointer' || (over.position === 'absolute' && over.top === '0px' && over.bottom === '0px'));
+  };
+  const LIES_OVER = '.frost, [role=menu], [role=listbox], [role=dialog]';
+  if (matchMedia('(max-width: 860px)').matches) {
+    for (const el of all.filter((e) => e.matches(CONTROL) && !e.closest('.cm-editor, .xterm, .diff-lines, .week, svg') && !inText(e) && !inRow(e))) {
+      const real = el.getBoundingClientRect(), box = shown(el);
+      if (real.height >= 39.5 || !box || box.bottom - box.top < real.height - 1) continue;
+      const x = (box.left + box.right) / 2, y = (real.top + real.bottom) / 2;
+      const pane = windowOf(el);
+      const presses = (at) => {
+        const hit = at > pane.top && at < pane.bottom ? document.elementFromPoint(x, at) : null;
+        // Beyond its pane, or under what lies over the page now, the rest comes with scrolling.
+        return !hit || el.contains(hit) || !!hit.closest('label')?.contains(el) || (!!hit.closest(LIES_OVER) && !hit.closest(LIES_OVER).contains(el));
+      };
+      if (presses(y) && (!presses(y - 19) || !presses(y + 19))) say('a finger has less than 40px to press', el, `(${Math.round(real.height)}px)`);
+    }
+  }
+
+  // 10. The frame of the page stays where it is, also when something in it is brought into view.
+  const frame = [...parents(document.querySelector('.topbar') ?? document.body), ...all.filter((e) => !e.matches('input') && !/auto|scroll/.test(style(e).overflowX) && e.scrollLeft)];
+  for (const p of frame) if (p.scrollLeft || p.scrollTop) say('the frame of the page was moved', p, `by ${p.scrollLeft}px, ${p.scrollTop}px`);
+
+  //    Where a person of a phone writes something new, the thumb reaches it. One of several fields
+  //    of a form stands where the form has it, and so does a text that is there already.
+  if (innerWidth <= 860) {
+    const fields = all.filter((e) => e.matches('textarea, [role="textbox"], input:is([type="text"], :not([type]))') && !e.matches('[role="combobox"]') && !e.closest('.search-field, .field-wrap, .topbar'));
+    const isNew = (el) => (el.matches('textarea') ? !el.value : !!el.querySelector('.cm-placeholder'));
+    if (fields.length === 1 && !fields[0].matches('input') && isNew(fields[0]) && fields[0].getBoundingClientRect().top < innerHeight / 2) say('a field to write in is out of reach of the thumb', fields[0]);
+  }
+
+  //    What a list ends with comes out from under the bar at the foot.
+  const foot = document.querySelector('.bottom-bar');
+  if (foot && visible(foot)) {
+    const edge = foot.getBoundingClientRect().top;
+    const words = (el) => [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.data.trim());
+    const fixed = (el) => [el, ...parents(el)].some((p) => style(p).position === 'fixed' || style(p).clipPath === 'inset(50%)');
+    for (const el of all.filter((e) => (e.matches(CONTROL) || words(e)) && !foot.contains(e) && !fixed(e))) {
+      const box = el.getBoundingClientRect();
+      const up = [...parents(el)].filter(scrolls).reduce((sum, p) => sum + p.scrollHeight - p.clientHeight - p.scrollTop, 0);
+      if (box.bottom - up > edge + 1 && !lost(el, box)) say('the end of a page stays under the bar at the foot', el, `(${Math.round(box.bottom - up - edge)}px)`);
     }
   }
 

@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { nextTick, ref } from 'vue';
 import { aChat, attach, serveChats, specTree } from '../../tests/chat';
+import { fieldAtFoot } from '../../tests/foot';
 import { settingsWith } from '../../tests/models';
-import { alerts, control, field, fill, key, press, Refusal, settle, show, stores, textIn, wordsOf } from '../../tests/page';
+import { alerts, control, field, fill, key, press, Refusal, settle, show, stores, textIn, windowIs, wordsOf } from '../../tests/page';
 import { aSpec } from '../../tests/specs';
 import { aTask } from '../../tests/task';
 import type { ChatSession } from '../api/types';
@@ -36,6 +37,15 @@ describe('the chat window', () => {
     await press('Docs');
     await press('New chat');
     expect(document.body.textContent).toContain('What should we work on?');
+  });
+
+  it('has the field at its foot on a phone, also in a new chat', async () => {
+    windowIs(390);
+    serveChats([]);
+    useChatWindowStore().show();
+    await show(ChatWindow, { pinia });
+    expect(fieldAtFoot()).toBe(box());
+    expect(document.querySelector('.chat-window')!.contains(box())).toBe(true);
   });
 
   it('counts an answer as unseen while it is hidden', async () => {

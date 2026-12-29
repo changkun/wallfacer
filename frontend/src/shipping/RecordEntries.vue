@@ -33,6 +33,7 @@ const others = computed(() => props.tasks.filter((t) => !props.entries.some((e) 
 .record-entry {
   display: grid;
   grid-template-columns: 76px minmax(0, 1fr);
+  align-items: baseline;
   gap: 3px 10px;
   margin: 0;
 }
@@ -45,6 +46,9 @@ const others = computed(() => props.tasks.filter((t) => !props.entries.some((e) 
   overflow-wrap: anywhere;
 }
 .record-entry a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
   color: var(--ink);
 }
 </style>

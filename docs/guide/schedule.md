@@ -16,7 +16,7 @@ Your events are the same in every workspace. The tasks and routines are those of
 
 Beside the agenda is what you should look at besides your events. It covers all your workspaces, and each line opens in its own:
 
-- **Waiting for you**: a task that waits for you or has failed, and accepted work that cannot be merged, and a task that others have [written about](team.md#writing-about-a-task) or ask you to take. What usually goes on by itself appears after ten minutes.
+- **Waiting for you**: a task that waits for you or has failed, work that cannot be merged, and a task that others have [written about](team.md#writing-about-a-task) or ask you to take. What usually goes on by itself appears after ten minutes.
 - **Proposals**: [notes](notes.md) with a proposal that you have not decided on.
 - **Merged since yesterday**: the tasks that were merged today or yesterday.
 

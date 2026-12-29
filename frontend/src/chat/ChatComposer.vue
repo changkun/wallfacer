@@ -8,6 +8,7 @@ import ModelField from '../models/ModelField.vue';
 import { useRulesStore } from '../rules/rules';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
+import SendButton from '../ui/SendButton.vue';
 import type { MenuItem } from '../ui/AppMenu.vue';
 import { firstWord, type Source } from '../ui/markdown/useSuggestions';
 import { useAbout } from './about';
@@ -145,11 +146,13 @@ defineExpose({
     <p v-if="missing || sending.error.value" class="composer__error" role="alert"><AppIcon name="alert" :size="14" /> {{ missing || sending.error.value }}</p>
     <FilesField ref="field" v-model="text" v-model:files="files" :of="chat" label="Message" :placeholder="newSpec ? 'What should be built?' : 'Message the agent…'" :rows="1" :sources="sources" :more="more" quiet @attach="attach" @keydown="onKeydown">
       <template #with><SubjectLine :chat="chat" :new-spec="newSpec" @old="chats.keep(chat, { text })" /></template>
-      <ModelField v-model="prefs.model" :rules="rules.here" class="composer__model" label="Model" />
-      <button
-        v-if="answering" type="button" class="icon-btn" aria-label="Stop" title="Stop the answer" :disabled="stopping.busy() || chats.talk(chat).stopping" @click="stopping.run(chat)"
-      ><AppIcon name="stop" :size="14" /></button>
-      <button type="button" class="icon-btn solid" aria-label="Send" :disabled="!something || !!field?.problem || sending.busy(chat)" :title="`Send (${sendKeys})`" @click="send"><AppIcon name="send" :size="15" /></button>
+      <template #default="{ resting }">
+        <ModelField v-if="!resting" v-model="prefs.model" :rules="rules.here" class="composer__model" label="Model" />
+        <button
+          v-if="answering" type="button" class="icon-btn" aria-label="Stop" title="Stop the answer" :disabled="stopping.busy() || chats.talk(chat).stopping" @click="stopping.run(chat)"
+        ><AppIcon name="stop" :size="14" /></button>
+        <SendButton icon label="Send" :title="`Send (${sendKeys})`" :disabled="!something || !!field?.problem" :busy="sending.busy(chat)" @click="send" />
+      </template>
     </FilesField>
     <SpecPicker v-model:open="findSpec" :specs="about.choices.value" :current="about.spec.value" :anchor="root" @choose="about.choose" />
   </div>

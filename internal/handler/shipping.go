@@ -294,6 +294,12 @@ func (b *Board) MakeRelease(w http.ResponseWriter, r *http.Request) {
 		refused.answer(w, r)
 		return
 	}
+	// Any other error is one of the commit, which the release itself finds.
+	if err := b.runner.MayRelease(r.Context(), b.key, req.Folder, req.Commit); isHeld(err) {
+		b.releaseHeld.Store(&heldRelease{req.Folder, req.Commit})
+		fail(w, r, failHooksToAllow, err)
+		return
+	}
 	if !b.releases.begin(req.Folder) {
 		fail(w, r, failReleaseRunning, nil)
 		return
@@ -333,7 +339,12 @@ func (b *Board) MakeRelease(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b.released.Store(new(time.Now()))
-	reply.JSON(w, http.StatusOK, shipping.ReleaseResult{Tag: order.Tag, Output: output})
+	result := shipping.ReleaseResult{Tag: order.Tag, Output: output}
+	if err := b.runner.Released(background, b.key, order.Dir, order.Tag); err != nil {
+		logger.Handler.ErrorContext(ctx, "the hooks after a release do not begin", "folder", order.Dir, "tag", order.Tag, "error", err)
+		result.Problem = "The hooks for after a release did not all start."
+	}
+	reply.JSON(w, http.StatusOK, result)
 }
 
 // releasedBy returns whether a rule leaves releases to the owners of the organization, and

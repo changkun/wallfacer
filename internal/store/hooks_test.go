@@ -274,3 +274,69 @@ func TestHoldForHooks_AndWhatThePersonHasWritten(t *testing.T) {
 		}
 	}
 }
+
+// What comes after the landing is stored with it, so that a server which ends in between leaves
+// a trace. It begins, ends or is dropped later, and does not begin again by itself.
+func TestLanded_WithTheHooksThatComeAfter(t *testing.T) {
+	b := accepted(t)
+	after := func(id, command string) store.HookRun {
+		run := runOf(command, "/repo", "")
+		run.ID, run.Moment, run.Commit, run.Trees = id, hooks.Landed, "c1", nil
+		return run
+	}
+	runs := func(all ...store.HookRun) store.Following { return store.Following{Runs: all} }
+	must(t, b.Landed(t.Context(), b.id, runs(after("a", "make deploy"), after("b", "make announce"), after("c", "make clean"))))
+	if task := b.task(); task.Status != store.TaskStatusDone || len(task.Hooks) != 3 || task.Hooks[0].Outcome != "" || task.Hooks[0].Commit != "c1" {
+		t.Fatalf("the task is %s with %+v", task.Status, task.Hooks)
+	}
+	must(t, b.StartHook(t.Context(), b.id, "a"), b.EndHook(t.Context(), b.id, "a", store.HookEnd{Outcome: hooks.Failed, Outputs: []string{"no access"}}),
+		b.DropHooks(t.Context(), b.id, []string{"b"}))
+	if runs := b.task().Hooks; len(runs) != 2 || runs[0].Started.IsZero() || runs[0].Outcome != hooks.Failed || runs[1].ID != "c" {
+		t.Errorf("the runs are %+v", runs)
+	}
+	if err := b.StartHook(t.Context(), b.id, "b"); !errors.Is(err, store.ErrHookRunNotFound) {
+		t.Errorf("one that is dropped begins: %v", err)
+	}
+	b.restart()
+	if runs := b.task().Hooks; runs[1].Outcome != hooks.Stopped {
+		t.Errorf("the one that never began is %+v", runs[1])
+	}
+
+	// The next landing takes the place of the first.
+	b.wantOutput("a", "no access")
+	must(t, b.UpdateTaskStatus(t.Context(), b.id, store.TaskStatusInProgress), b.UpdateTaskStatus(t.Context(), b.id, store.TaskStatusWaiting),
+		b.Accept(t.Context(), b.id, store.Acceptance{By: store.TriggerUser}), b.Landed(t.Context(), b.id, runs(after("d", "make deploy"))))
+	if runs := b.task().Hooks; len(runs) != 2 || runs[0].ID != "d" || b.outputs() != 0 {
+		t.Errorf("after the next landing the runs are %+v, with %d outputs", runs, b.outputs())
+	}
+}
+
+// Work lands before the hooks for after it are allowed. The task is done and still waits with
+// them, until it goes on with new work.
+func TestLanded_WithHooksThatAreNotAllowed(t *testing.T) {
+	held := &store.HeldHooks{Moment: hooks.Landed, Folder: "/repo"}
+	b := accepted(t)
+	must(t, b.Landed(t.Context(), b.id, store.Following{Held: held}))
+	b.restart()
+	if task := b.task(); task.Status != store.TaskStatusDone || task.HeldHooks == nil || *task.HeldHooks != *held {
+		t.Fatalf("the task is %s, held at %+v", task.Status, task.HeldHooks)
+	}
+	run := runOf("make deploy", "/repo", "")
+	run.ID, run.Moment, run.Trees = "a", hooks.Landed, nil
+	must(t, b.GoOnAfterLanding(t.Context(), b.id, store.Following{Runs: []store.HookRun{run}}))
+	if task := b.task(); task.Status != store.TaskStatusDone || task.HeldHooks != nil || len(task.Hooks) != 1 {
+		t.Errorf("after the answer the task is %s with %+v, held at %+v", task.Status, task.Hooks, task.HeldHooks)
+	}
+	if err := b.GoOnAfterLanding(t.Context(), b.id, store.Following{Runs: []store.HookRun{run}}); !errors.Is(err, store.ErrNotLanded) {
+		t.Errorf("a second time: %v", err)
+	}
+
+	b = accepted(t)
+	must(t, b.Landed(t.Context(), b.id, store.Following{Held: held}))
+	if !b.post(fromPerson("one more thing")).Starts {
+		t.Error("a message does not have the agent go on")
+	}
+	if _, err := b.GiveMessages(t.Context(), b.id, 1); err != nil || b.task().HeldHooks != nil {
+		t.Errorf("with new work it is held at %+v (%v)", b.task().HeldHooks, err)
+	}
+}

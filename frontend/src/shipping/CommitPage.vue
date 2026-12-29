@@ -4,12 +4,13 @@
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { ago, plural } from '../lib/format';
-import { fileLink } from '../lib/links';
+import { fileLink, SHIPPING } from '../lib/links';
 import { pathIn } from '../lib/paths';
 import { useNow } from '../lib/useNow';
 import { call } from '../stores/call';
 import { fileKey, parseDiff } from '../task/open/diff';
 import DiffFileView from '../task/open/DiffFileView.vue';
+import { useOneThing } from '../ui/bar';
 import LoadState from '../ui/LoadState.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
 import PageFrame from '../ui/PageFrame.vue';
@@ -18,6 +19,7 @@ import CommitChecks from './CommitChecks.vue';
 import RecordEntries from './RecordEntries.vue';
 import { useShippingStore } from './state';
 
+useOneThing(() => ({ label: 'Shipping', to: SHIPPING }));
 const route = useRoute();
 const now = useNow();
 const folder = computed(() => String(route.query.folder ?? ''));

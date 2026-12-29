@@ -14,9 +14,6 @@
   border-radius: calc(var(--r-xl) - 1px) calc(var(--r-xl) - 1px) 0 0;
   border-bottom: 1px solid var(--rule);
 }
-.topbar .topbar__menu {
-  display: none;
-}
 .topbar__name {
   flex: none;
   margin: 0;
@@ -29,6 +26,10 @@
 .topbar__name > a {
   color: inherit;
   text-decoration: none;
+}
+.topbar--tight > .topbar__name > a {
+  display: inline-block;
+  line-height: var(--touch);
 }
 .topbar__name > a:hover {
   text-decoration: underline;
@@ -77,6 +78,11 @@
   padding: 0 9px;
   font-size: var(--fs-base);
 }
+@media (max-width: 860px) {
+  .topbar .btn:not(.sm) {
+    height: var(--h-control);
+  }
+}
 /* The name of what is open gives way, and its tooltip has the rest. */
 .topbar__beside > .btn {
   flex: 0 1 auto;
@@ -94,16 +100,28 @@
 
 @media (max-width: 860px) {
   .topbar {
-    padding: 0 8px;
+    padding: 0 4px 0 14px;
     gap: 6px;
     border-radius: 0;
   }
-  .topbar .topbar__menu {
-    display: inline-flex;
-  }
-  .topbar .topbar__help {
-    display: none;
-  }
+}
+/* A command that needs the person is in the menu, which has its dot. */
+.topbar__more {
+  position: relative;
+}
+.topbar__more--warn::after,
+.topbar__more--run::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--run);
+}
+.topbar__more--warn::after {
+  background: var(--warn);
 }
 .topbar--tight,
 .topbar--tight > :is(.topbar__beside, .topbar__tools) {
@@ -121,9 +139,31 @@
 .topbar--tight > .topbar__name {
   margin-right: 8px;
 }
+/* The words of a control stand there without one, and not its ground. */
+.topbar--tight:not(:has(> .icon-btn:first-child)) > .topbar__beside > .btn:first-child {
+  margin-left: -12px;
+}
+/* The arrow stands at the edge, and not the room around it. */
+.topbar--tight > .icon-btn:first-child {
+  margin-left: -12px;
+}
 .topbar--tight:has(> :is(.topbar__beside, .topbar__tools):not(:empty)) > .topbar__always {
-  margin-left: 2px;
-  padding-left: 2px;
+  padding-left: 0;
+  border-left: 0;
+}
+/* An open search has the whole bar. */
+.topbar > .topbar__tools > .topbar__alone {
+  display: flex;
+  flex: 1;
+  width: auto;
+  align-items: center;
+}
+.topbar__alone > :first-child {
+  flex: 1;
+}
+.topbar:has(> .topbar__tools > .topbar__alone) > :not(.topbar__tools),
+.topbar__tools:has(> .topbar__alone) > :not(.topbar__alone) {
+  display: none;
 }
 /* What is open names the page as well, and needs the room. */
 .topbar--tight:has(> .topbar__beside:not(:empty)) > .topbar__name:not(:focus-within) {

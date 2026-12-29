@@ -35,7 +35,7 @@ beforeEach(() => {
   pages = [page('Release plan.html'), inApp('deck.html'), inApp('report/index.html'), inApp('report/days.html', { part: true }), inApp('map.svg'), inApp('photo.png')];
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
 });
-afterEach(() => { vi.useRealTimers(); });
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 function open<Call extends string>(address = '/files', more?: Answers<Call>) {
   const server = serve({
@@ -195,9 +195,9 @@ describe('the field above the list', () => {
 });
 
 const menu = () => document.querySelector('[role="menu"]');
-/** Presses a command in the menu of the open page. */
+/** Presses a command in the menu of the open page, which is that of the bar on a phone. */
 async function inMenu(what: string) {
-  await press(/^More for/);
+  await press(/^More (for|actions)/);
   await press(what, menu()!);
 }
 
@@ -461,14 +461,16 @@ describe('a narrow window', () => {
   it('has the choice between Markdown and its source in a menu', async () => {
     await open('/files?file=README.md');
     expect(document.querySelector('.cm-editor')).toBeNull();
+    // The bar has one menu, and only the row of the list has one for the file.
+    expect([...document.querySelectorAll('[aria-label^="More for"]')].filter((b) => !b.closest('.file-row'))).toEqual([]);
     await inMenu('Source');
     expect(editor().state.doc.toString()).toContain('README.md');
   });
 
-  it('is at the list again when the page is asked for without a file', async () => {
+  it('is at the list again when the page is asked for without a file, and the address names none', async () => {
     const { router } = await open('/files?file=/w/app/README.md');
     await router.push('/files');
     await settle();
-    expect([listFirst(), router.currentRoute.value.query.file]).toEqual([true, '/w/app/README.md']);
+    expect([listFirst(), router.currentRoute.value.query.file]).toEqual([true, undefined]);
   });
 });

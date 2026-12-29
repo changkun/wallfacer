@@ -131,6 +131,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	h.SetLinear(linear.NewConnection(linear.API, envconfig.Secret{EnvFile: cfg.EnvFile, Name: linearSecret}))
 	h.SetRules(joined.rules)
 	h.SetHookFiles(hookFiles)
+	r.SetTaskMaker(h.MakeTaskAfter)
 	h.SetTeams(joined)
 	choice := speech.New(filepath.Join(configDir, "recording.json"), envconfig.Secret{EnvFile: cfg.EnvFile, Name: speechSecret}, filepath.Join(configDir, "tmp", "speech"))
 	h.SetSpeech(choice)

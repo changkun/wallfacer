@@ -3,6 +3,8 @@
 // window, not a dialog.
 import { computed, nextTick, ref, watch } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
+import { useFootPlace } from '../ui/foot';
+import FootPlace from '../ui/FootPlace.vue';
 import { focusPlace, giveFocusBack, type FocusPlace } from '../ui/keptFocus';
 import { layerOpen } from '../ui/layers';
 import { useToastStore } from '../ui/toast';
@@ -21,6 +23,7 @@ import { useWindowFrame, type Edges } from './windowFrame';
 
 const HANDLES: Exclude<Edges, ''>[] = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
 
+const { foot, room } = useFootPlace();
 const chats = useChatStore();
 const prefs = useChatPrefs();
 const toasts = useToastStore();
@@ -99,7 +102,7 @@ watch(() => subject.left, (it) => {
 </script>
 
 <template>
-  <section class="chat-window" :style="style" aria-label="Chat" @keydown.esc="onEscape">
+  <section class="chat-window" :style="[style, room]" aria-label="Chat" @keydown.esc="onEscape">
     <header class="chat-window-header frost" :class="{ movable }" @pointerdown.self="drag($event, '')">
       <ChatTitle :chat="key" switcher @choose="choose" @pointerdown.self="drag($event, '')" />
       <button type="button" class="icon-btn sm" aria-label="Close chat" :title="`Close chat (${hint('chat')})`" @click="chatWindow.show(false)">
@@ -107,6 +110,7 @@ watch(() => subject.left, (it) => {
       </button>
     </header>
     <ConversationView ref="talk" class="chat-window-talk" :chat="key" :visible="visible" start="What should we work on?" />
+    <FootPlace :of="foot" />
     <template v-if="movable">
       <span
         v-for="edges in HANDLES" :key="edges"

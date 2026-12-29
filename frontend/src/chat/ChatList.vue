@@ -8,6 +8,7 @@ import { useNow } from '../lib/useNow';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import { useDialogStore } from '../ui/dialog';
+import EmptyPage from '../ui/EmptyPage.vue';
 import LoadState from '../ui/LoadState.vue';
 import { useGlide } from '../ui/motion';
 import RenameField from '../ui/RenameField.vue';
@@ -15,6 +16,7 @@ import { byAge, newestFirst } from './chatList';
 import { useChatStore } from './chats';
 import { NEW } from './talks';
 
+defineProps<{ /** It is the page, whose bar has the button for a new chat, and none is open beside it. */ alone?: boolean }>();
 const emit = defineEmits<{ close: []; chosen: [] }>();
 
 const chats = useChatStore();
@@ -54,7 +56,7 @@ async function remove(chat: ChatSession) {
   <nav class="chats" aria-label="Chats">
     <div ref="list" v-scrollfade class="chats__scroll">
       <slot />
-      <header class="chats__head frost">
+      <header v-if="!alone" class="chats__head frost">
         <button type="button" class="btn quiet block chats__new" :aria-current="chats.open === NEW || undefined" @click="choose(NEW)"><AppIcon name="add" :size="14" /> New chat</button>
         <button type="button" class="icon-btn" aria-label="Hide chats" title="Hide chats" @click="emit('close')"><AppIcon name="sidebar" /></button>
       </header>
@@ -62,13 +64,13 @@ async function remove(chat: ChatSession) {
         <section v-for="group in groups" :key="group.label" :aria-label="group.label">
           <h2 class="eyebrow chats__age">{{ group.label }}</h2>
           <ul>
-            <li v-for="chat in group.chats" :key="chat.id" :data-chat="chat.id" class="chats__row" :class="{ on: chat.id === chats.open }">
+            <li v-for="chat in group.chats" :key="chat.id" :data-chat="chat.id" class="chats__row" :class="{ on: !alone && chat.id === chats.open }">
               <RenameField
                 v-if="renaming === chat.id" :name="chats.nameOf(chat.id)" label="Chat name" failed="The chat was not renamed."
                 :rename="(to) => chats.rename(chat.id, to)" @done="renaming = ''"
               />
               <template v-else>
-                <button type="button" class="chats__name" :aria-current="chat.id === chats.open || undefined" :title="`${chats.nameOf(chat.id)}\n${dateTime(chat.updated, now)}`" @click="choose(chat.id)">
+                <button type="button" class="chats__name" :aria-current="(!alone && chat.id === chats.open) || undefined" :title="`${chats.nameOf(chat.id)}\n${dateTime(chat.updated, now)}`" @click="choose(chat.id)">
                   <span>{{ chats.nameOf(chat.id) }}</span>
                   <AppIcon v-if="chats.isAnswering(chat.id)" name="spinner" :size="13" /><span v-if="chats.isAnswering(chat.id)" class="chats__hidden">Answering</span>
                   <span v-else-if="chats.known(chat.id)?.unread" class="chats__unread"><span class="chats__hidden">New answer</span></span>
@@ -84,7 +86,10 @@ async function remove(chat: ChatSession) {
             </li>
           </ul>
         </section>
-        <template #empty><p class="chats__none">No chats yet</p></template>
+        <template #empty>
+          <EmptyPage v-if="alone" line="No chats yet"><button type="button" class="btn" @click="choose(NEW)">New chat</button></EmptyPage>
+          <p v-else class="chats__none">No chats yet</p>
+        </template>
       </LoadState>
     </div>
     <footer v-if="archived.length" class="chats__archive">
@@ -129,8 +134,8 @@ async function remove(chat: ChatSession) {
 .chats__scroll {
   flex: 1;
   min-height: 0;
-  padding: var(--under-bar) 8px 8px;
-  scroll-padding-top: calc(var(--under-bar) + 44px);
+  padding: var(--under-bar) 8px calc(8px + var(--foot-room));
+  scroll-padding: calc(var(--under-bar) + 44px) 0 var(--foot-room);
   overflow-y: auto;
   overscroll-behavior-y: contain;
 }
@@ -149,7 +154,7 @@ async function remove(chat: ChatSession) {
   display: flex;
   align-items: center;
   gap: 2px;
-  min-height: 30px;
+  min-height: max(30px, var(--touch));
   padding-right: 4px;
   border-radius: var(--r-sm);
 }
@@ -165,6 +170,7 @@ async function remove(chat: ChatSession) {
   align-items: center;
   gap: 8px;
   min-width: 0;
+  min-height: var(--touch);
   padding: 6px 4px 6px 8px;
   border: none;
   background: none;

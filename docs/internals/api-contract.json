@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 292,
+  "route_count": 295,
   "routes": [
     {
       "method": "GET",
@@ -133,7 +133,7 @@
       "method": "PUT",
       "pattern": "/api/o/{org}/w/{workspace}/automation",
       "name": "UpdateAutomation",
-      "description": "Set the automation switches of a workspace that the body has (autoimplement, autotest, autosubmit, review, repair).",
+      "description": "Set the automation switches of a workspace that the body has (autoimplement, autotest, autosubmit, review, repair, errors).",
       "tags": [
         "workspaces"
       ]
@@ -1350,6 +1350,33 @@
     },
     {
       "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/shipping/hooks",
+      "name": "ListReleasedHooks",
+      "description": "The runs of the hooks after the releases of the repository in ?folder=, the oldest first.",
+      "tags": [
+        "shipping"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/shipping/hooks/{run}/output",
+      "name": "ServeReleasedHookOutput",
+      "description": "What a run of a hook after a release has printed, as text. While it runs, it is followed.",
+      "tags": [
+        "shipping"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/shipping/hooks/{run}/again",
+      "name": "RunReleasedHookAgain",
+      "description": "Run a hook again on the release after which it ran.",
+      "tags": [
+        "shipping"
+      ]
+    },
+    {
+      "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/checks",
       "name": "ShippingChecks",
       "description": "The checks of a commit in a folder of the workspace, those that failed first. pull is the number of its pull request, if any.",
@@ -1938,7 +1965,7 @@
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/hooks/{run}/again",
       "name": "RunHookAgain",
-      "description": "Runs a hook of a waiting task again that ran when its agent was done.",
+      "description": "Runs a hook of a task again: of a waiting one, if it ran when the agent was done, or else if it ran after the work had landed.",
       "tags": [
         "tasks"
       ]

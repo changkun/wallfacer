@@ -43,7 +43,7 @@ func (a *api) makes(t *testing.T, prompt string, status store.TaskStatus) uuid.U
 	must(t, open.Store.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusWaiting))
 	must(t, open.Store.Accept(t.Context(), id, store.Acceptance{By: store.TriggerUser}))
 	must(t, open.Store.LandedIn(t.Context(), id, "/srv/app", store.LandedCommits{Base: "a1", Tip: "b2"}))
-	must(t, open.Store.Landed(t.Context(), id))
+	must(t, open.Store.Landed(t.Context(), id, store.Following{}))
 	return id
 }
 

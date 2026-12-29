@@ -102,7 +102,7 @@ export function actionsFor(task: State): TaskAction[] {
     // Its agent has not begun.
     waiting: isBeforeWork(task) ? ['hooks', team, 'cancel', 'delete'] : [!!task.held_hooks && 'hooks', !waitsForHost(task) && 'done', !waitsForHost(task) && 'land', resume, 'test', !!task.session_id && 'review', copy && 'sync', team, 'cancel', 'delete'],
     failed: [resume, 'retry', 'to-backlog', copy && 'sync', team, 'cancel', 'delete'],
-    done: ['archive', undo, 'retry', 'to-backlog', 'delete'],
+    done: [!!task.held_hooks && 'hooks', 'archive', undo, 'retry', 'to-backlog', 'delete'],
     cancelled: ['retry', 'to-backlog', 'archive', undo, 'delete'],
   };
   const main = mainActionFor(task);
@@ -133,6 +133,7 @@ export function mainActionFor(task: State): TaskAction | null {
     case 'backlog': return task.queued_at ? null : 'start';
     case 'waiting': return task.held_hooks ? 'hooks' : isCutOff(task) && task.session_id ? 'resume' : waitsForHost(task) ? null : 'done';
     case 'failed': return task.session_id ? 'resume' : 'retry';
+    case 'done': return task.held_hooks ? 'hooks' : null; // those for after the merge
     default: return null;
   }
 }

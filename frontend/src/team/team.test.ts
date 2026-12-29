@@ -314,6 +314,8 @@ describe('a new task', () => {
     await choose('Assignee', /^Bo/);
     expect(listed('Files to attach')).toEqual(['totals.txt']);
     expect(textIn(field('Description', dialog()))).toBe('Round the totals');
+    // The title does not repeat the text while it is empty.
+    expect((field('Title', dialog()) as HTMLInputElement).placeholder).toBe('Title');
     await fill(field('Title', dialog()), 'Rounding');
     await press('Add task', dialog());
     expect(server.sent('POST /team/tasks')).toEqual([{

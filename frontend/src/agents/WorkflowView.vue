@@ -12,7 +12,7 @@ import { useTaskStore } from '../stores/tasks';
 import { useWorkspacesStore } from '../stores/workspaces';
 import TaskRuns from '../task/TaskRuns.vue';
 import { useAction } from '../ui/action';
-import AppMenu from '../ui/AppMenu.vue';
+import BarMenu from '../ui/BarMenu.vue';
 import AppSelect from '../ui/AppSelect.vue';
 import { useDialogStore } from '../ui/dialog';
 import PageFrame from '../ui/PageFrame.vue';
@@ -134,7 +134,7 @@ function started(task: string) {
       <button v-if="builtin" type="button" class="btn ghost" title="Built-in workflows cannot be edited" @click="emit('copy')">Duplicate</button>
       <button v-if="slug" type="button" class="btn ghost" :disabled="changed" :title="changed ? 'Save your changes first' : undefined" @click="trying = true">Try</button>
       <button v-if="!builtin" type="button" class="btn" :disabled="!!problem || !(changed || isNew) || saving.busy()" :title="problem" @click="saving.run()">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
-      <AppMenu v-if="slug" :items="menu" label="More actions" :disabled="deleting.busy() || choosing.busy()" @select="pick" />
+      <BarMenu v-if="slug" :items="menu" label="More actions" :disabled="deleting.busy() || choosing.busy()" @select="pick" />
     </template>
 
     <p v-if="saving.error.value" class="workflow__error" role="alert">{{ saving.error.value }}</p>

@@ -72,6 +72,7 @@ const act = (kind: 'task' | 'spec') => (kind === 'spec' ? draft.askForSpec(props
   align-items: center;
   gap: 8px;
   width: calc(100% + 16px);
+  min-height: var(--touch);
   margin: 0 -8px;
   padding: 6px 8px;
   border: none;

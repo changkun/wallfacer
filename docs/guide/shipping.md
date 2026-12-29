@@ -15,7 +15,7 @@ With several repositories, press one to see it. The page opens with one that fai
 | Tab | What it has |
 |---|---|
 | **Unreleased** | When the commits came, colored by their kind if your messages begin with one, such as `fix:`. Below it are the tasks and pull requests on their way, those of others, and the commits. |
-| **Releases** | The last deployment to each environment and the versions. Press a version to see its commits and the workflows that it started. |
+| **Releases** | The last deployment to each environment and the versions. Press a version to see its commits, the workflows that it started, and the [hooks](workspaces.md#after-merging-and-after-a-release) that ran after it. |
 | **Activity** | [Who approved](#who-approved-a-change) each change, by release. If your project makes no releases, what **Unreleased** has above its commits is here. |
 | **Errors** | The errors of the released app that are being repaired or are old, once you [connected a source](#in-production) |
 | **Setup** | [How your project merges and releases](#setup), and the connections to GitHub and to the sources of errors |
@@ -54,7 +54,7 @@ The tab **Setup** shows the two steps from a finished task to a release. Press o
 | Choice | What counts as released |
 |---|---|
 | **No releases** | Wallfacer releases nothing. The task is finished once it is on its branch. |
-| **Version tag** | You press **Release…**, and Wallfacer makes the tag. If your project has a command for it, such as `make release VERSION={version}`, enter it, and Wallfacer runs that. |
+| **Version tag** | You press **Release…**, and Wallfacer makes the tag. If your project has a command for it, such as `make release VERSION={version}`, enter it, and Wallfacer runs that. What follows a release, such as `npm publish`, can be a [hook](workspaces.md#hooks). |
 | **Every merge** | The project is deployed or published from its branch, and Wallfacer has nothing to do. |
 
 The setup holds for all repositories of the workspace. **Override for a repository** gives one of them its own. A repository without a remote always merges on this computer.
@@ -184,7 +184,7 @@ Errors that began before you connected the source are counted under **older**. Y
 
 When an address is down, that stands at the top of the page until it answers again. If this computer has no network, nothing counts as down.
 
-The sources are asked every five minutes while the workspace is open, and every minute in the hour after a merge or a release. You can be [told](configuration.md#notifications) of new errors. Nothing is repaired without you.
+The sources are asked every five minutes while the workspace is open, and every minute in the hour after a merge or a release. You can be [told](configuration.md#notifications) of new errors. They become tasks when you press **Fix it**, or by themselves with [Create tasks from errors](automation.md#creating-tasks-from-errors).
 
 ### A command as a source
 
@@ -212,7 +212,7 @@ An error that is not printed any more counts as gone. The command has 30 seconds
 |---|---|
 | You change the setup | It holds from the next merge on. A pull request that is open is followed to its end. |
 | A push is refused, for example by a protected branch | The task waits and says so. Choose **Pull request** in the setup, then press **Create pull request** in the task. |
-| Somebody merges the pull request of a task that you have not accepted | What was merged is done. Changes that were not in it wait for you. |
+| Somebody merges the pull request of a task that you have not merged yourself | What was merged is done. Changes that were not in it wait for you. |
 | A source of errors does not answer | The page says so, and shows what the source said last. |
 | The connection to GitHub ends | Work in pull requests waits, and the page says why. It goes on after you connect again. |
 | Two workspaces have the same repository | It has one line and one release at a time. Each workspace follows its own setup. |

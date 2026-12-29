@@ -15,8 +15,10 @@ A hook is a command, or an instruction for an agent, that a person has set for a
 | `made` | A working copy has its files, and nothing has run in it | [Before an Agent Works](#before-an-agent-works), `made.go` |
 | `done` | The agents of a task have finished a turn, and nobody has to answer them | [When the Agent Is Done](#when-the-agent-is-done), `hooks_done.go` |
 | `landing` | Accepted work has its turn | [Before Work Lands](#before-work-lands), `landing.go` |
+| `landed` | The work of a task is on its target | [Once Work Is with Others](#once-work-is-with-others), `afterwards.go` |
+| `released` | A person has made a release here | The same |
 
-A moment is an entry in `usualLimits` of `internal/hooks` and in `HOOK_MOMENT` of `frontend/src/lib/labels.ts`, and one place in the runner that asks `hooksFor` for its hooks. The settings, the storage and what an agent hears go through these. The moments that are missing are described in `specs/shared/task-hooks.md`.
+A moment is an entry in `usualLimits` of `internal/hooks` and in `HOOK_MOMENT` of `frontend/src/lib/labels.ts`, and one place in the runner that asks `hooksFor` for its hooks. The settings, the storage and what an agent hears go through these.
 
 ## What Is Set
 
@@ -28,7 +30,7 @@ A moment is an entry in `usualLimits` of `internal/hooks` and in `HOOK_MOMENT` o
 
 A repository can have hooks in `neutron.yaml`. Whoever can write to it could then run any command on every computer that has a copy, and an agent could decide what checks its own work. Two things prevent that.
 
-**The version that counts is never the one of the working copy.** `Runner.hookFileFor` reads it from a commit with git: at `made` the one that the work begins at, at `done` the tip of the target, at `landing` the commit that the work was put on. Only a folder without git has no other than the file in the folder of the person.
+**The version that counts is never the one of the working copy.** `Runner.hookFileFor` reads it from a commit with git: at `made` the one that the work begins at, at `done` the tip of the target, at `landing` the commit that the work was put on, and at `landed` and `released` the commit that others have now. Only a folder without git has no other than the file in the folder of the person.
 
 **Nothing of it runs before a person has read it.** `hookfile.Book` keeps their answer in `hook-trust.json`, by the SHA-256 of the folder and the content, so an answer holds for one version in one folder. The file is in no backup (`internal/backup`), because it is about this computer. `Book.Before` has the content of the version that was allowed last, for the comparison on the screen.
 
@@ -38,6 +40,8 @@ A repository can have hooks in `neutron.yaml`. Whoever can write to it could the
 |---|---|
 | Before the first turn, or when the agent is done | The task waits with `Task.HeldHooks` (`Store.HoldForHooks`), and nothing has failed |
 | Before the work lands | It leaves the line with the problem `hooks` (`Store.HoldLanding`) |
+| After the work has landed | The task is done, with `Task.HeldHooks` (`Store.Landed`). Nothing holds back a landing for what comes after it |
+| A release | It is refused with `hooks_not_allowed` before anything is made (`Runner.MayRelease`), and the person is asked about the version of that commit |
 | A preview | It does not start, and its output has the reason |
 | The automation | It starts no task (`Board.holdsNewWork`, over `Runner.NewWorkHeld`), and gives `hooks` as the reason |
 
@@ -62,8 +66,9 @@ What starts a hook, what follows from how it ends, and how a run is stored and s
 `Hook.Exec` runs it with `shell.Serve`, which also starts the programs of a [preview](preview.md): by `sh -c`, or `cmd` on Windows, in a process group of its own that ends as a whole. It gets no input.
 
 - **It works in the copy of the task**, in the folder `within` if there is one.
-- **It has the environment of the user**, without the settings of Wallfacer, and with `WALLFACER_MOMENT`, `WALLFACER_TASK`, `WALLFACER_FOLDER`, `WALLFACER_BASE` and `WALLFACER_COMMIT`. `shell.Environment` makes it, for a preview too.
+- **It has the environment of the user**, without the settings of Wallfacer, and with `WALLFACER_MOMENT`, `WALLFACER_TASK`, `WALLFACER_FOLDER`, `WALLFACER_BASE`, `WALLFACER_COMMIT` and `WALLFACER_VERSION`. `shell.Environment` makes it, for a preview too.
 - **What it prints is kept up to 1 MB**, without colors. The middle is left out, because a build names the first fault at the beginning and the result at the end.
+- **Secrets are replaced before anything is kept or followed** (`hide.go`): the values of the file in `Hook.Variables`, and those of variables whose names have `KEY`, `TOKEN`, `SECRET` or `PASSWORD` in them. It finds exact copies of at least 6 bytes and nothing else. `Hooks.Tidy` takes `Variables` only at the moments after the merge, since an agent reads the output of the others, and `hookfile` refuses it at all.
 
 | Outcome | When | What it says of the work |
 |---|---|---|
@@ -145,3 +150,19 @@ As many commands run at the same time as the settings allow for tests. Agents co
 The commands of `landing` run one after the other in the step `check` of the [commit pipeline](git-worktrees.md#commit-pipeline), on exactly the commit that is published next. Until all have passed nothing is published, in no repository of the task. What a hook changes in the copy is dropped, because nobody has accepted it.
 
 After one that failed the agent of the task gets a message with the command, its folder, the end of the output and the path of the whole output in the [folder of the task](task-lifecycle.md#the-folder-of-a-task). After one that was impossible, the task waits for its person.
+
+## Once Work Is with Others
+
+`landing.hasLanded` finds what comes after a landing (`Runner.follows`) and stores it together with the state `done` (`Store.Landed`): the runs that are about to begin, or that the person has to answer to a file first. So a server that stops in between has every run on record. With a pull request this happens when Wallfacer learns that the host has merged it, and on the commit of the host. `Runner.Released` does the same after `MakeRelease`, on the commit of the tag, because the command of a release can make one of its own.
+
+**Commands run in a new copy of that commit** (`copyForAfter`), in `worktrees/after-<repository>` that goes when they have ended, and of which a start removes what is left. Nothing that they change is kept.
+
+**One landing after the other in each repository** (`afterwards.queue`), in the order of the landings, so that the later of two deployments is that of the later commit. A run that has no turn yet is `Queued`. The first command that does not pass is the last one of its list, and those behind it are forgotten (`DropHooks`).
+
+**The task stays done** whatever they come to, and no agent hears of it. The need that the person is told of (`Board.failedAfterwards`) is the last run of a hook in a repository: once the same hook works for a later landing, nothing is left to do. One after a release has no task that could be archived, so it is a need for one day.
+
+**Nothing repeats by itself.** Runs without an end are `stopped` at the start of the server, and not begun again as those at `done`, because deploying twice can do harm. `POST …/tasks/{id}/hooks/{run}/again` and `POST …/shipping/hooks/{run}/again` run one on the same commit, as long as the same hook is still set.
+
+**An instruction becomes a task** (`Runner.taskAfter`, `Handler.MakeTaskAfter`), because its changes have to land too. It is one task for all repositories in which the work has landed. `Task.FromHook` marks it, and its own landing starts no other task, since two could go on for ever.
+
+The runs after a release are in `released.json` in the data of the workspace, the last 50, and what they printed is in the folder `released` beside it (`store.Released`).

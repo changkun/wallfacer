@@ -1,8 +1,8 @@
 // The one fact that a row of the shipping page tells: what holds the work up, or
 // how far it is. The first that is true counts, so the order is the message.
-import type { CheckCounts, CheckState, MergeWay, ShippingComing, ShippingDeployment, ShippingPage, ShippingProblem, ShippingPull, ShippingRepository, WorkflowRun } from '../api/types.gen';
+import type { CheckCounts, CheckState, HookRun, MergeWay, ShippingComing, ShippingDeployment, ShippingPage, ShippingProblem, ShippingPull, ShippingRepository, WorkflowRun } from '../api/types.gen';
 import { duration, nth, plural } from '../lib/format';
-import { LANDING_STEP, type Glyph } from '../lib/labels';
+import { HOOK_OUTCOME, LANDING_STEP, type Glyph } from '../lib/labels';
 
 export type Page = ShippingPage;
 export type Repository = ShippingRepository;
@@ -88,6 +88,19 @@ export function runsFact(runs: WorkflowRun[]): Fact | undefined {
   if (having('running').length) return { dot: 'run', text: `${passed.length} of ${plural(runs.length, 'workflow')} finished` };
   return passed.length ? { dot: 'ok', text: `${runs.length === 1 ? runs[0].name : plural(passed.length, 'workflow')} passed` } : { dot: 'none', text: 'No workflow result' };
 }
+
+/** What has become of the hooks after a release; nothing when there are none. */
+export function hooksFact(runs: HookRun[]): Fact | undefined {
+  if (!runs.length) return undefined;
+  const wrong = runs.find((r) => r.outcome && r.outcome !== 'passed');
+  if (wrong) return { dot: wrong.outcome === 'failed' ? 'err' : 'warn', text: `${wrong.name}: ${HOOK_OUTCOME[wrong.outcome!]}` };
+  if (runs.some((r) => !r.outcome)) return { dot: 'run', text: 'Hooks are running' };
+  return { dot: 'ok', text: `${runs.length === 1 ? runs[0].name : plural(runs.length, 'hook')} passed` };
+}
+
+const WORST: Dot[] = ['err', 'warn', 'run', 'ok', 'none'];
+/** Of several facts the one that a person has to know first. */
+export const worst = (...facts: (Fact | undefined)[]): Fact | undefined => facts.filter((f) => !!f).sort((a, b) => WORST.indexOf(a.dot) - WORST.indexOf(b.dot))[0];
 
 /** What became of a deployment. */
 export function deployedFact(d: Pick<ShippingDeployment, 'state' | 'waits'>): Fact {

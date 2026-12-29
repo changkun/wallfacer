@@ -17,6 +17,11 @@ export function useSize(el: Ref<HTMLElement | null>): { width: number; height: n
   return size;
 }
 
+/** A phone, and a window as narrow: the pages are in a bar at its foot, and a control is as high as a finger needs. */
+export const PHONE = '(max-width: 860px)';
+/** No room for a list and what is open in it beside each other. They take turns. */
+export const NARROW = '(max-width: 900px)';
+
 /** For what the script has to know of the window; what only looks different is a media query of the style. */
 export function useMedia(condition: string): Ref<boolean> {
   const query = typeof window.matchMedia === 'function' ? window.matchMedia(condition) : null;

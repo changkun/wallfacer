@@ -11,7 +11,7 @@ defineEmits<{ enter: [] }>();
   <div class="search-field">
     <AppIcon name="search" :size="13" />
     <input v-model="text" type="text" :aria-label="label" :placeholder="label" autocomplete="off" spellcheck="false" @keydown.escape.prevent="text = ''" @keydown.enter.prevent="$emit('enter')">
-    <button v-if="text" type="button" title="Clear search" aria-label="Clear search" @click="text = ''"><AppIcon name="close" :size="12" /></button>
+    <button v-if="text" type="button" class="reach" title="Clear search" aria-label="Clear search" @click="text = ''"><AppIcon name="close" :size="12" /></button>
   </div>
 </template>
 
@@ -23,7 +23,7 @@ defineEmits<{ enter: [] }>();
   gap: 6px;
   box-sizing: border-box;
   min-width: 0;
-  height: var(--h-control);
+  height: max(var(--h-control), calc(var(--touch) + 2px));
   padding: 0 8px;
   border: 1px solid var(--rule-2);
   border-radius: var(--r-sm);
@@ -36,6 +36,7 @@ defineEmits<{ enter: [] }>();
 .search-field input {
   flex: 1;
   min-width: 0;
+  align-self: stretch;
   padding: 0;
   border: none;
   outline: none;

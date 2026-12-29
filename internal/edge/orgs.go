@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"latere.ai/x/pkg/authkit/oidc"
+
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/reply"
 )

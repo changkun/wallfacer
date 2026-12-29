@@ -45,6 +45,7 @@ const closes = computed({
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  line-height: max(18px, var(--touch));
   color: var(--ink);
   text-decoration: none;
 }

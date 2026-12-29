@@ -277,6 +277,8 @@ export interface AutomationSwitches {
    * and reviews of people who may write to the repository.
    */
   repair: boolean;
+  /** Errors makes a task of each new error in production. */
+  errors: boolean;
 }
 
 /** A Fault is why there is no backup. */
@@ -1539,6 +1541,12 @@ export interface Hook {
   again?: string[];
   /** Minutes is how long the hook may take. 0 is the usual limit. */
   minutes?: number;
+  /**
+   * Variables is the full path of a file with variables for the command, such as the secrets
+   * of a deployment. It is only for the moments after the work has landed, because an agent
+   * sees what a command prints before. A repository cannot name one.
+   */
+  variables?: string;
 }
 
 /** HookAnswer is the part of one agent in a run. */
@@ -1578,7 +1586,7 @@ export interface HookFiles {
 export type HookKind = 'command' | 'instruction';
 
 /** Moment is a point in the life of a task at which hooks run. */
-export type HookMoment = 'done' | 'landing' | 'made';
+export type HookMoment = 'done' | 'landed' | 'landing' | 'made' | 'released';
 
 /** Outcome is how a run of a hook has ended. */
 export type HookOutcome = 'failed' | 'impossible' | 'passed' | 'stopped';
@@ -1605,9 +1613,20 @@ export interface HookRun {
    */
   answers?: HookAnswer[];
   started: string;
+  /**
+   * Queued is set while it waits for its turn after a landing or a release. Until then it has
+   * Started when it was put there.
+   */
+  queued?: boolean;
   ended?: string;
   /** Outcome is empty while the hook runs. */
   outcome?: HookOutcome;
+  /**
+   * Commit and Version are what it runs for after the work is with others: the commit that
+   * others have, and the release.
+   */
+  commit?: string;
+  version?: string;
 }
 
 /**
@@ -2758,6 +2777,13 @@ export interface ReleaseResult {
   tag: string;
   /** Output is what the command said, or empty. */
   output: string;
+  /** Problem is what went wrong after it, in a sentence. The release is made all the same. */
+  problem?: string;
+}
+
+/** releasedHooks has the runs of the hooks after the releases of a repository, the oldest first. */
+export interface ReleasedHooks {
+  runs: HookRun[];
 }
 
 /**
@@ -4137,6 +4163,11 @@ export interface Task {
   pulls?: Record<string, PullRef>;
   /** TakesBack is the task whose work this one undoes. */
   takes_back?: string;
+  /**
+   * FromHook is the moment whose hook has made the task. Its work can start no other task by
+   * a hook, because the two would go on for ever.
+   */
+  from_hook?: HookMoment;
   /**
    * Told names what the host has said about the work and was passed on: to the
    * agent, or to the line.
