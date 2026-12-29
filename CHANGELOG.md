@@ -213,16 +213,20 @@ before you merge it.
   GitHub. See
   [Automation](https://github.com/changkun/wallfacer/blob/main/docs/guide/automation.md).
 
-### Watching an agent
+### The open task
 
-- **You see what an agent does at this moment**, in a task and in a chat, and since when.
+- **An open task begins with what came out**, then what is still open, such as a question, a
+  failed check or a problem of a review, and what is proven. **Fix** sends one line to the
+  agent, and **Fix all** all of them.
 
-- **Each step shows what it did**: a command with its output, a change line by line, and an
-  error at the step that had it.
+- **Merge is the main button only when nothing is open.** You can still merge before. On a
+  phone, all actions are in the menu beside the title.
 
-- **An open task has three tabs, Overview, Activity and Changes**, and **Preview** once it has
-  changes. Activity has what was in History and Timeline, and Overview the test and the review.
-  The field for messages is below all of them.
+- **Its tabs are Overview, Activity and Changes**, and **Preview** once there are changes.
+  Activity has what was in History and Timeline, and Overview what was in Verification.
+
+- **You see what the agent does at this moment**, and each step shows what it did: a command
+  with its output, a change line by line, and an error at the step that had it.
 
 - **A task is summarized when it stops**, and no longer every few minutes. The setting for that
   is gone.
@@ -278,15 +282,15 @@ before you merge it.
 
 ### Comments
 
-- **An agent answers each comment where you wrote it.** Write them on lines of a spec, of code
-  or of a change. They go to the chat about the spec or to the task that wrote the code, also
-  when it is done. See
+- **An agent answers each comment where you wrote it.** Write comments on lines of a spec, of
+  code or of a change. They go to the chat about the spec or to the task that wrote the code,
+  also when it is done. See
   [Comments](https://github.com/changkun/wallfacer/blob/main/docs/guide/comments.md).
 
-- **Comments on a change stay after you have sent them.** They were deleted then.
+- **Comments on a change stay after you have sent them.** Before, they were deleted.
 
-- **Comments on specs need no server and no account.** Only sharing them does. Nobody can
-  change a shared one afterwards.
+- **Comments on specs need no server and no account.** You need both only to share them. Nobody
+  can change a shared one afterwards.
 
 ### Shipping
 
@@ -423,7 +427,8 @@ before you merge it.
 ### Notes and schedule
 
 - **A recording becomes a note by itself.** After **Stop**, it is transcribed and summarized
-  without another press.
+  without another press. One made before transcription was set up follows once it is, and what
+  you type can be summarized meanwhile.
 
 - **What there is to do is in the note.** **Task** or **Spec** at the end of an entry makes one
   of it, and the entry then shows its state.
