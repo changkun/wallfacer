@@ -650,7 +650,7 @@ export const SCENES = {
   'board-empty': { at: '/board', before: withoutTasks },
   'board-list': { at: '/board', before: shownAs({ layout: 'list' }) },
   'board-view': { at: '/board', before: inProjects(), open: tool('View'), wide: true },
-  'board-done': { at: '/board', before: shownAs({ finished: 'week' }), open: press('Finished tasks'), wide: true },
+  'board-finished': { at: '/board', before: shownAs({ finished: 'week' }), open: press('Finished tasks'), wide: true },
   'board-by-project': { at: '/board', before: steps(inProjects(), shownAs({ group: 'project' })) },
   'board-lanes': { at: '/board', before: steps(inProjects(), shownAs({ layout: 'lanes', cards: 'large' })), wide: true },
   'board-line': { at: '/board', before: standsStill, open: steps(lands, press('main')), wide: true },
