@@ -24,8 +24,10 @@ onMounted(() => field.value?.focus());
       ref="field" v-model="typed" class="field" type="text" aria-label="Folder path" placeholder="~/projects/my-app" :aria-invalid="error !== ''"
       autocomplete="off" autocapitalize="off" spellcheck="false"
     >
-    <button v-if="workspaces.folderWindow" type="button" class="btn ghost" :disabled="busy()" @click="choose">Browse…</button>
-    <button type="submit" class="btn" :disabled="!typed.trim() || busy('path')">Add</button>
+    <span class="new-folder__do">
+      <button v-if="workspaces.folderWindow" type="button" class="btn ghost" :disabled="busy()" @click="choose">Browse…</button>
+      <button type="submit" class="btn" :disabled="!typed.trim() || busy('path')">Add</button>
+    </span>
     <p v-if="error" class="new-folder__error" role="alert">{{ error }}</p>
   </form>
 </template>
@@ -39,6 +41,11 @@ onMounted(() => field.value?.focus());
 .new-folder > .field {
   flex: 1 1 200px;
   width: 0;
+}
+.new-folder__do {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
 }
 .new-folder__error {
   flex: 1 1 100%;

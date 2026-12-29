@@ -39,8 +39,10 @@ onMounted(() => field.value?.select());
 <template>
   <form class="specs-folder" :aria-label="moves ? 'Move specs to repository' : 'Specs folder'" @submit.prevent="save" @keydown.esc.stop="emit('close')">
     <input ref="field" v-model="folder" class="field" type="text" aria-label="Folder" placeholder="docs/specs" autocomplete="off" spellcheck="false">
-    <button type="button" class="btn quiet" @click="emit('close')">Cancel</button>
-    <button type="submit" class="btn" :disabled="saving.busy() || !folder.trim()">{{ moves ? `Move ${plural(kept, 'spec')}` : 'Save' }}</button>
+    <span class="specs-folder__do">
+      <button type="button" class="btn quiet" @click="emit('close')">Cancel</button>
+      <button type="submit" class="btn" :disabled="saving.busy() || !folder.trim()">{{ moves ? `Move ${plural(kept, 'spec')}` : 'Save' }}</button>
+    </span>
     <div v-if="saving.error.value" class="specs-folder__error" role="alert">
       {{ saving.error.value }}
       <ul v-if="taken.length">
@@ -61,6 +63,12 @@ onMounted(() => field.value?.select());
 .field {
   flex: 1 1 160px;
   min-width: 0;
+}
+/* Where they do not fit beside the field, they go under it together, at its end. */
+.specs-folder__do {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
 }
 .specs-folder__error {
   flex: 1 1 100%;
