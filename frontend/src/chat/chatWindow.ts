@@ -11,10 +11,13 @@ const KEY = 'wallfacer-chat-window-open';
 /** The beginning of a message that the person goes on with. */
 export interface Begun { text: string; files?: AttachedFile[] }
 
+/** What another screen wants sent: in a chat of its own, or in the one about what the page shows. */
+interface Outgoing extends Begun { fresh: boolean }
+
 export const useChatWindowStore = defineStore('chatWindow', () => {
   const open = ref(getStored(KEY) === 'true');
   // Messages other screens want sent; the window takes them.
-  const outbox = ref<string[]>([]);
+  const outbox = ref<Outgoing[]>([]);
   const begun = ref<Begun | null>(null);
   /** The person has just opened it. The window shows the chat about what is on the page then. */
   const opened = ref(false);
@@ -33,7 +36,12 @@ export const useChatWindowStore = defineStore('chatWindow', () => {
     show(!open.value);
   }
   function say(text: string) {
-    outbox.value.push(text);
+    outbox.value.push({ text, fresh: false });
+    show();
+  }
+  /** Sends the first message of a new chat. */
+  function ask(message: Begun) {
+    outbox.value.push({ ...message, fresh: true });
     show();
   }
   /** Opens a new chat with this in its field. Nothing is sent before the person does. */
@@ -42,7 +50,7 @@ export const useChatWindowStore = defineStore('chatWindow', () => {
     show();
   }
 
-  return { open, outbox, begun, opened, pageHasChat, show, toggle, say, begin };
+  return { open, outbox, begun, opened, pageHasChat, show, toggle, say, ask, begin };
 });
 
 /** Tells the console that the page on screen shows the chat itself while has() is true. */

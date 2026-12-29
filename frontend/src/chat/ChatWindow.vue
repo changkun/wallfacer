@@ -62,10 +62,11 @@ watch([() => chatWindow.opened, listed], ([opened, ready]) => {
 // Another screen has something to say.
 watch([() => chatWindow.outbox.length, listed], async ([waiting, ready]) => {
   if (!waiting || !ready) return;
-  for (const text of chatWindow.outbox.splice(0)) {
-    const { key: to, spec } = forSaying();
+  for (const { text, files, fresh } of chatWindow.outbox.splice(0)) {
+    if (fresh) choose(NEW);
+    const { key: to, spec } = fresh ? { key: NEW, spec: '' } : forSaying();
     try {
-      await chats.send(to, { text, model: prefs.model, spec });
+      await chats.send(to, { text, files, model: prefs.model, spec });
     } catch (e) {
       toasts.push(`The message was not sent. ${reason(e)}`, { kind: 'error' });
     }
