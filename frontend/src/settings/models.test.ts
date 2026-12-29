@@ -70,7 +70,7 @@ it('has a model for each kind of work, which is saved at once', async () => {
   await press('Older');
   await press('Opus 4.6');
   await press(/^Model for reviews/);
-  await press('Default model');
+  await press('Default');
   await press(/^Model for titles/);
   await press('Older');
   await fill(fieldNamed('Search or enter a model'), 'claude/a-model-of-mine');

@@ -776,7 +776,7 @@ describe('what comes next', () => {
     const refused: HookRun = { id: 'r1', name: 'make test', kind: 'command', moment: 'done', of: 'make test', folder: '', trees: {}, started: '2026-12-25T10:00:00Z', ended: '2026-12-25T10:01:00Z', outcome: 'failed' };
     useTaskStore().put({ ...TASKS[0], session_id: 's', hooks: [refused] });
     await settle();
-    expect(group('Waiting for you')).toEqual(['WaitingSum the hours']);
+    expect(group('Waiting')).toEqual(['WaitingSum the hours']);
   });
 
   it('takes the place of the list on a narrow screen', async () => {
