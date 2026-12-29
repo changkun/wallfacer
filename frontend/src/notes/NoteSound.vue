@@ -23,12 +23,12 @@ const elsewhere = computed(() => sound.value?.state === 'recording' && recorder.
 const rests = computed(() => sound.value?.state === 'failed' || (sound.value?.state === 'kept' && !!(sound.value.problem || sound.value.missing)));
 const why = computed(() => {
   const { problem, missing } = sound.value!;
-  if (problem === 'nobody') return config.server?.speech ? 'The recording is not transcribed yet.' : 'The recording is not transcribed: transcription is not set up.';
+  if (problem === 'nobody') return config.server?.speech ? 'The recording is not transcribed yet.' : 'Transcription is not set up. The recording is kept.';
   if (problem === 'silent') return 'No speech in the recording. Check the microphone.';
   if (missing) return `${plural(missing, 'part')} of the recording could not be transcribed. ${problem ? SPEECH_PROBLEM[problem] : ''} The audio is kept.`;
   return `The recording was not transcribed. ${SPEECH_PROBLEM[problem ?? 'failed']} The audio is kept.`;
 });
-/** What the person has to change in the settings first. */
+/** What the person has to change in the settings first. Once transcription is set up, what is kept is transcribed by itself. */
 const inSettings = computed(() => ['nobody', 'no_program', 'no_model', 'no_address', 'refused', 'not_there', 'unfit'].includes(sound.value?.problem ?? ''));
 
 const writing = useAction(async () => emit('change', await writeDown(props.note.id)), { failed: 'The recording was not transcribed.' });
@@ -45,7 +45,8 @@ const stopping = useAction(async () => emit('change', await stopRecording(props.
   </NoteLine>
   <NoteLine v-else-if="rests">
     <p :role="sound!.problem === 'nobody' ? undefined : 'alert'">{{ why }}</p>
-    <RouterLink v-if="inSettings" class="btn quiet" :to="SETTINGS_RECORDING">Settings</RouterLink>
+    <RouterLink v-if="sound!.problem === 'nobody' && !config.server?.speech" class="btn sm" :to="SETTINGS_RECORDING">Set up</RouterLink>
+    <RouterLink v-else-if="inSettings" class="btn quiet" :to="SETTINGS_RECORDING">Settings</RouterLink>
     <button v-if="config.server?.speech" type="button" class="btn sm" :disabled="writing.busy()" @click="writing.run()">{{ sound!.problem === 'nobody' ? 'Transcribe' : 'Retry' }}</button>
   </NoteLine>
 </template>
