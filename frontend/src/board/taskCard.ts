@@ -32,7 +32,7 @@ import { matches, type ShortcutId } from '../ui/shortcuts';
 import { useBoardStore } from './board';
 import { moveFocus } from './cardFocus';
 import { COLUMN_OF, SINCE } from './columns';
-import type { Facts } from './facts';
+import type { Facts } from './branchFacts';
 import { cardTags } from './tagBadge';
 
 export interface TaskCardProps extends Facts {

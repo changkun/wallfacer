@@ -4,6 +4,7 @@
 package record_test
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -54,7 +55,7 @@ func says(digit, by, rest string) string {
 
 func (r repo) read(from string, only record.Only) record.Page {
 	r.t.Helper()
-	page, err := record.Read(r.t.Context(), r.dir, "HEAD", from, only)
+	page, err := record.Read(r.t.Context(), r.dir, record.Question{From: cmp.Or(from, r.git("rev-parse", "HEAD")), Only: only})
 	if err != nil {
 		r.t.Fatal(err)
 	}
@@ -71,9 +72,6 @@ func in(page record.Page) []string {
 		}
 		if c.Pull != 0 {
 			text += fmt.Sprintf(" #%d", c.Pull)
-		}
-		if c.Release != "" {
-			text += " " + c.Release
 		}
 		for _, e := range c.Entries {
 			text += " [" + strings.Join(append([]string{e.Title, e.By, e.Tested}, e.Except...), "|") + "]"
@@ -111,13 +109,13 @@ func TestRead(t *testing.T) {
 	t.Parallel()
 	r := history(t)
 	hand, joined := "by hand", "Two at once #9 [Task 3|automation|`make check`] [Task 4|automation|]"
-	merged, pushed := "A report of the month x2 #7 [Task 2|Kim Lee||no review (a typo)]", "signs: count them x2 v0.2.0 [Task 1|Anna Berg|by an agent]"
+	merged, pushed := "A report of the month x2 #7 [Task 2|Kim Lee||no review (a typo)]", "signs: count them x2 [Task 1|Anna Berg|by an agent]"
 	for only, list := range map[record.Only][]string{
-		"":                    {hand, joined, merged, pushed, "init v0.1.0"},
+		"":                    {hand, joined, merged, pushed, "init"},
 		record.OnlyAutomation: {joined},
 		record.OnlyUntested:   {joined, merged},
 		record.OnlyExcept:     {merged},
-		record.OnlyUnsaid:     {hand, "init v0.1.0"},
+		record.OnlyUnsaid:     {hand, "init"},
 	} {
 		page := r.read("", only)
 		want(t, in(page), list)
@@ -126,8 +124,69 @@ func TestRead(t *testing.T) {
 		}
 	}
 	page := r.read("", "")
-	if c := page.Changes[3]; c.Commit != r.git("rev-parse", "v0.2.0") || c.Author == "" || c.At.IsZero() {
+	if c := page.Changes[3]; c.Commit != r.git("rev-parse", "v0.2.0") || c.CameWith != c.Commit || c.Author == "" || c.At.IsZero() {
 		t.Errorf("the commit, its author or its time is wrong: %+v", c)
+	}
+	page, err := record.Read(t.Context(), r.dir, record.Question{From: page.Changes[1].Commit, Without: []string{"^v0.2.0"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want(t, in(page), []string{joined, merged})
+}
+
+// A merge that nobody wrote a word about is not a change. What it has brought is, and it is on
+// the branch with the merge.
+func TestRead_AMergeWithoutAName(t *testing.T) {
+	t.Parallel()
+	r := newRepo(t)
+	merge := func(branch string) string {
+		r.git("checkout", "-q", "main")
+		r.git("merge", "-q", "--no-ff", "--no-edit", branch)
+		return r.git("rev-parse", "HEAD")
+	}
+	r.git("checkout", "-q", "-b", "side")
+	r.commit("feat: a page")
+	r.git("checkout", "-q", "-b", "deeper")
+	r.commit("by hand")
+	r.git("checkout", "-q", "side")
+	r.git("merge", "-q", "--no-ff", "-m", "Merge pull request #3 from octo/deeper", "deeper")
+	r.commit("signs: a parser" + says("1", "", ""))
+	landed := r.commit("signs: count them" + says("1", "Anna Berg", "Tested: by an agent"))
+	first := merge("side")
+	r.git("checkout", "-q", "-b", "next")
+	next := r.commit("fix!: the port")
+	second := merge("next")
+	page := r.read("", "")
+	want(t, in(page), []string{"fix!: the port", "signs: count them x2 [Task 1|Anna Berg|by an agent]", "Merge pull request #3 from octo/deeper #3", "feat: a page", "init"})
+	for i, with := range []string{second, first, first, first} {
+		if page.Changes[i].CameWith != with {
+			t.Errorf("%s came with %s, want %s", page.Changes[i].Title, page.Changes[i].CameWith, with)
+		}
+	}
+	if c := page.Changes[0]; c.Commit != next || c.Kind != "fix" || !c.Breaking {
+		t.Errorf("the newest change is %+v", c)
+	}
+	if c := page.Changes[1]; c.Commit != landed || c.Kind != "signs" || c.Breaking {
+		t.Errorf("the landing is %+v", c)
+	}
+	want(t, []string{r.of("HEAD")}, []string{"Merge branch 'next': "})
+}
+
+// Where commits have no record, the landings that are known here hold them together.
+func TestRead_ALandingThatIsKnownHere(t *testing.T) {
+	t.Parallel()
+	r := newRepo(t)
+	base := r.git("rev-parse", "HEAD")
+	r.commit("feat: a parser")
+	tip := r.commit("docs: count them")
+	r.commit("by hand")
+	page, err := record.Read(t.Context(), r.dir, record.Question{From: r.git("rev-parse", "HEAD"), Landings: []record.Landing{{Base: base, Tip: tip}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want(t, in(page), []string{"by hand", "docs: count them x2", "init"})
+	if c := page.Changes[1]; c.Kind != "feat" {
+		t.Errorf("a landing with a feature is of the kind %q", c.Kind)
 	}
 }
 
@@ -145,7 +204,7 @@ func TestRead_GoesOn(t *testing.T) {
 		add(fmt.Sprintf("change %d", i))
 		wants = append(wants, fmt.Sprintf("change %d", i))
 	}
-	for i := range 230 { // more than are read in one step
+	for i := range 700 { // more than are read in one step
 		add(fmt.Sprintf("part %d%s", i, says("1", "", "")))
 	}
 	add("the whole" + says("1", "Anna Berg", ""))
@@ -164,15 +223,15 @@ func TestRead_GoesOn(t *testing.T) {
 			got = append([]string{c.Title}, got...)
 		}
 		if from = page.Next; from == "" {
-			if pages < 4 {
+			if pages < 2 {
 				t.Errorf("171 changes are on %d pages", pages)
 			}
 			break
 		}
 	}
 	want(t, got, wants)
-	if parts != 231 {
-		t.Errorf("the landing has %d commits, want 231", parts)
+	if parts != 701 {
+		t.Errorf("the landing has %d commits, want 701", parts)
 	}
 	want(t, in(r.read("", record.OnlyUnsaid))[:2], []string{"change 169", "change 168"})
 }
@@ -189,21 +248,19 @@ func (r repo) feed(command, input string) {
 func TestRead_WhatCannotBeAsked(t *testing.T) {
 	t.Parallel()
 	r := newRepo(t)
-	for _, q := range []struct {
-		from string
-		only record.Only
-	}{{from: "--all"}, {from: "HEAD"}, {only: "mine"}} {
-		if _, err := record.Read(t.Context(), r.dir, "HEAD", q.from, q.only); !errors.Is(err, record.ErrQuestion) {
+	head := r.git("rev-parse", "HEAD")
+	for _, q := range []record.Question{{From: "--all"}, {From: "HEAD"}, {From: head, Only: "mine"}} {
+		if _, err := record.Read(t.Context(), r.dir, q); !errors.Is(err, record.ErrQuestion) {
 			t.Errorf("%+v: %v", q, err)
 		}
 	}
-	if _, err := record.Read(t.Context(), r.dir, "HEAD", strings.Repeat("a", 40), ""); err == nil {
+	if _, err := record.Read(t.Context(), r.dir, record.Question{From: strings.Repeat("a", 40)}); err == nil {
 		t.Error("a commit that is not there has a history")
 	}
 	if err := os.Rename(filepath.Join(r.dir, ".git"), filepath.Join(r.dir, "gone")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := record.Read(t.Context(), r.dir, "HEAD", "", ""); err == nil || errors.Is(err, record.ErrQuestion) {
+	if _, err := record.Read(t.Context(), r.dir, record.Question{From: head}); err == nil || errors.Is(err, record.ErrQuestion) {
 		t.Errorf("a folder without a repository: %v", err)
 	}
 }
@@ -216,6 +273,9 @@ func (r repo) of(ref string) string {
 		r.t.Fatal(err)
 	}
 	text := in(record.Page{Changes: []record.Change{whole.Change}})[0]
+	if whole.Release != "" {
+		text += " in " + whole.Release
+	}
 	for line := range strings.SplitSeq(whole.Patch, "\n") {
 		if name, found := strings.CutPrefix(line, "+++ b/"); found {
 			text += " +" + name
@@ -249,8 +309,8 @@ func TestOf(t *testing.T) {
 	for ref, want := range map[string]string{
 		"HEAD":   "by hand +hand.go: ",
 		"HEAD~1": "A report of the month x2 #7 +months.go +years.go: With a page for each.",
-		"v0.2.0": "signs: count them x2 v0.2.0 [Task 1|Anna Berg|] +one.go +two.go: Each line has its number.",
-		"HEAD~4": "init v0.2.0 +a.txt: ",
+		"v0.2.0": "signs: count them x2 [Task 1|Anna Berg|] in v0.2.0 +one.go +two.go: Each line has its number.",
+		"HEAD~4": "init in v0.2.0 +a.txt: ",
 	} {
 		if got := r.of(ref); got != want {
 			t.Errorf("%s is\n%s\nwant\n%s", ref, got, want)

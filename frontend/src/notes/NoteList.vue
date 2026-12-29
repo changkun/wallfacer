@@ -9,6 +9,8 @@ import { noteLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import ProjectInBar from '../projects/ProjectInBar.vue';
 import { useProjectsStore } from '../projects/projects';
+import EmptyPage from '../ui/EmptyPage.vue';
+import ListHead from '../ui/ListHead.vue';
 import LoadState from '../ui/LoadState.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import BarSearch from '../ui/BarSearch.vue';
@@ -72,13 +74,13 @@ function drop(e: DragEvent) {
     <LoadState :of="list" failed="The notes could not be loaded." :is-empty="() => !days.length">
       <template #default>
         <section v-for="{ day, notes } in days" :key="day" class="notes__day" :aria-label="date(day, now)">
-          <h2>{{ dayName(day, now) }} <span>{{ date(day, now) }}</span></h2>
+          <ListHead class="notes__head" :name="dayName(day, now)" :note="date(day, now)" />
           <ul><NoteRow v-for="note in notes" :key="note.id" :note="note" /></ul>
         </section>
       </template>
       <template #empty>
         <p v-if="asked" class="notes__none">No notes match “{{ asked }}”.</p>
-        <p v-else class="notes__none">No notes yet. Agents can summarize a note and propose tasks from it.</p>
+        <EmptyPage v-else line="No notes yet" />
       </template>
     </LoadState>
     <TranscriptDialog v-if="pasting" :file="file" @close="pasting = false" @done="open" />
@@ -99,16 +101,9 @@ function drop(e: DragEvent) {
 .notes__day {
   margin-top: 20px;
 }
-h2 {
-  margin: 0 0 2px;
+.notes__head {
+  margin-bottom: 2px;
   padding: 0 10px;
-  font-size: var(--fs-base);
-  font-weight: var(--fw-medium);
-}
-h2 > span {
-  margin-left: 4px;
-  color: var(--ink-3);
-  font-weight: 400;
 }
 /* A phone has no pointer for which a row reaches beyond its text. */
 @media (max-width: 860px) {

@@ -142,7 +142,7 @@ test('a whole series is changed, and what was changed elsewhere is not lost', as
   await press('Edit event');
   await press('Series', menu());
   expect(queries(server, ONE)).toEqual([{ calendar: PRIVATE.id, series: 'true' }]);
-  expect(control('Repeat', dialog())).toBeTruthy();
+  expect(control(/^Repeat/, dialog())).toBeTruthy();
   await fill(field('Title'), 'Pilates');
   await press('Save');
   expect(server.sent('PUT /api/schedule/events/yoga')).toEqual([expect.objectContaining({ title: 'Pilates', version: '"5"', start: series.start, repeat: series.repeat })]);

@@ -322,7 +322,7 @@ describe('what a component may set by itself', () => {
   it('a side list has the ground beside the page, and nothing that lies on a card or in a text', () => {
     const beside = [
       /^(BoardColumn|ChatList|FilesList|PageList|PaneRail|SpecList)\.vue /, /^dock\.css /, /^tokens\.css /,
-      /^(excalidraw\.css|DisplayMenu\.vue|WeekView\.vue) /, // left as they were
+      /^(excalidraw\.css|WeekView\.vue) /, // left as they were
     ];
     expect(where('--bg-sunk').filter((at) => !beside.some((b) => b.test(at)))).toEqual([]);
   });
@@ -389,7 +389,7 @@ describe('what a component may set by itself', () => {
     expect(rules.filter(({ does }) => /font-weight:\s*([5-9]\d\d|bold)|font:\s*([5-9]\d\d|bold)\b/.test(does)).map(({ at }) => at)).toEqual([]);
   });
 
-  it('only the title of a page or a dialog is strong, a number in its place, and what is set as prose', () => {
+  it('only the title of a page or a dialog is strong, and what is set as prose', () => {
     const strong = where('--fw-strong').filter((at) => !at.startsWith('prose.css'));
     expect(strong).toEqual([
       'CodeToEnter.vue .code-to-enter',
@@ -401,7 +401,7 @@ describe('what a component may set by itself', () => {
       'NextSteps.vue h1',
       'OpenNote.vue .note__title',
       'PageFrame.vue .page__title',
-      'StandingHead.vue .standing__figure',
+      'StandingHead.vue .standing',
       'UnknownPage.vue h1',
       'markdown-field.css .md-h1, .md-h2, .md-h3, .md-h4, .md-h5, .md-h6',
       'markdown-field.css .md-strong',

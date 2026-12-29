@@ -37,12 +37,14 @@ func NewDocs(files fs.FS) *Docs {
 type docTree struct {
 	category   string // the directory under docs/, which the slugs start with
 	index      string
-	indexTitle string // for an index page without a heading
-	sections   bool   // whether the headings of the reading order divide the list
+	indexTitle string // for one without a heading
+	// sections is whether the headings of the reading order divide the list. An index with
+	// sections has nothing but the list, and is none of its pages.
+	sections bool
 }
 
 var docTrees = []docTree{
-	{category: "guide", index: "usage", indexTitle: "User Manual", sections: true},
+	{category: "guide", index: "usage", sections: true},
 	{category: "internals", index: "internals", indexTitle: "Technical Internals"},
 }
 
@@ -66,8 +68,8 @@ func (d *Docs) ListDocs(w http.ResponseWriter, _ *http.Request) {
 	reply.JSON(w, http.StatusOK, entries)
 }
 
-// list returns the pages of tree: its index, the ones the index lists, and then
-// the rest by name.
+// list returns the pages of tree: its index if that is a page of its own, the ones the index
+// lists, and then the rest by name.
 func (d *Docs) list(tree docTree) []docEntry {
 	dir := "docs/" + tree.category
 	index, _ := fs.ReadFile(d.files, dir+"/"+tree.index+".md")
@@ -76,11 +78,10 @@ func (d *Docs) list(tree docTree) []docEntry {
 	entry := func(name, fallback string) docEntry {
 		return docEntry{Slug: tree.category + "/" + name, Title: d.title(dir, name, fallback), Category: tree.category}
 	}
-	first := entry(tree.index, tree.indexTitle)
-	if tree.sections && len(order) > 0 {
-		first.Section = order[0].section
+	var entries []docEntry
+	if !tree.sections {
+		entries = append(entries, entry(tree.index, tree.indexTitle))
 	}
-	entries := []docEntry{first}
 	listed := map[string]bool{tree.index: true}
 	seq := 0
 	for _, page := range order {

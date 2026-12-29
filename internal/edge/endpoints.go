@@ -192,7 +192,7 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"GetShipping":          {board: (*handler.Board).GetShipping},
 		"GetShippingProposals": {board: (*handler.Board).GetShippingProposals},
 		"GetShippingChanges":   {board: (*handler.Board).GetShippingChanges},
-		"GetRecord":            {board: (*handler.Board).GetRecord},
+		"GetShippingReleases":  {board: (*handler.Board).GetShippingReleases},
 		"GetCommit":            {board: (*handler.Board).GetCommit},
 		"GetRuleHolders":       {board: (*handler.Board).GetRuleHolders},
 		"FindHooks":            {board: (*handler.Board).FindHooks, needsFolder: true},
@@ -314,6 +314,8 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"UpdateRoutineSchedule": {board: (*handler.Board).UpdateRoutineSchedule},
 		"TriggerRoutine":        {board: (*handler.Board).TriggerRoutine, needsFolder: true},
 
+		"ListTouchedFiles": {board: (*handler.Board).ListTouchedFiles},
+
 		// Pages. Their files are not in the contract, see mountPages.
 		"ListPages":  {board: (*handler.Board).ListPages},
 		"DeletePage": {board: (*handler.Board).DeletePage},
@@ -373,6 +375,7 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"ExplorerTree":        {board: (*handler.Board).ExplorerTree},
 		"ExplorerStream":      {board: (*handler.Board).ExplorerStream},
 		"ExplorerReadFile":    {board: (*handler.Board).ExplorerReadFile},
+		"ExplorerPage":        {board: (*handler.Board).ExplorerPage},
 		"ExplorerWriteFile":   {board: (*handler.Board).ExplorerWriteFile, bodyLimit: constants.BodyLimitFile},
 		"ExplorerCreate":      {board: (*handler.Board).ExplorerCreate},
 		"ExplorerRename":      {board: (*handler.Board).ExplorerRename},

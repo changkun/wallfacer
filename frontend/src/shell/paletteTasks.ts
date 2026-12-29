@@ -7,7 +7,8 @@ import { orderTags } from '../board/tagBadge';
 import { ago, instant } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
-import { nameScore } from '../lib/nameScore';
+import { IN_TEXT, nameScore } from '../lib/nameScore';
+import { plainText } from '../lib/plainText';
 import { nextRun, timesText } from '../routines/schedule';
 import { useRulesStore } from '../rules/rules';
 import { useTaskStore } from '../stores/tasks';
@@ -20,10 +21,20 @@ const isRoutine = (task: Task) => task.kind === 'routine';
 const changed = (task: Task) => task.updated_at || task.created_at;
 
 /** The state of a task, drawn in place of an icon; a routine and an archived task keep theirs. */
-export const stateOf = (task: Task): PaletteRow['state'] => (task.archived || isRoutine(task) ? undefined : TASK_STATUS[task.status].glyph);
+const stateOf = (task: Task): PaletteRow['state'] => (task.archived || isRoutine(task) ? undefined : TASK_STATUS[task.status].glyph);
 
-/** The server sends its snippet as HTML, in which only characters are escaped. */
-const fromHtml = (html: string) => new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '';
+/**
+ * The server sends its snippet as HTML, in which only characters are escaped. It is cut out of a
+ * Markdown text, so of two marks around a word there may be one.
+ */
+const fromHtml = (html: string) => plainText(new DOMParser().parseFromString(html, 'text/html').body.textContent).replace(/`|\*\*/g, '');
+
+/** What can be found in a task beside its name. It is read again for each letter that is typed. */
+const texts = new WeakMap<Task, string[]>();
+function inside(task: Task): string[] {
+  if (!texts.has(task)) texts.set(task, [plainText(task.prompt), task.id.slice(0, 8)]);
+  return texts.get(task)!;
+}
 
 export function usePaletteTasks(foundByServer: Ref<FoundTask[]>, now: number) {
   const router = useRouter();
@@ -61,9 +72,8 @@ export function usePaletteTasks(foundByServer: Ref<FoundTask[]>, now: number) {
     state: stateOf(task), context: context(task), snippet, more: more(task), run: () => router.push(taskLink(task.id)),
   });
 
-  const inside = (task: Task) => [task.prompt, task.id.slice(0, 8)];
   function rowHere(task: Task, query: string): PaletteRow {
-    return row(task, nameScore(taskName(task), query) ? undefined : excerpt(inside(task), query));
+    return row(task, nameScore(taskName(task), query) > IN_TEXT ? undefined : excerpt(inside(task), query));
   }
   function rowOfServer(task: FoundTask, query: string): PaletteRow {
     // Tags are stored in a form that is not for reading.

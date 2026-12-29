@@ -491,32 +491,31 @@ func TestShippingChanges_AreGivenInParts(t *testing.T) {
 	commit(3)
 	before := testrepo.Tip(t, f.repo, "HEAD")
 	last := commit(10)
-	commit(95)
+	commit(99)
 	id := f.seed(t, store.TaskStatusDone, "")
 	must(t, f.s.UpdateTaskTitle(t.Context(), id, "Read numbers"))
 	must(t, f.s.UpdateTaskBaseCommitHashes(t.Context(), id, map[string]string{f.repo: before}))
 	must(t, f.s.UpdateTaskCommitHashes(t.Context(), id, map[string]string{f.repo: last}))
 
-	ask := func(release, after string) *httptest.ResponseRecorder {
-		return f.do(http.MethodGet, "/shipping/changes?"+url.Values{"folder": {f.repo}, "release": {release}, "after": {after}}.Encode(), "")
+	ask := func(release, from string) *httptest.ResponseRecorder {
+		return f.changes("release", release, "from", from)
 	}
 	first := decode[shipping.MoreChanges](t, ask("", ""))
-	if n := len(first.Changes); n != 96 || first.Changes[95].Title != "Read numbers" || first.Changes[95].Commits != 10 || first.Next != 105 {
-		t.Fatalf("the first part has %d changes, the last is %+v, and the next begins after %d", n, first.Changes[n-1], first.Next)
+	if n := len(first.Changes); n != 100 || first.Changes[99].Title != "Read numbers" || first.Changes[99].Commits != 10 || first.Next != before {
+		t.Fatalf("the first part has %d changes, the last is %+v, and the next begins with %q", n, first.Changes[n-1], first.Next)
 	}
 	if c := first.Changes[0]; c.Kind != "fix" || c.Author != git(t, f.repo, "log", "-1", "--format=%an") || c.Commits != 1 {
 		t.Errorf("the newest change is %+v", c)
 	}
-	if rest := decode[shipping.MoreChanges](t, ask("", "105")); len(rest.Changes) != 3 || rest.Changes[0].Commit != before || rest.Next != 0 {
+	if rest := decode[shipping.MoreChanges](t, ask("", before)); len(rest.Changes) != 3 || rest.Changes[0].Commit != before || rest.Next != "" {
 		t.Errorf("the rest is %+v", rest)
 	}
-	if r := f.only(t); r.WaitingTotal != 108 || r.Course.Kinds[0].Name != "fix" || r.Course.Kinds[0].Commits != 108 || r.Releases[0].Commits != 1 {
-		t.Errorf("%d wait, %+v, and %+v was released", r.WaitingTotal, r.Course.Kinds, r.Releases)
+	if r := f.only(t); r.WaitingTotal != 112 || len(r.Waiting) != 103 || r.WaitingNext != "" || r.Releases[0].Commits != 1 {
+		t.Errorf("%d commits wait in %d changes, more at %q, and %+v was released", r.WaitingTotal, len(r.Waiting), r.WaitingNext, r.Releases)
 	}
 	if released := decode[shipping.MoreChanges](t, ask("v0.1.0", "")); len(released.Changes) != 1 || released.Changes[0].Title != "init" {
 		t.Errorf("v0.1.0 has %+v", released)
 	}
 	wantReply(t, ask("v9.0.0", ""), http.StatusNotFound, "release_not_found")
-	wantReply(t, ask("", "-1"), http.StatusBadRequest, "shipping_changes_question_invalid")
-	wantReply(t, ask("", "x"), http.StatusBadRequest, "shipping_changes_question_invalid")
+	wantReply(t, ask("", "--all"), http.StatusBadRequest, "shipping_changes_question_invalid")
 }

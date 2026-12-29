@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package gitremote talks to the remote of a repository, which is always origin,
+// Package gitremote talks to the remote of a repository, which is origin unless said otherwise,
 // with the person's own git credentials. Nothing here asks for a password, and
 // nothing overwrites what somebody has pushed.
 package gitremote
@@ -36,6 +36,20 @@ func git(ctx context.Context, dir string, args ...string) (stdout, stderr string
 // commits, which no branch here is moved to.
 func Fetch(ctx context.Context, dir string, refs ...string) error {
 	_, _, err := git(ctx, dir, append([]string{"fetch", "origin"}, refs...)...)
+	return err
+}
+
+// FetchFollowed brings the remote of the branch that is checked out up to date, whatever it is
+// called. Nothing is fetched for a branch that follows none. It is for a look that nobody has
+// asked for: FETCH_HEAD stays that of the person's own last fetch, and nothing asks for a password.
+func FetchFollowed(ctx context.Context, dir string) error {
+	ctx, cancel := context.WithTimeoutCause(ctx, Limit, errLimit)
+	defer cancel()
+	if _, _, err := gitrun.Run(ctx, dir, "rev-parse", "--verify", "--quiet", "@{upstream}"); err != nil {
+		return ctx.Err()
+	}
+	// Without a name, git takes the remote of the branch.
+	_, _, err := gitrun.RunUnseen(ctx, dir, "fetch", "--quiet", "--no-write-fetch-head", "--no-recurse-submodules")
 	return err
 }
 

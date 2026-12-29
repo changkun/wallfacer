@@ -1,7 +1,7 @@
 // The board of an organization: what its members show of their work, live.
 import { afterEach, expect, it, vi } from 'vitest';
 import type { SharedRemark, SharedTask, TeamPerson, TeamWorkspace } from '../api/types';
-import { alerts, connection, control, FakeSocket, FakeStream, field, fill, press, Refusal, settle, textIn, wordsOf, type Said } from '../../tests/page';
+import { alerts, connection, control, FakeSocket, FakeStream, field, fill, press, Refusal, settle, textIn, windowIs, wordsOf, type Said } from '../../tests/page';
 import { ADA, nobody, open, words } from '../../tests/server';
 
 afterEach(() => { vi.useRealTimers(); localStorage.clear(); });
@@ -66,6 +66,26 @@ it('shows what everybody works on, whose it is, and what waits for whom', async 
   expect([...card('rounding').querySelectorAll<HTMLAnchorElement>('li a')].map((a) => [a.textContent, a.href])).toEqual([
     ['#12', 'https://github.com/acme/app/pull/12'], ['#7', 'https://github.com/acme/lib/pull/7'],
   ]);
+});
+
+it('has its columns while nobody has a task', async () => {
+  await open('/o/acme');
+  await begins([workspace('w1', 'ada', [])], [person('ada')]);
+  expect(['Backlog', 'In progress', 'Waiting', 'Done'].map(titles)).toEqual([[], [], [], []]);
+});
+
+it('is one page on a phone, which begins with what waits', async () => {
+  windowIs(390);
+  await open('/o/acme');
+  await begins([workspace('w1', 'ada', [task('a', 'done', 1), task('b', 'backlog', 1), task('c', 'failed', 1)])], [person('ada')]);
+  const parts = () => [...document.querySelectorAll('section[data-board-column]')].map((s) => s.getAttribute('aria-label'));
+  expect(parts()).toEqual(['Waiting', 'Backlog', 'Done']);
+  expect(titles('Done')).toEqual([]);
+  await press(/^Done/, column('Done'));
+  expect(titles('Done')).toEqual(['a']);
+  await says('workspace', workspace('w1', 'ada', []));
+  expect(parts()).toEqual([]);
+  expect(words()).toContain('No tasks yet');
 });
 
 it('follows each change', async () => {

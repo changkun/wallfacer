@@ -32,7 +32,7 @@ export function statusOf(spec: Spec): Standing {
 
 const isOne = ({ spec }: Spec, ...of: SpecStatus[]) => !spec.doc && of.includes(spec.status);
 export const canBreakDown = (spec: Spec) => isOne(spec, 'drafted', 'validated');
-export const canArchive = (spec: Spec) => isOne(spec, 'vague', 'drafted', 'complete', 'stale');
+export const canArchive = (spec: Spec) => isOne(spec, 'vague', 'drafted', 'validated', 'testing', 'complete', 'stale');
 
 /** What to call a spec that may have no title. */
 export const nameOf = (spec: Spec): string => spec.spec.title || spec.path;

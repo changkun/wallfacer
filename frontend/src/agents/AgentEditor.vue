@@ -1,13 +1,12 @@
 <script setup lang="ts">
 // The page of an agent of the person's own, or of a new one: what it is told, what it does
 // with files, and its model. Mounted for one agent at a time.
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { ApiError } from '../api/client';
 import type { Agent, Flow } from '../api/types';
 import { workflowLink } from '../lib/links';
 import ModelField from '../models/ModelField.vue';
 import { chosenModel, readsAnyway } from '../models/models';
-import { useUnsaved } from '../settings/unsaved';
 import { call } from '../stores/call';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
@@ -17,14 +16,14 @@ import BarMenu from '../ui/BarMenu.vue';
 import AppSegments from '../ui/AppSegments.vue';
 import { useDialogStore } from '../ui/dialog';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
-import PageFrame from '../ui/PageFrame.vue';
 import { bodyOf, FILES, type AgentForm } from './agentForm';
+import DefinitionPage from './DefinitionPage.vue';
 import { alone } from './definitions';
+import { useDraft } from './draft';
 import MarkField from './MarkField.vue';
 import NameFields from './NameFields.vue';
 import { shortNameFor } from './shortName';
-import TryDialog from './TryDialog.vue';
-import { runsOf } from './usage';
+import { runsOfAgent } from './usage';
 
 const props = defineProps<{
   start: AgentForm;
@@ -44,27 +43,23 @@ const tasks = useTaskStore();
 const dialog = useDialogStore();
 
 const slug = props.agent && !props.copy ? props.agent.slug : '';
-const form = ref<AgentForm>({ ...props.start });
-const before = ref(props.written ? '' : JSON.stringify(form.value));
-/** It can be saved as it is. */
-const isNew = ref(!slug);
-const changed = computed(() => JSON.stringify(form.value) !== before.value);
-const problem = computed(() => (form.value.title.trim() ? '' : 'Enter a name.'));
+const { draft: form, changed, unsaved, saving, forget } = useDraft<AgentForm>(props.start, {
+  isNew: !slug, written: props.written,
+  problemOf: (agent) => (agent.title.trim() ? '' : 'Enter a name.'),
+  async save(agent) {
+    const to = slug || shortNameFor(agent.title, props.taken, 'agent');
+    const body = bodyOf(agent, to, props.agent);
+    await (slug ? call('PUT /api/agents/{slug}', { slug, body }) : call('POST /api/agents', { body }));
+    return to;
+  },
+  onSaved: (to) => emit('saved', to),
+  failed: 'The agent was not saved.', lost: slug ? 'Your changes to this agent will be lost.' : 'This new agent will be lost.',
+});
 const model = computed({
   get: () => chosenModel(config.server, form.value),
   set: (to) => Object.assign(form.value, { model: to, harness: '' }),
 });
 const readers = computed(() => (form.value.files === 'none' ? readsAnyway(config.server, model.value) : []));
-
-const saving = useAction(async () => {
-  const to = slug || shortNameFor(form.value.title, props.taken, 'agent');
-  const body = bodyOf(form.value, to, props.agent);
-  await (slug ? call('PUT /api/agents/{slug}', { slug, body }) : call('POST /api/agents', { body }));
-  before.value = JSON.stringify(form.value);
-  isNew.value = false;
-  emit('saved', to);
-}, { failed: 'The agent was not saved.', inline: true });
-useUnsaved(() => changed.value, slug ? 'Your changes to this agent will be lost.' : 'This new agent will be lost.');
 
 const listed = (names: string[]) => new Intl.ListFormat('en').format(names.map((n) => `“${n}”`));
 /** The page can be older than the workflows, so a refusal names those that use the agent now. */
@@ -80,32 +75,29 @@ const deleting = useAction(deleteIt, { failed: 'The agent was not deleted.' });
 async function remove() {
   const sure = await dialog.confirm({ title: 'Delete agent?', message: `“${props.agent!.title}” will be permanently deleted.`, confirmLabel: 'Delete', danger: true });
   if (!sure || !await deleting.run()) return;
-  before.value = JSON.stringify(form.value);
+  forget();
   emit('deleted');
 }
 const menu = computed(() => [
   { id: 'copy', label: 'Duplicate', icon: 'copy' } as const,
   { id: 'delete', label: 'Delete', icon: 'trash', danger: true, separated: true, disabled: !!props.usedBy?.length, hint: props.usedBy?.length ? 'Used by a workflow' : undefined } as const,
 ]);
-const trying = ref(false);
 </script>
 
 <template>
-  <PageFrame :title="form.title">
+  <DefinitionPage
+    :title="agent && !copy ? agent.title : ''" :workflow="slug && alone(slug)" :unsaved="unsaved" :changed="changed" :saving="saving.busy()" :error="saving.error.value"
+    @save="saving.run()"
+  >
     <template #name><NameFields v-model:name="form.title" v-model:description="form.description" placeholder="Agent name" about="Description">
       <template #mark><MarkField v-model="form.icon" :name="form.title" /></template>
     </NameFields></template>
-    <template #actions>
-      <button v-if="slug" type="button" class="btn ghost" :disabled="changed" :title="changed ? 'Save your changes first' : undefined" @click="trying = true">Try</button>
-      <button type="button" class="btn" :disabled="!!problem || !(changed || isNew) || saving.busy()" :title="problem" @click="saving.run()">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
-      <BarMenu v-if="slug" :items="menu" label="More actions" :disabled="deleting.busy()" @select="$event === 'copy' ? emit('copy') : remove()" />
-    </template>
+    <template v-if="slug" #actions><BarMenu :items="menu" label="More actions" :disabled="deleting.busy()" @select="$event === 'copy' ? emit('copy') : remove()" /></template>
 
-    <p v-if="saving.error.value" class="agent__error" role="alert">{{ saving.error.value }}</p>
     <div class="agent">
       <section>
         <h2>Instructions</h2>
-        <MarkdownField v-model="form.prompt" :rows="10" label="Instructions" placeholder="You are a security reviewer. Look for unchecked input…" />
+        <MarkdownField v-model="form.prompt" :rows="5" label="Instructions" placeholder="You are a security reviewer. Look for unchecked input…" />
       </section>
       <div class="agent__choices">
         <section>
@@ -123,9 +115,8 @@ const trying = ref(false);
         <p><template v-for="(f, i) in usedBy" :key="f.slug">{{ i ? ', ' : '' }}<RouterLink class="reach link" :to="workflowLink(f.slug)">{{ f.name || f.slug }}</RouterLink></template></p>
       </section>
     </div>
-    <TaskRuns v-if="slug" :runs="runsOf(tasks.tasks, alone(slug))" />
-    <TryDialog v-if="trying" :workflow="alone(slug)" :name="agent!.title" @close="trying = false" @started="trying = false" />
-  </PageFrame>
+    <template v-if="slug" #runs><TaskRuns :runs="runsOfAgent(tasks.tasks, slug)" /></template>
+  </DefinitionPage>
 </template>
 
 <style scoped>
@@ -133,7 +124,6 @@ const trying = ref(false);
   display: flex;
   flex-direction: column;
   gap: 20px;
-  margin-top: 8px;
 }
 .agent h2 {
   margin: 0 0 6px;
@@ -158,12 +148,5 @@ const trying = ref(false);
 .agent__choices > section:last-child {
   flex: 1 1 220px;
   max-width: 320px;
-}
-.agent__error {
-  margin: 0 0 14px;
-  padding: 8px 14px;
-  border-radius: var(--r-lg);
-  background: var(--tint-red);
-  font-size: var(--fs-base);
 }
 </style>

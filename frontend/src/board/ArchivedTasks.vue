@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// The archive, below the tasks that are done. The server gives it in pages, the
-// latest first, and only while it is open here.
+// What is over and not on the board: the archive, and the way to the trash. It stands below the
+// tasks that are done. The server gives the archive in pages, the latest first, and only while
+// it is open here. The slot takes what else concerns the finished tasks.
 import { computed, ref, shallowRef, watch } from 'vue';
 import type { TaskPage } from '../api/types';
 import { onReturn } from '../lib/connection';
@@ -10,6 +11,7 @@ import { ALL, useProjectsStore } from '../projects/projects';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
+import { useUiStore } from '../stores/ui';
 import { reason } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
@@ -30,6 +32,7 @@ const tasks = useTaskStore();
 const board = useBoardStore();
 const workspace = useOpenWorkspaceStore();
 const projects = useProjectsStore();
+const ui = useUiStore();
 
 const open = ref(props.opened || getStored(OPEN_KEY) === 'true');
 watch(open, (on) => setStored(OPEN_KEY, String(on)));
@@ -79,10 +82,14 @@ watch([open, () => workspace.id, () => board.filter.trim(), () => tasks.archiveC
 
 <template>
   <section class="archived" aria-label="Archived tasks">
-    <button type="button" class="btn quiet archived__toggle" :aria-expanded="open" @click="open = !open">
-      <AppIcon :name="open ? 'chevron-down' : 'chevron-right'" :size="12" />
-      Archived<template v-if="open && page"> · {{ count(page.total) }}</template>
-    </button>
+    <div class="archived__head">
+      <button type="button" class="btn quiet" :aria-expanded="open" @click="open = !open">
+        <AppIcon :name="open ? 'chevron-down' : 'chevron-right'" :size="12" />
+        Archived<template v-if="open && page"> · {{ count(page.total) }}</template>
+      </button>
+      <button type="button" class="btn quiet" title="Deleted tasks" @click="ui.showTrash = true">Trash</button>
+      <slot />
+    </div>
     <template v-if="open">
       <LoadState :of="archive" failed="Archived tasks could not be loaded." :is-empty="(p) => !p.tasks.length">
         <TaskCard v-for="task in shown" :key="task.id" :task="task" :row="row" in-column />
@@ -101,8 +108,9 @@ watch([open, () => workspace.id, () => board.filter.trim(), () => tasks.archiveC
   flex-direction: column;
   gap: 8px;
 }
-.archived__toggle {
-  align-self: flex-start;
+.archived__head {
+  display: flex;
+  gap: 4px;
 }
 .archived__say {
   margin: 0;

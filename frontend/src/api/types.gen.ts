@@ -888,23 +888,6 @@ export interface CommentThread {
   shared?: boolean;
 }
 
-/** A Bar is the commits from its time up to that of the next bar. */
-export interface CommitBar {
-  at: string;
-  /** Commits has a number for each of the kinds of the course. */
-  commits: number[];
-}
-
-/** A Course is how many commits came when, to be drawn as bars. */
-export interface CommitCourse {
-  bars: CommitBar[];
-  /**
-   * Kinds are those that the bars count, the most frequent first. There is only one, with an
-   * empty name, where the subjects of the commits name no kinds.
-   */
-  kinds: CommitKind[];
-}
-
 /** A KindCount is how many commits are of one kind. */
 export interface CommitKind {
   /** empty for all that are of no kind or of a rare one */
@@ -982,6 +965,8 @@ export interface DayItem {
   path: string;
   /** since when */
   at: string;
+  /** Task is the one that waits, with which the console says why as it does on the board. */
+  task?: Task;
 }
 
 /** DayStat holds usage totals for a single calendar day. */
@@ -991,6 +976,8 @@ export interface DayStat {
   cost_usd: number;
   input_tokens: number;
   output_tokens: number;
+  /** ByOutcome is the cost by what has become of the work until now. */
+  by_outcome: Record<string, number>;
 }
 
 /**
@@ -2351,7 +2338,7 @@ export type OwnersOnly = 'never' | 'reason';
 
 /** pageFile is a web page or a picture that a browser can show. */
 export interface PageFile {
-  /** of the workspace, or the one in which Wallfacer keeps pages */
+  /** the one in which Wallfacer keeps pages, or one of the workspace */
   folder: string;
   /** from the folder on, with slashes */
   path: string;
@@ -2722,20 +2709,29 @@ export interface Question {
 }
 
 /**
- * A Change is what came onto a branch in one step: a commit, the commits of one landing, or
+ * A Change is what came onto a branch as one thing: a commit, the commits of one landing, or
  * a pull request.
  */
 export interface RecordChange {
   /** the last one */
   commit: string;
+  /**
+   * CameWith is the commit of the branch itself that has it: Commit, or the merge that has
+   * brought it.
+   */
+  came_with: string;
   title: string;
   author: string;
   at: string;
   commits: number;
   /** the number of the pull request, or 0 */
   pull: number;
-  /** the first that has it, or empty */
-  release: string;
+  /**
+   * Kind is what the commits say they are: a feature when one of them is, or else what the
+   * last one says. Breaking is true when one of them says that others have to follow.
+   */
+  kind: string;
+  breaking: boolean;
   /**
    * Entries has one record for each task in it, and is empty when nobody says who
    * accepted the change.
@@ -2760,13 +2756,6 @@ export interface RecordEntry {
 
 /** Only is what the changes on a page have in common. */
 export type RecordOnly = 'automation' | 'except' | 'unsaid' | 'untested';
-
-/** A Page is a part of the history, the newest change first. */
-export interface RecordPage {
-  changes: RecordChange[];
-  /** Next is where the next page begins, or empty at the end of the history. */
-  next: string;
-}
 
 /** A ReleaseResult is a release that was made. */
 export interface ReleaseResult {
@@ -3297,19 +3286,30 @@ export interface SharedTask {
 export interface ShippedChange {
   /** the last one */
   commit: string;
+  /**
+   * CameWith is the commit of the branch itself that has it: Commit, or the merge that has
+   * brought it.
+   */
+  came_with: string;
   title: string;
   author: string;
   at: string;
   commits: number;
   /** the number of the pull request, or 0 */
   pull: number;
-  /** the first that has it, or empty */
-  release: string;
+  /**
+   * Kind is what the commits say they are: a feature when one of them is, or else what the
+   * last one says. Breaking is true when one of them says that others have to follow.
+   */
+  kind: string;
+  breaking: boolean;
   /**
    * Entries has one record for each task in it, and is empty when nobody says who
    * accepted the change.
    */
   entries: RecordEntry[];
+  /** the first that has it, or empty */
+  release: string;
   /** the message below the title, without the record */
   text: string;
   patch: string;
@@ -3333,26 +3333,21 @@ export interface Shipping {
   command: string;
 }
 
-/** Change is the work of one task on the branch, or one commit that no task made. */
-export interface ShippingChange {
+/**
+ * Change is what came onto the branch as one thing. Its title is that of its task, where one
+ * made it.
+ */
+export interface ShippingChange extends RecordChange {
   task: ShippingTask | null;
-  title: string;
-  /** the last one */
-  commit: string;
-  /** of the last one */
-  author: string;
-  at: string;
+  /** of the commit that it came with */
   checks?: CheckState;
-  /** Commits is how many there are, and Kind what the last one says it is, or empty. */
-  commits: number;
-  kind: string;
 }
 
 /** MoreChanges is a part of what came with a release, or of what is not released. */
 export interface ShippingChanges {
   changes: ShippingChange[];
-  /** Next is how many commits come before the next part, or 0 after the last one. */
-  next: number;
+  /** Next is the commit that the next part begins with, or empty after the last one. */
+  next: string;
 }
 
 /** Coming is one piece of work on its way to a branch. */
@@ -3503,6 +3498,11 @@ export interface ShippingRelease {
   kinds: CommitKind[];
 }
 
+/** MoreReleases are releases that the page does not have, the newest first. */
+export interface ShippingReleases {
+  releases: ShippingRelease[];
+}
+
 /** Repository is one repository of the workspace, with its branch. */
 export interface ShippingRepository {
   folder: string;
@@ -3519,12 +3519,14 @@ export interface ShippingRepository {
   /** Checks is the state of the newest commit that is on the host. */
   checks?: CheckState;
   failure: ShippingFailure | null;
-  /** Waiting is what came onto the branch after the newest release, newest first. */
+  /**
+   * Waiting is what came onto the branch after the newest release, newest first. When there is
+   * more, WaitingNext is the commit that the rest begins with.
+   */
   waiting: ShippingChange[];
+  waiting_next: string;
   /** in commits */
   waiting_total: number;
-  /** Course is when the commits came, and before the first release what came lately. */
-  course: CommitCourse;
   /**
    * ByTag is true when a tag makes a release here. Next are the versions that can
    * follow, and none before the first release. Releasable is the commit to
@@ -3533,7 +3535,9 @@ export interface ShippingRepository {
   by_tag: boolean;
   next: string[];
   releasable: string;
+  /** Releases are the newest ones, and ReleasesTotal is how many there are. */
   releases: ShippingRelease[];
+  releases_total: number;
   /** Deployed has the last deployment to each environment. */
   deployed: ShippingDeployment[];
   /**
@@ -3948,8 +3952,8 @@ export interface Spending {
 
 /**
  * StatsResponse is the JSON body returned by GET …/stats. The rows of
- * ByStatus, ByActivity and ByWorkspace each add up to the totals; "unattributed"
- * is the row for what no status, activity or folder accounts for.
+ * ByStatus, ByActivity, ByWorkspace and ByOutcome each add up to the totals;
+ * "unattributed" is the row for what no status, activity or folder accounts for.
  */
 export interface StatsResponse {
   total_cost_usd: number;
@@ -3964,8 +3968,12 @@ export interface StatsResponse {
   by_status: Record<string, UsageStat>;
   by_activity: Record<string, UsageStat>;
   by_workspace: Record<string, UsageStat>;
+  /** ByOutcome has what became of the work. Its count has only tasks that spent something. */
+  by_outcome: Record<string, UsageStat>;
   by_failure_category: Record<string, UsageStat>;
   top_tasks: TaskCostEntry[];
+  /** InVain are the tasks that cost the most and failed or were dropped. */
+  in_vain: TaskCostEntry[];
   daily_usage: DayStat[];
   /**
    * AgentSessions are the chats of all workspaces that the caller may see, by
@@ -4793,6 +4801,16 @@ export interface ToldTask {
    * for room, or its agent reads the message with its next turn.
    */
   works: boolean;
+}
+
+/** A TouchedFile is a file as a task left it: nobody has changed it since. */
+export interface TouchedFile {
+  /** as the workspace has it */
+  folder: string;
+  /** from the folder, with "/" */
+  path: string;
+  at: string;
+  task: ShippingTask;
 }
 
 /** TurnUsageRecord captures token consumption and stop reason for a single agent turn. */

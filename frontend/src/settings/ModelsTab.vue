@@ -9,7 +9,7 @@ import { useAction } from '../ui/action';
 import AppSelect from '../ui/AppSelect.vue';
 import LoadState from '../ui/LoadState.vue';
 import SettingsCard from '../ui/SettingsCard.vue';
-import AccountCard from './AccountCard.vue';
+import AccountRow from './AccountRow.vue';
 import { ACCOUNTS, changeOf, type Drafts } from './accountFields';
 import { useEnv, type EnvChange } from './env';
 import { useUnsaved } from './unsaved';
@@ -51,7 +51,9 @@ const choosing = useAction((patch: EnvChange) => save(patch), {
       </div>
       <p v-if="choosing.error.value" class="row models__error" role="alert">{{ choosing.error.value }}</p>
     </SettingsCard>
-    <AccountCard v-for="a in ACCOUNTS" :key="a.id" v-model="drafts" :of="a" :env="value" :save="save" :reload="env.reload" />
+    <SettingsCard title="Accounts">
+      <AccountRow v-for="a in ACCOUNTS" :key="a.id" v-model="drafts" :of="a" :env="value" :save="save" :reload="env.reload" />
+    </SettingsCard>
     <SettingsCard title="Keys" bare>
       <div class="row">
         <span class="row-main"><span class="row-title">Keys</span></span>

@@ -13,7 +13,7 @@ import { useSeenRemarksStore } from '../team/seen';
 import { useProfileStore } from './profile';
 import { isMine, needs, SHOWN, titleOf, type ShownTask } from './shownTask';
 
-const props = defineProps<{ of: ShownTask }>();
+const props = defineProps<{ of: ShownTask; row?: boolean }>();
 const now = useNow();
 const me = computed(() => useProfileStore().me?.id);
 const seen = useSeenRemarksStore();
@@ -38,7 +38,7 @@ const since = computed(() => `${SINCE[COLUMN_OF[task.value.status]]} ${dateTime(
 </script>
 
 <template>
-  <CardFrame :to="{ query: { board: SHOWN, task: task.id } }" :name="titleOf(task)" :status="task.status" in-column :notes="notes" :age="{ text: age, title: since }" :data-task="task.id">
+  <CardFrame :to="{ query: { board: SHOWN, task: task.id } }" :name="titleOf(task)" :status="task.status" :row="row" in-column :notes="notes" :age="{ text: age, title: since }" :data-task="task.id">
     <span :class="{ 'shown-card__untitled': !task.title }">{{ titleOf(task) }}</span>
     <template #corner><span class="team-card__person" role="img" :aria-label="of.person.name" :title="of.person.name"><PersonMark :name="of.person.name" :picture="of.person.picture" :size="18" /></span></template>
     <template v-if="task.pulls.length" #notes><PullLinks :of="task.pulls" /></template>

@@ -2,16 +2,24 @@
 // The one on/off control. It shows what is stored, not what was pressed: the
 // owner saves on change and passes the new value back, so a failed save leaves
 // the switch where it was.
-defineProps<{ on: boolean; label: string; busy?: boolean; disabled?: boolean; hideLabel?: boolean }>();
+defineProps<{
+  on: boolean;
+  label: string;
+  /** A word in grey beside the name, such as when it happens. */
+  note?: string;
+  busy?: boolean;
+  disabled?: boolean;
+  hideLabel?: boolean;
+}>();
 const emit = defineEmits<{ change: [boolean] }>();
 </script>
 
 <template>
   <button
     type="button" class="app-switch" role="switch" :aria-checked="on" :aria-busy="busy || undefined"
-    :aria-label="hideLabel ? label : undefined" :disabled="disabled || busy" @click="emit('change', !on)"
+    :aria-label="hideLabel || note ? label : undefined" :disabled="disabled || busy" @click="emit('change', !on)"
   >
-    <span v-if="!hideLabel" class="app-switch__label">{{ label }}</span>
+    <span v-if="!hideLabel" class="app-switch__label">{{ label }} <span v-if="note" class="app-switch__note">{{ note }}</span></span>
     <span class="app-switch__track" aria-hidden="true"><span class="app-switch__thumb" /></span>
   </button>
 </template>
@@ -41,7 +49,12 @@ const emit = defineEmits<{ change: [boolean] }>();
   color: var(--ink-3);
   cursor: default;
 }
-.app-switch:disabled .app-switch__track {
+.app-switch:disabled .app-switch__note {
+  margin-left: 4px;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+.app-switch__track {
   opacity: 0.55;
 }
 .app-switch__label {
