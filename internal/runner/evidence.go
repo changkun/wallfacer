@@ -25,6 +25,7 @@ import (
 	"latere.ai/x/wallfacer/internal/material"
 	"latere.ai/x/wallfacer/internal/pkg/folderlist"
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
+	"latere.ai/x/wallfacer/internal/pkg/marked"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
@@ -234,7 +235,7 @@ func (x *taskRun) keepEvidence(now evidence.Handed) {
 
 // partEvidence takes the evidence out of an answer and puts it where an agent writes it that can.
 func (x *taskRun) partEvidence(answer string) (rest string) {
-	rest, handed := splitEvidence(answer)
+	rest, handed, _ := marked.Take(answer, evidenceMark)
 	if handed == "" {
 		return answer
 	}
@@ -243,25 +244,6 @@ func (x *taskRun) partEvidence(answer string) (rest string) {
 		return answer
 	}
 	return rest
-}
-
-// splitEvidence parts an answer from the evidence in it, which ends with the answer or where a
-// message to another task or an answer to a comment begins.
-func splitEvidence(answer string) (rest, handed string) {
-	var kept, taken strings.Builder
-	to := &kept
-	for line := range strings.Lines(answer) {
-		bare := strings.TrimSpace(line)
-		if strings.EqualFold(bare, evidenceMark) {
-			to = &taken
-			continue
-		}
-		if strings.HasPrefix(bare, "--- ") {
-			to = &kept
-		}
-		to.WriteString(line)
-	}
-	return strings.TrimSpace(kept.String()), strings.TrimSpace(taken.String())
 }
 
 // movePictures takes the pictures of an agent out of the working copies, before anybody commits

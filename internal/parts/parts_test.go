@@ -267,27 +267,6 @@ func TestTake_AllMistakesAtOnce(t *testing.T) {
 	}
 }
 
-func TestFromAnswer(t *testing.T) {
-	t.Parallel()
-	for name, tt := range map[string]struct {
-		answer, rest, plan string
-		found              bool
-	}{
-		"none":                 {" It is done.\n", " It is done.\n", "", false},
-		"at the end":           {"I split it.\n\n--- plan\n{\"parts\": []}\n", "I split it.", `{"parts": []}`, true},
-		"in another case":      {"I split it.\n --- Plan \n{}", "I split it.", "{}", true},
-		"before a message":     {"I split it.\n--- plan\n{}\n--- message\nto: a1b2c3d4\n\nHello", "I split it.\n--- message\nto: a1b2c3d4\n\nHello", "{}", true},
-		"after the evidence":   {"I split it.\n--- evidence\n{\"question\": \"?\"}\n--- plan\n{}", "I split it.\n--- evidence\n{\"question\": \"?\"}", "{}", true},
-		"a mark and no more":   {"I split it.\n--- plan", "I split it.", "", true},
-		"the word in the text": {"The --- plan\nis short.", "The --- plan\nis short.", "", false},
-	} {
-		rest, plan, found := parts.FromAnswer(tt.answer)
-		if rest != tt.rest || plan != tt.plan || found != tt.found {
-			t.Errorf("%s: got %q, %q, %v", name, rest, plan, found)
-		}
-	}
-}
-
 // FuzzTake checks that no file breaks the reading, and that only a whole plan is taken.
 func FuzzTake(f *testing.F) {
 	f.Add(split)
