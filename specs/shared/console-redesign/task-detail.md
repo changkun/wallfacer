@@ -26,7 +26,7 @@ times. The parts are divided by the question that a person has:
 | The question | The place |
 |---|---|
 | Where does it stand, and does it need me? | the line above the title |
-| What is it: model, budget, tags, issue? | the line under the title |
+| What is it: model, budget, tags, issue? | the line under the title; on a phone the first line of **Overview**, so that only the title and the tabs stand above the content |
 | What came out, what is open, what is proven, what was asked? | **Overview** |
 | What has happened? | **Activity** |
 | What has changed? | **Changes**, and **Preview** where the app can run |
