@@ -95,9 +95,9 @@ function codexOutput({ steps, answer, cost }, session) {
   ];
 }
 
-/** A phase begins with a step of the turn, as the server has it from the record. */
+/** A phase begins with what the agent has done or written, as the server has it from the record. After all of it are the answer and the result. */
 const phasesOf = (turn, n, events) => turn.phases.map(([title, summary], i) => {
-  const begins = events.filter((e) => e.kind === 'tool_start').map((e) => e.at);
+  const begins = events.slice(0, -2).filter((e) => e.kind === 'tool_start' || e.kind === 'assistant').map((e) => e.at);
   return { timestamp: new Date(begins[Math.floor((i * begins.length) / turn.phases.length)]), turn: n, title, summary };
 });
 
