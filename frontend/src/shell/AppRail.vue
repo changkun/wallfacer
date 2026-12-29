@@ -12,7 +12,6 @@ import { vMarker } from '../ui/motion';
 import { hint } from '../ui/shortcuts';
 import { useChatStore } from '../chat/chats';
 import { logoOf, modelName } from '../models/models';
-import { useWaitingErrors } from '../production/waiting';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -25,8 +24,8 @@ import WorkspaceBranches from './WorkspaceBranches.vue';
 import WorkspaceMenu from './WorkspaceMenu.vue';
 import { SHELF_PAGES, WAY_PAGES, pageOf } from './nav';
 import { workIsListed } from '../task/now';
+import { usePageSigns } from './pageSigns';
 import { derivePresence, type PresenceEntry } from './presence';
-import { useNewTasks } from './useNewTasks';
 
 const props = defineProps<{ collapsed: boolean }>();
 const emit = defineEmits<{ toggle: [] }>();
@@ -40,14 +39,7 @@ const ui = useUiStore();
 const prefs = usePrefsStore();
 
 const page = computed(() => pageOf(route)?.id);
-const hasNewTasks = useNewTasks();
-const errors = useWaitingErrors();
-/** The drawer of a phone has the number of the bar at its foot, which leaves out what runs. */
-const boardCount = computed(() => {
-  const { running, waiting, failed } = tasks.counts;
-  if (ui.railOpen) return { total: waiting + failed, text: `${waiting} waiting, ${failed} failed` };
-  return { total: running + waiting + failed, text: `${running} running, ${waiting} waiting, ${failed} failed` };
-});
+const signs = usePageSigns();
 const chats = useChatStore();
 const folded = computed(() => props.collapsed && !ui.railOpen);
 const presence = computed(() => derivePresence({
@@ -91,13 +83,7 @@ watch(() => route.fullPath, closeDrawer);
         </button>
       </div>
       <div class="rail-group">
-        <RailLink v-for="item in WAY_PAGES" :key="item.id" :item="item" :current="page === item.id" :folded="folded">
-          <template v-if="item.id === 'board'">
-            <span v-if="boardCount.total > 0" class="count nav-count" :title="boardCount.text" :aria-label="boardCount.text">{{ boardCount.total }}</span>
-            <span v-else-if="hasNewTasks" class="nav-dot" title="New tasks" aria-label="New tasks" />
-          </template>
-          <span v-if="item.id === 'shipping' && errors.words" class="nav-dot nav-dot--err" :title="errors.words" :aria-label="errors.words" />
-        </RailLink>
+        <RailLink v-for="item in WAY_PAGES" :key="item.id" :item="item" :current="page === item.id" :folded="folded" :sign="signs[item.id]" />
       </div>
       <div class="rail-group">
         <RailLink v-for="item in SHELF_PAGES" :key="item.id" :item="item" :current="page === item.id" :folded="folded" />
@@ -108,7 +94,7 @@ watch(() => route.fullPath, closeDrawer);
       <div class="eyebrow rail-eyebrow" aria-hidden="true">Running</div>
       <component
         :is="p.to ? RouterLink : 'div'" v-for="p in presence" :key="p.id" :to="p.to" class="rail-presence-item" :class="{ 'rail-presence-item--self': p.kind === 'self' }"
-        :title="p.doing ? `${p.name}\n${detail(p)}` : p.name" :aria-label="p.doing ? `${p.name}. ${detail(p)}` : undefined"
+        :title="[p.name, detail(p)].filter(Boolean).join('\n')" :aria-label="detail(p) ? `${p.name}. ${detail(p)}` : undefined"
         @click="p.kind === 'chat' && chats.choose(p.id)"
       >
         <StateGlyph class="rail-presence-glyph" :glyph="p.kind === 'self' ? 'ready' : 'run'" label="" :size="14" />

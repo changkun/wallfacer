@@ -16,7 +16,7 @@ describe('derivePresence', () => {
       ],
     });
     expect(r.map((p) => [p.name, p.doing, p.model])).toEqual([
-      ['Greet', 'Running', 'claude'], ['Wave', 'Testing', 'openai'], ['Greet', 'Merging', undefined],
+      ['Greet', undefined, 'claude'], ['Wave', 'Testing', 'openai'], ['Greet', 'Merging', undefined],
     ]);
     expect(r[1].to).toEqual({ path: '/board', query: { task: 't2' } });
   });

@@ -17,7 +17,7 @@ import { useProjectsStore } from '../projects/projects';
 import { shortRepository } from '../team/board';
 import { useUnopenedBoards } from '../team/openBoard';
 import { ONLY_YOU, useOrganizationsStore } from '../stores/organizations';
-import { useTaskStore } from '../stores/tasks';
+import { useWorkNow } from '../task/now';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import WorkspacesProblem from './WorkspacesProblem.vue';
@@ -26,7 +26,7 @@ import { useOpenFolder } from './openFolder';
 
 const emit = defineEmits<{ close: [] }>();
 
-const tasks = useTaskStore();
+const work = useWorkNow();
 const organizations = useOrganizationsStore();
 const projects = useProjectsStore();
 const ui = useUiStore();
@@ -118,10 +118,9 @@ function onEnter(e: KeyboardEvent) {
 
 /** The tasks at work and waiting in a workspace, also in one that is not on screen. */
 function activity(of: string): string {
-  const { counts } = tasks;
   const elsewhere = workspaces.counts.find((c) => c.workspace === of);
-  const running = workspaces.isActive(of) ? counts.running : elsewhere?.in_progress ?? 0;
-  const waiting = workspaces.isActive(of) ? counts.waiting + counts.failed : elsewhere?.waiting ?? 0;
+  const running = workspaces.isActive(of) ? work.atWork.value.length : elsewhere?.in_progress ?? 0;
+  const waiting = workspaces.isActive(of) ? work.needs.value.length : elsewhere?.waiting ?? 0;
   return [running && `${running} running`, waiting && `${waiting} waiting`].filter(Boolean).join(', ');
 }
 </script>

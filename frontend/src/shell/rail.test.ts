@@ -6,9 +6,12 @@ import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { settingsWith } from '../../tests/models';
-import { control, serve, settle, show, stores } from '../../tests/page';
+import { control, serve, settle, show, stores, textsIn, windowIs } from '../../tests/page';
+import { aTask } from '../../tests/task';
 import AppRail from './AppRail.vue';
+import BottomBar from './BottomBar.vue';
 import { SHELF_PAGES, WAY_PAGES } from './nav';
+import { usePageTitle } from './usePageTitle';
 
 const task = (id: string, status: string) => ({ id, status, title: id, updated_at: '', created_at: '' }) as Task;
 
@@ -43,17 +46,24 @@ describe('the rail', () => {
     expect(host.querySelector('[data-nav="plan"]')!.getAttribute('title')).toBe('Plan');
   });
 
-  it('counts the tasks that run or need the person, and says which', async () => {
-    const tasks = useTaskStore();
-    const { host } = await rail({ collapsed: false }, '/plan');
-    tasks.replace([task('a', 'in_progress'), task('b', 'waiting'), task('c', 'failed'), task('d', 'backlog')]);
-    await nextTick();
-    const count = host.querySelector('[data-nav="board"] .nav-count')!;
-    expect(count.textContent).toBe('3');
-    expect(count.getAttribute('aria-label')).toBe('1 running, 1 waiting, 1 failed');
-    useUiStore().railOpen = true;
-    await settle();
-    expect([count.textContent, count.getAttribute('aria-label')], 'as in the bar at the foot of a phone').toEqual(['2', '1 waiting, 1 failed']);
+  it('has at the board how many tasks wait for the person, as the bar of a phone and the title of the tab', async () => {
+    useTaskStore().replace([
+      aTask({ id: 'a', status: 'in_progress' }), aTask({ id: 'b', status: 'waiting' }), aTask({ id: 'c', status: 'failed' }), aTask({ id: 'd' }),
+      aTask({ id: 'asks', status: 'waiting', asked: [{ kind: 'task', id: 'a' }] as never }), aTask({ id: 'plan', status: 'failed', kind: 'routine' }),
+    ]);
+    windowIs(390);
+    const Frame = { components: { AppRail, BottomBar }, setup: usePageTitle, template: '<AppRail :collapsed="true" /><BottomBar />' };
+    await show(Frame, { pinia, at: '/plan' });
+    const board = [...document.querySelectorAll('a[href="/board"]')];
+    expect(board.map((a) => [a.getAttribute('aria-label'), a.querySelector('.page-sign')!.textContent])).toEqual([['Board, 1 waiting, 1 failed', '2'], ['Board, 1 waiting, 1 failed', '2']]);
+    expect(document.title).toMatch(/^\(2\) Plan/);
+  });
+
+  it('says what an agent does only when it is more than that it runs, which is the name of the list', async () => {
+    useConfigStore().server = settingsWith();
+    useTaskStore().replace([aTask({ id: 'a', title: 'Greet', status: 'in_progress' }), aTask({ id: 'b', title: 'Wave', status: 'in_progress', is_test_run: true }), aTask({ id: 'c', title: 'Sing', status: 'committing' })]);
+    await rail({ collapsed: false }, '/plan');
+    expect(textsIn(document.querySelector('[role="group"][aria-label="Running"]')!)).toBe('Running Greet Wave Testing Sing Merging');
   });
 
   it('opens the task of an agent at work, also when it is folded', async () => {
@@ -61,7 +71,7 @@ describe('the rail', () => {
     useTaskStore().replace([task('a', 'in_progress'), task('b', 'waiting')]);
     const { host, router } = await rail({ collapsed: true }, '/plan');
     const work = [...host.querySelectorAll<HTMLElement>('.rail-presence-item')];
-    expect(work.map((a) => a.title)).toEqual(['a\nRunning, Claude']);
+    expect(work.map((a) => a.title)).toEqual(['a\nClaude']);
     work[0].click();
     await settle();
     expect(router.currentRoute.value.fullPath).toBe('/board?task=a');
@@ -83,7 +93,7 @@ describe('the rail', () => {
   it('marks new tasks until the board was on screen', async () => {
     const tasks = useTaskStore();
     const { host, router } = await rail({ collapsed: false }, '/plan');
-    const dot = () => host.querySelector('.nav-dot');
+    const dot = () => host.querySelector('.page-sign');
     tasks.replace([task('a', 'backlog')]);
     await nextTick();
     expect(dot(), 'the first list is not news').toBeNull();
