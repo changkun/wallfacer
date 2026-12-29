@@ -55,7 +55,8 @@ Before you update:
 
 ### Signing in to Claude and OpenAI
 
-- **A sign-in lasts, and the settings show it.** **Sign in** for Claude and OpenAI now start Claude Code and Codex, which keep the sign-in and renew it. Until now
+- **A sign-in lasts, and the settings show it.** **Sign in** for Claude and
+  OpenAI now start Claude Code and Codex, which keep the sign-in and renew it. Until now
   Wallfacer signed in itself, with a token that ended within hours. If you have signed in this
   way before, sign in once more. The old token of Claude counts before a sign-in from the
   terminal until you do, or until you press **Remove**. That of OpenAI is gone after the first
