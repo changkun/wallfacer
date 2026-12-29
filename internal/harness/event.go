@@ -50,6 +50,8 @@ type Event struct {
 	request string
 	// shortened says that the program has replaced the conversation so far by a summary.
 	shortened bool
+	// sinceLast says that Usage is of what came after the last result of the same run.
+	sinceLast bool
 }
 
 // EventKind says what an event is.
@@ -184,12 +186,15 @@ func (o *Output) add(e Event) {
 		o.worked = true
 	case KindResult, KindError:
 		o.Ended, o.Failed = true, e.Kind == KindError
-		o.Answer, o.StopReason, o.Usage = e.Text, e.StopReason, Usage{}
+		o.Answer, o.StopReason = e.Text, e.StopReason
 		if o.Answer == "" && len(o.Said) > 0 {
 			o.Answer = o.Said[len(o.Said)-1]
 		}
+		if !e.sinceLast {
+			o.Usage = Usage{}
+		}
 		if e.Usage != nil {
-			o.Usage = *e.Usage
+			o.Usage = o.Usage.plus(*e.Usage)
 		}
 	case KindSystemInit:
 	}

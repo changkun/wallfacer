@@ -97,8 +97,20 @@ type claudeLine struct {
 	ThreadID     string       `json:"thread_id"`
 	StopReason   string       `json:"stop_reason"`
 	IsError      bool         `json:"is_error"`
-	TotalCostUSD float64      `json:"total_cost_usd"`
+	TotalCostUSD float64      `json:"total_cost_usd"` // of the whole session, when the run went on with one
 	Usage        *claudeUsage `json:"usage,omitzero"`
+	// SinceLast is what this run has used, by model and with its helpers. Older programs do not
+	// tell it.
+	SinceLast map[string]claudeModelUsage `json:"model_usage_since_last_result"`
+}
+
+type claudeModelUsage struct {
+	InputTokens              int     `json:"inputTokens"`
+	OutputTokens             int     `json:"outputTokens"`
+	ThinkingTokens           int     `json:"thinkingTokens"`
+	CacheReadInputTokens     int     `json:"cacheReadInputTokens"`
+	CacheCreationInputTokens int     `json:"cacheCreationInputTokens"`
+	CostUSD                  float64 `json:"costUSD"`
 }
 
 // claudeBlock is a part of a message.
@@ -245,15 +257,30 @@ func claudeResult(line claudeLine) Event {
 	}
 	e.StopReason, e.Subtype = line.StopReason, line.Subtype
 	e.Text = cmp.Or(line.Result, strings.Join(line.Errors, "\n"))
-	if line.Usage != nil {
-		e.Usage = new(line.Usage.usage())
-	} else if line.TotalCostUSD != 0 {
-		e.Usage = &Usage{}
-	}
-	if e.Usage != nil {
-		e.Usage.CostUSD = line.TotalCostUSD
-	}
+	e.Usage, e.sinceLast = line.used(), line.SinceLast != nil
 	return e
+}
+
+// used returns what the run has used, or nil when the line does not tell.
+func (line claudeLine) used() *Usage {
+	if line.SinceLast != nil {
+		var all Usage
+		for _, u := range line.SinceLast {
+			all = all.plus(Usage{
+				InputTokens: u.InputTokens, OutputTokens: u.OutputTokens, ThinkingTokens: u.ThinkingTokens,
+				CacheReadTokens: u.CacheReadInputTokens, CacheCreationTokens: u.CacheCreationInputTokens, CostUSD: u.CostUSD,
+			})
+		}
+		return &all
+	}
+	if line.Usage == nil && line.TotalCostUSD == 0 {
+		return nil
+	}
+	used := Usage{CostUSD: line.TotalCostUSD}
+	if line.Usage != nil {
+		used = used.plus(line.Usage.usage())
+	}
+	return &used
 }
 
 // Program implements [Harness].
