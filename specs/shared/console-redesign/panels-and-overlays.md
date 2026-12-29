@@ -73,6 +73,12 @@ the rest.
 | wide | 720 px | A new task, the trash, a workspace, the shortcuts, the system prompts |
 | full | up to 1440 px | An open task |
 
+On a phone a small dialog, and a wide one with `sheet`, lies at the foot of the window and is as high
+as its content, with the page in sight above. The others take the whole window.
+
+The title, the buttons beside it and the cross are centered on one line, `--head-line`, whatever their
+height.
+
 **One dialog is seen at a time.** A dialog that opens another one steps aside for it
 and comes back when that one closes. `ui/layers.ts` knows which one lies under which,
 so that who opens a dialog need not. A dialog that was replaced is transparent and not

@@ -138,7 +138,7 @@ does not move.
 | `events.ts` | what an event means, in a few words |
 | `transcript.ts`, `steps/` | the steps of the agent and its raw output |
 | `spans.ts` | the timeline |
-| `diff.ts`, `highlight.ts` | the changes |
+| `diff.ts`, `definition.ts`, `highlight.ts` | the changes, and the function that a part of them is in |
 
 Each is plain TypeScript that reads what the server answers and is tested without a
 page. What an agent did is read by `steps/`, from events that are the same for every

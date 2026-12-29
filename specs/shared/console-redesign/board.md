@@ -88,6 +88,10 @@ lives in `newTask.ts` and in the storage of the browser until the task is added.
 `taskForm.ts` turns the form into requests: one task, one for each paragraph, or
 a routine when the task is to start again and again.
 
+There is one button. When the task starts is one of its options: Later, Now, Date or Repeat. The
+button is called after it, Start or Add, and the last choice between Later and Now is kept in the
+browser.
+
 The text is the window: it has no label and no frame. On a phone the text of a new task is
 written [at the foot](shell.md#the-bar-at-the-foot-of-a-phone) with its options right above,
 and that of a task that exists takes all of the height. Under it is one line (`OptionLine.vue`) of controls that show their value. One
