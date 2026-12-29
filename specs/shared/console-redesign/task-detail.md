@@ -39,7 +39,7 @@ keeps both in the address, so a link leads to a tab and the back button closes
 the task. The names of tabs that are gone lead to where their content is now:
 `verification` to Overview, `events` to Activity.
 
-Above the title stand the state and since when, and beside them only what needs
+Above the title stand the state and since when ("Waiting for 2h", "Done 3h ago"), and beside them only what needs
 the person or tells when it goes on (`task/notes.ts`, `besideState`): blocked, failed, files to review. What
 a check has found is in Checks and not there.
 
@@ -92,8 +92,9 @@ with its time.
   says what happened and the number of a turn does not. What has happened while the
   person was looking stays open, so nothing closes under their eyes.
 - **Earlier attempts** are folded at the beginning.
-- **Views**, at the right of the head: *Steps*, *Timeline* (the bars, and the usage by
-  activity), *Raw output*. The filter of the steps and the log are in the same head.
+- **Agents.** Where several agents share the work, each heading names the one that did it.
+- **Views**, at the right of the head: *Steps*, *Timeline* (the drawing of the workflow, the
+  bars, and the usage by activity), *Raw output*. The filter of the steps and the log are in the same head.
 
 ## What can be done
 

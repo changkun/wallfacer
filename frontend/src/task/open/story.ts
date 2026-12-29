@@ -18,6 +18,8 @@ export interface Section {
   kind: 'section';
   key: string;
   title: string;
+  /** Who did it, where several agents share the work and the title does not say it. */
+  agent: string;
   /** What the summary says of it. */
   text: string;
   parts: Part[];
@@ -137,8 +139,8 @@ export function storyOf(all: Told): Item[] {
   let phaseOpen: Section | undefined;
 
   const tell = (entry: Entry) => { story.push({ kind: 'entry', key: `e${entry.id}`, entry }); };
-  function begin(title: string, at: number, told: boolean, text = ''): Section {
-    const section: Section = { kind: 'section', key: `${at}-${title}`, title, text, parts: [], at, until: at, told };
+  function begin(title: string, at: number, told: boolean, text = '', agent = ''): Section {
+    const section: Section = { kind: 'section', key: `${at}-${title}`, title, agent, text, parts: [], at, until: at, told };
     story.push(section);
     return section;
   }
@@ -175,14 +177,15 @@ export function storyOf(all: Told): Item[] {
     const following = order[order.indexOf(block) + 1];
     const aside = goesOn || block.test || (!!following && isBlock(following));
     const rows: ActivityRow[] = aside && block.answer ? [...block.rows, { kind: 'text', label: 'note', summary: block.answer }] : block.rows;
-    const name = turnName(block.number, { test: block.test, agent: agentOfTurn(task, block.number) });
+    const agent = agentOfTurn(task, block.number);
+    const name = turnName(block.number, { test: block.test, agent });
     const within = [...block.within];
 
     const groups = groupsOf(timed(rows, start), phases, written);
     if (!groups.length) groups.push({ told: knows(written, start), steps: [] }); // its steps are gone, or have not begun
     let last!: Section;
     groups.forEach(({ phase, told, steps }, n) => {
-      if (phase) last = phaseOpen = begin(phase.title, phase.at || start, true, phase.text);
+      if (phase) last = phaseOpen = begin(phase.title, phase.at || start, true, phase.text, agent);
       else if (n === 0 && phaseOpen && told) last = phaseOpen;
       else { last = begin(name, steps[0]?.at ?? start, told); phaseOpen = undefined; }
       sectionsOf.get(block)!.add(last);

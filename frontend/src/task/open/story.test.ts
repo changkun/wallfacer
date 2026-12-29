@@ -117,6 +117,14 @@ test('in a workflow the agent names its turn, and what it hands on stands with i
     .toEqual(['- Writer: a, Look at a.go.', '- Checker: b', 'Agent: Fine.']);
 });
 
+test('in a workflow a phase names the agent that worked on it', () => {
+  const steps = [{ agent: 'writer', name: 'Writer', turn: 1 }, { agent: 'checker', name: 'Checker', turn: 2 }];
+  const names = (over: Partial<TaskRecord>) => story([...span(10, 60, 1), ...span(60, 90, 2)], [turn(1, '', did('a', 11)), turn(2, '', did('b', 61))], { over, work: summary(99, phase(11, 'Build', 1)) })
+    .flatMap((s) => (s.kind === 'section' ? [[s.title, s.agent]] : []));
+  expect(names({ steps })[0]).toEqual(['Build', 'Writer']);
+  expect(names({})[0]).toEqual(['Build', '']);
+});
+
 test('a heading has when it began and how long it took, and what it cost where it is a whole turn', () => {
   const usage = [1, 2].map((n): TurnUsageRecord => ({ turn: n, timestamp: at(60 * n), cost_usd: n / 10, input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_tokens: 0, sub_agent: 'implementation' }));
   const facts = (more: Parameters<typeof story>[2]) => story(events(), turns, { usage, ...more }).flatMap((s) => (s.kind === 'section' ? [[s.title, (s.at - T) / 1000, s.ms && s.ms / 1000, s.cost]] : []));
