@@ -123,17 +123,18 @@ describe('the rail', () => {
     expect(router.currentRoute.value.fullPath).toBe('/board?task=a');
   });
 
-  it('opens the chat in which an agent answers', async () => {
+  it('has every chat in which an agent answers, and opens it', async () => {
     serve({
       'GET /git/status': [],
-      'GET /agent/sessions': { threads: [{ id: 'c1', name: 'Release plan' }], active_id: '', busy_thread_id: 'c1' },
-      'GET /agent/messages': [], 'PATCH /agent/sessions/c1': {},
+      'GET /agent/sessions': { threads: [{ id: 'c1', name: 'Release plan' }, { id: 'c2', name: 'Docs' }], active_id: '', busy_thread_ids: ['c1', 'c2'] },
+      'GET /agent/messages': [], 'PATCH /agent/sessions/c2': {},
     });
     const { router } = await rail({ collapsed: false }, '/plan');
-    control(/^Chat\. Answering in “Release plan”/).click();
+    control(/^Chat\. Answering in “Release plan”/);
+    control(/^Chat\. Answering in “Docs”/).click();
     await settle();
     expect(router.currentRoute.value.path).toBe('/chat');
-    expect(useChatStore().open).toBe('c1');
+    expect(useChatStore().open).toBe('c2');
   });
 
   it('marks new tasks until the board was on screen', async () => {

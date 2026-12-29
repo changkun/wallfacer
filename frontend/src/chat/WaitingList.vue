@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The messages of a chat that wait, because the agent answers one at a time.
+// The messages of a chat that wait, because an agent answers one at a time in it.
 import { computed } from 'vue';
 import { filesOf } from '../attachments/files';
 import { useAction } from '../ui/action';
@@ -20,12 +20,7 @@ const about = useAbout(() => props.chat);
 const waiting = computed(() => chats.waiting(props.chat));
 const messages = computed<QueuedMessage[]>(() => waiting.value.map(({ id, text, files, comments, focused_spec, refused }) => (
   { id, text: commands.said(text), comments: comments?.length, files: filesOf(chatFiles(props.chat), files), refused, note: focused_spec && `Context: ${nameOf(focused_spec)}` })));
-const why = computed(() => {
-  if (waiting.value[0]?.refused) return 'Not sent.';
-  if (chats.busy === props.chat) return 'Sent after this answer.';
-  if (chats.busy) return `Waiting for “${chats.nameOf(chats.busy)}” to finish.`;
-  return 'Sent when the agent is free.';
-});
+const why = computed(() => (waiting.value[0]?.refused ? 'Not sent.' : 'Sent after this answer.'));
 
 const taking = useAction(async (id: string, edit: boolean) => {
   const item = waiting.value.find((m) => m.id === id);

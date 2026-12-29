@@ -25,7 +25,7 @@ const useChoice = defineStore('chatAbout', () => {
   watch(() => [specs.focusedSpecPath, specs.focusedTaskId], forget, { flush: 'sync' });
   watch([() => workspace.id, () => workspace.foldersKey], () => { forget(); void specs.fetchTree(); });
   // An answer may have written a spec.
-  watch(() => chats.running, (_, before) => { if (before) void specs.fetchTree(); });
+  watch(() => chats.ended, () => { void specs.fetchTree(); });
   return { chosen, left };
 });
 

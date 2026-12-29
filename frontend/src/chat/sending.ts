@@ -1,8 +1,8 @@
-// Sends the messages and follows the answers. The agent answers one message at
-// a time in a workspace; the server keeps what is sent meanwhile until its turn
-// comes. One reader follows the answer for the whole console, whichever page
-// shows the chat.
-import { computed, onScopeDispose, ref } from 'vue';
+// Sends the messages and follows the answers. An agent answers one message at a
+// time in each chat; the server keeps what is sent there meanwhile until its turn
+// comes. One reader follows the answer of a chat for the whole console, whichever
+// page shows it.
+import { computed, onScopeDispose, ref, shallowReactive } from 'vue';
 import { ApiError } from '../api/client';
 import type { ChatAcknowledgement, ChatSession, WaitingChatMessage } from '../api/types';
 import { idsOf } from '../attachments/files';
@@ -29,43 +29,41 @@ const pause = (ms: number) => new Promise((r) => { setTimeout(r, ms); });
 export function useSending({ talks, chats, ask, create, isShown, tick }: Around) {
   const { talk, kept, keep, title } = talks;
 
-  /** The chat that the agent answers in, or ''. */
-  const running = ref('');
-  /** The chat whose message is on its way to the server. */
-  const posting = ref('');
-  const busy = computed(() => running.value || posting.value);
-  const isAnswering = (key: string) => busy.value === key;
+  /** The chats in which an agent answers, each with what stops following it. */
+  const followed = shallowReactive(new Map<string, () => void>());
+  const running = computed(() => [...followed.keys()]);
+  /** The chats with a message that is on its way to the server. */
+  const posting = shallowReactive(new Set<string>());
+  const isAnswering = (key: string) => followed.has(key) || posting.has(key);
+  /** How many answers have ended here. After each of them the files can be others. */
+  const ended = ref(0);
   const find = (id: string) => chats().find((c) => c.id === id);
   const waiting = (id: string) => find(id)?.waiting ?? [];
 
-  let unfollow: (() => void) | null = null;
-  let changed = 0; // the last change of who is busy
+  const endedAt = new Map<string, number>();
 
-  /** Takes what the server says about who is busy, unless it was asked before something changed here. */
-  function learn(id: string, asked: number) {
-    if (asked < changed) return;
-    if (id) join(id);
-    else if (!unfollow) running.value = '';
+  /**
+   * Follows the answers that the server knows of, except in a chat whose answer has ended here since
+   * it was asked. That one has ended is known from following it.
+   */
+  function learn(ids: string[], asked: number) {
+    for (const id of ids) if (asked >= (endedAt.get(id) ?? 0)) join(id);
   }
 
   // --- The answer ---------------------------------------------------------------
 
   function begin(id: string) {
-    if (running.value === id) return;
-    unfollow?.();
-    const now = Date.now();
-    running.value = id;
-    changed = tick();
+    if (followed.has(id)) return;
     const mine = talk(id);
-    mine.answer = { turn: nothingYet(), since: now, asked: 0 };
-    unfollow = followTurn(id, {
+    mine.answer = { turn: nothingYet(), since: Date.now(), asked: 0 };
+    followed.set(id, followTurn(id, {
       onTurn(turn) {
         const { answer } = mine;
         if (!answer) return;
         answer.turn = turn;
       },
       onEnd: () => void end(id),
-    });
+    }));
   }
 
   /** Loads the messages, of which the last one that a person sent is the one being answered. */
@@ -83,7 +81,7 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
 
   /** Follows an answer that did not begin here: one that waited, or one of another tab. */
   function join(id: string) {
-    if (running.value === id) return;
+    if (followed.has(id)) return;
     begin(id);
     void showAsked(id);
   }
@@ -105,10 +103,9 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
     if (there) mine.answer = null;
     mine.stopping = false;
     if (!isShown(id)) mine.unread = true;
-    if (running.value !== id) return; // another answer has begun meanwhile
-    unfollow = null;
-    running.value = '';
-    changed = tick();
+    followed.delete(id);
+    endedAt.set(id, tick());
+    ended.value++;
     void ask(); // what waited may be answered now
   }
 
@@ -150,8 +147,8 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
     const mine = talk(id);
     const task = find(id)?.task_id;
     // One that will wait is not shown as said.
-    if (!busy.value && !waiting(id).length) Object.assign(mine, { sent: message, answer: null });
-    posting.value = id;
+    if (!isAnswering(id) && !waiting(id).length) Object.assign(mine, { sent: message, answer: null });
+    posting.add(id);
     let status: ChatAcknowledgement['status'];
     try {
       ({ status } = await call('POST /agent/messages', { body: {
@@ -163,11 +160,11 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
       } }));
     } catch (e) {
       mine.sent = null;
-      posting.value = '';
+      posting.delete(id);
       throw e;
     }
     if (!talks.holds(id, mine)) return;
-    posting.value = '';
+    posting.delete(id);
     keep(id, { spec });
     title(id, message);
     if (status === 'waits') {
@@ -218,13 +215,12 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
   }
 
   function reset() {
-    unfollow?.();
-    unfollow = null;
-    running.value = '';
-    posting.value = '';
-    changed = tick();
+    for (const unfollow of followed.values()) unfollow();
+    followed.clear();
+    posting.clear();
+    endedAt.clear();
   }
   onScopeDispose(reset);
 
-  return { running, busy, isAnswering, waiting, learn, catchUp, send, giveBack, stop, takeBack, reset };
+  return { running, ended, isAnswering, waiting, learn, catchUp, send, giveBack, stop, takeBack, reset };
 }

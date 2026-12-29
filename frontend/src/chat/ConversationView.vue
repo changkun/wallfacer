@@ -151,7 +151,7 @@ defineExpose({ focus: () => composer.value?.focus() });
             <AnswerView
               v-else :turn="entry.turn!" :chat="chat" :proposed="proposed" :model="model" :cut="entries[i + 1]?.who === 'note'" :undone="entry.round > 0 && entry.undone"
               :can-undo="entry.round > 0 && entry.round === change" :busy="undoing.busy() || chats.isAnswering(chat)"
-              :can-retry="entry === last && !!lastSaid && !chats.busy"
+              :can-retry="entry === last && !!lastSaid && !chats.isAnswering(chat)"
               @undo="undoing.run(chat)" @retry="retrying.run(chat, lastSaid!)"
             />
             <NewSpecs v-if="entry.newSpecs.length" :specs="entry.newSpecs" />

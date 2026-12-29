@@ -52,7 +52,7 @@ export async function openSearch<Call extends string>({ tasks = TASKS, chats = [
     'GET /api/agents': AGENTS,
     'GET /specs/tree': specTree(aSpec('specs/a.md', { title: 'Alpha' })),
   }, answers));
-  server.state.busy = busy;
+  if (busy) server.state.busy.push(busy);
   openWorkspace(workspace);
   useTaskStore().replace(tasks);
   const ui = useUiStore();

@@ -8,6 +8,7 @@ import { useProjectsStore } from '../projects/projects';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import { notText, theText } from '../../tests/files';
+import { message } from '../../tests/chat';
 import { atFoot, fieldAtFoot, withFoot } from '../../tests/foot';
 import { alerts, connection, control, FakeStream, field, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, windowIs, wordsOf, type Answers, type Said } from '../../tests/page';
 import { aSpec, aTree } from '../../tests/specs';
@@ -309,11 +310,17 @@ describe('what comes next', () => {
     expect(() => control(/chat/i)).toThrow();
   });
 
-  it('says nothing is missing from a vague one while an agent writes', async () => {
-    await open(one({ status: 'vague' }), at, { 'GET /agent/sessions': { threads: [], active_id: '', busy_thread_id: 'c1' } });
-    await vi.waitFor(() => expect(useChatStore().busy).toBe('c1'));
+  it.each([
+    { of: 'specs/a.md', says: 'Vague More' },
+    { of: 'specs/b.md', says: 'Vague Describe what to build and how to test it. More' },
+  ])('says that a vague one lacks nothing only while an agent writes that one: $of', async ({ of, says }) => {
+    await open(one({ status: 'vague' }), at, {
+      'GET /agent/sessions': { threads: [], active_id: '', busy_thread_ids: ['c1', 'c2'] },
+      'GET /agent/messages': (_: unknown, url: URL) => (url.searchParams.get('thread') === 'c2' ? [message('user', 'Write it', { focused_spec: of })] : []),
+    });
+    await vi.waitFor(() => expect(useChatStore().kept('c2').spec).toBe(of));
     await settle();
-    expect(line()).toBe('Vague More');
+    expect(line()).toBe(says);
   });
 
   it('says why a spec was not validated', async () => {

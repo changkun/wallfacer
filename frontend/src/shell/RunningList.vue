@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// What runs, each with the way to it: the tasks at work and the chat in which an agent answers.
+// What runs, each with the way to it: the tasks at work and the chats in which an agent answers.
 // The heading says that they run, so a row has a second line only for more than that.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
@@ -20,7 +20,7 @@ const tasks = useTaskStore();
 const chats = useChatStore();
 const presence = computed(() => derivePresence({
   tasks: workIsListed.value ? [] : tasks.tasks,
-  chat: chats.running ? { id: chats.running, name: chats.nameOf(chats.running) } : null,
+  chats: chats.running.map((id) => ({ id, name: chats.nameOf(id) })),
   settings: config.server,
 }));
 const detail = (p: PresenceEntry) => [p.doing, p.model && modelName(config.server, p.model)].filter(Boolean).join(', ');

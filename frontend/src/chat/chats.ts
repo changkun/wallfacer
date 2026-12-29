@@ -41,9 +41,9 @@ export const useChatStore = defineStore('chats', () => {
 
   const list = useResource(async (signal) => {
     const asked = tick();
-    if (!workspace.id) return { chats: [], active: '', busy: '', asked };
+    if (!workspace.id) return { chats: [], active: '', busy: [], asked };
     const answer = await call('GET /agent/sessions', { query: { includeArchived: true }, signal });
-    return { chats: answer.threads, active: answer.active_id, busy: answer.busy_thread_id, asked };
+    return { chats: answer.threads, active: answer.active_id, busy: answer.busy_thread_ids, asked };
   });
   const all = computed(() => list.data.value?.chats ?? []);
   const chats = computed(() => all.value.filter((c) => !c.archived));
@@ -189,7 +189,7 @@ export const useChatStore = defineStore('chats', () => {
     if (!begun) {
       begun = true;
       const before = shown.value.find((c) => c.id === now.active);
-      const goesOn = before && (before.id === now.busy || Date.now() - instant(before.updated) < RESUMED_MS);
+      const goesOn = before && (now.busy.includes(before.id) || Date.now() - instant(before.updated) < RESUMED_MS);
       if (goesOn && getStored(AT_NEW) !== workspace.id) open.value = before.id;
     }
     sending.learn(now.busy, now.asked);
@@ -214,7 +214,7 @@ export const useChatStore = defineStore('chats', () => {
     list: markRaw(list), chats, shown, archived, find, nameOf,
     open, choose, shows,
     talk, kept, keep, known: talks.known,
-    running: sending.running, busy: sending.busy, isAnswering: sending.isAnswering,
+    running: sending.running, ended: sending.ended, isAnswering: sending.isAnswering,
     send: sending.send, giveBack: sending.giveBack, stop: sending.stop,
     waiting: sending.waiting, takeBack: sending.takeBack,
     rename, setArchived, remove, clear, undo,

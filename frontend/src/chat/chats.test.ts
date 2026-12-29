@@ -40,7 +40,7 @@ describe('the chats', () => {
     await server.finish('Hi there');
     expect(chats.talk('a').answer).toBeNull();
     expect(chats.talk('a').history.data.value?.map((m) => m.content)).toEqual(['Hello', 'Hi there']);
-    expect(chats.busy).toBe('');
+    expect(chats.running).toEqual([]);
     expect(chats.talk('a').unread).toBe(false);
   });
 
@@ -59,27 +59,62 @@ describe('the chats', () => {
   });
 
   it('let a message wait, with its spec and model, and show it answered in its turn', async () => {
+    const server = serveChats([aChat('a')]);
+    const chats = open();
+    await settle();
+    await chats.send('a', text('first'));
+    await chats.send('a', text('second', { model: 'gpt-5', spec: 'specs/y.md' }));
+    expect(server.posted()[1]).toEqual({ thread: 'a', message: 'second', model: 'gpt-5', focused_spec: 'specs/y.md' });
+    expect(chats.waiting('a')).toMatchObject([{ text: 'second', model: 'gpt-5', focused_spec: 'specs/y.md' }]);
+    expect(chats.talk('a').sent).toBeNull();
+
+    await server.finish('One');
+    expect(chats.waiting('a')).toEqual([]);
+    expect(chats.running).toEqual(['a']);
+    await server.finish('Two');
+    expect(chats.running).toEqual([]);
+    expect(chats.talk('a').history.data.value?.map((m) => m.content)).toEqual(['first', 'One', 'second', 'Two']);
+  });
+
+  it('follow the answers of several chats at the same time', async () => {
     const server = serveChats([aChat('a'), aChat('b')]);
     const chats = open();
     await settle();
     await chats.send('a', text('first'));
-    await chats.send('b', text('second', { model: 'gpt-5', spec: 'specs/y.md' }));
+    await chats.send('b', text('second'));
     await chats.send('a', text('third'));
-    expect(server.posted()[1]).toEqual({ thread: 'b', message: 'second', model: 'gpt-5', focused_spec: 'specs/y.md' });
-    expect(chats.waiting('b')).toMatchObject([{ text: 'second', model: 'gpt-5', focused_spec: 'specs/y.md' }]);
-    expect(chats.talk('b').sent).toBeNull();
-    expect(chats.running).toBe('a');
+    expect(chats.running).toEqual(['a', 'b']);
+    expect([chats.isAnswering('a'), chats.isAnswering('b')]).toEqual([true, true]);
+    await server.printIn('a', said('About a'));
+    await server.printIn('b', said('About b'));
+    await wait(150);
+    expect(['a', 'b'].map((id) => chats.talk(id).answer?.turn.answer)).toEqual(['About a', 'About b']);
 
-    await server.finish('One');
-    expect(chats.waiting('b')).toEqual([]);
-    expect(chats.running).toBe('b');
-    expect(chats.talk('b').history.data.value?.map((m) => m.content)).toEqual(['second']);
-    await server.finish('Two');
-    expect(chats.running).toBe('a');
-    await server.finish('Three');
-    expect(chats.busy).toBe('');
-    expect(chats.talk('a').history.data.value?.map((m) => m.content)).toEqual(['first', 'One', 'third', 'Three']);
-    expect(server.asked.map((m) => m.text)).toEqual(['first', 'second', 'third']);
+    await server.finish('Two', {}, 'b');
+    expect(chats.ended).toBe(1);
+    expect(chats.running).toEqual(['a']);
+    expect(chats.talk('a').answer?.turn.answer).toBe('About a');
+    expect(chats.talk('b').history.data.value?.map((m) => m.content)).toEqual(['second', 'Two']);
+    expect(chats.waiting('a')).toMatchObject([{ text: 'third' }]);
+
+    await chats.send('b', text('fourth'));
+    await server.finish('One', {}, 'a');
+    expect(chats.running).toEqual(['b', 'a']);
+    expect(server.asked.map((m) => m.text)).toEqual(['first', 'second', 'fourth', 'third']);
+  });
+
+  it('leave the answer of one chat when that of another is stopped', async () => {
+    const server = serveChats([aChat('a'), aChat('b')], { 'POST /agent/messages/interrupt': { status: 'interrupted' } });
+    const chats = open();
+    await settle();
+    await chats.send('a', text('first'));
+    await chats.send('b', text('second'));
+    await chats.stop('b');
+    expect(server.calls.find((c) => c.call.endsWith('/interrupt'))!.query).toEqual({ thread: 'b' });
+    expect(['a', 'b'].map((id) => chats.talk(id).stopping)).toEqual([false, true]);
+    server.state.messages.b.push(message('system', 'The reply was stopped before it was complete.'));
+    await server.finish('', {}, 'b');
+    expect(chats.running).toEqual(['a']);
   });
 
   it('see an answer end at once although the next message of the chat is there already', async () => {
@@ -90,7 +125,7 @@ describe('the chats', () => {
     await server.print(said('One'));
     await chats.send('a', text('second'));
     await server.finish('One');
-    expect(chats.running).toBe('a');
+    expect(chats.running).toEqual(['a']);
     expect(chats.talk('a').answer?.turn.answer).toBe('');
     expect(chats.talk('a').history.data.value?.map((m) => m.content)).toEqual(['first', 'One', 'second']);
   });
@@ -107,37 +142,37 @@ describe('the chats', () => {
     await settle();
     expect(chats.kept('a').text).toBe('half a sen');
     expect(chats.waiting('a')).toMatchObject([{ text: 'second' }]);
-    expect(chats.running).toBe('a');
+    expect(chats.running).toEqual(['a']);
     await server.finish();
-    expect(chats.running).toBe('a');
+    expect(chats.running).toEqual(['a']);
     expect(server.asked.map((m) => m.text)).toEqual(['first', 'second']);
   });
 
-  it('know who is busy when the settings come at the same moment as the list', async () => {
+  it('know which chats are answered when the settings come at the same moment as the list', async () => {
     vi.spyOn(Date, 'now').mockReturnValue(1000);
-    const server = serveChats([aChat('a')]);
-    server.state.busy = 'a';
+    const server = serveChats([aChat('a'), aChat('b')]);
+    server.state.busy = ['a', 'b'];
     stores();
     const chats = useChatStore();
     await settle();
     openWorkspace('w', ['/w']);
     await settle();
-    expect(chats.busy).toBe('a');
+    expect(chats.running).toEqual(['a', 'b']);
   });
 
   it('let a message wait when another tab was first', async () => {
-    const server = serveChats([aChat('a'), aChat('b', 'Docs')]);
+    const server = serveChats([aChat('a')]);
     const chats = open();
     await settle();
-    server.state.busy = 'b';
-    server.state.messages.b = [message('user', 'x')];
+    server.state.busy = ['a'];
+    server.state.messages.a = [message('user', 'x')];
     await chats.send('a', text('Hello'));
     expect(chats.waiting('a')).toMatchObject([{ text: 'Hello' }]);
     expect(chats.talk('a').sent).toBeNull();
-    expect(chats.busy).toBe('b');
+    expect(chats.running).toEqual(['a']);
     await server.finish();
     expect(chats.waiting('a')).toEqual([]);
-    expect(chats.running).toBe('a');
+    expect(chats.running).toEqual(['a']);
   });
 
   it('give a refused message back as the unsent text', async () => {
@@ -146,23 +181,22 @@ describe('the chats', () => {
     await settle();
     await expect(chats.send('a', text('Hello'))).rejects.toThrow('The task has started.');
     expect(chats.kept('a').text).toBe('Hello');
-    expect(chats.busy).toBe('');
+    expect(chats.isAnswering('a')).toBe(false);
     expect(chats.talk('a').sent).toBeNull();
   });
 
   it('say that a message was refused after it had waited, once and with the reason', async () => {
-    const server = serveChats([aChat('a'), aChat('b', 'Docs'), aChat('c')]);
+    const server = serveChats([aChat('a'), aChat('b', 'Docs')]);
     let chats = open();
     await settle();
-    await chats.send('a', text('first'));
+    await chats.send('b', text('first'));
     await chats.send('b', text('bad'));
-    await chats.send('c', text('good'));
     server.state.refuse.bad = 'The spec has no title.';
     await server.finish();
     const told = 'A message in “Docs” was not sent. The spec has no title.';
     expect(chats.waiting('b')).toMatchObject([{ text: 'bad', refused: 'The spec has no title.' }]);
-    expect(chats.running).toBe('c');
-    await server.finish();
+    expect(chats.running).toEqual([]);
+    await chats.list.reload();
     expect(useToastStore().toasts.map((t) => t.message)).toEqual([told]);
     chats = open();
     await settle();
@@ -209,8 +243,8 @@ describe('the chats', () => {
     await chats.send(NEW, text('What does Rotate do?'));
     expect(chats.open).toBe('made1');
     expect(chats.nameOf('made1')).toBe('What does Rotate do?');
-    expect(chats.waiting('made1')).toMatchObject([{ text: 'What does Rotate do?' }]);
-    expect(server.asked).toHaveLength(1);
+    expect(chats.running).toEqual(['a', 'made1']);
+    expect(server.asked).toHaveLength(2);
   });
 
   it('take what is written while the chat is made along', async () => {
@@ -242,11 +276,11 @@ describe('the chats', () => {
     await chats.stop('a');
     expect(chats.talk('a').stopping).toBe(true);
     await server.finish('Half');
-    expect(chats.busy).toBe('a');
+    expect(chats.running).toEqual(['a']);
     server.state.messages.a.push(message('system', 'The reply was stopped before it was complete.'));
     await wait(350);
     await settle();
-    expect(chats.busy).toBe('');
+    expect(chats.running).toEqual([]);
     expect(chats.talk('a').stopping).toBe(false);
     expect(chats.talk('a').history.data.value).toHaveLength(3);
   });
@@ -276,10 +310,10 @@ describe('the chats', () => {
     await chats.send('a', text('first'));
     server.state.chats = [aChat('z', 'Elsewhere')];
     server.state.active = 'z';
-    server.state.busy = '';
+    server.state.busy = [];
     openWorkspace('v', ['/v']);
     await settle();
-    expect(chats.busy).toBe('');
+    expect(chats.running).toEqual([]);
     expect(chats.open).toBe('z');
     expect(chats.chats.map((c) => c.id)).toEqual(['z']);
   });

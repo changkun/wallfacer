@@ -1,4 +1,4 @@
-// What runs: each task at work, and the chat in which an agent answers.
+// What runs: each task at work, and each chat in which an agent answers.
 import type { RouteLocationRaw } from 'vue-router';
 import type { ServerConfig, Task } from '../api/types';
 import { isReviewing } from '../hooks/review';
@@ -25,16 +25,16 @@ type Working = Pick<Task, 'id' | 'title' | 'prompt' | 'status' | 'steps' | 'hook
 
 const moreThanRuns = (word: string) => (word === GLYPH.run ? undefined : word);
 
-export function derivePresence({ tasks, chat, settings }: {
+export function derivePresence({ tasks, chats, settings }: {
   tasks: Working[];
-  /** The chat in which an agent answers. */
-  chat?: { id: string; name: string } | null;
+  /** Those in which an agent answers. */
+  chats: { id: string; name: string }[];
   /** They have the default model. */
   settings: ServerConfig | null;
 }): PresenceEntry[] {
-  const out: PresenceEntry[] = tasks
+  const working = tasks
     .filter(isWorking)
-    .map((t) => ({ id: t.id, name: taskName(t), doing: moreThanRuns(doingNow(t).text), model: t.status === 'committing' || isReviewing(t) ? undefined : modelOfTask(settings, t) || undefined, to: taskLink(t.id), kind: 'task' }));
-  if (chat) out.push({ id: chat.id, name: 'Chat', doing: `Answering in “${chat.name}”`, to: OPEN_CHAT, kind: 'chat' });
-  return out;
+    .map((t): PresenceEntry => ({ id: t.id, name: taskName(t), doing: moreThanRuns(doingNow(t).text), model: t.status === 'committing' || isReviewing(t) ? undefined : modelOfTask(settings, t) || undefined, to: taskLink(t.id), kind: 'task' }));
+  const answering = chats.map((c): PresenceEntry => ({ id: c.id, name: 'Chat', doing: `Answering in “${c.name}”`, to: OPEN_CHAT, kind: 'chat' }));
+  return [...working, ...answering];
 }

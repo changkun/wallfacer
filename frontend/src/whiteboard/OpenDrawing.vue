@@ -70,8 +70,7 @@ function showShapes(on: boolean) {
 
 // An agent may have changed the drawing.
 const chats = useChatStore();
-watch(() => chats.running, (_, before) => {
-  if (!before) return;
+watch(() => chats.ended, () => {
   takeAnswer();
   emit('answered');
 });

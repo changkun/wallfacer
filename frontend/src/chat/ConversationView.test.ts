@@ -517,8 +517,8 @@ describe('a command that needs no agent', () => {
 
 describe('messages that wait', () => {
   const waits = () => document.querySelector('[aria-label="Queued messages"]')?.textContent ?? '';
-  it('say for whom, and can be changed and cancelled', async () => {
-    const server = serveChats([aChat('a', 'Rail'), aChat('b', 'Docs')]);
+  it('are of the chat that is answered, and those of another one are sent at once', async () => {
+    const server = serveChats([aChat('a', 'Rail')]);
     await page();
     await write('first');
     await press('Send');
@@ -526,8 +526,21 @@ describe('messages that wait', () => {
     await write('second');
     await press('Send');
     expect(document.querySelector('.title__name')!.textContent).toBe('second');
-    expect(waits()).toContain('Waiting for “Rail” to finish.');
-    expect(() => control('Stop')).toThrow();
+    expect(waits()).toBe('');
+    control('Stop');
+    expect(server.asked.map((m) => m.text)).toEqual(['first', 'second']);
+    const rows = [...document.querySelectorAll('.chats__name')].map((row) => row.textContent);
+    expect(rows).toEqual([expect.stringMatching(/^second\s*Answering$/), expect.stringMatching(/^Rail\s*Answering$/)]);
+  });
+
+  it('can be changed and cancelled', async () => {
+    const server = serveChats([aChat('a', 'Rail')]);
+    await page();
+    await write('first');
+    await press('Send');
+    await write('second');
+    await press('Send');
+    expect(waits()).toContain('Sent after this answer.');
     await press('Edit message');
     expect(waits()).toBe('');
     expect(textIn(box())).toBe('second');
@@ -535,9 +548,17 @@ describe('messages that wait', () => {
     await press('Send');
     expect(waits()).toContain('better');
     await press('Remove message');
-    expect(textIn(box())).toBe('better');
+    expect([waits(), textIn(box())]).toEqual(['', '']);
     await server.finish();
     expect(server.asked.map((m) => m.text)).toEqual(['first']);
+  });
+
+  it('are back in the field when they are cancelled and nothing else is in the chat', async () => {
+    const server = serveChats([aChat('a', 'Rail')]);
+    server.state.waiting = [{ id: 'w', thread: 'a', text: 'Hello', sent: '', refused: 'The task has started.' }];
+    await page();
+    await press('Remove message');
+    expect(textIn(box())).toBe('Hello');
   });
 
   it('with comments alone cannot be changed, only cancelled', async () => {
@@ -551,7 +572,7 @@ describe('messages that wait', () => {
   it('are about the same spec again after they were changed', async () => {
     const server = serveChats([aChat('a')], { 'GET /specs/tree': specTree(aSpec('specs/x.md', { title: 'Rails' }), aSpec('specs/y.md', { title: 'Docs' })) });
     server.state.messages.a = [message('user', 'Hello', { focused_spec: 'specs/x.md' })];
-    server.state.busy = 'a';
+    server.state.busy = ['a'];
     server.state.waiting = [{ id: 'w', thread: 'a', text: 'shorten it', focused_spec: 'specs/y.md', sent: '' }];
     await page();
     await press('Edit message');
@@ -700,7 +721,7 @@ describe('a chat that goes on elsewhere', () => {
     await key(box(), 'Enter');
     await server.print(said('Half of it'));
     await server.finish('');
-    await vi.waitFor(() => { if (useChatStore().busy) throw new Error('still at work'); }, 3000);
+    await vi.waitFor(() => { if (useChatStore().running.length) throw new Error('still at work'); }, 3000);
     expect(log()).toContain('Half of it');
     server.state.messages.a.push(message('assistant', 'All of it'));
     server.touch('a');

@@ -45,7 +45,7 @@ async function open(options: { auth?: boolean; me?: unknown; wide?: boolean; of?
     'GET /explorer/file': theText('---\ntitle: x\n---\n\nIntro.\n\nThe cart is emptied.\nAt midnight.\n\nLast.\n'),
     'GET /api/me': options.me ?? null,
     'GET /api/organizations': () => now,
-    'GET /agent/sessions': { threads: [], active_id: '', busy_thread_id: '' },
+    'GET /agent/sessions': { threads: [], active_id: '', busy_thread_ids: [] },
   }, commentsOnFiles(threads, () => ({ people, unreadable })));
   openWorkspace('one', [WS]);
   useOpenWorkspaceStore().state!.workspace.organization = options.of ?? '';

@@ -25,7 +25,7 @@ beforeAll(() => Promise.all(routes.map(async (r) => (r.component as (() => Promi
 /** Opens a page with little in it: one spec, and nothing else that it asks for. */
 async function open(address: string) {
   const pinia = stores();
-  serve({ 'GET /shipping': aPage(), 'GET /specs/tree': aTree({ '/srv/app': [aSpec('specs/export.md')] }), 'GET /agent/sessions': { threads: [], active_id: '', busy_thread_id: '' } });
+  serve({ 'GET /shipping': aPage(), 'GET /specs/tree': aTree({ '/srv/app': [aSpec('specs/export.md')] }), 'GET /agent/sessions': { threads: [], active_id: '', busy_thread_ids: [] } });
   useTaskStore().replace([]);
   const shown = await show(Console, { pinia, at: address, routes });
   await withProjects();

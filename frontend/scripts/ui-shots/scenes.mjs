@@ -133,7 +133,7 @@ const answering = async (page) => {
     const answer = await route.fetch();
     const list = await answer.json();
     const threads = list.threads.map((t) => ({ ...t, waiting: sent.filter((m) => m.thread === t.id) }));
-    await route.fulfill({ response: answer, json: { ...list, threads, busy_thread_id: CHAT.asked } });
+    await route.fulfill({ response: answer, json: { ...list, threads, busy_thread_ids: [CHAT.asked] } });
   });
   await page.route('**/agent/messages', (route) => {
     const { thread, message: text } = route.request().postDataJSON();

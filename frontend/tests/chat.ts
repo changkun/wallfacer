@@ -1,4 +1,4 @@
-// A server with chats and an agent that answers when the test says so.
+// A server with chats, and agents that answer when the test says so.
 import type { AttachedFile, ChatCommand, ChatMessage, ChatSession, NewSpec, SpecNode, WaitingChatMessage } from '../src/api/types';
 import { aKept } from './files';
 import { press, Refusal, serve, settle, type Answers } from './page';
@@ -41,7 +41,9 @@ export async function attach(what: string) {
 /** Answers can be replaced and added in `answers`, as for serve(). */
 export function serveChats<Call extends string>(chats: ChatSession[], answers?: Answers<Call>) {
   const state = {
-    chats, active: chats[0]?.id ?? '', busy: '',
+    chats, active: chats[0]?.id ?? '',
+    /** Those in which an agent answers, the first asked first. */
+    busy: [] as string[],
     messages: {} as Record<string, ChatMessage[]>,
     /** What waits, the first sent first. */
     waiting: [] as (WaitingChatMessage & { thread: string })[],
@@ -50,7 +52,7 @@ export function serveChats<Call extends string>(chats: ChatSession[], answers?: 
     /** The spec that a message makes. */
     makes: {} as Record<string, NewSpec>,
   };
-  /** The messages that the agent was given. */
+  /** The messages that the agents were given. */
   const asked: { thread: string; text: string }[] = [];
   let changes = 0;
   /** The list says of each message in a chat that something has happened there. */
@@ -59,15 +61,16 @@ export function serveChats<Call extends string>(chats: ChatSession[], answers?: 
     state.chats = state.chats.map((c) => (c.id === id ? { ...c, updated } : c));
   };
   function give(thread: string, text: string, spec?: string, files?: AttachedFile[]) {
-    state.busy = thread;
-    output = [];
+    state.busy.push(thread);
+    written.set(thread, { output: [], readers: [] });
     asked.push({ thread, text });
     const made = state.makes[text];
     (state.messages[thread] ??= []).push(message('user', text, { focused_spec: made?.path ?? spec, files, ...(made && { new_specs: [made] }) }));
     touch(thread);
   }
+  /** Gives each agent that is free the first message that waits in its chat. */
   function next() {
-    const seen = new Set<string>();
+    const seen = new Set<string>(state.busy);
     for (const m of state.waiting) {
       const first = !seen.has(m.thread);
       seen.add(m.thread);
@@ -75,7 +78,6 @@ export function serveChats<Call extends string>(chats: ChatSession[], answers?: 
       if (state.refuse[m.text]) { m.refused = state.refuse[m.text]; continue; }
       state.waiting = state.waiting.filter((w) => w !== m);
       give(m.thread, m.text, m.focused_spec, m.files);
-      return;
     }
   }
   const listed = () => state.chats.map((c) => {
@@ -83,12 +85,23 @@ export function serveChats<Call extends string>(chats: ChatSession[], answers?: 
     return waiting.length ? { ...c, waiting } : c;
   });
   let sent = 0;
-  let output: string[] = [];
-  let readers: ReadableStreamDefaultController<Uint8Array>[] = [];
+  /** What each agent has printed, and who reads it. */
+  const written = new Map<string, { output: string[]; readers: ReadableStreamDefaultController<Uint8Array>[] }>();
+  function answerOf(chat: string) {
+    if (!written.has(chat)) written.set(chat, { output: [], readers: [] });
+    return written.get(chat)!;
+  }
+  async function printIn(chat: string, ...frames: unknown[]) {
+    const lines = frames.map((f) => `${JSON.stringify(f)}\n`);
+    const { output, readers } = answerOf(chat);
+    output.push(...lines);
+    for (const r of readers) for (const line of lines) r.enqueue(encoder.encode(line));
+    await settle();
+  }
   const of = (url: URL) => url.searchParams.get('thread')!;
 
   const usual = {
-    'GET /agent/sessions': () => ({ threads: listed(), active_id: state.active, busy_thread_id: state.busy }),
+    'GET /agent/sessions': () => ({ threads: listed(), active_id: state.active, busy_thread_ids: [...state.busy] }),
     'POST /agent/sessions': (body: { name?: string; focused_task?: string }) => {
       const id = `made${state.chats.length}`;
       const chat = aChat(id, body.name ?? `Chat ${state.chats.length + 1}`, {
@@ -103,7 +116,7 @@ export function serveChats<Call extends string>(chats: ChatSession[], answers?: 
     },
     'POST /agent/messages': (body: { thread: string; message: string; model?: string; focused_spec?: string; files?: string[] }) => {
       const files = body.files?.map((id) => aKept(id, `${id}.txt`));
-      if (state.busy || state.waiting.some((m) => m.thread === body.thread)) {
+      if (state.busy.includes(body.thread) || state.waiting.some((m) => m.thread === body.thread)) {
         const { thread, message: text, model, focused_spec } = body;
         state.waiting = [...state.waiting, { id: `w${++sent}`, thread, text, files, model, focused_spec, sent: new Date().toISOString() } as typeof state.waiting[0]];
         return { status: 'waits' as const };
@@ -112,7 +125,8 @@ export function serveChats<Call extends string>(chats: ChatSession[], answers?: 
       return { status: 'accepted' as const };
     },
     'GET /agent/messages/stream': (_: unknown, url: URL) => {
-      if (state.busy !== of(url)) return new Response(null, { status: 204 });
+      if (!state.busy.includes(of(url))) return new Response(null, { status: 204 });
+      const { output, readers } = answerOf(of(url));
       return new Response(new ReadableStream<Uint8Array>({
         start(c) {
           readers.push(c);
@@ -136,7 +150,7 @@ export function serveChats<Call extends string>(chats: ChatSession[], answers?: 
       const item = url.pathname.split('/').at(-1);
       if (!state.waiting.some((m) => m.id === item)) return new Refusal(409, 'This message was already sent or deleted.', 'chat_message_gone');
       state.waiting = state.waiting.filter((m) => m.id !== item);
-      if (!state.busy) next();
+      next();
       return { status: 'taken_back' as const };
     },
   };
@@ -151,24 +165,20 @@ export function serveChats<Call extends string>(chats: ChatSession[], answers?: 
     },
     /** The messages that were sent, with their chats. */
     posted: () => server.sent('POST /agent/messages') as { thread: string; message: string; model?: string; focused_spec?: string; focused_task?: string; files?: string[] }[],
-    async print(...frames: unknown[]) {
-      const lines = frames.map((f) => `${JSON.stringify(f)}\n`);
-      output.push(...lines);
-      for (const r of readers) for (const line of lines) r.enqueue(encoder.encode(line));
-      await settle();
-    },
-    /** The agent is done; its answer is stored, and the next message that waits is given to it. */
-    async finish(text = 'Done.', over: Partial<ChatMessage> = {}) {
-      const chat = state.busy;
+    /** The agent of a chat writes. Without a name it is the one that was asked first. */
+    async print(...frames: unknown[]) { await printIn(state.busy[0], ...frames); },
+    printIn,
+    /** An agent is done; its answer is stored, and the next message that waits in the chat is given to it. */
+    async finish(text = 'Done.', over: Partial<ChatMessage> = {}, chat = state.busy[0]) {
       if (text) {
         state.messages[chat].push(message('assistant', text, over));
         touch(chat);
       }
-      state.busy = '';
+      state.busy = state.busy.filter((id) => id !== chat);
+      const { readers } = answerOf(chat);
+      written.delete(chat);
       next();
-      const open = readers;
-      readers = [];
-      for (const r of open) r.close();
+      for (const r of readers) r.close();
       await settle();
     },
   };

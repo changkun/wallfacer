@@ -133,7 +133,7 @@ describe('the open task', () => {
   });
 
   it('names the chat that it comes from, and opens it', async () => {
-    const chats = { 'GET /agent/sessions': { threads: [aChat('a'), aChat('b', 'What to do next')], active_id: 'a', busy_thread_id: '' } };
+    const chats = { 'GET /agent/sessions': { threads: [aChat('a'), aChat('b', 'What to do next')], active_id: 'a', busy_thread_ids: [] } };
     const { router } = await open({ from_chat: { chat: 'b', proposal: 'p' } }, chats);
     expect(fact('Created from')).toBe('What to do next');
     await press('What to do next');
@@ -142,7 +142,7 @@ describe('the open task', () => {
   });
 
   it('says when the chat that it comes from was deleted', async () => {
-    await open({ from_chat: { chat: 'c', proposal: 'p' } }, { 'GET /agent/sessions': { threads: [], active_id: '', busy_thread_id: '' } });
+    await open({ from_chat: { chat: 'c', proposal: 'p' } }, { 'GET /agent/sessions': { threads: [], active_id: '', busy_thread_ids: [] } });
     expect(fact('Created from')).toBe('Deleted chat');
   });
 

@@ -47,7 +47,8 @@ watch(linked, (id) => { if (id && tasks.find(id) === undefined) tasks.load(id).c
 const changed = computed(() => (spec.value ? specs.changesOf(spec.value) : undefined));
 const next = computed(() => (spec.value ? nextOf(spec.value) : null));
 /** Nobody has to describe what an agent is writing now. */
-const reason = computed(() => (next.value && !next.value.step && chats.busy ? undefined : next.value?.reason));
+const beingWritten = computed(() => chats.running.some((id) => chats.kept(id).spec === props.path));
+const reason = computed(() => (next.value && !next.value.step && beingWritten.value ? undefined : next.value?.reason));
 const more = ref(false);
 /** They go to an agent before the spec goes on, so a phone has them at its foot. */
 const unsent = computed(() => toSend(comments.of(''), props).length > 0);
