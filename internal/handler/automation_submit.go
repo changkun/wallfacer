@@ -28,38 +28,12 @@ func (b *Board) StartAutoSubmitter(ctx context.Context) {
 
 // tryAutoSubmit accepts the work of waiting tasks that is verified, up to date
 // and free of conflicts, and has nothing that a person looks at first.
-//
-// Git is asked before promoteMu is taken, and each task is looked at again
-// under the lock. A person who replies to a task holds the same lock, so their
-// reply never meets a landing that removes the worktrees.
 func (b *Board) tryAutoSubmit(ctx context.Context) {
 	if !b.AutosubmitEnabled() || b.breakers["auto-submit"].isOpen() {
 		return
 	}
-	s := b.store
-	var verified []uuid.UUID
-	for _, t := range s.ListTasksByStatus(ctx, store.TaskStatusWaiting) {
-		if ready, _ := b.readyToSubmit(&t); ready && !b.lacksReview(&t, false) && b.needsNoLook(ctx, &t) && b.upToDate(ctx, &t) && b.mergesCleanly(&t) {
-			verified = append(verified, t.ID)
-		}
-	}
-	if len(verified) == 0 {
-		return
-	}
-
-	promoteMu.Lock()
-	defer promoteMu.Unlock()
-	submitted := 0
-	for _, id := range verified {
-		if b.submit(ctx, s, id) {
-			submitted++
-		}
-	}
-	if submitted == 0 {
-		b.incAutoimplementPhase2Miss("auto_submitter")
-	}
-	if !b.breakers["auto-submit"].isOpen() {
-		b.breakers["auto-submit"].recordSuccess()
+	for _, t := range b.store.ListTasksByStatus(ctx, store.TaskStatusWaiting) {
+		b.submit(ctx, b.store, t.ID)
 	}
 }
 
@@ -104,15 +78,26 @@ func (h *Handler) mergesCleanly(t *store.Task) bool {
 	return true
 }
 
-// submit accepts the work of a task if it is still ready, and reports whether it
-// did. The caller holds promoteMu.
+// submit accepts the work of a task if it is ready, and reports whether it did.
+//
+// Git is asked before promoteMu is taken. What it said is about the work as it was, so a
+// task that has changed since then is left for the next pass. A person who replies to a
+// task holds the same lock, so their reply never meets a landing that removes the
+// worktrees.
 func (b *Board) submit(ctx context.Context, s *store.Store, id uuid.UUID) bool {
 	t, err := s.GetTask(ctx, id)
 	if err != nil {
 		return false // it was deleted
 	}
-	ready, untested := b.readyToSubmit(t)
-	if !ready {
+	if ready, _ := b.readyToSubmit(t); !ready || b.lacksReview(t, false) || !b.needsNoLook(ctx, t) || !b.upToDate(ctx, t) || !b.mergesCleanly(t) {
+		return false
+	}
+
+	promoteMu.Lock()
+	defer promoteMu.Unlock()
+	ready, untested := b.readyToSubmit(t) // by the switches as they are now
+	if !ready || b.unchanged(ctx, t) != nil {
+		b.incAutoimplementPhase2Miss("auto_submitter")
 		return false
 	}
 	if untested {
@@ -126,5 +111,6 @@ func (b *Board) submit(ctx context.Context, s *store.Store, id uuid.UUID) bool {
 		return false
 	}
 	b.incAutoimplementAction("auto_submitter", "submitted")
+	b.breakers["auto-submit"].recordSuccess()
 	return true
 }

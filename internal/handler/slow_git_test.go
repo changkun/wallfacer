@@ -146,3 +146,19 @@ func TestAutomation_TestsNoWorkThatChangedMeanwhile(t *testing.T) {
 		t.Error("the next pass does not test the work as it is")
 	}
 }
+
+// Work that has changed while git was asked about it is not accepted for what it was.
+func TestAutomation_SubmitsNoWorkThatChangedMeanwhile(t *testing.T) {
+	g, a, repo := newSlowGit(t), newAPI(t), newRepo(t)
+	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, addWorktree(t, repo, "task/a"))
+	goesOn := decidesSlowly(t, a, g, "autosubmit")
+	must(t, a.s.UpdateTaskResult(t.Context(), id, "other work", "sess-1", "end_turn", 2))
+	goesOn()
+	if got := a.status(t, id); got != store.TaskStatusWaiting {
+		t.Fatalf("the task is %s", got)
+	}
+	a.switchOn(t, "autosubmit")
+	if got := a.status(t, id); got != store.TaskStatusCommitting {
+		t.Errorf("after the next pass the task is %s", got)
+	}
+}
