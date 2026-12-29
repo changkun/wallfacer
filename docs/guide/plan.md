@@ -15,19 +15,19 @@ On the left is the list, on the right what is open: a spec, the roadmap of a fol
 - **The contents** of the text, and the comments on it, are in a column beside it. In a narrow window, both are behind a button above the text.
 - **The chat** opens above the page with **c**. It knows which spec is open, so `/refine` or `/validate` mean that one.
 
-In a window narrower than 900 pixels, the list and the open page take turns: **All specs** leads back to the list, and **What comes next** above the list to [what you can go on with](#what-comes-next).
+In a window narrower than 900 pixels, the list and the open page take turns: **All specs** leads back to the list, and **Next steps** above the list to [what you can go on with](#what-comes-next).
 
-In a workspace without specs, **Write a spec** opens the chat with `/create`. Add what it is about and send it. A new spec goes to the directory under `specs/` that has most open specs, in the folder of the workspace where that is. The first one goes to `specs/default/`.
+In a workspace without specs, **New spec** opens the chat with `/create`. Add what it is about and send it. A new spec goes to the directory under `specs/` that has most open specs, in the folder of the workspace where that is. The first one goes to `specs/default/`.
 
 ## What comes next
 
-While no spec is open, Plan shows **Next**, all that you can go on with:
+While no spec is open, Plan shows **Next steps**, all that you can go on with:
 
 | Group | What is in it | What the button does |
 |---|---|---|
-| **Waits for you** | Tasks that wait for an answer or a decision, or have failed | **Resume** or **Retry**. A finished task has no button: open it to look at the changes. |
-| **Can start now** | Tasks of the backlog that wait for no other task | **Start** |
-| **Specs to go on with** | Drafts that can be validated, and validated specs without a task | **Validate** or **Dispatch** |
+| **Waiting for you** | Tasks that wait for an answer or a decision, or have failed | **Resume** or **Retry**. A finished task has no button: open it to look at the changes. |
+| **Ready to start** | Tasks of the backlog that wait for no other task | **Start** |
+| **Specs in progress** | Drafts that can be validated, and validated specs without a task | **Validate** or **Dispatch** |
 
 A press on a row opens the task or the spec.
 
@@ -114,7 +114,7 @@ The question before it names the specs that should come first and are neither co
 
 For each leaf, the server creates a task whose prompt is the spec body, tagged `spec-dispatched` plus the track name, wires `depends_on` relationships into task dependencies, and writes the task's ID back into the spec's `dispatched_task_id`. The whole batch is atomic: task creation and frontmatter writes either all succeed or all roll back. Drafted ancestors of a dispatched leaf are promoted along the way. A spec that is not validated is left out and named with the reason.
 
-**Undispatch** takes the spec back: its task is cancelled if it is not finished, with the agent that works on it, and the spec is validated and without a task again. When the task was deleted, **Clear the link** does the same for the spec.
+**Undispatch** takes the spec back: its task is cancelled if it is not finished, with the agent that works on it, and the spec is validated and without a task again. When the task was deleted, **Remove link** does the same for the spec.
 
 ## Completion and the drift pipeline
 
@@ -127,9 +127,9 @@ Work that was done without a task has nothing that completes its spec. Send `/wr
 
 ## Finished specs whose code has changed
 
-A complete spec says how the code was when it was built. Plan looks for those whose `affects` files have changed since, and says above the list how many there are: "3 finished specs. Their code has changed since". Press the row to see only them, and once more to see all again.
+A complete spec says how the code was when it was built. Plan looks for those whose `affects` files have changed since, and says above the list how many there are: "3 outdated specs. Their code has changed since". Press the row to see only them, and once more to see all again.
 
-The page of such a spec names the files, and a click opens one. **Mark as stale** changes its status, and **Still right** confirms that it describes the code as it is now. While the list shows only them, **They are still right** confirms this for all.
+The page of such a spec names the files, and a click opens one. **Mark as stale** changes its status, and **Mark as up to date** confirms that it describes the code as it is now. While the list shows only them, the same button above the list confirms this for all.
 
 ## Comments
 
@@ -231,7 +231,7 @@ git checkout "$commit^" -- specs/.archive/local/login.md
 git commit -m "Restore login.md" -- specs/.archive/local/login.md
 ```
 
-To have it done by itself, make a [routine](routines.md), type `/` in its text and choose **Condense the archived specs**. Each run is a task, so you see what is deleted before it is merged.
+To have it done by itself, make a [routine](routines.md), type `/` in its text and choose **Condense archived specs**. Each run is a task, so you see what is deleted before it is merged.
 
 In a folder without git, a deleted file is gone. There `/condense` writes down the ideas and deletes nothing, and a routine for it should not be made.
 

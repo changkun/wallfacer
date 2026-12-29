@@ -8,7 +8,7 @@ Open the task on the [board](board.md). The tabs answer different questions:
 
 | Question | Tab |
 |---|---|
-| What did the agent do, in short? | **Activity**, *Summary of the work* |
+| What did the agent do, in short? | **Activity**, *Summary* |
 | What exactly did it do? | **Activity**, *Steps* |
 | What did it change? | **Changes** |
 | What happened when, where did the time go, and what was it spent on? | **History** |

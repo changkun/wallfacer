@@ -55,7 +55,7 @@ A task whose agent waits for an answer is not finished. The watchers for tests, 
 
 ### What the Host Says
 
-The host watcher does by itself what a person does with "Fix it" and "Send to the agent" on the shipping page, through the same functions (`repair` and `tellOf` in `internal/handler/shipping_tell.go`). `repair` is the switch for checks that failed and for conflicts, `revise` the one for reviews.
+The host watcher does by itself what a person does with "Fix it" and "Send to agent" on the shipping page, through the same functions (`repair` and `tellOf` in `internal/handler/shipping_tell.go`). `repair` is the switch for checks that failed and for conflicts, `revise` the one for reviews.
 
 - **Each piece of news is sent once.** Its name, such as `checks:<commit>` or `review:<id>`, is stored in the `told` list of the task together with the message, so neither a restart nor a press sends it again.
 - **A review by somebody who may not write to the repository is never sent.** Its text could tell the agent to do anything. The person can send it with a press.

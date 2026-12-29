@@ -1,6 +1,6 @@
 # Notes
 
-A note keeps what was said in a meeting, or what you thought of. An agent can write it up and propose what to do, and you decide what becomes a task or a spec. **Notes** is in the navigation, below Plan. Each workspace has its own. In a workspace that shows the board of a team, you can [share](team.md#projects-and-notes) a note.
+A note keeps what was said in a meeting, or what you thought of. An agent can summarize it and propose what to do, and you decide what becomes a task or a spec. **Notes** is in the navigation, below Plan. Each workspace has its own. In a workspace that shows the board of a team, you can [share](team.md#projects-and-notes) a note.
 
 ![An open note with its text, the event it comes from and what there is to do](images/note.png)
 
@@ -22,24 +22,24 @@ An open note has a second tab, **Transcript**, with who said what and when. A tr
 
 ## Recording
 
-Press **Record** at the top of the page for a new note, or on an open note. Before the first recording in each note, Wallfacer reminds you that everybody who can be heard has to agree: without that, recording is a crime in some countries. It begins with **All agree, record**, and never by itself.
+Press **Record** at the top of the page for a new note, or on an open note. Before the first recording in each note, Wallfacer reminds you that everybody who can be heard has to agree: without that, recording is a crime in some countries. It begins with **Start recording**, and never by itself.
 
 You can record:
 
-- **The microphone**: you, and everybody in the room.
-- **The microphone and the sound of the call**: the others in a call too. Your browser then asks which tab or screen to share; switch on its sound there. The picture is not used. Chrome and Edge can do this. The sound of a whole Mac needs macOS 14.2 and a current version of either. Safari and Firefox record the microphone only.
+- **Microphone**: you, and everybody in the room.
+- **Microphone and call audio**: the others in a call too. Your browser then asks which tab or screen to share; switch on its sound there. The picture is not used. Chrome and Edge can do this. The sound of a whole Mac needs macOS 14.2 and a current version of either. Safari and Firefox record the microphone only.
 
 While it records, a line at the top of every page shows the time, the note and **Stop**. You can go to other pages and other workspaces. Closing the tab ends the recording, and the browser asks first. The line says when something is wrong, for example that the microphone is muted. When Wallfacer does not answer for a while, the sound stays in the tab and is sent later.
 
-After **Stop**, what was said is written down and gets into **Transcript**. The note shows how far that is. With the sound of the call, the transcript has your part under your name or **Me**, and that of all others under **Others**. With the microphone alone it does not say who speaks.
+After **Stop**, what was said is transcribed and gets into **Transcript**. The note shows how far that is. With the sound of the call, the transcript has your part under your name or **Me**, and that of all others under **Others**. With the microphone alone it does not say who speaks.
 
 A note can be recorded more than once, up to 8 hours in all. The new part gets behind the first.
 
-### Who writes it down
+### Transcription
 
-Nobody does until you choose somebody in [Settings › Recording](configuration.md#recording): a program on this computer, or a service. Until then a recording is kept. **Write it down** on the note does it later.
+A recording is transcribed by a program on this computer or by a service, which you choose in [Settings › Recording](configuration.md#recording). Until then a recording is kept. **Transcribe** on the note does it later.
 
-When it did not work, the note says why, and **Try again** repeats it. A part that is missing has its time in the transcript. The sound is kept until all of it is written down.
+When it did not work, the note says why, and **Try again** repeats it. A part that is missing has its time in the transcript. The sound is kept until all of it is transcribed.
 
 ### How long the sound is kept
 
@@ -49,42 +49,42 @@ The sound is deleted as soon as all of it is in the transcript. You can keep it 
 
 A note can belong to an event of the [schedule](schedule.md#what-happens-at-an-event). It then has the title, the time and the people of the event, and a tab **Brief**.
 
-A brief is a page to read before you meet: what was decided and promised the last times, what became of it, and what was merged since. **Write a brief** has an agent write it, and the schedule can do that before each event. It is made from:
+A brief is a page to read before you meet: what was decided and promised the last times, what became of it, and what was merged since. **Write brief** has an agent write it, and the schedule can do that before each event. It is made from:
 
 - up to three notes of the same series, and up to three of the last 90 days with some of the same people
 - what became of the to-dos in them
 - the work that was merged since the last of these notes, or in the last seven days
 - the tasks at work
 
-Below the text are links to the notes that it was made from. The agent gets nothing else, and the same limits as for a write-up hold.
+Below the text are links to the notes that it was made from. The agent gets nothing else, and the same limits as for a summary hold.
 
-## Having it written up
+## Summarizing a note
 
-Press **Write up**. An agent then adds a summary, the decisions, the open questions and what there is to do. What you typed stays below that, under **My notes**, also what you type while the agent writes.
+Press **Summarize**. An agent then adds a summary, the decisions, the open questions and what there is to do. What you typed stays below that, under **My notes**, also what you type while the agent writes.
 
 The agent uses the [model for work](configuration.md#models) and gets what you typed, the transcript, the event the note comes from, and the titles of the specs and the open tasks. It has no tools and cannot do anything but write. With some accounts the tools that read cannot be switched off: the agent then works in an empty folder and can read files on this computer, but change none. The card of such an account in the settings says so.
 
-The note of an event can be [written up by itself](schedule.md#what-happens-at-an-event) when the event is over. If it is still recorded at that time, or the recording is not written down yet, that happens as soon as it is.
+The note of an event can be [summarized by itself](schedule.md#what-happens-at-an-event) when the event is over. If it is still recorded at that time, or the recording is not transcribed yet, that happens as soon as it is.
 
-A note is written up once. It can be done again when it failed, or when there is more in the transcript. If it failed, the note says why, and your text is as it was.
+A note is summarized once. It can be done again when it failed, or when there is more in the transcript. If it failed, the note says why, and your text is as it was.
 
-## What there is to do
+## Proposals
 
-Beside the text, **To do** lists what the agent proposes, with the sentence it took it from. Nothing happens until you decide:
+Beside the text, **Proposals** lists what the agent proposes, with the sentence it took it from. Nothing happens until you decide:
 
 | Button | What it does |
 |---|---|
-| **Make a task** | Adds a task to the backlog of the [board](board.md). |
-| **Write a spec** | Opens the [chat](chat.md) with a message that asks for a [spec](plan.md). Read it and send it. This is the first choice for something large or unclear, and in the menu for everything else. |
+| **Create task** | Adds a task to the backlog of the [board](board.md). |
+| **Create spec** | Opens the [chat](chat.md) with a message that asks for a [spec](plan.md). Read it and send it. This is the first choice for something large or unclear, and in the menu for everything else. |
 | **Discuss** | Opens the chat with the proposal as a message that is not sent yet. |
-| **Dismiss** | Puts it aside. **Take back** in the list of the dismissed ones brings it back. |
+| **Dismiss** | Puts it aside. **Restore** in the list of the dismissed ones brings it back. |
 
 Read what the task would say before you make it, with **Show all**: it is made from what other people said. When the [automation](automation.md) starts tasks by itself, an agent may begin as soon as the task is made.
 
-- **Not found in the note or its transcript** means that nobody said the sentence like this. The agent may have made it up.
-- **There is a task for this already** names an open task or a spec with the same purpose.
+- **Quote not found in the note** means that nobody said the sentence like this. The agent may have made it up.
+- **A similar task exists** names an open task or a spec with the same purpose.
 
-What you decided on is under **Became**, with the state of the task or the spec, and later the branch or the release in which the work is. A task shows in its details which note it comes from.
+What you decided on is under **Created**, with the state of the task or the spec, and later the branch or the release in which the work is. A task shows in its details which note it comes from.
 
 A spec appears there once one with the title of the proposal exists.
 
