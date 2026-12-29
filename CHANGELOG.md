@@ -158,6 +158,166 @@ Before you update:
 - **An agent that prints nothing for two hours is stopped**, because it hangs. The task then
   waits, and you continue it with **Resume**.
 
+### Tasks and the board
+
+- **A new task is a text, one line and one button.** The line has the workflow, the model and
+  when the task starts: **Later**, **Now**, at a **Date**, or again and again with **Repeat**.
+  **+** adds tags, requirements, a budget and what blocks the task.
+
+- **A task can begin with an issue** on GitHub or in Linear. The issue is closed when the work
+  is on the default branch, unless you switch that off. For GitHub, your app there needs one
+  more permission, **Issues: Read-only**.
+
+- **You can give an agent files.** Drop them on a text or paste a screenshot, in a task, a
+  routine, a message or a chat. They get into no commit; up to 20 go with one text, each of up
+  to 25 MB.
+
+- **`/` offers texts that are ready**, such as `/fix` and `/test` for a new task, and
+  `/explain` and `/undo` for an answer.
+
+- **View arranges the board** as columns, a list or lanes. It also groups the tasks by status,
+  project, person, tag or model, and orders them.
+
+- **Stop ends the turn of an agent and keeps its changes.** Until now you could only cancel the
+  task, which threw them away.
+
+- **Retry starts the task at once.** Before, it went to the backlog, which **To backlog** does
+  now.
+
+- **A task that you start while there is no room starts next.** The start was refused before.
+
+- **Uncommitted changes that are in the way of a merge can be committed in the task.**
+  **Commit** commits exactly the files that it names, and the merge goes on.
+
+- **Archived and Trash are below the last finished task.** The menu of **Done** sets which
+  finished tasks are shown.
+
+### Automation
+
+- **Issues and Errors are new switches.** They put issues with a label that you choose, and new
+  errors of the released app, into the backlog. Both are off at first.
+
+- **Catch up is gone**, because a merge brings the work up to date by itself. **Sync** on a
+  task does it at any time.
+
+- **Some work waits for you**: work with a requirement that was not checked, and changes to
+  files that you have named, such as `migrations/`, on the page **Shipping** of the settings of
+  the workspace.
+
+### Watching an agent
+
+- **You see what an agent does at this moment**, in a task and in a chat, and since when.
+
+- **Each step shows what it did**: a command with its output, a change line by line, and an
+  error at the step that had it.
+
+- **An open task has three tabs, Overview, Activity and Changes**, and **Preview** once it has
+  changes. Activity has what was in History and Timeline, and Overview the test and the review.
+  The field for messages is below all of them.
+
+- **A task is summarized when it stops**, and no longer every few minutes. The setting for that
+  is gone.
+
+### Checks and hooks
+
+- **You see how each requirement was checked.** An agent that has changed files shows a test, a
+  command with its output, a picture or a place in the code for each, or the task has **Not
+  checked**. This comes from the agent; Wallfacer checks that something is there, not that it
+  is right.
+
+- **Hooks run your commands in every task**: after checkout, such as `npm ci`, when the agent
+  is done, such as `make test`, and before merging. When one fails, the agent reads why and
+  goes on working. A command that you had under **Shipping** is now a hook before merging.
+
+- **Hooks also run after a merge and after a release**, for example to deploy. A failed one
+  leaves the task done, and **Run again** repeats it.
+
+- **A hook can be an agent** with your instructions, such as "Check that every new option is
+  documented".
+
+- **A repository can bring its hooks in `neutron.yaml`.** Nothing in it runs before you have
+  allowed it on your computer, and a changed file asks again. See
+  [Hooks](https://github.com/changkun/wallfacer/blob/main/docs/guide/workspaces.md#hooks).
+
+### Preview
+
+- **Preview starts the app from the working copy of a task**, so that you can try a change
+  before you merge it. **Before** shows the app as it is in your own folder.
+
+- **Wallfacer suggests how the app starts**, from files such as `package.json`, `Makefile` or
+  `Procfile`. You save it once for the workspace. See
+  [Preview](https://github.com/changkun/wallfacer/blob/main/docs/guide/preview.md).
+
+### Comments
+
+- **An agent answers each comment where you wrote it.** Write comments on lines of a spec, of
+  code or of the changes of a task, and send them with one press. See
+  [Comments](https://github.com/changkun/wallfacer/blob/main/docs/guide/comments.md).
+
+- **They go to the agent that knows the lines**: the chat about the spec, or the task that
+  wrote the code, also when it is done.
+
+- **Comments on a change stay after you have sent them.** They were only in your browser, and
+  were deleted when they were sent.
+
+- **Comments on specs need no server and no account.** Only sharing them does. A shared comment
+  has the name of who wrote it, and nobody can change it afterwards.
+
+### Shipping
+
+- **The page begins with what waits for you, then what you can release.** The changes, the
+  releases and the errors are in tabs below, and a row shows only what a change lacks, such as
+  **Not tested**.
+
+- **The version and the notes of a release are proposed.** The version follows from your commit
+  messages, if they begin with `feat:` or `fix:`. The notes have a line for each task.
+
+- **How work ships is two choices, Merge and Release**, on the page **Shipping** of the
+  settings of a workspace. The first time, the page suggests what fits your repository.
+
+- **Create pull request on a task does all of it**: it commits the work, pushes the branch and
+  opens the pull request, also in a workspace that uses none.
+
+- **You can review pull requests of others.** Comment on lines and post one review in your
+  name. With **Agent review** agents look at it first, and you change or remove what they
+  found.
+
+- **The errors of the released app are on the page** once you connect its address, Sentry or a
+  command that prints them. An error names the task that probably caused it; **Fix** begins a
+  new task, and **Revert** undoes the earlier one.
+
+- **Commits can record who approved the work**, and what tested and reviewed it. Switch on
+  **Approval** on the page **Shipping** of the settings of the workspace.
+
+- **New commits of a remote are found every three minutes**, on any host. **Pull**, **Push**
+  and **Rebase** appear with their number under the name of the workspace. See
+  [Shipping](https://github.com/changkun/wallfacer/blob/main/docs/guide/shipping.md).
+
+### Working copies
+
+- **Tasks leave your repository alone.** Each works in a copy that shares only the history.
+  Until now an agent that ran `git stash pop` or `git config` could change your stash and your
+  settings.
+
+- **The branch of a task is only in its copy**, `~/.wallfacer/worktrees/<task>/<folder>`; push
+  it from there. The first start removes the branches `task/…` from your repository, except one
+  that is checked out or has commits that are nowhere else.
+
+- **You can pull, rebase and switch branches while tasks are at work.** It is refused only
+  while work is merged in the same repository.
+
+- **The files of a copy are deleted after 7 days without a change**, and written again when the
+  task goes on. What git ignores does not come back, such as installed packages. A copy with a
+  `.env` file, a key or a database that your folder does not have keeps its files, and so does
+  one in a folder without git.
+
+- **Settings › This computer shows what the copies take.** **Free space** there deletes the
+  files of all that are not in use, also those with a `.env` file, a key or a database.
+
+- **Two folders of a workspace in one repository share one copy.** Until now the commit of the
+  second undid the work of the first. A task that began before the update still has two, so
+  look closely at the result when you merge it.
+
 ### One Wallfacer for each folder
 
 - **When Wallfacer runs already, `wallfacer run` opens it** in the browser and says where it is.
@@ -401,86 +561,6 @@ Before you update:
   archived specs into `specs/ideas.md` and deletes their files. In a chat, **Undo the
   changes** brings them back.
 
-### Checking the work
-
-- **You see how each requirement was checked.** What has to be true at the end is called
-  **Requirements**, for a task, a spec and a review. An agent that has changed files shows for each
-  one a test, a command with its output, a picture or a place in the code. Where it has shown
-  nothing, the task says **Not checked**. All of this comes from the agent: Wallfacer looks that
-  something is there, not that it is right.
-
-- **Automation leaves work to you when a requirement was not checked**, also when a test has
-  passed. The card says how many are checked, such as "2 of 3". You can merge it all the same,
-  or tell the agent what is missing.
-
-- **Hooks run at three moments of every task**: **After checkout**, such as `npm ci`, before the
-  agent starts; **Agent done**, such as `make test`; and **Before merging**, such as
-  `make check`. When one fails, the agent reads why and goes on working.
-
-- **Hooks also run after a merge and after a release**, for example to deploy or to publish. They
-  run in a new copy of what was merged, one merge after the other. Passwords and keys come from a
-  file that you name, and are hidden in the output. A failed hook leaves the task done: the card
-  names the hook, and **Run again** repeats it. A release waits until the hooks that follow it are
-  allowed. Instead of a command, a new task can begin there.
-
-- **A hook is a command, or an agent with instructions of yours**, such as "Check that every new
-  option is documented". A workspace can have several, and a repository can have others. They are
-  in the settings of the workspace. The one command under **Shipping** and the one that prepared
-  an app for its preview are kept as hooks.
-
-- **A repository can bring its hooks in a file `neutron.yaml`**, so that everybody who works on it
-  has the same ones. Nothing of it runs before you have read and allowed it on your computer, and
-  a file that has changed asks again. A change of this file is never merged without you.
-
-- **Everything that was checked is one list at the task**: the requirements, the hooks, the test and
-  the review. A line opens to the output or to what was found.
-
-### Watching an agent
-
-- **An open task and a chat say what the agent does at this moment**, from the first second: setting
-  up the working copy, thinking, which command runs, and since when. Under the steps of a task that
-  has ended is how it ended, and how long that took. Until now a task said "The agent is at work…"
-  all the time.
-
-- **What the agent says can be read.** Its words have the size of text, and three or more steps
-  between them are one line, such as "9 steps, Bash ×8, Read, 1 failed, 5m 38s". Press it to see
-  them.
-
-- **You see that an agent thinks, how much, and what about**, where its program tells it.
-
-- **A step opens as what it is**: a command with what it printed, a change line by line, a file in
-  colors, a list of what is to do. Before, it was the data that the tool was called with, and what
-  came of it was not there. An error is at the step that had it.
-
-- **An open task has one field for messages**, at the bottom, at the same place on every tab. There
-  was one on Overview, another one on Changes and a third in the preview.
-
-- **An open task has three tabs**: **Overview** with the result, what was checked and what you
-  asked for, **Activity** with all that has happened, and **Changes**. Preview comes with changes.
-  The merge of a task is one row in Activity; there were five rows "Commit" for the parts of it.
-
-- **A card shows what matters in its state**: in the backlog what blocks the task or when it
-  starts, in progress what the agent does now, in waiting its question, the last sentence of
-  its answer or what has failed, and when it is done the size of the change and the branch. The
-  model, the project and a tag are there only where they differ between your tasks.
-
-- **The result of a task is what the agent did for it.** After a conflict or a rebase, the report on
-  that took its place.
-
-- **When an agent breaks down, the task says so in one sentence**, with the output beside it.
-
-- **An open task stays on the tab that you read** when its state changes.
-
-- **Code in an answer has the colors of its language**, and the name of a page that the agent has made
-  opens it. **@** offers your pages too.
-
-- **Notifications come from your browser**, once for all tabs, and a press opens the task. On a Mac
-  they came in the name of Script Editor. The first one asks whether this browser may show them,
-  and **Settings › Notifications** says whether it does.
-
-- **An answer in a chat is over when the agent has ended.** In a new chat it went on for some
-  seconds more, until the chat had its title.
-
 ### Projects
 
 - **A workspace can have projects**, one for each goal. The board, the plan, the chat and the
@@ -493,133 +573,6 @@ Before you update:
 
 - What comes from a chat, a note, a spec or a routine is in the same project. A task, a chat, a
   note or a spec can be moved to another one, where it is open.
-
-### Comments
-
-- **A comment reaches an agent, and the agent answers it.** Write comments on lines of a spec, of
-  code, or of the changes of a task, and send them with one press. The agent does what they ask
-  and says below each one what it did. You resolve it when you agree, or answer. The new page
-  [Comments](https://github.com/changkun/wallfacer/blob/main/docs/guide/comments.md) of the
-  guide has the details.
-
-- **On a spec**, comments go to the chat about it, or to a new one. This needs no server and no
-  account any more: only sharing them with others does.
-
-- **On code**, on the page **Files**: press **+** beside a line. The comment goes to the task that
-  wrote the line, also when it is done, and otherwise to a new task. **Comments** below the
-  files lists all that are open.
-
-- **On the changes of a task**, comments stay after you have sent them, with the answers. They
-  were deleted when they were sent, and were only in your browser before.
-
-- A comment stays with its lines when they are changed. When they are gone, it is listed with
-  the words that it was about.
-
-- On a shared spec, the others see what your agent says as "Kim's agent". Your agent gets
-  the comment of somebody else only when you send it. Once a comment is shared, it cannot be
-  changed or removed; answer or resolve it.
-
-- A repository can have any number of comments. More than 32 KB of them, also in one long thread,
-  ended the connection to the server again and again, and no comment arrived.
-
-- Comments on specs have the name and the picture of who wrote them. Others were
-  "Person 1" and so on. The server has to be of this version, too.
-
-- What you share with your team in a comment can have 20,000 characters, and so can the lines
-  that it is on. Wallfacer says so before it sends more. When a thread has no more room, begin
-  another one on the same lines. A longer answer of an agent is cut and says so at its end; its
-  chat has all of it. Threads that are too long already are shortened when they are sent, and the
-  server keeps the whole text.
-
-### Preview
-
-- A task has the tab **Preview**. It starts your app from the working copy of the task and
-  shows its page, so that you can try a change before you merge it. **Without it** shows
-  the app as it is in your own folder.
-
-- Wallfacer proposes how the app starts, from `package.json`, `Makefile`, `Procfile`,
-  `manage.py`, `bin/rails` or `index.html`, or you write it down once for the workspace.
-  An app can have several programs. Each preview has a port of its own, so several run
-  at the same time.
-
-- When the app ends or prints an error, **Tell the agent** puts the output into your next
-  message.
-
-### Reviews of other people's pull requests
-
-- **A pull request that no task made opens in Wallfacer.** On the Shipping page, open
-  **Unreleased** (or **Commits**) and choose it under **Others**. You see its description and
-  its changes, comment on lines, and post one review in your name: a comment, an approval, or a
-  request for changes.
-
-- An agent that reads a pull request goes by the rules of the repository, whichever program they
-  were written for. It read only `AGENTS.md` and `CLAUDE.md`.
-
-- **Review with agents** has one agent look for faults and another one check them. What holds
-  up is put into your review, where you change or remove it. Nothing reaches GitHub before you
-  post. The agents run none of its code.
-
-- What GitHub gives as the reason for a refusal is shown, such as "No commits between main
-  and work" in place of "Validation Failed".
-
-### Production
-
-- The Shipping page shows what is wrong with the released app. Connect the address of
-  the app, a Sentry organization, or a command that prints the errors.
-
-- An error names the release that it came with, and the task that probably caused it. **Fix**
-  opens the form for a new task with what is known, and **Revert** undoes the task. Afterwards
-  the row says whether the repair is released, and whether the error is gone.
-
-- **Errors**, in the automation of the board, puts each new error into the
-  backlog as a task, at most ten in 24 hours. It is off at first.
-
-- You can be told of new errors and when an address is down. This is off until you switch it on
-  in **Settings**, **Notifications**.
-
-### Issues
-
-- A new task can begin with an issue on GitHub or in Linear. The issue button below the
-  text lists the open ones of both, yours first, and finds any other by its number, its name such
-  as `ENG-123`, or its address. You read the text of the issue and change it before an agent
-  gets it.
-
-- The issue is closed when the work is on the default branch, unless you switch that off.
-  GitHub does it by itself. In Linear, Wallfacer does it under your name, and tries again
-  when Linear cannot be reached. An open task links to its issue and says when one in Linear
-  stays open, and why.
-
-- **Issues**, in the automation of the board, puts each open issue with a label
-  that you choose into the backlog as a task, once. On GitHub the label counts when somebody who
-  belongs to the repository has set it. It is off at first.
-
-- **Settings › Connections** connects your account in Linear with a personal key. The settings
-  of a workspace choose the teams whose issues it offers.
-
-- For issues on GitHub, the app that connects Wallfacer to GitHub needs one more permission.
-  Add **Issues: Read-only** in the settings of your app there, and allow it when GitHub asks.
-  Everything else works without it.
-
-### Files for an agent
-
-- You can give an agent files: drop them on the text, paste a screenshot into it, or
-  choose them. This works for a new task, one in the backlog, a routine, a message to the
-  agent and a chat. The files are kept with the task and not in your project, so they do
-  not get into a commit. Up to 20 go with one text, each of up to 25 MB.
-
-### The record
-
-- Commits can say who approved the work, and what had tested and reviewed it. Switch on
-  **Approval** in **Settings › Shipping**. This needs no server.
-
-- **On the Shipping page, a change that nobody tested or approved says so.** Its page has who
-  approved it, what had checked it, and the release that has it. A filter above the rows shows
-  what the automation approved, what was not tested, what has an exception, or what is not
-  recorded.
-
-- **A person looks at the changes in files that you name**, such as `migrations/`, under
-  **Review** in **Settings › Shipping**. The automation does not merge work that changes one of
-  them, and you see these changes before you merge it.
 
 ### A plainer console
 
@@ -735,56 +688,6 @@ Before you update:
 - Archived specs are found with the status **Archived**. The switch for them is gone. A
   validated spec can be archived too, without marking it as stale first.
 
-### The board
-
-- **A new task is a text, one line and one button.** The line shows how the task will run, such
-  as its workflow and its model, and a press on a value changes it. **Schedule** says when it
-  starts: **Later**, **Now**, at a **Date**, or again and again with **Repeat**. The button is
-  **Start** for now and **Add** otherwise. The form had eight fields, one below the other.
-
-- **Stop ends the turn of an agent and keeps its changes.** The task waits for you, and you can
-  write to the agent or merge what there is. Until now an agent at work could only be cancelled,
-  which threw its changes away.
-
-- **Retry starts the task.** It went to the backlog, where you had to start it a second time.
-
-- **The button on finished work says what happens**: **Merge**, **Create pull request** or **Update
-  pull request**, by how your workspace ships.
-
-- **The board has columns, a list or lanes**, as you like. **View** in the bar shows each as a
-  small drawing of your own tasks. It groups them by status, project, person, tag or model,
-  orders them, and makes the cards small or large.
-
-- **What is over is in one place.** The menu of **Done** says which finished tasks are shown,
-  and **Archived** and **Trash** are right below the last one.
-
-- **The backlog has an order without dragging.** **To top** in the menu of a task puts
-  it before all others, also those that the filter hides. With the focus on a card, **Alt** and
-  the up or down arrow move it by one place. Neither is there while the backlog is sorted by
-  impact.
-
-- **A task that you start while there is no room starts next.** The start was refused until now.
-  The card says **Starts next**, and the task starts as soon as another one is done, also when the
-  automation is off. **Leave queue** in its menu takes the start back.
-
-- **What keeps work from being merged can be committed at the task.** When your folder has
-  changes in the same files, **Commit** commits exactly these files, and the merge
-  goes on. Until now you had to do it in a terminal.
-
-- **The board says when a part of the automation has stopped.** The dot on **Automation** is
-  amber, and the switch inside says that it was stopped by an error and tries again soon. Point
-  at that sentence to read the error.
-
-- **Editing a task no longer replaces a text that you have not seen.** When the text was changed
-  elsewhere while you edited it, the form shows the other text, and you choose which one stays.
-
-- **Every open window shows the workspace as it is.** Its name, its folders, the switches of the
-  automation and its other settings follow a change in another window, or one that Wallfacer
-  has made, at once.
-
-- A board with many tasks needs far less of the browser: a card is drawn again only when
-  something on it has changed.
-
 ### Schedule
 
 - **The week is in sight as a whole.** It scrolls neither sideways nor up and down inside its
@@ -898,53 +801,6 @@ Before you update:
   task also no longer fails to merge because another program was reading its settings.
 
 - A file has one tab on Windows. It got a second one when an agent named it by its full path.
-
-### Working copies of tasks
-
-- **Many tasks at once leave your repository alone.** Each task works in a copy that shares
-  nothing with your repository but its history. Until now all copies had one list of branches,
-  one stash and one configuration with it: `git branch` showed a branch for every task, an agent
-  that ran `git stash pop` could take the changes of another one or yours, and one that ran
-  `git config` changed your settings.
-
-- **The branch of a task is only in its copy.** To look at it or push it yourself, run git in the
-  copy, `~/.wallfacer/worktrees/<task>/<folder>`. The first start removes the branches `task/…`
-  that Wallfacer had made in your repository. One that you have checked out stays, and so does
-  one with commits that are nowhere else.
-
-- **You can pull, rebase, switch and create branches while tasks are at work.** This was refused
-  as long as a task was in progress or waited. Now it is refused only while work is merged in the
-  same repository.
-
-- **Open a pull request** in a task does all of it: it commits the work, pushes its branch and
-  opens the pull request, also in a workspace that uses none. Later changes go into the same one,
-  and the task is done when it is merged. Until now you had to push the branch yourself from the
-  folder of the project, where it is no more.
-
-- **Files that nobody needs are deleted.** When a task has not changed for 7 days, the files of
-  its copy go. Its changes stay, also those that are not committed, and the files are written
-  again when the task goes on. What git ignores does not come back, such as installed packages.
-  This cannot be switched off. The files stay while an agent, a review or a preview works with
-  them, in a folder without git, and when the copy has a `.env` file, a key or a database that
-  your folder does not have. **Settings › This computer** shows what all copies take, and
-  **Free space** deletes the files of all that are not in use at once, also those with such a
-  file.
-
-- Two folders of a workspace in one repository share one copy. Each had its own, and the
-  commit of the second undid the work of the first. A task that began before the update still
-  has two, so merge it before, and look at the result.
-
-- When you have taken a commit out of your branch, a task that began on it no longer brings it
-  back when it is merged.
-
-- A repository that an agent makes inside the copy is no longer merged as an empty entry. Its files
-  were lost. The agent is asked to put it right.
-
-- An agent sees the branches of your repository as they were when the task started or last went
-  on. What you pull meanwhile, it finds the next time.
-
-- **Continue in a task** puts what it adds into the pull request of somebody else also when the
-  workspace uses no pull requests. There the work was merged past it.
 
 ### On a phone
 
