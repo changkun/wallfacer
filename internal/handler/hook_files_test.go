@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -160,15 +161,9 @@ func TestHookFiles_ATaskGoesOnAfterTheAnswer(t *testing.T) {
 			t.Fatalf("the task is %s, held at %+v", got.Status, got.HeldHooks)
 		}
 
-		// One that the person has started is not held up by it.
-		mine := a.createTask(t, "add a printer")
-		must(t, a.s.SetQueued(t.Context(), mine, true))
-		time.Sleep(time.Hour)
-		a.wantStarts(t, 1)
-
 		a.r.HoldHooks(nil, nil)
 		a.answerHooks(t, file, hookfile.Allowed, http.StatusOK, "")
-		a.wantStarts(t, 2)
+		a.wantStarts(t, 1)
 		if got := a.task(t, id); got.Status != store.TaskStatusInProgress || got.HeldHooks != nil {
 			t.Errorf("after the answer the task is %s, held at %+v", got.Status, got.HeldHooks)
 		}
@@ -181,8 +176,8 @@ func TestHookFiles_NothingStartsByItself(t *testing.T) {
 		_, file := a.bringHooks(t, "hooks: {made: [{run: make}]}")
 		a.r.HoldHooks(nil, file)
 		a.createTask(t, "add a parser")
-		time.Sleep(time.Hour)
-		wantTold(t, told()) // nothing would start by itself
+		time.Sleep(time.Minute) // after an hour the board would be closed, and open with this as no news
+		wantTold(t, told())     // nothing would start by itself
 		wantReply(t, a.do(http.MethodPut, "/automation", `{"autoimplement":true}`), http.StatusOK, "")
 		time.Sleep(time.Hour)
 		a.wantStarts(t, 0)
@@ -193,17 +188,27 @@ func TestHookFiles_NothingStartsByItself(t *testing.T) {
 			t.Errorf("what waits for the person is %+v", day)
 		}
 
-		// One that the person has started is not held up by it.
-		mine := a.createTask(t, "add a printer")
-		must(t, a.s.SetQueued(t.Context(), mine, true))
-		time.Sleep(time.Hour)
-		a.wantStarts(t, 1)
-
 		a.r.HoldHooks(nil, nil)
 		a.answerHooks(t, file, hookfile.Allowed, http.StatusOK, "")
-		a.wantStarts(t, 2)
+		a.wantStarts(t, 1)
 		time.Sleep(time.Hour)
 		wantTold(t, told())
+	})
+}
+
+// What a person has started is not held up, although it had to wait for room.
+func TestHookFiles_WhatThePersonHasStarted(t *testing.T) {
+	waits(t, func(t *testing.T, a *api, _ func() []notice.Notice) {
+		_, file := a.bringHooks(t, "hooks: {made: [{run: make}]}")
+		a.r.HoldHooks(nil, file)
+		a.createTask(t, "add a parser")
+		mine := a.createTask(t, "add a printer")
+		must(t, a.s.SetQueued(t.Context(), mine, true))
+		wantReply(t, a.do(http.MethodPut, "/automation", `{"autoimplement":true}`), http.StatusOK, "")
+		time.Sleep(time.Hour)
+		if runs := a.r.RunCalls(); !slices.Equal(runs, []uuid.UUID{mine}) {
+			t.Errorf("%v were started, want only %s", runs, mine)
+		}
 	})
 }
 
