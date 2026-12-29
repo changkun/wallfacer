@@ -16,6 +16,9 @@ import { escapeHtml } from './html';
 
 function markdown(html: boolean): MarkdownIt {
   const md = new MarkdownIt({ html, linkify: true, highlight: (code, name) => highlightCode(code, name) ?? '' });
+  // Only an address that is written with its https:// is a link. README.md and main.rs look like
+  // websites as well, and git@github.com like somebody's mail.
+  md.linkify.set({ fuzzyLink: false, fuzzyEmail: false }).add('//', null);
 
   // A diagram is drawn later, from the source in the page; see ui/diagram/diagrams.ts. As in the
   // rest of the text, only one in a file loads pictures of other websites.
