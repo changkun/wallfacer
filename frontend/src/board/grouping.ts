@@ -17,6 +17,7 @@ import type { GroupBy } from './view';
 export type Group = GroupOf<Placed>;
 
 const STATUSES = Object.keys(COLUMNS) as ColumnId[];
+const EVERYTHING: Head = { id: 'all', name: 'Tasks' };
 /** What wants the person first, where tasks of every state stand together. */
 const TOGETHER: ColumnId[] = ['waiting', 'progress', 'backlog', 'done'];
 
@@ -63,13 +64,14 @@ export function useGrouping() {
       case 'person': return personHead(card.team ? card.team.owner : people.value?.you ?? '');
       case 'tag': { const tag = labelTag(card.tags); return tag ? { id: tag, name: tag, tile: tag } : { id: '', name: 'No tag' }; }
       case 'model': return modelHead(card);
-      case 'none': return { id: 'all', name: 'Tasks' };
+      case 'none': return EVERYTHING;
     }
   }
   /** Those that are there also with nothing in them. */
   function always(by: GroupBy): Head[] {
     if (by === 'status') return STATUSES.filter((id) => id !== 'done' || board.view.finished !== 'none').map(statusHead);
     if (by === 'project') return projects.open.map((p) => projects.headOf(p.id));
+    if (by === 'none') return [EVERYTHING];
     return by === 'person' && people.value ? [personHead(people.value.you)] : [];
   }
 

@@ -13,7 +13,7 @@ import BoardLanes from './BoardLanes.vue';
 import BoardList from './BoardList.vue';
 import { useDropping } from './dropping';
 import { ONE_COLUMN } from './folding';
-import { useBranchFacts } from './facts';
+import { useBranchFacts } from './branchFacts';
 import { useGrouping } from './grouping';
 import type { Parts } from './parts';
 
@@ -24,7 +24,8 @@ const { rows } = parts.grouping;
 const oneColumn = useMedia(ONE_COLUMN);
 
 const nothingShown = computed(() => board.filtered && Object.values(board.columns).every((c) => !c.shown.length));
-const isEmpty = computed(() => !board.cards.length && !board.view.empty && board.view.finished === 'all');
+/** Four empty columns say on a computer what a board is; a phone would have a page of nothing. */
+const isEmpty = computed(() => oneColumn.value && !board.cards.length && !board.view.empty && board.view.finished === 'all');
 </script>
 
 <template>

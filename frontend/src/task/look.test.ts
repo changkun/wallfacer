@@ -2,7 +2,7 @@ import { beforeEach, expect, test } from 'vitest';
 import { alerts, control, press, Refusal, serve, settle, show, stores, wordsOf, type Answers } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import type { LookFile } from '../api/types.gen';
-import { useBranchFacts } from '../board/facts';
+import { useBranchFacts } from '../board/branchFacts';
 import { useTaskStore } from '../stores/tasks';
 import { useDialogStore } from '../ui/dialog';
 import { useToastStore } from '../ui/toast';
