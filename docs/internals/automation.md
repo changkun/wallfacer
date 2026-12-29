@@ -51,7 +51,7 @@ The watcher `messages` (`internal/handler/automation_messages.go`) runs whatever
 2. It has the tasks go on that a person has written to and that could not go on at once, for example because their work was landing or the server had stopped. This needs no free place.
 3. It has the waiting tasks go on that another task has asked something, or answered. This needs a free place, like a task of the backlog, and comes before the backlog.
 
-A task that has used up its cost or tokens stays, and so does one that has had its [turns without a person](task-lifecycle.md#messages-between-tasks).
+A task that has had its [turns without a person](task-lifecycle.md#messages-between-tasks) stays.
 
 A task whose agent waits for an answer is not finished. The watcher auto-submit passes over it.
 
