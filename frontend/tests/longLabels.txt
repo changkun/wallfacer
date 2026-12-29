@@ -189,6 +189,3 @@ ui/shortcuts.ts: Resume or retry
 ui/shortcuts.ts: Save or send
 ui/shortcuts.ts: Search and run commands
 ui/shortcuts.ts: Switch between Board and Plan
-whiteboard/OpenDrawing.vue: Delete this drawing?
-whiteboard/ShapesPanel.vue: Import Excalidraw library…
-whiteboard/ShapesPanel.vue: Save selection as shape
