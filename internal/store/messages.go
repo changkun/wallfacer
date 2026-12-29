@@ -164,8 +164,8 @@ func (t *Task) dropWaiting(about MessageTopic) {
 
 // goOn puts a task to work on the messages that wait. What a test and a review
 // found out was about the work as it is now, which only a message aside leaves
-// alone. When a person has spoken, the counts of failed tests and of turns without
-// a person begin again.
+// alone. When a person has spoken, the counts of failed tests, of failed hooks and of
+// turns without a person begin again.
 func (t *Task) goOn() {
 	t.enter(TaskStatusInProgress)
 	if slices.ContainsFunc(t.WaitingMessages(), func(m Message) bool { return !m.Aside }) {
@@ -173,7 +173,7 @@ func (t *Task) goOn() {
 		t.clearReview()
 	}
 	if t.hasWord() {
-		t.TestFailCount, t.Alone = 0, 0
+		t.TestFailCount, t.HookRounds, t.Alone = 0, 0, 0
 		t.hearPerson()
 	} else {
 		t.Alone++

@@ -195,7 +195,7 @@ func (b *Board) ServeOutput(w http.ResponseWriter, r *http.Request, id uuid.UUID
 
 // ServeHookOutput answers with what a run of a hook has printed, once it has ended.
 func (b *Board) ServeHookOutput(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	printed, err := b.store.HookOutput(r.Context(), id, r.PathValue("run"))
+	printed, err := b.store.HookOutput(r.Context(), id, r.PathValue("run"), 0)
 	switch {
 	case errors.Is(err, store.ErrHookRunNotFound), errors.Is(err, fs.ErrNotExist):
 		fail(w, r, failHookOutput, err)

@@ -77,7 +77,7 @@ func TestLandingHooks_WhatTheAgentHears(t *testing.T) {
 	if at == nil || filepath.Base(at[1]) != "unit-tests.log" {
 		t.Fatalf("the agent does not know where the output is: %v", at)
 	}
-	stored, err := b.store.HookOutput(t.Context(), got.ID, got.Hooks[0].ID)
+	stored, err := b.store.HookOutput(t.Context(), got.ID, got.Hooks[0].ID, 0)
 	if all := readFile(at[1]); err != nil || all != string(stored) || !strings.HasPrefix(all, "the first line") || !strings.HasSuffix(all, "fixed.txt is missing") {
 		t.Errorf("the agent finds %d bytes, and %d are stored (%v)", len(all), len(stored), err)
 	}

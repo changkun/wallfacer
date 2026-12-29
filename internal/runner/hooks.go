@@ -34,7 +34,7 @@ func (t taskRecord) runHook(ctx context.Context, hook hooks.Hook, on hooks.Work)
 	if err != nil {
 		return hookEnd{}, err
 	}
-	run := store.HookRun{Name: hook.Label(), Moment: on.Moment, Of: hook.Of(), Folder: on.Folder, Trees: map[string]string{on.Folder: tree}}
+	run := store.HookRun{Name: hook.Label(), Kind: hook.Kind(), Moment: on.Moment, Of: hook.Of(), Folder: on.Folder, Trees: map[string]string{on.Folder: tree}}
 	task, err := t.read()
 	if err != nil {
 		return hookEnd{}, err
@@ -49,7 +49,7 @@ func (t taskRecord) runHook(ctx context.Context, hook hooks.Hook, on hooks.Work)
 	end := hookEnd{}
 	end.how, end.err = hook.Exec(ctx, on, &printed)
 	end.output = printed.String()
-	t.check("how a hook has ended", t.store.EndHook(t.ctx, t.id, run.ID, end.how, end.output))
+	t.check("how a hook has ended", t.store.EndHook(t.ctx, t.id, run.ID, store.HookEnd{Outcome: end.how, Outputs: []string{end.output}}))
 	return end, nil
 }
 

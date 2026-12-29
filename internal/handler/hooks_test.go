@@ -63,7 +63,7 @@ func TestHookOutput_OfARunThatHasEnded(t *testing.T) {
 	at := "/hooks/" + run + "/output"
 	wantReply(t, a.get(id, at), http.StatusNotFound, `"code":"hook_output_not_found"`)
 
-	must(t, a.s.EndHook(t.Context(), id, run, hooks.Failed, "<b>2 tests</b> have failed"))
+	must(t, a.s.EndHook(t.Context(), id, run, store.HookEnd{Outcome: hooks.Failed, Outputs: []string{"<b>2 tests</b> have failed"}}))
 	rec := a.get(id, at)
 	wantReply(t, rec, http.StatusOK, "<b>2 tests</b> have failed")
 	if kind := rec.Header().Get("Content-Type"); kind != "text/plain; charset=utf-8" {
