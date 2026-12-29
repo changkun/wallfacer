@@ -40,6 +40,7 @@ export const EVIDENCE: Record<EvidenceKind, string> = { picture: 'Screenshot', t
 export const FAILURE: Record<FailureCategory, string> = {
   timeout: 'Timed out',
   budget_exceeded: 'Budget used up',
+  stopped: 'Stopped',
   silent: 'The agent did not respond',
   worktree_setup: 'The working copy could not be set up',
   container_crash: 'The agent stopped unexpectedly',

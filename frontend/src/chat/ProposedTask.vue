@@ -9,8 +9,8 @@ import { TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { call } from '../stores/call';
 import { useTaskStore } from '../stores/tasks';
-import { useTaskActions } from '../task/actions';
 import { taskName } from '../task/dependencies';
+import { lackedRoom } from '../task/taskForm';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import type { ProposedTask } from './proposals';
@@ -26,17 +26,16 @@ const props = defineProps<{
   folders: string[];
 }>();
 const tasks = useTaskStore();
-const { run } = useTaskActions();
 
 const row = ref<HTMLElement | null>(null);
 const making = useAction(async (start: boolean) => {
   const { title, text: prompt, id: proposal } = props.task;
-  const task = await call('POST /tasks', { body: { title, prompt, from_chat: { chat: props.chat, proposal } } });
+  const task = await call('POST /tasks', { body: { title, prompt, from_chat: { chat: props.chat, proposal }, ...(start && { start }) } });
   tasks.put(task);
   await nextTick();
   row.value?.querySelector('a')?.focus(); // the button that was pressed is gone
-  if (start && task.status === 'backlog') await run(task, 'start');
-}, { failed: 'The task was not created.' });
+  return task;
+}, { failed: 'The task was not created.', done: (task, start) => (start ? lackedRoom([task]) : '') });
 const status = computed(() => props.made && TASK_STATUS[props.made.status]);
 </script>
 

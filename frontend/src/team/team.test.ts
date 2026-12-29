@@ -48,7 +48,7 @@ async function says(view: SharedBoardView | null, state: TeamBoardState = 'here'
 }
 /** What an open task asks for. */
 const about = together({
-  'GET /tasks/{id}/events': historyOf([]), 'GET /tasks/{id}/spans': { spans: [] }, 'GET /tasks/{id}/turn-usage': [], 'GET /tasks/{id}/commits': [], 'GET /tasks/{id}/diff': { diff: '', behind_counts: {} },
+  'GET /tasks/{id}/events': historyOf([]), 'GET /tasks/{id}/evidence': { requirements: [] }, 'GET /tasks/{id}/spans': { spans: [] }, 'GET /tasks/{id}/turn-usage': [], 'GET /tasks/{id}/commits': [], 'GET /tasks/{id}/diff': { diff: '', behind_counts: {} },
   'GET /tasks/{id}/oversight': { status: 'pending' }, 'GET /tasks/{id}/pr': { repositories: [], offered: false },
   'GET /tasks/{id}/shipping': { ways: [] }, 'GET /tasks/{id}/review/transcript': { session_id: '', running: false, forks: [] },
 });

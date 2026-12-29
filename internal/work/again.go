@@ -26,17 +26,7 @@ func CanBeginAgain(status store.TaskStatus) bool {
 // unless it is empty. The next run goes on where the last one stopped. With fresh it does not,
 // and the working copies are removed first, with the work in them.
 func (w *Work) BeginAgain(ctx context.Context, id uuid.UUID, prompt string, fresh bool) error {
-	again := func(h held) error {
-		task, err := h.hasRun(ctx, id)
-		if err != nil {
-			return err
-		}
-		if err := h.w.ws.Tasks.ResetTaskForRetry(ctx, id, cmp.Or(prompt, task.Prompt), fresh); err != nil {
-			return err
-		}
-		h.left(ctx, task, store.TaskStatusBacklog, store.TriggerUser)
-		return nil
-	}
+	again := func(h held) error { return h.beginAgain(ctx, id, prompt, fresh) }
 	if !fresh {
 		return w.alone(again)
 	}
@@ -51,6 +41,29 @@ func (w *Work) BeginAgain(ctx context.Context, id uuid.UUID, prompt string, fres
 		return err
 	}
 	return w.empty(task, again)
+}
+
+func (h held) beginAgain(ctx context.Context, id uuid.UUID, prompt string, fresh bool) error {
+	task, err := h.hasRun(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := h.w.ws.Tasks.ResetTaskForRetry(ctx, id, cmp.Or(prompt, task.Prompt), fresh); err != nil {
+		return err
+	}
+	h.left(ctx, task, store.TaskStatusBacklog, store.TriggerUser)
+	return nil
+}
+
+// RunAgain puts a task that has run back into the backlog and has an agent begin with it. When
+// it cannot begin, because there is no room for one more, it stays in the backlog.
+func (w *Work) RunAgain(ctx context.Context, id uuid.UUID) error {
+	return w.alone(func(h held) error {
+		if err := h.beginAgain(ctx, id, "", false); err != nil {
+			return err
+		}
+		return h.start(ctx, id, store.TriggerUser, nil)
+	})
 }
 
 // hasRun returns a task that can go back to the backlog.

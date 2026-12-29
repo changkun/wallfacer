@@ -22,6 +22,11 @@ import (
 // does work that a hook has not passed, but that is still kept up to date.
 func TestAutomation_LeavesWorkThatWasCutOff(t *testing.T) {
 	t.Parallel()
+	ended := func(category store.FailureCategory) func(context.Context, *store.Store, uuid.UUID) error {
+		return func(ctx context.Context, s *store.Store, id uuid.UUID) error {
+			return s.SetTaskFailureCategory(ctx, id, category)
+		}
+	}
 	hook := func(how hooks.Outcome) func(context.Context, *store.Store, uuid.UUID) error {
 		return func(ctx context.Context, s *store.Store, id uuid.UUID) error {
 			run, err := s.BeginHook(ctx, id, store.HookRun{Name: "make test", Moment: hooks.Done, Of: "a", Folder: "/repo"})
@@ -41,10 +46,9 @@ func TestAutomation_LeavesWorkThatWasCutOff(t *testing.T) {
 			becomes func(context.Context, *store.Store, uuid.UUID) error
 			acts    bool
 		}{
-			"": {func(context.Context, *store.Store, uuid.UUID) error { return nil }, true},
-			"hung": {func(ctx context.Context, s *store.Store, id uuid.UUID) error {
-				return s.SetTaskFailureCategory(ctx, id, store.FailureCategorySilent)
-			}, false},
+			"":                {ended(""), true},
+			"hung":            {ended(store.FailureCategorySilent), false},
+			"stopped":         {ended(store.FailureCategoryStopped), false},
 			"passes a hook":   {hook(hooks.Passed), true},
 			"fails a hook":    {hook(hooks.Failed), name == "sync"},
 			"no hook can run": {hook(hooks.Impossible), name == "sync"},

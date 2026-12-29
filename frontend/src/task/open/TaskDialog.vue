@@ -4,7 +4,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import type { TaskRecord } from '../../api/types';
 import { useThreadStore } from '../../comments/threads';
-import { waitsForHost } from '../../landing/line';
+import { useWay } from '../../landing/way';
 import { ago, dateTime, duration } from '../../lib/format';
 import { TASK_STATUS } from '../../lib/labels';
 import { useNow } from '../../lib/useNow';
@@ -24,7 +24,7 @@ import { useResource } from '../../ui/resource';
 import { hasWork } from '../actions';
 import { taskName, useDependencies } from '../dependencies';
 import { takesMessages, unreadOf } from '../messages';
-import { notesOf } from '../notes';
+import { besideState, notesOf } from '../notes';
 import { takenBackBy } from '../takeBack';
 import { agentOfTurn } from '../turns';
 import TaskNotes from '../TaskNotes.vue';
@@ -42,7 +42,6 @@ import { timelineOf } from './spans';
 import OpenSection from './OpenSection.vue';
 import TaskSide from './TaskSide.vue';
 import TaskTimeline from './TaskTimeline.vue';
-import VerificationTab from './VerificationTab.vue';
 
 const props = defineProps<{
   task: TaskRecord;
@@ -58,18 +57,21 @@ const team = useTeamStore();
 const rules = useRulesStore();
 const waitsFor = useDependencies();
 const now = useNow();
+const way = useWay();
 
 const TABS = [
   { id: 'overview', label: 'Overview' }, { id: 'activity', label: 'Activity' }, { id: 'changes', label: 'Changes' }, { id: 'preview', label: 'Preview' },
-  { id: 'verification', label: 'Verification' }, { id: 'events', label: 'History' },
+  { id: 'events', label: 'History' },
 ];
+/** Tabs of earlier versions, which old links name, and where their content is now. */
+const FORMER: Record<string, string> = { verification: 'overview' };
 // A task that no agent has worked on has nothing to show on the others.
 const untouched = computed(() => props.task.kind === 'routine'
   || (props.task.status === 'backlog' && !props.task.turns && !props.task.retry_history?.length));
 // The app runs from the working copy, which is gone once the work has landed.
 const runs = computed(() => !!previews.of(props.task.id) || (hasWork(props.task) && !props.task.deleted_at && !['done', 'cancelled'].includes(props.task.status)));
 const tabs = computed(() => TABS.filter((t) => (untouched.value ? t.id === 'overview' || t.id === 'events' : t.id !== 'preview' || runs.value)));
-const current = computed(() => tabs.value.find((t) => t.id === props.tab)?.id
+const current = computed(() => tabs.value.find((t) => t.id === (FORMER[props.tab ?? ''] ?? props.tab))?.id
   ?? (props.task.status === 'in_progress' ? 'activity' : 'overview'));
 
 const strip = ref<HTMLElement | null>(null);
@@ -136,16 +138,16 @@ const timeline = computed(() => timelineOf(spans.data.value ?? [], usage.data.va
 }));
 
 const status = computed(() => TASK_STATUS[props.task.status]);
-const notes = computed(() => (props.task.deleted_at ? [] : [...teamNotes(props.task, team, now.value), ...notesOf(props.task, {
-  now: now.value, dependencies: waitsFor(props.task), takenBack: takenBackBy(props.task, tasks.takingBack),
+const notes = computed(() => (props.task.deleted_at ? [] : besideState([...teamNotes(props.task, team, now.value), ...notesOf(props.task, {
+  now: now.value, dependencies: waitsFor(props.task), way: way(props.task), takenBack: takenBackBy(props.task, tasks.takingBack),
   turnsAlone: workspace.state?.workspace.turns_alone, implement: workspace.state?.automation.autoimplement, idleBy: rules.against('autoimplement'),
-})]));
+})])));
 const age = computed(() => {
   const { task } = props;
   if (task.deleted_at) return `In the trash since ${dateTime(task.deleted_at, now.value)}${task.purge_at ? `, permanently deleted ${dateTime(task.purge_at, now.value)}` : ''}`;
   const began = task.status === 'in_progress' ? runStart(history.value) : NaN;
   if (!Number.isNaN(began)) return `Running for ${duration(Math.max(1000, Math.floor((now.value - began) / 1000) * 1000))}`;
-  if (task.status === 'committing' || waitsForHost(task)) return `Accepted ${ago(task.landing?.accepted_at, now.value)}`;
+  if (task.status === 'committing') return `Merge started ${ago(task.landing?.accepted_at, now.value)}`;
   if (task.status === 'backlog') return `Created ${ago(task.created_at, now.value)}`;
   return `Updated ${ago(task.updated_at, now.value)}`;
 });
@@ -179,7 +181,6 @@ const age = computed(() => {
           <ActivityTab v-else-if="current === 'activity'" :task="task" :events="present" />
           <ChangesTab v-else-if="current === 'changes'" :task="task" :target="target" />
           <PreviewTab v-else-if="current === 'preview'" :task="task" :events="history" @write="write" />
-          <VerificationTab v-else-if="current === 'verification'" :task="task" :events="present" />
           <template v-else>
             <OpenSection v-if="!untouched" title="Timeline"><TaskTimeline :of="spans" :timeline="timeline" /></OpenSection>
             <HistoryTab :task="task" :events="history" />

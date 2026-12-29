@@ -11,7 +11,7 @@ const placesOf = (task: Landing): [string, LandingIn][] => (task.status === 'com
 export const heldFolders = (task: Landing): string[] => placesOf(task).filter(([, at]) => at.held).map(([folder]) => folder);
 
 /** What is done with the work of a task now, or its place in the line of a folder. */
-const goesOn = (task: Landing, place = 0) => (task.landing?.step ? LANDING_STEP[task.landing.step] : place ? nth(place) : 'Accepted');
+const goesOn = (task: Landing, place = 0) => (task.landing?.step ? LANDING_STEP[task.landing.step] : place ? nth(place) : 'Queued');
 
 /**
  * How far a task is that lands. Of several repositories the one with the longest

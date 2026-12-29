@@ -86,7 +86,7 @@ Beside this server, the same program contains one for several people, who sign i
 
 ## A Task From the First Click to the Merge
 
-1. **Create.** The console sends `POST …/tasks` to the board of its workspace. The store writes the task in state `backlog` and tells its subscribers, one of which is the stream that keeps the board up to date. A small agent finds a title meanwhile.
+1. **Create.** The console sends `POST …/tasks` to the board of its workspace. The store writes the task in state `backlog`, from which it starts at once if the request says so, and tells its subscribers, one of which is the stream that keeps the board up to date. A small agent finds a title meanwhile.
 2. **Start.** The user moves the card, or the automation does when there is room. Both go through `Work.Start`: the state changes to `in_progress`, and `Runner.RunBackground` starts a goroutine for the run.
 3. **Prepare.** The runner makes a working copy of each folder of the workspace, on the branch `task/` with the first eight letters of the task's id.
 4. **Work.** The runner starts the agent in the working copy, follows its output, and stores it with the tokens and commits. Each start is a turn. An agent that was cut off gets another one.

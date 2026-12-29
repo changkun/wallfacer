@@ -7,6 +7,7 @@ import type { Task, TaskRecord, TaskStatus } from '../api/types';
 import type { LookFile } from '../api/types.gen';
 import { useBoardStore } from '../board/board';
 import { canLeave, openPulls, waitsForHost } from '../landing/line';
+import { useWay, type Way } from '../landing/way';
 import { basename } from '../lib/paths';
 import { excuse, orAnyway, type Excused } from '../rules/anyway';
 import { useRulesStore } from '../rules/rules';
@@ -20,27 +21,31 @@ import { useDialogStore } from '../ui/dialog';
 import type { MenuItem } from '../ui/AppMenu.vue';
 import type { IconName } from '../ui/icons';
 import { taskName, useDependencies } from './dependencies';
-import { isCutOff } from './notes';
+import { isCutOff, isStopping } from './notes';
 import { landedIn, takenBackBy } from './takeBack';
 
 export type TaskAction =
-  | 'plan' | 'edit' | 'start' | 'resume' | 'test' | 'review' | 'done' | 'land' | 'sync' | 'retry' | 'archive' | 'unarchive' | 'cancel' | 'delete'
+  | 'plan' | 'edit' | 'start' | 'stop' | 'resume' | 'test' | 'review' | 'done' | 'land' | 'sync' | 'retry' | 'to-backlog' | 'archive' | 'unarchive' | 'cancel' | 'delete'
   | 'restore' | 'take-out' | 'take-back' | 'hand-over' | 'top';
 
 /** What the person has said about an action before it is done. */
 type Said = Excused<{ message?: string; criteria?: string; pull_request?: boolean }>;
 
-export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; title: string; danger?: boolean }> = {
+interface Named { label: string; icon: IconName; title: string; danger?: boolean }
+
+/** To accept the work of a task is called what becomes of it, see named. */
+export const TASK_ACTIONS: Record<Exclude<TaskAction, 'done'>, Named> = {
   plan: { label: 'Plan', icon: 'plan', title: 'Edit the prompt in a chat' },
   edit: { label: 'Edit', icon: 'edit', title: 'Edit the prompt and settings' },
   start: { label: 'Start', icon: 'play', title: 'Start an agent on this task' },
+  stop: { label: 'Stop', icon: 'stop', title: 'End the turn and keep the changes' },
   resume: { label: 'Resume', icon: 'play', title: 'Continue the agent’s session' },
   test: { label: 'Test', icon: 'test', title: 'Test the result with an agent' },
   review: { label: 'Review', icon: 'review', title: 'Review the result with several agents' },
-  done: { label: 'Accept', icon: 'check', title: 'Accept the work and merge it' },
-  land: { label: 'Bypass rule…', icon: 'shipping', title: 'Accept, and merge by the workspace’s setting instead of the organization’s rule' },
+  land: { label: 'Bypass rule…', icon: 'shipping', title: 'Merge by the workspace’s setting instead of the organization’s rule' },
   sync: { label: 'Sync', icon: 'refresh', title: 'Rebase on the base branch' },
-  retry: { label: 'Retry', icon: 'restore', title: 'Move it back to the backlog' },
+  retry: { label: 'Retry', icon: 'restore', title: 'Start an agent on it again' },
+  'to-backlog': { label: 'Move to backlog', icon: 'back', title: 'Edit it before it starts again' },
   archive: { label: 'Archive', icon: 'archive', title: 'Move it to the archive' },
   unarchive: { label: 'Unarchive', icon: 'restore', title: 'Move it back to the board' },
   restore: { label: 'Restore', icon: 'restore', title: 'Restore it from the trash' },
@@ -48,11 +53,17 @@ export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; t
   'take-out': { label: 'Remove from queue', icon: 'back', title: 'Do not merge it yet' },
   'take-back': { label: 'Revert', icon: 'back', title: 'Undo its changes with a new task' },
   'hand-over': { label: 'Hand over…', icon: 'team', title: 'Assign it to a teammate' },
-  cancel: { label: 'Cancel', icon: 'stop', title: 'Stop the work and discard its changes', danger: true },
+  cancel: { label: 'Cancel', icon: 'close', title: 'End the task and discard its changes', danger: true },
   delete: { label: 'Delete', icon: 'trash', title: 'Move it to the trash', danger: true },
 };
 
-type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'landing' | 'commit_hashes' | 'merges' | 'shared'>;
+export const ACCEPT: Record<Way, Named> = {
+  merge: { label: 'Merge', icon: 'merge', title: 'Commit the changes and merge them into the branch' },
+  pull: { label: 'Create pull request', icon: 'pull', title: 'Commit the changes and open a pull request' },
+  update: { label: 'Update pull request', icon: 'pull', title: 'Commit the changes and push them to the pull request' },
+};
+
+type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'last_test_result' | 'landing' | 'commit_hashes' | 'merges' | 'shared'>;
 
 /** Whether an agent has a working copy for the task, with changes that are nowhere else. */
 export const hasWork = (task: Pick<Task, 'worktree_paths'>) => Object.keys(task.worktree_paths ?? {}).length > 0;
@@ -78,12 +89,12 @@ export function actionsFor(task: State): TaskAction[] {
   const team = !!task.shared && 'hand-over';
   const offered: Record<TaskStatus, (TaskAction | false)[]> = {
     backlog: ['start', 'plan', 'edit', 'top', team, 'delete'],
-    in_progress: [team, 'cancel', 'delete'],
+    in_progress: [!isStopping(task) && 'stop', team, 'cancel', 'delete'],
     committing: [canLeave(task) && 'take-out'],
     waiting: [!waitsForHost(task) && 'done', !waitsForHost(task) && 'land', resume, 'test', !!task.session_id && 'review', copy && 'sync', team, 'cancel', 'delete'],
-    failed: [resume, 'retry', copy && 'sync', team, 'cancel', 'delete'],
-    done: ['archive', undo, 'retry', 'delete'],
-    cancelled: ['retry', 'archive', undo, 'delete'],
+    failed: [resume, 'retry', 'to-backlog', copy && 'sync', team, 'cancel', 'delete'],
+    done: ['archive', undo, 'retry', 'to-backlog', 'delete'],
+    cancelled: ['retry', 'to-backlog', 'archive', undo, 'delete'],
   };
   const main = mainActionFor(task);
   const all = offered[task.status].filter((a) => a !== false);
@@ -94,12 +105,17 @@ export function actionsFor(task: State): TaskAction[] {
 export const STEPS: ReadonlySet<TaskAction> = new Set<TaskAction>(['plan', 'start', 'resume', 'test', 'done', 'retry']);
 
 /** The rare ones and those that destroy something, which an open task keeps in its menu. */
-export const RARE: ReadonlySet<TaskAction> = new Set<TaskAction>(['top', 'sync', 'land', 'hand-over', 'take-back', 'cancel', 'delete']);
+export const RARE: ReadonlySet<TaskAction> = new Set<TaskAction>(['top', 'to-backlog', 'sync', 'land', 'hand-over', 'take-back', 'cancel', 'delete']);
 
-export const menuOf = (ids: readonly TaskAction[]): MenuItem<TaskAction>[] => ids.map((id, i) => ({
-  id, label: TASK_ACTIONS[id].label, icon: TASK_ACTIONS[id].icon, danger: TASK_ACTIONS[id].danger,
-  separated: !!TASK_ACTIONS[id].danger && !TASK_ACTIONS[ids[i - 1]]?.danger,
-}));
+export function menuOf<A extends TaskAction>(ids: readonly A[], named: (id: A) => Named): MenuItem<A>[] {
+  return ids.map((id, i) => {
+    const { label, icon, danger } = named(id);
+    return { id, label, icon, danger, separated: !!danger && !(i && named(ids[i - 1]).danger) };
+  });
+}
+
+/** Whether its agent was ended in the middle of the work. A test that was stopped leaves the work as it was. */
+const isHalfDone = (task: State) => isCutOff(task) && !(task.failure_category === 'stopped' && task.last_test_result);
 
 /** The one that moves the task forward, which a card offers as a button. A task that is over needs none. */
 export function mainActionFor(task: State): TaskAction | null {
@@ -107,7 +123,7 @@ export function mainActionFor(task: State): TaskAction | null {
   if (task.archived || task.kind === 'routine' || task.shared?.left) return null;
   switch (task.status) {
     case 'backlog': return 'start';
-    case 'waiting': return isCutOff(task) && task.session_id ? 'resume' : waitsForHost(task) ? null : 'done';
+    case 'waiting': return isHalfDone(task) && task.session_id ? 'resume' : waitsForHost(task) ? null : 'done';
     case 'failed': return task.session_id ? 'resume' : 'retry';
     default: return null;
   }
@@ -122,6 +138,10 @@ export function useTaskActions() {
   const config = useConfigStore();
   const waitsFor = useDependencies();
   const rules = useRulesStore();
+  const way = useWay();
+
+  /** What an action is called for a task. */
+  const named = (task: Parameters<typeof way>[0], what: TaskAction): Named => (what === 'done' ? ACCEPT[way(task)] : TASK_ACTIONS[what]);
 
   /** Whether a rule has the work land otherwise than the workspace has chosen, and has exceptions. */
   const landsByRule = (task: State) => {
@@ -133,7 +153,7 @@ export function useTaskActions() {
   async function ask(task: Task, what: TaskAction): Promise<Said | null> {
     const agreed = async (question: Parameters<typeof dialog.confirm>[0]) => (await dialog.confirm(question) ? {} : null);
     switch (what) {
-      case 'start': {
+      case 'start': case 'retry': {
         // One that cannot be looked up counts as open, and the person decides.
         await Promise.all((task.depends_on ?? []).map((id) => tasks.load(id).catch(() => null)));
         const open = waitsFor(task).filter((d) => d.state !== 'done');
@@ -156,7 +176,7 @@ export function useTaskActions() {
       case 'done': {
         if (task.landing?.stop?.problem !== 'message') return {};
         const message = await dialog.prompt({
-          title: 'Commit message', message: 'The agent could not write one. Leave empty to try again.', placeholder: 'Fix the weekly total', confirmLabel: 'Accept',
+          title: 'Commit message', message: 'The agent could not write one. Leave empty to try again.', placeholder: 'Fix the weekly total', confirmLabel: named(task, 'done').label,
         });
         return message === null ? null : { message: message.trim() };
       }
@@ -212,8 +232,9 @@ export function useTaskActions() {
         ui.handOverTaskId = task.id;
         return undefined;
       case 'restore': return shown(task, { deleted: false });
-      case 'start': return shown(task, { status: 'in_progress' });
-      case 'retry': return shown(task, { status: 'backlog' });
+      // One that is over goes back to the backlog, and starts from there.
+      case 'start': case 'retry': return shown(task, { status: 'in_progress' });
+      case 'to-backlog': return shown(task, { status: 'backlog' });
       case 'cancel': return shown(task, { status: 'cancelled' });
       case 'archive': return shown(task, { archived: true });
       case 'unarchive': return shown(task, { archived: false });
@@ -224,6 +245,7 @@ export function useTaskActions() {
         // The board says itself why it was not moved.
         if (!await board.moveToTop(task.id)) throw new Dropped();
         return undefined;
+      case 'stop': return call('POST /tasks/{id}/stop', { id: task.id, body: { wait: true } });
       case 'done': case 'land': return accept(task, said);
       case 'take-back': {
         const made = await call('POST /tasks/{id}/take-back', { id: task.id });
@@ -234,7 +256,10 @@ export function useTaskActions() {
       default: return call(`POST /tasks/{id}/${what}`, { id: task.id });
     }
   };
-  const options = { failed: 'The task was not changed.', key: (task: Task) => task.id };
+  const options = {
+    failed: (_: Task, what: TaskAction) => (what === 'start' || what === 'retry' ? 'The task was not started.' : 'The task was not changed.'),
+    key: (task: Task) => task.id,
+  };
   // What takes the task out of sight says where it went, and can be taken back.
   const away = useAction(perform, {
     ...options,
@@ -267,5 +292,5 @@ export function useTaskActions() {
     return (what === 'archive' || what === 'delete' ? away : here).run(task, what, { ...said, ...more });
   }
 
-  return { run, busy, offered };
+  return { run, busy, offered, named, menu: (task: Task, ids: readonly TaskAction[]) => menuOf(ids, (id) => named(task, id)) };
 }

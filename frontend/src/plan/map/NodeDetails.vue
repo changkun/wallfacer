@@ -8,7 +8,7 @@ import { nextRun, timesText, useRoutineActions } from '../../routines/schedule';
 import { useRulesStore } from '../../rules/rules';
 import type { Spec } from '../../stores/specs';
 import { useTaskStore } from '../../stores/tasks';
-import { mainActionFor, TASK_ACTIONS, useTaskActions, type TaskAction } from '../../task/actions';
+import { mainActionFor, useTaskActions, type TaskAction } from '../../task/actions';
 import { loadPulls } from '../../task/pull';
 import AppIcon from '../../ui/AppIcon.vue';
 import AppMenu from '../../ui/AppMenu.vue';
@@ -38,9 +38,11 @@ const specActions = computed(() => (props.node.kind === 'spec' ? specActionsOf(p
 const task = computed<TaskRecord | null>(() => (props.node.kind === 'task' ? tasks.find(props.node.ref) ?? null : null));
 if (props.node.kind === 'task') tasks.load(props.node.ref).catch(() => { /* Then nothing is offered for it. */ });
 const taskActions = useTaskActions();
-const main = computed(() => (task.value ? mainActionFor(task.value) : null));
-const rest = computed(() => (task.value ? taskActions.offered(task.value) : []).filter((a) => a !== main.value)
-  .map((id) => ({ id, label: TASK_ACTIONS[id].label, icon: TASK_ACTIONS[id].icon, danger: TASK_ACTIONS[id].danger })));
+const main = computed(() => {
+  const id = task.value && mainActionFor(task.value);
+  return id && { id, ...taskActions.named(task.value!, id) };
+});
+const rest = computed(() => (task.value ? taskActions.menu(task.value, taskActions.offered(task.value).filter((a) => a !== main.value?.id)) : []));
 async function act(what: TaskAction) {
   if (task.value && await taskActions.run(task.value, what)) emit('changed');
 }
@@ -77,7 +79,7 @@ const shownPulls = computed(() => (pulls.data.value?.some((of) => of.pull_reques
         <button type="button" class="btn quiet" @click="emit('open')">Open</button>
       </template>
       <template v-else-if="task">
-        <button v-if="main" type="button" class="btn sm" :title="TASK_ACTIONS[main].title" :disabled="taskActions.busy(task)" @click="act(main)">{{ TASK_ACTIONS[main].label }}</button>
+        <button v-if="main" type="button" class="btn sm" :title="main.title" :disabled="taskActions.busy(task)" @click="act(main.id)">{{ main.label }}</button>
         <template v-if="task.kind === 'routine'">
           <button type="button" class="btn sm" :disabled="routine.busy(task)" @click="routine.runNow(task)">Run now</button>
           <AppSwitch :on="!!task.routine_enabled" label="On schedule" :busy="routine.busy(task)" @change="routine.schedule(task, { enabled: $event })" />

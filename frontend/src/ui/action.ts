@@ -6,7 +6,7 @@ import { useToastStore } from './toast';
 
 export interface ActionOptions<Args extends unknown[], T> {
   /** What did not happen, as in "The task was not started." */
-  failed: string;
+  failed: string | ((...args: Args) => string);
   /** What happened, when the screen does not show it by itself. */
   done?: string | ((result: T, ...args: Args) => string);
   /** Offers to take it back, beside done. */
@@ -48,7 +48,8 @@ export function useAction<Args extends unknown[], T>(work: (...args: Args) => Pr
       result = await work(...args);
     } catch (e) {
       if (e instanceof Dropped) return false;
-      error.value = `${options.failed} ${reason(e)}`;
+      const failed = typeof options.failed === 'function' ? options.failed(...args) : options.failed;
+      error.value = `${failed} ${reason(e)}`;
       if (!options.inline) toasts.push(error.value, { kind: 'error' });
       return false;
     } finally {

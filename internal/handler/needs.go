@@ -230,6 +230,8 @@ func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) stop {
 		return stop{why: "“" + hook.Name + "” did not finish", do: "Run it again, or review the work yourself"}
 	case t.FailureCategory == store.FailureCategorySilent:
 		return stop{why: "The agent did not respond and was stopped", do: "Send it a message to continue"}
+	case t.IsStopped():
+		return stop{why: "You stopped the agent", do: "Send it a message to continue"}
 	case ready && b.lacksReview(t, true):
 		return stop{why: "The work is not reviewed yet", do: "Have it reviewed"}
 	case ready && t.Evidence.NotChecked > 0:

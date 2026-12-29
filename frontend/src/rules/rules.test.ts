@@ -118,7 +118,7 @@ describe('the settings of a workspace', () => {
     const dialog = await settings('one');
     expect(dialog.textContent).toContain('Rules of Acme');
     expect([...dialog.querySelectorAll('.rule-list li')].map(wordsOf)).toEqual([
-      expect.stringMatching(/^Changes are merged by pull request \(no exceptions\) ?In app, changes are merged by pull request, overriding the Shipping setting\.$/), 'Commits record who accepted the work',
+      expect.stringMatching(/^Changes are merged by pull request \(no exceptions\) ?In app, changes are merged by pull request, overriding the Shipping setting\.$/), 'Commits record who approved the work',
     ]);
   });
 

@@ -203,7 +203,10 @@ const (
 	FailureCategoryModelCredential FailureCategory = "model_credential_missing"
 	// FailureCategorySilent marks a task that waits because its agent printed nothing for
 	// too long and was ended.
-	FailureCategorySilent  FailureCategory = "silent"
+	FailureCategorySilent FailureCategory = "silent"
+	// FailureCategoryStopped marks a task whose person has ended the turn of its agent. It is
+	// set as soon as they ask for it, so also while the agent still ends.
+	FailureCategoryStopped FailureCategory = "stopped"
 	FailureCategoryUnknown FailureCategory = "unknown"
 )
 
@@ -220,6 +223,7 @@ func ParseFailureCategory(raw string) (FailureCategory, bool) {
 		FailureCategoryCommit,
 		FailureCategoryModelCredential,
 		FailureCategorySilent,
+		FailureCategoryStopped,
 		FailureCategoryUnknown:
 		return category, true
 	default:
@@ -594,7 +598,10 @@ const (
 
 // OversightPhase is a logical grouping of related agent activities within a task run.
 type OversightPhase struct {
+	// Timestamp is when the first thing that belongs to it was done, or when its turn began where
+	// the output has no times.
 	Timestamp time.Time `json:"timestamp"`
+	Turn      int       `json:"turn,omitempty"` // the one it begins in; summaries of earlier versions have none
 	Title     string    `json:"title"`
 	Summary   string    `json:"summary"`
 	ToolsUsed []string  `json:"tools_used,omitempty"`

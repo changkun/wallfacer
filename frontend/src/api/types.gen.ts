@@ -1367,7 +1367,7 @@ export interface ExecutionEnvironment {
 }
 
 /** FailureCategory identifies the root cause of a task failure. */
-export type FailureCategory = 'agent_error' | 'budget_exceeded' | 'commit_error' | 'container_crash' | 'model_credential_missing' | 'silent' | 'sync_error' | 'timeout' | 'unknown' | 'worktree_setup';
+export type FailureCategory = 'agent_error' | 'budget_exceeded' | 'commit_error' | 'container_crash' | 'model_credential_missing' | 'silent' | 'stopped' | 'sync_error' | 'timeout' | 'unknown' | 'worktree_setup';
 
 export interface FileChanged {
   path: string;
@@ -2394,7 +2394,13 @@ export interface OtherDevices {
 
 /** OversightPhase is a logical grouping of related agent activities within a task run. */
 export interface OversightPhase {
+  /**
+   * Timestamp is when the first thing that belongs to it was done, or when its turn began where
+   * the output has no times.
+   */
   timestamp: string;
+  /** the one it begins in; summaries of earlier versions have none */
+  turn?: number;
   title: string;
   summary: string;
   tools_used?: string[];
