@@ -25,7 +25,7 @@ type Step = 'check' | 'merge' | 'release';
 const open = ref<Step | null>(null);
 
 interface Shown { id: Step; name: string; icon: IconName; hue: string; value: string; code?: boolean; /** Nothing happens here. */ off?: boolean }
-const unchecked = computed(() => (props.proposed ? 'Set by each workspace' : 'No check'));
+const unchecked = computed(() => (props.proposed ? 'Set by each workspace' : 'None'));
 const steps = computed<Shown[]>(() => {
   const { shipping: { land, release, command }, check } = props;
   return [
@@ -66,7 +66,7 @@ const cards = computed(() => {
         </component>
         <div v-if="open === step.id && !fixed" class="flow__open" :style="{ '--of-step': step.hue }">
           <label v-if="step.id === 'check'" class="flow__field">
-            <span>Command that must pass before a merge</span>
+            <span title="Must pass before a merge">Command</span>
             <input :value="check" class="field flow__command" type="text" :placeholder="unchecked" autocomplete="off" spellcheck="false" @change="emit('check', ($event.target as HTMLInputElement).value.trim())">
           </label>
           <div v-else class="flow__cards">
@@ -77,9 +77,8 @@ const cards = computed(() => {
             </button>
           </div>
           <label v-if="step.id === 'release' && shipping.release === 'tag'" class="flow__field">
-            <span>Release command</span>
+            <span title="Runs in place of pushing the tag. {version} becomes the version.">Command</span>
             <input v-model="command" class="field flow__command" type="text" :placeholder="proposed ? 'Set by each workspace' : 'make release VERSION={version}'" autocomplete="off" spellcheck="false" @change="change({ command: command.trim() })">
-            <small>Optional. Without one, Wallfacer pushes the tag. <code>{version}</code> becomes the version.</small>
           </label>
         </div>
       </template>
@@ -213,10 +212,6 @@ button.flow__step:hover {
   gap: 6px;
   color: var(--ink-2);
   font-size: var(--fs-sm);
-}
-.flow__field small {
-  color: var(--ink-3);
-  font-size: inherit;
 }
 .flow__command {
   width: 100%;

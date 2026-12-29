@@ -34,7 +34,7 @@ test('each pull request and each task in line has the one fact that matters', as
       work('far behind', { place: 13 }),
     ],
   }));
-  expect(rows('On the way').map((r) => r.replace(' #8', ''))).toEqual([
+  expect(rows('Pending').map((r) => r.replace(' #8', ''))).toEqual([
     'queued 1st in the merge queue, about 6m',
     'broken 1 of 6 checks failed',
     'asked anna and bob requested changes',
@@ -53,10 +53,10 @@ test('each pull request and each task in line has the one fact that matters', as
 test('a pull request of somebody else opens for a review', async () => {
   const theirs = (over = {}) => work('', { task: null, pull: aPull({ title: 'Fix a typo', ...over }) });
   await open(aPage({ others: [theirs({ waits_for_me: true }), theirs({ number: 9, title: 'Newer tools' })], others_total: 60 }));
-  expect(rows('Waiting for you')).toEqual(['Fix a typo Waiting for your review Review #8']);
-  expect(rows('By others')).toEqual(['Newer tools 5 checks passed #9']);
-  expect(part('By others').querySelector('[title="anna"]')).toBeTruthy();
-  expect(wordsOf(part('By others'))).toContain('the last 2 of 60');
+  expect(rows('Waiting')).toEqual(['Fix a typo Waiting for your review Review #8']);
+  expect(rows('Others')).toEqual(['Newer tools 5 checks passed #9']);
+  expect(part('Others').querySelector('[title="anna"]')).toBeTruthy();
+  expect(wordsOf(part('Others'))).toContain('the last 2 of 60');
   for (const way of ['Fix a typo', 'Review']) expect(control(way).getAttribute('href')).toBe('/shipping/review?folder=/code/tally&number=8');
   expect(control('#8 on GitHub').getAttribute('href')).toBe('https://github.example/octo/tally/pull/8');
 });
@@ -99,7 +99,7 @@ test('without releases, what comes onto the branch stands above what is on it', 
     await open(aPage({ repositories: [aRepository(none)], coming }), { 'GET /shipping/record': record });
     return [...document.querySelectorAll('main h2')].map(wordsOf);
   };
-  expect(await shown([work('Quote in a reply')])).toEqual(['On the way', 'Commits']);
+  expect(await shown([work('Quote in a reply')])).toEqual(['Pending', 'Commits']);
   expect(control('Connect…')).toBeTruthy();
   expect(document.querySelector('[aria-label^="Commits over time"]')).not.toBeNull();
   expect(control('New logo')).toBeTruthy();
@@ -114,14 +114,14 @@ test('the number is the true one, and the commits beyond the page are loaded in 
   const asked = () => server.calls.filter((c) => c.call === 'GET /shipping/changes').map((c) => c.query);
   expect(heading()).toBe('70 commits since v0.7.0');
   expect(rows('Commits')).toHaveLength(30);
-  await press('Show more 40 commits left');
+  await press('More');
   expect(rows('Commits')).toHaveLength(60);
   expect(asked()).toEqual([{ folder: '/code/tally', after: '40' }]);
-  await press('Show more 10 commits left');
+  await press('More');
   expect(rows('Commits')).toHaveLength(70);
   expect(rows('Commits').at(-1)).toContain('Commit 69');
   expect(asked().at(-1)).toEqual({ folder: '/code/tally', after: '65' });
-  expect(() => control(/^Show more/)).toThrow();
+  expect(() => control('More')).toThrow();
 });
 
 test('commits have the color of their kind in the chart and in the list', async () => {
@@ -141,14 +141,14 @@ test('only what waits for a press needs the person', async () => {
       work('is told', { pull: aPull({ checks: { state: 'failed', passed: 0, failed: 1, running: 0, no_result: 0 } }) }), work('merges', { place: 1, step: 'check' }),
     ],
   }));
-  expect(rows('Waiting for you')).toEqual(['merge it Approved, 5 checks passed Merge #8']);
-  expect(rows('On the way')).toHaveLength(3);
+  expect(rows('Waiting')).toEqual(['merge it Approved, 5 checks passed Merge #8']);
+  expect(rows('Pending')).toHaveLength(3);
 });
 
 test('a branch that fails names the tasks that can be the reason', async () => {
   const failure = { commit: commit(3), subject: 'store: one lock', since: minutesAgo(20), tasks: [{ id: 't1', title: 'New logo' }], others: true, repair: null };
   await open(aPage({ repositories: [aRepository({ failure })] }));
-  expect(wordsOf(part('main is failing'))).toMatch(/^main has been failing since .+33333333 store: one lock · from New logo or a commit without a task ?Checks ?Fix it$/);
+  expect(wordsOf(part('main is failing'))).toMatch(/^main has been failing since .+33333333 store: one lock · from New logo or a commit without a task ?Checks ?Fix$/);
   expect(control('New logo', part('main is failing')).getAttribute('href')).toContain('task=t1');
   expect(facts()[0]).toBe('main is failing');
 });
@@ -173,17 +173,17 @@ test('a press has an agent repair the branch, and the page names the task', asyn
   const page = aPage({ repositories: [aRepository({ failure })] });
   const server = await open(page, { 'POST /shipping/repair': { task: { id: 't9', title: 'Repair the checks of main' }, works: true } });
   Object.assign(page.repositories[0]!, { failure: { ...failure, repair: { id: 't9', title: 'Repair the checks of main' } } });
-  await press('Fix it');
+  await press('Fix');
   expect(server.sent('POST /shipping/repair')).toEqual([{ folder: '/code/tally' }]);
   expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The agent of “Repair the checks of main” is working on it']);
   expect(control('Repair the checks of main', part('main is failing')).getAttribute('href')).toContain('task=t9');
-  expect(() => control('Fix it')).toThrow();
+  expect(() => control('Fix')).toThrow();
 });
 
 test('what a pull request needs is sent to the agent of its task', async () => {
   const pull = aPull({ ready: true, merge: 'now', review: 'changes_requested', asked_by: ['anna'], tell: true });
   const server = await open(aPage({ coming: [work('Faster search', { pull })] }), { 'POST /shipping/tell': { task: { id: 'Faster search', title: 'Faster search' }, works: false } });
-  await press('Send to agent');
+  await press('Fix');
   expect(server.sent('POST /shipping/tell')).toEqual([{ folder: '/code/tally', number: 8 }]);
   expect(useToastStore().toasts.map((t) => t.message)).toEqual(['Sent to the agent of “Faster search”']);
 });
@@ -192,8 +192,8 @@ test('an agent goes on with the pull request of somebody else', async () => {
   const theirs = (over = {}) => ({ repository: 'tally', task: null, place: 0, pull: aPull({ title: 'Newer tools', author: 'bob', ...over }) });
   const page = aPage({ others: [theirs({ continue: true }), theirs({ number: 9, title: 'Typo' })], others_total: 2 });
   const server = await open(page, { 'POST /shipping/continue': { task: { id: 't9', title: 'Newer tools' }, works: true } });
-  expect(rows('By others')[1]).not.toContain('Continue');
-  await press('Continue in a task');
+  expect(rows('Others')[1]).not.toContain('Fix');
+  await press('Fix');
   expect(server.sent('POST /shipping/continue')).toEqual([{ folder: '/code/tally', number: 8 }]);
   expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The agent of “Newer tools” is working on it']);
 });
@@ -204,8 +204,8 @@ test('a pull request that is behind is updated by a press', async () => {
     coming: [work('search', { pull: behind() }), work('soon', { pull: behind({ merge: 'when_ready' }) }), work('waits', { pull: behind({ review: 'needed' }) })],
     others: [{ repository: 'tally', task: null, place: 0, pull: aPull({ number: 9, behind: true }) }], others_total: 1,
   }), { 'POST /tasks/search/sync': { status: 'syncing' } });
-  expect(rows('Waiting for you')).toEqual(['search Behind main Update #8', 'soon Behind main Merge when ready #8']);
-  expect([...rows('On the way'), ...rows('By others')]).toEqual(['waits Waiting for a review #8', 'Quote in a reply Behind main #9']);
+  expect(rows('Waiting')).toEqual(['search Behind main Update #8', 'soon Behind main Auto-merge #8']);
+  expect([...rows('Pending'), ...rows('Others')]).toEqual(['waits Waiting for a review #8', 'Quote in a reply Behind main #9']);
   const loads = () => server.calls.filter((c) => c.call === 'GET /shipping').length;
   const before = loads();
   await press('Update');
@@ -222,11 +222,11 @@ test('of several repositories one is shown, and the address names it', async () 
   const chosen = () => textsIn(part('Repositories').querySelector('[aria-current="true"]')!);
   // Without a choice it is the one that has something to release.
   expect([chosen(), heading()]).toEqual(['tally Checks on main passed 6 unreleased', '6 commits since v0.7.0']);
-  expect(rows('On the way')).toEqual(['queued Pushing']);
+  expect(rows('Pending')).toEqual(['queued Pushing']);
   await press(/^web/);
   expect(router.currentRoute.value.query.repository).toBe('web');
   expect([chosen(), heading()]).toEqual(['web Checks on trunk passed trunk', 'Nothing new on trunk in 30 days']);
-  expect(rows('On the way')).toEqual(['page Conflicts with trunk #8']);
+  expect(rows('Pending')).toEqual(['page Conflicts with trunk #8']);
   await press(/^tally(?! on)/);
   await press('Release…');
   expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Release tally');
@@ -347,7 +347,7 @@ test('a release waits for the hooks that would follow it to be allowed', async (
   await press('Release…');
   await press('Release v0.7.1');
   expect(alerts().join()).toContain('tally was not released. The hooks of this repository are not allowed yet.');
-  await press('Allow hooks…');
+  await press('Allow…');
   expect(document.querySelector('[role="dialog"]')).toBeNull();
   const { editWorkspaceId, hooksToRead } = useUiStore();
   expect([editWorkspaceId, hooksToRead]).toEqual(['one', '/code/tally']);
@@ -420,7 +420,7 @@ test('a version opens its commits and what its tag started', async () => {
   await press('v0.8.0');
   expect(control('Image').getAttribute('href')).toBe('https://github.example/Image');
   expect(rows('Releases').join()).toContain('one lock');
-  await press('Show more');
+  await press('More');
   expect(rows('Releases').join()).toMatch(/one lock.*Two menus/);
   expect(server.calls.filter((c) => c.call === 'GET /shipping/changes').map((c) => c.query)).toEqual([
     { folder: '/code/tally', release: 'v0.8.0', after: '0' }, { folder: '/code/tally', release: 'v0.8.0', after: '1' },
@@ -433,7 +433,7 @@ test('each environment names the commit that runs there', async () => {
     { environment: 'staging', commit: commit(3), at: minutesAgo(65), url: 'https://staging.example', state: 'passed' as const, waits: false },
   ];
   await open(aPage({ repositories: [aRepository({ deployed })] }));
-  expect(rows('Waiting for you')).toEqual([expect.stringMatching(/^production Waiting for approval.* Approve/)]);
+  expect(rows('Waiting')).toEqual([expect.stringMatching(/^production Waiting for approval.* Approve/)]);
   await tab('Releases');
   expect([...part('Deployments').querySelectorAll('li')].map(textsIn)).toEqual(['Waiting for approval production Approve · 1111111', 'Deployed staging 1h ago · 3333333']);
   expect(part('Deployments').querySelector('a[href="https://staging.example"]')).toBeTruthy();
@@ -441,7 +441,7 @@ test('each environment names the commit that runs there', async () => {
 
 test('each step of the way to a release is changed on the page', async () => {
   const server = await open(aPage(), { 'PUT /api/workspaces/one': aWorkspace('one', ['/srv/app']).workspace }, '/shipping?tab=setup');
-  expect(['Merge', 'Release'].map((step) => wordsOf(control(new RegExp(`^${step} `), part('Setup'))))).toEqual(['Merge On this computer', 'Release No releases']);
+  expect(['Merge', 'Release'].map((step) => wordsOf(control(new RegExp(`^${step} `), part('Setup'))))).toEqual(['Merge Local', 'Release None']);
   await press(/^Merge/, part('Setup'));
   await press(/^Push/, part('Setup'));
   await press(/^Release/, part('Setup'));

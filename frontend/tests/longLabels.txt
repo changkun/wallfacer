@@ -57,15 +57,6 @@ plan/map/specActions.ts: Create a task from it
 plan/map/specActions.ts: Mark as complete
 plan/map/specActions.ts: Mark it as ready to dispatch
 plan/map/specActions.ts: Reopen as draft
-preview/AppPage.vue: Open in new tab
-preview/ProgramForm.vue: Start command Must listen on the port in PORT or {port}
-preview/RunningApp.vue: Edit start command…
-preview/RunningApp.vue: Run hooks and restart
-production/RepairDialog.vue: Discard this task?
-production/SourceForm.vue: App URL Reported as down when it fails to respond twice in a row, or returns an error.
-production/SourceForm.vue: Auth token Create one in Sentry under Personal Tokens, with read access to issues and events.
-production/SourceForm.vue: Command Prints one line of JSON per error, with an id and a title See the guide
-production/SourceForm.vue: Organization The organization slug. For a self-hosted Sentry, its full URL.
 routines/RoutineDialog.vue: Use an example
 routines/RunTimes.vue: Time of day
 schedule/EntryDialog.vue: Does not repeat
@@ -143,13 +134,6 @@ shell/WhoseWorkspace.vue: Choose an owner
 shell/WorkspaceDialog.vue: Share notes with agents
 shell/WorkspaceLimits.vue: Turns without you before a pause
 shell/WorkspaceReview.vue: Record approval in commits
-shipping/ReleaseDialog.vue: Reason Only owners can release. Your reason is recorded in the tag.
-shipping/ShipFlow.vue: Command that must pass before a merge
-shipping/ShipFlow.vue: Release command Optional. Without one, Wallfacer pushes the tag. {version} becomes the version.
-shipping/UnreleasedTab.vue: Show more left
-shipping/record.ts: Not approved by a person
-shipping/record.ts: With an exception
-shipping/review/ReadingPart.vue: Review with agents
 steps/StepChain.vue: failed thinking tokens
 task/BudgetField.vue: Cost US dollars
 task/IssueLine.vue: Close when the work is merged

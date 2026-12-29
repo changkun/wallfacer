@@ -19,7 +19,7 @@ const needs = computed(() => needsOf(props.page, props.production));
 </script>
 
 <template>
-  <section v-if="needs.any" class="card needs" aria-label="Waiting for you">
+  <section v-if="needs.any" class="card needs" aria-label="Waiting">
     <ul>
       <AddressDown v-for="d in needs.down" :key="d.note.fault.id" :note="d.note" :source="d.source" @changed="$emit('errorsChanged')" />
       <BranchFailure

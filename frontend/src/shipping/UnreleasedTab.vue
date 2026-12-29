@@ -47,14 +47,11 @@ const hueOf = computed(() => huesOf(props.repository));
   <ShippingSection v-if="shown.length" title="Commits" :bare="!works.own.length && !works.others.length">
     <ChangeRows :changes="shown" :folder="repository.folder" :hue-of="hueOf" />
   </ShippingSection>
-  <button v-if="shown.length && left > 0" type="button" class="btn quiet at-edge unreleased__more" :disabled="loading.busy()" @click="showMore">Show more <span>{{ plural(left, 'commit') }} left</span></button>
+  <button v-if="shown.length && left > 0" type="button" class="btn quiet at-edge unreleased__more" :title="`${plural(left, 'commit')} left`" :disabled="loading.busy()" @click="showMore">More</button>
 </template>
 
 <style scoped>
 .unreleased__more {
   margin-top: 8px;
-}
-.unreleased__more > span {
-  color: var(--ink-3);
 }
 </style>

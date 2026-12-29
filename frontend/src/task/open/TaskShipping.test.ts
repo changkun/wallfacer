@@ -29,7 +29,7 @@ test('the stages of a pull request, each with its fact', async () => {
     pull: aPull({ checks, review: 'changes_requested', asked_by: ['anna'], reviews: 1 }),
     stages: [stage('pull', 'done'), stage('pull_checks', 'failed'), stage('review', 'failed'), stage('queue', 'ahead'), stage('branch', 'ahead'), stage('released', 'ahead')],
   })]);
-  expect(stages()).toEqual(['Pull request #8', 'Checks 1 of 5 failed', 'Review anna requested changes', 'Merge queue', 'On main', 'Released']);
+  expect(stages()).toEqual(['Pull request #8', 'Checks 1 of 5 failed', 'Review anna requested changes', 'Queue', 'On main', 'Released']);
   expect(control('#8').getAttribute('href')).toBe('https://github.example/octo/tally/pull/8');
   expect(says()).not.toContain('Create pull request');
 });
@@ -72,9 +72,9 @@ test('a review is read, sent to the agent and answered', async () => {
   const server = await open(() => [told ? { ...inReview, pull: aPull({ ...inReview.pull, tell: false }) } : inReview], {
     'GET /shipping/reviews': REVIEWS, 'POST /shipping/reviews/answer': {}, 'POST /shipping/tell': () => { told = true; return { task: { id: 't1', title: 'Greet' }, works: true }; },
   }, { result: 'It is a map now.' });
-  await press('Send to agent');
+  await press('Fix');
   expect(server.sent('POST /shipping/tell')).toEqual([{ folder: '/code/tally', number: 8 }]);
-  expect(() => control('Send to agent')).toThrow();
+  expect(() => control('Fix')).toThrow();
 
   await press('Review: anna requested changes');
   expect(says()).toContain('store.go:42');

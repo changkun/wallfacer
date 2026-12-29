@@ -40,7 +40,7 @@ test('the page of a commit has its files, who accepted it and its checks', async
   expect(control('Open file').getAttribute('href')).toBe('/files?file=/code/tally/a.go');
   expect([...part('Record')!.querySelectorAll('dl > *')].map(wordsOf)).toEqual([
     'Task', 'Retries', 'Approved', 'by Anna Berg', 'Tested', 'by an agent, make check', 'Reviewed', 'by agents, 2 findings',
-    'Reviewed by a person', 'a.sql', 'Exception', 'not by a pull request (the site was down)',
+    'Files reviewed', 'a.sql', 'Exception', 'not by a pull request (the site was down)',
   ]);
   expect(control('Retries').getAttribute('href')).toBe(`/board?task=${TASK}`);
   expect(wordsOf(part('Checks')!)).toContain('lint');

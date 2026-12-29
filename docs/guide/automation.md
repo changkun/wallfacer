@@ -74,7 +74,7 @@ An [organization](rules.md) can name such files too. Those of both count. A chan
 
 ### Fixing failed checks
 
-This needs the [connection to GitHub](configuration.md#github), and looks every two minutes. The agent of a task gets the checks that failed in its pull request, a conflict with the branch, and the reviews that ask for something. When the branch itself fails because of tasks, the switch does what **Fix it** on the page [Shipping](shipping.md#when-the-branch-fails) does.
+This needs the [connection to GitHub](configuration.md#github), and looks every two minutes. The agent of a task gets the checks that failed in its pull request, a conflict with the branch, and the reviews that ask for something. When the branch itself fails because of tasks, the switch does what **Fix** on the page [Shipping](shipping.md#when-the-branch-fails) does.
 
 - Everything is sent once. If the branch still fails after a repair, the next step is yours.
 - An agent that has had its [turns without you](board.md#messages-between-tasks) stops, and its card has "Paused after 5 turns". What failed then waits for your next message.

@@ -24,18 +24,18 @@ it('is suggested by an owner with a press, and not while it is written', async (
   const sent = await shipping('acme', null);
   expect(words()).toContain('Not suggested');
   await press(/^Check/);
-  await fill(field('Command that must pass before a merge'), 'make check');
+  await fill(field('Command'), 'make check');
   expect(sent()).toEqual([]);
   await press('Suggest to members');
   expect(sent()).toEqual([{ shipping: byPull }]);
   expect(document.querySelector('.card-foot')!.textContent).toBe('Suggested to membersRemove');
 
-  await fill(field('Command that must pass before a merge'), 'make test');
+  await fill(field('Command'), 'make test');
   expect(words()).toContain('Unsaved changes');
   await press('Remove');
   expect(sent().at(-1)).toEqual({ shipping: null });
   // What was written is not lost with it.
-  expect(textIn(field('Command that must pass before a merge'))).toBe('make test');
+  expect(textIn(field('Command'))).toBe('make test');
   await press('Suggest to members');
   expect(sent().at(-1)).toEqual({ shipping: { ...byPull, check: 'make test' } });
 });
@@ -43,16 +43,16 @@ it('is suggested by an owner with a press, and not while it is written', async (
 it('says why a suggestion was not taken, and keeps what was written', async () => {
   await shipping('acme', byPull, true);
   await press(/^Check/);
-  await fill(field('Command that must pass before a merge'), 'make test');
+  await fill(field('Command'), 'make test');
   await press('Suggest to members');
   expect(alerts().join()).toContain('The release command needs {version}.');
-  expect(textIn(field('Command that must pass before a merge'))).toBe('make test');
+  expect(textIn(field('Command'))).toBe('make test');
   expect(words()).toContain('Unsaved changes');
 });
 
 it('is read by a member, who cannot change it', async () => {
   await shipping('chess', byPull);
-  expect([...document.querySelectorAll('.flow__value')].map((v) => v.textContent)).toEqual(['make check', 'Pull request', 'No releases']);
+  expect([...document.querySelectorAll('.flow__value')].map((v) => v.textContent)).toEqual(['make check', 'Pull request', 'None']);
   expect(document.querySelector('.card input, .card button')).toBeNull();
 });
 
