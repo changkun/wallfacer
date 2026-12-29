@@ -748,6 +748,15 @@ describe('the overview', () => {
   });
 });
 
+it('has one open field, for the agent, until somebody answers the team', async () => {
+  const remarks: Remark[] = [{ id: 'r1', person: 'bo', name: 'Bo', text: 'Does it read tabs?', sent: '2026-12-25T10:00:00Z' }];
+  await open({ remarks }, { 'POST /tasks/{id}/remarks/read': null }, 'overview');
+  const fields = () => [...document.querySelectorAll('[contenteditable="true"], textarea')].map((f) => f.getAttribute('aria-label'));
+  expect(fields()).toEqual(['Message to the agent']);
+  await press('Reply');
+  expect(fields()).toEqual(['Reply to the team', 'Message to the agent']);
+});
+
 describe('beside the task', () => {
   it('stand the tasks that take its work back, and whose work it takes back', async () => {
     const other = useTaskStore();
