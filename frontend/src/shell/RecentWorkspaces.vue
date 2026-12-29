@@ -5,6 +5,7 @@ import { workspaceSettings } from '../lib/links';
 import { shortPath } from '../lib/workspaceName';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useAction } from '../ui/action';
+import MarkTile from '../ui/MarkTile.vue';
 
 const router = useRouter();
 const workspaces = useWorkspacesStore();
@@ -20,35 +21,24 @@ function open(id: string, folders: string[]) {
 <template>
   <section v-if="workspaces.workspaces.length" class="recent" aria-label="Recent">
     <h2>Recent</h2>
-    <div class="card">
-      <div class="rows">
-        <button
-          v-for="w in workspaces.workspaces" :key="w.id" type="button" class="row clickable recent__row"
-          :disabled="opening.busy()" :title="w.folders.join('\n')" @click="open(w.id, w.folders)"
-        >
-          <span class="row-main">
-            <span class="row-title">{{ workspaces.partsOf(w.id).label }}</span>
-            <span v-for="path in w.folders" :key="path" class="row-help path-line">{{ shortPath(path) }}</span>
-            <span v-if="!w.folders.length" class="row-help">No folder</span>
-          </span>
-        </button>
-      </div>
+    <div class="list-rows">
+      <button
+        v-for="w in workspaces.workspaces" :key="w.id" type="button" class="list-row"
+        :disabled="opening.busy()" :title="w.folders.join('\n')" @click="open(w.id, w.folders)"
+      >
+        <MarkTile :name="workspaces.partsOf(w.id).label" />
+        <span class="list-row__name">{{ workspaces.partsOf(w.id).label }}</span>
+        <span class="list-row__beside path-line">{{ w.folders.map(shortPath).join(', ') || 'No folder' }}</span>
+      </button>
     </div>
   </section>
 </template>
 
 <style scoped>
 h2 {
-  margin: 0 0 8px;
+  margin: 0;
   font-size: var(--fs-base);
   font-weight: var(--fw-medium);
-}
-.recent__row {
-  width: 100%;
-  border-width: 1px 0 0;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
+  line-height: var(--h-control);
 }
 </style>

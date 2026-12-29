@@ -37,8 +37,11 @@ flowchart LR
 ## Rail
 
 Its width is `--rail-w`, folded `--rail-w-fold`; whether it is folded is
-remembered. It lies on the ground of the window, and its rows have an icon, a name
-and no frame. The row of the open page has a fill, also when the rail is folded.
+remembered. It lies on the ground of the window. Everything in it is a row of one height without
+a frame, with one line for the marks and one for the words: the workspace, the search, the pages,
+what runs and the menu at the foot. The branch is lower and paler, because it belongs to the
+workspace above it. The row of the open page has a fill, also when the rail is folded, and is the
+only one of the pages in medium weight.
 From top to bottom:
 
 - **The workspace** (`WorkspaceMenu.vue`) with the state of the connection, and
@@ -85,7 +88,8 @@ it only. The numbers and dots are those of the rail. The top bar has no menu but
 there once.
 
 **More is a sheet that comes from there** (`MoreSheet.vue`), under the thumb that opened it. It
-has what the bar has not, and nothing twice: the workspace with its branches, what runs, the
+has what the bar has not, and nothing twice. The workspace is its title, a button that opens the
+menu of workspaces, and below are its branches, what runs, the
 other pages, a newer version, the account where the server has a sign-in, and at its foot the search. The
 pages are entries like those of the bar (`PageTile.vue`), each with one press, also Settings and
 Docs, which the rail has in a menu. While the page shows one thing and the bar is away, the
@@ -219,11 +223,12 @@ letters counts only where a word begins (`lib/wordPlace.ts`), for finding and fo
 of a task, the path of a spec, the section of a page of the docs. A task has the
 mark of its state in place of the icon, and the state in words in the context;
 under a heading that says the state, the context says why it has it. The words of
-the text are marked in the name, and a match outside the name shows its place on a
-second line, without the marks of Markdown. The pointer and the arrows choose a row,
+the text are marked in the name, and a match outside the name shows its place in what is left of
+the line, without the marks of Markdown. So every row is one line, and the list does not
+jump between two heights. The pointer and the arrows choose a row,
 and a press anywhere on it opens it. The chosen one has a button for the menu of its
 other actions; on a phone it has none, since the opened thing has them. There the
-context stands below the name.
+context and the place of the match are a second line below the name.
 
 **Keys.** The focus stays in the field.
 
