@@ -168,7 +168,32 @@
   align-items: center;
   gap: 5px;
 }
-.task-card__over {
+.task-card__tag {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button.task-card__tag {
+  position: relative;
+  z-index: 1; /* above the link */
+  cursor: pointer;
+}
+button.task-card__tag:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.task-card__tag--err {
+  color: var(--err-ink);
+}
+.task-card__over,
+.task-card__tag--warn {
   color: var(--warn-ink);
 }
 .task-card__step {
