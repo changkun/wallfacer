@@ -4,7 +4,8 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import type { DocEntry } from '../api/types';
-import { ApiError, api, request } from '../api/client';
+import { ApiError, request } from '../api/client';
+import { call } from '../stores/call';
 import { enhanceMermaid, watchThemeReinit } from '../ui/diagram/diagrams';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu from '../ui/AppMenu.vue';
@@ -23,7 +24,7 @@ const router = useRouter();
 const slug = computed<string>((before) => (route.path.startsWith('/docs') ? /^\/docs\/(.+?)\/?$/.exec(route.path)?.[1] ?? FIRST : before ?? FIRST));
 const address = (entry: { slug: string }) => `/docs/${entry.slug}`;
 
-const list = useResource((signal) => api<DocEntry[]>('GET', '/api/docs', undefined, signal));
+const list = useResource((signal) => call('GET /api/docs', { signal }));
 const sectionOf = (entry: DocEntry) => entry.section || CATEGORY[entry.category] || entry.category;
 const sections = computed(() => {
   const all = list.data.value ?? [];
