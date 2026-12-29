@@ -72,13 +72,13 @@ func TestParts_AreTriedAgain(t *testing.T) {
 func TestParts_ComeBeforeTheBacklog(t *testing.T) {
 	t.Parallel()
 	a := newManagedAPI(t, t.TempDir())
-	wantReply(t, a.do(http.MethodPut, "/api/workspaces/"+a.ws, `{"max_parallel":1}`), http.StatusOK, "")
-	wantReply(t, a.do(http.MethodPut, "/automation", `{"autoimplement":true}`), http.StatusOK, `"autoimplement":true`)
 	lead := a.seed(t, store.TaskStatusWaiting, "lead")
 	task := a.seed(t, store.TaskStatusBacklog, "")
 	asks := a.seedPart(t, lead, "asks", store.TaskStatusWaiting)
 	part := a.seedPart(t, lead, "part", store.TaskStatusBacklog)
 	question := a.ask(t, asks, lead)
+	wantReply(t, a.do(http.MethodPut, "/api/workspaces/"+a.ws, `{"max_parallel":1}`), http.StatusOK, "")
+	wantReply(t, a.do(http.MethodPut, "/automation", `{"autoimplement":true}`), http.StatusOK, `"autoimplement":true`)
 	a.automate(t)
 
 	order := []uuid.UUID{lead, asks, part, task}

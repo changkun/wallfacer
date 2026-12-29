@@ -64,10 +64,13 @@ func (b *Board) goOnFirst(ctx context.Context) (comeFirst func() bool) {
 		_ = wentOn(id, b.work.GoOn(ctx, id, "", (*store.Task).HasNews)) // the others go on all the same
 	}
 	limit, may := b.record().TurnsAlone(), b.may(rules.Start)
-	tried := map[uuid.UUID]bool{} // one that could not start does not hold the others
+	// tried are those that do not start for a reason of their own, which do not hold the others.
+	// Those that had no room, or came after another one, still come before others a moment later.
+	tried := map[uuid.UUID]bool{}
 	b.whileRoom(waiting, func(id uuid.UUID) error {
-		tried[id] = true
-		return wentOn(id, b.work.GoOnWithRoom(ctx, id, func(t *store.Task) bool { return may && t.IsAsked(limit) }))
+		err := b.work.GoOnWithRoom(ctx, id, func(t *store.Task) bool { return may && t.IsAsked(limit) })
+		tried[id] = !isNoRoom(err)
+		return wentOn(id, err)
 	})
 	isNew := func(t store.Task) bool { return !tried[t.ID] }
 	asked := func() bool {
@@ -78,8 +81,13 @@ func (b *Board) goOnFirst(ctx context.Context) (comeFirst func() bool) {
 		ready[i] = part.ID
 	}
 	b.whileRoom(ready, func(id uuid.UUID) error {
-		tried[id] = true
-		return wentOn(id, b.work.Start(ctx, id, store.TriggerAutoPromote, func(t *store.Task) bool { return may && b.store.CanBegin(t) && !asked() }))
+		isLater := false
+		err := b.work.Start(ctx, id, store.TriggerAutoPromote, func(t *store.Task) bool {
+			isLater = asked()
+			return may && b.store.CanBegin(t) && !isLater
+		})
+		tried[id] = !isNoRoom(err) && !isLater
+		return wentOn(id, err)
 	})
 	return func() bool { return may && (asked() || slices.ContainsFunc(b.store.ReadyParts(ctx), isNew)) }
 }

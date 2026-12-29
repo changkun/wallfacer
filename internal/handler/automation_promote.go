@@ -171,7 +171,7 @@ func (b *Board) whileRoom(tasks []uuid.UUID, start func(uuid.UUID) error) (start
 		// other starts next to it.
 		trial := b.runner.LaunchBreakerOpen()
 		err := start(id)
-		if _, noRoom := errors.AsType[*work.NoRoomError](err); noRoom {
+		if isNoRoom(err) {
 			return started, true
 		}
 		switch {
@@ -187,6 +187,11 @@ func (b *Board) whileRoom(tasks []uuid.UUID, start func(uuid.UUID) error) (start
 		}
 	}
 	return started, false
+}
+
+func isNoRoom(err error) bool {
+	_, full := errors.AsType[*work.NoRoomError](err)
+	return full
 }
 
 // promoted counts a task that the automation has put to work, or that it could not.
