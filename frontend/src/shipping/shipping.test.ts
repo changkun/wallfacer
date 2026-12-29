@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { alerts, control, FakeStream, field, fill, later, press, Refusal, settle, textIn, textsIn, wordsOf, type Said } from '../../tests/page';
-import type { CheckState, HookRun, ShippingChange, ShippingChanges } from '../api/types.gen';
+import type { CheckState, HookRun, ShippingChanges } from '../api/types.gen';
 import type { Coming } from './facts';
 import { aChange, aPage, aPull, aRepository, commit, minutesAgo, openShipping as open, pressLine, work } from '../../tests/shipping';
 import { choose } from '../../tests/projects';
