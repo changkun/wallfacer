@@ -139,7 +139,15 @@
   overflow-wrap: normal;
 }
 .prose-content table[data-goes-on] {
-  mask-image: linear-gradient(to right, black calc(100% - 40px), transparent);
+  --before: 0px;
+  --after: 0px;
+  mask-image: linear-gradient(to right, transparent, black var(--before), black calc(100% - var(--after)), transparent);
+}
+.prose-content table[data-goes-on~='left'] {
+  --before: 40px;
+}
+.prose-content table[data-goes-on~='right'] {
+  --after: 40px;
 }
 .prose-content th,
 .prose-content td code {

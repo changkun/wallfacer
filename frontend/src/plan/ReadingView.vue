@@ -17,6 +17,7 @@ import AppSwitch from '../ui/AppSwitch.vue';
 import AtFoot from '../ui/AtFoot.vue';
 import { barIsTight, useBarCommands } from '../ui/bar';
 import InBar from '../ui/InBar.vue';
+import { useWideTables } from '../ui/goesOn';
 import { bringIntoView } from '../ui/motion';
 import BelowLine from './BelowLine.vue';
 import CommentMargin from './CommentMargin.vue';
@@ -127,6 +128,7 @@ async function paint() {
 watch([threads, shown, below, writing, wide, html], paint);
 onMounted(paint);
 watch([html, body], () => { void enhanceMermaid(body.value); }, { flush: 'post' });
+useWideTables(body, () => html.value);
 
 function toggle(id: string) {
   shown.value = shown.value === id ? '' : id;

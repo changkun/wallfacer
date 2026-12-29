@@ -472,6 +472,12 @@ describe('what a component may set by itself', () => {
     expect(rules.filter(({ does }) => /font-weight:\s*([5-9]\d\d|bold)|font:\s*([5-9]\d\d|bold)\b/.test(does)).map(({ at }) => at)).toEqual([]);
   });
 
+  it('a text with tables shows at which edge one goes on', () => {
+    const texts = walk(resolve(root, 'src'), '.vue').map(rel).filter((f) => /prose-content[^>]*v-html/.test(read(f)));
+    expect(texts.length).toBeGreaterThan(3);
+    expect(texts.filter((f) => !read(f).includes('useWideTables('))).toEqual([]);
+  });
+
   it('only the title of a page or a dialog is strong, and what is set as prose', () => {
     const strong = where('--fw-strong').filter((at) => !at.startsWith('prose.css'));
     expect(strong).toEqual([
