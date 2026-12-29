@@ -219,7 +219,7 @@ func TestReminderReachesAnOpenPage(t *testing.T) {
 	if err := json.Unmarshal(said(), &n, jsonopt.Read); err != nil {
 		t.Fatal(err)
 	}
-	if want := "In 10 minutes, " + start.Format("15:04") + " · Room 4"; n.Title != "Review" || n.Text != want {
+	if want := "In 10 minutes · Room 4"; n.Title != "Review" || n.Text != want {
 		t.Errorf("the reminder says %q, %q, want %q", n.Title, n.Text, want)
 	}
 	if !strings.HasPrefix(n.Path, "/schedule?") || !strings.Contains(n.Path, "event="+made.ID) {
@@ -250,10 +250,12 @@ func TestReminderSaysHowSoon(t *testing.T) {
 	now := time.Date(2026, 12, 25, 22, 0, 0, 0, time.Local)
 	day := func(d int) time.Time { return time.Date(2026, 12, d, 0, 0, 0, 0, time.Local) }
 	for want, e := range map[string]calendar.Event{
-		"Now, 22:00":                       {Start: now},
-		"In 1 minute, 22:01":               {Start: now.Add(time.Minute)},
-		"In 60 minutes, 23:00":             {Start: now.Add(time.Hour)},
-		"Began at 21:58":                   {Start: now.Add(-2 * time.Minute)},
+		"Now":                              {Start: now},
+		"In 1 minute":                      {Start: now.Add(time.Minute)},
+		"In 60 minutes":                    {Start: now.Add(time.Hour)},
+		"Began 1 minute ago":               {Start: now.Add(-time.Minute)},
+		"Began 90 minutes ago":             {Start: now.Add(-90 * time.Minute)},
+		"Began at 20:00":                   {Start: now.Add(-2 * time.Hour)},
 		"Today, 23:45":                     {Start: now.Add(105 * time.Minute)},
 		"Tomorrow, 09:00":                  {Start: now.Add(11 * time.Hour)},
 		"Tuesday, 29 December, 22:00":      {Start: now.AddDate(0, 0, 4)},

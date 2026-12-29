@@ -135,24 +135,16 @@ function taskOf(form: TaskForm): BodyOf<'POST /tasks'> & BatchTaskInput {
   return { prompt, ...given({ ...rest, project: form.project, about, title: about?.kind === 'issue' ? about.title : '' }) };
 }
 
-/** Makes what the form describes: a routine, or a task or one for each paragraph, which it returns. With start, agents begin with the tasks as far as there is room. */
-export async function create(form: TaskForm, start = false): Promise<Task[]> {
+/** Makes what the form describes: a routine, a task, or one for each paragraph. With start, agents begin with the tasks, now or when there is room. */
+export async function create(form: TaskForm, start = false): Promise<void> {
   if (form.begin === 'repeat') {
     await call('POST /routines', { body: routineOf(form) });
-    return [];
+    return;
   }
   const task = taskOf(form);
   const prompts = form.split ? paragraphs(form.prompt) : [];
-  if (prompts.length < 2) return [await call('POST /tasks', { body: { ...task, ...(start && { start }) } })];
-  return (await call('POST /tasks/batch', { body: { tasks: prompts.map((prompt) => ({ ...task, prompt })), ...(start && { start }) } })).tasks;
-}
-
-/** That some of the tasks that were to start had no room, or ''. */
-export function lackedRoom(made: readonly Task[]): string {
-  const started = made.filter((t) => t.status !== 'backlog').length;
-  if (started === made.length) return '';
-  const full = 'The limit of parallel tasks is reached.';
-  return made.length === 1 ? `${full} The task is in the backlog.` : `${full} ${started} of ${made.length} tasks started.`;
+  if (prompts.length < 2) await call('POST /tasks', { body: { ...task, ...(start && { start }) } });
+  else await call('POST /tasks/batch', { body: { tasks: prompts.map((prompt) => ({ ...task, prompt })), ...(start && { start }) } });
 }
 
 /** What the person has changed since the form was filled, for the server to change. */

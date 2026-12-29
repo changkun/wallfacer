@@ -5,6 +5,7 @@ import { computed, nextTick, onScopeDispose, toRef } from 'vue';
 import { useRouter } from 'vue-router';
 import { useSubject } from '../chat/subject';
 import { dateTime } from '../lib/format';
+import { ANSWER_PROBLEM } from '../lib/labels';
 import { useNow } from '../lib/useNow';
 import { here } from '../stores/openWorkspace';
 import { useAction } from '../ui/action';
@@ -22,7 +23,6 @@ import NoteTranscript from './NoteTranscript.vue';
 import RecordButton from './RecordButton.vue';
 import { deleteIfEmpty, writeUp, type Note } from './server';
 import { isCopy } from './shared';
-import WriteUpLine from './WriteUpLine.vue';
 
 const props = defineProps<{ note: Note }>();
 const emit = defineEmits<{ change: [Note] }>();
@@ -64,24 +64,33 @@ const writing = useAction(async () => {
   await typed.save();
   emit('change', await writeUp(props.note.id));
 }, { failed: 'The note was not summarized.', inline: true });
+/** It is one of the facts under the title, where it moves nothing: it can come while the person types. */
+const notSummarized = computed(() => {
+  const { problem } = props.note.write_up;
+  return writing.error.value || (problem ? `The note was not summarized. ${ANSWER_PROBLEM[problem]}` : '');
+});
 </script>
 
 <template>
   <header class="note__head">
     <input v-model="title" class="note__title" type="text" :placeholder="note.text ? 'Title' : note.name" aria-label="Title" autocomplete="off">
-    <button v-if="!copy && !note.write_up.state" type="button" class="btn ghost" title="Add a summary and propose tasks" :disabled="!something || writing.busy()" @click="writing.run()"><AppIcon name="text-style" :size="14" /> Summarize</button>
+    <template v-if="!copy">
+      <span v-if="note.write_up.state === 'writing'" class="note__summary" role="status"><AppIcon name="spinner" :size="13" /> Summarizing…</span>
+      <span v-else-if="note.write_up.state === 'planned'" class="note__summary" role="status">Summary after transcription</span>
+      <button v-else-if="note.write_up.state !== 'done'" type="button" class="btn ghost" title="Add a summary and propose tasks" :disabled="!something || writing.busy()" @click="writing.run()"><AppIcon name="text-style" :size="14" /> Summarize</button>
+    </template>
     <RecordButton v-if="!copy" :note="note" />
     <NoteMenu :note="note" :save="typed.save" @change="emit('change', $event)" @gone="typed.drop()" />
   </header>
   <p class="note__when">
     {{ dateTime(note.at, now) }}
     <span class="note__saved" role="status" :title="saved === 'Saved locally' ? 'Not sent to the team yet' : undefined">{{ saved }}</span>
+    <span v-if="notSummarized" class="note__failed" role="alert">{{ notSummarized }}</span>
   </p>
   <p v-if="error" class="note__error" role="alert">{{ error }} <button type="button" class="btn quiet" @click="typed.save()">Try again</button></p>
   <p v-if="note.broken" class="note__error" role="alert">The file note.json cannot be read. Time, people and proposals are missing; the text is complete.</p>
   <NoteConflict v-if="other" :mine="{ title, text }" :other="other" @mine="typed.keepMine()" @other="typed.keepOther()" />
   <NoteSound :note="note" @change="emit('change', $event)" />
-  <WriteUpLine :note="note" :busy="!something || writing.busy()" :error="writing.error.value" @again="writing.run()" />
 
   <div class="note__columns">
     <div class="note__main">
@@ -137,8 +146,23 @@ const writing = useAction(async () => {
   color: var(--err-ink);
   font-size: var(--fs-base);
 }
-.note__saved {
+.note__saved,
+.note__failed {
   margin-left: 8px;
+}
+.note__failed {
+  color: var(--err-ink);
+}
+/* As much room as the button has that it stands for. */
+.note__summary {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--h-control);
+  padding: 0 11px;
+  color: var(--ink-3);
+  font-size: var(--fs-base);
 }
 .note__main {
   --md-max: none; /* The page scrolls, and not the text in it. */

@@ -23,23 +23,21 @@ func IsSet(ctx context.Context, dir string) bool {
 	if set, known := read(dir); known {
 		return set
 	}
-	_, err := address(ctx, dir)
-	return err == nil
+	return address(dir).WithContext(ctx).Run() == nil
 }
 
 // Address returns where the remote of the repository in dir is, or "" when it has none. Git is
-// asked for it because a person can have other settings that replace a part of each address.
-func Address(ctx context.Context, dir string) string {
+// asked for it because a person can have other settings that replace a part of each address. There is
+// no context, because a caller who has gone meanwhile would hear that there is no remote.
+func Address(dir string) string {
 	if set, known := read(dir); known && !set {
 		return ""
 	}
-	at, _ := address(ctx, dir) // it fails when there is none
+	at, _ := address(dir).Output() // it fails when there is none
 	return at
 }
 
-func address(ctx context.Context, dir string) (string, error) {
-	return cmdexec.Git(dir, "remote", "get-url", "origin").WithContext(ctx).Output()
-}
+func address(dir string) *cmdexec.Cmd { return cmdexec.Git(dir, "remote", "get-url", "origin") }
 
 // read is IsSet without git, as far as that goes.
 func read(dir string) (set, known bool) {

@@ -3,7 +3,8 @@
 // is loading, that loading failed, or that there is nothing. A failed load is
 // never drawn as an empty list, and content that is there stays while it is
 // loaded again. While the server is away, the bar over the page gives the
-// reason once, and what is missing is loaded without a press when it is back.
+// reason once, and what is missing is still to come: it is loaded without a press
+// when the server is back.
 import { useConnection } from '../lib/connection';
 import LoadingLines from './LoadingLines.vue';
 import type { Resource } from './resource';
@@ -29,8 +30,7 @@ const connection = useConnection();
     <slot v-if="isEmpty?.(of.data.value as T)" name="empty" />
     <slot v-else :value="(of.data.value as T)" />
   </template>
-  <p v-else-if="of.error.value && connection.offline" class="load-wait">{{ failed }}</p>
-  <LoadingLines v-else-if="of.loading.value" :lines="lines" />
+  <LoadingLines v-else-if="of.loading.value || (of.error.value && connection.offline)" :lines="lines" />
 </template>
 
 <style scoped>
@@ -49,11 +49,5 @@ const connection = useConnection();
 .load-error__text {
   flex: 1 1 200px;
   min-width: 0;
-}
-.load-wait {
-  margin: 0;
-  padding: 14px 0;
-  font-size: var(--fs-base);
-  color: var(--ink-3);
 }
 </style>

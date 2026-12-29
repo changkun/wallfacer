@@ -59,8 +59,8 @@ function setSteps(change: Steps) {
       <AppSelect :model-value="remind" :options="choices" aria-label="Reminder" small :disabled="saving.busy()" @update:model-value="setReminder" />
     </div>
     <PlanSteps class="plan-field__steps" :steps="plan ?? {}" :busy="saving.busy()" @change="setSteps" />
-    <p v-if="plan && notificationsRefused" class="plan-field__note">
-      Notifications are blocked in this browser. Allow them in the browser’s settings.
+    <p v-if="plan?.remind !== undefined && notificationsRefused" class="plan-field__note">
+      Notifications are blocked in this browser. <RouterLink class="link" to="/settings?tab=notifications">Settings</RouterLink>
     </p>
     <p v-if="elsewhere" class="plan-field__note">Set up in workspace {{ elsewhere }}. A change moves it to this workspace.</p>
   </section>

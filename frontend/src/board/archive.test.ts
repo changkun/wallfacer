@@ -78,7 +78,8 @@ describe('the archive', () => {
     await show(ArchivedTasks, { pinia });
     await connection('away');
     await press('Archived tasks');
-    await later(() => expect(says()).toContain('Archived tasks could not be loaded.'));
+    await later(() => expect(document.querySelector('[role="status"][aria-label="Loading"]')).not.toBeNull());
+    expect(says()).not.toContain('could not be loaded');
     expect(alerts()).toEqual([]);
     up = true;
     await connection('back');

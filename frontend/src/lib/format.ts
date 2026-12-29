@@ -87,14 +87,25 @@ export function monthName(month: string): string {
   return new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(new Date(year, number - 1));
 }
 
-/** "14:03", or "14:03:27" where seconds matter, as in a log. */
-export function time(at: Instant, seconds = false): string {
-  const ms = instant(at);
-  if (Number.isNaN(ms)) return '';
+const clockFormat = (seconds = false) => {
   const cycle = hourCycle();
   return new Intl.DateTimeFormat('en-US', {
     hour: cycle === 'h12' ? 'numeric' : '2-digit', minute: '2-digit', second: seconds ? '2-digit' : undefined, hourCycle: cycle,
-  }).format(ms).replaceAll('\u202f', ' ');
+  });
+};
+
+/** "14:03", or "14:03:27" where seconds matter, as in a log. */
+export function time(at: Instant, seconds = false): string {
+  const ms = instant(at);
+  return Number.isNaN(ms) ? '' : clockFormat(seconds).format(ms).replaceAll('\u202f', ' ');
+}
+
+/** "14:00 – 14:45", "2:00 – 2:45 PM", and one time alone where both are the same. */
+export function times(from: number, to: number): string {
+  if (from === to) return time(from);
+  // Of two days, formatRange adds the dates.
+  if (startOfDay(from) !== startOfDay(to)) return `${time(from)} – ${time(to)}`;
+  return clockFormat().formatRange(from, to).replaceAll('\u202f', ' ').replaceAll('\u2009', ' ');
 }
 
 /** "Dec 25, 14:03". For the tooltip of a relative time, and wherever the moment matters. */

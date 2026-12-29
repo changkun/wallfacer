@@ -55,8 +55,8 @@ func (h held) beginAgain(ctx context.Context, id uuid.UUID, prompt string, fresh
 	return nil
 }
 
-// RunAgain puts a task that has run back into the backlog and has an agent begin with it. When
-// it cannot begin, because there is no room for one more, it stays in the backlog.
+// RunAgain puts a task that has run back into the backlog and has an agent begin with it, as
+// [Work.Start] does: without room for one more it is queued.
 func (w *Work) RunAgain(ctx context.Context, id uuid.UUID) error {
 	return w.alone(func(h held) error {
 		if err := h.beginAgain(ctx, id, "", false); err != nil {

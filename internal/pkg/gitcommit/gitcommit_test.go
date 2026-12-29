@@ -145,6 +145,23 @@ func TestFilesInANewRepository(t *testing.T) {
 	}
 }
 
+// The name of the repository counts more than that of the account, as it does for git.
+func TestFilesAreFromThePersonOfTheRepository(t *testing.T) {
+	account := filepath.Join(t.TempDir(), "gitconfig")
+	write(t, filepath.Dir(account), "gitconfig", "[user]\n\tname = Of The Account\n\temail = account@example.com\n")
+	t.Setenv("GIT_CONFIG_GLOBAL", account)
+	dir := newRepo(t)
+	git(t, dir, "config", "user.name", "Ada")
+	git(t, dir, "config", "--unset", "user.email")
+	write(t, dir, "specs/a.md", "two\n")
+	if _, err := Files(t.Context(), dir, "first", []string{"specs/a.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := git(t, dir, "log", "-1", "--format=%an <%ae>, %cn <%ce>"); got != "Ada <account@example.com>, Ada <account@example.com>" {
+		t.Errorf("the commit is from %s", got)
+	}
+}
+
 // Commits that arrive together, some from a directory below the root, wait for
 // each other instead of failing on the lock of the index.
 func TestFilesAtTheSameTime(t *testing.T) {

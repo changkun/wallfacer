@@ -59,9 +59,6 @@ func (b *Board) forgetChanges(t *store.Task) {
 // workRefusal tells the person why a task was not changed, and is nil when it was. status is
 // the failure for a task whose status does not allow the change.
 func workRefusal(err error, status failure) *refusal {
-	if full, ok := errors.AsType[*work.NoRoomError](err); ok {
-		return &refusal{failure: failParallelLimit, details: map[string]any{"limit": full.Limit}}
-	}
 	if _, ok := errors.AsType[*work.StatusError](err); ok || errors.Is(err, store.ErrNotWaiting) {
 		return &refusal{failure: status}
 	}

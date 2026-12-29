@@ -58,6 +58,8 @@ Renamed it everywhere.
 
 `TakeAnswers` takes these parts out of the answer of a task, and the runner stores them before the task waits again. A chat keeps its answer as it was written, and the console shows the lines as headings. A thread that the agent does not mention gets an answer without a text: it has finished without a word about it. **That is no failure.** Agents do forget.
 
+The work of a task is in a copy of the repository, so the lines beside the answer are the old ones until it is merged. The agent of a task is told so (`HowToAnswerInTask`), and `commentThread.Task` names the task: the console links to it with **Not merged** until the task has a merge that is later than the answer.
+
 An agent that is lost never answers: its task was cancelled or deleted, or its chat ended the turn without an answer. `freeComments` then makes the threads open again, before the list is read.
 
 ## What a team shares

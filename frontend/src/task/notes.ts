@@ -94,8 +94,9 @@ function unchecked({ evidence }: Task): Note | null {
   return n ? { text: `${n} not checked`, tone: 'warn', title: `The agent has not checked ${plural(n, 'requirement')}`, check: true } : null;
 }
 
-/** Whether the task waits because its agent was ended in the middle of the work. */
-export const isCutOff = (task: Pick<Task, 'status' | 'failure_category'>): boolean => task.status === 'waiting' && !!task.failure_category;
+/** Whether the task waits because its agent was ended in the middle of the work. A test that a person stops is not the work, which was done before. */
+export const isCutOff = (task: Pick<Task, 'status' | 'failure_category' | 'last_test_result'>): boolean =>
+  task.status === 'waiting' && !!task.failure_category && !(task.failure_category === 'stopped' && task.last_test_result);
 
 /** Whether a person has stopped its agent, which takes a moment to end. */
 export const isStopping = (task: Pick<Task, 'status' | 'failure_category'>): boolean => task.status === 'in_progress' && task.failure_category === 'stopped';
@@ -145,7 +146,9 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
   const notes: (Note | null)[] = [written(task)];
   switch (task.status) {
     case 'backlog':
-      notes.push(waitsFor(dependencies), starts(task.scheduled_at, now, implement, idleBy));
+      // Who starts a task has decided about its date and what it is blocked by.
+      if (task.queued_at) notes.push({ text: 'Starts next', tone: 'neutral', title: 'Starts when another task ends' });
+      else notes.push(waitsFor(dependencies), starts(task.scheduled_at, now, implement, idleBy));
       break;
     case 'in_progress':
       if (isStopping(task)) notes.push({ text: 'Stopping', tone: 'neutral' });

@@ -96,6 +96,48 @@ func TestAutomation_StartsTheMostBlockingTaskFirst(t *testing.T) {
 	}
 }
 
+// A task that a person starts while there is no room starts as soon as there is: on the next
+// server too, although the workspace starts none by itself, and whatever its date and what it
+// depends on. The first one is first, and one that they took back stays.
+func TestAutomation_StartsWhatAPersonHasQueued(t *testing.T) {
+	t.Parallel()
+	a := newManagedAPI(t, t.TempDir())
+	create := func(opts store.TaskCreateOptions) uuid.UUID {
+		t.Helper()
+		opts.Prompt = "p"
+		task, err := a.s.CreateTaskWithOptions(t.Context(), opts)
+		must(t, err)
+		return task.ID
+	}
+	busy, open := a.seed(t, store.TaskStatusInProgress, "s"), a.seed(t, store.TaskStatusBacklog, "")
+	first := create(store.TaskCreateOptions{DependsOn: []string{open.String()}, ScheduledAt: new(time.Now().Add(time.Hour))})
+	taken, second := create(store.TaskCreateOptions{}), create(store.TaskCreateOptions{})
+	due := create(store.TaskCreateOptions{ScheduledAt: new(time.Now())}) // starts by itself
+	must(t, errors.Join(a.s.UpdateTaskPosition(t.Context(), due, -200), a.s.UpdateTaskPosition(t.Context(), second, -100)))
+	for _, id := range []uuid.UUID{first, taken, second} {
+		waitForClock(t)
+		wantReply(t, a.patch(id, `{"status":"in_progress"}`), http.StatusOK, `"queued_at":"`)
+	}
+	wantReply(t, a.patch(taken, `{"status":"backlog"}`), http.StatusOK, `"status":"backlog"`)
+	if at := a.task(t, taken).QueuedAt; at != nil {
+		t.Errorf("the task is still queued, at %v", at)
+	}
+
+	next := a.restart(t)
+	next.openStore(t)
+	next.automate(t)
+	for _, step := range []struct{ ends, starts uuid.UUID }{{busy, first}, {first, second}, {second, due}} {
+		if n := next.s.CountRegularInProgress(); n != 1 {
+			t.Fatalf("%d tasks run at once, want 1", n)
+		}
+		must(t, next.s.ForceUpdateTaskStatus(t.Context(), step.ends, store.TaskStatusDone))
+		waittest.For(t, waitLimit, func() bool { return slices.Contains(next.r.RunCalls(), step.starts) })
+	}
+	if got := next.r.RunCalls(); !slices.Equal(got, []uuid.UUID{first, second, due}) {
+		t.Errorf("%v have started, want %s, %s and then %s", got, first, second, due)
+	}
+}
+
 // Automation starts as many tasks as may run at once, in one pass.
 func TestAutomation_FillsTheLimitAndNoMore(t *testing.T) {
 	t.Parallel()
@@ -393,7 +435,7 @@ func TestAutomation_LeavesWhatWasNotCheckedToThePerson(t *testing.T) {
 				t.Errorf("%s: the task is %s", name, task.Status)
 			}
 			wantTold(t, told(), notice.Notice{
-				Title: "add a parser", Text: "Some requirements were not checked. Have the agent check them, or accept the work · parser", Path: "/board?task=" + id.String(), Workspace: a.ws,
+				Title: "add a parser", Text: "Some requirements were not checked. Have the agent check them, or merge the work · parser", Path: "/board?task=" + id.String(), Workspace: a.ws,
 			})
 			wantReply(t, a.post(id, "/done", ""), http.StatusOK, "ok")
 		}
