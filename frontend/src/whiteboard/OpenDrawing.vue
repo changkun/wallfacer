@@ -64,7 +64,7 @@ function ask(what: Request, selection: boolean) {
   chat.begin({ text: beginning(what, props.drawing.name, selection) });
 }
 
-function save() {
+function saveFile() {
   const address = URL.createObjectURL(new Blob([canvas.value!.text()], { type: 'application/json' }));
   download(address, `${props.drawing.name}.excalidraw`);
   URL.revokeObjectURL(address);
@@ -89,7 +89,7 @@ async function remove() {
     <DrawingBar
       :drawing="drawing" :drawings="drawings" :state="phase === 'ready' ? state : ''" :saved-at="lastSaved" :empty="!counts.all" :selected="counts.selected"
       :shapes="shapes" @open="(id) => emit('open', id)" @create="emit('create')" @file="(file) => emit('file', file)" @renamed="emit('renamed')"
-      @save="save" @delete="remove" @shapes="showShapes(!shapes)" @ask="ask"
+      @save="saveFile" @delete="remove" @shapes="showShapes(!shapes)" @ask="ask"
     />
     <div v-if="phase === 'ready' && problem" class="whiteboard__problem" role="alert">
       <AppIcon name="alert" />
