@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DocEntry } from '../api/types.gen';
-import { alerts, press, Refusal, serve, settle, show, stores, windowIs, type Answers } from '../../tests/page';
+import { alerts, control, press, Refusal, serve, settle, show, stores, windowIs, type Answers } from '../../tests/page';
+import { wayBack } from '../ui/bar';
 import LocalDocsPage from './LocalDocsPage.vue';
 import { docPage, headingRead } from './page';
 
@@ -8,12 +9,12 @@ const { enhanceMermaid, watchThemeReinit } = vi.hoisted(() => ({ enhanceMermaid:
 vi.mock('../ui/diagram/diagrams', () => ({ enhanceMermaid, watchThemeReinit }));
 
 const LIST: DocEntry[] = [
-  { slug: 'guide/usage', title: 'Usage Guide', category: 'guide', section: 'Get Started', order: 0 },
+  { slug: 'guide/getting-started', title: 'Getting Started', category: 'guide', section: 'Get Started', order: 1 },
   { slug: 'guide/board', title: 'Board', category: 'guide', section: 'Use Wallfacer', order: 3 },
   { slug: 'internals/internals', title: 'Internals', category: 'internals', order: 0 },
 ];
 const PAGES: Record<string, string> = {
-  'guide/usage': '# Usage Guide\n\nSee [the filter](board.md#the-filter), [the parts](../internals/internals.md) and [the end](#end).\n\n## Start\n\nx\n\n## End\n',
+  'guide/getting-started': '# Getting Started\n\nSee [the filter](board.md#the-filter), [the parts](../internals/internals.md) and [the end](#end).\n\n## Start\n\nx\n\n## End\n',
   'guide/board': '# Board\n\nText.\n\n## Columns\n\n### The Filter\n\n```mermaid\ngraph TD; A-->B;\n```\n',
   'internals/internals': '# Internals\n\nOne part.\n',
 };
@@ -37,15 +38,15 @@ describe('the docs', () => {
   it('open with the first page and list the others by section, without numbers', async () => {
     start();
     await show(LocalDocsPage, { pinia, at: '/docs' });
-    expect(heading()).toBe('Usage Guide');
+    expect(heading()).toBe('Getting Started');
     expect([...list().querySelectorAll('h2')].map((h) => h.textContent)).toEqual(['Get Started', 'Use Wallfacer', 'Technical reference']);
-    expect([...list().querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Usage Guide', 'Board', 'Internals']);
-    expect(list().querySelector('[aria-current="page"]')!.textContent).toBe('Usage Guide');
+    expect([...list().querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Getting Started', 'Board', 'Internals']);
+    expect(list().querySelector('[aria-current="page"]')!.textContent).toBe('Getting Started');
   });
 
   it('follow a link to a section of another page', async () => {
     start();
-    const { router } = await show(LocalDocsPage, { pinia, at: '/docs/guide/usage' });
+    const { router } = await show(LocalDocsPage, { pinia, at: '/docs/guide/getting-started' });
     await press('the filter');
     expect(router.currentRoute.value.fullPath).toBe('/docs/guide/board#the-filter');
     expect(heading()).toBe('Board');
@@ -61,7 +62,7 @@ describe('the docs', () => {
 
   it('go to a section of the same page, from the text and from the contents', async () => {
     start();
-    const { router } = await show(LocalDocsPage, { pinia, at: '/docs/guide/usage' });
+    const { router } = await show(LocalDocsPage, { pinia, at: '/docs/guide/getting-started' });
     await press('the end');
     expect(router.currentRoute.value.hash).toBe('#end');
     expect(marked()).toBe('End');
@@ -76,7 +77,7 @@ describe('the docs', () => {
     expect(heading()).toBe('Page not found');
     expect(alerts()).toEqual([]);
     await press('Open guide');
-    expect(heading()).toBe('Usage Guide');
+    expect(heading()).toBe('Getting Started');
   });
 
   it('say why a page cannot be loaded, and try again', async () => {
@@ -105,7 +106,7 @@ describe('the docs', () => {
     start();
     await show(LocalDocsPage, { pinia, at: '/docs/guide/board' });
     const next = document.querySelector<HTMLElement>('nav[aria-label="Next pages"]')!;
-    expect([...next.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Usage Guide', 'Internals']);
+    expect([...next.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Getting Started', 'Internals']);
     await press('Internals', next);
     expect(heading()).toBe('Internals');
   });
@@ -117,16 +118,22 @@ describe('the docs', () => {
     expect(watchThemeReinit).toHaveBeenCalled();
   });
 
-  it('have the pages in a list to choose from on a phone', async () => {
+  it('begin with the list of the pages on a phone, and a page has the way back to it', async () => {
     windowIs(390);
     start();
-    await show(LocalDocsPage, { pinia, at: '/docs/guide/usage' });
-    await press('Page of the docs');
-    await press(/^Board/, document.querySelector('[role="listbox"]')!);
+    const { router } = await show(LocalDocsPage, { pinia, at: '/docs' });
+    expect(document.querySelector('h1'), 'the bar has the name').toBeNull();
+    expect(() => control('Contents')).toThrow();
+    await press('Board', list());
     expect(heading()).toBe('Board');
+    expect(list()).toBeNull();
+    expect(wayBack.value).toEqual({ label: 'Docs', to: '/docs' });
     await press('Contents');
     await press('The Filter', document.querySelector('[role="menu"]')!);
     expect(scrolledTo.at(-1)).toBe('the-filter');
+    await router.push('/docs');
+    await settle();
+    expect(list()).toBeTruthy();
   });
 });
 

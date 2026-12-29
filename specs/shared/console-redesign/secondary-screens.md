@@ -209,8 +209,11 @@ In the last windowful of the page the line moves down to its end, so that each o
 the last headings is marked once.
 
 The contents go into a menu when the text beside them would have fewer than some
-60 letters in a line. On a phone the list of pages is a field to choose from. An
-address without a page says so and leads to the first page.
+60 letters in a line. On a phone the list of pages comes first and a page has the way
+back to it. The first page is Getting started. `usage.md` gives the list its order and
+is not in it, since all it has is the list. The search of the console (`Cmd+K`) finds the
+words of all pages, so the docs have no field of their own. An address that is no page
+says so and leads to the first page.
 
 `ui/diagram/` draws the diagrams, in the colors of the tokens. Each is in a frame,
 which in a message or a comment loads no picture of another website. A press on one
@@ -237,5 +240,5 @@ opens `EnlargedDiagram.vue`, a dialog in which it is moved and scaled like the m
 - `checks.mjs` scenes `analytics` (figures, a chart with an axis, tables aligned),
   `routines`, `routine-new`, `routine-edit`, `mission`, `mission-task`,
   `mission-routine`, `mission-spec`, `mission-spec-text`, `whiteboard`,
-  `artifacts`, `artifacts-list`, `docs`, `docs-page`, `docs-section` and
-  `docs-list`, each in three widths and both themes.
+  `artifacts`, `artifacts-list`, `docs`, `docs-page` and `docs-section`, each in three
+  widths and both themes.

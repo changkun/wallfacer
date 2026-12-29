@@ -4,7 +4,7 @@ Wallfacer is configured through the Settings page, environment variables in `~/.
 
 ## Settings page
 
-Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,` (or `Ctrl+,`). The pages are listed at the side; in a narrow window a list to choose from has them. Those in the group with the name of a workspace are about this workspace, see [Workspaces](workspaces.md#changing-one). A switch, a list or a number is saved as soon as it is changed; a number outside its range is refused beside its field. Only what was changed is sent, so an edit of `.env` made at the same time in another setting stays.
+Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,` (or `Ctrl+,`). The pages are listed at the side. On a phone the list comes first, and a page has the way back to it at the top. Those in the group with the name of a workspace are about this workspace, see [Workspaces](workspaces.md#changing-one). A switch, a list or a number is saved as soon as it is changed; a number outside its range is refused beside its field. Only what was changed is sent, so an edit of `.env` made at the same time in another setting stays.
 
 ### Execution
 

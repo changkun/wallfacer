@@ -1,21 +1,21 @@
 <script setup lang="ts" generic="K extends string">
 // A page of many parts: their names at its side, in groups, and the open one beside them.
-// Where the page is narrow, its name in the bar opens a list of them instead. What the
-// caller listens to or sets as an attribute goes to the part that scrolls.
+// Where the page is narrow they take turns: the names first, and the part that is chosen with a
+// way back to them. What the caller listens to or sets as an attribute goes to the part that
+// scrolls.
 import { computed, ref, watch } from 'vue';
-import { RouterLink, useRouter, type RouteLocationRaw } from 'vue-router';
+import { RouterLink, type RouteLocationRaw } from 'vue-router';
 import AppIcon from './AppIcon.vue';
-import AppSelect from './AppSelect.vue';
-import { nameInBar } from './bar';
+import { useOneThing } from './bar';
 import InBar from './InBar.vue';
 import MarkTile from './MarkTile.vue';
-import { useSize } from '../lib/useSize';
+import { NARROW as NARROW_WINDOW, useMedia, useSize } from '../lib/useSize';
 
 const props = defineProps<{
   /** The name of the list. */
   label: string;
-  /** The name of the choice. */
-  choice: string;
+  /** The address of the page itself, where a narrow one has the names. */
+  home: RouteLocationRaw;
   groups: readonly {
     name: string;
     /** The name that a person gave what the group is about, for its mark. */
@@ -25,21 +25,20 @@ const props = defineProps<{
     add?: { id: K; label: string; to: RouteLocationRaw };
   }[];
   open: K;
+  /** The address names the open part. Without it that is the first one, beside the names. */
+  chosen: boolean;
 }>();
 defineOptions({ inheritAttrs: false });
 defineSlots<{
-  /** narrow: the names are not beside it. */
-  default: (at: { narrow: boolean }) => unknown;
+  /** narrow: the names are not beside it. listed: they stand in its place, and it is not seen. */
+  default: (at: { narrow: boolean; listed: boolean }) => unknown;
   /** Stands in place of the names while they are not known. */
   instead?: () => unknown;
 }>();
 
-const router = useRouter();
 const reader = ref<HTMLElement | null>(null);
 defineExpose({ reader });
 
-const entries = computed(() => props.groups.flatMap((g) => [...g.entries, ...g.add ? [g.add] : []].map((e) => ({ ...e, group: g.name }))));
-const choices = computed(() => entries.value.map((e) => ({ value: e.id, label: e.label, group: e.group })));
 // Another part begins at its top, however far the last one was read.
 watch(() => props.open, () => reader.value?.scrollTo?.({ top: 0 }), { flush: 'post' });
 
@@ -48,33 +47,37 @@ const NARROW = 620;
 const root = ref<HTMLElement | null>(null);
 const size = useSize(root);
 const narrow = computed(() => size.width > 0 && size.width <= NARROW);
-const go = (id: K) => router.push(entries.value.find((e) => e.id === id)!.to);
+const listed = computed(() => narrow.value && !props.chosen);
+/** A narrow window has the way back in its bar by itself. */
+const inNarrowWindow = useMedia(NARROW_WINDOW);
+useOneThing(() => (narrow.value && props.chosen ? { label: props.label, to: props.home } : undefined));
+const isOpen = (id: K) => !listed.value && id === props.open;
 </script>
 
 <template>
-  <InBar v-if="narrow && choices.length" place="beside">
-    <AppSelect class="page-list__choice" small :aria-label="choice" :text="nameInBar || undefined" :model-value="open" :options="choices" @update:model-value="go" />
+  <InBar v-if="narrow && chosen && !inNarrowWindow" place="beside">
+    <RouterLink class="btn quiet" :to="home" :aria-label="label"><AppIcon name="chevron-left" :size="14" /> All</RouterLink>
   </InBar>
-  <div ref="root" class="page-list under-bar">
-    <nav v-if="!narrow" class="page-list__names" :aria-label="label">
+  <div ref="root" class="page-list under-bar" :class="{ 'page-list--listed': listed }">
+    <nav v-if="!narrow || listed" class="page-list__names" :aria-label="label">
       <slot name="instead">
         <section v-for="(g, i) in groups" :key="i" :aria-label="g.name">
           <h2 class="eyebrow page-list__group">
             <MarkTile v-if="g.mark" :name="g.mark" :size="16" /><span>{{ g.name }}</span><RouterLink
-              v-if="g.add" class="icon-btn sm" :class="{ on: g.add.id === open }" :to="g.add.to" :aria-label="g.add.label" :title="g.add.label"
+              v-if="g.add" class="icon-btn sm" :class="{ on: isOpen(g.add.id) }" :to="g.add.to" :aria-label="g.add.label" :title="g.add.label"
             ><AppIcon name="add" :size="13" /></RouterLink>
           </h2>
           <RouterLink
-            v-for="e in g.entries" :key="e.id" :to="e.to" class="page-list__name" :class="{ on: e.id === open }"
-            :aria-current="e.id === open ? 'page' : undefined"
-          ><span>{{ e.label }}</span><small v-if="e.note">{{ e.note }}</small></RouterLink>
+            v-for="e in g.entries" :key="e.id" :to="e.to" class="page-list__name" :class="{ on: isOpen(e.id) }"
+            :aria-current="isOpen(e.id) ? 'page' : undefined"
+          ><span>{{ e.label }}</span><small v-if="e.note">{{ e.note }}</small><AppIcon v-if="listed" class="page-list__mark" name="chevron-right" :size="14" /></RouterLink>
         </section>
       </slot>
     </nav>
 
-    <div ref="reader" class="page-list__open" tabindex="-1" v-bind="$attrs">
-      <div v-if="narrow && $slots.instead" class="page-list__instead"><slot name="instead" /></div>
-      <slot :narrow="narrow" />
+    <!-- Hidden and not taken away: what is typed in it is still there when it is opened again. -->
+    <div v-show="!listed" ref="reader" class="page-list__open" tabindex="-1" v-bind="$attrs">
+      <slot :narrow="narrow" :listed="listed" />
     </div>
   </div>
 </template>
@@ -157,11 +160,22 @@ const go = (id: K) => router.push(entries.value.find((e) => e.id === id)!.to);
   scroll-padding: var(--under-bar) 0 var(--foot-room);
   padding-bottom: var(--foot-room);
 }
-.page-list__choice :deep(button) {
-  color: var(--ink);
-  font-weight: var(--fw-medium);
+/* The names alone: the whole width, and rows for a finger. */
+.page-list--listed > .page-list__names {
+  flex: 1;
+  width: auto;
+  padding: calc(4px + var(--under-bar)) 6px calc(12px + var(--foot-room));
+  background: none;
+  border: none;
 }
-.page-list__instead {
-  padding: 12px 14px 0;
+.page-list--listed .page-list__name {
+  align-items: center;
+  min-height: 44px;
+  padding-block: 0;
+  color: var(--ink);
+}
+.page-list__mark {
+  flex: none;
+  color: var(--ink-4);
 }
 </style>

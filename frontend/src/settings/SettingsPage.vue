@@ -60,7 +60,7 @@ const open = computed(() => {
   const find = (id: string) => entries.find((e) => e.id === id);
   return find(asked.value) ?? (isOfWorkspace(asked.value) || asked.value === 'analytics' ? find('workspace') : entries[0]);
 });
-const about = computed(() => (open.value && isOfWorkspace(open.value.id) ? { key: `${open.value.id} ${workspace.value!.id}`, workspace: workspace.value } : {}));
+const about = computed(() => (open.value && isOfWorkspace(open.value.id) ? { workspace: workspace.value } : {}));
 
 // A link can name a control of the page, on which it is then.
 watch([() => route.hash, () => open.value?.id], async ([hash]) => {
@@ -71,12 +71,12 @@ watch([() => route.hash, () => open.value?.id], async ([hash]) => {
 </script>
 
 <template>
-  <PageList v-slot="{ narrow }" label="Settings" choice="Page of the settings" :groups="groups" :open="open?.id ?? asked">
+  <PageList v-slot="{ narrow, listed }" label="Settings" :home="{ path: '/settings', query: named ? { of: named } : {} }" :groups="groups" :open="open?.id ?? asked" :chosen="!!route.query.tab">
     <!-- The list has the name of the workspace, and so has its first page. -->
-    <PageFrame :title="open?.label" :description="narrow && about.workspace && open?.id !== 'workspace' ? name : undefined">
+    <PageFrame :title="listed ? '' : open?.label" :description="narrow && about.workspace && open?.id !== 'workspace' ? name : undefined">
       <!-- Kept alive: what is typed on one page is still there after a look at another.
            Analytics and Storage have nothing typed, and count again at each look. -->
-      <div v-if="open" class="settings-tab"><KeepAlive exclude="AnalyticsTab,StorageTab"><component :is="PANELS[open.id]" v-bind="about" /></KeepAlive></div>
+      <div v-if="open" class="settings-tab"><KeepAlive exclude="AnalyticsTab,StorageTab"><component :is="PANELS[open.id]" v-if="!listed" :key="`${open.id} ${about.workspace?.id}`" v-bind="about" /></KeepAlive></div>
       <WorkspacesProblem v-else-if="workspaces.error" />
       <EmptyPage v-else :line="named ? 'Workspace not found' : 'No workspace open'" />
     </PageFrame>

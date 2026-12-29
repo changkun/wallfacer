@@ -1,7 +1,8 @@
 import { expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import { useRoute } from 'vue-router';
-import { control, press, show, stores, windowIs } from '../../tests/page';
+import { control, press, settle, show, stores, windowIs } from '../../tests/page';
+import { wayBack } from './bar';
 import PageList from './PageList.vue';
 
 const to = (id: string) => ({ path: '/book', query: { page: id } });
@@ -11,7 +12,9 @@ const GROUPS = [
 ];
 const Book = defineComponent(() => {
   const route = useRoute();
-  return () => h(PageList, { label: 'Book', choice: 'Page of the book', groups: GROUPS, open: String(route.query.page) }, { default: () => `open: ${route.query.page}` });
+  return () => h(PageList, { label: 'Book', home: '/book', groups: GROUPS, open: String(route.query.page ?? 'one'), chosen: !!route.query.page }, {
+    default: ({ listed }: { listed: boolean }) => (listed ? '' : [`open: ${route.query.page ?? 'one'}`]),
+  });
 });
 const list = () => document.querySelector<HTMLElement>('nav[aria-label="Book"]')!;
 const current = () => [...list().querySelectorAll('[aria-current="page"]')].map((a) => a.textContent);
@@ -26,7 +29,7 @@ it('has the names in groups and says which one is open', async () => {
 it('marks a group that is about something with a name of its own, which may be that of another group', async () => {
   const entries = GROUPS[1].entries;
   const groups = [{ name: 'Begin', entries: [] }, { name: 'Begin', mark: 'Begin', entries }];
-  const { host } = await show({ render: () => h(PageList, { label: 'Book', choice: 'Page of the book', open: 'three', groups }, { default: () => '' }) }, { pinia: stores() });
+  const { host } = await show({ render: () => h(PageList, { label: 'Book', home: '/book', open: 'three', chosen: true, groups }, { default: () => '' }) }, { pinia: stores() });
   expect([...host.querySelectorAll('section')].map((s) => !!s.querySelector('.mark-tile'))).toEqual([false, true]);
 });
 
@@ -42,14 +45,31 @@ it('opens another part at its top, and the way back leads to the last one', asyn
   await vi.waitFor(() => expect(current()).toEqual(['One']));
 });
 
-it('has the same names in a choice for a narrow page', async () => {
+it('opens the first part beside the names while none is chosen', async () => {
+  const { host } = await show(Book, { pinia: stores(), at: '/book' });
+  expect(host.textContent).toContain('open: one');
+  expect(current()).toEqual(['One']);
+});
+
+it('has the names first on a narrow page, then what is chosen with a way back', async () => {
   windowIs(390);
-  const { host } = await show(Book, { pinia: stores(), at: '/book?page=one' });
-  expect(list()).toBeNull();
-  await press('Page of the book');
-  const options = document.querySelector('[role="listbox"]')!;
-  await press(/^Three/, options);
+  const { host, router } = await show(Book, { pinia: stores(), at: '/book' });
+  expect(current()).toEqual([]);
+  expect(host.textContent).not.toContain('open:');
+  await press('Three', list());
   expect(host.textContent).toContain('open: three');
-  await press('Page of the book');
-  expect(control(/^Three/, document.querySelector('[role="listbox"]')!).getAttribute('aria-selected')).toBe('true');
+  expect(list()).toBeNull();
+  expect(wayBack.value).toEqual({ label: 'Book', to: '/book' });
+  await router.push('/book');
+  await settle();
+  expect(list()).toBeTruthy();
+  expect(wayBack.value).toBeUndefined();
+});
+
+it('has the way back itself where only the page is narrow and not the window', async () => {
+  windowIs(390);
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  const { host } = await show(Book, { pinia: stores(), at: '/book?page=two' });
+  await press('Book', host);
+  expect(list()).toBeTruthy();
 });

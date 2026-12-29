@@ -34,10 +34,11 @@ its own name.
 | Connections | GitHub, Linear, Calendars, Organizations |
 | This computer | Devices, Recording, Storage, Backup, About |
 
-Where the page is narrower than 620px, the same names are in a choice above it, so nothing
-scrolls sideways however many pages there are.
+Where the page is narrower than 620px, the list and a page take turns: the address without a
+page has the list, and a page has the way back to it in the bar. A page is hidden and not taken
+away meanwhile, so text that was typed is still there.
 
-The address names the open page (`?tab=`). `harness` and `sandbox`, earlier names of Models,
+The address names the open page (`?tab=`). Beside the list, one without a page opens the first. `harness` and `sandbox`, earlier names of Models,
 still open it. An unknown name opens the first. Each name in the list is a link, so the way
 back in the browser leads to the page before. A page that was opened stays alive while another
 is looked at, so text that was typed is still there. Analytics is the exception: nothing is
@@ -58,7 +59,7 @@ be missing, and no other takes its place. `workspaceSettings()` in `lib/links.ts
 addresses.
 
 The name of the workspace stands over its group and nowhere else on the page. Where the list is
-folded away, it stands under the name of the page. Each change is saved at once, for which
+not beside the page, it stands under the name of the page. Each change is saved at once, for which
 `workspace/saving.ts` is the one way, and a page has no button that ends it. **Delete
 workspace…** is the last thing on General.
 

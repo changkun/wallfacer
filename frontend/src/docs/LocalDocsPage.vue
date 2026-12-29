@@ -16,13 +16,14 @@ import { useResource } from '../ui/resource';
 import { useSize } from '../lib/useSize';
 import { docPage, headingRead, type DocPage } from './page';
 
-const FIRST = 'guide/usage';
+const FIRST = 'guide/getting-started';
 const CATEGORY: Record<string, string> = { guide: 'Guide', internals: 'Technical reference' };
 
 const route = useRoute();
 const router = useRouter();
-// While the page is being left, the address is already another one.
-const slug = computed<string>((before) => (route.path.startsWith('/docs') ? /^\/docs\/(.+?)\/?$/.exec(route.path)?.[1] ?? FIRST : before ?? FIRST));
+/** The page that the address names, or ''. While the docs are being left, it is already another one. */
+const named = computed<string>((before) => (route.path.startsWith('/docs') ? /^\/docs\/(.+?)\/?$/.exec(route.path)?.[1] ?? '' : before ?? ''));
+const slug = computed(() => named.value || FIRST);
 const address = (entry: { slug: string }) => `/docs/${entry.slug}`;
 
 const list = useResource((signal) => call('GET /api/docs', { signal }));
@@ -126,14 +127,14 @@ onMounted(watchThemeReinit);
 
 <template>
   <PageList
-    ref="frame" label="Docs" choice="Page of the docs" :groups="sections" :open="slug"
+    ref="frame" label="Docs" home="/docs" :groups="sections" :open="slug" :chosen="!!named"
     @scroll.passive="mark" @wheel.passive="release" @touchmove.passive="release" @keydown="release" @pointerdown="release"
   >
     <template v-if="!list.data.value" #instead>
       <LoadState :of="list" failed="The list of pages could not be loaded." />
     </template>
-    <PageFrame :title="title">
-      <template v-if="contents.length && narrow" #actions>
+    <template #default="{ listed }"><PageFrame :title="listed ? '' : title">
+      <template v-if="contents.length && narrow && !listed" #actions>
         <AppMenu label="Contents" button-class="btn quiet" :items="contents.map((h) => ({ id: h.id, label: h.text }))" @select="goTo">
           Contents <AppIcon name="chevron-down" :size="12" />
         </AppMenu>
@@ -162,7 +163,7 @@ onMounted(watchThemeReinit);
           </div>
         </template>
       </LoadState>
-    </PageFrame>
+    </PageFrame></template>
   </PageList>
 </template>
 
