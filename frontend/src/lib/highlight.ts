@@ -61,3 +61,16 @@ export function highlightLines(code: string[], filename: string): string[] | nul
   const lines = splitHighlightedLines(hljs.highlight(code.join('\n'), { language, ignoreIllegals: true }).value);
   return code.map((_, n) => lines[n] ?? '');
 }
+
+/** Longer code stays without colours: an answer is drawn again with each piece that arrives. */
+const MOST = 20_000;
+
+/**
+ * A block of code as HTML in the colours of a language, by its name or the ending of its files
+ * ("go", "ts"), or null when the language is not known. highlight.js escapes the code.
+ */
+export function highlightCode(code: string, name: string): string | null {
+  const language = LANG_BY_EXT[name.toLowerCase()] ?? name.toLowerCase();
+  if (code.length > MOST || !hljs.getLanguage(language)) return null;
+  return hljs.highlight(code, { language, ignoreIllegals: true }).value;
+}

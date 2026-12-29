@@ -11,10 +11,11 @@ import MarkdownIt from 'markdown-it';
 import anchor from 'markdown-it-anchor';
 import DOMPurify from 'dompurify';
 import { withAuthToken } from '../api/client';
+import { highlightCode } from './highlight';
 import { escapeHtml } from './html';
 
 function markdown(html: boolean): MarkdownIt {
-  const md = new MarkdownIt({ html, linkify: true });
+  const md = new MarkdownIt({ html, linkify: true, highlight: (code, name) => highlightCode(code, name) ?? '' });
 
   // A diagram is drawn later, from the source in the page; see ui/diagram/diagrams.ts. As in the
   // rest of the text, only one in a file loads pictures of other websites.

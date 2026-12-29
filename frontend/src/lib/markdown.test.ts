@@ -39,6 +39,14 @@ describe('what people and agents say', () => {
     expect(page(renderMarkdown('A List<String> and a <br> tag')).textContent!.trim()).toBe('A List<String> and a <br> tag');
   });
 
+  it('shows code in the colours of its language, and any other as it is', () => {
+    const [go, other] = page(renderMarkdown('```go\nreturn "<b>"\n```\n\n```tally\nreturn "<b>"\n```')).querySelectorAll('pre');
+    expect(go.querySelector('.hljs-keyword')!.textContent).toBe('return');
+    expect(go.textContent).toBe('return "<b>"\n');
+    expect(other.querySelector('span')).toBeNull();
+    expect(other.textContent).toBe('return "<b>"\n');
+  });
+
   it('loads no picture, and links to it instead', () => {
     const root = page(renderMarkdown('![the plan](https://example.com/a.png?secret=1)'));
     expect(root.querySelector('img')).toBeNull();
