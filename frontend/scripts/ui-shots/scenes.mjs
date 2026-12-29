@@ -760,7 +760,7 @@ const NO_FAULT = /^Failed to load resource|^Permissions policy violation: unload
 /** Opens a scene in a page of its own, so that nothing of one reaches the next. */
 export async function visit(browser, base, name, { width, height, theme = 'light', scale = 1 }) {
   const scene = SCENES[name];
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, colorScheme: theme, reducedMotion: 'reduce' });
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, colorScheme: theme, reducedMotion: 'reduce', hasTouch: width <= 600 });
   // It runs in the frame of a page of the workspace too, which has no storage.
   await context.addInitScript((t) => { if (window === top) localStorage.setItem('wallfacer-theme', t); }, theme);
   // A browser without a window refuses notifications whatever it is told, which most people's does not.
