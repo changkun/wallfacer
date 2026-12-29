@@ -268,22 +268,22 @@ describe('the dialogs of the board', () => {
 });
 
 describe('a workspace without a task', () => {
-  it('has one place for the first task, and no empty columns', async () => {
+  const columns = () => [...document.querySelectorAll('section[data-board-column]')].map((s) => s.getAttribute('aria-label'));
+
+  it('has its columns, and the button for the first task in the backlog', async () => {
     serve({});
     await board([]);
-    expect(document.querySelector('section[data-board-column]')).toBeNull();
-    expect(says()).toContain('No tasks yet');
-    await press('New task');
+    expect(columns()).toEqual(['Backlog', 'In progress', 'Waiting', 'Done']);
+    expect(says()).not.toContain('No tasks yet');
+    await press('New task', column('Backlog'));
     expect(useUiStore().newTask).toBe(true);
   });
 
-  it('says that nothing is there only when nothing is: finished tasks can be out of sight', async () => {
+  it('has its one column when the tasks are not in groups', async () => {
     serve({});
-    await board([{ id: 'd', status: 'done' }]);
-    useBoardStore().change({ finished: 'none' });
-    await settle();
-    expect(says()).not.toContain('No tasks yet');
-    expect(column('Backlog')).toBeTruthy();
+    useBoardStore().change({ group: 'none' });
+    await board([]);
+    expect(columns()).toEqual(['Tasks']);
   });
 });
 
