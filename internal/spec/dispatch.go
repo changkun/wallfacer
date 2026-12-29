@@ -258,21 +258,17 @@ func (p *DispatchPlan) Link() (undo func() error, err error) {
 		if err != nil {
 			return nil, errors.Join(err, undo())
 		}
-		backs, p.linked = append(backs, back), append(p.linked, *c)
+		backs, p.linked = append(backs, back), append(p.linked, c)
 	}
 	return undo, nil
 }
 
 // changes returns what the plan does to the specs, one change for each folder.
-func (p *DispatchPlan) changes() []*Change {
-	byFolder := map[string]*Change{}
+func (p *DispatchPlan) changes() []Change {
+	byFolder := map[string]Change{}
 	add := func(f File, fields map[string]any) {
 		c := byFolder[f.Folder]
-		if c == nil {
-			c = &Change{folder: f.Folder}
-			byFolder[f.Folder] = c
-		}
-		c.turns = append(c.turns, f.with(fields))
+		byFolder[f.Folder] = Change{folder: f.Folder, turns: append(c.turns, f.with(fields))}
 	}
 	for _, s := range p.Specs {
 		add(s.File, map[string]any{"dispatched_task_id": s.TaskID.String(), "status": string(StatusValidated)})

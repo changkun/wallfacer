@@ -147,7 +147,7 @@ func TestSpreadStale(t *testing.T) {
 		writeStatusSpec(t, dir, name, before)
 		impacted = append(impacted, "specs/local/"+name)
 	}
-	written := SpreadStale(folder, func(*Tree) []string { return impacted })
+	written := SpreadStale(folder, func(*Tree) []string { return impacted }).Specs()
 	if !slices.Equal(written, []string{"specs/local/complete.md", "specs/local/validated.md"}) {
 		t.Errorf("wrote %v, want the complete and the validated spec", written)
 	}
@@ -160,7 +160,7 @@ func TestSpreadStale(t *testing.T) {
 			t.Errorf("%s is %q, want %q", name, s.Status, status)
 		}
 	}
-	if got := SpreadStale(t.TempDir(), func(*Tree) []string { return impacted }); got != nil {
+	if got := SpreadStale(t.TempDir(), func(*Tree) []string { return impacted }).Specs(); len(got) != 0 {
 		t.Errorf("wrote %v in a folder without specs", got)
 	}
 }

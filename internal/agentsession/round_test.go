@@ -586,6 +586,39 @@ func TestCommitRound_StaleRows(t *testing.T) {
 	}
 }
 
+// What the user has written before a round, in a spec that the round makes stale and in the
+// roadmap, is not in the commit of the round.
+func TestCommitRound_LeavesTheEditsOfTheUser(t *testing.T) {
+	ws := spectest.Repo(t)
+	const edit = "\nEdited by the user.\n"
+	spectest.WriteSpec(t, ws, "a.md", "validated", "body", nil, nil)
+	spectest.WriteSpec(t, ws, "b.md", "validated", "b", []string{"specs/a.md"}, nil)
+	spectest.Write(t, ws, "specs/README.md", "| Spec | Status |\n|---|---|\n| [b](b.md) | Validated |\n")
+	spectest.Git(t, ws, "add", "specs/")
+	spectest.Git(t, ws, "commit", "-m", "seed specs")
+	for _, file := range []string{"specs/b.md", "specs/README.md"} {
+		spectest.Write(t, ws, file, spectest.Read(t, ws, file)+edit)
+	}
+	before := SnapshotSpecs(t.Context(), []string{ws})[0]
+
+	spectest.WriteSpec(t, ws, "a.md", "validated", "another body", nil, nil)
+	if _, err := before.CommitRound(t.Context(), Round{Message: "edit A", Reply: "edited A"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	for file, want := range map[string]string{"specs/b.md": "status: stale", "specs/README.md": "| [b](b.md) | Stale |"} {
+		committed, here := spectest.Git(t, ws, "show", "HEAD:"+file), spectest.Read(t, ws, file)
+		if !strings.Contains(committed, want) || strings.Contains(committed, "the user") {
+			t.Errorf("%s is committed as\n%s\nwant %q and no edit of the user", file, committed, want)
+		}
+		if !strings.Contains(here, want) || !strings.HasSuffix(here, edit) {
+			t.Errorf("%s is\n%s\nwant %q and the edit of the user", file, here, want)
+		}
+	}
+	if got := spectest.Git(t, ws, "status", "--porcelain"); got != "M specs/README.md\n M specs/b.md" {
+		t.Errorf("status = %q, want the edits of the user", got)
+	}
+}
+
 func TestCommitRound_UpdatedOnlyBumpNoFanout(t *testing.T) {
 	ws := spectest.Repo(t)
 	spectest.WriteSpec(t, ws, "a.md", "validated", "body", nil, []string{"internal/x/"})

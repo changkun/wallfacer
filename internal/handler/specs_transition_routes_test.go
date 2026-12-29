@@ -171,10 +171,12 @@ func TestSpecRoute_MigrateCommitsAndSurvivesALock(t *testing.T) {
 		h, ws := newTestHandlerWithWorkspaces(t)
 		initGitRepo(t, ws)
 		writeTestSpec(t, ws, path, "# Notes\n")
+		runGit(t, ws, "add", path)
+		runGit(t, ws, "commit", "-m", "notes")
 		want := path + ": adopt spec frontmatter"
 		if locked {
 			lockGitIndex(t, ws)
-			want = "init"
+			want = "notes"
 		}
 		wantResponse(t, transitionSpec(t, h, "migrate", path), http.StatusOK, string(spec.StatusDrafted))
 		if got := readStatus(t, ws, path); got != spec.StatusDrafted {

@@ -131,14 +131,14 @@ func (s SpecsSnapshot) CommitRound(ctx context.Context, round Round, generate Co
 		return 0, err
 	}
 	primary := primaryPlanPath(files)
-	files = append(files, spreadStale(ctx, s.Workspace, files)...)
+	stale := spreadStale(ctx, s.Workspace, files)
 	n := nextPlanRound(ctx, s.Workspace)
 	generated := ""
 	if generate != nil {
-		generated = s.generateMessage(ctx, round, files, generate)
+		generated = s.generateMessage(ctx, round, slices.Concat(files, stale.Specs()), generate)
 	}
 	message := buildPlanCommitMessage(generated, round.Reply, primary, n, round.Thread)
-	committed, err := gitcommit.Files(ctx, s.Workspace, message, files)
+	committed, err := gitcommit.FilesAndEdit(ctx, s.Workspace, message, files, stale.Edit())
 	if err != nil || len(committed) == 0 {
 		return 0, err
 	}
@@ -177,17 +177,17 @@ func planDiffStat(ctx context.Context, ws string, files []string) string {
 	return strings.TrimSpace(stat + "\nNew files:\n" + created)
 }
 
-// spreadStale marks the dependents of the specs in files as stale and returns the
-// ones it wrote. A spec with nothing but a new timestamp has no impact, and neither has a
-// round that deletes archived specs: what it changes in others is what pointed at them.
-func spreadStale(ctx context.Context, ws string, files []string) []string {
+// spreadStale marks the dependents of the specs in files as stale. A spec with nothing but a new
+// timestamp has no impact, and neither has a round that deletes archived specs: what it changes
+// in others is what pointed at them.
+func spreadStale(ctx context.Context, ws string, files []string) (stale spec.Change) {
 	if slices.ContainsFunc(files, func(file string) bool { return deletedFromArchive(ws, file) }) {
-		return nil
+		return stale
 	}
 	modified := planModifiedSpecs(files)
 	sources := slices.DeleteFunc(slices.Clone(modified), func(path string) bool { return planEditUpdatedOnly(ctx, ws, path) })
 	if len(sources) == 0 {
-		return nil
+		return stale
 	}
 	return spec.SpreadStale(ws, func(tree *spec.Tree) []string {
 		var impacted []string

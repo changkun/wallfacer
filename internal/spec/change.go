@@ -28,11 +28,14 @@ var changing keylock.Locks[string]
 // A Change is what an action does to the specs of a folder. Every change that Wallfacer makes to
 // the status of a spec is one, because the rest follows from it: a row of the roadmap says the
 // status of its spec, and a link between specs leads to where the file is.
+//
+// It works on the texts of any version of the specs. First it is made to the files in the folder,
+// and then its commit makes it to the last commit. What the user has edited and not committed is
+// in the first and not in the second.
 type Change struct {
-	folder  string
-	turns   []turn
-	moved   map[string]string // where files go, by where they are, relative to the folder
-	written []string          // the paths that are different since the change was made
+	folder string
+	turns  []turn
+	moved  map[string]string // where files go, by where they are, relative to the folder
 }
 
 // A turn is what becomes of the text of one spec.
@@ -54,13 +57,13 @@ func (f File) as(text string) turn {
 }
 
 // make makes the change, all of it or nothing.
-func (c *Change) make() error {
+func (c Change) make() error {
 	defer changing.Lock(c.folder)()
 	return c.write()
 }
 
 // write is [Change.make] for a caller that holds [changing].
-func (c *Change) write() error {
+func (c Change) write() error {
 	if err := moveFiles(c.folder, c.moved); err != nil {
 		return err
 	}
@@ -74,12 +77,11 @@ func (c *Change) write() error {
 	if err != nil {
 		return errors.Join(err, moveFiles(c.folder, inverse(c.moved)))
 	}
-	c.written = slices.Concat(c.written, slices.Collect(maps.Keys(texts)), slices.Collect(maps.Keys(c.moved)), slices.Collect(maps.Values(c.moved)))
 	return nil
 }
 
 // back returns the change that gives the specs the text again that they have now.
-func (c *Change) back() (Change, error) {
+func (c Change) back() (Change, error) {
 	back := Change{folder: c.folder}
 	for _, t := range c.turns {
 		text, err := wholefile.Read(t.Abs)
@@ -109,16 +111,43 @@ func each(folder string, turns []turn) Change {
 // and joins two changes of a folder that move nothing.
 func (c Change) and(other Change) Change {
 	c.turns = slices.Concat(c.turns, other.turns)
-	c.written = slices.Concat(c.written, other.written)
 	return c
 }
 
 // commit records the change in git. A failure is logged, because the specs already say what was
 // asked for.
 func (c Change) commit(ctx context.Context, subject string) {
-	if _, err := gitcommit.Files(ctx, c.folder, subject, c.written); err != nil {
+	if _, err := gitcommit.FilesAndEdit(ctx, c.folder, subject, nil, c.Edit()); err != nil {
 		slog.Warn("commit spec change", "workspace", c.folder, "subject", subject, "err", err)
 	}
+}
+
+// Edit returns the change for a commit. A spec that is not in the last commit, or has no header
+// there, is not changed in the next one.
+func (c Change) Edit() gitcommit.Edit {
+	if len(c.turns) == 0 {
+		return gitcommit.Edit{}
+	}
+	paths := []string{"specs"} // for the links in all of them
+	if len(c.moved) == 0 {
+		paths = append(c.Specs(), roadmap)
+	}
+	return gitcommit.Edit{Paths: paths, Moved: c.moved, Texts: func(texts map[string]string) map[string]string {
+		after, err := c.in(texts)
+		if err != nil {
+			slog.Debug("spec: not every spec of the change is committed", "workspace", c.folder, "err", err)
+		}
+		return after
+	}}
+}
+
+// Specs returns where the changed specs were before the change, relative to the folder.
+func (c Change) Specs() []string {
+	paths := make([]string, len(c.turns))
+	for i, t := range c.turns {
+		paths[i] = t.rel()
+	}
+	return paths
 }
 
 // CommitAll commits changes that moved nothing, in one commit for each folder. verb says what
@@ -152,9 +181,7 @@ func (c Change) texts() (map[string]string, error) {
 		}
 		files = all
 	} else {
-		for _, t := range c.turns {
-			files = append(files, t.rel())
-		}
+		files = c.Specs()
 		if info, err := os.Lstat(filepath.Join(c.folder, filepath.FromSlash(roadmap))); err == nil && info.Mode().IsRegular() {
 			files = append(files, roadmap)
 		}
@@ -213,7 +240,9 @@ func (c Change) in(texts map[string]string) (map[string]string, error) {
 	if len(c.moved) > 0 {
 		l := links{folder: c.folder, moved: c.moved}
 		for file, text := range next {
-			next[file] = l.in(text, file)
+			if Is(file) {
+				next[file] = l.in(text, file)
+			}
 		}
 	}
 	if text, ok := next[roadmap]; ok {

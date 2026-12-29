@@ -146,12 +146,12 @@ func AffectsImpactFromSpec(tree *Tree, source string) []string {
 }
 
 // SpreadStale marks the specs of a folder that impact names as stale, and
-// returns the paths that it wrote, sorted. Archived specs and those that cannot
-// become stale from their status are left alone. A failure is logged: the change
-// that has the impact stands without it.
-func SpreadStale(folder string, impact func(*Tree) []string) []string {
+// returns that change, which is not committed. Archived specs and those that
+// cannot become stale from their status are left alone. A failure is logged: the
+// change that has the impact stands without it.
+func SpreadStale(folder string, impact func(*Tree) []string) Change {
 	defer changing.Lock(folder)()
-	return slices.Compact(slices.Sorted(slices.Values(spreadStale(folder, impact).written)))
+	return spreadStale(folder, impact)
 }
 
 // spreadStale is [SpreadStale] for a caller that holds [changing].
