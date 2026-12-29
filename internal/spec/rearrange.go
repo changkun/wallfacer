@@ -29,8 +29,9 @@ type turn struct {
 	updated time.Time
 }
 
-// rearrange gives specs another status and files another place, which moved has for each. It
-// returns every path that is different afterwards, and changes nothing when it fails.
+// rearrange gives specs another status and files another place, which moved has for each. The
+// links of the other specs and of the roadmap follow. It returns every path that is different
+// afterwards, and changes nothing when it fails.
 func rearrange(folder string, turns []turn, moved map[string]string) ([]string, error) {
 	var changed []string
 	edits := make([]Edit, 0, len(turns))
@@ -45,6 +46,11 @@ func rearrange(folder string, turns []turn, moved map[string]string) ([]string, 
 	if err := moveFiles(folder, moved); err != nil {
 		return nil, errors.Join(err, undo())
 	}
+	linked, err := relink(folder, moved)
+	if err != nil {
+		return nil, errors.Join(err, moveFiles(folder, inverse(moved)), undo())
+	}
+	changed = append(changed, linked...)
 	for from, to := range moved {
 		changed = append(changed, from, to)
 	}
@@ -78,6 +84,15 @@ func placed(files []File, place func(string) string) map[string]string {
 		}
 	}
 	return moved
+}
+
+// inverse maps where files went to where they were.
+func inverse(moved map[string]string) map[string]string {
+	back := make(map[string]string, len(moved))
+	for from, to := range moved {
+		back[to] = from
+	}
+	return back
 }
 
 // moveFiles moves the files of a folder, or none of them when it fails. The directories that

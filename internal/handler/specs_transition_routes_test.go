@@ -321,7 +321,7 @@ func TestSpecRoute_UnarchiveAfterLaterEdits(t *testing.T) {
 	runGit(t, f.ws, "commit", "-qm", "edit the archived specs", "--", "specs/")
 
 	wantResponse(t, transitionSpec(t, f.h, "unarchive", path), http.StatusOK, string(spec.StatusComplete))
-	f.wantCommit(t, path+": unarchive", path, below)
+	f.wantCommit(t, path+": unarchive", spec.ArchivePath(path), spec.ArchivePath(below), path, below)
 	for path, status := range map[string]spec.Status{path: spec.StatusComplete, below: spec.StatusStale} {
 		want := strings.Replace(specInStatus(status), "Implement something useful.", "Edited in the archive.", 1)
 		if got := readTestFile(t, f.ws, path); got != want {
@@ -347,7 +347,7 @@ func TestSpecRoute_UnarchiveWhatIsLeft(t *testing.T) {
 	runGit(t, f.ws, "commit", "-qm", "condense", "--", "specs/")
 
 	wantResponse(t, transitionSpec(t, f.h, "unarchive", path), http.StatusOK, string(spec.StatusComplete))
-	f.wantCommit(t, path+": unarchive", path, last)
+	f.wantCommit(t, path+": unarchive", spec.ArchivePath(path), spec.ArchivePath(last), path, last)
 	if _, err := os.Stat(filepath.Join(f.ws, "specs", ".archive")); err == nil {
 		t.Error("an empty archive is left")
 	}

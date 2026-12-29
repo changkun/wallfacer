@@ -28,11 +28,11 @@ func newSpecRepo(t *testing.T, specs ...string) *dispatchFixture {
 	return f
 }
 
-// wantCommit checks that the last commit has the subject and holds the files,
-// and that only the user's file is left to commit.
+// wantCommit checks that the last commit has the subject and changes the files,
+// of which one that moved is two, and that only the user's file is left to commit.
 func (f *dispatchFixture) wantCommit(t *testing.T, subject string, files ...string) {
 	t.Helper()
-	if got := gitOutput(t, f.ws, "log", "-1", "--format=%s", "--name-only"); got != subject+"\n\n"+strings.Join(files, "\n") {
+	if got := gitOutput(t, f.ws, "log", "-1", "--format=%s", "--name-only", "--no-renames"); got != subject+"\n\n"+strings.Join(files, "\n") {
 		t.Errorf("last commit = %q, want %q with %v", got, subject, files)
 	}
 	if got := gitOutput(t, f.ws, "status", "--porcelain"); got != "A  notes.txt" {

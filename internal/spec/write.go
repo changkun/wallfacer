@@ -222,10 +222,21 @@ type Edit struct {
 	Updates map[string]any
 }
 
-// UpdateAll applies every edit or none: when one fails, the files written
-// before it get their old content back. On success it returns undo, which gives
-// every file its old content back.
+// UpdateAll applies every edit or none, as [changeAll] does.
 func UpdateAll(edits []Edit) (undo func() error, err error) {
+	paths := make([]string, len(edits))
+	for i, e := range edits {
+		paths[i] = e.Path
+	}
+	return changeAll(paths, func(i int, _ os.FileMode) error {
+		return UpdateFrontmatter(paths[i], edits[i].Updates)
+	})
+}
+
+// changeAll changes every file or none: when one fails, the files changed before it get their
+// old content back. change gets the number of the path and the mode of the file. On success
+// changeAll returns undo, which gives every file its old content back.
+func changeAll(paths []string, change func(i int, perm os.FileMode) error) (undo func() error, err error) {
 	type original struct {
 		path string
 		data []byte
@@ -241,19 +252,19 @@ func UpdateAll(edits []Edit) (undo func() error, err error) {
 		}
 		return errors.Join(errs...)
 	}
-	for _, e := range edits {
-		info, err := os.Stat(e.Path)
+	for i, path := range paths {
+		info, err := os.Stat(path)
 		if err != nil {
 			return nil, errors.Join(err, undo())
 		}
-		data, err := wholefile.Read(e.Path)
+		data, err := wholefile.Read(path)
 		if err != nil {
 			return nil, errors.Join(err, undo())
 		}
-		if err := UpdateFrontmatter(e.Path, e.Updates); err != nil {
-			return nil, errors.Join(fmt.Errorf("%s: %w", e.Path, err), undo())
+		if err := change(i, info.Mode()); err != nil {
+			return nil, errors.Join(fmt.Errorf("%s: %w", path, err), undo())
 		}
-		originals = append(originals, original{e.Path, data, info.Mode()})
+		originals = append(originals, original{path, data, info.Mode()})
 	}
 	return undo, nil
 }
