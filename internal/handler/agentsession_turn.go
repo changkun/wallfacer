@@ -163,7 +163,7 @@ func (t agentTurn) storeFailure(ctx context.Context, reply *agentsession.Reply) 
 func (t agentTurn) keepUnfinished(ctx context.Context, said string) (round int) {
 	ctx = context.WithoutCancel(ctx)
 	for _, specs := range t.writtenSpecs(ctx) {
-		if specs.Place.Outside() {
+		if !specs.Place.Outside() {
 			continue
 		}
 		n, err := specs.Commit(ctx, agentsession.Round{Reply: said, Thread: t.threadID}, nil)

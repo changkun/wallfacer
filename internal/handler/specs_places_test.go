@@ -5,6 +5,7 @@ package handler_test
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"maps"
 	"net/http"
@@ -29,11 +30,18 @@ import (
 type specWriter struct {
 	executor.Backend
 	mu    sync.Mutex
-	does  []func(asked executor.Spec) (reply string)
+	does  []func(asked executor.Spec) finished
 	asked []executor.Spec
 }
 
-func (a *specWriter) then(does func(asked executor.Spec) string) { a.does = append(a.does, does) }
+func (a *specWriter) then(does func(asked executor.Spec) (reply string)) {
+	a.does = append(a.does, func(asked executor.Spec) finished { return finished{reply: does(asked)} })
+}
+
+// thenFail has the agent end in an error after what it does.
+func (a *specWriter) thenFail(does func(asked executor.Spec)) {
+	a.does = append(a.does, func(asked executor.Spec) finished { does(asked); return finished{failed: true} })
+}
 
 func (a *specWriter) Launch(_ context.Context, asked executor.Spec) (executor.Handle, error) {
 	a.mu.Lock()
@@ -41,14 +49,17 @@ func (a *specWriter) Launch(_ context.Context, asked executor.Spec) (executor.Ha
 	a.asked = append(a.asked, asked)
 	does := a.does[0]
 	a.does = a.does[1:]
-	return finished(does(asked)), nil
+	return does(asked), nil
 }
 
-// finished is an agent that has answered.
-type finished string
+// finished is an agent that has come to its end.
+type finished struct {
+	reply  string
+	failed bool
+}
 
 func (f finished) Stdout() io.ReadCloser {
-	return io.NopCloser(strings.NewReader(`{"type":"result","result":"` + string(f) + `","session_id":"s1","stop_reason":"end_turn","is_error":false}` + "\n"))
+	return io.NopCloser(strings.NewReader(fmt.Sprintf(`{"type":"result","result":%q,"session_id":"s1","stop_reason":"end_turn","is_error":%t}`+"\n", f.reply, f.failed)))
 }
 func (finished) Stderr() io.ReadCloser { return io.NopCloser(strings.NewReader("")) }
 func (finished) Wait() (int, error)    { return 0, nil }
@@ -312,9 +323,8 @@ func TestSpecsInTheApp_AgentFails(t *testing.T) {
 	const path = "specs/default/login.md"
 	p.agent.then(func(executor.Spec) string { return "Written." })
 	p.say(t, on{"message": "/create Login"})
-	p.agent.then(func(executor.Spec) string {
+	p.agent.thenFail(func(executor.Spec) {
 		replaceIn(t, filepath.Join(p.kept(t, repo).Dir, "default", "login.md"), "# Login", "# Half")
-		return `","is_error":true,"error":"`
 	})
 	p.say(t, on{"message": "change it", "focused_spec": path})
 	if got := p.text(t, repo, path); !strings.Contains(got, "# Half") {
