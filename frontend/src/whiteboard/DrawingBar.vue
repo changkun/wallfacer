@@ -46,11 +46,11 @@ const isRequest = (what: Act): what is Request => REQUESTS.some((r) => r.id === 
 const actions = computed<MenuItem<Act>[]>(() => [
   ...(barIsTight.value ? [{ id: 'shapes', label: 'Shapes', checked: props.shapes } as const] : []),
   ...REQUESTS.map(({ id, label, icon }, i) => ({
-    id, label, icon, separated: !i, disabled: props.empty, hint: i ? undefined : props.empty ? 'Draw something first' : props.selected ? 'About what is selected' : 'About the whole drawing',
+    id, label, icon, separated: !i, disabled: props.empty, hint: i ? undefined : props.empty ? 'Draw something first' : props.selected ? 'About the selection' : 'About the whole drawing',
   })),
   { id: 'rename', label: 'Rename', icon: 'edit', separated: true },
-  { id: 'save', label: 'Download as a file', icon: 'download', disabled: props.empty, hint: 'Excalidraw opens it' },
-  { id: 'file', label: 'Open a file…', icon: 'file', hint: 'As a new drawing' },
+  { id: 'save', label: 'Download', icon: 'download', disabled: props.empty, hint: 'Excalidraw file' },
+  { id: 'file', label: 'Open file…', icon: 'file', hint: 'As a new drawing' },
   { id: 'delete', label: 'Delete', icon: 'trash', danger: true, separated: true },
 ]);
 function act(what: Act) {
@@ -72,7 +72,7 @@ function onFile() {
 <template>
   <InBar place="beside">
     <RenameField
-      v-if="renaming" :name="drawing.name" label="Name of the drawing" failed="The drawing was not renamed."
+      v-if="renaming" :name="drawing.name" label="Drawing name" failed="The drawing was not renamed."
       :rename="(to) => renameDrawing(drawing.id, to).then(() => emit('renamed'))" @done="renaming = false"
     />
     <AppMenu v-else :items="others" label="Drawings" align="start" button-class="btn quiet" @select="(id) => (id === NEW ? emit('create') : emit('open', id))">

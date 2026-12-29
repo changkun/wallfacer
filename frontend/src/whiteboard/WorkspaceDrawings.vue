@@ -27,7 +27,7 @@ async function show(made: Drawing) {
   await list.reload();
   await router.push(linkTo(made.id));
 }
-const creating = useAction(async () => show(await createDrawing()), { failed: 'The drawing was not made.' });
+const creating = useAction(async () => show(await createDrawing()), { failed: 'The drawing was not created.' });
 const opening = useAction(async (file: File) => show(await openFile(file)), { failed: 'The file was not opened.' });
 /** The last one makes room for an empty one with the same address, which has to be opened anew. */
 const deletions = ref(0);

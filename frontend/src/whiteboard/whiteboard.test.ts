@@ -137,7 +137,7 @@ describe('a drawing', () => {
     refusal = new Refusal(500, 'The disk is full.');
     board.draw('c');
     await wait(1000);
-    expect(alerts()[0]).toContain('The drawing was not saved. The disk is full. What you drew is kept in this browser.');
+    expect(alerts()[0]).toContain('The drawing was not saved. The disk is full. Your changes are kept in this browser.');
     expect(says()).toBe('Not saved');
     refusal = null;
     await wait(2000);
