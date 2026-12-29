@@ -175,8 +175,7 @@ watch(() => props.target, async (at) => {
   color: var(--ink-3);
 }
 .diff-line.is-target {
-  outline: 2px solid var(--accent-ring);
-  outline-offset: -2px;
+  background: color-mix(in srgb, var(--side, var(--ink)) 20%, transparent);
 }
 .diff-line__no {
   padding-right: 8px;
