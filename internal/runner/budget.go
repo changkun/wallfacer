@@ -10,6 +10,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/pkg/money"
+	"latere.ai/x/wallfacer/internal/pkg/sentence"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -117,10 +118,7 @@ func partsOf(b store.Budget, minutes, cost, tokens string) string {
 	if b.Tokens > 0 {
 		parts = append(parts, tokens+" tokens")
 	}
-	if last := len(parts) - 1; last > 0 {
-		return strings.Join(parts[:last], ", ") + " and " + parts[last]
-	}
-	return strings.Join(parts, "")
+	return sentence.List(parts, "and")
 }
 
 func minutes(n int) string {
