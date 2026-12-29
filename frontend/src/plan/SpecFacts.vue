@@ -13,7 +13,7 @@ import { useShippingStore } from '../shipping/state';
 import { useSpecStore, type Spec } from '../stores/specs';
 import { taskName } from '../task/dependencies';
 import AppIcon from '../ui/AppIcon.vue';
-import CopyButton from '../ui/CopyButton.vue';
+import SpecFile from './SpecFile.vue';
 import { isOutside, shortened } from './specPath';
 import { EFFORT, nameOf, statusOf } from './specStatus';
 import { useSpecLink } from './useSpecLink';
@@ -52,7 +52,7 @@ const pull = computed(() => shipping.pullOf(linked.value)?.pull);
       <span class="state" :class="`state-${status.tone}`">{{ status.label }}</span>
       <template v-if="!header.doc"><span>{{ kind }}</span><span v-if="header.effort">{{ labelOf(EFFORT, header.effort) }} effort</span></template>
       <span v-if="folder" :title="spec.workspace">{{ folder }}</span>
-      <span class="facts__path"><span :title="spec.path">{{ shortened(spec.path, 60) }}</span><CopyButton :text="spec.path" label="Copy the path" /></span>
+      <SpecFile :path="spec.path" :folder="spec.workspace" :archived="header.status === 'archived'" />
     </p>
     <dl v-if="!header.doc">
       <template v-if="projects.several">
@@ -106,14 +106,6 @@ const pull = computed(() => shipping.pullOf(linked.value)?.pull);
   align-items: center;
   gap: 4px 12px;
   margin: 0;
-}
-.facts__path {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  color: var(--ink-3);
-  overflow-wrap: anywhere;
 }
 dl {
   display: grid;

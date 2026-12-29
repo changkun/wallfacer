@@ -14,6 +14,7 @@ import { useShortcuts } from '../ui/shortcuts';
 import { nextFor, type Step } from './next';
 import ReadingView from './ReadingView.vue';
 import SpecFacts from './SpecFacts.vue';
+import SpecFile from './SpecFile.vue';
 import SpecNotices from './SpecNotices.vue';
 import { nameOf } from './specStatus';
 import { specText } from './specText';
@@ -83,7 +84,7 @@ useShortcuts({
         </SpecFacts>
         <SpecNotices :spec="spec" :stale="stale" :note="next?.doubt ?? (next && !next.step ? next.why : undefined)" :actions="actions" />
       </template>
-      <span v-else class="spec-page__path">{{ path }}</span>
+      <p v-else class="spec-page__path"><SpecFile :path="path" :folder="folder" /></p>
       <p v-if="unreadable" class="spec-page__broken" role="alert">
         <AppIcon name="alert" />
         <span>This spec has an invalid header and is not in the list. {{ content.unclosed ? 'The closing “---” line is missing.' : 'Fix the lines between the two “---” at the top of the file.' }}</span>
@@ -108,9 +109,10 @@ useShortcuts({
   margin-bottom: 22px;
 }
 .spec-page__path {
+  display: flex;
+  gap: 12px;
+  margin: 0;
   font-size: var(--fs-sm);
-  color: var(--ink-3);
-  overflow-wrap: anywhere;
 }
 .spec-page__broken {
   display: flex;

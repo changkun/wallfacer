@@ -113,7 +113,7 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
     const first = tab.state !== 'text';
     if (first) tab.state = 'loading';
     try {
-      const now = await readFile(tab.workspace, tab.path);
+      const now = await readFile({ workspace: tab.workspace, path: tab.path });
       if (late()) return;
       if (now.kind === 'binary') {
         if (first || !edited(tab)) Object.assign(tab, { state: 'binary', size: now.size, picture: now.picture });
