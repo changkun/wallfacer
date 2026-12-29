@@ -98,6 +98,8 @@ Auto-submit commits a waiting task when one of these holds:
 
 In addition, the working copies must exist. Those of repositories with a remote must be level with their target branch and free of conflicts, and no fetch may have failed in the last five minutes, because the comparison would be out of date.
 
+Work with a requirement that was not checked (`Evidence.NotChecked`) is never accepted by automation, whatever a test or a review has found, and also when both are off. Only a person can. The number is right for every task that waits: the store counts anew when a task begins to wait, when the text of one that waits is changed, and when a task of an earlier version is loaded (`countEvidence`). So a requirement counts as not checked also when no agent has handed in any [evidence](task-lifecycle.md#evidence). A task without a requirement, neither given nor listed by its agent, is not held up by this.
+
 ## Review
 
 A review lets agents argue about a change. One agent, the author, defends it, and one or more critics attack it in rounds. All of them use the harness that did the work. If its account is one that another takes over for at a limit, and that one is ready, every second critic uses the other: another model has other blind spots (`adversarial.Critics`).
