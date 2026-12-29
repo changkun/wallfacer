@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import type { Task } from '../api/types';
-import { control, openWorkspace, press, serve, settle, show, stores, windowIs, wordsOf } from '../../tests/page';
+import { atFoot, withFoot } from '../../tests/foot';
+import { control, field, fill, openWorkspace, press, serve, settle, show, stores, windowIs, wordsOf } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import Topbar from '../shell/Topbar.vue';
 import { useTaskStore } from '../stores/tasks';
@@ -43,15 +44,29 @@ describe('the board on a phone', () => {
     expect(names().querySelector('[aria-current]')!.textContent).toBe('Waiting1');
   });
 
-  it('keeps the filter and the button for a new task in the bar, and the rest in its menu', async () => {
-    await show(Page, { pinia, at: '/board' });
-    expect([...bar().querySelectorAll('button, input')].map((e) => e.getAttribute('aria-label'))).toEqual(['Filter tasks', 'New task', 'More actions']);
-    await press('New task', bar());
+  const inBar = () => [...bar().querySelectorAll('button, input')].map((e) => e.getAttribute('aria-label'));
+
+  it('has the button for a new task at the foot, the filter in the bar, and the rest in its menu', async () => {
+    await show(withFoot(Page), { pinia, at: '/board' });
+    expect(inBar()).toEqual(['Filter tasks', 'More actions']);
+    await press('New task', atFoot()[0]);
     expect(useUiStore().newTask).toBe(true);
     await press('More actions');
     expect(inMenu()).toEqual(['Trash', 'Display', 'Automation: on', 'Terminal']);
     await press('Trash');
     expect(useUiStore().showTrash).toBe(true);
+  });
+
+  it('opens the filter over the bar, and takes it away with its words', async () => {
+    await show(Page, { pinia, at: '/board' });
+    expect(() => field('Filter tasks')).toThrow();
+    await press('Filter tasks');
+    expect(document.activeElement).toBe(field('Filter tasks'));
+    await fill(field('Filter tasks'), 'b');
+    expect(document.querySelectorAll('section[aria-label="Backlog"] .task-card')).toHaveLength(1);
+    await press('Close search');
+    expect(document.querySelectorAll('section[aria-label="Backlog"] .task-card')).toHaveLength(2);
+    expect(document.activeElement).toBe(control('Filter tasks'));
   });
 
   it('opens what a wide bar has as a panel from the menu', async () => {

@@ -151,6 +151,20 @@
   padding-left: 0;
   border-left: 0;
 }
+/* An open search has the whole bar. */
+.topbar > .topbar__tools > .topbar__alone {
+  display: flex;
+  flex: 1;
+  width: auto;
+  align-items: center;
+}
+.topbar__alone > :first-child {
+  flex: 1;
+}
+.topbar:has(> .topbar__tools > .topbar__alone) > :not(.topbar__tools),
+.topbar__tools:has(> .topbar__alone) > :not(.topbar__alone) {
+  display: none;
+}
 /* What is open names the page as well, and needs the room. */
 .topbar--tight:has(> .topbar__beside:not(:empty)) > .topbar__name:not(:focus-within) {
   position: absolute;

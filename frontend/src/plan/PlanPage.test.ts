@@ -6,6 +6,7 @@ import { useProjectsStore } from '../projects/projects';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import { notText, theText } from '../../tests/files';
+import { atFoot, withFoot } from '../../tests/foot';
 import { alerts, connection, control, FakeStream, field, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, together, windowIs, wordsOf, type Answers, type Said } from '../../tests/page';
 import { aSpec, aTree } from '../../tests/specs';
 import { aPage, aPull, work } from '../../tests/shipping';
@@ -283,6 +284,12 @@ describe('what comes next', () => {
   it('dispatches only what the server says can be dispatched', async () => {
     await open(one({ status: 'validated' }, { dispatchable: false, is_leaf: false }), at);
     expect(() => control('Dispatch')).toThrow();
+  });
+
+  it('has the next step at the foot of a phone', async () => {
+    windowIs(390);
+    await open(one({ status: 'validated' }, { dispatchable: true }), at, undefined, [], withFoot(Page));
+    expect(wordsOf(atFoot()[0])).toBe('Dispatch');
   });
 
   it('names the specs that should come first, before it dispatches', async () => {

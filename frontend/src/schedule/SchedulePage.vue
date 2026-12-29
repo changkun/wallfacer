@@ -17,6 +17,7 @@ import { useTaskStore } from '../stores/tasks';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import { barWidth } from '../ui/bar';
+import FootButton from '../ui/FootButton.vue';
 import InBar from '../ui/InBar.vue';
 import LoadState from '../ui/LoadState.vue';
 import PageFrame from '../ui/PageFrame.vue';
@@ -106,6 +107,10 @@ const editing = useAction(async (reach: Reach) => {
   writing.value = { event, plan: plan?.occurrence && !event.occurrence ? undefined : plan };
 }, { failed: 'The event was not opened.' });
 
+const adds = computed(() => (route.query.tab === 'routines'
+  ? { label: 'New routine', run: () => { routine.value = 'new'; } }
+  : { label: 'New event', run: () => { writing.value = {}; } }));
+
 /** A press on a free place closes what is open first. */
 function begin(at: number) {
   if (chosen.value) void show({});
@@ -129,8 +134,9 @@ function saved(at: number, event?: EditableEvent) {
 <template>
   <PageFrame width="full" :fill="inWeek">
     <template #actions>
-      <button v-if="route.query.tab === 'routines'" type="button" class="btn quiet" aria-label="New routine" @click="routine = 'new'"><AppIcon name="add" :size="14" /> <span class="topbar__word">New routine</span></button>
-      <button v-else type="button" class="btn quiet" aria-label="New event" @click="writing = {}"><AppIcon name="add" :size="14" /> <span class="topbar__word">New event</span></button>
+      <FootButton :label="adds.label" @press="adds.run">
+        <button type="button" class="btn quiet" :aria-label="adds.label" @click="adds.run"><AppIcon name="add" :size="14" /> <span class="topbar__word">{{ adds.label }}</span></button>
+      </FootButton>
     </template>
     <PageTabs v-slot="{ tab }" label="Schedule" :tabs="TABS" of-page>
       <RoutineList v-if="tab === 'routines'" @open="routine = $event" />

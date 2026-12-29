@@ -8,6 +8,7 @@ import { NARROW, useMedia } from '../lib/useSize';
 import ProjectInBar from '../projects/ProjectInBar.vue';
 import AppIcon from '../ui/AppIcon.vue';
 import { barIsTight, useOneThing } from '../ui/bar';
+import FootButton from '../ui/FootButton.vue';
 import InBar from '../ui/InBar.vue';
 import PaneEdge from '../ui/PaneEdge.vue';
 import { usePaneWidth } from '../ui/paneWidth';
@@ -53,7 +54,9 @@ watch(() => chats.open, (_, before) => {
       <span v-else-if="barIsTight" class="chat-page__new">New chat</span>
     </InBar>
   </template>
-  <InBar v-else place="tools"><button type="button" class="icon-btn" aria-label="New chat" title="New chat" @click="begin"><AppIcon name="add" /></button></InBar>
+  <FootButton v-else label="New chat" @press="begin">
+    <InBar place="tools"><button type="button" class="icon-btn" aria-label="New chat" title="New chat" @click="begin"><AppIcon name="add" /></button></InBar>
+  </FootButton>
   <main class="chat-page under-bar">
     <div v-if="listed" class="chat-page__list" :class="{ 'chat-page__list--alone': narrow }" :style="narrow ? undefined : { width: `${pane.width.value}px` }">
       <ChatList :alone="narrow" @close="pane.fold(true)" @chosen="talk"><ProjectInBar v-if="narrow" class="chat-page__project" /></ChatList>
