@@ -39,46 +39,46 @@ const canMove = (by: -1 | 1) => !!beside.value.length || !stages.value.at(by < 0
   <section class="card step" :aria-label="`${nameOf(step)} in this workflow`">
     <header class="step__head">
       <h2>{{ nameOf(step) }}</h2>
-      <RouterLink v-if="agent" class="link" :to="agentLink(slug)">Open the agent</RouterLink>
+      <RouterLink v-if="agent" class="link" :to="agentLink(slug)">Open agent</RouterLink>
       <span v-if="!builtin" class="step__tools">
         <template v-if="inOrder">
-          <button type="button" class="icon-btn sm" aria-label="Earlier" title="Earlier" :disabled="!canMove(-1)" @click="move(-1)"><AppIcon name="back" :size="13" /></button>
-          <button type="button" class="icon-btn sm" aria-label="Later" title="Later" :disabled="!canMove(1)" @click="move(1)"><AppIcon name="forward" :size="13" /></button>
+          <button type="button" class="icon-btn sm" aria-label="Move earlier" title="Move earlier" :disabled="!canMove(-1)" @click="move(-1)"><AppIcon name="back" :size="13" /></button>
+          <button type="button" class="icon-btn sm" aria-label="Move later" title="Move later" :disabled="!canMove(1)" @click="move(1)"><AppIcon name="forward" :size="13" /></button>
         </template>
-        <button v-else-if="!isFirst" type="button" class="btn quiet" @click="stages = leading(stages, slug)">Make it the first</button>
-        <button type="button" class="btn quiet" @click="stages = removed(stages, slug)">Take out</button>
+        <button v-else-if="!isFirst" type="button" class="btn quiet" @click="stages = leading(stages, slug)">Make first</button>
+        <button type="button" class="btn quiet" @click="stages = removed(stages, slug)">Remove</button>
       </span>
     </header>
     <p v-if="agent?.description">{{ agent.description }}</p>
 
-    <p v-if="builtin && judged">Sends the work back to {{ nameOf(judged) }} when it is not good enough, at most {{ step.atMost }} times.</p>
+    <p v-if="builtin && judged">Returns rejected work to {{ nameOf(judged) }}, up to {{ step.atMost }} times.</p>
     <div v-else-if="!builtin && inOrder" class="step__rows">
       <div v-if="before.length" class="step__row">
-        <span>Gets the task and</span>
+        <span>Input: the task and</span>
         <AppSelect
-          :model-value="step.from" :options="[{ value: '', label: 'every answer before it' }, ...before.map((s) => ({ value: s.agent, label: `the answer of ${nameOf(s)}` }))]"
-          aria-label="What it gets with the task" small @update:model-value="change({ from: $event })"
+          :model-value="step.from" :options="[{ value: '', label: 'all earlier results' }, ...before.map((s) => ({ value: s.agent, label: `the result of ${nameOf(s)}` }))]"
+          aria-label="Input" small @update:model-value="change({ from: $event })"
         />
       </div>
       <AppSwitch
-        v-if="together.length" :on="!!beside.length" :label="`Works at the same time as ${together.map(nameOf).join(' and ')}`"
+        v-if="together.length" :on="!!beside.length" :label="`Runs in parallel with ${together.map(nameOf).join(' and ')}`"
         @change="stages = $event ? joined(stages, slug) : moved(stages, slug, 1)"
       />
       <div v-if="before.length" class="step__row">
-        <AppSwitch :on="!!step.backTo" label="Sends the work back when it is not good enough" @change="change({ backTo: $event ? before.at(-1)!.agent : '' })" />
+        <AppSwitch :on="!!step.backTo" label="Returns rejected work" @change="change({ backTo: $event ? before.at(-1)!.agent : '' })" />
         <template v-if="step.backTo">
           <span>to</span>
           <AppSelect
-            :model-value="step.backTo" :options="before.map((s) => ({ value: s.agent, label: nameOf(s) }))" aria-label="Who gets the work again" small
+            :model-value="step.backTo" :options="before.map((s) => ({ value: s.agent, label: nameOf(s) }))" aria-label="Return to" small
             @update:model-value="change({ backTo: $event })"
           />
-          <label>at most <input
-            type="number" class="field step__times" min="1" :max="MOST_ROUNDS" step="1" aria-label="How often at most" :value="step.atMost"
+          <label>up to <input
+            type="number" class="field step__times" min="1" :max="MOST_ROUNDS" step="1" aria-label="Maximum returns" :value="step.atMost"
             @input="change({ atMost: ($event.target as HTMLInputElement).valueAsNumber })"
           > times</label>
         </template>
       </div>
-      <AppSwitch :on="step.optional" label="The work goes on when it fails" @change="change({ optional: $event })" />
+      <AppSwitch :on="step.optional" label="Continue if it fails" @change="change({ optional: $event })" />
     </div>
   </section>
 </template>

@@ -25,7 +25,7 @@ let made: Task;
 const making = useAction(async () => {
   made = await call('POST /tasks', { body: { prompt: text.value.trim(), flow: props.workflow, ...inProject(projects.forNew) } });
   tasks.put(made);
-}, { failed: 'Nothing was started.', inline: true });
+}, { failed: 'The task was not started.', inline: true });
 async function start() {
   if (!text.value.trim() || !await making.run()) return;
   emit('started', made.id);
@@ -41,7 +41,7 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <AppDialog open :title="`Try “${name}”`" description="Creates a task and starts it." :initial-focus="() => field?.element()" @close="emit('close')">
-    <div @keydown="onKeydown"><MarkdownField ref="field" v-model="text" :rows="5" label="What it should work on" placeholder="What should it work on?" :sources="[fileSource]" /></div>
+    <div @keydown="onKeydown"><MarkdownField ref="field" v-model="text" :rows="5" label="Prompt" placeholder="Describe the task" :sources="[fileSource]" /></div>
     <template #foot>
       <p class="try__error" role="alert">{{ making.error.value }}</p>
       <button type="button" class="btn" :disabled="!text.trim() || making.busy()" :title="hint('submit')" @click="start">{{ making.busy() ? 'Starting…' : 'Start' }}</button>

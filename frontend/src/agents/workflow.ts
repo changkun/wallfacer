@@ -96,21 +96,21 @@ export function bodyOf(draft: Workflow, slug: string) {
 
 /** Why it cannot be saved, or ''. */
 export function problemOf(draft: Workflow): string {
-  if (!draft.name.trim()) return 'Give the workflow a name.';
+  if (!draft.name.trim()) return 'Enter a name.';
   const steps = draft.stages.flat();
   if (!steps.length) return 'Add at least one agent.';
   const missing = steps.find((s) => !s.name);
-  if (missing) return `There is no agent “${missing.agent}” any more. Take it out.`;
+  if (missing) return `The agent “${missing.agent}” no longer exists. Remove it.`;
   const whole = (n: number, most: number) => Number.isInteger(n) && n > 0 && n <= most;
-  if (draft.how === 'mesh' && !whole(draft.depth, Infinity)) return 'The number of handoffs is a whole number from 1.';
-  return steps.every((s) => !s.backTo || whole(s.atMost, MOST_ROUNDS)) ? '' : `Work can be sent back 1 to ${MOST_ROUNDS} times.`;
+  if (draft.how === 'mesh' && !whole(draft.depth, Infinity)) return 'Enter 1 or more handoffs.';
+  return steps.every((s) => !s.backTo || whole(s.atMost, MOST_ROUNDS)) ? '' : `Enter 1 to ${MOST_ROUNDS} returns.`;
 }
 
 /** Who works in it and how, in a few words, for a list. */
 export function inWords(flow: Flow): string {
   const stages = stagesOf(flow.steps).map((stage) => stage.map((s) => s.name || s.agent).join(' and '));
   if (coordinationOf(flow) === 'sequence') return stages.join(', then ');
-  return `${stages[0]} and ${stages.length - 1} more, who share out the work`;
+  return `${stages[0]} and ${stages.length - 1} more`;
 }
 
 const stageOf = (stages: Step[][], agent: string) => stages.findIndex((stage) => stage.some((s) => s.agent === agent));

@@ -64,18 +64,18 @@ test('agents are put in once, taken out, moved, joined and made the first', () =
 
 test('a workflow is said in a few words', () => {
   expect(inWords(flow({ steps: [step('a'), step('b'), step('c', { run_in_parallel_with: ['b'] })] }))).toBe('A, then B and C');
-  expect(inWords(flow({ dynamic: true }))).toBe('A and 2 more, who share out the work');
+  expect(inWords(flow({ dynamic: true }))).toBe('A and 2 more');
 });
 
 test('what keeps a workflow from being saved is said', () => {
   const draft = copyOf(flow());
   expect(draft).toMatchObject({ slug: '', name: 'Mine (copy)' });
   expect(problemOf(draft)).toBe('');
-  expect(problemOf({ ...draft, name: ' ' })).toBe('Give the workflow a name.');
+  expect(problemOf({ ...draft, name: ' ' })).toBe('Enter a name.');
   expect(problemOf({ ...draft, stages: [] })).toBe('Add at least one agent.');
-  expect(problemOf({ ...draft, stages: changedStep(draft.stages, 'b', { name: '' }) })).toBe('There is no agent “b” any more. Take it out.');
-  expect(problemOf({ ...draft, how: 'mesh', depth: 0 })).toBe('The number of handoffs is a whole number from 1.');
-  for (const atMost of [0, 11, 2.5, NaN]) expect(problemOf({ ...draft, stages: changedStep(draft.stages, 'b', { backTo: 'a', atMost }) })).toBe('Work can be sent back 1 to 10 times.');
+  expect(problemOf({ ...draft, stages: changedStep(draft.stages, 'b', { name: '' }) })).toBe('The agent “b” no longer exists. Remove it.');
+  expect(problemOf({ ...draft, how: 'mesh', depth: 0 })).toBe('Enter 1 or more handoffs.');
+  for (const atMost of [0, 11, 2.5, NaN]) expect(problemOf({ ...draft, stages: changedStep(draft.stages, 'b', { backTo: 'a', atMost }) })).toBe('Enter 1 to 10 returns.');
   // How often says nothing where the work is not sent back.
   expect(problemOf({ ...draft, stages: changedStep(draft.stages, 'b', { atMost: NaN }) })).toBe('');
 });

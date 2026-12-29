@@ -21,7 +21,7 @@ export interface AgentForm {
 const READ = 'workspace.read';
 const WRITE = 'workspace.write';
 export const FILES: readonly { value: Files; label: string }[] = [
-  { value: 'change', label: 'Changes files' }, { value: 'read', label: 'Only reads' }, { value: 'none', label: 'Gets no files' },
+  { value: 'change', label: 'Read and write' }, { value: 'read', label: 'Read-only' }, { value: 'none', label: 'None' },
 ];
 export function filesOf({ capabilities: has }: Pick<Agent | AgentDraft, 'capabilities'>): Files {
   return has?.includes(WRITE) ? 'change' : has?.includes(READ) ? 'read' : 'none';
