@@ -15,20 +15,22 @@ const props = defineProps<{ of: BoardRules }>();
 const holders = useResource(async (signal) => (await call('GET /rules/holders', { signal })).holders, { reloadOn: [() => props.of] });
 
 const HOLDER: Record<RuleHolder, string> = {
-  host: 'Also enforced on GitHub.', wallfacer: 'Not enforced on GitHub.', unknown: 'GitHub settings unknown.',
+  host: 'Enforced on GitHub', wallfacer: 'Not enforced on GitHub', unknown: 'Unknown on GitHub',
 };
-const notes = computed(() => {
+const held = computed(() => {
   const all: Partial<Record<RuleName, string>> = {};
   for (const [rule, holder] of Object.entries(holders.data.value ?? {})) all[rule as RuleName] = HOLDER[holder];
-  const here = Object.entries(props.of.lands).map(([folder, way]) => `In ${basename(folder)}, changes are merged ${LANDS[way]}, overriding the Shipping setting.`);
-  if (here.length) all.land = [...here, all.land ?? ''].join(' ').trim();
   return all;
+});
+const notes = computed<Partial<Record<RuleName, string>>>(() => {
+  const here = Object.entries(props.of.lands).map(([folder, way]) => `In ${basename(folder)}, changes are merged ${LANDS[way]}, overriding the Shipping setting.`);
+  return here.length ? { land: here.join(' ') } : {};
 });
 </script>
 
 <template>
   <div class="card">
-    <RuleList :rules="of.rules" :notes="notes" />
+    <RuleList :rules="of.rules" :notes="notes" :holders="held" />
     <LoadState v-if="holders.error.value" :of="holders" failed="The GitHub settings could not be loaded." />
   </div>
 </template>

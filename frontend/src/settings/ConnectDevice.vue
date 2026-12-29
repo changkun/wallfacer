@@ -26,6 +26,7 @@ const ways = computed(() => [
   ...props.found.ways.map((w) => ({ value: w.by, label: WHERE[w.by], hint: shortAddress(w.address) })),
   ...(props.found.ways.some((w) => w.by === 'own') ? [] : [{ value: 'own' as DeviceBy, label: `${WHERE.own}…`, hint: 'Your own tunnel or proxy' }]),
 ]);
+const value = computed(() => (way.value && !entering.value ? `${WHERE[way.value.by]} · ${shortAddress(way.value.address)}` : WHERE.own));
 
 const choosing = useAction(async (by: DeviceBy) => {
   emit('chosen', await call('PUT /api/devices/way', { body: { by, address: by === 'own' ? own.value.trim() : '' } }));
@@ -53,11 +54,9 @@ const typed = computed(() => (code.value ? `${code.value.code.slice(0, 4)}-${cod
       <span class="row-main">
         <span class="row-title">Connect over</span>
         <span v-if="!found.ways.length" class="row-help">Wallfacer only accepts connections from this computer. Start it with <code>-addr :8080</code>, or enter the address of a tunnel.</span>
-        <span v-else-if="way && !entering && !way.encrypted" class="row-help">{{ shortAddress(way.address) }}. Not encrypted: others on this network can read the traffic.</span>
-        <span v-else-if="way && !entering" class="row-help">{{ shortAddress(way.address) }}</span>
-        <span v-else class="row-help">An https address that points to this computer</span>
+        <span v-else-if="way && !entering && !way.encrypted" class="row-help">Not encrypted: others on this network can read the traffic.</span>
       </span>
-      <AppSelect v-if="found.ways.length" class="row-end" :model-value="shown" :options="ways" aria-label="Connect over" :disabled="choosing.busy()" @update:model-value="choose" />
+      <AppSelect v-if="found.ways.length" class="row-end" :model-value="shown" :options="ways" :text="value" aria-label="Connect over" :disabled="choosing.busy()" @update:model-value="choose" />
     </div>
     <form v-if="shown === 'own' && (entering || !way)" class="row row-stacks" aria-label="Custom address" @submit.prevent="choosing.run('own')">
       <span class="row-main">
@@ -78,10 +77,7 @@ const typed = computed(() => (code.value ? `${code.value.code.slice(0, 4)}-${cod
         </span>
       </div>
       <div v-else class="row">
-        <span class="row-main">
-          <span class="row-title">{{ ended ? 'The code has expired' : 'Code' }}</span>
-          <span class="row-help">Valid for one device and 10 minutes</span>
-        </span>
+        <span class="row-main"><span class="row-title">{{ ended ? 'The code has expired' : 'Code for one device' }}</span></span>
         <span class="row-end"><button type="button" class="btn sm" :disabled="offering.busy()" @click="offering.run()">{{ ended ? 'Show new code' : 'Show code' }}</button></span>
       </div>
     </template>

@@ -10,10 +10,10 @@ import SettingsCard from '../ui/SettingsCard.vue';
 const props = defineProps<{ app: GitHubApp }>();
 const emit = defineEmits<{ saved: [connection: GitHubConnection] }>();
 
-const FIELDS: { id: keyof GitHubApp; label: string; help: string; placeholder: string }[] = [
-  { id: 'client_id', label: 'Client ID', help: 'From the app settings. Enable Device Flow there.', placeholder: 'Iv23…' },
-  { id: 'name', label: 'App name in URL', help: 'The part after /apps/', placeholder: 'wallfacer' },
-  { id: 'url', label: 'GitHub Enterprise Server', help: 'Leave empty for github.com', placeholder: 'https://git.example.com' },
+const FIELDS: { id: keyof GitHubApp; label: string; placeholder: string }[] = [
+  { id: 'client_id', label: 'Client ID', placeholder: 'Iv23…' },
+  { id: 'name', label: 'App name in its URL', placeholder: 'wallfacer' },
+  { id: 'url', label: 'GitHub Enterprise Server', placeholder: 'https://github.com' },
 ];
 
 const typed = reactive({ ...props.app });
@@ -36,15 +36,9 @@ function discard() {
 
 <template>
   <SettingsCard title="GitHub app">
-    <div class="row">
-      <span class="row-main"><span class="row-help">Only needed for your own app or GitHub Enterprise Server</span></span>
-      <span class="row-end"><a class="btn quiet" :href="form" target="_blank" rel="noopener">Create app <AppIcon name="external" /></a></span>
-    </div>
+    <template #state><a class="btn quiet" :href="form" target="_blank" rel="noopener">Create app <AppIcon name="external" /></a></template>
     <label v-for="f in FIELDS" :key="f.id" class="row row-stacks">
-      <span class="row-main">
-        <span class="row-title">{{ f.label }}</span>
-        <span class="row-help">{{ f.help }}</span>
-      </span>
+      <span class="row-main"><span class="row-title">{{ f.label }}</span></span>
       <input v-model="typed[f.id]" class="row-end field" type="text" :aria-label="f.label" :placeholder="f.placeholder" autocomplete="off" spellcheck="false">
     </label>
     <template v-if="changed" #foot>

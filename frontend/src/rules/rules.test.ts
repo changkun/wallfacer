@@ -37,16 +37,16 @@ describe('the automation', () => {
     underRules({ alone: 'start' }, { idle: ['autosubmit', 'autosync', 'autotest', 'review'] });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
-    const submit = control('Accept') as HTMLButtonElement;
+    const submit = control('Merge finished work') as HTMLButtonElement;
     expect([submit.disabled, submit.getAttribute('aria-checked')]).toEqual([true, 'false']);
-    expect(submit.closest('li')!.textContent).toContain('Turned off by Acme');
-    const implement = control('Implement') as HTMLButtonElement;
+    expect(submit.closest('li')!.textContent).toContain('Off by a rule of Acme');
+    const implement = control('Start tasks from the backlog') as HTMLButtonElement;
     expect([implement.disabled, implement.getAttribute('aria-checked')]).toEqual([false, 'true']);
 
     // It is what the person has chosen that comes back.
     useRulesStore().here = null;
     await settle();
-    expect(control('Accept').getAttribute('aria-checked')).toBe('true');
+    expect(control('Merge finished work').getAttribute('aria-checked')).toBe('true');
   });
 
   it('is off on its button when rules hold all of it back', async () => {
@@ -125,8 +125,8 @@ describe('the settings of a workspace', () => {
   it('say which of them GitHub holds as well', async () => {
     underRules({ land: 'pull', review: 'person', owners_release: true, recorded: true });
     const dialog = await settings('one', { holders: { land: 'host', review: 'wallfacer', release: 'unknown' } });
-    expect([...dialog.querySelectorAll('.rule-list li')].map((li) => li.querySelector('.row-help')?.textContent)).toEqual([
-      'Also enforced on GitHub.', 'Not enforced on GitHub.', 'GitHub settings unknown.', undefined,
+    expect([...dialog.querySelectorAll('.rule-list li')].map((li) => li.querySelector('.row-end')?.textContent)).toEqual([
+      'Enforced on GitHub', 'Not enforced on GitHub', 'Unknown on GitHub', undefined,
     ]);
   });
 

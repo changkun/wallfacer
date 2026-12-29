@@ -62,7 +62,7 @@ async function takeDown() {
   <div class="row">
     <span class="row-main">
       <span class="row-title">Board owner</span>
-      <span class="row-help">{{ isFree ? `${owner} left the organization. Any member can take over.` : 'Can rename and delete the board.' }}</span>
+      <span v-if="isFree" class="row-help">{{ owner }} left the organization. Any member can take over.</span>
     </span>
     <span class="row-end">
       <AppSelect
@@ -75,18 +75,14 @@ async function takeDown() {
   </div>
   <div class="row">
     <span class="row-main">
-      <span class="row-title">Access</span>
-      <span class="row-help">Members who can read {{ repositories }} on a connected computer.</span>
+      <span class="row-title">Members who can read {{ repositories }}</span>
       <ul class="board-rows__people">
         <li v-for="p in see" :key="p.id"><PersonMark :name="p.name" :picture="p.picture" :size="18" /> {{ titleOf(view, p.id) }}</li>
       </ul>
     </span>
   </div>
   <div v-if="decides" class="row">
-    <span class="row-main">
-      <span class="row-title">Delete board</span>
-      <span class="row-help">Deleted for everyone. Members keep the tasks assigned to them.</span>
-    </span>
+    <span class="row-main"><span class="row-title">Delete board</span></span>
     <span class="row-end"><button type="button" class="btn ghost danger" :disabled="taking.busy()" @click="takeDown">Delete…</button></span>
   </div>
 </template>

@@ -30,13 +30,10 @@ async function choose(path: string) {
   <SettingsCard title="whisper-cli">
     <SpeechPath
       label="Program" :value="program.path" :placeholder="program.found || '/…/whisper-cli'" :save="(path) => save({ program: path })"
-      :help="program.found ? `Found at ${program.found}` : 'Not found. On macOS, run “brew install whisper.cpp”.'"
+      :first="program.found ? undefined : 'Not found. On macOS, run “brew install whisper.cpp”.'"
     />
     <div v-if="program.models.length" class="row">
-      <span class="row-main">
-        <span class="row-title">Model</span>
-        <span class="row-help">Larger models are more accurate but slower</span>
-      </span>
+      <span class="row-main"><span class="row-title">Model</span></span>
       <AppSelect
         class="row-end" aria-label="Model" placeholder="Choose…" :options="options" :model-value="own ? OTHER : program.model || 'none'"
         :disabled="choosing.busy()" @update:model-value="choose"
@@ -44,7 +41,6 @@ async function choose(path: string) {
     </div>
     <SpeechPath
       v-if="own" label="Model file" :value="isFound ? '' : program.model" placeholder="/…/ggml-large-v3-turbo.bin" :save="(path) => save({ model: path })"
-      help="A ggml file. Files in ~/.cache/whisper.cpp are listed automatically."
     >
       <a class="btn quiet" href="https://huggingface.co/ggerganov/whisper.cpp/tree/main" target="_blank" rel="noopener">Download a model <AppIcon name="external" /></a>
     </SpeechPath>

@@ -29,12 +29,12 @@ const problem = computed(() => onGitHub.value.find((r) => r.problem && r.problem
   <SettingsCard class="setup__connections" title="Connections" bare>
     <div v-if="onGitHub.length" class="row">
       <LogoMark name="github" plain :size="20" />
-      <div class="row-main"><span class="row-title">GitHub</span><span class="row-help">{{ problem ? PROBLEM[problem] : 'Checks, pull requests and deployments' }}</span></div>
+      <div class="row-main"><span class="row-title">GitHub</span><span v-if="problem" class="row-help">{{ PROBLEM[problem] }}</span></div>
       <div class="row-end"><RouterLink class="btn quiet" :class="{ lead: problem }" to="/settings?tab=github">{{ problem === 'not_connected' || problem === 'connection_ended' ? 'Connect…' : 'Settings' }}</RouterLink></div>
     </div>
     <div class="row">
       <AppIcon class="setup__errors" name="warning" :size="20" />
-      <div class="row-main"><span class="row-title">Error sources</span><span class="row-help">Errors in production, from a URL, Sentry or a command</span></div>
+      <div class="row-main"><span class="row-title">Error sources</span></div>
       <div class="row-end"><button type="button" class="btn quiet" @click="$emit('sources')">{{ sources ? 'Sources…' : 'Set up…' }}</button></div>
     </div>
   </SettingsCard>

@@ -27,15 +27,10 @@ function discard() {
 
 <template>
   <SettingsCard title="Google app">
-    <div class="row">
-      <span class="row-main">
-        <span class="row-help">
-          Required for Google accounts. Create a client of type “Desktop app” and turn on the Google Calendar API.
-          Publish the app, otherwise connections expire after 7 days.
-        </span>
-      </span>
-      <span class="row-end"><a class="btn quiet" href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener">Create a client <AppIcon name="external" /></a></span>
-    </div>
+    <template #state>
+      <RouterLink class="btn quiet" to="/docs/guide/calendars#a-google-account">Steps</RouterLink>
+      <a class="btn quiet" href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener">Create a client <AppIcon name="external" /></a>
+    </template>
     <label class="row row-stacks">
       <span class="row-main"><span class="row-title">Client ID</span></span>
       <input v-model="typed.client_id" class="row-end field" type="text" aria-label="Client ID" placeholder="….apps.googleusercontent.com" autocomplete="off" spellcheck="false">

@@ -26,9 +26,9 @@ useUnsaved(() => unsaved.value, 'Your changes to the accounts are lost.');
 const config = useConfigStore();
 const small = computed(() => modelName(config.server, config.server?.small_model ?? ''));
 const models = computed(() => [
-  { id: 'model', label: 'Default model', help: 'Tasks, chats and agents', none: 'First connected account' },
-  { id: 'test_model', label: 'Test model', help: 'Tests the changes of a task', none: 'Same as the task' },
-  { id: 'small_model', label: 'Small model', help: 'Titles, summaries and commit messages', none: small.value ? `Default (${small.value})` : 'Default model' },
+  { id: 'model', label: 'Default model', none: 'First connected account' },
+  { id: 'test_model', label: 'Model for tests', none: 'Same as the task' },
+  { id: 'small_model', label: 'Model for titles and summaries', none: small.value ? `Default (${small.value})` : 'Default model' },
 ] as const);
 const STORES = [
   { value: 'file', label: 'Settings file' },
@@ -44,10 +44,7 @@ const choosing = useAction((patch: EnvChange) => save(patch), {
   <LoadState v-slot="{ value }" :of="env" failed="The settings could not be loaded.">
     <SettingsCard title="Models" bare>
       <div v-for="m in models" :key="m.id" class="row row-stacks">
-        <span class="row-main">
-          <span class="row-title">{{ m.label }}</span>
-          <span class="row-help">{{ m.help }}</span>
-        </span>
+        <span class="row-main"><span class="row-title">{{ m.label }}</span></span>
         <span class="row-end">
           <ModelField framed :model-value="value[m.id]" :label="m.label" :none="m.none" :disabled="choosing.busy(m.id)" @update:model-value="choosing.run({ [m.id]: $event })" />
         </span>
@@ -55,12 +52,9 @@ const choosing = useAction((patch: EnvChange) => save(patch), {
       <p v-if="choosing.error.value" class="row models__error" role="alert">{{ choosing.error.value }}</p>
     </SettingsCard>
     <AccountCard v-for="a in ACCOUNTS" :key="a.id" v-model="drafts" :of="a" :env="value" :save="save" :reload="env.reload" />
-    <SettingsCard title="Keys">
+    <SettingsCard title="Key storage" bare>
       <div class="row">
-        <span class="row-main">
-          <span class="row-title">Key storage</span>
-          <span class="row-help">The keyring must be unlocked to start tasks</span>
-        </span>
+        <span class="row-main"><span class="row-title">Key storage</span></span>
         <span class="row-end">
           <AppSelect
             :model-value="value.secret_store" :options="STORES" aria-label="Key storage" :disabled="choosing.busy('secret_store')"

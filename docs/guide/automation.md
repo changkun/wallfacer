@@ -4,21 +4,21 @@ Wallfacer can take over the steps between the backlog and the pushed commit, one
 
 ## The switches
 
-The button with the bolt in the bar over the [board](board.md) opens its switches; a dot on it says that at least one is on. The same switches are under Settings › Execution, together with their limits. They belong to the workspace, and all are off at first.
+The button with the bolt in the bar over the [board](board.md) opens its switches; a dot on it says that at least one is on. The same switches are under Settings › Execution, where the limits are too. They belong to the workspace, and all are off at first.
 
 | Switch | What Wallfacer does by itself |
 |---|---|
-| **Implement** | Starts tasks from the backlog when there is room. |
-| **Test** | Lets an agent test each result. |
-| **Review** | Lets agents argue about each result. |
-| **Accept** | Accepts finished tasks, so that their work is merged. With **Test** or **Review** on, only those that passed. |
-| **Sync** | Rebases waiting tasks on the base branch. |
-| **Fix checks** | Sends an agent the checks that failed on GitHub, and conflicts of a pull request. |
-| **Address reviews** | Sends an agent what the reviews on GitHub ask for. |
+| **Start tasks from the backlog** | As many as may run at the same time. |
+| **Test each result** | An agent checks what another one did. |
+| **Review each result** | Agents argue about it, in place of the test. |
+| **Merge finished work** | Accepts finished tasks, so that their work is merged. When results are tested or reviewed, only those that passed. |
+| **Sync waiting tasks with the base branch** | Rebases them when the branch has moved on. |
+| **Send failed GitHub checks to the agent** | With a repository on GitHub. Conflicts of a pull request are sent too. |
+| **Send GitHub reviews to the agent** | With a repository on GitHub. Only reviews of people who may write to it. |
 
 Each workspace follows its own switches, also while you look at another one or at none, and again after a restart of the server. Look at the numbers in the menu of the [workspaces](workspaces.md) to see where something runs or waits for you.
 
-### Implement
+### Starting tasks
 
 A task is started when all of this holds:
 
@@ -34,17 +34,17 @@ Tasks that go on because [another task has written to them](board.md#messages-be
 
 A task whose test failed goes back to its agent with the report of the test. After three failed tests in a row it waits for you.
 
-### Test
+### Testing
 
 Every waiting task that has not been tested gets a test, once its working copy is up to date with the base branch. Tests are counted apart from the other tasks and have a limit of their own. The number for all workspaces together counts both.
 
-### Review
+### Reviewing
 
-Every waiting task with a session of its agent gets a review, two at the same time at most. The review takes the place of the test for these tasks; one without a session is tested instead, if **Test** is on. See [How a review works](#how-a-review-works). Reviews do not run on Windows yet, so **Review** cannot be switched on there.
+Every waiting task with a session of its agent gets a review, two at the same time at most. The review takes the place of the test for these tasks; one without a session is tested instead, if **Test each result** is on. See [How a review works](#how-a-review-works). Reviews do not run on Windows yet, so **Review each result** cannot be switched on there.
 
-### Accept
+### Merging
 
-A waiting task is accepted, so that it is [merged](board.md#merging), when it passed its test, or its review if **Review** is on. When neither is on, it is enough that the agent finished in the usual way. In every case the working copy has to be up to date with the base branch and free of conflicts. A task whose test failed is never accepted, and neither is one whose work could not be merged and waits for you.
+A waiting task is accepted, so that it is [merged](board.md#merging), when it passed its test, or its review if **Review each result** is on. When neither is on, it is enough that the agent finished in the usual way. In every case the working copy has to be up to date with the base branch and free of conflicts. A task whose test failed is never accepted, and neither is one whose work could not be merged and waits for you.
 
 #### Files that a person always looks at
 
@@ -54,13 +54,13 @@ A task that changes one of them is tested and reviewed as usual, but not accepte
 
 An [organization](rules.md) can name such files too. Those of both count.
 
-### Sync
+### Syncing
 
 Every 30 seconds, waiting tasks that are behind the base branch are rebased on it, just as **Sync** on a task does it. No agent runs for this, and it needs no free place. If the remote repository cannot be reached, the task says so and the rebase is tried again later. A repository without a remote named `origin` is left as it is; use **Sync** on the task there.
 
-### Fix checks and Address reviews
+### Failed checks and reviews on GitHub
 
-Both need the [connection to GitHub](configuration.md#github), and look every two minutes. **Fix checks** sends the agent of a task the checks that failed in its pull request and a conflict with the branch. When the branch itself fails because of tasks, it does what **Fix it** on the page [Shipping](shipping.md#when-the-branch-fails) does. **Address reviews** sends the agent the reviews that ask for something.
+Both need the [connection to GitHub](configuration.md#github), and look every two minutes. **Send failed GitHub checks to the agent** sends it the checks that failed in its pull request and a conflict with the branch. When the branch itself fails because of tasks, it does what **Fix it** on the page [Shipping](shipping.md#when-the-branch-fails) does. **Send GitHub reviews to the agent** sends it the reviews that ask for something.
 
 - Everything is sent once. If the first repair did not help, the next step is yours.
 - Reviews of people who may not write to the repository are never sent by themselves, because their text could tell the agent to do anything. Read them, then press **Send to agent**.
@@ -89,7 +89,7 @@ Settings › Execution has three numbers for it, which the environment can set t
 | Setting | Variable | At first | Meaning |
 |---|---|---|---|
 | **Critics** | `WALLFACER_REVIEW_FORKS` | 1 | How many critics look at the change, each on its own. |
-| **Rounds** | `WALLFACER_REVIEW_ROUNDS` | 3 | An attack, an answer and a second look are three rounds. With fewer, the critic never sees the answer. |
+| **Maximum rounds** | `WALLFACER_REVIEW_ROUNDS` | 3 | An attack, an answer and a second look are three rounds. With fewer, the critic never sees the answer. |
 | **Token limit** | `WALLFACER_REVIEW_COST_CAP` | 50000 | The review stops soon after it used this many. Tokens from the cache do not count. |
 
 These are the lowest useful values. More critics and rounds find more and cost more.
@@ -117,7 +117,7 @@ Some failures pass by themselves. Such a task is started again by itself, whethe
 
 **Agents that cannot be started stop everything new.** When five starts in a row have failed, no task is started and no crash is retried for 30 seconds. `WALLFACER_CONTAINER_CB_THRESHOLD` and `WALLFACER_CONTAINER_CB_OPEN_SECONDS` change the two numbers.
 
-**An answer that was cut off switches Implement off.** If an agent stops because it reached the longest answer its model can give, going on would mostly spend money. This is for the workspace of that task only, and the task itself goes on. Split it if it is too large, then switch **Implement** on again.
+**After an answer that was cut off, no more tasks are started.** If an agent stops because it reached the longest answer its model can give, going on would mostly spend money, and **Start tasks from the backlog** is switched off. This is for the workspace of that task only, and the task itself goes on. Split it if it is too large, then switch it on again.
 
 **Long output is cut.** Of each turn, 8 MB are kept; `WALLFACER_MAX_TURN_OUTPUT_BYTES` changes that. The task says where something is missing.
 
