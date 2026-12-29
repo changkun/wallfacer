@@ -12,7 +12,9 @@ const props = defineProps<{ task: TaskRecord; events: TaskEvent[] }>();
 const output = useTranscript(() => props.task, ref('steps'));
 const now = computed(() => nowOf(props.task, props.events, output.now.value));
 const folders = computed(() => Object.values(props.task.worktree_paths ?? {}));
-const said = computed(() => plainText(output.turns.value.at(-1)?.rows.findLast((r) => r.kind === 'text')?.summary));
+/** While the agent begins once more, what it said before is not what it does now. */
+const hasBegun = computed(() => now.value === output.now.value);
+const said = computed(() => (hasBegun.value ? plainText(output.turns.value.at(-1)?.rows.findLast((r) => r.kind === 'text')?.summary) : ''));
 </script>
 
 <template>

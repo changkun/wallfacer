@@ -282,6 +282,17 @@ describe('the end of the steps', () => {
     expect(textsIn(panel())).toContain('Thinking');
   });
 
+  it('does not show on the overview what the agent said in the run before', async () => {
+    const at = (time: string) => `2026-12-29T${time}Z`;
+    const resumed = event('state_change', { from: 'waiting', to: 'in_progress', trigger: 'feedback' }, at('10:05:00'));
+    await open(going, { 'GET /tasks/t1/events': historyOf([event('state_change', { from: 'backlog', to: 'in_progress' }, at('10:00:00')), resumed]) }, '');
+    await prints({ kind: 'turn', turn: 1 }, { kind: 'assistant', text: 'The greeting is short.', at: Date.parse(at('10:00:09')) }, { ...tool('Write'), at: Date.parse(at('10:00:10')) }, { kind: 'result', text: 'Done.', at: Date.parse(at('10:01:00')) });
+    expect(textsIn(panel())).toContain('Starting the agent');
+    expect(says()).not.toContain('The greeting is short.');
+    await prints({ kind: 'turn' }, { kind: 'assistant', text: 'Now I shorten the end.', at: Date.parse(at('10:05:02')) }, { ...tool('Edit'), at: Date.parse(at('10:05:03')) });
+    expect(textsIn(panel())).toContain('Now I shorten the end.');
+  });
+
   it('leads to a page that the agent made, from the step and from its words', async () => {
     const page = '/kept/one/pages/Release plan.html';
     const { router } = await open(going, {
