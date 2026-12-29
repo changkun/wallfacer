@@ -68,3 +68,15 @@ it('calls no choice what it means in its place', async () => {
   await press('The model of the task');
   expect([model.value, button().title]).toEqual(['', 'Model: The model of the task']);
 });
+
+it('has no logo where nothing of an account is chosen', async () => {
+  const pinia = stores();
+  useConfigStore().server = settingsWith({ model: 'sonnet' });
+  const model = ref('');
+  await show({ components: { ModelField }, setup: () => ({ model }), template: '<ModelField v-model="model" framed label="Model" none="Same as the task" />' }, { pinia });
+  expect(button().textContent).toBe('Same as the task');
+  expect(button().querySelector('.logo-mark')).toBeNull();
+  model.value = 'opus';
+  await key(document, 'Shift');
+  expect(button().querySelector('.logo-mark')).not.toBeNull();
+});
