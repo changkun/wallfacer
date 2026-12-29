@@ -32,15 +32,35 @@ const (
 // An Issue is one that the server has. Its team is in its name.
 type Issue struct {
 	Name, Title, Text string
-	Author            string // "" for a program
+	Formerly          []string // the names that it had in other teams
+	Author            string   // "" for a program
 	Mine              bool
+	Taken             bool   // somebody else is to do it
 	State             string // the type of its state, "started" when it is empty
+	CreatedAt         time.Time
 	UpdatedAt         time.Time
+	Labels            []Label
+	Edits             []Edit
 	Comments          []Comment
 }
 
+// A Label was set on an issue. Without a time the issue had it from the beginning.
+type Label struct {
+	Name string
+	Edit
+}
+
+// An Edit was made to an issue at a time, by a person or by a program when By is "".
+type Edit struct {
+	By string
+	At time.Time
+}
+
 // A Comment is what somebody has written below an issue.
-type Comment struct{ Author, Text string }
+type Comment struct {
+	Author, Text string
+	Outside      bool // the author is not in the workspace
+}
 
 func (i Issue) team() string {
 	key, _, _ := strings.Cut(i.Name, "-")
@@ -131,8 +151,22 @@ func (s *Server) State(name string) string {
 }
 
 type question struct {
-	Query     string            `json:"query"`
-	Variables map[string]string `json:"variables"`
+	Query     string `json:"query"`
+	Variables struct {
+		ID     string `json:"id"`
+		Team   string `json:"team"`
+		State  string `json:"state"`
+		Label  string `json:"label"`
+		Filter struct {
+			Labels struct {
+				Some struct {
+					Name struct {
+						Is string `json:"eqIgnoreCase"`
+					} `json:"name"`
+				} `json:"some"`
+			} `json:"labels"`
+		} `json:"filter"`
+	} `json:"variables"`
 }
 
 // field is the first one that is asked for, such as "viewer" or "issueUpdate".
@@ -161,7 +195,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	if how == (Refusal{}) {
 		var data any
-		if data, how = s.answer(field, q.Variables); how == (Refusal{}) {
+		if data, how = s.answer(field, q); how == (Refusal{}) {
 			httpjson.Write(w, http.StatusOK, map[string]any{"data": data})
 			return
 		}
@@ -183,19 +217,28 @@ func refuse(w http.ResponseWriter, how Refusal) {
 }
 
 // answer returns the data for a question.
-func (s *Server) answer(field string, vars map[string]string) (any, Refusal) {
+func (s *Server) answer(field string, q question) (any, Refusal) {
+	vars := q.Variables
 	switch field {
 	case "viewer":
 		return map[string]any{"viewer": s.viewer()}, Refusal{}
 	case "teams":
-		return s.open(vars["team"]), Refusal{}
+		return s.open(vars.Team, vars.Filter.Labels.Some.Name.Is), Refusal{}
+	case "issueLabels":
+		found := []map[string]any{}
+		for _, i := range s.issues {
+			if i.has(vars.Label) {
+				found = append(found, map[string]any{"team": map[string]string{"key": i.team()}})
+			}
+		}
+		return map[string]any{"issueLabels": nodes(found)}, Refusal{}
 	case "issue":
-		if i := s.find(vars["id"]); i != nil {
+		if i := s.find(vars.ID); i != nil {
 			return map[string]any{"issue": s.show(*i)}, Refusal{}
 		}
 	case "issueUpdate":
-		if i := s.find(vars["id"]); i != nil {
-			i.State, _, _ = strings.Cut(vars["state"], "/")
+		if i := s.find(vars.ID); i != nil {
+			i.State, _, _ = strings.Cut(vars.State, "/")
 			return map[string]any{"issueUpdate": map[string]any{"success": true}}, Refusal{}
 		}
 	}
@@ -210,15 +253,20 @@ func (s *Server) viewer() any {
 	return map[string]any{"name": Person, "organization": map[string]string{"urlKey": Workspace}, "teams": nodes(teams)}
 }
 
-// open returns a team, when there is one of this key, and its issues that are not closed.
-func (s *Server) open(team string) any {
+func (i Issue) has(label string) bool {
+	return slices.ContainsFunc(i.Labels, func(l Label) bool { return strings.EqualFold(l.Name, label) })
+}
+
+// open returns a team, when there is one of this key, and its issues that are not closed. With a
+// label these are only the ones that have it.
+func (s *Server) open(team, label string) any {
 	teams, found := []map[string]string{}, []map[string]any{}
 	if name := s.teams[team]; name != "" {
 		teams = append(teams, map[string]string{"key": team, "name": name})
 	}
 	newestFirst := slices.SortedStableFunc(slices.Values(s.issues), func(a, b Issue) int { return b.UpdatedAt.Compare(a.UpdatedAt) })
 	for _, i := range newestFirst {
-		if i.team() == team && !slices.Contains([]string{"completed", "canceled", "duplicate"}, i.State) {
+		if i.team() == team && (label == "" || i.has(label)) && !slices.Contains([]string{"completed", "canceled", "duplicate"}, i.State) {
 			found = append(found, s.show(i))
 		}
 	}
@@ -238,10 +286,15 @@ func (s *Server) show(i Issue) map[string]any {
 	comments := []map[string]any{}
 	for n, c := range i.Comments {
 		// The newest comes first.
-		comments = slices.Insert(comments, 0, map[string]any{"body": c.Text, "createdAt": time.Date(2026, 12, 1, 0, n, 0, 0, time.UTC), "user": by(c.Author)})
+		who := "user"
+		if c.Outside {
+			who = "externalUser"
+		}
+		comments = slices.Insert(comments, 0, map[string]any{"body": c.Text, "createdAt": time.Date(2026, 12, 1, 0, n, 0, 0, time.UTC), who: by(c.Author)})
 	}
 	shown := map[string]any{
-		"id": strings.ToLower(i.Name), "identifier": i.Name, "title": i.Title, "description": i.Text, "updatedAt": i.UpdatedAt,
+		"id": strings.ToLower(i.Name), "identifier": i.Name, "previousIdentifiers": i.Formerly, "title": i.Title, "description": i.Text,
+		"createdAt": i.CreatedAt, "updatedAt": i.UpdatedAt, "history": i.history(),
 		"url":     "https://linear.app/" + Workspace + "/issue/" + i.Name + "/words",
 		"creator": by(i.Author), "botActor": nil, "assignee": nil, "state": map[string]string{"type": cmp.Or(i.State, "started")},
 		"comments": nodes(comments),
@@ -253,10 +306,28 @@ func (s *Server) show(i Issue) map[string]any {
 	if i.Author == "" {
 		shown["botActor"] = map[string]string{"name": "Sentry"}
 	}
-	if i.Mine {
-		shown["assignee"] = map[string]bool{"isMe": true}
+	if i.Mine || i.Taken {
+		shown["assignee"] = map[string]bool{"isMe": i.Mine}
 	}
 	return shown
+}
+
+// history is what has changed since the beginning.
+func (i Issue) history() any {
+	changes := []map[string]any{}
+	add := func(e Edit, more map[string]any) {
+		more["createdAt"], more["updatedAt"], more["actor"] = e.At, e.At, by(e.By)
+		changes = append(changes, more)
+	}
+	for _, l := range i.Labels {
+		if !l.At.IsZero() {
+			add(l.Edit, map[string]any{"addedLabels": []map[string]string{{"name": l.Name}}})
+		}
+	}
+	for _, e := range i.Edits {
+		add(e, map[string]any{"updatedDescription": true})
+	}
+	return map[string]any{"pageInfo": map[string]bool{"hasNextPage": false}, "nodes": changes}
 }
 
 func by(name string) any {
