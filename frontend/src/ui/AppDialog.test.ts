@@ -1,10 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, ref, type App } from 'vue';
 import AppDialog from './AppDialog.vue';
 import AppSwitch from './AppSwitch.vue';
 
 let app: App | undefined;
-afterEach(() => { app?.unmount(); document.body.innerHTML = ''; });
+afterEach(() => { app?.unmount(); document.body.innerHTML = ''; vi.unstubAllGlobals(); });
 const settle = async () => { await nextTick(); await nextTick(); };
 
 describe('AppDialog', () => {
@@ -32,6 +32,18 @@ describe('AppDialog', () => {
     await settle();
     expect(open.value).toBe(false);
     expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it.each([['full', 'Back', 'Close'], ['wide', 'Close', 'Back']] as const)('is left on a phone, as a %s one, with %s', async (size, has, lacks) => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+    let left = 0;
+    app = createApp({ render: () => h(AppDialog, { open: true, title: 'Fix the login', size, onClose: () => { left++; } }) });
+    app.mount(document.body.appendChild(document.createElement('div')));
+    await settle();
+    expect(document.querySelector(`[aria-label="${lacks}"]`)).toBeNull();
+    document.querySelector<HTMLElement>(`[aria-label="${has}"]`)!.click();
+    await settle();
+    expect(left).toBe(1);
   });
 
   it('takes the place of the dialog that opened it, and gives it back', async () => {

@@ -5,10 +5,13 @@
 // Escape, the close button and a press on the backdrop all go through
 // beforeClose. A dialog that holds text the person typed gives one, and asks
 // before the text is lost.
+//
+// A full one is a page on a phone, with the way back at the left.
 import { computed, ref, useId } from 'vue';
 import AppIcon from './AppIcon.vue';
 import { dialogUnder, isReplaced, useLayer } from './layers';
 import { vFade } from './motion';
+import { useMedia } from '../lib/useSize';
 
 const props = withDefaults(defineProps<{
   open: boolean;
@@ -26,6 +29,8 @@ const emit = defineEmits<{ close: [] }>();
 
 const panel = ref<HTMLElement | null>(null);
 const titleId = useId();
+const small = useMedia('(max-width: 720px)');
+const isPage = computed(() => props.size === 'full' && small.value);
 
 async function close() {
   if (props.beforeClose && !(await props.beforeClose())) return;
@@ -48,13 +53,14 @@ defineExpose({ close });
         role="dialog" aria-modal="true" :aria-labelledby="titleId" tabindex="-1"
       >
         <header class="dialog-head">
+          <button v-if="isPage" type="button" class="icon-btn app-dialog__back" aria-label="Back" title="Back" @click="close"><AppIcon name="back" /></button>
           <div class="dialog-head__main">
             <slot name="above-title" />
             <h2 :id="titleId" class="dialog-title" :title="title">{{ title }}</h2>
             <p v-if="description" class="dialog-sub">{{ description }}</p>
           </div>
           <slot name="head-actions" />
-          <button type="button" class="icon-btn" aria-label="Close" @click="close"><AppIcon name="close" /></button>
+          <button v-if="!isPage" type="button" class="icon-btn" aria-label="Close" @click="close"><AppIcon name="close" /></button>
         </header>
         <slot name="tabs" />
         <div class="dialog-body" :class="{ 'app-dialog__flush': flush }"><slot /></div>
@@ -114,6 +120,13 @@ defineExpose({ close });
     height: 100dvh;
     max-height: none;
     border-radius: 0;
+  }
+  .dialog-head .app-dialog__back {
+    margin: -9px -6px 0 -12px;
+  }
+  .app-dialog .dialog-foot,
+  .app-dialog .dialog-body:last-child:not(.app-dialog__flush) {
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   }
 }
 </style>

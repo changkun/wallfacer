@@ -313,7 +313,7 @@ const age = computed(() => {
   .open-task__foot {
     order: 1;
     margin-top: auto;
-    padding-bottom: 13px;
+    padding-bottom: calc(13px + env(safe-area-inset-bottom, 0px));
   }
   .open-task__side :deep(.landing) {
     order: -1;
