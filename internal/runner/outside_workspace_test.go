@@ -4,6 +4,7 @@
 package runner_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -242,7 +243,7 @@ func TestEdge_ADeletedWorkspaceLetsAMergeEnd(t *testing.T) {
 	b, mgr, _ := newManagedBench(t, repo, nil)
 	task := b.addWork("work.txt", "work")
 	begun, goOn := filepath.Join(t.TempDir(), "begun"), filepath.Join(t.TempDir(), "go")
-	inHook(t, repo, "post-merge", "touch "+begun+"; while [ ! -e "+goOn+" ]; do sleep 0.01; done")
+	inHook(t, repo, "post-merge", fmt.Sprintf("touch '%s'; while [ ! -e '%s' ]; do sleep 0.01; done", filepath.ToSlash(begun), filepath.ToSlash(goOn)))
 	b.accept(task)
 	runner.WaitUntil(t, "the work lands", func() bool { return exists(begun) })
 	if err := mgr.Delete(mgr.Opened()[0].WorkspaceID); err != nil {
