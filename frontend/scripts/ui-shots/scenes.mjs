@@ -749,7 +749,7 @@ export const SCENES = {
   'file-page': { at: '/files', open: openPage },
   'file-page-of-parts': { at: '/files', open: steps(openPage, pageOfParts) },
   'file-page-source': { at: '/files', open: steps(openPage, showSource) },
-  'file-page-delete': { at: '/files', open: steps(openPage, more(/^More for/), item('Delete page')) },
+  'file-page-delete': { at: '/files', open: steps(openPage, more(/^More for/), item('Delete')) },
   'file-pages-none': { at: '/files', before: answers('**/pages', { pages: [] }) },
   agents: { at: '/agents' },
   'agent-template': { at: '/agents/new/agent?template=bugs' },

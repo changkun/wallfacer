@@ -18,9 +18,6 @@ board/tagBadge.ts: from a routine
 comments/CommentCard.vue: Send to agent
 comments/LostComments.vue: Show on removed lines
 docs/LocalDocsPage.vue: Open the guide
-files/CodeComments.vue: Comments on removed lines
-files/PageMenu.vue: Delete this page?
-files/PageMenu.vue: Open in a new tab
 hooks/HookForm.vue: Rerun if changed
 hooks/RepositoryHooks.vue: Never for this repository
 # Two states of a summary, of which a row shows one.
