@@ -34,7 +34,7 @@ A hook is a command that a person has set for a moment in the life of a task. Th
 
 ## The Runs
 
-`taskRecord.runHook` stores a `HookRun` on the task before the command starts, and its end after it. A task keeps the last run of each hook in each folder, at most 40. What it printed is `hooks/<run>.log` in the folder of the task, see [Data and Storage](data-and-storage.md). A run that had no end when the server stopped is `stopped` after the next start.
+`taskRecord.runHook` stores a `HookRun` on the task before the command starts, and its end after it. A task keeps the last run of each hook in each folder, at most 40. What it printed is `hooks/<run>.log` in the folder of the task, see [Data and Storage](data-and-storage.md), and `GET …/tasks/{id}/hooks/{run}/output` answers with it once the run has ended. A run that had no end when the server stopped is `stopped` after the next start.
 
 `Trees` has the files that the hook ran on, as a tree of git. **What passed on the same files is not run again** (`Task.HasPassed`): after a landing that failed at a later step, or for a commit that changes no file. `HookRun.Of` tells hooks apart by command and folder and not by name, so a new name does not run it again.
 

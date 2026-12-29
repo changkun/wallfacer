@@ -452,6 +452,8 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 			b.ServeOutput(w, r, id, r.PathValue("filename"))
 		})},
 
+		"ServeHookOutput": {board: handler.WithTask((*handler.Board).ServeHookOutput)},
+
 		// Task span / oversight analytics.
 		"GetTaskSpans": {board: handler.WithTask((*handler.Board).GetTaskSpans)},
 		"GetOversight": {board: handler.WithTask((*handler.Board).GetOversight)},

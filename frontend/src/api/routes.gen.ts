@@ -2283,6 +2283,7 @@ export type OtherRoute = never
   | 'GET /tasks/stream'
   | 'GET /tasks/{id}/logs'
   | 'GET /tasks/{id}/outputs/{filename}'
+  | 'GET /tasks/{id}/hooks/{run}/output'
   | 'GET /explorer/stream'
   | 'GET /explorer/file/stream'
   | 'GET /login'

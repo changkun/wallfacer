@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 293,
+  "route_count": 294,
   "routes": [
     {
       "method": "GET",
@@ -2016,6 +2016,15 @@
         "tasks"
       ],
       "key_in_url": true
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/hooks/{run}/output",
+      "name": "ServeHookOutput",
+      "description": "What a run of a hook has printed, as text, once it has ended.",
+      "tags": [
+        "tasks"
+      ]
     },
     {
       "method": "GET",

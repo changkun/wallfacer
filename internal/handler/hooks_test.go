@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/hooks"
+	"latere.ai/x/wallfacer/internal/store"
 )
 
 func TestHooks_OfAWorkspaceAndOfOneRepository(t *testing.T) {
@@ -50,4 +51,24 @@ func TestHooks_OfAWorkspaceAndOfOneRepository(t *testing.T) {
 		wantReply(t, a.do(http.MethodPut, "/api/workspaces/"+a.ws, body), http.StatusUnprocessableEntity, code)
 	}
 	want(put(`{}`), all, none)
+}
+
+func TestHookOutput_OfARunThatHasEnded(t *testing.T) {
+	t.Parallel()
+	a := newManagedAPI(t, t.TempDir())
+	id := a.seed(t, store.TaskStatusCommitting, "")
+	hook := hooks.Hook{Run: "make check"}
+	run, err := a.s.BeginHook(t.Context(), id, store.HookRun{Name: hook.Label(), Moment: hooks.Landing, Of: hook.Of(), Folder: "/repo"})
+	must(t, err)
+	at := "/hooks/" + run + "/output"
+	wantReply(t, a.get(id, at), http.StatusNotFound, `"code":"hook_output_not_found"`)
+
+	must(t, a.s.EndHook(t.Context(), id, run, hooks.Failed, "<b>2 tests</b> have failed"))
+	rec := a.get(id, at)
+	wantReply(t, rec, http.StatusOK, "<b>2 tests</b> have failed")
+	if kind := rec.Header().Get("Content-Type"); kind != "text/plain; charset=utf-8" {
+		t.Errorf("the output of a command is sent as %q", kind)
+	}
+	wantReply(t, a.get(id, "/hooks/..%2f..%2ftask/output"), http.StatusNotFound, `"code":"hook_output_not_found"`)
+	wantReply(t, a.get(a.seed(t, store.TaskStatusBacklog, ""), at), http.StatusNotFound, `"code":"hook_output_not_found"`)
 }
