@@ -52,7 +52,7 @@ function close() {
     v-if="canRecord() && !note?.broken && note?.sound?.state !== 'recording'" type="button" :class="look === 'round' ? 'record-round' : ['btn', look === 'quiet' && 'quiet']"
     :aria-label="look === 'round' ? 'Record' : undefined" :disabled="recorder.state !== 'idle'"
     :title="recorder.note ? 'Another note is being recorded.' : undefined" @click="press"
-  ><AppIcon name="record" :size="look === 'round' ? 34 : 15" /><template v-if="look !== 'round'"> Record</template></button>
+  ><AppIcon name="record" :size="look === 'round' ? 30 : 15" /><template v-if="look !== 'round'"> Record</template></button>
   <RecordDialog v-if="asking" :agreed="agreed" :busy="beginning.busy()" :error="beginning.error.value" @close="close" @record="beginning.run" />
 </template>
 
@@ -60,8 +60,8 @@ function close() {
 .record-round {
   display: grid;
   place-items: center;
-  width: 64px;
-  height: 64px;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
   background: var(--ink);
   color: var(--bg);

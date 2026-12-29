@@ -15,9 +15,10 @@
   flex: 0 0 100%;
   min-width: 0;
 }
+/* With a width of nothing it would stay in the line above, which is full, and be invisible. */
 .md-field--foot > .md-field__text {
   --md-side: 12px;
-  flex: 1 1 0;
+  flex: 1 1 1px;
   order: 2;
 }
 .md-field--foot:not(.md-field--writing) > :deep(.md-field__add) + .md-field__text {

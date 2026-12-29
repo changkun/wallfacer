@@ -3,8 +3,7 @@
 // is no note before one of these is there. What is not saved yet stays in this browser.
 //
 // Recording is the first of them, and the dark button until something is written. On a phone
-// it is the round one in the middle, and the field beside it takes the whole foot while
-// somebody writes.
+// it is the round one beside the field, which takes the whole foot while somebody writes.
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { keptDrafts } from '../lib/drafts';
@@ -56,19 +55,16 @@ function onKeydown(e: KeyboardEvent) {
       <p v-if="saving.error.value" class="new-note__error" role="alert">{{ saving.error.value }}</p>
       <div v-if="!there" class="new-note__record"><RecordButton :look="isWritten ? 'quiet' : 'main'" :make="make" @begun="begun" /></div>
       <MarkdownField
-        v-model="text" class="new-note__field" label="New note" :placeholder="there ? 'Write…' : 'Write a note…'" :rows="2" :line="!focused && !isWritten"
+        v-model="text" class="new-note__field" label="New note" placeholder="Write a note…" :rows="2" :line="!focused && !isWritten"
         @keydown="onKeydown" @focusin="focused = true" @focusout="onFocusout"
       >
-        <template #rest />
+        <template #rest><button type="button" class="icon-btn sm" aria-label="Transcript" title="Create a note from a transcript" @click="emit('transcript')"><AppIcon name="file" :size="18" /></button></template>
         <template #default>
           <button v-if="!there && !isWritten" type="button" class="btn quiet new-note__end" title="Create a note from a transcript" @click="emit('transcript')"><AppIcon name="file" :size="14" /> Transcript</button>
           <SendButton v-if="isWritten" class="new-note__end" label="Save" :title="`Save (${hint('submit')})`" :busy="saving.busy()" @click="saving.run()" />
         </template>
       </MarkdownField>
-      <template v-if="there">
-        <div class="new-note__beside"><RecordButton look="round" :make="make" @begun="begun" /></div>
-        <button type="button" class="btn ghost new-note__beside new-note__transcript" title="Create a note from a transcript" @click="emit('transcript')"><AppIcon name="file" :size="16" /> Transcript</button>
-      </template>
+      <div v-if="there" class="new-note__beside"><RecordButton look="round" :make="make" @begun="begun" /></div>
     </section>
   </AtFoot>
 </template>
@@ -100,14 +96,7 @@ function onKeydown(e: KeyboardEvent) {
 }
 .new-note--foot {
   align-items: center;
-  gap: 12px;
-}
-.new-note__transcript {
-  flex: 1 1 0;
-  min-width: 0;
-  height: 48px;
-  border-radius: var(--r-float);
-  background: var(--bg-card);
+  gap: 10px;
 }
 .new-note--foot:not(:has(.md-field--resting)) > .new-note__beside {
   display: none;

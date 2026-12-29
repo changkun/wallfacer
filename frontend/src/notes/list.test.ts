@@ -149,14 +149,15 @@ it('keeps the transcript when the server refuses it, and asks before it is lost'
   expect(dialog()).toBeNull();
 });
 
-it('has the ways to begin a note at the foot of a phone, with Record in the middle', async () => {
+it('has the ways to begin a note at the foot of a phone, with Record at its end', async () => {
   windowIs(390);
   aBrowserWithSound();
   const server = serve({ 'GET /notes': { notes: [anEntry()] }, 'POST /notes': aNote() });
   await show(withFoot(NotesWithQuestions), { pinia, at: '/notes' });
   expect(fieldAtFoot()).toBe(field('New note'));
   const buttons = () => atFoot().flatMap((e) => [...e.querySelectorAll('button')]).map((b) => b.getAttribute('aria-label') ?? wordsOf(b));
-  expect(buttons()).toEqual(['Record', 'Transcript']);
+  expect(fieldAtFoot()!.closest('.md-field')!.textContent).toContain('Write a note…');
+  expect(buttons()).toEqual(['Transcript', 'Record']);
   await press('Transcript');
   expect(dialog().textContent).toContain('New note');
   await press('Close');
