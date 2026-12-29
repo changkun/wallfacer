@@ -21,6 +21,17 @@ interface SavedNote { address: string; version: string }
 
 export type SaveState = 'saved' | 'saving' | 'failed';
 
+/** What is in the file of a drawing, or null when that is none. */
+function sceneOf(text: string): Scene | null {
+  if (!text) return { elements: [] };
+  try {
+    const scene = JSON.parse(text) as Partial<Scene> | null;
+    return Array.isArray(scene?.elements) ? scene as Scene : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The address stays the same, also after the tab has gone to another workspace. */
 export function useDrawing(host: Ref<HTMLElement | null>, address: string) {
   const phase = ref<'loading' | 'ready' | 'failed'>('loading');
@@ -52,8 +63,7 @@ export function useDrawing(host: Ref<HTMLElement | null>, address: string) {
 
   async function read(): Promise<{ drawing: Scene | null; at: string }> {
     const res = await request('GET', address);
-    const text = await res.text();
-    return { drawing: text ? JSON.parse(text) as Scene : null, at: res.headers.get('ETag') ?? '' };
+    return { drawing: sceneOf(await res.text()), at: res.headers.get('ETag') ?? '' };
   }
 
   function put(text: string, more: RequestInit = {}) {
@@ -65,12 +75,18 @@ export function useDrawing(host: Ref<HTMLElement | null>, address: string) {
   const inTurn = (work: () => Promise<void>) => (turn = turn.then(work));
 
   /** Adds what others have saved. */
-  async function catchUp() {
-    const theirs = await read();
-    if (left || !canvas || theirs.at === version) return;
-    canvas.add(theirs.drawing ?? { elements: [] }, common, canvas.settings() === settings);
-    version = theirs.at;
-    common = versionsOf(theirs.drawing?.elements ?? []);
+  async function catchUp(undoable = false) {
+    const { drawing, at } = await read();
+    if (left || !canvas || at === version) return;
+    version = at;
+    if (!drawing) {
+      // What is on the screen takes the place of a file that an agent has broken.
+      common = {};
+      later();
+      return;
+    }
+    canvas.add(drawing, common, { settings: canvas.settings() === settings, undoable });
+    common = versionsOf(drawing.elements);
   }
 
   async function saveNow(): Promise<void> {
@@ -139,6 +155,7 @@ export function useDrawing(host: Ref<HTMLElement | null>, address: string) {
     problem.value = '';
     try {
       const { drawing, at } = await read();
+      if (!drawing) throw new Error('Its file is damaged.');
       const { names, drafts } = draftsOf(address);
       if (left || !host.value) return;
       const opened = await openCanvas(host.value, drawing, drafts, onChange);
@@ -148,7 +165,7 @@ export function useDrawing(host: Ref<HTMLElement | null>, address: string) {
       }
       canvas = shown.value = opened;
       version = at;
-      common = versionsOf(drawing?.elements ?? []);
+      common = versionsOf(drawing.elements);
       settings = canvas.settings();
       added = names;
       phase.value = 'ready';
@@ -164,7 +181,7 @@ export function useDrawing(host: Ref<HTMLElement | null>, address: string) {
     if (e.data.address === address && e.data.version !== version) lookAgain();
   }
   // Nothing is shown when it fails: the drawing stays, and the next save tells.
-  const lookAgain = () => void inTurn(async () => { try { await catchUp(); } catch { /* see above */ } });
+  const lookAgain = (undoable = false) => void inTurn(async () => { try { await catchUp(undoable); } catch { /* see above */ } });
 
   function onVisibility() {
     if (document.visibilityState !== 'hidden') lookAgain();
@@ -221,5 +238,5 @@ export function useDrawing(host: Ref<HTMLElement | null>, address: string) {
     canvas?.close();
   });
 
-  return { phase, problem, state, savedAt, canvas: shown, open, save, forget };
+  return { phase, problem, state, savedAt, canvas: shown, open, save, forget, /** Takes what an agent has drawn. */ takeAnswer: () => lookAgain(true) };
 }

@@ -8,6 +8,9 @@ affects:
   - frontend/src/board/
   - frontend/src/task/
   - frontend/src/plan/
+  - frontend/src/files/
+  - frontend/src/whiteboard/
+  - frontend/src/shipping/CommitPage.vue
   - frontend/src/ui/DisplayMenu.vue
   - frontend/src/lib/display.ts
 effort: large
@@ -107,6 +110,15 @@ Model, budget, spec and tags stand in one line under the title and not in a colu
 A cut in a file is a thin line with the name of the function, never the text of git
 (`@@ -25,6 +25,8 @@`). On a phone the page begins with the files, each with a bar for the size of its
 change, and a press opens one.
+
+## What agents made
+
+**Files** begins with it and not with an empty editor: the pages as small pictures, then the
+files that tasks changed last, each below its task. On a phone a folder is a page of its own and
+an open file is its text alone, with a line at the foot that asks an agent about it.
+
+A **drawing** has **Spec** and **Tasks** in the bar, for what an agent makes of it. On a phone it is
+there to look at, and the line at the foot has an agent change it. Its tools come after **Edit**.
 
 ## A new task
 

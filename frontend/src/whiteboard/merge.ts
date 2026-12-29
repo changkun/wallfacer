@@ -27,15 +27,16 @@ export function hasOther(shapes: readonly Shape[], known: Versions): boolean {
 }
 
 /**
- * Leaves out of each side what the other one has deleted. A shape that was
- * changed on one side and deleted on the other stays.
+ * Leaves out of each side what the other one has deleted, and of mine what only the others can
+ * have changed. An agent that writes a drawing may count the version of a shape anew, and
+ * Excalidraw would keep the older one. A shape that was changed on one side and deleted on the
+ * other stays.
  */
-export function withoutDeleted<L extends Shape, R extends Shape>(common: Versions, mine: readonly L[], theirs: readonly R[]): { mine: L[]; theirs: R[] } {
+export function ofBoth<L extends Shape, R extends Shape>(common: Versions, mine: readonly L[], theirs: readonly R[]): { mine: L[]; theirs: R[] } {
   const isMine = new Set(mine.map((s) => s.id));
-  const isTheirs = new Set(theirs.map((s) => s.id));
   const untouched = (s: Shape) => common[s.id] === versionOf(s);
   return {
-    mine: mine.filter((s) => isTheirs.has(s.id) || !untouched(s)),
+    mine: mine.filter((s) => !untouched(s)),
     theirs: theirs.filter((s) => isMine.has(s.id) || !untouched(s)),
   };
 }
