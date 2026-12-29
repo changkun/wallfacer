@@ -97,8 +97,9 @@ The list is 200 to 520 px wide and folds to a strip of 30 px.
 
 ## Columns
 
-`SpecColumns.vue` has a column for each status that a spec can have while it counts, also with
-nothing in it, and one for the documents where there are some. The frame, the columns and folding
+`SpecColumns.vue` has a column for each status that at least one spec has, so that the cards get
+the room, and one for the documents. A search moves no column: one without a match stays, empty.
+The frame, the columns and folding
 them are those of the board (`board/BoardFrame.vue`, `board/BoardColumn.vue`). A card
 (`SpecCard.vue`) is a link to the spec, which opens in the list, and Back returns. Below the title
 is how many specs block it, the folder or the project where there are several, and the marks of the

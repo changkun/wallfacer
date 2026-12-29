@@ -26,7 +26,7 @@ In a workspace without specs, **New** opens the chat. While there are no tasks e
 | Arrangement | What it is |
 |---|---|
 | **List** | The list, with the open spec beside it. |
-| **Columns** | A card for each spec, in a column for each status. Press a card to open the spec; Back returns to the columns. A phone does not have this one. |
+| **Columns** | A card for each spec, in a column for each status that a spec has. Press a card to open the spec; Back returns to the columns. A phone does not have this one. |
 | **Map** | [The map](plan-map.md) of specs and tasks. |
 
 | Choice | What it does |

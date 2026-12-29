@@ -785,12 +785,12 @@ describe('the specs in columns', () => {
   const columns = () => Object.fromEntries([...document.querySelectorAll('section[data-board-column]')].map((c) => [c.getAttribute('aria-label')!, [...c.querySelectorAll('.spec-card h3')].map((t) => t.textContent)]));
   const card = (name: string) => [...document.querySelectorAll('.spec-card')].find((c) => c.querySelector('h3')!.textContent === name)!;
 
-  it('has one for each status, also with nothing in it, and a press opens a spec in the list', async () => {
+  it('has one for each status that a spec has, and a press opens a spec in the list', async () => {
     const { router } = await open({ [WS]: PLAN });
     await press('View');
     await press('Columns');
     expect(router.currentRoute.value.fullPath).toBe('/plan?view=columns');
-    expect(columns()).toEqual({ Vague: [], Drafted: ['Alpha', 'Beta'], Validated: [], Testing: [], Outdated: [], Complete: ['Gamma'] });
+    expect(columns()).toEqual({ Drafted: ['Alpha', 'Beta'], Complete: ['Gamma'] });
     await press('Beta');
     expect([heading(), router.currentRoute.value.fullPath]).toEqual(['Beta', '/plan?spec=specs/app/b.md']);
     router.back();
