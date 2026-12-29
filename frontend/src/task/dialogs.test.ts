@@ -8,6 +8,7 @@ import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useToastStore } from '../ui/toast';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
+import { useToastStore } from '../ui/toast';
 import EditTaskDialog from './EditTaskDialog.vue';
 import NewTaskDialog from './NewTaskDialog.vue';
 import { useNewTaskStore } from './newTask';
@@ -179,18 +180,14 @@ describe('a new task', () => {
     expect(useToastStore().toasts).toEqual([]);
   });
 
-  it('that finds no room is in the backlog, and the person is told', async () => {
-    server({ 'POST /tasks': aTask({ status: 'backlog' }), 'POST /tasks/batch': { tasks: [aTask({ status: 'in_progress' }), aTask({ id: 'b', status: 'backlog' })] } });
+  it('starts with the others of its text', async () => {
+    const s = server({ 'POST /tasks/batch': { tasks: [] } });
     await open();
-    await fill(prompt(), 'Greet');
-    await press('Start');
     await fill(prompt(), 'One\n\nTwo');
     useNewTaskStore().form.split = true;
     await settle();
     await press('Start 2 tasks');
-    expect(useToastStore().toasts.map((t) => t.message)).toEqual([
-      'The limit of parallel tasks is reached. The task is in the backlog.', 'The limit of parallel tasks is reached. 1 of 2 tasks started.',
-    ]);
+    expect(s.sent('POST /tasks/batch')).toEqual([{ tasks: [{ prompt: 'One' }, { prompt: 'Two' }], start: true }]);
   });
 
   it('may be several, one for each paragraph', async () => {
@@ -236,6 +233,24 @@ describe('a new task', () => {
     await fill(field('Date and time'), '2027-01-04T09:30');
     await press('Add to backlog');
     expect(s.sent('POST /tasks')).toMatchObject([{ prompt: 'Greet', scheduled_at: new Date('2027-01-04T09:30').toISOString() }]);
+  });
+
+  it('is called a routine when it repeats, and the notice leads to the routines', async () => {
+    const s = server({ 'POST /routines': {} });
+    const { router } = await open();
+    const title = () => document.querySelector('[role="dialog"] h2')!.textContent;
+    expect(title()).toBe('New task');
+    await fill(prompt(), 'Check the links');
+    await press('Schedule');
+    await press(/^Repeatedly/);
+    expect(title()).toBe('New routine');
+    await press('Add routine');
+    expect(s.sent('POST /routines')).toHaveLength(1);
+    const [toast] = useToastStore().toasts;
+    expect([toast.message, toast.action?.label]).toEqual(['Routine added.', 'Open routines']);
+    toast.action!.run();
+    await settle();
+    expect(router.currentRoute.value.fullPath).toBe('/schedule?tab=routines');
   });
 
   it('can wait for others', async () => {

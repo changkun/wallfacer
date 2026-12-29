@@ -64,11 +64,27 @@ func TestEdge_CommitMergesTheWork(t *testing.T) {
 	if task.CommitHashes[repo] != head || task.BaseCommitHashes[repo] != base {
 		t.Errorf("stored hashes %v on %v, want %s on %s", task.CommitHashes, task.BaseCommitHashes, head, base)
 	}
-	if saved, err := b.store.GetTaskCommits(task.ID); err != nil || len(saved) != 1 || saved[0].Subject != "sum: add the operand" || !strings.Contains(saved[0].Patch, "+edit") {
+	if saved, err := b.store.GetTaskCommits(task.ID); err != nil || len(saved) != 1 || saved[0].Hash != head || saved[0].Subject != "sum: add the operand" || !strings.Contains(saved[0].Patch, "+edit") {
 		t.Errorf("stored commits = %+v, %v, want the one with its patch", saved, err)
 	}
 	if exists(wt) || git(t, repo, "branch", "--list", task.BranchName) != "" {
 		t.Error("the worktree or its branch is still there")
+	}
+}
+
+// TestEdge_TheSubjectOfACommitIsItsFirstLine checks a message whose agent has
+// left out the empty line after the subject.
+func TestEdge_TheSubjectOfACommitIsItsFirstLine(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b := newBench(t, []string{repo}, []rule{{Match: commitPrompt, Replies: []reply{says("sum: add the operand\nIt was left out,\nso the sum was too small.")}}})
+	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
+	writeFile(t, filepath.Join(wt, "work.txt"), "edit")
+	if got := b.land(task); got.Status != store.TaskStatusDone {
+		t.Fatalf("status %s with landing %+v, want done", got.Status, got.Landing)
+	}
+	if subject, body := git(t, repo, "log", "-1", "--format=%s", "main"), git(t, repo, "log", "-1", "--format=%b", "main"); subject != "sum: add the operand" || body != "It was left out,\nso the sum was too small." {
+		t.Errorf("the commit has the subject %q and the body %q", subject, body)
 	}
 }
 

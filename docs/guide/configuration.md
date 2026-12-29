@@ -109,10 +109,10 @@ If the browser may show them and none appears, look at the notification settings
 
 The switches under **Notify me about** are off at first and hold for all workspaces; [reminders](schedule.md#reminders) are set at their events.
 
-- **Tasks that need you**: a task waits for you or has failed, accepted work cannot be merged, or somebody has [written about a task](team.md#writing-about-a-task) or asks you to take one. You are not told of what [Automation](automation.md) does next by itself, such as a test or another try. Work that is ready to be accepted by itself, and a remote that does not answer, get ten minutes first.
+- **Tasks waiting for you**: a task waits for you or has failed, accepted work cannot be merged, or somebody has [written about a task](team.md#writing-about-a-task) or asks you to take one. You are not told of what [Automation](automation.md) does next by itself, such as a test or another try. Work that is ready to be accepted by itself, and a remote that does not answer, get ten minutes first.
 - **Failing checks on GitHub**: checks begin to fail on a branch that work is merged into. This needs the [connection to GitHub](#github). A branch is watched while something is going on in its workspace, and for two hours after a merge.
 - **Errors and outages in production**: a new error at one of the [sources](shipping.md#in-production) of a workspace, or an address that is down. A workspace with sources is watched also while you do not have it open.
-- **Daily summary**: how many events you have today, what [waits for you](schedule.md#what-else-needs-you), what there is to decide and what was merged since yesterday. Choose the time and the days of the week. It comes once a day, up to four hours late if Wallfacer was not running, and not at all when there is nothing.
+- **Daily summary**: how many events you have today, what [waits for you](schedule.md#what-waits-for-you), what there is to decide and what was merged since yesterday. Choose the time and the days of the week. It comes once a day, up to four hours late if Wallfacer was not running, and not at all when there is nothing.
 
 You are told of each thing once. Several that come together are one notification, and what was there before you switched it on is none.
 
@@ -252,6 +252,9 @@ wallfacer run [flags]
 | `-env-file` | `ENV_FILE` | `.env` in that folder | Env file with credentials and runtime settings |
 | `-no-browser` | | `false` | Skip auto-opening the browser |
 | `-log-format` | `LOG_FORMAT` | `text` | Log output format: `text` or `json` |
+| `-log-level` | `LOG_LEVEL` | `info` | Least that is logged: `debug`, `info`, `warn` or `error`. `debug` includes every request to the server |
+
+Once it runs, it prints its address: `Wallfacer is running at http://localhost:8080`. If that port is in use, it takes another one.
 
 It starts without an account too. Agents can work once one is ready; see [Models](#models).
 
@@ -545,7 +548,7 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 | `WALLFACER_TERMINAL_ENABLED` | `true` | Integrated host terminal panel; set `false` to disable |
 | `WALLFACER_KEEP_AWAKE` | `true` | Keeps the computer awake while Wallfacer runs; set `false` to let it sleep |
 | `WALLFACER_LOOK_FOR_UPDATES` | `true` | Asks GitHub once a day whether there is a newer version; set `false` to never ask |
-| `WALLFACER_NOTIFY_WAITING` | `false` | Tells you when work needs you; [Settings › Notifications](#notifications) sets this and the next three |
+| `WALLFACER_NOTIFY_WAITING` | `false` | Tells you when work waits for you; [Settings › Notifications](#notifications) sets this and the next three |
 | `WALLFACER_NOTIFY_FAILING` | `false` | Tells you when a branch begins to fail |
 | `WALLFACER_NOTIFY_PRODUCTION` | `false` | Tells you of new errors in production, and when an address is down |
 | `WALLFACER_NOTIFY_DAY` | | The time at which you are told of your day, and the days of the week with 0 for Sunday, as in `08:30 1,2,3,4,5`. Without days it is every day |
@@ -579,7 +582,7 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 
 ### Flags as environment variables
 
-`LOG_FORMAT`, `ADDR`, `WALLFACER_HOME`, `DATA_DIR`, and `ENV_FILE` stand for the flags `-log-format`, `-addr`, `-home`, `-data` and `-env-file` of `wallfacer run`. Every command that has the flag reads the variable too.
+`LOG_FORMAT`, `LOG_LEVEL`, `ADDR`, `WALLFACER_HOME`, `DATA_DIR`, and `ENV_FILE` stand for the flags `-log-format`, `-log-level`, `-addr`, `-home`, `-data` and `-env-file` of `wallfacer run`. Every command that has the flag reads the variable too.
 
 ## Files and locations
 

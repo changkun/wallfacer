@@ -50,4 +50,14 @@ describe('useAction', () => {
     await vi.waitFor(() => expect(messages()).toEqual(['error: Undo failed. It was deleted.']));
     expect(undo).toHaveBeenCalledWith(4, 2);
   });
+
+  it('shows the way to what was made', async () => {
+    const open = vi.fn();
+    const add = useAction(async (n: number) => n * 2, { failed: 'Not added.', done: 'Added.', next: (r, n) => ({ label: `Open ${r}`, run: () => open(n) }) });
+    await add.run(2);
+    const [toast] = useToastStore().toasts;
+    expect([toast.message, toast.action!.label]).toEqual(['Added.', 'Open 4']);
+    toast.action!.run();
+    expect(open).toHaveBeenCalledWith(2);
+  });
 });

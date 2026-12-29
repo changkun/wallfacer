@@ -6,6 +6,7 @@ import type { ThreadComment } from '../api/types.gen';
 import { ago, dateTime } from '../lib/format';
 import { plainText } from '../lib/plainText';
 import { useNow } from '../lib/useNow';
+import { taskName } from '../task/dependencies';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
@@ -29,6 +30,7 @@ const threads = useThreadStore();
 const now = useNow();
 const resolved = computed(() => props.thread.state === 'resolved');
 const folds = computed(() => props.row || resolved.value);
+const unmerged = computed(() => threads.unmergedOf(props.thread));
 const first = computed(() => props.thread.said[0]);
 const byOther = computed(() => (first.value?.person ? threads.authorOf(first.value) : ''));
 
@@ -73,6 +75,7 @@ async function settle() {
             <time class="comment__quiet" :datetime="c.at" :title="dateTime(c.at, now)">{{ ago(c.at, now) }}</time>
             <span v-if="i === thread.said.length - 1" class="comment__quiet comment__state">
               <ReceiverLink v-if="thread.state === 'given' && thread.receiver?.id" :to="thread.receiver">{{ threads.stateOf(thread) }}</ReceiverLink>
+              <ReceiverLink v-else-if="unmerged" :to="{ kind: 'task', id: unmerged.id, name: taskName(unmerged) }">Not merged</ReceiverLink>
               <template v-else-if="thread.state !== 'answered'">{{ threads.stateOf(thread) }}</template>
             </span>
             <button v-if="i === 0 && folds" type="button" class="icon-btn sm" aria-label="Collapse" title="Collapse" @click="unfolded = false"><AppIcon name="chevron-up" :size="13" /></button>

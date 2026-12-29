@@ -50,7 +50,7 @@ const pull = computed(() => shipping.pullOf(linked.value)?.pull);
       <span class="state" :class="`state-${status.tone}`">{{ status.label }}</span>
       <template v-if="!header.doc"><span>{{ kind }}</span><span v-if="header.effort">{{ labelOf(EFFORT, header.effort) }} effort</span></template>
       <span v-if="folder" :title="spec.workspace">{{ folder }}</span>
-      <span class="facts__path"><span :title="spec.path">{{ shortened(spec.path, 60) }}</span><CopyButton :text="spec.path" label="Copy the path" /></span>
+      <span class="facts__path"><span :title="spec.path">{{ shortened(spec.path, 60) }}</span><CopyButton :text="spec.path" label="Copy path" /></span>
     </p>
     <dl v-if="!header.doc">
       <template v-if="projects.several">

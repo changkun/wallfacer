@@ -52,7 +52,7 @@ const KEEP = (Object.keys(SOUND_KEEP) as SoundKeep[]).map((value) => ({ value, l
       </SettingsCard>
       <SpeechProgram v-if="now.by === 'program'" :program="now.program" :save="save" />
       <SpeechService v-if="now.by === 'service'" :service="now.service" :changed="changed" />
-      <SpeechTry v-if="now.by !== 'nobody'" :problem="now.problem" />
+      <SpeechTry v-if="now.by !== 'nobody' && now.problem !== 'no_address'" :problem="now.problem" />
     </template>
   </LoadState>
 </template>

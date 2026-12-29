@@ -189,20 +189,22 @@ describe('writing up', () => {
 
   it('says that it waits for the recording, and follows what comes of that', async () => {
     const { store } = await open({ text: 'Typed', sound: { state: 'listening', done: 0.5 }, write_up: { state: 'planned' } });
-    expect(says()).toContain('The note will be summarized after the transcription.');
+    expect(says()).toContain('Summary after transcription');
     expect(() => control('Summarize')).toThrow();
     // The sound is done a moment before the agent begins.
     store({ sound: { state: '' }, transcript: true });
     await pass(4000);
     store({ write_up: { state: 'writing' } });
     await pass(4000);
-    expect(says()).toContain('Summarizing… You can keep typing.');
+    expect(says()).toContain('Summarizing…');
   });
 
   it('says why it failed and starts again', async () => {
     const { server } = await open({ write_up: { state: 'failed', problem: 'limit' } }, { [`POST ${HERE}/write-up`]: new Refusal(409, 'This note is already being summarized.', 'note_being_written_up') });
     expect(alerts()).toEqual(['The note was not summarized. The agent is at its usage limit. Try again later.']);
-    await during(press('Try again'));
+    // It is in the line of the date, which is there anyway, so that it moves no text.
+    expect(document.querySelector('.note__when')!.textContent).toContain('The note was not summarized.');
+    await during(press('Summarize'));
     expect(server.sent(`POST ${HERE}/write-up`)).toHaveLength(1);
     expect(alerts().at(-1)).toBe('The note was not summarized. This note is already being summarized.');
   });

@@ -4,7 +4,6 @@
 package coordinator
 
 import (
-	"context"
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitorigin"
@@ -13,7 +12,7 @@ import (
 // RepoKey returns the key of the repository that folder is checked out from,
 // in the form of NormalizeRemoteURL. It is "" for a folder with no origin.
 func RepoKey(folder string) string {
-	return NormalizeRemoteURL(gitorigin.Address(context.Background(), folder))
+	return NormalizeRemoteURL(gitorigin.Address(folder))
 }
 
 // NormalizeRemoteURL canonicalizes a git remote URL into the cross-machine

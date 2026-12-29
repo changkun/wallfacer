@@ -6,7 +6,7 @@ This page explains how a finished task gets into your branch, through a pull req
 
 **Shipping** in the navigation answers one question: what is not released yet? A large number says it, for example "154 commits since v0.8.0", with the state of your branch below and the button **Release…** beside it. If your project makes no releases, the number is the commits of the last 30 days.
 
-![The Shipping page with what needs you, the number of commits that are not released and the course of them](images/shipping.png)
+![The Shipping page with what waits for you, the number of commits that are not released and the course of them](images/shipping.png)
 
 What waits for you stands above the number: a branch that fails, a pull request to merge, checks that failed, a review, a deployment to approve, an [error in production](#in-production). Nothing is there when nothing waits.
 

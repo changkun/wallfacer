@@ -19,7 +19,7 @@ const { env, save } = useEnv();
 onActivated(() => readPermission()); // Vue ties the function to the first component that it is given for
 
 const NEEDS = [
-  { id: 'notify_waiting', label: 'Tasks that need you', icon: 'board' },
+  { id: 'notify_waiting', label: 'Tasks waiting for you', icon: 'board' },
   { id: 'notify_failing', label: 'Failing checks on GitHub', icon: 'branch' },
   { id: 'notify_production', label: 'Errors and outages in production', icon: 'alert' },
 ] as const satisfies { id: keyof EnvChange; label: string; icon: IconName }[];

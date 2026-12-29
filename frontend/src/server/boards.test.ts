@@ -61,7 +61,7 @@ describe('the columns', () => {
     expect(facts('first')).toEqual(['Blocked by 2 tasks', 'Unassigned', 'from you', '1h ago']);
     expect(facts('second')).toEqual(['Bo asked you', 'Unassigned', 'from Bo', '1h ago']);
     expect(facts('parser')).toEqual(['Bo', '2h ago']);
-    expect(facts('totals')).toEqual(['You', 'Needs you', 'Pull request #12', 'from Bo', '1h ago']);
+    expect(facts('totals')).toEqual(['You', 'Waiting for you', 'Pull request #12', 'from Bo', '1h ago']);
     expect(facts('rounding')).toEqual(['Chen', 'ui', 'from Bo', '1h ago']);
   });
 

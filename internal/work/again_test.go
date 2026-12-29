@@ -4,7 +4,6 @@
 package work_test
 
 import (
-	"errors"
 	"testing"
 
 	"github.com/google/uuid"
@@ -32,8 +31,8 @@ func TestBeginAgain_PutsATaskIntoTheBacklog(t *testing.T) {
 	}
 }
 
-// A task that is run once more keeps its conversation. It stays in the backlog when it cannot
-// begin, and is as it was when it cannot run again.
+// A task that is run once more keeps its conversation. It is queued when there is no
+// room for it, and is as it was when it cannot run again.
 func TestRunAgain(t *testing.T) {
 	t.Parallel()
 	for _, status := range []store.TaskStatus{store.TaskStatusFailed, store.TaskStatusDone, store.TaskStatusCancelled} {
@@ -50,12 +49,10 @@ func TestRunAgain(t *testing.T) {
 	at := b.task(store.TaskStatusInProgress)
 	id := b.task(store.TaskStatusFailed)
 	b.refused(b.RunAgain(t.Context(), at), &work.StatusError{Status: store.TaskStatusInProgress})
-	if err := b.RunAgain(t.Context(), id); !errors.As(err, new(*work.NoRoomError)) {
-		t.Errorf("without room for it, RunAgain returns %v", err)
-	}
+	must(t, b.RunAgain(t.Context(), id))
 	b.heard("failed to backlog by user")
-	if got := b.now(id).Status; got != store.TaskStatusBacklog {
-		t.Errorf("without room for it, the task is %s", got)
+	if now := b.now(id); now.Status != store.TaskStatusBacklog || now.QueuedAt == nil {
+		t.Errorf("without room for it, the task is %s, queued at %v", now.Status, now.QueuedAt)
 	}
 }
 

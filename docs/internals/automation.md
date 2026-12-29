@@ -81,7 +81,7 @@ The [day](schedule.md#the-day) shows the same needs as a list. The watcher `need
 
 Each workspace has a limit for tasks and one for tests, `max_parallel` and `max_test_parallel` in its record. A limit of 0 means none. Without a value of its own, the workspace uses `WALLFACER_MAX_PARALLEL` and `WALLFACER_MAX_TEST_PARALLEL`. Without those, one task and two tests run at a time.
 
-The limit holds for starting a task, by the watcher or by hand (409 `parallel_limit`), and for a turn that another task has caused. Messages of a person, resume, sync, commit and routines are not limited by it.
+The limit holds for starting a task, by the watcher or by hand, and for a turn that another task has caused. A task that a person starts while there is no room gets the time as `queued_at` and stays in the backlog (`held.queue` in `internal/work/start.go`). The watcher `auto-promote` starts these first and in their order, also while auto-implement is off, and looks neither at their date nor at what they depend on, because the person has decided. `PATCH …/tasks/{id}` with `{"status":"backlog"}` takes the start back. Messages of a person, resume, sync, commit and routines are not limited by it.
 
 Because several workspaces work at once, one more number counts for all of them together: `WALLFACER_MAX_AGENTS`, 8 when it is not set, and 0 for no limit. It works in two places:
 

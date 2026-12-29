@@ -10,6 +10,8 @@ import { chosenModel, readsAnyway } from '../models/models';
 import { useUnsaved } from '../settings/unsaved';
 import { call } from '../stores/call';
 import { useConfigStore } from '../stores/config';
+import { useTaskStore } from '../stores/tasks';
+import TaskRuns from '../task/TaskRuns.vue';
 import { useAction } from '../ui/action';
 import AppMenu from '../ui/AppMenu.vue';
 import AppSegments from '../ui/AppSegments.vue';
@@ -22,13 +24,15 @@ import MarkField from './MarkField.vue';
 import NameFields from './NameFields.vue';
 import { shortNameFor } from './shortName';
 import TryDialog from './TryDialog.vue';
-import WorkflowRuns from './WorkflowRuns.vue';
+import { runsOf } from './usage';
 
 const props = defineProps<{
   start: AgentForm;
   /** The agent as it is saved. Without it, or for a copy of it, this makes a new one. */
   agent?: Agent;
   copy?: boolean;
+  /** An agent or the person wrote the start and nothing has it yet, unlike a template or a copy. */
+  written?: boolean;
   taken: ReadonlySet<string>;
   /** The workflows that use it. */
   usedBy?: Flow[];
@@ -36,12 +40,14 @@ const props = defineProps<{
 const emit = defineEmits<{ saved: [slug: string]; copy: []; deleted: [] }>();
 
 const config = useConfigStore();
+const tasks = useTaskStore();
 const dialog = useDialogStore();
 
 const slug = props.agent && !props.copy ? props.agent.slug : '';
 const form = ref<AgentForm>({ ...props.start });
-// What an agent has written for the person is not saved yet either.
-const before = ref(slug ? JSON.stringify(form.value) : '');
+const before = ref(props.written ? '' : JSON.stringify(form.value));
+/** It can be saved as it is. */
+const isNew = ref(!slug);
 const changed = computed(() => JSON.stringify(form.value) !== before.value);
 const problem = computed(() => (form.value.title.trim() ? '' : 'Enter a name.'));
 const model = computed({
@@ -55,6 +61,7 @@ const saving = useAction(async () => {
   const body = bodyOf(form.value, to, props.agent);
   await (slug ? call('PUT /api/agents/{slug}', { slug, body }) : call('POST /api/agents', { body }));
   before.value = JSON.stringify(form.value);
+  isNew.value = false;
   emit('saved', to);
 }, { failed: 'The agent was not saved.', inline: true });
 useUnsaved(() => changed.value, slug ? 'Your changes to this agent will be lost.' : 'This new agent will be lost.');
@@ -90,7 +97,7 @@ const trying = ref(false);
     </NameFields></template>
     <template #actions>
       <button v-if="slug" type="button" class="btn ghost" :disabled="changed" :title="changed ? 'Save your changes first' : undefined" @click="trying = true">Try</button>
-      <button type="button" class="btn" :disabled="!!problem || !changed || saving.busy()" :title="problem" @click="saving.run()">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
+      <button type="button" class="btn" :disabled="!!problem || !(changed || isNew) || saving.busy()" :title="problem" @click="saving.run()">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
       <AppMenu v-if="slug" :items="menu" label="More actions" :disabled="deleting.busy()" @select="$event === 'copy' ? emit('copy') : remove()" />
     </template>
 
@@ -116,7 +123,7 @@ const trying = ref(false);
         <p><template v-for="(f, i) in usedBy" :key="f.slug">{{ i ? ', ' : '' }}<RouterLink class="link" :to="workflowLink(f.slug)">{{ f.name || f.slug }}</RouterLink></template></p>
       </section>
     </div>
-    <WorkflowRuns v-if="slug" :workflow="alone(slug)" />
+    <TaskRuns v-if="slug" :runs="runsOf(tasks.tasks, alone(slug))" />
     <TryDialog v-if="trying" :workflow="alone(slug)" :name="agent!.title" @close="trying = false" @started="trying = false" />
   </PageFrame>
 </template>

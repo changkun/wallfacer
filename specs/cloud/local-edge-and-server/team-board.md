@@ -156,7 +156,7 @@ The owner reads it and passes it on: one press puts it into the field for the ne
 to the agent, with the name of who wrote it, and the owner sends it. Members trust each
 other with the work of the organization, not with each other's computers.
 
-**The owner hears of it** as of work that waits for them: a line on the card, *Needs you* of
+**The owner hears of it** as of work that waits for them: a line on the card, *Waiting for you* of
 the day, and the notice, when those are on. It counts as read once the open task has shown
 it. It does not make the task wait, and does not change since when it stands as it does.
 
