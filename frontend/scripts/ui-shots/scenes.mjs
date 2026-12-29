@@ -294,6 +294,12 @@ const bringsHooks = (file) => async (page) => {
   })(page);
   const holds = (task) => (task.id === TASK.csv ? { ...task, held_hooks: { moment: 'landing', folder } } : task);
   await withEvents({ '/tasks/stream': { snapshot: (tasks) => tasks.map(holds), 'task-updated': holds } })(page);
+  // A page that comes to the front asks for its tasks once more.
+  await page.route('**/api/o/*/w/*/tasks', async (route) => {
+    if (route.request().method() !== 'GET') { await route.fallback(); return; }
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, json: (await answer.json()).map(holds) });
+  });
   await page.route('**/hooks', (route) => route.fulfill({ json: { files: [{ folder, ...FILE, ...file }] } }));
 };
 const specsIn = (folder, more = {}) => ({ folder, dir: `/home/ada/.wallfacer/specs/tally-1a2b3c4d/${folder || 'specs'}`, kept: 0, ...more });
