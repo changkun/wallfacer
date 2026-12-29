@@ -17,7 +17,7 @@ const isNewer = computed(() => props.of.modified !== shown.value.modified);
 <template>
   <div class="page-view">
     <p v-if="isNewer" class="page-view__note" role="status">
-      This file was changed {{ dateTime(of.modified, now) }}. <button type="button" class="btn quiet" @click="shown = of">Show the new version</button>
+      This file has changed {{ dateTime(of.modified, now) }}. <button type="button" class="btn quiet" @click="shown = of">Reload</button>
     </p>
     <iframe
       :key="shown.modified" :src="shown.url" :title="pages.nameOf(shown)" allow="fullscreen"

@@ -150,7 +150,7 @@ describe('the comments below the files', () => {
     disk['/w/app/specs/a.md'] = '# A\n';
     threads = [on('c1'), on('c2', 'open', { path: 'other.go', from: 1, to: 1, receiver: { kind: 'task', id: '', name: '' } }), on('c3', 'open', { path: 'specs/a.md', from: 1, to: 1, receiver: { kind: 'chat', id: '', name: '' } })];
     await open('other.go');
-    expect(control('Who gets the comments').textContent).toContain('“Build the cart”, a new task');
+    expect(control('Send to').textContent).toContain('“Build the cart”, a new task');
     await press('Send 2 comments');
     expect(server.sent('POST /comments/send')).toEqual([{ threads: ['c1', 'c2'], new: false }]);
     useEditorTabsStore().openFile('/w/app', '/w/app/specs/a.md');

@@ -41,7 +41,7 @@ export async function saveFile(folder: string, path: string, text: string, start
 /** Why a file could not be read or saved, with the sizes when it is too large. */
 export function whyNot(e: unknown): string {
   if (e instanceof ApiError && e.code === 'file_too_large') {
-    return `It has ${bytes(Number(e.details.size))}, and this editor takes files up to ${bytes(Number(e.details.max))}.`;
+    return `It is ${bytes(Number(e.details.size))}. The limit is ${bytes(Number(e.details.max))}.`;
   }
   return reason(e);
 }
