@@ -3,7 +3,7 @@ import { beforeEach, expect, test } from 'vitest';
 import { defineComponent, h } from 'vue';
 import type { TaskRecord } from '../../api/types';
 import type { HookRun, StepRun } from '../../api/types.gen';
-import { control, FakeStream, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn } from '../../../tests/page';
+import { control, FakeStream, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, type Answers } from '../../../tests/page';
 import { aTask } from '../../../tests/task';
 import { settingsWith } from '../../../tests/models';
 import { useConfigStore } from '../../stores/config';
@@ -26,7 +26,7 @@ const under = (name: string) => run(name, { ended: undefined, outcome: undefined
 const step = (started: string, over: Partial<StepRun> = {}): StepRun => ({ agent: 'impl', turn: 1, started, ...over });
 
 const AGAIN = 'POST /tasks/t1/hooks/make-test/again';
-async function open(hooks: HookRun[], over: Partial<TaskRecord> = {}, answers: Record<string, unknown> = {}) {
+async function open<Call extends string = never>(hooks: HookRun[], over: Partial<TaskRecord> = {}, answers?: Answers<Call>) {
   const store = useTaskStore();
   store.put(aTask({ id: 't1', status: 'waiting', hooks, ...over }));
   const server = serve({ 'GET /tasks/{id}/evidence': { requirements: [] }, 'GET /tasks/{id}/review/transcript': { forks: [] } }, answers);
