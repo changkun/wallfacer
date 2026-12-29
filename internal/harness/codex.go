@@ -33,8 +33,8 @@ func (codexHarness) ID() ID { return Codex }
 //	           --output-last-message <file> <prompt>|-
 //
 // The sandbox lets the agent write into its working folder, the temporary
-// folder and the ones that are added. With PermissionReadOnly and PermissionNone it lets
-// it write nowhere. With the latter "-" stands for the prompt, which is on the input.
+// folder and the ones that are added. With PermissionReadOnly and less it lets it write
+// nowhere. With less, "-" stands for the prompt, which is on the input.
 //
 // SessionID is ignored because
 // codex exec does not support session resume via a stable flag.
@@ -44,7 +44,7 @@ func (codexHarness) Launch(req Request) (Command, error) {
 		sandbox = "read-only"
 	}
 	var input io.Reader
-	if req.Permission == PermissionNone {
+	if req.Permission <= PermissionLook {
 		prompt, input = "-", strings.NewReader(req.Prompt)
 	}
 	argv := []string{

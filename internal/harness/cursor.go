@@ -35,17 +35,17 @@ func (cursorHarness) ID() ID { return Cursor }
 //	             [--force --trust --approve-mcps]   (Permission Full)
 //	             [--mode agent --force]             (Permission Edit)
 //	             [--mode plan]                      (Permission ReadOnly)
-//	             [--mode ask --trust]               (Permission None)
+//	             [--mode ask --trust]               (Permission Look | None)
 //
 // `--force` is mandatory for headless edits:
 // without it cursor only *proposes* edits and exits without writing, so it
 // is injected for both Edit and Full permission. `--sandbox enabled`
-// matches cursor's default OS sandbox. With PermissionNone the prompt is on
-// the input; `--trust` keeps the CLI from asking about a folder it has not seen.
+// matches cursor's default OS sandbox. With PermissionLook and None the prompt
+// is on the input; `--trust` keeps the CLI from asking about a folder it has not seen.
 func (cursorHarness) Launch(req Request) (Command, error) {
 	argv := []string{"-p"}
 	var input io.Reader
-	if req.Permission == PermissionNone {
+	if req.Permission <= PermissionLook {
 		input = strings.NewReader(req.Prompt)
 	} else {
 		argv = append(argv, req.orGoOn())
@@ -70,7 +70,7 @@ func (cursorHarness) Launch(req Request) (Command, error) {
 		argv = append(argv, "--mode", "agent", "--force")
 	case PermissionReadOnly:
 		argv = append(argv, "--mode", "plan")
-	case PermissionNone:
+	case PermissionLook, PermissionNone:
 		argv = append(argv, "--mode", "ask", "--trust")
 	}
 

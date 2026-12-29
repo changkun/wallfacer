@@ -232,6 +232,7 @@ type agentRun struct {
 	session  string
 	fork     bool             // answers in a copy of session, which stays as it is
 	reads    bool             // changes no file
+	looks    bool             // reads the files in dir, which is made for it, and does nothing else
 	fresh    string           // see runAgentOpts; empty: prompt serves every harness
 	dir      string           // the folder to work in; one without tools gets an empty one
 	anywhere bool             // dir is only a place to be
@@ -253,8 +254,8 @@ type agentRun struct {
 // readFrom has the agent read the files that its prompt names, and nothing else. Without any
 // it has all that it needs, and no tool.
 func (run *agentRun) readFrom(files *material.Folder) {
-	run.dir, run.anywhere, run.reads = files.Path(), false, true
-	run.need.Toolless = files.Path() == ""
+	run.dir, run.anywhere = files.Path(), false
+	run.looks, run.need.Toolless = files.Path() != "", files.Path() == ""
 }
 
 // material returns a folder for what an agent has to read, and what removes it.
@@ -407,6 +408,8 @@ func (r *Runner) processSpec(on harness.Pick, run agentRun) executor.Spec {
 	switch {
 	case run.need.Toolless:
 		spec.Permission = harness.PermissionNone
+	case run.looks:
+		spec.Permission = harness.PermissionLook
 	case run.reads:
 		spec.Permission = harness.PermissionReadOnly
 	}

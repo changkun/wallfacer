@@ -112,7 +112,7 @@ func TestEdge_SummaryOfALongTask(t *testing.T) {
 	b.did(task, harness.Claude, []string{spoke(long)}, []string{spoke("I look again.")}, []string{spoke("The login works now.")})
 
 	l := b.summarized(task)
-	prompt := strings.Join(l.Args, " ")
+	prompt := l.Input
 	for turn, want := range map[string]string{"turn-001.txt": strings.TrimSpace(long), "turn-002.txt": "I look again.", "turn-003.txt": "The login works now."} {
 		if !strings.Contains(l.Material[turn], want) {
 			t.Errorf("%s has %d bytes, without what was said", turn, len(l.Material[turn]))
@@ -124,8 +124,8 @@ func TestEdge_SummaryOfALongTask(t *testing.T) {
 	if strings.Contains(prompt, "one more file") || !strings.Contains(prompt, filepath.Base(l.Dir)) {
 		t.Errorf("the prompt has %d characters, want the folder %s in the place of the record", len(prompt), l.Dir)
 	}
-	if slices.Contains(l.Args, "") || !slices.Contains(l.Args, "haiku") {
-		t.Errorf("the agent was started with %q, want one of the small model that can read", l.Args)
+	if got := strings.Join(l.Args, " "); !strings.Contains(got, "--tools Read,Grep,Glob") || strings.Contains(got, "--dangerously") || !strings.Contains(got, "--model haiku") {
+		t.Errorf("the agent was started with %q, want one of the small model that reads and does nothing else", got)
 	}
 	if _, err := os.Stat(l.Dir); !os.IsNotExist(err) {
 		t.Errorf("what the agent had to read stays: %v", err)

@@ -31,9 +31,9 @@ func (openCodeHarness) ID() ID { return OpenCode }
 //
 //	opencode run --format json
 //	             [--dir <cwd>] [--model <provider/model>] [--session <id>]
-//	             [--agent plan]                     (Permission ReadOnly | None)
+//	             [--agent plan]                     (Permission ReadOnly | Look | None)
 //	             [--dangerously-skip-permissions]   (Permission Edit | Full)
-//	             <prompt>                           (on the input with Permission None)
+//	             <prompt>                           (on the input with Permission Look | None)
 //
 // The read-only "plan" agent maps ReadOnly; write modes auto-approve permissions
 // so headless edits actually apply (without the flag opencode blocks on an
@@ -53,12 +53,12 @@ func (openCodeHarness) Launch(req Request) (Command, error) {
 		argv = append(argv, "--session", req.SessionID)
 	}
 	switch req.Permission {
-	case PermissionReadOnly, PermissionNone:
+	case PermissionReadOnly, PermissionLook, PermissionNone:
 		argv = append(argv, "--agent", "plan")
 	case PermissionEdit, PermissionFull:
 		argv = append(argv, "--dangerously-skip-permissions")
 	}
-	if req.Permission == PermissionNone {
+	if req.Permission <= PermissionLook {
 		return Command{Args: argv, Input: strings.NewReader(req.Prompt), Report: newOpenCodeReport()}, nil
 	}
 	return Command{Args: append(argv, req.orGoOn()), Report: newOpenCodeReport()}, nil

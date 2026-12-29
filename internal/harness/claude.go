@@ -35,7 +35,9 @@ func (claudeHarness) ID() ID { return Claude }
 // setting leaves it alone.
 //
 // With PermissionNone it begins with -p --tools "" --strict-mcp-config, and the
-// prompt is on the input. An agent that only reads keeps the shell, with which it could
+// prompt is on the input. PermissionLook names the tools that read instead; without the flag
+// for permissions these reach no file outside of the working folder. Any other agent that only
+// reads keeps the shell, with which it could
 // still write: nothing but its own tools for files is taken away. In a copy of a session it
 // has no shell either, because that works in the folder of the task.
 //
@@ -45,8 +47,12 @@ func (claudeHarness) ID() ID { return Claude }
 func (claudeHarness) Launch(req Request) (Command, error) {
 	argv := []string{"--dangerously-skip-permissions", "-p", req.Prompt}
 	var input io.Reader
-	if req.Permission == PermissionNone {
-		argv, input = []string{"-p", "--tools", "", "--strict-mcp-config"}, strings.NewReader(req.Prompt)
+	if req.Permission <= PermissionLook {
+		tools := ""
+		if req.Permission == PermissionLook {
+			tools = "Read,Grep,Glob"
+		}
+		argv, input = []string{"-p", "--tools", tools, "--strict-mcp-config"}, strings.NewReader(req.Prompt)
 	}
 	argv = append(argv, "--verbose", "--output-format", "stream-json")
 	if req.Model != "" {
@@ -62,7 +68,7 @@ func (claudeHarness) Launch(req Request) (Command, error) {
 	if req.Permission == PermissionReadOnly {
 		argv = append(argv, "--disallowedTools", kept)
 	}
-	if req.Permission != PermissionNone { // nobody reads how a title was found
+	if req.Permission > PermissionLook { // nobody reads how a title was found
 		argv = append(argv, "--settings", `{"showThinkingSummaries":true}`)
 	}
 	return Command{Args: argv, Input: input}, nil

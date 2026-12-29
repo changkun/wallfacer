@@ -39,7 +39,7 @@ func (piHarness) ID() ID { return Pi }
 //	   [--provider <name>] [--model <id>]
 //	   [--session <id>]
 //	   [--no-tools | --tools Read | --tools Read,Write,Edit]
-//	   <prompt>          (positional, last; on the input with Permission None)
+//	   <prompt>          (positional, last; on the input with Permission Look | None)
 //
 // Pi's `-p` is a boolean ("print and exit"); the prompt is a positional
 // argument after the flags, not the value of `-p`. Model selection uses a
@@ -66,6 +66,8 @@ func (piHarness) Launch(req Request) (Command, error) {
 	switch req.Permission {
 	case PermissionNone:
 		return Command{Args: append(argv, "--no-tools"), Input: strings.NewReader(req.Prompt)}, nil
+	case PermissionLook:
+		return Command{Args: append(argv, "--tools", "Read"), Input: strings.NewReader(req.Prompt)}, nil
 	case PermissionReadOnly:
 		argv = append(argv, "--tools", "Read")
 	case PermissionEdit:
