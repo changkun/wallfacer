@@ -53,6 +53,7 @@ async function remove(chat: ChatSession) {
 <template>
   <nav class="chats" aria-label="Chats">
     <div ref="list" v-scrollfade class="chats__scroll">
+      <slot />
       <header class="chats__head frost">
         <button type="button" class="btn quiet block chats__new" :aria-current="chats.open === NEW || undefined" @click="choose(NEW)"><AppIcon name="add" :size="14" /> New chat</button>
         <button type="button" class="icon-btn" aria-label="Hide the chats" title="Hide the chats" @click="emit('close')"><AppIcon name="sidebar" /></button>

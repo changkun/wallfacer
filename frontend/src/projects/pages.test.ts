@@ -23,7 +23,7 @@ const showProject = async (id: string) => { useProjectsStore().show(id); await s
 
 describe('the chats', () => {
   const list = () => [...document.querySelectorAll('[data-chat]')].map((el) => el.getAttribute('data-chat'));
-  const title = () => document.querySelector('h1')?.textContent;
+  const title = () => document.querySelector('h2.title__name')?.textContent;
   const chats = () => [aChat('a', 'Rail'), aChat('b', 'Monthly report', { project: 'p1' }), aChat('t', 'Prompt of Export', { project: 'p1', mode: 'task', task_id: 'x' })];
 
   it('are those of the project, and a chat of another one makes room for a new one', async () => {

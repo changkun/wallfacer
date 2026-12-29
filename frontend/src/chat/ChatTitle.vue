@@ -9,6 +9,7 @@ import { useProjectsStore } from '../projects/projects';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
+import { barIsTight } from '../ui/bar';
 import { useDialogStore } from '../ui/dialog';
 import RenameField from '../ui/RenameField.vue';
 import { newestFirst } from './chatList';
@@ -86,10 +87,10 @@ async function renamed() {
     <AppMenu v-else-if="switcher" :items="others" label="Chats" align="start" button-class="btn quiet title__switch" @select="(id) => emit('choose', id)">
       <span>{{ name }}</span><AppIcon name="chevron-down" :size="12" />
     </AppMenu>
-    <h1 v-else class="title__name" :title="name">{{ name }}</h1>
+    <h2 v-else class="title__name" :title="name">{{ name }}</h2>
     <template v-if="!isNew(chat)">
       <span class="title__facts">
-        <span v-if="model" :title="model">{{ shortModelName(model) }}</span>
+        <span v-if="model && (switcher || !barIsTight)" :title="model">{{ shortModelName(model) }}</span>
         <span v-if="used.answers" :title="usedLong">{{ cost(used.cost) }}</span>
       </span>
       <ProjectOf v-if="movable" class="title__project" :project="chats.find(chat)?.project" :work="{ chats: [chat] }" @moved="chats.list.reload()" />
@@ -110,8 +111,9 @@ async function renamed() {
   min-width: 0;
   margin: 0;
   overflow: hidden;
-  font-size: var(--fs-lg);
-  font-weight: var(--fw-medium);
+  font-size: var(--fs-base);
+  font-weight: 400;
+  color: var(--ink-2);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

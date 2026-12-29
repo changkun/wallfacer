@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { nextTick } from 'vue';
+import { h, nextTick } from 'vue';
 import { aChat, serveChats } from '../../tests/chat';
-import { control, key, press, show, stores } from '../../tests/page';
+import { control, key, press, show, stores, windowIs, wordsOf } from '../../tests/page';
+import Topbar from '../shell/Topbar.vue';
 import ChatPage from './ChatPage.vue';
 
 let pinia: ReturnType<typeof stores>;
@@ -41,16 +42,23 @@ describe('the list beside the chat', () => {
   });
 
   it('lies over the chat on a narrow screen and closes after a choice', async () => {
-    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+    windowIs(390);
     await show(ChatPage, { pinia });
     expect(list()).toBeNull();
     await press('Show the chats');
     await press('Docs');
     expect(list()).toBeNull();
-    expect(document.querySelector('h1')!.textContent).toBe('Docs');
+    expect(document.querySelector('.title__name')!.textContent).toBe('Docs');
     await press('Show the chats');
     await key(document.activeElement!, 'Escape');
     expect(list()).toBeNull();
     expect(control('Show the chats')).toBeTruthy();
+  });
+
+  it('leaves the bar a word for the chat on a phone, also before it has a name', async () => {
+    windowIs(390);
+    serveChats([]);
+    await show({ render: () => [h(Topbar), h(ChatPage)] }, { pinia, at: '/chat' });
+    expect(wordsOf(document.querySelector('header')!)).toContain('New chat');
   });
 });

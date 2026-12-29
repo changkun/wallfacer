@@ -1,9 +1,12 @@
 <script setup lang="ts">
-// The Chat page: the list of the chats beside the one that is open. On a narrow
-// screen the list lies over the chat and closes when one is chosen.
+// The Chat page: the list of the chats beside the one that is open, whose name is in the
+// bar. On a narrow screen the list lies over the chat and closes when one is chosen.
 import { computed, ref } from 'vue';
 import { useMedia } from '../lib/useSize';
+import ProjectInBar from '../projects/ProjectInBar.vue';
 import AppIcon from '../ui/AppIcon.vue';
+import { barIsTight } from '../ui/bar';
+import InBar from '../ui/InBar.vue';
 import { useLayer } from '../ui/layers';
 import PaneEdge from '../ui/PaneEdge.vue';
 import { usePaneWidth } from '../ui/paneWidth';
@@ -26,27 +29,28 @@ const shown = computed({
   set: (on) => { if (narrow.value) over.value = on; else pane.fold(!on); },
 });
 const canShow = computed(() => !shown.value || narrow.value);
-// A new chat has no name yet, and nothing can be done with it.
-const hasHead = computed(() => canShow.value || !isNew(chats.open));
 const panel = ref<HTMLElement | null>(null);
 useLayer(panel, () => narrow.value && over.value, { modal: true, close: () => { over.value = false; } });
 </script>
 
 <template>
+  <ProjectInBar v-if="!barIsTight" />
+  <InBar place="beside">
+    <button v-if="canShow" type="button" class="icon-btn" aria-label="Show the chats" title="Show the chats" @click="shown = true"><AppIcon name="sidebar" /></button>
+    <!-- A new chat has no name yet, and nothing can be done with it. A tight bar would show no word at all. -->
+    <ChatTitle v-if="!isNew(chats.open)" :chat="chats.open" />
+    <span v-else-if="barIsTight" class="chat-page__new">New chat</span>
+  </InBar>
   <main class="chat-page under-bar">
     <div v-if="narrow && shown" class="chat-page__scrim" aria-hidden="true" @click="shown = false" />
     <div
       v-if="shown" ref="panel" class="chat-page__list" :class="{ 'chat-page__list--over': narrow }" :style="narrow ? undefined : { width: `${pane.width.value}px` }"
       :role="narrow ? 'dialog' : undefined" :aria-modal="narrow || undefined" :aria-label="narrow ? 'Chats' : undefined" tabindex="-1"
     >
-      <ChatList @close="shown = false" @chosen="over = false" />
+      <ChatList @close="shown = false" @chosen="over = false"><ProjectInBar v-if="barIsTight" class="chat-page__project" /></ChatList>
     </div>
     <PaneEdge v-if="shown && !narrow" :edge="pane.edge" />
-    <section class="chat-page__chat" :class="{ 'has-head': hasHead }" aria-label="Chat">
-      <header v-if="hasHead" class="chat-page__head frost">
-        <button v-if="canShow" type="button" class="icon-btn sm" aria-label="Show the chats" title="Show the chats" @click="shown = true"><AppIcon name="sidebar" /></button>
-        <ChatTitle v-if="!isNew(chats.open)" :chat="chats.open" />
-      </header>
+    <section class="chat-page__chat" aria-label="Chat">
       <ConversationView :chat="chats.open" start="What should we work on?" wall />
     </section>
   </main>
@@ -74,6 +78,12 @@ useLayer(panel, () => narrow.value && over.value, { modal: true, close: () => { 
   background: var(--bg-sunk);
   box-shadow: var(--sh-pop);
 }
+.chat-page__new {
+  color: var(--ink-2);
+}
+.chat-page__project {
+  padding-top: 8px;
+}
 .chat-page__scrim {
   position: absolute;
   inset: 0;
@@ -87,17 +97,5 @@ useLayer(panel, () => narrow.value && over.value, { modal: true, close: () => { 
   flex: 1;
   flex-direction: column;
   min-width: 0;
-}
-.chat-page__chat.has-head {
-  --talk-top: calc(var(--under-bar) + 40px);
-}
-.chat-page__head {
-  position: absolute;
-  inset: var(--under-bar) 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 16px;
 }
 </style>
