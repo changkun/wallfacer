@@ -21,17 +21,16 @@ interface Around {
   task: TaskRecord | null | undefined;
   /** The titles of the specs that the server says come first. */
   waitsFor: string[];
-  /** The code has changed since it was complete. */
-  outdated: boolean;
 }
 
-export function nextFor(spec: Spec, { task, waitsFor, outdated }: Around): Next | null {
+export function nextFor(spec: Spec, { task, waitsFor }: Around): Next | null {
   const { status, doc, dispatched_task_id: linked, testing_pending: unchecked } = spec.spec;
   if (doc) return { step: 'add-header' };
-  switch (status) {
-    case 'archived': return null;
-    case 'complete': return outdated ? { step: 'reopen', other: 'dismiss' } : null;
-    case 'stale': return { step: 'reopen' };
+  switch (spec.state) {
+    case 'archived':
+    case 'complete': return null;
+    // Nobody has said yet that it is outdated, so the other answer is possible too.
+    case 'stale': return { step: 'reopen', other: status === 'complete' ? 'dismiss' : undefined };
     case 'testing': return testing(!!task, unchecked);
     case 'vague': return { step: null, reason: 'Describe what to build and how to test it.' };
     case 'drafted': return { step: 'validate' };

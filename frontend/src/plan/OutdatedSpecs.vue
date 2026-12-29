@@ -37,7 +37,7 @@ useWhileSeen(check, EVERY_MS);
 watch(() => workspace.foldersKey, check);
 onReturn(() => { if (failed.value) void check(); });
 
-const found = computed(() => specs.tree.filter(specs.isOutdated).length);
+const found = computed(() => specs.tree.filter((s) => s.state === 'stale').length);
 /** Those that are taken for complete until somebody answers. */
 const unanswered = computed(() => specs.stale.length);
 watch(found, (n) => { if (!n) only.value = false; });

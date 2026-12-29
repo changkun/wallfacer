@@ -14,8 +14,6 @@ const props = defineProps<{
   spec: Spec;
   /** The one that does its work, if it is known. */
   task: TaskRecord | null | undefined;
-  /** Its code has changed since, so the page has the step. */
-  outdated: boolean;
   actions: SpecActions;
 }>();
 
@@ -25,7 +23,7 @@ const items = computed(() => {
   return [
     ...(canBreakDown(props.spec) ? [{ id: 'breakDown', label: 'Break down', icon: 'branch' } as const] : []),
     ...(status === 'validated' && props.task ? [{ id: 'undispatch', label: 'Undispatch', icon: 'restore' } as const] : []),
-    ...(status === 'complete' && !props.outdated ? [{ id: 'reopen', label: 'Reopen', icon: 'refresh', hint: 'Build it again' } as const] : []),
+    ...(props.spec.state === 'complete' ? [{ id: 'reopen', label: 'Reopen', icon: 'refresh', hint: 'Build it again' } as const] : []),
     ...(canArchive(props.spec) ? [{ id: 'archive', label: 'Archive', icon: 'archive' } as const] : []),
     ...(status === 'archived' ? [{ id: 'unarchive', label: 'Unarchive', icon: 'restore' } as const] : []),
   ] satisfies MenuItem[];
