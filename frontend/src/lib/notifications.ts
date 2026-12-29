@@ -49,7 +49,7 @@ export function howToAllow(): string {
 export function notify(id: string, title: string, text?: string): Notification | null {
   if (!mayNotify.value) return null;
   try {
-    return new Notification(title, { body: text, tag: id, icon: '/static/wallfacer-icon.png' });
+    return new Notification(title, { body: text, tag: id, icon: '/static/app-icon.png' });
   } catch {
     refusesPages = true;
     readPermission();
