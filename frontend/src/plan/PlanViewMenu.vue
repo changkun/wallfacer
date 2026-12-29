@@ -8,9 +8,9 @@ import ViewMenu from '../ui/ViewMenu.vue';
 import { groupsOf } from '../ui/groups';
 import { usePlanDisplay } from './display';
 import { groupingBy, inColumns } from './groups';
-import { narrowed, stateOf } from './map/graph';
-import { hiddenStates } from './map/hiddenStates';
+import { narrowed } from './map/graph';
 import { layout } from './map/layout';
+import { shownParts } from './map/parts';
 import { useGraph } from './map/useGraph';
 import { statusOf } from './specStatus';
 import { lets } from './tree';
@@ -36,14 +36,14 @@ const columns = computed<Picture>(() => ({
 // The server works out the map, so it is asked only while the menu is open. Until it answers, or when
 // it cannot, the drawing is empty; the map itself says why.
 const open = ref(false);
-const { graph } = useGraph(computed(() => view.value.archived), open);
-const hidden = computed(() => (open.value ? hiddenStates() : new Set<string>()));
+const parts = computed(() => (open.value ? shownParts() : new Set<never>()));
+const { graph } = useGraph(computed(() => view.value.archived && parts.value.has('done')), open);
 const map = computed<Picture>(() => {
-  const { nodes, edges } = narrowed(graph.value, props.words, hidden.value);
+  const { nodes, edges } = narrowed(graph.value, props.words, parts.value);
   const places = layout(nodes, edges, { width: 1260, height: 840 });
   const index = new Map(nodes.map((node, i) => [node.id, i]));
   return {
-    as: 'map', things: nodes.map((node) => ({ ...places.get(node.id)!, state: stateOf(node.status).glyph })),
+    as: 'map', things: nodes.map((node) => ({ ...places.get(node.id)!, state: node.state.glyph })),
     lines: edges.flatMap(({ from, to }) => (index.has(from) && index.has(to) ? [[index.get(from)!, index.get(to)!]] : [])),
   };
 });

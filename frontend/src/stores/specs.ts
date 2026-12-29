@@ -99,6 +99,8 @@ export const useSpecStore = defineStore('specs', () => {
 
   // Asked for apart from the tree: the server reads the history of git for it.
   const stale = ref<SpecStaleCandidate[]>([]);
+  /** Why the last comparison with the code failed. */
+  const staleError = ref('');
   let askedStale = 0;
   /**
    * What has changed since a complete spec was last updated. The server names
@@ -110,8 +112,12 @@ export const useSpecStore = defineStore('specs', () => {
   }
   async function findStale() {
     const mine = ++askedStale;
-    const { candidates } = await call('GET /specs/stale-candidates');
-    if (mine === askedStale) stale.value = candidates;
+    try {
+      const { candidates } = await call('GET /specs/stale-candidates');
+      if (mine === askedStale) [stale.value, staleError.value] = [candidates, ''];
+    } catch (e) {
+      if (mine === askedStale) staleError.value = reason(e);
+    }
   }
 
   /** Gives a spec, or the roadmap of a folder, the focus; '' takes it away. */
@@ -130,7 +136,7 @@ export const useSpecStore = defineStore('specs', () => {
 
   return {
     folders, tree, none, loaded, loading, error, find, progressOf, applyTree, fetchTree,
-    stale, changesOf, findStale,
+    stale, staleError, changesOf, findStale,
     focusedSpecPath, focusedSpecFolder, focusedNode, focusedIndex, focusedTaskId, focusedTaskTitle, focusSpec, focusTask,
   };
 });

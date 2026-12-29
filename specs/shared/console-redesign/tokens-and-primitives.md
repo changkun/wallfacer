@@ -54,7 +54,7 @@ own is told apart by that; it wears the dark theme in light as well (`darkGround
 **Controls have no color of their own.** A button, a switch, a checkbox, a chosen
 tab and a tick are ink and grey, and in Graphite the accent is ink too. That leaves
 color for what the system reports, for names and for the accent, which is for links, the
-focus, what is new and the critical path. A choice that a browser still has stored from an
+focus and what is new. A choice that a browser still has stored from an
 earlier set gives Graphite.
 
 The values are in the stylesheet.

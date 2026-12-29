@@ -10,12 +10,12 @@ Plan is where work is written down before an agent does it. It is in the navigat
 
 On the left is the list, on the right what is open: a spec, the roadmap of a folder, or the prompt of a task. While nothing is open, the page shows [what comes next](#what-comes-next). The address names it, so it can be bookmarked and sent, and Back returns to the spec before, at the place where you left it.
 
-- **The list** shows the roadmap and the specs of each folder of the workspace, below the [prompts of the tasks](#task-prompts) in the backlog. **New** in the top bar begins one in the chat. Find a spec by its title or path. The menu beside the search lists only the specs with one status. How they are arranged is chosen in [View](#showing-the-specs-your-way). In the list, the arrow keys move, Enter opens and Space selects. Drag the edge to change the width; draw it very narrow, or press the arrow at the top, to hide the list.
+- **The list** shows the roadmap and the specs of each folder of the workspace, and below them the [prompts of the tasks](#task-prompts) in the backlog. **New** in the top bar begins a spec in the chat. On a phone, write what you want to have built into **Describe a feature** at the foot of the page, and an agent makes a spec of it. Find a spec by its title or path. The menu beside the search lists only the specs with one status. How they are arranged is chosen in [View](#showing-the-specs-your-way). In the list, the arrow keys move, Enter opens and Space selects. Drag the edge to change the width; draw it very narrow, or press the arrow at the top, to hide the list.
 - **A spec** starts with its title and one line: its status, what speaks against going on, if anything does, and the button for the next step. The text follows. **More** in the line shows its file, its task and pull request, the specs it depends on and the files it affects. The menu **⋯** in the top bar has the steps that are needed less often, such as **Break down** and **Archive**.
 - **The contents** of the text, and the comments on it, are in a column beside it. In a narrow window, the contents are behind a button in the top bar, and a comment opens below its lines when you press them. **Next comment** leads through all of them. On a phone, both are in the menu **⋯**.
 - **The chat** opens above the page with **c**. It knows which spec is open, so `/refine` or `/validate` mean that one.
 
-In a window narrower than 900 pixels, the list and the open page take turns: the arrow at the top left leads back to the list, and **Next steps** above the list to [what you can go on with](#what-comes-next).
+In a window narrower than 900 pixels, the list and the open page take turns: the arrow at the top left leads back to the list, and **Next steps** above the list to [what you can go on with](#what-comes-next). The search and the menu with the statuses are in the top bar then.
 
 In a workspace without specs, **New** opens the chat. While there are no tasks either, the list and **View** are not there. Write what should be built, in as many words as you like, and send it. The first sentence becomes the title and the name of the file, and the agent works from all of it. The new spec opens, and the chat goes on about it, also when another one was open. A new spec goes to the group that has most open specs, in the folder of the workspace where that is. The first one goes to the group `default`. [Where specs are](#where-specs-are) says where the files are.
 
@@ -42,15 +42,17 @@ A press on the head of a group folds it, and it stays folded until you open it. 
 
 ## What comes next
 
-While no spec is open, Plan shows **Next steps**, all that you can go on with:
+While no spec is open, Plan shows **Next steps**: the specs that you can go on with, each with the button for its step. Those that are nearest to their end come first.
 
-| Group | What is in it | What the button does |
-|---|---|---|
-| **Waiting** | Tasks that wait for an answer or a decision, or have failed | **Resume** or **Retry**. A finished task has no button: open it to look at the changes. |
-| **Ready** | Tasks of the backlog that wait for no other task | **Start** |
-| **Specs** | Drafts that can be validated, and validated specs without a task | **Validate** or **Dispatch** |
+| Spec | Button |
+|---|---|
+| **Testing**, when the work of its task is to be compared with the spec | **Open task** or **Complete** |
+| Its task was deleted | **Unlink** |
+| **Validated**, without a task, and with nothing open before it | **Dispatch** |
+| **Drafted** | **Validate** |
+| **Outdated** | **Reopen** |
 
-A press on a row opens the task or the spec.
+A press on a row opens the spec. Specs that wait for their task or for another spec are not there. The last row says how many tasks wait for you, and leads to the [board](board.md).
 
 ## What a spec is
 
@@ -257,7 +259,7 @@ A Markdown file among the specs without a header is shown as a document, without
 
 ## Task prompts
 
-**Prompts**, above the specs, opens the prompts of the tasks in the backlog; **Waiting** adds those that wait. A prompt opens like a spec, and looking at it changes nothing. In the chat you can then work on it: a request for a change ("make the error handling explicit") ends with a new prompt on the task, and each change is recorded there as a numbered event. A question gets an answer and leaves the prompt as it is, and so does a question the agent asks back.
+**Prompts**, below the specs, opens the prompts of the tasks in the backlog; **Waiting** adds those that wait. A prompt opens like a spec, and looking at it changes nothing. In the chat you can then work on it: a request for a change ("make the error handling explicit") ends with a new prompt on the task, and each change is recorded there as a numbered event. A question gets an answer and leaves the prompt as it is, and so does a question the agent asks back.
 
 **Undo** in the chat about a prompt rewinds the latest round by restoring the previous prompt and recording a revert event; no git operations are involved, since task prompts live in the task store rather than in files. Prompt editing locks as soon as the task leaves the backlog or waiting states and unlocks if it returns.
 

@@ -10,16 +10,6 @@ const open = ref(false);
 </script>
 
 <template>
-  <button type="button" class="link changed-code" :title="of.files.join('\n')" @click="open = true">Code changed</button>
+  <button type="button" class="btn quiet" :title="of.files.join('\n')" @click="open = true">Code changed</button>
   <SpecChanges v-if="open" :spec="spec" @close="open = false" />
 </template>
-
-<style scoped>
-.changed-code {
-  min-height: var(--touch);
-  padding: 0;
-  border: none;
-  background: none;
-  font: inherit;
-}
-</style>

@@ -835,7 +835,11 @@ export const SCENES = {
   'whiteboard-empty': { at: '/whiteboard?drawing=week', settle: 1500, foreign: '.excalidraw' },
   'whiteboard-drawings': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: press('How the parts talk') },
   'whiteboard-more': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: more('More for “How the parts talk”') },
-  'plan-spec-chat': { at: '/plan', open: press('New spec') },
+  // A phone has a field for it at its foot.
+  'plan-spec-chat': { at: '/plan', open: async (page) => {
+    if (page.viewportSize().width > 860) await press('New spec')(page);
+    else await page.getByRole('textbox', { name: 'Describe a feature' }).fill('Print the week as a PDF, one page for each project.');
+  } },
   'whiteboard-chat': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: tool('Chat', 'Chat about this') },
   'whiteboard-asked': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: steps(press('Spec'), (page) => page.getByRole('group', { name: 'Attached' }).waitFor()) },
   'file-chat': { at: '/files', open: steps(openPage, tool('Chat', 'Chat about this')) },
@@ -884,10 +888,12 @@ export const SCENES = {
   'routine-times': { at: '/schedule?tab=routines', open: steps(press('New routine'), press(/^Schedule/)) },
   'routine-edit': { at: '/schedule?tab=routines', open: press('Check the links of the docs') },
   'plan-map': { at: '/plan?view=map' },
-  'plan-map-task': { at: '/plan?view=map', open: node('Task “') },
-  'plan-map-routine': { at: '/plan?view=map', open: node('Routine “') },
-  'plan-map-spec': { at: '/plan?view=map', open: node('Spec “Entries on two') },
-  'plan-map-spec-text': { at: '/plan?view=map', open: steps(node('Spec “Entries on two'), press('Open')) },
+  'plan-map-done': { at: '/plan?view=map', open: async (page) => { await page.getByRole('checkbox', { name: 'Done' }).check(); } },
+  // A phone has the order alone, and a row there leads to the page of what it names.
+  'plan-map-task': { at: '/plan?view=map', open: node('Task “'), wide: true },
+  'plan-map-routine': { at: '/plan?view=map', open: node('Routine “'), wide: true },
+  'plan-map-spec': { at: '/plan?view=map', open: node('Spec “Entries on two'), wide: true },
+  'plan-map-spec-text': { at: '/plan?view=map', open: steps(node('Spec “Entries on two'), press('Open')), wide: true },
   analytics: { at: '/settings?tab=analytics' },
   'analytics-details': { at: '/settings?tab=analytics&view=details' },
   docs: { at: '/docs' },

@@ -55,6 +55,5 @@ async function send() {
 }
 .send-comments > .btn:not(.sm) {
   flex: 1;
-  height: 44px;
 }
 </style>
