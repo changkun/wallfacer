@@ -225,7 +225,7 @@ function activity(of: string): string {
   gap: 8px;
   flex: 1;
   min-width: 0;
-  min-height: 32px;
+  min-height: max(32px, var(--touch));
   padding: 4px 8px;
   border-radius: var(--r-sm);
   cursor: pointer;

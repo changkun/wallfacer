@@ -314,9 +314,14 @@ describe('what a component may set by itself', () => {
     expect([...css.matchAll(/\.row:has\([^{]*\{/g)].map(([on]) => on)).toEqual([]);
   });
 
-  it('a step and the file in it are as high as a finger on a phone', () => {
-    const css = read('src/steps/StepRow.vue');
-    for (const pressed of ['summary\\.step__line', '\\.step__file']) expect(css, pressed).toMatch(new RegExp(`\\n${pressed} \\{[^}]*min-height: [^;]*var\\(--touch\\)`));
+  it('a row to press that is no button is as high as a finger on a phone', () => {
+    const pressed = [
+      ['steps/StepRow', 'summary.step__line'], ['steps/StepRow', '.step__file'], ['steps/StepChain', 'summary'], ['chat/AnswerView', '.answer__work > summary'],
+      ['shell/AccountMenu', '.account-row'], ['shell/BranchMenu', '.branch-item'], ['shell/WorkspaceList', '.workspace-pick'],
+    ];
+    const low = pressed.filter(([file, on]) =>
+      !blocksOf(read(`src/${file}.vue`).split('<style scoped>')[1]!).some((r) => r.on === on && /min-height: [^;]*var\(--touch\)/.test(r.does)));
+    expect(low).toEqual([]);
   });
 
   // On a phone a small control is drawn lower than a finger needs, and is pressed around it too.

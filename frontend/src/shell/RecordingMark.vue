@@ -27,7 +27,7 @@ const name = computed(() => {
     <button type="button" class="btn quiet recording__note" :aria-label="name" :title="`Open “${name}”`" @click="opening.run(noteLink(recorder.note.id).path, recorder.note.workspace)">
       <span class="recording__dot" aria-hidden="true" /><span class="recording__time">{{ playTime(recorder.seconds) }}</span><span v-if="!isHere" class="recording__name topbar__word">{{ name }}</span>
     </button>
-    <button type="button" class="btn" :disabled="recorder.state === 'ending'" @click="recorder.stop()">{{ recorder.state === 'ending' ? 'Saving…' : 'Stop' }}</button>
+    <button type="button" class="btn quiet lead" :disabled="recorder.state === 'ending'" @click="recorder.stop()">{{ recorder.state === 'ending' ? 'Saving…' : 'Stop' }}</button>
   </section>
 </template>
 

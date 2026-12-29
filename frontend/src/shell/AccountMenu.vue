@@ -167,7 +167,7 @@ function leave() {
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 28px;
+  min-height: max(28px, var(--touch));
   padding: 0 8px;
   border: none;
   border-radius: var(--r-sm);
@@ -259,7 +259,7 @@ function leave() {
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 34px;
+  min-height: max(34px, var(--touch));
   padding: 0 8px;
   border: none;
   border-radius: var(--r-sm);
@@ -299,9 +299,6 @@ function leave() {
   flex: none;
 }
 @media (max-width: 860px) {
-  .account-button {
-    min-height: 40px;
-  }
   kbd {
     display: none;
   }
