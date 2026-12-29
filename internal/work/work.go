@@ -52,12 +52,14 @@ type Server struct {
 	agents Agents
 	open   func() []*store.Store
 	mu     sync.Mutex // held for the look at a task and its change
+	// emptied are the tasks that lose their working copies at this moment to begin afresh.
+	emptied map[uuid.UUID]bool
 }
 
 // NewServer returns the server that these agents work for. Open returns the tasks of the open
 // workspaces.
 func NewServer(agents Agents, open func() []*store.Store) *Server {
-	return &Server{agents: agents, open: open}
+	return &Server{agents: agents, open: open, emptied: map[uuid.UUID]bool{}}
 }
 
 // A Workspace is what its tasks need of the one that they are in.
@@ -97,7 +99,12 @@ func (w *Work) alone(do func(held) error) error {
 // that it cannot be called at another time.
 type held struct{ w *Work }
 
+// task returns a task that can be changed now. One that somebody else is in the middle of
+// changing is refused like one that has changed.
 func (h held) task(ctx context.Context, id uuid.UUID) (*store.Task, error) {
+	if h.w.emptied[id] {
+		return nil, ErrChanged
+	}
 	return h.w.ws.Tasks.GetTask(ctx, id)
 }
 

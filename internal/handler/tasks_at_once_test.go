@@ -116,3 +116,18 @@ func TestDispatch_StartsATaskThatAutomationWouldStartToo(t *testing.T) {
 		t.Errorf("%d agents work on the task, or not for the person", a.r.started())
 	}
 }
+
+// A task that begins afresh loses its working copies, which can take a while. Its agent does not
+// go on in them because of a message that comes meanwhile.
+func TestRetry_AfreshIsNotDisturbed(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", "/repo", "/copy")
+	a.r.onCleanup = func(uuid.UUID) {
+		wantReply(t, a.post(id, "/feedback", `{"message":"Use a map."}`), http.StatusConflict, "task_changed")
+	}
+	wantReply(t, a.patch(id, `{"status":"backlog","fresh_start":true}`), http.StatusOK, `"status":"backlog"`)
+	if _, works := a.r.run(id); works {
+		t.Error("an agent works on a task of the backlog")
+	}
+}

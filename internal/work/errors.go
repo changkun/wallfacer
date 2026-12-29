@@ -11,8 +11,8 @@ import (
 )
 
 var (
-	// ErrChanged is returned for a task that is not as it was when it was looked at, or for
-	// which a condition does not hold any more.
+	// ErrChanged is returned for a task that is not as it was when it was looked at, for which
+	// a condition does not hold any more, or that somebody else is changing.
 	ErrChanged = errors.New("the task has changed in the meantime")
 	// ErrNoAgents is returned while no agent can be started, for whoever is not a person.
 	ErrNoAgents = errors.New("agents cannot be started at present")
