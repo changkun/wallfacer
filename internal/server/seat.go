@@ -71,7 +71,7 @@ func (s *seat) passNotices(to coordinator.Sender) {
 		case <-s.rules:
 			about.Type = rules.FrameRules
 		}
-		if to.Deliver(about) != nil {
+		if to.Deliver(about)() != nil {
 			return
 		}
 	}

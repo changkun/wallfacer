@@ -120,8 +120,8 @@ func TestBoard_RefusesWhatCannotBeSaid(t *testing.T) {
 // sending is the way to a computer, with what becomes of a frame.
 type sending func() error
 
-func (s sending) Send(any) error    { return s() }
-func (s sending) Deliver(any) error { return s() }
+func (s sending) Send(any) error              { return s() }
+func (s sending) Deliver(...any) func() error { return s }
 
 // A computer can be connected and say nothing. When it goes away, there is nothing more to
 // wait for.
@@ -157,8 +157,10 @@ func TestTeamBoard_WaitsForAnAnswerOnlySoLong(t *testing.T) {
 // slowly is the way to a computer that takes a frame when the test does.
 type slowly chan any
 
-func (s slowly) Send(any) error          { return nil }
-func (s slowly) Deliver(frame any) error { s <- frame; return nil }
+func (s slowly) Send(any) error { return nil }
+func (s slowly) Deliver(frames ...any) func() error {
+	return func() error { s <- frames[0]; return nil }
+}
 
 // While a computer takes a notice, all that changes is one more.
 func TestTeamBoard_OneNoticeForWhatHasChangedMeanwhile(t *testing.T) {

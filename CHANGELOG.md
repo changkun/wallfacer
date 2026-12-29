@@ -897,6 +897,10 @@ Before you update:
 - What an agent answers to a shared comment always arrives. It could get lost when the comment
   was sent to the agent again just as its earlier answer reached the server.
 
+- In a team, two comments or answers that were written in one moment could take the place of each
+  other, and one that was written while a computer connected was missing there. Now all of them
+  arrive.
+
 - After a switch to another workspace, its comments no longer show the error of the one before.
 
 - A spec whose file is not text, or whose text is JSON, was shown as "[object Object]". Now the

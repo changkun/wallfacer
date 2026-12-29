@@ -50,7 +50,12 @@ func (s *captureSender) Send(v any) error {
 	return nil
 }
 
-func (s *captureSender) Deliver(v any) error { return s.Send(v) }
+func (s *captureSender) Deliver(frames ...any) func() error {
+	for _, frame := range frames {
+		_ = s.Send(frame) // never fails
+	}
+	return func() error { return nil }
+}
 
 func (s *captureSender) all() []speccomment.Event {
 	s.mu.Lock()

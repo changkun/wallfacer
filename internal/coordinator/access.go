@@ -69,6 +69,11 @@ func (s *CommentService) Registered(ctx context.Context, inst Instance, before M
 // bind gives the threads of a person that have no key the one that their instance has shown.
 // Without it they stay as they are until the next manifest.
 func (s *CommentService) bind(ctx context.Context, author Principal, a access) {
+	release, err := s.take(ctx)
+	if err != nil {
+		return // the connection has ended
+	}
+	defer release()
 	if err := s.store.Bind(ctx, a.tenant, a.repo, author.Sub, a.newest); err != nil {
 		s.log.WarnContext(ctx, "coordinator: comments do not get a key", "repo", a.repo, "err", err)
 	}

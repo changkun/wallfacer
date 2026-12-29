@@ -31,11 +31,25 @@ type CommentService struct {
 	reg   *Registry
 	log   *slog.Logger
 	now   func() time.Time
+	turn  chan struct{} // has a value while somebody has their turn, see take
 }
 
 // NewCommentService returns a comment capability backed by store and reg.
 func NewCommentService(store CommentStore, reg *Registry) *CommentService {
-	return &CommentService{store: store, reg: reg, log: slog.Default(), now: time.Now}
+	return &CommentService{store: store, reg: reg, log: slog.Default(), now: time.Now, turn: make(chan struct{}, 1)}
+}
+
+// take waits until nobody else reads comments in order to change them or to pass them on. A
+// turn lasts from the read until what is there is in the line of each instance, so that no
+// change is made to a thread that has changed since, and each instance gets the states of a
+// thread in the order in which they were stored. No turn waits for an instance.
+func (s *CommentService) take(ctx context.Context) (release func(), err error) {
+	select {
+	case s.turn <- struct{}{}:
+		return func() { <-s.turn }, nil
+	case <-ctx.Done():
+		return nil, context.Cause(ctx)
+	}
 }
 
 // errInvalid is returned for malformed ops (missing repo, body, or target).
@@ -54,10 +68,8 @@ func (s *CommentService) Apply(ctx context.Context, from Instance, ev speccommen
 		return s.create(ctx, from, ev)
 	case speccomment.OpReply:
 		return s.reply(ctx, from, ev)
-	case speccomment.OpResolve:
-		return s.setResolved(ctx, from, ev, true)
-	case speccomment.OpReopen:
-		return s.setResolved(ctx, from, ev, false)
+	case speccomment.OpResolve, speccomment.OpReopen:
+		return s.setResolved(ctx, from, ev)
 	case speccomment.OpOutdated:
 		return s.setOutdated(ctx, from, ev)
 	default:
@@ -100,11 +112,40 @@ func (s *CommentService) create(ctx context.Context, from Instance, ev speccomme
 		Body:      root.Body,
 		CreatedAt: now,
 	}}
+	release, err := s.take(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	return s.keep(ctx, speccomment.OpCreate, t)
+}
+
+// keep stores a thread and then sends it to the instances. The store comes first, so that no
+// instance has what a failed write has lost.
+func (s *CommentService) keep(ctx context.Context, op string, t speccomment.Thread) error {
 	if err := s.store.PutThread(ctx, t); err != nil {
 		return err
 	}
-	s.fanout(ctx, speccomment.OpCreate, t)
+	s.fanout(ctx, op, t)
 	return nil
+}
+
+// change does one thing to the thread with an ID. how reports whether there is anything to
+// store afterwards.
+func (s *CommentService) change(ctx context.Context, from Instance, op, id string, how func(*speccomment.Thread) (bool, error)) error {
+	release, err := s.take(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	t, err := s.thread(ctx, from, id)
+	if err != nil {
+		return err
+	}
+	if changed, err := how(&t); err != nil || !changed {
+		return err
+	}
+	return s.keep(ctx, op, t)
 }
 
 // thread returns the thread an op names. It is also the permission check: a
@@ -127,61 +168,37 @@ func (s *CommentService) reply(ctx context.Context, from Instance, ev speccommen
 	if ev.Comment == nil || ev.Comment.ThreadID == "" || ev.Comment.Body == "" {
 		return fmt.Errorf("%w: reply needs a thread_id and body", errInvalid)
 	}
-	t, err := s.thread(ctx, from, ev.Comment.ThreadID)
-	if err != nil {
-		return err
-	}
-	c, err := t.Admit(speccomment.Comment{ThreadID: t.ID, ParentID: ev.Comment.ParentID, Agent: ev.Comment.Agent, Body: ev.Comment.Body})
-	if err != nil {
-		return fmt.Errorf("%w: %w", errInvalid, err)
-	}
-	c.ID, c.AuthorSub, c.CreatedAt = speccomment.NewID(), p.Sub, s.now()
-	// An earlier version of Wallfacer sends an answer until it finds all of it in the thread,
-	// so it would send one that was cut again and again.
-	if c.Agent && slices.ContainsFunc(t.Comments, func(said speccomment.Comment) bool {
-		return said.Agent && said.AuthorSub == p.Sub && said.ParentID == c.ParentID && said.Keeps(ev.Comment.Body)
-	}) {
-		return nil
-	}
-	t.Comments = append(t.Comments, c)
-	if err := s.store.PutThread(ctx, t); err != nil {
-		return err
-	}
-	s.fanout(ctx, speccomment.OpReply, t)
-	return nil
+	return s.change(ctx, from, speccomment.OpReply, ev.Comment.ThreadID, func(t *speccomment.Thread) (bool, error) {
+		c, err := t.Admit(speccomment.Comment{ThreadID: t.ID, ParentID: ev.Comment.ParentID, Agent: ev.Comment.Agent, Body: ev.Comment.Body})
+		if err != nil {
+			return false, fmt.Errorf("%w: %w", errInvalid, err)
+		}
+		// An earlier version of Wallfacer sends an answer until it finds all of it in the thread,
+		// so it would send one that was cut again and again.
+		if c.Agent && slices.ContainsFunc(t.Comments, func(said speccomment.Comment) bool {
+			return said.Agent && said.AuthorSub == p.Sub && said.ParentID == c.ParentID && said.Keeps(ev.Comment.Body)
+		}) {
+			return false, nil
+		}
+		c.ID, c.AuthorSub, c.CreatedAt = speccomment.NewID(), p.Sub, s.now()
+		t.Comments = append(t.Comments, c)
+		return true, nil
+	})
 }
 
-func (s *CommentService) setResolved(ctx context.Context, from Instance, ev speccomment.Event, resolved bool) error {
+func (s *CommentService) setResolved(ctx context.Context, from Instance, ev speccomment.Event) error {
 	p := from.Principal
 	if ev.Thread == nil || ev.Thread.ID == "" {
 		return fmt.Errorf("%w: resolve/reopen needs a thread id", errInvalid)
 	}
-	t, err := s.thread(ctx, from, ev.Thread.ID)
-	if err != nil {
-		return err
-	}
-	now := s.now()
-	op := speccomment.OpResolve
-	if resolved {
-		t.Resolved = true
-		t.ResolvedBy = p.Sub
-		t.ResolvedAt = now
-		t.Status = speccomment.StatusResolved
-	} else {
-		t.Resolved = false
-		t.ResolvedBy = ""
-		t.ResolvedAt = time.Time{}
-		t.Status = speccomment.StatusActive
-		op = speccomment.OpReopen
-	}
-	// Persist before fanning out, matching create/reply. Fanning out first
-	// would push the authoritative thread to peers even when the store write
-	// then fails, leaving originator, peers, and store disagreeing.
-	if err := s.store.PutThread(ctx, t); err != nil {
-		return err
-	}
-	s.fanout(ctx, op, t)
-	return nil
+	return s.change(ctx, from, ev.Op, ev.Thread.ID, func(t *speccomment.Thread) (bool, error) {
+		if ev.Op == speccomment.OpResolve {
+			t.Resolved, t.ResolvedBy, t.ResolvedAt, t.Status = true, p.Sub, s.now(), speccomment.StatusResolved
+		} else {
+			t.Resolved, t.ResolvedBy, t.ResolvedAt, t.Status = false, "", time.Time{}, speccomment.StatusActive
+		}
+		return true, nil
+	})
 }
 
 // setOutdated files a thread away as no-longer-relevant: a terminal verdict,
@@ -194,18 +211,10 @@ func (s *CommentService) setOutdated(ctx context.Context, from Instance, ev spec
 	if ev.Thread == nil || ev.Thread.ID == "" {
 		return fmt.Errorf("%w: outdated needs a thread id", errInvalid)
 	}
-	t, err := s.thread(ctx, from, ev.Thread.ID)
-	if err != nil {
-		return err
-	}
-	t.Status = speccomment.StatusOutdated
-	// Persist before fanning out, matching setResolved: a failed store write
-	// must not leave peers ahead of the store.
-	if err := s.store.PutThread(ctx, t); err != nil {
-		return err
-	}
-	s.fanout(ctx, speccomment.OpOutdated, t)
-	return nil
+	return s.change(ctx, from, speccomment.OpOutdated, ev.Thread.ID, func(t *speccomment.Thread) (bool, error) {
+		t.Status = speccomment.StatusOutdated
+		return true, nil
+	})
 }
 
 // tenantKey is the isolation key for a principal: the org when present, else the
@@ -283,37 +292,44 @@ func (s *CommentService) authors(ctx context.Context, threads ...speccomment.Thr
 
 // SyncTo pushes the threads that an instance may have of each repo it serves, right
 // after it registers. An instance gets its repos' comments on connect without a
-// separate fetch (the relay-not-mirror load path).
+// separate fetch (the relay-not-mirror load path). It returns when the instance has them, or
+// when its connection ends.
 func (s *CommentService) SyncTo(ctx context.Context, inst Instance) {
 	for _, repo := range inst.Manifest.Readable() {
-		threads, err := s.store.ThreadsForRepo(ctx, tenantKey(inst.Principal), repo)
-		if err != nil {
-			s.log.WarnContext(ctx, "coordinator: comment sync query failed", "repo", repo, "err", err)
-			continue
-		}
-		may := accessOf(inst.Principal, inst.Manifest, repo)
-		var sent []speccomment.Thread
-		for _, t := range threads {
-			if !may.to(t) {
-				continue
-			}
-			if t, fits := s.fit(ctx, t); fits {
-				sent = append(sent, t)
-			}
-		}
-		first := together(sent)
-		events := []speccomment.Event{{Op: speccomment.OpSync, Threads: sent[:first], People: s.authors(ctx, sent[:first]...)}}
-		for _, t := range sent[first:] { // each is added to what the instance has
-			events = append(events, speccomment.Event{Op: speccomment.OpCreate, Thread: &t, People: s.authors(ctx, t)})
-		}
-		for _, ev := range events {
-			ev.Type, ev.Repo = FrameSpecComment, repo
-			if err := inst.Conn.Deliver(ev); err != nil {
-				s.notSent(ctx, inst, err)
-				break
-			}
+		if err := s.passOn(ctx, inst, repo)(); err != nil {
+			s.notSent(ctx, inst, err)
 		}
 	}
+}
+
+// passOn puts the threads of a repository in the line of an instance. written waits until the
+// instance has them.
+func (s *CommentService) passOn(ctx context.Context, inst Instance, repo string) (written func() error) {
+	release, err := s.take(ctx)
+	if err != nil {
+		return func() error { return err }
+	}
+	defer release()
+	threads, err := s.store.ThreadsForRepo(ctx, tenantKey(inst.Principal), repo)
+	if err != nil {
+		return func() error { return fmt.Errorf("the comments on %s cannot be read: %w", repo, err) }
+	}
+	may := accessOf(inst.Principal, inst.Manifest, repo)
+	var sent []speccomment.Thread
+	for _, t := range threads {
+		if !may.to(t) {
+			continue
+		}
+		if t, fits := s.fit(ctx, t); fits {
+			sent = append(sent, t)
+		}
+	}
+	first := together(sent)
+	frames := []any{speccomment.Event{Type: FrameSpecComment, Repo: repo, Op: speccomment.OpSync, Threads: sent[:first], People: s.authors(ctx, sent[:first]...)}}
+	for _, t := range sent[first:] { // each is added to what the instance has
+		frames = append(frames, speccomment.Event{Type: FrameSpecComment, Repo: repo, Op: speccomment.OpCreate, Thread: &t, People: s.authors(ctx, t)})
+	}
+	return inst.Conn.Deliver(frames...)
 }
 
 // together returns how many of the threads go into one frame.
