@@ -222,7 +222,7 @@ A click on a card opens the task. The tabs take most of the room. Beside them st
 |---|---|
 | **Overview** | The last answer of the agent, the [checks](#checks) of its work, and the text of the task. |
 | **Activity** | What has happened to the task from its beginning: your messages, what the agent did and said, tests, merges. See [One task](oversight.md#one-task). |
-| **Changes** | The commits of the task and all changes against the base branch, file by file. |
+| **Changes** | The commits of the task and all changes against the base branch, file by file. On a phone, press a file to see its lines. |
 | **Preview** | Your app, started from the working copy of the task. See [Preview](preview.md). |
 
 A task in the backlog has only **Overview** and **Activity**.

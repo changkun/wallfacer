@@ -455,9 +455,17 @@ const asked = async (page) => {
 };
 
 const task = (id, tab) => `/board?task=${id}${tab ? `&tab=${tab}` : ''}`;
+/** One of the files of a change, open. They are closed on a phone. */
+async function fileOfDiff(page, path) {
+  const file = page.locator('.diff-file', { hasText: path });
+  const name = file.locator('button[aria-expanded]').first();
+  await name.waitFor();
+  if (await name.getAttribute('aria-expanded') === 'false') await name.click();
+  return file;
+}
 /** Writes to the agent about a line that it has changed. */
 async function comment(page) {
-  const file = page.locator('.diff-file', { hasText: 'internal/cli/cli.go' });
+  const file = await fileOfDiff(page, 'internal/cli/cli.go');
   await file.getByRole('button', { name: 'Comment on line 28' }).last().click();
   await page.getByRole('textbox', { name: 'Comment on line 28' }).fill('`tally help` has to name this command too.');
 }
@@ -672,7 +680,7 @@ export const SCENES = {
   'review-new': { at: REVIEW, before: toReview },
   'review-at-work': { at: REVIEW, before: isRead },
   review: { at: REVIEW, before: wasRead, open: press(/^The choice has no effect/) },
-  'review-comment': { at: REVIEW, before: toReview, open: press('Comment on line 22') },
+  'review-comment': { at: REVIEW, before: toReview, open: async (page) => { await fileOfDiff(page, 'internal/report/page.go'); await press('Comment on line 22')(page); } },
   production: { at: '/shipping', before: errorsInProduction, open: press(/^Details of TypeError: week/) },
   'production-older': { at: '/shipping?tab=errors', before: errorsInProduction, open: press('2 older') },
   'production-repair': { at: '/shipping', before: errorsInProduction, open: press('Fix it') },

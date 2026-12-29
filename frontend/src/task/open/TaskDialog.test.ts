@@ -816,6 +816,26 @@ describe('on a phone', () => {
     expect(server.sent('POST /tasks/t1/feedback')).toEqual([{ message: 'Nearly.' }]);
   });
 
+  it('begins the changes with the files, and a press opens one', async () => {
+    const other = PATCH.replaceAll('greeting.go', 'farewell.go');
+    await open({}, {
+      'GET /tasks/{id}/diff': { diff: PATCH + other, behind_counts: {} },
+      'GET /tasks/{id}/commits': [{ repository: '/w/app', hash: 'abcdef1234', subject: 'Greet', author: 'Claude', authored_at: '2026-12-25T10:00:00Z', patch: '' }],
+      ...commentsOnTask([aThread('c1', 'given', { path: 'farewell.go' }), aThread('c2', 'given', { path: 'gone.go' })]),
+    }, 'changes');
+    const files = () => [...document.querySelectorAll<HTMLElement>('.diff-file')];
+    expect(files().map((f) => [wordsOf(f.querySelector('.path-line')!), f.querySelector('[role="img"]')!.getAttribute('aria-label')])).toEqual([
+      ['greeting.go', '1 line added, 1 removed'], ['farewell.go', '1 line added, 1 removed'],
+    ]);
+    expect(document.querySelectorAll('.diff-line')).toHaveLength(0);
+    const after = (el: Element) => !!(files()[1]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect([after(document.querySelector('.commit')!), after(document.querySelector('.comment')!)]).toEqual([true, true]);
+    await press(/^farewell.go/);
+    expect(files().map((f) => f.querySelectorAll('.diff-line').length)).toEqual([0, 3]);
+    await press('Comment on line 2', document.querySelector('.diff-line.is-add')!);
+    expect(fieldAtFoot()).toBe(field('Comment on line 2'));
+  });
+
   it('gives the foot to a comment on a line until it is sent or left', async () => {
     await open({}, { 'GET /tasks/{id}/diff': { diff: PATCH, behind_counts: {} }, ...commentsOnTask([]) }, 'changes');
     await press('Comment on line 2', document.querySelector('.diff-line.is-add')!);

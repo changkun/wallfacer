@@ -52,7 +52,7 @@ async function accept() {
   <AppDialog open size="wide" title="Review changes" @close="emit('close')">
     <LoadState :of="diff" failed="The changes could not be loaded.">
       <div class="look__files">
-        <DiffFileView v-for="f in changes" :key="fileKey(f)" :file="f" />
+        <DiffFileView v-for="f in changes" :key="fileKey(f)" :file="f" :several="changes.length > 1" />
       </div>
     </LoadState>
     <p v-if="accepting.error.value" class="look__error" role="alert">{{ accepting.error.value }}</p>

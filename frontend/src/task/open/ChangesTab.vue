@@ -1,11 +1,13 @@
 <script setup lang="ts">
 // What the task changed, with the comments on its lines and what the agent answers.
+// On a phone it begins with the files.
 import { computed, ref } from 'vue';
 import type { Task } from '../../api/types';
 import CommentCard from '../../comments/CommentCard.vue';
 import LostComments from '../../comments/LostComments.vue';
 import { useThreadStore, type Thread } from '../../comments/threads';
 import { plural } from '../../lib/format';
+import { PHONE, useMedia } from '../../lib/useSize';
 import AppIcon from '../../ui/AppIcon.vue';
 import LoadState from '../../ui/LoadState.vue';
 import { keepFresh } from '../../ui/keepFresh';
@@ -23,6 +25,7 @@ import { call } from '../../stores/call';
 
 const props = defineProps<{ task: Task; /** The comment to show. */ target?: string }>();
 
+const phone = useMedia(PHONE);
 const actions = useTaskActions();
 const replies = useReplyStore();
 const threads = useThreadStore();
@@ -79,32 +82,35 @@ function comment(file: DiffFile, line: DiffLine) {
     <AppIcon name="warning" /> <span>{{ behindText }}</span>
     <button type="button" class="btn quiet" :title="TASK_ACTIONS.sync.title" :disabled="actions.busy(task)" @click="actions.run(task, 'sync')"><AppIcon name="refresh" :size="12" /> Sync</button>
   </div>
-  <TaskCommits :task="task" />
+  <TaskCommits v-if="!phone" :task="task" />
   <OpenSection :title="landedBefore ? 'Unmerged' : 'Files'" :note="note">
     <LoadState :of="diff" failed="The changes could not be loaded." :is-empty="() => !files.length">
       <template #empty><p class="changes__quiet">{{ isWorking(task) ? 'No changes yet.' : 'No changes.' }}</p></template>
       <template #default>
-        <LostComments v-if="lost.length" :of="lost" :target="target">
-          <template #default="{ of }">
-            <CommentCard v-if="of.thread" :about="about" :thread="of.thread" :closed="!open" />
-            <LineField v-else :task="task.id" :draft="of.draft" />
-          </template>
-        </LostComments>
-        <template v-for="name in repositories" :key="name">
-          <h4 v-if="repositories.length > 1">{{ name }}</h4>
-          <DiffFileView
-            v-for="f in files.filter((o) => o.repository === name)" :key="fileKey(f)" :file="f" :target="shown" :below="below" :commentable="open"
-            @comment="comment(f, $event)"
-          >
-            <template #below="{ at }">
-              <CommentCard v-for="t in placed.get(at)" :key="t.id" :about="about" :thread="t" :closed="!open" />
-              <LineField v-if="drafts.get(at)" :task="task.id" :draft="drafts.get(at)!" :focus="writing === at" />
+        <template v-for="part in phone ? ['files', 'lost'] : ['lost', 'files']" :key="part">
+          <LostComments v-if="part === 'lost' && lost.length" :of="lost" :target="target">
+            <template #default="{ of }">
+              <CommentCard v-if="of.thread" :about="about" :thread="of.thread" :closed="!open" />
+              <LineField v-else :task="task.id" :draft="of.draft" />
             </template>
-          </DiffFileView>
+          </LostComments>
+          <template v-for="name in part === 'files' ? repositories : []" :key="name">
+            <h4 v-if="repositories.length > 1">{{ name }}</h4>
+            <DiffFileView
+              v-for="f in files.filter((o) => o.repository === name)" :key="fileKey(f)" :file="f" :several="files.length > 1" :target="shown" :below="below" :commentable="open"
+              @comment="comment(f, $event)"
+            >
+              <template #below="{ at }">
+                <CommentCard v-for="t in placed.get(at)" :key="t.id" :about="about" :thread="t" :closed="!open" />
+                <LineField v-if="drafts.get(at)" :task="task.id" :draft="drafts.get(at)!" :focus="writing === at" />
+              </template>
+            </DiffFileView>
+          </template>
         </template>
       </template>
     </LoadState>
   </OpenSection>
+  <TaskCommits v-if="phone" :task="task" />
 </template>
 
 <style scoped>

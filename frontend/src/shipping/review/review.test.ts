@@ -198,6 +198,8 @@ test('a phone has the review at its foot, and a comment in its place while it is
   windowIs(390);
   await show(withFoot(ReviewPage), { pinia, at: AT });
   expect(fieldAtFoot()).toBe(field('Review text'));
+  expect(document.querySelectorAll('.diff-line')).toHaveLength(0);
+  await press('a.go');
   await press('Comment on line 8');
   expect(fieldAtFoot()).toBe(field('Comment on line 8'));
   await fill(field('Comment on line 8'), 'How often?');

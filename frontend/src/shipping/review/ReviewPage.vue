@@ -81,7 +81,7 @@ async function show(at: string) {
             <div v-if="value.text.trim()" class="pull__text"><MarkdownText :text="value.text" /></div>
             <p v-if="!files.length" class="pull__none">No files changed.</p>
             <DiffFileView
-              v-for="f in files" :key="fileKey(f)" :file="f" :target="target" :below="below" commentable @comment="comment(f, $event)"
+              v-for="f in files" :key="fileKey(f)" :file="f" :several="files.length > 1" :target="target" :below="below" commentable @comment="comment(f, $event)"
             >
               <template #below="{ line, at }">
                 <LineNote

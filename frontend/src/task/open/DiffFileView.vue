@@ -1,16 +1,21 @@
 <script setup lang="ts">
 // The changes to one file. Whoever shows it says below which lines there is something,
 // and puts it there. Where comments can be written, each line has a button for one.
+//
+// On a phone the files of a change are a list, and a press opens one.
 import { computed, nextTick, ref, watch } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
 import { plural } from '../../lib/format';
 import { highlightLines } from '../../lib/highlight';
+import { PHONE, useMedia } from '../../lib/useSize';
 import AppIcon from '../../ui/AppIcon.vue';
 import ChangeSize from '../../ui/ChangeSize.vue';
 import { placeOf, type DiffFile, type DiffLine } from './diff';
 
 const props = defineProps<{
   file: DiffFile;
+  /** Whether it is one of several. */
+  several?: boolean;
   /** The lines with something below them, as placeOf names them, and maybe some of other files. */
   below?: ReadonlySet<string>;
   /** Whether lines can be commented on. */
@@ -25,7 +30,8 @@ const emit = defineEmits<{ comment: [line: DiffLine] }>();
 defineSlots<{ below(props: { line: DiffLine; at: string }): unknown }>();
 
 const LONG = 400;
-const open = ref(props.file.lines.length <= LONG);
+const phone = useMedia(PHONE);
+const open = ref(props.file.lines.length <= LONG && !(props.several && phone.value));
 const root = ref<HTMLElement | null>(null);
 
 // Colours take time on a long file, and are not needed while it is closed.
