@@ -15,7 +15,7 @@ export interface Section {
   rows: TreeRow[];
 }
 
-/** With outdated, only the finished specs whose code has changed since are shown, whatever was chosen. */
+/** With outdated, only the specs whose code has changed since are shown, whatever was chosen. */
 export function useSpecRows(text: Ref<string>, outdated: Ref<boolean>) {
   const specs = useSpecStore();
   const projects = useProjectsStore();
@@ -27,7 +27,7 @@ export function useSpecRows(text: Ref<string>, outdated: Ref<boolean>) {
 
   const filter = computed<TreeFilter>(() => ({
     text: text.value, shows: projects.shows, status: view.value.status,
-    ...(outdated.value && { status: 'all', only: (spec) => !!specs.staleOf(spec) }),
+    ...(outdated.value && { status: 'all', only: specs.isOutdated }),
   }));
   // What is folded while a filter narrows the list is open again with the next one.
   const kept = useTurned('wallfacer-spec-expanded');

@@ -325,6 +325,11 @@ var Routes = []Route{
 		Tags:        []string{"specs"},
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/specs/changes", Name: "SpecChanges",
+		Description: "What has changed in the files that a spec affects since the spec was last updated, as one patch. Query: path, and workspace for the folder that it is relative to.",
+		Tags:        []string{"specs"},
+	},
+	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/specs/dismiss-stale-candidates", Name: "DismissAllStaleCandidates",
 		Description: "Bulk-dismiss every stale candidate by bumping its updated timestamp (status unchanged), one commit per workspace. Returns {dismissed:N}.",
 		Tags:        []string{"specs"},

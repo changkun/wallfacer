@@ -19,7 +19,7 @@ export const SPEC_STATUS: Record<SpecStatus, Standing> = {
   validated: { label: 'Validated', tone: 'run', glyph: 'part', share: 0.5 },
   testing: { label: 'Testing', tone: 'warn', glyph: 'part', share: 0.8 },
   complete: { label: 'Complete', tone: 'ok', glyph: 'done' },
-  stale: { label: 'Stale', tone: 'err', glyph: 'wait' },
+  stale: { label: 'Outdated', tone: 'warn', glyph: 'wait' },
   archived: { label: 'Archived', tone: 'neutral', glyph: 'cancelled' },
 };
 
@@ -29,6 +29,10 @@ export const EFFORT: Record<SpecEffort, string> = { small: 'Small', medium: 'Med
 export function statusOf(spec: Spec): Standing {
   return spec.spec.doc ? { label: 'Document', tone: 'neutral', glyph: 'ready' } : SPEC_STATUS[spec.spec.status] ?? { label: 'Unknown', tone: 'neutral', glyph: 'todo' };
 }
+
+const isOne = ({ spec }: Spec, ...of: SpecStatus[]) => !spec.doc && of.includes(spec.status);
+export const canBreakDown = (spec: Spec) => isOne(spec, 'drafted', 'validated');
+export const canArchive = (spec: Spec) => isOne(spec, 'vague', 'drafted', 'validated', 'testing', 'complete', 'stale');
 
 /** What to call a spec that may have no title. */
 export const nameOf = (spec: Spec): string => spec.spec.title || spec.path;
