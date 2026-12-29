@@ -2,10 +2,11 @@ import { beforeEach, expect, test } from 'vitest';
 import { defineComponent, h } from 'vue';
 import type { Requirement, TaskRecord } from '../../api/types';
 import type { Evidence, HookRun } from '../../api/types.gen';
-import { alerts, press, Refusal, serve, settle, show, stores, textsIn, wordsOf } from '../../../tests/page';
+import { alerts, control, press, Refusal, serve, settle, show, stores, textsIn, wordsOf, type Answers } from '../../../tests/page';
 import { aTask } from '../../../tests/task';
 import { GLYPH_COLOR } from '../../lib/labels';
 import { useTaskStore } from '../../stores/tasks';
+import { useToastStore } from '../../ui/toast';
 import TaskChecks from './TaskChecks.vue';
 
 let pinia: ReturnType<typeof stores>;
@@ -19,39 +20,40 @@ const aRun = (name: string, outcome?: HookRun['outcome']): HookRun => ({
   id: name, name, kind: 'command', moment: 'done', of: name, folder: '/srv/app', trees: {}, started: '2026-12-29T10:00:00Z', ended: outcome && '2026-12-29T10:01:00Z', outcome,
 });
 interface With { requirements?: Requirement[] | (() => Evidence) | Refusal }
-async function open({ requirements = [] }: With, over: Partial<TaskRecord> = {}) {
+async function open<Call extends string = never>({ requirements = [] }: With, over: Partial<TaskRecord> = {}, answers?: Answers<Call>) {
   const store = useTaskStore();
   store.put(aTask({ id: 't1', status: 'waiting', ...over }));
-  const server = serve({ 'GET /tasks/{id}/evidence': Array.isArray(requirements) ? { requirements } : requirements });
+  const server = serve({ 'GET /tasks/{id}/evidence': Array.isArray(requirements) ? { requirements } : requirements }, answers);
   await show(defineComponent(() => () => h(TaskChecks, { task: store.find('t1')! })), { pinia });
   await settle();
   return { server, store };
 }
 /** The lines that are to be seen. */
 const rows = (within: ParentNode = document) => [...within.querySelectorAll('.check')].filter((r) => !r.closest('details:not([open]) > :not(summary)')).map(textsIn);
+/** What is said of all that is not open. */
+const rest = () => textsIn(document.querySelector('.folded') ?? document.createElement('p'));
 /** The states that the marks have a color for. */
 const marks = () => [...document.querySelectorAll('.check__mark > svg')].map((m) => Object.entries(GLYPH_COLOR).find(([, color]) => m.getAttribute('style')?.includes(color))?.[0]);
 const shown = () => [...document.querySelectorAll('details[open] > :not(summary)')].map(textsIn);
 
-test('a line for each requirement ends with what the agent shows for it, which is never called passed', async () => {
+test('what has no proof is a line, and what the agent has shown is one that opens and is never called passed', async () => {
   await open({ requirements: [PICTURE, TEST, OUTPUT, NONE] });
-  expect(rows()).toEqual([
-    'One line for each week Outdated', 'It works with a bank account There is no test account. Not checked',
-    'The theme stays after a reload Screenshot', 'export keeps names with commas Test',
-  ]);
+  expect(rows()).toEqual(['One line for each week Outdated', 'It works with a bank account There is no test account. Not checked', '2 proven']);
+  await press('2 proven');
+  expect(rows().slice(-2)).toEqual(['The theme stays after a reload Screenshot', 'export keeps names with commas Test']);
   expect(wordsOf(document.body)).not.toMatch(/passed/i);
 });
 
 test('a press on a line opens what was shown', async () => {
   await open({ requirements: [PICTURE, TEST, NONE] });
   expect(shown()).toEqual([]);
+  await press('2 proven');
   await press(/^export keeps names/);
-  expect(shown()).toEqual(['go test ./csv Before --- FAIL: TestCommas After ok csv']);
+  expect(shown().at(-1)).toBe('go test ./csv Before --- FAIL: TestCommas After ok csv');
   await press(/^The theme stays/);
   const picture = document.querySelector<HTMLImageElement>('details[open] a > img')!;
   expect(picture.alt).toBe(PICTURE.says);
   expect(picture.closest('a')!.getAttribute('href')).toContain('/tasks/t1/evidence/a1b2.png');
-  expect(document.querySelectorAll('summary')).toHaveLength(2);
 });
 
 test('in the backlog there are only the requirements, without how they stand', async () => {
@@ -63,7 +65,7 @@ test('changes for which the agent has shown nothing are not checked, and work wi
   const { store } = await open({}, { status: 'in_progress', evidence: { nothing: true } });
   const becomes = async (over: Partial<TaskRecord>) => { store.put(aTask({ id: 't1', ...over })); await settle(); return textsIn(document.body); };
   expect(textsIn(document.body)).toBe(''); // it still works on them
-  expect(await becomes({ status: 'waiting', evidence: { nothing: true } })).toBe('Checks Changes Not checked');
+  expect(await becomes({ status: 'waiting', evidence: { nothing: true } })).toBe('Open Changes Not checked Fix');
   expect(marks()).toEqual(['wait']);
   expect(await becomes({ status: 'waiting' })).toBe('');
 });
@@ -71,8 +73,8 @@ test('changes for which the agent has shown nothing are not checked, and work wi
 test('the lines have their room before they are there', async () => {
   let answer = (_: Evidence) => {};
   await open({ requirements: (() => new Promise<Evidence>((done) => { answer = done; })) as unknown as () => Evidence }, { evidence: { shown: 1, not_checked: 1 } });
-  expect(textsIn(document.querySelector('h3')!)).toBe('Checks');
-  expect(document.querySelectorAll('.loading-lines > i')).toHaveLength(2);
+  expect(textsIn(document.querySelector('h3')!)).toBe('Open');
+  expect([...document.querySelectorAll('.loading-lines')].map((l) => l.children.length)).toEqual([1, 1]); // the open one, and the line for the rest
   answer({ requirements: [PICTURE, NONE] });
   await expect.poll(rows).toHaveLength(2);
   expect(document.querySelector('.loading-lines')).toBeNull();
@@ -80,11 +82,11 @@ test('the lines have their room before they are there', async () => {
 
 test('a line that is there does not move when the others are loaded', async () => {
   let answer = (_: Evidence) => {};
-  const hooks = [aRun('make slow')];
+  const hooks = [aRun('make test', 'failed')];
   await open({ requirements: (() => new Promise<Evidence>((done) => { answer = done; })) as unknown as () => Evidence }, { hooks, evidence: { shown: 0, not_checked: 1 } });
   expect([rows(), document.querySelectorAll('.loading-lines > i').length]).toEqual([[], 2]);
   answer({ requirements: [NONE] });
-  await expect.poll(rows).toEqual(['It works with a bank account There is no test account. Not checked', 'make slow Running']);
+  await expect.poll(rows).toEqual(['make test Failed', 'It works with a bank account There is no test account. Not checked']);
 });
 
 test('what has run is there when the others could not be loaded', async () => {
@@ -97,20 +99,60 @@ test('what needs the person comes first, and what has passed is one line that op
   const hooks = [aRun('make lint', 'passed'), aRun('make slow'), aRun('mypy', 'impossible'), aRun('make docs', 'passed'), aRun('make test', 'failed')];
   const { store } = await open({ requirements: [PICTURE, NONE] }, { hooks });
   expect(rows()).toEqual([
-    'make test Failed', 'It works with a bank account There is no test account. Not checked', 'mypy Error', 'make slow Running',
-    'The theme stays after a reload Screenshot', '2 passed',
+    'make test Failed', 'It works with a bank account There is no test account. Not checked', 'mypy Error', 'make slow Running', '2 passed, 1 proven',
   ]);
-  await press('2 passed');
-  expect(rows().slice(-3)).toEqual(['2 passed', 'make lint Passed', 'make docs Passed']);
+  await press(/^2 passed/);
+  expect(rows().slice(-3)).toEqual(['make lint Passed', 'make docs Passed', 'The theme stays after a reload Screenshot']);
   // It stays open when there is one more.
   store.put(aTask({ id: 't1', status: 'waiting', hooks: hooks.map((h) => (h.name === 'make slow' ? aRun('make slow', 'passed') : h)) }));
   await settle();
-  expect(rows().slice(-4)).toEqual(['3 passed', 'make lint Passed', 'make slow Passed', 'make docs Passed']);
+  expect(rows().slice(-5, -1)).toEqual(['3 passed, 1 proven', 'make lint Passed', 'make slow Passed', 'make docs Passed']);
 });
 
 test('one that has passed alone has its name', async () => {
   await open({}, { hooks: [aRun('make test', 'passed')] });
   expect(rows()).toEqual(['make test Passed']);
+  expect(document.querySelector('h3')).toBeNull(); // nothing is open
+});
+
+const FEEDBACK = 'POST /tasks/t1/feedback';
+const line = (name: RegExp) => [...document.querySelectorAll<HTMLElement>('.checks > li')].find((l) => name.test(textsIn(l)))!;
+const fix = (what: string) => ({ message: `Put this right, and check that it holds:\n\n${what}` });
+
+test('each line that is open has a button that sends the agent exactly that', async () => {
+  const { server } = await open({ requirements: [NONE, OUTPUT, PICTURE] }, { hooks: [aRun('make test', 'failed')] }, { [FEEDBACK]: { status: 'resumed' } });
+  await press('Fix', line(/^make test/));
+  await press('Fix', line(/^It works with a bank/));
+  await press('Fix all');
+  expect(server.sent(FEEDBACK)).toEqual([
+    fix('- `make test` fails.'), fix('- “It works with a bank account” was not checked.'),
+    fix('- `make test` fails.\n- “It works with a bank account” was not checked.\n- “One line for each week” was not checked since the last change.'),
+  ]);
+});
+
+test('a message that was not sent says so', async () => {
+  await open({}, { hooks: [aRun('make test', 'failed')] }, { [FEEDBACK]: new Refusal(409, 'The task is being merged.') });
+  expect(() => control('Fix all')).toThrow(); // it is the only one
+  await press('Fix');
+  expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The message was not sent. The task is being merged.']);
+});
+
+test('nothing is sent while the agent works, and one that could not run is run again', async () => {
+  const again = 'POST /tasks/t1/hooks/mypy/again';
+  const { server, store } = await open({}, { hooks: [aRun('make test', 'failed'), aRun('mypy', 'impossible')] }, { [again]: { status: 'running' } });
+  await press('Rerun', line(/^mypy/));
+  expect(server.sent(again)).toHaveLength(1);
+  store.put(aTask({ id: 't1', status: 'in_progress', hooks: [aRun('make test', 'failed')] }));
+  await settle();
+  expect(rows()).toEqual(['make test Failed']);
+  expect(() => control('Fix')).toThrow();
+});
+
+test('the question of the agent stands first, with all that it says about it', async () => {
+  const result = 'It prints the week.\n\n**A question:** the running entry counts too. Shall I leave it out?\n\n- Leave it out\n- Keep it';
+  await open({ requirements: [NONE] }, { result });
+  expect(textsIn(line(/A question/))).toBe('A question: the running entry counts too. Shall I leave it out? Leave it out Keep it Reply');
+  expect(rows()).toHaveLength(2);
 });
 
 test('what could not be loaded is not called unchecked', async () => {
@@ -122,7 +164,8 @@ test('what could not be loaded is not called unchecked', async () => {
 test('what was not checked asks for the eye once the work waits', async () => {
   const { store } = await open({ requirements: [NONE, OUTPUT] }, { status: 'in_progress' });
   const before = marks();
+  expect(rest()).toBe('1 not checked, 1 outdated');
   store.put(aTask({ id: 't1', status: 'waiting' }));
   await settle();
-  expect([before, marks()]).toEqual([['todo', 'todo'], ['wait', 'wait']]);
+  expect([before, marks()]).toEqual([[], ['wait', 'wait']]);
 });

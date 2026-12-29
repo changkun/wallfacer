@@ -12,6 +12,7 @@ import { EVIDENCE, FAILURE, LANDING_PROBLEM, labelOf, TASK_STATUS, type Tone } f
 import { isOver } from '../lib/taskStatus';
 import type { TaskPull } from '../shipping/state';
 import type { Dependency } from './dependencies';
+import { lastWords } from './lastWords';
 import { pause, senderName, unreadOf } from './messages';
 import { isOfHook } from './turns';
 
@@ -100,9 +101,25 @@ export function isOutdated(task: Judged, run: HookRun): boolean {
   return run.moment === 'done' && since && (works || !!task.asked?.length || isCutOff(task));
 }
 
+const ended = (task: Judged & Pick<Task, 'hooks'>, outcome: HookOutcome) => !!task.hooks?.some((r) => r.outcome === outcome && (r.moment === 'done' || r.moment === 'landing') && !isOutdated(task, r));
+
 /** Whether a hook or a review has refused the work that waits for the person, as it is now. */
-export const isRefused = (task: Judged & Pick<Task, 'hooks' | 'landing'>): boolean => task.status === 'waiting' && !waitsForHost(task)
-  && !!task.hooks?.some((r) => r.outcome === 'failed' && (r.moment === 'done' || r.moment === 'landing') && !isOutdated(task, r));
+export const isRefused = (task: Judged & Pick<Task, 'hooks' | 'landing'>): boolean => task.status === 'waiting' && !waitsForHost(task) && ended(task, 'failed');
+
+/** What its agent has asked the person at the end of its work, or ''. */
+export function questionOf(task: Judged & Pick<Task, 'landing' | 'held_hooks' | 'result'>): string {
+  if (task.status !== 'waiting' || waitsForHost(task) || task.asked?.length || task.held_hooks || isCutOff(task)) return '';
+  const last = lastWords(task.result);
+  return last?.asks ? last.text : '';
+}
+
+/**
+ * Whether the work that waits for the person leaves something open: a hook or a review has not
+ * passed it or could not run, a requirement has no proof, or its agent asks something. To
+ * accept it is not the next step then.
+ */
+export const leavesOpen = (task: Judged & Pick<Task, 'hooks' | 'landing' | 'held_hooks' | 'evidence' | 'result'>): boolean => isRefused(task)
+  || (task.status === 'waiting' && !waitsForHost(task) && (ended(task, 'impossible') || !!task.evidence?.nothing || !!task.evidence?.not_checked || !!questionOf(task)));
 
 /**
  * The commands and agents of the workspace that have not passed the work, with what a review has

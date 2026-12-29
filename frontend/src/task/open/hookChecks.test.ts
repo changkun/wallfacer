@@ -43,7 +43,7 @@ test('each run is a line with how it has ended, those that are alike in the orde
     run('make test', { outcome: 'failed' }), run('make lint'), run('golangci-lint', { outcome: 'impossible' }), under('make slow'),
   ]);
   expect(rows()).toEqual([
-    'npm run gen Failed', 'make test Failed', 'golangci-lint Error', 'make check Stopped', 'make slow Running', 'make lint Passed',
+    'npm run gen Failed', 'make test Failed', 'golangci-lint Error', 'make slow Running', '1 passed, 1 stopped',
   ]);
 });
 
