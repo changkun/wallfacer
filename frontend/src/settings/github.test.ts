@@ -67,7 +67,7 @@ it('stops waiting for a code without a word about it', async () => {
   await open(WAITING);
   await press('Cancel');
   expect(text()).not.toContain('ABCD-1234');
-  expect(text()).not.toContain('not entered in time');
+  expect(text()).not.toContain('expired or was rejected');
 });
 
 it('leads to the repositories, and after disconnecting to where GitHub forgets the app', async () => {

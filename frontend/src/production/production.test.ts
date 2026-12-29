@@ -81,7 +81,7 @@ test('names more than one task without a choice of one', async () => {
 test('says once from which work an error is, when each landing is a release', async () => {
   await open(at({ errors: [anError({ since: { repository: '', tag: '', landing: 'Weekly report' }, tasks: [report], likely: true })] }));
   expect(on('Needs you')).toContain('Since “Weekly report”');
-  expect(on('Needs you')).not.toContain('probably from');
+  expect(on('Needs you')).not.toContain('probably caused by');
 });
 
 test('an error that somebody works on cannot be put aside', async () => {

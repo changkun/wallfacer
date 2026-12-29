@@ -246,7 +246,7 @@ describe('a task on this computer', () => {
   it('stays with the person when it could not be handed over', async () => {
     await open(...both(), { ...about, 'POST /team/tasks/t-mine/owner': new Refusal(502, 'The work could not be pushed.') }, '/board?task=mine');
     await more('Hand over…');
-    expect(wordsOf(dialog())).not.toContain('goes along');
+    expect(wordsOf(dialog())).not.toContain('is shared as a branch');
     await press('Hand over', dialog());
     expect(alerts()).toEqual(['The task was not handed over. The work could not be pushed.']);
     expect(useUiStore().handOverTaskId).toBe('mine');
