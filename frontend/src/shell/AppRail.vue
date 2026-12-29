@@ -73,8 +73,8 @@ watch(() => route.fullPath, closeDrawer);
       <WorkspaceMenu :collapsed="folded" />
       <button
         type="button" class="icon-btn rail-fold-btn" :aria-expanded="!collapsed"
-        :title="collapsed ? 'Widen the navigation' : 'Narrow the navigation'"
-        :aria-label="collapsed ? 'Widen the navigation' : 'Narrow the navigation'" @click="emit('toggle')"
+        :title="collapsed ? 'Expand navigation' : 'Collapse navigation'"
+        :aria-label="collapsed ? 'Expand navigation' : 'Collapse navigation'" @click="emit('toggle')"
       ><AppIcon name="sidebar" :size="14" /></button>
       <WorkspaceBranches v-if="workspace.id" :folded="folded" />
     </div>
@@ -104,8 +104,8 @@ watch(() => route.fullPath, closeDrawer);
       </div>
     </nav>
 
-    <div v-if="presence.length" class="rail-presence" role="group" aria-label="At work">
-      <div class="eyebrow rail-eyebrow" aria-hidden="true">At work</div>
+    <div v-if="presence.length" class="rail-presence" role="group" aria-label="Running">
+      <div class="eyebrow rail-eyebrow" aria-hidden="true">Running</div>
       <component
         :is="p.to ? RouterLink : 'div'" v-for="p in presence" :key="p.id" :to="p.to" class="rail-presence-item" :class="{ 'rail-presence-item--self': p.kind === 'self' }"
         :title="p.doing ? `${p.name}\n${detail(p)}` : p.name" :aria-label="p.doing ? `${p.name}. ${detail(p)}` : undefined"

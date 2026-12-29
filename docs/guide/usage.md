@@ -25,10 +25,10 @@ Start here for the full reading order.
 - [Chat](chat.md). Talk to an agent about the project, and let it write specs and tasks.
 - [Plan](plan.md). Write specs, comment on them, and turn them into tasks.
 - [The map of the plan](plan-map.md). All specs and tasks in one graph, with what holds up what.
-- [Comments](comments.md). Say what should be different beside the lines of a spec, of code or of a change, and an agent does it.
-- [Agents and workflows](agent-graph.md). Make agents, let them check each other, and try them at once.
+- [Comments](comments.md). Comment on lines of a spec, code or a change, and an agent makes the edit.
+- [Agents and workflows](agent-graph.md). Create agents, combine them into workflows, and try them.
 - [Schedule](schedule.md). What is coming, reminders, and work that starts at a time.
-- [Calendars](calendars.md). Your meetings on the schedule: from a Mac, an address or Google.
+- [Calendars](calendars.md). Your meetings on the schedule, from Apple Calendar, Google or a calendar URL.
 - [Routines](routines.md). Tasks that start again and again.
 - [Notes](notes.md). What was said in a meeting, and the tasks and specs that come of it.
 - [Whiteboard](whiteboard.md). Draw a design or a screen, with symbols that are ready, and give it to an agent.
@@ -36,14 +36,14 @@ Start here for the full reading order.
 
 ### Operate
 
-- [Automation](automation.md). What Wallfacer does by itself, how results are checked, retries, and what stops it.
+- [Automation](automation.md). What runs automatically, how results are checked, retries and limits.
 - [Oversight](oversight.md). What the agents did and changed, what it cost, how long it took.
 - [Shipping](shipping.md). How accepted work gets onto its branch, through pull requests, and into a release.
-- [Rules](rules.md). What your organization requires of the work, what members spend, and exceptions.
+- [Rules](rules.md). What an organization requires of work, exceptions, and member spending.
 - [Workspaces](workspaces.md). Folders, branches and working copies.
-- [Projects](projects.md). Several goals in one workspace, kept apart for you and for the agents.
-- [Other devices](other-devices.md). Open your board on a phone or another computer.
-- [Backup](backup.md). One file with all that you have done, made each day if you like, and how to put it back.
+- [Projects](projects.md). Separate goals in one workspace.
+- [Devices](other-devices.md). Open your board on a phone or another computer.
+- [Backup](backup.md). A daily backup of all your data, and how to restore it.
 - [Configuration](configuration.md). Settings, models and accounts, commands, variables and shortcuts.
 
 ## Common ways to work

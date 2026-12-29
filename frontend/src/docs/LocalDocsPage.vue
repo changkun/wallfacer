@@ -47,7 +47,7 @@ const page = useResource<DocPage | null>(async (signal) => {
 }, { forgetOn: [slug] });
 
 const title = computed(() => {
-  if (page.data.value === null) return 'This page does not exist';
+  if (page.data.value === null) return 'Page not found';
   return page.data.value?.title || list.data.value?.find((e) => e.slug === slug.value)?.title || '\u00a0';
 });
 
@@ -140,7 +140,7 @@ onMounted(watchThemeReinit);
       </template>
       <LoadState :of="page" failed="The page could not be loaded." :is-empty="(p) => p === null">
         <template #empty>
-          <p class="docs__none">The docs have no page at this address. <RouterLink class="link" :to="`/docs/${FIRST}`">Open the first page</RouterLink></p>
+          <p class="docs__none"><RouterLink class="link" :to="`/docs/${FIRST}`">Open the guide</RouterLink></p>
         </template>
         <template #default="{ value }">
           <div :class="{ docs__columns: !narrow }">

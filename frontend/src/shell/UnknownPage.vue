@@ -1,15 +1,12 @@
 <script setup lang="ts">
-import { RouterLink, useRoute } from 'vue-router';
+import { RouterLink } from 'vue-router';
 import { BOARD } from '../lib/links';
-
-const route = useRoute();
 </script>
 
 <template>
   <main class="unknown-page">
     <h1>Page not found</h1>
-    <p>Wallfacer has no page at {{ route.path }}.</p>
-    <RouterLink :to="BOARD" class="btn">Go to the board</RouterLink>
+    <RouterLink :to="BOARD" class="btn">Open board</RouterLink>
   </main>
 </template>
 

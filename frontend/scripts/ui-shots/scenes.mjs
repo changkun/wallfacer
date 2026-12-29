@@ -704,7 +704,7 @@ export const SCENES = {
     at: '/board', before: answers('**/api/workspaces', { workspaces: [] }),
   },
   account: { at: '/board', open: press(/^Settings and docs/), wide: true },
-  folded: { at: '/board', open: press('Narrow the navigation'), wide: true },
+  folded: { at: '/board', open: press('Collapse navigation'), wide: true },
   navigation: { at: '/board', open: press('Open the navigation'), narrow: true },
 };
 

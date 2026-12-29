@@ -28,7 +28,7 @@ if (code.value) {
   <main class="connect-page">
     <BrandMark :size="44" />
     <h1>Connect this device</h1>
-    <p id="connect-how">On your computer, open Settings › Other devices and show a code.</p>
+    <p id="connect-how">On your computer, open Settings › Devices and press Show code.</p>
     <form class="connect-page__form" @submit.prevent="connecting.run()">
       <input
         v-model="code" class="field connect-page__code" type="text" aria-label="Code" aria-describedby="connect-how" placeholder="ABCD-EFGH"

@@ -73,9 +73,9 @@ describe('the docs', () => {
   it('say that a page does not exist, with a way to the first one', async () => {
     start({ 'GET /api/docs/guide/nothing': new Refusal(404, 'No such page.', 'doc_not_found') });
     await show(LocalDocsPage, { pinia, at: '/docs/guide/nothing' });
-    expect(heading()).toBe('This page does not exist');
+    expect(heading()).toBe('Page not found');
     expect(alerts()).toEqual([]);
-    await press('Open the first page');
+    await press('Open the guide');
     expect(heading()).toBe('Usage Guide');
   });
 
