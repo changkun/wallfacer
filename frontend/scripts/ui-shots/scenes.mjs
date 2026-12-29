@@ -288,7 +288,8 @@ const bringsHooks = (file) => async (page) => {
     ([folder] = state.workspace.folders);
     return state;
   })(page);
-  await withEvents({ '/tasks/stream': { snapshot: (tasks) => tasks.map((t) => (t.id === TASK.csv ? { ...t, held_hooks: { moment: 'landing', folder } } : t)) } })(page);
+  const holds = (task) => (task.id === TASK.csv ? { ...task, held_hooks: { moment: 'landing', folder } } : task);
+  await withEvents({ '/tasks/stream': { snapshot: (tasks) => tasks.map(holds), 'task-updated': holds } })(page);
   await page.route('**/hooks', (route) => route.fulfill({ json: { files: [{ folder, ...FILE, ...file }] } }));
 };
 const specsIn = (folder, more = {}) => ({ folder, dir: `/home/ada/.wallfacer/specs/tally-1a2b3c4d/${folder || 'specs'}`, kept: 0, ...more });
