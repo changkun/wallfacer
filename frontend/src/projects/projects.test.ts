@@ -165,7 +165,7 @@ describe('a new task', () => {
 });
 
 describe('an open task', () => {
-  const side = () => document.querySelector<HTMLElement>('aside.side')!;
+  const facts = () => document.querySelector<HTMLElement>('[aria-label="Facts"]')!;
   it('goes to another project, and stays when the server refuses', async () => {
     const server = serve({
       'GET /tasks/behind': { behind: {} }, 'GET /tasks/a': TASKS[0], 'GET /tasks/a/events': historyOf([]),
@@ -174,15 +174,15 @@ describe('an open task', () => {
     useTaskStore().replace(TASKS);
     await withProjects();
     await show(Page, { pinia, at: '/board?task=a' });
-    await choose('Project', 'Reports', side());
+    await choose('Project', 'Reports', facts());
     expect(server.sent('POST /projects/p1/work')).toEqual([{ tasks: ['a'] }]);
     expect(alerts().join()).toContain('The project was not changed. This project is closed.');
-    expect(control('Project', side()).textContent).toContain('General');
+    expect(control('Project', facts()).textContent).toContain('General');
 
     server.answers({ 'POST /projects/p1/work': null });
-    await choose('Project', 'Reports', side());
+    await choose('Project', 'Reports', facts());
     expect(server.sent('POST /projects/p1/work')).toHaveLength(2);
-    expect(control('Project', side()).textContent).toContain('Reports');
+    expect(control('Project', facts()).textContent).toContain('Reports');
   });
 });
 
