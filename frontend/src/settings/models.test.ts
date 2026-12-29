@@ -91,7 +91,7 @@ it.each([
   [undefined, 'The model for work'],
 ])('says what does small things when none is chosen: %s', async (small_model, says) => {
   await open({}, {}, settingsWith({ small_model }));
-  expect(control('Model for small things').textContent).toContain(says);
+  expect(control(/^Model for small things/).title).toContain(says);
 });
 
 it('sends only what was changed', async () => {

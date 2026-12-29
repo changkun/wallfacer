@@ -85,21 +85,21 @@ it('a routine says that it does not run by itself, in the list and on the board'
 });
 
 describe('a choice of the model', () => {
-  const options = () => [...document.querySelectorAll('[role=option]')].map((o) => [wordsOf(o), o.getAttribute('aria-disabled')]);
+  const options = () => [...document.querySelectorAll('[role=option]')].map((o) => [wordsOf(o), o.getAttribute('aria-disabled'), o.querySelector('[role=img][title]')?.getAttribute('title')]);
 
   it.each([
-    ['for a task', NewTaskDialog, 'Model', { open: true }],
-    ['for a chat', ChatComposer, 'Model for the next message', { chat: 'c1' }],
+    ['for a task', NewTaskDialog, /^Model:/, { open: true }],
+    ['for a chat', ChatComposer, /^Model:/, { chat: 'c1' }],
   ])('%s offers those that a rule allows, and says why not the others', async (_, screen, field, props) => {
     serve({ 'GET /api/flows': [], 'GET /api/agents': [], 'GET /agent/commands': [], 'GET /files': { files: [] } });
     underRules({ accounts: ['claude'] });
     await show(screen, { pinia, props });
     if ('open' in props) await press(/^More options/);
     await press(field);
-    expect(options()).toContainEqual(['Sonnet Claude', null]);
-    expect(options()).toContainEqual(['Cursor Not allowed by Acme', 'true']);
+    expect(options()).toContainEqual(['Sonnet', null, undefined]);
+    expect(options()).toContainEqual(['CursorNot allowed', 'true', 'Not allowed by Acme']);
     // This is worth knowing first: to connect it would not help.
-    expect(options()).toContainEqual(['OpenAI Not allowed by Acme', 'true']);
+    expect(options()).toContainEqual(['OpenAINot allowed', 'true', 'Not allowed by Acme']);
   });
 });
 
