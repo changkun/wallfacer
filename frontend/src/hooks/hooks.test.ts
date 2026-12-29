@@ -101,7 +101,9 @@ it('gives a repository a list of its own, which can be empty, and takes it away 
   expect(hooks()).toEqual(['make check']);
 
   await choose('web');
+  await press('npm test');
   await press('Reset');
   expect(saved().at(-1)).toEqual({ hooks_of: { '/srv/web': {} } });
   expect(hooks()).toEqual(['make check']);
+  expect(document.querySelector('.hook-form')).toBeNull();
 });

@@ -71,9 +71,9 @@ When a repository takes pull requests only, has a merge queue, starts a workflow
 
 ### A setup for an organization
 
-On a [Wallfacer server](configuration.md#wallfacer-web), an owner can suggest a setup to all members: on the page of the organization, under **Shipping**, with the same three steps and **Suggest to members**.
+On a [Wallfacer server](configuration.md#wallfacer-web), an owner can suggest a setup to all members: on the page of the organization, under **Shipping**, with **Suggest to members**. It has the same two steps, and before them **Check**, a command that has to pass before a merge.
 
-A member sees it in the settings and on the Shipping page of each workspace that shows a [board of the team](team.md), by the organization that the workspace belongs to. It changes nothing until they press **Use this**. Read the commands before: they run on your computer. Where the organization names no command, yours stays. When the owner suggests something else later, you are asked again.
+A member sees it in the settings and on the Shipping page of each workspace that shows a [board of the team](team.md), by the organization that the workspace belongs to. It changes nothing until they press **Use this**. Read the commands before: they run on your computer. The check becomes one more [hook](workspaces.md#hooks) of the workspace, beside those that are there. If the organization suggests no release command, yours stays. When the owner suggests something else later, you are asked again.
 
 ## Pull requests
 

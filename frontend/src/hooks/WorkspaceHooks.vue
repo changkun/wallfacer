@@ -45,7 +45,10 @@ async function close() {
 
 const saveList = (row: Row, list: Hook[]) => props.save(withList(props.workspace, folder.value, row.moment, list));
 const replaced = (row: Row, at: number, ...by: Hook[]) => [...row.list.slice(0, at), ...by, ...row.list.slice(at + 1)];
-const resetting = useAction((moment: HookMoment) => props.save(withoutList(props.workspace, folder.value, moment)), { failed: 'The change was not saved.' });
+const resetting = useAction(async (moment: HookMoment) => {
+  await props.save(withoutList(props.workspace, folder.value, moment));
+  open.value = null; // what is open is a hook of the list that has gone
+}, { failed: 'The change was not saved.' });
 </script>
 
 <template>
