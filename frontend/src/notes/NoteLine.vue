@@ -12,7 +12,7 @@
   margin-top: 12px;
   padding: 8px 8px 8px 12px;
   border-radius: var(--r-sm);
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
   color: var(--ink-2);
   font-size: var(--fs-base);
 }

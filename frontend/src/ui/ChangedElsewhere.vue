@@ -23,7 +23,7 @@ defineEmits<{ mine: []; other: [] }>();
 .conflict {
   padding: 12px 14px;
   border-radius: var(--r-lg);
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
   font-size: var(--fs-base);
 }
 p {
