@@ -5,6 +5,7 @@ package harness
 
 import (
 	"bytes"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"io"
@@ -279,6 +280,33 @@ func TestEventsOfTools(t *testing.T) {
 		}
 		if !slices.Equal(told, tc.want) {
 			t.Errorf("%s: %s\ntold %q\nwant %q", tc.program, tc.line, told, tc.want)
+		}
+	}
+}
+
+// TestToolCall_Wrote finds the files that a tool writes, whatever the program calls it, and
+// those of a patch. Reading a file is not writing it.
+func TestToolCall_Wrote(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, input string
+		want        []string
+	}{
+		{"Write", `{"file_path":"/w/a.md","content":"--- b.md"}`, []string{"/w/a.md"}},
+		{"Edit", `{"filePath":"a.md"}`, []string{"a.md"}},
+		{"delete", `{"path":"a.md"}`, []string{"a.md"}},
+		{"MultiEdit", `{"file_path":"a.md","edits":[]}`, []string{"a.md"}},
+		{"NotebookEdit", `{"notebook_path":"a.ipynb","new_source":"x"}`, []string{"a.ipynb"}},
+		{"apply_patch", `{"patchText":"*** Begin Patch\n*** Update File: a.md\n@@\n*** Move to: b.md\n*** Delete File: c d.md\n*** End Patch"}`, []string{"a.md", "b.md", "c d.md"}},
+		{"Bash", `{"command":"git apply <<EOF\n--- a/a.md\n+++ b/a.md\n@@ -1 +1 @@\nEOF"}`, []string{"a.md", "a.md"}},
+		{"apply_patch", `"*** Add File: a.md\n+text"`, []string{"a.md"}},
+		{"Read", `{"file_path":"a.md"}`, nil},
+		{"Grep", `{"pattern":"content","path":"specs"}`, nil},
+		{"Bash", `{"command":"rm a.md"}`, nil},
+		{"Bash", ``, nil},
+	} {
+		if got := (ToolCall{Name: tc.name, Input: jsontext.Value(tc.input)}).Wrote(); !slices.Equal(got, tc.want) {
+			t.Errorf("%s with %s writes %q, want %q", tc.name, tc.input, got, tc.want)
 		}
 	}
 }

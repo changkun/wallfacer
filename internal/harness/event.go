@@ -10,6 +10,8 @@ import (
 	"encoding/json/v2"
 	"io"
 	"iter"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -112,17 +114,67 @@ func answered(text string) string {
 // On returns what the tool is used on: the command, the file, or what is searched for. It is
 // empty for a tool that is not known to have such a thing.
 func (t ToolCall) On() string {
-	var input map[string]any
-	if json.Unmarshal(t.Input, &input, jsonopt.Read) != nil {
-		return ""
+	return t.given().first("command", "cmd", "file_path", "filePath", "pattern", "query", "url", "path", "prompt")
+}
+
+// Command returns the command that the tool runs. It is empty for a tool that runs none.
+func (t ToolCall) Command() string { return t.given().first("command", "cmd") }
+
+// Wrote returns the files that the tool writes, as the agent has named them. Every program has
+// other names for its tools, so that a tool writes follows from what it is given too: a text for a
+// file, or a patch. What else a command writes is not known.
+func (t ToolCall) Wrote() []string {
+	input := t.given()
+	if file := input.first("file_path", "filePath", "path", "notebook_path"); file != "" {
+		if slices.Contains(writers, t.Name) || slices.ContainsFunc(written, input.has) {
+			return []string{file}
+		}
+		return nil
 	}
-	for _, name := range []string{"command", "cmd", "file_path", "filePath", "pattern", "query", "url", "path", "prompt"} {
-		if on, ok := input[name].(string); ok && on != "" {
-			return on
+	var files []string
+	for _, value := range input {
+		text, _ := value.(string)
+		for _, file := range patched.FindAllStringSubmatch(text, -1) {
+			files = append(files, file[1])
+		}
+	}
+	return files
+}
+
+var (
+	// writers are the tools that do nothing but write.
+	writers = []string{"Write", "Edit", "delete"}
+	// written is what a tool is given to put into a file.
+	written = []string{"content", "file_text", "edits", "new_string", "newString", "newText", "new_str", "new_source"}
+	// patched finds the files that a patch changes.
+	patched = regexp.MustCompile(`(?m)^(?:\*\*\* (?:(?:Add|Update|Delete) File|Move to): |(?:---|\+\+\+) (?:[ab]/)?)(.+?)\s*$`)
+)
+
+// given is what a tool was given, by name. A text without a name has the empty one.
+type given map[string]any
+
+func (t ToolCall) given() given {
+	var input any
+	if json.Unmarshal(t.Input, &input, jsonopt.Read) != nil {
+		return nil // it was given nothing
+	}
+	if named, ok := input.(map[string]any); ok {
+		return named
+	}
+	return given{"": input}
+}
+
+// first returns the first of these that is a text.
+func (g given) first(names ...string) string {
+	for _, name := range names {
+		if text, ok := g[name].(string); ok && text != "" {
+			return text
 		}
 	}
 	return ""
 }
+
+func (g given) has(name string) bool { _, ok := g[name]; return ok }
 
 // Usage is what a run has used. InputTokens leaves out what came from the cache.
 //
