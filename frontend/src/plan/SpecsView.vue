@@ -4,7 +4,7 @@
 import { computed, onMounted, toRef } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { watchThemeReinit } from '../ui/diagram/diagrams';
-import { PLAN } from '../lib/links';
+import { SPECS } from '../lib/links';
 import { useFileComments } from '../comments/fileComments';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
@@ -52,7 +52,7 @@ const list = {
 // to start from nothing.
 const empty = computed(() => specs.loaded && !specs.folders.some((f) => f.nodes.length || f.roadmap) && !specs.focusedTaskId);
 
-const open = computed(() => empty.value || !!(specs.focusedSpecPath || specs.focusedTaskId || route.query.view));
+const open = computed(() => empty.value || !!(specs.focusedSpecPath || specs.focusedTaskId || route.query.view === 'next'));
 const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] || '');
 </script>
 
@@ -63,7 +63,7 @@ const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] ||
     <PaneRail class="plan__rail" :pane="pane" />
 
     <div class="plan__page" data-plan-pane>
-      <RouterLink v-if="!empty" class="plan__back" :to="{ path: PLAN }"><AppIcon name="back" :size="13" /> All specs</RouterLink>
+      <RouterLink v-if="!empty" class="plan__back" :to="SPECS"><AppIcon name="back" :size="13" /> All specs</RouterLink>
       <div v-if="!specs.loaded || specs.error" class="plan__state"><LoadState :of="list" failed="The specs could not be loaded."><template #default /></LoadState></div>
       <PromptPage v-if="specs.focusedTaskId" :id="specs.focusedTaskId" />
       <template v-else-if="specs.loaded">

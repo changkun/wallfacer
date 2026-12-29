@@ -10,10 +10,12 @@ import { usePlanDisplay } from './display';
 import MapPage from './map/MapPage.vue';
 import PlanActions from './PlanActions.vue';
 import SpecsView from './SpecsView.vue';
+import { useWholeAddress } from './usePlanAddress';
 
 const workspace = useOpenWorkspaceStore();
 const specs = useSpecStore();
 const { view } = usePlanDisplay();
+useWholeAddress(() => view.value.layout);
 const onMap = computed(() => view.value.layout === 'map');
 const words = ref('');
 

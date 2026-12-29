@@ -652,7 +652,32 @@ describe('the two views', () => {
     await settle();
     expect(isMap()).toBe(true);
     await press('List');
-    expect([isMap(), router.currentRoute.value.fullPath]).toEqual([false, '/plan']);
+    expect([isMap(), router.currentRoute.value.fullPath]).toEqual([false, '/plan?view=list']);
+  });
+
+  it('are left with Back, for the one before', async () => {
+    const { router } = await open(PLAN);
+    await press('Display');
+    await press('Map');
+    expect(isMap()).toBe(true);
+    router.back();
+    await settle();
+    expect(isMap()).toBe(false);
+    expect(names()).toEqual(['Alpha']);
+  });
+
+  it('keep the spec that is open in the list', async () => {
+    const { router } = await open(PLAN);
+    row('Alpha').click();
+    await settle();
+    await press('Display');
+    await press('Map');
+    await press('List');
+    expect(heading()).toBe('Alpha');
+    await router.push('/plan');
+    await settle();
+    // The entry of the navigation closes it.
+    expect([heading(), router.currentRoute.value.query]).toEqual(['Next steps', { view: 'list' }]);
   });
 
   it('are the usual one again after a reset', async () => {
@@ -660,7 +685,7 @@ describe('the two views', () => {
     await press('Display');
     await press('Archived');
     await press('Reset');
-    expect([isMap(), router.currentRoute.value.fullPath, localStorage.getItem('wallfacer-display:plan')]).toEqual([false, '/plan', null]);
+    expect([isMap(), router.currentRoute.value.fullPath, localStorage.getItem('wallfacer-display:plan')]).toEqual([false, '/plan?view=list', null]);
   });
 
   it('a link to a spec opens it in the list, whichever was chosen', async () => {

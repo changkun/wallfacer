@@ -1,16 +1,18 @@
 // How this person has the plan show its specs. Which of its two layouts is open is in the
-// address; one that was chosen is what the plan opens with until the other is.
+// address; the one that was chosen last is what the plan opens with, see useWholeAddress.
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { PLAN } from '../lib/links';
+import { MAP } from '../lib/links';
 import { useProjectsStore } from '../projects/projects';
 import { useDisplay } from '../stores/display';
+import { useFocusedLink } from './usePlanAddress';
 import { STANDARD, type PlanView } from './view';
 
 export function usePlanDisplay() {
   const route = useRoute();
   const router = useRouter();
   const projects = useProjectsStore();
+  const focused = useFocusedLink();
   const kept = useDisplay<PlanView>('plan', STANDARD);
 
   const layout = computed<PlanView['layout']>(() => {
@@ -22,7 +24,8 @@ export function usePlanDisplay() {
     // The groups of the projects are not there while the page shows only one.
     return { ...chosen, layout: layout.value, group: chosen.group === 'project' && !projects.together ? STANDARD.group : chosen.group };
   });
-  const open = (to: PlanView['layout']) => router.push({ path: PLAN, query: to === 'map' ? { view: to } : {} });
+  // The list is found as it was left.
+  const open = (to: PlanView['layout']) => router.push(to === 'map' ? MAP : focused());
 
   function change(to: Partial<PlanView>) {
     const moves = to.layout && to.layout !== layout.value;
