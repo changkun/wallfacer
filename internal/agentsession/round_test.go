@@ -14,8 +14,8 @@ import (
 	"strings"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/pkg/gitcommit"
 	"latere.ai/x/wallfacer/internal/prompts"
+	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 )
 
@@ -23,16 +23,17 @@ import (
 // a snapshot of a clean workspace.
 func commitRound(ctx context.Context, t *testing.T, ws, message, reply string, generate CommitMessageGenerator) (int, error) {
 	t.Helper()
-	clean, err := gitcommit.Take(ctx, t.TempDir(), "specs")
+	clean, err := spec.In(t.TempDir(), spec.Usual).Snapshot(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return commitSince(ctx, SpecsSnapshot{Workspace: ws, files: clean}, Round{Message: message, Reply: reply}, generate)
+	clean.Place = spec.In(ws, spec.Usual)
+	return commitSince(ctx, clean, Round{Message: message, Reply: reply}, generate)
 }
 
 // commitSince commits the specs that were written since a snapshot.
-func commitSince(ctx context.Context, before SpecsSnapshot, round Round, generate CommitMessageGenerator) (int, error) {
-	written, err := before.Written(ctx)
+func commitSince(ctx context.Context, before spec.Snapshot, round Round, generate CommitMessageGenerator) (int, error) {
+	written, err := SpecsWritten(ctx, before)
 	if err != nil {
 		return 0, err
 	}
@@ -513,7 +514,7 @@ func TestCommitRound_IsFromThePersonOfTheRepository(t *testing.T) {
 	}
 	name("Ada", "ada@example.com")
 
-	before := SnapshotSpecs(t.Context(), []string{ws})
+	before := SnapshotSpecs(t.Context(), spectest.In(ws))
 	name("Claude", "claude@wallfacer.local")
 	writeSpec(t, ws, "local/auth.md", "# auth spec\n")
 	if n, err := commitSince(t.Context(), before[0], Round{Message: "add auth spec", Reply: "added auth spec"}, nil); err != nil || n != 1 {
@@ -606,7 +607,7 @@ func TestCommitRound_LeavesTheEditsOfTheUser(t *testing.T) {
 	for _, file := range []string{"specs/b.md", "specs/README.md"} {
 		spectest.Write(t, ws, file, spectest.Read(t, ws, file)+edit)
 	}
-	before := SnapshotSpecs(t.Context(), []string{ws})[0]
+	before := SnapshotSpecs(t.Context(), spectest.In(ws))[0]
 
 	spectest.WriteSpec(t, ws, "a.md", "validated", "another body", nil, nil)
 	if _, err := commitSince(t.Context(), before, Round{Message: "edit A", Reply: "edited A"}, nil); err != nil {

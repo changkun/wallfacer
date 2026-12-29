@@ -53,7 +53,7 @@ func (b *Board) specOfRequest(w http.ResponseWriter, r *http.Request) (*spec.Spe
 	if about == "" {
 		return nil, true
 	}
-	file, found := spec.Find(b.Folders(), about)
+	file, found := spec.Find(b.specPlaces(), about)
 	if !found {
 		fail(w, r, failSpecNotFound, nil)
 		return nil, false

@@ -5,6 +5,7 @@ import { settingsWith } from '../../tests/models';
 import { aTask } from '../../tests/task';
 import type { AttachedFile, Flow } from '../api/types';
 import { useConfigStore } from '../stores/config';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useToastStore } from '../ui/toast';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
@@ -63,6 +64,20 @@ describe('a new task', () => {
     expect(textIn(prompt())).toMatch(/^Fix this bug: what goes wrong, and what should happen\. Find the cause/);
     // One task for each paragraph still makes one of it.
     expect(textIn(prompt())).not.toContain('\n');
+  });
+
+  it('has the ready text about specs where the repository has some', async () => {
+    server();
+    openWorkspace('one', ['/srv/app']);
+    await open();
+    const place = useOpenWorkspaceStore().state!.workspace.specs_at['/srv/app'];
+    place.folder = 'docs/specs';
+    await fill(prompt(), '/cond');
+    await key(prompt(), 'Enter');
+    expect(textIn(prompt())).toContain('into docs/specs/ideas.md');
+    place.folder = ''; // in the app, where the agent of a task has no access
+    await fill(prompt(), '/cond');
+    expect(options()).toEqual([]);
   });
 
   it('has no ready text in the middle of another', async () => {

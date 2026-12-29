@@ -4,7 +4,7 @@ This page tells you where Wallfacer keeps its tasks, what a task consists of, an
 
 Everything is a file. There is no database on a person's own machine. The package `internal/store` holds one workspace: all of its tasks in memory, and each one in a directory of its own on disk. Reads are answered from memory, and every change goes to disk first. The package comment in `internal/store/doc.go` is a good place to start reading, `internal/store/models.go` defines the data, and `internal/store/store.go` has the store itself.
 
-Two kinds of data live elsewhere. The coordination server, which a team can share, keeps comments on specs in PostgreSQL through `internal/store/postgres` (see [Authentication & Identity](auth-and-identity.md)). Specs are markdown files in the user's repository and are described in [Plan Mode & Specs](plan-mode.md).
+Two kinds of data live elsewhere. The coordination server, which a team can share, keeps comments on specs in PostgreSQL through `internal/store/postgres` (see [Authentication & Identity](auth-and-identity.md)). Specs are Markdown files in the user's repository, or beside the data of the workspaces, and are described in [Plan Mode & Specs](plan-mode.md).
 
 ## Where the Files Are
 
@@ -38,6 +38,8 @@ data/<data-key>/
 A file exists only when there is something to put in it. A directory with a UUID as its name and no `task.json` is skipped. A `task.json` that cannot be read is logged, and the other tasks still load. `Store.UnreadTasks` has the folders of these tasks from the start of the store, the answer about the workspace returns them as `unread_tasks`, and the board shows them.
 
 The rounds of the chat and the write-ups of notes are counted in a separate place, `~/.wallfacer/agent-sessions/<data-key>/usage.jsonl`, because they belong to no task.
+
+The [specs in the app](plan-mode.md#specs-in-the-app) are in `~/.wallfacer/specs/`, one directory for each repository. They belong to the repository and not to a workspace.
 
 Beside the tasks, `notes/` has the [notes](notes.md) of the workspace, `files/` the [files](#files-of-a-person) that nobody has sent yet, `comments.json` the [comments](comments.md) on specs and code, `whiteboards/` the [drawings](#drawings), `pages/` the [pages](#pages), and `projects.json` the [projects](workspaces-and-config.md#projects) once there is more than the first.
 

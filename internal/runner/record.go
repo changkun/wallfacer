@@ -77,6 +77,11 @@ func (t taskRecord) hookEnds(run store.HookRun, end hookEnd) {
 	t.check("how a hook has ended", t.store.EndHook(t.ctx, t.id, run.ID, end.how, end.output))
 }
 
+// filesUnchanged stores whether the work of the task has changed no file.
+func (t taskRecord) filesUnchanged(is bool) {
+	t.check("whether files have changed", t.store.SetUnchanged(t.ctx, t.id, is))
+}
+
 func (t taskRecord) setTestResult(verdict string) {
 	t.check("the verdict of a test", t.store.SetTestResult(t.ctx, t.id, verdict))
 }

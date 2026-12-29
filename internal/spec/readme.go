@@ -18,8 +18,8 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
-// roadmap is the document with a row for each spec, relative to the folder.
-const roadmap = "specs/README.md"
+// roadmap is the address of the document with a row for each spec.
+const roadmap = specsPrefix + "README.md"
 
 // Meta is what the row of a new spec says.
 type Meta struct {
@@ -119,14 +119,14 @@ func renderRow(meta Meta) string {
 }
 
 // AddToRoadmap adds a row for a new spec to specs/README.md, in the table of its track or in a
-// new section for the track. All else in the file stays as it is. A folder without the file
+// new section for the track. All else in the file stays as it is. A place without the file
 // gets none: whether the project keeps a roadmap is its own decision.
-func AddToRoadmap(folder string, newSpec Meta) error {
+func AddToRoadmap(place Place, newSpec Meta) error {
 	track := Track(newSpec.Path)
 	if track == "" {
 		return fmt.Errorf("invalid spec path %q (must start with specs/<track>/)", newSpec.Path)
 	}
-	file := filepath.Join(folder, filepath.FromSlash(roadmap))
+	file := place.File(roadmap)
 	text, err := wholefile.Read(file)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
