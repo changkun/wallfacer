@@ -101,7 +101,7 @@ export const en: Text = {
       { id: 'write', name: 'Write the tasks' }, { id: 'start', name: 'Start the tasks' }, { id: 'check', name: 'Check the results' }, { id: 'sync', name: 'Rebase waiting tasks' },
       { id: 'accept', name: 'Accept the results' }, { id: 'repair', name: 'Send failed checks to the agent' }, { id: 'revise', name: 'Send reviews to the agent' }, { id: 'failed', name: 'Look at tasks that failed' },
     ],
-    by: { you: 'You', wallfacer: 'Wallfacer', nobody: 'Nobody' },
+    by: { you: 'Done by you', wallfacer: 'Done by Wallfacer', nobody: 'Done by nobody' },
   },
   screens: {
     title: 'The console',
@@ -202,7 +202,7 @@ export const zh: Text = {
       { id: 'write', name: '编写任务' }, { id: 'start', name: '开始任务' }, { id: 'check', name: '检查结果' }, { id: 'sync', name: '对等待中的任务执行 rebase' },
       { id: 'accept', name: '验收结果' }, { id: 'repair', name: '把未通过的检查交给 agent' }, { id: 'revise', name: '把评审意见交给 agent' }, { id: 'failed', name: '查看失败的任务' },
     ],
-    by: { you: '你', wallfacer: 'Wallfacer', nobody: '没有人' },
+    by: { you: '由你完成', wallfacer: '由 Wallfacer 完成', nobody: '没有人做' },
   },
   screens: {
     title: '控制台',
