@@ -407,6 +407,11 @@ var Routes = []Route{
 		Description: "The web pages and pictures of the workspace that a browser can show, the one that changed last first.",
 		Tags:        []string{"files"},
 	},
+	{
+		Method: http.MethodDelete, Pattern: InWorkspace + "/pages", Name: "DeletePage",
+		Description: "Delete a page that Wallfacer keeps for good; ?path= names it as the list does. One that begins its folder goes with all that is in there.",
+		Tags:        []string{"files"},
+	},
 
 	// --- Documentation ---
 

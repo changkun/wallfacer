@@ -122,14 +122,14 @@ const maxExpandedDirs = 256
 
 // validatedExpandedDirs parses the comma-separated absolute directory paths the
 // explorer client reports as expanded and returns those that resolve inside a
-// folder of the workspace, de-duplicated and capped at maxExpandedDirs.
+// folder whose files can be opened, de-duplicated and capped at maxExpandedDirs.
 // Paths that escape all of them (or no longer exist) are dropped;
 // their parent root or expanded ancestor still catches structural changes.
 func (b *Board) validatedExpandedDirs(raw string) []string {
 	if raw == "" {
 		return nil
 	}
-	workspaces := b.Folders()
+	folders := slices.Concat(b.Folders(), []string{b.pages().Dir()})
 	seen := make(map[string]bool)
 	var out []string
 	for p := range strings.SplitSeq(raw, ",") {
@@ -137,8 +137,8 @@ func (b *Board) validatedExpandedDirs(raw string) []string {
 		if p == "" {
 			continue
 		}
-		for _, ws := range workspaces {
-			resolved, err := isWithinWorkspace(p, ws)
+		for _, folder := range folders {
+			resolved, err := isWithinWorkspace(p, folder)
 			if err != nil {
 				continue
 			}

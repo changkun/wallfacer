@@ -15,7 +15,7 @@ const STORAGE_KEY = 'wallfacer-editor-tabs';
 export interface FileTab {
   /** The whole path, which also tells the tab from the others. */
   path: string;
-  /** The folder of the workspace that the file is in. */
+  /** The folder of the workspace that the file is in, or that of its pages. */
   workspace: string;
   /** Opened with one click: the next file opened so takes its place. */
   preview: boolean;
@@ -53,7 +53,7 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
   // A file of another workspace stays open, with its text, until that
   // workspace is opened again: the server gives and takes files of the open one.
   const all = ref<FileTab[]>([]);
-  const tabs = computed(() => all.value.filter((t) => workspace.folders.includes(t.workspace)));
+  const tabs = computed(() => all.value.filter((t) => workspace.openable.includes(t.workspace)));
   const chosen = ref('');
   const find = (path: string) => tabs.value.find((t) => t.path === path);
   /** The path of the file on top, or '' when none is open. */
@@ -195,10 +195,15 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
     if (tab?.state === 'failed') await look(tab);
   }
 
-  /** Closes a file and shows its neighbor. */
   async function close(path: string) {
     const tab = find(path);
-    if (!tab || (edited(tab) && !(await discard(tab)))) return;
+    if (tab && (!edited(tab) || await discard(tab))) drop(path);
+  }
+
+  /** Closes a file, with what was written in it, and shows its neighbor. */
+  function drop(path: string) {
+    const tab = find(path);
+    if (!tab) return;
     const at = tabs.value.indexOf(tab);
     const next = tabs.value[at + 1] ?? tabs.value[at - 1];
     if (activeId.value === path) chosen.value = next?.path ?? '';
@@ -233,6 +238,6 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
 
   return {
     tabs, activeId, wanted, repositories, find, isDirty, labelFor,
-    openFile, lookAgain, setText, save, overwrite, reload, retry, close, restore,
+    openFile, lookAgain, setText, save, overwrite, reload, retry, close, drop, restore,
   };
 });

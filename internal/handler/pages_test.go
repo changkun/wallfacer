@@ -7,8 +7,10 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -17,55 +19,89 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// writePageFixture builds a workspace whose artifacts/ dir holds a deck, a
-// nested page, and a non-web file, plus a whitelisted file OUTSIDE the
-// pages dir to probe containment.
-func writePageFixture(t *testing.T) string {
+// listPages returns what the list of the pages says, by the path of each file on the disk.
+func listPages(t *testing.T, b *Board) (paths []string, of map[string]pageFile) {
 	t.Helper()
-	ws := t.TempDir()
-	art := filepath.Join(ws, "artifacts")
-	if err := os.MkdirAll(filepath.Join(art, "sub"), 0o755); err != nil {
+	list := decodeResponse[pageList](t, callRoute(t, b.ListPages, http.MethodGet, "/", ""))
+	of = map[string]pageFile{}
+	for _, p := range list.Pages {
+		at := filepath.Join(p.Folder, filepath.FromSlash(p.Path))
+		paths, of[at] = append(paths, at), p
+	}
+	return paths, of
+}
+
+// openPage asks for a file at an address of a list, or beside it, as a browser does.
+func openPage(t *testing.T, b *Board, address string) *httptest.ResponseRecorder {
+	t.Helper()
+	ticket, path, _ := strings.Cut(strings.TrimPrefix(address, "/page/"), "/")
+	path, err := url.PathUnescape(path)
+	if err != nil {
 		t.Fatal(err)
 	}
-	files := map[string]string{
-		filepath.Join(art, "deck.html"):     "<title>DECK</title><h1>slides</h1>",
-		filepath.Join(art, "sub", "r.html"): "<p>nested</p>",
-		filepath.Join(art, "notes.go"):      "package main // not a web file",
-		filepath.Join(ws, "escape.html"):    "<p>outside pages</p>",
+	return callRoute(t, b.ServePage, http.MethodGet, "/", "", "ticket", ticket, "path", path)
+}
+
+// TestPages_OfAWorkspace lists the pages that Wallfacer keeps beside those of every
+// repository, which released versions had in the folder artifacts, and opens them.
+func TestPages_OfAWorkspace(t *testing.T) {
+	t.Parallel()
+	app, lib := t.TempDir(), t.TempDir()
+	b := newStaticWorkspaceHandler(t, []string{app, lib})
+	if paths, _ := listPages(t, b); len(paths) != 0 {
+		t.Errorf("a new workspace has the pages %v", paths)
 	}
-	for p, body := range files {
-		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+	files := []string{
+		filepath.Join(app, "artifacts", "deck.html"), filepath.Join(lib, "artifacts", "month", "index.html"),
+		filepath.Join(lib, "artifacts", "month", "clock.svg"), filepath.Join(b.pages().Dir(), "Release plan.html"),
+	}
+	writeExplorerFile(t, app, "docs/manual.html", "is a file like any other")
+	for i, at := range files {
+		writeExplorerFile(t, filepath.Dir(at), filepath.Base(at), "this is "+filepath.Base(at))
+		changed := time.Now().Add(time.Duration(i-len(files)) * time.Minute)
+		if err := os.Chtimes(at, changed, changed); err != nil {
 			t.Fatal(err)
 		}
 	}
-	return ws
+
+	paths, of := listPages(t, b)
+	slices.Reverse(paths)
+	if !slices.Equal(paths, files) {
+		t.Fatalf("listed from the last on %v, want %v", paths, files)
+	}
+	for _, at := range files {
+		if got := of[at]; got.Part != strings.HasSuffix(at, ".svg") {
+			t.Errorf("%s is a part of a page: %v", at, got.Part)
+		}
+		wantResponse(t, openPage(t, b, of[at].URL), http.StatusOK, "this is "+filepath.Base(at))
+	}
+	if state := decodeResponse[workspaceState](t, callRoute(t, b.GetWorkspace, http.MethodGet, "/", "")); state.Pages != of[files[3]].Folder {
+		t.Errorf("the workspace says that its pages are in %q, and the list %q", state.Pages, of[files[3]].Folder)
+	}
 }
 
-func servePage(t *testing.T, h *Board, relPath string) *httptest.ResponseRecorder {
-	t.Helper()
-	ticket := h.pageTickets.issue(h.pagesRoot(), time.Now())
-	req := httptest.NewRequest(http.MethodGet, "/page/"+ticket+"/"+relPath, nil)
-	req.SetPathValue("ticket", ticket)
-	req.SetPathValue("path", relPath)
-	rec := httptest.NewRecorder()
-	h.ServePage(rec, req)
-	return rec
-}
-
-func TestServePage_ServesHTMLWithType(t *testing.T) {
+// TestPages_ThatCannotBeRead says so, and does not show a workspace without pages.
+func TestPages_ThatCannotBeRead(t *testing.T) {
 	t.Parallel()
-	h := newStaticWorkspaceHandler(t, []string{writePageFixture(t)})
-	rec := servePage(t, h, "deck.html")
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200", rec.Code)
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows says of a folder in a file that it is missing")
 	}
-	if ct := rec.Header().Get("Content-Type"); ct != "text/html; charset=utf-8" {
-		t.Errorf("content-type = %q, want text/html; charset=utf-8", ct)
-	}
-	if cc := rec.Header().Get("Cache-Control"); cc != "no-store" {
-		t.Errorf("cache-control = %q, want no-store", cc)
-	}
+	b := newStaticWorkspaceHandler(t, []string{t.TempDir()})
+	writeExplorerFile(t, b.workspace.DataDir, b.key, "a file where the data are")
+	wantResponse(t, callRoute(t, b.ListPages, http.MethodGet, "/", ""), http.StatusInternalServerError, "pages_unreadable")
+}
+
+// TestServePage_AsAPageWithoutRights holds what goes with every file of a page.
+func TestServePage_AsAPageWithoutRights(t *testing.T) {
+	t.Parallel()
+	b := newStaticWorkspaceHandler(t, []string{t.TempDir()})
+	writeExplorerFile(t, b.pages().Dir(), "deck.html", "<h1>slides</h1>")
+	_, of := listPages(t, b)
+	rec := openPage(t, b, of[filepath.Join(b.pages().Dir(), "deck.html")].URL)
+	wantResponse(t, rec, http.StatusOK, "slides")
 	for name, want := range map[string]string{
+		"Content-Type":                "text/html; charset=utf-8",
+		"Cache-Control":               "no-store",
 		"X-Content-Type-Options":      "nosniff",
 		"Referrer-Policy":             "no-referrer",
 		"Access-Control-Allow-Origin": "*",
@@ -78,152 +114,75 @@ func TestServePage_ServesHTMLWithType(t *testing.T) {
 	if !strings.HasPrefix(policy, "sandbox allow-scripts") || strings.Contains(policy, "allow-same-origin") {
 		t.Errorf("policy = %q, want a sandbox without the origin of the console", policy)
 	}
-	if !strings.Contains(rec.Body.String(), "DECK") {
-		t.Errorf("body missing page contents: %q", rec.Body.String())
+}
+
+// TestServePage_OnlyWhatAPageIsMadeOf serves the files beside a page, and nothing else.
+func TestServePage_OnlyWhatAPageIsMadeOf(t *testing.T) {
+	t.Parallel()
+	b := newStaticWorkspaceHandler(t, []string{t.TempDir()})
+	dir := b.pages().Dir()
+	for path, text := range map[string]string{
+		"month/index.html": "", "month/style.css": "a style", "month/main.go": "a program", "month.html/a.html": "", "../beside.html": "outside",
+	} {
+		writeExplorerFile(t, dir, path, text)
+	}
+	_, of := listPages(t, b)
+	beside := strings.TrimSuffix(of[filepath.Join(dir, "month", "index.html")].URL, "month/index.html")
+	wantResponse(t, openPage(t, b, beside+"month/style.css"), http.StatusOK, "a style")
+	for _, path := range []string{"", "month", "month.html", "month/main.go", "gone.html", "../beside.html", "..%2Fbeside.html"} {
+		if rec := openPage(t, b, beside+path); rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), "outside") {
+			t.Errorf("%q = %d %q, want 404", path, rec.Code, rec.Body.String())
+		}
+	}
+	wantResponse(t, openPage(t, b, "/page/invented/month/style.css"), http.StatusNotFound, "not valid any more")
+}
+
+// TestDeletePage deletes a page that Wallfacer keeps, and none of a repository.
+func TestDeletePage(t *testing.T) {
+	t.Parallel()
+	app := t.TempDir()
+	b := newStaticWorkspaceHandler(t, []string{app})
+	writeExplorerFile(t, b.pages().Dir(), "Release plan.html", "")
+	writeExplorerFile(t, app, "artifacts/deck.html", "")
+	remove := func(path string) *httptest.ResponseRecorder {
+		return callRoute(t, b.DeletePage, http.MethodDelete, "/?path="+url.QueryEscape(path), "")
+	}
+	for _, path := range []string{"", "deck.html", "artifacts/deck.html", "../pages/Release plan.html"} {
+		wantResponse(t, remove(path), http.StatusNotFound, "page_not_found")
+	}
+	wantResponse(t, remove("Release plan.html"), http.StatusNoContent, "")
+	if paths, _ := listPages(t, b); !slices.Equal(paths, []string{filepath.Join(app, "artifacts", "deck.html")}) {
+		t.Errorf("%v are left, want the one of the repository", paths)
 	}
 }
 
-func TestServePage_NestedPath(t *testing.T) {
+// TestExplorer_OpensPages reads and saves the source of a page that Wallfacer keeps like that
+// of any file. No commit is made, although the data can lie in a repository, as in the home
+// folder of a person who keeps their settings in one.
+func TestExplorer_OpensPages(t *testing.T) {
 	t.Parallel()
-	h := newStaticWorkspaceHandler(t, []string{writePageFixture(t)})
-	rec := servePage(t, h, "sub/r.html")
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "nested") {
-		t.Fatalf("nested page not served: status=%d body=%q", rec.Code, rec.Body.String())
+	b := newStaticWorkspaceHandler(t, []string{t.TempDir()})
+	home := filepath.Dir(b.pages().Dir())
+	writeExplorerFile(t, b.pages().Dir(), "plan.html", "<h1>Plan</h1>")
+	for _, args := range [][]string{{"init", "-q"}, {"config", "user.name", "Ada"}, {"config", "user.email", "ada@example.com"}, {"add", "-A"}, {"commit", "-q", "-m", "first"}} {
+		gitRun(t, home, args...)
 	}
-}
-
-func TestServePage_RejectsTraversalOutOfRoot(t *testing.T) {
-	t.Parallel()
-	// escape.html has a whitelisted extension but lives outside artifacts/, so
-	// only os.OpenRoot containment (not the content-type policy) can stop it.
-	h := newStaticWorkspaceHandler(t, []string{writePageFixture(t)})
-	rec := servePage(t, h, "../escape.html")
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("traversal returned %d, want 404; body=%q", rec.Code, rec.Body.String())
-	}
-	if strings.Contains(rec.Body.String(), "outside artifacts") {
-		t.Fatal("traversal leaked a file outside the pages root")
-	}
-}
-
-func TestServePage_RejectsNonWebExtension(t *testing.T) {
-	t.Parallel()
-	h := newStaticWorkspaceHandler(t, []string{writePageFixture(t)})
-	rec := servePage(t, h, "notes.go")
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("non-web file returned %d, want 404", rec.Code)
-	}
-}
-
-func TestServePage_MissingFileIs404(t *testing.T) {
-	t.Parallel()
-	h := newStaticWorkspaceHandler(t, []string{writePageFixture(t)})
-	if rec := servePage(t, h, "nope.html"); rec.Code != http.StatusNotFound {
-		t.Fatalf("missing file returned %d, want 404", rec.Code)
-	}
-}
-
-func TestServePage_NoWorkspaceIs404(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	if rec := servePage(t, h, "deck.html"); rec.Code != http.StatusNotFound {
-		t.Fatalf("no-workspace returned %d, want 404", rec.Code)
-	}
-}
-
-func TestListPages_ListsWebFilesOnly(t *testing.T) {
-	t.Parallel()
-	h := newStaticWorkspaceHandler(t, []string{writePageFixture(t)})
-	req := httptest.NewRequest(http.MethodGet, "/api/pages", nil)
-	rec := httptest.NewRecorder()
-	h.ListPages(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200", rec.Code)
-	}
-	var resp struct {
-		Pages []PageFile `json:"pages"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	paths := map[string]PageFile{}
-	for _, a := range resp.Pages {
-		paths[a.Path] = a
-	}
-	if _, ok := paths["deck.html"]; !ok {
-		t.Errorf("deck.html not listed; got %v", paths)
-	}
-	if _, ok := paths["sub/r.html"]; !ok {
-		t.Errorf("nested sub/r.html not listed; got %v", paths)
-	}
-	if _, ok := paths["notes.go"]; ok {
-		t.Error("non-web notes.go should not be listed")
-	}
-	ticket, path, _ := strings.Cut(strings.TrimPrefix(paths["deck.html"].URL, "/page/"), "/")
-	if got := h.pageTickets.folder(ticket, time.Now()); path != "deck.html" || got != h.pagesRoot() {
-		t.Errorf("deck url = %q, whose ticket reads %q", paths["deck.html"].URL, got)
-	}
-}
-
-// TestListPages_NewestFirst pins the listing order documented on
-// ListPages: most recently modified first. The fixture deliberately gives
-// the lexically last file the newest mtime, so a walk-order or ascending sort
-// would fail here.
-func TestListPages_NewestFirst(t *testing.T) {
-	t.Parallel()
-	ws := t.TempDir()
-	art := filepath.Join(ws, "artifacts")
-	if err := os.MkdirAll(art, 0o755); err != nil {
+	at := filepath.Join(b.pages().Dir(), "plan.html")
+	query := "/?" + url.Values{"workspace": {b.pages().Dir()}, "path": {at}}.Encode()
+	wantResponse(t, callRoute(t, b.ExplorerReadFile, http.MethodGet, query, ""), http.StatusOK, "<h1>Plan</h1>")
+	body, err := json.Marshal(writeFileRequest{Path: at, Workspace: b.pages().Dir(), Content: "<h1>New plan</h1>"}, jsonopt.Write)
+	if err != nil {
 		t.Fatal(err)
 	}
-	base := time.Now().Add(-time.Hour).Truncate(time.Second)
-	// name -> age rank: "a" oldest, "c" newest, so newest-first is c, b, a.
-	ages := map[string]time.Duration{"a.html": 0, "b.html": time.Minute, "c.html": 2 * time.Minute}
-	for name, age := range ages {
-		p := filepath.Join(art, name)
-		if err := os.WriteFile(p, []byte("<p>"+name+"</p>"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		mod := base.Add(age)
-		if err := os.Chtimes(p, mod, mod); err != nil {
-			t.Fatal(err)
-		}
+	wantResponse(t, callRoute(t, b.ExplorerWriteFile, http.MethodPut, "/", string(body)), http.StatusOK, "ok")
+	if now, err := os.ReadFile(at); err != nil || string(now) != "<h1>New plan</h1>" {
+		t.Errorf("the page is %q, %v", now, err)
 	}
-
-	h := newStaticWorkspaceHandler(t, []string{ws})
-	req := httptest.NewRequest(http.MethodGet, "/api/pages", nil)
-	rec := httptest.NewRecorder()
-	h.ListPages(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200", rec.Code)
+	if subjects := gitLogSubjects(t, home); len(subjects) != 1 {
+		t.Errorf("the repository around the data has the commits %q, want only the first", subjects)
 	}
-	var resp struct {
-		Pages []PageFile `json:"pages"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	got := make([]string, 0, len(resp.Pages))
-	for _, a := range resp.Pages {
-		got = append(got, a.Path)
-	}
-	want := []string{"c.html", "b.html", "a.html"}
-	if !slices.Equal(got, want) {
-		t.Errorf("listing order = %v, want %v (newest first)", got, want)
-	}
-}
-
-func TestListPages_EmptyWhenNoDir(t *testing.T) {
-	t.Parallel()
-	h := newStaticWorkspaceHandler(t, []string{t.TempDir()}) // no artifacts/ subdir
-	req := httptest.NewRequest(http.MethodGet, "/api/pages", nil)
-	rec := httptest.NewRecorder()
-	h.ListPages(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200", rec.Code)
-	}
-	if !strings.Contains(rec.Body.String(), `"pages":[]`) {
-		t.Errorf("expected empty pages array, got %q", rec.Body.String())
+	if watched := b.validatedExpandedDirs(b.pages().Dir()); len(watched) != 1 {
+		t.Errorf("%v are watched for changes, want the folder of the pages", watched)
 	}
 }
 
@@ -263,11 +222,4 @@ func TestPageTickets(t *testing.T) {
 	if len(tickets.open) != 1 {
 		t.Errorf("%d tickets are kept, want only the one that is valid", len(tickets.open))
 	}
-}
-
-// TestServePage_WithoutATicket holds that nothing but a ticket opens a file.
-func TestServePage_WithoutATicket(t *testing.T) {
-	t.Parallel()
-	h := newStaticWorkspaceHandler(t, []string{writePageFixture(t)})
-	wantResponse(t, callRoute(t, h.ServePage, http.MethodGet, "/", "", "ticket", "invented", "path", "deck.html"), http.StatusNotFound, "not valid any more")
 }

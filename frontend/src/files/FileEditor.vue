@@ -19,7 +19,8 @@ import { compare } from './compare';
 import { useEditorTabsStore } from './editorTabs';
 import { useFileTreeStore } from './fileTree';
 import { useCommentsHere } from './commentsHere';
-import { isPage, usePagesStore } from './pages';
+import PageActions from './PageActions.vue';
+import { usePagesStore } from './pages';
 import PageView from './PageView.vue';
 import PictureView from './PictureView.vue';
 
@@ -42,7 +43,7 @@ const said = computed(() => {
 const pages = usePagesStore();
 const page = computed(() => pages.at(props.path));
 const look = ref<'page' | 'source'>('page');
-const LOOKS = computed(() => [{ value: 'page', label: isPage(name.value) ? 'Page' : 'Picture' }, { value: 'source', label: 'Source' }] as const);
+const LOOKS = computed(() => [{ value: 'page', label: page.value && pages.isWebPage(page.value) ? 'Page' : 'Picture' }, { value: 'source', label: 'Source' }] as const);
 // A page can be too long for the editor, and a picture has no text.
 const asPage = computed(() => page.value && (look.value === 'page' || ['failed', 'binary'].includes(tab.value?.state ?? '')));
 // A line, and a place to write in, are only in the source.
@@ -53,7 +54,8 @@ const comparing = ref(false);
 const changes = computed(() => (comparing.value && tab.value?.disk ? compare(tree.placeOf(tab.value.workspace, props.path), tab.value.text, tab.value.disk.text) : null));
 watch(() => tab.value?.disk, (disk) => { if (!disk) comparing.value = false; });
 
-const comments = useCommentsHere(tab, () => !edited.value && !tab.value?.disk);
+// The server takes comments on the files of repositories.
+const comments = useCommentsHere(tab, () => !edited.value && !tab.value?.disk && !(page.value && pages.isKept(page.value)));
 
 const editor = ref<InstanceType<typeof CodeEditor> | null>(null);
 watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : null), async (wanted) => {
@@ -72,7 +74,7 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
       <span class="file-editor__said" role="status">{{ said }}</span>
       <template v-if="page">
         <AppSegments v-if="tab.state === 'text'" v-model="look" compact label="How the file is shown" :options="LOOKS" />
-        <a class="icon-btn sm" :href="page.url" target="_blank" rel="noopener" title="Open in a new tab" aria-label="Open in a new tab"><AppIcon name="external" :size="14" /></a>
+        <PageActions :of="page" />
       </template>
       <button
         v-if="tab.state === 'text' && (!asPage || edited)" type="button" class="btn sm" :disabled="!edited || tab.saving || !!tab.disk"
@@ -98,7 +100,7 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
       <AppIcon name="alert" /><p>The file was not saved. {{ tab.failure }}</p>
     </div>
 
-    <PageView v-if="asPage" :key="page!.path" :of="page!" />
+    <PageView v-if="asPage" :key="pages.pathOf(page!)" :of="page!" />
     <CodeEditor
       v-else-if="tab.state === 'text'" ref="editor" class="file-editor__text" :text="tab.text" :name="name" :signs="comments.signs.value" :below="comments.below.value"
       @change="tabs.setText(path, $event)" @comment="comments.press"

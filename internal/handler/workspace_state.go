@@ -32,6 +32,9 @@ type workspaceState struct {
 	// UnreadTasks are the folders of the tasks that are on the disk and cannot be read. No
 	// list has them.
 	UnreadTasks []string `json:"unread_tasks"`
+	// Pages is the folder in which Wallfacer keeps the pages of the workspace. The files in it
+	// are read and changed like those of its own folders.
+	Pages string `json:"pages"`
 }
 
 // GetWorkspace returns the workspace with its settings and the state of its
@@ -59,6 +62,7 @@ func (b *Board) state(r *http.Request) workspaceState {
 		WatcherHealth: make([]watcherHealthEntry, 0, len(b.breakers)),
 		PayloadLimits: b.store.GetPayloadLimits(),
 		UnreadTasks:   b.store.UnreadTasks(),
+		Pages:         b.pages().Dir(),
 	}
 	if b.linear != nil {
 		status, err := b.linear.Status()

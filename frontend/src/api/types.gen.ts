@@ -2276,17 +2276,18 @@ export type OversightStatus = 'failed' | 'generating' | 'pending' | 'ready';
 /** OwnersOnly says whether somebody who is no owner can release all the same. */
 export type OwnersOnly = 'never' | 'reason';
 
-/** PageFile describes one static page for the gallery listing. */
+/** pageFile is a web page or a picture that a browser can show. */
 export interface PageFile {
-  /** base file name */
-  name: string;
-  /** slash path relative to the pages dir */
+  /** of the workspace, or the one in which Wallfacer keeps pages */
+  folder: string;
+  /** from the folder on, with slashes */
   path: string;
+  /** whether it belongs to a page and is none itself */
+  part: boolean;
   /** address to open, good for some hours: /page/<ticket>/<path> */
   url: string;
   /** bytes */
   size: number;
-  /** last modification time */
   modified: string;
 }
 
@@ -4842,4 +4843,9 @@ export interface WorkspaceState {
    * list has them.
    */
   unread_tasks: string[];
+  /**
+   * Pages is the folder in which Wallfacer keeps the pages of the workspace. The files in it
+   * are read and changed like those of its own folders.
+   */
+  pages: string;
 }

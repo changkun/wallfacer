@@ -296,25 +296,14 @@ func TestRoutes_DocsAsset(t *testing.T) {
 	}
 }
 
-// TestRoutes_PageRoute verifies that self-contained pages under
-// <workspace>/artifacts/ are served through the real mux with the right content
-// type, listed by …/pages, and confined to the pages dir (a
-// whitelisted file outside it is unreachable via traversal).
+// TestRoutes_PageRoute lists, opens and deletes a page through the real mux, with
+// a name that an address has to escape, and reaches nothing beside its folder.
 func TestRoutes_PageRoute(t *testing.T) {
 	workdir := t.TempDir()
-	for _, d := range []string{"worktrees", "artifacts"} {
-		if err := os.MkdirAll(filepath.Join(workdir, d), 0o755); err != nil {
-			t.Fatalf("MkdirAll %s: %v", d, err)
-		}
+	if err := os.MkdirAll(filepath.Join(workdir, "worktrees"), 0o755); err != nil {
+		t.Fatal(err)
 	}
-	deck := "<title>Deck</title><h1>slides</h1>"
-	if err := os.WriteFile(filepath.Join(workdir, "artifacts", "deck.html"), []byte(deck), 0o644); err != nil {
-		t.Fatalf("write deck: %v", err)
-	}
-	// A whitelisted file OUTSIDE artifacts/ — reachable only if containment fails.
-	if err := os.WriteFile(filepath.Join(workdir, "escape.html"), []byte("<p>outside</p>"), 0o644); err != nil {
-		t.Fatalf("write escape: %v", err)
-	}
+	const deck = "<title>Deck</title><h1>slides</h1>"
 	s, err := storetest.NewFileStore(t, filepath.Join(workdir, "data"))
 	if err != nil {
 		t.Fatalf("NewStore: %v", err)
@@ -326,35 +315,36 @@ func TestRoutes_PageRoute(t *testing.T) {
 	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	mux := New(h, emptyBook(t)).Routes(metrics.NewRegistry(), IndexViewData{}, testFS(t), nil)
 
-	get := func(p string) *httptest.ResponseRecorder {
+	data := filepath.Join(workdir, "data", workspacetest.DataKey)
+	for path, text := range map[string]string{"pages/Release plan.html": deck, "beside.html": "<p>outside</p>"} {
+		writeFile(t, filepath.Join(data, path), text)
+	}
+
+	ask := func(method, address string) *httptest.ResponseRecorder {
 		rr := httptest.NewRecorder()
-		mux.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, p, nil))
+		mux.ServeHTTP(rr, httptest.NewRequest(method, address, nil))
 		return rr
 	}
 
-	list := get(workspacetest.Address + "/pages")
-	ticket := regexp.MustCompile(`"/page/[A-Z0-9]+/deck.html"`).FindString(list.Body.String())
-	if list.Code != http.StatusOK || ticket == "" {
+	list := ask(http.MethodGet, workspacetest.Address+"/pages")
+	address := regexp.MustCompile(`/page/[A-Z0-9]+/Release%20plan.html`).FindString(list.Body.String())
+	if list.Code != http.StatusOK || address == "" {
 		t.Fatalf("list pages: status %d body %q", list.Code, list.Body.String())
 	}
-	folder := strings.TrimSuffix(strings.Trim(ticket, `"`), "deck.html")
-	rr := get(folder + "deck.html")
-	if rr.Code != http.StatusOK {
-		t.Fatalf("serve page: status %d, want 200", rr.Code)
+	rr := ask(http.MethodGet, address)
+	if ct := rr.Header().Get("Content-Type"); rr.Code != http.StatusOK || rr.Body.String() != deck || ct != "text/html; charset=utf-8" {
+		t.Fatalf("the page = %d %q as %q, want the deck", rr.Code, rr.Body.String(), ct)
 	}
-	if ct := rr.Header().Get("Content-Type"); ct != "text/html; charset=utf-8" {
-		t.Fatalf("content type %q, want text/html; charset=utf-8", ct)
+	for _, other := range []string{strings.TrimSuffix(address, "Release%20plan.html") + "..%2Fbeside.html", "/page/invented/Release%20plan.html"} {
+		if rr := ask(http.MethodGet, other); rr.Code != http.StatusNotFound {
+			t.Errorf("GET %s = %d, want 404", other, rr.Code)
+		}
 	}
-	if rr.Body.String() != deck {
-		t.Fatalf("artifact bytes mismatch: %q", rr.Body.String())
+	if rr := ask(http.MethodDelete, workspacetest.Address+"/pages?path=Release+plan.html"); rr.Code != http.StatusNoContent {
+		t.Fatalf("delete: %d %s", rr.Code, rr.Body.String())
 	}
-
-	// Traversal to the whitelisted file outside artifacts/ must be blocked.
-	if rr := get(folder + "..%2Fescape.html"); rr.Code != http.StatusNotFound {
-		t.Fatalf("traversal: status %d, want 404", rr.Code)
-	}
-	if rr := get("/page/invented/deck.html"); rr.Code != http.StatusNotFound {
-		t.Fatalf("invented ticket: status %d, want 404", rr.Code)
+	if rr := ask(http.MethodGet, address); rr.Code != http.StatusNotFound {
+		t.Errorf("the page = %d after it was deleted, want 404", rr.Code)
 	}
 }
 

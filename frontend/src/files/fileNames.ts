@@ -33,7 +33,7 @@ export function bestNames(
   return scored.slice(0, limit).map((s) => s.f);
 }
 
-/** Where a file with such a name can be. Two folders of the workspace may be called the same. */
+/** Where a file with such a name can be. Two of the folders may be called the same. */
 export function placesOf(name: string, folders: string[]): { folder: string; path: string }[] {
   const at = name.indexOf('/');
   return folders.filter((f) => basename(f) === name.slice(0, at)).map((folder) => ({ folder, path: pathIn(folder, name.slice(at + 1)) }));

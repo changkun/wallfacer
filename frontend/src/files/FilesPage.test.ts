@@ -7,6 +7,8 @@ import { fileLink } from '../lib/links';
 import { routes } from '../router';
 import { notText } from '../../tests/files';
 import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, WithHeaders, wordsOf, type Answers } from '../../tests/page';
+import ConfirmDialog from '../ui/ConfirmDialog.vue';
+import { useToastStore } from '../ui/toast';
 import FilesPage from './FilesPage.vue';
 import { useFileTreeStore } from './fileTree';
 
@@ -16,7 +18,9 @@ Object.assign((window as unknown as { happyDOM: { settings: object } }).happyDOM
 let pinia: ReturnType<typeof stores>;
 let pages: PageFile[] | Refusal;
 const NAMES = ['app/src/cart.ts', 'app/src/cart.test.ts', 'app/README.md', 'lib/cart/index.ts', 'app/artifacts/deck.html'];
-const page = (path: string, modified = '2026-01-02T10:00:00Z'): PageFile => ({ name: path.split('/').at(-1)!, path, url: `/page/TICKET/${path}`, size: 2048, modified });
+const page = (path: string, more: Partial<PageFile> = {}): PageFile => ({ folder: '/kept/one/pages', path, part: false, url: `/page/TICKET/${path}`, size: 2048, modified: '2026-01-02T10:00:00Z', ...more });
+/** One that is a file of a repository. */
+const inApp = (path: string, more: Partial<PageFile> = {}) => page(path, { folder: '/w/app', path: `artifacts/${path}`, ...more });
 /** What is on disk: a folder holds what its names say, a file its own path. */
 const inFolder = (folder: string) => {
   const here = [...NAMES, 'app/artifacts/map.svg', 'app/artifacts/style.css'].map((n) => `/w/${n}`).filter((p) => p.startsWith(`${folder}/`)).map((p) => p.slice(folder.length + 1).split('/'));
@@ -26,7 +30,7 @@ const inFolder = (folder: string) => {
 beforeEach(() => {
   pinia = stores();
   openWorkspace('one', ['/w/app', '/w/lib']);
-  pages = [page('style.css'), page('deck.html'), page('report/index.html'), page('map.svg'), page('photo.png')];
+  pages = [page('Release plan.html'), inApp('deck.html'), inApp('report/index.html'), inApp('report/days.html', { part: true }), inApp('map.svg'), inApp('photo.png')];
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
 });
 afterEach(() => { vi.useRealTimers(); });
@@ -51,11 +55,13 @@ const later = async () => { vi.advanceTimersByTime(5000); await settle(); };
 const frame = () => document.querySelector('iframe');
 const editor = () => EditorView.findFromDOM(document.querySelector('.cm-editor')!)!;
 const line = () => editor().state.doc.lineAt(editor().state.selection.main.head).number;
+const question = () => document.querySelector('[role="alertdialog"], [role="dialog"]');
 const says = () => wordsOf(document.body);
 const tab = () => document.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute('title');
 const current = () => document.querySelector('[role="treeitem"][aria-selected="true"]')?.getAttribute('title');
 const found = () => [...document.querySelectorAll('[aria-label="Files found"] button')].map((b) => b.getAttribute('title'));
-const listed = () => [...document.querySelectorAll('.pages__row:not(.pages__row--new) .pages__name')].map((n) => n.textContent);
+const list = () => document.querySelector<HTMLElement>('section[aria-labelledby="files-pages"]')!;
+const listed = () => [...list().querySelectorAll('button[title]')].map((row) => row.getAttribute('title'));
 
 describe('the address of a file', () => {
   it('opens the file on its line, and shows it among the others', async () => {
@@ -142,13 +148,48 @@ describe('the field above the list', () => {
 });
 
 describe('the pages of the workspace', () => {
-  it('are listed above the files, without what they are made of, and open as pages', async () => {
+  it('are listed above the files by what people call them, and open as pages', async () => {
     await open();
-    expect(listed()).toEqual(['deck.html', 'report/index.html']);
-    await press(/^deck\.html/);
-    expect(tab()).toBe('/w/app/artifacts/deck.html');
-    expect(frame()!.getAttribute('src')).toBe('/page/TICKET/deck.html');
-    expect(control('Open in a new tab').getAttribute('href')).toBe('/page/TICKET/deck.html');
+    expect(listed()).toEqual(['Release plan', 'deck', 'report']);
+    await press(/^Release plan/);
+    expect(tab()).toBe('/kept/one/pages/Release plan.html');
+    expect(frame()!.getAttribute('src')).toBe('/page/TICKET/Release plan.html');
+    expect(control('Open in a new tab').getAttribute('href')).toBe('/page/TICKET/Release plan.html');
+    expect(control('Download').getAttribute('download')).toBe('Release plan.html');
+    expect(alerts()).toEqual([]);
+  });
+
+  it('are named with their repository when there are several', async () => {
+    await open();
+    expect(wordsOf(control(/^deck/))).toContain('app');
+    expect(wordsOf(control(/^Release plan/))).not.toContain('pages');
+    openWorkspace('one', ['/w/app']);
+    await settle();
+    expect(wordsOf(control(/^deck/))).not.toContain('app');
+  });
+
+  it('can be pictures that are kept, and not every picture of a repository', async () => {
+    pages = [page('map.svg'), inApp('photo.png')];
+    await open();
+    expect(listed()).toEqual(['map.svg']);
+  });
+
+  it('are found by their name beside the files', async () => {
+    await open();
+    await fill(field('Find a file'), 'plan');
+    expect(found()).toEqual(['Release plan.html']);
+    await key(field('Find a file'), 'Enter');
+    expect(frame()!.getAttribute('src')).toBe('/page/TICKET/Release plan.html');
+  });
+
+  it('are opened by their address, also after the page was left', async () => {
+    await open('/files?file=/kept/one/pages/Release plan.html');
+    expect(tab()).toBe('/kept/one/pages/Release plan.html');
+    expect(frame()).not.toBeNull();
+    expect(document.querySelector('.file-editor__path')!.textContent).toBe('Release plan.html');
+    openWorkspace('two', ['/w/other']);
+    await settle();
+    expect(tab()).toBeUndefined();
   });
 
   it('are a few at first', async () => {
@@ -188,10 +229,47 @@ describe('the pages of the workspace', () => {
     expect(asked()).toBe(before + 1);
   });
 
+  it('are deleted when they are kept, which is asked first, and close', async () => {
+    const { server } = await open('/files?file=/kept/one/pages/Release plan.html', { 'DELETE /pages': () => { pages = [inApp('deck.html')]; return null; } });
+    await show(ConfirmDialog, { pinia });
+    const deleted = () => server.calls.filter((c) => c.call === 'DELETE /pages').map((c) => c.query);
+    await press('Source');
+    editor().dispatch({ changes: { from: 0, insert: 'mine ' } });
+    await press('Delete page');
+    expect(wordsOf(question()!)).toContain('“Release plan” is deleted.');
+    await press('Cancel', question()!);
+    expect([deleted(), listed()]).toEqual([[], ['Release plan', 'deck', 'report']]);
+    await press('Delete page');
+    await press('Delete page', question()!);
+    expect(deleted()).toEqual([{ path: 'Release plan.html' }]);
+    expect([question(), tab(), listed()]).toEqual([null, undefined, ['deck']]);
+    await press(/^deck/);
+    expect(document.querySelector('[aria-label="Delete page"]')).toBeNull();
+  });
+
+  it('take comments at their source when they are files of a repository', async () => {
+    const comments = () => document.querySelectorAll('.cm-comments button').length;
+    await open('/files?file=artifacts/deck.html&line=1');
+    expect(comments()).toBeGreaterThan(0);
+    await press(/^Release plan/);
+    await press('Source');
+    expect(editor().state.sliceDoc()).toContain('Release plan.html');
+    expect(comments()).toBe(0);
+  });
+
+  it('stay when they could not be deleted', async () => {
+    await open('/files?file=/kept/one/pages/Release plan.html', { 'DELETE /pages': new Refusal(500, 'The disk is full.', 'page_not_deleted') });
+    await show(ConfirmDialog, { pinia });
+    await press('Delete page');
+    await press('Delete page', question()!);
+    expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The page was not deleted. The disk is full.']);
+    expect([tab(), listed()[0]]).toEqual(['/kept/one/pages/Release plan.html', 'Release plan']);
+  });
+
   it('are shown also when they are too long for the editor', async () => {
     const tooLong = new Refusal(413, 'This file is larger than 2 MB.', 'file_too_large');
     await open('/files?file=artifacts/deck.html&line=2', { 'GET /explorer/file': tooLong });
-    expect(frame()!.title).toBe('deck.html');
+    expect(frame()!.title).toBe('deck');
     expect(says()).not.toMatch(/cannot be shown|Source/);
   });
 
@@ -206,7 +284,7 @@ describe('the pages of the workspace', () => {
     document.body.replaceChildren();
     pages = [page('later.html')];
     await open();
-    expect(listed()).toEqual(['later.html']);
+    expect(listed()).toEqual(['later']);
   });
 
   it('are at their source for a line of it', async () => {
@@ -245,9 +323,9 @@ describe('the pages of the workspace', () => {
   it('stay as they are when their file changes, and offer the new version', async () => {
     await open('/files?file=artifacts/deck.html');
     const before = frame();
-    pages = [page('new.html'), page('deck.html', '2026-01-02T11:00:00Z')];
+    pages = [page('new.html'), inApp('deck.html', { modified: '2026-01-02T11:00:00Z' })];
     await later();
-    expect(listed()).toEqual(['new.html', 'deck.html']);
+    expect(listed()).toEqual(['new', 'deck']);
     expect(frame()).toBe(before);
     await press('Show the new version');
     expect(frame()).not.toBe(before);
@@ -263,13 +341,13 @@ describe('the pages of the workspace', () => {
     expect(frame()).toBe(before);
   });
 
-  it('say where they are when there is none, and show the first one that comes', async () => {
+  it('are a way to make one when there is none, and show the first one that comes', async () => {
     pages = [];
     await open();
-    expect(says()).toContain('app/artifacts');
+    expect(wordsOf(list())).toBe('Pages New page');
     pages = [page('first.html')];
     await later();
-    expect(listed()).toEqual(['first.html']);
+    expect(listed()).toEqual(['first']);
   });
 
   it('say that the file of a link is not there', async () => {
@@ -278,11 +356,11 @@ describe('the pages of the workspace', () => {
     expect(alerts()[0]).toContain('The file cannot be shown.');
   });
 
-  it('begin in the chat, with a prompt that says where they go', async () => {
+  it('begin in the chat, with words that work in every repository', async () => {
     await open();
     await press('New page');
     expect(useChatWindowStore().open).toBe(true);
-    expect(useChatWindowStore().begun?.text).toContain('one HTML file in the folder artifacts/.');
+    expect(useChatWindowStore().begun?.text).toBe('Make a web page that shows ');
   });
 });
 
@@ -301,7 +379,7 @@ describe('a narrow window', () => {
   it('shows the list or the file, and leads back to the list', async () => {
     const { router } = await open();
     expect(listFirst()).toBe(true);
-    await press(/^deck\.html/);
+    await press(/^deck/);
     expect(listFirst()).toBe(false);
     await press('All files');
     expect(listFirst()).toBe(true);

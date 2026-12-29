@@ -6,13 +6,15 @@ import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
 import { bestNames, loadFileNames, placesOf } from './fileNames';
+import { usePagesStore } from './pages';
 import PanelRow from './PanelRow.vue';
 
 const props = defineProps<{ words: string }>();
 const emit = defineEmits<{ choose: [folder: string, path: string] }>();
 const workspace = useOpenWorkspaceStore();
+const pages = usePagesStore();
 const names = useResource(loadFileNames, { forgetOn: [() => workspace.foldersKey] });
-const found = computed(() => [...new Set(bestNames(names.data.value ?? [], props.words))].flatMap((name) => placesOf(name, workspace.folders).map((at) => ({ ...at, name }))));
+const found = computed(() => [...new Set(bestNames([...pages.names, ...names.data.value ?? []], props.words))].flatMap((name) => placesOf(name, workspace.openable).map((at) => ({ ...at, name }))));
 const folderOf = (name: string) => name.slice(0, name.lastIndexOf('/'));
 
 defineExpose({ chooseFirst: () => { const [first] = found.value; if (first) emit('choose', first.folder, first.path); } });

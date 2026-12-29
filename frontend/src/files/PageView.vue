@@ -5,8 +5,10 @@ import { computed, ref } from 'vue';
 import type { PageFile } from '../api/types';
 import { dateTime } from '../lib/format';
 import { useNow } from '../lib/useNow';
+import { usePagesStore } from './pages';
 
 const props = defineProps<{ of: PageFile }>();
+const pages = usePagesStore();
 const now = useNow();
 const shown = ref(props.of);
 const isNewer = computed(() => props.of.modified !== shown.value.modified);
@@ -18,7 +20,7 @@ const isNewer = computed(() => props.of.modified !== shown.value.modified);
       This file was changed {{ dateTime(of.modified, now) }}. <button type="button" class="btn quiet" @click="shown = of">Show the new version</button>
     </p>
     <iframe
-      :key="shown.modified" :src="shown.url" :title="shown.path" allow="fullscreen"
+      :key="shown.modified" :src="shown.url" :title="pages.nameOf(shown)" allow="fullscreen"
       sandbox="allow-scripts allow-forms allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox"
     />
   </div>

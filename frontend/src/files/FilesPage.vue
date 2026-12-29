@@ -34,7 +34,7 @@ useWhileSeen(pages.reload, PAGES_EVERY_MS);
 
 const asked = computed(() => (typeof route.query.file === 'string' ? route.query.file : ''));
 // An agent names a file from the first folder on, which is where it works.
-const named = computed(() => (asked.value ? within(asked.value, isPath(asked.value) ? workspace.folders : workspace.folders.slice(0, 1)) : null));
+const named = computed(() => (asked.value ? within(asked.value, isPath(asked.value) ? workspace.openable : workspace.folders.slice(0, 1)) : null));
 /** A narrow window has room for one of them: the list, or what is open. */
 const listing = ref(!asked.value);
 
@@ -60,7 +60,7 @@ function follow() {
   void router.replace({ query: path ? { ...others, file: path } : others });
 }
 watch([() => tabs.activeId, () => workspace.id], follow);
-watch(() => tabs.find(tabs.activeId), (tab) => { if (tab) tree.reveal(tab.workspace, tab.path); }, { immediate: true });
+watch(() => tabs.find(tabs.activeId), (tab) => { if (tab && workspace.folders.includes(tab.workspace)) tree.reveal(tab.workspace, tab.path); }, { immediate: true });
 </script>
 
 <template>

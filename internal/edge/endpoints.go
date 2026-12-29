@@ -319,7 +319,8 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"TriggerRoutine":        {board: (*handler.Board).TriggerRoutine, needsFolder: true},
 
 		// Pages. Their files are not in the contract, see mountPages.
-		"ListPages": {board: (*handler.Board).ListPages},
+		"ListPages":  {board: (*handler.Board).ListPages},
+		"DeletePage": {board: (*handler.Board).DeletePage},
 
 		// The docs, which are embedded.
 		"ListDocs":      {serve: docs.ListDocs},

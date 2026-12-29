@@ -4,55 +4,29 @@
 package handler
 
 import (
-	"io/fs"
+	"errors"
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
-	"strings"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/page"
 	"latere.ai/x/wallfacer/internal/reply"
 )
 
-// pageContentTypes whitelists the web content types Wallfacer serves from a
-// workspace pages directory. Anything outside this set (source files,
-// archives, binaries) is treated as not-found, so the directory cannot be used
-// to read arbitrary repository files and no response is ever MIME-sniffed.
-var pageContentTypes = map[string]string{
-	".html":        "text/html; charset=utf-8",
-	".htm":         "text/html; charset=utf-8",
-	".css":         "text/css; charset=utf-8",
-	".js":          "text/javascript; charset=utf-8",
-	".mjs":         "text/javascript; charset=utf-8",
-	".json":        "application/json; charset=utf-8",
-	".map":         "application/json; charset=utf-8",
-	".svg":         "image/svg+xml",
-	".png":         "image/png",
-	".jpg":         "image/jpeg",
-	".jpeg":        "image/jpeg",
-	".gif":         "image/gif",
-	".webp":        "image/webp",
-	".avif":        "image/avif",
-	".ico":         "image/x-icon",
-	".woff":        "font/woff",
-	".woff2":       "font/woff2",
-	".ttf":         "font/ttf",
-	".otf":         "font/otf",
-	".txt":         "text/plain; charset=utf-8",
-	".xml":         "application/xml; charset=utf-8",
-	".webmanifest": "application/manifest+json",
-}
+var (
+	failPagesUnreadable = newFailure(http.StatusInternalServerError, "pages_unreadable",
+		"The pages could not be read. The server log has the reason.")
+	failPageNotFound = newFailure(http.StatusNotFound, "page_not_found",
+		"This page does not exist or was deleted.")
+	failPageNotDeleted = newFailure(http.StatusInternalServerError, "page_not_deleted",
+		"The page could not be deleted. The server log has the reason.")
+)
 
-// pageContentType returns the whitelisted content type for a file name and
-// whether the extension is servable at all.
-func pageContentType(name string) (string, bool) {
-	ct, ok := pageContentTypes[strings.ToLower(filepath.Ext(name))]
-	return ct, ok
-}
-
-// pagePolicy goes with every page. The sandbox takes the origin of the
+// pagePolicy goes with every file of a page. The sandbox takes the origin of the
 // console away from the page, in the frame as well as in a tab of its own, so
 // its scripts can neither read an answer of the API nor the key in the page of
 // the console, and the API refuses what they send. A window that the page opens
@@ -60,88 +34,88 @@ func pageContentType(name string) (string, bool) {
 // one; a page in such a window brings this policy with it again.
 const pagePolicy = "sandbox allow-scripts allow-forms allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox"
 
-// pagesRoot resolves the pages directory for the workspace.
-// Pages are served from the first configured workspace folder only, which
-// is where chat and spec agents write (their CWD is workspaces[0]); this keeps
-// a path unambiguous even when a multi-folder workspace holds the same file
-// name twice. Returns "" for a workspace without a folder.
-func (b *Board) pagesRoot() string {
-	ws := b.Folders()
-	if len(ws) == 0 {
-		return ""
-	}
-	return filepath.Join(ws[0], "artifacts")
+// pages returns the pages that Wallfacer keeps for the workspace.
+func (b *Board) pages() page.Folder {
+	return page.Of(filepath.Join(b.workspace.DataDir, b.key))
 }
 
-// PageFile describes one static page for the gallery listing.
+// pageFile is a web page or a picture that a browser can show.
 //
 //ts:export PageFile
-type PageFile struct {
-	Name     string    `json:"name"`     // base file name
-	Path     string    `json:"path"`     // slash path relative to the pages dir
-	URL      string    `json:"url"`      // address to open, good for some hours: /page/<ticket>/<path>
-	Size     int64     `json:"size"`     // bytes
-	Modified time.Time `json:"modified"` // last modification time
+type pageFile struct {
+	Folder   string    `json:"folder"` // of the workspace, or the one in which Wallfacer keeps pages
+	Path     string    `json:"path"`   // from the folder on, with slashes
+	Part     bool      `json:"part"`   // whether it belongs to a page and is none itself
+	URL      string    `json:"url"`    // address to open, good for some hours: /page/<ticket>/<path>
+	Size     int64     `json:"size"`   // bytes
+	Modified time.Time `json:"modified"`
 }
 
 //ts:export PageList
 type pageList struct {
-	Pages []PageFile `json:"pages"`
+	Pages []pageFile `json:"pages"`
 }
 
-// ListPages lists the servable web files under <workspace[0]>/artifacts/,
-// newest first. Non-web files and generated/dependency directories are omitted.
-func (b *Board) ListPages(w http.ResponseWriter, _ *http.Request) {
-	out := make([]PageFile, 0, 16)
-	root := b.pagesRoot()
-	if root != "" {
-		ticket := b.pageTickets.issue(root, time.Now())
-		_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-			if err != nil {
-				//nolint:nilerr // an unreadable entry is skipped and the rest is listed
-				return nil
-			}
-			if d.IsDir() {
-				if p != root && (strings.HasPrefix(d.Name(), ".") || skipDirs[d.Name()]) {
-					return filepath.SkipDir
-				}
-				return nil
-			}
-			if _, ok := pageContentType(d.Name()); !ok {
-				return nil
-			}
-			rel, rerr := filepath.Rel(root, p)
-			if rerr != nil {
-				//nolint:nilerr // an entry with no path under the root is skipped and the rest is listed
-				return nil
-			}
-			rel = filepath.ToSlash(rel)
-			var size int64
-			var mod time.Time
-			if info, ierr := d.Info(); ierr == nil {
-				size = info.Size()
-				mod = info.ModTime()
-			}
-			out = append(out, PageFile{
-				Name:     d.Name(),
-				Path:     rel,
-				URL:      (&url.URL{Path: "/page/" + ticket + "/" + rel}).String(),
-				Size:     size,
-				Modified: mod,
-			})
-			return nil
-		})
+// ListPages lists the pages that Wallfacer keeps for the workspace and those of its
+// repositories, the one that changed last first.
+func (b *Board) ListPages(w http.ResponseWriter, r *http.Request) {
+	list, err := b.pagesIn(b.pages(), b.pages().Dir())
+	for _, repository := range b.Folders() {
+		if err != nil {
+			break
+		}
+		var more []pageFile
+		more, err = b.pagesIn(page.In(repository), repository)
+		list = append(list, more...)
 	}
-	slices.SortFunc(out, func(a, b PageFile) int { return b.Modified.Compare(a.Modified) })
-	reply.JSON(w, http.StatusOK, pageList{Pages: out})
+	if err != nil {
+		fail(w, r, failPagesUnreadable, err)
+		return
+	}
+	slices.SortStableFunc(list, func(a, b pageFile) int { return b.Modified.Compare(a.Modified) })
+	reply.JSON(w, http.StatusOK, pageList{Pages: list})
 }
 
-// ServePage serves one static page file from the folder that the ticket
+// pagesIn describes pages by their place in folder, which has them in it or is theirs.
+func (b *Board) pagesIn(pages page.Folder, folder string) ([]pageFile, error) {
+	files, err := pages.List()
+	if err != nil {
+		return nil, err
+	}
+	under, err := filepath.Rel(folder, pages.Dir())
+	if err != nil {
+		return nil, err
+	}
+	list := make([]pageFile, len(files))
+	ticket := b.pageTickets.issue(pages.Dir(), time.Now())
+	for i, file := range files {
+		list[i] = pageFile{
+			Folder: folder, Path: path.Join(filepath.ToSlash(under), file.Path), Part: file.Part,
+			URL:  (&url.URL{Path: "/page/" + ticket + "/" + file.Path}).String(),
+			Size: file.Size, Modified: file.Modified,
+		}
+	}
+	return list, nil
+}
+
+// DeletePage deletes the page at ?path= for good, which is one that Wallfacer keeps.
+func (b *Board) DeletePage(w http.ResponseWriter, r *http.Request) {
+	switch err := b.pages().Delete(r.URL.Query().Get("path")); {
+	case errors.Is(err, page.ErrNotFound):
+		fail(w, r, failPageNotFound, nil)
+	case err != nil:
+		fail(w, r, failPageNotDeleted, err)
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// ServePage serves one file of a page from the folder that the ticket
 // in the address was issued for. The request says nothing else about who asks:
 // what a sandboxed page loads comes without a key and without a cookie. Access
 // is confined to that directory via os.OpenRoot, so path traversal and
 // symlinks that escape the root are rejected by the runtime; only whitelisted
-// web content types are served, and responses are marked no-store so an
+// web content types are served, and responses are marked no-store so a
 // page re-rendered in place is never served stale.
 func (h *Handler) ServePage(w http.ResponseWriter, r *http.Request) {
 	base := h.pageTickets.folder(r.PathValue("ticket"), time.Now())
@@ -150,12 +124,8 @@ func (h *Handler) ServePage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rel := r.PathValue("path")
-	if rel == "" {
-		http.NotFound(w, r)
-		return
-	}
-	ctype, ok := pageContentType(rel)
-	if !ok {
+	ctype := page.TypeOf(rel)
+	if ctype == "" {
 		http.NotFound(w, r)
 		return
 	}

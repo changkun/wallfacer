@@ -11,6 +11,7 @@ import { useChatStore } from '../chat/chats';
 import { docIndex } from '../docs/docIndex';
 import { fileIcon } from '../files/fileIcon';
 import { loadFileNames, placesOf } from '../files/fileNames';
+import { usePagesStore } from '../files/pages';
 import { ago, date, instant } from '../lib/format';
 import { agentLink, eventLink, fileLink, noteLink, workflowLink } from '../lib/links';
 import { basename, parentOf } from '../lib/paths';
@@ -78,8 +79,10 @@ export function useFileSource(): PaletteSource {
   const router = useRouter();
   const workspace = useOpenWorkspaceStore();
   const list = useResource(loadFileNames);
-  const names = computed(() => [...new Set(list.data.value ?? [])]);
-  const rowsOf = (name: string): PaletteRow[] => placesOf(name, workspace.folders).map(({ path }) => ({
+  const pages = usePagesStore();
+  if (!pages.list.loading.value) void pages.list.reload();
+  const names = computed(() => (list.data.value ? [...new Set([...list.data.value, ...pages.names])] : []));
+  const rowsOf = (name: string): PaletteRow[] => placesOf(name, workspace.openable).map(({ path }) => ({
     id: `file-${path}`, title: basename(name), icon: fileIcon(name), context: parentOf(name), run: () => router.push(fileLink(path)),
   }));
   return {
@@ -87,7 +90,7 @@ export function useFileSource(): PaletteSource {
     rows: (query, limit) => find(names.value, query, limit, (name) => ({ name: basename(name), text: [name] })).flatMap(rowsOf),
     total: () => names.value.length,
     loading: () => list.loading.value && !list.data.value,
-    error: () => list.error.value,
+    error: () => list.error.value || pages.list.error.value,
   };
 }
 

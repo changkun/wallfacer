@@ -683,6 +683,10 @@ export interface Routes {
   'GET /pages': {
     answer: PageList;
   };
+  /** Delete a page that Wallfacer keeps for good; ?path= names it as the list does. One that begins its folder goes with all that is in there. */
+  'DELETE /pages': {
+    answer: null;
+  };
   /** List the pages of the embedded docs in reading order. */
   'GET /api/docs': {
     answer: DocEntry[];

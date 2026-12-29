@@ -34,7 +34,6 @@ import (
 	"latere.ai/x/wallfacer/internal/edge/edgetest"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/github/githubtest"
-	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/running"
 	"latere.ai/x/wallfacer/internal/store"
@@ -585,7 +584,9 @@ func TestCommand_RunOpensFilesInTheBrowser(t *testing.T) {
 	}
 
 	var list struct {
-		Pages []handler.PageFile `json:"pages"`
+		Pages []struct {
+			URL string `json:"url"`
+		} `json:"pages"`
 	}
 	s.getJSON(t, in+"/pages", &list)
 	if len(list.Pages) != 1 || strings.Contains(list.Pages[0].URL, s.key) {

@@ -21,6 +21,7 @@ import (
 	"latere.ai/x/pkg/sanitize"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/page"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/spec"
@@ -115,8 +116,13 @@ func resolveSpecArchiveFallback(path, workspace string) string {
 	return path
 }
 
-// explorerPath is a path that a request names, inside a folder of the open
-// workspace.
+// opensFilesOf reports whether the files of a folder can be read and changed: those of the
+// workspace, and the pages that Wallfacer keeps for it.
+func (b *Board) opensFilesOf(folder string) bool {
+	return b.hasFolder(folder) || folder == b.pages().Dir()
+}
+
+// explorerPath is a path that a request names, inside a folder whose files can be opened.
 type explorerPath struct {
 	named string // as the browser knows it, in specs/.archive for an archived spec
 	real  string // without symbolic links
@@ -128,7 +134,7 @@ func (b *Board) findPath(path, folder string) (explorerPath, *refusal) {
 	if path == "" || folder == "" {
 		return explorerPath{}, &refusal{failure: failFilePathMissing}
 	}
-	if !b.hasFolder(folder) {
+	if !b.opensFilesOf(folder) {
 		return explorerPath{}, &refusal{failure: failFolderNotInWorkspace}
 	}
 	path = resolveSpecArchiveFallback(path, folder)
@@ -220,7 +226,7 @@ type binaryFile struct {
 // pictureType returns the content type of a file that a browser shows as a picture, and ""
 // for any other. The text of an SVG is one that a person can change.
 func pictureType(name string) string {
-	ctype, _ := pageContentType(name)
+	ctype := page.TypeOf(name)
 	if !strings.HasPrefix(ctype, "image/") || ctype == "image/svg+xml" {
 		return ""
 	}
@@ -283,7 +289,8 @@ type fileSavedResponse struct {
 	Size   int    `json:"size"`
 }
 
-// ExplorerWriteFile saves the text of a file, also of a new one, and commits it.
+// ExplorerWriteFile saves the text of a file, also of a new one, and commits it in a
+// repository of the workspace.
 // If-Match names the version that the text started from; the answer is 409 when
 // the file has changed since.
 func (b *Board) ExplorerWriteFile(w http.ResponseWriter, r *http.Request) {
@@ -322,8 +329,11 @@ func (b *Board) ExplorerWriteFile(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failFileNotSaved, err)
 		return
 	}
-	// The file is saved, whether or not git takes the commit.
-	b.commitExplorerWrite(context.WithoutCancel(r.Context()), req.Workspace, path.real)
+	// A page that Wallfacer keeps is in no repository of the person, also when the folder of
+	// its data lies in one. A file is saved, whether or not git takes the commit.
+	if b.hasFolder(req.Workspace) {
+		b.commitExplorerWrite(context.WithoutCancel(r.Context()), req.Workspace, path.real)
+	}
 
 	w.Header().Set("ETag", fileVersion(data))
 	reply.JSON(w, http.StatusOK, fileSavedResponse{Status: "ok", Size: len(data)})

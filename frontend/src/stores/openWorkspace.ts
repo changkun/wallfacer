@@ -12,6 +12,10 @@ export const useOpenWorkspaceStore = defineStore('openWorkspace', () => {
   const folders = computed(() => state.value?.workspace.folders ?? []);
   // Compared by content, so that a new answer with the same folders reloads nothing.
   const foldersKey = computed(() => folders.value.join('\n'));
+  /** Where the server keeps its pages, or ''. */
+  const pagesFolder = computed(() => state.value?.pages ?? '');
+  /** The folders whose files can be opened. */
+  const openable = computed(() => [...folders.value, ...pagesFolder.value ? [pagesFolder.value] : []]);
 
   let asked = 0;
   /** Asks the server again. */
@@ -34,7 +38,7 @@ export const useOpenWorkspaceStore = defineStore('openWorkspace', () => {
     state.value = now;
   }
 
-  return { state, id, folders, foldersKey, load, tell };
+  return { state, id, folders, foldersKey, pagesFolder, openable, load, tell };
 });
 
 /** The workspace that is open now, for what goes on with it when another one is opened. */

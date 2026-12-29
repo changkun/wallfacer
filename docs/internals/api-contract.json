@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 290,
+  "route_count": 291,
   "routes": [
     {
       "method": "GET",
@@ -597,6 +597,15 @@
       "pattern": "/api/o/{org}/w/{workspace}/pages",
       "name": "ListPages",
       "description": "The web pages and pictures of the workspace that a browser can show, the one that changed last first.",
+      "tags": [
+        "files"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "pattern": "/api/o/{org}/w/{workspace}/pages",
+      "name": "DeletePage",
+      "description": "Delete a page that Wallfacer keeps for good; ?path= names it as the list does. One that begins its folder goes with all that is in there.",
       "tags": [
         "files"
       ]
