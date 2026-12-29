@@ -9,18 +9,20 @@ Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,`
 ### Execution
 
 - **Automation**: the same switches as in the board's Automation menu. See [Automation](automation.md).
-- **Parallel**: how many **Tasks** run at the same time in each workspace (`WALLFACER_MAX_PARALLEL`), and how many **Checks**, which are the commands of [hooks](workspaces.md#hooks) (`WALLFACER_MAX_CHECKS`). Both are 1 or more. A workspace can have numbers of its own, in [its settings](workspaces.md#changing-one).
+- **Parallel tasks**: how many tasks run at the same time in each workspace, 1 or more (`WALLFACER_MAX_PARALLEL`). A workspace can have a number of its own, in [its settings](workspaces.md#changing-one). The commands of [hooks](workspaces.md#hooks) are counted separately, two at a time.
 - **Prompts**: opens the editor described under [System prompt templates](#system-prompt-templates).
 - **Prevent sleep**: the computer does not go to sleep by itself while Wallfacer runs, so that agents work on while you are away. The screen can still turn off. A laptop that you close still sleeps, and so does a computer that you put to sleep yourself. It is on unless you switch it off; `WALLFACER_KEEP_AWAKE`. On Linux it needs GNOME or systemd, and outside GNOME the system can ask for your password when you put the computer to sleep yourself.
 - **Older tasks**: writes the titles or summaries that existing tasks lack, for as many tasks as chosen.
+
+How many commands of hooks run at once is only in the [settings file](#files-and-locations) (`WALLFACER_MAX_CHECKS`), because nearly nobody changes it. Once you have, it is shown here, with **Reset**.
 
 ### Models
 
 Which models your agents use, and the accounts that have them.
 
 - **Default**: used for tasks, chats and agents without a model of their own. If not set, Wallfacer uses the default model of the first connected account on the page.
-- **Reviews**: the model that [reviews](workspaces.md#review) the changes of a task. If not set, it is the default model.
-- **Titles**: the model that writes titles and summaries, and also commit messages. If not set, it is the small model of the account that the default model belongs to: Haiku for Claude, GPT-6 Luna for OpenAI. For Cursor and other providers, and for an account with its own base URL, it is the default model.
+- A reviewer uses the default model, and of several each uses another of your accounts. `WALLFACER_REVIEW_MODEL` in the [settings file](#files-and-locations) names another model for a single reviewer, or for the first of several. The settings of a workspace have [a model for each reviewer](workspaces.md#review).
+- Titles, summaries and commit messages use the small model of the account that the default model belongs to: Haiku for Claude, GPT-6 Luna for OpenAI. For Cursor and other providers, and for an account with its own base URL, it is the default model. `WALLFACER_SMALL_MODEL` names another one.
 
 An agent with a model of its own always uses it. Otherwise the model of the task or chat counts, and then the one here.
 
@@ -90,11 +92,11 @@ The keyring has to be unlocked when you save a key and whenever an agent starts.
 
 To move the keys back into `.env`, choose **Settings file** while the keyring can be opened. An `.env` file whose keys are in a keyring is not enough to set up another computer: enter the keys there again.
 
-### Appearance
+### General
 
 - **Theme**: Light, Dark, or System (as the computer is). The menu at the bottom of the navigation has the same choice; it is stored at `wallfacer-theme` in browser storage.
 - **Colors**: named palettes for the whole console, in both themes. `Graphite`, the default, has greys only. `Midnight` has a dark blue sidebar and `Wine` a dark red one. Stored at `wallfacer-palette`; the choice is per browser.
-- **Send**: the key that sends in a chat, Enter or `Cmd+Enter` (`Ctrl+Enter` outside macOS). `Shift+Enter` begins a new line, and so does Enter alone when it does not send. Stored at `wallfacer-chat-send-mode`.
+- **Send with**: the key that sends in a chat, Enter or `Cmd+Enter` (`Ctrl+Enter` outside macOS). `Shift+Enter` begins a new line, and so does Enter alone when it does not send. Stored at `wallfacer-chat-send-mode`.
 
 ### Notifications
 
@@ -119,7 +121,7 @@ You are told of each thing once. Several that come together are one notification
 
 Slack brings a notification to your phone when you are not at the computer. It gets one when nobody has used Wallfacer for two minutes, and none that you have seen here: once you use the page again, what waits is not sent. Notifications that come together are one message.
 
-1. Press **Connect…** and **Create app**, choose your Slack there and press **Create**. The app belongs to you, and the only thing it can do is write to the place that you choose.
+1. Press **Slack** and **Create app**, choose your Slack there and press **Create**. The app belongs to you, and the only thing it can do is write to the place that you choose.
 2. In the app, open **Incoming Webhooks** and switch on **Activate Incoming Webhooks**, if it is off. Press **Add New Webhook to Workspace**, choose your own name and press **Allow**. An administrator of your Slack may have to approve the app.
 3. Copy the address under **Webhook URLs for Your Workspace**, enter it here and press **Connect**. A first message arrives at once.
 
@@ -197,8 +199,8 @@ For **Service**, enter its address, the name of a model and your key. It can be 
 
 **Record** beside **Test** records up to 10 seconds and shows the transcription.
 
-- **Language**: detected automatically. Choose one if everybody speaks the same language; short sentences are recognized better then.
-- **Keep**: until transcribed, for 7 or 30 days, or until deleted. A change applies to new recordings. Recordings without a transcript are always kept.
+- **Language**: detected automatically. Choose one if everybody speaks the same language; short sentences are recognized better then. It is there once somebody transcribes.
+- A recording is deleted when it has been transcribed. One without a transcript is always kept. To keep new ones longer, set `keep` in `~/.wallfacer/recording.json` to `week` (7 days), `month` (30 days) or `note` (until you delete them) while Wallfacer is stopped.
 
 ### This computer
 

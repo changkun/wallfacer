@@ -7,6 +7,7 @@ import { shortPath } from '../lib/workspaceName';
 import FolderChooser from '../shell/FolderChooser.vue';
 import { call, type BodyOf } from '../stores/call';
 import { useAction } from '../ui/action';
+import AppIcon from '../ui/AppIcon.vue';
 import AppSwitch from '../ui/AppSwitch.vue';
 import CommandLine from '../ui/CommandLine.vue';
 import { keepFresh } from '../ui/keepFresh';
@@ -71,7 +72,7 @@ const restoring = ref(false);
             <span class="row-title">Latest</span>
             <span class="row-help">{{ dateTime(now.last.at) }} · {{ bytes(now.last.bytes) }}</span>
           </span>
-          <button type="button" class="btn quiet" :aria-expanded="restoring" @click="restoring = !restoring">Restore…</button>
+          <button type="button" class="btn quiet" :aria-expanded="restoring" @click="restoring = !restoring">Restore <AppIcon :name="restoring ? 'chevron-down' : 'chevron-right'" :size="12" /></button>
         </div>
         <div v-if="restoring" class="row">
           <span class="row-main">

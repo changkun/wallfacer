@@ -17,7 +17,7 @@ export const docIndex: DocEntry[] = [
   { slug: 'guide/preview', title: "Preview", section: "Use Wallfacer", desc: "Start the app of a task and try the change before you merge it." },
   { slug: 'guide/chat', title: "Chat", section: "Use Wallfacer", desc: "Talk to an agent about the project, and let it write specs and tasks." },
   { slug: 'guide/plan', title: "Plan", section: "Use Wallfacer", desc: "Write specs, comment on them, and turn them into tasks." },
-  { slug: 'guide/plan-map', title: "The map of the plan", section: "Use Wallfacer", desc: "All specs and tasks in one graph, with what holds up what." },
+  { slug: 'guide/plan-map', title: "The map of the plan", section: "Use Wallfacer", desc: "All specs and tasks in their order, with what holds up what." },
   { slug: 'guide/comments', title: "Comments", section: "Use Wallfacer", desc: "Comment on lines of a spec, code or a change, and an agent makes the edit." },
   { slug: 'guide/agent-graph', title: "Agents and workflows", section: "Use Wallfacer", desc: "Create agents, combine them into workflows, and try them." },
   { slug: 'guide/schedule', title: "Schedule", section: "Use Wallfacer", desc: "What is coming, reminders, and work that starts at a time." },

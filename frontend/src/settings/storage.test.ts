@@ -46,7 +46,7 @@ it('tells why nothing was freed', async () => {
 
 it('counts again when the person comes back to the page', async () => {
   const { state } = await open({ bytes: GB, tasks: 0 });
-  await press('Appearance');
+  await press('Notifications');
   state.is = { bytes: 2 * GB, tasks: 1 };
   await press('This computer');
   await expect.poll(card).toContain('2 GB');

@@ -349,6 +349,14 @@ describe('what a component may set by itself', () => {
     expect(blocksOf(read('src/ui/PageTabs.vue').split('<style scoped>')[1]!).find((r) => r.on === '.page-tabs')?.does).toContain('min-height: var(--touch)');
   });
 
+  // What a finger presses is higher than the line, and would lie over the line above.
+  it('the last run of a routine lies over nothing of its name on a phone', () => {
+    const wrapped = read('src/routines/RoutineRow.vue').split('@media (max-width: 720px) {')[1]!;
+    const area = blocksOf(wrapped).find((r) => r.on === '.routine__last > a::after')?.does;
+    expect(area).toContain('top: 0;');
+    expect(area).toContain('transform: translateX(-50%);');
+  });
+
   // The rules that name a token, as "file selector".
   const where = (token: string) => [...walk(resolve(root, 'src'), '.vue'), ...walk(resolve(root, 'src'), '.css')].map(rel).flatMap((file) => {
     const whole = read(file);
@@ -460,10 +468,18 @@ describe('what a component may set by itself', () => {
     expect(sizes, 'sizes that have a token').toEqual([]);
   });
 
-  // A date that is chosen makes the line longer than a phone is wide.
-  it('the options of a task stay in one line on a phone, and its schedule has rows for a finger', () => {
+  // With a width of nothing the bar stayed in the line of the text and under it, so Save of a new note could not be pressed.
+  it('the bar of a field at the foot has a width of its own, which puts it below the text', () => {
+    expect(rules.find(({ at }) => at === 'foot-field.css .md-field--writing > .prompt-box__bar')!.does).toMatch(/flex: 1 1 \d{2,}px;/);
+  });
+
+  it('a sheet is not cut at its round corners, where a browser would lose the fade of the field at its foot', () => {
+    expect(rules.filter(({ at }) => at === 'AppDialog.vue .is-sheet').map(({ does }) => does).join()).toContain('overflow: visible;');
+  });
+
+  it('two lines of the options of a task leave each other the room of a finger, and its schedule has rows for one', () => {
     const onPhone = read('src/task/OptionLine.vue').split('@media (max-width: 860px) {')[1]!;
-    expect(onPhone).toMatch(/\.option-line \{\s*flex-wrap: nowrap;\s*overflow-x: auto;/);
+    expect(onPhone).toMatch(/\.option-line \{\s*row-gap: calc\(var\(--touch\) - var\(--h-control-sm\)\);/);
     expect(rules.find(({ at }) => at === 'ScheduleField.vue .schedule-field__ways > button')!.does).toContain('var(--touch)');
   });
 

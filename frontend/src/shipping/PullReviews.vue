@@ -88,7 +88,7 @@ const answering = ref('');
   flex-wrap: wrap;
   align-items: center;
   gap: 0 8px;
-  min-height: max(28px, var(--touch));
+  min-height: 28px;
   margin: 0;
 }
 .said__who b {
@@ -119,7 +119,7 @@ li > .said > .said__text {
   margin-left: 16px;
 }
 .comment {
-  margin: 4px 0 0 16px;
+  margin: max(4px, var(--touch) * 0.4) 0 0 16px;
 }
 .comment--resolved {
   opacity: 0.6;
@@ -137,10 +137,10 @@ li > .said > .said__text {
   .said > .btn {
     order: 1;
     justify-self: start;
-    margin: calc(var(--touch) / 8) 0 calc(var(--touch) / 8) calc(-1 * var(--beside)); /* above and below: what is pressed around it on a phone */
+    margin-left: calc(-1 * var(--beside));
   }
   li > .said > .btn {
-    margin-left: 8px;
+    margin-left: calc(16px - var(--beside));
   }
 }
 </style>

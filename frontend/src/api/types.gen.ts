@@ -1133,10 +1133,11 @@ export interface EnvConfig {
   model: string;
   /** for reviews; empty: the default model */
   review_model: string;
-  /** for titles, summaries and commit messages; empty: see ServerSettings */
+  /** for titles, summaries and commit messages; empty: [harness.Computer.Small] */
   small_model: string;
   max_parallel_tasks: number;
-  max_checks: number;
+  /** of hooks, at the same time; absent while it is the default */
+  max_checks?: number;
   max_agents: number;
   agent_nice: number;
   /** whether the computer is kept awake now */
@@ -3170,11 +3171,6 @@ export interface ServerSettings {
   models: AccountModels[];
   /** of an agent for which nobody has chosen one, or its account */
   model: string;
-  /**
-   * SmallModel is that for titles, summaries and commit messages when nobody has chosen one.
-   * It is absent when Model does them.
-   */
-  small_model?: string;
   /** whether agents can debate the work here; not on Windows */
   debate_supported: boolean;
   terminal_enabled: boolean;

@@ -81,6 +81,12 @@ const notice = async (page) => {
 };
 
 const search = keys('ControlOrMeta+k');
+/** Chooses what is searched. A phone offers it once there is something to look for. */
+const ofType = (name, words) => async (page) => {
+  const type = page.getByRole('radio', { name });
+  if (page.viewportSize().width <= 600) await page.keyboard.type(words);
+  await type.click();
+};
 const write = (text) => (page) => page.getByRole('textbox', { name: 'Message', exact: true }).fill(text);
 
 /** That of the form: the board behind it has a filter of the same name. */
@@ -469,7 +475,8 @@ const letters = async (page) => {
     await route.fulfill({ response: answer, json: { ...page, events: [...page.events, ...said.map(([event_type, data], i) => ({ id: 9000 + i, task_id: TASK.csv, event_type, data, created_at: now() }))] } });
   });
 };
-const hasAsked = (page) => page.getByText(/^Waiting for “/).first().waitFor({ state: 'attached' });
+/** One waits for the other. A card on a phone has one note, and that of the other task has the place of a letter. */
+const hasAsked = (page) => page.getByText(page.viewportSize().width > 768 ? /^Waiting for “/ : 'Paused after 5 turns').first().waitFor({ state: 'attached' });
 
 // Somebody of the organization has asked about a task, and somebody else has seen it.
 const remark = (n, min, text, name) => ({ id: `r${n}`, text, sent: new Date(Date.now() - min * 60_000).toISOString(), ...(name && { person: name, name, unread: min < 60 }) });
@@ -541,9 +548,11 @@ const commentOnLine = (line) => async (page) => {
   await more(/^More for/)(page);
   await item('Comment')(page);
 };
+/** What is written in the open file. Below it can be a field to ask an agent. */
+const textOfFile = (page) => page.locator('.code-editor .cm-content:visible');
 /** Writes into the open file, and into the same file on disk. */
 async function changeBoth(page) {
-  await page.locator('.cm-content').click();
+  await textOfFile(page).click();
   await page.keyboard.type('mine ');
   await page.evaluate(async () => {
     const headers = { Authorization: `Bearer ${window.__WALLFACER__.serverApiKey}` };
@@ -625,7 +634,7 @@ const withComments = givenComments('**/comments', { people: { bo: { name: 'Bo Li
 const openMark = (page) => page.locator('mark').nth(1).click();
 const openBackup = steps(row('internal'), row('entries'), row('backup.go'));
 const writeIn = async (page) => {
-  await page.locator('.cm-content:visible').click();
+  await textOfFile(page).click();
   await page.keyboard.type('mine ');
 };
 /** Goes back to where the page begins, from folder to folder in a narrow window. */
@@ -658,7 +667,7 @@ export const SCENES = {
   'board-empty': { at: '/board', before: withoutTasks },
   'board-list': { at: '/board', before: shownAs({ layout: 'list' }) },
   'board-view': { at: '/board', before: inProjects(), open: tool('View'), wide: true },
-  'board-done': { at: '/board', before: shownAs({ finished: 'week' }), open: press('Finished tasks'), wide: true },
+  'board-finished': { at: '/board', before: shownAs({ finished: 'week' }), open: press('Finished tasks'), wide: true },
   'board-by-project': { at: '/board', before: steps(inProjects(), shownAs({ group: 'project' })) },
   'board-lanes': { at: '/board', before: steps(inProjects(), shownAs({ layout: 'lanes', cards: 'large' })), wide: true },
   'board-line': { at: '/board', before: standsStill, open: steps(lands, press('main')), wide: true },
@@ -692,8 +701,8 @@ export const SCENES = {
   'new-task-files': { at: '/board', open: steps(keys('n'), describe('The export leaves out the last day. See the picture.'), attach) },
   'new-task-issues': { at: '/board', before: onGitHub, open: steps(keys('n'), adds('From issue', 'Issue…'), (page) => page.getByRole('option').first().waitFor()) },
   'new-task-issue': { at: '/board', before: onGitHub, open: steps(keys('n'), adds('From issue', 'Issue…'), (page) => page.getByRole('option', { name: /#41/ }).click(), (page) => page.getByRole('link', { name: /^#41/ }).waitFor()) },
-  trash: { at: '/board', open: press('Trash') },
-  archive: { at: '/board', open: steps(press(/^Archived/), (page) => button(page, /^Archived/).scrollIntoViewIfNeeded()) },
+  trash: { at: '/board', open: steps(inColumn('Done'), press('Trash')) },
+  archive: { at: '/board', open: steps(inColumn('Done'), press(/^Archived/), (page) => button(page, /^Archived/).scrollIntoViewIfNeeded()) },
   'card-menu': { at: '/board', open: press('More for “Report of the month”'), wide: true },
   'task-text-changed': { at: '/board', before: hasOtherText, open: steps(ofTask('Report of the month', 'Edit'), writeOver), refused: 409 },
   automation: { at: '/board', open: tool(/^Automation/) },
@@ -746,7 +755,7 @@ export const SCENES = {
   'shipping-reviews': { at: '/shipping', before: onItsWay, open: steps(press(/^Reviews and checks of Export/), press('Log'), (page) => page.getByText('want Monday').waitFor()) },
   'shipping-release': { at: '/shipping', before: onItsWay, open: press('Release…') },
   'shipping-release-held': { at: '/shipping', before: releaseHeld, open: steps(press('Release…'), press('Release v0.5.0'), (page) => page.getByText('Allow…').waitFor()), refused: 409 },
-  'shipping-failing': { at: '/shipping', before: mainFails, open: press('Checks') },
+  'shipping-failing': { at: '/shipping', before: mainFails, open: press(/^Checks of main/) },
   'shipping-here': { at: '/shipping' },
   'shipping-no-releases': { at: '/shipping', before: neverReleased },
   'shipping-first': { at: '/shipping', before: undecided },
@@ -906,6 +915,7 @@ export const SCENES = {
   'docs-section': { at: '/docs/guide/configuration#sign-in-and-cloud-oidc', settle: 1200 },
   settings: { at: '/settings' },
   'settings-execution': { at: '/settings?tab=execution', before: everySwitch },
+  'settings-execution-changed': { at: '/settings?tab=execution', before: answers('**/api/env', { max_checks: 4 }) },
   'settings-models': { at: '/settings?tab=models' },
   'settings-models-connected': { at: '/settings?tab=models', before: accounts(MARA, SIGNED_IN, { claude: { works: true }, cursor: { works: true } }) },
   'settings-models-failed': {
@@ -917,10 +927,10 @@ export const SCENES = {
   'settings-models-signing-in': { at: '/settings?tab=models', before: accounts({ state: 'waiting', by: undefined }), open: press('Claude') },
   'settings-appearance': { at: '/settings?tab=appearance' },
   'settings-notifications': { at: '/settings?tab=notifications', open: (page) => page.getByRole('switch', { name: 'Daily summary' }).click() },
-  'settings-notifications-ask': { at: '/settings?tab=notifications', notifications: 'default', before: answers('**/api/env', { shows_notices: true }), open: press('Connect…') },
+  'settings-notifications-ask': { at: '/settings?tab=notifications', notifications: 'default', before: answers('**/api/env', { shows_notices: true }), open: press('Slack') },
   'settings-notifications-blocked': { at: '/settings?tab=notifications', notifications: 'denied' },
   'settings-notifications-slack': { at: '/settings?tab=notifications', before: answers('**/api/slack', { connected: true, ended: false }) },
-  'settings-notifications-slack-ended': { at: '/settings?tab=notifications', before: answers('**/api/slack', { connected: true, ended: true }) },
+  'settings-notifications-slack-ended': { at: '/settings?tab=notifications', before: answers('**/api/slack', { connected: true, ended: true }), open: press('Slack') },
   'settings-devices': { at: '/settings?tab=devices', before: devices([{ id: 'd1', name: 'iPhone', added: '2026-12-20T10:00:00Z', seen: new Date().toISOString() }]) },
   'settings-devices-code': { at: '/settings?tab=devices', before: devices([]), open: press('Show code') },
   'settings-devices-here': { at: '/settings?tab=devices', before: answers('**/api/devices', { devices: [], ways: [], command: 'wallfacer run -addr :8403' }) },
@@ -960,12 +970,12 @@ export const SCENES = {
   'project-routines': { at: '/schedule?tab=routines', before: inProjects() },
 
   search: { at: '/board', before: answering, open: search },
-  'search-type': { at: '/board', open: steps(search, (page) => page.getByRole('radio', { name: 'Files' }).click()) },
+  'search-type': { at: '/board', open: steps(search, ofType('Files', 're')) },
   'search-typed': { at: '/board', open: steps(search, (page) => page.keyboard.type('re')), settle: 900 },
   'search-action': { at: '/board', open: steps(search, (page) => page.keyboard.type('new ')), settle: 900 },
   'search-nothing': { at: '/board', open: steps(search, (page) => page.keyboard.type('zebra')), settle: 900 },
   'search-notes': { at: '/board', open: steps(search, (page) => page.keyboard.type('plan the week'), (page) => page.getByRole('radio', { name: 'Notes' }).click()), settle: 900 },
-  'search-events': { at: '/board', open: steps(search, (page) => page.getByRole('radio', { name: 'Events' }).click()), settle: 600 },
+  'search-events': { at: '/board', open: steps(search, ofType('Events', 'release')), settle: 600 },
   'search-actions': { at: '/board', open: steps(search, keys('Alt+Enter')) },
   shortcuts: { at: '/board', open: keys('?') },
   'chat-window': { at: '/board', open: press('Chat'), wide: true },
@@ -1004,7 +1014,7 @@ export const SCENES = {
   'workspace-shipping': { at: '/settings?tab=shipping' },
   'workspace-team': { at: '/settings?tab=team', before: steps(inTwo, opens((state) => ({ ...state, workspace: { ...state.workspace, organization: 'https://wallfacer.example.com/1' } }))) },
   'workspace-linear-teams': { at: '/settings?tab=linear-teams', before: onGitHub },
-  'board-hooks-after': { at: '/board', before: afterMerging, open: steps(inColumn('Done'), (page) => page.getByText('Deploy failed').first().waitFor()) },
+  'board-hooks-after': { at: '/board', before: afterMerging, open: steps(inColumn('Done'), (page) => page.getByText('“Deploy” failed').first().waitFor()) },
   'task-hooks-after': { at: task(TASK.signIn), before: afterMerging, open: (page) => page.getByText('Deploy', { exact: true }).first().waitFor() },
   'board-hooks-to-allow': { at: '/board', before: bringsHooks(), open: (page) => page.getByText('Hooks to allow').first().waitFor() },
   'workspaces-path': {

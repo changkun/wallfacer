@@ -94,7 +94,7 @@ goes to the last chat about the spec that has the focus, or to a new one.
   out. While the agent works, one line says what it does and for how long.
 - `ChatComposer.vue`: a [Markdown field](text-fields.md) and, below its text, what
   the message is about, the model, Stop and Send. The key that sends is chosen in
-  Settings › Appearance, since it is chosen once. The field has the menus for `@`
+  Settings › General, since it is chosen once. The field has the menus for `@`
   and `/`; `mentions.ts` gives the files to other forms too.
 - `WaitingList.vue`: the messages that wait.
 - `ChatTitle.vue`: the name, the cost and the actions, in the bar on the Chat page. A
