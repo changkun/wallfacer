@@ -553,6 +553,13 @@ test.each([[1200, true], [700, false]])('the days of the week are in a bar of %i
   windowIs(width);
   serve({ 'GET /api/schedule': { calendars: CALENDARS, events: [], problems: [] } satisfies Schedule, 'GET /api/flows': [], 'GET /routines/runs': { runs: [] } });
   await show({ render: () => [h(Topbar), h(SchedulePage)] }, { pinia, at: '/schedule?tab=week' });
+test('the line of the present time does not cross out the event that is on', async () => {
+  await open([anEvent({ start: withOffset(Date.now() - 60_000), end: withOffset(Date.now() + 60_000) })], {}, { at: '/schedule?tab=week' });
+  // What comes later in the page lies over what comes before it.
+  const line = document.querySelector('.week__now')!;
+  expect(line.compareDocumentPosition(inWeek(/Review/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
   expect(document.querySelector('header')!.contains(control(/^(Next week|Next days)$/))).toBe(inBar);
 });
 

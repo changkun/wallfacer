@@ -70,6 +70,8 @@ function begin(e: MouseEvent, day: number) {
     <div ref="grid" class="week__hours">
       <div class="week__clock" aria-hidden="true"><span v-for="i in count" :key="i" :style="at(hours[0] + i - 1)">{{ label(hours[0] + i - 1) }}</span></div>
       <div v-for="{ day, timed } in columns" :key="day" class="week__column" @click="begin($event, day)">
+        <!-- Under the entries, whose names it would cross out. Its dot is over them. -->
+        <span v-if="day === today" class="week__now" :style="at(clock(now))" aria-hidden="true" />
         <button
           v-for="p in timed" :key="p.entry.key" type="button" class="week__entry" :class="{ chosen: p.entry.key === chosen, over: p.entry.end <= now, task: p.entry.task }"
           :style="{
@@ -81,7 +83,7 @@ function begin(e: MouseEvent, day: number) {
           <span class="week__title"><AppIcon v-if="p.entry.task" :name="p.entry.task.kind === 'routine' ? 'routines' : 'play'" :size="11" /> {{ p.entry.title }}</span>
           <span v-if="(p.to - p.from) * hourHeight >= 2 * LINE" class="week__time">{{ time(p.entry.start) }}</span>
         </button>
-        <span v-if="day === today" class="week__now" :style="at(clock(now))" aria-hidden="true" />
+        <span v-if="day === today" class="week__dot" :style="at(clock(now))" aria-hidden="true" />
       </div>
     </div>
   </div>
@@ -120,10 +122,18 @@ function begin(e: MouseEvent, day: number) {
 .week__name > b {
   font-weight: var(--fw-medium);
   color: var(--ink);
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
 }
-.week__day.today .week__name,
+.week__day.today .week__name {
+  color: var(--ink);
+}
 .week__day.today b {
-  color: var(--accent);
+  border-radius: 11px;
+  background: var(--accent);
+  color: var(--bg);
 }
 .week__whole,
 .week__entry,
@@ -215,6 +225,16 @@ function begin(e: MouseEvent, day: number) {
   right: 0;
   height: 2px;
   margin-top: -1px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.week__dot {
+  position: absolute;
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: 50%;
   background: var(--accent);
   pointer-events: none;
 }
