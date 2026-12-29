@@ -210,6 +210,12 @@ describe('the text', () => {
     expect(alerts()[0]).not.toContain('list of files');
   });
 
+  it('a file that is no text says so', async () => {
+    await open({ [WS]: [] }, '/plan?spec=specs/wide.md', { 'GET /explorer/file': { binary: true, size: 2048 } });
+    expect(alerts()[0]).toContain('The spec could not be opened. The file is not text in UTF-8.');
+    expect(text()).not.toContain('object');
+  });
+
   it('shows a file whose header the server cannot read, and says so', async () => {
     files[`${WS}/specs/bad.md`] = '---\ntitle: a: [b\n---\n\ntext\n';
     await open({ [WS]: [aSpec('specs/a.md')] }, '/plan?spec=specs/bad.md');
