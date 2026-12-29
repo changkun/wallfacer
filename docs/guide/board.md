@@ -103,14 +103,14 @@ A card shows the next step as a button and the rest in its menu. The open task a
 |---|---|
 | in the backlog | **Start**, **Plan** (work on the text in a chat), **Edit**, **Move to top**, **Delete** |
 | in progress | **Stop**, **Cancel**, **Delete** |
-| waiting | **Accept**, **Resume**, **Test**, **Review**, **Sync**, **Cancel**, **Delete** |
+| waiting | **Merge**, **Resume**, **Test**, **Review**, **Sync**, **Cancel**, **Delete** |
 | merging | **Remove from queue** |
 | failed | **Resume**, **Retry**, **Move to backlog**, **Sync**, **Cancel**, **Delete** |
 | done | **Archive**, **Retry**, **Move to backlog**, **Delete** |
 | cancelled | **Retry**, **Move to backlog**, **Archive**, **Delete** |
 | archived | **Unarchive**, **Delete** |
 
-- **Accept** accepts the work, so that it goes onto its branch; see [Merging](#merging).
+- **Merge** commits the work and brings it onto its branch; see [Merging](#merging). In a workspace that ships by [pull request](shipping.md#pull-requests), the button is **Create pull request**, or **Update pull request** when one is open.
 - **Remove from queue** takes the work out of the queue again. The task waits for you as before.
 - **Stop** ends the turn of the agent. Its changes stay, and the task waits for you.
 - **Resume** goes on in the same session of the agent.
@@ -127,21 +127,21 @@ You can also write to the agent of a task, whether it works, waits, has failed o
 
 ## Merging
 
-Work that you accept is merged into its branch: the one that was checked out in your folder when the task started. Accepted tasks for the same repository are merged one after the other, in the order in which you accepted them. The card says "2nd for main" while the task waits for its turn, and then what is done with it, such as "Rebasing" or "Checking".
+Press **Merge** on a task that waits, and its work goes into its branch: the one that was checked out in your folder when the task started. Tasks for the same repository are merged one after the other, in the order in which you pressed it. The card says "2nd for main" while the task waits for its turn, and then what is done with it, such as "Rebasing" or "Checking".
 
 How work is merged is a choice of the workspace: on this computer only, by a push to the remote, or by a pull request. [Shipping](shipping.md) explains them. A workspace can also have [hooks](workspaces.md#hooks), which are commands that must pass first, such as `make check`. They run on the work together with everything that was merged before it.
 
-Work that was accepted is not lost and does not fail. If it cannot be merged, the others go on, and:
+Work that waits to be merged is not lost and does not fail. If it cannot be merged, the others go on, and:
 
 - **After a conflict or a failed check**, the agent of the task gets a message about it and goes on. The task is merged afterwards, in its old place. After three attempts it waits for you.
-- **When you have to decide**, the task waits, and says why on its card and in full when you open it. Do what it says, then press **Accept** again.
+- **When you have to decide**, the task waits, and says why on its card and in full when you open it. Do what it says, then press **Merge** again.
 
 | The card says | What you can do |
 |---|---|
-| **Needs a commit message** | No agent could write one. **Accept** asks you for it. |
+| **Needs a commit message** | No agent could write one. **Merge** asks you for it. |
 | **Blocked by uncommitted changes** | You have uncommitted changes in a file that the work changes too. Commit them or put them aside. Wallfacer never touches them. |
 | **The remote rejected the push** | The remote does not take the push, for example because the branch is protected. If it takes pull requests only, choose them under [Shipping](shipping.md#setup). |
-| **The pull request was closed** | Someone closed it without merging. **Accept** opens another one. |
+| **The pull request was closed** | Someone closed it without merging. **Create pull request** opens another one. |
 | **Held by a rule** | A [rule of your organization](rules.md) stops it. Open the task to read which one. |
 | **The check failed** | The agent could not make a [hook](workspaces.md#hooks) pass, or the hook could not run. Look at its output in the task. |
 | **Merging into main paused** | Something about the branch has to be settled first. The reason and a button are below the branch in the navigation. See [Branches](workspaces.md#branches). |
@@ -243,7 +243,7 @@ When a test has failed, what it found is there as a message **From Wallfacer**. 
 
 ### Going on after the merge
 
-A task that is done keeps its conversation. Write what else you want, and its agent goes on in the same session, with a new working copy of the branch as it is now. When you accept the work, it is merged a second time. This can be repeated.
+A task that is done keeps its conversation. Write what else you want, and its agent goes on in the same session, with a new working copy of the branch as it is now. When you press **Merge**, it is merged a second time. This can be repeated.
 
 The details beside the tabs list each merge. **Changes** has all commits of the task, and below them the files that have changed since the last one. Tasks that waited for this one do not wait again. If you cancel it now, only the new changes are thrown away.
 
@@ -252,7 +252,7 @@ The details beside the tabs list each merge. **Changes** has all commits of the 
 Agents that work at the same time know of each other. Each one can read which tasks there are, what they are for, and which files they have changed. It can also write to another task of the same workspace, for example to ask whether a function will be renamed. You set nothing up for this, and it works between different models. In a workspace with several [projects](projects.md#what-agents-know-of-each-other), an agent reads the work of its own project, and of the others only which tasks there are.
 
 - **A question** is read when the present turn of the other agent ends. If that task waits for you, it goes on for the answer, as soon as there is room for one more task. The answer comes back in the same way.
-- **The task that asked** waits meanwhile. Its card says "Waiting for an answer from" and the name of the other task. The automation does not test, review or accept it until then. You can: write to it, or press **Accept**.
+- **The task that asked** waits meanwhile. Its card says "Waiting for an answer from" and the name of the other task. The automation does not test, review or merge it until then. You can: write to it, or press **Merge**.
 - **A task that is done, has failed or was cancelled** does not answer. Wallfacer says so in its place, and names the commit when the work is merged.
 - **The same file.** When two tasks at work change the same file, both agents are told. This is often enough to avoid a conflict later.
 

@@ -47,13 +47,13 @@ const groups = computed(() => {
 const open = useOpenWorkspaceStore();
 const workspaces = useWorkspacesStore();
 const recorded = computed(() => open.state?.workspace.recorded ?? true);
-const keeping = useAction(() => workspaces.update(open.id, { recorded: true }), { failed: 'The change was not saved.', done: 'New commits record who accepted the work' });
+const keeping = useAction(() => workspaces.update(open.id, { recorded: true }), { failed: 'The change was not saved.', done: 'New commits record who approved the work' });
 </script>
 
 <template>
   <div class="activity__head">
     <p v-if="!recorded">
-      Commits do not record who accepted the work.
+      Commits do not record who approved the work.
       <button type="button" class="btn quiet" :disabled="keeping.busy()" title="Visible to everyone who can read the repository" @click="keeping.run()">Turn on</button>
     </p>
     <AppSelect v-model="only" class="activity__only" small aria-label="Changes" :options="ONLY" />
