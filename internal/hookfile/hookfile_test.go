@@ -96,6 +96,7 @@ func TestRead_WhyAFileCannotBeUsed(t *testing.T) {
 	for name, c := range map[string]struct{ content, want string }{
 		"an unknown key":                  {"hooks: {}\npreview: {}\n", "Line 2 of neutron.yaml has the unknown key “preview”."},
 		"an unknown key of a hook":        {"hooks:\n  done:\n    - run: make\n      runs: make\n", "Line 4 of neutron.yaml has the unknown key “runs”."},
+		"variables of the person":         {"hooks:\n  landed:\n    - run: make deploy\n      variables: ~/deploy.env\n", "Line 4 of neutron.yaml has the unknown key “variables”."},
 		"an unknown moment":               {"hooks: {maed: [{run: make}]}", "neutron.yaml has the unknown key “maed” in its hooks."},
 		"no YAML":                         {"hooks:\n  done: [\n", "neutron.yaml is not valid YAML, see line 2."},
 		"a key twice":                     {"hooks:\n  done: []\n  done: [{run: make}]\n", "Line 3 of neutron.yaml has the key “done” a second time."},
