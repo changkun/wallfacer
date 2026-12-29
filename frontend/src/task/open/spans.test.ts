@@ -30,6 +30,11 @@ describe('the time of a task', () => {
     });
   });
 
+  it('has the hooks by their names', () => {
+    expect(shown([span('worktree_setup', 'worktree_setup', 0, 2), span('hook', 'npm ci', 2, 30), span('hook', 'Generate', 30, 30.01), span('agent_turn', 'implementation_1', 30, 40)]).steps)
+      .toEqual(['Set up the working copy: 0+2', 'npm ci: 2+28', 'Turn 1: 30+10']);
+  });
+
   it('leaves out the time in which nothing was done', () => {
     expect(shown([span('agent_turn', 'implementation_1', 0, 10), span('feedback_waiting', 'feedback_waiting', 10, 5000), span('agent_turn', 'implementation_2', 5000, 5020)]))
       .toEqual({ steps: ['Turn 1: 0+10', 'Turn 2: 10+20'], working: 30 });

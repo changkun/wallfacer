@@ -372,6 +372,12 @@ describe('the end of the steps', () => {
     expect(line()).toContain('Starting the agent');
   });
 
+  it('names the hook that gets the copy ready', async () => {
+    const hook = { phase: 'hook', label: 'npm ci' };
+    await open(going, { 'GET /tasks/t1/events': historyOf([started, span('span_start'), span('span_end'), event('span_start', hook)]) }, 'activity');
+    expect(line()).toContain('Running npm ci');
+  });
+
   it('leads to a page that the agent made, from the step and from its words', async () => {
     const page = '/kept/one/pages/Release plan.html';
     const { router } = await open(going, {
@@ -458,7 +464,7 @@ describe('messages to the agent', () => {
   });
 
   it('are written in one field, which is on every tab with what is in it', async () => {
-    await open({ worktree_paths: { '/srv/app': '/copy' } }, { 'GET /previews/proposals': { programs: [] }, 'GET /tasks/{id}/review/transcript': new Refusal(404, 'Nobody has reviewed it.') });
+    await open({ worktree_paths: { '/srv/app': '/copy' } }, { 'GET /previews/proposals': { programs: [] }, 'GET /hooks/proposals': { hooks: [] }, 'GET /tasks/{id}/review/transcript': new Refusal(404, 'Nobody has reviewed it.') });
     await fill(box(), 'Half a sentence');
     for (const tab of ['Overview', 'Activity', 'Changes', 'Preview', 'Verification', 'History']) {
       await press(tab);
@@ -508,7 +514,7 @@ describe('messages to the agent', () => {
   });
 
   it('take what the app prints', async () => {
-    openWorkspace('one', ['/srv/app'], { workspace: { ...aWorkspace('one', ['/srv/app']).workspace, programs: [{ name: 'web', folder: '/srv/app', within: '', prepare: '', start: 'make dev', variables: '' }] } });
+    openWorkspace('one', ['/srv/app'], { workspace: { ...aWorkspace('one', ['/srv/app']).workspace, programs: [{ name: 'web', folder: '/srv/app', within: '', start: 'make dev', variables: '' }] } });
     usePreviews().all = [{ of: 't1', started_at: '2026-12-25T10:00:00Z', programs: [{ name: 'web', phase: 'ended', end: 'itself', code: 2, framed: false }] }];
     await open({ worktree_paths: { '/srv/app': '/copy' } }, {}, 'preview');
     FakeStream.of('/previews/').print('Error: no such module\n');
