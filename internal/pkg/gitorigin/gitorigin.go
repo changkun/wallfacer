@@ -20,15 +20,33 @@ import (
 // IsSet reports whether the repository in dir has a remote. The settings tell it where they are
 // as git writes them, and git is asked about all others.
 func IsSet(ctx context.Context, dir string) bool {
+	if set, known := read(dir); known {
+		return set
+	}
+	_, err := address(ctx, dir)
+	return err == nil
+}
+
+// Address returns where the remote of the repository in dir is, or "" when it has none. Git is
+// asked for it because a person can have other settings that replace a part of each address.
+func Address(ctx context.Context, dir string) string {
+	if set, known := read(dir); known && !set {
+		return ""
+	}
+	at, _ := address(ctx, dir) // it fails when there is none
+	return at
+}
+
+func address(ctx context.Context, dir string) (string, error) {
+	return cmdexec.Git(dir, "remote", "get-url", "origin").WithContext(ctx).Output()
+}
+
+// read is IsSet without git, as far as that goes.
+func read(dir string) (set, known bool) {
 	if repo, ok := gitfolder.Beside(dir); ok {
-		if set, known := isSetIn(repo.Common); known {
-			return set
-		}
+		return isSetIn(repo.Common)
 	}
-	if gitfolder.InNone(dir) {
-		return false
-	}
-	return cmdexec.Git(dir, "remote", "get-url", "origin").WithContext(ctx).Run() == nil
+	return false, gitfolder.InNone(dir)
 }
 
 var (
