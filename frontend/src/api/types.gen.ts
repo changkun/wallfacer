@@ -1537,7 +1537,7 @@ export interface GoogleAppSettings {
 export interface Graph {
   nodes: GraphNode[];
   edges: GraphEdge[];
-  /** longest dependency chain (node IDs) */
+  /** longest dependency chain of open work (node IDs) */
   critical_path: string[];
   /** node IDs whose prerequisites are unmet */
   blocked: string[];

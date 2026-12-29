@@ -12,12 +12,12 @@ On the left is the list, on the right what is open: a spec, the roadmap of a fol
 
 - **The list** shows the roadmap and the specs of each folder of the workspace, below the [prompts of the tasks](#task-prompts) in the backlog. **New spec** in the top bar begins one in the chat. Find a spec by its title or path. Which specs are listed, and how, is chosen in [Display](#showing-the-list-your-way). In the list, the arrow keys move, Enter opens and Space selects. Drag the edge to change the width; draw it very narrow, or press the arrow at the top, to hide the list.
 - **A spec** starts with its title and what can be done with it. The filled button is the next step; point at it to read why. Below are its status, its task and pull request, the specs it depends on and the files it affects, and what speaks against the next step, if anything does. Then comes the text.
-- **The contents** of the text, and the comments on it, are in a column beside it. In a narrow window, both are behind a button above the text.
+- **The contents** of the text, and the comments on it, are in a column beside it. In a narrow window, each is behind a button above the text. The one for comments is there once there are some.
 - **The chat** opens above the page with **c**. It knows which spec is open, so `/refine` or `/validate` mean that one.
 
 In a window narrower than 900 pixels, the list and the open page take turns: **All specs** leads back to the list, and **Next steps** above the list to [what you can go on with](#what-comes-next).
 
-In a workspace without specs, **New spec** opens the chat. Write what should be built and send it. A new spec goes to the directory under `specs/` that has most open specs, in the folder of the workspace where that is. The first one goes to `specs/default/`.
+In a workspace without specs, **New spec** opens the chat. While there are no tasks either, the list and **Display** are not there. Write what should be built and send it. A new spec goes to the directory under `specs/` that has most open specs, in the folder of the workspace where that is. The first one goes to `specs/default/`.
 
 ## Showing the list your way
 
@@ -142,7 +142,7 @@ Work that was done without a task has nothing that completes its spec. Send `/wr
 
 ## Finished specs whose code has changed
 
-A complete spec says how the code was when it was built. Plan looks for those whose `affects` files have changed since, and says above the list how many there are: "3 outdated specs. Their code has changed since". Press the row to see only them, and once more to see all again.
+A complete spec says how the code was when it was built. Plan looks for those whose `affects` files have changed since, and shows above the list how many there are, such as **3 outdated specs**. Press the row to see only them, and once more to see all again.
 
 The page of such a spec names the files, and a click opens one. **Mark as stale** changes its status, and **Mark as up to date** confirms that it describes the code as it is now. While the list shows only them, the same button above the list confirms this for all.
 

@@ -253,6 +253,40 @@ func TestBuild_CriticalPath(t *testing.T) {
 	}
 }
 
+// Nothing waits for what is over, so it is not on the way of what is left.
+func TestBuild_CriticalPathHasOnlyOpenWork(t *testing.T) {
+	is := func(path string, status spec.Status, on ...string) spec.NodeResponse {
+		return spec.NodeResponse{Path: path, IsLeaf: true, Spec: spec.Spec{Status: status, DependsOn: on}}
+	}
+	chain := func(paths ...string) []string {
+		ids := []string{}
+		for _, p := range paths {
+			ids = append(ids, SpecID(p))
+		}
+		return ids
+	}
+	for _, c := range []struct {
+		name  string
+		specs []spec.NodeResponse
+		tasks []store.Task
+		want  []string
+	}{
+		{"finished specs", []spec.NodeResponse{is("a", spec.StatusComplete), is("b", spec.StatusComplete, "a"), is("c", spec.StatusComplete, "b"), is("d", spec.StatusDrafted), is("e", spec.StatusDrafted, "d")}, nil, chain("d", "e")},
+		{"a finished one in between", []spec.NodeResponse{is("a", spec.StatusDrafted), is("b", spec.StatusComplete, "a"), is("c", spec.StatusDrafted, "b")}, nil, chain()},
+		{"an archived one", []spec.NodeResponse{is("a", spec.StatusArchived), is("b", spec.StatusStale, "a")}, nil, chain()},
+		{"tasks that are done, cancelled or archived", nil, []store.Task{
+			{ID: t1, Status: store.TaskStatusDone},
+			{ID: t2, Status: store.TaskStatusCancelled, DependsOn: []string{t1.String()}},
+			{ID: t3, Status: store.TaskStatusFailed, Archived: true, DependsOn: []string{t2.String()}},
+			{ID: t4, Status: store.TaskStatusBacklog, DependsOn: []string{t3.String()}},
+		}, chain()},
+	} {
+		if got := Build(c.specs, c.tasks, true).CriticalPath; !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: critical path = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
 func TestBuild_CriticalPathIgnoresContainmentStar(t *testing.T) {
 	// A parent with many dependency-less children has no real dependency chain;
 	// containment hops must not fabricate one.
