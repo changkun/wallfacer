@@ -3,12 +3,11 @@
 // told; once it is one, its state, and a press opens it.
 import { computed, nextTick, ref } from 'vue';
 import { RouterLink } from 'vue-router';
-import { api } from '../api/client';
 import type { Task } from '../api/types';
 import { TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import type { Inside } from '../lib/paths';
-import { inWorkspace } from '../stores/openWorkspace';
+import { call } from '../stores/call';
 import { useTaskStore } from '../stores/tasks';
 import { useTaskActions } from '../task/actions';
 import { taskName } from '../task/dependencies';
@@ -34,7 +33,7 @@ const { run } = useTaskActions();
 const row = ref<HTMLElement | null>(null);
 const making = useAction(async (start: boolean) => {
   const { title, text: prompt, id: proposal } = props.task;
-  const task = await api<Task>('POST', inWorkspace('/tasks'), { title, prompt, from_chat: { chat: props.chat, proposal } });
+  const task = await call('POST /tasks', { body: { title, prompt, from_chat: { chat: props.chat, proposal } } });
   tasks.put(task);
   await nextTick();
   row.value?.querySelector('a')?.focus(); // the button that was pressed is gone

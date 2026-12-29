@@ -1,14 +1,13 @@
 // What the page knows of each chat beside its place in the list: its messages,
 // the answer that is being written, and what the browser keeps of it.
 import { effectScope, markRaw, onScopeDispose, reactive, shallowReactive } from 'vue';
-import { api } from '../api/client';
 import type { AttachedFile, ChatMessage } from '../api/types';
+import { call } from '../stores/call';
 import { useResource, type Resource } from '../ui/resource';
 import { titleFrom } from './chatList';
 import { useCommands } from './commands';
 import { onKeptElsewhere, readKept, writeKept, type Kept } from './kept';
 import type { Turn } from './turn';
-import { inWorkspace } from '../stores/openWorkspace';
 
 /** The chat that begins with the next message. The server knows nothing of it yet. */
 export const NEW = 'new';
@@ -17,8 +16,6 @@ export const newAbout = (task: string) => `task:${task}`;
 export const isNew = (key: string) => key === NEW || key.startsWith('task:');
 /** The task that a new chat will be about, or ''. */
 export const taskOfNew = (key: string) => (key.startsWith('task:') ? key.slice(5) : '');
-
-export const messagesUrl = (id: string, what = '') => inWorkspace(`/agent/messages${what}?thread=${encodeURIComponent(id)}`);
 
 /** What has the files of a chat, for filesOf. */
 export const chatFiles = (id: string) => `/agent/sessions/${encodeURIComponent(id)}`;
@@ -80,9 +77,7 @@ export function useTalks(workspace: () => string, changed: (key: string) => stri
         if (isNew(key)) return [];
         // Read before the messages are, so that one that comes meanwhile counts as new.
         const now = changed(key);
-        const last = have.at(-1);
-        const from = last ? `&from=${encodeURIComponent(last.timestamp)}` : '';
-        const messages = await api<ChatMessage[] | null>('GET', messagesUrl(key) + from, undefined, signal);
+        const messages = await call('GET /agent/messages', { query: { thread: key, from: have.at(-1)?.timestamp }, signal });
         loaded = now;
         return joined(have, messages ?? []);
       }))!;

@@ -45,10 +45,10 @@ var (
 
 type sendMessageRequest struct {
 	Message     string `json:"message"`
-	FocusedSpec string `json:"focused_spec"` // what the message is about,
-	FocusedTask string `json:"focused_task"` // at most one of the two
-	Thread      string `json:"thread"`       // else ?thread=, else the active chat
-	Model       string `json:"model"`        // else the one of the settings
+	FocusedSpec string `json:"focused_spec,omitzero"` // what the message is about,
+	FocusedTask string `json:"focused_task,omitzero"` // at most one of the two
+	Thread      string `json:"thread"`                // else ?thread=, else the active chat
+	Model       string `json:"model,omitzero"`        // else the one of the settings
 	// Files are the ones that go with it and wait in the workspace, see KeepFile.
 	Files []uuid.UUID `json:"files"`
 }

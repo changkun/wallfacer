@@ -3,11 +3,12 @@
 // pages show the same.
 import { defineStore } from 'pinia';
 import { computed, markRaw, onScopeDispose, reactive, ref, watch } from 'vue';
-import { api, ApiError } from '../api/client';
-import type { ChatAcknowledgement, ChatPromptUndoResult, ChatSession, ChatSessionList, ChatUndoResult } from '../api/types';
+import { ApiError } from '../api/client';
+import type { ChatSession } from '../api/types';
 import { getStored, removeStored, setStored } from '../lib/storage';
 import { inProject, useProjectsStore } from '../projects/projects';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { call } from '../stores/call';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
@@ -15,12 +16,11 @@ import { useResource } from '../ui/resource';
 import { useToastStore } from '../ui/toast';
 import { isUnnamed, newestFirst, titleFrom } from './chatList';
 import { useSending } from './sending';
-import { isNew, messagesUrl, NEW, taskOfNew, useTalks, type Message } from './talks';
+import { isNew, NEW, taskOfNew, useTalks, type Message } from './talks';
 
 /** Set while the person is in a new chat, for the next visit. */
 const AT_NEW = 'wallfacer-chat-at-new';
 const POLL_MS = 3000;
-const chatUrl = (id: string) => inWorkspace(`/agent/sessions/${encodeURIComponent(id)}`);
 
 export const useChatStore = defineStore('chats', () => {
   const workspace = useOpenWorkspaceStore();
@@ -39,7 +39,7 @@ export const useChatStore = defineStore('chats', () => {
   const list = useResource(async (signal) => {
     const asked = tick();
     if (!workspace.id) return { chats: [], active: '', busy: '', asked };
-    const answer = await api<ChatSessionList>('GET', inWorkspace('/agent/sessions?includeArchived=true'), undefined, signal);
+    const answer = await call('GET /agent/sessions', { query: { includeArchived: true }, signal });
     return { chats: answer.threads, active: answer.active_id, busy: answer.busy_thread_id, asked };
   });
   const all = computed(() => list.data.value?.chats ?? []);
@@ -86,7 +86,7 @@ export const useChatStore = defineStore('chats', () => {
     // Another tab may have gone on with it.
     if (talks.known(key)) void talk(key).history.reload();
     // Only remembers it for the next visit, so a failure is of no concern.
-    api('PATCH', chatUrl(key), { state: 'active' }).catch(() => {});
+    call('PATCH /agent/sessions/{id}', { id: key, body: { state: 'active' } }).catch(() => {});
   }
 
   // The person looks at other work now. A chat that is opened by a link stays, whatever it is of.
@@ -106,9 +106,9 @@ export const useChatStore = defineStore('chats', () => {
   async function create(key: string, message: Message): Promise<string> {
     const id = taskOfNew(key);
     const task = id && tasks.find(id);
-    const chat = await api<ChatSession>('POST', inWorkspace('/agent/sessions'), id
+    const chat = await call('POST /agent/sessions', { body: id
       ? { focused_task: id, ...(task && { name: titleFrom(`Prompt of ${taskName(task)}`) }) }
-      : inProject(projectFor(message)));
+      : inProject(projectFor(message)) });
     put(chat);
     talks.title(chat.id, message);
     // What was typed while the chat was made goes with it.
@@ -140,24 +140,24 @@ export const useChatStore = defineStore('chats', () => {
   // --- What a person does with a chat ----------------------------------------------
 
   async function rename(id: string, name: string) {
-    put(await api<ChatSession>('PATCH', chatUrl(id), { name }));
+    put(await call('PATCH /agent/sessions/{id}', { id, body: { name } }));
   }
 
   async function setArchived(id: string, on: boolean) {
-    put(await api<ChatSession>('PATCH', chatUrl(id), { state: on ? 'archived' : 'visible' }));
+    put(await call('PATCH /agent/sessions/{id}', { id, body: { state: on ? 'archived' : 'visible' } }));
     if (!on) return;
     if (open.value === id) choose(newestFirst(shown.value)[0]?.id ?? NEW);
     if (planning.value === id) planning.value = NEW;
   }
 
   async function remove(id: string) {
-    await api('DELETE', chatUrl(id));
+    await call('DELETE /agent/sessions/{id}', { id });
     talks.forget(id);
     await list.reload();
   }
 
   async function clear(id: string) {
-    await api<ChatAcknowledgement>('DELETE', messagesUrl(id));
+    await call('DELETE /agent/messages', { query: { thread: id } });
     talks.forget(id);
     await list.reload();
   }
@@ -166,7 +166,7 @@ export const useChatStore = defineStore('chats', () => {
   async function undo(id: string, rounds: number[]): Promise<string> {
     const taken = (from: number) => keep(id, { undone: [...new Set([...kept(id).undone, ...rounds.filter((r) => r >= from)])] });
     try {
-      const done = await api<ChatUndoResult | ChatPromptUndoResult>('POST', inWorkspace(`/agent/undo?thread=${encodeURIComponent(id)}`));
+      const done = await call('POST /agent/undo', { query: { thread: id } });
       const prompt = 'reverted_round' in done;
       taken(prompt ? done.reverted_round : done.round);
       return prompt ? 'The task has its earlier prompt again.' : 'What this answer changed is as it was before.';

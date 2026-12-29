@@ -4,12 +4,12 @@
 // ready there is nobody to ask.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
-import { api } from '../api/client';
 import type { ChatStart } from '../api/types';
 import { plural } from '../lib/format';
 import { someReady } from '../models/models';
+import { call } from '../stores/call';
 import { useConfigStore } from '../stores/config';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppIcon from '../ui/AppIcon.vue';
 import type { IconName } from '../ui/icons';
 import LoadState from '../ui/LoadState.vue';
@@ -26,7 +26,7 @@ const config = useConfigStore();
 const workspace = useOpenWorkspaceStore();
 const ready = computed(() => someReady(config.server));
 const starts = useResource(
-  (signal) => api<ChatStart[]>('GET', inWorkspace(`/agent/starts${props.spec ? `?spec=${encodeURIComponent(props.spec)}` : ''}`), undefined, signal),
+  (signal) => call('GET /agent/starts', { query: { spec: props.spec || undefined }, signal }),
   { reloadOn: [() => props.spec], forgetOn: [() => workspace.id] },
 );
 function press({ command }: ChatStart) {

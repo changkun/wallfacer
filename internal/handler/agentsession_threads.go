@@ -252,9 +252,9 @@ func (b *Board) ListAgentSessions(w http.ResponseWriter, r *http.Request) {
 }
 
 type createThreadRequest struct {
-	Project     string `json:"project"`
-	Name        string `json:"name"`         // else "Chat N"
-	FocusedTask string `json:"focused_task"` // makes it a chat about this task
+	Project     string `json:"project,omitzero"`
+	Name        string `json:"name,omitzero"`         // else "Chat N"
+	FocusedTask string `json:"focused_task,omitzero"` // makes it a chat about this task
 }
 
 // CreateAgentSession creates a chat. The body is optional.
@@ -286,7 +286,7 @@ func (b *Board) CreateAgentSession(w http.ResponseWriter, r *http.Request) {
 
 type patchThreadRequest struct {
 	Name  *string `json:"name"`
-	State string  `json:"state"`
+	State string  `json:"state,omitzero"`
 }
 
 // PatchAgentSession changes one thing about a chat and returns it: its name, or

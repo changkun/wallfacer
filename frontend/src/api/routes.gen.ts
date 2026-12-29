@@ -712,13 +712,13 @@ export interface Routes {
     body: {
       message: string;
       /** what the message is about, */
-      focused_spec: string;
+      focused_spec?: string;
       /** at most one of the two */
-      focused_task: string;
+      focused_task?: string;
       /** else ?thread=, else the active chat */
       thread: string;
       /** else the one of the settings */
-      model: string;
+      model?: string;
       /** Files are the ones that go with it and wait in the workspace, see KeepFile. */
       files?: string[];
     };
@@ -760,11 +760,11 @@ export interface Routes {
   /** Create a new agent session. */
   'POST /agent/sessions': {
     body?: {
-      project: string;
+      project?: string;
       /** else "Chat N" */
-      name: string;
+      name?: string;
       /** makes it a chat about this task */
-      focused_task: string;
+      focused_task?: string;
     };
     answer: ChatSession;
   };
@@ -772,7 +772,7 @@ export interface Routes {
   'PATCH /agent/sessions/{id}': {
     body: {
       name?: string | null;
-      state: string;
+      state?: string;
     };
     answer: ChatSession;
   };

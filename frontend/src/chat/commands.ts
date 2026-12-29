@@ -1,16 +1,13 @@
 // The commands of a chat: what "/" offers, and what a message that is one is called.
 import { defineStore } from 'pinia';
-import { api } from '../api/client';
 import type { ChatCommand } from '../api/types';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { call } from '../stores/call';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useResource } from '../ui/resource';
 
 export const useCommands = defineStore('chatCommands', () => {
   const workspace = useOpenWorkspaceStore();
-  const list = useResource(
-    async (signal) => await api<ChatCommand[] | null>('GET', inWorkspace('/agent/commands'), undefined, signal) ?? [],
-    { reloadOn: [() => workspace.id] },
-  );
+  const list = useResource((signal) => call('GET /agent/commands', { signal }), { reloadOn: [() => workspace.id] });
 
   /** The commands, asked for once more when they are not there. */
   async function all(): Promise<ChatCommand[]> {

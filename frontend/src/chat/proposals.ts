@@ -1,9 +1,8 @@
 // The tasks that an agent proposes in an answer. It writes each as a block of its own, which
 // says what the agent of the task will be told; see internal/agentsession/chat.md.
 import { computed, type ComputedRef } from 'vue';
-import { api } from '../api/client';
 import type { Task } from '../api/types';
-import { inWorkspace } from '../stores/openWorkspace';
+import { call } from '../stores/call';
 import { useTaskStore } from '../stores/tasks';
 import { useResource, type Resource } from '../ui/resource';
 import { isNew } from './talks';
@@ -82,10 +81,11 @@ export interface Proposed {
  */
 export function useProposed(chat: () => string, wanted: () => boolean): Proposed {
   const tasks = useTaskStore();
-  const loading = useResource(
-    async (signal) => (isNew(chat()) || !wanted() ? [] : await api<Task[] | null>('GET', inWorkspace(`/tasks?chat=${encodeURIComponent(chat())}`), undefined, signal) ?? []),
-    { forgetOn: [chat, wanted] },
-  );
+  const loading = useResource(async (signal) => {
+    if (isNew(chat()) || !wanted()) return [];
+    const found = await call('GET /tasks', { query: { chat: chat() }, signal });
+    return Array.isArray(found) ? found : found.tasks;
+  }, { forgetOn: [chat, wanted] });
   const made = computed(() => {
     const all = [...loading.data.value ?? [], ...tasks.tasks];
     return new Map(all.flatMap((t): [string, Task][] => {

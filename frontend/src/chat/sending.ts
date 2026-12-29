@@ -3,13 +3,13 @@
 // comes. One reader follows the answer for the whole console, whichever page
 // shows the chat.
 import { computed, onScopeDispose, ref } from 'vue';
-import { api, ApiError } from '../api/client';
+import { ApiError } from '../api/client';
 import type { ChatAcknowledgement, ChatSession, WaitingChatMessage } from '../api/types';
 import { idsOf } from '../attachments/files';
+import { call } from '../stores/call';
 import { followTurn } from './follow';
-import { isNew, messagesUrl, type Message, type Talk, type Talks } from './talks';
+import { isNew, type Message, type Talk, type Talks } from './talks';
 import { nothingYet } from './turn';
-import { inWorkspace } from '../stores/openWorkspace';
 
 interface Around {
   talks: Talks;
@@ -131,7 +131,7 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
     const mine = talk(id);
     mine.stopping = true;
     try {
-      await api<ChatAcknowledgement>('POST', messagesUrl(id, '/interrupt'));
+      await call('POST /agent/messages/interrupt', { query: { thread: id } });
     } catch (e) {
       mine.stopping = false;
       // Without a running answer there is nothing to stop: it was complete already.
@@ -151,13 +151,13 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
     posting.value = id;
     let status: ChatAcknowledgement['status'];
     try {
-      ({ status } = await api<ChatAcknowledgement>('POST', inWorkspace('/agent/messages'), {
+      ({ status } = await call('POST /agent/messages', { body: {
         thread: id,
         message: text,
         ...(files.length && { files: idsOf(files) }),
         ...(model && { model }),
         ...(task ? { focused_task: task } : spec && { focused_spec: spec }),
-      }));
+      } }));
     } catch (e) {
       mine.sent = null;
       posting.value = '';
@@ -204,7 +204,7 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
   /** Takes a message back before the agent has it; with `edit` into the field. */
   async function takeBack(id: string, { id: item, text, files = [] }: WaitingChatMessage, edit: boolean) {
     try {
-      await api<ChatAcknowledgement>('DELETE', inWorkspace(`/agent/sessions/${encodeURIComponent(id)}/messages/${encodeURIComponent(item)}`));
+      await call('DELETE /agent/sessions/{id}/messages/{message}', { id, message: item });
     } finally {
       await ask();
     }
