@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // An agent or a workflow in the list of them: its mark, its name, what is said of it, and how
-// its last runs ended. A press anywhere opens it.
+// its last run ended. A press anywhere opens it.
 import type { RouteLocationRaw } from 'vue-router';
-import type { Glyph } from '../lib/labels';
-import RunStrip from '../ui/RunStrip.vue';
+import LastRun from './LastRun.vue';
+import type { Run } from './usage';
 
-defineProps<{ to: RouteLocationRaw; name: string; runs: Glyph[]; title?: string }>();
+defineProps<{ to: RouteLocationRaw; name: string; run?: Run; title?: string }>();
 </script>
 
 <template>
@@ -15,7 +15,7 @@ defineProps<{ to: RouteLocationRaw; name: string; runs: Glyph[]; title?: string 
       <RouterLink class="overview-row__name" :to="to">{{ name }}</RouterLink>
       <span class="overview-row__about"><slot /></span>
     </span>
-    <RunStrip v-if="runs.length" class="row-end" :runs="runs" />
+    <LastRun v-if="run" class="row-end" :run="run" />
   </li>
 </template>
 

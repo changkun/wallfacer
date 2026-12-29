@@ -7,6 +7,7 @@ import { Decoration, EditorView, keymap, WidgetType, type DecorationSet } from '
 import { renderMarkdown } from '../../lib/markdown';
 import { enhanceMermaid } from '../diagram/diagrams';
 import { BEGUN } from './formats';
+import { isPart, setParts } from './parts';
 
 type SyntaxNode = ReturnType<ReturnType<typeof syntaxTree>['resolveInner']>;
 
@@ -137,7 +138,7 @@ class Drawing {
     else if (name === 'URL') { if (!['Link', 'Image', 'LinkReference'].includes(node.parent!.name)) this.#shown.push(LINK.range(from, to)); }
     else if (name === 'Escape') { if (!this.#touched(from, to)) this.#hide(from, from + 1); }
     else if (name === 'OrderedList') this.#count(node);
-    else if (name === 'ListItem') this.#item(node);
+    else if (name === 'ListItem') { if (isPart(this.state, node.from)) return false; this.#item(node); }
     else if (name === 'Blockquote') for (const look of this.#looksIn(from, to)) look.classes.add('md-quote');
     else if (name === 'QuoteMark') this.#swallow(from, to + (this.#text(to, to + 1) === ' ' ? 1 : 0));
     else if (name === 'HorizontalRule') { if (!this.#touched(from, to)) this.#shown.push(Decoration.replace({ widget: new Rule() }).range(from, to)); }
@@ -278,7 +279,7 @@ const focusField = StateField.define<boolean>({
 const layerField = StateField.define<Layer>({
   create: (state) => new Drawing(state, state.field(focusField)).layer(),
   update(layer, tr) {
-    const same = !tr.docChanged && !tr.selection && !tr.effects.some((e) => e.is(setFocused)) && syntaxTree(tr.startState) === syntaxTree(tr.state);
+    const same = !tr.docChanged && !tr.selection && !tr.effects.some((e) => e.is(setFocused) || e.is(setParts)) && syntaxTree(tr.startState) === syntaxTree(tr.state);
     return same ? layer : new Drawing(tr.state, tr.state.field(focusField)).layer();
   },
   provide: (field) => [

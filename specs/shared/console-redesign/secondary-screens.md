@@ -78,23 +78,26 @@ all time.
 
 ### Routines
 
-*Since then the list is a tab of the page Schedule (`routines/RoutineList.vue`), see
-[Schedule](../../intent/before-the-prompt/schedule.md).*
+The list is a tab of the page Schedule (`routines/RoutineList.vue`), see
+[Schedule](../../intent/before-the-prompt/schedule.md). The routines are the tasks of that kind in
+the task store, so it follows the server's stream and shows a change made on the board or in
+another window. The store's own error is shown when the list could not be loaded.
 
-`RoutinesPage.vue` is a `PageFrame` of reading width with one card of rows. The
-routines are the tasks of that kind in the task store, so the list follows the
-server's stream and shows a change made on the board or in another window. The
-store's own error is shown when the list could not be loaded.
+A row (`RoutineRow.vue`) has the name, what the last run brought, and in one line when it runs and
+when that is the next time; at its end the switch and a menu with Run and Delete. What the run
+brought is the state of its task, which a press opens: "1 task, waiting". A task that ended without
+a changed file is "No changes". The tasks that an agent has added to the board are not in that,
+since no task records which run has made it. The workflow is named where it is not the default of the
+workspace. On a narrow screen the result and the times go under the name. `schedule.ts` holds how
+times and runs read and the requests for them; the card on the board uses it too. Deleting is an
+action of `task/actions.ts`, with the trash and Undo.
 
-A row (`RoutineRow.vue`) has the name, the next and the last run and the workflow,
-and at its end the interval, the switch, Run now, Edit and Delete. On a narrow
-screen the controls go under the name. `schedule.ts` holds how an interval and a
-run read and the two requests for them; the board's card uses it too. Deleting
-is an action of `task/actions.ts`, with the trash and Undo.
+A new routine is written in the window of a new task with **Repeat** chosen (`NewRoutine.vue`), so
+there is one form and one draft for all work that is handed over. Without routines, the list has
+examples that open it with a text.
 
-`RoutineDialog.vue` makes and changes a routine with `task/TaskForm.vue`, plus its name
-above the text (`ui/TitleField.vue`). In the mode for routines, **Schedule** in the line
-under the text opens the times alone. `routineForm.ts` turns the form into requests: the text and
+`RoutineDialog.vue` changes a routine with `task/TaskForm.vue`, plus its name above the text
+(`ui/TitleField.vue`) and its last runs. `routineForm.ts` turns the form into requests: the text and
 the limits go to `PATCH /api/routines/{id}`, the interval to its `/schedule`.
 The API takes the workflow and the tags only when a routine is made, so for one that
 exists they are in the line and cannot be pressed. Closing it asks before changes are lost.
@@ -225,9 +228,9 @@ opens `EnlargedDiagram.vue`, a dialog in which it is moved and scaled like the m
 - `src/plan/map/MapPage.test.ts` drives the page: names and states, the filter,
   every action with its questions and refusals, the keyboard. `layout.test.ts`,
   `view.test.ts` and `names.test.ts` cover the drawing without a page.
-- `src/routines/RoutinesPage.test.ts` drives the page as a person does: the list
-  that follows the store, a failed load, the schedule, a new routine and a
-  changed one.
+- `src/routines/RoutineList.test.ts` drives the tab as a person does: the list
+  that follows the store, a failed load, what the last run brought, the schedule, a
+  new routine and a changed one.
 - `src/analytics/analytics.test.ts` drives the page as a person does, and
   `days.test.ts` covers days, bars and marks. `docsIndex.test.ts` stays.
 - `docs/docs.test.ts`, `files/FilesPage.test.ts` for the web pages of agents, and

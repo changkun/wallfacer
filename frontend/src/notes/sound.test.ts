@@ -56,10 +56,10 @@ describe('what is being written down', () => {
 });
 
 describe('what is not written down', () => {
-  it('is kept while nobody does it, and leads to the settings', async () => {
+  it('is kept while nobody does it, and offers the step that is missing', async () => {
     await open({ state: 'kept', problem: 'nobody', seconds: 60 }, {}, false);
-    expect(says()).toContain('The recording is not transcribed: transcription is not set up.');
-    expect(control('Settings').getAttribute('href')).toBe('/settings?tab=recording');
+    expect(says()).toContain('Transcription is not set up. The recording is kept.');
+    expect(control('Set up').getAttribute('href')).toBe('/settings?tab=recording');
     expect(offers('Transcribe')).toBe(false);
   });
 

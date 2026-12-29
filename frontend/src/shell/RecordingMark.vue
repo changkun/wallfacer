@@ -1,6 +1,8 @@
 <script setup lang="ts">
-// Says in the bar of every page that this window records, and ends it.
+// Says in the bar of every page that this window records, and ends it. The page of the note
+// itself has its name already.
 import { computed } from 'vue';
+import { useRoute } from 'vue-router';
 import { playTime } from '../lib/format';
 import { noteLink } from '../lib/links';
 import { useRecorder } from '../recording/recorder';
@@ -11,6 +13,8 @@ import { useAction } from '../ui/action';
 const recorder = useRecorder();
 const workspaces = useWorkspacesStore();
 const opening = useAction(useOpenPage(), { failed: 'The page was not opened.' });
+const route = useRoute();
+const isHere = computed(() => !!recorder.note && workspaces.isActive(recorder.note.workspace) && route.path === noteLink(recorder.note.id).path);
 const name = computed(() => {
   const { note } = recorder;
   if (!note) return '';
@@ -21,7 +25,7 @@ const name = computed(() => {
 <template>
   <section v-if="recorder.note" class="recording" aria-label="Recording">
     <button type="button" class="btn quiet recording__note" :aria-label="name" :title="`Open “${name}”`" @click="opening.run(noteLink(recorder.note.id).path, recorder.note.workspace)">
-      <span class="recording__dot" aria-hidden="true" /><span class="recording__time">{{ playTime(recorder.seconds) }}</span><span class="recording__name topbar__word">{{ name }}</span>
+      <span class="recording__dot" aria-hidden="true" /><span class="recording__time">{{ playTime(recorder.seconds) }}</span><span v-if="!isHere" class="recording__name topbar__word">{{ name }}</span>
     </button>
     <button type="button" class="btn" :disabled="recorder.state === 'ending'" @click="recorder.stop()">{{ recorder.state === 'ending' ? 'Saving…' : 'Stop' }}</button>
   </section>
