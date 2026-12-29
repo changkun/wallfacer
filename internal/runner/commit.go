@@ -239,16 +239,69 @@ func (r *Runner) commitWorktrees(ctx context.Context, task *store.Task, worktree
 	}
 
 	for _, c := range staged {
-		from := c.worktree
-		if foldercopy.Is(from) { // which has a made-up name, in case that the person has none
-			from = c.repo
-		}
-		args := append(append([]string{"-C", c.worktree}, workcopy.Identity(ctx, from)...), "commit", "-m", msg)
-		if out, err := cmdexec.New("git", args...).WithContext(ctx).Combined(); err != nil {
-			return &commitRefused{c.repo, gitFailure("git commit", c.repo, err, out)}
+		if err := c.commit(ctx, msg); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+// commit commits the change. The error is a [*commitRefused].
+func (c *stagedChange) commit(ctx context.Context, msg string) error {
+	from := c.worktree
+	if foldercopy.Is(from) { // which has a made-up name, in case that the person has none
+		from = c.repo
+	}
+	args := append(append([]string{"-C", c.worktree}, workcopy.Identity(ctx, from)...), "commit", "-m", msg)
+	if out, err := cmdexec.New("git", args...).WithContext(ctx).Combined(); err != nil {
+		return &commitRefused{c.repo, gitFailure("git commit", c.repo, err, out)}
+	}
+	return nil
+}
+
+// An unready is work that cannot be committed before its agent has done something.
+type unready struct {
+	text string // for the agent, as the rest of a sentence
+	note string // for the person
+}
+
+func (e *unready) Error() string { return e.note }
+
+// longestRefusal is how much of what git has printed goes to an agent, in bytes.
+const longestRefusal = 4 << 10
+
+// commitAll commits all that is in the working copies of a task, on its branch. An agent writes the
+// message when there is none. The error is an [*unready] when the agent of the task has to do
+// something first. The caller holds the lock of the copies.
+func (r *Runner) commitAll(ctx context.Context, task *store.Task, msg string) error {
+	copies := task.WorktreePaths
+	for _, folder := range slices.Sorted(maps.Keys(copies)) {
+		dir := copies[folder]
+		err := canBeCommitted(ctx, folder, dir)
+		if err == nil && !foldercopy.Is(dir) {
+			err = returnToBranch(ctx, folder, dir, task.BranchName)
+		}
+		if text, note := whatToFinish(err, dir, filepath.Base(folder), task.BranchName); text != "" {
+			return &unready{text, note}
+		}
+		if err != nil {
+			return err
+		}
+	}
+	err := r.commitWorktrees(ctx, task, copies, msg)
+	if errors.Is(err, errNoMessage) {
+		err = r.commitWorktrees(ctx, task, copies, task.Label())
+	}
+	if refused, ok := errors.AsType[*commitRefused](err); ok {
+		return &unready{
+			text: fmt.Sprintf("git rejects the commit in %s:\n\n%s\n\nPut this right.", copies[refused.repo], lastPart(refused.err.Error(), longestRefusal)),
+			note: "Git rejected the commit in " + filepath.Base(refused.repo) + ".",
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("commit the work: %w", err)
+	}
+	return r.captureTaskCommits(ctx, task.ID, task.Turns)
 }
 
 // checkWorktree reports a worktree that is not there, or that is no checkout

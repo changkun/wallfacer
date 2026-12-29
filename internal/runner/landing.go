@@ -671,6 +671,12 @@ func (l *landing) compareCopy(ctx context.Context, p *share) error {
 	if len(p.changes.Clash) == 0 {
 		return nil
 	}
+	return p.clash(p.folder, fmt.Sprintf("Files in %s were also changed by someone else: %s. The agent merges both. Check the result, then %s.", p.name(), few(p.changes.Clash), l.mergeAgain()))
+}
+
+// clash has the agent of a task bring the work in the copy of a folder without git together with
+// what somebody has changed at the place that is named. note is for the person.
+func (p *share) clash(where, note string) error {
 	theirs, err := p.changes.TakeTheirs()
 	if err != nil {
 		return err
@@ -686,8 +692,8 @@ func (l *landing) compareCopy(ctx context.Context, p *share) error {
 	return &toAgent{
 		From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict,
 		Text: fmt.Sprintf("Somebody has changed files in %s that you have changed as well. Bring both changes together in your files. "+
-			"Do not change anything below `.git`. Their version of each file, relative to %s:\n\n%s", p.folder, p.worktree, list.String()),
-		note:   fmt.Sprintf("Files in %s were also changed by someone else: %s. The agent merges both. Check the result, then %s.", p.name(), few(p.changes.Clash), l.mergeAgain()),
+			"Do not change anything below `.git`. Their version of each file, relative to %s:\n\n%s", where, p.worktree, list.String()),
+		note:   note,
 		looked: true,
 	}
 }

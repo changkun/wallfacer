@@ -356,6 +356,11 @@ func relinkFolderCopy(folder, dir string) error {
 // has left go, its files are there, and it hears what is new in the folder of the person.
 func (r *Runner) refreshCopy(t taskRecord, task *store.Task, folder string) error {
 	defer r.copies.Lock(t.id)()
+	return r.readyCopy(t, task, folder)
+}
+
+// readyCopy is refreshCopy for a caller that holds the lock of the task.
+func (r *Runner) readyCopy(t taskRecord, task *store.Task, folder string) error {
 	c := workcopy.Copy{Folder: folder, Dir: task.WorktreePaths[folder]}
 	if isPlain(c) {
 		return workcopy.Unlock(t.ctx, c.Dir)

@@ -336,7 +336,7 @@ func (x *taskRun) end(answer string, err error) {
 	notPassed, sentBack := errors.AsType[*flow.NotPassedError](err)
 	judged, isJudged := errors.AsType[*verdict](err)
 	held, isHeld := errors.AsType[*hookfile.Held](err)
-	refused, isRefused := errors.AsType[*planRefused](err)
+	halted, isStuck := errors.AsType[*stuck](err)
 	switch {
 	case x.history != nil:
 		x.r.failTask(x.taskRecord, commitHistoryFailure(x.history))
@@ -348,9 +348,9 @@ func (x *taskRun) end(answer string, err error) {
 		x.hooksFailed(judged)
 	case isHeld:
 		x.holdFor(held, hooks.Done)
-	case isRefused:
-		x.note(fmt.Sprintf("The agent has written %d plans in a row that cannot be used. Message it to continue.", mostPlans))
-		x.waitAfter(x.store.EndNotPassed(x.ctx, x.id, refused.last))
+	case isStuck:
+		x.note(halted.note)
+		x.waitAfter(x.store.EndNotPassed(x.ctx, x.id, halted.last))
 	case err != nil:
 		x.r.failTask(x.taskRecord, failure{err: err, session: x.session, turns: x.turns, stop: x.stop})
 	default:

@@ -12,7 +12,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -22,7 +21,6 @@ import (
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/parts"
-	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/marked"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/rules"
@@ -30,9 +28,9 @@ import (
 )
 
 const (
-	// mostPlans is how many files in a row an agent writes that cannot be used, before its person
-	// has to look.
-	mostPlans = 3
+	// mostTries is how many times in a row an agent writes a plan that cannot be used, or leaves
+	// work that cannot be committed, before somebody else has to look.
+	mostTries = 3
 	// mostPlanFile is how many bytes of such a file are read. It has room for the longest parts.
 	mostPlanFile = 1 << 20
 )
@@ -42,10 +40,13 @@ func (x *taskRun) maySplit() bool {
 	return !x.task.IsPart() && x.flow.Dynamic && len(x.flow.Steps) == 1 && x.r.rulesOf(x.task).May(rules.Start)
 }
 
-// planRefused is a run whose agent has not come to a plan that can be used.
-type planRefused struct{ last string }
+// A stuck is a run whose agent was told again and again what it has to put right.
+type stuck struct {
+	note string // for the person
+	last string // what the agent was to hear next
+}
 
-func (e *planRefused) Error() string { return "the agent has written no plan that can be used" }
+func (e *stuck) Error() string { return e.note }
 
 // split has other agents do parts of the work when the agent of the task has asked for that at the
 // end of its turn. What the agent has changed is committed for them first, also when it leaves
@@ -62,17 +63,23 @@ func (x *taskRun) split(ctx context.Context) (open bool, err error) {
 		if wrong == "" {
 			return x.hasOpenParts(), nil
 		}
-		if try == mostPlans {
-			return false, &planRefused{wrong}
+		if try == mostTries {
+			return false, &stuck{fmt.Sprintf("The agent has written %d plans in a row that cannot be used. Message it to continue.", try), wrong}
 		}
-		lead, err := x.worker(x.flow.Steps[0])
-		if err != nil {
-			return false, err
-		}
-		if _, err := x.untilAnswered(ctx, lead, "", wrong, paragraphs(lead.fresh, sayLastTurn(x.result), wrong)); err != nil {
+		if err := x.workAgain(ctx, wrong); err != nil {
 			return false, err
 		}
 	}
+}
+
+// workAgain has the first agent of the workflow put something right as part of the same run.
+func (x *taskRun) workAgain(ctx context.Context, what string) error {
+	w, err := x.worker(x.flow.Steps[0])
+	if err != nil {
+		return err
+	}
+	_, err = x.untilAnswered(ctx, w, "", what, paragraphs(w.fresh, sayLastTurn(x.result), what))
+	return err
 }
 
 // hasOpenParts reports whether parts of the task are not over.
@@ -107,7 +114,8 @@ func (x *taskRun) takePlan(ctx context.Context) (wrong string, err error) {
 			return x.refuse(mistakes...), nil
 		}
 	}
-	if wrong, err = x.commitForParts(ctx, task); wrong != "" || err != nil || !found {
+	// Its parts begin with the last commit.
+	if wrong, err = x.commit(ctx, "The parts of your task begin with the last commit, but %s A plan that you have written is used after that."); wrong != "" || err != nil || !found {
 		return wrong, err
 	}
 	split, cancelled := x.changeOf(task, plan)
@@ -262,44 +270,4 @@ func listOf(requirements []string) string {
 		lines[i] = "- " + says
 	}
 	return strings.Join(lines, "\n")
-}
-
-// commitForParts commits what the agent of a task has changed, because its parts begin with the
-// last commit. wrong is what the agent has to do first.
-func (x *taskRun) commitForParts(ctx context.Context, task *store.Task) (wrong string, err error) {
-	defer x.r.copies.Lock(x.id)()
-	for _, folder := range slices.Sorted(maps.Keys(x.worktrees)) {
-		dir := x.worktrees[folder]
-		err := canBeCommitted(ctx, folder, dir)
-		if err == nil && !foldercopy.Is(dir) {
-			err = returnToBranch(ctx, folder, dir, task.BranchName)
-		}
-		if text, note := whatToFinish(err, dir, filepath.Base(folder), task.BranchName); text != "" {
-			x.note(note)
-			return x.commitFirst(text), nil
-		}
-		if err != nil {
-			return "", err
-		}
-	}
-	err = x.r.commitWorktrees(ctx, task, x.worktrees, "")
-	if errors.Is(err, errNoMessage) {
-		err = x.r.commitWorktrees(ctx, task, x.worktrees, task.Label())
-	}
-	if refused, ok := errors.AsType[*commitRefused](err); ok {
-		x.note("Git rejected the commit in " + filepath.Base(refused.repo) + ".")
-		return x.commitFirst(fmt.Sprintf("git rejects the commit in %s:\n\n%s\n\nPut this right.", x.worktrees[refused.repo], lastPart(refused.err.Error(), longestRefusal))), nil
-	}
-	if err != nil {
-		return "", fmt.Errorf("commit what the parts begin with: %w", err)
-	}
-	x.shows.heads = readHeads(ctx, x.worktrees)
-	return "", x.r.captureTaskCommits(ctx, x.id, x.turns)
-}
-
-// longestRefusal is how much of what git has printed goes to an agent, in bytes.
-const longestRefusal = 4 << 10
-
-func (x *taskRun) commitFirst(what string) string {
-	return "The parts of your task begin with the last commit, but " + what + " A plan that you have written is used after that."
 }
