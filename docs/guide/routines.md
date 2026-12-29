@@ -23,7 +23,7 @@ The line under the prompt shows the rest. Press a value to change it:
 
 **Use an example** fills in a prompt that asks for the three most useful improvements of the repository, with a task for each.
 
-A routine can also be made with **New task** on the board, by choosing **Repeatedly** as its schedule, and with **New event** on the schedule.
+A routine can also be made with **New task** on the board, by choosing **Repeat** as its schedule, and with **New event** on the schedule.
 
 A new routine is switched on. It runs every day at 9 unless you change that. With an interval, its first run is one interval after it was made.
 

@@ -3,7 +3,6 @@
 // list of those that there are.
 import { computed, ref, type ComponentPublicInstance } from 'vue';
 import type { TaskStatus } from '../api/types';
-import { plural } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import AppIcon from '../ui/AppIcon.vue';
 import SearchList from '../ui/SearchList.vue';
@@ -23,7 +22,7 @@ const open = defineModel<boolean>('open', { default: false });
 const words = ref('');
 const trigger = ref<ComponentPublicInstance | null>(null);
 const button = computed(() => trigger.value?.$el as HTMLElement | undefined ?? null);
-const text = computed(() => (props.chosen.length ? `Blocked by ${plural(props.chosen.length, 'task')}` : 'Blocked by'));
+const text = computed(() => (props.chosen.length ? `Blocked by ${props.chosen.length}` : 'Blocked by'));
 
 // Work that is under way first: that is what one waits for.
 const ORDER = ['in_progress', 'committing', 'waiting', 'failed', 'backlog', 'done'];
@@ -51,7 +50,7 @@ function toggle(id: string) {
     ref="trigger" inline icon="lock" :text="text" :usual="!chosen.length" :open="open" :title="chosen.map((c) => c.name).join(', ') || undefined"
     @click="open = !open" @keydown.down.prevent="open = true"
   />
-  <SearchList v-model:open="open" v-model:words="words" :anchor="button" :items="found" :chosen="modelValue" label="Find a task" placeholder="Find a task" list-label="Tasks" @choose="toggle($event.key)">
+  <SearchList v-model:open="open" v-model:words="words" :anchor="button" :items="found" :chosen="modelValue" label="Find a task" placeholder="Search" list-label="Tasks" @choose="toggle($event.key)">
     <template #row="{ item }">
       <AppIcon name="check" :size="14" :class="{ off: !modelValue.includes(item.key) }" />
       <StateGlyph v-if="item.status" :glyph="TASK_STATUS[item.status].glyph" :label="TASK_STATUS[item.status].label" :size="14" />

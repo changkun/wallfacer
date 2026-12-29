@@ -235,7 +235,7 @@ describe('doing it', () => {
       expect(land()).toBe(false);
       underRules({ land: 'pull' }, { lands: { '/code/tally': 'pull' } });
       expect(land()).toBe(true);
-      expect(await through(task, 'land', null)).toEqual({ done: false, questions: ['Bypass this rule? In Acme, changes are merged by pull request.'] });
+      expect(await through(task, 'land', null)).toEqual({ done: false, questions: ['Bypass rule? In Acme, changes are merged by pull request.'] });
       expect((await through(task, 'land', 'the site is down')).done).toBe(true);
       expect(server.sent('POST /tasks/a/done')).toEqual([{ anyway: [{ rule: 'land', reason: 'the site is down' }] }]);
     });

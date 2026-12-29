@@ -40,11 +40,11 @@ With several programs, each one also finds the others: a program named `api` is 
 
 | Control | What it does |
 |---|---|
-| **With changes**, **Without changes** | Switches between the working copy and your own folder. Each one is started separately. |
+| **Before**, **After** | Switches between your own folder and the working copy with the changes. Each one is started separately. |
 | The address | Opens the page in a new tab. |
 | **Full**, **Phone** | Shows the page as wide as there is room, or as wide as a phone. |
 | **Output** | What the program prints. It opens automatically when the app exits or has no page. |
-| **Add to message** | Puts the end of the output into your message. You can change it before you send it. |
+| **Quote** | Puts the end of the output into your message. You can change it before you send it. |
 | **Stop** | Ends the app, with everything it has started. |
 | **⋯** | **Restart**, **Edit start command…**, and **Run hooks and restart**, which runs the hooks of **After checkout** once more. |
 

@@ -34,38 +34,38 @@ export type TaskAction =
 /** What the person has said about an action before it is done. */
 type Said = Excused<{ message?: string; criteria?: string; pull_request?: boolean; commit_changes?: boolean }>;
 
-interface Named { label: string; icon: IconName; title: string; danger?: boolean }
+interface Named { label: string; icon: IconName; /** What the word leaves open. */ title?: string; danger?: boolean }
 
 /** To accept the work of a task is called what becomes of it, see named. */
 export const TASK_ACTIONS: Record<Exclude<TaskAction, 'done'>, Named> = {
-  plan: { label: 'Plan', icon: 'plan', title: 'Edit the prompt in a chat' },
-  edit: { label: 'Edit', icon: 'edit', title: 'Edit the prompt and settings' },
-  start: { label: 'Start', icon: 'play', title: 'Start an agent on this task' },
-  stop: { label: 'Stop', icon: 'stop', title: 'End the turn and keep the changes' },
-  resume: { label: 'Resume', icon: 'play', title: 'Continue the agent’s session' },
+  plan: { label: 'Plan', icon: 'plan', title: 'Edit in chat' },
+  edit: { label: 'Edit', icon: 'edit' },
+  start: { label: 'Start', icon: 'play' },
+  stop: { label: 'Stop', icon: 'stop', title: 'Changes are kept' },
+  resume: { label: 'Resume', icon: 'play' },
   test: { label: 'Test', icon: 'test', title: 'Test the result with an agent' },
   review: { label: 'Review', icon: 'review', title: 'Review the result with several agents' },
-  land: { label: 'Bypass rule…', icon: 'shipping', title: 'Merge by the workspace’s setting instead of the organization’s rule' },
-  hooks: { label: 'Allow hooks…', icon: 'file', title: 'Read what the repository runs, then allow it' },
+  land: { label: 'Bypass…', icon: 'shipping', title: 'Merge despite the organization’s rule' },
+  hooks: { label: 'Allow…', icon: 'file', title: 'Allow hooks' },
   sync: { label: 'Sync', icon: 'refresh', title: 'Rebase on the base branch' },
-  retry: { label: 'Retry', icon: 'restore', title: 'Start an agent on it again' },
-  'to-backlog': { label: 'Move to backlog', icon: 'back', title: 'Edit it before it starts again' },
-  archive: { label: 'Archive', icon: 'archive', title: 'Move it to the archive' },
-  unarchive: { label: 'Unarchive', icon: 'restore', title: 'Move it back to the board' },
-  restore: { label: 'Restore', icon: 'restore', title: 'Restore it from the trash' },
-  top: { label: 'Move to top', icon: 'up', title: 'Move it to the top of the backlog' },
-  unqueue: { label: 'Remove from queue', icon: 'back', title: 'Do not start it yet' },
-  'take-out': { label: 'Remove from queue', icon: 'back', title: 'Do not merge it yet' },
-  'take-back': { label: 'Revert', icon: 'back', title: 'Undo its changes with a new task' },
-  'hand-over': { label: 'Hand over…', icon: 'team', title: 'Assign it to a teammate' },
-  cancel: { label: 'Cancel', icon: 'close', title: 'End the task and discard its changes', danger: true },
-  delete: { label: 'Delete', icon: 'trash', title: 'Move it to the trash', danger: true },
+  retry: { label: 'Retry', icon: 'restore', title: 'Start over' },
+  'to-backlog': { label: 'To backlog', icon: 'back' },
+  archive: { label: 'Archive', icon: 'archive' },
+  unarchive: { label: 'Unarchive', icon: 'restore' },
+  restore: { label: 'Restore', icon: 'restore' },
+  top: { label: 'To top', icon: 'up' },
+  unqueue: { label: 'Leave queue', icon: 'back' },
+  'take-out': { label: 'Leave queue', icon: 'back' },
+  'take-back': { label: 'Revert', icon: 'back' },
+  'hand-over': { label: 'Assign…', icon: 'team' },
+  cancel: { label: 'Cancel', icon: 'close', danger: true },
+  delete: { label: 'Delete', icon: 'trash', danger: true },
 };
 
 export const ACCEPT: Record<Way, Named> = {
-  merge: { label: 'Merge', icon: 'merge', title: 'Commit the changes and merge them into the branch' },
-  pull: { label: 'Create pull request', icon: 'pull', title: 'Commit the changes and open a pull request' },
-  update: { label: 'Update pull request', icon: 'pull', title: 'Commit the changes and push them to the pull request' },
+  merge: { label: 'Merge', icon: 'merge', title: 'Commit and merge' },
+  pull: { label: 'Create pull request', icon: 'pull' },
+  update: { label: 'Update pull request', icon: 'pull' },
 };
 
 type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'last_test_result' | 'landing' | 'commit_hashes' | 'merges' | 'shared' | 'held_hooks' | 'queued_at'>;
@@ -80,7 +80,7 @@ function staysOpen(task: Pick<Task, 'pulls'>): string {
 }
 
 /** What others see of it when a task ends here that is on the board of a team. */
-const seenEnding = (task: Pick<Task, 'shared'>) => (task.shared && !task.shared.left ? ' Your team sees it as cancelled. Hand it over instead to give it to a teammate.' : '');
+const seenEnding = (task: Pick<Task, 'shared'>) => (task.shared && !task.shared.left ? ' Your team sees it as cancelled. Assign it to a teammate instead.' : '');
 
 /** Whether it waits for the hooks that come before its first turn. */
 const isBeforeWork = (task: State) => task.held_hooks?.moment === CHECKOUT && !task.session_id;
@@ -171,7 +171,7 @@ export function useTaskActions() {
         return agreed({
           title: 'Start anyway?',
           message: `“${taskName(task)}” is blocked by unfinished tasks: ${open.map((d) => `“${d.name}”`).join(', ')}.`,
-          confirmLabel: 'Start anyway',
+          confirmLabel: 'Start',
         });
       }
       case 'test': {
@@ -192,28 +192,28 @@ export function useTaskActions() {
       }
       case 'land': {
         const { organization, rules: { land } } = rules.here!;
-        const said = await excuse('land', 'Bypass this rule?', `In ${organization}, changes are merged ${LANDS[land!]}.`);
+        const said = await excuse('land', 'Bypass rule?', `In ${organization}, changes are merged ${LANDS[land!]}.`);
         return said && { anyway: [said] };
       }
       case 'take-back': return agreed({
-        title: 'Revert this task?',
+        title: 'Revert task?',
         message: `A new task reverts the changes of “${taskName(task)}” in ${landedIn(task).map(basename).join(' and ')}. Later changes are kept.`,
         confirmLabel: 'Revert',
       });
       case 'cancel': return agreed({
-        title: 'Cancel this task?',
+        title: 'Cancel task?',
         message: (hasWork(task)
           ? `The agent’s changes for “${taskName(task)}” will be discarded.`
           : `No agent will work on “${taskName(task)}”.`) + staysOpen(task) + seenEnding(task),
-        confirmLabel: 'Cancel task', cancelLabel: 'Keep task', danger: true,
+        confirmLabel: 'Cancel task', cancelLabel: 'Keep', danger: true,
       });
       case 'delete':
         // The trash keeps the task, not its working copy.
         if (isOver(task) || !(hasWork(task) || seenEnding(task))) return {};
         return agreed({
-          title: 'Delete this task?',
+          title: 'Delete task?',
           message: `“${taskName(task)}” moves to the trash.${hasWork(task) ? ' The agent’s changes will be discarded.' : ''}${staysOpen(task)}${seenEnding(task)}`,
-          confirmLabel: 'Delete', cancelLabel: 'Keep', danger: true,
+          confirmLabel: 'Delete', danger: true,
         });
       default: return {};
     }

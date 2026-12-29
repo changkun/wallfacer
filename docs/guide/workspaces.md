@@ -82,7 +82,7 @@ A working copy has the files that git keeps, and nothing that git ignores, such 
 
 A [preview](preview.md) of a task needs the same, and starts the app when the hooks have passed. As many tasks run hooks at the same time as may run [tests](configuration.md#execution).
 
-If one fails before the agent has started, the task fails with "A hook failed" and the output. Correct the hook and press **Retry**. Later in a task, the agent gets the end of the output and repairs it. If the program is missing, or its time is over, the task fails also later. Its work stays.
+If one fails before the agent has started, the task fails with "Hook failed" and the output. Correct the hook and press **Retry**. Later in a task, the agent gets the end of the output and repairs it. If the program is missing, or its time is over, the task fails also later. Its work stays.
 
 What a hook changes in files that git keeps is undone, because it would be part of the work. The history of the task names these files. Only when a preview runs the hooks, the changes stay, because you or the agent may be working in the files at that time. New files stay, unless git ignores them, and become part of the work.
 

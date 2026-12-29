@@ -54,7 +54,7 @@ it('takes what the repository says with one press, and starts it', async () => {
   expect(server.calls.filter((c) => !c.call.startsWith('GET')).map((c) => [c.call, c.body])).toEqual([
     ['PUT /api/workspaces/one', { programs: [web], hooks: { made: [install().hook] } }], ['POST /previews/t1', { prepare: false }],
   ]);
-  expect(says()).toContain('With changes');
+  expect(says()).toContain('After');
 });
 
 it('takes the hooks of several repositories, except for those that are removed', async () => {
@@ -174,7 +174,7 @@ it('says why a program ended, and puts the end of its output into the message', 
   stream().print(`${'x'.repeat(5000)}\nimport \`\`\`x\`\`\`\nError: no such module\n`);
   stream().end();
   await vi.waitFor(() => expect(output()).toContain('no such module'));
-  await press('Add to message');
+  await press('Quote');
   expect(wrote).toHaveBeenCalledTimes(1);
   expect(useReplyStore().of('t1').text).toBe('Please look at this.\n\nI ran the app with your changes. It exited with this output:\n\n````\nimport ```x```\nError: no such module\n````');
   expect(server.sent('POST /tasks/t1/feedback')).toEqual([]);
@@ -222,7 +222,7 @@ it('compares with the folder of the person', async () => {
   const server = await open([web]);
   runs('t1', at());
   await settle();
-  await press('Without changes');
+  await press('Before');
   expect(says()).toContain('Runs in your own folder');
   expect(commands()).toEqual(['npm run dev in app/frontend']);
   await press('Start');
@@ -233,8 +233,8 @@ it('compares with the folder of the person', async () => {
   await press('Output');
   stream().print('listens');
   await vi.waitFor(() => expect(output()).toBe('listens'));
-  expect(() => control('Add to message')).toThrow(); // it is not about the task
-  await press('With changes');
+  expect(() => control('Quote')).toThrow(); // it is not about the task
+  await press('After');
   expect(frame()!.getAttribute('src')).toBe('http://localhost:4100/');
 });
 

@@ -440,7 +440,7 @@ const letters = async (page) => {
     await route.fulfill({ response: answer, json: { ...page, events: [...page.events, ...said.map(([event_type, data], i) => ({ id: 9000 + i, task_id: TASK.csv, event_type, data, created_at: now() }))] } });
   });
 };
-const hasAsked = (page) => page.getByText('Waiting for an answer from').first().waitFor({ state: 'attached' });
+const hasAsked = (page) => page.getByText(/^Waiting for “/).first().waitFor({ state: 'attached' });
 
 // Somebody of the organization has asked about a task, and somebody else has seen it.
 const remark = (n, min, text, name) => ({ id: `r${n}`, text, sent: new Date(Date.now() - min * 60_000).toISOString(), ...(name && { person: name, name, unread: min < 60 }) });
@@ -600,7 +600,7 @@ export const SCENES = {
   'file-changed': { at: '/files', open: steps(openFile, showSource, changeBoth) },
   'new-task': { at: '/board', open: keys('n') },
   'new-task-options': { at: '/board', open: steps(keys('n'), press('Add option')) },
-  'new-task-schedule': { at: '/board', open: steps(keys('n'), press(/^Schedule/), press('At a set time')) },
+  'new-task-schedule': { at: '/board', open: steps(keys('n'), press(/^Schedule/), press('Once')) },
   'new-task-full': { at: '/board', open: steps(keys('n'), writeTask) },
   'new-task-several': { at: '/board', open: steps(keys('n'), describe('Show the hours of each day.\n\nWrite a test for the export.\n\nSay in the README how to go back to an earlier copy.')) },
   'edit-task': { at: '/board', open: steps(press('More for “Report of the month”'), item('Edit')) },
@@ -611,7 +611,7 @@ export const SCENES = {
   'new-task-issues': { at: '/board', before: onGitHub, open: steps(keys('n'), adds('From issue', 'Issue…'), (page) => page.getByRole('option').first().waitFor()) },
   'new-task-issue': { at: '/board', before: onGitHub, open: steps(keys('n'), adds('From issue', 'Issue…'), (page) => page.getByRole('option', { name: /#41/ }).click(), (page) => page.getByRole('link', { name: /^#41/ }).waitFor()) },
   trash: { at: '/board', open: tool('Trash') },
-  archive: { at: '/board', open: steps(press(/^Archived tasks/), (page) => button(page, /^Archived tasks/).scrollIntoViewIfNeeded()) },
+  archive: { at: '/board', open: steps(press(/^Archived/), (page) => button(page, /^Archived/).scrollIntoViewIfNeeded()) },
   'card-menu': { at: '/board', open: press('More for “Report of the month”') },
   'task-text-changed': { at: '/board', before: hasOtherText, open: steps(press('More for “Report of the month”'), item('Edit'), writeOver), refused: 409 },
   automation: { at: '/board', open: tool(/^Automation/) },
@@ -628,14 +628,14 @@ export const SCENES = {
   'task-preview-idle': { at: task(TASK.csv, 'preview'), open: (page) => page.getByText('make dev').waitFor() },
   'task-preview-offer': { at: task(TASK.csv, 'preview'), before: steps(unsaid, suggests), open: (page) => page.getByRole('region', { name: 'Suggestion' }).waitFor() },
   'task-preview-form': { at: task(TASK.csv, 'preview'), before: steps(unsaid, suggests), open: steps(press('Edit…'), press('Add program')) },
-  'task-preview-ended': { at: task(TASK.csv, 'preview'), before: ended, open: press('Add to message') },
+  'task-preview-ended': { at: task(TASK.csv, 'preview'), before: ended, open: press('Quote') },
   'task-commits': { at: task(TASK.signIn, 'changes') },
   'task-test': { at: task(TASK.signIn, 'overview'), open: opened(/^Test/) },
   'task-requirements': { at: task(TASK.csv, 'overview'), open: opened(/^Names with commas/) },
   'task-requirements-picture': { at: task(TASK.running, 'overview'), open: opened(/^The page says which project/) },
   'task-waiting': { at: task(TASK.csv) },
   'task-in-line': { at: task(TASK.csv), before: standsStill, open: lands },
-  'task-not-landed': { at: task(TASK.csv), before: didNotLand, open: (page) => page.getByText('Blocked by uncommitted changes').first().waitFor() },
+  'task-not-landed': { at: task(TASK.csv), before: didNotLand, open: (page) => page.getByText('Uncommitted changes').first().waitFor() },
   'board-others': { at: '/board', before: asked, open: (page) => page.getByText('New message from Chen').first().waitFor({ state: 'attached' }) },
   'task-others': { at: task(TASK.csv, 'overview'), before: asked, open: (page) => page.getByText('Which weeks does it export?').waitFor() },
   'task-asks': { at: task(TASK.csv), before: letters, open: (page) => page.getByText('No answer yet').first().waitFor({ state: 'attached' }) },
@@ -844,7 +844,7 @@ export const SCENES = {
   'projects-board': { at: '/board', before: inProjects() },
   'project-board': { at: '/board', before: inProjects(WEB) },
   'project-empty': { at: '/board', before: inProjects(EMPTY) },
-  'project-edit': { at: '/board', before: inProjects(WEB), open: steps(openProjects, item('Edit project…')) },
+  'project-edit': { at: '/board', before: inProjects(WEB), open: steps(openProjects, item('Edit…')) },
   'project-new-task': { at: '/board', before: inProjects(WEB), open: keys('n') },
   'project-of-task': { at: task(TASK.csv), before: inProjects() },
   'project-chats': { at: '/chat', before: inProjects() },

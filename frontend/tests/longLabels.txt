@@ -12,16 +12,12 @@ agents/WorkflowView.vue: Use as default
 agents/agentForm.ts: Read and write
 analytics/CostTab.vue: By task status
 analytics/NothingYet.vue: Show all time
-board/ArchivedTasks.vue: Show more left)
 board/AutomationSwitches.vue: Stopped by an error. Retrying soon.
-board/tagBadge.ts: from a routine
 chat/ChatList.vue: Answering New answer
 chat/ChatList.vue: Delete this chat?
 chat/ChatTitle.vue: Delete all messages
 chat/ChatTitle.vue: Delete all messages?
 chat/ProposedTask.vue: Add to board Start
-comments/CommentCard.vue: Send to agent
-comments/LostComments.vue: Show on removed lines
 docs/LocalDocsPage.vue: Open the guide
 files/CodeComments.vue: Comments on removed lines
 files/PageMenu.vue: Delete this page?
@@ -150,55 +146,26 @@ shipping/UnreleasedTab.vue: Show more left
 shipping/record.ts: Not approved by a person
 shipping/record.ts: With an exception
 shipping/review/ReadingPart.vue: Review with agents
-steps/StepChain.vue: failed thinking tokens
-task/BudgetField.vue: Cost US dollars
-task/IssueLine.vue: Close when the work is merged
-task/LookDialog.vue: Review these changes
-task/SplitChoice.vue: Create one per paragraph
-task/WorkNow.vue: Waiting for you
-task/actions.ts: Assign it to a teammate
-task/actions.ts: Cancel this task?
-task/actions.ts: Commit the changes and merge them into the branch
-task/actions.ts: Commit the changes and open a pull request
-task/actions.ts: Commit the changes and push them to the pull request
-task/actions.ts: Continue the agent’s session
-task/actions.ts: Create pull request
-task/actions.ts: Delete this task?
-task/actions.ts: Do not merge it yet
-task/actions.ts: Do not start it yet
-task/actions.ts: Edit it before it starts again
-task/actions.ts: Edit the prompt and settings
-task/actions.ts: Edit the prompt in a chat
-task/actions.ts: End the task and discard its changes
-task/actions.ts: End the turn and keep the changes
-task/actions.ts: Merge by the workspace’s setting instead of the organization’s rule
-task/actions.ts: Move it back to the board
-task/actions.ts: Move it to the archive
-task/actions.ts: Move it to the top of the backlog
-task/actions.ts: Move it to the trash
-task/actions.ts: Move to backlog
-task/actions.ts: Move to top
-task/actions.ts: Read what the repository runs, then allow it
+# "Plan" alone could be another page: it is the prompt, edited in a chat.
+task/actions.ts: Edit in chat
+# Beside Cancel, which discards them.
+task/actions.ts: Changes are kept
+# What is bypassed, and that Merge also commits.
+task/actions.ts: Merge despite the organization’s rule
+task/actions.ts: Commit and merge
+# "Sync" does not say in which direction.
 task/actions.ts: Rebase on the base branch
-task/actions.ts: Remove from queue
-task/actions.ts: Restore it from the trash
-task/actions.ts: Revert this task?
-task/actions.ts: Review the result with several agents
-task/actions.ts: Start an agent on it again
-task/actions.ts: Start an agent on this task
+# Names of GitHub.
+task/actions.ts: Create pull request
+task/actions.ts: Update pull request
+# Goes with the reviews that are hooks.
 task/actions.ts: Test the result
 task/actions.ts: Test the result with an agent
-task/actions.ts: Undo its changes with a new task
-task/actions.ts: Update pull request
-task/notes.ts: Send a message to continue
-task/notes.ts: Starts when another task ends
-task/notes.ts: The agent gets it on its next turn
-task/notes.ts: The agent has not checked its changes
-task/open/CommitChanges.vue: Commit these changes
-task/open/PreviewTab.vue: Add to message
-task/open/RequirementShown.vue: Before the change
+task/actions.ts: Review the result with several agents
+# What ends the pause.
+task/notes.ts: Reply to continue
+# The name of a field for a screen reader: beside it is one for the agent.
 task/open/TaskRemarks.vue: Message to the team
-task/open/TaskRemarks.vue: Quote to agent
 task/open/TaskRemarks.vue: Reply to the team
 team/BoardRows.vue: Members who can read
 team/HandOverDialog.vue: Hand over task

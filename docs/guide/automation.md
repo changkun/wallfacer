@@ -115,15 +115,15 @@ Some failures pass by themselves. Such a task is started again by itself, whethe
 
 | What the card says | Kind | Tried again |
 |---|---|---|
-| The agent stopped unexpectedly | `container_crash` | twice |
-| Sync with the base branch failed | `sync_error` | twice |
-| The working copy could not be set up | `worktree_setup` | once |
-| A hook failed | `hook` | no; correct the [hook](workspaces.md#after-checkout) first |
-| The changes could not be committed | `commit_error` | no |
-| The agent did not respond | `silent` | no; the task waits for you |
+| Agent crashed | `container_crash` | twice |
+| Sync failed | `sync_error` | twice |
+| Setup failed | `worktree_setup` | once |
+| Hook failed | `hook` | no; correct the [hook](workspaces.md#after-checkout) first |
+| Commit failed | `commit_error` | no |
+| No response | `silent` | no; the task waits for you |
 | Stopped | `stopped` | no; you stopped the agent, and the task waits for you |
-| The agent reported an error | `agent_error` | no |
-| No access to the model | `model_credential_missing` | no |
+| Agent error | `agent_error` | no |
+| No model access | `model_credential_missing` | no |
 | Unknown reason | `unknown` | no |
 
 **Retry** gives the task all its tries back. If agents keep stopping unexpectedly, `wallfacer doctor` checks the accounts and the programs that run their models. A task whose agent reported an error usually needs a clearer text or a smaller scope.
