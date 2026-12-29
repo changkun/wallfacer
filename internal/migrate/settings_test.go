@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/zalando/go-keyring"
+
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/joining"
 	"latere.ai/x/wallfacer/internal/joining/client"
@@ -92,6 +94,49 @@ func TestAnAccessTokenInThePlaceOfAKey(t *testing.T) {
 		if is.OpenAIAPIKey != want {
 			t.Errorf("the key of %q is %q, want %q", was, is.OpenAIAPIKey, want)
 		}
+	}
+}
+
+// Whoever keeps the keys in the keyring of the computer has the same token there. No file gets
+// it, because that is what they have chosen.
+func TestAnAccessTokenInTheKeyring(t *testing.T) {
+	const token, others = "eyJhbGciOiJub25lIn0.eyJleHAiOjF9.c2ln", "CURSOR_API_KEY=mine\n"
+	for was, want := range map[string]envconfig.Config{
+		"OPENAI_API_KEY=" + token + "\n": {},
+		"OPENAI_API_KEY=sk-real\n":       {OpenAIAPIKey: "sk-real"},
+		"OPENAI_API_KEY=" + token + "\nOPENAI_BASE_URL=https://ai.example.com/v1\n": {OpenAIAPIKey: token},
+		"CLAUDE_CODE_OAUTH_TOKEN=your-oauth-token-here\n":                           {},
+		"CLAUDE_CODE_OAUTH_TOKEN=real\n":                                            {OAuthToken: "real"},
+	} {
+		keyring.MockInit()
+		h := homeWith(t, map[string]string{".env": others + was})
+		h.must(envconfig.Set(h.EnvFile, map[string]string{"WALLFACER_SECRET_STORE": "keyring"}))
+		h.migrated()
+		is, err := envconfig.Parse(h.EnvFile)
+		h.must(err)
+		if is.SecretStore != "keyring" || is.OpenAIAPIKey != want.OpenAIAPIKey || is.OAuthToken != want.OAuthToken || is.CursorAPIKey != "mine" {
+			t.Errorf("%q has become the keys %q, %q and %q in the %s", was, is.OpenAIAPIKey, is.OAuthToken, is.CursorAPIKey, is.SecretStore)
+		}
+		for name, content := range h.all(true) {
+			if strings.Contains(content, token) {
+				t.Errorf("%s has the token that was in the keyring:\n%s", name, content)
+			}
+		}
+		if due, err := migrate.Due(h.Place); err != nil || due {
+			t.Errorf("due = %v, %v after the keyring was cleaned", due, err)
+		}
+	}
+}
+
+// The person can unlock it later, and has the rest of Wallfacer meanwhile.
+func TestALockedKeyringDoesNotKeepTheStart(t *testing.T) {
+	keyring.MockInit()
+	h := homeWith(t, map[string]string{".env": "OPENAI_API_KEY=sk-real\n"})
+	h.must(envconfig.Set(h.EnvFile, map[string]string{"WALLFACER_SECRET_STORE": "keyring"}))
+	was := h.read(".env")
+	keyring.MockInitWithError(errors.New("locked"))
+	if is := h.migrated().read(".env"); is != was {
+		t.Errorf("the settings were\n%s\nand are\n%s", was, is)
 	}
 }
 

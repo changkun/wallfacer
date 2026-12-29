@@ -45,7 +45,8 @@ Before you update:
 - **A sign-in lasts, and the settings show it.** **Sign in with Claude** and **Sign in with
   OpenAI** now start Claude Code and Codex, which keep the sign-in and renew it. Until now
   Wallfacer signed in itself, with a token that ended within hours. If you have signed in this
-  way before, sign in once more.
+  way before, sign in once more. The old token does not stand in the way, also when your keys
+  are in the keyring of the computer.
 
 - **The card of an account says what is used**: your sign-in, the token or key that you entered,
   or a key from your terminal. A key that was exported there no longer stands before your

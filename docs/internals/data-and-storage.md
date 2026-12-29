@@ -285,8 +285,8 @@ Only `internal/migrate` knows the forms of earlier versions. It converts everyth
 **What always holds:**
 
 - **Each step looks at what is in a file**, not at the version that wrote it. Doing it again changes nothing, so it can be cut short. The number is written last.
-- **What is replaced or removed is kept** in `before-migration-<time>/` in the same folder, at its path. Of the settings only the lines that went are there, because the others can be keys. No backup contains this folder, and nothing deletes it.
-- **A failure ends the start.** The rest of the server cannot read an earlier form.
+- **What is replaced or removed is kept** in `before-migration-<time>/` in the same folder, at its path. Of the settings only the lines that went are there, because the others can be keys. What goes from the keyring of the system is not kept, because whoever uses it wants no secret in a file. No backup contains this folder, and nothing deletes it.
+- **A failure ends the start.** The rest of the server cannot read an earlier form. Only what is in a locked keyring waits for the next start.
 - **It has the folder alone**, by the [lock that a restore takes](#restoring). While another Wallfacer runs, it ends with `ErrInUse`. Up to version 0.8 a server holds no lock, so `edge.IsServed` asks at the address where this one would listen, with the key of the folder. `wallfacer restore` asks too. One that listens elsewhere is not noticed.
 - **The steps name fields as text** and do not use the types of other packages, because those change later and the earlier forms do not.
 

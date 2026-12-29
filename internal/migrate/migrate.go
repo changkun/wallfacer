@@ -132,7 +132,9 @@ func (m *migration) parts() []part {
 	return []part{
 		{"the chats and the workspaces", func() (bool, error) { return isBehind(m.Config) }, m.convertFolder},
 		{"the tasks", m.hasEarlierTasks, m.convertData},
-		// These two are beside the env file, which can be another one at each start.
+		// These are of the env file or beside it, which can be another one at each start. The
+		// keys are first, because they say which account the agents use.
+		{"the keys", m.isWrongInKeyring, m.cleanKeyring},
 		{"the settings", m.hasEarlierSettings, m.convertSettings},
 		{"the drawings", m.hasSingleDrawings, m.convertDrawings},
 		m.organizations(),

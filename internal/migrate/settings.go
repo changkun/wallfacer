@@ -154,6 +154,44 @@ func (m *migration) smallModel(was map[string]string, model string) (string, err
 	return "", nil
 }
 
+// wrongInKeyring returns the settings whose place in the keyring of the system holds no secret
+// of theirs, with nothing as their value.
+func (m *migration) wrongInKeyring() (map[string]string, error) {
+	settings, err := envconfig.Parse(m.EnvFile)
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, envconfig.ErrSecretStore) {
+		return nil, nil // no agent starts while a keyring is locked, and the next start looks again
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read the settings: %w", err)
+	}
+	wrong := map[string]string{}
+	if settings.SecretStore != "keyring" {
+		return wrong, nil // the lines of the file are looked at one by one
+	}
+	if isAccessToken(settings.OpenAIAPIKey, settings.OpenAIBaseURL) {
+		wrong[openAIKey] = ""
+	}
+	if settings.OAuthToken == noToken {
+		wrong[claudeToken] = ""
+	}
+	return wrong, nil
+}
+
+func (m *migration) isWrongInKeyring() (bool, error) {
+	wrong, err := m.wrongInKeyring()
+	return len(wrong) > 0, err
+}
+
+// cleanKeyring keeps nothing of what it takes out: whoever uses the keyring has chosen that no
+// secret is in a file.
+func (m *migration) cleanKeyring() error {
+	wrong, err := m.wrongInKeyring()
+	if err != nil {
+		return err
+	}
+	return envconfig.Set(m.EnvFile, wrong)
+}
+
 func (m *migration) serverFile() string { return filepath.Join(filepath.Dir(m.EnvFile), "server.json") }
 
 // oneServer returns the organization that this computer has joined with version 0.8, which
