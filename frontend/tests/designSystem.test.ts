@@ -300,6 +300,18 @@ describe('what a component may set by itself', () => {
     expect(lower).toEqual([]);
   });
 
+  it('a row, a head and a foot of a card fit around what a finger presses in 46px, with their line', () => {
+    const css = read('src/styles/primitives.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    const height = (selector: string) => {
+      const does = new RegExp(`\\n\\${selector} \\{([^}]*)\\}`).exec(css)![1];
+      const [, top, , bottom] = /padding: (\d+)px (\d+)px(?: (\d+)px)?;/.exec(does)!;
+      return 40 + Number(top) + Number(bottom ?? top) + (/border-(top|bottom): 1px/.test(does) ? 1 : 0);
+    };
+    expect(['.row', '.card-head', '.card-foot'].map(height)).toEqual([46, 46, 46]);
+    // Nothing gives a row more of its own for the control that is in it.
+    expect([...css.matchAll(/\.row:has\([^{]*\{/g)].map(([on]) => on)).toEqual([]);
+  });
+
   // The rules that name a token, as "file selector".
   const where = (token: string) => [...walk(resolve(root, 'src'), '.vue'), ...walk(resolve(root, 'src'), '.css')].map(rel).flatMap((file) => {
     const whole = read(file);

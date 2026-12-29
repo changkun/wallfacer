@@ -298,7 +298,7 @@ it('keeps the fields folded until they are needed', async () => {
   expect(card('Claude').querySelector('input')).toBeNull();
   expect(field('OpenAI', 'URL').value).toBe('https://models.example.com');
   await press('API key', card('Claude'));
-  expect([...card('Claude').querySelectorAll('.row-stacks')].slice(1).map(text)).toEqual(['Key', 'Token', 'URL']);
+  expect([...card('Claude').querySelectorAll('label')].map(text)).toEqual(['Key', 'Token', 'URL']);
   expect([...card('Claude').querySelectorAll('input')].map((i) => i.placeholder)).toEqual(['Not set', 'From claude setup-token', 'https://api.anthropic.com']);
 });
 
