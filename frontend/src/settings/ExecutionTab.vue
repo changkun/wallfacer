@@ -25,8 +25,8 @@ const { env, save } = useEnv();
 
 interface NumberRow { id: keyof EnvConfig; label: string; min: number }
 const LIMITS: NumberRow[] = [
-  { id: 'max_parallel_tasks', label: 'Parallel tasks per workspace', min: 1 },
-  { id: 'max_checks', label: 'Parallel checks per workspace', min: 1 },
+  { id: 'max_parallel_tasks', label: 'Tasks', min: 1 },
+  { id: 'max_checks', label: 'Checks', min: 1 },
 ];
 const keeping = useAction((on: boolean) => save({ keep_awake: on }), { failed: 'The setting was not saved.' });
 const saveNumber = (row: NumberRow) => (n: number) => save({ [row.id]: n });
@@ -48,8 +48,10 @@ async function summaries(limit: number) {
   </SettingsCard>
   <LoadState :of="env" failed="The settings could not be loaded.">
     <template #default="{ value }">
+      <SettingsCard title="Parallel">
+        <NumberSetting v-for="row in LIMITS" :key="row.id" v-bind="row" title="Per workspace" :value="Number(value[row.id])" :save="saveNumber(row)" />
+      </SettingsCard>
       <SettingsCard title="Agents">
-        <NumberSetting v-for="row in LIMITS" :key="row.id" v-bind="row" :value="Number(value[row.id])" :save="saveNumber(row)" />
         <div class="row">
           <span class="row-main"><span class="row-title">System prompts</span></span>
           <span class="row-end"><button type="button" class="btn quiet at-end" aria-label="Edit system prompts" @click="ui.showSystemPrompts = true">Edit…</button></span>

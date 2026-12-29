@@ -26,8 +26,6 @@ docs/LocalDocsPage.vue: Open the guide
 files/CodeComments.vue: Comments on removed lines
 files/PageMenu.vue: Delete this page?
 files/PageMenu.vue: Open in a new tab
-hooks/HookForm.vue: Rerun if changed
-hooks/RepositoryHooks.vue: Never for this repository
 notes/NoteMenu.vue: Share with team
 notes/NoteRow.vue: Summarizing Not summarized
 notes/NoteSide.vue: a separate note
@@ -102,15 +100,13 @@ settings/CalendarGoogleApp.vue: Create a client
 settings/ConnectDevice.vue: Connect a device
 settings/ConnectDevice.vue: Scan with your phone
 settings/ConnectDevice.vue: To connect over the network, stop Wallfacer and run
-settings/ExecutionTab.vue: Parallel tasks per workspace
-settings/ExecutionTab.vue: Parallel tests per workspace
 settings/GithubApp.vue: App name in its URL
 settings/GithubApp.vue: Create a GitHub app with device flow
 settings/GithubApp.vue: GitHub Enterprise Server
 settings/GithubTab.vue: remove the app on GitHub
 settings/LinearTab.vue: Create a key with read and write access
 settings/LinearTab.vue: delete the key in Linear
-settings/ModelsTab.vue: Model for tests
+settings/ModelsTab.vue: Model for reviews
 settings/ModelsTab.vue: Model for titles and summaries
 settings/NotificationsTab.vue: Errors and outages in production
 settings/NotificationsTab.vue: Failing checks on GitHub
@@ -183,11 +179,8 @@ task/actions.ts: Rebase on the base branch
 task/actions.ts: Remove from queue
 task/actions.ts: Restore it from the trash
 task/actions.ts: Revert this task?
-task/actions.ts: Review the result with several agents
 task/actions.ts: Start an agent on it again
 task/actions.ts: Start an agent on this task
-task/actions.ts: Test the result
-task/actions.ts: Test the result with an agent
 task/actions.ts: Undo its changes with a new task
 task/actions.ts: Update pull request
 task/notes.ts: Send a message to continue

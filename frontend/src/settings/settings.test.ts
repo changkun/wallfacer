@@ -49,25 +49,23 @@ it('shows an error and no values when the settings cannot be loaded', async () =
   expect(control('Start')).toBeTruthy();
   down = false;
   await press('Try again');
-  expect(field('Parallel tasks').value).toBe('7');
+  expect(field('Tasks').value).toBe('7');
 });
 
 it('saves a number by itself when the person leaves the field', async () => {
   const { saved } = await open();
-  await fill(field('Parallel tasks'), '9');
+  await fill(field('Tasks'), '9');
   expect(saved()).toEqual([{ max_parallel_tasks: 9 }]);
   expect(document.body.textContent).toContain('Saved');
   // Leaving it again without a change sends nothing.
-  await fill(field('Parallel tasks'), '9');
+  await fill(field('Tasks'), '9');
   expect(saved()).toHaveLength(1);
 });
 
 it('has the name of a setting and its value in a row', async () => {
   await open('/settings', { 'GET /api/env': () => ENV });
   const row = (name: string) => textsIn(field(name).closest('.row')!);
-  expect(['Parallel tasks', 'Parallel checks'].map(row)).toEqual([
-    'Parallel tasks per workspace', 'Parallel checks per workspace',
-  ]);
+  expect(['Tasks', 'Checks'].map(row)).toEqual(['Tasks', 'Checks']);
 });
 
 it('keeps the computer awake or not, and says why it cannot', async () => {
@@ -89,10 +87,10 @@ it('leaves the switch off where the computer cannot be kept awake', async () => 
 });
 
 it.each([
-  ['Parallel checks', '-1', 'Not saved. Enter a whole number of 1 or more.'],
-  ['Parallel tasks', '0', 'Not saved. Enter a whole number of 1 or more.'],
-  ['Parallel tasks', '2.7', 'Not saved. Enter a whole number of 1 or more.'],
-  ['Parallel tasks', '', 'Not saved. Enter a whole number of 1 or more.'],
+  ['Checks', '-1', 'Not saved. Enter a whole number of 1 or more.'],
+  ['Tasks', '0', 'Not saved. Enter a whole number of 1 or more.'],
+  ['Tasks', '2.7', 'Not saved. Enter a whole number of 1 or more.'],
+  ['Tasks', '', 'Not saved. Enter a whole number of 1 or more.'],
 ])('refuses %s "%s" beside the field and keeps what was typed', async (label, typed, says) => {
   const { saved } = await open();
   await fill(field(label), typed);
@@ -100,19 +98,19 @@ it.each([
   expect(field(label).value).toBe(typed);
   expect(saved()).toEqual([]);
   // The stored number takes the message away.
-  await fill(field(label), label === 'Parallel tasks' ? '7' : '2');
+  await fill(field(label), label === 'Tasks' ? '7' : '2');
   expect(alerts()).toEqual([]);
 });
 
 it('says the range that the server names, and why another save failed', async () => {
   let answer = new Refusal(422, 'A number is outside the range of its setting.', 'settings_number_out_of_range', { field: 'max_parallel_tasks', min: 1, max: 40 });
   await open('/settings', { 'PUT /api/env': () => answer });
-  await fill(field('Parallel tasks'), '50');
+  await fill(field('Tasks'), '50');
   expect(alerts()).toEqual(['Not saved. Enter a whole number from 1 to 40.']);
   answer = new Refusal(500, 'The disk is full.');
-  await fill(field('Parallel tasks'), '30');
+  await fill(field('Tasks'), '30');
   expect(alerts()).toEqual(['Not saved. The disk is full.']);
-  expect(field('Parallel tasks').value).toBe('30');
+  expect(field('Tasks').value).toBe('30');
 });
 
 it('says how many titles and summaries are being written, and asks for as many as chosen', async () => {
@@ -134,13 +132,13 @@ it('says how many titles and summaries are being written, and asks for as many a
 it('has no setting of a workspace without one, and names the workspace when there are several', async () => {
   const cards = () => [...document.querySelectorAll('section.card')].map((c) => textsIn(c.querySelector('header')!));
   await open();
-  expect(cards()).toEqual(['Automation', 'Agents', 'Older tasks']);
+  expect(cards()).toEqual(['Automation', 'Parallel', 'Agents', 'Older tasks']);
   useWorkspacesStore().workspaces = ['app', 'web'].map((id) => aWorkspace(id, [`/srv/${id}`]).workspace);
   await nextTick();
-  expect(cards()).toEqual(['Automation Workspace app', 'Agents', 'Older tasks Workspace app']);
+  expect(cards()).toEqual(['Automation Workspace app', 'Parallel', 'Agents', 'Older tasks Workspace app']);
   openWorkspace('');
   await nextTick();
-  expect(cards()).toEqual(['Agents']);
+  expect(cards()).toEqual(['Parallel', 'Agents']);
 });
 
 it('opens the system prompts', async () => {
@@ -253,7 +251,7 @@ it('leaves out nothing silently when the state of the server cannot be read', as
 
 it('saves with the Enter key', async () => {
   const { saved } = await open();
-  const input = field('Parallel checks');
+  const input = field('Checks');
   input.value = '4';
   input.dispatchEvent(new Event('input', { bubbles: true }));
   await key(input, 'Enter');
