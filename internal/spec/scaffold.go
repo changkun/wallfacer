@@ -85,7 +85,13 @@ func Scaffold(opts ScaffoldOptions) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return "", errors.Join(ErrNotWritten, err)
 	}
-	if err := writeNew(path, content, opts.Force); err != nil {
+	err := writeNew(path, content)
+	if opts.Force && errors.Is(err, os.ErrExist) {
+		f := File{Folder: opts.Folder, Path: filepath.ToSlash(filepath.Clean(opts.Path)), Abs: path}
+		c := Change{folder: opts.Folder, turns: []turn{f.as(content)}}
+		err = c.make()
+	}
+	if err != nil {
 		if errors.Is(err, os.ErrExist) {
 			return "", fmt.Errorf("%s %w", opts.Path, ErrExists)
 		}
@@ -117,20 +123,15 @@ func (o *ScaffoldOptions) complete() error {
 	return nil
 }
 
-// writeNew creates a file, or replaces it when overwrite is set. Of two calls
-// for one path at the same time only one creates it. A file that could not be
-// written whole is removed again.
-func writeNew(path, content string, overwrite bool) error {
-	flags := os.O_CREATE | os.O_WRONLY | os.O_EXCL
-	if overwrite {
-		flags = os.O_CREATE | os.O_WRONLY | os.O_TRUNC
-	}
-	f, err := os.OpenFile(path, flags, 0o644)
+// writeNew creates a file. Of two calls for one path at the same time only one
+// creates it. A file that could not be written whole is removed again.
+func writeNew(path, content string) error {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0o644)
 	if err != nil {
 		return err
 	}
 	_, err = f.WriteString(content)
-	if err = errors.Join(err, f.Close()); err != nil && !overwrite {
+	if err = errors.Join(err, f.Close()); err != nil {
 		err = errors.Join(err, os.Remove(path))
 	}
 	return err

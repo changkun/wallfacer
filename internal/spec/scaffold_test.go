@@ -158,12 +158,18 @@ func TestScaffold_ForceOverwrites(t *testing.T) {
 	if _, err := Scaffold(ScaffoldOptions{Path: path, Title: "First", Now: fixedNow}); err != nil {
 		t.Fatalf("first Scaffold: %v", err)
 	}
-	if _, err := Scaffold(ScaffoldOptions{Path: path, Title: "Second", Force: true, Now: fixedNow}); err != nil {
+	if err := EnsureReadme(".", Meta{Path: path, Status: StatusVague}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Scaffold(ScaffoldOptions{Path: path, Title: "Second", Status: StatusDrafted, Force: true, Now: fixedNow}); err != nil {
 		t.Fatalf("force Scaffold: %v", err)
 	}
 	data, _ := os.ReadFile(path)
 	if !strings.Contains(string(data), "title: Second\n") {
 		t.Errorf("expected overwritten title, got:\n%s", data)
+	}
+	if rows, _ := os.ReadFile("specs/README.md"); !strings.Contains(string(rows), "| [overwrite.md](local/overwrite.md) | Drafted |") {
+		t.Errorf("the roadmap does not say the new status:\n%s", rows)
 	}
 }
 

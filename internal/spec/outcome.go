@@ -11,11 +11,6 @@ import (
 // outcomeHeading is the body section the drift pipeline writes its verdict to.
 const outcomeHeading = "## Outcome"
 
-// SetOutcome writes the outcome into a spec, as [withOutcome] does.
-func SetOutcome(path, outcome string) error {
-	return rewrite(path, func(text string) (string, error) { return withOutcome(text, outcome) })
-}
-
 // withOutcome returns the text of a spec with another "## Outcome" section. The
 // header stays byte for byte. An existing section (up to the next "## " heading
 // or the end) is replaced; otherwise the section is appended.

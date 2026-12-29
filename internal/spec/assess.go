@@ -32,7 +32,8 @@ type DriftTestInput struct {
 
 // Complete marks the spec complete without looking at what was built.
 func (f File) Complete(ctx context.Context) error {
-	return f.change(ctx, "mark "+string(StatusComplete), map[string]any{"status": string(StatusComplete)})
+	defer changing.Lock(f.Folder)()
+	return f.change(ctx, "mark "+string(StatusComplete), f.with(map[string]any{"status": string(StatusComplete)}))
 }
 
 // Assess puts a validated spec in testing, has the changes between the commits
@@ -40,21 +41,10 @@ func (f File) Complete(ctx context.Context) error {
 // drift is large, the specs that depend on it become stale in the same commit.
 // A spec whose tester fails stays in testing and says why.
 func (f File) Assess(ctx context.Context, tester DriftTester, base, tip string) error {
-	s, err := f.Read()
+	s, err := f.enterTesting(ctx, base, tip)
 	if err != nil {
 		return err
 	}
-	if s.Status != StatusValidated {
-		return &StatusError{f.Path, s.Status, StatusTesting}
-	}
-	testing := map[string]any{"status": string(StatusTesting)}
-	if base != "" && tip != "" {
-		testing["implementation_commit"] = base + ".." + tip
-	}
-	if err := f.change(ctx, "enter testing", testing); err != nil {
-		return err
-	}
-
 	changed := strings.FieldsFunc(f.diff(ctx, base, tip, "--name-only"), func(r rune) bool { return r == '\n' })
 	verdict, err := tester.AssessDrift(ctx, DriftTestInput{
 		Folder:       f.Folder,
@@ -63,41 +53,51 @@ func (f File) Assess(ctx context.Context, tester DriftTester, base, tip string) 
 		Diff:         f.diff(ctx, base, tip),
 		ChangedFiles: changed,
 	})
+	defer changing.Lock(f.Folder)()
 	if err != nil {
-		held := f.change(ctx, "tester failed, awaiting retry", map[string]any{
+		held := f.change(ctx, "tester failed, awaiting retry", f.with(map[string]any{
 			"testing_pending": fmt.Sprintf("tester failed at %s: %v", time.Now().Format(time.RFC3339), err),
-		})
+		}))
 		return errors.Join(fmt.Errorf("assess drift: %w", err), held)
 	}
 	return f.applyVerdict(ctx, verdict, changed)
 }
 
-// applyVerdict ends the test of the spec with a verdict.
+// enterTesting puts a validated spec in testing and returns the spec as it was.
+func (f File) enterTesting(ctx context.Context, base, tip string) (*Spec, error) {
+	defer changing.Lock(f.Folder)()
+	s, err := f.Read()
+	if err != nil {
+		return nil, err
+	}
+	if s.Status != StatusValidated {
+		return nil, &StatusError{f.Path, s.Status, StatusTesting}
+	}
+	fields := map[string]any{"status": string(StatusTesting)}
+	if base != "" && tip != "" {
+		fields["implementation_commit"] = base + ".." + tip
+	}
+	return s, f.change(ctx, "enter testing", f.with(fields))
+}
+
+// applyVerdict ends the test of the spec with a verdict. The caller holds [changing].
 func (f File) applyVerdict(ctx context.Context, verdict DriftVerdict, changed []string) error {
 	level := ClassifyDrift(verdict)
 	status, spreads := DriftOutcome(level)
-	if err := UpdateFrontmatter(f.Abs, map[string]any{
-		"status":                string(status),
-		"implementation_commit": nil,
-		"testing_pending":       nil,
-		"updated":               time.Now(),
-	}); err != nil {
+	c := Change{folder: f.Folder, turns: []turn{f.tested(status, formatOutcome(level, verdict))}}
+	if err := c.write(); err != nil {
 		return err
 	}
-	if err := SetOutcome(f.Abs, formatOutcome(level, verdict)); err != nil {
-		slog.Warn("spec: write the outcome", "path", f.Path, "err", err)
-	}
-	written := []string{f.rel()}
 	if spreads {
-		written = append(written, SpreadStale(f.Folder, func(tree *Tree) []string {
+		c = c.and(spreadStale(f.Folder, func(tree *Tree) []string {
 			return slices.Concat(DependsOnImpact(tree, f.Path), AffectsImpactFromDiff(tree, changed, f.Path))
-		})...)
+		}))
 	}
 	subject := fmt.Sprintf("%s: mark %s", f.Path, status)
 	if status == StatusStale {
 		subject += fmt.Sprintf(" (drift: %s)", level)
 	}
-	Commit(ctx, f.Folder, subject, written...)
+	c.commit(ctx, subject)
 	return nil
 }
 

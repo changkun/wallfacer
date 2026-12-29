@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -41,9 +42,13 @@ func TestStaleCandidates_FlagsChangedAffects(t *testing.T) {
 	}
 
 	// Bump the spec's updated date past every commit; it is no longer flagged.
-	if err := spec.UpdateFrontmatter(filepath.Join(ws, "specs/done.md"), map[string]any{
-		"updated": "2099-01-01",
-	}); err != nil {
+	done := filepath.Join(ws, "specs/done.md")
+	text, err := os.ReadFile(done)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text = regexp.MustCompile(`(?m)^updated: .*$`).ReplaceAll(text, []byte("updated: 2099-01-01"))
+	if err := os.WriteFile(done, text, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if got := fetchStaleCandidates(t, h); len(got) != 0 {

@@ -11,58 +11,10 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
-	"time"
-
-	"latere.ai/x/wallfacer/internal/pkg/keylock"
 )
-
-// rearranging keeps two changes to the places of specs out of one folder at the same time.
-var rearranging keylock.Locks[string]
 
 // errPathTaken is returned when a file is already where another one should go.
 var errPathTaken = errors.New("a file is already there")
-
-// A turn takes a spec from one status to another, as of a date.
-type turn struct {
-	File
-	from, to Status
-	updated  time.Time
-}
-
-// rearrange gives specs another status and files another place, which moved has for each. The
-// links between the specs and the rows of the roadmap follow. It returns every path that is different
-// afterwards, and changes nothing when it fails.
-func rearrange(folder string, turns []turn, moved map[string]string) ([]string, error) {
-	var changed []string
-	edits := make([]Edit, 0, len(turns))
-	for _, t := range turns {
-		changed = append(changed, t.rel())
-		edits = append(edits, Edit{Path: t.Abs, Updates: map[string]any{"status": string(t.to), "updated": t.updated}})
-	}
-	undo, err := UpdateAll(edits)
-	if err != nil {
-		return nil, err
-	}
-	if err := moveFiles(folder, moved); err != nil {
-		return nil, errors.Join(err, undo())
-	}
-	l := links{folder: folder, moved: moved, before: inverse(moved)}
-	rewritten, err := rewriteTexts(folder, func(text, file string) string {
-		text = l.in(text, file)
-		if file == roadmap {
-			text = restateRows(text, turns)
-		}
-		return text
-	})
-	if err != nil {
-		return nil, errors.Join(err, moveFiles(folder, inverse(moved)), undo())
-	}
-	changed = append(changed, rewritten...)
-	for from, to := range moved {
-		changed = append(changed, from, to)
-	}
-	return changed, nil
-}
 
 // files returns the spec and every file below the directory that belongs to it.
 func (f File) files() ([]File, error) {

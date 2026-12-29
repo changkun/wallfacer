@@ -13,21 +13,32 @@ import (
 	"time"
 )
 
+// updateFields gives a file other values for fields of its header.
+func updateFields(path string, updates map[string]any) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	text, err := withFields(string(data), updates)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, []byte(text), 0o600)
+}
+
 func TestInjectFrontmatter_RoundTrip(t *testing.T) {
-	dir := t.TempDir()
 	body := "# 00 — Overview\n\nProse body with **markdown**.\n\n- a list item\n"
-	path := writeSpec(t, dir, "00-overview.md", body)
 
 	now := time.Date(2026, 6, 25, 0, 0, 0, 0, time.UTC)
-	err := InjectFrontmatter(path, ScaffoldOptions{Author: "tester", Now: now})
+	text, err := withHeader(body, "00-overview.md", ScaffoldOptions{Author: "tester", Now: now})
 	if err != nil {
-		t.Fatalf("InjectFrontmatter: %v", err)
+		t.Fatalf("withHeader: %v", err)
 	}
 
 	// The result must now parse as a real spec.
-	s, err := ParseFile(path)
+	s, err := ParseBytes([]byte(text), "00-overview.md")
 	if err != nil {
-		t.Fatalf("ParseFile after inject: %v", err)
+		t.Fatalf("ParseBytes after the header: %v", err)
 	}
 	if s.Title != "00 — Overview" {
 		t.Errorf("Title = %q, want title from H1", s.Title)
@@ -45,7 +56,7 @@ func TestInjectFrontmatter_AlreadyHasFrontmatter(t *testing.T) {
 	dir := t.TempDir()
 	path := writeSpec(t, dir, "managed.md", validSpec)
 
-	err := InjectFrontmatter(path, ScaffoldOptions{})
+	err := File{Folder: dir, Path: "managed.md", Abs: path}.Adopt(t.Context())
 	if !errors.Is(err, ErrAlreadyHasFrontmatter) {
 		t.Fatalf("err = %v, want ErrAlreadyHasFrontmatter", err)
 	}
@@ -61,8 +72,8 @@ func TestUpdateFrontmatter_CRLFLineEndings(t *testing.T) {
 		"dispatched_task_id: null\r\n---\r\n\r\n# Body\r\n"
 	path := writeSpec(t, dir, "crlf.md", crlf)
 
-	if err := UpdateFrontmatter(path, map[string]any{"status": "complete"}); err != nil {
-		t.Fatalf("UpdateFrontmatter on CRLF file: %v", err)
+	if err := updateFields(path, map[string]any{"status": "complete"}); err != nil {
+		t.Fatalf("updateFields on CRLF file: %v", err)
 	}
 	s, err := ParseFile(path)
 	if err != nil {
@@ -78,12 +89,12 @@ func TestUpdateFrontmatter_MultipleFields(t *testing.T) {
 	path := writeSpec(t, dir, "multi.md", validSpec)
 
 	taskID := "550e8400-e29b-41d4-a716-446655440000"
-	err := UpdateFrontmatter(path, map[string]any{
+	err := updateFields(path, map[string]any{
 		"dispatched_task_id": &taskID,
 		"updated":            time.Date(2026, 4, 4, 0, 0, 0, 0, time.UTC),
 	})
 	if err != nil {
-		t.Fatalf("UpdateFrontmatter: %v", err)
+		t.Fatalf("updateFields: %v", err)
 	}
 
 	s, err := ParseFile(path)
@@ -114,11 +125,11 @@ func TestUpdateFrontmatter_NullValue(t *testing.T) {
 	}
 
 	// Clear it by setting to nil.
-	err = UpdateFrontmatter(path, map[string]any{
+	err = updateFields(path, map[string]any{
 		"dispatched_task_id": nil,
 	})
 	if err != nil {
-		t.Fatalf("UpdateFrontmatter: %v", err)
+		t.Fatalf("updateFields: %v", err)
 	}
 
 	s, err = ParseFile(path)
@@ -136,11 +147,11 @@ func TestUpdateFrontmatter_NilStringPointer(t *testing.T) {
 	path := writeSpec(t, dir, "nilptr.md", content)
 
 	// Clear using typed nil *string.
-	err := UpdateFrontmatter(path, map[string]any{
+	err := updateFields(path, map[string]any{
 		"dispatched_task_id": (*string)(nil),
 	})
 	if err != nil {
-		t.Fatalf("UpdateFrontmatter: %v", err)
+		t.Fatalf("updateFields: %v", err)
 	}
 
 	s, err := ParseFile(path)
@@ -178,11 +189,11 @@ And more content after.
 `
 	path := writeSpec(t, dir, "tricky.md", content)
 
-	err := UpdateFrontmatter(path, map[string]any{
+	err := updateFields(path, map[string]any{
 		"status": "validated",
 	})
 	if err != nil {
-		t.Fatalf("UpdateFrontmatter: %v", err)
+		t.Fatalf("updateFields: %v", err)
 	}
 
 	s, err := ParseFile(path)
@@ -211,11 +222,11 @@ func TestUpdateFrontmatter_Roundtrip(t *testing.T) {
 	}
 
 	// Update one field.
-	err = UpdateFrontmatter(path, map[string]any{
+	err = updateFields(path, map[string]any{
 		"status": "complete",
 	})
 	if err != nil {
-		t.Fatalf("UpdateFrontmatter: %v", err)
+		t.Fatalf("updateFields: %v", err)
 	}
 
 	// Parse updated.
@@ -253,21 +264,12 @@ func TestUpdateFrontmatter_Roundtrip(t *testing.T) {
 	}
 }
 
-func TestUpdateFrontmatter_NonexistentFile(t *testing.T) {
-	err := UpdateFrontmatter("/nonexistent/path/spec.md", map[string]any{
-		"status": "complete",
-	})
-	if err == nil {
-		t.Fatal("expected error for nonexistent file")
-	}
-}
-
 func TestUpdateFrontmatter_InvalidFrontmatter(t *testing.T) {
 	dir := t.TempDir()
 	content := "---\n: invalid: yaml: [[\n---\n\nBody.\n"
 	path := writeSpec(t, dir, "invalid.md", content)
 
-	err := UpdateFrontmatter(path, map[string]any{
+	err := updateFields(path, map[string]any{
 		"status": "complete",
 	})
 	if err == nil {
@@ -285,9 +287,9 @@ func TestUpdateFrontmatter_EmptyUpdates(t *testing.T) {
 		t.Fatalf("read original: %v", err)
 	}
 
-	err = UpdateFrontmatter(path, map[string]any{})
+	err = updateFields(path, map[string]any{})
 	if err != nil {
-		t.Fatalf("UpdateFrontmatter with empty updates: %v", err)
+		t.Fatalf("updateFields with empty updates: %v", err)
 	}
 
 	// File should be unchanged.
@@ -305,11 +307,11 @@ func TestUpdateFrontmatter_DateType(t *testing.T) {
 	path := writeSpec(t, dir, "date.md", validSpec)
 
 	d := Date{Time: time.Date(2026, 5, 15, 0, 0, 0, 0, time.UTC)}
-	err := UpdateFrontmatter(path, map[string]any{
+	err := updateFields(path, map[string]any{
 		"updated": d,
 	})
 	if err != nil {
-		t.Fatalf("UpdateFrontmatter: %v", err)
+		t.Fatalf("updateFields: %v", err)
 	}
 
 	s, err := ParseFile(path)
@@ -340,11 +342,11 @@ author: changkun
 	path := writeSpec(t, dir, "minimal.md", content)
 
 	taskID := "new-task-id"
-	err := UpdateFrontmatter(path, map[string]any{
+	err := updateFields(path, map[string]any{
 		"dispatched_task_id": &taskID,
 	})
 	if err != nil {
-		t.Fatalf("UpdateFrontmatter: %v", err)
+		t.Fatalf("updateFields: %v", err)
 	}
 
 	// The new field should be readable.
@@ -378,9 +380,9 @@ func TestUpdateFrontmatter_PreservesFilePermissions(t *testing.T) {
 		t.Fatalf("write: %v", err)
 	}
 
-	err := UpdateFrontmatter(path, map[string]any{"status": "complete"})
+	err := File{Folder: dir, Path: "perms.md", Abs: path}.Complete(t.Context())
 	if err != nil {
-		t.Fatalf("UpdateFrontmatter: %v", err)
+		t.Fatalf("Complete: %v", err)
 	}
 
 	info, err := os.Stat(path)
@@ -424,8 +426,8 @@ func TestUpdateFrontmatter_DoesNotAccreteBlankLines(t *testing.T) {
 	}
 
 	for i := range 3 {
-		if err := UpdateFrontmatter(path, map[string]any{"status": "active"}); err != nil {
-			t.Fatalf("UpdateFrontmatter[%d]: %v", i, err)
+		if err := updateFields(path, map[string]any{"status": "active"}); err != nil {
+			t.Fatalf("updateFields[%d]: %v", i, err)
 		}
 	}
 

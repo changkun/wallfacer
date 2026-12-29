@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"time"
 
 	"latere.ai/x/pkg/cmdexec"
 )
@@ -62,7 +61,7 @@ func LogicalPath(physical string) string {
 // one commit. mayArchive is asked about each spec first; an error from it, or
 // from the lifecycle, leaves everything as it was.
 func (f File) Archive(ctx context.Context, mayArchive func(path string, s *Spec) error) error {
-	defer rearranging.Lock(f.Folder)()
+	defer changing.Lock(f.Folder)()
 	files, err := f.files()
 	if err != nil {
 		return err
@@ -85,17 +84,17 @@ func (f File) Archive(ctx context.Context, mayArchive func(path string, s *Spec)
 		if err := mayArchive(t.Path, s); err != nil {
 			return err
 		}
-		turns = append(turns, turn{t, s.Status, StatusArchived, time.Now()})
+		turns = append(turns, t.with(map[string]any{"status": string(StatusArchived)}))
 	}
-	changed, err := rearrange(f.Folder, turns, placed(files, ArchivePath))
-	if err != nil {
+	c := Change{folder: f.Folder, turns: turns, moved: placed(files, ArchivePath)}
+	if err := c.write(); err != nil {
 		return err
 	}
 	subject := archiveSubject(f.Path)
 	if below := len(turns) - 1; below > 0 {
 		subject = fmt.Sprintf("%s (1 + %d descendants)", subject, below)
 	}
-	Commit(ctx, f.Folder, subject, changed...)
+	c.commit(ctx, subject)
 	return nil
 }
 
@@ -107,7 +106,7 @@ func archiveSubject(path string) string { return path + ": archive" }
 // in the archive. Each has the status again that it had before, and keeps what was written in it
 // since. Without the commit that archived it, the spec comes back as a draft.
 func (f File) Unarchive(ctx context.Context) error {
-	defer rearranging.Lock(f.Folder)()
+	defer changing.Lock(f.Folder)()
 	s, err := f.Read()
 	if err != nil {
 		return err
@@ -117,16 +116,16 @@ func (f File) Unarchive(ctx context.Context) error {
 	}
 	turns, files := f.archivedTogether(ctx)
 	if len(turns) == 0 {
-		turns = []turn{{f, StatusArchived, StatusDrafted, time.Now()}}
+		turns = []turn{f.with(map[string]any{"status": string(StatusDrafted)})}
 		if files, err = f.files(); err != nil {
 			return err
 		}
 	}
-	changed, err := rearrange(f.Folder, turns, placed(files, LogicalPath))
-	if err != nil {
+	c := Change{folder: f.Folder, turns: turns, moved: placed(files, LogicalPath)}
+	if err := c.write(); err != nil {
 		return err
 	}
-	Commit(ctx, f.Folder, f.Path+": unarchive", changed...)
+	c.commit(ctx, f.Path+": unarchive")
 	return nil
 }
 
@@ -179,11 +178,11 @@ func (f File) before(ctx context.Context, sha string) (turn, bool) {
 	if err != nil {
 		return turn{}, false
 	}
-	back := turn{f, StatusArchived, was.Status, was.Updated.Time}
-	if back.updated.IsZero() {
-		back.updated = time.Now()
+	fields := map[string]any{"status": string(was.Status)}
+	if !was.Updated.IsZero() {
+		fields["updated"] = was.Updated
 	}
-	return back, true
+	return f.with(fields), true
 }
 
 // archiveCommit returns the last commit that archived the spec, or "".

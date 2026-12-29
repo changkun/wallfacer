@@ -4,21 +4,19 @@
 package spec
 
 import (
-	"path/filepath"
 	"strings"
 	"testing"
 )
 
-func TestSetOutcome_AppendAndReplace(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "s.md")
-	writeStatusSpec(t, dir, "s.md", StatusTesting)
+func TestWithOutcome_AppendAndReplace(t *testing.T) {
+	const spec = "---\ntitle: s\nstatus: testing\n---\n\n# Body\n\nContent.\n"
 
 	// Append when absent.
-	if err := SetOutcome(path, "**Drift: minimal**\n\nLooks good."); err != nil {
-		t.Fatalf("SetOutcome append: %v", err)
+	text, err := withOutcome(spec, "**Drift: minimal**\n\nLooks good.")
+	if err != nil {
+		t.Fatalf("append: %v", err)
 	}
-	s, err := ParseFile(path)
+	s, err := ParseBytes([]byte(text), "s.md")
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
@@ -30,10 +28,14 @@ func TestSetOutcome_AppendAndReplace(t *testing.T) {
 	}
 
 	// Replace when present.
-	if err := SetOutcome(path, "**Drift: moderate**\n\nOne extra file."); err != nil {
-		t.Fatalf("SetOutcome replace: %v", err)
+	text, err = withOutcome(text, "**Drift: moderate**\n\nOne extra file.")
+	if err != nil {
+		t.Fatalf("replace: %v", err)
 	}
-	s2, _ := ParseFile(path)
+	s2, err := ParseBytes([]byte(text), "s.md")
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
 	if strings.Contains(s2.Body, "minimal") {
 		t.Errorf("old outcome not replaced:\n%s", s2.Body)
 	}

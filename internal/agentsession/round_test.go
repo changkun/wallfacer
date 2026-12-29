@@ -9,14 +9,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitcommit"
 	"latere.ai/x/wallfacer/internal/prompts"
-	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 )
 
@@ -564,6 +563,29 @@ func TestCommitRound_FansOutStale(t *testing.T) {
 	}
 }
 
+// The rows of the specs that a round makes stale say so in the commit of the round.
+func TestCommitRound_StaleRows(t *testing.T) {
+	ws := spectest.Repo(t)
+	spectest.WriteSpec(t, ws, "a.md", "validated", "body", nil, nil)
+	spectest.WriteSpec(t, ws, "b.md", "validated", "b", []string{"specs/a.md"}, nil)
+	const roadmap = "| Spec | Status |\n|---|---|\n| [a](a.md) | Validated |\n| [b](b.md) | Validated |\n"
+	spectest.Write(t, ws, "specs/README.md", roadmap)
+	spectest.Git(t, ws, "add", "specs/")
+	spectest.Git(t, ws, "commit", "-m", "seed specs")
+
+	spectest.WriteSpec(t, ws, "a.md", "validated", "another body", nil, nil)
+	if _, err := commitRound(t.Context(), t, ws, "edit A", "edited A", nil); err != nil {
+		t.Fatalf("commitRound: %v", err)
+	}
+	want := strings.Replace(roadmap, "(b.md) | Validated", "(b.md) | Stale", 1)
+	if got := spectest.Git(t, ws, "show", "HEAD:specs/README.md"); got != strings.TrimSpace(want) {
+		t.Errorf("the committed roadmap is\n%s\nwant\n%s", got, want)
+	}
+	if got := spectest.Git(t, ws, "status", "--porcelain"); got != "" {
+		t.Errorf("status = %q, want nothing to commit", got)
+	}
+}
+
 func TestCommitRound_UpdatedOnlyBumpNoFanout(t *testing.T) {
 	ws := spectest.Repo(t)
 	spectest.WriteSpec(t, ws, "a.md", "validated", "body", nil, []string{"internal/x/"})
@@ -572,9 +594,13 @@ func TestCommitRound_UpdatedOnlyBumpNoFanout(t *testing.T) {
 	spectest.Git(t, ws, "commit", "-m", "seed specs")
 
 	// Bump only A's updated timestamp — no body or semantic frontmatter change.
-	if err := spec.UpdateFrontmatter(filepath.Join(ws, "specs/a.md"), map[string]any{
-		"updated": time.Date(2026, 6, 25, 0, 0, 0, 0, time.UTC),
-	}); err != nil {
+	a := filepath.Join(ws, "specs/a.md")
+	text, err := os.ReadFile(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text = regexp.MustCompile(`(?m)^updated: .*$`).ReplaceAll(text, []byte("updated: 2026-06-25"))
+	if err := os.WriteFile(a, text, 0o600); err != nil {
 		t.Fatalf("bump updated: %v", err)
 	}
 

@@ -7,7 +7,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"log/slog"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -99,15 +98,14 @@ func StaleCandidates(ctx context.Context, folder string) []StaleCandidate {
 // DismissStaleCandidates records for every candidate of the folder that it still
 // holds, in one commit. It returns how many there were.
 func DismissStaleCandidates(ctx context.Context, folder string) int {
-	var dismissed []string
-	for _, c := range StaleCandidates(ctx, folder) {
-		abs := filepath.Join(folder, filepath.FromSlash(c.Path))
-		if err := UpdateFrontmatter(abs, map[string]any{"updated": time.Now()}); err != nil {
-			slog.Warn("spec: dismiss a stale candidate", "path", c.Path, "err", err)
-			continue
-		}
-		dismissed = append(dismissed, c.Path)
+	candidates := StaleCandidates(ctx, folder)
+	turns := make([]turn, 0, len(candidates))
+	for _, c := range candidates {
+		f := File{Folder: folder, Path: c.Path, Abs: filepath.Join(folder, filepath.FromSlash(c.Path))}
+		turns = append(turns, f.with(nil))
 	}
-	Commit(ctx, folder, fmt.Sprintf("specs: dismiss %d stale candidate(s)", len(dismissed)), dismissed...)
-	return len(dismissed)
+	defer changing.Lock(folder)()
+	dismissed := each(folder, turns)
+	dismissed.commit(ctx, fmt.Sprintf("specs: dismiss %d stale candidate(s)", len(dismissed.turns)))
+	return len(dismissed.turns)
 }

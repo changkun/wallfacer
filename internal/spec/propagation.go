@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"time"
 
 	"latere.ai/x/pkg/dag"
 )
@@ -151,35 +150,32 @@ func AffectsImpactFromSpec(tree *Tree, source string) []string {
 // become stale from their status are left alone. A failure is logged: the change
 // that has the impact stands without it.
 func SpreadStale(folder string, impact func(*Tree) []string) []string {
+	defer changing.Lock(folder)()
+	return slices.Compact(slices.Sorted(slices.Values(spreadStale(folder, impact).written)))
+}
+
+// spreadStale is [SpreadStale] for a caller that holds [changing].
+func spreadStale(folder string, impact func(*Tree) []string) Change {
 	tree, err := BuildTree(filepath.Join(folder, "specs"))
 	if err != nil {
 		slog.Warn("spec: mark the dependents stale", "folder", folder, "err", err)
-		return nil
+		return Change{folder: folder}
 	}
-	impacted := slices.Clone(impact(tree))
-	slices.Sort(impacted)
-	var written []string
-	for _, path := range slices.Compact(impacted) {
+	var turns []turn
+	for _, path := range slices.Compact(slices.Sorted(slices.Values(impact(tree)))) {
 		node, ok := tree.All[path]
 		if !ok || node.Value == nil || node.Value.Status == StatusArchived ||
 			StatusMachine.Validate(node.Value.Status, StatusStale) != nil {
 			continue
 		}
-		err := UpdateFrontmatter(filepath.Join(folder, filepath.FromSlash(path)), map[string]any{
-			"status":  string(StatusStale),
-			"updated": time.Now(),
-		})
-		if err != nil {
-			slog.Warn("spec: mark a dependent stale", "path", path, "err", err)
-			continue
-		}
-		written = append(written, path)
+		f := File{Folder: folder, Path: path, Abs: filepath.Join(folder, filepath.FromSlash(path))}
+		turns = append(turns, f.with(map[string]any{"status": string(StatusStale)}))
 	}
-	if len(written) > broadImpact {
+	if len(turns) > broadImpact {
 		slog.Warn("spec: one change made many specs stale; their depends_on or affects may be too broad",
-			"folder", folder, "count", len(written))
+			"folder", folder, "count", len(turns))
 	}
-	return written
+	return each(folder, turns)
 }
 
 // broadImpact is the number of stale specs from which one change is worth a

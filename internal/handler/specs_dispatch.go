@@ -160,14 +160,14 @@ func (b *Board) undispatchSpecs(w http.ResponseWriter, r *http.Request, folders 
 	}
 	s := b.store
 	resp := undispatchResponse{Undispatched: []specTask{}, Errors: []specError{}}
-	var changed []spec.File
+	var changed []spec.Change
 	for _, path := range req.Paths {
-		f, taskID, refused := b.undispatchSpec(r.Context(), s, folders, path)
+		change, taskID, refused := b.undispatchSpec(r.Context(), s, folders, path)
 		if refused != nil {
 			resp.Errors = append(resp.Errors, newSpecError(path, refused))
 			continue
 		}
-		changed = append(changed, f)
+		changed = append(changed, change)
 		resp.Undispatched = append(resp.Undispatched, specTask{SpecPath: path, TaskID: taskID})
 	}
 	spec.CommitAll(r.Context(), changed, "undispatch")
@@ -179,31 +179,31 @@ func (b *Board) undispatchSpecs(w http.ResponseWriter, r *http.Request, folders 
 }
 
 // undispatchSpec cancels the task of one spec and takes it out of the spec,
-// without a commit. It returns the file and the id of the task.
-func (b *Board) undispatchSpec(ctx context.Context, s *store.Store, folders []string, path string) (spec.File, string, *refusal) {
+// without a commit. It returns the change and the id of the task.
+func (b *Board) undispatchSpec(ctx context.Context, s *store.Store, folders []string, path string) (change spec.Change, taskID string, refused *refusal) {
 	f, found := spec.Find(folders, path)
 	if !found {
-		return f, "", &refusal{failure: failSpecNotFound}
+		return change, "", &refusal{failure: failSpecNotFound}
 	}
 	parsed, err := f.Read()
 	if err != nil {
-		return f, "", specRefusal(err)
+		return change, "", specRefusal(err)
 	}
 	if parsed.DispatchedTaskID == nil {
-		return f, "", &refusal{failure: failSpecNotDispatched}
+		return change, "", &refusal{failure: failSpecNotDispatched}
 	}
 	id := *parsed.DispatchedTaskID
 	if err := b.cancelLinkedTask(ctx, s, id); errors.Is(err, errTaskHidden) {
-		return f, "", &refusal{failure: failTaskNotFound}
+		return change, "", &refusal{failure: failTaskNotFound}
 	} else if _, landing := errors.AsType[*work.StatusError](err); landing {
-		return f, "", &refusal{failure: failSpecTaskCommitting, cause: err}
+		return change, "", &refusal{failure: failSpecTaskCommitting, cause: err}
 	} else if err != nil {
-		return f, "", &refusal{failure: failSpecTaskNotCancelled, cause: err}
+		return change, "", &refusal{failure: failSpecTaskNotCancelled, cause: err}
 	}
-	if err := f.Unlink(); err != nil {
-		return f, "", specRefusal(err)
+	if change, err = f.Unlink(); err != nil {
+		return change, "", specRefusal(err)
 	}
-	return f, id, nil
+	return change, id, nil
 }
 
 // errTaskHidden is returned for a task that the caller may not see.

@@ -308,11 +308,14 @@ func ensureTrailingNewline(s string) string {
 	return s + "\n"
 }
 
+// A restatement is the status that a spec had and the one that it has now.
+type restatement struct{ from, to Status }
+
 // restateRows gives the specs their new status in the tables of the roadmap that have a column
 // Status. As for the check of the specs, a row is about the first spec that it links to, and that
 // link is before the status. A cell that says something else than the old status was written by
-// somebody who meant it, and stays.
-func restateRows(content string, turns []turn) string {
+// somebody who meant it, and stays. The statuses are by the path of the spec.
+func restateRows(content string, statuses map[string]restatement) string {
 	lines := strings.Split(content, "\n")
 	inTable, status := false, -1
 	for i, line := range lines {
@@ -324,8 +327,8 @@ func restateRows(content string, turns []turn) string {
 			inTable = true
 			status = slices.IndexFunc(cells, func(cell string) bool { return strings.EqualFold(strings.TrimSpace(cell), "status") })
 		case status >= 0 && status < len(cells):
-			if t := slices.IndexFunc(turns, func(t turn) bool { return t.Path == specOfRow(cells[:status]) }); t >= 0 {
-				cells[status] = restated(cells[status], turns[t])
+			if r, ok := statuses[specOfRow(cells[:status])]; ok {
+				cells[status] = r.in(cells[status])
 				lines[i] = strings.Join(cells, "|")
 			}
 		}
@@ -343,11 +346,12 @@ func specOfRow(cells []string) string {
 	return ""
 }
 
-// restated returns the cell with the new status of a spec, if it has the old one.
-func restated(cell string, t turn) string {
+// in returns the cell with the new status of the spec, if it has the old one.
+func (r restatement) in(cell string) string {
+	plain := func(s string) string { return strings.Trim(s, "*_`") }
 	said := strings.TrimSpace(cell)
-	if !strings.EqualFold(strings.Trim(said, "*_`"), string(t.from)) {
+	if !strings.EqualFold(plain(said), plain(statusDisplay(r.from))) {
 		return cell
 	}
-	return strings.Replace(cell, said, statusDisplay(t.to), 1)
+	return strings.Replace(cell, said, statusDisplay(r.to), 1)
 }

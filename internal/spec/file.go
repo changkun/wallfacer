@@ -6,16 +6,12 @@ package spec
 import (
 	"context"
 	"fmt"
-	"log/slog"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"time"
 
 	"latere.ai/x/pkg/relpath"
-
-	"latere.ai/x/wallfacer/internal/pkg/gitcommit"
 )
 
 // An UnreadableError is returned for a spec whose header cannot be read.
@@ -75,6 +71,7 @@ func (f File) Read() (*Spec, error) {
 // SetStatus gives the spec another status. from lists the statuses this is
 // allowed from; without it, the lifecycle decides.
 func (f File) SetStatus(ctx context.Context, to Status, from ...Status) error {
+	defer changing.Lock(f.Folder)()
 	s, err := f.Read()
 	if err != nil {
 		return err
@@ -82,22 +79,24 @@ func (f File) SetStatus(ctx context.Context, to Status, from ...Status) error {
 	if !StatusMachine.CanTransition(s.Status, to) || (len(from) > 0 && !slices.Contains(from, s.Status)) {
 		return &StatusError{f.Path, s.Status, to}
 	}
-	return f.change(ctx, "mark "+string(to), map[string]any{"status": string(to)})
+	return f.change(ctx, "mark "+string(to), f.with(map[string]any{"status": string(to)}))
 }
 
 // ConfirmCurrent records that the spec was looked at today and still holds. It
 // returns the status, which stays.
 func (f File) ConfirmCurrent(ctx context.Context) (Status, error) {
+	defer changing.Lock(f.Folder)()
 	s, err := f.Read()
 	if err != nil {
 		return "", err
 	}
-	return s.Status, f.change(ctx, "dismiss stale candidate", nil)
+	return s.Status, f.change(ctx, "dismiss stale candidate", f.with(nil))
 }
 
 // CompleteUnchecked ends the test of a spec without a verdict on what was built,
 // and says so in its outcome.
 func (f File) CompleteUnchecked(ctx context.Context) error {
+	defer changing.Lock(f.Folder)()
 	s, err := f.Read()
 	if err != nil {
 		return err
@@ -105,44 +104,40 @@ func (f File) CompleteUnchecked(ctx context.Context) error {
 	if s.Status != StatusTesting {
 		return &StatusError{f.Path, s.Status, StatusComplete}
 	}
-	if err := UpdateFrontmatter(f.Abs, map[string]any{
-		"status":                string(StatusComplete),
-		"implementation_commit": nil,
-		"testing_pending":       nil,
-		"updated":               time.Now(),
-	}); err != nil {
-		return err
-	}
-	if err := SetOutcome(f.Abs, "**Drift: skipped** (override)\n\nMarked complete without a drift check."); err != nil {
-		slog.Warn("spec: write the outcome", "path", f.Path, "err", err)
-	}
-	f.Commit(ctx, "mark complete (drift check skipped)")
-	return nil
+	return f.change(ctx, "mark complete (drift check skipped)",
+		f.tested(StatusComplete, "**Drift: skipped** (override)\n\nMarked complete without a drift check."))
+}
+
+// tested ends the test of a spec with a status and an outcome.
+func (f File) tested(status Status, outcome string) turn {
+	header := f.with(map[string]any{"status": string(status), "implementation_commit": nil, "testing_pending": nil})
+	return turn{f, func(text string) (string, error) {
+		text, err := header.text(text)
+		if err != nil {
+			return "", err
+		}
+		return withOutcome(text, outcome)
+	}}
 }
 
 // Adopt gives a plain document the header of a drafted spec.
 func (f File) Adopt(ctx context.Context) error {
-	if err := InjectFrontmatter(f.Abs, ScaffoldOptions{}); err != nil {
-		return err
-	}
-	f.Commit(ctx, "adopt spec frontmatter")
-	return nil
+	defer changing.Lock(f.Folder)()
+	header := ScaffoldOptions{Author: ResolveAuthor(), Now: time.Now()} //nolint:contextcheck // see ResolveAuthor
+	return f.change(ctx, "adopt spec frontmatter", turn{f, func(text string) (string, error) {
+		return withHeader(text, f.Path, header)
+	}})
 }
 
-// change sets fields of the header and the date of the last update, and commits.
-func (f File) change(ctx context.Context, what string, fields map[string]any) error {
-	updates := map[string]any{"updated": time.Now()}
-	maps.Copy(updates, fields)
-	if err := UpdateFrontmatter(f.Abs, updates); err != nil {
+// change makes a change to this spec alone and commits it. what says what was done. The caller
+// holds [changing].
+func (f File) change(ctx context.Context, what string, t turn) error {
+	c := Change{folder: f.Folder, turns: []turn{t}}
+	if err := c.write(); err != nil {
 		return err
 	}
-	f.Commit(ctx, what)
+	c.commit(ctx, f.Path+": "+what)
 	return nil
-}
-
-// Commit commits the file as it is. what says what was done to the spec.
-func (f File) Commit(ctx context.Context, what string) {
-	Commit(ctx, f.Folder, f.Path+": "+what, f.rel())
 }
 
 // rel is where the file is now, relative to its folder.
@@ -152,33 +147,4 @@ func (f File) rel() string {
 		return f.Path
 	}
 	return filepath.ToSlash(rel)
-}
-
-// Commit commits the given files of the workspace folder, so that a change to a
-// spec is recorded in git. A failure is logged, because the specs already say
-// what was asked for.
-func Commit(ctx context.Context, folder, subject string, paths ...string) {
-	if _, err := gitcommit.Files(ctx, folder, subject, paths); err != nil {
-		slog.Warn("commit spec change", "workspace", folder, "subject", subject, "err", err)
-	}
-}
-
-// CommitAll commits the files in one commit for each folder. verb says what was
-// done to them.
-func CommitAll(ctx context.Context, files []File, verb string) {
-	byFolder := map[string][]File{}
-	for _, f := range files {
-		byFolder[f.Folder] = append(byFolder[f.Folder], f)
-	}
-	for folder, files := range byFolder {
-		if len(files) == 1 {
-			files[0].Commit(ctx, verb)
-			continue
-		}
-		paths := make([]string, 0, len(files))
-		for _, f := range files {
-			paths = append(paths, f.rel())
-		}
-		Commit(ctx, folder, fmt.Sprintf("specs: %s %d specs", verb, len(files)), paths...)
-	}
 }

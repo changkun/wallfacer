@@ -8,49 +8,16 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"os"
 	"slices"
 	"strings"
 	"time"
 
 	"gopkg.in/yaml.v3"
-
-	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
-// ErrAlreadyHasFrontmatter is returned by [InjectFrontmatter] when the target
-// file already begins with a frontmatter block, so there is nothing to inject.
+// ErrAlreadyHasFrontmatter is returned for a document that already begins with a
+// frontmatter block, so there is nothing to add.
 var ErrAlreadyHasFrontmatter = errors.New("file already has frontmatter")
-
-// InjectFrontmatter gives a plain document the header of a spec, as [withHeader] does.
-func InjectFrontmatter(path string, opts ScaffoldOptions) error {
-	return rewrite(path, func(text string) (string, error) { return withHeader(text, path, opts) })
-}
-
-// UpdateFrontmatter sets fields in the header of a spec, as [withFields] does.
-func UpdateFrontmatter(path string, updates map[string]any) error {
-	return rewrite(path, func(text string) (string, error) { return withFields(text, updates) })
-}
-
-// rewrite replaces a file as a whole with the text that change answers with.
-func rewrite(path string, change func(text string) (string, error)) error {
-	info, err := os.Stat(path)
-	if err != nil {
-		return fmt.Errorf("read spec: %w", err)
-	}
-	data, err := wholefile.Read(path)
-	if err != nil {
-		return fmt.Errorf("read spec: %w", err)
-	}
-	text, err := change(string(data))
-	if err != nil || text == string(data) {
-		return err
-	}
-	if err := wholefile.Write(path, []byte(text), info.Mode()); err != nil {
-		return fmt.Errorf("write spec: %w", err)
-	}
-	return nil
-}
 
 // withHeader returns the text of a plain document at path with the header of a spec before it,
 // so that the document gets a status. What the options leave out is filled in: the title from
@@ -206,57 +173,4 @@ func toYAMLNode(v any) *yaml.Node {
 	default:
 		return &yaml.Node{Kind: yaml.ScalarNode, Value: fmt.Sprint(val)}
 	}
-}
-
-// Edit is a change to the frontmatter of one file, as [UpdateFrontmatter] takes it.
-type Edit struct {
-	Path    string
-	Updates map[string]any
-}
-
-// UpdateAll applies every edit or none, as [changeAll] does.
-func UpdateAll(edits []Edit) (undo func() error, err error) {
-	paths := make([]string, len(edits))
-	for i, e := range edits {
-		paths[i] = e.Path
-	}
-	return changeAll(paths, func(i int, _ os.FileMode) error {
-		return UpdateFrontmatter(paths[i], edits[i].Updates)
-	})
-}
-
-// changeAll changes every file or none: when one fails, the files changed before it get their
-// old content back. change gets the number of the path and the mode of the file. On success
-// changeAll returns undo, which gives every file its old content back.
-func changeAll(paths []string, change func(i int, perm os.FileMode) error) (undo func() error, err error) {
-	type original struct {
-		path string
-		data []byte
-		perm os.FileMode
-	}
-	var originals []original
-	undo = func() error {
-		var errs []error
-		for _, o := range originals {
-			if err := wholefile.Write(o.path, o.data, o.perm); err != nil {
-				errs = append(errs, fmt.Errorf("restore %s: %w", o.path, err))
-			}
-		}
-		return errors.Join(errs...)
-	}
-	for i, path := range paths {
-		info, err := os.Stat(path)
-		if err != nil {
-			return nil, errors.Join(err, undo())
-		}
-		data, err := wholefile.Read(path)
-		if err != nil {
-			return nil, errors.Join(err, undo())
-		}
-		if err := change(i, info.Mode()); err != nil {
-			return nil, errors.Join(fmt.Errorf("%s: %w", path, err), undo())
-		}
-		originals = append(originals, original{path, data, info.Mode()})
-	}
-	return undo, nil
 }
