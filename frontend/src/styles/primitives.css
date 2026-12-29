@@ -340,7 +340,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   display: flex;
   align-items: center;
   gap: var(--gap-row);
-  min-height: 40px;
+  min-height: max(40px, var(--touch));
   padding: 2px 14px 3px;
   border-top: 1px solid var(--rule);
   transition: background var(--dur-hover);

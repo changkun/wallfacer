@@ -84,14 +84,9 @@ defineExpose({ anchor: computed(() => (props.row ? value.value : button.value)) 
   color: var(--ink);
 }
 .select-button:disabled {
-  border-color: transparent;
-  background: var(--bg-active);
-  color: var(--ink-3);
-  cursor: default;
-}
-.select-button:is(.small, .option):disabled {
   background: none;
-  color: var(--ink-3);
+  color: var(--ink-off);
+  cursor: default;
 }
 @media (max-width: 860px) {
   .select-button:not(.small, .option) {

@@ -107,7 +107,4 @@
     padding-inline: 8px;
     font-size: var(--fs-base);
   }
-  .sheet-bar .select-button__caret {
-    display: none;
-  }
 }
