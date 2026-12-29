@@ -51,7 +51,7 @@ const linkOf = ({ slug }: Flow) => (aloneIn(slug) ? agentLink(aloneIn(slug)) : w
         </OverviewRow>
       </ul>
     </PageSection>
-    <PageSection title="Agents" :add="{ label: 'New agent', to: newLink('agent') }">
+    <PageSection title="All agents" :add="{ label: 'New agent', to: newLink('agent') }">
       <ul class="card rows overview__rows">
         <OverviewRow v-for="a in workers" :key="a.slug" :to="agentLink(a.slug)" :name="a.title || a.slug" :runs="endsOfAgent(tasks.tasks, a.slug)">
           <template #mark><MarkTile v-bind="markOf(a, a.title || a.slug)" :size="24" /></template>

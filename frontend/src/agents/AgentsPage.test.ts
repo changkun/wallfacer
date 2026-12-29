@@ -48,7 +48,7 @@ const section = (name: string) => document.querySelector(`section[aria-label="${
 /** Back to all of them, and on to one. */
 async function goTo(name: RegExp) {
   await press('Agents');
-  if (section('Agents')) await press(name);
+  if (section('All agents')) await press(name);
 }
 const drawing = () => document.querySelector('[aria-label="Workflow"]')!;
 /** The workflow as the list that it is changed in. */
@@ -134,8 +134,8 @@ test('agents that get parts of the work from another are together', async () => 
 
 test('every agent that a workflow can have is a row, those that come with Wallfacer too', async () => {
   await open();
-  expect(rowsOf('Agents')).toEqual(['Implementation', 'Pathfinder', 'Careful critic', 'Spare']);
-  expect(saysOf(row('Agents', 'Pathfinder'))).toBe('Pathfinder Finds the places to change');
+  expect(rowsOf('All agents')).toEqual(['Implementation', 'Pathfinder', 'Careful critic', 'Spare']);
+  expect(saysOf(row('All agents', 'Pathfinder'))).toBe('Pathfinder Finds the places to change');
   expect(text()).not.toMatch(/review-twice|\bimpl\b|\bscout\b|opencode|Templates/);
 });
 
@@ -149,8 +149,8 @@ test('a row shows how the last runs ended', async () => {
   const runs = (of: string, name: string) => row(of, name).querySelector('.runs')?.getAttribute('aria-label');
   expect(runs('Workflows', 'Team')).toBe('The last 2 runs: 1 done, 1 failed');
   // The last thing that it did in the task counts.
-  expect(runs('Agents', 'Pathfinder')).toBe('The last 1 run: 1 done');
-  expect(runs('Agents', 'Spare')).toBeUndefined();
+  expect(runs('All agents', 'Pathfinder')).toBe('The last 1 run: 1 done');
+  expect(runs('All agents', 'Spare')).toBeUndefined();
 });
 
 test('the page of an agent has its runs alone and in workflows, as many as the list counts', async () => {
@@ -161,7 +161,7 @@ test('the page of an agent has its runs alone and in workflows, as many as the l
   ]);
   const { router } = await open();
   const runs = () => [...section('Runs').querySelectorAll('.runs__name')].map(wordsOf).sort();
-  expect(row('Agents', 'Pathfinder').querySelector('.runs')!.getAttribute('aria-label')).toBe('The last 2 runs: 2 done');
+  expect(row('All agents', 'Pathfinder').querySelector('.runs')!.getAttribute('aria-label')).toBe('The last 2 runs: 2 done');
   await router.push('/agents/agent/scout');
   await settle();
   expect(runs()).toEqual(['Alone', 'In a workflow']);
@@ -203,7 +203,7 @@ test('a template, a copy and an empty form are left without a question until som
   expect(canSave()).toBe(true);
   await press('Agents');
   expect(useDialogStore().active).toBeNull();
-  await press(/^Pathfinder/, section('Agents'));
+  await press(/^Pathfinder/, section('All agents'));
   await press('More actions');
   await press('Duplicate', menu());
   expect(canSave()).toBe(true);
@@ -300,30 +300,27 @@ test('a row opens its workflow, and the way back leads to all of them', async ()
 });
 
 const bar = () => saysOf(document.querySelector('.topbar')!);
-test('the bar names what is open as it is saved', async () => {
+test('the bar names the page, and only the heading what is open', async () => {
   const { router } = await open('/agents/workflow/review-twice');
-  expect(bar()).toBe('Agents Review twice');
-  await fill(field('Name'), 'Review three times');
-  expect(bar()).toBe('Agents Review twice');
-  await press('Agents');
-  await answer(true);
-  expect(bar()).toBe('Agents');
-  await router.push('/agents/new/workflow');
-  await settle();
-  expect(bar()).toBe('Agents New workflow');
+  for (const at of ['workflow/review-twice', 'agent/scout', 'agent/impl', 'new/agent']) {
+    await router.push(`/agents/${at}`);
+    await settle();
+    expect(document.querySelector('.topbar__name')!.textContent).toBe('Agents');
+    expect(bar()).toMatch(/^Agents( Try)?( Duplicate)?$/);
+  }
 });
 
 test('a phone has the controls of what is open in the bar', async () => {
   windowIs(390);
   const { router } = await open('/agents/agent/scout');
-  expect(bar()).toBe('Agents Pathfinder Try');
+  expect(bar()).toBe('Agents Try');
   await fill(field('Name'), 'Guide');
-  expect(bar()).toBe('Agents Pathfinder Save Try');
+  expect(bar()).toBe('Agents Save Try');
   await press('Save');
   for (const at of ['agent/impl', 'workflow/implement']) {
     await router.push(`/agents/${at}`);
     await settle();
-    expect(bar()).toMatch(/^Agents Implement(ation)? Try$/);
+    expect(bar()).toBe('Agents Try');
     await press('More actions');
     await press('Duplicate', menu());
     expect(heading()).toMatch(/^Implement(ation)? \(copy\)$/);
