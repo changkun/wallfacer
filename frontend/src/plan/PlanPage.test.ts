@@ -838,6 +838,12 @@ describe('finished specs whose code has changed', () => {
     expect(names()).toEqual(['Spec c']);
   });
 
+  it.each([['with the status of the others', {}], ['without it', { shown: [] }]])('have one mark, in the place of their status, %s', async (_name, view) => {
+    localStorage.setItem('wallfacer-display:plan', JSON.stringify(view));
+    await open(folder, '/plan', { 'GET /specs/stale-candidates': both });
+    expect([...row('Spec a').querySelectorAll('.marks [role="img"]')].map((el) => el.getAttribute('aria-label'))).toEqual(['Outdated']);
+  });
+
   it('are kept as they are, all at once, after a question', async () => {
     let found: Said<'GET /specs/stale-candidates'> = both;
     await open(folder, '/plan', { 'GET /specs/stale-candidates': () => found, 'POST /specs/dismiss-stale-candidates': () => { found = { candidates: [] }; return { dismissed: 2 }; } });
