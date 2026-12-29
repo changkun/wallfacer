@@ -61,7 +61,7 @@ type Workspace struct {
 	Repair        *bool `json:"repair,omitzero"`
 	// ErrorsSince is since when new errors in production become tasks, and nil while they do
 	// not.
-	ErrorsSince *time.Time `json:"errors_since,omitzero"`
+	ErrorsSince *time.Time `json:"errors_since,omitempty"`
 
 	// Shipping is how the work of all repositories gets to its users, and
 	// ShippingOf has the choices of those that differ, by folder. ShippingFor says
