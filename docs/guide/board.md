@@ -4,6 +4,21 @@ The board is where tasks are written, worked on by agents, checked and merged. E
 
 ![The four columns of the board](images/board.png)
 
+## The state of a task
+
+A task is a brick of a wall:
+
+| Brick | The task |
+|---|---|
+| a dashed outline | has not started |
+| filling from the left | is being worked on, or its result is being merged |
+| lifted | waits for you |
+| whole | is done |
+| broken | has failed |
+| an empty one with a line through it | was cancelled |
+
+The bricks look the same everywhere in Wallfacer. On the board a card has none when its column says the state already, so a brick on a card is something different: a task in **Waiting** with a broken brick has failed.
+
 ## Columns
 
 | Column | What is in it |
@@ -15,7 +30,9 @@ The board is where tasks are written, worked on by agents, checked and merged. E
 
 The header of **In progress** names how many tasks may run at the same time. The number is set for all workspaces under Settings › Execution and can differ for each workspace; see [Workspaces](workspaces.md).
 
-Point at the number in the header of **Done** to see what its tasks have cost.
+A column with nothing in it is a narrow strip. A press opens it, and a card can be dropped on it.
+
+Point at the number in the header of a column to see what its tasks have cost.
 
 If Wallfacer cannot read the file of a task, for example because the computer lost its power while the file was written, a line above the columns says so and names the folder of the task. The other tasks are not affected. A [backup](backup.md) may have the missing one. The line goes away when the folder is moved elsewhere and Wallfacer is started again.
 
@@ -72,7 +89,7 @@ Whether an agent can look at a picture depends on its model.
 
 ## Starting a task
 
-Drag it into **In progress**, press **Start**, or let the automation start it. Wallfacer then makes a branch and a working copy for each folder of the workspace, starts the agent in it, and shows what the agent does while it works.
+Drag it into **In progress**, press **Start** (▷) on its card, or let the automation start it. Wallfacer then makes a branch and a working copy for each folder of the workspace, starts the agent in it, and shows what the agent does while it works.
 
 A task that waits for others, or for a date, is not started by the automation before its turn. You can start it yourself; Wallfacer first asks and names what is still open. A start by the automation also needs room: no more tasks run than the limit allows.
 
@@ -250,9 +267,25 @@ Choose a type below the field, such as **Specs**, to see only that. The left and
 
 An `@` at the start of the filter takes you to the search too.
 
-## The order of the backlog
+## Showing the board your way
 
-**By hand** lets you drag the tasks into order. **Move to the top** in the menu of a card puts it before all others, also those that the filter hides. With the focus on a card, `Alt+↑` and `Alt+↓` (`Option` on a Mac) move it by one place. **By impact** puts the highest `impact:` tag first; the cards cannot be moved then. The choice is kept in this browser.
+**Display**, the button with the sliders in the top bar, changes how the tasks are shown. Each choice applies at once and changes no task. It is kept in this browser, for you alone, and **Reset** brings the usual view back. A dot on the button says that the view is not the usual one.
+
+| Choice | What it does |
+|---|---|
+| **List** or **Board** | One line for each task under the heads of their groups, or cards in columns. |
+| **Columns**, in a list **Groups** | What the tasks are grouped by: their status, [project](projects.md), person, tag or model. Only what this workspace has is offered. |
+| **Rows** | Divides the columns once more, across, for example into a row for each project. |
+| **Order** | **By hand**, the newest first, the last changed first, by cost, or by impact: the highest `impact:` tag first. |
+| **Finished tasks** | All, those of the past week, or none. |
+| **Empty columns** | Gives a column with nothing in it its whole width. |
+| **Show** | What stands on a card: the model, the project, the tags, the person, the size of the change, the checks, the time, the cost, the spec and the text. |
+
+A task with several tags is in the group of its first one. `priority:` and `impact:` are no groups.
+
+**By hand** lets you drag the tasks of the backlog into order. **Move to the top** in the menu of a card puts it before all others, also those that the filter hides. With the focus on a card, `Alt+↑` and `Alt+↓` (`Option` on a Mac) move it by one place.
+
+You can also drag a card into another group. In a column of a project or a tag, the task gets that project or tag. In **In progress** it starts. A card cannot be dropped where this means nothing, for example into **Done** or under another model.
 
 ## Automation
 
@@ -260,7 +293,7 @@ The button in the bar over the page opens the switches **Implement**, **Test**, 
 
 ## Archive and trash
 
-**Archive** takes a finished or cancelled task off the board, and **Archive all** does so for the whole column; while a filter is on, only for the tasks shown. Archived tasks stand under **Archived tasks** at the end of the Done column, and the search finds them.
+**Archive** takes a finished or cancelled task off the board, and **Archive all** does so for the whole column; while a filter is on, only for the tasks shown. Archived tasks stand under **Archived tasks** at the end of the Done column or of the list, and the search finds them.
 
 **Delete** moves a task to the trash; the button in the bar over the page opens it. There you can restore the task until the time shown beside it, seven days unless `WALLFACER_TOMBSTONE_RETENTION_DAYS` says otherwise. The changes of a task that was not finished are not kept.
 
