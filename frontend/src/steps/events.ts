@@ -6,6 +6,7 @@ import type { AgentEvent, AgentToolCall, AgentUsage } from '../api/types';
 import { plural } from '../lib/format';
 import { basename } from '../lib/paths';
 import { plainText } from '../lib/plainText';
+import { reviewInWords } from './reviewer';
 import { inWords } from './words';
 
 /** A "turn" row stands between two turns of the agent. A "problem" ends one. */
@@ -197,7 +198,7 @@ export function createEventReader(onEvent?: (event: AgentEvent) => void): EventR
     // Each event about the use has all of the run so far, and the end of a run has the final sum.
     if (event.usage) used = tokensOf(event.usage) || used;
     if (event.kind === 'used') return;
-    const text = withCommentNames(event.text ?? '');
+    const text = reviewInWords(withCommentNames(event.text ?? ''));
     if (event.kind !== 'thinking') endThought(event.at);
     switch (event.kind) {
       case 'system_init':

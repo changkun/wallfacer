@@ -120,7 +120,18 @@ test('in a workflow the agent names its turn, and what it hands on stands with i
 test('the agent of a hook reports among its steps, and the answer to the person stays the one of the work', () => {
   const steps = [{ agent: 'impl', name: 'Implementation', turn: 1 }, { agent: 'hook-a1', name: 'Look for leaks', turn: 2 }];
   expect(told([...span(10, 60, 1), ...span(60, 90, 2)], [turn(1, 'Built it.', did('a', 11)), turn(2, 'It leaks.', did('b', 61))], { over: { steps } }))
-    .toEqual(['- Turn 1: a', 'Agent: Built it.', '- Look for leaks: b, It leaks.']);
+    .toEqual(['- Turn 1: a', 'Agent: Built it.', '+ Look for leaks: b, It leaks.']);
+});
+
+test('reviewers who work at once stand by their numbers, and no phase of the work is theirs', () => {
+  const steps = [{ agent: 'impl', name: 'Implementation', turn: 1 }, ...[1, 2, 3].map((n) => ({ agent: 'hook-review', name: `Review ${n}`, turn: n + 1 }))];
+  const begin = (s: number, n: number) => span(s, s, n)[0];
+  const end = (s: number, n: number) => span(s, s, n)[1];
+  const events = [...span(10, 60, 1), to(61, 'in_progress', 'waiting', 'system'), to(70, 'waiting', 'in_progress'), begin(71, 4), begin(71, 2), begin(71, 3), end(80, 3), end(85, 4), end(90, 2)];
+  const all = [turn(1, 'Built it.', did('a', 11)), turn(2, 'Passed', did('b', 72)), turn(3, 'Passed', did('c', 73)), turn(4, 'Passed', did('d', 74))];
+  const work = summary(95, phase(11, 'Build', 1), phase(72, 'Checked it again', 2)); // as an earlier version wrote it
+  expect(told(events, all, { over: { steps }, work })).toEqual(['+ Build: a', 'Agent: Built it.', 'Resumed', '+ Review 1: b, Passed', '+ Review 2: c, Passed', '+ Review 3: d, Passed']);
+  expect(told(events.slice(0, 5), all.slice(0, 2), { over: { steps, status: 'in_progress' }, work, working: true }).at(-1)).toMatch(/^- Review/);
 });
 
 test('a reviewer who is asked again in a debate has all of it in one turn', () => {
@@ -128,7 +139,7 @@ test('a reviewer who is asked again in a debate has all of it in one turn', () =
   const debate = [...span(10, 60, 1), ...span(60, 70, 2), ...span(80, 90, 2)];
   const review = turn(2, 'It leaks.', did('b', 61), did('c', 81));
   const usage = [{ turn: 2, sub_agent: 'review', cost_usd: 0.4, timestamp: at(90) }] as TurnUsageRecord[];
-  expect(told(debate, [turn(1, 'Built it.', did('a', 11)), review], { over: { steps } })).toEqual(['- Turn 1: a', 'Agent: Built it.', '- Review: b, c, It leaks.']);
+  expect(told(debate, [turn(1, 'Built it.', did('a', 11)), review], { over: { steps } })).toEqual(['- Turn 1: a', 'Agent: Built it.', '+ Review: b, c, It leaks.']);
   expect(story(debate, [review], { over: { steps }, usage }).flatMap((s) => (s.kind === 'section' && s.title === 'Review' ? [[s.ms, s.cost]] : []))).toEqual([[29_000, 0.4]]);
 });
 

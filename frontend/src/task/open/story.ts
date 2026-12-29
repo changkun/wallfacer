@@ -109,6 +109,20 @@ function inOrder({ task, events, turns }: Told): (Entry | Block)[] {
 
 const isBlock = (x: Entry | Block): x is Block => 'rows' in x;
 
+/** Reviewers who work at the same time begin in any order. Between them they stand by their numbers. */
+function byNumber(all: (Entry | Block)[]): (Entry | Block)[] {
+  const sorted: (Entry | Block)[] = [];
+  for (const x of all) {
+    let at = sorted.length;
+    for (; isBlock(x) && at > 0; at--) {
+      const before = sorted[at - 1];
+      if (!isBlock(before) || before.number < x.number) break;
+    }
+    sorted.splice(at, 0, x);
+  }
+  return sorted;
+}
+
 /** Leaves out what the next entry says better, and says how it ended. */
 function worthTelling(all: (Entry | Block)[], task: TaskRecord): (Entry | Block)[] {
   return all.flatMap((x, i): (Entry | Block)[] => {
@@ -131,7 +145,7 @@ function worthTelling(all: (Entry | Block)[], task: TaskRecord): (Entry | Block)
 
 export function storyOf(all: Told): Item[] {
   const { task, usage, working } = all;
-  const order = worthTelling(inOrder(all), task);
+  const order = worthTelling(byNumber(inOrder(all)), task);
   const blocks = order.filter(isBlock);
   const [work, tests] = [phasesIn(all.work), phasesIn(all.tests)];
   const story: Item[] = [];
@@ -175,8 +189,10 @@ export function storyOf(all: Told): Item[] {
 
   function addTurn(block: Block, i: number) {
     const start = block.at ?? block.rows.find((r) => r.from)?.from ?? 0;
-    const { phases, written } = summaryOf(block, i);
     const goesOn = working && i === blocks.length - 1;
+    // The summary is about the work. What a hook has come to stands with the checks, so its steps need not be open.
+    const { phases, written } = ofHook(block) ? { phases: [], written: goesOn ? 0 : Infinity } : summaryOf(block, i);
+    if (ofHook(block)) phaseOpen = undefined;
     // An answer after which nobody was asked is a note for the next agent, and that of a test or a hook is its report.
     const following = order[order.indexOf(block) + 1];
     const aside = goesOn || block.test || ofHook(block) || (!!following && isBlock(following) && !ofHook(following));

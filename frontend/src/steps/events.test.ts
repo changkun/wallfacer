@@ -171,6 +171,38 @@ describe('the answer', () => {
   });
 });
 
+describe('a review', () => {
+  const answered = (text: string) => {
+    const reader = createEventReader();
+    reader.push(lines(init, says('I look at the change.'), uses('Read', { file_path: 'a.py' }, '1'), ended('1'), says(text), { kind: 'result', text }));
+    reader.finalize();
+    return reader.answer();
+  };
+
+  it('the verdict of a reviewer is words, with a code fence or without', () => {
+    const passed = '{"requirements":[{"number":1,"met":true}],"faults":[],"verdict":"PASS"}';
+    for (const text of [passed, `\`\`\`json\n${passed}\n\`\`\``]) expect(answered(text)).toBe('Passed');
+    expect(answered(`All {of it} holds.\n\n\`\`\`\n${passed}\n\`\`\`\n`)).toBe('All {of it} holds.\n\nPassed');
+  });
+
+  it('what a reviewer has against the work is a list, and nothing that it names passes', () => {
+    const said = { requirements: [{ number: 1, met: true }, { number: 2, met: false, why: 'The default is not read.' }], faults: [{ file: 'a.py', line: 12, says: 'The loop never ends.' }, { says: 'No test.' }], verdict: 'PASS' };
+    expect(answered(JSON.stringify(said, null, 2))).toBe('Failed\n- Requirement 2: The default is not read.\n- `a.py:12`: The loop never ends.\n- No test.');
+  });
+
+  it('a round of a debate is what the reviewer says, without the form for the server', () => {
+    const header = '# Critic 1 - round 1 attacks\n\naspect: empty input\n';
+    expect(answered(header)).toBe('No faults found: empty input');
+    expect(answered(`I looked.\n\n${header}\n## c1-1 [a.py:28-35]\n\nclaim: It fails on "".\n\nexpected violation: An error.\n\nreproduction:\n\`\`\`\npython3 a.py\n\`\`\``))
+      .toBe('I looked.\n\n**a.py:28-35**\n\nIt fails on "".\n\nAn error.\n\nTo reproduce:\n\n```\npython3 a.py\n```');
+    expect(answered(`${header}\n## c1-1 [a.py:28-35] (withdraw)\n\nreason: The test shows it.`)).toBe('**a.py:28-35** Withdrawn\n\nThe test shows it.');
+  });
+
+  it('other JSON stays as the agent wrote it', () => {
+    for (const text of ['{"verdict":"PASS"}', '```json\n{"a":1}\n```', 'The form is {"faults":[],"verdict":"PASS"} as you asked.', '{"verdict":']) expect(answered(text)).toBe(text);
+  });
+});
+
 describe('the reader', () => {
   it('reads each line once, however they are cut, and passes over what is no event', () => {
     const seen: string[] = [];
