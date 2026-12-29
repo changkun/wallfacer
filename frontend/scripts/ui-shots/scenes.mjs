@@ -26,12 +26,14 @@ const keys = (...all) => async (page) => { for (const k of all) await page.keybo
 /** How the board is shown, as the person has chosen it in this browser. */
 const shownAs = (view) => (page) => page.addInitScript((v) => localStorage.setItem('wallfacer-display:board', v), JSON.stringify(view));
 const steps = (...all) => async (page) => { for (const s of all) await s(page); };
-/** Opens the shapes of a drawing, which a tight bar has in its menu. */
-const shapes = async (page) => {
-  if (await button(page, 'Shapes').first().isVisible()) return press('Shapes')(page);
-  await press('More for “How the parts talk”')(page);
-  await page.getByRole('menuitemcheckbox', { name: 'Shapes' }).click();
+/** Presses a tool of the bar, which a tight bar has in its menu under the same name or another. */
+const tool = (name, inMenu = name) => async (page) => {
+  if (page.viewportSize().width > 600) return press(name)(page);
+  await press('More actions')(page);
+  await page.locator('[role^="menuitem"]').filter({ hasText: inMenu }).first().click();
 };
+/** Opens what else can be done with what the page shows. */
+const more = (name) => (page) => press(page.viewportSize().width > 600 ? name : 'More actions')(page);
 
 /** Runs a routine, of which a notice tells. The chat window can lie over its button. */
 const notice = async (page) => {
@@ -58,14 +60,8 @@ const asPicture = async (page) => {
   await page.route('**/explorer/file?*', (route) => route.fulfill({ body, headers: { 'Content-Type': 'image/png', 'X-File-Binary': 'true' } }));
 };
 
-// On a phone the list of the chats is behind a button.
 // In a narrow window it is over the columns.
 const openProjects = (page) => page.locator('.project-menu:visible').click();
-const chatList = async (page) => {
-  await page.getByRole('region', { name: 'Chat', exact: true }).waitFor(); // isVisible does not wait
-  const show = button(page, 'Show the chats');
-  if (await show.isVisible()) await show.click();
-};
 // The server says that the agent is at work in this chat, and the answer never
 // comes. So what is sent waits.
 const answering = async (page) => {
@@ -416,12 +412,7 @@ const openBackup = steps(row('internal'), row('entries'), row('backup.go'));
 // A page of several files gets each of them, whatever way the browser asks for
 // it in, and leads to its second page.
 const openPage = press(/^The month in hours/);
-// On a phone it is in the menu.
-const showSource = async (page) => {
-  if (page.viewportSize().width > 600) return press('Source')(page);
-  await press(/^More for/)(page);
-  return page.getByRole('menuitemcheckbox', { name: 'Source' }).click();
-};
+const showSource = tool('Source');
 const pageOfParts = async (page) => {
   const frame = page.frameLocator('iframe');
   await frame.getByText('Work on 19 of 22 days.').waitFor();
@@ -442,7 +433,7 @@ export const SCENES = {
   board: { at: '/board' },
   'board-empty': { at: '/board', before: withoutTasks },
   'board-list': { at: '/board', before: shownAs({ layout: 'list' }) },
-  'board-display': { at: '/board', open: press('Display') },
+  'board-display': { at: '/board', open: tool('Display') },
   'board-by-project': { at: '/board', before: steps(inProjects(), shownAs({ group: 'project' })) },
   'board-rows': { at: '/board', before: steps(inProjects(), shownAs({ rows: 'project' })) },
   'board-line': { at: '/board', before: standsStill, open: steps(lands, press('main')), wide: true },
@@ -460,12 +451,12 @@ export const SCENES = {
   'new-task-files': { at: '/board', open: steps(keys('n'), (page) => page.getByRole('textbox', { name: 'What the agent should do' }).fill('The export leaves out the last day. See the picture.'), attach) },
   'new-task-issues': { at: '/board', before: onGitHub, open: steps(keys('n'), press('From an issue'), (page) => page.getByRole('option').first().waitFor()) },
   'new-task-issue': { at: '/board', before: onGitHub, open: steps(keys('n'), press('From an issue'), (page) => page.getByRole('option', { name: /#41/ }).click(), (page) => page.getByRole('link', { name: /^#41/ }).waitFor()) },
-  trash: { at: '/board', open: press('Trash') },
+  trash: { at: '/board', open: tool('Trash') },
   archive: { at: '/board', open: steps(press(/^Archived tasks/), (page) => button(page, /^Archived tasks/).scrollIntoViewIfNeeded()) },
   'card-menu': { at: '/board', open: press('More for “Report of the month”') },
   'task-text-changed': { at: '/board', before: hasOtherText, open: steps(press('More for “Report of the month”'), item('Edit'), writeOver), refused: 409 },
-  automation: { at: '/board', open: press(/^Automation/) },
-  'automation-stopped': { at: '/board', before: rests, open: steps(press(/^Automation/), (page) => page.getByText('Stopped by an error').click()) },
+  automation: { at: '/board', open: tool(/^Automation/) },
+  'automation-stopped': { at: '/board', before: rests, open: steps(tool(/^Automation/), (page) => page.getByText('Stopped by an error').click()) },
   'task-detail': { at: task(TASK.signIn) },
   'task-activity': { at: task(TASK.signIn, 'activity') },
   'task-changes': { at: task(TASK.csv, 'changes'), before: withThreads, open: comment },
@@ -522,7 +513,7 @@ export const SCENES = {
   'production-sources': { at: '/shipping?tab=errors', before: allIsWell, open: press('Sources…') },
   'production-connect': { at: '/shipping?tab=setup', open: steps(press('Set up…'), press('Sentry')) },
 
-  chat: { at: '/chat' },
+  chat: { at: '/chat?view=chat' },
   plan: { at: '/plan?spec=specs/core/sync.md', settle: 2000 },
   'plan-diagram': { at: '/plan?spec=specs/core/sync.md', open: press('Enlarge the diagram') },
   'plan-complete': { at: `/plan?spec=${SPEC}`, settle: 2000 },
@@ -535,15 +526,15 @@ export const SCENES = {
   'plan-archived': { at: '/plan?spec=specs/core/sqlite.md' },
   'plan-dispatched': { at: '/plan?spec=specs/reports/csv-export.md' },
   'plan-comments': { at: `/plan?spec=${SPEC}`, before: withComments, open: openMark },
-  'chat-new': { at: '/chat', open: steps(chatList, press('New chat')) },
-  'chat-steps': { at: '/chat', open: (page) => page.locator('summary').first().click() },
-  'chat-tasks': { at: '/chat', open: steps(chatList, press('What to do next'), (page) => page.getByText('Refuse an entry that ends').click()) },
-  'chat-failed': { at: '/chat', open: steps(chatList, press('Links in the docs')) },
-  'chat-running': { at: '/chat', before: answering, open: steps(chatList, press(/^Columns of the export/)) },
-  'chat-waiting': { at: '/chat', before: answering, open: steps(write('And who may read it?'), keys('Enter')) },
-  'chat-files': { at: '/chat', before: answering, open: steps(write('And this one?'), attach) },
-  'chat-commands': { at: '/chat', open: write('/') },
-  'chat-list': { at: '/chat', open: press('Show the chats'), narrow: true },
+  'chat-new': { at: '/chat', open: press('New chat') },
+  'chat-steps': { at: '/chat?view=chat', open: (page) => page.locator('summary').first().click() },
+  'chat-tasks': { at: '/chat', open: steps(press('What to do next'), (page) => page.getByText('Refuse an entry that ends').click()) },
+  'chat-failed': { at: '/chat', open: press('Links in the docs') },
+  'chat-running': { at: '/chat', before: answering, open: press(/^Columns of the export/) },
+  'chat-waiting': { at: '/chat?view=chat', before: answering, open: steps(write('And who may read it?'), keys('Enter')) },
+  'chat-files': { at: '/chat?view=chat', before: answering, open: steps(write('And this one?'), attach) },
+  'chat-commands': { at: '/chat?view=chat', open: write('/') },
+  'chat-list': { at: '/chat', narrow: true },
   notes: { at: '/notes' },
   'notes-empty': { at: '/notes', before: answers('**/api/o/**/notes', { notes: [] }) },
   'notes-writing': { at: '/notes', open: (page) => page.getByRole('textbox', { name: 'New note' }).fill('Ask who may see the **export**') },
@@ -570,17 +561,17 @@ export const SCENES = {
   },
   'note-speaking': { at: '/notes', before: speaks, open: steps(openNote(/^Ideas for/), press('Speak'), (page) => button(page, 'Stop and write it down').waitFor()) },
   whiteboard: { at: '/whiteboard', settle: 1500, foreign: '.excalidraw' },
-  'whiteboard-shapes': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: shapes },
+  'whiteboard-shapes': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: tool('Shapes') },
   'whiteboard-empty': { at: '/whiteboard?drawing=week', settle: 1500, foreign: '.excalidraw' },
   'whiteboard-drawings': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: press('How the parts talk') },
-  'whiteboard-more': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: press('More for “How the parts talk”') },
-  'whiteboard-chat': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: press('Chat') },
-  'whiteboard-asked': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: steps(press('More for “How the parts talk”'), (page) => page.getByRole('menuitem', { name: 'Write a spec' }).click(), (page) => page.getByRole('group', { name: 'Attached' }).waitFor()) },
-  'file-chat': { at: '/files', open: steps(openPage, press('Chat')) },
+  'whiteboard-more': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: more('More for “How the parts talk”') },
+  'whiteboard-chat': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: tool('Chat', 'Chat about this') },
+  'whiteboard-asked': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: steps(more('More for “How the parts talk”'), (page) => page.getByRole('menuitem', { name: 'Write a spec' }).click(), (page) => page.getByRole('group', { name: 'Attached' }).waitFor()) },
+  'file-chat': { at: '/files', open: steps(openPage, tool('Chat', 'Chat about this')) },
   'file-page': { at: '/files', open: openPage },
   'file-page-of-parts': { at: '/files', open: steps(openPage, pageOfParts) },
   'file-page-source': { at: '/files', open: steps(openPage, showSource) },
-  'file-page-delete': { at: '/files', open: steps(openPage, press(/^More for/), item('Delete page')) },
+  'file-page-delete': { at: '/files', open: steps(openPage, more(/^More for/), item('Delete page')) },
   'file-pages-none': { at: '/files', before: answers('**/pages', { pages: [] }) },
   agents: { at: '/agents' },
   'agent-template': { at: '/agents/new/agent?template=bugs' },
@@ -673,7 +664,7 @@ export const SCENES = {
   'project-edit': { at: '/board', before: inProjects(WEB), open: steps(openProjects, item('Edit project…')) },
   'project-new-task': { at: '/board', before: inProjects(WEB), open: keys('n') },
   'project-of-task': { at: task(TASK.csv), before: inProjects() },
-  'project-chats': { at: '/chat', before: inProjects(), open: chatList },
+  'project-chats': { at: '/chat', before: inProjects() },
   'project-notes': { at: '/notes', before: inProjects() },
   'project-note': { at: '/notes', before: inProjects(), open: openNote(/^Plan the week/) },
   'project-specs': { at: '/plan?spec=specs/core/sync.md', before: inProjects(), settle: 2000 },
@@ -687,9 +678,9 @@ export const SCENES = {
   'search-events': { at: '/board', open: steps(search, (page) => page.getByRole('radio', { name: 'Events' }).click()), settle: 600 },
   'search-actions': { at: '/board', open: steps(search, keys('Alt+Enter')) },
   shortcuts: { at: '/board', open: keys('?') },
-  'chat-window': { at: '/board', open: press('Chat') },
-  notice: { at: '/board', before: (page) => page.route('**/routines/*/trigger', (route) => route.fulfill({ json: {} })), open: steps(press('Chat'), notice) },
-  terminal: { at: '/board', open: press('Terminal'), settle: 800, foreign: '.xterm' },
+  'chat-window': { at: '/board', open: press('Chat'), wide: true },
+  notice: { at: '/board', before: (page) => page.route('**/routines/*/trigger', (route) => route.fulfill({ json: {} })), open: steps(pressIfShown('Chat'), notice) },
+  terminal: { at: '/board', open: tool('Terminal'), settle: 800, foreign: '.xterm' },
   workspaces: { at: '/board', open: press(/^Workspace:/), wide: true },
   'workspaces-of-two': { at: '/board', before: inTwo, open: press(/^Workspace:/), wide: true },
   'workspace-for-whom': {
@@ -711,7 +702,9 @@ export const SCENES = {
   },
   account: { at: '/board', open: press(/^Settings and docs/), wide: true },
   folded: { at: '/board', open: press('Collapse navigation'), wide: true },
-  navigation: { at: '/board', open: press('Open the navigation'), narrow: true },
+  navigation: { at: '/board', open: press('More'), narrow: true },
+  'board-more': { at: '/board', open: press('More actions'), narrow: true },
+  'board-done': { at: '/board', open: press(/^Done/), settle: 600, narrow: true },
 };
 
 /** How the browser is started: with a microphone that is a stand-in, which nobody has to allow. */
