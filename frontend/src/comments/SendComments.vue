@@ -36,7 +36,7 @@ async function send() {
     >{{ short ? `Send ${of.length}` : `Send ${plural(of.length, 'comment')}` }}</button>
     <template v-if="known">
       <span>to</span>
-      <AppSelect v-model="to" small aria-label="Send to" :options="[{ value: 'known', label: whom }, { value: 'new', label: aNew }]" />
+      <AppSelect v-model="to" small inline aria-label="Send to" :options="[{ value: 'known', label: whom }, { value: 'new', label: aNew }]" />
     </template>
   </div>
 </template>
@@ -49,5 +49,12 @@ async function send() {
   min-width: 0;
   font-size: var(--fs-sm);
   color: var(--ink-3);
+}
+/* The name of a task is as long as it likes, and gives way. */
+.send-comments > .btn {
+  flex: none;
+}
+.send-comments > :last-child:not(.btn) {
+  min-width: 0;
 }
 </style>
