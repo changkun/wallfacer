@@ -85,7 +85,7 @@ func (f File) Archive(ctx context.Context, mayArchive func(path string, s *Spec)
 		if err := mayArchive(t.Path, s); err != nil {
 			return err
 		}
-		turns = append(turns, turn{t, StatusArchived, time.Now()})
+		turns = append(turns, turn{t, s.Status, StatusArchived, time.Now()})
 	}
 	changed, err := rearrange(f.Folder, turns, placed(files, ArchivePath))
 	if err != nil {
@@ -117,7 +117,7 @@ func (f File) Unarchive(ctx context.Context) error {
 	}
 	turns, files := f.archivedTogether(ctx)
 	if len(turns) == 0 {
-		turns = []turn{{f, StatusDrafted, time.Now()}}
+		turns = []turn{{f, StatusArchived, StatusDrafted, time.Now()}}
 		if files, err = f.files(); err != nil {
 			return err
 		}
@@ -179,7 +179,7 @@ func (f File) before(ctx context.Context, sha string) (turn, bool) {
 	if err != nil {
 		return turn{}, false
 	}
-	back := turn{f, was.Status, was.Updated.Time}
+	back := turn{f, StatusArchived, was.Status, was.Updated.Time}
 	if back.updated.IsZero() {
 		back.updated = time.Now()
 	}

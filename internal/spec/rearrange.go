@@ -22,15 +22,15 @@ var rearranging keylock.Locks[string]
 // errPathTaken is returned when a file is already where another one should go.
 var errPathTaken = errors.New("a file is already there")
 
-// A turn gives a spec another status, as of a date.
+// A turn takes a spec from one status to another, as of a date.
 type turn struct {
 	File
-	to      Status
-	updated time.Time
+	from, to Status
+	updated  time.Time
 }
 
 // rearrange gives specs another status and files another place, which moved has for each. The
-// links of the other specs and of the roadmap follow. It returns every path that is different
+// links between the specs and the rows of the roadmap follow. It returns every path that is different
 // afterwards, and changes nothing when it fails.
 func rearrange(folder string, turns []turn, moved map[string]string) ([]string, error) {
 	var changed []string
@@ -46,11 +46,18 @@ func rearrange(folder string, turns []turn, moved map[string]string) ([]string, 
 	if err := moveFiles(folder, moved); err != nil {
 		return nil, errors.Join(err, undo())
 	}
-	linked, err := relink(folder, moved)
+	l := links{folder: folder, moved: moved, before: inverse(moved)}
+	rewritten, err := rewriteTexts(folder, func(text, file string) string {
+		text = l.in(text, file)
+		if file == roadmap {
+			text = restateRows(text, turns)
+		}
+		return text
+	})
 	if err != nil {
 		return nil, errors.Join(err, moveFiles(folder, inverse(moved)), undo())
 	}
-	changed = append(changed, linked...)
+	changed = append(changed, rewritten...)
 	for from, to := range moved {
 		changed = append(changed, from, to)
 	}

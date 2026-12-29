@@ -17,11 +17,9 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
-// relink keeps the links in the Markdown files below specs/ right after files of the folder
-// have moved: those that lead to a moved file, and those that stand in one. It returns the
-// files that it wrote, and writes none when it fails.
-func relink(folder string, moved map[string]string) ([]string, error) {
-	l := links{folder: folder, moved: moved, before: inverse(moved)}
+// rewriteTexts gives the Markdown files below specs/ the text that change answers with. It returns
+// the files that it wrote, and writes none when it fails.
+func rewriteTexts(folder string, change func(text, file string) string) ([]string, error) {
 	var files, paths, texts []string
 	err := filepath.WalkDir(filepath.Join(folder, "specs"), func(abs string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -35,13 +33,13 @@ func relink(folder string, moved map[string]string) ([]string, error) {
 		if err != nil {
 			return err
 		}
-		if next := l.in(string(text), file); next != string(text) {
+		if next := change(string(text), file); next != string(text) {
 			files, paths, texts = append(files, file), append(paths, abs), append(texts, next)
 		}
 		return nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("look for links to what has moved: %w", err)
+		return nil, fmt.Errorf("read the texts below specs: %w", err)
 	}
 	_, err = changeAll(paths, func(i int, perm os.FileMode) error {
 		return wholefile.Write(paths[i], []byte(texts[i]), perm)
@@ -49,15 +47,15 @@ func relink(folder string, moved map[string]string) ([]string, error) {
 	return files, err
 }
 
-// links knows where files of a folder have gone. Paths are relative to the folder.
+// links keeps the links in texts right after files of the folder have moved: those that lead to a
+// moved file, and those that stand in one. Paths are relative to the folder.
 type links struct {
 	folder string
 	moved  map[string]string // from the old path to the new one
 	before map[string]string // from the new path to the old one
 }
 
-// in returns the text of a file, which can be one that has moved, with its links as they have to
-// be now.
+// in returns the text of a file with its links as they have to be now.
 func (l links) in(text, file string) string {
 	was, now := path.Dir(file), path.Dir(file)
 	if old, ok := l.before[file]; ok {

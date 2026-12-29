@@ -157,6 +157,38 @@ func TestSpecArchive_AllOrNothing(t *testing.T) {
 	}
 }
 
+// TestSpecArchive_RowsFollow archives specs and brings them back. The rows of the roadmap that
+// say the status of one say the new one, and no other cell changes.
+func TestSpecArchive_RowsFollow(t *testing.T) {
+	t.Parallel()
+	const path, below, noted = "specs/local/p.md", "specs/local/p/below.md", "specs/local/noted.md"
+	f := newSpecRepo(t)
+	roadmap := func(dir, p, below string) string {
+		return "| Status | Means |\n|---|---|\n| Drafted | [p](" + dir + "local/p.md) was one |\n\n" +
+			"| Spec | Status | Delivers |\n|---|---|---|\n" +
+			"| [p.md](" + dir + "local/p.md) | " + p + " | Drafted, after [other](cloud/other.md) |\n" +
+			"| [below.md](" + dir + "local/p/below.md) | " + below + " | |\n" +
+			"| [other.md](cloud/other.md) | Drafted | for [p](" + dir + "local/p.md) |\n" +
+			"| [noted.md](local/noted.md) | Drafted in part | |\n"
+	}
+	f.commitSpecTexts(t, map[string]string{
+		"specs/README.md":      roadmap("", "Drafted", "**Complete**"),
+		path:                   specInStatus(spec.StatusDrafted),
+		below:                  specInStatus(spec.StatusComplete),
+		noted:                  specInStatus(spec.StatusDrafted),
+		"specs/cloud/other.md": specInStatus(spec.StatusDrafted),
+	})
+
+	wantResponse(t, transitionSpec(t, f.h, "archive", path), http.StatusOK, "")
+	f.wantTexts(t, "archived", map[string]string{"specs/README.md": roadmap(".archive/", "**Archived**", "**Archived**")})
+	wantResponse(t, transitionSpec(t, f.h, "unarchive", path), http.StatusOK, "")
+	f.wantTexts(t, "back", map[string]string{"specs/README.md": roadmap("", "Drafted", "**Complete**")})
+
+	wantResponse(t, transitionSpec(t, f.h, "archive", noted), http.StatusOK, "")
+	want := strings.Replace(roadmap("", "Drafted", "**Complete**"), "(local/noted.md)", "(.archive/local/noted.md)", 1)
+	f.wantTexts(t, "with a note", map[string]string{"specs/README.md": want})
+}
+
 // TestSpecArchive_AtOnce archives specs at the same time. Each commit has the row of its own spec
 // and of no other.
 func TestSpecArchive_AtOnce(t *testing.T) {

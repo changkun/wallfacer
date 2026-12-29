@@ -6,13 +6,18 @@ package spec
 import (
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
+
+// roadmap is the document with a row for each spec, relative to the folder.
+const roadmap = "specs/README.md"
 
 // Meta is the minimum information [EnsureReadme] needs to reference a
 // freshly scaffolded spec in `specs/README.md`. Summary is an optional
@@ -76,8 +81,8 @@ func Track(specPath string) string {
 // table visually valid.
 func statusDisplay(s Status) string {
 	switch s {
-	case StatusComplete:
-		return "**Complete**"
+	case StatusComplete, StatusArchived:
+		return "**" + titleCase(string(s)) + "**"
 	case "":
 		return "(status unset)"
 	default:
@@ -142,7 +147,7 @@ func EnsureReadme(workspace string, newSpec Meta) error {
 	if track == "" {
 		return fmt.Errorf("invalid spec path %q (must start with specs/<track>/)", newSpec.Path)
 	}
-	readmePath := filepath.Join(workspace, "specs", "README.md")
+	readmePath := filepath.Join(workspace, filepath.FromSlash(roadmap))
 
 	existing, err := wholefile.Read(readmePath)
 	if err != nil && !os.IsNotExist(err) {
@@ -301,4 +306,48 @@ func ensureTrailingNewline(s string) string {
 		return s
 	}
 	return s + "\n"
+}
+
+// restateRows gives the specs their new status in the tables of the roadmap that have a column
+// Status. As for the check of the specs, a row is about the first spec that it links to, and that
+// link is before the status. A cell that says something else than the old status was written by
+// somebody who meant it, and stays.
+func restateRows(content string, turns []turn) string {
+	lines := strings.Split(content, "\n")
+	inTable, status := false, -1
+	for i, line := range lines {
+		cells := strings.Split(line, "|")
+		switch isRow := strings.HasPrefix(strings.TrimSpace(line), "|"); {
+		case !isRow:
+			inTable = false
+		case !inTable:
+			inTable = true
+			status = slices.IndexFunc(cells, func(cell string) bool { return strings.EqualFold(strings.TrimSpace(cell), "status") })
+		case status >= 0 && status < len(cells):
+			if t := slices.IndexFunc(turns, func(t turn) bool { return t.Path == specOfRow(cells[:status]) }); t >= 0 {
+				cells[status] = restated(cells[status], turns[t])
+				lines[i] = strings.Join(cells, "|")
+			}
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+// specOfRow returns the path of the spec that the first link in the cells leads to, or "".
+func specOfRow(cells []string) string {
+	for _, cell := range cells {
+		if link := mdLinkRe.FindStringSubmatch(cell); link != nil {
+			return LogicalPath(path.Join(path.Dir(roadmap), link[1]))
+		}
+	}
+	return ""
+}
+
+// restated returns the cell with the new status of a spec, if it has the old one.
+func restated(cell string, t turn) string {
+	said := strings.TrimSpace(cell)
+	if !strings.EqualFold(strings.Trim(said, "*_`"), string(t.from)) {
+		return cell
+	}
+	return strings.Replace(cell, said, statusDisplay(t.to), 1)
 }

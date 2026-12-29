@@ -67,7 +67,7 @@ const indexTitleScanMax = 200
 // hides the pinned entry in that case.
 func ResolveIndex(workspaces []string) (*Index, error) {
 	for _, ws := range workspaces {
-		path := filepath.Join(ws, "specs", "README.md")
+		path := filepath.Join(ws, filepath.FromSlash(roadmap))
 		info, err := os.Stat(path)
 		if err != nil {
 			if !errors.Is(err, os.ErrNotExist) {
@@ -92,7 +92,7 @@ func ResolveIndex(workspaces []string) (*Index, error) {
 			title = indexFallbackTitle
 		}
 		return &Index{
-			Path:      "specs/README.md",
+			Path:      roadmap,
 			Workspace: ws,
 			Title:     title,
 			Modified:  info.ModTime(),
