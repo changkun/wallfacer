@@ -53,7 +53,7 @@ func TestOf(t *testing.T) {
 	git(t, repo, "config", "flag.With.Dots.off", "Yes")
 	git(t, repo, "config", "test.lines", "one\ntwo")
 	list := of(t, repo)
-	for name, want := range map[string]string{"person.name": "Ada", "person.email": "ada@example.com", "test.lines": "one\ntwo", "none.at.all": ""} {
+	for name, want := range map[string]string{"person.name": "Ada", "person.email": "ada@example.com", "Test.LINES": "one\ntwo", "flag.with.dots.off": "", "none.at.all": "", "none": ""} {
 		if got := list.Value(name); got != want {
 			t.Errorf("%s is %q, want %q", name, got, want)
 		}

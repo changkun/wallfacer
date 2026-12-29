@@ -917,7 +917,7 @@ func TestCollectWorkspaceStatuses_PreservesInputOrder(t *testing.T) {
 	for i := range dirs {
 		dirs[i] = t.TempDir()
 	}
-	results := collectWorkspaceStatuses(dirs)
+	results := collectWorkspaceStatuses(t.Context(), dirs)
 	if len(results) != n {
 		t.Fatalf("len(results) = %d, want %d", len(results), n)
 	}
@@ -944,7 +944,7 @@ func BenchmarkCollectWorkspaceStatuses(b *testing.B) {
 
 	b.ResetTimer()
 	for range b.N {
-		collectWorkspaceStatuses(dirs)
+		collectWorkspaceStatuses(b.Context(), dirs)
 	}
 }
 

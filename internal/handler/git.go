@@ -26,7 +26,9 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
+	"latere.ai/x/wallfacer/internal/pkg/gitorigin"
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -104,13 +106,13 @@ type folderGit struct {
 
 // collectWorkspaceStatuses fetches git status for all workspaces concurrently,
 // capping parallelism at 4 to avoid overwhelming the system with git subprocesses.
-func collectWorkspaceStatuses(workspaces []string) []folderGit {
+func collectWorkspaceStatuses(ctx context.Context, workspaces []string) []folderGit {
 	results := make([]folderGit, len(workspaces))
 	var g errgroup.Group
 	g.SetLimit(4) // at most 4 git processes, and at most 4 goroutines
 	for i, ws := range workspaces {
 		g.Go(func() error {
-			results[i] = folderGit(gitutil.WorkspaceStatus(ws))
+			results[i] = gitOf(ctx, ws)
 			return nil
 		})
 	}
@@ -118,9 +120,33 @@ func collectWorkspaceStatuses(workspaces []string) []folderGit {
 	return results
 }
 
+// gitOf says about a folder as much as can be read. It is asked every few seconds, so git is started
+// only for what has changed since. What cannot be read is left out: the page shows the rest, and
+// a press on one of its buttons shows what is wrong.
+func gitOf(ctx context.Context, folder string) folderGit {
+	s := folderGit{Path: folder, Name: filepath.Base(folder)}
+	if !gitfolder.IsIn(folder) {
+		return s
+	}
+	s.IsGitRepo = true
+	s.Branch, _ = gitref.Branch(ctx, folder)
+	s.RemoteURL = gitorigin.Address(folder)
+	followed, _ := gitbranch.Followed(ctx, folder)
+	if followed == "" {
+		return s
+	}
+	s.HasRemote = true
+	s.AheadCount, s.BehindCount, _ = gitbranch.Apart(ctx, folder, "HEAD", followed)
+	s.MainBranch = gitbranch.OfRemote(ctx, folder)
+	if s.Branch != s.MainBranch {
+		_, s.BehindMainCount, _ = gitbranch.Apart(ctx, folder, "HEAD", gitbranch.Remote(s.MainBranch)) // which the remote may not have
+	}
+	return s
+}
+
 // GitStatus returns git status for every workspace visible to the caller.
-func (b *Board) GitStatus(w http.ResponseWriter, _ *http.Request) {
-	reply.JSON(w, http.StatusOK, collectWorkspaceStatuses(b.Folders()))
+func (b *Board) GitStatus(w http.ResponseWriter, r *http.Request) {
+	reply.JSON(w, http.StatusOK, collectWorkspaceStatuses(r.Context(), b.Folders()))
 }
 
 // gitPollInterval is how often GitStatusStream asks git.
@@ -136,7 +162,7 @@ func (b *Board) GitStatusStream(w http.ResponseWriter, r *http.Request) {
 	}
 	var sent []byte
 	sendChanged := func() error {
-		now, err := json.Marshal(collectWorkspaceStatuses(b.Folders()), jsonopt.Answer)
+		now, err := json.Marshal(collectWorkspaceStatuses(r.Context(), b.Folders()), jsonopt.Answer)
 		if err != nil || bytes.Equal(now, sent) {
 			return err
 		}

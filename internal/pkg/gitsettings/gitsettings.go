@@ -70,20 +70,31 @@ func ask(ctx context.Context, dir string) (List, error) {
 	return list, nil
 }
 
-// Last returns the setting that counts of those with a name of two parts.
+// Last returns the setting that counts of those with a name. Only a part between two dots, such as the
+// name of a branch, has to be in the letters that the person has written.
 func (l List) Last(name string) (s Setting, ok bool) {
+	name = asListed(name)
 	for _, s := range slices.Backward(l) {
-		if strings.EqualFold(s.Name, name) {
+		if s.Name == name {
 			return s, true
 		}
 	}
 	return Setting{}, false
 }
 
+func asListed(name string) string {
+	first, last := strings.IndexByte(name, '.'), strings.LastIndexByte(name, '.')
+	if first < 0 {
+		return strings.ToLower(name)
+	}
+	return strings.ToLower(name[:first]) + name[first:last] + strings.ToLower(name[last:])
+}
+
 // All returns the values of all settings with a name.
 func (l List) All(name string) (values []string) {
+	name = asListed(name)
 	for _, s := range l {
-		if strings.EqualFold(s.Name, name) {
+		if s.Name == name {
 			values = append(values, s.Value)
 		}
 	}
