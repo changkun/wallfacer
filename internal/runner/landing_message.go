@@ -75,22 +75,22 @@ func (l *landing) keeps(ctx context.Context, task *store.Task, p *part) *record.
 	if !task.Landing.ByAutomation {
 		kept.By = cmp.Or(gitbranch.Person(ctx, p.worktree), "a person")
 	}
-	kept.Tested, kept.Reviewed, kept.LookedAt = testedBy(task, l.shipping(p).Check), reviewedBy(task), lookedAt(task, p.folder)
+	kept.Tested, kept.Reviewed, kept.LookedAt = testedBy(task, l.commands(p)), reviewedBy(task), lookedAt(task, p.folder)
 	for _, e := range task.Exceptions {
 		kept.Except = append(kept.Except, e.String())
 	}
 	return &kept
 }
 
-// testedBy says who has tested the work that lands. The check runs on the commits that this
-// is written into, and nothing lands before it has passed.
-func testedBy(task *store.Task, check string) string {
+// testedBy says who has tested the work that lands. The commands run on the commits that this
+// is written into, and nothing lands before they have passed.
+func testedBy(task *store.Task, commands []string) string {
 	var by []string
 	if task.LastTestResult == "pass" {
 		by = append(by, "by an agent")
 	}
-	if check != "" {
-		by = append(by, "`"+check+"`")
+	for _, command := range commands {
+		by = append(by, "`"+command+"`")
 	}
 	return strings.Join(by, ", ")
 }

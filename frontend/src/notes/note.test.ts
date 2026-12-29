@@ -93,7 +93,7 @@ describe('writing', () => {
     expect(alerts()).toEqual([expect.stringContaining('The note was not saved. The note could not be saved.')]);
     void router.push('/board');
     await pass();
-    await during(press('Stay'));
+    await during(press('Keep editing'));
     expect(router.currentRoute.value.path).toBe(HERE);
     expect(textIn(field('Text'))).toBe('More');
     there = true;
@@ -128,7 +128,7 @@ describe('two who write', () => {
     page.store({ text: 'From the other' });
     await write('Mine');
     await pass(1000);
-    expect(says()).toContain('This note was changed elsewhere while you wrote.');
+    expect(says()).toContain('This note was changed elsewhere.');
     expect(document.querySelector('.conflict')!.textContent).toContain('From the other');
     // Reading the note again, as the page does now and then, does not decide it.
     await pass(31_000);
@@ -138,14 +138,14 @@ describe('two who write', () => {
 
   it('can keep what this person typed', async () => {
     const { note } = await both();
-    await during(press('Keep what I typed'));
+    await during(press('Keep mine'));
     expect(note().text).toBe('Mine');
     expect(says()).not.toContain('changed elsewhere');
   });
 
   it('can take the other text', async () => {
     const { note, server } = await both();
-    await during(press('Take the other text'));
+    await during(press('Use the other'));
     expect(textIn(field('Text'))).toBe('From the other');
     await pass(1000);
     expect(note().text).toBe('From the other');
@@ -166,10 +166,10 @@ describe('writing up', () => {
       [`POST ${HERE}/write-up`]: () => { now = { ...now, write_up: { state: 'writing' } }; return now; },
     });
     await write('Typed');
-    await during(press('Write up'));
+    await during(press('Summarize'));
     expect(server.calls.map((c) => c.call).filter((c) => !c.startsWith('GET'))).toEqual([`PUT ${HERE}`, `POST ${HERE}/write-up`]);
-    expect(says()).toContain('An agent writes this note up.');
-    expect(() => control('Write up')).toThrow();
+    expect(says()).toContain('Summarizing…');
+    expect(() => control('Summarize')).toThrow();
 
     now = { ...now, version: 'v3', text: 'A summary.\n\n## My notes\n\nTyped', write_up: { state: 'done' } };
     await write('Typed, and more');
@@ -189,29 +189,29 @@ describe('writing up', () => {
 
   it('says that it waits for the recording, and follows what comes of that', async () => {
     const { store } = await open({ text: 'Typed', sound: { state: 'listening', done: 0.5 }, write_up: { state: 'planned' } });
-    expect(says()).toContain('An agent writes this note up as soon as the recording is written down.');
-    expect(() => control('Write up')).toThrow();
+    expect(says()).toContain('The note will be summarized after the transcription.');
+    expect(() => control('Summarize')).toThrow();
     // The sound is done a moment before the agent begins.
     store({ sound: { state: '' }, transcript: true });
     await pass(4000);
     store({ write_up: { state: 'writing' } });
     await pass(4000);
-    expect(says()).toContain('An agent writes this note up. You can go on typing.');
+    expect(says()).toContain('Summarizing… You can keep typing.');
   });
 
   it('says why it failed and starts again', async () => {
-    const { server } = await open({ write_up: { state: 'failed', problem: 'limit' } }, { [`POST ${HERE}/write-up`]: new Refusal(409, 'The note is being written up already.', 'note_being_written_up') });
-    expect(alerts()).toEqual(['The note was not written up. The agent is at its usage limit. Try again later.']);
+    const { server } = await open({ write_up: { state: 'failed', problem: 'limit' } }, { [`POST ${HERE}/write-up`]: new Refusal(409, 'This note is already being summarized.', 'note_being_written_up') });
+    expect(alerts()).toEqual(['The note was not summarized. The agent is at its usage limit. Try again later.']);
     await during(press('Try again'));
     expect(server.sent(`POST ${HERE}/write-up`)).toHaveLength(1);
-    expect(alerts().at(-1)).toBe('The note is not written up. The note is being written up already.');
+    expect(alerts().at(-1)).toBe('The note was not summarized. This note is already being summarized.');
   });
 
   it('is not offered for a note with nothing in it', async () => {
     await open({ text: '' });
-    expect((control('Write up') as HTMLButtonElement).disabled).toBe(true);
+    expect((control('Summarize') as HTMLButtonElement).disabled).toBe(true);
     await write('A thought');
-    expect((control('Write up') as HTMLButtonElement).disabled).toBe(false);
+    expect((control('Summarize') as HTMLButtonElement).disabled).toBe(false);
   });
 });
 
@@ -227,15 +227,15 @@ describe('the brief', () => {
   it('is asked for, and is there soon after the agent is done', async () => {
     const { server, store, note } = await open({ event: EVENT }, { [START]: (): Note => { store({ brief: { state: 'writing' } }); return note(); } });
     await during(press('Brief'));
-    await during(press('Write a brief'));
+    await during(press('Write brief'));
     expect(server.sent(START)).toHaveLength(1);
-    expect(says()).toContain('An agent writes the brief.');
-    expect(() => control('Write a brief')).toThrow();
+    expect(says()).toContain('Writing the brief…');
+    expect(() => control('Write brief')).toThrow();
     store({ brief: { state: 'done', text: 'Two of **three** landed.', since: '2026-12-21T09:40:00Z', from: [{ id: '2026-12-14-planning', title: 'Planning', at: '2026-12-14T10:00:00Z' }] } });
     await pass(4000);
     expect(says()).toMatch(/Two of three landed\. Written .*, from Planning of /);
     expect(control('Planning', document.querySelector('.brief__from')!).getAttribute('href')).toBe('/notes/2026-12-14-planning');
-    expect(control('Write it again')).toBeTruthy();
+    expect(control('Rewrite')).toBeTruthy();
   });
 
   it('is tried again when there is none', async () => {
@@ -251,8 +251,8 @@ describe('the brief', () => {
     await during(press('Brief'));
     expect(alerts()).toEqual(['The brief was not written. The agent is at its usage limit. Try again later.']);
     expect(says()).toContain('The brief of yesterday.');
-    await during(press('Write it again'));
-    expect(alerts().at(-1)).toBe('The brief is not written. The brief is being written already.');
+    await during(press('Rewrite'));
+    expect(alerts().at(-1)).toBe('The brief was not written. The brief is being written already.');
   });
 });
 
@@ -281,10 +281,10 @@ describe('the transcript', () => {
       [`POST ${HERE}/transcript`]: () => { now = { ...now, transcript: true }; return now; },
     });
     await during(press('Transcript'));
-    expect(says()).toContain('This note has no transcript.');
-    await during(press('Add a transcript'));
+    expect(says()).toContain('No transcript yet.');
+    await during(press('Add transcript'));
     await during(fill(field('Transcript'), 'Anna: Hello.'));
-    await during(press('Add the transcript'));
+    await during(press('Add transcript', document.querySelector('[role="dialog"]')!));
     expect(server.sent(`POST ${HERE}/transcript`)).toEqual([{ text: 'Anna: Hello.' }]);
     expect(document.querySelectorAll('ol li')).toHaveLength(3);
   });
@@ -293,13 +293,13 @@ describe('the transcript', () => {
 it('is deleted after a question, with what was typed in it', async () => {
   const { server, router } = await open({}, { [`DELETE ${HERE}`]: null });
   await write('More');
-  await during(press('More for this note'));
+  await during(press('More actions'));
   await during(press('Delete note'));
-  await during(press('Delete the note'));
+  await during(press('Delete'));
   await pass(1000);
   expect(server.calls.map((c) => c.call).filter((c) => !c.startsWith('GET'))).toEqual([`DELETE ${HERE}`]);
   expect(router.currentRoute.value.path).toBe('/notes');
-  expect(toasts()).toEqual(['The note was deleted.']);
+  expect(toasts()).toEqual(['Note deleted.']);
 });
 
 it('says when there is no such note, and when a part of it cannot be read', async () => {

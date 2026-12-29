@@ -22,23 +22,23 @@ var (
 	failAgentNotFound = newFailure(http.StatusNotFound, "agent_not_found",
 		"This agent does not exist or was deleted.")
 	failAgentBuiltIn = newFailure(http.StatusConflict, "agent_built_in",
-		"This agent is built in and stays as it is. Make a copy and change the copy.")
+		"Built-in agents cannot be edited. Duplicate it and edit the copy.")
 	failAgentExists = newFailure(http.StatusConflict, "agent_exists",
-		"There is already an agent with this short name. Choose another one.")
+		"An agent with this short name already exists. Choose another one.")
 	failAgentFileTaken = newFailure(http.StatusConflict, "agent_file_taken",
-		"There is already a file for this agent, and it cannot be read. Repair or delete the file, or use another name.")
+		"A file for this agent already exists but cannot be read. Fix or delete it, or use another name.")
 	failAgentInUse = newFailure(http.StatusConflict, "agent_in_use",
 		"A workflow uses this agent. Remove the agent from the workflow first.")
 	failAgentSlug = newFailure(http.StatusUnprocessableEntity, "agent_slug_invalid",
-		"The short name of an agent has 2 to 40 lower-case letters, digits and hyphens, like code-review.")
+		"Use 2 to 40 lowercase letters, digits and hyphens for the short name, such as code-review.")
 	failAgentTitleMissing = newFailure(http.StatusUnprocessableEntity, "agent_title_missing",
-		"The agent has no title. Write one and save again.")
+		"Enter a name for the agent.")
 	failAgentHarness = newFailure(http.StatusUnprocessableEntity, "agent_harness_unknown",
-		"The agent is set to run with a program that Wallfacer does not know. Choose one of those listed.")
+		"This program is not supported. Choose one from the list.")
 	failAgentNotSaved = newFailure(http.StatusInternalServerError, "agent_not_saved",
-		"The change to the agent could not be saved. Check its folder and the free space on the disk, then try again.")
+		"The agent could not be saved. Check its folder and the free disk space, then try again.")
 	failAgentsNotReloaded = newFailure(http.StatusInternalServerError, "agents_not_reloaded",
-		"The change is saved, but the agents could not be read again. Restart Wallfacer to use it.")
+		"The change is saved, but the agents could not be reloaded. Restart Wallfacer to use it.")
 )
 
 // AgentResponse is an agent as the console shows it. How the runner starts it,

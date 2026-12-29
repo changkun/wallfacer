@@ -134,7 +134,7 @@ const REST = {
   runs: { runs: [{ name: 'release', state: 'passed', url: `${HOST}/actions/runs/9`, at: ago(14 * DAY) }] },
   record: { changes: record, next: '' },
   changes: { changes: waiting.slice(5).map((c, i) => ({ ...c, checks: undefined, at: ago((14 + i) * DAY + 60) })), next: 0 },
-  proposals: { proposals: [{ folder: '', name: '', shipping: { land: 'pull', check: 'make check', release: 'tag', command: '' }, reasons: ['pull_only', 'tags'] }] },
+  proposals: { proposals: [{ folder: '', name: '', shipping: { land: 'pull', release: 'tag', command: '' }, reasons: ['pull_only', 'tags'] }] },
 };
 
 /** Has the server answer with a repository on GitHub. */

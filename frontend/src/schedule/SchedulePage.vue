@@ -119,7 +119,7 @@ function saved(event?: EditableEvent) {
   <PageFrame width="full" :fill="inWeek">
     <template #actions>
       <button v-if="route.query.tab === 'routines'" type="button" class="btn quiet" aria-label="New routine" @click="routine = 'new'"><AppIcon name="add" :size="14" /> <span class="topbar__word">New routine</span></button>
-      <button v-else type="button" class="btn quiet" aria-label="New entry" @click="writing = {}"><AppIcon name="add" :size="14" /> <span class="topbar__word">New entry</span></button>
+      <button v-else type="button" class="btn quiet" aria-label="New event" @click="writing = {}"><AppIcon name="add" :size="14" /> <span class="topbar__word">New event</span></button>
     </template>
     <PageTabs v-slot="{ tab }" label="Schedule" :tabs="TABS" of-page>
       <RoutineList v-if="tab === 'routines'" @open="routine = $event" />
@@ -127,17 +127,17 @@ function saved(event?: EditableEvent) {
         <div class="schedule__list">
           <InBar v-if="tab === 'week'" place="beside" :off="barWidth < WEEK_IN_BAR">
             <div class="schedule__week">
-              <button type="button" class="icon-btn sm" :title="few ? 'Earlier days' : 'The week before'" :aria-label="few ? 'Earlier days' : 'The week before'" @click="toWeek(addDays(week, -span))"><AppIcon name="chevron-left" :size="15" /></button>
-              <button type="button" class="icon-btn sm" :title="few ? 'Later days' : 'The week after'" :aria-label="few ? 'Later days' : 'The week after'" @click="toWeek(addDays(week, span))"><AppIcon name="chevron-right" :size="15" /></button>
+              <button type="button" class="icon-btn sm" :title="few ? 'Previous days' : 'Previous week'" :aria-label="few ? 'Previous days' : 'Previous week'" @click="toWeek(addDays(week, -span))"><AppIcon name="chevron-left" :size="15" /></button>
+              <button type="button" class="icon-btn sm" :title="few ? 'Next days' : 'Next week'" :aria-label="few ? 'Next days' : 'Next week'" @click="toWeek(addDays(week, span))"><AppIcon name="chevron-right" :size="15" /></button>
               <span>{{ date(week, now) }} to {{ date(addDays(week, span - 1), now) }}</span>
               <button v-if="week !== weekOf(today)" type="button" class="btn quiet" @click="toWeek(today)">Today</button>
             </div>
           </InBar>
-          <LoadState v-if="runs.error.value" :of="runs" failed="The runs of routines could not be loaded." />
+          <LoadState v-if="runs.error.value" :of="runs" failed="The routines could not be loaded." />
           <LoadState :of="schedule" failed="The events could not be loaded.">
             <p v-for="p in schedule.data.value?.problems" :key="p.account" class="schedule__problem" role="status">
               <AppIcon name="alert" :size="13" />
-              <span>{{ p.name || 'Connected calendars' }}: {{ CALENDAR_PROBLEM[p.code] }} <RouterLink class="link" :to="CALENDARS">Settings of the calendars</RouterLink></span>
+              <span>{{ p.name || 'Connected calendars' }}: {{ CALENDAR_PROBLEM[p.code] }} <RouterLink class="link" :to="CALENDARS">Calendar settings</RouterLink></span>
             </p>
             <WeekView v-if="tab === 'week'" :entries="entries" :from="week" :span="span" :now="now" :chosen="chosenKey" @open="open" @begin="begin" @close="show({})">
               <EventDetails v-bind="details" @close="show({})" @edit="editing.run" @changed="schedule.reload()" />
@@ -145,10 +145,10 @@ function saved(event?: EditableEvent) {
             <template v-else>
               <AgendaView :entries="entries" :from="today" :to="agendaEnd" :now="now" :chosen="chosenKey" @open="open" />
               <p v-if="!entries.length && !connected" class="schedule__connect">
-                Your meetings can be here too. <RouterLink class="btn sm" :to="CALENDARS">Connect a calendar</RouterLink>
+                See your meetings here. <RouterLink class="btn sm" :to="CALENDARS">Connect calendar</RouterLink>
               </p>
               <button v-if="Number.isFinite(next)" type="button" class="btn quiet" @click="showMore">Show more</button>
-              <p v-else class="schedule__end">Nothing else until {{ date(addDays(today, KNOWN_DAYS - 1), now) }}.</p>
+              <p v-else class="schedule__end">No more events until {{ date(addDays(today, KNOWN_DAYS - 1), now) }}.</p>
             </template>
           </LoadState>
         </div>

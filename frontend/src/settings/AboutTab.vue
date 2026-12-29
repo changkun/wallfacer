@@ -39,7 +39,7 @@ const tasks = computed(() => (Object.keys(TASK_STATUS) as TaskStatus[])
 
 <template>
   <SettingsCard title="Wallfacer">
-    <template #icon><BrandMark :size="44" /></template>
+    <template #icon><BrandMark :size="32" /></template>
     <div class="row"><span class="row-title">Version</span><span class="row-end">{{ version || 'Development build' }}</span></div>
     <LoadState :of="env" :lines="newer ? 5 : 2" failed="The settings could not be loaded.">
       <template #default="{ value }">
@@ -57,10 +57,10 @@ const tasks = computed(() => (Object.keys(TASK_STATUS) as TaskStatus[])
         </div>
         <div class="row">
           <span class="row-main">
-            <span class="row-title">Check for updates</span>
-            <span class="row-help">{{ version ? 'Once a day, on GitHub' : 'Not available in development builds' }}</span>
+            <span class="row-title">Check for updates daily</span>
+            <span v-if="!version" class="row-help">Not available in development builds</span>
           </span>
-          <AppSwitch class="row-end" :on="value.look_for_updates" label="Check for updates" hide-label :disabled="!version" :busy="switching.busy()" @change="switching.run($event)" />
+          <AppSwitch class="row-end" :on="value.look_for_updates" label="Check for updates daily" hide-label :disabled="!version" :busy="switching.busy()" @change="switching.run($event)" />
         </div>
       </template>
     </LoadState>
@@ -84,7 +84,6 @@ const tasks = computed(() => (Object.keys(TASK_STATUS) as TaskStatus[])
             <span class="row-title">New agents are paused</span>
             <span class="row-help">Starting an agent failed {{ plural(value.container_circuit.failures, 'time') }} in a row. Wallfacer retries automatically.</span>
           </span>
-          <span class="row-end"><span class="state state-warn">Paused</span></span>
         </div>
         <div v-if="tasks" class="row"><span class="row-title">Tasks in open workspaces</span><span class="row-end about-tasks">{{ tasks }}</span></div>
         <div class="row"><span class="row-title">Memory usage</span><span class="row-end">{{ bytes(value.go_heap_alloc_bytes) }}</span></div>

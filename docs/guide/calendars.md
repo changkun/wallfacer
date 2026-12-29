@@ -7,7 +7,7 @@ Open **Settings** and choose **Calendars**. There are three ways to connect one:
 | Way | What you get | What it needs | Changing events |
 |---|---|---|---|
 | [Apple Calendar](#the-calendar-of-a-mac) | Everything in Apple's Calendar, which can be iCloud, Google and Exchange at once | A Mac, and your permission | Yes |
-| [Calendar URL](#the-address-of-a-calendar) | One calendar | The address, from the calendar service | No |
+| [iCal URL](#the-address-of-a-calendar) | One calendar | The address, from the calendar service | No |
 | [Google account](#a-google-account) | All calendars of the account | An app of your own at Google | In your own calendars, once you allow it |
 
 On a Mac the first one is the easiest. Elsewhere the address is less work than the Google account.
@@ -25,7 +25,7 @@ macOS names the program in which Wallfacer was started, for example Terminal, an
 
 ## The address of a calendar
 
-Most calendar services can give out a calendar as an address in the iCalendar format. Copy it, paste it into **Calendar URL** and press **Connect**.
+Most calendar services can give out a calendar as an address in the iCalendar format. Copy it, paste it into **iCal URL** and press **Connect**.
 
 | Service | Where the address is |
 |---|---|
@@ -59,7 +59,7 @@ Wallfacer has no app of its own at Google yet, so this way needs one of yours. I
 You can put new events into your calendars from the schedule, and change or delete those that are there. See [Schedule](schedule.md#changing-and-deleting) for how it is done.
 
 - **On a Mac** this works in every calendar that Apple's Calendar lets you change.
-- **With a Google account** Wallfacer can only read at first. The account then has a line **Read-only** in the settings. Press **Allow changes…**, open Google and check all rights there. Google asks for the ones for reading again, because the new connection takes the place of the old one. If you say no, the calendars are read as before. An app that you made before this was possible needs the right `calendar.events.owned` under **Data Access** first.
+- **With a Google account** Wallfacer can only read at first. The account then has a row **Read-only** in the settings. Press **Allow changes…**, open Google and check all rights there. Google asks for the ones for reading again, because the new connection takes the place of the old one. If you say no, the calendars are read as before. An app that you made before this was possible needs the right `calendar.events.owned` under **Data Access** first.
 - **An address** only gives out a calendar. Nothing can be changed through it.
 
 Some events cannot be changed here, and say why:

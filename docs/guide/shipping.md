@@ -38,9 +38,7 @@ The open task shows the same for its own work under **Shipping**, from its pull 
 
 ## Setup
 
-The tab **Setup** shows the three steps from a finished task to a release. Press one to change it. The settings of the [workspace](workspaces.md#changing-one) have the same steps under **Shipping**.
-
-**Check** takes a command that has to pass before a merge, for example `make check`.
+The tab **Setup** shows the two steps from a finished task to a release. Press one to change it. The settings of the [workspace](workspaces.md#changing-one) have the same steps under **Shipping**. A command that has to pass before a merge, such as `make check`, is a [hook](workspaces.md#hooks).
 
 **Merge** is how finished work gets into your branch:
 
@@ -73,21 +71,21 @@ When a repository takes pull requests only, has a merge queue, starts a workflow
 
 ### A setup for an organization
 
-On a [Wallfacer server](configuration.md#wallfacer-web), an owner can suggest a setup to all members: on the page of the organization, under **Shipping**, with the same three steps and **Suggest to members**.
+On a [Wallfacer server](configuration.md#wallfacer-web), an owner can suggest a setup to all members: on the page of the organization, under **Shipping**, with **Suggest to members**. It has the same two steps, and before them **Check**, a command that has to pass before a merge.
 
-A member sees it in the settings and on the Shipping page of each workspace that shows a [board of the team](team.md), by the organization that the workspace belongs to. It changes nothing until they press **Use this**. Read the commands before: they run on your computer. Where the organization names no command, yours stays. When the owner suggests something else later, you are asked again.
+A member sees it in the settings and on the Shipping page of each workspace that shows a [board of the team](team.md), by the organization that the workspace belongs to. It changes nothing until they press **Use this**. Read the commands before: they run on your computer. The check becomes one more [hook](workspaces.md#hooks) of the workspace, beside those that are there. If the organization suggests no release command, yours stays. When the owner suggests something else later, you are asked again.
 
 ## Pull requests
 
 The work of a task goes into one pull request for each repository, with the title of the task and its commit message as text. When you accept the task again after a change, the new commits are added to it.
 
-- **Send to the agent** gives the agent of the task the checks that failed, a conflict, or what the reviews ask for. What it changes goes into the same pull request. The switches **Repair** and **Revise** of the [automation](automation.md#the-switches) send it by themselves.
+- **Send to agent** gives the agent of the task the checks that failed, a conflict, or what the reviews ask for. What it changes goes into the same pull request. Two switches of the [automation](automation.md#the-switches) send it by themselves.
 - **Merge** merges it. If the repository has a merge queue, the button is **Add to queue**. If checks or reviews are missing and the repository allows it, it is **Merge when ready**.
 - **Update** brings in what is new on the branch, when the repository asks for that before a merge.
-- **Reply** answers a review or to a comment on a line, and **Run again** starts failed checks once more.
-- **Continue in a task** stands on a pull request of somebody else that needs something. A new task goes on with its branch, and **Done** puts its work into the same pull request. This is not possible when the branch is in a fork.
+- **Reply** answers a review or a comment on a line, and **Run again** starts failed checks once more.
+- **Continue in a task** stands on a pull request of somebody else that needs something. A new task goes on with its branch, and **Accept** puts its work into the same pull request. This is not possible when the branch is in a fork.
 
-If the pull request is closed without a merge, the task waits for you. **Done** opens another one, and **Cancel** gives the work up. A task that you cancel leaves its pull request open; close it on GitHub.
+If the pull request is closed without a merge, the task waits for you. **Accept** opens another one, and **Cancel** gives the work up. A task that you cancel leaves its pull request open; close it on GitHub.
 
 ### A pull request that merges itself
 
@@ -108,9 +106,9 @@ A pull request that belongs to no task opens on a page with its description and 
 
 ### A pull request for a single task
 
-In a workspace that does not use pull requests, you can still have one for a single task. Press **Open a pull request** in the task when it waits for you. This accepts the work in place of **Done**: Wallfacer pushes the branch of the task and opens the pull request, and the task is done when that is merged. Later changes go into the same one.
+In a workspace that does not use pull requests, you can still have one for a single task. Press **Open pull request** in the task when it waits for you. This accepts the work in place of **Accept**: Wallfacer pushes the branch of the task and opens the pull request, and the task is done when that is merged. Later changes go into the same one.
 
-If you close it on GitHub, **Done** merges the work the way your workspace does.
+If you close it on GitHub, **Accept** merges the work the way your workspace does.
 
 ## When the branch fails
 
@@ -213,7 +211,7 @@ An error that is not printed any more counts as gone. The command has 30 seconds
 | What happens | What Wallfacer does |
 |---|---|
 | You change the setup | It holds from the next merge on. A pull request that is open is followed to its end. |
-| A push is refused, for example by a protected branch | The task waits and says so. Choose **Pull request** in the setup, then press **Done** again. |
+| A push is refused, for example by a protected branch | The task waits and says so. Choose **Pull request** in the setup, then press **Accept** again. |
 | Somebody merges the pull request of a task that you have not accepted | What was merged is done. Changes that were not in it wait for you. |
 | A source of errors does not answer | The page says so, and shows what the source said last. |
 | The connection to GitHub ends | Work in pull requests waits, and the page says why. It goes on after you connect again. |

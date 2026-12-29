@@ -31,7 +31,7 @@ test('the stages of a pull request, each with its fact', async () => {
   })]);
   expect(stages()).toEqual(['Pull request #8', 'Checks 1 of 5 failed', 'Review anna requested changes', 'Merge queue', 'On main', 'Released']);
   expect(control('#8').getAttribute('href')).toBe('https://github.example/octo/tally/pull/8');
-  expect(says()).not.toContain('Open a pull request');
+  expect(says()).not.toContain('Open pull request');
 });
 
 test('a pull request that is behind is updated there', async () => {
@@ -72,9 +72,9 @@ test('a review is read, sent to the agent and answered', async () => {
   const server = await open(() => [told ? { ...inReview, pull: aPull({ ...inReview.pull, tell: false }) } : inReview], {
     'GET /shipping/reviews': REVIEWS, 'POST /shipping/reviews/answer': {}, 'POST /shipping/tell': () => { told = true; return { task: { id: 't1', title: 'Greet' }, works: true }; },
   }, { result: 'It is a map now.' });
-  await press('Send to the agent');
+  await press('Send to agent');
   expect(server.sent('POST /shipping/tell')).toEqual([{ folder: '/code/tally', number: 8 }]);
-  expect(() => control('Send to the agent')).toThrow();
+  expect(() => control('Send to agent')).toThrow();
 
   await press('Review: anna requested changes');
   expect(says()).toContain('store.go:42');
@@ -103,20 +103,20 @@ test('an answer that GitHub does not take stays in its field', async () => {
 
 test('work is accepted for a pull request', async () => {
   const server = await open([], { 'POST /tasks/t1/done': {} });
-  await press('Open a pull request');
+  await press('Open pull request');
   expect(server.sent('POST /tasks/t1/done')).toEqual([{ pull_request: true }]);
 });
 
 test('work that is not accepted says why', async () => {
   await open([], { 'POST /tasks/t1/done': new Refusal(409, 'The task does not wait for you any more.') });
-  await press('Open a pull request');
-  expect(useToastStore().toasts.map((t) => t.message)).toEqual(['Nothing was changed. The task does not wait for you any more.']);
+  await press('Open pull request');
+  expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The task was not changed. The task does not wait for you any more.']);
 });
 
 test('one that was closed can be opened again', async () => {
   await open([aWay({ stages: [stage('pull', 'failed'), stage('branch', 'ahead')] })]);
   expect(stages()[0]).toBe('Pull request Closed without merging');
-  expect(control('Open a pull request')).toBeTruthy();
+  expect(control('Open pull request')).toBeTruthy();
 });
 
 test.each([
@@ -129,7 +129,7 @@ test.each([
 
 test('without a connection it tells how to get one', async () => {
   await open([], { 'GET /tasks/t1/pr': new Refusal(401, 'Not connected', 'github_not_connected') });
-  expect(says()).toContain('Connect GitHub under Settings to open a pull request from here.');
+  expect(says()).toContain('Connect GitHub to open pull requests.');
   expect(alerts()).toEqual([]);
 });
 

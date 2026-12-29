@@ -91,7 +91,7 @@ func (x *syncRun) leave(back store.TaskStatus) {
 
 // skip says why a repository stays as it is.
 func (x *syncRun) skip(name, why string) {
-	x.note(fmt.Sprintf("%s is not synced: %s.", name, why))
+	x.note(fmt.Sprintf("%s was not synced: %s.", name, why))
 }
 
 // syncRepo rebases one worktree. The error is a *toAgent when the agent of the
@@ -117,7 +117,7 @@ func (x *syncRun) syncRepo(ctx context.Context, task *store.Task, repo string) e
 	if way != shipchoice.LandHere {
 		if err := gitremote.Fetch(ctx, repo); err != nil {
 			logger.Runner.Warn("sync: fetch", "task", x.id, "repo", repo, "error", err)
-			x.note(fmt.Sprintf("%s could not be fetched from its remote, so it is synced with the commits on this computer: %v", name, err))
+			x.note(fmt.Sprintf("%s could not be fetched from its remote. The local commits are used: %v", name, err))
 		}
 	}
 	at, err := readTips(ctx, repo, target)
@@ -133,7 +133,7 @@ func (x *syncRun) syncRepo(ctx context.Context, task *store.Task, repo string) e
 		return err
 	}
 	if base == "" {
-		x.skip(name, "it has no branch "+target+" any more")
+		x.skip(name, "the branch "+target+" no longer exists")
 		return nil
 	}
 	behind, err := gitbranch.Missing(ctx, worktree, base)
@@ -149,7 +149,7 @@ func (x *syncRun) syncRepo(ctx context.Context, task *store.Task, repo string) e
 		return err
 	}
 	x.putOn(ctx, task.Tested[repo], repo, base)
-	x.note(fmt.Sprintf("Brought %s of %s into %s.", commits(behind), target, name))
+	x.note(fmt.Sprintf("Synced %s with %s (%s).", name, target, commits(behind)))
 	return nil
 }
 
@@ -177,7 +177,7 @@ func (x *syncRun) handOver(u *toAgent, left []string, waiting bool) {
 	}
 	x.note(u.note + " The agent resolves it.")
 	for _, repo := range left {
-		x.skip(filepath.Base(repo), "the sync stopped before it. Sync again when the agent is done")
+		x.skip(filepath.Base(repo), "the sync stopped at another repository. Sync again when the agent is done")
 	}
 	// The resolution is code that no test and no review has seen.
 	x.endTest()

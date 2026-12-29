@@ -35,7 +35,7 @@ const said = () => [...document.querySelectorAll('.thread li')].map((li) => [
 it('shows what others say, and says that it was read once somebody can see it', async () => {
   hidden = true;
   const { server, put } = await open({ remarks: [remark('1', 'Does it read **tabs**?', { unread: true })] });
-  expect(said()).toEqual(['Bo Does it read tabs? [Pass on to the agent]']);
+  expect(said()).toEqual(['Bo Does it read tabs? [Quote to agent]']);
   expect(server.sent('POST /tasks/t1/remarks/read')).toHaveLength(0);
 
   hidden = false;
@@ -44,7 +44,7 @@ it('shows what others say, and says that it was read once somebody can see it', 
   expect(server.sent('POST /tasks/t1/remarks/read')).toHaveLength(1);
   // The mark stays while the task is open.
   await put({ remarks: [remark('1', 'Does it read **tabs**?')] });
-  expect(said()[0]).toBe('Bo New Does it read tabs? [Pass on to the agent]');
+  expect(said()[0]).toBe('Bo New Does it read tabs? [Quote to agent]');
 
   await put({ remarks: [remark('1', 'Does it read **tabs**?'), remark('2', 'And spaces?', { unread: true })] });
   expect(server.sent('POST /tasks/t1/remarks/read')).toHaveLength(2);
@@ -59,14 +59,14 @@ it('sends an answer to the others, and keeps one that was not sent', async () =>
   expect(server.sent('POST /tasks/t1/remarks/read')).toHaveLength(0);
   const others = control('Send', document.querySelector('.thread')!);
   expect(others).toHaveProperty('disabled', true);
-  await fill(field('Answer to the others'), 'Both.');
+  await fill(field('Reply to the team'), 'Both.');
   await press('Send', document.querySelector('.thread')!);
   expect(alerts()).toEqual(['The message was not sent. The task could not be saved.']);
-  expect(textIn(field('Answer to the others'))).toBe('Both.');
+  expect(textIn(field('Reply to the team'))).toBe('Both.');
   refuses = false;
   await press('Send', document.querySelector('.thread')!);
   expect(server.sent('POST /tasks/t1/remarks')).toEqual([{ text: 'Both.' }, { text: 'Both.' }]);
-  expect(textIn(field('Answer to the others'))).toBe('');
+  expect(textIn(field('Reply to the team'))).toBe('');
   await put({ remarks: [remark('1', 'Does it read tabs?'), remark('2', 'Both.', { person: undefined, name: undefined })] });
   // There is nothing to pass on of what one says oneself.
   expect(said()[1]).toBe('You Both.');
@@ -88,6 +88,6 @@ it('shows the last of many, and the rest on request', async () => {
 
 it('says on the card who has written', () => {
   const notes = (remarks: Remark[]) => notesOf(aTask({ remarks }), { now: Date.now(), dependencies: [] }).map((n) => n.text);
-  expect(notes([remark('1', 'One', { unread: true }), remark('2', 'Two', { name: 'Chen', unread: true })])).toEqual(['Chen wrote about it']);
+  expect(notes([remark('1', 'One', { unread: true }), remark('2', 'Two', { name: 'Chen', unread: true })])).toEqual(['New message from Chen']);
   expect(notes([remark('1', 'One')])).toEqual([]);
 });

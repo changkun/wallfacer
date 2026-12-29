@@ -53,19 +53,19 @@ func worktreeMissing(path string) bool {
 
 var (
 	failTaskNotWaiting = newFailure(http.StatusConflict, "task_not_waiting",
-		"This works only while the task waits for you. Look at its present state.")
+		"This is only possible while the task is waiting.")
 	failTaskNotStopped = newFailure(http.StatusConflict, "task_not_stopped",
-		"This works only for a task that waits for you or has failed. Look at its present state.")
+		"This is only possible while the task is waiting or has failed.")
 	failTaskWithoutSession = newFailure(http.StatusConflict, "task_without_session",
-		"The agent left no conversation that could go on. Send feedback, or retry the task.")
+		"This task has no agent session to resume. Send a message or retry the task.")
 	failTaskWithoutWorktrees = newFailure(http.StatusConflict, "task_without_worktrees",
-		"This task has no working copy yet, so there is nothing to update.")
+		"This task has no working copy yet.")
 	failReviewNeedsSession = newFailure(http.StatusConflict, "task_review_needs_session",
-		"A review questions the agent that did the work, and that agent left no conversation. Test the task instead.")
+		"This task has no agent session to review. Test the task instead.")
 	failReviewUnsupported = newFailure(http.StatusNotImplemented, "review_unsupported",
-		"Reviews do not run on Windows yet. Test the task instead.")
+		"Reviews are not supported on Windows yet. Test the task instead.")
 	failReviewRunning = newFailure(http.StatusConflict, "task_review_running",
-		"A review of this task is already running. Its result will show on the task.")
+		"A review of this task is already running.")
 )
 
 // applyCancel cancels a task and what belongs to it: the live tasks of a routine or
@@ -287,7 +287,7 @@ func (b *Board) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 
 // startTest has an agent of its own judge the work of a waiting task by a prompt about it.
 func (b *Board) startTest(ctx context.Context, t *store.Task, by store.Trigger, prompt string) error {
-	return b.work.Test(ctx, t, by, prompt, "A test of the work was started.")
+	return b.work.Test(ctx, t, by, prompt, "Test started")
 }
 
 // reviewStarted names the folder that the review writes to.
@@ -366,7 +366,7 @@ func (b *Board) testPrompt(ctx context.Context, t *store.Task, criteria string) 
 }
 
 var failTaskGitUnfinished = newFailure(http.StatusConflict, "task_git_operation_in_progress",
-	"A rebase, merge, cherry-pick or revert is not finished in the worktree of this task. Finish or abort it there first.")
+	"A rebase, merge, cherry-pick or revert is unfinished in the working copy of this task. Finish or abort it first.")
 
 // unfinishedInWorktrees reports whether a git operation waits in one of the
 // task's worktrees to be continued. A sync would abort it.

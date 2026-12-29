@@ -61,7 +61,7 @@ const question = () => document.querySelector('[role="alertdialog"], [role="dial
 const says = () => wordsOf(document.body);
 const tab = () => document.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute('title');
 const current = () => document.querySelector('[role="treeitem"][aria-selected="true"]')?.getAttribute('title');
-const found = () => [...document.querySelectorAll('[aria-label="Files found"] button')].map((b) => b.getAttribute('title'));
+const found = () => [...document.querySelectorAll('[aria-label="Search results"] button')].map((b) => b.getAttribute('title'));
 const list = () => document.querySelector<HTMLElement>('section[aria-labelledby="files-pages"]')!;
 const listed = () => [...list().querySelectorAll('button[title]')].map((row) => row.getAttribute('title'));
 
@@ -110,7 +110,7 @@ describe('the address of a file', () => {
 
   it('says that a file is not in this workspace', async () => {
     await open('/files?file=/etc/hosts');
-    expect(alerts()).toEqual(['/etc/hosts is not in a folder of this workspace.']);
+    expect(alerts()).toEqual(['/etc/hosts is not in this workspace.']);
     openWorkspace('two', ['/w/other']);
     await settle();
     expect(alerts()).toEqual([]);
@@ -133,7 +133,7 @@ describe('the field above the list', () => {
     expect(tab()).toBe('/w/app/src/cart.test.ts');
     await press(/^index\.ts/);
     expect(tab()).toBe('/w/lib/cart/index.ts');
-    await press('Clear the search');
+    await press('Clear search');
     expect(found()).toEqual([]);
     expect(current()).toBe('/w/lib/cart/index.ts');
   });
@@ -141,7 +141,7 @@ describe('the field above the list', () => {
   it('says that nothing has this name, and why the names could not be loaded', async () => {
     await open();
     await fill(field('Find a file'), 'zebra');
-    expect(says()).toContain('No file has this in its name.');
+    expect(says()).toContain('No matching files.');
     document.body.replaceChildren();
     await open('/files', { 'GET /files': new Refusal(500, 'The disk is gone.') });
     await fill(field('Find a file'), 'cart');
@@ -251,7 +251,7 @@ describe('the pages of the workspace', () => {
     await press('Source');
     editor().dispatch({ changes: { from: 0, insert: 'mine ' } });
     await inMenu('Delete page');
-    expect(wordsOf(question()!)).toContain('“Release plan” is deleted.');
+    expect(wordsOf(question()!)).toContain('“Release plan” will be permanently deleted.');
     await press('Cancel', question()!);
     expect([deleted(), listed()]).toEqual([[], ['Release plan', 'deck', 'report']]);
     await inMenu('Delete page');
@@ -344,9 +344,9 @@ describe('the pages of the workspace', () => {
     await later();
     expect(listed()).toEqual(['new', 'deck']);
     expect(frame()).toBe(before);
-    await press('Show the new version');
+    await press('Reload');
     expect(frame()).not.toBe(before);
-    expect(says()).not.toContain('This file was changed');
+    expect(says()).not.toContain('This file has changed');
   });
 
   it('stay when the list cannot be loaded again', async () => {
@@ -370,7 +370,7 @@ describe('the pages of the workspace', () => {
   it('say that the file of a link is not there', async () => {
     await open('/files?file=artifacts/gone.html');
     expect(frame()).toBeNull();
-    expect(alerts()[0]).toContain('The file cannot be shown.');
+    expect(alerts()[0]).toContain('The file could not be opened.');
   });
 
   it('begin in the chat, with words that work in every repository', async () => {

@@ -165,7 +165,7 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 	res, err := withRelief(run.computer, on, run.need, attempt, func(from, to harness.Provider) {
 		logger.Runner.Warn("an account is at its limit; another one takes over", "role", role.Slug, "agent", run.name, "account", from.Account, "next", to.Account)
 		if task != nil {
-			r.record(task.ID).note(from.Label + " is at its usage limit, so " + to.Label + " takes over.")
+			r.record(task.ID).note(from.Label + " reached its usage limit. " + to.Label + " continues.")
 		}
 	})
 	if err != nil {

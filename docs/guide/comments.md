@@ -35,7 +35,7 @@ What the agent did, or why it did nothing, is below each comment. The comment it
 | Sent | The agent has it and has not answered. A press opens the chat or the task |
 | Resolved | You are done with it |
 
-An answer does not close a comment. Press **Resolve** when you agree, or **Answer** when you do not; your answer goes with the next comments that you send. **Resolved** beside a spec shows those that are done, and in the editor their signs are grey.
+An answer does not close a comment. Press **Resolve** when you agree, or **Reply** when you do not; your reply goes with the next comments that you send. **Resolved** beside a spec shows those that are done, and in the editor their signs are grey.
 
 ## When the lines change
 
@@ -49,10 +49,10 @@ In the editor, comments are hidden while the text is not saved.
 
 ## In a team
 
-Comments on specs can be shared with everybody who works on the same repository, over a [server of your own](plan.md#running-a-server). That happens by itself once the computer is [connected](plan.md#connecting-to-a-server) and the workspace belongs to an organization. If the connection is switched off, the notice under a spec says so, and **Turn it on** shares them. Comments that you wrote before stay yours.
+Comments on specs can be shared with everybody who works on the same repository, over a [server of your own](plan.md#running-a-server). That happens by itself once the computer is [connected](plan.md#connecting-to-a-server) and the workspace belongs to an organization. If the connection is switched off, the notice under a spec says so, and **Connect** shares them. Comments that you wrote before stay yours.
 
 - The others see your comments and what your agent says about them, as "Kim's agent".
-- **Your agent gets only what you send.** Comments of others do not go with **Send 3 comments**, because an agent works with all of your rights. Read one first, and press **Send to the agent** below it.
+- **Your agent gets only what you send.** Comments of others do not go with **Send 3 comments**, because an agent works with all of your rights. Read one first, and press **Send to agent** below it.
 - A shared comment cannot be changed or removed. Answer it, or resolve it.
 - A shared comment can have 20,000 characters, and so can the lines that it is on. When a thread has no more room, begin another one on the same lines.
 - An answer of an agent that is longer is cut, and says so at its end. The chat of the agent has all of it.

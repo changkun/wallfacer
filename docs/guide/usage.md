@@ -28,7 +28,7 @@ Start here for the full reading order.
 - [Comments](comments.md). Comment on lines of a spec, code or a change, and an agent makes the edit.
 - [Agents and workflows](agent-graph.md). Create agents, combine them into workflows, and try them.
 - [Schedule](schedule.md). What is coming, reminders, and work that starts at a time.
-- [Calendars](calendars.md). Your meetings on the schedule, from Apple Calendar, Google or a calendar URL.
+- [Calendars](calendars.md). Your meetings on the schedule, from Apple Calendar, Google or an iCal URL.
 - [Routines](routines.md). Tasks that start again and again.
 - [Notes](notes.md). What was said in a meeting, and the tasks and specs that come of it.
 - [Whiteboard](whiteboard.md). Draw a design or a screen, with symbols that are ready, and give it to an agent.
@@ -50,11 +50,11 @@ Start here for the full reading order.
 
 ### One change
 
-Write a task, start it, look at **Changes**, write to the agent until it is right, and press **Done**.
+Write a task, start it, look at **Changes**, write to the agent until it is right, and press **Accept**.
 
 ### Many changes at once
 
-Put them on the board as tasks. Write a paragraph for each into one new task, and choose to make a task of every paragraph. Say which has to wait for which. Switch **Implement** on, and Wallfacer starts as many as may run at the same time. Each works in its own copy, and a conflict is settled when it is merged.
+Put them on the board as tasks. Write a paragraph for each into one new task, and choose to make a task of every paragraph. Say which has to wait for which. Switch **Start tasks from the backlog** on, and Wallfacer starts as many as may run at the same time. Each works in its own copy, and a conflict is settled when it is merged.
 
 ### A large change
 
@@ -65,7 +65,7 @@ Put them on the board as tasks. Write a paragraph for each into one new task, an
 
 ### Changes that check themselves
 
-Say in the text, or under **More options**, how to see that the result is right. With **Test** on, an agent checks exactly that. With **Submit** on, only what passed is merged, and the rest waits for you with the report.
+Say in the text, or under **More options**, how to see that the result is right. With **Test each result** on, an agent checks exactly that. With **Merge finished work** on as well, only what passed is merged, and the rest waits for you with the report.
 
 ### Everything by itself
 

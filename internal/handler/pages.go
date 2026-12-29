@@ -19,11 +19,11 @@ import (
 
 var (
 	failPagesUnreadable = newFailure(http.StatusInternalServerError, "pages_unreadable",
-		"The pages could not be read. The server log has the reason.")
+		"The pages could not be read. See the server log.")
 	failPageNotFound = newFailure(http.StatusNotFound, "page_not_found",
 		"This page does not exist or was deleted.")
 	failPageNotDeleted = newFailure(http.StatusInternalServerError, "page_not_deleted",
-		"The page could not be deleted. The server log has the reason.")
+		"The page could not be deleted. See the server log.")
 )
 
 // pagePolicy goes with every file of a page. The sandbox takes the origin of the

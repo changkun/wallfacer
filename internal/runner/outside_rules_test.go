@@ -218,7 +218,7 @@ func TestRules_WhoseModelsReadTheCode(t *testing.T) {
 	if slices.Contains(b.taskLaunches()[1].Args, "resume") {
 		t.Error("the agent of another account goes on in a session that it does not know")
 	}
-	const note = "Claude was chosen, but in Acme it may not read this code. OpenAI does the work."
+	const note = "The rules of Acme do not allow Claude for this code. OpenAI is used instead."
 	if notes := b.events(task, store.EventTypeSystem); strings.Count(notes, note) != 1 {
 		t.Errorf("the timeline does not say once who works:\n%s", notes)
 	}

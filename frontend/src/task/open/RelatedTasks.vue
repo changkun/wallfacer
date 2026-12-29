@@ -18,7 +18,7 @@ defineProps<{
 const known = useTaskStore();
 
 const STATE: Record<Dependency['state'], [string, Tone]> = {
-  done: ['Done', 'ok'], open: ['Not done', 'warn'], never: ['Will not be done', 'err'], unknown: ['Unknown', 'neutral'],
+  done: ['Done', 'ok'], open: ['Open', 'warn'], never: ['Cancelled', 'err'], unknown: ['Unknown', 'neutral'],
 };
 </script>
 

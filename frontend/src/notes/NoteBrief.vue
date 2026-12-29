@@ -17,11 +17,11 @@ const emit = defineEmits<{ change: [Note] }>();
 const now = useNow();
 const brief = computed(() => props.note.brief);
 
-const starting = useAction(async () => { emit('change', await writeBrief(props.note.id)); }, { failed: 'The brief is not written.', inline: true });
+const starting = useAction(async () => { emit('change', await writeBrief(props.note.id)); }, { failed: 'The brief was not written.', inline: true });
 </script>
 
 <template>
-  <p v-if="brief?.state === 'writing'" class="brief__line" role="status"><AppIcon name="spinner" :size="13" /> An agent writes the brief.</p>
+  <p v-if="brief?.state === 'writing'" class="brief__line" role="status"><AppIcon name="spinner" :size="13" /> Writing the brief…</p>
   <template v-else>
     <p v-if="brief?.problem" class="brief__line brief__failed" role="alert">The brief was not written. {{ ANSWER_PROBLEM[brief.problem] }}</p>
     <p v-else-if="!brief?.text" class="brief__line">A summary of earlier decisions, open promises and what was merged since.</p>
@@ -32,7 +32,7 @@ const starting = useAction(async () => { emit('change', await writeBrief(props.n
     Written {{ dateTime(brief.since!, now) }}<template v-if="brief.from?.length">, from <template v-for="(from, i) in brief.from" :key="from.id">{{ i ? ', ' : '' }}<RouterLink class="link" :to="noteLink(from.id)">{{ from.title || 'a note' }}</RouterLink> of {{ dateTime(from.at, now) }}</template></template>.
   </p>
   <button v-if="brief?.state !== 'writing'" type="button" class="btn sm" :class="{ ghost: brief?.text }" :disabled="starting.busy()" @click="starting.run()">
-    {{ brief?.text ? 'Write it again' : brief?.problem ? 'Try again' : 'Write a brief' }}
+    {{ brief?.text ? 'Rewrite' : brief?.problem ? 'Try again' : 'Write brief' }}
   </button>
 </template>
 

@@ -17,9 +17,9 @@ func TestShipping_IsSaidByAnOwner(t *testing.T) {
 	ada, bob, org := w.found(t)
 	laptop := w.join(t, bob, org)
 	at := "/api/o/" + org + "/shipping"
-	reads := func(want *shipchoice.Shipping) {
+	reads := func(want *shipchoice.Suggested) {
 		t.Helper()
-		for who, got := range map[string]*shipchoice.Shipping{
+		for who, got := range map[string]*shipchoice.Suggested{
 			"a member":       read[shipchoice.OfOrganization](bob.ask("GET", at, nil)).Shipping,
 			"their computer": read[shipchoice.OfOrganization](laptop.ask("GET", "/api/edge/shipping", nil)).Shipping,
 		} {
@@ -28,10 +28,10 @@ func TestShipping_IsSaidByAnOwner(t *testing.T) {
 			}
 		}
 	}
-	says := func(s *shipchoice.Shipping) shipchoice.OfOrganization { return shipchoice.OfOrganization{Shipping: s} }
+	says := func(s *shipchoice.Suggested) shipchoice.OfOrganization { return shipchoice.OfOrganization{Shipping: s} }
 
 	reads(nil)
-	way := shipchoice.Shipping{Land: shipchoice.LandPull, Check: "make check", Release: shipchoice.ReleaseTag, Command: "make release V={version}"}
+	way := shipchoice.Suggested{Shipping: shipchoice.Shipping{Land: shipchoice.LandPull, Release: shipchoice.ReleaseTag, Command: "make release V={version}"}, Check: "make check"}
 	bob.ask("PUT", at, says(&way)).refused(http.StatusForbidden, "owner_required")
 	reads(nil)
 	untidy := way
@@ -39,11 +39,11 @@ func TestShipping_IsSaidByAnOwner(t *testing.T) {
 	ada.ask("PUT", at, says(&untidy)).ok()
 	reads(&way)
 
-	for code, wrong := range map[string]shipchoice.Shipping{
-		"shipping_choice_invalid":          {Land: "ftp", Release: shipchoice.ReleaseNone},
-		"shipping_command_without_version": {Land: shipchoice.LandPush, Release: shipchoice.ReleaseTag, Command: "make release"},
+	for code, wrong := range map[string]shipchoice.Suggested{
+		"shipping_choice_invalid":          {Shipping: shipchoice.Shipping{Land: "ftp", Release: shipchoice.ReleaseNone}},
+		"shipping_command_without_version": {Shipping: shipchoice.Shipping{Land: shipchoice.LandPush, Release: shipchoice.ReleaseTag, Command: "make release"}},
 		// Read aloud it is "make check", and the rest of it stands before that.
-		"shipping_command_hidden": {Land: shipchoice.LandPush, Check: "\u202ekcehc ekam", Release: shipchoice.ReleaseNone},
+		"shipping_command_hidden": {Shipping: shipchoice.Shipping{Land: shipchoice.LandPush, Release: shipchoice.ReleaseNone}, Check: "\u202ekcehc ekam"},
 	} {
 		ada.ask("PUT", at, says(&wrong)).refused(http.StatusUnprocessableEntity, code)
 	}

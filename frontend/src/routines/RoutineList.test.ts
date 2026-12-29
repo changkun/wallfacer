@@ -41,6 +41,19 @@ test('a routine shows its name, its workflow, and when it runs', async () => {
   expect(row('An ordinary task')).toBeUndefined();
 });
 
+test('routines are in the order of their names, and stay there when one is paused', async () => {
+  const { tasks } = await open([
+    aRoutine({ id: 'r2', title: 'Weekly report', created_at: '2026-01-01T00:00:00Z' }),
+    aRoutine({ created_at: '2026-01-02T00:00:00Z' }),
+    aRoutine({ id: 'r3', title: '', prompt: 'audit the dependencies', created_at: '2026-01-03T00:00:00Z' }),
+  ]);
+  const names = () => [...document.querySelectorAll('.routines > li')].map((li) => ['audit the dependencies', 'Weekly cleanup', 'Weekly report'].find((n) => li.textContent!.includes(n)));
+  expect(names()).toEqual(['audit the dependencies', 'Weekly cleanup', 'Weekly report']);
+  tasks.put(aRoutine({ created_at: '2026-01-02T00:00:00Z', routine_enabled: false, updated_at: '2026-02-01T00:00:00Z' }));
+  await settle();
+  expect(names()).toEqual(['audit the dependencies', 'Weekly cleanup', 'Weekly report']);
+});
+
 test('the list follows a routine that is changed or added elsewhere', async () => {
   const { tasks } = await open([]);
   expect(document.body.textContent).toContain('No routines yet');
@@ -75,16 +88,16 @@ test('a press anywhere on a routine opens it', async () => {
   await open([aRoutine()]);
   row('Weekly cleanup').querySelector('p')!.click();
   await settle();
-  expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Edit the routine');
+  expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Edit routine');
 });
 
 test('a new routine is written in the form of a task and has a name of its own', async () => {
   const { server } = await open([]);
   await press('New routine');
-  expect((control('Add the routine') as HTMLButtonElement).disabled).toBe(true);
+  expect((control('Add routine') as HTMLButtonElement).disabled).toBe(true);
   await press('Use an example');
   await fill(field('Name'), 'Three ideas');
-  await press('Add the routine');
+  await press('Add routine');
   expect(server.sent('POST /routines')).toEqual([
     expect.objectContaining({ title: 'Three ideas', prompt: expect.stringContaining('three highest-impact'), daily: { at: '09:00', days: [], zone: zoneHere() } }),
   ]);
@@ -95,7 +108,7 @@ test('the prompt of a routine can be changed, and only what changed is sent', as
   const { server } = await open([aRoutine({ tags: ['chore'] })]);
   await press('Weekly cleanup');
   expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Workflow: Careful work · Tags: chore');
-  await fill(field('What the agent should do'), 'Remove what nobody used for a year.');
+  await fill(field('Prompt'), 'Remove what nobody used for a year.');
   await press('Save');
   expect(server.sent('PATCH /routines/r1')).toEqual([{ prompt: 'Remove what nobody used for a year.' }]);
   expect(server.sent('PATCH /routines/r1/schedule')).toEqual([]);
@@ -105,7 +118,7 @@ test('an interval changed in the form goes to the schedule', async () => {
   const { server } = await open([aRoutine()]);
   await press('Weekly cleanup');
   const dialog = document.querySelector('[role="dialog"]')!;
-  await press('How often', dialog);
+  await press('Repeat every', dialog);
   await press('Every day');
   await press('Save');
   expect(server.sent('PATCH /routines/r1')).toEqual([]);
@@ -117,7 +130,7 @@ test('a routine that runs at a time of day says so, and is changed to other days
   expect(row('Weekly cleanup').textContent).toContain(`Weekdays at ${clock(9)}`);
   await press('Weekly cleanup');
   const dialog = document.querySelector('[role="dialog"]')!;
-  await fill(field('The time at which it runs'), '07:15');
+  await fill(field('Time'), '07:15');
   await press('Friday', dialog);
   expect(dialog.textContent).toContain(`Mon, Tue, Wed, Thu at ${clock(7, 15)}`);
   await press('Save');
@@ -127,10 +140,10 @@ test('a routine that runs at a time of day says so, and is changed to other days
 test('an interval takes the place of a time of day, which is there again when the choice is taken back', async () => {
   const { server } = await open([aRoutine({ routine_daily: { at: '07:30', days: [], zone: 'UTC' } })]);
   await press('Weekly cleanup');
-  await press('At an interval');
-  await press('At a time');
-  expect(textIn(field('The time at which it runs'))).toBe('07:30');
-  await press('At an interval');
+  await press('Interval');
+  await press('Time of day');
+  expect(textIn(field('Time'))).toBe('07:30');
+  await press('Interval');
   await press('Save');
   expect(server.sent('PATCH /routines/r1/schedule')).toEqual([{ interval_minutes: 60 }]);
 });
@@ -160,7 +173,7 @@ test('closing the dialog asks before the changes are lost', async () => {
   await fill(field('Name'), 'Other');
   const question = useDialogStore();
   await press('Close');
-  expect(JSON.stringify(question.$state)).toContain('Leave without saving?');
+  expect(JSON.stringify(question.$state)).toContain('Discard changes?');
   expect(textIn(field('Name'))).toBe('Other');
 });
 

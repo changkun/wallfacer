@@ -111,7 +111,7 @@ func (r *Runner) putFilesAway(ctx context.Context, t taskRecord, task *store.Tas
 		}
 	}
 	r.previews.StopIn(dir) // none runs; what was installed for them is gone
-	t.note("The files of the working copy were deleted to free space. The changes are kept, and the files are written again when the task goes on. What git ignores, such as installed packages, is not kept.")
+	t.note("The files of the working copy were deleted to free disk space. The changes are kept and restored when the task continues. Files that git ignores, such as installed packages, are not.")
 	return nil
 }
 

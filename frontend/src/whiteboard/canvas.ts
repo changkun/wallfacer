@@ -79,7 +79,7 @@ export async function openCanvas(host: HTMLElement, saved: Scene | null, drafts:
   const { Center, Hints } = WelcomeScreen;
   const welcome = h(WelcomeScreen, null,
     h(Hints.MenuHint), h(Hints.ToolbarHint), h(Hints.HelpHint),
-    h(Center, null, h(Center.Heading, null, 'Draw here, or take a shape from Shapes. It is saved as you go.')));
+    h(Center, null, h(Center.Heading, null, 'Draw, or drag in a shape. Changes are saved automatically.')));
 
   let api!: ExcalidrawImperativeAPI;
   let draw!: () => void;

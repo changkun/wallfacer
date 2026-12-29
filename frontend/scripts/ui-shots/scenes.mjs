@@ -24,7 +24,7 @@ const node = (name) => (page) => page.locator(`svg [aria-label^="${name}"]`).fir
 const choose = (name) => (page) => page.getByRole('combobox', { name }).click();
 const keys = (...all) => async (page) => { for (const k of all) await page.keyboard.press(k); };
 /** How the board is shown, as the person has chosen it in this browser. */
-const shownAs = (view) => (page) => page.addInitScript((v) => localStorage.setItem('wallfacer-display:board', v), JSON.stringify(view));
+const shownAs = (view, on = 'board') => (page) => page.addInitScript(([key, v]) => localStorage.setItem(key, v), [`wallfacer-display:${on}`, JSON.stringify(view)]);
 const steps = (...all) => async (page) => { for (const s of all) await s(page); };
 /** Opens the shapes of a drawing, which a tight bar has in its menu. */
 const shapes = async (page) => {
@@ -63,7 +63,7 @@ const asPicture = async (page) => {
 const openProjects = (page) => page.locator('.project-menu:visible').click();
 const chatList = async (page) => {
   await page.getByRole('region', { name: 'Chat', exact: true }).waitFor(); // isVisible does not wait
-  const show = button(page, 'Show the chats');
+  const show = button(page, 'Show chats');
   if (await show.isVisible()) await show.click();
 };
 // The server says that the agent is at work in this chat, and the answer never
@@ -225,9 +225,23 @@ const opens = (change) => async (page) => {
   for (const address of ['**/api/o/*/w/*', '**/api/workspaces/*/open']) await page.route(address, changed);
   await withEvents({ '/tasks/stream': { workspace: change } })(page);
 };
-const releasesByTag = opens((state) => ({ ...state, workspace: { ...state.workspace, shipping: { land: 'pull', check: 'make check', release: 'tag', command: '' } } }));
+const releasesByTag = opens((state) => ({ ...state, workspace: { ...state.workspace, shipping: { land: 'pull', release: 'tag', command: '' } } }));
 // A workspace without a start command.
 const unsaid = opens((state) => ({ ...state, workspace: { ...state.workspace, programs: [] } }));
+/** The workspace has two repositories, and what runs before work is merged. */
+const hooked = (own) => async (page) => {
+  const change = (workspace) => {
+    const [folder] = workspace.folders;
+    return { ...workspace, folders: [folder, `${folder}-site`], hooks: { landing: [{ run: 'make lint', name: 'Lint' }, { run: 'npm --prefix frontend run test:unit -- --reporter=dot' }] }, hooks_of: own ? { [folder]: { landing: [{ run: 'make check' }] } } : {} };
+  };
+  await opens((state) => ({ ...state, workspace: change(state.workspace) }))(page);
+  await page.route('**/api/workspaces', async (route) => {
+    const answer = await route.fetch();
+    const all = await answer.json();
+    await route.fulfill({ response: answer, json: { ...all, workspaces: all.workspaces.map(change) } });
+  });
+};
+const settingsOf = steps(pressIfShown('Open the navigation'), press(/^Workspace:/), press(/^Settings of/));
 // The disk is full, so nothing that is ready is accepted by itself.
 const rests = opens((state) => ({
   ...state, automation: { ...state.automation, autotest: true, autosubmit: true },
@@ -292,7 +306,7 @@ const standsStill = async (page) => {
   await page.route('**/git/line-questions', (route) => route.fulfill({ json: { questions: [{ folder, branch: 'main', here: 2, remote: 5 }] } }));
 };
 const didNotLand = changed({
-  [TASK.csv]: () => ({ landing: { accepted_at: now(), stop: { problem: 'in_the_way', text: 'main of tally cannot move, because of your uncommitted changes in `internal/cli/cli.go`. Clear that, then accept the work again.' } } }),
+  [TASK.csv]: () => ({ landing: { accepted_at: now(), stop: { problem: 'in_the_way', text: 'main in tally cannot be updated because of your uncommitted changes in `internal/cli/cli.go`. Resolve that, then accept the work again.' } } }),
 });
 const lands = (page) => page.getByText('is paused:').first().waitFor({ state: 'attached' });
 
@@ -314,7 +328,7 @@ const letters = async (page) => {
     await route.fulfill({ response: answer, json: { ...page, events: [...page.events, ...said.map(([event_type, data], i) => ({ id: 9000 + i, task_id: TASK.csv, event_type, data, created_at: now() }))] } });
   });
 };
-const hasAsked = (page) => page.getByText('Waits for an answer from').first().waitFor({ state: 'attached' });
+const hasAsked = (page) => page.getByText('Waiting for an answer from').first().waitFor({ state: 'attached' });
 
 // Somebody of the organization has asked about a task, and somebody else has seen it.
 const remark = (n, min, text, name) => ({ id: `r${n}`, text, sent: new Date(Date.now() - min * 60_000).toISOString(), ...(name && { person: name, name, unread: min < 60 }) });
@@ -374,7 +388,7 @@ const hasOtherText = (page) => page.route(`**/tasks/${TASK.month}`, (route) => (
   } } },
 })));
 async function writeOver(page) {
-  await page.getByRole('textbox', { name: 'What the agent should do' }).fill('Add tally month, and let it write CSV with --csv.');
+  await page.getByRole('textbox', { name: 'Prompt' }).fill('Add tally month, and let it write CSV with --csv.');
   await button(page, 'Save').click();
   await page.getByText('This task was changed elsewhere').waitFor();
 }
@@ -457,9 +471,9 @@ export const SCENES = {
   'file-changed': { at: '/files', open: steps(openFile, changeBoth) },
   'new-task': { at: '/board', open: steps(keys('n'), press(/^More options/)) },
   'new-task-workflow': { at: '/board', open: steps(keys('n'), choose('Workflow')) },
-  'new-task-files': { at: '/board', open: steps(keys('n'), (page) => page.getByRole('textbox', { name: 'What the agent should do' }).fill('The export leaves out the last day. See the picture.'), attach) },
-  'new-task-issues': { at: '/board', before: onGitHub, open: steps(keys('n'), press('From an issue'), (page) => page.getByRole('option').first().waitFor()) },
-  'new-task-issue': { at: '/board', before: onGitHub, open: steps(keys('n'), press('From an issue'), (page) => page.getByRole('option', { name: /#41/ }).click(), (page) => page.getByRole('link', { name: /^#41/ }).waitFor()) },
+  'new-task-files': { at: '/board', open: steps(keys('n'), (page) => page.getByRole('textbox', { name: 'Prompt' }).fill('The export leaves out the last day. See the picture.'), attach) },
+  'new-task-issues': { at: '/board', before: onGitHub, open: steps(keys('n'), press('From issue'), (page) => page.getByRole('option').first().waitFor()) },
+  'new-task-issue': { at: '/board', before: onGitHub, open: steps(keys('n'), press('From issue'), (page) => page.getByRole('option', { name: /#41/ }).click(), (page) => page.getByRole('link', { name: /^#41/ }).waitFor()) },
   trash: { at: '/board', open: press('Trash') },
   archive: { at: '/board', open: steps(press(/^Archived tasks/), (page) => button(page, /^Archived tasks/).scrollIntoViewIfNeeded()) },
   'card-menu': { at: '/board', open: press('More for “Report of the month”') },
@@ -478,11 +492,13 @@ export const SCENES = {
   'task-preview-ended': { at: task(TASK.csv, 'preview'), before: ended, open: press('Add to message') },
   'task-commits': { at: task(TASK.signIn, 'changes') },
   'task-verification': { at: task(TASK.signIn, 'verification') },
+  'task-requirements': { at: task(TASK.csv, 'verification'), open: (page) => page.getByText('Names with commas').first().click() },
+  'task-requirements-picture': { at: task(TASK.running, 'verification'), open: (page) => page.getByText('The page says which project').first().click() },
   'task-history': { at: task(TASK.signIn, 'events') },
   'task-waiting': { at: task(TASK.csv) },
   'task-in-line': { at: task(TASK.csv), before: standsStill, open: lands },
   'task-not-landed': { at: task(TASK.csv), before: didNotLand, open: (page) => page.getByText('Blocked by uncommitted changes').first().waitFor() },
-  'board-others': { at: '/board', before: asked, open: (page) => page.getByText('Chen wrote about it').first().waitFor({ state: 'attached' }) },
+  'board-others': { at: '/board', before: asked, open: (page) => page.getByText('New message from Chen').first().waitFor({ state: 'attached' }) },
   'task-others': { at: task(TASK.csv, 'overview'), before: asked, open: (page) => page.getByText('Which weeks does it export?').waitFor() },
   'task-asks': { at: task(TASK.csv), before: letters, open: hasAsked },
   'task-letters': { at: task(TASK.csv, 'events'), before: letters, open: (page) => page.locator('.history').getByText('Answer from').waitFor() },
@@ -524,12 +540,14 @@ export const SCENES = {
 
   chat: { at: '/chat' },
   plan: { at: '/plan?spec=specs/core/sync.md', settle: 2000 },
-  'plan-diagram': { at: '/plan?spec=specs/core/sync.md', open: press('Enlarge the diagram') },
+  'plan-diagram': { at: '/plan?spec=specs/core/sync.md', open: press('Enlarge diagram') },
   'plan-complete': { at: `/plan?spec=${SPEC}`, settle: 2000 },
   'plan-next': { at: '/plan' },
   'plan-next-narrow': { at: '/plan?view=next', narrow: true },
-  'plan-outdated': { at: '/plan', before: answers('**/specs/stale-candidates*', OUTDATED), open: press(/finished specs/) },
+  'plan-outdated': { at: '/plan', before: answers('**/specs/stale-candidates*', OUTDATED), open: press(/outdated specs/) },
   'plan-list': { at: '/plan', open: async (page) => { await page.getByRole('treeitem', { name: /^api/ }).click(); } },
+  'plan-by-status': { at: '/plan', before: shownAs({ group: 'status', order: 'changed', shown: ['status', 'progress', 'changed', 'task'] }, 'plan') },
+  'plan-display': { at: '/plan', open: press('Display') },
   'plan-prompt': { at: `/plan?task=${TASK.signInPage}` },
   'plan-roadmap': { at: '/plan?spec=specs/README.md' },
   'plan-archived': { at: '/plan?spec=specs/core/sqlite.md' },
@@ -543,11 +561,15 @@ export const SCENES = {
   'chat-waiting': { at: '/chat', before: answering, open: steps(write('And who may read it?'), keys('Enter')) },
   'chat-files': { at: '/chat', before: answering, open: steps(write('And this one?'), attach) },
   'chat-commands': { at: '/chat', open: write('/') },
-  'chat-list': { at: '/chat', open: press('Show the chats'), narrow: true },
+  'chat-spec': { at: '/chat', open: steps(chatList, press('New chat'), press('New spec')) },
+  'chat-attach': { at: '/chat', open: press('Attach') },
+  'chat-attach-spec': { at: '/chat', open: steps(press('Attach'), (page) => page.getByRole('menuitem', { name: 'Spec…' }).click()) },
+  'chat-model': { at: '/chat', open: press(/^Model:/) },
+  'chat-list': { at: '/chat', open: press('Show chats'), narrow: true },
   notes: { at: '/notes' },
   'notes-empty': { at: '/notes', before: answers('**/api/o/**/notes', { notes: [] }) },
   'notes-writing': { at: '/notes', open: (page) => page.getByRole('textbox', { name: 'New note' }).fill('Ask who may see the **export**') },
-  'notes-nothing': { at: '/notes', open: (page) => page.getByRole('textbox', { name: 'Search the notes' }).fill('zebra'), settle: 900 },
+  'notes-nothing': { at: '/notes', open: (page) => page.getByRole('textbox', { name: 'Search notes' }).fill('zebra'), settle: 900 },
   'notes-paste': { at: '/notes', open: press('Transcript') },
   note: { at: '/notes', open: openNote(/^Plan the week/) },
   'note-transcript': { at: '/notes', open: steps(openNote(/^Plan the week/), (page) => page.getByRole('tab', { name: 'Transcript' }).click()) },
@@ -555,12 +577,12 @@ export const SCENES = {
   'note-changed': { at: '/notes', open: steps(openNote(/^Ideas for/), changeNote), refused: 409 },
   'note-failed': { at: '/notes', open: openNote(/^Call with/) },
   'notes-team': { at: '/notes', before: inTeam({ from: 'bo' }) },
-  'note-share': { at: '/notes', before: inTeam(), open: steps(openNote(/^Plan the week/), press('More for this note')) },
+  'note-share': { at: '/notes', before: inTeam(), open: steps(openNote(/^Plan the week/), press('More actions')) },
   'note-shared': { at: '/notes', before: inTeam({ from: 'bo', kept: 'mine' }), open: openNote(/^Plan the week/) },
   'note-record': { at: '/notes', open: steps(openNote(/^Plan the week/), press('Record')) },
   'note-recording': {
     at: '/notes', before: takesSound,
-    open: steps(openNote(/^Plan the week/), press('Record'), press('All agree, record'), (page) => page.getByRole('region', { name: 'Recording' }).getByText('0:01').waitFor()),
+    open: steps(openNote(/^Plan the week/), press('Record'), press('Start recording'), (page) => page.getByRole('region', { name: 'Recording' }).getByText('0:01').waitFor()),
   },
   'note-listening': { at: '/notes', before: withSound({ ...LONG, state: 'listening', done: 0.4 }), open: openNote(/^Plan the week/) },
   'note-not-heard': { at: '/notes', before: withSound({ ...LONG, state: 'failed', problem: 'refused' }), open: openNote(/^Plan the week/) },
@@ -568,14 +590,15 @@ export const SCENES = {
     at: '/notes', before: withSound({ ...LONG, state: 'kept', heard: LONG.seconds, until: new Date(Date.now() + 7 * 86_400_000).toISOString() }),
     open: steps(openNote(/^Plan the week/), (page) => page.getByRole('tab', { name: 'Transcript' }).click()),
   },
-  'note-speaking': { at: '/notes', before: speaks, open: steps(openNote(/^Ideas for/), press('Speak'), (page) => button(page, 'Stop and write it down').waitFor()) },
+  'note-speaking': { at: '/notes', before: speaks, open: steps(openNote(/^Ideas for/), press('Dictate'), (page) => button(page, 'Stop dictation').waitFor()) },
   whiteboard: { at: '/whiteboard', settle: 1500, foreign: '.excalidraw' },
   'whiteboard-shapes': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: shapes },
   'whiteboard-empty': { at: '/whiteboard?drawing=week', settle: 1500, foreign: '.excalidraw' },
   'whiteboard-drawings': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: press('How the parts talk') },
   'whiteboard-more': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: press('More for “How the parts talk”') },
+  'plan-spec-chat': { at: '/plan', open: press('New spec') },
   'whiteboard-chat': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: press('Chat') },
-  'whiteboard-asked': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: steps(press('More for “How the parts talk”'), (page) => page.getByRole('menuitem', { name: 'Write a spec' }).click(), (page) => page.getByRole('group', { name: 'Attached' }).waitFor()) },
+  'whiteboard-asked': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: steps(press('More for “How the parts talk”'), (page) => page.getByRole('menuitem', { name: 'Create spec' }).click(), (page) => page.getByRole('group', { name: 'Attached' }).waitFor()) },
   'file-chat': { at: '/files', open: steps(openPage, press('Chat')) },
   'file-page': { at: '/files', open: openPage },
   'file-page-of-parts': { at: '/files', open: steps(openPage, pageOfParts) },
@@ -586,9 +609,9 @@ export const SCENES = {
   'agent-template': { at: '/agents/new/agent?template=bugs' },
   'workflow-step': { at: '/agents/workflow/careful-change', open: press(/^Test/) },
   'workflow-run': { at: '/agents/workflow/careful-change', open: press(/Show what is running/) },
-  'workflow-new': { at: '/agents/new/workflow', open: press('Put an agent in here') },
-  'workflow-hands-on': { at: '/agents/workflow/careful-change', open: chooseIn('How the agents share the work', /^and hand it on/) },
-  'workflow-try': { at: '/agents/workflow/careful-change', open: press('Try it') },
+  'workflow-new': { at: '/agents/new/workflow', open: press('Add agent') },
+  'workflow-hands-on': { at: '/agents/workflow/careful-change', open: chooseIn('Order', 'They hand it to each other') },
+  'workflow-try': { at: '/agents/workflow/careful-change', open: press('Try') },
   'workflow-gone': { at: '/agents/workflow/gone' },
   'agent-built-in': { at: '/agents/agent/commit-msg' },
   'agent-own': { at: '/agents/agent/planner' },
@@ -606,13 +629,13 @@ export const SCENES = {
     at: '/schedule',
     before: answers('**/api/schedule?*', { problems: [{ account: 'a1', name: 'Team', code: 'refused', since: new Date().toISOString() }] }),
   },
-  'schedule-new': { at: '/schedule', open: press('New entry') },
-  'schedule-new-with': { at: '/schedule', open: steps(press('New entry'), (page) => page.getByRole('switch', { name: 'Start a task when it begins' }).click()) },
-  'schedule-new-in': { at: '/schedule', before: withGoogle, open: steps(press('New entry'), chooseIn('Calendar', /^mara/)) },
-  'schedule-of-series': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit the event')) },
-  'schedule-one-alone': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit the event'), item('Only this one')) },
+  'schedule-new': { at: '/schedule', open: press('New event') },
+  'schedule-new-with': { at: '/schedule', open: steps(press('New event'), (page) => page.getByRole('switch', { name: 'Start a task at the start' }).click()) },
+  'schedule-new-in': { at: '/schedule', before: withGoogle, open: steps(press('New event'), chooseIn('Calendar', /^mara/)) },
+  'schedule-of-series': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit event')) },
+  'schedule-one-alone': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit event'), item('Edit this event')) },
   'schedule-of-others': { at: '/schedule', before: withGoogle, open: press(/What counts as an hour/) },
-  'schedule-work': { at: '/schedule', open: steps(press('New entry'), press('Task'), chooseIn('How often', 'Again and again')) },
+  'schedule-work': { at: '/schedule', open: steps(press('New event'), press('Task'), chooseIn('Repeat', 'Repeats')) },
   routines: { at: '/schedule?tab=routines' },
   'routine-new': { at: '/schedule?tab=routines', open: steps(press('New routine'), press(/^More options/)) },
   'routine-edit': { at: '/schedule?tab=routines', open: press('Check the links of the docs') },
@@ -682,6 +705,7 @@ export const SCENES = {
   search: { at: '/board', before: answering, open: search },
   'search-type': { at: '/board', open: steps(search, (page) => page.getByRole('radio', { name: 'Files' }).click()) },
   'search-typed': { at: '/board', open: steps(search, (page) => page.keyboard.type('re')), settle: 900 },
+  'search-action': { at: '/board', open: steps(search, (page) => page.keyboard.type('new ')), settle: 900 },
   'search-nothing': { at: '/board', open: steps(search, (page) => page.keyboard.type('zebra')), settle: 900 },
   'search-notes': { at: '/board', open: steps(search, (page) => page.keyboard.type('plan the week'), (page) => page.getByRole('radio', { name: 'Notes' }).click()), settle: 900 },
   'search-events': { at: '/board', open: steps(search, (page) => page.getByRole('radio', { name: 'Events' }).click()), settle: 600 },
@@ -694,17 +718,19 @@ export const SCENES = {
   'workspaces-of-two': { at: '/board', before: inTwo, open: press(/^Workspace:/), wide: true },
   'workspace-for-whom': {
     at: '/board', before: inTwo, wide: true, refused: 409,
-    open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a path' }).fill('~/projects/tally'), keys('Enter')),
+    open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a folder path' }).fill('~/projects/tally'), keys('Enter')),
   },
   'workspace-of-one': { at: '/board', before: inTwo, open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
   'workspace-settings': { at: '/board', open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
+  'workspace-hooks': { at: '/board', before: hooked(false), open: steps(settingsOf, press('Lint')) },
+  'workspace-hooks-own': { at: '/board', before: hooked(true), open: steps(settingsOf, chooseIn('Repository', /Own hooks/), press('Add hook')) },
   'workspace-teams': {
     at: '/board', before: onGitHub, wide: true,
     open: steps(press(/^Workspace:/), press(/^Settings of/), (page) => page.getByRole('switch', { name: 'Website' }).scrollIntoViewIfNeeded()),
   },
   'workspaces-path': {
     at: '/board', before: answers('**/api/workspaces', { folder_window: false }), wide: true,
-    open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a path' }).fill('~/projects/tally')),
+    open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a folder path' }).fill('~/projects/tally')),
   },
   'first-start': {
     at: '/board', before: answers('**/api/workspaces', { workspaces: [] }),
@@ -747,11 +773,25 @@ export async function visit(browser, base, name, { width, height, theme = 'light
   // A browser without a window refuses notifications whatever it is told, which most people's does not.
   await context.addInitScript((is) => Object.defineProperty(Notification, 'permission', { get: () => is }), scene.notifications ?? 'granted');
   const page = await context.newPage();
+  const close = async () => {
+    await page.unrouteAll({ behavior: 'ignoreErrors' }); // a request that a scene answers can still be under way
+    await context.close();
+  };
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('response', (r) => { if (r.status() >= 400 && r.status() !== scene.refused) errors.push(`${r.request().method()} ${new URL(r.url()).pathname} answered ${r.status()}`); });
   page.on('console', (m) => { if (m.type() === 'error' && !NO_FAULT.test(m.text())) errors.push(m.text()); });
+  try {
+    await comesUp(page, scene, base, errors);
+  } catch (e) {
+    await close(); // nobody else can: the caller gets no page
+    throw e;
+  }
+  return { page, errors, close };
+}
+
+async function comesUp(page, scene, base, errors) {
   await scene.before?.(page);
   await page.goto(base + scene.at, { waitUntil: 'load' });
   // The streams of the console stay open, so the page is never idle. It is
@@ -761,7 +801,6 @@ export async function visit(browser, base, name, { width, height, theme = 'light
   await page.waitForTimeout(400);
   await scene.open?.(page);
   await page.waitForTimeout(scene.settle ?? 300);
-  return { page, errors, close: () => context.close() };
 }
 
 /** Runs work(item) over all items, a few at a time. */

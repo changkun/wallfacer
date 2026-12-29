@@ -3,14 +3,14 @@
 In a chat you talk with an agent that reads the code of the workspace, answers questions, writes specs and takes them through their life. The same chats are in three places:
 
 - the **Chat** page, with the list of all chats of the workspace;
-- the **chat window** over every other page: the chat button in the bar or the key `c` opens and closes it;
+- the **chat window** over every other page: the chat button in the bar or the key `c` opens and closes it. Over a spec it opens with the last chat about this spec, or a new one;
 - the start page of [Plan](plan.md), while the workspace has no specs.
 
 A chat goes on when you leave the page, and every place shows the same messages.
 
 ## Beginning
 
-Below the field of a new chat are your tasks: under **Needs you** those that go no further without you, the one that waits longest first, and under **Running** those that agents work on. A press opens one. While there are none, up to four ways to begin are there that fit your project: a review of your changes when there are some that are not committed, an explanation of the project while nobody has asked anything, a bug, what to do next, or a new spec. In a folder without code it is **Start a new project**. When the chat is about a spec, the ways fit the state of the spec. One press sends the question.
+Below the field of a new chat are your tasks: under **Needs you** those that go no further without you, the one that waits longest first, and under **Running** those that agents work on. A press opens one. While there are none, up to four ways to begin are there that fit your project: a review of your changes when there are some that are not committed, an explanation of the project while nobody has asked anything, a bug, what to do next, or a new spec. In a folder without code it is **Start a new project**. When the chat is about a spec, the ways fit the state of the spec. One press sends the question. **New spec** waits for your words: write what should be built, or press **×** beside **New spec** to write something else. The ways to begin are gone while there is text in the field.
 
 Without an account that is ready there is a button instead that leads to the settings where you connect one.
 
@@ -29,23 +29,23 @@ Chats belong to their workspace. They are stored under `~/.wallfacer/agent-sessi
 The logo in the line below the text chooses the model for the next message; its tooltip names the one that is chosen. The list has the newest models of each account. A certain version, such as Opus 4.8, is behind **Older versions**, where you can also enter a name. An account that cannot be used yet stands at the end; the tooltip has the reason. If you change the model within a chat, the new one is told what was said so far. Text that you have not sent is kept for each chat, also when you leave the page or reload it.
 
 - `@` offers the files and the [pages](files.md#pages) of the workspace and puts the one you choose into the message.
-- `/` at the beginning of a message offers the commands below.
+- `/` at the beginning of a message offers the commands below that fit what the message is about.
 - The buttons `@` and `/` below the text do the same.
-- Drop files on the text, paste a picture, or press the paper clip to give the agent files with your message; see [Files and pictures](board.md#files-and-pictures). They are deleted with the chat.
+- Drop files on the text, paste a picture, or press the paper clip and **Files…** to give the agent files with your message; see [Files and pictures](board.md#files-and-pictures). They are deleted with the chat.
 
 ### What goes with a message
 
-When a drawing, a file or a note is open, the chat button opens the window with it attached. Its name is below the text, and the **×** beside it takes it off again. In a window that is open already, press **Attach drawing**, **Attach file** or **Attach note**. It goes with one message, as it is when you send it: a drawing as a picture and its words, and a file or a note by its name, which the agent then reads.
+When a drawing, a file or a note is open, the chat button opens the window with it attached. Its name is below the text, and the **×** beside it takes it off again. In a window that is open already, press the paper clip and **This drawing**, **This file** or **This note**. It goes with one message, as it is when you send it: a drawing as a picture and its words, and a file or a note by its name, which the agent then reads.
 
-On [Plan](plan.md) the message is about the spec that is open. Its name is below the text too: press it to choose another one, or **×** to ask about the whole workspace.
+On [Plan](plan.md) the message is about the spec that is open. Its name is below the text too, and **×** takes it off.
 
 ### Formatting a text
 
-The field shows Markdown the way it will be read while you type: `**bold**` is bold, `- ` begins a bullet, `#` a heading, `- [ ]` a box that you can tick. Move the cursor into a formatted word to see and change its marks. The tools above the text do the same without the marks, and each has a [key](configuration.md#while-writing).
+The field shows Markdown the way it will be read while you type: `**bold**` is bold, `- ` begins a bullet, `#` a heading, `- [ ]` a box that you can tick. Move the cursor into a formatted word to see and change its marks. The tools do the same without the marks, and each has a [key](configuration.md#while-writing).
 
 - **Enter** goes on with a list, and ends it on an empty item. In a chat, where Enter sends, that is **Shift+Enter**.
 - Paste an address over a selected word to make it a link.
-- **Aa** below the text hides the tools or brings them back. On a phone they are hidden at first.
+- **Aa** below the text brings the tools or hides them. In a chat and on a phone they are hidden at first.
 
 You can also speak. The microphone below the text is there once [something is chosen that writes down what is said](configuration.md#recording). Press it, speak for up to five minutes and press it again: the text comes in where the cursor is, and you can change it before you send it. `Esc` gives up. The sound is not kept.
 
@@ -53,11 +53,10 @@ The agent gets the text in Markdown, exactly as it was typed. Tasks, replies, co
 
 ## What a message is about
 
-**About**, in the line below the text, says what goes with the message. It is there as soon as the workspace has a spec.
+What the message is about stands below the text. When nothing is there, it is the workspace as a whole.
 
-- **The whole workspace**: nothing in particular.
-- **A spec**: the commands work on it. On Plan it is the spec that is open there, or selected in the map; elsewhere it is the one the chat was about last. Choose another one from the list at any time.
-- **The prompt of a task**: a chat that belongs to a task. Open the prompt of a task on Plan and then the chat window; the chat is made with your first message. The agent can answer a question about the prompt, and the prompt changes only when the agent proposes a new one.
+- **A spec**: the commands work on it. On Plan it is the spec that is open there, or selected in the map; elsewhere it is the one the chat was about last. To choose another one, press the paper clip and **Spec…**. A message that you have begun stays about the same spec, also when you open another one.
+- **Prompt of a task**: a chat that belongs to a task. Open the prompt of a task on Plan and then the chat window; the chat is made with your first message. The agent can answer a question about the prompt, and the prompt changes only when the agent proposes a new one.
 
 A chat about the prompt of a task cannot be about a spec as well.
 
@@ -67,7 +66,7 @@ When something should be changed, the agent can propose tasks. Each is a line be
 
 - A press on the line shows what the agent of the task will be told.
 - **Start** makes the task and starts it. The agent works in a copy of your project, and you look at the result before it is merged, as with every [task](board.md).
-- **Add to the board** puts it into the backlog.
+- **Add to board** puts it into the backlog.
 
 After that the line shows the state of the task, and a press opens it. The side of the task names the chat it comes from. When you go on with the chat, the agent knows what became of its tasks and can look at their changes.
 
@@ -92,10 +91,10 @@ These work anywhere:
 | `/next [subject]` | names three things that are worth doing next |
 | `/review [what to look for]` | reviews the changes that are not committed |
 | `/begin [idea]` | begins a new project with a few questions |
-| `/create <title>` | writes a new spec |
+| `/create <what>` | writes a new spec; the field shows **New spec** for it |
 | `/condense [which specs]` | keeps the ideas of archived specs and deletes their files, see [Condensing the archive](plan.md#condensing-the-archive) |
 
-These work on the spec that the message is about:
+These work on the spec that the message is about. The list has those that its status allows: a complete spec, for example, cannot be dispatched.
 
 | Command | What it does |
 |---|---|
@@ -111,9 +110,9 @@ These work on the spec that the message is about:
 | `/diff [commits]` | compares what was built with the spec |
 | `/wrapup` | writes into the spec what came of it, and makes it complete |
 
-Without a spec the message is not sent, and you are asked to choose one under **About**.
+Without a spec the message is not sent, and you are asked to attach one.
 
-Wallfacer carries out `/validate`, `/status` and `/dispatch` itself, as the buttons under [Plan](plan.md) do. They cost nothing and need no model. The chat says in a line what was done, or why it was not possible, and the agent hears of it with your next message.
+Wallfacer carries out `/validate`, `/status` and `/dispatch` itself, much as the buttons under [Plan](plan.md) do. `/validate` only checks: the status changes with `/status validated` or the button **Validate**. They cost nothing and need no model. The chat says in a line what was done, or why it was not possible, and the agent hears of it with your next message.
 
 ## While the agent answers
 
@@ -129,7 +128,7 @@ Each workspace has an agent of its own. An answer goes on while you look at anot
 
 ## Taking a change back
 
-An answer that has changed specs, or the prompt of a task, has the button **Undo the changes**. The last change of a chat can be undone first, then the one before it. For specs this makes a new commit that reverts the first one, so both stay in the history. If your own edits are in the way they are put into the git stash, and the notice says so.
+An answer that has changed specs, or the prompt of a task, has the button **Undo changes**. The last change of a chat can be undone first, then the one before it. For specs this makes a new commit that reverts the first one, so both stay in the history. If your own edits are in the way they are put into the git stash, and the notice says so.
 
 ## Costs
 

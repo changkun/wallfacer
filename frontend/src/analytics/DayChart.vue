@@ -42,7 +42,7 @@ function onKey(e: KeyboardEvent) {
   <section class="card" :aria-label="title">
     <div class="card-head chart-head">
       <h2 class="chart-title">{{ title }}</h2>
-      <span v-if="chart.each > 1" class="chart-note">{{ chart.each }} days in each bar</span>
+      <span v-if="chart.each > 1" class="chart-note">{{ chart.each }} days per bar</span>
     </div>
     <p v-if="empty" class="chart-none">{{ none }}</p>
     <div v-else class="chart">
@@ -50,7 +50,7 @@ function onKey(e: KeyboardEvent) {
         <span v-for="m in marks" :key="m" :style="{ bottom: `${(m / top) * 100}%` }">{{ format(m) }}</span>
       </div>
       <div
-        class="chart-plot" role="group" tabindex="0" :aria-label="`${title}. The arrow keys move from bar to bar.`"
+        class="chart-plot" role="group" tabindex="0" :aria-label="`${title}. Use the arrow keys to move.`"
         @keydown="onKey" @focus="at ??= bars.length - 1" @blur="at = null" @pointerleave="at = null"
       >
         <i v-for="m in marks" :key="m" class="chart-line" :style="{ bottom: `${(m / top) * 100}%` }" />

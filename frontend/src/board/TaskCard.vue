@@ -36,7 +36,7 @@ const hasFacts = computed(() => !!(project.value || tags.value.length || spec.va
       <time v-else-if="age" class="task-card__age" :title="age.title">{{ age.text }}</time>
     </div>
     <RouterLink class="task-card__link" :to="taskLink(task.id)" :title="name" draggable="false" data-card-link>
-      <span v-if="naming" class="task-card__naming"><AppIcon name="spinner" :size="12" /> Finding a title…</span>
+      <span v-if="naming" class="task-card__naming"><AppIcon name="spinner" :size="12" /> Generating title…</span>
       <MarkedText v-else :text="name" :words="board.asked.words" />
     </RouterLink>
     <span class="task-card__corner">
@@ -64,13 +64,13 @@ const hasFacts = computed(() => !!(project.value || tags.value.length || spec.va
         <span v-if="project" class="task-card__named" :title="`Project ${project}`"><MarkTile :name="project" :size="14" /> {{ project }}</span>
         <button
           v-for="t in tags" :key="t.rawTag" type="button" class="task-card__tag" :class="t.tone && `task-card__tag--${t.tone}`"
-          :title="`Show the tasks with the tag ${t.rawTag}`" @click="board.filterByTag(t.rawTag)"
+          :title="`Filter by ${t.rawTag}`" @click="board.filterByTag(t.rawTag)"
         >{{ t.label }}</button>
-        <span v-if="spec" class="task-card__named" title="The spec that it comes from"><AppIcon name="plan" :size="12" /> {{ spec }}</span>
+        <span v-if="spec" class="task-card__named" title="Created from this spec"><AppIcon name="plan" :size="12" /> {{ spec }}</span>
         <span v-if="reporter" :title="reporter.title">from {{ reporter.name }}</span>
         <ChangeSize v-if="size" class="task-card__size" :added="size.added" :removed="size.removed" :files="size.files" />
         <span v-if="spent">{{ spent }}</span>
-        <span v-for="p in exceeded" :key="p.of" class="task-card__over" title="Used of its budget">{{ p.text }}</span>
+        <span v-for="p in exceeded" :key="p.of" class="task-card__over" title="Over budget">{{ p.text }}</span>
         <time v-if="!marked && age" class="task-card__age" :title="age.title">{{ age.text }}</time>
       </div>
       <button

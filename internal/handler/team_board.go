@@ -180,7 +180,7 @@ func repositoriesOf(folders []string) map[string]string {
 func (b *Board) tellOfHandOver(ctx context.Context, id uuid.UUID, got, of int) {
 	if got < of {
 		b.insertEventOrLog(ctx, b.store, id, store.EventTypeSystem, map[string]string{
-			"result": "Somebody else has begun with this task, but not all of their work is on the remote any more. The task begins without what is missing.",
+			"result": "Someone else worked on this task before, but part of their work is no longer on the remote. The task starts without it.",
 		})
 	}
 	if got == 0 {
@@ -295,11 +295,11 @@ func (b *Board) newsOfTeam() map[string]*need {
 		}
 		if k.Status == teamboard.Done {
 			done := *n
-			done.why, done.from = cmp.Or(d.Person(k.Owner), "Somebody")+" has finished it", k.Since
+			done.why, done.from = cmp.Or(d.Person(k.Owner), "Someone")+" completed it", k.Since
 			needs["done:"+k.ID] = &done
 		}
 		if k.Messages > 0 && k.LastBy != you {
-			n.why, n.from = cmp.Or(d.Person(k.LastBy), "Somebody")+" has written about it", k.LastAt
+			n.why, n.from = cmp.Or(d.Person(k.LastBy), "Someone")+" commented on it", k.LastAt
 			needs["said:"+k.ID+k.LastAt.Format(time.RFC3339Nano)] = n
 		}
 	}
@@ -317,7 +317,7 @@ func (b *Board) asksOfTeam() map[string]*need {
 	for _, k := range news.View.Tasks {
 		if k.Asked != "" && k.Asked == news.View.You {
 			needs["asked:"+k.ID] = &need{
-				about: k.Title, why: cmp.Or(d.Person(k.AskedBy), "Somebody") + " asks you to take it", from: k.Since, path: "/board?team=" + k.ID,
+				about: k.Title, why: cmp.Or(d.Person(k.AskedBy), "Someone") + " asked you to take it", from: k.Since, path: "/board?team=" + k.ID,
 			}
 		}
 	}
@@ -341,7 +341,7 @@ func (b *Board) whoChanged(t *store.Task) string {
 		return ""
 	}
 	if d := b.desk.Load(); d != nil {
-		return cmp.Or(d.Person(t.Shared.ChangedBy), "Somebody")
+		return cmp.Or(d.Person(t.Shared.ChangedBy), "Someone")
 	}
-	return "Somebody"
+	return "Someone"
 }

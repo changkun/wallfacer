@@ -112,7 +112,8 @@ export const useChatStore = defineStore('chats', () => {
     put(chat);
     talks.title(chat.id, message);
     // What was typed while the chat was made goes with it.
-    keep(chat.id, { text: kept(key).text, files: kept(key).files, spec: message.spec });
+    const { text, files, writtenFor } = kept(key);
+    keep(chat.id, { text, files, writtenFor, spec: message.spec });
     keep(key, { text: '', files: [] });
     if (planning.value === key) planning.value = chat.id;
     if (open.value === key) choose(chat.id);
@@ -169,7 +170,7 @@ export const useChatStore = defineStore('chats', () => {
       const done = await call('POST /agent/undo', { query: { thread: id } });
       const prompt = 'reverted_round' in done;
       taken(prompt ? done.reverted_round : done.round);
-      return prompt ? 'The task has its earlier prompt again.' : 'What this answer changed is as it was before.';
+      return prompt ? 'The earlier prompt was restored.' : 'Changes undone.';
     } catch (e) {
       const code = e instanceof ApiError ? e.code : '';
       if (code === 'chat_nothing_to_undo') taken(0);

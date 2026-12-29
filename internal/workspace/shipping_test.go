@@ -12,7 +12,7 @@ import (
 
 var (
 	unchosen = shipchoice.Shipping{Land: shipchoice.LandHere, Release: shipchoice.ReleaseNone}
-	byPush   = shipchoice.Shipping{Land: shipchoice.LandPush, Check: "make check", Release: shipchoice.ReleaseTag, Command: "make release V={version}"}
+	byPush   = shipchoice.Shipping{Land: shipchoice.LandPush, Release: shipchoice.ReleaseTag, Command: "make release V={version}"}
 	byQueue  = shipchoice.Shipping{Land: shipchoice.LandPullAuto, Release: shipchoice.ReleaseLanding}
 )
 
@@ -58,8 +58,7 @@ func TestShipping_AFolderFollowsTheWorkspaceUnlessItHasItsOwn(t *testing.T) {
 	set(byPush, nil)
 	want("with one choice", byPush, byPush)
 
-	// An exception replaces all of it: web has no check although the workspace
-	// has one.
+	// An exception replaces all of it.
 	set(byPush, map[string]shipchoice.Shipping{web: byQueue})
 	want("with an exception", byPush, byQueue)
 
@@ -81,10 +80,10 @@ func TestShipping_ACommandThatIsNeverUsedIsNotKept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.Update(ws.ID, choose(shipchoice.Shipping{Land: shipchoice.LandHere, Check: " make check\n", Release: shipchoice.ReleaseNone, Command: "make release"}, nil)); err != nil {
+	if _, err := m.Update(ws.ID, choose(shipchoice.Shipping{Land: shipchoice.LandHere, Release: shipchoice.ReleaseNone, Command: "make release"}, nil)); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := stored(t, m, ws.ID).Shipping, (shipchoice.Shipping{Land: shipchoice.LandHere, Check: "make check", Release: shipchoice.ReleaseNone}); got != want {
+	if got, want := stored(t, m, ws.ID).Shipping, (shipchoice.Shipping{Land: shipchoice.LandHere, Release: shipchoice.ReleaseNone}); got != want {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
 }

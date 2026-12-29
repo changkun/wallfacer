@@ -44,8 +44,8 @@ const entries = computed(() => entriesOf(chats.known(props.chat)?.history.data.v
 const model = computed(() => entries.value.find((e) => e.turn?.startedWith)?.turn!.startedWith ?? chats.known(props.chat)?.answer?.turn.startedWith ?? '');
 const used = computed(() => sumUsage(entries.value.map((e) => e.turn?.usage ?? null)));
 const usedLong = computed(() => [
-  `${count(used.value.input)} new input tokens`,
-  `${count(used.value.cacheRead)} input tokens from the cache (${percent(used.value.cached)})`,
+  `${count(used.value.input)} input tokens`,
+  `${count(used.value.cacheRead)} cached input tokens (${percent(used.value.cached)})`,
   `${count(used.value.cacheWrite)} written to the cache`,
   `${count(used.value.output)} output tokens, thinking included`,
   cost(used.value.cost),
@@ -56,7 +56,7 @@ const bar = ref<HTMLElement | null>(null);
 watch(() => props.chat, () => { renaming.value = false; });
 const clearing = useAction((id: string) => chats.clear(id), { failed: 'The chat was not cleared.' });
 const archiving = useAction((id: string) => chats.setArchived(id, true), {
-  failed: 'The chat was not archived.', done: (_, id) => `“${chats.nameOf(id)}” is in the archive.`, undo: (_, id) => chats.setArchived(id, false),
+  failed: 'The chat was not archived.', done: (_, id) => `“${chats.nameOf(id)}” was archived.`, undo: (_, id) => chats.setArchived(id, false),
 });
 
 const answering = computed(() => chats.isAnswering(props.chat));
@@ -71,7 +71,7 @@ async function act(what: 'rename' | 'archive' | 'clear') {
   if (what === 'rename') { renaming.value = true; return; }
   if (what === 'archive') { void archiving.run(id); return; }
   const sure = await dialog.confirm({
-    title: 'Delete all messages?', message: `“${name.value}” becomes empty and the agent forgets what was said. This cannot be undone.`,
+    title: 'Delete all messages?', message: `All messages in “${name.value}” will be permanently deleted, and the agent loses their context.`,
     confirmLabel: 'Delete', danger: true,
   });
   if (sure) void clearing.run(id);
@@ -85,7 +85,7 @@ async function renamed() {
 
 <template>
   <div ref="bar" class="title">
-    <RenameField v-if="renaming" :name="name" label="Name of the chat" failed="The chat was not renamed." :rename="(to) => chats.rename(chat, to)" @done="renamed" />
+    <RenameField v-if="renaming" :name="name" label="Chat name" failed="The chat was not renamed." :rename="(to) => chats.rename(chat, to)" @done="renamed" />
     <AppMenu v-else-if="switcher" :items="others" label="Chats" align="start" button-class="btn quiet title__switch" @select="(id) => emit('choose', id)">
       <span>{{ name }}</span><AppIcon name="chevron-down" :size="12" />
     </AppMenu>

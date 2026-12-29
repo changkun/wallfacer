@@ -31,11 +31,11 @@ const { run, busy } = useTaskActions();
 
 <template>
   <section v-if="!connected || offered || pull.error.value" class="pull">
-    <p v-if="!connected" class="pull__quiet">Connect GitHub under <RouterLink class="link" to="/settings?tab=github">Settings</RouterLink> to open a pull request from here.</p>
-    <LoadState v-else :of="pull" :lines="1" failed="The pull request could not be looked up.">
+    <p v-if="!connected" class="pull__quiet"><RouterLink class="link" to="/settings?tab=github">Connect GitHub</RouterLink> to open pull requests.</p>
+    <LoadState v-else :of="pull" :lines="1" failed="The pull request could not be loaded.">
       <template #default>
-        <button type="button" class="btn quiet" title="Accept the work and open a pull request for it" :disabled="busy(task)" @click="run(task, 'done', { pull_request: true })">
-          <AppIcon name="pull" :size="13" /> Open a pull request
+        <button type="button" class="btn quiet" title="Accept the work and open a pull request" :disabled="busy(task)" @click="run(task, 'done', { pull_request: true })">
+          <AppIcon name="pull" :size="13" /> Open pull request
         </button>
       </template>
     </LoadState>

@@ -16,7 +16,7 @@ A record keeps three things apart:
 
 So a user can add, remove or move folders without losing the history, and two workspaces may have the same folders and separate histories. The key is random and says nothing about the folders.
 
-The record also has the limits for parallel tasks, five of the [automation switches](automation.md#the-watchers), in `notes_hidden` whether its agents are kept from knowing of the [notes](notes.md#what-agents-are-told), in `organization` to whom it [belongs](auth-and-identity.md#the-organizations-of-a-computer), in `team_board` the [board of a team](team-boards.md) that it shows, in `linear_teams` the teams of Linear whose [issues](shipping.md#a-task-for-an-issue) it offers (none for all of them), and in `created_by` and `org_id` its owner. Who sees which workspace is decided by `WorkspacesForPrincipal`, see [Sign-in and Identity](auth-and-identity.md).
+The record also has the limits for parallel tasks, five of the [automation switches](automation.md#the-watchers), in `notes_hidden` whether its agents are kept from knowing of the [notes](notes.md#what-agents-are-told), in `organization` to whom it [belongs](auth-and-identity.md#the-organizations-of-a-computer), in `team_board` the [board of a team](team-boards.md) that it shows, in `shipping` how its work [lands and is released](shipping.md#the-choices), in `hooks` the [commands](hooks.md) that run at the moments of a task, in `linear_teams` the teams of Linear whose [issues](shipping.md#a-task-for-an-issue) it offers (none for all of them), and in `created_by` and `org_id` its owner. Who sees which workspace is decided by `WorkspacesForPrincipal`, see [Sign-in and Identity](auth-and-identity.md).
 
 `opened_at` is when a person last went to the workspace. `GET /api/workspaces` sorts by it, the latest first, and a console that is opened without a workspace in its address begins with the first one that has a folder. It decides an order and nothing else: also which workspace `wallfacer status` prints, which one is taken when several have the same folder, and which opens first when the server starts. One that nobody has opened comes after the others, in the order of the file.
 
@@ -160,7 +160,7 @@ What the agents are told is in templates (`internal/prompts/*.tmpl`), which are 
 
 A `Manager` with a prompt directory reads the file each time it renders a prompt, so a change counts at once. A template that cannot be parsed or executed is logged, and the built-in one is used. `PUT /api/system-prompts/{name}` also tries the template with sample data before it saves it, so a misspelled field is refused.
 
-The manager of the runner has the prompt directory, and tasks, tests and chats are told what it renders. The templates that cannot be replaced, for notes, reviews of pull requests and the draft of an agent, are rendered by `prompts.Default`.
+The manager of the runner has the prompt directory, and tasks, tests and chats are told what it renders. The templates that cannot be replaced, for notes, reviews of pull requests, evidence and the draft of an agent, are rendered by `prompts.Default`.
 
 A variable that a template had in an earlier version keeps its meaning, because somebody's own template may use it: `{{.ActivityLog}}` of `oversight` is what `{{.Record}}` is now, and `{{.Diff}}` of `test_verification` what `{{.Changes}}` is.
 
@@ -178,5 +178,5 @@ A model reads the beginning of a request from its cache as far as it is the same
 
 - A session keeps its model, its tools and its command line from turn to turn. A tool that an agent must not use in a copy of its session is refused by a rule and stays in the list (`claudeHarness.Launch`).
 - Nothing is added to the system prompt. What an agent is told stands in its messages, so a change in it costs only the new message.
-- An agent of a chat is told each instruction once in a session (`agentsession.Instructions`). What changes, such as what is used of a budget, stands at the end of a message.
+- An agent of a chat is told each instruction once in a session (`agentsession.Instructions`), and an agent of a task how to show its [evidence](task-lifecycle.md#evidence). What changes, such as what is used of a budget, stands at the end of a message.
 - An agent that only answers has no tools and runs on the small model of its account. The list of tools of an agent that works is many times longer than such a prompt.

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 // The columns of the board divided once more, across: a row for each project, tag, person or
 // model. The heads of the columns stay in sight.
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
+import GroupHead from '../ui/GroupHead.vue';
+import { useTurned } from '../ui/groups';
 import { useBoardStore } from './board';
 import BoardCards from './BoardCards.vue';
 import GroupControls from './GroupControls.vue';
-import GroupHead from './GroupHead.vue';
 import type { Group } from './grouping';
 import type { Parts } from './parts';
 import { spentOn } from './spent';
@@ -15,8 +16,7 @@ const props = defineProps<{ parts: Parts }>();
 const board = useBoardStore();
 const { groups, group, lanes, groupsOf } = props.parts.grouping;
 
-const closed = ref(new Set<string>());
-const toggle = (id: string) => { if (!closed.value.delete(id)) closed.value.add(id); };
+const { turned: closed, turn } = useTurned();
 /** Of a row, the cards of each column. A row does not have the columns that are empty in it. */
 const cellsOf = (lane: Group) => {
   const cells = new Map(groupsOf(group.value, lane).map((g) => [g.id, g]));
@@ -31,7 +31,7 @@ const widths = computed(() => `repeat(${groups.value.length}, minmax(220px, 1fr)
       <div v-for="g in groups" :key="g.id" class="lanes__head"><GroupHead :of="g" :filtered="board.filtered" :spent="spentOn(g.shown)" /><span class="lanes__controls"><GroupControls :of="g" /></span></div>
     </div>
     <section v-for="lane in lanes" :key="lane.id" class="lane" :aria-label="lane.name">
-      <button type="button" class="lane__head" :aria-expanded="!closed.has(lane.id)" @click="toggle(lane.id)">
+      <button type="button" class="lane__head" :aria-expanded="!closed.has(lane.id)" @click="turn(lane.id)">
         <AppIcon :name="closed.has(lane.id) ? 'chevron-right' : 'chevron-down'" :size="13" /><GroupHead :of="lane" :filtered="board.filtered" :spent="spentOn(lane.shown)" />
       </button>
       <div v-if="!closed.has(lane.id)" class="lane__cells">

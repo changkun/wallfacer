@@ -75,7 +75,7 @@ function docBody(entry: Entry, entries: Entry[], { html, sections }: Rendered): 
 ${pageList(entry, entries, root)}
 <article class="prose">
 ${html}
-<nav class="steps" aria-label="Next pages">${step(before, 'Before')}${step(next, 'Next')}</nav>
+<nav class="steps" aria-label="Next pages">${step(before, 'Previous')}${step(next, 'Next')}</nav>
 <p class="source"><a href="${REPOSITORY}/blob/main/${entry.file}">This page on GitHub</a></p>
 </article>
 ${contents(sections, 'On this page')}
@@ -112,7 +112,7 @@ export async function changelogPage(repo: string): Promise<DocPage> {
 <article class="prose">
 <h1>Changelog</h1>
 ${versions.map((v, i) => `<section><h2 id="${v.version}">${v.version} <small>${v.date}</small></h2>
-${i === 0 ? `<p class="source"><a href="${REPOSITORY}/releases/tag/${v.version}">Download ${v.version} ${icons.arrow}</a></p>\n` : ''}${v.html}</section>`).join('\n')}
+${i === 0 ? `<p class="source"><a href="${REPOSITORY}/releases/tag/${v.version}">Download ${v.version}${icons.arrow}</a></p>\n` : ''}${v.html}</section>`).join('\n')}
 </article>
 ${contents(versions.map((v) => ({ id: v.version, title: v.version, level: 2 })), 'Versions')}
 </div>`;

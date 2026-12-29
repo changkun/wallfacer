@@ -52,10 +52,10 @@ describe('the archive', () => {
     const server = opened({ tasks: [], next: '', total: 0 });
     await show(ArchivedTasks, { pinia });
     await press('Archived tasks');
-    await later(() => expect(says()).toContain('No task is archived.'));
+    await later(() => expect(says()).toContain('No archived tasks.'));
     useBoardStore().filter = '#ui';
     await later(() => expect(server.asked().at(-1)).toEqual({ limit: '25', q: '#ui' }));
-    expect(says()).toContain('No archived task matches the filter.');
+    expect(says()).toContain('No matching archived tasks.');
     useTaskStore().put(aTask({ id: 'n' }));
     useTaskStore().put(aTask({ id: 'n', archived: true }));
     await later(() => expect(server.asked()).toHaveLength(3));
@@ -66,7 +66,7 @@ describe('the archive', () => {
     opened(() => (up ? { tasks: [old(1)], next: '', total: 1 } : new Refusal(500, 'The disk is full.')));
     await show(ArchivedTasks, { pinia });
     await press('Archived tasks');
-    await later(() => expect(alerts().join()).toContain('The archive could not be loaded. The disk is full.'));
+    await later(() => expect(alerts().join()).toContain('Archived tasks could not be loaded. The disk is full.'));
     up = true;
     await press('Try again');
     expect(says()).toContain('Old 1');
@@ -78,7 +78,7 @@ describe('the archive', () => {
     await show(ArchivedTasks, { pinia });
     await connection('away');
     await press('Archived tasks');
-    await later(() => expect(says()).toContain('The archive could not be loaded.'));
+    await later(() => expect(says()).toContain('Archived tasks could not be loaded.'));
     expect(alerts()).toEqual([]);
     up = true;
     await connection('back');
@@ -97,11 +97,11 @@ describe('the trash', () => {
       'PATCH /tasks/d': () => { deleted = []; return aTask({ id: 'd', title: 'Greet' }); },
     });
     await show({ components: { TrashDialog, Toaster }, template: '<TrashDialog open /><Toaster />' }, { pinia });
-    expect(says()).toMatch(/Greet\s*Gone for good in 5d/);
+    expect(says()).toMatch(/Greet\s*Permanently deleted in 5d/);
     await press('Restore “Greet”');
     expect(server.sent('PATCH /tasks/d')).toEqual([{ deleted: false }]);
     expect(says()).toContain('The trash is empty.');
-    expect(says()).toContain('“Greet” is back on the board.');
+    expect(says()).toContain('“Greet” was restored.');
     expect(useTaskStore().find('d')?.title).toBe('Greet');
   });
 

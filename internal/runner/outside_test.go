@@ -41,6 +41,7 @@ type reply struct {
 	Hold   bool              // wait until the test calls release
 	Files  map[string]string // files to write in the working folder, or at a path with a variable
 	Git    [][]string        // git commands to run there
+	Mute   bool              // hand in no evidence for that by itself
 	Stdout string
 	Stderr string
 	Last   string // codex's last message, which codex writes to a file
@@ -124,8 +125,14 @@ func runFakeAgent(dir string) int {
 			break
 		}
 	}
+	if folder := os.Getenv("WALLFACER_TASK_DIR"); folder != "" && len(rep.Files)+len(rep.Git) > 0 && !rep.Mute {
+		if err := os.WriteFile(filepath.Join(folder, "evidence", "evidence.json"), []byte(someEvidence), 0o600); err != nil {
+			return fail(err)
+		}
+	}
 	for name, content := range rep.Files {
-		if err := os.WriteFile(os.ExpandEnv(name), []byte(content), 0o600); err != nil {
+		name = os.ExpandEnv(name)
+		if err := errors.Join(os.MkdirAll(filepath.Dir(name), 0o755), os.WriteFile(name, []byte(content), 0o600)); err != nil {
 			return fail(err)
 		}
 	}
@@ -142,6 +149,9 @@ func runFakeAgent(dir string) int {
 	fmt.Fprint(os.Stderr, rep.Stderr)
 	return rep.Exit
 }
+
+// someEvidence is what an agent hands in for its work in a test that is about something else.
+const someEvidence = `{"requirements": [{"says": "It works", "by": "output", "run": "true", "after": "exit code 0"}]}`
 
 // materialIn returns the files of a folder that was made for one agent, and nothing for any
 // other folder.

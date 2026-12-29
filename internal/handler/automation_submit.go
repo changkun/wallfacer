@@ -28,7 +28,8 @@ func (b *Board) StartAutoSubmitter(ctx context.Context) {
 }
 
 // tryAutoSubmit accepts the work of waiting tasks that is verified, up to date
-// and free of conflicts, and has nothing that a person looks at first.
+// and free of conflicts, has no requirement that was not checked, and nothing that a person
+// looks at first.
 func (b *Board) tryAutoSubmit(ctx context.Context) {
 	if !b.AutosubmitEnabled() || b.breakers["auto-submit"].isOpen() {
 		return
@@ -87,7 +88,7 @@ func (b *Board) submit(ctx context.Context, s *store.Store, id uuid.UUID) bool {
 	if err != nil {
 		return false // it was deleted
 	}
-	if ready, _ := b.readyToSubmit(t); !ready || b.lacksReview(t, false) || !b.needsNoLook(ctx, t) || !b.upToDate(ctx, t) || !b.mergesCleanly(ctx, t) {
+	if ready, _ := b.readyToSubmit(t); !ready || t.Evidence.NotChecked > 0 || b.lacksReview(t, false) || !b.needsNoLook(ctx, t) || !b.upToDate(ctx, t) || !b.mergesCleanly(ctx, t) {
 		return false
 	}
 	ready, untested := b.readyToSubmit(t) // by the switches as they are now

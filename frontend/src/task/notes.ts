@@ -45,26 +45,22 @@ function waitsFor(dependencies: Dependency[]): Note | null {
   const names = (state: Dependency['state']) => dependencies.filter((d) => d.state === state).map((d) => d.name);
   const [never, open] = [names('never'), names('open')];
   if (never.length) {
-    return { text: 'Waits for a task that will not be done', tone: 'err', title: `Cancelled or deleted: ${never.join(', ')}` };
+    return { text: 'Blocked by a cancelled task', tone: 'err', title: `Cancelled or deleted: ${never.join(', ')}` };
   }
-  const total = dependencies.length;
-  if (!open.length) return { text: total === 1 ? 'What it waited for is done' : `All ${total} tasks it waited for are done`, tone: 'ok' };
-  return {
-    text: open.length === total ? `Waits for ${plural(total, 'task')}` : `Waits for ${open.length} of ${plural(total, 'task')}`,
-    tone: 'warn', title: `Not done: ${open.join(', ')}`,
-  };
+  if (!open.length) return { text: 'Unblocked', tone: 'ok' };
+  return { text: `Blocked by ${plural(open.length, 'task')}`, tone: 'warn', title: open.join(', ') };
 }
 
-/** How long the server still starts a task after its date while “Implement” is off (`dateLasts`). */
+/** How long the server still starts a task after its date while the board starts nothing by itself (`dateLasts`). */
 const DATE_LASTS = 12 * 3600_000;
 
 function starts(at: string | undefined, now: number, implement: boolean, idleBy: string): Note | null {
   const ms = instant(at);
   if (Number.isNaN(ms)) return null;
-  if (idleBy) return { text: 'Waits for you to start it', tone: 'warn', title: `By a rule of ${idleBy} no task starts by itself, also at its date` };
-  if (ms > now) return { text: `Starts ${until(ms, now)}`, tone: 'neutral', title: `${dateTime(ms, now)}. It starts by itself, when there is room` };
-  if (implement || now - ms < DATE_LASTS) return { text: 'Starts when there is room', tone: 'neutral', title: `Its time was ${dateTime(ms, now)}` };
-  return { text: 'Did not start at its date', tone: 'warn', title: `Its time was ${dateTime(ms, now)}, and Wallfacer was not running. Start it, or give it another date` };
+  if (idleBy) return { text: 'Needs a manual start', tone: 'warn', title: `${idleBy} does not allow automatic starts` };
+  if (ms > now) return { text: `Starts ${until(ms, now)}`, tone: 'neutral', title: dateTime(ms, now) };
+  if (implement || now - ms < DATE_LASTS) return { text: 'Queued', tone: 'neutral', title: `Scheduled for ${dateTime(ms, now)}. Starts when another task ends` };
+  return { text: 'Missed its start', tone: 'warn', title: `Scheduled for ${dateTime(ms, now)}, while Wallfacer was not running` };
 }
 
 /** How many commits of others the work was put on after its test, so that no test has seen the two together. */
@@ -73,20 +69,26 @@ export const sinceTest = (task: Pick<Task, 'tested'>): number => Object.values(t
 function tested(task: Task): Note | null {
   const since = sinceTest(task);
   switch (task.last_test_result) {
-    case 'pass': return { text: since ? `Test passed, before ${plural(since, 'other change')} came in` : 'Test passed', tone: 'ok' };
+    case 'pass': return { text: since ? `Test passed, ${plural(since, 'commit')} since` : 'Test passed', tone: 'ok' };
     case 'fail': return { text: 'Test failed', tone: 'err' };
-    case 'unknown': return { text: 'Test gave no verdict', tone: 'warn' };
+    case 'unknown': return { text: 'Test inconclusive', tone: 'warn' };
     default: return null;
   }
 }
 
 function reviewed(task: Task): Note | null {
   switch (task.review_outcome) {
-    case 'clean': return { text: 'Review found nothing', tone: 'ok' };
+    case 'clean': return { text: 'Review passed', tone: 'ok' };
     case 'attacks': return { text: `Review found ${plural(task.review_unresolved ?? 0, 'problem')}`, tone: 'err', title: task.review_headline };
-    case 'unfinished': return { text: 'Review not finished', tone: 'warn', title: task.review_reason };
+    case 'unfinished': return { text: 'Review incomplete', tone: 'warn', title: task.review_reason };
     default: return null;
   }
+}
+
+/** The requirements for which its agent shows nothing. */
+function unchecked({ evidence }: Task): Note | null {
+  const n = evidence?.not_checked ?? 0;
+  return n ? { text: `${n} not checked`, tone: 'warn', title: `The agent has not checked ${plural(n, 'requirement')}`, check: true } : null;
 }
 
 /** Whether the task waits because its agent was ended in the middle of the work. */
@@ -96,25 +98,25 @@ export const isCutOff = (task: Pick<Task, 'status' | 'failure_category'>): boole
 function unread(task: Task): Note | null {
   const messages = unreadOf(task).filter((m) => m.from.kind !== 'wallfacer').length;
   if (!messages || task.status === 'done' || task.status === 'cancelled') return null;
-  return { text: plural(messages, 'unread message'), tone: 'neutral', title: 'The agent reads them with its next turn' };
+  return { text: plural(messages, 'unread message'), tone: 'neutral', title: 'The agent reads them on its next turn' };
 }
 
 function awaits({ asked }: Task): Note | null {
   if (!asked?.length) return null;
   const names = asked.map((q) => `“${senderName(q)}”`);
-  if (names.length > 1) return { text: `Waits for ${names.length} answers`, tone: 'neutral', title: `Asked: ${names.join(', ')}` };
-  return { text: `Waits for an answer from ${names[0]}`, tone: 'neutral' };
+  if (names.length > 1) return { text: `Waiting for ${names.length} answers`, tone: 'neutral', title: `Asked: ${names.join(', ')}` };
+  return { text: `Waiting for an answer from ${names[0]}`, tone: 'neutral' };
 }
 
 function paused(task: Task, turnsAlone: number): Note | null {
   const text = pause(task, turnsAlone);
-  return text ? { text, tone: 'warn', title: 'Other tasks have written to it. It goes on when you write, too' } : null;
+  return text ? { text, tone: 'warn', title: 'Send a message to continue' } : null;
 }
 
 /** What somebody of the organization has written, and the person has not seen. */
 function written({ remarks }: Task): Note | null {
   const last = remarks?.findLast((r) => r.unread);
-  return last ? { text: `${last.name || 'Somebody'} wrote about it`, tone: 'warn', title: last.text } : null;
+  return last ? { text: `New message from ${last.name || 'someone'}`, tone: 'warn', title: last.text } : null;
 }
 
 export function notesOf(task: Task, { now, dependencies, takenBack, pull, look = [], turnsAlone = 0, implement = false, idleBy = '' }: Around): Note[] {
@@ -124,7 +126,7 @@ export function notesOf(task: Task, { now, dependencies, takenBack, pull, look =
       notes.push(waitsFor(dependencies), starts(task.scheduled_at, now, implement, idleBy));
       break;
     case 'in_progress':
-      if (task.is_test_run) notes.push({ text: 'Being tested', tone: 'run' });
+      if (task.is_test_run) notes.push({ text: 'Testing', tone: 'run' });
       else if (task.landing) notes.push({ text: 'Accepted, merges after this turn', tone: 'run' });
       break;
     case 'failed':
@@ -133,9 +135,9 @@ export function notesOf(task: Task, { now, dependencies, takenBack, pull, look =
     case 'waiting':
       if (task.landing?.stop) notes.push({ text: LANDING_PROBLEM[task.landing.stop.problem] ?? LANDING_PROBLEM.other, tone: 'err', title: task.landing.stop.text });
       if (isCutOff(task)) notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown), tone: 'warn' });
-      if (waitsForHost(task) && !pull) notes.push({ text: `Waits for ${openPulls(task).join(' and ') || 'its pull request'} to be merged`, tone: 'neutral', title: 'The task is done when GitHub has merged it' });
-      if (look.length && !waitsForHost(task)) notes.push({ text: `${plural(look.length, 'file')} to look at`, tone: 'warn', title: `Need your review before the merge: ${look.map((f) => f.path).join(', ')}` });
-      notes.push(awaits(task), paused(task, turnsAlone));
+      if (waitsForHost(task) && !pull) notes.push({ text: `Waiting for ${openPulls(task).join(' and ') || 'its pull request'} to be merged`, tone: 'neutral' });
+      if (look.length && !waitsForHost(task)) notes.push({ text: `${plural(look.length, 'file')} to review`, tone: 'warn', title: `Need your review before the merge: ${look.map((f) => f.path).join(', ')}` });
+      notes.push(unchecked(task), awaits(task), paused(task, turnsAlone));
       break;
     case 'done':
       if (takenBack) notes.push(takenBack.status === 'done' ? { text: 'Reverted', tone: 'pub' } : { text: 'Reverting', tone: 'run' });

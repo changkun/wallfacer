@@ -26,7 +26,7 @@ import (
 )
 
 var failTaskDiff = newFailure(http.StatusInternalServerError, "task_diff_failed",
-	"The changes of this task could not be read. Check that its worktree is intact, then try again.")
+	"The changes of this task could not be loaded. Check that its working copy is intact.")
 
 // taskPatch is what a task changed in one of its workspaces.
 type taskPatch struct {

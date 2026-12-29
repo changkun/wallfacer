@@ -43,7 +43,7 @@ One reader follows an answer, however many places show it. An answer is new
 until a place that is in sight has shown it: the window stays alive while it is
 hidden, so each place reports what it shows.
 
-The browser keeps the unsent text, the messages that wait, the rounds that were
+The browser keeps the unsent text and what it is about, the rounds that were
 undone, and the spec of the last message. The server does not know these.
 
 ## Messages that wait
@@ -61,10 +61,10 @@ storage before it is sent, so that two tabs do not send it twice.
 
 ## What a message is about
 
-`AboutLine.vue` offers the choice among the tools of the field, and a spec that was
-chosen is a chip above them (`SubjectLine.vue`). A chat about the prompt of a task is
-about nothing else. Otherwise it is a spec or the whole workspace: the choice of
-the person, else the spec that Plan shows, else the one the
+It is a chip above the tools of the field (`SubjectLine.vue`); none is the whole workspace.
+A chat about the prompt of a task is about nothing else. Otherwise it is the choice of
+the person, made with the one paper clip of the field (`SpecPicker.vue`), else what a
+message that is begun was begun for (`Kept.writtenFor`), else the spec that Plan shows, else the one the
 chat was about last. A command that needs a spec is not sent without one. The
 specs are loaded again when an answer ends, since it may have written one.
 
@@ -72,9 +72,12 @@ While Plan shows the prompt of a task, the window shows the chat about it. That
 chat is made with its first message.
 
 A drawing, a file or a note that is open goes with a message as a chip of the same
-kind. It is taken when the message is sent, so that the agent gets it as it is then. When
+kind, and the paper clip attaches it as well. It is taken when the message is sent, so that the agent gets it as it is then. When
 the page shows something else, a message that was begun keeps what was attached, and an
 empty one does not. A message that could not be sent is in the field again.
+
+A person who opens the window over a spec gets the last chat about it, or a new one. A
+window that is open stays with its chat when the page changes.
 
 Other screens hand a text to the window with `useChatWindowStore().say()`. It
 goes to the last chat about the spec that has the focus, or to a new one.

@@ -236,8 +236,9 @@ func (s *Store) loadAll() error {
 	s.unread = unread
 
 	for _, task := range allTasks {
-		// Title agents do not survive a server restart.
+		// Title agents and hooks do not survive a server restart.
 		task.TitleGenerating = false
+		task.stopHooks()
 		id := task.ID
 
 		// Check for a tombstone marker; if present this task is soft-deleted.
@@ -260,6 +261,9 @@ func (s *Store) loadAll() error {
 		// Prune oversized slices on load so the in-memory task is bounded from
 		// the first read.
 		s.pruneTaskPayload(task)
+		if task.Status == TaskStatusWaiting { // an earlier version has not counted
+			s.countEvidence(task)
+		}
 
 		// Build search index entry. Oversight read errors are non-fatal.
 		oversightRaw, oversightErr := s.LoadOversightText(id)
@@ -343,6 +347,9 @@ func (s *Store) replaceLocked(id uuid.UUID, fn func(t *Task) error) (*Task, erro
 	next := deepCloneTask(current)
 	if err := fn(&next); err != nil {
 		return nil, err
+	}
+	if next.Status == TaskStatusWaiting && (current.Status != next.Status || current.Criteria != next.Criteria || current.Prompt != next.Prompt) {
+		s.countEvidence(&next)
 	}
 	if err := s.saveTask(&next); err != nil {
 		return nil, err

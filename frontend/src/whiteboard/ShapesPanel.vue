@@ -22,11 +22,11 @@ const search = ref('');
 const groups = computed(() => {
   const letters = search.value.trim().toLowerCase();
   const found = (shape: Ready) => `${shape.name} ${shape.also}`.toLowerCase().includes(letters);
-  return [{ group: 'Your own', shapes: stock.own.value }, ...ready.value]
+  return [{ group: 'Custom', shapes: stock.own.value }, ...ready.value]
     .map(({ group, shapes }) => ({ group, shapes: letters ? shapes.filter(found) : shapes }))
     .filter(({ shapes }) => shapes.length);
 });
-const isOwn = (group: string) => group === 'Your own';
+const isOwn = (group: string) => group === 'Custom';
 
 const coversDrawing = useMedia('(max-width: 720px)');
 function put(shape: Ready) {
@@ -41,13 +41,13 @@ function onDrag(e: DragEvent, shape: Ready) {
 
 const selected = computed(() => props.canvas.counts.value.selected);
 const actions = computed<MenuItem<'keep' | 'file'>[]>(() => [
-  { id: 'keep', label: 'Keep what is selected', icon: 'add', disabled: !selected.value, hint: selected.value ? 'As a shape of your own' : 'Select something in the drawing first' },
-  { id: 'file', label: 'Add a library of Excalidraw…', icon: 'file', hint: 'A file that ends in .excalidrawlib' },
+  { id: 'keep', label: 'Save selection as shape', icon: 'add', disabled: !selected.value, hint: selected.value ? undefined : 'Select something first' },
+  { id: 'file', label: 'Import Excalidraw library…', icon: 'file', hint: '.excalidrawlib file' },
 ]);
 const file = ref<HTMLInputElement | null>(null);
-const keeping = useAction(() => stock.keep(props.canvas.meant()), { failed: 'The shape was not kept.' });
+const keeping = useAction(() => stock.keep(props.canvas.meant()), { failed: 'The shape was not saved.' });
 const removing = useAction((shape: Ready) => stock.remove(shape.id), { failed: 'The shape was not removed.' });
-const adding = useAction((from: File) => stock.addFile(from), { failed: 'The shapes were not added.' });
+const adding = useAction((from: File) => stock.addFile(from), { failed: 'The library was not imported.' });
 function act(what: 'keep' | 'file') {
   if (what === 'keep') void keeping.run();
   else file.value?.click();
@@ -63,8 +63,8 @@ function onFile() {
   <aside class="shapes" aria-label="Shapes">
     <header class="shapes__head">
       <SearchField v-model="search" label="Find a shape" @enter="groups[0] && put(groups[0].shapes[0])" />
-      <AppMenu :items="actions" label="Your own shapes" button-class="icon-btn sm" @select="act" />
-      <button type="button" class="icon-btn sm" title="Close the shapes" aria-label="Close the shapes" @click="emit('close')"><AppIcon name="close" /></button>
+      <AppMenu :items="actions" label="Custom shapes" button-class="icon-btn sm" @select="act" />
+      <button type="button" class="icon-btn sm" title="Close shapes" aria-label="Close shapes" @click="emit('close')"><AppIcon name="close" /></button>
       <input ref="file" type="file" accept=".excalidrawlib,application/json" hidden @change="onFile">
     </header>
     <div class="shapes__groups">
@@ -82,7 +82,7 @@ function onFile() {
           </li>
         </ul>
       </section>
-      <p v-if="ready.length && !groups.length" class="shapes__none">No shape is called “{{ search.trim() }}”.</p>
+      <p v-if="ready.length && !groups.length" class="shapes__none">No shapes match “{{ search.trim() }}”.</p>
     </div>
   </aside>
 </template>

@@ -4,26 +4,22 @@
 import AppIcon from '../ui/AppIcon.vue';
 import { useUiStore } from '../stores/ui';
 import AppSelect from '../ui/AppSelect.vue';
-import DisplayMenu from '../ui/DisplayMenu.vue';
 import { hint } from '../ui/shortcuts';
 import AutomationMenu from './AutomationMenu.vue';
 import { useBoardStore } from './board';
+import BoardDisplay from './BoardDisplay.vue';
 import { useGrouping } from './grouping';
 import SearchBar from './SearchBar.vue';
-import { ORDERS, PROPERTIES } from './view';
 
 const ui = useUiStore();
 const board = useBoardStore();
-const { choices, group } = useGrouping();
+const { group } = useGrouping();
 </script>
 
 <template>
-  <AppSelect v-if="board.people.length" v-model="board.whose" :options="board.people" aria-label="Whose tasks" small />
+  <AppSelect v-if="board.people.length" v-model="board.whose" :options="board.people" aria-label="Assignee" small />
   <SearchBar class="board-search topbar__yields" />
-  <DisplayMenu
-    :view="board.view" :changed="board.viewChanged" :groups="choices" :orders="ORDERS" :properties="PROPERTIES" finished="Finished tasks"
-    @change="board.change" @reset="board.resetView"
-  />
+  <BoardDisplay />
   <AutomationMenu />
   <button type="button" class="icon-btn" title="Trash" aria-label="Trash" @click="ui.showTrash = true"><AppIcon name="trash" /></button>
   <button v-if="group !== 'status' || (board.view.layout === 'board' && board.view.rows !== 'none')" type="button" class="icon-btn" :title="`New task (${hint('newTask')})`" aria-label="New task" @click="ui.newTask = true"><AppIcon name="add" /></button>

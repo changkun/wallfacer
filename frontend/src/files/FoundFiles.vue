@@ -21,9 +21,9 @@ defineExpose({ chooseFirst: () => { const [first] = found.value; if (first) emit
 </script>
 
 <template>
-  <section class="found-files" aria-label="Files found">
+  <section class="found-files" aria-label="Search results">
     <LoadState :of="names" failed="The files could not be loaded." :is-empty="() => !found.length">
-      <template #empty><p class="found-files__none">No file has this in its name.</p></template>
+      <template #empty><p class="found-files__none">No matching files.</p></template>
       <template #default><PanelRow v-for="f in found" :key="f.path" :name="basename(f.name)" :facts="folderOf(f.name)" :more="f.path" @click="emit('choose', f.folder, f.path)" /></template>
     </LoadState>
   </section>

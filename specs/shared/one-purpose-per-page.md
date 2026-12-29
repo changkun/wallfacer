@@ -79,7 +79,7 @@ wish is written, and `N` opens the form.
 
 ## Plan
 
-**List** and **Map** switch between two views of the same thing. The map is what
+**List** and **Map**, in the menu Display, are two views of the same thing. The map is what
 was Mission Control, with all that it could do: the search, the filter by state,
 the archived ones, the longest chain of what waits for each other, the next
 steps. The view is in the address (`view=map`) and is kept for the browser.

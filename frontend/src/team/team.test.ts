@@ -69,7 +69,7 @@ const says_ = () => document.body.textContent!.replace(/\s+/g, ' ');
 const dialog = () => document.querySelector('[role="alertdialog"]') ?? [...document.querySelectorAll('[role="dialog"]')].at(-1)!;
 const pick = (name: string | RegExp) => press(name, document.querySelector('[role="listbox"], [role="menu"]')!);
 async function more(name: string) {
-  await press('More to do with the task', dialog());
+  await press('More actions', dialog());
   await pick(name);
 }
 async function choose(name: string, option: string | RegExp) {
@@ -100,9 +100,9 @@ describe('the board', () => {
     expect(wordsOf(card('ours'))).toContain('from Bo');
     expect(wordsOf(card('ours'))).not.toContain('Only on this computer');
     expect(wordsOf(card('alone'))).toContain('Only on this computer');
-    await choose('Whose tasks', 'You');
+    await choose('Assignee', 'You');
     expect(titles('In progress')).toEqual(['mine']);
-    await choose('Whose tasks', 'Chen');
+    await choose('Assignee', 'Chen');
     expect([titles('Backlog'), titles('In progress')]).toEqual([[], ['hers']]);
   });
 
@@ -125,7 +125,7 @@ describe('the board', () => {
   it('is that of the workspace alone when nobody shares it', async () => {
     await open([aTask({ id: 'a', title: 'a', created_at: hoursAgo(1) })], null);
     expect(titles('Backlog')).toEqual(['a']);
-    expect(document.querySelector('[aria-label="Whose tasks"]')).toBeNull();
+    expect(document.querySelector('[aria-label="Assignee"]')).toBeNull();
     expect(wordsOf(card('a'))).not.toContain('Only on this computer');
   });
 
@@ -213,7 +213,7 @@ describe('a task of the others', () => {
     const { router } = await open([linked('next', {}, { needs: ['parser', 'unknown'] })], aView([
       aBoardTask('next', { id: 't-next', owner: 'ada', carried: 'here', needs: ['parser', 'unknown'] }), aBoardTask('parser', { owner: 'bo', status: 'in_progress' }),
     ]), { ...about, 'GET /team/tasks/parser': aDetail(aBoardTask('parser')) });
-    expect(wordsOf(card('next'))).toContain('Waits for 1 task');
+    expect(wordsOf(card('next'))).toContain('Blocked by 1 task');
     await press('next');
     await press(/^parser/, dialog());
     expect(router.currentRoute.value.query).toEqual({ team: 'parser' });
@@ -265,14 +265,14 @@ describe('a task on this computer', () => {
   it('is cancelled for the team when it is deleted, and says so before', async () => {
     const { server } = await open(...both(), { ...about, 'DELETE /tasks/mine': null }, '/board?task=mine');
     await more('Delete');
-    expect(wordsOf(dialog())).toContain('The team sees it as cancelled. To leave it to somebody else, hand it over.');
+    expect(wordsOf(dialog())).toContain('Your team sees it as cancelled. Hand it over instead to give it to a teammate.');
     expect(server.sent('DELETE /tasks/mine')).toEqual([]);
   });
 
   it('says which of its files the others do not have, and which it lacks', async () => {
     const files = [aKept('f1', 'plan.txt'), aKept('f2', 'film.mov')];
     await open([linked('mine', { files }, { files: { f1: true, f2: false }, absent: [aKept('f3', 'lost.png', 'image/png')] })], aView([aBoardTask('mine', { id: 't-mine', owner: 'ada', carried: 'here' })]), about, '/board?task=mine');
-    const shown = [...document.querySelectorAll('[aria-label="Files that came with the prompt"] li')];
+    const shown = [...document.querySelectorAll('[aria-label="Attachments"] li')];
     expect(shown.map(wordsOf)).toEqual(['plan.txt1 B', 'film.movOnly on this computer', 'lost.pngNot available']);
     expect(shown.map((li) => li.querySelector('a') !== null)).toEqual([true, true, false]);
   });
@@ -281,7 +281,7 @@ describe('a task on this computer', () => {
     const remarks = [{ id: 'r1', person: 'bo', name: 'Bo', sent: hoursAgo(1), text: 'Round to cents.' }];
     const { server } = await open(...both({ remarks }), { ...about, 'POST /tasks/mine/remarks': null }, '/board?task=mine');
     expect(wordsOf(dialog())).toContain('Round to cents.');
-    await press('Write to the team', dialog());
+    await press('Message the team', dialog());
     await fill(field('Message to the team', dialog()), 'I will.');
     await press('Send', dialog());
     expect(server.sent('POST /tasks/mine/remarks')).toEqual([{ text: 'I will.' }]);
@@ -299,7 +299,7 @@ describe('a new task', () => {
     await fill(field('Description', dialog()), 'Round the totals');
     expect(control('Project', dialog()).textContent).toContain('Reports');
     await choose('Project', 'Search');
-    await press('Add the task', dialog());
+    await press('Add task', dialog());
     expect(server.sent('POST /team/tasks')).toEqual([expect.objectContaining({ project: 'p2', ask: 'bo' })]);
   });
 
@@ -308,20 +308,20 @@ describe('a new task', () => {
     useUiStore().newTask = true;
     await settle();
     expect(control(/^Add/, dialog())).toBeTruthy();
-    await fill(field('What the agent should do', dialog()), 'Round the totals');
-    await dropFiles(field('What the agent should do', dialog()), { files: [aFile('totals.txt')] });
+    await fill(field('Prompt', dialog()), 'Round the totals');
+    await dropFiles(field('Prompt', dialog()), { files: [aFile('totals.txt')] });
     await choose('Assignee', /^Bo/);
-    expect(listed('Files that go with the text')).toEqual(['totals.txt']);
+    expect(listed('Files to attach')).toEqual(['totals.txt']);
     expect(textIn(field('Description', dialog()))).toBe('Round the totals');
     await fill(field('Title', dialog()), 'Rounding');
-    await press('Add the task', dialog());
+    await press('Add task', dialog());
     expect(server.sent('POST /team/tasks')).toEqual([{
       title: 'Rounding', text: 'Round the totals', criteria: '', project: '', tags: [], needs: [], files: [{ ...aKept('f1', 'totals.txt') }], ask: 'bo',
     }]);
     // The next one begins from nothing.
     useUiStore().newTask = true;
     await settle();
-    expect(textIn(field('What the agent should do', dialog()))).toBe('');
+    expect(textIn(field('Prompt', dialog()))).toBe('');
   });
 });
 
@@ -350,15 +350,14 @@ describe('the settings of a workspace', () => {
   it('say to whom it belongs, and give it to somebody else', async () => {
     const two = joined([anOrganization(), chess()]);
     const server = await settings({}, null, { 'GET /api/organizations': two, 'PUT /api/workspaces/one': (body: object) => ({ ...ofAcme, ...body }) });
-    expect(wordsOf(team()!)).toContain('Its rules apply here');
     await press(/^Owner/, team()!);
-    expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['Acme', 'Chess club', 'Only you']);
-    await pick('Chess club');
+    expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['Acme Its rules apply, and its members see comments on specs', 'Chess club Its rules apply, and its members see comments on specs', 'Only you']);
+    await pick(/^Chess club/);
     expect(wordsOf(team()!)).toContain('Share this board with Chess club');
     await press(/^Owner/, team()!);
     await pick('Only you');
     expect(server.sent('PUT /api/workspaces/one')).toEqual([{ organization: chess().id }, { organization: '' }]);
-    expect(wordsOf(team()!)).toContain('Only you can see this workspace.');
+    expect(wordsOf(team()!)).toMatch(/Owner ?Only you/);
     expect(wordsOf(team()!)).not.toContain('Share this board');
   });
 

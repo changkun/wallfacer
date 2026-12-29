@@ -65,7 +65,7 @@ export function useAction<Args extends unknown[], T>(work: (...args: Args) => Pr
     try {
       await options.undo!(result, ...args);
     } catch (e) {
-      toasts.push(`This could not be undone. ${reason(e)}`, { kind: 'error' });
+      toasts.push(`Undo failed. ${reason(e)}`, { kind: 'error' });
     }
   }
 

@@ -11,7 +11,7 @@ defineProps<{ shown: Shown; canEnlarge: boolean }>();
 <template>
   <!-- It has its room before the frame has loaded. -->
   <DiagramFrame class="diagram-in-text" :shown="shown" :style="{ width: `${shown.drawn.width}px`, aspectRatio: `${shown.drawn.width} / ${shown.drawn.height}` }" />
-  <button v-if="canEnlarge" type="button" class="diagram-open" aria-label="Enlarge the diagram" title="Enlarge" @click="enlarged = shown">
+  <button v-if="canEnlarge" type="button" class="diagram-open" aria-label="Enlarge diagram" title="Enlarge" @click="enlarged = shown">
     <AppIcon name="fit" :size="14" />
   </button>
 </template>

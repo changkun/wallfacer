@@ -28,7 +28,7 @@ const answer = computed(() => (props.task.status === 'waiting' ? props.task.resu
 
 <template>
   <section v-if="ways.length || shipping.error.value">
-    <LoadState :of="shipping" :lines="2" failed="How far the work is could not be loaded.">
+    <LoadState :of="shipping" :lines="2" failed="The shipping status could not be loaded.">
       <template #default>
         <div v-for="way in ways" :key="way.folder" class="shipping">
           <h3>{{ ways.length > 1 ? `Shipping ${way.repository}` : 'Shipping' }}</h3>

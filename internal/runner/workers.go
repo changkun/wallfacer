@@ -26,6 +26,9 @@ type worker struct {
 	talk   store.Conversation // that it goes on with; the zero value is a new one
 	ended  store.StepOutcome  // how its last turn has ended
 
+	fresh string // what it was told last, for one that does not know the conversation
+	told  string // a hash of what it was told about evidence
+
 	knowsNews    bool              // it was given what the run is for
 	knowsHanding bool              // it was told how it hands on work
 	knows        map[string]string // the answers of others that it was given, by agent
@@ -205,9 +208,9 @@ func (x *taskRun) keep(ctx context.Context, w *worker, turn int, res *agentResul
 func (x *taskRun) startOver(w *worker, why error) {
 	logger.Runner.Warn("the agent starts over without its session", "task", x.id, "session", w.talk.ID, "error", why)
 	if errors.Is(why, errSessionLost) {
-		x.note("The agent's earlier session no longer exists. It starts again in a new one.")
+		x.note("The agent’s session no longer exists. A new one was started.")
 	} else {
-		x.note("The agent gave no answer in its earlier session. It starts again in a new one.")
+		x.note("The agent did not answer in its session. A new one was started.")
 	}
 	w.talk.ID = ""
 }
@@ -217,7 +220,7 @@ func (x *taskRun) startOver(w *worker, why error) {
 // changed the files last is also that of the task, in which a conflict is resolved.
 func (x *taskRun) keepTalk(w *worker, out *agentOutput) {
 	if out.SessionID != "" {
-		w.talk.ID, w.talk.On = out.SessionID, out.On
+		w.talk.ID, w.talk.On, w.talk.Told = out.SessionID, out.On, w.told
 	}
 	if w.role.Slug == agents.Testing.Slug {
 		return
@@ -250,7 +253,7 @@ func (x *taskRun) outcome(w *worker, out *agentOutput, err error) store.StepOutc
 	return store.StepNotPassed
 }
 
-// hear takes what an agent has said: answers to comments, letters, and the answer itself. A
+// hear takes what an agent has said: evidence, answers to comments, letters, and the answer itself. A
 // failure that the agent has reported is an answer as well. A test leaves the answer of the
 // work that it judges.
 func (x *taskRun) hear(ctx context.Context, w *worker, turn int, out *agentOutput, err error) {
@@ -262,6 +265,9 @@ func (x *taskRun) hear(ctx context.Context, w *worker, turn int, out *agentOutpu
 		}
 		x.setTurns(x.turns)
 		return
+	}
+	if w.changesFiles() {
+		x.takeEvidence(ctx, w, out, ended)
 	}
 	if said {
 		x.takeAnswers(out)
@@ -280,7 +286,9 @@ func (x *taskRun) hear(ctx context.Context, w *worker, turn int, out *agentOutpu
 		}
 		return
 	}
-	x.sayOutput(out)
+	if !x.aside || !x.shows.asked { // that it has shown the rest now is not what the task has come to
+		x.sayOutput(out)
+	}
 	if x.aside {
 		x.setSession(x.session, x.turns)
 	} else {

@@ -172,14 +172,14 @@ test.each([
 });
 
 test('what goes wrong is said, and nothing is lost', async () => {
-  server.answers({ 'POST /shipping/review': new Refusal(409, 'GitHub did not take the review.', 'pull_review_not_posted', { output: 'Line could not be resolved' }) });
+  server.answers({ 'POST /shipping/review': new Refusal(409, 'GitHub rejected the review.', 'pull_review_not_posted', { output: 'Line could not be resolved' }) });
   server.answers({ 'POST /shipping/review/reading': new Refusal(429, 'GitHub takes no more requests for a while.') });
   await open();
   await press('Review with agents');
   expect(alerts()).toEqual(['The agent review was not started. GitHub takes no more requests for a while.']);
   await fill(field('Review text'), 'Fine.');
   await press('Post');
-  expect(alerts().at(-1)).toContain('The review was not posted. GitHub did not take the review.');
+  expect(alerts().at(-1)).toContain('The review was not posted. GitHub rejected the review.');
   expect(textIn(field('Review text'))).toBe('Fine.');
 });
 

@@ -32,7 +32,7 @@ const before = (entries: Entry[]) => entries.filter((e) => e.allDay || e.start <
         <AgendaRow :entry="entry" :day="day" :now="now" :chosen="entry.key === chosen" @open="emit('open', entry)" />
       </template>
       <li v-if="day === today && before(list) === list.length && list.length" class="agenda-day__now" aria-hidden="true"><span>{{ time(now) }}</span></li>
-      <li v-if="!list.length" class="agenda-day__none">Nothing today.</li>
+      <li v-if="!list.length" class="agenda-day__none">No events today.</li>
     </ul>
   </section>
 </template>

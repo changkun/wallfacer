@@ -64,7 +64,7 @@ func (r *Runner) tellInstead(t taskRecord, task *store.Task, on harness.Pick) {
 	if !instead || task.Environment != nil && task.Environment.Sandbox == on.Harness {
 		return
 	}
-	t.note(fmt.Sprintf("%s was chosen, but in %s it may not read this code. %s does the work.",
+	t.note(fmt.Sprintf("The rules of %[2]s do not allow %[1]s for this code. %[3]s is used instead.",
 		from.Label, r.rules.From(task.Folders(r.homeOf(task.ID).folders)...).Organization, on.Harness.Provider().Label))
 }
 

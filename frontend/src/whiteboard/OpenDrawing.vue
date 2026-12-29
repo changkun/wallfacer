@@ -70,7 +70,7 @@ const deleting = useAction(async () => {
 }, { failed: 'The drawing was not deleted.' });
 async function remove() {
   const sure = await dialog.confirm({
-    title: 'Delete this drawing?', message: `“${props.drawing.name}” is deleted with everything in it. This cannot be undone.`, confirmLabel: 'Delete the drawing', danger: true,
+    title: 'Delete this drawing?', message: `“${props.drawing.name}” will be permanently deleted.`, confirmLabel: 'Delete', danger: true,
   });
   if (sure) void deleting.run();
 }
@@ -85,7 +85,7 @@ async function remove() {
     />
     <div v-if="phase === 'ready' && problem" class="whiteboard__problem" role="alert">
       <AppIcon name="alert" />
-      <p>The drawing was not saved. {{ problem }} What you drew is kept in this browser.</p>
+      <p>The drawing was not saved. {{ problem }} Your changes are kept in this browser.</p>
       <button type="button" class="btn quiet" :disabled="state === 'saving'" @click="save()">Try again</button>
     </div>
     <div class="whiteboard__place">

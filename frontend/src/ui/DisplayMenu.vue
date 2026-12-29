@@ -1,26 +1,25 @@
-<script setup lang="ts" generic="G extends string, O extends string, P extends string">
+<script setup lang="ts" generic="V extends View">
 // The button with which a person decides how a page shows what it has, see lib/display. The
 // page says what there is to choose from; what it does not name is not offered.
-import { computed, ref } from 'vue';
-import { toggled, type Finished, type Layout, type View } from '../lib/display';
+import { ref } from 'vue';
+import { toggled, type Choice, type Layout, type Line, type View } from '../lib/display';
 import AppIcon from './AppIcon.vue';
 import AppSelect from './AppSelect.vue';
 import AppSwitch from './AppSwitch.vue';
 import { useLayer } from './layers';
 import { usePlace } from './place';
 
-interface Choice<V extends string> { value: V; label: string; hint?: string }
 const props = defineProps<{
-  view: View<G, O, P>;
+  view: V;
   /** Whether it is not the standard of the page. */
   changed: boolean;
-  groups: Choice<G>[];
-  orders: Choice<O>[];
-  properties: Choice<P>[];
-  /** What the finished ones are called, on a page that can leave them out. */
-  finished?: string;
+  layouts: readonly Layout<V['layout']>[];
+  /** What else can be chosen in this layout, in parts with a hairline between them. */
+  parts: readonly (readonly Line[])[];
+  /** What can be shown of each thing, where a person can decide it. */
+  properties?: readonly Choice<V['shown'][number]>[];
 }>();
-const emit = defineEmits<{ change: [Partial<View<G, O, P>>]; reset: [] }>();
+const emit = defineEmits<{ change: [Partial<V>]; reset: [] }>();
 
 const open = ref(false);
 const button = ref<HTMLElement | null>(null);
@@ -28,47 +27,31 @@ const panel = ref<HTMLElement | null>(null);
 const style = usePlace(button, panel, () => open.value, { align: 'end' });
 useLayer(panel, () => open.value, { modal: false, anchor: button, close: () => { open.value = false; } });
 
-const LAYOUTS = [{ value: 'list', label: 'List', icon: 'list' }, { value: 'board', label: 'Board', icon: 'board' }] as const satisfies { value: Layout; label: string; icon: string }[];
-const FINISHED: Choice<Finished>[] = [{ value: 'all', label: 'All' }, { value: 'week', label: 'Past week' }, { value: 'none', label: 'None' }];
-const onBoard = computed(() => props.view.layout === 'board');
-const none = computed(() => props.groups.at(-1)!.value);
-const set = <K extends keyof View<G, O, P>>(key: K, value: View<G, O, P>[K]) => {
-  const to = { [key]: value } as Partial<View<G, O, P>>;
-  // The same twice would divide nothing.
-  if (key === 'group' && value === props.view.rows) to.rows = none.value;
-  emit('change', to);
-};
+const set = (key: string, value: unknown) => emit('change', { [key]: value } as Partial<V>);
+const valueOf = (key: string) => props.view[key as keyof V] as string;
+const toggle = (one: string) => set('shown', toggled(props.view.shown, one, props.properties!.map((p) => p.value)));
 </script>
 
 <template>
   <button ref="button" type="button" class="icon-btn display" :class="{ on: open }" aria-label="Display" title="Display" aria-haspopup="dialog" :aria-expanded="open" @click="open = !open">
     <AppIcon name="sliders" />
-    <span v-if="changed" class="display__changed" title="Not the usual view" />
+    <span v-if="changed" class="display__changed" title="View changed" />
   </button>
   <Teleport to="body">
     <div v-if="open" ref="panel" class="display-menu" role="dialog" aria-label="Display" tabindex="-1" :style="style">
       <div class="display-menu__layouts" role="group" aria-label="Layout">
-        <button v-for="l in LAYOUTS" :key="l.value" type="button" class="display-menu__layout" :aria-pressed="view.layout === l.value" @click="set('layout', l.value)"><AppIcon :name="l.icon" :size="18" />{{ l.label }}</button>
+        <button v-for="l in layouts" :key="l.value" type="button" class="display-menu__layout" :aria-pressed="view.layout === l.value" @click="set('layout', l.value)"><AppIcon :name="l.icon" :size="18" />{{ l.label }}</button>
       </div>
-      <div class="display-menu__part">
-        <div v-if="groups.length > 1" class="display-menu__row">
-          <span>{{ onBoard ? 'Columns' : 'Groups' }}</span>
-          <AppSelect :model-value="view.group" :options="groups" :aria-label="onBoard ? 'Columns' : 'Groups'" small @update:model-value="set('group', $event)" />
-        </div>
-        <div v-if="onBoard && groups.length > 2" class="display-menu__row">
-          <span>Rows</span>
-          <AppSelect :model-value="view.rows" :options="groups.filter((g) => g.value !== view.group || g.value === none)" aria-label="Rows" small @update:model-value="set('rows', $event)" />
-        </div>
-        <div class="display-menu__row"><span>Order</span><AppSelect :model-value="view.order" :options="orders" aria-label="Order" small @update:model-value="set('order', $event)" /></div>
+      <div v-for="(part, i) in parts" :key="i" class="display-menu__part">
+        <template v-for="line in part" :key="line.key">
+          <div v-if="line.options" class="display-menu__row"><span>{{ line.label }}</span><AppSelect :model-value="valueOf(line.key)" :options="[...line.options]" :aria-label="line.label" small @update:model-value="set(line.key, $event)" /></div>
+          <AppSwitch v-else class="display-menu__row" :on="!!valueOf(line.key)" :label="line.label" @change="set(line.key, $event)" />
+        </template>
       </div>
-      <div class="display-menu__part">
-        <div v-if="finished" class="display-menu__row"><span>{{ finished }}</span><AppSelect :model-value="view.finished" :options="FINISHED" :aria-label="finished" small @update:model-value="set('finished', $event)" /></div>
-        <AppSwitch class="display-menu__row" :on="view.empty" :label="onBoard ? 'Empty columns' : 'Empty groups'" @change="set('empty', $event)" />
-      </div>
-      <div class="display-menu__part">
+      <div v-if="properties" class="display-menu__part">
         <span class="display-menu__label">Show</span>
         <div class="display-menu__chips" role="group" aria-label="Show">
-          <button v-for="p in properties" :key="p.value" type="button" class="display-menu__chip" :aria-pressed="view.shown.includes(p.value)" @click="set('shown', toggled(view.shown, p.value, properties.map((q) => q.value)))">{{ p.label }}</button>
+          <button v-for="p in properties" :key="p.value" type="button" class="display-menu__chip" :aria-pressed="view.shown.includes(p.value)" @click="toggle(p.value)">{{ p.label }}</button>
         </div>
       </div>
       <div class="display-menu__foot"><button type="button" class="btn quiet" :disabled="!changed" @click="emit('reset')">Reset</button></div>

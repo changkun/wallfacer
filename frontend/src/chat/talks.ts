@@ -6,7 +6,7 @@ import { call } from '../stores/call';
 import { useResource, type Resource } from '../ui/resource';
 import { titleFrom } from './chatList';
 import { useCommands } from './commands';
-import { onKeptElsewhere, readKept, writeKept, type Kept } from './kept';
+import { nothingKept, onKeptElsewhere, readKept, writeKept, type Kept } from './kept';
 import type { Turn } from './turn';
 
 /** The chat that begins with the next message. The server knows nothing of it yet. */
@@ -101,12 +101,12 @@ export function useTalks(workspace: () => string, changed: (key: string) => stri
   onScopeDispose(onKeptElsewhere((name) => {
     const mine = keptOf.get(name);
     // What is not sent is left alone: somebody may be typing it here.
-    if (mine) Object.assign(mine, readKept(name), { text: mine.text, files: mine.files });
+    if (mine) Object.assign(mine, readKept(name), { text: mine.text, files: mine.files, writtenFor: mine.writtenFor });
   }));
 
   /** Empties a chat whose messages the server has deleted. */
   function forget(id: string) {
-    keep(id, { text: '', files: [], undone: [], spec: '', title: '' });
+    keep(id, nothingKept());
     const known = talks.get(id);
     if (!known) return;
     Object.assign(known, { sent: null, answer: null, unread: false });

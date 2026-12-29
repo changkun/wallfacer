@@ -7,12 +7,13 @@ import { orderTags } from '../board/tagBadge';
 import { ago, instant } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
+import { nameScore } from '../lib/nameScore';
 import { nextRun, timesText } from '../routines/schedule';
 import { useRulesStore } from '../rules/rules';
 import { useTaskStore } from '../stores/tasks';
 import { STEPS, TASK_ACTIONS, actionsFor, useTaskActions } from '../task/actions';
 import { taskName } from '../task/dependencies';
-import { excerpt, find, nameScore, type PaletteAction, type PaletteRow, type PaletteSource } from './palette';
+import { excerpt, find, type PaletteAction, type PaletteRow, type PaletteSource } from './palette';
 import type { FoundTask } from './useServerSearch';
 
 const isRoutine = (task: Task) => task.kind === 'routine';

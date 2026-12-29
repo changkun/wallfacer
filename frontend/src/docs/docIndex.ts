@@ -22,7 +22,7 @@ export const docIndex: DocEntry[] = [
   { slug: 'guide/comments', title: "Comments", section: "Use Wallfacer", desc: "Comment on lines of a spec, code or a change, and an agent makes the edit." },
   { slug: 'guide/agent-graph', title: "Agents and workflows", section: "Use Wallfacer", desc: "Create agents, combine them into workflows, and try them." },
   { slug: 'guide/schedule', title: "Schedule", section: "Use Wallfacer", desc: "What is coming, reminders, and work that starts at a time." },
-  { slug: 'guide/calendars', title: "Calendars", section: "Use Wallfacer", desc: "Your meetings on the schedule, from Apple Calendar, Google or a calendar URL." },
+  { slug: 'guide/calendars', title: "Calendars", section: "Use Wallfacer", desc: "Your meetings on the schedule, from Apple Calendar, Google or an iCal URL." },
   { slug: 'guide/routines', title: "Routines", section: "Use Wallfacer", desc: "Tasks that start again and again." },
   { slug: 'guide/notes', title: "Notes", section: "Use Wallfacer", desc: "What was said in a meeting, and the tasks and specs that come of it." },
   { slug: 'guide/whiteboard', title: "Whiteboard", section: "Use Wallfacer", desc: "Draw a design or a screen, with symbols that are ready, and give it to an agent." },

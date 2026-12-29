@@ -44,7 +44,7 @@ const far = computed(() => farOf(shipping.data.value?.ways ?? []));
   <p class="became">
     <RouterLink class="link" :to="item.to">{{ item.name }}</RouterLink>
     <span v-if="item.state" class="became__state" :data-tone="item.state.tone">{{ far && task?.status === 'done' ? far : [item.state.label, far].filter(Boolean).join(', ') }}</span>
-    <span v-if="shipping.error.value" class="became__state">How far it is could not be loaded.</span>
+    <span v-if="shipping.error.value" class="became__state">The status could not be loaded.</span>
   </p>
 </template>
 

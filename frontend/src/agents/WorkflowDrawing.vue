@@ -43,14 +43,14 @@ function mark({ id, width }: Box) {
 /** What is said of an agent while no task is shown. */
 function about(agent: string): string {
   const step = steps.value.get(agent);
-  if (!step?.name) return 'No such agent';
+  if (!step?.name) return 'Agent not found';
   if (props.how !== 'sequence') return '';
-  return step.backTo ? 'Judges the work' : step.optional ? 'May fail' : '';
+  return step.backTo ? 'Checks the work' : step.optional ? 'Optional' : '';
 }
 </script>
 
 <template>
-  <div ref="area" class="drawing" :style="{ height: `${drawing.height}px` }" role="group" aria-label="Drawing of the workflow">
+  <div ref="area" class="drawing" :style="{ height: `${drawing.height}px` }" role="group" aria-label="Workflow">
     <svg class="drawing__lines" aria-hidden="true">
       <defs>
         <marker id="workflow-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 7 4 0 7z" /></marker>
@@ -61,7 +61,7 @@ function about(agent: string): string {
       />
       <path v-for="back in drawing.backs" :key="`${back.from} back`" :d="back.path" class="drawing__line is-back" marker-end="url(#workflow-arrow)" />
     </svg>
-    <span v-for="back in drawing.backs" :key="back.from" class="drawing__rounds" :style="{ ...middle(back), maxWidth: `${back.room}px` }">at most {{ back.atMost }} {{ back.atMost === 1 ? 'time' : 'times' }}</span>
+    <span v-for="back in drawing.backs" :key="back.from" class="drawing__rounds" :style="{ ...middle(back), maxWidth: `${back.room}px` }">max {{ back.atMost }} {{ back.atMost === 1 ? 'time' : 'times' }}</span>
 
     <template v-for="box in drawing.boxes" :key="box.id">
       <div v-if="box.id === TASK || box.id === PERSON" class="node node--end" :style="place(box)">{{ box.id === TASK ? 'Task' : 'You' }}</div>
@@ -86,7 +86,7 @@ function about(agent: string): string {
     <template v-if="offered">
       <span v-for="gap in drawing.gaps" :key="gap.at" class="drawing__gap" :style="middle(gap)">
         <AppMenu
-          :items="choices" icon="add" :label="choices.length ? 'Put an agent in here' : 'Every agent is in it already'" align="start" button-class="drawing__add"
+          :items="choices" icon="add" :label="choices.length ? 'Add agent' : 'All agents are already in the workflow'" align="start" button-class="drawing__add"
           :disabled="!choices.length" @select="emit('add', $event, gap.at)"
         />
       </span>

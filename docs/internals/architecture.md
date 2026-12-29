@@ -27,7 +27,7 @@ Wallfacer is one program written in Go. `wallfacer run` starts a server on the u
 | working copy | worktree |
 | summary of a run | oversight |
 | review | review in the settings, `internal/adversarial` for the debate |
-| Implement, the switch | `autoimplement`; the watcher is the auto-promoter |
+| Start tasks from the backlog, the switch | `autoimplement`; the watcher is the auto-promoter |
 | budget | `store.Budget`, the field `budget`. The budget for retries (`AutoRetryBudget`) is something else |
 
 The word "container" is in names that files, clients and dashboards depend on: the failure category `container_crash`, the span `container_run`, the fields `active_containers`, `container_circuit` and `running_containers`, the prompt variable `{{.ContainerPath}}`, the metric `wallfacer_running_containers`, and the variables that begin with `WALLFACER_CONTAINER_CB_`. All of them are about processes of agents.
@@ -91,7 +91,7 @@ Beside this server, the same program contains one for several people, who sign i
 3. **Prepare.** The runner makes a working copy of each folder of the workspace, on the branch `task/` with the first eight letters of the task's id.
 4. **Work.** The runner starts the agent in the working copy, follows its output, and stores it with the tokens and commits. Each start is a turn. An agent that was cut off gets another one.
 5. **Wait.** When the agent has an answer, the task is `waiting`. A small agent writes a summary. The user reads the changes, answers the agent, or has the work tested or reviewed.
-6. **Commit.** When the user or the automation accepts the work, the state is `committing`. The task stands in a line, and when it is its turn the runner commits, puts the work onto the newest commits, checks it if the workspace has a command for that, pushes it if the workspace says so, and moves the user's branch. A conflict goes back to the agent.
+6. **Commit.** When the user or the automation accepts the work, the state is `committing`. The task stands in a line, and when it is its turn the runner commits, puts the work onto the newest commits, runs the [hooks](hooks.md) of the workspace, pushes it if the workspace says so, and moves the user's branch. A conflict goes back to the agent.
 7. **Done.** The working copy is removed and the state is `done`. If the task came from a spec, the spec moves on, usually to a comparison of the spec with the changes.
 
 Steps 2 to 5 are on [Task Lifecycle](task-lifecycle.md), step 6 is on [Working Copies and Git](git-worktrees.md#commit-pipeline), and what happens to the spec is on [Plan Mode](plan-mode.md#when-the-task-is-done).

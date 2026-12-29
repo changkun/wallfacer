@@ -13,7 +13,7 @@ const daily = defineModel<Daily | null>('daily', { required: true });
 /** Minutes. */
 const every = defineModel<number | null>('every', { required: true });
 
-const WAYS = [{ value: 'daily', label: 'At a time' }, { value: 'every', label: 'At an interval' }] as const;
+const WAYS = [{ value: 'daily', label: 'Time of day' }, { value: 'every', label: 'Interval' }] as const;
 const last = ref<Daily>(daily.value ?? { at: '09:00', days: [], zone: zoneHere() });
 const way = computed({
   get: () => (daily.value ? 'daily' : 'every'),
@@ -27,13 +27,13 @@ const change = (part: Partial<Daily>) => { daily.value = { ...daily.value!, ...p
 
 <template>
   <div class="run-times">
-    <AppSegments v-model="way" label="When it runs" :options="WAYS" compact />
+    <AppSegments v-model="way" label="Schedule" :options="WAYS" compact />
     <template v-if="daily">
-      <input type="time" class="field" :value="daily.at" aria-label="The time at which it runs" @input="change({ at: ($event.target as HTMLInputElement).value })">
-      <DaysField :model-value="daily.days ?? []" label="The days on which it runs" @update:model-value="change({ days: $event })" />
+      <input type="time" class="field" :value="daily.at" aria-label="Time" @input="change({ at: ($event.target as HTMLInputElement).value })">
+      <DaysField :model-value="daily.days ?? []" label="Days" @update:model-value="change({ days: $event })" />
       <p v-if="daily.at" class="run-times__words">{{ words(daily) }}</p>
     </template>
-    <MinutesField v-else v-model="every" :presets="INTERVALS" :describe="interval" label="How often" block />
+    <MinutesField v-else v-model="every" :presets="INTERVALS" :describe="interval" label="Repeat every" block />
   </div>
 </template>
 

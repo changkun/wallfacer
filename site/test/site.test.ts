@@ -11,10 +11,13 @@ import { en, zh } from '../src/text.ts';
 const repo = resolve(import.meta.dir, '../..');
 let out: string;
 let pages: Map<string, string>;
+let css: string; // as it is published, with the colors of the console before that of the site
+const own = await Bun.file(resolve(import.meta.dir, '../src/style.css')).text();
 
 beforeAll(async () => {
   out = await mkdtemp(join(tmpdir(), 'wallfacer-site-'));
   pages = await build(out);
+  css = await Bun.file(join(out, 'a', (await readdir(join(out, 'a'))).find((f) => f.startsWith('style.'))!)).text();
 }, 60_000); // the limit of a test is too short for it on a computer with much to do
 afterAll(() => rm(out, { recursive: true, force: true }));
 
@@ -38,17 +41,33 @@ describe('the built site', () => {
     expect(files.filter((f) => !/\.[a-z0-9]{8,}\.[a-z0-9]+$/.test(f))).toEqual([]);
   });
 
-  // Fitted into the frame, the dark film leaves a line at its side that shows the light still.
   test('shows the mark in the theme of the page, and on a tab in that of the browser', () => {
     const start = pages.get('')!;
-    expect(start).toMatch(/class="brand-mark"[^>]*><svg[^]*light-dark\(/);
-    expect(start).toMatch(/rel="icon"[^>]*icon-light\.[^>]*media="\(prefers-color-scheme: light\)"/);
-    expect(start).toMatch(/rel="icon"[^>]*icon\.[^>]*media="\(prefers-color-scheme: dark\)"/);
+    const colors = [...start.match(/class="brand-mark"[^>]*>(<svg[^]*?<\/svg>)/)![1].matchAll(/fill="var\((--[\w-]+)\)"/g)].map((m) => m[1]);
+    expect(colors).toHaveLength(2);
+    for (const color of colors) expect(new Set(css.match(new RegExp(`${color}: #\\w+;`, 'g')))).toHaveProperty('size', 2);
+    for (const theme of ['light', 'dark']) expect(start).toMatch(new RegExp(`rel="icon"[^>]*tab-${theme}\\.[^>]*media="\\(prefers-color-scheme: ${theme}\\)"`));
   });
-  test('fills the frame of the film with the still and the film', async () => {
-    const style = (await readdir(join(out, 'a'))).find((f) => f.startsWith('style.'))!;
-    const css = await Bun.file(join(out, 'a', style)).text();
+  // Fitted into the frame, the dark film leaves a line at its side that shows the light still.
+  test('fills the frame of the film with the still and the film', () => {
     expect(css.match(/\.film-frame > :is\(img, video\) \{[^}]*\}/)?.[0]).toContain('object-fit: cover');
+  });
+
+  // The console owns the colors. A name that it gives up would leave a part of the site without one.
+  test('takes its colors from the console, in both themes', async () => {
+    const tokens = await Bun.file(join(repo, 'frontend/src/styles/tokens.css')).text();
+    for (const ground of tokens.matchAll(/^  --bg: [^;]+;/gm)) expect(css).toContain(ground[0]);
+    const named = new Set([...css.matchAll(/(--[\w-]+):/g), ...[...pages.values()].join().matchAll(/(--[\w-]+):/g)].map((m) => m[1]));
+    const set = new Set([...named, '--done']); // film.ts sets how much of a part has been shown
+    expect([...css.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]).filter((name) => !set.has(name))).toEqual([]);
+  });
+  // Mermaid measures the words of a diagram in the page and they are drawn in a button. With other
+  // spaces between the letters there, the last words did not fit and were cut off.
+  test('sets the letters of a button like those around it', () => {
+    expect(css.match(/^button \{[^}]*\}/m)?.[0]).toContain('letter-spacing: inherit');
+  });
+  test('has flat areas: no gradient and no shadow', () => {
+    expect(own.match(/[\w-]*gradient\(|box-shadow|text-shadow|drop-shadow/g)).toBeNull();
   });
 
   test('keeps the English pages in English, but for the way to the other edition', () => {
@@ -68,20 +87,24 @@ describe('the built site', () => {
 describe('both languages', () => {
   test('describe the same switches, steps and screens', () => {
     const outline = (t: typeof en) => ({
-      switches: t.autonomy.switches.map((s) => s.id), steps: t.autonomy.steps.map((s) => s.id),
-      screens: t.screens.list.map((s) => [s.picture, s.page]), way: t.way.steps.length, parts: t.film.parts.length, planned: t.planned.rows.map((r) => r.spec), facts: t.facts.rows.length, first: t.install.first.steps.map((s) => s.command),
+      switches: t.autonomy.switches.map((s) => s.id), steps: t.autonomy.steps.map((s) => s.id), doers: Object.keys(t.autonomy.by),
+      screens: t.screens.list.map((s) => [s.picture, s.page]), way: t.way.steps.length, parts: t.film.parts.length, facts: t.facts.rows.length, first: t.install.first.steps.map((s) => s.command),
     });
     expect(outline(zh)).toEqual(outline(en));
-  });
-  // Once a plan is built, it belongs to what the page shows and no longer to what comes.
-  test('call planned only what is a draft', async () => {
-    for (const { spec } of en.planned.rows) {
-      expect(await Bun.file(`../specs/${spec}.md`).text().catch(() => 'missing'), spec).toMatch(/^status: drafted$/m);
-    }
   });
   test('have a switch behind every step that Wallfacer can take over', () => {
     const idle = en.autonomy.switches.filter((s) => !en.autonomy.steps.some((step) => doerOf(step.id, [s.id]) === 'wallfacer'));
     expect(idle).toEqual([]);
+  });
+  // Without its script the page still has to be right about the switches that are on when it opens.
+  test('list each step once, under who does it with the switches of the page', () => {
+    for (const text of [en, zh]) {
+      const html = pages.get(text.path)!;
+      const on = [...html.matchAll(/name="(\w+)" checked/g)].map((m) => m[1]);
+      expect(on.length).toBeGreaterThan(0);
+      const listed = [...html.matchAll(/<div data-doer="(\w+)"[^>]*>(.*?)<\/div>/g)].flatMap(([, doer, group]) => [...group.matchAll(/data-step="(\w+)"/g)].map((m) => `${m[1]}: ${doer}`));
+      expect(listed.sort()).toEqual(text.autonomy.steps.map((step) => `${step.id}: ${doerOf(step.id, on)}`).sort());
+    }
   });
   test('say that nobody checks a task when only Submit is on', () => {
     expect([['submit'], ['submit', 'test'], ['submit', 'review'], []].map((on) => doerOf('check', on))).toEqual(['nobody', 'wallfacer', 'wallfacer', 'you']);

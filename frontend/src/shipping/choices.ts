@@ -1,7 +1,8 @@
 // The steps between finished work and its release, what can be chosen for each, and what the
 // repositories of a workspace suggest.
 import type { Workspace } from '../api/types';
-import type { Shipping, ShippingLand, ShippingProposal, ShippingReason, ShippingWhen } from '../api/types.gen';
+import type { Hooks, Shipping, ShippingLand, ShippingProposal, ShippingReason, ShippingWhen } from '../api/types.gen';
+import { withList } from '../hooks/hooks';
 import type { IconName } from '../ui/icons';
 
 export type Proposal = ShippingProposal;
@@ -36,19 +37,25 @@ export function found({ names, reasons }: Pick<Offer, 'names' | 'reasons'>, tag:
   return `${names.join() || (several ? 'Each repository' : 'This repository')} ${says.join(' and ')}.`;
 }
 
-export type Patch = { shipping: Shipping } | { shipping_of: Record<string, Shipping> };
+type Choices = { shipping: Shipping } | { shipping_of: Record<string, Shipping> };
+/** What a person takes or changes. The check is one more hook before a merge. */
+export type Patch = Choices & { check?: string };
+/** What is saved in the workspace for it. */
+export function changeOf({ check, ...choices }: Patch, workspace: Workspace): Choices & { hooks?: Hooks } {
+  return check ? { ...choices, ...withList(workspace, '', 'landing', [...workspace.hooks.landing ?? [], { run: check }]) } : choices;
+}
 
 export interface Offer {
   /** The repositories it is for, or none when it is for the whole workspace. */
   names: string[];
   reasons: ShippingReason[];
   shipping: Shipping;
-  /** What is saved when the person takes it. */
+  check?: string;
   patch: Patch;
 }
 
-export const same = (a: Shipping, b: Shipping) => a.land === b.land && a.check === b.check && a.release === b.release && a.command === b.command;
-const forAll = (reasons: ShippingReason[], shipping: Shipping): Offer => ({ names: [], reasons, shipping, patch: { shipping } });
+export const same = (a: Shipping, b: Shipping) => a.land === b.land && a.release === b.release && a.command === b.command;
+const forAll = (reasons: ShippingReason[], shipping: Shipping, check?: string): Offer => ({ names: [], reasons, shipping, check, patch: { shipping, check } });
 
 /**
  * What to offer the person: one thing when all repositories say the same, else one for each.
@@ -61,7 +68,7 @@ export function offersOf(proposals: Proposal[], workspace: Workspace): Offer[] {
   const [first] = own;
   const agreed = first && own.length === workspace.folders.length && own.every((p) => same(p.shipping, first.shipping));
   return [
-    ...whole.map((p) => forAll(p.reasons, p.shipping)),
+    ...whole.map((p) => forAll(p.reasons, p.shipping, p.check)),
     ...(agreed ? [forAll([...new Set(own.flatMap((p) => p.reasons))], first.shipping)] : own.map((p) => ({
       names: [p.name], reasons: p.reasons, shipping: p.shipping, patch: { shipping_of: { ...workspace.shipping_of, [p.folder]: p.shipping } },
     }))),

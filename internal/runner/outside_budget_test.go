@@ -60,17 +60,17 @@ func TestEdge_AnAgentKnowsItsBudget(t *testing.T) {
 
 	b.say(task, "go on")
 	b.waitForBudget(task, "time: 0 of 45 minutes\ncost: $1.00 of $5.00, without this turn\ntokens: 1.5 million\n")
-	const used = "go on\n\nUsed of the budget of this task: 0 of 45 minutes and $1.00 of $5.00."
-	if second := b.told(1); !strings.Contains(second, used) || strings.Contains(second, about) {
-		t.Errorf("the second turn is told %q, want what is used and the message alone", second)
+	const used = "\n\nUsed of the budget of this task: 0 of 45 minutes and $1.00 of $5.00."
+	if second := b.told(1); !strings.Contains(second, "go on\n\n") || !strings.Contains(second, used) || strings.Contains(second, about) {
+		t.Errorf("the second turn is told %q, want the message and what is used", second)
 	}
 
 	b.workedFor(task, 45*time.Minute)
 	b.StopAgents(task.ID)
 	b.settle()
 	b.tell(task, "finish")
-	up := "finish\n\nThe budget of this task is used up: 45 of 45 minutes and $1.50 of $5.00. Bring the work to an end that can be kept, and say what is left to do."
-	if third := b.told(2); !strings.Contains(third, up) {
+	up := "\n\nThe budget of this task is used up: 45 of 45 minutes and $1.50 of $5.00. Bring the work to an end that can be kept, and say what is left to do."
+	if third := b.told(2); !strings.Contains(third, "finish\n\n") || !strings.Contains(third, up) {
 		t.Errorf("the third turn is told %q, want that the budget is used up", third)
 	}
 	if fourth := b.told(3); !strings.Contains(fourth, "45 of 45 minutes and $2.00 of $5.00") || !strings.Contains(fourth, "Continue where you stopped.") {

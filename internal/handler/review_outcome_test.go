@@ -106,7 +106,7 @@ func TestReviewOutcome_OfEarlierWorkDoesNotCount(t *testing.T) {
 			if task := a.task(t, id); task.ReviewOutcome != "" || task.ReviewReason != "" {
 				t.Errorf("the changed work has the outcome %q because %q", task.ReviewOutcome, task.ReviewReason)
 			}
-			if !a.hasEvent(t, id, store.EventTypeSystem, "What the review came to does not count") {
+			if !a.hasEvent(t, id, store.EventTypeSystem, "Its result was discarded") {
 				t.Error("the timeline does not say that the review does not count")
 			}
 

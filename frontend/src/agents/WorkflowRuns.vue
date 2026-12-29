@@ -35,7 +35,7 @@ const facts = (t: Task) => [ago(t.updated_at, now.value), t.usage.cost_usd && co
 <template>
   <section class="runs" aria-label="Runs">
     <h2>Runs</h2>
-    <p v-if="!all.length" class="runs__none">{{ tasks.loaded ? 'No task has used it yet.' : '' }}</p>
+    <p v-if="!all.length" class="runs__none">{{ tasks.loaded ? 'No runs yet.' : '' }}</p>
     <ul v-else class="card">
       <li v-for="t in listed" :key="t.id" :class="{ on: t.id === shown }">
         <component
@@ -46,7 +46,7 @@ const facts = (t: Task) => [ago(t.updated_at, now.value), t.usage.cost_usd && co
           <span class="runs__name">{{ taskName(t) }}</span>
           <span class="runs__facts" :title="dateTime(t.updated_at, now)">{{ facts(t) }}</span>
         </component>
-        <RouterLink v-if="shown !== undefined" class="icon-btn sm" :to="taskLink(t.id)" :aria-label="`Open “${taskName(t)}”`" title="Open the task"><AppIcon name="forward" :size="13" /></RouterLink>
+        <RouterLink v-if="shown !== undefined" class="icon-btn sm" :to="taskLink(t.id)" :aria-label="`Open “${taskName(t)}”`" title="Open task"><AppIcon name="forward" :size="13" /></RouterLink>
       </li>
     </ul>
     <button v-if="listed.length < all.length" type="button" class="btn quiet at-edge" @click="every = true">Show all {{ plural(all.length, 'run') }}</button>

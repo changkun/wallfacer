@@ -36,11 +36,11 @@ function leave() {
   <div class="task-search-wrapper">
     <AppIcon class="task-search-icon" name="filter" :size="14" />
     <input
-      ref="field" :value="board.filter" type="text" class="task-search-input" aria-label="Filter the tasks"
-      placeholder="Filter" :title="`Words, #tag, or @ to search everything (${hint('filter')})`" autocomplete="off"
+      ref="field" :value="board.filter" type="text" class="task-search-input" aria-label="Filter tasks"
+      placeholder="Filter" :title="`Text or #tag, @ searches everywhere (${hint('filter')})`" autocomplete="off"
       @input="onInput" @keydown.escape.prevent="leave"
     >
-    <button v-if="board.filter" type="button" class="task-search-clear" title="Clear the filter" aria-label="Clear the filter" @click="board.filter = ''; field?.focus()">
+    <button v-if="board.filter" type="button" class="task-search-clear" title="Clear filter" aria-label="Clear filter" @click="board.filter = ''; field?.focus()">
       <AppIcon name="close" :size="12" />
     </button>
   </div>

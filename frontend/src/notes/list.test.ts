@@ -32,8 +32,8 @@ it('lists the notes by day, with what is left to do', async () => {
   ] } });
   expect(days()).toEqual([expect.stringMatching(/ Dec 22$/), expect.stringMatching(/ Dec 21$/)]);
   expect(rows()[0]).toContain('Recording of Dec 22, 15:30');
-  expect(rows()[0]).toContain('Is written up');
-  expect(rows()[1]).toMatch(/^Retro ?2 to do.*Anna and 2 others · We agreed\.$/);
+  expect(rows()[0]).toContain('Summarizing');
+  expect(rows()[1]).toMatch(/^Retro ?2 proposals.*Anna and 2 others · We agreed\.$/);
   expect(control(/^Retro/).getAttribute('href')).toBe('/notes/b');
 });
 
@@ -57,7 +57,7 @@ it('searches once somebody stops typing, and keeps the search while a note is op
   await later(10);
   const { router } = await showing;
   for (const text of ['r', 're', 'retro']) {
-    const input = field('Search the notes') as HTMLInputElement;
+    const input = field('Search notes') as HTMLInputElement;
     input.value = text;
     input.dispatchEvent(new Event('input', { bubbles: true }));
     await later(50);
@@ -69,7 +69,7 @@ it('searches once somebody stops typing, and keeps the search while a note is op
   await later(10);
   await router.push('/notes');
   await later(10);
-  expect((field('Search the notes') as HTMLInputElement).value).toBe('retro');
+  expect((field('Search notes') as HTMLInputElement).value).toBe('retro');
   expect(rows()).toHaveLength(1);
 });
 
@@ -102,11 +102,11 @@ it('keeps what was written until it is saved, for each workspace', async () => {
 it('makes a note of a transcript that is pasted', async () => {
   const { server, router } = await open({ 'GET /notes': { notes: [] }, 'POST /notes': aNote({ id: 'x' }), 'GET /notes/x': aNote({ id: 'x' }) });
   await press('Transcript');
-  expect((control('Make a note') as HTMLButtonElement).disabled).toBe(true);
+  expect((control('Create note') as HTMLButtonElement).disabled).toBe(true);
   await fill(field('Title'), ' Weekly ');
-  await fill(field('When it was'), '2026-12-21T10:00');
+  await fill(field('Date'), '2026-12-21T10:00');
   await fill(field('Transcript'), 'Anna: Hello.');
-  await press('Make a note');
+  await press('Create note');
   expect(server.sent('POST /notes')).toEqual([{ title: 'Weekly', at: new Date(2026, 11, 21, 10).toISOString(), transcript: 'Anna: Hello.' }]);
   expect(dialog()).toBeNull();
   expect(router.currentRoute.value.path).toBe('/notes/x');
@@ -123,13 +123,13 @@ it('keeps the transcript when the server refuses it, and asks before it is lost'
   await open({ 'GET /notes': { notes: [] }, 'POST /notes': new Refusal(413, 'The transcript is too long.', 'transcript_too_long') });
   await press('Transcript');
   await fill(field('Transcript'), 'Anna: Hello.');
-  await press('Make a note');
+  await press('Create note');
   expect(alerts()).toEqual(['The transcript was not saved. The transcript is too long.']);
   expect(textIn(field('Transcript'))).toBe('Anna: Hello.');
   await press('Close');
-  await press('Stay');
+  await press('Keep editing');
   expect(textIn(field('Transcript'))).toBe('Anna: Hello.');
   await press('Close');
-  await press('Leave');
+  await press('Discard');
   expect(dialog()).toBeNull();
 });

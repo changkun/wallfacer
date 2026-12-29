@@ -8,7 +8,7 @@ It has three tabs:
 
 - **Agenda** lists the next two weeks. Days with nothing on them are left out. **Show more** goes on with the next day that has something. It is not there when nothing else is planned for the next 60 days.
 - **Week** shows seven days with their hours, from 8:00 to 20:00 or longer when something is earlier or later. On a phone it shows three days. Click a free place to add something there, and an event to open it beside its place.
-- **Routines** lists the tasks that start again and again. See [Routines](routines.md).
+- **Routines** lists the tasks that start again and again, by name. See [Routines](routines.md).
 
 Your events are the same in every workspace. The tasks and routines are those of the workspace that is open. A routine is on each day on which it will run, at its time. One that runs several times a day is listed once a day, as **All day**. A routine that is paused is not there.
 
@@ -16,8 +16,8 @@ Your events are the same in every workspace. The tasks and routines are those of
 
 Beside the agenda is what you should look at besides your events. It covers all your workspaces, and each line opens in its own:
 
-- **Waits for you**: a task that waits for you or has failed, and accepted work that cannot be merged, and a task that others have [written about](team.md#writing-about-a-task) or ask you to take. What usually goes on by itself appears after ten minutes.
-- **To decide**: [notes](notes.md) with a proposal that you have not decided on.
+- **Waiting for you**: a task that waits for you or has failed, and accepted work that cannot be merged, and a task that others have [written about](team.md#writing-about-a-task) or ask you to take. What usually goes on by itself appears after ten minutes.
+- **Proposals**: [notes](notes.md) with a proposal that you have not decided on.
 - **Merged since yesterday**: the tasks that were merged today or yesterday.
 
 A part with nothing in it is not there. An event that you open in the agenda takes the place of all three.
@@ -26,14 +26,14 @@ To be told of this once a day, together with the number of your events, switch o
 
 ## Adding something
 
-Press **New entry**, choose what to add, and say what it is and when:
+Press **New event**, choose the type, and enter a title and a time:
 
 | Choice | What it adds |
 |---|---|
-| **Event** | Something that takes place. Choose with it [what should happen](#what-happens-at-an-event), such as a reminder, a brief before it or a task that starts when it begins. |
-| **Task** | A task on the [board](board.md) that an agent starts at that time. With **Again and again** it becomes a routine, which makes a new task each time. |
+| **Event** | Something that takes place. It can have [automations](#what-happens-at-an-event), such as a reminder, a brief before it or a task that starts when it begins. |
+| **Task** | A task on the [board](board.md) that an agent starts at that time. With **Repeats** it becomes a routine, which makes a new task each time. |
 
-A task starts at its time without the switch **Implement** of the [automation](automation.md), and so do the tasks of a routine. If Wallfacer was not running then, the task starts up to twelve hours late. After that it stays in the backlog, and its card says so.
+A task starts at its time without the switch **Start tasks from the backlog** of the [automation](automation.md), and so do the tasks of a routine. If Wallfacer was not running then, the task starts up to twelve hours late. After that it stays in the backlog, and its card says so.
 
 An event is kept by Wallfacer itself, on this computer. If you have [connected a calendar](calendars.md#changing-events-in-a-calendar) that can be changed, **Calendar** lets you put the event there instead, so that you also see it on your phone. Wallfacer remembers what you chose last. An event that is more than 60 days ahead is in that calendar at once, and on the schedule from 60 days before.
 
@@ -41,27 +41,27 @@ An event can take whole days, and it can repeat on days of the week, with or wit
 
 ## What happens at an event
 
-Choose what Wallfacer does at an event when you add it, or open one that is there. This works for your own events and for those of a connected calendar. For an event that repeats, the choice holds for each time, or with **Only this time** for one of them.
+Choose what Wallfacer does at an event when you add it, or open one that is there. This works for your own events and for those of a connected calendar. For an event that repeats, the choice holds for each time, or with **This event** for one of them.
 
 | Choice | What it does |
 |---|---|
-| **Remind me** | Tells you some time before it. |
-| **Write a brief before it** | An agent writes a page about where things stand, 20 minutes before the event, or at 9:00 for a whole day. |
-| **Open a note when it begins** | Makes a [note](notes.md) with the title and the people of the event, and tells you where it is. |
-| **Write the note up afterwards** | An agent [writes the note up](notes.md#having-it-written-up) five minutes after the end, or when its [recording](notes.md#recording) is written down. Nothing happens when the note is empty. |
-| **Start a task when it begins** | Makes a task from the text you give and starts it as soon as there is room for it. |
+| **Reminder** | Notifies you some time before it. |
+| **Write a brief before** | An agent writes a page about where things stand, 20 minutes before the event, or at 9:00 for a whole day. |
+| **Create a note at the start** | Makes a [note](notes.md) with the title and the people of the event, and tells you where it is. |
+| **Summarize the note afterwards** | An agent [summarizes the note](notes.md#summarizing-a-note) five minutes after the end, or when its [recording](notes.md#recording) is transcribed. Nothing happens when the note is empty. |
+| **Start a task at the start** | Makes a task from the text you give and starts it as soon as there is room for it. |
 
-Nothing of this happens unless you choose it. You are told when a brief, a note or a write-up is ready. It takes place in the workspace that was open when you chose it, whether or not that one is open at the time.
+Nothing of this happens unless you choose it. You are told when a brief, a note or a summary is ready. It takes place in the workspace that was open when you chose it, whether or not that one is open at the time.
 
-**Open its note** opens the note of an event at any time, and makes it when there is none yet. If the event is moved, a note without text moves with it.
+**Open note** opens the note of an event at any time, and makes it when there is none yet. If the event is moved, a note without text moves with it.
 
 The agent gets only the text that you wrote for the task, and not that of the event, which may come from somebody else.
 
-If Wallfacer was not running at the time, a note can still be written up for 20 hours after the event, and a task can start until the event is over, or for an hour. A brief is not begun any more five minutes after the start, and no note is made once the event is over.
+If Wallfacer was not running at the time, a note can still be summarized for 20 hours after the event, and a task can start until the event is over, or for an hour. A brief is not begun any more five minutes after the start, and no note is made once the event is over.
 
 ## Reminders
 
-Open an event to change when you are reminded of it. An event that repeats is reminded of each time; choose **Only this time** to change one of them alone.
+Open an event to change when you are reminded of it. An event that repeats is reminded of each time; choose **This event** to change one of them alone.
 
 You see a reminder in the open page. To see it while you look at something else, allow notifications when the browser asks; it asks when you set the first reminder. [Settings › Notifications](configuration.md#notifications) has other things that you can be told, such as that a task waits for you. While no page is open, Linux shows the reminder by itself. On macOS and Windows it waits for the next page that you open, for up to an hour, so leave a page open or connect [Slack](configuration.md#slack-while-you-are-away).
 
@@ -73,13 +73,13 @@ Open an event and press the pencil to change it. The menu beside it deletes the 
 
 Events of a connected calendar can be changed in the same way if [the calendar allows it](calendars.md#changing-events-in-a-calendar). The change is made in the calendar itself. Three things are different there:
 
-- For an event that repeats, the pencil asks whether you want to change **Only this one** or **All of the series**.
+- For an event that repeats, the pencil asks whether you want to **Edit this event** or **Edit all events**.
 - A series can repeat in ways that Wallfacer does not offer, for example on every second Tuesday. You can change everything about it except its days.
 - The text under **Notes** is shown without its formatting. The formatting is lost when you change this text, and stays when you change anything else.
 
 If the event was changed elsewhere since you opened it, Wallfacer does not write over that. It says so, and you can open the event again to see how it is now. If the calendar service does not answer in time, Wallfacer cannot know whether the change was made. Look at the schedule before you try again.
 
-An event with a sentence in place of the pencil can only be changed in its calendar. What should happen at it is set here for every event.
+An event with a sentence in place of the pencil can only be changed in its calendar. Its automations are set here for every event.
 
 A task and a routine are changed where they always were: choose one in the agenda to open it.
 

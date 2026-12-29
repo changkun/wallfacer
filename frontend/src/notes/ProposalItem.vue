@@ -31,11 +31,11 @@ const same = computed(() => {
   return { what: 'task', name: task ? taskName(task) : '', to: task ? taskLink(task.id) : null };
 });
 
-const making = useAction(async () => emit('change', await makeTask(props.note.id, props.proposal.id)), { failed: 'The task was not made.' });
+const making = useAction(async () => emit('change', await makeTask(props.note.id, props.proposal.id)), { failed: 'The task was not created.' });
 const dismissing = useAction(async () => emit('change', await dismiss(props.note.id, props.proposal.id, true)), { failed: 'The proposal was not dismissed.' });
 const busy = computed(() => making.busy() || dismissing.busy());
 const isSpec = computed(() => props.proposal.kind === 'spec');
-const instead = computed(() => [isSpec.value ? { id: 'task' as const, label: 'Make a task instead' } : { id: 'spec' as const, label: 'Write a spec instead' }]);
+const instead = computed(() => [isSpec.value ? { id: 'task' as const, label: 'Create task instead' } : { id: 'spec' as const, label: 'Create spec instead' }]);
 const act = (kind: 'task' | 'spec') => (kind === 'spec' ? draft.askForSpec(props.proposal) : void making.run());
 </script>
 
@@ -47,13 +47,13 @@ const act = (kind: 'task' | 'spec') => (kind === 'spec' ? draft.askForSpec(props
     <p v-else class="proposal__prompt proposal__prompt--folded">{{ prompt }}</p>
     <button v-if="prompt.length > FOLDED" type="button" class="btn quiet at-edge" :aria-expanded="whole" @click="whole = !whole">{{ whole ? 'Show less' : 'Show all' }}</button>
     <blockquote v-if="proposal.source">“{{ proposal.source }}”</blockquote>
-    <p v-if="!proposal.found" class="proposal__small proposal__doubt"><AppIcon name="alert" :size="12" /> Not found in the note or its transcript</p>
-    <p v-if="proposal.task" class="proposal__small">Its task was deleted, or you cannot see it.</p>
+    <p v-if="!proposal.found" class="proposal__small proposal__doubt"><AppIcon name="alert" :size="12" /> Quote not found in the note</p>
+    <p v-if="proposal.task" class="proposal__small">Its task was deleted or is not visible to you.</p>
     <p v-if="same" class="proposal__small">
-      There is a {{ same.what }} for this already<template v-if="same.to">: <RouterLink class="link" :to="same.to">{{ same.name }}</RouterLink></template>
+      A similar {{ same.what }} exists<template v-if="same.to">: <RouterLink class="link" :to="same.to">{{ same.name }}</RouterLink></template>
     </p>
     <div class="proposal__actions">
-      <button type="button" class="btn sm quiet lead" :disabled="busy" @click="act(proposal.kind)">{{ isSpec ? 'Write a spec' : 'Make a task' }}</button>
+      <button type="button" class="btn sm quiet lead" :disabled="busy" @click="act(proposal.kind)">{{ isSpec ? 'Create spec' : 'Create task' }}</button>
       <button type="button" class="btn quiet" @click="draft.discuss(note, proposal)">Discuss</button>
       <button type="button" class="btn quiet" :disabled="busy" @click="dismissing.run()">Dismiss</button>
       <AppMenu :items="instead" :label="`More for “${proposal.title}”`" button-class="icon-btn sm" :disabled="busy" @select="act" />

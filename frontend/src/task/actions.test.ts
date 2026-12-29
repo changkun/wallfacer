@@ -106,7 +106,7 @@ describe('doing it', () => {
       'GET /tasks/old': aTask({ id: 'old', title: 'Old', status: 'done', archived: true }),
       'PATCH /tasks/a': aTask({ id: 'a', status: 'in_progress' }),
     });
-    expect(await run(task, 'start', false)).toEqual({ done: false, question: '“Ship” waits for work that is not done: “Build”.' });
+    expect(await run(task, 'start', false)).toEqual({ done: false, question: '“Ship” is blocked by unfinished tasks: “Build”.' });
     expect(server.sent('PATCH /tasks/a')).toEqual([]);
     expect((await run(task, 'start', true)).done).toBe(true);
   });
@@ -114,7 +114,7 @@ describe('doing it', () => {
   it('says why nothing happened', async () => {
     serve({ 'PATCH /tasks/a': new Refusal(409, 'Five tasks run already.') });
     expect((await run(aTask({ id: 'a' }), 'start')).done).toBe(false);
-    expect(toasts()).toEqual(['error: Nothing was changed. Five tasks run already.']);
+    expect(toasts()).toEqual(['error: The task was not changed. Five tasks run already.']);
   });
 
   it('does one thing with a task at a time', async () => {
@@ -128,7 +128,7 @@ describe('doing it', () => {
     const server = serve({ 'POST /tasks/a/done': {} });
     expect(await run(aTask({ id: 'a', status: 'waiting' }), 'done')).toEqual({ done: true, question: undefined });
     const stopped = aTask({ id: 'a', status: 'waiting', landing: { accepted_at: '', stop: { problem: 'message', text: 'No agent could write the message.' } } });
-    expect((await run(stopped, 'done', true, ' app: greet ')).question).toContain('Leave it empty to let an agent try again.');
+    expect((await run(stopped, 'done', true, ' app: greet ')).question).toContain('Leave empty to try again.');
     await run(stopped, 'done', true, '');
     expect((await run(stopped, 'done', false)).done).toBe(false);
     expect(server.sent('POST /tasks/a/done')).toEqual([{}, { message: 'app: greet' }, { message: '' }]);
@@ -178,7 +178,7 @@ describe('doing it', () => {
     it('asks nothing where there is no exception', async () => {
       serve({ 'POST /tasks/a/done': against('review', false) });
       expect((await run(aTask({ id: 'a', ...work }), 'done')).question).toBeUndefined();
-      expect(toasts()).toEqual(['error: Nothing was changed. A rule is against it.']);
+      expect(toasts()).toEqual(['error: The task was not changed. A rule is against it.']);
     });
 
     it('lands work as the workspace has chosen, where the rule has another way', async () => {
@@ -210,7 +210,7 @@ describe('doing it', () => {
     const landed = aTask({ id: 'a', title: 'Ship', status: 'done', commit_hashes: { '/code/tally': 'c1' } });
     tasks.replace([landed]);
     let status: Task['status'] = 'committing';
-    const server = serve({ 'POST /tasks/a/take-back': () => aTask({ id: 'b', title: 'Revert: Ship', takes_back: 'a', status }) });
+    const server = serve({ 'POST /tasks/a/take-back': () => aTask({ id: 'b', title: 'Revert “Ship”', takes_back: 'a', status }) });
     expect((await run(landed, 'take-back', false)).question).toContain('A new task reverts the changes of “Ship” in tally');
     expect(server.calls).toEqual([]);
     expect(actions.offered(landed)).toContain('take-back');
@@ -254,11 +254,11 @@ describe('doing it', () => {
   it('asks before the changes of an agent are lost', async () => {
     serve({ 'PATCH /tasks/a': aTask({ id: 'a', status: 'cancelled' }), 'DELETE /tasks/a': null });
     const working = aTask({ id: 'a', title: 'Ship', status: 'waiting', ...copy });
-    expect((await run(working, 'cancel', false)).question).toContain('The changes that the agent made for “Ship” are thrown away.');
+    expect((await run(working, 'cancel', false)).question).toContain('The agent’s changes for “Ship” will be discarded.');
     expect((await run(working, 'delete', false)).question).toContain('moves to the trash');
     expect((await run(aTask({ id: 'a' }), 'delete')).question).toBeUndefined();
     const onHost = aTask({ id: 'a', title: 'Ship', ...onGitHub(7), ...copy });
-    expect((await run(onHost, 'cancel', false)).question).toContain('are thrown away. Its pull request #7 stays open on GitHub.');
+    expect((await run(onHost, 'cancel', false)).question).toContain('will be discarded. Its pull request #7 stays open on GitHub.');
     expect((await run({ ...onHost, ...onGitHub(7, 9) }, 'delete', false)).question).toContain('Its pull requests #7 and #9 stay open on GitHub.');
   });
 
@@ -272,7 +272,7 @@ describe('doing it', () => {
     await run(task, 'archive');
     expect(tasks.tasks).toEqual([]);
     await run(task, 'delete');
-    expect(toasts()).toEqual(['success: “Ship” is archived.', 'success: “Ship” is in the trash.']);
+    expect(toasts()).toEqual(['success: “Ship” was archived.', 'success: “Ship” was moved to the trash.']);
     for (const toast of [...useToastStore().toasts]) toast.action!.run();
     await vi.waitFor(() => expect(server.sent('PATCH /tasks/a')).toEqual([{ archived: true }, { archived: false }, { deleted: false }]));
     await settle();

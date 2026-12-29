@@ -3,7 +3,7 @@
 // the summary of what they did and, once it is done, its commits. Everything
 // comes from the one story, so that no two screens disagree about it.
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { later } from './clock.mjs';
 import { git } from './workspace.mjs';
@@ -153,6 +153,14 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
     });
   }
 
+  if (story.evidence) {
+    mkdirSync(join(dir, 'evidence'));
+    json(join(dir, 'evidence', 'evidence.json'), story.evidence);
+    for (const { file } of story.evidence.filter((e) => e.file)) copyFileSync(new URL(`./evidence/${file}`, import.meta.url), join(dir, 'evidence', file));
+    const open = story.evidence.filter((e) => e.by === 'none').length;
+    task.evidence = { shown: story.evidence.length - open, ...(open && { not_checked: open }) };
+  }
+
   if (turns.length) {
     move('', story.routine ? 'in_progress' : 'backlog', story.routine ? 'system' : 'user');
     span('container_run', 'title', 3, () => { spend(1, 'title', 0.002); });
@@ -174,7 +182,7 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
     } else if (test && !story.workflow) {
       move('waiting', 'in_progress', 'user');
       event('span_end', { phase: 'feedback_waiting', label: 'feedback_waiting' });
-      event('system', { result: 'A test of the work was started.', test_prompt: '' });
+      event('system', { result: 'Test started', test_prompt: '' });
       task.test_run_start_turn = i;
     }
     const reached = now;
@@ -264,7 +272,7 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
 
 /** The record of a review, below the working copy of the task. */
 function writeReview({ id, review }, { copy, event, wait, spend, task, turns, now }) {
-  event('system', { result: 'A review of the work was started with 1 reviewer.' });
+  event('system', { result: 'Review started with 1 reviewer' });
   const begun = now();
   const name = `${begun.toISOString().replace(/[-:]|\.\d+/g, '')}-${id.slice(0, 6)}`;
   const session = join(copy.path, '..', '.review', 'sessions', name);

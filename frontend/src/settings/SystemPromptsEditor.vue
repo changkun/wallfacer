@@ -16,17 +16,17 @@ import { useUnsaved } from './unsaved';
 
 const emit = defineEmits<{ close: [] }>();
 
-const PROMPTS: Record<string, { label: string; when: string }> = {
-  task_prompt_refine: { label: 'Refine a prompt', when: 'Turns a short prompt into a full task description.' },
-  title: { label: 'Write a title', when: 'Names a task that was created without a title.' },
-  test_verification: { label: 'Test a change', when: 'Checks the result of a task against its prompt and criteria.' },
-  conflict_resolution: { label: 'Resolve conflicts', when: 'Runs when rebasing a task causes conflicts.' },
-  commit_message: { label: 'Write a commit message', when: 'Runs when the changes of a task are committed.' },
-  oversight: { label: 'Summarize a task', when: 'Writes the summary of what the agent did.' },
-  spec_system_empty: { label: 'Plan, without specs', when: 'Added while the workspace has no specs.' },
-  spec_system_nonempty: { label: 'Plan, with specs', when: 'Added when the workspace has specs.' },
+const PROMPTS: Record<string, string> = {
+  task_prompt_refine: 'Refine a prompt',
+  title: 'Write a title',
+  test_verification: 'Test a change',
+  conflict_resolution: 'Resolve conflicts',
+  commit_message: 'Write a commit message',
+  oversight: 'Summarize a task',
+  spec_system_empty: 'Plan, without specs',
+  spec_system_nonempty: 'Plan, with specs',
 };
-const labelOf = (name: string) => PROMPTS[name]?.label ?? name.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase());
+const labelOf = (name: string) => PROMPTS[name] ?? name.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase());
 
 const config = useConfigStore();
 const dialog = useDialogStore();
@@ -64,7 +64,7 @@ const restoring = useAction(async (name: string) => {
 const lost = 'The changes to this prompt are lost.';
 useUnsaved(() => draft.value !== null, lost);
 const mayLeave = () => draft.value === null || dialog.confirm({
-  title: 'Leave without saving?', message: lost, confirmLabel: 'Leave', cancelLabel: 'Keep editing', danger: true,
+  title: 'Discard changes?', message: lost, confirmLabel: 'Discard', cancelLabel: 'Keep editing', danger: true,
 });
 async function choose(name: string) {
   if (!(await mayLeave())) return;
@@ -95,10 +95,9 @@ const error = computed(() => saving.error.value || restoring.error.value);
         <div class="prompts-bar">
           <AppSelect :model-value="current.name" :options="options" aria-label="System prompt" @update:model-value="choose" />
         </div>
-        <p class="prompts-when">{{ PROMPTS[current.name]?.when }}</p>
         <MarkdownField v-model="text" class="prompts-text" small :rows="16" :label="labelOf(current.name)" @keydown="onKeydown" />
         <p v-if="error" class="prompts-error" role="alert">{{ error }}</p>
-        <p v-if="folder && current.has_override" class="prompts-when">Saved in {{ folder }}</p>
+        <p v-if="folder && current.has_override" class="prompts-place">Saved in {{ folder }}</p>
       </template>
     </LoadState>
     <template #foot>
@@ -115,14 +114,14 @@ const error = computed(() => saving.error.value || restoring.error.value);
   align-items: center;
   gap: 10px;
 }
-.prompts-when {
+.prompts-place {
   margin: 10px 0;
   font-size: var(--fs-sm);
   line-height: 1.45;
   color: var(--ink-3);
   overflow-wrap: anywhere;
 }
-.prompts-when:last-child {
+.prompts-place:last-child {
   margin-bottom: 0;
 }
 .prompts-text {

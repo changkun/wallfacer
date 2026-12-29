@@ -15,11 +15,11 @@ import (
 
 var (
 	failChangesQuestion = newFailure(http.StatusBadRequest, "shipping_changes_question_invalid",
-		"This list has no such part. Load the page again.")
+		"This list has no such part. Reload the page.")
 	failChangesRelease = newFailure(http.StatusNotFound, "release_not_found",
 		"This repository has no such release.")
 	failChangesUnread = newFailure(http.StatusInternalServerError, "shipping_changes_not_read",
-		"The commits of this repository could not be read. The server log has the reason.")
+		"The commits of this repository could not be read. See the server log.")
 )
 
 // GetShippingChanges answers with a part of what came with a release of a repository, or of

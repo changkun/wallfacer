@@ -30,8 +30,8 @@ const tilesOf = (s: StatsResponse) => [
 const breakdowns = computed(() => {
   const s = spending.data.value?.figures;
   return s ? [
-    { title: 'By kind of work', of: 'Work', rows: byWork(s) },
-    { title: 'By status of the task', of: 'Status', rows: byStatus(s) },
+    { title: 'By activity', of: 'Activity', rows: byWork(s) },
+    { title: 'By task status', of: 'Status', rows: byStatus(s) },
     { title: 'By folder', of: 'Folder', rows: byFolder(s) },
   ] : [];
 });
@@ -64,11 +64,11 @@ const nothing = (s: StatsResponse) => usedNothing(totalOf(s)) && !chats(s).lengt
           </template>
         </FigureTable>
         <FigureTable
-          v-if="failures(value).length" title="Why tasks failed" note="Also tasks that worked when they were tried again" of="Reason"
+          v-if="failures(value).length" title="Why tasks failed" note="Includes tasks that succeeded on a retry" of="Reason"
           :columns="['Tasks', 'Cost']" :rows="failures(value)"
         />
         <FigureTable
-          v-if="chats(value).length" title="Chats" note="Of all workspaces" of="Workspace" :columns="CHAT_COLUMNS" :rows="chats(value)"
+          v-if="chats(value).length" title="Chats" note="All workspaces" of="Workspace" :columns="CHAT_COLUMNS" :rows="chats(value)"
         >
           <template #cell="{ row, column }">
             <Trend v-if="CHAT_COLUMNS[column] === 'Trend'" :costs="row.costs" />

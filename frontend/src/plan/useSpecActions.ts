@@ -27,7 +27,7 @@ export function useSpecActions() {
   const simple = (verb: Verb, failed: string, done?: string) => useAction((spec: Spec) => transition(verb, spec), { failed, done });
   const validate = simple('validate', 'The spec was not validated.');
   const reopen = simple('unstale', 'The spec was not reopened.');
-  const addHeader = simple('migrate', 'The spec header was not added.', 'The file has a spec header now, as a draft.');
+  const addHeader = simple('migrate', 'The spec header was not added.', 'Header added. The spec is a draft.');
   const complete = simple('force-complete', 'The spec was not marked as complete.');
 
   const answerStale = (verb: 'stale' | 'dismiss-stale', failed: string) => useAction(async (spec: Spec) => {
@@ -35,7 +35,7 @@ export function useSpecActions() {
     await specs.findStale();
   }, { failed });
   const markStale = answerStale('stale', 'The spec was not marked as stale.');
-  const keepAsIs = answerStale('dismiss-stale', 'This was not saved.');
+  const keepAsIs = answerStale('dismiss-stale', 'The spec was not updated.');
 
   const archive = useAction((spec: Spec) => transition('archive', spec), {
     failed: 'The spec was not archived.',
@@ -51,7 +51,7 @@ export function useSpecActions() {
   const undispatch = useAction(async (spec: Spec) => {
     await call('POST /specs/transition', { body: { action: 'undispatch', workspace: spec.workspace, paths: [spec.path] } });
     await specs.fetchTree();
-  }, { failed: 'The spec was not taken back from the board.' });
+  }, { failed: 'The spec was not undispatched.' });
 
   const all = [validate, reopen, addHeader, complete, markStale, keepAsIs, archive, unarchive, undispatch];
 
@@ -70,8 +70,8 @@ export function useSpecActions() {
     async archive(spec: Spec) {
       const under = below(specs.tree, spec);
       const ok = !under.length || await dialog.confirm({
-        title: `Archive this spec and the ${under.length === 1 ? 'spec' : plural(under.length, 'spec')} under it?`,
-        message: `${listed(under.map(nameOf))} ${under.length === 1 ? 'is' : 'are'} archived with it. Archived specs are kept, but left out of the list and of the checks.`,
+        title: `Archive this spec and ${plural(under.length, 'sub-spec')}?`,
+        message: `This also archives ${listed(under.map(nameOf))}.`,
         confirmLabel: 'Archive',
       });
       if (ok) await archive.run(spec);
@@ -80,9 +80,9 @@ export function useSpecActions() {
     async undispatch(spec: Spec, unfinished: boolean) {
       const ok = await dialog.confirm({
         title: `Undispatch “${nameOf(spec)}”?`,
-        message: unfinished ? 'Its task is cancelled, and an agent that works on it is stopped. The spec stays validated.' : 'The spec is no longer linked to its task, and stays validated.',
-        confirmLabel: unfinished ? 'Cancel the task' : 'Undispatch',
-        cancelLabel: 'Keep it',
+        message: unfinished ? 'This cancels its task and stops the agent. The spec stays validated.' : 'This removes the link to its task. The spec stays validated.',
+        confirmLabel: unfinished ? 'Cancel task' : 'Undispatch',
+        cancelLabel: 'Keep task',
         danger: unfinished,
       });
       if (ok) await undispatch.run(spec);
@@ -91,7 +91,7 @@ export function useSpecActions() {
     async markComplete(spec: Spec) {
       const ok = await dialog.confirm({
         title: `Mark “${nameOf(spec)}” as complete?`,
-        message: 'The work is then not compared with the spec.',
+        message: 'The work will not be checked against the spec.',
         confirmLabel: 'Mark as complete',
       });
       if (ok) await complete.run(spec);
@@ -100,7 +100,7 @@ export function useSpecActions() {
     async breakDown(spec: Spec) {
       const ok = await dialog.confirm({
         title: `Break down “${nameOf(spec)}”?`,
-        message: 'An agent splits it into smaller specs. You can follow it in the chat.',
+        message: 'An agent splits it into smaller specs, in the chat.',
         confirmLabel: 'Break down',
       });
       if (ok) chat.say('/break-down');

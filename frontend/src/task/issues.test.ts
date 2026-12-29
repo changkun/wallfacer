@@ -36,7 +36,7 @@ beforeEach(() => {
 });
 
 const says = () => document.body.textContent!.replace(/\s+/g, ' ');
-const prompt = () => field('What the agent should do');
+const prompt = () => field('Prompt');
 const search = () => field('Find an issue') as HTMLInputElement;
 const rows = () => [...document.querySelectorAll('[role="option"]')].map((row) => [...row.children].map(wordsOf).join(' ').trim());
 /** The box with this text beside it. */
@@ -64,16 +64,16 @@ describe('a task for an issue', () => {
   it('has the text of the issue, its title, and closes it', async () => {
     const s = server();
     await open();
-    await press('From an issue');
-    expect(rows()).toEqual(['#3 The export has the wrong week Yours', '#12 It is slow with many rows anna', '#9 Dark mode Has a task']);
+    await press('From issue');
+    expect(rows()).toEqual(['#3 The export has the wrong week Yours', '#12 It is slow with many rows anna', '#9 Dark mode Already a task']);
     await key(search(), 'Enter');
     expect(textIn(prompt())).toBe('Resolve the issue #3 of acme/app.');
     expect(rows()).toEqual([]);
     expect(control(/^#3 The export/).getAttribute('href')).toBe(`${APP}/issues/3`);
     // Such a task is one, and there is one issue for it.
-    expect(says()).not.toMatch(/one for each paragraph|From an issue/);
+    expect(says()).not.toMatch(/one per paragraph|From issue/);
 
-    await press('Add the task');
+    await press('Add task');
     expect(s.sent('POST /tasks')).toEqual([{
       prompt: 'Resolve the issue #3 of acme/app.', title: 'The export has the wrong week',
       about: { kind: 'issue', source: 'acme/app', id: '3', title: 'The export has the wrong week', url: `${APP}/issues/3`, closes: true },
@@ -85,30 +85,30 @@ describe('a task for an issue', () => {
     const s = server();
     await open();
     await fill(prompt(), 'Look at the time zone first.');
-    await press('From an issue');
+    await press('From issue');
     await key(search(), 'Enter');
     expect(textIn(prompt())).toBe('Look at the time zone first.\n\nResolve the issue #3 of acme/app.');
     box('Close when the work is merged').click();
     await settle();
     expect(useNewTaskStore().form.about?.closes).toBe(false);
 
-    await press('The task is not for this issue');
-    await press('Add the task');
+    await press('Remove issue');
+    await press('Add task');
     expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Look at the time zone first.\n\nResolve the issue #3 of acme/app.' }]);
   });
 
   it('finds an issue by its words, its author and its number', async () => {
     const s = server();
     await open();
-    await press('From an issue');
+    await press('From issue');
     await fill(search(), 'slow anna');
     expect(rows()).toEqual(['#12 It is slow with many rows anna']);
     await fill(search(), 'nothing like it');
     expect(rows()).toEqual([]);
-    expect(says()).toContain('No open issue matches.');
+    expect(says()).toContain('No matching issues.');
     // One that is closed, or that is not among the newest, is found by its number.
     await fill(search(), '#1');
-    expect(rows()).toEqual(['#1 By its number', '#12 It is slow with many rows anna']);
+    expect(rows()).toEqual(['#1 By number', '#12 It is slow with many rows anna']);
     await key(search(), 'Enter');
     expect(s.calls.find((c) => c.call === 'GET /issues/text')!.query).toEqual({ url: `${APP}/issues/1` });
   });
@@ -117,23 +117,23 @@ describe('a task for an issue', () => {
     openWorkspace('one', ['/srv/app', '/srv/docs'], { github: [APP, DOCS] });
     server({ issues: [issue('acme/app', 3, 'The wrong week')], unread: [{ tracker: 'github', sources: ['acme/docs'], code: 'issues_forbidden', message: 'The app may not read issues.' }] });
     await open();
-    await press('From an issue');
+    await press('From issue');
     expect(rows()).toEqual(['acme/app#3 The wrong week bob']);
-    expect(says()).toContain('Those of acme/docs are missing. The app may not read issues.');
+    expect(says()).toContain('Issues from acme/docs could not be loaded. The app may not read issues.');
     await fill(search(), '3');
-    expect(rows()).toEqual(['acme/app#3 The wrong week bob', 'acme/docs#3 By its number']);
+    expect(rows()).toEqual(['acme/app#3 The wrong week bob', 'acme/docs#3 By number']);
   });
 
   it('takes an address in place of itself, also from another repository', async () => {
     const s = server();
     await open();
     await fill(prompt(), `${HOST}/acme/ideas/issues/7#issuecomment-1`);
-    await press('Take the text of this issue');
+    await press('Import issue');
     expect(textIn(prompt())).toBe('Resolve the issue #7 of acme/ideas.');
     expect(control(/^acme\/ideas#7/)).toBeTruthy();
     // No commit of this workspace can close it.
     expect(says()).not.toContain('Close when the work is merged');
-    await press('Add the task');
+    await press('Add task');
     expect((s.sent('POST /tasks')[0] as { about: TaskAbout }).about.closes).toBe(false);
   });
 
@@ -142,7 +142,7 @@ describe('a task for an issue', () => {
     await open();
     for (const text of ['https://example.com/acme/app/issues/7', `${APP}/pull/7`, `See ${APP}/issues/7`]) {
       await fill(prompt(), text);
-      expect(control('From an issue'), text).toBeTruthy();
+      expect(control('From issue'), text).toBeTruthy();
     }
   });
 
@@ -150,68 +150,68 @@ describe('a task for an issue', () => {
     server(LIST, { 'GET /issues/text': new Refusal(404, 'GitHub has no such issue.', 'issue_not_found') });
     await open();
     await fill(prompt(), 'Greet');
-    await press('From an issue');
+    await press('From issue');
     await fill(search(), '404');
     await key(search(), 'Enter');
-    expect(alerts()).toContain('The issue could not be read. GitHub has no such issue.');
+    expect(alerts()).toContain('The issue could not be loaded. GitHub has no such issue.');
     expect(textIn(prompt())).toBe('Greet');
     await fill(prompt(), `${APP}/issues/404`);
     await key(search(), 'Escape');
-    await press('Take the text of this issue');
-    expect(alerts()).toContain('The issue could not be read. GitHub has no such issue.');
+    await press('Import issue');
+    expect(alerts()).toContain('The issue could not be loaded. GitHub has no such issue.');
   });
 
   it('says why there is no list', async () => {
     let answer: Refusal | IssueList = new Refusal(401, 'Not connected.', 'github_not_connected');
     server(() => answer);
     await open();
-    await press('From an issue');
-    expect(says()).toContain('GitHub is not connected.');
-    expect(control('settings').getAttribute('href')).toBe('/settings?tab=github');
+    await press('From issue');
+    expect(says()).toContain('Connect GitHub to see its issues.');
+    expect(control('Connect GitHub').getAttribute('href')).toBe('/settings?tab=github');
     await key(search(), 'Escape');
     answer = new Refusal(403, 'The app may not read issues.', 'issues_forbidden');
-    await press('From an issue');
+    await press('From issue');
     expect(alerts().join()).toContain('The issues could not be loaded. The app may not read issues.');
     answer = { issues: [], unread: [] };
     await press('Try again');
-    expect(says()).toContain('There is no open issue.');
+    expect(says()).toContain('No open issues.');
   });
 
   it('is offered where there can be one', async () => {
     server();
     openWorkspace('one', ['/srv/app'], { github: [] });
     await open();
-    expect(says()).not.toContain('From an issue');
+    expect(says()).not.toContain('From issue');
     openWorkspace('one', ['/srv/app'], { github: [APP] });
     await settle();
-    expect(says()).toContain('From an issue');
+    expect(says()).toContain('From issue');
     openWorkspace('one', ['/srv/app'], { github: [], linear: true });
     await settle();
-    expect(says()).toContain('From an issue');
+    expect(says()).toContain('From issue');
     await fill(prompt(), 'One\n\nTwo');
-    box('Make 2 tasks, one for each paragraph').click();
+    box('Create 2 tasks, one per paragraph').click();
     await settle();
-    expect(says()).not.toContain('From an issue');
+    expect(says()).not.toContain('From issue');
     await fill(prompt(), 'One');
-    expect(says()).toContain('From an issue');
+    expect(says()).toContain('From issue');
   });
 
   it('can be for one of Linear, in the same list', async () => {
     openWorkspace('one', ['/srv/app'], { github: [APP], linear: true });
     const s = server({ issues: [inLinear('ENG-7', 'The import stops', { mine: true }), issue('acme/app', 12, 'It is slow'), inLinear('OPS-12', 'The disk is full')], unread: [] });
     await open();
-    await press('From an issue');
+    await press('From issue');
     expect(rows()).toEqual(['ENG-7 The import stops Yours', '#12 It is slow bob', 'OPS-12 The disk is full bob']);
     await fill(search(), '12');
     expect(rows()).toEqual(['#12 It is slow bob', 'OPS-12 The disk is full bob']);
     // What is not in the list is found by its name, in letters of any size.
     await fill(search(), 'eng-12');
-    expect(rows()).toEqual(['ENG-12 By its name']);
+    expect(rows()).toEqual(['ENG-12 By name']);
     await fill(search(), `${LINEAR}/ENG-7/other-words`);
     expect(rows()).toEqual(['ENG-7 The import stops Yours']);
     // An issue of another workspace of Linear can have the same name.
     await fill(search(), 'https://linear.app/other/issue/eng-7');
-    expect(rows()).toEqual(['ENG-7 By its address']);
+    expect(rows()).toEqual(['ENG-7 By link']);
     await fill(search(), 'eng-7');
     await key(search(), 'Enter');
     expect(s.calls.find((c) => c.call === 'GET /issues/text')!.query).toEqual({ name: 'ENG-7' });
@@ -224,10 +224,10 @@ describe('a task for an issue', () => {
     const s = server();
     await open();
     await fill(prompt(), `${LINEAR}/ENG-7/the-import-stops`);
-    expect(control('From an issue')).toBeTruthy();
+    expect(control('From issue')).toBeTruthy();
     openWorkspace('one', ['/srv/app'], { github: [], linear: true });
     await settle();
-    await press('Take the text of this issue');
+    await press('Import issue');
     expect(textIn(prompt())).toBe('Resolve the issue ENG-7.');
     expect(s.calls.find((c) => c.call === 'GET /issues/text')!.query).toEqual({ url: `${LINEAR}/ENG-7` });
   });
@@ -236,15 +236,15 @@ describe('a task for an issue', () => {
     openWorkspace('one', ['/srv/app'], { github: [APP], linear: true });
     server({ issues: [issue('acme/app', 12, 'It is slow')], unread: [{ tracker: 'linear', sources: [], code: 'linear_connection_ended', message: 'Linear no longer accepts your key.' }] });
     await open();
-    await press('From an issue');
+    await press('From issue');
     expect(rows()).toEqual(['#12 It is slow bob']);
-    expect(says()).toContain('Those in Linear are missing. Linear no longer accepts your key.');
+    expect(says()).toContain('Issues from Linear could not be loaded. Linear no longer accepts your key.');
   });
 
   it('stays with its issue when the page is loaded again, and with its workspace', async () => {
     server();
     await open();
-    await press('From an issue');
+    await press('From issue');
     await key(search(), 'Enter');
     pinia = stores();
     openWorkspace('one', ['/srv/app'], { github: [APP] });
@@ -268,7 +268,7 @@ describe('a task for an issue', () => {
     box('Close when the work is merged').click();
     await settle();
     await press('Save');
-    await press('The task is not for this issue');
+    await press('Remove issue');
     await press('Save');
     expect(s.sent('PATCH /tasks/t')).toEqual([{ about: { ...about, closes: false } }, { about: null }]);
   });

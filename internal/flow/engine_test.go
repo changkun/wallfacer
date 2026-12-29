@@ -93,6 +93,11 @@ func TestExecute(t *testing.T) {
 			want:   []string{"a", "b<a=a1", "c<a=a1"},
 			answer: "c1",
 		},
+		"or of none": {
+			flow:   Flow{Steps: []Step{{AgentSlug: "a"}, {AgentSlug: "b", TaskOnly: true}, {AgentSlug: "c"}}},
+			want:   []string{"a", "b", "c<a=a1<b=b1"},
+			answer: "c1",
+		},
 		"no answer is not passed on": {
 			flow:   Flow{Steps: []Step{{AgentSlug: "a"}, {AgentSlug: "b"}}},
 			script: map[string][]Outcome{"a": {says("")}},

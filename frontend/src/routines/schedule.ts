@@ -26,9 +26,9 @@ export const timesText = (routine: Pick<Task, 'routine_interval_seconds' | 'rout
 /** idleBy names whose rule keeps routines from running by themselves, if any. */
 export function nextRun(routine: Pick<Task, 'routine_enabled' | 'routine_next_run'>, now: number, idleBy: string): string {
   if (!routine.routine_enabled) return 'Paused';
-  if (idleBy) return `Runs only by hand, by a rule of ${idleBy}`;
+  if (idleBy) return `Manual only: ${idleBy} does not allow automatic runs`;
   const at = instant(routine.routine_next_run);
-  if (Number.isNaN(at)) return 'Next run is being set';
+  if (Number.isNaN(at)) return 'Scheduling…';
   return at > now ? `Next run ${until(at, now)}` : 'Running now';
 }
 
@@ -46,7 +46,7 @@ export function useRoutineActions(changed?: () => unknown) {
   const running = useAction(async (routine: Pick<Task, 'id'>) => {
     await call('POST /routines/{id}/trigger', { id: routine.id });
     await changed?.();
-  }, { failed: 'The routine did not run.', done: 'The routine runs now. Its task appears on the board.', key });
+  }, { failed: 'The routine was not started.', done: 'Routine started. Its task is on the board.', key });
   return {
     schedule: setting.run,
     runNow: running.run,

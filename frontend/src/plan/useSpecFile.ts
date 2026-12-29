@@ -11,10 +11,10 @@ export function useSpecFile(folder: string, path: string) {
   const file = useResource(async (signal) => {
     try {
       const content = await readFile(folder, query.path, signal);
-      if (content.kind === 'binary') throw new Error('The file is not text in UTF-8.');
+      if (content.kind === 'binary') throw new Error('This is not a text file.');
       return content.text;
     } catch (e) {
-      if (e instanceof ApiError && e.status === 404) throw new Error('There is no file at this path. It may have been moved, renamed or deleted.');
+      if (e instanceof ApiError && e.status === 404) throw new Error('File not found. It may have been moved or deleted.');
       throw e;
     }
   });

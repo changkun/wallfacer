@@ -48,7 +48,7 @@ type Team struct {
 	// has switched off that anything goes there.
 	Server func() (server joining.Server, token string, on bool)
 	// Shipping returns how the organization ships, and false when it proposes nothing.
-	Shipping func(ctx context.Context) (shipchoice.Shipping, bool, error)
+	Shipping func(ctx context.Context) (shipchoice.Suggested, bool, error)
 
 	// Show sends what the others see of a workspace. It fails while there is no connection,
 	// and Connected tells that a new one has begun, over which nothing is known yet of what was

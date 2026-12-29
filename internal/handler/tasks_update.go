@@ -23,19 +23,19 @@ import (
 
 var (
 	failTaskNotCancellable = newFailure(http.StatusConflict, "task_not_cancellable",
-		"The task is over or its changes are being committed, so it cannot be cancelled. Look at its present state.")
+		"This task is finished or being merged and cannot be cancelled.")
 	failTaskNotInTrash = newFailure(http.StatusNotFound, "task_not_in_trash",
-		"This task is not in the trash. It was restored already or removed for good.")
+		"This task is not in the trash. It was restored or permanently deleted.")
 	failTaskNotOver = newFailure(http.StatusConflict, "task_not_over",
-		"Only a task that is done or cancelled can be archived.")
+		"Only done or cancelled tasks can be archived.")
 	failTaskTextChanged = newFailure(http.StatusConflict, "task_text_changed",
-		"The text of this task was changed while you wrote. Read the other one, then choose which of them stays.")
+		"This prompt was changed while you were editing. Choose which version to keep.")
 	failTaskChatBusy = newFailure(http.StatusConflict, "task_chat_busy",
-		"A chat about this task is at work and may change it. Wait until it is done, or stop it.")
+		"A chat is currently working on this task. Wait until it is done, or stop it.")
 	failTaskIsRoutine = newFailure(http.StatusUnprocessableEntity, "task_is_routine",
-		"This is a routine, which runs by its schedule. Change the schedule instead.")
+		"This is a routine. Edit its schedule instead.")
 	failTaskDeleteByChange = newFailure(http.StatusBadRequest, "task_delete_by_change",
-		"A change of a task cannot delete it. There is a request of its own for that.")
+		"An update cannot delete a task. Use the delete request.")
 )
 
 // taskRefusal is why the store did not change a task, and nil when it did.

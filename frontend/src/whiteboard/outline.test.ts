@@ -12,8 +12,8 @@ it('names what is written in a shape, whichever way it got there', () => {
     at('page', 'rectangle', 0, 0, 200, 100), text('b', 20, 60, 'the hours\nof a week'), text('a', 20, 20, 'Page'),
     at('store', 'ellipse', 300, 0, 200, 100), text('c', 0, 900, 'Store', { containerId: 'store' }),
     at('symbol', 'line', 600, 0, 100, 100, { groupIds: ['g'] }), text('d', 600, 104, 'Database', { groupIds: ['g'] }),
-    text('e', 2000, 2000, 'Later'), text('f', 0, 3000, '  '),
-  ])).toBe('# Parts\n\n## What is written in it\n\n- Page: the hours of a week\n- Database\n- Store\n- Later\n');
+    text('e', 2000, 2000, 'Move later'), text('f', 0, 3000, '  '),
+  ])).toBe('# Parts\n\n## What is written in it\n\n- Page: the hours of a week\n- Database\n- Store\n- Move later\n');
 });
 
 it('says what an arrow connects, by what it is tied to or where it ends', () => {

@@ -48,7 +48,7 @@ const taking = useAction(async (which: string) => {
   prompt.value = [written, issue.prompt].filter(Boolean).join('\n\n');
   about.value = { ...issue.about, closes: isClosable(issue.about, places.value) };
   open.value = false;
-}, { failed: 'The issue could not be read.', inline: true });
+}, { failed: 'The issue could not be loaded.', inline: true });
 
 /** The address of an issue, when that is all that is written. */
 const pasted = computed(() => addressIn(prompt.value, places.value));
@@ -56,26 +56,26 @@ const pasted = computed(() => addressIn(prompt.value, places.value));
 
 <template>
   <span ref="anchor" class="issue-picker">
-    <button v-if="pasted" type="button" class="btn quiet" :disabled="taking.busy()" @click="taking.run(pasted)">{{ taking.busy() ? 'Reading…' : 'Take the text of this issue' }}</button>
-    <button v-else type="button" class="btn quiet" aria-haspopup="listbox" :aria-expanded="open" @click="taking.clearError(); open = !open"><AppIcon name="issue" :size="14" /> From an issue</button>
+    <button v-if="pasted" type="button" class="btn quiet" :disabled="taking.busy()" @click="taking.run(pasted)">{{ taking.busy() ? 'Loading…' : 'Import issue' }}</button>
+    <button v-else type="button" class="btn quiet" aria-haspopup="listbox" :aria-expanded="open" @click="taking.clearError(); open = !open"><AppIcon name="issue" :size="14" /> From issue</button>
   </span>
   <p v-if="taking.error.value && !open" class="issue-picker__error" role="alert">{{ taking.error.value }}</p>
-  <SearchList v-model:open="open" v-model:words="words" wide :anchor="anchor" :items="found" label="Find an issue" placeholder="Find an issue, or enter its number or address" list-label="Issues" @choose="taking.run($event.key)">
+  <SearchList v-model:open="open" v-model:words="words" wide :anchor="anchor" :items="found" label="Find an issue" placeholder="Search, #123 or link" list-label="Issues" @choose="taking.run($event.key)">
     <template #row="{ item }">
       <span class="issue-list__name">{{ item.name }}</span>
       <span class="issue-list__title">{{ item.title }}</span>
       <span class="issue-list__quiet">
-        <template v-if="item.note?.task">Has a task</template>
+        <template v-if="item.note?.task">Already a task</template>
         <template v-else-if="item.note?.mine">Yours</template>
         <template v-else-if="item.note">{{ item.note.author }}</template>
       </span>
     </template>
-    <p v-if="taking.busy()" class="issue-list__none" role="status"><AppIcon name="spinner" /> Reading the issue…</p>
+    <p v-if="taking.busy()" class="issue-list__none" role="status"><AppIcon name="spinner" /> Loading issue…</p>
     <p v-else-if="taking.error.value" class="issue-picker__error issue-list__none" role="alert">{{ taking.error.value }}</p>
-    <p v-if="!connected" class="issue-list__none">GitHub is not connected. Connect it in the <RouterLink class="link" to="/settings?tab=github">settings</RouterLink>.</p>
+    <p v-if="!connected" class="issue-list__none"><RouterLink class="link" to="/settings?tab=github">Connect GitHub</RouterLink> to see its issues.</p>
     <LoadState v-else :of="issues" failed="The issues could not be loaded.">
       <template #default>
-        <p v-if="!found.length" class="issue-list__none">{{ words ? 'No open issue matches.' : 'There is no open issue.' }}</p>
+        <p v-if="!found.length" class="issue-list__none">{{ words ? 'No matching issues.' : 'No open issues.' }}</p>
         <p v-for="unread in list?.unread" :key="unread.tracker + unread.code" class="issue-list__none">{{ missing(unread) }}</p>
       </template>
     </LoadState>

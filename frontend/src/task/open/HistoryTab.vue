@@ -34,14 +34,14 @@ const days = computed(() => {
 const attempts = computed(() => [...props.task.retry_history ?? []].map((a, i) => ({ ...a, n: i + 1 })).reverse());
 const prompts = computed(() => [...props.task.prompt_history ?? []].reverse());
 const usage = computed(() => Object.entries(props.task.usage_breakdown ?? {}).map(([activity, u]) => ({
-  name: labelOf(ACTIVITY, activity, 'Another agent'), cost: u.cost_usd, output: u.output_tokens, cached: u.cache_read_input_tokens,
+  name: labelOf(ACTIVITY, activity, 'Other agent'), cost: u.cost_usd, output: u.output_tokens, cached: u.cache_read_input_tokens,
   input: inputTokens(u),
 })).sort((a, b) => b.cost - a.cost));
 </script>
 
 <template>
   <OpenSection title="Events">
-    <p v-if="!entries.length" class="history__quiet">Nothing has happened yet.</p>
+    <p v-if="!entries.length" class="history__quiet">No history yet.</p>
     <ol v-for="d in days" :key="d.day" class="history" :aria-label="d.day">
       <li class="history__day" aria-hidden="true">{{ d.day }}</li>
       <li v-for="e in d.entries" :key="e.id" :data-tone="e.tone">
@@ -50,7 +50,7 @@ const usage = computed(() => Object.entries(props.task.usage_breakdown ?? {}).ma
           <span>{{ e.task ? `${e.text} ` : e.text }}<RouterLink v-if="e.task" class="link" :to="taskLink(e.task.id)">{{ e.task.name }}</RouterLink></span>
           <details v-if="e.body && e.body.length > 280"><summary>{{ e.body.slice(0, 160).trim() }}…</summary><MarkdownText :text="e.body" /></details>
           <MarkdownText v-else-if="e.body" :text="e.body" />
-          <FileList v-if="e.files" class="history__files" label="Files that came with the message" :files="filesOf(`/tasks/${task.id}`, e.files)" />
+          <FileList v-if="e.files" class="history__files" label="Attachments" :files="filesOf(`/tasks/${task.id}`, e.files)" />
         </div>
       </li>
     </ol>
@@ -65,7 +65,7 @@ const usage = computed(() => Object.entries(props.task.usage_breakdown ?? {}).ma
           <span>{{ a.status === 'failed' ? `Failed: ${labelOf(FAILURE, a.failure_category, FAILURE.unknown) || FAILURE.unknown}` : TASK_STATUS[a.status]?.label }}</span>
           <span class="history__quiet">{{ [plural(a.turns, 'turn'), cost(a.cost_usd), dateTime(a.retired_at, now)].filter(Boolean).join(' · ') }}</span>
         </summary>
-        <div><MarkdownText :text="a.result || 'It gave no answer.'" /></div>
+        <div><MarkdownText :text="a.result || 'No answer.'" /></div>
       </details>
     </div>
   </OpenSection>
@@ -79,10 +79,10 @@ const usage = computed(() => Object.entries(props.task.usage_breakdown ?? {}).ma
     </div>
   </OpenSection>
 
-  <OpenSection v-if="usage.length" title="What it was spent on">
+  <OpenSection v-if="usage.length" title="Usage">
     <div class="card history__usage">
       <table>
-        <thead><tr><th>Work</th><th>Tokens in</th><th>from the cache</th><th>Tokens out</th><th>Cost</th></tr></thead>
+        <thead><tr><th>Activity</th><th>Input tokens</th><th>Cached</th><th>Output tokens</th><th>Cost</th></tr></thead>
         <tbody>
           <tr v-for="u in usage" :key="u.name"><td>{{ u.name }}</td><td :title="count(u.input)">{{ tokens(u.input) }}</td><td :title="count(u.cached)">{{ tokens(u.cached) }}</td><td :title="count(u.output)">{{ tokens(u.output) }}</td><td>{{ cost(u.cost) }}</td></tr>
         </tbody>

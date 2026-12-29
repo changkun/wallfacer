@@ -4,18 +4,25 @@ import type { View } from '../lib/display';
 import { useDisplay } from '../stores/display';
 import DisplayMenu from './DisplayMenu.vue';
 
-const STANDARD: View = { layout: 'board', group: 'status', rows: 'none', order: 'hand', finished: 'all', empty: false, shown: ['tags'] };
-let display: ReturnType<typeof useDisplay<View>>;
+interface Own extends View { finished: string; empty: boolean }
+const STANDARD: Own = { layout: 'board', group: 'status', order: 'hand', finished: 'all', empty: false, shown: ['tags'] };
+let display: ReturnType<typeof useDisplay<Own>>;
+
+const choices = (values: string[]) => values.map((value) => ({ value, label: value }));
+const LAYOUTS = [{ value: 'list', label: 'List', icon: 'list' }, { value: 'board', label: 'Board', icon: 'board' }];
+const PARTS = [
+  [{ key: 'group', label: 'Columns', options: choices(['status', 'project', 'none']) }, { key: 'order', label: 'Order', options: choices(['hand', 'cost']) }],
+  [{ key: 'finished', label: 'Finished tasks', options: [{ value: 'all', label: 'All' }, { value: 'week', label: 'Past week' }] }, { key: 'empty', label: 'Empty columns' }],
+];
 
 beforeEach(() => localStorage.clear());
-async function open(groups = ['status', 'project', 'none']) {
+async function open(offered: object = { parts: PARTS, properties: choices(['tags', 'cost']) }) {
   const pinia = stores();
   display = useDisplay('board', STANDARD);
-  const choices = (values: string[]) => values.map((value) => ({ value, label: value }));
   await show({
     components: { DisplayMenu },
-    setup: () => ({ display, groups: choices(groups), orders: choices(['hand', 'cost']), properties: choices(['tags', 'cost']) }),
-    template: '<DisplayMenu :view="display.view.value" :changed="display.changed.value" :groups="groups" :orders="orders" :properties="properties" finished="Finished tasks" @change="display.change" @reset="display.reset" />',
+    setup: () => ({ display, offered, layouts: LAYOUTS }),
+    template: '<DisplayMenu :view="display.view.value" :changed="display.changed.value" :layouts="layouts" v-bind="offered" @change="display.change" @reset="display.reset" />',
   }, { pinia });
   await press('Display');
 }
@@ -35,25 +42,17 @@ it('changes the view at once, and brings the standard back', async () => {
   await press('Empty columns');
   await press('cost', document.querySelector('[role="group"][aria-label="Show"]')!);
   expect(display.view.value).toEqual({ ...STANDARD, group: 'project', order: 'cost', finished: 'week', empty: true, shown: ['tags', 'cost'] });
-  expect(document.querySelector('[title="Not the usual view"]')).toBeTruthy();
+  expect(document.querySelector('[title="View changed"]')).toBeTruthy();
   await press('Reset');
   expect(display.view.value).toEqual(STANDARD);
-  expect(document.querySelector('[title="Not the usual view"]')).toBeNull();
+  expect(document.querySelector('[title="View changed"]')).toBeNull();
 });
 
-it('has rows only for a board, and never the same as its columns', async () => {
-  await open();
-  await choose('Rows', 'project');
-  await choose('Columns', 'project');
-  expect(display.view.value).toMatchObject({ group: 'project', rows: 'none' });
+it('offers what the page names for the layout, and nothing else', async () => {
+  await open({ parts: [[{ key: 'empty', label: 'Empty groups' }]] });
   await press('List');
   expect(display.view.value.layout).toBe('list');
-  expect([field('Rows'), field('Columns')]).toEqual([null, null]);
-  expect(field('Groups')).toBeTruthy();
-});
-
-it('offers no rows where there is nothing else to divide by', async () => {
-  await open(['status', 'none']);
-  expect(field('Columns')).toBeTruthy();
-  expect(field('Rows')).toBeNull();
+  expect([field('Columns'), field('Order'), document.querySelector('[aria-label="Show"]')]).toEqual([null, null, null]);
+  await press('Empty groups');
+  expect(display.view.value.empty).toBe(true);
 });

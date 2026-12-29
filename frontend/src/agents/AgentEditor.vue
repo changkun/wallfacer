@@ -43,7 +43,7 @@ const form = ref<AgentForm>({ ...props.start });
 // What an agent has written for the person is not saved yet either.
 const before = ref(slug ? JSON.stringify(form.value) : '');
 const changed = computed(() => JSON.stringify(form.value) !== before.value);
-const problem = computed(() => (form.value.title.trim() ? '' : 'Give the agent a name.'));
+const problem = computed(() => (form.value.title.trim() ? '' : 'Enter a name.'));
 const model = computed({
   get: () => chosenModel(config.server, form.value),
   set: (to) => Object.assign(form.value, { model: to, harness: '' }),
@@ -56,7 +56,7 @@ const saving = useAction(async () => {
   before.value = JSON.stringify(form.value);
   emit('saved', to);
 }, { failed: 'The agent was not saved.', inline: true });
-useUnsaved(() => changed.value, slug ? 'What you changed in this agent is lost.' : 'The new agent is lost.');
+useUnsaved(() => changed.value, slug ? 'Your changes to this agent will be lost.' : 'This new agent will be lost.');
 
 const listed = (names: string[]) => new Intl.ListFormat('en').format(names.map((n) => `“${n}”`));
 /** The page can be older than the workflows, so a refusal names those that use the agent now. */
@@ -65,48 +65,48 @@ async function deleteIt() {
     await call('DELETE /api/agents/{slug}', { slug });
   } catch (e) {
     const users = e instanceof ApiError && e.code === 'agent_in_use' && Array.isArray(e.details.flows) ? e.details.flows.map(String) : [];
-    throw users.length ? new Error(`It is used by ${listed(users)}. Take it out there first.`) : e;
+    throw users.length ? new Error(`It is used by ${listed(users)}. Remove it there first.`) : e;
   }
 }
 const deleting = useAction(deleteIt, { failed: 'The agent was not deleted.' });
 async function remove() {
-  const sure = await dialog.confirm({ title: 'Delete this agent?', message: `“${props.agent!.title}” and its instructions are deleted for good.`, confirmLabel: 'Delete', danger: true });
+  const sure = await dialog.confirm({ title: 'Delete this agent?', message: `“${props.agent!.title}” will be permanently deleted.`, confirmLabel: 'Delete', danger: true });
   if (!sure || !await deleting.run()) return;
   before.value = JSON.stringify(form.value);
   emit('deleted');
 }
 const menu = computed(() => [
-  { id: 'copy', label: 'Make a copy', icon: 'copy' } as const,
-  { id: 'delete', label: 'Delete', icon: 'trash', danger: true, separated: true, disabled: !!props.usedBy?.length, hint: props.usedBy?.length ? 'A workflow uses it' : undefined } as const,
+  { id: 'copy', label: 'Duplicate', icon: 'copy' } as const,
+  { id: 'delete', label: 'Delete', icon: 'trash', danger: true, separated: true, disabled: !!props.usedBy?.length, hint: props.usedBy?.length ? 'Used by a workflow' : undefined } as const,
 ]);
 const trying = ref(false);
 </script>
 
 <template>
   <PageFrame :title="form.title">
-    <template #name><NameFields v-model:name="form.title" v-model:description="form.description" placeholder="Name of the agent" about="What it does, in one line">
+    <template #name><NameFields v-model:name="form.title" v-model:description="form.description" placeholder="Agent name" about="Description">
       <template #mark><MarkField v-model="form.icon" :name="form.title" /></template>
     </NameFields></template>
     <template #actions>
-      <button v-if="slug" type="button" class="btn ghost" :disabled="changed" :title="changed ? 'Save the changes first' : undefined" @click="trying = true">Try it</button>
+      <button v-if="slug" type="button" class="btn ghost" :disabled="changed" :title="changed ? 'Save your changes first' : undefined" @click="trying = true">Try</button>
       <button type="button" class="btn" :disabled="!!problem || !changed || saving.busy()" :title="problem" @click="saving.run()">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
-      <AppMenu v-if="slug" :items="menu" label="More for the agent" :disabled="deleting.busy()" @select="$event === 'copy' ? emit('copy') : remove()" />
+      <AppMenu v-if="slug" :items="menu" label="More actions" :disabled="deleting.busy()" @select="$event === 'copy' ? emit('copy') : remove()" />
     </template>
 
     <p v-if="saving.error.value" class="agent__error" role="alert">{{ saving.error.value }}</p>
     <div class="agent">
       <section>
         <h2>Instructions</h2>
-        <MarkdownField v-model="form.prompt" :rows="10" label="Instructions" placeholder="What it is told before each task" />
+        <MarkdownField v-model="form.prompt" :rows="10" label="Instructions" placeholder="You are a security reviewer. Look for unchecked input…" />
       </section>
       <div class="agent__choices">
         <section>
-          <h2>Files of the task</h2>
-          <AppSegments v-model="form.files" :options="FILES" label="What it does with the files of the task" />
+          <h2>File access</h2>
+          <AppSegments v-model="form.files" :options="FILES" label="File access" />
         </section>
         <section>
           <h2>Model</h2>
-          <ModelField framed v-model="model" label="Model" none="The model of the task" />
+          <ModelField framed v-model="model" label="Model" none="Same as the task" />
         </section>
       </div>
       <section v-if="usedBy?.length">

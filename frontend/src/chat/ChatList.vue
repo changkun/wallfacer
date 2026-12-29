@@ -35,7 +35,7 @@ const archived = computed(() => newestFirst(chats.archived));
 
 const key = (chat: ChatSession) => chat.id;
 const archiving = useAction((chat: ChatSession) => chats.setArchived(chat.id, true), {
-  failed: 'The chat was not archived.', done: (_, chat) => `“${chats.nameOf(chat.id)}” is in the archive.`, undo: (_, chat) => chats.setArchived(chat.id, false), key,
+  failed: 'The chat was not archived.', done: (_, chat) => `“${chats.nameOf(chat.id)}” was archived.`, undo: (_, chat) => chats.setArchived(chat.id, false), key,
 });
 const restoring = useAction(async (chat: ChatSession) => {
   await chats.setArchived(chat.id, false);
@@ -44,7 +44,7 @@ const restoring = useAction(async (chat: ChatSession) => {
 const deleting = useAction((chat: ChatSession) => chats.remove(chat.id), { failed: 'The chat was not deleted.', key });
 async function remove(chat: ChatSession) {
   const sure = await dialog.confirm({
-    title: 'Delete this chat?', message: `“${chats.nameOf(chat.id)}” and its messages are deleted. This cannot be undone.`, confirmLabel: 'Delete', danger: true,
+    title: 'Delete this chat?', message: `“${chats.nameOf(chat.id)}” will be permanently deleted.`, confirmLabel: 'Delete', danger: true,
   });
   if (sure) void deleting.run(chat);
 }
@@ -56,7 +56,7 @@ async function remove(chat: ChatSession) {
       <slot />
       <header class="chats__head frost">
         <button type="button" class="btn quiet block chats__new" :aria-current="chats.open === NEW || undefined" @click="choose(NEW)"><AppIcon name="add" :size="14" /> New chat</button>
-        <button type="button" class="icon-btn" aria-label="Hide the chats" title="Hide the chats" @click="emit('close')"><AppIcon name="sidebar" /></button>
+        <button type="button" class="icon-btn" aria-label="Hide chats" title="Hide chats" @click="emit('close')"><AppIcon name="sidebar" /></button>
       </header>
       <LoadState :of="chats.list" failed="The chats could not be loaded." :is-empty="() => !groups.length">
         <section v-for="group in groups" :key="group.label" :aria-label="group.label">
@@ -64,7 +64,7 @@ async function remove(chat: ChatSession) {
           <ul>
             <li v-for="chat in group.chats" :key="chat.id" :data-chat="chat.id" class="chats__row" :class="{ on: chat.id === chats.open }">
               <RenameField
-                v-if="renaming === chat.id" :name="chats.nameOf(chat.id)" label="Name of the chat" failed="The chat was not renamed."
+                v-if="renaming === chat.id" :name="chats.nameOf(chat.id)" label="Chat name" failed="The chat was not renamed."
                 :rename="(to) => chats.rename(chat.id, to)" @done="renaming = ''"
               />
               <template v-else>

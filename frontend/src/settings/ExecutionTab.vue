@@ -18,16 +18,16 @@ const workspace = useOpenWorkspaceStore();
 const ui = useUiStore();
 const { env, save } = useEnv();
 
-interface NumberRow { id: keyof EnvConfig; label: string; help: string; min: number; max?: number }
+interface NumberRow { id: keyof EnvConfig; label: string; min: number; max?: number; zero?: string }
 const LIMITS: NumberRow[] = [
-  { id: 'max_parallel_tasks', label: 'Parallel tasks', min: 1, help: 'Per workspace. Can be changed in the workspace settings.' },
-  { id: 'max_test_parallel_tasks', label: 'Parallel tests', min: 1, help: 'Counted separately from tasks' },
-  { id: 'oversight_interval', label: 'Minutes between summaries', min: 0, max: 120, help: '0 means only when the task stops' },
+  { id: 'max_parallel_tasks', label: 'Parallel tasks per workspace', min: 1 },
+  { id: 'max_test_parallel_tasks', label: 'Parallel tests per workspace', min: 1 },
+  { id: 'oversight_interval', label: 'Minutes between summaries', min: 0, max: 120, zero: 'Only at the end' },
 ];
 const REVIEW: NumberRow[] = [
-  { id: 'review_forks', label: 'Critics', min: 1, help: 'Agents that look for problems in a change' },
-  { id: 'review_rounds', label: 'Rounds', min: 1, help: 'Maximum replies between critic and author' },
-  { id: 'review_cost_cap', label: 'Token limit', min: 1, help: 'The review stops without a result when it is reached' },
+  { id: 'review_forks', label: 'Critics', min: 1 },
+  { id: 'review_rounds', label: 'Maximum rounds', min: 1 },
+  { id: 'review_cost_cap', label: 'Token limit', min: 1 },
 ];
 const keeping = useAction((on: boolean) => save({ keep_awake: on }), { failed: 'The setting was not saved.' });
 const saveNumber = (row: NumberRow) => (n: number) => save({ [row.id]: n });
@@ -48,15 +48,14 @@ async function summaries(limit: number) {
   </SettingsCard>
   <LoadState :of="env" failed="The settings could not be loaded.">
     <template #default="{ value }">
-      <SettingsCard title="Limits">
+      <SettingsCard title="Agents">
         <NumberSetting v-for="row in LIMITS" :key="row.id" v-bind="row" :value="Number(value[row.id])" :save="saveNumber(row)" />
-      </SettingsCard>
-      <SettingsCard title="Computer">
         <div class="row">
-          <span class="row-main">
-            <span class="row-title">Prevent sleep</span>
-            <span class="row-help">While Wallfacer is running and the lid is open</span>
-          </span>
+          <span class="row-main"><span class="row-title">System prompts</span></span>
+          <span class="row-end"><button type="button" class="btn quiet at-end" aria-label="Edit system prompts" @click="ui.showSystemPrompts = true">Edit…</button></span>
+        </div>
+        <div class="row">
+          <span class="row-main"><span class="row-title">Prevent sleep</span></span>
           <AppSwitch class="row-end" :on="value.keep_awake" label="Prevent sleep" hide-label :busy="keeping.busy()" @change="keeping.run($event)" />
         </div>
       </SettingsCard>
@@ -65,17 +64,6 @@ async function summaries(limit: number) {
       </SettingsCard>
     </template>
   </LoadState>
-  <SettingsCard title="Agents">
-    <div class="row">
-      <span class="row-main">
-        <span class="row-title">System prompts</span>
-        <span class="row-help">Instructions for all agents</span>
-      </span>
-      <span class="row-end">
-        <button type="button" class="btn quiet" aria-label="Edit system prompts" @click="ui.showSystemPrompts = true">Edit…</button>
-      </span>
-    </div>
-  </SettingsCard>
   <SettingsCard v-if="workspace.state" title="Older tasks">
     <BackfillSetting
       label="Generate missing titles" :write="titles"

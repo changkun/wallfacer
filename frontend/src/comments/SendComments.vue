@@ -31,7 +31,7 @@ async function send() {
   <div v-if="of.length" class="send-comments">
     <button type="button" class="btn sm" :disabled="sending.busy()" @click="send">Send {{ plural(of.length, 'comment') }}</button>
     <span>to</span>
-    <AppSelect v-if="known" v-model="to" small aria-label="Who gets the comments" :options="[{ value: 'known', label: whom }, { value: 'new', label: aNew }]" />
+    <AppSelect v-if="known" v-model="to" small aria-label="Send to" :options="[{ value: 'known', label: whom }, { value: 'new', label: aNew }]" />
     <span v-else>{{ aNew }}</span>
   </div>
 </template>

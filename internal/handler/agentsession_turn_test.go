@@ -1049,7 +1049,7 @@ func TestAgentTurn_StaleSessionIsRetried(t *testing.T) {
 	}{
 		{"the retry answers", scriptedTurn{stdout: agentReply("s2", "Recovered.")}, "Recovered.", "s2"},
 		{"the retry cannot start", scriptedTurn{launchErr: errors.New("binary missing")}, "The agent could not start. Settings › Models shows what is missing.", ""},
-		{"the retry exits early", scriptedTurn{exitCode: 3}, "The agent stopped before completing its reply. Check its account in Settings › Models, then try again.", ""},
+		{"the retry exits early", scriptedTurn{exitCode: 3}, "The agent stopped before finishing its reply. Check its account in Settings › Models.", ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

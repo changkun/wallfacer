@@ -24,19 +24,19 @@ const saving = useAction(async (id: Automation, on: boolean) => {
   const now = await call('PUT /automation', { body: { [id]: on } });
   // Into the state that was changed: another one that the stream has told meanwhile is as new.
   if (before) before.automation = now;
-}, { failed: 'The switch was not changed.', key: (id) => id });
+}, { failed: 'The setting was not saved.', key: (id) => id });
 </script>
 
 <template>
   <ul class="automation-switches">
-    <li v-for="a in possible" :key="a.id">
-      <span>
+    <li v-for="a in possible" :key="a.id" class="row">
+      <span class="row-main">
         <span class="row-title">{{ a.label }}</span>
         <details v-if="stopped.has(a.id)">
-          <summary class="state state-warn">Stopped by an error, tries again soon</summary>
+          <summary class="state state-warn">Stopped by an error. Retrying soon.</summary>
           <p>{{ stopped.get(a.id) }}</p>
         </details>
-        <span v-else class="row-help">{{ rules.against(a.id) ? `Off by a rule of ${rules.against(a.id)}` : a.help }}</span>
+        <span v-else-if="rules.against(a.id)" class="row-help">Off by a rule of {{ rules.against(a.id) }}</span>
       </span>
       <AppSwitch :on="automation[a.id]" :label="a.label" hide-label :busy="saving.busy(a.id)" :disabled="!!rules.against(a.id)" @change="saving.run(a.id, $event)" />
     </li>
@@ -49,20 +49,8 @@ const saving = useAction(async (id: Automation, on: boolean) => {
   padding: 0;
   list-style: none;
 }
-.automation-switches li {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 9px 14px;
-}
-.automation-switches li + li {
-  border-top: 1px solid var(--rule);
-}
-.automation-switches li > span:first-child {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
+.automation-switches > .row:first-child {
+  border-top: none;
 }
 .automation-switches .row-title {
   white-space: normal;

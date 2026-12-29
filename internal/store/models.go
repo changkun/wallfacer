@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/schedule"
@@ -255,13 +256,15 @@ type Task struct {
 	Prompt          string    `json:"prompt"`
 	// Files are those that came with the prompt. A message has its own.
 	Files []attachment.File `json:"files,omitempty"`
-	// Criteria is user-defined free-form acceptance criteria for the test
-	// verification agent (and review critics). When non-empty it renders into the
-	// test prompt's "Acceptance Criteria" section. Interpreted by the agent, not
-	// a hard gate. omitempty keeps existing task.json files deserializing clean.
-	Criteria      string        `json:"criteria,omitempty"`
-	PromptHistory []string      `json:"prompt_history,omitempty"`
-	RetryHistory  []RetryRecord `json:"retry_history,omitempty"`
+	// Criteria are the requirements that the person has written, one in each line or entry of a
+	// list. Those of earlier versions can be any text. See [Task.Given].
+	Criteria string `json:"criteria,omitempty"`
+	// Evidence counts the requirements for which an agent has shown something, and the others. It
+	// is right while the task waits; before, those that nobody has begun with are not in it.
+	// What it has shown is in [Store.Evidence].
+	Evidence      evidence.Count `json:"evidence,omitzero"`
+	PromptHistory []string       `json:"prompt_history,omitempty"`
+	RetryHistory  []RetryRecord  `json:"retry_history,omitempty"`
 	// ExecutionAttempt counts the times that the task was begun, from 1. RetryHistory has only
 	// the last of them.
 	ExecutionAttempt int        `json:"execution_attempt"`
@@ -274,6 +277,8 @@ type Task struct {
 	// Steps are the turns of the agents in the present attempt, the first one first. A task
 	// that is in progress has those that work now among them.
 	Steps []StepRun `json:"steps,omitempty"`
+	// Hooks are the last run of each hook in each folder, the last one last, see [HookRun].
+	Hooks []HookRun `json:"hooks,omitempty"`
 	// Conversations are, by the short name of an agent, where it goes on. SessionID is the one
 	// of the agent that has changed the files last.
 	Conversations     map[string]Conversation        `json:"conversations,omitempty"`

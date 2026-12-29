@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/release"
@@ -70,7 +71,7 @@ var (
 	failReleaseCommand = newFailure(http.StatusConflict, "release_command_failed",
 		"The command for the release failed. Look at what it did before you try again.")
 	failRelease = newFailure(http.StatusInternalServerError, "release_failed",
-		"The release could not be made. The server log has the reason.")
+		"The release could not be made. See the server log.")
 )
 
 // GetShipping answers with where the accepted work of the workspace is.
@@ -127,7 +128,7 @@ func (b *Board) proposalOfOrganization(ctx context.Context, ws workspace.Workspa
 	if err != nil || !said {
 		return shipping.Proposal{}, false
 	}
-	return shipping.ProposeOfOrganization(ws.ShippingFor(""), way)
+	return shipping.ProposeOfOrganization(ws.ShippingFor(""), ws.Hooks[hooks.Landing], way)
 }
 
 // repositories reads those folders of the workspace that have a commit.

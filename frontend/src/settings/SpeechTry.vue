@@ -18,7 +18,7 @@ const says = computed(() => {
   if (state.value === 'writing') return 'Transcribing…';
   if (props.problem) return SPEECH_PROBLEM[props.problem];
   if (!store.listen) return 'No microphone access. Allow it in your browser settings.';
-  return heard.value ? `“${heard.value}”` : 'Record a sentence to test the transcription. It is not saved.';
+  return heard.value && `“${heard.value}”`;
 });
 const LABEL = { off: 'Record', asking: 'Record', listening: 'Stop', writing: 'Record' };
 function begin() {
@@ -28,9 +28,12 @@ function begin() {
 </script>
 
 <template>
-  <SettingsCard title="Test">
+  <SettingsCard title="Test" bare>
     <div class="row">
-      <span class="row-main"><span class="try__says" :class="{ 'try__says--problem': problem }" role="status">{{ says }}</span></span>
+      <span class="row-main">
+        <span class="row-title">Test</span>
+        <span class="row-help try__says" :class="{ 'try__says--problem': problem }" role="status">{{ says }}</span>
+      </span>
       <span class="row-end">
         <span v-if="state === 'listening'" class="try__time">{{ playTime(seconds) }}</span>
         <button type="button" class="btn sm" :disabled="!!problem || !store.listen || state === 'asking' || state === 'writing'" @click="begin">{{ LABEL[state] }}</button>
@@ -41,8 +44,10 @@ function begin() {
 
 <style scoped>
 .try__says {
-  line-height: 1.5;
   overflow-wrap: anywhere;
+}
+.try__says:empty {
+  display: none;
 }
 .try__says--problem {
   color: var(--err-ink);

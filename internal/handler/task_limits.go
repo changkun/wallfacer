@@ -40,11 +40,11 @@ func ownLimit(stored *int) int {
 
 var (
 	failParallelLimit = newFailure(http.StatusConflict, "parallel_limit",
-		"As many tasks are running as may run at the same time. Wait for one to finish, or raise the limit.")
+		"The limit of parallel tasks is reached. Wait for one to finish, or raise the limit.")
 	failTaskStatus = newFailure(http.StatusConflict, "task_status_not_allowed",
-		"The task cannot go there from its present state. Look at where it is now.")
+		"The task cannot be moved there from its current status.")
 	failTaskStartByAction = newFailure(http.StatusConflict, "task_start_needs_action",
-		"Moving the task does not start its agent. Send feedback, resume or test it instead.")
+		"Moving this task does not start its agent. Send a message, resume or test it instead.")
 	failTaskChanged = newFailure(http.StatusConflict, "task_changed",
-		"The task has changed in the meantime, so nothing was done. Look at its present state, and try again.")
+		"The task has changed in the meantime. Check it and try again.")
 )

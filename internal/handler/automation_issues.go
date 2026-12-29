@@ -61,10 +61,10 @@ func (b *Board) closeIssue(ctx context.Context, place issuePlace, closer issues.
 		logger.Handler.WarnContext(ctx, "the issue of a task could not be closed, and is tried again", "task", t.ID, "error", err)
 		return
 	}
-	outcome, said := store.IssueOutcome{At: time.Now()}, "The issue "+t.About.ID+" is closed"
+	outcome, said := store.IssueOutcome{At: time.Now()}, "The issue "+t.About.ID+" was closed"
 	if err != nil {
 		outcome.Problem = place.failure(err).Message()
-		said = "The issue " + t.About.ID + " stays open. " + outcome.Problem
+		said = "The issue " + t.About.ID + " was not closed. " + outcome.Problem
 	}
 	if err = b.store.SetIssueOutcome(ctx, t.ID, len(t.Merges), outcome); err != nil {
 		logger.Handler.WarnContext(ctx, "it is not stored what became of the issue of a task, and it is closed again", "task", t.ID, "error", err)

@@ -27,9 +27,9 @@ const task = computed(() => tasks.find(props.id));
     </template>
     <LoadState :of="asked" failed="The prompt could not be opened.">
       <template v-if="task">
-        <p class="prompt__line"><span class="state" :class="`state-${TASK_STATUS[task.status].tone}`">{{ TASK_STATUS[task.status].label }}</span> The prompt of a task</p>
+        <p class="prompt__line"><span class="state" :class="`state-${TASK_STATUS[task.status].tone}`">{{ TASK_STATUS[task.status].label }}</span></p>
         <ReadingView v-if="task.prompt.trim()" :key="id" :text="task.prompt" />
-        <p v-else class="prompt__line">The task has no prompt.</p>
+        <p v-else class="prompt__line">No prompt.</p>
       </template>
       <p v-else-if="task === null" class="prompt__line">This task no longer exists.</p>
     </LoadState>

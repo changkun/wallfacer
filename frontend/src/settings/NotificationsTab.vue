@@ -19,17 +19,15 @@ const { env, save } = useEnv();
 onActivated(() => readPermission()); // Vue ties the function to the first component that it is given for
 
 const NEEDS = [
-  { id: 'notify_waiting', label: 'Task needs attention', help: 'A task is waiting, has failed or cannot be merged', icon: 'board' },
-  { id: 'notify_failing', label: 'Failing checks', help: 'The checks of a branch fail on GitHub', icon: 'branch' },
-  { id: 'notify_production', label: 'Production problem', help: 'The app is down or has a new error', icon: 'alert' },
-] as const satisfies { id: keyof EnvChange; label: string; help: string; icon: IconName }[];
+  { id: 'notify_waiting', label: 'Tasks that need you', icon: 'board' },
+  { id: 'notify_failing', label: 'Failing checks on GitHub', icon: 'branch' },
+  { id: 'notify_production', label: 'Errors and outages in production', icon: 'alert' },
+] as const satisfies { id: keyof EnvChange; label: string; icon: IconName }[];
 
-const browser = computed<{ glyph: Glyph; state: string; help: string }>(() => {
-  const help = 'When Wallfacer is not in focus';
-  if (mayNotify.value) return { glyph: 'done', state: 'Allowed', help };
-  if (mayAskToNotify.value) return { glyph: 'wait', state: 'Not allowed yet', help };
-  if (notificationsRefused.value) return { glyph: 'failed', state: 'Blocked', help: howToAllow() };
-  return { glyph: 'cancelled', state: 'Not supported', help };
+const browser = computed<{ glyph: Glyph; state: string }>(() => {
+  if (mayNotify.value) return { glyph: 'done', state: 'Allowed' };
+  if (mayAskToNotify.value) return { glyph: 'wait', state: 'Not allowed yet' };
+  return notificationsRefused.value ? { glyph: 'failed', state: 'Blocked' } : { glyph: 'cancelled', state: 'Not supported' };
 });
 
 const saving = useAction(async (change: EnvChange, on: boolean) => {
@@ -46,7 +44,7 @@ const asking = useAction(askToNotify, { failed: 'The browser did not ask for per
         <MarkTile name="This browser" icon="window" :size="28" />
         <span class="row-main">
           <span class="row-title">This browser</span>
-          <span class="row-help">{{ browser.help }}</span>
+          <span v-if="notificationsRefused" class="row-help">{{ howToAllow() }}</span>
         </span>
       </span>
       <span class="row-end delivery-end">
@@ -57,10 +55,7 @@ const asking = useAction(askToNotify, { failed: 'The browser did not ask for per
     <SlackRow />
     <div v-if="env.data.value?.shows_notices" class="row">
       <MarkTile name="This computer" icon="computer" :size="28" />
-      <span class="row-main">
-        <span class="row-title">This computer</span>
-        <span class="row-help">When no browser shows them</span>
-      </span>
+      <span class="row-main"><span class="row-title">This computer</span></span>
       <span class="row-end delivery-state"><StateGlyph glyph="done" label="" />On</span>
     </div>
   </SettingsCard>
@@ -69,10 +64,7 @@ const asking = useAction(askToNotify, { failed: 'The browser did not ask for per
       <SettingsCard title="Notify me about">
         <div v-for="need in NEEDS" :key="need.id" class="row">
           <MarkTile :name="need.label" :icon="need.icon" :size="28" />
-          <span class="row-main">
-            <span class="row-title">{{ need.label }}</span>
-            <span class="row-help">{{ need.help }}</span>
-          </span>
+          <span class="row-main"><span class="row-title">{{ need.label }}</span></span>
           <AppSwitch class="row-end" :on="value[need.id]" :label="need.label" hide-label :busy="saving.busy(need.id)" @change="saving.run({ [need.id]: $event }, $event)" />
         </div>
         <DayNotice :day="value.notify_day" :busy="saving.busy('notify_day')" @change="saving.run({ notify_day: $event }, !!$event.at)" />

@@ -15,12 +15,12 @@ Open the [Schedule](schedule.md), choose the tab **Routines** and press **New ro
 | Workflow | The agents that work on the tasks; see [Agents and workflows](agent-graph.md). Without a choice, it is the default of the workspace at the time of each run. |
 | Files | Every task of the routine gets them; see [Files and pictures](board.md#files-and-pictures). |
 | Tags | Given to every task of the routine. |
-| Runs | **At a time** of day, on every day or on the days that you choose. Or **At an interval**, from once a minute upwards; **Other…** takes any number of minutes. |
-| More options | What a test should check, the model, and a [budget](board.md#writing-a-task) for each task. |
+| Runs | **Time of day**, on every day or on the days that you choose. Or **Interval**, from once a minute upwards; **Other…** takes any number of minutes. |
+| More options | The [requirements](board.md#requirements), the model, and a [budget](board.md#writing-a-task) for each task. |
 
 **Use an example** fills in a prompt that asks for the three most useful improvements of the repository, with a task for each.
 
-A routine can also be made with **New task** on the board, by choosing **Again and again** as its start, and with **New entry** on the schedule.
+A routine can also be made with **New task** on the board, by choosing **Repeatedly** as its start, and with **New event** on the schedule.
 
 A new routine is switched on. It runs every day at 9 unless you change that. With an interval, its first run is one interval after it was made.
 
@@ -41,8 +41,8 @@ The card of a routine on the board has the switch and **Run now** too, and an in
 
 A routine runs whether you look at its workspace or not, as long as Wallfacer runs. What happens to a run that was missed, because Wallfacer was not running or the computer was asleep, depends on how it is set:
 
-- **At a time**: it is made up for once, unless the next run is nearer. A run that was due at 9 in the morning is made up for until 9 in the evening when it runs every day.
-- **At an interval**: it runs once as soon as it can, also after the routine was paused. The next run is one interval later.
+- **Time of day**: it is made up for once, unless the next run is nearer. A run that was due at 9 in the morning is made up for until 9 in the evening when it runs every day.
+- **Interval**: it runs once as soon as it can, also after the routine was paused. The next run is one interval later.
 
 Runs go past the backlog: their task starts at once, whatever is set under [Automation](automation.md). A run does not wait for the one before it, so an interval shorter than the work leads to several tasks at a time.
 

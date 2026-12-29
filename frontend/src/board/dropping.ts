@@ -10,7 +10,7 @@ import { useTaskActions } from '../task/actions';
 import { stepsOf, useTeamSteps } from '../team/steps';
 import { useTeamStore } from '../team/team';
 import { useAction } from '../ui/action';
-import type { Head } from './columns';
+import type { Head } from '../ui/groups';
 import { labelTag } from './grouping';
 import { columnOf, type Placed } from './placed';
 import type { GroupBy } from './view';

@@ -55,10 +55,10 @@ const shownPulls = computed(() => (pulls.data.value?.some((of) => of.pull_reques
 
 <template>
   <section class="card node">
-    <p class="node__state"><span class="node__dot" :class="{ 'node__dot--task': node.kind === 'task' }" :style="{ background: state.color }" /> {{ node.kind === 'spec' ? 'Spec' : 'Task' }}<template v-if="node.status !== 'routine'"> · {{ state.label }}</template><template v-else> that repeats</template><template v-if="node.archived && node.status !== 'archived'">, archived</template></p>
+    <p class="node__state"><span class="node__dot" :class="{ 'node__dot--task': node.kind === 'task' }" :style="{ background: state.color }" /> {{ node.kind === 'spec' ? 'Spec' : node.status === 'routine' ? 'Routine' : 'Task' }}<template v-if="node.status !== 'routine'"> · {{ state.label }}</template><template v-if="node.archived && node.status !== 'archived'">, archived</template></p>
     <h2 class="node__name">{{ node.label }}</h2>
     <p v-if="task && node.status === 'routine'" class="node__quiet">{{ timesText(task) }}. {{ nextRun(task, now, rules.against('autoimplement')) }}.</p>
-    <p v-else-if="graph.blocked.has(node.id)" class="node__quiet">It waits for work that is not done.</p>
+    <p v-else-if="graph.blocked.has(node.id)" class="node__quiet">Blocked by unfinished work.</p>
     <p v-for="of in shownPulls" :key="of.repository" class="node__quiet">
       <template v-if="of.pull_request">
         <a class="link" :href="of.pull_request.html_url" target="_blank" rel="noopener">Pull request #{{ of.pull_request.number }} <AppIcon name="external" :size="11" /></a>
@@ -74,16 +74,16 @@ const shownPulls = computed(() => (pulls.data.value?.some((of) => of.pull_reques
           v-for="(a, i) in specActions" :key="a" type="button" class="btn" :class="i === 0 && (a === 'dispatch' || a === 'validate') ? 'sm' : 'quiet'"
           :title="SPEC_ACTIONS[a].title" :disabled="!spec || steps.busy()" @click="steps.run(spec!, a)"
         >{{ SPEC_ACTIONS[a].label }}</button>
-        <button type="button" class="btn quiet" title="Read it here" @click="emit('open')">Open</button>
+        <button type="button" class="btn quiet" @click="emit('open')">Open</button>
       </template>
       <template v-else-if="task">
         <button v-if="main" type="button" class="btn sm" :title="TASK_ACTIONS[main].title" :disabled="taskActions.busy(task)" @click="act(main)">{{ TASK_ACTIONS[main].label }}</button>
         <template v-if="task.kind === 'routine'">
-          <button type="button" class="btn sm" title="Make a task of it now" :disabled="routine.busy(task)" @click="routine.runNow(task)">Run now</button>
+          <button type="button" class="btn sm" :disabled="routine.busy(task)" @click="routine.runNow(task)">Run now</button>
           <AppSwitch :on="!!task.routine_enabled" label="On schedule" :busy="routine.busy(task)" @change="routine.schedule(task, { enabled: $event })" />
         </template>
         <button type="button" class="btn quiet" @click="emit('open')">Open</button>
-        <AppMenu v-if="rest.length" :items="rest" label="More for this task" button-class="icon-btn sm" :disabled="taskActions.busy(task)" @select="act" />
+        <AppMenu v-if="rest.length" :items="rest" label="More actions" button-class="icon-btn sm" :disabled="taskActions.busy(task)" @select="act" />
       </template>
     </div>
 
