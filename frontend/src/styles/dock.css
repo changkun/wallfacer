@@ -9,7 +9,8 @@
 /* It begins at the upper edge of the card, below the bar in depth and not in
    place: --under-bar is the room that whatever stands at the top leaves for the
    bar. A panel docked there takes none of it. --foot-room is the same at the end of
-   whatever scrolls, for the bar at the foot of a phone. */
+   whatever scrolls, for the bar at the foot of a phone, and for what stands above that
+   (FootPlace.vue), which then sets it. */
 .dock-ws {
   --under-bar: var(--h-topbar);
   flex: 1;
@@ -29,9 +30,11 @@
 
 .dock-ws:has(+ .bottom-bar) {
   --foot-room: calc(var(--foot-gap) + var(--h-bottombar) + 12px);
+  --foot-below: calc(var(--foot-gap) + var(--h-bottombar) + 8px);
 }
 .dock-ws:has(> .dock-region--bottom) {
   --foot-room: 0px;
+  --foot-below: 8px;
 }
 
 /* The middle row: left region | editor | right region. */

@@ -6,7 +6,7 @@ import { RouterLink, useRoute } from 'vue-router';
 import AppIcon from '../ui/AppIcon.vue';
 import { oneThing } from '../ui/bar';
 import { vMarker } from '../ui/motion';
-import { useKeyboardUp } from '../lib/keyboard';
+import { useKeyboard } from '../lib/keyboard';
 import { PHONE, useMedia } from '../lib/useSize';
 import { useWaitingErrors } from '../production/waiting';
 import { useTaskStore } from '../stores/tasks';
@@ -21,7 +21,7 @@ const errors = useWaitingErrors();
 const hasNewTasks = useNewTasks();
 
 const phone = useMedia(PHONE);
-const keyboard = useKeyboardUp();
+const { up: keyboard } = useKeyboard();
 
 const current = computed(() => PHONE_PAGES.find((p) => p.id === pageOf(route)?.id));
 const needsYou = computed(() => {

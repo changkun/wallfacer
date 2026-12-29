@@ -82,6 +82,7 @@
      system, with which one goes to another app, may lie half under it. */
   --h-bottombar: 58px;
   --foot-room: env(safe-area-inset-bottom, 0px); /* what a list leaves free at its end */
+  --foot-below: max(10px, env(safe-area-inset-bottom, 0px)); /* under what a person writes in, see FootPlace.vue */
   --foot-gap: max(10px, calc(env(safe-area-inset-bottom, 0px) - 10px));
 
   /* Surfaces. What is nearer is lighter in both themes: the rail, a side list, the

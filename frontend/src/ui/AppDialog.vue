@@ -9,6 +9,8 @@
 // A full one is a page on a phone, with the way back at the left.
 import { computed, ref, useId } from 'vue';
 import AppIcon from './AppIcon.vue';
+import { useFootPlace } from './foot';
+import FootPlace from './FootPlace.vue';
 import { dialogUnder, isReplaced, useLayer } from './layers';
 import { vFade } from './motion';
 import { useMedia } from '../lib/useSize';
@@ -27,6 +29,7 @@ const props = withDefaults(defineProps<{
 }>(), { size: 'small' });
 const emit = defineEmits<{ close: [] }>();
 
+const { foot, room } = useFootPlace();
 const panel = ref<HTMLElement | null>(null);
 const titleId = useId();
 const small = useMedia('(max-width: 720px)');
@@ -49,7 +52,7 @@ defineExpose({ close });
     <!-- mousedown, not click: a text selection that ends on the backdrop is no wish to leave. -->
     <div v-if="open" v-fade class="app-dialog modal-overlay" :class="{ 'is-replaced': replaced, 'is-second': second }" @mousedown.self="close">
       <div
-        ref="panel" class="dialog" :class="`app-dialog--${size}`"
+        ref="panel" class="dialog" :class="`app-dialog--${size}`" :style="room"
         role="dialog" aria-modal="true" :aria-labelledby="titleId" tabindex="-1"
       >
         <header class="dialog-head">
@@ -65,6 +68,7 @@ defineExpose({ close });
         <slot name="tabs" />
         <div class="dialog-body" :class="{ 'app-dialog__flush': flush }"><slot /></div>
         <footer v-if="$slots.foot" class="dialog-foot"><slot name="foot" /></footer>
+        <FootPlace :of="foot" />
       </div>
     </div>
   </Teleport>
@@ -124,9 +128,11 @@ defineExpose({ close });
   .dialog-head .app-dialog__back {
     margin: -9px -6px 0 -12px;
   }
+}
+@media (max-width: 860px) {
   .app-dialog .dialog-foot,
-  .app-dialog .dialog-body:last-child:not(.app-dialog__flush) {
-    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  .app-dialog .dialog-body:not(.app-dialog__flush, :has(+ .dialog-foot)) {
+    padding-bottom: calc(16px + var(--foot-room));
   }
 }
 </style>
