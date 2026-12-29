@@ -222,21 +222,6 @@ function send(text: string) {
   min-width: 0;
   overflow-wrap: break-word;
 }
-.reading__text.is-file {
-  font-size: var(--fs-lg);
-  line-height: 1.7;
-}
-.reading__text.is-file :deep(h2) {
-  margin: 28px 0 10px;
-  font-size: 20px;
-}
-.reading__text.is-file :deep(h3) {
-  margin: 22px 0 8px;
-  font-size: var(--fs-lg);
-}
-.reading__text.is-file :deep(> :first-child) {
-  margin-top: 0;
-}
 .reading__text :deep(:is(h1, h2, h3, h4)) {
   scroll-margin-top: 16px;
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The backups that the server makes: where, now or each day, and how the last ones went.
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 import { bytes, dateTime } from '../lib/format';
 import { BACKUP_FAULT } from '../lib/labels';
 import { shortPath } from '../lib/workspaceName';
@@ -30,11 +30,6 @@ async function choose(folder: string) {
   await save({ folder });
   changing.value = false;
 }
-
-const restore = computed(() => {
-  const file = settings.data.value?.last?.file ?? '<file>';
-  return `wallfacer restore ${/\s/.test(file) ? `"${file}"` : file}`;
-});
 </script>
 
 <template>
@@ -77,7 +72,7 @@ const restore = computed(() => {
         <div class="row">
           <span class="row-main">
             <span class="row-title">To restore, stop Wallfacer and run</span>
-            <CommandLine :command="restore" />
+            <CommandLine :command="now.restore" />
           </span>
         </div>
       </SettingsCard>

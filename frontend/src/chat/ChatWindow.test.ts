@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { nextTick, ref } from 'vue';
-import { aChat, serveChats, specTree } from '../../tests/chat';
+import { aChat, attach, serveChats, specTree } from '../../tests/chat';
 import { settingsWith } from '../../tests/models';
 import { alerts, control, field, fill, key, press, Refusal, settle, show, stores, textIn, wordsOf } from '../../tests/page';
 import { aSpec } from '../../tests/specs';
@@ -156,9 +156,14 @@ describe('the chat window', () => {
     await settle();
     expect(about()).toBe('Limits');
     expect(JSON.parse(localStorage.getItem('wallfacer-chat:a')!).writtenFor).toBe('specs/x.md');
-    await press('Send');
-    expect(server.posted()).toMatchObject([{ thread: 'a', focused_spec: 'specs/x.md' }]);
+    // So does what the person has chosen since.
+    await attach('Export');
+    focusSpec('specs/x.md');
+    await settle();
     expect(about()).toBe('Export');
+    await press('Send');
+    expect(server.posted()).toMatchObject([{ thread: 'a', focused_spec: 'specs/y.md' }]);
+    expect(about()).toBe('Limits');
   });
 
   it('begins a chat for a spec that has none', async () => {

@@ -8,8 +8,9 @@ package newer
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"syscall"
+
+	"latere.ai/x/wallfacer/internal/pkg/shell"
 )
 
 // updateCommand returns the line for a shell that puts the newest release in the place of a
@@ -22,7 +23,7 @@ func updateCommand(program string) string {
 	}
 	into := ""
 	if folder := filepath.Dir(program); folder != resolved(usualFolder()) {
-		into = "WALLFACER_INSTALL_DIR=" + quoted(folder) + " "
+		into = "WALLFACER_INSTALL_DIR=" + shell.Quoted(folder) + " "
 	}
 	return "curl -fsSL https://raw.githubusercontent.com/changkun/wallfacer/main/install.sh | " + into + "sh"
 }
@@ -43,5 +44,3 @@ func resolved(path string) string {
 	}
 	return path
 }
-
-func quoted(text string) string { return "'" + strings.ReplaceAll(text, "'", `'\''`) + "'" }

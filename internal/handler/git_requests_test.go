@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
@@ -104,10 +105,7 @@ func TestGitRequest_GitFailuresAreShown(t *testing.T) {
 func TestGitRequest_TheFolderIsFreeWhileTasksWork(t *testing.T) {
 	t.Parallel()
 	repo := newRepo(t)
-	origin := t.TempDir()
-	git(t, origin, "init", "-q", "--bare", "-b", "main")
-	git(t, repo, "remote", "add", "origin", origin)
-	git(t, repo, "push", "-q", "-u", "origin", "main")
+	testrepo.Publish(t, repo)
 	a := newAPI(t, repo)
 	for _, status := range []store.TaskStatus{store.TaskStatusInProgress, store.TaskStatusWaiting, store.TaskStatusCommitting, store.TaskStatusFailed} {
 		a.seedWith(t, status, "sess-1", repo, t.TempDir())

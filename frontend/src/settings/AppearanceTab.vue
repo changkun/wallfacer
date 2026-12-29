@@ -60,7 +60,7 @@ const SEND_WITH = [
 .palettes__list {
   clear: both;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
   gap: 8px;
 }
 .palette {

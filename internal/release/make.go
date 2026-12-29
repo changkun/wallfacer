@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"latere.ai/x/pkg/cmdexec"
-	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/pkg/shell"
@@ -51,7 +50,7 @@ func (o Order) check(ctx context.Context) error {
 	if o.git(ctx, "merge-base", "--is-ancestor", o.Commit, "refs/heads/"+o.Branch) != nil {
 		return ErrNotOnBranch
 	}
-	if gitutil.HasOriginRemote(o.Dir) &&
+	if gitremote.IsSet(ctx, o.Dir) &&
 		o.git(ctx, "merge-base", "--is-ancestor", o.Commit, "refs/remotes/origin/"+o.Branch) != nil {
 		return ErrNotPushed
 	}
@@ -73,7 +72,7 @@ func Tag(ctx context.Context, o Order, message string) error {
 	if err != nil {
 		return fmt.Errorf("make the tag %s: %w: %s", o.Tag, err, out)
 	}
-	if !gitutil.HasOriginRemote(o.Dir) {
+	if !gitremote.IsSet(ctx, o.Dir) {
 		return nil
 	}
 	ref := "refs/tags/" + o.Tag
@@ -110,7 +109,7 @@ func Command(ctx context.Context, o Order, command string) (output string, err e
 	if o.git(ctx, "rev-parse", "--verify", "--quiet", "refs/tags/"+o.Tag) != nil {
 		return output, ErrNoTag
 	}
-	if !gitutil.HasOriginRemote(o.Dir) {
+	if !gitremote.IsSet(ctx, o.Dir) {
 		return output, nil
 	}
 	sent, err := gitremote.HasTag(ctx, o.Dir, o.Tag)

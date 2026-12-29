@@ -147,6 +147,16 @@ describe('the editor', () => {
     expect(disk['/w/app/a.txt']).toBe(`${text}!`);
   });
 
+  it('wraps the lines of text for people, and not those of code', async () => {
+    disk['/w/app/main.go'] = 'package main\n';
+    start();
+    await show(FilesPage, { pinia, at: '/files' });
+    await open('a.txt');
+    expect(editor().lineWrapping).toBe(true);
+    await open('main.go');
+    expect(editor().lineWrapping).toBe(false);
+  });
+
   it('shows no text for a file that is none', async () => {
     disk['/w/app/a.txt'] = 'a\0b';
     disk['/w/app/z.txt'] = new Uint8Array([0x63, 0x61, 0x66, 0xe9]);

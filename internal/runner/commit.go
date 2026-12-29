@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
@@ -406,7 +407,7 @@ var errLeftBranch = errors.New("the worktree has left its branch, which has othe
 // task's branch is merged. A branch with commits that the worktree does not
 // have is left alone.
 func returnToBranch(ctx context.Context, repo, worktree, branch string) error {
-	if current, err := cmdexec.Git(worktree, "symbolic-ref", "--short", "HEAD").WithContext(ctx).Output(); err == nil && current == branch {
+	if current, err := gitref.Branch(ctx, worktree); err == nil && current == branch {
 		return nil
 	}
 	if err := cmdexec.Git(worktree, "merge-base", "--is-ancestor", branch, "HEAD").WithContext(ctx).Run(); err != nil {

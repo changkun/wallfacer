@@ -13,6 +13,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
@@ -174,7 +175,7 @@ func fetchMerged(ctx context.Context, folder string, pull github.Pull) error {
 // fetchMissing brings the branches of the remote, or the refs, unless the commit is
 // here already.
 func fetchMissing(ctx context.Context, folder, commit string, refs ...string) error {
-	if here, err := gitbranch.Tip(ctx, folder, commit); err != nil || here != "" {
+	if here, err := gitref.Tip(ctx, folder, commit); err != nil || here != "" {
 		return err
 	}
 	return gitremote.Fetch(ctx, folder, refs...)
@@ -284,14 +285,13 @@ func (l *landing) propose(ctx context.Context, p *part) error {
 			return err
 		}
 		repo, _ := l.r.repoOnHost(p.folder)
-		onto := gitbranch.Upstream(ctx, p.folder, p.target)
 		var kept string
 		if e := l.keeps(ctx, task, p); e != nil {
 			kept = e.String()
 		}
-		title, text := shipping.PullText(task, l.commands(p), shipping.Closing(task, repo, p.folder, onto), kept)
+		title, text := shipping.PullText(task, l.commands(p), shipping.Closing(ctx, task, repo, p.folder, p.onto), kept)
 		pull, err := l.r.host.Propose(ctx, repo, github.Proposal{
-			Branch: p.branchThere(), Onto: onto, Title: title, Text: text,
+			Branch: p.branchThere(), Onto: p.onto, Title: title, Text: text,
 		})
 		if err != nil {
 			return l.hostRefuses(ctx, p, err)

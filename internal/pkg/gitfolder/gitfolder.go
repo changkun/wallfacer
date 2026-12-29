@@ -27,10 +27,16 @@ type Place struct {
 	Common string // what all working copies share: branches, objects and settings
 }
 
+// ErrNone is a folder that is in no repository.
+var ErrNone = errors.New("the folder is in no repository")
+
 // Of returns the place of the repository that dir is in.
 func Of(ctx context.Context, dir string) (Place, error) {
-	if place, ok := beside(dir); ok {
+	if place, ok := Beside(dir); ok {
 		return place, nil
+	}
+	if InNone(dir) {
+		return Place{}, fmt.Errorf("%s: %w", dir, ErrNone)
 	}
 	out, err := cmdexec.Git(dir, "rev-parse", "--path-format=absolute", "--absolute-git-dir", "--git-common-dir").WithContext(ctx).Output()
 	if err != nil {
@@ -42,11 +48,21 @@ func Of(ctx context.Context, dir string) (Place, error) {
 
 // IsTop reports whether dir is the top folder of a working copy, and not only inside one.
 func IsTop(ctx context.Context, dir string) bool {
-	if _, ok := beside(dir); ok {
+	if _, ok := Top(dir); ok {
 		return true
+	}
+	if InNone(dir) {
+		return false
 	}
 	up, err := cmdexec.Git(dir, "rev-parse", "--show-cdup").WithContext(ctx).Output()
 	return err == nil && up == ""
+}
+
+// Top returns the repository of which dir is the top folder. It does not ask git, so false says
+// nothing: git finds out more.
+func Top(dir string) (Place, bool) {
+	place, ok := beside(dir)
+	return place, ok && !namesFolder(place)
 }
 
 // InNone reports that a folder is in no repository. When it is false, git has to say whether it
@@ -69,6 +85,19 @@ func InNone(folder string) bool {
 	return false
 }
 
+// Beside is Of without git. It is false when that is not enough: dir has to be the top folder of a
+// working copy, or the repository itself.
+func Beside(dir string) (Place, bool) {
+	if place, ok := beside(dir); ok {
+		return place, true
+	}
+	if there(filepath.Join(dir, ".git")) {
+		return Place{}, false
+	}
+	own, err := filepath.Abs(dir)
+	return Place{own, own}, err == nil && isRepository(own, own)
+}
+
 // beside returns the repository that the entry .git of dir is or names, when git takes it for one.
 func beside(dir string) (place Place, ok bool) {
 	own, err := filepath.Abs(filepath.Join(dir, ".git"))
@@ -82,7 +111,18 @@ func beside(dir string) (place Place, ok bool) {
 	if named, ok := pathIn(filepath.Join(own, "commondir"), ""); ok {
 		common = named
 	}
-	return Place{own, common}, hasHead(own) && isFolder(filepath.Join(common, "objects")) && isFolder(filepath.Join(common, "refs"))
+	return Place{own, common}, isRepository(own, common)
+}
+
+// namesFolder reports whether the settings of a repository may have another folder for its files.
+func namesFolder(repo Place) bool {
+	settings, err := os.ReadFile(filepath.Join(repo.Common, "config"))
+	return err != nil || strings.Contains(strings.ToLower(string(settings)), "worktree")
+}
+
+// isRepository reports what git looks for in a folder .git before it takes it for a repository.
+func isRepository(own, common string) bool {
+	return hasHead(own) && isFolder(filepath.Join(common, "objects")) && isFolder(filepath.Join(common, "refs"))
 }
 
 // pathIn returns the path that a file holds after a prefix. It can be relative to the folder of
