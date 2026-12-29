@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// How the console looks and works in this browser. A choice counts at once.
+// How the console looks in this browser, and which key sends. A choice counts at once.
 import { storeToRefs } from 'pinia';
 import { ENTER, MOD_ENTER, useChatPrefs } from '../chat/prefs';
 import { usePrefsStore, PALETTES, THEMES } from '../stores/prefs';
@@ -17,7 +17,7 @@ const SEND_WITH = [
 </script>
 
 <template>
-  <SettingsCard title="Appearance" bare>
+  <SettingsCard title="General" bare>
     <div class="row">
       <span class="row-main"><span class="row-title">Theme</span></span>
       <AppSegments class="row-end" label="Theme" :options="THEMES" :model-value="theme" @update:model-value="prefs.setTheme" />
@@ -35,7 +35,7 @@ const SEND_WITH = [
       </div>
     </fieldset>
     <div class="row">
-      <span class="row-main"><span class="row-title" title="Send chat messages with">Send</span></span>
+      <span class="row-main"><span class="row-title" title="Send chat messages with">Send with</span></span>
       <AppSegments v-model="chat.sendWith" class="row-end" label="Send chat messages with" :options="SEND_WITH" />
     </div>
   </SettingsCard>
@@ -45,6 +45,7 @@ const SEND_WITH = [
 .palettes {
   display: block;
   margin: 0;
+  padding-block: 9px 12px;
   border-width: 1px 0 0;
 }
 .palettes__legend {
