@@ -19,10 +19,10 @@ defineProps<{
   ways: Beginning[];
 }>();
 
-const NAMES: Record<Beginning, string> = { manual: 'Manually', at: 'At a set time', repeat: 'Repeatedly' };
+const NAMES: Record<Beginning, string> = { manual: 'Manual', at: 'Once', repeat: 'Repeat' };
 const text = computed(() => {
   if (begin.value === 'manual') return NAMES.manual;
-  return (begin.value === 'at' ? nearTime(at.value) : timesInWords({ daily: daily.value, every: every.value })) || 'No time set';
+  return (begin.value === 'at' ? nearTime(at.value) : timesInWords({ daily: daily.value, every: every.value })) || 'No time';
 });
 
 const open = ref(false);

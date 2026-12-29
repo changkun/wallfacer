@@ -813,6 +813,9 @@ Before you update:
 
 - **A setting is a name and its value**, without a line that explains it.
 
+- **Buttons, switches and menus are one word where that is enough, and rows are lower**, also on a
+  phone. What a word leaves open is in its tooltip.
+
 - **The automation has fewer switches.** **Implement** is **Start** and **Submit** is **Merge**.
   **Fix** takes the place of **Repair** and **Revise**, and is there once GitHub is connected; an agent that cannot repair the checks waits
   for you after the turns that your workspace allows without you. **Catch up** is gone, because a
@@ -1105,6 +1108,10 @@ Before you update:
   tabs. In a narrow window they are in a list to choose from. Links to a page of the
   settings go on working, and what you typed on one is still there after a look at another.
 
+- **The settings of a workspace are pages of Settings**, in a group with its name, in place of a
+  long window over the board. Each page has an address of its own, and a notice about a hook
+  leads straight to it.
+
 - **Analytics is a page of Settings.** The menu at the bottom of the navigation leads to it and
   shows what the workspace has spent, usually in the last 30 days. Old links to it go on working.
 
@@ -1228,7 +1235,7 @@ Before you update:
 - A repair that begins by itself keeps to `WALLFACER_MAX_AGENTS` and waits while agents cannot be
   started. The history of its task says that automation has started it.
 
-- With **Start tasks from the backlog** on, a repair that you had asked for could be reported as
+- With **Start** on in the automation, a repair that you had asked for could be reported as
   not started, although an agent worked on it.
 
 - Chats about a task go to the archive whenever it is cancelled, also by its spec, by an undo or
@@ -1251,8 +1258,8 @@ Before you update:
 - A computer on a slow line stays connected to the server of its team while it gets many comments.
   It lost the connection in the middle, connected again, and got all of them from the beginning.
 
-- When a task has used up what its model can read at once, Wallfacer switches **Start tasks
-  from the backlog** off for the workspace. A restart no longer switches it on again.
+- When a task has used up what its model can read at once, Wallfacer switches **Start**
+  off in the automation of the workspace. A restart no longer switches it on again.
 
 - A page that is open follows when somebody edits, adds or removes the file of an agent or a
   workflow, as it did when that was changed in Wallfacer.

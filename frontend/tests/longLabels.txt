@@ -1,33 +1,14 @@
 # Labels of more than two words, see labels.test.ts. A line here needs a reason: a name of its own, or a choice that two words would leave open.
-agents/AgentEditor.vue: Delete this agent?
-agents/AgentsPage.vue: All agents and workflows
-agents/NewAgent.vue: Start from scratch
-agents/StepSettings.vue: Continue if it fails
-agents/StepSettings.vue: Send back until it passes
-agents/StepSettings.vue: Task and all results
-agents/WorkflowView.vue: Agents hand off freely
-agents/WorkflowView.vue: Delete this workflow?
-agents/WorkflowView.vue: First agent delegates
-agents/WorkflowView.vue: Use as default
-agents/agentForm.ts: Read and write
-analytics/CostTab.vue: By task status
-analytics/NothingYet.vue: Show all time
-board/ArchivedTasks.vue: Show more left)
 board/AutomationSwitches.vue: Stopped by an error. Retrying soon.
-board/tagBadge.ts: from a routine
 chat/ChatList.vue: Answering New answer
 chat/ChatList.vue: Delete this chat?
 chat/ChatTitle.vue: Delete all messages
 chat/ChatTitle.vue: Delete all messages?
 chat/ProposedTask.vue: Add to board Start
-comments/CommentCard.vue: Send to agent
-comments/LostComments.vue: Show on removed lines
 docs/LocalDocsPage.vue: Open the guide
 files/CodeComments.vue: Comments on removed lines
 files/PageMenu.vue: Delete this page?
 files/PageMenu.vue: Open in a new tab
-hooks/HookForm.vue: Rerun if changed
-hooks/RepositoryHooks.vue: Never for this repository
 notes/NoteMenu.vue: Share with team
 notes/NoteRow.vue: Summarizing Not summarized
 notes/NoteSide.vue: a separate note
@@ -48,8 +29,6 @@ plan/SpecPage.vue: Add spec header
 plan/SpecPage.vue: Mark as stale
 plan/SpecPage.vue: Reopen as draft
 plan/TaskPrompts.vue: Include waiting tasks
-plan/WorkspaceSpecs.vue: Move to repository…
-plan/WorkspaceSpecs.vue: Use the workspace setting
 plan/map/SpecDialog.vue: Open in Plan
 plan/map/specActions.ts: Cancel its task
 plan/map/specActions.ts: Complete it without a check
@@ -57,15 +36,6 @@ plan/map/specActions.ts: Create a task from it
 plan/map/specActions.ts: Mark as complete
 plan/map/specActions.ts: Mark it as ready to dispatch
 plan/map/specActions.ts: Reopen as draft
-preview/AppPage.vue: Open in new tab
-preview/ProgramForm.vue: Start command Must listen on the port in PORT or {port}
-preview/RunningApp.vue: Edit start command…
-preview/RunningApp.vue: Run hooks and restart
-production/RepairDialog.vue: Discard this task?
-production/SourceForm.vue: App URL Reported as down when it fails to respond twice in a row, or returns an error.
-production/SourceForm.vue: Auth token Create one in Sentry under Personal Tokens, with read access to issues and events.
-production/SourceForm.vue: Command Prints one line of JSON per error, with an id and a title See the guide
-production/SourceForm.vue: Organization The organization slug. For a self-hosted Sentry, its full URL.
 routines/RoutineDialog.vue: Use an example
 routines/RunTimes.vue: Time of day
 schedule/EntryDialog.vue: Does not repeat
@@ -77,164 +47,40 @@ schedule/PlanSteps.vue: Create a note at the start
 schedule/PlanSteps.vue: Start a task at the start
 schedule/PlanSteps.vue: Summarize the note afterwards
 schedule/PlanSteps.vue: Write a brief before
-server/AccountPage.vue: Sign out everywhere
-server/ConnectPage.vue: Code shown on the computer
-server/InvitationList.vue: Works for one person. This link is not shown again.
-server/MemberList.vue: Make a member
-server/MemberList.vue: Make an owner
-server/MissingPage.vue: Go to your organization
-server/ProposedShipping.vue: Merge and release
-server/ProposedShipping.vue: Suggest to members
-server/RuleRow.vue: Can be bypassed with a reason
-server/RulesForm.vue: Only owners can release
-server/RulesForm.vue: Record approval in commits
-server/RulesForm.vue: Show member spending to owners
-server/routes.ts: Connect a computer
-server/routes.ts: Page not found
-settings/AboutTab.vue: Check for updates daily
-settings/AboutTab.vue: New agents are paused
-settings/AboutTab.vue: Tasks in open workspaces
-settings/AccountAccess.vue: Continue in your browser
-settings/AppearanceTab.vue: Send chat messages with
-settings/BackupTab.vue: Last backup failed
-settings/BackupTab.vue: To restore, stop Wallfacer and run
-settings/CalendarGoogleApp.vue: Create a client
-settings/ConnectDevice.vue: Connect a device
-settings/ConnectDevice.vue: Scan with your phone
-settings/ConnectDevice.vue: To connect over the network, stop Wallfacer and run
-settings/ExecutionTab.vue: Parallel tasks per workspace
-settings/ExecutionTab.vue: Parallel tests per workspace
-settings/GithubApp.vue: App name in its URL
-settings/GithubApp.vue: Create a GitHub app with device flow
-settings/GithubApp.vue: GitHub Enterprise Server
-settings/GithubTab.vue: remove the app on GitHub
-settings/LinearTab.vue: Create a key with read and write access
-settings/LinearTab.vue: delete the key in Linear
-settings/ModelsTab.vue: Model for tests
-settings/ModelsTab.vue: Model for titles and summaries
-settings/NotificationsTab.vue: Errors and outages in production
-settings/NotificationsTab.vue: Failing checks on GitHub
-settings/NotificationsTab.vue: Notify me about
-settings/NotificationsTab.vue: Tasks waiting for you
-settings/SlackRow.vue: Create Slack app
-settings/SlackRow.vue: delete the app in Slack
-settings/SpeechProgram.vue: Download a model
-settings/SpeechService.vue: API base URL
-settings/StorageTab.vue: In other workspaces
-settings/SystemPromptsEditor.vue: Reset to default
-settings/SystemPromptsEditor.vue: Reset to default?
-settings/SystemPromptsEditor.vue: Write a title
-settings/accountFields.ts: API base URL
-settings/accountFields.ts: Sign in with Claude
-settings/accountFields.ts: Sign in with OpenAI
-settings/accountFields.ts: Token from claude setup-token
-settings/accountFields.ts: Uses your Cursor CLI sign-in
-settings/accountFields.ts: Uses your OpenCode or Pi providers
-settings/accountState.ts: Uses an API key from your environment
-settings/accountState.ts: Uses the saved API key
-settings/accountState.ts: Uses the saved token
-shell/AccountMenu.vue: Sign in via latere.ai
-shell/BranchMenu.vue: Create the branch
-shell/BranchMenu.vue: Open the folder
-shell/ConnectPage.vue: Connect this device
-shell/FirstRunPage.vue: Open a folder to get started
-shell/UnknownPage.vue: Page not found
-shell/WhoseWorkspace.vue: Choose an owner
-shell/WorkspaceDialog.vue: Share notes with agents
-shell/WorkspaceLimits.vue: Turns without you before a pause
-shell/WorkspaceReview.vue: Record approval in commits
-shipping/ReleaseDialog.vue: Reason Only owners can release. Your reason is recorded in the tag.
-shipping/ShipFlow.vue: Command that must pass before a merge
-shipping/ShipFlow.vue: Release command Optional. Without one, Wallfacer pushes the tag. {version} becomes the version.
-shipping/UnreleasedTab.vue: Show more left
-shipping/record.ts: Not approved by a person
-shipping/record.ts: With an exception
-shipping/review/ReadingPart.vue: Review with agents
-steps/StepChain.vue: failed thinking tokens
-task/BudgetField.vue: Cost US dollars
-task/IssueLine.vue: Close when the work is merged
-task/LookDialog.vue: Review these changes
-task/SplitChoice.vue: Create one per paragraph
-task/WorkNow.vue: Waiting for you
-task/actions.ts: Assign it to a teammate
-task/actions.ts: Cancel this task?
-task/actions.ts: Commit the changes and merge them into the branch
-task/actions.ts: Commit the changes and open a pull request
-task/actions.ts: Commit the changes and push them to the pull request
-task/actions.ts: Continue the agent’s session
+# A tooltip: what "Unattended turns" counts.
+settings/workspace/WorkspaceAgents.vue: Turns in a row before a task waits for you
+# "Plan" alone could be another page: it is the prompt, edited in a chat.
+task/actions.ts: Edit in chat
+# Beside Cancel, which discards them.
+task/actions.ts: Changes are kept
+# What is bypassed, and that Merge also commits.
+task/actions.ts: Merge despite the organization’s rule
+task/actions.ts: Commit and merge
+# "Sync" does not say in which direction.
 task/actions.ts: Create pull request
-task/actions.ts: Delete this task?
-task/actions.ts: Do not merge it yet
-task/actions.ts: Do not start it yet
-task/actions.ts: Edit it before it starts again
-task/actions.ts: Edit the prompt and settings
-task/actions.ts: Edit the prompt in a chat
-task/actions.ts: End the task and discard its changes
-task/actions.ts: End the turn and keep the changes
-task/actions.ts: Merge by the workspace’s setting instead of the organization’s rule
-task/actions.ts: Move it back to the board
-task/actions.ts: Move it to the archive
-task/actions.ts: Move it to the top of the backlog
-task/actions.ts: Move it to the trash
-task/actions.ts: Move to backlog
-task/actions.ts: Move to top
-task/actions.ts: Read what the repository runs, then allow it
 task/actions.ts: Rebase on the base branch
-task/actions.ts: Remove from queue
-task/actions.ts: Restore it from the trash
-task/actions.ts: Revert this task?
-task/actions.ts: Review the result with several agents
-task/actions.ts: Start an agent on it again
-task/actions.ts: Start an agent on this task
+# Names of GitHub.
+task/actions.ts: Update pull request
+# Goes with the reviews that are hooks.
 task/actions.ts: Test the result
 task/actions.ts: Test the result with an agent
-task/actions.ts: Undo its changes with a new task
-task/actions.ts: Update pull request
-task/notes.ts: Send a message to continue
-task/notes.ts: Starts when another task ends
-task/notes.ts: The agent gets it on its next turn
-task/notes.ts: The agent has not checked its changes
-task/open/CommitChanges.vue: Commit these changes
-task/open/PreviewTab.vue: Add to message
-task/open/RequirementShown.vue: Before the change
+task/actions.ts: Review the result with several agents
+# What ends the pause.
+task/notes.ts: Reply to continue
+# The name of a field for a screen reader: beside it is one for the agent.
 task/open/TaskRemarks.vue: Message to the team
-task/open/TaskRemarks.vue: Quote to agent
 task/open/TaskRemarks.vue: Reply to the team
-team/BoardRows.vue: Members who can read
-team/HandOverDialog.vue: Hand over task
-team/TeamCard.vue: Includes earlier commits
 team/TeamNews.vue: Mark as read
-team/TeamNews.vue: Open on team board
-team/TeamSettings.vue: Share this board with
-team/TeamSettings.vue: Task titles and states are visible to
+# Those below are tooltips of a word on a card.
 team/board.ts: This file is not on the team server
-team/here.ts: Automation is paused until you mark it as read
 team/here.ts: Not on the team board yet. See the server log.
 team/here.ts: The team server did not accept this file
 team/here.ts: Your work stays here until you delete it
-team/leave.ts: Leave the team board?
-team/steps.ts: Ask a member to take it
-team/steps.ts: Assign it to yourself
-team/steps.ts: Delete it for everyone
-team/steps.ts: Delete this task?
-team/steps.ts: Edit the description and settings
-team/steps.ts: Leave it unassigned
-team/steps.ts: Unassign it, or assign it to a teammate
-ui/ChangedElsewhere.vue: Use the other
+team/here.ts: Automation is paused until you mark it as read
+# The name of it in GitHub, Slack and mail; "Read" alone could be the verb for the task.
+# Written anew with the settings of a workspace.
+# A drawing, not a label.
 ui/icons.ts: <path d="M6 5v14M18 5v14M6 12h12"/>
-ui/shortcuts.ts: Break down spec
-ui/shortcuts.ts: Change the search type
-ui/shortcuts.ts: Close dialog or menu
-ui/shortcuts.ts: Go to the next card
-ui/shortcuts.ts: Indent list item
-ui/shortcuts.ts: Move down in the backlog
-ui/shortcuts.ts: Move up in the backlog
-ui/shortcuts.ts: Open or close the chat
-ui/shortcuts.ts: Open or close the terminal
-ui/shortcuts.ts: Resume or retry
-ui/shortcuts.ts: Save or send
-ui/shortcuts.ts: Search and run commands
-ui/shortcuts.ts: Switch between Board and Plan
 whiteboard/OpenDrawing.vue: Delete this drawing?
 whiteboard/ShapesPanel.vue: Import Excalidraw library…
 whiteboard/ShapesPanel.vue: Save selection as shape

@@ -233,7 +233,7 @@ describe('what else can be done', () => {
     expect(footer().at(-1)).toMatch(/^Actions/);
     await key(field(), 'ArrowUp');
     expect(selected()).toBe('Open folder…');
-    expect(footer().at(-1)).toMatch(/^Change type/);
+    expect(footer().at(-1)).toMatch(/^Type/);
     expect(() => control('More for “Open folder…”')).toThrow();
     await key(field(), 'Enter', { altKey: true });
     expect(menu()).toEqual([]);
@@ -261,6 +261,6 @@ describe('the keys', () => {
     const system = vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
     await openSearch();
     system.mockRestore();
-    expect(footer()).toEqual(['Close Esc', 'Change type ←→', actions]);
+    expect(footer()).toEqual(['Close Esc', 'Type ←→', actions]);
   });
 });

@@ -3,13 +3,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { SpecsPlace, Workspace } from '../api/types.gen';
 import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
-import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
-import WorkspaceDialog from '../shell/WorkspaceDialog.vue';
 import { commentsOnFiles } from '../../tests/comments';
 import { theText } from '../../tests/files';
 import { joined } from '../../tests/organizations';
-import { alerts, aWorkspace, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, wordsOf, type Answers } from '../../tests/page';
+import { alerts, aWorkspace, control, field, fill, openWorkspace, press, Refusal, serve, show, stores, textsIn, wordsOf, type Answers } from '../../tests/page';
+import { showSettings } from '../../tests/settings';
 import { aSpec, aTree } from '../../tests/specs';
 import PlanPage from './PlanPage.vue';
 
@@ -25,12 +24,10 @@ describe('the settings of a workspace', () => {
   async function open<Call extends string>(workspace: Workspace, answers: Answers<Call>) {
     const server = serve({ 'GET /api/organizations': joined([]), 'GET /api/workspaces': { workspaces: [workspace], folder_window: true }, 'GET /hooks': { files: [] } }, answers);
     useWorkspacesStore().workspaces = [workspace];
-    await show(WorkspaceDialog, { pinia });
-    useUiStore().editWorkspaceId = 'one';
-    await settle();
+    await showSettings(pinia, 'workspace', 'one');
     return server;
   }
-  const rows = () => [...document.querySelectorAll('.app-dialog .specs-row')].map((row) => textsIn(row));
+  const rows = () => [...document.querySelectorAll('.specs-row')].map((row) => textsIn(row));
   const choose = (row: string) => press(/./, document.querySelector(`.specs-row[aria-label="${row}"]`)!);
   const menu = () => [...document.querySelectorAll('[role^="menuitem"]')].map((i) => `${wordsOf(i)}${i.getAttribute('aria-checked') === 'true' ? ' ✓' : ''}`);
 
@@ -40,14 +37,14 @@ describe('the settings of a workspace', () => {
     });
     expect(rows()).toEqual(['Specs In the app']);
     await choose('Specs');
-    expect(menu()).toEqual(['In the app ✓', 'specs', 'Other folder…']);
-    await press('Other folder…');
+    expect(menu()).toEqual(['In the app ✓', 'specs', 'Other…']);
+    await press('Other…');
     await fill(field('Folder'), 'docs/specs');
     await press('Save');
     expect(server.sent('PUT /api/workspaces/one')).toEqual([{ specs_of: { [WEB]: { folder: 'docs/specs' } } }]);
     expect(rows()).toEqual(['Specs docs/specs']);
     await choose('Specs');
-    expect(menu()).toEqual(['In the app', 'specs', 'docs/specs ✓', 'Other folder…']);
+    expect(menu()).toEqual(['In the app', 'specs', 'docs/specs ✓', 'Other…']);
   });
 
   it('move specs to the repository, and name the files that are in the way', async () => {
@@ -58,8 +55,8 @@ describe('the settings of a workspace', () => {
         : new Refusal(409, 'The repository has other files with the same names.', 'specs_files_taken', { files: ['specs/a.md'] })),
     });
     await choose('Specs');
-    expect(menu()).toEqual(['In the app ✓', 'Move to repository…']);
-    await press('Move to repository…');
+    expect(menu()).toEqual(['In the app ✓', 'Move…']);
+    await press('Move…');
     expect((field('Folder') as HTMLInputElement).value).toBe('specs');
     await press('Move 3 specs');
     expect(alerts()).toEqual([expect.stringMatching(/The specs were not moved. The repository has other files with the same names\.\s*specs\/a\.md/)]);
@@ -75,11 +72,11 @@ describe('the settings of a workspace', () => {
     const server = await open(now, { 'PUT /api/workspaces/one': (patch: Partial<Workspace>) => ({ ...now, ...patch }) });
     expect(rows()).toEqual(['Specs In the app', 'api specs']);
     await choose('Specs');
-    expect(menu()).toEqual(['In the app ✓', 'specs', 'Other folder…', 'Override for web']);
+    expect(menu()).toEqual(['In the app ✓', 'specs', 'Other…', 'Override for web']);
     await press('Override for web');
     expect(rows()).toEqual(['Specs In the app', 'api specs', 'web In the app']);
     await choose('web');
-    await press('Use the workspace setting');
+    await press('Reset');
     expect(server.sent('PUT /api/workspaces/one')).toEqual([{ specs_of: { [WEB]: { folder: '' } } }, { specs_of: {} }]);
     expect(rows()).toEqual(['Specs In the app', 'api specs']);
   });

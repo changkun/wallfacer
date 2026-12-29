@@ -23,6 +23,13 @@ it('has the names in groups and says which one is open', async () => {
   expect(current()).toEqual(['Two']);
 });
 
+it('marks a group that is about something with a name of its own, which may be that of another group', async () => {
+  const entries = GROUPS[1].entries;
+  const groups = [{ name: 'Begin', entries: [] }, { name: 'Begin', mark: 'Begin', entries }];
+  const { host } = await show({ render: () => h(PageList, { label: 'Book', choice: 'Page of the book', open: 'three', groups }, { default: () => '' }) }, { pinia: stores() });
+  expect([...host.querySelectorAll('section')].map((s) => !!s.querySelector('.mark-tile'))).toEqual([false, true]);
+});
+
 it('opens another part at its top, and the way back leads to the last one', async () => {
   const scrolled = vi.fn();
   Element.prototype.scrollTo = scrolled as typeof Element.prototype.scrollTo;

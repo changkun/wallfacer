@@ -75,7 +75,7 @@ describe('the story of a task', () => {
     await open({ turns: 2 }, { 'GET /tasks/t1/events': historyOf(happened()) });
     await printed(...work);
     expect(items()).toEqual([
-      'Started 10:00', expect.stringMatching(/^Turn 1 .* 10:01$/), 'It greets.', 'Shorter, please', expect.stringMatching(/^Turn 2 .* 10:21$/), 'It is shorter.', 'Waiting for you 10:22',
+      'Started 10:00', expect.stringMatching(/^Turn 1 .* 10:01$/), 'It greets.', 'Shorter, please', expect.stringMatching(/^Turn 2 .* 10:21$/), 'It is shorter.', 'Waiting 10:22',
     ]);
     expect(document.querySelector('.message strong')?.textContent).toBe('please');
     expect(headings()).toEqual(['▾ Turn 1', '▾ Turn 2']);
@@ -90,9 +90,9 @@ describe('the story of a task', () => {
     await press(/^Add the greeting/);
     expect(headings()).toEqual(['▸ Read the code', '▾ Add the greeting', '▸ Shorten it']);
     expect(textsIn(document.querySelector('.part__body')!)).toMatch(/^About Add the greeting Edit/);
-    await press('Expand all');
+    await press('Expand');
     expect(headings()).toEqual(['▾ Read the code', '▾ Add the greeting', '▾ Shorten it']);
-    await press('Collapse all');
+    await press('Collapse');
     expect(headings()).toEqual(['▸ Read the code', '▸ Add the greeting', '▸ Shorten it']);
   });
 
@@ -134,7 +134,7 @@ describe('the story of a task', () => {
   it('is there before an agent has worked on the task', async () => {
     await open({ status: 'backlog', turns: 0 }, { 'GET /tasks/t1/events': historyOf([event('state_change', { from: '', to: 'backlog', trigger: 'user' })]) }, 'events');
     expect(items()).toEqual(['Created 10:00']);
-    expect(() => control('Raw output')).toThrow();
+    expect(() => control('Raw')).toThrow();
   });
 
   it('says what a task was made from that nobody has written', async () => {
@@ -210,7 +210,7 @@ describe('the steps', () => {
     document.querySelector<HTMLDetailsElement>('.chain')!.open = true;
     await settle();
     expect([drawn().length, drawn()[0], drawn().at(-1)]).toEqual([200, 'tool-50', 'tool-249']);
-    await press('Show 50 earlier steps');
+    await press('50 earlier');
     expect([drawn().length, drawn()[0]]).toEqual([250, 'tool-0']);
     expect(says()).not.toContain('earlier step');
   });
@@ -219,7 +219,7 @@ describe('the steps', () => {
     await open();
     await printed(...steps(150).flatMap((s) => [s, { kind: 'error', text: 'No.' }]));
     expect(drawn()[0]).toBe('tool-50');
-    await press('Show 100 earlier steps');
+    await press('100 earlier');
     expect(drawn()[0]).toBe('tool-0');
   });
 
@@ -235,7 +235,7 @@ describe('the steps', () => {
     await open();
     await printed(tool('Read'));
     expect(control('Download log').getAttribute('href')).toContain('/tasks/t1/logs');
-    await press('Raw output');
+    await press('Raw');
     const raw = FakeStream.of('/tasks/t1/logs?last');
     raw.print('all that it printed');
     raw.end();
@@ -312,7 +312,7 @@ describe('the timeline', () => {
       'GET /tasks/t1/turn-usage': [{ turn: 1, timestamp: new Date(61_000).toISOString(), cost_usd: 0.42, sub_agent: 'implementation' }],
     });
     await press('Timeline');
-    expect([...document.querySelectorAll('.timeline li')].map((li) => [...li.querySelectorAll('span')].map((s) => s.textContent!.trim()).filter(Boolean))).toEqual([['Turn 1', '1m', '$0.42'], ['Remove the working copy', '1s']]);
+    expect([...document.querySelectorAll('.timeline li')].map((li) => [...li.querySelectorAll('span')].map((s) => s.textContent!.trim()).filter(Boolean))).toEqual([['Turn 1', '1m', '$0.42'], ['Cleanup', '1s']]);
     expect(textsIn(document.querySelector('[aria-label="Usage"] tbody')!)).toBe('Implementation 1k 0 200 $0.42');
   });
 

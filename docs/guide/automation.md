@@ -66,7 +66,7 @@ So does a task with a [hook](workspaces.md#when-the-agent-is-done) that has not 
 
 #### Files that a person always looks at
 
-Some changes should never be merged without you, such as those to a database. Enter their files under **Files a person must review**, in the settings of the workspace, one path in each line as in a `.gitignore` file: `migrations/`, `*.sql`.
+Some changes should never be merged without you, such as those to a database. Enter their files under **Files**, on the page **Shipping** of the [settings of the workspace](workspaces.md#changing-one), one path in each line as in a `.gitignore` file: `migrations/`, `*.sql`.
 
 A task that changes one of them is tested and reviewed as usual, but not merged by itself. Its card says how many files wait for you. When you press **Merge**, you see these changes first and say that you have looked at them. If the work has to be changed before it is merged, for example after a conflict, you are asked again.
 
@@ -74,7 +74,7 @@ An [organization](rules.md) can name such files too. Those of both count. A chan
 
 ### Fixing failed checks
 
-This needs the [connection to GitHub](configuration.md#github), and looks every two minutes. The agent of a task gets the checks that failed in its pull request, a conflict with the branch, and the reviews that ask for something. When the branch itself fails because of tasks, the switch does what **Fix it** on the page [Shipping](shipping.md#when-the-branch-fails) does.
+This needs the [connection to GitHub](configuration.md#github), and looks every two minutes. The agent of a task gets the checks that failed in its pull request, a conflict with the branch, and the reviews that ask for something. When the branch itself fails because of tasks, the switch does what **Fix** on the page [Shipping](shipping.md#when-the-branch-fails) does.
 
 - Everything is sent once. If the branch still fails after a repair, the next step is yours.
 - An agent that has had its [turns without you](board.md#messages-between-tasks) stops, and its card has "Paused after 5 turns". What failed then waits for your next message.
@@ -115,15 +115,15 @@ Some failures pass by themselves. Such a task is started again by itself, whethe
 
 | What the card says | Kind | Tried again |
 |---|---|---|
-| The agent stopped unexpectedly | `container_crash` | twice |
-| Sync with the base branch failed | `sync_error` | twice |
-| The working copy could not be set up | `worktree_setup` | once |
-| A hook failed | `hook` | no; correct the [hook](workspaces.md#after-checkout) first |
-| The changes could not be committed | `commit_error` | no |
-| The agent did not respond | `silent` | no; the task waits for you |
+| Agent crashed | `container_crash` | twice |
+| Sync failed | `sync_error` | twice |
+| Setup failed | `worktree_setup` | once |
+| Hook failed | `hook` | no; correct the [hook](workspaces.md#after-checkout) first |
+| Commit failed | `commit_error` | no |
+| No response | `silent` | no; the task waits for you |
 | Stopped | `stopped` | no; you stopped the agent, and the task waits for you |
-| The agent reported an error | `agent_error` | no |
-| No access to the model | `model_credential_missing` | no |
+| Agent error | `agent_error` | no |
+| No model access | `model_credential_missing` | no |
 | Unknown reason | `unknown` | no |
 
 **Retry** gives the task all its tries back. If agents keep stopping unexpectedly, `wallfacer doctor` checks the accounts and the programs that run their models. A task whose agent reported an error usually needs a clearer text or a smaller scope.

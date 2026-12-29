@@ -31,7 +31,7 @@ const now = useNow();
     <template #actions>
       <button type="button" class="btn quiet" :aria-expanded="open" @click="open = !open">Checks</button>
       <TakeBackButton v-if="!failure.repair && failure.tasks.length === 1 && !failure.others" :id="failure.tasks[0]!.id" @done="$emit('changed')" />
-      <AgentButton v-if="!failure.repair" to="repair" class="quiet lead" :of="{ folder }" @told="$emit('changed')">Fix it</AgentButton>
+      <AgentButton v-if="!failure.repair" to="repair" class="quiet lead" :of="{ folder }" @told="$emit('changed')">Fix</AgentButton>
     </template>
     <template v-if="open" #below><CommitChecks :folder="folder" :commit="failure.commit" @changed="$emit('changed')" /></template>
   </BrokenRow>

@@ -17,7 +17,7 @@ const isFound = computed(() => props.program.models.some((m) => m.path === props
 const own = computed(() => otherFile.value || !props.program.models.length || (!!props.program.model && !isFound.value));
 const options = computed(() => [
   ...props.program.models.map(({ path, name, size }) => ({ value: path, label: `${name}, ${bytes(size)}`, hint: path })),
-  { value: OTHER, label: 'Other file…' },
+  { value: OTHER, label: 'Other…' },
 ]);
 const choosing = useAction((model: string) => props.save({ model }), { failed: 'The model was not chosen.' });
 async function choose(path: string) {
@@ -42,7 +42,7 @@ async function choose(path: string) {
     <SpeechPath
       v-if="own" label="Model file" :value="isFound ? '' : program.model" placeholder="/…/ggml-large-v3-turbo.bin" :save="(path) => save({ model: path })"
     >
-      <a class="btn quiet" href="https://huggingface.co/ggerganov/whisper.cpp/tree/main" target="_blank" rel="noopener">Download a model <AppIcon name="external" /></a>
+      <a class="btn quiet" href="https://huggingface.co/ggerganov/whisper.cpp/tree/main" target="_blank" rel="noopener">Download <AppIcon name="external" /></a>
     </SpeechPath>
   </SettingsCard>
 </template>

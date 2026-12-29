@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The file with hooks that a repository brings: whether it is allowed, and below it, after a
 // press, all that it has run. Nothing of it runs before a person has read and allowed it.
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import type { HookFile } from '../api/types.gen';
 import { HOOK_MOMENT } from '../lib/labels';
 import { useAction } from '../ui/action';
@@ -12,17 +12,18 @@ const props = defineProps<{
   file: HookFile;
   /** The repository, where the workspace has several. */
   name?: string;
-  /** It is what the person has come for. */
-  wanted?: boolean;
   answer: (answer: 'allowed' | 'never') => Promise<unknown>;
 }>();
 
-const open = ref(!!props.wanted);
+const open = defineModel<boolean>('open', { required: true });
 const row = ref<HTMLButtonElement | null>(null);
 const part = ref<HTMLElement | null>(null);
-onMounted(() => { if (props.wanted) row.value?.focus(); });
-// The settings are long, and the part opens at their end.
-watch(part, (opened) => opened?.scrollIntoView({ block: 'nearest' }));
+// A link opens it as well as a press on the row, and the part can end below the window.
+watch(part, (opened) => {
+  if (!opened) return;
+  row.value?.focus();
+  opened.scrollIntoView({ block: 'nearest' });
+});
 
 const asks = computed(() => props.file.state === 'asks');
 const sections = computed(() => (props.file.fault ? [] : sectionsOf(props.file)));
@@ -40,7 +41,7 @@ async function answer(what: 'allowed' | 'never') {
     <AppIcon name="file" :size="14" />
     <span class="mono repo-hooks__file">{{ HOOK_FILE }}</span>
     <span v-if="name" class="repo-hooks__name">{{ name }}</span>
-    <span v-if="asks" class="repo-hooks__state repo-hooks__state--asks">{{ file.fault ? 'Not valid' : 'Read and allow' }}</span>
+    <span v-if="asks" class="repo-hooks__state repo-hooks__state--asks">{{ file.fault ? 'Not valid' : 'Allow…' }}</span>
     <span v-else class="repo-hooks__state">{{ file.state === 'allowed' ? 'Allowed' : 'Ignored' }}</span>
     <AppIcon :name="open ? 'chevron-down' : 'chevron-right'" :size="13" />
   </button>
@@ -60,7 +61,7 @@ async function answer(what: 'allowed' | 'never') {
     </section>
     <p v-if="answering.error.value" class="repo-hooks__fault" role="alert">{{ answering.error.value }}</p>
     <div class="repo-hooks__foot">
-      <button v-if="file.state !== 'never'" type="button" class="btn quiet" :disabled="answering.busy()" @click="answer('never')">Never for this repository</button>
+      <button v-if="file.state !== 'never'" type="button" class="btn quiet" :disabled="answering.busy()" @click="answer('never')">Ignore</button>
       <button v-if="file.state !== 'allowed' && !file.fault" type="button" class="btn" :class="{ ghost: !asks }" :disabled="answering.busy()" @click="answer('allowed')">Allow</button>
     </div>
   </div>

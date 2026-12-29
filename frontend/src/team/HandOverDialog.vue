@@ -18,7 +18,7 @@ const to = ref(ANYBODY);
 const choices = computed(() => [{ value: ANYBODY, label: 'Unassigned' }, ...team.board ? othersOf(team.board.view) : []]);
 const giving = useAction(
   () => team.board!.ask.handOn(props.task.shared!.id, { do: 'give_back', to: to.value || undefined }),
-  { failed: 'The task was not handed over.', inline: true },
+  { failed: 'The task was not assigned.', inline: true },
 );
 async function give() {
   if (await giving.run()) emit('close');
@@ -26,18 +26,18 @@ async function give() {
 </script>
 
 <template>
-  <AppDialog open title="Hand over task" :description="taskName(task)" @close="emit('close')">
+  <AppDialog open title="Assign task" :description="taskName(task)" @close="emit('close')">
     <div class="hand-over">
       <label class="hand-over__who">
-        <span>New assignee</span>
-        <AppSelect v-model="to" :options="choices" aria-label="New assignee" />
+        <span>Assignee</span>
+        <AppSelect v-model="to" :options="choices" aria-label="Assignee" />
       </label>
       <p v-if="hasWork(task)">The agent stops, and its work so far is shared as a branch. The conversation stays on this computer.</p>
       <p v-if="!team.board" class="hand-over__error" role="alert">The team board is not available.</p>
       <p v-else-if="giving.error.value" class="hand-over__error" role="alert">{{ giving.error.value }}</p>
     </div>
     <template #foot>
-      <button type="button" class="btn" :disabled="!team.board || giving.busy()" @click="give">{{ giving.busy() ? 'Handing over…' : 'Hand over' }}</button>
+      <button type="button" class="btn" :disabled="!team.board || giving.busy()" @click="give">{{ giving.busy() ? 'Assigning…' : 'Assign' }}</button>
     </template>
   </AppDialog>
 </template>

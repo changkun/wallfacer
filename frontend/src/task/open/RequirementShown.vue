@@ -6,7 +6,7 @@ import CommandLine from '../../ui/CommandLine.vue';
 
 const props = defineProps<{ requirement: Requirement; name: string; picture?: string }>();
 const outputs = computed(() => (props.requirement.before
-  ? [{ title: 'Before the change', text: props.requirement.before }, { title: 'Now', text: props.requirement.after }]
+  ? [{ title: 'Before', text: props.requirement.before }, { title: 'After', text: props.requirement.after }]
   : [{ title: '', text: props.requirement.after }]));
 </script>
 

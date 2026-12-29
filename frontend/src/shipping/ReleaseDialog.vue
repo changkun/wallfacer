@@ -2,12 +2,12 @@
 // Makes a release of what is on the branch. Everybody can see a tag and it is
 // never moved, so the dialog says what will happen and only a person presses.
 import { computed, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { ApiError } from '../api/client';
 import { ago, plural } from '../lib/format';
+import { hookFileLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import { call } from '../stores/call';
-import { useOpenWorkspaceStore } from '../stores/openWorkspace';
-import { useUiStore } from '../stores/ui';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import AppSegments from '../ui/AppSegments.vue';
@@ -21,8 +21,7 @@ const props = defineProps<{ repository: Repository }>();
 const emit = defineEmits<{ close: []; released: [] }>();
 
 const toasts = useToastStore();
-const ui = useUiStore();
-const workspace = useOpenWorkspaceStore();
+const router = useRouter();
 
 const OTHER = '';
 const now = useNow();
@@ -60,7 +59,7 @@ const releasing = useAction(async () => {
 }, { failed: `${props.repository.name} was not released.`, inline: true, done: (made) => `${made.tag} is released` });
 function allow() {
   emit('close');
-  ui.openHooks(workspace.id, props.repository.folder);
+  void router.push(hookFileLink(props.repository.folder));
 }
 async function release() {
   if (await releasing.run()) emit('released');
@@ -81,7 +80,7 @@ async function release() {
         <p v-else class="release__text"><code>{{ commit.slice(0, 8) }}</code> {{ work[0]?.title }}</p>
       </div>
       <div v-if="repository.command" class="release__field">
-        <span class="release__label">Release command</span>
+        <span class="release__label">Command</span>
         <p class="release__text">
           <code>{{ repository.command.replaceAll('{version}', version || '{version}') }}</code> runs in <code>{{ repository.folder }}</code>
           and releases {{ plural(commitsIn(repository, commit), 'commit') }}.
@@ -91,17 +90,17 @@ async function release() {
         <span class="release__label">Notes</span>
         <MarkdownField v-model="notes" label="Notes" :rows="6" small />
       </div>
-      <label v-if="repository.by_owners" class="release__field">
+      <div v-if="repository.by_owners" class="release__field">
         <span class="release__label">Reason</span>
-        <input v-model="reason" type="text" class="field" maxlength="300" placeholder="No owner answers, and the fix is urgent">
-        <span class="row-help">Only owners can release. Your reason is recorded in the tag.</span>
-      </label>
+        <input v-model="reason" type="text" class="field" aria-label="Reason" maxlength="300" placeholder="No owner answers, and the fix is urgent" aria-describedby="release-reason-why">
+        <span id="release-reason-why" class="row-help">Only owners can release. Your reason is recorded in the tag.</span>
+      </div>
     </div>
     <template #foot>
       <div v-if="releasing.error.value" class="release__error" role="alert">
         <p>{{ releasing.error.value }}</p>
         <pre v-if="said" tabindex="0">{{ said }}</pre>
-        <button v-if="held" type="button" class="btn quiet at-edge" @click="allow">Allow hooks…</button>
+        <button v-if="held" type="button" class="btn quiet at-edge" @click="allow">Allow…</button>
       </div>
       <button type="button" class="btn" :disabled="!isTag(version) || (!!repository.by_owners && !reason.trim()) || releasing.busy()" @click="release">{{ releasing.busy() ? 'Releasing…' : `Release ${version}` }}</button>
     </template>

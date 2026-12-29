@@ -143,7 +143,7 @@ func (c *check) part(e entry) {
 func (c *check) begun(p Part, before Present) {
 	sameTask := p.Reads == before.Reads && p.Review == before.Review && slices.Equal(p.After, before.After)
 	switch {
-	case before.State == Working && !(sameTask && p.Agent == before.Agent && p.Size == before.Size):
+	case before.State == Working && (!sameTask || p.Agent != before.Agent || p.Size != before.Size):
 		c.say(`%s is at work. Only its "do" and "done" can change now.`, quoted(p.Name))
 	case before.State == Halted && !sameTask:
 		c.say(`%s has begun. Its "after", "reads" and "review" cannot change.`, quoted(p.Name))
