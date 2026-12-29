@@ -13,6 +13,8 @@ import { inTeam } from './team.mjs';
 
 const button = (page, name, options = {}) => page.getByRole('button', { name, exact: typeof name === 'string', ...options });
 const press = (name) => (page) => button(page, name).first().click();
+/** Opens a row that folds what belongs to it. */
+const opened = (name) => (page) => page.locator('summary').filter({ hasText: name }).first().click();
 /** For a button that a narrow screen does without. */
 const pressIfShown = (name) => async (page) => { if (await button(page, name).first().isVisible()) await press(name)(page); };
 const chooseIn = (list, name) => async (page) => {
@@ -482,6 +484,8 @@ export const SCENES = {
   'automation-stopped': { at: '/board', before: rests, open: steps(press(/^Automation/), (page) => page.getByText('Stopped by an error').click()) },
   'task-detail': { at: task(TASK.signIn) },
   'task-activity': { at: task(TASK.signIn, 'activity') },
+  'task-activity-open': { at: task(TASK.signIn, 'activity'), open: opened('Add the command') },
+  'task-timeline': { at: task(TASK.signIn, 'activity'), open: press('Timeline') },
   'task-changes': { at: task(TASK.csv, 'changes'), before: withThreads, open: comment },
   'task-comments': { at: task(TASK.csv, 'changes'), before: withThreads, open: (page) => page.getByText('Sent').first().scrollIntoViewIfNeeded() },
   'task-preview': { at: task(TASK.running, 'preview'), open: appShows },
@@ -491,25 +495,24 @@ export const SCENES = {
   'task-preview-form': { at: task(TASK.csv, 'preview'), before: unsaid, open: steps(press('Edit…'), press('Add program')) },
   'task-preview-ended': { at: task(TASK.csv, 'preview'), before: ended, open: press('Add to message') },
   'task-commits': { at: task(TASK.signIn, 'changes') },
-  'task-verification': { at: task(TASK.signIn, 'verification') },
-  'task-requirements': { at: task(TASK.csv, 'verification'), open: (page) => page.getByText('Names with commas').first().click() },
-  'task-requirements-picture': { at: task(TASK.running, 'verification'), open: (page) => page.getByText('The page says which project').first().click() },
-  'task-history': { at: task(TASK.signIn, 'events') },
+  'task-test': { at: task(TASK.signIn, 'overview'), open: opened(/^Test/) },
+  'task-requirements': { at: task(TASK.csv, 'overview'), open: opened(/^Names with commas/) },
+  'task-requirements-picture': { at: task(TASK.running, 'overview'), open: opened(/^The page says which project/) },
   'task-waiting': { at: task(TASK.csv) },
   'task-in-line': { at: task(TASK.csv), before: standsStill, open: lands },
   'task-not-landed': { at: task(TASK.csv), before: didNotLand, open: (page) => page.getByText('Blocked by uncommitted changes').first().waitFor() },
   'board-others': { at: '/board', before: asked, open: (page) => page.getByText('New message from Chen').first().waitFor({ state: 'attached' }) },
   'task-others': { at: task(TASK.csv, 'overview'), before: asked, open: (page) => page.getByText('Which weeks does it export?').waitFor() },
   'task-asks': { at: task(TASK.csv), before: letters, open: hasAsked },
-  'task-letters': { at: task(TASK.csv, 'events'), before: letters, open: (page) => page.locator('.history').getByText('Answer from').waitFor() },
+  'task-letters': { at: task(TASK.csv, 'activity'), before: letters, open: (page) => page.locator('.story').getByText('Answer from').scrollIntoViewIfNeeded() },
   'task-paused': { at: task(TASK.running, 'overview'), before: talking, open: (page) => page.getByText('Paused after 5 turns').first().waitFor() },
   'task-running': { at: task(TASK.signOut, 'activity') },
   'task-message': { at: task(TASK.signOut, 'activity'), open: (page) => page.getByRole('textbox', { name: 'Message to the agent' }).click() },
   'task-reply-files': { at: task(TASK.csv, 'overview'), open: attach },
-  'task-review': { at: task(TASK.csv, 'verification'), open: (page) => page.locator('.debate').last().scrollIntoViewIfNeeded() },
+  'task-review': { at: task(TASK.csv, 'overview'), open: steps(opened(/^Review/), opened(/^csv\.go:22/)) },
   'task-workflow': { at: task(TASK.running, 'overview') },
-  'task-workflow-timeline': { at: task(TASK.running, 'events') },
-  'task-review-unfinished': { at: task(TASK.running, 'verification') },
+  'task-workflow-activity': { at: task(TASK.running, 'activity') },
+  'task-review-unfinished': { at: task(TASK.running, 'overview'), open: opened(/^Review/) },
   'task-failed': { at: task(TASK.tags) },
   'task-backlog': { at: task(TASK.signInPage) },
 
