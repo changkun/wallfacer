@@ -18,6 +18,12 @@ export function parentOf(path: string): string {
  */
 export const pathIn = (folder: string, place: string) => `${folder.replace(/[\\/]+$/, '')}/${place}`;
 
+const ARCHIVE = 'specs/.archive/';
+/** The path by which an archived spec is known, which is the one that it had before. Any other path stays. */
+export const withoutArchive = (path: string) => (path.startsWith(ARCHIVE) ? `specs/${path.slice(ARCHIVE.length)}` : path);
+/** Where the file of an archived spec is. */
+export const inArchive = (path: string) => withoutArchive(path).replace(/^specs\//, ARCHIVE);
+
 /** Whether a text is meant as a full path: from the root, the home folder or a drive on. */
 export function isPath(text: string): boolean {
   return /^([\\/]|~([\\/]|$)|[A-Za-z]:[\\/])/.test(text);

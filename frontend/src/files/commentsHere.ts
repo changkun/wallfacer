@@ -2,13 +2,13 @@
 import { computed, ref, watch, type Ref } from 'vue';
 import { ownUnsent, useThreadStore, type Thread } from '../comments/threads';
 import { plural } from '../lib/format';
-import { within } from '../lib/paths';
+import { within, withoutArchive } from '../lib/paths';
 import type { Sign } from './commentLines';
 import type { FileTab } from './editorTabs';
 
 /** The path of a file in its folder. An archived spec has the comments that it had before. */
 function pathOf(tab: FileTab): string {
-  return within(tab.path, [tab.workspace])?.label.replace(/^specs\/\.archive\//, 'specs/') ?? '';
+  return withoutArchive(within(tab.path, [tab.workspace])?.label ?? '');
 }
 
 /**

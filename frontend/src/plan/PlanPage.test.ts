@@ -131,6 +131,18 @@ describe('the address and what is open', () => {
     expect(heading()).toBe('Beta');
   });
 
+  it('a link to an archived spec opens it here, and so does one in its text', async () => {
+    files[`${WS}/specs/README.md`] = 'See [the old one](.archive/local/a.md).\n';
+    files[`${WS}/specs/local/a.md`] = `${HEADER}Replaced by [the new one](../../b.md).\n`;
+    const { router } = await open({ [WS]: [aSpec('specs/local/a.md', { title: 'Alpha', status: 'archived' }), aSpec('specs/b.md', { title: 'Beta' })] }, '/plan?spec=specs/README.md', {}, [WS]);
+    await press('the old one');
+    expect(router.currentRoute.value.query.spec).toBe('specs/local/a.md');
+    expect(heading()).toBe('Alpha');
+    await press('the new one');
+    expect(router.currentRoute.value.query.spec).toBe('specs/b.md');
+    expect(heading()).toBe('Beta');
+  });
+
   it('looking at the prompt of a task asks the chat for nothing', async () => {
     const task = aTask({ id: 't1', title: 'Tidy up', prompt: 'Remove what is **unused**.' });
     await open({ [WS]: [aSpec('specs/a.md')] }, '/plan', {

@@ -32,6 +32,7 @@ const props = defineProps<{
   /** The file it is from. Without one, it is what a person or an agent wrote. */
   path?: string;
   folder?: string;
+  archived?: boolean;
   /** How many lines of the file are above the text. Without it, nobody can comment. */
   above?: number;
 }>();
@@ -102,7 +103,7 @@ function toggle(id: string) {
 function onClick(e: MouseEvent) {
   const target = e.target as HTMLElement;
   const thread = target.closest<HTMLElement>('[data-thread]')?.dataset.thread;
-  const to = specTarget(target.closest('a')?.getAttribute('href') ?? '', props.path ?? '');
+  const to = specTarget(target.closest('a')?.getAttribute('href') ?? '', props.path ?? '', props.archived);
   if (to && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
     e.preventDefault();
     void router.push({ ...link(to.path, props.folder), hash: to.heading ? `#${to.heading}` : '' });

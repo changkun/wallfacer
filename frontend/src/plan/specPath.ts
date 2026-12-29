@@ -1,4 +1,5 @@
 // Where a link in a spec, or one of its dependencies, leads.
+import { inArchive, withoutArchive } from '../lib/paths';
 
 /** The path that `to` means in the file at `from`, or null when it leaves the folder. */
 function resolve(to: string, from: string): string | null {
@@ -14,12 +15,15 @@ function resolve(to: string, from: string): string | null {
   return steps.join('/');
 }
 
-/** The spec that a link in the text leads to, with the heading it names; null for any other link. */
-export function specTarget(href: string, from: string): { path: string; heading: string } | null {
+/**
+ * The spec that a link in the text leads to, with the heading it names; null for any other link.
+ * The text of an archived spec is in the archive, and its links begin there.
+ */
+export function specTarget(href: string, from: string, archived = false): { path: string; heading: string } | null {
   const [, file, heading = ''] = /^([^?#]*)(?:\?[^#]*)?(?:#(.*))?$/.exec(href) ?? [];
   if (!file?.endsWith('.md') || /^([a-z][a-z\d+.-]*:|\/)/i.test(file)) return null;
-  const path = resolve(decode(file), from);
-  return path ? { path, heading: decode(heading) } : null;
+  const path = resolve(decode(file), archived ? inArchive(from) : from);
+  return path ? { path: withoutArchive(path), heading: decode(heading) } : null;
 }
 
 function decode(text: string): string {
