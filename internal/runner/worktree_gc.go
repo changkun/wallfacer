@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/folderlist"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
@@ -228,7 +229,7 @@ func checkSaved(ctx context.Context, task store.Task, repo string) error {
 	if err != nil {
 		return err
 	}
-	if known, err := gitbranch.Tip(ctx, repo, head); err != nil {
+	if known, err := gitref.Tip(ctx, repo, head); err != nil {
 		return err
 	} else if known != "" {
 		alone, err := gitbranch.Alone(ctx, repo, head)

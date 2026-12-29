@@ -11,6 +11,7 @@ import (
 	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 )
@@ -22,14 +23,14 @@ import (
 func (b *Board) sharesSpecs(ctx context.Context, folders []string) (share func()) {
 	before := map[string]string{}
 	for _, folder := range folders {
-		if at, err := gitbranch.Tip(ctx, folder, "HEAD"); err == nil {
+		if at, err := gitref.Tip(ctx, folder, "HEAD"); err == nil {
 			before[folder] = at
 		}
 	}
 	ctx = context.WithoutCancel(ctx)
 	return func() {
 		for folder, was := range before {
-			if at, err := gitbranch.Tip(ctx, folder, "HEAD"); err != nil || at == was {
+			if at, err := gitref.Tip(ctx, folder, "HEAD"); err != nil || at == was {
 				continue
 			}
 			if b.landsFromHere(ctx, folder, b.record().ShippingFor(folder).Land) == shipchoice.LandPush {

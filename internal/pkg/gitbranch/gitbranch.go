@@ -11,6 +11,7 @@
 package gitbranch
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -21,6 +22,8 @@ import (
 	"strings"
 
 	"latere.ai/x/pkg/cmdexec"
+
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 )
 
 // git runs one command in dir. What git said is in the error.
@@ -62,31 +65,30 @@ func Local(branch string) string { return "refs/heads/" + branch }
 // last.
 func Remote(branch string) string { return "refs/remotes/origin/" + branch }
 
-// Tip returns the commit that a ref is at, or "" when there is no such ref.
-func Tip(ctx context.Context, repo, ref string) (string, error) {
-	out, err := cmdexec.Git(repo, "rev-parse", "--quiet", "--verify", ref+"^{commit}").WithContext(ctx).Output()
-	if saidNo(err) {
-		return "", nil
+// CheckedOut returns the branch that work in a repository goes onto: the one that the person has
+// checked out or, while they are at a commit, the first one of the remote.
+func CheckedOut(ctx context.Context, repo string) (string, error) {
+	branch, err := gitref.Branch(ctx, repo)
+	if err != nil || branch != "" {
+		return branch, err
 	}
-	if err != nil {
-		return "", fmt.Errorf("read %s of %s: %w", ref, repo, err)
-	}
-	return out, nil
+	first, err := gitref.Follow(ctx, repo, Remote("HEAD"))
+	return cmp.Or(strings.TrimPrefix(first, Remote("")), "main"), err
 }
 
-// Tips returns the commits that branches are at, by their full names. One that is not there is
-// left out.
-func Tips(ctx context.Context, repo string, refs ...string) (map[string]string, error) {
-	out, err := git(ctx, repo, append([]string{"for-each-ref", "--format=%(refname) %(objectname)"}, refs...)...)
-	if err != nil {
-		return nil, err
+// OfRemote returns the first branch of the remote, as it was fetched last. When that is not known,
+// it is main or master.
+func OfRemote(ctx context.Context, repo string) string {
+	first, err := gitref.Follow(ctx, repo, Remote("HEAD"))
+	if branch, ok := strings.CutPrefix(first, Remote("")); err == nil && ok {
+		return branch
 	}
-	at := make(map[string]string, len(refs))
-	for _, line := range lines(out) {
-		ref, commit, _ := strings.Cut(line, " ")
-		at[ref] = commit
+	for _, branch := range []string{"main", "master"} {
+		if tip, err := gitref.Tip(ctx, repo, Remote(branch)); err == nil && tip != "" {
+			return branch
+		}
 	}
-	return at, nil
+	return "main"
 }
 
 // Create makes a branch at a commit. It follows no branch of the remote.
@@ -112,6 +114,11 @@ func Upstream(ctx context.Context, repo, branch string) string {
 		return name
 	}
 	return branch
+}
+
+// IsMain reports whether what is pushed from the branch gets to the first branch of the remote.
+func IsMain(ctx context.Context, repo, branch string) bool {
+	return Upstream(ctx, repo, branch) == OfRemote(ctx, repo)
 }
 
 // Has reports whether commit is part of the history of ref.

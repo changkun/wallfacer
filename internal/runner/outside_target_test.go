@@ -45,7 +45,7 @@ func TestEdge_ThePersonSwitchesTheBranch(t *testing.T) {
 
 	git(t, repo, "switch", "-q", "--orphan", "other")
 	commit(t, repo, "other.txt", "of another history")
-	if got, err := runner.Target(task, repo); got != "main" || err != nil {
+	if got, err := runner.Target(t.Context(), task, repo); got != "main" || err != nil {
 		t.Errorf("the target is %q (%v), want main", got, err)
 	}
 	if n, err := runner.Behind(t.Context(), task, repo, shipchoice.LandHere); n != 0 || err != nil {

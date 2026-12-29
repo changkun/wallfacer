@@ -87,12 +87,12 @@ func workspaceWay(ctx context.Context, book *rules.Book, choices workspace.Works
 	if chosen == shipchoice.LandHere || !gitutil.HasOriginRemote(folder) {
 		return shipchoice.LandHere
 	}
-	target, err := Target(task, folder)
+	target, err := Target(ctx, task, folder)
 	if err != nil {
 		logger.Runner.Warn("work lands as it was chosen: its branch is not known", "task", task.ID, "folder", folder, "error", err)
 		return chosen
 	}
-	return book.Way(folder, gitbranch.Upstream(ctx, folder, target), chosen, task.Exceptions)
+	return book.Way(folder, chosen, task.Exceptions, func() bool { return gitbranch.IsMain(ctx, folder, target) })
 }
 
 // wayOf is LandsBy with what is chosen for the workspace of the task.

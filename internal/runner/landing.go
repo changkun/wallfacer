@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/pkg/shell"
 	"latere.ai/x/wallfacer/internal/prompts"
@@ -289,7 +290,7 @@ func (l *landing) parts(task *store.Task) ([]*part, error) {
 		p.plain = isPlain(p.copy())
 		if !p.plain && !p.landed {
 			var err error
-			if p.target, err = Target(task, folder); err != nil {
+			if p.target, err = Target(l.ctx, task, folder); err != nil {
 				return nil, forPerson(store.ProblemLost, err, "The branch of %s could not be found.", p.name())
 			}
 			at, err := readTips(l.ctx, folder, p.target)
@@ -530,7 +531,7 @@ func (r *Runner) build(ctx context.Context, p *part, way shipchoice.Land) error 
 		return err
 	}
 	if way.ByPull() {
-		published, err := gitbranch.Tip(ctx, p.folder, gitbranch.Remote(p.branchThere()))
+		published, err := gitref.Tip(ctx, p.folder, gitbranch.Remote(p.branchThere()))
 		if err != nil {
 			return err
 		}
@@ -605,7 +606,7 @@ func few(files []string) string {
 // and they see the result before it is written over their files.
 func (l *landing) compareCopy(ctx context.Context, p *part) error {
 	var err error
-	if p.tip, err = gitbranch.Tip(ctx, p.worktree, "HEAD"); err != nil {
+	if p.tip, err = gitref.Tip(ctx, p.worktree, "HEAD"); err != nil {
 		return err
 	}
 	if p.changes, err = foldercopy.Compare(p.worktree, p.folder); err != nil {
@@ -815,7 +816,7 @@ func (l *landing) followMerge(ctx context.Context, p *part) error {
 // follow moves the branch of this computer to what was published. The work is
 // safe by now, so what keeps the branch where it is does not hold up the task.
 func (l *landing) follow(ctx context.Context, p *part) {
-	if here, err := gitbranch.Tip(ctx, p.folder, gitbranch.Local(p.target)); err == nil && here == "" {
+	if here, err := gitref.Tip(ctx, p.folder, gitbranch.Local(p.target)); err == nil && here == "" {
 		return // the person has no such branch
 	}
 	err := gitbranch.Forward(ctx, p.folder, p.target, p.tip)

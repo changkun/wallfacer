@@ -273,7 +273,7 @@ func (b *Board) GitRebaseOnMain(w http.ResponseWriter, r *http.Request) {
 	if !ok || !b.requireGitFolder(w, r, req.Workspace) {
 		return
 	}
-	mainBranch := gitutil.RemoteDefaultBranch(req.Workspace)
+	mainBranch := gitbranch.OfRemote(r.Context(), req.Workspace)
 	b.rebaseFolder(w, r, req.Workspace, "origin/"+mainBranch, "origin", mainBranch)
 }
 

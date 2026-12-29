@@ -14,6 +14,8 @@ import (
 
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/release"
 )
@@ -39,7 +41,7 @@ type Remote struct {
 // A host can be ahead of git here, for example after somebody else has pushed.
 // The commits are fetched then, so that what the host says about them can be shown.
 func (s *States) Read(ctx context.Context, folder string, remote *Remote, pulls []string, age time.Duration) (Source, error) {
-	source := Source{Folder: folder, Branch: BranchOf(folder)}
+	source := Source{Folder: folder, Branch: BranchOf(ctx, folder)}
 	if err := source.readGit(ctx); err != nil {
 		return source, err
 	}
@@ -79,11 +81,11 @@ func (p *place) isNews(ctx context.Context, folder string, commits []github.Comm
 
 // BranchOf returns the branch that the releases of the repository in folder are
 // made from: the main one of the remote, or the present one without a remote.
-func BranchOf(folder string) string {
+func BranchOf(ctx context.Context, folder string) string {
 	if gitutil.HasOriginRemote(folder) {
-		return gitutil.RemoteDefaultBranch(folder)
+		return gitbranch.OfRemote(ctx, folder)
 	}
-	branch, err := gitutil.DefaultBranch(folder)
+	branch, err := gitbranch.CheckedOut(ctx, folder)
 	if err != nil {
 		return "main"
 	}
@@ -118,7 +120,7 @@ func (s *Source) askGit(ctx context.Context) error {
 // of both. After the two went apart, what is on the remote counts, because only that can be
 // released.
 func Newest(ctx context.Context, folder string) (commit string, err error) {
-	branch := BranchOf(folder)
+	branch := BranchOf(ctx, folder)
 	here, there := tip(ctx, folder, "refs/heads/"+branch), tip(ctx, folder, "refs/remotes/origin/"+branch)
 	commit = there
 	if here != "" && (there == "" || isAncestor(ctx, folder, there, here)) {
@@ -139,11 +141,8 @@ func (s *Source) newestTag() string {
 
 // tip returns the commit that a ref names, or "" when there is no such ref.
 func tip(ctx context.Context, folder, ref string) string {
-	out, err := cmdexec.Git(folder, "rev-parse", "--verify", "--quiet", ref+"^{commit}").WithContext(ctx).Output()
-	if err != nil {
-		return ""
-	}
-	return out
+	at, _ := gitref.Tip(ctx, folder, ref) // the caller looks whether its context has ended
+	return at
 }
 
 func hasCommit(ctx context.Context, folder, hash string) bool {

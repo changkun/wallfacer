@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 )
 
 // ErrMoved reports that a branch got commits which the new ones do not build on.
@@ -63,7 +64,7 @@ func Forward(ctx context.Context, repo, branch, commit string) error {
 	}); err != nil {
 		return err
 	}
-	if now, err := Tip(ctx, repo, Local(branch)); err != nil {
+	if now, err := gitref.Tip(ctx, repo, Local(branch)); err != nil {
 		return err
 	} else if now != commit {
 		return ErrMoved // the person was faster
@@ -74,7 +75,7 @@ func Forward(ctx context.Context, repo, branch, commit string) error {
 // behind returns the commit of a branch that the given one builds on, or reports
 // that the branch has the commit already.
 func behind(ctx context.Context, repo, branch, commit string) (old string, there bool, err error) {
-	old, err = Tip(ctx, repo, Local(branch))
+	old, err = gitref.Tip(ctx, repo, Local(branch))
 	if err != nil {
 		return "", false, err
 	}
@@ -114,7 +115,7 @@ func CanForward(ctx context.Context, repo, branch, commit string) error {
 // Reapply puts the commits that only the branch itself has on top of the commit
 // onto. It is what a person does with a rebase, and their choice.
 func Reapply(ctx context.Context, repo, branch, onto string) error {
-	old, err := Tip(ctx, repo, Local(branch))
+	old, err := gitref.Tip(ctx, repo, Local(branch))
 	if err != nil {
 		return err
 	}
@@ -138,7 +139,7 @@ func Reapply(ctx context.Context, repo, branch, onto string) error {
 	if err := Rebase(ctx, copied, onto, from); err != nil {
 		return err
 	}
-	commit, err := Tip(ctx, copied, "HEAD")
+	commit, err := gitref.Tip(ctx, copied, "HEAD")
 	if err != nil {
 		return err
 	}
@@ -160,7 +161,7 @@ func move(ctx context.Context, repo, branch, from, to string, checkedOut func(fo
 		return &InTheWay{Folder: folder, Busy: true}
 	case folder == "":
 		if _, err := git(ctx, repo, "update-ref", "-m", "wallfacer: work landed", Local(branch), to, from); err != nil {
-			if now, tipErr := Tip(ctx, repo, Local(branch)); tipErr == nil && now != from {
+			if now, tipErr := gitref.Tip(ctx, repo, Local(branch)); tipErr == nil && now != from {
 				return ErrMoved
 			}
 			return err

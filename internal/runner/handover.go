@@ -17,6 +17,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/teamboard"
@@ -90,7 +91,7 @@ func (r *Runner) commitSoFar(ctx context.Context, task *store.Task, folder strin
 // commit in the answer either.
 func (r *Runner) pushWork(ctx context.Context, task *store.Task, folder string) (teamboard.Work, error) {
 	worktree := task.WorktreePaths[folder]
-	target, err := Target(task, folder)
+	target, err := Target(ctx, task, folder)
 	if err != nil {
 		return teamboard.Work{}, err
 	}
@@ -121,7 +122,7 @@ func hasWork(ctx context.Context, folder, worktree, target, upstream string) (bo
 	if len(on) == 0 {
 		return true, nil // the target is gone, so nothing says that the work is somewhere else
 	}
-	head, err := gitbranch.Tip(ctx, worktree, "HEAD")
+	head, err := gitref.Tip(ctx, worktree, "HEAD")
 	if err != nil {
 		return false, err
 	}
@@ -155,7 +156,7 @@ func (r *Runner) TakeUp(ctx context.Context, id uuid.UUID, folders []string, han
 
 // fetchWork gets the commit of somebody else's work, and reports whether the remote has it.
 func fetchWork(ctx context.Context, folder string, w teamboard.Work) (there bool, err error) {
-	if here, err := gitbranch.Tip(ctx, folder, w.Commit); err != nil || here != "" {
+	if here, err := gitref.Tip(ctx, folder, w.Commit); err != nil || here != "" {
 		return here != "", err
 	}
 	refs, err := gitremote.Refs(ctx, folder, gitbranch.Local(w.Branch))
@@ -165,18 +166,18 @@ func fetchWork(ctx context.Context, folder string, w teamboard.Work) (there bool
 	if err := gitremote.Fetch(ctx, folder, gitbranch.Local(w.Branch)); err != nil {
 		return false, err
 	}
-	here, err := gitbranch.Tip(ctx, folder, w.Commit)
+	here, err := gitref.Tip(ctx, folder, w.Commit)
 	return here != "", err
 }
 
 // beginWith makes the worktree of one folder: at the commit of somebody else's work, or as
 // that of any new task.
 func beginWith(ctx context.Context, folder string, work store.Work, theirs teamboard.Work, there bool) error {
-	if !there {
 	if !there && !isRepository(folder) {
 		_, err := ensureFolderCopy(ctx, folder, work.Worktrees[folder], true)
 		return err
 	}
+	if !there {
 		made, err := newCopy(ctx, folder, work.Worktrees[folder], work.Branch, beginning{})
 		if made.target != "" {
 			work.Targets[folder] = made.target
@@ -199,11 +200,11 @@ func beginWith(ctx context.Context, folder string, work store.Work, theirs teamb
 // it is known here, and otherwise the one that the person has checked out.
 func targetHere(ctx context.Context, folder, named string) (string, error) {
 	for _, ref := range []string{gitbranch.Local(named), gitbranch.Remote(named)} {
-		if tip, err := gitbranch.Tip(ctx, folder, ref); err != nil || tip != "" {
+		if tip, err := gitref.Tip(ctx, folder, ref); err != nil || tip != "" {
 			return named, err
 		}
 	}
-	return gitutil.DefaultBranch(folder)
+	return gitbranch.CheckedOut(ctx, folder)
 }
 
 // DropBranch removes a branch from the remote that was there only to hand work over. That

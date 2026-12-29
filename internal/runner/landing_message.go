@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/record"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
@@ -22,7 +23,7 @@ import (
 func (l *landing) finishMessages(ctx context.Context, task *store.Task, p *part) error {
 	others := []string{p.base}
 	if l.way(p).ByPull() {
-		published, err := gitbranch.Tip(ctx, p.folder, gitbranch.Remote(p.branchThere()))
+		published, err := gitref.Tip(ctx, p.folder, gitbranch.Remote(p.branchThere()))
 		if err != nil {
 			return err
 		}
@@ -61,7 +62,7 @@ func (l *landing) closes(ctx context.Context, task *store.Task, p *part) string 
 	if !known || l.way(p).ByPull() {
 		return ""
 	}
-	return shipping.Closing(task, repo, p.folder, gitbranch.Upstream(ctx, p.folder, p.target))
+	return shipping.Closing(ctx, task, repo, p.folder, gitbranch.Upstream(ctx, p.folder, p.target))
 }
 
 // keeps returns the record of the work in a part, or nil when none is kept.

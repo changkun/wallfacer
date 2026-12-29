@@ -109,7 +109,7 @@ func (x *syncRun) syncRepo(ctx context.Context, task *store.Task, repo string) e
 	if err := x.r.refreshCopy(x.taskRecord, task, repo); err != nil {
 		return err
 	}
-	target, err := Target(task, repo)
+	target, err := Target(ctx, task, repo)
 	if err != nil {
 		return err
 	}
