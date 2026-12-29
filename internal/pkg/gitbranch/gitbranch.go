@@ -22,7 +22,6 @@ import (
 	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
-	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 )
 
 // git runs one command in dir. What git said is in the error.
@@ -91,22 +90,27 @@ func IsMain(ctx context.Context, repo, branch string) bool {
 
 // Has reports whether commit is part of the history of ref.
 func Has(ctx context.Context, dir, ref, commit string) (bool, error) {
-	if ref == commit {
-		return true, nil
-	}
-	err := cmdexec.Git(dir, "merge-base", "--is-ancestor", commit, ref).WithContext(ctx).Run()
-	if gitrun.SaidNo(err) {
-		return false, nil
-	}
+	at, err := hashes(ctx, dir, ref, commit)
 	if err != nil {
 		return false, fmt.Errorf("look for %s in %s of %s: %w", commit, ref, dir, err)
 	}
-	return true, nil
+	last, err := common(ctx, dir, at)
+	if err != nil {
+		return false, fmt.Errorf("look for %s in %s of %s: %w", commit, ref, dir, err)
+	}
+	return last == at[1], nil
 }
 
 // Apart counts the commits that only a has, and those that only b has.
 func Apart(ctx context.Context, dir, a, b string) (onlyA, onlyB int, err error) {
-	out, err := cmdexec.Git(dir, "rev-list", "--count", "--left-right", a+"..."+b, "--").WithContext(ctx).Output()
+	at, err := hashes(ctx, dir, a, b)
+	if err != nil {
+		return 0, 0, fmt.Errorf("compare %s with %s in %s: %w", a, b, dir, err)
+	}
+	if at[0] == at[1] {
+		return 0, 0, nil
+	}
+	out, err := ofHistory(ctx, dir, "rev-list", "--count", "--left-right", at[0]+"..."+at[1], "--")
 	if err != nil {
 		return 0, 0, fmt.Errorf("compare %s with %s in %s: %w", a, b, dir, err)
 	}
@@ -118,14 +122,18 @@ func Apart(ctx context.Context, dir, a, b string) (onlyA, onlyB int, err error) 
 
 // Fork returns the last commit that the work up to commit has in common with any of the refs.
 func Fork(ctx context.Context, dir, commit string, refs ...string) (string, error) {
-	if slices.Contains(refs, commit) {
-		return commit, nil
+	at, err := hashes(ctx, dir, append([]string{commit}, refs...)...)
+	var last string
+	if err == nil {
+		last, err = common(ctx, dir, at)
 	}
-	out, err := cmdexec.Git(dir, append([]string{"merge-base", commit}, refs...)...).WithContext(ctx).Output()
+	if err == nil && last == "" {
+		err = errors.New("they have no commit in common")
+	}
 	if err != nil {
 		return "", fmt.Errorf("find where %s of %s left %s: %w", commit, dir, strings.Join(refs, " and "), err)
 	}
-	return out, nil
+	return last, nil
 }
 
 // Missing counts the commits that at least one of the refs has and the work in
@@ -134,12 +142,19 @@ func Missing(ctx context.Context, dir string, refs ...string) (int, error) {
 	if len(refs) == 0 {
 		return 0, nil
 	}
-	args := append(append([]string{"rev-list", "--count"}, refs...), "--not", "HEAD", "--")
-	out, err := cmdexec.Git(dir, args...).WithContext(ctx).Output()
+	at, err := hashes(ctx, dir, append([]string{"HEAD"}, refs...)...)
+	count := "0"
+	if err == nil {
+		head := at[0]
+		others := slices.DeleteFunc(at[1:], func(commit string) bool { return commit == head })
+		if len(others) > 0 {
+			count, err = ofHistory(ctx, dir, append(append([]string{"rev-list", "--count"}, others...), "--not", head, "--")...)
+		}
+	}
 	if err != nil {
 		return 0, fmt.Errorf("compare %s with %s: %w", dir, strings.Join(refs, " and "), err)
 	}
-	return strconv.Atoi(out)
+	return strconv.Atoi(count)
 }
 
 // Alone counts the commits up to one that no branch has, here or on a remote.
