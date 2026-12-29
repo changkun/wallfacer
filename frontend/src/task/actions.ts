@@ -100,9 +100,9 @@ export function actionsFor(task: State): TaskAction[] {
     in_progress: [!isStopping(task) && 'stop', team, 'cancel', 'delete'],
     committing: [canLeave(task) && 'take-out'],
     // Its agent has not begun.
-    waiting: isBeforeWork(task) ? ['hooks', team, 'cancel', 'delete'] : [!!task.held_hooks && 'hooks', !waitsForHost(task) && 'done', !waitsForHost(task) && 'land', resume, 'test', !!task.session_id && 'review', copy && 'sync', team, 'cancel', 'delete'],
+    waiting: isBeforeWork(task) ? ['hooks', team, 'cancel', 'delete'] : [!waitsForHost(task) && 'done', !waitsForHost(task) && 'land', resume, 'test', !!task.session_id && 'review', copy && 'sync', team, 'cancel', 'delete'],
     failed: [resume, 'retry', 'to-backlog', copy && 'sync', team, 'cancel', 'delete'],
-    done: [!!task.held_hooks && 'hooks', 'archive', undo, 'retry', 'to-backlog', 'delete'],
+    done: ['archive', undo, 'retry', 'to-backlog', 'delete'],
     cancelled: ['retry', 'to-backlog', 'archive', undo, 'delete'],
   };
   const main = mainActionFor(task);

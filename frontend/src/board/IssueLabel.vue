@@ -33,7 +33,7 @@ function save() {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 6px;
+  margin-top: 2px;
   color: var(--ink-3);
   font-size: var(--fs-sm);
 }

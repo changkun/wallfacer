@@ -103,7 +103,7 @@ func (b *Board) tasksFromIssues(ctx context.Context) {
 		}
 	}
 	if refused != nil {
-		b.breakers["issues"].recordFailure(nil, refused.failure.Message())
+		b.breakers["issues"].recordFailure(refused.failure.Message())
 		return
 	}
 	b.breakers["issues"].recordSuccess()

@@ -43,7 +43,7 @@ const choosing = useAction((patch: EnvChange) => save(patch), {
 <template>
   <LoadState v-slot="{ value }" :of="env" failed="The settings could not be loaded.">
     <SettingsCard title="Models" bare>
-      <div v-for="m in models" :key="m.id" class="row row-stacks">
+      <div v-for="m in models" :key="m.id" class="row">
         <span class="row-main"><span class="row-title">{{ m.label }}</span></span>
         <span class="row-end">
           <ModelField framed :model-value="value[m.id]" :label="m.label" :none="m.none" :disabled="choosing.busy(m.id)" @update:model-value="choosing.run({ [m.id]: $event })" />

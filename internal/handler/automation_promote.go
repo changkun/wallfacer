@@ -242,7 +242,7 @@ func (b *Board) promoted(task uuid.UUID, err error, as string) bool {
 		b.breakers["auto-promote"].recordSuccess()
 	case !work.IsRefusal(err):
 		logger.Handler.Error("automation could not start a task", "task", task, "error", err)
-		b.breakers["auto-promote"].recordFailure(&task, err.Error())
+		b.breakers["auto-promote"].recordFailure(err.Error())
 	}
 	return err == nil
 }

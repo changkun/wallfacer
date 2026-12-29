@@ -75,8 +75,12 @@ screen needs and it lacks is added there, not beside the screen.
   only an icon has an `aria-label`, and one that destroys something is red.
 - **Shortcuts are listed once** (`ui/shortcuts.ts`): the listener, the help and
   the tooltips read the same table.
-- **Text in controls is short and plain**: a button says what it does ("Delete
-  task"), and one thing has one name on every screen.
+- **A label is one word where its place says the rest**: "Delete" in the menu of a
+  task, "Tasks" below the heading "Parallel". Two words are the most
+  (`frontend/tests/labels.test.ts`); what else must be known goes into a tooltip.
+  One thing has one name on every screen.
+- **A row with one line of text is at most 46px high**, on a phone too. The row has
+  no padding above and below what a finger presses.
 - **A screen says only what the person needs there.** A sentence that repeats the
   title, explains the design or praises goes. Before a screen is done, look at it
   once more and take something away.

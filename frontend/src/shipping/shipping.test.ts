@@ -398,6 +398,28 @@ test('a version has what ran after it here, which can run again', async () => {
   expect(() => control('Run again')).toThrow();
 });
 
+test('what runs after a release is followed until it has ended', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  try {
+    const run: HookRun = { id: '1', name: 'npm publish', kind: 'command', moment: 'released', of: 'a', folder: '/code/tally', trees: {}, started: minutesAgo(1), version: 'v0.7.0' };
+    let runs = [run];
+    const server = await open(aPage(), { 'GET /shipping/hooks': () => ({ runs }) }, '/shipping?tab=releases');
+    const line = () => textsIn(part('Releases').querySelector('.release')!);
+    const asked = () => server.calls.filter((c) => c.call === 'GET /shipping/hooks').length;
+    expect(line()).toContain('Hooks are running');
+    runs = [{ ...run, ended: minutesAgo(0), outcome: 'passed' }];
+    vi.advanceTimersByTime(3_000);
+    await settle();
+    expect(line()).toContain('npm publish passed');
+    const before = asked();
+    vi.advanceTimersByTime(60_000);
+    await settle();
+    expect(asked()).toBe(before);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test('nothing can be released while no commit has passed', async () => {
   await open(aPage({ repositories: [aRepository({ releasable: '' })] }));
   const button = control('Release…') as HTMLButtonElement;

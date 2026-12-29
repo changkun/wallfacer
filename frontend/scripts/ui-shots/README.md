@@ -33,6 +33,7 @@ On each screen and in each window:
 - The page does not scroll sideways.
 - Every control has a name, lies inside the window, can be scrolled to, and is not covered by something else. A bar that a pane scrolls beneath may cover it as long as the pane can be scrolled further.
 - No control has padding above and below while it is laid out as a word in a line, because the line makes no room for it.
+- What is said about a control stays within its row.
 - On a phone, what is pressed is at least 40px high, with the room around it that belongs to it. A link within a text, the lines of a diff and what is drawn to a scale are left out.
 - The frame of the page does not move when something in it is brought into view.
 - The end of a page comes out from under the bar at the foot of a phone.
