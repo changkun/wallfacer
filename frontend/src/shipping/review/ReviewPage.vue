@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// A pull request that no task has made: what it changes, with comments on its lines, and
-// beside it what agents say and the review of the person.
+// A pull request that no task has made. What agents say of it comes first, with one card for
+// each problem, then what the person has written. The description and the changes are behind
+// that, and the answer is at the foot.
 import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { PullReadingAnswer } from '../../api/types.gen';
@@ -9,14 +10,18 @@ import { SHIPPING } from '../../lib/links';
 import { call } from '../../stores/call';
 import { commentOn, fileKey, parseDiff, placeOf, type DiffFile, type DiffLine } from '../../task/open/diff';
 import DiffFileView from '../../task/open/DiffFileView.vue';
-import { keepFresh } from '../../ui/keepFresh';
+import AppIcon from '../../ui/AppIcon.vue';
 import { useOneThing } from '../../ui/bar';
+import ChangeSize from '../../ui/ChangeSize.vue';
+import { keepFresh } from '../../ui/keepFresh';
 import LoadState from '../../ui/LoadState.vue';
 import MarkdownText from '../../ui/MarkdownText.vue';
 import PageFrame from '../../ui/PageFrame.vue';
 import { useResource } from '../../ui/resource';
-import { idOf, useReviewStore, type PullPlace } from './draft';
+import { idOf, problemOf, useReviewStore, type PullPlace } from './draft';
 import LineNote from './LineNote.vue';
+import OwnComments from './OwnComments.vue';
+import ProblemCard from './ProblemCard.vue';
 import ReadingPart from './ReadingPart.vue';
 import ReviewForm from './ReviewForm.vue';
 
@@ -33,11 +38,25 @@ const reading = keepFresh(
 );
 const files = computed(() => parseDiff(pull.data.value?.diff ?? ''));
 const sum = (of: 'adds' | 'dels') => files.value.reduce((n, f) => n + f[of], 0);
-const about = computed(() => (pull.data.value
-  ? `${pull.data.value.author} · ${plural(files.value.length, 'file')}, ${plural(sum('adds'), 'line')} added, ${sum('dels')} removed` : ''));
 
 const reviews = useReviewStore();
-const comments = computed(() => new Map(reviews.of(id.value).comments.map((c) => [c.at, c])));
+const draft = computed(() => reviews.of(id.value));
+const done = computed(() => (reading.data.value?.reading?.state === 'done' ? reading.data.value.reading : undefined));
+const same = computed(() => done.value?.head === pull.data.value?.head);
+const problems = computed(() => (done.value?.findings ?? []).map((finding) => {
+  const key = problemOf(finding);
+  return { key, finding, kept: draft.value.comments.find((c) => c.problem === key), dropped: draft.value.dropped.includes(key) };
+}));
+const undecided = computed(() => done.value && problems.value.filter((p) => !p.kept && !p.dropped).length);
+
+/** What has no card: the comments of the person, and the ones on problems that are gone. */
+const own = computed(() => {
+  const order = new Map(files.value.map((f, i) => [f.path, i]));
+  const carded = new Set(problems.value.map((p) => p.key));
+  return draft.value.comments.filter((c) => c.problem === undefined || !carded.has(c.problem))
+    .sort((a, b) => (order.get(a.path) ?? 0) - (order.get(b.path) ?? 0) || a.line - b.line);
+});
+const comments = computed(() => new Map(own.value.map((c) => [c.at, c])));
 const below = computed(() => new Set(comments.value.keys()));
 const writing = ref('');
 function comment(file: DiffFile, line: DiffLine) {
@@ -45,7 +64,7 @@ function comment(file: DiffFile, line: DiffLine) {
   if (!below.value.has(writing.value)) reviews.comment(id.value, commentOn(file, line, ''));
 }
 watch([pull.data, reading.data], ([shown, got]) => {
-  if (shown && got?.reading) reviews.take(id.value, got.reading, shown, files.value);
+  if (shown && got?.reading) reviews.follow(id.value, got.reading, shown, files.value);
 }, { immediate: true });
 
 /** Agents read the last commit, which can be a newer one than this page shows. What they find belongs to its lines. */
@@ -54,9 +73,11 @@ async function begun(answer: PullReadingAnswer) {
   reading.data.value = answer;
 }
 
+const changes = ref<HTMLDetailsElement | null>(null);
 const target = ref('');
 /** Shows a comment again, also when it was the last one that was shown. */
 async function show(at: string) {
+  changes.value!.open = true;
   target.value = '';
   await nextTick();
   target.value = at;
@@ -64,33 +85,50 @@ async function show(at: string) {
 </script>
 
 <template>
-  <PageFrame width="full" :title="pull.data.value?.title ?? `Pull request #${place.number}`" :description="about">
+  <PageFrame :title="pull.data.value?.title ?? `Pull request #${place.number}`" :description="pull.data.value?.author">
     <template #actions>
       <a v-if="pull.data.value" class="btn quiet" :href="pull.data.value.url" target="_blank" rel="noopener">#{{ place.number }} on GitHub</a>
     </template>
     <LoadState :of="pull" failed="The pull request could not be loaded.">
       <template #default="{ value }">
         <div class="pull">
-          <aside class="pull__side">
-            <LoadState :of="reading" failed="The agent review could not be loaded.">
-              <template #default="{ value: got }"><ReadingPart :place="place" :reading="got.reading" :head="value.head" @begun="begun" /></template>
-            </LoadState>
-            <ReviewForm :place="place" :pull="value" :files="files" @show="show" @posted="router.push(SHIPPING)" />
-          </aside>
-          <div class="pull__changes">
-            <div v-if="value.text.trim()" class="pull__text"><MarkdownText :text="value.text" /></div>
-            <p v-if="!files.length" class="pull__none">No files changed.</p>
-            <DiffFileView
-              v-for="f in files" :key="fileKey(f)" :file="f" :several="files.length > 1" :target="target" :below="below" commentable @comment="comment(f, $event)"
-            >
-              <template #below="{ line, at }">
-                <LineNote
-                  :comment="comments.get(at)!" :writing="writing === at" @edit="writing = at" @done="writing = ''"
-                  @write="reviews.comment(id, commentOn(f, line, $event))" @remove="reviews.remove(id, at)"
-                />
-              </template>
-            </DiffFileView>
+          <LoadState :of="reading" failed="The agent review could not be loaded.">
+            <template #default="{ value: got }"><ReadingPart :place="place" :reading="got.reading" :head="value.head" @begun="begun" /></template>
+          </LoadState>
+          <ul v-if="problems.length" class="pull__problems" aria-label="Problems">
+            <ProblemCard
+              v-for="p in problems" :key="p.key" :finding="p.finding" :files="files" :same="same" :kept="p.kept" :dropped="p.dropped"
+              @decide="reviews.decide(id, p.finding, $event, files, same)" @write="reviews.comment(id, { ...p.kept!, text: $event })"
+            />
+          </ul>
+          <OwnComments v-if="own.length" :comments="own" :files="files" @show="show" @remove="reviews.remove(id, $event)" />
+          <div>
+            <details v-if="value.text.trim()" class="pull__part">
+              <summary><AppIcon name="chevron-right" :size="12" /> Description</summary>
+              <MarkdownText :text="value.text" />
+            </details>
+            <details ref="changes" class="pull__part">
+              <summary>
+                <AppIcon name="chevron-right" :size="12" /> Changes
+                <span class="pull__size">{{ plural(files.length, 'file') }}</span>
+                <ChangeSize v-if="files.length" class="pull__sum" :added="sum('adds')" :removed="sum('dels')" short />
+              </summary>
+              <div class="pull__changes">
+                <p v-if="!files.length" class="pull__none">No files changed.</p>
+                <DiffFileView
+                  v-for="f in files" :key="fileKey(f)" :file="f" :several="files.length > 1" :target="target" :below="below" commentable @comment="comment(f, $event)"
+                >
+                  <template #below="{ line, at }">
+                    <LineNote
+                      :comment="comments.get(at)!" :writing="writing === at" @edit="writing = at" @done="writing = ''"
+                      @write="reviews.comment(id, { ...commentOn(f, line, $event), problem: comments.get(at)!.problem })" @remove="reviews.remove(id, comments.get(at)!.problem ?? at)"
+                    />
+                  </template>
+                </DiffFileView>
+              </div>
+            </details>
           </div>
+          <ReviewForm :place="place" :pull="value" :files="files" :undecided="undecided" @posted="router.push(SHIPPING)" />
         </div>
       </template>
     </LoadState>
@@ -99,42 +137,63 @@ async function show(at: string) {
 
 <style scoped>
 .pull {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
-  align-items: start;
-  gap: 24px;
-}
-.pull__side {
-  position: sticky;
-  top: 16px;
-  order: 1;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
+}
+.pull__problems {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pull__part {
+  border-top: 1px solid var(--rule);
+}
+.pull__part:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+.pull__part > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: max(40px, var(--touch));
+  font-size: var(--fs-base);
+  font-weight: var(--fw-medium);
+  list-style: none;
+  cursor: pointer;
+}
+.pull__part > summary::-webkit-details-marker {
+  display: none;
+}
+.pull__part > summary > svg {
+  flex: none;
+  color: var(--ink-4);
+}
+.pull__part[open] > summary > svg {
+  rotate: 90deg;
+}
+.pull__part > .markdown-text {
+  padding-bottom: 14px;
+  font-size: var(--fs-base);
+}
+.pull__size {
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+}
+.pull__sum {
+  margin-left: auto;
 }
 .pull__changes {
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-.pull__text {
-  padding-bottom: 6px;
-  font-size: var(--fs-base);
+  padding-bottom: 14px;
 }
 .pull__none {
   margin: 0;
   color: var(--ink-3);
-}
-@media (max-width: 1000px) {
-  .pull {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  /* What agents say stands above the changes, and the form below them. */
-  .pull__side {
-    display: contents;
-  }
-  .pull__side :deep(.review) {
-    order: 1;
-  }
 }
 </style>

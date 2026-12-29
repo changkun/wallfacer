@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// What agents say about a pull request: that they can read it, how far they are, and what
-// they found.
+// What agents say about a pull request: that they can read it, how far they are, and how
+// many problems they found.
 import { computed } from 'vue';
 import type { PullReadingAnswer } from '../../api/types.gen';
 import { duration, instant, plural } from '../../lib/format';
@@ -20,10 +20,9 @@ const starting = useAction(async () => {
   emit('begun', await call('POST /shipping/review/reading', { body: props.place }));
 }, { failed: 'The agent review was not started.', inline: true });
 
-const found = computed(() => {
+const verdict = computed(() => {
   const { findings, refuted } = props.reading!;
-  if (findings.length) return `${plural(findings.length, 'problem')} found and added to your review.${refuted ? ` A second check ruled out ${refuted} more.` : ''}`;
-  return refuted ? `No problems found. A second check ruled out ${refuted}.` : 'No problems found.';
+  return { text: findings.length ? plural(findings.length, 'problem') : 'No problems found', hint: refuted ? `A second check ruled out ${refuted}${findings.length ? ' more' : ''}.` : undefined };
 });
 const outdated = computed(() => props.reading?.state === 'done' && props.reading.head !== props.head);
 </script>
@@ -41,8 +40,8 @@ const outdated = computed(() => props.reading?.state === 'done' && props.reading
     <template v-else>
       <p v-if="reading.state === 'failed'" role="alert">The agent review failed. {{ reading.problem ? ANSWER_PROBLEM[reading.problem] : '' }}</p>
       <template v-else>
+        <h2 class="reading__verdict" :title="verdict.hint">{{ verdict.text }}</h2>
         <MarkdownText :text="reading.summary" />
-        <p class="reading__quiet">{{ found }}</p>
         <p v-if="reading.problem">Not checked a second time. {{ ANSWER_PROBLEM[reading.problem] }}</p>
         <p v-if="outdated">New commits since this review.</p>
       </template>
@@ -63,6 +62,11 @@ const outdated = computed(() => props.reading?.state === 'done' && props.reading
 }
 .reading > p {
   margin: 0;
+}
+.reading .reading__verdict {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-medium);
 }
 .reading > .btn.quiet {
   margin-left: -8px;
