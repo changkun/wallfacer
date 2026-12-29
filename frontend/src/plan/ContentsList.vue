@@ -21,6 +21,7 @@ const emit = defineEmits<{ go: [id: string] }>();
   flex-direction: column;
 }
 .contents button {
+  min-height: var(--touch);
   padding: 3px 6px 3px calc(6px + var(--depth) * 12px);
   border: none;
   border-radius: var(--r-xs);

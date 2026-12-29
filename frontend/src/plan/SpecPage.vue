@@ -7,6 +7,7 @@ import { useRouter } from 'vue-router';
 import { useChatStore } from '../chat/chats';
 import { taskLink } from '../lib/links';
 import { basename } from '../lib/paths';
+import { useThreadStore } from '../comments/threads';
 import { useSpecStore, type Spec } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import AtFoot from '../ui/AtFoot.vue';
@@ -23,6 +24,7 @@ import SpecFile from './SpecFile.vue';
 import SpecMenu from './SpecMenu.vue';
 import { canBreakDown, nameOf, statusOf } from './specStatus';
 import { specText } from './specText';
+import { toSend } from './threads';
 import { useSpecActions } from './useSpecActions';
 import { useSpecFile } from './useSpecFile';
 
@@ -32,6 +34,7 @@ const router = useRouter();
 const specs = useSpecStore();
 const tasks = useTaskStore();
 const chats = useChatStore();
+const comments = useThreadStore();
 const actions = useSpecActions();
 
 const file = useSpecFile(props.folder, props.path);
@@ -54,6 +57,8 @@ const next = computed(() => (spec.value ? nextFor(spec.value, { task: task.value
 /** Nobody has to describe what an agent is writing now. */
 const reason = computed(() => (next.value && !next.value.step && chats.busy ? undefined : next.value?.reason));
 const more = ref(false);
+/** They go to an agent before the spec goes on, so a phone has them at its foot. */
+const unsent = computed(() => toSend(comments.of(''), props).length > 0);
 
 const STEPS: Record<Step, { label: string; /** What the button does, where its word does not say it. */ hint?: string; run: (spec: Spec) => unknown }> = {
   validate: { label: 'Validate', hint: 'Mark it as ready to dispatch', run: actions.validate },
@@ -85,7 +90,7 @@ useShortcuts({
           </span>
           <span v-if="reason" class="spec-page__reason" role="status">{{ reason }}</span>
           <ChangedCode v-if="changed" :spec="spec" :of="changed" />
-          <AtFoot v-if="main" as="step"><button type="button" class="btn" :disabled="actions.busy()" :title="main.hint" @click="main.run(spec)">{{ main.label }}</button></AtFoot>
+          <AtFoot v-if="main" as="step" :stays="unsent"><button type="button" class="btn" :disabled="actions.busy()" :title="main.hint" @click="main.run(spec)">{{ main.label }}</button></AtFoot>
           <button v-if="other" type="button" class="btn quiet" :disabled="actions.busy()" :title="other.hint" @click="other.run(spec)">{{ other.label }}</button>
           <button type="button" class="btn quiet" :aria-expanded="more" @click="more = !more">More <AppIcon :name="more ? 'chevron-up' : 'chevron-down'" :size="12" /></button>
         </div>

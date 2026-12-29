@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The place for the columns of a board. Where there is no room for all they go on at the side, and
 // on a phone they are the parts of one page. A card that changes its place or its column glides
-// there. --least is the width of a column that is not folded.
+// there. A column that is not folded is between --least and --most wide.
 import { computed, ref } from 'vue';
 import EmptyPage from '../ui/EmptyPage.vue';
 import { useGlide } from '../ui/motion';
@@ -19,7 +19,7 @@ const props = withDefaults(defineProps<{
 const grid = ref<HTMLElement | null>(null);
 defineExpose(useGlide(grid, props.cards, () => props.order));
 
-const widths = computed(() => props.columns.map((c) => (c.folded ? '44px' : 'minmax(var(--least, 236px), 1fr)')).join(' '));
+const widths = computed(() => props.columns.map((c) => (c.folded ? '44px' : 'minmax(var(--least, 236px), var(--most, 1fr))')).join(' '));
 </script>
 
 <template>
