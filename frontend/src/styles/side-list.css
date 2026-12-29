@@ -1,0 +1,20 @@
+/* --- A list at the side of a page ---
+   The names of what the page can show, such as specs, files, chats and settings. It goes from
+   the top of the window to its foot, and a hairline parts it from what is open: the bar over the
+   page has its ground beside the list only (topbar.css), and the name of the page above it.
+   Because nothing blurs what is under that name, the list ends below it: its upper edge is a
+   border, and what scrolls in it does not reach under one. So is the edge at the right, and the
+   line is the background of both, which has no corner where they meet.
+
+   Whoever draws a list gives it the class and the directive v-side-list (ui/sideList.ts), which
+   tells the bar how wide it is. */
+.side-list {
+  flex: none;
+  box-sizing: border-box;
+  border: 0 solid transparent;
+  border-width: var(--under-bar) 1px 0 0;
+  background: linear-gradient(var(--rule), var(--rule)) right / 1px 100% no-repeat border-box;
+}
+.side-list > * {
+  --under-bar: 0px;
+}

@@ -17,6 +17,7 @@ import PaneEdge from '../ui/PaneEdge.vue';
 import PaneRail from '../ui/PaneRail.vue';
 import { usePaneWidth } from '../ui/paneWidth';
 import SearchField from '../ui/SearchField.vue';
+import { vSideList } from '../ui/sideList';
 import { useShortcuts } from '../ui/shortcuts';
 import { useWhileSeen } from '../ui/whileSeen';
 import { useEditorTabsStore } from './editorTabs';
@@ -154,7 +155,7 @@ useSubject(() => {
   </InBar>
   <div class="files under-bar">
     <template v-if="!narrow">
-      <FilesList v-show="!pane.folded.value" class="files__list" :style="{ '--list-width': `${pane.width.value}px` }" @fold="pane.fold(true)" />
+      <FilesList v-show="!pane.folded.value" v-side-list class="files__list side-list" :style="{ '--list-width': `${pane.width.value}px` }" @fold="pane.fold(true)" />
       <PaneEdge v-show="!pane.folded.value" :edge="pane.edge" />
       <PaneRail :pane="pane" />
     </template>
@@ -179,9 +180,7 @@ useSubject(() => {
   overflow: hidden;
 }
 .files__list {
-  flex: none;
   width: var(--list-width);
-  border-right: 1px solid var(--rule);
 }
 .files__open {
   flex: 1;
