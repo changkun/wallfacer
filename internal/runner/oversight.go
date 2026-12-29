@@ -26,7 +26,7 @@ func (r *Runner) GenerateOversight(taskID uuid.UUID) {
 	mu := r.oversightLock(taskID)
 	mu.Lock()
 	defer mu.Unlock()
-	r.summarize(taskID, store.SandboxActivityOversight, 1)
+	_ = r.summarize(taskID, store.SandboxActivityOversight, 1) // it stands in the summary
 }
 
 // GenerateTestOversight is GenerateOversight for the turns of a test, which
@@ -36,13 +36,16 @@ func (r *Runner) GenerateTestOversight(taskID uuid.UUID, fromTurn int) {
 	mu := r.oversightLock(taskID)
 	mu.Lock()
 	defer mu.Unlock()
-	r.summarize(taskID, store.SandboxActivityOversightTest, fromTurn+1)
+	_ = r.summarize(taskID, store.SandboxActivityOversightTest, fromTurn+1) // it stands in the summary
 }
 
+// errNothingDone is a task with turns in which nothing was done that a summary could tell.
+var errNothingDone = errors.New("no agent activity found")
+
 // summarize makes the summary of the turns from the given one on. While it is
-// being made the task says so, and an attempt that failed says why. The caller
-// holds the task's oversight lock.
-func (r *Runner) summarize(taskID uuid.UUID, activity store.SandboxActivity, firstTurn int) {
+// being made the task says so, and an attempt that failed says why, which is also returned. The
+// caller holds the task's oversight lock.
+func (r *Runner) summarize(taskID uuid.UUID, activity store.SandboxActivity, firstTurn int) error {
 	t := r.record(taskID)
 	put := t.store.SaveOversight
 	if activity == store.SandboxActivityOversightTest {
@@ -55,9 +58,10 @@ func (r *Runner) summarize(taskID uuid.UUID, activity store.SandboxActivity, fir
 	if err != nil {
 		logger.Runner.Warn("no summary", "task", taskID, "activity", activity, "error", err)
 		save(store.TaskOversight{Status: store.OversightStatusFailed, Error: err.Error()})
-		return
+		return err
 	}
 	save(store.TaskOversight{Status: store.OversightStatusReady, GeneratedAt: time.Now(), Phases: phases})
+	return nil
 }
 
 func (r *Runner) summaryOf(taskID uuid.UUID, activity store.SandboxActivity, firstTurn int) ([]store.OversightPhase, error) {
@@ -66,7 +70,7 @@ func (r *Runner) summaryOf(taskID uuid.UUID, activity store.SandboxActivity, fir
 		return nil, fmt.Errorf("build activity log: %w", err)
 	}
 	if len(turns) == 0 {
-		return nil, errors.New("no agent activity found")
+		return nil, errNothingDone
 	}
 	phases, err := r.runOversightAgent(taskID, activity, turns)
 	if err != nil {

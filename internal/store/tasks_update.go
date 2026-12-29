@@ -186,6 +186,11 @@ func (s *Store) UpdateTaskTitle(_ context.Context, id uuid.UUID, title string) e
 	return s.annotate(id, func(t *Task) { t.Title = title })
 }
 
+// LeaveUndescribed notes that nobody could write what the task lacks, see [Task.Undescribed].
+func (s *Store) LeaveUndescribed(_ context.Context, id uuid.UUID) error {
+	return s.annotate(id, func(t *Task) { t.Undescribed = true })
+}
+
 // UpdateTaskTurns updates only the turn counter for a task, leaving all other
 // fields (Result, SessionID, StopReason) unchanged. Used during test runs so
 // that the implementation agent's output is not overwritten.

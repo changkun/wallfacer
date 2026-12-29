@@ -266,7 +266,10 @@ type Task struct {
 	ID              uuid.UUID `json:"id"`
 	Title           string    `json:"title,omitempty"`
 	TitleGenerating bool      `json:"title_generating,omitzero"`
-	Prompt          string    `json:"prompt"`
+	// Undescribed is set once a title or a summary that the task lacked was asked for at the
+	// opening of its workspace and did not come. It is not asked for again.
+	Undescribed bool   `json:"undescribed,omitzero"`
+	Prompt      string `json:"prompt"`
 	// Files are those that came with the prompt. A message has its own.
 	Files []attachment.File `json:"files,omitempty"`
 	// Criteria are the requirements that the person has written, one in each line or entry of a

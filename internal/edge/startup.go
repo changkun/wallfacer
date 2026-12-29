@@ -118,6 +118,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	loop(r.StartWorktreeGC)
 	loop(r.StartPuttingFilesAway)
 	loop(r.StartWorktreeHealthWatcher)
+	loop(r.DescribeTasks)
 
 	h := handler.NewHandler(wsMgr, r, configDir, reg)
 	defer func() {
