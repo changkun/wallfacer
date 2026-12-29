@@ -9,7 +9,7 @@ import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import NewTaskDialog from '../task/NewTaskDialog.vue';
 import { listsWork } from '../task/now';
-import TaskDialog from '../task/open/TaskDialog.vue';
+import TaskPage from '../task/open/TaskPage.vue';
 import { useTeamStore } from '../team/team';
 import TeamOffer from '../team/TeamOffer.vue';
 import TeamStanding from '../team/TeamStanding.vue';
@@ -100,7 +100,7 @@ watch(openTask, (task, before) => { if (!task && before && before.id === openId.
     </template>
   </main>
 
-  <TaskDialog v-if="openTask" :key="openTask.id" :task="openTask" :tab="text(route.query.tab)" @update:tab="showTab" @close="close" />
+  <TaskPage v-if="openTask" :key="openTask.id" :task="openTask" :tab="text(route.query.tab)" @update:tab="showTab" @close="close" />
   <TeamTask v-if="openTeamId && team.board" :id="openTeamId" :key="openTeamId" :board="team.board" @close="close" />
   <NewTaskDialog :open="ui.newTask" @close="ui.newTask = false" />
   <TrashDialog :open="ui.showTrash" @close="ui.showTrash = false" />

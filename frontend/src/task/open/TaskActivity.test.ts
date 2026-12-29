@@ -8,7 +8,7 @@ import type { TaskEvent, TaskRecord } from '../../api/types';
 import type { EventType, OversightPhase, TaskOversight } from '../../api/types.gen';
 import { useConfigStore } from '../../stores/config';
 import { useTaskStore } from '../../stores/tasks';
-import TaskDialog from './TaskDialog.vue';
+import TaskPage from './TaskPage.vue';
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
@@ -40,7 +40,7 @@ async function open<Call extends string>(over: Partial<TaskRecord> = {}, answers
     'GET /tasks/{id}/spans': { spans: [] }, 'GET /tasks/{id}/turn-usage': [], 'GET /tasks/{id}/comments': { threads: [] }, 'GET /tasks/{id}/oversight': { status: 'pending' },
     'GET /tasks/{id}/pr': { repositories: [], offered: false }, 'GET /tasks/{id}/shipping': { ways: [] }, 'GET /tasks/{id}/events': historyOf([]),
   }, answers);
-  const { router } = await show(defineComponent(() => () => h(TaskDialog, { task: store.find('t1') as TaskRecord, tab })), { pinia });
+  const { router } = await show(defineComponent(() => () => h(TaskPage, { task: store.find('t1') as TaskRecord, tab })), { pinia });
   return { server, router, store };
 }
 const lines = (...events: object[]) => events.map((e) => `${JSON.stringify(e)}\n`).join('');

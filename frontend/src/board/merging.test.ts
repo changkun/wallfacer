@@ -8,7 +8,7 @@ import type { TaskRecord } from '../api/types';
 import type { HookRun, Requirement } from '../api/types.gen';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
-import TaskDialog from '../task/open/TaskDialog.vue';
+import TaskPage from '../task/open/TaskPage.vue';
 import TaskCard from './TaskCard.vue';
 
 const APP = '/srv/app';
@@ -32,7 +32,7 @@ async function both(over: Partial<TaskRecord>, requirements: Requirement[] = [])
   const task = () => store.find('t1') as TaskRecord;
   await show(defineComponent(() => () => [
     h('div', { id: 'card' }, h(TaskCard, { task: task() })),
-    h(TaskDialog, { task: task(), tab: 'overview' }),
+    h(TaskPage, { task: task(), tab: 'overview' }),
   ]), { pinia });
 }
 const textOf = (selector: string) => textsIn(document.querySelector(selector) ?? document.createElement('p'));

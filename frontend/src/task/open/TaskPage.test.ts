@@ -17,7 +17,7 @@ import { useTaskStore } from '../../stores/tasks';
 import { useToastStore } from '../../ui/toast';
 import TaskDialogs from '../TaskDialogs.vue';
 import { useReplyStore } from './reply';
-import TaskDialog from './TaskDialog.vue';
+import TaskPage from './TaskPage.vue';
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
@@ -52,7 +52,7 @@ async function open<Call extends string>(over: Partial<TaskRecord> = {}, answers
   const { router } = await show(defineComponent(() => {
     const shown = ref(tab);
     return () => [
-      h(TaskDialog, { task: (store.find(task.id) ?? task) as TaskRecord, tab: shown.value, 'onUpdate:tab': (t: string) => { shown.value = t; }, onClose: close }),
+      h(TaskPage, { task: (store.find(task.id) ?? task) as TaskRecord, tab: shown.value, 'onUpdate:tab': (t: string) => { shown.value = t; }, onClose: close }),
       h(TaskDialogs),
     ];
   }), { pinia });
@@ -236,7 +236,7 @@ describe('the open task', () => {
     useTaskStore().put(aTask({ status: 'waiting', turns: 1 }));
     serve({});
     const shown = ref('overview');
-    await show(defineComponent(() => () => h(TaskDialog, {
+    await show(defineComponent(() => () => h(TaskPage, {
       task: useTaskStore().find('t1') as TaskRecord, tab: shown.value,
       // As the address does it, which changes after the guards of the router.
       'onUpdate:tab': (t: string) => { setTimeout(() => { shown.value = t; }, 0); },

@@ -10,7 +10,7 @@ import ProjectInBar from '../../projects/ProjectInBar.vue';
 import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useSpecStore, type Spec } from '../../stores/specs';
 import { useTaskStore } from '../../stores/tasks';
-import TaskDialog from '../../task/open/TaskDialog.vue';
+import TaskPage from '../../task/open/TaskPage.vue';
 import { reason } from '../../ui/action';
 import { useDialogStore } from '../../ui/dialog';
 import EmptyPage from '../../ui/EmptyPage.vue';
@@ -108,7 +108,7 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
     </LoadState>
 
     <SpecDialog v-if="openSpec" :spec="openSpec" @close="openSpec = null" @plan="plan(openSpec.path, openSpec.workspace)" @discuss="discuss(openSpec)" />
-    <TaskDialog v-if="openTask" :key="openTask.id" v-model:tab="tab" :task="openTask" @close="openTaskId = null" />
+    <TaskPage v-if="openTask" :key="openTask.id" v-model:tab="tab" :task="openTask" @close="openTaskId = null" />
   </main>
 </template>
 
