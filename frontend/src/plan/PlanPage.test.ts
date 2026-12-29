@@ -367,6 +367,13 @@ describe('what comes next', () => {
       'GET /specs/stale-candidates': { candidates: [{ path: 'specs/a.md', files: ['src/cart.ts'], reason: '1 file has changed' }] }, [TRANSITION]: {},
     });
     expect(control('src/cart.ts').getAttribute('href')).toBe(`/files?file=${WS}/src/cart.ts`);
+    expect([...page().querySelectorAll('button')].filter((b) => b.textContent!.trim() === 'Mark as stale')).toHaveLength(1);
+    await press('Mark as stale');
+    expect(server.sent(TRANSITION)).toEqual([{ action: 'stale', workspace: WS, path: 'specs/a.md' }]);
+  });
+
+  it('a complete spec can be built again, as the refusal to dispatch it says', async () => {
+    await open(one({ status: 'complete' }), at, { [TRANSITION]: {} });
     await press('Mark as stale');
     expect(server.sent(TRANSITION)).toEqual([{ action: 'stale', workspace: WS, path: 'specs/a.md' }]);
   });

@@ -51,7 +51,7 @@ const answering = computed(() => chats.isAnswering(props.chat));
 const commandSource: Source = {
   ...firstWord,
   name: 'Use a command',
-  load: async () => (await commands.all())
+  load: async () => (await commands.fitting({ spec: about.spec.value, task: !!about.task.value }))
     .map((c) => ({ insert: `/${c.name} `, label: `/${c.name}`, hint: c.description })),
   failed: 'The commands could not be loaded.',
 };

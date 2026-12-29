@@ -136,11 +136,11 @@ describe('writing a message', () => {
     await write('/');
     await key(box(), 'ArrowDown');
     await compose('Enter', { isComposing: true });
-    expect(textIn(box())).not.toContain('break-down');
+    expect(textIn(box())).not.toContain('explain');
     await write('/');
     await key(box(), 'ArrowDown');
     await key(box(), 'Enter');
-    expect(textIn(box())).toBe('/break-down ');
+    expect(textIn(box())).toBe('/explain ');
     await write('see @tok');
     await key(box(), 'Tab');
     expect(textIn(box())).toBe('see @app/token.go ');
@@ -254,6 +254,25 @@ describe('writing a message', () => {
     await write('/break-down');
     await key(box(), 'Enter');
     expect(server.posted()).toMatchObject([{ message: '/break-down', focused_spec: 'specs/x.md' }]);
+  });
+
+  it('offers the commands that fit what the chat is about', async () => {
+    const server = serveChats([aChat('a'), aChat('t', 'Prompt of Export', { mode: 'task', task_id: 't1' })], { 'GET /specs/tree': specTree(aSpec('specs/x.md', { title: 'X' })) });
+    const offered = async () => {
+      await write('/');
+      const names = [...document.querySelectorAll('[role="option"] b')].map((b) => b.textContent);
+      await write('');
+      return names;
+    };
+    await page();
+    expect(await offered()).toEqual(['/create', '/explain']);
+    // Which ones fit the state of a spec is for the server to say.
+    server.answers({ 'GET /agent/commands': [{ name: 'summarize', label: 'Summarize', description: '', usage: '/summarize', on_spec: true, needs_text: false }] });
+    await attach('X');
+    expect(await offered()).toEqual(['/summarize']);
+    expect(server.calls.filter((c) => c.call === 'GET /agent/commands').at(-1)!.query).toEqual({ spec: 'specs/x.md' });
+    await press('Prompt of Export');
+    expect(await offered()).toEqual(['/explain']);
   });
 
   it('says why no commands are offered', async () => {

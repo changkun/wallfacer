@@ -92,7 +92,7 @@ The page offers the steps that fit the status:
 | Validated | **Dispatch**, break down |
 | Validated, with a task | **Open task**, undispatch, break down |
 | Testing | **Open task**; mark as complete when the comparison failed |
-| Complete | Archive |
+| Complete | Mark as stale, to build it again; archive |
 | Stale | **Reopen as draft**, archive |
 | Archived | Unarchive |
 

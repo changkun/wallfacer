@@ -105,7 +105,7 @@ func NewCommandRegistry() *CommandRegistry {
 		{Command{"create", "New spec", "Draft a new spec", "/create <title>", false, true}, "create.tmpl"},
 		{Command{"summarize", "Summarize", "Summarize the spec", "/summarize [words]", true, false}, "summarize.tmpl"},
 		{Command{"refine", "Update to match the code", "Update the spec to match the code", "/refine [feedback]", true, false}, "refine.tmpl"},
-		{Command{"validate", "Validate", "Check the format of the spec", "/validate", true, false}, ""},
+		{Command{"validate", "Check format", "Check the format of the spec", "/validate", true, false}, ""},
 		{Command{"impact", "Analyze impact", "Find the code and specs that a change would affect", "/impact", true, false}, "impact.tmpl"},
 		{Command{"status", "Change status", "Change the status of the spec", "/status <state>", true, true}, ""},
 		{Command{"break-down", "Break down", "Split the spec into smaller specs or tasks", "/break-down [design|tasks]", true, false}, "breakdown.tmpl"},
@@ -148,6 +148,32 @@ func (r *CommandRegistry) Commands() []Command {
 	}
 	slices.SortFunc(cmds, func(a, b Command) int { return cmp.Compare(a.Name, b.Name) })
 	return cmds
+}
+
+// CommandsAbout returns the commands that can do something in a chat about a spec, sorted by
+// name.
+func (r *CommandRegistry) CommandsAbout(s *spec.Spec) []Command {
+	return slices.DeleteFunc(r.Commands(), func(c Command) bool { return !c.fits(s) })
+}
+
+// fits reports whether a command can do something for a spec. For what is written before it
+// is built, or looked at after, that follows from its status.
+func (c Command) fits(s *spec.Spec) bool {
+	archived := s.Status == spec.StatusArchived
+	built := s.Status == spec.StatusTesting || s.Status == spec.StatusComplete
+	switch c.Name {
+	case "dispatch":
+		return s.CheckDispatch(false) == nil
+	case "wrapup":
+		return s.CanFinish()
+	case "validate":
+		return !archived
+	case "refine", "impact", "break-down", "review-breakdown":
+		return !archived && !built
+	case "review-impl", "diff":
+		return built || s.Status == spec.StatusValidated || s.Status == spec.StatusStale
+	}
+	return true
 }
 
 // expandData holds the template variables for slash command expansion.

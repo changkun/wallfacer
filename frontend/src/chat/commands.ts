@@ -16,11 +16,12 @@ export const useCommands = defineStore('chatCommands', () => {
   const workspace = useOpenWorkspaceStore();
   const list = useResource((signal) => call('GET /agent/commands', { signal }), { reloadOn: [() => workspace.id] });
 
-  /** The commands, asked for once more when they are not there. */
-  async function all(): Promise<ChatCommand[]> {
+  /** The commands that can do something in a chat about a spec, about a task, or about neither. */
+  async function fitting({ spec, task }: { spec: string; task: boolean }): Promise<ChatCommand[]> {
+    if (spec) return call('GET /agent/commands', { query: { spec } });
     if (!list.data.value) await list.reload();
     if (!list.data.value) throw new Error(list.error.value);
-    return list.data.value;
+    return list.data.value.filter((c) => !c.on_spec && !(task && c.name === 'create'));
   }
 
   /** What a message says to a person: a command is what its button said. */
@@ -29,5 +30,5 @@ export const useCommands = defineStore('chatCommands', () => {
     const label = name && list.data.value?.find((c) => c.name === name)?.label;
     return label ? [label, words].filter(Boolean).join(': ') : text;
   }
-  return { all, said };
+  return { fitting, said };
 });
