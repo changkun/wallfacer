@@ -49,7 +49,7 @@ Exception: not by a pull request (GitHub is down)
 - When a rule stops something that you asked for, Wallfacer asks whether to bypass it. To merge work another way, open the task and press **Bypass…**.
 - An exception is for one task, and ends when its work is merged. That of a release is in the text of its tag.
 - Agents and the automation cannot make one.
-- An owner can choose **No exceptions** below a rule. If another person has to approve the work, there is no exception to the way it is merged either.
+- An owner can choose **No exceptions** beside a rule. If another person has to approve the work, there is no exception to the way it is merged either.
 
 ## What keeps people from going around them
 
@@ -69,7 +69,7 @@ Members see their own numbers on the same page. The computers send them at least
 - The numbers are what the agents report. The bill of the provider is the one that counts.
 - When somebody leaves the organization, their numbers are deleted.
 
-**Spending**, among the rules, can be switched off, for a team that does not want such a list or may not keep one. The computers then send nothing, and what they have sent is deleted.
+**Track spending**, among the rules, can be switched off, for a team that does not want such a list or may not keep one. The computers then send nothing, and what they have sent is deleted.
 
 ## See also
 

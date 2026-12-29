@@ -27,11 +27,7 @@ const lands = () => choices<RuleLand>(LANDS, { push: props.rules.review === 'per
 const looks = () => choices<RuleReview>(LOOKS, { person: props.rules.land === 'push' ? 'Requires a pull request' : '' });
 const may = choices<RuleAlone>(MAY);
 const RELEASERS = choices({ owners: 'Owners' });
-const ALONE: Record<RuleAlone | '', string> = {
-  '': 'Each workspace uses its own settings.',
-  nothing: 'No task starts automatically, including scheduled tasks and routines.',
-  start: 'Starts tasks from the backlog, the schedule and routines, and fixes failures. People merge.',
-};
+const ALONE: Record<RuleAlone, string> = { nothing: 'Includes schedules and routines.', start: 'People merge.' };
 
 const ACCOUNTS = Object.keys(ACCOUNT) as ModelAccount[];
 const toggle = (account: ModelAccount) => change({ accounts: ACCOUNTS.filter((a) => props.rules.accounts.includes(a) !== (a === account)) });
@@ -46,45 +42,46 @@ const excuse = (rule: RuleName, says: unknown) => (says ? {
 <template>
   <SettingsCard title="Repositories">
     <LinesField
-      :model-value="rules.repositories" label="Include" placeholder="github.com/acme/*"
-      help="One repository per line. Use owner/* for all repositories of an owner." @update:model-value="change({ repositories: $event })"
+      :model-value="rules.repositories" label="Include" placeholder="github.com/acme/*&#10;github.com/acme-labs/tool"
+      @update:model-value="change({ repositories: $event })"
     />
-    <LinesField :model-value="rules.except" label="Exclude" placeholder="github.com/acme/playground" help="One repository per line." @update:model-value="change({ except: $event })" />
+    <LinesField :model-value="rules.except" label="Exclude" placeholder="github.com/acme/playground" @update:model-value="change({ except: $event })" />
   </SettingsCard>
 
   <SettingsCard title="Work">
-    <RuleRow title="Merge" help="Replaces the setting of the workspace." v-bind="excuse('land', rules.review !== 'person' && rules.land)">
+    <RuleRow title="Merge" v-bind="excuse('land', rules.review !== 'person' && rules.land)">
       <AppSelect :model-value="rules.land ?? ''" :options="lands()" aria-label="Merge" @update:model-value="change({ land: $event || undefined })" />
     </RuleRow>
-    <RuleRow title="Review" v-bind="excuse('review', rules.review === 'agent')" :help="rules.review === 'person' ? 'Approval happens on the pull request. Its host decides who can bypass it.' : undefined">
+    <RuleRow title="Review" v-bind="excuse('review', rules.review === 'agent')" :help="rules.review === 'person' ? 'Approval is on the pull request.' : undefined">
       <AppSelect :model-value="rules.review ?? ''" :options="looks()" aria-label="Review" @update:model-value="change({ review: $event || undefined })" />
     </RuleRow>
     <LinesField
       :model-value="rules.look_at" label="Files" placeholder="migrations/&#10;*.sql"
-      help="A person reviews changes in these. One pattern per line, as in .gitignore." @update:model-value="change({ look_at: $event })"
+      help="A person reviews changes in these. Patterns as in .gitignore." @update:model-value="change({ look_at: $event })"
     />
     <RuleRow title="Release" v-bind="excuse('release', rules.owners_release)">
       <AppSelect :model-value="rules.owners_release ? 'owners' : ''" :options="RELEASERS" aria-label="Release" @update:model-value="change({ owners_release: $event === 'owners' })" />
     </RuleRow>
-    <RuleRow title="Approval" help="Commits record who approved the work, and how it was tested and reviewed. Visible to everyone who can read the repository.">
+    <RuleRow title="Approval" help="Commits name who approved them.">
       <AppSwitch :on="rules.recorded" label="Approval" hide-label @change="change({ recorded: $event })" />
     </RuleRow>
   </SettingsCard>
 
   <SettingsCard title="Agents">
-    <RuleRow title="Automation" :help="ALONE[rules.alone ?? '']">
+    <RuleRow title="Automation" :help="rules.alone && ALONE[rules.alone]">
       <AppSelect :model-value="rules.alone ?? ''" :options="may" aria-label="Automation" @update:model-value="change({ alone: $event || undefined })" />
     </RuleRow>
-    <RuleRow title="Models" :help="rules.accounts.length ? 'Tasks set to another model use one of these.' : 'All models are allowed.'">
+    <RuleRow title="Models">
       <span class="accounts" role="group" aria-label="Models">
+        <button type="button" class="accounts__one" :aria-pressed="!rules.accounts.length" @click="change({ accounts: [] })">All</button>
         <button v-for="a in ACCOUNTS" :key="a" type="button" class="accounts__one" :aria-pressed="rules.accounts.includes(a)" @click="toggle(a)">{{ ACCOUNT[a] }}</button>
       </span>
     </RuleRow>
     <RuleRow
-      title="Spending"
-      :help="rules.spending_hidden ? 'Spending is not collected, and past data is deleted.' : 'Owners see the cost and tokens of each member per month, without task details. Members see their own.'"
+      title="Track spending"
+      :help="rules.spending_hidden ? 'Past data is deleted.' : 'Owners see the monthly cost of each member.'"
     >
-      <AppSwitch :on="!rules.spending_hidden" label="Spending" hide-label @change="change({ spending_hidden: !$event })" />
+      <AppSwitch :on="!rules.spending_hidden" label="Track spending" hide-label @change="change({ spending_hidden: !$event })" />
     </RuleRow>
   </SettingsCard>
 </template>

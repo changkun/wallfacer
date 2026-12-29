@@ -6,7 +6,7 @@ import AppSelect from '../ui/AppSelect.vue';
 defineProps<{ title: string; help?: string; /** Whether somebody can do it anyway. Absent when that is not to be asked. */ exceptions?: 'ask' | 'firm' }>();
 const emit = defineEmits<{ firm: [boolean] }>();
 
-const EXCEPTIONS = [{ value: 'ask', label: 'Exceptions allowed' }, { value: 'firm', label: 'No exceptions' }];
+const EXCEPTIONS = [{ value: 'ask', label: 'Exceptions' }, { value: 'firm', label: 'No exceptions' }];
 </script>
 
 <template>
@@ -14,11 +14,14 @@ const EXCEPTIONS = [{ value: 'ask', label: 'Exceptions allowed' }, { value: 'fir
     <span class="row-main">
       <span class="row-title">{{ title }}</span>
       <span v-if="help" class="row-help">{{ help }}</span>
-      <span v-if="exceptions" class="exceptions">
-        <AppSelect small :model-value="exceptions" :options="EXCEPTIONS" :aria-label="`${title}: exceptions`" :title="exceptions === 'ask' ? 'A reason is required' : undefined" @update:model-value="emit('firm', $event === 'firm')" />
-      </span>
     </span>
-    <span class="row-end"><slot /></span>
+    <span class="row-end">
+      <AppSelect
+        v-if="exceptions" small :model-value="exceptions" :options="EXCEPTIONS" :aria-label="`${title}: exceptions`"
+        :title="exceptions === 'ask' ? 'A reason is required' : undefined" @update:model-value="emit('firm', $event === 'firm')"
+      />
+      <slot />
+    </span>
   </div>
 </template>
 
@@ -30,8 +33,7 @@ const EXCEPTIONS = [{ value: 'ask', label: 'Exceptions allowed' }, { value: 'fir
 .rule > .row-end {
   min-height: var(--h-control);
 }
-/* Its words begin where those over it do. */
-.exceptions {
-  margin-left: -9px;
+.group .rule > .row-main {
+  padding-top: calc((var(--h-control) - 1lh) / 2);
 }
 </style>

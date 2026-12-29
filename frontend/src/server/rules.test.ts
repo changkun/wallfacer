@@ -54,6 +54,16 @@ it('are written by an owner, and hold with a press', async () => {
   expect(document.body.textContent).not.toContain('Unsaved changes');
 });
 
+it('allow all models until some are chosen, and again with one press', async () => {
+  const sent = await rules('acme', { ...about, accounts: ['claude', 'openai'] });
+  const pressed = () => [...document.querySelectorAll('[aria-label="Models"] [aria-pressed="true"]')].map(wordsOf);
+  expect(pressed()).toEqual(['Claude', 'OpenAI']);
+  await press('All');
+  expect(pressed()).toEqual(['All']);
+  await press('Save');
+  expect(sent()[0].rules.accounts).toEqual([]);
+});
+
 it('say nothing again when what was chosen is taken out', async () => {
   const sent = await rules('acme', { ...about, land: 'pull', accounts: ['claude'], firm: ['land'] });
   await choose('Merge', 'No rule');
@@ -64,11 +74,11 @@ it('say nothing again when what was chosen is taken out', async () => {
 
 it('have an exception, unless an owner says that there is none', async () => {
   const sent = await rules('acme', { ...about, land: 'pull', alone: 'nothing', accounts: ['claude'], recorded: true });
-  expect([...document.querySelectorAll('[aria-label$=": exceptions"]')].map(wordsOf)).toEqual(['Exceptions allowed']);
+  expect([...document.querySelectorAll('[aria-label$=": exceptions"]')].map(wordsOf)).toEqual(['Exceptions']);
   await choose('Merge: exceptions', 'No exceptions');
   await press('Save');
   expect(sent()[0].rules.firm).toEqual(['land']);
-  await choose('Merge: exceptions', 'Exceptions allowed');
+  await choose('Merge: exceptions', 'Exceptions');
   await press('Save');
   expect(sent()[1].rules.firm).toEqual([]);
   // The host has the approval of another person, and the button to do without.

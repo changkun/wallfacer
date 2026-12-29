@@ -42,11 +42,11 @@ const saving = useAction(async () => {
     <LoadState :of="answer" failed="The rules could not be loaded.">
       <template #default="{ value }">
         <p v-if="owner" class="about lead">
-          Rules are checked on each member's computer. To enforce them strictly, also protect the branch on GitHub or your Git host.
+          Members' computers check these rules. Protect the branch on your Git host to enforce them.
         </p>
         <template v-if="owner">
           <RulesForm :rules="written" @change="write" />
-          <div v-if="isNew" class="card unsaved">
+          <div v-if="isNew" class="unsaved">
             <span class="standing">Unsaved changes</span>
             <button type="button" class="btn quiet" :disabled="saving.busy()" @click="draft = null">Discard</button>
             <button type="button" class="btn" :disabled="saving.busy()" @click="saving.run()">Save</button>
@@ -84,6 +84,8 @@ const saving = useAction(async () => {
   align-items: center;
   gap: 8px;
   padding: 9px 14px;
+  border-radius: var(--r-lg);
+  background: var(--bg-card);
   box-shadow: var(--sh-pop);
 }
 .standing {

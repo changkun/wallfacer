@@ -56,8 +56,8 @@ it('is told to a member of themselves, and that the owners see it', async () => 
 
 it('is not there once an owner has it that nobody is told', async () => {
   const server = await spending('acme', {}, { month: '2026-12', members });
-  await press('Spending');
-  expect(words()).toContain('past data is deleted');
+  await press('Track spending');
+  expect(words()).toContain('Past data is deleted');
   expect(card()).not.toBeNull();
   await press('Save');
   expect((server.sent('PUT /api/o/acme/rules') as RulesChange[])[0].rules.spending_hidden).toBe(true);
