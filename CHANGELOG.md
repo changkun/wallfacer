@@ -1108,6 +1108,10 @@ Before you update:
   tabs. In a narrow window they are in a list to choose from. Links to a page of the
   settings go on working, and what you typed on one is still there after a look at another.
 
+- **The settings of a workspace are pages of Settings**, in a group with its name, in place of a
+  long window over the board. Each page has an address of its own, and a notice about a hook
+  leads straight to it.
+
 - **Analytics is a page of Settings.** The menu at the bottom of the navigation leads to it and
   shows what the workspace has spent, usually in the last 30 days. Old links to it go on working.
 
