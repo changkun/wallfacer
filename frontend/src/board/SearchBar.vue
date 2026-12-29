@@ -37,7 +37,7 @@ function leave() {
     <AppIcon class="task-search-icon" name="filter" :size="14" />
     <input
       ref="field" :value="board.filter" type="text" class="task-search-input" aria-label="Filter the tasks"
-      placeholder="Filter the tasks" :title="`Words, #tag, or @ to search everything (${hint('filter')})`" autocomplete="off"
+      placeholder="Filter" :title="`Words, #tag, or @ to search everything (${hint('filter')})`" autocomplete="off"
       @input="onInput" @keydown.escape.prevent="leave"
     >
     <button v-if="board.filter" type="button" class="task-search-clear" title="Clear the filter" aria-label="Clear the filter" @click="board.filter = ''; field?.focus()">

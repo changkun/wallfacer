@@ -130,6 +130,7 @@ useSubject(() => {
     display: flex !important;
     width: 100%;
     border-right: none;
+    background: var(--bg); /* it is the page, and no list beside one */
   }
 }
 </style>
