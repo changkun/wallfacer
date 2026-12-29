@@ -142,14 +142,18 @@ export function nearTime(at: Instant, now: number = Date.now()): string {
   return `${near ? dayName(ms, now) : date(ms, now)}, ${time(ms)}`;
 }
 
+/** "Every day", "Weekdays", "Mon, Wed". No days at all are every day. */
+export function onDays(days: readonly number[]): string {
+  const chosen = [...new Set(days)].sort((a, b) => (a || 7) - (b || 7));
+  const known: Record<string, string> = { '': 'Every day', '1,2,3,4,5,6,0': 'Every day', '1,2,3,4,5': 'Weekdays', '6,0': 'Weekends' };
+  return known[chosen.join()] ?? chosen.map((d) => weekday(d)).join(', ');
+}
+
 /** "Every day at 09:00", "Weekdays at 09:00", "Mon, Wed at 09:00". Names the time zone when it is not that of here. */
 export function daily({ at, days, zone }: Daily): string {
-  const chosen = [...new Set(days ?? [])].sort((a, b) => (a || 7) - (b || 7));
-  const known: Record<string, string> = { '': 'Every day', '1,2,3,4,5,6,0': 'Every day', '1,2,3,4,5': 'Weekdays', '6,0': 'Weekends' };
-  const which = known[chosen.join()] ?? chosen.map((d) => weekday(d)).join(', ');
   const [hours, minutes] = at.split(':').map(Number);
   const where = zone === zoneHere() ? '' : `, ${zone.split('/').at(-1)!.replaceAll('_', ' ')} time`;
-  return `${which} at ${time(new Date(2026, 0, 1, hours, minutes).getTime())}${where}`;
+  return `${onDays(days ?? [])} at ${time(new Date(2026, 0, 1, hours, minutes).getTime())}${where}`;
 }
 
 /** "0:07", "12:05", "1:02:03": how far into a recording. */
