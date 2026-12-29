@@ -84,7 +84,7 @@ describe('the board on a phone', () => {
     await show(Page, { pinia, at: '/board' });
     await press('More actions');
     await press('Automation: on');
-    expect(control('Merge finished work').getAttribute('role')).toBe('switch');
+    expect([...document.querySelectorAll('[role=switch]')].map((s) => s.textContent!.trim())).toContain('Merge');
     await settle();
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await nextTick();

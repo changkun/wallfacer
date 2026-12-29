@@ -37,16 +37,16 @@ describe('the automation', () => {
     underRules({ alone: 'start' }, { idle: ['autosubmit', 'autotest', 'review'] });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
-    const submit = control('Merge finished work') as HTMLButtonElement;
+    const submit = control('Merge') as HTMLButtonElement;
     expect([submit.disabled, submit.getAttribute('aria-checked')]).toEqual([true, 'false']);
     expect(submit.closest('li')!.textContent).toContain('Off by a rule of Acme');
-    const implement = control('Start tasks') as HTMLButtonElement;
+    const implement = control('Start') as HTMLButtonElement;
     expect([implement.disabled, implement.getAttribute('aria-checked')]).toEqual([false, 'true']);
 
     // It is what the person has chosen that comes back.
     useRulesStore().here = null;
     await settle();
-    expect(control('Merge finished work').getAttribute('aria-checked')).toBe('true');
+    expect(control('Merge').getAttribute('aria-checked')).toBe('true');
   });
 
   it('is off on its button when rules hold all of it back', async () => {

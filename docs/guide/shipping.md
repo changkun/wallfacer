@@ -79,7 +79,7 @@ A member sees it in the settings and on the Shipping page of each workspace that
 
 The work of a task goes into one pull request for each repository, with the title of the task and its commit message as text. After a change, **Update pull request** adds the new commits to it.
 
-- **Send to agent** gives the agent of the task the checks that failed, a conflict, or what the reviews ask for. What it changes goes into the same pull request. The switch **Fix failed checks** of the [automation](automation.md#the-switches) sends it by itself.
+- **Send to agent** gives the agent of the task the checks that failed, a conflict, or what the reviews ask for. What it changes goes into the same pull request. The switch **Fix** of the [automation](automation.md#the-switches) sends it by itself.
 - **Merge** merges it. If the repository has a merge queue, the button is **Add to queue**. If checks or reviews are missing and the repository allows it, it is **Merge when ready**.
 - **Update** brings in what is new on the branch, when the repository asks for that before a merge.
 - **Reply** answers a review or a comment on a line, and **Run again** starts failed checks once more.
@@ -184,7 +184,7 @@ Errors that began before you connected the source are counted under **older**. Y
 
 When an address is down, that stands at the top of the page until it answers again. If this computer has no network, nothing counts as down.
 
-The sources are asked every five minutes while the workspace is open, and every minute in the hour after a merge or a release. You can be [told](configuration.md#notifications) of new errors. They become tasks when you press **Fix it**, or by themselves with [Create tasks from errors](automation.md#creating-tasks-from-errors).
+The sources are asked every five minutes while the workspace is open, and every minute in the hour after a merge or a release. You can be [told](configuration.md#notifications) of new errors. They become tasks when you press **Fix it**, or by themselves with [**Errors**](automation.md#creating-tasks-from-errors).
 
 ### A command as a source
 

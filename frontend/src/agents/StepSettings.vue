@@ -119,10 +119,6 @@ const canMove = (by: -1 | 1) => !!beside.value.length || !stages.value.at(by < 0
   gap: 2px;
   margin-left: auto;
 }
-.step__rows > .row {
-  min-height: 46px;
-  padding-block: 8px;
-}
 .step__rows .row-title {
   white-space: normal;
 }
