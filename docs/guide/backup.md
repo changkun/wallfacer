@@ -9,10 +9,10 @@ Open **Settings → Backup** and choose a folder. Then press **Back up now**. Ne
 Or run this in a terminal:
 
 ```
-wallfacer backup
+neutron backup
 ```
 
-It writes the file into the folder in which you are and says where it is. `wallfacer backup /Volumes/Safe` writes it into another folder, and a path that ends with a file name gives it that name. A file that is there already is never replaced.
+It writes the file into the folder in which you are and says where it is. `neutron backup /Volumes/Safe` writes it into another folder, and a path that ends with a file name gives it that name. A file that is there already is never replaced.
 
 ## One each day
 
@@ -37,7 +37,7 @@ A backup can be read by everybody who gets the file, also the notes in it. Choos
 To take keys and sign-ins along too, for example to a new computer, use the command:
 
 ```
-wallfacer backup --with-secrets
+neutron backup --with-secrets
 ```
 
 Keep that file like a password, and delete it when you need it no more. Backups of the settings page never have them.
@@ -45,7 +45,7 @@ Keep that file like a password, and delete it when you need it no more. Backups 
 ## Put one back
 
 1. Stop Neutron. The command refuses while it runs.
-2. Run the command that **Settings › Backup** shows for your last one, or `wallfacer restore <file>` for another.
+2. Run the command that **Settings › Backup** shows for your last one, or `neutron restore <file>` for another.
 3. Start Neutron again.
 
 Nothing is deleted. What was there before is moved into a folder of its own, `before-restore-` and the time, in `~/.wallfacer`, and the command prints its path. Delete it when everything is as you want it. To go back, stop Neutron again and move what is in that folder to where it was.
@@ -65,9 +65,9 @@ Install Neutron and restore the file before you start it.
 ## Limits
 
 - Backups are not encrypted. Keep them on an encrypted disk where that matters.
-- With `WALLFACER_HOME`, `DATA_DIR` or `ENV_FILE`, or the flags for them, your things are in other places. The command in the settings names them; for one that you type yourself, set the same as for `wallfacer run`.
+- With `WALLFACER_HOME`, `DATA_DIR` or `ENV_FILE`, or the flags for them, your things are in other places. The command in the settings names them; for one that you type yourself, set the same as for `neutron run`.
 - Agents and workflows are not in it when `WALLFACER_AGENTS_DIR` or `WALLFACER_FLOWS_DIR` names another folder for them.
-- `wallfacer web`, the server for several people, has a [backup of its own](configuration.md#backup-of-a-server).
+- `neutron web`, the server for several people, has a [backup of its own](configuration.md#backup-of-a-server).
 
 ## See also
 

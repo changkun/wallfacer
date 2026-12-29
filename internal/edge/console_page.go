@@ -9,7 +9,7 @@ import (
 	"latere.ai/x/wallfacer/internal/webserver"
 )
 
-// consoleSettings returns what the page of `wallfacer run` is told. The server key
+// consoleSettings returns what the page of `neutron run` is told. The server key
 // is among it only for a caller that indexKeyAllowed admits.
 func consoleSettings(data IndexViewData) func(*http.Request) webserver.Settings {
 	return func(r *http.Request) webserver.Settings {

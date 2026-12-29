@@ -55,7 +55,7 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
-            /tmp/wallfacer-ui-tools/node_modules
+            /tmp/neutron-ui-tools/node_modules
             ~/.cache/ms-playwright
           key: ui-tools-ubuntu-24.04-${{ hashFiles('frontend/scripts/ui-shots/package.json') }}
       - name: UI regression checks

@@ -31,7 +31,7 @@ func (c *codexReport) lastMessageFile() string { return filepath.Join(c.dir, "la
 
 // newCodexReport creates the folder for the final message.
 func newCodexReport() (*codexReport, error) {
-	dir, err := os.MkdirTemp("", "wallfacer-codex-")
+	dir, err := os.MkdirTemp("", "neutron-codex-")
 	if err != nil {
 		return nil, fmt.Errorf("a folder for the last message of codex: %w", err)
 	}

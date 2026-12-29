@@ -246,10 +246,10 @@ as a list of one.
 
 | | Does |
 |---|---|
-| `wallfacer auth login --server <address>` | Joins one more. The same organization again takes the place of the connection before |
-| `wallfacer auth logout --server <address>` | Leaves those at this server |
-| `wallfacer auth logout` | Leaves all, and signs out at latere.ai |
-| `wallfacer auth whoami` | Lists them |
+| `neutron auth login --server <address>` | Joins one more. The same organization again takes the place of the connection before |
+| `neutron auth logout --server <address>` | Leaves those at this server |
+| `neutron auth logout` | Leaves all, and signs out at latere.ai |
+| `neutron auth whoami` | Lists them |
 
 **Settings → Organizations** lists them with their server, as whom the computer is connected, and whether it is at
 the moment. There one can be left, and another one joined: the page asks for the address, shows the code and opens the page

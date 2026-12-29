@@ -484,14 +484,14 @@ func TestWrapLine(t *testing.T) {
 // per-repo user.name/user.email (as left behind by a sandbox container agent
 // that ran `git config user.name X` inside a shared worktree) does not override
 // the host's global identity on the resulting commit. Regression test for the
-// incident where planning commits landed authored as `Claude <claude@wallfacer.local>`.
+// incident where planning commits landed authored as `Claude <claude@neutron.local>`.
 func TestCommitRound_IgnoresPollutedLocalIdentity(t *testing.T) {
 	ws := spectest.Repo(t)
 
 	// Stage 1: seed a polluted per-repo identity of the kind a sandbox agent
 	// might leave behind. Without the -c overrides, git would pick these up.
 	spectest.Git(t, ws, "config", "user.name", "Claude")
-	spectest.Git(t, ws, "config", "user.email", "claude@wallfacer.local")
+	spectest.Git(t, ws, "config", "user.email", "claude@neutron.local")
 
 	// Stage 2: install a synthetic "host global" identity via GIT_CONFIG_GLOBAL
 	// so the test runs in isolation from the developer's real ~/.gitconfig.

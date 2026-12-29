@@ -95,7 +95,7 @@ func (b *mailbox) wantWaiting(want ...string) {
 
 // What a message does depends on the status of the task and on who says it.
 func TestPost(t *testing.T) {
-	person, wallfacer := fromPerson("use a map"), fromNeutron(store.AboutConflict, "it does not fit")
+	person, neutron := fromPerson("use a map"), fromNeutron(store.AboutConflict, "it does not fit")
 	for _, tc := range []struct {
 		status store.TaskStatus
 		m      store.Message
@@ -109,10 +109,10 @@ func TestPost(t *testing.T) {
 		{store.TaskStatusDone, person, store.TaskStatusInProgress},
 		{store.TaskStatusCancelled, person, ""},
 
-		{store.TaskStatusInProgress, wallfacer, store.TaskStatusInProgress},
-		{store.TaskStatusWaiting, wallfacer, store.TaskStatusWaiting},
-		{store.TaskStatusCommitting, wallfacer, store.TaskStatusCommitting},
-		{store.TaskStatusFailed, wallfacer, store.TaskStatusFailed},
+		{store.TaskStatusInProgress, neutron, store.TaskStatusInProgress},
+		{store.TaskStatusWaiting, neutron, store.TaskStatusWaiting},
+		{store.TaskStatusCommitting, neutron, store.TaskStatusCommitting},
+		{store.TaskStatusFailed, neutron, store.TaskStatusFailed},
 	} {
 		t.Run(string(tc.status)+" "+string(tc.m.From.Kind), func(t *testing.T) {
 			b := newMailbox(t, tc.status)
@@ -189,7 +189,7 @@ func TestEndTurn(t *testing.T) {
 	}{
 		"nothing waits":         {want: store.TaskStatusWaiting},
 		"a person":              {messages: []store.Message{fromPerson("use a map")}, want: store.TaskStatusInProgress},
-		"wallfacer":             {messages: []store.Message{fromNeutron(store.AboutConflict, "it does not fit")}, want: store.TaskStatusInProgress},
+		"neutron":               {messages: []store.Message{fromNeutron(store.AboutConflict, "it does not fit")}, want: store.TaskStatusInProgress},
 		"the budget is used up": {messages: []store.Message{fromPerson("use a map")}, spent: true, want: store.TaskStatusInProgress},
 	} {
 		t.Run(name, func(t *testing.T) {

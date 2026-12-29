@@ -24,7 +24,7 @@ import (
 	"latere.ai/x/wallfacer/internal/migrate"
 )
 
-// RunDoctor implements the `wallfacer doctor` subcommand. It shows where everything is kept,
+// RunDoctor implements the `neutron doctor` subcommand. It shows where everything is kept,
 // and whether an agent can work here. A line with [!] names something to repair, and one with
 // [ ] something that is not there and need not be.
 func RunDoctor(configDir string, args []string) {
@@ -33,7 +33,7 @@ func RunDoctor(configDir string, args []string) {
 	_ = fs.Parse(args) // it ends the process
 	at := place()
 
-	fmt.Printf("wallfacer doctor (%s)\n\n", versionName())
+	fmt.Printf("neutron doctor (%s)\n\n", versionName())
 	fmt.Printf("Config directory:  %s\n", at.Config)
 	fmt.Printf("Data directory:    %s\n", at.Data)
 	fmt.Printf("Env file:          %s\n", at.EnvFile)
@@ -56,7 +56,7 @@ func RunDoctor(configDir string, args []string) {
 // checkFiles returns the number of faults, as the other checks do.
 func checkFiles(configDir, envFile string) (faults int) {
 	if info, err := os.Stat(configDir); err != nil {
-		fmt.Printf("[ ] No config directory yet; 'wallfacer run' makes it\n")
+		fmt.Printf("[ ] No config directory yet; 'neutron run' makes it\n")
 	} else if !info.IsDir() {
 		fmt.Printf("[!] %s exists but is not a directory\n", configDir)
 		faults++
@@ -66,7 +66,7 @@ func checkFiles(configDir, envFile string) (faults int) {
 
 	switch _, err := envconfig.ReadRaw(envFile); {
 	case os.IsNotExist(err):
-		fmt.Printf("[ ] No env file yet; 'wallfacer run' makes it\n")
+		fmt.Printf("[ ] No env file yet; 'neutron run' makes it\n")
 	case err != nil:
 		fmt.Printf("[!] Cannot read env configuration: %v\n", err)
 		faults++
@@ -83,7 +83,7 @@ func checkForm(p backup.Place) (faults int) {
 		fmt.Printf("[!] %v\n", err)
 		faults++
 	case due:
-		fmt.Printf("[ ] An earlier version has stored something here; 'wallfacer run' converts it\n")
+		fmt.Printf("[ ] An earlier version has stored something here; 'neutron run' converts it\n")
 	}
 	return faults
 }

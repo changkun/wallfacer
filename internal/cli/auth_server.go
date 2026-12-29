@@ -33,7 +33,7 @@ func (j joiner) join(ctx context.Context, address, name string) error {
 		return err
 	}
 	if _, err := j.kept.Memberships(); err != nil {
-		return fmt.Errorf("%w; 'wallfacer auth logout --server' begins anew", err)
+		return fmt.Errorf("%w; 'neutron auth logout --server' begins anew", err)
 	}
 	server := client.Server(address)
 	offer, err := j.ask(ctx, server, name)
@@ -124,7 +124,7 @@ func (j joiner) showOne(ctx context.Context, m client.Membership) error {
 	now, err := m.Server.Account(ctx, token)
 	switch {
 	case errors.Is(err, client.ErrGone):
-		_, _ = fmt.Fprintf(j.out, "No longer connected to %s; run 'wallfacer auth login --server %s'.\n", nameOf(m), m.Server)
+		_, _ = fmt.Fprintf(j.out, "No longer connected to %s; run 'neutron auth login --server %s'.\n", nameOf(m), m.Server)
 	case err != nil:
 		_, _ = fmt.Fprintf(j.out, "%s\nWhether that is still so is not known: %v.\n", describe(m), err)
 	default:

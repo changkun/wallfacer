@@ -31,7 +31,7 @@ In a route, `…` stands for the address of a workspace,
 
 ## Identity
 
-Everything about principals, sessions, delegation, and what data crosses the machine boundary. Authentication is the anchor; the rest build on the principal context it establishes. `wallfacer run` offers a sign-in only where one is set up, and the server takes any provider ([local-edge-and-server](cloud/local-edge-and-server.md)); remaining work is remote control, and other providers for `wallfacer run` itself.
+Everything about principals, sessions, delegation, and what data crosses the machine boundary. Authentication is the anchor; the rest build on the principal context it establishes. `neutron run` offers a sign-in only where one is set up, and the server takes any provider ([local-edge-and-server](cloud/local-edge-and-server.md)); remaining work is remote control, and other providers for `neutron run` itself.
 
 | Spec | Status | Delivers |
 |------|--------|----------|
@@ -105,7 +105,7 @@ Specs that serve both tracks. These define interfaces and behaviors that local p
 
 Integration track. Latere is one platform: one console (`platform.latere.ai`), one API origin (`https://api.latere.ai/v1/<capability>`), one issuer, one credential. Neutron is an application on it. For a run on the platform it calls the **Agents** capability and nothing beneath it: it creates no sandbox, stages no files, and holds no provider key for a remote run. Every seam is config-gated, so Neutron works without the platform.
 
-The track has **two axes** (see the umbrella). **Axis A, the coordination plane (Cloud v1, lead)** has signed-in local instances hold one outbound connection to a coordinator (`wallfacer web`, run by the team itself) for presence, remote control, an allow-listed metadata projection, and spec-comment collaboration; local stays source of truth (relay + projection, never mirror). It is Neutron's own domain and not a platform capability. **Axis B, remote execution (Cloud v2+, demand-gated)** runs a task as a hosted agent session at `/v1/agents`: the task branch is pushed to the platform's git host, the session works on a branch of its own, and Neutron fetches it back.
+The track has **two axes** (see the umbrella). **Axis A, the coordination plane (Cloud v1, lead)** has signed-in local instances hold one outbound connection to a coordinator (`neutron web`, run by the team itself) for presence, remote control, an allow-listed metadata projection, and spec-comment collaboration; local stays source of truth (relay + projection, never mirror). It is Neutron's own domain and not a platform capability. **Axis B, remote execution (Cloud v2+, demand-gated)** runs a task as a hosted agent session at `/v1/agents`: the task branch is pushed to the platform's git host, the session works on a branch of its own, and Neutron fetches it back.
 
 | Spec | Status | Delivers |
 |------|--------|----------|
@@ -117,7 +117,7 @@ The track has **two axes** (see the umbrella). **Axis A, the coordination plane 
 | ↳↳↳ [connection-and-presence/presence.md](cloud/latere-integration/coordination-plane/connection-and-presence/presence.md) | Drafted | Who is online in an organization, and what they look at, gathered over all instances. Unbuilt. |
 | ↳↳ [coordination-plane/metadata-projection.md](cloud/latere-integration/coordination-plane/metadata-projection.md) | Drafted | A copy of chosen fields of tasks at latere.ai, for history and usage of a team; prompts and code are never among them. Unbuilt. |
 | ↳ [latere-integration/topos-remote-executor.md](cloud/latere-integration/topos-remote-executor.md) | Drafted | A task that the person sends to the Latere platform runs there as an agent session; its events appear on the task, and its branch is fetched back. Unbuilt. |
-| [cloud-infrastructure.md](cloud/cloud-infrastructure.md) | Stale | The board itself hosted on the platform, with every agent running there too. Unbuilt. It takes the cloud mode of `wallfacer run` as the server, which is gone; whether a board is hosted at all is undecided. |
+| [cloud-infrastructure.md](cloud/cloud-infrastructure.md) | Stale | The board itself hosted on the platform, with every agent running there too. Unbuilt. It takes the cloud mode of `neutron run` as the server, which is gone; whether a board is hosted at all is undecided. |
 | [local-edge-and-server.md](cloud/local-edge-and-server.md) | Complete | One core with two parts around it: the edge, which runs agents on the code of one person, and the server, where a team meets. Sign-in through any provider, and organizations of Neutron itself. Each workspace has a board and an address, and computers join a server. |
 | ↳ [local-edge-and-server/team-board.md](cloud/local-edge-and-server/team-board.md) | Complete | One page on the server that shows what the members of an organization work on, live from their computers and kept nowhere else, and on which they write to each other about it. Only who can read the code sees it. |
 | ↳ [local-edge-and-server/shared-board.md](cloud/local-edge-and-server/shared-board.md) | Complete | A team works on one board. A task has a reporter and an owner, whose computer runs it. The text is on the server; code and output are not. Who cannot read a repository sees nothing that is about it. |

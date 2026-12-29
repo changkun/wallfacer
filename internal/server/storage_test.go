@@ -18,7 +18,7 @@ import (
 func TestStorage_SaysWhyNothingIsKept(t *testing.T) {
 	for _, tc := range []struct{ name, dsn, cause string }{
 		{"no database", "", "WALLFACER_DATABASE_URL is not set"},
-		{"an address that is none", "postgres://u:p@127.0.0.1:port/wallfacer", "invalid port"},
+		{"an address that is none", "postgres://u:p@127.0.0.1:port/neutron", "invalid port"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("WALLFACER_DATABASE_URL", tc.dsn)
@@ -90,9 +90,9 @@ func TestStorage_TakesTurnsWithoutASignIn(t *testing.T) {
 // pool opens. The pooled DSN is the claim on the cluster that does not move
 // with the replica count, so it wins whenever it is set.
 func TestServingDatabaseURLPrefersThePool(t *testing.T) {
-	t.Setenv("WALLFACER_DATABASE_URL", "postgres://u:p@directhost.invalid:5432/wallfacer")
-	t.Setenv("WALLFACER_DATABASE_POOL_URL", "postgres://u:p@pooled.invalid:25061/wallfacer-pool")
-	want := "postgres://u:p@pooled.invalid:25061/wallfacer-pool"
+	t.Setenv("WALLFACER_DATABASE_URL", "postgres://u:p@directhost.invalid:5432/neutron")
+	t.Setenv("WALLFACER_DATABASE_POOL_URL", "postgres://u:p@pooled.invalid:25061/neutron-pool")
+	want := "postgres://u:p@pooled.invalid:25061/neutron-pool"
 	if got := servingDatabaseURL(); got != want {
 		t.Fatalf("servingDatabaseURL() = %q, want the pooled endpoint %q", got, want)
 	}
@@ -102,9 +102,9 @@ func TestServingDatabaseURLPrefersThePool(t *testing.T) {
 // whose Secret does not carry the pooled key: it serves on the direct endpoint
 // exactly as it did before the pooler existed.
 func TestServingDatabaseURLFallsBackToDirect(t *testing.T) {
-	t.Setenv("WALLFACER_DATABASE_URL", "postgres://u:p@directhost.invalid:5432/wallfacer")
+	t.Setenv("WALLFACER_DATABASE_URL", "postgres://u:p@directhost.invalid:5432/neutron")
 	t.Setenv("WALLFACER_DATABASE_POOL_URL", "")
-	want := "postgres://u:p@directhost.invalid:5432/wallfacer"
+	want := "postgres://u:p@directhost.invalid:5432/neutron"
 	if got := servingDatabaseURL(); got != want {
 		t.Fatalf("servingDatabaseURL() = %q, want the direct endpoint %q", got, want)
 	}

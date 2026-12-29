@@ -7,7 +7,7 @@
 #   demo.sh node snap.mjs --out ./out  pictures of every screen
 #   demo.sh bash                       leaves the console running for a look
 #
-# SKIP_BUILD=1 uses the ./wallfacer that is there. PORT chooses the port.
+# SKIP_BUILD=1 uses the ./neutron that is there. PORT chooses the port.
 # DEMO_AGENT names another program (a .mjs) to stand in for the agents.
 # PW_WITH_DEPS=1 also installs the system libraries that Chromium needs (CI).
 set -euo pipefail
@@ -24,8 +24,8 @@ export PORT="${PORT:-8097}"
 export BASE="http://localhost:$PORT"
 # Playwright must not be installed under frontend/, where the build of the pages
 # would pick it up.
-tools="${UI_SHOTS_TOOLS:-/tmp/wallfacer-ui-tools}"
-demo="$(mktemp -d "${TMPDIR:-/tmp}/wallfacer-ui.XXXXXX")"
+tools="${UI_SHOTS_TOOLS:-/tmp/neutron-ui-tools}"
+demo="$(mktemp -d "${TMPDIR:-/tmp}/neutron-ui.XXXXXX")"
 server=""
 stop() {
   [ -z "$server" ] || kill "$server" 2>/dev/null || true
@@ -42,7 +42,7 @@ fi
 if [ "${SKIP_BUILD:-}" != "1" ]; then
   echo "==> Building the pages and the binary"
   make frontend-build
-  go build -o wallfacer .
+  go build -o neutron .
 fi
 
 echo "==> Writing the demo data"
@@ -60,7 +60,7 @@ if [ -z "${SHELL_BIN:-}" ]; then
 fi
 
 echo "==> Starting the console at $BASE"
-HOME="$demo/home" ./wallfacer run -data "$demo/data" -addr ":$PORT" -no-browser >"$demo/server.log" 2>&1 &
+HOME="$demo/home" ./neutron run -data "$demo/data" -addr ":$PORT" -no-browser >"$demo/server.log" 2>&1 &
 server=$!
 for _ in $(seq 1 100); do
   curl -sf "$BASE/" >/dev/null 2>&1 && break

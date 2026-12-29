@@ -21,7 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
 )
 
-// RunBackup implements `wallfacer backup`.
+// RunBackup implements `neutron backup`.
 func RunBackup(configDir string, args []string) {
 	fs := flag.NewFlagSet("backup", flag.ExitOnError)
 	place := placeFlags(fs, configDir)
@@ -35,12 +35,12 @@ func RunBackup(configDir string, args []string) {
 	if err := untilInterrupted(func(ctx context.Context) error {
 		return saveBackup(ctx, place(), fs.Arg(0), *secrets, os.Stdout)
 	}); err != nil {
-		fmt.Fprintf(os.Stderr, "wallfacer backup: %v\n", err)
+		fmt.Fprintf(os.Stderr, "neutron backup: %v\n", err)
 		os.Exit(1)
 	}
 }
 
-// RunRestore implements `wallfacer restore`.
+// RunRestore implements `neutron restore`.
 func RunRestore(configDir string, args []string) {
 	fs := flag.NewFlagSet("restore", flag.ExitOnError)
 	place := placeFlags(fs, configDir)
@@ -53,14 +53,14 @@ func RunRestore(configDir string, args []string) {
 	if err := untilInterrupted(func(ctx context.Context) error {
 		return restoreBackup(ctx, place(), fs.Arg(0), os.Stdout)
 	}); err != nil {
-		fmt.Fprintf(os.Stderr, "wallfacer restore: %v\nNothing was changed.\n", err)
+		fmt.Fprintf(os.Stderr, "neutron restore: %v\nNothing was changed.\n", err)
 		os.Exit(1)
 	}
 }
 
 func usage(fs *flag.FlagSet, line, about string) {
 	fs.Usage = func() {
-		fmt.Fprintf(os.Stderr, "Usage: wallfacer %s %s\n\n%s\n", fs.Name(), line, about)
+		fmt.Fprintf(os.Stderr, "Usage: neutron %s %s\n\n%s\n", fs.Name(), line, about)
 		first := true
 		fs.VisitAll(func(*flag.Flag) {
 			if first {

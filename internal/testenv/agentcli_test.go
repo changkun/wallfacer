@@ -79,7 +79,7 @@ func TestAgentCLIsNameWhatTheExecutorLaunches(t *testing.T) {
 	for _, id := range slices.Sorted(maps.Keys(AgentCLIs)) {
 		name := AgentCLIs[id]
 		if err := launchAndReap(b, executor.Spec{
-			Name:    "wallfacer-testenv-" + string(id),
+			Name:    "neutron-testenv-" + string(id),
 			Harness: id,
 			Prompt:  "testenv",
 			Cwd:     t.TempDir(),
@@ -126,7 +126,7 @@ func TestRunIsolatedRemovesAgentCLIDirectoriesAndKeepsTheRest(t *testing.T) {
 	restoreEnvAfter(t)
 	presetGoEnv(t)
 	keep := t.TempDir()
-	writeExecutable(t, keep, "wallfacer-testenv-tool", "#!/bin/sh\nexit 0\n")
+	writeExecutable(t, keep, "neutron-testenv-tool", "#!/bin/sh\nexit 0\n")
 	// One directory per CLI name, so each name on its own must trigger the
 	// removal; the kept directory sits between them to check the order.
 	var agentDirs []string
@@ -146,7 +146,7 @@ func TestRunIsolatedRemovesAgentCLIDirectoriesAndKeepsTheRest(t *testing.T) {
 	code := runIsolated(func() int {
 		gotPath = os.Getenv("PATH")
 		found = AgentCLIsOnPath()
-		_, toolErr = exec.LookPath("wallfacer-testenv-tool")
+		_, toolErr = exec.LookPath("neutron-testenv-tool")
 		return 0
 	}, &stderr)
 

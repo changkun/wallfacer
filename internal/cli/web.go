@@ -13,7 +13,7 @@ import (
 	"latere.ai/x/wallfacer/internal/server"
 )
 
-// RunWeb implements `wallfacer web`, the server where people meet, and the commands for
+// RunWeb implements `neutron web`, the server where people meet, and the commands for
 // what it keeps. console holds the built frontend.
 func RunWeb(args []string, console fs.FS) {
 	if len(args) > 0 {
@@ -31,8 +31,8 @@ func RunWeb(args []string, console fs.FS) {
 	usage(flags, "[flags]", `Start a server where people sign in and share boards and comments on specs.
 
 Other commands:
-  wallfacer web backup [file]     save the database of the server in one file
-  wallfacer web restore <file>    write such a file into an empty database`)
+  neutron web backup [file]     save the database of the server in one file
+  neutron web restore <file>    write such a file into an empty database`)
 	_ = flags.Parse(args) // it exits on an error
 	if flags.NArg() > 0 {
 		flags.Usage()

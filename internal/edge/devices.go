@@ -29,7 +29,7 @@ var (
 	failDevicesNotSaved = failure.New(http.StatusInternalServerError, "devices_not_saved",
 		"The change could not be saved. See the server log.")
 	failDeviceAddress = failure.New(http.StatusBadRequest, "device_address_wrong",
-		"Enter a server address such as https://wallfacer.example.com, without a path.")
+		"Enter a server address such as https://neutron.example.com, without a path.")
 )
 
 // cookieLasts is how long a browser keeps the key of a device; none keeps it longer.

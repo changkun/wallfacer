@@ -150,7 +150,7 @@ func (x *taskRun) begin(w *worker, from, prompt, fresh string) (turn int, _ runA
 		prompt = fresh
 	}
 	opts := runAgentOpts{
-		Name:    "wallfacer-" + w.role.Slug + "-" + x.id.String()[:8],
+		Name:    "neutron-" + w.role.Slug + "-" + x.id.String()[:8],
 		Session: talk.ID, Fresh: x.tellOfBudget(w, fresh, true, turn),
 		On: on, Turn: turn, Worktrees: x.worktrees, Meter: x.meter, Scratch: x.scratch,
 	}
@@ -361,7 +361,7 @@ func (x *taskRun) makeScratch() (remove func(), err error) {
 		if !ok || bindingFor(role).Workspace {
 			continue
 		}
-		if x.scratch, err = os.MkdirTemp(x.r.tmpDir, "wallfacer-steps-*"); err != nil {
+		if x.scratch, err = os.MkdirTemp(x.r.tmpDir, "neutron-steps-*"); err != nil {
 			return nil, err
 		}
 		return func() { _ = os.RemoveAll(x.scratch) }, nil // in the temporary folder

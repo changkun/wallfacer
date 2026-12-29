@@ -29,7 +29,7 @@ import (
 //
 // Token persistence is done via cli.FileTokenStore at
 // <UserConfigDir>/latere/token.json, the same path latere-cli and the
-// `wallfacer auth login` CLI use, so all three share a single login.
+// `neutron auth login` CLI use, so all three share a single login.
 //
 // One concurrent device flow at a time; an in-flight flow is overwritten
 // when /start is called again (the previous flow is cancelled).

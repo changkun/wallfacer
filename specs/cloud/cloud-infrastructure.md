@@ -16,14 +16,14 @@ dispatched_task_id: null
 
 # Hosted Board Deployment
 
-> **What no longer fits.** This page takes `wallfacer run` with a cloud mode as the
-> server. That mode is gone: `wallfacer run` is for the one person at the computer and
-> refuses to start with `WALLFACER_CLOUD`. A server for several people is `wallfacer
+> **What no longer fits.** This page takes `neutron run` with a cloud mode as the
+> server. That mode is gone: `neutron run` is for the one person at the computer and
+> refuses to start with `WALLFACER_CLOUD`. A server for several people is `neutron
 > web`, which runs no agents, and what it shows of a board is question 1 of
 > [Local Edge and Server](local-edge-and-server.md#open-questions). The questions about
 > repositories below stay open for whoever hosts a board.
 
-What it takes to run the task board (`wallfacer run`) as a hosted workload.
+What it takes to run the task board (`neutron run`) as a hosted workload.
 
 Under the [platform integration](latere-integration.md), a hosted board has one
 execution path, an agent session that runs on the Latere platform, and no
@@ -32,14 +32,14 @@ sandbox or file service of its own.
 ## What is deployed today
 
 Nothing. The host at `wf.latere.ai` was switched off in October 2026, and the
-repository holds no manifests, no image and no deployment workflow. `wallfacer
+repository holds no manifests, no image and no deployment workflow. `neutron
 web` is only the coordinator, which a team runs for itself, and the website is
 static pages.
 
 ## What a hosted board adds
 
 A workload that runs the board for several people, with a forced sign-in and
-records scoped to the principal and organization. It was to be `wallfacer run`
+records scoped to the principal and organization. It was to be `neutron run`
 in the cloud mode of that time.
 
 | Concern | Hosted board | Owner |

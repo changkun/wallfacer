@@ -1,6 +1,6 @@
 # API and Transport
 
-This page explains how the HTTP API of `wallfacer run` is built and how a program uses it: what an answer and a refusal look like, what a request passes before it reaches its handler, how a client follows changes, and how a route is added.
+This page explains how the HTTP API of `neutron run` is built and how a program uses it: what an answer and a refusal look like, what a request passes before it reaches its handler, how a client follows changes, and how a route is added.
 
 All routes are in [`api-contract.json`](api-contract.json), each with its method, address, purpose and groups. The file is written from the code, so it is always complete. The API is made for the console that comes with the server and has no version: a route can change with any release, together with the console.
 

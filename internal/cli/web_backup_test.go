@@ -31,14 +31,14 @@ func TestCommand_WebBackupAndRestore(t *testing.T) {
 		if code, out := runCommand(t, dir, nil, "web", "backup", "saved.zip"); code != 0 || !strings.Contains(out, "Saved ") || !strings.Contains(out, "saved.zip") {
 			t.Fatalf("backup: %d %s", code, out)
 		}
-		if code, out := runCommand(t, dir, nil, "web", "backup"); code != 0 || !strings.Contains(out, "wallfacer-server-") {
+		if code, out := runCommand(t, dir, nil, "web", "backup"); code != 0 || !strings.Contains(out, "neutron-server-") {
 			t.Errorf("backup without a name: %d %s", code, out)
 		}
 		if code, out := runCommand(t, dir, nil, "web", "restore", "saved.zip"); code != 1 || !strings.Contains(out, "Make a new database") || !strings.Contains(out, "Nothing was changed.") {
 			t.Errorf("restore over the server: %d %s", code, out)
 		}
 		waittest.For(t, 20*time.Second, func() bool {
-			made, err := filepath.Glob(filepath.Join(daily, "wallfacer-server-daily-*.zip"))
+			made, err := filepath.Glob(filepath.Join(daily, "neutron-server-daily-*.zip"))
 			return err == nil && len(made) == 1
 		})
 	})

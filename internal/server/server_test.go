@@ -22,7 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/signin/signintest"
 )
 
-// A world is the server of `wallfacer web` with two services to sign in with.
+// A world is the server of `neutron web` with two services to sign in with.
 type world struct {
 	url            string
 	company, other *signintest.Service

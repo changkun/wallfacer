@@ -76,4 +76,4 @@ Members see their own numbers on the same page. The computers send them at least
 - [Team](team.md): one board for all of you
 - [Shipping](shipping.md): how a finished task is merged and released, and who accepted it
 - [Automation](automation.md): what Neutron does by itself
-- [Configuration](configuration.md#wallfacer-web): running a server
+- [Configuration](configuration.md#neutron-web): running a server

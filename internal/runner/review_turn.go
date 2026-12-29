@@ -50,7 +50,7 @@ func (r *Runner) Review(ctx context.Context, turn ReviewTurn) (ReviewAnswer, err
 		session: turn.Session, fork: turn.Session != "",
 		reads: turn.Reads,
 		dir:   turn.Dir, folders: turn.Folders,
-		labels: map[string]string{"wallfacer.task.activity": "review"},
+		labels: map[string]string{"neutron.task.activity": "review"},
 		need:   harness.Need{Turns: true}, alone: true,
 	})
 	if err != nil {

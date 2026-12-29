@@ -15,7 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/apicontract"
 )
 
-// webWith returns the server of `wallfacer web` with settings.
+// webWith returns the server of `neutron web` with settings.
 func webWith(t *testing.T, settings map[string]string) (*http.ServeMux, string) {
 	t.Helper()
 	how, err := readSignIn(func(name string) string { return settings[name] })
@@ -61,12 +61,12 @@ func TestHome_WithoutASignIn(t *testing.T) {
 func company(address string) map[string]string {
 	return map[string]string{
 		"WALLFACER_URL": address, "WALLFACER_SIGNIN": "company",
-		"WALLFACER_SIGNIN_COMPANY_ISSUER": "https://login.example.com", "WALLFACER_SIGNIN_COMPANY_CLIENT_ID": "wallfacer",
+		"WALLFACER_SIGNIN_COMPANY_ISSUER": "https://login.example.com", "WALLFACER_SIGNIN_COMPANY_CLIENT_ID": "neutron",
 	}
 }
 
 func TestHome_IsTheConsoleOnceThereIsASignIn(t *testing.T) {
-	mux, _ := webWith(t, company("https://wallfacer.example.com"))
+	mux, _ := webWith(t, company("https://neutron.example.com"))
 	for _, page := range []string{"/", "/signin", "/connect", "/o/acme", "/invite/secret"} {
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, page, nil))
@@ -83,7 +83,7 @@ func TestHome_IsTheConsoleOnceThereIsASignIn(t *testing.T) {
 // The events and calendars of a person, what they are told, and what they record stay on
 // their computer. A server for several people has no address for them, whoever asks.
 func TestWeb_HasNothingOfAPerson(t *testing.T) {
-	mux, _ := webWith(t, company("https://wallfacer.example.com"))
+	mux, _ := webWith(t, company("https://neutron.example.com"))
 	for of, atLeast := range map[string]int{"/api/schedule": 1, "/api/calendars": 1, "/api/notices": 1, "/api/speech": 5, "/notes/{note}": 10, "/notes/{note}/sound": 6} {
 		asked := 0
 		for _, route := range apicontract.Routes {
@@ -106,8 +106,8 @@ func TestWeb_HasNothingOfAPerson(t *testing.T) {
 
 func TestSettings_WarnOfAnOpenWay(t *testing.T) {
 	for address, want := range map[string]bool{
-		"https://wallfacer.example.com": false, "http://localhost:8080": false, "http://127.0.0.1:8080": false,
-		"http://wallfacer.example.com": true, "http://10.0.0.5:8080": true,
+		"https://neutron.example.com": false, "http://localhost:8080": false, "http://127.0.0.1:8080": false,
+		"http://neutron.example.com": true, "http://10.0.0.5:8080": true,
 	} {
 		_, log := webWith(t, company(address))
 		if got := strings.Contains(log, "does not begin with https://"); got != want {
@@ -118,7 +118,7 @@ func TestSettings_WarnOfAnOpenWay(t *testing.T) {
 
 func TestSettings_ThatDoNotFit(t *testing.T) {
 	with := func(name, value string) map[string]string {
-		s := company("https://wallfacer.example.com")
+		s := company("https://neutron.example.com")
 		s[name] = value
 		return s
 	}
@@ -137,7 +137,7 @@ func TestSettings_ThatDoNotFit(t *testing.T) {
 // A program that was built without the console would lead every sign-in to a page
 // that is not there.
 func TestWeb_NeedsThePagesToSignIn(t *testing.T) {
-	settings := company("https://wallfacer.example.com")
+	settings := company("https://neutron.example.com")
 	how, err := readSignIn(func(name string) string { return settings[name] })
 	if err != nil {
 		t.Fatal(err)

@@ -17,8 +17,8 @@ func (p *Runtime) buildSpec(name string, sb harness.ID, asked harness.Request) e
 	return executor.Spec{
 		Harness: sb, Request: asked, Name: name, EnvFile: p.envFile,
 		Labels: map[string]string{
-			"wallfacer.task.id":       agentSessionTaskID,
-			"wallfacer.task.activity": "agent-session",
+			"neutron.task.id":       agentSessionTaskID,
+			"neutron.task.activity": "agent-session",
 		},
 	}
 }

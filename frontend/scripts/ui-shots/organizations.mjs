@@ -1,8 +1,8 @@
 // The demo on a computer that has joined two organizations, or is about to join one.
 const joined = (id, name, state) => ({ id: `https://${id}/1`, name, server: `https://${id}`, person_id: 'p1', person: 'Mara Lind', computer: 'studio', state });
-const TWO = [joined('wallfacer.example.com', 'Tally Works', 'connected'), joined('board.example.org', 'Harbor Maps', 'refused')];
+const TWO = [joined('neutron.example.com', 'Tally Works', 'connected'), joined('board.example.org', 'Harbor Maps', 'refused')];
 const JOINING = {
-  server: 'https://wallfacer.example.com', code: 'BCDF-GHJK', page: 'https://wallfacer.example.com/connect?code=BCDF-GHJK',
+  server: 'https://neutron.example.com', code: 'BCDF-GHJK', page: 'https://neutron.example.com/connect?code=BCDF-GHJK',
   exposed: false, until: new Date(Date.now() + 9 * 60_000).toISOString(), failure: '',
 };
 

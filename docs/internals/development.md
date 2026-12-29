@@ -14,7 +14,7 @@ This page explains how to build Neutron from its source, how to work on the serv
 git clone https://github.com/changkun/wallfacer.git
 cd wallfacer
 make build-binary      # the console, then the program with the console inside
-./wallfacer run
+./neutron run
 ```
 
 The console is a part of the program: `make frontend-build` writes it to `frontend/dist/`, and `go build` embeds that folder. A plain `go build .` on a fresh clone works, but its server has no console, and says so in the log. `make server` builds the program and starts it with the console that was built last.
@@ -37,7 +37,7 @@ frontend/scripts/ui-shots/demo.sh bash
 
 This starts the server on demo data, with a home folder of its own and an agent that ends at once, until you close the shell. The [README beside it](../../frontend/scripts/ui-shots/README.md) also explains the browser checks and how the pictures of the guide are made.
 
-The development server of Vite reloads a page as you edit it. Start `AUTH_URL=https://auth.latere.ai wallfacer run` on port 8080, sign in there, and open `http://localhost:5173` after `cd frontend && bun run dev`. The sign-in is needed because the key of the server is only in the page that the Go server hands out. `WF_PROXY` names another address than `http://localhost:8080`.
+The development server of Vite reloads a page as you edit it. Start `AUTH_URL=https://auth.latere.ai neutron run` on port 8080, sign in there, and open `http://localhost:5173` after `cd frontend && bun run dev`. The sign-in is needed because the key of the server is only in the page that the Go server hands out. `WF_PROXY` names another address than `http://localhost:8080`.
 
 ## Generated files
 
@@ -79,7 +79,7 @@ Some tests are skipped or left out of a usual run, so a green run does not cover
 | The PostgreSQL storage: `internal/store/postgres`, the comment store in `internal/coordinator`, the people in `internal/server/directory`, and two processes at one database and the backup in `internal/server` and `internal/cli` | `WALLFACER_TEST_DATABASE_URL` names a PostgreSQL server and a user who may create databases. Each test makes one of its own and deletes it. |
 | A real run of Cursor, OpenCode and Pi, in `internal/harness` and `internal/executor` | you name the build tag, for example `go test -tags cursor_integration ./internal/harness/`. The others are `opencode_integration` and `pi_integration`. They cost tokens. |
 | `make e2e-lifecycle`, `make e2e-dependency-dag WORKSPACE=<new repository>` | you start them, with a server running. They run real agents. |
-| `scripts/e2e-auth-flow.sh` | you start it, with `wallfacer run` on this computer. It asks for an email address and the code that is sent there. |
+| `scripts/e2e-auth-flow.sh` | you start it, with `neutron run` on this computer. It asks for an email address and the code that is sent there. |
 
 ```bash
 WALLFACER_TEST_DATABASE_URL='postgres://user:pass@localhost:5432/postgres?sslmode=disable' \

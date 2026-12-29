@@ -39,7 +39,7 @@ func TestBackup_NeedsADatabase(t *testing.T) {
 	if _, err := RestoreBackup(t.Context(), file); !errors.Is(err, ErrNoDatabase) {
 		t.Errorf("a restore into nothing: %v", err)
 	}
-	t.Setenv("WALLFACER_DATABASE_URL", "postgres://u:p@127.0.0.1:1/wallfacer")
+	t.Setenv("WALLFACER_DATABASE_URL", "postgres://u:p@127.0.0.1:1/neutron")
 	if _, err := SaveBackup(t.Context(), file, ""); err == nil {
 		t.Error("a database that is away is saved")
 	}

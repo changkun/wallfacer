@@ -19,7 +19,7 @@ func TestCookieAuth(t *testing.T) {
 	client := oidc.New(oidc.Config{
 		AuthURL:     "https://auth.example",
 		ClientID:    "wallfacer",
-		RedirectURL: "https://wallfacer.example/callback",
+		RedirectURL: "https://neutron.example/callback",
 		CookieKey:   "0123456789abcdef0123456789abcdef",
 	})
 	if client == nil {

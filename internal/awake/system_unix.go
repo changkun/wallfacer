@@ -36,7 +36,7 @@ func program(system, desktop string) []string {
 		return append([]string{"caffeinate", "-i"}, waits...)
 	case strings.Contains(desktop, "GNOME"):
 		// GNOME decides by itself when it is time to sleep, and hears only this one.
-		return append([]string{"gnome-session-inhibit", "--app-id", "wallfacer", "--reason", why, "--inhibit", "suspend"}, waits...)
+		return append([]string{"gnome-session-inhibit", "--app-id", "neutron", "--reason", why, "--inhibit", "suspend"}, waits...)
 	default:
 		return append([]string{"systemd-inhibit", "--what=idle:sleep", "--who=" + product.Name, "--why=" + why}, waits...)
 	}

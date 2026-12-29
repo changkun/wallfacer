@@ -21,7 +21,7 @@ const (
 // is consulted at all.
 func TestNewOpensServingOnTheFirstURL(t *testing.T) {
 	t.Parallel()
-	_, err := New(context.Background(), "://not-a-dsn", "postgres://u:p@"+directHost+":5432/wallfacer")
+	_, err := New(context.Background(), "://not-a-dsn", "postgres://u:p@"+directHost+":5432/neutron")
 	if err == nil {
 		t.Fatal("New() = nil error, want a failure from the serving DSN")
 	}
@@ -43,7 +43,7 @@ func TestNewOpensServingOnTheFirstURL(t *testing.T) {
 // retries the database open before it gives up.
 func TestNewMigratesOnTheSecondURL(t *testing.T) {
 	t.Parallel()
-	_, err := New(context.Background(), "postgres://u:p@"+poolHost+":25061/wallfacer-pool", "://not-a-dsn")
+	_, err := New(context.Background(), "postgres://u:p@"+poolHost+":25061/neutron-pool", "://not-a-dsn")
 	if err == nil {
 		t.Fatal("New() = nil error, want a failure from the migration DSN")
 	}

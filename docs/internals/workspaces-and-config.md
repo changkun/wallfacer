@@ -18,7 +18,7 @@ So a user can add, remove or move folders without losing the history, and two wo
 
 The record also has the limits for parallel tasks, five of the [automation switches](automation.md#the-watchers), in `notes_hidden` whether its agents are kept from knowing of the [notes](notes.md#what-agents-are-told), in `organization` to whom it [belongs](auth-and-identity.md#the-organizations-of-a-computer), in `team_board` the [board of a team](team-boards.md) that it shows, in `shipping` how its work [lands and is released](shipping.md#the-choices), in `hooks` the [commands](hooks.md) that run at the moments of a task, in `linear_teams` the teams of Linear whose [issues](shipping.md#a-task-for-an-issue) it offers (none for all of them), and in `created_by` and `org_id` its owner. Who sees which workspace is decided by `WorkspacesForPrincipal`, see [Sign-in and Identity](auth-and-identity.md).
 
-`opened_at` is when a person last went to the workspace. `GET /api/workspaces` sorts by it, the latest first, and a console that is opened without a workspace in its address begins with the first one that has a folder. It decides an order and nothing else: also which workspace `wallfacer status` prints, which one is taken when several have the same folder, and which opens first when the server starts. One that nobody has opened comes after the others, in the order of the file.
+`opened_at` is when a person last went to the workspace. `GET /api/workspaces` sorts by it, the latest first, and a console that is opened without a workspace in its address begins with the first one that has a folder. It decides an order and nothing else: also which workspace `neutron status` prints, which one is taken when several have the same folder, and which opens first when the server starts. One that nobody has opened comes after the others, in the order of the file.
 
 A workspace marked `dormant` was made for data that no record named, when what an earlier version had stored was [converted](data-and-storage.md#what-earlier-versions-have-stored). Its history can be seen, and the user has to set its folders before anything can run there.
 
@@ -126,7 +126,7 @@ An account is ready when a harness of it has its program and can use the account
 
 `Handler.canRun` refuses a task or a message for which somebody has chosen what is not ready. The reason is a sentence for the person (`NotReadyError`), and the settings show the same one. Without a choice nothing is refused: the task runs on the default, and if that is not ready, its program says why.
 
-`wallfacer doctor` lists the accounts in the same way.
+`neutron doctor` lists the accounts in the same way.
 
 ## Settings
 
@@ -138,7 +138,7 @@ Settings are in `~/.wallfacer/.env`, one `KEY=value` on each line. The console w
 
 **When a change takes effect.** The runner reads the file again for every agent it starts. Agents that run keep what they started with. The limits for parallel tasks are read again after the settings were saved. Settings that shape the server itself, such as the address, the sign-in and the number of agents, are read once at the start.
 
-**The environment of the server wins over the file** for the sign-in (`AUTH_*`) and the coordinator (`WALLFACER_COORDINATION*`), so `AUTH_URL=… wallfacer run` works for one run. An agent gets the environment of the server, then the values of the file, then those that the runner sets.
+**The environment of the server wins over the file** for the sign-in (`AUTH_*`) and the coordinator (`WALLFACER_COORDINATION*`), so `AUTH_URL=… neutron run` works for one run. An agent gets the environment of the server, then the values of the file, then those that the runner sets.
 
 **The credentials of the providers can be in the system keyring** instead of the file, with `WALLFACER_SECRET_STORE=keyring`. The file then holds only a reference to a bundle in the keyring. A change writes a new bundle, checks it and then replaces the reference, so a failure leaves the old one valid. If the keyring cannot be read, no agent starts.
 

@@ -53,7 +53,7 @@ func New(t testing.TB) *Server {
 	})
 	s.Server = httptest.NewServer(http.HandlerFunc(s.serve))
 	t.Cleanup(s.Close)
-	s.App = github.App{URL: s.URL, ClientID: "Iv1.test", Name: "wallfacer-test"}
+	s.App = github.App{URL: s.URL, ClientID: "Iv1.test", Name: "neutron-test"}
 	return s
 }
 

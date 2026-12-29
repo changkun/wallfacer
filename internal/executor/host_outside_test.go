@@ -111,9 +111,9 @@ func agentSpec(t *testing.T, id harness.ID, stdout string, env ...string) execut
 		stdout = "@" + path
 	}
 	spec := executor.Spec{
-		Name:    "wallfacer-outside-" + string(id),
+		Name:    "neutron-outside-" + string(id),
 		Harness: id,
-		Labels:  map[string]string{"wallfacer.task.id": "task-1"},
+		Labels:  map[string]string{"neutron.task.id": "task-1"},
 		Env:     map[string]string{stdoutVar: stdout},
 		Prompt:  "hello",
 		Cwd:     t.TempDir(),

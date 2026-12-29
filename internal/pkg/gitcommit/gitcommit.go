@@ -226,7 +226,7 @@ func (r repo) commit(ctx context.Context, message string, paths []string, edit E
 		return nil, err
 	}
 	defer unlock()
-	tmp, err := os.MkdirTemp("", "wallfacer-commit-")
+	tmp, err := os.MkdirTemp("", "neutron-commit-")
 	if err != nil {
 		return nil, err
 	}

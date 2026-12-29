@@ -45,14 +45,14 @@ func says(status int, body string) http.HandlerFunc {
 // The address of the page is given to a browser, on Windows through a shell.
 func TestAsk_OpensNoPageThatIsNone(t *testing.T) {
 	for address, good := range map[string]bool{
-		"https://wallfacer.example.com/connect?code=ABCD-EFGH":      true,
-		"http://[::1]:8080/connect?code=ABCD-EFGH":                  true,
-		"https://wallfacer.example.com/connect?code=ABCD-EFGH&calc": false,
-		"https://wallfacer.example.com&calc/connect?code=ABCD-EFGH": false,
-		"file:///etc/passwd":                                          false,
-		"javascript:alert(1)//connect?code=ABCD-EFGH":                 false,
-		"https://wallfacer.example.com/signin?code=ABCD-EFGH":         false,
-		"https://wallfacer.example.com/connect?code=ABCD-EFGH\\ncalc": false,
+		"https://neutron.example.com/connect?code=ABCD-EFGH":      true,
+		"http://[::1]:8080/connect?code=ABCD-EFGH":                true,
+		"https://neutron.example.com/connect?code=ABCD-EFGH&calc": false,
+		"https://neutron.example.com&calc/connect?code=ABCD-EFGH": false,
+		"file:///etc/passwd":                                        false,
+		"javascript:alert(1)//connect?code=ABCD-EFGH":               false,
+		"https://neutron.example.com/signin?code=ABCD-EFGH":         false,
+		"https://neutron.example.com/connect?code=ABCD-EFGH\\ncalc": false,
 		"": false,
 	} {
 		_, err := answering(t, says(http.StatusCreated, `{"code":"ABCD-EFGH","secret":"s","seconds":600,"address":"`+address+`"}`)).Ask(t.Context(), "laptop")
@@ -71,7 +71,7 @@ func TestAsk_SaysWhatIsWrong(t *testing.T) {
 		"its own words":  {says(http.StatusServiceUnavailable, `{"error":{"code":"too_many_joins","message":"Too many computers wait."}}`), "Too many computers wait."},
 		"another server": {says(http.StatusNotFound, "<html>404"), "does not answer as a server of Neutron does (404 Not Found)"},
 		"a page":         {says(http.StatusOK, "<html>"), "does not answer as a server of Neutron does"},
-		"a redirect":     {http.RedirectHandler("https://wallfacer.example.com/", http.StatusMovedPermanently).ServeHTTP, "leads to https://wallfacer.example.com/"},
+		"a redirect":     {http.RedirectHandler("https://neutron.example.com/", http.StatusMovedPermanently).ServeHTTP, "leads to https://neutron.example.com/"},
 	} {
 		if _, err := answering(t, tt.answer).Ask(t.Context(), "laptop"); err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%s: %v, want %q", name, err, tt.want)

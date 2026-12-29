@@ -74,8 +74,8 @@ wait_for_task() {
 # Check server is reachable.
 section "preflight"
 if ! api GET "/api/debug/health" >/dev/null 2>&1; then
-    echo "ERROR: cannot reach wallfacer at $BASE_URL"
-    echo "Start the server first: wallfacer run"
+    echo "ERROR: cannot reach neutron at $BASE_URL"
+    echo "Start the server first: neutron run"
     exit 1
 fi
 pass "server reachable at $BASE_URL"

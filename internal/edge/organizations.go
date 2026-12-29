@@ -62,7 +62,7 @@ func (o *organizations) read() {
 		o.members.Store(&kept)
 	} else if o.fault != err.Error() {
 		o.fault = err.Error()
-		logger.Main.Warn("the organizations of this computer are unknown; 'wallfacer auth logout --server' begins anew", "error", err)
+		logger.Main.Warn("the organizations of this computer are unknown; 'neutron auth logout --server' begins anew", "error", err)
 	}
 }
 
@@ -104,7 +104,7 @@ func (o *organizations) Joined() []*handler.Team {
 	return teams
 }
 
-// lookEvery is how often the file is read again: `wallfacer auth` changes it while this
+// lookEvery is how often the file is read again: `neutron auth` changes it while this
 // program runs.
 const lookEvery = 2 * time.Second
 

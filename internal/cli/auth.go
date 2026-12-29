@@ -29,11 +29,11 @@ import (
 	"latere.ai/x/wallfacer/internal/migrate"
 )
 
-// RunAuth dispatches the `wallfacer auth` subcommand:
+// RunAuth dispatches the `neutron auth` subcommand:
 //
-//	wallfacer auth login    — sign in at latere.ai, or connect to a server
-//	wallfacer auth logout   — undo it
-//	wallfacer auth whoami   — print who that is
+//	neutron auth login    — sign in at latere.ai, or connect to a server
+//	neutron auth logout   — undo it
+//	neutron auth whoami   — print who that is
 //
 // The token of latere.ai is stored at <UserConfigDir>/latere/token.json, the
 // same location latere-cli uses, so a single login carries over between both
@@ -53,13 +53,13 @@ func RunAuth(configDir string, args []string) {
 		err := run(ctx, configDir, args[1:])
 		stop()
 		if err != nil {
-			_, _ = fmt.Fprintf(plainText{os.Stderr}, "wallfacer auth %s: %v\n", args[0], err)
+			_, _ = fmt.Fprintf(plainText{os.Stderr}, "neutron auth %s: %v\n", args[0], err)
 			os.Exit(1)
 		}
 	case slices.Contains([]string{"-help", "--help", "-h"}, args[0]):
 		printAuthUsage()
 	default:
-		fmt.Fprintf(os.Stderr, "wallfacer auth: unknown command %q\n\n", args[0])
+		fmt.Fprintf(os.Stderr, "neutron auth: unknown command %q\n\n", args[0])
 		printAuthUsage()
 		os.Exit(2)
 	}
@@ -69,16 +69,16 @@ func printAuthUsage() {
 	fmt.Fprint(os.Stderr, `Connect this computer to a server of your own, or sign in at latere.ai.
 
 Usage:
-  wallfacer auth login --server <address>   Connect this computer to an organization at a server
-  wallfacer auth login                      Sign in at latere.ai
-  wallfacer auth logout                     Undo both
-  wallfacer auth whoami                     Print who you are there
+  neutron auth login --server <address>   Connect this computer to an organization at a server
+  neutron auth login                      Sign in at latere.ai
+  neutron auth logout                     Undo both
+  neutron auth whoami                     Print who you are there
 
 Both ways to log in show a page to open in the browser. A computer can be connected to
 several organizations, at one server or at several.
 
 Flags (login):
-  --server=<address>  The server that 'wallfacer web' runs, such as https://wallfacer.example.com.
+  --server=<address>  The server that 'neutron web' runs, such as https://neutron.example.com.
   --name=<name>       What the server calls this computer; its own name if left out.
   --no-browser        Do not open the page automatically.
   --org=<uuid>        Sign in at latere.ai scoped to the given org_id ("" for personal).
@@ -289,7 +289,7 @@ func printSignIn(w io.Writer, tok *oauth2.Token, now time.Time) {
 	case now.After(tok.Expiry) && tok.RefreshToken != "":
 		validity = "Token expired at " + expiry + "; the next use renews it."
 	case now.After(tok.Expiry):
-		state, validity = "The sign-in has expired; run 'wallfacer auth login'.", "Token expired at "+expiry+"."
+		state, validity = "The sign-in has expired; run 'neutron auth login'.", "Token expired at "+expiry+"."
 	}
 	_, _ = fmt.Fprintf(w, "%s\n  principal_id: %s\n  org_id:       %s\n%s\n", state, principal, org, validity)
 }

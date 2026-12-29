@@ -50,7 +50,7 @@ simply registers three repo identities; collaboration happens per repo within it
 | **Org** | Identity JWT `OrgID` | the tenant boundary (the security perimeter, below) |
 | **Repo** | canonical `host/owner/repo` | the durable, org-scoped collaboration unit |
 | **Workspace / folder** | the folders of a `workspace.Workspace` (local paths) | per-machine, ephemeral; *resolves to* repos |
-| **Instance** | a connected `wallfacer` | serves some repos right now |
+| **Instance** | a connected `neutron` | serves some repos right now |
 
 ## What is stored where
 

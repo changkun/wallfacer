@@ -67,7 +67,7 @@ For a team that shares a board this means:
 4. **No permission boundaries.** Everything is admin-equivalent. A junior contributor can rotate the org API key, disable autoimplement, delete production tasks, or edit the shared `AGENTS.md`, no different from the team lead who pays the bill.
 5. **Automation loops have no identity.** Autoimplement promotion, auto-retry, title generation and oversight runs write their events without an actor. In a multi-user setup that is audited these need clearly-named per-loop service actors, and the toggle that enables them needs an admin gate.
 
-Until presence, attribution UI, and RBAC exist on top of the data model, *"wallfacer runs in the cloud"* only means *"each user runs their own private Neutron in the cloud."* That is a hosted single-tenant product, not a collaboration platform. This spec defines the work needed to close that gap.
+Until presence, attribution UI, and RBAC exist on top of the data model, *"neutron runs in the cloud"* only means *"each user runs their own private Neutron in the cloud."* That is a hosted single-tenant product, not a collaboration platform. This spec defines the work needed to close that gap.
 
 ---
 
@@ -201,7 +201,7 @@ Four concerns, in order of complexity. All four are pending.
 instance. Across instances the source of presence and comments is the [cloud
 coordination plane](../cloud/latere-integration/coordination-plane.md):
 signed-in local instances each hold one outbound connection to a coordinator on
-`wallfacer web`, so presence aggregates across instances and teammates on their own
+`neutron web`, so presence aggregates across instances and teammates on their own
 machines collaborate. Both deployment models are supported (local-first sync is
 primary; a hosted instance shared by an org is an alternative and one more client
 of the same coordinator). The RBAC matrix, audit log, attribution, and

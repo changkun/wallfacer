@@ -25,7 +25,7 @@ func Of(ctx context.Context, worktree string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	tmp, err := os.MkdirTemp("", "wallfacer-tree-")
+	tmp, err := os.MkdirTemp("", "neutron-tree-")
 	if err != nil {
 		return "", err
 	}

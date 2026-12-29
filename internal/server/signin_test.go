@@ -210,8 +210,8 @@ func TestCookies(t *testing.T) {
 		name   string
 		secure bool
 	}{
-		"https://wallfacer.example.com": {"__Host-wallfacer_signin", true},
-		"http://localhost:8080":         {"wallfacer_signin", false},
+		"https://neutron.example.com": {"__Host-wallfacer_signin", true},
+		"http://localhost:8080":       {"wallfacer_signin", false},
 	} {
 		s, err := serverOn(t, tables.NewMemory(), []signin.Service{{
 			ID: "company", Provider: signin.NewOpenID(service.URL, signin.Client{ID: service.ClientID}),
@@ -235,7 +235,7 @@ func TestCookies(t *testing.T) {
 }
 
 func TestNew_WithoutAnAddress(t *testing.T) {
-	for _, address := range []string{"", "wallfacer.example.com", "ftp://example.com", "https://example.com/wallfacer"} {
+	for _, address := range []string{"", "neutron.example.com", "ftp://example.com", "https://example.com/neutron"} {
 		if _, err := serverOn(t, tables.NewMemory(), nil, address); err == nil {
 			t.Errorf("%q is taken for the address of a server", address)
 		}

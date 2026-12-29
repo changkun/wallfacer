@@ -77,7 +77,7 @@ type Shipping struct {
 	Land    Land   // here, push, pull or pull_auto
 	Check   string // a command that has to pass before it lands; empty for none
 	Release Release // none, landing or tag
-	Command string // makes the release in place of wallfacer; empty for a plain tag
+	Command string // makes the release in place of neutron; empty for a plain tag
 }
 ```
 

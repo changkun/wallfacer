@@ -5,7 +5,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../../.." && pwd)"
-shots="$(mktemp -d "${TMPDIR:-/tmp}/wallfacer-shots.XXXXXX")"
+shots="$(mktemp -d "${TMPDIR:-/tmp}/neutron-shots.XXXXXX")"
 trap 'rm -rf "$shots"' EXIT
 
 GUIDE="board projects new-task-issues task-detail plan note schedule routines agents plan-map whiteboard analytics task-changes file-comments task-preview shipping production"
@@ -22,7 +22,7 @@ done
 cp "$shots/board.png" assets/overview-board.png
 cp "$shots/plan.png" assets/overview-spec.png
 
-cd "${UI_SHOTS_TOOLS:-/tmp/wallfacer-ui-tools}"
+cd "${UI_SHOTS_TOOLS:-/tmp/neutron-ui-tools}"
 node icon.mjs "$repo/frontend"
 
 # The card that a shared link to the website shows has the icon and the board on it.

@@ -156,7 +156,7 @@ const someEvidence = `{"requirements": [{"says": "It works", "by": "output", "ru
 // materialIn returns the files of a folder that was made for one agent, and nothing for any
 // other folder.
 func materialIn(dir string) map[string]string {
-	if !strings.HasPrefix(filepath.Base(dir), "wallfacer-material-") {
+	if !strings.HasPrefix(filepath.Base(dir), "neutron-material-") {
 		return nil
 	}
 	files, _ := os.ReadDir(dir)

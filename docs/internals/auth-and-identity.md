@@ -2,7 +2,7 @@
 
 This page explains who may send a request to the server, how a person signs in, what a sign-in adds, and what the server for several people does differently. The order of all checks is in [API and Transport](api-and-transport.md#the-way-of-a-request); what the environment variables mean to a user is in the [configuration guide](../guide/configuration.md#sign-in-oidc).
 
-Neutron works without an account, and `wallfacer run` offers none until a setting asks for it. It belongs to the one person at the computer. Comments shared between computers need a second party: the computer joins a [server](#people-and-organizations), or the person signs in at latere.ai, which also puts a name on tasks and events.
+Neutron works without an account, and `neutron run` offers none until a setting asks for it. It belongs to the one person at the computer. Comments shared between computers need a second party: the computer joins a [server](#people-and-organizations), or the person signs in at latere.ai, which also puts a name on tasks and events.
 
 ## Two parts and a core
 
@@ -10,9 +10,9 @@ One program has two servers:
 
 | | Package | Started with | For |
 |---|---|---|---|
-| Edge | `internal/edge` | `wallfacer run` | the one person whose code, agents and credentials are on this computer |
-| Server | `internal/server` | `wallfacer web` | several people, who meet there; it runs no agent and has no code |
-| Core | `internal/handler` and what it uses | `wallfacer run`, through the edge | boards, tasks, chats and specs |
+| Edge | `internal/edge` | `neutron run` | the one person whose code, agents and credentials are on this computer |
+| Server | `internal/server` | `neutron web` | several people, who meet there; it runs no agent and has no code |
+| Core | `internal/handler` and what it uses | `neutron run`, through the edge | boards, tasks, chats and specs |
 
 The server has no boards yet and does not mount the core. What it will show of a team's work is an [open question](../../specs/cloud/local-edge-and-server.md#open-questions). Until then both share only `internal/failure`, `internal/auth` and the coordinator.
 
@@ -23,16 +23,16 @@ The core has no switch that tells it which part it is in. It gets two things fro
 
 A route that only one part has is registered by that part, see [Adding a Route](api-and-transport.md#adding-a-route). `TestParts` in `internal/cli` holds the three apart: no part imports the other, the core imports neither, and the server reaches nothing that starts agents, reads the settings file and the keyring with its credentials, or works in a repository.
 
-`wallfacer run` is for one person, whatever stands in front of it. Earlier versions had the variable `WALLFACER_CLOUD` for a server with several people, so `wallfacer run` refuses to start while it is on, instead of opening such a server to everybody.
+`neutron run` is for one person, whatever stands in front of it. Earlier versions had the variable `WALLFACER_CLOUD` for a server with several people, so `neutron run` refuses to start while it is on, instead of opening such a server to everybody.
 
 ## Two credentials
 
 A request can carry two different things, and they answer different questions.
 
 - The **server key** says that the caller may use this server. It is `WALLFACER_SERVER_API_KEY`, sent as `Authorization: Bearer <key>`. It names nobody.
-- An **identity** says who the caller is. It exists only where a sign-in is configured, and comes from latere.ai, the service that holds the accounts of `wallfacer run`, either as the encrypted session cookie of a browser or as a signed token (a JWT) in the same header. `auth.PrincipalFromContext` returns it to a handler, and nothing for an anonymous caller.
+- An **identity** says who the caller is. It exists only where a sign-in is configured, and comes from latere.ai, the service that holds the accounts of `neutron run`, either as the encrypted session cookie of a browser or as a signed token (a JWT) in the same header. `auth.PrincipalFromContext` returns it to a handler, and nothing for an anonymous caller.
 
-`wallfacer run` always has a key. When none is configured it generates one at the first start and keeps it in `~/.wallfacer/server-api-key`. No agent gets it: the values of the env file reach the environment of every agent, except the secrets of the server itself (`envconfig.IsOwnSecret`). These are the key, `AUTH_CLIENT_SECRET` and `AUTH_COOKIE_KEY`, whether they stand in the file or were exported. This prevents a copy in a transcript and not access, because an agent runs as the same user and can read the files. The console gets the key inside its page, and the page holds it only for a caller on the same computer or one who already presents the key. `fromThisComputer` in `internal/edge/access.go` says who is on the same computer: the connection comes from it, the address in the browser names it, and no header of a proxy says that the request is passed on. The connection alone would not do. A tunnel on this computer connects from here for everybody, and a website can have its own name lead here (DNS rebinding), whose page would then read the key. A proxy that sets `Host` to `localhost` and adds no header cannot be told apart. A streaming route, an image or a download may carry the key as `?token=`, because a browser opens these without a way to set a header. A page that an agent wrote is opened by a [ticket](api-and-transport.md#pages) instead, because the page in it must not learn the key.
+`neutron run` always has a key. When none is configured it generates one at the first start and keeps it in `~/.wallfacer/server-api-key`. No agent gets it: the values of the env file reach the environment of every agent, except the secrets of the server itself (`envconfig.IsOwnSecret`). These are the key, `AUTH_CLIENT_SECRET` and `AUTH_COOKIE_KEY`, whether they stand in the file or were exported. This prevents a copy in a transcript and not access, because an agent runs as the same user and can read the files. The console gets the key inside its page, and the page holds it only for a caller on the same computer or one who already presents the key. `fromThisComputer` in `internal/edge/access.go` says who is on the same computer: the connection comes from it, the address in the browser names it, and no header of a proxy says that the request is passed on. The connection alone would not do. A tunnel on this computer connects from here for everybody, and a website can have its own name lead here (DNS rebinding), whose page would then read the key. A proxy that sets `Host` to `localhost` and adds no header cannot be told apart. A streaming route, an image or a download may carry the key as `?token=`, because a browser opens these without a way to set a header. A page that an agent wrote is opened by a [ticket](api-and-transport.md#pages) instead, because the page in it must not learn the key.
 
 **Another device of the same person** has a key of its own, which stands in for the server key. `internal/device` makes and checks it, and `internal/edge/devices.go` has the routes. The person asks for a code in **Settings › Other devices**. `POST /api/devices/connect` takes the code, and is the only route of the API that is marked `Open`, because whoever calls it has nothing yet but the code. It answers with the key in a cookie that scripts cannot read. A code has eight signs, ends after ten minutes, after ten wrong tries and when it was used, and there is one at a time. `devices.json` holds a hash of each key, never the key. `requireKey` asks `Devices.Admit`, which also returns a context that ends when the device is removed. The request runs in it, so an open stream or terminal of the device ends at that moment and not at the next request. `devices.json` is not in a backup, because a copy of it elsewhere would let the devices in there too.
 
@@ -46,13 +46,13 @@ A request from another site is refused before all this: a changing request whose
 
 ## Signing in
 
-This section is about the sign-in of `wallfacer run` at latere.ai. There are three ways, and all of them end with a token in the same file, `latere/token.json` in the configuration folder of the user (`~/Library/Application Support` on macOS, `~/.config` on Linux). The `latere` command line uses the same file, so one sign-in serves all programs of a computer, and signing out in the console removes it for all of them.
+This section is about the sign-in of `neutron run` at latere.ai. There are three ways, and all of them end with a token in the same file, `latere/token.json` in the configuration folder of the user (`~/Library/Application Support` on macOS, `~/.config` on Linux). The `latere` command line uses the same file, so one sign-in serves all programs of a computer, and signing out in the console removes it for all of them.
 
 | Way | Where | How it works |
 |---|---|---|
 | Code | the console | The console shows a short code, the person confirms it at latere.ai, and the server asks there until the answer comes. `internal/edge/device_auth.go` |
 | Redirect | the console, when codes are not available | The browser goes to `/login`, on to latere.ai and back to `/callback`. `internal/edge/login.go` |
-| Command | `wallfacer auth login` | The same code, in the terminal. `internal/cli/auth.go` |
+| Command | `neutron auth login` | The same code, in the terminal. `internal/cli/auth.go` |
 
 Only one code sign-in runs at a time; a second one ends the first. The poll that sees the sign-in finished also sets the session cookie, because the request that started it was answered long before. After a redirect, the token reaches the file through the session token bridge, a middleware in `internal/edge/coordination.go` that copies the token of a session there whenever it has changed.
 
@@ -122,7 +122,7 @@ A failed request has one meaning (`internal/github/errors.go`), and `failGitHub`
 
 ## Coordination
 
-People who work on the same repository can comment on each other's specs from their own computers. A central server, the coordinator, passes the comments on. `wallfacer run` holds one outgoing WebSocket connection for each [organization that the computer has joined](#the-organizations-of-a-computer).
+People who work on the same repository can comment on each other's specs from their own computers. A central server, the coordinator, passes the comments on. `neutron run` holds one outgoing WebSocket connection for each [organization that the computer has joined](#the-organizations-of-a-computer).
 
 - Each connection gets the token that its server gave, and each token goes only to the server that it is for. While nothing is joined, `WALLFACER_COORDINATION_URL` can name a server for the comments, which gets an actor token of latere.ai. There is no default, because a token of the person goes to whatever answers there.
 - Without either, nothing is dialed and no token is asked for.
@@ -140,11 +140,11 @@ People who work on the same repository can comment on each other's specs from th
 - Comments are kept by the coordinator only. It stamps the author from the token, keeps whether an agent of the author wrote it (`Comment.Agent`, the column `agent`), and passes a comment on within the same organization to those who can read the repository, or, for a person without one, between that person's own computers.
 - A comment is kept with the id of its author. The name and the picture are looked up in the directory for each event that goes out (`CommentService.People`), so a new name reaches old comments, and nothing that a computer sends can set one. Whoever connects with a token of latere.ai is not in the directory and stays without a name.
 - While the connection is down, writing a comment fails with an error that tells the person to try again.
-- Signing out, or `wallfacer auth logout`, removes the token, and the connection ends.
+- Signing out, or `neutron auth logout`, removes the token, and the connection ends.
 
 `internal/coordinator/client` is the local end, `internal/coordinator` the central one, and `internal/handler/commentrelay.go` stands between the connection and the [comments](comments.md#what-a-team-shares) of a workspace. `internal/edge/organization.go` connects them.
 
-`wallfacer web` mounts the coordinator at `/api/coordination/ws` (`internal/server/coordination.go`). A token of its own is tried first. When the database cannot be asked about one, the answer is 500 and not 401, so that a short outage does not tell the computer that it was disconnected. Every other token is checked like one at the API of `wallfacer run`, against the audience in `AUTH_AUDIENCE`, else `AUTH_CLIENT_ID`, else `wallfacer`, which is what `wallfacer run` asks for by default. An audience is always required, because a token that was made out to another service would otherwise open the comments of its owner. The two kinds of people do not meet: the comments of an organization of this server and of one at latere.ai are kept under different keys.
+`neutron web` mounts the coordinator at `/api/coordination/ws` (`internal/server/coordination.go`). A token of its own is tried first. When the database cannot be asked about one, the answer is 500 and not 401, so that a short outage does not tell the computer that it was disconnected. Every other token is checked like one at the API of `neutron run`, against the audience in `AUTH_AUDIENCE`, else `AUTH_CLIENT_ID`, else `wallfacer`, which is what `neutron run` asks for by default. An audience is always required, because a token that was made out to another service would otherwise open the comments of its owner. The two kinds of people do not meet: the comments of an organization of this server and of one at latere.ai are kept under different keys.
 
 Everything is kept in PostgreSQL when `WALLFACER_DATABASE_URL` is set. Without it, everything is in memory, where a restart loses it, and the server logs an error (`internal/server/storage.go`). When the database is configured and cannot be used, a server that only passes on comments goes on in memory as well. One where people sign in does not start: it would take everybody for a new person and tell their computers that they are no longer connected. `WALLFACER_DATABASE_POOL_URL` can name a connection pooler for the queries. Migrations, the lock of the process that serves, and backups always use the direct address, because they need one connection from their beginning to their end.
 
@@ -204,7 +204,7 @@ The same connection carries what a person shows of their work to their organizat
 
 ## People and organizations
 
-`internal/server` is the part of the program on which people meet: they sign in, belong to organizations, and connect their computers. The [spec](../../specs/cloud/local-edge-and-server.md) has the reasons. `wallfacer web` mounts it when a service to sign in with is configured (`internal/server/web.go`), with the console of the server. Without one it has a page at `/` that says what to set and how to connect with an account at latere.ai. It has none of the task API.
+`internal/server` is the part of the program on which people meet: they sign in, belong to organizations, and connect their computers. The [spec](../../specs/cloud/local-edge-and-server.md) has the reasons. `neutron web` mounts it when a service to sign in with is configured (`internal/server/web.go`), with the console of the server. Without one it has a page at `/` that says what to set and how to connect with an account at latere.ai. It has none of the task API.
 
 | Package | Does |
 |---|---|
@@ -241,14 +241,14 @@ A person is the pair of issuer and subject. Two accounts with the same email add
 
 A computer proves itself with a token of this server, so that comments do not depend on the service somebody signed in with.
 
-1. `wallfacer auth login --server` sends `POST /api/edge/join`, which gives a code, the address where it is confirmed, and a secret. They last ten minutes.
+1. `neutron auth login --server` sends `POST /api/edge/join`, which gives a code, the address where it is confirmed, and a secret. They last ten minutes.
 2. A signed-in person opens the address, compares the code, chooses an organization and confirms. A code has eight letters. After ten wrong ones the server answers that person for ten minutes with 429 `too_many_codes` (`internal/server/codetries.go`), so nobody finds the computer of somebody else by trying.
 3. The computer asks `POST /api/edge/token` with the secret once a second and gets the token, once, with the names of the person and the organization. The server keeps the hash of it.
 4. `client.Kept` adds the server and the names to the list in `server.json` beside the settings file, and writes the token to the keyring or to `server-<random>.secret`, whichever the person uses for the other keys. The same organization joined again takes the place of the one before, whose server is told.
 
 The page Organizations of the settings does the same with `POST /api/organizations` (`internal/edge/joinserver.go`). One attempt waits at a time, and the page asks for its state with the list.
 
-`wallfacer auth whoami` asks `GET /api/edge`, and leaving sends `DELETE /api/edge`; when the server is away, the computer forgets its token all the same and says that it has to be removed there (`client.Untold`).
+`neutron auth whoami` asks `GET /api/edge`, and leaving sends `DELETE /api/edge`; when the server is away, the computer forgets its token all the same and says that it has to be removed there (`client.Untold`).
 
 `Server.Edge` reads the token of a request. The person has to be a member of that organization still; otherwise the token is worth nothing. `Coordinator.Serve` takes a connection together with `Peer.Still`, which says whether its person may still take part, asks it before each message and at each ping, and ends the connection when the answer is no. Only "not found" is a no. A database that cannot be asked ends no connection.
 

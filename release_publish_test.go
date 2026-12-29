@@ -41,7 +41,7 @@ func TestReleasePublicationCanBeRetriedAfterCreation(t *testing.T) {
 		t.Fatal(err)
 	}
 	files := map[string]string{
-		"dist/wallfacer": "binary",
+		"dist/neutron": "binary",
 		"gh": `#!/bin/sh
 set -eu
 printf '%s\n' "$1 $2" >> "$RELEASE_TEST_TRACE"

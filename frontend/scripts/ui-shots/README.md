@@ -8,7 +8,7 @@ These scripts start the console on demo data, open every screen of it in a real 
 | `frontend/scripts/ui-shots/regen.sh` | Takes all pictures of the guide and the README again, in light and dark, and makes the icons from the drawing of the mark. |
 | `frontend/scripts/ui-shots/demo.sh bash` | Starts the console on the demo data and leaves it running until the shell is closed. |
 
-`SKIP_BUILD=1` uses the `./wallfacer` that is there, and `PORT` chooses the port (8097 at first). Nothing here calls a model or touches your own data: the demo has a home folder of its own, its agents are a stand-in, and its clock says that it is afternoon.
+`SKIP_BUILD=1` uses the `./neutron` that is there, and `PORT` chooses the port (8097 at first). Nothing here calls a model or touches your own data: the demo has a home folder of its own, its agents are a stand-in, and its clock says that it is afternoon.
 
 ## The files
 

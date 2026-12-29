@@ -32,7 +32,7 @@ describe('paths', () => {
 
 describe('basename', () => {
   it('returns the last path segment', () => {
-    expect(basename('/home/ada/code/wallfacer')).toBe('wallfacer');
+    expect(basename('/home/ada/code/neutron')).toBe('neutron');
   });
   it('ignores trailing slashes', () => {
     expect(basename('/tmp/wf-playground/')).toBe('wf-playground');
@@ -44,11 +44,11 @@ describe('basename', () => {
 
 describe('basename on Windows paths', () => {
   it('splits on backslashes, which is how host paths arrive on Windows', () => {
-    expect(basename('C:\\Users\\dev\\projects\\wallfacer')).toBe('wallfacer');
+    expect(basename('C:\\Users\\dev\\projects\\neutron')).toBe('neutron');
   });
 
   it('ignores trailing backslashes', () => {
-    expect(basename('C:\\Users\\dev\\wallfacer\\\\')).toBe('wallfacer');
+    expect(basename('C:\\Users\\dev\\neutron\\\\')).toBe('neutron');
   });
 });
 

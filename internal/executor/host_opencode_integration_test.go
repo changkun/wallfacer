@@ -52,7 +52,7 @@ func TestOpenCode_Integration_OneShot(t *testing.T) {
 	}
 
 	spec := Spec{
-		Name:    "wallfacer-opencode-integration",
+		Name:    "neutron-opencode-integration",
 		Harness: harness.OpenCode,
 		Prompt:  "Reply with the single word: hi",
 		Cwd:     dir,

@@ -19,7 +19,7 @@ import (
 )
 
 // agentSessionTaskID is a fixed synthetic task ID stamped onto every
-// agent-session launch via the "wallfacer.task.id" label, so the process
+// agent-session launch via the "neutron.task.id" label, so the process
 // monitor and usage attribution can tell agent-session runs apart from task
 // runs.
 const agentSessionTaskID = "agent-session"

@@ -74,11 +74,11 @@ jobs:
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           go build -trimpath -ldflags "-s -w -X latere.ai/x/wallfacer/internal/cli.Version=${VERSION}" \
-            -o wallfacer-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }} .
+            -o neutron-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }} .
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: wallfacer-${{ matrix.goos }}-${{ matrix.goarch }}
-          path: wallfacer-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}
+          name: neutron-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: neutron-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}
           if-no-files-found: error
 
   release:
@@ -96,14 +96,14 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
-          pattern: wallfacer-*
+          pattern: neutron-*
           merge-multiple: true
       - name: Generate SHA256 checksums
         working-directory: dist
         # One manifest over every published binary. Signing this file (below)
         # transitively attests each binary, since a verified checksum binds the
         # bytes. Users verify with: sha256sum -c SHA256SUMS
-        run: sha256sum wallfacer-* | tee SHA256SUMS
+        run: sha256sum neutron-* | tee SHA256SUMS
       - name: Generate SBOM
         uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
         with:
@@ -111,7 +111,7 @@ jobs:
           # than the opaque binaries, so the SBOM enumerates real dependencies.
           path: .
           format: spdx-json
-          output-file: dist/wallfacer.spdx.json
+          output-file: dist/neutron.spdx.json
           # This job publishes the release itself, so let the create step attach
           # the SBOM alongside the other assets instead of the action doing it.
           upload-artifact: false
@@ -130,7 +130,7 @@ jobs:
         #     SHA256SUMS
         run: |
           set -euo pipefail
-          for f in SHA256SUMS wallfacer.spdx.json; do
+          for f in SHA256SUMS neutron.spdx.json; do
             cosign sign-blob --bundle "${f}.cosign.bundle" "$f"
           done
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0

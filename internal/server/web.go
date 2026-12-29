@@ -22,7 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/webserver"
 )
 
-// Run serves `wallfacer web` at addr until the program is told to stop. People
+// Run serves `neutron web` at addr until the program is told to stop. People
 // sign in there when a sign-in service is configured, and their computers join
 // it. It passes comments on specs between the instances that connect. console
 // holds the built frontend. version is that of this program, empty in a
@@ -49,7 +49,7 @@ func Run(addr, version string, console fs.FS) error {
 	each := dailyBackups(ctx, logger, os.Getenv("WALLFACER_BACKUP_DIR"), kept, version)
 	// A sender who never ends the head of a request would hold its connection for good.
 	srv := &http.Server{Addr: addr, ReadHeaderTimeout: 10 * time.Second}
-	slog.Info("wallfacer web started", "addr", addr)
+	slog.Info("neutron web started", "addr", addr)
 	return serve(ctx, srv, kept.turns, func(ctx context.Context) (http.Handler, error) {
 		mux, err := newMux(ctx, logger, how, kept, version, console)
 		if err != nil {

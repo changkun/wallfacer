@@ -458,7 +458,7 @@ func TestRestore_NeedsAnEmptyDatabase(t *testing.T) {
 }
 
 func TestBackup_WithoutTheDatabase(t *testing.T) {
-	const nowhere = "postgres://u:secret@127.0.0.1:1/wallfacer"
+	const nowhere = "postgres://u:secret@127.0.0.1:1/neutron"
 	if _, err := Save(t.Context(), nowhere, "", io.Discard); err == nil || strings.Contains(err.Error(), "secret") {
 		t.Errorf("a backup of nothing: %v", err)
 	}

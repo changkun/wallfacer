@@ -83,14 +83,14 @@ Before you update:
 
 ### One Neutron for each folder
 
-- **When Neutron runs already, `wallfacer run` opens it** in the browser and says where it is.
+- **When Neutron runs already, `neutron run` opens it** in the browser and says where it is.
   Until now a second one began on another port, worked on the same tasks and wrote over the
   changes of the first. If the first is just being stopped, the new one waits for it, up to 15
   seconds.
 
 - **Closing the terminal ends Neutron in good order**, together with the agents that work at
   that moment, as Ctrl-C does. To let it run without its terminal on Linux or macOS, start it
-  with `nohup wallfacer run &`.
+  with `nohup neutron run &`.
 
 - **After a crash, the next start ends the agents that went on.** A second agent could be put to
   work beside the first in the same files. This works on Linux and macOS.
@@ -100,7 +100,7 @@ Before you update:
 
 ### A second Neutron beside the first
 
-- **`wallfacer run -home <folder>` starts one with a folder of its own**: its workspaces, tasks,
+- **`neutron run -home <folder>` starts one with a folder of its own**: its workspaces, tasks,
   chats and settings are separate from yours, so you can try something and delete the folder.
   The sign-ins to Claude, OpenAI and latere.ai are shared. The variable for it is
   `WALLFACER_HOME`. `status`, `doctor`, `auth`, `backup` and `restore` have the flag too; `status`
@@ -352,7 +352,7 @@ Before you update:
   Your earlier settings become the new ones; see "The first start after this update".
 
 - One account is enough, whichever it is. Claude Code had to be installed even if you
-  used another one. `wallfacer doctor` lists the accounts, and what is missing for each.
+  used another one. `neutron doctor` lists the accounts, and what is missing for each.
 
 - **A model is chosen from a short list**, with the logo of its company. Older versions and other
   providers are one press further.
@@ -698,7 +698,7 @@ Before you update:
   organizations](https://github.com/changkun/wallfacer/blob/main/docs/guide/team.md#several-organizations)
   of the guide has the details.
 
-- `wallfacer auth logout --server <address>` leaves the organizations at that server. Without
+- `neutron auth logout --server <address>` leaves the organizations at that server. Without
   the address, `logout` leaves all of them. Until now, `--server` took no address.
 
 - API: `/api/organizations` has the organizations and the switch for their connections, in place
@@ -857,20 +857,20 @@ Before you update:
 
 ### Backup
 
-- `wallfacer backup` saves your tasks, notes, chats and settings in one file, also while
-  Neutron runs. `wallfacer restore` puts it back and moves aside what was there.
+- `neutron backup` saves your tasks, notes, chats and settings in one file, also while
+  Neutron runs. `neutron restore` puts it back and moves aside what was there.
 
 - **Settings** has the page **Backup**: choose a folder, press **Back up now**, or have a
   backup made each day. The last seven daily ones stay, and you are told when one fails.
 
 - Keys, repositories and the changes of tasks that have not landed are not in a backup.
-  `wallfacer backup --with-secrets` adds the keys. The guide has a page about it.
+  `neutron backup --with-secrets` adds the keys. The guide has a page about it.
 
 - API: `/api/backup` has the folder, how the last backups went, and makes one.
 
 ### Running a server
 
-- `wallfacer web` can run twice at one database. The process that was started last serves,
+- `neutron web` can run twice at one database. The process that was started last serves,
   and the other stands by and takes over when it is gone. An update or a crash interrupts
   nobody for longer than a moment. `/readyz` answers 200 only where the server serves, and
   503 on the other. Before, two processes each had half of the connected computers. For the
@@ -878,11 +878,11 @@ Before you update:
   `WALLFACER_DATABASE_URL` has to be the address of the database itself. The one of a
   connection pooler goes into `WALLFACER_DATABASE_POOL_URL`.
 
-- `wallfacer web backup` saves the database of a server in one file while it runs, and
-  `wallfacer web restore` writes it into an empty one. With `WALLFACER_BACKUP_DIR` the
+- `neutron web backup` saves the database of a server in one file while it runs, and
+  `neutron web restore` writes it into an empty one. With `WALLFACER_BACKUP_DIR` the
   server makes one each day and keeps the last seven.
 
-- `wallfacer web` followed by a word that is no command says so. It started a server.
+- `neutron web` followed by a word that is no command says so. It started a server.
 
 - One person can own 50 organizations, and one organization can have 200 open invitations.
 
@@ -1147,7 +1147,7 @@ Before you update:
   used, for example because you are signed in. Commands that the agent runs do not see it either.
 
 - Agents went on after Ctrl-C when the log of Neutron went to another program, as in
-  `wallfacer run | tee wallfacer.log`.
+  `neutron run | tee neutron.log`.
 
 - A link on a website can no longer sign you out of the console and of this computer.
 

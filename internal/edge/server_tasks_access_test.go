@@ -30,7 +30,7 @@ type workingRunner struct {
 }
 
 func (r workingRunner) ListProcesses() ([]executor.Process, error) {
-	return []executor.Process{{TaskID: r.task, Name: "wallfacer-secret", State: "running"}}, nil
+	return []executor.Process{{TaskID: r.task, Name: "neutron-secret", State: "running"}}, nil
 }
 
 func (r workingRunner) PendingGoroutines() []string { return []string{"run:" + r.task[:8]} }

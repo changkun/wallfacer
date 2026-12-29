@@ -132,7 +132,7 @@ func startCommandAt(t *testing.T, addr string, run func()) *liveServer {
 	return s
 }
 
-// startRun starts `wallfacer run` with the config directory dir. lines are
+// startRun starts `neutron run` with the config directory dir. lines are
 // added to its env file. Nothing it does reaches past this machine: the agent
 // CLI is a file that is never run, the sign-in service is a closed port unless
 // lines name another, and there is no coordinator unless they name one.
@@ -213,7 +213,7 @@ func fakeBrowser(t *testing.T) (opened string) {
 	return opened
 }
 
-// TestCommand_RunTwice holds that a second `wallfacer run` with the same folder starts no
+// TestCommand_RunTwice holds that a second `neutron run` with the same folder starts no
 // server. It opens the one that runs, unless no browser is wanted, and ends.
 func TestCommand_RunTwice(t *testing.T) {
 	ownSignIn(t)
@@ -245,7 +245,7 @@ func TestCommand_RunTwice(t *testing.T) {
 	}
 }
 
-// TestCommand_RunOpensTheBoard holds that `wallfacer run` hands the browser
+// TestCommand_RunOpensTheBoard holds that `neutron run` hands the browser
 // the address the board answers on, and that the page carries the server key.
 func TestCommand_RunOpensTheBoard(t *testing.T) {
 	dir, opened := t.TempDir(), fakeBrowser(t)

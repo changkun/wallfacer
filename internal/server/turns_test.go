@@ -68,7 +68,7 @@ func (g *given) isBack(t *testing.T) {
 	}
 }
 
-// A running is a process of `wallfacer web`.
+// A running is a process of `neutron web`.
 type running struct {
 	t    *testing.T
 	url  string

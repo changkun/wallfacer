@@ -26,7 +26,7 @@ func TestGuardNoAgentCLIOnPath(t *testing.T) {
 // The keyring of the system has the keys of whoever runs the tests, and asks them for a
 // password. Without RunIsolated this finds that one, or none on a machine without a desktop.
 func TestTheKeyringIsThatOfTheTests(t *testing.T) {
-	const service, name = "wallfacer-testenv", "a key"
+	const service, name = "neutron-testenv", "a key"
 	if err := keyring.Set(service, name, "a value"); err != nil {
 		t.Fatal(err)
 	}

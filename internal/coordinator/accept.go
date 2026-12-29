@@ -55,7 +55,7 @@ const (
 )
 
 // Coordinator is the accept side of the coordination plane: the part of
-// `wallfacer web` that terminates the outbound WebSocket each signed-in, opted-in local instance
+// `neutron web` that terminates the outbound WebSocket each signed-in, opted-in local instance
 // dials. It validates the principal, registers the instance's manifest, and
 // keeps the connection live; capability code (presence, projection, remote
 // control, comments) reads the registry it feeds. It holds no task or content

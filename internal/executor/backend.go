@@ -50,7 +50,7 @@ type ActivityCounter struct {
 // Process describes a running agent. The debug endpoint answers with it.
 type Process struct {
 	ID     string `json:"id"`      // short name
-	Name   string `json:"name"`    // full name (e.g. wallfacer-<slug>-<uuid8>)
+	Name   string `json:"name"`    // full name (e.g. neutron-<slug>-<uuid8>)
 	TaskID string `json:"task_id"` // task UUID from label, empty if it works on no task
 	Image  string `json:"image"`   // always "host"
 	State  string `json:"state"`   // always "running"

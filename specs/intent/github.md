@@ -82,7 +82,7 @@ work.
 chooses the repositories. This is GitHub's device flow. It needs no address that GitHub
 could reach and no secret in the program, and it works when Neutron runs on another
 machine. GitHub advises it for programs on a command line only, which is what
-`wallfacer run` is.
+`neutron run` is.
 
 **The token** is valid for 8 hours and is renewed with a second one that is valid for 6
 months. For a token from a code, renewing needs

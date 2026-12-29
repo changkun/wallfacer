@@ -16,7 +16,7 @@ KEEP=/tmp/film site/film/record.sh  # keeps the recordings without loss
 
 It needs what the demo needs (Go, Bun, Node.js and Playwright in the folder that
 `UI_SHOTS_TOOLS` names), ffmpeg with `libx264` and `libsvtav1`, and `cwebp`.
-`SKIP_BUILD=1` uses the `wallfacer` that is already built, and `PORT` chooses
+`SKIP_BUILD=1` uses the `neutron` that is already built, and `PORT` chooses
 the port.
 
 The results are in `site/public/film`: for each version an `.mp4` (H.264), a

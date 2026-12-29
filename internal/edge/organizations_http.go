@@ -19,7 +19,7 @@ import (
 
 var (
 	failServerAddress = failure.New(http.StatusUnprocessableEntity, "server_address_invalid",
-		"Enter a server address such as https://wallfacer.example.com.")
+		"Enter a server address such as https://neutron.example.com.")
 	failServerNoSignIn = failure.New(http.StatusConflict, "server_without_sign_in",
 		"This server has no sign-in, so the computer cannot be confirmed there. Check the address, or ask its administrator to set up a sign-in.")
 	failServerAway = failure.New(http.StatusBadGateway, "server_unreachable",

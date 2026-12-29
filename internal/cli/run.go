@@ -31,7 +31,7 @@ func warnWithoutAccount(envFile string) {
 	}
 }
 
-// RunServer implements the `wallfacer run` subcommand.
+// RunServer implements the `neutron run` subcommand.
 // vueDist and docsFS are the embedded filesystems containing the Vue SPA
 // dist (frontend/dist) and docs/ directory tree respectively.
 func RunServer(configDir string, args []string, vueDist, docsFS fs.FS) {
@@ -42,7 +42,7 @@ func RunServer(configDir string, args []string, vueDist, docsFS fs.FS) {
 	place := placeFlags(fs, configDir)
 	noBrowser := fs.Bool("no-browser", false, "do not open browser on start")
 	fs.Usage = func() {
-		fmt.Fprintf(os.Stderr, "Usage: wallfacer run [flags]\n\n")
+		fmt.Fprintf(os.Stderr, "Usage: neutron run [flags]\n\n")
 		fmt.Fprintf(os.Stderr, "Start the task board server and open the web UI.\n\n")
 		fmt.Fprintf(os.Stderr, "Flags:\n")
 		fs.PrintDefaults()

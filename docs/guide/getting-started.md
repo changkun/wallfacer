@@ -23,17 +23,17 @@ You can add others later. After that you only choose models; see [Configuration]
 curl -fsSL https://raw.githubusercontent.com/changkun/wallfacer/main/install.sh | sh
 ```
 
-The script puts the newest release into `/usr/local/bin`, or into `~/.local/bin` when it may not write there. `WALLFACER_INSTALL_DIR` names another folder and `WALLFACER_VERSION` another release. You can also download the program from the [releases page](https://github.com/changkun/wallfacer/releases). It is a single file, with the console and this guide inside: rename it to `wallfacer` (on Windows `wallfacer.exe`), move it to a folder on your `PATH`, and on Linux and macOS make it executable with `chmod +x`.
+The script puts the newest release into `/usr/local/bin`, or into `~/.local/bin` when it may not write there. `WALLFACER_INSTALL_DIR` names another folder and `WALLFACER_VERSION` another release. You can also download the program from the [releases page](https://github.com/changkun/wallfacer/releases). It is a single file, with the console and this guide inside: rename it to `neutron` (on Windows `neutron.exe`), move it to a folder on your `PATH`, and on Linux and macOS make it executable with `chmod +x`.
 
 To update, stop Neutron, run the same command again, and start it. Your tasks and settings stay. When there is a newer version, [Settings › About](configuration.md#about) says so and shows the command for the folder in which your Neutron is.
 
 ## Start
 
 ```bash
-wallfacer run
+neutron run
 ```
 
-The console opens in the browser at `http://localhost:8080`. `-addr :9090` chooses another port, and `-no-browser` opens nothing. If something does not work, `wallfacer doctor` checks the setup: a line with `[!]` names something to fix, and one with `[ ]` something optional that is missing.
+The console opens in the browser at `http://localhost:8080`. `-addr :9090` chooses another port, and `-no-browser` opens nothing. If something does not work, `neutron doctor` checks the setup: a line with `[!]` names something to fix, and one with `[ ]` something optional that is missing.
 
 1. **Open the folder** the agents should work in. If you start Neutron in your project, the first button opens it. The folder becomes your first [workspace](workspaces.md). More folders and workspaces can follow later.
 2. **Connect your account**, unless you already use its program on this computer: then its sign-in is used. **Settings › Models** has a card for each account, where you sign in or enter an API key. It also says what is not installed yet. **Test** asks an agent a short question and says whether it works.
@@ -71,7 +71,7 @@ If you have an account at latere.ai, you can use it as well. Add this line to `~
 AUTH_URL=https://auth.latere.ai
 ```
 
-Then sign in from the menu at the bottom of the navigation. The console shows a code to confirm in the browser. On a computer without a browser, use `wallfacer auth login`. You can then work for an organization there: new tasks and workspaces belong to it, and you see only its own while it is chosen. The sign-in is shared with the `latere` command.
+Then sign in from the menu at the bottom of the navigation. The console shows a code to confirm in the browser. On a computer without a browser, use `neutron auth login`. You can then work for an organization there: new tasks and workspaces belong to it, and you see only its own while it is chosen. The sign-in is shared with the `latere` command.
 
 ## Where things are kept
 

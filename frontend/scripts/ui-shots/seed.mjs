@@ -3,7 +3,7 @@
 //   node seed.mjs --data <folder> --home <folder> --ws <folder>
 //
 // --data is the server's data folder, --home the home folder to start it with
-// (HOME=<folder> wallfacer run -data <folder>), and --ws becomes the workspace,
+// (HOME=<folder> neutron run -data <folder>), and --ws becomes the workspace,
 // a git repository. All three are emptied first. What is written is in seed/:
 //
 //   workspace.mjs   the program, its history and the unfinished work

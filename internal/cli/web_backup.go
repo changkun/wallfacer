@@ -16,7 +16,7 @@ import (
 	"latere.ai/x/wallfacer/internal/store/postgres"
 )
 
-// runWebBackup implements `wallfacer web backup`.
+// runWebBackup implements `neutron web backup`.
 func runWebBackup(args []string) {
 	flags := flag.NewFlagSet("web backup", flag.ExitOnError)
 	usage(flags, "[file]", `Save the database in WALLFACER_DATABASE_URL in one file. Without a name it is written
@@ -29,12 +29,12 @@ into this folder, with the time in its name. The server can run meanwhile.`)
 	if err := untilInterrupted(func(ctx context.Context) error {
 		return saveServer(ctx, flags.Arg(0), os.Stdout)
 	}); err != nil {
-		fmt.Fprintf(os.Stderr, "wallfacer web backup: %v\n", err)
+		fmt.Fprintf(os.Stderr, "neutron web backup: %v\n", err)
 		os.Exit(1)
 	}
 }
 
-// runWebRestore implements `wallfacer web restore`.
+// runWebRestore implements `neutron web restore`.
 func runWebRestore(args []string) {
 	flags := flag.NewFlagSet("web restore", flag.ExitOnError)
 	usage(flags, "<file>", `Write a backup into the database in WALLFACER_DATABASE_URL. It has to be a new one, that
@@ -47,7 +47,7 @@ no server has used yet.`)
 	if err := untilInterrupted(func(ctx context.Context) error {
 		return restoreServer(ctx, flags.Arg(0), os.Stdout)
 	}); err != nil {
-		fmt.Fprintf(os.Stderr, "wallfacer web restore: %v\nNothing was changed.\n", err)
+		fmt.Fprintf(os.Stderr, "neutron web restore: %v\nNothing was changed.\n", err)
 		os.Exit(1)
 	}
 }

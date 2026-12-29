@@ -183,17 +183,17 @@ every connected instance's pushes:
 ### Storage (decided)
 
 **A thin coordinator-owned store on wf.latere.ai**, co-located with the
-`wallfacer web` coordinator. Rejected alternatives and why:
+`neutron web` coordinator. Rejected alternatives and why:
 
 - **Identity org metadata.** Consume-don't-absorb cuts the other way here:
   stuffing Neutron's derived task/usage read-model into the Identity service
-  would make Identity carry wallfacer-domain data it does not own. The
+  would make Identity carry neutron-domain data it does not own. The
   coordinator owns Neutron's own concepts, so it owns their projection.
 - **The platform's Storage capability.** A file store, not a queryable one;
   dashboards need aggregation queries (group-by member / model / status / time
   bucket) that a file store does not serve.
 
-The store is **tiered**, because `wallfacer web` is designed to run several replicas
+The store is **tiered**, because `neutron web` is designed to run several replicas
 (see [connection](connection-and-presence/connection.md), horizontal scaling) and
 the read-model must be shared, not per-replica:
 
@@ -211,7 +211,7 @@ the read-model must be shared, not per-replica:
   (regenerable by replay); only the durable rollups land in Postgres.
 
 Rejected for the durable tier: Identity org metadata (would absorb
-wallfacer-domain data) and the platform's Storage (files, not queryable). It holds only the
+neutron-domain data) and the platform's Storage (files, not queryable). It holds only the
 allow-listed metadata, never source or content, so its blast radius is the
 projection only. Retention is the policy decided above (live index indefinitely,
 raw projected events 90 days, rollups 13 months).
@@ -233,8 +233,8 @@ Strictly from the projection. Nothing reads back into an instance.
 - **Spec visibility.** The org's spec tree shape with titles, statuses, and
   progress counts, per shared workspace.
 
-The coordinator has no pages today: `wallfacer web` serves the connection and
-nothing else, and `frontend/src/` is the console of `wallfacer run`. Where the
+The coordinator has no pages today: `neutron web` serves the connection and
+nothing else, and `frontend/src/` is the console of `neutron run`. Where the
 dashboards live is open. They read a coordinator API over the projection. No dashboard surfaces any
 excluded field; a dashboard that needs source, a diff, or a prompt is out of
 scope by construction (that data never left the instance).

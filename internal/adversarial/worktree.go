@@ -53,8 +53,8 @@ func commitOfContent(ctx context.Context, worktree string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	commit, err := cmdexec.Git(worktree, "-c", "user.name="+product.Name, "-c", "user.email=wallfacer@localhost",
-		"commit-tree", "--no-gpg-sign", "-p", "HEAD", "-m", "wallfacer: work under review", tree).WithContext(ctx).Output()
+	commit, err := cmdexec.Git(worktree, "-c", "user.name="+product.Name, "-c", "user.email=neutron@localhost",
+		"commit-tree", "--no-gpg-sign", "-p", "HEAD", "-m", "neutron: work under review", tree).WithContext(ctx).Output()
 	if err != nil {
 		return "", fmt.Errorf("make a commit of the files of %s: %w", worktree, err)
 	}

@@ -59,7 +59,7 @@ func (c Copy) Save(ctx context.Context) error {
 	if tree == committed {
 		return deleteRef(ctx, repo, savedRef)
 	}
-	commit, err := output(ctx, repo, "-c", "user.name="+product.Name, "-c", "user.email=wallfacer@local",
+	commit, err := output(ctx, repo, "-c", "user.name="+product.Name, "-c", "user.email=neutron@local",
 		"commit-tree", tree, "-p", "HEAD", "-m", "wallfacer: not committed yet")
 	if err != nil {
 		return err

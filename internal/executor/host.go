@@ -150,7 +150,7 @@ const outputGrace = 2 * time.Second
 // start runs bin and follows it to its end. release is called when it is over.
 func (b *HostBackend) start(ctx context.Context, spec Spec, bin string, command harness.Command, env []string, release func()) (*hostHandle, error) {
 	h := &hostHandle{
-		name: spec.Name, taskID: spec.Labels["wallfacer.task.id"],
+		name: spec.Name, taskID: spec.Labels["neutron.task.id"],
 		cmd: exec.CommandContext(ctx, bin, command.Args...), stdout: newStream(), stderr: newStream(), done: make(chan struct{}),
 	}
 	h.cmd.Env, h.cmd.Dir, h.cmd.Stdin = env, spec.Cwd, command.Input

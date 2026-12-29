@@ -13,7 +13,7 @@ const emit = defineEmits<{ saved: [connection: GitHubConnection] }>();
 
 const FIELDS: { id: keyof GitHubApp; label: string; placeholder: string }[] = [
   { id: 'client_id', label: 'Client ID', placeholder: 'Iv23…' },
-  { id: 'name', label: 'App name in its URL', placeholder: 'wallfacer' },
+  { id: 'name', label: 'App name in its URL', placeholder: 'neutron' },
   { id: 'url', label: 'GitHub Enterprise Server', placeholder: 'https://github.com' },
 ];
 

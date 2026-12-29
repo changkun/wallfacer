@@ -119,7 +119,7 @@ func Reapply(ctx context.Context, repo, branch, onto string) error {
 	if err != nil {
 		return err
 	}
-	dir, err := os.MkdirTemp("", "wallfacer-rebase-")
+	dir, err := os.MkdirTemp("", "neutron-rebase-")
 	if err != nil {
 		return err
 	}
@@ -160,7 +160,7 @@ func move(ctx context.Context, repo, branch, from, to string, checkedOut func(fo
 	case busy:
 		return &InTheWay{Folder: folder, Busy: true}
 	case folder == "":
-		if _, err := git(ctx, repo, "update-ref", "-m", "wallfacer: work landed", Local(branch), to, from); err != nil {
+		if _, err := git(ctx, repo, "update-ref", "-m", "neutron: work landed", Local(branch), to, from); err != nil {
 			if now, tipErr := gitref.Tip(ctx, repo, Local(branch)); tipErr == nil && now != from {
 				return ErrMoved
 			}

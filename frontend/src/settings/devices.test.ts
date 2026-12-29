@@ -80,7 +80,7 @@ it('takes an address that the person has set up, and keeps what was typed when i
 });
 
 it('has the command that lets others in when the server takes only this computer', async () => {
-  const command = "wallfacer run -addr :8403 -home '/srv/it is a try'";
+  const command = "neutron run -addr :8403 -home '/srv/it is a try'";
   const { becomes } = await open({ devices: [], ways: [], command });
   const copied = vi.fn(async () => {});
   vi.stubGlobal('navigator', { clipboard: { writeText: copied } });

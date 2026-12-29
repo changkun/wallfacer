@@ -250,7 +250,7 @@ func printBoard(addr, workspace string, tasks []taskSummary) {
 	fmt.Printf("Total: %d tasks   Aggregate cost: %s\n", len(tasks), formatCost(totalCost))
 }
 
-// RunStatus implements the `wallfacer status` subcommand.
+// RunStatus implements the `neutron status` subcommand.
 func RunStatus(configDir string, args []string) {
 	fs := flag.NewFlagSet("status", flag.ExitOnError)
 	defaultAddr := cmp.Or(os.Getenv("ADDR"), "http://localhost:8080")
@@ -269,7 +269,7 @@ func RunStatus(configDir string, args []string) {
 	if *jsonOut {
 		body, err := client.rawTasks(ctx)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "wallfacer: %v\n", err)
+			fmt.Fprintf(os.Stderr, "neutron: %v\n", err)
 			os.Exit(1)
 		}
 		fmt.Println(string(body))
@@ -279,7 +279,7 @@ func RunStatus(configDir string, args []string) {
 	render := func() bool {
 		ws, tasks, err := client.board(ctx)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "wallfacer: %v\n", err)
+			fmt.Fprintf(os.Stderr, "neutron: %v\n", err)
 			return false
 		}
 		printBoard(serverAddr, ws.label(), tasks)

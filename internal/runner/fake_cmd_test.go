@@ -124,7 +124,7 @@ func (b cmdBackend) Launch(ctx context.Context, spec executor.Spec) (executor.Ha
 	env := map[string]string{}
 	maps.Copy(env, spec.Env)
 	maps.Copy(env, b.env)
-	env["WALLFACER_FAKE_ACTIVITY"] = spec.Labels["wallfacer.task.activity"]
+	env["WALLFACER_FAKE_ACTIVITY"] = spec.Labels["neutron.task.activity"]
 	spec.Env = env
 	return b.Backend.Launch(ctx, spec)
 }

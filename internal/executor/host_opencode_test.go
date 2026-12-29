@@ -95,7 +95,7 @@ func TestHostBackend_LaunchOpenCode_SynthesizesResult(t *testing.T) {
 	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: bin, harness.OpenCode: bin}})
 
 	spec := Spec{
-		Name:    "wallfacer-opencode-ok",
+		Name:    "neutron-opencode-ok",
 		Harness: harness.OpenCode,
 		Prompt:  "hello opencode", Model: "anthropic/claude-sonnet-4-6", Permission: harness.PermissionFull,
 		Cwd: t.TempDir(),
@@ -156,7 +156,7 @@ func TestHostBackend_LaunchOpenCode_ToolsOnlySuccess(t *testing.T) {
 	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: bin, harness.OpenCode: bin}})
 
 	spec := Spec{
-		Name:    "wallfacer-opencode-toolsonly",
+		Name:    "neutron-opencode-toolsonly",
 		Harness: harness.OpenCode,
 		Env:     map[string]string{"FAKEOPENCODE_TOOLS_ONLY": "1"},
 		Prompt:  "x",
@@ -185,7 +185,7 @@ func TestHostBackend_LaunchOpenCode_UnrecognizedOutputIsError(t *testing.T) {
 	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: bin, harness.OpenCode: bin}})
 
 	spec := Spec{
-		Name:    "wallfacer-opencode-garbage",
+		Name:    "neutron-opencode-garbage",
 		Harness: harness.OpenCode,
 		Env:     map[string]string{"FAKEOPENCODE_GARBAGE": "1"},
 		Prompt:  "x",
@@ -211,7 +211,7 @@ func TestHostBackend_LaunchOpenCode_NonZeroExitWithResult(t *testing.T) {
 	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: bin, harness.OpenCode: bin}})
 
 	spec := Spec{
-		Name:    "wallfacer-opencode-exit1",
+		Name:    "neutron-opencode-exit1",
 		Harness: harness.OpenCode,
 		Env:     map[string]string{"FAKEOPENCODE_EXIT_1": "1"},
 		Prompt:  "x",

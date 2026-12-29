@@ -71,7 +71,7 @@ case "$auth_url" in
   http*/authorize\?*) AUTH_URL="${auth_url%%/authorize\?*}"; ok "302 to $AUTH_URL/authorize";;
   *) bad "unexpected redirect: $auth_url"; exit 1;;
 esac
-info "wallfacer: $WF_URL"
+info "neutron: $WF_URL"
 info "auth:      $AUTH_URL"
 
 step "2. /authorize (no auth session yet) → /login"
@@ -89,7 +89,7 @@ case "$login_url" in
     curl -sS -b "$COOKIE_JAR" -c "$COOKIE_JAR" "$auth_url" | head -c 800
     echo
     echo "  Likely causes:"
-    echo "    • wallfacer's client_id/redirect_uri not registered on auth (/admin check)"
+    echo "    • neutron's client_id/redirect_uri not registered on auth (/admin check)"
     echo "    • fosite returned 400 with an error page instead of the usual 302 → /login"
     echo "    • The authorize URL contains an unexpected param"
     exit 1;;
@@ -139,7 +139,7 @@ case "$verify_url" in
   *) bad "unexpected redirect: $verify_url";;
 esac
 
-step "6. Re-enter /authorize with SSO session → wallfacer /callback"
+step "6. Re-enter /authorize with SSO session → neutron /callback"
 # verify_url might be a relative /authorize; resolve against AUTH_URL.
 case "$verify_url" in
   http*) authz2="$verify_url";;
@@ -147,11 +147,11 @@ case "$verify_url" in
 esac
 cb_url="$(jloc "$authz2")"
 case "$cb_url" in
-  "$WF_URL/callback"*) ok "auth issued code, redirecting to wallfacer /callback";;
+  "$WF_URL/callback"*) ok "auth issued code, redirecting to neutron /callback";;
   *) bad "expected callback, got: $cb_url"; exit 1;;
 esac
 
-step "7. /callback exchange → wallfacer session cookie"
+step "7. /callback exchange → neutron session cookie"
 home_url="$(jloc "$cb_url")"
 case "$home_url" in
   /|"$WF_URL"/|"$WF_URL") ok "callback landed, session cookie set";;

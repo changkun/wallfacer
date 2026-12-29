@@ -44,11 +44,11 @@ func TestBuildSpec(t *testing.T) {
 		Fingerprint: "abc123",
 	})
 
-	spec := p.buildSpec("wallfacer-agent-test", harness.Claude, harness.Request{})
+	spec := p.buildSpec("neutron-agent-test", harness.Claude, harness.Request{})
 
 	// Basic fields.
-	if spec.Name != "wallfacer-agent-test" {
-		t.Errorf("Name = %q, want %q", spec.Name, "wallfacer-agent-test")
+	if spec.Name != "neutron-agent-test" {
+		t.Errorf("Name = %q, want %q", spec.Name, "neutron-agent-test")
 	}
 	if spec.Harness != harness.Claude {
 		t.Errorf("Harness = %q, want %q", spec.Harness, harness.Claude)
@@ -58,11 +58,11 @@ func TestBuildSpec(t *testing.T) {
 	}
 
 	// Check labels for backend worker routing.
-	if spec.Labels["wallfacer.task.id"] != agentSessionTaskID {
-		t.Errorf("task.id label = %q, want %q", spec.Labels["wallfacer.task.id"], agentSessionTaskID)
+	if spec.Labels["neutron.task.id"] != agentSessionTaskID {
+		t.Errorf("task.id label = %q, want %q", spec.Labels["neutron.task.id"], agentSessionTaskID)
 	}
-	if spec.Labels["wallfacer.task.activity"] != "agent-session" {
-		t.Errorf("task.activity label = %q, want %q", spec.Labels["wallfacer.task.activity"], "agent-session")
+	if spec.Labels["neutron.task.activity"] != "agent-session" {
+		t.Errorf("task.activity label = %q, want %q", spec.Labels["neutron.task.activity"], "agent-session")
 	}
 
 	// Working directory is the host workspace path, not a container path.

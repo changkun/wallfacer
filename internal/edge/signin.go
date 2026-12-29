@@ -41,7 +41,7 @@ type account struct {
 	// a token it has minted for this audience from its own session.
 	audience  string
 	validator *jwt.Validator
-	// tokens keeps the login of this machine, which `wallfacer auth login` and
+	// tokens keeps the login of this machine, which `neutron auth login` and
 	// the latere command line share. It is nil when no file can hold it.
 	tokens cli.TokenStore
 	// ownRedirect is set when the redirect URL was derived from the listen

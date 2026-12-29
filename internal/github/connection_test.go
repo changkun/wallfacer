@@ -54,7 +54,7 @@ func TestConnectWithACode(t *testing.T) {
 	if !strings.HasPrefix(s.Code.Code, "ABCD-") || s.Code.URL != gh.URL+"/login/device" || time.Until(s.Code.ExpiresAt) < 14*time.Minute {
 		t.Errorf("code = %+v", s.Code)
 	}
-	if s.RepositoriesURL != gh.URL+"/apps/wallfacer-test/installations/new" {
+	if s.RepositoriesURL != gh.URL+"/apps/neutron-test/installations/new" {
 		t.Errorf("the page for the repositories is %s", s.RepositoriesURL)
 	}
 	// Reading the state again and again asks GitHub only as often as it allows,

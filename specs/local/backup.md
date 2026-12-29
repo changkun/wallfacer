@@ -25,7 +25,7 @@ documentation says that a copy of it is a backup, and leaves the rest to the per
 think of it, to stop the server first, to know that the folder also holds their keys and
 some gigabytes of working copies, and to find out how to put it back.
 
-`wallfacer backup` writes one file, `wallfacer restore` puts it back, and the settings can
+`neutron backup` writes one file, `neutron restore` puts it back, and the settings can
 make one a day.
 
 ## What it stands on
@@ -34,7 +34,7 @@ make one a day.
 |---|---|
 | A file of the folder is replaced as a whole, or only grows | A file could be half in the backup. Sound that is being recorded is the one file that is written in place; its record says how much of it counts |
 | One server uses a folder, and runs while a backup is made | Several may, as before. A restore needs all of them to be stopped |
-| Tasks and notes are in the folder | `DATA_DIR` and `ENV_FILE` can place them elsewhere. Both commands know the flags of `wallfacer run` for it |
+| Tasks and notes are in the folder | `DATA_DIR` and `ENV_FILE` can place them elsewhere. Both commands know the flags of `neutron run` for it |
 
 Constraints:
 
@@ -87,7 +87,7 @@ folder in which a file was gone is read again until none is.
 
 ## Restore
 
-`wallfacer restore <file>` replaces what a backup holds, and only that:
+`neutron restore <file>` replaces what a backup holds, and only that:
 
 1. It reads the list of contents. It refuses a file that is no backup, one of a newer
    version, and one with a name that leads out of the folder, twice the same name, or
@@ -122,7 +122,7 @@ A tab **Backup** with one folder for both ways:
   backup that fails is tried again after an hour, and the person is told once a day, like
   of work that needs them, but without a switch: they have asked for the backups.
 
-Names are `wallfacer-<computer>-<date>-<time>.zip`, with `daily-` before the date for daily
+Names are `neutron-<computer>-<date>-<time>.zip`, with `daily-` before the date for daily
 ones. The name of the computer keeps two computers with the same synchronized folder
 apart.
 
@@ -131,7 +131,7 @@ there is no server. The tab says the command.
 
 ## Limits
 
-- Not for a server for several people (`wallfacer web`). It keeps its data in PostgreSQL and has a
+- Not for a server for several people (`neutron web`). It keeps its data in PostgreSQL and has a
   [backup of its own](../cloud/local-edge-and-server/running-a-server.md#backup).
 - No encryption. Who needs it keeps the file on an encrypted disk.
 - Folders named by `WALLFACER_AGENTS_DIR` and `WALLFACER_FLOWS_DIR` are not in it.

@@ -17,7 +17,7 @@ func TestPrintUsage(t *testing.T) {
 	out := captureStderr(func() {
 		PrintUsage()
 	})
-	for _, want := range []string{"Usage: wallfacer <command> [arguments]", "Commands:", "run          start the task board server"} {
+	for _, want := range []string{"Usage: neutron <command> [arguments]", "Commands:", "run          start the task board server"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("expected usage output to contain %q, got: %s", want, out)
 		}
@@ -132,7 +132,7 @@ func TestPrintUsage_IncludesVersion(t *testing.T) {
 	out := captureStderr(func() {
 		PrintUsage()
 	})
-	if !strings.Contains(out, "wallfacer 2.0.0") {
+	if !strings.Contains(out, "neutron 2.0.0") {
 		t.Fatalf("expected version in usage, got: %s", out)
 	}
 }

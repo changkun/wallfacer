@@ -231,11 +231,11 @@ func TestCommand_StatusFailures(t *testing.T) {
 	gone.Close()
 
 	for _, tt := range []struct{ name, addr, flag, want string }{
-		{"board, key refused", refusing.URL, "-json=false", "wallfacer: the server at " + refusing.URL + " answered 401 Unauthorized\n"},
-		{"JSON, key refused", refusing.URL, "-json", "wallfacer: the server at " + refusing.URL + " answered 401 Unauthorized\n"},
-		{"board, no server", gone.URL, "-json=false", "wallfacer: server not reachable at " + gone.URL},
-		{"JSON, no server", gone.URL, "-json", "wallfacer: server not reachable at " + gone.URL},
-		{"board, no board in the answer", garbled.URL, "-json=false", "wallfacer: read the answer of " + garbled.URL},
+		{"board, key refused", refusing.URL, "-json=false", "neutron: the server at " + refusing.URL + " answered 401 Unauthorized\n"},
+		{"JSON, key refused", refusing.URL, "-json", "neutron: the server at " + refusing.URL + " answered 401 Unauthorized\n"},
+		{"board, no server", gone.URL, "-json=false", "neutron: server not reachable at " + gone.URL},
+		{"JSON, no server", gone.URL, "-json", "neutron: server not reachable at " + gone.URL},
+		{"board, no board in the answer", garbled.URL, "-json=false", "neutron: read the answer of " + garbled.URL},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			code, out := runCommand(t, t.TempDir(), nil, "status", "-addr", tt.addr, tt.flag)

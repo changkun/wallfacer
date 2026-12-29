@@ -43,7 +43,7 @@ func connected(reg *coordinator.Registry) int { return len(reg.InstancesForRemot
 
 func manifestFor(id string) func() coordinator.Manifest {
 	return func() coordinator.Manifest {
-		return coordinator.NewManifest(id, "wallfacer/test",
+		return coordinator.NewManifest(id, "neutron/test",
 			[]coordinator.WorkspaceRef{{Remote: testRemote, Readable: true}}, []string{"presence"})
 	}
 }
@@ -72,7 +72,7 @@ func TestConnectorAnnouncesTheWorkspacesOfNow(t *testing.T) {
 		Access:  signedInAt(url),
 		OptedIn: func() bool { return true },
 		Manifest: func() coordinator.Manifest {
-			return coordinator.NewManifest("inst_client", "wallfacer/test",
+			return coordinator.NewManifest("inst_client", "neutron/test",
 				[]coordinator.WorkspaceRef{{Remote: remote.Load().(string), Readable: true}}, []string{"presence"})
 		},
 	})

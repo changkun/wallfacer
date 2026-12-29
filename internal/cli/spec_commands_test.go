@@ -34,7 +34,7 @@ func warnedSpec(title string) string {
 func TestCommand_SpecHelp(t *testing.T) {
 	for _, flag := range []string{"-h", "-help", "--help"} {
 		out := captureStdout(func() { RunSpec("", []string{flag}) })
-		if !strings.Contains(out, "wallfacer spec <subcommand>") || !strings.Contains(out, "validate") || !strings.Contains(out, "new") {
+		if !strings.Contains(out, "neutron spec <subcommand>") || !strings.Contains(out, "validate") || !strings.Contains(out, "new") {
 			t.Errorf("spec %s = %q, want the usage with both subcommands", flag, out)
 		}
 	}

@@ -24,7 +24,7 @@ func (r *Runner) CheckAccount(ctx context.Context, account account.ID, envFile, 
 	// Not r with another file set: tasks are reading the settings of r meanwhile.
 	probe := &Runner{backend: r.backend, binaries: r.binaries, envFile: envFile}
 	out, err := probe.ask(ctx, harness.Choice{Model: string(account)}, agentRun{
-		role: "check", prompt: prompt, labels: map[string]string{"wallfacer.task.activity": "check"},
+		role: "check", prompt: prompt, labels: map[string]string{"neutron.task.activity": "check"},
 		alone: true,
 	})
 	if err != nil {

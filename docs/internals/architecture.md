@@ -2,7 +2,7 @@
 
 This page gives the whole picture: what the program is, which parts it has, how a task goes through them, and what holds everywhere. Each part has a page of its own, listed in [Technical Internals](internals.md).
 
-Neutron is one program written in Go. `wallfacer run` starts a server on the user's computer and opens a console in the browser, which is written in Vue and is inside the program. The user describes work as tasks. The server starts coding agents that do them, keeps what they did, and merges the result when the user accepts it.
+Neutron is one program written in Go. `neutron run` starts a server on the user's computer and opens a console in the browser, which is written in Vue and is inside the program. The user describes work as tasks. The server starts coding agents that do them, keeps what they did, and merges the result when the user accepts it.
 
 ## Three Decisions
 
@@ -10,7 +10,7 @@ Neutron is one program written in Go. `wallfacer run` starts a server on the use
 
 **Each task has a working copy.** An agent works in a repository of its own that borrows the commits of the user's, on a branch that only this copy has. So tasks can run side by side without touching each other or the user's files. Their changes meet only when a task is committed, and conflicts are handled there.
 
-**Files are the database.** Every task is a folder with JSON files, a spec is a Markdown file in the user's repository, and settings are in one `.env` file. A person can read and repair all of it, and `wallfacer backup` copies the files into one, see [Backups](data-and-storage.md#backups). The server keeps the tasks of open workspaces in memory and writes each change to disk before anybody sees it. Only the server for shared comments on specs uses a database, see [Data and Storage](data-and-storage.md).
+**Files are the database.** Every task is a folder with JSON files, a spec is a Markdown file in the user's repository, and settings are in one `.env` file. A person can read and repair all of it, and `neutron backup` copies the files into one, see [Backups](data-and-storage.md#backups). The server keeps the tasks of open workspaces in memory and writes each change to disk before anybody sees it. Only the server for shared comments on specs uses a database, see [Data and Storage](data-and-storage.md).
 
 ## The Words of the User and of the Code
 
@@ -37,7 +37,7 @@ The word "container" is in names that files, clients and dashboards depend on: t
 ```mermaid
 flowchart TB
     Console["Console<br/>frontend/src"]
-    subgraph Server["wallfacer run"]
+    subgraph Server["neutron run"]
         Edge["edge<br/>puts the server together,<br/>sign-in, terminal, windows"]
         Handler["handler<br/>the core: API and automation"]
         Work["work<br/>changes of tasks"]
@@ -82,7 +82,7 @@ An arrow means that one part uses another. Four directions are worth knowing:
 
 Every package says at its top what it is for: `go doc ./internal/runner` prints it. What other projects of latere.ai use as well, such as git commands, sign-in and the hub that passes changes on, is in the module `latere.ai/x/pkg`. Small helpers of this project alone are in `internal/pkg`.
 
-Beside this server, the same program contains one for several people, who sign in there and share comments over it (`wallfacer web`, in `internal/server`), and small commands that check the setup, create spec files and sign in. [Two parts and a core](auth-and-identity.md#two-parts-and-a-core) says what each may use and what the core knows of them.
+Beside this server, the same program contains one for several people, who sign in there and share comments over it (`neutron web`, in `internal/server`), and small commands that check the setup, create spec files and sign in. [Two parts and a core](auth-and-identity.md#two-parts-and-a-core) says what each may use and what the core knows of them.
 
 ## A Task From the First Click to the Merge
 

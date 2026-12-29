@@ -4,8 +4,8 @@ import { alerts, control, field, fill, press, Refusal, serve, settle, show, stor
 import GithubTab from './GithubTab.vue';
 
 const NOBODY: GitHubConnection = {
-  available: true, login: '', ended: false, code: null, app: { url: '', client_id: 'Iv1.a', name: 'wallfacer' },
-  repositories_url: 'https://github.com/apps/wallfacer/installations/new', forget_url: 'https://github.com/settings/apps/authorizations',
+  available: true, login: '', ended: false, code: null, app: { url: '', client_id: 'Iv1.a', name: 'neutron' },
+  repositories_url: 'https://github.com/apps/neutron/installations/new', forget_url: 'https://github.com/settings/apps/authorizations',
 };
 const OCTO = { ...NOBODY, login: 'octocat' };
 const WAITING = { ...NOBODY, code: { code: 'ABCD-1234', url: 'https://github.com/login/device', expires_at: new Date(Date.now() + 9e5).toISOString() } };
@@ -98,8 +98,8 @@ it('does not say "not connected" when the connection could not be read', async (
 });
 
 it('names one way to connect while there is no app', async () => {
-  const { server } = await open({ ...NOBODY, available: false, app: { url: '', client_id: '', name: 'wallfacer' } }, {
-    'PUT /api/github/app': { ...NOBODY, app: { url: '', client_id: 'Iv1.b', name: 'my-wallfacer' } },
+  const { server } = await open({ ...NOBODY, available: false, app: { url: '', client_id: '', name: 'neutron' } }, {
+    'PUT /api/github/app': { ...NOBODY, app: { url: '', client_id: 'Iv1.b', name: 'my-neutron' } },
   });
   // Nothing says what cannot be done yet.
   expect([...document.querySelectorAll('section.card')].map((c) => c.getAttribute('aria-label'))).toEqual(['GitHub app']);
@@ -114,7 +114,7 @@ it('names one way to connect while there is no app', async () => {
 });
 
 it('shows an account that was connected through an app that is gone', async () => {
-  await open({ ...OCTO, available: false, ended: true, app: { url: '', client_id: '', name: 'wallfacer' } });
+  await open({ ...OCTO, available: false, ended: true, app: { url: '', client_id: '', name: 'neutron' } });
   expect(text()).toContain('@octocat');
   expect(text()).toContain('Expired');
   expect(text()).not.toContain('Reconnect');
@@ -123,7 +123,7 @@ it('shows an account that was connected through an app that is gone', async () =
 it('takes an app of a team, and keeps what was typed when it is refused', async () => {
   const mine = { ...NOBODY, app: { url: 'https://git.example.com', client_id: 'Iv1.b', name: '' } };
   const put: { is: GitHubConnection | Refusal } = { is: new Refusal(400, 'The address is wrong.') };
-  const { server } = await open({ ...NOBODY, available: false, app: { url: '', client_id: '', name: 'wallfacer' } }, { 'PUT /api/github/app': () => put.is });
+  const { server } = await open({ ...NOBODY, available: false, app: { url: '', client_id: '', name: 'neutron' } }, { 'PUT /api/github/app': () => put.is });
   expect([...document.querySelectorAll('label.row')].map(textsIn)).toEqual(['Client ID Create a GitHub app with device flow', 'App name in its URL', 'GitHub Enterprise Server']);
   expect(field('GitHub Enterprise Server').getAttribute('placeholder'), 'the one that is used when none is entered').toBe('https://github.com');
   expect(document.querySelector('footer')).toBeNull();

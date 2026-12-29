@@ -90,7 +90,7 @@ func TestCommand_AuthLoginOrganization(t *testing.T) {
 	for i, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			code, out := runCommand(t, t.TempDir(), nil, append([]string{"auth", "login", "--no-browser", "--auth-url", ids.URL}, tt.args...)...)
-			if code != 1 || !strings.Contains(out, "wallfacer auth login:") || !strings.Contains(out, "access_denied") {
+			if code != 1 || !strings.Contains(out, "neutron auth login:") || !strings.Contains(out, "access_denied") {
 				t.Errorf("exit code %d, want 1 and the service's refusal; output:\n%s", code, out)
 			}
 			asked, _ := ids.asked("/device/code")
@@ -144,7 +144,7 @@ func TestCommand_AuthWhoamiSaysWho(t *testing.T) {
 		{"an opaque token without an expiry", oauth2.Token{AccessToken: "opaque"},
 			[]string{"Signed in.", "principal_id: unknown", "org_id:       unknown", "no expiry"}, "0001"},
 		{"run out", oauth2.Token{AccessToken: accessToken(t, `{"sub":"u-1"}`), Expiry: past},
-			[]string{"The sign-in has expired; run 'wallfacer auth login'.", "principal_id: u-1\n", "expired at " + past.Format("2006-01-02 15:04:05")}, "Signed in"},
+			[]string{"The sign-in has expired; run 'neutron auth login'.", "principal_id: u-1\n", "expired at " + past.Format("2006-01-02 15:04:05")}, "Signed in"},
 		{"run out but renewable", oauth2.Token{AccessToken: accessToken(t, `{"sub":"u-1"}`), RefreshToken: "r", Expiry: past},
 			[]string{"Signed in.", "expired at ", "the next use renews it"}, "auth login"},
 	}

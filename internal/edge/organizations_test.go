@@ -222,7 +222,7 @@ func TestOrganizations_JoiningFails(t *testing.T) {
 		status  int
 		says    string
 	}{
-		{"wallfacer", http.StatusUnprocessableEntity, "server_address_invalid"},
+		{"neutron", http.StatusUnprocessableEntity, "server_address_invalid"},
 		{gone.URL, http.StatusBadGateway, "server_unreachable"},
 		{refuses(http.StatusNotFound, "unknown_endpoint"), http.StatusConflict, "server_without_sign_in"},
 		{refuses(http.StatusTooManyRequests, "join_limited"), http.StatusTooManyRequests, "Too many computers wait."},

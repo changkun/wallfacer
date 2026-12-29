@@ -48,7 +48,7 @@ design. The manifest has no `host_label` yet, and its only capability is `commen
   has one handler, `GET /api/coordination/ws`, behind that server's auth path. It
   owns the registry (below) and a wire codec shared with the client.
 - `internal/coordinator/client`: the dial side, started by `startCoordination`
-  (`internal/edge/coordination.go`) when `wallfacer run` comes up. Shares the wire
+  (`internal/edge/coordination.go`) when `neutron run` comes up. Shares the wire
   types with the accept side. A hosted shared instance runs both: it serves
   browsers and dials the coordinator.
 
@@ -84,7 +84,7 @@ First frame after the handshake (instance to coordinator):
   "type": "manifest",
   "instance_id": "inst_<persisted>",
   "host_label": "changkun-mbp",
-  "version": "wallfacer/<semver>",
+  "version": "neutron/<semver>",
   "workspaces": [
     {"remote": "github.com/latere-ai/wallfacer", "readable": true}
   ],
@@ -144,7 +144,7 @@ newer peer does not break an older one (forward-compatible).
 
 ## Two registry roles (the seam that survives multiple replicas)
 
-With **more than one replica** of `wallfacer web`, a local instance's WSS
+With **more than one replica** of `neutron web`, a local instance's WSS
 load-balances to **one** replica (its home replica) and stays there for the
 connection's life
 (a single long-lived socket needs no session affinity); only that replica can
@@ -263,7 +263,7 @@ never on the critical path of a local task.
 
 ## Acceptance criteria
 
-1. A signed-in, opted-in `wallfacer run` dials the coordinator, registers its
+1. A signed-in, opted-in `neutron run` dials the coordinator, registers its
    manifest, and appears in the registry within 2 s; a signed-in-but-opted-out
    instance dials nothing (test asserts on the connector and a wire capture).
 2. A manifest cannot set `principal`/`org`; the coordinator derives them from the

@@ -115,7 +115,7 @@ muted chip.
 
 ## Two-deployment reconciliation
 
-A hosted-shared `wallfacer web` has presence from two sources at once and must merge
+A hosted-shared `neutron web` has presence from two sources at once and must merge
 them; local-first is the degenerate case where one source is empty.
 
 - **Direct browsers** on a hosted instance, tracked in its **process-local

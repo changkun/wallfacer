@@ -233,7 +233,7 @@ func TestTaskDiffAfterCommitPipeline(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(repo, "task-work.txt"), []byte("task output\n"), 0644)
 
 	gitRun(t, repo, "add", ".")
-	gitRun(t, repo, "commit", "-m", "wallfacer: task work")
+	gitRun(t, repo, "commit", "-m", "neutron: task work")
 	commitHash := gitRun(t, repo, "rev-parse", "HEAD")
 
 	// Switch back to the feature branch (repo HEAD is NOT on main).
@@ -304,7 +304,7 @@ func TestTaskDiffNonGitWorkspaceLiveSnapshot(t *testing.T) {
 	gitRun(t, snapshotPath, "config", "user.email", "test@example.com")
 	gitRun(t, snapshotPath, "config", "user.name", "Test")
 	gitRun(t, snapshotPath, "add", "-A")
-	gitRun(t, snapshotPath, "commit", "-m", "wallfacer: initial snapshot")
+	gitRun(t, snapshotPath, "commit", "-m", "neutron: initial snapshot")
 
 	// Simulate agent changes in the snapshot.
 	_ = os.WriteFile(filepath.Join(snapshotPath, "file.txt"), []byte("modified\n"), 0644)

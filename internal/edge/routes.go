@@ -29,7 +29,7 @@ type IndexViewData struct {
 	Version      string // of this program, empty in a development build
 }
 
-// Routes returns the routes of `wallfacer run`: the ones of the contract, the
+// Routes returns the routes of `neutron run`: the ones of the contract, the
 // console, and those that are no part of the API the console uses.
 func (e *Edge) Routes(reg *metrics.Registry, indexData IndexViewData, docsFS, vueDist fs.FS) *http.ServeMux {
 	mux := http.NewServeMux()

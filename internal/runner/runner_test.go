@@ -35,7 +35,7 @@ func setupTestRunner(t *testing.T, workspaces []string) (*store.Store, *Runner) 
 	// Use os.MkdirTemp so that late trace writes from background goroutines
 	// (which race with shutdown) don't cause TempDir cleanup failures on
 	// platforms that surface "directory not empty" errors (e.g. macOS).
-	dataDir, err := os.MkdirTemp("", "wallfacer-runner-test-*")
+	dataDir, err := os.MkdirTemp("", "neutron-runner-test-*")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2020,7 +2020,7 @@ export interface Routes {
       /** ClientID names the app. It is not a secret. */
       client_id: string;
       /**
-       * Name is the app's name in the address of its page, such as "wallfacer". It
+       * Name is the app's name in the address of its page, such as "neutron". It
        * is needed only for the page on which a person chooses repositories.
        */
       name: string;

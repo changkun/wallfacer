@@ -53,7 +53,7 @@ This replaces the plan of October 2026 to keep Topos only and to drop fleets
 | What a program lacks | A sentence about the harness | It is not chosen for that |
 
 **The program has a name in two places**, because there it cannot be left out: where it has to be
-installed or signed in to on this computer, and in `wallfacer doctor`.
+installed or signed in to on this computer, and in `neutron doctor`.
 
 ### Choosing a model
 
@@ -143,7 +143,7 @@ type Harness interface {
 - The accounts are few and set up once.
 - Somebody who wants a certain program can still say so: in the file of an agent, or with the variable. It is in the
   guide under Configuration and on no screen.
-- One account is enough. No program is required, and `wallfacer run` starts without any.
+- One account is enough. No program is required, and `neutron run` starts without any.
 
 ## Constraints
 

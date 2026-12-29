@@ -37,7 +37,7 @@ func readSignIn(lookup func(string) string) (s signIn, err error) {
 	}
 	if s.offered() && s.address == "" {
 		return signIn{}, errors.New("WALLFACER_URL is not set, but WALLFACER_SIGNIN is; " +
-			"a sign-in service sends people back to the address of this server, such as https://wallfacer.example.com")
+			"a sign-in service sends people back to the address of this server, such as https://neutron.example.com")
 	}
 	return s, nil
 }

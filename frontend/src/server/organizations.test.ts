@@ -9,7 +9,7 @@ const MEMBERS: OrganizationMember[] = [
   { id: 'ada', name: 'Ada', email: 'ada@example.test', role: 'owner', since: '2026-12-01T10:00:00Z' },
   { id: 'bo', name: 'Bo', role: 'member', since: '2026-12-02T10:00:00Z' },
 ];
-const LINK = 'https://wallfacer.test/invite/SECRET';
+const LINK = 'https://neutron.test/invite/SECRET';
 const INVITATION: Invitation = { id: 'i1', organization: 'Acme', by: 'Ada', created: '2026-12-20T10:00:00Z', ends: '2026-12-27T10:00:00Z' };
 
 it('opens the organization that was open last', async () => {

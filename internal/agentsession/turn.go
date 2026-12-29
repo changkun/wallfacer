@@ -138,7 +138,7 @@ func (t *Turn) launch(ctx context.Context, sb harness.ID, asked harness.Request)
 		t.log = livelog.New()
 	}
 	t.ran = true
-	spec := p.buildSpec("wallfacer-agent-"+truncFingerprint(p.fingerprint), sb.OrDefault(), asked)
+	spec := p.buildSpec("neutron-agent-"+truncFingerprint(p.fingerprint), sb.OrDefault(), asked)
 	p.mu.Unlock()
 
 	handle, err := p.backend.Launch(ctx, spec)

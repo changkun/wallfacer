@@ -63,13 +63,13 @@ does not learn that there is a second wire.
 ### Where the code lives
 
 - **Coordinator (accept side):** the package `internal/coordinator/`, mounted
-  on the server of `wallfacer web` (`internal/server/web.go`, `RunWeb`, service
+  on the server of `neutron web` (`internal/server/web.go`, `RunWeb`, service
   `wallfacer-web`), which has no pages and no sign-in of its own. The
   coordinator has one handler, `GET /api/coordination/ws`, which checks the actor
   token of the instance.
 - **Client (dial side):** a connector in `internal/coordinator/client`, which
   shares the wire types with the accept side. `startCoordination`
-  (`internal/edge/coordination.go`) starts it when `wallfacer run` comes up. A
+  (`internal/edge/coordination.go`) starts it when `neutron run` comes up. A
   hosted shared instance runs **both**: it serves browsers and dials the
   coordinator.
 
@@ -98,7 +98,7 @@ First frame after the handshake is the **manifest** (instance to coordinator):
   "type": "manifest",
   "instance_id": "inst_<persisted>",// stable per data-dir, survives restart
   "host_label": "changkun-mbp",     // planned: label for the instance picker
-  "version": "wallfacer/<semver>",
+  "version": "neutron/<semver>",
   "workspaces": [                    // the repositories that the person can read now
     {"remote": "github.com/latere-ai/wallfacer", "readable": true}
   ],
@@ -225,7 +225,7 @@ small, dozens per org, the same fan-out multi-user already accepts).
 ## 4. Two-deployment reconciliation
 
 Both topologies are clients of the one coordinator (anchor decision). The hard
-case is hosted-shared, where one `wallfacer web` has presence from **two** sources at
+case is hosted-shared, where one `neutron web` has presence from **two** sources at
 once:
 
 - **Direct browsers** on that hosted instance, tracked in its **process-local
@@ -307,7 +307,7 @@ carries its own slice.
 
 ## Acceptance criteria
 
-1. Two teammates, each on their own machine, each `wallfacer run` signed in and
+1. Two teammates, each on their own machine, each `neutron run` signed in and
    opted in, see each other in the org presence list within 2 s of either
    opening a board; either going offline clears the other's view within 60 s
    (immediately on clean sign-out).

@@ -17,7 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/signin/signintest"
 )
 
-const callback = "https://wallfacer.example.com/signin/company/callback"
+const callback = "https://neutron.example.com/signin/company/callback"
 
 var ada = signintest.Somebody{Subject: "17", Name: "Ada", Email: "ada@example.com"}
 
@@ -182,7 +182,7 @@ func settings(pairs ...string) func(string) string {
 	return func(name string) string { return m[name] }
 }
 
-const base = "https://wallfacer.example.com"
+const base = "https://neutron.example.com"
 
 func TestServices(t *testing.T) {
 	got, err := signin.Services(settings(

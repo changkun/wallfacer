@@ -128,7 +128,7 @@ sequenceDiagram
   participant A as Agents API
   participant S as Session
 
-  R->>G: git push <task head> to refs/heads/wallfacer/<task-id>
+  R->>G: git push <task head> to refs/heads/neutron/<task-id>
   R->>A: PUT /agents/{name} (manifest)
   A-->>R: resolved manifest, status.version
   R->>A: POST /sessions (agent@version, message, repository, budget, limits)
@@ -153,7 +153,7 @@ Neutron applies one agent per role it runs hosted. v1 has one role,
 
 | Manifest field | Source |
 |---|---|
-| `metadata.name` | `wallfacer-implement`, fixed. A DNS label, as the API requires |
+| `metadata.name` | `neutron-implement`, fixed. A DNS label, as the API requires |
 | `spec.model.name` | The task's effective model when it names a catalog model, else the configured default for hosted runs |
 | `spec.instructions` | The role's system prompt from Neutron's agent registry, followed by one fixed paragraph: commit the work and push the session's branch before ending the turn |
 | `spec.tools` | The built-in set the role needs: `read`, `grep`, `glob`, `edit`, `write`, `bash`, `todo` |
@@ -184,11 +184,11 @@ dispatch fails before anything leaves the machine when it has none, with one
 error code and a sentence that names the missing remote.
 
 1. **Out.** The runner pushes the task branch's head to
-   `refs/heads/wallfacer/<task-id>` on that remote with plain `git`, using
+   `refs/heads/neutron/<task-id>` on that remote with plain `git`, using
    the credentials the user's git already has for the host. The session's
    repository entry names that branch as its `ref`.
 2. **Work.** The platform clones the repository into the session's workload
-   and creates `agents/wallfacer-implement/<session>` from the named ref. The
+   and creates `agents/neutron-implement/<session>` from the named ref. The
    agent edits, commits and pushes that branch.
 3. **Back.** When the session goes `idle` with `end_turn`, the runner fetches
    the session's branch and fast-forwards the task branch in the local
@@ -196,7 +196,7 @@ error code and a sentence that names the missing remote.
    pushed, so the update is a fast-forward by construction; anything else is
    reported as a failure and nothing is merged.
 4. **Clean up.** When the task reaches `done` or `cancelled`, the runner
-   deletes `refs/heads/wallfacer/<task-id>` from the remote. The session's
+   deletes `refs/heads/neutron/<task-id>` from the remote. The session's
    own branch is left: it is the platform's record of the run and carries the
    session and agent trailers.
 
@@ -324,7 +324,7 @@ content, and the confirmation names it.
 | `WALLFACER_HOSTED_MAX_COST` | `5` | The most one hosted task may spend, in US dollars, as a decimal string |
 
 All three are read through `internal/envconfig` and shown in Settings.
-`wallfacer doctor` reports whether the instance is signed in, whether a
+`neutron doctor` reports whether the instance is signed in, whether a
 token for `api.latere.ai` can be minted, and whether `GET /agents` answers.
 
 ## Scope

@@ -178,7 +178,7 @@ func TestChatStep_Status(t *testing.T) {
 	}
 }
 
-// TestChatStep_Validate finds in the spec what `wallfacer spec validate` finds, and nothing
+// TestChatStep_Validate finds in the spec what `neutron spec validate` finds, and nothing
 // of the other specs.
 func TestChatStep_Validate(t *testing.T) {
 	t.Parallel()

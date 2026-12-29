@@ -71,7 +71,7 @@ func TestNeutronImportsOnlyRootTopos(t *testing.T) {
 		}
 	}
 	if len(offenders) > 0 {
-		t.Errorf("wallfacer packages import topos engine subpackages directly (use the root topos package or a seam):\n%s",
+		t.Errorf("neutron packages import topos engine subpackages directly (use the root topos package or a seam):\n%s",
 			strings.Join(offenders, "\n"))
 	}
 }

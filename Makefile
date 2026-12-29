@@ -10,7 +10,7 @@ export
 # checks + binary.
 build: fmt frontend-build lint-all build-binary
 
-# Build the wallfacer Go binary.
+# Build the neutron Go binary.
 # Pass VERSION= to embed a version (e.g., make build-binary VERSION=0.0.6).
 VERSION ?=
 LDFLAGS := -s -w
@@ -19,11 +19,11 @@ LDFLAGS += -X latere.ai/x/wallfacer/internal/cli.Version=$(VERSION)
 endif
 
 build-binary: frontend-build
-	go build -trimpath -ldflags "$(LDFLAGS)" -o wallfacer .
+	go build -trimpath -ldflags "$(LDFLAGS)" -o neutron .
 
 # Build and run the Go server natively.
 server:
-	go build -o wallfacer . && ./wallfacer run
+	go build -o neutron . && ./neutron run
 
 # Regenerate derived API artifacts from the contract definition.
 # Run this after editing internal/apicontract/routes.go.
@@ -105,7 +105,7 @@ lint-all: check lint-js lint-truncate
 test-all: check test-frontend lint-js lint-truncate site-test
 
 # End-to-end: task lifecycle (create, run, archive) for both Claude and Codex.
-# Requires a running wallfacer server with valid credentials.
+# Requires a running neutron server with valid credentials.
 # Usage:
 #   make e2e-lifecycle                  # both agents
 #   make e2e-lifecycle SANDBOX=claude   # claude only
@@ -114,7 +114,7 @@ e2e-lifecycle:
 	sh scripts/e2e-lifecycle.sh $(SANDBOX)
 
 # End-to-end: dependency DAG (8 tasks with fan-out/fan-in, conflict resolution, autoimplement).
-# Requires a running wallfacer server. Pass WORKSPACE= pointing at a fresh git repo.
+# Requires a running neutron server. Pass WORKSPACE= pointing at a fresh git repo.
 # Usage:
 #   WORKSPACE=$$(mktemp -d) && git -C $$WORKSPACE init -b main && git -C $$WORKSPACE commit --allow-empty -m init
 #   make e2e-dependency-dag WORKSPACE=$$WORKSPACE
@@ -125,16 +125,16 @@ endif
 	sh scripts/e2e-dependency-dag.sh $(WORKSPACE)
 
 # Opens every screen of the console on demo data in a browser and checks it, see
-# frontend/scripts/ui-shots/README.md. SKIP_BUILD=1 uses the ./wallfacer that is
+# frontend/scripts/ui-shots/README.md. SKIP_BUILD=1 uses the ./neutron that is
 # there.
 #   make ui-test
 #   SKIP_BUILD=1 make ui-test
 ui-test:
 	bash frontend/scripts/ui-shots/ui-test.sh
 
-# ---- wallfacer web, the server for several people ----
+# ---- neutron web, the server for several people ----
 
-web-run:                                                                 ## Run wallfacer web locally
+web-run:                                                                 ## Run neutron web locally
 	go run . web -addr :8080
 
 # A release is made with `go tool lateregate release v0.7.0`, which moves the

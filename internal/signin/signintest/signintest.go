@@ -66,7 +66,7 @@ func New(t testing.TB) *Service {
 		t.Fatal(err)
 	}
 	s := &Service{
-		ClientID: "wallfacer-test", Secret: "a secret", key: key,
+		ClientID: "neutron-test", Secret: "a secret", key: key,
 		codes: map[string]grant{}, tokens: map[string]Somebody{},
 	}
 	mux := http.NewServeMux()

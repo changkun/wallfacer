@@ -20,14 +20,14 @@ type App struct {
 	URL string `json:"url"`
 	// ClientID names the app. It is not a secret.
 	ClientID string `json:"client_id"`
-	// Name is the app's name in the address of its page, such as "wallfacer". It
+	// Name is the app's name in the address of its page, such as "neutron". It
 	// is needed only for the page on which a person chooses repositories.
 	Name string `json:"name"`
 }
 
 // Public is the app for everybody on github.com. It has no client ID until it is
 // registered there, and until then each installation names an app of its own.
-var Public = App{Name: "wallfacer"}
+var Public = App{Name: "neutron"}
 
 func (a App) url() string {
 	if a.URL == "" {

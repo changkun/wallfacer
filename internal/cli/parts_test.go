@@ -44,7 +44,7 @@ func importsOf(t *testing.T) map[string][]string {
 		}
 	}
 	if imports[edge] == nil || imports[server] == nil {
-		t.Fatal("a part of wallfacer is not among the packages; the test no longer sees it")
+		t.Fatal("a part of neutron is not among the packages; the test no longer sees it")
 	}
 	return imports
 }
@@ -106,7 +106,7 @@ func theCoreSignsNobodyIn(t *testing.T, all map[string][]string) {
 	}
 	outside := []string{
 		edge, server,
-		module + "internal/cli",         // `wallfacer auth login`
+		module + "internal/cli",         // `neutron auth login`
 		module + "internal/signin",      // the sign-in itself
 		module + "internal/auth/latere", // tokens of latere.ai
 		module + "internal/testenv",     // keeps tests away from the login of the machine

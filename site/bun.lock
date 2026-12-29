@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "wallfacer-site",
+      "name": "neutron-site",
       "dependencies": {
         "highlight.js": "^11.11.1",
         "markdown-it": "^14.1.0",

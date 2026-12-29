@@ -217,7 +217,7 @@ func TestServerProcess_EndsWithItsTerminal(t *testing.T) {
 	wantEnded(t, marks)
 }
 
-// In "wallfacer run | tee log", a Ctrl-C ends tee as well, and nobody reads what the server
+// In "neutron run | tee log", a Ctrl-C ends tee as well, and nobody reads what the server
 // says from then on.
 func TestServerProcess_EndsItsAgentsWithoutAReader(t *testing.T) {
 	s, task, pids := withAgent(t)

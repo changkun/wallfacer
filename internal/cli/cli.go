@@ -19,13 +19,13 @@ var Version = ""
 // versionName is the version as a person reads it.
 func versionName() string { return cmp.Or(Version, "dev") }
 
-// defaultAddr is where `wallfacer run` listens unless it is told another address.
+// defaultAddr is where `neutron run` listens unless it is told another address.
 func defaultAddr() string { return cmp.Or(os.Getenv("ADDR"), ":8080") }
 
 // PrintUsage writes the CLI help text to stderr.
 func PrintUsage() {
-	fmt.Fprintf(os.Stderr, "wallfacer %s\n\n", versionName())
-	fmt.Fprintf(os.Stderr, "Usage: wallfacer <command> [arguments]\n\n")
+	fmt.Fprintf(os.Stderr, "neutron %s\n\n", versionName())
+	fmt.Fprintf(os.Stderr, "Usage: neutron <command> [arguments]\n\n")
 	fmt.Fprintf(os.Stderr, "Commands:\n")
 	fmt.Fprintf(os.Stderr, "  run          start the task board server\n")
 	fmt.Fprintf(os.Stderr, "  status       print running board state to terminal\n")
@@ -35,7 +35,7 @@ func PrintUsage() {
 	fmt.Fprintf(os.Stderr, "  backup       save tasks, notes, chats and settings in one file\n")
 	fmt.Fprintf(os.Stderr, "  restore      put a backup in place of what is there\n")
 	fmt.Fprintf(os.Stderr, "  doctor       check prerequisites and configuration\n")
-	fmt.Fprintf(os.Stderr, "\nRun 'wallfacer <command> -help' for more information on a command.\n")
+	fmt.Fprintf(os.Stderr, "\nRun 'neutron <command> -help' for more information on a command.\n")
 }
 
 // isWSL reports whether the process is running inside Windows Subsystem for Linux.

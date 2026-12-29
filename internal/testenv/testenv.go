@@ -131,7 +131,7 @@ func runIsolated(run func() int, stderr io.Writer) int {
 		return run()
 	}
 	pinGoEnv(stderr)
-	root, err := os.MkdirTemp("", "wallfacer-test-home-*")
+	root, err := os.MkdirTemp("", "neutron-test-home-*")
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "testenv: create the isolated home: %v\n", err)
 		return 1

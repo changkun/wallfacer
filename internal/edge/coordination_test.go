@@ -112,7 +112,7 @@ func TestSessionTokenBridgeSync(t *testing.T) {
 // TestSessionTokenBridgeCapturesCookie proves the full path: a real encrypted
 // OIDC session cookie (what the UI login sets) is decrypted by the bridge and
 // its token persisted to the connector's store, so a UI sign-in enables the
-// outbound connection without a separate `wallfacer auth login`.
+// outbound connection without a separate `neutron auth login`.
 func TestSessionTokenBridgeCapturesCookie(t *testing.T) {
 	client := oidc.New(oidc.Config{
 		AuthURL:  "https://auth.latere.ai",

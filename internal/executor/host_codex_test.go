@@ -77,7 +77,7 @@ func TestHostBackend_LaunchCodex_WrapsResult(t *testing.T) {
 	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: bin, harness.Codex: bin}})
 
 	spec := Spec{
-		Name:    "wallfacer-codex-ok",
+		Name:    "neutron-codex-ok",
 		Harness: harness.Codex,
 		Prompt:  "hello codex", Model: "gpt-5",
 		Cwd: t.TempDir(),

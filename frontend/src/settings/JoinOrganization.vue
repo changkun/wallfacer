@@ -44,7 +44,7 @@ const stopping = useAction(async () => {
         <span class="row-title">Server URL</span>
         <span v-if="asking.error.value || joining?.failure" class="row-help join__problem" role="alert">{{ asking.error.value || joining?.failure }}</span>
       </span>
-      <input v-model="address" class="row-end field" type="url" aria-label="Server URL" placeholder="https://wallfacer.example.com" autocomplete="off" spellcheck="false">
+      <input v-model="address" class="row-end field" type="url" aria-label="Server URL" placeholder="https://neutron.example.com" autocomplete="off" spellcheck="false">
       <button type="submit" class="btn sm" :disabled="asking.busy() || !address.trim()">{{ asking.busy() ? 'Joining…' : 'Join' }}</button>
     </form>
   </SettingsCard>

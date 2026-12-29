@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package edge is what `wallfacer run` starts: the board on the computer where
+// Package edge is what `neutron run` starts: the board on the computer where
 // the code is, for the one person who uses it. It has the agents, the folders and
 // the credentials, and works without a network and without a sign-in.
 //

@@ -66,7 +66,7 @@ dispatched_task_id: null   # leaf specs only; set on dispatch
 ---
 ```
 
-`title`, `status`, `effort`, `created`, `updated` and `author` are required. `depends_on` names the specs that come first; they must not form a circle. Only a spec without others under it can have a `dispatched_task_id`. The `/validate` command in the chat and `wallfacer spec validate` on the command line check the fields and their values, the order of the dates, the dependencies, the link to the task, and that every spec past `vague` has a text.
+`title`, `status`, `effort`, `created`, `updated` and `author` are required. `depends_on` names the specs that come first; they must not form a circle. Only a spec without others under it can have a `dispatched_task_id`. The `/validate` command in the chat and `neutron spec validate` on the command line check the fields and their values, the order of the dates, the dependencies, the link to the task, and that every spec past `vague` has a text.
 
 A spec with others under it shows how many of them are complete, such as `4/6`.
 
@@ -167,7 +167,7 @@ Only members of your organization who can read the repository at its host. To ch
 2. Press **Open the page** and sign in there.
 3. Check that the page shows the same code as the settings, choose the organization to work for, and press **Connect**.
 
-The organization is then in the list, and nobody has to sign in to the console for it. In a terminal, `wallfacer auth login --server https://wallfacer.example.com` does the same. A Neutron that is already running takes the connection up within a few seconds.
+The organization is then in the list, and nobody has to sign in to the console for it. In a terminal, `neutron auth login --server https://neutron.example.com` does the same. A Neutron that is already running takes the connection up within a few seconds.
 
 If you work for several organizations, join each of them in this way. [Several organizations](team.md#several-organizations) says how they are kept apart.
 
@@ -182,19 +182,19 @@ The comments of others have the name and the picture that they have on the serve
 The same program is the server. It needs a computer that all of you can reach, a PostgreSQL database, and a service that people sign in with, such as Google, GitHub or the sign-in of your company:
 
 ```bash
-WALLFACER_URL=https://wallfacer.example.com \
-WALLFACER_DATABASE_URL='postgres://user:password@localhost:5432/wallfacer' \
+WALLFACER_URL=https://neutron.example.com \
+WALLFACER_DATABASE_URL='postgres://user:password@localhost:5432/neutron' \
 WALLFACER_SIGNIN=github \
 WALLFACER_SIGNIN_GITHUB_CLIENT_ID=… \
 WALLFACER_SIGNIN_GITHUB_CLIENT_SECRET=… \
-wallfacer web -addr :8080
+neutron web -addr :8080
 ```
 
-[Signing in](configuration.md#signing-in) says how to get the last two, and [wallfacer web](configuration.md#wallfacer-web) lists all variables. Without a database the server keeps everything in memory, and a restart loses it: people, organizations, connected computers, boards and comments. That is enough to try it out.
+[Signing in](configuration.md#signing-in) says how to get the last two, and [neutron web](configuration.md#neutron-web) lists all variables. Without a database the server keeps everything in memory, and a restart loses it: people, organizations, connected computers, boards and comments. That is enough to try it out.
 
 Put the server behind a proxy that adds HTTPS and lets WebSocket connections through.
 
-A second process can [stand by](configuration.md#a-second-process-that-stands-by), so that an update or a crash interrupts nobody for longer than a moment. `wallfacer web backup` [saves the server](configuration.md#backup-of-a-server) in one file.
+A second process can [stand by](configuration.md#a-second-process-that-stands-by), so that an update or a crash interrupts nobody for longer than a moment. `neutron web backup` [saves the server](configuration.md#backup-of-a-server) in one file.
 
 When you update the server, update the computers as well. One with v0.8.0 or older gets no comments from a newer server.
 
@@ -204,12 +204,12 @@ The page of the organization has four tabs. **Board** has the [boards of the tea
 
 ### With an account at latere.ai
 
-People with an account at latere.ai can connect to a server without signing in on it. This works on each `wallfacer web`, also on one without `WALLFACER_SIGNIN`:
+People with an account at latere.ai can connect to a server without signing in on it. This works on each `neutron web`, also on one without `WALLFACER_SIGNIN`:
 
 1. Add the address of the server to `~/.wallfacer/.env` and start Neutron again:
 
    ```bash
-   WALLFACER_COORDINATION_URL=wss://wallfacer.example.com/api/coordination/ws
+   WALLFACER_COORDINATION_URL=wss://neutron.example.com/api/coordination/ws
    ```
 
 2. [Sign in to latere.ai](getting-started.md#signing-in) in the console.

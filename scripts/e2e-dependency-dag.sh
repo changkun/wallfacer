@@ -18,12 +18,12 @@
 # Usage:
 #   # Scenario 1: fresh git repo
 #   WORKSPACE=$(mktemp -d) && git -C "$WORKSPACE" init -b main && git -C "$WORKSPACE" commit --allow-empty -m "init"
-#   # Start Neutron with: wallfacer run
+#   # Start Neutron with: neutron run
 #   bash scripts/e2e-dependency-dag.sh "$WORKSPACE"
 #
 #   # Scenario 2: empty directory (no git)
 #   WORKSPACE=$(mktemp -d)
-#   # Start Neutron with: wallfacer run
+#   # Start Neutron with: neutron run
 #   bash scripts/e2e-dependency-dag.sh "$WORKSPACE"
 #
 set -euo pipefail
@@ -77,8 +77,8 @@ wait_all_done() {
 section "preflight"
 
 if ! api GET "/api/debug/health" >/dev/null 2>&1; then
-    echo "ERROR: cannot reach wallfacer at $BASE_URL"
-    echo "Start the server first: wallfacer run"
+    echo "ERROR: cannot reach neutron at $BASE_URL"
+    echo "Start the server first: neutron run"
     exit 1
 fi
 pass "server reachable at $BASE_URL"

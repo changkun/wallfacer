@@ -39,7 +39,7 @@ func newDeviceServer(t *testing.T, deviceBody, tokenBody string, tokenStatus int
 	srv := httptest.NewServer(mux)
 	c := oidc.New(oidc.Config{
 		AuthURL:         srv.URL,
-		ClientID:        "wallfacer-local",
+		ClientID:        "neutron-local",
 		ClientSecret:    "x",
 		RedirectURL:     srv.URL + "/cb",
 		CookieKey:       "0011223344556677889900aabbccddeeff",
@@ -234,7 +234,7 @@ func TestDeviceAuth_SignsInViaAuthMe(t *testing.T) {
 
 	c := oidc.New(oidc.Config{
 		AuthURL:         srv.URL,
-		ClientID:        "wallfacer-local",
+		ClientID:        "neutron-local",
 		ClientSecret:    "x",
 		RedirectURL:     srv.URL + "/cb",
 		CookieKey:       "0011223344556677889900aabbccddeeff",
@@ -348,7 +348,7 @@ func TestDeviceAuth_WithoutTheSignInService(t *testing.T) {
 	gone := httptest.NewServer(http.NotFoundHandler())
 	gone.Close()
 	a := &accountRoutes{device: &deviceAuth{OIDC: oidc.New(oidc.Config{
-		AuthURL: gone.URL, ClientID: "wallfacer-local", RedirectURL: gone.URL + "/cb",
+		AuthURL: gone.URL, ClientID: "neutron-local", RedirectURL: gone.URL + "/cb",
 		CookieKey: "0011223344556677889900aabbccddeeff", InsecureCookies: true,
 	})}}
 	start := func(body string) *httptest.ResponseRecorder {

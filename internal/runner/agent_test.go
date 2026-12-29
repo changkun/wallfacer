@@ -53,9 +53,9 @@ func TestRunAgent_AgentNameHasUUIDSuffix(t *testing.T) {
 	if len(calls) != 1 {
 		t.Fatalf("expected 1 Launch call, got %d", len(calls))
 	}
-	re := regexp.MustCompile(`^wallfacer-t-title-[0-9a-f]{8}$`)
+	re := regexp.MustCompile(`^neutron-t-title-[0-9a-f]{8}$`)
 	if !re.MatchString(calls[0].Name) {
-		t.Fatalf("agent name = %q, want wallfacer-t-title-<uuid8>", calls[0].Name)
+		t.Fatalf("agent name = %q, want neutron-t-title-<uuid8>", calls[0].Name)
 	}
 }
 

@@ -67,7 +67,7 @@ func latereToken(ctx context.Context, a account) func() (string, bool) {
 }
 
 // newCoordinationTokenStore opens the persisted token store the connector reads
-// and the session bridge writes (the same path `wallfacer auth login` and the
+// and the session bridge writes (the same path `neutron auth login` and the
 // latere CLI use). Returns nil on failure; the connector then stays disabled.
 func newCoordinationTokenStore() cli.TokenStore {
 	p, err := cli.DefaultFileTokenStorePath()

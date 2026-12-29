@@ -12,7 +12,7 @@ type Spec struct {
 	harness.Request
 
 	Name    string            // of the process
-	Labels  map[string]string // say what it is for, as the task in wallfacer.task.id
+	Labels  map[string]string // say what it is for, as the task in neutron.task.id
 	EnvFile string            // a settings file whose values it gets as variables
 	Env     map[string]string // more variables, which win over those of the file
 }

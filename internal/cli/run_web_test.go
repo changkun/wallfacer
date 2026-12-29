@@ -29,7 +29,7 @@ import (
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
-// startWeb starts `wallfacer web` against ids. Its API takes the tokens issued
+// startWeb starts `neutron web` against ids. Its API takes the tokens issued
 // for audience, or for the default one when that is empty.
 func startWeb(t *testing.T, ids *identityService, audience string) *liveServer {
 	t.Helper()
@@ -37,7 +37,7 @@ func startWeb(t *testing.T, ids *identityService, audience string) *liveServer {
 	return startCommand(t, func(addr string) { RunWeb([]string{"-addr", addr}, edgetest.Console()) })
 }
 
-// webSettings sets the variables that `wallfacer web` reads, and clears those that
+// webSettings sets the variables that `neutron web` reads, and clears those that
 // are not among them.
 func webSettings(t *testing.T, settings map[string]string) {
 	t.Helper()
@@ -52,14 +52,14 @@ func webSettings(t *testing.T, settings map[string]string) {
 	}
 }
 
-// startWebWithSignIn starts `wallfacer web` where people sign in with company.
+// startWebWithSignIn starts `neutron web` where people sign in with company.
 func startWebWithSignIn(t *testing.T, ids *identityService) (_ *liveServer, company *signintest.Service) {
 	t.Helper()
 	company = signintest.New(t)
 	return startWebOf(t, ids, company), company
 }
 
-// startWebOf starts `wallfacer web` for the people of company, with more variables, each as
+// startWebOf starts `neutron web` for the people of company, with more variables, each as
 // NAME=value. It serves once it is there.
 func startWebOf(t *testing.T, ids *identityService, company *signintest.Service, more ...string) *liveServer {
 	t.Helper()
@@ -201,7 +201,7 @@ func TestCommand_WebServesCommentsAlone(t *testing.T) {
 }
 
 // TestCommand_WebTakesItsOwnTokens holds that a server on which no audience is
-// configured takes the tokens that `wallfacer run` asks for by default, and
+// configured takes the tokens that `neutron run` asks for by default, and
 // none that was issued for another service.
 func TestCommand_WebTakesItsOwnTokens(t *testing.T) {
 	ids := newIdentityService(t)

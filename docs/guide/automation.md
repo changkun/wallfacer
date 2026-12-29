@@ -111,7 +111,7 @@ Some failures pass by themselves. Such a task is started again by itself, whethe
 | No access to the model | `model_credential_missing` | no |
 | Unknown reason | `unknown` | no |
 
-**Retry** gives the task all its tries back. If agents keep stopping unexpectedly, `wallfacer doctor` checks the accounts and the programs that run their models. A task whose agent reported an error usually needs a clearer text or a smaller scope.
+**Retry** gives the task all its tries back. If agents keep stopping unexpectedly, `neutron doctor` checks the accounts and the programs that run their models. A task whose agent reported an error usually needs a clearer text or a smaller scope.
 
 ## What stops the automation
 

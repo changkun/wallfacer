@@ -4,7 +4,7 @@
 # console on fresh demo data, because the film changes them. The results go to
 # site/public/film. See README.md.
 #
-# SKIP_BUILD=1 uses the ./wallfacer that is there, PORT chooses the port, and
+# SKIP_BUILD=1 uses the ./neutron that is there, PORT chooses the port, and
 # KEEP=<folder> keeps the recordings without loss, to look at single frames.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -12,7 +12,7 @@ repo="$(cd "$here/../.." && pwd)"
 out="$repo/site/public/film"
 # The agent names files by their real path, as Claude Code does.
 TMPDIR="$(cd "${TMPDIR:-/tmp}" && pwd -P)"
-work="$(mktemp -d "$TMPDIR/wallfacer-film.XXXXXX")"
+work="$(mktemp -d "$TMPDIR/neutron-film.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 shots="${KEEP:-$work/shots}"
 mkdir -p "$out" "$shots" "$work/cues"

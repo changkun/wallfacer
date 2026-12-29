@@ -191,7 +191,7 @@ func isAccount(a account.ID) bool {
 // settingsWith returns a copy of the settings with what a test was sent. The caller removes it.
 // An empty key is none that was entered.
 func (h *Handler) settingsWith(req *accountTestRequest) (_ string, err error) {
-	file, err := os.CreateTemp("", "wallfacer-env-test-")
+	file, err := os.CreateTemp("", "neutron-env-test-")
 	if err != nil {
 		return "", err
 	}

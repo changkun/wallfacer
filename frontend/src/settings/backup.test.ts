@@ -3,8 +3,8 @@ import { alerts, control, field, fill, press, Refusal, serve, settle, show, stor
 import type { BackupSettings } from '../api/types';
 import SettingsPage from './SettingsPage.vue';
 
-const NOTHING: BackupSettings = { folder: '', daily: false, making: false, restore: 'wallfacer restore <file>' };
-const MADE = { file: '/Volumes/Safe/wallfacer-mine-2026-12-26-090300.zip', at: '2026-12-26T09:03:00Z', bytes: 13_000_000, files: 812 };
+const NOTHING: BackupSettings = { folder: '', daily: false, making: false, restore: 'neutron restore <file>' };
+const MADE = { file: '/Volumes/Safe/neutron-mine-2026-12-26-090300.zip', at: '2026-12-26T09:03:00Z', bytes: 13_000_000, files: 812 };
 
 beforeEach(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }));
 afterEach(() => vi.useRealTimers());
@@ -58,10 +58,10 @@ it('says beside the field why a folder is not taken, and keeps the one before', 
 
 it('makes a backup and shows it when it is there', async () => {
   const { now } = await open({ folder: '/Volumes/Safe' });
-  expect(says()).toContain('wallfacer restore <file>');
+  expect(says()).toContain('neutron restore <file>');
   await press('Back up now');
   expect(isOff('Backing up…')).toBe(true);
-  const restore = `wallfacer restore -home '/srv/it is a try' ${MADE.file}`;
+  const restore = `neutron restore -home '/srv/it is a try' ${MADE.file}`;
   Object.assign(now, { making: false, last: MADE, restore });
   await later();
   expect(says()).toMatch(/Last backup.*12\.4 MB/);

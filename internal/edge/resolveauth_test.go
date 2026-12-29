@@ -12,7 +12,7 @@ import (
 )
 
 // TestResolveAuthConfig_PublicDefault verifies that with no AUTH_* env a plain
-// `wallfacer run` gets a working public (secret-less) client: the "wallfacer"
+// `neutron run` gets a working public (secret-less) client: the "wallfacer"
 // client id, the loopback callback, a generated+persisted cookie key, and
 // insecure cookies for the http callback. The resulting config must build a
 // non-nil oidc client.
@@ -23,7 +23,7 @@ func TestResolveAuthConfig_PublicDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 	if cfg.ClientID != "wallfacer" {
-		t.Errorf("ClientID = %q, want wallfacer", cfg.ClientID)
+		t.Errorf("ClientID = %q, want neutron", cfg.ClientID)
 	}
 	if cfg.AuthURL != "https://auth.latere.ai" {
 		t.Errorf("AuthURL = %q, want https://auth.latere.ai", cfg.AuthURL)

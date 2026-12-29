@@ -169,7 +169,7 @@ func TestCommand_BackupWithTheSecretsOfTheKeyring(t *testing.T) {
 	}
 
 	RunBackup(config, []string{"-with-secrets", to})
-	files, err := filepath.Glob(filepath.Join(to, "wallfacer-*.zip"))
+	files, err := filepath.Glob(filepath.Join(to, "neutron-*.zip"))
 	if err != nil || len(files) != 1 {
 		t.Fatalf("there are %v, %v", files, err)
 	}

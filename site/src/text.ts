@@ -42,9 +42,9 @@ export const INSTALL = 'curl -fsSL https://raw.githubusercontent.com/changkun/wa
 
 const newest = (file: string) => `${REPOSITORY}/releases/latest/download/${file}`;
 export const FILES = [
-  { name: 'Linux x86-64', url: newest('wallfacer-linux-amd64') },
-  { name: 'Linux ARM64', url: newest('wallfacer-linux-arm64') },
-  { name: 'Windows x86-64', url: newest('wallfacer-windows-amd64.exe') },
+  { name: 'Linux x86-64', url: newest('neutron-linux-amd64') },
+  { name: 'Linux ARM64', url: newest('neutron-linux-arm64') },
+  { name: 'Windows x86-64', url: newest('neutron-windows-amd64.exe') },
 ];
 
 export const en: Text = {
@@ -101,7 +101,7 @@ export const en: Text = {
       { id: 'write', name: 'Write the tasks' }, { id: 'start', name: 'Start the tasks' }, { id: 'check', name: 'Check the results' }, { id: 'sync', name: 'Rebase waiting tasks' },
       { id: 'accept', name: 'Accept the results' }, { id: 'repair', name: 'Send failed checks to the agent' }, { id: 'revise', name: 'Send reviews to the agent' }, { id: 'failed', name: 'Look at tasks that failed' },
     ],
-    by: { you: 'Done by you', wallfacer: 'Done by Neutron', nobody: 'Done by nobody' },
+    by: { you: 'Done by you', neutron: 'Done by Neutron', nobody: 'Done by nobody' },
   },
   screens: {
     title: 'The console',
@@ -134,13 +134,13 @@ export const en: Text = {
   install: {
     title: 'Install',
     command: { title: 'macOS and Linux', text: 'The script puts the newest release into <code>/usr/local/bin</code>, or into <code>~/.local/bin</code> if it may not write there.' },
-    files: { title: 'Or download the file', text: 'Rename it to <code>wallfacer</code> (on Windows <code>wallfacer.exe</code>) and move it to a folder on your <code>PATH</code>. On Linux, make it executable with <code>chmod +x</code>.', all: 'All releases' },
+    files: { title: 'Or download the file', text: 'Rename it to <code>neutron</code> (on Windows <code>neutron.exe</code>) and move it to a folder on your <code>PATH</code>. On Linux, make it executable with <code>chmod +x</code>.', all: 'All releases' },
     needs: { title: 'What you need', list: ['An account for the models, such as a Claude subscription or an OpenAI API key, and the program of its provider', 'Git'] },
     first: {
       title: 'Start',
       steps: [
-        { command: 'wallfacer run', text: 'opens the console in your browser' },
-        { command: 'wallfacer doctor', text: 'checks the setup if something does not work' },
+        { command: 'neutron run', text: 'opens the console in your browser' },
+        { command: 'neutron doctor', text: 'checks the setup if something does not work' },
       ],
       next: 'Your first task, step by step',
     },
@@ -202,7 +202,7 @@ export const zh: Text = {
       { id: 'write', name: '编写任务' }, { id: 'start', name: '开始任务' }, { id: 'check', name: '检查结果' }, { id: 'sync', name: '对等待中的任务执行 rebase' },
       { id: 'accept', name: '验收结果' }, { id: 'repair', name: '把未通过的检查交给 agent' }, { id: 'revise', name: '把评审意见交给 agent' }, { id: 'failed', name: '查看失败的任务' },
     ],
-    by: { you: '由你完成', wallfacer: '由 Neutron 完成', nobody: '没有人做' },
+    by: { you: '由你完成', neutron: '由 Neutron 完成', nobody: '没有人做' },
   },
   screens: {
     title: '控制台',
@@ -235,13 +235,13 @@ export const zh: Text = {
   install: {
     title: '安装',
     command: { title: 'macOS 和 Linux', text: '脚本把最新版本放到 <code>/usr/local/bin</code>；没有写入权限时，放到 <code>~/.local/bin</code>。' },
-    files: { title: '或者下载文件', text: '把文件改名为 <code>wallfacer</code>（Windows 上是 <code>wallfacer.exe</code>），放到 <code>PATH</code> 中的一个文件夹里。在 Linux 上用 <code>chmod +x</code> 加上执行权限。', all: '全部版本' },
+    files: { title: '或者下载文件', text: '把文件改名为 <code>neutron</code>（Windows 上是 <code>neutron.exe</code>），放到 <code>PATH</code> 中的一个文件夹里。在 Linux 上用 <code>chmod +x</code> 加上执行权限。', all: '全部版本' },
     needs: { title: '需要准备', list: ['一个模型账号，例如 Claude 订阅或 OpenAI API 密钥，以及该服务商的程序', 'Git'] },
     first: {
       title: '开始使用',
       steps: [
-        { command: 'wallfacer run', text: '在浏览器中打开控制台' },
-        { command: 'wallfacer doctor', text: '遇到问题时，检查安装和设置' },
+        { command: 'neutron run', text: '在浏览器中打开控制台' },
+        { command: 'neutron doctor', text: '遇到问题时，检查安装和设置' },
       ],
       next: '一步步完成第一个任务',
     },

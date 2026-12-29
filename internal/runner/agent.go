@@ -105,7 +105,7 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 		prompt:   preamble + prompt,
 		session:  opts.Session,
 		env:      opts.Env,
-		labels:   map[string]string{"wallfacer.task.activity": string(activity)},
+		labels:   map[string]string{"neutron.task.activity": string(activity)},
 		live:     opts.Live,
 		events:   opts.Events,
 		launched: opts.Launched,
@@ -118,13 +118,13 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 		run.fresh = preamble + opts.Fresh
 	}
 	if run.name == "" {
-		run.name = "wallfacer-" + role.Slug + "-" + uuid.NewString()[:8]
+		run.name = "neutron-" + role.Slug + "-" + uuid.NewString()[:8]
 	}
 	owner := uuid.Nil // no task: the workspace on screen
 	if task != nil {
 		owner = task.ID
-		run.labels["wallfacer.task.id"] = task.ID.String()
-		run.labels["wallfacer.task.prompt"] = truncate(prompt, 80)
+		run.labels["neutron.task.id"] = task.ID.String()
+		run.labels["neutron.task.prompt"] = truncate(prompt, 80)
 	}
 	if binding.Workspace {
 		run.dir = r.homeOf(owner).workDir(opts.Worktrees)
@@ -199,7 +199,7 @@ func withRelief(on harness.Computer, pick harness.Pick, need harness.Need, attem
 // ask runs one agent outside any task and returns its answer. The answer is
 // the agent's last word of a run that succeeded, never an error message.
 func (r *Runner) ask(ctx context.Context, chosen harness.Choice, run agentRun) (*agentOutput, error) {
-	run.name = "wallfacer-" + run.role + "-" + uuid.NewString()[:8]
+	run.name = "neutron-" + run.role + "-" + uuid.NewString()[:8]
 	run.computer = r.Computer(run.folders...)
 	on, _ := run.computer.For(chosen, run.need) // see runAgent
 	if _, _, other, ok := run.computer.Relief(on, run.need); run.second && ok {
@@ -368,7 +368,7 @@ func (r *Runner) runOn(ctx context.Context, on harness.Pick, run agentRun) (*age
 // emptyFolder makes a folder for an agent that has all it needs in its prompt. In any other
 // one it would read the instructions for agents that lie there.
 func (r *Runner) emptyFolder() (string, func(), error) {
-	empty, err := os.MkdirTemp(r.tmpDir, "wallfacer-answer-*")
+	empty, err := os.MkdirTemp(r.tmpDir, "neutron-answer-*")
 	if err != nil {
 		return "", nil, fmt.Errorf("make an empty folder for the agent: %w", err)
 	}

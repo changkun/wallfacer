@@ -117,7 +117,7 @@ git show <commit>^:<path>
 *From* `…/spec-planning-ux/progress-cost-tracking.md`
 
 ### Dependencies between specs of several folders
-**In part.** A dispatch and the map of the plan find a dependency in another folder of the workspace, but `wallfacer spec validate` checks one `specs/` folder and calls it missing, and a spec made from a chat always goes into the first folder. The plan was to write the name of the folder before the path. Take it up when people plan over several repositories.
+**In part.** A dispatch and the map of the plan find a dependency in another folder of the workspace, but `neutron spec validate` checks one `specs/` folder and calls it missing, and a spec made from a chat always goes into the first folder. The plan was to write the name of the folder before the path. Take it up when people plan over several repositories.
 *From* `…/spec-planning-ux/spec-explorer.md`
 
 ### Show which specs explain a file

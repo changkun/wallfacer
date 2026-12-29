@@ -161,7 +161,7 @@ func columnsIn(lines string) (columns []fakeColumn) {
 func (db *fakePostgres) store(mode string) CommentStore {
 	db.t.Helper()
 	pool, err := pgxpool.New(db.t.Context(), fmt.Sprintf(
-		"postgres://u@%s/wallfacer?sslmode=disable&default_query_exec_mode=%s", db.ln.Addr(), mode))
+		"postgres://u@%s/neutron?sslmode=disable&default_query_exec_mode=%s", db.ln.Addr(), mode))
 	if err != nil {
 		db.t.Fatalf("open pool: %v", err)
 	}

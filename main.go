@@ -54,7 +54,7 @@ func main() {
 	case "-help", "--help", "-h":
 		cli.PrintUsage()
 	default:
-		fmt.Fprintf(os.Stderr, "wallfacer: unknown command %q\n\n", os.Args[1])
+		fmt.Fprintf(os.Stderr, "neutron: unknown command %q\n\n", os.Args[1])
 		cli.PrintUsage()
 		os.Exit(1)
 	}

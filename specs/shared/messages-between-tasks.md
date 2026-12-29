@@ -77,9 +77,9 @@ Two ways are ruled out by this table and by a rule that exists:
 // A Message is something said to a task.
 type Message struct {
 	ID      uuid.UUID
-	From    Sender       // a person, a task, or wallfacer itself
+	From    Sender       // a person, a task, or neutron itself
 	Text    string
-	About   MessageTopic // the test, the conflict, …, when wallfacer says it
+	About   MessageTopic // the test, the conflict, …, when neutron says it
 	Asks    bool         // the sender wants an answer
 	Answers uuid.UUID    // the message this one answers
 	Aside   bool         // it is not about the work, and leaves the test result

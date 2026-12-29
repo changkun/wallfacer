@@ -20,7 +20,7 @@ dispatched_task_id: null
 
 # Running a Server: One That Stands By, and a Backup
 
-`wallfacer web` can run twice, so that an update or a crash interrupts nobody for longer than a reconnect. It can write
+`neutron web` can run twice, so that an update or a crash interrupts nobody for longer than a reconnect. It can write
 all it keeps into one file and read it back.
 
 ## Problem
@@ -69,8 +69,8 @@ goes on in memory as before.
 ## Backup
 
 ```
-wallfacer web backup [file]
-wallfacer web restore <file>
+neutron web backup [file]
+neutron web restore <file>
 ```
 
 `backup` reads all tables as they are at one moment and writes them into one file, while the server goes on. `restore` writes them into a

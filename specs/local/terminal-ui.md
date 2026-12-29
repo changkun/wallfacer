@@ -21,7 +21,7 @@ dispatched_task_id: null
 
 ## Problem
 
-Neutron currently requires a web browser to operate: `wallfacer run` starts the embedded server and opens the Vue SPA in a browser. This makes it unusable in environments where a graphical display is unavailable or impractical:
+Neutron currently requires a web browser to operate: `neutron run` starts the embedded server and opens the Vue SPA in a browser. This makes it unusable in environments where a graphical display is unavailable or impractical:
 
 - **Remote servers** accessed via SSH (the most common development setup for many teams).
 - **Headless CI/dev containers** where no browser is available.
@@ -37,19 +37,19 @@ Beyond environment constraints, many power users simply prefer terminal interfac
 
 - **Web UI**: A Vue SPA under `frontend/src/`, built to `frontend/dist/` and embedded into the binary via `//go:embed all:frontend/dist` in `main.go`. It has one folder per feature (`board/`, `task/`, `chat/`, `plan/`, `files/`, `terminal/`, `shell/` and others), with what several of them need in the Pinia stores under `frontend/src/stores/` (`tasks.ts`, `workspaces.ts`, `specs.ts` and others). The SPA is a pure API client; the server holds no per-page render logic.
 - **CLI subcommands** (dispatched from `main.go`):
-  - `wallfacer run` - starts the embedded task board server (`internal/edge/server.go`) and, unless `-no-browser` is passed, opens the Vue SPA in a browser.
-  - `wallfacer status` - prints a static board snapshot to the terminal; `wallfacer status -watch` clears and reprints every 2 seconds until Ctrl-C.
-  - `wallfacer spec` - spec document tools (new, validate).
-  - `wallfacer doctor` / `wallfacer env` - prerequisite and config checks.
-  - `wallfacer auth` - sign in to latere.ai (login, logout, whoami).
-  - `wallfacer web` - separate public OIDC frontend server (`internal/server/web.go`); not the local task board. Out of scope here.
+  - `neutron run` - starts the embedded task board server (`internal/edge/server.go`) and, unless `-no-browser` is passed, opens the Vue SPA in a browser.
+  - `neutron status` - prints a static board snapshot to the terminal; `neutron status -watch` clears and reprints every 2 seconds until Ctrl-C.
+  - `neutron spec` - spec document tools (new, validate).
+  - `neutron doctor` / `neutron env` - prerequisite and config checks.
+  - `neutron auth` - sign in to latere.ai (login, logout, whoami).
+  - `neutron web` - separate public OIDC frontend server (`internal/server/web.go`); not the local task board. Out of scope here.
 - **Runtime**: tasks run host-only in dedicated git worktrees via `internal/executor/` (the `executor.Backend` interface). The native harness runs inside the server process. A task's configured harness is stored as `Sandbox harness.ID` ("claude", "codex", etc.) on `store.Task`.
 - **HTTP API**: all operations are exposed via REST, declared in `internal/apicontract/routes.go`. The web UI is a pure API client.
 - **SSE streams**: `GET …/tasks/stream` pushes a full snapshot then incremental task-updated/task-deleted events; `GET …/git/stream` pushes git status updates; `GET …/tasks/{id}/logs` streams the output of a task as plain text while its agent works.
 - **WebSocket terminal**: `GET …/terminal/ws` provides interactive host shell access (PTY-backed, `internal/edge/terminal.go`). It is declared in `internal/apicontract/routes.go` with the other routes.
 - **Server auth**: API requests authenticate via a Bearer token (`WALLFACER_SERVER_API_KEY`, or the key that a local server without one writes to `<configDir>/server-api-key`) or an OIDC cookie/JWT identity. The TUI client uses the Bearer path.
 
-The existing `wallfacer status -watch` is a minimal terminal view: it polls and reprints a text table. It has no interactivity, no task management, no log viewing.
+The existing `neutron status -watch` is a minimal terminal view: it polls and reprints a text table. It has no interactivity, no task management, no log viewing.
 
 ---
 
@@ -59,9 +59,9 @@ The existing `wallfacer status -watch` is a minimal terminal view: it polls and 
 
 The TUI operates in two modes:
 
-1. **Standalone mode** (default): The TUI binary starts the Neutron task board server in-process (the same setup `wallfacer run` performs) and connects to it internally. It does not open a browser. This is the zero-config experience: `wallfacer tui` gives you everything.
+1. **Standalone mode** (default): The TUI binary starts the Neutron task board server in-process (the same setup `neutron run` performs) and connects to it internally. It does not open a browser. This is the zero-config experience: `neutron tui` gives you everything.
 
-2. **Client mode**: The TUI connects to an already-running Neutron server via `--addr`. Useful when the server runs as a daemon or on a remote host: `wallfacer tui --addr http://remote:8080`. Also useful for multiple views into the same server (e.g., one TUI per tmux pane for different concerns).
+2. **Client mode**: The TUI connects to an already-running Neutron server via `--addr`. Useful when the server runs as a daemon or on a remote host: `neutron tui --addr http://remote:8080`. Also useful for multiple views into the same server (e.g., one TUI per tmux pane for different concerns).
 
 In both modes, the TUI is a pure API client. It uses the same HTTP endpoints and SSE streams as the web UI. No new server-side code is needed for core functionality.
 
@@ -254,26 +254,26 @@ Connection failures are retried with exponential backoff. The header bar shows c
 ### New Subcommand
 
 ```
-wallfacer tui [flags]
+neutron tui [flags]
 ```
 
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--addr` | (none) | Connect to existing server instead of starting embedded |
-| `--api-key` | (none) | Bearer token for the server; falls back to `WALLFACER_SERVER_API_KEY`, then to the key file of a local server, as `wallfacer status` does (`readServerAPIKey`) |
+| `--api-key` | (none) | Bearer token for the server; falls back to `WALLFACER_SERVER_API_KEY`, then to the key file of a local server, as `neutron status` does (`readServerAPIKey`) |
 | `--no-mouse` | `false` | Disable mouse support |
 | `--color` | `auto` | Color mode: `auto`, `256`, `truecolor`, `none` |
 
-When `--addr` is not specified, the TUI starts the server in-process on an ephemeral port (no need to bind `:8080`). The server's HTTP listener is internal-only: no browser launch, no external access. Standalone mode reuses the same in-process server setup as `wallfacer run` minus the browser-open step (`run` already supports a `-no-browser` flag, so the no-browser path exists today).
+When `--addr` is not specified, the TUI starts the server in-process on an ephemeral port (no need to bind `:8080`). The server's HTTP listener is internal-only: no browser launch, no external access. Standalone mode reuses the same in-process server setup as `neutron run` minus the browser-open step (`run` already supports a `-no-browser` flag, so the no-browser path exists today).
 
 Wiring: `main.go` dispatches the `tui` subcommand to a new `cli.RunTUI(configDir, args, vueDist, docsFiles)`, mirroring how `run` is dispatched to `cli.RunServer`. Add `tui` to the command list in `PrintUsage` (`internal/cli/cli.go`). The new command lives in `internal/cli/tui.go`.
 
 ### Interaction with Existing Commands
 
-- `wallfacer run` remains unchanged - starts the embedded server and opens the browser (suppress with `-no-browser`).
-- `wallfacer status` remains unchanged - static/watch text output (`-watch`).
-- `wallfacer tui` is the new fully interactive terminal experience.
-- `wallfacer web` (public OIDC frontend server) is unrelated and untouched.
+- `neutron run` remains unchanged - starts the embedded server and opens the browser (suppress with `-no-browser`).
+- `neutron status` remains unchanged - static/watch text output (`-watch`).
+- `neutron tui` is the new fully interactive terminal experience.
+- `neutron web` (public OIDC frontend server) is unrelated and untouched.
 
 ---
 
@@ -330,7 +330,7 @@ The `tasks` slice can decode the server's task JSON directly or use a local mirr
 | `internal/tui/styles.go` | Lip Gloss style definitions (colors, borders, highlights) |
 | `internal/tui/keys.go` | Key bindings map |
 | `internal/tui/client.go` | HTTP API client (fetch tasks, patch status, create task), Bearer auth |
-| `internal/cli/tui.go` (new) | `wallfacer tui` subcommand wiring |
+| `internal/cli/tui.go` (new) | `neutron tui` subcommand wiring |
 | `main.go` | Dispatch `tui` subcommand to `cli.RunTUI` |
 | `internal/cli/cli.go` | Add `tui` to `PrintUsage` command list |
 
@@ -409,7 +409,7 @@ The `tasks` slice can decode the server's task JSON directly or use a local mirr
 | `internal/cli/tui.go` | Start server in-process on ephemeral port when `--addr` not given |
 | `internal/edge/server.go` | Reuse the existing `Start` setup (already used by `run`); start it without the browser-open step |
 
-**Deliverable:** `wallfacer tui` works with zero flags: starts server internally, no browser.
+**Deliverable:** `neutron tui` works with zero flags: starts server internally, no browser.
 
 **Effort:** Low. `edge.Start` already exists and `run` already supports a no-browser path; this reuses it and connects the TUI client to `sc.ActualPort`.
 
@@ -418,9 +418,9 @@ The `tasks` slice can decode the server's task JSON directly or use a local mirr
 | File | Change |
 |------|--------|
 | `internal/tui/*_test.go` | Unit tests for model updates, key handling, layout calculations |
-| `docs/guide/configuration.md` | Document `wallfacer tui` flags |
+| `docs/guide/configuration.md` | Document `neutron tui` flags |
 | `docs/guide/getting-started.md` | Mention TUI as an alternative to browser |
-| `README.md` | Mention the TUI beside `wallfacer run` |
+| `README.md` | Mention the TUI beside `neutron run` |
 
 **Effort:** Low-Medium.
 
@@ -474,7 +474,7 @@ Both should be supported. The inline textarea for quick prompts, `$EDITOR` for c
 
 ### 5. SSH and remote access
 
-When connecting to a remote Neutron server via `wallfacer tui --addr http://remote:8080`:
+When connecting to a remote Neutron server via `neutron tui --addr http://remote:8080`:
 - **Authentication**: The `--api-key` flag or `WALLFACER_SERVER_API_KEY` env var provides the Bearer token, which the server asks for (`requireKey` in `internal/edge/access.go`).
 - **Latency**: SSE events may arrive with delay. The TUI should show "last updated" timestamps and handle reconnection gracefully.
 - **Network interruption**: The SSE client should reconnect with backoff. During disconnection, the board shows a "disconnected" indicator and the last-known state.
@@ -525,7 +525,7 @@ The TUI should render the first frame within 200ms. This means:
 
 ## Open Questions
 
-1. **Should `wallfacer tui` become the default when no subcommand is given?** Currently `wallfacer` with no args prints usage and exits non-zero. Making `tui` the default would give a zero-friction experience but changes existing behavior. Could be gated behind a config flag or introduced in a later release.
+1. **Should `neutron tui` become the default when no subcommand is given?** Currently `neutron` with no args prints usage and exits non-zero. Making `tui` the default would give a zero-friction experience but changes existing behavior. Could be gated behind a config flag or introduced in a later release.
 
 2. **Notification support?** When a task completes or needs feedback, the TUI could send a desktop notification (via `notify-send` on Linux, `osascript` on macOS, `toast` on Windows). Useful when the TUI is in a background tmux pane. Low effort but platform-specific.
 
@@ -533,4 +533,4 @@ The TUI should render the first frame within 200ms. This means:
 
 4. **Batch task creation?** The web UI supports batch task creation with dependency wiring (`POST …/tasks/batch`). Replicating the full batch UI in a terminal is complex. Options: support a simpler single-task-at-a-time flow, or allow pasting/piping a JSON batch spec. The `$EDITOR` integration could open a YAML/JSON template for batch creation.
 
-5. **Integration with `wallfacer status -watch`?** The existing watch mode is a simpler, non-interactive terminal view. Should it be deprecated in favor of `tui`, or kept as a lightweight alternative for monitoring without interactivity? Keeping both seems reasonable: `status -watch` for passive monitoring, `tui` for active management.
+5. **Integration with `neutron status -watch`?** The existing watch mode is a simpler, non-interactive terminal view. Should it be deprecated in favor of `tui`, or kept as a lightweight alternative for monitoring without interactivity? Keeping both seems reasonable: `status -watch` for passive monitoring, `tui` for active management.

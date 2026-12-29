@@ -57,7 +57,7 @@ func TestAKeyIsReadByWhoCanReadTheRepository(t *testing.T) {
 
 	// It is among no branches, and says nothing about who made it.
 	out, err := exec.CommandContext(ctx, "git", "-C", host, "for-each-ref", "--format=%(refname) %(authorname) %(authoremail)").Output()
-	if want := "refs/heads/main Test <test@example.com>\nrefs/wallfacer/access/b1 Neutron <wallfacer@localhost>"; err != nil || strings.TrimSpace(string(out)) != want {
+	if want := "refs/heads/main Test <test@example.com>\nrefs/wallfacer/access/b1 Neutron <neutron@localhost>"; err != nil || strings.TrimSpace(string(out)) != want {
 		t.Errorf("the host has %q, %v", out, err)
 	}
 	if _, err := boardkey.Put(ctx, ada, "b1", first); !isRefused(err) {

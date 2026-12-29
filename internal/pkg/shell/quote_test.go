@@ -23,7 +23,7 @@ func TestQuoted(t *testing.T) {
 			t.Errorf("%q comes out as %q, %v", text, out, err)
 		}
 	}
-	for _, text := range []string{"/Volumes/Safe/wallfacer-2026-12-26-090300.zip", "wallfacer", ":8080", "日本語.zip"} {
+	for _, text := range []string{"/Volumes/Safe/neutron-2026-12-26-090300.zip", "neutron", ":8080", "日本語.zip"} {
 		if got := shell.Quoted(text); got != text {
 			t.Errorf("got %s, want %s as it is", got, text)
 		}

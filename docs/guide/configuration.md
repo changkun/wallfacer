@@ -213,7 +213,7 @@ Saves your tasks, notes, chats and settings in one file, when you press **Back u
 
 The version, the address of this server, the source and the license; and, as of now, how many agents run, the tasks of the workspace by status and the memory of the server. When starting agents keeps failing, it says so.
 
-When there is a newer version, the page names it, with a link to what is new and the command that installs it. The menu at the bottom of the navigation then has a dot and the row **Update to** with the version, which opens this page. Stop Neutron, run the command, and start Neutron again. On Windows, and when the program has another name than `wallfacer`, there is only the link: download the new version from that page and put it in the place of the old one.
+When there is a newer version, the page names it, with a link to what is new and the command that installs it. The menu at the bottom of the navigation then has a dot and the row **Update to** with the version, which opens this page. Stop Neutron, run the command, and start Neutron again. On Windows, and when the program has another name than `neutron`, there is only the link: download the new version from that page and put it in the place of the old one.
 
 - **Check for updates daily**: Neutron asks GitHub when it starts and then once a day which version is the newest. It sends nothing about you, your computer or the version that you have. While this is off, it does not ask, and no newer version is shown. It is on unless you switch it off; `WALLFACER_LOOK_FOR_UPDATES`. A development build never asks.
 
@@ -236,12 +236,12 @@ A changed prompt is a file with that name in `~/.wallfacer/prompts/`, whether it
 
 ## CLI reference
 
-### wallfacer run
+### neutron run
 
 Start the local task board server and open the web UI.
 
 ```
-wallfacer run [flags]
+neutron run [flags]
 ```
 
 | Flag | Env var | Default | Description |
@@ -255,18 +255,18 @@ wallfacer run [flags]
 
 It starts without an account too. Agents can work once one is ready; see [Models](#models).
 
-Ctrl-C ends Neutron and the agents that work at that moment, and so does closing the terminal. A task that was under way waits for you after the next start. To let Neutron run without its terminal, start it with `nohup wallfacer run &`.
+Ctrl-C ends Neutron and the agents that work at that moment, and so does closing the terminal. A task that was under way waits for you after the next start. To let Neutron run without its terminal, start it with `nohup neutron run &`.
 
 `:8080` listens on all addresses of the computer, so that [other devices](other-devices.md) in the same network can reach it. Tasks, files and settings open only with the key of the server or with a device that you let in. The empty page of the console and [`/metrics`](oversight.md#from-another-program) need no key. With `-addr 127.0.0.1:8080` only this computer reaches the server.
 
 #### A second Neutron
 
-One Neutron has a folder. When it runs already, `wallfacer run` starts no second one: it opens the first in the browser, says where it is, and ends. If the first is just being stopped, it waits up to 15 seconds and then starts.
+One Neutron has a folder. When it runs already, `neutron run` starts no second one: it opens the first in the browser, says where it is, and ends. If the first is just being stopped, it waits up to 15 seconds and then starts.
 
 To try something without touching your work, start another one with a folder of its own:
 
 ```
-wallfacer run -home /tmp/try
+neutron run -home /tmp/try
 ```
 
 It begins empty: no workspaces, tasks, chats, keys or connections of the first. A sign-in to Claude or OpenAI on this computer counts for both. When the port `8080` is taken, it listens on a free one and opens that in the browser. To be rid of it, stop it and delete the folder. Keys that you have entered there can be in the keyring of the system; remove them in its settings before.
@@ -275,108 +275,108 @@ Both can run at the same time. Work on a repository in one of them only: each st
 
 `-home` moves everything, also when `DATA_DIR` or `ENV_FILE` are set. `-data` alone moves the tasks and notes. Workspaces, chats and settings are then still shared. Do not run two at the same time that differ only in `-data`: each would work on the chats of the other.
 
-### wallfacer status
+### neutron status
 
 Print the board of a workspace in the terminal.
 
 ```
-wallfacer status [flags]
+neutron status [flags]
 ```
 
 | Flag | Default | Description |
 |---|---|---|
 | `-addr` | `http://localhost:8080` | Server address |
-| `-home` | `~/.wallfacer` | Folder of the Neutron that is asked, as for `wallfacer run` |
+| `-home` | `~/.wallfacer` | Folder of the Neutron that is asked, as for `neutron run` |
 | `-workspace` | the one opened last | Name or id of the workspace |
 | `-watch` | `false` | Re-render every 2 seconds until Ctrl-C |
 | `-json` | `false` | Print the tasks of the workspace as JSON, for scripts |
 
-This command and `wallfacer spec` use colors in a terminal only. Set `NO_COLOR` to turn them off there as well.
+This command and `neutron spec` use colors in a terminal only. Set `NO_COLOR` to turn them off there as well.
 
-### wallfacer backup
+### neutron backup
 
 Save tasks, notes, chats and settings in one file. Neutron can run meanwhile. [Backup](backup.md) says what is in it.
 
 ```
-wallfacer backup [flags] [file]
+neutron backup [flags] [file]
 ```
 
-Without a name, or with that of a folder, the file is called `wallfacer-<computer>-<date>-<time>.zip`. It is readable only for you, and a file that is there already is not replaced.
+Without a name, or with that of a folder, the file is called `neutron-<computer>-<date>-<time>.zip`. It is readable only for you, and a file that is there already is not replaced.
 
 | Flag | Default | Description |
 |---|---|---|
 | `-with-secrets` | `false` | Add keys, tokens and sign-ins, also those in the keyring |
-| `-home`, `-data`, `-env-file` | `~/.wallfacer` | Where the things are, as for `wallfacer run` |
+| `-home`, `-data`, `-env-file` | `~/.wallfacer` | Where the things are, as for `neutron run` |
 
 Exit codes: `0` saved, `1` not saved, `2` on a wrong flag.
 
-### wallfacer restore
+### neutron restore
 
 Put a backup in place of what is there, which is moved aside and not deleted. It refuses while Neutron runs.
 
 ```
-wallfacer restore [flags] <file>
+neutron restore [flags] <file>
 ```
 
-The flags `-home`, `-data` and `-env-file` are those of `wallfacer backup`. Exit codes: `0` restored, `1` when nothing was changed, `2` on a wrong flag or without a file.
+The flags `-home`, `-data` and `-env-file` are those of `neutron backup`. Exit codes: `0` restored, `1` when nothing was changed, `2` on a wrong flag or without a file.
 
-### wallfacer spec
+### neutron spec
 
 Spec tooling for the [Plan](plan.md) workflow.
 
 ```
-wallfacer spec new [flags] <path>
-wallfacer spec validate [flags] [paths...]
+neutron spec new [flags] <path>
+neutron spec validate [flags] [paths...]
 ```
 
 `spec new` scaffolds a spec file with valid frontmatter. The path must be under a track directory, for example `specs/default/my-feature.md`. Flags: `-title` (default: title-cased filename), `-status` (default `vague`), `-effort` (default `medium`), `-author` (default: git `user.name`), `-force`.
 
 `spec validate` checks the spec tree against the document model rules. Flags: `-specs-dir` (default `specs`), `-json`, `-warnings` (default `true`). Cross-spec checks (cycle detection, unique dispatch) always run across the full graph; positional paths only filter the output. A dependency is looked up in the tree that is checked, and an affected path in the folder that holds it. In the JSON report each entry of `results` has `path`, `severity`, `rule` and `message`. Exit codes: `0` clean, `1` on validation errors and on a file that cannot be parsed, `2` on a wrong flag, a path that names no spec file, or a tree that is missing or cannot be read.
 
-### wallfacer doctor
+### neutron doctor
 
-Check whether agents can work here: the folders, the `.env` file, each account with the program that runs its models and its version, the chosen models, and git. `wallfacer env` is an alias.
+Check whether agents can work here: the folders, the `.env` file, each account with the program that runs its models and its version, the chosen models, and git. `neutron env` is an alias.
 
 ```
-wallfacer doctor [flags]
+neutron doctor [flags]
 ```
 
 A line with `[ok]` is in order, one with `[!]` has to be repaired, and one with `[ ]` is missing but not needed. One account is enough, so only the one that agents use when nobody chooses can be marked with `[!]`. Keys are shown only in part.
 
-### wallfacer auth
+### neutron auth
 
-Connect this computer to a [server](#wallfacer-web), or sign in at latere.ai.
+Connect this computer to a [server](#neutron-web), or sign in at latere.ai.
 
 ```
-wallfacer auth login --server <address>    # Join an organization at a server
-wallfacer auth login                       # Sign in at latere.ai
-wallfacer auth logout --server <address>   # Leave the organizations at this server
-wallfacer auth logout                      # Leave all of them, and sign out at latere.ai
-wallfacer auth whoami                      # Print who you are there
+neutron auth login --server <address>    # Join an organization at a server
+neutron auth login                       # Sign in at latere.ai
+neutron auth logout --server <address>   # Leave the organizations at this server
+neutron auth logout                      # Leave all of them, and sign out at latere.ai
+neutron auth whoami                      # Print who you are there
 ```
 
 Both ways to log in open a page in the browser, where you confirm a code. The first can be repeated for [several organizations](team.md#several-organizations), and the [Settings › Organizations](#organizations) of the settings does the same without a terminal.
 
 | Flag | Command | Description |
 |---|---|---|
-| `-server <address>` | `login` | Server to connect to, such as `https://wallfacer.example.com` |
+| `-server <address>` | `login` | Server to connect to, such as `https://neutron.example.com` |
 | `-name` | `login -server` | What the server calls this computer. The default is its own name |
 | `-server <address>` | `logout` | Leave only the organizations at this server, and stay signed in at latere.ai |
 | `-no-browser` | `login` | Print the address of the page and do not open it |
-| `-home`, `-env-file` | all | Folder and env file of the Neutron that is connected, as for `wallfacer run` |
+| `-home`, `-env-file` | all | Folder and env file of the Neutron that is connected, as for `neutron run` |
 | `-org`, `-personal` | `login` at latere.ai | Sign in for an organization, or for none |
 | `-auth-url`, `-client-id`, `-scopes` | `login` at latere.ai | Another service of the same kind (default `https://auth.latere.ai`), its client (default `wallfacer-cli`), and what to ask it for |
 
 `whoami` asks each server whether the computer is still connected. The sign-in at latere.ai is shared with the `latere` command.
 
-### wallfacer web
+### neutron web
 
 Start a server for several people. They sign in to it with an account that they already have, belong to organizations, and connect their computers, on each of which a Neutron of their own runs. [Comments on specs](comments.md#in-a-team) go over the server, and it keeps the [boards that a team shares](team.md). It runs no tasks. How to set one up is in [Plan](plan.md#running-a-server).
 
 ```
-wallfacer web [flags]
-wallfacer web backup [file]
-wallfacer web restore <file>
+neutron web [flags]
+neutron web backup [file]
+neutron web restore <file>
 ```
 
 | Flag | Env var | Default | Description |
@@ -405,7 +405,7 @@ Put the server behind a proxy that adds HTTPS and lets WebSocket connections thr
 
 #### A second process that stands by
 
-`wallfacer web` can run twice with the same `WALLFACER_DATABASE_URL` and the same settings, for example on two computers. One serves. The other stands by, and takes over within about a second when the first is stopped, crashes or loses its connection to the database. When the computer of the first is gone without a word, it takes 20 seconds, and with PostgreSQL 13 or older much longer. The connected computers and open pages connect again by themselves.
+`neutron web` can run twice with the same `WALLFACER_DATABASE_URL` and the same settings, for example on two computers. One serves. The other stands by, and takes over within about a second when the first is stopped, crashes or loses its connection to the database. When the computer of the first is gone without a word, it takes 20 seconds, and with PostgreSQL 13 or older much longer. The connected computers and open pages connect again by themselves.
 
 | Address | The one that serves | One that stands by |
 |---|---|---|
@@ -421,14 +421,14 @@ Without a database, do not run a second process. Each would have people and comm
 
 #### Backup of a server
 
-`wallfacer web backup` writes the whole database into one file. The server can run meanwhile. The command takes the database from `WALLFACER_DATABASE_URL`, as the server does. Without a name, the file goes into the folder in which you are. A file that is there already is never replaced.
+`neutron web backup` writes the whole database into one file. The server can run meanwhile. The command takes the database from `WALLFACER_DATABASE_URL`, as the server does. Without a name, the file goes into the folder in which you are. A file that is there already is never replaced.
 
 To have one each day, set `WALLFACER_BACKUP_DIR` to a folder for this server alone. The last seven stay. When one fails, the log says so, and the server tries again after an hour.
 
 To put a backup back:
 
 1. Create an empty database, and set `WALLFACER_DATABASE_URL` to it.
-2. Run `wallfacer web restore <file>`. Do this before a server uses the database: the command refuses one that has tables of a server already.
+2. Run `neutron web restore <file>`. Do this before a server uses the database: the command refuses one that has tables of a server already.
 3. Start the server with this database.
 
 Everything is as it was when the backup was made. People stay signed in and their computers connected. What was changed later is undone: whoever was removed from an organization after the backup is a member again, so remove them once more.
@@ -443,7 +443,7 @@ People sign in to the server with an account they already have. Google and GitHu
 
 | Variable | Default | Description |
 |---|---|---|
-| `WALLFACER_URL` | | Address at which people open the server, such as `https://wallfacer.example.com`. The services send the browser back to it, and the links of invitations begin with it |
+| `WALLFACER_URL` | | Address at which people open the server, such as `https://neutron.example.com`. The services send the browser back to it, and the links of invitations begin with it |
 | `WALLFACER_SIGNIN` | | Services to sign in with, in the order of their buttons: `google`, `github`, or a word of your own in letters and digits, such as `company` |
 | `WALLFACER_SIGNIN_<SERVICE>_CLIENT_ID` | | Client ID that the service gave you |
 | `WALLFACER_SIGNIN_<SERVICE>_CLIENT_SECRET` | | Client secret, where the service gave one. Google and GitHub always do |
@@ -453,7 +453,7 @@ People sign in to the server with an account they already have. Google and GitHu
 For example:
 
 ```
-WALLFACER_URL=https://wallfacer.example.com
+WALLFACER_URL=https://neutron.example.com
 WALLFACER_SIGNIN=google,github,company
 WALLFACER_SIGNIN_GOOGLE_CLIENT_ID=…
 WALLFACER_SIGNIN_GOOGLE_CLIENT_SECRET=…
@@ -474,7 +474,7 @@ A sign-in asks for the name, the email address and the picture of a person, and 
 
 1. Open the [Google Cloud console](https://console.cloud.google.com/auth/clients), choose or create a project, and set up its consent screen when asked. **Internal** lets in the people of your Google Workspace only. **External** lets in every Google account once the app is published, and until then the test users that you list.
 2. Under **Clients**, choose **Create client** and the type **Web application**.
-3. Under **Authorized redirect URIs**, enter `<WALLFACER_URL>/signin/google/callback`, such as `https://wallfacer.example.com/signin/google/callback`.
+3. Under **Authorized redirect URIs**, enter `<WALLFACER_URL>/signin/google/callback`, such as `https://neutron.example.com/signin/google/callback`.
 4. Copy the client ID and the client secret into the settings.
 
 Google accepts an address without `https://` only for `localhost`.
@@ -557,7 +557,7 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 
 | Variable | Default | Description |
 |---|---|---|
-| `WALLFACER_SERVER_API_KEY` | generated at `~/.wallfacer/server-api-key` | Require `Authorization: Bearer <key>` on API requests. A signed-in identity replaces the key for a client on the same machine only; a client on another host presents the key whether or not it is signed in. SSE endpoints accept `?token=`. Without a configured key, one is generated on the first start and the file path is logged; `wallfacer status` and the e2e scripts read it from there. The browser receives the key through the page only over a loopback connection, so a client on another host opens `http://<host>:<port>/?token=<key>` once |
+| `WALLFACER_SERVER_API_KEY` | generated at `~/.wallfacer/server-api-key` | Require `Authorization: Bearer <key>` on API requests. A signed-in identity replaces the key for a client on the same machine only; a client on another host presents the key whether or not it is signed in. SSE endpoints accept `?token=`. Without a configured key, one is generated on the first start and the file path is logged; `neutron status` and the e2e scripts read it from there. The browser receives the key through the page only over a loopback connection, so a client on another host opens `http://<host>:<port>/?token=<key>` once |
 | `WALLFACER_DRIFT_TESTER` | off | Experimental spec drift pipeline: on task completion, an assessment agent classifies the linked spec as complete or stale instead of completing it directly |
 | `WALLFACER_TOMBSTONE_RETENTION_DAYS` | `7` | Days soft-deleted tasks remain restorable from the Trash |
 | `WALLFACER_MAX_TURN_OUTPUT_BYTES` | `8388608` | Per-turn output budget; longer output is truncated (0 = unlimited) |
@@ -573,13 +573,13 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 
 ### Sign-in (OIDC)
 
-`wallfacer run` offers no sign-in unless one of these variables or `WALLFACER_COORDINATION_URL` is set. `AUTH_URL=https://auth.latere.ai` is enough for an account at latere.ai: what is not set is filled in for its public client, which has no secret. The variables are `AUTH_URL`, `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`, `AUTH_REDIRECT_URL`, `AUTH_COOKIE_KEY` (auto-generated at `~/.wallfacer/cookie-key` for the public client), `AUTH_AUDIENCE` (whom a token for the API has to be made out to, by default the client ID), `AUTH_ISSUER`, and `AUTH_JWKS_URL`.
+`neutron run` offers no sign-in unless one of these variables or `WALLFACER_COORDINATION_URL` is set. `AUTH_URL=https://auth.latere.ai` is enough for an account at latere.ai: what is not set is filled in for its public client, which has no secret. The variables are `AUTH_URL`, `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`, `AUTH_REDIRECT_URL`, `AUTH_COOKIE_KEY` (auto-generated at `~/.wallfacer/cookie-key` for the public client), `AUTH_AUDIENCE` (whom a token for the API has to be made out to, by default the client ID), `AUTH_ISSUER`, and `AUTH_JWKS_URL`.
 
-`AUTH_REDIRECT_URL` defaults to `http://localhost:<port>/callback` for the requested listen port. When that port is taken, for instance by another Neutron instance on the same machine, `wallfacer run` starts on a free port and the default callback URL no longer leads to it. Sign-in by browser redirect is off on such an instance: the server logs a warning at startup, and `/login` answers the error `redirect_sign_in_unavailable`. The console signs in and changes the organization with a code, which works on any port, as `wallfacer auth login` does. An explicitly set `AUTH_REDIRECT_URL` is used as given, whatever port the server is on.
+`AUTH_REDIRECT_URL` defaults to `http://localhost:<port>/callback` for the requested listen port. When that port is taken, for instance by another Neutron instance on the same machine, `neutron run` starts on a free port and the default callback URL no longer leads to it. Sign-in by browser redirect is off on such an instance: the server logs a warning at startup, and `/login` answers the error `redirect_sign_in_unavailable`. The console signs in and changes the organization with a code, which works on any port, as `neutron auth login` does. An explicitly set `AUTH_REDIRECT_URL` is used as given, whatever port the server is on.
 
 ### Flags as environment variables
 
-`LOG_FORMAT`, `ADDR`, `WALLFACER_HOME`, `DATA_DIR`, and `ENV_FILE` stand for the flags `-log-format`, `-addr`, `-home`, `-data` and `-env-file` of `wallfacer run`. Every command that has the flag reads the variable too.
+`LOG_FORMAT`, `ADDR`, `WALLFACER_HOME`, `DATA_DIR`, and `ENV_FILE` stand for the flags `-log-format`, `-addr`, `-home`, `-data` and `-env-file` of `neutron run`. Every command that has the flag reads the variable too.
 
 ## Files and locations
 

@@ -47,7 +47,7 @@ import (
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
-// Start starts everything behind `wallfacer run` and returns it with the
+// Start starts everything behind `neutron run` and returns it with the
 // listener bound and nothing served yet. The caller serves and shuts down. When
 // it fails, the workers it has started are stopped. It fails with
 // [running.Elsewhere] when a server has the same tasks already.
@@ -246,7 +246,7 @@ func (s serverSettings) lookup(key string) string { return envconfig.Lookup(s.fi
 // people. Without the switch that this version no longer has, it would be a
 // server for one person, which hands its key to everybody who comes through a
 // proxy on the same machine.
-var errForSeveralPeople = errors.New("WALLFACER_CLOUD is set, but `wallfacer run` is for the one person who uses this computer; remove the variable to start it that way")
+var errForSeveralPeople = errors.New("WALLFACER_CLOUD is set, but `neutron run` is for the one person who uses this computer; remove the variable to start it that way")
 
 // readSettings reads the env file and gives an instance without a server key
 // the one generated for it. A file that cannot be read is an error, since a

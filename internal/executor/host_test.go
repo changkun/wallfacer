@@ -92,7 +92,7 @@ func TestHostBackend_Launch_Argv(t *testing.T) {
 	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: bin, harness.Codex: bin}})
 
 	spec := Spec{
-		Name:    "wallfacer-test-argv",
+		Name:    "neutron-test-argv",
 		Harness: harness.Claude,
 		Prompt:  "hello world", Model: "sonnet-4-6",
 		Cwd: t.TempDir(),
@@ -121,7 +121,7 @@ func TestHostBackend_Launch_EnvMerge(t *testing.T) {
 	}
 
 	spec := Spec{
-		Name:    "wallfacer-test-envmerge",
+		Name:    "neutron-test-envmerge",
 		Harness: harness.Claude,
 		EnvFile: envFile,
 		Env:     map[string]string{"FAKEAGENT_B": "3", "FAKEAGENT_C": "4"},
@@ -155,7 +155,7 @@ func TestHostBackend_Launch_WorkDirIsUsed(t *testing.T) {
 	}
 
 	spec := Spec{
-		Name:    "wallfacer-test-workdir",
+		Name:    "neutron-test-workdir",
 		Harness: harness.Claude,
 		Prompt:  "hi",
 		Cwd:     wd,

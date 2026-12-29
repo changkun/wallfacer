@@ -43,7 +43,7 @@ func (r *Runner) AssessDrift(ctx context.Context, folder, specBody string, affec
 	run := agentRun{
 		role:   "drift",
 		prompt: prompt, folders: []string{folder},
-		labels: map[string]string{"wallfacer.task.activity": "drift_assessment"},
+		labels: map[string]string{"neutron.task.activity": "drift_assessment"},
 	}
 	run.readFrom(files)
 	out, err := r.ask(ctx, harness.Choice{}, run)

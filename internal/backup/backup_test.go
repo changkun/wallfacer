@@ -411,14 +411,14 @@ func TestARestoreOnTheSameComputer(t *testing.T) {
 	same(t, "what is aside", aside, before)
 }
 
-// The data and the settings are where the person has told `wallfacer run` to have them.
+// The data and the settings are where the person has told `neutron run` to have them.
 func TestARestoreIntoSeveralFolders(t *testing.T) {
 	made := save(t, aPlace(t), backup.Options{Secrets: true})
 	dir := t.TempDir()
-	p := backup.Place{Config: filepath.Join(dir, "config"), Data: filepath.Join(dir, "disk"), EnvFile: filepath.Join(dir, "etc", "wallfacer.env")}
+	p := backup.Place{Config: filepath.Join(dir, "config"), Data: filepath.Join(dir, "disk"), EnvFile: filepath.Join(dir, "etc", "neutron.env")}
 	write(t, dir, map[string]string{
 		"config/workspaces.json": "old", "config/data/old.json": "not in use", "disk/k/t/task.json": "old",
-		"etc/wallfacer.env": "A=old", "etc/other.conf": "of others", "etc/github.secret": "old",
+		"etc/neutron.env": "A=old", "etc/other.conf": "of others", "etc/github.secret": "old",
 	})
 	done, err := backup.Restore(t.Context(), p, made.File)
 	if err != nil {
@@ -428,12 +428,12 @@ func TestARestoreIntoSeveralFolders(t *testing.T) {
 		t.Fatalf("there are %d folders with what was there: %v", len(done.Aside), done.Aside)
 	}
 	got, want := filesIn(t, dir), map[string]string{
-		"config/data/old.json": "not in use", "etc/other.conf": "of others", "etc/wallfacer.env": envText,
+		"config/data/old.json": "not in use", "etc/other.conf": "of others", "etc/neutron.env": envText,
 	}
 	stamp := path.Base(filepath.ToSlash(done.Aside[0]))
 	want["config/"+stamp+"/workspaces.json"] = "old"
 	want["disk/"+stamp+"/k/t/task.json"] = "old"
-	want["etc/"+stamp+"/wallfacer.env"], want["etc/"+stamp+"/github.secret"] = "A=old", "old"
+	want["etc/"+stamp+"/neutron.env"], want["etc/"+stamp+"/github.secret"] = "A=old", "old"
 	for name, content := range merged(kept, secrets, map[string]string{".env.old": envText}) {
 		if rest, ok := strings.CutPrefix(name, "data/"); ok {
 			want["disk/"+rest] = content
@@ -569,8 +569,8 @@ func TestARestoreWhileAServerUsesTheFolder(t *testing.T) {
 func TestARestoreThatFailsInBetweenIsUndone(t *testing.T) {
 	made := save(t, aPlace(t), backup.Options{})
 	p := aPlace(t)
-	p.EnvFile = filepath.Join(p.Data, "wallfacer.env")
-	write(t, p.Data, map[string]string{"wallfacer.env": envText})
+	p.EnvFile = filepath.Join(p.Data, "neutron.env")
+	write(t, p.Data, map[string]string{"neutron.env": envText})
 	before := filesIn(t, p.Config)
 	if _, err := backup.Restore(t.Context(), p, made.File); err == nil {
 		t.Fatal("the test needs a restore that fails when it has moved something")

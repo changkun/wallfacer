@@ -20,7 +20,7 @@ import (
 
 // serverAPIKeyFile is the file under the config dir that holds the server
 // API key a local instance generates when WALLFACER_SERVER_API_KEY is unset.
-// Same-machine clients (`wallfacer status`, the e2e scripts) read it from
+// Same-machine clients (`neutron status`, the e2e scripts) read it from
 // there; the browser gets it injected into index.html on a loopback request.
 const serverAPIKeyFile = "server-api-key"
 

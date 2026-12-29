@@ -23,14 +23,14 @@ Anchor spec for **Cloud v1 (metadata coordination)**, the lead axis of the
 [latere-integration](../latere-integration.md) track. It settles where cloud
 metadata coordination lives (a separate Latere service, or a mode of
 Neutron's own server) in favor of a
-coordinator **run by Neutron's own program** (`wallfacer web`; the public one
+coordinator **run by Neutron's own program** (`neutron web`; the public one
 at wf.latere.ai was switched off in October 2026, so a team runs its own), and the [remote-control](../../identity/remote-control.md) open
 question ("how does a signed-in local instance announce itself?") in favor of a
 single outbound connection that every coordination capability rides.
 
 ## Problem
 
-A plain `wallfacer run` can sign in to auth.latere.ai, and a signed-in user's
+A plain `neutron run` can sign in to auth.latere.ai, and a signed-in user's
 records are tied to a principal (`CreatedBy` / `OrgID`). One thing uses that
 link across machines today: the comments on specs. Everything else stays between
 a local instance and its own user:
@@ -91,14 +91,14 @@ agent runtime. The coordinator does none of those. It
 coordinates **Neutron's own domain** (specs, tasks, board presence, the
 project graph) across a user's own instances. Coordinating your own concepts is
 Neutron-owned work, the same way the local server already coordinates one
-machine's tasks. It is what `wallfacer web` runs, not a new platform service.
+machine's tasks. It is what `neutron web` runs, not a new platform service.
 
 ## Architecture
 
 ```
- local wallfacer (laptop)  ──┐
- local wallfacer (desktop) ──┼──▶  outbound WSS to the comment server
- local wallfacer (teammate)──┘        (`wallfacer web`, the coordinator)
+ local neutron (laptop)  ──┐
+ local neutron (desktop) ──┼──▶  outbound WSS to the comment server
+ local neutron (teammate)──┘        (`neutron web`, the coordinator)
                                         ├─ presence registry (ephemeral)
                                         ├─ command router (remote control)
                                         ├─ metadata projection (per org)
@@ -134,7 +134,7 @@ flow are in [repo-identity](coordination-plane/repo-identity.md).
 
 ### Multiple replicas
 
-`wallfacer web` runs one replica today. The design is for several: an instance's WSS
+`neutron web` runs one replica today. The design is for several: an instance's WSS
 lands on one replica (its home) while presence and routing must span all of them.
 Cross-replica state then reuses the shared managed **Valkey** (`latere-valkey`): a TTL-refreshed instance
 index plus pub/sub fan-out, namespaced
@@ -164,9 +164,9 @@ Both topologies are supported and are just different clients of the same
 coordinator (decided: keep both as parallel deployments):
 
 - **Local-first sync (primary).** N teammates each run their own local
-  `wallfacer`, each connected outbound to the coordinator. Presence and
+  `neutron`, each connected outbound to the coordinator. Presence and
   collaboration aggregate across instances. This is the lead model.
-- **Hosted shared (alternative).** One `wallfacer web` serves an org and members
+- **Hosted shared (alternative).** One `neutron web` serves an org and members
   point browsers at it (the instance-per-org model in multi-user-collaboration).
   That hosted instance is itself one more coordinator client; its in-process
   presence and the coordinator's cross-instance presence reconcile to one list.
@@ -235,7 +235,7 @@ This plane is the one channel by which a **local instance phones home**.
   projection only. (Spec comments are the one scoped, paid-down exception.)
 - **Remote execution** (Axis B): a task running as a hosted agent session lives in
   the [hosted executor](topos-remote-executor.md) spec.
-- **A new Latere service.** The coordinator is a role of `wallfacer web`, not a new
+- **A new Latere service.** The coordinator is a role of `neutron web`, not a new
   standalone product and not a platform capability.
 - **CRDT / live-cursor co-editing of specs or prompts.** Comments are
   append-and-resolve, not collaborative text editing (see multi-user non-goals).
@@ -309,8 +309,8 @@ The **connection** (phase 1 transport) and **spec comments** (phase 4) are built
   (`frontend/src/plan`).
 
 The opt-in is persisted and defaults to **on for an instance with a login**; opt out
-with `WALLFACER_COORDINATION=0`. The gate governs each user's `wallfacer run`,
-not the `wallfacer web` coordinator.
+with `WALLFACER_COORDINATION=0`. The gate governs each user's `neutron run`,
+not the `neutron web` coordinator.
 
 **Presence, metadata projection, remote control, and the multi-replica
 directory** are not built. The coordinator keeps its registry of connected

@@ -29,10 +29,10 @@ curl -fsSL https://raw.githubusercontent.com/changkun/wallfacer/main/install.sh 
 ```
 
 ```bash
-wallfacer run
+neutron run
 ```
 
-You need Git and one account for the models, such as a Claude subscription or an OpenAI API key. `run` opens the console in the browser, where you choose the folder to work in. **Settings › Models** says what an account still needs. If something does not work, `wallfacer doctor` checks the setup. [Getting Started](docs/guide/getting-started.md) leads from there to the first finished task.
+You need Git and one account for the models, such as a Claude subscription or an OpenAI API key. `run` opens the console in the browser, where you choose the folder to work in. **Settings › Models** says what an account still needs. If something does not work, `neutron doctor` checks the setup. [Getting Started](docs/guide/getting-started.md) leads from there to the first finished task.
 
 ## How it works
 

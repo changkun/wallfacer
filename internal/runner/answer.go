@@ -39,7 +39,7 @@ func (r *Runner) Answer(ctx context.Context, turn AnswerTurn) (Answer, error) {
 	defer cancel()
 	out, err := r.ask(ctx, r.settings().ChoiceFor(turn.Activity), agentRun{
 		role: string(turn.Activity), prompt: turn.Prompt, folders: turn.Folders, need: harness.Need{Toolless: true}, alone: true, second: turn.Second,
-		labels: map[string]string{"wallfacer.task.activity": string(turn.Activity)},
+		labels: map[string]string{"neutron.task.activity": string(turn.Activity)},
 	})
 	if err != nil {
 		return Answer{}, err

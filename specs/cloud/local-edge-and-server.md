@@ -32,7 +32,7 @@ its own part around a shared core, lets people sign in through any provider, and
 gives Neutron organizations of its own.
 
 All six [steps](#steps) are built and can be used: each workspace has a board and an
-address of its own, the two parts are apart, people sign in to `wallfacer web` and belong
+address of its own, the two parts are apart, people sign in to `neutron web` and belong
 to organizations there, their computers join it, and one page shows what a team works on
 ([The Board of a Team](local-edge-and-server/team-board.md)).
 
@@ -64,7 +64,7 @@ As it was before this spec:
 
 | | Edge | Server |
 |---|---|---|
-| Started with | `wallfacer run` | `wallfacer web` |
+| Started with | `neutron run` | `neutron web` |
 | Is | Where the code is | Where people meet |
 | Owns | Checkouts, worktrees, agent processes, the commit queue, git and model credentials, the terminal | People, sessions, organizations, members, comments, messages, what a team sees of a board |
 | People | One | Up to about 50 in an organization |
@@ -93,7 +93,7 @@ that part.
 
 ### What was decided when it was built
 
-- **`WALLFACER_CLOUD` is gone, and `wallfacer run` refuses to start with it.** The edge
+- **`WALLFACER_CLOUD` is gone, and `neutron run` refuses to start with it.** The edge
   is for one person and gives its key to whoever comes from the same computer. Behind
   a proxy that is every visitor, so a server that was set up for several people must
   not start quietly as one for a single person.
@@ -261,7 +261,7 @@ missing without harm.
 
 The connection is one outbound WebSocket from the edge
 ([coordination plane](latere-integration/coordination-plane.md)), and the edge proves
-itself to the server and not to Latere. `wallfacer auth login --server <address>` opens
+itself to the server and not to Latere. `neutron auth login --server <address>` opens
 the server in a browser, the person confirms a code there, and the server gives
 the edge a token **of its own**. The coordinator needs no actor token from
 Latere, so comments work with each provider.
@@ -272,14 +272,14 @@ Latere, so comments work with each provider.
   joined a server uses that one and not `WALLFACER_COORDINATION_URL`. Joining another one
   leaves the first. Each token goes only to the server that it is for.
 - **Accounts at latere.ai keep working**, with an actor token as before, at each
-  `wallfacer web`. Their organizations are not those of the server, so the two kinds of
+  `neutron web`. Their organizations are not those of the server, so the two kinds of
   people do not see each other's comments.
 - **A login counts while the edge runs.** The edge reads what is kept and holds no copy.
   With another login, or none, the connection ends and the comments that came with it are
   dropped.
 - **The person at the console needs no sign-in** when the computer has joined. The key of
   the edge is what lets them in, and the token is that of the computer.
-- **`wallfacer run` offers no sign-in without settings** ([question 4](#open-questions)).
+- **`neutron run` offers no sign-in without settings** ([question 4](#open-questions)).
   One of the `AUTH_` variables or `WALLFACER_COORDINATION_URL` asks for one. A token of
   latere.ai that is left on the computer does not, because the `latere` command puts one
   there as well.
@@ -356,7 +356,7 @@ person's repositories is a connection of its own, kept on the edge:
 2. **Two parts.** Built. `internal/edge` and `internal/server`; the flag is gone.
 3. **Sign-in** with `oidc` and `github`, and Neutron's sessions. Built in
    `internal/signin`, `internal/server` and `frontend/src/server`, and served by
-   `wallfacer web` since 2026-12-25.
+   `neutron web` since 2026-12-25.
 4. **Organizations**, invitations and the switch. Built in the same places, with step 3.
 5. **Edges join a server** with its token; comments work for all providers. Built on
    2026-12-25: the server's half in `internal/server`, the edge's in
@@ -404,5 +404,5 @@ person's repositories is a connection of its own, kept on the edge:
 3. **Are workspaces that nobody looks at automated?** Answered: yes. Each board follows
    its own switches, and [one limit](#one-limit-for-the-whole-server) keeps the number of
    agents in bounds.
-4. **What does `wallfacer run` offer without settings?** Answered: nothing. An edge needs
+4. **What does `neutron run` offer without settings?** Answered: nothing. An edge needs
    no sign-in until it joins a server, and then it is the computer that has a token.

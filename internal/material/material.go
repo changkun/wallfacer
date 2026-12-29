@@ -75,7 +75,7 @@ func (f *Folder) make() error {
 	if f.path != "" {
 		return nil
 	}
-	path, err := os.MkdirTemp(f.parent, "wallfacer-material-*")
+	path, err := os.MkdirTemp(f.parent, "neutron-material-*")
 	if err != nil {
 		return fmt.Errorf("make a folder for what an agent has to read: %w", err)
 	}

@@ -30,11 +30,11 @@ func setupRunnerWithCmd(t testing.TB, workspaces []string, cmd agentCmd) (*store
 	// empty" errors. Manual cleanup with os.RemoveAll tolerates this race.
 	// Prefer /dev/shm (tmpfs) on Linux to avoid overlayfs ENOTEMPTY issues.
 	var dataDir string
-	if dir, err := os.MkdirTemp("/dev/shm", "wallfacer-test-*"); err == nil {
+	if dir, err := os.MkdirTemp("/dev/shm", "neutron-test-*"); err == nil {
 		dataDir = dir
 	} else {
 		var err2 error
-		dataDir, err2 = os.MkdirTemp("", "wallfacer-test-*")
+		dataDir, err2 = os.MkdirTemp("", "neutron-test-*")
 		if err2 != nil {
 			t.Fatal(err2)
 		}
@@ -800,8 +800,8 @@ func setupRunnerWithMockBackend(t testing.TB, workspaces []string, mock *MockSan
 func filterTaskCalls(calls []executor.Spec) []executor.Spec {
 	var filtered []executor.Spec
 	for _, c := range calls {
-		if strings.HasPrefix(c.Name, "wallfacer-oversight-") ||
-			strings.HasPrefix(c.Name, "wallfacer-title-") {
+		if strings.HasPrefix(c.Name, "neutron-oversight-") ||
+			strings.HasPrefix(c.Name, "neutron-title-") {
 			continue
 		}
 		filtered = append(filtered, c)

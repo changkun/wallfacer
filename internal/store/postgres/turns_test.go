@@ -34,7 +34,7 @@ func newGroup(t *testing.T, url string) *group {
 	return &group{t: t, url: url, serving: map[string]bool{}}
 }
 
-// A process takes its turns as `wallfacer web` does, until it is ended.
+// A process takes its turns as `neutron web` does, until it is ended.
 type process struct {
 	name    string
 	end     func()
@@ -255,7 +255,7 @@ func TestTurns_WithoutTheDatabase(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
 	heard := 0
-	err := NewTurns("postgres://u:p@127.0.0.1:1/wallfacer").Take(ctx, func(why error) {
+	err := NewTurns("postgres://u:p@127.0.0.1:1/neutron").Take(ctx, func(why error) {
 		if errors.Is(why, ErrAnother) {
 			t.Errorf("it says that another one serves: %v", why)
 		}

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package coordinator implements the coordination plane: what `wallfacer web`
+// Package coordinator implements the coordination plane: what `neutron web`
 // runs, and signed-in local Neutron instances connect to over a single
 // outbound WebSocket to share spec comments.
 //

@@ -18,7 +18,7 @@ dispatched_task_id: null
 > [Local edge and server](../cloud/local-edge-and-server.md) replaces this spec for a
 > server with several people: any provider with a discovery document, GitHub, and
 > sessions and organizations of Neutron's own, built in `internal/signin` and
-> `internal/server`. What is left here is the sign-in of `wallfacer run` itself, which
+> `internal/server`. What is left here is the sign-in of `neutron run` itself, which
 > knows latere.ai only.
 
 > The bring-your-own-cloud posture for the Latere identity and sandbox
@@ -46,7 +46,7 @@ login flow, without Neutron owning a parallel OIDC implementation.
 The platform `authkit/oidc` RP stays the only relying party; the work is
 to configure it (and, where it falls short, extend it upstream) so it
 can point at a non-latere.ai issuer. Signing in against
-`https://auth.latere.ai` stays the default: `wallfacer run` offers it through the
+`https://auth.latere.ai` stays the default: `neutron run` offers it through the
 public client with no configuration.
 
 ## Design space
@@ -121,7 +121,7 @@ Until this ships, self-hosted non-latere.ai deployments continue to
 use `WALLFACER_SERVER_API_KEY` as a single shared bearer token. Once
 this ships, a third issuer row opens up:
 
-| `AUTH_URL` | `wallfacer run` |
+| `AUTH_URL` | `neutron run` |
 |------------|-----------------|
 | (unset) | Anonymous board; sign-in to latere.ai offered through the public client |
 | `https://auth.latere.ai` | Same, with the configured client |

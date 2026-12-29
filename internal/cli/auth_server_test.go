@@ -17,10 +17,10 @@ import (
 	"latere.ai/x/wallfacer/internal/joining/client"
 )
 
-// connectPage is the page that `wallfacer auth login --server` shows.
+// connectPage is the page that `neutron auth login --server` shows.
 var connectPage = regexp.MustCompile(`https?://\S+/connect\?code=(\S+)`)
 
-// logInAt runs `wallfacer auth login --server` with the settings in dir, and has
+// logInAt runs `neutron auth login --server` with the settings in dir, and has
 // who confirm the code that it shows, in an organization. It returns what the
 // command printed.
 func logInAt(t *testing.T, dir string, who *visitor, organization string, args ...string) string {
@@ -86,7 +86,7 @@ func TestCommand_AuthLoginAtAServer(t *testing.T) {
 	ada := arrive(t, web, company, "Ada")
 	var team struct{ Slug string }
 	ada.ask(t, http.MethodPost, "/api/o", `{"name":"The Team"}`, &team)
-	dir := filepath.Join(t.TempDir(), "config") // `wallfacer run` was never started
+	dir := filepath.Join(t.TempDir(), "config") // `neutron run` was never started
 
 	printed := logInAt(t, dir, ada, team.Slug, "--name", "laptop")
 	contains(t, "login", printed, `as "laptop"`, "Connected to "+web.URL, "Ada", "The Team")
@@ -154,7 +154,7 @@ func TestCommand_AuthAtSeveralServers(t *testing.T) {
 	contains(t, "whoami", auth(dir, "whoami"), "organization: Guild")
 	for _, args := range [][]string{{"--server", "example.com"}, {web.URL}} {
 		code, out := runCommand(t, dir, []string{"ENV_FILE="}, append([]string{"auth", "logout"}, args...)...)
-		if code != 1 || !strings.Contains(out, "wallfacer auth logout: ") {
+		if code != 1 || !strings.Contains(out, "neutron auth logout: ") {
 			t.Errorf("%v: exit code %d, output %q", args, code, out)
 		}
 	}
@@ -192,7 +192,7 @@ func TestCommand_AuthWhenTheServerForgot(t *testing.T) {
 	dir := t.TempDir()
 	logInAt(t, dir, ada, "ada")
 	ada.ask(t, http.MethodDelete, "/api/me/computers/"+ada.computers(t)[0].ID, "", nil)
-	contains(t, "whoami", auth(dir, "whoami"), "No longer connected to "+web.URL, "wallfacer auth login --server "+web.URL)
+	contains(t, "whoami", auth(dir, "whoami"), "No longer connected to "+web.URL, "neutron auth login --server "+web.URL)
 
 	contains(t, "logout", auth(dir, "logout", "--server"), "Disconnected from "+web.URL) // which is no error
 
@@ -238,10 +238,10 @@ func TestCommand_AuthLoginAtAServerWithoutASignIn(t *testing.T) {
 	for address, want := range map[string]string{
 		web.URL:              "WALLFACER_SIGNIN",
 		"http://127.0.0.1:1": "http://127.0.0.1:1 does not answer",
-		"example.com":        "such as https://wallfacer.example.com",
+		"example.com":        "such as https://neutron.example.com",
 	} {
 		code, out := runCommand(t, t.TempDir(), []string{"ENV_FILE="}, "auth", "login", "--no-browser", "--server", address)
-		if code != 1 || !strings.Contains(out, "wallfacer auth login: ") || !strings.Contains(out, want) {
+		if code != 1 || !strings.Contains(out, "neutron auth login: ") || !strings.Contains(out, want) {
 			t.Errorf("%s: exit code %d, want 1 and %q; output:\n%s", address, code, want, out)
 		}
 	}

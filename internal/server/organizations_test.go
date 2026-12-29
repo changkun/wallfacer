@@ -176,7 +176,7 @@ func TestRoutes_RefuseOtherWebsites(t *testing.T) {
 // the origin of a page in small letters and without the usual port.
 func TestRoutes_KnowTheirOwnPages(t *testing.T) {
 	for address, want := range map[string]int{
-		"https://wallfacer.example.com":   http.StatusNoContent,
+		"https://neutron.example.com":     http.StatusNoContent,
 		"https://Neutron.Example.com:443": http.StatusNoContent,
 		"https://other.example.com":       http.StatusForbidden,
 	} {
@@ -187,11 +187,11 @@ func TestRoutes_KnowTheirOwnPages(t *testing.T) {
 		mux := http.NewServeMux()
 		s.Mount(mux)
 		req := httptest.NewRequest("POST", "http://10.0.0.7:8080/api/signout", nil)
-		req.Header.Set("Origin", "https://wallfacer.example.com")
+		req.Header.Set("Origin", "https://neutron.example.com")
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, req)
 		if w.Code != want {
-			t.Errorf("a page of https://wallfacer.example.com at %s: %d, want %d", address, w.Code, want)
+			t.Errorf("a page of https://neutron.example.com at %s: %d, want %d", address, w.Code, want)
 		}
 	}
 }

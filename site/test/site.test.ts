@@ -15,7 +15,7 @@ let css: string; // as it is published, with the colors of the console before th
 const own = await Bun.file(resolve(import.meta.dir, '../src/style.css')).text();
 
 beforeAll(async () => {
-  out = await mkdtemp(join(tmpdir(), 'wallfacer-site-'));
+  out = await mkdtemp(join(tmpdir(), 'neutron-site-'));
   pages = await build(out);
   css = await Bun.file(join(out, 'a', (await readdir(join(out, 'a'))).find((f) => f.startsWith('style.'))!)).text();
 }, 60_000); // the limit of a test is too short for it on a computer with much to do
@@ -93,7 +93,7 @@ describe('both languages', () => {
     expect(outline(zh)).toEqual(outline(en));
   });
   test('have a switch behind every step that Neutron can take over', () => {
-    const idle = en.autonomy.switches.filter((s) => !en.autonomy.steps.some((step) => doerOf(step.id, [s.id]) === 'wallfacer'));
+    const idle = en.autonomy.switches.filter((s) => !en.autonomy.steps.some((step) => doerOf(step.id, [s.id]) === 'neutron'));
     expect(idle).toEqual([]);
   });
   // Without its script the page still has to be right about the switches that are on when it opens.
@@ -107,7 +107,7 @@ describe('both languages', () => {
     }
   });
   test('say that nobody checks a task when only Submit is on', () => {
-    expect([['submit'], ['submit', 'test'], ['submit', 'review'], []].map((on) => doerOf('check', on))).toEqual(['nobody', 'wallfacer', 'wallfacer', 'you']);
+    expect([['submit'], ['submit', 'test'], ['submit', 'review'], []].map((on) => doerOf('check', on))).toEqual(['nobody', 'neutron', 'neutron', 'you']);
   });
 });
 

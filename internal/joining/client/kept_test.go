@@ -82,7 +82,7 @@ func filesIn(t *testing.T, dir string) []os.DirEntry {
 func TestKept(t *testing.T) {
 	server, left := aServer(t, http.StatusNoContent)
 	other, leftOther := aServer(t, http.StatusNoContent)
-	dir := filepath.Join(t.TempDir(), "new") // before the first `wallfacer run`
+	dir := filepath.Join(t.TempDir(), "new") // before the first `neutron run`
 	kept := In(filepath.Join(dir, ".env"))
 	has(t, "before anything was kept", kept)
 	want := in(server, "e-1", "o-1")
@@ -238,7 +238,7 @@ func TestKept_ThatCannotBeRead(t *testing.T) {
 	if all, err := kept.Memberships(); len(all) > 0 || err == nil {
 		t.Errorf("joined %v, %v", all, err)
 	}
-	if _, err := kept.Save(t.Context(), in("https://wallfacer.example.com", "e-1", "o-1"), "t-1"); err == nil {
+	if _, err := kept.Save(t.Context(), in("https://neutron.example.com", "e-1", "o-1"), "t-1"); err == nil {
 		t.Error("what cannot be read is written over")
 	}
 	if err := kept.Leave(t.Context(), Membership{}); err == nil {
@@ -266,7 +266,7 @@ func blocked(t *testing.T, name string) (dir string) {
 func TestKept_SaysThatNothingWasWritten(t *testing.T) {
 	dir := blocked(t, "server.json")
 	kept := In(filepath.Join(dir, ".env"))
-	if _, err := kept.Save(t.Context(), in("https://wallfacer.example.com", "e-1", "o-1"), "t-1"); err == nil {
+	if _, err := kept.Save(t.Context(), in("https://neutron.example.com", "e-1", "o-1"), "t-1"); err == nil {
 		t.Error("an organization that was not written counts as kept")
 	}
 	if err := kept.Forget(); err == nil {
@@ -308,7 +308,7 @@ func TestKept_WithoutATokenThereIsNoOrganization(t *testing.T) {
 	// The settings say where secrets are, so without them there is no place for one.
 	dir = blocked(t, ".env")
 	kept = In(filepath.Join(dir, ".env"))
-	if _, err := kept.Save(t.Context(), in("https://wallfacer.example.com", "e-1", "o-1"), "t-1"); err == nil {
+	if _, err := kept.Save(t.Context(), in("https://neutron.example.com", "e-1", "o-1"), "t-1"); err == nil {
 		t.Error("a token that was not written counts as kept")
 	}
 	has(t, "without a token", kept)

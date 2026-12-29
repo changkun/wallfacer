@@ -169,7 +169,7 @@ func couldBecome(from spec.Status) string {
 	return fmt.Sprintf("The spec is %s and can become %s.", from, sentence.List(next, "or"))
 }
 
-// checkFormInChat is /validate, and finds what `wallfacer spec validate` finds.
+// checkFormInChat is /validate, and finds what `neutron spec validate` finds.
 func (b *Board) checkFormInChat(_ context.Context, t *agentTurn, _ string) *agentsession.Message {
 	f, found := spec.Find(t.workspaces, t.focusedSpec)
 	if !found {

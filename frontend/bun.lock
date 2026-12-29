@@ -3,7 +3,7 @@
   "configVersion": 0,
   "workspaces": {
     "": {
-      "name": "wallfacer-web",
+      "name": "neutron-web",
       "dependencies": {
         "@codemirror/commands": "^6.8.0",
         "@codemirror/lang-markdown": "^6.5.0",

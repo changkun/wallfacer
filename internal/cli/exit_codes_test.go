@@ -92,7 +92,7 @@ func TestCommand_ExitCodes(t *testing.T) {
 		code int
 		want string
 	}{
-		{name: "spec alone", args: []string{"spec"}, code: 2, want: "Usage: wallfacer spec"},
+		{name: "spec alone", args: []string{"spec"}, code: 2, want: "Usage: neutron spec"},
 		{name: "unknown spec command", args: []string{"spec", "fold"}, code: 2, want: `unknown subcommand "fold"`},
 		{name: "a spec with an error", args: []string{"spec", "validate", "-specs-dir", "broken"}, code: 1, want: `invalid status "nonsense"`},
 		{name: "a spec that does not parse", args: []string{"spec", "validate", "-specs-dir", "unparsed"}, code: 1, want: "specs/local/bad.md"},
@@ -100,23 +100,23 @@ func TestCommand_ExitCodes(t *testing.T) {
 		{name: "a specs root that is missing", args: []string{"spec", "validate", "-specs-dir", "spces"}, code: 2, want: "specs directory:"},
 		{name: "a spec file that is missing", args: []string{"spec", "validate", "specs/local/tehre.md"}, code: 2, want: "no spec file specs/local/tehre.md"},
 		{name: "a specs root that is a file", args: []string{"spec", "validate", "-specs-dir", "specs/local/there.md"}, code: 2, want: "build tree from"},
-		{name: "new without a path", args: []string{"spec", "new"}, code: 2, want: "Usage: wallfacer spec new"},
+		{name: "new without a path", args: []string{"spec", "new"}, code: 2, want: "Usage: neutron spec new"},
 		{name: "new over a file", args: []string{"spec", "new", "specs/local/there.md"}, code: 1, want: "already exists"},
 		{name: "new with a bad status", args: []string{"spec", "new", "-status", "nonsense", "specs/local/x.md"}, code: 2, want: "nonsense"},
-		{name: "backup into two files", args: []string{"backup", "a.zip", "b.zip"}, code: 2, want: "Usage: wallfacer backup [flags] [file]"},
+		{name: "backup into two files", args: []string{"backup", "a.zip", "b.zip"}, code: 2, want: "Usage: neutron backup [flags] [file]"},
 		{name: "backup over a file", args: []string{"backup", "env"}, code: 1, want: "file already exists"},
 		{name: "backup into the folder itself", args: []string{"backup", "config"}, code: 1, want: "the folder is part of what is saved"},
-		{name: "restore of nothing", args: []string{"restore"}, code: 2, want: "Usage: wallfacer restore [flags] <file>"},
+		{name: "restore of nothing", args: []string{"restore"}, code: 2, want: "Usage: neutron restore [flags] <file>"},
 		{name: "restore of another file", args: []string{"restore", "env"}, code: 1, want: "the file is not a complete backup of Neutron"},
-		{name: "auth alone", args: []string{"auth"}, code: 2, want: "wallfacer auth login"},
+		{name: "auth alone", args: []string{"auth"}, code: 2, want: "neutron auth login"},
 		{name: "unknown auth command", args: []string{"auth", "fold"}, code: 2, want: `unknown command "fold"`},
-		{name: "login without a client", args: []string{"auth", "login", "-no-browser", "-client-id="}, code: 1, want: "wallfacer auth login: oidc: missing AuthURL or ClientID"},
+		{name: "login without a client", args: []string{"auth", "login", "-no-browser", "-client-id="}, code: 1, want: "neutron auth login: oidc: missing AuthURL or ClientID"},
 		{name: "login for two contexts", args: []string{"auth", "login", "--no-browser", "--auth-url=http://127.0.0.1:1", "--personal", "--org=org-1"}, code: 1, want: "--personal and --org"},
-		{name: "web with a command that is none", args: []string{"web", "fold"}, code: 2, want: "wallfacer web backup [file]"},
-		{name: "web backup into two files", args: []string{"web", "backup", "a.zip", "b.zip"}, code: 2, want: "Usage: wallfacer web backup [file]"},
-		{name: "web backup of nothing", args: []string{"web", "backup"}, env: []string{"WALLFACER_DATABASE_URL="}, code: 1, want: "wallfacer web backup: WALLFACER_DATABASE_URL is not set"},
+		{name: "web with a command that is none", args: []string{"web", "fold"}, code: 2, want: "neutron web backup [file]"},
+		{name: "web backup into two files", args: []string{"web", "backup", "a.zip", "b.zip"}, code: 2, want: "Usage: neutron web backup [file]"},
+		{name: "web backup of nothing", args: []string{"web", "backup"}, env: []string{"WALLFACER_DATABASE_URL="}, code: 1, want: "neutron web backup: WALLFACER_DATABASE_URL is not set"},
 		{name: "web backup over a file", args: []string{"web", "backup", "env"}, env: []string{"WALLFACER_DATABASE_URL=postgres://127.0.0.1:1/none"}, code: 1, want: "file already exists"},
-		{name: "web restore of nothing", args: []string{"web", "restore"}, code: 2, want: "Usage: wallfacer web restore <file>"},
+		{name: "web restore of nothing", args: []string{"web", "restore"}, code: 2, want: "Usage: neutron web restore <file>"},
 		{name: "web restore of another file", args: []string{"web", "restore", "env"}, env: []string{"WALLFACER_DATABASE_URL=postgres://127.0.0.1:1/none"}, code: 1, want: "the file is not a complete backup of a server"},
 		{name: "web on a taken address", args: []string{"web", "-addr", occupied.Addr().String()}, env: []string{"WALLFACERD_ADDR=", "WALLFACER_DATABASE_URL=", "AUTH_CLIENT_ID="}, code: 1, want: "server error"},
 		{name: "web with a sign-in that is not set up", args: []string{"web", "-addr", "127.0.0.1:0"}, env: []string{"WALLFACER_URL=", "WALLFACER_SIGNIN=company"}, code: 1, want: "WALLFACER_SIGNIN_COMPANY_ISSUER"},
@@ -186,7 +186,7 @@ func TestCommand_AuthExitsOnAnUnreadableSignIn(t *testing.T) {
 	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if code, out := runCommand(t, t.TempDir(), nil, "auth", "whoami"); code != 1 || !strings.Contains(out, "wallfacer auth whoami:") || !strings.Contains(out, "parse token") {
+	if code, out := runCommand(t, t.TempDir(), nil, "auth", "whoami"); code != 1 || !strings.Contains(out, "neutron auth whoami:") || !strings.Contains(out, "parse token") {
 		t.Errorf("whoami: exit code %d, want 1 and the parse error; output:\n%s", code, out)
 	}
 
@@ -197,7 +197,7 @@ func TestCommand_AuthExitsOnAnUnreadableSignIn(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(path, "kept"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if code, out := runCommand(t, t.TempDir(), nil, "auth", "logout"); code != 1 || !strings.Contains(out, "wallfacer auth logout:") || strings.Contains(out, "Signed out") {
+	if code, out := runCommand(t, t.TempDir(), nil, "auth", "logout"); code != 1 || !strings.Contains(out, "neutron auth logout:") || strings.Contains(out, "Signed out") {
 		t.Errorf("logout: exit code %d, want 1 and no success; output:\n%s", code, out)
 	}
 }

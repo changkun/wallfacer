@@ -146,7 +146,7 @@ A server keeps the tasks of its data folder in memory and writes them from there
 - `server.lock` is locked as long as the server runs. The system releases the lock of a process that dies.
 - `address` has the address of the console, from the moment the server listens until it begins to end.
 
-`running.Take` gives the folder to a new server. When another one has it and answers at its address, it fails with `Elsewhere`, and `wallfacer run` opens that address and ends. Otherwise the other server is starting or ending, or was killed a moment ago and the system still holds its lock. So `Take` tries again for 15 seconds, and then fails with `ErrBusy`. It comes before everything else that reads or changes the folder, so that a new version can wait for the server that it replaces before it [converts](#what-earlier-versions-have-stored) anything.
+`running.Take` gives the folder to a new server. When another one has it and answers at its address, it fails with `Elsewhere`, and `neutron run` opens that address and ends. Otherwise the other server is starting or ending, or was killed a moment ago and the system still holds its lock. So `Take` tries again for 15 seconds, and then fails with `ErrBusy`. It comes before everything else that reads or changes the folder, so that a new version can wait for the server that it replaces before it [converts](#what-earlier-versions-have-stored) anything.
 
 A disk that has no locks is no reason not to start: the log then warns, and nothing keeps a second server away. The lock covers the data folder only. Two servers with the same settings and other data (`-data`) share the chats of the settings folder, and nothing keeps them apart there.
 
@@ -263,7 +263,7 @@ The Analytics page reads two sources: the turns in `turn-usage.jsonl` and the ch
 
 ## Backups
 
-`internal/backup` saves the whole of `~/.wallfacer` in one zip and puts it back. `wallfacer backup`, `wallfacer restore` and **Settings › Backup** use it. The reasons are in `specs/local/backup.md`.
+`internal/backup` saves the whole of `~/.wallfacer` in one zip and puts it back. `neutron backup`, `neutron restore` and **Settings › Backup** use it. The reasons are in `specs/local/backup.md`.
 
 **A new file is saved by default.** `leftOut` in `place.go` names what stays out: what can be made again, what belongs to this computer, and secrets. Whoever adds a file with a secret to the folder either gives it the ending `.secret`, which `envconfig.Secret` does, or names it there. Only then is it in no backup. For a secret in the keyring, add its name to `SecretNames` in `internal/edge/secretnames.go`; the keyring cannot be listed, so `--with-secrets` would miss it.
 
@@ -285,7 +285,7 @@ The server holds a shared lock on `~/.wallfacer/server.lock` from its start to i
 
 ### A server for several people
 
-`wallfacer web backup` and `wallfacer web restore` are `Save` and `Restore` in `internal/store/postgres/backup.go`. The zip has `wallfacer-server-backup.json` first, with the version of the tables and their columns, and then one file for each table in the text format of `COPY`. Both directions pass the rows on without keeping them.
+`neutron web backup` and `neutron web restore` are `Save` and `Restore` in `internal/store/postgres/backup.go`. The zip has `wallfacer-server-backup.json` first, with the version of the tables and their columns, and then one file for each table in the text format of `COPY`. Both directions pass the rows on without keeping them.
 
 - **One moment.** All tables are read in one transaction with `REPEATABLE READ`. It first locks `schema_migrations`, so an update of the tables waits until the backup is done.
 - **All or nothing.** `Restore` makes the tables with the migrations up to the version of the file, fills them, and runs the later migrations, all in one transaction. It runs the SQL of the migrations itself, because golang-migrate commits after each. So a migration must be able to run in a transaction. An older file becomes what an update makes of the database that it was made of, which `TestBackup_OfEachVersion` checks for every version.
@@ -296,7 +296,7 @@ The server holds a shared lock on `~/.wallfacer/server.lock` from its start to i
 
 Only `internal/migrate` knows the forms of earlier versions. It converts everything once, at the first start of a new version, and all other code reads the present form alone. The reasons and the list of what is converted are in `specs/local/stored-format.md`.
 
-`edge.Convert` runs it, before the server reads anything and before `wallfacer backup` does. `wallfacer auth` converts only which organizations the computer has joined. `wallfacer doctor` changes nothing and says when a conversion is due.
+`edge.Convert` runs it, before the server reads anything and before `neutron backup` does. `neutron auth` converts only which organizations the computer has joined. `neutron doctor` changes nothing and says when a conversion is due.
 
 **What says that it is done.** `format.json` in `~/.wallfacer` and in the folder of the tasks has the number of the form, which is `format` in `migrate.go`. A lower or missing number starts the conversion, and a higher one ends the start with `ErrNewer`. The settings and `server.json` have no number, because `--env-file` can name another file at each start. They are converted when they have something of an earlier form. The drawings are, when there is a file `whiteboard.json`.
 
@@ -305,7 +305,7 @@ Only `internal/migrate` knows the forms of earlier versions. It converts everyth
 - **Each step looks at what is in a file**, not at the version that wrote it. Doing it again changes nothing, so it can be cut short. The number is written last.
 - **What is replaced or removed is kept** in `before-migration-<time>/` in the same folder, at its path. Of the settings only the lines that went are there, because the others can be keys. What goes from the keyring of the system is not kept, because whoever uses it wants no secret in a file. No backup contains this folder, and nothing deletes it.
 - **A failure ends the start.** The rest of the server cannot read an earlier form. Only what is in a locked keyring waits for the next start.
-- **It has the folder alone**, by the [lock that a restore takes](#restoring). While another Neutron runs, it ends with `ErrInUse`. Up to version 0.8 a server holds no lock, so `edge.IsServed` asks at the address where this one would listen, with the key of the folder. `wallfacer restore` asks too. One that listens elsewhere is not noticed.
+- **It has the folder alone**, by the [lock that a restore takes](#restoring). While another Neutron runs, it ends with `ErrInUse`. Up to version 0.8 a server holds no lock, so `edge.IsServed` asks at the address where this one would listen, with the key of the folder. `neutron restore` asks too. One that listens elsewhere is not noticed.
 - **The steps name fields as text** and do not use the types of other packages, because those change later and the earlier forms do not.
 
 To change a form:
