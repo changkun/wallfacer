@@ -1,13 +1,16 @@
 <script setup lang="ts">
-// The files of the workspace: the list at the side, and beside it what is open, under one tab
-// each. The address names the file on top and the line to go to, so that any screen can lead
+// The files of the workspace: the list at the side, and beside it what is open, with one tab
+// each in the bar. The address names the file on top and the line to go to, so that any screen can lead
 // to a place in the code.
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { useSubject } from '../chat/subject';
 import { useFileComments } from '../comments/fileComments';
 import { isPath, within } from '../lib/paths';
+import { useMedia } from '../lib/useSize';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppIcon from '../ui/AppIcon.vue';
+import InBar from '../ui/InBar.vue';
 import PaneEdge from '../ui/PaneEdge.vue';
 import PaneRail from '../ui/PaneRail.vue';
 import { usePaneWidth } from '../ui/paneWidth';
@@ -36,7 +39,9 @@ const asked = computed(() => (typeof route.query.file === 'string' ? route.query
 // An agent names a file from the first folder on, which is where it works.
 const named = computed(() => (asked.value ? within(asked.value, isPath(asked.value) ? workspace.openable : workspace.folders.slice(0, 1)) : null));
 /** A narrow window has room for one of them: the list, or what is open. */
+const narrow = useMedia('(max-width: 900px)');
 const listing = ref(!asked.value);
+const opened = computed(() => !(narrow.value && listing.value));
 
 tabs.restore();
 watch(() => route.query, () => {
@@ -61,17 +66,26 @@ function follow() {
 }
 watch([() => tabs.activeId, () => workspace.id], follow);
 watch(() => tabs.find(tabs.activeId), (tab) => { if (tab && workspace.folders.includes(tab.workspace)) tree.reveal(tab.workspace, tab.path); }, { immediate: true });
+
+useSubject(() => {
+  const tab = opened.value ? tabs.find(tabs.activeId) : undefined;
+  if (!tab) return null;
+  const text = `@${tree.placeOf(tab.workspace, tab.path)}`;
+  return { kind: 'file', id: tab.path, name: tabs.labelFor(tab), give: async () => ({ text }) };
+});
 </script>
 
 <template>
+  <InBar v-if="opened" place="beside">
+    <button v-if="narrow" type="button" class="icon-btn" title="All files" aria-label="All files" @click="listing = true"><AppIcon name="back" /></button>
+    <EditorTabStrip />
+  </InBar>
   <div class="files under-bar" :class="{ 'files--listing': listing }">
     <FilesList v-show="!pane.folded.value" class="files__list" :style="{ '--list-width': `${pane.width.value}px` }" @chosen="listing = false" @fold="pane.fold(true)" />
     <PaneEdge v-show="!pane.folded.value" class="files__edge" :edge="pane.edge" />
     <PaneRail class="files__rail" :pane="pane" />
     <main class="files__open">
-      <button type="button" class="files__back btn quiet" @click="listing = true"><AppIcon name="back" :size="13" /> All files</button>
-      <EditorTabStrip />
-      <FileEditor v-for="tab in tabs.tabs" v-show="tabs.activeId === tab.path" :key="tab.path" :path="tab.path" />
+      <FileEditor v-for="tab in tabs.tabs" v-show="tabs.activeId === tab.path" :key="tab.path" :path="tab.path" :on-top="opened && tabs.activeId === tab.path" />
       <p v-if="asked && !named" class="files__none" role="alert">{{ asked }} is not in a folder of this workspace.</p>
       <p v-else-if="!tabs.tabs.length" class="files__none">Choose a file to read or change it.</p>
     </main>
@@ -105,11 +119,6 @@ watch(() => tabs.find(tabs.activeId), (tab) => { if (tab && workspace.folders.in
   color: var(--ink-3);
   text-align: center;
 }
-.files__back {
-  display: none;
-  align-self: flex-start;
-  margin: 4px 6px;
-}
 @media (max-width: 900px) {
   .files__edge,
   .files .files__rail,
@@ -121,9 +130,6 @@ watch(() => tabs.find(tabs.activeId), (tab) => { if (tab && workspace.folders.in
     display: flex !important;
     width: 100%;
     border-right: none;
-  }
-  .files__back {
-    display: inline-flex;
   }
 }
 </style>

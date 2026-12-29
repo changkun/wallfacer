@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The open files as tabs, above what they show.
+// The open files as tabs, in the bar over what they show.
 import { nextTick, ref, watch } from 'vue';
 import { basename, parentOf } from '../lib/paths';
 import AppIcon from '../ui/AppIcon.vue';
@@ -59,17 +59,12 @@ async function onKey(e: KeyboardEvent, id: string) {
 
 <style scoped>
 .editor-tabs {
-  flex: none;
   display: flex;
   align-items: center;
   gap: 2px;
-  box-sizing: border-box;
-  height: 36px;
-  padding: 0 8px;
+  min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
-  background: var(--bg-sunk);
-  border-bottom: 1px solid var(--rule);
   scrollbar-width: none;
 }
 .editor-tabs::-webkit-scrollbar {
@@ -80,7 +75,7 @@ async function onKey(e: KeyboardEvent, id: string) {
   display: flex;
   align-items: center;
   max-width: 220px;
-  height: 26px;
+  height: 28px;
   padding-right: 4px;
   border-radius: var(--r-sm);
   color: var(--ink-3);

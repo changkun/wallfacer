@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// One open file: what it is called, whether it is saved, and its text, or what a
-// browser makes of it. When the file was changed by someone else meanwhile, it says
+// One open file: whether it is saved and its tools, which are in the bar while it is on top,
+// and its text, or what a browser makes of it. When the file was changed by someone else meanwhile, it says
 // so and waits for the person to choose.
 import { computed, nextTick, ref, watch } from 'vue';
 import CommentCard from '../comments/CommentCard.vue';
@@ -10,7 +10,10 @@ import { bytes, time } from '../lib/format';
 import { basename } from '../lib/paths';
 import AppDialog from '../ui/AppDialog.vue';
 import AppIcon from '../ui/AppIcon.vue';
+import type { MenuItem } from '../ui/AppMenu.vue';
 import AppSegments from '../ui/AppSegments.vue';
+import { barIsTight } from '../ui/bar';
+import InBar from '../ui/InBar.vue';
 import LoadingLines from '../ui/LoadingLines.vue';
 import { hint } from '../ui/shortcuts';
 import DiffFileView from '../task/open/DiffFileView.vue';
@@ -19,12 +22,12 @@ import { compare } from './compare';
 import { useEditorTabsStore } from './editorTabs';
 import { useFileTreeStore } from './fileTree';
 import { useCommentsHere } from './commentsHere';
-import PageActions from './PageActions.vue';
+import PageMenu from './PageMenu.vue';
 import { usePagesStore } from './pages';
 import PageView from './PageView.vue';
 import PictureView from './PictureView.vue';
 
-const props = defineProps<{ path: string }>();
+const props = defineProps<{ path: string; /** It is the one that is seen. */ onTop: boolean }>();
 const tabs = useEditorTabsStore();
 const tree = useFileTreeStore();
 
@@ -45,6 +48,8 @@ const page = computed(() => pages.at(props.path));
 const isKept = computed(() => !!page.value && pages.isKept(page.value));
 const look = ref<'page' | 'source'>('page');
 const LOOKS = computed(() => [{ value: 'page', label: page.value && pages.isWebPage(page.value) ? 'Page' : 'Picture' }, { value: 'source', label: 'Source' }] as const);
+/** Where the bar has no room for the choice beside the menu, it is in it. */
+const looks = computed<MenuItem[]>(() => (barIsTight.value && tab.value?.state === 'text' ? LOOKS.value.map(({ value, label }) => ({ id: value, label, checked: look.value === value })) : []));
 // A page can be too long for the editor, and a picture has no text.
 const asPage = computed(() => page.value && (look.value === 'page' || ['failed', 'binary'].includes(tab.value?.state ?? '')));
 // A line, and a place to write in, are only in the source.
@@ -70,19 +75,18 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
 
 <template>
   <section v-if="tab" class="file-editor" :aria-label="name">
-    <header>
-      <span class="file-editor__path" :title="tab.path"><bdi v-if="!isKept">{{ tree.placeOf(tab.workspace, tab.path) }}</bdi></span>
-      <span class="file-editor__said" role="status">{{ said }}</span>
+    <InBar v-if="onTop" place="tools">
+      <span class="file-editor__said topbar__yields" :class="{ 'file-editor__said--heard': barIsTight }" role="status" :title="said">{{ said }}</span>
       <!-- It comes and goes, so it stands before what stays. -->
       <button
-        v-if="tab.state === 'text' && (!asPage || edited)" type="button" class="btn sm" :disabled="!edited || tab.saving || !!tab.disk"
+        v-if="tab.state === 'text' && (!asPage || edited)" type="button" class="btn ghost" :disabled="!edited || tab.saving || !!tab.disk"
         :title="`Save (${hint('save')})`" @click="tabs.save(path)"
       >Save</button>
       <template v-if="page">
-        <AppSegments v-if="tab.state === 'text'" v-model="look" compact label="How the file is shown" :options="LOOKS" />
-        <PageActions :of="page" />
+        <AppSegments v-if="tab.state === 'text' && !barIsTight" v-model="look" label="How the file is shown" :options="LOOKS" />
+        <PageMenu :of="page" :first="looks" @select="(id) => look = id === 'page' ? 'page' : 'source'" />
       </template>
-    </header>
+    </InBar>
 
     <div v-if="tab.disk" class="file-editor__bar" role="alert">
       <AppIcon name="warning" />
@@ -148,31 +152,20 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
   display: flex;
   flex-direction: column;
 }
-.file-editor > header {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  box-sizing: border-box;
-  min-height: 38px;
-  padding: 5px 12px 5px 16px;
-  border-bottom: 1px solid var(--rule);
-}
-/* A long path loses its beginning, not the name of the file. */
-.file-editor__path {
-  flex: 1;
+.file-editor__said {
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
-  direction: rtl;
-  text-align: left;
+  color: var(--ink-3);
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
 }
-.file-editor__said {
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
+/* The dot on the tab shows it, and a screen reader says it. */
+.file-editor__said--heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
 }
 .file-editor__bar {
   flex: none;
@@ -224,17 +217,5 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
 .file-editor__none > p {
   max-width: 46ch;
   margin: 0;
-}
-@media (max-width: 720px) {
-  .file-editor > header:has(.file-editor__said:not(:empty)) {
-    flex-wrap: wrap;
-    row-gap: 0;
-  }
-  header:has(.file-editor__said:not(:empty)) > .file-editor__path {
-    flex-basis: 100%;
-  }
-  .file-editor__said {
-    flex: 1;
-  }
 }
 </style>

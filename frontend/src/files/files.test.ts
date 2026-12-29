@@ -56,7 +56,7 @@ const open = async (name: string) => { row(name).click(); await settle(); };
 const editor = () => EditorView.findFromDOM(document.querySelector('.cm-editor')!)!;
 const shownText = () => editor().state.sliceDoc();
 const write = async (text: string) => { const v = editor(); v.dispatch({ changes: { from: v.state.doc.length, insert: text } }); await settle(); };
-const said = () => document.querySelector('header [role="status"]')!.textContent;
+const said = () => document.querySelector('.file-editor__said')!.textContent;
 const tabNames = () => [...document.querySelectorAll('[role="tab"]')].map((t) => t.textContent!.replace(/\s+/g, ' ').trim());
 const changedOnDisk = async (folder = '/w/app') => { FakeStream.of('/explorer/stream').send('refresh', { paths: [folder] }); await settle(); };
 

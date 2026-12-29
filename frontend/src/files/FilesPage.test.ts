@@ -1,12 +1,14 @@
 import { EditorView } from '@codemirror/view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { h } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import type { PageFile } from '../api/types';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { fileLink } from '../lib/links';
 import { routes } from '../router';
+import Topbar from '../shell/Topbar.vue';
 import { notText } from '../../tests/files';
-import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, WithHeaders, wordsOf, type Answers } from '../../tests/page';
+import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, windowIs, WithHeaders, wordsOf, type Answers } from '../../tests/page';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
 import { useToastStore } from '../ui/toast';
 import FilesPage from './FilesPage.vue';
@@ -49,7 +51,7 @@ function open<Call extends string>(address = '/files', more?: Answers<Call>) {
       return new Response(`one\ntwo\n${path}\n`, { headers: { 'Content-Type': 'text/plain; charset=utf-8', ETag: '"1"' } });
     },
   }, more);
-  return show(FilesPage, { pinia, at: address }).then((shown) => ({ ...shown, server }));
+  return show({ render: () => [h(Topbar), h(FilesPage)] }, { pinia, at: address }).then((shown) => ({ ...shown, server }));
 }
 const later = async () => { vi.advanceTimersByTime(5000); await settle(); };
 const frame = () => document.querySelector('iframe');
@@ -147,6 +149,13 @@ describe('the field above the list', () => {
   });
 });
 
+const menu = () => document.querySelector('[role="menu"]');
+/** Presses a command in the menu of the open page. */
+async function inMenu(what: string) {
+  await press(/^More for/);
+  await press(what, menu()!);
+}
+
 describe('the pages of the workspace', () => {
   it('are listed above the files by what people call them, and open as pages', async () => {
     await open();
@@ -154,8 +163,11 @@ describe('the pages of the workspace', () => {
     await press(/^Release plan/);
     expect(tab()).toBe('/kept/one/pages/Release plan.html');
     expect(frame()!.getAttribute('src')).toBe('/page/TICKET/Release plan.html');
-    expect(control('Open in a new tab').getAttribute('href')).toBe('/page/TICKET/Release plan.html');
-    expect(control('Download').getAttribute('download')).toBe('Release plan.html');
+    const followed: (string | null)[][] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { followed.push([this.getAttribute('href'), this.target, this.download]); });
+    await inMenu('Open in a new tab');
+    await inMenu('Download');
+    expect(followed).toEqual([['/page/TICKET/Release plan.html', '_blank', ''], ['/page/TICKET/Release plan.html', '', 'Release plan.html']]);
     expect(alerts()).toEqual([]);
   });
 
@@ -238,16 +250,18 @@ describe('the pages of the workspace', () => {
     const deleted = () => server.calls.filter((c) => c.call === 'DELETE /pages').map((c) => c.query);
     await press('Source');
     editor().dispatch({ changes: { from: 0, insert: 'mine ' } });
-    await press('Delete page');
+    await inMenu('Delete page');
     expect(wordsOf(question()!)).toContain('“Release plan” is deleted.');
     await press('Cancel', question()!);
     expect([deleted(), listed()]).toEqual([[], ['Release plan', 'deck', 'report']]);
-    await press('Delete page');
+    await inMenu('Delete page');
     await press('Delete page', question()!);
     expect(deleted()).toEqual([{ path: 'Release plan.html' }]);
     expect([question(), tab(), listed()]).toEqual([null, undefined, ['deck']]);
     await press(/^deck/);
-    expect(document.querySelector('[aria-label="Delete page"]')).toBeNull();
+    await press(/^More for/);
+    expect(menu()!.textContent).toContain('Download');
+    expect(menu()!.textContent).not.toContain('Delete page');
   });
 
   it('take comments at their source when they are files of a repository', async () => {
@@ -263,7 +277,7 @@ describe('the pages of the workspace', () => {
   it('stay when they could not be deleted', async () => {
     await open('/files?file=/kept/one/pages/Release plan.html', { 'DELETE /pages': new Refusal(500, 'The disk is full.', 'page_not_deleted') });
     await show(ConfirmDialog, { pinia });
-    await press('Delete page');
+    await inMenu('Delete page');
     await press('Delete page', question()!);
     expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The page was not deleted. The disk is full.']);
     expect([tab(), listed()[0]]).toEqual(['/kept/one/pages/Release plan.html', 'Release plan']);
@@ -296,11 +310,11 @@ describe('the pages of the workspace', () => {
   });
 
   it('can be pictures, which have a source only when they are text', async () => {
-    await open('/files?file=artifacts/photo.png');
+    const { router } = await open('/files?file=artifacts/photo.png');
     expect(frame()!.title).toBe('photo.png');
     expect(says()).not.toMatch(/binary file|Source/);
-    document.body.replaceChildren();
-    await open('/files?file=artifacts/map.svg');
+    await router.push('/files?file=artifacts/map.svg');
+    await settle();
     expect(control('Picture').getAttribute('aria-pressed')).toBe('true');
     await press('Source');
     expect(frame()).toBeNull();
@@ -379,6 +393,7 @@ describe('the key of the page', () => {
 
 describe('a narrow window', () => {
   const listFirst = () => document.querySelector('.files')!.classList.contains('files--listing');
+  beforeEach(() => { windowIs(390); });
   it('shows the list or the file, and leads back to the list', async () => {
     const { router } = await open();
     expect(listFirst()).toBe(true);
@@ -389,6 +404,13 @@ describe('a narrow window', () => {
     await router.push(fileLink('/w/app/README.md'));
     await settle();
     expect(listFirst()).toBe(false);
+  });
+
+  it('has the choice between a page and its source in a menu', async () => {
+    await open('/files?file=artifacts/deck.html');
+    expect(() => control('Source')).toThrow();
+    await inMenu('Source');
+    expect(frame()).toBeNull();
   });
 
   it('is at the list again when the page is asked for without a file', async () => {

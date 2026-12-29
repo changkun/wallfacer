@@ -561,7 +561,7 @@ export const SCENES = {
   'file-page': { at: '/files', open: openPage },
   'file-page-of-parts': { at: '/files', open: steps(openPage, pageOfParts) },
   'file-page-source': { at: '/files', open: steps(openPage, press('Source')) },
-  'file-page-delete': { at: '/files', open: steps(openPage, press('Delete page')) },
+  'file-page-delete': { at: '/files', open: steps(openPage, press(/^More for/), item('Delete page')) },
   'file-pages-none': { at: '/files', before: answers('**/pages', { pages: [] }) },
   agents: { at: '/agents/workflow/careful-change', open: press(/^Test/) },
   'workflow-usual': { at: '/agents' },
