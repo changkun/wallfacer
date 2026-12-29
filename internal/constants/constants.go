@@ -110,9 +110,6 @@ var WatcherSettleDelay = 1500 * time.Millisecond
 // Cache TTLs
 // ---------------------------------------------------------------------------
 
-// FileIndexTTL is the time-to-live for a cached workspace file list.
-const FileIndexTTL = 30 * time.Second
-
 // DiffCacheTTL is the time-to-live for cached diff entries for non-terminal tasks.
 const DiffCacheTTL = 10 * time.Second
 
