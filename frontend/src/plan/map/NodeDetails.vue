@@ -64,12 +64,12 @@ const shownPulls = computed(() => (pulls.data.value?.some((of) => of.pull_reques
 
 <template>
   <section class="card node">
-    <p class="node__state"><StateGlyph :glyph="node.state.glyph" :share="node.state.share" label="" :size="14" /> {{ node.kind === 'spec' ? 'Spec' : node.status === 'routine' ? 'Routine' : 'Task' }}<template v-if="node.status !== 'routine'"> · {{ node.state.label }}</template><template v-if="node.archived && node.status !== 'archived'">, archived</template></p>
+    <p class="node__state"><StateGlyph :glyph="node.state.glyph" :share="node.state.share" :away="node.archived" label="" :size="14" /> {{ node.kind === 'spec' ? 'Spec' : node.status === 'routine' ? 'Routine' : 'Task' }}<template v-if="node.status !== 'routine'"> · {{ node.state.label }}</template><template v-if="node.archived && node.status !== 'archived'">, archived</template></p>
     <h2 class="node__name">{{ node.label }}</h2>
     <p v-if="task && node.status === 'routine'" class="node__quiet">{{ timesText(task) }}. {{ nextRun(task, now, rules.against('autoimplement')) }}.</p>
     <p v-else-if="graph.blocked.has(node.id) && !blockers" class="node__quiet">Blocked by unfinished work.</p>
     <p v-if="next?.reason" class="node__quiet">{{ next.reason }}</p>
-    <p v-if="spec && changed" class="node__quiet"><ChangedCode :spec="spec" :of="changed" /></p>
+    <p v-if="spec && changed" class="node__changed"><ChangedCode :spec="spec" :of="changed" /></p>
     <p v-for="of in shownPulls" :key="of.repository" class="node__quiet">
       <template v-if="of.pull_request">
         <a class="link" :href="of.pull_request.html_url" target="_blank" rel="noopener">Pull request #{{ of.pull_request.number }} <AppIcon name="external" :size="11" /></a>
@@ -83,7 +83,7 @@ const shownPulls = computed(() => (pulls.data.value?.some((of) => of.pull_reques
       <template v-if="node.kind === 'spec'">
         <template v-if="spec">
           <button v-if="next?.step" type="button" class="btn sm" :title="steps[next.step].hint" :disabled="actions.busy()" @click="steps[next.step].run(spec)">{{ steps[next.step].label }}</button>
-          <button v-if="next?.other" type="button" class="btn quiet" :title="steps[next.other].hint" :disabled="actions.busy()" @click="steps[next.other].run(spec)">{{ steps[next.other].label }}</button>
+          <button v-if="next?.other" type="button" class="btn quiet lead" :title="steps[next.other].hint" :disabled="actions.busy()" @click="steps[next.other].run(spec)">{{ steps[next.other].label }}</button>
         </template>
         <button type="button" class="btn quiet" @click="emit('open')">Open</button>
         <AppMenu v-if="spec && more.items.length" :items="more.items" label="More actions" button-class="icon-btn sm" :disabled="actions.busy()" @select="more.run" />
@@ -104,7 +104,7 @@ const shownPulls = computed(() => (pulls.data.value?.some((of) => of.pull_reques
         <dt>{{ group.label }}</dt>
         <dd v-for="n in group.nodes" :key="n.id">
           <button type="button" class="node__link" @click="emit('select', n.id)">
-            <StateGlyph :glyph="n.state.glyph" :share="n.state.share" :label="n.state.label" :size="14" />
+            <StateGlyph :glyph="n.state.glyph" :share="n.state.share" :away="n.archived" :label="n.state.label" :size="14" />
             <span class="node__link-name">{{ n.label }}</span>
           </button>
         </dd>
@@ -139,6 +139,10 @@ const shownPulls = computed(() => (pulls.data.value?.some((of) => of.pull_reques
 }
 p.node__quiet {
   margin-top: 4px;
+}
+/* Its words are on the edge of those above it. */
+.node__changed {
+  margin: 4px 0 0 -8px;
 }
 .node__actions {
   display: flex;

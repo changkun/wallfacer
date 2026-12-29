@@ -25,13 +25,12 @@ const toggle = (part: Part) => { parts.value = new Set(parts.value.has(part) ? [
 .parts {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 16px;
+  gap: 6px 16px;
 }
 label {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: max(26px, var(--touch));
   cursor: pointer;
 }
 input {

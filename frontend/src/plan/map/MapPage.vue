@@ -87,7 +87,7 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
     <ProjectInBar />
 
     <LoadState :of="answer" failed="The map could not be loaded." :is-empty="() => !graph.nodes.length">
-      <div class="map__parts" :class="{ 'map__parts--phone': phone }">
+      <div class="map__parts">
         <div v-if="!phone" class="card map__graph">
           <GraphCanvas :graph="shown" :selected="selected" @select="selected = $event" @open="openById" />
         </div>

@@ -74,13 +74,13 @@ const rows = computed(() => {
 <template>
   <ol class="chain" aria-label="Specs and tasks in their order">
     <li v-for="{ node, reason, tone, step, to, follows, leads } in rows" :key="node.id" class="chain__row" :class="{ 'chain__row--follows': follows, 'chain__row--leads': leads, 'chain__row--on': node.id === selected }">
-      <StateGlyph class="chain__state" :glyph="node.state.glyph" :share="node.state.share" :label="node.state.label" />
+      <StateGlyph class="chain__state" :glyph="node.state.glyph" :share="node.state.share" :away="node.archived" :label="node.state.label" />
       <div class="chain__words">
         <button v-if="selected !== undefined" type="button" class="chain__name" :title="node.label" :aria-pressed="node.id === selected" @click="emit('select', node.id)">{{ node.label }}</button>
-        <RouterLink v-else class="chain__name" :to="to">{{ node.label }}</RouterLink>
-        <span class="chain__why" :class="tone && `chain__why--${tone}`" :title="reason">{{ reason }}</span>
+        <RouterLink v-else class="chain__name" :to="to" :title="node.label">{{ node.label }}</RouterLink>
+        <span class="chain__why" :class="tone && `chain__why--${tone}`">{{ reason }}</span>
       </div>
-      <button v-if="step" type="button" class="btn quiet chain__step" :title="step.hint" :disabled="step.busy" @click="step.run">{{ step.label }}</button>
+      <button v-if="step" type="button" class="btn quiet lead chain__step" :title="step.hint" :aria-label="`${step.label} “${node.label}”`" :disabled="step.busy" @click="step.run">{{ step.label }}</button>
     </li>
   </ol>
 </template>
@@ -135,13 +135,10 @@ const rows = computed(() => {
   min-width: 0;
   line-height: 20px;
 }
-.chain__name,
-.chain__why {
+.chain__name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.chain__name {
   padding: 0;
   border: none;
   background: none;
@@ -164,9 +161,13 @@ const rows = computed(() => {
 }
 .chain__name:focus-visible::after {
   outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }
+/* What holds the work up is never cut off. */
 .chain__why {
+  overflow-wrap: anywhere;
   font-size: var(--fs-sm);
+  line-height: 18px;
   color: var(--ink-3);
 }
 .chain__why--err {

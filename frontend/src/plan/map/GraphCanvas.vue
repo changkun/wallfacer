@@ -137,7 +137,7 @@ const describe = (n: Node) => `${n.kind === 'spec' ? 'Spec' : n.status === 'rout
           <title>{{ describe(n) }}</title>
           <circle class="graph__reach" r="18" />
           <circle class="graph__ground" :class="{ 'graph__ground--waiting': n.part === 'waiting' }" :r="radius + (n.part === 'waiting' ? 5 : 2)" />
-          <StateGlyph :glyph="n.state.glyph" :share="n.state.share" label="" :size="radius * 2" :x="-radius" :y="-radius" />
+          <StateGlyph :glyph="n.state.glyph" :share="n.state.share" :away="n.archived" label="" :size="radius * 2" :x="-radius" :y="-radius" />
           <text v-if="names.has(n.id)" class="graph__name"><tspan v-for="(line, i) in names.get(n.id)" :key="i" x="0" :y="BELOW + i * LINE">{{ line }}</tspan></text>
         </g>
       </g>
@@ -220,7 +220,9 @@ const describe = (n: Node) => `${n.kind === 'spec' ? 'Spec' : n.status === 'rout
   text-anchor: middle;
   pointer-events: none;
 }
-.graph__node--on .graph__name,
+.graph__node--on .graph__name {
+  fill: var(--ink);
+}
 .graph__node:hover .graph__name {
   fill: var(--ink);
 }

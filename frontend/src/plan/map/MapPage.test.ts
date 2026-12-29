@@ -313,6 +313,7 @@ test('what is archived says so', async () => {
   box('Done').click();
   await settle();
   expect(mark('Put away').getAttribute('aria-label')).toMatch(/failed, archived/);
+  expect(mark('Put away').querySelector<SVGElement>('.glyph')!.style.color).toBe('var(--ink-4)');
   await select('Put away');
   expect(details().textContent).toMatch(/Failed, archived/);
 });
@@ -342,7 +343,7 @@ describe('the order of the work', () => {
   const tree = treeOf(
     treeNode('Later', {}, { blocked_by: ['specs/Export spec.md'] }), treeNode('Idea', { status: 'vague' }), treeNode('Export spec', { dispatched_task_id: 'r' }), treeNode('Draft', { status: 'drafted' }),
   );
-  const start = (more: Answers<string> = {}) => open({ 'GET /graph': WORK, 'GET /specs/tree': tree, ...more }, [run, print, sum, finished]);
+  const start = (graph = WORK) => open({ 'GET /graph': graph, 'GET /specs/tree': tree }, [run, print, sum, finished]);
   const leads = () => [...document.querySelectorAll('.chain > li')].map((li) => ['follows', 'leads'].filter((c) => li.classList.contains(`chain__row--${c}`)).join());
 
   test('begins with what runs or waits, and below each is what comes after it, with what holds it up', async () => {
@@ -360,7 +361,7 @@ describe('the order of the work', () => {
 
   test('has the button of each step in its row', async () => {
     const { server } = await start();
-    await press('Validate', inChain('Draft'));
+    await press('Validate “Draft”');
     expect(server.sent('POST /specs/transition')).toEqual([{ action: 'validate', path: 'specs/Draft.md', workspace: '/repo' }]);
   });
 
@@ -385,7 +386,7 @@ describe('the order of the work', () => {
 
   test('has those that wait for each other in a circle too', async () => {
     const both = { ...WORK, nodes: [node(print), node(run)], edges: [...WORK.edges, { from: 'task:p', to: 'task:r', kind: 'task_dep' as const }] };
-    await start({ 'GET /graph': both });
+    await start(both);
     expect(chain()).toHaveLength(2);
   });
 });
