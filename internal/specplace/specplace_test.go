@@ -10,6 +10,8 @@ import (
 	"slices"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/backup"
+	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/specplace"
@@ -154,6 +156,43 @@ func TestKeeper_RepositoryMoves(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestKeeper_Restored holds that a backup has the specs with their versions, also for a computer
+// where the repository is elsewhere.
+func TestKeeper_Restored(t *testing.T) {
+	folder, configDir := spectest.Repo(t), t.TempDir()
+	const path = "specs/local/a.md"
+	place := write(t, configDir, folder, path, "# A\n")
+	for _, text := range []string{"# A\n", "# B\n"} {
+		spectest.Write(t, filepath.Dir(place.Dir), path, text)
+		if _, err := place.Commit(t.Context(), "write "+text, []string{path}, spec.Change{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	made, err := backup.Write(t.Context(), backup.Place{Config: configDir, Data: filepath.Join(configDir, "data"), EnvFile: filepath.Join(configDir, ".env")}, filepath.Join(t.TempDir(), "b.zip"), backup.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	there := t.TempDir()
+	if _, err := backup.Restore(t.Context(), backup.Place{Config: there, Data: filepath.Join(there, "data"), EnvFile: filepath.Join(there, ".env")}, made.File); err != nil {
+		t.Fatal(err)
+	}
+	clone := filepath.Join(t.TempDir(), "clone")
+	if err := os.Rename(folder, clone); err != nil {
+		t.Fatal(err)
+	}
+	restored := specplace.New(there).Of(clone, specplace.Choices{})
+	at, err := gitbranch.Tip(t.Context(), restored.Versioned(), "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := restored.Revert(t.Context(), at, "back"); err != nil {
+		t.Fatal(err)
+	}
+	if text, err := os.ReadFile(restored.File(path)); err != nil || string(text) != "# A\n" {
+		t.Errorf("the version before is %q, %v", text, err)
 	}
 }
 

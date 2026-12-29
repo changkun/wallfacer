@@ -36,7 +36,7 @@ var (
 type specsAt struct {
 	Folder string `json:"folder"` // from the repository on, and empty for specs in the app
 	Dir    string `json:"dir"`    // the directory with the files, which need not be there
-	Kept   int    `json:"kept"`   // how many specs are in the app
+	Kept   int    `json:"kept"`   // how many specs are in the app, and 1 when it has only a roadmap
 	// Found is set when the repository has a folder with specs that nobody sees, because its
 	// specs in the app count.
 	Found bool `json:"found,omitzero"`
@@ -49,8 +49,13 @@ func (h *Handler) specsOf(ws workspace.Workspace) map[string]specsAt {
 		choices := ws.SpecsChoices(folder)
 		place := keeper.Of(folder, choices)
 		within, _ := place.Within()
+		inApp := keeper.InApp(folder)
+		kept := inApp.Count()
+		if kept == 0 && inApp.HasFiles() {
+			kept = 1
+		}
 		all[folder] = specsAt{
-			Folder: within, Dir: place.Dir, Kept: keeper.InApp(folder).Count(),
+			Folder: within, Dir: place.Dir, Kept: kept,
 			Found: place.Outside() && choices.Own == nil && spec.In(folder, spec.Usual).HasFiles(),
 		}
 	}

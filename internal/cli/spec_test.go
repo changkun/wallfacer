@@ -10,6 +10,9 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/spec"
+	"latere.ai/x/wallfacer/internal/spec/spectest"
+	"latere.ai/x/wallfacer/internal/specplace"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // writeSpecFile stages a spec file with the given frontmatter + body on
@@ -110,6 +113,33 @@ func TestRunSpecNew_EndToEnd_CreatesFileAndValidates(t *testing.T) {
 
 // chdir temporarily changes the process working directory for the
 // duration of a test; the returned function restores the prior cwd.
+// TestRunSpecNew_InTheApp makes a spec in a repository whose specs are in the app, from a folder
+// of it, and checks it there.
+func TestRunSpecNew_InTheApp(t *testing.T) {
+	repo, configDir := spectest.Repo(t), t.TempDir()
+	if _, err := workspace.NewManager(workspace.Config{ConfigDir: configDir}).Create("App", []string{repo}, nil); err != nil {
+		t.Fatal(err)
+	}
+	below := filepath.Join(repo, "cmd")
+	if err := os.Mkdir(below, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	defer chdir(t, below)()
+	runSpecNew(configDir, []string{"-title", "Login", "specs/default/login.md"})
+	runSpecValidate(configDir, []string{"specs/default/login.md"})
+
+	place := specplace.New(configDir).InApp(repo)
+	if made, err := spec.ParseFile(place.File("specs/default/login.md")); err != nil || made.Title != "Login" {
+		t.Errorf("the spec in the app is %+v, %v", made, err)
+	}
+	if left := spectest.Git(t, place.Versioned(), "status", "--porcelain", "--", "specs"); left != "" {
+		t.Errorf("the app has no version of %q", left)
+	}
+	if left := spectest.Git(t, repo, "status", "--porcelain"); left != "" {
+		t.Errorf("the repository has got %q", left)
+	}
+}
+
 func chdir(t *testing.T, dir string) func() {
 	t.Helper()
 	old, err := os.Getwd()
