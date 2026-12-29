@@ -3,7 +3,7 @@
 // the summary of what they did and, once it is done, its commits. Everything
 // comes from the one story, so that no two screens disagree about it.
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { later } from './clock.mjs';
 import { git } from './workspace.mjs';
@@ -151,6 +151,14 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
       writeFileSync(join(dir, 'files', name), content);
       return { id: `${story.id.slice(0, -1)}${i}`, name, size: Buffer.byteLength(content), type: 'text/csv' };
     });
+  }
+
+  if (story.evidence) {
+    mkdirSync(join(dir, 'evidence'));
+    json(join(dir, 'evidence', 'evidence.json'), story.evidence);
+    for (const { file } of story.evidence.filter((e) => e.file)) copyFileSync(new URL(`./evidence/${file}`, import.meta.url), join(dir, 'evidence', file));
+    const open = story.evidence.filter((e) => e.by === 'none').length;
+    task.evidence = { shown: story.evidence.length - open, ...(open && { not_checked: open }) };
   }
 
   if (turns.length) {

@@ -127,6 +127,10 @@ They do not work at the same time, because they share one working copy.
 
 What is said to a task goes to the first step, and the run goes through all steps from there. A question of another task is answered by the first step alone, unless it has changed files by that: then the others have to see the work as it is now (`looksAgain`).
 
+### Evidence
+
+Whoever changes files in a workflow shows how the work was checked, each agent for what it knows. All write the same file, so the next one finds what the last one has shown and brings it up to date. See [Evidence](task-lifecycle.md#evidence).
+
 ### What is recorded
 
 `Task.Steps` has a `StepRun` for each turn in the present attempt: the agent, the number of the turn, when it began and ended, how it ended, and who gave it the work. It is written when a turn begins and when it ends, so a screen that shows the task follows the run. A task keeps the last 200. Time and cost are in the records that every turn has, by its number.

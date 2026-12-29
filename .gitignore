@@ -15,11 +15,12 @@ frontend/dist/*
 
 # Local Playwright captures
 *.png
-# ...except the icon and the pictures of the guide and the README.
+# ...except the icon and the pictures of the guide, the README and the demo.
 !frontend/public/static/*.png
 !docs/guide/images/*.png
 !assets/*.png
 !site/public/*.png
+!frontend/scripts/ui-shots/seed/evidence/*.png
 .playwright-mcp/
 frontend/test-results/
 

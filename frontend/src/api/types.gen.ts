@@ -1033,6 +1033,11 @@ export interface Conversation {
   on?: HarnessID;
   /** Chosen is what a person had chosen for the agent when the conversation began. */
   chosen?: AgentChoice;
+  /**
+   * Told is a hash of what the agent was told about the evidence that it hands in. It is told
+   * again when that is something else by now.
+   */
+  told?: string;
 }
 
 /** A Daily is a time of day, on every day or on some days of the week. */
@@ -1326,6 +1331,20 @@ export interface EventPlan {
 
 /** EventType identifies the kind of event stored in a task's audit trail. */
 export type EventType = 'error' | 'letter' | 'message' | 'output' | 'prompt_round' | 'prompt_round_revert' | 'span_end' | 'span_start' | 'state_change' | 'system';
+
+/** evidenceAnswer has the requirements of a task, those that it was given first. */
+export interface Evidence {
+  requirements: Requirement[];
+}
+
+/** Count is how many requirements have something to show, and how many have nothing. */
+export interface EvidenceCount {
+  shown?: number;
+  not_checked?: number;
+}
+
+/** Kind is how a requirement was checked. */
+export type EvidenceKind = 'none' | 'output' | 'picture' | 'test';
 
 /**
  * ExecutionEnvironment captures the runtime environment used for a task execution.
@@ -2828,6 +2847,30 @@ export interface Remark {
 }
 
 /**
+ * An Entry is a requirement with what shows that it is met. The fields are those of the file
+ * that the agent writes.
+ */
+export interface Requirement {
+  /**
+   * Given is the number that it has among those that the task was given, from 1, and 0 for
+   * one that the agent has found in the task.
+   */
+  given?: number;
+  says: string;
+  by: EvidenceKind;
+  /** File is the name of the picture. */
+  file?: string;
+  /** Run is the command, After what it prints now and Before what it printed before the change. */
+  run?: string;
+  before?: string;
+  after?: string;
+  /** Why is the reason why it was not checked, when there is one. */
+  why?: string;
+  /** Old is set when the files have changed since it was checked. */
+  old?: boolean;
+}
+
+/**
  * RetryRecord captures the execution outcome of one task lifecycle before it
  * is reset for a retry. Appended to Task.RetryHistory by ResetTaskForRetry.
  */
@@ -4071,12 +4114,15 @@ export interface Task {
   /** Files are those that came with the prompt. A message has its own. */
   files?: AttachedFile[];
   /**
-   * Criteria is user-defined free-form acceptance criteria for the test
-   * verification agent (and review critics). When non-empty it renders into the
-   * test prompt's "Acceptance Criteria" section. Interpreted by the agent, not
-   * a hard gate. omitempty keeps existing task.json files deserializing clean.
+   * Criteria are the requirements that the person has written, one in each line or entry of a
+   * list. Those of earlier versions can be any text. See [Task.Given].
    */
   criteria?: string;
+  /**
+   * Evidence counts the requirements for which an agent has shown something, and the others.
+   * What it has shown is in [Store.Evidence].
+   */
+  evidence?: EvidenceCount;
   prompt_history?: string[];
   retry_history?: RetryRecord[];
   /**

@@ -103,7 +103,7 @@ Who works when, what each agent is told, and how work is sent back or handed on 
 
 ### The End of a Run
 
-When the agents have come to an answer, the first line that fits decides:
+When the agents have come to an answer, what they have not [shown](#evidence) is asked for. Then the first line that fits decides:
 
 | At the end | What happens |
 |---|---|
@@ -214,7 +214,7 @@ A failed task goes back to the backlog by itself when three things hold. Its cat
 
 ## Test Verification
 
-A test is a second run of a waiting task with another agent, in a new session. It gets the prompt, the acceptance criteria, the answer of the first agent and the diff. During the test the task is `in_progress` with `IsTestRun` set. When it ends, the task is `waiting` again, and `LastTestResult` holds the verdict:
+A test is a second run of a waiting task with another agent, in a new session. It gets the prompt, the requirements, the answer of the first agent and the diff. During the test the task is `in_progress` with `IsTestRun` set. When it ends, the task is `waiting` again, and `LastTestResult` holds the verdict:
 
 - **pass** or **fail** comes from the answer. The patterns that the user gave the task are tried first, those for a failure before those for a pass. Otherwise the last line that ends with PASS or FAIL counts. An answer without a verdict counts as a failure, so nothing is merged on the strength of it.
 - **unknown** means that the test agent failed or was ended by the guard against silence. This says nothing about the work. No automation acts on it.
@@ -222,6 +222,19 @@ A test is a second run of a waiting task with another agent, in a new session. I
 A failed test leaves its answer as a [message](#messages) for the agent and raises `TestFailCount`. When the automatic start is on, the agent of the task goes to work on it, until three tests in a row have failed. A message of a person sets the count back. Without the automatic start, the answer is read together with the next message of the person.
 
 If the working copy changes after a test, for example because a conflict had to be resolved, the verdict is dropped. If it was only put on newer commits, the verdict stays and counts them, see [What a Test Has Seen](git-worktrees.md#what-a-test-has-seen).
+
+## Evidence
+
+An agent that changes files shows how it has checked each requirement: one thing that has to be true when the task is done. `internal/evidence` has the form of it and the rules, `internal/runner/evidence.go` what happens in a run. It is the word of the agent. The code sees to it that something was handed in, and never calls it passed.
+
+- **What is given**: the lines of `Criteria`, and the list below a heading "Acceptance…" of the prompt, which is the text of the spec for a task that was made from one (`evidence.Given`). They have numbers, and none may be missing. The agent lists the rest itself when it is done.
+- **What the agent is told** is `evidence.tmpl`, with the start commands of the [programs](preview.md) of the workspace. A conversation has it once; `Conversation.Told` keeps a hash of it, so that it is told again when the requirements or the programs have changed, or when an earlier version has told it nothing. Later turns end with one line that reminds it. An agent that changes no files is told nothing.
+- **How it comes**: as `evidence/evidence.json` in the folder of the task, with the pictures beside it. An agent that can write only in its working copy ends its answer with the line `--- evidence` and the same JSON, and puts pictures into `.wallfacer-evidence` there. A rule in `info/exclude` of the copy hides that folder from git, and `movePictures` empties it after each turn, before anything is committed. In a folder without git nothing has recorded it by then. No code asks which program runs.
+- **After each turn** `takeEvidence` reads it and keeps it with the task. An entry that lacks what its kind needs, or whose picture cannot be read, is `none` with the reason. An entry that is as it was although files have changed is marked `old`. The trees are not stored, so a command that prints exactly the same again counts as not run again; the time that most tests print makes this rare.
+- **What is missing** is asked for once in a run, at its end and of the agent that worked last (`askForEvidence`), when files have changed, nobody has asked the person something and no message waits. This turn is not the result of the task, and a failure in it does not fail the run. If the agent changes files in it, because it has found a fault, it is a turn like any other.
+- **A question** to the person, `{"question": "…"}` in place of the requirements, leaves what was shown before and asks for nothing.
+
+A test and a review neither get evidence nor write any.
 
 ## The Folder of a Task
 
@@ -234,6 +247,7 @@ Each task has a folder `.task` beside its working copies, whose path the agent g
 | `outbox/` | what the agent writes to other tasks. A file goes when it is sent |
 | `hooks/` | all that a [hook](hooks.md#before-work-lands) has printed that failed, one file each. It is there when the agent hears of it |
 | `budget.md` | what is used of the [budget](#the-budget), when the task has one |
+| `evidence/` | what the agent shows for its [requirements](#evidence), and what it has shown before. `requirements.md` in it has those that are given, when they are too long for a prompt |
 
 A file in the outbox begins with a head, and its text follows:
 
@@ -244,7 +258,7 @@ asks: yes
 Do you still rename Store.Get? I am about to call it in internal/runner.
 ```
 
-An agent is a program of the same user and could read and write more than this folder. The folder is an arrangement and no protection. Codex and Cursor hold their agents back by a sandbox. Codex is started with this folder and that of the [pages](data-and-storage.md#pages) as ones that may be written too (`Request.Writable`); Cursor has no option for that, so its agent writes at the end of the answer. The key of the server is not in the environment of an agent.
+An agent is a program of the same user and could read and write more than this folder. The folder is an arrangement and no protection. Codex and Cursor hold their agents back by a sandbox. Codex is started with this folder and that of the [pages](data-and-storage.md#pages) as ones that may be written too (`Request.Writable`); Cursor has no option for that, so its agent writes messages and evidence at the end of the answer. The key of the server is not in the environment of an agent.
 
 ### The Budget
 
@@ -293,4 +307,4 @@ An agent ends with the server when the server ends in [good order](api-and-trans
 | `in_progress` | a working copy is missing | `failed` with `worktree_setup` |
 | `committing` | in any case | `committing`; it lands from its first step on, in its old place |
 
-A test that was interrupted ends without a verdict.
+A test that was interrupted ends without a verdict. After any other run the evidence is marked as old, because nobody knows what has changed since it was written, and pictures are taken out of the copy.
