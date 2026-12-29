@@ -32,6 +32,7 @@ type taskRun struct {
 	hooks  bool         // the run is only for the hooks of work that an earlier one has done
 	again  string       // the hook that runs whatever it has come to before, see [hooks.Hook.Of]
 	review hooks.Method // how the work is reviewed, in a run for that and no other hook
+	passed bool         // the work of a part is what was asked for
 
 	first, others briefing
 
@@ -144,7 +145,7 @@ func (x *taskRun) work(ctx context.Context) {
 // aside from the beginning has nothing for the hooks.
 func (x *taskRun) finish(ctx context.Context, err error, aside bool) error {
 	if err = x.askForEvidence(ctx, err); x.task.IsPart() { // the hooks and the person look at the whole task
-		return err
+		return x.passPart(err)
 	}
 	if !aside || !x.aside {
 		err = x.atDone(ctx, err)
@@ -368,6 +369,10 @@ func (x *taskRun) notPassed(verdict flow.Answer) {
 // wait hands the task to its user, with a summary of what was done. When
 // something was said to the task meanwhile, it goes on with that instead.
 func (x *taskRun) wait() {
+	if x.passed {
+		x.waitAfter(x.store.EndPart(x.ctx, x.id))
+		return
+	}
 	x.waitAfter(x.store.EndTurn(x.ctx, x.id, x.r.choicesOf(x.r.homeOf(x.id)).TurnsAlone()))
 }
 

@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/sanitize"
 
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/pkg/sentence"
 )
 
@@ -177,7 +178,26 @@ func (t *Task) howPartStands() string {
 	case t.Status == TaskStatusFailed:
 		return says("has failed")
 	}
-	return says("is blocked")
+	return says(t.whyBlocked())
+}
+
+// whyBlocked says what a part cannot get past by itself. Its lead finds all of it in a file.
+func (t *Task) whyBlocked() string {
+	for _, m := range t.Inbox {
+		switch {
+		case !m.waits() || m.From.Kind != FromWallfacer:
+		case m.About == AboutCheck:
+			return "is blocked, because its work has failed its review several times"
+		case m.About == AboutConflict:
+			return "is blocked, because its work did not fit that of the task several times"
+		case m.About == AboutVerdict:
+			return "is blocked, because its work cannot be committed or merged"
+		}
+	}
+	if len(t.Hooks) > 0 && t.Hooks[len(t.Hooks)-1].Outcome == hooks.Impossible {
+		return "is blocked, because its review could not run"
+	}
+	return "is blocked"
 }
 
 // namesBefore names the parts that one still waits for.

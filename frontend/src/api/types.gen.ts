@@ -1976,7 +1976,7 @@ export interface Message {
 }
 
 /** MessageTopic is what a message of Wallfacer is about. */
-export type MessageTopic = 'check' | 'conflict' | 'files' | 'handover' | 'parts' | 'plan' | 'restart' | 'verdict';
+export type MessageTopic = 'check' | 'conflict' | 'files' | 'handover' | 'merge' | 'parts' | 'plan' | 'restart' | 'verdict';
 
 /**
  * ID is whose models an agent uses, and so whom the person pays for it. A person chooses
@@ -2406,6 +2406,8 @@ export interface Part {
   small?: boolean;
   /** Review is how its work is reviewed. It is empty for a part that reads. */
   review?: ReviewMethod;
+  /** Returns is how many times in a row its work did not fit that of the lead. */
+  returns?: number;
   /**
    * Dropped is set when the lead has begun again without what was done before. Only what the
    * part has used counts then.

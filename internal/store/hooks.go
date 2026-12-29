@@ -309,14 +309,14 @@ func (t *Task) Reviewed() (last HookRun, ran bool) {
 // most times in a row without a word from the person, the task waits for them, and its work
 // does not land by itself.
 func (s *Store) EndHooksFailed(ctx context.Context, id uuid.UUID, report string, most int) (next TaskStatus, err error) {
-	return s.endWork(ctx, id, func(t *Task) bool {
+	return s.endWork(ctx, id, func(t *Task) TaskStatus {
 		t.put(Message{ID: uuid.New(), From: Sender{Kind: FromWallfacer}, About: AboutCheck, Text: report, Sent: time.Now()})
 		t.HookRounds++
 		if t.HookRounds < most || t.hasNewsIn(TaskStatusWaiting) {
-			return true
+			return TaskStatusInProgress
 		}
 		t.Landing = nil
-		return false
+		return TaskStatusWaiting
 	})
 }
 
@@ -333,12 +333,12 @@ type HeldHooks struct {
 // repository. Work that was accepted before waits to be accepted again, because its hooks have
 // not run. What the person has written meanwhile has the task go on.
 func (s *Store) HoldForHooks(ctx context.Context, id uuid.UUID, held HeldHooks) (next TaskStatus, err error) {
-	return s.endWork(ctx, id, func(t *Task) bool {
+	return s.endWork(ctx, id, func(t *Task) TaskStatus {
 		if held.Moment != hooks.Made && t.hasNewsIn(TaskStatusWaiting) {
-			return true
+			return TaskStatusInProgress
 		}
 		t.HeldHooks, t.Landing = &held, nil
-		return false
+		return TaskStatusWaiting
 	})
 }
 

@@ -33,6 +33,8 @@ type Part struct {
 	Small bool `json:"small,omitzero"`
 	// Review is how its work is reviewed. It is empty for a part that reads.
 	Review hooks.Method `json:"review,omitempty"`
+	// Returns is how many times in a row its work did not fit that of the lead.
+	Returns int `json:"returns,omitzero"`
 	// Dropped is set when the lead has begun again without what was done before. Only what the
 	// part has used counts then.
 	Dropped bool `json:"dropped,omitzero"`

@@ -45,18 +45,21 @@ func (s *split) open(t *testing.T) {
 	s.Store = opened
 }
 
+// add adds a part that reads.
 func (s *split) add(t *testing.T, name string, after ...string) {
 	t.Helper()
-	opts := store.TaskCreateOptions{
-		Title: name, Prompt: "do " + name, CreatedBy: "alice",
-		Kind: store.TaskKindPart, Part: &store.Part{Lead: s.lead, Name: name, Reads: true},
-	}
+	s.addPart(t, store.Part{Lead: s.lead, Name: name, Reads: true}, after...)
+}
+
+func (s *split) addPart(t *testing.T, p store.Part, after ...string) {
+	t.Helper()
+	opts := store.TaskCreateOptions{Title: p.Name, Prompt: "do " + p.Name, CreatedBy: "alice", Kind: store.TaskKindPart, Part: &p}
 	for _, before := range after {
 		opts.DependsOn = append(opts.DependsOn, s.parts[before].String())
 	}
 	part, err := s.CreateTaskWithOptions(t.Context(), opts)
 	must(t, err)
-	s.parts[name] = part.ID
+	s.parts[p.Name] = part.ID
 }
 
 func (s *split) task(t *testing.T, id uuid.UUID) *store.Task {

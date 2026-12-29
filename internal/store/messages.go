@@ -89,6 +89,7 @@ const (
 	AboutParts    MessageTopic = "parts"    // what has become of the parts of the task
 	AboutPlan     MessageTopic = "plan"     // the lead of a part has changed what it has to do
 	AboutRestart  MessageTopic = "restart"  // the server has stopped in the middle of a turn
+	AboutMerge    MessageTopic = "merge"    // the work of a part and that of its task do not fit yet
 )
 
 // ErrTaskClosed is returned for a message that nobody would read: to a task that
@@ -127,12 +128,14 @@ func (t *Task) hasNewsIn(status TaskStatus) bool {
 }
 
 // calls reports whether the message has the task go on that stands still, as soon as there is
-// room for one more: a question or an answer of another task, news of its parts, and for a part
-// whatever its lead writes.
+// room for one more: a question or an answer of another task, news of its parts, what keeps their
+// work from being merged, and for a part whatever its lead writes.
 func (m *Message) calls(t *Task) bool {
-	return m.waits() && (m.Asks || m.Answers != uuid.Nil || m.About == AboutParts || m.About == AboutRestart ||
-		t.IsPart() && m.From.Task == t.Part.Lead)
+	return m.waits() && (m.Asks || m.Answers != uuid.Nil || m.About == AboutParts || m.About == AboutRestart || m.About == AboutMerge || m.isOfLead(t))
 }
+
+// isOfLead reports whether the agent has written it that has split the task of which t is a part.
+func (m *Message) isOfLead(t *Task) bool { return t.IsPart() && m.From.Task == t.Part.Lead }
 
 // IsAsked reports whether the task stands still while a message waits for it that no person has
 // written and that calls it. It goes on as soon as there is room for one more,
@@ -154,7 +157,9 @@ func (t *Task) MayGoOnAlone(mostAlone int) bool {
 // not had mostAlone turns in a row without its person.
 func (t *Task) IsPaused(mostAlone int) bool {
 	return t.Status == TaskStatusWaiting && !t.HasLeft() && !t.IsStopped() && !t.MayGoOnAlone(mostAlone) &&
-		slices.ContainsFunc(t.Inbox, func(m Message) bool { return m.waits() && (m.Asks || m.Answers != uuid.Nil || len(m.News) > 0) })
+		slices.ContainsFunc(t.Inbox, func(m Message) bool {
+			return m.waits() && (m.Asks || m.Answers != uuid.Nil || len(m.News) > 0 || m.About == AboutMerge)
+		})
 }
 
 func (t *Task) hasWord() bool {
@@ -177,7 +182,7 @@ func (t *Task) put(m Message) {
 	if m.About != "" {
 		t.dropWaiting(m.About)
 	}
-	if t.IsPart() && m.From.Task == t.Part.Lead && t.IsStopped() {
+	if m.isOfLead(t) && t.IsStopped() {
 		t.FailureCategory = "" // that it goes on is up to its lead
 	}
 	t.Inbox = append(t.Inbox, m)
@@ -190,10 +195,14 @@ func (t *Task) dropWaiting(about MessageTopic) {
 }
 
 // goOn puts a task to work on the messages that wait. When a person has spoken, the counts of
-// failed hooks and of turns without a person begin again.
+// failed hooks and of turns without a person begin again. For a part, its lead can have it try
+// again as often as before.
 func (t *Task) goOn() {
 	t.enter(TaskStatusInProgress)
 	t.HeldHooks = nil
+	if t.IsPart() && slices.ContainsFunc(t.Inbox, func(m Message) bool { return m.waits() && (m.From.Kind == FromPerson || m.isOfLead(t)) }) {
+		t.HookRounds, t.Part.Returns = 0, 0
+	}
 	if t.hasWord() {
 		t.HookRounds, t.Alone = 0, 0
 		t.hearPerson()
@@ -304,43 +313,53 @@ func (s *Store) StopTurn(ctx context.Context, id uuid.UUID) error {
 // EndTurn ends the work of a task that is in progress, and returns the status
 // that follows. After StopTurn it waits for its person. Otherwise the task goes on when messages came in the meantime, unless it has
 // had mostAlone turns in a row without its person; 0 is no limit. It lands when its
-// work was accepted before and it waits for no answer and no part. A part that reads is done.
-// Otherwise it waits: for its person, for its parts, or as a part for its lead.
+// work was accepted before and it waits for no answer and no part. Otherwise it waits: for its
+// person, for its parts, or as a part for its lead. See [Store.EndPart] for one that has done its
+// work.
 func (s *Store) EndTurn(ctx context.Context, id uuid.UUID, mostAlone int) (next TaskStatus, err error) {
-	return s.endWork(ctx, id, func(t *Task) bool {
-		return t.hasNewsIn(TaskStatusWaiting) || len(t.WaitingMessages()) > 0 && t.MayGoOnAlone(mostAlone)
-	})
+	return s.endWork(ctx, id, func(t *Task) TaskStatus { return t.goesOnOrWaits(mostAlone) })
+}
+
+// goesOnOrWaits returns what follows on a turn for the messages that have come during it.
+func (t *Task) goesOnOrWaits(mostAlone int) TaskStatus {
+	if t.hasNewsIn(TaskStatusWaiting) || len(t.WaitingMessages()) > 0 && t.MayGoOnAlone(mostAlone) {
+		return TaskStatusInProgress
+	}
+	return TaskStatusWaiting
 }
 
 // EndNotPassed is EndTurn for work that an agent of the workflow has sent back as often as it
 // may. What it said waits as a message for the agents, which go on when the person writes.
 func (s *Store) EndNotPassed(ctx context.Context, id uuid.UUID, report string) (next TaskStatus, err error) {
-	return s.endWork(ctx, id, func(t *Task) bool {
+	return s.endWork(ctx, id, func(t *Task) TaskStatus {
 		t.put(Message{ID: uuid.New(), From: Sender{Kind: FromWallfacer}, About: AboutVerdict, Text: report, Sent: time.Now()})
-		return t.hasNewsIn(TaskStatusWaiting)
+		if t.hasNewsIn(TaskStatusWaiting) {
+			return TaskStatusInProgress
+		}
+		return TaskStatusWaiting
 	})
 }
 
-func (s *Store) endWork(ctx context.Context, id uuid.UUID, end func(*Task) (goesOn bool)) (next TaskStatus, err error) {
+// endWork ends the work of a task that is in progress. end returns the status that follows from
+// what the run has come to. A person who has stopped the task comes before that, and accepted work
+// that has nothing to wait for lands.
+func (s *Store) endWork(ctx context.Context, id uuid.UUID, end func(*Task) TaskStatus) (next TaskStatus, err error) {
 	err = s.setStatus(id, func(t *Task) error {
 		if err := TaskMachine.Validate(t.Status, TaskStatusWaiting); err != nil {
 			return err
 		}
-		goesOn := end(t)
+		next = end(t)
 		switch {
 		case t.IsStopped():
-			t.Landing = nil
-			t.enter(TaskStatusWaiting)
-		case goesOn:
-			t.goOn()
-		case t.IsPart() && t.Part.Reads && !t.WaitsForAnswer():
-			t.enter(TaskStatusDone) // its answer is all that there is to look at, and the lead does that
-		case t.lands() && !t.WaitsForAnswer() && t.Parts.Open() == 0:
-			t.enter(TaskStatusCommitting)
-		default:
-			t.enter(TaskStatusWaiting)
+			t.Landing, next = nil, TaskStatusWaiting
+		case next == TaskStatusWaiting && t.lands() && !t.WaitsForAnswer() && t.Parts.Open() == 0:
+			next = TaskStatusCommitting
 		}
-		next = t.Status
+		if next == TaskStatusInProgress {
+			t.goOn()
+		} else {
+			t.enter(next)
+		}
 		return nil
 	})
 	if err != nil {

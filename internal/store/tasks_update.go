@@ -463,7 +463,12 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	t.Steps, t.Hooks = nil, nil
 	t.Turns = 0
 	t.CommitHashes = nil
-	t.BaseCommitHashes = nil
+	if !t.IsPart() || freshStart { // the work of a part stays on the commit of its lead
+		t.BaseCommitHashes = nil
+	}
+	if t.IsPart() {
+		t.Part.Returns = 0
+	}
 	// What people said is still to be read; the rest was about the work that is
 	// given up. What has become of the parts is told again.
 	for _, m := range t.Inbox {

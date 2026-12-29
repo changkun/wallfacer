@@ -26,9 +26,23 @@ func (s *split) works(t *testing.T, id uuid.UUID) []store.Message {
 // ends has an agent end its turn with an answer, and returns what follows.
 func (s *split) ends(t *testing.T, id uuid.UUID, answer string) store.TaskStatus {
 	t.Helper()
+	s.answers(t, id, answer)
+	next, err := s.EndTurn(t.Context(), id, 5)
+	must(t, err)
+	return next
+}
+
+func (s *split) answers(t *testing.T, id uuid.UUID, answer string) {
+	t.Helper()
 	must(t, s.UpdateTaskResult(t.Context(), id, answer, "sess", "end_turn", s.task(t, id).Turns+1))
 	must(t, s.MessagesRead(t.Context(), id))
-	next, err := s.EndTurn(t.Context(), id, 5)
+}
+
+// passes has the agent of a part end its work with an answer, and returns what follows.
+func (s *split) passes(t *testing.T, name string) store.TaskStatus {
+	t.Helper()
+	s.answers(t, s.parts[name], "found it")
+	next, err := s.EndPart(t.Context(), s.parts[name])
 	must(t, err)
 	return next
 }
@@ -37,7 +51,7 @@ func (s *split) ends(t *testing.T, id uuid.UUID, answer string) store.TaskStatus
 func (s *split) done(t *testing.T, name string) {
 	t.Helper()
 	s.works(t, s.parts[name])
-	if next := s.ends(t, s.parts[name], "found it"); next != store.TaskStatusDone {
+	if next := s.passes(t, name); next != store.TaskStatusDone {
 		t.Fatalf("%s is %s, want a part that reads done with its answer", name, next)
 	}
 }
@@ -127,7 +141,7 @@ func TestCall_ForAPartThatStandsStill(t *testing.T) {
 	s.ends(t, s.lead, "I shall see")
 	s.wantCall(t) // first works
 
-	s.ends(t, s.parts["first"], "found it")
+	s.passes(t, "first")
 	s.wantCall(t, "- first is done.")
 	s.works(t, s.lead)
 	s.ends(t, s.lead, "well")
@@ -196,7 +210,7 @@ func TestCall_ByAQuestion(t *testing.T) {
 	s.works(t, first)
 	question := uuid.New()
 	must(t, s.Send(t.Context(), first, s.lead, store.Message{ID: question, Asks: true, Text: "Which separator?"}))
-	if next := s.ends(t, first, "I have asked"); next != store.TaskStatusWaiting {
+	if next := s.passes(t, "first"); next != store.TaskStatusWaiting {
 		t.Fatalf("the part is %s, want it waiting for the answer", next)
 	}
 	s.done(t, "second")
@@ -246,20 +260,34 @@ func TestSend_BetweenALeadAndAPart(t *testing.T) {
 // Six calls without a person end in a pause, a part that its lead writes to has none.
 func TestCall_HasTheLimitOfTurnsWithoutAPerson(t *testing.T) {
 	t.Parallel()
-	s := asleep(t)
-	for range 5 {
+	for name, happens := range map[string]func(s *split) error{
+		"a part has failed": func(s *split) error { s.fails(t, "first"); return nil },
+		"a part cannot be merged": func(s *split) error {
+			_, err := s.Post(t.Context(), s.lead, store.Message{From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutMerge, Text: "commit first"})
+			return err
+		},
+	} {
+		s := asleep(t)
+		s.goesOnAlone(t, 5)
+		must(t, happens(s))
+		if lead := s.task(t, s.lead); lead.IsAsked(5) || !lead.IsPaused(5) || !lead.IsAsked(6) {
+			t.Errorf("%s: after %d turns the lead goes on: %v, is paused: %v, want a pause", name, lead.Alone, lead.IsAsked(5), lead.IsPaused(5))
+		}
+	}
+}
+
+// goesOnAlone has the lead have some turns that its person has not asked for.
+func (s *split) goesOnAlone(t *testing.T, turns int) {
+	t.Helper()
+	for range turns {
 		_, err := s.Post(t.Context(), s.lead, store.Message{From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutRestart, Text: "again"})
 		must(t, err)
-		woke, err := s.Wake(t.Context(), s.lead, func(task *store.Task) bool { return task.IsAsked(5) })
+		woke, err := s.Wake(t.Context(), s.lead, func(task *store.Task) bool { return task.IsAsked(turns) })
 		if must(t, err); !woke {
 			t.Fatal("the lead does not go on")
 		}
 		s.works(t, s.lead)
 		s.ends(t, s.lead, "looked")
-	}
-	s.fails(t, "first")
-	if lead := s.task(t, s.lead); lead.IsAsked(5) || !lead.IsPaused(5) {
-		t.Errorf("after %d turns the lead goes on: %v, is paused: %v, want a pause", lead.Alone, lead.IsAsked(5), lead.IsPaused(5))
 	}
 }
 
