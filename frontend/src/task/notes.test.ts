@@ -3,7 +3,7 @@ import type { Task } from '../api/types';
 import type { Dependency } from './dependencies';
 import { aPull } from '../../tests/shipping';
 import { aTask, onGitHub, toTask } from '../../tests/task';
-import { notesOf, type Around } from './notes';
+import { besideState, notesOf, type Around } from './notes';
 
 const now = Date.parse('2026-12-25T12:00:00Z');
 const notes = (over: Partial<Task>, around: Partial<Around> = {}) =>
@@ -121,5 +121,21 @@ describe('the notes on a card', () => {
     expect(notes({ status: 'waiting', last_test_result: 'pass' }, { pull: { pull, fact: { dot: 'err', text: 'Conflicts with main' } } }))
       .toEqual(['ok: Test passed', 'err: #7 · Conflicts with main']);
     expect(notes({ status: 'waiting' }, { pull: { pull, fact: { dot: 'none', text: 'Draft' } } })).toEqual(['neutral: #7 · Draft']);
+  });
+});
+
+describe('beside the state of the open task', () => {
+  const beside = (over: Partial<Task>, around: Partial<Around> = {}) => besideState(notesOf(aTask(over), { now, dependencies: [], ...around })).map((n) => n.text);
+
+  it('stands when it begins, what goes on, and what needs the person', () => {
+    expect(beside({ scheduled_at: '2026-12-25T15:20:00Z' }, on('open'))).toEqual(['Blocked by 1 task', 'Starts in 3h 20m']);
+    expect(beside({ scheduled_at: '2026-12-25T11:00:00Z' })).toEqual(['Queued']);
+    expect(beside({ status: 'in_progress', failure_category: 'stopped' })).toEqual(['Stopping']);
+  });
+
+  it('stands nothing that has its place below', () => {
+    expect(beside({}, on('done'))).toEqual([]);
+    expect(beside({ status: 'waiting', last_test_result: 'fail', review_outcome: 'attacks', evidence: { shown: 0, not_checked: 1 }, inbox: [toTask('m1', 'More')] })).toEqual([]);
+    expect(beside({ status: 'cancelled' })).toEqual([]);
   });
 });

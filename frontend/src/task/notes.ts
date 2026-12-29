@@ -22,6 +22,8 @@ export interface Note {
   title?: string;
   /** What a test, a review or the host of the code has said about the work. */
   check?: boolean;
+  /** When the task begins, which is a part of its state. */
+  start?: boolean;
 }
 
 export interface Around {
@@ -60,10 +62,10 @@ const DATE_LASTS = 12 * 3600_000;
 function starts(at: string | undefined, now: number, implement: boolean, idleBy: string): Note | null {
   const ms = instant(at);
   if (Number.isNaN(ms)) return null;
-  if (idleBy) return { text: 'Needs a manual start', tone: 'warn', title: `${idleBy} does not allow automatic starts` };
-  if (ms > now) return { text: `Starts ${until(ms, now)}`, tone: 'neutral', title: dateTime(ms, now) };
-  if (implement || now - ms < DATE_LASTS) return { text: 'Queued', tone: 'neutral', title: `Scheduled for ${dateTime(ms, now)}. Starts when another task ends` };
-  return { text: 'Missed its start', tone: 'warn', title: `Scheduled for ${dateTime(ms, now)}, while Wallfacer was not running` };
+  if (idleBy) return { start: true, text: 'Needs a manual start', tone: 'warn', title: `${idleBy} does not allow automatic starts` };
+  if (ms > now) return { start: true, text: `Starts ${until(ms, now)}`, tone: 'neutral', title: dateTime(ms, now) };
+  if (implement || now - ms < DATE_LASTS) return { start: true, text: 'Queued', tone: 'neutral', title: `Scheduled for ${dateTime(ms, now)}. Starts when another task ends` };
+  return { start: true, text: 'Missed its start', tone: 'warn', title: `Scheduled for ${dateTime(ms, now)}, while Wallfacer was not running` };
 }
 
 /** How many commits of others the work was put on after its test, so that no test has seen the two together. */
@@ -148,7 +150,7 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
       notes.push(waitsFor(dependencies), starts(task.scheduled_at, now, implement, idleBy));
       break;
     case 'in_progress':
-      if (isStopping(task)) notes.push({ text: 'Stopping', tone: 'neutral' });
+      if (isStopping(task)) notes.push({ text: 'Stopping', tone: 'run' });
       else if (task.is_test_run) notes.push({ text: 'Testing', tone: 'run' });
       else if (resolvesConflict(task)) notes.push(conflict(task));
       else if (task.landing) notes.push({ text: `${AFTERWARDS[way]} after this turn`, tone: 'run' });
@@ -178,6 +180,12 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
   }
   return notes.filter((n) => n !== null);
 }
+
+/**
+ * Those that stand beside the state in the open task: what goes on, and what needs the
+ * person. What was checked and what waits by itself have their places below.
+ */
+export const besideState = (notes: readonly Note[]): Note[] => notes.filter((n) => n.start || (!n.check && ['run', 'warn', 'err'].includes(n.tone)));
 
 /**
  * The notes as they stand on a card, where the state of the task is said already, by its
