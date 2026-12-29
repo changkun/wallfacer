@@ -209,6 +209,9 @@ a.rail-presence-item:hover {
     position: fixed;
     inset: 0 auto 0 0;
     z-index: 10;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    padding-left: calc(8px + env(safe-area-inset-left, 0px));
+    width: calc(var(--rail-w) + env(safe-area-inset-left, 0px));
     transform: translateX(-100%);
     visibility: hidden;
     transition: transform var(--dur-in) var(--ease-fluid), visibility var(--dur-in);

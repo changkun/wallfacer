@@ -151,6 +151,14 @@ const checkedWorkspaces = `[
 		"shipping_of":{"/b":{"land":"push","check":"go test ./...","release":"none","command":""}}},
 	{"id":"w3","folders":["/a"],"data_key":"k3","later":{"field":1}}]`
 
+// hooksAt returns the list that a folder has of its own, or that of its workspace.
+func hooksAt(ws workspace.Workspace, folder string, moment hooks.Moment) []hooks.Hook {
+	if own, chosen := ws.HooksOf[folder][moment]; chosen {
+		return own
+	}
+	return ws.Hooks[moment]
+}
+
 // Every folder has what it had before: the command of its workspace, one of its own, or none.
 func TestACheckBecomesAHook(t *testing.T) {
 	for from, files := range map[string]map[string]string{
@@ -167,7 +175,7 @@ func TestACheckBecomesAHook(t *testing.T) {
 			} {
 				ws := all[slices.IndexFunc(all, func(ws workspace.Workspace) bool { return ws.ID == f.workspace })]
 				var runs []string
-				for _, hook := range ws.HooksAt(f.path, hooks.Landing) {
+				for _, hook := range hooksAt(ws, f.path, hooks.Landing) {
 					runs = append(runs, hook.Run)
 				}
 				if is := strings.Join(runs, ", "); is != want {
@@ -226,7 +234,7 @@ func TestASetupCommandBecomesAHook(t *testing.T) {
 		{2, "/a", hooks.Made}: "",
 	} {
 		var runs []string
-		for _, hook := range all[a.workspace].HooksAt(a.folder, a.moment) {
+		for _, hook := range hooksAt(all[a.workspace], a.folder, a.moment) {
 			run := hook.Run
 			if hook.Within != "" {
 				run += " in " + hook.Within
@@ -251,6 +259,29 @@ func TestASetupCommandBecomesAHook(t *testing.T) {
 }
 
 // What has the first form already is not converted into it again.
+// Until the fourth form there was a switch for checks that fail and one for reviews.
+func TestTwoSwitchesBecomeOne(t *testing.T) {
+	list := []map[string]any{{"id": "none"}}
+	want := map[string]bool{"none": false}
+	for _, repair := range []bool{true, false} {
+		for _, revise := range []bool{true, false} {
+			id := fmt.Sprint(repair, revise)
+			list = append(list, map[string]any{"id": id, "folders": []string{"/a"}, "data_key": "k", "repair": repair, "revise": revise, "autosync": true, "autosubmit": true})
+			want[id] = repair || revise
+		}
+	}
+	h := homeWith(t, map[string]string{"format.json": `{"format":3}`, "workspaces.json": inJSON(t, list)}).migrated()
+	for _, ws := range h.workspaces() {
+		if is := ws.Switches(); (is.Repair != nil && *is.Repair) != want[ws.ID] || ws.ID != "none" && !*is.Autosubmit {
+			t.Errorf("%s has %+v", ws.ID, is)
+		}
+	}
+	if file := h.read("workspaces.json"); strings.Contains(file, "revise") || strings.Contains(file, "autosync") {
+		t.Errorf("switches that are gone are still there:\n%s", file)
+	}
+	homeWith(t, map[string]string{"format.json": `{"format":3}`}).migrated() // without any workspace
+}
+
 func TestOnlyWhatChangedSinceTheFirstForm(t *testing.T) {
 	const task, workspaces = `{"id":"` + aTask + `","prompt":"As it is","sandbox":"claude"}`, `[{"id":"w1","folders":["/a"],"shown_to":"o1"}]`
 	h := homeWith(t, map[string]string{

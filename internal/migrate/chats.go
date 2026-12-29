@@ -65,7 +65,7 @@ func (m *migration) moveChats(from, to string) error {
 	if _, err := os.Lstat(to); !errors.Is(err, fs.ErrNotExist) {
 		return errors.Join(err, m.config.move(from))
 	}
-	if err := os.Rename(from, to); !errors.Is(err, fs.ErrNotExist) {
+	if err := wholefile.Rename(from, to); !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 	return nil

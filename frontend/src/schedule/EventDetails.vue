@@ -47,7 +47,7 @@ const repeats = computed(() => (props.event.occurrence ? 'Repeats' : ''));
       <li title="When"><AppIcon name="routines" :size="13" /> {{ eventWhen(event, now) }}</li>
       <li v-if="repeats" title="Repeats"><AppIcon name="refresh" :size="13" /> {{ repeats }}</li>
       <li v-if="event.place" title="Location">
-        <AppIcon name="pin" :size="13" /> <a v-if="isAddress(event.place)" :href="event.place" target="_blank" rel="noopener noreferrer">{{ event.place }}</a><template v-else>{{ event.place }}</template>
+        <AppIcon name="pin" :size="13" /> <a v-if="isAddress(event.place)" class="reach" :href="event.place" target="_blank" rel="noopener noreferrer">{{ event.place }}</a><template v-else>{{ event.place }}</template>
       </li>
       <li title="Calendar"><span class="event__dot" :style="{ '--of': calendar && colorOf(calendar) }" /> {{ calendar?.name ?? 'Unknown calendar' }}</li>
     </ul>

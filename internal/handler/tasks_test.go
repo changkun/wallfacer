@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -18,7 +17,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/envconfig"
@@ -321,36 +319,6 @@ func TestGetEvents_TotalFilteredAccountsForTypeFilter(t *testing.T) {
 	}
 }
 
-// TestServeOutput_JSONFile verifies that a JSON file is served with the correct content type.
-func TestServeOutput_JSONFile(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-
-	// Manually create the outputs directory and a turn file.
-	outputsDir := filepath.Join(h.store.DataDir(), task.ID.String(), "outputs")
-	if err := os.MkdirAll(outputsDir, 0755); err != nil {
-		t.Fatal(err)
-	}
-	filePath := filepath.Join(outputsDir, "turn-0001.json")
-	if err := os.WriteFile(filePath, []byte(`{"turn": 1}`), 0644); err != nil {
-		t.Fatal(err)
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/outputs/turn-0001.json", nil)
-	w := httptest.NewRecorder()
-	h.ServeOutput(w, req, task.ID, "turn-0001.json")
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", w.Code)
-	}
-	ct := w.Header().Get("Content-Type")
-	if !strings.Contains(ct, "application/json") {
-		t.Errorf("expected application/json content-type, got %q", ct)
-	}
-}
-
 // TestGenerateMissingTitles_NoUntitled verifies response when all tasks have titles.
 func TestGenerateMissingTitles_NoUntitled(t *testing.T) {
 	t.Parallel()
@@ -594,130 +562,6 @@ func TestTryAutoPromote_DoesNotCountTestRuns(t *testing.T) {
 	got, _ := h.store.GetTask(ctx, backlog.ID)
 	if !hasStarted(got.Status) {
 		t.Errorf("expected backlog task to be promoted (test-run should not block regular slots), got %s", got.Status)
-	}
-}
-
-// --- checkAndSyncWaitingTasks tests ---
-
-// TestCheckAndSyncWaitingTasks_SkipsNonWaiting verifies that tasks not in the
-// waiting state are left untouched.
-func TestCheckAndSyncWaitingTasks_SkipsNonWaiting(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	h.SetAutosync(true)
-	ctx := context.Background()
-
-	repo := setupRepo(t)
-	wt := filepath.Join(t.TempDir(), "wt")
-	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
-
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	// Leave the task in backlog (not waiting).
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
-
-	// Add a commit to main so the worktree would be behind — but task isn't waiting.
-	_ = os.WriteFile(filepath.Join(repo, "new.txt"), []byte("upstream\n"), 0644)
-
-	gitRun(t, repo, "add", ".")
-	gitRun(t, repo, "commit", "-m", "upstream commit")
-
-	h.checkAndSyncWaitingTasks(ctx)
-
-	got, _ := h.store.GetTask(ctx, task.ID)
-	if got.Status != store.TaskStatusBacklog {
-		t.Errorf("expected task to remain in backlog, got %s", got.Status)
-	}
-}
-
-// TestCheckAndSyncWaitingTasks_SyncsAtFullCapacity verifies that sync proceeds
-// even when regular task capacity is fully saturated. Sync operations are
-// lightweight git rebases and do not take the place of an agent.
-func TestCheckAndSyncWaitingTasks_SyncsAtFullCapacity(t *testing.T) {
-	t.Parallel()
-	h, envPath := newTestHandlerWithEnv(t)
-	h.SetAutosync(true)
-	ctx := context.Background()
-
-	if err := os.WriteFile(envPath, []byte("WALLFACER_MAX_PARALLEL=1\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-
-	// Fill all regular capacity.
-	regular, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "regular task"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, regular.ID, store.TaskStatusInProgress)
-
-	repo := setupRepo(t)
-
-	// Create a bare clone to serve as "origin" so that FetchOrigin succeeds.
-	// Without a remote, FetchOrigin fails and the stale-fetch guard skips the
-	// task, so the sync check never runs.
-	bare := filepath.Join(t.TempDir(), "bare.git")
-	if out, err := exec.Command("git", "clone", "--bare", repo, bare).CombinedOutput(); err != nil {
-		t.Fatalf("git clone --bare: %v\n%s", err, out)
-	}
-	gitRun(t, repo, "remote", "add", "origin", bare)
-
-	wt := filepath.Join(t.TempDir(), "wt")
-	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
-
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
-
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
-
-	if err := os.WriteFile(filepath.Join(repo, "upstream.txt"), []byte("upstream\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	gitRun(t, repo, "add", ".")
-	gitRun(t, repo, "commit", "-m", "upstream commit")
-	// Push the new commit to origin so FetchOrigin has something to fetch.
-	gitRun(t, repo, "push", "origin", "main")
-
-	h.checkAndSyncWaitingTasks(ctx)
-	settle(t, h.runner)
-
-	got, _ := h.store.GetTask(ctx, task.ID)
-	if got.Status != store.TaskStatusWaiting {
-		t.Fatalf("expected task to return to waiting after auto-sync, got %s", got.Status)
-	}
-
-	behind, err := gitutil.CommitsBehind(repo, wt)
-	if err != nil {
-		t.Fatalf("CommitsBehind: %v", err)
-	}
-	if behind != 0 {
-		t.Fatalf("expected synced worktree to be up to date, got behind=%d", behind)
-	}
-}
-
-// TestCheckAndSyncWaitingTasks_DisabledNoOp verifies that auto-sync does nothing
-// when the autosync toggle is off.
-func TestCheckAndSyncWaitingTasks_DisabledNoOp(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	// autosync is off by default
-	ctx := context.Background()
-
-	repo := setupRepo(t)
-	wt := filepath.Join(t.TempDir(), "wt")
-	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
-
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
-
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
-
-	// Add a commit to main so the worktree is behind.
-	_ = os.WriteFile(filepath.Join(repo, "upstream.txt"), []byte("upstream\n"), 0644)
-
-	gitRun(t, repo, "add", ".")
-	gitRun(t, repo, "commit", "-m", "upstream commit")
-
-	h.checkAndSyncWaitingTasks(ctx)
-
-	got, _ := h.store.GetTask(ctx, task.ID)
-	if got.Status != store.TaskStatusWaiting {
-		t.Errorf("expected task to remain waiting when autosync is off, got %s", got.Status)
 	}
 }
 
@@ -1041,46 +885,6 @@ func TestTryAutoSubmit_ProcessesOnlyWaitingTasks(t *testing.T) {
 		if data["trigger"] == string(store.TriggerAutoSubmit) {
 			t.Fatalf("done task should not receive auto-submit state changes: %#v", event.Data)
 		}
-	}
-}
-
-// TestTryAutoSubmit_SkipsBehindTip verifies that tasks whose worktrees are behind the
-// default branch are not auto-submitted.
-func TestTryAutoSubmit_SkipsBehindTip(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	h.SetAutosubmit(true)
-	ctx := context.Background()
-
-	repo := setupRepo(t)
-	// Add a bare remote so the behind-tip check is not skipped for local-only repos.
-	origin := t.TempDir()
-	gitRun(t, origin, "init", "--bare")
-	gitRun(t, repo, "remote", "add", "origin", origin)
-	gitRun(t, repo, "push", "-u", "origin", "main")
-
-	wt := filepath.Join(t.TempDir(), "wt")
-	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
-
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "verified task"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
-
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
-
-	_ = h.store.UpdateTaskTestRun(ctx, task.ID, false, "pass")
-	showChecked(t, h, task.ID)
-
-	// Add a commit to main so the worktree is behind by 1.
-	_ = os.WriteFile(filepath.Join(repo, "upstream.txt"), []byte("upstream\n"), 0644)
-
-	gitRun(t, repo, "add", ".")
-	gitRun(t, repo, "commit", "-m", "upstream commit")
-
-	h.tryAutoSubmit(ctx)
-
-	got, _ := h.store.GetTask(ctx, task.ID)
-	if got.Status != store.TaskStatusWaiting {
-		t.Errorf("expected behind-tip task to remain waiting, got %s", got.Status)
 	}
 }
 
@@ -1770,7 +1574,7 @@ func TestGetWorkspace_IncludesWatcherHealth(t *testing.T) {
 		t.Fatalf("expected watcher_health to be an array, got %T", healthRaw)
 	}
 
-	wantNames := []string{"auto-promote", "auto-retry", "auto-test", "auto-submit", "auto-sync", "auto-review", "host"}
+	wantNames := []string{"auto-promote", "auto-retry", "auto-test", "auto-submit", "auto-review", "host", "errors"}
 	if len(health) != len(wantNames) {
 		t.Fatalf("expected %d watcher health entries, got %d", len(wantNames), len(health))
 	}
@@ -1793,7 +1597,7 @@ func TestGetWorkspace_IncludesWatcherHealth(t *testing.T) {
 	}
 
 	// Open one breaker and verify it is reflected in the health report.
-	h.breakers["auto-sync"].recordFailure(nil, "test failure")
+	h.breakers["host"].recordFailure(nil, "test failure")
 
 	req2 := httptest.NewRequest(http.MethodGet, "/", nil)
 	w2 := httptest.NewRecorder()
@@ -1806,9 +1610,9 @@ func TestGetWorkspace_IncludesWatcherHealth(t *testing.T) {
 	health2 := resp2["watcher_health"].([]any)
 	for _, entry := range health2 {
 		m := entry.(map[string]any)
-		if m["name"] == "auto-sync" {
+		if m["name"] == "host" {
 			if m["healthy"].(bool) {
-				t.Error("expected auto-sync to be unhealthy after opening breaker")
+				t.Error("expected host to be unhealthy after opening breaker")
 			}
 			if m["last_reason"] != "test failure" {
 				t.Errorf("expected last_reason=%q, got %q", "test failure", m["last_reason"])

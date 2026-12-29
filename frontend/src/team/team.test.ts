@@ -314,6 +314,8 @@ describe('a new task', () => {
     await choose('Assignee', /^Bo/);
     expect(listed('Files to attach')).toEqual(['totals.txt']);
     expect(textIn(field('Description', dialog()))).toBe('Round the totals');
+    // The title does not repeat the text while it is empty.
+    expect((field('Title', dialog()) as HTMLInputElement).placeholder).toBe('Title');
     await fill(field('Title', dialog()), 'Rounding');
     await press('Add task', dialog());
     expect(server.sent('POST /team/tasks')).toEqual([{
@@ -350,7 +352,7 @@ describe('the settings of a workspace', () => {
     const list = useWorkspacesStore();
     list.workspaces = [{ ...ofAcme, ...more }];
     // The server goes on with what it has answered to the last change, which the list has taken.
-    const { server } = await open([], view, together({ 'GET /': () => ({ ...aWorkspace('one', ['/srv/app']), workspace: list.workspaces[0] }) }, answers), '/settings?tab=team', Following);
+    const { server } = await open([], view, together({ 'GET /hooks': { files: [] }, 'GET /': () => ({ ...aWorkspace('one', ['/srv/app']), workspace: list.workspaces[0] }) }, answers), '/settings?tab=team', Following);
     return server;
   };
   const team = () => document.querySelector('section[aria-label="Team"]');

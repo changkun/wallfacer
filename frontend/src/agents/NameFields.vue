@@ -56,13 +56,15 @@ const description = defineModel<string>('description', { required: true });
   color: var(--ink-4);
 }
 .name-fields .name-fields__name {
+  min-height: var(--touch);
   font-size: var(--fs-2xl);
   font-weight: var(--fw-strong);
   letter-spacing: var(--ls-title);
   line-height: 1.25;
 }
 .name-fields .name-fields__about {
-  margin-top: 1px;
+  min-height: var(--touch);
+  margin-top: calc(1px - var(--touch) / 5);
   font-size: var(--fs-base);
   line-height: 1.5;
 }

@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
-import { alerts, aWorkspace, control, FakeStream, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, textsIn, wordsOf, type Answers } from '../../../tests/page';
+import { alerts, aWorkspace, control, FakeStream, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, textsIn, windowIs, wordsOf, type Answers } from '../../../tests/page';
 import { aChat } from '../../../tests/chat';
 import { aThread, commentsOnTask, said } from '../../../tests/comments';
+import { atFoot, fieldAtFoot } from '../../../tests/foot';
 import { aFile, aKept, drop, keeping, listed } from '../../../tests/files';
 import { settingsWith } from '../../../tests/models';
 import { aTask, historyOf, toTask } from '../../../tests/task';
@@ -154,6 +155,9 @@ describe('the open task', () => {
     document.body.replaceChildren();
     await open({ about: { kind: 'error', source: 's1', id: '4107', title: 'week is undefined', url: 'https://sentry.example/4107' } });
     expect(fact('Fixes')).toBe('week is undefined');
+    document.body.replaceChildren();
+    await open({ about: { kind: 'error', source: 's1', id: '4108', title: 'no memory left', url: '' } });
+    expect(fact('Fixes')).toBe('no memory left');
   });
 
   it('says what became of an issue that the server closes', async () => {
@@ -610,11 +614,11 @@ describe('the changes', () => {
     await open({}, changed(), 'changes');
     const list = () => document.querySelector('[aria-label="Attached comments"]');
     await press('Comment on line 2', document.querySelector('.diff-line.is-add')!);
-    await fill(field('Comment on line 2'), 'Not this word');
+    await fill(field('Comment on line 2'), 'Not `this` **word**\n\nIt is old.');
     expect(says()).toContain('Send with 1 comment');
     expect(list()).toBeNull();
     await press('Comment', document.querySelector('.diff-below')!);
-    expect(list()?.textContent).toContain('Not this word');
+    expect(textsIn(list()!)).toBe('greeting.go:2 Not this word');
   });
 
   it('show each comment below its line, with what the agent says and how far it is', async () => {
@@ -783,5 +787,52 @@ describe('the budget of a task', () => {
     expect(parts()).toEqual(['over: 31 of 30 min', '$3.10 of $5.00', 'over: 1.2M of 1M tokens']);
     expect(document.querySelector('.overview__problem')).toBeNull();
     expect(actions()[0]).toBe('Merge');
+  });
+});
+
+describe('on a phone', () => {
+  beforeEach(() => { windowIs(390); });
+  const said: Remark = { id: 'r1', person: 'bo', name: 'Bo', text: 'Does it read tabs?', sent: '2026-12-25T10:00:00Z' };
+
+  it('has the main step and the field for the agent at the foot', async () => {
+    const { server } = await open({ status: 'waiting' }, { 'POST /tasks/{id}/feedback': { status: 'ok' } });
+    expect(fieldAtFoot()).toBe(field('Message to the agent'));
+    expect(atFoot().some((e) => e.contains(document.querySelector('.side__main')))).toBe(true);
+    await fill(field('Message to the agent'), 'Nearly.');
+    await press('Send');
+    expect(server.sent('POST /tasks/t1/feedback')).toEqual([{ message: 'Nearly.' }]);
+  });
+
+  it('gives the foot to a comment on a line until it is sent or left', async () => {
+    await open({}, { 'GET /tasks/{id}/diff': { diff: PATCH, behind_counts: {} }, ...commentsOnTask([]) }, 'changes');
+    await press('Comment on line 2', document.querySelector('.diff-line.is-add')!);
+    expect(fieldAtFoot()).toBe(field('Comment on line 2'));
+    await press('Comment', atFoot()[0]).catch(() => { /* There is nothing in it yet. */ });
+    await fill(field('Comment on line 2'), 'Not this word');
+    await press('Comment', fieldAtFoot()!.closest<HTMLElement>('.at-foot')!);
+    expect(fieldAtFoot()).toBe(field('Message to the agent'));
+    expect(control('Send with 1 comment')).toBeTruthy();
+  });
+
+  it('shows a comment that was begun earlier at its line, and goes on with it at the foot', async () => {
+    const diff = { 'GET /tasks/{id}/diff': { diff: PATCH, behind_counts: {} }, ...commentsOnTask([]) };
+    await open({}, diff, 'changes');
+    await press('Comment on line 2', document.querySelector('.diff-line.is-add')!);
+    await fill(field('Comment on line 2'), 'Not this word');
+    await press('Overview');
+    expect(fieldAtFoot()).toBe(field('Message to the agent'));
+    await press('Changes');
+    expect(fieldAtFoot()).toBe(field('Message to the agent'));
+    await press(/^Not this word/);
+    expect(textIn(fieldAtFoot()!)).toBe('Not this word');
+  });
+
+  it('answers the team when somebody asks for that', async () => {
+    await open({ remarks: [said] }, { 'POST /tasks/{id}/remarks/read': null }, 'overview');
+    expect(fieldAtFoot()).toBe(field('Message to the agent'));
+    await press('Reply');
+    expect(fieldAtFoot()).toBe(field('Reply to the team'));
+    await press('Cancel');
+    expect(fieldAtFoot()).toBe(field('Message to the agent'));
   });
 });

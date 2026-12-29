@@ -95,9 +95,8 @@ type TurnOutput struct {
 }
 
 // SaveTurnOutput keeps the output of a turn. An output over the limit of a turn is cut, which
-// is marked on the task under ctx.
-func (s *Store) SaveTurnOutput(ctx context.Context, taskID uuid.UUID, turn int, out TurnOutput) error {
-	truncated := false
+// its last line says.
+func (s *Store) SaveTurnOutput(taskID uuid.UUID, turn int, out TurnOutput) error {
 	for _, part := range []struct {
 		name   string
 		data   []byte
@@ -109,16 +108,9 @@ func (s *Store) SaveTurnOutput(ctx context.Context, taskID uuid.UUID, turn int, 
 		data, originalLen := s.truncateTurnData(part.data)
 		if originalLen > 0 {
 			logger.Store.Warn("turn output truncated", "task", taskID, "turn", turn, "part", part.name, "original_bytes", originalLen)
-			truncated = true
 		}
 		if err := s.backend.SaveBlob(taskID, turnKey(turn, part.name), data); err != nil {
 			return fmt.Errorf("write %s of turn %d: %w", part.name, turn, err)
-		}
-	}
-	if truncated {
-		if err := s.MarkTurnTruncated(ctx, taskID, turn); err != nil {
-			logger.Store.Warn("failed to mark turn truncated",
-				"task", taskID, "turn", turn, "error", err)
 		}
 	}
 	return nil

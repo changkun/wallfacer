@@ -8,6 +8,7 @@ import OfflineBar from '../ui/OfflineBar.vue';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
 import EnlargedDiagram from '../ui/diagram/EnlargedDiagram.vue';
 import Toaster from '../ui/Toaster.vue';
+import { useOneThing } from '../ui/bar';
 import { useShortcuts } from '../ui/shortcuts';
 import { BOARD, FILES } from '../lib/links';
 import { getStored, setStored } from '../lib/storage';
@@ -25,6 +26,7 @@ import { useConfigStore } from '../stores/config';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import AppRail from './AppRail.vue';
+import BottomBar from './BottomBar.vue';
 import CommandPalette from './CommandPalette.vue';
 import RecordingWarning from './RecordingWarning.vue';
 import ShortcutsDialog from './ShortcutsDialog.vue';
@@ -60,6 +62,9 @@ onMounted(() => {
   void workspaces.list();
 });
 
+// A person writes in it, and a panel at the foot has no room for the bar of a phone.
+useOneThing(() => dock.terminalOpen);
+
 // Once opened, the window stays: an answer goes on while it is out of sight.
 const chatShown = computed(() => workspaces.activeId !== '' && chat.open && !chat.pageHasChat);
 const chatStarted = ref(false);
@@ -89,6 +94,7 @@ useShortcuts({
       <OfflineBar />
       <RecordingWarning />
       <DockWorkspace><slot v-if="ready" /></DockWorkspace>
+      <BottomBar />
       <div v-if="ui.switchingWorkspace" class="app-switching" role="status">
         <AppIcon name="spinner" :size="24" /> Opening the workspace…
       </div>
@@ -132,8 +138,9 @@ useShortcuts({
   background: var(--bg);
   border: 1px solid var(--rule);
   border-radius: var(--r-xl);
-  /* The card clips its corners; the page scrolls inside its own column. */
-  overflow: hidden;
+  /* The card clips its corners; the page scrolls inside its own column. What reaches out of it,
+     such as the blur of a bar, is no reason to move it. */
+  overflow: clip;
 }
 .rail-scrim {
   display: none;

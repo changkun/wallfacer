@@ -159,14 +159,8 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 		{name: "UpdateTaskSnapshotDiffs", update: func(s *store.Store, id uuid.UUID) error {
 			return s.UpdateTaskSnapshotDiffs(ctx, id, map[string]string{"/repo": text})
 		}},
-		{name: "MarkTurnTruncated", update: func(s *store.Store, id uuid.UUID) error {
-			return s.MarkTurnTruncated(ctx, id, number)
-		}},
 		{name: "AutoRetryTask", status: store.TaskStatusFailed, update: func(s *store.Store, id uuid.UUID) error {
 			return s.AutoRetryTask(ctx, id)
-		}},
-		{name: "RecordFetchFailure", update: func(s *store.Store, id uuid.UUID) error {
-			return s.RecordFetchFailure(ctx, id, text)
 		}},
 	}
 

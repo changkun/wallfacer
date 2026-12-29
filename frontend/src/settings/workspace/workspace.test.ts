@@ -22,7 +22,7 @@ beforeEach(() => {
 });
 /** Opens a page of the second workspace, while the first is on screen. */
 async function settings<Call extends string>(page: WorkspacePage, answers?: Answers<Call>, of: string | undefined = 'two') {
-  const server = serve({ 'GET /api/organizations': joined([]), 'GET /shipping/proposals': { proposals: [] } }, answers);
+  const server = serve({ 'GET /api/organizations': joined([]), 'GET /shipping/proposals': { proposals: [] }, 'GET /hooks': { files: [] } }, answers);
   return { ...await showSettings(pinia, page, of), server };
 }
 const heading = () => document.querySelector('h1')?.textContent;

@@ -1,27 +1,25 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { ServerConfig, WorkspaceState } from '../api/types';
+import type { WorkspaceState } from '../api/types';
 import type { AutomationSwitches } from '../api/types.gen';
-import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useToastStore } from '../ui/toast';
 import { control, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
 import AutomationMenu from './AutomationMenu.vue';
 
 const on = (...which: (keyof AutomationSwitches)[]) => {
-  const automation = { autoimplement: false, autotest: false, review: false, autosubmit: false, autosync: false, repair: false, revise: false };
+  const automation = { autoimplement: false, autotest: false, review: false, autosubmit: false, repair: false, errors: false };
   for (const id of which) automation[id] = true;
   return { automation };
 };
 /** What the server answers to a change: the switches, and nothing else of the workspace. */
 const nowOn = (...which: (keyof AutomationSwitches)[]) => on(...which).automation;
-const LOCAL = ['Start tasks from the backlog', 'Test each result', 'Review each result', 'Merge finished work', 'Sync waiting tasks with the base branch'];
+const LOCAL = ['Start tasks', 'Test each result', 'Review each result', 'Merge finished work'];
 const switches = () => [...document.querySelectorAll('[role=switch]')].map((s) => s.getAttribute('aria-label'));
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
   pinia = stores();
   openWorkspace('one', ['/srv/app'], on('autotest'));
-  useConfigStore().server = {} as ServerConfig;
 });
 
 describe('the automation', () => {
@@ -66,7 +64,7 @@ describe('the automation', () => {
       return settle();
     };
     await show(AutomationMenu, { pinia });
-    await now({ name: 'auto-test', healthy: true }, rests('auto-submit'), rests('auto-sync'));
+    await now({ name: 'auto-test', healthy: true }, rests('auto-submit'), rests('auto-review'));
     await press('Automation: stopped by an error');
     const steps = () => [...document.querySelectorAll('.automation-switches li')].map((li) => li.textContent).filter((t) => t!.includes('Stopped'));
     expect(steps()).toEqual([expect.stringMatching(/^Merge finished work\s*Stopped by an error\. Retrying soon\./)]);
@@ -76,7 +74,7 @@ describe('the automation', () => {
     expect(why.open).toBe(true);
     expect(why.textContent).toMatch(/disk full$/);
     // One that is off does nothing, so it has not stopped either.
-    await now(rests('auto-sync'));
+    await now(rests('auto-review'));
     expect(steps()).toEqual([]);
     expect(control('Automation: on')).toBeTruthy();
   });
@@ -92,23 +90,34 @@ describe('the automation', () => {
     expect(control('Review each result').getAttribute('aria-checked')).toBe('true');
   });
 
-  it('has no switch for a review on a computer that cannot run one', async () => {
-    useConfigStore().server = { review_supported: false } as ServerConfig;
+  it('has no switch for what is not possible here', async () => {
+    openWorkspace('one', ['/srv/app'], { automation_rows: ['autoimplement', 'autotest', 'autosubmit'] });
     await show(AutomationMenu, { pinia });
-    await press('Automation: on');
+    await press('Automation: off');
     expect(switches()).toEqual(LOCAL.filter((name) => name !== 'Review each result'));
   });
 
-  it('has a switch for the checks and one for the reviews of a repository on GitHub', async () => {
-    openWorkspace('one', ['/srv/app'], { ...on('repair'), github: ['https://github.com/acme/app'] });
-    const server = serve({ 'PUT /automation': nowOn('repair', 'revise') });
+  it('has one switch for what GitHub says of the work', async () => {
+    openWorkspace('one', ['/srv/app'], { ...on('repair'), automation_rows: ['autoimplement', 'autotest', 'autosubmit', 'review', 'repair'] });
+    const server = serve({ 'PUT /automation': nowOn() });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
-    expect(switches()).toEqual([...LOCAL, 'Send failed GitHub checks to the agent', 'Send GitHub reviews to the agent']);
-    expect(control('Send failed GitHub checks to the agent').getAttribute('aria-checked')).toBe('true');
-    await press('Send GitHub reviews to the agent');
-    expect(server.sent('PUT /automation')).toEqual([{ revise: true }]);
-    expect(control('Send GitHub reviews to the agent').getAttribute('aria-checked')).toBe('true');
+    expect(switches()).toEqual([...LOCAL, 'Fix failed checks']);
+    expect(control('Fix failed checks').getAttribute('aria-checked')).toBe('true');
+    await press('Fix failed checks');
+    expect(server.sent('PUT /automation')).toEqual([{ repair: false }]);
+    expect(control('Fix failed checks').getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('begins with the errors in production, where there is a source of them', async () => {
+    openWorkspace('one', ['/srv/app'], { ...on(), automation_rows: ['autoimplement', 'autosubmit', 'errors'] });
+    const server = serve({ 'PUT /automation': nowOn('errors') });
+    await show(AutomationMenu, { pinia });
+    await press('Automation: off');
+    expect(switches()).toEqual(['Create tasks from errors', 'Start tasks', 'Merge finished work']);
+    await press('Create tasks from errors');
+    expect(server.sent('PUT /automation')).toEqual([{ errors: true }]);
+    expect(control('Create tasks from errors').getAttribute('aria-checked')).toBe('true');
   });
 
   it('leaves the switch as it was when the server refuses, and says so', async () => {

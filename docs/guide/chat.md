@@ -18,7 +18,7 @@ Without an account that is ready there is a button instead that leads to the set
 
 **New chat** begins one. It is made with its first message, so an unused one leaves nothing behind. A chat gets its name from what you asked. Its name is in the bar over the page; **Rename** and **Archive** are in the menu at the right of the bar and on the row in the list, and **Delete all messages** is in the menu.
 
-The list is ordered by the last message. A turning ring marks the chat in which the agent is answering, a dot one with an answer you have not seen. Archived chats are at the foot of the list, where they can be restored or deleted. Drag the edge of the list to change its width. On a narrow screen the list lies over the chat and closes when you choose one.
+The list is ordered by the last message. A turning ring marks the chat in which the agent is answering, a dot one with an answer you have not seen. Archived chats are at the foot of the list, where they can be restored or deleted. Drag the edge of the list to change its width. On a narrow screen the list and the chat take turns; the arrow at the top left leads back to the list.
 
 Chats belong to their workspace. They are stored under `~/.wallfacer/agent-sessions/`, and are there again after a restart.
 

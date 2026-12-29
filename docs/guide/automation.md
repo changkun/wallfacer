@@ -4,19 +4,24 @@ Wallfacer can take over the steps between the backlog and the pushed commit, one
 
 ## The switches
 
-The button with the bolt in the bar over the [board](board.md) opens its switches; a dot on it says that at least one is on. The same switches are under Settings › Execution, where the limits are too. They belong to the workspace, and all are off at first.
+The button with the bolt in the bar over the [board](board.md) opens its switches; a dot on it says that at least one is on. The same switches are under Settings › Execution, where the limits are too. They belong to the workspace, and all are off at first. A switch is only there when it can do something, so what needs GitHub appears once it is [connected](configuration.md#github).
 
 | Switch | What Wallfacer does by itself |
 |---|---|
-| **Start tasks from the backlog** | As many as may run at the same time. |
+| **Create tasks from errors** | With a [source of errors](shipping.md#in-production): puts each new error in production into the backlog. |
+| **Start tasks** | As many as may run at the same time. |
 | **Test each result** | An agent checks what another one did. |
 | **Review each result** | Agents argue about it, in place of the test. |
 | **Merge finished work** | Merges the work of finished tasks, or opens their pull requests. When results are tested or reviewed, only those that passed. |
-| **Sync waiting tasks with the base branch** | Rebases them when the branch has moved on. |
-| **Send failed GitHub checks to the agent** | With a repository on GitHub. Conflicts of a pull request are sent too. |
-| **Send GitHub reviews to the agent** | With a repository on GitHub. Only reviews of people who may write to it. |
+| **Fix failed checks** | With a repository on GitHub: sends the agent what failed, conflicts of its pull request, and reviews of people who may write to the repository. |
 
 Each workspace follows its own switches, also while you look at another one or at none, and again after a restart of the server. Look at the numbers in the menu of the [workspaces](workspaces.md) to see where something runs or waits for you.
+
+### Creating tasks from errors
+
+A new error becomes a task in the backlog, with a link to the error. Each error gets one task, and at most ten are created in 24 hours. Errors from before you switched this on and addresses that are down stay on the page [Shipping](shipping.md#in-production).
+
+The text of an error can contain what a stranger has typed. When **Start tasks** is on too, an agent reads it before you do.
 
 ### Starting tasks
 
@@ -44,7 +49,7 @@ Every waiting task with a session of its agent gets a review, two at the same ti
 
 ### Merging
 
-A waiting task is [merged](board.md#merging) when it passed its test, or its review if **Review each result** is on. When neither is on, it is enough that the agent finished in the usual way. In every case the working copy has to be up to date with the base branch and free of conflicts. A task whose test failed is never merged by itself, and neither is one whose work could not be merged and waits for you.
+A waiting task is [merged](board.md#merging) when it passed its test, or its review if **Review each result** is on. When neither is on, it is enough that the agent finished in the usual way. In every case the working copy has to be free of conflicts. When the branch has moved on, the work is synced with it on its way there, and the [hooks](workspaces.md#hooks) before the merge check the result. A task whose test failed is never merged by itself, and neither is one whose work could not be merged and waits for you.
 
 A task with a [requirement](board.md#checks) that is **Not checked**, or was checked **Before the last change**, waits for you as well, also when its test passed. Its card has "1 not checked". So does a task whose agent has changed files and shown nothing for it; its card has "Not checked". Merge the work yourself, or have the agent check the rest. If the agent has changed no files, there is nothing to check, and the automation goes on.
 
@@ -58,17 +63,14 @@ Some changes should never be merged without you, such as those to a database. En
 
 A task that changes one of them is tested and reviewed as usual, but not merged by itself. Its card says how many files wait for you. When you press **Merge**, you see these changes first and say that you have looked at them. If the work has to be changed before it is merged, for example after a conflict, you are asked again.
 
-An [organization](rules.md) can name such files too. Those of both count.
+An [organization](rules.md) can name such files too. Those of both count. A change of [`neutron.yaml`](workspaces.md#hooks-in-the-repository) always needs you, because it decides what runs on your computer.
 
-### Syncing
+### Fixing failed checks
 
-Every 30 seconds, waiting tasks that are behind the base branch are rebased on it, just as **Sync** on a task does it. No agent runs for this, and it needs no free place. If the remote repository cannot be reached, the task says so and the rebase is tried again later. A repository without a remote named `origin` is left as it is; use **Sync** on the task there.
+This needs the [connection to GitHub](configuration.md#github), and looks every two minutes. The agent of a task gets the checks that failed in its pull request, a conflict with the branch, and the reviews that ask for something. When the branch itself fails because of tasks, the switch does what **Fix it** on the page [Shipping](shipping.md#when-the-branch-fails) does.
 
-### Failed checks and reviews on GitHub
-
-Both need the [connection to GitHub](configuration.md#github), and look every two minutes. **Send failed GitHub checks to the agent** sends it the checks that failed in its pull request and a conflict with the branch. When the branch itself fails because of tasks, it does what **Fix it** on the page [Shipping](shipping.md#when-the-branch-fails) does. **Send GitHub reviews to the agent** sends it the reviews that ask for something.
-
-- Everything is sent once. If the first repair did not help, the next step is yours.
+- Everything is sent once. If the branch still fails after a repair, the next step is yours.
+- An agent that has had its [turns without you](board.md#messages-between-tasks) stops, and its card has "Paused after 5 turns". What failed then waits for your next message.
 - Reviews of people who may not write to the repository are never sent by themselves, because their text could tell the agent to do anything. Read them, then press **Send to agent**.
 - Once you have created the pull request, what the agent changes goes into the same pull request by itself. Before that it waits for you, as always.
 
@@ -125,7 +127,7 @@ Some failures pass by themselves. Such a task is started again by itself, whethe
 
 **Agents that cannot be started stop everything new.** When five starts in a row have failed, no task is started and no crash is retried for 30 seconds. `WALLFACER_CONTAINER_CB_THRESHOLD` and `WALLFACER_CONTAINER_CB_OPEN_SECONDS` change the two numbers.
 
-**After an answer that was cut off, no more tasks are started.** If an agent stops because it reached the longest answer its model can give, going on would mostly spend money, and **Start tasks from the backlog** is switched off. This is for the workspace of that task only, and the task itself goes on. Split it if it is too large, then switch it on again.
+**After an answer that was cut off, no more tasks are started.** If an agent stops because it reached the longest answer its model can give, going on would mostly spend money, and **Start tasks** is switched off. This is for the workspace of that task only, and the task itself goes on. Split it if it is too large, then switch it on again.
 
 **Long output is cut.** Of each turn, 8 MB are kept; `WALLFACER_MAX_TURN_OUTPUT_BYTES` changes that. The task says where something is missing.
 

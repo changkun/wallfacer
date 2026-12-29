@@ -15,6 +15,8 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/flow"
+	"latere.ai/x/wallfacer/internal/hookfile"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gittree"
 	"latere.ai/x/wallfacer/internal/store"
@@ -185,17 +187,11 @@ func (r *Runner) newTaskRun(t taskRecord, testPrompt string) (*taskRun, error) {
 	return run, nil
 }
 
-// setUp prepares the task's worktrees and has its work summarized while it goes
-// on. It reports false when the task has failed because of that. finish cleans
-// up after the run.
+// setUp prepares the task's worktrees. It reports false when the task has failed because of
+// that. finish cleans up after the run.
 func (x *taskRun) setUp(ctx context.Context) (finish func(), ok bool) {
-	stop, works := func() {}, !x.testing && !x.hooks
-	if works {
-		ctx, stop = context.WithCancel(ctx)
-		x.r.taskBackground("oversight watch", x.id, func() { x.r.periodicOversightWorker(ctx, x.id) })
-	}
+	works := !x.testing && !x.hooks
 	if err := x.prepareWorktrees(); err != nil {
-		stop()
 		x.r.failTask(x.taskRecord, failure{
 			err: err, category: store.FailureCategoryWorktree, session: x.session,
 			keep: !works && x.task.Result != nil,
@@ -204,18 +200,16 @@ func (x *taskRun) setUp(ctx context.Context) (finish func(), ok bool) {
 	}
 	x.stepsStopped()
 	if !x.hooks && !x.makeReady(ctx) {
-		stop()
 		return nil, false
 	}
 	if x.testing {
 		x.testedOn(x.r.builtOn(ctx, x.id))
 	}
 	if !works {
-		return stop, true
+		return func() {}, true
 	}
 	remove, err := x.makeScratch()
 	if err != nil {
-		stop()
 		x.r.failTask(x.taskRecord, failure{err: err})
 		return nil, false
 	}
@@ -225,7 +219,6 @@ func (x *taskRun) setUp(ctx context.Context) (finish func(), ok bool) {
 		x.judged = new(x.shows.begin)
 	}
 	return func() {
-		stop()
 		closeMail()
 		remove()
 	}, true
@@ -343,7 +336,8 @@ func (x *taskRun) settle(answer string, err error) {
 // end ends the run, and stores what the task does next.
 func (x *taskRun) end(answer string, err error) {
 	notPassed, sentBack := errors.AsType[*flow.NotPassedError](err)
-	held, isHeld := errors.AsType[*verdict](err)
+	judged, isJudged := errors.AsType[*verdict](err)
+	held, isHeld := errors.AsType[*hookfile.Held](err)
 	switch {
 	case x.history != nil:
 		x.r.failTask(x.taskRecord, commitHistoryFailure(x.history))
@@ -351,8 +345,10 @@ func (x *taskRun) end(answer string, err error) {
 		x.breakOff()
 	case sentBack:
 		x.notPassed(flow.Answer{Agent: notPassed.Agent, Text: answer})
+	case isJudged:
+		x.hooksFailed(judged)
 	case isHeld:
-		x.hooksFailed(held)
+		x.holdFor(held, hooks.Done)
 	case err != nil:
 		x.r.failTask(x.taskRecord, failure{err: err, session: x.session, turns: x.turns, stop: x.stop})
 	default:

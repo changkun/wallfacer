@@ -22,7 +22,7 @@ func TestSignInServicePropagatesTraceContext(t *testing.T) {
 	rec := oteltest.Install(t)
 	b := signedInBrowser(t, &accountRoutes{}, &signInService{orgs: `[{"id":"org-a"}]`})
 
-	wantResponse(t, b.getOrgs(), http.StatusOK, `"id":"org-a"`)
+	wantResponse(t, b.whoAmI(), http.StatusOK, `"id":"org-a"`)
 
 	b.service.RequireTraceparent(t)
 	if names := oteltest.SpanNames(rec, trace.SpanKindClient); len(names) == 0 {

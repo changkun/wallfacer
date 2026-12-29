@@ -19,6 +19,9 @@ export const ROUTINES: RouteLocationPathRaw = { path: '/schedule', query: { tab:
 
 export const CHAT = '/chat';
 
+/** The chat that is chosen, which a narrow screen shows in place of the list. */
+export const OPEN_CHAT: RouteLocationPathRaw = { path: CHAT, query: { view: 'chat' } };
+
 /** Where a phone enters the code that the settings show. */
 export const CONNECT = '/connect';
 
@@ -114,6 +117,11 @@ export type WorkspacePage = 'workspace' | 'hooks' | 'shipping' | 'team' | 'linea
 /** A page of the settings of a workspace: the one that the tab shows, unless another is named by its ID. */
 export function workspaceSettings(page: WorkspacePage = 'workspace', of?: string): RouteLocationPathRaw {
   return { path: '/settings', query: of ? { tab: page, of } : { tab: page } };
+}
+
+/** The file with hooks of a repository of the workspace on screen, open where a person reads and allows it. */
+export function hookFileLink(folder: string): RouteLocationPathRaw {
+  return { path: '/settings', query: { tab: 'hooks', repository: folder } };
 }
 
 /** The switch that has commits say who approved them, on its page. */

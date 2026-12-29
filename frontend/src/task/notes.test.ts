@@ -25,6 +25,12 @@ describe('the notes on a card', () => {
     expect(notes({ status: 'done' }, { takenBack: { status: 'done' } })).toEqual(['pub: Reverted']);
   });
 
+  it('say that the hooks of a repository are to be allowed, and not twice', () => {
+    const held_hooks = { moment: 'landing', folder: '/srv/app' } as const;
+    expect(notes({ status: 'waiting', held_hooks })).toEqual(['warn: Hooks to allow']);
+    expect(notes({ status: 'waiting', held_hooks, landing: { accepted_at: '', stop: { problem: 'hooks', text: '' } } })).toEqual(['warn: Hooks to allow']);
+  });
+
   it('say what a task in the backlog waits for', () => {
     expect(notes({}, on('open'))).toEqual(['warn: Blocked by 1 task']);
     expect(notes({}, on('open', 'done', 'open'))).toEqual(['warn: Blocked by 2 tasks']);

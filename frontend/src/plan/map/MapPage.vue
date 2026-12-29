@@ -108,7 +108,7 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
             </p>
             <p v-if="hiddenNodes.length" class="map__note">
               {{ hiddenNodes.reduce((n, s) => n + s.nodes, 0) }} hidden
-              <button type="button" class="map__all" @click="showAllStates">Show all</button>
+              <button type="button" class="reach map__all" @click="showAllStates">Show all</button>
             </p>
           </GraphCanvas>
         </div>
@@ -141,7 +141,7 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
   box-sizing: border-box;
   min-height: 0;
   width: 100%;
-  padding: calc(10px + var(--under-bar)) 10px 10px;
+  padding: calc(10px + var(--under-bar)) 10px calc(10px + var(--foot-room));
 }
 /* On a wide screen the graph and the panel fill the window and the panel scrolls. */
 .map__parts {

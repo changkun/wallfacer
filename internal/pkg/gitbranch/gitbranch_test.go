@@ -552,30 +552,6 @@ func TestApartAndSubjects(t *testing.T) {
 	}
 }
 
-// A branch of a task follows none of the remote, so that nobody who pushes from it
-// changes the branch it began at.
-func TestCreate(t *testing.T) {
-	t.Parallel()
-	repo, _ := withWork(t)
-	origin := t.TempDir()
-	git(t, origin, "init", "-q", "--bare")
-	git(t, repo, "remote", "add", "origin", origin)
-	git(t, repo, "push", "-q", "origin", "main")
-	git(t, repo, "config", "branch.autoSetupMerge", "always")
-	if err := gitbranch.Create(t.Context(), repo, "task/new", gitbranch.Remote("main")); err != nil {
-		t.Fatal(err)
-	}
-	if got, want := git(t, repo, "rev-parse", "task/new"), git(t, repo, "rev-parse", "main"); got != want {
-		t.Errorf("the branch is at %s, want %s", got, want)
-	}
-	if got := git(t, repo, "for-each-ref", "--format=%(upstream)", "refs/heads/task/new"); got != "" {
-		t.Errorf("the branch follows %s", got)
-	}
-	if err := gitbranch.Create(t.Context(), repo, "task/new", "main"); err == nil {
-		t.Error("a branch that is there was made again")
-	}
-}
-
 func TestUpstream(t *testing.T) {
 	t.Parallel()
 	repo := testrepo.New(t, "a.txt", "a")
@@ -599,6 +575,46 @@ func TestUpstream(t *testing.T) {
 		if got := gitbranch.Upstream(t.Context(), repo, branch); got != want {
 			t.Errorf("that of %s is %q, want %q", branch, got, want)
 		}
+	}
+}
+
+// Settings as git writes them are read without it, and git is asked about all others.
+func TestUpstream_WhereItIsWritten(t *testing.T) {
+	const followed = "[branch \"main\"]\n\tremote = origin\n\tmerge = refs/heads/trunk\n"
+	for name, c := range map[string]struct {
+		settings string
+		want     string
+		reads    bool // without git
+	}{
+		"nowhere":                 {"", "main", true},
+		"as git does":             {followed, "trunk", true},
+		"between other branches":  {"[branch \"a\"]\n\tremote = origin\n\tmerge = refs/heads/a\n" + followed + "[branch \"b\"]\n\tmerge = refs/heads/b\n[user]\n\tmerge = refs/heads/c\n", "trunk", true},
+		"in two parts":            {followed + "[user]\n\tname = A\n[branch \"main\"]\n\tmerge = refs/heads/next\n", "next", true},
+		"for the remote only":     {"[branch \"main\"]\n\tremote = origin\n", "main", true},
+		"with other letters":      {"[Branch \"main\"]\n\tRemote = origin\n\tMerge = refs/heads/trunk\n", "trunk", false},
+		"with a dot":              {"[branch.main]\n\tremote = origin\n\tmerge = refs/heads/trunk\n", "trunk", false},
+		"in one line":             {"[core] [branch \"main\"] remote = origin\n\tmerge = refs/heads/trunk\n", "trunk", false},
+		"with spaces":             {"[branch \"main\"]\n    remote = origin\n    merge = refs/heads/trunk\n", "trunk", false},
+		"with a remark":           {"[branch \"main\"]\n\tremote = origin # ours\n\tmerge = \"refs/heads/trunk\"\n", "trunk", false},
+		"only in a remark":        {"# [branch \"main\"]\n#\tremote = origin\n#\tmerge = refs/heads/trunk\n", "main", false},
+		"only in a value":         {"[user]\n\tname = a\\\n[branch \"main\"]\n\tremote = origin\n\tmerge = refs/heads/trunk\n", "main", false},
+		"with lines of Windows":   {strings.ReplaceAll(followed, "\n", "\r\n"), "trunk", false},
+		"without an end":          {strings.TrimSuffix(followed, "\n"), "trunk", true},
+		"in another file":         {"[include]\n\tpath = more\n", "trunk", false},
+		"with a setting for more": {followed + "\tdescription = the work of a week\n", "trunk", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := testrepo.New(t, "a.txt", "a")
+			write(t, repo, ".git/more", followed)
+			write(t, repo, ".git/config", read(t, repo, ".git/config")+c.settings)
+			if got := gitbranch.Upstream(t.Context(), repo, "main"); got != c.want {
+				t.Errorf("it is %q, want %q", got, c.want)
+			}
+			t.Setenv("PATH", "")
+			if got := gitbranch.Upstream(t.Context(), repo, "main"); c.reads && got != c.want {
+				t.Errorf("without git it is %q, want %q", got, c.want)
+			}
+		})
 	}
 }
 
@@ -653,7 +669,6 @@ func TestNoRepository(t *testing.T) {
 		"Abandon":    func() error { return gitbranch.Abandon(ctx, dir) },
 		"Park":       func() error { return gitbranch.Park(ctx, dir) },
 		"Unpark":     func() error { return gitbranch.Unpark(ctx, dir) },
-		"Create":     func() error { return gitbranch.Create(ctx, dir, "new", "HEAD") },
 		"Blocking":   func() error { _, err := gitbranch.Blocking(ctx, dir, "main", "HEAD"); return err },
 		"Merge":      func() error { return gitbranch.Merge(ctx, dir, "main", "Merge main") },
 		"Continue":   func() error { return gitbranch.Continue(ctx, dir, "main", "HEAD") },

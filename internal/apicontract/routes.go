@@ -9,7 +9,7 @@ import "net/http"
 type Route struct {
 	// Method is the HTTP verb: GET, POST, PUT, PATCH, or DELETE.
 	Method string
-	// Pattern is the URL pattern accepted by http.ServeMux (may contain {id}, {filename}).
+	// Pattern is the URL pattern accepted by http.ServeMux (may contain {id}).
 	Pattern string
 	// Name is the name of the handler method in internal/handler (e.g.
 	// "ListTasks") and unique.
@@ -57,16 +57,6 @@ var Routes = []Route{
 		Method: http.MethodGet, Pattern: "/api/debug/runtime", Name: "GetRuntimeStatus",
 		Description: "Live server internals: pending goroutines, memory, task states, containers.",
 		Tags:        []string{"debug"},
-	},
-	{
-		Method: http.MethodGet, Pattern: InWorkspace + "/debug/board", Name: "BoardManifest",
-		Description: "Board manifest as seen by a hypothetical new task (no self-task, no worktree mounts).",
-		Tags:        []string{"debug"},
-	},
-	{
-		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/board", Name: "TaskBoardManifest",
-		Description: "Board manifest as it appeared to a specific task (is_self=true, MountWorktrees applied).",
-		Tags:        []string{"tasks", "debug"},
 	},
 
 	// --- File listing ---
@@ -134,7 +124,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodPut, Pattern: InWorkspace + "/automation", Name: "UpdateAutomation",
-		Description: "Set the automation switches of a workspace that the body has (autoimplement, autotest, autosubmit, autosync, review, repair, revise).",
+		Description: "Set the automation switches of a workspace that the body has (autoimplement, autotest, autosubmit, review, repair, errors).",
 		Tags:        []string{"workspaces"},
 	},
 
@@ -460,24 +450,6 @@ var Routes = []Route{
 		KeyInURL:    true,
 	},
 
-	// --- Agent session ---
-
-	{
-		Method: http.MethodGet, Pattern: InWorkspace + "/agent", Name: "GetAgentSessionStatus",
-		Description: "Get agent session status.",
-		Tags:        []string{"agent"},
-	},
-	{
-		Method: http.MethodPost, Pattern: InWorkspace + "/agent", Name: "StartAgentSession",
-		Description: "Start the agent session.",
-		Tags:        []string{"agent"},
-	},
-	{
-		Method: http.MethodDelete, Pattern: InWorkspace + "/agent", Name: "StopAgentSession",
-		Description: "Stop the agent session.",
-		Tags:        []string{"agent"},
-	},
-
 	// --- Agent messages ---
 
 	{
@@ -518,11 +490,6 @@ var Routes = []Route{
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/agent/starts", Name: "GetChatStarts",
 		Description: "List the ways to begin a chat that fit the folders of the workspace, or the spec that ?spec= names.",
-		Tags:        []string{"agent"},
-	},
-	{
-		Method: http.MethodPost, Pattern: InWorkspace + "/agent/tool/update_task_prompt", Name: "UpdateTaskPromptTool",
-		Description: "Change a task's prompt in the name of a task-mode agent session, for scripts.",
 		Tags:        []string{"agent"},
 	},
 
@@ -849,6 +816,16 @@ var Routes = []Route{
 		Tags:        []string{"production"},
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/hooks", Name: "ListHookFiles",
+		Description: "The hooks that the repositories of the workspace bring in neutron.yaml, whether the person has allowed them, and those of the version that they allowed last.",
+		Tags:        []string{"workspaces"},
+	},
+	{
+		Method: http.MethodPut, Pattern: InWorkspace + "/hooks/trust", Name: "AnswerHookFile",
+		Description: "Allow a version of the hooks that a repository brings, or never any of them. 409 when the file has changed since it was read.",
+		Tags:        []string{"workspaces"},
+	},
+	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/hooks/proposals", Name: "FindHooks",
 		Description: "The hooks that the files of the workspace call for, such as the installation of the packages. None runs before it is saved with the workspace.",
 		Tags:        []string{"workspaces"},
@@ -1008,11 +985,6 @@ var Routes = []Route{
 
 	// --- Usage & statistics ---
 
-	{
-		Method: http.MethodGet, Pattern: InWorkspace + "/usage", Name: "GetUsageStats",
-		Description: "Aggregated token and cost usage statistics.",
-		Tags:        []string{"stats"},
-	},
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/stats", Name: "GetStats",
 		Description: "Task status and workspace cost statistics. Optional ?workspace=<repo-root-path> restricts aggregation to tasks for that workspace (400 if no tasks match).",
@@ -1259,12 +1231,6 @@ var Routes = []Route{
 		KeyInURL:    true,
 	},
 	{
-		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/outputs/{filename}", Name: "ServeOutput",
-		Description: "Raw Claude Code output file for a single agent turn.",
-		Tags:        []string{"tasks"},
-		KeyInURL:    true,
-	},
-	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/hooks/{run}/output", Name: "ServeHookOutput",
 		Description: "What a run of a hook has printed, as text. While it runs, it is followed. With ?answer= it is what one of several agents has answered.",
 		Tags:        []string{"tasks"},
@@ -1386,11 +1352,6 @@ var Routes = []Route{
 	{
 		Method: http.MethodGet, Pattern: "/api/me", Name: "AuthMe",
 		Description: "Return the current signed-in user, or 204 when unauthenticated.",
-		Tags:        []string{"login"},
-	},
-	{
-		Method: http.MethodGet, Pattern: "/api/auth/orgs", Name: "AuthOrgs",
-		Description: "List the signed-in user's organizations; 204 when single-org or unauthenticated.",
 		Tags:        []string{"login"},
 	},
 	{
@@ -1635,16 +1596,6 @@ var Routes = []Route{
 	{
 		Method: http.MethodPut, Pattern: "/api/github/app", Name: "SetGitHubApp",
 		Description: "Set the GitHub App to connect through, and the address of a GitHub Enterprise Server. Without a client ID the public app is used.",
-		Tags:        []string{"github"},
-	},
-	{
-		Method: http.MethodPost, Pattern: "/api/github/pulls", Name: "GitHubCreatePull",
-		Description: "Create a pull request from head into base; returns the open PR if one already exists for the branch.",
-		Tags:        []string{"github"},
-	},
-	{
-		Method: http.MethodPost, Pattern: "/api/github/comments", Name: "GitHubCreateComment",
-		Description: "Post a conversation comment to a pull request or issue.",
 		Tags:        []string{"github"},
 	},
 	{

@@ -10,20 +10,8 @@ import (
 
 	"latere.ai/x/wallfacer/internal/analytics"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
-
-// usageResponse is the JSON body returned by GET …/usage. The rows of
-// ByStatus and of BySubAgent add up to Total; "unattributed" is the row for what
-// no status or no sub-agent accounts for.
-type usageResponse struct {
-	Total      store.TaskUsage                           `json:"total"`
-	ByStatus   map[store.TaskStatus]store.TaskUsage      `json:"by_status"`
-	BySubAgent map[store.SandboxActivity]store.TaskUsage `json:"by_sub_agent"`
-	TaskCount  int                                       `json:"task_count"`
-	PeriodDays int                                       `json:"period_days"`
-}
 
 var (
 	failAnalyticsDays = newFailure(http.StatusUnprocessableEntity, "analytics_days_invalid",
@@ -78,31 +66,4 @@ func (b *Board) spent(w http.ResponseWriter, r *http.Request, p analytics.Period
 		}
 	}
 	return analytics.Of(p, folders, tasks, chats), true
-}
-
-// GetUsageStats aggregates token/cost data and returns a summary.
-// Query param: days=N (0 = all time, default 7).
-func (b *Board) GetUsageStats(w http.ResponseWriter, r *http.Request) {
-	days, ok := analyticsDays(w, r, 7)
-	if !ok {
-		return
-	}
-	report, ok := b.spent(w, r, analytics.Last(days, time.Now()), "")
-	if !ok {
-		return
-	}
-	resp := usageResponse{
-		Total:      report.Total,
-		ByStatus:   make(map[store.TaskStatus]store.TaskUsage),
-		BySubAgent: make(map[store.SandboxActivity]store.TaskUsage),
-		TaskCount:  report.Tasks,
-		PeriodDays: days,
-	}
-	for status, row := range report.ByStatus {
-		resp.ByStatus[status] = row.TaskUsage
-	}
-	for activity, row := range report.ByActivity {
-		resp.BySubAgent[activity] = row.TaskUsage
-	}
-	reply.JSON(w, http.StatusOK, resp)
 }

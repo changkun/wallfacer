@@ -36,10 +36,9 @@ export function useBranchFacts() {
     async (signal) => (waiting.value ? (await call('GET /tasks/behind', { signal })).behind : {}),
     { reloadOn: [waiting, done], forgetOn: [here] },
   );
-  const asks = computed(() => (workspace.state?.workspace.look_at.length ? waiting.value : ''));
   const look = useResource(
-    async (signal) => (asks.value ? (await call('GET /tasks/to-look-at', { signal })).files : {}),
-    { reloadOn: [asks], forgetOn: [here] },
+    async (signal) => (waiting.value ? (await call('GET /tasks/to-look-at', { signal })).files : {}),
+    { reloadOn: [waiting], forgetOn: [here] },
   );
   // The work of a finished task does not change any more.
   const worked = computed(() => (board.view.shown.includes('size')

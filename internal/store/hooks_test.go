@@ -245,3 +245,32 @@ func TestEndHooksFailed_TheWorkDoesNotLand(t *testing.T) {
 		t.Errorf("after the last time the task is %q, %v, accepted: %t", next, err, b.task().Landing != nil)
 	}
 }
+
+// Before the first turn nothing can be told to the agent, so what the person has written waits
+// with the task. Later it has the task go on.
+func TestHoldForHooks_AndWhatThePersonHasWritten(t *testing.T) {
+	for _, c := range []struct {
+		at    hooks.Moment
+		wrote bool
+		next  store.TaskStatus
+	}{
+		{hooks.Made, false, store.TaskStatusWaiting},
+		{hooks.Made, true, store.TaskStatusWaiting},
+		{hooks.Done, false, store.TaskStatusWaiting},
+		{hooks.Done, true, store.TaskStatusInProgress},
+	} {
+		b := newMailbox(t, store.TaskStatusInProgress)
+		if c.wrote {
+			b.post(fromPerson("try the other library"))
+		}
+		held := store.HeldHooks{Moment: c.at, Folder: "/srv/app"}
+		next, err := b.HoldForHooks(t.Context(), b.id, held)
+		task := b.task()
+		if err != nil || next != c.next || task.Status != c.next || (task.HeldHooks != nil) != (c.next == store.TaskStatusWaiting) {
+			t.Errorf("held at %q, written %t: the task is %q, %v, held by %+v, want it to be %q", c.at, c.wrote, next, err, task.HeldHooks, c.next)
+		}
+		if task.HeldHooks != nil && *task.HeldHooks != held {
+			t.Errorf("it is held by %+v", task.HeldHooks)
+		}
+	}
+}

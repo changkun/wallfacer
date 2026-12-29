@@ -29,17 +29,17 @@ beforeEach(() => {
 const tomorrow = () => new Date(Date.now() + 86_400_000).toISOString();
 
 describe('the automation', () => {
-  const on: WorkspaceState['automation'] = { autoimplement: true, autotest: false, review: false, autosubmit: true, autosync: false, repair: false, revise: false };
+  const on: WorkspaceState['automation'] = { autoimplement: true, autotest: false, review: false, autosubmit: true, repair: false, errors: false };
 
   it('shows a switch that a rule holds back as off, with whose rule it is', async () => {
     openWorkspace('one', ['/srv/app'], { automation: on });
-    underRules({ alone: 'start' }, { idle: ['autosubmit', 'autosync', 'autotest', 'review'] });
+    underRules({ alone: 'start' }, { idle: ['autosubmit', 'autotest', 'review'] });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
     const submit = control('Merge finished work') as HTMLButtonElement;
     expect([submit.disabled, submit.getAttribute('aria-checked')]).toEqual([true, 'false']);
     expect(submit.closest('li')!.textContent).toContain('Off by a rule of Acme');
-    const implement = control('Start tasks from the backlog') as HTMLButtonElement;
+    const implement = control('Start tasks') as HTMLButtonElement;
     expect([implement.disabled, implement.getAttribute('aria-checked')]).toEqual([false, 'true']);
 
     // It is what the person has chosen that comes back.

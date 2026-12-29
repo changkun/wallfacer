@@ -25,7 +25,11 @@ func (l *landing) followInstructions() error {
 	if err != nil {
 		return err
 	}
-	all := slices.DeleteFunc(l.r.hooksOf(l.ctx, task, hooks.Landing), func(d due) bool { return d.Kind() != hooks.Instruction })
+	all, err := l.r.hooksOf(l.ctx, task, hooks.Landing)
+	if err != nil {
+		return err
+	}
+	all = slices.DeleteFunc(all, func(d due) bool { return d.Kind() != hooks.Instruction })
 	if len(all) == 0 {
 		return nil
 	}

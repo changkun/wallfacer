@@ -186,7 +186,8 @@ page can say how it goes on:
 - **The dot** beside Shipping is there while a new error waits for the person: no task is for it, and it
   was not put aside. Nothing has to be marked as read. The number comes with the stream of the tasks.
 - **The day** has the same errors.
-- **The automation** does nothing here. The highest step is to propose.
+- **The automation** makes a task of each new error when the person has switched that on, see
+  [What Runs by Itself](../shared/automation.md#tasks-from-errors). An address that is down stays with the person.
 
 ## API
 

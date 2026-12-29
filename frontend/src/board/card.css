@@ -54,6 +54,18 @@
   align-items: center;
   gap: 5px;
 }
+.task-card__origin {
+  color: inherit;
+}
+a.task-card__origin {
+  position: relative;
+  z-index: 1; /* above the link */
+}
+a.task-card__origin:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .task-card__tag {
   max-width: 100%;
   overflow: hidden;
@@ -69,6 +81,12 @@ button.task-card__tag {
   position: relative;
   z-index: 1; /* above the link */
   cursor: pointer;
+}
+/* Too small for a finger, which opens the card there. The filter finds a tag by #name. */
+@media (max-width: 860px) {
+  button.task-card__tag {
+    pointer-events: none;
+  }
 }
 button.task-card__tag:hover {
   color: var(--ink);

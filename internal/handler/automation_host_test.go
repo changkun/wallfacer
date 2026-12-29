@@ -41,7 +41,7 @@ func (f *shippingFixture) taskNow(t *testing.T, id uuid.UUID) store.Task {
 	return *task
 }
 
-func TestAutomation_TellsOfWhatItsSwitchesAllow(t *testing.T) {
+func TestAutomation_TellsWhatTheHostSays(t *testing.T) {
 	t.Parallel()
 	known := map[string]any{"authorCanPushToRepository": true}
 	for name, test := range map[string]struct {
@@ -52,14 +52,11 @@ func TestAutomation_TellsOfWhatItsSwitchesAllow(t *testing.T) {
 		not      string   // is not
 	}{
 		"no switch":              {reviewer: known},
-		"another switch":         {reviewer: known, on: []string{"autosync"}},
-		"checks":                 {reviewer: known, on: []string{"repair"}, want: []string{"TestSum"}, not: "Use a map"},
-		"reviews":                {reviewer: known, on: []string{"revise"}, want: []string{"Use a map"}, not: "TestSum"},
-		"both":                   {reviewer: known, on: []string{"repair", "revise"}, want: []string{"TestSum", "Use a map"}},
-		"the review of anybody":  {on: []string{"revise"}},
-		"a rule against it":      {reviewer: known, on: []string{"repair", "revise"}, alone: rules.AloneNothing},
-		"a rule that allows it":  {reviewer: known, on: []string{"repair", "revise"}, alone: rules.AloneStart, want: []string{"TestSum", "Use a map"}},
-		"checks beside a review": {on: []string{"repair", "revise"}, want: []string{"TestSum"}, not: "Use a map"},
+		"another switch":         {reviewer: known, on: []string{"autoimplement"}},
+		"checks and a review":    {reviewer: known, on: []string{"repair"}, want: []string{"TestSum", "Use a map"}},
+		"a review of a stranger": {on: []string{"repair"}, want: []string{"TestSum"}, not: "Use a map"},
+		"a rule against it":      {reviewer: known, on: []string{"repair"}, alone: rules.AloneNothing},
+		"a rule that allows it":  {reviewer: known, on: []string{"repair"}, alone: rules.AloneStart, want: []string{"TestSum", "Use a map"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -194,14 +191,60 @@ func TestAutomation_RepairsWhenThereIsRoomOnTheServer(t *testing.T) {
 	}
 }
 
-func TestAutomation_ItsSwitchesForTheHostAreKept(t *testing.T) {
+// A repair that fails has checks of its own that fail, so the task would go on for ever. After
+// its turns without the person it waits for them, and goes on once they have written.
+func TestAutomation_EndsRepairsThatDoNotHelp(t *testing.T) {
 	t.Parallel()
 	f := newShippingFixture(t, byTag)
-	wantReply(t, f.do(http.MethodPut, "/automation", `{"repair":true}`), http.StatusOK, `"repair":true,"revise":false`)
-	wantReply(t, f.do(http.MethodPut, "/automation", `{"revise":true}`), http.StatusOK, `"repair":true,"revise":true`)
+	id := f.pullOfTask(t, nil)
+	wantReply(t, f.do(http.MethodPut, "/api/workspaces/"+f.ws, `{"max_turns_alone":2}`), http.StatusOK, "")
+	// round has the agent push a commit whose checks fail as well, and reports whether it goes on.
+	round := func(head string) bool {
+		t.Helper()
+		f.become("headRefOid", head)
+		f.switchOn(t, "repair")
+		return f.status(t, id) == store.TaskStatusInProgress
+	}
+	ends := func() {
+		t.Helper()
+		_, err := f.s.GiveMessages(t.Context(), id, 1)
+		must(t, err)
+		must(t, f.s.MessagesRead(t.Context(), id))
+		next, err := f.s.EndTurn(t.Context(), id, 2)
+		must(t, err)
+		if next != store.TaskStatusWaiting {
+			t.Fatalf("the task is %s after its turn", next)
+		}
+	}
+	for _, head := range []string{"h1", "h2"} {
+		if !round(head) {
+			t.Fatalf("the agent is not told that the checks of %s fail", head)
+		}
+		ends()
+	}
+	if round("h3") {
+		t.Fatal("the agent goes on after two turns without its person")
+	}
+	if task := f.taskNow(t, id); len(task.Inbox) != 1 || !strings.Contains(task.Inbox[0].Text, "TestSum") {
+		t.Errorf("what failed does not wait for the person: %+v", task.Inbox)
+	}
+	wantReply(t, f.do(http.MethodGet, "/api/day", ""), http.StatusOK, "The task had 2 turns without you")
+
+	wantReply(t, f.post(id, "/feedback", `{"message":"Look at the seed."}`), http.StatusOK, "")
+	f.settle(t)
+	ends()
+	if !round("h4") {
+		t.Error("the agent does not go on by itself after the person has written")
+	}
+}
+
+func TestAutomation_ItsSwitchForTheHostIsKept(t *testing.T) {
+	t.Parallel()
+	f := newShippingFixture(t, byTag)
+	wantReply(t, f.do(http.MethodPut, "/automation", `{"repair":true}`), http.StatusOK, `"repair":true`)
 	ws, _, err := f.m.WorkspaceByID(f.ws)
 	must(t, err)
-	if s := ws.Switches(); s.Repair == nil || !*s.Repair || s.Revise == nil || !*s.Revise {
+	if s := ws.Switches(); s.Repair == nil || !*s.Repair {
 		t.Errorf("stored: %+v", s)
 	}
 	wantReply(t, f.do(http.MethodGet, "", ""), http.StatusOK, `"github":["`+f.gh.URL+`/o/r"]`)

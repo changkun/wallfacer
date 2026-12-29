@@ -104,7 +104,7 @@ watch([open, at], async () => {
 </script>
 
 <template>
-  <span class="app-select" :class="{ 'app-select--block': block }">
+  <span class="app-select" :class="{ 'app-select--block': block, 'app-select--inline': inline }">
     <SelectButton
       ref="trigger" :text="text ?? options[selected]?.label" :placeholder="placeholder" :aria-label="ariaLabel" :title="title" :open="open" :list="id"
       :disabled="disabled" :small="small" :inline="inline" :icon="icon" :usual="usual" @click="toggle" @keydown.down.prevent="toggle" @keydown.up.prevent="toggle"
@@ -144,6 +144,11 @@ watch([open, at], async () => {
 .app-select--block {
   display: block;
 }
+/* Without the line of text that a block would put its button on. */
+.app-select--inline {
+  display: inline-flex;
+  max-width: 100%;
+}
 .app-select__menu {
   z-index: var(--z-layer);
   margin: 0;
@@ -166,6 +171,11 @@ watch([open, at], async () => {
   cursor: pointer;
   font-size: var(--fs-base);
   color: var(--ink);
+}
+@media (max-width: 860px) {
+  .app-select__opt {
+    padding-block: 11px;
+  }
 }
 .app-select__group {
   padding: 8px 8px 3px;

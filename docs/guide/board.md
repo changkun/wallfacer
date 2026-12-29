@@ -195,7 +195,7 @@ stateDiagram-v2
     cancelled --> backlog : retry
 ```
 
-A task that is done goes on when you write to its agent. It never goes from `in_progress` to `done` directly. It always waits first, for you, for a test, or for the automation that accepts tested work. [Task Lifecycle](../internals/task-lifecycle.md) and [Git Worktrees](../internals/git-worktrees.md) describe what happens inside. The console calls `committing` **Merging**.
+A task that is done goes on when you write to its agent. It never goes from `in_progress` to `done` directly. It always waits first, for you, for a test, or for the automation that merges finished work. [Task Lifecycle](../internals/task-lifecycle.md) and [Git Worktrees](../internals/git-worktrees.md) describe what happens inside. The console calls `committing` **Merging**.
 
 An agent works for as long as its task takes. One that has printed nothing for two hours is stopped, because it hangs: the task then waits and says "The agent did not respond", what was done stays, and **Resume** lets it go on. You can end its turn yourself with [**Send now**](#writing-to-the-agent) beside a message, or stop the task with **Cancel**.
 

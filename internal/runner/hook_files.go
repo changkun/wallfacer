@@ -1,0 +1,158 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package runner
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"slices"
+
+	"latere.ai/x/wallfacer/internal/hookfile"
+	"latere.ai/x/wallfacer/internal/hooks"
+	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
+	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workcopy"
+)
+
+// hooksFor returns what runs at a moment on the work of a task in a folder. The error is a
+// [*hookfile.Held] while the person has to answer to the file of the repository.
+func (r *Runner) hooksFor(ctx context.Context, h home, task *store.Task, folder string, at hooks.Moment) ([]hooks.Hook, error) {
+	file, err := r.hookFileFor(ctx, h, task, folder, at)
+	if err != nil {
+		return nil, err
+	}
+	return r.hookFiles.At(r.choicesOf(h), folder, file, at)
+}
+
+// hookFileFor returns the version of the file that counts for the work of a task: at Made the
+// one that the work begins on, and later the one of the branch that it goes onto. It is never
+// the one of the working copy, because an agent can write there. A folder that is in no
+// repository has the one of the person.
+func (r *Runner) hookFileFor(ctx context.Context, h home, task *store.Task, folder string, at hooks.Moment) (*hookfile.File, error) {
+	commit, err := "", error(nil)
+	switch {
+	case isPlain(workcopy.Copy{Folder: folder, Dir: task.WorktreePaths[folder]}):
+	case at == hooks.Made:
+		commit, err = WorkBegins(ctx, task, folder)
+	default:
+		commit, err = r.tipFor(ctx, h, task, folder)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return hookfile.Read(ctx, folder, commit)
+}
+
+// tipFor returns the commit that the work of a task in a folder would be put on if it landed
+// now, as far as this computer knows.
+func (r *Runner) tipFor(ctx context.Context, h home, task *store.Task, folder string) (string, error) {
+	target, err := Target(ctx, task, folder)
+	if err != nil {
+		return "", err
+	}
+	at, err := readTips(ctx, folder, target)
+	if err != nil {
+		return "", err
+	}
+	tip, err := baseOf(ctx, folder, target, at, r.wayOf(ctx, h, task, folder))
+	if _, stands := errors.AsType[*standstill](err); err != nil && !stands {
+		return "", err
+	}
+	if tip = cmp.Or(tip, at.here, at.remote); tip == "" {
+		return "", &gitbranch.Gone{Repo: folder, Branch: target}
+	}
+	return tip, nil
+}
+
+// HookFiles returns the versions of the file with hooks that work in a folder of a workspace
+// meets now, each once: the one on which work lands, the one on which new work begins, and
+// those for which tasks wait. There is none in a repository without the file.
+func (r *Runner) HookFiles(ctx context.Context, key, folder string) ([]*hookfile.File, error) {
+	h := r.homeAt(key)
+	all, err := r.hookFilesNow(ctx, h, folder)
+	if err != nil {
+		return nil, err
+	}
+	for _, task := range h.store.ListTasksByStatus(ctx, store.TaskStatusWaiting) {
+		if held := task.HeldHooks; held != nil && held.Folder == folder {
+			file, err := r.hookFileFor(ctx, h, &task, folder, held.Moment)
+			if err != nil {
+				return nil, err
+			}
+			all = append(all, file)
+		}
+	}
+	return distinctFiles(all), nil
+}
+
+// NewWorkHeld returns a file that the person of a workspace has to answer to before a new task
+// can come to its end there, or nil.
+func (r *Runner) NewWorkHeld(ctx context.Context, key string) (*hookfile.File, error) {
+	h := r.homeAt(key)
+	choices := r.choicesOf(h)
+	for _, folder := range h.folders {
+		files, err := r.hookFilesNow(ctx, h, folder)
+		if err != nil {
+			return nil, err
+		}
+		if i := slices.IndexFunc(files, func(f *hookfile.File) bool { return r.hookFiles.Holds(choices, folder, f) }); i >= 0 {
+			return files[i], nil
+		}
+	}
+	return nil, nil
+}
+
+// hookFilesNow returns the version on which work lands in a folder, and the one on which new
+// work begins.
+func (r *Runner) hookFilesNow(ctx context.Context, h home, folder string) ([]*hookfile.File, error) {
+	commits := []string{""}
+	if isRepository(folder) {
+		begins, err := gitref.Tip(ctx, folder, "HEAD")
+		if err != nil {
+			return nil, err
+		}
+		target, err := gitbranch.CheckedOut(ctx, folder)
+		if err != nil {
+			return nil, err
+		}
+		commits = []string{begins}
+		if tip, err := r.tipFor(ctx, h, &store.Task{Targets: map[string]string{folder: target}}, folder); err == nil && tip != begins {
+			commits = []string{tip, begins} // without a branch there is only the commit
+		}
+	}
+	var all []*hookfile.File
+	for _, commit := range commits {
+		file, err := hookfile.Read(ctx, folder, commit)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, file)
+	}
+	return distinctFiles(all), nil
+}
+
+// distinctFiles returns each version once, and none for a file that is not there.
+func distinctFiles(all []*hookfile.File) (files []*hookfile.File) {
+	for _, file := range all {
+		if file != nil && !slices.ContainsFunc(files, func(f *hookfile.File) bool { return f.Sum == file.Sum }) {
+			files = append(files, file)
+		}
+	}
+	return files
+}
+
+// HooksHold reports whether a task that waits for the answer of its person to the hooks of a
+// repository still has to.
+func (r *Runner) HooksHold(ctx context.Context, task *store.Task) (bool, error) {
+	if task.HeldHooks == nil {
+		return false, nil
+	}
+	_, err := r.hooksFor(ctx, r.homeOf(task.ID), task, task.HeldHooks.Folder, task.HeldHooks.Moment)
+	if _, held := errors.AsType[*hookfile.Held](err); held {
+		return true, nil
+	}
+	return false, err
+}

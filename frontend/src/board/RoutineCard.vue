@@ -67,7 +67,7 @@ function onKeydown(e: KeyboardEvent) {
       <span class="routine-card__controls">
         <RoutineInterval v-if="!task.routine_daily" :routine="task" label="Interval" :disabled="routine.busy(task)" @change="routine.schedule(task, $event)" />
         <AppSwitch :on="!!task.routine_enabled" :label="`Runs “${name}” on schedule`" hide-label :busy="routine.busy(task)" @change="routine.schedule(task, { enabled: $event })" />
-        <button type="button" class="btn quiet task-card__step task-card__step--icon" aria-label="Run now" title="Run now" :disabled="routine.busy(task)" @click="routine.runNow(task)"><AppIcon name="play" :size="14" /></button>
+        <button type="button" class="btn quiet reach task-card__step task-card__step--icon" aria-label="Run now" title="Run now" :disabled="routine.busy(task)" @click="routine.runNow(task)"><AppIcon name="play" :size="14" /></button>
       </span>
     </template>
   </CardFrame>

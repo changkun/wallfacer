@@ -43,8 +43,6 @@ type ElsewhereTask struct {
 
 // BoardTask is a sanitized view of a single task exposed in board.json.
 // SessionID is deliberately absent to prevent session hijacking.
-//
-//ts:export BoardTaskForAgent
 type BoardTask struct {
 	ID         string           `json:"id"`
 	ShortID    string           `json:"short_id"`
@@ -304,22 +302,6 @@ func (r *Runner) generateBoardContextAndMounts(h home, selfTaskID uuid.UUID, mou
 	}
 
 	return jsonBytes, mounts, nil
-}
-
-// GenerateBoardManifest builds the board manifest of the open workspace with this
-// data key for selfTaskID.
-// Pass uuid.Nil when there is no self-task (e.g. the debug endpoint).
-// Pass mountWorktrees=false when worktree paths are not needed.
-func (r *Runner) GenerateBoardManifest(workspaceKey string, selfTaskID uuid.UUID, mountWorktrees bool) (*BoardManifest, error) {
-	jsonBytes, _, err := r.generateBoardContextAndMounts(r.homeAt(workspaceKey), selfTaskID, mountWorktrees)
-	if err != nil {
-		return nil, err
-	}
-	var m BoardManifest
-	if err := json.Unmarshal(jsonBytes, &m, jsonopt.Read); err != nil {
-		return nil, err
-	}
-	return &m, nil
 }
 
 // logBoardManifestSizeWarning logs a warning that board.json has grown large,

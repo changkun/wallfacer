@@ -102,6 +102,9 @@ steps:
 
 ### Handing on
 
+[Workflows that agents make](workflows-by-agents.md) is to replace this: the first agent then hands out parts that
+run at the same time, and no other agent hands on. Until that is built, what follows holds.
+
 With `dynamic`, only the first step starts by itself. It is told who the others are and what
 they do, and hands on work by a message: a file in the outbox, or lines at the end of its
 answer, as for [other tasks](messages-between-tasks.md), with the short name of an agent after

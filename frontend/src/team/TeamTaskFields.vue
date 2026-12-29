@@ -4,7 +4,6 @@
 import { computed, ref } from 'vue';
 import type { BoardText } from '../api/types';
 import FilesField from '../attachments/FilesField.vue';
-import { firstLine } from '../lib/plainText';
 import { choicesOf } from '../projects/projects';
 import OptionLine from '../task/OptionLine.vue';
 import { useOptions } from '../task/options';
@@ -42,7 +41,7 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <div class="task-form" @keydown="onKeydown">
-    <TitleField v-model="text.title" label="Title" :placeholder="firstLine(text.text)" />
+    <TitleField v-model="text.title" label="Title" />
     <FilesField ref="field" v-model="text.text" v-model:files="text.files" bare quiet :at="(file) => fileOn(board, file)" :keep="board.keep" :rows="6" label="Description" placeholder="Describe the task" :sources="[taskTexts]" />
     <RequirementsField v-if="options.shows('criteria')" v-model="text.criteria" v-model:open="options.open.criteria" />
     <OptionLine :options="options">

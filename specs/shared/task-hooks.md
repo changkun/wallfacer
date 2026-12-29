@@ -322,12 +322,12 @@ function, which moves from `internal/preview/proposal.go` to `internal/hooks`.
 
 ## Screens
 
-**Settings of the workspace**, section *Hooks*, in place of the check in *Shipping* and the preparation in *How
+**Settings of the workspace**, page *Hooks*, in place of the check in *Shipping* and the preparation in *How
 the app starts*. Four rows: *After checkout*, *When the agent is done*, *Before it lands*, *After it
 landed*. Each has its hooks as chips and a `+`; the third also has the switch *Review*. A suggestion is a grey
 chip that one press takes. With several repositories a menu chooses all or one. Hooks of a repository have its
-glyph and are not edited here. Until they are confirmed the row has *Read and allow*, which opens a part of the
-same dialog.
+glyph and are not edited here. Until they are confirmed the row has *Read and allow*, which opens what is in the
+file below it. The address names the open file, so that a notice and a task that waits can link to it.
 
 **The open task, *Checks* of the overview**, one list ([Task Detail](console-redesign/task-detail.md)):
 
@@ -353,7 +353,7 @@ title, summary and commit message, each with a choice of its own.
 | Today | Afterwards |
 |---|---|
 | `Check` of `Shipping` and `ShippingOf` | A command at `landing`, for the workspace or as an exception |
-| `Program.Prepare` | A command at `made`, once if several programs have it. It now runs for each task. No notice says so, because no released version had a setup command. A preview runs `made` itself when its copy has not had it |
+| `Program.Prepare` | A command at `made`, once if several programs have it. It now runs for each task. No notice says so, because no released version had a setup command. A preview runs `made` itself when its copy has not had it. It gets neither the environment file of the program nor `{port}`: before the merge no hook has secrets, and one that runs once for a copy has no port. What needs them belongs to the start command |
 | `Autotest` or `Review` on | Review on |
 | `Autosubmit` | Accepts when the agent ended normally, the hooks of `done` passed on these files and the evidence is complete |
 | `implement-and-check` as a default, in a routine or a task | `implement`; Review on for the workspace if it was the default |
@@ -398,7 +398,7 @@ request.
 | 3. `done` (done) | Commands and instructions, rounds, the message to the agent, *Checks* in the open task and on the card; instructions at `landing` too. *Run again* is at each hook and not in the head. The proposals for `done` and `landing` are open | 1 |
 | 4. Evidence | Done. Template, folder and the way for Cursor, storage, *Requirements*, the field of the form | |
 | 5. Review | The hook, the rule, *Submit*; Testing goes with its switches, routes and settings; the page Agents, Settings › Models | 3, 4 |
-| 6. Repositories | The file, confirmation, waiting in automation and in the line, the proposal of an organization | 1 |
+| 6. Repositories (done) | The file, confirmation, waiting in automation and in the line. A check that an organization proposes is offered as a hook at `landing` already | 1 |
 | 7. Afterwards | `landed`, `released`, `Variables`, hiding secrets, tasks made by a hook | 1 |
 
 1 and 4 can begin at the same time; after 1 also 2, 3, 6 and 7. Until step 5 the test agent works as today. Each

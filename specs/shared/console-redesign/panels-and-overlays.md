@@ -80,7 +80,8 @@ hidden, because it has to take the focus when it comes back.
 
 The cross, Escape and a press beside the dialog close it, so the foot has no button
 that only does the same. It has one where leaving means something else than closing,
-such as **Not now**. All ways out ask the content first.
+such as **Not now**. All ways out ask the content first. On a phone a full dialog is a page:
+it has an arrow at the left in the place of the cross.
 A dialog that holds text which the person typed asks before the text is lost. At
 720 px or less, a dialog lies at the bottom of the window, and the wide and full
 ones fill it.
@@ -129,7 +130,7 @@ height, so that the files keep theirs.
 The edge of the list (`ui/PaneEdge.vue`) sets its width, with the pointer and with
 the arrow keys, between 200 and 520 px; the width is remembered, and drawing the
 list narrower than 150 px folds it away. A window of 900 px or less shows either
-the list or the open file.
+the list or the open file, by whether the address names one.
 
 ## Editor
 

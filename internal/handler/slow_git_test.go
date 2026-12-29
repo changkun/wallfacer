@@ -188,23 +188,3 @@ func TestAutomation_SubmitsNoWorkThatChangedMeanwhile(t *testing.T) {
 		t.Errorf("after the next pass the task is %s", got)
 	}
 }
-
-// What git said about the state of a worktree does not hold for one that its agent has
-// worked in since then: a rebase would abort what the agent has not finished.
-func TestAutomation_SyncsNoWorkThatChangedMeanwhile(t *testing.T) {
-	g, a := newSlowGit(t), newAPI(t)
-	repo, _ := newClone(t)
-	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, addWorktree(t, repo, "task/a"))
-	commitFile(t, repo, "new.txt", "new\n")
-	git(t, repo, "push", "-q", "origin", "main")
-	goesOn := decidesSlowly(t, a, g, "autosync", "rev-list")
-	must(t, a.s.UpdateTaskResult(t.Context(), id, "other work", "sess-1", "end_turn", 2))
-	goesOn()
-	if a.r.wasSynced(id) {
-		t.Fatal("the task was synced")
-	}
-	a.switchOn(t, "autosync")
-	if !a.r.wasSynced(id) {
-		t.Error("the task was not synced in the next pass")
-	}
-}

@@ -30,6 +30,12 @@
   -webkit-mask-image: linear-gradient(transparent 20px, black 52px);
   mask-image: linear-gradient(transparent 20px, black 52px);
 }
+/* One that floats, with the page on all sides of it. */
+.frost--float::before {
+  inset: calc(-1 * var(--reach));
+  clip-path: inset(var(--reach) round var(--r-float));
+  border-radius: 0;
+}
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .frost::before {
     background: color-mix(in srgb, var(--frost-on, var(--bg)) var(--frost), transparent);

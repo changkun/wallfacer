@@ -88,8 +88,6 @@ type Project struct {
 }
 
 // NewLead says who leads a project from now on.
-//
-//ts:export NewProjectLead
 type NewLead struct {
 	Person string `json:"person"`
 }
@@ -265,8 +263,6 @@ type File struct {
 }
 
 // A NewTask is one that somebody writes.
-//
-//ts:export NewBoardTask
 type NewTask struct {
 	Text
 	// Mine makes whoever writes it the owner. Otherwise Ask is who should take it, or empty.
@@ -279,8 +275,6 @@ type NewTask struct {
 }
 
 // A TextChange replaces what a person wrote.
-//
-//ts:export BoardTextChange
 type TextChange struct {
 	Text
 	// Version is the one that was changed. When somebody else has changed it since, this
@@ -289,8 +283,6 @@ type TextChange struct {
 }
 
 // An OwnerChange is about who carries a task.
-//
-//ts:export BoardOwnerChange
 type OwnerChange struct {
 	Do OwnerStep `json:"do"`
 	// To is who is asked to take it, with Ask and, if anybody is, with GiveBack.
@@ -317,15 +309,11 @@ const (
 
 // A Place is that of a task in the backlog: behind another one, or the first when After is
 // empty.
-//
-//ts:export BoardTaskPlace
 type Place struct {
 	After string `json:"after"`
 }
 
 // A Message is what somebody says about a task.
-//
-//ts:export BoardMessage
 type Message struct {
 	Text string `json:"text"`
 }
@@ -367,8 +355,6 @@ type NoteVersion struct {
 }
 
 // A BoardChange gives a board another name or another owner. What is empty stays.
-//
-//ts:export SharedBoardChange
 type BoardChange struct {
 	Name  string `json:"name,omitempty"`
 	Owner string `json:"owner,omitempty"`

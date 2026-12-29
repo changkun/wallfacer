@@ -14,11 +14,11 @@ A **watcher** is a loop that looks at the board and acts on what it finds. Every
 | auto-promote | Backlog, and waiting tasks with a failed test | Starts the task, or sends the test result to its agent | `autoimplement` |
 | auto-retry | Failed tasks | Puts the task back into the backlog, see [Auto-Retry](task-lifecycle.md#auto-retry) | None, always on |
 | routines | Routine cards | Starts a task when a routine is due | Per routine |
-| waiting-sync | Waiting tasks | Rebases them, see [Sync](git-worktrees.md#sync) | `autosync` |
 | auto-test | Waiting tasks without a verdict | Starts a [test](task-lifecycle.md#test-verification) | `autotest` |
 | auto-review | Waiting tasks with a session and without an outcome | Starts a [review](#review) | `review` |
 | auto-submit | Waiting tasks that were found good | Commits them | `autosubmit` |
-| host | What GitHub says about the branches and pull requests of the tasks | Sends it to their agents, see [What the Host Says](#what-the-host-says) | `repair`, `revise` |
+| host | What GitHub says about the branches and pull requests of the tasks | Sends it to their agents, see [What the Host Says](#what-the-host-says) | `repair` |
+| production | The sources of errors | Makes tasks of new errors, see [Tasks That Make Themselves](#tasks-that-make-themselves), and tells the person | `errors` for the tasks |
 | issues | Tasks whose work has landed and whose issue is still open | Closes the issue, see [A Task for an Issue](shipping.md#a-task-for-an-issue) | None, always on |
 | needs | Tasks and landings that go no further without the person | Tells the person, see [Telling the Person](#telling-the-person) | `WALLFACER_NOTIFY_WAITING` |
 
@@ -26,14 +26,16 @@ Whether accepted work is pushed is not a switch but the way in which the work of
 
 All switches are off at first, are stored with the workspace, and are changed with `PUT …/automation`, where `…` is the [address of the workspace](api-and-transport.md#the-address-of-a-workspace). Switching something on runs its watcher at once.
 
+`automation_rows` in the state of the workspace names the switches that can do something there (`internal/handler/automation_rows.go`). The console shows these and no others, on the board and in the settings, by one component (`frontend/src/board/AutomationSwitches.vue`). A switch without a row keeps its choice and does nothing. Whatever changes what is possible publishes `boards.settings`, so an open page has the new list at once.
+
 ### What Always Holds
 
 - **Every workspace is automated, whether somebody looks at it or not.** A watcher belongs to one board and acts on its tasks only, by the switches of that board. A switch that is on keeps the workspace open, and `Handler.StartAutomation` opens all workspaces once at the start, so this also holds after a restart. A workspace whose folder is not there, such as one on a disk that is not connected, goes on when somebody opens it.
 - **A watcher looks twice.** The first look may be slow, because it can ask git, and holds no lock. The second is taken by `internal/work` in the same step as the change. A watcher that has asked git hands in the task as it was then (`Test`, `Sync`, `Accept`), and one that has gone by the store a condition (`Start`, `GoOn`). When the task is another one by now, nothing happens, and the watcher looks again with its next pass. The requests of a person go through the same methods and are refused with `task_changed`. One slow repository would otherwise hold up the replies in every workspace.
-- **A watcher never misses work for good.** Most wake up when the store changes and also at a fixed interval, because a change can be missed and because dates and commits on a remote do not change the store. The intervals are in `internal/constants`: 60 seconds for auto-promote, auto-retry and needs, 30 for auto-test, auto-submit, auto-review and waiting-sync, 60 for issues and 2 minutes for host, which have nothing in the store to wake them: a branch is pushed, and a pull request merged, somewhere else.
-- **A remote is asked once in a pass, and holds nobody up.** `waiting-sync` fetches each repository once for all waiting tasks and notes on each of them whether that worked. A fetch ends after two minutes (`gitremote.Limit`) and when the board closes, which is no failure. So does a pass that a request has started (`startPasses`).
-
-- **Work that a hook has not passed is left alone.** `isLeftToPerson` keeps auto-test, auto-review and auto-submit from a task whose agent was cut off, or whose [hooks](hooks.md#when-the-agent-is-done) have failed three times or could not run. It is still put on newer commits.
+- **A watcher never misses work for good.** Most wake up when the store changes and also at a fixed interval, because a change can be missed and because dates and commits on a remote do not change the store. The intervals are in `internal/constants`: 60 seconds for auto-promote, auto-retry and needs, 30 for auto-test, auto-submit and auto-review, 60 for issues and 2 minutes for host, which have nothing in the store to wake them: a branch is pushed, and a pull request merged, somewhere else.
+- **A closed board has no pass under way.** A pass that a request has started (`startPasses`) ends with the board, which is no failure.
+- **Work behind its branch is accepted.** Nothing brings waiting work up to date by itself, because that would change a diff that somebody has read. The [line of merges](git-worktrees.md#commit-pipeline) syncs it and runs the hooks on the result, so auto-submit only looks for conflicts that nobody has solved.
+- **Work that a hook has not passed is left alone.** `isLeftToPerson` keeps auto-test, auto-review and auto-submit from a task whose agent was cut off, or whose [hooks](hooks.md#when-the-agent-is-done) have failed three times or could not run.
 
 ### Starting Tasks
 
@@ -57,14 +59,25 @@ A task whose agent waits for an answer is not finished. The watchers for tests, 
 
 ### What the Host Says
 
-The host watcher does by itself what a person does with "Fix it" and "Send to agent" on the shipping page, through the same functions (`repair` and `tellOf` in `internal/handler/shipping_tell.go`). `repair` is the switch for checks that failed and for conflicts, `revise` the one for reviews.
+The host watcher does by itself what a person does with "Fix it" and "Send to agent" on the shipping page, through the same functions (`repair` and `tellOf` in `internal/handler/shipping_tell.go`). `repair` is the switch for all of it: checks that failed, conflicts, and reviews.
 
 - **Each piece of news is sent once.** Its name, such as `checks:<commit>` or `review:<id>`, is stored in the `told` list of the task together with the message, so neither a restart nor a press sends it again.
 - **A review by somebody who may not write to the repository is never sent.** Its text could tell the agent to do anything. The person can send it with a press.
 - **A branch is repaired only when a task can be the reason**, and once for each failure. If the repair does not help, or the commits are all by people, "Fix it" is left to the person.
+- **A repair that does not help has an end.** Each push of the agent has checks of its own, which are news again. A turn that no person has asked for counts in `Task.Alone`, like one that another task has started, and after the [turns without a person](task-lifecycle.md#messages-between-tasks) the message stays in the mailbox. The task then needs its person.
 - **A task that failed, or whose agent was ended in the middle of its work, does not go on.** The message waits in its mailbox.
-- **Work in pull requests is followed also with both switches off**, because it was accepted; see [What the Watcher Does](shipping.md#what-the-watcher-does).
+- **Work in pull requests is followed also with the switch off**, because it was accepted; see [What the Watcher Does](shipping.md#what-the-watcher-does).
 - **A message to a waiting task needs no free place**, as when a person sends it. A new task for a repair needs one, and waits in the backlog without it.
+
+### Tasks That Make Themselves
+
+`tasksFromErrors` in `internal/handler/automation_errors.go` makes a task of each error that began after `errors_since`, the time at which the switch was switched on. The task has the text of "Fix it" (`lookInto`) and goes into the backlog, so whether it starts is the other switch.
+
+- **One task for each, ever.** The tasks of the workspace say what they are for (`About`), also archived and cancelled ones. What outlasts a deleted task is `automation.json` beside them, the `Book` of `internal/automation`. A task is made first and noted then: when the server stops in between, the next look finds the task.
+- **Ten in 24 hours** (`mostFromErrors`), counted in the book. In an outage hundreds of errors have one reason. The person is told once a day how many wait.
+- **An address that is down is not made into a task.** It often ends by itself, and mostly the reason is not in the code.
+- **Not on the board of a team**, where each computer would make a task of the same error.
+- **It is made in the name of the workspace**: `created_by` and the organization are those of its record, because no request has a person.
 
 ### Telling the Person
 
@@ -98,7 +111,7 @@ Auto-submit commits a waiting task when one of these holds:
 - Its test is `pass`.
 - It was never tested, its agent ended normally, and auto-test is off.
 
-In addition, the working copies must exist. Those of repositories with a remote must be level with their target branch and free of conflicts, and no fetch may have failed in the last five minutes, because the comparison would be out of date.
+In addition, the working copies must exist and be free of conflicts. How far they are behind their branch does not count, see [What Always Holds](#what-always-holds).
 
 Work that has something not checked, or not since the files have [changed](task-lifecycle.md#evidence), is never accepted by automation (`Evidence.LacksSomething`), whatever a test or a review has found, and also when both are off. Only a person can. The number is right for every task that waits: the store counts anew when a task begins to wait, when the text of one that waits is changed, and when a task of an earlier version is loaded (`countEvidence`). So a requirement counts as not checked also when no agent has handed in any [evidence](task-lifecycle.md#evidence). When there is no requirement either, neither given nor listed by the agent, the task has `Evidence.Nothing`, and waits too.
 
@@ -168,7 +181,7 @@ The record has, for each turn, what the agent said, every tool with its input an
 
 A short record stands in the prompt; a longer one is a file for each turn, see [Long Material](workspaces-and-config.md#long-material).
 
-It is made when a run hands the task to its user, so when the task begins to wait. A test gets its own summary when it ends. With `WALLFACER_OVERSIGHT_INTERVAL` (in minutes, 0 is off) it is also renewed during a run. A task that fails or is cancelled gets none. `POST …/tasks/generate-oversight` makes missing ones, for ten tasks unless the request gives another `limit`.
+It is made when a run hands the task to its user, so when the task begins to wait. A test gets its own summary when it ends. A task that fails or is cancelled gets none. `POST …/tasks/generate-oversight` makes missing ones, for ten tasks unless the request gives another `limit`.
 
 Only one summary per task is made at a time. The task does not wait for it, and a summary that fails changes nothing but its own status (`generating`, `ready` or `failed`).
 
