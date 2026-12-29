@@ -12,6 +12,7 @@ import { firstLine } from '../../lib/plainText';
 import { fileSource } from '../../chat/mentions';
 import { useAction } from '../../ui/action';
 import AppIcon from '../../ui/AppIcon.vue';
+import SendButton from '../../ui/SendButton.vue';
 import { hint, matches } from '../../ui/shortcuts';
 import { takesMessages } from '../messages';
 import { answerTexts } from '../readyTexts';
@@ -46,6 +47,7 @@ const problem = computed(() => {
 });
 // Work that has landed is not changed by a message; what the agent does next lands after it.
 const placeholder = computed(() => (props.task.status === 'done' ? 'Ask for more changes' : 'Reply to the agent'));
+const verb = computed(() => (comments.value.length ? `Send with ${plural(comments.value.length, 'comment')}` : 'Send'));
 defineExpose({ focus: () => field.value?.focus() });
 const sending = useAction(() => replies.send(props.task.id), { failed: 'The message was not sent.', inline: true });
 async function send() {
@@ -62,9 +64,9 @@ function onKeydown(e: KeyboardEvent) {
   <div class="reply" @focusin="used = true" @keydown="onKeydown">
     <UnreadMessages :task="task" @edit="field?.focus()" />
     <FilesField ref="field" v-model="text" v-model:files="files" :of="task.id" :rows="2" :line="!open" :sources="[fileSource, answerTexts]" label="Message to the agent" :placeholder="placeholder">
-      <button type="button" class="btn sm reply__send" :disabled="!!problem || sending.busy()" :title="problem || hint('submit')" @click="send">
-        <AppIcon name="send" :size="12" /> {{ sending.busy() ? 'Sending…' : comments.length ? `Send with ${plural(comments.length, 'comment')}` : 'Send' }}
-      </button>
+      <SendButton class="reply__send" :label="verb" :disabled="!!problem" :busy="sending.busy()" :title="problem || hint('submit')" @click="send">
+        <AppIcon name="send" :size="12" /> {{ sending.busy() ? 'Sending…' : verb }}
+      </SendButton>
     </FilesField>
     <p v-if="sending.error.value" class="reply__error" role="alert">{{ sending.error.value }}</p>
     <p v-else-if="!isRead" class="reply__quiet">{{ problem }}</p>

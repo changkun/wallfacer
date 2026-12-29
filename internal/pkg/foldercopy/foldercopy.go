@@ -31,6 +31,7 @@ import (
 	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // An entry is a file, a link or a folder, as far as it counts as changed.
@@ -109,15 +110,14 @@ func remember(dir string, was tree) error {
 	if err != nil {
 		return err
 	}
-	tmp := recordFile(dir) + ".new"
-	if err := os.WriteFile(tmp, raw, 0o644); err != nil {
+	if err := wholefile.Write(recordFile(dir), raw, 0o644); err != nil {
 		return fmt.Errorf("record what was copied: %w", err)
 	}
-	return os.Rename(tmp, recordFile(dir))
+	return nil
 }
 
 func recall(dir string) (tree, error) {
-	raw, err := os.ReadFile(recordFile(dir))
+	raw, err := wholefile.Read(recordFile(dir))
 	if err != nil {
 		return nil, err
 	}
@@ -315,7 +315,7 @@ func put(src, dst string, is entry) error {
 			return errors.Join(err, os.Remove(tmp))
 		}
 	}
-	return os.Rename(tmp, dst)
+	return wholefile.Rename(tmp, dst)
 }
 
 // Theirs is the version that somebody else has of a path that clashes.

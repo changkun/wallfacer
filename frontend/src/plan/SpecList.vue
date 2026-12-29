@@ -121,7 +121,8 @@ async function dispatchSelected() {
 .list__body {
   flex: 1;
   min-height: 0;
-  padding: 8px 8px 24px;
+  padding: 8px 8px calc(24px + var(--foot-room));
+  scroll-padding-bottom: var(--foot-room);
   overflow-y: auto;
   overscroll-behavior-y: contain;
 }
@@ -143,7 +144,7 @@ async function dispatchSelected() {
   align-items: center;
   gap: 6px;
   width: 100%;
-  min-height: 28px;
+  min-height: max(28px, var(--touch));
   padding: 0 8px;
   border: none;
   border-radius: var(--r-sm);
@@ -180,7 +181,7 @@ async function dispatchSelected() {
 .list__foot {
   display: flex;
   gap: 6px;
-  padding: 10px;
+  padding: 10px 10px calc(10px + var(--foot-room));
   border-top: 1px solid var(--rule);
 }
 .list__foot .btn:first-child {
@@ -188,7 +189,7 @@ async function dispatchSelected() {
 }
 @media (pointer: coarse) {
   .list__roadmap {
-    min-height: 36px;
+    min-height: max(36px, var(--touch));
   }
 }
 /* One pane at a time: the list is the page then, and is not hidden. */

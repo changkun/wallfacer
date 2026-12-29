@@ -6,7 +6,7 @@ import type { GraphNode } from '../api/types';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { NEW_SPEC } from '../chat/commands';
 import { plural } from '../lib/format';
-import { CHAT, taskLink } from '../lib/links';
+import { OPEN_CHAT, taskLink } from '../lib/links';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import { mainActionFor, useTaskActions } from '../task/actions';
@@ -63,7 +63,7 @@ usePageHeading(() => headed.value);
     <h1 v-if="headed">Next steps</h1>
     <LoadState :of="answer" failed="The next steps could not be loaded." :is-empty="() => !groups.length && !withoutSpecs">
       <template #empty>
-        <p class="next__none">Nothing to do. <RouterLink class="link" :to="CHAT">Plan in the chat</RouterLink></p>
+        <p class="next__none">Nothing to do. <RouterLink class="link" :to="OPEN_CHAT">Plan in the chat</RouterLink></p>
       </template>
       <section v-for="{ name, steps } in groups" :key="name" :aria-label="name">
         <h2>{{ name }}</h2>
@@ -111,7 +111,7 @@ ul {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 36px;
+  min-height: max(36px, var(--touch));
   margin: 0 -10px;
   padding: 0 4px 0 10px;
   border-radius: var(--r-sm);

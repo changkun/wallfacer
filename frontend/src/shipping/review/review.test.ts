@@ -1,7 +1,8 @@
 import { beforeEach, expect, test, vi } from 'vitest';
+import { fieldAtFoot, withFoot } from '../../../tests/foot';
 import type { PullReading, PullToReview } from '../../api/types.gen';
 import { useToastStore } from '../../ui/toast';
-import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../../tests/page';
+import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textIn, windowIs, wordsOf } from '../../../tests/page';
 import ReviewPage from './ReviewPage.vue';
 
 const DIFF = [
@@ -191,4 +192,18 @@ test('one of the person, and one that cannot be loaded', async () => {
   await again();
   expect(document.querySelector('h1')!.textContent).toBe('Pull request #8');
   expect(alerts()[0]).toContain('The pull request could not be loaded. This pull request is not open any more.');
+});
+
+test('a phone has the review at its foot, and a comment in its place while it is written', async () => {
+  windowIs(390);
+  await show(withFoot(ReviewPage), { pinia, at: AT });
+  expect(fieldAtFoot()).toBe(field('Review text'));
+  await press('Comment on line 8');
+  expect(fieldAtFoot()).toBe(field('Comment on line 8'));
+  await fill(field('Comment on line 8'), 'How often?');
+  await press('OK');
+  expect(fieldAtFoot()).toBe(field('Review text'));
+  await press('Approve');
+  await press('Post with 1 comment');
+  expect(server.sent('POST /shipping/review')).toMatchObject([{ verdict: 'approve', comments: [{ text: 'How often?' }] }]);
 });

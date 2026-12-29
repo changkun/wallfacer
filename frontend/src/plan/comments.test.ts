@@ -7,8 +7,9 @@ import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { anOrganization, joined } from '../../tests/organizations';
+import { atFoot, fieldAtFoot } from '../../tests/foot';
 import { theText } from '../../tests/files';
-import { alerts, control, FakeStream, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn } from '../../tests/page';
+import { alerts, control, FakeStream, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, windowIs } from '../../tests/page';
 import { aSpec, aTree } from '../../tests/specs';
 import PlanPage from './PlanPage.vue';
 
@@ -286,4 +287,18 @@ it('without room beside the text, the comments are in a dialog', async () => {
   expect(dialog.textContent).toContain('Words of c1');
   await press('Send 1 comment', dialog);
   expect(server.sent('POST /comments/send')).toHaveLength(1);
+});
+
+it('on a phone, one is answered at the foot of that dialog', async () => {
+  windowIs(390);
+  threads = [onCart('c1', 'answered', { said: [said('a', 'How small?'), said('b', 'Ten entries.', { agent: true })] })];
+  await open({ wide: false });
+  await press(/^Comments/);
+  await unfold();
+  await press('Reply');
+  expect(document.querySelector('[role="dialog"]')!.contains(fieldAtFoot())).toBe(true);
+  await fill(fieldAtFoot()!, 'Make it twenty.');
+  await press('Reply', atFoot()[0]);
+  expect(server.sent('POST /comments/c1')).toEqual([{ text: 'Make it twenty.' }]);
+  expect(fieldAtFoot()).toBeNull();
 });

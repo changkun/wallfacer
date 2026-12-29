@@ -8,6 +8,7 @@ import { taskLink } from '../lib/links';
 import { basename } from '../lib/paths';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
+import AtFoot from '../ui/AtFoot.vue';
 import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
 import PageFrame from '../ui/PageFrame.vue';
@@ -77,7 +78,7 @@ useShortcuts({
       <button v-if="canArchive" type="button" class="btn ghost" :disabled="actions.busy()" @click="actions.archive(spec)">Archive</button>
       <button v-if="canBreakDown" type="button" class="btn ghost" title="Split it into smaller specs (B)" @click="actions.breakDown(spec)">Break down</button>
       <button v-if="linked && task && is('validated')" type="button" class="btn ghost" :disabled="actions.busy()" @click="actions.undispatch(spec, unfinished)">Undispatch</button>
-      <button v-if="main" type="button" class="btn" :disabled="actions.busy()" :title="next?.why" @click="main.run()">{{ main.label }}</button>
+      <AtFoot v-if="main" as="step"><button type="button" class="btn" :disabled="actions.busy()" :title="next?.why" @click="main.run()">{{ main.label }}</button></AtFoot>
     </template>
 
     <div class="spec-page__top">

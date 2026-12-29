@@ -145,7 +145,8 @@ const go = (id: K) => router.push(entries.value.find((e) => e.id === id)!.to);
   outline: none;
   container-type: inline-size;
   padding-top: var(--under-bar);
-  scroll-padding-top: var(--under-bar);
+  scroll-padding: var(--under-bar) 0 var(--foot-room);
+  padding-bottom: var(--foot-room);
 }
 .page-list__choice :deep(button) {
   color: var(--ink);

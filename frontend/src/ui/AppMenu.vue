@@ -34,6 +34,7 @@ const emit = defineEmits<{ select: [Id] }>();
 const open = defineModel<boolean>('open', { default: false });
 
 const button = ref<HTMLElement | null>(null);
+defineExpose({ button });
 const list = ref<HTMLElement | null>(null);
 const menuId = useId();
 const style = usePlace(button, list, () => open.value, { align: props.align });
@@ -148,6 +149,11 @@ function typeahead(key: string, all: HTMLElement[], at: number): HTMLElement | u
   line-height: 1.35;
   text-align: left;
   cursor: pointer;
+}
+@media (max-width: 860px) {
+  .app-menu__item {
+    padding-block: 11.5px;
+  }
 }
 .app-menu__item > svg {
   margin-top: 2px;

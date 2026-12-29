@@ -4,10 +4,11 @@ import { RouterView } from 'vue-router';
 import { aPage } from '../../tests/shipping';
 import { aSpec, aTree } from '../../tests/specs';
 import { withProjects } from '../../tests/projects';
-import { serve, settle, show, stores, wordsOf } from '../../tests/page';
+import { control, press, serve, settle, show, stores, windowIs, wordsOf } from '../../tests/page';
 import { routes } from '../router';
 import { useTaskStore } from '../stores/tasks';
 import { PAGES, showsProjects } from './nav';
+import BottomBar from './BottomBar.vue';
 import Topbar from './Topbar.vue';
 
 vi.mock('react', async () => (await import('../../tests/excalidraw')).react);
@@ -15,7 +16,7 @@ vi.mock('react-dom/client', async () => (await import('../../tests/excalidraw'))
 vi.mock('@excalidraw/excalidraw/index.css', () => ({}));
 vi.mock('@excalidraw/excalidraw', async () => (await import('../../tests/excalidraw')).excalidraw);
 
-const Console = { components: { RouterView, Topbar }, template: '<Topbar /><RouterView />' };
+const Console = { components: { BottomBar, RouterView, Topbar }, template: '<Topbar /><RouterView /><BottomBar />' };
 const texts = (selector: string) => [...document.querySelectorAll(selector)].map(wordsOf);
 
 // Their files take longer than a test may.
@@ -26,10 +27,11 @@ async function open(address: string) {
   const pinia = stores();
   serve({ 'GET /shipping': aPage(), 'GET /specs/tree': aTree({ '/srv/app': [aSpec('specs/export.md')] }), 'GET /agent/sessions': { threads: [], active_id: '', busy_thread_id: '' } });
   useTaskStore().replace([]);
-  await show(Console, { pinia, at: address, routes });
+  const shown = await show(Console, { pinia, at: address, routes });
   await withProjects();
   await vi.waitFor(() => { expect(document.querySelector('[aria-busy="true"]')).toBeNull(); });
   await settle();
+  return shown;
 }
 
 it.each(PAGES.map(({ label, to }) => [label, to]))('%s has one heading, says its name once, and has the choice of projects where it is one of theirs', async (label, to) => {
@@ -39,4 +41,25 @@ it.each(PAGES.map(({ label, to }) => [label, to]))('%s has one heading, says its
   expect(label === 'Analytics' ? 'Settings' : label).toBe(name);
   expect(texts('main :is(h1, h2, h3), [role="main"] :is(h1, h2, h3)')).not.toContain(name);
   expect(texts('header [aria-haspopup="menu"]').includes('All projects')).toBe(showsProjects(to));
+});
+
+const barAtTheFoot = () => document.querySelector('nav[aria-label="Main pages"]');
+
+it.each([
+  ['/chat?view=chat', 'All chats', '/chat'], ['/files?file=/srv/app/main.go', 'All files', '/files'], ['/notes/n1', 'All notes', '/notes'],
+  ['/shipping/commit?folder=/srv/app&commit=abc', 'Shipping', '/shipping'], ['/shipping/review?folder=/srv/app&number=7', 'Shipping', '/shipping'], ['/agents/agent/planner', 'All agents and workflows', '/agents'],
+])('%s is one thing on a phone, from which “%s” leads back', async (address, back, to) => {
+  windowIs(390);
+  const { router } = await open(address);
+  expect(barAtTheFoot()).toBeNull();
+  await press(back, document.querySelector('header')!);
+  expect(router.currentRoute.value.path).toBe(to);
+  await vi.waitFor(() => { expect(barAtTheFoot()).not.toBeNull(); });
+});
+
+it('has the navigation at the top on a phone while a drawing takes the window', async () => {
+  windowIs(390);
+  await open('/whiteboard');
+  expect(barAtTheFoot()).toBeNull();
+  expect(control('Navigation', document.querySelector('header')!)).toBeTruthy();
 });

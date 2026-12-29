@@ -33,7 +33,7 @@ const specsOf = (folders: string[]) => Object.fromEntries(folders.map((f) => [f,
 /** What the server says about a workspace. */
 export const aWorkspace = (id: string, folders: string[], over: Partial<WorkspaceState> = {}): WorkspaceState => ({
   workspace: { id, org: 'local', name: '', folders, dormant: !folders.length, programs: [], turns_alone: 5, workflow: 'implement', shipping: { land: 'here', release: 'none', command: '' }, shipping_of: {}, hooks: {}, hooks_of: {}, specs: { folder: '' }, specs_of: {}, specs_at: specsOf(folders), recorded: false, look_at: [], linear_teams: [], notes_hidden: false, organization: '', shown: false, team_board: '' },
-  automation: { autoimplement: false, autotest: false, autosubmit: false, review: false, repair: false },
+  automation: { autoimplement: false, autotest: false, autosubmit: false, review: false, repair: false, errors: false },
   automation_rows: ['autoimplement', 'autotest', 'review', 'autosubmit'], github: [], local: [], linear: false, parallel_limit: 5, watcher_health: [], unread_tasks: [], pages: `/kept/${id}/pages`, ...over,
 });
 
@@ -138,7 +138,7 @@ export class FakeSocket {
   up = true;
   onopen?: () => void;
   onmessage?: (e: { data: unknown }) => void;
-  onclose?: () => void;
+  onclose?: (e: { code: number }) => void;
   constructor(public url: string) {
     FakeSocket.all.push(this);
     queueMicrotask(() => { if (FakeSocket.there) this.onopen?.(); else this.close(); });
@@ -153,7 +153,7 @@ export class FakeSocket {
     if (!this.up) return;
     this.up = false;
     for (const s of FakeStream.all) if (s.open) s.open = false;
-    queueMicrotask(() => this.onclose?.());
+    queueMicrotask(() => this.onclose?.({ code: 1006 }));
   }
   private async answer(stream: FakeStream) {
     if (!served(`GET ${new URL(stream.url, 'http://console').pathname}`)) {
@@ -219,7 +219,7 @@ export function windowIs(width: number) {
   const spy = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
   restoreWidth = () => spy.mockRestore();
   const limit = (query: string) => Number(/^\(max-width: (\d+)px\)$/.exec(query)?.[1] ?? -1);
-  vi.stubGlobal('matchMedia', (query: string) => ({ matches: width <= limit(query), addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: width <= limit(query), addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
 }
 
 /** Lets answers arrive and the page follow them. */

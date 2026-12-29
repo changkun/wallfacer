@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { settingsWith } from '../../tests/models';
+import { OPEN_CHAT } from '../lib/links';
 import { derivePresence } from './presence';
 
 const at = (over = {}) => ({ id: 't1', title: 'Greet', prompt: 'Say hello', status: 'in_progress', is_test_run: false, ...over }) as never;
@@ -22,7 +23,7 @@ describe('derivePresence', () => {
 
   it('names the chat in which an agent answers', () => {
     expect(derivePresence({ ...nobody, chat: { id: 'c1', name: 'Release plan' } }))
-      .toEqual([{ id: 'c1', name: 'Chat', doing: 'Answering in “Release plan”', to: '/chat', kind: 'chat' }]);
+      .toEqual([{ id: 'c1', name: 'Chat', doing: 'Answering in “Release plan”', to: OPEN_CHAT, kind: 'chat' }]);
   });
 
   it('ends with the person who is signed in, by name, then address, then "you"', () => {

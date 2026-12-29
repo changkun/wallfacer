@@ -49,13 +49,15 @@ details[open] > :not(summary) {
 .seg-btn,
 .tab,
 .nav-btn,
-.palette-type {
+.palette-type,
+.bottom-bar__entry {
   position: relative;
   isolation: isolate;
 }
 :is(.seg-btn, .tab).on::before,
 .nav-btn.active::before,
-.palette-type[aria-checked='true']::before {
+.palette-type[aria-checked='true']::before,
+.bottom-bar__entry[aria-current]::before {
   content: "";
   position: absolute;
   inset: 0;

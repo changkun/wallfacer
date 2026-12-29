@@ -277,6 +277,8 @@ export interface AutomationSwitches {
    * and reviews of people who may write to the repository.
    */
   repair: boolean;
+  /** Errors makes a task of each new error in production. */
+  errors: boolean;
 }
 
 /** A Fault is why there is no backup. */

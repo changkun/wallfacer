@@ -7,7 +7,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 
 	"latere.ai/x/wallfacer/internal/hookfile"
@@ -69,7 +68,7 @@ func (r *Runner) tipFor(ctx context.Context, h home, task *store.Task, folder st
 		return "", err
 	}
 	if tip = cmp.Or(tip, at.here, at.remote); tip == "" {
-		return "", fmt.Errorf("%s has no branch %s any more", folder, target)
+		return "", &gitbranch.Gone{Repo: folder, Branch: target}
 	}
 	return tip, nil
 }

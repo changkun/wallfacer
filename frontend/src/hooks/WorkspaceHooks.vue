@@ -146,7 +146,7 @@ const resetting = useAction(async ({ place, moment }: Row) => {
 }
 .hook {
   max-width: 100%;
-  height: 24px;
+  height: max(24px, var(--touch));
   padding: 0 8px;
   overflow: hidden;
   border: 1px solid var(--rule-2);
@@ -173,7 +173,7 @@ const resetting = useAction(async ({ place, moment }: Row) => {
 }
 .hook-offer {
   max-width: 100%;
-  height: 24px;
+  height: max(24px, var(--touch));
   padding: 0 8px;
   font-size: var(--fs-sm);
 }
@@ -200,10 +200,6 @@ const resetting = useAction(async ({ place, moment }: Row) => {
   }
   .hooks-row__form {
     order: 2;
-  }
-  .hook,
-  .hook-offer {
-    height: 32px;
   }
 }
 </style>

@@ -35,7 +35,7 @@ watch(open, (on) => setStored(props.kept, on ? '1' : '0'));
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 34px;
+  height: max(34px, var(--touch));
   padding: 0 14px 0 12px;
   border: none;
   background: none;

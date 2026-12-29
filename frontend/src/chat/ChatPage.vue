@@ -1,13 +1,15 @@
 <script setup lang="ts">
 // The Chat page: the list of the chats beside the one that is open, whose name is in the
-// bar. On a narrow screen the list lies over the chat and closes when one is chosen.
-import { computed, ref } from 'vue';
-import { useMedia } from '../lib/useSize';
+// bar. On a narrow screen it is the list or the chat, whichever the address asks for.
+import { computed, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { CHAT, OPEN_CHAT } from '../lib/links';
+import { NARROW, useMedia } from '../lib/useSize';
 import ProjectInBar from '../projects/ProjectInBar.vue';
 import AppIcon from '../ui/AppIcon.vue';
-import { barIsTight } from '../ui/bar';
+import { barIsTight, useOneThing } from '../ui/bar';
+import FootButton from '../ui/FootButton.vue';
 import InBar from '../ui/InBar.vue';
-import { useLayer } from '../ui/layers';
 import PaneEdge from '../ui/PaneEdge.vue';
 import { usePaneWidth } from '../ui/paneWidth';
 import ChatList from './ChatList.vue';
@@ -15,42 +17,52 @@ import { useChatStore } from './chats';
 import ChatTitle from './ChatTitle.vue';
 import { usePageChat } from './chatWindow';
 import ConversationView from './ConversationView.vue';
-import { isNew } from './talks';
+import { isNew, NEW } from './talks';
 
 const chats = useChatStore();
 usePageChat(() => true);
 
-const narrow = useMedia('(max-width: 900px)');
+const route = useRoute();
+const router = useRouter();
+const narrow = useMedia(NARROW);
+const talking = computed(() => route.query.view === 'chat');
+useOneThing(() => (talking.value ? { label: 'All chats', to: CHAT } : undefined));
 
 const pane = usePaneWidth({ width: 'wallfacer-chat-sessions-width', folded: 'wallfacer-chat-sessions-collapsed' }, 248);
-const over = ref(false);
-const shown = computed({
-  get: () => (narrow.value ? over.value : !pane.folded.value),
-  set: (on) => { if (narrow.value) over.value = on; else pane.fold(!on); },
+const listed = computed(() => (narrow.value ? !talking.value : !pane.folded.value));
+
+function talk() {
+  if (narrow.value) void router.push(OPEN_CHAT);
+}
+function begin() {
+  chats.choose(NEW);
+  talk();
+}
+// A chat that is put away or deleted is not followed by another one.
+watch(() => chats.open, (_, before) => {
+  if (narrow.value && talking.value && !isNew(before) && !chats.shown.some((c) => c.id === before)) void router.replace(CHAT);
 });
-const canShow = computed(() => !shown.value || narrow.value);
-const panel = ref<HTMLElement | null>(null);
-useLayer(panel, () => narrow.value && over.value, { modal: true, close: () => { over.value = false; } });
 </script>
 
 <template>
-  <ProjectInBar v-if="!barIsTight" />
-  <InBar place="beside">
-    <button v-if="canShow" type="button" class="icon-btn" aria-label="Show chats" title="Show chats" @click="shown = true"><AppIcon name="sidebar" /></button>
-    <!-- A new chat has no name yet, and nothing can be done with it. A tight bar would show no word at all. -->
-    <ChatTitle v-if="!isNew(chats.open)" :chat="chats.open" />
-    <span v-else-if="barIsTight" class="chat-page__new">New chat</span>
-  </InBar>
+  <template v-if="!narrow || talking">
+    <ProjectInBar v-if="!barIsTight" />
+    <InBar place="beside">
+      <button v-if="!listed && !narrow" type="button" class="icon-btn" aria-label="Show chats" title="Show chats" @click="pane.fold(false)"><AppIcon name="sidebar" /></button>
+      <!-- A new chat has no name yet, and nothing can be done with it. A tight bar would show no word at all. -->
+      <ChatTitle v-if="!isNew(chats.open)" :chat="chats.open" />
+      <span v-else-if="barIsTight" class="chat-page__new">New chat</span>
+    </InBar>
+  </template>
+  <FootButton v-else label="New chat" @press="begin">
+    <InBar place="tools"><button type="button" class="icon-btn" aria-label="New chat" title="New chat" @click="begin"><AppIcon name="add" /></button></InBar>
+  </FootButton>
   <main class="chat-page under-bar">
-    <div v-if="narrow && shown" class="chat-page__scrim" aria-hidden="true" @click="shown = false" />
-    <div
-      v-if="shown" ref="panel" class="chat-page__list" :class="{ 'chat-page__list--over': narrow }" :style="narrow ? undefined : { width: `${pane.width.value}px` }"
-      :role="narrow ? 'dialog' : undefined" :aria-modal="narrow || undefined" :aria-label="narrow ? 'Chats' : undefined" tabindex="-1"
-    >
-      <ChatList @close="shown = false" @chosen="over = false"><ProjectInBar v-if="barIsTight" class="chat-page__project" /></ChatList>
+    <div v-if="listed" class="chat-page__list" :class="{ 'chat-page__list--alone': narrow }" :style="narrow ? undefined : { width: `${pane.width.value}px` }">
+      <ChatList :alone="narrow" @close="pane.fold(true)" @chosen="talk"><ProjectInBar v-if="narrow" class="chat-page__project" /></ChatList>
     </div>
-    <PaneEdge v-if="shown && !narrow" :edge="pane.edge" />
-    <section class="chat-page__chat" aria-label="Chat">
+    <PaneEdge v-if="listed && !narrow" :edge="pane.edge" />
+    <section v-if="!narrow || talking" class="chat-page__chat" aria-label="Chat">
       <ConversationView :chat="chats.open" start="What should we work on?" home />
     </section>
   </main>
@@ -69,26 +81,17 @@ useLayer(panel, () => narrow.value && over.value, { modal: true, close: () => { 
   min-height: 0;
   border-right: 1px solid var(--rule);
 }
-.chat-page__list--over {
-  position: absolute;
-  inset: 0 auto 0 0;
-  z-index: 5;
-  width: min(300px, 85%);
-  outline: none;
-  background: var(--bg-sunk);
-  box-shadow: var(--sh-pop);
+.chat-page__list--alone {
+  --bg-sunk: var(--bg); /* it is the page, and no list beside one */
+  flex: 1;
+  min-width: 0;
+  border-right: none;
 }
 .chat-page__new {
   color: var(--ink-2);
 }
 .chat-page__project {
   padding-top: 8px;
-}
-.chat-page__scrim {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  background: color-mix(in srgb, var(--ink) 25%, transparent);
 }
 .chat-page__chat {
   --talk-top: var(--under-bar);

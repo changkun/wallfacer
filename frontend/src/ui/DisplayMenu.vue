@@ -1,12 +1,12 @@
 <script setup lang="ts" generic="V extends View">
 // The button with which a person decides how a page shows what it has, see lib/display. The
 // page says what there is to choose from; what it does not name is not offered.
-import { ref } from 'vue';
 import { toggled, type Choice, type Layout, type Line, type View } from '../lib/display';
 import AppIcon from './AppIcon.vue';
 import AppPanel from './AppPanel.vue';
 import AppSelect from './AppSelect.vue';
 import AppSwitch from './AppSwitch.vue';
+import { barIsTight, useBarPanel } from './bar';
 
 const props = defineProps<{
   view: V;
@@ -20,8 +20,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ change: [Partial<V>]; reset: [] }>();
 
-const open = ref(false);
-const button = ref<HTMLElement | null>(null);
+const { open, button, anchor } = useBarPanel(() => ({ id: 'display', label: 'Display', icon: 'sliders' }));
 
 const set = (key: string, value: unknown) => emit('change', { [key]: value } as Partial<V>);
 const valueOf = (key: string) => props.view[key as keyof V] as string;
@@ -29,11 +28,11 @@ const toggle = (one: string) => set('shown', toggled(props.view.shown, one, prop
 </script>
 
 <template>
-  <button ref="button" type="button" class="icon-btn display" :class="{ on: open }" aria-label="Display" title="Display" aria-haspopup="dialog" :aria-expanded="open" @click="open = !open">
+  <button v-if="!barIsTight" ref="button" type="button" class="icon-btn display" :class="{ on: open }" aria-label="Display" title="Display" aria-haspopup="dialog" :aria-expanded="open" @click="open = !open">
     <AppIcon name="sliders" />
     <span v-if="changed" class="display__changed" title="View changed" />
   </button>
-  <AppPanel v-model:open="open" :anchor="button" label="Display" align="end">
+  <AppPanel v-model:open="open" :anchor="anchor" label="Display" align="end">
     <div class="display-menu">
       <div class="display-menu__layouts" role="group" aria-label="Layout">
         <button v-for="l in layouts" :key="l.value" type="button" class="display-menu__layout" :aria-pressed="view.layout === l.value" @click="set('layout', l.value)"><AppIcon :name="l.icon" :size="18" />{{ l.label }}</button>
@@ -117,7 +116,7 @@ const toggle = (one: string) => set('shown', toggled(props.view.shown, one, prop
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 30px;
+  min-height: max(30px, var(--touch));
   color: var(--ink-2);
 }
 .display-menu__label {
@@ -131,7 +130,7 @@ const toggle = (one: string) => set('shown', toggled(props.view.shown, one, prop
   padding: 2px 0 4px;
 }
 .display-menu__chip {
-  height: 24px;
+  height: max(24px, var(--touch));
   padding: 0 8px;
   border: 1px solid var(--rule);
   border-radius: var(--r-sm);

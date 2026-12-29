@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // The switches of the automation, one press away from the board.
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import AppIcon from '../ui/AppIcon.vue';
-import { useLayer } from '../ui/layers';
-import { usePlace } from '../ui/place';
+import AppPanel from '../ui/AppPanel.vue';
+import { barIsTight, useBarPanel } from '../ui/bar';
 import AutomationSwitches from './AutomationSwitches.vue';
 import { useAutomation, useStopped } from './automation';
 
@@ -16,26 +16,23 @@ const says = computed(() => {
   return working.value ? 'Automation: on' : 'Automation: off';
 });
 
-const open = ref(false);
-const button = ref<HTMLElement | null>(null);
-const panel = ref<HTMLElement | null>(null);
-const close = () => { open.value = false; };
-const style = usePlace(button, panel, () => open.value, { align: 'end' });
-useLayer(panel, () => open.value, { modal: false, anchor: button, close });
+const { open, button, anchor } = useBarPanel(() => ({
+  id: 'automation', label: says.value, icon: 'automation', dot: stopped.value.size ? 'warn' : undefined,
+}));
 </script>
 
 <template>
   <button
-    ref="button" type="button" class="icon-btn automation"
+    v-if="!barIsTight" ref="button" type="button" class="icon-btn automation"
     :class="{ on: open, 'automation--working': working, 'automation--stopped': stopped.size }" :title="says" :aria-label="says"
     aria-haspopup="dialog" :aria-expanded="open" @click="open = !open"
   ><AppIcon name="automation" /></button>
-  <Teleport to="body">
-    <div v-if="open" ref="panel" class="automation-panel pop" role="dialog" aria-label="Automation" :style="style">
+  <AppPanel v-model:open="open" :anchor="anchor" label="Automation" align="end">
+    <div class="automation-panel">
       <AutomationSwitches />
-      <RouterLink to="/settings?tab=execution" @click="close">Automation settings</RouterLink>
+      <RouterLink to="/settings?tab=execution" @click="open = false">Automation settings</RouterLink>
     </div>
-  </Teleport>
+  </AppPanel>
 </template>
 
 <style scoped>
@@ -56,10 +53,8 @@ useLayer(panel, () => open.value, { modal: false, anchor: button, close });
   background: var(--warn);
 }
 .automation-panel {
-  z-index: var(--z-layer);
-  width: 320px;
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
+  width: 318px;
+  max-width: calc(100vw - 18px); /* the panel has a border */
 }
 .automation-panel > a {
   padding: 10px 14px;

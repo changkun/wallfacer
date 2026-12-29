@@ -6,11 +6,11 @@ package workcopy
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gittree"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // Deliver brings the last commit of a copy, with all that it is made on, into the repository
@@ -72,7 +72,7 @@ func (c Copy) PutAway(ctx context.Context, aside string) error {
 	if err := c.Save(ctx); err != nil {
 		return fmt.Errorf("save the working copy of %s: %w", c.Folder, err)
 	}
-	if err := os.Rename(c.Dir, filepath.Join(aside, filepath.Base(c.Dir))); err != nil {
+	if err := wholefile.Rename(c.Dir, filepath.Join(aside, filepath.Base(c.Dir))); err != nil {
 		return fmt.Errorf("move the files of the working copy of %s aside: %w", c.Folder, err)
 	}
 	return nil

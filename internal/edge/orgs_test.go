@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"latere.ai/x/pkg/authkit/oidc"
+
 	"latere.ai/x/wallfacer/internal/oteltest"
 )
 

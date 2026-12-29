@@ -19,6 +19,9 @@ export const WAY_PAGES: NavItem[] = [
   { id: 'shipping', label: 'Shipping', to: SHIPPING, icon: 'shipping' },
 ];
 
+/** What a phone has at hand on every page, the most used beside each other. */
+export const PHONE_PAGES: NavItem[] = ['chat', 'board', 'plan', 'shipping'].map((id) => WAY_PAGES.find((p) => p.id === id)!);
+
 /** What is at hand along that way. */
 export const SHELF_PAGES: NavItem[] = [
   { id: 'schedule', label: 'Schedule', to: '/schedule', icon: 'calendar' },

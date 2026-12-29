@@ -13,7 +13,7 @@ import { fileIcon } from '../files/fileIcon';
 import { bestNames, loadFileNames, placesOf } from '../files/fileNames';
 import { usePagesStore } from '../files/pages';
 import { ago, date, instant } from '../lib/format';
-import { agentLink, eventLink, fileLink, noteLink, workflowLink } from '../lib/links';
+import { agentLink, eventLink, fileLink, noteLink, OPEN_CHAT, workflowLink } from '../lib/links';
 import { basename, parentOf } from '../lib/paths';
 import { plainText } from '../lib/plainText';
 import type { Entry as Note } from '../notes/server';
@@ -35,7 +35,7 @@ export function useChatSource(now: number) {
   const chats = computed(() => newestFirst(store.chats));
   function open(id: string) {
     store.choose(id);
-    return router.push('/chat');
+    return router.push(OPEN_CHAT);
   }
   const row = (chat: ChatSession): PaletteRow => {
     const answering = store.isAnswering(chat.id);

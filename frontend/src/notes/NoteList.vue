@@ -11,6 +11,7 @@ import ProjectInBar from '../projects/ProjectInBar.vue';
 import { useProjectsStore } from '../projects/projects';
 import LoadState from '../ui/LoadState.vue';
 import PageFrame from '../ui/PageFrame.vue';
+import BarSearch from '../ui/BarSearch.vue';
 import SearchField from '../ui/SearchField.vue';
 import { useResource } from '../ui/resource';
 import { useKeptUp } from './keptUp';
@@ -65,7 +66,7 @@ function drop(e: DragEvent) {
     class="notes" :class="{ 'notes--over': over }"
     @dragover.prevent="over = true" @dragleave.self="over = false" @drop.prevent="drop"
   >
-    <template #actions><SearchField v-model="search" class="notes__search topbar__yields" label="Search notes" title="Search titles, people and transcripts" /></template>
+    <template #actions><BarSearch label="Search notes" :width="240" :text="search" @clear="search = ''"><SearchField v-model="search" label="Search notes" title="Search titles, people and transcripts" /></BarSearch></template>
     <ProjectInBar class="notes__project" />
     <NewNote @saved="list.reload" @transcript="paste()" />
     <LoadState :of="list" failed="The notes could not be loaded." :is-empty="() => !days.length">
@@ -91,9 +92,6 @@ function drop(e: DragEvent) {
 .notes--over {
   outline: 1.5px dashed var(--ink-4);
   outline-offset: -8px;
-}
-.notes__search {
-  width: 240px;
 }
 .notes__project {
   margin: 0 0 8px -8px;

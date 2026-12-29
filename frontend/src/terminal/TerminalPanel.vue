@@ -124,7 +124,7 @@ function onBarDown(e: PointerEvent) {
         <div class="terminal-tabs">
           <div v-for="tab in shells.tabs.value" :key="tab.id" class="terminal-tab" :class="{ 'terminal-tab--active': tab.active }">
             <button type="button" class="terminal-tab__name" :aria-pressed="tab.active" @click="shells.select(tab.id)">{{ tab.label }}<span v-if="folders.has(tab.cwd)" class="terminal-tab__folder">{{ folders.get(tab.cwd) }}</span></button>
-            <button type="button" class="terminal-tab__close" :title="`End ${tab.label}`" :aria-label="`End ${tab.label}`" @click="shells.close(tab.id)">
+            <button type="button" class="reach terminal-tab__close" :title="`End ${tab.label}`" :aria-label="`End ${tab.label}`" @click="shells.close(tab.id)">
               <AppIcon name="close" :size="11" />
             </button>
           </div>
