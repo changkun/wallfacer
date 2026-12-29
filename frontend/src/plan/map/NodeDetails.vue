@@ -77,15 +77,15 @@ const shownPulls = computed(() => (pulls.data.value?.some((of) => of.pull_reques
       <template v-if="node.kind === 'spec'">
         <button
           v-for="(a, i) in specActions" :key="a" type="button" class="btn" :class="i === 0 && (a === 'dispatch' || a === 'validate') ? 'sm' : 'quiet'"
-          :title="SPEC_ACTIONS[a].title" :disabled="!spec || steps.busy()" @click="steps.run(spec!, a)"
+          :title="SPEC_ACTIONS[a].about" :disabled="!spec || steps.busy()" @click="steps.run(spec!, a)"
         >{{ SPEC_ACTIONS[a].label }}</button>
         <button type="button" class="btn quiet" @click="emit('open')">Open</button>
       </template>
       <template v-else-if="task">
         <button v-if="main" type="button" class="btn sm" :title="main.title" :disabled="taskActions.busy(task)" @click="act(main.id)">{{ main.label }}</button>
         <template v-if="task.kind === 'routine'">
-          <button type="button" class="btn sm" :disabled="routine.busy(task)" @click="routine.runNow(task)">Run now</button>
-          <AppSwitch :on="!!task.routine_enabled" label="On schedule" :busy="routine.busy(task)" @change="routine.schedule(task, { enabled: $event })" />
+          <button type="button" class="btn sm" :disabled="routine.busy(task)" @click="routine.runNow(task)">Run</button>
+          <AppSwitch :on="!!task.routine_enabled" label="Scheduled" :busy="routine.busy(task)" @change="routine.schedule(task, { enabled: $event })" />
         </template>
         <button type="button" class="btn quiet" @click="emit('open')">Open</button>
         <AppMenu v-if="rest.length" :items="rest" label="More actions" button-class="icon-btn sm" :disabled="taskActions.busy(task)" @select="act" />

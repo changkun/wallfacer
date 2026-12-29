@@ -14,7 +14,7 @@ const dialog = useDialogStore();
 const deleting = useAction(async () => emit('change', await deleteSound(props.note.id)), { failed: 'The recording was not deleted.' });
 async function remove() {
   const sure = await dialog.confirm({
-    title: 'Delete the recording?', message: 'It will be permanently deleted. The transcript is kept.', confirmLabel: 'Delete', danger: true,
+    title: 'Delete recording?', message: 'It will be permanently deleted. The transcript is kept.', confirmLabel: 'Delete', danger: true,
   });
   if (sure) void deleting.run();
 }
