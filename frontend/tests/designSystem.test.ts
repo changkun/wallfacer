@@ -422,6 +422,13 @@ describe('what a component may set by itself', () => {
     expect(sizes, 'sizes that have a token').toEqual([]);
   });
 
+  // A date that is chosen makes the line longer than a phone is wide.
+  it('the options of a task stay in one line on a phone, and its schedule has rows for a finger', () => {
+    const onPhone = read('src/task/OptionLine.vue').split('@media (max-width: 860px) {')[1]!;
+    expect(onPhone).toMatch(/\.option-line \{\s*flex-wrap: nowrap;\s*overflow-x: auto;/);
+    expect(rules.find(({ at }) => at === 'ScheduleField.vue .schedule-field__ways > button')!.does).toContain('var(--touch)');
+  });
+
   // On a phone a button is twice as high as the line it stands in. A distance of its own from the
   // top put each of them at another height.
   it('the buttons in the head of a dialog are centered on its first line', () => {
