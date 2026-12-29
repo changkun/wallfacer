@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 )
 
@@ -45,8 +46,8 @@ func Fetch(ctx context.Context, dir string, refs ...string) error {
 func FetchFollowed(ctx context.Context, dir string) error {
 	ctx, cancel := context.WithTimeoutCause(ctx, Limit, errLimit)
 	defer cancel()
-	if _, _, err := gitrun.Run(ctx, dir, "rev-parse", "--verify", "--quiet", "@{upstream}"); err != nil {
-		return ctx.Err()
+	if follows, err := gitbranch.Followed(ctx, dir); err != nil || follows == "" {
+		return err
 	}
 	// Without a name, git takes the remote of the branch.
 	_, _, err := gitrun.RunUnseen(ctx, dir, "fetch", "--quiet", "--no-write-fetch-head", "--no-recurse-submodules")

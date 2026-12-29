@@ -4,12 +4,46 @@
 package handler
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
 )
+
+// The page of the folders is brought up to date every few seconds, so git is started only when
+// something has changed.
+func TestGitStatus_WithoutAStartOfGit(t *testing.T) {
+	repo := setupRepoWithOrigin(t, "theirs.txt")
+	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
+	gitRun(t, repo, "fetch", "-q")
+	gitRun(t, repo, "checkout", "-q", "-b", "work", "--track", "origin/main")
+	gitRun(t, repo, "commit", "-q", "--allow-empty", "-m", "mine")
+	status := func(t *testing.T) string {
+		w := httptest.NewRecorder()
+		h.GitStatus(w, httptest.NewRequest(http.MethodGet, "/api/git/status", nil))
+		return w.Body.String()
+	}
+	const want = `"branch":"work"`
+	first := status(t)
+	for _, part := range []string{`"is_git_repo":true`, want, `"origin.git"`, `"has_remote":true`, `"ahead_count":1`, `"behind_count":0`, `"main_branch":"main"`, `"behind_main_count":0`} {
+		if !strings.Contains(strings.ReplaceAll(first, filepath.ToSlash(filepath.Dir(repo))+"/", ""), part) {
+			t.Errorf("the answer is %s, without %s", first, part)
+		}
+	}
+	t.Run("again", func(t *testing.T) {
+		t.Setenv("PATH", "")
+		if again := status(t); again != first {
+			t.Errorf("the answer is %s, was %s", again, first)
+		}
+	})
+	gitRun(t, repo, "reset", "-q", "--hard", "HEAD~2")
+	if now := status(t); !strings.Contains(now, `"ahead_count":0,"behind_count":1`) || !strings.Contains(now, `"behind_main_count":1`) {
+		t.Errorf("after the commits are gone, the answer is %s", now)
+	}
+}
 
 // TestGitStatusStream_FetchesWhileSomebodyLooks has a remote on no host that Wallfacer knows, to which
 // another person pushes. The number of commits to pull goes up without a press, also after the remote

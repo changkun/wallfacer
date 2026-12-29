@@ -10,9 +10,9 @@ import (
 	"slices"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -55,7 +55,7 @@ func (r *Runner) takeBackIn(ctx context.Context, h home, task *store.Task, folde
 	landings := slices.DeleteFunc(task.Landings(), func(m store.Merge) bool {
 		return m.Bases[folder] == "" || m.Bases[folder] == m.Commits[folder]
 	})
-	if len(landings) == 0 || !gitutil.IsGitRepo(folder) {
+	if len(landings) == 0 || !gitfolder.IsIn(folder) {
 		return false, nil
 	}
 	target, err := Target(ctx, task, folder)

@@ -474,6 +474,37 @@ func TestForward_InAnUnfinishedRebase(t *testing.T) {
 	git(t, repo, "rebase", "--abort")
 }
 
+// Most repositories have their files in one folder. Then git is not asked for the folders, and the
+// answer is the same.
+func TestCanForward_InTheOnlyFolder(t *testing.T) {
+	repo := testrepo.New(t, "a.txt", "one\n")
+	start, tip := git(t, repo, "rev-parse", "HEAD"), commit(t, repo, "mine.txt", "mine\n")
+	git(t, repo, "switch", "-q", "-c", "other", start)
+	git(t, repo, "branch", "-q", "-f", "main", start)
+	can := func() error { return gitbranch.CanForward(t.Context(), repo, "main", tip) }
+	if err := can(); err != nil {
+		t.Errorf("no folder has main, and it cannot move: %v", err)
+	}
+	t.Run("without git", func(t *testing.T) {
+		t.Setenv("PATH", "")
+		if err := can(); err != nil {
+			t.Errorf("it cannot move: %v", err)
+		}
+	})
+
+	git(t, repo, "switch", "-q", "main")
+	write(t, repo, "mine.txt", "of the person\n")
+	if blocked, ok := errors.AsType[*gitbranch.InTheWay](can()); !ok || !slices.Equal(blocked.Files, []string{"mine.txt"}) || !sameFolder(t, blocked.Folder, repo) {
+		t.Errorf("%#v is in the way, want the file of the person", blocked)
+	}
+
+	git(t, repo, "bisect", "start", "-q", "main", "main")
+	git(t, repo, "checkout", "-q", "--detach")
+	if blocked, ok := errors.AsType[*gitbranch.InTheWay](can()); !ok || !blocked.Busy {
+		t.Errorf("%#v is in the way, want the search with bisect", blocked)
+	}
+}
+
 func TestForward_BranchThatHasMoved(t *testing.T) {
 	t.Parallel()
 	repo, work := withWork(t)
@@ -578,32 +609,31 @@ func TestUpstream(t *testing.T) {
 	}
 }
 
-// Settings as git writes them are read without it, and git is asked about all others.
+// It does not matter how the settings are written, and git is asked for them once.
 func TestUpstream_WhereItIsWritten(t *testing.T) {
 	const followed = "[branch \"main\"]\n\tremote = origin\n\tmerge = refs/heads/trunk\n"
 	for name, c := range map[string]struct {
 		settings string
 		want     string
-		reads    bool // without git
 	}{
-		"nowhere":                 {"", "main", true},
-		"as git does":             {followed, "trunk", true},
-		"between other branches":  {"[branch \"a\"]\n\tremote = origin\n\tmerge = refs/heads/a\n" + followed + "[branch \"b\"]\n\tmerge = refs/heads/b\n[user]\n\tmerge = refs/heads/c\n", "trunk", true},
-		"in two parts":            {followed + "[user]\n\tname = A\n[branch \"main\"]\n\tmerge = refs/heads/next\n", "next", true},
-		"in quotation marks":      {"[branch \"main\"]\n\tremote = \"origin\"\n\tmerge = \"refs/heads/trunk\"\n\tgithub-pr-owner-number = \"a#b#1\"\n", "trunk", true},
-		"with a mark in it":       {"[branch \"main\"]\n\tremote = origin\n\tmerge = \"refs/heads/tr\\\"unk\"\n", "tr\"unk", false},
-		"for the remote only":     {"[branch \"main\"]\n\tremote = origin\n", "main", true},
-		"with other letters":      {"[Branch \"main\"]\n\tRemote = origin\n\tMerge = refs/heads/trunk\n", "trunk", false},
-		"with a dot":              {"[branch.main]\n\tremote = origin\n\tmerge = refs/heads/trunk\n", "trunk", false},
-		"in one line":             {"[core] [branch \"main\"] remote = origin\n\tmerge = refs/heads/trunk\n", "trunk", false},
-		"with spaces":             {"[branch \"main\"]\n    remote = origin\n    merge = refs/heads/trunk\n", "trunk", false},
-		"with a remark":           {"[branch \"main\"]\n\tremote = origin # ours\n\tmerge = \"refs/heads/trunk\"\n", "trunk", false},
-		"only in a remark":        {"# [branch \"main\"]\n#\tremote = origin\n#\tmerge = refs/heads/trunk\n", "main", false},
-		"only in a value":         {"[user]\n\tname = a\\\n[branch \"main\"]\n\tremote = origin\n\tmerge = refs/heads/trunk\n", "main", false},
-		"with lines of Windows":   {strings.ReplaceAll(followed, "\n", "\r\n"), "trunk", false},
-		"without an end":          {strings.TrimSuffix(followed, "\n"), "trunk", true},
-		"in another file":         {"[include]\n\tpath = more\n", "trunk", false},
-		"with a setting for more": {followed + "\tdescription = the work of a week\n", "trunk", false},
+		"nowhere":                 {"", "main"},
+		"as git does":             {followed, "trunk"},
+		"between other branches":  {"[branch \"a\"]\n\tremote = origin\n\tmerge = refs/heads/a\n" + followed + "[branch \"b\"]\n\tmerge = refs/heads/b\n[user]\n\tmerge = refs/heads/c\n", "trunk"},
+		"in two parts":            {followed + "[user]\n\tname = A\n[branch \"main\"]\n\tmerge = refs/heads/next\n", "next"},
+		"in quotation marks":      {"[branch \"main\"]\n\tremote = \"origin\"\n\tmerge = \"refs/heads/trunk\"\n\tgithub-pr-owner-number = \"a#b#1\"\n", "trunk"},
+		"with a mark in it":       {"[branch \"main\"]\n\tremote = origin\n\tmerge = \"refs/heads/tr\\\"unk\"\n", "tr\"unk"},
+		"for the remote only":     {"[branch \"main\"]\n\tremote = origin\n", "main"},
+		"with other letters":      {"[Branch \"main\"]\n\tRemote = origin\n\tMerge = refs/heads/trunk\n", "trunk"},
+		"with a dot":              {"[branch.main]\n\tremote = origin\n\tmerge = refs/heads/trunk\n", "trunk"},
+		"in one line":             {"[core] [branch \"main\"] remote = origin\n\tmerge = refs/heads/trunk\n", "trunk"},
+		"with spaces":             {"[branch \"main\"]\n    remote = origin\n    merge = refs/heads/trunk\n", "trunk"},
+		"with a remark":           {"[branch \"main\"]\n\tremote = origin # ours\n\tmerge = \"refs/heads/trunk\"\n", "trunk"},
+		"only in a remark":        {"# [branch \"main\"]\n#\tremote = origin\n#\tmerge = refs/heads/trunk\n", "main"},
+		"only in a value":         {"[user]\n\tname = a\\\n[branch \"main\"]\n\tremote = origin\n\tmerge = refs/heads/trunk\n", "main"},
+		"with lines of Windows":   {strings.ReplaceAll(followed, "\n", "\r\n"), "trunk"},
+		"without an end":          {strings.TrimSuffix(followed, "\n"), "trunk"},
+		"in another file":         {"[include]\n\tpath = more\n", "trunk"},
+		"with a setting for more": {followed + "\tdescription = the work of a week\n", "trunk"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			repo := testrepo.New(t, "a.txt", "a")
@@ -613,10 +643,58 @@ func TestUpstream_WhereItIsWritten(t *testing.T) {
 				t.Errorf("it is %q, want %q", got, c.want)
 			}
 			t.Setenv("PATH", "")
-			if got := gitbranch.Upstream(t.Context(), repo, "main"); c.reads && got != c.want {
+			if got := gitbranch.Upstream(t.Context(), repo, "main"); got != c.want {
 				t.Errorf("without git it is %q, want %q", got, c.want)
 			}
 		})
+	}
+}
+
+func TestFollowed(t *testing.T) {
+	const theirs = "refs/remotes/theirs/main"
+	follows := func(t *testing.T, repo, remote, branch string) {
+		git(t, repo, "config", "branch.main.remote", remote)
+		git(t, repo, "config", "branch.main.merge", branch)
+	}
+	for name, c := range map[string]struct {
+		change func(t *testing.T, repo string)
+		want   string
+	}{
+		"none":             {func(*testing.T, string) {}, ""},
+		"one of a remote":  {func(t *testing.T, repo string) { follows(t, repo, "theirs", "refs/heads/main") }, theirs},
+		"one that is gone": {func(t *testing.T, repo string) { follows(t, repo, "theirs", "refs/heads/gone") }, ""},
+		"one of its own": {func(t *testing.T, repo string) {
+			git(t, repo, "branch", "next")
+			follows(t, repo, ".", "refs/heads/next")
+		}, "refs/heads/next"},
+		"one of no remote": {func(t *testing.T, repo string) { follows(t, repo, "nobody", "refs/heads/main") }, ""},
+		"no branch": {func(t *testing.T, repo string) {
+			follows(t, repo, "theirs", "refs/heads/main")
+			git(t, repo, "checkout", "-q", "--detach")
+		}, ""},
+		"at another place": {func(t *testing.T, repo string) {
+			follows(t, repo, "theirs", "refs/heads/main")
+			git(t, repo, "config", "remote.theirs.fetch", "+refs/heads/*:refs/far/*")
+			git(t, repo, "update-ref", "refs/far/main", "HEAD")
+		}, "refs/far/main"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			repo := testrepo.New(t, "a.txt", "a")
+			git(t, repo, "remote", "add", "theirs", "https://example.com/a.git")
+			git(t, repo, "update-ref", theirs, "HEAD")
+			c.change(t, repo)
+			ofGit, _ := exec.CommandContext(t.Context(), "git", "-C", repo, "rev-parse", "--symbolic-full-name", "@{upstream}").Output() // it fails when there is none
+			if got, err := gitbranch.Followed(t.Context(), repo); err != nil || got != c.want {
+				t.Errorf("it follows %q, %v, want %q, and git says %q", got, err, c.want, ofGit)
+			}
+			if got := strings.TrimSpace(string(ofGit)); got != c.want && !strings.HasPrefix(got, "@") {
+				t.Errorf("git says %q, want %q", got, c.want)
+			}
+		})
+	}
+	if got, err := gitbranch.Followed(t.Context(), t.TempDir()); err == nil {
+		t.Errorf("in no repository a branch follows %q", got)
 	}
 }
 

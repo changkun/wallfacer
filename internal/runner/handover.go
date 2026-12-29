@@ -13,10 +13,10 @@ import (
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/cmdexec"
-	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/store"
@@ -46,7 +46,7 @@ func (r *Runner) HandOver(ctx context.Context, task *store.Task) (map[string]tea
 		return nil, err
 	}
 	for _, folder := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
-		if !gitutil.IsGitRepo(folder) {
+		if !gitfolder.IsIn(folder) {
 			continue // a copy, whose work no remote has a place for
 		}
 		if err := r.commitSoFar(ctx, task, folder); err != nil {

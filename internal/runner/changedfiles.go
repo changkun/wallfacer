@@ -14,11 +14,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
+	"latere.ai/x/wallfacer/internal/pkg/gitchanges"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
@@ -87,43 +87,36 @@ func (r *Runner) filesOf(ctx context.Context, h home, task *store.Task, fresh bo
 // on, committed or not.
 func changedIn(ctx context.Context, task *store.Task, folder string) ([]string, error) {
 	worktree := task.WorktreePaths[folder]
-	c := workcopy.Copy{Folder: folder, Dir: worktree}
-	var base string
-	var err error
-	if foldercopy.Is(worktree) { // its first commit is the folder as the task found it
-		base, err = cmdexec.Git(worktree, "rev-list", "--max-parents=0", "HEAD").WithContext(ctx).Output()
-	} else {
-		base, err = ForkPoint(ctx, task, folder)
-	}
+	base, err := builtOn(ctx, task, folder)
 	if err != nil {
 		return nil, fmt.Errorf("find what the work is built on: %w", err)
 	}
-	reads := [][]string{
-		{"diff", "--name-only", "-z", "--no-renames", base, "--"},
-		{"ls-files", "-z", "--others", "--exclude-standard"},
-	}
-	if c.State() == workcopy.Away {
+	var changed gitchanges.Files
+	if c := (workcopy.Copy{Folder: folder, Dir: worktree}); c.State() == workcopy.Away {
 		content, err := c.Content(ctx)
 		if err != nil {
 			return nil, err
 		}
-		reads = [][]string{{"diff", "--name-only", "-z", "--no-renames", base, content, "--"}}
-	}
-	var files []string
-	for _, args := range reads {
-		// Separated by NUL, because git quotes unusual names in a list by line.
-		out, err := cmdexec.Git(workcopy.At(worktree), args...).WithContext(ctx).OutputBytes()
+		changed.Tracked, err = gitchanges.Between(ctx, workcopy.At(worktree), base, content)
 		if err != nil {
-			return nil, fmt.Errorf("git %s: %w", args[0], err)
+			return nil, err
 		}
-		for name := range strings.SplitSeq(string(out), "\x00") {
-			if name != "" && !strings.HasSuffix(name, "/") { // a repository inside the worktree
-				files = append(files, name)
-			}
-		}
+	} else if changed, err = gitchanges.Since(ctx, worktree, base); err != nil {
+		return nil, err
 	}
+	files := slices.DeleteFunc(slices.Concat(changed.Tracked, changed.Untracked), func(name string) bool {
+		return strings.HasSuffix(name, "/") // a repository inside the worktree
+	})
 	slices.Sort(files)
 	return slices.Compact(files), nil
+}
+
+// builtOn returns the commit that the work of a task in a folder is built on.
+func builtOn(ctx context.Context, task *store.Task, folder string) (string, error) {
+	if worktree := task.WorktreePaths[folder]; foldercopy.Is(worktree) {
+		return foldercopy.FirstCommit(ctx, worktree)
+	}
+	return ForkPoint(ctx, task, folder)
 }
 
 // tellOfSharedFiles tells a task that works, and every other one that works, which

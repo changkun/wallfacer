@@ -9,8 +9,8 @@ import (
 	"slices"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/gitutil"
 
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
@@ -36,7 +36,7 @@ func (b *Board) TaskShipping(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	for _, work := range workOf([]store.Task{*task}) {
 		parts[work.Folder] = append(parts[work.Folder], work)
 	}
-	maps.DeleteFunc(parts, func(folder string, _ []shipping.Work) bool { return folder == "" || !gitutil.HasCommits(folder) })
+	maps.DeleteFunc(parts, func(folder string, _ []shipping.Work) bool { return folder == "" || !gitref.HasCommit(folder) })
 	names := slices.Sorted(maps.Keys(parts))
 	shown, record := repositoryNames(names), b.record()
 

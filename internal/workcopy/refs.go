@@ -6,6 +6,7 @@ package workcopy
 import (
 	"context"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -25,23 +26,23 @@ type refs struct {
 
 // refsOf reads the refs below some names.
 func refsOf(ctx context.Context, dir string, below ...string) (refs, error) {
-	out, err := output(ctx, dir, append([]string{"for-each-ref", "--format=%(refname) %(objectname) %(symref) %(HEAD)"}, below...)...)
+	all, err := gitref.Below(ctx, dir, below...)
 	if err != nil {
 		return refs{}, err
 	}
 	r := refs{at: map[string]string{}, sameAs: map[string]string{}}
-	for line := range strings.Lines(out) {
-		fields := strings.Fields(line)
-		if n := len(fields) - 1; fields[n] == "*" { // which no name can be
-			r.head, fields = fields[0], fields[:n]
-		}
-		if len(fields) == 3 {
-			r.sameAs[fields[0]] = fields[2]
+	for _, ref := range all {
+		if ref.SameAs != "" {
+			r.sameAs[ref.Name] = ref.SameAs
 		} else {
-			r.at[fields[0]] = fields[1]
+			r.at[ref.Name] = ref.Object
 		}
 	}
-	return r, nil
+	head, err := gitref.Branch(ctx, dir)
+	if name := "refs/heads/" + head; r.at[name] != "" {
+		r.head = name
+	}
+	return r, err
 }
 
 // below returns the refs of a repository that begin with one of the names.
@@ -62,21 +63,42 @@ func (t theirs) fill(ctx context.Context, repo, work, start, commit string) erro
 	if err != nil {
 		return err
 	}
+	all := refs{at: map[string]string{startRef: start, work: commit}, sameAs: map[string]string{"HEAD": work, workRef: work}}
 	stays := map[string]bool{work: true}
-	changed := []string{"update " + startRef + " " + start, "update " + work + " " + commit}
 	for ref, object := range from.at {
 		if !stays[ref] && !inTheWay(ref, stays) {
-			changed = append(changed, "update "+ref+" "+object)
+			all.at[ref] = object
 		}
 	}
-	slices.Sort(changed)
-	if err := updateRefs(ctx, repo, changed); err != nil {
+	for name, ref := range from.sameAs {
+		if !stays[name] && !inTheWay(name, stays) {
+			all.sameAs[name] = ref
+		}
+	}
+	return all.write(repo)
+}
+
+// write puts all refs into a repository that has none, in the files that git has them in: one with
+// a line for each, and one for each other name.
+func (r refs) write(repo string) error {
+	var list strings.Builder
+	list.WriteString("# pack-refs with: sorted \n")
+	for _, ref := range slices.Sorted(maps.Keys(r.at)) {
+		list.WriteString(r.at[ref] + " " + ref + "\n")
+	}
+	if err := os.WriteFile(filepath.Join(repo, "packed-refs"), []byte(list.String()), 0o644); err != nil {
 		return err
 	}
-	if err := run(ctx, repo, "symbolic-ref", workRef, work); err != nil {
-		return err
+	for name, ref := range r.sameAs {
+		file := filepath.Join(repo, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(file, []byte("ref: "+ref+"\n"), 0o644); err != nil {
+			return err
+		}
 	}
-	return nameRefs(ctx, repo, from.sameAs, nil, len(changed))
+	return nil
 }
 
 // nameRefs gives a repository the other names of refs that it does not have, after so many refs

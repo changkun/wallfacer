@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,6 +15,7 @@ import (
 
 	"latere.ai/x/pkg/cmdexec"
 
+	"latere.ai/x/wallfacer/internal/pkg/gitchanges"
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 )
@@ -186,67 +188,82 @@ func move(ctx context.Context, repo, branch, from, to string, checkedOut func(fo
 // Blocking returns the files that differ between two commits and that the person
 // has changed in folder, or added there, without a commit.
 func Blocking(ctx context.Context, folder, from, to string) ([]string, error) {
-	list := func(args ...string) ([]string, error) {
-		// Without the option git writes what it learned into the index.
-		out, err := cmdexec.Git(folder, append([]string{"--no-optional-locks"}, args...)...).WithContext(ctx).OutputBytes()
-		if err != nil {
-			return nil, fmt.Errorf("git %s in %s: %w", args[0], folder, err)
-		}
-		return names(out), nil
-	}
-	coming, err := list("diff", "--name-only", "-z", "--no-renames", from, to, "--")
+	at, err := hashes(ctx, folder, from, to)
 	if err != nil {
 		return nil, err
 	}
-	changed, err := list("diff", "--name-only", "-z", "--no-renames", "HEAD", "--")
-	if err != nil {
+	coming, err := gitchanges.Between(ctx, folder, at[0], at[1])
+	if err != nil || len(coming) == 0 {
 		return nil, err
 	}
-	// Also those that git ignores: it would write over them.
-	added, err := list("ls-files", "-z", "--others")
-	if err != nil {
-		return nil, err
-	}
-	mine := slices.Concat(changed, added)
-	return slices.DeleteFunc(coming, func(name string) bool { return !slices.Contains(mine, name) }), nil
+	mine, err := gitchanges.Uncommitted(ctx, folder)
+	return slices.DeleteFunc(coming, func(name string) bool { return !slices.Contains(mine, name) }), err
 }
 
 // holder returns the folder that has the branch checked out, or "". It is busy
 // when git moves the branch itself at the end of what goes on there.
 func holder(ctx context.Context, repo, branch string) (folder string, busy bool, err error) {
+	folders, err := foldersOf(ctx, repo)
+	if err != nil {
+		return "", false, err
+	}
+	for _, f := range folders {
+		if _, err := os.Stat(f.path); err != nil {
+			continue // git has not noticed yet that the folder is gone
+		}
+		if f.ref == Local(branch) {
+			command, err := Unfinished(ctx, f.path)
+			return f.path, command != "", err
+		}
+		if f.ref != "" {
+			continue
+		}
+		if uses, err := returnsTo(ctx, f.path, branch); err != nil || uses {
+			return f.path, uses, err
+		}
+	}
+	return "", false, nil
+}
+
+// A workFolder is a folder with the files of a repository.
+type workFolder struct {
+	path string
+	ref  string // of the branch, or "" when only a commit is checked out
+}
+
+// foldersOf returns the folders with the files of a repository. Git is asked for them only when
+// there can be more than repo itself.
+func foldersOf(ctx context.Context, repo string) ([]workFolder, error) {
+	if place, ok := gitfolder.Top(repo); ok && place.Own == place.Common {
+		if _, err := os.Stat(filepath.Join(place.Common, "worktrees")); errors.Is(err, fs.ErrNotExist) {
+			ref, err := gitref.Follow(ctx, repo, "HEAD")
+			return []workFolder{{repo, ref}}, err
+		}
+	}
 	out, err := cmdexec.Git(repo, "worktree", "list", "--porcelain").WithContext(ctx).Output()
 	if err != nil {
-		return "", false, fmt.Errorf("list the working copies of %s: %w", repo, err)
+		return nil, fmt.Errorf("list the working copies of %s: %w", repo, err)
 	}
+	var folders []workFolder
 	for entry := range strings.SplitSeq(out, "\n\n") {
-		var at, checkedOut string
-		detached := false
+		var folder workFolder
+		bare := false
 		for _, line := range lines(entry) {
 			key, value, _ := strings.Cut(line, " ")
 			switch key {
 			case "worktree":
-				at = value
+				folder.path = value
 			case "branch":
-				checkedOut = value
-			case "detached":
-				detached = true
+				folder.ref = value
+			case "bare":
+				bare = true
 			}
 		}
-		if _, err := os.Stat(at); err != nil {
-			continue // git has not noticed yet that the folder is gone
-		}
-		if checkedOut == Local(branch) {
-			command, err := Unfinished(ctx, at)
-			return at, command != "", err
-		}
-		if !detached {
-			continue
-		}
-		if uses, err := returnsTo(ctx, at, branch); err != nil || uses {
-			return at, uses, err
+		if !bare { // that one has no files
+			folders = append(folders, folder)
 		}
 	}
-	return "", false, nil
+	return folders, nil
 }
 
 // returnsTo reports whether a rebase or a bisect goes on in a folder that began

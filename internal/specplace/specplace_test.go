@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/specplace"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // write has a keeper of its own put a spec into the app.
@@ -100,6 +101,22 @@ func TestKeeper_Versions(t *testing.T) {
 	}
 	if got := spectest.Git(t, folder, "status", "--porcelain"); got != "" {
 		t.Errorf("the repository has %q", got)
+	}
+}
+
+func TestKeeper_ReadyWithFewStartsOfGit(t *testing.T) {
+	folder, keeper := spectest.Repo(t), specplace.New(t.TempDir())
+	place := keeper.InApp(folder)
+	ready := func(t *testing.T) {
+		if err := keeper.Ready(t.Context(), place); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := testrepo.Starts(t, ready); !slices.Equal(got, []string{"rev-list", "init", "commit"}) {
+		t.Errorf("it took %q", got)
+	}
+	if got := testrepo.Starts(t, ready); len(got) != 0 {
+		t.Errorf("when it is ready, it took %q", got)
 	}
 }
 

@@ -20,7 +20,6 @@ import (
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/cmdexec"
-	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
@@ -43,7 +42,7 @@ var errWorkLost = errors.New("the work of the task is gone")
 // repaired or removed.
 
 // isRepository reports whether a folder is in a repository that work can begin from.
-func isRepository(folder string) bool { return !gitfolder.InNone(folder) && gitutil.HasCommits(folder) }
+func isRepository(folder string) bool { return gitref.HasCommit(folder) }
 
 // isPlain reports whether a task works in a copy of the files of a folder, which is or was in no
 // repository that work can begin from. A working copy of a repository tells that it is none by
@@ -230,11 +229,16 @@ func topOf(folder string) string {
 	if !isRepository(folder) {
 		return folder
 	}
+	if _, ok := gitfolder.Top(folder); ok {
+		if top, err := filepath.EvalSymlinks(folder); err == nil { // as git gives it
+			return top
+		}
+	}
 	top, err := cmdexec.Git(folder, "rev-parse", "--show-toplevel").Output()
 	if err != nil || top == "" {
 		return folder
 	}
-	return top
+	return filepath.FromSlash(top)
 }
 
 // CopyOf returns which of the working copies of a task has the files of a folder, or "".
@@ -470,7 +474,7 @@ func forget(ctx context.Context, copies map[string]string, branch string) {
 		if gitfolder.InNone(folder) {
 			continue
 		}
-		if err := (workcopy.Copy{Folder: folder, Dir: dir}).Forget(ctx, branch); err != nil && gitutil.IsGitRepo(folder) {
+		if err := (workcopy.Copy{Folder: folder, Dir: dir}).Forget(ctx, branch); err != nil && gitfolder.IsIn(folder) {
 			logger.Runner.Warn("a repository keeps a trace of a working copy", "folder", folder, "copy", dir, "error", err)
 		}
 	}

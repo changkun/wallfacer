@@ -4,7 +4,6 @@
 package workcopy
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -12,6 +11,7 @@ import (
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
+	"latere.ai/x/wallfacer/internal/pkg/gitsettings"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
@@ -20,7 +20,7 @@ type theirs struct {
 	folder string
 	common string // the repository, which several worktrees can share
 	own    string // what git keeps for this folder; the same as common unless it is a worktree
-	config configuration
+	config gitsettings.List
 }
 
 func lookAt(ctx context.Context, folder string) (theirs, error) {
@@ -28,7 +28,7 @@ func lookAt(ctx context.Context, folder string) (theirs, error) {
 	if err != nil {
 		return theirs{}, err
 	}
-	config, err := configured(ctx, folder)
+	config, err := gitsettings.Of(ctx, folder)
 	if err != nil {
 		return theirs{}, err
 	}
@@ -55,7 +55,7 @@ func (c Copy) borrow(ctx context.Context, branch, start, commit string, more fun
 	if err := os.MkdirAll(filepath.Dir(repo), 0o755); err != nil {
 		return err
 	}
-	if err := from.lend(ctx, next, branch); err != nil {
+	if err := from.lend(ctx, next); err != nil {
 		return err
 	}
 	if err := from.fill(ctx, next, "refs/heads/"+branch, start, commit); err != nil {
@@ -72,20 +72,17 @@ func (c Copy) borrow(ctx context.Context, branch, start, commit string, more fun
 	return wholefile.Rename(next, repo)
 }
 
-// lend makes a repository at repo that has the objects and the settings of theirs. It is on the
-// branch of the work from the beginning: a new repository is on the one that the settings of the
-// person name, often main, which would then count as the work and not be theirs.
-func (t theirs) lend(ctx context.Context, repo, branch string) error {
-	if err := run(ctx, filepath.Dir(repo), "init", "-q", "--bare", "--template=", "--initial-branch="+branch, "--object-format="+cmp.Or(t.config.value("extensions.objectFormat"), "sha1"), repo); err != nil {
-		return err
-	}
-	info := filepath.Join(repo, "info")
-	for _, dir := range []string{info, filepath.Join(repo, "objects", "info")} {
+// lend makes a repository at repo that has the objects and the settings of theirs, and no refs. The
+// files are those that git itself would make: three of its starts are most of the time that a copy
+// takes on Windows.
+func (t theirs) lend(ctx context.Context, repo string) error {
+	info, borrowed := filepath.Join(repo, "info"), filepath.Join(repo, "objects", "info")
+	for _, dir := range []string{info, borrowed, filepath.Join(repo, "refs")} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return err
 		}
 	}
-	if err := os.WriteFile(filepath.Join(repo, "objects", "info", "alternates"), []byte(filepath.ToSlash(filepath.Join(t.common, "objects"))+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(borrowed, "alternates"), []byte(filepath.ToSlash(filepath.Join(t.common, "objects"))+"\n"), 0o644); err != nil {
 		return err
 	}
 	if err := t.settle(repo); err != nil {
@@ -168,27 +165,16 @@ func (t theirs) refresh(ctx context.Context, repo string) error {
 // copyShallow tells the copy where the history of theirs ends, in a repository that does not
 // have all of it. What the copy has fetched itself can end elsewhere, and that stays.
 func (t theirs) copyShallow(repo string) error {
-	read := func(path string) (map[string]bool, error) {
-		content, err := os.ReadFile(path)
-		if err != nil && !os.IsNotExist(err) {
-			return nil, err
-		}
-		ends := map[string]bool{}
-		for commit := range strings.FieldsSeq(string(content)) {
-			ends[commit] = true
-		}
-		return ends, nil
-	}
 	mine, was := filepath.Join(repo, "shallow"), filepath.Join(repo, "wallfacer-shallow")
-	now, err := read(filepath.Join(t.common, "shallow"))
+	now, err := endsOf(t.common)
 	if err != nil {
 		return err
 	}
-	have, err := read(mine)
+	have, err := endsOf(repo)
 	if err != nil {
 		return err
 	}
-	before, err := read(was)
+	before, err := commitsIn(was)
 	if err != nil {
 		return err
 	}
@@ -212,4 +198,20 @@ func (t theirs) copyShallow(repo string) error {
 		return err
 	}
 	return replace(mine, []byte(all.String()))
+}
+
+// endsOf returns the commits whose parents a repository does not have, because it was cloned or
+// fetched with a limit.
+func endsOf(repo string) (map[string]bool, error) { return commitsIn(filepath.Join(repo, "shallow")) }
+
+func commitsIn(path string) (map[string]bool, error) {
+	content, err := os.ReadFile(path)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, err
+	}
+	commits := map[string]bool{}
+	for commit := range strings.FieldsSeq(string(content)) {
+		commits[commit] = true
+	}
+	return commits, nil
 }

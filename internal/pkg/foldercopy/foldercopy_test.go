@@ -134,7 +134,7 @@ func TestMake(t *testing.T) {
 	if status := git(t, copied, "status", "--porcelain"); status != "" {
 		t.Errorf("the copy begins with changes: %s", status)
 	}
-	first, err := foldercopy.FirstCommit(copied)
+	first, err := foldercopy.FirstCommit(t.Context(), copied)
 	if err != nil || first != git(t, copied, "rev-parse", "HEAD") {
 		t.Errorf("FirstCommit = %q, %v", first, err)
 	}
@@ -319,7 +319,7 @@ func TestWhatCannotBeRead(t *testing.T) {
 	if _, err := foldercopy.Compare(gone, folder); err == nil {
 		t.Error("compared a copy that is gone")
 	}
-	if _, err := foldercopy.FirstCommit(folder); err == nil || !strings.Contains(err.Error(), folder) {
+	if _, err := foldercopy.FirstCommit(t.Context(), folder); err == nil || !strings.Contains(err.Error(), folder) {
 		t.Errorf("the first commit of a folder that is no copy: %v", err)
 	}
 	files{".git/wallfacer-folder.json": `{"a":`}.write(t, copied)

@@ -37,6 +37,16 @@ func Tip(ctx context.Context, dir, name string) (string, error) {
 	return ask(ctx, dir, "rev-parse", "--quiet", "--verify", name+"^{commit}")
 }
 
+// HasCommit reports whether a folder is in a repository in which a commit is checked out. It has no
+// context for the reason that [gitfolder.IsIn] has none.
+func HasCommit(dir string) bool {
+	if !gitfolder.IsIn(dir) {
+		return false
+	}
+	at, err := Tip(context.Background(), dir, "HEAD")
+	return err == nil && at != ""
+}
+
 // Follow returns the ref that another one is only a name of, also when that has no commit yet. It
 // is "" for one that is at a commit itself, or is not there.
 func Follow(ctx context.Context, dir, name string) (string, error) {
@@ -61,7 +71,7 @@ func Branch(ctx context.Context, dir string) (string, error) {
 // ask runs a command of git that prints nothing and ends with 1 when the answer is that there is none.
 func ask(ctx context.Context, dir string, args ...string) (string, error) {
 	out, err := cmdexec.Git(dir, args...).WithContext(ctx).Output()
-	if gitrun.SaidNo(err) {
+	if gitrun.SaidNo(ctx, err) {
 		return "", nil
 	}
 	if err != nil {
@@ -94,7 +104,11 @@ func read(repo gitfolder.Place, name string) (place, bool) {
 		if !isKnown(name) {
 			return place{}, false
 		}
-		content, err := os.ReadFile(filepath.Join(home(repo, name), filepath.FromSlash(name)))
+		file := filepath.Join(home(repo, name), filepath.FromSlash(name))
+		if _, err := os.Readlink(file); err == nil { // the older way of git to give a ref another name
+			return place{}, false
+		}
+		content, err := os.ReadFile(file)
 		if errors.Is(err, fs.ErrNotExist) {
 			commit, ok := packed(repo, name)
 			return place{name, commit}, ok
@@ -141,7 +155,7 @@ func home(repo gitfolder.Place, name string) string {
 }
 
 // packed returns the commit of a ref without a file, or "" when there is no such ref. It is false
-// for a repository that keeps its refs in another way: that has no folder for its branches.
+// for a repository that keeps its refs in another way.
 func packed(repo gitfolder.Place, name string) (commit string, ok bool) {
 	list, err := os.ReadFile(filepath.Join(repo.Common, "packed-refs"))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -149,8 +163,7 @@ func packed(repo gitfolder.Place, name string) (commit string, ok bool) {
 	}
 	before, _, found := strings.Cut(string(list), " "+name+"\n")
 	if !found {
-		info, err := os.Stat(filepath.Join(repo.Common, "refs", "heads"))
-		return "", err == nil && info.IsDir()
+		return "", hasFiles(repo)
 	}
 	commit = before[strings.LastIndexByte(before, '\n')+1:]
 	return commit, IsHash(commit)

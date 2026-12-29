@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/cmdexec"
 	"latere.ai/x/pkg/envutil"
 	"latere.ai/x/pkg/gitutil"
 
@@ -21,6 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/folderlist"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitchanges"
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/store"
@@ -230,11 +230,11 @@ func checkClean(ctx context.Context, repo, worktree string) error {
 	if err := checkWorktree(ctx, repo, worktree); err != nil {
 		return err
 	}
-	out, err := cmdexec.Git(worktree, "status", "--porcelain").WithContext(ctx).Combined()
+	changed, err := gitchanges.Any(ctx, worktree)
 	if err != nil {
-		return gitFailure("git status", repo, err, out)
+		return gitFailure("git status", repo, err, "")
 	}
-	if out != "" {
+	if changed {
 		return fmt.Errorf("the worktree of %s has uncommitted changes", repo)
 	}
 	return nil

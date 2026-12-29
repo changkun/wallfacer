@@ -17,7 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"latere.ai/x/pkg/cmdexec"
+	"latere.ai/x/wallfacer/internal/pkg/gitpast"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 )
 
 // A Commit is one commit of the branch that releases are made from.
@@ -58,6 +59,10 @@ type History struct {
 // such as v1.0.0-rc.1, is a try and no release. When versions of several forms
 // exist, those that look like the newest tag count.
 func Read(ctx context.Context, dir, ref string, n int) (History, error) {
+	ref, err := commitOf(ctx, dir, ref)
+	if err != nil {
+		return History{}, err
+	}
 	tags, err := versionTags(ctx, dir, ref)
 	if err != nil {
 		return History{}, err
@@ -162,7 +167,7 @@ func First(ctx context.Context, dir string, commits ...string) (map[string]strin
 	for _, t := range tags {
 		args = append(args, "--refs=refs/tags/"+t.Tag)
 	}
-	out, err := cmdexec.Git(dir, append(args, commits...)...).WithContext(ctx).Output()
+	out, err := gitpast.AskWith(ctx, dir, tagRefs, append(args, commits...)...)
 	if err != nil {
 		return nil, fmt.Errorf("find the releases of commits in %s: %w", dir, err)
 	}
@@ -184,13 +189,34 @@ type versionTag struct {
 
 // versionTags returns the releases that are part of ref, the highest first.
 func versionTags(ctx context.Context, dir, ref string) ([]versionTag, error) {
-	return listTags(ctx, dir, "--merged="+ref)
+	commit, err := commitOf(ctx, dir, ref)
+	if err != nil {
+		return nil, err
+	}
+	return listTags(ctx, dir, "--merged="+commit)
+}
+
+const tagRefs = "refs/tags"
+
+// commitOf returns the commit that a ref is at now. What git says about that can be kept.
+func commitOf(ctx context.Context, dir, ref string) (string, error) {
+	if gitref.IsHash(ref) {
+		return ref, nil
+	}
+	commit, err := gitref.Tip(ctx, dir, ref)
+	if err != nil {
+		return "", err
+	}
+	if commit == "" {
+		return "", fmt.Errorf("%s has no commit at %s", dir, ref)
+	}
+	return commit, nil
 }
 
 func listTags(ctx context.Context, dir string, filter ...string) ([]versionTag, error) {
 	// An annotated tag is an object of its own; *objectname is its commit.
 	const format = "%(refname:strip=2)%00%(objectname)%00%(*objectname)%00%(creatordate:unix)"
-	out, err := cmdexec.Git(dir, append(append([]string{"for-each-ref", "--sort=-creatordate", "--format=" + format}, filter...), "refs/tags")...).WithContext(ctx).Output()
+	out, err := gitpast.AskWith(ctx, dir, tagRefs, slices.Concat([]string{"for-each-ref", "--sort=-creatordate", "--format=" + format}, filter, []string{tagRefs})...)
 	if err != nil {
 		return nil, fmt.Errorf("list the tags of %s: %w", dir, err)
 	}
@@ -228,19 +254,20 @@ func newest(ctx context.Context, dir string, revs ...string) (list []Commit, tot
 }
 
 // Log returns at most so many commits of the revisions, the newest first. What a merge has
-// brought follows on it, before the older commits of the line that it is on.
+// brought follows on it, before the older commits of the line that it is on. The revisions are
+// commits by their hashes, one that is left out with a "^" before it.
 func Log(ctx context.Context, dir string, most int, revs ...string) ([]Commit, error) {
 	if len(revs) == 1 { // git looks at everything it may list before it knows this order
-		older, err := cmdexec.Git(dir, "rev-list", "--first-parent", "--skip="+strconv.Itoa(most), "--max-count=1", revs[0], "--").WithContext(ctx).Output()
+		older, err := gitpast.Ask(ctx, dir, "rev-list", "--first-parent", "--skip="+strconv.Itoa(most), "--max-count=1", revs[0], "--")
 		if err != nil {
 			return nil, fmt.Errorf("list the commits of %s: %w", dir, err)
 		}
-		if older != "" {
+		if older = strings.TrimSpace(older); older != "" {
 			revs = []string{revs[0], "^" + older}
 		}
 	}
 	args := append([]string{"log", "-z", "--topo-order", "--format=%H%x00%P%x00%ct%x00%an%x00%s%x00%b", "--max-count=" + strconv.Itoa(most)}, revs...)
-	out, err := cmdexec.Git(dir, append(args, "--")...).WithContext(ctx).Output()
+	out, err := gitpast.Ask(ctx, dir, append(args, "--")...)
 	if err != nil {
 		return nil, fmt.Errorf("list the commits of %s: %w", dir, err)
 	}
@@ -255,11 +282,11 @@ func Log(ctx context.Context, dir string, most int, revs ...string) ([]Commit, e
 }
 
 func count(ctx context.Context, dir string, revs ...string) (int, error) {
-	out, err := cmdexec.Git(dir, append(append([]string{"rev-list", "--count"}, revs...), "--")...).WithContext(ctx).Output()
+	out, err := gitpast.Ask(ctx, dir, append(append([]string{"rev-list", "--count"}, revs...), "--")...)
 	if err != nil {
 		return 0, fmt.Errorf("count the commits of %s: %w", dir, err)
 	}
-	return strconv.Atoi(out)
+	return strconv.Atoi(strings.TrimSpace(out))
 }
 
 func unix(s string) time.Time {

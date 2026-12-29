@@ -30,6 +30,7 @@ import (
 	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/spec"
@@ -234,28 +235,45 @@ func (k *Keeper) firstCommit(folder string) string {
 // --- Versions ---
 
 // settings keep what a person has set for their own repositories away from this one: a hook or a
-// key that asks for a password would end every change of a spec.
-var settings = [][2]string{
-	{"user.name", "Specs"}, {"user.email", "specs@localhost"}, // when the person has no name
-	{"core.hooksPath", "none"}, {"commit.gpgSign", "false"}, {"core.autocrlf", "false"}, {"core.excludesFile", ""},
-	// A backup has no empty directories, and git needs those that packing leaves empty.
-	{"gc.auto", "0"}, {"maintenance.auto", "false"},
-}
+// key that asks for a password would end every change of a spec. The name is for a person who has
+// none. A backup has no empty directories, and git needs those that packing leaves empty.
+const settings = `[user]
+	name = Specs
+	email = specs@localhost
+[core]
+	hooksPath = none
+	autocrlf = false
+	excludesFile =
+[commit]
+	gpgSign = false
+[gc]
+	auto = 0
+[maintenance]
+	auto = false
+`
 
 // keepVersions makes a directory a repository, unless it is one.
 func keepVersions(ctx context.Context, root string) error {
-	if cmdexec.Git(root, "rev-parse", "--verify", "--quiet", "HEAD").WithContext(ctx).Run() == nil && gitfolder.IsTop(ctx, root) {
+	if gitref.HasCommit(root) && gitfolder.IsTop(ctx, root) {
 		return nil
 	}
-	commands := [][]string{{"init", "--quiet", "--template="}}
-	for _, s := range settings {
-		commands = append(commands, []string{"config", s[0], s[1]})
+	if out, err := cmdexec.Git(root, "init", "--quiet", "--template=").WithContext(ctx).Combined(); err != nil {
+		return fmt.Errorf("keep versions of the specs in %s: git init: %w: %s", root, err, out)
 	}
-	commands = append(commands, []string{"commit", "--quiet", "--allow-empty", "--message", "specs: none yet"})
-	for _, args := range commands {
-		if out, err := cmdexec.Git(root, args...).WithContext(ctx).Combined(); err != nil {
-			return fmt.Errorf("keep versions of the specs in %s: git %s: %w: %s", root, args[0], err, out)
-		}
+	if err := set(filepath.Join(root, ".git", "config")); err != nil {
+		return fmt.Errorf("keep versions of the specs in %s: %w", root, err)
+	}
+	if out, err := cmdexec.Git(root, "commit", "--quiet", "--allow-empty", "--message", "specs: none yet").WithContext(ctx).Combined(); err != nil {
+		return fmt.Errorf("keep versions of the specs in %s: git commit: %w: %s", root, err, out)
 	}
 	return nil
+}
+
+// set writes all settings at once, because a start of git for each takes longer than the rest.
+func set(config string) error {
+	made, err := os.ReadFile(config)
+	if err != nil {
+		return err
+	}
+	return wholefile.Write(config, append(made, settings...), 0o644)
 }

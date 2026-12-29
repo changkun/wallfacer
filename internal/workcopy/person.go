@@ -4,15 +4,13 @@
 package workcopy
 
 import (
-	"cmp"
 	"context"
 	"path/filepath"
 	"slices"
 	"strings"
 
-	"latere.ai/x/pkg/cmdexec"
-
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
+	"latere.ai/x/wallfacer/internal/pkg/gitsettings"
 )
 
 // A Person is who works in a folder, by the name and the address that git has for them there.
@@ -25,17 +23,32 @@ type Person struct{ Name, Email string }
 //
 // A name that git does not have is empty.
 func PersonOf(ctx context.Context, dir string) Person {
+	list, err := gitsettings.Of(ctx, dir)
+	if err != nil {
+		return Person{} // the commit that follows says what is wrong
+	}
 	at, err := gitfolder.Of(ctx, dir)
-	settings := filepath.Join(at.Own, settingsFile)
-	if err != nil || !there(settings) {
-		return personIn(ctx, dir)
+	if err != nil || !there(filepath.Join(at.Own, settingsFile)) {
+		return personIn(list)
 	}
-	person := personIn(ctx, dir, "--file", settings)
-	if person.Name == "" || person.Email == "" { // it is not of the repository, but of the account
-		account := personIn(ctx, dir, "--global")
-		person = Person{Name: cmp.Or(person.Name, account.Name), Email: cmp.Or(person.Email, account.Email)}
+	return personIn(withoutAgent(list))
+}
+
+// withoutAgent returns the settings in a copy without those that an agent has made there. They come
+// after the settings of the person, which the first line of the configuration includes.
+func withoutAgent(list gitsettings.List) gitsettings.List {
+	isOwn := func(s gitsettings.Setting) bool { return !isPersonal(s) && filepath.Base(s.Origin) == "config" }
+	first := slices.IndexFunc(list, func(s gitsettings.Setting) bool {
+		return isOwn(s) && s.Name == "include.path" && s.Value == settingsFile
+	})
+	if first < 0 {
+		return slices.DeleteFunc(slices.Clone(list), func(s gitsettings.Setting) bool { return !isPersonal(s) })
 	}
-	return person
+	own, included := list[first].Origin, list[first+1:]
+	if last := slices.IndexFunc(included, func(s gitsettings.Setting) bool { return s.Origin == own }); last >= 0 {
+		included = included[:last]
+	}
+	return slices.Concat(list[:first], included)
 }
 
 // Identity returns the options of git with which a commit in a folder is from the person who
@@ -54,17 +67,6 @@ func (p Person) Options() (options []string) {
 	return options
 }
 
-// personIn returns whom a file of settings names, or without one whom all of them together do.
-func personIn(ctx context.Context, dir string, file ...string) (p Person) {
-	args := slices.Concat([]string{"config"}, file, []string{"--includes", "-z", "--get-regexp", `^user\.(name|email)$`})
-	out, _ := cmdexec.Git(dir, args...).WithContext(ctx).Output() // it fails when there is neither
-	for entry := range strings.SplitSeq(out, "\x00") {
-		switch name, value, _ := strings.Cut(entry, "\n"); name { // the last one counts
-		case "user.name":
-			p.Name = strings.TrimSpace(value)
-		case "user.email":
-			p.Email = strings.TrimSpace(value)
-		}
-	}
-	return p
+func personIn(list gitsettings.List) Person {
+	return Person{Name: strings.TrimSpace(list.Value("user.name")), Email: strings.TrimSpace(list.Value("user.email"))}
 }

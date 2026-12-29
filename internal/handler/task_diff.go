@@ -16,8 +16,8 @@ import (
 	"strings"
 
 	"latere.ai/x/pkg/cmdexec"
-	"latere.ai/x/pkg/gitutil"
 
+	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
 	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -60,7 +60,7 @@ func taskPatches(ctx context.Context, task *store.Task) ([]taskPatch, error) {
 func workspaceDiff(ctx context.Context, task *store.Task, workspace, worktree string) (string, error) {
 	info, _ := os.Stat(worktree)
 	c := workcopy.Copy{Folder: workspace, Dir: worktree}
-	switch exists, isRepo, away := info != nil, gitutil.IsGitRepo(workspace), c.State() == workcopy.Away; {
+	switch exists, isRepo, away := info != nil, gitfolder.IsIn(workspace), c.State() == workcopy.Away; {
 	case isRepo && (!exists && !away || hasLanded(ctx, task, workspace, workcopy.At(worktree))):
 		return landedDiff(ctx, workspace, task), nil
 	case away:
@@ -71,7 +71,7 @@ func workspaceDiff(ctx context.Context, task *store.Task, workspace, worktree st
 			base = "HEAD" // the branch is gone, and what is not committed can still be shown
 		}
 		return worktreeDiff(ctx, worktree, base)
-	case exists && gitutil.IsGitRepo(worktree): // a copy of a plain folder
+	case exists && gitfolder.IsIn(worktree): // a copy of a plain folder
 		base, err := runner.WorkBegins(ctx, task, workspace)
 		if err != nil {
 			return "", err
@@ -136,7 +136,7 @@ func worktreeDiff(ctx context.Context, worktree, base string) (string, error) {
 			continue
 		}
 		added, err := diff("--no-index", "--", os.DevNull, name)
-		if gitrun.SaidNo(err) {
+		if gitrun.SaidNo(ctx, err) {
 			err = nil // the two differ
 		}
 		if err != nil {

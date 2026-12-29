@@ -296,3 +296,31 @@ func TestEditKeepsLineBreaks(t *testing.T) {
 	}
 	wantOnly(t, dir, "specs/a.md")
 }
+
+// An edit of a spec is committed at once while the person waits, so no step is taken that has
+// nothing to do.
+func TestEdit_WithFewStartsOfGit(t *testing.T) {
+	dir := testrepo.New(t, "specs/old.md", "nothing\n")
+	git(t, dir, "config", "gc.auto", "0") // else the commit starts some more
+	git(t, dir, "config", "maintenance.auto", "false")
+	by := workcopy.PersonOf(t.Context(), dir)
+	for _, c := range []struct {
+		name string
+		want []string
+	}{
+		{"a file is moved", []string{"diff", "ls-files", "cat-file", "update-index", "diff", "commit"}},
+		{"nothing changes", []string{"diff", "ls-files", "cat-file", "diff", "update-index"}},
+	} {
+		got := testrepo.Starts(t, func(t *testing.T) {
+			if _, err := FilesAndEdit(t.Context(), dir, by, c.name, nil, shout); err != nil {
+				t.Fatal(err)
+			}
+		})
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: it took %q, want %q", c.name, got, c.want)
+		}
+	}
+	if got := git(t, dir, "show", "--name-status", "--format=%s", "HEAD"); got != "a file is moved\n\nR100\tspecs/old.md\tspecs/there/new.md" {
+		t.Errorf("the commit is %q", got)
+	}
+}

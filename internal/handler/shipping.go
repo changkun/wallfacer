@@ -16,11 +16,11 @@ import (
 	"time"
 
 	"golang.org/x/sync/errgroup"
-	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/release"
 	"latere.ai/x/wallfacer/internal/reply"
@@ -133,7 +133,7 @@ func (b *Board) proposalOfOrganization(ctx context.Context, ws workspace.Workspa
 
 // repositories reads those folders of the workspace that have a commit.
 func (b *Board) repositories(ctx context.Context, ws workspace.Workspace) []shipping.Source {
-	folders := slices.DeleteFunc(b.Folders(), func(folder string) bool { return !gitutil.HasCommits(folder) })
+	folders := slices.DeleteFunc(b.Folders(), func(folder string) bool { return !gitref.HasCommit(folder) })
 	sources := make([]shipping.Source, len(folders))
 	var reads errgroup.Group
 	reads.SetLimit(readAtOnce)

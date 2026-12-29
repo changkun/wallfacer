@@ -61,10 +61,13 @@ func TestIsSet(t *testing.T) {
 		change func(t *testing.T, repo string) (dir string)
 		reads  bool // without git
 	}{
-		"none":                                {commands(), true},
-		"one":                                 {commands([]string{"remote", "add", "origin", address}), true},
-		"another one":                         {commands([]string{"remote", "add", "upstream", address}), true},
-		"of a short address":                  {commands([]string{"remote", "add", "origin", "acme:a.git"}, []string{"config", "url.https://example.com/.insteadOf", "acme:"}), true},
+		"none":               {commands(), true},
+		"one":                {commands([]string{"remote", "add", "origin", address}), true},
+		"another one":        {commands([]string{"remote", "add", "upstream", address}), true},
+		"of a short address": {commands([]string{"remote", "add", "origin", "acme:a.git"}, []string{"config", "url.https://example.com/.insteadOf", "acme:"}), true},
+		"of the shorter one of two": {commands([]string{"remote", "add", "origin", "acme:a.git"}, []string{"config", "url.https://example.com/.insteadOf", "acme:"},
+			[]string{"config", "url.https://example.com/of/.insteadOf", "acme"}, []string{"config", "url.https://example.com/push/.pushInsteadOf", "acme:a"}), true},
+		"with two addresses":                  {commands([]string{"remote", "add", "origin", address}, []string{"config", "--add", "remote.origin.url", "https://example.com/b.git"}), true},
 		"after its limits":                    {commands([]string{"config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"}, []string{"config", "remote.origin.url", address}), true},
 		"without an address, and another one": {commands([]string{"config", "remote.origin.fetch", "x"}, []string{"remote", "add", "upstream", address}), false},
 		"removed":                             {commands([]string{"remote", "add", "origin", address}, []string{"config", "branch.main.remote", "origin"}, []string{"config", "--unset", "remote.origin.url"}), false},
@@ -111,6 +114,9 @@ func TestIsSet(t *testing.T) {
 			t.Setenv("PATH", "")
 			if got := gitorigin.IsSet(t.Context(), dir); got != want {
 				t.Errorf("without git it has a remote: %t, want %t", got, want)
+			}
+			if got := gitorigin.Address(dir); name != "with two addresses" && got != strings.TrimSpace(string(out)) {
+				t.Errorf("asked again, the remote is at %q, want %q", got, out)
 			}
 		})
 	}

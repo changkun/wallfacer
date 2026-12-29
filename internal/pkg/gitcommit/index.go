@@ -74,7 +74,7 @@ func (r repo) indexes(ctx context.Context, folder string) (committed, next index
 // whatever the settings leave out of what git shows.
 func (x index) hasStaged(ctx context.Context) (bool, error) {
 	_, err := x.git(ctx, "", "diff", "--cached", "--quiet", "--no-relative", "--ignore-submodules=none")
-	if gitrun.SaidNo(err) {
+	if gitrun.SaidNo(ctx, err) {
 		return true, nil
 	}
 	return false, err
@@ -97,6 +97,9 @@ func (x index) toHead(ctx context.Context) error {
 
 // take takes the files as they are on disk. One that is not there goes out of the index.
 func (x index) take(ctx context.Context, paths []string) error {
+	if len(paths) == 0 {
+		return nil
+	}
 	_, err := x.git(ctx, strings.Join(paths, "\x00"), "update-index", "--add", "--remove", "--replace", "-z", "--stdin")
 	return err
 }

@@ -8,8 +8,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
+
+	"latere.ai/x/wallfacer/internal/pkg/gitsettings"
 )
 
 // settingsFile is what the configuration of a copy includes: the settings of the person's
@@ -21,37 +22,25 @@ const settingsFile = "wallfacer-config"
 func (t theirs) settle(repo string) error {
 	// What git asks before it knows which repository it is in, it reads from the configuration
 	// itself and not from one that is included. So of the person's repository neither the
-	// place of the files holds here nor how it keeps its refs. Where a partial clone gets
-	// the rest from has to be said again.
-	set := []setting{{"core.bare", "false", true}}
-	if remote := t.config.value("extensions.partialClone"); remote != "" {
-		set = append(set, setting{"core.repositoryformatversion", "1", true}, setting{"extensions.partialClone", remote, true})
+	// place of the files holds here nor how it keeps its refs. How objects are named, and where a
+	// partial clone gets the rest from, has to be said again.
+	var extensions []setting
+	for _, name := range []string{"extensions.objectFormat", "extensions.partialClone"} {
+		if value := t.config.Value(name); value != "" {
+			extensions = append(extensions, setting{name, value, true})
+		}
 	}
-	isSet := func(name string) bool {
-		return slices.ContainsFunc(set, func(s setting) bool { return s.name == "core."+name })
-	}
-	path := filepath.Join(repo, "config")
-	own, err := os.ReadFile(path)
-	if err != nil {
-		return err
+	version := "0" // in which extensions do not count
+	if len(extensions) > 0 {
+		version = "1"
 	}
 	var file strings.Builder
 	setting{"include.path", settingsFile, true}.write(&file) // first, because of two the later counts
-	for line := range strings.Lines(string(own)) {
-		name, _, _ := strings.Cut(strings.TrimSpace(line), " = ")
-		if !isSet(name) && (!slices.Contains(ofTheDisk, name) || t.config.last("core."+name).name == "") {
-			file.WriteString(line)
-		}
-	}
-	for _, s := range set {
+	for _, s := range append([]setting{{"core.repositoryformatversion", version, true}, {"core.bare", "false", true}}, extensions...) {
 		s.write(&file)
 	}
-	return replace(path, []byte(file.String()))
+	return replace(filepath.Join(repo, "config"), []byte(file.String()))
 }
-
-// ofTheDisk are settings of the section core that git writes into a new repository after a look
-// at the disk. What the person's repository says about them counts more.
-var ofTheDisk = []string{"filemode", "symlinks", "ignorecase", "precomposeunicode"}
 
 func (t theirs) writeSettings(ctx context.Context, repo string) error {
 	var file strings.Builder
@@ -64,7 +53,7 @@ func (t theirs) writeSettings(ctx context.Context, repo string) error {
 	}
 	include := func(path string) { setting{"include.path", filepath.ToSlash(path), true}.write(&file) }
 	include(filepath.Join(t.common, "config"))
-	if t.config.isOn("extensions.worktreeConfig") {
+	if t.config.IsOn("extensions.worktreeConfig") {
 		include(filepath.Join(t.own, "config.worktree"))
 	}
 	for _, s := range t.differentHere() {
@@ -77,11 +66,11 @@ func (t theirs) writeSettings(ctx context.Context, repo string) error {
 // them, or that it does not have because they follow from its place.
 func (t theirs) differentHere() []setting {
 	var different []setting
-	if t.config.value("core.hooksPath") == "" {
+	if t.config.Value("core.hooksPath") == "" {
 		different = append(different, setting{"core.hooksPath", filepath.ToSlash(filepath.Join(t.common, "hooks")), true})
 	}
 	// Large files are beside the objects and not among them.
-	large := t.config.value("lfs.storage")
+	large := t.config.Value("lfs.storage")
 	if _, err := os.Stat(filepath.Join(t.common, "lfs")); large == "" && err == nil {
 		large = "lfs"
 	}
@@ -100,19 +89,19 @@ type setting struct {
 // onlyThere returns the settings of the person that hold in their folder and not in the copy:
 // a configuration can name the folders that a part of it is for.
 func (t theirs) onlyThere(ctx context.Context, repo string) ([]setting, error) {
-	if !t.config.hasConditions() {
+	if !t.config.HasConditions() {
 		return nil, nil
 	}
-	here, err := configured(ctx, repo)
+	here, err := gitsettings.Of(ctx, repo)
 	if err != nil {
 		return nil, err
 	}
 	left := map[setting]int{}
-	for _, s := range here.personal() {
+	for _, s := range personal(here) {
 		left[s]++
 	}
 	var only []setting
-	for _, s := range t.config.personal() {
+	for _, s := range personal(t.config) {
 		if left[s] > 0 {
 			left[s]--
 			continue
@@ -122,73 +111,22 @@ func (t theirs) onlyThere(ctx context.Context, repo string) ([]setting, error) {
 	return only, nil
 }
 
-// A configuration is all settings that hold in a folder. Of two with one name the later counts.
-type configuration []scoped
-
-type scoped struct {
-	scope string
-	setting
-}
-
-// configured asks git once for all of them. Most of the time that a copy takes is the start of
-// git, above all on Windows.
-func configured(ctx context.Context, dir string) (configuration, error) {
-	out, err := git(ctx, dir, "", "config", "--list", "--show-scope", "-z")
-	if err != nil {
-		return nil, err
-	}
-	var all configuration
-	fields := strings.Split(string(out), "\x00")
-	for i := 0; i+1 < len(fields); i += 2 {
-		name, value, hasValue := strings.Cut(fields[i+1], "\n")
-		all = append(all, scoped{fields[i], setting{name, value, hasValue}})
-	}
-	return all, nil
-}
-
 // personal returns the settings that are not those of the repository.
-func (c configuration) personal() []setting {
+func personal(list gitsettings.List) []setting {
 	var all []setting
-	for _, s := range c {
-		if s.scope != "global" && s.scope != "system" {
+	for _, s := range list {
+		if !isPersonal(s) {
 			continue
 		}
-		if strings.HasPrefix(s.name, "include.") || strings.HasPrefix(s.name, "includeif.") {
+		if strings.HasPrefix(s.Name, "include.") || strings.HasPrefix(s.Name, "includeif.") {
 			continue // what they lead to is listed too
 		}
-		all = append(all, s.setting)
+		all = append(all, setting{s.Name, s.Value, s.HasValue})
 	}
 	return all
 }
 
-// hasConditions reports whether a part of the settings is only for some folders. Git lists the
-// condition also where it does not hold.
-func (c configuration) hasConditions() bool {
-	return slices.ContainsFunc(c, func(s scoped) bool { return strings.HasPrefix(s.name, "includeif.") })
-}
-
-// last returns the setting that counts of those with a name of two parts.
-func (c configuration) last(name string) setting {
-	for _, s := range slices.Backward(c) {
-		if strings.EqualFold(s.name, name) {
-			return s.setting
-		}
-	}
-	return setting{}
-}
-
-// value returns "" for a setting that is not there.
-func (c configuration) value(name string) string { return c.last(name).value }
-
-func (c configuration) isOn(name string) bool {
-	s := c.last(name)
-	switch strings.ToLower(s.value) {
-	case "true", "yes", "on", "1":
-		return true
-	default:
-		return s.name != "" && !s.hasValue
-	}
-}
+func isPersonal(s gitsettings.Setting) bool { return s.Scope == "global" || s.Scope == "system" }
 
 // quoted has what git asks for in a value or the name of a part.
 var quoted = strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`, "\t", `\t`)

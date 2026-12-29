@@ -5,95 +5,74 @@ package gitbranch
 
 import (
 	"context"
-	"os"
-	"path/filepath"
-	"regexp"
+	"fmt"
+	"slices"
 	"strings"
 
 	"latere.ai/x/pkg/cmdexec"
 
-	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
+	"latere.ai/x/wallfacer/internal/pkg/gitsettings"
 )
 
 // Upstream returns the name that the branch has on the remote, which is its own
 // name unless the person has set another one.
 func Upstream(ctx context.Context, repo, branch string) string {
-	set, known := readFollowed(repo, branch)
+	list, err := gitsettings.Of(ctx, repo)
+	if err != nil {
+		return branch // whoever goes on with the repository hears what is wrong with it
+	}
+	name, ok := strings.CutPrefix(list.Value("branch."+branch+".merge"), Local(""))
+	if !ok || list.Value("branch."+branch+".remote") != "origin" {
+		return branch
+	}
+	return name
+}
+
+// Followed returns the ref that the branch which is checked out in dir follows, such as
+// "refs/remotes/origin/main", whatever its remote is called. It is "" when there is none, also when
+// that has no such branch any more.
+func Followed(ctx context.Context, dir string) (string, error) {
+	branch, err := gitref.Branch(ctx, dir)
+	if err != nil || branch == "" {
+		return "", err
+	}
+	list, err := gitsettings.Of(ctx, dir)
+	if err != nil {
+		return "", err
+	}
+	ref, known := followedIn(list, branch)
 	if !known {
-		set = askFollowed(ctx, repo, branch)
-	}
-	if name, ok := strings.CutPrefix(set.merge, "refs/heads/"); ok && set.remote == "origin" {
-		return name
-	}
-	return branch
-}
-
-// followed is what the settings of a repository say about the branch of a remote that one of its
-// own follows. Without such settings it is empty.
-type followed struct{ remote, merge string }
-
-func (f *followed) set(name, value string) { // of several the last one counts
-	switch strings.ToLower(name) {
-	case "remote":
-		f.remote = value
-	case "merge":
-		f.merge = value
-	}
-}
-
-func askFollowed(ctx context.Context, repo, branch string) (set followed) {
-	of := "branch." + branch + "."
-	out, err := cmdexec.Git(repo, "config", "--get-regexp", "^"+regexp.QuoteMeta(of)+"(remote|merge)$").WithContext(ctx).Output()
-	if err != nil { // also when there is none
-		return followed{}
-	}
-	for _, line := range lines(out) {
-		key, value, _ := strings.Cut(line, " ")
-		set.set(strings.TrimPrefix(key, of), value)
-	}
-	return set
-}
-
-var (
-	// aBranch begins what is about a branch, and ofBranch is one setting in it, as git writes both. It
-	// puts a value between quotation marks when that has a character with another meaning.
-	aBranch  = regexp.MustCompile(`^\[branch "([^"\\]+)"\]$`)
-	ofBranch = regexp.MustCompile(`^\t([\w-]+) = (?:"([^"\\]*)"|([^\s"\\#;]+))$`)
-	// byHand is another way to begin it, which can be anywhere in a line.
-	byHand = regexp.MustCompile(`(?i)\[\s*branch`)
-	// elsewhere is what makes a line go on in the next one, or has settings in another file.
-	elsewhere = regexp.MustCompile(`(?i)\\\r?\n|include|worktreeconfig`)
-)
-
-// readFollowed is askFollowed without the start of a git, which takes much longer, above all on
-// Windows. It is known when the settings of the repository say it as git writes them. That a
-// person has a setting for a branch in the file for all their repositories is not looked for.
-func readFollowed(repo, branch string) (set followed, known bool) {
-	at, ok := gitfolder.Beside(repo)
-	if !ok {
-		return followed{}, false
-	}
-	settings, err := os.ReadFile(filepath.Join(at.Common, "config"))
-	if err != nil || elsewhere.Match(settings) {
-		return followed{}, false
-	}
-	var about string // the branch that the lines are about
-	for line := range strings.Lines(string(settings)) {
-		line = strings.TrimSuffix(line, "\n")
-		begins, setting := aBranch.FindStringSubmatch(line), ofBranch.FindStringSubmatch(line)
-		switch {
-		case begins != nil:
-			about = begins[1]
-		case byHand.MatchString(line):
-			return followed{}, false
-		case strings.HasPrefix(line, "["):
-			about = ""
-		case about != branch:
-		case setting != nil:
-			set.set(setting[1], setting[2]+setting[3])
-		default:
-			return followed{}, false
+		if ref, err = cmdexec.Git(dir, "for-each-ref", "--format=%(upstream)", Local(branch)).WithContext(ctx).Output(); err != nil {
+			return "", fmt.Errorf("find what %s in %s follows: %w", branch, dir, err)
 		}
 	}
-	return set, true
+	if ref == "" {
+		return "", nil
+	}
+	if tip, err := gitref.Tip(ctx, dir, ref); err != nil || tip == "" {
+		return "", err
+	}
+	return ref, nil
+}
+
+// followedIn returns the ref that a branch follows by the settings, or "". It is not known when
+// a remote has other settings for its branches than git gives it.
+func followedIn(list gitsettings.List, branch string) (ref string, known bool) {
+	remote, merges := list.Value("branch."+branch+".remote"), list.All("branch."+branch+".merge")
+	if remote == "" || len(merges) == 0 {
+		return "", true
+	}
+	name, isBranch := strings.CutPrefix(merges[0], Local(""))
+	usual := []string{"+refs/heads/*:refs/remotes/" + remote + "/*"}
+	switch {
+	case len(merges) > 1 || !isBranch:
+		return "", false
+	case remote == ".":
+		return merges[0], true
+	case !slices.Equal(list.All("remote."+remote+".fetch"), usual):
+		return "", false
+	default:
+		return "refs/remotes/" + remote + "/" + name, true
+	}
 }

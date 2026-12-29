@@ -15,8 +15,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/cmdexec"
 
+	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
+	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitpast"
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/store"
@@ -75,19 +77,23 @@ func commitsIn(ctx context.Context, task *store.Task, repo, wt string) ([]store.
 			return nil, fmt.Errorf("commit history merge base: %w", err)
 		}
 	} else {
-		if base, err = cmdexec.Git(wt, "rev-list", "--max-parents=0", "HEAD").WithContext(ctx).Output(); err != nil {
+		first, err := foldercopy.FirstCommits(ctx, wt)
+		if err != nil {
 			return nil, fmt.Errorf("commit history snapshot root: %w", err)
 		}
-		if strings.Contains(base, "\n") {
+		if len(first) > 1 {
 			return nil, fmt.Errorf("commit history snapshot has multiple roots")
 		}
+		base = first[0]
 	}
-	if head, err := gitref.Tip(ctx, wt, "HEAD"); err != nil {
+	head, err := gitref.Tip(ctx, wt, "HEAD")
+	if err != nil {
 		return nil, fmt.Errorf("list task commits: %w", err)
-	} else if head == base {
+	}
+	if head == base {
 		return nil, nil
 	}
-	list, err := cmdexec.Git(wt, "rev-list", "--reverse", "--format=%H%x00%s%x00%an%x00%aI", base+"..HEAD", "--").WithContext(ctx).Output()
+	list, err := gitpast.Ask(ctx, wt, "rev-list", "--reverse", "--format=%H%x00%s%x00%an%x00%aI", base+".."+head, "--")
 	if err != nil {
 		return nil, fmt.Errorf("list task commits: %w", err)
 	}
@@ -133,14 +139,14 @@ func split(ctx context.Context, task *store.Task, repo, wt string, commits, foun
 // hasCommit reports whether a commit is in the history of a working copy. Git may have
 // deleted one that nothing leads to any more, and then does not know it at all.
 func hasCommit(ctx context.Context, wt, hash string) (bool, error) {
-	err := cmdexec.Git(wt, "merge-base", "--is-ancestor", hash, "HEAD").WithContext(ctx).Run()
+	has, err := gitbranch.Has(ctx, wt, "HEAD", hash)
 	if _, answered := errors.AsType[*exec.ExitError](err); answered && ctx.Err() == nil {
 		return false, nil
 	}
 	if err != nil {
 		return false, fmt.Errorf("look for a commit of the task: %w", err)
 	}
-	return true, nil
+	return has, nil
 }
 
 // captureTaskCommits saves the commits of a task as they are now, before its working copies

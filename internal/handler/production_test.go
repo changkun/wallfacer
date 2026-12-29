@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/production/productiontest"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv"
 )
 
 // connectSentry connects the fake service to the workspace, and returns the source.
@@ -262,7 +263,7 @@ func says(t *testing.T, folder string, faults ...string) string {
 		fmt.Fprintf(&lines, `{"id":%q,"title":%q,"first":%q,"last":%q}`+"\n", title, title, at, at)
 	}
 	must(t, os.WriteFile(filepath.Join(folder, "errors.jsonl"), []byte(lines.String()), 0o600))
-	return "cat errors.jsonl"
+	return testenv.Show("errors.jsonl")
 }
 
 // tellsOfProduction runs a test on a workspace with a command as its source, whose person

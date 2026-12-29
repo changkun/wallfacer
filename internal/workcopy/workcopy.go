@@ -23,7 +23,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
@@ -266,14 +265,16 @@ func (c Copy) kept() string {
 // that a task of an earlier Wallfacer has instead. Its work is then nowhere, unless it was
 // delivered: the caller removes the folder of the copy.
 func (c Copy) Forget(ctx context.Context, branch string) error {
-	refs, err := output(ctx, c.Folder, "for-each-ref", "--format=delete %(refname)", c.kept())
+	refs, err := gitref.Below(ctx, c.Folder, c.kept())
 	if err != nil {
 		return err
 	}
-	if refs != "" {
-		if err := updateRefs(ctx, c.Folder, strings.Split(refs, "\n")); err != nil {
-			return err
-		}
+	var gone []string
+	for _, ref := range refs {
+		gone = append(gone, "delete "+ref.Name)
+	}
+	if err := updateRefs(ctx, c.Folder, gone); err != nil {
+		return err
 	}
 	if c.State() != Lost {
 		return nil // so a branch with this name in the person's repository is not of the task

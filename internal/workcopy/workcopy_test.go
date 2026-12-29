@@ -5,10 +5,13 @@ package workcopy_test
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -429,6 +432,177 @@ func TestDeliver_LeavesNoRef(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(folder, ".git", "FETCH_HEAD")); err == nil {
 		t.Error("the person has a FETCH_HEAD that they did not fetch")
 	}
+}
+
+// The settings are read, what the copy borrows is kept, and the files are written. A repository is made
+// without git, with what git itself would put into it.
+func TestMake_WithFewStartsOfGit(t *testing.T) {
+	folder := aFolder(t)
+	git(t, folder, "config", "test.name", t.Name()) // else the settings are known from another test
+	git(t, folder, "tag", "-a", "-m", "with a text", "v1")
+	git(t, folder, "update-ref", "refs/remotes/origin/main", "HEAD")
+	git(t, folder, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+	c, start := workcopy.Copy{Folder: folder, Dir: filepath.Join(t.TempDir(), "app")}, git(t, folder, "rev-parse", "HEAD")
+	if got := testrepo.Starts(t, func(t *testing.T) { must(t, c.Make(t.Context(), "task/one", start)) }); !slices.Equal(got, []string{"config", "update-ref", "checkout"}) {
+		t.Errorf("it took %q", got)
+	}
+	git(t, c.Dir, "fsck", "--strict")
+	same(t, "the refs", git(t, c.Dir, "for-each-ref", "--format=%(refname) %(*objecttype) %(symref)", "refs/heads", "refs/remotes", "refs/tags"),
+		"refs/heads/main  \nrefs/heads/task/one  \nrefs/remotes/origin/HEAD  refs/remotes/origin/main\nrefs/remotes/origin/main  \nrefs/tags/v1 commit")
+	git(t, c.Dir, "pack-refs", "--all")
+	same(t, "the tag", git(t, c.Dir, "describe"), "v1")
+	same(t, "what has changed", git(t, c.Dir, "status", "--porcelain"), "")
+}
+
+// The work comes with what an agent has merged, however much it is, and nothing is brought twice.
+func TestDeliver_WithFewStartsOfGit(t *testing.T) {
+	for name, files := range map[string]int{"a file": 1, "many files": 150} {
+		t.Run(name, func(t *testing.T) {
+			folder := aFolder(t)
+			c := aCopy(t, folder, "one")
+			git(t, c.Dir, "checkout", "-q", "-b", "side")
+			for n := range files {
+				write(t, c.Dir, fmt.Sprintf("dir/%d.txt", n), fmt.Sprintf("%d\n", n))
+			}
+			git(t, c.Dir, "add", "-A")
+			git(t, c.Dir, "commit", "-q", "-m", "side")
+			git(t, c.Dir, "checkout", "-q", "task/one")
+			commit(t, c.Dir, "a.txt", "changed by the work\n")
+			git(t, c.Dir, "merge", "-q", "-m", "merge", "side")
+			commit(t, folder, "theirs.txt", "theirs\n") // which the copy has not heard of
+
+			var head string
+			deliver := func(t *testing.T) {
+				var err error
+				head, err = c.Deliver(t.Context())
+				must(t, err)
+			}
+			if got := testrepo.Starts(t, deliver); len(got) != 2 {
+				t.Errorf("it took %q, want two commands", got)
+			}
+			git(t, folder, "fsck", "--full", "--strict", "--no-dangling", head)
+			git(t, folder, "update-ref", "refs/heads/task/one", head)
+			same(t, "the files", git(t, folder, "ls-tree", "-r", "--name-only", head, "dir"), git(t, c.Dir, "ls-files", "dir"))
+			if got := testrepo.Starts(t, deliver); len(got) != 0 {
+				t.Errorf("a branch has the work already, and it took %q", got)
+			}
+			if left, err := filepath.Glob(filepath.Join(filepath.Dir(c.Dir), workcopy.Repositories, "*", "wallfacer-pack-*")); err != nil || len(left) != 0 {
+				t.Errorf("there is still %q, %v", left, err)
+			}
+		})
+	}
+}
+
+// What an agent has fetched with a limit has no beginning. It can be in a copy, but work that is
+// made on it cannot be brought.
+func TestDeliver_WorkWithoutItsBeginning(t *testing.T) {
+	folder, far := aFolder(t), aFolder(t)
+	commit(t, far, "before.txt", "before\n")
+	commit(t, far, "far.txt", "far\n")
+	c := aCopy(t, folder, "one")
+	git(t, c.Dir, "fetch", "-q", "--depth=1", "file://"+filepath.ToSlash(far), "main:far")
+	work := commit(t, c.Dir, "b.txt", "b\n")
+	head, err := c.Deliver(t.Context())
+	must(t, err)
+	same(t, "the work", git(t, folder, "rev-parse", head+"^{commit}"), work)
+
+	git(t, c.Dir, "merge", "-q", "--allow-unrelated-histories", "-m", "merge", "far")
+	if _, err := c.Deliver(t.Context()); err == nil || !strings.Contains(err.Error(), "--unshallow") {
+		t.Errorf("the error is %v, want what helps", err)
+	}
+	git(t, c.Dir, "fetch", "-q", "--unshallow", "file://"+filepath.ToSlash(far), "main")
+	must(t, c.Refresh(t.Context()))
+	head, err = c.Deliver(t.Context())
+	must(t, err)
+	same(t, "the commits", git(t, folder, "rev-list", "--count", head), git(t, c.Dir, "rev-list", "--count", "HEAD"))
+}
+
+// The folder can have the last commits only. An agent that has fetched the others can merge one of
+// them, which is then in the history of what the folder has, and not in the folder.
+func TestDeliver_WorkOnWhatTheFolderWasClonedWithout(t *testing.T) {
+	whole := aFolder(t)
+	for _, name := range []string{"b.txt", "c.txt", "d.txt"} {
+		commit(t, whole, name, name)
+	}
+	folder := filepath.Join(t.TempDir(), "app")
+	git(t, whole, "clone", "-q", "--depth=2", "file://"+filepath.ToSlash(whole), folder)
+	c := aCopy(t, folder, "one")
+	git(t, c.Dir, "config", "user.name", "Agent")
+	git(t, c.Dir, "config", "user.email", "agent@example.com")
+	git(t, c.Dir, "fetch", "-q", "--unshallow")
+	git(t, c.Dir, "checkout", "-q", "-b", "side", "HEAD~3")
+	commit(t, c.Dir, "side.txt", "side\n")
+	git(t, c.Dir, "checkout", "-q", "task/one")
+	git(t, c.Dir, "merge", "-q", "-m", "merge", "side")
+
+	head, err := c.Deliver(t.Context())
+	must(t, err)
+	git(t, folder, "log", head)
+	git(t, folder, "fsck", "--full", "--strict", "--no-dangling", head)
+}
+
+// When git cannot write one of the files, as on a full disk, the next time brings all of them.
+func TestDeliver_AfterOneThatGotHalfWay(t *testing.T) {
+	folder := aFolder(t)
+	c := aCopy(t, folder, "one")
+	inTheWay := ""
+	for i := 0; inTheWay == ""; i++ {
+		write(t, c.Dir, "b.txt", strconv.Itoa(i))
+		of := filepath.Join(folder, ".git", "objects", git(t, c.Dir, "hash-object", "b.txt")[:2])
+		if _, err := os.Stat(of); err != nil {
+			inTheWay = of
+		}
+	}
+	must(t, os.WriteFile(inTheWay, nil, 0o600))
+	head := commit(t, c.Dir, "c.txt", "c\n")
+	if _, err := c.Deliver(t.Context()); err != nil {
+		t.Log(err)
+	}
+	must(t, os.Remove(inTheWay))
+	must(t, c.Refresh(t.Context()))
+	_, err := c.Deliver(t.Context())
+	must(t, err)
+	git(t, folder, "rev-list", "--objects", head)
+}
+
+// A workspace can have a folder inside a repository.
+func TestDeliver_IntoAFolderInsideARepository(t *testing.T) {
+	repo := aFolder(t)
+	commit(t, repo, "in/a.txt", "a\n")
+	c := aCopy(t, filepath.Join(repo, "in"), "one")
+	for i := range 100 { // some commands of git do the same in another way for many
+		write(t, c.Dir, fmt.Sprintf("in/%d.txt", i), strconv.Itoa(i))
+	}
+	want := commit(t, c.Dir, "a.txt", "changed\n")
+	head, err := c.Deliver(t.Context())
+	must(t, err)
+	same(t, "the work", head, want)
+	git(t, repo, "rev-list", "--objects", head)
+	same(t, "the folder", git(t, repo, "status", "--porcelain", "--ignored"), "")
+	if entries, err := os.ReadDir(c.Folder); err != nil || len(entries) != 1 {
+		t.Errorf("the folder has %v, %v", entries, err)
+	}
+}
+
+// A partial clone gets a file from its remote when somebody asks for it. The work itself needs nothing
+// from there, also when it changes a file that only the copy has got.
+func TestDeliver_IntoAPartialCloneWithoutItsRemote(t *testing.T) {
+	far := aFolder(t)
+	commit(t, far, "out/b.txt", strings.Repeat("a line\n", 1000))
+	git(t, far, "config", "uploadpack.allowFilter", "true")
+	git(t, far, "config", "uploadpack.allowAnySHA1InWant", "true")
+	folder := filepath.Join(t.TempDir(), "app")
+	git(t, far, "clone", "-q", "--filter=blob:none", "--sparse", "file://"+filepath.ToSlash(far), folder)
+	c := aCopy(t, folder, "one")
+	git(t, c.Dir, "config", "user.name", "Agent")
+	git(t, c.Dir, "config", "user.email", "agent@example.com")
+	git(t, c.Dir, "sparse-checkout", "disable")
+	want := commit(t, c.Dir, "out/b.txt", read(t, c.Dir, "out/b.txt")+"the last line\n")
+	must(t, os.Rename(far, far+"-gone"))
+	head, err := c.Deliver(t.Context())
+	must(t, err)
+	same(t, "the work", head, want)
+	same(t, "the end of the file", git(t, folder, "show", head+":out/b.txt")[7*1000:], "the last line")
 }
 
 // Forward takes the work of another copy into one, which has all of it when the other is gone and

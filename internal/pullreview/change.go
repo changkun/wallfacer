@@ -102,7 +102,7 @@ func (c Change) file(ctx context.Context, commit, name string) (text string, fol
 // find returns the lines that have some words, as "path:line:text". The words are no pattern.
 func (c Change) find(ctx context.Context, words string) ([]string, error) {
 	out, err := c.git(ctx, "grep", "--no-color", "-I", "-n", "-F", "-e", words, c.head, "--")
-	if gitrun.SaidNo(err) {
+	if gitrun.SaidNo(ctx, err) {
 		return nil, nil // nothing has them
 	}
 	if err != nil {

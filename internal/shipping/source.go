@@ -154,5 +154,6 @@ func hasCommit(ctx context.Context, folder, hash string) bool {
 }
 
 func isAncestor(ctx context.Context, folder, older, newer string) bool {
-	return cmdexec.Git(folder, "merge-base", "--is-ancestor", older, newer).WithContext(ctx).Run() == nil
+	has, err := gitbranch.Has(ctx, folder, newer, older)
+	return has && err == nil // a commit that is not here is in the history of none
 }

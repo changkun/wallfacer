@@ -17,6 +17,7 @@ import (
 	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
+	"latere.ai/x/wallfacer/internal/pkg/gitpast"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
@@ -83,14 +84,18 @@ func whole(ctx context.Context, worktree string, args ...string) error {
 // come back when the commits were moved one by one. Work without a merge stays as
 // it is.
 func straighten(ctx context.Context, worktree, onto string) error {
-	merges, err := cmdexec.Git(worktree, "rev-list", "--merges", "--max-count=1", onto+"..HEAD", "--").WithContext(ctx).Output()
+	at, err := hashes(ctx, worktree, onto, "HEAD")
+	if err != nil {
+		return err
+	}
+	merges, err := gitpast.Ask(ctx, worktree, "rev-list", "--merges", "--max-count=1", at[0]+".."+at[1], "--")
 	if err != nil {
 		return fmt.Errorf("look for merges in %s: %w", worktree, err)
 	}
 	if merges == "" {
 		return nil
 	}
-	last, err := cmdexec.Git(worktree, "rev-list", "--no-merges", "--max-count=1", onto+"..HEAD", "--").WithContext(ctx).Output()
+	last, err := gitpast.Ask(ctx, worktree, "rev-list", "--no-merges", "--max-count=1", at[0]+".."+at[1], "--")
 	if err != nil {
 		return fmt.Errorf("look for the last commit in %s: %w", worktree, err)
 	}
@@ -105,7 +110,7 @@ func straighten(ctx context.Context, worktree, onto string) error {
 	if same := cmdexec.Git(worktree, "diff", "--cached", "--quiet").WithContext(ctx).Run() == nil; same {
 		return nil
 	}
-	args := append(workcopy.Identity(ctx, worktree), "commit", "-q", "--no-verify", "-C", last)
+	args := append(workcopy.Identity(ctx, worktree), "commit", "-q", "--no-verify", "-C", strings.TrimSpace(last))
 	_, err = git(ctx, worktree, args...)
 	return err
 }

@@ -16,7 +16,9 @@ graph LR
     Worktree -->|"rebase, deliver the commits, move the branch forward"| Main
 ```
 
-The copies themselves are made, opened, put away and removed by `internal/workcopy`, which knows no tasks. What a task does with them is in `internal/runner`: `worktree.go` (create and repair), `files.go` (put files away, and what they take), `line.go` (whose turn it is to land), `landing.go` (one landing), `target.go` (the branch that the work belongs on), `sync.go` (bring a working copy up to date) and `worktree_gc.go` (repair and removal in the background). The git commands are in `internal/pkg/gitbranch` (branches and rebases), `internal/pkg/gitfolder` (which repository a folder is in), `internal/pkg/gitref` (what a branch is at, read from the files of git), `internal/pkg/gitorigin` (whether there is a remote, and where), `internal/pkg/gitremote` (fetch and push) and the shared package `latere.ai/x/pkg/gitutil`.
+The copies themselves are made, opened, put away and removed by `internal/workcopy`, which knows no tasks. What a task does with them is in `internal/runner`: `worktree.go` (create and repair), `files.go` (put files away, and what they take), `line.go` (whose turn it is to land), `landing.go` (one landing), `target.go` (the branch that the work belongs on), `sync.go` (bring a working copy up to date) and `worktree_gc.go` (repair and removal in the background). The git commands are in `internal/pkg/gitbranch` (branches and rebases), `internal/pkg/gitfolder` (which repository a folder is in), `internal/pkg/gitref` (what a branch is at, read from the files of git), `internal/pkg/gitchanges` (which files the work has changed), `internal/pkg/gitorigin` (whether there is a remote, and where), `internal/pkg/gitremote` (fetch and push) and the shared package `latere.ai/x/pkg/gitutil`.
+
+The start of git takes most of the time of a short question, above all on Windows. So three packages save it: `gitref` reads the refs from their files, `internal/pkg/gitsettings` lists the settings again only when one of their files has another content, and `internal/pkg/gitpast` keeps what follows from the hashes of commits alone. Each asks git where the files do not say enough: refs in another format, settings with conditions, or a history that was cloned with a limit. Where the number of starts matters, a test counts them with `testrepo.Starts`.
 
 ## What a Working Copy Is
 
@@ -33,7 +35,7 @@ The user's repository has only refs below `refs/wallfacer/`, which `git branch` 
 
 The work is known by the commit at which it begins, which is a ref in the copy. A landing takes the commits after it and no other: one that the user has taken out of their branch meanwhile does not come back.
 
-`Deliver` brings the commits of a copy into the user's repository, before a branch there moves.
+`Deliver` brings the commits of a copy into the user's repository, before a branch there moves. It packs those that the user's repository does not have and unpacks them there, without a ref. When that did not end, because the disk was full or git was killed, the next time brings all of it again. Work on commits that an agent has fetched with a limit is refused, because the user's repository would have a history without its beginning; the message names `git fetch --unshallow`.
 
 ## Creating a Working Copy
 

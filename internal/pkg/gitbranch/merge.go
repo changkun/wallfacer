@@ -49,7 +49,7 @@ func OnlyMerged(ctx context.Context, dir, head, before, commit, after string) (b
 		return false, err
 	}
 	merged, err := cmdexec.Git(dir, "merge-tree", "--write-tree", strings.TrimSpace(was), commit).WithContext(ctx).Output()
-	if gitrun.SaidNo(err) {
+	if gitrun.SaidNo(ctx, err) {
 		return false, nil // there are conflicts
 	}
 	if err != nil {

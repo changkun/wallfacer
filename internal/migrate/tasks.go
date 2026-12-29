@@ -26,6 +26,7 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
@@ -448,7 +449,7 @@ func (c *conversion) branchOf(folder string) string {
 	defer c.mu.Unlock()
 	branch, known := c.branches[folder]
 	if !known {
-		if gitutil.HasCommits(folder) {
+		if gitref.HasCommit(folder) {
 			branch, _ = gitutil.DefaultBranch(folder) // without one the target stays unknown
 		}
 		c.branches[folder] = branch

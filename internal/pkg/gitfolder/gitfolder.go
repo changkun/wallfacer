@@ -65,8 +65,18 @@ func Top(dir string) (Place, bool) {
 	return place, ok && !namesFolder(place)
 }
 
-// InNone reports that a folder is in no repository. When it is false, git has to say whether it
-// is in one: it refuses some, such as one of another account.
+// IsIn reports whether a folder is in a repository that git works with. It refuses one of another
+// account, unless the person has allowed it. There is no context, because a caller who has gone
+// meanwhile would hear that there is no repository.
+func IsIn(dir string) bool {
+	if repo, ok := beside(dir); ok && isOurs(dir) && isOurs(filepath.Join(dir, ".git")) && isOurs(repo.Own) {
+		return true
+	}
+	return !InNone(dir) && cmdexec.Git(dir, "rev-parse", "--git-dir").Run() == nil
+}
+
+// InNone reports that a folder is in no repository. When it is false, [IsIn] says whether git works
+// with the one that it is in.
 func InNone(folder string) bool {
 	at, err := filepath.EvalSymlinks(folder) // git looks above the place that a link leads to
 	if err == nil {
