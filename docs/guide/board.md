@@ -127,7 +127,7 @@ A card shows the next step as a button and the rest in its menu. The open task a
 - **Test** lets another agent check the result. You can say what it should look at.
 - **Review** lets agents argue about the result; see [below](#test-and-review).
 - **Sync** rebases the working copy on the base branch and merges nothing.
-- **Retry** starts an agent on the task again. If as many tasks run as the limit allows, it goes to the backlog.
+- **Retry** starts an agent on the task again. If as many tasks run as the limit allows, it **Starts next**.
 - **Move to backlog** puts the task back without starting it, so that you can edit it first.
 - **Cancel** ends the task and throws its changes away. The history stays.
 
@@ -154,7 +154,7 @@ Work that waits to be merged is not lost and does not fail. If it cannot be merg
 | **The pull request was closed** | Someone closed it without merging. **Create pull request** opens another one. |
 | **Held by a rule** | A [rule of your organization](rules.md) stops it. Open the task to read which one. |
 | **The check failed** | The agent could not make a [hook](workspaces.md#hooks) pass, or the hook could not run. Look at its output in the task. |
-| **Changed after it was accepted** | The [automation](automation.md#merging) accepted the work, and the agent then changed it because of a conflict or a failed check, without checking [all of it](#checks) again. Look at the changes and merge them, or have the agent check the rest. |
+| **Changed after it was approved** | The [automation](automation.md#merging) approved the work, and the agent then changed it because of a conflict or a failed check, without checking [all of it](#checks) again. Look at the changes and merge them, or have the agent check the rest. |
 | **Merging into main paused** | Something about the branch has to be settled first. The reason and a button are below the branch in the navigation. See [Branches](workspaces.md#branches). |
 
 After a test passed, others may be merged before the task. Its card then says "Test passed, 2 commits since". The work can still be merged; if that is not enough for you, test it again, or add a [hook](workspaces.md#hooks) that checks each result.
