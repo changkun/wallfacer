@@ -71,6 +71,22 @@ func TestEdge_CommitMergesTheWork(t *testing.T) {
 	}
 }
 
+// TestEdge_TheSubjectOfACommitIsItsFirstLine checks a message whose agent has
+// left out the empty line after the subject.
+func TestEdge_TheSubjectOfACommitIsItsFirstLine(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b := newBench(t, []string{repo}, []rule{{Match: commitPrompt, Replies: []reply{says("sum: add the operand\nIt was left out,\nso the sum was too small.")}}})
+	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
+	writeFile(t, filepath.Join(wt, "work.txt"), "edit")
+	if got := b.land(task); got.Status != store.TaskStatusDone {
+		t.Fatalf("status %s with landing %+v, want done", got.Status, got.Landing)
+	}
+	if subject, body := git(t, repo, "log", "-1", "--format=%s", "main"), git(t, repo, "log", "-1", "--format=%b", "main"); subject != "sum: add the operand" || body != "It was left out,\nso the sum was too small." {
+		t.Errorf("the commit has the subject %q and the body %q", subject, body)
+	}
+}
+
 // TestEdge_CommitWithoutChanges checks a task that changed nothing: main stays,
 // and the commit the work was compared with is stored.
 func TestEdge_CommitWithoutChanges(t *testing.T) {

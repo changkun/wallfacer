@@ -324,7 +324,8 @@ func parseCommitMessage(answer string) (any, error) { return commitMessageIn(ans
 // prefix a conversational preamble ("here is the commit message:") and wrap
 // the message in a markdown code fence. When the whole message is fenced, its
 // contents are extracted; otherwise surrounding whitespace and backticks are
-// trimmed.
+// trimmed. Git takes everything up to the first empty line for the subject, so
+// there is always one after the first line.
 func sanitizeCommitMessage(raw string) string {
 	msg := strings.TrimSpace(raw)
 	if block, ok := extractFencedBlock(msg); ok {
@@ -333,9 +334,10 @@ func sanitizeCommitMessage(raw string) string {
 	// Strip wrapping inline-code backticks only from a single-line message; a
 	// multi-line body may legitimately contain a fenced snippet ending in ```.
 	if !strings.Contains(msg, "\n") {
-		msg = strings.Trim(msg, "`")
+		return strings.TrimSpace(strings.Trim(msg, "`"))
 	}
-	return strings.TrimSpace(msg)
+	subject, body, _ := strings.Cut(msg, "\n")
+	return strings.TrimRight(subject, " \t\r") + "\n\n" + strings.TrimLeft(body, "\r\n")
 }
 
 // extractFencedBlock returns the contents of a markdown code fence that wraps
