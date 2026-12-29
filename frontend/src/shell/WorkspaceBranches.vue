@@ -11,7 +11,6 @@ import BranchMenu from './BranchMenu.vue';
 import { call } from '../stores/call';
 import { branchFact } from '../shipping/facts';
 import { useShippingStore } from '../shipping/state';
-import { useWhileSeen } from '../ui/whileSeen';
 import { useBranchesStore, type Repository } from './branches';
 
 /** Folded, the sidebar has room only for what there is to do. */
@@ -22,9 +21,7 @@ branches.follow();
 const repositories = computed(() => branches.repositories);
 
 // The checks of the branch that work lands on. A branch that passes needs no sign.
-const EVERY_MS = 120_000;
 const { page: shipping } = useShippingStore();
-useWhileSeen(shipping.reload, EVERY_MS);
 function stateOf(f: Repository) {
   const repository = shipping.data.value?.repositories.find((r) => r.folder === f.path);
   const fact = repository && branchFact(repository);

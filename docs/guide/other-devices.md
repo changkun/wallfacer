@@ -15,7 +15,7 @@ A code is good for one device and for ten minutes. The browser of the device rem
 
 ## On a phone
 
-The bar at the foot of the window leads to **Chat**, **Board**, **Plan** and **Shipping**. The numbers at **Board** and **Shipping** count what waits for you there, failed tasks included, as in the sidebar of a computer. **More** opens the navigation with all other pages, the workspace, the search and the settings.
+The bar at the foot of the window leads to **Chat**, **Board**, **Plan** and **Shipping**. The numbers at **Board** and **Shipping** count what waits for you there, failed tasks included, as in the sidebar of a computer. **More** has everything else: the other pages with the settings, what runs, the branches, the other workspaces and the search.
 
 The bar is away while you read or write one thing, such as a chat, a task, a spec, a file or a note. The arrow at the top left leads back. **…** at the top right has what else can be done on the page, and opens the terminal.
 

@@ -3,10 +3,9 @@ import { nextTick, ref } from 'vue';
 import type { Task } from '../api/types';
 import { useWaitingErrors } from '../production/waiting';
 import { useTaskStore } from '../stores/tasks';
-import { useUiStore } from '../stores/ui';
 import { useDockStore } from '../terminal/dock';
 import { useOneThing } from '../ui/bar';
-import { control, openWorkspace, press, serve, settle, show, stores, windowIs, wordsOf } from '../../tests/page';
+import { control, FakeStream, openWorkspace, press, serve, settle, show, stores, textsIn, windowIs, wordsOf } from '../../tests/page';
 import AppLayout from './AppLayout.vue';
 import BottomBar from './BottomBar.vue';
 
@@ -32,12 +31,9 @@ describe('the bar at the foot of a phone', () => {
     expect(current()).toEqual(['Plan']);
   });
 
-  it('has everything else behind More, which is marked on those pages', async () => {
+  it('marks More on the pages that are behind it', async () => {
     await show(BottomBar, { pinia, at: '/notes' });
     expect(current()).toEqual(['More']);
-    await press('More');
-    expect(useUiStore().railOpen).toBe(true);
-    expect(control('More').getAttribute('aria-expanded')).toBe('true');
   });
 
   it('counts the tasks that need the person, and none that run', async () => {
@@ -76,10 +72,25 @@ describe('the bar at the foot of a phone', () => {
     expect(entries().at(-1)).toBe(name);
   });
 
-  it('is not there in a wide window', async () => {
-    windowIs(1200);
-    await show(BottomBar, { pinia });
-    expect(bar()).toBeNull();
+  it('goes on telling so while the page is open, without a sidebar that would ask', async () => {
+    openWorkspace();
+    const folder = { path: '/srv/app', name: 'app', is_git_repo: true, branch: 'main', has_remote: true, ahead_count: 0, behind_count: 0, behind_main_count: 0 };
+    serve({ 'GET /git/status': [folder] });
+    await show(BottomBar, { pinia, at: '/board' });
+    expect(entries().at(-1)).toBe('More');
+    FakeStream.of('/git/stream').send('message', [{ ...folder, behind_count: 1 }]);
+    await settle();
+    expect(entries().at(-1)).toBe('More, Commits to pull');
+  });
+
+  it('has the place of the sidebar, which a wide window has', async () => {
+    const navigation = async (width: number) => {
+      windowIs(width);
+      const { host } = await show(AppLayout, { pinia, at: '/board' });
+      return ['nav[aria-label="Main pages"]', 'aside[aria-label="Navigation"]'].map((part) => !!host.querySelector(part));
+    };
+    expect(await navigation(390)).toEqual([true, false]);
+    expect(await navigation(1200)).toEqual([false, true]);
   });
 
   it('is away while the page shows one thing', async () => {
@@ -116,6 +127,7 @@ describe('the bar at the foot of a phone', () => {
     await settle();
     expect(bar()).toBeNull();
     await press('Navigation');
-    expect(useUiStore().railOpen).toBe(true);
+    // No bar is there that would have them.
+    expect(textsIn(document.querySelector('[role="dialog"] nav')!)).toContain('Chat Board Plan Shipping Schedule');
   });
 });

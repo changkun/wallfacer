@@ -27,6 +27,7 @@ panels docked beside it, and the dialogs that every page can open.
 ```mermaid
 flowchart LR
   L[AppLayout] --> R["AppRail<br/>workspace, branches, search,<br/>pages, account"]
+  L --> B["on a phone instead:<br/>BottomBar and MoreSheet"]
   L --> M["page card"]
   M --> T["Topbar<br/>name of the page, what is open in it,<br/>its tools, chat, terminal"]
   M --> D["DockWorkspace<br/>page and terminal"]
@@ -66,7 +67,7 @@ From top to bottom:
 `nav.ts` lists the pages, and is the one source for the rail, the menu, the
 name in the bar, the title of the browser tab and the search.
 
-Below 860 px the rail is a drawer, which **More** at the foot of the window opens.
+Below 860 px there is no rail.
 
 **A number at a page is what waits for the person**, on every device. `usePageSigns`
 (`shell/pageSigns.ts`) has it for the rail, folded or not, and for the bar of a phone,
@@ -79,9 +80,17 @@ new without a number: tasks that have come up.
 ## The bar at the foot of a phone
 
 Below 860 px `BottomBar.vue` floats over the end of the page: Chat, Board, Plan, Shipping
-(`PHONE_PAGES` in `nav.ts`) and **More**. More is marked while a page is open that is in the
-drawer only. The numbers and dots are those of the rail. The top bar has no menu button then, so the navigation is
+(`PHONE_PAGES` in `nav.ts`) and **More**. More is marked while a page is open that is behind
+it only. The numbers and dots are those of the rail. The top bar has no menu button then, so the navigation is
 there once.
+
+**More is a sheet that comes from there** (`MoreSheet.vue`), under the thumb that opened it. It
+has what the bar has not, and nothing twice: the workspace with its branches, what runs, the
+other pages, a newer version, the account where the server has a sign-in, and at its foot the search. The
+pages are entries like those of the bar (`PageTile.vue`), each with one press, also Settings and
+Docs, which the rail has in a menu. While the page shows one thing and the bar is away, the
+button at the top opens it, and it has the pages of the bar as well. It closes with a change of
+the page or the workspace. "Open folder" of the search opens it with the menu of workspaces.
 
 **It steps aside for one thing.** A page that shows a single thing calls
 `useOneThing(() => …)` (`ui/bar.ts`) with the way back from it, `{ label, to }`, or with `true`

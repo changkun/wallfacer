@@ -152,20 +152,6 @@ describe('the rail', () => {
     expect(dot()).toBeNull();
   });
 
-  it('is a drawer that leaves with Escape and with a change of page', async () => {
-    const ui = useUiStore();
-    const { host, router } = await rail({ collapsed: true });
-    ui.railOpen = true;
-    await settle();
-    expect(host.querySelector('.app-rail')!.classList.contains('app-rail--fold'), 'a drawer has its words').toBe(false);
-    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect(ui.railOpen).toBe(false);
-    ui.railOpen = true;
-    await router.push('/plan');
-    await settle();
-    expect(ui.railOpen).toBe(false);
-  });
-
   it('opens the search', async () => {
     await rail({ collapsed: false });
     control('Search and run commands').click();
