@@ -13,9 +13,12 @@ import { useDockStore } from './dock';
 import { clampRegionSize } from './layout';
 import { DOCK_DRAG_KEY, hitTestZone } from './drag';
 import { REGION_MIN_SIZE, type DockRegion, type PanelId } from './types';
+import { useFootPlace } from '../ui/foot';
+import FootPlace from '../ui/FootPlace.vue';
 import PaneEdge from '../ui/PaneEdge.vue';
 import { useEdge, usePull, type Edge } from '../ui/pull';
 
+const { foot, room } = useFootPlace();
 const dock = useDockStore();
 const workspace = useOpenWorkspaceStore();
 const workspaces = useWorkspacesStore();
@@ -107,7 +110,7 @@ provide(DOCK_DRAG_KEY, { begin: beginDrag });
 </script>
 
 <template>
-  <div ref="wsEl" class="dock-ws" :class="{ 'dock-ws--dragging': drag.panel }">
+  <div ref="wsEl" class="dock-ws" :style="room" :class="{ 'dock-ws--dragging': drag.panel }">
     <template v-if="occupied('top')">
       <div class="dock-region dock-region--top" :style="regionStyle('top')">
         <div ref="topEl" class="dock-region__mount" />
@@ -132,6 +135,8 @@ provide(DOCK_DRAG_KEY, { begin: beginDrag });
         </div>
       </template>
     </div>
+
+    <FootPlace :of="foot" />
 
     <template v-if="occupied('bottom')">
       <PaneEdge :edge="edges.bottom" label="Height of the panel" />

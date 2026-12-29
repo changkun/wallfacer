@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/preview"
@@ -32,6 +33,9 @@ type Interface interface {
 	TestBackground(taskID uuid.UUID, prompt string)
 	HooksBackground(taskID uuid.UUID, again string)
 	HookReader(run string) *livelog.Reader
+	HookFiles(ctx context.Context, key, folder string) ([]*hookfile.File, error)
+	HooksHold(ctx context.Context, task *store.Task) (bool, error)
+	NewWorkHeld(ctx context.Context, key string) (*hookfile.File, error)
 	SyncWorktreesBackground(taskID uuid.UUID, prevStatus store.TaskStatus, onDone ...func())
 
 	// Previews are the apps that run in the working copies and in the folders. Those of
@@ -57,7 +61,6 @@ type Interface interface {
 	PutFilesAway(ctx context.Context, taskID uuid.UUID) error
 	DiskUse(ctx context.Context) (known []TaskFiles, others int64, err error)
 	CleanupWorktrees(taskID uuid.UUID, worktreePaths map[string]string, branchName string)
-	CollectWorktrees()
 
 	// The agents that run.
 	ListProcesses() ([]executor.Process, error)
@@ -81,7 +84,6 @@ type Interface interface {
 	// Title & oversight generation.
 	GenerateTitleBackground(taskID uuid.UUID, prompt string)
 	GenerateOversightBackground(taskID uuid.UUID)
-	GenerateBoardManifest(workspaceKey string, selfTaskID uuid.UUID, mountWorktrees bool) (*BoardManifest, error)
 
 	// Commit-message generation (task-free flavor). Used by callers that do
 	// not have a task ID in scope, e.g. the plan commit pipeline.
@@ -111,9 +113,6 @@ type Interface interface {
 	// Computer returns what decides which models agents can use, as the settings are now. For
 	// work in some folders it has only the accounts that the organization lets read them.
 	Computer(folders ...string) harness.Computer
-
-	// Shutdown context.
-	ShutdownCtx() context.Context
 
 	// Configuration accessors.
 	EnvFile() string

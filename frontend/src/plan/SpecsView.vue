@@ -2,7 +2,7 @@
 // The list of specs, and beside it the spec, the roadmap or the prompt that the address names,
 // or what can be done next while it names none. On a narrow screen it is the list or the page.
 import { computed, onMounted, toRef } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
+import { useRoute } from 'vue-router';
 import { watchThemeReinit } from '../ui/diagram/diagrams';
 import { SPECS } from '../lib/links';
 import { basename } from '../lib/paths';
@@ -12,7 +12,7 @@ import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useOrganizationsNow } from '../stores/organizations';
 import { useSpecStore } from '../stores/specs';
-import AppIcon from '../ui/AppIcon.vue';
+import { useOneThing } from '../ui/bar';
 import LoadState from '../ui/LoadState.vue';
 import PaneEdge from '../ui/PaneEdge.vue';
 import PaneRail from '../ui/PaneRail.vue';
@@ -55,6 +55,7 @@ const list = {
 const empty = computed(() => specs.none && !specs.focusedTaskId);
 
 const open = computed(() => empty.value || !!(specs.focusedSpecPath || specs.focusedTaskId || route.query.view === 'next'));
+useOneThing(() => (open.value && !empty.value ? { label: 'All specs', to: SPECS } : undefined));
 /** The repositories with a folder of specs that nobody sees, because those in the app count. */
 const unseen = computed(() => Object.entries(workspace.specsAt).filter(([, at]) => at.found).map(([repository]) => repository));
 const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] || '');
@@ -69,7 +70,6 @@ const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] ||
     </template>
 
     <div class="plan__page" data-plan-pane>
-      <RouterLink v-if="!empty" class="plan__back" :to="SPECS"><AppIcon name="back" :size="13" /> All specs</RouterLink>
       <MoveSpecs v-for="repository in unseen" :key="repository" class="plan__unseen" :repository="repository">
         The specs in <code>{{ basename(repository) }}/specs</code> are hidden, because the app has others.
       </MoveSpecs>
@@ -107,7 +107,8 @@ const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] ||
   overflow-y: auto;
   overscroll-behavior-y: contain;
   padding-top: var(--under-bar);
-  scroll-padding-top: var(--under-bar);
+  padding-bottom: var(--foot-room);
+  scroll-padding: var(--under-bar) 0 var(--foot-room);
 }
 .plan__state {
   padding: 16px 28px 0;
@@ -122,9 +123,6 @@ const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] ||
   margin: 0 auto;
   padding: 0 28px 32px;
 }
-.plan__back {
-  display: none;
-}
 /* Shows the list or the page, whichever the address asks for. */
 @media (max-width: 900px) {
   .plan__edge,
@@ -137,15 +135,6 @@ const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] ||
     display: flex !important;
     width: 100%;
     border-right: none;
-  }
-  .plan__back {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    margin: 12px 14px 0;
-    font-size: var(--fs-base);
-    color: var(--ink-2);
-    text-decoration: none;
   }
   .plan__comments {
     padding: 0 14px 24px;

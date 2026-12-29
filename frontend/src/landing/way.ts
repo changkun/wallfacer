@@ -19,6 +19,7 @@ export function useWay() {
     };
     const byPull = (folder: string) => {
       if (pullIn(folder)?.wanted || task.landing?.in_pull?.includes(folder)) return true;
+      if (open.state?.local.includes(folder)) return false;
       const shipping = open.state?.workspace;
       const land = rules.here?.lands[folder] ?? (shipping?.shipping_of[folder] ?? shipping?.shipping)?.land;
       return land === 'pull' || land === 'pull_auto';

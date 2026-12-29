@@ -68,7 +68,7 @@ const shared = computed(() => !!workspaces.workspaces.find((w) => w.id === works
   /* The square is 2px wider than the icons below, the name stands over theirs. */
   gap: 6px;
   width: 100%;
-  min-height: 28px;
+  min-height: max(28px, var(--touch));
   padding: 0 8px;
   border: none;
   border-radius: var(--r-sm);

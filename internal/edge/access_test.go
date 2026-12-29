@@ -171,7 +171,7 @@ func TestRequireKey_KeyInHeaderOrURL(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	open := func(route apicontract.Route, header, token string) int {
-		p := strings.NewReplacer("{id}", "123", "{filename}", "turn-0001.json", "{path...}", "a/b.html").Replace(route.Pattern)
+		p := strings.NewReplacer("{id}", "123", "{path...}", "a/b.html").Replace(route.Pattern)
 		req := httptest.NewRequest(route.Method, p+"?token="+token, nil)
 		req.Header.Set("Authorization", header)
 		w := httptest.NewRecorder()

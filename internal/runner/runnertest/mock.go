@@ -21,6 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/preview"
@@ -96,6 +97,12 @@ type MockRunner struct {
 	// Questions has what Question answers, by folder.
 	Questions map[string]*runner.Question
 
+	// Files has what HookFiles answers, by folder, HeldTasks the tasks for which HooksHold is
+	// true, and HeldNew what NewWorkHeld answers.
+	Files     map[string][]*hookfile.File
+	HeldTasks map[uuid.UUID]bool
+	HeldNew   *hookfile.File
+
 	// Looks has what ToLookAt answers, by task, and LooksErr what it fails with.
 	Looks    map[uuid.UUID][]look.File
 	LooksErr error
@@ -146,6 +153,34 @@ func (m *MockRunner) TestBackground(taskID uuid.UUID, _ string) { m.RunBackgroun
 
 // HooksBackground records the hooks as a run, too.
 func (m *MockRunner) HooksBackground(taskID uuid.UUID, _ string) { m.RunBackground(taskID) }
+
+// HookFiles returns the Files of a folder.
+func (m *MockRunner) HookFiles(_ context.Context, _, folder string) ([]*hookfile.File, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.Files[folder], nil
+}
+
+// HooksHold looks in HeldTasks.
+func (m *MockRunner) HooksHold(_ context.Context, task *store.Task) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.HeldTasks[task.ID], nil
+}
+
+// NewWorkHeld returns HeldNew.
+func (m *MockRunner) NewWorkHeld(context.Context, string) (*hookfile.File, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.HeldNew, nil
+}
+
+// HoldHooks sets HeldTasks and HeldNew while the server works.
+func (m *MockRunner) HoldHooks(tasks map[uuid.UUID]bool, starts *hookfile.File) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.HeldTasks, m.HeldNew = tasks, starts
+}
 
 // HookReader reads HookLive, whichever run is asked for.
 func (m *MockRunner) HookReader(string) *livelog.Reader {
@@ -300,9 +335,6 @@ func (m *MockRunner) CleanupWorktrees(taskID uuid.UUID, _ map[string]string, _ s
 	m.mu.Unlock()
 }
 
-// CollectWorktrees is a no-op mock.
-func (m *MockRunner) CollectWorktrees() {}
-
 // ListProcesses returns an empty list.
 func (m *MockRunner) ListProcesses() ([]executor.Process, error) { return nil, nil }
 
@@ -360,11 +392,6 @@ func (m *MockRunner) GenerateTitleBackground(taskID uuid.UUID, _ string) {
 // GenerateOversightBackground is a no-op in the mock.
 func (m *MockRunner) GenerateOversightBackground(_ uuid.UUID) {}
 
-// GenerateBoardManifest returns an empty manifest in the mock.
-func (m *MockRunner) GenerateBoardManifest(_ string, _ uuid.UUID, _ bool) (*runner.BoardManifest, error) {
-	return &runner.BoardManifest{}, nil
-}
-
 // Programs are the places of programs that are on this computer and that no test starts:
 // those of the harnesses, and of all of them when none is named.
 func Programs(ids ...harness.ID) harness.Binaries {
@@ -412,9 +439,6 @@ func (m *MockRunner) Reading() [][]string {
 	defer m.mu.Unlock()
 	return slices.Clone(m.ReadBy)
 }
-
-// ShutdownCtx returns a background context in the mock.
-func (m *MockRunner) ShutdownCtx() context.Context { return context.Background() }
 
 // EnvFile returns the configured env file path.
 func (m *MockRunner) EnvFile() string { return m.EnvFilePath }

@@ -149,14 +149,13 @@ func TestRoutes_TaskOfAnotherPerson(t *testing.T) {
 		"StreamAgentMessages":   {query: "?thread=" + chat.ID, want: ""},
 		"InterruptAgentMessage": {query: "?thread=" + chat.ID, want: `"code":"chat_not_running"`},
 		"UndoPlanningRound":     {query: "?thread=" + chat.ID, want: noChat},
-		"UpdateTaskPromptTool":  {body: `{"task_id":"` + theirs + `","thread_id":"` + chat.ID + `","prompt":"x"}`},
 	}
 	// These name no task. TestRoutes_TasksOfAnotherPerson asks the lists of tasks.
 	withoutTask := []string{
 		"ListTasks", "StreamTasks", "SearchTasks", "ListArchivedTasks", "ListDeletedTasks", "ListTasksBehind", "ListTaskSizes", "ListTasksToLookAt", "ListSummaries",
 		"GenerateMissingTitles", "GenerateMissingOversight",
 		"ListRoutines", "ListRoutineRuns", "CreateRoutine",
-		"ListAgentSessions", "GetAgentSessionStatus", "StartAgentSession", "StopAgentSession", "GetAgentCommands", "GetChatStarts",
+		"ListAgentSessions", "GetAgentCommands", "GetChatStarts",
 	}
 
 	for _, route := range apicontract.Routes {
@@ -181,7 +180,7 @@ func TestRoutes_TaskOfAnotherPerson(t *testing.T) {
 		if req.want == "" && route.Name != "StreamAgentMessages" {
 			req.want = noTask
 		}
-		target := strings.NewReplacer("{id}", id, "{filename}", "turn-0001.json").Replace(route.Pattern) + req.query
+		target := strings.ReplaceAll(route.Pattern, "{id}", id) + req.query
 		w := ask("bob", route.Method, target, req.body)
 		got := w.Body.String()
 		if !strings.Contains(got, req.want) || strings.Contains(got, "secret") || (req.want == "" && w.Code != http.StatusNoContent) {

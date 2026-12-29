@@ -212,7 +212,7 @@ An error that is not printed any more counts as gone. The command has 30 seconds
 |---|---|
 | You change the setup | It holds from the next merge on. A pull request that is open is followed to its end. |
 | A push is refused, for example by a protected branch | The task waits and says so. Choose **Pull request** in the setup, then press **Create pull request** in the task. |
-| Somebody merges the pull request of a task that you have not accepted | What was merged is done. Changes that were not in it wait for you. |
+| Somebody merges the pull request of a task that you have not merged yourself | What was merged is done. Changes that were not in it wait for you. |
 | A source of errors does not answer | The page says so, and shows what the source said last. |
 | The connection to GitHub ends | Work in pull requests waits, and the page says why. It goes on after you connect again. |
 | Two workspaces have the same repository | It has one line and one release at a time. Each workspace follows its own setup. |

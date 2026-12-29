@@ -41,7 +41,7 @@ const press = besideControls(() => { if (props.more) toggle(); else row.value?.q
     <span v-if="$slots.default" class="ship-row__action"><slot /></span>
     <span class="ship-row__end">
       <span v-if="person" :title="person"><PersonMark :name="person" :size="18" /></span>
-      <a v-if="markHref" class="ship-row__mark" :href="markHref" target="_blank" rel="noopener" :aria-label="`${mark} on GitHub`">{{ mark }}</a>
+      <a v-if="markHref" class="reach ship-row__mark" :href="markHref" target="_blank" rel="noopener" :aria-label="`${mark} on GitHub`">{{ mark }}</a>
       <span v-else class="ship-row__mark" :title="hint">{{ mark }}</span>
     </span>
     <div v-if="open && more" class="ship-row__below" @click.stop><slot name="below" /></div>
@@ -52,7 +52,7 @@ const press = besideControls(() => { if (props.more) toggle(); else row.value?.q
 /* Its ground reaches past the text, which stands at the edge of what is around it. */
 .ship-row {
   display: grid;
-  grid-template: minmax(36px, auto) auto / auto minmax(0, 1fr) auto auto;
+  grid-template: minmax(max(36px, var(--touch)), auto) auto / auto minmax(0, 1fr) auto auto;
   align-items: center;
   margin: 0 -10px;
   padding: 0 10px;
@@ -163,7 +163,7 @@ const press = besideControls(() => { if (props.more) toggle(); else row.value?.q
   padding: 0 0 8px;
   cursor: auto;
 }
-/* The fact stands below the name, and what can be done below the fact. */
+/* The fact stands below the name, with what can be done beside it. */
 @media (max-width: 600px) {
   .ship-row {
     padding: 4px 10px;
@@ -189,11 +189,23 @@ const press = besideControls(() => { if (props.more) toggle(); else row.value?.q
     min-width: 0;
     height: 36px;
   }
+  .ship-row:has(> .ship-row__action) > .ship-row__text {
+    display: contents;
+  }
+  .ship-row:has(> .ship-row__action) .ship-row__name {
+    align-self: start;
+    grid-column: 2 / 4;
+    max-width: none;
+    padding-top: 8px;
+  }
+  .ship-row:has(> .ship-row__action) .ship-row__fact {
+    grid-row: 2;
+    grid-column: 2;
+  }
   .ship-row__action {
     grid-row: 2;
-    grid-column: 2 / -1;
-    justify-content: flex-start;
-    margin: 4px 0 8px;
+    grid-column: 3 / -1;
+    margin-bottom: 4px;
   }
 }
 </style>

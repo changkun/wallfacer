@@ -23,6 +23,7 @@ import { titleOf } from '../../team/board';
 import { useTeamStore } from '../../team/team';
 import AppIcon from '../../ui/AppIcon.vue';
 import AppMenu from '../../ui/AppMenu.vue';
+import AtFoot from '../../ui/AtFoot.vue';
 import CopyButton from '../../ui/CopyButton.vue';
 import { RARE, mainActionFor, useTaskActions, type TaskAction } from '../actions';
 import { usedOf } from '../budget';
@@ -105,9 +106,11 @@ const reporter = computed(() => {
   <aside class="side">
     <TaskLanding :task="task" />
     <section v-if="offered.length" class="side__actions" aria-label="Actions">
-      <button v-if="first" type="button" class="btn side__main" :title="first.title" :disabled="actions.busy(task)" @click="actions.run(task, first.id)">
-        <AppIcon :name="first.icon" :size="13" /> {{ first.label }}
-      </button>
+      <AtFoot v-if="first" as="step">
+        <button type="button" class="btn side__main" :title="first.title" :disabled="actions.busy(task)" @click="actions.run(task, first.id)">
+          <AppIcon :name="first.icon" :size="13" /> {{ first.label }}
+        </button>
+      </AtFoot>
       <button
         v-for="{ id, label, icon, title, danger } in buttons.map(named)" :key="id" type="button" class="btn quiet" :class="{ danger }"
         :title="title" :disabled="actions.busy(task)" @click="actions.run(task, id)"
@@ -176,7 +179,7 @@ const reporter = computed(() => {
   gap: 6px 2px;
   margin: 0 -8px;
 }
-.side__actions > .side__main {
+.side__actions .side__main {
   flex: 1 0 calc(100% - 16px);
   margin: 0 8px;
 }

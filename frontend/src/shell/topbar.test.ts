@@ -4,7 +4,8 @@ import type { Workspace } from '../api/types';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useDockStore } from '../terminal/dock';
-import { control, openWorkspace, press, show, stores, wordsOf } from '../../tests/page';
+import { useSubject } from '../chat/subject';
+import { control, openWorkspace, press, show, stores, windowIs, wordsOf } from '../../tests/page';
 import Topbar from './Topbar.vue';
 
 let pinia: ReturnType<typeof stores>;
@@ -44,6 +45,25 @@ describe('the top bar', () => {
     await press('Terminal');
     await press('Chat');
     expect([useDockStore().terminalOpen, useChatWindowStore().open]).toEqual([false, false]);
+  });
+
+  it('has the terminal in its menu on a phone, and no chat, which is at the foot', async () => {
+    windowIs(390);
+    const { host } = await show(Topbar, { pinia });
+    expect(host.querySelectorAll('button')).toHaveLength(1);
+    await press('More actions');
+    expect(() => control('Chat')).toThrow();
+    await press('Terminal');
+    expect(useDockStore().terminalOpen).toBe(true);
+  });
+
+  it('offers the chat about what the page shows on a phone too', async () => {
+    windowIs(390);
+    const Page = { components: { Topbar }, setup() { useSubject(() => ({ kind: 'file', id: 'a', name: 'a.go', give: async () => ({ text: '@a.go' }) })); }, template: '<Topbar />' };
+    await show(Page, { pinia, at: '/files' });
+    await press('More actions');
+    await press('Chat about this');
+    expect(useChatWindowStore().open).toBe(true);
   });
 
   it('offers no second chat on a page that is one', async () => {

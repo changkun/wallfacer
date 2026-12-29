@@ -149,10 +149,10 @@ func TestTaskRequest_RetryLeavesNoEarlierOutput(t *testing.T) {
 	a := newAPI(t)
 	id := a.seed(t, store.TaskStatusFailed, "sess-1")
 	for turn := 1; turn <= 2; turn++ {
-		must(t, a.s.SaveTurnOutput(t.Context(), id, turn, store.TurnOutput{Stdout: fmt.Appendf(nil, "earlier %d", turn), Stderr: []byte("warning")}))
+		must(t, a.s.SaveTurnOutput(id, turn, store.TurnOutput{Stdout: fmt.Appendf(nil, "earlier %d", turn), Stderr: []byte("warning")}))
 	}
 	wantReply(t, a.patch(id, `{"status":"backlog"}`), http.StatusOK, `"turns":0`)
-	must(t, a.s.SaveTurnOutput(t.Context(), id, 1, store.TurnOutput{Stdout: []byte("now")}))
+	must(t, a.s.SaveTurnOutput(id, 1, store.TurnOutput{Stdout: []byte("now")}))
 	if got := a.get(id, "/logs").Body.String(); got != "now\n" {
 		t.Errorf("output = %q, want only that of the new run", got)
 	}

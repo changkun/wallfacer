@@ -575,48 +575,6 @@ func TestCascade_ManuallyUnarchivedThreadStaysAfterTaskReArchive(t *testing.T) {
 	}
 }
 
-func TestUpdateTaskPromptTool_FailsOnCascadeArchivedThread(t *testing.T) {
-	t.Parallel()
-	h := newAgentSessionHandlerWithThreads(t)
-	ctx := context.Background()
-
-	// Create a backlog task.
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "prompt tool test"})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-
-	// Pin the thread to this task.
-	tm := h.agentSession.Sessions()
-	threads := tm.List(false)
-	threadID := threads[0].ID
-	pinThreadToTask(t, tm, threadID, task.ID.String())
-
-	// Cascade-archive the thread manually (simulates task leaving backlog).
-	if _, err := tm.CascadeArchiveForTask(task.ID.String()); err != nil {
-		t.Fatalf("CascadeArchiveForTask: %v", err)
-	}
-
-	// Now the tool should return an error.
-	body := `{"task_id":"` + task.ID.String() + `","prompt":"new prompt","thread_id":"` + threadID + `"}`
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest("POST", "/api/agent/tool/update_task_prompt", strings.NewReader(body))
-	h.UpdateTaskPromptTool(rec, req)
-	wantResponse(t, rec, http.StatusConflict, "chat_task_started")
-
-	// On the non-cascade-archived state it should work fine (restore first).
-	if err := tm.Unarchive(threadID); err != nil {
-		t.Fatalf("Unarchive: %v", err)
-	}
-	rec = httptest.NewRecorder()
-	req = httptest.NewRequest("POST", "/api/agent/tool/update_task_prompt", strings.NewReader(body))
-	h.UpdateTaskPromptTool(rec, req)
-	// Should succeed (200) or fail for a different reason (not 422 cascade-archived).
-	if rec.Code == http.StatusUnprocessableEntity && strings.Contains(rec.Body.String(), "moved past backlog") {
-		t.Errorf("should not reject after manual unarchive; body = %s", rec.Body.String())
-	}
-}
-
 // seedPlanningCommitWithThread creates a planning commit carrying both
 // Plan-Round and Plan-Thread trailers. Mirrors the output of the
 // production CommitRound path once the revert change landed.

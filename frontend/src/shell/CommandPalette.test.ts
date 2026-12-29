@@ -32,6 +32,13 @@ describe('the search panel', () => {
     expect(isOpen()).toBe(false);
   });
 
+  it('ends above the keyboard of a phone', async () => {
+    vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { height: 500, offsetTop: 0, scale: 1 }));
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(844);
+    await openSearch();
+    expect(document.querySelector<HTMLElement>('.palette-body')!.style.marginBottom).toBe('344px');
+  });
+
   it('starts with the text another screen hands it, once', async () => {
     await openSearch({ seed: 'alpha' });
     expect(field().value).toBe('alpha');

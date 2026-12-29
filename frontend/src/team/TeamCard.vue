@@ -89,7 +89,7 @@ const offered = computed(() => {
     </template>
     <template v-if="offered.length" #steps>
       <button
-        v-for="step in offered" :key="step" type="button" class="btn task-card__step" :class="step === 'take' ? 'ghost' : 'quiet'"
+        v-for="step in offered" :key="step" type="button" class="btn reach task-card__step" :class="step === 'take' ? 'ghost' : 'quiet'"
         :title="TEAM_STEPS[step].title" :disabled="steps.busy(task)" @click="steps.run(task, step)"
       >{{ TEAM_STEPS[step].label }}</button>
     </template>

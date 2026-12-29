@@ -97,7 +97,8 @@ test('the archived ones are shown from Display, on a phone too', async () => {
   windowIs(390);
   const asked: string[] = [];
   await open({ 'GET /graph': (_: unknown, url: URL) => { asked.push(url.search); return GRAPH; } }, undefined, Topbar);
-  await press('Display', document.querySelector('header')!);
+  await press('More actions', document.querySelector('header')!);
+  await press('Display', document.querySelector('[role="menu"]')!);
   await press('Archived');
   expect(asked.at(-1)).toContain('archived');
 });

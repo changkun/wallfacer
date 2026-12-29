@@ -21,14 +21,6 @@ type spentRow struct {
 	Count   int     `json:"count"`
 }
 
-type usageReply struct {
-	Total      spentRow            `json:"total"`
-	ByStatus   map[string]spentRow `json:"by_status"`
-	BySubAgent map[string]spentRow `json:"by_sub_agent"`
-	TaskCount  int                 `json:"task_count"`
-	PeriodDays int                 `json:"period_days"`
-}
-
 type statsReply struct {
 	TotalCostUSD       float64             `json:"total_cost_usd"`
 	TotalCacheTokens   int                 `json:"total_cache_tokens"`
@@ -49,12 +41,11 @@ type statsReply struct {
 	} `json:"daily_usage"`
 }
 
-func (a *api) analytics(t *testing.T, query string) (usageReply, statsReply) {
+func (a *api) analytics(t *testing.T, query string) statsReply {
 	t.Helper()
-	usage, stats := a.do(http.MethodGet, "/usage"+query, ""), a.do(http.MethodGet, "/stats"+query, "")
-	wantReply(t, usage, http.StatusOK, "")
+	stats := a.do(http.MethodGet, "/stats"+query, "")
 	wantReply(t, stats, http.StatusOK, "")
-	return decode[usageReply](t, usage), decode[statsReply](t, stats)
+	return decode[statsReply](t, stats)
 }
 
 // spend records a turn of a task and what it cost.
@@ -73,9 +64,8 @@ func sumOf(rows map[string]spentRow) (sum float64) {
 
 func same(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
 
-// Both cost pages show the same total for the same days, and their rows add up
-// to it.
-func TestAnalytics_PagesAgree(t *testing.T) {
+// The rows of what was spent add up to its total, for all time and for some days.
+func TestAnalytics_RowsAddUp(t *testing.T) {
 	t.Parallel()
 	ws := t.TempDir()
 	a := newManagedAPI(t, ws)
@@ -95,19 +85,18 @@ func TestAnalytics_PagesAgree(t *testing.T) {
 		{"?days=0", 0, 2, 30, 3.5, 9},
 		{"?days=7", 7, 1, 7, 2.5, 6},
 	} {
-		usage, stats := a.analytics(t, tc.query)
-		if !same(usage.Total.CostUSD, tc.total) || !same(stats.TotalCostUSD, tc.total) {
-			t.Errorf("%s: totals %v and %v, want %v", tc.query, usage.Total.CostUSD, stats.TotalCostUSD, tc.total)
+		stats := a.analytics(t, tc.query)
+		if !same(stats.TotalCostUSD, tc.total) {
+			t.Errorf("%s: total %v, want %v", tc.query, stats.TotalCostUSD, tc.total)
 		}
-		if usage.TaskCount != tc.tasks || stats.TaskCount != tc.tasks || usage.PeriodDays != tc.days || stats.PeriodDays != tc.days {
-			t.Errorf("%s: %+v and %+v", tc.query, usage, stats)
+		if stats.TaskCount != tc.tasks || stats.PeriodDays != tc.days {
+			t.Errorf("%s: %+v", tc.query, stats)
 		}
 		if stats.TotalCacheRead != tc.cache || stats.TotalCacheCreation != tc.cache/3*4 || stats.TotalCacheTokens != tc.cache/3*7 {
 			t.Errorf("%s: cache tokens %+v", tc.query, stats)
 		}
 		for name, rows := range map[string]map[string]spentRow{
-			"usage by status": usage.ByStatus, "usage by sub-agent": usage.BySubAgent,
-			"stats by status": stats.ByStatus, "stats by activity": stats.ByActivity, "stats by workspace": stats.ByWorkspace,
+			"by status": stats.ByStatus, "by activity": stats.ByActivity, "by workspace": stats.ByWorkspace,
 		} {
 			if !same(sumOf(rows), tc.total) {
 				t.Errorf("%s: %s adds up to %v, want %v: %+v", tc.query, name, sumOf(rows), tc.total, rows)
@@ -116,9 +105,6 @@ func TestAnalytics_PagesAgree(t *testing.T) {
 		if n := len(stats.Days); n != tc.chart || !same(stats.Days[n-1].CostUSD, 2.5) || stats.Days[n-1].Date != now.Format(time.DateOnly) {
 			t.Errorf("%s: the chart is %+v", tc.query, stats.Days)
 		}
-	}
-	if usage, _ := a.analytics(t, ""); usage.PeriodDays != 7 {
-		t.Errorf("usage without days covers %d days, want 7", usage.PeriodDays)
 	}
 	if rec := a.do(http.MethodGet, "/stats?workspace="+ws, ""); !same(decode[statsReply](t, rec).TotalCostUSD, 3.5) {
 		t.Errorf("stats of the folder = %s", rec.Body)
@@ -136,22 +122,22 @@ func TestAnalytics_Chats(t *testing.T) {
 		must(t, store.AppendAgentSessionUsage(a.config, group, store.TurnUsageRecord{Timestamp: time.Now(), CostUSD: usd, SubAgent: store.SandboxActivityAgentSession}))
 		must(t, store.AppendAgentSessionUsage(a.config, group, store.TurnUsageRecord{Timestamp: time.Now(), CostUSD: 2 * usd, SubAgent: store.SandboxActivityNote}))
 	}
-	usage, stats := a.analytics(t, "?days=1")
-	if !same(usage.Total.CostUSD, 0.75) || !same(stats.TotalCostUSD, 0.75) || usage.TaskCount != 0 {
-		t.Errorf("%+v and %+v, want 0.75 and no task", usage, stats)
+	stats := a.analytics(t, "?days=1")
+	if !same(stats.TotalCostUSD, 0.75) || stats.TaskCount != 0 {
+		t.Errorf("%+v, want 0.75 and no task", stats)
 	}
-	if !same(usage.BySubAgent["note"].CostUSD, 0.5) || stats.ByActivity["note"].Count != 1 {
-		t.Errorf("notes = %+v and %+v", usage.BySubAgent, stats.ByActivity)
+	if notes := stats.ByActivity["note"]; !same(notes.CostUSD, 0.5) || notes.Count != 1 {
+		t.Errorf("notes = %+v", notes)
 	}
-	if !same(usage.BySubAgent["agent-session"].CostUSD, 0.25) || stats.ByActivity["agent-session"].Count != 1 {
-		t.Errorf("chats = %+v and %+v", usage.BySubAgent, stats.ByActivity)
+	if chats := stats.ByActivity["agent-session"]; !same(chats.CostUSD, 0.25) || chats.Count != 1 {
+		t.Errorf("chats = %+v", chats)
 	}
 }
 
 func TestAnalytics_UnusableDays(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
-	for _, path := range []string{"/usage", "/stats", "/debug/spans"} {
+	for _, path := range []string{"/stats", "/debug/spans"} {
 		for _, days := range []string{"x", "-1", "2.5", "100000"} {
 			wantReply(t, a.do(http.MethodGet, path+"?days="+days, ""), http.StatusUnprocessableEntity, `"code":"analytics_days_invalid"`)
 		}

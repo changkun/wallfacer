@@ -10,6 +10,7 @@ import { call } from '../../stores/call';
 import { commentOn, fileKey, parseDiff, placeOf, type DiffFile, type DiffLine } from '../../task/open/diff';
 import DiffFileView from '../../task/open/DiffFileView.vue';
 import { keepFresh } from '../../ui/keepFresh';
+import { useOneThing } from '../../ui/bar';
 import LoadState from '../../ui/LoadState.vue';
 import MarkdownText from '../../ui/MarkdownText.vue';
 import PageFrame from '../../ui/PageFrame.vue';
@@ -19,6 +20,7 @@ import LineNote from './LineNote.vue';
 import ReadingPart from './ReadingPart.vue';
 import ReviewForm from './ReviewForm.vue';
 
+useOneThing(() => ({ label: 'Shipping', to: SHIPPING }));
 const route = useRoute();
 const router = useRouter();
 const place = computed<PullPlace>(() => ({ folder: String(route.query.folder ?? ''), number: Number(route.query.number) || 0 }));
@@ -131,7 +133,7 @@ async function show(at: string) {
   .pull__side {
     display: contents;
   }
-  .pull__side > :last-child {
+  .pull__side :deep(.review) {
     order: 1;
   }
 }

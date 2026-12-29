@@ -45,10 +45,10 @@ const emit = defineEmits<{ fold: [] }>();
   gap: 8px;
   min-width: 0;
   min-height: 0;
-  padding: 0 4px 8px;
+  padding: 0 4px calc(8px + var(--foot-room));
   overflow-y: auto;
   overscroll-behavior-y: contain;
-  scroll-padding-top: var(--head);
+  scroll-padding: var(--head) 0 var(--foot-room);
 }
 /* One height for all, whatever controls stand in it. */
 .board-column__head {
@@ -110,5 +110,26 @@ const emit = defineEmits<{ fold: [] }>();
 }
 .board-column__strip:hover {
   background: var(--bg-hover);
+}
+/* A phone has the names of the columns over them. What else is in the head concerns the
+   whole column, and is at its end. */
+@media (max-width: 768px) {
+  .board-column__tray {
+    --head: 0px;
+  }
+  .board-column__head {
+    position: static;
+    order: 1;
+    height: auto;
+    margin: 0;
+    padding: 0;
+  }
+  .board-column__head::before,
+  .board-column__head > :not(.board-column__controls) {
+    display: none;
+  }
+  .board-column__controls {
+    margin: 0 auto;
+  }
 }
 </style>

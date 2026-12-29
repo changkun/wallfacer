@@ -23,7 +23,7 @@ beforeEach(() => { pinia = stores(); });
 describe('the settings of a workspace', () => {
   const having = (at: Record<string, SpecsPlace>, over: Partial<Workspace> = {}): Workspace => ({ ...aWorkspace('one', Object.keys(at)).workspace, specs_at: at, ...over });
   async function open<Call extends string>(workspace: Workspace, answers: Answers<Call>) {
-    const server = serve({ 'GET /api/organizations': joined([]), 'GET /api/workspaces': { workspaces: [workspace], folder_window: true } }, answers);
+    const server = serve({ 'GET /api/organizations': joined([]), 'GET /api/workspaces': { workspaces: [workspace], folder_window: true }, 'GET /hooks': { files: [] } }, answers);
     useWorkspacesStore().workspaces = [workspace];
     await show(WorkspaceDialog, { pinia });
     useUiStore().editWorkspaceId = 'one';

@@ -10,5 +10,12 @@ const who = defineModel<string>({ required: true });
 </script>
 
 <template>
-  <span data-keeps-focus="assignee"><AppSelect v-model="who" :options="whoChoices(board.view, board.here)" aria-label="Assignee" title="Assignee" inline icon="user" :usual="who === ME" /></span>
+  <span class="who-field" data-keeps-focus="assignee"><AppSelect v-model="who" :options="whoChoices(board.view, board.here)" aria-label="Assignee" title="Assignee" inline icon="user" :usual="who === ME" /></span>
 </template>
+
+<style scoped>
+.who-field {
+  display: inline-flex;
+  max-width: 100%;
+}
+</style>

@@ -102,10 +102,7 @@ func (t *Terminal) run(dir, path string, args []string) error {
 }
 
 func (t *Terminal) follow() {
-	t.code = -1
-	if state, err := t.process.Wait(); err == nil {
-		t.code = state.ExitCode()
-	}
+	_, _ = t.process.Wait() // how the program ended is on its screen
 	close(t.done)
 	// The console would stay without a program and its output would never end.
 	t.closeConsole()

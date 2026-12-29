@@ -6,6 +6,7 @@ import { ApiError } from '../api/client';
 import type { Task, TaskRecord, TaskStatus } from '../api/types';
 import type { LookFile } from '../api/types.gen';
 import { useBoardStore } from '../board/board';
+import { CHECKOUT } from '../hooks/hooks';
 import { canLeave, openPulls, waitsForHost } from '../landing/line';
 import { useWay, type Way } from '../landing/way';
 import { basename } from '../lib/paths';
@@ -13,6 +14,7 @@ import { excuse, orAnyway, type Excused } from '../rules/anyway';
 import { useRulesStore } from '../rules/rules';
 import { allows, LANDS } from '../rules/words';
 import { useConfigStore } from '../stores/config';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { call, type BodyOf } from '../stores/call';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
@@ -26,7 +28,7 @@ import { landedIn, takenBackBy } from './takeBack';
 
 export type TaskAction =
   | 'plan' | 'edit' | 'start' | 'stop' | 'resume' | 'test' | 'review' | 'done' | 'land' | 'sync' | 'retry' | 'to-backlog' | 'archive' | 'unarchive' | 'cancel' | 'delete'
-  | 'restore' | 'unqueue' | 'take-out' | 'take-back' | 'hand-over' | 'top';
+  | 'restore' | 'hooks' | 'unqueue' | 'take-out' | 'take-back' | 'hand-over' | 'top';
 
 /** What the person has said about an action before it is done. */
 type Said = Excused<{ message?: string; criteria?: string; pull_request?: boolean; commit_changes?: boolean }>;
@@ -43,6 +45,7 @@ export const TASK_ACTIONS: Record<Exclude<TaskAction, 'done'>, Named> = {
   test: { label: 'Test', icon: 'test', title: 'Test the result with an agent' },
   review: { label: 'Review', icon: 'review', title: 'Review the result with several agents' },
   land: { label: 'Bypass rule…', icon: 'shipping', title: 'Merge by the workspace’s setting instead of the organization’s rule' },
+  hooks: { label: 'Allow hooks…', icon: 'file', title: 'Read what the repository runs, then allow it' },
   sync: { label: 'Sync', icon: 'refresh', title: 'Rebase on the base branch' },
   retry: { label: 'Retry', icon: 'restore', title: 'Start an agent on it again' },
   'to-backlog': { label: 'Move to backlog', icon: 'back', title: 'Edit it before it starts again' },
@@ -64,7 +67,7 @@ export const ACCEPT: Record<Way, Named> = {
   update: { label: 'Update pull request', icon: 'pull', title: 'Commit the changes and push them to the pull request' },
 };
 
-type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'last_test_result' | 'landing' | 'commit_hashes' | 'merges' | 'shared' | 'queued_at'>;
+type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'last_test_result' | 'landing' | 'commit_hashes' | 'merges' | 'shared' | 'held_hooks' | 'queued_at'>;
 
 /** Whether an agent has a working copy for the task, with changes that are nowhere else. */
 export const hasWork = (task: Pick<Task, 'worktree_paths'>) => Object.keys(task.worktree_paths ?? {}).length > 0;
@@ -77,6 +80,9 @@ function staysOpen(task: Pick<Task, 'pulls'>): string {
 
 /** What others see of it when a task ends here that is on the board of a team. */
 const seenEnding = (task: Pick<Task, 'shared'>) => (task.shared && !task.shared.left ? ' Your team sees it as cancelled. Hand it over instead to give it to a teammate.' : '');
+
+/** Whether it waits for the hooks that come before its first turn. */
+const isBeforeWork = (task: State) => task.held_hooks?.moment === CHECKOUT && !task.session_id;
 
 /** In the order they are offered, the one that moves the task forward first. A routine is run and paused by controls of its own. */
 export function actionsFor(task: State): TaskAction[] {
@@ -92,7 +98,8 @@ export function actionsFor(task: State): TaskAction[] {
     backlog: [task.queued_at ? 'unqueue' : 'start', 'plan', 'edit', 'top', team, 'delete'],
     in_progress: [!isStopping(task) && 'stop', team, 'cancel', 'delete'],
     committing: [canLeave(task) && 'take-out'],
-    waiting: [!waitsForHost(task) && 'done', !waitsForHost(task) && 'land', resume, 'test', !!task.session_id && 'review', copy && 'sync', team, 'cancel', 'delete'],
+    // Its agent has not begun.
+    waiting: isBeforeWork(task) ? ['hooks', team, 'cancel', 'delete'] : [!!task.held_hooks && 'hooks', !waitsForHost(task) && 'done', !waitsForHost(task) && 'land', resume, 'test', !!task.session_id && 'review', copy && 'sync', team, 'cancel', 'delete'],
     failed: [resume, 'retry', 'to-backlog', copy && 'sync', team, 'cancel', 'delete'],
     done: ['archive', undo, 'retry', 'to-backlog', 'delete'],
     cancelled: ['retry', 'to-backlog', 'archive', undo, 'delete'],
@@ -103,7 +110,7 @@ export function actionsFor(task: State): TaskAction[] {
 }
 
 /** The steps of a task that is under way; a card shows them as buttons and keeps the rest in its menu. */
-export const STEPS: ReadonlySet<TaskAction> = new Set<TaskAction>(['plan', 'start', 'resume', 'test', 'done', 'retry']);
+export const STEPS: ReadonlySet<TaskAction> = new Set<TaskAction>(['plan', 'hooks', 'start', 'resume', 'test', 'done', 'retry']);
 
 /** The rare ones and those that destroy something, which an open task keeps in its menu. */
 export const RARE: ReadonlySet<TaskAction> = new Set<TaskAction>(['top', 'to-backlog', 'sync', 'land', 'hand-over', 'take-back', 'cancel', 'delete']);
@@ -123,7 +130,7 @@ export function mainActionFor(task: State): TaskAction | null {
   if (task.archived || task.kind === 'routine' || task.shared?.left) return null;
   switch (task.status) {
     case 'backlog': return task.queued_at ? null : 'start';
-    case 'waiting': return isCutOff(task) && task.session_id ? 'resume' : waitsForHost(task) ? null : 'done';
+    case 'waiting': return task.held_hooks ? 'hooks' : isCutOff(task) && task.session_id ? 'resume' : waitsForHost(task) ? null : 'done';
     case 'failed': return task.session_id ? 'resume' : 'retry';
     default: return null;
   }
@@ -135,6 +142,7 @@ export function useTaskActions() {
   const tasks = useTaskStore();
   const board = useBoardStore();
   const ui = useUiStore();
+  const workspace = useOpenWorkspaceStore();
   const config = useConfigStore();
   const waitsFor = useDependencies();
   const rules = useRulesStore();
@@ -227,6 +235,9 @@ export function useTaskActions() {
       case 'plan': return router.push({ path: '/plan', query: { task: task.id } });
       case 'edit':
         ui.editTaskId = task.id;
+        return undefined;
+      case 'hooks':
+        ui.openHooks(workspace.id, task.held_hooks!.folder);
         return undefined;
       case 'hand-over':
         ui.handOverTaskId = task.id;

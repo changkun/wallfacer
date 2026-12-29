@@ -51,6 +51,6 @@ func (n taskNames) label(label string) string {
 func (h *Handler) runningProcesses(named taskNames) []executor.Process {
 	processes, _ := h.runner.ListProcesses()
 	return slices.DeleteFunc(slices.Clone(processes), func(p executor.Process) bool {
-		return p.State != "running" || !named.has(p.TaskID)
+		return !named.has(p.TaskID)
 	})
 }

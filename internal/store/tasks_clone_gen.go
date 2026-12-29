@@ -34,7 +34,6 @@ func deepCloneTask(t *Task) Task {
 	cp.CustomFailPatterns = slices.Clone(t.CustomFailPatterns)
 	cp.Tags = slices.Clone(t.Tags)
 	cp.DependsOn = slices.Clone(t.DependsOn)
-	cp.TruncatedTurns = slices.Clone(t.TruncatedTurns)
 	cp.Conversations = maps.Clone(t.Conversations)
 	cp.SandboxByActivity = maps.Clone(t.SandboxByActivity)
 	cp.UsageBreakdown = maps.Clone(t.UsageBreakdown)
@@ -60,6 +59,10 @@ func deepCloneTask(t *Task) Task {
 	if t.StopReason != nil {
 		stopReason := *t.StopReason
 		cp.StopReason = &stopReason
+	}
+	if t.HeldHooks != nil {
+		heldHooks := *t.HeldHooks
+		cp.HeldHooks = &heldHooks
 	}
 	if t.Environment != nil {
 		environment := *t.Environment

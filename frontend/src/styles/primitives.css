@@ -14,6 +14,24 @@ button {
   -webkit-appearance: button;
 }
 
+/* ---- what is lower than a finger needs, and is reached around it too ---- */
+.reach {
+  position: relative;
+}
+.reach::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, var(--touch));
+  height: max(100%, var(--touch));
+  transform: translate(-50%, -50%);
+}
+/* A box to tick is pressed on its words. */
+label:has(> :is([type='checkbox'], [type='radio'])) {
+  min-height: var(--touch);
+}
+
 /* ---- text helpers ---- */
 .eyebrow {
   font: var(--fw-medium) var(--fs-sm) / 1.3 var(--font-sans);
@@ -186,7 +204,7 @@ button {
   gap: 5px;
   font-size: var(--fs-sm);
 }
-@media (max-width: 720px) {
+@media (max-width: 860px) {
   .btn,
   .btn.sm {
     padding: 0 14px;
@@ -221,12 +239,6 @@ button {
   color: var(--ink);
   background: var(--bg-active);
 }
-@media (max-width: 720px) {
-  .icon-btn {
-    width: 32px;
-    height: 32px;
-  }
-}
 .icon-btn.danger:hover {
   color: var(--err-ink);
   background: var(--tint-red);
@@ -234,6 +246,18 @@ button {
 .icon-btn.sm {
   width: 24px;
   height: 24px;
+}
+/* A small one reaches out of its line, which stays as high as it is. */
+@media (max-width: 860px) {
+  .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+  .icon-btn.sm {
+    width: 34px;
+    height: 40px;
+    margin-block: -8px;
+  }
 }
 /* The ink button where its icon says enough. */
 .icon-btn.solid,
@@ -399,6 +423,18 @@ button {
   height: 20px;
   padding: 0 8px;
   font-size: var(--fs-10);
+}
+/* The track is no higher than a button, and the thumb lies inside it. */
+@media (max-width: 860px) {
+  .seg {
+    padding: 0 2px;
+  }
+  .seg .seg-btn.seg-btn {
+    height: var(--h-control);
+  }
+  .seg .seg-btn.on::before {
+    inset: 2px 0;
+  }
 }
 
 /* ---- fields ---- */

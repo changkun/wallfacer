@@ -10,8 +10,8 @@ import (
 
 	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/gitorigin"
 	"latere.ai/x/wallfacer/internal/reply"
-	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -27,10 +27,12 @@ type workspaceState struct {
 	AutomationRows []string `json:"automation_rows"`
 	// GitHub has the pages of its repositories there.
 	GitHub []string `json:"github"`
+	// Local are the folders without a remote: their work is merged on this computer, whatever is
+	// chosen for the workspace.
+	Local []string `json:"local"`
 	// Linear is whether the person has connected it, also when Linear no longer accepts that.
 	Linear        bool                 `json:"linear"`
 	WatcherHealth []watcherHealthEntry `json:"watcher_health"`
-	PayloadLimits store.PayloadLimits  `json:"payload_limits"`
 	// UnreadTasks are the folders of the tasks that are on the disk and cannot be read. No
 	// list has them.
 	UnreadTasks []string `json:"unread_tasks"`
@@ -62,10 +64,15 @@ func (b *Board) state(r *http.Request) workspaceState {
 		Automation:     b.automationSwitches(),
 		AutomationRows: b.automationRows(r.Context()),
 		GitHub:         b.pagesOnGitHub(),
+		Local:          []string{},
 		WatcherHealth:  make([]watcherHealthEntry, 0, len(b.breakers)),
-		PayloadLimits:  b.store.GetPayloadLimits(),
 		UnreadTasks:    b.store.UnreadTasks(),
 		Pages:          b.pages().Dir(),
+	}
+	for _, folder := range b.Folders() {
+		if !gitorigin.IsSet(r.Context(), folder) {
+			state.Local = append(state.Local, folder)
+		}
 	}
 	if b.linear != nil {
 		status, err := b.linear.Status()

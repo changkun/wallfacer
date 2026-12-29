@@ -47,7 +47,7 @@ func aboutWorkspace(route apicontract.Route, org, id string) (string, bool) {
 	if action, ok := strings.CutPrefix(route.Pattern, "/api/workspaces/{id}"); ok {
 		return "/api/workspaces/" + id + action, true
 	}
-	fill := strings.NewReplacer("{org}", org, "{workspace}", id, "{id}", "8d2b6f0e-6c0f-4a51-9d0a-3f2f7f0f7f01", "{filename}", "turn-0001.json")
+	fill := strings.NewReplacer("{org}", org, "{workspace}", id, "{id}", "8d2b6f0e-6c0f-4a51-9d0a-3f2f7f0f7f01")
 	return fill.Replace(route.Pattern), strings.HasPrefix(route.Pattern, apicontract.InWorkspace)
 }
 

@@ -249,14 +249,6 @@ var TaskMachine = statemachine.New(map[TaskStatus][]TaskStatus{
 	TaskStatusCancelled:  {TaskStatusBacklog},
 })
 
-// PayloadLimits holds the effective pruning limits for the two
-// unboundedly-growing task slice fields. Values are exposed via GET /api/config
-// so the UI can display "showing last N entries" contextual messages.
-type PayloadLimits struct {
-	RetryHistory  int `json:"retry_history"`
-	PromptHistory int `json:"prompt_history"`
-}
-
 //go:generate go run ../../scripts/gen-clone.go
 
 // Task is the core domain model: a unit of work executed by an agent.
@@ -299,6 +291,8 @@ type Task struct {
 	// HookRounds is how many times in a row the agent was done and hooks failed on its work,
 	// without a word from the person.
 	HookRounds int `json:"hook_rounds,omitzero"`
+	// HeldHooks is set while the task waits for its person to allow the hooks of a repository.
+	HeldHooks *HeldHooks `json:"held_hooks,omitzero"`
 	// Conversations are, by the short name of an agent, where it goes on. SessionID is the one
 	// of the agent that has changed the files last.
 	Conversations     map[string]Conversation        `json:"conversations,omitempty"`
@@ -448,11 +442,6 @@ type Task struct {
 	// becomes TaskStatusFailed, because a retry is decided by it at that moment.
 	// Empty when the task has not failed.
 	FailureCategory FailureCategory `json:"failure_category,omitempty"`
-
-	// TruncatedTurns records turn numbers whose stdout or stderr was truncated
-	// by the server-side WALLFACER_MAX_TURN_OUTPUT_BYTES budget. Set
-	// automatically by SaveTurnOutput when truncation occurs.
-	TruncatedTurns []int `json:"truncated_turns,omitempty"`
 
 	// AutoRetryBudget maps each FailureCategory to the number of automatic
 	// retries remaining for that category. Spent by AutoRetryTask.

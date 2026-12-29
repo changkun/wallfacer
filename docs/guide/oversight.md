@@ -42,7 +42,7 @@ The filter finds steps wherever they stand. **Raw output** shows what the progra
 
 ### The timeline
 
-In **Timeline**, each step of the work has a bar on an axis of working time, with how long it took and what it cost. The time in which the task waited for you is left out, so that one night does not hide the work. What follows when you accept the work is one bar, such as **Commit and merge**, or **Check for changes** when the task has changed nothing.
+In **Timeline**, each step of the work has a bar on an axis of working time, with how long it took and what it cost. The time in which the task waited for you is left out, so that one night does not hide the work. What follows when you merge the work is one bar, such as **Commit and merge**, or **Check for changes** when the task has changed nothing.
 
 Below the bars is a table of what the work was spent on: writing the change, testing, reviewing, summarizing, finding a title, and so on.
 

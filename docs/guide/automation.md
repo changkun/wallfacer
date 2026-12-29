@@ -63,7 +63,7 @@ Some changes should never be merged without you, such as those to a database. En
 
 A task that changes one of them is tested and reviewed as usual, but not merged by itself. Its card says how many files wait for you. When you press **Merge**, you see these changes first and say that you have looked at them. If the work has to be changed before it is merged, for example after a conflict, you are asked again.
 
-An [organization](rules.md) can name such files too. Those of both count.
+An [organization](rules.md) can name such files too. Those of both count. A change of [`neutron.yaml`](workspaces.md#hooks-in-the-repository) always needs you, because it decides what runs on your computer.
 
 ### Fixing failed checks
 

@@ -140,4 +140,22 @@ dd {
     grid-template-columns: 78px minmax(0, 1fr);
   }
 }
+@media (max-width: 860px) {
+  .facts__chip:has(.link) {
+    min-height: 40px;
+    align-items: center;
+  }
+  .link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+  }
+  dl:has(.link) {
+    row-gap: 0;
+  }
+  dt:has(+ dd .link) {
+    align-self: start;
+    line-height: 40px;
+  }
+}
 </style>

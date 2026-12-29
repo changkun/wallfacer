@@ -16,7 +16,6 @@ func TestJSONTypesReadAndWriteWhatEncodingJSONWrote(t *testing.T) {
 	jsontest.RoundTrip(t, "testdata/wire_v1.txt",
 		new(ExecutionEnvironment),
 		new(OversightPhase),
-		new(PayloadLimits),
 		new(PromptRoundData),
 		new(PromptRoundRevertData),
 		new(RetryRecord),

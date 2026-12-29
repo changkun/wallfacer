@@ -73,7 +73,7 @@ async function onKey(e: KeyboardEvent) {
   overflow-y: hidden;
 }
 .page-tabs--bar > .tab {
-  height: 28px;
+  height: max(28px, var(--touch));
 }
 .topbar--tight .page-tabs--bar > .tab {
   padding-inline: 7px;

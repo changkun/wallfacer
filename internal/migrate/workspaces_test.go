@@ -151,6 +151,14 @@ const checkedWorkspaces = `[
 		"shipping_of":{"/b":{"land":"push","check":"go test ./...","release":"none","command":""}}},
 	{"id":"w3","folders":["/a"],"data_key":"k3","later":{"field":1}}]`
 
+// hooksAt returns the list that a folder has of its own, or that of its workspace.
+func hooksAt(ws workspace.Workspace, folder string, moment hooks.Moment) []hooks.Hook {
+	if own, chosen := ws.HooksOf[folder][moment]; chosen {
+		return own
+	}
+	return ws.Hooks[moment]
+}
+
 // Every folder has what it had before: the command of its workspace, one of its own, or none.
 func TestACheckBecomesAHook(t *testing.T) {
 	for from, files := range map[string]map[string]string{
@@ -167,7 +175,7 @@ func TestACheckBecomesAHook(t *testing.T) {
 			} {
 				ws := all[slices.IndexFunc(all, func(ws workspace.Workspace) bool { return ws.ID == f.workspace })]
 				var runs []string
-				for _, hook := range ws.HooksAt(f.path, hooks.Landing) {
+				for _, hook := range hooksAt(ws, f.path, hooks.Landing) {
 					runs = append(runs, hook.Run)
 				}
 				if is := strings.Join(runs, ", "); is != want {
@@ -226,7 +234,7 @@ func TestASetupCommandBecomesAHook(t *testing.T) {
 		{2, "/a", hooks.Made}: "",
 	} {
 		var runs []string
-		for _, hook := range all[a.workspace].HooksAt(a.folder, a.moment) {
+		for _, hook := range hooksAt(all[a.workspace], a.folder, a.moment) {
 			run := hook.Run
 			if hook.Within != "" {
 				run += " in " + hook.Within

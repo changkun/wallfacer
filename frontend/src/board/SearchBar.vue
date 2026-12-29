@@ -3,6 +3,7 @@
 // search over everything instead.
 import { ref } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
+import BarSearch from '../ui/BarSearch.vue';
 import { hint, useShortcuts } from '../ui/shortcuts';
 import { useUiStore } from '../stores/ui';
 import { useBoardStore } from './board';
@@ -25,7 +26,8 @@ function onInput(e: Event) {
   }
 }
 
-useShortcuts({ filter: () => field.value?.focus() });
+const bar = ref<InstanceType<typeof BarSearch> | null>(null);
+useShortcuts({ filter: () => bar.value?.focus() });
 function leave() {
   board.filter = '';
   field.value?.blur();
@@ -33,15 +35,17 @@ function leave() {
 </script>
 
 <template>
-  <div class="task-search-wrapper">
-    <AppIcon class="task-search-icon" name="filter" :size="14" />
-    <input
-      ref="field" :value="board.filter" type="text" class="task-search-input" aria-label="Filter tasks"
-      placeholder="Filter" :title="`Text or #tag, @ searches everywhere (${hint('filter')})`" autocomplete="off"
-      @input="onInput" @keydown.escape.prevent="leave"
-    >
-    <button v-if="board.filter" type="button" class="task-search-clear" title="Clear filter" aria-label="Clear filter" @click="board.filter = ''; field?.focus()">
-      <AppIcon name="close" :size="12" />
-    </button>
-  </div>
+  <BarSearch ref="bar" label="Filter tasks" icon="filter" :width="280" :text="board.filter" @clear="board.filter = ''">
+    <div class="task-search-wrapper">
+      <AppIcon class="task-search-icon" name="filter" :size="14" />
+      <input
+        ref="field" :value="board.filter" type="text" class="task-search-input" aria-label="Filter tasks"
+        placeholder="Filter" :title="`Text or #tag, @ searches everywhere (${hint('filter')})`" autocomplete="off"
+        @input="onInput" @keydown.escape.prevent="leave"
+      >
+      <button v-if="board.filter" type="button" class="task-search-clear" title="Clear filter" aria-label="Clear filter" @click="board.filter = ''; field?.focus()">
+        <AppIcon name="close" :size="12" />
+      </button>
+    </div>
+  </BarSearch>
 </template>

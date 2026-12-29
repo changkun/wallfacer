@@ -48,13 +48,11 @@ func TestContractRoutes_AllRegisteredInMux(t *testing.T) {
 	// Substitute path parameters with concrete values so the mux can match the
 	// pattern. We only need the matched pattern string — we do not execute handlers.
 	dummyID := uuid.New().String()
-	dummyFile := "turn-0001.json"
 
 	for _, route := range apicontract.Routes {
 		t.Run(fmt.Sprintf("%s %s", route.Method, route.Pattern), func(t *testing.T) {
 			path := route.Pattern
 			path = strings.ReplaceAll(path, "{id}", dummyID)
-			path = strings.ReplaceAll(path, "{filename}", dummyFile)
 			path = strings.ReplaceAll(path, "{path...}", "a/b.html")
 			path = strings.ReplaceAll(path, "{slug...}", "guide/board")
 

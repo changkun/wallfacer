@@ -2,7 +2,7 @@
 // The chat that something comes from, by its name. A press opens it.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
-import { CHAT } from '../lib/links';
+import { OPEN_CHAT } from '../lib/links';
 import { useChatStore } from './chats';
 
 const props = defineProps<{ id: string }>();
@@ -12,5 +12,5 @@ const deleted = computed(() => !!chats.list.data.value && !chats.find(props.id))
 
 <template>
   <span v-if="deleted">Deleted chat</span>
-  <RouterLink v-else class="link" :to="CHAT" @click="chats.choose(id)">{{ chats.find(id) ? chats.nameOf(id) : 'Chat' }}</RouterLink>
+  <RouterLink v-else class="link" :to="OPEN_CHAT" @click="chats.choose(id)">{{ chats.find(id) ? chats.nameOf(id) : 'Chat' }}</RouterLink>
 </template>

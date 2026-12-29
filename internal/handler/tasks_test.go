@@ -319,36 +319,6 @@ func TestGetEvents_TotalFilteredAccountsForTypeFilter(t *testing.T) {
 	}
 }
 
-// TestServeOutput_JSONFile verifies that a JSON file is served with the correct content type.
-func TestServeOutput_JSONFile(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-
-	// Manually create the outputs directory and a turn file.
-	outputsDir := filepath.Join(h.store.DataDir(), task.ID.String(), "outputs")
-	if err := os.MkdirAll(outputsDir, 0755); err != nil {
-		t.Fatal(err)
-	}
-	filePath := filepath.Join(outputsDir, "turn-0001.json")
-	if err := os.WriteFile(filePath, []byte(`{"turn": 1}`), 0644); err != nil {
-		t.Fatal(err)
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/outputs/turn-0001.json", nil)
-	w := httptest.NewRecorder()
-	h.ServeOutput(w, req, task.ID, "turn-0001.json")
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", w.Code)
-	}
-	ct := w.Header().Get("Content-Type")
-	if !strings.Contains(ct, "application/json") {
-		t.Errorf("expected application/json content-type, got %q", ct)
-	}
-}
-
 // TestGenerateMissingTitles_NoUntitled verifies response when all tasks have titles.
 func TestGenerateMissingTitles_NoUntitled(t *testing.T) {
 	t.Parallel()

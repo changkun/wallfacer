@@ -156,8 +156,8 @@ every connected instance's pushes:
 - **Live task index.** `ProjectedTask` keyed by `task_id`, the union across the
   org's instances. Powers team-visibility (who is running what, current
   statuses) and history (retired tasks).
-- **Usage rollups.** Aggregates that mirror the local `usageResponse` shape
-  (handler/usage.go: `Total`, `ByStatus`, `BySubAgent`, `TaskCount`) but at org
+- **Usage rollups.** Aggregates that mirror the local `StatsResponse` shape
+  (handler/stats.go: the totals, `ByStatus`, `ByActivity`, `TaskCount`) but at org
   scope, plus a by-`created_by` (per-member) and by-`model` cut. Derived purely
   from projected `usage` / `usage_breakdown`, no raw content needed.
 - **Spec-tree snapshot.** Per workspace (joined on git-remote identity from

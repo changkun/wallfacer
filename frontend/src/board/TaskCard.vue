@@ -37,10 +37,10 @@ const { board, actions, name, naming, notes, late, reporter, app, live, model, e
       />
     </template>
     <template v-if="late || app" #notes>
-      <NoteLine v-if="app" :tone="app.phase === 'ended' ? 'warn' : 'neutral'"><component :is="row ? 'span' : RouterLink" :class="!row && 'task-card__inline task-card__inline--quiet'" :to="row ? undefined : taskLink(task.id, 'preview')">Preview: {{ standingOf(app).toLowerCase() }}</component></NoteLine>
+      <NoteLine v-if="app" :tone="app.phase === 'ended' ? 'warn' : 'neutral'"><component :is="row ? 'span' : RouterLink" :class="!row && 'reach task-card__inline task-card__inline--quiet'" :to="row ? undefined : taskLink(task.id, 'preview')">Preview: {{ standingOf(app).toLowerCase() }}</component></NoteLine>
       <NoteLine v-if="late" tone="neutral">
         {{ plural(late, 'commit') }} behind
-        <button v-if="!row" type="button" class="task-card__inline" :title="TASK_ACTIONS.sync.title" :disabled="actions.busy(task)" @click="actions.run(task, 'sync')">Sync</button>
+        <button v-if="!row" type="button" class="reach task-card__inline" :title="TASK_ACTIONS.sync.title" :disabled="actions.busy(task)" @click="actions.run(task, 'sync')">Sync</button>
       </NoteLine>
     </template>
     <template v-if="excerpt" #text>
@@ -64,7 +64,7 @@ const { board, actions, name, naming, notes, late, reporter, app, live, model, e
     <template v-if="size" #size><ChangeSize :added="size.added" :removed="size.removed" :files="size.files" :short="!row" /></template>
     <template v-if="main" #steps>
       <button
-        type="button" class="btn task-card__step" :class="main.id === 'start' ? 'quiet task-card__step--icon' : ['ghost', { 'task-card__step--long': isLong(main.label) }]"
+        type="button" class="btn reach task-card__step" :class="main.id === 'start' ? 'quiet task-card__step--icon' : ['ghost', { 'task-card__step--long': isLong(main.label) }]"
         :title="main.title" :aria-label="main.label" :disabled="actions.busy(task)" @click="actions.run(task, main.id)"
       ><AppIcon v-if="main.id === 'start'" :name="main.icon" :size="14" /><template v-else>{{ main.label }}</template></button>
     </template>

@@ -81,6 +81,14 @@ watch(() => openTeamId.value && tasks.tasks.find((t) => t.shared?.id === openTea
   if (here) void router.replace({ path: route.path, query: { ...others.value, task: here } });
 }, { immediate: true });
 
+// A notice about the hooks of a repository leads to where they are read.
+watch([() => text(route.query.hooks), () => workspace.id], ([folder, id]) => {
+  if (!folder || !id) return;
+  ui.openHooks(id, folder);
+  const { hooks: _hooks, ...rest } = route.query;
+  void router.replace({ path: route.path, query: rest });
+}, { immediate: true });
+
 // Deleted, or left behind in another workspace, while it was open.
 watch(openTask, (task, before) => { if (!task && before && before.id === openId.value) close(); });
 </script>
@@ -105,10 +113,12 @@ watch(openTask, (task, before) => { if (!task && before && before.id === openId.
 </template>
 
 <style scoped>
+/* Its columns end with the room for the bar at the foot, below which their cards go on. */
 .board-host {
   flex: 1;
   min-width: 0;
   min-height: 0;
+  margin-bottom: calc(-1 * var(--foot-room));
   display: flex;
   flex-direction: column;
 }

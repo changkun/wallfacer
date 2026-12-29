@@ -33,6 +33,7 @@ const workspace = computed(() => workspaces.workspaces.find((w) => w.id === ui.e
 function close() {
   ui.editWorkspaceId = null;
   ui.editWorkspaceSwitch = '';
+  ui.hooksToRead = '';
 }
 const wanted = () => (ui.editWorkspaceSwitch ? document.querySelector<HTMLElement>(`[role="switch"][aria-label="${ui.editWorkspaceSwitch}"]`) : null);
 

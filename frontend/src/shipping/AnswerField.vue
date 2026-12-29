@@ -4,7 +4,9 @@
 import { ref } from 'vue';
 import { call, type BodyOf } from '../stores/call';
 import { useAction } from '../ui/action';
+import AtFoot from '../ui/AtFoot.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
+import SendButton from '../ui/SendButton.vue';
 
 const props = defineProps<{ folder: string; number: number; /** Of the comment that is answered. */ thread?: string; label: string; /** The text to begin with. */ start?: string }>();
 const emit = defineEmits<{ close: [] }>();
@@ -19,15 +21,15 @@ async function post() {
 </script>
 
 <template>
-  <div class="answer">
-    <MarkdownField v-model="text" small :rows="2" :label="label" :placeholder="label">
-      <div class="answer__actions">
-        <button type="button" class="btn quiet" @click="$emit('close')">Cancel</button>
-        <button type="button" class="btn sm" :disabled="!text.trim() || posting.busy()" @click="post">{{ posting.busy() ? 'Posting…' : 'Post' }}</button>
-      </div>
-    </MarkdownField>
-    <p v-if="posting.error.value" class="answer__error" role="alert">{{ posting.error.value }}</p>
-  </div>
+  <AtFoot v-slot="{ there }" :about="label" leave="Cancel" @leave="$emit('close')">
+    <div class="answer" :class="{ 'answer--there': there }">
+      <MarkdownField v-model="text" small :rows="2" :label="label" :placeholder="there ? 'Reply' : label">
+        <button v-if="!there" type="button" class="btn quiet answer__cancel" @click="$emit('close')">Cancel</button>
+        <SendButton label="Post" :disabled="!text.trim()" :busy="posting.busy()" @click="post">{{ posting.busy() ? 'Posting…' : 'Post' }}</SendButton>
+      </MarkdownField>
+      <p v-if="posting.error.value" class="answer__error" role="alert">{{ posting.error.value }}</p>
+    </div>
+  </AtFoot>
 </template>
 
 <style scoped>
@@ -35,9 +37,10 @@ async function post() {
   min-width: 0;
   margin: 6px 0;
 }
-.answer__actions {
-  display: flex;
-  gap: 4px;
+.answer--there {
+  margin: 0;
+}
+.answer__cancel {
   margin-left: auto;
 }
 .answer__error {

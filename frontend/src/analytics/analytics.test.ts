@@ -22,9 +22,9 @@ const SPENDING: StatsResponse = {
   top_tasks: [{ id: 'task-1', title: 'Add a cart', status: 'done', cost_usd: 1.25 }, { id: 'task-2', title: 'Never ran', status: 'backlog', cost_usd: 0 }],
   daily_usage: DAYS,
   agent_sessions: {
-    abc: { label: 'shop', paths: ['/home/me/dev/shop'], usage: usage(0.75, 0, 2), round_count: 2, timeline: [round('2026-12-24T10:00:00Z', 0.5), round('2026-12-25T10:00:00Z', 0.25)] },
-    '9f8e7d': { label: 'unused', paths: ['/home/me/dev/unused'], usage: usage(0, 0, 0), round_count: 0, timeline: [] },
-    '1a2b3c': { label: 'site', paths: ['/home/me/dev/site'], usage: usage(0.2), round_count: 1, timeline: [round('2026-12-25T10:00:00Z', 0.2)] },
+    abc: { label: 'shop', paths: ['/home/me/dev/shop'], usage: usage(0.75, 0, 2), timeline: [round('2026-12-24T10:00:00Z', 0.5), round('2026-12-25T10:00:00Z', 0.25)] },
+    '9f8e7d': { label: 'unused', paths: ['/home/me/dev/unused'], usage: usage(0, 0, 0), timeline: [] },
+    '1a2b3c': { label: 'site', paths: ['/home/me/dev/site'], usage: usage(0.2), timeline: [round('2026-12-25T10:00:00Z', 0.2)] },
   },
 };
 const NOTHING: StatsResponse = {

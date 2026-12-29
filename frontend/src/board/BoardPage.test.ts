@@ -30,6 +30,14 @@ const cards = (name: string) => [...column(name).querySelectorAll('[data-task]')
 const says = () => document.body.textContent!.replace(/\s+/g, ' ');
 
 describe('the board', () => {
+  it('opens the hooks of a repository that a notice leads to, once', async () => {
+    serve({});
+    const { router } = await board([], '/board?hooks=%2Frepo&tab=x');
+    const ui = useUiStore();
+    expect([ui.editWorkspaceId, ui.hooksToRead]).toEqual(['one', '/repo']);
+    expect(router.currentRoute.value.query).toEqual({ tab: 'x' });
+  });
+
   it('waits for the list, and says when it cannot be loaded', async () => {
     serve({});
     await show(Page, { pinia });

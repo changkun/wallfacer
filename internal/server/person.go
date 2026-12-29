@@ -57,8 +57,6 @@ func (s *Server) showProfile(w http.ResponseWriter, r *http.Request, who directo
 }
 
 // A NamePatch gives a person or an organization another name.
-//
-//ts:export
 type NamePatch struct {
 	Name string `json:"name"`
 }
@@ -126,8 +124,6 @@ func (s *Server) listIdentities(w http.ResponseWriter, r *http.Request, who dire
 
 // A SignInChoice names a sign-in service by its id, and the page to come back
 // to.
-//
-//ts:export
 type SignInChoice struct {
 	Service string `json:"service"`
 	Return  string `json:"return"`
