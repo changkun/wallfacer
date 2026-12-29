@@ -42,14 +42,14 @@ func (t taskRecord) runHook(ctx context.Context, hook hooks.Hook, on hooks.Work)
 	if task.HasPassed(run) {
 		return hookEnd{how: hooks.Passed}, nil
 	}
-	if run.ID, err = t.store.BeginHook(t.ctx, t.id, run); err != nil {
+	if run.ID, err = t.hookBegins(run); err != nil {
 		return hookEnd{}, err
 	}
 	var printed hooks.Output
 	end := hookEnd{}
 	end.how, end.err = hook.Exec(ctx, on, &printed)
 	end.output = printed.String()
-	t.check("how a hook has ended", t.store.EndHook(t.ctx, t.id, run.ID, end.how, end.output))
+	t.hookEnds(run, end)
 	return end, nil
 }
 

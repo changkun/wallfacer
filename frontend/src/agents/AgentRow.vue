@@ -94,12 +94,7 @@ const files = computed(() => FILES[filesOf(props.agent)]);
   font-size: var(--fs-sm);
 }
 .agent-row__end {
-  position: relative; /* above the link, for its tooltips */
   gap: 12px;
-  pointer-events: none;
-}
-.agent-row__end > * {
-  pointer-events: auto;
 }
 @media (max-width: 560px) {
   .agent-row__words {

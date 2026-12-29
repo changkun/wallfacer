@@ -124,14 +124,14 @@ function begin(e: MouseEvent, day: number) {
   color: var(--ink);
   display: inline-grid;
   place-items: center;
-  min-width: 22px;
+  width: 22px;
   height: 22px;
 }
 .week__day.today .week__name {
   color: var(--ink);
 }
 .week__day.today b {
-  border-radius: 11px;
+  border-radius: 50%;
   background: var(--accent);
   color: var(--bg);
 }

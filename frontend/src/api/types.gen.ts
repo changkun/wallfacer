@@ -1360,10 +1360,12 @@ export interface Evidence {
   requirements: Requirement[];
 }
 
-/** Count is how many requirements have something to show, and how many have nothing. */
+/** Count is how many requirements were checked on the files as they are, and how many were not. */
 export interface EvidenceCount {
   shown?: number;
   not_checked?: number;
+  /** Nothing is set when files have changed and there is not even a requirement. */
+  nothing?: boolean;
 }
 
 /** Kind is how a requirement was checked. */
@@ -1808,7 +1810,7 @@ export interface LandingIn {
 }
 
 /** LandingProblem tells the reasons apart why work does not land. */
-export type LandingProblem = 'check' | 'closed' | 'commit' | 'conflict' | 'host' | 'in_the_way' | 'look' | 'lost' | 'merged' | 'message' | 'other' | 'refused' | 'review';
+export type LandingProblem = 'changed' | 'check' | 'closed' | 'commit' | 'conflict' | 'host' | 'in_the_way' | 'look' | 'lost' | 'merged' | 'message' | 'other' | 'refused' | 'review';
 
 /** LandingStep is what is done with accepted work. */
 export type LandingStep = 'base' | 'check' | 'commit' | 'here' | 'publish' | 'rebase';
@@ -2905,7 +2907,10 @@ export interface Requirement {
   after?: string;
   /** Why is the reason why it was not checked, when there is one. */
   why?: string;
-  /** Old is set when the files have changed since it was checked. */
+  /**
+   * Old is set when the files have changed since it was checked. The agent finds it in its file
+   * and leaves it out of what it has checked again: a command can print the same twice.
+   */
   old?: boolean;
 }
 
@@ -4187,6 +4192,11 @@ export interface Task {
    * What it has shown is in [Store.Evidence].
    */
   evidence?: EvidenceCount;
+  /**
+   * Unchanged is set once its agents have ended their work without a changed file. It is not
+   * set for a task that waits since before there was evidence, of which nobody knows.
+   */
+  unchanged?: boolean;
   prompt_history?: string[];
   retry_history?: RetryRecord[];
   /**

@@ -23,7 +23,9 @@ func TestRead(t *testing.T) {
 	if entries, err := folderlist.Read(dir); err != nil || len(entries) != 1 || entries[0].Name() != "file" {
 		t.Errorf("the folder has %v, %v", entries, err)
 	}
-	if entries, err := folderlist.Read(file); err == nil {
-		t.Errorf("a file in the place of a folder has %v and no error", entries)
+	for _, dir := range []string{file, filepath.Join(file, "pages"), filepath.Join(file, "pages", "later")} {
+		if entries, err := folderlist.Read(dir); err == nil || err.Error() != file+" is not a folder" {
+			t.Errorf("%s has %v, %v; want that the file is not a folder", dir, entries, err)
+		}
 	}
 }

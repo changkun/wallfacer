@@ -264,9 +264,12 @@ type Task struct {
 	// Evidence counts the requirements for which an agent has shown something, and the others. It
 	// is right while the task waits; before, those that nobody has begun with are not in it.
 	// What it has shown is in [Store.Evidence].
-	Evidence      evidence.Count `json:"evidence,omitzero"`
-	PromptHistory []string       `json:"prompt_history,omitempty"`
-	RetryHistory  []RetryRecord  `json:"retry_history,omitempty"`
+	Evidence evidence.Count `json:"evidence,omitzero"`
+	// Unchanged is set once its agents have ended their work without a changed file. It is not
+	// set for a task that waits since before there was evidence, of which nobody knows.
+	Unchanged     bool          `json:"unchanged,omitzero"`
+	PromptHistory []string      `json:"prompt_history,omitempty"`
+	RetryHistory  []RetryRecord `json:"retry_history,omitempty"`
 	// ExecutionAttempt counts the times that the task was begun, from 1. RetryHistory has only
 	// the last of them.
 	ExecutionAttempt int        `json:"execution_attempt"`
