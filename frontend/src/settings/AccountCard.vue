@@ -112,9 +112,6 @@ const removing = useAction(async (f: AccountField) => {
       v-else :of="of" :name="name" :access="access" :elsewhere="elsewhere" :signing-in="signingIn" :checked="account?.checked" :testing="testing" :changed="changed"
     />
     <AccountFields v-if="of.fields.length" v-model="drafts" :of="of" :env="env" :problem="problem" :removing="removing" :missing="!!install" />
-    <div v-if="account?.reads" class="row">
-      <span class="row-help">These agents can always read files on this computer.</span>
-    </div>
 
     <template v-if="changed" #foot>
       <button type="button" class="btn quiet at-edge" :aria-label="`Test ${name}`" :disabled="trying.busy() || saving.busy() || wrong" @click="trying.run()">Test</button>

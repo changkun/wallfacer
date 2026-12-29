@@ -16,7 +16,7 @@ If a workspace is deleted while another tab shows it, that tab says so and goes 
 
 **Open folder…** in the menu opens the folder window of your system. The folder you choose is opened at once. If there is a workspace with this folder alone, you get that one, and otherwise a new one with the name of the folder. You can also type the path into the field of the menu, such as `~/projects/my-app`, and press Enter.
 
-The folder window opens on the computer where Wallfacer runs. It is not available on Windows, on Linux without `zenity`, or when the console is open on another computer. The menu then asks for the path.
+The folder window opens on the computer where Wallfacer runs. It is not available on Windows, on Linux without `zenity`, or when the console is open on another computer. The menu has only the field for the path then.
 
 A project with several folders gets the others in the settings of the workspace. You can change its name there as well. A folder can belong to several workspaces, and each of them has a board of its own.
 
@@ -37,7 +37,7 @@ The gear beside a workspace in the menu opens its settings. Every change is save
 | **Folders** | Add folders, with the folder window or by their path, or remove them. The tasks stay, whatever you change. |
 | **Start command** | The commands that a [preview](preview.md) of a task runs. |
 | **Shipping** | How a finished task is checked, merged and released. See [Shipping](shipping.md#setup). |
-| **Linear teams** | The teams whose issues a [new task](board.md#a-task-from-an-issue) can begin with. While none is on, those of all your teams are offered. It is there once [Linear is connected](configuration.md#linear). |
+| **Linear teams** | The teams whose issues a [new task](board.md#a-task-from-an-issue) can begin with. **All teams** is what counts while none is on. It is there once [Linear is connected](configuration.md#linear). |
 | **Delete workspace…** | Deletes its tasks, with their working copies and branches, their history, its chats, notes, drawings and [pages](files.md#pages) for good. The files in its folders stay as they are. |
 
 A workspace marked **No folder** has tasks of an earlier version of Wallfacer, which did not store where their project is. Open its settings and add the folder to use it again.

@@ -8,7 +8,7 @@ import { date } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
-import { useWorkspacesStore } from '../stores/workspaces';
+import { useUiStore } from '../stores/ui';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
@@ -45,17 +45,19 @@ const groups = computed(() => {
 });
 
 const open = useOpenWorkspaceStore();
-const workspaces = useWorkspacesStore();
+const ui = useUiStore();
+const RECORD = 'Record approval in commits';
+/** Opens the settings of the workspace at the switch of this name. */
+function record() {
+  ui.editWorkspaceSwitch = RECORD;
+  ui.editWorkspaceId = open.id;
+}
 const recorded = computed(() => open.state?.workspace.recorded ?? true);
-const keeping = useAction(() => workspaces.update(open.id, { recorded: true }), { failed: 'The change was not saved.', done: 'New commits record who accepted the work' });
 </script>
 
 <template>
   <div class="activity__head">
-    <p v-if="!recorded">
-      Commits do not record who accepted the work.
-      <button type="button" class="btn quiet" :disabled="keeping.busy()" title="Visible to everyone who can read the repository" @click="keeping.run()">Turn on</button>
-    </p>
+    <button v-if="!recorded" type="button" class="btn quiet at-edge" @click="record">{{ RECORD }}</button>
     <AppSelect v-model="only" class="activity__only" small aria-label="Changes" :options="ONLY" />
   </div>
   <LoadState :of="first" failed="The activity could not be loaded.">
@@ -80,9 +82,6 @@ const keeping = useAction(() => workspaces.update(open.id, { recorded: true }), 
   margin-bottom: 10px;
   color: var(--ink-3);
   font-size: var(--fs-base);
-}
-.activity__head p {
-  margin: 0;
 }
 .activity__only {
   margin-left: auto;

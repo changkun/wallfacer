@@ -152,22 +152,22 @@ describe('the menu of workspaces', () => {
     expect(alerts()).toEqual([]);
   });
 
-  it('says beforehand that the path has to be entered, and leads to the field', async () => {
-    const server = serve(list(false));
+  it('has only the field for a path where there is no folder window', async () => {
+    serve(list(false));
     await openMenu();
-    expect(rows().at(-1)).toBe('Open folder…Enter the folder\'s path above.');
-    field().blur();
-    await press(/^Open folder…/);
-    expect(document.activeElement).toBe(field());
-    expect(server.calls.map((c) => c.call)).toEqual(ASKED);
+    expect(rows()).not.toContain('Open folder…');
+    expect(field().placeholder).toBe('Search or enter a folder path');
+    await fill(field(), 'zebra');
+    await key(field(), 'ArrowDown');
+    expect(document.body.textContent).toContain('No matching workspaces.');
   });
 
-  it('says so afterwards when the window turns out to be missing', async () => {
+  it('leads to the field when the window turns out to be missing', async () => {
     serve({ ...list(true), 'POST /api/workspaces/pick-folder': noWindow });
     await openMenu();
     field().blur();
     await press('Open folder…');
-    expect(rows().at(-1)).toContain('Enter the folder\'s path above.');
+    expect(rows()).not.toContain('Open folder…');
     expect(document.activeElement).toBe(field());
     expect(alerts()).toEqual([]);
   });

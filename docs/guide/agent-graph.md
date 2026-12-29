@@ -100,7 +100,7 @@ To begin with nothing, press **New agent**. Write what the agent should be good 
 |---|---|
 | Read and write | It works in the task's copy of the folders. |
 | Read-only | It gets the same folders and is started so that it does not change them. It can still run commands, such as tests, where its program allows that, so take this as an instruction and not as a lock. |
-| None | It works in an empty folder and answers from the task and the answers before it. |
+| None | It works in an empty folder and answers from the task and the answers before it. Some programs keep the tools that read files; the page names them then. |
 
 - **Model** is the one that it always runs on, whatever the task says. Without a choice, it is the one of the task.
 

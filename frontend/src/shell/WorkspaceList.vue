@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // What is in the menu of workspaces: a field to search or to enter a path, the
 // workspaces by whom they belong to, the boards of the team that none of them shows, and the
-// way to open another folder. The field keeps the focus while the arrows move through the rows,
+// folder window of a system that has one. The field keeps the focus while the arrows move through the rows,
 // as in the search of the console.
 import { computed, nextTick, onMounted, ref, useId, watch } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
@@ -71,7 +71,7 @@ const whereIs = (b: TeamBoardHere) => [organizations.list.length > 1 && organiza
 const PATH = 'path';
 const PROJECT = 'project';
 const CHOOSE = 'choose';
-const rows = computed(() => [...(isPath(text.value) ? [PATH] : []), ...groups.value.flatMap((g) => g.workspaces.map((w) => w.id)), ...boards.value.map((b) => b.id), ...(workspaces.activeId && !text.value ? [PROJECT] : []), CHOOSE]);
+const rows = computed(() => [...(isPath(text.value) ? [PATH] : []), ...groups.value.flatMap((g) => g.workspaces.map((w) => w.id)), ...boards.value.map((b) => b.id), ...(workspaces.activeId && !text.value ? [PROJECT] : []), ...(workspaces.folderWindow ? [CHOOSE] : [])]);
 const selected = ref('');
 watch(text, () => { selected.value = ''; });
 // Enter must not open anything new when the search has found nothing.
@@ -130,7 +130,7 @@ function activity(of: string): string {
     <AppIcon name="search" :size="14" />
     <input
       ref="field" v-model="typed" class="field" type="text" role="combobox" aria-expanded="true" :aria-controls="id"
-      :aria-activedescendant="row && `${id}-${row}`" :aria-invalid="error !== ''" aria-label="Search or enter a path" placeholder="Search or enter a path"
+      :aria-activedescendant="row && `${id}-${row}`" :aria-invalid="error !== ''" aria-label="Search or enter a folder path" placeholder="Search or enter a folder path"
       autocomplete="off" autocapitalize="off" spellcheck="false"
       @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)" @keydown.enter.prevent="onEnter"
     >
@@ -191,14 +191,10 @@ function activity(of: string): string {
       @click="run(PROJECT)" @mousemove="selected = PROJECT"
     ><AppIcon name="add" :size="14" /><span class="workspace-text">New project…</span></div>
     <div
-      :id="`${id}-${CHOOSE}`" class="workspace-pick workspace-choose" role="option" :aria-selected="row === CHOOSE"
+      v-if="workspaces.folderWindow" :id="`${id}-${CHOOSE}`" class="workspace-pick workspace-choose" role="option" :aria-selected="row === CHOOSE"
       :aria-disabled="busy('window') || undefined" @click="run(CHOOSE)" @mousemove="selected = CHOOSE"
     >
-      <AppIcon name="add" :size="14" />
-      <span class="workspace-text">
-        <span>Open folder…</span>
-        <span v-if="!workspaces.folderWindow" class="workspace-quiet" role="status">Enter the folder's path above.</span>
-      </span>
+      <AppIcon name="add" :size="14" /><span class="workspace-text">Open folder…</span>
     </div>
   </div>
 </template>
