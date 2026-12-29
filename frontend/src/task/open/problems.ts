@@ -7,32 +7,31 @@ import { plainText } from '../../lib/plainText';
 import type { Check } from './checks';
 
 /** A line of a problem, with the models of the reviewers that have named it. */
-export type Problem = Check & { models: string[] };
+export type Problem = Check & { models: string[]; /** The reviewer has taken it back. */ withdrawn?: boolean };
 
 /** Those that a reviewer has taken back come last. */
 export function problemsOf(verdict: WorkVerdict): Problem[] {
   const all = new Map<string, Problem>();
-  const withdrawn = new Set<string>();
   for (const { model = '', outcome, says, requirements = [], faults = [] } of verdict.votes) {
-    const add = (problem: Check) => {
+    const add = (problem: Omit<Problem, 'models'>) => {
       const known = all.get(problem.key);
       if (!known) all.set(problem.key, { ...problem, models: [model] });
       else if (!known.models.includes(model)) known.models.push(model);
     };
     for (const r of requirements.filter((one) => !one.met)) {
-      add({ key: `requirement ${r.says}`, name: plainText(r.says), note: plainText(r.why), word: 'Not met' });
+      add({ key: `requirement ${r.says}`, name: plainText(r.says), note: plainText(r.why), word: 'Not met', fix: `“${r.says}” is not met.${r.why ? ` ${r.why}` : ''}` });
     }
     for (const f of faults) {
       const place = f.file && [f.file, f.line].filter(Boolean).join(':');
       const key = `fault ${place} ${f.says}`;
       add({
         key, name: plainText(f.says), note: f.answer && `Agent: ${plainText(f.answer)}`, word: f.state ? REVIEW_FAULT_STATE[f.state] : '',
-        where: place ? { text: basename(place), title: place } : undefined,
+        where: place ? { text: basename(place), title: place } : undefined, fix: place ? `\`${place}\`: ${f.says}` : f.says,
+        withdrawn: f.state === 'withdrawn',
       });
-      if (f.state === 'withdrawn') withdrawn.add(key);
     }
     // It is all that there is to know of this vote, whoever else has said the same.
     if (says && outcome !== 'passed') add({ key: `vote ${model} ${says}`, name: plainText(says), word: '' });
   }
-  return [...all.values()].sort((a, b) => Number(withdrawn.has(a.key)) - Number(withdrawn.has(b.key)));
+  return [...all.values()].sort((a, b) => Number(!!a.withdrawn) - Number(!!b.withdrawn));
 }

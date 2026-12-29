@@ -26,7 +26,7 @@ const answers = (...outcomes: HookOutcome[]) => outcomes.map((outcome, i) => ({ 
 const step = (started: string, over: Partial<StepRun> = {}): StepRun => ({ agent: 'impl', turn: 1, started, outcome: 'done', ...over });
 
 const AGAIN = 'POST /tasks/t1/hooks/r1/again';
-async function open(run: HookRun, votes: ReviewVote[] | Refusal = [], over: Partial<TaskRecord> = {}, more?: Answers<typeof AGAIN>) {
+async function open(run: HookRun, votes: ReviewVote[] | Refusal = [], over: Partial<TaskRecord> = {}, more?: Answers<string>) {
   const store = useTaskStore();
   store.put(aTask({ id: 't1', status: 'waiting', hooks: [run], ...over }));
   const verdict: WorkVerdict | Refusal = votes instanceof Refusal ? votes : { outcome: run.outcome ?? 'failed', votes };
@@ -35,7 +35,8 @@ async function open(run: HookRun, votes: ReviewVote[] | Refusal = [], over: Part
   return { server, store };
 }
 const line = () => textsIn(document.querySelector('.check')!);
-const problems = () => [...document.querySelectorAll('[aria-label="Problems"] .check')].map(textsIn);
+/** The lines that are open, each a problem. */
+const problems = () => [...document.querySelectorAll('[aria-label="Open"] .check')].map(textsIn);
 const reviewers = () => textsIn(document.querySelector('[aria-label="Reviewers"]')!);
 
 test('the line says how the review has ended, with a number where there is one', async () => {
@@ -60,11 +61,23 @@ test('its problems are lines with their place, and what several reviewers have f
     { model: 'gpt-5', outcome: 'failed', requirements: [{ says: 'It works offline', met: false }], faults: [comma, { says: 'Nothing tests the empty list.' }] },
     { model: 'sonnet', outcome: 'passed' },
   ]);
-  expect(line()).toBe('Review 3 problems');
-  await press(/^Review/);
-  expect(problems()).toEqual(['It works offline It loads a font. Opus GPT-5 Not met', 'csv.go:22 A name with = runs as a formula. Opus GPT-5', 'Nothing tests the empty list. GPT-5']);
+  expect(problems()).toEqual(['It works offline It loads a font. Not met Opus GPT-5', 'csv.go:22 A name with = runs as a formula. Opus GPT-5', 'Nothing tests the empty list. GPT-5']);
   expect(document.querySelector('[title="internal/csv.go:22"]')).not.toBeNull();
+  await press(/^It works offline/);
+  expect(textsIn(document.querySelector('details[open] > :not(summary)')!)).toMatch(/^It loads a font\. .*Rerun$/);
   expect([...document.querySelectorAll('[aria-label="Reviewers"] [role="img"]')].map((v) => v.getAttribute('aria-label')).filter((l) => /passed|failed/i.test(l!))).toEqual(['Failed', 'Failed', 'Passed']);
+});
+
+test('a problem alone is sent to the agent, with where it is and why', async () => {
+  const send = 'POST /tasks/t1/feedback';
+  const { server } = await open(review({ problems: 2 }), [
+    { model: 'opus', outcome: 'failed', requirements: [{ says: 'It works offline', met: false, why: 'It loads a font.' }], faults: [{ file: 'internal/csv.go', line: 22, says: 'A name with `=` runs as a formula.' }] },
+  ], {}, { [send]: { status: 'resumed' } });
+  await press('Fix', document.querySelectorAll<HTMLElement>('.checks > li')[1]);
+  await press('Fix', document.querySelectorAll<HTMLElement>('.checks > li')[0]);
+  expect(server.sent(send).map((b) => (b as { message: string }).message.split('\n\n')[1])).toEqual([
+    '- `internal/csv.go:22`: A name with `=` runs as a formula.', '- “It works offline” is not met. It loads a font.',
+  ]);
 });
 
 test('what came of each problem of a debate is a word, and those that were withdrawn come last', async () => {
@@ -73,17 +86,15 @@ test('what came of each problem of a debate is a word, and those that were withd
     { file: 'b.go', says: 'It is slow.', state: 'agreed', answer: 'Yes, for long lists.' },
     { file: 'c.go', line: 3, says: 'It is wrong.', state: 'disputed', answer: 'The test covers it.' },
   ] }]);
-  await press(/^Review/);
-  expect(problems()).toEqual([
-    'b.go It is slow. Agent: Yes, for long lists. Accepted', 'c.go:3 It is wrong. Agent: The test covers it. Disputed', 'a.go:1 It leaks. Agent: It is closed in line 9. Withdrawn',
-  ]);
+  expect(problems()).toEqual(['b.go It is slow. Agent: Yes, for long lists. Accepted', 'c.go:3 It is wrong. Agent: The test covers it. Disputed']);
+  expect(textsIn(document.querySelector('.folded')!)).toBe('a.go:1 It leaks. Agent: It is closed in line 9. Withdrawn');
   expect(document.querySelector('.check__by')).toBeNull(); // there is only one reviewer
 });
 
 test('a reviewer who gave no vote has why', async () => {
   await open(review({ outcome: 'impossible', answers: answers('impossible', 'passed') }), [{ model: 'opus', outcome: 'impossible', says: 'The model did not answer.' }, { model: 'gpt-5', outcome: 'passed' }]);
   await press(/^Review/);
-  expect(problems()).toEqual(['The model did not answer. Opus']);
+  expect([...document.querySelectorAll('[aria-label="Problems"] .check')].map(textsIn)).toEqual(['The model did not answer. Opus']);
 });
 
 test('one that passed has only its reviewers, and it can run again while the task waits', async () => {
@@ -108,6 +119,7 @@ test('a review of an earlier version has its text, and one that cannot be loaded
 
 test('a verdict that could not be loaded is not a review without problems', async () => {
   await open(review({ problems: 2 }), new Refusal(500, 'The file is damaged.'));
+  expect(line()).toBe('Review 2 problems');
   await press(/^Review/);
   expect(alerts()[0]).toMatch(/^The review could not be loaded\. The file is damaged\./);
 });
