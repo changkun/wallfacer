@@ -89,8 +89,13 @@ func (r repo) lockIndex() (unlock func(), err error) {
 }
 
 // replaceIndex gives the user another index. The caller holds the lock of it.
-func (r repo) replaceIndex(next index) error {
+func (r repo) replaceIndex(ctx context.Context, next index) error {
+	// Without the times of the files that an edit has changed, git reads them once more.
+	_, _ = next.git(ctx, "", "update-index", "-q", "--refresh")
 	info, err := os.Stat(next.file)
+	if errors.Is(err, fs.ErrNotExist) { // the user has none, and there is nothing to put in it
+		return nil
+	}
 	if err != nil {
 		return err
 	}

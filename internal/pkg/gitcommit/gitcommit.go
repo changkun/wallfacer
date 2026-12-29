@@ -5,9 +5,11 @@
 // is working in at the same time.
 //
 // Every commit names its files. What the user has staged stays staged, and
-// what the user has edited stays edited, unless it is in one of those files.
-// Paths are relative to the directory given, use forward slashes, and are
-// taken literally. The directory may be below the root of its repository.
+// what the user has edited stays edited, unless it is in one of those files. A
+// commit can also hold an [Edit], which leaves out what the user has changed in
+// the same files. Paths are relative to the directory given, use forward
+// slashes, and are taken literally. The directory may be below the root of its
+// repository.
 package gitcommit
 
 import (
@@ -175,18 +177,33 @@ func digest(dir, path string) [sha256.Size]byte {
 // and returns the ones that had changed. Without a change, and outside a
 // repository, it commits nothing. flags are added to git commit.
 func Files(ctx context.Context, dir, message string, paths []string, flags ...string) ([]string, error) {
+	return FilesAndEdit(ctx, dir, message, paths, Edit{}, flags...)
+}
+
+// FilesAndEdit commits the given files as they are on disk, as [Files] does, and
+// makes the edit to the others as they are in the last commit. What is staged
+// stays staged, with the edit in it. A file that is not in the last commit is
+// not in the new one either, unless it is one of the given files.
+func FilesAndEdit(ctx context.Context, dir, message string, paths []string, edit Edit, flags ...string) ([]string, error) {
 	r, ok := open(ctx, dir)
-	if !ok || len(paths) == 0 {
+	if !ok || len(paths)+len(edit.Paths) == 0 {
 		return nil, nil
 	}
 	defer locks.Lock(r.root)()
-	return r.commit(ctx, message, paths, flags)
+	return r.commit(ctx, message, paths, edit, flags)
 }
 
-func (r repo) commit(ctx context.Context, message string, paths, flags []string) ([]string, error) {
-	changes, err := r.changes(ctx, paths)
-	if err != nil || len(changes) == 0 {
-		return nil, err
+func (r repo) commit(ctx context.Context, message string, paths []string, edit Edit, flags []string) ([]string, error) {
+	var files []string
+	if len(paths) > 0 { // without a path, git names all that have changed
+		changes, err := r.changes(ctx, paths)
+		if err != nil {
+			return nil, err
+		}
+		files = pathsOf(changes)
+	}
+	if len(files)+len(edit.Paths) == 0 {
+		return nil, nil
 	}
 	if err := r.checkNoMerge(); err != nil {
 		return nil, err
@@ -216,13 +233,19 @@ func (r repo) commit(ctx context.Context, message string, paths, flags []string)
 		return nil, err
 	}
 	for _, x := range []index{committed, next} {
-		if err := x.take(ctx, pathsOf(changes)); err != nil {
+		if err := errors.Join(x.take(ctx, files), x.make(ctx, edit)); err != nil {
 			return nil, err
 		}
 	}
 	changed, err := committed.staged(ctx)
-	if err != nil || len(changed) == 0 {
+	if err != nil {
 		return nil, err
+	}
+	if len(changed) == 0 && len(edit.Paths) == 0 {
+		return nil, nil
+	}
+	if len(changed) == 0 { // the edit is to files that the user has staged and not committed yet
+		return nil, r.replaceIndex(ctx, next)
 	}
 	// The identity of the host is set on the command line because an agent can
 	// write another one into the repository's configuration.
@@ -230,7 +253,7 @@ func (r repo) commit(ctx context.Context, message string, paths, flags []string)
 	if _, err := committed.git(ctx, "", append([]string{"commit", "--quiet", "-m", message}, flags...)...); err != nil {
 		return nil, err
 	}
-	if err := r.replaceIndex(next); err != nil {
+	if err := r.replaceIndex(ctx, next); err != nil {
 		return changed, fmt.Errorf("the commit is made, but the index does not have it: %w", err)
 	}
 	return changed, nil
@@ -297,7 +320,7 @@ func (r repo) revert(ctx context.Context, sha, message string, paths []string) (
 	if err := r.git(ctx, "revert", "--no-commit", sha); err != nil {
 		return nil, errors.Join(ErrConflict, err, r.restore(ctx, paths))
 	}
-	reverted, err := r.commit(ctx, message, paths, nil)
+	reverted, err := r.commit(ctx, message, paths, Edit{}, nil)
 	if err != nil {
 		return nil, errors.Join(err, r.restore(ctx, paths))
 	}
