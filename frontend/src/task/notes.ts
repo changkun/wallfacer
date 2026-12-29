@@ -55,7 +55,7 @@ function waitsFor(dependencies: Dependency[]): Note | null {
   };
 }
 
-/** How long the server still starts a task after its date while “Implement” is off (`dateLasts`). */
+/** How long the server still starts a task after its date while the board starts nothing by itself (`dateLasts`). */
 const DATE_LASTS = 12 * 3600_000;
 
 function starts(at: string | undefined, now: number, implement: boolean, idleBy: string): Note | null {

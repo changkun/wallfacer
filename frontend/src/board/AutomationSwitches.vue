@@ -29,8 +29,8 @@ const saving = useAction(async (id: Automation, on: boolean) => {
 
 <template>
   <ul class="automation-switches">
-    <li v-for="a in possible" :key="a.id">
-      <span>
+    <li v-for="a in possible" :key="a.id" class="row">
+      <span class="row-main">
         <span class="row-title">{{ a.label }}</span>
         <details v-if="stopped.has(a.id)">
           <summary class="state state-warn">Stopped by an error, tries again soon</summary>
@@ -49,20 +49,8 @@ const saving = useAction(async (id: Automation, on: boolean) => {
   padding: 0;
   list-style: none;
 }
-.automation-switches li {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 9px 14px;
-}
-.automation-switches li + li {
-  border-top: 1px solid var(--rule);
-}
-.automation-switches li > span:first-child {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
+.automation-switches > .row:first-child {
+  border-top: none;
 }
 .automation-switches .row-title {
   white-space: normal;

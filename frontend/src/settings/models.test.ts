@@ -49,7 +49,7 @@ it('has a card for every account and says what is not installed', async () => {
   await open({ 'GET /api/config': () => config }, {}, missing);
   for (const name of ['OpenAI', 'Cursor', 'Other providers']) expect(state(name)).toBe('Not installed');
   expect(state('Claude')).not.toBe('Not installed');
-  expect(text(card('OpenAI'))).toContain('Codex is not installed');
+  expect(text(card('OpenAI'))).toContain('To install Codex, run');
   expect(text(card('OpenAI'))).toContain('npm install -g @openai/codex');
   expect(control('Install OpenCode').getAttribute('href')).toBe('https://opencode.ai/docs/');
   expect(text(card('Cursor'))).toContain('Cursor CLI is not at /nowhere/agent.');

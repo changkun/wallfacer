@@ -22,7 +22,8 @@ const copies = computed(() => storage.data.value?.copies ?? []);
 const shown = computed(() => (all.value ? copies.value : copies.value.slice(0, AT_FIRST)));
 const total = computed(() => copies.value.reduce((sum, c) => sum + c.bytes, storage.data.value?.others ?? 0));
 
-const isAtWork = (c: StoredCopy) => c.status === 'in_progress' || c.status === 'committing';
+/** Its files are here, and no agent works in them. */
+const isFreeable = (c: StoredCopy) => c.here && c.status !== 'in_progress' && c.status !== 'committing';
 const freeing = useAction(async (copy: StoredCopy) => {
   await call('DELETE /api/storage/{id}', { id: copy.task });
   await storage.reload();
@@ -46,7 +47,7 @@ const opening = useAction(async (copy: StoredCopy) => {
           <span class="row-help">{{ copy.name }} · last used {{ ago(copy.used_at, now) }}<template v-if="!copy.here"> · files deleted</template></span>
         </span>
         <span class="row-end">
-          <button v-if="copy.here && !isAtWork(copy)" type="button" class="btn quiet" :aria-label="`Free space: ${copy.title}`" :disabled="freeing.busy(copy.task)" @click="freeing.run(copy)">Free space</button>
+          <button v-if="isFreeable(copy)" type="button" class="btn quiet" :aria-label="`Free space: ${copy.title}`" :disabled="freeing.busy(copy.task)" @click="freeing.run(copy)">Free space</button>
           <span class="storage-size">{{ bytes(copy.bytes) }}</span>
         </span>
       </div>
@@ -56,7 +57,7 @@ const opening = useAction(async (copy: StoredCopy) => {
         <span class="row-end"><span class="storage-size">{{ bytes(value.others) }}</span></span>
       </div>
       <p v-if="!total" class="row row-help">No working copies.</p>
-      <template v-if="total" #foot>Changes are kept, and the files come back when the task continues.</template>
+      <template v-if="copies.some(isFreeable)" #foot><span class="row-help">“Free space” keeps the changes of a task.</span></template>
     </SettingsCard>
   </LoadState>
 </template>

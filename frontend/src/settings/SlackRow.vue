@@ -47,7 +47,7 @@ const disconnecting = useAction(async () => {
 </script>
 
 <template>
-  <div class="row row-stacks">
+  <div class="row">
     <span class="delivery-place">
       <span class="slack-logo"><LogoMark name="slack" plain :size="20" /></span>
       <span class="row-main">

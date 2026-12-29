@@ -38,7 +38,7 @@ const wrong = computed(() => starting.error.value || (props.connecting?.problem 
 </script>
 
 <template>
-  <div class="row row-stacks">
+  <div class="row" :class="{ 'row-stacks': asks }">
     <span class="row-main">
       <span class="row-title">{{ title }}</span>
       <span v-if="asks" class="row-help" role="status">

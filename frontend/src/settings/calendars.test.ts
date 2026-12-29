@@ -45,7 +45,7 @@ it('connects the calendar at an address, and forgets the address', async () => {
   await fill(field('iCal URL'), ' https://calendar.example.com/secret.ics ');
   await connect('iCal URL');
   expect(server.sent('POST /api/calendars/addresses')).toEqual([{ address: 'https://calendar.example.com/secret.ics', name: '' }]);
-  expect(text()).toContain('URL · calendar.example.com · Synced 5m ago');
+  expect(text()).toContain('iCal URL · calendar.example.com · Synced 5m ago');
   expect(textIn(field('iCal URL'))).toBe('');
 });
 

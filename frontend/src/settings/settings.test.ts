@@ -69,7 +69,7 @@ it('has the name of a setting and its value in a row, and what a 0 means while i
     'Parallel tasks per workspace', 'Parallel tests per workspace', 'Minutes between summaries', 'Critics', 'Maximum rounds', 'Token limit',
   ]);
   await fill(field('Minutes between'), '0');
-  expect(row('Minutes between')).toBe('Minutes between summaries Saved Only when a task stops');
+  expect(row('Minutes between')).toBe('Minutes between summaries Saved Only at the end');
 });
 
 it('keeps the computer awake or not, and says why it cannot', async () => {

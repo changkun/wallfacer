@@ -46,7 +46,8 @@ const restore = computed(() => {
         </template>
         <div class="row row-stacks">
           <span class="row-title backup-name">Folder</span>
-          <span v-if="now.folder" class="row-end backup-value">
+          <span v-if="!now.folder" class="row-end">Not set</span>
+          <span v-else class="row-end backup-value">
             <span class="path-line" :title="now.folder">{{ shortPath(now.folder) }}</span>
             <button type="button" class="btn quiet at-end" :aria-expanded="changing" @click="changing = !changing">{{ changing ? 'Cancel' : 'Change…' }}</button>
           </span>

@@ -148,7 +148,7 @@ export const PRODUCTION_PROBLEM: Record<ProductionProblem, string> = {
   no_command: 'The command could not be started.',
 };
 
-export const CALENDAR_KIND: Record<CalendarKind, string> = { address: 'URL', mac: 'Apple Calendar', google: 'Google' };
+export const CALENDAR_KIND: Record<CalendarKind, string> = { address: 'iCal URL', mac: 'Apple Calendar', google: 'Google' };
 
 /** Why an event of a calendar that can be written to is not changed here. */
 export const EVENT_FIXED: Record<EventFixed, string> = {
