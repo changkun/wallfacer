@@ -63,7 +63,7 @@ it('makes a backup and shows it when it is there', async () => {
   expect(isOff('Backing up…')).toBe(true);
   Object.assign(now, { making: false, last: MADE });
   await later();
-  expect(says()).toMatch(/Last backup.*wallfacer-mine-2026-12-26-090300\.zip.*12\.4 MB/);
+  expect(says()).toMatch(/Last backup.*12\.4 MB/);
   expect(says()).toContain(`wallfacer restore ${MADE.file}`);
   expect(isOff('Back up now')).toBe(false);
 });

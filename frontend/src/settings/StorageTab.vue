@@ -56,7 +56,7 @@ const opening = useAction(async (copy: StoredCopy) => {
         <span class="row-end"><span class="storage-size">{{ bytes(value.others) }}</span></span>
       </div>
       <p v-if="!total" class="row row-help">No working copies.</p>
-      <template v-if="total" #foot>Files are deleted after 7 days without use and restored when the task continues. Changes are kept.</template>
+      <template v-if="total" #foot>Changes are kept, and the files come back when the task continues.</template>
     </SettingsCard>
   </LoadState>
 </template>
