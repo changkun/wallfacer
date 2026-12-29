@@ -141,10 +141,10 @@ const tipAt = computed(() => {
   border-radius: var(--r-xs) var(--r-xs) 0 0;
   background: var(--ink-4);
 }
-.chart-day.last > .chart-bar {
+.chart-day.last > .chart-bar:not(.chart-bar--parts) {
   background: var(--accent); /* today */
 }
-.chart-bar.chart-bar--parts {
+.chart-bar--parts {
   display: flex;
   flex-direction: column-reverse;
   gap: 2px;
