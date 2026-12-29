@@ -105,9 +105,6 @@ const emit = defineEmits<{ fold: [] }>();
   writing-mode: vertical-rl;
   cursor: pointer;
 }
-.board-column__strip > :deep(svg) {
-  flex: none;
-}
 .board-column__strip:hover {
   background: var(--bg-hover);
 }

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// The name of a group with its mark and how many things are in it.
+// The heading of a group with its mark and how many things are in it.
 import { computed } from 'vue';
 import GroupMark from './GroupMark.vue';
 import type { Group } from './groups';
+import ListHead from './ListHead.vue';
 
 const props = withDefaults(defineProps<{
   of: Group<unknown>;
@@ -16,25 +17,5 @@ const number = computed(() => { const { all, shown } = props.of; return props.fi
 </script>
 
 <template>
-  <GroupMark :of="of" />
-  <component :is="tag" class="group-name">{{ of.name }}</component>
-  <span class="group-count" :title="spent">{{ number }}</span>
+  <ListHead :name="of.name" :count="number" :title="spent" :tag="tag"><GroupMark :of="of" /></ListHead>
 </template>
-
-<style scoped>
-.group-name {
-  margin: 0;
-  overflow: hidden;
-  font-size: var(--fs-base);
-  font-weight: var(--fw-medium);
-  color: var(--ink);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.group-count {
-  flex: none;
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-</style>
