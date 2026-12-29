@@ -212,7 +212,7 @@ const changed = (changes) => (page) => page.routeWebSocket('**/api/live*', (sock
       const it = await page.evaluate(async (address) => (await fetch(address, { headers: { Authorization: `Bearer ${window.__WALLFACER__.serverApiKey}` } })).json(), path + id)
         .catch((e) => { if (!page.isClosed()) throw e; });
       if (!it) return; // The stream came back while the page was closing.
-      const text = JSON.stringify({ ...it, ...change(Object.keys(it.worktree_paths)[0]) });
+      const text = JSON.stringify({ ...it, ...change(Object.keys(it.worktree_paths ?? {})[0]) });
       const head = Buffer.alloc(4);
       head.writeUInt32BE(number);
       socket.send(Buffer.concat([head, Buffer.from(`event: task-updated\ndata: ${text}\n\n`)]));
