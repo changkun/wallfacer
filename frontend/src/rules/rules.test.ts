@@ -125,8 +125,8 @@ describe('the settings of a workspace', () => {
   it('say which of them GitHub holds as well', async () => {
     underRules({ land: 'pull', review: 'person', owners_release: true, recorded: true });
     const dialog = await settings('one', { holders: { land: 'host', review: 'wallfacer', release: 'unknown' } });
-    expect([...dialog.querySelectorAll('.rule-list li')].map((li) => li.querySelector('.row-help')?.textContent)).toEqual([
-      'Also enforced on GitHub.', 'Not enforced on GitHub.', 'GitHub settings unknown.', undefined,
+    expect([...dialog.querySelectorAll('.rule-list li')].map((li) => li.querySelector('.row-end')?.textContent)).toEqual([
+      'Enforced on GitHub', 'Not enforced on GitHub', 'Unknown on GitHub', undefined,
     ]);
   });
 
