@@ -13,6 +13,8 @@ import (
 	"strings"
 
 	"latere.ai/x/pkg/cmdexec"
+
+	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 )
 
 // ErrMoved reports that a branch got commits which the new ones do not build on.
@@ -244,7 +246,7 @@ func holder(ctx context.Context, repo, branch string) (folder string, busy bool,
 // returnsTo reports whether a rebase or a bisect goes on in a folder that began
 // on the branch and ends there.
 func returnsTo(ctx context.Context, folder, branch string) (bool, error) {
-	dir, err := gitDir(ctx, folder)
+	at, err := gitfolder.Of(ctx, folder)
 	if err != nil {
 		return false, err
 	}
@@ -253,7 +255,7 @@ func returnsTo(ctx context.Context, folder, branch string) (bool, error) {
 		filepath.Join("rebase-apply", "head-name"): Local(branch),
 		"BISECT_START": branch,
 	} {
-		began, err := os.ReadFile(filepath.Join(dir, file))
+		began, err := os.ReadFile(filepath.Join(at.Own, file))
 		if err == nil && strings.TrimSpace(string(began)) == name {
 			return true, nil
 		}

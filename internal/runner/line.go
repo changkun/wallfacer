@@ -14,11 +14,11 @@ import (
 	"sync"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -346,8 +346,8 @@ func (n *line) tooLate(l *landing, late bool) error {
 // have the same name. A folder that is no repository is one by itself.
 func repositoryOf(ctx context.Context, folder string) string {
 	dir := folder
-	if common, err := cmdexec.Git(folder, "rev-parse", "--path-format=absolute", "--git-common-dir").WithContext(ctx).Output(); err == nil {
-		dir = common
+	if at, err := gitfolder.Of(ctx, folder); err == nil {
+		dir = at.Common
 	}
 	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
 		return resolved

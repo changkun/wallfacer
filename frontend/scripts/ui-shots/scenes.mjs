@@ -747,11 +747,25 @@ export async function visit(browser, base, name, { width, height, theme = 'light
   // A browser without a window refuses notifications whatever it is told, which most people's does not.
   await context.addInitScript((is) => Object.defineProperty(Notification, 'permission', { get: () => is }), scene.notifications ?? 'granted');
   const page = await context.newPage();
+  const close = async () => {
+    await page.unrouteAll({ behavior: 'ignoreErrors' }); // a request that a scene answers can still be under way
+    await context.close();
+  };
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('response', (r) => { if (r.status() >= 400 && r.status() !== scene.refused) errors.push(`${r.request().method()} ${new URL(r.url()).pathname} answered ${r.status()}`); });
   page.on('console', (m) => { if (m.type() === 'error' && !NO_FAULT.test(m.text())) errors.push(m.text()); });
+  try {
+    await comesUp(page, scene, base, errors);
+  } catch (e) {
+    await close(); // nobody else can: the caller gets no page
+    throw e;
+  }
+  return { page, errors, close };
+}
+
+async function comesUp(page, scene, base, errors) {
   await scene.before?.(page);
   await page.goto(base + scene.at, { waitUntil: 'load' });
   // The streams of the console stay open, so the page is never idle. It is
@@ -761,11 +775,6 @@ export async function visit(browser, base, name, { width, height, theme = 'light
   await page.waitForTimeout(400);
   await scene.open?.(page);
   await page.waitForTimeout(scene.settle ?? 300);
-  const close = async () => {
-    await page.unrouteAll({ behavior: 'ignoreErrors' }); // a request that a scene answers can still be under way
-    await context.close();
-  };
-  return { page, errors, close };
 }
 
 /** Runs work(item) over all items, a few at a time. */

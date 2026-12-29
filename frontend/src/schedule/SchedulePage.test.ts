@@ -118,7 +118,7 @@ test('the events are there when what waits cannot be loaded', async () => {
 test('a schedule that cannot be read is not called empty', async () => {
   await open([], { 'GET /api/schedule': new Refusal(500, 'The disk is full.') });
   expect(alerts()[0]).toContain('The events could not be loaded. The disk is full.');
-  expect(document.body.textContent).not.toContain('Nothing today');
+  expect(document.body.textContent).not.toContain('No events today');
 });
 
 test('a calendar that fails is named with the way to its settings, and the others are shown', async () => {

@@ -25,6 +25,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/folderlist"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
@@ -39,7 +40,7 @@ var errWorkLost = errors.New("the work of the task is gone")
 // repaired or removed.
 
 // isRepository reports whether a folder is in a repository that work can begin from.
-func isRepository(folder string) bool { return gitutil.HasCommits(folder) }
+func isRepository(folder string) bool { return !gitfolder.InNone(folder) && gitutil.HasCommits(folder) }
 
 // EnsureTaskWorktrees makes the recorded working copies of a task usable again. One that is
 // in order stays as it is, one that lost its link to its repository is linked again with its
@@ -200,7 +201,7 @@ func CopyOf(folder string, copies map[string]string) string {
 func (r *Runner) ensureCopy(t taskRecord, folder, dir, branch string, begin beginning, startOver bool) (copyMade, error) {
 	c := workcopy.Copy{Folder: folder, Dir: dir}
 	if c.State() == workcopy.Lost && (!isRepository(folder) || foldercopy.Is(dir)) {
-		return ensureFolderCopy(folder, dir, startOver)
+		return ensureFolderCopy(t.ctx, folder, dir, startOver)
 	}
 	err := c.Open(t.ctx)
 	if errors.Is(err, workcopy.ErrLost) {
@@ -225,7 +226,7 @@ func (r *Runner) ensureCopy(t taskRecord, folder, dir, branch string, begin begi
 // newCopy makes a working copy where there is none.
 func newCopy(ctx context.Context, folder, dir, branch string, begin beginning) (made copyMade, err error) {
 	if !isRepository(folder) {
-		return ensureFolderCopy(folder, dir, true)
+		return ensureFolderCopy(ctx, folder, dir, true)
 	}
 	if begin.commit == "" {
 		if begin.target, err = gitutil.DefaultBranch(folder); err != nil {
@@ -239,10 +240,10 @@ func newCopy(ctx context.Context, folder, dir, branch string, begin beginning) (
 }
 
 // ensureFolderCopy is ensureCopy for a folder that is in no repository.
-func ensureFolderCopy(folder, dir string, startOver bool) (copyMade, error) {
+func ensureFolderCopy(ctx context.Context, folder, dir string, startOver bool) (copyMade, error) {
 	_, err := os.Stat(dir)
 	switch {
-	case err == nil && isWorktreeRoot(dir):
+	case err == nil && gitfolder.IsTop(ctx, dir):
 		return copyMade{}, nil
 	case err == nil:
 		logger.Runner.Warn("the copy of a folder lost its history, which is made again", "folder", folder, "path", dir)
