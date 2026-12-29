@@ -5,6 +5,7 @@
 // before it. `files` came with its prompt: the name of each and what is in it.
 // `evidence` is what its agent shows for each requirement; a picture is a file in evidence/.
 // `hooks` are what the workspace has run on its work, a command or an agent that answers.
+// `review` is what other agents have found in it, each with a turn and a vote.
 //
 // A step is a kind and its parts: ['say', text], ['read', file], ['search', text,
 // folder], ['run', command, what it is for], ['edit', file, old, new],
@@ -13,10 +14,13 @@
 import { readFileSync } from 'node:fs';
 import { ROUTINE, TASK } from '../ids.mjs';
 import { day, later, minutesAgo } from './clock.mjs';
+import { MODEL } from './write-task.mjs';
 
 const text = (name) => readFileSync(new URL(`./texts/${name}.md`, import.meta.url), 'utf8').trim();
 const TESTS = ['run', 'go test ./...', 'Run all tests'];
 const PASSED = ['prints', 'ok  \ttally/internal/cli\t0.412s\nok  \ttally/internal/oauth\t0.040s\nok  \ttally/internal/store\t0.187s'];
+
+const FORMULA = { file: 'internal/report/csv.go', line: 22, says: 'The name of a project that begins with `=` runs as a formula when a spreadsheet opens the file.' };
 
 const TODAY = [
   {
@@ -98,16 +102,21 @@ const TODAY = [
           ['Write the CSV', 'Added tally export with one line for each day and project.'],
         ],
       },
-      {
-        kind: 'test', minutes: 7, cost: 0.24, pause: 4, answer: text('csv-test'),
-        steps: [['run', 'go test -v ./internal/report', 'Run the tests of the report'], ['run', 'go run . export', 'Export three weeks of entries']],
-        phases: [['Compare with tally week', 'The hours of three weeks of entries are the same in both commands.']],
-      },
     ],
     review: {
-      rounds: [text('csv-review-1'), text('csv-review-2'), text('csv-review-3')], end: 'max-turn', attacks: 2, byStatus: { unresolved: 1, withdrawn: 1 }, tokens: 38_400, cost: 0.42,
-      task: { review_outcome: 'attacks', review_unresolved: 1, review_headline: 'The name of a project that begins with `=` runs as a formula when the file is opened in a spreadsheet.' },
-      says: 'The review found 1 problem.',
+      method: 'consensus', minutes: 4, outcome: 'failed', problems: 3,
+      votes: [
+        {
+          model: MODEL.claude, outcome: 'failed', cost: 0.31,
+          requirements: [
+            { says: 'Names with commas and quotes stay as they are.', met: true },
+            { says: 'The hours equal those of `tally week`.', met: false, why: 'An entry that is still running counts in `tally week` and is missing here.' },
+          ],
+          faults: [FORMULA],
+        },
+        { model: MODEL.codex, outcome: 'failed', cost: 0.22, faults: [FORMULA, { file: 'internal/cli/export.go', line: 14, says: 'An error of the disk is not shown, so half a file looks like all of it.' }] },
+        { model: 'claude-sonnet-4-5', outcome: 'passed', cost: 0.09 },
+      ],
     },
   },
   {
@@ -132,7 +141,7 @@ const TODAY = [
         phases: [['Follow the plan', 'Added the address of the API and the line on the page.']],
       },
       {
-        agent: ['test', 'Testing', 'passed'], kind: 'test', minutes: 6, cost: 0.19, answer: 'The line comes when an entry starts and goes away after `tally stop`.\n\n**PASS**',
+        agent: ['tester', 'Tester', 'passed'], minutes: 6, cost: 0.19, answer: 'The line comes when an entry starts and goes away after `tally stop`.\n\n**PASS**',
         steps: [['run', 'go run . serve', 'Serve the page'], ['run', 'curl -i localhost:7171/api/running', 'Ask what is running'], TESTS, PASSED],
         phases: [['Try it in both states', 'With a running entry the page shows it. Without one the API answers with 204 and the line is hidden.']],
       },
@@ -143,9 +152,15 @@ const TODAY = [
       },
     ],
     review: {
-      rounds: [text('running-review-1')], end: 'cost-cap', attacks: 1, byStatus: { open: 1 }, tokens: 50_300, cost: 0.55,
-      task: { review_outcome: 'unfinished', review_reason: 'The token limit for reviews was reached before the reviewers were done.' },
-      says: 'The review was not finished. The token limit for reviews was reached before the reviewers were done.',
+      method: 'debate', minutes: 6, outcome: 'failed', problems: 2,
+      votes: [{
+        model: MODEL.codex, outcome: 'failed', cost: 0.55,
+        faults: [
+          { file: 'web/app.js', line: 27, says: 'The page goes on saying that a project is running after the server was stopped.', state: 'agreed', answer: 'Right, a request that fails must hide the line.' },
+          { file: 'web/app.js', line: 31, says: 'The page asks once a minute, so the line can be a minute late.', state: 'disputed', answer: 'The spec asks for once a minute.' },
+          { file: 'internal/api/server.go', line: 58, says: 'The API answers with 204 where the others answer with an empty list.', state: 'withdrawn', answer: 'There is one entry at most, so it is no list.' },
+        ],
+      }],
     },
   },
   {

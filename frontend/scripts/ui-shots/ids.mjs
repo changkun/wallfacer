@@ -5,12 +5,12 @@ export const TASK = {
   signIn: id('1'), // done, with everything that a task can have
   restore: id('2'),
   signOut: id('3'), // running
-  csv: id('4'), // waiting, with a review whose attack stands
+  csv: id('4'), // waiting, with a review that has found problems
   tags: id('5'), // failed
   signInPage: id('6'), // backlog, waits for another one
   month: id('7'), // backlog, scheduled
   importing: id('8'), // backlog
-  running: id('9'), // waiting, done by a workflow of one's own, with a review that is not finished
+  running: id('9'), // waiting, done by a workflow of one's own, with a debate about it
   links: id('a'), // done, made by a routine
 };
 export const ROUTINE = { links: id('b'), updates: id('c'), tidy: id('d') };

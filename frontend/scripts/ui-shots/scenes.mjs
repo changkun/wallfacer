@@ -312,10 +312,12 @@ const hooked = (own) => workspacesAre((workspace) => {
   const [folder] = workspace.folders;
   return { ...workspace, folders: [folder, `${folder}-site`], specs_at: { [folder]: specsIn('specs'), [`${folder}-site`]: specsIn('specs') }, hooks: { made: own ? [] : [INSTALL], done: [{ run: 'make test' }, { ask: 'Simplify it.', changes: true, minutes: 10 }], landing: [{ run: 'make lint', name: 'Lint' }, { run: 'npm --prefix frontend run test:unit -- --reporter=dot' }] }, hooks_of: own ? { [folder]: { landing: [{ run: 'make check' }] } } : {} };
 });
+/** What the workspace runs before work is merged, with this review. */
+const reviewedBy = (...review) => workspacesAre((workspace) => ({ ...workspace, hooks: { landing: [{ run: 'make lint', name: 'Lint' }, ...review] } }));
 const settingsOf = steps(pressIfShown('Open the navigation'), press(/^Workspace:/), press(/^Settings of/));
 // The disk is full, so nothing that is ready is accepted by itself.
 const rests = opens((state) => ({
-  ...state, automation: { ...state.automation, autotest: true, autosubmit: true },
+  ...state, automation: { ...state.automation, autosync: true, autosubmit: true },
   watcher_health: [{ name: 'auto-submit', healthy: false, failures: 3, last_reason: 'write tasks.json: no space left on device' }],
 }));
 const onGitHub = issuesOf(opens);
@@ -390,7 +392,18 @@ const lands = (page) => page.getByText('is paused:').first().waitFor({ state: 'a
 // too often without a person.
 // The work of a task is done, and the second of its checks runs.
 const aRun = (name, outcome) => ({ id: name, name, kind: 'command', moment: 'done', of: name, folder: '', trees: {}, started: now(), ended: outcome && now(), outcome });
-const checking = changed({ [TASK.csv]: () => ({ status: 'in_progress', is_test_run: false, updated_at: now(), hooks: [aRun('go vet ./...', 'passed'), aRun('make test'), aRun('Every command is documented', 'failed')] }) });
+const checking = changed({ [TASK.csv]: () => ({ status: 'in_progress', updated_at: now(), hooks: [aRun('go vet ./...', 'passed'), aRun('make test'), aRun('Every command is documented', 'failed')] }) });
+// The review of a task runs, or has passed it although one of its reviewers has something against it.
+const aReview = (more) => ({ ...aRun('Review'), kind: 'review', moment: 'landing', of: 'review', method: 'consensus', ...more });
+const underReview = changed({ [TASK.csv]: () => ({ status: 'in_progress', updated_at: now(), hooks: [aRun('make test', 'passed'), aReview({ answers: [{ turn: 3 }, { turn: 4 }, { turn: 5 }] })] }) });
+const VOTES = [
+  { model: 'claude-opus-5-6', outcome: 'passed' }, { model: 'gpt-5-codex', outcome: 'passed' },
+  { model: 'claude-sonnet-4-5', outcome: 'failed', faults: [{ file: 'internal/cli/export.go', line: 14, says: 'An error of the disk is not shown, so half a file looks like all of it.' }] },
+];
+const hasPassed = async (page) => {
+  await changed({ [TASK.csv]: () => ({ hooks: [aRun('make test', 'passed'), aReview({ id: 'passed', outcome: 'passed', ended: now(), since: 2, problems: 1, answers: VOTES.map(({ model, outcome }, i) => ({ turn: i + 3, model, outcome })) })] }) })(page);
+  await page.route('**/hooks/passed/verdict', (route) => route.fulfill({ json: { outcome: 'passed', votes: VOTES } }));
+};
 const from = (task, name) => ({ kind: 'task', task, name });
 const [exporter, runs] = [from(TASK.csv, 'Export the week as CSV'), from(TASK.running, 'Show what is running on the page')];
 const asks = { id: 'm1', from: exporter, asks: true, aside: true, sent: now(), text: 'Do you still rename `store.Hours`? The export is about to call it.' };
@@ -616,10 +629,13 @@ export const SCENES = {
   'task-check': { at: task(TASK.csv, 'overview'), open: steps(opened(/^make test/), opened(/^Every command/)) },
   'task-check-runs': { at: task(TASK.csv, 'overview'), before: checking, open: (page) => page.getByText('make test').first().waitFor() },
   'board-check-runs': { at: '/board', before: checking },
-  'task-review': { at: task(TASK.csv, 'overview'), open: steps(opened(/^Review/), opened(/^csv\.go:22/)) },
+  'task-review': { at: task(TASK.csv, 'overview'), open: opened(/^Review/) },
+  'task-review-runs': { at: task(TASK.csv, 'overview'), before: underReview, open: (page) => page.getByText('Reviewing').first().waitFor() },
+  'task-review-passed': { at: task(TASK.csv, 'overview'), before: hasPassed, open: opened(/^Review/) },
+  'task-review-debate': { at: task(TASK.running, 'overview'), open: opened(/^Review/) },
+  'task-review-ways': { at: task(TASK.csv), open: press('Other ways to review') },
   'task-workflow': { at: task(TASK.running, 'overview') },
   'task-workflow-activity': { at: task(TASK.running, 'activity') },
-  'task-review-unfinished': { at: task(TASK.running, 'overview'), open: opened(/^Review/) },
   'task-failed': { at: task(TASK.tags) },
   'task-backlog': { at: task(TASK.signInPage) },
   'task-starts-next': { at: task(TASK.signInPage), before: startsNext, open: (page) => page.getByText('Starts next').first().waitFor() },
@@ -852,6 +868,12 @@ export const SCENES = {
   'workspace-hooks-read': { at: '/board', before: bringsHooks(), open: steps(settingsOf, press(/^neutron\.yaml/)) },
   'workspace-hooks-fault': { at: '/board', before: bringsHooks({ hooks: {}, fault: 'Line 12 of neutron.yaml has the unknown key “comand”.' }), open: steps(settingsOf, press(/^neutron\.yaml/)) },
   'board-hooks-to-allow': { at: '/board', before: bringsHooks(), open: steps(pressIfShown(/^Waiting/), (page) => page.getByText('Hooks to allow').first().waitFor()) },
+  'board-review-runs': { at: '/board', before: underReview, open: steps(pressIfShown(/^In progress/), (page) => page.getByText('Reviewing').first().waitFor()) },
+  'workspace-review': { at: '/board', before: reviewedBy(), open: steps(settingsOf, choose('Review')) },
+  'workspace-review-one': { at: '/board', before: reviewedBy({ review: 'one', reviewers: ['opus'] }), open: steps(settingsOf, press('Options')) },
+  'workspace-review-consensus': { at: '/board', before: reviewedBy({ review: 'consensus', reviewers: ['opus', '', ''] }), open: steps(settingsOf, press('Options')) },
+  'workspace-review-debate': { at: '/board', before: reviewedBy({ review: 'debate' }), open: steps(settingsOf, press('Options')) },
+  'workspace-review-file': { at: '/board', before: bringsHooks({ hooks: { landing: [{ run: 'make check' }, { review: 'consensus', reviewers: ['opus', ''], all: true }] } }), open: steps(settingsOf, press(/^neutron\.yaml/)) },
   'workspace-teams': {
     at: '/board', before: onGitHub, wide: true,
     open: steps(press(/^Workspace:/), press(/^Settings of/), (page) => page.getByRole('switch', { name: 'Website' }).scrollIntoViewIfNeeded()),

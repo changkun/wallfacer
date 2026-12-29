@@ -13,6 +13,16 @@ prompt_tmpl: |-
 capabilities:
   - workspace.read
 `,
+  tester: `slug: tester
+title: Tester
+icon: test
+description: Tries the change by hand
+prompt_tmpl: |-
+  Start the program and try the change as a user would. Write no code. End
+  with PASS when it does what was asked, and with FAIL when it does not.
+capabilities:
+  - workspace.read
+`,
   'second-reader': `slug: second-reader
 title: Second reader
 icon: search
@@ -34,7 +44,7 @@ steps:
   - agent_slug: planner
   - agent_slug: impl
     input_from: planner
-  - agent_slug: test
+  - agent_slug: tester
     back_to: impl
     at_most: 3
     run_in_parallel_with:
@@ -42,7 +52,7 @@ steps:
   - agent_slug: second-reader
     optional: true
     run_in_parallel_with:
-      - test
+      - tester
 `,
 };
 
