@@ -146,7 +146,7 @@ func (c Change) Edit() gitcommit.Edit {
 func (c Change) Specs() []string {
 	paths := make([]string, len(c.turns))
 	for i, t := range c.turns {
-		paths[i] = t.rel()
+		paths[i] = t.Rel()
 	}
 	return paths
 }
@@ -207,7 +207,7 @@ func textsBelowSpecs(folder string) ([]string, error) {
 		if err != nil {
 			return err
 		}
-		if file := (File{Folder: folder, Abs: abs}).rel(); d.Type().IsRegular() && Is(file) {
+		if file := (File{Folder: folder, Abs: abs}).Rel(); d.Type().IsRegular() && Is(file) {
 			files = append(files, file)
 		}
 		return nil
@@ -223,7 +223,7 @@ func (c Change) in(texts map[string]string) (map[string]string, error) {
 	next := maps.Clone(texts)
 	statuses := map[string]Status{}
 	for _, t := range c.turns {
-		text, ok := next[t.rel()]
+		text, ok := next[t.Rel()]
 		if !ok {
 			errs = append(errs, fmt.Errorf("%s: %w", t.Path, fs.ErrNotExist))
 			continue
@@ -233,8 +233,8 @@ func (c Change) in(texts map[string]string) (map[string]string, error) {
 			errs = append(errs, fmt.Errorf("%s: %w", t.Path, err))
 			continue
 		}
-		next[t.rel()] = changed
-		if status := statusIn(changed); status != statusIn(texts[t.rel()]) {
+		next[t.Rel()] = changed
+		if status := statusIn(changed); status != statusIn(texts[t.Rel()]) {
 			statuses[t.Path] = status
 		}
 	}

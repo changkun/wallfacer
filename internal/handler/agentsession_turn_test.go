@@ -442,7 +442,7 @@ func TestAgentTurn_WritesAPage(t *testing.T) {
 func TestAgentTurn_CreateCommandScaffoldsTheSpec(t *testing.T) {
 	t.Parallel()
 	ws := t.TempDir()
-	const created = "specs/local/login-flow.md"
+	const created = "specs/default/login-flow.md"
 	f := newTurnFixture(t, []string{ws}, scriptedTurn{
 		stdout: agentReply("s1", "Drafted."),
 		onLaunch: func() {
@@ -468,6 +468,56 @@ func TestAgentTurn_CreateCommandScaffoldsTheSpec(t *testing.T) {
 	wantResponse(t, rec, http.StatusBadRequest, "chat_spec_without_title")
 	if n := len(f.agent.launches()); n != 1 {
 		t.Errorf("agent launched %d times, want 1: a refused command starts no turn", n)
+	}
+}
+
+// TestAgentTurn_CreatesWhereTheSpecsAre puts a new spec to the open ones of the workspace,
+// which are in its second folder here, and gives the agent, which works in the first, the
+// whole path. So does the spec that the agent asks for.
+func TestAgentTurn_CreatesWhereTheSpecsAre(t *testing.T) {
+	t.Parallel()
+	app, server := t.TempDir(), t.TempDir()
+	writeFanoutSpec(t, app, "ui/menu.md", "complete", "A menu.", nil, nil)
+	writeFanoutSpec(t, server, "api/users.md", "drafted", "Users.", nil, nil)
+	f := newTurnFixture(t, []string{app, server}, scriptedTurn{
+		stdout: agentSays("/spec-new specs/api/login-flow/tokens.md title=\"Tokens\"\nOf the login.") + agentReply("s1", "Drafted."),
+	})
+	f.sendAccepted(t, map[string]any{"message": "/create Login Flow"})
+
+	created := filepath.Join(server, "specs", "api", "login-flow.md")
+	if prompt := f.agent.launches()[0].Prompt; !strings.Contains(prompt, "[Focused spec: "+created+"]") {
+		t.Errorf("the agent is not told where %s is:\n%s", created, prompt)
+	}
+	for _, path := range []string{created, filepath.Join(server, "specs", "api", "login-flow", "tokens.md")} {
+		if _, err := os.Stat(path); err != nil {
+			t.Error(err)
+		}
+	}
+	if got := f.resumeInfo(t).FocusedSpec; got != "specs/api/login-flow.md" {
+		t.Errorf("the chat is about %q", got)
+	}
+}
+
+// TestAgentTurn_NamesTheSpecWhereItIs gives the agent a path at which the spec can be read,
+// also when it is archived or in another folder than the one it works in.
+func TestAgentTurn_NamesTheSpecWhereItIs(t *testing.T) {
+	t.Parallel()
+	app, server := t.TempDir(), t.TempDir()
+	writeFanoutSpec(t, app, "ui/menu.md", "drafted", "A menu.", nil, nil)
+	writeFanoutSpec(t, app, ".archive/ui/old.md", "archived", "An old menu.", nil, nil)
+	writeFanoutSpec(t, server, "api/users.md", "drafted", "Users.", nil, nil)
+	for spec, want := range map[string]string{
+		"specs/ui/menu.md":   "specs/ui/menu.md",
+		"specs/ui/old.md":    "specs/.archive/ui/old.md",
+		"specs/api/users.md": filepath.Join(server, "specs", "api", "users.md"),
+	} {
+		for _, message := range []string{"/summarize", "What is it?"} {
+			f := newTurnFixture(t, []string{app, server}, scriptedTurn{stdout: agentReply("s1", "Fine.")})
+			f.sendAccepted(t, map[string]any{"message": message, "focused_spec": spec})
+			if prompt := f.agent.launches()[0].Prompt; !strings.Contains(prompt, " "+want) {
+				t.Errorf("%s about %s does not name %s:\n%s", message, spec, want, prompt)
+			}
+		}
 	}
 }
 

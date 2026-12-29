@@ -338,7 +338,7 @@ func (t agentTurn) append(m agentsession.Message) {
 // number of the round, or 0 when no spec changed, and what the chat says of the finished spec.
 func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string, text string) (round int, finished string) {
 	if len(t.workspaces) > 0 {
-		for _, m := range agentsession.CreateRequestedSpecs(t.workspaces[0], said, t.focusedSpec, time.Now().UTC()) {
+		for _, m := range agentsession.CreateRequestedSpecs(t.workspaces, said, t.focusedSpec, time.Now().UTC()) {
 			t.append(m)
 		}
 	}

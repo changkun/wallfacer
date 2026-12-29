@@ -278,7 +278,7 @@ func runSpecNew(args []string) {
 	if len(rest) != 1 {
 		fmt.Fprintln(os.Stderr, "Usage: wallfacer spec new [flags] <path>")
 		fmt.Fprintln(os.Stderr, "")
-		fmt.Fprintln(os.Stderr, "Path must be under a track directory, e.g. specs/local/my-feature.md.")
+		fmt.Fprintln(os.Stderr, "Path must be under a track directory, e.g. specs/default/my-feature.md.")
 		fmt.Fprintln(os.Stderr, "Flags must come before the path (standard Go flag parsing).")
 		os.Exit(2)
 	}

@@ -181,8 +181,8 @@ func (f File) change(ctx context.Context, what string, t turn) error {
 	return nil
 }
 
-// rel is where the file is now, relative to its folder.
-func (f File) rel() string {
+// Rel is where the file is now, relative to its folder.
+func (f File) Rel() string {
 	rel, err := filepath.Rel(f.Folder, f.Abs)
 	if err != nil {
 		return f.Path

@@ -235,11 +235,11 @@ func TestAgentTurn_SpecIndexThatCannotBeUpdated(t *testing.T) {
 		}
 	}
 	const problem = ", but specs/README.md could not be updated. Add the spec to that file by hand."
-	want := []string{"Created specs/local/login-flow.md" + problem, "Created specs/local/cache.md" + problem}
+	want := []string{"Created specs/default/login-flow.md" + problem, "Created specs/local/cache.md" + problem}
 	if !slices.Equal(reported, want) {
 		t.Errorf("reported %q, want %q", reported, want)
 	}
-	for _, path := range []string{"specs/local/login-flow.md", "specs/local/cache.md"} {
+	for _, path := range []string{"specs/default/login-flow.md", "specs/local/cache.md"} {
 		if _, err := os.Stat(filepath.Join(ws, path)); err != nil {
 			t.Error(err)
 		}

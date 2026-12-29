@@ -43,7 +43,7 @@ func TestCommandRegistry_Expand(t *testing.T) {
 		"/unknown arg":                     nil,
 		"/status validated":                nil,
 	} {
-		got, ok := r.Expand(message, spec)
+		got, ok := r.Expand(message, spec, nil)
 		if ok != (want != nil) || !ok && got != message {
 			t.Errorf("Expand(%q) = %q, %v", message, got, ok)
 		}
@@ -61,7 +61,7 @@ func TestCommandRegistry_Expand(t *testing.T) {
 func TestSlashCreate_ExpandsToDirective(t *testing.T) {
 	r := NewCommandRegistry()
 
-	expanded, ok := r.Expand("/create Auth Refactor", "")
+	expanded, ok := r.Expand("/create Auth Refactor", "", nil)
 	if !ok {
 		t.Fatal("expected create to be recognized")
 	}
@@ -70,7 +70,7 @@ func TestSlashCreate_ExpandsToDirective(t *testing.T) {
 		t.Fatalf("expanded prompt is empty: %q", expanded)
 	}
 	first := strings.TrimSpace(lines[0])
-	want := `/spec-new specs/local/auth-refactor.md title="Auth Refactor"`
+	want := `/spec-new specs/default/auth-refactor.md title="Auth Refactor"`
 	if first != want {
 		t.Errorf("first line = %q, want %q", first, want)
 	}

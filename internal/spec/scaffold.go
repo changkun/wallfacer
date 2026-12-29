@@ -148,7 +148,7 @@ func ValidateSpecPath(path string) error {
 	}
 	parts := strings.Split(clean, "/")
 	if len(parts) < 3 || parts[0] != "specs" {
-		return fmt.Errorf("path must be under a track directory, e.g. specs/local/my-feature.md (got %q)", path)
+		return fmt.Errorf("path must be under a track directory, e.g. specs/default/my-feature.md (got %q)", path)
 	}
 	if strings.TrimSpace(parts[1]) == "" {
 		return fmt.Errorf("track directory (specs/<track>/...) is required")

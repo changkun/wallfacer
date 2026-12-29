@@ -201,6 +201,10 @@ The agent asks for a new spec with a line `/spec-new <path> title="…"` in its 
 
 With `/create <title>`, the server creates the file before the agent is asked, and a path that is taken gets a number.
 
+`spec.HomeOf` decides in which folder of the workspace and in which track a new spec is: where most open specs are, or else where most specs are. The instructions for a workspace without specs name the same track for the first one. A path that the agent chose keeps its track, and is in the folder of the spec that the chat is about, or else in the one that has the track.
+
+The agent works in the first folder. It is given the whole path of a spec in another one, and for an archived spec the place of its file.
+
 ### Rounds and Undo
 
 A turn that changed specs is a **round**. Its commit has the subject `<path>(plan): …` and the trailers `Plan-Round` and `Plan-Thread`. From these alone, `UndoRound` finds the newest round of a chat that was not yet undone, and reverts it in a new commit. Commits of other chats in between stay. Tasks that the round had dispatched are cancelled. If the revert has a conflict, nothing changes.

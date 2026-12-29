@@ -409,7 +409,7 @@ func (b *Board) prepareTurn(ctx context.Context, t *agentTurn) *refusal {
 // notice is for the chat, when the spec could not be listed.
 func (h *Handler) buildPrompt(ctx context.Context, t *agentTurn) (notice *agentsession.Message, refused *refusal) {
 	t.prompt = t.message
-	if expanded, ok := h.commandRegistry.Expand(t.message, t.focusedSpec); ok {
+	if expanded, ok := h.commandRegistry.Expand(t.message, t.whereIs(t.focusedSpec), t.workspaces); ok {
 		t.prompt = expanded
 	}
 	if strings.HasPrefix(strings.TrimSpace(t.prompt), "/spec-new") {
@@ -421,7 +421,7 @@ func (h *Handler) buildPrompt(ctx context.Context, t *agentTurn) (notice *agents
 		}
 	} else if t.focusedSpec != "" && !strings.HasPrefix(strings.TrimSpace(t.message), "/") {
 		// A command names the spec in its own words.
-		t.prompt = specLine(t.focusedSpec) + t.prompt
+		t.prompt = specLine(t.whereIs(t.focusedSpec)) + t.prompt
 	}
 
 	t.prompt = t.conversation.Files().Tell(comments.Say(t.prompt, t.comments), t.files)
@@ -458,7 +458,7 @@ func (t *agentTurn) createNamedSpec() (notice *agentsession.Message, refused *re
 		return nil, &refusal{failure: failNoWorkspace}
 	}
 	now := time.Now().UTC()
-	rest, path, err := agentsession.CreateNamedSpec(t.prompt, t.workspaces[0], now)
+	rest, path, err := agentsession.CreateNamedSpec(t.prompt, t.workspaces, now)
 	switch {
 	case err != nil && path != "":
 		note := agentsession.Note(agentsession.DirectiveProblem(path, err), path, "")
@@ -470,9 +470,22 @@ func (t *agentTurn) createNamedSpec() (notice *agentsession.Message, refused *re
 	case err != nil:
 		return nil, &refusal{failure: failChatSpecCommand, cause: err}
 	}
-	t.prompt = specLine(path) + rest
+	t.prompt = specLine(t.whereIs(path)) + rest
 	t.focusedSpec = cmp.Or(t.focusedSpec, path)
 	return notice, nil
+}
+
+// whereIs returns the path at which the agent finds a spec. It works in the first folder,
+// and an archived spec is not where its name says.
+func (t agentTurn) whereIs(path string) string {
+	f, found := spec.Find(t.workspaces, path)
+	switch {
+	case !found:
+		return path
+	case f.Folder != t.workspaces[0]:
+		return f.Abs
+	}
+	return f.Rel()
 }
 
 func specLine(path string) string { return "[Focused spec: " + path + "]\n\n" }

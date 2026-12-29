@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -260,25 +259,17 @@ func firstSentence(body string) string {
 	return strings.TrimSpace(sentence.String())
 }
 
-// resolveUniqueSpecPath returns a spec path whose absolute form under
-// `workspace` does not yet exist. If `specPath` collides with an
-// existing file, numeric suffixes (`-2`, `-3`, …) are appended to the
-// filename stem until a free slot is found. Returns the original path
-// unchanged when there is no collision, and gives up after 99 tries.
-func resolveUniqueSpecPath(workspace, specPath string) string {
-	base := filepath.Base(specPath)
-	dir := filepath.Dir(specPath)
-	stem := strings.TrimSuffix(base, filepath.Ext(base))
-	ext := filepath.Ext(base)
+// resolveUniqueSpecPath returns a path that no spec of the folders has, live or archived.
+// When specPath is taken, the filename gets a number: -2, -3 and so on, up to 99.
+func resolveUniqueSpecPath(folders []string, specPath string) string {
+	ext := filepath.Ext(specPath)
+	stem := strings.TrimSuffix(specPath, ext)
 	try := specPath
 	for n := 2; n < 100; n++ {
-		abs := filepath.Join(workspace, try)
-		if _, err := os.Stat(abs); os.IsNotExist(err) {
+		if _, taken := spec.Find(folders, try); !taken {
 			return try
 		}
-		try = filepath.ToSlash(
-			filepath.Join(dir, fmt.Sprintf("%s-%d%s", stem, n, ext)),
-		)
+		try = fmt.Sprintf("%s-%d%s", stem, n, ext)
 	}
 	return try
 }
@@ -290,13 +281,13 @@ var (
 )
 
 // CreateNamedSpec creates the spec that a message asks for in its first line,
-// /spec-new, as the command /create does. It returns the message without that
-// line, so that the agent does not repeat it, and the path of the spec. A
-// message that asks for none comes back as it is.
+// /spec-new, as the command /create does, in the folder that [spec.HomeOf] names. It
+// returns the message without that line, so that the agent does not repeat it, and the
+// path of the spec. A message that asks for none comes back as it is.
 //
 // A path that is taken gets a number. An error next to a path is
 // ErrSpecNotListed: the spec was created.
-func CreateNamedSpec(message, workspace string, now time.Time) (rest, path string, err error) {
+func CreateNamedSpec(message string, folders []string, now time.Time) (rest, path string, err error) {
 	head, rest, _ := strings.Cut(strings.TrimLeft(message, " \t\r\n"), "\n")
 	if !strings.HasPrefix(head, "/spec-new") {
 		return message, "", nil
@@ -309,8 +300,8 @@ func CreateNamedSpec(message, workspace string, now time.Time) (rest, path strin
 	if base := filepath.Base(d.Path); strings.TrimSuffix(base, filepath.Ext(base)) == "" {
 		return message, "", ErrSpecWithoutTitle
 	}
-	d.Path = resolveUniqueSpecPath(workspace, d.Path)
-	err = scaffoldDirective(workspace, *d, now)
+	d.Path = resolveUniqueSpecPath(folders, d.Path)
+	err = scaffoldDirective(spec.HomeOf(folders, spec.Track(d.Path)).Folder, *d, now)
 	if err != nil && !errors.Is(err, ErrSpecNotListed) {
 		return message, "", err
 	}
@@ -318,9 +309,13 @@ func CreateNamedSpec(message, workspace string, now time.Time) (rest, path strin
 }
 
 // CreateRequestedSpecs creates the specs that an agent asked for in what it said,
-// in the workspace. It returns a message for the chat about each that was not
-// created, or not listed. One that fails does not stop the others.
-func CreateRequestedSpecs(workspace string, said []string, focused string, now time.Time) []Message {
+// in the folder of the spec that the chat is about, or else in the one that has the track.
+// It returns a message for the chat about each that was not created, or not listed. One
+// that fails does not stop the others.
+func CreateRequestedSpecs(folders []string, said []string, focused string, now time.Time) []Message {
+	if about, found := spec.Find(folders, focused); found {
+		folders = []string{about.Folder}
+	}
 	scanner := &directiveScanner{}
 	for _, text := range said {
 		for line := range strings.SplitSeq(text, "\n") {
@@ -329,7 +324,7 @@ func CreateRequestedSpecs(workspace string, said []string, focused string, now t
 	}
 	var problems []Message
 	for _, d := range scanner.found() {
-		if err := scaffoldDirective(workspace, d, now); err != nil {
+		if err := scaffoldDirective(spec.HomeOf(folders, spec.Track(d.Path)).Folder, d, now); err != nil {
 			problems = append(problems, Note(DirectiveProblem(d.Path, err), focused, ""))
 		}
 	}

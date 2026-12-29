@@ -11,6 +11,8 @@ import (
 	"strings"
 	"text/template"
 	"unicode"
+
+	"latere.ai/x/wallfacer/internal/spec"
 )
 
 // slugMaxLen caps the length of slugs produced by [Slugify] so the
@@ -159,13 +161,17 @@ func (r *CommandRegistry) Commands() []Command {
 // expandData holds the template variables for slash command expansion.
 type expandData struct {
 	FocusedSpec string
+	folders     []string
 	Args        string
 	WordLimit   string
 }
 
-// Expand turns a command that an agent answers into what the agent is asked. Any other
-// input is returned as it is, with false.
-func (r *CommandRegistry) Expand(input, focusedSpec string) (string, bool) {
+// Track is where a new spec of the workspace goes.
+func (d expandData) Track() string { return spec.HomeOf(d.folders, "").Track }
+
+// Expand turns a command that an agent answers into what the agent is asked about a spec,
+// or about the folders of the workspace. Any other input is returned as it is, with false.
+func (r *CommandRegistry) Expand(input, focusedSpec string, folders []string) (string, bool) {
 	input = strings.TrimSpace(input)
 	command, args, _ := r.In(input)
 	name, def := command.Name, r.commands[command.Name]
@@ -175,6 +181,7 @@ func (r *CommandRegistry) Expand(input, focusedSpec string) (string, bool) {
 
 	data := expandData{
 		FocusedSpec: focusedSpec,
+		folders:     folders,
 		Args:        args,
 		WordLimit:   "200", // default
 	}

@@ -27,7 +27,7 @@ type CommitMessageGenerator func(ctx context.Context, data prompts.CommitData) (
 // message, so that the first line has the scope `(plan)`. What the agent answers beside the
 // message is taken away by sanitizeAgentCommitMessage.
 const planCommitScopeInstruction = "This commit changes specs only. " +
-	"Write `(plan)` before the colon of the first line, as in `specs/local/auth(plan): add OAuth breakdown`, " +
+	"Write `(plan)` before the colon of the first line, as in `<path>(plan): add OAuth breakdown`, " +
 	"and keep the text below it under 400 characters.\n\n"
 
 // planSubjectScopeRe matches a scope-prefixed subject `<path>: <rest>` so we

@@ -24,7 +24,7 @@ func (f File) files() ([]File, error) {
 			return err
 		}
 		below := File{Folder: f.Folder, Abs: path}
-		below.Path = LogicalPath(below.rel())
+		below.Path = LogicalPath(below.Rel())
 		files = append(files, below)
 		return nil
 	})
@@ -38,7 +38,7 @@ func (f File) files() ([]File, error) {
 func placed(files []File, place func(string) string) map[string]string {
 	moved := make(map[string]string, len(files))
 	for _, f := range files {
-		if from, to := f.rel(), place(f.rel()); from != to {
+		if from, to := f.Rel(), place(f.Rel()); from != to {
 			moved[from] = to
 		}
 	}

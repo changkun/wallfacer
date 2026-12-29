@@ -17,7 +17,7 @@ On the left is the list, on the right what is open: a spec, the roadmap of a fol
 
 In a window narrower than 900 pixels, the list and the open page take turns: **All specs** leads back to the list, and **What comes next** above the list to [what you can go on with](#what-comes-next).
 
-In a workspace without specs, **Write a spec** opens the chat with `/create`. Add what it is about and send it.
+In a workspace without specs, **Write a spec** opens the chat with `/create`. Add what it is about and send it. A new spec goes to the directory under `specs/` that has most open specs, in the folder of the workspace where that is. The first one goes to `specs/default/`.
 
 ## What comes next
 
