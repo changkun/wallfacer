@@ -17,15 +17,14 @@ import PageFrame from '../ui/PageFrame.vue';
 import { useShortcuts } from '../ui/shortcuts';
 import StateGlyph from '../ui/StateGlyph.vue';
 import ChangedCode from './ChangedCode.vue';
-import { nextFor, type Step } from './next';
 import ReadingView from './ReadingView.vue';
 import SpecFacts from './SpecFacts.vue';
 import SpecFile from './SpecFile.vue';
 import SpecMenu from './SpecMenu.vue';
 import { canBreakDown, nameOf, statusOf } from './specStatus';
 import { specText } from './specText';
+import { useSpecSteps } from './steps';
 import { toSend } from './threads';
-import { useSpecActions } from './useSpecActions';
 import { useSpecFile } from './useSpecFile';
 
 const props = defineProps<{ path: string; folder: string }>();
@@ -35,7 +34,7 @@ const specs = useSpecStore();
 const tasks = useTaskStore();
 const chats = useChatStore();
 const comments = useThreadStore();
-const actions = useSpecActions();
+const { actions, steps, nextOf } = useSpecSteps();
 
 const file = useSpecFile(props.folder, props.path);
 const content = computed(() => specText(file.data.value ?? ''));
@@ -49,29 +48,15 @@ const task = computed(() => (linked.value ? tasks.find(linked.value) : null));
 watch(linked, (id) => { if (id && tasks.find(id) === undefined) tasks.load(id).catch(() => { /* It stays unknown. */ }); }, { immediate: true });
 
 const changed = computed(() => (spec.value ? specs.changesOf(spec.value) : undefined));
-const waitsFor = computed(() => (spec.value?.blocked_by ?? []).map((path) => {
-  const other = specs.find(path, props.folder);
-  return other ? nameOf(other) : path;
-}));
-const next = computed(() => (spec.value ? nextFor(spec.value, { task: task.value, waitsFor: waitsFor.value }) : null));
+const next = computed(() => (spec.value ? nextOf(spec.value) : null));
 /** Nobody has to describe what an agent is writing now. */
 const reason = computed(() => (next.value && !next.value.step && chats.busy ? undefined : next.value?.reason));
 const more = ref(false);
 /** They go to an agent before the spec goes on, so a phone has them at its foot. */
 const unsent = computed(() => toSend(comments.of(''), props).length > 0);
 
-const STEPS: Record<Step, { label: string; /** What the button does, where its word does not say it. */ hint?: string; run: (spec: Spec) => unknown }> = {
-  validate: { label: 'Validate', hint: 'Mark it as ready to dispatch', run: actions.validate },
-  dispatch: { label: 'Dispatch', hint: 'Put it on the board (D)', run: actions.dispatch },
-  reopen: { label: 'Reopen', hint: 'Make it a draft again', run: actions.reopen },
-  dismiss: { label: 'Dismiss', hint: 'Mark as up to date', run: actions.keepAsIs },
-  'open-task': { label: 'Open task', run: () => router.push(taskLink(linked.value)) },
-  complete: { label: 'Complete', hint: 'Without a check', run: actions.markComplete },
-  unlink: { label: 'Unlink', run: actions.clearLink },
-  'add-header': { label: 'Add header', hint: 'Needed to validate and dispatch it', run: actions.addHeader },
-};
-const main = computed(() => (next.value?.step ? STEPS[next.value.step] : null));
-const other = computed(() => (next.value?.other ? STEPS[next.value.other] : null));
+const main = computed(() => (next.value?.step ? steps[next.value.step] : null));
+const other = computed(() => (next.value?.other ? steps[next.value.other] : null));
 
 useShortcuts({
   dispatch: () => { if (spec.value?.dispatchable && !actions.busy()) void actions.dispatch(spec.value); },
