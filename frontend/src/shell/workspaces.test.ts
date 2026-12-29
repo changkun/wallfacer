@@ -7,11 +7,12 @@ import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useToastStore } from '../ui/toast';
 import { anOrganization, chess, joined } from '../../tests/organizations';
-import { alerts, aWorkspace, connection, control, FakeStream, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf, type Answers } from '../../tests/page';
+import { alerts, aWorkspace, connection, control, FakeStream, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, windowIs, wordsOf, type Answers } from '../../tests/page';
 import { aRepository } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
 import { useTaskStore } from '../stores/tasks';
 import type { Repository } from '../shipping/facts';
+import AppLayout from './AppLayout.vue';
 import BranchMenu from './BranchMenu.vue';
 import WorkspaceBranches from './WorkspaceBranches.vue';
 import WorkspaceMenu from './WorkspaceMenu.vue';
@@ -99,9 +100,10 @@ describe('the list of workspaces', () => {
   });
 
   it('is asked for when a workspace is open that is not in it', async () => {
-    const server = serve({ 'GET /api/workspaces': { workspaces: [one, { ...two, id: 'four', name: 'new here' }] } });
-    await show(WorkspaceMenu, { pinia, props: { collapsed: false } });
-    expect(server.sent('GET /api/workspaces')).toEqual([]);
+    let all = [one];
+    serve({ 'GET /api/workspaces': () => ({ workspaces: all }) });
+    await show(AppLayout, { pinia });
+    all = [one, { ...two, id: 'four', name: 'new here' }];
     openWorkspace('four', two.folders);
     await settle();
     expect(control('Workspace: new here')).toBeTruthy();
@@ -124,12 +126,14 @@ describe('the list of workspaces', () => {
     expect(control('Settings of app (~/old)')).toBeTruthy();
   });
 
-  it('is asked for again when another one was opened, which then comes first', async () => {
-    const server = serve({ 'GET /api/workspaces': { workspaces: [two, one, empty] } });
-    await show(WorkspaceMenu, { pinia, props: { collapsed: false } });
+  it.each([390, 1200])('is asked for again when another one was opened, which then comes first, %ipx wide', async (width) => {
+    windowIs(width);
+    let all = [one, two, empty];
+    serve({ 'GET /api/workspaces': () => ({ workspaces: all }) });
+    await show(AppLayout, { pinia });
+    all = [two, one, empty];
     openWorkspace('two', two.folders);
     await settle();
-    expect(server.sent('GET /api/workspaces')).toHaveLength(1);
     expect(useWorkspacesStore().workspaces[0].id).toBe('two');
   });
 

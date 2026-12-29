@@ -11,16 +11,18 @@ import { useOpenFolder } from './openFolder';
 const ui = useUiStore();
 const organizations = useOrganizationsStore();
 const openFolder = useOpenFolder();
-const path = computed(() => ui.folderToGive);
-const close = () => { ui.folderToGive = ''; };
-const opening = useAction((organization: string) => openFolder(path.value, organization), { failed: 'The folder was not opened.', inline: true });
+const folder = computed(() => ui.folderToGive);
+const close = () => { ui.folderToGive = null; };
+const opening = useAction(async (organization: string) => {
+  if (folder.value) await openFolder(folder.value.path, { organization, look: folder.value.look });
+}, { failed: 'The folder was not opened.', inline: true });
 async function give(organization: string) {
   if (await opening.run(organization)) close();
 }
 </script>
 
 <template>
-  <AppDialog :open="path !== ''" title="Owner" :description="shortPath(path)" @close="close">
+  <AppDialog :open="!!folder" title="Owner" :description="folder ? shortPath(folder.path) : ''" @close="close">
     <p v-if="opening.error.value" class="whose__error" role="alert">{{ opening.error.value }}</p>
     <div class="card"><div class="rows">
       <button v-for="o in [...organizations.list, ONLY_YOU]" :key="o.id" type="button" class="row clickable whose__row" :disabled="opening.busy()" @click="give(o.id)">

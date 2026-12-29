@@ -253,8 +253,20 @@ loaded looks as if it were loading (`LoadState`), and one that has content keeps
 server is back, and then loads whatever failed for lack of an answer, without a
 press (`onReturn`).
 
-Without a workspace, pages that need one show the first steps
-(`FirstRunPage.vue`); Settings and Docs stay open.
+**Without a workspace** the first page (`FirstRunPage.vue`) is in the place of those that need one,
+and the frame leads nowhere that would be empty: the rail has the product (`BrandHome.vue`)
+where the workspace was, and the menu with Settings and Docs. There is no top bar, for it would name
+a page that is not there. A phone has no bar at its foot, and the sheet has the same as the rail.
+
+The first page has one main button. It opens the repository in which the server was started
+(`FoundFolder.vue`), which is shown with its path and its branch. Below stands what happens then: an
+agent looks through it and proposes three tasks. That is `/next` in the chat, sent with the same press.
+It is only announced, and only done, while there is code and a model is connected. Another folder is behind a quiet
+button; opening that starts no agent, because nothing there says so. Where no repository was found the main button is
+**Open folder…**, and no field for a path is there before somebody asks for it.
+
+The workspaces of the computer are below. On a phone they come first: its person is not where the
+folders are, and goes on with what is there.
 
 ## Layers
 

@@ -1,13 +1,11 @@
-// Opening a folder: in the menu of workspaces, from the search and on the first
-// page. The folder window is always a stand-in for the answer of the server.
+// Opening a folder in the menu of workspaces and from the search. The folder window is always a stand-in for the answer of the server.
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Workspace } from '../api/types';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useToastStore } from '../ui/toast';
 import { anOrganization, chess, joined } from '../../tests/organizations';
-import { alerts, aWorkspace, control, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf, type Said } from '../../tests/page';
-import FirstRunPage from './FirstRunPage.vue';
+import { alerts, aWorkspace, control, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
 import WhoseWorkspace from './WhoseWorkspace.vue';
 import WorkspaceMenu from './WorkspaceMenu.vue';
 
@@ -192,81 +190,14 @@ describe('the menu of workspaces', () => {
   });
 });
 
-describe('the first page', () => {
-  const path = () => document.querySelector<HTMLInputElement>('input')!;
-  beforeEach(() => { openWorkspace(''); });
-
-  it('asks for a folder, and opens the one that is chosen', async () => {
-    useWorkspacesStore().workspaces = [];
-    const server = serve({ 'POST /api/workspaces/pick-folder': { path: '/Users/me/new' }, 'POST /api/workspaces/open': opened, 'GET /tasks': [] });
-    const { host } = await show(FirstRunPage, { pinia });
-    expect(host.querySelector('h1')!.textContent).toBe('Get started');
-    expect(host.textContent).not.toContain('Recent');
-    await press('Open folder…');
-    expect(server.sent('POST /api/workspaces/open')).toEqual([{ path: '/Users/me/new' }]);
-    expect(useWorkspacesStore().activeId).toBe('new');
-  });
-
-  it('offers the repository that Wallfacer was started in, unless it has a workspace', async () => {
-    const store = useWorkspacesStore();
-    store.workspaces = [];
-    store.startedIn = '/Users/me/new';
-    const server = serve({ 'POST /api/workspaces/open': opened, 'GET /tasks': [] });
-    const { router } = await show(FirstRunPage, { pinia });
-    expect(control('Browse…')).toBeTruthy();
-    await press('Open ~/new');
-    expect(server.sent('POST /api/workspaces/open')).toEqual([{ path: '/Users/me/new' }]);
-    expect(router.currentRoute.value.path).toBe('/chat');
-    store.workspaces = [opened.workspace as Workspace];
-    await settle();
-    expect(() => control('Open ~/new')).toThrow();
-  });
-
-  it('opens a path that is typed, or says what is wrong with it', async () => {
-    let answer: Said<'POST /api/workspaces/open'> = new Refusal(400, 'This path leads to a file.', 'folder_is_file');
-    const server = serve({ 'POST /api/workspaces/open': () => answer, 'GET /tasks': [] });
-    await show(FirstRunPage, { pinia });
-    expect((control('Open') as HTMLButtonElement).disabled).toBe(true);
-    await fill(path(), '~/notes.txt');
-    await press('Open');
-    expect(alerts()).toEqual(['The folder was not opened. This path leads to a file.']);
-    answer = opened;
-    await fill(path(), '~/new');
-    await press('Open');
-    expect(alerts()).toEqual([]);
-    expect(server.sent('POST /api/workspaces/open')).toEqual([{ path: '~/notes.txt' }, { path: '~/new' }]);
-  });
-
-  it('asks for the path where there is no folder window', async () => {
-    serve({ 'POST /api/workspaces/pick-folder': noWindow });
-    const { host } = await show(FirstRunPage, { pinia });
-    await press('Open folder…');
-    expect(() => control('Open folder…')).toThrow();
-    expect(host.textContent).toContain('Enter the path of a folder');
-    expect(document.activeElement).toBe(path());
-  });
-
-  it('lists the workspaces there are', async () => {
-    const server = serve({ 'POST /api/workspaces/two/open': aWorkspace('two', all[1].folders), 'GET /tasks': [] });
-    const { host } = await show(FirstRunPage, { pinia });
-    expect(host.textContent).toContain('Recent');
-    expect(host.textContent).toContain('~/work/shop');
-    await press(/^site/);
-    expect(server.calls[0].call).toBe('POST /api/workspaces/two/open');
-  });
-
-  it('leads to the settings of a workspace that has no folder, to give it one', async () => {
-    useWorkspacesStore().workspaces = [all[0], { ...all[1], folders: [] }];
-    serve({});
-    const { router } = await show(FirstRunPage, { pinia });
-    await press(/^site/);
-    expect(router.currentRoute.value.fullPath).toBe('/settings?tab=workspace&of=two');
-  });
-});
-
 describe('a folder of a new workspace, with several organizations', () => {
   const needed = new Refusal(409, 'Say to whom it belongs.', 'workspace_organization_needed');
-  const Page = { components: { FirstRunPage, WhoseWorkspace }, template: '<FirstRunPage /><WhoseWorkspace />' };
+  const Page = { components: { WorkspaceMenu, WhoseWorkspace }, template: '<WorkspaceMenu :collapsed="false" /><WhoseWorkspace />' };
+  const typePath = async () => {
+    await press(/^Workspace: app/);
+    await fill(field(), '/Users/me/new');
+    await key(field(), 'Enter');
+  };
   const whose = () => document.querySelector('[role="dialog"]');
 
   it('is given to one of them, or to nobody', async () => {
@@ -275,8 +206,7 @@ describe('a folder of a new workspace, with several organizations', () => {
       'POST /api/workspaces/open': (body: { organization?: string }) => (body.organization === undefined ? needed : opened),
     });
     const { router } = await show(Page, { pinia });
-    await fill(document.querySelector('input')!, '/Users/me/new');
-    await press('Open');
+    await typePath();
     expect(alerts()).toEqual([]);
     expect([...whose()!.querySelectorAll('.row')].map(wordsOf)).toEqual(['Acme', 'Chess club', 'Only you']);
     expect(whose()!.textContent).toContain('~/new');
@@ -289,8 +219,7 @@ describe('a folder of a new workspace, with several organizations', () => {
   it('is not opened when the question is left, and says why it was not', async () => {
     serve({ ...list(false), 'GET /api/organizations': joined([anOrganization(), chess()]), 'POST /api/workspaces/open': (body: { organization?: string }) => (body.organization === undefined ? needed : new Refusal(422, 'The folder is gone.')) });
     await show(Page, { pinia });
-    await fill(document.querySelector('input')!, '/Users/me/new');
-    await press('Open');
+    await typePath();
     await press('Only you');
     expect(alerts()).toEqual(['The folder was not opened. The folder is gone.']);
     await press('Close');

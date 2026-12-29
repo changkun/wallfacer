@@ -10,6 +10,7 @@ import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { usePrefsStore } from '../stores/prefs';
 import { useUiStore } from '../stores/ui';
 import AccountMenu from './AccountMenu.vue';
+import BrandHome from './BrandHome.vue';
 import RailLink from './RailLink.vue';
 import RunningList from './RunningList.vue';
 import WorkspaceBranches from './WorkspaceBranches.vue';
@@ -17,7 +18,7 @@ import WorkspaceMenu from './WorkspaceMenu.vue';
 import { SHELF_PAGES, WAY_PAGES, pageOf } from './nav';
 import { usePageSigns } from './pageSigns';
 
-defineProps<{ collapsed: boolean }>();
+defineProps<{ collapsed: boolean; /** None is open: the product stands in its place, and there are no pages. */ noWorkspace?: boolean }>();
 const emit = defineEmits<{ toggle: [] }>();
 
 const route = useRoute();
@@ -34,7 +35,8 @@ const signs = usePageSigns();
     class="app-rail" :class="{ 'app-rail--fold': collapsed }" :data-theme="prefs.groundMode" aria-label="Navigation"
   >
     <div class="rail-head">
-      <WorkspaceMenu :collapsed="collapsed" />
+      <BrandHome v-if="noWorkspace" :folded="collapsed" />
+      <WorkspaceMenu v-else :collapsed="collapsed" />
       <button
         type="button" class="icon-btn rail-fold-btn" :aria-expanded="!collapsed"
         :title="collapsed ? 'Expand navigation' : 'Collapse navigation'"
@@ -43,7 +45,7 @@ const signs = usePageSigns();
       <WorkspaceBranches v-if="workspace.id" :folded="collapsed" />
     </div>
 
-    <nav v-marker class="rail-nav" aria-label="Pages">
+    <nav v-if="!noWorkspace" v-marker class="rail-nav" aria-label="Pages">
       <div class="rail-group">
         <button
           type="button" class="nav-btn" :title="`Search and run commands (${hint('palette')})`"

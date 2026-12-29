@@ -12,6 +12,7 @@ import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useUiStore } from '../stores/ui';
 import AccountMenu from './AccountMenu.vue';
+import BrandHome from './BrandHome.vue';
 import { MENU_PAGES, PHONE_PAGES, SHELF_PAGES, pageOf } from './nav';
 import { usePageSigns } from './pageSigns';
 import PageTile from './PageTile.vue';
@@ -51,6 +52,7 @@ function search() {
         <WorkspaceMenu :collapsed="false" />
         <WorkspaceBranches />
       </div>
+      <BrandHome v-else class="more__home" @click="close" />
       <RunningList />
       <nav class="more__pages" aria-label="Pages">
         <PageTile v-for="p in pages" :key="p.id" class="more__page" :icon="p.icon" :label="p.label" :to="p.to" :current="p.id === page" :sign="signs[p.id]" @click="close" />
@@ -75,6 +77,7 @@ function search() {
 }
 /* What can be pressed begins where the text of the sheet does. */
 .more__workspace,
+.more__home,
 .more > .running {
   margin-inline: -8px;
 }

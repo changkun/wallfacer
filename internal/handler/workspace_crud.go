@@ -24,6 +24,7 @@ import (
 	"latere.ai/x/wallfacer/internal/specplace"
 	"latere.ai/x/wallfacer/internal/workspace"
 
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
@@ -273,7 +274,30 @@ func (h *Handler) visibleWorkspace(r *http.Request, id string) (workspace.Worksp
 type workspaceList struct {
 	Workspaces   []workspaceDTO `json:"workspaces"`
 	FolderWindow bool           `json:"folder_window"`        // whether POST /api/workspaces/pick-folder can open a window
-	StartedIn    string         `json:"started_in,omitempty"` // the repository in which the person started the server
+	StartedIn    *startedIn     `json:"started_in,omitempty"` // not there once one of the workspaces has it
+}
+
+// startedIn is the repository in which the person started the server.
+//
+//ts:export StartedIn
+type startedIn struct {
+	Folder string `json:"folder"`
+	Branch string `json:"branch,omitempty"` // the one that is checked out
+	Code   bool   `json:"code"`             // whether there is code, so that an agent has something to look through
+}
+
+// proposed is the repository in which the person started the server, or nil when these workspaces
+// have it or there is none.
+func (h *Handler) proposed(ctx context.Context, known []workspace.Workspace) *startedIn {
+	folder := h.host.StartedIn()
+	if folder == "" || slices.ContainsFunc(known, func(ws workspace.Workspace) bool { return slices.Contains(ws.Folders, folder) }) {
+		return nil
+	}
+	branch, err := gitref.Branch(ctx, folder)
+	if err != nil {
+		logger.Handler.WarnContext(ctx, "the branch of the proposed folder is not known", "folder", folder, "error", err)
+	}
+	return &startedIn{Folder: folder, Branch: branch, Code: hasCode(folder)}
 }
 
 // ListWorkspaces returns the workspaces that the caller may see.
@@ -287,7 +311,7 @@ func (h *Handler) ListWorkspaces(w http.ResponseWriter, r *http.Request) {
 	for _, ws := range list {
 		out = append(out, h.workspaceDTO(r, ws))
 	}
-	reply.JSON(w, http.StatusOK, workspaceList{Workspaces: out, FolderWindow: h.host.FolderWindow(r), StartedIn: h.host.StartedIn()})
+	reply.JSON(w, http.StatusOK, workspaceList{Workspaces: out, FolderWindow: h.host.FolderWindow(r), StartedIn: h.proposed(r.Context(), list)})
 }
 
 // CreateWorkspace creates a workspace that belongs to the caller. It does not
