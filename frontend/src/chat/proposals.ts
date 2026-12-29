@@ -83,8 +83,7 @@ export function useProposed(chat: () => string, wanted: () => boolean): Proposed
   const tasks = useTaskStore();
   const loading = useResource(async (signal) => {
     if (isNew(chat()) || !wanted()) return [];
-    const found = await call('GET /tasks', { query: { chat: chat() }, signal });
-    return Array.isArray(found) ? found : found.tasks;
+    return call('GET /tasks', { query: { chat: chat() }, signal });
   }, { forgetOn: [chat, wanted] });
   const made = computed(() => {
     const all = [...loading.data.value ?? [], ...tasks.tasks];

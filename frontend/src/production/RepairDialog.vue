@@ -2,9 +2,9 @@
 // The task that repairs an error. Its prompt is ready, and the person reads it before an
 // agent does: a part of it was written by strangers.
 import { computed, ref, watch } from 'vue';
-import { api } from '../api/client';
-import type { ProductionErrorDetails, TaskAbout } from '../api/types.gen';
+import type { TaskAbout } from '../api/types.gen';
 import { useProjectsStore } from '../projects/projects';
+import { call } from '../stores/call';
 import { create, emptyForm, problemOf } from '../task/taskForm';
 import TaskForm from '../task/TaskForm.vue';
 import { useAction } from '../ui/action';
@@ -13,13 +13,13 @@ import { useDialogStore } from '../ui/dialog';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
 import { hint } from '../ui/shortcuts';
-import { errorPath, type ErrorNote } from './production';
+import type { ErrorNote } from './production';
 
 const props = defineProps<{ note: ErrorNote }>();
 const emit = defineEmits<{ close: []; added: [] }>();
 const dialog = useDialogStore();
 
-const details = useResource((signal) => api<ProductionErrorDetails>('GET', errorPath(props.note), undefined, signal));
+const details = useResource((signal) => call('GET /production/sources/{source}/errors/{error}', { source: props.note.source, error: props.note.fault.id, signal }));
 const projects = useProjectsStore();
 const form = ref(emptyForm(projects.forNew));
 const fields = ref<InstanceType<typeof TaskForm> | null>(null);

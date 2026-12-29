@@ -5,7 +5,7 @@ import { computed, markRaw } from 'vue';
 import type { Production, ProductionError, ProductionSource } from '../api/types.gen';
 import { ago, plural, shortAddress } from '../lib/format';
 import { call } from '../stores/call';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import type { Fact } from '../shipping/facts';
 import { useResource } from '../ui/resource';
@@ -28,8 +28,6 @@ export const useProductionStore = defineStore('production', () => {
   // Its parts are refs, which the store would take out.
   return { now: markRaw(now) };
 });
-
-export const errorPath = (note: ErrorNote) => inWorkspace(`/production/sources/${note.source}/errors/${encodeURIComponent(note.fault.id)}`);
 
 /** "Sentry, acme", "tally.example", "npm run errors" */
 export function nameOf(source: Source): string {
