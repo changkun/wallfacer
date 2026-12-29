@@ -15,7 +15,7 @@ import { reason } from '../../ui/action';
 import { useDialogStore } from '../../ui/dialog';
 import LoadState from '../../ui/LoadState.vue';
 import ProjectInBar from '../../projects/ProjectInBar.vue';
-import { narrowed, nextSteps, stateOf, statesIn } from './graph';
+import { drawnIn, narrowed, nextSteps, statesIn } from './graph';
 import GraphCanvas from './GraphCanvas.vue';
 import NodeDetails from './NodeDetails.vue';
 import NodeList from './NodeList.vue';
@@ -55,7 +55,7 @@ const next = computed(() => nextSteps(graph.value, tasks.find));
 const ready = computed(() => new Set(next.value.map((n) => n.node.id)));
 const critical = computed(() => graph.value.critical.flatMap((id) => {
   const node = graph.value.nodes.find((n) => n.id === id);
-  return node ? [{ node, note: stateOf(node.status).label }] : [];
+  return node ? [{ node }] : [];
 }));
 
 const selected = ref<string | null>(null);
@@ -116,8 +116,8 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
             v-if="selectedNode" :key="selectedNode.id" :node="selectedNode" :graph="graph" :spec="specOf(selectedNode)" @select="selected = $event"
             @open="open(selectedNode)" @plan="plan(selectedNode.ref, selectedNode.workspace)" @changed="answer.reload()"
           />
-          <StateFilter :states="states" :hidden="hidden" :archive="graph.nodes.some((n) => n.archived)" @toggle="toggle" />
-          <NodeList v-if="critical.length" title="Critical path" about="The longest chain of dependencies" :items="critical" :selected="selected" @select="selected = $event" />
+          <StateFilter :states="states" :hidden="hidden" :drawn="drawnIn(shown)" @toggle="toggle" />
+          <NodeList v-if="critical.length" title="Critical path" about="The longest chain of open dependencies" :items="critical" :selected="selected" @select="selected = $event" />
           <NodeList v-if="next.length" title="Next steps" :items="next" :selected="selected" @select="selected = $event" />
         </aside>
       </div>
