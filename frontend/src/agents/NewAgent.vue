@@ -43,7 +43,7 @@ function byHand() {
 
 <template>
   <AgentEditor v-if="start" :start="start" :written="written" :taken="taken" @saved="emit('saved', $event)" />
-  <PageFrame v-else title="New agent" width="full">
+  <PageFrame v-else title="New agent">
     <div class="new-agent">
       <AtFoot>
         <h2 v-if="!phone" class="new-agent__label">Purpose</h2>
@@ -61,14 +61,10 @@ function byHand() {
 </template>
 
 <style scoped>
-.new-agent {
-  max-width: 680px;
-}
 .new-agent__label {
-  margin: 0 0 6px;
-  font-size: var(--fs-sm);
+  margin: 0 0 8px;
+  font-size: var(--fs-base);
   font-weight: var(--fw-medium);
-  color: var(--ink-2);
 }
 .new-agent__error {
   margin: 0 0 8px;

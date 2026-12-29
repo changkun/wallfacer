@@ -131,9 +131,9 @@ after it: **Add** or **Start**.
 
 ## Agents and routines
 
-**Agents** begins with who has the work: the workflow for new tasks as a relay, Task → Planner →
-Implementation → You, each with its mark and the task it has now. A person sees in it where work is
-and what waits for them, without knowing what a workflow is. How a workflow is read and changed is
+**Agents** begins with who has the work: the workflow for new tasks as a line, Planner →
+Implementation → Tester, and below it the tasks that are on their way, each with who has it now. A
+person sees in it where work is and what waits for them, without knowing what a workflow is. How a workflow is read and changed is
 in [Agents and workflows](../agents-and-workflows.md#the-page).
 
 A **routine** hands over the same work again and again. Its row says what that brought last time and

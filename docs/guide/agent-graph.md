@@ -4,9 +4,9 @@ An **agent** has instructions, a model, and a rule for what it does with files. 
 
 ![The page Agents](images/agents.png)
 
-The workflow at the top, marked **Default**, takes your new tasks. A task goes from one agent to the next and comes to you at the end. Beside each agent stands the task that it works on now, and beside **You** the one that waits for you. A press on a task opens it.
+The workflow at the top, marked **Default**, takes your new tasks. The line beside its name has its agents in the order in which they work; at the end the task comes to you. Below it are the tasks that are on their way, each with the agent that works on it now, or **You** when it waits for you. A press on a task opens it.
 
-Below are your other workflows, and then your own agents. At the end of a row stands how the last run ended, with the same marks as [on the board](board.md#the-state-of-a-task), and when. A press on a row opens the workflow or the agent.
+Then come your other workflows, and your own agents. At the end of a row stands how the last run ended, with the same marks as [on the board](board.md#the-state-of-a-task), and when. A press on a row opens the workflow or the agent.
 
 ## Your first own workflow
 
@@ -61,7 +61,7 @@ A failure ends the run, and the task says why. With **Optional**, the next agent
 
 ### Agents that share out the work
 
-**Order** above the steps has two other ways beside **Sequence**:
+**Order**, beside the heading **Steps**, has two other ways beside **Sequence**:
 
 - **Delegated.** Only the first agent begins. It decides what the others do, gets their answers, and says what the work has come to.
 - **Handoffs.** Every agent can ask another one, and gets its answer. **Limit** is how often one can ask the next before an answer has come.
