@@ -19,6 +19,11 @@ func ConfigDir() string {
 	if named := os.Getenv("WALLFACER_HOME"); named != "" {
 		return whole(named)
 	}
+	return usualConfigDir()
+}
+
+// usualConfigDir returns the folder of a Wallfacer that is told no other one.
+func usualConfigDir() string {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		logger.Fatal("home dir", "error", err)
@@ -60,6 +65,11 @@ func placeOf(configDir, home, data, env string) backup.Place {
 	} else {
 		data, env = cmp.Or(data, os.Getenv("DATA_DIR")), cmp.Or(env, os.Getenv("ENV_FILE"))
 	}
+	return placeIn(configDir, data, env)
+}
+
+// placeIn returns the place in a folder; a part that is named is elsewhere.
+func placeIn(configDir, data, env string) backup.Place {
 	return backup.Place{
 		Config:  configDir,
 		Data:    cmp.Or(data, filepath.Join(configDir, "data")),

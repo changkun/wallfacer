@@ -320,6 +320,8 @@ export interface BackupSettings {
   /** Fault is why the latest try has failed. It is absent after one that went well. */
   fault?: BackupFault;
   failed_at?: string;
+  /** Restore is the command that puts the last one back, or one that the person names. */
+  restore: string;
 }
 
 /** batchCreateResponse has the created tasks in the order they were sent. */

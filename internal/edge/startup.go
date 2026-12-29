@@ -151,7 +151,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	e.speech = speechRoutes{choice}
 	e.backups = backupRoutes{backup.NewKeeper(
 		backup.Place{Config: configDir, Data: cfg.DataDir, EnvFile: cfg.EnvFile}, cmp.Or(cfg.Version, "dev"), e.agenda.tellNoBackup,
-	)}
+	), cfg.Commands}
 	e.organizations = joined
 	joined.on.load(filepath.Join(configDir, "coordination-opt-in"), settings.lookup("WALLFACER_COORDINATION"))
 	joined.start(ctx, &links{

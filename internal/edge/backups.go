@@ -47,7 +47,10 @@ func (a agenda) tellNoBackup(ctx context.Context, fault backup.Fault) {
 }
 
 // backupRoutes answers the console about the backups of this server.
-type backupRoutes struct{ keeper *backup.Keeper }
+type backupRoutes struct {
+	keeper   *backup.Keeper
+	commands Commands
+}
 
 // backupSettings is what is chosen, and how the last ones went.
 //
@@ -60,6 +63,8 @@ type backupSettings struct {
 	// Fault is why the latest try has failed. It is absent after one that went well.
 	Fault    backup.Fault `json:"fault,omitempty"`
 	FailedAt time.Time    `json:"failed_at,omitzero"`
+	// Restore is the command that puts the last one back, or one that the person names.
+	Restore string `json:"restore"`
 }
 
 // GetBackup handles GET /api/backup. The console asks again while one is being made.
@@ -69,9 +74,17 @@ func (b backupRoutes) GetBackup(w http.ResponseWriter, r *http.Request) {
 		failBackupNotRead.Answer(w, r, err)
 		return
 	}
-	reply.JSON(w, http.StatusOK, backupSettings{
+	now := backupSettings{
 		Folder: s.Folder, Daily: s.Daily, Making: making, Last: s.Last, Fault: s.Fault, FailedAt: s.FailedAt,
-	})
+	}
+	if b.commands != nil {
+		var last string
+		if s.Last != nil {
+			last = s.Last.File
+		}
+		now.Restore = b.commands.Restore(last)
+	}
+	reply.JSON(w, http.StatusOK, now)
 }
 
 // UpdateBackup handles PATCH /api/backup.
