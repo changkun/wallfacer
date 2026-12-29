@@ -761,7 +761,11 @@ export async function visit(browser, base, name, { width, height, theme = 'light
   await page.waitForTimeout(400);
   await scene.open?.(page);
   await page.waitForTimeout(scene.settle ?? 300);
-  return { page, errors, close: () => context.close() };
+  const close = async () => {
+    await page.unrouteAll({ behavior: 'ignoreErrors' }); // a request that a scene answers can still be under way
+    await context.close();
+  };
+  return { page, errors, close };
 }
 
 /** Runs work(item) over all items, a few at a time. */
