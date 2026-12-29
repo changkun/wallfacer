@@ -36,9 +36,9 @@ describe('the automation', () => {
     const server = serve({ 'PUT /automation': nowOn('autotest', 'autosubmit') });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
-    await press('Submit');
+    await press('Accept');
     expect(server.calls.map((c) => [c.call, c.body])).toEqual([['PUT /automation', { autosubmit: true }]]);
-    expect(control('Submit').getAttribute('aria-checked')).toBe('true');
+    expect(control('Accept').getAttribute('aria-checked')).toBe('true');
     expect(useOpenWorkspaceStore().folders).toEqual(['/srv/app']);
   });
 
@@ -53,8 +53,8 @@ describe('the automation', () => {
     });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
-    await press('Submit');
-    expect(control('Submit').getAttribute('aria-checked')).toBe('true');
+    await press('Accept');
+    expect(control('Accept').getAttribute('aria-checked')).toBe('true');
     expect(control('Test').getAttribute('aria-checked')).toBe('false');
   });
 
@@ -66,9 +66,9 @@ describe('the automation', () => {
     };
     await show(AutomationMenu, { pinia });
     await now({ name: 'auto-test', healthy: true }, rests('auto-submit'), rests('auto-sync'));
-    await press('Automation: a part has stopped');
+    await press('Automation: stopped by an error');
     const steps = () => [...document.querySelectorAll('.automation-switches li')].map((li) => li.textContent).filter((t) => t!.includes('Stopped'));
-    expect(steps()).toEqual([expect.stringMatching(/^Submit\s*Stopped by an error, tries again soon/)]);
+    expect(steps()).toEqual([expect.stringMatching(/^Accept\s*Stopped by an error. Retrying soon./)]);
     const why = document.querySelector('details')!;
     expect(why.open).toBe(false);
     why.querySelector('summary')!.click();
@@ -84,7 +84,7 @@ describe('the automation', () => {
     const server = serve({ 'PUT /automation': nowOn('review') });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
-    expect(switches()).toEqual(['Implement', 'Test', 'Review', 'Submit', 'Catch up']);
+    expect(switches()).toEqual(['Implement', 'Test', 'Review', 'Accept', 'Sync']);
     await press('Review');
     expect(server.sent('PUT /automation')).toEqual([{ review: true }]);
     expect(control('Review').getAttribute('aria-checked')).toBe('true');
@@ -94,7 +94,7 @@ describe('the automation', () => {
     useConfigStore().server = { review_supported: false } as ServerConfig;
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
-    expect(switches()).toEqual(['Implement', 'Test', 'Submit', 'Catch up']);
+    expect(switches()).toEqual(['Implement', 'Test', 'Accept', 'Sync']);
   });
 
   it('has a switch for the checks and one for the reviews of a repository on GitHub', async () => {
@@ -102,19 +102,19 @@ describe('the automation', () => {
     const server = serve({ 'PUT /automation': nowOn('repair', 'revise') });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
-    expect(switches()).toEqual(['Implement', 'Test', 'Review', 'Submit', 'Catch up', 'Repair', 'Revise']);
-    expect(control('Repair').getAttribute('aria-checked')).toBe('true');
-    await press('Revise');
+    expect(switches()).toEqual(['Implement', 'Test', 'Review', 'Accept', 'Sync', 'Fix checks', 'Address reviews']);
+    expect(control('Fix checks').getAttribute('aria-checked')).toBe('true');
+    await press('Address reviews');
     expect(server.sent('PUT /automation')).toEqual([{ revise: true }]);
-    expect(control('Revise').getAttribute('aria-checked')).toBe('true');
+    expect(control('Address reviews').getAttribute('aria-checked')).toBe('true');
   });
 
   it('leaves the switch as it was when the server refuses, and says so', async () => {
     serve({ 'PUT /automation': new Refusal(500, 'The disk is full.') });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
-    await press('Submit');
-    expect(control('Submit').getAttribute('aria-checked')).toBe('false');
+    await press('Accept');
+    expect(control('Accept').getAttribute('aria-checked')).toBe('false');
     expect(useToastStore().toasts.map((t) => t.message)).toEqual([expect.stringContaining('The disk is full.')]);
   });
 });

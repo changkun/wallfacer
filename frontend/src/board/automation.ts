@@ -6,12 +6,12 @@ import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 
 export const AUTOMATION = [
   { id: 'autoimplement', label: 'Implement', help: 'Start tasks from the backlog', watcher: 'auto-promote' },
-  { id: 'autotest', label: 'Test', help: 'An agent tests each result', watcher: 'auto-test' },
-  { id: 'review', label: 'Review', help: 'Agents argue about each result, instead of the test', watcher: 'auto-review' },
-  { id: 'autosubmit', label: 'Submit', help: 'Accept what is finished, and has passed Test or Review', watcher: 'auto-submit' },
-  { id: 'autosync', label: 'Catch up', help: 'Rebase waiting tasks on the base branch', watcher: 'auto-sync' },
-  { id: 'repair', label: 'Repair', help: 'Send failed checks of GitHub to the agent', watcher: 'host' },
-  { id: 'revise', label: 'Revise', help: 'Send reviews on GitHub to the agent, from people who may write to the repository', watcher: 'host' },
+  { id: 'autotest', label: 'Test', help: 'Test every result with an agent', watcher: 'auto-test' },
+  { id: 'review', label: 'Review', help: 'Review every result with several agents instead of a test', watcher: 'auto-review' },
+  { id: 'autosubmit', label: 'Accept', help: 'Accept results that passed the test or review', watcher: 'auto-submit' },
+  { id: 'autosync', label: 'Sync', help: 'Rebase waiting tasks on the base branch', watcher: 'auto-sync' },
+  { id: 'repair', label: 'Fix checks', help: 'Send failed GitHub checks to the agent', watcher: 'host' },
+  { id: 'revise', label: 'Address reviews', help: 'Send GitHub reviews by people with write access to the agent', watcher: 'host' },
 ] as const;
 export type Automation = typeof AUTOMATION[number]['id'];
 

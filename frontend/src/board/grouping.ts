@@ -46,7 +46,7 @@ export function useGrouping() {
   const personHead = (id: string): Head => {
     const view = people.value;
     const person = view && personOf(view, id);
-    return person ? { id, name: id === view.you ? 'You' : titleOf(view, id), person } : { id, name: id ? 'Somebody' : 'Nobody' };
+    return person ? { id, name: id === view.you ? 'You' : titleOf(view, id), person } : { id, name: id ? 'Someone' : 'Nobody' };
   };
   const projectHead = (id: string): Head => { const name = projects.find(id)?.name ?? 'Project'; return { id, name, tile: name }; };
   function modelHead({ task }: Placed): Head {
