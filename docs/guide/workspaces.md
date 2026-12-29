@@ -46,7 +46,7 @@ A workspace marked **No folder** has tasks of an earlier version of Wallfacer, w
 
 ## Hooks
 
-A hook runs at a certain moment of every task. It is a command, or an agent with instructions of yours.
+A hook runs at a certain moment of every task, or after a release. It is a command, or an agent with instructions of yours.
 
 | Moment | When it runs | Example |
 |---|---|---|
@@ -106,7 +106,7 @@ An agent looks at the work before the commands run. Meanwhile other tasks are me
 
 Use these moments to deploy, to publish, or to do what follows from a change. The commands run in a new copy of the merged commit, or of the release, and not in your folder. In each repository they run for one merge after the other, in the order of the merges. If a hook fails, those after it do not run.
 
-A failed hook does not undo the merge. The task stays done, its card has the name of the hook, and you get a notice. Open the task, look at the output under **Checks** and press **Run again**. After a release, you find the output on the Shipping page: press the version under **Releases**.
+A failed hook does not undo the merge. The task stays done, its card has the name of the hook, and you get a [notification](configuration.md#notifications) if you have switched them on. Open the task, look at the output under **Checks** and press **Run again**. After a release, you find the output on the Shipping page: press the version under **Releases**.
 
 If Wallfacer was closed while a hook ran, the hook is stopped and does not run again by itself, because a second deployment can do harm.
 
@@ -118,7 +118,7 @@ Write them into a file outside of the repository, with one `NAME=value` on each 
 
 ### What a hook gets
 
-A command starts in the working copy of the task and gets no input. These variables tell it more:
+A command starts in the working copy of the task, or in the copy of what was merged or released, and gets no input. These variables tell it more:
 
 | Variable | Value |
 |---|---|
