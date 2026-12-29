@@ -108,6 +108,6 @@ func (b *Board) afterTelling(ctx context.Context, id uuid.UUID, refused *refusal
 		b.incAutoimplementAction("host", "told")
 	case refused.failure != failNothingToTell && refused.failure != failTaskReadsNothing:
 		logger.Handler.WarnContext(ctx, "an agent was not told what the host says", "task", id, "error", refused.cause)
-		b.breakers["host"].recordFailure(&id, refused.failure.Message())
+		b.breakers["host"].recordFailure(refused.failure.Message())
 	}
 }

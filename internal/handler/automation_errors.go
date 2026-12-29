@@ -80,7 +80,7 @@ func (b *Board) tasksFromErrors(ctx context.Context, states []production.State) 
 
 func (b *Board) errorsFail(ctx context.Context, refused *refusal) {
 	logger.Handler.WarnContext(ctx, "no task is made of an error in production", "workspace", b.id, "error", refused.cause)
-	b.breakers["errors"].recordFailure(nil, refused.failure.Message())
+	b.breakers["errors"].recordFailure(refused.failure.Message())
 }
 
 // errorsWithoutTask returns the errors that began after a time and never had a task, the oldest
