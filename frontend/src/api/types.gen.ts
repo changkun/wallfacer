@@ -1610,6 +1610,12 @@ export interface HookRun {
   outcome?: HookOutcome;
 }
 
+/**
+ * Hooks are those of each moment, in the order in which they run. A moment with an empty list
+ * has been set, to nothing.
+ */
+export type Hooks = Record<string, Hook[]>;
+
 /** An Invitation is a link that lets one person join an organization. */
 export interface Invitation {
   id: string;
@@ -4902,6 +4908,13 @@ export interface Workspace {
    */
   shipping: Shipping;
   shipping_of: Record<string, Shipping>;
+  /**
+   * Hooks are what runs at the moments of a task in all repositories. HooksOf has the lists
+   * of those that differ, by folder: one that is there counts in place of the one of the
+   * workspace, also when it is empty.
+   */
+  hooks: Hooks;
+  hooks_of: Record<string, Hooks>;
   /** Recorded is whether each commit says who accepted the work. */
   recorded: boolean;
   /** LookAt names the files whose changes a person looks at before work lands. */

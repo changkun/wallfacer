@@ -196,6 +196,9 @@ func (m *Manager) Update(id string, edit func(*Workspace) error) (Workspace, err
 		if err != nil {
 			return err
 		}
+		if err := ws.checkHooks(before); err != nil {
+			return err
+		}
 		if ws.LookAt, err = ws.LookAt.Tidy(); err != nil {
 			return err
 		}

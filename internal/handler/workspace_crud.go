@@ -15,6 +15,7 @@ import (
 	"slices"
 
 	"latere.ai/x/wallfacer/internal/flow"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/preview"
@@ -68,6 +69,10 @@ func failWorkspace(w http.ResponseWriter, r *http.Request, err error, had []stri
 		return
 	}
 	if f, ok := shippingFailure(err); ok {
+		fail(w, r, f, err)
+		return
+	}
+	if f, ok := hooks.Failure(err); ok {
 		fail(w, r, f, err)
 		return
 	}
@@ -155,6 +160,11 @@ type workspaceDTO struct {
 	// has the choices of those that differ, by folder.
 	Shipping   shipchoice.Shipping            `json:"shipping"`
 	ShippingOf map[string]shipchoice.Shipping `json:"shipping_of"`
+	// Hooks are what runs at the moments of a task in all repositories. HooksOf has the lists
+	// of those that differ, by folder: one that is there counts in place of the one of the
+	// workspace, also when it is empty.
+	Hooks   hooks.Hooks            `json:"hooks"`
+	HooksOf map[string]hooks.Hooks `json:"hooks_of"`
 	// Recorded is whether each commit says who accepted the work.
 	Recorded bool `json:"recorded"`
 	// LookAt names the files whose changes a person looks at before work lands.
@@ -205,6 +215,8 @@ func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspac
 		OpenedAt:        ws.OpenedAt,
 		Shipping:        ws.ShippingFor(""), // no folder has this name, so it has no choice of its own
 		ShippingOf:      of,
+		Hooks:           ws.Hooks,
+		HooksOf:         ws.HooksOf,
 		Programs:        append([]preview.Program{}, ws.Programs...), // [] and not null
 		Recorded:        ws.Recorded,
 		LookAt:          append(look.Paths{}, ws.LookAt...),
@@ -301,9 +313,11 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		MaxParallel     jsontext.Value `json:"max_parallel"`
 		MaxTestParallel jsontext.Value `json:"max_test_parallel"`
 		MaxTurnsAlone   jsontext.Value `json:"max_turns_alone"`
-		// ShippingOf replaces the choices of all repositories that differ.
+		// ShippingOf replaces the choices of all repositories that differ, and so does HooksOf.
 		Shipping    *shipchoice.Shipping           `json:"shipping"`
 		ShippingOf  map[string]shipchoice.Shipping `json:"shipping_of"`
+		Hooks       hooks.Hooks                    `json:"hooks"` // of all moments
+		HooksOf     map[string]hooks.Hooks         `json:"hooks_of"`
 		Recorded    *bool                          `json:"recorded"`
 		LookAt      look.Paths                     `json:"look_at,omitzero"` // all of them
 		LinearTeams []string                       `json:"linear_teams"`     // all of them
@@ -364,6 +378,12 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		}
 		if req.ShippingOf != nil {
 			ws.ShippingOf = req.ShippingOf
+		}
+		if req.Hooks != nil {
+			ws.Hooks = req.Hooks
+		}
+		if req.HooksOf != nil {
+			ws.HooksOf = req.HooksOf
 		}
 		if req.Recorded != nil {
 			ws.Recorded = *req.Recorded

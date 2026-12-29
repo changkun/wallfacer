@@ -65,6 +65,7 @@ import type {
   Graph,
   HarnessID,
   HealthResponse,
+  Hooks,
   Invitation,
   IssueList,
   IssueText,
@@ -256,9 +257,12 @@ export interface Routes {
       max_parallel?: unknown;
       max_test_parallel?: unknown;
       max_turns_alone?: unknown;
-      /** ShippingOf replaces the choices of all repositories that differ. */
+      /** ShippingOf replaces the choices of all repositories that differ, and so does HooksOf. */
       shipping?: Shipping | null;
       shipping_of?: Record<string, Shipping>;
+      /** of all moments */
+      hooks: Hooks;
+      hooks_of?: Record<string, Hooks>;
       recorded?: boolean | null;
       /** all of them */
       look_at?: Paths;
