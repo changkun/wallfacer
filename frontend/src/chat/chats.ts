@@ -112,7 +112,8 @@ export const useChatStore = defineStore('chats', () => {
     put(chat);
     talks.title(chat.id, message);
     // What was typed while the chat was made goes with it.
-    keep(chat.id, { text: kept(key).text, files: kept(key).files, spec: message.spec });
+    const { text, files, writtenFor } = kept(key);
+    keep(chat.id, { text, files, writtenFor, spec: message.spec });
     keep(key, { text: '', files: [] });
     if (planning.value === key) planning.value = chat.id;
     if (open.value === key) choose(chat.id);

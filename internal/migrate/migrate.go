@@ -31,7 +31,7 @@ import (
 )
 
 // format is the number of the present form.
-const format = 1
+const format = 2
 
 // numberFile says which form a folder has. The tasks can be in another folder than the rest,
 // and in another one at each start, so they have a number of their own.
@@ -222,21 +222,28 @@ func isEmpty(dir string, besides ...string) (bool, error) {
 }
 
 func isBehind(dir string) (bool, error) {
+	is, err := formOf(dir)
+	return is < format, err
+}
+
+// formOf returns the number of the form that a folder has, which is 0 for one from before
+// there were numbers.
+func formOf(dir string) (int, error) {
 	raw, err := wholefile.Read(filepath.Join(dir, numberFile))
 	if errors.Is(err, fs.ErrNotExist) {
-		return true, nil
+		return 0, nil
 	}
 	var is number
 	if err == nil {
 		err = json.Unmarshal(raw, &is, jsonopt.Read)
 	}
 	if err != nil {
-		return false, fmt.Errorf("read which form %s has: %w", dir, err)
+		return 0, fmt.Errorf("read which form %s has: %w", dir, err)
 	}
 	if is.Format > format {
-		return false, fmt.Errorf("%s: %w", dir, ErrNewer)
+		return 0, fmt.Errorf("%s: %w", dir, ErrNewer)
 	}
-	return is.Format < format, nil
+	return is.Format, nil
 }
 
 func setNumber(dir string) error {
@@ -244,8 +251,21 @@ func setNumber(dir string) error {
 }
 
 func (m *migration) convertFolder() error {
-	for _, step := range []func() error{m.deleteBorrowedTokens, m.convertChats, m.convertWorkspaces} {
-		if err := step(); err != nil {
+	was, err := formOf(m.Config)
+	if err != nil {
+		return err
+	}
+	for _, step := range []struct {
+		to int // the form that the step leads to
+		do func() error
+	}{
+		{1, m.deleteBorrowedTokens}, {1, m.convertChats}, {1, m.convertWorkspaces},
+		{2, m.convertChecks},
+	} {
+		if step.to <= was {
+			continue
+		}
+		if err := step.do(); err != nil {
 			return err
 		}
 	}

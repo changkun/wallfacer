@@ -1,6 +1,5 @@
 <script setup lang="ts">
 // Who writes down what is said, in a recording and in place of typing.
-import { ref } from 'vue';
 import type { SpeechSettings } from '../api/types';
 import type { SoundKeep, SpeechBy } from '../api/types.gen';
 import { SOUND_KEEP, SPEECH_BY } from '../lib/labels';
@@ -27,58 +26,33 @@ async function changed(now: Promise<SpeechSettings>) {
 const save = (body: BodyOf<'PATCH /api/speech'>) => changed(call('PATCH /api/speech', { body }));
 const saving = useAction(save, { failed: 'The change was not saved.' });
 
-const MEANS: Record<SpeechBy, string> = {
-  nobody: 'Recordings are kept and can be transcribed later',
-  program: 'Uses whisper-cli. Nothing leaves this computer.',
-  service: 'Sends each recording with the note title and the names of the participants. Let them know.',
-};
-const BY = Object.keys(MEANS) as SpeechBy[];
+/** What leaves this computer with a service is said where one is chosen. */
+const HINTS: Partial<Record<SpeechBy, string>> = { service: 'Sends each recording with the note title and the names of the participants' };
+const BY = (Object.keys(SPEECH_BY) as SpeechBy[]).map((value) => ({ value, label: SPEECH_BY[value], hint: HINTS[value] }));
 const LANGUAGES = [{ value: '', label: 'Detect automatically' }, ...languages()];
 const KEEP = (Object.keys(SOUND_KEEP) as SoundKeep[]).map((value) => ({ value, label: SOUND_KEEP[value] }));
-const chosen = ref<HTMLInputElement[]>([]);
-/** A choice that was not saved is not shown as if it were. */
-async function choose(by: SpeechBy) {
-  await saving.run({ by });
-  for (const input of chosen.value) input.checked = input.value === settings.data.value?.by;
-}
 </script>
 
 <template>
   <LoadState :of="settings" failed="The settings could not be loaded.">
     <template #default="{ value: now }">
-      <SettingsCard title="Transcription">
-        <label v-for="by in BY" :key="by" class="row speech-by">
-          <input ref="chosen" type="radio" name="speech-by" :value="by" :checked="now.by === by" :disabled="saving.busy()" @change="choose(by)">
-          <span class="row-main"><span class="row-title">{{ SPEECH_BY[by] }}</span><span class="row-help">{{ MEANS[by] }}</span></span>
-        </label>
+      <SettingsCard title="Recording" bare>
+        <div class="row">
+          <span class="row-main"><span class="row-title">Transcription</span></span>
+          <AppSelect class="row-end" aria-label="Transcription" :options="BY" :model-value="now.by" :disabled="saving.busy()" @update:model-value="saving.run({ by: $event })" />
+        </div>
+        <div class="row">
+          <span class="row-main"><span class="row-title">Language</span></span>
+          <AppSelect class="row-end" aria-label="Language" :options="LANGUAGES" :model-value="now.language" :disabled="saving.busy()" @update:model-value="saving.run({ language: $event })" />
+        </div>
+        <div class="row">
+          <span class="row-main"><span class="row-title">Keep recordings</span></span>
+          <AppSelect class="row-end" aria-label="Keep recordings" :options="KEEP" :model-value="now.keep" :disabled="saving.busy()" @update:model-value="saving.run({ keep: $event })" />
+        </div>
       </SettingsCard>
       <SpeechProgram v-if="now.by === 'program'" :program="now.program" :save="save" />
       <SpeechService v-if="now.by === 'service'" :service="now.service" :changed="changed" />
       <SpeechTry v-if="now.by !== 'nobody' && now.problem !== 'no_address'" :problem="now.problem" />
-
-      <SettingsCard title="Recordings">
-        <div class="row">
-          <span class="row-main">
-            <span class="row-title">Language</span>
-            <span class="row-help">Choosing one improves accuracy</span>
-          </span>
-          <AppSelect class="row-end" aria-label="Language" :options="LANGUAGES" :model-value="now.language" :disabled="saving.busy()" @update:model-value="saving.run({ language: $event })" />
-        </div>
-        <div class="row">
-          <span class="row-main">
-            <span class="row-title">Keep recordings</span>
-            <span class="row-help">Recordings without a transcript are always kept.</span>
-          </span>
-          <AppSelect class="row-end" aria-label="Keep recordings" :options="KEEP" :model-value="now.keep" :disabled="saving.busy()" @update:model-value="saving.run({ keep: $event })" />
-        </div>
-      </SettingsCard>
     </template>
   </LoadState>
 </template>
-
-<style scoped>
-.speech-by {
-  align-items: baseline;
-  cursor: pointer;
-}
-</style>

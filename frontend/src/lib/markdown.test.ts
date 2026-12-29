@@ -53,6 +53,13 @@ describe('what people and agents say', () => {
     expect(root.querySelector('a')!.textContent).toBe('the plan');
   });
 
+  it('makes a link of a written address, and never of the name of a file', () => {
+    const text = 'Read README.md, main.rs, //build.sh and git@github.com:a/b.git at https://example.com/a or <me@example.com>.';
+    for (const render of [renderMarkdown, renderDocument]) {
+      expect([...page(render(text)).querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['https://example.com/a', 'mailto:me@example.com']);
+    }
+  });
+
   it('opens a link to another site beside the console, and one inside it in place', () => {
     const [out, inside] = page(renderMarkdown('[a](https://example.com) [b](/plan)')).querySelectorAll('a');
     expect([out.target, out.rel]).toEqual(['_blank', 'noopener noreferrer']);

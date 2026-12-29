@@ -24,7 +24,7 @@ const node = (name) => (page) => page.locator(`svg [aria-label^="${name}"]`).fir
 const choose = (name) => (page) => page.getByRole('combobox', { name }).click();
 const keys = (...all) => async (page) => { for (const k of all) await page.keyboard.press(k); };
 /** How the board is shown, as the person has chosen it in this browser. */
-const shownAs = (view) => (page) => page.addInitScript((v) => localStorage.setItem('wallfacer-display:board', v), JSON.stringify(view));
+const shownAs = (view, on = 'board') => (page) => page.addInitScript(([key, v]) => localStorage.setItem(key, v), [`wallfacer-display:${on}`, JSON.stringify(view)]);
 const steps = (...all) => async (page) => { for (const s of all) await s(page); };
 /** Opens the shapes of a drawing, which a tight bar has in its menu. */
 const shapes = async (page) => {
@@ -225,9 +225,23 @@ const opens = (change) => async (page) => {
   for (const address of ['**/api/o/*/w/*', '**/api/workspaces/*/open']) await page.route(address, changed);
   await withEvents({ '/tasks/stream': { workspace: change } })(page);
 };
-const releasesByTag = opens((state) => ({ ...state, workspace: { ...state.workspace, shipping: { land: 'pull', check: 'make check', release: 'tag', command: '' } } }));
+const releasesByTag = opens((state) => ({ ...state, workspace: { ...state.workspace, shipping: { land: 'pull', release: 'tag', command: '' } } }));
 // A workspace without a start command.
 const unsaid = opens((state) => ({ ...state, workspace: { ...state.workspace, programs: [] } }));
+/** The workspace has two repositories, and what runs before work is merged. */
+const hooked = (own) => async (page) => {
+  const change = (workspace) => {
+    const [folder] = workspace.folders;
+    return { ...workspace, folders: [folder, `${folder}-site`], hooks: { landing: [{ run: 'make lint', name: 'Lint' }, { run: 'npm --prefix frontend run test:unit -- --reporter=dot' }] }, hooks_of: own ? { [folder]: { landing: [{ run: 'make check' }] } } : {} };
+  };
+  await opens((state) => ({ ...state, workspace: change(state.workspace) }))(page);
+  await page.route('**/api/workspaces', async (route) => {
+    const answer = await route.fetch();
+    const all = await answer.json();
+    await route.fulfill({ response: answer, json: { ...all, workspaces: all.workspaces.map(change) } });
+  });
+};
+const settingsOf = steps(pressIfShown('Open the navigation'), press(/^Workspace:/), press(/^Settings of/));
 // The disk is full, so nothing that is ready is accepted by itself.
 const rests = opens((state) => ({
   ...state, automation: { ...state.automation, autotest: true, autosubmit: true },
@@ -478,6 +492,8 @@ export const SCENES = {
   'task-preview-ended': { at: task(TASK.csv, 'preview'), before: ended, open: press('Add to message') },
   'task-commits': { at: task(TASK.signIn, 'changes') },
   'task-verification': { at: task(TASK.signIn, 'verification') },
+  'task-requirements': { at: task(TASK.csv, 'verification'), open: (page) => page.getByText('Names with commas').first().click() },
+  'task-requirements-picture': { at: task(TASK.running, 'verification'), open: (page) => page.getByText('The page says which project').first().click() },
   'task-history': { at: task(TASK.signIn, 'events') },
   'task-waiting': { at: task(TASK.csv) },
   'task-in-line': { at: task(TASK.csv), before: standsStill, open: lands },
@@ -530,6 +546,8 @@ export const SCENES = {
   'plan-next-narrow': { at: '/plan?view=next', narrow: true },
   'plan-outdated': { at: '/plan', before: answers('**/specs/stale-candidates*', OUTDATED), open: press(/outdated specs/) },
   'plan-list': { at: '/plan', open: async (page) => { await page.getByRole('treeitem', { name: /^api/ }).click(); } },
+  'plan-by-status': { at: '/plan', before: shownAs({ group: 'status', order: 'changed', shown: ['status', 'progress', 'changed', 'task'] }, 'plan') },
+  'plan-display': { at: '/plan', open: press('Display') },
   'plan-prompt': { at: `/plan?task=${TASK.signInPage}` },
   'plan-roadmap': { at: '/plan?spec=specs/README.md' },
   'plan-archived': { at: '/plan?spec=specs/core/sqlite.md' },
@@ -543,11 +561,15 @@ export const SCENES = {
   'chat-waiting': { at: '/chat', before: answering, open: steps(write('And who may read it?'), keys('Enter')) },
   'chat-files': { at: '/chat', before: answering, open: steps(write('And this one?'), attach) },
   'chat-commands': { at: '/chat', open: write('/') },
+  'chat-spec': { at: '/chat', open: steps(chatList, press('New chat'), press('New spec')) },
+  'chat-attach': { at: '/chat', open: press('Attach') },
+  'chat-attach-spec': { at: '/chat', open: steps(press('Attach'), (page) => page.getByRole('menuitem', { name: 'Spec…' }).click()) },
+  'chat-model': { at: '/chat', open: press(/^Model:/) },
   'chat-list': { at: '/chat', open: press('Show chats'), narrow: true },
   notes: { at: '/notes' },
   'notes-empty': { at: '/notes', before: answers('**/api/o/**/notes', { notes: [] }) },
   'notes-writing': { at: '/notes', open: (page) => page.getByRole('textbox', { name: 'New note' }).fill('Ask who may see the **export**') },
-  'notes-nothing': { at: '/notes', open: (page) => page.getByRole('searchbox', { name: 'Search notes' }).fill('zebra'), settle: 900 },
+  'notes-nothing': { at: '/notes', open: (page) => page.getByRole('textbox', { name: 'Search notes' }).fill('zebra'), settle: 900 },
   'notes-paste': { at: '/notes', open: press('Transcript') },
   note: { at: '/notes', open: openNote(/^Plan the week/) },
   'note-transcript': { at: '/notes', open: steps(openNote(/^Plan the week/), (page) => page.getByRole('tab', { name: 'Transcript' }).click()) },
@@ -574,6 +596,7 @@ export const SCENES = {
   'whiteboard-empty': { at: '/whiteboard?drawing=week', settle: 1500, foreign: '.excalidraw' },
   'whiteboard-drawings': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: press('How the parts talk') },
   'whiteboard-more': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: press('More for “How the parts talk”') },
+  'plan-spec-chat': { at: '/plan', open: press('New spec') },
   'whiteboard-chat': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: press('Chat') },
   'whiteboard-asked': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: steps(press('More for “How the parts talk”'), (page) => page.getByRole('menuitem', { name: 'Create spec' }).click(), (page) => page.getByRole('group', { name: 'Attached' }).waitFor()) },
   'file-chat': { at: '/files', open: steps(openPage, press('Chat')) },
@@ -682,6 +705,7 @@ export const SCENES = {
   search: { at: '/board', before: answering, open: search },
   'search-type': { at: '/board', open: steps(search, (page) => page.getByRole('radio', { name: 'Files' }).click()) },
   'search-typed': { at: '/board', open: steps(search, (page) => page.keyboard.type('re')), settle: 900 },
+  'search-action': { at: '/board', open: steps(search, (page) => page.keyboard.type('new ')), settle: 900 },
   'search-nothing': { at: '/board', open: steps(search, (page) => page.keyboard.type('zebra')), settle: 900 },
   'search-notes': { at: '/board', open: steps(search, (page) => page.keyboard.type('plan the week'), (page) => page.getByRole('radio', { name: 'Notes' }).click()), settle: 900 },
   'search-events': { at: '/board', open: steps(search, (page) => page.getByRole('radio', { name: 'Events' }).click()), settle: 600 },
@@ -694,17 +718,19 @@ export const SCENES = {
   'workspaces-of-two': { at: '/board', before: inTwo, open: press(/^Workspace:/), wide: true },
   'workspace-for-whom': {
     at: '/board', before: inTwo, wide: true, refused: 409,
-    open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a path' }).fill('~/projects/tally'), keys('Enter')),
+    open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a folder path' }).fill('~/projects/tally'), keys('Enter')),
   },
   'workspace-of-one': { at: '/board', before: inTwo, open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
   'workspace-settings': { at: '/board', open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
+  'workspace-hooks': { at: '/board', before: hooked(false), open: steps(settingsOf, press('Lint')) },
+  'workspace-hooks-own': { at: '/board', before: hooked(true), open: steps(settingsOf, chooseIn('Repository', /Own hooks/), press('Add hook')) },
   'workspace-teams': {
     at: '/board', before: onGitHub, wide: true,
     open: steps(press(/^Workspace:/), press(/^Settings of/), (page) => page.getByRole('switch', { name: 'Website' }).scrollIntoViewIfNeeded()),
   },
   'workspaces-path': {
     at: '/board', before: answers('**/api/workspaces', { folder_window: false }), wide: true,
-    open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a path' }).fill('~/projects/tally')),
+    open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a folder path' }).fill('~/projects/tally')),
   },
   'first-start': {
     at: '/board', before: answers('**/api/workspaces', { workspaces: [] }),

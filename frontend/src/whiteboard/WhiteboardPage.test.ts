@@ -1,7 +1,7 @@
 // The drawings of a workspace, the shapes to put into them, and what an agent gets.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick, ref } from 'vue';
-import { serveChats } from '../../tests/chat';
+import { attach, serveChats } from '../../tests/chat';
 import { Board, Drag, shape, Transfer, type Drawn } from '../../tests/excalidraw';
 import { settingsWith } from '../../tests/models';
 import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, windowIs, WithHeaders, wordsOf } from '../../tests/page';
@@ -320,7 +320,7 @@ describe('an agent', () => {
     expect(chat.posted()).toMatchObject([{ message: 'What is missing?', files: ['Sign-in.png', 'Sign-in.md'] }]);
     // The next message goes without it, unless the person says so.
     expect(attached()).toBeNull();
-    await press('Attach drawing');
+    await attach('This drawing');
     expect(attached()).not.toBeNull();
   });
 
@@ -387,7 +387,7 @@ describe('an agent', () => {
     expect(useChatWindowStore().open).toBe(false);
     await press('Chat');
     expect(attached()).toBeNull();
-    expect(() => control('Attach drawing')).toThrow();
+    expect(control('Attach files')).toBeTruthy(); // nothing else can be attached
   });
 
   it('is not asked when the picture could not be kept, and the message is there again', async () => {

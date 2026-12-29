@@ -175,7 +175,7 @@ func (b *Board) checkFormInChat(_ context.Context, t *agentTurn, _ string) *agen
 	if !found {
 		return t.refuse(&refusal{failure: failSpecNotFound})
 	}
-	_, results, err := spec.CheckDir(filepath.Join(f.Folder, "specs"))
+	tree, results, err := spec.CheckDir(filepath.Join(f.Folder, "specs"))
 	if err != nil {
 		return t.refuse(&refusal{failure: failSpecsNotChecked, cause: err})
 	}
@@ -190,11 +190,20 @@ func (b *Board) checkFormInChat(_ context.Context, t *agentTurn, _ string) *agen
 		}
 	}
 	if len(errs)+len(warnings) == 0 {
-		return t.say("The spec is valid.")
+		return t.say("The format is valid." + stillToValidate(tree.All[f.Path]))
 	}
 	slices.Sort(errs)
 	slices.Sort(warnings)
 	return t.say(strings.Join(slices.Concat(errs, warnings), "\n"))
+}
+
+// stillToValidate says how a spec whose format is valid can be dispatched, when its status
+// does not allow it yet. That is what a person expects of a command called /validate.
+func stillToValidate(node *spec.Node) string {
+	if node == nil || node.Value == nil || !spec.StatusMachine.CanTransition(node.Value.Status, spec.StatusValidated) {
+		return ""
+	}
+	return fmt.Sprintf(" The spec is still %s. Send /status validated to make it ready to dispatch.", node.Value.Status)
 }
 
 // finishedSpec is a spec that is complete once the agent has written what came of it.

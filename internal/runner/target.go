@@ -9,11 +9,11 @@ import (
 	"slices"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
@@ -23,11 +23,11 @@ import (
 // onto. It is stored with the task when its work begins, so that a person who checks
 // out another branch meanwhile does not redirect the work. Until then it is the one
 // that is checked out now.
-func Target(task *store.Task, repo string) (string, error) {
+func Target(ctx context.Context, task *store.Task, repo string) (string, error) {
 	if branch := task.Targets[repo]; branch != "" {
 		return branch, nil
 	}
-	branch, err := gitutil.DefaultBranch(repo)
+	branch, err := gitbranch.CheckedOut(ctx, repo)
 	if err != nil {
 		return "", fmt.Errorf("find the branch that %s has checked out: %w", repo, err)
 	}
@@ -45,9 +45,12 @@ func readTips(ctx context.Context, repo, branch string) (tips, error) {
 }
 
 func tipsOf(ctx context.Context, repo, branch, upstream string) (tips, error) {
-	here, remote := gitbranch.Local(branch), gitbranch.Remote(upstream)
-	at, err := gitbranch.Tips(ctx, repo, here, remote)
-	return tips{here: at[here], remote: at[remote]}, err
+	here, err := gitref.Tip(ctx, repo, gitbranch.Local(branch))
+	if err != nil {
+		return tips{}, err
+	}
+	remote, err := gitref.Tip(ctx, repo, gitbranch.Remote(upstream))
+	return tips{here: here, remote: remote}, err
 }
 
 // that returns the commits that work with this way to land builds on. Where the
@@ -70,21 +73,24 @@ func (t tips) that(land shipchoice.Land) []string {
 // on the remote, or the one that the work was begun from or put on, if that is later: the
 // person can have taken commits out of the target meanwhile, which are not work.
 func ForkPoint(ctx context.Context, task *store.Task, repo string) (string, error) {
-	branch, err := Target(task, repo)
+	branch, err := Target(ctx, task, repo)
 	if err != nil {
 		return "", err
 	}
 	worktree := workcopy.At(task.WorktreePaths[repo])
+	start, err := workcopy.Start(ctx, task.WorktreePaths[repo])
+	if err != nil {
+		return "", err
+	}
+	if head, err := gitref.Tip(ctx, worktree, "HEAD"); err == nil && head != "" && head == start {
+		return start, nil // nothing is committed, so the target can have no later one of it
+	}
 	all, err := onTarget(ctx, repo, worktree, branch, gitbranch.Upstream(ctx, repo, branch))
 	if err != nil {
 		return "", err
 	}
 	if len(all) == 0 {
 		return "", fmt.Errorf("%s has no branch %s any more", repo, branch)
-	}
-	start, err := workcopy.Start(ctx, task.WorktreePaths[repo])
-	if err != nil {
-		return "", err
 	}
 	return beginningOf(ctx, worktree, start, all)
 }
@@ -96,7 +102,7 @@ func onTarget(ctx context.Context, repo, worktree, target, upstream string) (on 
 	if err != nil {
 		return nil, err
 	}
-	known, err := gitbranch.Tip(ctx, worktree, gitbranch.Remote(upstream))
+	known, err := gitref.Tip(ctx, worktree, gitbranch.Remote(upstream))
 	if err != nil {
 		return nil, err
 	}
@@ -111,7 +117,11 @@ func onTarget(ctx context.Context, repo, worktree, target, upstream string) (on 
 // beginningOf is ForkPoint for a working copy that was begun at start, and the commits that its
 // target is at.
 func beginningOf(ctx context.Context, worktree, start string, on []string) (string, error) {
-	fork, err := gitbranch.Fork(ctx, worktree, "HEAD", on...)
+	head, err := gitref.Tip(ctx, worktree, "HEAD")
+	if err != nil {
+		return "", err
+	}
+	fork, err := gitbranch.Fork(ctx, worktree, head, on...)
 	if err != nil || start == "" || start == fork {
 		return fork, err
 	}
@@ -119,7 +129,7 @@ func beginningOf(ctx context.Context, worktree, start string, on []string) (stri
 	if later, err := gitbranch.Has(ctx, worktree, start, fork); err != nil || !later {
 		return fork, err
 	}
-	if has, err := gitbranch.Has(ctx, worktree, "HEAD", start); err != nil || !has {
+	if has, err := gitbranch.Has(ctx, worktree, head, start); err != nil || !has {
 		return fork, err
 	}
 	return start, nil
@@ -169,7 +179,7 @@ func (t taskRecord) cameIn(repo string, since int, err error) {
 // Behind counts the commits that the target of a task has in repo and its work
 // has not, as of the last fetch. A target that does not exist has none.
 func Behind(ctx context.Context, task *store.Task, repo string, land shipchoice.Land) (int, error) {
-	branch, err := Target(task, repo)
+	branch, err := Target(ctx, task, repo)
 	if err != nil {
 		return 0, err
 	}

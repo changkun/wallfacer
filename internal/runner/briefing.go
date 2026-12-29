@@ -56,7 +56,9 @@ func (x *taskRun) tell(w *worker, step flow.Step, in flow.Input) (prompt, fresh 
 	if w.judges && w.role.Slug != agents.Testing.Slug {
 		verdict = howToJudge
 	}
-	fresh = paragraphs(about.all, x.sayCrew(w), x.sayAnswers(in.Answers), now, handing, verdict)
+	shows, bringUpToDate := x.sayEvidence(w)
+	fresh = paragraphs(about.all, shows, x.sayCrew(w), x.sayAnswers(in.Answers), now, handing, verdict)
+	w.fresh = fresh
 
 	fromOthers := slices.DeleteFunc(slices.Clone(in.Answers), func(a flow.Answer) bool { return w.knows[a.Agent] == a.Text })
 	news := about.news
@@ -69,7 +71,7 @@ func (x *taskRun) tell(w *worker, step flow.Step, in flow.Input) (prompt, fresh 
 	if prompt = paragraphs(news, x.sayAnswers(fromOthers), now, handing); prompt == "" {
 		prompt = goOnPrompt
 	}
-	prompt = paragraphs(prompt, verdict)
+	prompt = paragraphs(prompt, bringUpToDate, verdict)
 
 	w.knowsNews, w.knowsHanding = true, len(in.HandsTo) > 0
 	for _, a := range in.Answers {

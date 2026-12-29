@@ -24,19 +24,19 @@ func TitleOf(task *store.Task) string {
 }
 
 // PullText returns the title and the text of a pull request for the work of a
-// task: its commit message and what was tested. check is the command that has
-// passed on the work, or empty, and closing the line about the issue that the work
+// task: its commit message and what was tested. commands are those that have
+// passed on the work, and closing the line about the issue that the work
 // resolves, or empty, see [Closing]. kept is the record of the work, or empty: a host
 // that makes one commit of all can leave out what is in theirs. No agent writes it, and
 // the person can change it on the host.
-func PullText(task *store.Task, check, closing, kept string) (title, text string) {
+func PullText(task *store.Task, commands []string, closing, kept string) (title, text string) {
 	title, text, _ = strings.Cut(strings.TrimSpace(record.Without(task.CommitMessage)), "\n")
 	if title == "" {
 		title = TitleOf(task)
 	}
 	var tested []string
-	if check != "" {
-		tested = append(tested, fmt.Sprintf("`%s` passes.", check))
+	for _, command := range commands {
+		tested = append(tested, fmt.Sprintf("`%s` passes.", command))
 	}
 	if task.LastTestResult == "pass" {
 		tested = append(tested, "An agent has tested what the task asks for.")

@@ -54,12 +54,11 @@ func newShippingFixture(t *testing.T, choice shipchoice.Shipping) *shippingFixtu
 	f.repo, f.origin = newClone(t)
 	// git reads the remote from GitHub's address, as after a clone, and writes to
 	// the folder behind it.
-	must(t, os.Rename(filepath.Join(f.origin, "hooks", "post-update.sample"), filepath.Join(f.origin, "hooks", "post-update")))
+	must(t, os.WriteFile(filepath.Join(f.origin, "hooks", "post-update"), []byte("#!/bin/sh\nexec git update-server-info\n"), 0o755))
 	git(t, f.origin, "update-server-info")
 	f.gh.Handle("/o/r.git/", http.StripPrefix("/o/r.git/", http.FileServer(http.Dir(f.origin))).ServeHTTP)
 	address := f.gh.URL + "/o/r.git"
-	git(t, f.repo, "remote", "set-url", "origin", address)
-	git(t, f.repo, "config", "url."+f.origin+".pushInsteadOf", address)
+	testrepo.Configure(t, f.repo, "remote.origin.url", address, "url."+f.origin+".pushInsteadOf", address)
 	f.gh.Graph(func(field, _ string, vars map[string]any) any {
 		if field == "viewer" {
 			f.asked++
@@ -301,7 +300,7 @@ func TestShippingProposals_FollowTheRulesOfTheBranch(t *testing.T) {
 	f.queue = map[string]any{"id": "Q"}
 	f.connect("me") // forgets what GitHub said before
 	wantReply(t, f.do(http.MethodGet, "/shipping/proposals", ""), http.StatusOK,
-		`"shipping":{"land":"pull_auto","check":"","release":"none","command":""},"reasons":["queue"]`)
+		`"shipping":{"land":"pull_auto","release":"none","command":""},"reasons":["queue"]`)
 	for _, land := range []shipchoice.Land{shipchoice.LandPullAuto, shipchoice.LandPull} { // who merges is for the person to say
 		f.choose(t, shipchoice.Shipping{Land: land, Release: shipchoice.ReleaseNone})
 		wantReply(t, f.do(http.MethodGet, "/shipping/proposals", ""), http.StatusOK, `{"proposals":[]}`)

@@ -109,6 +109,9 @@ export const useSpecStore = defineStore('specs', () => {
     focusSpec('');
   }
 
+  /** How many of the specs below one are complete. */
+  const progressOf = ({ workspace, path }: Spec): SpecProgress | undefined => folders.value.find((f) => f.workspace === workspace)?.progress[path];
+
   // Asked for apart from the tree: the server reads the history of git for it.
   const stale = ref<SpecStaleCandidate[]>([]);
   let askedStale = 0;
@@ -141,7 +144,7 @@ export const useSpecStore = defineStore('specs', () => {
   }
 
   return {
-    folders, tree, loaded, loading, error, find, applyTree, fetchTree,
+    folders, tree, loaded, loading, error, find, progressOf, applyTree, fetchTree,
     stale, staleOf, findStale,
     focusedSpecPath, focusedSpecFolder, focusedNode, focusedIndex, focusedTaskId, focusedTaskTitle, focusSpec, focusTask,
   };

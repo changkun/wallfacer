@@ -119,6 +119,7 @@ func TestFilesCommitsWhatItIsGiven(t *testing.T) {
 func TestFilesBelowTheRoot(t *testing.T) {
 	t.Parallel()
 	dir := newRepo(t)
+	git(t, dir, "config", "diff.relative", "true") // git then shows only what is below a folder
 	write(t, dir, "sub/specs/a.md", "x\n")
 	changed, err := Files(t.Context(), filepath.Join(dir, "sub"), "first", []string{"specs/a.md"})
 	if err != nil || !slices.Equal(changed, []string{"specs/a.md"}) {

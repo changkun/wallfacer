@@ -3,7 +3,7 @@
 // the summary of what they did and, once it is done, its commits. Everything
 // comes from the one story, so that no two screens disagree about it.
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { later } from './clock.mjs';
 import { git } from './workspace.mjs';
@@ -153,6 +153,14 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
     });
   }
 
+  if (story.evidence) {
+    mkdirSync(join(dir, 'evidence'));
+    json(join(dir, 'evidence', 'evidence.json'), story.evidence);
+    for (const { file } of story.evidence.filter((e) => e.file)) copyFileSync(new URL(`./evidence/${file}`, import.meta.url), join(dir, 'evidence', file));
+    const open = story.evidence.filter((e) => e.by === 'none').length;
+    task.evidence = { shown: story.evidence.length - open, ...(open && { not_checked: open }) };
+  }
+
   if (turns.length) {
     move('', story.routine ? 'in_progress' : 'backlog', story.routine ? 'system' : 'user');
     span('container_run', 'title', 3, () => { spend(1, 'title', 0.002); });
@@ -168,7 +176,7 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
     const n = i + 1;
     const test = turn.kind === 'test';
     if (turn.reply) {
-      event('message', { id: randomUUID(), from: { kind: 'person' }, text: turn.reply, sent: now });
+      event('message', { id: randomUUID(), from: { kind: 'person' }, text: turn.reply, sent: now, turn: n });
       move('waiting', 'in_progress', 'feedback');
       event('span_end', { phase: 'feedback_waiting', label: 'feedback_waiting' });
     } else if (test && !story.workflow) {

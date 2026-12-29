@@ -8,7 +8,9 @@ package shell
 import (
 	"context"
 	"io"
+	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -74,6 +76,13 @@ func Serve(ctx context.Context, dir, line string, env []string, out io.Writer) e
 		return context.Cause(ctx)
 	}
 	return err
+}
+
+// Environment returns the variables for a command of a person: those of this process without
+// the settings of Wallfacer, which are not for the command, and without colors.
+func Environment() []string {
+	env := slices.DeleteFunc(os.Environ(), func(variable string) bool { return strings.HasPrefix(variable, "WALLFACER_") })
+	return append(env, "NO_COLOR=1")
 }
 
 // farewell is how long a command keeps its output open after it has ended or was asked to.

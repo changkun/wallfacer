@@ -507,7 +507,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/agent/commands", Name: "GetAgentCommands",
-		Description: "List available slash commands.",
+		Description: "List the slash commands, or those that fit the spec that ?spec= names.",
 		Tags:        []string{"agent"},
 	},
 	{
@@ -1126,6 +1126,17 @@ var Routes = []Route{
 		Tags:        []string{"tasks"},
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/evidence", Name: "GetEvidence",
+		Description: "The requirements of a task and what its agents have shown for each: the name of a picture, or a command with what it has printed. One that was not checked has by=none. old is set when files have changed since.",
+		Tags:        []string{"tasks"},
+	},
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/evidence/{file}", Name: "ServeEvidence",
+		Description: "A picture that an agent has shown for a requirement.",
+		Tags:        []string{"tasks", "files"},
+		KeyInURL:    true,
+	},
+	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/comments", Name: "ListTaskComments",
 		Description: "The comments on what a task has changed, with where their lines are now.",
 		Tags:        []string{"comments"},
@@ -1237,6 +1248,11 @@ var Routes = []Route{
 		Description: "Raw Claude Code output file for a single agent turn.",
 		Tags:        []string{"tasks"},
 		KeyInURL:    true,
+	},
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/hooks/{run}/output", Name: "ServeHookOutput",
+		Description: "What a run of a hook has printed, as text, once it has ended.",
+		Tags:        []string{"tasks"},
 	},
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/turn-usage", Name: "GetTurnUsage",

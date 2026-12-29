@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The organizations that this computer has joined, and how it joins one or leaves it.
-import type { OrganizationHere } from '../api/types';
+import type { OrganizationHere, OrganizationsHere } from '../api/types';
 import { plural, shortAddress } from '../lib/format';
 import { useOrganizationsNow, useOrganizationsStore } from '../stores/organizations';
 import { useWorkspacesStore } from '../stores/workspaces';
@@ -18,6 +18,7 @@ useOrganizationsNow();
 
 const has = (o: OrganizationHere) => workspaces.workspaces.filter((w) => w.organization === o.id).length;
 const about = (o: OrganizationHere) => [shortAddress(o.server), o.person, plural(has(o), 'workspace')].filter(Boolean).join(' · ');
+const sync = (here: OrganizationsHere) => (here.organizations.length ? 'Sync boards, rules and comments' : 'Share comments on specs');
 const PROBLEM: Partial<Record<OrganizationHere['state'], string>> = {
   'signed-out': 'Disconnected. The sign-in is missing on this computer. Join again.',
   refused: 'Disconnected. This computer was removed on the server. Join again.',
@@ -55,11 +56,11 @@ async function leave(o: OrganizationHere) {
       </div>
       <div class="row">
         <span class="row-main">
-          <span class="row-title">{{ here.organizations.length ? 'Sync' : 'Share comments on specs' }}</span>
-          <span class="row-help">{{ here.organizations.length ? 'Boards, rules and comments' : 'With everyone who can read the repository' }}</span>
+          <span class="row-title">{{ sync(here) }}</span>
+          <span v-if="!here.organizations.length" class="row-help">Everyone who can read the repository can see them.</span>
         </span>
         <span class="row-end">
-          <AppSwitch :on="here.on" :label="here.organizations.length ? 'Sync' : 'Share comments on specs'" hide-label :busy="connecting.busy()" @change="connecting.run($event)" />
+          <AppSwitch :on="here.on" :label="sync(here)" hide-label :busy="connecting.busy()" @change="connecting.run($event)" />
         </span>
       </div>
     </SettingsCard>

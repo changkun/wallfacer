@@ -14,13 +14,13 @@ onMounted(() => { if (offers.known) void offers.reload(); });
 </script>
 
 <template>
-  <section v-for="offer in offers.offers.filter((o) => o !== above)" :key="JSON.stringify([offer.names, offer.shipping])" class="card offer" aria-label="Suggestion">
+  <section v-for="offer in offers.offers.filter((o) => o !== above)" :key="JSON.stringify([offer.names, offer.shipping, offer.check])" class="card offer" aria-label="Suggestion">
     <p>{{ found(offer, undefined, workspace.folders.length > 1) }}</p>
     <div class="offer__actions">
       <button type="button" class="btn quiet" @click="offers.putAside(offer)">Not now</button>
       <button type="button" class="btn quiet lead" :disabled="offers.busy()" @click="offers.take(offer)">Use this</button>
     </div>
-    <ShipFlow class="offer__flow" :shipping="offer.shipping" :of="offer.names.join() || 'the workspace'" fixed />
+    <ShipFlow class="offer__flow" :shipping="offer.shipping" :check="offer.check" :of="offer.names.join() || 'the workspace'" fixed />
   </section>
 </template>
 

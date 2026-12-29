@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
@@ -44,13 +45,12 @@ func commitsOf(ctx context.Context, task *store.Task, turn int, saved []store.Ta
 		if commits, gone, err = split(ctx, task, repo, wt, commits, found); err != nil {
 			return nil, err
 		}
-		for _, hash := range found {
-			if slices.ContainsFunc(commits, func(c store.TaskCommit) bool { return c.Repository == repo && c.Hash == hash }) {
+		for _, c := range found {
+			if slices.ContainsFunc(commits, func(known store.TaskCommit) bool { return known.Repository == repo && known.Hash == c.Hash }) {
 				continue
 			}
-			c, err := readCommit(ctx, wt, hash)
-			if err != nil {
-				return nil, err
+			if c.Patch, c.PatchTruncated, err = gitpatch.Read(ctx, wt, "show", "--format=", "--first-parent", c.Hash, "--"); err != nil {
+				return nil, fmt.Errorf("read commit patch: %w", err)
 			}
 			c.Repository, c.Attempt, c.Landing, c.Turn = repo, task.ExecutionAttempt, len(task.Merges), max(turn, 1)
 			// A rebase keeps who has made a commit, and when.
@@ -65,12 +65,12 @@ func commitsOf(ctx context.Context, task *store.Task, turn int, saved []store.Ta
 	return commits, nil
 }
 
-// commitsIn returns the hashes of the commits that a working copy has on top of what the
-// work builds on, the first one first.
-func commitsIn(ctx context.Context, task *store.Task, repo, wt string) ([]string, error) {
+// commitsIn returns the commits that a working copy has on top of what the work builds on, the
+// first one first and without their patches.
+func commitsIn(ctx context.Context, task *store.Task, repo, wt string) ([]store.TaskCommit, error) {
 	var base string
 	var err error
-	if isRepository(repo) {
+	if !isPlain(workcopy.Copy{Folder: repo, Dir: task.WorktreePaths[repo]}) {
 		if base, err = ForkPoint(ctx, task, repo); err != nil {
 			return nil, fmt.Errorf("commit history merge base: %w", err)
 		}
@@ -82,20 +82,40 @@ func commitsIn(ctx context.Context, task *store.Task, repo, wt string) ([]string
 			return nil, fmt.Errorf("commit history snapshot has multiple roots")
 		}
 	}
-	hashes, err := cmdexec.Git(wt, "rev-list", "--reverse", base+"..HEAD", "--").WithContext(ctx).Output()
+	if head, err := gitref.Tip(ctx, wt, "HEAD"); err != nil {
+		return nil, fmt.Errorf("list task commits: %w", err)
+	} else if head == base {
+		return nil, nil
+	}
+	list, err := cmdexec.Git(wt, "rev-list", "--reverse", "--format=%H%x00%s%x00%an%x00%aI", base+"..HEAD", "--").WithContext(ctx).Output()
 	if err != nil {
 		return nil, fmt.Errorf("list task commits: %w", err)
 	}
-	return strings.Fields(hashes), nil
+	var commits []store.TaskCommit
+	for line := range strings.Lines(list) {
+		fields := strings.Split(strings.TrimSpace(line), "\x00")
+		if len(fields) == 1 { // git puts a title above each
+			continue
+		}
+		if len(fields) != 4 {
+			return nil, fmt.Errorf("invalid commit metadata")
+		}
+		date, err := time.Parse(time.RFC3339, fields[3])
+		if err != nil {
+			return nil, fmt.Errorf("invalid commit date: %w", err)
+		}
+		commits = append(commits, store.TaskCommit{Hash: fields[0], Subject: fields[1], Author: fields[2], AuthoredAt: date})
+	}
+	return commits, nil
 }
 
 // split takes those commits out that belong to the present work in repo and are not in the
 // history of its working copy any more. One that is there and not in found has reached the
 // target already.
-func split(ctx context.Context, task *store.Task, repo, wt string, commits []store.TaskCommit, found []string) (kept, gone []store.TaskCommit, err error) {
+func split(ctx context.Context, task *store.Task, repo, wt string, commits, found []store.TaskCommit) (kept, gone []store.TaskCommit, err error) {
 	for _, c := range commits {
 		isPresent := c.Repository == repo && c.Attempt == task.ExecutionAttempt && c.Landing == len(task.Merges)
-		if isPresent && !slices.Contains(found, c.Hash) {
+		if isPresent && !slices.ContainsFunc(found, func(f store.TaskCommit) bool { return f.Hash == c.Hash }) {
 			has, err := hasCommit(ctx, wt, c.Hash)
 			if err != nil {
 				return nil, nil, err
@@ -121,26 +141,6 @@ func hasCommit(ctx context.Context, wt, hash string) (bool, error) {
 		return false, fmt.Errorf("look for a commit of the task: %w", err)
 	}
 	return true, nil
-}
-
-func readCommit(ctx context.Context, wt, hash string) (store.TaskCommit, error) {
-	metadata, err := cmdexec.Git(wt, "show", "-s", "--format=%s%x00%an%x00%aI", hash, "--").WithContext(ctx).Output()
-	if err != nil {
-		return store.TaskCommit{}, fmt.Errorf("read commit metadata: %w", err)
-	}
-	fields := strings.Split(metadata, "\x00")
-	if len(fields) != 3 {
-		return store.TaskCommit{}, fmt.Errorf("invalid commit metadata")
-	}
-	date, err := time.Parse(time.RFC3339, fields[2])
-	if err != nil {
-		return store.TaskCommit{}, fmt.Errorf("invalid commit date: %w", err)
-	}
-	patch, cut, err := gitpatch.Read(ctx, wt, "show", "--format=", "--first-parent", hash, "--")
-	if err != nil {
-		return store.TaskCommit{}, fmt.Errorf("read commit patch: %w", err)
-	}
-	return store.TaskCommit{Hash: hash, Subject: fields[0], Author: fields[1], AuthoredAt: date, Patch: patch, PatchTruncated: cut}, nil
 }
 
 // captureTaskCommits saves the commits of a task as they are now, before its working copies

@@ -63,11 +63,7 @@ func (r repo) many(n int) {
 // withRemote gives r a remote that has its branch main.
 func (r repo) withRemote() (remote string) {
 	r.t.Helper()
-	remote = r.t.TempDir()
-	r.git("init", "-q", "--bare", "-b", "main", remote)
-	r.git("remote", "add", "origin", remote)
-	r.git("push", "-q", "-u", "origin", "main")
-	return remote
+	return testrepo.Publish(r.t, r.dir)
 }
 
 func (r repo) read(n int) release.History {

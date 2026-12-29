@@ -100,7 +100,7 @@ const send = (text: string) => props.board.ask.say(props.id, text);
           <div class="card team-task__text"><MarkdownText :text="value.wrote.text" /></div>
           <FileList label="Attachments" :files="value.wrote.files.map((f) => fileOn(board, f))" />
         </OpenSection>
-        <OpenSection v-if="value.wrote.criteria" title="Acceptance criteria">
+        <OpenSection v-if="value.wrote.criteria" title="Requirements">
           <div class="card team-task__text"><MarkdownText :text="value.wrote.criteria" /></div>
         </OpenSection>
         <OpenSection title="Activity">

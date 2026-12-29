@@ -84,7 +84,7 @@ const (
 	StepCommit  LandingStep = "commit"  // the changes of the worktree become commits
 	StepBase    LandingStep = "base"    // the commit is found that the work is put on
 	StepRebase  LandingStep = "rebase"  // the work is put on it
-	StepCheck   LandingStep = "check"   // the command of the workspace runs on the result
+	StepCheck   LandingStep = "check"   // the hooks of the workspace run on the result
 	StepPublish LandingStep = "publish" // others get it
 	StepHere    LandingStep = "here"    // the folder of the person gets it
 )

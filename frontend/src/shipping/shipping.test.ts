@@ -382,13 +382,13 @@ test('each environment names the commit that runs there', async () => {
 
 test('each step of the way to a release is changed on the page', async () => {
   const server = await open(aPage(), { 'PUT /api/workspaces/one': aWorkspace('one', ['/srv/app']).workspace }, '/shipping?tab=setup');
-  expect(['Check', 'Merge', 'Release'].map((step) => wordsOf(control(new RegExp(`^${step} `), part('Setup'))))).toEqual(['Check No check', 'Merge On this computer', 'Release No releases']);
+  expect(['Merge', 'Release'].map((step) => wordsOf(control(new RegExp(`^${step} `), part('Setup'))))).toEqual(['Merge On this computer', 'Release No releases']);
   await press(/^Merge/, part('Setup'));
   await press(/^Push/, part('Setup'));
-  await press(/^Check/, part('Setup'));
-  await fill(field('Command that must pass before a merge'), ' make check ');
+  await press(/^Release/, part('Setup'));
+  await press(/^Every merge/, part('Setup'));
   expect(server.sent('PUT /api/workspaces/one')).toEqual([
-    { shipping: { land: 'push', check: '', release: 'none', command: '' } },
-    { shipping: { land: 'here', check: 'make check', release: 'none', command: '' } },
+    { shipping: { land: 'push', release: 'none', command: '' } },
+    { shipping: { land: 'here', release: 'landing', command: '' } },
   ]);
 });

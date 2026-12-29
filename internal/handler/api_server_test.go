@@ -622,12 +622,7 @@ func newRepo(t *testing.T) string {
 func newClone(t *testing.T) (repo, origin string) {
 	t.Helper()
 	repo = newRepo(t)
-	origin = filepath.Join(t.TempDir(), "origin.git")
-	git(t, repo, "clone", "-q", "--bare", repo, origin)
-	git(t, repo, "remote", "add", "origin", origin)
-	git(t, repo, "fetch", "-q", "origin")
-	git(t, repo, "branch", "-q", "--set-upstream-to=origin/main")
-	return repo, origin
+	return repo, testrepo.Publish(t, repo)
 }
 
 // waitForClock returns once the clock shows a later time than before: two

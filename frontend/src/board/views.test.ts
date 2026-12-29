@@ -110,6 +110,37 @@ describe('the groups', () => {
   });
 });
 
+describe('the menu of the board', () => {
+  const line = (name: string) => document.querySelector<HTMLElement>(`[role="combobox"][aria-label="${name}"]`);
+  async function choose(name: string, option: string) {
+    line(name)!.click();
+    await settle();
+    await press(option, document.querySelector('[role="listbox"]')!);
+  }
+
+  it('has rows only for columns, and never the same as these', async () => {
+    serve({});
+    await board();
+    await press('Display');
+    await choose('Rows', 'Project');
+    await choose('Columns', 'Project');
+    expect(useBoardStore().view).toMatchObject({ group: 'project', rows: 'none' });
+    await press('List');
+    expect(useBoardStore().view.layout).toBe('list');
+    expect([line('Rows'), line('Columns')]).toEqual([null, null]);
+    expect(line('Groups')).toBeTruthy();
+  });
+
+  it('offers no rows where there is nothing else to divide by', async () => {
+    serve({});
+    await board({}, []);
+    useProjectsStore().tell([]);
+    await press('Display');
+    expect(line('Columns')).toBeTruthy();
+    expect(line('Rows')).toBeNull();
+  });
+});
+
 describe('a column with nothing in it', () => {
   it('is a narrow strip that opens with a press', async () => {
     serve({});

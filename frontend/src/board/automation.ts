@@ -5,13 +5,13 @@ import { useRulesStore } from '../rules/rules';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 
 export const AUTOMATION = [
-  { id: 'autoimplement', label: 'Implement', help: 'Start tasks from the backlog', watcher: 'auto-promote' },
-  { id: 'autotest', label: 'Test', help: 'Test every result with an agent', watcher: 'auto-test' },
-  { id: 'review', label: 'Review', help: 'Review every result with several agents instead of a test', watcher: 'auto-review' },
-  { id: 'autosubmit', label: 'Accept', help: 'Accept results that passed the test or review', watcher: 'auto-submit' },
-  { id: 'autosync', label: 'Sync', help: 'Rebase waiting tasks on the base branch', watcher: 'auto-sync' },
-  { id: 'repair', label: 'Fix checks', help: 'Send failed GitHub checks to the agent', watcher: 'host' },
-  { id: 'revise', label: 'Address reviews', help: 'Send GitHub reviews by people with write access to the agent', watcher: 'host' },
+  { id: 'autoimplement', label: 'Start tasks from the backlog', watcher: 'auto-promote' },
+  { id: 'autotest', label: 'Test each result', watcher: 'auto-test' },
+  { id: 'review', label: 'Review each result', watcher: 'auto-review' },
+  { id: 'autosubmit', label: 'Merge finished work', watcher: 'auto-submit' },
+  { id: 'autosync', label: 'Sync waiting tasks with the base branch', watcher: 'auto-sync' },
+  { id: 'repair', label: 'Send failed GitHub checks to the agent', watcher: 'host' },
+  { id: 'revise', label: 'Send GitHub reviews to the agent', watcher: 'host' },
 ] as const;
 export type Automation = typeof AUTOMATION[number]['id'];
 

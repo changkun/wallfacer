@@ -8,7 +8,7 @@ It has three tabs:
 
 - **Agenda** lists the next two weeks. Days with nothing on them are left out. **Show more** goes on with the next day that has something. It is not there when nothing else is planned for the next 60 days.
 - **Week** shows seven days with their hours, from 8:00 to 20:00 or longer when something is earlier or later. On a phone it shows three days. Click a free place to add something there, and an event to open it beside its place.
-- **Routines** lists the tasks that start again and again. See [Routines](routines.md).
+- **Routines** lists the tasks that start again and again, by name. See [Routines](routines.md).
 
 Your events are the same in every workspace. The tasks and routines are those of the workspace that is open. A routine is on each day on which it will run, at its time. One that runs several times a day is listed once a day, as **All day**. A routine that is paused is not there.
 
@@ -33,7 +33,7 @@ Press **New event**, choose the type, and enter a title and a time:
 | **Event** | Something that takes place. It can have [automations](#what-happens-at-an-event), such as a reminder, a brief before it or a task that starts when it begins. |
 | **Task** | A task on the [board](board.md) that an agent starts at that time. With **Repeats** it becomes a routine, which makes a new task each time. |
 
-A task starts at its time without the switch **Implement** of the [automation](automation.md), and so do the tasks of a routine. If Wallfacer was not running then, the task starts up to twelve hours late. After that it stays in the backlog, and its card says so.
+A task starts at its time without the switch **Start tasks from the backlog** of the [automation](automation.md), and so do the tasks of a routine. If Wallfacer was not running then, the task starts up to twelve hours late. After that it stays in the backlog, and its card says so.
 
 An event is kept by Wallfacer itself, on this computer. If you have [connected a calendar](calendars.md#changing-events-in-a-calendar) that can be changed, **Calendar** lets you put the event there instead, so that you also see it on your phone. Wallfacer remembers what you chose last. An event that is more than 60 days ahead is in that calendar at once, and on the schedule from 60 days before.
 

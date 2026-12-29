@@ -31,6 +31,9 @@ import (
 
 const taskFile = "task.json"
 
+// tasksForm is the form since which a task is stored as it is now.
+const tasksForm = 1
+
 func (m *migration) hasEarlierTasks() (bool, error) {
 	if isNew, err := isEmpty(m.Data); err != nil || isNew {
 		return false, err
@@ -43,6 +46,13 @@ func (m *migration) hasEarlierTasks() (bool, error) {
 func (m *migration) convertData() error {
 	if err := os.MkdirAll(m.Data, 0o755); err != nil {
 		return err
+	}
+	was, err := formOf(m.Data)
+	if err != nil {
+		return err
+	}
+	if was >= tasksForm {
+		return setNumber(m.Data)
 	}
 	tasks, err := m.tasks()
 	if err != nil {

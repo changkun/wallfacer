@@ -34,7 +34,7 @@ var (
 	failCalendarNoApp = failure.New(http.StatusConflict, "calendar_no_app",
 		"No Google app is set up. Enter its client ID first.")
 	failCalendarAddress = failure.New(http.StatusUnprocessableEntity, "calendar_address_invalid",
-		"Enter a calendar URL that starts with https:// or webcal://.")
+		"Enter an iCal URL that starts with https:// or webcal://.")
 	failCalendarUnreachable = failure.New(http.StatusBadGateway, "calendar_unreachable",
 		"The calendar could not be loaded. Check the URL and try again.")
 	failCalendarRefused = failure.New(http.StatusUnprocessableEntity, "calendar_refused",

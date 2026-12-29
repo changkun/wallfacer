@@ -180,6 +180,58 @@ func TestFilesAndEdit(t *testing.T) {
 	}
 }
 
+// TestNothingIsStaged has a user who has changed files and staged none of them, which is the usual
+// case: the index of the user then is that of the last commit.
+func TestNothingIsStaged(t *testing.T) {
+	t.Parallel()
+	dir := newRepo(t)
+	write(t, dir, "specs/b.md", "say\n")
+	if _, err := Files(t.Context(), dir, "b", []string{"specs/b.md"}); err != nil {
+		t.Fatal(err)
+	}
+	git(t, dir, "commit", "-qm", "what was staged")
+	write(t, dir, "later.txt", "of the user\n")
+	git(t, dir, "add", "--intent-to-add", "later.txt")
+	write(t, dir, "specs/a.md", "written by the caller\n")
+	write(t, dir, "specs/b.md", "SAY\n")
+	changed, err := FilesAndEdit(t.Context(), dir, workcopy.PersonOf(t.Context(), dir), "both", []string{"specs/a.md"}, shout)
+	if err != nil || !slices.Equal(changed, []string{"specs/a.md", "specs/b.md"}) {
+		t.Errorf("changed = %q, err = %v", changed, err)
+	}
+	// Unlike git status, this does not read a file whose time the index does not know.
+	if got := git(t, dir, "diff-files", "--name-only"); got != "edited.txt\nlater.txt" {
+		t.Errorf("the index is not that of the files:\n%s", got)
+	}
+	if got := git(t, dir, "show", "--name-only", "--format=", "HEAD"); got != "specs/a.md\nspecs/b.md" {
+		t.Errorf("the commit holds %q", got)
+	}
+	if got := git(t, dir, "status", "--porcelain"); got != " M edited.txt\n A later.txt\n?? new.txt" {
+		t.Errorf("status:\n%s", got)
+	}
+}
+
+// TestAHookThatChangesAFile has one that formats what is committed, as many do. What it has added
+// to the commit is not there as a change of the user afterwards.
+func TestAHookThatChangesAFile(t *testing.T) {
+	t.Parallel()
+	dir := newRepo(t)
+	git(t, dir, "commit", "-qm", "what was staged")
+	write(t, dir, ".git/hooks/pre-commit", "#!/bin/sh\necho formatted >> specs/a.md\ngit add specs/a.md\n")
+	if err := os.Chmod(filepath.Join(dir, ".git/hooks/pre-commit"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, "specs/a.md", "two\n")
+	if _, err := Files(t.Context(), dir, "x", []string{"specs/a.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := git(t, dir, "show", "HEAD:specs/a.md"); got != "two\nformatted" {
+		t.Errorf("it is committed as %q", got)
+	}
+	if got := git(t, dir, "status", "--porcelain"); got != " M edited.txt\n?? new.txt" {
+		t.Errorf("status:\n%s", got)
+	}
+}
+
 // What an edit writes can follow from what it changes in a file that is taken from the disk, where
 // the change is made already.
 func TestEditOfATakenFile(t *testing.T) {

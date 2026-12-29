@@ -82,10 +82,10 @@ func (l *links) join(kept joining.Kept, m joining.Membership) *organization {
 	one.Membership = m
 	one.team.ID, one.team.Name, one.team.Member = m.Key(), m.Organization, m.PersonID
 	one.team.Server = at
-	one.team.Shipping = func(ctx context.Context) (shipchoice.Shipping, bool, error) {
+	one.team.Shipping = func(ctx context.Context) (shipchoice.Suggested, bool, error) {
 		server, token, on := at()
 		if !on {
-			return shipchoice.Shipping{}, false, nil
+			return shipchoice.Suggested{}, false, nil
 		}
 		return server.Shipping(ctx, token)
 	}
@@ -137,7 +137,8 @@ func (l *links) connect(id string, has func(workspace.Workspace) bool, access fu
 			one.bells.reads.ring()
 			one.bells.ruled.ring()
 		},
-		Logger: logger.Main,
+		OnDisconnect: relay.Disconnected,
+		Logger:       logger.Main,
 	})
 	relay.SetSendUp(commentSender(one.ctx, one.reads, one.connector))
 	one.signedIn = func() bool { _, ok := access(); return ok }

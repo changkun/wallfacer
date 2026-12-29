@@ -13,8 +13,6 @@ import (
 	"slices"
 	"sync"
 
-	"latere.ai/x/pkg/gitutil"
-
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
@@ -152,11 +150,12 @@ func (b *Book) From(folders ...string) Given {
 // Of returns the rules of [Book.From].
 func (b *Book) Of(folders ...string) Rules { return b.From(folders...).Rules }
 
-// Way returns how work for a branch of the repository in folder lands, when a person has
-// chosen a way and made some exceptions. Only the main branch of the remote is the team's.
-func (b *Book) Way(folder, branch string, chosen shipchoice.Land, exceptions []Exception) shipchoice.Land {
+// Way returns how work in folder lands, when a person has chosen a way and made some exceptions.
+// Only the main branch of the remote is the team's. Whether the work is for that one is only
+// asked when a rule would change the way.
+func (b *Book) Way(folder string, chosen shipchoice.Land, exceptions []Exception, forMain func() bool) shipchoice.Land {
 	way := b.Of(folder).Without(exceptions).Way(chosen)
-	if way == chosen || branch != gitutil.RemoteDefaultBranch(folder) {
+	if way == chosen || !forMain() {
 		return chosen
 	}
 	return way

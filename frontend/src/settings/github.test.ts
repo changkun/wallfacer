@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GitHubConnection } from '../api/types';
-import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, type Answers } from '../../tests/page';
+import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textsIn, type Answers } from '../../tests/page';
 import GithubTab from './GithubTab.vue';
 
 const NOBODY: GitHubConnection = {
@@ -80,7 +80,7 @@ it('leads to the repositories, and after disconnecting to where GitHub forgets t
 
 it('says that a connection has ended, and connects again', async () => {
   await open({ ...OCTO, ended: true });
-  expect(text()).toContain('The connection has expired');
+  expect(text()).toContain('Expired');
   await press('Reconnect');
   expect(text()).toContain('ABCD-1234');
 });
@@ -102,9 +102,11 @@ it('takes an app of a team, and keeps what was typed when it is refused', async 
   const put: { is: GitHubConnection | Refusal } = { is: new Refusal(400, 'The address is wrong.') };
   const { server } = await open({ ...NOBODY, available: false, app: { url: '', client_id: '', name: 'wallfacer' } }, { 'PUT /api/github/app': () => put.is });
   expect(text()).toContain('Enter a client ID below first');
+  expect([...document.querySelectorAll('label.row')].map(textsIn)).toEqual(['Client ID', 'App name in its URL', 'GitHub Enterprise Server']);
+  expect(field('GitHub Enterprise Server').getAttribute('placeholder'), 'the one that is used when none is entered').toBe('https://github.com');
   expect(document.querySelector('footer')).toBeNull();
   await fill(field('Client ID'), 'Iv1.b');
-  await fill(field('App name in URL'), '');
+  await fill(field('App name in its URL'), '');
   await fill(field('GitHub Enterprise Server'), 'https://git.example.com');
   expect(control(/Create app/).getAttribute('href')).toMatch(/^https:\/\/git\.example\.com\/settings\/apps\/new\?.*issues=read&pull_requests=write/);
   await press('Save');
