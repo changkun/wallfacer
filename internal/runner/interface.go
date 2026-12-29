@@ -29,6 +29,8 @@ type Interface interface {
 	// Task execution.
 	RunBackground(taskID uuid.UUID)
 	TestBackground(taskID uuid.UUID, prompt string)
+	HooksBackground(taskID uuid.UUID, anew bool)
+	HookReader(run string) *livelog.Reader
 	SyncWorktreesBackground(taskID uuid.UUID, prevStatus store.TaskStatus, onDone ...func())
 
 	// Previews are the apps that run in the working copies and in the folders. Those of

@@ -445,6 +445,43 @@ func TestDone_SoManyAtTheSameTime(t *testing.T) {
 	}
 }
 
+// The hooks that ran when the server stopped run again at the next start, without another turn
+// of the agent.
+func TestDone_AfterARestart(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	slow, begun, release := holding(t, repo)
+	dir := shipsFrom(t, here, repo)
+	b := serverIn(t, dir, taskRules(edits("done", "work.txt", "new")))
+	b.atDone(slow)
+	task := b.begin()
+	b.RunBackground(task.ID)
+	runner.WaitUntil(t, "the hook runs", func() bool { return begun() == 1 })
+	b.Shutdown()
+	if got := b.task(task); got.Status != store.TaskStatusInProgress {
+		t.Errorf("the task is %s when the server has stopped", got.Status)
+	}
+	b.store.Close()
+
+	next := serverIn(t, dir, taskRules())
+	next.RecoverOrphanedTasks(t.Context(), next.store)
+	if got := next.task(task); got.Status != store.TaskStatusInProgress {
+		t.Fatalf("the task is %s before its hooks have run again", got.Status)
+	}
+	go next.KeepHooks(t.Context())
+	runner.WaitUntil(t, "the hook runs again", func() bool { return begun() == 2 })
+	release()
+	runner.WaitUntil(t, "the task waits", func() bool { return next.task(task).Status == store.TaskStatusWaiting })
+	next.settle()
+	got := next.task(task)
+	if wantWaits(t, got, "Slow: passed"); text(got.Result) != "done" || len(next.taskLaunches()) != 0 {
+		t.Errorf("result %q, and %d more turns", text(got.Result), len(next.taskLaunches()))
+	}
+	if said := next.events(task, store.EventTypeSystem); strings.Contains(said, "restarted while the agent was working") {
+		t.Errorf("the history says %s", said)
+	}
+}
+
 // Work that a person has accepted already lands after its hooks, unless they fail for good.
 func TestDone_ThenTheAcceptedWorkLands(t *testing.T) {
 	t.Parallel()

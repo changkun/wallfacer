@@ -41,6 +41,7 @@ type MockRunner struct {
 	EnvFilePath string
 	AgentLimit  int              // what MaxAgents returns
 	Backend     executor.Backend // starts the agents of the chats
+	HookLive    *livelog.Log     // what the hook prints that runs
 
 	// Recorded call arguments (mutex-protected for race-safety).
 	RunBackgroundCalls    []uuid.UUID
@@ -138,6 +139,17 @@ func (m *MockRunner) RunBackground(taskID uuid.UUID) {
 
 // TestBackground records the test as a run, too.
 func (m *MockRunner) TestBackground(taskID uuid.UUID, _ string) { m.RunBackground(taskID) }
+
+// HooksBackground records the hooks as a run, too.
+func (m *MockRunner) HooksBackground(taskID uuid.UUID, _ bool) { m.RunBackground(taskID) }
+
+// HookReader reads HookLive, whichever run is asked for.
+func (m *MockRunner) HookReader(string) *livelog.Reader {
+	if m.HookLive == nil {
+		return nil
+	}
+	return m.HookLive.NewReader()
+}
 
 // Land records the call. The task stays as it is.
 func (m *MockRunner) Land(taskID uuid.UUID) {

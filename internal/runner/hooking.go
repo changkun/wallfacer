@@ -9,6 +9,8 @@ import (
 	"io"
 	"sync"
 
+	"github.com/google/uuid"
+
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
@@ -21,6 +23,26 @@ type hooking struct {
 	live  map[string]*livelog.Log // by the ID of the run
 	taken int
 	freed chan struct{} // closed when a place is free again; nil when nobody waits
+	// open are the tasks whose hooks ran when the server stopped, until they run again.
+	open map[uuid.UUID]bool
+}
+
+func (h *hooking) goesOn(task uuid.UUID) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.open == nil {
+		h.open = map[uuid.UUID]bool{}
+	}
+	h.open[task] = true
+}
+
+// takesUp reports whether the hooks of a task have to run again, and does so once.
+func (h *hooking) takesUp(task uuid.UUID) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	open := h.open[task]
+	delete(h.open, task)
+	return open
 }
 
 // begin returns where a run writes to while it is under way. leave ends that.
