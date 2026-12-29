@@ -33,8 +33,7 @@ const words = computed(() => (props.task.shared
 
 const replies = useReplyStore();
 function pass(s: Said) {
-  const { id } = props.task;
-  replies.write(id, [replies.of(id).text.trim(), passedOn(s)].filter(Boolean).join('\n\n'));
+  replies.add(props.task.id, passedOn(s));
   emit('pass');
 }
 </script>

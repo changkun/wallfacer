@@ -25,6 +25,8 @@ export const useReplyStore = defineStore('replies', () => {
   const { of, keep } = keptDrafts<Omit<Reply, 'at'>>('wallfacer-replies', { text: '', files: [], comments: [] }, (r) => !r.text.trim() && !r.files.length && !r.comments.length);
 
   const write = (taskId: string, text: string) => keep(taskId, { text });
+  /** Puts words after those that are there. */
+  const add = (taskId: string, words: string) => write(taskId, [of(taskId).text.trim(), words].filter(Boolean).join('\n\n'));
   const attach = (taskId: string, files: AttachedFile[]) => keep(taskId, { files });
 
   /** Writes the comment on a line, in place of the one that is there. */
@@ -60,5 +62,5 @@ export const useReplyStore = defineStore('replies', () => {
     if (comments.length) await threads.load(aboutTask(taskId));
   }
 
-  return { of, write, attach, comment, remove, written, post, send, takeBack, stopTurn };
+  return { of, write, add, attach, comment, remove, written, post, send, takeBack, stopTurn };
 });

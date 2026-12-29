@@ -52,8 +52,7 @@ const changed = computed(() => (side.value === 'with' && preview.value && runEnd
 const form = ref<InstanceType<typeof ReplyForm> | null>(null);
 /** Puts the end of the output into the field, where the person can say more. */
 async function tell(output: string, ended: boolean) {
-  const said = `I ran the app with your changes, and it ${ended ? 'ended after' : 'prints'} this:\n\n${quoted(endOf(output))}`;
-  replies.write(props.task.id, [replies.of(props.task.id).text.trim(), said].filter(Boolean).join('\n\n'));
+  replies.add(props.task.id, `I ran the app with your changes, and it ${ended ? 'ended after' : 'prints'} this:\n\n${quoted(endOf(output))}`);
   await nextTick();
   form.value?.focus();
 }
