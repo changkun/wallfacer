@@ -241,6 +241,9 @@ before you merge it.
 - **You see what the agent does now**, on the card with the minutes and a bar for the budget,
   and in the task with the tokens used so far. Each step shows its output or its change.
 
+- **An agent that the agent of the task starts has one line among the steps**, which opens to
+  its own steps. Before, they stood among the others.
+
 - **A task is summarized when it stops**, and no longer every few minutes. The setting for that
   is gone.
 
@@ -403,8 +406,9 @@ before you merge it.
 - **Every agent gets the task and the answers of all agents before it**, unless you limit that.
 
 - **With the workflow Implement in parts, an agent can give parts of a large task to others**,
-  which work at the same time. You get one result to review. In v0.8.0 agents that shared out
-  the work needed an API key for Claude, and the result was merged at once.
+  which work at the same time. The task shows how far each part is, and you get one result to
+  review. In v0.8.0 agents that shared out the work needed an API key for Claude, and the
+  result was merged at once.
 
 - **Title, Oversight and Commit message are no longer agents.** They still work for every task,
   and a step for them in your files is not read.
@@ -600,6 +604,9 @@ before you merge it.
 
 - **Long tasks and chats stay quick**, and a slow repository no longer holds up the other
   workspaces.
+
+- **`__init__` keeps its underscores** in prompts, answers and messages. It was shown in bold as
+  "init" before.
 
 - **All comments of a team arrive.** Some were lost before.
 
