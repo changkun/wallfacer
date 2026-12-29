@@ -509,4 +509,13 @@ func TestDone_ThenTheAcceptedWorkLands(t *testing.T) {
 	if wantWaits(t, got, "landing: failed, done: failed"); got.Landing != nil || exists(filepath.Join(repo, "more.txt")) {
 		t.Errorf("work that hooks refuse is accepted: %+v", got.Landing)
 	}
+
+	b.follow(among(rule{Replies: []reply{fix(map[string]string{"fixed.txt": "a third time"})}}))
+	b.set(func(w *workspace.Workspace) {
+		w.Hooks[hooks.Done] = append(w.Hooks[hooks.Done], hooks.Hook{Run: "exit 127", Name: "missing"})
+	})
+	got = b.land(b.addWork("last.txt", "edit"))
+	if wantWaits(t, got, "landing: failed, done: passed, missing: impossible"); got.Landing != nil || exists(filepath.Join(repo, "last.txt")) {
+		t.Errorf("work that a hook could not judge is accepted: %+v", got.Landing)
+	}
 }
