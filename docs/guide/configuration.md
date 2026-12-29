@@ -108,7 +108,7 @@ What you are told while you look at something else. All switches are off at firs
 
 You are told of each thing once. Several that come together are one notification, and what was there before you switched it on is none.
 
-**Where** says whether this browser may show notifications. While no page of Wallfacer may, macOS and Linux show them by themselves.
+**Where** says whether this browser may show notifications. While no page of Wallfacer may, Linux shows them by itself. On macOS and Windows they wait for the next page that you open, for up to an hour.
 
 #### Slack, while you are away
 

@@ -129,9 +129,9 @@ The notice about the day (`internal/edge/day.go`) is no plan of an event, so it 
 
 ## Bringing a Message to the Person
 
-`Crier.Say` gives a notice to every page that listens. A page says with `?shows=true` that the browser lets it show notifications. When none does, the system shows the notice: `osascript` on macOS and `notify-send` on Linux. Windows has no such command. A notice that nothing could show waits for the next page, for up to an hour.
+`Crier.Say` gives a notice to every page that listens. A page says with `?shows=true` that the browser lets it show notifications. When none does, `notice.System` shows the notice with `notify-send`, where the computer has that program. macOS and Windows take messages only from installed apps: one that a script shows there has the name and the icon of the program that runs the script, and a press on it opens that program. A notice that nothing could show waits for the next page, for up to an hour.
 
-The texts of an event were written by others. They are therefore arguments of the command and no part of a script, and Linux gets them with the markup escaped.
+The texts of an event were written by others. They are therefore arguments of the command and no part of a script, and the markup in them is escaped, which a desktop would read.
 
 Besides the reminders, the boards give it what [needs the person](automation.md#telling-the-person). Such a notice names its workspace, and a page opens that one before it follows the path.
 

@@ -86,6 +86,24 @@ func TestNoticeThatNobodySawWaitsForAPage(t *testing.T) {
 	})
 }
 
+// TestNoticeWithoutASystem holds that a computer which shows nothing by itself, as a Mac,
+// keeps a notice for the next page, and gives it once.
+func TestNoticeWithoutASystem(t *testing.T) {
+	c := notice.NewCrier(nil)
+	c.Say(t.Context(), notice.Notice{Title: "no page"})
+	first, stop := c.Listen(false)
+	defer stop()
+	c.Say(t.Context(), notice.Notice{Title: "a page that is only seen when one looks"})
+	if got, want := read(first), []string{"no page", "a page that is only seen when one looks"}; !slices.Equal(got, want) {
+		t.Errorf("the page gets %q, want %q", got, want)
+	}
+	next, stopNext := c.Listen(true)
+	defer stopNext()
+	if got := read(next); len(got) != 0 {
+		t.Errorf("the next page gets %q too", got)
+	}
+}
+
 // The system can take a while to say that it shows nothing.
 func TestNoticeReachesAPageThatOpensMeanwhile(t *testing.T) {
 	var c *notice.Crier
@@ -121,33 +139,52 @@ func TestPageThatIsStuck(t *testing.T) {
 	}
 }
 
-func TestSystemIsGivenTheTextsAsTheyAre(t *testing.T) {
-	name := map[string]string{"linux": "notify-send", "darwin": "osascript"}[runtime.GOOS]
-	if name == "" {
-		t.Skip("this system has no command that shows a message")
-	}
+// programs puts a folder with these programs before the others of the computer.
+func programs(t *testing.T, scripts map[string]string) {
+	t.Helper()
 	dir := t.TempDir()
-	script := "#!/bin/sh\nfor a in \"$@\"; do printf '%s\\n' \"$a\"; done > '" + dir + "/said'\n"
-	if err := os.WriteFile(filepath.Join(dir, name), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
+	for name, script := range scripts {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+script+"\n"), 0o700); err != nil {
+			t.Fatal(err)
+		}
 	}
 	t.Setenv("PATH", dir+string(filepath.ListSeparator)+os.Getenv("PATH"))
-	n := notice.Notice{Title: `-e "quit"`, Text: `$(date) at 9`}
-	if err := notice.System(t.Context(), n); err != nil {
+}
+
+// TestSystem_ShowsNothingUnderTheNameOfAnother holds that macOS, where only a script could
+// show a message, and Windows show none, whatever programs there are.
+func TestSystem_ShowsNothingUnderTheNameOfAnother(t *testing.T) {
+	programs(t, map[string]string{"osascript": "exit 0", "notify-send": "exit 0"})
+	if want := runtime.GOOS != "darwin" && runtime.GOOS != "windows"; (notice.System() != nil) != want {
+		t.Errorf("%s shows messages: %v, want %v", runtime.GOOS, !want, want)
+	}
+	t.Setenv("PATH", t.TempDir())
+	if notice.System() != nil {
+		t.Error("a computer without a program for messages shows them")
+	}
+}
+
+func TestSystemIsGivenTheTextsAsTheyAre(t *testing.T) {
+	said := filepath.Join(t.TempDir(), "said")
+	programs(t, map[string]string{"notify-send": `for a in "$@"; do printf '%s\n' "$a"; done > '` + said + "'"})
+	show := notice.System()
+	if show == nil {
+		t.Skip("this system has no command that shows a message")
+	}
+	n := notice.Notice{Title: `-e "quit"`, Text: `$(date) at 9 <img>`}
+	if err := show(t.Context(), n); err != nil {
 		t.Fatal(err)
 	}
-	said, err := os.ReadFile(filepath.Join(dir, "said"))
+	got, err := os.ReadFile(said)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "--\n" + n.Title + "\n" + n.Text + "\n"; !strings.HasSuffix(string(said), want) {
-		t.Errorf("the command gets %q, want it to end in %q", said, want)
+	if want := "--app-name=Wallfacer\n--\n" + n.Title + "\n$(date) at 9 &lt;img&gt;\n"; string(got) != want {
+		t.Errorf("the command gets %q, want %q", got, want)
 	}
 
-	if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\necho 'no display' >&2\nexit 3\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := notice.System(t.Context(), n); err == nil || !strings.Contains(err.Error(), "no display") {
+	programs(t, map[string]string{"notify-send": "echo 'no display' >&2\nexit 3"})
+	if err := show(t.Context(), n); err == nil || !strings.Contains(err.Error(), "no display") {
 		t.Errorf("a command that fails answers %v", err)
 	}
 }

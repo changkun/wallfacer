@@ -57,10 +57,10 @@ const (
 )
 
 // A Crier brings notices to the person: over a page of the console when one is open
-// that can show them outside of its window, and else over the system.
+// that can show them outside of its window, and else over the system, where that can.
 type Crier struct {
-	system func(context.Context, Notice) error
-	away   *Away // nil where nobody is told away from the computer
+	system func(context.Context, Notice) error // nil where the system shows none
+	away   *Away                               // nil where nobody is told away from the computer
 
 	mu    sync.Mutex
 	pages map[*page]struct{}
@@ -74,7 +74,7 @@ type page struct {
 }
 
 // NewCrier returns a crier that has system show a notice while no page can. [System]
-// is that of this computer.
+// returns that of this computer. Without one, a notice waits for the next page.
 func NewCrier(system func(context.Context, Notice) error) *Crier {
 	return &Crier{system: system, pages: map[*page]struct{}{}}
 }
@@ -118,15 +118,7 @@ func (c *Crier) Say(ctx context.Context, n Notice) {
 	c.mu.Lock()
 	listened, shown := c.tellPages(n)
 	c.mu.Unlock()
-	if shown {
-		return
-	}
-	err := c.system(ctx, n)
-	if err == nil {
-		return
-	}
-	logger.Main.Warn("notice: this computer shows no message", "error", err)
-	if listened {
+	if shown || c.systemShows(ctx, n) || listened {
 		return
 	}
 	c.mu.Lock()
@@ -138,6 +130,18 @@ func (c *Crier) Say(ctx context.Context, n Notice) {
 	// The oldest go first. A page takes no more than it holds.
 	c.unseen = append(c.unseen, n)
 	c.unseen = slices.Clone(c.unseen[max(0, len(c.unseen)-pageHolds):])
+}
+
+// systemShows has the system show a notice, and reports whether it did.
+func (c *Crier) systemShows(ctx context.Context, n Notice) bool {
+	if c.system == nil {
+		return false
+	}
+	if err := c.system(ctx, n); err != nil {
+		logger.Main.Warn("notice: this computer shows no message", "error", err)
+		return false
+	}
+	return true
 }
 
 // tellPages gives the notice to each page, and reports whether there was one, and one

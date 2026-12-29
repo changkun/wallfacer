@@ -63,7 +63,7 @@ If Wallfacer was not running at the time, a note can still be written up for 20 
 
 Open an event to change when you are reminded of it. An event that repeats is reminded of each time; choose **Only this time** to change one of them alone.
 
-You see a reminder in the open page. To see it while you look at something else, allow notifications when the browser asks; it asks when you set the first reminder. [Settings › Notifications](configuration.md#notifications) has other things that you can be told, such as that a task waits for you. While no page is open, macOS and Linux show the reminder themselves. On Windows it waits for the next page that you open, for up to an hour.
+You see a reminder in the open page. To see it while you look at something else, allow notifications when the browser asks; it asks when you set the first reminder. [Settings › Notifications](configuration.md#notifications) has other things that you can be told, such as that a task waits for you. While no page is open, Linux shows the reminder by itself. On macOS and Windows it waits for the next page that you open, for up to an hour, so leave a page open or connect [Slack](configuration.md#slack-while-you-are-away).
 
 Wallfacer has to be running. After a break, for example because the computer was asleep, you still get the reminder of an event that has not begun or began less than five minutes ago.
 
