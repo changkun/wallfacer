@@ -54,7 +54,6 @@ function onClick(e: MouseEvent) {
   min-height: 0;
   padding: 24px 32px 48px;
   overflow-y: auto;
-  outline: none;
 }
 .markdown-file__text {
   max-width: 760px;
