@@ -154,3 +154,13 @@ func TestTemplatesDoNotHandWriteDispatchedTaskID(t *testing.T) {
 		}
 	}
 }
+
+// TestTemplatesCallNoServer keeps the routes of the server out of what an agent is asked: it
+// has no key for them, so a step that is taken with one is never taken.
+func TestTemplatesCallNoServer(t *testing.T) {
+	for name, body := range readTemplates(t) {
+		if strings.Contains(body, "/api/") {
+			t.Errorf("%s has the agent call the server", name)
+		}
+	}
+}

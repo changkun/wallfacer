@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router';
 import { ApiError } from '../api/client';
 import type { SpecRefusal } from '../api/types';
 import { plural } from '../lib/format';
-import { BOARD, taskLink } from '../lib/links';
+import { newTasks } from '../lib/links';
 import { call } from '../stores/call';
 import { useSpecStore, type Spec } from '../stores/specs';
 import { useUiStore } from '../stores/ui';
@@ -84,7 +84,7 @@ export function useDispatch() {
     void specs.fetchTree();
     ui.markDispatched(tasks);
     if (tasks.length) {
-      const [label, to] = tasks.length === 1 ? ['Open task', taskLink(tasks[0])] : ['Show on the board', { path: BOARD }];
+      const { label, to } = newTasks(tasks);
       toasts.pushWithAction(`${plural(tasks.length, 'task')} created.`, label, () => { void router.push(to); }, { kind: 'success' });
     }
     if (refused.length) {

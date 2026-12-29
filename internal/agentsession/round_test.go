@@ -27,7 +27,16 @@ func commitRound(ctx context.Context, t *testing.T, ws, message, reply string, g
 	if err != nil {
 		t.Fatal(err)
 	}
-	return SpecsSnapshot{Workspace: ws, files: clean}.CommitRound(ctx, Round{Message: message, Reply: reply}, generate)
+	return commitSince(ctx, SpecsSnapshot{Workspace: ws, files: clean}, Round{Message: message, Reply: reply}, generate)
+}
+
+// commitSince commits the specs that were written since a snapshot.
+func commitSince(ctx context.Context, before SpecsSnapshot, round Round, generate CommitMessageGenerator) (int, error) {
+	written, err := before.Written(ctx)
+	if err != nil {
+		return 0, err
+	}
+	return written.Commit(ctx, round, generate)
 }
 
 func TestCommitRound_DirtySpecs(t *testing.T) {
@@ -602,7 +611,7 @@ func TestCommitRound_LeavesTheEditsOfTheUser(t *testing.T) {
 	before := SnapshotSpecs(t.Context(), []string{ws})[0]
 
 	spectest.WriteSpec(t, ws, "a.md", "validated", "another body", nil, nil)
-	if _, err := before.CommitRound(t.Context(), Round{Message: "edit A", Reply: "edited A"}, nil); err != nil {
+	if _, err := commitSince(t.Context(), before, Round{Message: "edit A", Reply: "edited A"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	for file, want := range map[string]string{"specs/b.md": "status: stale", "specs/README.md": "| [b](b.md) | Stale |"} {

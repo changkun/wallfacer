@@ -78,7 +78,7 @@ const rulesTemplate = "rules.tmpl"
 // commandDef is the internal definition used to register a command.
 type commandDef struct {
 	Command
-	templateFile string // filename in commands_templates/
+	templateFile string // what the agent is asked, in commands_templates/; none when no agent is
 }
 
 // CommandRegistry holds the built-in slash commands and their templates.
@@ -103,12 +103,12 @@ func NewCommandRegistry() *CommandRegistry {
 		{Command{"create", "Draft a spec", "Write a new spec", "/create <title>", false, true}, "create.tmpl"},
 		{Command{"summarize", "Summarize it", "Summarize the spec", "/summarize [words]", true, false}, "summarize.tmpl"},
 		{Command{"refine", "Bring it in step with the code", "Bring the spec in step with the code", "/refine [feedback]", true, false}, "refine.tmpl"},
-		{Command{"validate", "Check its form", "Check the form of the spec", "/validate", true, false}, "validate.tmpl"},
+		{Command{"validate", "Check its form", "Check the form of the spec", "/validate", true, false}, ""},
 		{Command{"impact", "What would it touch?", "Find the code and the specs that a change would touch", "/impact", true, false}, "impact.tmpl"},
-		{Command{"status", "Change its status", "Change the status of the spec", "/status <state>", true, true}, "status.tmpl"},
+		{Command{"status", "Change its status", "Change the status of the spec", "/status <state>", true, true}, ""},
 		{Command{"break-down", "Break it down", "Divide the spec into smaller specs or tasks", "/break-down [design|tasks]", true, false}, "breakdown.tmpl"},
 		{Command{"review-breakdown", "Check how it was divided", "Check how the spec was divided", "/review-breakdown", true, false}, "review-breakdown.tmpl"},
-		{Command{"dispatch", "Make a task of it", "Make a task of the spec and put it on the board", "/dispatch", true, false}, "dispatch.tmpl"},
+		{Command{"dispatch", "Make a task of it", "Make a task of the spec and put it on the board", "/dispatch", true, false}, ""},
 		{Command{"review-impl", "Check the finished work", "Check the finished work against the criteria of the spec", "/review-impl [commit-range]", true, false}, "review-impl.tmpl"},
 		{Command{"diff", "Compare the work with its text", "Compare the finished work with the text of the spec", "/diff [commit-range]", true, false}, "diff.tmpl"},
 		{Command{"wrapup", "Finish it", "Finish the spec: write what came of it and set its status", "/wrapup", true, false}, "wrapup.tmpl"},
@@ -129,6 +129,13 @@ func (r *CommandRegistry) In(message string) (c Command, words string, ok bool) 
 	}
 	def, ok := r.commands[named]
 	return def.Command, words, ok
+}
+
+// ByServer reports whether a message is a command that Wallfacer carries out itself, for
+// which no agent is asked.
+func (r *CommandRegistry) ByServer(message string) bool {
+	c, _, ok := r.In(message)
+	return ok && r.commands[c.Name].templateFile == ""
 }
 
 // Said returns what a message says to a person: a command without any words is its label.
@@ -154,27 +161,22 @@ type expandData struct {
 	FocusedSpec string
 	Args        string
 	WordLimit   string
-	Title       string
-	State       string
 }
 
-// Expand checks if input is a slash command and expands it into a
-// structured prompt. Returns the expanded text and true, or the
-// original input and false if not a slash command.
+// Expand turns a command that an agent answers into what the agent is asked. Any other
+// input is returned as it is, with false.
 func (r *CommandRegistry) Expand(input, focusedSpec string) (string, bool) {
 	input = strings.TrimSpace(input)
-	command, args, ok := r.In(input)
-	if !ok {
+	command, args, _ := r.In(input)
+	name, def := command.Name, r.commands[command.Name]
+	if def.templateFile == "" {
 		return input, false
 	}
-	name, def := command.Name, r.commands[command.Name]
 
 	data := expandData{
 		FocusedSpec: focusedSpec,
 		Args:        args,
 		WordLimit:   "200", // default
-		Title:       args,
-		State:       args,
 	}
 
 	// Override defaults from args for specific commands.

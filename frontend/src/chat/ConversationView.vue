@@ -8,6 +8,7 @@ import { useRoute } from 'vue-router';
 import { filesOf, unsent } from '../attachments/files';
 import { useThreadStore } from '../comments/threads';
 import { dateTime } from '../lib/format';
+import { newTasks } from '../lib/links';
 import { vScrollFade as vScrollfade } from '../lib/scrollFade';
 import { useNow } from '../lib/useNow';
 import { useAction } from '../ui/action';
@@ -119,7 +120,9 @@ defineExpose({ focus: () => composer.value?.focus() });
       <div ref="content" class="talk__line talk__content">
         <LoadState :of="talk.history" failed="The messages could not be loaded.">
           <template v-for="(entry, i) in entries" :key="entry.key">
-            <p v-if="entry.who === 'note'" class="talk__note">{{ entry.text }}</p>
+            <p v-if="entry.who === 'note'" class="talk__note">
+              {{ entry.text }} <RouterLink v-if="entry.tasks.length" class="link" :to="newTasks(entry.tasks).to">{{ newTasks(entry.tasks).label }}</RouterLink>
+            </p>
             <div v-else-if="entry.who === 'person'" class="talk__said">
               <span v-if="entry.spec" class="talk__about">About “{{ nameOf(entry.spec) }}”</span>
               <MarkdownText v-if="entry.text" typed class="talk__message" :title="dateTime(entry.at, now)" :text="commands.said(entry.text)" />
@@ -138,7 +141,7 @@ defineExpose({ focus: () => composer.value?.focus() });
           <FileList class="talk__files" label="Files that go with the message" :files="(talk.sent.files ?? []).map(unsent)" />
         </div>
         <AnswerView v-if="talk.answer" :turn="talk.answer.turn" :chat="chat" :proposed="proposed" :live="chats.isAnswering(chat) ? talk.answer : undefined" :stopping="talk.stopping" :model="model" />
-        <p v-else-if="talk.sent" class="talk__note"><AppIcon name="spinner" :size="13" /> Sending…</p>
+        <p v-else-if="talk.sent" class="talk__note talk__note--now"><AppIcon name="spinner" :size="13" /> Sending…</p>
       </div>
     </div>
     <div ref="foot" data-field="write" class="talk__foot" :class="{ 'frost frost--foot': !empty }">
@@ -250,9 +253,13 @@ defineExpose({ focus: () => composer.value?.focus() });
   color: var(--ink-3);
 }
 .talk__note {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.talk__note--now {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 0;
 }
 </style>

@@ -89,7 +89,7 @@ func (f File) applyVerdict(ctx context.Context, verdict DriftVerdict, changed []
 		return err
 	}
 	if spreads {
-		c = c.and(spreadStale(f.Folder, func(tree *Tree) []string {
+		c = c.And(spreadStale(f.Folder, func(tree *Tree) []string {
 			return slices.Concat(DependsOnImpact(tree, f.Path), AffectsImpactFromDiff(tree, changed, f.Path))
 		}))
 	}

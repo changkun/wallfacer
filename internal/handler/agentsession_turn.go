@@ -59,12 +59,14 @@ type agentTurn struct {
 	project string // what the agent is told of the project,
 	notes   string // of the notes,
 	tasks   string // and of the tasks that it has proposed
+	steps   string // the commands that Wallfacer has carried out since its last answer
+
+	finishes *finishedSpec // set by the command that finishes a spec
 }
 
-// runAgentTurn asks the agent and stores its reply. An agent on another harness
-// than the last one is asked with the conversation so far in the prompt, and so
-// is one that no longer knows the session, once more.
-func (h *Handler) runAgentTurn(ctx context.Context, t agentTurn) {
+// answerMessage does what a message asks for: Wallfacer itself, when it is a command that needs no
+// agent, and the agent otherwise.
+func (b *Board) answerMessage(ctx context.Context, t agentTurn) {
 	defer func() {
 		if rec := recover(); rec != nil {
 			slog.Error("agent turn panicked", "recover", rec)
@@ -72,7 +74,15 @@ func (h *Handler) runAgentTurn(ctx context.Context, t agentTurn) {
 	}()
 	defer t.End()
 	defer t.answered()
+	if !b.takeStep(ctx, &t) {
+		b.askAgent(ctx, t)
+	}
+}
 
+// askAgent asks the agent and stores its reply. An agent on another harness
+// than the last one is asked with the conversation so far in the prompt, and so
+// is one that no longer knows the session, once more.
+func (h *Handler) askAgent(ctx context.Context, t agentTurn) {
 	session, err := t.conversation.LoadSession()
 	if err != nil {
 		slog.Warn("agent turn: read the stored session; starting a new one", "thread", t.threadID, "err", err)
@@ -225,6 +235,7 @@ func (t agentTurn) saveSession(id string, told agentsession.Told) {
 	if err == nil {
 		info.SessionID, info.Harness, info.Told = id, t.on.Harness, told
 		info.LastActive = time.Now().UTC()
+		info.Steps = "" // it was told of them
 		if t.focusedSpec != "" {
 			info.FocusedSpec = t.focusedSpec
 		}
@@ -242,6 +253,7 @@ func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, reply *agent
 	t.answerComments(text)
 	var round int
 	var promptErr error
+	var finished string // what became of the spec that the message finishes
 	if t.pinnedTask != "" {
 		var prompt string
 		if text, prompt = agentsession.SplitTaskPrompt(text); prompt != "" {
@@ -250,7 +262,7 @@ func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, reply *agent
 			}
 		}
 	} else {
-		round = h.applySpecRound(ctx, t, reply.Said, text)
+		round, finished = h.applySpecRound(ctx, t, reply.Said, text)
 	}
 	if text == "" {
 		return
@@ -266,12 +278,10 @@ func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, reply *agent
 	})
 	if promptErr != nil {
 		slog.Warn("agent turn: the reply did not become the task's prompt", "task", t.pinnedTask, "err", promptErr)
-		t.append(agentsession.Message{
-			Role:        "system",
-			Content:     t.explainKeptPrompt(ctx),
-			Timestamp:   time.Now().UTC(),
-			FocusedTask: t.focusedTask,
-		})
+		t.append(t.note(t.explainKeptPrompt(ctx)))
+	}
+	if finished != "" {
+		t.append(t.note(finished))
 	}
 	t.threads.Touch(t.threadID)
 }
@@ -312,16 +322,21 @@ func (t agentTurn) changePrompt(ctx context.Context, prompt string) (int, error)
 	return change.Round, err
 }
 
+// note is what Wallfacer says about the message.
+func (t agentTurn) note(text string) agentsession.Message {
+	return agentsession.Note(text, t.focusedSpec, t.focusedTask)
+}
+
 func (t agentTurn) append(m agentsession.Message) {
 	if err := t.conversation.AppendMessage(m); err != nil {
 		slog.Error("agent turn: store a message", "thread", t.threadID, "role", m.Role, "err", err)
 	}
 }
 
-// applySpecRound creates the specs the reply asks for and commits every spec
-// the round wrote, one commit per workspace. It returns the number of the round,
-// or 0 when no spec changed.
-func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string, text string) int {
+// applySpecRound creates the specs the reply asks for, completes the one that the message
+// finishes, and commits every spec the round wrote, one commit per workspace. It returns the
+// number of the round, or 0 when no spec changed, and what the chat says of the finished spec.
+func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string, text string) (round int, finished string) {
 	if len(t.workspaces) > 0 {
 		for _, m := range agentsession.CreateRequestedSpecs(t.workspaces[0], said, t.focusedSpec, time.Now().UTC()) {
 			t.append(m)
@@ -330,29 +345,48 @@ func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string
 
 	t.takeNewSpecs()
 
-	round := 0
-	for _, before := range t.specsBefore {
+	written := t.writtenSpecs(ctx) // by the agent, so before Wallfacer changes one
+	finished, change := t.finishSpec()
+	for _, specs := range written {
 		var generate agentsession.CommitMessageGenerator
 		if h.runner != nil {
 			generate = func(ctx context.Context, data prompts.CommitData) (string, error) {
-				return h.runner.GenerateCommitMessage(ctx, before.Workspace, data)
+				return h.runner.GenerateCommitMessage(ctx, specs.Workspace, data)
 			}
 		}
-		n, err := before.CommitRound(ctx, agentsession.Round{Message: comments.Say(t.message, t.comments), Reply: text, Thread: t.threadID}, generate)
+		what := agentsession.Round{Message: comments.Say(t.message, t.comments), Reply: text, Thread: t.threadID}
+		if t.finishes != nil && t.finishes.file.Folder == specs.Workspace {
+			what.Change = change
+		}
+		n, err := specs.Commit(ctx, what, generate)
 		if err != nil {
-			slog.Warn("planning commit failed", "workspace", before.Workspace, "err", err)
+			slog.Warn("planning commit failed", "workspace", specs.Workspace, "err", err)
 			continue
 		}
 		round = max(round, n)
-		if n > 0 && t.lands(ctx, before.Workspace) == shipchoice.LandPush {
-			pushBranch(ctx, before.Workspace)
+		if n > 0 && t.lands(ctx, specs.Workspace) == shipchoice.LandPush {
+			pushBranch(ctx, specs.Workspace)
 		}
 	}
-	return round
+	return round, finished
+}
+
+// writtenSpecs returns what the agent has written in each folder that git can read.
+func (t agentTurn) writtenSpecs(ctx context.Context) []agentsession.WrittenSpecs {
+	var all []agentsession.WrittenSpecs
+	for _, before := range t.specsBefore {
+		written, err := before.Written(ctx)
+		if err != nil {
+			slog.Warn("the round's specs will not be committed", "workspace", before.Workspace, "err", err)
+			continue
+		}
+		all = append(all, written)
+	}
+	return all
 }
 
 // titleChat names a chat that has no name yet after the message that is answered now. A
-// message that is only a command has its name already.
+// message that is only a command has its name already, and so has one that no agent answers.
 func (h *Handler) titleChat(ctx context.Context, t agentTurn) {
 	if h.runner == nil || strings.TrimSpace(t.message) == "" {
 		return
@@ -362,6 +396,10 @@ func (h *Handler) titleChat(ctx context.Context, t agentTurn) {
 		return
 	}
 	title := h.commandRegistry.Said(t.message)
+	if h.commandRegistry.ByServer(t.message) {
+		c, _, _ := h.commandRegistry.In(t.message)
+		title = c.Label
+	}
 	if title == t.message {
 		title, err = h.runner.GenerateAgentSessionTitle(ctx, t.workspaces, t.message)
 	}

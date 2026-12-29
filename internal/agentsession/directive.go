@@ -330,12 +330,7 @@ func CreateRequestedSpecs(workspace string, said []string, focused string, now t
 	var problems []Message
 	for _, d := range scanner.found() {
 		if err := scaffoldDirective(workspace, d, now); err != nil {
-			problems = append(problems, Message{
-				Role:        "system",
-				Content:     DirectiveProblem(d.Path, err),
-				Timestamp:   now,
-				FocusedSpec: focused,
-			})
+			problems = append(problems, Note(DirectiveProblem(d.Path, err), focused, ""))
 		}
 	}
 	return problems

@@ -28,7 +28,9 @@ var (
 	failSpecStatus = newFailure(http.StatusUnprocessableEntity, "spec_status_not_allowed",
 		"This is not possible from the status the spec has now. Look at its status and choose another action.")
 	failSpecTaskOpen = newFailure(http.StatusConflict, "spec_task_open",
-		"A task of this spec is still open. Finish or cancel the task before you archive the spec.")
+		"A task of this spec is still open. Finish or cancel it first.")
+	failSpecOpenBelow = newFailure(http.StatusConflict, "spec_open_below",
+		"A spec below this one is not complete yet. Finish or archive it first.")
 	failSpecHasHeader = newFailure(http.StatusUnprocessableEntity, "spec_has_header",
 		"This document is a spec with a header already, so there is nothing to add.")
 	failSpecNotSaved = newFailure(http.StatusInternalServerError, "spec_not_saved",
@@ -221,6 +223,7 @@ func specRefusal(err error) *refusal {
 		{spec.ErrNotValidated, failSpecNotValidated},
 		{spec.ErrDispatched, failSpecDispatched},
 		{spec.ErrNoLeaves, failSpecNoLeaves},
+		{spec.ErrOpenBelow, failSpecOpenBelow},
 	} {
 		if errors.Is(err, known.err) {
 			return &refusal{failure: known.failure, cause: err}

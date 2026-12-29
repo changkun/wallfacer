@@ -19,6 +19,8 @@ export interface Entry {
   /** The number of the change that came with the answer, or 0. */
   round: number;
   undone: boolean;
+  /** The tasks that a command has made, for a note that says so. */
+  tasks: string[];
 }
 
 /** What the agent did for an answer, which never changes. Some megabytes can be read for it. */
@@ -47,6 +49,7 @@ export function entriesOf(messages: ChatMessage[], undone: number[]): Entry[] {
       turn: who === 'agent' ? turnOf(m) : null,
       round: m.plan_round ?? 0,
       undone: undone.includes(m.plan_round ?? 0),
+      tasks: m.tasks ?? [],
     };
     spec = about;
     return entry;

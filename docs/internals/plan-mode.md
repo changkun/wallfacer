@@ -44,7 +44,7 @@ The path, relative to the folder of the workspace, is the name of the spec. Two 
 - A file that cannot be read goes to `Tree.Errs`, and the rest of the tree stays usable.
 - Archived specs are in `specs/.archive/` and keep the path they had before as their name.
 
-`ValidateTree` in `validate.go` checks the fields, the dependencies (no circle, nothing missing), and the links between specs and tasks. `wallfacer spec validate` prints its findings. The server does not run it: the step **Validate** on the page only changes the status.
+`CheckDir` in `validate.go` checks the fields, the dependencies (no circle, nothing missing), and the links between specs and tasks. `wallfacer spec validate` prints its findings, and `/validate` in a chat those about one spec. The step **Validate** on the page does not run it: it only changes the status.
 
 `GET …/specs/stream`, with `…` for the [address of the workspace](api-and-transport.md#the-address-of-a-workspace), sends the whole tree when a client connects. After that it reads the files every 3 seconds and sends the tree again when something changed.
 
@@ -83,9 +83,9 @@ stateDiagram-v2
 
 `StatusMachine` in `internal/spec/lifecycle.go` is the rule. Tests in the same package compare the diagram, the table and the comment in the structure above with it, so a new state has to be added here too. A person's change of status is checked against it.
 
-One step is outside this table. When a task is done and no drift tester is set up, `File.Complete` moves the spec from `validated` to `complete` directly.
+Two steps are outside this table and move a spec from `validated` to `complete` directly. `File.Complete` does when a task is done and no drift tester is set up. `File.Finish` does after `/wrapup`, because the agent that wrote the outcome has looked at what was built.
 
-`File` in `file.go` is the way to change a spec. `spec.Find` returns one, and each of its methods makes one change and one commit. If the commit fails, the change stays in the file and the failure is logged. `POST …/specs/transition` maps its actions to these methods.
+`File` in `file.go` is the way to change a spec. `spec.Find` returns one, and each of its methods makes one change and one commit. If the commit fails, the change stays in the file and the failure is logged. `POST …/specs/transition` maps its actions to these methods. The commands of a chat take the same steps (`actOnSpec` and `dispatchSpecs` in `internal/handler`), with the same checks and the same push.
 
 What a method does is a `Change` (`change.go`): functions of the text of specs, and new paths for files that move. No other code writes the status of a spec that is there. The change compares the status before and after, and puts the new one into the row of the spec in `specs/README.md` (`restateRows`), which the check of the specs compares. A cell that says more than the name of a status stays, and a roadmap without a table with a column Status is not written.
 
@@ -154,7 +154,7 @@ A chat is a conversation with an agent that works in the first folder of the wor
 What happens with a message (`agentsession_send.go`, `agentsession_turn.go`):
 
 1. The server answers 202 with `accepted`. The reply comes on `GET …/agent/messages/stream`. While another message is being answered, the answer is `waits`, see below.
-2. If the message starts with `/`, the command is replaced by its template from `internal/agentsession/commands_templates`.
+2. If the message starts with `/`, the command is replaced by its template from `internal/agentsession/commands_templates`, or it is [carried out without an agent](#commands-without-an-agent).
 3. For an archived spec, a rule is added that nothing may be written. What the agent has to know in the whole chat is not part of the message: `instructionsOf` lists it: `chat.md`, what holds for a workspace without specs or for one with specs, where the agent writes a [page](data-and-storage.md#pages) for the person, the goal of the project, where the notes are, and what became of the tasks that the agent proposed.
 4. The paths of the [files](data-and-storage.md#files-of-a-person) that came with the message are put at the end of the prompt. A new process of the harness runs, with the session of the chat. If the harness lost the session, or the message goes to another one because its model was changed, it is asked with all instructions and the last 20 messages in the prompt.
 5. After the reply, the specs that changed during the turn are committed, and the reply is stored.
@@ -170,6 +170,15 @@ A person can stop the agent. The part of the reply that was there is kept.
 `GET …/agent/starts` names the commands that an empty chat offers. `Starts` in `starts.go` decides from what the server sees without an agent: whether there is code, how many files are not committed, and whether somebody has chatted in the workspace. With `?spec=<path>` they follow from the status of the spec. There are at most four, for which the console keeps the room free.
 
 A command says in `CommandRegistry` how it is called, whether it needs a spec, and whether it needs words. The server alone refuses a command that has no spec (`chat_command_on_spec`). A message that is only a command is shown with its name, and names the chat without a question to a model.
+
+### Commands Without an Agent
+
+An agent has no key for the server, so it cannot change the board, and a change of status by its hand would pass by the lifecycle. A command that needs this is a step of the server (`chatSteps` in `agentsession_steps.go`, the steps in `specs_commands.go`). It takes the turn of the workspace like a message, so it waits when the agent is busy.
+
+- A step that returns a sentence is all that happens. The sentence is stored as a message with the role `system`, for `/dispatch` with the IDs of the new tasks. No agent is asked, so no model has to be ready. `/dispatch`, `/status` and `/validate` always end so, and have no template.
+- A step that returns nothing leaves the message to the agent. `/wrapup` first checks that the spec can be finished, and `/condense` that there are archived specs.
+- `/wrapup` has a second half (`finishSpec`). The agent writes only the section `## Outcome`. When that has changed, the server makes the spec complete and restates its row after it has asked what the agent wrote (`SpecsSnapshot.Written`) and before the round is committed. So the commit has all of it without an edit of the user in the roadmap, and Undo takes it back. The specs that depend on it do not become stale by this: it is what they wait for.
+- The harness of the chat has not seen any of this. `ResumeInfo.Steps` keeps what was done until the next message tells the agent.
 
 ### Tasks Out of a Chat
 

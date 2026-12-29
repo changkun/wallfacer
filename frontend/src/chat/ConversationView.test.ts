@@ -358,6 +358,15 @@ describe('an answer', () => {
     expect(server.posted()).toEqual([]);
   });
 
+  it('that Wallfacer adds a line to is folded like any other', async () => {
+    const server = serveChats([aChat('a')]);
+    const events = [used('Read', { file_path: '/w/app/main.go' }), said('It shipped.')].map((e) => JSON.stringify(e)).join('\n');
+    server.state.messages.a = [message('user', '/wrapup'), message('assistant', 'It shipped.', { events }), message('system', 'The spec is complete now.')];
+    await page();
+    expect(log()).toContain('It shipped. The spec is complete now.');
+    expect(document.querySelectorAll('.steps li')).toHaveLength(0);
+  });
+
   it('can have its change taken back once, also after a reload', async () => {
     const server = serveChats([aChat('a')], { 'POST /agent/undo': { round: 1, summary: 'x', files_reverted: [], workspace: '/w' } });
     server.state.messages.a = [message('user', 'Hello'), message('assistant', 'Changed.', { plan_round: 1 })];
@@ -385,6 +394,20 @@ describe('an answer', () => {
     await page();
     expect(log()).toContain('The messages could not be loaded.');
     expect(document.body.textContent).not.toContain('What should we work on?');
+  });
+});
+
+describe('a command that needs no agent', () => {
+  it.each([
+    { said: '1 task created.', tasks: ['t1'], link: 'Open task', to: '/board?task=t1' },
+    { said: '2 tasks created.', tasks: ['t1', 't2'], link: 'Show on the board', to: '/board' },
+  ])('leads to what it has made: $said', async ({ said: text, tasks, link, to }) => {
+    const server = serveChats([aChat('a')]);
+    server.state.messages.a = [message('user', '/dispatch'), message('system', text, { tasks })];
+    const { router } = await page();
+    expect(log()).toContain(`${text} ${link}`);
+    await press(link);
+    expect(router.currentRoute.value.fullPath).toBe(to);
   });
 });
 

@@ -6,6 +6,7 @@ package spec
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -55,6 +56,20 @@ func LogicalPath(physical string) string {
 		return physical
 	}
 	return specsPrefix + rest
+}
+
+// HasArchived reports whether the folder has the file of an archived spec.
+func HasArchived(folder string) bool {
+	found := false
+	// A directory that cannot be read has nothing for anybody.
+	_ = filepath.WalkDir(filepath.Join(folder, filepath.FromSlash(archivePrefix)), func(path string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && strings.HasSuffix(path, ".md") {
+			found = true
+			return fs.SkipAll
+		}
+		return nil
+	})
+	return found
 }
 
 // Archive archives the spec and everything below it that is not archived yet, in

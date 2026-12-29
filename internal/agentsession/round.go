@@ -95,14 +95,29 @@ func SnapshotSpecs(ctx context.Context, workspaces []string) []SpecsSnapshot {
 	return out
 }
 
+// Written returns the specs that the round has written, as far as they are there now.
+func (s SpecsSnapshot) Written(ctx context.Context) (WrittenSpecs, error) {
+	files, err := s.files.Written(ctx, s.Workspace)
+	return WrittenSpecs{Workspace: s.Workspace, files: files}, err
+}
+
+// WrittenSpecs are the files of a workspace that a round has written.
+type WrittenSpecs struct {
+	Workspace string
+	files     []string
+}
+
 // A Round is a message of the user and the reply to it.
 type Round struct {
 	Message string
 	Reply   string
 	Thread  string
+	// Change is what the server has done to the specs of the workspace because of the round,
+	// after it was asked what the round has written.
+	Change spec.Change
 }
 
-// CommitRound commits the specs that were written since the snapshot, with a
+// Commit commits the written specs and the change of the round, with a
 // scope-prefixed message of the form:
 //
 //	<primary-path>(plan): <imperative subject>
@@ -119,20 +134,18 @@ type Round struct {
 // derived from the reply and the primary path.
 //
 // It returns the number of the round, or 0 when there was nothing to commit.
-func (s SpecsSnapshot) CommitRound(ctx context.Context, round Round, generate CommitMessageGenerator) (int, error) {
-	files, err := s.files.Written(ctx, s.Workspace)
-	if err != nil || len(files) == 0 {
-		return 0, err
+func (w WrittenSpecs) Commit(ctx context.Context, round Round, generate CommitMessageGenerator) (int, error) {
+	if len(w.files) == 0 {
+		return 0, nil
 	}
-	primary := primaryPlanPath(files)
-	stale := spreadStale(ctx, s.Workspace, files)
-	n := nextPlanRound(ctx, s.Workspace)
+	stale := spreadStale(ctx, w.Workspace, w.files)
+	n := nextPlanRound(ctx, w.Workspace)
 	generated := ""
 	if generate != nil {
-		generated = s.generateMessage(ctx, round, slices.Concat(files, stale.Specs()), generate)
+		generated = w.generateMessage(ctx, round, slices.Concat(w.files, stale.Specs()), generate)
 	}
-	message := buildPlanCommitMessage(generated, round.Reply, primary, n, round.Thread)
-	committed, err := gitcommit.FilesAndEdit(ctx, s.Workspace, message, files, stale.Edit())
+	message := buildPlanCommitMessage(generated, round.Reply, primaryPlanPath(w.files), n, round.Thread)
+	committed, err := gitcommit.FilesAndEdit(ctx, w.Workspace, message, w.files, round.Change.And(stale).Edit())
 	if err != nil || len(committed) == 0 {
 		return 0, err
 	}
@@ -141,18 +154,18 @@ func (s SpecsSnapshot) CommitRound(ctx context.Context, round Round, generate Co
 
 // generateMessage has the agent write the message of the commit. It is empty
 // when the agent fails.
-func (s SpecsSnapshot) generateMessage(ctx context.Context, round Round, files []string, generate CommitMessageGenerator) string {
-	recentLog, err := cmdexec.Git(s.Workspace, "log", "-n", "10", "--format=%s").WithContext(ctx).Output()
+func (w WrittenSpecs) generateMessage(ctx context.Context, round Round, files []string, generate CommitMessageGenerator) string {
+	recentLog, err := cmdexec.Git(w.Workspace, "log", "-n", "10", "--format=%s").WithContext(ctx).Output()
 	if err != nil {
 		recentLog = "" // a repository without commits
 	}
 	message, err := generate(ctx, prompts.CommitData{
 		Prompt:    planCommitScopeInstruction + strings.TrimSpace(round.Message),
-		DiffStat:  planDiffStat(ctx, s.Workspace, files),
+		DiffStat:  planDiffStat(ctx, w.Workspace, files),
 		RecentLog: recentLog,
 	})
 	if err != nil {
-		slog.Warn("planning commit agent failed; using deterministic fallback", "workspace", s.Workspace, "err", err)
+		slog.Warn("planning commit agent failed; using deterministic fallback", "workspace", w.Workspace, "err", err)
 		return ""
 	}
 	return strings.TrimSpace(message)
@@ -171,15 +184,15 @@ func planDiffStat(ctx context.Context, ws string, files []string) string {
 	return strings.TrimSpace(stat + "\nNew files:\n" + created)
 }
 
-// spreadStale marks the dependents of the specs in files as stale. A spec with nothing but a new
-// timestamp has no impact, and neither has a round that deletes archived specs: what it changes
-// in others is what pointed at them.
+// spreadStale marks the dependents of the specs in files as stale. A spec that asks for the
+// same as before has no impact, and neither has a round that deletes archived specs: what it
+// changes in others is what pointed at them.
 func spreadStale(ctx context.Context, ws string, files []string) (stale spec.Change) {
 	if slices.ContainsFunc(files, func(file string) bool { return deletedFromArchive(ws, file) }) {
 		return stale
 	}
 	modified := planModifiedSpecs(files)
-	sources := slices.DeleteFunc(slices.Clone(modified), func(path string) bool { return planEditUpdatedOnly(ctx, ws, path) })
+	sources := slices.DeleteFunc(slices.Clone(modified), func(path string) bool { return staysTheSame(ctx, ws, path) })
 	if len(sources) == 0 {
 		return stale
 	}
@@ -217,11 +230,10 @@ func planModifiedSpecs(files []string) []string {
 	return out
 }
 
-// planEditUpdatedOnly reports whether the staged change to relPath touches only
-// the `updated` frontmatter field (no body or other frontmatter change). Such a
-// bump should not fan out. A new file (absent at HEAD) or any parse failure is
-// treated as a real change so fan-out runs.
-func planEditUpdatedOnly(ctx context.Context, ws, relPath string) bool {
+// staysTheSame reports whether the round leaves what the spec at relPath asks for: only its
+// date is new, or it is complete now, which is what its dependents wait for. A new file
+// (absent at HEAD) and one that cannot be read are changes.
+func staysTheSame(ctx context.Context, ws, relPath string) bool {
 	pre, err := cmdexec.Git(ws, "show", "HEAD:./"+relPath).WithContext(ctx).Output()
 	if err != nil {
 		return false
@@ -234,7 +246,8 @@ func planEditUpdatedOnly(ctx context.Context, ws, relPath string) bool {
 	if err != nil {
 		return false
 	}
-	return specSemanticEqual(preSpec, postSpec)
+	finished := preSpec.Status != spec.StatusComplete && postSpec.Status == spec.StatusComplete
+	return finished || specSemanticEqual(preSpec, postSpec)
 }
 
 // specSemanticEqual compares two specs on everything except the updated

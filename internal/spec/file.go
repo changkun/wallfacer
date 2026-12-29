@@ -5,6 +5,7 @@ package spec
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -110,7 +111,7 @@ func (f File) CompleteUnchecked(ctx context.Context) error {
 
 // tested ends the test of a spec with a status and an outcome.
 func (f File) tested(status Status, outcome string) turn {
-	header := f.with(map[string]any{"status": string(status), "implementation_commit": nil, "testing_pending": nil})
+	header := f.endTest(status)
 	return turn{f, func(text string) (string, error) {
 		text, err := header.text(text)
 		if err != nil {
@@ -118,6 +119,46 @@ func (f File) tested(status Status, outcome string) turn {
 		}
 		return withOutcome(text, outcome)
 	}}
+}
+
+// endTest gives a spec the status that follows from its test.
+func (f File) endTest(status Status) turn {
+	return f.with(map[string]any{"status": string(status), "implementation_commit": nil, "testing_pending": nil})
+}
+
+// ErrOpenBelow means that a spec below this one is not complete.
+var ErrOpenBelow = errors.New("a spec below this one is not complete")
+
+// CheckFinish returns why the spec cannot be finished now, or nil. One that is complete
+// already can be, because what came of it may be written down later.
+func (f File) CheckFinish() error {
+	s, err := f.Read()
+	if err != nil {
+		return err
+	}
+	if s.Status != StatusValidated && s.Status != StatusTesting && s.Status != StatusComplete {
+		return &StatusError{f.Path, s.Status, StatusComplete}
+	}
+	tree, err := BuildTree(filepath.Join(f.Folder, "specs"))
+	if err != nil {
+		return err
+	}
+	if node, found := tree.All[f.Path]; found && !node.IsLeaf && hasIncompleteLeaf(node) {
+		return ErrOpenBelow
+	}
+	return nil
+}
+
+// Finish makes the spec complete because its outcome was written. Who wrote that has
+// looked at what was built, which is all that a spec is in testing for. The change is not
+// committed: that is for the caller, together with the outcome.
+func (f File) Finish() (Change, error) {
+	defer changing.Lock(f.Folder)()
+	if err := f.CheckFinish(); err != nil {
+		return Change{}, err
+	}
+	c := Change{folder: f.Folder, turns: []turn{f.endTest(StatusComplete)}}
+	return c, c.write()
 }
 
 // Adopt gives a plain document the header of a drafted spec.

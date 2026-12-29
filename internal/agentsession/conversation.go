@@ -29,7 +29,7 @@ import (
 //ts:export ChatMessage
 type Message struct {
 	ID          string    `json:"id,omitempty"`           // of what a person sent
-	Role        string    `json:"role"`                   // "user" or "assistant"
+	Role        string    `json:"role"`                   // "user", "assistant", or "system" for what Wallfacer says
 	Content     string    `json:"content"`                // message text
 	Timestamp   time.Time `json:"timestamp"`              // when the message was recorded
 	FocusedSpec string    `json:"focused_spec,omitempty"` // spec path focused at the time (spec-mode)
@@ -46,6 +46,8 @@ type Message struct {
 	// Zero means the round wrote nothing to specs/ (or the message is
 	// from a user). Undo affordances key off this field.
 	PlanRound int `json:"plan_round,omitzero"`
+	// Tasks are those that a command of the person has made.
+	Tasks []string `json:"tasks,omitempty"`
 }
 
 // Said is the text with what the person asks for at lines of files.
@@ -61,6 +63,9 @@ type ResumeInfo struct {
 	// Told is what the session was told beside the messages. A session without it is told
 	// everything with the next one.
 	Told Told `json:"told,omitempty"`
+	// Steps are the commands that Wallfacer has carried out since the agent last answered,
+	// one to a line with what came of it. The agent is told with the next message.
+	Steps string `json:"steps,omitempty"`
 }
 
 // KnownTo returns the session that a harness can go on with, or nothing when it has none:
@@ -138,16 +143,20 @@ func (s *ConversationStore) Messages() ([]Message, error) {
 
 const replyStopped = "The reply was stopped before it was complete."
 
-// Stopped is what a chat says under a reply that did not come to its end. It has the subject
-// of the message.
-func Stopped(focusedSpec, focusedTask string) Message {
+// Note is what Wallfacer itself says in a chat, about the subject of a message.
+func Note(content, focusedSpec, focusedTask string) Message {
 	return Message{
 		Role:        "system",
-		Content:     replyStopped,
+		Content:     content,
 		Timestamp:   time.Now().UTC(),
 		FocusedSpec: focusedSpec,
 		FocusedTask: focusedTask,
 	}
+}
+
+// Stopped is what a chat says under a reply that did not come to its end.
+func Stopped(focusedSpec, focusedTask string) Message {
+	return Note(replyStopped, focusedSpec, focusedTask)
 }
 
 // stopReply says that the reply to a message was stopped, unless there is one. It reports

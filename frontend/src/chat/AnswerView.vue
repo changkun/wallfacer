@@ -29,7 +29,7 @@ const props = defineProps<{
   stopping?: boolean;
   /** The model of the chat; an answer of another one says so. */
   model: string;
-  /** It was stopped; a note after it says so. */
+  /** A note comes after it. Without an answer, that is why there is none, such as that it was stopped. */
   cut?: boolean;
   undone?: boolean;
   canUndo?: boolean;
@@ -46,7 +46,7 @@ const now = computed(() => (props.stopping ? { what: 'Stopping' } : { since: pro
 /** The steps are drawn when somebody looks at them: a long chat has some ten thousand. */
 const unfolded = ref(false);
 /** While they come they are not folded away, only what lies between two sentences. */
-const open = computed(() => !!props.live || !!props.cut);
+const open = computed(() => !!props.live || (!!props.cut && !props.turn.answer));
 const lines = computed(() => linesOf(props.turn.steps, { now: props.live && props.turn.now.row, fold: open.value || !onlySteps(props.turn.steps) }));
 
 const parts = computed(() => partsOf(props.turn.answer, !!props.live));

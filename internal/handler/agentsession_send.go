@@ -93,7 +93,7 @@ func (b *Board) checkMessage(ctx context.Context, chats *agentsession.Manager, i
 	}
 	message := agentsession.NewOutgoing(id, req.Message)
 	message.Model = strings.TrimSpace(req.Model)
-	if _, refused := b.answersOn(message.Choice); refused != nil {
+	if _, refused := b.answersOn(message); refused != nil {
 		return agentsession.Outgoing{}, refused
 	}
 	task, refused := b.findChatTask(ctx, req.FocusedTask)
@@ -114,9 +114,14 @@ func (b *Board) checkMessage(ctx context.Context, chats *agentsession.Manager, i
 	return message, nil
 }
 
-// answersOn returns what the agent of a chat runs on. Without a choice it starts whether or
-// not anything is ready: what is missing then stands in its answer.
-func (b *Board) answersOn(chosen harness.Choice) (harness.Pick, *refusal) {
+// answersOn returns what the agent that answers a message runs on. Without a choice it
+// starts whether or not anything is ready: what is missing then stands in its answer. A
+// command that needs no agent runs on nothing.
+func (b *Board) answersOn(message agentsession.Outgoing) (harness.Pick, *refusal) {
+	if b.commandRegistry.ByServer(message.Text) {
+		return harness.Pick{}, nil
+	}
+	chosen := message.Choice
 	on, err := b.runner.Computer(b.Folders()...).For(chosen, harness.Need{Works: true, Turns: true})
 	if err != nil && !chosen.IsZero() {
 		return on, &refusal{failure: failChatModel, cause: err}
@@ -272,7 +277,7 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn
 	if err != nil {
 		return chatRefusal(err)
 	}
-	on, refused := b.answersOn(message.Choice)
+	on, refused := b.answersOn(message)
 	if refused != nil {
 		return refused
 	}
@@ -312,7 +317,7 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn
 	// soon as this one is answered.
 	b.goBackground("chat-title", func() { b.titleChat(turnCtx, t) })
 	b.goBackground("agent-turn", func() {
-		b.runAgentTurn(turnCtx, t)
+		b.answerMessage(turnCtx, t)
 		b.sending.Lock()
 		b.freeComments(turnCtx) // those that it has not answered
 		b.sending.Unlock()
@@ -353,6 +358,7 @@ func (b *Board) prepareTurn(ctx context.Context, t *agentTurn) *refusal {
 		return &refusal{failure: failChatAboutSpecs}
 	}
 	t.pinnedTask = cmp.Or(session.FocusedTask, t.focusedTask)
+	t.steps = session.Steps
 	if t.pinnedTask != "" {
 		if refused := promptRefusal(ctx, t.store, t.pinnedTask); refused != nil {
 			return refused
@@ -422,6 +428,9 @@ func (h *Handler) buildPrompt(ctx context.Context, t *agentTurn) (notice *agents
 	if len(t.comments) > 0 {
 		t.prompt += "\n\n" + comments.HowToAnswer
 	}
+	if steps := tellOfSteps(t.steps); steps != "" {
+		t.prompt = steps + "\n\n" + t.prompt
+	}
 	if t.pinnedTask == "" {
 		t.prompt = agentsession.ArchivedSpecGuard(t.workspaces, t.focusedSpec) + t.prompt
 	}
@@ -452,12 +461,8 @@ func (t *agentTurn) createNamedSpec() (notice *agentsession.Message, refused *re
 	rest, path, err := agentsession.CreateNamedSpec(t.prompt, t.workspaces[0], now)
 	switch {
 	case err != nil && path != "":
-		notice = &agentsession.Message{
-			Role:        "system",
-			Content:     agentsession.DirectiveProblem(path, err),
-			Timestamp:   now,
-			FocusedSpec: path,
-		}
+		note := agentsession.Note(agentsession.DirectiveProblem(path, err), path, "")
+		notice = &note
 	case errors.Is(err, agentsession.ErrSpecWithoutTitle):
 		return nil, &refusal{failure: failChatSpecWithoutTitle}
 	case errors.Is(err, spec.ErrNotWritten):

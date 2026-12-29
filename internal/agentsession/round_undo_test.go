@@ -89,7 +89,7 @@ func TestUndoRound_NewestOfTwoFolders(t *testing.T) {
 		snapshot := SnapshotSpecs(t.Context(), []string{ws})
 		spectest.WriteSpec(t, ws, name, "validated", "Text of "+name, nil, nil)
 		round := Round{Message: "write " + name, Reply: "Wrote it.", Thread: "chat"}
-		if _, err := snapshot[0].CommitRound(t.Context(), round, nil); err != nil {
+		if _, err := commitSince(t.Context(), snapshot[0], round, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

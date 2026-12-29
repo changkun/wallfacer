@@ -103,13 +103,14 @@ func each(folder string, turns []turn) Change {
 			slog.Warn("spec: change one of several specs", "folder", folder, "path", t.Path, "err", err)
 			continue
 		}
-		made = made.and(c)
+		made = made.And(c)
 	}
 	return made
 }
 
-// and joins two changes of a folder that move nothing.
-func (c Change) and(other Change) Change {
+// And joins two changes of a folder that move nothing. One without a spec changes nothing.
+func (c Change) And(other Change) Change {
+	c.folder = cmp.Or(c.folder, other.folder)
 	c.turns = slices.Concat(c.turns, other.turns)
 	return c
 }
@@ -156,7 +157,7 @@ func CommitAll(ctx context.Context, changes []Change, verb string) {
 	byFolder := map[string]Change{}
 	for _, c := range changes {
 		if before, ok := byFolder[c.folder]; ok {
-			c = before.and(c)
+			c = before.And(c)
 		}
 		byFolder[c.folder] = c
 	}

@@ -8,8 +8,21 @@ import (
 	"strings"
 )
 
-// outcomeHeading is the body section the drift pipeline writes its verdict to.
+// outcomeHeading is the section of the body that says what came of the spec.
 const outcomeHeading = "## Outcome"
+
+// Outcome returns what the spec has below "## Outcome", up to the next section.
+func (s *Spec) Outcome() string {
+	at := indexOfHeading(s.Body, outcomeHeading)
+	if at < 0 {
+		return ""
+	}
+	section := s.Body[at+len(outcomeHeading):]
+	if next := indexOfNextH2(section); next >= 0 {
+		section = section[:next]
+	}
+	return strings.TrimSpace(section)
+}
 
 // withOutcome returns the text of a spec with another "## Outcome" section. The
 // header stays byte for byte. An existing section (up to the next "## " heading

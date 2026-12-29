@@ -20,14 +20,14 @@ import (
 
 // planCommitSubject parses a scope-prefixed planning commit subject like
 // "specs/local/auth(plan): add OAuth breakdown" as written by
-// CommitRound. Group 1 is the primary-path scope, group 2 is the
+// [WrittenSpecs.Commit]. Group 1 is the primary-path scope, group 2 is the
 // imperative summary. A missing summary yields an empty group rather than
 // a match failure, so `<path>(plan):` alone still parses (git's default
 // --cleanup=strip drops the trailing space).
 var planCommitSubject = regexp.MustCompile(`^(\S+)\(plan\):\s*(.*)$`)
 
 // planRoundTrailer parses the `Plan-Round: N` git trailer that
-// CommitRound writes at the bottom of the commit body. This is
+// [WrittenSpecs.Commit] writes at the bottom of the commit body. This is
 // what `git log --grep="^Plan-Round: "` anchors on.
 var planRoundTrailer = regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(planRoundTrailerPrefix) + `(\d+)\s*$`)
 

@@ -85,7 +85,7 @@ An agent can answer with a diagram. A press on it shows it large. There you move
 
 These work anywhere:
 
-| Command | What the agent does |
+| Command | What it does |
 |---|---|
 | `/explain [part]` | explains the project, or a part of it |
 | `/find-bug [part]` | looks for one bug that is real |
@@ -97,21 +97,23 @@ These work anywhere:
 
 These work on the spec that the message is about:
 
-| Command | What the agent does |
+| Command | What it does |
 |---|---|
 | `/summarize [words]` | sums the spec up |
 | `/refine [feedback]` | brings the spec up to date with the code |
-| `/validate` | checks the spec against the rules for specs |
+| `/validate` | checks the form of the spec: its header, and that what it names is there |
 | `/impact` | finds the code and the specs that the spec affects |
-| `/status <state>` | changes the status of the spec |
+| `/status <state>` | changes the status of the spec, such as `/status stale` |
 | `/break-down [design\|tasks]` | divides the spec into smaller specs or tasks |
 | `/review-breakdown` | checks how the spec was divided |
 | `/dispatch` | puts the spec on the board as a task |
 | `/review-impl [commits]` | checks the code against the criteria of the spec |
 | `/diff [commits]` | compares what was built with the spec |
-| `/wrapup` | completes the spec with its outcome |
+| `/wrapup` | writes into the spec what came of it, and makes it complete |
 
 Without a spec the message is not sent, and you are asked to choose one under **About**.
+
+Wallfacer carries out `/validate`, `/status` and `/dispatch` itself, as the buttons under [Plan](plan.md) do. They cost nothing and need no model. The chat says in a line what was done, or why it was not possible, and the agent hears of it with your next message.
 
 ## While the agent answers
 

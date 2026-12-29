@@ -96,7 +96,7 @@ The page offers the steps that fit the status:
 | Stale | **Reopen as draft**, archive |
 | Archived | Unarchive |
 
-The `/status <state>` command in the chat follows the same rules.
+The `/status <state>` command in the chat follows the same rules. When a change is not possible, the chat says which are.
 
 ## Working a spec in chat
 
@@ -110,7 +110,7 @@ Planning rounds that write spec files are committed per round and can be undone 
 
 Dispatching makes a validated spec a task on the board. Press **Dispatch** or **d**, type `/dispatch` in the chat, or select several specs in the list and dispatch them together. A spec with others under it stands for all of those.
 
-The question before it names the specs that should come first and are neither complete nor on the board. You can dispatch anyway; the new task does not wait for them.
+The question before it names the specs that should come first and are neither complete nor on the board. You can dispatch anyway; the new task does not wait for them. In the chat there is no question: the line that says that the task was created names them.
 
 For each leaf, the server creates a task whose prompt is the spec body, tagged `spec-dispatched` plus the track name, wires `depends_on` relationships into task dependencies, and writes the task's ID back into the spec's `dispatched_task_id`. The whole batch is atomic: task creation and frontmatter writes either all succeed or all roll back. Drafted ancestors of a dispatched leaf are promoted along the way. A spec that is not validated is left out and named with the reason.
 
@@ -122,6 +122,8 @@ What happens when a dispatched task finishes depends on the drift tester gate:
 
 - **Default** (`WALLFACER_DRIFT_TESTER` unset): the spec's status is written to `complete` directly when its task reaches `done`.
 - **With `WALLFACER_DRIFT_TESTER=1`** (experimental): the spec moves `validated → testing` and records the implementation commit range. A drift-assessment agent compares the implementation against the spec, and the verdict classifies the spec as `complete` or `stale`. A stale verdict fans out: dependent specs (via `depends_on` and overlapping `affects`) are marked stale as well. An **Outcome** section documenting the verdict is appended to the spec. Everything lands in a single commit, so one `git revert` undoes both the status changes and the fan-out. If the tester itself fails, the spec holds in `testing` with the reason in `testing_pending`. The page shows the reason and offers **Mark as complete**.
+
+Work that was done without a task has nothing that completes its spec. Send `/wrapup` in the chat. An agent checks that all of it is there, writes the section **Outcome**, and then the spec becomes `complete`. When something is missing, the agent says what, and the spec stays as it is. For a spec that is complete already, `/wrapup` only writes the outcome. While its task is open, or a spec under it is not complete, it is refused.
 
 ## Finished specs whose code has changed
 

@@ -803,7 +803,7 @@ export interface ChatCommand {
 export interface ChatMessage {
   /** of what a person sent */
   id?: string;
-  /** "user" or "assistant" */
+  /** "user", "assistant", or "system" for what Wallfacer says */
   role: string;
   /** message text */
   content: string;
@@ -827,6 +827,8 @@ export interface ChatMessage {
    * from a user). Undo affordances key off this field.
    */
   plan_round?: number;
+  /** Tasks are those that a command of the person has made. */
+  tasks?: string[];
 }
 
 /** chatMode is what a chat is about. */
