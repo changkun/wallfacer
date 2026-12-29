@@ -255,6 +255,15 @@ describe('what a component may set by itself', () => {
     expect(framed).toEqual([]);
   });
 
+  // It stands after the rule for every pointer, so a height of its own would win over that of a phone.
+  it('what is higher for a finger is not lower than on a phone', () => {
+    const lower = [...walk(resolve(root, 'src'), '.vue'), ...walk(resolve(root, 'src'), '.css')].map(rel).filter((file) => {
+      const forFingers = read(file).split('@media (pointer: coarse) {').slice(1).map((after) => after.split('\n}')[0]!);
+      return forFingers.some((rules) => /(?<!-)\b(min-)?height: \d+px/.test(rules));
+    });
+    expect(lower).toEqual([]);
+  });
+
   // The rules that name a token, as "file selector".
   const where = (token: string) => [...walk(resolve(root, 'src'), '.vue'), ...walk(resolve(root, 'src'), '.css')].map(rel).flatMap((file) => {
     const whole = read(file);
