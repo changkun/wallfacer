@@ -38,6 +38,7 @@ func (b *Board) DismissAllStaleCandidates(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
+	defer b.sharesSpecs(r.Context(), folders)()
 	dismissed := 0
 	for _, folder := range folders {
 		dismissed += spec.DismissStaleCandidates(r.Context(), folder)

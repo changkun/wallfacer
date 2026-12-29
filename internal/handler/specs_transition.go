@@ -108,6 +108,7 @@ func (b *Board) SpecTransition(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	defer b.sharesSpecs(r.Context(), folders)()
 	switch act := specActions[req.Action]; {
 	case req.Action == "dispatch":
 		b.dispatchSpecs(w, r, folders, req)

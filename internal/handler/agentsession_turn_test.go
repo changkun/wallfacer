@@ -300,12 +300,8 @@ func TestAgentTurn_SpecsArePushed(t *testing.T) {
 	}{{land: shipchoice.LandHere, want: 1}, {land: shipchoice.LandPush, want: 2}, {land: shipchoice.LandPull, want: 1}, {land: shipchoice.LandPush, rule: rules.ByPull, want: 1}} {
 		t.Run(string(tc.land)+string(tc.rule), func(t *testing.T) {
 			t.Parallel()
-			ws, origin := initGitTestRepo(t), t.TempDir()
-			gitRun(t, origin, "init", "-q", "--bare")
-			gitRun(t, ws, "remote", "add", "origin", origin)
-			gitRun(t, ws, "push", "-q", "-u", "origin", "HEAD")
-			testrepo.Behind(t, ws, "git@github.com:acme/tally.git", origin, testrepo.Write)
-			gitRun(t, ws, "fetch", "-q", "origin")
+			ws := initGitTestRepo(t)
+			origin := onGitHub(t, ws)
 			f := newTurnFixture(t, []string{ws},
 				scriptedTurn{
 					stdout:   agentReply("s1", "Wrote the login spec."),
@@ -313,12 +309,7 @@ func TestAgentTurn_SpecsArePushed(t *testing.T) {
 				},
 				scriptedTurn{stdout: agentReply("s1", "Nothing more to change.")},
 			)
-			if _, err := f.h.workspace.Update(f.h.id, func(w *workspace.Workspace) error {
-				w.Shipping = shipchoice.Shipping{Land: tc.land, Release: shipchoice.ReleaseNone}
-				return nil
-			}); err != nil {
-				t.Fatal(err)
-			}
+			landsBy(t, f.h, tc.land)
 			book, err := rules.Open(t.TempDir(), func() []string { return []string{"computer"} })
 			if err == nil {
 				_, err = book.Take("computer", rules.Given{Rules: rules.Rules{Repositories: []string{"github.com/acme/*"}, Land: tc.rule}})
@@ -334,6 +325,29 @@ func TestAgentTurn_SpecsArePushed(t *testing.T) {
 				t.Errorf("the remote has %s commits, want %d", got, tc.want)
 			}
 		})
+	}
+}
+
+// onGitHub gives a repository a remote that has all of it, and returns where that is.
+func onGitHub(t *testing.T, ws string) (origin string) {
+	t.Helper()
+	origin = t.TempDir()
+	gitRun(t, origin, "init", "-q", "--bare")
+	gitRun(t, ws, "remote", "add", "origin", origin)
+	gitRun(t, ws, "push", "-q", "-u", "origin", "HEAD")
+	testrepo.Behind(t, ws, "git@github.com:acme/tally.git", origin, testrepo.Write)
+	gitRun(t, ws, "fetch", "-q", "origin")
+	return origin
+}
+
+// landsBy chooses how the work of the workspace lands.
+func landsBy(t *testing.T, b *Board, land shipchoice.Land) {
+	t.Helper()
+	if _, err := b.workspace.Update(b.id, func(w *workspace.Workspace) error {
+		w.Shipping = shipchoice.Shipping{Land: land, Release: shipchoice.ReleaseNone}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
 	}
 }
 

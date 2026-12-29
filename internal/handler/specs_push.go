@@ -12,7 +12,32 @@ import (
 
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 )
+
+// sharesSpecs returns a function that pushes what was committed in the folders since the call,
+// where the work of the workspace is pushed. So a spec that a button changes gets to others like
+// one that a chat writes. Nobody waits for the push. When nothing was committed there is none:
+// it would take along what the person has committed and not pushed.
+func (b *Board) sharesSpecs(ctx context.Context, folders []string) (share func()) {
+	before := map[string]string{}
+	for _, folder := range folders {
+		if at, err := gitbranch.Tip(ctx, folder, "HEAD"); err == nil {
+			before[folder] = at
+		}
+	}
+	ctx = context.WithoutCancel(ctx)
+	return func() {
+		for folder, was := range before {
+			if at, err := gitbranch.Tip(ctx, folder, "HEAD"); err != nil || at == was {
+				continue
+			}
+			if b.landsFromHere(ctx, folder, b.record().ShippingFor(folder).Land) == shipchoice.LandPush {
+				b.goBackground("push-specs", func() { pushBranch(ctx, folder) })
+			}
+		}
+	}
+}
 
 // pushBranch pushes the branch that a folder has checked out, once: what others do
 // not get now goes along with the next work that lands. Where work goes through
