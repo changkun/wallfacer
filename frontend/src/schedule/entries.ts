@@ -2,7 +2,7 @@
 // and the tasks that start later, on the days on which they take place.
 import type { Calendar, PlannedEvent, RoutineRun, Schedule, Task } from '../api/types';
 import { addDays, dayNamedBy, startOfDay } from '../lib/days';
-import { date, dayName, instant, time } from '../lib/format';
+import { date, dayName, instant, time, times } from '../lib/format';
 import { hueOf } from '../lib/hue';
 import { taskName } from '../task/dependencies';
 
@@ -39,9 +39,8 @@ export function eventWhen({ start, end, all_day }: Pick<PlannedEvent, 'start' | 
     const [first, last] = [dayNamedBy(start), addDays(dayNamedBy(end), -1)];
     return last > first ? `${day(first)} to ${date(last, now)}` : `${day(first)}, all day`;
   }
-  const from = `${day(instant(start))}, ${time(start)}`;
-  if (instant(end) === instant(start)) return from;
-  return date(start) === date(end) ? `${from} to ${time(end)}` : `${from} to ${date(end, now)}, ${time(end)}`;
+  const from = `${day(instant(start))}, `;
+  return date(start) === date(end) ? from + times(instant(start), instant(end)) : `${from}${time(start)} to ${date(end, now)}, ${time(end)}`;
 }
 
 /** One event of a series is told apart by its time. */

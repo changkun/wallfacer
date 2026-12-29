@@ -75,7 +75,7 @@ function drop(e: DragEvent) {
       <template #default>
         <section v-for="{ day, notes } in days" :key="day" class="notes__day" :aria-label="date(day, now)">
           <ListHead class="notes__head" :name="dayName(day, now)" :note="date(day, now)" />
-          <ul><NoteRow v-for="note in notes" :key="note.id" :note="note" /></ul>
+          <ul class="list-rows"><NoteRow v-for="note in notes" :key="note.id" :note="note" /></ul>
         </section>
       </template>
       <template #empty>
@@ -99,24 +99,18 @@ function drop(e: DragEvent) {
   margin-top: 20px;
 }
 .notes__head {
-  margin-bottom: 2px;
-  padding: 0 10px;
-}
-/* A phone has no pointer for which a row reaches beyond its text. */
-@media (max-width: 860px) {
-  .notes__day {
-    margin-inline: -10px;
-  }
-}
-ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  min-height: var(--h-control);
 }
 .notes__none {
   max-width: 62ch;
   margin: 20px 0 0;
   color: var(--ink-3);
   line-height: 1.55;
+}
+/* The field is at the foot there, and nothing is above the first day. */
+@media (max-width: 860px) {
+  .notes__day:first-of-type {
+    margin-top: 0;
+  }
 }
 </style>

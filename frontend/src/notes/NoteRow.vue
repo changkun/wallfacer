@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// A note in the list: its name, its first sentence and its people, and what is left to do.
+// A note in the list: when it was, its name, what is left to do, its people and its first
+// sentence.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { plural, time } from '../lib/format';
@@ -20,64 +21,48 @@ const about = computed(() => [projects.nameBeside(props.note.project), sharedBy(
 
 <template>
   <li>
-    <RouterLink class="note-row" :to="noteLink(note.id)">
-      <span class="note-row__title">{{ note.name }}</span>
-      <span class="note-row__state">
-        <template v-if="note.state === 'writing'"><AppIcon name="spinner" :size="12" /> Summarizing</template>
-        <span v-else-if="note.state === 'failed'" class="note-row__failed">Not summarized</span>
-        <template v-else-if="note.open">{{ plural(note.open, 'proposal') }}</template>
-      </span>
+    <RouterLink class="list-row note-row" :to="noteLink(note.id)">
       <span class="note-row__time">{{ time(note.at) }}</span>
-      <span v-if="about" class="note-row__about">{{ about }}</span>
+      <span class="list-row__name">{{ note.name }}</span>
+      <span v-if="note.state === 'writing'" class="note-row__state"><AppIcon name="spinner" :size="14" /> Summarizing</span>
+      <span v-else-if="note.state === 'failed'" class="note-row__state note-row__state--failed">Not summarized</span>
+      <span v-else-if="note.open" class="note-row__state">{{ plural(note.open, 'proposal') }}</span>
+      <span v-if="about" class="list-row__beside note-row__about">{{ about }}</span>
     </RouterLink>
   </li>
 </template>
 
 <style scoped>
-.note-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: 1px 12px;
-  padding: 7px 10px;
-  border-radius: var(--r-sm);
-  color: inherit;
-  font-size: var(--fs-base);
-  line-height: 1.45;
-  text-decoration: none;
-}
-.note-row:hover {
-  background: var(--bg-hover);
-}
-.note-row__title,
-.note-row__about {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.note-row__time {
+  flex: none;
+  width: 72px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.note-row__title {
-  font-weight: var(--fw-medium);
-}
-.note-row__state,
-.note-row__time,
-.note-row__about {
+.note-row__state {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: var(--ink-3);
-  font-size: var(--fs-sm);
 }
-.note-row__failed {
+.note-row__state--failed {
   color: var(--warn-ink);
 }
-.note-row__time {
-  font-variant-numeric: tabular-nums;
-}
-.note-row__about {
-  grid-column: 1 / -1;
-}
-/* One line on a phone. */
+/* A name has all lines it needs, with the time beside the first one. */
 @media (max-width: 860px) {
   .note-row {
-    align-items: center;
-    min-height: 40px;
-    padding-block: 0;
+    align-items: flex-start;
+    padding-block: 10px;
+    line-height: 24px;
+  }
+  .note-row > .list-row__name {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .note-row__state {
+    font-size: var(--fs-sm);
   }
   .note-row__about {
     display: none;

@@ -42,20 +42,18 @@ const over = computed(() => props.entry.end <= props.now && !whole.value);
 
 <template>
   <li class="agenda-row" :class="{ over, chosen, short }">
-    <button type="button" class="agenda-row__open" :aria-current="chosen || undefined" @click="emit('open', $event.currentTarget as HTMLElement)">
+    <button type="button" class="list-row" :aria-current="chosen || undefined" @click="emit('open', $event.currentTarget as HTMLElement)">
       <span class="agenda-row__time">{{ when }}</span>
-      <span v-if="entry.task?.kind === 'routine'" class="agenda-row__mark" role="img" aria-label="Routine" title="Routine"><AppIcon name="routines" :size="13" /></span>
-      <span v-else-if="entry.task" class="agenda-row__mark" role="img" aria-label="Task" title="Task"><AppIcon name="play" :size="13" /></span>
-      <span v-else class="agenda-row__dot" :style="{ '--of': entry.color }" />
-      <span class="agenda-row__what">
-        <span class="agenda-row__title">{{ entry.title }}</span>
-        <span v-if="facts" class="agenda-row__facts">{{ facts }}</span>
-      </span>
-      <span v-if="planned.length" class="agenda-row__planned">
-        <span v-for="{ icon, says } in planned" :key="icon" role="img" :aria-label="says" :title="says"><AppIcon :name="icon" :size="13" /></span>
+      <span v-if="entry.task?.kind === 'routine'" class="agenda-row__mark" role="img" aria-label="Routine" title="Routine"><AppIcon name="routines" :size="14" /></span>
+      <span v-else-if="entry.task" class="agenda-row__mark" role="img" aria-label="Task" title="Task"><AppIcon name="play" :size="14" /></span>
+      <span v-else class="agenda-row__mark"><span class="agenda-row__dot" :style="{ '--of': entry.color }" /></span>
+      <span class="agenda-row__what chosen-words">
+        <span class="list-row__name">{{ entry.title }}</span>
+        <span v-if="facts" class="list-row__beside">{{ facts }}</span>
+        <span v-for="{ icon, says } in planned" :key="icon" class="agenda-row__planned" role="img" :aria-label="says" :title="says"><AppIcon :name="icon" :size="14" /></span>
       </span>
     </button>
-    <a v-if="callIsOn(entry, now)" class="btn quiet lead" :href="entry.event!.call" target="_blank" rel="noopener noreferrer"><AppIcon name="call" :size="13" /> Join</a>
+    <a v-if="callIsOn(entry, now)" class="btn quiet lead" :href="entry.event!.call" target="_blank" rel="noopener noreferrer"><AppIcon name="call" :size="14" /> Join</a>
   </li>
 </template>
 
@@ -64,42 +62,22 @@ const over = computed(() => props.entry.end <= props.now && !whole.value);
   display: flex;
   align-items: center;
   gap: 8px;
-  border-radius: var(--r-sm);
-}
-.agenda-row:hover {
-  background: var(--bg-hover);
-}
-.agenda-row.chosen {
-  background: var(--bg-active);
-}
-.agenda-row__open {
-  flex: 1;
-  display: grid;
-  grid-template-columns: var(--agenda-time) 13px 1fr auto;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  min-height: var(--touch);
-  padding: 7px 10px;
-  border: none;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
 }
 .agenda-row__time {
-  font-size: var(--fs-sm);
+  flex: none;
+  width: var(--agenda-time);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  color: var(--ink-2);
+  color: var(--ink-3);
 }
 .agenda-row__mark {
-  display: flex;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
   color: var(--ink-3);
 }
 .agenda-row__dot {
-  justify-self: center;
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -107,37 +85,35 @@ const over = computed(() => props.entry.end <= props.now && !whole.value);
 }
 .agenda-row__what {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
+  align-items: center;
+  gap: var(--gap-inline);
   min-width: 0;
 }
-.agenda-row__title,
-.agenda-row__facts {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* A name of two lines has the time and the mark beside the first one. */
+.agenda-row.short > .list-row {
+  align-items: flex-start;
 }
-.agenda-row__title {
-  flex: 0 1 auto;
-  font-size: var(--fs-base);
+.agenda-row.short :is(.agenda-row__time, .list-row__name) {
+  padding-block: 10px;
+  line-height: 24px;
 }
-.agenda-row.short .agenda-row__title {
+.agenda-row.short .agenda-row__what {
+  align-items: flex-start;
+}
+.agenda-row.short :is(.agenda-row__mark, .agenda-row__planned) {
+  align-items: center;
+  height: 44px;
+}
+.agenda-row.short .list-row__name {
   overflow-wrap: anywhere;
   white-space: normal;
 }
-/* The title goes before the place, which is cut first. */
-.agenda-row__facts {
-  flex: 0 9999 auto;
-  min-width: 0;
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
-}
 .agenda-row__planned {
+  flex: none;
   display: flex;
-  gap: 8px;
   color: var(--ink-3);
 }
-.agenda-row.over :is(.agenda-row__title, .agenda-row__time) {
+.agenda-row.over .list-row__name {
   color: var(--ink-3);
 }
 .agenda-row.over .agenda-row__dot {

@@ -2,7 +2,7 @@
 // The frame of the console on a server: a bar with the organization on screen and the menu
 // of the person, and the page. Whoever is not signed in goes to the sign-in and comes back from
 // there to the page they asked for.
-import { computed, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useHead } from '@unhead/vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import BrandMark from '../ui/BrandMark.vue';
@@ -30,15 +30,19 @@ useHead(computed(() => ({ title: [route.meta.title, 'Wallfacer'].filter(Boolean)
 const connection = useConnection();
 watch(connState, (is) => connection.now(is === 'closed' ? 'ok' : is));
 
+// Another page begins at its top.
+const pane = ref<HTMLElement | null>(null);
+watch(() => [route.path, route.query.tab], () => { if (pane.value) pane.value.scrollTop = 0; }, { flush: 'post' });
+
 watch(() => profile.signedOut && !route.meta.signedOut, (away) => {
   if (away) void router.replace({ path: '/signin', query: { return: route.fullPath } });
 }, { immediate: true });
 </script>
 
 <template>
-  <div class="server">
+  <div ref="pane" class="server">
     <PageBar v-if="profile.me" class="server-bar" :name="organization ?? 'Wallfacer'" :to="organization ? undefined : '/'">
-      <template #before><RouterLink to="/" class="server-mark" aria-label="Wallfacer"><BrandMark in-link :size="20" /></RouterLink></template>
+      <template #before><RouterLink to="/" class="server-mark reach" aria-label="Wallfacer"><BrandMark in-link :size="20" /></RouterLink></template>
       <PersonMenu />
     </PageBar>
     <OfflineBar />
@@ -54,10 +58,13 @@ watch(() => profile.signedOut && !route.meta.signedOut, (away) => {
 </template>
 
 <style scoped>
+/* The window itself does not scroll, see base.css. */
 .server {
   display: flex;
   flex-direction: column;
-  min-height: 100dvh;
+  height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans);

@@ -47,8 +47,8 @@ const shared = computed(() => !!workspaces.workspaces.find((w) => w.id === works
   >
     <MarkTile :name="label" />
     <span v-if="!collapsed" class="workspace-name">{{ label }}</span>
-    <AppIcon v-if="!collapsed && shared" name="team" :size="13" />
-    <AppIcon v-if="!collapsed" name="chevron-down" :size="12" />
+    <AppIcon v-if="!collapsed && shared" name="team" :size="14" />
+    <AppIcon v-if="!collapsed" name="chevron-down" :size="14" />
   </button>
 
   <Teleport to="body">
@@ -62,11 +62,10 @@ const shared = computed(() => !!workspaces.workspaces.find((w) => w.id === works
 .workspace-button {
   display: flex;
   align-items: center;
-  /* The square is 2px wider than the icons below, the name stands over theirs. */
-  gap: 6px;
+  gap: var(--gap-inline);
   width: 100%;
-  min-height: max(28px, var(--touch));
-  padding: 0 8px;
+  min-height: var(--h-control);
+  padding: 0 var(--row-reach);
   border: none;
   border-radius: var(--r-sm);
   background: none;
@@ -98,7 +97,7 @@ const shared = computed(() => !!workspaces.workspaces.find((w) => w.id === works
 
 .workspace-panel {
   z-index: var(--z-layer);
-  width: 340px;
-  padding: 6px;
+  width: 380px;
+  padding: 5px;
 }
 </style>

@@ -17,7 +17,7 @@ it('changes the name', async () => {
   const { sent } = await open('/account', {
     ...ACCOUNT, 'GET /api/me/profile': () => me, 'PATCH /api/me/profile': ({ name }: { name: string }) => { me = { ...ADA, name }; return null; },
   });
-  await press('Change');
+  await press('Change name');
   await fill(document.querySelector('[role="alertdialog"] input')!, 'Ada L.');
   await press('Change', document.querySelector('[role="alertdialog"]')!);
   expect(sent('PATCH /api/me/profile')).toEqual([{ name: 'Ada L.' }]);

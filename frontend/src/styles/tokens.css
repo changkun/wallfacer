@@ -58,6 +58,7 @@
      value), --gap-inline separates things that sit together on one side. */
   --gap-row: 18px;
   --gap-inline: 10px;
+  --row-reach: 10px; /* from the ground of a row to its words */
 
   /* Motion */
   --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);

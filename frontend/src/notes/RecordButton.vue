@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Begins to record a note, after the person was asked for what that needs. Without a note
-// it makes one, which goes again when the recording does not begin.
+// it makes one, which goes again when the recording does not begin. While something is recorded
+// the bar has the recording, and nothing else can be.
 import { computed, ref } from 'vue';
 import { useRecorder } from '../recording/recorder';
 import { canRecord, canShareSound } from '../recording/sound';
@@ -10,12 +11,12 @@ import AppIcon from '../ui/AppIcon.vue';
 import RecordDialog from './RecordDialog.vue';
 import { deleteNote, type Note } from './server';
 
-const LOOKS = { main: 'btn', quiet: 'btn quiet', large: 'btn lg', beside: 'btn lg ghost', round: 'icon-btn solid record-round' } as const;
+const LOOKS = { main: 'btn', quiet: 'btn quiet', icon: 'icon-btn solid' } as const;
 const props = withDefaults(defineProps<{
   note?: Note;
   /** Makes the note when there is none. */
   make?: () => Promise<Note>;
-  /** The one thing to do here or one of several, both also as large as a field beside it, or the round button at the foot of a phone. */
+  /** The one thing to do here or one of several, or the one at the foot of a phone, which has no room for its word. */
   look?: keyof typeof LOOKS;
 }>(), { note: undefined, make: undefined, look: 'quiet' });
 const emit = defineEmits<{ begun: [Note] }>();
@@ -50,21 +51,8 @@ function close() {
 
 <template>
   <button
-    v-if="canRecord() && !note?.broken && note?.sound?.state !== 'recording'" type="button" :class="LOOKS[look]"
-    :aria-label="look === 'round' ? 'Record' : undefined" :disabled="recorder.state !== 'idle'"
-    :title="recorder.note ? 'Another note is being recorded.' : undefined" @click="press"
-  ><AppIcon name="record" :size="look === 'round' ? 30 : 15" /><template v-if="look !== 'round'"> Record</template></button>
+    v-if="canRecord() && !note?.broken && note?.sound?.state !== 'recording' && recorder.state === 'idle'"
+    type="button" :class="LOOKS[look]" aria-label="Record" @click="press"
+  ><AppIcon name="record" :size="look === 'icon' ? 20 : 14" /><span v-if="look !== 'icon'" class="topbar__word">Record</span></button>
   <RecordDialog v-if="asking" :agreed="agreed" :busy="beginning.busy()" :error="beginning.error.value" @close="close" @record="beginning.run" />
 </template>
-
-<style scoped>
-.record-round {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  box-shadow: var(--sh-pop);
-}
-.record-round:disabled {
-  box-shadow: none;
-}
-</style>

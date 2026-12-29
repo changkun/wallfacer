@@ -29,7 +29,7 @@ describe('the search before anything is typed', () => {
     });
   });
 
-  it('says below the name of a state why a task has it, or for how long, and elsewhere the state in words', async () => {
+  it('says beside the name of a state why a task has it, or for how long, and elsewhere the state in words', async () => {
     const hooks = [{ id: 'h', name: 'Every command is documented', moment: 'done', outcome: 'failed', ended: '2026-09-05T10:00:00Z' }] as never;
     await openSearch({ tasks: [
       ...TASKS, task('cccccccc', 'Sum the hours', 'failed', 6, { failure_category: 'timeout' }), task('ffffffff', 'Document it', 'waiting', 5, { hooks }),
@@ -301,7 +301,7 @@ describe('the search for a text', () => {
     expect(server.calls.filter((c) => /notes|schedule/.test(c.call)).map((c) => [c.call, c.query.q])).toEqual([['GET /notes', 'ada'], ['GET /api/schedule/search', 'ada']]);
     expect(groups()).toMatchObject({ Notes: ['Weekly planning', 'Ada and the rail', 'Rail'], Events: ['Review', 'Lunch with Ada'] });
     expect(says('Weekly planning')).toMatch(/· \w+ \d+.*Ada, Chen$/);
-    expect(says('Ada and the rail')).toMatch(/^Ada and the rail · \w+ \d+ ?It bends\.$/);
+    expect(says('Ada and the rail')).toMatch(/^Ada and the rail · \w+ \d+ · It bends\.$/);
     expect(says('Rail')).toMatch(/Nobody came\.$/); // it stands further down in the note
     expect(says('Review')).toMatch(/^Review · .*Sep 4.*Ada Lovelace ada@example.com$/);
     expect(says('Review')).not.toMatch(/Meier|Room/);

@@ -15,6 +15,7 @@ import AppSelect from '../ui/AppSelect.vue';
 import { barIsTight } from '../ui/bar';
 import InBar from '../ui/InBar.vue';
 import LoadState from '../ui/LoadState.vue';
+import SettingsCard from '../ui/SettingsCard.vue';
 import { useBoardLive } from './boardLive';
 
 const props = defineProps<{ org: string; id: string }>();
@@ -53,7 +54,7 @@ const close = () => router.replace({ query: { board: props.id } });
     <TeamTask v-if="openId" :id="openId" :key="openId" :board="value" @close="close" />
     <NewTeamTask :open="writing" :board="value" @close="writing = false" />
     <AppDialog :open="settings" size="wide" title="Board settings" :description="value.view.board.name" @close="settings = false">
-      <div class="card"><div class="rows"><BoardRows :board="value" @down="settings = false" /></div></div>
+      <SettingsCard title="Board" bare><BoardRows :board="value" @down="settings = false" /></SettingsCard>
     </AppDialog>
   </LoadState>
 </template>

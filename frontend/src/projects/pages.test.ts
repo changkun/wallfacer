@@ -140,7 +140,7 @@ describe('the notes', () => {
     expect(notes().join()).toMatch(/Weekly.*We talked/);
     expect(notes().join()).not.toContain('General');
     await showProject('p1');
-    expect(notes()).toEqual([expect.stringMatching(/^Numbers.*Anna/)]);
+    expect(notes()).toEqual([expect.stringMatching(/Numbers.*Anna/)]);
     expect(notes().join()).not.toContain('Reports');
     await fill(field('New note'), 'Count again.');
     await press('Save');

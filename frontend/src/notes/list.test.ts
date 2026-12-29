@@ -39,8 +39,8 @@ it('lists the notes by day, with what is left to do', async () => {
   expect(days()).toEqual([['Tuesday', 'Dec 22'], ['Monday', 'Dec 21']]);
   expect(rows()[0]).toContain('Recording of Dec 22, 15:30');
   expect(rows()[0]).toContain('Summarizing');
-  expect(rows()[1]).toMatch(/^Retro ?2 proposals.*Anna and 2 others · We agreed\.$/);
-  expect(control(/^Retro/).getAttribute('href')).toBe('/notes/b');
+  expect(rows()[1]).toMatch(/^\d+:00 [AP]M ?Retro ?2 proposals ?Anna and 2 others · We agreed\.$/);
+  expect(control(/Retro/).getAttribute('href')).toBe('/notes/b');
 });
 
 it('says that there are none, and never so when they could not be loaded', async () => {

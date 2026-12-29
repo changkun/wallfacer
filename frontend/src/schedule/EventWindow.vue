@@ -13,7 +13,7 @@ const props = defineProps<{
   title: string;
   /** One line under the title. */
   when: string;
-  /** The part of the page that has the entries. The open one has the class "chosen" there. */
+  /** The part of the page that has the entries. The open one has the class "chosen" there, and in a wide row its words have "chosen-words". */
   within: HTMLElement | null;
   /** They can be loaded again while the event is open. */
   entries: Entry[];
@@ -39,27 +39,27 @@ onMounted(() => {
 });
 watch(() => [props.entries, props.pressed], find, { flush: 'post' });
 
+/** Beside the words and not at the end of the row, which would leave no room for it. */
+const beside = computed(() => anchor.value?.querySelector<HTMLElement>('.chosen-words') ?? anchor.value);
 const keeps = computed(() => (props.staysWithin ? props.within : anchor.value));
-const style = usePlace(anchor, panel, () => !phone.value, { beside: true });
+const style = usePlace(beside, panel, () => !phone.value, { beside: true });
 useLayer(panel, () => !phone.value, { modal: false, anchor: keeps, close: () => emit('close') });
 </script>
 
 <template>
-  <AppDialog v-if="phone" open :title="title" :description="when" @close="emit('close')">
+  <AppDialog v-if="phone" open :title="title" @close="emit('close')">
     <template #head-actions><slot name="actions" /></template>
-    <aside :aria-label="title"><slot /></aside>
+    <aside :aria-label="title"><p class="event-window__when">{{ when }}</p><slot /></aside>
   </AppDialog>
   <Teleport v-else to="body">
     <div ref="panel" class="event-window" :style="style">
       <aside class="event-window__card" :aria-label="title">
         <header class="event-window__head">
-          <div>
-            <h2 class="event-window__title">{{ title }}</h2>
-            <p class="event-window__when">{{ when }}</p>
-          </div>
+          <h2 class="event-window__title">{{ title }}</h2>
           <slot name="actions" />
           <button type="button" class="icon-btn sm" title="Close" aria-label="Close event" @click="emit('close')"><AppIcon name="close" :size="14" /></button>
         </header>
+        <p class="event-window__when">{{ when }}</p>
         <slot />
       </aside>
     </div>
@@ -70,14 +70,14 @@ useLayer(panel, () => !phone.value, { modal: false, anchor: keeps, close: () => 
 .event-window {
   z-index: var(--z-layer);
   box-sizing: border-box;
-  width: 320px;
+  width: 360px;
   overflow-y: auto;
   overscroll-behavior-y: contain;
   border-radius: var(--r-lg);
   box-shadow: var(--sh-pop);
 }
 .event-window__card {
-  padding: 14px 16px 16px;
+  padding: 14px 16px;
   border: 1px solid var(--rule);
   border-radius: var(--r-lg);
   background: var(--bg-card);
@@ -86,21 +86,24 @@ useLayer(panel, () => !phone.value, { modal: false, anchor: keeps, close: () => 
   display: flex;
   align-items: flex-start;
   gap: 2px;
-  margin-bottom: 12px;
 }
-.event-window__head > div {
-  flex: 1;
-  min-width: 0;
+/* The cross, and not the button around it, ends where the values of the rows do. */
+.event-window__head > :last-child {
+  margin-right: -5px;
 }
 .event-window__title {
-  margin: 1px 0 0;
-  font-size: var(--fs-base);
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding-right: 6px;
+  font-size: var(--fs-lg);
   font-weight: var(--fw-medium);
+  line-height: 24px;
   overflow-wrap: anywhere;
 }
 .event-window__when {
-  margin: 2px 0 0;
-  font-size: var(--fs-base);
+  margin: 0 0 10px;
+  line-height: 24px;
   color: var(--ink-3);
 }
 </style>

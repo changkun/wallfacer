@@ -1,7 +1,9 @@
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { h } from 'vue';
 import { control, key, press, settle, show, stores } from '../../tests/page';
 import PageTabs from './PageTabs.vue';
+
+afterEach(() => { vi.unstubAllGlobals(); });
 
 const tabs = [{ id: 'one', label: 'One' }, { id: 'two', label: 'Two' }, { id: 'three', label: 'Three' }];
 const Page = () => h(PageTabs, { label: 'Page', tabs }, { default: ({ tab }: { tab: string }) => `open: ${tab}` });
@@ -45,4 +47,27 @@ it('brings the open tab into sight, also one that a link leads to, and leaves th
   await settle();
   expect(bar.scrollLeft).toBe(100);
   expect(page).not.toHaveBeenCalled();
+});
+
+it('has the open tab in sight also when the line of tabs gets narrower after that', async () => {
+  let measured = () => {};
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(on: () => void) { measured = on; }
+    observe() {}
+    disconnect() {}
+  });
+  let tab = 60;
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => tab * 2);
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const bar = this.closest('[role="tablist"]')!;
+    return new DOMRect(this === bar ? 0 : [...bar.children].indexOf(this) * tab - bar.scrollLeft, 0, tab, 28);
+  });
+  await show(Page, { pinia: stores(), at: '/page?tab=three' });
+  const bar = control('Three').parentElement!;
+  expect(bar.scrollLeft).toBe(120);
+  tab = 40;
+  bar.scrollLeft = 0;
+  measured();
+  await settle();
+  expect(bar.scrollLeft).toBe(80);
 });

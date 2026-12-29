@@ -194,6 +194,7 @@ describe('while it is recorded', () => {
     expect(server.got).toEqual([]);
     await browser.hears(8, { me: 100, others: 200 });
     expect(wordsOf(line()!)).toBe('0:12Stop');
+    expect(offers('Record')).toBe(false);
     expect(says()).not.toContain('in another window');
     await press('Stop');
     expect(line()).toBeNull();

@@ -34,13 +34,13 @@ const detail = (p: PresenceEntry) => [p.doing, p.model && modelName(config.serve
       :title="[p.name, detail(p)].filter(Boolean).join('\n')" :aria-label="detail(p) ? `${p.name}. ${detail(p)}` : undefined"
       @click="p.kind === 'chat' && chats.choose(p.id)"
     >
-      <StateGlyph class="running__glyph" glyph="run" label="" :size="14" />
+      <StateGlyph class="running__glyph" glyph="run" label="" />
       <template v-if="!folded">
         <span class="running__text">
           <span class="running__name">{{ p.name }}</span>
           <span v-if="p.doing" class="running__doing">{{ p.doing }}</span>
         </span>
-        <LogoMark v-if="p.model" class="running__logo" :name="logoOf(config.server, p.model)" plain :size="13" />
+        <LogoMark v-if="p.model" class="running__logo" :name="logoOf(config.server, p.model)" plain :size="14" />
       </template>
     </RouterLink>
   </div>
@@ -54,30 +54,31 @@ const detail = (p: PresenceEntry) => [p.doing, p.model && modelName(config.serve
   gap: 2px;
 }
 .running__title {
-  padding: 0 8px 5px;
+  padding: 0 var(--row-reach) 4px;
 }
 .running__row {
   display: flex;
   flex: none;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--gap-inline);
   min-width: 0;
-  padding: 4px 8px;
+  min-height: var(--h-control);
+  padding: 6px var(--row-reach);
   border-radius: var(--r-sm);
   color: var(--ink-2);
-  font-size: var(--fs-sm);
-  line-height: 1.35;
+  line-height: 20px;
   text-decoration: none;
 }
 .running__row:hover {
   background: var(--bg-hover);
   color: var(--ink);
 }
+/* In the line of the marks of the pages, on the middle of the first line. */
 .running__glyph {
-  margin-top: 1px;
+  margin: 2px 1px;
 }
 .running__logo {
-  margin: 2px 0 0 auto;
+  margin: 3px 0 0 auto;
 }
 .running__text {
   min-width: 0;
@@ -91,13 +92,11 @@ const detail = (p: PresenceEntry) => [p.doing, p.model && modelName(config.serve
 }
 .running__doing {
   color: var(--ink-3);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
 }
 @media (max-width: 860px) {
   .running__row {
     align-items: center;
-    min-height: var(--touch);
-    font-size: var(--fs-base);
   }
   .running__glyph,
   .running__logo {
@@ -106,6 +105,6 @@ const detail = (p: PresenceEntry) => [p.doing, p.model && modelName(config.serve
 }
 .running--folded > .running__row {
   justify-content: center;
-  padding: 8px 0;
+  padding: 6px 0;
 }
 </style>

@@ -324,12 +324,13 @@ describe('what a component may set by itself', () => {
   it('a row to press that is no button is as high as a finger on a phone', () => {
     const pressed = [
       ['steps/StepRow', 'summary.step__line'], ['steps/StepRow', '.step__file'], ['steps/StepChain', 'summary'], ['chat/AnswerView', '.answer__work > summary'],
-      ['shell/AccountMenu', '.account-row'], ['shell/BranchMenu', '.branch-item'], ['shell/WorkspaceList', '.workspace-pick'],
       ['preview/RunningApp', '.running__address'], ['task/open/RelatedTasks', 'li'], ['task/open/TaskDetails', 'dd :deep(a)'],
     ];
     const low = pressed.filter(([file, on]) =>
       !blocksOf(read(`src/${file}.vue`).split('<style scoped>')[1]!).some((r) => r.on === on && /(min-height|padding): [^;]*var\(--touch\)/.test(r.does)));
     expect(low).toEqual([]);
+    // The rows of lists and menus have one look, with the height of a control.
+    expect(blocksOf(read('src/styles/primitives.css')).find((r) => r.on === '.list-row')!.does).toContain('min-height: var(--h-control)');
   });
 
   // On a phone a small control is drawn lower than a finger needs, and is pressed around it too.

@@ -96,7 +96,7 @@ const operation = useAction(async (f: Repository, id: keyof typeof OPERATIONS) =
   flex-direction: column;
   gap: 2px;
   margin: 0;
-  padding: 4px 2px 0;
+  padding: 0;
   list-style: none;
 }
 .branches li {
@@ -113,7 +113,7 @@ const operation = useAction(async (f: Repository, id: keyof typeof OPERATIONS) =
   flex-wrap: wrap;
   gap: 6px;
   flex-basis: 100%;
-  padding: 2px 6px 6px;
+  padding: 2px 0 6px;
 }
 .btn.branch-offer {
   /* Two stand side by side. A third one, which has the longest word, gets a line of its own. */
@@ -155,6 +155,6 @@ const operation = useAction(async (f: Repository, id: keyof typeof OPERATIONS) =
 }
 .branch-question {
   flex-basis: 100%;
-  padding: 0 8px 6px 10px;
+  padding: 0 var(--row-reach) 6px;
 }
 </style>

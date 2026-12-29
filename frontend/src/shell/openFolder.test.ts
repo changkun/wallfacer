@@ -208,7 +208,7 @@ describe('a folder of a new workspace, with several organizations', () => {
     const { router } = await show(Page, { pinia });
     await typePath();
     expect(alerts()).toEqual([]);
-    expect([...whose()!.querySelectorAll('.row')].map(wordsOf)).toEqual(['Acme', 'Chess club', 'Only you']);
+    expect([...whose()!.querySelectorAll('.list-row')].map(wordsOf)).toEqual(['Acme', 'Chess club', 'Only you']);
     expect(whose()!.textContent).toContain('~/new');
     await press('Chess club');
     expect(server.sent('POST /api/workspaces/open')).toEqual([{ path: '/Users/me/new' }, { path: '/Users/me/new', organization: chess().id }]);

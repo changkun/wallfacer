@@ -58,7 +58,8 @@ const choose = (board: string) => router.replace({ query: { board } });
 
 <style scoped>
 .team-none {
-  max-width: 620px;
+  width: min(720px, 100%);
+  margin: 0 auto;
   line-height: 1.5;
 }
 .team-none > p {
