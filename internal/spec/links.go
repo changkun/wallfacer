@@ -15,10 +15,10 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/mdlink"
 )
 
-// links keeps the links in texts right after files of the place have moved: those that lead to a
-// moved file, and those that stand in one. Paths are addresses.
+// links keeps the links in texts right after files have moved: those that lead to a moved file,
+// and those that stand in one. Paths are relative to a directory that has all of them.
 type links struct {
-	place Place
+	dir   string
 	moved map[string]string // from the old path to the new one
 }
 
@@ -72,11 +72,12 @@ func (l links) destination(destination, was, now string) string {
 // inLink writes the characters of a path that end or change the destination of a link.
 var inLink = strings.NewReplacer("%", "%25", " ", "%20", "(", "%28", ")", "%29", "<", "%3C", ">", "%3E", "?", "%3F", "#", "%23", `\`, "%5C")
 
-// isThere reports whether a path of the place exists. What is outside of it is taken to exist: it can be on another computer and not on this one.
+// isThere reports whether a path exists. What is outside of the directory is taken to exist: it
+// can be on another computer and not on this one.
 func (l links) isThere(target string) bool {
 	if target == ".." || strings.HasPrefix(target, "../") {
 		return true
 	}
-	_, err := os.Stat(l.place.File(target))
+	_, err := os.Stat(filepath.Join(l.dir, filepath.FromSlash(target)))
 	return err == nil
 }

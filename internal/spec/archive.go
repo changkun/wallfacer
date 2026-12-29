@@ -31,8 +31,10 @@ const archivePrefix = specsPrefix + archiveSegment + "/"
 
 // Is reports whether a path is the address of a text among the specs.
 func Is(path string) bool {
-	return strings.HasPrefix(path, specsPrefix) && strings.EqualFold(filepath.Ext(path), ".md")
+	return strings.HasPrefix(path, specsPrefix) && isMarkdown(path)
 }
+
+func isMarkdown(path string) bool { return strings.EqualFold(filepath.Ext(path), ".md") }
 
 // ArchivePath maps a logical spec path to its physical location under
 // specs/.archive/. A path already under .archive/, or not under specs/, is

@@ -71,7 +71,7 @@ func (c Change) write() error {
 		texts, err = c.in(texts)
 	}
 	if err == nil {
-		err = writeTexts(c.place, texts)
+		err = writeTexts(c.place.Versioned(), texts)
 	}
 	if err != nil {
 		return errors.Join(err, moveFiles(c.place, inverse(c.moved)))
@@ -132,26 +132,22 @@ func (c Change) edit() gitcommit.Edit {
 	if len(c.moved) == 0 {
 		paths = append(c.Specs(), roadmap)
 	}
+	return gitcommit.Edit{Paths: c.place.inGit(paths), Moved: c.movedInGit(), Texts: func(texts map[string]string) map[string]string {
+		after, err := c.in(texts)
+		if err != nil {
+			slog.Debug("spec: not every spec of the change is committed", "workspace", c.place.Folder, "err", err)
+		}
+		return after
+	}}
+}
+
+// movedInGit is where files go, by where they are, both as paths in [Place.Versioned].
+func (c Change) movedInGit() map[string]string {
 	moved := make(map[string]string, len(c.moved))
 	for from, to := range c.moved {
 		moved[c.place.InGit(from)] = c.place.InGit(to)
 	}
-	return gitcommit.Edit{Paths: c.place.inGit(paths), Moved: moved, Texts: func(texts map[string]string) map[string]string {
-		after, err := c.in(renamed(texts, c.place.addressInGit))
-		if err != nil {
-			slog.Debug("spec: not every spec of the change is committed", "workspace", c.place.Folder, "err", err)
-		}
-		return renamed(after, c.place.InGit)
-	}}
-}
-
-// renamed returns the texts under other names.
-func renamed(texts map[string]string, name func(string) string) map[string]string {
-	named := make(map[string]string, len(texts))
-	for file, text := range texts {
-		named[name(file)] = text
-	}
-	return named
+	return moved
 }
 
 // Specs returns where the changed specs were before the change.
@@ -184,7 +180,7 @@ func CommitAll(ctx context.Context, changes []Change, verb string) {
 
 // texts reads what the change can write, after the files have moved: the specs that it changes
 // and the roadmap, and every text below specs/ when links have to follow. The keys are the paths
-// that the files had before.
+// that the files had before, in [Place.Versioned].
 func (c Change) texts() (map[string]string, error) {
 	var files []string
 	if len(c.moved) > 0 {
@@ -199,10 +195,10 @@ func (c Change) texts() (map[string]string, error) {
 			files = append(files, roadmap)
 		}
 	}
-	before := inverse(c.moved)
+	before := inverse(c.movedInGit())
 	texts := make(map[string]string, len(files))
-	for _, file := range files {
-		text, err := wholefile.Read(c.place.File(file))
+	for _, file := range c.place.inGit(files) {
+		text, err := wholefile.Read(filepath.Join(c.place.Versioned(), filepath.FromSlash(file)))
 		if err != nil {
 			return nil, fmt.Errorf("read %s: %w", file, err)
 		}
@@ -227,15 +223,16 @@ func textsOf(place Place) ([]string, error) {
 	return files, err
 }
 
-// in makes the change to texts, which are named by the path before it. It returns those that are
-// different, named by the path after it. The error names every spec that cannot be changed; the
-// others are.
+// in makes the change to texts, which are named by the path before it, in [Place.Versioned]. It
+// returns those that are different, named by the path after it. The error names every spec that
+// cannot be changed; the others are.
 func (c Change) in(texts map[string]string) (map[string]string, error) {
 	var errs []error
 	next := maps.Clone(texts)
 	statuses := map[string]Status{}
 	for _, t := range c.turns {
-		text, ok := next[t.at()]
+		file := c.place.InGit(t.at())
+		text, ok := next[file]
 		if !ok {
 			errs = append(errs, fmt.Errorf("%s: %w", t.Path, fs.ErrNotExist))
 			continue
@@ -245,26 +242,26 @@ func (c Change) in(texts map[string]string) (map[string]string, error) {
 			errs = append(errs, fmt.Errorf("%s: %w", t.Path, err))
 			continue
 		}
-		next[t.at()] = changed
-		if status := statusIn(changed); status != statusIn(texts[t.at()]) {
+		next[file] = changed
+		if status := statusIn(changed); status != statusIn(texts[file]) {
 			statuses[t.Path] = status
 		}
 	}
-	if len(c.moved) > 0 {
-		l := links{place: c.place, moved: c.moved}
+	l := links{dir: c.place.Versioned(), moved: c.movedInGit()}
+	if len(l.moved) > 0 {
 		for file, text := range next {
-			if Is(file) {
+			if isMarkdown(file) {
 				next[file] = l.in(text, file)
 			}
 		}
 	}
-	if text, ok := next[roadmap]; ok {
-		next[roadmap] = restateRows(text, statuses)
+	if text, ok := next[c.place.InGit(roadmap)]; ok {
+		next[c.place.InGit(roadmap)] = restateRows(text, statuses)
 	}
 	different := map[string]string{}
 	for file, text := range next {
 		if text != texts[file] {
-			different[cmp.Or(c.moved[file], file)] = text
+			different[cmp.Or(l.moved[file], file)] = text
 		}
 	}
 	return different, errors.Join(errs...)
@@ -279,9 +276,9 @@ func statusIn(text string) Status {
 	return s.Status
 }
 
-// writeTexts writes every file or none: when one fails, those written before it get their old
-// content back.
-func writeTexts(place Place, texts map[string]string) error {
+// writeTexts writes every file, by its path in dir, or none: when one fails, those written before
+// it get their old content back.
+func writeTexts(dir string, texts map[string]string) error {
 	type original struct {
 		path string
 		data []byte
@@ -304,7 +301,7 @@ func writeTexts(place Place, texts map[string]string) error {
 		return nil
 	}
 	for file, text := range texts {
-		err := write(place.File(file), text)
+		err := write(filepath.Join(dir, filepath.FromSlash(file)), text)
 		if err == nil {
 			continue
 		}
