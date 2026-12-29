@@ -20,18 +20,20 @@ const choices = { [TOOLS]: shared(getStored(TOOLS)), [QUIET]: shared(getStored(Q
 // its end can be far away.
 import { Transaction } from '@codemirror/state';
 import { EditorView, type ViewUpdate } from '@codemirror/view';
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue';
+import { computed, inject, onBeforeUnmount, onMounted, ref, shallowReactive, shallowRef, useId, watch } from 'vue';
 import { useMedia, useSize } from '../../lib/useSize';
 import AppIcon from '../AppIcon.vue';
 import AppMenu, { type MenuItem } from '../AppMenu.vue';
 import { useDictationStore } from '../dictation';
 import { useIsAtFoot } from '../foot';
+import { CHIP } from '../named';
 import { usePlace } from '../place';
 import { useUsed } from '../used';
 import { stateOf } from './editor';
 import { setParts, type Part } from './parts';
 import FormatBar from './FormatBar.vue';
 import { formatsAt, toggle, type Format } from './formats';
+import type { ChipPlace } from './named';
 import { selectedIn, type Selected } from './selected';
 import SelectionTools from './SelectionTools.vue';
 import SpeakButton from './SpeakButton.vue';
@@ -122,9 +124,11 @@ function hostOf(id: string) {
   hosts.set(id, host);
   return host;
 }
+const Chip = inject(CHIP, null);
+const chips = shallowReactive(new Map<HTMLElement, ChipPlace>());
 const partsNow = () => ({ list: props.parts, heading: props.partsUnder, host: hostOf });
 const fresh = (focused: boolean) => stateOf(props.modelValue, focused, {
-  label: props.label, placeholder: props.placeholder, parts: partsNow(), onKeydown, onUpdate, onBlur: menu.close,
+  label: props.label, placeholder: props.placeholder, parts: partsNow(), chips: Chip ? chips : undefined, onKeydown, onUpdate, onBlur: menu.close,
 });
 
 onMounted(() => {
@@ -279,6 +283,7 @@ defineExpose({
       <slot :resting="resting" />
     </div>
     <Teleport v-for="p in parts" :key="p.id" :to="hostOf(p.id)"><slot name="part" :id="p.id" /></Teleport>
+    <Teleport v-for="{ id, el, named, words } in chips.values()" :key="id" :to="el"><Chip :named="named" :words="words" still /></Teleport>
     <Teleport to="body">
       <SuggestionList v-if="open" :id="listId" ref="suggestions" v-model:at="activeIndex" :items="items" :error="error" :style="place" @choose="menu.choose" />
       <SelectionTools v-if="selecting && !tools" ref="over" :of="selected" :on="formats" @use="use" @focusout="onFocusout" />

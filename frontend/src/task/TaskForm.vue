@@ -6,7 +6,7 @@ import { USUAL } from '../agents/definitions';
 import type { AttachedFile } from '../api/types';
 import FilesField from '../attachments/FilesField.vue';
 import { fileOf, unsent } from '../attachments/files';
-import { fileSource } from '../chat/mentions';
+import { fileSource, mentions } from '../chat/mentions';
 import { useMedia } from '../lib/useSize';
 import ModelField from '../models/ModelField.vue';
 import { chosenModel } from '../models/models';
@@ -133,7 +133,7 @@ function onKeydown(e: KeyboardEvent) {
       <slot name="title" />
       <FilesField
         ref="prompt" v-model="form.prompt" v-model:files="form.files" used :at="fileAt" :rows="onPhone ? 1 : 5" label="Prompt" placeholder="Describe the task"
-        :sources="[fileSource, taskTexts]" :more="adds" @attach="add"
+        :sources="[mentions(), taskTexts]" :more="adds" @attach="add"
       >
         <slot name="send" />
       </FilesField>

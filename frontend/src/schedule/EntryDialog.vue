@@ -4,7 +4,7 @@
 // (styles/sheet.css). Mounted for one entry at a time.
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import type { Calendar, EditableEvent, EventPlan } from '../api/types';
-import { fileSource } from '../chat/mentions';
+import { mentions } from '../chat/mentions';
 import { taskTexts } from '../task/readyTexts';
 import { askToNotify } from '../lib/notifications';
 import { useProjectsStore } from '../projects/projects';
@@ -140,7 +140,7 @@ function onKeydown(e: KeyboardEvent) {
         <AppSelect v-if="!over" v-model="form.remind" :options="reminders(form.allDay)" aria-label="Reminder" row />
         <AutomationField v-if="!over" v-model="form.steps" />
         <div v-if="!over && form.steps.task !== undefined" class="option option--lines"><span class="option__name" aria-hidden="true">Prompt</span>
-          <MarkdownField v-model="form.steps.task" class="option__value" plain :rows="2" label="Prompt" placeholder="Describe the task" :sources="[fileSource, taskTexts]" /></div>
+          <MarkdownField v-model="form.steps.task" class="option__value" plain :rows="2" label="Prompt" placeholder="Describe the task" :sources="[mentions(), taskTexts]" /></div>
         <label v-if="options.shows('text')" class="option option--lines"><span class="option__name">Description</span>
           <textarea ref="text" v-model="form.text" class="field option__value entry-form__text" rows="3" aria-label="Description" placeholder="Description" @blur="options.open.text = false" /></label>
       </OptionRows>

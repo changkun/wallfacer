@@ -7,6 +7,7 @@ import { Decoration, EditorView, keymap, WidgetType, type DecorationSet } from '
 import { renderMarkdown } from '../../lib/markdown';
 import { enhanceMermaid } from '../diagram/diagrams';
 import { BEGUN } from './formats';
+import { chipFor } from './named';
 import { isPart, setParts } from './parts';
 
 type SyntaxNode = ReturnType<ReturnType<typeof syntaxTree>['resolveInner']>;
@@ -134,7 +135,7 @@ class Drawing {
     if (words) this.#words(node, words.style, words.mark);
     else if (name.startsWith('ATXHeading')) this.#heading(node, Number(name.at(-1)));
     else if (name.startsWith('SetextHeading')) this.#underlined(node, Number(name.at(-1)));
-    else if (name === 'Link' || name === 'Image') this.#link(node);
+    else if (name === 'Link' || name === 'Image') return !this.#link(node);
     else if (name === 'URL') { if (!['Link', 'Image', 'LinkReference'].includes(node.parent!.name)) this.#shown.push(LINK.range(from, to)); }
     else if (name === 'Escape') { if (!this.#touched(from, to)) this.#hide(from, from + 1); }
     else if (name === 'OrderedList') this.#count(node);
@@ -192,13 +193,21 @@ class Drawing {
     for (const { line, classes } of this.#looksIn(node.from, node.to)) if (line.from < mark.from) classes.add(`md-h${level}`);
   }
 
-  #link(node: SyntaxNode) {
+  /** Whether it is shown as the chip of what it names. */
+  #link(node: SyntaxNode): boolean {
     const marks = node.getChildren('LinkMark');
-    if (!node.getChild('URL') || marks.length < 2 || marks[1].from === marks[0].to) return;
+    const url = node.getChild('URL');
+    if (!url || marks.length < 2 || marks[1].from === marks[0].to) return false;
+    const chip = node.name === 'Link' ? chipFor(this.state, this.#text(marks[0].to, marks[1].from), this.#text(url.from, url.to)) : null;
+    if (chip) {
+      this.#swallow(node.from, node.to, chip);
+      return true;
+    }
     this.#shown.push(LINK.range(marks[0].to, marks[1].from));
-    if (this.#touched(node.from, node.to)) return;
+    if (this.#touched(node.from, node.to)) return false;
     this.#hide(marks[0].from, marks[0].to);
     this.#hide(marks[1].from, node.to);
+    return false;
   }
 
   #count(list: SyntaxNode) {

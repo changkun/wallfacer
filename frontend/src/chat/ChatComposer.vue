@@ -20,7 +20,7 @@ import { SUBJECT_ICON, useSubjectStore, withSubject, type Subject } from './subj
 import { useChatStore } from './chats';
 import type { Begun } from './chatWindow';
 import { isNewSpec, NEW_SPEC, useCommands, wordsOf } from './commands';
-import { fileSource } from './mentions';
+import { mentions } from './mentions';
 import { ENTER, MOD_ENTER, useChatPrefs } from './prefs';
 
 const props = defineProps<{
@@ -65,7 +65,7 @@ const commandSource: Source = {
     .map((c) => ({ insert: `/${c.name} `, label: `/${c.name}`, hint: c.description })),
   failed: 'The commands could not be loaded.',
 };
-const sources = computed(() => (newSpec.value ? [fileSource] : [fileSource, commandSource]));
+const sources = computed(() => (newSpec.value ? [mentions()] : [mentions(), commandSource]));
 
 // --- What goes with it beside files ----------------------------------------------
 

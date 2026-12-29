@@ -8,7 +8,7 @@ import { unsent, useThreadStore } from '../../comments/threads';
 import { plural } from '../../lib/format';
 import { basename } from '../../lib/paths';
 import { firstLine } from '../../lib/plainText';
-import { fileSource } from '../../chat/mentions';
+import { mentions } from '../../chat/mentions';
 import { useAction } from '../../ui/action';
 import AppMenu from '../../ui/AppMenu.vue';
 import UnderField from '../../ui/markdown/UnderField.vue';
@@ -61,7 +61,7 @@ function onKeydown(e: KeyboardEvent) {
 <template>
   <div class="reply" @keydown="onKeydown">
     <UnreadMessages :task="task" @edit="field?.focus()" />
-    <FilesField ref="field" v-model="text" v-model:files="files" :of="task.id" :sources="[fileSource, answerTexts]" label="Message to the agent" :placeholder="placeholder">
+    <FilesField ref="field" v-model="text" v-model:files="files" :of="task.id" :sources="[mentions(task.id), answerTexts]" label="Message to the agent" :placeholder="placeholder">
       <SendButton :label="verb" :disabled="!!problem" :busy="sending.busy()" :title="problem || `${verb} (${hint('submit')})`" @click="send" />
     </FilesField>
     <UnderField v-if="comments.length" class="reply__under">

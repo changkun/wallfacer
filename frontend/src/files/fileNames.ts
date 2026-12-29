@@ -10,7 +10,7 @@ export async function loadFileNames(signal?: AbortSignal): Promise<string[]> {
 }
 
 /** The folder of the workspace is the same for all of its files, so only a text with a slash can mean it. */
-function fileScore(name: string, query: string): number {
+export function fileScore(name: string, query: string): number {
   const wanted = query.trim().toLowerCase();
   const path = wanted.includes('/') ? name : name.slice(name.indexOf('/') + 1);
   return Math.max(nameScore(basename(name), wanted), placeOf(path, wanted) >= 0 ? IN_TEXT : 0);

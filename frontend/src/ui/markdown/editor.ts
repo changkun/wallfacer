@@ -13,6 +13,7 @@ import { SHORTCUTS } from '../shortcuts';
 import { toggle, type Format } from './formats';
 import { markdownKeys } from './keys';
 import { live } from './live';
+import { chipPlaces, type ChipPlace } from './named';
 import { parts, type Parts } from './parts';
 
 // What the console reads as Markdown; see renderMarkdown. A tag is text there.
@@ -39,6 +40,8 @@ export interface FieldOptions {
   label: string;
   placeholder?: string;
   parts?: Parts;
+  /** Where the field draws the chips of tasks and specs. */
+  chips?: Map<HTMLElement, ChipPlace>;
   /** Sees a key before the text does; true when it was used. */
   onKeydown: (e: KeyboardEvent) => boolean;
   onUpdate: (update: ViewUpdate) => void;
@@ -53,6 +56,7 @@ export function stateOf(text: string, focused: boolean, options: FieldOptions): 
     })),
     history(),
     keymap.of([...markdownKeys, ...formatKeys, ...historyKeymap, ...lineKeys, ...standardKeymap]),
+    options.chips ? chipPlaces.of(options.chips) : [],
     language, colors, parts(options.parts), live(focused),
     EditorView.lineWrapping,
     EditorView.contentAttributes.of({ 'aria-label': options.label, spellcheck: 'true', autocorrect: 'on', autocapitalize: 'sentences' }),

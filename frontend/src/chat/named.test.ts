@@ -5,7 +5,7 @@ import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import { aChat, message, said, serveChats, specTree } from '../../tests/chat';
 import { settingsWith } from '../../tests/models';
-import { field, fill, key, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
+import { field, fill, key, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../tests/page';
 import { aSpec } from '../../tests/specs';
 import { aTask } from '../../tests/task';
 import { useConfigStore } from '../stores/config';
@@ -135,5 +135,88 @@ describe('in a chat', () => {
     await key(field('Message'), 'Enter');
     await server.print(said('It waits, see [the export](task:1a2b3c4d)'));
     await vi.waitFor(() => expect(inLog()).toHaveLength(2));
+  });
+});
+
+describe('after "@"', () => {
+  const box = () => field('Message');
+  /** What the list offers: the headings, and below each the names. */
+  const offered = () => [...document.querySelectorAll('[role="listbox"] > li')].map((li) => (li.role === 'option' ? li.querySelector('b')!.textContent! : `${wordsOf(li)}:`));
+  const DAY = 86_400_000;
+  const at = (days: number) => new Date(Date.now() - days * DAY).toISOString();
+  const TASKS = [
+    task({ updated_at: at(3) }),
+    aTask({ id: '2a2b3c4d-1111-4111-8111-111111111111', title: 'Weekly export', status: 'done', updated_at: at(0) }),
+    aTask({ id: '3a2b3c4d-1111-4111-8111-111111111111', title: 'Sign in [again]', status: 'waiting', updated_at: at(1) }),
+    aTask({ id: '3a2b3c4d-2222-4111-8111-111111111111', title: 'Rate limit', status: 'waiting', updated_at: at(2) }),
+  ];
+  async function chat() {
+    useConfigStore().server = settingsWith();
+    const server = serveChats([aChat('a')], {
+      'GET /files': { files: ['app/export.go', 'app/rail.go'] },
+      'GET /specs/tree': specTree(aSpec('specs/my export.md', { title: 'Export format', status: 'validated' }), aSpec('specs/old.md', { title: 'Old export', status: 'archived' })),
+    });
+    useTaskStore().replace(TASKS);
+    await show(ChatPage, { pinia, at: '/chat' });
+    return server;
+  }
+  const inField = () => [...box().querySelectorAll('.mention')].map((chip) => [state(chip), nameIn(chip)]);
+
+  it('finds tasks, specs and files, the most likely kind first', async () => {
+    await chat();
+    await fill(box(), 'See @exp');
+    expect(offered()).toEqual(['Tasks:', 'Export the week as CSV', 'Weekly export', 'Specs:', 'Export format', 'Files:', 'export.go']);
+    await fill(box(), 'See @rail');
+    expect(offered()).toEqual(['Files:', 'rail.go']);
+    await fill(box(), 'See @');
+    expect(offered().slice(0, 5)).toEqual(['Tasks:', 'Sign in [again]', 'Rate limit', 'Export the week as CSV', 'Weekly export']);
+  });
+
+  it('finds a title by several of its words, and nothing in a sentence that goes on', async () => {
+    await chat();
+    await fill(box(), 'See @csv week');
+    expect(offered()).toEqual(['Tasks:', 'Export the week as CSV']);
+    await fill(box(), 'See @csv and tell me');
+    expect(offered()).toEqual([]);
+    await fill(box(), 'See @he wes'); // letters that are in the title by chance
+    expect(offered()).toEqual([]);
+    await fill(box(), 'See @app/export.go the week');
+    expect(offered()).toEqual([]);
+  });
+
+  it('writes the link, which the field shows as the chip, and sends it', async () => {
+    const server = await chat();
+    await fill(box(), 'Go on with @csv');
+    await key(box(), 'Tab');
+    expect(inField()).toEqual([['Running', 'Export the week as CSV']]);
+    expect(offered()).toEqual([]);
+    useTaskStore().put(task({ title: 'Export a week', status: 'failed' }));
+    await settle();
+    expect(inField()).toEqual([['Failed', 'Export a week']]);
+    await key(box(), 'Enter');
+    expect(server.posted()).toMatchObject([{ message: 'Go on with [Export the week as CSV](task:1a2b3c4d)' }]);
+  });
+
+  it('writes an address that is read again, whatever the title and the path have in them', async () => {
+    const server = await chat();
+    await fill(box(), '@sign');
+    await key(box(), 'Tab');
+    await press('Send');
+    await fill(box(), '@format');
+    await key(box(), 'Tab');
+    expect(inField()).toEqual([['Validated', 'Export format']]);
+    await press('Send');
+    expect(server.posted().map((m) => m.message)).toEqual([
+      '[Sign in \\[again\\]](task:3a2b3c4d-1111-4111-8111-111111111111)', // another task has the same short ID
+      '[Export format](<spec:specs/my export.md>)',
+    ]);
+  });
+
+  it('is deleted as one', async () => {
+    await chat();
+    await fill(box(), '[A](task:1a2b3c4d)');
+    expect(inField()).toHaveLength(1);
+    await key(box(), 'Backspace');
+    expect(textIn(box())).toBe('');
   });
 });
