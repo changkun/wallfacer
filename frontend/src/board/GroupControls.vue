@@ -30,6 +30,6 @@ const archiving = useAction(
 </script>
 
 <template>
-  <button v-if="limit" type="button" class="btn quiet" title="Change how many tasks can run at the same time" @click="ui.editWorkspaceId = workspaces.activeId">max {{ limit }}</button>
-  <button v-if="done.length" type="button" class="btn quiet" :disabled="archiving.busy()" title="Move these tasks to the archive" @click="archiving.run()">{{ board.filtered ? 'Archive shown' : 'Archive all' }}</button>
+  <button v-if="limit" type="button" class="btn quiet" title="Change limit" @click="ui.editWorkspaceId = workspaces.activeId">max {{ limit }}</button>
+  <button v-if="done.length" type="button" class="btn quiet" :disabled="archiving.busy()" @click="archiving.run()">{{ board.filtered ? 'Archive shown' : 'Archive all' }}</button>
 </template>

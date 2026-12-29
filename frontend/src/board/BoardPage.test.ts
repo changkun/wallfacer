@@ -137,13 +137,13 @@ describe('the order of the backlog', () => {
     const server = serve({ [place('c')]: aTask({ id: 'c', title: 'Task c', position: 0 }), [place('r')]: aTask({ id: 'r', title: 'Task r', kind: 'routine', position: 0 }) });
     await board(at('a', 'b', 'r', 'c'));
     await press('More for “Task a”');
-    expect(says()).not.toContain('Move to top');
+    expect(says()).not.toContain('To top');
     await press('More for “Task a”');
     await press('More for “Task c”');
-    await press('Move to top');
+    await press('To top');
     expect(cards('Backlog')).toEqual(['c', 'a', 'b', 'r']);
     await press('More for “Task r”');
-    await press('Move to top');
+    await press('To top');
     expect(cards('Backlog')).toEqual(['r', 'c', 'a', 'b']);
     expect([server.sent(place('c')), server.sent(place('r'))]).toEqual([[{ after: null }], [{ after: null }]]);
   });
@@ -155,10 +155,10 @@ describe('the order of the backlog', () => {
     await settle();
     expect(cards('Backlog')).toEqual(['c']);
     await press('More for “Task c”');
-    await press('Move to top');
+    await press('To top');
     expect(server.sent(place('c'))).toEqual([{ after: null }]);
     await press('More for “Task c”');
-    expect(says()).not.toContain('Move to top');
+    expect(says()).not.toContain('To top');
     useBoardStore().showAll();
     await settle();
     expect(cards('Backlog')).toEqual(['c', 'a', 'b']);
@@ -202,7 +202,7 @@ describe('the order of the backlog', () => {
     useBoardStore().change({ order: 'impact' });
     await settle();
     await press('More for “Task b”');
-    expect(says()).not.toContain('Move to top');
+    expect(says()).not.toContain('To top');
     await press('More for “Task b”');
     link('b').focus();
     await arrow('ArrowUp');

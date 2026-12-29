@@ -85,7 +85,7 @@ describe('a card', () => {
   it('says one thing, which is why it is in its state or else what needs the eye', async () => {
     const checked = { last_test_result: 'pass', review_outcome: 'attacks', review_unresolved: 1 } as const;
     const place = { worktree_paths: { '/r': '/w' } };
-    expect(text((await card({ status: 'failed', failure_category: 'agent_error', ...checked, ...place }, { behind: 3 })).host, '.task-notes > li')).toEqual(['The agent reported an error']);
+    expect(text((await card({ status: 'failed', failure_category: 'agent_error', ...checked, ...place }, { behind: 3 })).host, '.task-notes > li')).toEqual(['Agent error']);
     expect(text((await card({ status: 'waiting', ...checked, ...place }, { behind: 3 })).host, '.task-notes > li')).toEqual(['Review found 1 problem']);
   });
 
@@ -94,7 +94,7 @@ describe('a card', () => {
     const lines = (host: ParentNode) => [...host.querySelectorAll('.task-notes > li')].map((li) => (li.querySelector('svg') ? '*' : '') + li.textContent!.trim());
     const inColumn = { inColumn: true };
     const checked = { last_test_result: 'pass', review_outcome: 'attacks', review_unresolved: 1 } as const;
-    expect(lines((await card({ status: 'failed', failure_category: 'agent_error', ...checked })).host)).toEqual(['The agent reported an error', '*Review found 1 problem', 'Test passed']);
+    expect(lines((await card({ status: 'failed', failure_category: 'agent_error', ...checked })).host)).toEqual(['Agent error', '*Review found 1 problem', 'Test passed']);
     expect(lines((await card({ status: 'waiting', ...checked }, inColumn)).host)).toEqual(['*Review found 1 problem', 'Test passed']);
   });
 
@@ -119,7 +119,7 @@ describe('a card', () => {
     serve({});
     // A pull request is only brought up to date when its repository wants it so.
     await card({ ...onGitHub(7), worktree_paths: { '/r': '/w' } }, { behind: 3 });
-    expect(text(document, '.task-notes > li')).toEqual(['Waiting for #7 to be merged']);
+    expect(text(document, '.task-notes > li')).toEqual(['Waiting for #7']);
     expect(() => control('Merge')).toThrow();
   });
 
@@ -128,7 +128,7 @@ describe('a card', () => {
     await card({ status: 'committing', targets: { '/r': 'main' }, landing: { accepted_at: '', in: { '/r': { place: 2 } } } });
     expect(text(document, '.task-notes > li')).toEqual(['2nd for main']);
     await press(/^More/);
-    await press('Remove from queue');
+    await press('Leave queue');
     expect(server.calls.map((c) => c.call)).toContain('POST /tasks/t1/take-out');
   });
 
