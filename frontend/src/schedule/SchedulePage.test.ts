@@ -5,7 +5,7 @@ import { aTask } from '../../tests/task';
 import Topbar from '../shell/Topbar.vue';
 import type { Day, EditableEvent, EventPlan, PlannedEvent, Schedule, Task } from '../api/types';
 import { addDays, dateField, startOfDay, startOfWeek, withOffset } from '../lib/days';
-import { date, time, weekday } from '../lib/format';
+import { date, time, times, weekday } from '../lib/format';
 import { readPermission } from '../lib/notifications';
 import { useTaskStore } from '../stores/tasks';
 import { useWorkspacesStore } from '../stores/workspaces';
@@ -46,7 +46,7 @@ test('the agenda has the next days with what takes place, and today even when no
   });
   expect(days()).toHaveLength(3);
   expect(days()[0]).toMatch(/^Today .*No events today\.$/);
-  expect(days()[1]).toMatch(new RegExp(`^Tomorrow .*${time(at(1, 8))} ?Tidy up ?Task starts ?${time(at(1, 10))} ?${time(at(1, 11))} ?Review`));
+  expect(days()[1]).toMatch(new RegExp(`^Tomorrow .*${time(at(1, 8))} ?Tidy up ?Task starts ?${times(at(1, 10), at(1, 11))} ?Review`));
   expect(days()[2]).toContain('Busy');
 });
 
@@ -551,6 +551,17 @@ test('an event of several days opens beside the day that was pressed', async () 
   fair.at(-1)!.click();
   await settle();
   expect(panel().left).toBe('384px');
+});
+
+test('the agenda gives the time of an event in one line, and each day its part of one over midnight', async () => {
+  await open([
+    anEvent({ title: 'Review' }), anEvent({ uid: 'e2', id: 'e2', title: 'Release', start: withOffset(at(1, 22)), end: withOffset(at(2, 1)) }),
+    anEvent({ uid: 'e3', id: 'e3', title: 'Deadline', start: withOffset(at(1, 12)), end: withOffset(at(1, 12)) }),
+  ]);
+  const said = (day: number) => [...document.querySelectorAll('.agenda-day')].find((d) => d.textContent!.includes(date(at(day, 0))))!
+    .querySelectorAll('.agenda-row__time');
+  expect([...said(1)].map((t) => t.textContent)).toEqual([times(at(1, 10), at(1, 11)), time(at(1, 12)), `from ${time(at(1, 22))}`]);
+  expect([...said(2)].map((t) => t.textContent)).toEqual([`until ${time(at(2, 1))}`]);
 });
 
 test('the line of the present time does not cross out the event that is on', async () => {

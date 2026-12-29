@@ -39,6 +39,7 @@ const before = (entries: Entry[]) => entries.filter((e) => e.allDay || e.start <
 
 <style scoped>
 .agenda-day {
+  --agenda-time: 116px;
   margin-bottom: 18px;
 }
 .agenda-day__name {
@@ -67,7 +68,7 @@ const before = (entries: Entry[]) => entries.filter((e) => e.allDay || e.start <
   color: var(--accent);
 }
 .agenda-day__now > span {
-  width: 72px;
+  width: var(--agenda-time);
 }
 .agenda-day__now::after {
   content: '';
