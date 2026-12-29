@@ -230,9 +230,7 @@ func TestAgentTurn_ReplyCommitsSpecsAndResumes(t *testing.T) {
 			t.Errorf("planning commit lacks %q:\n%s", line, head)
 		}
 	}
-	if meta, _ := f.session.Sessions().Meta(threadID); meta.Name != "Login work" {
-		t.Errorf("thread name = %q, want the generated title", meta.Name)
-	}
+	f.untilNamed(t, threadID, "Login work")
 
 	cmds := f.agent.launches()
 	if len(cmds) != 2 {
@@ -1262,8 +1260,64 @@ func TestAgentTurn_TitleThatCannotBeUsed(t *testing.T) {
 		f := newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{stdout: agentReply("s1", "ok")})
 		f.runner.GenerateAgentSessionTitleFn = func(context.Context, string) (string, error) { return tc.title, tc.err }
 		f.sendAccepted(t, map[string]any{"message": "refactor auth"})
+		waittest.For(t, testwait.Limit, func() bool { return len(f.h.PendingBackground()) == 0 })
 		if meta, _ := f.session.Sessions().Meta(f.session.Sessions().ActiveID()); meta.Name != "Chat 1" {
 			t.Errorf("title %q with error %v renamed the thread to %q", tc.title, tc.err, meta.Name)
 		}
 	}
+}
+
+// untilNamed waits until a chat has a name.
+func (f *turnFixture) untilNamed(t *testing.T, id, name string) {
+	t.Helper()
+	waittest.For(t, testwait.Limit, func() bool {
+		meta, err := f.session.Sessions().Meta(id)
+		return err == nil && meta.Name == name
+	})
+}
+
+// An agent writes the title of a chat, which can take longer than the answer. The answer is
+// over without it, and the next message can be sent.
+func TestAgentTurn_NobodyWaitsForTheTitle(t *testing.T) {
+	t.Parallel()
+	f := newTurnFixture(t, []string{t.TempDir()},
+		scriptedTurn{stdout: agentReply("s1", "Hey!")}, scriptedTurn{stdout: agentReply("s1", "Sure.")})
+	titled := make(chan string)
+	f.runner.GenerateAgentSessionTitleFn = func(_ context.Context, message string) (string, error) {
+		return <-titled + " " + message, nil
+	}
+	id, _ := f.thread(t)
+	f.sendAccepted(t, map[string]any{"message": "hey"})
+	f.sendAccepted(t, map[string]any{"message": "help me"})
+	if got := f.messages(t); len(got) != 4 || got[3].Content != "Sure." {
+		t.Errorf("messages = %+v, want both answered before there is a title", got)
+	}
+	// Both messages asked for one. The first that comes stays.
+	titled <- "About"
+	waittest.For(t, testwait.Limit, func() bool {
+		meta, err := f.session.Sessions().Meta(id)
+		return err == nil && strings.HasPrefix(meta.Name, "About ")
+	})
+	titled <- "Later"
+	waittest.For(t, testwait.Limit, func() bool { return len(f.h.PendingBackground()) == 0 })
+	if meta, _ := f.session.Sessions().Meta(id); !strings.HasPrefix(meta.Name, "About ") {
+		t.Errorf("the chat is called %q, want the name that it had", meta.Name)
+	}
+}
+
+// A chat that somebody has named keeps the name, and no agent is asked for another one.
+func TestAgentTurn_TitlesOnlyWhatHasNoName(t *testing.T) {
+	t.Parallel()
+	f := newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{stdout: agentReply("s1", "ok")})
+	f.runner.GenerateAgentSessionTitleFn = func(context.Context, string) (string, error) {
+		t.Error("an agent was asked for a title")
+		return "", nil
+	}
+	id, _ := f.thread(t)
+	if err := f.session.Sessions().Rename(id, "Mine"); err != nil {
+		t.Fatal(err)
+	}
+	f.sendAccepted(t, map[string]any{"message": "refactor auth"})
+	waittest.For(t, testwait.Limit, func() bool { return len(f.h.PendingBackground()) == 0 })
+	f.untilNamed(t, id, "Mine")
 }

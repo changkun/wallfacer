@@ -217,7 +217,6 @@ func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, reply *agent
 		})
 	}
 	t.threads.Touch(t.threadID)
-	h.maybeAutoTitleThread(ctx, t)
 }
 
 // answerComments puts what the agent says about comments into their threads. It has finished
@@ -295,13 +294,9 @@ func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string
 	return round
 }
 
-// maybeAutoTitleThread names an untitled ("Chat N") agent session from its
-// opening user message, using the lightweight title model. It is a no-op when
-// the thread already has a user/auto-assigned title, the runner is absent, or
-// the message is blank. Runs inline on the caller's (already detached) exec
-// goroutine; title generation carries its own timeout and never blocks the
-// HTTP response.
-func (h *Handler) maybeAutoTitleThread(ctx context.Context, t agentTurn) {
+// titleChat names a chat that has no name yet after the message that is answered now. A
+// message that is only a command has its name already.
+func (h *Handler) titleChat(ctx context.Context, t agentTurn) {
 	if h.runner == nil || strings.TrimSpace(t.message) == "" {
 		return
 	}
@@ -310,17 +305,14 @@ func (h *Handler) maybeAutoTitleThread(ctx context.Context, t agentTurn) {
 		return
 	}
 	title := h.commandRegistry.Said(t.message)
-	if title == t.message { // nothing but a command has a name already
-		if title, err = h.runner.GenerateAgentSessionTitle(ctx, t.workspaces, t.message); err != nil {
-			slog.Warn("agent session auto-title failed", "thread", t.threadID, "err", err)
-			return
-		}
+	if title == t.message {
+		title, err = h.runner.GenerateAgentSessionTitle(ctx, t.workspaces, t.message)
 	}
-	if title == "" {
-		return
+	if err == nil {
+		err = t.threads.Title(t.threadID, title)
 	}
-	if err := t.threads.Rename(t.threadID, title); err != nil {
-		slog.Warn("agent session rename failed", "thread", t.threadID, "err", err)
+	if err != nil {
+		slog.Warn("chat: it keeps the name that it was made with", "thread", t.threadID, "err", err)
 	}
 }
 

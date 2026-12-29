@@ -307,6 +307,9 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn
 	accepted = true
 	// The turn outlives the request, whose context ends with the response.
 	turnCtx := context.WithoutCancel(ctx)
+	// An agent writes the title too, and nobody waits for it: the next message can be sent as
+	// soon as this one is answered.
+	b.goBackground("chat-title", func() { b.titleChat(turnCtx, t) })
 	b.goBackground("agent-turn", func() {
 		b.runAgentTurn(turnCtx, t)
 		b.sending.Lock()

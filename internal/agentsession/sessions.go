@@ -213,6 +213,17 @@ func (m *Manager) Rename(id, name string) error {
 	return m.change(id, func(t *SessionMeta) { t.Name = name })
 }
 
+// Title names a thread that nobody has named yet, and leaves every other one as it is.
+func (m *Manager) Title(id, name string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.change(id, func(t *SessionMeta) {
+		if name = strings.TrimSpace(name); name != "" && IsDefaultThreadName(t.Name) {
+			t.Name = name
+		}
+	})
+}
+
 // MoveToProject has a thread belong to another project.
 func (m *Manager) MoveToProject(id, to string) error {
 	m.mu.Lock()
