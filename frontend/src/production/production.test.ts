@@ -120,7 +120,7 @@ test('a task that repairs an error is read before an agent gets it', async () =>
 test('a task that repairs an error starts as the last task did', async () => {
   localStorage.setItem('wallfacer-new-task-start', 'now');
   const server = await open(at({ errors: [anError()] }), { [`GET ${FAULT}`]: { ...anError(), prompt: 'Repair it.' }, 'POST /tasks': { id: 't9' } });
-  await press('Fix it');
+  await press('Fix');
   await press('Start');
   expect(server.sent('POST /tasks')).toMatchObject([{ start: true }]);
 });
