@@ -451,7 +451,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   line-height: 1.45;
 }
 /* What stands beside a name has its size, and is paler. */
-.group :is(.btn, .seg-btn, .state, .row > .row-help, .row > .row-meta, .row-end) {
+.group :is(.btn, .seg-btn, .state, .row > .row-help, .row > .row-meta, .row-end, .row-end > .row-help, .row-end > .row-meta) {
   font-size: var(--fs-base);
 }
 .group .state {

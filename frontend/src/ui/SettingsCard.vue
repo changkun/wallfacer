@@ -41,11 +41,11 @@ defineProps<{ title: string; /** The title only repeats the name of the page, an
     margin-left: calc(-1 * var(--beside));
   }
   .settings-card__rows :deep(.row-stacks > .words-only.words-only) {
-    margin-left: -8px;
+    margin-inline: -9px -6px;
   }
   .settings-card__rows :deep(.row-field > .field) {
     flex: none;
-    width: 62%;
+    width: 66%;
   }
   .settings-card__rows :deep(.row-stacks > .field) {
     width: 100%;
