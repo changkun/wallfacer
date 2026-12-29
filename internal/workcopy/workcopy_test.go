@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -538,6 +539,25 @@ func TestDeliver_WorkOnWhatTheFolderWasClonedWithout(t *testing.T) {
 	must(t, err)
 	git(t, folder, "log", head)
 	git(t, folder, "fsck", "--full", "--strict", "--no-dangling", head)
+}
+
+// A workspace can have a folder inside a repository.
+func TestDeliver_IntoAFolderInsideARepository(t *testing.T) {
+	repo := aFolder(t)
+	commit(t, repo, "in/a.txt", "a\n")
+	c := aCopy(t, filepath.Join(repo, "in"), "one")
+	for i := range 100 { // some commands of git do the same in another way for many
+		write(t, c.Dir, fmt.Sprintf("in/%d.txt", i), strconv.Itoa(i))
+	}
+	want := commit(t, c.Dir, "a.txt", "changed\n")
+	head, err := c.Deliver(t.Context())
+	must(t, err)
+	same(t, "the work", head, want)
+	git(t, repo, "rev-list", "--objects", head)
+	same(t, "the folder", git(t, repo, "status", "--porcelain", "--ignored"), "")
+	if entries, err := os.ReadDir(c.Folder); err != nil || len(entries) != 1 {
+		t.Errorf("the folder has %v, %v", entries, err)
+	}
 }
 
 // Forward takes the work of another copy into one, which has all of it when the other is gone and

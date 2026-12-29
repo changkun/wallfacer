@@ -62,7 +62,7 @@ func (c Copy) deliver(ctx context.Context, commit string) error {
 		}
 		return err
 	}
-	return unpack(ctx, c.Folder, pack)
+	return add(ctx, at.Common, pack)
 }
 
 // pack writes some commits into a file, with all that is new in them. ends is the file in which the
@@ -75,9 +75,9 @@ func (c Copy) pack(ctx context.Context, into *os.File, commits, ends string) err
 	return finish(ctx, cmd, strings.NewReader(commits), into)
 }
 
-// unpack puts the objects of a pack into a repository: each into a file, or all in one when they are
-// so many that git would do so.
-func unpack(ctx context.Context, dir string, pack *os.File) error {
+// add puts the objects of a pack into a repository: each into a file, or all in one when they are so
+// many that git would do so.
+func add(ctx context.Context, repo string, pack *os.File) error {
 	const many = 100
 	header := make([]byte, 12) // the last four bytes are how many there are
 	if _, err := pack.ReadAt(header, 0); err != nil {
@@ -91,7 +91,8 @@ func unpack(ctx context.Context, dir string, pack *os.File) error {
 		args = []string{"index-pack", "--stdin", "--fix-thin"}
 	}
 	cmd := exec.CommandContext(ctx, "git", args...)
-	cmd.Dir = dir
+	cmd.Dir = repo
+	cmd.Env = append(os.Environ(), "GIT_DIR="+repo) // from a folder inside it, index-pack writes to a wrong place
 	return finish(ctx, cmd, pack, nil)
 }
 
