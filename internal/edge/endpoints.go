@@ -383,6 +383,9 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"ExplorerStream":      {board: (*handler.Board).ExplorerStream},
 		"ExplorerReadFile":    {board: (*handler.Board).ExplorerReadFile},
 		"ExplorerWriteFile":   {board: (*handler.Board).ExplorerWriteFile, bodyLimit: constants.BodyLimitFile},
+		"ExplorerCreate":      {board: (*handler.Board).ExplorerCreate},
+		"ExplorerRename":      {board: (*handler.Board).ExplorerRename},
+		"ExplorerDelete":      {board: (*handler.Board).ExplorerDelete},
 		"ExplorerFileStream":  {board: (*handler.Board).ExplorerFileStream},
 		"ExplorerTaskPrompts": {board: (*handler.Board).ExplorerTaskPrompts},
 
