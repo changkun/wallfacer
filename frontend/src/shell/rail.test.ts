@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { nextTick } from 'vue';
+import { RouterView } from 'vue-router';
 import type { Task } from '../api/types';
+import BoardPage from '../board/BoardPage.vue';
 import { useChatStore } from '../chat/chats';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { settingsWith } from '../../tests/models';
-import { control, serve, settle, show, stores } from '../../tests/page';
+import { control, openWorkspace, serve, settle, show, stores } from '../../tests/page';
+import { aTask } from '../../tests/task';
 import AppRail from './AppRail.vue';
 import { SHELF_PAGES, WAY_PAGES } from './nav';
 
@@ -43,17 +46,30 @@ describe('the rail', () => {
     expect(host.querySelector('[data-nav="plan"]')!.getAttribute('title')).toBe('Plan');
   });
 
-  it('counts the tasks that run or need the person, and says which', async () => {
+  it('counts the tasks that need the person, and says which', async () => {
     const tasks = useTaskStore();
     const { host } = await rail({ collapsed: false }, '/plan');
     tasks.replace([task('a', 'in_progress'), task('b', 'waiting'), task('c', 'failed'), task('d', 'backlog')]);
     await nextTick();
     const count = host.querySelector('[data-nav="board"] .nav-count')!;
-    expect(count.textContent).toBe('3');
-    expect(count.getAttribute('aria-label')).toBe('1 running, 1 waiting, 1 failed');
-    useUiStore().railOpen = true;
+    expect([count.textContent, count.getAttribute('aria-label')]).toEqual(['2', '1 waiting, 1 failed']);
+  });
+
+  it('names what runs with the word of the board, and not while the board is open', async () => {
+    serve({ 'GET /git/status': [] });
+    openWorkspace();
+    useTaskStore().replace([aTask({ id: 'a', title: 'Greet', status: 'in_progress', steps: [{ name: 'Implementation' } as never] })]);
+    const work = () => [...document.querySelectorAll<HTMLElement>('.rail-presence-item')].map((a) => a.title);
+    const Shell = { components: { AppRail, RouterView }, template: '<AppRail :collapsed="false" /><RouterView />' };
+    const { router } = await show(Shell, { pinia, at: '/plan', routes: [{ path: '/board', component: BoardPage }, { path: '/:rest(.*)*', component: { template: '<div />' } }] });
+    expect(work()).toEqual(['Greet\nImplementation']);
+    await router.push('/board');
     await settle();
-    expect([count.textContent, count.getAttribute('aria-label')], 'as in the bar at the foot of a phone').toEqual(['2', '1 waiting, 1 failed']);
+    expect(document.querySelector('[data-task="a"]')!.textContent).toContain('Implementation');
+    expect(work()).toEqual([]);
+    await router.push('/plan');
+    await settle();
+    expect(work()).toHaveLength(1);
   });
 
   it('opens the task of an agent at work, also when it is folded', async () => {

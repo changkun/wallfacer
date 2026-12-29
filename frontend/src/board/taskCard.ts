@@ -27,6 +27,7 @@ import { teamNotes } from '../team/here';
 import { useTeamStore } from '../team/team';
 import { originName, placesOf } from '../task/issues';
 import { notesOf, underState, type Note } from '../task/notes';
+import { doing } from '../task/now';
 import { takenBackBy } from '../task/takeBack';
 import { matches, type ShortcutId } from '../ui/shortcuts';
 import { useBoardStore } from './board';
@@ -94,11 +95,10 @@ export function useTaskCard(props: TaskCardProps) {
 
   /** What its agent does now, and for how long the task has been at it. */
   const live = computed(() => {
-    const { status, steps, hooks, is_test_run, started_at, updated_at } = props.task;
+    const { status, started_at, updated_at } = props.task;
     if (status !== 'in_progress') return '';
-    const step = hooks?.findLast((r) => !r.outcome) ?? steps?.findLast((s) => !s.outcome);
     const from = instant(started_at ?? updated_at);
-    return [step?.name || (is_test_run ? 'Testing' : 'Implementing'), duration(Math.max(0, now.value - from))].join(' · ');
+    return [doing(props.task), duration(Math.max(0, now.value - from))].join(' · ');
   });
   const model = steady(() => (shows('model') ? modelMark(config.server, props.task) : undefined));
 

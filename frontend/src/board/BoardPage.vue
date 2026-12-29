@@ -8,6 +8,7 @@ import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import NewTaskDialog from '../task/NewTaskDialog.vue';
+import { listsWork } from '../task/now';
 import TaskDialog from '../task/open/TaskDialog.vue';
 import { useTeamStore } from '../team/team';
 import TeamOffer from '../team/TeamOffer.vue';
@@ -31,6 +32,7 @@ const board = useBoardStore();
 const ui = useUiStore();
 const dialog = useDialogStore();
 const team = useTeamStore();
+listsWork();
 
 onUnmounted(() => {
   // The Back button leaves the page with a dialog open, which must not come back with it.

@@ -51,11 +51,12 @@ From top to bottom:
   out.
 - **Search**.
 - **The way of the work**, in its order: Chat, Plan, Board, Shipping. Board has the
-  number of tasks that run or wait, over all of the workspace and without regard
-  to the filter.
+  number of tasks that wait or have failed, as at the foot of a phone, over all of the
+  workspace and without regard to the filter.
 - **What is at hand** along it: Schedule, Notes, Artifacts, Whiteboard, Agents. No
   group has a heading; the order and the gap say enough.
-- Who is working.
+- Who is working, and the step they are at. A page that lists the tasks at work, the board
+  or an empty chat, calls `listsWork` (`task/now.ts`), and they are not named here meanwhile.
 - **The menu at the foot** (`AccountMenu.vue`): Settings, Analytics with
   what was spent lately, Docs, the shortcuts, the theme, and the account with its organizations where the server has a sign-in. It is there
   without one, too. It is marked while one of its pages is on screen.
