@@ -103,7 +103,7 @@ const TOLD: Record<MessageTopic, string> = {
 const taskOf = (side: Partial<Sender>): Entry['task'] => (side.task ? { id: side.task, name: senderName(side) } : undefined);
 
 /** What was said to the agent. */
-function received({ from, about, asks, answers }: Data): Pick<Entry, 'text' | 'task'> {
+export function received({ from, about, asks, answers }: Data): Pick<Entry, 'text' | 'task'> {
   const sender = (from ?? {}) as Partial<Sender>;
   const task = taskOf(sender);
   if (task) return { task, text: asks ? 'Question from' : answers ? 'Answer from' : 'Message from' };
@@ -115,8 +115,8 @@ function received({ from, about, asks, answers }: Data): Pick<Entry, 'text' | 't
 const sent = ({ to, asks, answers }: Data): Pick<Entry, 'text' | 'task'> => (
   { task: taskOf((to ?? {}) as Partial<Sender>), text: asks ? 'Question to' : answers ? 'Answer to' : 'Message to' });
 
-/** The comments that went with a message, in the words that the agent was given. */
-const asked = ({ comments }: Data) => ((comments ?? []) as Asked[]).map((c) => c.words ?? '');
+/** All the words of a message, those of the comments that went with it too, as the agent was given them. */
+export const wordsIn = ({ text: said, comments }: Data) => [text(said), ...((comments ?? []) as Asked[]).map((c) => c.words ?? '')].filter(Boolean).join('\n\n');
 
 /** The history, the latest entry first. */
 export function entriesOf(events: TaskEvent[]): Entry[] {
@@ -146,7 +146,7 @@ export function entriesOf(events: TaskEvent[]): Entry[] {
         const again = given.has(text(d.id));
         given.add(text(d.id));
         const said = e.event_type === 'letter' ? sent(d) : received(d);
-        if (!again) add(e, said.text, 'neutral', [text(d.text), ...asked(d)].filter(Boolean).join('\n\n'), { task: said.task, files: d.files as AttachedFile[] | undefined });
+        if (!again) add(e, said.text, 'neutral', wordsIn(d), { task: said.task, files: d.files as AttachedFile[] | undefined });
         break;
       }
       case 'error': add(e, 'Error', 'err', text(d.error) || text(d.message)); break;

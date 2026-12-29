@@ -23,6 +23,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 )
 
 // Repositories is the name of the folder that has the repositories of the copies beside it.
@@ -160,7 +162,7 @@ func (c Copy) Open(ctx context.Context) error {
 		if err := c.Refresh(ctx); err != nil { // it can have been away for long
 			return err
 		}
-		saved, err := tip(ctx, c.repository(), savedRef)
+		saved, err := gitref.Tip(ctx, c.repository(), savedRef)
 		if err != nil {
 			return err
 		}
@@ -176,7 +178,7 @@ func (c Copy) Rebuild(ctx context.Context, branch string) error {
 	if !there(c.Dir) {
 		return fmt.Errorf("%w: %s", ErrLost, c.Dir)
 	}
-	start, err := tip(ctx, c.Folder, c.kept()+"start")
+	start, err := gitref.Tip(ctx, c.Folder, c.kept()+"start")
 	if err != nil {
 		return err
 	}

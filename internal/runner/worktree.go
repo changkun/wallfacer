@@ -26,6 +26,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/folderlist"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
@@ -41,6 +42,13 @@ var errWorkLost = errors.New("the work of the task is gone")
 
 // isRepository reports whether a folder is in a repository that work can begin from.
 func isRepository(folder string) bool { return !gitfolder.InNone(folder) && gitutil.HasCommits(folder) }
+
+// isPlain reports whether a task works in a copy of the files of a folder, which is or was in no
+// repository that work can begin from. A working copy of a repository tells that it is none by
+// what is beside it.
+func isPlain(c workcopy.Copy) bool {
+	return c.State() == workcopy.Lost && (foldercopy.Is(c.Dir) || !isRepository(c.Folder))
+}
 
 // EnsureTaskWorktrees makes the recorded working copies of a task usable again. One that is
 // in order stays as it is, one that lost its link to its repository is linked again with its
@@ -128,7 +136,7 @@ func (r *Runner) whereItLanded(t taskRecord) (map[string]beginning, error) {
 	for repo, target := range task.Targets {
 		commit, err := r.tipWith(t.ctx, h, task, repo, target, landed[repo])
 		if err == nil && commit == "" {
-			commit, err = gitbranch.Tip(t.ctx, repo, gitbranch.Local(target))
+			commit, err = gitref.Tip(t.ctx, repo, gitbranch.Local(target))
 		}
 		if err != nil {
 			return nil, fmt.Errorf("find where the work has landed in %s: %w", repo, err)
@@ -155,11 +163,13 @@ func (r *Runner) planWorktrees(taskID uuid.UUID, workspaces []string) map[string
 	taken := map[string]bool{taskFolderName: true, workcopy.Repositories: true}
 	has := map[string]bool{}
 	for _, ws := range workspaces {
-		top := topOf(ws)
-		if has[top] {
-			continue
+		if len(workspaces) > 1 {
+			top := topOf(ws)
+			if has[top] {
+				continue
+			}
+			has[top] = true
 		}
-		has[top] = true
 		name := filepath.Base(ws)
 		for n := 2; taken[name]; n++ {
 			name = fmt.Sprintf("%s-%d", filepath.Base(ws), n)
@@ -200,7 +210,7 @@ func CopyOf(folder string, copies map[string]string) string {
 // ensureCopy makes the copy of a folder at dir usable. A new one begins at begin.
 func (r *Runner) ensureCopy(t taskRecord, folder, dir, branch string, begin beginning, startOver bool) (copyMade, error) {
 	c := workcopy.Copy{Folder: folder, Dir: dir}
-	if c.State() == workcopy.Lost && (!isRepository(folder) || foldercopy.Is(dir)) {
+	if isPlain(c) {
 		return ensureFolderCopy(t.ctx, folder, dir, startOver)
 	}
 	err := c.Open(t.ctx)
@@ -223,16 +233,13 @@ func (r *Runner) ensureCopy(t taskRecord, folder, dir, branch string, begin begi
 	return newCopy(t.ctx, folder, dir, branch, begin)
 }
 
-// newCopy makes a working copy where there is none.
+// newCopy makes a working copy of a repository where there is none.
 func newCopy(ctx context.Context, folder, dir, branch string, begin beginning) (made copyMade, err error) {
-	if !isRepository(folder) {
-		return ensureFolderCopy(ctx, folder, dir, true)
-	}
 	if begin.commit == "" {
-		if begin.target, err = gitutil.DefaultBranch(folder); err != nil {
+		if begin.target, err = gitbranch.CheckedOut(ctx, folder); err != nil {
 			return made, fmt.Errorf("find the branch that %s has checked out: %w", folder, err)
 		}
-		if begin.commit, err = gitbranch.Tip(ctx, folder, "HEAD"); err != nil {
+		if begin.commit, err = gitref.Tip(ctx, folder, "HEAD"); err != nil {
 			return made, err
 		}
 	}
@@ -305,7 +312,7 @@ func relinkFolderCopy(folder, dir string) error {
 func (r *Runner) refreshCopy(t taskRecord, task *store.Task, folder string) error {
 	defer r.copies.Lock(t.id)()
 	c := workcopy.Copy{Folder: folder, Dir: task.WorktreePaths[folder]}
-	if foldercopy.Is(c.Dir) || !isRepository(folder) {
+	if isPlain(c) {
 		return workcopy.Unlock(t.ctx, c.Dir)
 	}
 	if c.State() == workcopy.Lost {
@@ -322,7 +329,7 @@ func (r *Runner) refreshCopy(t taskRecord, task *store.Task, folder string) erro
 // adopt makes a working copy of the worktree that a task of an earlier version has. It
 // returns [workcopy.ErrLost] when there is none.
 func (r *Runner) adopt(t taskRecord, c workcopy.Copy, branch string) error {
-	at, err := gitbranch.Tip(t.ctx, c.Folder, gitbranch.Local(branch))
+	at, err := gitref.Tip(t.ctx, c.Folder, gitbranch.Local(branch))
 	if err != nil {
 		return err
 	}
@@ -333,7 +340,7 @@ func (r *Runner) adopt(t taskRecord, c workcopy.Copy, branch string) error {
 	if err != nil {
 		return err
 	}
-	target, err := Target(task, c.Folder)
+	target, err := Target(t.ctx, task, c.Folder)
 	if err != nil {
 		return err
 	}
@@ -359,7 +366,7 @@ func (r *Runner) adoptWorktrees(ctx context.Context, s *store.Store) {
 		for folder, dir := range task.WorktreePaths {
 			folders[folder] = true
 			c := workcopy.Copy{Folder: folder, Dir: dir}
-			if task.BranchName == "" || c.State() != workcopy.Lost || foldercopy.Is(dir) || !isRepository(folder) {
+			if task.BranchName == "" || c.State() != workcopy.Lost || isPlain(c) {
 				continue
 			}
 			unlock := r.copies.Lock(task.ID)
@@ -410,10 +417,10 @@ func (r *Runner) cleanupWorktrees(t taskRecord, worktreePaths map[string]string,
 func forget(ctx context.Context, copies map[string]string, branch string) {
 	ctx = context.WithoutCancel(ctx)
 	for folder, dir := range copies {
-		if !gitutil.IsGitRepo(folder) {
+		if gitfolder.InNone(folder) {
 			continue
 		}
-		if err := (workcopy.Copy{Folder: folder, Dir: dir}).Forget(ctx, branch); err != nil {
+		if err := (workcopy.Copy{Folder: folder, Dir: dir}).Forget(ctx, branch); err != nil && gitutil.IsGitRepo(folder) {
 			logger.Runner.Warn("a repository keeps a trace of a working copy", "folder", folder, "copy", dir, "error", err)
 		}
 	}

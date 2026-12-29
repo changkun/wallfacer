@@ -21,7 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -145,7 +145,7 @@ func lookBefore(ctx context.Context, copies map[string]string, files trees) (asI
 	}
 	was := asItWas{copies: copies, files: files, commits: map[string]string{}}
 	for folder, dir := range copies {
-		commit, err := gitbranch.Tip(ctx, dir, "HEAD")
+		commit, err := gitref.Tip(ctx, dir, "HEAD")
 		if err != nil {
 			return was, err
 		}
@@ -158,7 +158,7 @@ func lookBefore(ctx context.Context, copies map[string]string, files trees) (asI
 // some let it write all the same.
 func (was asItWas) putBack(ctx context.Context) error {
 	for folder, dir := range was.copies {
-		commit, err := gitbranch.Tip(ctx, dir, "HEAD")
+		commit, err := gitref.Tip(ctx, dir, "HEAD")
 		if err != nil {
 			return err
 		}

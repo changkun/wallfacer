@@ -43,9 +43,10 @@ describe('the built site', () => {
 
   test('shows the mark in the theme of the page, and on a tab in that of the browser', () => {
     const start = pages.get('')!;
-    expect(start).toMatch(/class="brand-mark"[^>]*><svg[^]*light-dark\(/);
-    expect(start).toMatch(/rel="icon"[^>]*icon-light\.[^>]*media="\(prefers-color-scheme: light\)"/);
-    expect(start).toMatch(/rel="icon"[^>]*icon\.[^>]*media="\(prefers-color-scheme: dark\)"/);
+    const colors = [...start.match(/class="brand-mark"[^>]*>(<svg[^]*?<\/svg>)/)![1].matchAll(/fill="var\((--[\w-]+)\)"/g)].map((m) => m[1]);
+    expect(colors).toHaveLength(2);
+    for (const color of colors) expect(new Set(css.match(new RegExp(`${color}: #\\w+;`, 'g')))).toHaveProperty('size', 2);
+    for (const theme of ['light', 'dark']) expect(start).toMatch(new RegExp(`rel="icon"[^>]*tab-${theme}\\.[^>]*media="\\(prefers-color-scheme: ${theme}\\)"`));
   });
   // Fitted into the frame, the dark film leaves a line at its side that shows the light still.
   test('fills the frame of the film with the still and the film', () => {

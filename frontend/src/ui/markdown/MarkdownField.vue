@@ -2,9 +2,10 @@
 import { ref as shared } from 'vue';
 import { getStored, setStored } from '../../lib/storage';
 
+// One choice for every large field of the console, and one for those that begin without tools.
 const TOOLS = 'wallfacer-text-tools';
-// One choice for every large field of the console.
-const chosen = shared(getStored(TOOLS));
+const QUIET = `${TOOLS}-quiet`;
+const choices = { [TOOLS]: shared(getStored(TOOLS)), [QUIET]: shared(getStored(QUIET)) };
 </script>
 
 <script setup lang="ts">
@@ -34,6 +35,8 @@ const props = withDefaults(defineProps<{
   sources?: Source[];
   /** One field of several, or a short text: smaller type and a plain frame. */
   small?: boolean;
+  /** A large field whose tools are there only once somebody wants them. */
+  quiet?: boolean;
   /** One line with what is in the slot beside it, for a field that is not in use. */
   line?: boolean;
 }>(), { placeholder: undefined, rows: 3, sources: () => [] });
@@ -136,7 +139,9 @@ function giveUpSpeaking(e: KeyboardEvent) {
 const asked = ref(false);
 // On a phone the text has the room, until somebody wants the tools.
 const onPhone = useMedia('(max-width: 768px)');
-const wanted = computed(() => (chosen.value ? chosen.value !== 'off' : !onPhone.value));
+const kept = props.quiet ? QUIET : TOOLS;
+const chosen = choices[kept];
+const wanted = computed(() => (chosen.value ? chosen.value !== 'off' : !props.quiet && !onPhone.value));
 // Whoever is speaking has to see it, and how to stop.
 const oneLine = computed(() => props.line && !speaker.value?.busy);
 const tools = computed(() => !oneLine.value && (props.small ? asked.value : wanted.value));
@@ -146,7 +151,7 @@ function showTools() {
     return;
   }
   chosen.value = wanted.value ? 'off' : 'on';
-  setStored(TOOLS, chosen.value);
+  setStored(kept, chosen.value);
 }
 
 defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });

@@ -28,7 +28,8 @@ func (b *Board) StartAutoSubmitter(ctx context.Context) {
 }
 
 // tryAutoSubmit accepts the work of waiting tasks that is verified, up to date
-// and free of conflicts, and has nothing that a person looks at first.
+// and free of conflicts, has no requirement that was not checked, and nothing that a person
+// looks at first.
 func (b *Board) tryAutoSubmit(ctx context.Context) {
 	if !b.AutosubmitEnabled() || b.breakers["auto-submit"].isOpen() {
 		return
@@ -66,8 +67,8 @@ func isLeftToPerson(t *store.Task) bool {
 
 // mergesCleanly reports whether no file of a task is in conflict, and whether
 // the remotes answered lately: without them a task only looks up to date.
-func (h *Handler) mergesCleanly(t *store.Task) bool {
-	remote := worktreesWithRemote(t)
+func (h *Handler) mergesCleanly(ctx context.Context, t *store.Task) bool {
+	remote := worktreesWithRemote(ctx, t)
 	for _, worktree := range remote {
 		conflict, err := gitutil.HasConflicts(worktree)
 		if err != nil {
@@ -94,7 +95,7 @@ func (b *Board) submit(ctx context.Context, s *store.Store, id uuid.UUID) bool {
 	if err != nil {
 		return false // it was deleted
 	}
-	if ready, _ := b.readyToSubmit(t); !ready || b.lacksReview(t, false) || !b.needsNoLook(ctx, t) || !b.upToDate(ctx, t) || !b.mergesCleanly(t) {
+	if ready, _ := b.readyToSubmit(t); !ready || t.Evidence.NotChecked > 0 || b.lacksReview(t, false) || !b.needsNoLook(ctx, t) || !b.upToDate(ctx, t) || !b.mergesCleanly(ctx, t) {
 		return false
 	}
 	ready, untested := b.readyToSubmit(t) // by the switches as they are now

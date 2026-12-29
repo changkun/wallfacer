@@ -527,6 +527,23 @@ func TestLine_TheCheck(t *testing.T) {
 	}
 }
 
+// TestLine_TheWayIsThatOfTheBeginning has a repository that gets a remote while its work lands. The
+// work gets to where it was going: nobody has compared it with what is on that remote.
+func TestLine_TheWayIsThatOfTheBeginning(t *testing.T) {
+	t.Parallel()
+	repo, origin := runner.NewRepo(t), t.TempDir()
+	git(t, origin, "init", "-q", "--bare", "-b", "main")
+	check := testrepo.Command(t, repo, "git -C '"+filepath.ToSlash(repo)+"' remote add origin '"+filepath.ToSlash(origin)+"'")
+	b := ships(t, shipchoice.Shipping{Land: shipchoice.LandPush}, nil, repo).checked(check)
+	wantDone(t, b.land(b.addWork("work.txt", "edit")))
+	if git(t, repo, "remote") != "origin" || git(t, origin, "for-each-ref") != "" {
+		t.Error("the work was pushed to a remote that came later")
+	}
+	if got := strings.Join(history(t, repo, "main"), ","); got != "start,change work.txt" {
+		t.Errorf("main has %s", got)
+	}
+}
+
 // TestLine_ACheckThatNeverPasses has an agent that does not find out why. The
 // person sees what the command said, and not what the agent was told to do.
 func TestLine_ACheckThatNeverPasses(t *testing.T) {

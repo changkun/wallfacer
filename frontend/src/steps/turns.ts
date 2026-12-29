@@ -79,7 +79,8 @@ export function createTurnsReader(): TurnsReader {
     },
     rows: () => shown().flatMap(({ number, steps }, i, all) => {
       const rows = steps.rows().filter((r) => r.kind !== 'turn');
-      if (i > 0) rows.unshift({ kind: 'turn', label: `Turn ${number || all[i - 1].number + 1}` });
+      const turn = number || (all[i - 1]?.number ?? 0) + 1;
+      if (i > 0) rows.unshift({ kind: 'turn', label: `Turn ${turn}`, turn });
       // What an agent said at the end of an earlier turn is a step of the task.
       if (i < all.length - 1 && steps.answer()) rows.push({ kind: 'text', label: 'note', summary: steps.answer() });
       return rows;

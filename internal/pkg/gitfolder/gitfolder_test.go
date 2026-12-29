@@ -68,7 +68,7 @@ func TestTheAnswersOfGit(t *testing.T) {
 		"no branch":               {detached, false},
 		"a folder inside":         {filepath.Join(repo, "sub"), true},
 		"a repository of no use":  {filepath.Join(inside, "broken"), true},
-		"one without files":       {bare, true},
+		"one without files":       {bare, false},
 		"a link":                  {linked, false},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -97,6 +97,19 @@ func TestTheAnswersOfGit(t *testing.T) {
 				t.Errorf("IsTop is %v, want %v", got, isTop)
 			}
 		})
+	}
+}
+
+// A setting can have another folder for the files. Git finds the repository from the folder with
+// the entry .git all the same.
+func TestFilesInAnotherFolder(t *testing.T) {
+	repo, files := testrepo.New(t, "a.txt", "a\n"), t.TempDir()
+	if _, ok := gitfolder.Top(repo); !ok {
+		t.Error("the top of a repository is not known without git")
+	}
+	git(t, repo, "config", "core.worktree", files)
+	if gitfolder.IsTop(t.Context(), repo) {
+		t.Error("the folder counts as the one with the files")
 	}
 }
 

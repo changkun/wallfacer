@@ -5,7 +5,7 @@ import type { SpecStatus } from '../api/types';
 import type { Glyph, Tone } from '../lib/labels';
 import type { Spec } from '../stores/specs';
 
-interface Standing {
+export interface Standing {
   label: string;
   tone: Tone;
   glyph: Glyph;

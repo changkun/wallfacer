@@ -752,7 +752,7 @@
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/agent/commands",
       "name": "GetAgentCommands",
-      "description": "List available slash commands.",
+      "description": "List the slash commands, or those that fit the spec that ?spec= names.",
       "tags": [
         "agent"
       ]

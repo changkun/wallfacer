@@ -262,7 +262,8 @@ type Task struct {
 	// Criteria are the requirements that the person has written, one in each line or entry of a
 	// list. Those of earlier versions can be any text. See [Task.Given].
 	Criteria string `json:"criteria,omitempty"`
-	// Evidence counts the requirements for which an agent has shown something, and the others.
+	// Evidence counts the requirements for which an agent has shown something, and the others. It
+	// is right while the task waits; before, those that nobody has begun with are not in it.
 	// What it has shown is in [Store.Evidence].
 	Evidence      evidence.Count `json:"evidence,omitzero"`
 	PromptHistory []string       `json:"prompt_history,omitempty"`

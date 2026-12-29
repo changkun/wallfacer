@@ -14,6 +14,7 @@ import { useNow } from '../lib/useNow';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import FileList from '../ui/FileList.vue';
+import { useFollowedEnd } from '../ui/followedEnd';
 import LoadState from '../ui/LoadState.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
 import { useGlide } from '../ui/motion';
@@ -24,7 +25,7 @@ import AnswerView from './AnswerView.vue';
 import ChatComposer from './ChatComposer.vue';
 import { useChatStore } from './chats';
 import ChatStart from './ChatStart.vue';
-import { useCommands } from './commands';
+import { isNewSpec, useCommands } from './commands';
 import { entriesOf, lastChange, type Entry } from './entries';
 import { useChatPrefs } from './prefs';
 import { proposes, useProposed } from './proposals';
@@ -59,6 +60,8 @@ const model = computed(() => entries.value.find((e) => e.turn?.startedWith)?.tur
 const empty = computed(() => !entries.value.length && !talk.value.sent && !talk.value.answer && !chats.waiting(props.chat).length
   && !talk.value.history.error.value && (talk.value.history.data.value !== undefined));
 
+const writing = computed(() => !!chats.kept(props.chat).text || chats.kept(props.chat).files.length > 0);
+
 const { needs, atWork } = useWorkNow();
 const hasWork = computed(() => props.home && (needs.value.length > 0 || atWork.value.length > 0));
 
@@ -66,26 +69,19 @@ const proposed = useProposed(() => props.chat, () => entries.value.some((e) => e
 
 // --- Going along with what is written ----------------------------------------
 
-// A chat opens at its end and stays there, until the person scrolls back.
+// A chat opens at its end and stays there, until the person scrolls up.
 const scroller = ref<HTMLElement | null>(null);
 const content = ref<HTMLElement | null>(null);
 const foot = ref<HTMLElement | null>(null);
-let atEnd = true;
-function onScroll() {
-  const el = scroller.value;
-  if (el) atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
-}
-function toEnd() {
-  if (atEnd && scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight;
-}
-function follow() { atEnd = true; void nextTick(toEnd); }
+const end = useFollowedEnd(() => (empty.value ? null : scroller.value));
+const follow = () => nextTick(end.follow);
 watch([() => props.chat, () => props.visible], follow);
 // Whatever makes the content or its frame larger: a step, a diagram that is drawn, the window, a long message in the field.
 let sizes: ResizeObserver | null = null;
 watch([scroller, content, foot], () => {
   sizes?.disconnect();
   if (typeof ResizeObserver === 'undefined') return;
-  sizes = new ResizeObserver(toEnd);
+  sizes = new ResizeObserver(end.toEnd);
   for (const el of [scroller.value, content.value, foot.value]) if (el) sizes.observe(el);
 }, { flush: 'post', immediate: true });
 onBeforeUnmount(() => sizes?.disconnect());
@@ -106,7 +102,7 @@ const retrying = useAction(async (id: string, { text, files, comments }: Entry) 
   // They are open again, and go to the same chat.
   if (comments.length) await threads.send(comments);
   else await chats.send(id, { text, files, model: prefs.model, spec: lastSpec.value });
-  follow();
+  void follow();
 }, { failed: 'The message was not sent.' });
 
 const composer = ref<InstanceType<typeof ChatComposer> | null>(null);
@@ -114,7 +110,7 @@ defineExpose({ focus: () => composer.value?.focus() });
 </script>
 
 <template>
-  <div ref="scroller" v-scrollfade class="talk" :class="{ 'talk--empty': empty }" @scroll.passive="onScroll">
+  <div ref="scroller" v-scrollfade class="talk" :class="{ 'talk--empty': empty }">
     <h2 v-if="empty && start" class="talk__line talk__title">{{ start }}</h2>
     <div v-show="!empty" class="talk__log" tabindex="0" role="log" aria-label="Messages">
       <div ref="content" class="talk__line talk__content">
@@ -124,7 +120,7 @@ defineExpose({ focus: () => composer.value?.focus() });
               {{ entry.text }} <RouterLink v-if="entry.tasks.length" class="link" :to="newTasks(entry.tasks).to">{{ newTasks(entry.tasks).label }}</RouterLink>
             </p>
             <div v-else-if="entry.who === 'person'" class="talk__said">
-              <span v-if="entry.spec" class="talk__about">Context: {{ nameOf(entry.spec) }}</span>
+              <span v-if="entry.spec && !isNewSpec(entry.text)" class="talk__about">Context: {{ nameOf(entry.spec) }}</span>
               <MarkdownText v-if="entry.text" typed class="talk__message" :title="dateTime(entry.at, now)" :text="commands.said(entry.text)" />
               <FileList class="talk__files" label="Attachments" :files="filesOf(chatFiles(chat), entry.files)" />
             </div>
@@ -152,7 +148,7 @@ defineExpose({ focus: () => composer.value?.focus() });
     </div>
     <WorkNow v-if="empty && hasWork" class="talk__line talk__start" />
     <ChatStart
-      v-else-if="empty && !about.task.value" :key="about.spec.value" class="talk__line talk__start" :spec="about.spec.value"
+      v-else-if="empty && !about.task.value" :key="about.spec.value" class="talk__line talk__start" :spec="about.spec.value" :writing="writing"
       @begin="(text) => composer?.start(text)" @send="(text) => composer?.say(text)"
     />
   </div>

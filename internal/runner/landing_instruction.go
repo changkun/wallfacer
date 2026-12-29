@@ -64,7 +64,7 @@ func (l *landing) followInstruction(ctx context.Context, hook hooks.Hook) error 
 	case hooks.Stopped:
 		return end.err
 	case hooks.Impossible:
-		return forPerson(store.ProblemCheck, errors.New(end.output()), "%s", notPossible(hook, end.err))
+		return forPerson(store.ProblemCheck, errors.New(end.output()), "%s", notPossible(hook, "", end.err))
 	}
 	return &toAgent{
 		From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutCheck,

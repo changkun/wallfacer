@@ -3,7 +3,7 @@ import { settle, stores } from '../../tests/page';
 import type { View } from '../lib/display';
 import { useDisplay } from './display';
 
-const STANDARD: View = { layout: 'board', group: 'status', rows: 'none', order: 'hand', finished: 'all', empty: false, shown: ['tags'] };
+const STANDARD: View = { layout: 'board', group: 'status', order: 'hand', shown: ['tags'] };
 const KEY = 'wallfacer-display:board';
 
 beforeEach(() => {

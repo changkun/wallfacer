@@ -60,7 +60,7 @@ At first, nothing does: you start each task and decide on each result. Six switc
 | **Start tasks from the backlog** | starts tasks when there is room | check, accept, push |
 | and **Test each result** | also tests each result | look at what passed, accept, push |
 | and **Merge finished work** | also merges what passed | push, and look at what failed |
-| all six | does everything up to the pushed commit | write tasks and specs |
+| all of them | does everything up to the pushed commit | write tasks and specs |
 
 Whatever is on, you can step in at any time: stop a task, answer the agent, change its files yourself, or accept a result yourself. [Automation](automation.md) explains each switch and what makes it stop. [Oversight](oversight.md) shows what was done and what it cost.
 
