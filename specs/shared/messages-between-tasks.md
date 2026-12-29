@@ -223,7 +223,8 @@ messages *sooner*. A message is not delivered twice, and all tests pass without 
 - [Sessions that spawn and fork](sessions-that-spawn-and-fork.md)
   waited for the move to Topos before tasks can talk. This spec does not wait. It
   answers its question 1 with "the task stays the unit" and the message part of
-  question 4. Spawning and forking stay there.
+  question 4. Spawning is in [workflows that agents make](workflows-by-agents.md) since then,
+  and forking stays there.
 - [Topos as the only harness](../ideas.md#not-one-harness-for-everything) was not needed for this. It
   was dropped later, and Topos is a harness that could have a fast adapter.
 - An archived design left messages out because nobody needed them. Now somebody does.
@@ -253,7 +254,8 @@ each is worth a decision of its own.
 ## Decided
 
 1. **An agent cannot create a task.** Writing to `to: new` would be a small step from
-   here, and leads to spawning, which is a spec of its own.
+   here, and leads to spawning, which is a [spec of its own](workflows-by-agents.md). There an
+   agent can add parts to its task, and still no task.
 2. **The limit is a setting of the workspace**, "Turns without you", with 5 as the
    default and 0 for no limit.
 3. **A question may wake a task that a person is about to accept.** The answer may matter
