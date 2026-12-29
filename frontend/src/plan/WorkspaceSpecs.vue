@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Where a workspace has its specs: one row, and one for each of several repositories that is
 // different.
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import type { Workspace } from '../api/types';
 import type { SpecsChoice } from '../api/types.gen';
 import { folderNames } from '../lib/paths';
@@ -48,7 +48,6 @@ function itemsOf(row: Row): MenuItem[] {
 
 /** The row whose folder is asked for. */
 const asking = ref<string | null>(null);
-watch(() => props.workspace.id, () => { asking.value = null; });
 
 function choose(row: Row, what: string) {
   if (what === 'ask') asking.value = row.repository;

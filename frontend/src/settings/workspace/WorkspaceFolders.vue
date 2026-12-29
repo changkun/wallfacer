@@ -1,94 +1,82 @@
 <script setup lang="ts">
 // The folders of a workspace, to remove some and to add others.
 import { ref } from 'vue';
+import type { Workspace } from '../../api/types';
 import { plural } from '../../lib/format';
-import AppIcon from '../../ui/AppIcon.vue';
 import { shortPath } from '../../lib/workspaceName';
-import FolderChooser from '../../shell/FolderChooser.vue';
+import AppIcon from '../../ui/AppIcon.vue';
+import SettingsCard from '../../ui/SettingsCard.vue';
+import NewFolder from './NewFolder.vue';
+import { useSaving } from './saving';
 
-const props = defineProps<{
-  folders: string[];
-  /** How many specs the app has of a folder. */
-  specs?: (path: string) => number;
-  busy?: boolean;
-  add: (path: string) => Promise<unknown>;
-}>();
-const emit = defineEmits<{ remove: [path: string] }>();
+const props = defineProps<{ workspace: Workspace }>();
+const { save, busy } = useSaving(() => props.workspace);
 
-const kept = (path: string) => props.specs?.(path) ?? 0;
+const kept = (path: string) => props.workspace.specs_at[path]?.kept ?? 0;
 /** The folder whose specs go out of sight, while the person is asked. */
 const asking = ref('');
 function remove(path: string) {
   asking.value = '';
-  emit('remove', path);
+  save({ folders: props.workspace.folders.filter((f) => f !== path) });
+}
+
+/** Whether another folder is being added; a workspace without any needs its first. */
+const adding = ref(!props.workspace.folders.length);
+const opener = ref<HTMLElement | null>(null);
+function added() {
+  adding.value = false;
+  opener.value?.focus();
 }
 </script>
 
 <template>
-  <div class="workspace-folders">
-    <ul v-if="folders.length" aria-label="Folders">
-      <li v-for="path in folders" :key="path">
-        <AppIcon name="folder" :size="14" />
-        <span class="path-line" :title="path">{{ shortPath(path) }}</span>
-        <button
-          type="button" class="icon-btn sm" :aria-label="`Remove ${path}`" :disabled="busy || folders.length === 1"
-          :title="folders.length === 1 ? 'A workspace needs at least one folder' : 'Remove from workspace'"
-          @click="kept(path) ? asking = path : remove(path)"
-        ><AppIcon name="close" :size="13" /></button>
-        <div v-if="asking === path" class="workspace-folders__ask" role="alert">
-          <span>{{ plural(kept(path), 'spec') }} in the app will be hidden until you add the folder again.</span>
-          <button type="button" class="btn quiet" @click="asking = ''">Cancel</button>
-          <button type="button" class="btn" :disabled="busy" @click="remove(path)">Remove</button>
-        </div>
-      </li>
-    </ul>
-    <FolderChooser label="Add folder…" verb="Add" failed="The folder was not added." :use="add" />
-  </div>
+  <SettingsCard title="Folders">
+    <template #state>
+      <button ref="opener" type="button" class="icon-btn sm" aria-label="Add folder" title="Add folder" :aria-expanded="adding" @click="adding = !adding"><AppIcon name="add" :size="14" /></button>
+    </template>
+    <div v-for="path in workspace.folders" :key="path" class="row folder">
+      <AppIcon name="folder" :size="14" />
+      <span class="folder__path path-line" :title="path">{{ shortPath(path) }}</span>
+      <button
+        type="button" class="icon-btn sm" :aria-label="`Remove ${path}`" :disabled="busy('folders') || workspace.folders.length === 1"
+        :title="workspace.folders.length === 1 ? 'A workspace needs at least one folder' : 'Remove from workspace'"
+        @click="kept(path) ? asking = path : remove(path)"
+      ><AppIcon name="close" :size="13" /></button>
+      <div v-if="asking === path" class="folder__ask" role="alert">
+        <span>{{ plural(kept(path), 'spec') }} in the app will be hidden until you add the folder again.</span>
+        <button type="button" class="btn quiet" @click="asking = ''">Cancel</button>
+        <button type="button" class="btn" :disabled="busy('folders')" @click="remove(path)">Remove</button>
+      </div>
+    </div>
+    <NewFolder v-if="adding" :workspace="workspace" @added="added" />
+  </SettingsCard>
 </template>
 
 <style scoped>
-.workspace-folders {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.workspace-folders > ul {
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--rule);
-  border-radius: var(--r-lg);
-  list-style: none;
-}
-.workspace-folders li {
-  display: flex;
+.folder {
   flex-wrap: wrap;
-  align-items: center;
   gap: 8px;
-  min-height: 34px;
-  padding: 0 6px 0 12px;
+  padding-block: 8px;
 }
-.workspace-folders li + li {
-  border-top: 1px solid var(--rule);
-}
-.workspace-folders li > svg {
+.folder > svg {
   color: var(--ink-3);
 }
-.workspace-folders__ask {
+.folder__path {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-base);
+}
+.folder__ask {
   display: flex;
   flex: 1 1 100%;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  padding: 0 6px 8px 22px;
-  font-size: var(--fs-sm);
+  padding-left: 22px;
   color: var(--ink-2);
-}
-.workspace-folders__ask > span {
-  flex: 1 1 200px;
-}
-.workspace-folders li > span {
-  flex: 1;
-  min-width: 0;
   font-size: var(--fs-sm);
+}
+.folder__ask > span {
+  flex: 1 1 200px;
 }
 </style>

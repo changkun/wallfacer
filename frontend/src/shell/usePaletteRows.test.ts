@@ -166,6 +166,14 @@ describe('the search for a text', () => {
     expect(router.currentRoute.value.fullPath).toBe(address);
   });
 
+  it('opens the settings of the open workspace', async () => {
+    const { router } = await openSearch();
+    await fill(field(), 'workspace settings');
+    rowOf('Workspace settings').click();
+    await settle();
+    expect(router.currentRoute.value.fullPath).toBe('/settings?tab=workspace');
+  });
+
   it('finds pages and commands, and shows the keys that do the same', async () => {
     const { router } = await openSearch();
     await fill(field(), 'analytics');

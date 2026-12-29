@@ -10,6 +10,7 @@ import { useAction } from '../ui/action';
 import AppSelect from '../ui/AppSelect.vue';
 import { useDialogStore } from '../ui/dialog';
 import LoadState from '../ui/LoadState.vue';
+import SettingsCard from '../ui/SettingsCard.vue';
 import BoardRows from './BoardRows.vue';
 import { useLeavingBoard } from './leave';
 import { useTeamStore } from './team';
@@ -44,54 +45,46 @@ const down = (now: Workspace | null) => now && workspaces.put(now);
 </script>
 
 <template>
-  <section v-if="workspace.team_board || organizations.list.length || organizations.here.error.value" aria-label="Team">
-    <h3 class="team-settings__title">Team</h3>
-    <div class="card"><div class="rows">
-      <div v-if="organizations.list.length" class="row">
+  <SettingsCard title="Team" bare>
+    <div v-if="organizations.list.length" class="row">
+      <span class="row-main">
+        <span class="row-title">Owner</span>
+        <span v-if="workspace.team_board" class="row-help">Cannot be changed while a team board is open.</span>
+      </span>
+      <span class="row-end">
+        <AppSelect
+          :model-value="workspace.organization" :options="owners" aria-label="Owner" :disabled="!!workspace.team_board || busy('organization')"
+          @update:model-value="emit('save', { organization: $event })"
+        />
+      </span>
+    </div>
+    <template v-if="workspace.team_board">
+      <BoardRows v-if="board" :board="board" @down="down" />
+      <div class="row">
         <span class="row-main">
-          <span class="row-title">Owner</span>
-          <span v-if="workspace.team_board" class="row-help">Cannot be changed while a team board is open.</span>
+          <span class="row-title">{{ board ? 'Leave team board' : 'Team board' }}</span>
+          <span v-if="!open || !board" class="row-help">{{ open ? 'The board is not available.' : 'Open the workspace to leave the board.' }}</span>
         </span>
-        <span class="row-end">
-          <AppSelect
-            :model-value="workspace.organization" :options="owners" aria-label="Owner" :disabled="!!workspace.team_board || busy('organization')"
-            @update:model-value="emit('save', { organization: $event })"
-          />
-        </span>
+        <span v-if="open" class="row-end"><button type="button" class="btn ghost" :disabled="leaving()" @click="leave(!!board)">Leave{{ board ? '…' : '' }}</button></span>
       </div>
-      <template v-if="workspace.team_board">
-        <BoardRows v-if="board" :board="board" @down="down" />
-        <div class="row">
-          <span class="row-main">
-            <span class="row-title">{{ board ? 'Leave team board' : 'Team board' }}</span>
-            <span v-if="!open || !board" class="row-help">{{ open ? 'The board is not available.' : 'Open the workspace to leave the board.' }}</span>
-          </span>
-          <span v-if="open" class="row-end"><button type="button" class="btn ghost" :disabled="leaving()" @click="leave(!!board)">Leave{{ board ? '…' : '' }}</button></span>
-        </div>
-      </template>
-      <LoadState v-else :of="organizations.here" :lines="1" failed="The team settings could not be loaded.">
-        <div v-if="organization" class="row">
-          <span class="row-main">
-            <span class="row-title">Share this board with {{ organization.name }}</span>
-            <span v-if="sharing.error.value" class="row-help team-settings__problem" role="alert">{{ sharing.error.value }}</span>
-          </span>
-          <span class="row-end"><button type="button" class="btn ghost" :disabled="!open || sharing.busy()" :title="open ? undefined : 'Open the workspace first'" @click="share(organization)">{{ sharing.busy() ? 'Sharing…' : 'Share…' }}</button></span>
-        </div>
-        <div v-if="organization && workspace.shown" class="row">
-          <span class="row-main"><span class="row-title">Task titles and states are visible to {{ organization.name }}</span></span>
-          <span class="row-end"><button type="button" class="btn ghost" :disabled="busy('shown')" @click="emit('save', { shown: false })">Hide</button></span>
-        </div>
-      </LoadState>
-    </div></div>
-  </section>
+    </template>
+    <LoadState v-else :of="organizations.here" :lines="1" failed="The team settings could not be loaded.">
+      <div v-if="organization" class="row">
+        <span class="row-main">
+          <span class="row-title">Share this board with {{ organization.name }}</span>
+          <span v-if="sharing.error.value" class="row-help team-settings__problem" role="alert">{{ sharing.error.value }}</span>
+        </span>
+        <span class="row-end"><button type="button" class="btn ghost" :disabled="!open || sharing.busy()" :title="open ? undefined : 'Open the workspace first'" @click="share(organization)">{{ sharing.busy() ? 'Sharing…' : 'Share…' }}</button></span>
+      </div>
+      <div v-if="organization && workspace.shown" class="row">
+        <span class="row-main"><span class="row-title">Task titles and states are visible to {{ organization.name }}</span></span>
+        <span class="row-end"><button type="button" class="btn ghost" :disabled="busy('shown')" @click="emit('save', { shown: false })">Hide</button></span>
+      </div>
+    </LoadState>
+  </SettingsCard>
 </template>
 
 <style scoped>
-.team-settings__title {
-  margin: 16px 0 8px;
-  font-size: var(--fs-base);
-  font-weight: var(--fw-medium);
-}
 .team-settings__problem {
   color: var(--err-ink);
 }

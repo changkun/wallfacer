@@ -7,10 +7,10 @@ import { anOrganization, chess, joined } from '../../tests/organizations';
 import { aFile, aKept, drop as dropFiles, keeping, listed } from '../../tests/files';
 import { alerts, aWorkspace, control, FakeStream, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, together, wordsOf, type Answers, type Said } from '../../tests/page';
 import { SEARCH, withProjects } from '../../tests/projects';
+import { openPage, pagesOf, Settings } from '../../tests/settings';
 import { aTask, historyOf } from '../../tests/task';
 import BoardPage from '../board/BoardPage.vue';
 import { useBoardStore } from '../board/board';
-import WorkspaceDialog from '../shell/WorkspaceDialog.vue';
 import WorkspaceMenu from '../shell/WorkspaceMenu.vue';
 import { useLiveTasks } from '../shell/useLiveTasks';
 import { useProjectsStore } from '../projects/projects';
@@ -24,9 +24,9 @@ import Toaster from '../ui/Toaster.vue';
 import OpenBoardDialog from './OpenBoardDialog.vue';
 
 const Page = {
-  components: { BoardPage, TaskDialogs, ConfirmDialog, Toaster, WorkspaceDialog, WorkspaceMenu, OpenBoardDialog },
+  components: { BoardPage, TaskDialogs, ConfirmDialog, Toaster, WorkspaceMenu, OpenBoardDialog },
   setup() { useLiveTasks(); },
-  template: '<WorkspaceMenu :collapsed="false" /><BoardPage /><TaskDialogs /><WorkspaceDialog /><OpenBoardDialog /><ConfirmDialog /><Toaster />',
+  template: '<WorkspaceMenu :collapsed="false" /><BoardPage /><TaskDialogs /><OpenBoardDialog /><ConfirmDialog /><Toaster />',
 };
 
 let pinia: ReturnType<typeof stores>;
@@ -52,10 +52,10 @@ const about = together({
   'GET /tasks/{id}/oversight': { status: 'pending' }, 'GET /tasks/{id}/pr': { repositories: [], offered: false },
   'GET /tasks/{id}/shipping': { ways: [] }, 'GET /tasks/{id}/review/transcript': { session_id: '', running: false, forks: [] },
 });
-async function open<Call extends string>(tasks: Task[], view: SharedBoardView | null, answers?: Answers<Call>, at = '/board') {
+async function open<Call extends string>(tasks: Task[], view: SharedBoardView | null, answers?: Answers<Call>, at = '/board', shown: object = Page) {
   const server = serve({ 'GET /api/team/boards': { boards: [] }, 'GET /api/organizations': joined() }, answers);
   useTaskStore().replace(tasks);
-  const page = await show(Page, { pinia, at });
+  const page = await show(shown, { pinia, at });
   stream().begin();
   stream().send('snapshot', tasks);
   await says(view);
@@ -326,14 +326,13 @@ describe('a new task', () => {
 });
 
 describe('the settings of a workspace', () => {
+  const Following = { components: { Settings }, setup() { useLiveTasks(); }, template: '<Settings />' };
   const ofAcme = { ...aWorkspace('one', ['/srv/app']).workspace, organization: anOrganization().id };
   const settings = async <Call extends string>(more: Partial<ReturnType<typeof aWorkspace>['workspace']>, view: SharedBoardView | null, answers?: Answers<Call>) => {
     const list = useWorkspacesStore();
     list.workspaces = [{ ...ofAcme, ...more }];
     // The server goes on with what it has answered to the last change, which the list has taken.
-    const { server } = await open([], view, together({ 'GET /': () => ({ ...aWorkspace('one', ['/srv/app']), workspace: list.workspaces[0] }) }, answers));
-    useUiStore().editWorkspaceId = 'one';
-    await settle();
+    const { server } = await open([], view, together({ 'GET /': () => ({ ...aWorkspace('one', ['/srv/app']), workspace: list.workspaces[0] }) }, answers), '/settings?tab=team', Following);
     return server;
   };
   const team = () => document.querySelector('section[aria-label="Team"]');
@@ -377,6 +376,8 @@ describe('the settings of a workspace', () => {
   it('offer nothing of a team without its server, and say when that is not known', async () => {
     await settings({}, null, { 'GET /api/organizations': joined([]) });
     expect(team()).toBeNull();
+    expect(pagesOf('app')).not.toContain('Team');
+    expect(openPage()).toEqual(['app', 'General']);
     pinia = stores();
     await settings({}, null, { 'GET /api/organizations': new Refusal(500, 'broken') });
     expect(alerts().join()).toContain('The team settings could not be loaded.');

@@ -10,6 +10,7 @@ import { LANDS } from '../../shipping/choices';
 import { call } from '../../stores/call';
 import LoadState from '../../ui/LoadState.vue';
 import { useResource } from '../../ui/resource';
+import SettingsCard from '../../ui/SettingsCard.vue';
 
 const props = defineProps<{ of: BoardRules }>();
 const holders = useResource(async (signal) => (await call('GET /rules/holders', { signal })).holders, { reloadOn: [() => props.of] });
@@ -29,8 +30,8 @@ const notes = computed<Partial<Record<RuleName, string>>>(() => {
 </script>
 
 <template>
-  <div class="card">
+  <SettingsCard :title="`Rules of ${of.organization}`">
     <RuleList :rules="of.rules" :notes="notes" :holders="held" />
     <LoadState v-if="holders.error.value" :of="holders" failed="The GitHub settings could not be loaded." />
-  </div>
+  </SettingsCard>
 </template>

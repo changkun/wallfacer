@@ -2,9 +2,10 @@
 // Stands in for a page that needs a workspace while none is open: the first
 // time, and after the open one was deleted.
 import { computed } from 'vue';
+import { useRouter } from 'vue-router';
 import { useAction } from '../ui/action';
+import { workspaceSettings } from '../lib/links';
 import { shortPath } from '../lib/workspaceName';
-import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import AppIcon from '../ui/AppIcon.vue';
 import { usePageHeading } from '../ui/bar';
@@ -13,7 +14,7 @@ import WorkspacesProblem from './WorkspacesProblem.vue';
 import { useOpenFolder } from './openFolder';
 
 usePageHeading(() => true);
-const ui = useUiStore();
+const router = useRouter();
 const workspaces = useWorkspacesStore();
 const openFolder = useOpenFolder();
 /** The folder that Wallfacer was started in, unless it is among the workspaces. */
@@ -23,7 +24,7 @@ const opening = useAction((id: string) => workspaces.activate(id), { failed: 'Th
 
 function open(id: string, folders: string[]) {
   if (folders.length) void opening.run(id);
-  else ui.editWorkspaceId = id;
+  else void router.push(workspaceSettings('workspace', id));
 }
 </script>
 

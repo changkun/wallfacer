@@ -254,6 +254,14 @@ describe('the first page', () => {
     await press(/^site/);
     expect(server.calls[0].call).toBe('POST /api/workspaces/two/open');
   });
+
+  it('leads to the settings of a workspace that has no folder, to give it one', async () => {
+    useWorkspacesStore().workspaces = [all[0], { ...all[1], folders: [] }];
+    serve({});
+    const { router } = await show(FirstRunPage, { pinia });
+    await press(/^site/);
+    expect(router.currentRoute.value.fullPath).toBe('/settings?tab=workspace&of=two');
+  });
 });
 
 describe('a folder of a new workspace, with several organizations', () => {

@@ -30,7 +30,6 @@ import RecordingWarning from './RecordingWarning.vue';
 import ShortcutsDialog from './ShortcutsDialog.vue';
 import Topbar from './Topbar.vue';
 import WhoseWorkspace from './WhoseWorkspace.vue';
-import WorkspaceDialog from './WorkspaceDialog.vue';
 import { usePageLoading } from './usePageLoading';
 import { usePageTitle } from './usePageTitle';
 import { useLiveTasks } from './useLiveTasks';
@@ -97,7 +96,6 @@ useShortcuts({
 
     <ChatWindow v-if="chatStarted" v-show="chatShown" />
     <CommandPalette v-if="ui.showPalette" />
-    <WorkspaceDialog />
     <WhoseWorkspace />
     <ProjectDialog />
     <OpenBoardDialog />

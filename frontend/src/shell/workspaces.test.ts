@@ -6,17 +6,15 @@ import { useConnection } from '../lib/connection';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
-import { useDialogStore } from '../ui/dialog';
 import { useToastStore } from '../ui/toast';
 import { anOrganization, chess, joined } from '../../tests/organizations';
-import { alerts, aWorkspace, connection, control, FakeStream, field, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, wordsOf, type Answers } from '../../tests/page';
+import { alerts, aWorkspace, connection, control, FakeStream, field, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf, type Answers } from '../../tests/page';
 import { aRepository } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
 import { useTaskStore } from '../stores/tasks';
 import type { Repository } from '../shipping/facts';
 import BranchMenu from './BranchMenu.vue';
 import WorkspaceBranches from './WorkspaceBranches.vue';
-import WorkspaceDialog from './WorkspaceDialog.vue';
 import WorkspaceMenu from './WorkspaceMenu.vue';
 
 const named = (id: string, name: string, folders: string[]): Workspace => ({ ...aWorkspace(id, folders).workspace, name });
@@ -137,9 +135,17 @@ describe('the list of workspaces', () => {
   });
 
   it('leads to the settings where a workspace has no folder', async () => {
-    await menu();
+    const { router } = await menu();
     await press(/^old/);
-    expect(useUiStore().editWorkspaceId).toBe('three');
+    expect(router.currentRoute.value.fullPath).toBe('/settings?tab=workspace&of=three');
+  });
+
+  it('leads to the settings of each, by a link that names one that is not open', async () => {
+    const { router } = await menu();
+    expect(control('Settings of app').getAttribute('href')).toBe('/settings?tab=workspace');
+    await press('Settings of site');
+    expect(router.currentRoute.value.fullPath).toBe('/settings?tab=workspace&of=two');
+    expect(document.querySelector('.workspace-panel'), 'the menu is closed').toBeNull();
   });
 });
 
@@ -304,224 +310,5 @@ describe('the branches', () => {
   it('says when the branches cannot be read', async () => {
     await branches({ 'GET /git/branches': new Refusal(500, 'broken') });
     expect(alerts().join()).toContain('The branches could not be loaded.');
-  });
-});
-
-describe('the settings of a workspace', () => {
-  const dialog = async <Call extends string>(answers: Answers<Call>) => {
-    const server = serve({ 'GET /api/organizations': joined([]) }, answers);
-    await show(WorkspaceDialog, { pinia });
-    useUiStore().editWorkspaceId = 'two';
-    await settle();
-    const [name, tasks] = document.querySelectorAll<HTMLInputElement>('.app-dialog .rows input');
-    return { server, name, tasks };
-  };
-
-  it('are what another window has made of them, and what is being typed stays', async () => {
-    const both = { components: { WorkspaceMenu, WorkspaceDialog }, template: '<WorkspaceMenu :collapsed="false" /><WorkspaceDialog />' };
-    serve({ 'GET /api/organizations': joined([]), 'GET /shipping/proposals': { proposals: [] } });
-    await show(both, { pinia });
-    useUiStore().editWorkspaceId = 'one';
-    await settle();
-    await press('Add hook');
-    const command = field('Command') as HTMLInputElement;
-    command.value = 'make ch';
-    command.dispatchEvent(new Event('input'));
-    const open = useOpenWorkspaceStore();
-    open.tell({ ...open.state!, workspace: named('one', 'renamed', [...one.folders, '/Users/me/lib']) });
-    await settle();
-    expect(control('Workspace: renamed')).toBeTruthy();
-    expect(control('Remove /Users/me/lib')).toBeTruthy();
-    expect(command.value).toBe('make ch');
-  });
-
-  it('saves a limit, and shows the one of the settings while there is none', async () => {
-    const { server, tasks } = await dialog({
-      'GET /api/env': { max_parallel_tasks: 3, max_test_parallel_tasks: 2 }, 'PUT /api/workspaces/two': (body: Partial<Workspace>) => ({ ...two, ...body }),
-    });
-    const rows = () => [...document.querySelectorAll('.app-dialog label.row')].slice(1, 4).map((row) => `${textsIn(row)} (${row.querySelector('input')!.placeholder})`);
-    expect(rows()).toEqual(['Parallel tasks (3)', 'Parallel tests (2)', 'Turns without you before a pause (5)']);
-    await fill(tasks, '0');
-    expect(rows()[0]).toBe('Parallel tasks Saved No limit (3)');
-    await fill(tasks, '');
-    expect(rows()[0]).toBe('Parallel tasks Saved (3)');
-    expect(server.sent('PUT /api/workspaces/two')).toEqual([{ max_parallel: 0 }, { max_parallel: null }]);
-  });
-
-  it('sets and edits the start command', async () => {
-    const { server } = await dialog({ 'PUT /api/workspaces/two': (body: object) => ({ ...two, ...body }) });
-    expect(document.body.textContent).toContain('No start command set');
-    await press('Add command');
-    await fill(field('Start command'), 'make dev');
-    await press('Save');
-    expect(server.sent('PUT /api/workspaces/two')).toEqual([{ programs: [{ name: 'app', folder: two.folders[0], within: '', prepare: '', start: 'make dev', variables: '' }] }]);
-    expect(document.querySelector('.programs code')!.textContent).toBe('make dev');
-    expect(control('Edit')).toBeTruthy();
-  });
-
-  it('saves how long tasks talk without a person', async () => {
-    const { server } = await dialog({ 'PUT /api/workspaces/two': two });
-    await fill([...document.querySelectorAll('.app-dialog .rows label')].find((l) => l.textContent?.includes('Turns without you before a pause'))!.querySelector('input')!, '8');
-    expect(server.sent('PUT /api/workspaces/two')).toEqual([{ max_turns_alone: 8 }]);
-  });
-
-  it('keeps from the agents that there are notes', async () => {
-    const { server } = await dialog({ 'PUT /api/workspaces/two': () => ({ ...two, notes_hidden: true }) });
-    await press('Share notes with agents');
-    expect(server.sent('PUT /api/workspaces/two')).toEqual([{ notes_hidden: true }]);
-    expect(control('Share notes with agents').getAttribute('aria-checked')).toBe('false');
-  });
-
-  it('keeps what was typed and says so when it is no number', async () => {
-    const { server, tasks } = await dialog({});
-    await fill(tasks, 'two');
-    expect(server.sent('PUT /api/workspaces/two')).toEqual([]);
-    expect(tasks.value).toBe('two');
-    expect(alerts()).toEqual(['Not saved. Enter a whole number of 0 or more, or leave it empty.']);
-  });
-
-  it('says when a change was not saved', async () => {
-    const { name } = await dialog({ 'PUT /api/workspaces/two': new Refusal(409, 'That name is taken.') });
-    await fill(name, 'app');
-    expect(alerts().join()).toContain('That name is taken.');
-    expect(name.value).toBe('app');
-  });
-
-  it('adds a folder, and says so beside the field when that is not possible', async () => {
-    const { server } = await dialog({
-      'PUT /api/workspaces/two': ({ folders }: { folders: string[] }) => ({
-        '~/lib': named('two', 'site', ['/Users/me/lib', '/Users/me/site']), '~/site': two,
-      })[folders.at(-1)!] ?? new Refusal(400, 'There is no folder at this path.', 'folder_not_found'),
-    });
-    const path = document.querySelector<HTMLInputElement>('.folder-chooser input')!;
-    const add = async (text: string) => { await fill(path, text); await press('Add'); };
-    await add('~/none');
-    expect(alerts()).toEqual(['The folder was not added. There is no folder at this path.']);
-    expect(path.value).toBe('~/none');
-    await add('~/site');
-    expect(alerts()).toEqual(['The folder was not added. This folder is already in the workspace.']);
-    await add('~/lib');
-    expect(alerts()).toEqual([]);
-    expect(path.value).toBe('');
-    expect(control('Remove /Users/me/lib')).toBeTruthy();
-    expect(server.sent('PUT /api/workspaces/two').at(-1)).toEqual({ folders: ['/Users/me/site', '~/lib'] });
-  });
-
-  it('has the way from a finished task to a release, and saves each change of a step', async () => {
-    const { server } = await dialog({ 'PUT /api/workspaces/two': ({ shipping }: Partial<Workspace>) => ({ ...two, shipping }) });
-    await press(/^Merge/);
-    await press(/^Push/);
-    await press(/^Release/);
-    await press(/^Version tag/);
-    await fill(field('Release command'), 'make release V={version}');
-    expect(server.sent('PUT /api/workspaces/two')).toEqual([
-      { shipping: { land: 'push', release: 'none', command: '' } },
-      { shipping: { land: 'push', release: 'tag', command: '' } },
-      { shipping: { land: 'push', release: 'tag', command: 'make release V={version}' } },
-    ]);
-    // Only the repositories of the workspace that is open can be asked.
-    expect(server.calls.map((c) => c.call)).not.toContain('GET /shipping/proposals');
-    expect(() => control('Override for a repository')).toThrow();
-  });
-
-  it('names the files that a person looks at, and has commits say who accepted the work', async () => {
-    const { server } = await dialog({ 'PUT /api/workspaces/two': (patch: Partial<Workspace>) => (patch.look_at?.includes('../else') ? new Refusal(422, 'One of the paths names nothing.') : { ...two, ...patch, look_at: ['db/'] }) });
-    const paths = field('Files a person must review') as HTMLTextAreaElement;
-    await fill(paths, ' db/ \n\n');
-    expect(paths.value).toBe('db/');
-    await fill(paths, 'db/\n../else');
-    expect(alerts().join()).toContain('One of the paths names nothing.');
-    expect(paths.value).toBe('db/\n../else');
-    await press('Record approval in commits');
-    expect(server.sent('PUT /api/workspaces/two')).toEqual([{ look_at: [' db/ ', '', ''] }, { look_at: ['db/', '../else'] }, { recorded: true }]);
-    expect(control('Record approval in commits').getAttribute('aria-checked')).toBe('true');
-  });
-
-  it('names the teams in Linear whose issues are offered', async () => {
-    openWorkspace('one', one.folders, { linear: true });
-    let taken = false;
-    useWorkspacesStore().workspaces = [{ ...two, linear_teams: ['OLD'] }];
-    const { server } = await dialog({
-      'GET /api/linear/teams': { teams: [{ key: 'ENG', name: 'Engineering' }, { key: 'OPS', name: 'Operations' }] },
-      'PUT /api/workspaces/two': (patch: Partial<Workspace>) => (taken ? { ...two, ...patch } : new Refusal(500, 'The disk is full.')),
-    });
-    const isOn = (team: string) => control(team).getAttribute('aria-checked') === 'true';
-    expect(document.body.textContent).toContain('Issues from1 team');
-    await press('Engineering');
-    expect(alerts().join()).toContain('The disk is full.');
-    expect(isOn('Engineering')).toBe(false);
-    taken = true;
-    await press('Engineering');
-    expect(isOn('Engineering')).toBe(true);
-    // A team that the person is in no more can only be taken away.
-    await press('You are not in this team');
-    expect(server.sent('PUT /api/workspaces/two').slice(1)).toEqual([{ linear_teams: ['OLD', 'ENG'] }, { linear_teams: ['ENG'] }]);
-    expect(document.body.textContent).not.toContain('OLD');
-    await press('Engineering');
-    expect(document.body.textContent).toContain('Issues fromAll teams');
-  });
-
-  it('has no word about Linear where it is not connected, and says when the teams could not be read', async () => {
-    const { server } = await dialog({});
-    expect(document.body.textContent).not.toContain('Linear');
-    expect(server.calls.map((c) => c.call)).not.toContain('GET /api/linear/teams');
-    openWorkspace('one', one.folders, { linear: true });
-    serve({ 'GET /api/linear/teams': new Refusal(502, 'Linear did not answer.') });
-    await settle();
-    expect(alerts().join()).toContain('The teams could not be loaded. Linear did not answer.');
-  });
-
-  it('keeps a command that the server does not take, and says why', async () => {
-    const tag = { land: 'here', release: 'tag', command: '' } as const;
-    useWorkspacesStore().workspaces = [{ ...two, shipping: tag }];
-    await dialog({ 'PUT /api/workspaces/two': new Refusal(422, 'The command needs {version}.') });
-    await press(/^Release/);
-    await fill(field('Release command'), 'make release');
-    expect(alerts().join()).toContain('The command needs {version}.');
-    expect((field('Release command') as HTMLInputElement).value).toBe('make release');
-  });
-
-  it('lets one repository differ, and follow the others again', async () => {
-    const both = { ...named('two', 'site', ['/srv/api', '/srv/web']), shipping: { land: 'push', release: 'none', command: '' } as const };
-    useWorkspacesStore().workspaces = [both];
-    const { server } = await dialog({ 'PUT /api/workspaces/two': ({ shipping_of }: Partial<Workspace>) => ({ ...both, shipping_of }) });
-    await press('Override for a repository');
-    await press(/^web/);
-    const web = document.querySelector('section[aria-label="web"]')!;
-    await press(/^Merge/, web);
-    await press(/^Pull request/, web);
-    await press('Use the workspace setup for web');
-    expect(server.sent('PUT /api/workspaces/two')).toEqual([
-      { shipping_of: { '/srv/web': both.shipping } },
-      { shipping_of: { '/srv/web': { ...both.shipping, land: 'pull' } } },
-      { shipping_of: {} },
-    ]);
-    expect(document.querySelector('section[aria-label="web"]')).toBeNull();
-  });
-
-  it('asks before a folder goes that has specs in the app', async () => {
-    const both = named('two', 'site', ['/srv/api', '/srv/web']);
-    both.specs_at['/srv/web'] = { folder: '', dir: '/kept/specs/web/specs', kept: 2 };
-    useWorkspacesStore().workspaces = [both];
-    const { server } = await dialog({ 'PUT /api/workspaces/two': two });
-    await press('Remove /srv/web');
-    expect(alerts()).toEqual([expect.stringContaining('2 specs in the app will be hidden until you add the folder again.')]);
-    expect(server.sent('PUT /api/workspaces/two')).toEqual([]);
-    await press('Remove');
-    expect(server.sent('PUT /api/workspaces/two')).toEqual([{ folders: ['/srv/api'] }]);
-  });
-
-  it('says how many specs a deleted workspace takes along, without those that another one has', async () => {
-    const both = named('two', 'site', ['/srv/api', '/srv/web']);
-    for (const folder of both.folders) both.specs_at[folder] = { folder: '', dir: `/kept/specs/${folder}/specs`, kept: 2 };
-    useWorkspacesStore().workspaces = [both, named('one', 'api', ['/srv/api'])];
-    await dialog({});
-    await press(/^Delete workspace/);
-    expect(useDialogStore().active?.message).toContain('its tasks, chats, notes, working copies and 2 specs in the app.');
-  });
-
-  it('never takes the last folder away', async () => {
-    await dialog({});
-    expect((control('Remove /Users/me/site') as HTMLButtonElement).disabled).toBe(true);
   });
 });

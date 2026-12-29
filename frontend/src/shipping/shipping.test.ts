@@ -5,7 +5,6 @@ import type { Coming } from './facts';
 import { aChange, aPage, aPull, aRepository, commit, minutesAgo, openShipping as open, work } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
 import { useTaskStore } from '../stores/tasks';
-import { useUiStore } from '../stores/ui';
 import { useDialogStore } from '../ui/dialog';
 import { useToastStore } from '../ui/toast';
 
@@ -256,8 +255,7 @@ test('a page that could not be loaded is not called empty', async () => {
 test('a workspace without a repository says so, and opens its folders', async () => {
   await open(aPage({ repositories: [] }));
   expect(document.body.textContent).toContain('No folder of this workspace is a git repository');
-  await press('Folders…');
-  expect(useUiStore().editWorkspaceId).toBe('one');
+  expect(control('Folders…').getAttribute('href')).toBe('/settings?tab=workspace');
 });
 
 test('the page is asked again while it is seen, and when a task moves on', async () => {

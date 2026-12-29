@@ -1,26 +1,23 @@
 // What runs before accepted work is merged, as a person sets it for a workspace.
 import { beforeEach, expect, it } from 'vitest';
 import type { Hooks } from '../api/types.gen';
-import WorkspaceDialog from '../shell/WorkspaceDialog.vue';
-import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { joined } from '../../tests/organizations';
-import { alerts, aWorkspace, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
+import { alerts, aWorkspace, control, field, fill, openWorkspace, press, Refusal, serve, stores, wordsOf } from '../../tests/page';
+import { showSettings } from '../../tests/settings';
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); openWorkspace(); });
 
 const PUT = 'PUT /api/workspaces/two';
 
-/** Opens the settings of a workspace with these folders and hooks, and gives what is saved in them. */
+/** Opens the hooks of a workspace with these folders and hooks, and gives what is saved in them. */
 async function settings(folders: string[], hooks: Hooks = {}, hooks_of: Record<string, Hooks> = {}, answer?: Refusal) {
   const two = { ...aWorkspace('two', folders).workspace, hooks, hooks_of };
   useWorkspacesStore().workspaces = [two];
   let now = two;
   const server = serve({ 'GET /api/organizations': joined([]), [PUT]: (body: object) => answer ?? (now = { ...now, ...body }) });
-  await show(WorkspaceDialog, { pinia });
-  useUiStore().editWorkspaceId = 'two';
-  await settle();
+  await showSettings(pinia, 'hooks', 'two');
   return { saved: () => server.sent(PUT) };
 }
 const row = () => document.querySelector('[role="group"][aria-label="Before merging"]')!;

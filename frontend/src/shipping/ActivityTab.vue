@@ -5,10 +5,10 @@
 import { computed, ref, watch } from 'vue';
 import type { RecordOnly, RecordPage as Page } from '../api/types.gen';
 import { date } from '../lib/format';
+import { RECORD_APPROVAL } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
-import { useUiStore } from '../stores/ui';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
@@ -45,20 +45,13 @@ const groups = computed(() => {
 });
 
 const open = useOpenWorkspaceStore();
-const ui = useUiStore();
-const RECORD = 'Record approval in commits';
-/** Opens the settings of the workspace at the switch of this name. */
-function record() {
-  ui.editWorkspaceSwitch = RECORD;
-  ui.editWorkspaceId = open.id;
-}
 const recorded = computed(() => open.state?.workspace.recorded ?? true);
 </script>
 
 <template>
   <div class="activity__head">
     <h2 v-if="heading">{{ heading }}</h2>
-    <button v-if="!recorded" type="button" class="btn quiet at-edge" @click="record">{{ RECORD }}</button>
+    <RouterLink v-if="!recorded" class="btn quiet at-edge" :to="RECORD_APPROVAL">Record approval in commits</RouterLink>
     <AppSelect v-model="only" class="activity__only" small aria-label="Changes" :options="ONLY" />
   </div>
   <LoadState :of="first" failed="The activity could not be loaded.">

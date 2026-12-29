@@ -108,5 +108,16 @@ export function fileLink(path: string, line?: number): RouteLocationPathRaw {
   return { path: FILES, query: line ? { file: path, line: String(line) } : { file: path }, force: true };
 }
 
+/** The pages of the settings that are about one workspace. */
+export type WorkspacePage = 'workspace' | 'hooks' | 'shipping' | 'team' | 'linear-teams';
+
+/** A page of the settings of a workspace: the one that the tab shows, unless another is named by its ID. */
+export function workspaceSettings(page: WorkspacePage = 'workspace', of?: string): RouteLocationPathRaw {
+  return { path: '/settings', query: of ? { tab: page, of } : { tab: page } };
+}
+
+/** The switch that has commits say who approved them, on its page. */
+export const RECORD_APPROVAL: RouteLocationPathRaw = { ...workspaceSettings('shipping'), hash: '#record-approval' };
+
 /** Where the person chooses what writes down what is said. */
 export const SETTINGS_RECORDING: RouteLocationPathRaw = { path: '/settings', query: { tab: 'recording' } };

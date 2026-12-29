@@ -1,10 +1,9 @@
 import { expect, test } from 'vitest';
 import type { Shipping, ShippingProposal } from '../api/types.gen';
-import { aWorkspace, control, field, fill, openWorkspace, press, serve, settle, show, stores, textsIn, wordsOf } from '../../tests/page';
+import { aWorkspace, control, field, fill, openWorkspace, press, serve, settle, stores, textsIn, wordsOf } from '../../tests/page';
+import { showSettings } from '../../tests/settings';
 import { aPage, openShipping as open } from '../../tests/shipping';
-import WorkspaceDialog from '../shell/WorkspaceDialog.vue';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
-import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 
 const byPull: Shipping = { land: 'pull', release: 'tag', command: '' };
@@ -141,8 +140,6 @@ test('the settings of a workspace show the suggestion as well', async () => {
   const pinia = stores();
   serve({ 'GET /shipping/proposals': FIRST });
   useWorkspacesStore().workspaces = [SAVED];
-  await show(WorkspaceDialog, { pinia });
-  useUiStore().editWorkspaceId = 'one';
-  await settle();
+  await showSettings(pinia, 'shipping', 'one');
   expect(suggested()).toHaveLength(1);
 });
