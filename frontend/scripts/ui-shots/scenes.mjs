@@ -13,8 +13,8 @@ import { inTeam } from './team.mjs';
 
 const button = (page, name, options = {}) => page.getByRole('button', { name, exact: typeof name === 'string', ...options });
 const press = (name) => (page) => button(page, name).first().click();
-/** Opens a row that folds what belongs to it. */
-const opened = (name) => (page) => page.locator('summary').filter({ hasText: name }).first().click();
+/** Opens a row that folds what belongs to it. A space can stand before the beginning of its text. */
+const opened = (name) => (page) => page.locator('summary').filter({ hasText: new RegExp(name.source.replace(/^\^/, '^\\s*')) }).first().click();
 /** For a button that a narrow screen does without. */
 const pressIfShown = (name) => async (page) => { if (await button(page, name).first().isVisible()) await press(name)(page); };
 const chooseIn = (list, name) => async (page) => {
@@ -524,7 +524,7 @@ export const SCENES = {
   'automation-stopped': { at: '/board', before: rests, open: steps(press(/^Automation/), (page) => page.getByText('Stopped by an error').click()) },
   'task-detail': { at: task(TASK.signIn) },
   'task-activity': { at: task(TASK.signIn, 'activity') },
-  'task-activity-open': { at: task(TASK.signIn, 'activity'), open: opened('Add the command') },
+  'task-activity-open': { at: task(TASK.signIn, 'activity'), open: opened(/Add the command/) },
   'task-timeline': { at: task(TASK.signIn, 'activity'), open: press('Timeline') },
   'task-changes': { at: task(TASK.csv, 'changes'), before: withThreads, open: comment },
   'task-comments': { at: task(TASK.csv, 'changes'), before: withThreads, open: (page) => page.getByText('Sent').first().scrollIntoViewIfNeeded() },
