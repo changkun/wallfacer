@@ -556,6 +556,9 @@ Before you update:
   task. Afterwards the row says whether the repair is released, and whether the error is
   gone.
 
+- **Create tasks from errors**, in the automation of the board, puts each new error into the
+  backlog as a task, at most ten in 24 hours. It is off at first.
+
 - You can be told of new errors and when an address is down. This is off until you switch it on
   in **Settings**, **Notifications**.
 
@@ -1015,7 +1018,8 @@ Before you update:
 - Stopping a task on Windows also ends the programs that its agent started, such as a
   build or a server. They went on.
 
-- Something is no longer lost now and then on Windows because it was read while it was saved.
+- Something is no longer lost now and then on Windows because it was read while it was saved. A
+  task also no longer fails to merge because another program was reading its settings.
 
 - A file has one tab on Windows. It got a second one when an agent named it by its full path.
 
