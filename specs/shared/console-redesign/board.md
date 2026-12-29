@@ -9,7 +9,7 @@ affects:
   - frontend/src/styles/search.css
 effort: medium
 created: 2026-09-05
-updated: 2026-12-25
+updated: 2026-12-29
 author: changkun
 dispatched_task_id: null
 ---
@@ -27,7 +27,7 @@ what needs a person, and lets the person move work forward without opening it.
 the open task above them (see [Task Detail](task-detail.md)). An open file takes
 the place of the board under a tab of its own; the board stays alive behind it.
 The page puts its controls into the top bar (`BoardActions.vue`): the filter,
-the files, the automation and the trash.
+the files and the automation.
 
 `board.ts` sorts the tasks of the store into columns, through the filter and in
 the order of the backlog. A workspace without a task shows the four columns, with **New task**
@@ -68,37 +68,59 @@ backlog into In progress it starts the task, and the card stays where it was
 until the server has started it. In the order by impact, tasks cannot be moved
 within the backlog, since the place would mean nothing.
 
-Under Done stands the archive (`ArchivedTasks.vue`), closed at first and loaded
-in pages, so its size never slows the board down.
+Right below the last card of Done is the line for what is over: **Archived** (`ArchivedTasks.vue`),
+closed at first and loaded in pages, so its size never slows the board down, and beside it
+**Trash** (`TrashDialog.vue`), a small sheet with one line for each task. A board without a Done
+column has the line below all of its tasks.
 
-Below the width of four columns they stand side by side and snap. A phone shows one at a time. It
-has no menu **View**, and the columns by status whatever was chosen in a wide window.
-The names of all of them, with their numbers, are above it (`BoardFrame.vue`): a press brings a
-column into view, and the one in view is marked. A column does not repeat its name there, and
-what can be done with all of its cards stands at its end. The bar keeps the filter, and **New task** is
-the round button over the end of the column.
+Below the width of four columns they stand side by side and snap.
+
+## A phone
+
+At 768px and below, the board is one page that scrolls. It has no tabs, no menu **View**, and the
+columns by status whatever was chosen in a wide window (`board.ts`). `folding.ts` gives the parts in
+their order: Waiting, In progress, Backlog, Done. A part without tasks is not there, and Done is
+closed until somebody opens it. The heading of a part has its name and number and stays at the top
+while its cards scroll by. `BoardFrame.vue` is this page, and also that of a team and of the shown
+board of a server.
+
+Waiting and In progress have cards; Backlog and Done have one line for each task. The next step of a
+card is at its left, and nothing that has to be pressed is at the right, where the round **New task**
+button lies over the page. The page ends below that button (`--foot-room`). A card has no menu: the
+open task has all of it. What is done with the whole of Done, **Archive all**, is in the line with
+**Archived**.
 
 ## Card
 
-From top to bottom, each line only when there is something to say:
+Below its title a card has what the next decision about its task needs. `facts.ts` decides it for
+every layout by the state of the task, and no person chooses single facts:
 
-1. The title, which is the link to the task and covers the card.
-2. Notes with a dot in the color of their tone (`task/notes.ts`): why it waits,
-   why it failed, the verdict of its test, what it waits for, how far the base
-   branch has gone on.
-3. The question or the answer of the agent, or the error.
-4. Tags as quiet text, priority and impact first. A press filters by the tag.
-5. The place in the backlog, the model if it was chosen, the turns,
-   the cost, the age. With a [budget](../../local/budgets.md), what is used of it
-   stands in the place of the cost.
-6. The next step as a button, with the other steps beside it. The rest is in the
-   menu at the top right.
+| State | What the card has |
+|---|---|
+| Backlog | What the task is blocked by, with names, or when it starts |
+| In progress | What is done now (`task/now.ts`) and since when, in whole minutes; a thin bar for a [budget](../../local/budgets.md) |
+| Waiting | The question or the last sentence of its agent (`task/lastWords.ts`), or what has failed; how many requirements are proven; how long the person has been waited for |
+| Done | The size of the change; the branch it went to, "Merged", "Not merged" or "No changes" |
 
-On a phone a tag is not pressed: it is too small for a finger, and the card around it opens.
+A fact is there only where it tells the cards of the board apart (`tells` in `board.ts`): the model
+when the tasks have more than one, the project when there are several, a tag unless all have it.
+What the columns are made of is not repeated on their cards. The age is in the tooltip of the card.
+The state is not written on it, because the column says it.
 
-The state is not written on the card, because the column says it. Color is spent
-on notes, and on the short bar before a tag that a person gave, which has the
-color of its name.
+The step that moves the task forward is a button. A waiting task with something open, that is an
+error, a check that has not passed, a requirement without proof or a question, has none for the
+merge: it is in the menu then. A wait for GitHub or for another task shows that alone, as the person is
+not waited for.
+
+The line below the title has the same height whatever it says, so a card at work does not move the
+others. Large cards have all notes, the text, the spec, the cost and how far the base branch has gone
+on, which is asked of the server only for them.
+
+A routine is a card with the time of its next run. Running, pausing and editing it are in its menu,
+from the same list of actions as those of a task (`task/actions.ts`).
+
+On a phone a tag is not pressed: it is too small for a finger, and the card around it opens. The
+frame of a card changes under a mouse only, since a finger leaves that look behind.
 
 The arrow keys go from card to card, Enter opens one, and the filter finds words
 in the title, the text and the tags, marking them on the card.
@@ -142,6 +164,12 @@ sees and what the server is sent. The scene `board` in
 - Failed tasks stand in Waiting. Both need a person.
 - The arrangements are drawn from the real tasks. A symbol of columns says nothing about one's own
   board, and the drawing shows what a group would do before it is chosen.
+- A phone has no tabs for the columns. They hide what waits behind a press, and most of them are
+  empty most of the time.
+- An empty part is left out on a phone, and an empty column is not left out on a computer: there the
+  columns explain the way of a task and take a card that is dragged.
+- **Merge** is not offered on a card where something is open. The button would invite to accept what
+  nobody has looked at, and a person who has can still find it in the menu.
 - What a card shows is not ticked in a menu. Two sizes are a choice between whole cards.
 - Which finished tasks are shown is chosen where they are, and not among what concerns all tasks.
 - The archive is a part of the Done column and not a filter over it, so archived
