@@ -51,7 +51,7 @@ useLayer(panel, () => narrow.value && over.value, { modal: true, close: () => { 
     </div>
     <PaneEdge v-if="shown && !narrow" :edge="pane.edge" />
     <section class="chat-page__chat" aria-label="Chat">
-      <ConversationView :chat="chats.open" start="What should we work on?" wall />
+      <ConversationView :chat="chats.open" start="What should we work on?" home />
     </section>
   </main>
 </template>

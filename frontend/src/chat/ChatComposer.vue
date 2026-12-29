@@ -21,8 +21,6 @@ import { ENTER, MOD_ENTER, useChatPrefs } from './prefs';
 
 const props = defineProps<{
   chat: string;
-  /** What the empty field asks, on a page where it has no title above it. */
-  asks?: string;
 }>();
 const emit = defineEmits<{ sent: [] }>();
 
@@ -117,7 +115,7 @@ defineExpose({
 <template>
   <div class="composer">
     <p v-if="missing || sending.error.value" class="composer__error" role="alert"><AppIcon name="alert" :size="14" /> {{ missing || sending.error.value }}</p>
-    <FilesField ref="field" v-model="text" v-model:files="files" :of="chat" label="Message" :placeholder="asks ?? 'Message the agent…'" :rows="asks ? 2 : 1" :sources="SOURCES" @keydown="onKeydown">
+    <FilesField ref="field" v-model="text" v-model:files="files" :of="chat" label="Message" placeholder="Message the agent…" :rows="1" :sources="SOURCES" @keydown="onKeydown">
       <template #with><SubjectLine :chat="chat" /></template>
       <AboutLine :chat="chat" />
       <ModelField v-model="prefs.model" :rules="rules.here" class="composer__model" label="Model" />

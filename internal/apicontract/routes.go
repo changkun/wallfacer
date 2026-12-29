@@ -1053,11 +1053,6 @@ var Routes = []Route{
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/wall", Name: "GetWall",
-		Description: "The tasks that landed last, archived ones included, and how many landed in the last seven days.",
-		Tags:        []string{"tasks"},
-	},
-	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/sizes", Name: "ListTaskSizes",
 		Description: "How many files and lines each task has changed. Tasks without a change are left out.",
 		Tags:        []string{"tasks"},

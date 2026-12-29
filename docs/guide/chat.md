@@ -10,17 +10,7 @@ A chat goes on when you leave the page, and every place shows the same messages.
 
 ## Beginning
 
-Above a new chat on the **Chat** page is the wall of the workspace:
-
-- Each brick is a task that has landed. The longer the agents worked on it, the wider it is. Point at a brick to see its title, and press it to open the task.
-- An agent works where a brick is being laid, with the name of the task above it.
-- An amber brick that hangs above its place waits for you, for example for a review.
-- A broken red brick is a task that failed.
-- The blue circle is you.
-
-The number counts the tasks that landed in the last seven days. Archived tasks stay on the wall, deleted ones leave it, and it shows the last 100 to 200.
-
-Below the message field is **Needs you**: the tasks that go no further without you, the one that waits longest first. While there are none, up to four ways to begin are there that fit your project: a review of your changes when there are some that are not committed, an explanation of the project while nobody has asked anything, a bug, what to do next, or a new spec. In a folder without code it is **Start a new project**. When the chat is about a spec, the ways fit the state of the spec. One press sends the question.
+Below the field of a new chat are your tasks: under **Needs you** those that go no further without you, the one that waits longest first, and under **Running** those that agents work on. A press opens one. While there are none, up to four ways to begin are there that fit your project: a review of your changes when there are some that are not committed, an explanation of the project while nobody has asked anything, a bug, what to do next, or a new spec. In a folder without code it is **Start a new project**. When the chat is about a spec, the ways fit the state of the spec. One press sends the question.
 
 Without an account that is ready there is a button instead that leads to the settings where you connect one.
 

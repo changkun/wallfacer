@@ -4791,23 +4791,6 @@ export interface WaitingComputer {
   name: string;
 }
 
-/** wall is what has been built in a workspace. */
-export interface Wall {
-  /** LandedLately counts the tasks that landed in the last seven days. */
-  landed_lately: number;
-  /** Bricks are the tasks that landed last, the first of them first. */
-  bricks: WallBrick[];
-}
-
-/** wallBrick is a task that has landed. */
-export interface WallBrick {
-  id: string;
-  title: string;
-  /** by the agents */
-  worked_ms: number;
-  landed_at: string;
-}
-
 /** watcherHealthEntry is how a watcher stands, as [workspaceState] tells it. */
 export interface WatcherHealth {
   name: string;
