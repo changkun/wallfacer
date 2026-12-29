@@ -1,5 +1,5 @@
-// What a person can choose about how the board shows its tasks, see stores/display.
-import type { View } from '../stores/display';
+// What a person can choose about how the board shows its tasks, see lib/display.
+import type { View } from '../lib/display';
 
 export type GroupBy = 'status' | 'project' | 'person' | 'tag' | 'model' | 'none';
 export type OrderBy = 'hand' | 'newest' | 'changed' | 'cost' | 'impact';

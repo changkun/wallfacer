@@ -1,8 +1,8 @@
 <script setup lang="ts" generic="G extends string, O extends string, P extends string">
-// The button with which a person decides how a page shows what it has, see stores/display. The
+// The button with which a person decides how a page shows what it has, see lib/display. The
 // page says what there is to choose from; what it does not name is not offered.
 import { computed, ref } from 'vue';
-import { toggled, type Finished, type Layout, type View } from '../stores/display';
+import { toggled, type Finished, type Layout, type View } from '../lib/display';
 import AppIcon from './AppIcon.vue';
 import AppSelect from './AppSelect.vue';
 import AppSwitch from './AppSwitch.vue';

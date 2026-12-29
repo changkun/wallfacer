@@ -1,6 +1,7 @@
 import { beforeEach, expect, it } from 'vitest';
 import { settle, stores } from '../../tests/page';
-import { toggled, useDisplay, type View } from './display';
+import type { View } from '../lib/display';
+import { useDisplay } from './display';
 
 const STANDARD: View = { layout: 'board', group: 'status', rows: 'none', order: 'hand', finished: 'all', empty: false, shown: ['tags'] };
 const KEY = 'wallfacer-display:board';
@@ -42,9 +43,4 @@ it('follows what the person chooses in another tab', async () => {
   window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: '{"layout":"list"}', storageArea: localStorage }));
   await settle();
   expect(display.view.value.layout).toBe('list');
-});
-
-it('has one more of the values, or one less, in the order of all', () => {
-  expect(toggled(['a', 'c'], 'b', ['a', 'b', 'c'])).toEqual(['a', 'b', 'c']);
-  expect(toggled(['a', 'c'], 'a', ['a', 'b', 'c'])).toEqual(['c']);
 });

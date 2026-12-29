@@ -1,6 +1,7 @@
 import { beforeEach, expect, it } from 'vitest';
 import { control, press, settle, show, stores } from '../../tests/page';
-import { useDisplay, type View } from '../stores/display';
+import type { View } from '../lib/display';
+import { useDisplay } from '../stores/display';
 import DisplayMenu from './DisplayMenu.vue';
 
 const STANDARD: View = { layout: 'board', group: 'status', rows: 'none', order: 'hand', finished: 'all', empty: false, shown: ['tags'] };
