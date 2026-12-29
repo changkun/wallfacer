@@ -27,14 +27,15 @@ before you merge it.
 ### Before you update
 
 - **Stop Wallfacer.** The first start converts your tasks, chats and settings, and an earlier
-  version that still runs would write over them. See "The first start after this update".
+  version that still runs would write over them. Wallfacer notices one only at its own address.
+  See "The first start after this update".
 - **Finish or cancel the tasks that have begun, if you may want to go back.** This includes
   tasks that failed. Their working copies are converted, and v0.8.0 cannot go on with them.
 - **Save files that git ignores.** The first start deletes the files of tasks that have not
   changed for 7 days. Copy what you need out of `~/.wallfacer/worktrees`; "Working copies" says
   what stays.
-- **Do not rely on limits.** Time, cost and tokens no longer stop a task, not even one that the
-  automation or a routine starts. See "Budgets in place of limits".
+- **Do not rely on limits.** Time, cost and tokens no longer stop a task. See "Budgets in place
+  of limits".
 - **Sign in once more** under **Settings › Models**, if you signed in to Claude or OpenAI in
   the settings of an earlier version. A sign-in from the terminal, an API key and a token of
   `claude setup-token` go on working.
@@ -49,8 +50,8 @@ before you merge it.
   with `pg_dump`, and stop the old server before you start the new one. v0.8.0 does not start
   with a database that this version has changed, and a computer with v0.8.0 gets no comments
   from an updated server.
-- **Two things are on at first.** The computer stays awake while Wallfacer runs, and Wallfacer
-  asks GitHub each day for a newer version. "Settings" says how to switch them off.
+- **Two things are on at first.** The computer stays awake while Wallfacer runs, and GitHub is
+  asked each day for a newer version. "Settings" says how to switch them off.
 - **Change scripts that use the API**; see "API".
 
 ### New names
@@ -78,7 +79,7 @@ before you merge it.
   [Team](https://github.com/changkun/wallfacer/blob/main/docs/guide/team.md).
 
 - **A task has an author and an assignee.** Leave it to whoever takes it, ask a member, or keep
-  it. **Assign…** hands it over with its files, its commits, its pull request and its messages.
+  it. **Assign…** hands it over with its files, commits, pull request and messages.
 
 - **The server stores what the others have to read**: open tasks with their files and messages,
   projects, notes that you share, and comments on specs with the answers of agents. Code,
@@ -88,7 +89,7 @@ before you merge it.
   a repository get the comments on its specs. In v0.8.0 every member of the organization saw
   the tasks of a shown workspace.
 
-- **Wallfacer checks this once an hour with your git credentials**, and puts a small reference
+- **Wallfacer checks this once an hour with your git credentials**, and puts a reference
   `refs/wallfacer/access/…` into each repository for it. To share a board you have to be able
   to push there.
 
@@ -97,10 +98,10 @@ before you merge it.
   automation waits until you have read it.
 
 - **A project has a lead, and a board an owner.** They can take a task from somebody and close
-  a project. Everything else is open to all who see the board.
+  a project.
 
-- **A computer can join several organizations**, also at different servers. Each workspace
-  belongs to one of them or only to you. Until now, joining a second one ended the first.
+- **A computer can join several organizations**, also at different servers. Until now, joining
+  a second one ended the first.
 
 - **A workspace that you already show stays shown** until you share it or press **Hide**. No
   other one can be shown.
@@ -115,12 +116,11 @@ before you merge it.
   makes releases. See
   [Rules](https://github.com/changkun/wallfacer/blob/main/docs/guide/rules.md).
 
-- **A person can bypass a rule and give the reason.** This is possible for merging, the review
-  by an agent and releases. The reason goes into the commit or the tag, and an owner can switch
-  it off.
+- **A person can bypass a rule and give the reason**, which goes into the commit or the tag. An
+  owner can switch this off.
 
 - **Owners see what each member spends in a month** on work in these repositories, and members
-  see their own. An owner can switch this off.
+  see their own.
 
 - **A computer with v0.8.0 or older does not follow the rules.** **Computers**, on the page of
   the organization, shows which do.
@@ -131,24 +131,22 @@ before you merge it.
   have one field for it. You can enter one that is not in the list by its name.
 
 - **One account is enough, whichever it is.** Claude Code had to be installed before. Reviews,
-  steps and costs work with every account, and `wallfacer doctor` lists what is missing for
-  each account.
+  steps and costs work with every account.
 
 - **Settings › Models takes the place of Harness.** It has the default model, and a row for
   each account with **Sign in**, **Test** and the fields for a key. Other models for reviews
   and titles are set in `~/.wallfacer/.env`, and shown here once they are.
 
-- **Titles, summaries and commit messages cost much less.** They run on the small model of your
-  account, unless you set another one.
+- **Titles, summaries and commit messages cost much less**, because a small model of your
+  account writes them.
 
 - **A sign-in lasts.** **Sign in** starts Claude Code or Codex, which keep it and renew it.
   Until now it ended within hours.
 
 - **A key from the environment of the terminal no longer counts before your sign-in.** Runs
-  were paid with it until now. To go on with it, save it in the settings; **Remove** takes a
-  saved key away.
+  were paid with it until now. To go on with it, save it in the settings.
 
-- **The API key and the API base URL of OpenAI reach Codex.** They did not before.
+- **The API key and the API base URL of OpenAI now reach Codex.**
 
 - **The harness Topos is no longer offered.** A task or an agent that has it keeps it. As the
   default in the settings it becomes Claude.
@@ -168,8 +166,7 @@ before you merge it.
 - **To keep costs down**, set a limit at the provider of your model, or have fewer agents work
   at the same time. Reviews have no limit of tokens any more.
 
-- **An agent that prints nothing for two hours is stopped.** The task then waits, and you
-  continue it with **Resume**.
+- **An agent that prints nothing for two hours is stopped**, and its task waits for **Resume**.
 
 ### Tasks and the board
 
@@ -209,11 +206,11 @@ before you merge it.
   have passed, with the version and notes that **Release…** suggests.
 
 - **Fix takes the place of Repair and Revise.** It sends the agent failed checks, conflicts and
-  reviews on GitHub, and stops when the agent has had its turns without you.
+  reviews on GitHub, until it has had its turns without you.
 
-- **Merge brings the work up to date first**, so **Catch up** is gone; **Sync** on a task
+- **Merge brings the work up to date first**, so **Catch up** is gone. **Sync** on a task
   stays. It leaves work to you that has something not checked, or that changes files which you
-  have named on the page **Shipping** of the settings of the workspace, such as `migrations/`.
+  have named, such as `migrations/`.
 
 - **A switch is shown only when it can do something.** See
   [Automation](https://github.com/changkun/wallfacer/blob/main/docs/guide/automation.md).
@@ -230,9 +227,9 @@ before you merge it.
 - **Its tabs are Overview, Activity and Changes**, and **Preview** once there are changes.
   Activity has what was in History and Timeline, and Overview what was in Verification.
 
-- **You see what the agent does now**, on the card with the minutes and a thin bar for the
-  budget. In the task, each step shows a command with its output, a change line by line, or the
-  error that it had.
+- **You see what the agent does now**, on the card with the minutes and a bar for the budget.
+  In the task, each step shows a command with its output, a change line by line, or the error
+  that it had.
 
 - **A task is summarized when it stops**, and no longer every few minutes. The setting for that
   is gone.
@@ -250,8 +247,7 @@ before you merge it.
 - **Hooks also run after a merge and after a release**, for example to deploy. A failed one
   leaves the task done, and **Rerun** repeats it.
 
-- **A hook can be an agent** with your instructions, such as "Check that every new option is
-  documented".
+- **A hook can be an agent** with your instructions.
 
 - **A repository can bring its hooks in `neutron.yaml`.** Nothing in it runs before you have
   allowed it on your computer, and a changed file asks again. See
@@ -261,12 +257,10 @@ before you merge it.
 
 - **Other agents can review the work before it is merged.** Choose how on the page **Hooks** of
   the settings of a workspace: **One** is one reviewer, in **Consensus** several look at the
-  work independently and vote, and in **Debate** reviewer and author answer each other. A
-  repository can have its own choice. See
+  work independently and vote, and in **Debate** reviewer and author answer each other. See
   [Review](https://github.com/changkun/wallfacer/blob/main/docs/guide/workspaces.md#review).
 
-- **Work that does not pass goes back to its agent**, and is then reviewed again. Each problem
-  is one sentence with its file and line, and with what the agent answered. After three
+- **Work that does not pass goes back to its agent**, and is then reviewed again. After three
   attempts the task waits for you, and you can merge it all the same.
 
 - **No second agent tests the work any more.** **Test** is gone from tasks and from the
@@ -279,9 +273,9 @@ before you merge it.
 
 ### Preview
 
-- **Preview starts the app from the working copy of a task**, so that you can try a change
-  before you merge it. Wallfacer suggests the command, and you save it once for the workspace.
-  See [Preview](https://github.com/changkun/wallfacer/blob/main/docs/guide/preview.md).
+- **Preview starts the app from the working copy of a task**, to try a change before you merge
+  it. Wallfacer suggests the command, and you save it once for the workspace. See
+  [Preview](https://github.com/changkun/wallfacer/blob/main/docs/guide/preview.md).
 
 ### Comments
 
@@ -305,10 +299,11 @@ before you merge it.
   change the first. The notes have a line for each task and each fix, and leave out chores.
 
 - **How work ships is two choices, Merge and Release**, on the page **Shipping** of the
-  settings of a workspace.
+  settings of a workspace. **Approval** there records in each commit who approved the work and
+  what checked it.
 
-- **Create pull request on a task does all of it**, also in a workspace that uses none: it
-  commits, pushes the branch and opens the pull request.
+- **Create pull request on a task commits the work, pushes the branch and opens the pull
+  request**, also in a workspace that uses none.
 
 - **You can review pull requests of others.** With **Agent review**, agents look for problems
   first, and you keep or drop each one. Nothing is posted until you press **Approve**, **Send
@@ -321,9 +316,6 @@ before you merge it.
 - **A press on a commit shows its task and its files**, each with the size of the change. A new
   Markdown file is shown formatted.
 
-- **Commits can record who approved the work**, and what checked it. Switch on **Approval**
-  where Merge and Release are set.
-
 - **New commits of a remote are found every three minutes**, on any host. **Pull**, **Push**
   and **Rebase** are under the name of the workspace. See
   [Shipping](https://github.com/changkun/wallfacer/blob/main/docs/guide/shipping.md).
@@ -331,15 +323,13 @@ before you merge it.
 ### Working copies
 
 - **Tasks leave your repository alone.** Each works in a copy that shares only the history.
-  Until now an agent that ran `git stash pop` or `git config` could change your stash and your
-  settings.
+  Until now an agent could change your stash and your git settings.
 
 - **The branch of a task is only in its copy**, `~/.wallfacer/worktrees/<task>/<folder>`; push
   it from there. The first start removes the branches `task/…` from your repository, except one
   that is checked out or has commits that are nowhere else.
 
-- **You can pull, rebase and switch branches while tasks are at work.** It is refused only
-  while work is merged in the same repository.
+- **You can pull, rebase and switch branches while tasks are at work.**
 
 - **The files of a copy are deleted after 7 days without a change**, and written again when the
   task goes on. What git ignores does not come back, such as installed packages. A copy with a
@@ -377,8 +367,7 @@ before you merge it.
 - **`/condense` clears the archive.** It keeps the ideas of archived specs in `specs/ideas.md`
   and deletes their files; **Undo** brings them back.
 
-- **A spec that depends on a missing file is not dispatched.** Its task started without waiting
-  before.
+- **A spec that depends on a missing file is not dispatched.**
 
 ### Chat and search
 
@@ -386,11 +375,10 @@ before you merge it.
   a button. While there is none, it has ways to begin that fit your project. They are also
   commands: `/explain`, `/find-bug`, `/next`, `/review` and `/begin`.
 
-- **An answer can propose tasks.** **Start** below it makes one and starts it, and the line
-  then shows its state.
+- **An answer can propose tasks.** **Start** below it makes one and starts it.
 
 - **`Cmd+K` also finds notes, events, files, agents and workflows.** What contains your words
-  comes first, with the words marked.
+  comes first, and they are marked.
 
 ### Agents and workflows
 
@@ -407,22 +395,19 @@ before you merge it.
 - **An agent can send the work back** to an earlier one, up to 10 times.
 
 - **Every agent gets the task and the answers of all agents before it**, unless you limit that.
-  Before, it got the task or one answer.
 
 - **Agents that share out the work wait for your review**, like all others. Before, they needed
   an API key for Claude, and their work was merged at once.
 
-- **Title, Oversight and Commit message are no longer steps.** They still work for every task.
-  Such a step in your files is not read, and your files stay as they are.
+- **Title, Oversight and Commit message are no longer steps.** They still work for every task,
+  and such a step in your files is not read.
 
 ### Projects
 
 - **A workspace can have several projects**, one for each goal. The board, the plan, the chat
-  and the notes show one of them or all. **New project…** is in the menu of workspaces, and
-  without one nothing changes.
+  and the notes show one of them or all. **New project…** is in the menu of workspaces.
 
-- **The agents of a project know its goal, tasks, specs and notes.** Of other projects they
-  know only which tasks are open. See
+- **The agents of a project know its goal, tasks, specs and notes.** See
   [Projects](https://github.com/changkun/wallfacer/blob/main/docs/guide/projects.md).
 
 ### Files, pages and whiteboard
@@ -451,9 +436,7 @@ before you merge it.
   without another press. One made before transcription was set up follows once it is.
 
 - **What there is to do is in the note.** **Task** or **Spec** at the end of an entry makes one
-  of it, and the entry then shows its state.
-
-- **The week fits the window** and shows every run of a routine as a small icon.
+  of it.
 
 - **A routine is written in the window of a new task**, with **Repeat**. The menu of its card
   has **Run**, **Pause** and **Edit**. The list of routines shows what each last run brought,
@@ -474,18 +457,17 @@ before you merge it.
 
 ### Look
 
-- **The logo and the colors are new.** **Graphite**, the usual choice, has clear greys,
-  **Midnight** a dark blue sidebar and **Wine** a dark red one. Paper, Amber, Rose and Copper
-  are gone; whoever had one of them sees Graphite.
+- **The logo and the colors are new.** The themes are **Graphite**, **Midnight** and **Wine**.
+  Paper, Amber, Rose and Copper are gone; whoever had one sees Graphite.
 
 - **In the map and in diagrams the wheel moves the view.** With **Ctrl** or **⌘** it zooms. The
   text below a diagram no longer jumps when it is drawn.
 
 ### Settings
 
-- **The settings of a workspace are pages of Settings**, in a group with its name that also has
-  **Analytics**. **Connections** has GitHub, Linear and the calendars, and **This computer**
-  the storage, the backup and the version.
+- **The settings of a workspace are pages of Settings**, together with **Analytics**.
+  **Connections** has GitHub, Linear and the calendars, and **This computer** the storage, the
+  backup and the version.
 
 - **What nearly nobody changes is shown only where it was changed.** **Tests at the same
   time**, **Turns without you** and **Agents know the notes** are set in
@@ -499,9 +481,9 @@ before you merge it.
   Switch it off with **Prevent sleep** in **Settings › Execution**, or with
   `WALLFACER_KEEP_AWAKE=false` in `~/.wallfacer/.env`.
 
-- **Wallfacer shows when there is a newer version**, with the command that installs it. For
-  this it asks GitHub once a day and sends nothing about you.
-  `WALLFACER_LOOK_FOR_UPDATES=false` in `~/.wallfacer/.env` ends that.
+- **Wallfacer shows when there is a newer version**, with the command that installs it. It asks
+  GitHub once a day and sends nothing about you; `WALLFACER_LOOK_FOR_UPDATES=false` in
+  `~/.wallfacer/.env` ends that.
 
 ### Backup
 
@@ -549,15 +531,12 @@ before you merge it.
 
 - **`wallfacer web` with an unknown word is an error.** It started a server before.
 
-- **One person can own 50 organizations**, and one organization can have 200 open invitations.
-
 ### Windows
 
 - **The terminal works on Windows**, from Windows 10 1809. It opens PowerShell, or the shell
-  that the environment variable `SHELL` names.
+  that `SHELL` names.
 
-- **Tasks begin and are merged faster**, and stopping one also ends the programs that its agent
-  started.
+- **Stopping a task also ends the programs that its agent started.**
 
 ### Security
 
@@ -584,8 +563,8 @@ before you merge it.
 
 ### Fixed
 
-- **The switches of the automation on the board can be pressed again.** In v0.8.0 a switch did
-  change, but the page showed an error and then an empty board.
+- **The switches of the automation on the board can be pressed again.** In v0.8.0 the page
+  showed an error and then an empty board.
 
 - **A review and a merge count only for the work that they looked at.** When the agent went on
   meanwhile, its new work could be merged unseen.
@@ -593,32 +572,24 @@ before you merge it.
 - **A task goes on when the branch that it works for was deleted.** Each turn ended as failed
   before.
 
-- **A task whose merge met a conflict waits for you.** Where pull requests merge themselves, it
-  could go back into the queue, and the reason was gone.
+- **A task whose merge met a conflict waits for you.** It could go back into the queue before.
 
 - **A loss of power no longer takes a new task** or the list of workspaces.
 
 - **Long tasks and chats stay quick**, and a slow repository no longer holds up the other
   workspaces.
 
-- **A message that you had not sent is kept** when you write one in another tab of the browser.
-
-- **All comments of a team arrive**, also those that were written at the same moment or while a
-  computer connected.
+- **All comments of a team arrive.** Some were lost before.
 
 - **Ctrl-C also ends the agents in `wallfacer run | tee wallfacer.log`.**
 
-- **Your git settings no longer confuse Wallfacer.** Paths and lines were wrong with
-  `diff.mnemonicPrefix` or a `textconv` filter, and commits did not always have the name that
-  git has for the repository.
+- **Your git settings no longer confuse Wallfacer**, such as `diff.mnemonicPrefix`, a
+  `textconv` filter or a name that is set for one repository.
 
-- **Wallfacer works in your folders when a git hook or an alias starts it**, and no longer in
-  the repository of that command.
+- **Wallfacer works in your folders when a git hook or an alias starts it.**
 
 - **A commit that you took out of your branch does not come back** with the merge of a task
   that began on it.
-
-- **The installation script works where many people share one internet address.**
 
 ### The first start after this update
 
@@ -626,9 +597,6 @@ before you merge it.
   and settings. The files that change are kept in `~/.wallfacer/before-migration-…`, except the
   working copies of tasks. See
   [After an update](https://github.com/changkun/wallfacer/blob/main/docs/guide/configuration.md#after-an-update).
-
-- **Wallfacer does not start while an earlier version runs at its address**, by default
-  `:8080`. One at another address is not noticed, so stop it yourself.
 
 - **Settings that named a harness name a model now.** `pi` and `opencode` become the account
   `others`, which takes OpenCode when it is installed. An old name that you write into `.env`
@@ -681,8 +649,7 @@ These fields have changed:
 | Tasks | `lineage`, `schema_version`, `refine_sessions`, `current_refinement`, `truncated_turns`, `last_fetch_error`, `last_fetch_error_at`, `pending_test_feedback` | Nothing |
 | Events of a task | `feedback` | `message`, also in older tasks |
 | Pull request of a task | `branch_on_github` | `offered` |
-| Tasks and routines | `custom_pass_patterns`, `custom_fail_patterns` | Nothing |
-| Routines | `spawn_kind` | Nothing |
+| Tasks and routines | `custom_pass_patterns`, `custom_fail_patterns`, `spawn_kind` | Nothing |
 | Workflows | `agentic` | Nothing; a workflow with it is refused |
 | Agents | `test`, which was built in | Nothing |
 | Automation | `autotest`, `review` | `hooks` of the workspace |
@@ -698,7 +665,7 @@ These fields have changed:
 | `/api/config` | `default_model`, `default_sandbox`, `sandboxes` and the other fields about harnesses | `model`, `models` |
 | `/api/config` | `review_supported` | `debate_supported` |
 | `/api/env` | `default_model`, `title_model`, `codex_default_model`, `codex_title_model`, `default_sandbox`, `sandbox_by_activity` | `model`, `review_model`, `small_model` |
-| `/api/env` | `max_test_parallel_tasks` | `max_checks`, which is absent while it is the default; 0 resets it |
+| `/api/env` | `max_test_parallel_tasks` | `max_checks`; absent while it is the default, and 0 resets it |
 | `/api/env` | `review_forks`, `review_rounds`, `review_cost_cap`, `oversight_interval`, `archived_tasks_per_page` | Nothing |
 | `POST /api/env/test` | `sandbox` | `account` |
 | `…/git/open-folder` | `path` | `workspace` |
