@@ -38,13 +38,13 @@ onMounted(() => field.value?.select());
 
 <template>
   <form class="specs-folder" :aria-label="moves ? 'Move specs to repository' : 'Specs folder'" @submit.prevent="save" @keydown.esc.stop="emit('close')">
-    <input ref="field" v-model="folder" class="field mono" type="text" aria-label="Folder" placeholder="docs/specs" autocomplete="off" spellcheck="false">
+    <input ref="field" v-model="folder" class="field" type="text" aria-label="Folder" placeholder="docs/specs" autocomplete="off" spellcheck="false">
     <button type="button" class="btn quiet" @click="emit('close')">Cancel</button>
     <button type="submit" class="btn" :disabled="saving.busy() || !folder.trim()">{{ moves ? `Move ${plural(kept, 'spec')}` : 'Save' }}</button>
     <div v-if="saving.error.value" class="specs-folder__error" role="alert">
       {{ saving.error.value }}
       <ul v-if="taken.length">
-        <li v-for="file in taken.slice(0, 5)" :key="file" class="mono">{{ file }}</li>
+        <li v-for="file in taken.slice(0, 5)" :key="file">{{ file }}</li>
         <li v-if="taken.length > 5">{{ plural(taken.length - 5, 'more', 'more') }}</li>
       </ul>
     </div>
@@ -61,10 +61,6 @@ onMounted(() => field.value?.select());
 .field {
   flex: 1 1 160px;
   min-width: 0;
-}
-.mono {
-  font-family: var(--font-mono);
-  font-size: var(--fs-sm);
 }
 .specs-folder__error {
   flex: 1 1 100%;
