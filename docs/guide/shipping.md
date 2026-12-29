@@ -17,7 +17,7 @@ With several repositories, press one to see it. The page opens with one that fai
 | Tab | What it has |
 |---|---|
 | **Unreleased** | The tasks and pull requests on their way, those of others, and the commits that no release has yet. If your project makes no releases, the tab has all commits. |
-| **Releases** | The last deployment to each environment and the versions, each with a bar of its features, fixes and other kinds of commits if your messages begin with one, such as `fix:`. Press a version to see its commits, the workflows that it started, and the [hooks](workspaces.md#after-merging-and-after-a-release) that ran after it. |
+| **Releases** | The last deployment to each environment and the versions, each with a bar of its features, fixes and other kinds of commits if your messages begin with one, such as `fix:`. Press a version to see its commits, the workflows that it started, and the [hooks](workspaces.md#after-merging-and-after-release) that ran after it. |
 | **Errors** | The errors of the released app that are being repaired or are old, once you [connected a source](#in-production) |
 
 The commits of a task are one row, wherever it stands. A row says only what is missing: **Not tested** or **Not approved** (see [Who approved a change](#who-approved-a-change)). The filter above the rows shows only those.
