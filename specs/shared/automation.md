@@ -1,6 +1,6 @@
 ---
 title: What Runs by Itself
-status: drafted
+status: complete
 depends_on:
   - specs/shared/task-hooks.md
   - specs/intent/shipping.md
