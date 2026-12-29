@@ -2,16 +2,12 @@
 // The task that the address names, over the page that it was opened on. That page is still there
 // below it, as it was left. Whoever shows both hides the page while the address names a task
 // (taskIn), and has nothing of it in the bar.
-//
-// The way back leads to where the person came from, which can be another page: from one task to
-// the next it stays the same, and Back of the browser goes through the tasks one by one.
-import { computed, shallowRef, watch } from 'vue';
+import { computed, watch } from 'vue';
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router';
 import { taskIn } from '../../lib/links';
-import { pageOf } from '../../shell/nav';
+import { useCameFrom } from '../../shell/cameFrom';
 import { useTaskStore } from '../../stores/tasks';
 import { reason } from '../../ui/action';
-import { useOneThing } from '../../ui/bar';
 import { useDialogStore } from '../../ui/dialog';
 import LoadingLines from '../../ui/LoadingLines.vue';
 import TaskPage from './TaskPage.vue';
@@ -26,27 +22,12 @@ const task = computed(() => (id.value ? tasks.find(id.value) : null));
 const tab = computed(() => (typeof route.query.tab === 'string' ? route.query.tab : ''));
 const showTab = (to: string) => router.replace({ path: route.path, query: { ...route.query, tab: to } });
 
-/** The address before this one in the history of the tab. A reload keeps it. */
-const before = () => { const at = router.options.history.state.back; return typeof at === 'string' ? at : ''; };
-/** Where the person came from, unless it was from outside of the console. */
-const from = shallowRef('');
-watch(id, (now, was) => {
-  const at = before();
-  if (!now || !was) from.value = '';
-  if (now && at && !taskIn(router.resolve(at))) from.value = at;
-}, { immediate: true, flush: 'sync' });
-
 /** The page below the task, with nothing open. */
 const below = computed((): RouteLocationRaw => {
   const { task: _task, tab: _tab, ...query } = route.query;
   return { path: route.path, query };
 });
-function leave() {
-  if (from.value && from.value === before()) router.back();
-  else void router.replace(from.value || below.value);
-}
-const page = computed(() => pageOf(from.value ? router.resolve(from.value) : route));
-useOneThing(() => (id.value ? { label: page.value?.label ?? 'Back', to: from.value || below.value, over: true, leave } : undefined));
+const { leave } = useCameFrom({ id: () => id.value, isOne: (to) => !!taskIn(to), below: () => below.value });
 
 watch(id, async (now) => {
   if (!now) return;
