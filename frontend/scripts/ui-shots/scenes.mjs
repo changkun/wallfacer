@@ -524,11 +524,19 @@ async function changeBoth(page) {
   });
   await button(page, 'Compare').waitFor();
 }
-const openNote = (name) => (page) => page.getByRole('link', { name }).first().click();
+const openNote = (name) => async (page) => {
+  await page.getByRole('link', { name }).first().click();
+  await page.getByRole('textbox', { name: 'Text', exact: true }).waitFor(); // The note is asked for only now.
+};
+/** Tomorrow in the week, which can be the next one. A phone shows one day of it. */
+async function toTomorrow(page) {
+  const tomorrow = new Date(Date.now() + 86_400_000);
+  if (tomorrow.getDay() === 0) await press('Next week')(page);
+  await pressIfShown(new RegExp(`^${tomorrow.toLocaleDateString('en-US', { weekday: 'long' })}, `))(page);
+}
 /** Writes into the open note while its file is changed by somebody else. */
 async function changeNote(page) {
   const text = page.getByRole('textbox', { name: 'Text', exact: true });
-  await text.waitFor();
   await page.evaluate(async () => {
     const headers = { Authorization: `Bearer ${window.__WALLFACER__.serverApiKey}` };
     const { workspaces: [{ org, id }] } = await (await fetch('/api/workspaces', { headers })).json();
@@ -816,7 +824,7 @@ export const SCENES = {
   schedule: { at: '/schedule', open: press(/Talk to an accountant/) },
   'schedule-task': { at: '/schedule', open: press(/Look at the release/) },
   'schedule-week': { at: '/schedule?tab=week' },
-  'schedule-week-open': { at: '/schedule?tab=week', open: press(/Talk to an accountant/) },
+  'schedule-week-open': { at: '/schedule?tab=week', open: steps(toTomorrow, press(/Talk to an accountant/)) },
   'schedule-found': {
     at: '/board', settle: 900,
     open: steps(search, (page) => page.keyboard.type('library'), (page) => page.getByRole('row', { name: /Go meetup/ }).waitFor(), keys('Enter')),
