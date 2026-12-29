@@ -6,6 +6,7 @@ import type { Project, SpecNode } from '../api/types';
 import { getStored, removeStored, setStored } from '../lib/storage';
 import { call, type BodyOf } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
+import type { Head } from '../ui/groups';
 
 export const FIRST = '';
 export const ALL = '*';
@@ -63,6 +64,10 @@ export const useProjectsStore = defineStore('projects', () => {
 
   /** The project whose work is shown, or ALL. */
   const view = computed(() => (several.value && find(asked.value) ? asked.value : ALL));
+  /** Whether the work of several is shown together, so that it can be put into groups by them. */
+  const together = computed(() => several.value && view.value === ALL);
+  /** What stands over the work of one. */
+  const headOf = (id: string): Head => { const name = find(id)?.name ?? 'Project'; return { id, name, tile: name }; };
   /** Grows when the person chooses what is shown. */
   const choices = ref(0);
   function show(id: string) {
@@ -102,5 +107,5 @@ export const useProjectsStore = defineStore('projects', () => {
   const handOn = (id: string, person: string) => call('POST /projects/{project}/lead', { project: named(id), body: { person } });
   const take = (id: string, work: Work) => call('POST /projects/{project}/work', { project: named(id), body: work });
 
-  return { all, open, closed, several, find, view, choices, show, shown, shows, forNew, nameOf, nameBeside, editing, tell, create, change, handOn, take };
+  return { all, open, closed, several, find, view, together, headOf, choices, show, shown, shows, forNew, nameOf, nameBeside, editing, tell, create, change, handOn, take };
 });

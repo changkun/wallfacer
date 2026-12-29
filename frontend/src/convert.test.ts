@@ -35,10 +35,15 @@ describe('what an earlier version has kept in the browser', () => {
     expect(getStored('wallfacer-panel-height')).toBeNull();
   });
 
-  it('has another name for the specs that are open', () => {
-    setStored('wallfacer-spec-filter', 'incomplete');
+  it.each([
+    [{ 'wallfacer-spec-filter': 'incomplete' }, { status: 'open' }],
+    [{ 'wallfacer-spec-filter': 'archived', 'wallfacer-plan-view': 'map' }, { layout: 'map', archived: true }],
+    [{ 'wallfacer-spec-filter': 'all', 'wallfacer-plan-view': 'list' }, null],
+  ])('has the choices of the plan in one place: %j', (before, after) => {
+    Object.entries(before).forEach(([key, value]) => setStored(key, value));
     convertKept();
-    expect(getStored('wallfacer-spec-filter')).toBe('open');
+    expect(JSON.parse(getStored('wallfacer-display:plan') ?? 'null')).toEqual(after);
+    expect(Object.keys(before).map(getStored)).toEqual(Object.keys(before).map(() => null));
   });
 
   it('has what was not saved of the only drawing, which is the first one now', () => {
