@@ -37,19 +37,19 @@ func fixture() ([]spec.NodeResponse, []store.Task) {
 			Children: []string{"specs/x/parent/childA.md", "specs/x/parent/childB.md"},
 			IsLeaf:   false,
 			Depth:    0,
-			Spec:     &spec.Spec{Title: "Parent", Status: spec.StatusValidated},
+			Spec:     spec.Spec{Title: "Parent", Status: spec.StatusValidated},
 		},
 		{
 			Path:   "specs/x/parent/childA.md",
 			IsLeaf: true,
 			Depth:  1,
-			Spec:   &spec.Spec{Title: "Child A", Status: spec.StatusValidated},
+			Spec:   spec.Spec{Title: "Child A", Status: spec.StatusValidated},
 		},
 		{
 			Path:   "specs/x/parent/childB.md",
 			IsLeaf: true,
 			Depth:  1,
-			Spec: &spec.Spec{
+			Spec: spec.Spec{
 				Title:            "Child B",
 				Status:           spec.StatusValidated,
 				DependsOn:        []string{"specs/x/parent/childA.md"},
@@ -130,8 +130,8 @@ func TestBuild_AvailableActions(t *testing.T) {
 }
 
 func TestSpecActions_PerState(t *testing.T) {
-	leaf := func(st spec.Status, dispatched bool) *spec.Spec {
-		s := &spec.Spec{Status: st}
+	leaf := func(st spec.Status, dispatched bool) spec.Spec {
+		s := spec.Spec{Status: st}
 		if dispatched {
 			s.DispatchedTaskID = new(t1.String())
 		}
@@ -139,7 +139,7 @@ func TestSpecActions_PerState(t *testing.T) {
 	}
 	cases := []struct {
 		name     string
-		s        *spec.Spec
+		s        spec.Spec
 		isLeaf   bool
 		expected []string
 	}{
@@ -175,7 +175,7 @@ func TestSpecActions_RespectLifecycleMachine(t *testing.T) {
 		ActionUnarchive:     spec.StatusDrafted,
 	}
 	for _, st := range spec.ValidStatuses() {
-		for _, act := range specActions(&spec.Spec{Status: st}, true) {
+		for _, act := range specActions(spec.Spec{Status: st}, true) {
 			to, ok := target[act]
 			if !ok {
 				continue // dispatch/undispatch/unstale: not a single fixed edge
@@ -257,10 +257,10 @@ func TestBuild_CriticalPathIgnoresContainmentStar(t *testing.T) {
 	// A parent with many dependency-less children has no real dependency chain;
 	// containment hops must not fabricate one.
 	specs := []spec.NodeResponse{
-		{Path: "p.md", Children: []string{"a.md", "b.md", "c.md"}, Spec: &spec.Spec{Status: spec.StatusDrafted}},
-		{Path: "a.md", IsLeaf: true, Spec: &spec.Spec{Status: spec.StatusDrafted}},
-		{Path: "b.md", IsLeaf: true, Spec: &spec.Spec{Status: spec.StatusDrafted}},
-		{Path: "c.md", IsLeaf: true, Spec: &spec.Spec{Status: spec.StatusDrafted}},
+		{Path: "p.md", Children: []string{"a.md", "b.md", "c.md"}, Spec: spec.Spec{Status: spec.StatusDrafted}},
+		{Path: "a.md", IsLeaf: true, Spec: spec.Spec{Status: spec.StatusDrafted}},
+		{Path: "b.md", IsLeaf: true, Spec: spec.Spec{Status: spec.StatusDrafted}},
+		{Path: "c.md", IsLeaf: true, Spec: spec.Spec{Status: spec.StatusDrafted}},
 	}
 	g := Build(specs, nil, false)
 	if len(g.CriticalPath) != 0 {
@@ -273,7 +273,7 @@ func TestBuild_ArchivedExcludedByDefault(t *testing.T) {
 	specs = append(specs, spec.NodeResponse{
 		Path:   "specs/x/old.md",
 		IsLeaf: true,
-		Spec:   &spec.Spec{Title: "Old", Status: spec.StatusArchived},
+		Spec:   spec.Spec{Title: "Old", Status: spec.StatusArchived},
 	})
 	tasks = append(tasks, store.Task{ID: t4, Title: "Archived task", Status: store.TaskStatusDone, Archived: true})
 
@@ -300,7 +300,7 @@ func TestBuild_ArchivedExcludedByDefault(t *testing.T) {
 
 func TestBuild_SkipsDocNodes(t *testing.T) {
 	specs := []spec.NodeResponse{
-		{Path: "specs/readme.md", IsLeaf: true, Spec: &spec.Spec{Doc: true}},
+		{Path: "specs/readme.md", IsLeaf: true, Spec: spec.Spec{Doc: true}},
 	}
 	g := Build(specs, nil, false)
 	if len(g.Nodes) != 0 {
@@ -313,7 +313,7 @@ func TestBuild_DanglingEdgesDropped(t *testing.T) {
 	// absent task; a dispatch points at an absent task. None should produce an
 	// edge.
 	specs := []spec.NodeResponse{
-		{Path: "specs/a.md", IsLeaf: true, Spec: &spec.Spec{
+		{Path: "specs/a.md", IsLeaf: true, Spec: spec.Spec{
 			Status:           spec.StatusValidated,
 			DependsOn:        []string{"specs/missing.md"},
 			DispatchedTaskID: new(t4.String()),
@@ -333,7 +333,7 @@ func TestBuild_DanglingEdgesDropped(t *testing.T) {
 func TestBuild_SamePathInTwoFolders(t *testing.T) {
 	at := func(folder, path string, s spec.Spec) spec.NodeResponse {
 		s.Status = spec.StatusValidated
-		return spec.NodeResponse{Path: path, Workspace: folder, IsLeaf: true, Spec: &s}
+		return spec.NodeResponse{Path: path, Workspace: folder, IsLeaf: true, Spec: s}
 	}
 	after := spec.Spec{DependsOn: []string{"specs/a.md"}}
 	g := Build([]spec.NodeResponse{

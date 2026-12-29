@@ -3666,7 +3666,7 @@ export interface SpecNode {
   /** empty for the first one of the workspace */
   project?: string;
   path: string;
-  spec: SpecHeader | null;
+  spec: SpecHeader;
   children: string[];
   is_leaf: boolean;
   depth: number;

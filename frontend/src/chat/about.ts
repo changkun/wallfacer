@@ -86,7 +86,7 @@ const specName = (path: string) => (/(^|\/)README\.md$/.test(path) ? 'The roadma
 export function useSpecNames() {
   const specs = useSpecStore();
   // The server takes a path for the first folder that has it.
-  const names = computed(() => new Map(specs.tree.toReversed().map((n) => [n.path, n.spec?.title || 'A spec without a title'])));
+  const names = computed(() => new Map(specs.tree.toReversed().map((n) => [n.path, n.spec.title || 'A spec without a title'])));
   return { names, nameOf: (path: string) => names.value.get(path) ?? specName(path) };
 }
 

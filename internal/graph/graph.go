@@ -134,7 +134,7 @@ func Build(specs []spec.NodeResponse, tasks []store.Task, includeArchived bool) 
 
 	// --- spec nodes + spec edges ---
 	specs = slices.DeleteFunc(slices.Clone(specs), func(n spec.NodeResponse) bool {
-		return n.Spec == nil || n.Spec.Doc || (n.Spec.Status == spec.StatusArchived && !includeArchived)
+		return n.Spec.Doc || (n.Spec.Status == spec.StatusArchived && !includeArchived)
 	})
 	foldersOf := make(map[string][]string, len(specs)) // path → the folders that have it
 	for _, n := range specs {
@@ -241,10 +241,7 @@ func Build(specs []spec.NodeResponse, tasks []store.Task, includeArchived bool) 
 // Maintenance verbs (mark-stale, archive) are intentionally omitted from the
 // inline menu — they stay available via Plan and the transition API — to keep
 // the node menu focused on the pipeline flow.
-func specActions(s *spec.Spec, isLeaf bool) []string {
-	if s == nil {
-		return nil
-	}
+func specActions(s spec.Spec, isLeaf bool) []string {
 	can := func(to spec.Status) bool { return spec.StatusMachine.CanTransition(s.Status, to) }
 	dispatched := s.DispatchedTaskID != nil
 
@@ -280,7 +277,7 @@ func specActions(s *spec.Spec, isLeaf bool) []string {
 // specLabel prefers the spec title, falling back to the path so a titleless
 // spec still reads.
 func specLabel(n spec.NodeResponse) string {
-	if n.Spec != nil && n.Spec.Title != "" {
+	if n.Spec.Title != "" {
 		return n.Spec.Title
 	}
 	return n.Path

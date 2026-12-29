@@ -26,7 +26,7 @@ type NodeResponse struct {
 	Workspace string   `json:"workspace,omitempty"`
 	Project   string   `json:"project,omitempty"` // empty for the first one of the workspace
 	Path      string   `json:"path"`
-	Spec      *Spec    `json:"spec"`
+	Spec      Spec     `json:"spec"`
 	Children  []string `json:"children"`
 	IsLeaf    bool     `json:"is_leaf"`
 	Depth     int      `json:"depth"`
@@ -47,7 +47,7 @@ func SerializeTree(tree *Tree) TreeResponse {
 		}
 		nodes = append(nodes, NodeResponse{
 			Path:      node.Key,
-			Spec:      node.Value,
+			Spec:      *node.Value,
 			Children:  children,
 			IsLeaf:    node.IsLeaf,
 			Depth:     node.Depth,

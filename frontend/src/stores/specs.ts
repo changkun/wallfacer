@@ -4,15 +4,15 @@
 // both.
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
-import type { SpecGroup, SpecHeader, SpecIndex, SpecNode, SpecProgress, SpecStaleCandidate, SpecTree } from '../api/types';
+import type { SpecGroup, SpecIndex, SpecNode, SpecProgress, SpecStaleCandidate, SpecTree } from '../api/types';
 import { onReturn } from '../lib/connection';
 import { reason } from '../ui/action';
 import { useToastStore } from '../ui/toast';
 import { call } from './call';
 import { useOpenWorkspaceStore } from './openWorkspace';
 
-/** A spec of the tree, with the lists that the server leaves out when they are empty. */
-export type Spec = SpecNode & { workspace: string; spec: SpecHeader; children: string[] };
+/** A spec of the tree, which always names its folder. */
+export type Spec = SpecNode & { workspace: string };
 
 /** The specs of one folder of the workspace. */
 export interface SpecFolder {
@@ -25,8 +25,7 @@ export interface SpecFolder {
 }
 
 function folderOf(group: SpecGroup): SpecFolder {
-  const nodes = group.nodes.filter((n) => n.spec)
-    .map((n) => ({ ...n, workspace: group.workspace, spec: n.spec!, children: n.children }));
+  const nodes = group.nodes.map((n) => ({ ...n, workspace: group.workspace }));
   return { workspace: group.workspace, label: group.label, nodes, progress: group.progress, roadmap: group.index };
 }
 
