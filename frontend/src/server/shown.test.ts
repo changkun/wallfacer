@@ -1,7 +1,7 @@
 // The board of an organization: what its members show of their work, live.
 import { afterEach, expect, it, vi } from 'vitest';
 import type { SharedRemark, SharedTask, TeamPerson, TeamWorkspace } from '../api/types';
-import { alerts, connection, control, FakeSocket, FakeStream, field, fill, press, Refusal, settle, textIn, wordsOf } from '../../tests/page';
+import { alerts, connection, control, FakeSocket, FakeStream, field, fill, press, Refusal, settle, textIn, wordsOf, type Said } from '../../tests/page';
 import { ADA, nobody, open, words } from '../../tests/server';
 
 afterEach(() => { vi.useRealTimers(); localStorage.clear(); });
@@ -166,7 +166,7 @@ it('says when the board cannot be had, and asks again', async () => {
 });
 
 it('leaves when the person has signed out elsewhere or is no longer a member', async () => {
-  let me: unknown = ADA;
+  let me: Said<'GET /api/me/profile'> = ADA;
   const { at } = await open('/o/acme', { 'GET /api/me/profile': () => me });
   await begins([], [person('ada')]);
   me = { ...ADA, organizations: [ADA.organizations![1]], open: 'chess' };

@@ -9,16 +9,15 @@ const byPull = { land: 'pull' as const, check: 'make check', release: 'none' as 
 /** Ada owns Acme, and is a member of the chess club. */
 async function shipping(org: 'acme' | 'chess', first: OrganizationShipping['shipping'], refused = false) {
   let kept = first;
-  const at = `/api/o/${org}/shipping`;
   const server = await open(`/o/${org}?tab=shipping`, {
-    [`GET ${at}`]: () => ({ shipping: kept }),
-    [`PUT ${at}`]: (body: OrganizationShipping) => {
+    'GET /api/o/{org}/shipping': () => ({ shipping: kept }),
+    'PUT /api/o/{org}/shipping': (body: OrganizationShipping) => {
       if (refused) return new Refusal(422, 'The command for a release needs {version} where the version goes.', 'shipping_command_without_version');
       kept = body.shipping;
       return null;
     },
   });
-  return () => server.sent(`PUT ${at}`);
+  return () => server.sent(`PUT /api/o/${org}/shipping`);
 }
 
 it('is proposed by an owner with a press, and not while it is written', async () => {

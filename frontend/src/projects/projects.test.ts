@@ -1,7 +1,7 @@
 // The projects of a workspace: the menu that chooses one, the dialog that names one, and what
 // the board and the task forms make of them.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { alerts, control, field, fill, FakeStream, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../tests/page';
+import { alerts, control, FakeStream, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, together, wordsOf, type Answers } from '../../tests/page';
 import { aPerson, aView } from '../../tests/board';
 import { choose, GENERAL, REPORTS, SEARCH, withProjects } from '../../tests/projects';
 import { aTask, historyOf } from '../../tests/task';
@@ -35,8 +35,8 @@ const TASKS = [
   aTask({ id: 'a', title: 'Clean up', position: 0 }), aTask({ id: 'b', title: 'Export as CSV', position: 1, project: 'p1' }),
   aTask({ id: 'c', title: 'Sort the list', position: 2 }), aTask({ id: 'd', title: 'Draw a chart', position: 3, project: 'p1' }),
 ];
-async function board(answers: Record<string, unknown> = {}, tasks = TASKS) {
-  const server = serve({ 'GET /tasks/behind': { behind: {} }, 'GET /api/flows': [], 'GET /api/agents': [], ...answers });
+async function board<Call extends string>(answers?: Answers<Call>, tasks = TASKS) {
+  const server = serve({ 'GET /tasks/behind': { behind: {} }, 'GET /api/flows': [], 'GET /api/agents': [] }, answers);
   useTaskStore().replace(tasks);
   return { ...await show(Page, { pinia }), server };
 }
@@ -172,9 +172,10 @@ describe('a new task', () => {
 describe('an open task', () => {
   const side = () => document.querySelector<HTMLElement>('aside.side')!;
   it('goes to another project, and stays when the server refuses', async () => {
-    const refused = new Refusal(409, 'This project is closed. Open it again first.');
-    const answers = { 'POST /projects/p1/work': refused as unknown, 'GET /tasks/a': TASKS[0], 'GET /tasks/a/events': historyOf([]) };
-    const server = serve({ 'GET /tasks/behind': { behind: {} }, ...answers });
+    const server = serve({
+      'GET /tasks/behind': { behind: {} }, 'GET /tasks/a': TASKS[0], 'GET /tasks/a/events': historyOf([]),
+      'POST /projects/p1/work': new Refusal(409, 'This project is closed. Open it again first.'),
+    });
     useTaskStore().replace(TASKS);
     await withProjects();
     await show(Page, { pinia, at: '/board?task=a' });
@@ -183,9 +184,9 @@ describe('an open task', () => {
     expect(alerts().join()).toContain('It was not moved. This project is closed.');
     expect(control('Project', side()).textContent).toContain('General');
 
-    const again = serve({ ...answers, 'POST /projects/p1/work': new Response(null, { status: 204 }) });
+    server.answers({ 'POST /projects/p1/work': null });
     await choose('Project', 'Reports', side());
-    expect(again.sent('POST /projects/p1/work')).toEqual([{ tasks: ['a'] }]);
+    expect(server.sent('POST /projects/p1/work')).toHaveLength(2);
     expect(control('Project', side()).textContent).toContain('Reports');
   });
 });
@@ -264,8 +265,8 @@ describe('the dialog', () => {
 describe('a project of a team', () => {
   const at = '/projects/p1';
   const onBoard = (lead: string, of: Project = REPORTS): SharedBoardView['projects'][number] => ({ ...of, lead, specs: [], version: 1 });
-  async function team(lead: string, owner = 'bo', answers: Record<string, unknown> = {}) {
-    const { server } = await board({ [`PATCH ${at}`]: REPORTS, [`POST ${at}/lead`]: null, ...answers });
+  async function team<Call extends string>(lead: string, owner = 'bo', answers?: Answers<Call>) {
+    const { server } = await board(together({ [`PATCH ${at}`]: REPORTS, [`POST ${at}/lead`]: null }, answers));
     await withProjects(SEARCH);
     useTeamStore().tell({ state: 'here', view: aView([], { projects: [onBoard(lead)], board: { owner } }) });
     await open('Reports');

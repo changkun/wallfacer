@@ -20,7 +20,6 @@ import { ALL, useProjectsStore } from './projects';
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); });
 const showProject = async (id: string) => { useProjectsStore().show(id); await settle(); };
-const moved = (project: string) => ({ [`POST /projects/${project}/work`]: new Response(null, { status: 204 }) });
 
 describe('the chats', () => {
   const list = () => [...document.querySelectorAll('[data-chat]')].map((el) => el.getAttribute('data-chat'));
@@ -61,7 +60,7 @@ describe('the chats', () => {
   });
 
   it('go to another project from their title, unless they are about a task', async () => {
-    const server = serveChats(chats(), moved('p2'));
+    const server = serveChats(chats(), { 'POST /projects/p2/work': null });
     await withProjects(SEARCH);
     await show(ChatPage, { pinia, at: '/chat' });
     await press('Monthly report');
@@ -115,7 +114,7 @@ describe('the specs', () => {
 
   it('go to another project with a press, where the facts are', async () => {
     let now = tree();
-    const server = serve({ 'GET /specs/tree': () => now, ...moved('first'), 'POST /projects/p2/work': new Refusal(409, 'This project is closed. Open it again first.') });
+    const server = serve({ 'GET /specs/tree': () => now, 'POST /projects/first/work': null, 'POST /projects/p2/work': new Refusal(409, 'This project is closed. Open it again first.') });
     await useSpecStore().fetchTree();
     await withProjects(SEARCH);
     const Facts = { components: { SpecFacts, Toaster }, setup: () => ({ specs: useSpecStore() }), template: '<SpecFacts :spec="specs.tree[1]" :task="null" /><Toaster />' };
@@ -149,7 +148,7 @@ describe('the notes', () => {
   });
 
   it('go to another project from the side', async () => {
-    const server = serve({ 'GET /notes/n1': aNote({ id: 'n1' }), ...moved('p1') });
+    const server = serve({ 'GET /notes/n1': aNote({ id: 'n1' }), 'POST /projects/p1/work': null });
     await withProjects();
     await show(NotesWithQuestions, { pinia, at: '/notes/n1' });
     server.calls.length = 0;
@@ -163,7 +162,7 @@ describe('a routine', () => {
     const routine = aTask({ id: 'r1', kind: 'routine', title: 'Weekly cleanup', prompt: 'Clean up.', routine_interval_seconds: 3600, routine_enabled: true, project: 'p1' });
     const server = serve({
       'GET /api/flows': [], 'GET /api/agents': [], 'GET /api/config': {}, 'GET /api/schedule': { calendars: [], events: [], problems: [] }, 'GET /routines/runs': { runs: [] },
-      ...moved('first'), 'POST /routines': {},
+      'POST /projects/first/work': null, 'POST /routines': {},
     });
     useTaskStore().replace([routine]);
     await withProjects();

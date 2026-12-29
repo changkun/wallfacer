@@ -18,9 +18,9 @@ async function spending(org: 'acme' | 'chess', rules: Partial<TeamRules>, answer
   const about = { ...NO_RULES, repositories: ['github.com/acme/*'], ...rules };
   let kept = { number: 1, rules: about, computers: [] };
   return open(`/o/${org}?tab=rules`, {
-    [`GET /api/o/${org}/rules`]: () => kept,
-    [`PUT /api/o/${org}/rules`]: ({ rules }: RulesChange) => { kept = { ...kept, number: kept.number + 1, rules: rules as TeamRules }; return null; },
-    [`GET /api/o/${org}/spending`]: answer,
+    'GET /api/o/{org}/rules': () => kept,
+    'PUT /api/o/{org}/rules': ({ rules }: RulesChange) => { kept = { ...kept, number: kept.number + 1, rules: rules as TeamRules }; return null; },
+    'GET /api/o/{org}/spending': answer,
   });
 }
 const card = (name: string) => document.querySelector(`[aria-label="${name}"]`);
