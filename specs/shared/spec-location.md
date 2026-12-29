@@ -1,6 +1,6 @@
 ---
 title: Where Specs Are Kept
-status: validated
+status: complete
 depends_on:
   - specs/shared/comments-to-agents.md
   - specs/shared/shared-notes-and-files.md
