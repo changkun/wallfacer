@@ -55,7 +55,7 @@ const own = computed(() => {
 </script>
 
 <template>
-  <PageFrame width="full" :title="change.data.value?.title ?? `Commit ${commit.slice(0, 8)}`" :description="about">
+  <PageFrame width="text" :title="change.data.value?.title ?? `Commit ${commit.slice(0, 8)}`" :description="about">
     <template #actions>
       <RouterLink v-if="own" class="btn quiet lead" :to="taskLink(own)">Task</RouterLink>
       <a v-if="repository?.url" class="btn quiet" :href="`${repository.url}/commit/${commit}`" target="_blank" rel="noopener">{{ commit.slice(0, 8) }} on GitHub</a>
