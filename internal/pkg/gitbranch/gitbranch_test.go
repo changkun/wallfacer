@@ -602,6 +602,46 @@ func TestUpstream(t *testing.T) {
 	}
 }
 
+// Settings as git writes them are read without it, and git is asked about all others.
+func TestUpstream_WhereItIsWritten(t *testing.T) {
+	const followed = "[branch \"main\"]\n\tremote = origin\n\tmerge = refs/heads/trunk\n"
+	for name, c := range map[string]struct {
+		settings string
+		want     string
+		reads    bool // without git
+	}{
+		"nowhere":                 {"", "main", true},
+		"as git does":             {followed, "trunk", true},
+		"between other branches":  {"[branch \"a\"]\n\tremote = origin\n\tmerge = refs/heads/a\n" + followed + "[branch \"b\"]\n\tmerge = refs/heads/b\n[user]\n\tmerge = refs/heads/c\n", "trunk", true},
+		"in two parts":            {followed + "[user]\n\tname = A\n[branch \"main\"]\n\tmerge = refs/heads/next\n", "next", true},
+		"for the remote only":     {"[branch \"main\"]\n\tremote = origin\n", "main", true},
+		"with other letters":      {"[Branch \"main\"]\n\tRemote = origin\n\tMerge = refs/heads/trunk\n", "trunk", false},
+		"with a dot":              {"[branch.main]\n\tremote = origin\n\tmerge = refs/heads/trunk\n", "trunk", false},
+		"in one line":             {"[core] [branch \"main\"] remote = origin\n\tmerge = refs/heads/trunk\n", "trunk", false},
+		"with spaces":             {"[branch \"main\"]\n    remote = origin\n    merge = refs/heads/trunk\n", "trunk", false},
+		"with a remark":           {"[branch \"main\"]\n\tremote = origin # ours\n\tmerge = \"refs/heads/trunk\"\n", "trunk", false},
+		"only in a remark":        {"# [branch \"main\"]\n#\tremote = origin\n#\tmerge = refs/heads/trunk\n", "main", false},
+		"only in a value":         {"[user]\n\tname = a\\\n[branch \"main\"]\n\tremote = origin\n\tmerge = refs/heads/trunk\n", "main", false},
+		"with lines of Windows":   {strings.ReplaceAll(followed, "\n", "\r\n"), "trunk", false},
+		"without an end":          {strings.TrimSuffix(followed, "\n"), "trunk", true},
+		"in another file":         {"[include]\n\tpath = more\n", "trunk", false},
+		"with a setting for more": {followed + "\tdescription = the work of a week\n", "trunk", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := testrepo.New(t, "a.txt", "a")
+			write(t, repo, ".git/more", followed)
+			write(t, repo, ".git/config", read(t, repo, ".git/config")+c.settings)
+			if got := gitbranch.Upstream(t.Context(), repo, "main"); got != c.want {
+				t.Errorf("it is %q, want %q", got, c.want)
+			}
+			t.Setenv("PATH", "")
+			if got := gitbranch.Upstream(t.Context(), repo, "main"); c.reads && got != c.want {
+				t.Errorf("without git it is %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
 // TestIsMain has a remote whose first branch is known, one from which only branches were fetched,
 // and none.
 func TestIsMain(t *testing.T) {

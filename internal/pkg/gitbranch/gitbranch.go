@@ -16,7 +16,6 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -95,25 +94,6 @@ func OfRemote(ctx context.Context, repo string) string {
 func Create(ctx context.Context, repo, branch, commit string) error {
 	_, err := git(ctx, repo, "branch", "--no-track", branch, commit)
 	return err
-}
-
-// Upstream returns the name that the branch has on the remote, which is its own
-// name unless the person has set another one.
-func Upstream(ctx context.Context, repo, branch string) string {
-	remoteKey, mergeKey := "branch."+branch+".remote", "branch."+branch+".merge"
-	out, err := cmdexec.Git(repo, "config", "--get-regexp", `^branch\.`+regexp.QuoteMeta(branch)+`\.(remote|merge)$`).WithContext(ctx).Output()
-	if err != nil { // also when there is none
-		return branch
-	}
-	set := map[string]string{}
-	for _, line := range lines(out) { // the last one counts
-		key, value, _ := strings.Cut(line, " ")
-		set[key] = value
-	}
-	if name, ok := strings.CutPrefix(set[mergeKey], "refs/heads/"); ok && set[remoteKey] == "origin" {
-		return name
-	}
-	return branch
 }
 
 // IsMain reports whether what is pushed from the branch gets to the first branch of the remote.
