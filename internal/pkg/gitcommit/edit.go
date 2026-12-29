@@ -62,6 +62,9 @@ func (x index) make(ctx context.Context, e Edit) error {
 	for path, hash := range hashes {
 		say(&come, entries[path].mode, hash, path)
 	}
+	if gone.Len()+come.Len() == 0 {
+		return nil
+	}
 	_, err = x.git(ctx, gone.String()+come.String(), "update-index", "-z", "--index-info")
 	return err
 }
@@ -92,6 +95,9 @@ func (x index) texts(ctx context.Context, entries map[string]entry) (map[string]
 			hashes.WriteString(e.hash + "\n")
 		}
 	}
+	if len(paths) == 0 {
+		return nil, nil
+	}
 	out, err := x.git(ctx, hashes.String(), "cat-file", "--batch")
 	if err != nil {
 		return nil, err
@@ -110,6 +116,9 @@ func (x index) texts(ctx context.Context, entries map[string]entry) (map[string]
 
 // store puts texts into the repository, exactly as they are, and returns the hash of each.
 func (x index) store(ctx context.Context, texts map[string]string) (map[string]string, error) {
+	if len(texts) == 0 {
+		return nil, nil
+	}
 	dir, err := os.MkdirTemp(filepath.Dir(x.file), "texts-") // removed with the index
 	if err != nil {
 		return nil, err
