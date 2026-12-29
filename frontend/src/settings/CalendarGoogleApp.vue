@@ -1,14 +1,15 @@
 <script setup lang="ts">
 // The app at Google through which an account is connected. Wallfacer has none of its own.
-import { computed, reactive, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import type { GoogleAppSettings } from '../api/types';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
-import SettingsCard from '../ui/SettingsCard.vue';
+import OpenRow from '../ui/OpenRow.vue';
 
 const props = defineProps<{ app: GoogleAppSettings; reload: () => Promise<void> }>();
 
+const open = ref(false);
 const typed = reactive({ client_id: '', client_secret: '' });
 const reset = () => Object.assign(typed, { client_id: props.app.client_id ?? '', client_secret: '' });
 watch(() => props.app.client_id, reset, { immediate: true });
@@ -26,11 +27,9 @@ function discard() {
 </script>
 
 <template>
-  <SettingsCard title="Google app">
-    <template #state>
-      <RouterLink class="btn quiet" to="/docs/guide/calendars#a-google-account">Steps</RouterLink>
-      <a class="btn quiet" href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener" aria-label="Create a client">Create <AppIcon name="external" /></a>
-    </template>
+  <OpenRow v-model:open="open" name="Own app" note="Google">
+    <template #state><span v-if="changed && !open" class="state state-warn">Not saved</span></template>
+    <p class="row row-help"><span><a class="link reach" href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener" aria-label="Create client at Google">Create client <AppIcon name="external" :size="11" /></a> · <RouterLink class="link reach" to="/docs/guide/calendars#a-google-account">Steps</RouterLink></span></p>
     <label class="row row-field">
       <span class="row-main"><span class="row-title">Client ID</span></span>
       <input v-model="typed.client_id" class="row-end field" type="text" aria-label="Client ID" placeholder="….apps.googleusercontent.com" autocomplete="off" spellcheck="false">
@@ -39,12 +38,12 @@ function discard() {
       <span class="row-main"><span class="row-title">Secret</span></span>
       <input v-model="typed.client_secret" class="row-end field" type="password" aria-label="Client secret" :placeholder="app.has_secret ? 'Saved' : 'Not set'" autocomplete="off" spellcheck="false">
     </label>
-    <template v-if="changed" #foot>
+    <footer v-if="changed" class="card-foot">
       <span class="calendar-app__wrong"><span v-if="saving.error.value" role="alert">{{ saving.error.value }}</span></span>
       <button type="button" class="btn quiet" :disabled="saving.busy()" @click="discard">Discard</button>
       <button type="button" class="btn sm" :disabled="saving.busy()" @click="saving.run()">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
-    </template>
-  </SettingsCard>
+    </footer>
+  </OpenRow>
 </template>
 
 <style scoped>

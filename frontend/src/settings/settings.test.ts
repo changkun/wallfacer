@@ -158,7 +158,7 @@ it('has its pages in groups at the side, each with an address of its own', async
   const { router } = await open('/settings?tab=nothing');
   const list = document.querySelector<HTMLElement>('nav[aria-label="Settings"]')!;
   const current = () => list.querySelector('[aria-current="page"]')!.textContent;
-  expect([...list.querySelectorAll('h2')].map(wordsOf)).toEqual(['Preferences', 'app', 'Connections', 'This computer']);
+  expect([...list.querySelectorAll('h2')].map(wordsOf)).toEqual(['Preferences', 'app', 'System']);
   expect([current(), document.querySelector('h1')!.textContent], 'a name that no page has opens the first').toEqual(['Execution', 'Execution']);
   await press('Backup', list);
   expect(router.currentRoute.value.fullPath).toBe('/settings?tab=backup');
@@ -211,6 +211,14 @@ it('begins with the list on a phone, and keeps what is typed on a page while the
   expect(document.querySelector('h1')).toBeNull();
   await press('Models', list()!);
   expect(field('Token').value).toBe('token-1');
+});
+
+it.each([['github', 'GitHub'], ['linear', 'Linear'], ['calendars', 'Calendars']])('leads a link to %s to its row among the connections', async (tab, name) => {
+  await open(`/settings?tab=${tab}`);
+  expect(document.querySelector('h1')!.textContent).toBe('Connections');
+  const rows = [...document.querySelectorAll('.open-row__name[aria-expanded]')].map((b) => [b.textContent, b.getAttribute('aria-expanded')]);
+  expect(rows).toHaveLength(3);
+  expect(rows.filter(([, open]) => open === 'true')).toEqual([[name, 'true']]);
 });
 
 it('changes the theme and the colors at once, in the one place that keeps them', async () => {
@@ -294,7 +302,7 @@ it('counts the tasks of the open workspaces as of now', async () => {
   });
   expect(document.body.textContent).toContain('3 waiting');
   waiting = 9;
-  await press('GitHub');
+  await press('Connections');
   await press('About');
   expect(document.body.textContent).toContain('9 waiting');
 });

@@ -29,17 +29,17 @@ its own name.
 
 | Group | Pages |
 |---|---|
-| Preferences | Execution, Models, Appearance, Notifications |
+| Preferences | Execution, Models, Appearance, Notifications, Recording |
 | the name of the workspace | General, Hooks, Shipping, Team, Linear teams, [Analytics](secondary-screens.md#analytics) |
-| Connections | GitHub, Linear, Calendars, Organizations |
-| This computer | Devices, Recording, Storage, Backup, About |
+| System | Connections, Organizations, Devices, Storage, Backup, About |
 
 Where the page is narrower than 620px, the list and a page take turns: the address without a
 page has the list, and a page has the way back to it in the bar. A page is hidden and not taken
 away meanwhile, so text that was typed is still there.
 
-The address names the open page (`?tab=`). Beside the list, one without a page opens the first. `harness` and `sandbox`, earlier names of Models,
-still open it. An unknown name opens the first. Each name in the list is a link, so the way
+The address names the open page (`?tab=`). Beside the list, one without a page opens the first,
+and so does an unknown name. `harness` and `sandbox`, earlier names of Models, still open it.
+`github`, `linear` and `calendars` lead to their rows on Connections. Each name in the list is a link, so the way
 back in the browser leads to the page before. A page that was opened stays alive while another
 is looked at, so text that was typed is still there. Analytics is the exception: nothing is
 typed there, and its numbers are counted again at each look.
@@ -127,11 +127,20 @@ the foot. The last card says where keys are kept.
 The theme (Light, Dark, System) as a segmented control, and the palettes of the
 `prefs` store as a group of radio buttons that each show their colors.
 
-## GitHub
+## Connections
 
-GitHub is connected in the latere.ai account. The page signs in to it, shows the
-connected account, and leads to the page that manages it. When the connection
-cannot be read, it says that and not that there is none.
+One card with an `OpenRow` for GitHub, Linear and the calendars: whose account it is and how it
+stands in one line, and behind it what can be done. When a connection cannot be read, the row
+is "Not loaded" and not "Not connected".
+
+What works without an app of one's own comes first, and the form for an own app is the last
+row, closed. For the calendars that is Apple Calendar and an iCal address; Google is offered
+once there is an app. GitHub has no way without an app, and Wallfacer ships none, so its row
+says that one is needed.
+
+An account of the calendars has one menu for everything that is done to it, also for being
+asked whether events may be changed. Its calendars are a row each. A computer has one Apple
+Calendar, so its row has **Reconnect** and it is not offered a second time.
 
 ## About
 

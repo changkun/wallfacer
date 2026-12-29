@@ -134,9 +134,9 @@ What the open workspace spent and what became of its tasks, and how long they to
 
 ### GitHub
 
-Connects your GitHub account through a GitHub app of your own, which you create once.
+A row of the page **Connections**. It connects your GitHub account through a GitHub app of your own, which you create once.
 
-1. Under **GitHub app**, press **Create**. It opens the form on GitHub with the permissions filled in. Switch on **Enable Device Flow** there, keep **Expire user authorization tokens** on, and create the app.
+1. Open **Own app** and press **Create app**. It opens the form on GitHub with the permissions filled in. Switch on **Enable Device Flow** there, keep **Expire user authorization tokens** on, and create the app.
 2. Enter the **Client ID** of the app, and what follows `/apps/` in its address as its name. For a GitHub Enterprise Server, enter its address too. Press **Save**.
 
 Then connect your account:
@@ -155,7 +155,7 @@ Another app needs a new connection. An app that was registered before Wallfacer 
 
 ### Linear
 
-Connects your account in Linear, so that a new task can begin with [an issue](board.md#a-task-from-an-issue) of your teams.
+A row of the page **Connections**. It connects your account in Linear, so that a new task can begin with [an issue](board.md#a-task-from-an-issue) of your teams.
 
 1. Press **Create key**. It opens the page of your account in Linear where you create a personal key. With a key that only reads, issues are listed and stay open when the work is merged.
 2. Enter the key and press **Connect**. Wallfacer tries the key at once and shows whose it is.
@@ -168,7 +168,7 @@ The issues of all your teams are offered at first. The page **Linear teams** of 
 
 ### Calendars
 
-Connects the calendars whose events are on the [schedule](schedule.md). [Calendars](calendars.md) describes each way to do so.
+A row of the page **Connections**. It connects the calendars whose events are on the [schedule](schedule.md). [Calendars](calendars.md) describes each way to do so.
 
 ### Organizations
 
@@ -551,7 +551,7 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 | `WALLFACER_NOTIFY_FAILING` | `false` | Tells you when a branch begins to fail |
 | `WALLFACER_NOTIFY_PRODUCTION` | `false` | Tells you of new errors in production, and when an address is down |
 | `WALLFACER_NOTIFY_DAY` | | The time at which you are told of your day, and the days of the week with 0 for Sunday, as in `08:30 1,2,3,4,5`. Without days it is every day |
-| `WALLFACER_GITHUB_CLIENT_ID` | | Client ID of the GitHub App to connect through; [Settings › GitHub](#github) sets this and the next two |
+| `WALLFACER_GITHUB_CLIENT_ID` | | Client ID of the GitHub App to connect through; [Settings › Connections](#github) sets this and the next two |
 | `WALLFACER_GITHUB_APP` | | The name of that app in the address of its page on GitHub |
 | `WALLFACER_GITHUB_URL` | `https://github.com` | Address of a GitHub Enterprise Server |
 
