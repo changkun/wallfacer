@@ -229,15 +229,15 @@ func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) stop {
 	case ready && !b.needsNoLook(ctx, t):
 		return stop{why: "Some of its files need your review"}
 	case ready && b.AutosubmitEnabled():
-		return stop{why: "The work is ready, but was not accepted automatically", do: "Review and accept it", after: endsByItself}
+		return stop{why: "The work is ready, but was not merged automatically", do: "Review and merge it", after: endsByItself}
 	case t.Landing != nil && t.Landing.Stop != nil:
 		return stop{why: t.Landing.Stop.Text}
 	case t.ReviewOutcome == store.ReviewAttacks:
-		return stop{why: "The review found problems", do: "Have the agent fix them, or accept the work"}
+		return stop{why: "The review found problems", do: "Have the agent fix them, or merge the work"}
 	case t.ReviewOutcome == store.ReviewUnfinished:
 		return stop{why: "The review did not finish", do: "Review it again, or review the work yourself"}
 	case t.LastTestResult == "fail":
-		return stop{why: "The test did not pass", do: "Have the agent fix it, or accept the work"}
+		return stop{why: "The test did not pass", do: "Have the agent fix it, or merge the work"}
 	}
 	return stop{why: "Waiting for you", do: "Read the agent's answer"}
 }
