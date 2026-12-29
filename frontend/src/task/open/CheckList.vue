@@ -10,7 +10,7 @@ import type { Check, Standing } from './checks';
 
 defineProps<{ checks: Check[]; label: string; /** Without how they stand, where nothing can be checked yet. */ plain?: boolean }>();
 
-const GLYPH: Record<Exclude<Standing, 'shown'>, Glyph> = { open: 'todo', running: 'run', passed: 'done', failed: 'failed', unclear: 'wait', dismissed: 'cancelled' };
+const GLYPH: Record<Exclude<Standing, 'shown'>, Glyph> = { open: 'todo', running: 'run', passed: 'done', failed: 'failed', unclear: 'wait' };
 /** The keys of those that were opened. */
 const opened = reactive(new Set<string>());
 </script>
@@ -31,7 +31,7 @@ const opened = reactive(new Set<string>());
           <span v-if="c.by" class="check__by"><LogoMark v-for="b in c.by" :key="b.name" :name="b.logo" :label="b.name" :size="14" /></span>
           <span v-if="c.word" class="check__word">{{ c.word }}</span>
           <span v-if="c.fixed" class="check__fixed" role="img" aria-label="Failed before the change, passes now"><AppIcon name="close" :size="12" /><AppIcon name="forward" :size="10" /><AppIcon name="check" :size="14" /></span>
-          <span v-else class="check__mark"><AppIcon v-if="c.standing === 'shown'" name="check" :size="14" /><StateGlyph v-else :glyph="GLYPH[c.standing]" label="" :size="14" /></span>
+          <span v-else-if="c.standing" class="check__mark"><AppIcon v-if="c.standing === 'shown'" name="check" :size="14" /><StateGlyph v-else :glyph="GLYPH[c.standing]" label="" :size="14" /></span>
           </template>
         </component>
         <div v-if="c.opens && opened.has(c.key)" class="check__shown"><component :is="c.opens.is" v-bind="c.opens.props" /></div>

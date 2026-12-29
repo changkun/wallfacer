@@ -9,7 +9,7 @@ import type { Resource } from '../../ui/resource';
  * How a check stands. `passed` and `failed` are for what Wallfacer has run itself; what an agent
  * shows for its own work is `shown`, because nobody has judged it.
  */
-export type Standing = 'open' | 'running' | 'shown' | 'passed' | 'failed' | 'unclear' | 'dismissed';
+export type Standing = 'open' | 'running' | 'shown' | 'passed' | 'failed' | 'unclear';
 
 export interface Check {
   /** Tells it from the other lines of the list, also after it was loaded again. */
@@ -20,7 +20,8 @@ export interface Check {
   name: string;
   /** The rest of the line, where the state is not enough: a reason, the worst problem. */
   note?: string;
-  standing: Standing;
+  /** Without it the line has no mark, as where all lines of a list stand the same. */
+  standing?: Standing;
   /** Whose models have found it. */
   by?: { logo: LogoName; name: string }[];
   /** What stands before the mark: "Passed", "2 problems", "Screenshot". */
