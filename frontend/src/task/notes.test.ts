@@ -35,16 +35,16 @@ describe('the notes on a card', () => {
     const after = (outcome: HookRun['outcome'], name = 'make deploy'): HookRun => ({ id: name, name, kind: 'command', moment: 'landed', of: name, folder: '/srv/app', trees: {}, started: '2026-12-25T10:00:00Z', ended: '2026-12-25T10:01:00Z', outcome });
     const done = (...hooks: HookRun[]) => notes({ status: 'done', hooks });
     expect(done(after('passed'))).toEqual([]);
-    expect(done(after('passed'), after('failed', 'make announce'))).toEqual(['err: make announce failed']);
+    expect(done(after('passed'), after('failed', 'make announce'))).toEqual(['err: “make announce” failed']);
     expect(done(after('failed'), after('failed', 'make announce'))).toEqual(['err: 2 hooks failed']);
-    expect(done(after('impossible'))).toEqual(['warn: make deploy could not run']);
-    expect(done(after('stopped'))).toEqual(['warn: make deploy was interrupted']);
+    expect(done(after('impossible'))).toEqual(['warn: “make deploy” could not run']);
+    expect(done(after('stopped'))).toEqual(['warn: “make deploy” was interrupted']);
     expect(notes({ status: 'done', held_hooks: { moment: 'landed', folder: '/srv/app' } })).toEqual(['warn: Hooks to allow']);
   });
 
   it('say what a task in the backlog waits for', () => {
-    expect(notes({}, on('open'))).toEqual(['warn: Blocked']);
-    expect(notes({}, on('open', 'done', 'open'))).toEqual(['warn: Blocked']);
+    expect(notes({}, on('open'))).toEqual(['neutral: Blocked']);
+    expect(notes({}, on('open', 'done', 'open'))).toEqual(['neutral: Blocked']);
     expect(notes({}, on('done'))).toEqual(['ok: Unblocked']);
     expect(notes({}, on('never', 'open'))).toEqual(['err: Blocker cancelled']);
     expect(notes({}, on('unknown', 'open'))).toEqual([]);
@@ -91,9 +91,9 @@ describe('the notes on a card', () => {
   it('name the check that has not passed, and nothing of one that has', () => {
     const run = (name: string, outcome?: HookRun['outcome'], moment: HookRun['moment'] = 'done') => ({ id: name, name, moment, outcome, ended: '2026-12-25T10:00:00Z' }) as HookRun;
     const waits = (...hooks: HookRun[]) => notes({ status: 'waiting', hooks });
-    expect(waits(run('make lint', 'passed'), run('make test', 'failed'))).toEqual(['err: make test failed']);
+    expect(waits(run('make lint', 'passed'), run('make test', 'failed'))).toEqual(['err: “make test” failed']);
     expect(waits(run('make lint', 'failed'), run('make test', 'failed'), run('mypy', 'impossible'))).toEqual(['err: 2 checks failed']);
-    expect(waits(run('make lint', 'passed'), run('mypy', 'impossible'))).toEqual(['warn: mypy could not run']);
+    expect(waits(run('make lint', 'passed'), run('mypy', 'impossible'))).toEqual(['warn: “mypy” could not run']);
     expect(waits(run('make lint', 'passed'), run('make test', 'stopped'), run('make check', 'failed', 'landing'))).toEqual([]);
     // What the agent has done since may have put it right.
     const steps = [{ agent: 'impl', turn: 2, started: '2026-12-25T11:00:00Z' }];

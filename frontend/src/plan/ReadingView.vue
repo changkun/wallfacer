@@ -225,13 +225,6 @@ function send(text: string) {
 .reading__text :deep(:is(h1, h2, h3, h4)) {
   scroll-margin-top: 16px;
 }
-/* A wide table scrolls by itself, so that the page does not. */
-.reading__text :deep(table) {
-  display: block;
-  width: fit-content;
-  max-width: 100%;
-  overflow-x: auto;
-}
 .reading__text :deep([data-thread]) {
   color: inherit;
   background: var(--tint-amber);

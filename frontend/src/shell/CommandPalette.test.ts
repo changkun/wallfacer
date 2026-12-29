@@ -1,12 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { useUiStore } from '../stores/ui';
 import { useDockStore } from '../terminal/dock';
-import { control, fill, key, press, settle } from '../../tests/page';
+import { control, fill, key, press, settle, windowIs } from '../../tests/page';
 import { field, groups, isOpen, menu, openSearch, rowOf, selected, type } from '../../tests/search';
 
 const focused = () => document.activeElement as HTMLElement;
 const caret = (from: number, to = from) => field().setSelectionRange(from, to);
-const footer = () => [...document.querySelectorAll('.palette-foot > span')].map((s) => s.textContent!.trim());
 /** Presses with the mouse, which takes the focus unless the page prevents it. */
 async function pressWithMouse(el: HTMLElement) {
   const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
@@ -36,7 +35,20 @@ describe('the search panel', () => {
     vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { height: 500, offsetTop: 0, scale: 1 }));
     vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(844);
     await openSearch();
-    expect(document.querySelector<HTMLElement>('.palette-body')!.style.marginBottom).toBe('344px');
+    expect(document.querySelector<HTMLElement>('[role="dialog"]')!.style.paddingBottom).toBe('344px');
+  });
+
+  it('has on a phone no types before there is a text, no menus, and nothing about keys', async () => {
+    windowIs(390);
+    await openSearch();
+    expect(type()).toBe('');
+    expect(() => control('More for “Fix the rail”')).toThrow();
+    await fill(field(), 'shortcuts');
+    expect(type()).toBe('All');
+    expect(groups().Actions).toBeUndefined();
+    await press('Specs');
+    await fill(field(), '');
+    expect(type()).toBe('Specs');
   });
 
   it('starts with the text another screen hands it, once', async () => {
@@ -65,7 +77,6 @@ describe('the rows', () => {
   it.each([
     ['Enter', () => key(field(), 'Enter')],
     ['a press', () => pressWithMouse(rowOf('Fix the rail'))],
-    ['their button', () => press('Open “Fix the rail”')],
   ])('open with %s, once', async (_, open) => {
     const { router } = await openSearch();
     const pushed = vi.spyOn(router, 'push');
@@ -230,10 +241,9 @@ describe('what else can be done', () => {
 
   it('is not offered where there is nothing', async () => {
     const { router } = await openSearch();
-    expect(footer().at(-1)).toMatch(/^Actions/);
+    expect(control('More for “Fix the rail”')).toBeTruthy();
     await key(field(), 'ArrowUp');
     expect(selected()).toBe('Open folder…');
-    expect(footer().at(-1)).toMatch(/^Type/);
     expect(() => control('More for “Open folder…”')).toThrow();
     await key(field(), 'Enter', { altKey: true });
     expect(menu()).toEqual([]);
@@ -255,12 +265,5 @@ describe('the keys', () => {
       expect([isOpen(), menu(), type(), selected()]).toEqual([true, [], 'All', 'Fix the rail']);
     }
     expect(router.currentRoute.value.fullPath).toBe('/board');
-  });
-
-  it.each([['MacIntel', 'Actions ⌥↩'], ['Win32', 'Actions AltEnter']])('are named in the foot as on the keyboard of %s', async (platform, actions) => {
-    const system = vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
-    await openSearch();
-    system.mockRestore();
-    expect(footer()).toEqual(['Close Esc', 'Type ←→', actions]);
   });
 });

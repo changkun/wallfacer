@@ -125,11 +125,22 @@
   line-height: 1.55;
 }
 
+/* A table that is wider than its text scrolls in its own frame. No word of a cell is broken to
+   make it fit, whatever the text around it does. */
 .prose-content table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
   border-collapse: collapse;
-  width: 100%;
   margin: 0 0 14px;
   font-size: var(--fs-sm);
+  overflow-wrap: normal;
+}
+.prose-content th,
+.prose-content td code {
+  white-space: nowrap;
 }
 .prose-content th,
 .prose-content td {

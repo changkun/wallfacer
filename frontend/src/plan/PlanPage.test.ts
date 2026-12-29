@@ -609,7 +609,7 @@ describe('how the list shows the specs', () => {
     await choose('Group', 'Status');
     expect(lines()).toEqual(['Drafted1', '- Page', 'Validated2', '- Big', '- One', 'Complete1', '- Two', 'Documents1', '- Read me']);
     // The head of the group says the status.
-    expect(marks('One')).toEqual(['Task: Build it, in progress']);
+    expect(marks('One')).toEqual(['Task: Build it, running']);
     lineOf('Validated').click();
     await settle();
     expect(lines()).toEqual(['Drafted1', '- Page', 'Validated2', 'Complete1', '- Two', 'Documents1', '- Read me']);
@@ -643,15 +643,15 @@ describe('how the list shows the specs', () => {
 
   it('has at the end of each line what tells the specs apart', async () => {
     await start();
-    expect([marks('Big'), marks('One'), marks('Two')]).toEqual([['1/2', 'Validated'], ['Task: Build it, in progress', 'Validated'], ['Complete']]);
+    expect([marks('Big'), marks('One'), marks('Two')]).toEqual([['1/2', 'Validated'], ['Task: Build it, running', 'Validated'], ['Complete']]);
     // The date says why the lines are in this order.
     await press('View');
     await choose('Order', 'Updated');
-    expect([marks('Big'), marks('One')]).toEqual([['1/2', 'Dec 1', 'Validated'], ['Dec 20', 'Task: Build it, in progress', 'Validated']]);
+    expect([marks('Big'), marks('One')]).toEqual([['1/2', 'Dec 1', 'Validated'], ['Dec 20', 'Task: Build it, running', 'Validated']]);
     await choose('Order', 'Default');
     // Of one status, all have the same.
     await choose('Status', 'Validated');
-    expect([marks('Big'), marks('One')]).toEqual([['1/2'], ['Task: Build it, in progress']]);
+    expect([marks('Big'), marks('One')]).toEqual([['1/2'], ['Task: Build it, running']]);
     // What a finished task has done is in the status.
     useTaskStore().tasks = [{ ...task, status: 'done' }];
     await settle();

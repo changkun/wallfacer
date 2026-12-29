@@ -114,7 +114,7 @@ A card shows the next step as a button and the rest in its menu. The open task a
 |---|---|
 | in the backlog | **Start**, **Plan** (work on the text in a chat), **Edit**, **To top**, **Delete** |
 | in the backlog, starts next | **Leave queue** in place of **Start** |
-| in progress | **Stop**, **Cancel**, **Delete** |
+| running | **Stop**, **Cancel**, **Delete** |
 | waiting | **Merge**, **Resume**, **Test**, **Review**, **Sync**, **Cancel**, **Delete** |
 | merging | **Leave queue** |
 | failed | **Resume**, **Retry**, **To backlog**, **Sync**, **Cancel**, **Delete** |
@@ -238,7 +238,7 @@ These lines have a grey mark, because they come from the agent. Wallfacer checks
 
 An agent sees your app only if it can start it. It is given the start commands of the [preview](preview.md). The pictures and outputs stay on this computer and are never part of the commit. Only the last ones are kept.
 
-A hook has its command or its name, and **Passed**, **Failed**, **Could not run** or **Stopped**. Its line opens to the output, also while it runs, or to what its agent has found. **Run again** runs this hook once more while the task waits. If one has not passed, the card has it too, for example "make test failed".
+A hook has its command or its name, and **Passed**, **Failed**, **Could not run** or **Stopped**. Its line opens to the output, also while it runs, or to what its agent has found. **Run again** runs this hook once more while the task waits. If one has not passed, the card has it too, for example **“make test” failed**.
 
 ### Writing to the agent
 
@@ -295,11 +295,11 @@ Once the work is on its way, the task shows how far it is: its pull request with
 
 The field in the bar over the page filters the board while you type; `/` takes you to it, and Escape clears it. Every word has to be in the title, the text or the tags, or begin the ID of the task. `#bug` shows the tasks with that tag, `#"needs review"` is a tag with a space in it. A press on a tag of a card does the same.
 
-**Cmd+K** (Ctrl+K) opens the search. Before you type, it shows the tasks that wait for you or have failed, what is running, what was changed last, and a few actions such as **New task**. Type a few letters to find tasks, chats, specs, [files](files.md), routines, [agents and workflows](agent-graph.md), [notes](notes.md), [events](schedule.md), docs, pages, commands and other workspaces. Archived tasks, the summaries of their work and the text of the docs are searched too.
+**Cmd+K** (Ctrl+K) opens the search. Before you type, it shows the tasks that wait for you, each with the reason, what is running, what was changed last, and a few actions such as **New task**. Type a few letters to find tasks, chats, specs, [files](files.md), routines, [agents and workflows](agent-graph.md), [notes](notes.md), [events](schedule.md), docs, pages, commands and other workspaces. Archived tasks, the summaries of their work and the text of the docs are searched too. What contains your words comes first, with the words marked; from four letters on, a name that only has them in order is found as well, further down.
 
 Notes are found by their title, their people and all of their text, events by their title, place and people. An event opens in its week. Those to come are listed first, then the past ones. A series is found once, with its next event. Your own events are found from a year back to a year ahead, those of a connected calendar up to 60 days ahead. A calendar that you have hidden is left out.
 
-Choose a type below the field, such as **Specs**, to see only that. The left and right arrow keys change the type as well, once the cursor is at the end or the start of your text. The up and down arrows choose a row and Enter opens it. **Alt+Enter** or the **…** button opens the other actions of a row; for a task they are the same as on its card.
+Choose a type below the field, such as **Specs**, to see only that. The left and right arrow keys change the type as well, once the cursor is at the end or the start of your text. The up and down arrows choose a row and Enter opens it. **Alt+Enter** or the **…** button opens the other actions of a row; for a task they are the same as on its card. On a phone the field is at the foot, the types come once you type, and a row only opens what it names.
 
 An `@` at the start of the filter takes you to the search too.
 

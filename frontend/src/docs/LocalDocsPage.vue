@@ -181,11 +181,6 @@ onMounted(watchThemeReinit);
 .docs__text :deep(:is(h2, h3)) {
   scroll-margin-top: 16px;
 }
-/* A wide table scrolls and does not push the contents away. */
-.docs__text :deep(table) {
-  display: block;
-  overflow-x: auto;
-}
 .docs__text :deep(a) {
   color: var(--accent-ink);
 }

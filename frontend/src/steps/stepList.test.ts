@@ -143,6 +143,13 @@ describe('many steps in a row', () => {
     expect([...host.querySelectorAll('.step')].map((s) => textsIn(s))).toEqual(['Bash Bash it', 'Read Read it', 'Edit Edit it']);
   });
 
+  it('have no second fold in a list that was unfolded for them, unless it keeps apart several runs', () => {
+    const many = [step('Read'), step('Read'), step('Edit')];
+    const inFold = (rows: ActivityRow[]) => linesOf(rows, { fold: 'several' }).map((l) => [l.at, l.rows.length]);
+    expect(inFold([text('I look first.'), ...many, text('Done.')])).toEqual([[0, 1], [1, 1], [2, 1], [3, 1], [4, 1]]);
+    expect(inFold([...many, text('And now?'), ...many])).toEqual([[0, 3], [3, 1], [4, 3]]);
+  });
+
   it('leave out the one that goes on, which the last line shows', () => {
     const goes = step('Bash', { running: true });
     expect(linesOf([step('Read'), step('Read'), step('Read'), goes], { now: goes }).map((l) => l.rows.length)).toEqual([3]);

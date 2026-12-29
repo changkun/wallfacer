@@ -14,17 +14,30 @@ const MANY = 3;
 
 const isStep = (row: ActivityRow) => row.kind === 'tool' || row.kind === 'thinking';
 
-/** Puts steps into lines. The one that goes on has a line of its own at the end, and is left out. */
-export function linesOf(rows: ActivityRow[], { now, fold = true }: { now?: ActivityRow; fold?: boolean } = {}): Line[] {
+const isChain = (line: Line) => line.rows.length > 1;
+const single = (rows: ActivityRow[], from = 0): Line[] => rows.map((row, i) => ({ at: from + i, rows: [row] }));
+
+/**
+ * Puts steps into lines. The one that goes on has a line of its own at the end, and is left out.
+ * In a list that is itself unfolded, a second fold only keeps apart several runs of steps
+ * ("several"): if there is one, whoever has opened the list has asked for its steps.
+ */
+export function linesOf(rows: ActivityRow[], { now, fold = true }: { now?: ActivityRow; fold?: boolean | 'several' } = {}): Line[] {
+  if (!fold) return single(rows).filter((line) => line.rows[0] !== now);
+  const lines = inChains(rows, now);
+  return fold === 'several' && lines.filter(isChain).length === 1 ? lines.flatMap((line) => single(line.rows, line.at)) : lines;
+}
+
+function inChains(rows: ActivityRow[], now: ActivityRow | undefined): Line[] {
   const lines: Line[] = [];
   let chain: Line | undefined;
   const end = () => {
-    if (chain) lines.push(...(chain.rows.length < MANY ? chain.rows.map((row, i) => ({ at: chain!.at + i, rows: [row] })) : [chain]));
+    if (chain) lines.push(...(chain.rows.length < MANY ? single(chain.rows, chain.at) : [chain]));
     chain = undefined;
   };
   rows.forEach((row, at) => {
     if (row === now) return;
-    if (!fold || !isStep(row)) {
+    if (!isStep(row)) {
       end();
       lines.push({ at, rows: [row] });
       return;
@@ -35,6 +48,3 @@ export function linesOf(rows: ActivityRow[], { now, fold = true }: { now?: Activ
   end();
   return lines;
 }
-
-/** Whether there is nothing but steps, which need no second fold where the whole list is folded. */
-export const onlySteps = (rows: ActivityRow[]) => rows.every(isStep);

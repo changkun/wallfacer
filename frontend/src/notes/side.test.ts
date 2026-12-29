@@ -79,7 +79,7 @@ describe('a proposal', () => {
     await press('Create task');
     expect(server.sent(`POST ${P1}/task`)).toHaveLength(1);
     expect(part('Proposals')).toBeNull();
-    expect(says('Created')).toMatch(/Add a search ?In progress$/);
+    expect(says('Created')).toMatch(/Add a search ?Running$/);
   });
 
   it('stays when the task was not made', async () => {

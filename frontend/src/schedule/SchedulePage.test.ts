@@ -80,7 +80,7 @@ test('beside the agenda is what waits for the person in any workspace, with the 
       landed: merged(5),
     } satisfies Day,
   });
-  expect(wordsOf(group('Waiting')!)).toMatch(/^Waiting ?3 ?Add a search ?2h ago ?Agent error · Parser ?Fix the header ?2h ago ?Website ?shop.example is down ?2h ago ?No response · Parser$/);
+  expect(wordsOf(group('Waiting')!)).toMatch(/^Waiting ?3 ?Add a search ?2h ago ?Agent error · Parser ?Fix the header ?2h ago ?Ready to review · Website ?shop.example is down ?2h ago ?No response · Parser$/);
   expect(glyphs(group('Waiting')!)).toEqual(['var(--err)', 'var(--warn)', 'var(--warn)']);
   expect(group('Proposals')).toBeNull();
   expect(glyphs(group('Merged')!)).toEqual(['var(--ok)', 'var(--ok)', 'var(--ok)']);
@@ -248,7 +248,7 @@ test('an event shows the task that was started at it, in place of what to start'
   await press(/Review/);
   expect(control('Note', details())).toBeTruthy();
   expect(() => control('Task', details())).toThrow();
-  expect(wordsOf(taskShown()!)).toBe('TaskIn progressUpdate the numbers');
+  expect(wordsOf(taskShown()!)).toBe('TaskRunningUpdate the numbers');
   await press(/Update the numbers/, details());
   expect(router.currentRoute.value.fullPath).toBe('/board?task=t1');
 });
