@@ -318,9 +318,10 @@ describe('what a component may set by itself', () => {
     const pressed = [
       ['steps/StepRow', 'summary.step__line'], ['steps/StepRow', '.step__file'], ['steps/StepChain', 'summary'], ['chat/AnswerView', '.answer__work > summary'],
       ['shell/AccountMenu', '.account-row'], ['shell/BranchMenu', '.branch-item'], ['shell/WorkspaceList', '.workspace-pick'],
+      ['preview/RunningApp', '.running__address'], ['task/open/RelatedTasks', 'li'],
     ];
     const low = pressed.filter(([file, on]) =>
-      !blocksOf(read(`src/${file}.vue`).split('<style scoped>')[1]!).some((r) => r.on === on && /min-height: [^;]*var\(--touch\)/.test(r.does)));
+      !blocksOf(read(`src/${file}.vue`).split('<style scoped>')[1]!).some((r) => r.on === on && /(min-height|padding): [^;]*var\(--touch\)/.test(r.does)));
     expect(low).toEqual([]);
   });
 

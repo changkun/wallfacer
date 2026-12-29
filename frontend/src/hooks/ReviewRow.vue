@@ -107,7 +107,7 @@ async function remove(at: number) {
 .review-row__reviewers {
   display: grid;
   justify-items: end;
-  gap: 6px;
+  gap: max(6px, var(--touch) - var(--h-control-sm)); /* what a finger presses of one ends before the next */
   min-width: 0;
   margin: 0;
   padding: 0;
