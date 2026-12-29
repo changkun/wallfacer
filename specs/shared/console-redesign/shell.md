@@ -28,7 +28,7 @@ panels docked beside it, and the dialogs that every page can open.
 flowchart LR
   L[AppLayout] --> R["AppRail<br/>workspace, branches, search,<br/>pages, account"]
   L --> M["page card"]
-  M --> T["Topbar<br/>name of the page, what is open in it,<br/>its tools, chat, terminal, shortcuts"]
+  M --> T["Topbar<br/>name of the page, what is open in it,<br/>its tools, chat, terminal"]
   M --> D["DockWorkspace<br/>page and terminal"]
   L --> O["dialogs, search, chat window, notices"]
 ```
@@ -57,7 +57,7 @@ From top to bottom:
   group has a heading; the order and the gap say enough.
 - Who is working.
 - **The menu at the foot** (`AccountMenu.vue`): Settings, Analytics with
-  what was spent lately, Docs, the theme, and the account with its organizations where the server has a sign-in. It is there
+  what was spent lately, Docs, the shortcuts, the theme, and the account with its organizations where the server has a sign-in. It is there
   without one, too. It is marked while one of its pages is on screen.
 
 `nav.ts` lists the pages, and is the one source for the rail, the menu, the
@@ -123,7 +123,7 @@ draws it, here and on the console of a server. From left to right:
 | Name | The page, as `nav.ts` calls it. Not the workspace, which the rail names. |
 | `beside` | What is open in the page: a drawing, the files, a chat, the tabs, the project |
 | `tools` | What can be done with the page or with what is open |
-| After a hairline, in a wide bar | The chat window, the terminal and the list of shortcuts, the same on every page |
+| After a hairline, in a wide bar | The chat window and the terminal, the same on every page |
 
 A page puts its parts there with `<InBar place="…">`, a `Teleport` that needs no
 registration: the part belongs to the page, and goes with it. Where there is no bar,

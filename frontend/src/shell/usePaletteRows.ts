@@ -86,7 +86,7 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
     ...(workspaces.activeId ? [command('new-project', 'New project…', 'add', () => { projects.editing = {}; })] : []),
     ...PAGES.map((p) => command(`page-${p.id}`, p.label, p.icon, () => router.push(p.to))),
     ...(workspaces.activeId ? [command('terminal', dock.terminalOpen ? 'Close terminal' : 'Open terminal', 'terminal', () => dock.toggleTerminal(), 'terminal')] : []),
-    ...(!workspaces.activeId || chatWindow.pageHasChat ? [] : [command('chat', chatWindow.open ? 'Close chat window' : 'Open chat window', 'chat', () => chatWindow.toggle(), 'chat')]),
+    ...(!workspaces.activeId || chatWindow.pageHasChat ? [] : [command('chat', chatWindow.open ? 'Close chat window' : 'Open chat window', 'chat-window', () => chatWindow.toggle(), 'chat')]),
     ...workspaces.workspaces.filter((w) => !workspaces.isActive(w.id) && w.folders.length)
       .map((w) => command(`workspace-${w.id}`, `Open workspace ${workspaces.nameOf(w.id)}`, 'folder', () => opening.run(w.id))),
     ...(workspaces.activeId ? [command('workspace-settings', 'Workspace settings', 'settings', () => router.push(workspaceSettings()))] : []),

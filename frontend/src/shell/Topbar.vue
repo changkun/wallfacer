@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The bar over the pages of a workspace, with what is at hand on all of them: the chat, the
-// terminal and the shortcuts. The workspace is named at the top of the rail.
+// The bar over the pages of a workspace, with what is at hand on all of them: the chat
+// and the terminal. The workspace is named at the top of the rail.
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import AppIcon from '../ui/AppIcon.vue';
@@ -32,7 +32,7 @@ const canChat = computed(() => workspaces.activeId !== '' && !chat.pageHasChat);
 // The bar at the foot of a phone leads to the chat.
 const chatInMenu = computed(() => canChat.value && (!phone.value || !!oneThing.value || !!subject.here || chat.open));
 const commands = computed<BarCommand[]>(() => [
-  ...(chatInMenu.value ? [{ id: 'chat', label: subject.here ? 'Chat about this' : 'Chat', icon: 'chat', checked: chat.open || undefined, run: chat.toggle } as const] : []),
+  ...(chatInMenu.value ? [{ id: 'chat', label: subject.here ? 'Chat about this' : 'Chat', icon: 'chat-window', checked: chat.open || undefined, run: chat.toggle } as const] : []),
   ...(workspaces.activeId ? [{ id: 'terminal', label: 'Terminal', icon: 'terminal', checked: dock.terminalOpen || undefined, run: dock.toggleTerminal } as const] : []),
 ]);
 </script>
@@ -48,15 +48,11 @@ const commands = computed<BarCommand[]>(() => [
       <button
         v-if="canChat" type="button" class="icon-btn" :class="{ on: chat.open }" :aria-pressed="chat.open"
         aria-label="Chat" :title="`Chat (${hint('chat')})`" @click="chat.toggle()"
-      ><AppIcon name="chat" /></button>
+      ><AppIcon name="chat-window" /></button>
       <button
         v-if="workspaces.activeId" type="button" class="icon-btn" :class="{ on: dock.terminalOpen }" :aria-pressed="dock.terminalOpen"
         aria-label="Terminal" :title="`Terminal (${hint('terminal')})`" @click="dock.toggleTerminal()"
       ><AppIcon name="terminal" /></button>
-      <button
-        v-if="!phone" type="button" class="icon-btn" aria-label="Keyboard shortcuts" :title="`Keyboard shortcuts (${hint('help')})`"
-        @click="ui.showShortcuts = true"
-      ><AppIcon name="keyboard" /></button>
     </template>
   </PageBar>
 </template>
