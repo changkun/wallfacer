@@ -84,7 +84,7 @@
 .prompt-box__room {
   flex: 1;
 }
-/* The button of a form in the corner of its field: as high as the others, and only words until it can be pressed. */
+/* The button of a form in the corner of its field is as high as the others. */
 .md-field:not(.md-field--bare) > .prompt-box__bar {
   --h-button: var(--in);
 }
@@ -92,10 +92,6 @@
   order: 2;
   margin-left: 4px;
   border-radius: var(--corner);
-}
-.prompt-box__bar > :deep(.btn:disabled) {
-  background: none !important;
-  color: var(--ink-3) !important;
 }
 /* What speaks and what sends are always the last two. */
 .prompt-box__bar > .md-field__speak {

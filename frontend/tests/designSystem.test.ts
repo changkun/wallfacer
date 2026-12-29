@@ -411,6 +411,7 @@ describe('what a component may set by itself', () => {
     expect(grounds).toEqual([
       [':is(.btn, .icon-btn):disabled', 'none !important'],
       [':is(.btn:not(.ghost, .quiet, .dashed, .danger), .icon-btn.solid):disabled', 'var(--ink-off) !important'],
+      [':is(.prompt-box, .prompt-box__bar) > .btn:disabled', 'none !important'],
     ]);
   });
 
