@@ -22,7 +22,7 @@ var (
 	failAgentNotFound = newFailure(http.StatusNotFound, "agent_not_found",
 		"This agent does not exist or was deleted.")
 	failAgentBuiltIn = newFailure(http.StatusConflict, "agent_built_in",
-		"Built-in agents cannot be edited. Duplicate it and edit the copy.")
+		"Built-in agents cannot be edited or deleted. Add an agent of your own instead.")
 	failAgentExists = newFailure(http.StatusConflict, "agent_exists",
 		"An agent with this short name already exists. Choose another one.")
 	failAgentFileTaken = newFailure(http.StatusConflict, "agent_file_taken",

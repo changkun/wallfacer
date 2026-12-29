@@ -54,7 +54,7 @@ async function connected() {
       </li>
     </ul>
     <SourceForm v-if="adding" @connected="connected" />
-    <button v-else type="button" class="btn quiet sources__more" aria-label="Add source" @click="adding = true">Add</button>
+    <button v-else type="button" class="btn quiet at-edge" aria-label="Add source" @click="adding = true">Add</button>
   </AppDialog>
 </template>
 
@@ -74,8 +74,5 @@ async function connected() {
   color: var(--ink-2);
   font-size: var(--fs-sm);
   white-space: pre-wrap;
-}
-.sources__more {
-  margin-left: calc(-1 * var(--beside));
 }
 </style>

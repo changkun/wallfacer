@@ -19,6 +19,11 @@ export const useDefinitions = () => useResource(async (signal): Promise<Definiti
   return { agents, flows };
 });
 
+/** Those that a person has made, which are what they can open, change and give a task to. */
+export const ownAgents = (agents: readonly Agent[]) => agents.filter((a) => !a.builtin);
+/** Those that a workflow can have: a person's own, and the one that does a task without instructions of its own. */
+export const agentsForSteps = (agents: readonly Agent[]) => agents.filter((a) => !a.every_task);
+
 /** The workflow with that short name, which can be one agent that works alone. */
 export function flowOf({ agents, flows }: Definitions, workflow: string): Flow | undefined {
   const agent = agents.find((a) => a.slug === aloneIn(workflow));

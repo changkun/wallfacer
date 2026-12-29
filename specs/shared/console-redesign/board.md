@@ -136,10 +136,10 @@ There is one button. When the task starts is one of its options: Later, Now, Dat
 button is called after it, Start or Add, and the last choice between Later and Now is kept in the
 browser.
 
-The text is the window: it has no label and no frame. On a phone the text of a new task is
-written [at the foot](shell.md#the-bar-at-the-foot-of-a-phone) with its options right above,
-and that of a task that exists takes all of the height. Under it is one line (`OptionLine.vue`) of controls that show their value. One
-that nobody has changed is grey, a changed one is ink. Tags, Blocked by, Requirements and
+The text is the window: it has no label and no frame. On a phone it is written
+[at the foot](shell.md#the-bar-at-the-foot-of-a-phone) with its options right above, that of a
+new task, of one that is edited and of one that repairs an error. The rest is one line
+(`OptionLine.vue`) of controls that show their value. One that nobody has changed is grey, a changed one is ink. Tags, Blocked by, Requirements and
 Budget are not there until somebody adds them from **+** or the task has them, and leave
 when they are closed empty (`options.ts`). Requirements are text, so they are a small
 field between the prompt and the line, and it leaves only by its cross: a field that goes

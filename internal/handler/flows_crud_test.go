@@ -16,6 +16,7 @@ import (
 func TestCreateFlow_Refusals(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
+	makeJudge(t, h) // so that nothing is wrong with a flow but what its name says
 	for name, c := range map[string]struct {
 		body   string
 		status int
@@ -25,8 +26,8 @@ func TestCreateFlow_Refusals(t *testing.T) {
 		"a step parallel to itself":   {`{"slug":"self-par","name":"Self","steps":[{"agent_slug":"impl","run_in_parallel_with":["impl"]}]}`, http.StatusUnprocessableEntity, "flow_parallel_invalid"},
 		"one agent in two steps":      {`{"slug":"dup","name":"Dup","steps":[{"agent_slug":"impl"},{"agent_slug":"impl","input_from":"impl"}]}`, http.StatusUnprocessableEntity, "flow_agent_repeated"},
 		"an agent of every task":      {`{"slug":"title-1","name":"T","steps":[{"agent_slug":"title"}]}`, http.StatusUnprocessableEntity, "flow_step_agent_unknown"},
-		"back to a later step":        {`{"slug":"back","name":"B","steps":[{"agent_slug":"impl","back_to":"test"},{"agent_slug":"test"}]}`, http.StatusUnprocessableEntity, "flow_back_to_invalid"},
-		"back too often":              {`{"slug":"often","name":"O","steps":[{"agent_slug":"impl"},{"agent_slug":"test","back_to":"impl","at_most":11}]}`, http.StatusUnprocessableEntity, "flow_rounds_invalid"},
+		"back to a later step":        {`{"slug":"back","name":"B","steps":[{"agent_slug":"impl","back_to":"judge"},{"agent_slug":"judge"}]}`, http.StatusUnprocessableEntity, "flow_back_to_invalid"},
+		"back too often":              {`{"slug":"often","name":"O","steps":[{"agent_slug":"impl"},{"agent_slug":"judge","back_to":"impl","at_most":11}]}`, http.StatusUnprocessableEntity, "flow_rounds_invalid"},
 		"an unknown topology":         {`{"slug":"ring","name":"R","topology":"ring","steps":[{"agent_slug":"impl"}]}`, http.StatusUnprocessableEntity, "flow_topology_unknown"},
 		"fewer than no handoffs":      {`{"slug":"less","name":"L","max_handoff_depth":-1,"steps":[{"agent_slug":"impl"}]}`, http.StatusUnprocessableEntity, "flow_handoff_depth_invalid"},
 	} {

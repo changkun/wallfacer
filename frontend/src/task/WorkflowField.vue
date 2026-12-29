@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// Chooses who works on a task: a workflow, or one agent alone.
+// Chooses who works on a task: a workflow, or one of the person's agents alone.
 import { computed } from 'vue';
-import { alone, nameOf, USUAL, useDefinitions } from '../agents/definitions';
+import { alone, nameOf, ownAgents, USUAL, useDefinitions } from '../agents/definitions';
 import { inWords } from '../agents/workflow';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppSelect from '../ui/AppSelect.vue';
@@ -20,7 +20,7 @@ const chosen = computed({
 const options = computed(() => {
   const listed = [
     ...(all.data.value?.flows ?? []).map((f) => ({ value: f.slug, label: f.name || f.slug, hint: inWords(f), group: 'Workflows' })),
-    ...(all.data.value?.agents ?? []).filter((a) => !a.every_task).map((a) => ({ value: alone(a.slug), label: a.title || a.slug, group: 'Single agent' })),
+    ...ownAgents(all.data.value?.agents ?? []).map((a) => ({ value: alone(a.slug), label: a.title || a.slug, group: 'Single agent' })),
   ];
   return listed.some((o) => o.value === chosen.value) ? listed : [{ value: chosen.value, label: all.data.value ? nameOf(all.data.value, chosen.value) : '' }, ...listed];
 });

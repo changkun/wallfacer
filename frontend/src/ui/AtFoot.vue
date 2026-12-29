@@ -71,11 +71,17 @@ const shown = computed(() => !to.value || props.as !== 'field' || fieldOf(foot!)
 .at-foot:has(.md-field--resting) > .at-foot__about:not(:has(button)) {
   display: none;
 }
-.at-foot--step > :deep(.btn) {
-  width: 100%;
+/* The one button of the page there takes the line, or what is beside it leaves of that, and is
+   drawn as high as it is pressed. */
+.at-foot--step {
+  display: flex;
+}
+.at-foot--step > :deep(*) {
+  flex: 1;
 }
 .at-foot--step :deep(.btn:not(.sm, .quiet)) {
-  height: 44px;
+  flex: 1;
+  height: var(--touch);
 }
 .at-foot:not(.at-foot--there) {
   display: contents;

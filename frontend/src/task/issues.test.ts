@@ -26,6 +26,7 @@ const LIST: IssueList = {
     issue('acme/app', 9, 'Dark mode', { task: { id: 't', title: 'Dark mode' } }),
   ],
   unread: [],
+  unconnected: [],
 };
 
 let pinia: ReturnType<typeof stores>;
@@ -126,7 +127,7 @@ describe('a task for an issue', () => {
 
   it('names the repository when there are several, and says which could not be read', async () => {
     openWorkspace('one', ['/srv/app', '/srv/docs'], { github: [APP, DOCS] });
-    server({ issues: [issue('acme/app', 3, 'The wrong week')], unread: [{ tracker: 'github', sources: ['acme/docs'], code: 'issues_forbidden', message: 'The app may not read issues.' }] });
+    server({ issues: [issue('acme/app', 3, 'The wrong week')], unread: [{ tracker: 'github', sources: ['acme/docs'], code: 'issues_forbidden', message: 'The app may not read issues.' }], unconnected: [] });
     await open();
     await press('From issue');
     expect(rows()).toEqual(['acme/app#3 The wrong week bob']);
@@ -173,19 +174,43 @@ describe('a task for an issue', () => {
   });
 
   it('says why there is no list', async () => {
-    let answer: Refusal | IssueList = new Refusal(401, 'Not connected.', 'github_not_connected');
+    let answer: Refusal | IssueList = new Refusal(403, 'The app may not read issues.', 'issues_forbidden');
     server(() => answer);
     await open();
     await press('From issue');
-    expect(says()).toContain('Connect GitHub to see its issues.');
-    expect(control('Connect GitHub').getAttribute('href')).toBe('/settings?tab=github');
-    await key(search(), 'Escape');
-    answer = new Refusal(403, 'The app may not read issues.', 'issues_forbidden');
-    await press('From issue');
     expect(alerts().join()).toContain('The issues could not be loaded. The app may not read issues.');
-    answer = { issues: [], unread: [] };
+    answer = { issues: [], unread: [], unconnected: [] };
     await press('Retry');
     expect(says()).toContain('No open issues.');
+  });
+
+  it.each<[string, { github: string[]; linear?: boolean }, Partial<IssueList>, string, string[]]>([
+    ['neither is connected', { github: [APP] }, { unconnected: ['github', 'linear'] }, '', ['github', 'linear']],
+    ['only GitHub is', { github: [APP] }, { unconnected: ['linear'] }, 'No open issues.', ['linear']],
+    ['only Linear is', { github: [APP], linear: true }, { unconnected: ['github'] }, 'No open issues.', ['github']],
+    ['both are', { github: [APP], linear: true }, { unconnected: [] }, 'No open issues.', []],
+    ['the key for Linear has ended', { github: [], linear: true }, {
+      unread: [{ tracker: 'linear', sources: [], code: 'linear_connection_ended', message: 'Linear no longer accepts your key.' }], unconnected: ['linear'],
+    }, 'Issues from Linear could not be loaded. Linear no longer accepts your key.', ['linear']],
+  ])('offers to connect what is not connected, where nothing is found: %s', async (_, state, answer, text, offers) => {
+    openWorkspace('one', ['/srv/app'], state);
+    server({ issues: [], unread: [], unconnected: [], ...answer });
+    await open();
+    await press('From issue');
+    const links = [...document.querySelectorAll('.search-list a')];
+    expect(links.map((a) => [wordsOf(a), a.getAttribute('href')])).toEqual(offers.map((to) => [`Connect ${to === 'github' ? 'GitHub' : 'Linear'}`, `/settings?tab=${to}`]));
+    expect([...document.querySelectorAll('.search-list p')].map(wordsOf).join(' ')).toBe(text);
+  });
+
+  it('offers no other tracker beside the issues of one, and does where none of them matches', async () => {
+    server({ ...LIST, unconnected: ['linear'] });
+    await open();
+    await press('From issue');
+    expect(rows()).toHaveLength(3);
+    expect(() => control('Connect Linear')).toThrow();
+    await fill(search(), 'the import');
+    expect(says()).toContain('No matching issues.');
+    expect(control('Connect Linear')).toBeTruthy();
   });
 
   it('is offered where there can be one', async () => {
@@ -209,7 +234,7 @@ describe('a task for an issue', () => {
 
   it('can be for one of Linear, in the same list', async () => {
     openWorkspace('one', ['/srv/app'], { github: [APP], linear: true });
-    const s = server({ issues: [inLinear('ENG-7', 'The import stops', { mine: true }), issue('acme/app', 12, 'It is slow'), inLinear('OPS-12', 'The disk is full')], unread: [] });
+    const s = server({ issues: [inLinear('ENG-7', 'The import stops', { mine: true }), issue('acme/app', 12, 'It is slow'), inLinear('OPS-12', 'The disk is full')], unread: [], unconnected: [] });
     await open();
     await press('From issue');
     expect(rows()).toEqual(['ENG-7 The import stops Yours', '#12 It is slow bob', 'OPS-12 The disk is full bob']);
@@ -245,7 +270,7 @@ describe('a task for an issue', () => {
 
   it('shows the issues of one tracker when the other cannot be read', async () => {
     openWorkspace('one', ['/srv/app'], { github: [APP], linear: true });
-    server({ issues: [issue('acme/app', 12, 'It is slow')], unread: [{ tracker: 'linear', sources: [], code: 'linear_connection_ended', message: 'Linear no longer accepts your key.' }] });
+    server({ issues: [issue('acme/app', 12, 'It is slow')], unread: [{ tracker: 'linear', sources: [], code: 'linear_connection_ended', message: 'Linear no longer accepts your key.' }], unconnected: ['linear'] });
     await open();
     await press('From issue');
     expect(rows()).toEqual(['#12 It is slow bob']);

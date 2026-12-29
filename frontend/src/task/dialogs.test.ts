@@ -1,6 +1,6 @@
 import { setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { alerts, aWorkspace, control, field, fill, key, later, openWorkspace, press, Refusal, selectedIn, serve, settle, show, stores, textIn, windowIs, wordsOf, type Answers } from '../../tests/page';
+import { alerts, aWorkspace, control, field, fill, key, later, openWorkspace, press, Refusal, selectedIn, serve, settle, show, stores, textIn, textsIn, windowIs, wordsOf, type Answers } from '../../tests/page';
 import { atFoot, fieldAtFoot } from '../../tests/foot';
 import { aFile, aKept, drop, keeping, listed } from '../../tests/files';
 import { settingsWith } from '../../tests/models';
@@ -177,12 +177,13 @@ describe('a new task', () => {
 
   it('names the workflow of the workspace, and is given another one or a single agent', async () => {
     openWorkspace('one', ['/srv/app'], { workspace: { ...aWorkspace('one', ['/srv/app']).workspace, workflow: 'crew' } });
-    const s = server({ 'GET /api/agents': [{ slug: 'scout', title: 'Pathfinder' }, { slug: 'title', title: 'Title', every_task: true }] });
+    const s = server({ 'GET /api/agents': [{ slug: 'scout', title: 'Pathfinder' }, { slug: 'impl', title: 'Implementation', builtin: true }, { slug: 'title', title: 'Title', builtin: true, every_task: true }] });
     await open();
     expect(control('Workflow').textContent).toContain('Crew');
     await fill(prompt(), 'Greet');
     await press('Workflow');
-    expect(document.querySelector('[role="listbox"]')!.textContent).not.toContain('Title');
+    // What the others do is the workflow Implement, or done for every task anyway.
+    expect(textsIn(document.querySelector('[role="listbox"]')!)).toMatch(/Single agent Pathfinder$/);
     await press(/^Pathfinder/);
     await press('Add');
     expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', flow: 'agent/scout' }]);
@@ -447,11 +448,17 @@ describe('a new task', () => {
       expect(atFoot()[0].querySelector('[role="alert"]')!.textContent).toBe('The task was not added. The model is not known.');
     });
 
-    it('leaves the prompt of a task that exists in the page', async () => {
-      server();
+    it('is changed in the same sheet, and saved from its field', async () => {
+      const s = server({ 'PATCH /tasks/a': new Refusal(400, 'The model is not known.') });
       await show(EditTaskDialog, { pinia, props: { task: aTask({ id: 'a', status: 'backlog', prompt: 'Fix the rail' }) } });
-      expect(atFoot()).toEqual([]);
+      expect(dialog().classList.contains('is-sheet')).toBe(true);
+      expect(fieldAtFoot()).toBe(prompt());
       expect(textIn(prompt())).toBe('Fix the rail');
+      expect([...dialog().querySelectorAll('button')].filter((b) => wordsOf(b) === 'Save')).toHaveLength(1);
+      await fill(prompt(), 'Fix the export');
+      await press('Save', atFoot()[0]);
+      expect(s.sent('PATCH /tasks/a')).toEqual([{ prompt: 'Fix the export', was: { prompt: 'Fix the rail' } }]);
+      expect(atFoot()[0].querySelector('[role="alert"]')!.textContent).toBe('The task was not saved. The model is not known.');
     });
   });
 

@@ -4,15 +4,17 @@
 import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { IssueList, TaskAbout } from '../api/types.gen';
+import { TRACKER } from '../lib/labels';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import { useIsAtFoot } from '../ui/foot';
 import LoadState from '../ui/LoadState.vue';
+import LogoMark from '../ui/LogoMark.vue';
 import { useResource } from '../ui/resource';
 import SearchList from '../ui/SearchList.vue';
-import { addressIn, choices, isClosable, issueQuery, missing, notConnected, placesOf } from './issues';
+import { addressIn, choices, isAnyConnected, isClosable, issueQuery, missing, placesOf } from './issues';
 
 const about = defineModel<TaskAbout | null>('about', { required: true });
 const prompt = defineModel<string>('prompt', { required: true });
@@ -33,20 +35,9 @@ const anchor = ref<HTMLElement | null>(null);
 
 // Asked for with each opening. Until the answer is there, the one before is shown.
 let last: IssueList | undefined;
-const connected = ref(true);
-const issues = useResource(async (signal) => {
-  if (!open.value) return last;
-  try {
-    last = await call('GET /issues', { signal });
-    connected.value = true;
-  } catch (e) {
-    connected.value = !notConnected(e);
-    if (connected.value) throw e;
-    last = undefined;
-  }
-  return last;
-}, { reloadOn: [open] });
+const issues = useResource(async (signal) => (open.value ? last = await call('GET /issues', { signal }) : last), { reloadOn: [open] });
 const list = issues.data;
+const connected = computed(() => !list.value || isAnyConnected(list.value, places.value));
 const found = computed(() => (connected.value ? choices(list.value?.issues ?? [], words.value, places.value) : []));
 
 const taking = useAction(async (which: string) => {
@@ -80,11 +71,14 @@ const pasted = computed(() => addressIn(prompt.value, places.value));
     </template>
     <p v-if="taking.busy()" class="issue-list__none" role="status"><AppIcon name="spinner" /> Loading issue…</p>
     <p v-else-if="taking.error.value" class="issue-picker__error issue-list__none" role="alert">{{ taking.error.value }}</p>
-    <p v-if="!connected" class="issue-list__none"><RouterLink class="link" to="/settings?tab=github">Connect GitHub</RouterLink> to see its issues.</p>
-    <LoadState v-else :of="issues" failed="The issues could not be loaded.">
+    <LoadState :of="issues" failed="The issues could not be loaded.">
       <template #default>
-        <p v-if="!found.length" class="issue-list__none">{{ words ? 'No matching issues.' : 'No open issues.' }}</p>
+        <p v-if="!found.length && connected" class="issue-list__none">{{ words ? 'No matching issues.' : 'No open issues.' }}</p>
         <p v-for="unread in list?.unread" :key="unread.tracker + unread.code" class="issue-list__none">{{ missing(unread) }}</p>
+        <!-- Whoever has found theirs does not need the other tracker. -->
+        <template v-if="!found.length">
+          <RouterLink v-for="tracker in list?.unconnected" :key="tracker" class="issue-list__connect" :to="`/settings?tab=${tracker}`"><LogoMark :name="tracker" plain :size="16" /> Connect {{ TRACKER[tracker] }}</RouterLink>
+        </template>
       </template>
     </LoadState>
   </SearchList>
@@ -122,5 +116,19 @@ const pasted = computed(() => addressIn(prompt.value, places.value));
   padding: 6px 8px;
   font-size: var(--fs-sm);
   color: var(--ink-3);
+}
+.issue-list__connect {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--touch);
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-base);
+  color: var(--ink);
+  text-decoration: none;
+}
+.issue-list__connect:hover {
+  background: var(--bg-hover);
 }
 </style>

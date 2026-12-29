@@ -82,7 +82,7 @@ describe('a type without a text', () => {
     }
     expect(shown).toEqual({
       Tasks: ['Fix the rail', 'Ship the sheet'], Chats: ['Newer', 'Older'], Specs: ['Alpha'], Files: ['style.css', 'week.html', 'Release plan.html'], Routines: ['Nightly audit'],
-      Agents: ['Implement', 'Careful change', 'Implementation', 'Planner'],
+      Agents: ['Implement', 'Careful change', 'Planner'],
     });
     await choose('Docs');
     expect(groups().Docs).toContain('The map of the plan');

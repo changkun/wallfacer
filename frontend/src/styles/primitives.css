@@ -139,9 +139,12 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   color: var(--ink);
   border-color: var(--rule-2);
 }
-/* Where it begins a line, its words stand on the edge of the text around it. */
+/* Where it begins or ends a line, its words stand on the edge of what is around it. */
 .btn.quiet.at-edge {
   margin-left: calc(-1 * var(--beside));
+}
+.btn.quiet.at-end {
+  margin-right: calc(-1 * var(--beside));
 }
 /* A line of a list that begins something new. */
 .btn.quiet.block {
@@ -267,16 +270,23 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 }
 
 /* ---- a button that cannot be pressed now ----
-   One look for all of them, so that no rank and no pointer over it looks as if it
-   could: a grey fill and grey words. What is only words stays only words. */
-:is(.btn, .icon-btn.solid):disabled {
-  background: var(--bg-active) !important;
-  color: var(--ink-3) !important;
-  border-color: transparent !important;
+   It keeps its look, which is ink, a hairline or words, and is paler. A fill of its own
+   would be a third look. No pointer over it and no color of what it destroys counts then. */
+:is(.btn, .icon-btn):disabled {
+  background: none !important;
+  color: var(--ink-off) !important;
   cursor: default;
 }
-.btn.quiet:not(.lead):disabled {
-  background: none !important;
+:is(.btn:not(.ghost, .quiet, .dashed, .danger), .icon-btn.solid):disabled {
+  background: var(--ink-off) !important;
+  color: var(--bg) !important;
+}
+.btn:is(.ghost, .lead, .dashed, .danger:not(.quiet)):disabled {
+  border-color: var(--rule) !important;
+}
+/* Only a mark, which is not read. */
+.icon-btn:not(.solid):disabled {
+  color: var(--ink-4) !important;
 }
 
 /* ---- a state: a dot in its color, and a word ---- */

@@ -96,7 +96,7 @@ A task is named by the first words of its text until a title has been found for 
 
 ### A task from an issue
 
-A new task can begin with an issue: of a repository on GitHub that a folder of the workspace comes from, or of a team in Linear. This needs the [connection to GitHub](configuration.md#github) or [to Linear](configuration.md#linear). With both, the issues are in one list.
+A new task can begin with an issue: of a repository on GitHub that a folder of the workspace comes from, or of a team in Linear. This needs the [connection to GitHub](configuration.md#github) or [to Linear](configuration.md#linear). With both, the issues are in one list. Where the list finds nothing, it leads to the connection that is missing.
 
 Press **Issue** below the text. The list has the open issues that changed last, those that are assigned to you first. Type words, the name of an author, a number, or a name such as `ENG-123` to find one. A number or a name that is not in the list and the address of an issue work as well, also of one that is closed or in another repository or team. If the issues of one place cannot be read, the others are shown, and a line says which are missing and why. When all you have written is the address of an issue, **Import issue** puts its text in place of the address.
 
@@ -112,7 +112,7 @@ An issue in Linear is closed by Wallfacer itself, under your name, once the work
 
 Issues with a certain label can [become tasks by themselves](automation.md#issues).
 
-An issue for which there is a task already says **Already a task** in the list. An open task links to its issue under the title. For an issue in Linear, **Details** also says that it is closed, or why it stays open. If Linear has refused, or no longer accepts your key, close the issue there yourself.
+An issue for which there is a task already says **Already a task** in the list. An open task links to its issue under the title, and on a phone under **Details**. For an issue in Linear, **Details** also says that it is closed, or why it stays open. If Linear has refused, or no longer accepts your key, close the issue there yourself.
 
 ### Files and pictures
 
@@ -253,11 +253,11 @@ The overview begins with what matters in the state of the task:
 | is done | the result, and where it went: the pull request, the commit, the release |
 | has failed | the reason, with **Resume** as the next step |
 
-Below that are the [checks](#checks) in one line, the **Prompt** and the **Details**, which open when you press them. The details have the tokens, the folders, the branch and the dates.
+Below that are the [checks](#checks) in one line, the **Prompt** and the **Details**, which open when you press them. The details have the tokens, the folders, the branch and the dates. On a phone, they also have the project, the workflow, the issue and the tags.
 
 ### What is open
 
-While a task waits, **Open** lists what is left, one line each: a merge that was stopped, a question of the agent, a check that failed, a problem that a review found, a requirement that was not checked.
+While a task waits, **Open** lists what is left, one line each: a merge that was stopped, a question of the agent, a check that failed, a problem that a review found, a requirement that was not checked. Press a line with an arrow or with "…" to see the rest.
 
 - **Fix** sends this one line to the agent, which goes on with it. **Fix all** sends all of them.
 - **Reply** at a question leads to the field for your answer.

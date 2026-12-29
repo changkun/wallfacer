@@ -14,6 +14,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/workspace"
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
@@ -58,7 +59,7 @@ func TestAutomationSwitches_OffByDefault(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.GetWorkspace(w, req)
 
-	if got := decodeResponse[workspaceState](t, w).Automation; got != (automationSwitches{}) {
+	if got := decodeResponse[workspaceState](t, w).Automation; got != (automationSwitches{Release: shipchoice.RhythmOff}) {
 		t.Errorf("a new workspace has %+v, want every switch off", got)
 	}
 }

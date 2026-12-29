@@ -3,7 +3,7 @@
 // and events are what the server finds.
 import { computed, type Ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { useDefinitions } from '../agents/definitions';
+import { ownAgents, useDefinitions } from '../agents/definitions';
 import type { CalendarEvent, ChatSession } from '../api/types';
 import type { DocSearchHit } from '../api/types.gen';
 import { newestFirst } from '../chat/chatList';
@@ -101,7 +101,7 @@ export function useAgentSource(): PaletteSource {
   const list = useDefinitions();
   const all = computed(() => [
     ...(list.data.value?.flows ?? []).map((f) => ({ id: `workflow-${f.slug}`, name: f.name, about: f.description, context: 'Workflow', to: workflowLink(f.slug) })),
-    ...(list.data.value?.agents ?? []).map((a) => ({ id: `agent-${a.slug}`, name: a.title, about: a.description, context: 'Agent', to: agentLink(a.slug) })),
+    ...ownAgents(list.data.value?.agents ?? []).map((a) => ({ id: `agent-${a.slug}`, name: a.title, about: a.description, context: 'Agent', to: agentLink(a.slug) })),
   ]);
   return {
     id: 'agents', label: 'Agents', none: 'No agents yet.',

@@ -37,9 +37,10 @@ beforeEach(() => {
 async function open<Call extends string>(at = '/agents', answers?: Answers<Call>) {
   const server = serve({
     'GET /api/agents': AGENTS, 'GET /api/flows': [IMPLEMENT, REVIEW, TEAM], 'GET /api/definitions/problems': [], 'GET /tasks': [],
-    'GET /api/agents/impl': AGENTS[0], 'GET /api/agents/scout': { ...AGENTS[1], prompt_tmpl: 'Look first.' }, 'GET /api/agents/spare': AGENTS[3],
+    'GET /api/agents/scout': { ...AGENTS[1], prompt_tmpl: 'Look first.' }, 'GET /api/agents/spare': AGENTS[3],
     'POST /api/flows': {}, 'PUT /api/flows/review-twice': {}, 'PUT /api/flows/team': {}, 'DELETE /api/flows/review-twice': null,
     'POST /api/agents': {}, 'PUT /api/agents/scout': {}, 'DELETE /api/agents/spare': null, 'GET /tasks/run-1/turn-usage': [],
+    'GET /files': { files: ['api/AGENTS.md', 'api/README.md', 'api/docs/AGENTS.md'] },
   }, answers);
   return { ...await show({ components: { AgentsPage, PageBar, Toaster }, template: '<PageBar name="Agents" to="/agents" /><AgentsPage /><Toaster />' }, { pinia, at }), server };
 }
@@ -132,11 +133,17 @@ test('agents that get parts of the work from another are together', async () => 
   expect([...section('Workflows').querySelectorAll('.relay__holders')].map(saysOf)).toEqual(['Task', 'Implementation', 'Pathfinder Careful critic', 'You']);
 });
 
-test('every agent that a workflow can have is a row, those that come with Wallfacer too', async () => {
+test('the agents of the person are rows, and nothing that comes with Wallfacer is among them', async () => {
   await open();
-  expect(rowsOf('All agents')).toEqual(['Implementation', 'Pathfinder', 'Careful critic', 'Spare']);
+  expect(rowsOf('All agents')).toEqual(['Pathfinder', 'Careful critic', 'Spare']);
   expect(saysOf(row('All agents', 'Pathfinder'))).toBe('Pathfinder Finds the places to change');
   expect(text()).not.toMatch(/review-twice|\bimpl\b|\bscout\b|opencode|Templates/);
+});
+
+test('without an agent of the person there is a word for it, and still the workflow that does the work', async () => {
+  await open('/agents', { 'GET /api/agents': AGENTS.filter((a) => a.builtin), 'GET /api/flows': [IMPLEMENT] });
+  expect(textsIn(section('All agents'))).toBe('All agents New No agents yet');
+  expect(relay()).toEqual(['Task', 'Implementation', 'You']);
 });
 
 test('a row shows how the last run ended, and when', async () => {
@@ -167,10 +174,6 @@ test('the page of an agent has its runs alone and in workflows', async () => {
   await router.push('/agents/agent/scout');
   await settle();
   expect(runs()).toEqual(['Alone', 'In a workflow']);
-  // One that comes with Wallfacer too.
-  await router.push('/agents/agent/impl');
-  await settle();
-  expect(runs()).toEqual(['In a workflow']);
 });
 
 test('a template opens as a whole agent, and nothing is saved before the person does it', async () => {
@@ -304,7 +307,7 @@ test('a row opens its workflow, and the way back leads to all of them', async ()
 const bar = () => saysOf(document.querySelector('.topbar')!);
 test('the bar names the page, and only the heading what is open', async () => {
   const { router } = await open('/agents/workflow/review-twice');
-  for (const at of ['workflow/review-twice', 'agent/scout', 'agent/impl', 'new/agent']) {
+  for (const at of ['workflow/review-twice', 'agent/scout', 'workflow/implement', 'new/agent']) {
     await router.push(`/agents/${at}`);
     await settle();
     expect(document.querySelector('.topbar__name')!.textContent).toBe('Agents');
@@ -319,14 +322,12 @@ test('a phone has the controls of what is open in the bar', async () => {
   await fill(field('Name'), 'Guide');
   expect(bar()).toBe('Agents Save Try');
   await press('Save');
-  for (const at of ['agent/impl', 'workflow/implement']) {
-    await router.push(`/agents/${at}`);
-    await settle();
-    expect(bar()).toBe('Agents Try');
-    await press('More actions');
-    await press('Duplicate', menu());
-    expect(heading()).toMatch(/^Implement(ation)? \(copy\)$/);
-  }
+  await router.push('/agents/workflow/implement');
+  await settle();
+  expect(bar()).toBe('Agents Try');
+  await press('More actions');
+  await press('Duplicate', menu());
+  expect(heading()).toBe('Implement (copy)');
 });
 
 test('what is gone is said to be gone', async () => {
@@ -336,7 +337,7 @@ test('what is gone is said to be gone', async () => {
 
 test('a workflow with a missing agent is not saved with it, and the reason is there until something changes', async () => {
   const { server } = await open('/agents/workflow/review-twice', { 'GET /api/flows': [{ ...REVIEW, steps: [step('scout', 'Pathfinder'), step('lost', '')] }] });
-  expect(places()[2]).toBe('lost Agent not found');
+  expect(places()[2]).toBe('lost Not found');
   await fill(field('Name'), 'Better');
   await press('Save');
   expect(alerts()[0]).toBe('The workflow was not saved. The agent “lost” no longer exists. Remove it.');
@@ -401,12 +402,36 @@ test('agents that work at the same time share a place, and each has its own way 
   expect((server.sent('PUT /api/flows/review-twice')[0] as { steps: unknown[] }).steps[2]).toMatchObject({ agent_slug: 'scout', run_in_parallel_with: ['critic'] });
 });
 
-test('a workflow that comes with Wallfacer is only read, and its agents lead to their pages', async () => {
+const facts = (name: string) => [...steps().querySelectorAll(`[role="group"][aria-label="${name}"] > .row`)].map(saysOf);
+test('the workflow that comes with Wallfacer is only read, and shows what its agent works with', async () => {
   const { router } = await open('/agents/workflow/implement');
-  expect(places()).toEqual(['Task', 'Implementation', 'You']);
-  for (const name of ['Add agent', 'Order', 'Save']) expect(() => control(name)).toThrow();
-  await press('Implementation', steps());
-  expect(router.currentRoute.value.path).toBe('/agents/agent/impl');
+  for (const name of ['Add agent', 'Order', 'Save', 'Remove', 'Open agent']) expect(() => control(name)).toThrow();
+  expect(facts('Implementation')).toEqual(['Model Same as the task', 'Instructions AGENTS.md']);
+  await press('AGENTS.md');
+  expect(router.currentRoute.value).toMatchObject({ path: '/files', query: { file: '/work/api/AGENTS.md' } });
+  await router.push('/agents/workflow/implement');
+  await settle();
+  await press(/^Model/, steps());
+  expect(router.currentRoute.value.fullPath).toBe('/settings?tab=models');
+});
+
+test('an agent without a page has no way to one, and its place in a workflow is set as any other', async () => {
+  const { server } = await open('/agents/workflow/review-twice', { 'GET /files': { files: ['api/README.md'] } });
+  await press(/^Implementation/, steps());
+  expect(facts('Implementation').slice(0, 2)).toEqual(['Model Same as the task', 'Instructions None']);
+  expect(() => control('Open agent')).toThrow();
+  await press('Optional');
+  await press('Save');
+  expect((server.sent('PUT /api/flows/review-twice')[0] as { steps: unknown[] }).steps[1]).toMatchObject({ agent_slug: 'impl', optional: false });
+  await press(/^Pathfinder/, steps());
+  expect(control('Open agent')).toBeTruthy();
+  expect(facts('Pathfinder').join()).not.toMatch(/Model|Instructions/);
+});
+
+test('files of two folders are told apart', async () => {
+  openWorkspace('w1', ['/work/api', '/work/web']);
+  await open('/agents/workflow/implement', { 'GET /files': { files: ['api/AGENTS.md', 'web/CLAUDE.md', 'web/src/CLAUDE.md'] } });
+  expect(facts('Implementation')[1]).toBe('Instructions api/AGENTS.md web/CLAUDE.md');
 });
 
 test('an agent that judges the work ends the run when it fails', async () => {
@@ -567,6 +592,18 @@ test('a workflow is tried with a task that starts at once', async () => {
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 
+test('on a phone the task that a workflow is tried with is written at the foot', async () => {
+  windowIs(390);
+  const { server } = await open('/agents/workflow/review-twice', { 'POST /tasks': new Refusal(400, 'The model is not known.') });
+  await press('Try');
+  expect(fieldAtFoot()).toBe(field('Prompt'));
+  expect(control('Start')).toHaveProperty('disabled', true);
+  await fill(field('Prompt'), 'Mend the login');
+  await press('Start');
+  expect(server.sent('POST /tasks')).toMatchObject([{ prompt: 'Mend the login', flow: 'review-twice', start: true }]);
+  expect(alerts()).toEqual(['The task was not started. The model is not known.']);
+});
+
 test('a run is put on the drawing', async () => {
   useTaskStore().replace([
     aTask({ id: 'run-1', title: '', prompt: 'Mend the login\nand more', status: 'done', flow_id: 'team', steps: [{ agent: 'impl', turn: 1, outcome: 'done' }, { agent: 'scout', turn: 2, outcome: 'not_passed' }] }),
@@ -614,14 +651,13 @@ test('an agent that only reads can be allowed to change files', async () => {
   expect(server.sent('PUT /api/agents/scout')[0]).toMatchObject({ capabilities: ['workspace.write'] });
 });
 
-test('a built-in agent is only shown, and a copy of it can be changed', async () => {
-  const { server, router } = await open('/agents/agent/impl');
-  expect(() => field('Name')).toThrow();
-  await press('Duplicate');
-  expect(heading()).toBe('Implementation (copy)');
-  await press('Save');
-  expect(server.sent('POST /api/agents')[0]).toMatchObject({ slug: 'implementation-copy', capabilities: ['workspace.write', 'board.context'] });
-  expect(router.currentRoute.value.path).toBe('/agents/agent/implementation-copy');
+test('an address of an agent that comes with Wallfacer leads to where its work is', async () => {
+  const { router } = await open('/agents/agent/impl');
+  expect(router.currentRoute.value.path).toBe('/agents/workflow/implement');
+  expect(facts('Implementation')).toHaveLength(2);
+  await router.push('/agents/agent/title');
+  await settle();
+  expect(router.currentRoute.value.fullPath).toBe('/settings?tab=execution');
 });
 
 test('an agent that a workflow uses is not deleted', async () => {

@@ -240,6 +240,13 @@ describe('text can be read on every surface of every palette', () => {
     return t[token].startsWith('color-mix') ? mix(t['--ink'], ground, share(t, token)) : t[token];
   }
 
+  it.each(palettes)('%s, on what cannot be pressed, which is paler than what can', (_name, t) => {
+    const off = mix(t['--ink'], t['--bg'], share(t, '--ink-off'));
+    const poor = PAGE.map((s) => [s, contrast(off, t[s])] as const).filter(([, ratio]) => ratio < 4.5).map(([s, ratio]) => `${s}: ${ratio.toFixed(2)}`);
+    expect(poor).toEqual([]);
+    for (const s of PAGE) expect(contrast(t['--ink-2'], t[s]) / contrast(off, t[s]), `words on ${s}`).toBeGreaterThanOrEqual(1.3);
+  });
+
   // Code, a quote or the output of a command lies on a card, on the page or in a message.
   it.each(palettes)('%s, in a well, which is seen on a card and on the page', (name, t) => {
     const poor: string[] = [];
@@ -350,6 +357,19 @@ describe('what a component may set by itself', () => {
     expect(blocksOf(read('src/ui/PageTabs.vue').split('<style scoped>')[1]!).find((r) => r.on === '.page-tabs')?.does).toContain('min-height: var(--touch)');
   });
 
+  // The field for a text (ui/markdown) lays out the buttons in it by itself.
+  it('no component gives a button a height, a padding or a width in pixels', () => {
+    const files = [...walk(resolve(root, 'src'), '.vue'), ...walk(resolve(root, 'src'), '.css')].map(rel);
+    const own = files.filter((f) => !/\/primitives\.css$|\/ui\/markdown\//.test(f)).flatMap((file) => {
+      const css = file.endsWith('.vue') ? read(file).split(/<style[^>]*>/).slice(1).join('\n') : read(file);
+      const isButton = (on: string) => on.replace(/:(not|has)\([^)]*\)/g, '').split(',').some((one) => /\.(icon-)?btn\b[^\s>+~:]*(:(?!:)[^\s>+~]*)?$/.test(one.trim()));
+      return blocksOf(css.replace(/@media[^{]*\{/g, ''))
+        .filter(({ on, does }) => isButton(on) && /(?<![-\w])((min|max)-)?(height|width|padding[a-z-]*): [^;]*(?<!- )\b[1-9]\d*px/.test(does))
+        .map(({ on }) => `${file.split('/').at(-1)} ${on}`);
+    });
+    expect(own).toEqual(['WorkspaceBranches.vue .branches--folded .btn.branch-offer']); // a mark over its word, in the folded rail
+  });
+
   // What a finger presses is higher than the line, and would lie over the line above.
   it('the number at a page of the folded sidebar ends with its entry, however long it is', () => {
     const number = blocksOf(read('src/styles/rail.css')).find((r) => r.on === '.app-rail--fold .page-sign--count')?.does;
@@ -379,18 +399,18 @@ describe('what a component may set by itself', () => {
 
   it('a placeholder and the name of what cannot be pressed are words to be read', () => {
     const words = /placeholder|:disabled|is-disabled|\[aria-disabled/;
-    expect(where('--ink-4').filter((at) => words.test(at))).toEqual([]);
+    const mark = 'primitives.css .icon-btn:not(.solid):disabled';
+    expect(where('--ink-4').filter((at) => words.test(at) && at !== mark)).toEqual([]);
   });
 
-  it('a button that cannot be pressed has one look, whatever its rank', () => {
-    const looks = rules.filter(({ on, does }) => /\.(btn|icon-btn|select-button)\b.*:disabled/.test(on) && !/:not\([^)]*:disabled/.test(on) && /background|color|opacity/.test(does));
-    expect(looks.map(({ at }) => at)).toEqual([
-      'SelectButton.vue .select-button:disabled',
-      'SelectButton.vue .select-button:is(.small, .inline):disabled',
-      'primitives.css :is(.btn, .icon-btn.solid):disabled',
-      'primitives.css .btn.quiet:not(.lead):disabled',
+  it('a button that cannot be pressed keeps its look and is paler, and has no fill of its own', () => {
+    const looks = rules.filter(({ on, does }) => /\.(btn|icon-btn)\b.*:disabled/.test(on) && !/:not\([^)]*:disabled/.test(on) && /background|color|opacity/.test(does));
+    expect(new Set(looks.map(({ at }) => at.split(' ')[0])), 'the rules are in one place').toEqual(new Set(['primitives.css']));
+    const grounds = looks.flatMap(({ at, does }) => [...does.matchAll(/background[a-z-]*: ([^;]+)/g)].map(([, ground]) => [at.slice('primitives.css '.length), ground]));
+    expect(grounds).toEqual([
+      [':is(.btn, .icon-btn):disabled', 'none !important'],
+      [':is(.btn:not(.ghost, .quiet, .dashed, .danger), .icon-btn.solid):disabled', 'var(--ink-off) !important'],
     ]);
-    for (const { does } of looks) expect(does).toMatch(/background: (var\(--bg-active\)|none)/);
   });
 
   it('the monospace font is for what is run, edited or compared, and for no part of the interface', () => {
