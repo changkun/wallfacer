@@ -24,6 +24,12 @@ const node = (name) => (page) => page.locator(`svg [aria-label^="${name}"]`).fir
 const choose = (name) => (page) => page.getByRole('combobox', { name }).click();
 const keys = (...all) => async (page) => { for (const k of all) await page.keyboard.press(k); };
 const steps = (...all) => async (page) => { for (const s of all) await s(page); };
+/** Opens the shapes of a drawing, which a tight bar has in its menu. */
+const shapes = async (page) => {
+  if (await button(page, 'Shapes').first().isVisible()) return press('Shapes')(page);
+  await press('More for “How the parts talk”')(page);
+  await page.getByRole('menuitemcheckbox', { name: 'Shapes' }).click();
+};
 
 /** Runs a routine, of which a notice tells. The chat window can lie over its button. */
 const notice = async (page) => {
@@ -553,11 +559,13 @@ export const SCENES = {
   },
   'note-speaking': { at: '/notes', before: speaks, open: steps(openNote(/^Ideas for/), press('Speak'), (page) => button(page, 'Stop and write it down').waitFor()) },
   whiteboard: { at: '/whiteboard', settle: 1500, foreign: '.excalidraw' },
-  'whiteboard-shapes': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: press('Shapes') },
+  'whiteboard-shapes': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: shapes },
   'whiteboard-empty': { at: '/whiteboard?drawing=week', settle: 1500, foreign: '.excalidraw' },
   'whiteboard-drawings': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: press('How the parts talk') },
-  'whiteboard-ask': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: press('Ask an agent') },
-  'whiteboard-asked': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: steps(press('Ask an agent'), (page) => page.getByRole('menuitem', { name: 'Write a spec' }).click(), (page) => page.locator('.chat-window').getByText('How the parts talk.png').waitFor()) },
+  'whiteboard-more': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: press('More for “How the parts talk”') },
+  'whiteboard-chat': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: press('Chat') },
+  'whiteboard-asked': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: steps(press('More for “How the parts talk”'), (page) => page.getByRole('menuitem', { name: 'Write a spec' }).click(), (page) => page.getByRole('group', { name: 'Attached' }).waitFor()) },
+  'file-chat': { at: '/files', open: steps(openPage, press('Chat')) },
   'file-page': { at: '/files', open: openPage },
   'file-page-of-parts': { at: '/files', open: steps(openPage, pageOfParts) },
   'file-page-source': { at: '/files', open: steps(openPage, press('Source')) },

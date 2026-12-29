@@ -22,6 +22,7 @@ export function inspect({ foreign }) {
   /** Whether an element begins below the edge of a box that cuts it off, and no scrolling brings it back. */
   function lost(el, { top }) {
     for (const p of parents(el)) {
+      if (style(p).clipPath === 'inset(50%)') return false; // it is only heard
       if (/auto|scroll/.test(style(p).overflowY)) return false;
       if (style(p).overflowY !== 'visible' && top >= p.getBoundingClientRect().bottom) return true;
     }
@@ -177,6 +178,23 @@ export function inspect({ foreign }) {
     const line = range.getClientRects()[0];
     const box = icon.getBoundingClientRect();
     if (line && (box.bottom <= line.top + 1 || box.top >= line.bottom - 1)) say('an icon is on another line than its words', around);
+  }
+
+  // 8. The bar names the page, and no heading below says it again; the small word over a group of a
+  //    list may. Nor is there a second bar under it.
+  const plain = (el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const bar = document.querySelector('.topbar');
+  const pageName = bar?.querySelector('.topbar__name');
+  if (pageName && plain(pageName)) {
+    for (const el of all.filter((e) => e.matches('h1, h2') && !e.matches('.eyebrow') && !bar.contains(e) && shown(e) && plain(e) === plain(pageName))) say('the name of the page stands twice', el);
+  }
+  if (bar) {
+    const edge = bar.getBoundingClientRect();
+    for (const el of all.filter((e) => !bar.contains(e) && !e.contains(bar))) {
+      const box = el.getBoundingClientRect();
+      const under = Math.abs(box.top - edge.bottom) < 3 && box.width > edge.width * 0.9 && box.height >= 28 && box.height <= 60;
+      if (under && parseFloat(style(el).borderBottomWidth) > 0 && el.querySelector(CONTROL)) say('a second bar lies under that of the page', el);
+    }
   }
 
   const ids = new Map();
