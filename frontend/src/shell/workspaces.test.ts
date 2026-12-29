@@ -8,7 +8,7 @@ import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useToastStore } from '../ui/toast';
 import { anOrganization, chess, joined } from '../../tests/organizations';
-import { alerts, aWorkspace, connection, control, FakeStream, field, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf, type Answers } from '../../tests/page';
+import { alerts, aWorkspace, connection, control, FakeStream, field, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, wordsOf, type Answers } from '../../tests/page';
 import { aRepository } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
 import { useTaskStore } from '../stores/tasks';
@@ -334,16 +334,22 @@ describe('the settings of a workspace', () => {
     expect(check.value).toBe('make ch');
   });
 
-  it('saves a limit, and nothing as "as in the settings"', async () => {
-    const { server, tasks } = await dialog({ 'PUT /api/workspaces/two': two });
+  it('saves a limit, and shows the one of the settings while there is none', async () => {
+    const { server, tasks } = await dialog({
+      'GET /api/env': { max_parallel_tasks: 3, max_test_parallel_tasks: 2 }, 'PUT /api/workspaces/two': (body: Partial<Workspace>) => ({ ...two, ...body }),
+    });
+    const rows = () => [...document.querySelectorAll('.app-dialog label.row')].slice(1, 4).map((row) => `${textsIn(row)} (${row.querySelector('input')!.placeholder})`);
+    expect(rows()).toEqual(['Parallel tasks (3)', 'Parallel tests (2)', 'Turns without you before a pause (5)']);
     await fill(tasks, '0');
+    expect(rows()[0]).toBe('Parallel tasks Saved No limit (3)');
     await fill(tasks, '');
+    expect(rows()[0]).toBe('Parallel tasks Saved (3)');
     expect(server.sent('PUT /api/workspaces/two')).toEqual([{ max_parallel: 0 }, { max_parallel: null }]);
   });
 
   it('sets and edits the start command', async () => {
     const { server } = await dialog({ 'PUT /api/workspaces/two': (body: object) => ({ ...two, ...body }) });
-    expect(document.body.textContent).toContain('No start command set.');
+    expect(document.body.textContent).toContain('No start command set');
     await press('Add command');
     await fill(field('Start command'), 'make dev');
     await press('Save');
@@ -354,7 +360,7 @@ describe('the settings of a workspace', () => {
 
   it('saves how long tasks talk without a person', async () => {
     const { server } = await dialog({ 'PUT /api/workspaces/two': two });
-    await fill([...document.querySelectorAll('.app-dialog .rows label')].find((l) => l.textContent?.includes('Automatic turns'))!.querySelector('input')!, '8');
+    await fill([...document.querySelectorAll('.app-dialog .rows label')].find((l) => l.textContent?.includes('Turns without you before a pause'))!.querySelector('input')!, '8');
     expect(server.sent('PUT /api/workspaces/two')).toEqual([{ max_turns_alone: 8 }]);
   });
 
@@ -370,7 +376,7 @@ describe('the settings of a workspace', () => {
     await fill(tasks, 'two');
     expect(server.sent('PUT /api/workspaces/two')).toEqual([]);
     expect(tasks.value).toBe('two');
-    expect(alerts()).toEqual(['Enter a whole number, or leave it empty.']);
+    expect(alerts()).toEqual(['Not saved. Enter a whole number of 0 or more, or leave it empty.']);
   });
 
   it('says when a change was not saved', async () => {

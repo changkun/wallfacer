@@ -350,15 +350,14 @@ describe('the settings of a workspace', () => {
   it('say to whom it belongs, and give it to somebody else', async () => {
     const two = joined([anOrganization(), chess()]);
     const server = await settings({}, null, { 'GET /api/organizations': two, 'PUT /api/workspaces/one': (body: object) => ({ ...ofAcme, ...body }) });
-    expect(wordsOf(team()!)).toContain('Its rules apply here');
     await press(/^Owner/, team()!);
-    expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['Acme', 'Chess club', 'Only you']);
-    await pick('Chess club');
+    expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['Acme Its rules apply, and its members see comments on specs', 'Chess club Its rules apply, and its members see comments on specs', 'Only you']);
+    await pick(/^Chess club/);
     expect(wordsOf(team()!)).toContain('Share this board with Chess club');
     await press(/^Owner/, team()!);
     await pick('Only you');
     expect(server.sent('PUT /api/workspaces/one')).toEqual([{ organization: chess().id }, { organization: '' }]);
-    expect(wordsOf(team()!)).toContain('Only you can see this workspace.');
+    expect(wordsOf(team()!)).toMatch(/Owner ?Only you/);
     expect(wordsOf(team()!)).not.toContain('Share this board');
   });
 

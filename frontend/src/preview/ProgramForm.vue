@@ -50,7 +50,7 @@ function remove(i: number) {
       <label>
         <span>Start command</span>
         <input v-model="p.start" class="field mono" type="text" placeholder="npm run dev, make run, …" autocomplete="off" spellcheck="false">
-        <small v-if="i === 0">Each preview has its own port. Read it from <code>PORT</code>, or write <code>{port}</code> in the command.</small>
+        <small v-if="i === 0">Must listen on the port in <code>PORT</code> or <code>{port}</code></small>
       </label>
       <div class="program-form__line">
         <span>Folder</span>
@@ -66,7 +66,6 @@ function remove(i: number) {
       <label>
         <span>Environment file</span>
         <input v-model="p.variables" class="field mono" type="text" placeholder=".env" autocomplete="off" spellcheck="false">
-        <small v-if="i === 0">Read from your own folder. Agents cannot see it.</small>
       </label>
       <button v-if="several" type="button" class="icon-btn sm program-form__remove" :aria-label="`Remove ${p.name || 'program'}`" title="Remove" @click="remove(i)"><AppIcon name="close" :size="13" /></button>
     </fieldset>

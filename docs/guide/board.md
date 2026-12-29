@@ -286,7 +286,7 @@ You can also drag a card into another group. In a column of a project or a tag, 
 
 ## Automation
 
-The button in the bar over the page opens the switches **Implement**, **Test**, **Review**, **Accept** and **Sync**, and with GitHub **Fix checks** and **Address reviews**. Each of them lets Wallfacer do one part of the work by itself. [Automation](automation.md) explains them and their limits.
+The button in the bar over the page opens the switches of the automation. Each of them lets Wallfacer do one part of the work by itself. [Automation](automation.md) explains them and their limits.
 
 ## Archive and trash
 

@@ -22,7 +22,7 @@ const title = computed(() => {
 const open = ref(saved.value);
 
 const valueOf = (f: AccountField) => drafts.value[f.id] ?? (f.kind === 'secret' ? '' : props.env[f.id] ?? '');
-const hintIn = (f: AccountField) => (f.kind === 'secret' && props.env[f.id] ? `Saved: ${props.env[f.id]}` : f.placeholder ?? '');
+const hintIn = (f: AccountField) => (f.kind === 'secret' && props.env[f.id] ? `Saved: ${props.env[f.id]}` : f.placeholder ?? 'Not set');
 </script>
 
 <template>
@@ -34,7 +34,6 @@ const hintIn = (f: AccountField) => (f.kind === 'secret' && props.env[f.id] ? `S
       <label class="row-main" :for="`account-${f.id}`">
         <span class="row-title">{{ f.label }}</span>
         <span v-if="problem(f)" class="row-help fields__wrong" role="alert">{{ problem(f) }}</span>
-        <span v-else class="row-help">{{ f.help }}</span>
       </label>
       <span class="row-end fields__value">
         <input

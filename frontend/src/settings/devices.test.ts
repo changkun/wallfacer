@@ -32,7 +32,8 @@ const text = () => document.body.textContent!.replace(/\s+/g, ' ');
 
 it('shows a code for the camera and for the hand, until a device has used it', async () => {
   const { becomes } = await open({ devices: [], ways: [NETWORK, TAILSCALE] });
-  expect(text()).toContain('192.168.1.20:8080. Not encrypted');
+  expect(text()).toContain('Local network · 192.168.1.20:8080');
+  expect(text()).toContain('Not encrypted: others on this network can read the traffic.');
   await press('Show code');
   expect(document.querySelector('[aria-label="QR code"]')).not.toBeNull();
   expect(text()).toContain('ABCD-EFGH');
