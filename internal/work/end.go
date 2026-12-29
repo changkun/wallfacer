@@ -45,6 +45,44 @@ func (h held) cancel(ctx context.Context, id uuid.UUID) (*store.Task, error) {
 	return task, nil
 }
 
+// Discard puts a task into the trash. Its working copies do not go there, and are gone when this
+// returns.
+func (w *Work) Discard(ctx context.Context, id uuid.UUID, reason string) error {
+	var task *store.Task
+	err := w.alone(func(h held) (err error) {
+		task, err = h.discard(ctx, id, reason)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	w.cleanUp(task)
+	return nil
+}
+
+func (h held) discard(ctx context.Context, id uuid.UUID, reason string) (*store.Task, error) {
+	task, err := h.task(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	switch task.Status {
+	case store.TaskStatusCommitting: // its working copies are in use
+		return nil, &StatusError{task.Status}
+	case store.TaskStatusInProgress:
+		// Nothing works on it when it comes back from the trash.
+		if err := h.w.ws.Tasks.CancelTask(ctx, id); err != nil {
+			return nil, err
+		}
+		h.moved(ctx, task, store.TaskStatusCancelled, store.TriggerUser)
+		defer h.w.agents.StopAgents(id) // also when it does not get into the trash after that
+	}
+	if err := h.w.ws.Tasks.DeleteTask(ctx, id, reason); err != nil {
+		return nil, err
+	}
+	h.w.ws.Moved(task, Nowhere, store.TriggerUser)
+	return task, nil
+}
+
 // cleanUp removes the working copies of a task that is over. It can wait for an agent, so
 // nothing else waits for it.
 func (w *Work) cleanUp(task *store.Task) {

@@ -72,6 +72,7 @@ type disk struct {
 	mu        sync.Mutex
 	savesLeft int  // negative for any number
 	once      bool // there is room again after one save that failed
+	noBlobs   bool // there is none for the files of a task
 }
 
 var errFull = errors.New("disk full")
@@ -87,6 +88,13 @@ func (d *disk) SaveTask(t *store.Task) error {
 		return errFull
 	}
 	return d.FilesystemBackend.SaveTask(t)
+}
+
+func (d *disk) SaveBlob(id uuid.UUID, key string, data []byte) error {
+	if d.noBlobs {
+		return errFull
+	}
+	return d.FilesystemBackend.SaveBlob(id, key, data)
 }
 
 func (d *disk) fullAfter(saves int)     { d.fill(saves, false) }

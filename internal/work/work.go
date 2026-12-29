@@ -69,9 +69,13 @@ type Workspace struct {
 	// tells of has happened all the same.
 	Record func(ctx context.Context, task uuid.UUID, kind store.EventType, data any)
 	// Moved is told of every change of a status, with the task as it was, before an agent
-	// begins with it. It returns soon and changes no task: others wait until it does.
+	// begins with it. A new task comes from [Nowhere], and one that is deleted goes there. It
+	// returns soon and changes no task: others wait until it does.
 	Moved func(before *store.Task, to store.TaskStatus, by store.Trigger)
 }
+
+// Nowhere is the status of a task that is not on the board: not yet, or not any more.
+const Nowhere store.TaskStatus = ""
 
 // Work changes the tasks of one workspace.
 type Work struct {

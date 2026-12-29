@@ -60,3 +60,34 @@ func TestCancel_WaitsForNoAgentWhileOthersWait(t *testing.T) {
 	close(leaves)
 	must(t, <-cancelled)
 }
+
+func TestDiscard_PutsATaskIntoTheTrash(t *testing.T) {
+	t.Parallel()
+	b := newBench(t)
+	for status, want := range map[store.TaskStatus][]string{
+		store.TaskStatusBacklog: {"backlog to the trash by user"},
+		store.TaskStatusDone:    {"done to the trash by user", "cleans up"},
+		// Nothing works on it when it comes back.
+		store.TaskStatusInProgress: {"in_progress to cancelled by user", "in_progress to the trash by user", "stops", "cleans up"},
+	} {
+		id := b.task(status)
+		must(t, b.Discard(t.Context(), id, "not needed"))
+		b.heard(want...)
+		b.refused(b.Discard(t.Context(), id, ""), store.ErrTaskNotFound)
+	}
+	b.refused(b.Discard(t.Context(), b.task(store.TaskStatusCommitting), ""), &work.StatusError{Status: store.TaskStatusCommitting})
+}
+
+// The agent of a task that is cancelled is stopped, also when that is all that could be saved.
+func TestDiscard_OnAFullDisk(t *testing.T) {
+	t.Parallel()
+	b := newBench(t)
+	id := b.task(store.TaskStatusInProgress)
+	b.disk.fullAfter(0)
+	b.refused(b.Discard(t.Context(), id, ""), errFull)
+	b.disk.fullAfter(1)
+	b.disk.noBlobs = true
+	err := b.Discard(t.Context(), id, "")
+	b.heard("in_progress to cancelled by user", "stops")
+	b.refused(err, errFull)
+}

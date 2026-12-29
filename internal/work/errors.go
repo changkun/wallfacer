@@ -30,14 +30,15 @@ type StatusError struct{ Status store.TaskStatus }
 
 func (e *StatusError) Error() string { return fmt.Sprintf("the task is %s", e.Status) }
 
+// lacksRoom reports whether a task has to wait for others before an agent begins with it.
+func lacksRoom(err error) bool {
+	_, full := errors.AsType[*NoRoomError](err)
+	return full || errors.Is(err, ErrNoAgents)
+}
+
 // IsRefusal reports whether a change was not made because of how things stand by now. Nothing
 // went wrong then, and who works by itself looks again later.
 func IsRefusal(err error) bool {
-	if _, full := errors.AsType[*NoRoomError](err); full {
-		return true
-	}
-	if _, wrong := errors.AsType[*StatusError](err); wrong {
-		return true
-	}
-	return errors.Is(err, ErrChanged) || errors.Is(err, ErrNoAgents) || errors.Is(err, store.ErrTaskNotFound)
+	_, wrong := errors.AsType[*StatusError](err)
+	return wrong || lacksRoom(err) || errors.Is(err, ErrChanged) || errors.Is(err, store.ErrTaskNotFound) || errors.Is(err, store.ErrNoAutoRetryLeft)
 }
