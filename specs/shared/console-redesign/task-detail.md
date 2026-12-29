@@ -40,7 +40,7 @@ the task. The names of tabs that are gone lead to where their content is now:
 `verification` to Overview, `events` to Activity.
 
 Above the title stand the state and since when, and beside them only what needs
-the person (`task/notes.ts`, `needsPerson`): blocked, failed, files to review. What
+the person or tells when it goes on (`task/notes.ts`, `besideState`): blocked, failed, files to review. What
 a check has found is in Checks and not there.
 
 ```mermaid
@@ -81,7 +81,7 @@ a picture, an output, a report, the problems that a review has found.
 
 One story, the oldest first and live at its end (`story.ts`): what the person wrote,
 what the agent said, its steps, and what has happened to the task ("Started",
-"Accepted", "Merged into main"), each at its place. What has happened is a quiet line
+"Test started", "Done"), each at its place. What has happened is a quiet line
 with its time.
 
 - **Headings.** The phases of the summary are the headings, each with its time and

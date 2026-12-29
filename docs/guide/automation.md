@@ -46,7 +46,7 @@ Every waiting task with a session of its agent gets a review, two at the same ti
 
 A waiting task is [merged](board.md#merging) when it passed its test, or its review if **Review each result** is on. When neither is on, it is enough that the agent finished in the usual way. In every case the working copy has to be up to date with the base branch and free of conflicts. A task whose test failed is never merged by itself, and neither is one whose work could not be merged and waits for you.
 
-A task with a [requirement](board.md#requirements) that is **Not checked** waits for you as well, also when its test passed. Its card has "1 not checked". Accept the work yourself, or have the agent check the rest.
+A task with a [requirement](board.md#checks) that is **Not checked** waits for you as well, also when its test passed. Its card has "1 not checked". Accept the work yourself, or have the agent check the rest.
 
 #### Files that a person always looks at
 
@@ -84,7 +84,7 @@ One agent defends the change, and one or more critics attack it over several rou
 - The critics use the account that did the work. If that is Claude and OpenAI is ready as well, every second critic uses OpenAI.
 - A review in which nothing stays open lets the task be merged. If something stays open, the task waits for you: close it yourself, or write to the agent, which discards the verdict and leads to a new review. When you write while a review runs, that review does not count either, and the changed work is reviewed once it has ended.
 - A review that ends early, because its tokens are used up or an agent failed, is **incomplete**. It merges nothing and is not repeated by itself. Start it again on the task.
-- The tab **Verification** of the task shows the verdict and what was said. The cost is part of the cost of the task.
+- **Checks**, in the overview of the task, shows what the review found and what was said about it. The cost is part of the cost of the task.
 
 Settings › Execution has three numbers for it, which the environment can set too:
 

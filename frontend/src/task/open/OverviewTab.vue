@@ -14,7 +14,7 @@ import MarkdownText from '../../ui/MarkdownText.vue';
 import { filesHere } from '../../team/here';
 import TeamNews from '../../team/TeamNews.vue';
 import { useTeamStore } from '../../team/team';
-import { entriesOf, resultOf } from './events';
+import { problemOf, resultOf } from './events';
 import OpenSection from './OpenSection.vue';
 import TaskChecks from './TaskChecks.vue';
 import TaskRemarks from './TaskRemarks.vue';
@@ -33,7 +33,7 @@ const talks = computed(() => (props.task.shared ? !!team.board && !props.task.sh
 const spoken = computed(() => talks.value && !!props.task.remarks?.length);
 
 /** Why it has failed stands above the title, and here what the agent or the system said. */
-const problem = computed(() => (props.task.status === 'failed' ? entriesOf(props.events).find((e) => e.tone === 'err' && e.body)?.body ?? '' : ''));
+const problem = computed(() => (props.task.status === 'failed' ? problemOf(props.events) : ''));
 // The answer of a test belongs to the checks, and one that is the error is shown above.
 const result = computed(() => {
   const last = resultOf(props.events, props.task.steps);

@@ -95,10 +95,10 @@ function codexOutput({ steps, answer, cost }, session) {
   ];
 }
 
-const phasesOf = (turn, from) => turn.phases.map(([title, summary, ...actions], i) => {
+const phasesOf = (turn, n, from) => turn.phases.map(([title, summary, ...actions], i) => {
   const used = turn.steps.filter(([kind]) => TOOL[kind]);
   return {
-    timestamp: later(from, (i * turn.minutes * 60) / turn.phases.length), title, summary,
+    timestamp: later(from, (i * turn.minutes * 60) / turn.phases.length), turn: n, title, summary,
     tools_used: [...new Set(used.map(([kind]) => TOOL[kind]))],
     commands: i === turn.phases.length - 1 ? used.filter(([kind]) => kind === 'run').map(([, c]) => c) : [],
     actions,
@@ -182,7 +182,7 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
     } else if (test && !story.workflow) {
       move('waiting', 'in_progress', 'user');
       event('span_end', { phase: 'feedback_waiting', label: 'feedback_waiting' });
-      event('system', { result: 'Test started', test_prompt: '' });
+      event('system', { result: 'Test verification started', test_prompt: 'Run the program and try the change.' });
       task.test_run_start_turn = i;
     }
     const reached = now;
@@ -199,7 +199,7 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
     const file = join(dir, 'outputs', `turn-${String(n).padStart(4, '0')}`);
     lines(`${file}.json`, harness === 'codex' ? codexOutput(turn, task.session_id) : claudeOutput(turn, task.session_id, place));
     lines(`${file}.events.jsonl`, eventsOf(turn, task.session_id, place, from));
-    if (turn.phases) (test ? tested : oversight).phases.push(...phasesOf(turn, from));
+    if (turn.phases) (test ? tested : oversight).phases.push(...phasesOf(turn, n, from));
     // The answer of a test stands beside the result, unless a workflow has made it.
     if (!test || story.workflow) task.result = turn.answer;
     task.stop_reason = 'end_turn';

@@ -86,6 +86,9 @@ const budget = computed(() => usedOf(props.task));
 /** What the budget says has no row of its own. */
 const budgeted = (part: 'time' | 'cost') => budget.value.some((p) => p.of === part);
 
+// It is a branch of the working copy, which git finds nowhere else until it is pushed for a pull request.
+const pushed = computed(() => !!props.task.branch_name && Object.values(props.task.pulls ?? {}).some((p) => !p.merged));
+
 const repositories = computed(() => Object.keys(props.task.worktree_paths ?? {}).map((path) => ({ path, name: basename(path) })));
 // It matters only where another folder can have a spec at the same path.
 const specFolder = computed(() => (workspace.folders.length > 1 ? workspace.folders.find((f) => f === props.task.spec_source_folder) : undefined));
@@ -117,8 +120,7 @@ const reporter = computed(() => {
       <RelatedTasks title="Reverts" :tasks="related(takesBack)" />
       <TaskShipping :task="task" />
 
-      <section>
-        <h3>Details</h3>
+      <section aria-label="Details">
         <dl>
           <template v-if="projects.several"><dt>Project</dt><dd><ProjectOf :project="task.project" :work="{ tasks: [task.id] }" @moved="tasks.patch(task.id, { project: $event })" /></dd></template>
           <template v-if="model"><dt>Model</dt><dd :title="model">{{ modelName(config.server, model) }}</dd></template>
@@ -126,20 +128,13 @@ const reporter = computed(() => {
           <template v-if="working && task.turns && !budgeted('time')"><dt>Duration</dt><dd title="Excludes waiting time">{{ duration(working) }}</dd></template>
           <template v-if="usage.cost && !budgeted('cost')"><dt>Cost</dt><dd>{{ cost(usage.cost) }}</dd></template>
           <template v-if="budget.length"><dt>Budget</dt><dd><span v-for="p in budget" :key="p.of" class="side__line" :class="{ 'side__over': p.over }">{{ p.text }}</span></dd></template>
-          <template v-if="task.scheduled_at && task.status === 'backlog'"><dt>Starts</dt><dd>{{ dateTime(task.scheduled_at, now) }}</dd></template>
-          <template v-if="landings.length"><dt>Merged</dt><dd><span v-for="m in landings" :key="m.at" class="side__line" :title="Object.entries(m.commits ?? {}).map(([folder, commit]) => `${basename(folder)}: ${commit.slice(0, 7)}`).join(', ')">{{ dateTime(m.at, now) }}</span></dd></template>
-          <template v-if="task.branch_name"><dt>Branch</dt><dd class="side__copy"><span :title="task.branch_name">{{ task.branch_name }}</span><CopyButton :text="task.branch_name" label="Copy branch name" /></dd></template>
-          <template v-if="repositories.length && workspace.folders.length > 1"><dt>{{ repositories.length === 1 ? 'Folder' : 'Folders' }}</dt><dd><span v-for="r in repositories" :key="r.path" class="side__line" :title="r.path">{{ r.name }}</span></dd></template>
           <template v-if="task.about?.url"><dt>{{ issue ? 'Issue' : 'Fixes' }}</dt><dd>
             <a class="link" :href="task.about.url" target="_blank" rel="noopener">{{ issue ? `${issue} ` : '' }}{{ task.about.title }}</a>
             <span v-if="task.issue_outcome?.problem" class="side__line">Stays open. {{ task.issue_outcome.problem }}</span>
             <span v-else-if="task.about.closes && task.status !== 'cancelled'" class="side__line side__quiet">{{ task.issue_outcome ? 'Closed' : 'Closes when merged into the default branch' }}</span>
           </dd></template>
-          <template v-if="task.note_id"><dt>Created from</dt><dd><NoteName :id="task.note_id" /></dd></template>
-          <template v-else-if="task.from_chat"><dt>Created from</dt><dd><ChatName :id="task.from_chat.chat" /></dd></template>
           <template v-if="task.spec_source_path"><dt>Spec</dt><dd><RouterLink class="link" :to="specLink(task.spec_source_path, specFolder)" :title="task.spec_source_path">{{ task.spec_source_path.split('/').at(-1)?.replace(/\.md$/, '') }}</RouterLink></dd></template>
           <template v-if="tags.length"><dt>Tags</dt><dd>{{ tags.map((t) => t.label).join(', ') }}</dd></template>
-          <template v-if="reporter"><dt>Created by</dt><dd>{{ reporter }}</dd></template>
         </dl>
       </section>
       <details class="side__facts">
@@ -153,8 +148,15 @@ const reporter = computed(() => {
               <span class="side__line">{{ tokens(usage.output) }} output</span>
             </dd>
           </template>
+          <template v-if="repositories.length && workspace.folders.length > 1"><dt>{{ repositories.length === 1 ? 'Folder' : 'Folders' }}</dt><dd><span v-for="r in repositories" :key="r.path" class="side__line" :title="r.path">{{ r.name }}</span></dd></template>
+          <template v-if="pushed"><dt>Branch</dt><dd class="side__copy"><span :title="task.branch_name">{{ task.branch_name }}</span><CopyButton :text="task.branch_name" label="Copy branch name" /></dd></template>
           <dt>Created</dt><dd>{{ dateTime(task.created_at, now) }}</dd>
+          <template v-if="reporter"><dt>Created by</dt><dd>{{ reporter }}</dd></template>
+          <template v-if="task.note_id"><dt>Created from</dt><dd><NoteName :id="task.note_id" /></dd></template>
+          <template v-else-if="task.from_chat"><dt>Created from</dt><dd><ChatName :id="task.from_chat.chat" /></dd></template>
+          <template v-if="task.scheduled_at && task.status === 'backlog'"><dt>Starts</dt><dd>{{ dateTime(task.scheduled_at, now) }}</dd></template>
           <template v-if="task.started_at"><dt>Started</dt><dd>{{ dateTime(task.started_at, now) }}</dd></template>
+          <template v-if="landings.length"><dt>Merged</dt><dd><span v-for="m in landings" :key="m.at" class="side__line" :title="Object.entries(m.commits ?? {}).map(([folder, commit]) => `${basename(folder)}: ${commit.slice(0, 7)}`).join(', ')">{{ dateTime(m.at, now) }}</span></dd></template>
           <dt>Updated</dt><dd>{{ dateTime(task.updated_at, now) }}</dd>
           <dt>ID</dt><dd class="side__copy"><span :title="task.id">{{ task.id.slice(0, 8) }}</span><CopyButton :text="task.id" label="Copy ID" /></dd>
         </dl>

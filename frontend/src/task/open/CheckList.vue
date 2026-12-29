@@ -80,7 +80,6 @@ details[open] > .check > .check__opens {
 }
 .check__where {
   margin-right: 6px;
-  font: var(--fs-sm) / 1.5 var(--font-mono);
   color: var(--ink-3);
 }
 .check__note {

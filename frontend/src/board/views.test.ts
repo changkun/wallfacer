@@ -53,16 +53,19 @@ async function drag(id: string, from: string, to: string): Promise<boolean> {
 }
 
 describe('the state of a task', () => {
-  it('is on a card only where its column does not say it', async () => {
+  it('is on a card or a line only where the head over it does not say it', async () => {
     serve({});
     await board();
     expect(TASKS.map((t) => states(t.id!))).toEqual([[], [], [], ['Failed'], []]);
     useBoardStore().change({ group: 'project' });
     await settle();
     expect(TASKS.map((t) => states(t.id!))).toEqual([['Backlog'], ['In progress'], ['Waiting'], ['Failed'], ['Done']]);
-    useBoardStore().change({ group: 'status', layout: 'list' });
+    useBoardStore().change({ layout: 'list' });
     await settle();
     expect(TASKS.map((t) => states(t.id!))).toEqual([['Backlog'], ['In progress'], ['Waiting'], ['Failed'], ['Done']]);
+    useBoardStore().change({ group: 'status' });
+    await settle();
+    expect(TASKS.map((t) => states(t.id!))).toEqual([[], [], [], ['Failed'], []]);
   });
 });
 

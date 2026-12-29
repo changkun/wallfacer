@@ -6,7 +6,7 @@ import type { SpanResult, Task, TurnUsageRecord } from '../../api/types';
 import type { LandingStep } from '../../api/types.gen';
 import { instant } from '../../lib/format';
 import { ACTIVITY, labelOf } from '../../lib/labels';
-import { costOfTurns } from '../turns';
+import { costOfTurns, turnName } from '../turns';
 
 export type StepKind = 'agent' | 'test' | 'git' | 'other';
 
@@ -43,8 +43,7 @@ function named({ phase, label }: SpanResult, agentOf: Around['agentOf']): { name
     case 'agent_turn': {
       const turn = Number(/_(\d+)$/.exec(label)?.[1]) || undefined;
       const test = label.startsWith('test_');
-      const agent = turn && agentOf(turn);
-      return { name: agent || `Turn ${turn ?? ''}${test ? ', test' : ''}`.replace('Turn ,', 'Turn,').trim(), kind: test ? 'test' : 'agent', turn };
+      return { name: turnName(turn, { test, agent: turn ? agentOf(turn) : '' }), kind: test ? 'test' : 'agent', turn };
     }
     // The process of an agent. That of a turn is inside the turn.
     case 'container_run':

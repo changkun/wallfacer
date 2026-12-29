@@ -325,7 +325,7 @@ chip that one press takes. With several repositories a menu chooses all or one. 
 glyph and are not edited here. Until they are confirmed the row has *Read and allow*, which opens a part of the
 same dialog.
 
-**The open task, tab Verification**
+**The open task, *Checks* of the overview**, one list ([Task Detail](console-redesign/task-detail.md)):
 
 - *Requirements*: a row for each, with the glyph of its kind or the picture in small. A fault has `✕ → ✓`, what
   was not checked a dash and the reason. A press opens the picture or the output.

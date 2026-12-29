@@ -62,6 +62,24 @@ describe('the open task', () => {
     expect(document.querySelector('.landing pre')!.textContent).toBe(stop.detail);
   });
 
+  it('names its branch once it is at the host, where git finds it', async () => {
+    const branch_name = 'task/5b1c9a52';
+    const pull = { id: 'P7', number: 7, url: '' };
+    for (const [pulls, shown] of [[undefined, undefined], [{ '/srv/app': pull }, branch_name], [{ '/srv/app': { ...pull, merged: 'c1' } }, undefined]] as const) {
+      document.body.replaceChildren();
+      await open({ branch_name, pulls });
+      expect(fact('Branch')).toBe(shown);
+    }
+  });
+
+  it('has the facts that a person needs at a glance beside the tabs, and the others one press away', async () => {
+    await open({ model: 'claude', usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, cost_usd: 0.4 }, tags: ['ui'], from_chat: { chat: 'c', proposal: 'p' }, branch_name: 'task/1', pulls: { '/srv/app': { id: 'P7', number: 7, url: '' } } });
+    const names = (within: string) => [...document.querySelectorAll(`${within} dt`)].map((dt) => dt.textContent);
+    const [all, more] = [names('.side'), names('.side__facts')];
+    expect(all.filter((name) => !more.includes(name))).toEqual(['Model', 'Cost', 'Tags']);
+    expect(more).toEqual(['Turns', 'Tokens', 'Branch', 'Created', 'Created from', 'Updated', 'ID']);
+  });
+
   it('shows the files that came with its prompt', async () => {
     await open({ files: [aKept('f1', 'server.log')] }, {}, 'overview');
     expect(document.querySelector('[aria-label="Attachments"] a')!.getAttribute('href')).toBe('/api/o/local/w/one/tasks/t1/files/server.log');
@@ -139,18 +157,26 @@ describe('the open task', () => {
     expect(control('login').getAttribute('href')).toBe('/plan?spec=specs/login.md');
   });
 
-  it('shows what goes on while an agent works, and what it said once it has stopped', async () => {
+  it('opens on what fits its state, and changes the tab only for the person', async () => {
     await open({ status: 'in_progress' });
-    expect(tabs()).toEqual(['Overview', '*Activity', 'Changes', 'History']);
+    expect(tabs()).toEqual(['Overview', '*Activity', 'Changes']);
     useTaskStore().put(aTask({ id: 't1', status: 'waiting', turns: 1 }));
     await settle();
-    expect(tabs()[0]).toBe('*Overview');
+    expect(tabs()).toContain('*Activity');
+    document.body.replaceChildren();
+    await open();
+    expect(tabs()).toContain('*Overview');
+    useTaskStore().put(aTask({ id: 't1', status: 'in_progress', turns: 1 }));
+    await settle();
+    expect(tabs()).toContain('*Overview');
+    await press('Activity');
+    expect(tabs()).toContain('*Activity');
   });
 
   it('runs the app while there is a working copy', async () => {
     const copy = { worktree_paths: { '/srv/app': '/copy' } };
     await open({ ...copy, status: 'in_progress' });
-    expect(tabs()).toEqual(['Overview', '*Activity', 'Changes', 'Preview', 'History']);
+    expect(tabs()).toEqual(['Overview', '*Activity', 'Changes', 'Preview']);
     useTaskStore().put(aTask({ id: 't1', status: 'done', turns: 1, ...copy })); // it has landed
     await settle();
     expect(tabs()).not.toContain('Preview');
@@ -184,11 +210,13 @@ describe('the open task', () => {
       event('span_start', { phase: 'agent_turn', label: 'test_2' }), event('output', { result: 'An old report' }),
     ];
     await open({
-      status: 'backlog', turns: 0, retry_history: [{ retired_at: '2026-12-25T11:00:00Z', prompt: 'P', status: 'failed', turns: 2, cost_usd: 0 }],
+      status: 'backlog', turns: 0, retry_history: [{ retired_at: '2026-12-25T11:00:00Z', prompt: 'P', status: 'failed', result: 'An old answer', turns: 2, cost_usd: 0 }],
     }, { 'GET /tasks/t1/events': historyOf(events) });
     expect(says()).not.toContain('An old answer');
     expect(says()).not.toContain('An old report');
-    await press('History');
+    await press('Activity');
+    FakeStream.of('/tasks/t1/logs').end();
+    await settle();
     expect(says()).toContain('An old answer');
   });
 
@@ -243,16 +271,16 @@ describe('the open task', () => {
   });
 
   it('stays on the tab that was asked for', async () => {
-    await open({ status: 'in_progress' }, {}, 'events');
-    expect(tabs()).toContain('*History');
+    await open({ status: 'in_progress' }, {}, 'changes');
+    expect(tabs()).toContain('*Changes');
     useTaskStore().put(aTask({ id: 't1', status: 'waiting', turns: 1 }));
     await settle();
-    expect(tabs()).toContain('*History');
+    expect(tabs()).toContain('*Changes');
   });
 
   it('has only two tabs while nobody has worked on it', async () => {
     await open({ status: 'backlog', turns: 0 }, {}, 'changes');
-    expect(tabs()).toEqual(['*Overview', 'History']);
+    expect(tabs()).toEqual(['*Overview', 'Activity']);
   });
 
   it('goes through its tabs with the arrow keys', async () => {
@@ -262,7 +290,7 @@ describe('the open task', () => {
     expect(document.activeElement?.textContent?.trim()).toBe('Activity');
     await key(document.activeElement!, 'ArrowLeft');
     await key(document.activeElement!, 'ArrowLeft');
-    expect(tabs()[3]).toBe('*History');
+    expect(tabs()[2]).toBe('*Changes');
   });
 
   it('says so when its history cannot be loaded', async () => {
@@ -279,6 +307,7 @@ describe('the open task', () => {
   });
 });
 
+<<<<<<< HEAD
 describe('the history', () => {
   afterEach(() => { vi.useRealTimers(); });
 
@@ -446,6 +475,8 @@ describe('the end of the steps', () => {
   });
 });
 
+=======
+>>>>>>> wt-open
 describe('what the agent said', () => {
   const answered = [event('output', { result: 'It greets **you**.', stop_reason: 'end_turn' })];
 
@@ -465,6 +496,13 @@ describe('what the agent said', () => {
     });
     expect(says()).toContain('The agent reported an error');
     expect(says().split(error)).toHaveLength(2);
+  });
+
+  it('shows what the program of the agent has printed when it broke down', async () => {
+    await open({ status: 'failed', failure_category: 'container_crash' }, {
+      'GET /tasks/t1/events': historyOf([event('error', { error: 'The agent exited with code 3.', detail: 'segfault' })]),
+    });
+    expect(document.querySelector('.overview__problem')!.textContent).toBe('The agent exited with code 3.\n\nsegfault');
   });
 });
 
@@ -493,7 +531,7 @@ describe('messages to the agent', () => {
   it('are written in one field, which is on every tab with what is in it', async () => {
     await open({ worktree_paths: { '/srv/app': '/copy' } }, { 'GET /previews/proposals': { programs: [] }, 'GET /hooks/proposals': { hooks: [] }, 'GET /tasks/{id}/review/transcript': new Refusal(404, 'Nobody has reviewed it.') });
     await fill(box(), 'Half a sentence');
-    for (const tab of ['Overview', 'Activity', 'Changes', 'Preview', 'History']) {
+    for (const tab of ['Overview', 'Activity', 'Changes', 'Preview']) {
       await press(tab);
       expect(tabs()).toContain(`*${tab}`);
       expect([...document.querySelectorAll('[aria-label="Message to the agent"]')].map(textIn)).toEqual(['Half a sentence']);
@@ -657,20 +695,6 @@ describe('messages of other tasks', () => {
   it('say whom the task waits for', async () => {
     await open({ asked: [{ id: 'm2', task: 't3', name: 'Rename the store', asked: '' }] }, {}, 'overview');
     expect(document.querySelector('.side__rest ul')?.textContent?.replace(/\s+/g, ' ')).toContain('Rename the storeNo answer yet');
-  });
-
-  it('are in the history, with what the agent wrote itself', async () => {
-    const at = { kind: 'task', task: 't3', name: 'Rename the store' };
-    await open({}, { 'GET /tasks/t1/events': historyOf([
-      event('letter', { id: 'm2', to: at, asks: true, text: 'Is it Find now?' }), event('letter', { id: 'm2', to: at, asks: true, text: 'Is it Find now?' }),
-      event('message', { id: 'm3', from: at, answers: 'm2', text: 'It is.' }), event('letter', { id: 'm4', to: { kind: 'task', task: 't4567890a' }, text: 'Thanks' }),
-      event('message', { id: 'm5', from: { kind: 'wallfacer' }, text: 'It was cancelled.' }),
-    ]) }, 'events');
-    const said = [...document.querySelectorAll('.history li:not(.history__day) > div')].map((d) => d.textContent!.replace(/\s+/g, ' ').trim());
-    expect(said).toEqual([
-      'Message from WallfacerIt was cancelled.', 'Message to Task t4567890Thanks', 'Answer from Rename the storeIt is.', 'Question to Rename the storeIs it Find now?',
-    ]);
-    expect(link('Rename the store')).toBe('/board?task=t3');
   });
 });
 
@@ -883,40 +907,5 @@ describe('the budget of a task', () => {
     expect(parts()).toEqual(['over: 31 of 30 min', '$3.10 of $5.00', 'over: 1.2M of 1M tokens']);
     expect(document.querySelector('.overview__problem')).toBeNull();
     expect(actions()[0]).toBe('Merge');
-  });
-});
-
-describe('the history', () => {
-  it('is told day by day, the latest first, with earlier attempts', async () => {
-    const now = new Date();
-    await open({ retry_history: [{ retired_at: now.toISOString(), prompt: 'P', status: 'failed', result: 'Half of it', turns: 2, cost_usd: 0.5, failure_category: 'timeout' }] }, {
-      'GET /tasks/t1/events': historyOf([
-        event('state_change', { from: '', to: 'backlog', trigger: 'user' }, `${now.getFullYear()}-12-01T10:00:00Z`),
-        event('message', { id: 'm1', from: { kind: 'person' }, text: 'Shorter' }, `${now.getFullYear()}-12-03T10:00:00Z`),
-      ]),
-    }, 'events');
-    expect([...document.querySelectorAll('.history__day')].map((d) => d.textContent)).toEqual(['Dec 3', 'Dec 1']);
-    expect([...document.querySelectorAll('.history li:not(.history__day) > div')].map((d) => d.textContent!.trim())).toEqual(['Message to the agentShorter', 'Created']);
-    expect(says()).toMatch(/Attempt 1 ?Failed: .* ?2 turns · \$0.50/);
-  });
-});
-
-describe('a message in the history', () => {
-  it('has its files, also when there are two without a text', async () => {
-    const message = (id: string, name: string) => event('message', { id, from: { kind: 'person' }, text: '', files: [aKept(id, name)] });
-    await open({}, { 'GET /tasks/t1/events': historyOf([message('m1', 'a.txt'), message('m2', 'b.txt')]) }, 'events');
-    expect(listed('Attachments')).toEqual(['b.txt', 'a.txt']);
-  });
-});
-
-describe('the timeline', () => {
-  it('shows each step once, with what it cost', async () => {
-    const span = (phase: string, label: string, from: number, to: number) => ({ phase, label, started_at: new Date(from).toISOString(), ended_at: new Date(to).toISOString(), duration_ms: to - from });
-    await open({ status: 'done' }, {
-      'GET /tasks/t1/spans': { spans: [span('agent_turn', 'implementation_1', 1000, 61_000), span('commit', 'cleanup', 70_000, 71_000), span('worktree_cleanup', 'worktree_cleanup', 70_000, 71_000)] },
-      'GET /tasks/t1/turn-usage': [{ turn: 1, timestamp: new Date(61_000).toISOString(), cost_usd: 0.42, sub_agent: 'implementation' }],
-    }, 'events');
-    expect([...document.querySelectorAll('.timeline li')].map((li) => [...li.querySelectorAll('span')].map((s) => s.textContent!.trim()).filter(Boolean))).toEqual([['Turn 1', '1m', '$0.42'], ['Remove the working copy', '1s']]);
-    expect(fact('Duration')).toBe('1m 1s');
   });
 });
