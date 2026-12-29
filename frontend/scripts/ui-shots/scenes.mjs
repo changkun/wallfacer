@@ -685,7 +685,7 @@ export const SCENES = {
   shipping: { at: '/shipping', before: onItsWay },
   'shipping-reviews': { at: '/shipping', before: onItsWay, open: steps(press(/^Reviews and checks of Export/), press('Log'), (page) => page.getByText('want Monday').waitFor()) },
   'shipping-release': { at: '/shipping', before: onItsWay, open: press('Release…') },
-  'shipping-release-held': { at: '/shipping', before: releaseHeld, open: steps(press('Release…'), press('Release v0.4.1'), (page) => page.getByText('Allow…').waitFor()), refused: 409 },
+  'shipping-release-held': { at: '/shipping', before: releaseHeld, open: steps(press('Release…'), press('Release v0.5.0'), (page) => page.getByText('Allow…').waitFor()), refused: 409 },
   'shipping-failing': { at: '/shipping', before: mainFails, open: press('Checks') },
   'shipping-here': { at: '/shipping' },
   'shipping-no-releases': { at: '/shipping', before: neverReleased },

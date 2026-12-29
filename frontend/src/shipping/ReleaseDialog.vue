@@ -4,7 +4,7 @@
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ApiError } from '../api/client';
-import { ago, plural } from '../lib/format';
+import { ago } from '../lib/format';
 import { hookFileLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import { call } from '../stores/call';
@@ -14,9 +14,10 @@ import AppSegments from '../ui/AppSegments.vue';
 import AppSelect from '../ui/AppSelect.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import { useToastStore } from '../ui/toast';
+import { amountOf } from './answer';
 import type { Repository } from './facts';
 import { titleOf } from './record';
-import { commitsIn, included, isTag, notesOf, releasable } from './release';
+import { included, isTag, notesOf, releasable, versionOf } from './release';
 
 const props = defineProps<{ repository: Repository }>();
 const emit = defineEmits<{ close: []; released: [] }>();
@@ -29,8 +30,9 @@ const now = useNow();
 const commit = ref(props.repository.releasable);
 const commits = releasable(props.repository).map((c) => ({ value: c.came_with, label: `${c.came_with.slice(0, 8)}  ${titleOf(c)}`, hint: ago(c.at, now.value) }));
 const choices = [...props.repository.next.map((v) => ({ value: v, label: v })), { value: OTHER, label: 'Another' }];
-// Before the first release nothing says what a version looks like here.
-const chosen = ref(props.repository.next[0] ?? OTHER);
+/** What the person has pressed. Before the first release nothing says what a version looks like here. */
+const picked = ref<string | null>(null);
+const chosen = computed({ get: () => picked.value ?? (versionOf(props.repository, commit.value) || OTHER), set: (is) => { picked.value = is; } });
 const typed = ref('');
 const version = computed(() => chosen.value || typed.value.trim());
 
@@ -84,12 +86,13 @@ async function release() {
         <span class="release__label">Command</span>
         <p class="release__text">
           <code>{{ repository.command.replaceAll('{version}', version || '{version}') }}</code> runs in <code>{{ repository.folder }}</code>
-          and releases {{ plural(commitsIn(repository, commit), 'commit') }}.
+          and releases {{ amountOf(work) }}.
         </p>
       </div>
       <div v-else class="release__field">
         <span class="release__label">Notes</span>
         <MarkdownField v-model="notes" label="Notes" :rows="6" small />
+        <span v-if="repository.waiting_next" class="row-help">Older changes are not listed.</span>
       </div>
       <div v-if="repository.by_owners" class="release__field">
         <span class="release__label">Reason</span>

@@ -1,8 +1,9 @@
 import { expect, test, vi } from 'vitest';
 import { alerts, control, FakeStream, field, fill, press, Refusal, settle, textIn, textsIn, wordsOf } from '../../tests/page';
-import type { CheckState, HookRun, ShippingChanges } from '../api/types.gen';
+import type { CheckState, HookRun, ShippingChange, ShippingChanges } from '../api/types.gen';
 import type { Coming } from './facts';
 import { aChange, aPage, aPull, aRepository, commit, minutesAgo, openShipping as open, pressLine, work } from '../../tests/shipping';
+import { choose } from '../../tests/projects';
 import { aTask } from '../../tests/task';
 import { useTaskStore } from '../stores/tasks';
 import { useDialogStore } from '../ui/dialog';
@@ -332,6 +333,50 @@ test('a release has the newest commit that passed and the next version', async (
   expect(part('Releases')).toBeTruthy();
 });
 
+test('the version follows from what the changes are, until the person chooses another', async () => {
+  const version = () => wordsOf(document.querySelector('[aria-label="Version"] [aria-pressed="true"]')!);
+  const proposed = async (next: string[], ...changes: ShippingChange[]) => {
+    document.body.innerHTML = '';
+    await open(aPage({ repositories: [aRepository({ next, waiting: changes, releasable: changes[0]!.commit })] }));
+    await press('Release…');
+    return version();
+  };
+  const fix = aChange('fix: count the empty lines', 1, { kind: 'fix', checks: 'passed' });
+  const feature = aChange('feat: sort by date', 2, { kind: 'feat', checks: 'passed' });
+  const breaking = aChange('fix!: drop the old format', 3, { kind: 'fix', breaking: true, checks: 'passed' });
+  const early = ['v0.7.1', 'v0.8.0', 'v1.0.0'];
+  const late = ['v2.7.1', 'v2.8.0', 'v3.0.0'];
+  expect(await proposed(early, fix)).toBe('v0.7.1');
+  expect(await proposed(early, breaking, fix)).toBe('v0.8.0');
+  expect(await proposed(late, breaking, feature)).toBe('v3.0.0');
+  expect(await proposed(late, feature, fix)).toBe('v2.8.0');
+  // An older commit is without the feature.
+  await choose('Commit', /^1111111/);
+  expect(version()).toBe('v2.7.1');
+  await press('v3.0.0');
+  await choose('Commit', /^2222222/);
+  expect(version()).toBe('v3.0.0');
+});
+
+test('the notes have what the tasks brought and what concerns the users, and no count', async () => {
+  const changes = [
+    aChange('chore: update the Go toolchain', 5, { kind: 'chore', checks: 'passed' }),
+    aChange('Sign in with a device code', 4, { kind: 'chore', task: { id: 't1', title: 'Sign in with a device code' } }),
+    aChange('fix(cli): count the empty lines', 3, { kind: 'fix' }),
+    aChange('Sign in with a device code', 2, { kind: 'feat', task: { id: 't1', title: 'Sign in with a device code' } }),
+  ];
+  const notes = async (waiting: ShippingChange[], over: Parameters<typeof aRepository>[0] = {}) => {
+    document.body.innerHTML = '';
+    await open(aPage({ repositories: [aRepository({ waiting, waiting_total: 144, releasable: commit(5), ...over })] }));
+    await press('Release…');
+    return textIn(field('Notes'));
+  };
+  expect(await notes(changes)).toBe('- Sign in with a device code\n- Count the empty lines');
+  expect(document.body.textContent).not.toContain('Older changes are not listed.');
+  expect(await notes(changes.slice(0, 1), { waiting_next: commit(9) })).toBe('- Update the Go toolchain');
+  expect(document.body.textContent).toContain('Older changes are not listed.');
+});
+
 test('a release that a rule leaves to the owners needs a reason', async () => {
   const server = await open(aPage({ repositories: [aRepository({ by_owners: 'reason' })] }), { 'POST /shipping/release': { tag: 'v0.8.0', output: '' } });
   await press('Release…');
@@ -368,7 +413,7 @@ test('a command that failed leaves the dialog open with what it printed', async 
     'POST /shipping/release': new Refusal(409, 'The command ended without making the tag.'),
   });
   await press('Release…');
-  expect(document.body.textContent).toContain('make release VERSION=v0.7.1 runs in /code/tally');
+  expect(document.body.textContent).toContain('make release VERSION=v0.7.1 runs in /code/tally and releases 1 task.');
   expect(() => field('Notes')).toThrow();
   await press('Release v0.7.1');
   expect(alerts().join()).toContain('tally was not released. The command ended without making the tag.');
