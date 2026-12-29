@@ -162,3 +162,20 @@
   border-top: 1px solid var(--rule);
   margin: 20px 0;
 }
+
+/* A file that is read in full. */
+.prose-content.is-file {
+  font-size: var(--fs-lg);
+  line-height: 1.7;
+}
+.prose-content.is-file h2 {
+  margin: 28px 0 10px;
+  font-size: 20px;
+}
+.prose-content.is-file h3 {
+  margin: 22px 0 8px;
+  font-size: var(--fs-lg);
+}
+.prose-content.is-file > :first-child {
+  margin-top: 0;
+}
