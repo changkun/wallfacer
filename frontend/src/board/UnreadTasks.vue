@@ -30,7 +30,7 @@ const folders = computed(() => workspace.state?.unread_tasks ?? []);
 .unread-tasks__box {
   padding: 8px 14px;
   border-radius: var(--r-lg);
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
 }
 .unread-tasks p {
   display: flex;

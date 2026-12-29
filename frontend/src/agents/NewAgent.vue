@@ -5,10 +5,13 @@ import { ref, shallowRef } from 'vue';
 import { ApiError } from '../api/client';
 import type { AnswerProblem } from '../api/types.gen';
 import { ANSWER_PROBLEM } from '../lib/labels';
+import { PHONE, useMedia } from '../lib/useSize';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
+import AtFoot from '../ui/AtFoot.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import PageFrame from '../ui/PageFrame.vue';
+import SendButton from '../ui/SendButton.vue';
 import { drafted, newAgent, type AgentForm } from './agentForm';
 import AgentEditor from './AgentEditor.vue';
 import TemplateList from './TemplateList.vue';
@@ -17,6 +20,7 @@ import { formOfTemplate, type Template } from './templates';
 const props = defineProps<{ taken: ReadonlySet<string>; template?: Template }>();
 const emit = defineEmits<{ saved: [slug: string] }>();
 
+const phone = useMedia(PHONE);
 const purpose = ref('');
 /** What the form begins with has the words of the person in it, or of the agent that wrote for them. */
 const written = ref(false);
@@ -40,14 +44,18 @@ function byHand() {
 <template>
   <AgentEditor v-if="start" :start="start" :written="written" :taken="taken" @saved="emit('saved', $event)" />
   <PageFrame v-else title="New agent">
-    <h2 class="new-agent__label">Purpose</h2>
-    <MarkdownField v-model="purpose" :rows="4" label="Purpose" placeholder="Finds input that is not validated" />
-    <p v-if="writing.error.value" class="new-agent__error" role="alert">{{ writing.error.value }}</p>
+    <AtFoot>
+      <h2 v-if="!phone" class="new-agent__label">Purpose</h2>
+      <p v-if="writing.error.value" class="new-agent__error" role="alert">{{ writing.error.value }}</p>
+      <MarkdownField v-model="purpose" :rows="4" label="Purpose" :placeholder="phone ? 'Purpose of the agent' : 'Finds input that is not validated'">
+        <SendButton v-if="phone" label="Generate" title="Generate" :disabled="!purpose.trim()" :busy="writing.busy()" @click="writing.run()" />
+      </MarkdownField>
+    </AtFoot>
     <div class="new-agent__ways">
-      <button type="button" class="btn" :disabled="!purpose.trim() || writing.busy()" @click="writing.run()">
+      <button v-if="!phone" type="button" class="btn" :disabled="!purpose.trim() || writing.busy()" @click="writing.run()">
         {{ writing.busy() ? 'Generating…' : 'Generate' }}
       </button>
-      <button type="button" class="btn quiet" :disabled="writing.busy()" @click="byHand">Start from scratch</button>
+      <button type="button" class="btn quiet" :disabled="writing.busy()" aria-label="Blank agent" @click="byHand">Blank</button>
     </div>
     <TemplateList class="new-agent__templates" />
   </PageFrame>
@@ -61,7 +69,7 @@ function byHand() {
   color: var(--ink-2);
 }
 .new-agent__error {
-  margin: 12px 0 0;
+  margin: 0 0 8px;
   font-size: var(--fs-base);
   color: var(--err-ink);
 }

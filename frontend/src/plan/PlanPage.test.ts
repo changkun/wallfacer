@@ -173,7 +173,7 @@ describe('the address and what is open', () => {
     });
     useTaskStore().tasks = [task];
     await settle();
-    await press(/^Task prompts/);
+    await press(/^Prompts/);
     await press(/^Tidy up\s*Backlog$/);
     expect(heading()).toBe('Tidy up');
     expect(page().querySelector('strong')?.textContent).toBe('unused');
@@ -373,7 +373,7 @@ describe('what comes next', () => {
     await open(one({ status: 'validated', dispatched_task_id: 'gone' }), at, { 'GET /tasks/gone': new Refusal(404, 'no', 'not_found'), [TRANSITION]: {} });
     expect(text()).toContain('Deleted');
     expect(document.body.textContent).not.toContain('gone');
-    await press('Remove link');
+    await press('Unlink');
     expect(server.sent(TRANSITION)).toEqual([{ action: 'undispatch', workspace: WS, paths: ['specs/a.md'] }]);
   });
 
@@ -432,14 +432,14 @@ describe('what comes next', () => {
     });
     expect(control('src/cart.ts').getAttribute('href')).toBe(`/files?file=${WS}/src/cart.ts`);
     expect(text().match(/changed since/gi)).toHaveLength(1);
-    expect([...page().querySelectorAll('button')].filter((b) => b.textContent!.trim() === 'Mark as stale')).toHaveLength(1);
-    await press('Mark as stale');
+    expect([...page().querySelectorAll('button')].filter((b) => b.textContent!.trim() === 'Mark stale')).toHaveLength(1);
+    await press('Mark stale');
     expect(server.sent(TRANSITION)).toEqual([{ action: 'stale', workspace: WS, path: 'specs/a.md' }]);
   });
 
   it('a complete spec can be built again, as the refusal to dispatch it says', async () => {
     await open(one({ status: 'complete' }), at, { [TRANSITION]: {} });
-    await press('Mark as stale');
+    await press('Mark stale');
     expect(server.sent(TRANSITION)).toEqual([{ action: 'stale', workspace: WS, path: 'specs/a.md' }]);
   });
 
@@ -462,7 +462,7 @@ describe('what comes next', () => {
   it('a document can get a spec header', async () => {
     await open(one({ doc: true }), at, { [TRANSITION]: {} });
     expect(text()).not.toContain('Drafted');
-    await press('Add spec header');
+    await press('Add header');
     expect(server.sent(TRANSITION)).toEqual([{ action: 'migrate', workspace: WS, path: 'specs/a.md' }]);
   });
 
@@ -518,9 +518,9 @@ describe('the list', () => {
     await key(row('Beta'), 'End');
     expect(document.activeElement).toBe(row('Gamma'));
     await key(row('Gamma'), ' ');
-    expect(control('Dispatch 1 spec')).toBeTruthy();
+    expect(control('Dispatch 1')).toBeTruthy();
     await key(row('Alpha'), ' ', { shiftKey: true });
-    expect(control('Dispatch 2 specs')).toBeTruthy();
+    expect(control('Dispatch 2')).toBeTruthy();
   });
 
   it('selects everything up to the row that is clicked with Shift', async () => {
@@ -530,7 +530,7 @@ describe('the list', () => {
     await settle();
     box(4).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: true }));
     await settle();
-    expect(control('Dispatch 5 specs')).toBeTruthy();
+    expect(control('Dispatch 5')).toBeTruthy();
   });
 
   it('leaves it to the browser to mark a box that is clicked, which would take the mark back otherwise', async () => {
@@ -540,7 +540,7 @@ describe('the list', () => {
     box.dispatchEvent(click);
     await settle();
     expect([click.defaultPrevented, box.checked, heading()]).toEqual([false, true, 'Next steps']);
-    expect(control('Dispatch 1 spec')).toBeTruthy();
+    expect(control('Dispatch 1')).toBeTruthy();
   });
 
   it('stays when all specs are archived, so that they can be brought back', async () => {
@@ -557,10 +557,10 @@ describe('the list', () => {
     }, '/plan', { [TRANSITION]: { dispatched: [{ spec_path: 'specs/a.md', task_id: 't1' }], errors: [] } });
     await key(row('Alpha'), ' ');
     await key(row('Omega'), ' ');
-    await press('Dispatch 2 specs');
+    await press('Dispatch 2');
     await press('Dispatch', dialog());
     expect((server.sent(TRANSITION) as { workspace: string }[]).map((b) => b.workspace)).toEqual([WS, LIB]);
-    expect(() => control('Dispatch 2 specs')).toThrow();
+    expect(() => control('Dispatch 2')).toThrow();
   });
 
   it('is resized with the pointer and the keys within its limits, and folds away when drawn narrow', async () => {
@@ -787,9 +787,9 @@ describe('what comes next', () => {
   it('is what the page shows while no spec is open, and leaves out what cannot go on', async () => {
     await start();
     expect(heading()).toBe('Next steps');
-    expect(group('Waiting for you')).toEqual(['WaitingSum the hours']);
-    expect(group('Ready to start')).toEqual(['BacklogExport as a fileStart']);
-    expect(group('Specs in progress')).toEqual(['DraftedAlphaValidate']);
+    expect(group('Waiting')).toEqual(['WaitingSum the hours']);
+    expect(group('Ready')).toEqual(['BacklogExport as a fileStart']);
+    expect(group('Specs')).toEqual(['DraftedAlphaValidate']);
   });
 
   it('takes the place of the list on a narrow screen', async () => {
@@ -829,15 +829,15 @@ describe('what comes next', () => {
   it('shows six of many, and the others on a press', async () => {
     const many = Array.from({ length: 9 }, (_, i) => ref({ kind: 'spec', ref: `specs/${i}.md`, label: `Spec ${i}`, status: 'drafted', available_actions: ['validate'] }));
     await start({ 'GET /graph': { ...GRAPH, nodes: many } });
-    expect(group('Specs in progress')).toHaveLength(6);
-    await press('Show 3 more');
-    expect(group('Specs in progress')).toHaveLength(9);
+    expect(group('Specs')).toHaveLength(6);
+    await press('More');
+    expect(group('Specs')).toHaveLength(9);
   });
 
   it('says so when nothing is left to do', async () => {
     await start({ 'GET /graph': { ...GRAPH, nodes: [] } });
     expect(text()).toContain('Nothing to do.');
-    expect(control('Plan in the chat').getAttribute('href')).toBe('/chat?view=chat');
+    expect(control('Open chat').getAttribute('href')).toBe('/chat?view=chat');
   });
 });
 
@@ -851,7 +851,7 @@ describe('finished specs whose code has changed', () => {
     await open(folder, '/plan', { 'GET /specs/stale-candidates': both });
     expect(names()).toEqual(['Spec c']);
     expect(wordsOf(only())).toBe('2 outdated specs');
-    expect(() => control('Mark as up to date')).toThrow();
+    expect(() => control('Dismiss')).toThrow();
     only().click();
     await settle();
     expect(names()).toEqual(['Spec a', 'Spec b']);
@@ -865,9 +865,9 @@ describe('finished specs whose code has changed', () => {
     await open(folder, '/plan', { 'GET /specs/stale-candidates': () => found, 'POST /specs/dismiss-stale-candidates': () => { found = { candidates: [] }; return { dismissed: 2 }; } });
     only().click();
     await settle();
-    await press('Mark as up to date');
+    await press('Dismiss');
     expect(server.sent('POST /specs/dismiss-stale-candidates')).toEqual([]);
-    await press('Mark as up to date', dialog());
+    await press('Dismiss', dialog());
     expect(server.sent('POST /specs/dismiss-stale-candidates')).toHaveLength(1);
     expect(only).toThrow();
     // The list goes back to what it showed before.
@@ -888,7 +888,7 @@ describe('finished specs whose code has changed', () => {
 describe('a plan without specs', () => {
   it('says what a spec is, and begins one in the chat', async () => {
     await open({ [WS]: [] });
-    expect(wordsOf(page())).toBe('A spec describes a feature for agents to build.New spec');
+    expect(wordsOf(page())).toBe('A spec describes a feature for agents to build.New');
     await press('New spec');
     expect(useChatWindowStore().open).toBe(true);
     expect(useChatWindowStore().begun).toEqual({ text: '/create ' });
@@ -897,7 +897,7 @@ describe('a plan without specs', () => {
   it('has no list, no search and no menu while there are no tasks either, also where the map was chosen', async () => {
     localStorage.setItem('wallfacer-display:plan', '{"layout":"map"}');
     await open({ [WS]: [] });
-    expect([...document.querySelectorAll('button, input, a')].map(wordsOf)).toEqual(['New spec']);
+    expect([...document.querySelectorAll('button, input, a')].map(wordsOf)).toEqual(['New']);
     expect(document.querySelector('aside')).toBeNull();
     // Its first spec brings all of them.
     server.answers({ 'GET /specs/tree': aTree({ [WS]: [aSpec('specs/a.md', { title: 'Alpha' })] }) });
@@ -912,7 +912,7 @@ describe('a plan without specs', () => {
     await open({ [WS]: [] });
     useTaskStore().tasks = [aTask({ id: 't1' })];
     await settle();
-    control(/^Task prompts/);
+    control(/^Prompts/);
     expect(() => field('Find a spec')).toThrow();
     await press('Display');
     await press('Map');
@@ -925,7 +925,7 @@ describe('a plan without specs', () => {
     expect(document.body.textContent).not.toContain('A spec describes a feature');
     expect(alerts()[0]).toContain('The specs could not be loaded. The folder cannot be read.');
     server.answers({ 'GET /specs/tree': aTree({ [WS]: [aSpec('specs/a.md', { title: 'Alpha' })] }) });
-    await press('Try again');
+    await press('Retry');
     expect(row('Alpha')).toBeTruthy();
   });
 });

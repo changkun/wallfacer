@@ -45,7 +45,7 @@ A card that says **Only on this computer** has not reached the server. This is n
 
 ### Handing a task over
 
-**Hand over…** in an open task gives it to somebody, or to whoever wants it. If its agent works, it stops. What it has done is committed and pushed to a branch, `task/…`, at the host. Whoever takes the task gets the commits, the pull request if there is one, and what the team has said about it. Their agent is told that somebody has begun.
+**Assign…** in an open task gives it to somebody, or to whoever wants it. If its agent works, it stops. What it has done is committed and pushed to a branch, `task/…`, at the host. Whoever takes the task gets the commits, the pull request if there is one, and what the team has said about it. Their agent is told that somebody has begun.
 
 What you and the agent have said to each other stays on your computer, and so do files that git ignores. Work that is being merged cannot be handed over.
 
@@ -57,13 +57,13 @@ Every task has a field for messages, which all who see the board can read. In a 
 
 You are told, if [Tasks waiting for you](configuration.md#notifications) is on, when somebody writes about a task that is yours or that you wrote, when somebody asks you to take one, and when one that you wrote is finished.
 
-Agents do not get these messages. **Quote to agent** puts one into the field for your next message to the agent, where you can change it before you send it.
+Agents do not get these messages. **Quote** puts one into the field for your next message to the agent, where you can change it before you send it.
 
 ## Projects and notes
 
 **The [projects](projects.md) are the same for all.** Everybody can make one, and whoever makes it leads it: they change its name and its goal, close it, and can leave it to somebody else in its form. A task that you take is in the project that it had. A project is not closed while anybody has open work in it. The owner of the board leads the first one.
 
-**A [note](notes.md) is yours alone until you share it.** Choose **Share with team** in the menu of an open note. Everybody who sees the board can then read it, write in it and find it, and their agents are told of it. Its recording, its transcript and what Wallfacer proposed from it stay with you, and only you can record, have it summarized or delete it.
+**A [note](notes.md) is yours alone until you share it.** Choose **Share** in the menu of an open note. Everybody who sees the board can then read it, write in it and find it, and their agents are told of it. Its recording, its transcript and what Wallfacer proposed from it stay with you, and only you can record, have it summarized or delete it.
 
 - **When two people write at the same time**, the text that reaches the server first counts. What the other one wrote becomes a note of their own, with "(my version)" in its title, and the shared note has a link to it.
 - **Stop sharing** takes a note away from the others. You keep it.
@@ -126,7 +126,7 @@ The page of the organization on the server has the same boards, under **Board**.
 
 ## Its name and its end
 
-The page **Team** in the settings of the workspace has the name of the board, its owner and who sees it. Whoever shared the board is its owner, and can give it to somebody else. If the owner has left, anybody can press **Take over**.
+The page **Team** in the settings of the workspace has, under **Board**, the name of the board, its owner and who sees it. Whoever shared the board is its owner, and can give it to somebody else. If the owner has left, anybody can press **Take over**.
 
 - **Leave…** ends it for your workspace. Your open tasks stay with all that was done, and are yours alone. On the board they become unassigned, without your changes.
 - **Delete…** deletes the board for everybody. Tasks that nobody works on are gone, with what was said about them. Each member keeps the tasks that they work on. Only the owner of the board can do this.

@@ -19,14 +19,14 @@ const { env, save } = useEnv();
 onActivated(() => readPermission()); // Vue ties the function to the first component that it is given for
 
 const NEEDS = [
-  { id: 'notify_waiting', label: 'Tasks waiting for you', icon: 'board' },
-  { id: 'notify_failing', label: 'Failing checks on GitHub', icon: 'branch' },
-  { id: 'notify_production', label: 'Errors and outages in production', icon: 'alert' },
-] as const satisfies { id: keyof EnvChange; label: string; icon: IconName }[];
+  { id: 'notify_waiting', label: 'Waiting', name: 'Tasks waiting for you', icon: 'board' },
+  { id: 'notify_failing', label: 'Checks', name: 'Failing checks on GitHub', icon: 'branch' },
+  { id: 'notify_production', label: 'Errors', name: 'Errors and outages in production', icon: 'alert' },
+] as const satisfies { id: keyof EnvChange; label: string; name: string; icon: IconName }[];
 
 const browser = computed<{ glyph: Glyph; state: string }>(() => {
   if (mayNotify.value) return { glyph: 'done', state: 'Allowed' };
-  if (mayAskToNotify.value) return { glyph: 'wait', state: 'Not allowed yet' };
+  if (mayAskToNotify.value) return { glyph: 'wait', state: 'Not allowed' };
   return notificationsRefused.value ? { glyph: 'failed', state: 'Blocked' } : { glyph: 'cancelled', state: 'Not supported' };
 });
 
@@ -43,7 +43,7 @@ const asking = useAction(askToNotify, { failed: 'The browser did not ask for per
       <span class="delivery-place">
         <MarkTile name="This browser" icon="window" :size="28" />
         <span class="row-main">
-          <span class="row-title">This browser</span>
+          <span class="row-title">Browser</span>
           <span v-if="notificationsRefused" class="row-help">{{ howToAllow() }}</span>
         </span>
       </span>
@@ -55,17 +55,17 @@ const asking = useAction(askToNotify, { failed: 'The browser did not ask for per
     <SlackRow />
     <div v-if="env.data.value?.shows_notices" class="row">
       <MarkTile name="This computer" icon="computer" :size="28" />
-      <span class="row-main"><span class="row-title">This computer</span></span>
+      <span class="row-main"><span class="row-title">Computer</span></span>
       <span class="row-end delivery-state"><StateGlyph glyph="done" label="" />On</span>
     </div>
   </SettingsCard>
   <LoadState :of="env" failed="The settings could not be loaded.">
     <template #default="{ value }">
-      <SettingsCard title="Notify me about">
+      <SettingsCard title="Notify">
         <div v-for="need in NEEDS" :key="need.id" class="row">
-          <MarkTile :name="need.label" :icon="need.icon" :size="28" />
-          <span class="row-main"><span class="row-title">{{ need.label }}</span></span>
-          <AppSwitch class="row-end" :on="value[need.id]" :label="need.label" hide-label :busy="saving.busy(need.id)" @change="saving.run({ [need.id]: $event }, $event)" />
+          <MarkTile :name="need.name" :icon="need.icon" :size="28" />
+          <span class="row-main"><span class="row-title" :title="need.name">{{ need.label }}</span></span>
+          <AppSwitch class="row-end" :on="value[need.id]" :label="need.name" hide-label :busy="saving.busy(need.id)" @change="saving.run({ [need.id]: $event }, $event)" />
         </div>
         <DayNotice :day="value.notify_day" :busy="saving.busy('notify_day')" @change="saving.run({ notify_day: $event }, !!$event.at)" />
       </SettingsCard>

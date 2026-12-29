@@ -12,7 +12,7 @@ export type Tone = 'neutral' | 'run' | 'warn' | 'ok' | 'err' | 'pub';
 export type Glyph = 'todo' | 'ready' | 'part' | 'run' | 'wait' | 'done' | 'failed' | 'cancelled';
 
 export const GLYPH: Record<Glyph, string> = {
-  todo: 'Not started', ready: 'Ready', part: 'Partly done', run: 'Running', wait: 'Waiting for you', done: 'Done', failed: 'Failed', cancelled: 'Cancelled',
+  todo: 'Not started', ready: 'Ready', part: 'Partly done', run: 'Running', wait: 'Waiting', done: 'Done', failed: 'Failed', cancelled: 'Cancelled',
 };
 
 /** The color of a state, wherever it is drawn: as its mark, or as a part of a map. */
@@ -44,16 +44,16 @@ export const EVIDENCE: Record<EvidenceKind, string> = { picture: 'Screenshot', t
 
 export const FAILURE: Record<FailureCategory, string> = {
   timeout: 'Timed out',
-  budget_exceeded: 'Budget used up',
+  budget_exceeded: 'Over budget',
   stopped: 'Stopped',
-  silent: 'The agent did not respond',
-  worktree_setup: 'The working copy could not be set up',
-  hook: 'A hook failed',
-  container_crash: 'The agent stopped unexpectedly',
-  agent_error: 'The agent reported an error',
-  sync_error: 'Could not update from the base branch',
-  commit_error: 'The changes could not be committed',
-  model_credential_missing: 'No access to the model',
+  silent: 'No response',
+  worktree_setup: 'Setup failed',
+  hook: 'Hook failed',
+  container_crash: 'Agent crashed',
+  agent_error: 'Agent error',
+  sync_error: 'Sync failed',
+  commit_error: 'Commit failed',
+  model_credential_missing: 'No model access',
   unknown: 'Unknown reason',
 };
 
@@ -75,20 +75,20 @@ export const LANDING_STEP: Record<LandingStep, string> = {
 
 /** Why accepted work has not landed, and a person has to decide. */
 export const LANDING_PROBLEM: Record<LandingProblem, string> = {
-  message: 'Needs a commit message',
-  commit: 'Git rejected the commit',
-  conflict: 'The conflict was not resolved',
-  check: 'The check failed',
-  in_the_way: 'Blocked by uncommitted changes',
-  refused: 'The remote rejected the push',
-  host: 'The pull request could not be opened',
-  closed: 'The pull request was closed',
-  merged: 'Merged without the last changes',
-  look: 'Needs your review',
-  review: 'Needs an agent review',
+  message: 'No commit message',
+  commit: 'Commit rejected',
+  conflict: 'Unresolved conflict',
+  check: 'Check failed',
+  in_the_way: 'Uncommitted changes',
+  refused: 'Push rejected',
+  host: 'Pull request failed',
+  closed: 'Pull request closed',
+  merged: 'Partly merged',
+  look: 'Needs review',
+  review: 'Needs agent review',
   hooks: 'Hooks to allow',
-  changed: 'Changed after it was approved',
-  lost: 'The branch or the working copy is gone',
+  changed: 'Changed since approval',
+  lost: 'Branch missing',
   other: 'Not merged',
 };
 
@@ -212,7 +212,7 @@ export const SPEECH_PROBLEM: Record<SpeechProblem, string> = {
 };
 
 /** What transcribes recordings. */
-export const SPEECH_BY: Record<SpeechBy, string> = { nobody: 'Off', program: 'This computer', service: 'Transcription service' };
+export const SPEECH_BY: Record<SpeechBy, string> = { nobody: 'Off', program: 'This computer', service: 'Service' };
 
 /** Why there is no backup. */
 export const BACKUP_FAULT: Record<BackupFault, string> = {

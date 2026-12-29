@@ -170,7 +170,7 @@ function send(text: string) {
         <div class="reading__tabs">
           <button v-if="hasContents" type="button" :aria-pressed="side === 'contents'" @click="beside('contents')">Contents</button>
           <button v-if="at" type="button" :aria-pressed="side === 'comments'" @click="beside('comments')">Comments{{ open ? ` ${open}` : '' }}</button>
-          <AppSwitch v-if="side === 'comments'" :on="resolvedToo" label="Resolved" title="Show resolved comments" @change="resolvedToo = $event" />
+          <AppSwitch v-if="side === 'comments'" :on="resolvedToo" label="Resolved" @change="resolvedToo = $event" />
           <button type="button" class="icon-btn sm" title="Hide this column" aria-label="Hide this column" @click="beside('')"><AppIcon name="close" :size="12" /></button>
         </div>
         <SendComments v-if="side === 'comments'" :of="toSend" />
@@ -188,7 +188,7 @@ function send(text: string) {
       <div class="reading__list">
         <div v-if="writing" class="reading__write"><blockquote>{{ writing.words }}</blockquote><CommentForm label="Write a comment" verb="Comment" undo="Cancel" :send="send" @sent="stopWriting" @undo="stopWriting" /></div>
         <p v-else-if="!threads.length" class="reading__none">Select some text to comment on it.</p>
-        <AppSwitch :on="resolvedToo" label="Show resolved comments" @change="resolvedToo = $event" />
+        <AppSwitch :on="resolvedToo" label="Resolved" @change="resolvedToo = $event" />
         <CommentCard v-for="t in threads" :key="t.id" about="" row :thread="t.thread" :note="note(t)" :open="shown === t.id" @update:open="toggle(t.id)" />
       </div>
       <template v-if="toSend.length" #foot><SendComments :of="toSend" /></template>

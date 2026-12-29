@@ -10,13 +10,13 @@ A chat goes on when you leave the page, and every place shows the same messages.
 
 ## Beginning
 
-Below the field of a new chat are your tasks: under **Waiting for you** those that go no further without you, the one that waits longest first, and under **Running** those that agents work on. A press opens one. While there are none, up to four ways to begin are there that fit your project: a review of your changes when there are some that are not committed, an explanation of the project while nobody has asked anything, a bug, what to do next, or a new spec. In a folder without code it is **Start a new project**. When the chat is about a spec, the ways fit the state of the spec. One press sends the question. **New spec** waits for your words: write what should be built, or press **×** beside **New spec** to write something else. The ways to begin are gone while there is text in the field.
+Below the field of a new chat are your tasks: under **Waiting** those that go no further without you, the one that waits longest first, and under **Running** those that agents work on. A press opens one. While there are none, up to four ways to begin are there that fit your project: a review of your changes when there are some that are not committed, an explanation of the project while nobody has asked anything, a bug, what to do next, or a new spec. In a folder without code it is **Start a new project**. When the chat is about a spec, the ways fit the state of the spec. One press sends the question. **New spec** waits for your words: write what should be built, or press **×** beside **New spec** to write something else. The ways to begin are gone while there is text in the field.
 
 Without an account that is ready there is a button instead that leads to the settings where you connect one.
 
 ## Chats
 
-**New chat** begins one. It is made with its first message, so an unused one leaves nothing behind. A chat gets its name from what you asked. Its name is in the bar over the page; **Rename** and **Archive** are in the menu at the right of the bar and on the row in the list, and **Delete all messages** is in the menu.
+**New** begins one. It is made with its first message, so an unused one leaves nothing behind. A chat gets its name from what you asked. Its name is in the bar over the page; **Rename** and **Archive** are in the menu at the right of the bar and on the row in the list, and **Clear**, which deletes all messages, is in the menu.
 
 The list is ordered by the last message. A turning ring marks the chat in which the agent is answering, a dot one with an answer you have not seen. Archived chats are at the foot of the list, where they can be restored or deleted. Drag the edge of the list to change its width. On a narrow screen the list and the chat take turns; the arrow at the top left leads back to the list.
 
@@ -26,7 +26,7 @@ Chats belong to their workspace. They are stored under `~/.wallfacer/agent-sessi
 
 **Enter** sends the message, **Shift+Enter** begins a new line. **Settings › Appearance** changes this to **Cmd+Enter** (**Ctrl+Enter** outside macOS). An Enter that belongs to an input method, such as one for Chinese or Japanese, does not send.
 
-The logo in the line below the text chooses the model for the next message; its tooltip names the one that is chosen. The list has the newest models of each account. A certain version, such as Opus 4.8, is behind **Older versions**, where you can also enter a name. An account that cannot be used yet stands at the end; the tooltip has the reason. If you change the model within a chat, the new one is told what was said so far. Text that you have not sent is kept for each chat, also when you leave the page or reload it.
+The logo in the line below the text chooses the model for the next message; its tooltip names the one that is chosen. The list has the newest models of each account. A certain version, such as Opus 4.8, is behind **Older**, where you can also enter a name. An account that cannot be used yet stands at the end; the tooltip has the reason. If you change the model within a chat, the new one is told what was said so far. Text that you have not sent is kept for each chat, also when you leave the page or reload it.
 
 - `@` offers the files and the [pages](files.md#pages) of the workspace and puts the one you choose into the message.
 - `/` at the beginning of a message offers the commands below that fit what the message is about.
@@ -66,7 +66,7 @@ When something should be changed, the agent can propose tasks. Each is a line be
 
 - A press on the line shows what the agent of the task will be told.
 - **Start** makes the task and starts it. The agent works in a copy of your project, and you look at the result before it is merged, as with every [task](board.md).
-- **Add to board** puts it into the backlog.
+- **Add** puts it into the backlog.
 
 After that the line shows the state of the task, and a press opens it. The side of the task names the chat it comes from. When you go on with the chat, the agent knows what became of its tasks and can look at their changes.
 
@@ -122,13 +122,13 @@ The agent answers one message at a time in a workspace. A message that you send 
 
 If a message cannot be answered when its turn comes, for example because the task it is about was started meanwhile, it stays above the field with the reason, and the ones after it in this chat wait until you cancel or change it.
 
-If the agent cannot start or ends with an error, the chat shows the reason. **Try again** sends your last message once more, with the model that is chosen now.
+If the agent cannot start or ends with an error, the chat shows the reason. **Retry** sends your last message once more, with the model that is chosen now.
 
 Each workspace has an agent of its own. An answer goes on while you look at another workspace, and so do the messages that wait there.
 
 ## Taking a change back
 
-An answer that has changed specs, or the prompt of a task, has the button **Undo changes**. The last change of a chat can be undone first, then the one before it. For specs this makes a new commit that reverts the first one, so both stay in the history. If your own edits are in the way they are put into the git stash, and the notice says so.
+An answer that has changed specs, or the prompt of a task, has the button **Undo**. The last change of a chat can be undone first, then the one before it. For specs this makes a new commit that reverts the first one, so both stay in the history. If your own edits are in the way they are put into the git stash, and the notice says so.
 
 ## Costs
 

@@ -58,7 +58,7 @@ describe('the open task', () => {
   it('says why the work did not land, with the words of git', async () => {
     const stop = { problem: 'refused' as const, text: 'The remote of tally does not take the push to main.', detail: 'remote: main is protected' };
     await open({ landing: { accepted_at: '', stop } });
-    expect(says()).toContain('The remote rejected the push');
+    expect(says()).toContain('Push rejected');
     expect(says()).toContain(stop.text);
     expect(document.querySelector('.landing pre')!.textContent).toBe(stop.detail);
   });
@@ -102,13 +102,13 @@ describe('the open task', () => {
     const stop = { problem: 'in_the_way' as const, text: 'main in tally cannot be updated because of your uncommitted changes in a.go, b.go, c.go and 1 more.', uncommitted };
     const { server } = await open({ landing: { accepted_at: '', stop } }, { 'POST /tasks/{id}/done': { status: 'ok' } });
     expect([...document.querySelectorAll('[aria-label="Files to commit"] li')].map((li) => li.textContent)).toEqual(uncommitted[0]!.files);
-    await press('Commit these changes');
+    await press('Commit');
     expect(server.sent('POST /tasks/t1/done')).toEqual([{ commit_changes: true }]);
   });
 
   it('offers no commit when that is not enough', async () => {
     await open({ landing: { accepted_at: '', stop: { problem: 'in_the_way', text: 'main in tally cannot be updated because of an unfinished rebase, merge or bisect.' } } });
-    expect(says()).not.toContain('Commit these changes');
+    expect(says()).not.toContain('Commit');
   });
 
   it('shows the files that came with its prompt', async () => {
@@ -179,7 +179,7 @@ describe('the open task', () => {
       'GET /git/line-questions': () => ({ questions }), 'POST /git/line-questions': () => { questions = []; return {}; },
     });
     expect(says()).toMatch(/Merging\s*for 1s/);
-    expect(actions()).toEqual(['Remove from queue']);
+    expect(actions()).toEqual(['Leave queue']);
     expect(says()).toContain('Merging into main is paused: local and remote have diverged (1 local commit, 2 remote commits).');
     await press('Rebase local commits');
     expect(server.sent('POST /git/line-questions')).toEqual([{ folder: '/code/tally' }]);
@@ -275,7 +275,7 @@ describe('the open task', () => {
 
   it('says why the agent did not finish, and lets it go on', async () => {
     const { server } = await open({ failure_category: 'silent' }, { 'POST /tasks/t1/resume': { status: 'resumed' } });
-    expect(says()).toContain('The agent did not respond');
+    expect(says()).toContain('No response');
     expect(actions()[0]).toBe('Resume');
     await press('Resume');
     expect(server.sent('POST /tasks/t1/resume')).toHaveLength(1);
@@ -367,7 +367,7 @@ describe('what the agent said', () => {
     await open({ status: 'failed', failure_category: 'agent_error' }, {
       'GET /tasks/t1/events': historyOf([event('output', { result: error }), event('error', { error })]),
     });
-    expect(says()).toContain('The agent reported an error');
+    expect(says()).toContain('Agent error');
     expect(says().split(error)).toHaveLength(2);
   });
 
@@ -436,7 +436,7 @@ describe('messages to the agent', () => {
     const said: Remark = { id: 'r1', person: 'bo', name: 'Bo', text: 'Does it read tabs?\n\nI think it has to.', sent: '2026-12-25T10:00:00Z' };
     const { server } = await open({ ...working, remarks: [said] }, {}, 'overview');
     await fill(box(), 'Look at this:');
-    await press('Quote to agent');
+    await press('Quote');
     expect(textIn(box())).toBe('Look at this:\n\nBo writes about this task:\n\n> Does it read tabs?\n>\n> I think it has to.');
     expect(box().contains(document.activeElement)).toBe(true);
     // The person sends it, or not.
@@ -446,7 +446,7 @@ describe('messages to the agent', () => {
   it('have a field also before the task begins, once there is something to pass on', async () => {
     await open({ status: 'backlog', turns: 0, remarks: [{ id: 'r1', person: 'bo', name: 'Bo', text: 'Not before Friday', sent: '2026-12-25T10:00:00Z' }] });
     expect(box()).toBeNull();
-    await press('Quote to agent');
+    await press('Quote');
     expect(textIn(box())).toContain('> Not before Friday');
     expect(box().contains(document.activeElement)).toBe(true);
   });
@@ -457,7 +457,7 @@ describe('messages to the agent', () => {
     await open({ worktree_paths: { '/srv/app': '/copy' } }, {}, 'preview');
     FakeStream.of('/previews/').print('Error: no such module\n');
     await vi.waitFor(() => expect(says()).toContain('no such module'));
-    await press('Add to message');
+    await press('Quote');
     expect(textIn(box())).toContain('Error: no such module');
     expect(box().contains(document.activeElement)).toBe(true);
   });
@@ -576,7 +576,7 @@ describe('a task that goes on after its work has landed', () => {
 
   it('lists each time, and tells old changes from new ones', async () => {
     await open({ status: 'waiting', merges: merges.slice(0, 1) }, { 'GET /tasks/t1/diff': { diff: PATCH, behind_counts: {} } }, 'changes');
-    expect(says()).toContain('Changes since last merge');
+    expect(says()).toContain('Unmerged');
     expect(fact('Merged')).toMatch(/^Dec 24/);
     useTaskStore().put(aTask({ status: 'done', merges }));
     await settle();
@@ -585,7 +585,7 @@ describe('a task that goes on after its work has landed', () => {
 
   it('says nothing more of a task that has landed once', async () => {
     await open({ status: 'done', merges: merges.slice(0, 1) }, { 'GET /tasks/t1/diff': { diff: PATCH, behind_counts: {} } }, 'changes');
-    expect(says()).toContain('Changed files');
+    expect(says()).toContain('Files');
     expect(fact('Merged')).toBeUndefined();
   });
 });
@@ -665,7 +665,7 @@ describe('the changes', () => {
     ), 'changes');
     const gone = () => [...document.querySelectorAll('[aria-label="Comments on removed lines"] > li')].map(textsIn);
     expect(gone()).toEqual([expect.stringMatching(/^greeting.go old line You just now Words of c1/), expect.stringMatching(/^b.go b := 2 .*Cancel Comment$/)]);
-    await press('Show 1 resolved comment on removed lines');
+    await press('1 resolved');
     expect(gone()).toHaveLength(3);
     await press('Send with 1 comment');
     expect(server.sent('POST /tasks/t1/comments')).toEqual([{ folder: '', path: 'b.go', removed: false, from: 7, to: 7, lines: 'b := 2', text: 'Name it' }]);
@@ -673,7 +673,7 @@ describe('the changes', () => {
 
   it('say when the comments could not be loaded', async () => {
     await open({}, { ...changed(), 'GET /tasks/t1/comments': new Refusal(500, 'The file is damaged.') }, 'overview');
-    expect(alerts()).toEqual(['The comments could not be loaded. The file is damaged. Try again']);
+    expect(alerts()).toEqual(['The comments could not be loaded. The file is damaged. Retry']);
   });
 
   it('keep the words when a comment was not saved', async () => {
@@ -730,21 +730,21 @@ describe('the overview', () => {
 
   it('has what a check found, and the line above the title only what needs the person', async () => {
     await open({ last_test_result: 'fail', review_outcome: 'attacks', review_unresolved: 1, evidence: { shown: 0, not_checked: 1 }, failure_category: 'silent', inbox: [toTask('m1', 'More')] }, REQUIREMENT);
-    expect([...document.querySelectorAll('.open-task__notes > li')].map(wordsOf)).toEqual(['The agent did not respond']);
+    expect([...document.querySelectorAll('.open-task__notes > li')].map(wordsOf)).toEqual(['No response']);
     expect([...document.querySelectorAll('.check')].map(textsIn)).toEqual(['It greets Not checked', 'Test Failed', 'Review 1 problem']);
   });
 
   it('has the words of a failure, whose reason stands above the title', async () => {
     await open({ status: 'failed', failure_category: 'container_crash' }, { 'GET /tasks/t1/events': historyOf([event('error', { error: 'exit status 1' }), event('error', { error: 'exit status 2' })]) });
-    expect(document.querySelector('.open-task__notes')!.textContent).toBe('The agent stopped unexpectedly');
+    expect(document.querySelector('.open-task__notes')!.textContent).toBe('Agent crashed');
     expect(wordsOf(document.querySelector('.overview__problem')!)).toBe('exit status 2');
-    expect(says().split('The agent stopped unexpectedly')).toHaveLength(2);
+    expect(says().split('Agent crashed')).toHaveLength(2);
   });
 
   it('has earlier versions of the prompt, the last one first', async () => {
     await open({ status: 'backlog', turns: 0, prompt: 'Now', prompt_history: ['First', 'Second'] });
-    await press('2 earlier versions');
-    expect(wordsOf(document.querySelector('.overview__earlier')!)).toMatch(/2 earlier versions ?Second ?First/);
+    await press('2 earlier');
+    expect(wordsOf(document.querySelector('.overview__earlier')!)).toMatch(/2 earlier ?Second ?First/);
   });
 });
 

@@ -71,9 +71,10 @@ describe('a task for an issue', () => {
     expect(rows()).toEqual([]);
     expect(control(/^#3 The export/).getAttribute('href')).toBe(`${APP}/issues/3`);
     // Such a task is one, and there is one issue for it.
-    expect(says()).not.toMatch(/one per paragraph|From issue/);
+    expect(says()).not.toContain('Split into');
+    expect(() => control('From issue')).toThrow();
 
-    await press('Add task');
+    await press('Add');
     expect(s.sent('POST /tasks')).toEqual([{
       prompt: 'Resolve the issue #3 of acme/app.', title: 'The export has the wrong week',
       about: { kind: 'issue', source: 'acme/app', id: '3', title: 'The export has the wrong week', url: `${APP}/issues/3`, closes: true },
@@ -98,12 +99,12 @@ describe('a task for an issue', () => {
     await press('From issue');
     await key(search(), 'Enter');
     expect(textIn(prompt())).toBe('Look at the time zone first.\n\nResolve the issue #3 of acme/app.');
-    box('Close when the work is merged').click();
+    box('Close issue').click();
     await settle();
     expect(useNewTaskStore().form.about?.closes).toBe(false);
 
     await press('Remove issue');
-    await press('Add task');
+    await press('Add');
     expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Look at the time zone first.\n\nResolve the issue #3 of acme/app.' }]);
   });
 
@@ -142,8 +143,8 @@ describe('a task for an issue', () => {
     expect(textIn(prompt())).toBe('Resolve the issue #7 of acme/ideas.');
     expect(control(/^acme\/ideas#7/)).toBeTruthy();
     // No commit of this workspace can close it.
-    expect(says()).not.toContain('Close when the work is merged');
-    await press('Add task');
+    expect(says()).not.toContain('Close issue');
+    await press('Add');
     expect((s.sent('POST /tasks')[0] as { about: TaskAbout }).about.closes).toBe(false);
   });
 
@@ -183,7 +184,7 @@ describe('a task for an issue', () => {
     await press('From issue');
     expect(alerts().join()).toContain('The issues could not be loaded. The app may not read issues.');
     answer = { issues: [], unread: [] };
-    await press('Try again');
+    await press('Retry');
     expect(says()).toContain('No open issues.');
   });
 
@@ -191,19 +192,19 @@ describe('a task for an issue', () => {
     server();
     openWorkspace('one', ['/srv/app'], { github: [] });
     await open();
-    expect(says()).not.toContain('From issue');
+    expect(() => control('From issue')).toThrow();
     openWorkspace('one', ['/srv/app'], { github: [APP] });
     await settle();
-    expect(says()).toContain('From issue');
+    expect(control('From issue')).toBeTruthy();
     openWorkspace('one', ['/srv/app'], { github: [], linear: true });
     await settle();
-    expect(says()).toContain('From issue');
+    expect(control('From issue')).toBeTruthy();
     await fill(prompt(), 'One\n\nTwo');
-    box('Create 2 tasks, one per paragraph').click();
+    box('Split into 2 tasks').click();
     await settle();
-    expect(says()).not.toContain('From issue');
+    expect(() => control('From issue')).toThrow();
     await fill(prompt(), 'One');
-    expect(says()).toContain('From issue');
+    expect(control('From issue')).toBeTruthy();
   });
 
   it('can be for one of Linear, in the same list', async () => {
@@ -227,7 +228,7 @@ describe('a task for an issue', () => {
     expect(s.calls.find((c) => c.call === 'GET /issues/text')!.query).toEqual({ name: 'ENG-7' });
     expect(textIn(prompt())).toBe('Resolve the issue ENG-7.');
     expect(control(/^ENG-7 The import/).getAttribute('href')).toBe(`${LINEAR}/ENG-7/words`);
-    expect(box('Close when the work is merged').checked).toBe(true);
+    expect(box('Close issue').checked).toBe(true);
   });
 
   it('takes an address of Linear where that is connected', async () => {
@@ -275,7 +276,7 @@ describe('a task for an issue', () => {
     const about: TaskAbout = { kind: 'issue', source: 'acme/app', id: '3', title: 'The wrong week', url: `${APP}/issues/3`, closes: true };
     const s = serve({ 'GET /api/flows': [], 'GET /api/agents': [], 'PATCH /tasks/t': aTask({ id: 't' }) });
     await show(EditTaskDialog, { pinia, props: { task: aTask({ id: 't', prompt: 'Greet', about }) } });
-    box('Close when the work is merged').click();
+    box('Close issue').click();
     await settle();
     await press('Save');
     await press('Remove issue');

@@ -56,14 +56,14 @@ const task = computed(() => form.value.kind === 'task');
 /** It has no first day: the first run is on the next of its days. */
 const routine = computed(() => task.value && form.value.again);
 const title = computed(() => {
-  if (props.event) return props.event.occurrence ? 'Edit this event' : 'Edit event';
+  if (props.event) return !props.event.occurrence && (props.event.repeat || props.event.other_repeat) ? 'Edit series' : 'Edit event';
   if (routine.value) return 'New routine';
   return task.value ? 'New task' : 'New event';
 });
 const over = computed(() => !task.value && isOver(form.value, Date.now()));
 
 const KINDS = [{ value: 'event', label: 'Event' }, { value: 'task', label: 'Task' }] as const;
-const OFTEN = [{ value: 0, label: 'Does not repeat' }, { value: 1, label: 'Repeats' }];
+const OFTEN = [{ value: 0, label: 'Never' }, { value: 1, label: 'Daily' }];
 
 const last: Start = { day: before.day, from: before.from };
 function begin(now: Partial<Start>) {
@@ -156,10 +156,10 @@ function onKeydown(e: KeyboardEvent) {
         <template v-if="!over">
           <div class="entry-form__row"><span>Reminder</span><div><AppSelect v-model="form.remind" :options="reminders(form.allDay)" aria-label="Reminder" small /></div></div>
           <div class="entry-form__row">
-            <span>Automations</span>
+            <span>Automation</span>
             <div>
-              <button type="button" class="btn quiet at-edge" :aria-label="`Automations: ${on}`" :aria-expanded="steps" @click="steps = !steps">{{ on }} <AppIcon :name="steps ? 'chevron-up' : 'chevron-down'" :size="12" /></button>
-              <PlanSteps v-if="steps" class="entry-form__steps" in-form :steps="form.steps" @change="Object.assign(form.steps, $event)" />
+              <button type="button" class="btn quiet at-edge" :aria-label="`Automation: ${on}`" :aria-expanded="steps" @click="steps = !steps">{{ on }} <AppIcon :name="steps ? 'chevron-up' : 'chevron-down'" :size="12" /></button>
+              <PlanSteps v-if="steps" class="entry-form__steps" role="group" aria-label="Automation" in-form :steps="form.steps" @change="Object.assign(form.steps, $event)" />
             </div>
           </div>
         </template>
@@ -168,7 +168,7 @@ function onKeydown(e: KeyboardEvent) {
     <template #foot>
       <p v-if="saving.error.value" class="entry-form__error" role="alert">{{ saving.error.value }}</p>
       <button type="button" class="btn" :disabled="!!problem || saving.busy() || (!!event && !changed)" :title="problem || hint('submit')" @click="save">
-        {{ saving.busy() ? 'Saving…' : event ? 'Save' : routine ? 'Add routine' : task ? 'Add task' : 'Add event' }}
+        {{ saving.busy() ? 'Saving…' : event ? 'Save' : 'Add' }}
       </button>
     </template>
   </AppDialog>

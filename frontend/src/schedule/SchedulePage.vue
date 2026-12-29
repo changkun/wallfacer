@@ -137,7 +137,7 @@ function saved(at: number, event?: EditableEvent) {
   <PageFrame width="full" :fill="inWeek">
     <template #actions>
       <FootButton :label="adds.label" @press="adds.run">
-        <button type="button" class="btn quiet" :aria-label="adds.label" @click="adds.run"><AppIcon name="add" :size="14" /> <span class="topbar__word">{{ adds.label }}</span></button>
+        <button type="button" class="btn quiet" :aria-label="adds.label" @click="adds.run"><AppIcon name="add" :size="14" /> <span class="topbar__word">New</span></button>
       </FootButton>
     </template>
     <PageTabs v-slot="{ tab }" label="Schedule" :tabs="TABS" of-page>
@@ -156,15 +156,15 @@ function saved(at: number, event?: EditableEvent) {
           <LoadState :of="schedule" failed="The events could not be loaded.">
             <p v-for="p in schedule.data.value?.problems" :key="p.account" class="schedule__problem" role="status">
               <AppIcon name="alert" :size="13" />
-              <span>{{ p.name || 'Connected calendars' }}: {{ CALENDAR_PROBLEM[p.code] }} <RouterLink class="link" :to="CALENDARS">Calendar settings</RouterLink></span>
+              <span>{{ p.name || 'Connected calendars' }}: {{ CALENDAR_PROBLEM[p.code] }} <RouterLink class="link" :to="CALENDARS">Settings</RouterLink></span>
             </p>
             <WeekView v-if="tab === 'week'" :entries="entries" :from="week" :span="span" :now="now" :chosen="chosenKey" @open="open" @begin="begin" />
             <template v-else>
               <AgendaView :entries="entries" :from="today" :to="agendaEnd" :now="now" :chosen="chosenKey" @open="open" />
               <p v-if="!entries.length && !connected" class="schedule__connect">
-                See your meetings here. <RouterLink class="btn sm" :to="CALENDARS">Connect calendar</RouterLink>
+                See your meetings here. <RouterLink class="btn sm" :to="CALENDARS" aria-label="Connect calendar">Connect</RouterLink>
               </p>
-              <button v-if="Number.isFinite(next)" type="button" class="btn quiet" @click="showMore">Show more</button>
+              <button v-if="Number.isFinite(next)" type="button" class="btn quiet" @click="showMore">More</button>
               <p v-else class="schedule__end">No more events until {{ date(addDays(today, KNOWN_DAYS - 1), now) }}.</p>
             </template>
           </LoadState>

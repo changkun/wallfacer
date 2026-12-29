@@ -8,24 +8,24 @@ import { draw, type Drawn, type Look } from './frames';
 const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 function themeConfig() {
-  // Every diagram color is a console token: nodes on the sunk surface with a
-  // rule stroke, text in ink, lines in the quiet ink, clusters on the card.
+  // Every diagram color is a console token: boxes with a rule stroke, text in ink,
+  // lines in the quiet ink, clusters on the card.
   const ink = cssVar('--ink');
   const ink3 = cssVar('--ink-3');
   const rule = cssVar('--rule');
   const card = cssVar('--bg-card');
-  const sunk = cssVar('--bg-sunk');
+  const box = cssVar('--diagram-box');
   return {
     theme: 'base' as const,
     themeVariables: {
-      primaryColor: sunk,
+      primaryColor: box,
       primaryTextColor: ink,
       primaryBorderColor: rule,
       lineColor: ink3,
       secondaryColor: card,
-      tertiaryColor: sunk,
+      tertiaryColor: box,
       background: card,
-      mainBkg: sunk,
+      mainBkg: box,
       nodeBorder: rule,
       clusterBkg: card,
       clusterBorder: rule,
@@ -33,18 +33,18 @@ function themeConfig() {
       edgeLabelBackground: card,
       nodeTextColor: ink,
       actorTextColor: ink,
-      actorBkg: sunk,
+      actorBkg: box,
       actorBorder: rule,
       signalColor: ink,
       signalTextColor: ink,
-      labelBoxBkgColor: sunk,
+      labelBoxBkgColor: box,
       labelBoxBorderColor: rule,
       labelTextColor: ink,
       loopTextColor: ink,
-      noteBkgColor: sunk,
+      noteBkgColor: box,
       noteTextColor: ink,
       noteBorderColor: rule,
-      activationBkgColor: sunk,
+      activationBkgColor: box,
       activationBorderColor: rule,
       sequenceNumberColor: ink,
       fontFamily: 'inherit',

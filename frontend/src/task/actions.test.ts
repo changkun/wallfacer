@@ -200,7 +200,7 @@ describe('doing it', () => {
     it('goes through with the reason, for each rule that is against it', async () => {
       const server = serve({ 'POST /tasks/a/done': until('review', 'land') });
       expect(await through(aTask({ id: 'a', ...work }), 'done', 'one word', 'it is urgent')).toEqual({
-        done: true, questions: ['Bypass this rule? The rule review is against it.', 'Bypass this rule? The rule land is against it.'],
+        done: true, questions: ['Bypass rule? The rule review is against it.', 'Bypass rule? The rule land is against it.'],
       });
       expect(server.sent('POST /tasks/a/done')).toEqual([
         {}, { anyway: [{ rule: 'review', reason: 'one word' }] }, { anyway: [{ rule: 'review', reason: 'one word' }, { rule: 'land', reason: 'it is urgent' }] },
@@ -234,7 +234,7 @@ describe('doing it', () => {
       expect(land()).toBe(false);
       underRules({ land: 'pull' }, { lands: { '/code/tally': 'pull' } });
       expect(land()).toBe(true);
-      expect(await through(task, 'land', null)).toEqual({ done: false, questions: ['Bypass this rule? In Acme, changes are merged by pull request.'] });
+      expect(await through(task, 'land', null)).toEqual({ done: false, questions: ['Bypass rule? In Acme, changes are merged by pull request.'] });
       expect((await through(task, 'land', 'the site is down')).done).toBe(true);
       expect(server.sent('POST /tasks/a/done')).toEqual([{ anyway: [{ rule: 'land', reason: 'the site is down' }] }]);
     });

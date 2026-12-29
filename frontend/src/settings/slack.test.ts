@@ -23,7 +23,7 @@ it('leads to an app that may only post, and connects with its address', async ()
   const server = await open(NOWHERE);
   expect(document.querySelector('form')).toBeNull();
   await press('Connect…');
-  const made = new URL(control(/Create Slack app/).getAttribute('href')!);
+  const made = new URL(control(/Create app/).getAttribute('href')!);
   expect(made.origin + made.pathname).toBe('https://api.slack.com/apps');
   const app = JSON.parse(made.searchParams.get('manifest_json')!);
   expect(app.oauth_config.scopes).toEqual({ bot: ['incoming-webhook'] });
@@ -53,7 +53,7 @@ it('disconnects, and leads to where the app can be deleted', async () => {
   await open(THERE);
   await press('Disconnect');
   expect(text()).toContain('Not connected');
-  expect(control('delete the app in Slack').getAttribute('href')).toBe('https://api.slack.com/apps');
+  expect(control(/Delete app/).getAttribute('href')).toBe('https://api.slack.com/apps');
 });
 
 it('asks for another address when the one of before has ended', async () => {

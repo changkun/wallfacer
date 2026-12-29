@@ -48,7 +48,7 @@ const facts = (t: Task) => [ago(t.updated_at, now.value), t.usage.cost_usd && co
         <RouterLink v-if="shown !== undefined" class="icon-btn sm" :to="taskLink(t.id)" :aria-label="`Open “${taskName(t)}”`" title="Open task"><AppIcon name="forward" :size="13" /></RouterLink>
       </li>
     </ul>
-    <button v-if="listed.length < all.length" type="button" class="btn quiet at-edge" @click="every = true">Show all {{ plural(all.length, 'run') }}</button>
+    <button v-if="listed.length < all.length" type="button" class="btn quiet at-edge" :aria-label="`All ${plural(all.length, 'run')}`" @click="every = true">All</button>
   </section>
 </template>
 

@@ -10,14 +10,14 @@ Plan is where work is written down before an agent does it. It is in the navigat
 
 On the left is the list, on the right what is open: a spec, the roadmap of a folder, or the prompt of a task. While nothing is open, the page shows [what comes next](#what-comes-next). The address names it, so it can be bookmarked and sent, and Back returns to the spec before, at the place where you left it.
 
-- **The list** shows the roadmap and the specs of each folder of the workspace, below the [prompts of the tasks](#task-prompts) in the backlog. **New spec** in the top bar begins one in the chat. Find a spec by its title or path. Which specs are listed, and how, is chosen in [Display](#showing-the-list-your-way). In the list, the arrow keys move, Enter opens and Space selects. Drag the edge to change the width; draw it very narrow, or press the arrow at the top, to hide the list.
+- **The list** shows the roadmap and the specs of each folder of the workspace, below the [prompts of the tasks](#task-prompts) in the backlog. **New** in the top bar begins one in the chat. Find a spec by its title or path. Which specs are listed, and how, is chosen in [Display](#showing-the-list-your-way). In the list, the arrow keys move, Enter opens and Space selects. Drag the edge to change the width; draw it very narrow, or press the arrow at the top, to hide the list.
 - **A spec** starts with its title and what can be done with it. The filled button is the next step; point at it to read why. Below are its status, its task and pull request, the specs it depends on and the files it affects, and what speaks against the next step, if anything does. Then comes the text.
 - **The contents** of the text, and the comments on it, are in a column beside it. In a narrow window, each is behind a button above the text. The one for comments is there once there are some.
 - **The chat** opens above the page with **c**. It knows which spec is open, so `/refine` or `/validate` mean that one.
 
 In a window narrower than 900 pixels, the list and the open page take turns: the arrow at the top left leads back to the list, and **Next steps** above the list to [what you can go on with](#what-comes-next).
 
-In a workspace without specs, **New spec** opens the chat. While there are no tasks either, the list and **Display** are not there. Write what should be built, in as many words as you like, and send it. The first sentence becomes the title and the name of the file, and the agent works from all of it. The new spec opens, and the chat goes on about it, also when another one was open. A new spec goes to the group that has most open specs, in the folder of the workspace where that is. The first one goes to the group `default`. [Where specs are](#where-specs-are) says where the files are.
+In a workspace without specs, **New** opens the chat. While there are no tasks either, the list and **Display** are not there. Write what should be built, in as many words as you like, and send it. The first sentence becomes the title and the name of the file, and the agent works from all of it. The new spec opens, and the chat goes on about it, also when another one was open. A new spec goes to the group that has most open specs, in the folder of the workspace where that is. The first one goes to the group `default`. [Where specs are](#where-specs-are) says where the files are.
 
 ## Showing the list your way
 
@@ -40,9 +40,9 @@ While no spec is open, Plan shows **Next steps**, all that you can go on with:
 
 | Group | What is in it | What the button does |
 |---|---|---|
-| **Waiting for you** | Tasks that wait for an answer or a decision, or have failed | **Resume** or **Retry**. A finished task has no button: open it to look at the changes. |
-| **Ready to start** | Tasks of the backlog that wait for no other task | **Start** |
-| **Specs in progress** | Drafts that can be validated, and validated specs without a task | **Validate** or **Dispatch** |
+| **Waiting** | Tasks that wait for an answer or a decision, or have failed | **Resume** or **Retry**. A finished task has no button: open it to look at the changes. |
+| **Ready** | Tasks of the backlog that wait for no other task | **Start** |
+| **Specs** | Drafts that can be validated, and validated specs without a task | **Validate** or **Dispatch** |
 
 A press on a row opens the task or the spec.
 
@@ -94,7 +94,7 @@ The page of a spec has the path of its file below the title. Press it to open th
 
 All specs of the repository are moved in one commit. Their tasks, comments and dependencies stay. If the folder has other files with the same names, nothing is moved and the files are listed. While an agent answers in a chat about the repository, the specs cannot be moved.
 
-If a `specs/` folder comes with a pull while the app has specs, those in the app stay. Plan says that the folder is hidden, and moves the others there with **Move to repository…**.
+If a `specs/` folder comes with a pull while the app has specs, those in the app stay. Plan says that the folder is hidden, and moves the others there with **Move…**.
 
 There is no way back into the app. If you choose **In the app** for a repository with specs, the files stay where they are, and Plan does not show them.
 
@@ -134,9 +134,9 @@ The page offers the steps that fit the status:
 | Drafted | **Validate**, break down, archive |
 | Validated | **Dispatch**, break down, archive |
 | Validated, with a task | **Open task**, undispatch, break down; archive when the task is finished or cancelled |
-| Testing | **Open task**; mark as complete when the comparison failed; archive |
-| Complete | Mark as stale, to build it again; archive |
-| Stale | **Reopen as draft**, archive |
+| Testing | **Open task**; **Complete** when the comparison failed; archive |
+| Complete | **Mark stale**, to build it again; archive |
+| Stale | **Reopen** as a draft, archive |
 | Archived | Unarchive |
 
 The `/status <state>` command in the chat follows the same rules. When a change is not possible, the chat says which are.
@@ -157,7 +157,7 @@ The question before it names the specs that should come first and are neither co
 
 For each leaf, the server creates a task with the title of the spec and its text as the prompt, wires `depends_on` relationships into task dependencies, and writes the task's ID back into the spec's `dispatched_task_id`. The whole batch is atomic: task creation and frontmatter writes either all succeed or all roll back. Drafted ancestors of a dispatched leaf are promoted along the way. A spec that is not validated is left out and named with the reason.
 
-**Undispatch** takes the spec back: its task is cancelled if it is not finished, with the agent that works on it, and the spec is validated and without a task again. When the task was deleted, **Remove link** does the same for the spec.
+**Undispatch** takes the spec back: its task is cancelled if it is not finished, with the agent that works on it, and the spec is validated and without a task again. When the task was deleted, **Unlink** does the same for the spec.
 
 ## Completion and the drift pipeline
 
@@ -172,7 +172,7 @@ Work that was done without a task has nothing that completes its spec. Send `/wr
 
 A complete spec says how the code was when it was built. Plan looks for those whose `affects` files have changed since, and shows above the list how many there are, such as **3 outdated specs**. Press the row to see only them, and once more to see all again.
 
-The page of such a spec names the files, and a click opens one. **Mark as stale** changes its status, and **Mark as up to date** confirms that it describes the code as it is now. While the list shows only them, the same button above the list confirms this for all.
+The page of such a spec names the files, and a click opens one. **Mark stale** changes its status, and **Dismiss** confirms that it describes the code as it is now. While the list shows only them, the same button above the list confirms this for all.
 
 ## Comments
 
@@ -226,7 +226,7 @@ A second process can [stand by](configuration.md#a-second-process-that-stands-by
 
 When you update the server, update the computers as well. One with v0.8.0 or older gets no comments from a newer server.
 
-On the server, everybody who signs in has an organization of their own. To work together, one of you opens the menu at the top right, chooses **New organization…**, and creates a link for each of the others under **Invitations**. A link lets one person join, within seven days. Owners can also change the role of members and remove them. One person can own 50 organizations, and one organization can have 200 links that nobody has used yet.
+On the server, everybody who signs in has an organization of their own. To work together, one of you opens the menu at the top right, chooses **New organization…**, and presses **New** under **Invitations** for each of the others, which makes a link. A link lets one person join, within seven days. Owners can also change the role of members and remove them. One person can own 50 organizations, and one organization can have 200 links that nobody has used yet.
 
 The page of the organization has four tabs. **Board** has the [boards of the team](team.md) that you can see. **Members** has the people and the invitations. **Shipping** has the [setup](shipping.md#a-setup-for-an-organization) that the organization suggests. **Rules** has the [rules](rules.md) for everybody's work.
 
@@ -246,11 +246,11 @@ Comments then reach the people of your organization at latere.ai, and without on
 
 ## Documents without a header
 
-A Markdown file among the specs without a header is shown as a document, without a status. **Add spec header** on its page makes it a draft, with the first heading as its title; the text stays as it is, and the change is committed. The list offers to do this for all such files at once, until you close the offer.
+A Markdown file among the specs without a header is shown as a document, without a status. **Add header** on its page makes it a draft, with the first heading as its title; the text stays as it is, and the change is committed. The list offers to do this for all such files at once, until you close the offer.
 
 ## Task prompts
 
-**Task prompts**, above the specs, opens the prompts of the tasks in the backlog; **Include waiting tasks** adds those that wait. A prompt opens like a spec, and looking at it changes nothing. In the chat you can then work on it: a request for a change ("make the error handling explicit") ends with a new prompt on the task, and each change is recorded there as a numbered event. A question gets an answer and leaves the prompt as it is, and so does a question the agent asks back.
+**Prompts**, above the specs, opens the prompts of the tasks in the backlog; **Waiting** adds those that wait. A prompt opens like a spec, and looking at it changes nothing. In the chat you can then work on it: a request for a change ("make the error handling explicit") ends with a new prompt on the task, and each change is recorded there as a numbered event. A question gets an answer and leaves the prompt as it is, and so does a question the agent asks back.
 
 **Undo** in the chat about a prompt rewinds the latest round by restoring the previous prompt and recording a revert event; no git operations are involved, since task prompts live in the task store rather than in files. Prompt editing locks as soon as the task leaves the backlog or waiting states and unlocks if it returns.
 

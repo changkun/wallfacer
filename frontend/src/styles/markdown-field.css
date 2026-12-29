@@ -17,7 +17,7 @@
 .md-code {
   padding: 1px 4px;
   border-radius: var(--r-xs);
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
   font-family: var(--font-mono);
   font-size: 0.9em;
   letter-spacing: 0;
@@ -88,7 +88,7 @@
   position: absolute;
   z-index: -1;
   inset: 0 var(--md-side);
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
 }
 .md-block--first::before {
   border-radius: var(--r-sm) var(--r-sm) 0 0;

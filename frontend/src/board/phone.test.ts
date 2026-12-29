@@ -90,6 +90,6 @@ describe('the board on a phone', () => {
     await nextTick();
     await press('More actions');
     await press('Display');
-    expect(control('Finished tasks')).toBeTruthy();
+    expect(control('Finished')).toBeTruthy();
   });
 });

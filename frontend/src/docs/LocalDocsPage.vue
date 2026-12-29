@@ -140,7 +140,7 @@ onMounted(watchThemeReinit);
       </template>
       <LoadState :of="page" failed="The page could not be loaded." :is-empty="(p) => p === null">
         <template #empty>
-          <p class="docs__none"><RouterLink class="link" :to="`/docs/${FIRST}`">Open the guide</RouterLink></p>
+          <p class="docs__none"><RouterLink class="link" :to="`/docs/${FIRST}`">Open guide</RouterLink></p>
         </template>
         <template #default="{ value }">
           <div :class="{ docs__columns: !narrow }">

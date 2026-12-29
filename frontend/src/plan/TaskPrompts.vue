@@ -51,11 +51,11 @@ const status = (entry: TaskPromptEntry) => TASK_STATUS[entry.status as TaskStatu
 <template>
   <section class="prompts">
     <button type="button" class="prompts__head" :aria-expanded="open" @click="toggle">
-      <AppIcon name="chevron-right" :size="12" :class="{ 'is-open': open }" /> Task prompts
+      <AppIcon name="chevron-right" :size="12" :class="{ 'is-open': open }" /> Prompts
       <span v-if="shown.length" class="prompts__count">{{ shown.length }}</span>
     </button>
     <template v-if="open">
-      <AppSwitch class="prompts__waiting" :on="waiting" label="Include waiting tasks" @change="includeWaiting" />
+      <AppSwitch class="prompts__waiting" :on="waiting" label="Waiting" @change="includeWaiting" />
       <LoadState :of="prompts" failed="The prompts could not be loaded." :is-empty="() => !shown.length">
         <template #empty><p class="prompts__none">{{ waiting ? 'No tasks in the backlog or waiting.' : 'No tasks in the backlog.' }}</p></template>
         <template #default>

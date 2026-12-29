@@ -63,7 +63,7 @@ const emit = defineEmits<{ edit: [id: string]; cancel: [id: string] }>();
   overscroll-behavior-y: contain;
   border: 1px solid var(--rule);
   border-radius: var(--r-lg);
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
   font-size: var(--fs-base);
 }
 .queue__head {

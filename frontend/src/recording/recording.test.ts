@@ -75,7 +75,7 @@ async function begin(what: 'microphone' | 'call' = 'microphone') {
     document.querySelectorAll<HTMLInputElement>('[type="radio"]')[1].click();
     await settle();
   }
-  await press('Start recording');
+  await press('Start');
 }
 const line = () => document.querySelector('[aria-label="Recording"]');
 const warned = () => wordsOf(document.querySelector('.recording-warning')!);
@@ -86,7 +86,7 @@ describe('from the list of the notes', () => {
     await fill(field('New note'), 'Ask for the budget.');
     await press('Record');
     expect(server.all.sent('POST /notes')).toEqual([]);
-    await press('Start recording');
+    await press('Start');
     expect(server.all.sent('POST /notes')).toEqual([{ text: 'Ask for the budget.' }]);
     expect(router.currentRoute.value.path).toBe(HERE);
     expect(line()).not.toBeNull();

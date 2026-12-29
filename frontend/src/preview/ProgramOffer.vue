@@ -67,7 +67,7 @@ const taking = useAction(() => takeAll(programs.value), { failed: 'The app was n
     </section>
     <template #empty>
       <p class="offer__none">No start command found.</p>
-      <div><button type="button" class="btn" @click="changing = true">Add command</button></div>
+      <div><button type="button" class="btn" aria-label="Add command" @click="changing = true">Add</button></div>
     </template>
   </LoadState>
 </template>

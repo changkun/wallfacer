@@ -8,7 +8,7 @@ import { open, words } from '../../tests/server';
 it('has no schedule and no shipping, and leads to neither', async () => {
   for (const address of ['/schedule', '/schedule?tab=routines', '/shipping']) {
     await open(address);
-    expect(words()).toContain('Page not found');
+    expect(words()).toContain('Not found');
   }
   await open('/o/acme');
   const links = [...document.querySelectorAll('a')].map((a) => a.getAttribute('href'));

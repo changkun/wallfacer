@@ -6,7 +6,7 @@ A routine makes the same task again and again, for example an audit of the depen
 
 ## Making a routine
 
-Open the [Schedule](schedule.md), choose the tab **Routines** and press **New routine**. The form is that of a task:
+Open the [Schedule](schedule.md), choose the tab **Routines** and press **New**. The form is that of a task:
 
 - **The name** is what the routine and its tasks are called. Without one, they go by the first line of the prompt.
 - **The prompt** is what every task should do. A task knows nothing of the runs before it, so the prompt has to say everything. Every task also gets the [files](board.md#files-and-pictures) that you add.
@@ -17,13 +17,13 @@ The line under the prompt shows the rest. Press a value to change it:
 |---|---|
 | Workflow | The agents that work on the tasks; see [Agents and workflows](agent-graph.md). Without a choice, it is the default of the workspace at the time of each run. |
 | Model | The model that the agents use. |
-| Schedule | **Time of day**, on every day or on the days that you choose. Or **Interval**, from once a minute upwards; **Other…** takes any number of minutes. |
+| Schedule | **Daily**, at a time, on every day or on the days that you choose. Or **Interval**, from once a minute upwards; **Other…** takes any number of minutes. |
 
 **+** adds tags, [requirements](board.md#writing-a-task) and a [budget](board.md#writing-a-task). Every task of the routine gets them.
 
-**Use an example** fills in a prompt that asks for the three most useful improvements of the repository, with a task for each.
+**Example** fills in a prompt that asks for the three most useful improvements of the repository, with a task for each.
 
-A routine can also be made with **New task** on the board, by choosing **Repeatedly** as its schedule, and with **New event** on the schedule.
+A routine can also be made with **New task** on the board, by choosing **Repeat** as its schedule, and with **New** on the schedule.
 
 A new routine is switched on. It runs every day at 9 unless you change that. With an interval, its first run is one interval after it was made.
 
@@ -35,7 +35,7 @@ The list shows when each routine runs, when it runs next and ran last, and which
 
 - A press on a routine opens its prompt, its name, when it runs, its budget and its last runs. A press on a run opens its task. Tasks that exist already keep what they were given. The workflow and the tags of a routine stay as they are; make a new routine to change them.
 - The switch pauses it, and switches it on again.
-- **Run now**, in the menu at the end of the row, makes a task at once, which **Open task** in the notice opens. With an interval, the next run is then one interval later. A time of day stays as it is.
+- **Run**, in the menu at the end of the row, makes a task at once, which **Open task** in the notice opens. With an interval, the next run is then one interval later. A time of day stays as it is.
 - **Delete**, in the same menu, moves the routine to the trash of the board, from which it can be restored. Its tasks stay.
 
 The card of a routine on the board says when it runs next. It has the switch and **Run now** too, and an interval can be changed there. Changes show in both places.
@@ -44,7 +44,7 @@ The card of a routine on the board says when it runs next. It has the switch and
 
 A routine runs whether you look at its workspace or not, as long as Wallfacer runs. What happens to a run that was missed, because Wallfacer was not running or the computer was asleep, depends on how it is set:
 
-- **Time of day**: it is made up for once, unless the next run is nearer. A run that was due at 9 in the morning is made up for until 9 in the evening when it runs every day.
+- **Daily**: it is made up for once, unless the next run is nearer. A run that was due at 9 in the morning is made up for until 9 in the evening when it runs every day.
 - **Interval**: it runs once as soon as it can, also after the routine was paused. The next run is one interval later.
 
 Runs go past the backlog: their task starts at once, whatever is set under [Automation](automation.md). A run does not wait for the one before it, so an interval shorter than the work leads to several tasks at a time.
