@@ -146,7 +146,9 @@ You can choose another one. Only commits whose checks passed can be chosen; the 
 
 Without a command, Wallfacer writes the notes: one line for each task, and one for each fix or feature that no task made. Chores, tests and similar commits are left out. You can change the text. Wallfacer then makes the tag with them and pushes it. With a command, it runs that in your folder and shows what it said if it fails.
 
-A release made by a command waits until nothing is being merged in the repository, and merges wait until the release is over. Only a person releases; the automation never does.
+A release made by a command waits until nothing is being merged in the repository, and merges wait until the release is over.
+
+[**Release**](automation.md) in the automation does this for you after every merge, once a day or once a week, as soon as the checks of your branch have passed. The first release is always yours.
 
 ## Who approved a change
 
@@ -159,7 +161,7 @@ Tested: `make check`
 Reviewed: by 3 agents, 2 of 3 passed
 ```
 
-The name is the one that git has for you. **Accepted-by: automation** means that no person did. **Tested** has the commands of the [hooks](workspaces.md#hooks) that ran before the merge, and **Reviewed** the [review](workspaces.md#review). If you looked at [files that need you](automation.md#files-that-a-person-always-looks-at), they are named too. Agents cannot write these lines: Wallfacer removes them from what an agent has written.
+The name is the one that git has for you. **Accepted-by: automation** means that no person did. **Tested** has the commands of the [hooks](workspaces.md#hooks) that ran before the merge, and **Reviewed** the [review](workspaces.md#review). If you looked at [files that need you](automation.md#files-that-need-your-review), they are named too. Agents cannot write these lines: Wallfacer removes them from what an agent has written.
 
 It is off at first, because the lines carry the title of the task, and everybody who can read the repository sees them.
 
@@ -203,7 +205,7 @@ Errors that began before you connected the source are counted under **older**. Y
 
 When an address is down, that stands at the top of the page until it answers again. If this computer has no network, nothing counts as down.
 
-The sources are asked every five minutes while the workspace is open, and every minute in the hour after a merge or a release. You can be [told](configuration.md#notifications) of new errors. They become tasks when you press **Fix**, or by themselves with [**Errors**](automation.md#creating-tasks-from-errors).
+The sources are asked every five minutes while the workspace is open, and every minute in the hour after a merge or a release. You can be [told](configuration.md#notifications) of new errors. They become tasks when you press **Fix**, or by themselves with [**Errors**](automation.md#errors).
 
 ### A command as a source
 

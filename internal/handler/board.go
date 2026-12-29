@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/schedule"
 	"latere.ai/x/wallfacer/internal/shipping"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/teamboard/desk"
 	"latere.ai/x/wallfacer/internal/work"
@@ -62,7 +63,8 @@ type Board struct {
 	// unvouched has when an issue had changed last that has the label and is not taken: nobody
 	// who may decide it stands for what it is now. Guarded by takingIssues.
 	unvouched map[issues.Ref]time.Time
-	book      *automation.Book // what was done by itself
+	alone     atomic.Pointer[shipchoice.Alone] // the releases without a person
+	book      *automation.Book                 // what was done by itself
 
 	// breakers holds per-watcher circuit breakers. Keyed by watcher name
 	// (e.g. "auto-promote"). These are transient and auto-heal; they do not
@@ -126,6 +128,7 @@ func (h *Handler) newBoard(id string, slot *boardSlot) (*Board, error) {
 			"host":         newWatcherBreaker(rests),
 			"errors":       newWatcherBreaker(rests),
 			"issues":       newWatcherBreaker(rests),
+			"release":      newWatcherBreaker(rests),
 		},
 		failures:  map[string]string{},
 		unvouched: map[issues.Ref]time.Time{},
@@ -214,6 +217,7 @@ func (b *Board) automate() {
 		b.startPostman(ctx)
 		b.startNeedsWatcher(ctx)
 		b.startProductionWatcher(ctx)
+		b.startReleaseWatcher(ctx)
 	})
 }
 
@@ -224,7 +228,7 @@ func (b *Board) automate() {
 // counts too while the person wants to know whether the branch fails, or its issue is still
 // to be closed. Work in the background is a use of the board and no matter of this.
 func (b *Board) busy() bool {
-	if b.AutoimplementEnabled() || b.AutosubmitEnabled() || b.repairsItself() {
+	if b.AutoimplementEnabled() || b.AutosubmitEnabled() || b.repairsItself() || b.makesReleases() {
 		return true
 	}
 	// It would be opened again at the next look.
@@ -264,6 +268,7 @@ func (b *Board) restoreSwitches() {
 	b.errorsSince.Store(stored.ErrorsSince)
 	b.takesIssues.Store(value(stored.Issues))
 	b.issueLabel.Store(stored.IssueLabel)
+	b.alone.Store(stored.Releases)
 }
 
 // record returns what is stored about the workspace, and an empty record when it
@@ -283,7 +288,7 @@ func (b *Board) record() workspace.Workspace {
 // AutomationSwitches.
 var actOf = map[string]rules.Act{
 	"issues": rules.Start, "errors": rules.Start, "autoimplement": rules.Start, "repair": rules.Start,
-	"autosubmit": rules.Accept,
+	"autosubmit": rules.Accept, "release": rules.Accept,
 }
 
 // lets reports whether the rules let a switch count.

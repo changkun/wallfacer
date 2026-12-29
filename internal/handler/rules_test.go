@@ -353,9 +353,11 @@ func TestRules_AreOnTheStream(t *testing.T) {
 	team.saysTo(t, true, rules.Rules{Land: rules.ByMerger})
 	next(`"lands":{` + toJSON(t, f.repo) + `:"pull"},"idle":[]`)
 	team.says(t, rules.Rules{Alone: rules.AloneStart})
-	next(`"idle":["autosubmit"]`)
+	next(`"idle":["autosubmit","release"]`)
 	team.says(t, rules.Rules{Alone: rules.AloneNothing})
-	next(`"idle":["autoimplement","autosubmit","errors","issues","repair"]`)
+	next(`"idle":["autoimplement","autosubmit","errors","issues","release","repair"]`)
+	team.says(t, rules.Rules{OwnersRelease: true})
+	next(`"idle":["release"]`)
 	team.about = "github.com/acme/other"
 	team.says(t, rules.Rules{Land: rules.ByMerger})
 	next("null")

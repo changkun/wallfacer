@@ -2,7 +2,7 @@
 
 An organization can say what it requires of the work in its repositories: how work is merged, who looks at it before, what agents may do alone, and whose models may read the code. An owner writes the rules once, and they hold on the computers of all members.
 
-This needs a [server](plan.md#running-a-server) of your team, and computers that are [connected](plan.md#connecting-to-a-server) to it. Two of the rules are also useful to one person without a server: [changes that a person always looks at](automation.md#files-that-a-person-always-looks-at) and [the record](shipping.md#who-approved-a-change).
+This needs a [server](plan.md#running-a-server) of your team, and computers that are [connected](plan.md#connecting-to-a-server) to it. Two of the rules are also useful to one person without a server: [changes that a person always looks at](automation.md#files-that-need-your-review) and [the record](shipping.md#who-approved-a-change).
 
 ## Writing the rules
 

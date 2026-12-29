@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 297,
+  "route_count": 298,
   "routes": [
     {
       "method": "GET",
@@ -133,7 +133,7 @@
       "method": "PUT",
       "pattern": "/api/o/{org}/w/{workspace}/automation",
       "name": "UpdateAutomation",
-      "description": "Set the automation switches of a workspace that the body has (autoimplement, autosubmit, repair, errors, issues with issue_label).",
+      "description": "Set the automation switches of a workspace that the body has (issues with issue_label, errors, autoimplement, repair, autosubmit, release).",
       "tags": [
         "workspaces"
       ]

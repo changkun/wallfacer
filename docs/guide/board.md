@@ -110,7 +110,7 @@ For an issue on GitHub, Wallfacer writes `Closes owner/name#12` into the pull re
 
 An issue in Linear is closed by Wallfacer itself, under your name, once the work is on the default branch at the remote: after a push, when the pull request is merged, or when you push what was merged on this computer. This can take a minute. The issue gets the first state of its team for what is completed. Work that goes to another branch leaves it open. When Linear cannot be reached, Wallfacer tries again until it can, also after a restart.
 
-Issues with a certain label can [become tasks by themselves](automation.md#creating-tasks-from-issues).
+Issues with a certain label can [become tasks by themselves](automation.md#issues).
 
 An issue for which there is a task already says **Already a task** in the list. An open task links to its issue under the title. For an issue in Linear, **Details** also says that it is closed, or why it stays open. If Linear has refused, or no longer accepts your key, close the issue there yourself.
 
@@ -182,7 +182,7 @@ Work that waits to be merged is not lost and does not fail. If it cannot be merg
 | **Needs review** | The work changes files that a person has to look at, by your [settings](shipping.md#setup) or a [rule of your organization](rules.md). Look at them under **Changes**, then merge. |
 | **Needs agent review** | Your organization wants a review by an agent first. |
 | **Check failed** | The agent could not make a [hook](workspaces.md#hooks) or a [review](workspaces.md#review) pass, or it could not run. Look at it in the task. |
-| **Changed since approval** | The [automation](automation.md#merging) approved the work, and the agent then changed it because of a conflict or a failed check, without checking [all of it](#checks) again. Look at the changes and merge them, or have the agent check the rest. |
+| **Changed since approval** | The [automation](automation.md#merge) approved the work, and the agent then changed it because of a conflict or a failed check, without checking [all of it](#checks) again. Look at the changes and merge them, or have the agent check the rest. |
 
 When a task stays in the queue because of the branch itself, the reason is below the branch in the navigation. See [Branches](workspaces.md#branches).
 

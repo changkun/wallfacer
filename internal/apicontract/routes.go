@@ -124,7 +124,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodPut, Pattern: InWorkspace + "/automation", Name: "UpdateAutomation",
-		Description: "Set the automation switches of a workspace that the body has (autoimplement, autosubmit, repair, errors, issues with issue_label).",
+		Description: "Set the automation switches of a workspace that the body has (issues with issue_label, errors, autoimplement, repair, autosubmit, release).",
 		Tags:        []string{"workspaces"},
 	},
 

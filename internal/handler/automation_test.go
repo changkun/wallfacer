@@ -22,7 +22,6 @@ import (
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // switchOn turns an automation on and waits for the pass that this starts.
@@ -59,12 +58,6 @@ func (a *api) pausedFor(t *testing.T, watcher string) (string, bool) {
 func (a *api) status(t *testing.T, id uuid.UUID) store.TaskStatus {
 	t.Helper()
 	return a.task(t, id).Status
-}
-
-// newUnrelated creates a repository that shares no commit with any other.
-func newUnrelated(t *testing.T) string {
-	t.Helper()
-	return testrepo.New(t, "other.txt", "other\n")
 }
 
 // With one free slot the task that holds up others goes first, then the lower

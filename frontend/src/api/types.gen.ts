@@ -281,6 +281,8 @@ export interface AutomationSwitches {
   issues: boolean;
   /** kept while the switch is off */
   issue_label: string;
+  /** Release is when releases are made of what has passed its checks. */
+  release: ReleaseRhythm;
 }
 
 /** A Fault is why there is no backup. */
@@ -1246,6 +1248,14 @@ export interface ExecutionEnvironment {
    */
   chosen?: AgentChoice;
   recorded_at: string;
+}
+
+/** FailedRelease is a release that was not made, with the reason in a sentence. */
+export interface FailedRelease {
+  commit: string;
+  version: string;
+  at: string;
+  reason: string;
 }
 
 /** FailureCategory identifies the root cause of a task failure. */
@@ -2799,6 +2809,9 @@ export interface ReleaseResult {
   problem?: string;
 }
 
+/** A Rhythm says when releases are made without a person. */
+export type ReleaseRhythm = 'day' | 'merge' | 'off' | 'week';
+
 /** releasedHooks has the runs of the hooks after the releases of a repository, the oldest first. */
 export interface ReleasedHooks {
   runs: HookRun[];
@@ -3501,6 +3514,8 @@ export interface ShippingRelease {
   /** Commits is how many came with it, and Kinds what the newest of them were. */
   commits: number;
   kinds: CommitKind[];
+  /** Automatic is true when it was made without a person. */
+  automatic?: boolean;
 }
 
 /** MoreReleases are releases that the page does not have, the newest first. */
@@ -3552,6 +3567,8 @@ export interface ShippingRepository {
   command: string;
   /** Releasing is true while a release is being made. */
   releasing: boolean;
+  /** FailedRelease is the last one that was to be made without a person and was not, or null. */
+  failed_release: FailedRelease | null;
   /**
    * ByOwners is set when a rule leaves releases to the owners of the organization and the
    * person is none.

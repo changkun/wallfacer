@@ -33,7 +33,7 @@ const specsOf = (folders: string[]) => Object.fromEntries(folders.map((f) => [f,
 
 /** The switches of the automation, of which these are on. */
 export const switched = (...on: (keyof AutomationSwitches)[]): AutomationSwitches => {
-  const all = { issues: false, issue_label: '', errors: false, autoimplement: false, autosubmit: false, repair: false };
+  const all = { issues: false, issue_label: '', errors: false, autoimplement: false, repair: false, autosubmit: false, release: 'off' as const };
   return { ...all, ...Object.fromEntries(on.map((name) => [name, true])) };
 };
 

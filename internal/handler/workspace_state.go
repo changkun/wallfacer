@@ -11,6 +11,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitorigin"
 	"latere.ai/x/wallfacer/internal/reply"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -83,7 +84,7 @@ func (b *Board) state(r *http.Request) workspaceState {
 	if limit := b.maxConcurrentTasks(); limit != unlimitedTasks {
 		state.ParallelLimit = limit
 	}
-	for _, name := range []string{"auto-promote", "auto-retry", "auto-submit", "host", "issues", "errors"} {
+	for _, name := range []string{"auto-promote", "auto-retry", "auto-submit", "host", "issues", "errors", "release"} {
 		state.WatcherHealth = append(state.WatcherHealth, b.breakers[name].healthEntry(name))
 	}
 	return state
@@ -104,6 +105,8 @@ type automationSwitches struct {
 	// Issues makes a task of each issue that has the label.
 	Issues     bool   `json:"issues"`
 	IssueLabel string `json:"issue_label"` // kept while the switch is off
+	// Release is when releases are made of what has passed its checks.
+	Release shipchoice.Rhythm `json:"release"`
 }
 
 func (b *Board) automationSwitches() automationSwitches {
@@ -114,6 +117,7 @@ func (b *Board) automationSwitches() automationSwitches {
 		Errors:        b.errorsSince.Load() != nil,
 		Issues:        b.takesIssues.Load(),
 		IssueLabel:    value(b.issueLabel.Load()),
+		Release:       b.releasesAlone().When(),
 	}
 }
 
@@ -127,8 +131,14 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 		Errors        *bool   `json:"errors"`
 		Issues        *bool   `json:"issues"`
 		IssueLabel    *string `json:"issue_label"`
+
+		Release *shipchoice.Rhythm `json:"release"`
 	}](w, r)
 	if !ok {
+		return
+	}
+	if req.Release != nil && !req.Release.IsKnown() {
+		fail(w, r, failReleaseWhen, nil)
 		return
 	}
 	takes, label, refused := b.checkIssues(r.Context(), req.Issues, req.IssueLabel)
@@ -160,6 +170,10 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 			passes = append(passes, sw.pass)
 		}
 	}
+	if req.Release != nil {
+		b.setReleases(*req.Release)
+		passes = append(passes, b.makeReleases)
+	}
 	b.startPasses(passes...)
 	set := workspace.Switches{
 		Autoimplement: req.Autoimplement, Autosubmit: req.Autosubmit, Repair: req.Repair,
@@ -167,6 +181,9 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Errors != nil {
 		set.ErrorsSince = new(value(b.errorsSince.Load()))
+	}
+	if req.Release != nil {
+		set.Releases = b.alone.Load()
 	}
 	b.keepSwitches(r.Context(), set)
 	reply.JSON(w, http.StatusOK, b.automationSwitches())

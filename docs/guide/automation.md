@@ -10,49 +10,49 @@ The button with the bolt in the bar over the [board](board.md) opens its switche
 |---|---|
 | **Issues** | With [GitHub](configuration.md#github) or [Linear](configuration.md#linear): puts each open issue with a label that you choose into the backlog. |
 | **Errors** | With a [source of errors](shipping.md#in-production): puts each new error in production into the backlog. |
-| **Start** | As many as may run at the same time. |
-| **Merge** | Merges the work of finished tasks, or opens their pull requests. |
+| **Start** | Starts the tasks of the backlog, as many as may run at the same time. |
 | **Fix** | With a repository on GitHub: sends the agent what failed, conflicts of its pull request, and reviews of people who may write to the repository. |
+| **Merge** | Merges the work of finished tasks, or opens their pull requests. |
+| **Release** | With [releases by tag](shipping.md#releasing): makes the next one after each merge, daily or weekly, once the checks have passed. |
 
-Each workspace follows its own switches, also while you look at another one or at none, and again after a restart of the server. Look at the numbers in the menu of the [workspaces](workspaces.md) to see where something runs or waits for you.
+Each workspace follows its own switches, also while you look at another one and after a restart.
 
-### Creating tasks from issues
+### Issues
 
-Switch it on and enter a label. Each open issue with this label becomes one task, as if you had chosen it [in the form](board.md#a-task-from-an-issue). Issues that are assigned to somebody else are left out.
+Enter a label. Each open issue with it becomes one task, as if you had chosen it [in the form](board.md#a-task-from-an-issue). Issues that are assigned to somebody else are left out. At most 20 of these tasks are open at the same time; the next issue follows when one is merged or cancelled.
 
-Set the label only on issues that you have read. On GitHub it counts when it was set by somebody who may write to the repository. If a stranger changes the issue after that, set the label again.
+Set the label only on issues that you have read. On GitHub it counts when somebody who may write to the repository has set it. If a stranger changes the issue after that, set the label again.
 
-### Creating tasks from errors
+### Errors
 
-A new error becomes a task in the backlog, with a link to the error. Each error gets one task, and at most ten are created in 24 hours. Errors from before you switched this on and addresses that are down stay on the page [Shipping](shipping.md#in-production).
+Each new error becomes one task with a link to it, and at most ten tasks are created in 24 hours. Older errors stay on the page [Shipping](shipping.md#in-production).
 
 The text of an error can contain what a stranger has typed. When **Start** is on too, an agent reads it before you do.
 
-### Starting tasks
+### Start
 
-A task is started when all of this holds:
+A task starts when there is room, the tasks that it waits for are merged, and its date has come. The one that most others wait for goes first, then the one that stands higher in the backlog.
 
-- Fewer tasks run than the number allows, which is set under Settings › Execution and can differ for each [workspace](workspaces.md).
-- Fewer than eight tasks run in all workspaces together. `WALLFACER_MAX_AGENTS` changes this number, and 0 takes it away.
-- The work of every task that it waits for is merged.
-- Its date, if it has one, has come. A task with a date starts then without this switch as well.
-- No agent is just changing its text.
+Settings › Execution has the number of tasks that run at the same time, and each [workspace](workspaces.md) can have its own. In all workspaces together it is eight, which `WALLFACER_MAX_AGENTS` changes; 0 takes the limit away.
 
-Of several such tasks, the one that most others wait for goes first, then the one that stands higher in the backlog. Routines are never started this way; they have a [clock of their own](routines.md).
+### Fix
 
-Tasks that go on because [another task has written to them](board.md#messages-between-tasks) come before new ones. They do so without this switch as well.
+The agent of a task gets the checks that failed in its pull request, a conflict with the branch, and the reviews that ask for something. When the branch itself fails because of tasks, the switch does what **Fix** on the page [Shipping](shipping.md#when-the-branch-fails) does. What the agent changes goes into the pull request that you have created.
 
-### Merging
+- An agent that has had its [turns without you](board.md#messages-between-tasks) stops. Its card has "Paused after 5 turns", and your next message lets it go on.
+- Reviews of people who may not write to the repository are not sent, because their text could tell the agent to do anything. Read them, then press **Fix**.
 
-A waiting task is [merged](board.md#merging) when its agent has finished in the usual way and its working copy is free of conflicts. When the branch has moved on, the work is synced with it on its way there. What has to pass before that is set in the workspace: [hooks](workspaces.md#hooks), such as your tests, and a [review](workspaces.md#review) by other agents. Work that could not be merged and waits for you is never merged by itself.
+### Merge
 
-A task with a [requirement](board.md#checks) that is **Not checked**, or is **Outdated**, waits for you as well. Its card shows how many are checked, such as "2 of 3". So does a task whose agent has changed files and shown nothing for it; its card has "Not checked". Merge the work yourself, or have the agent check the rest. If the agent has changed no files, there is nothing to check, and the automation goes on.
+A waiting task is [merged](board.md#merging) when its agent has finished. It waits for you when
 
-The same is asked again before the merge if the agent had to change the work after that, for example to solve a conflict.
+- a [requirement](board.md#checks) was not checked, or the agent has changed files and shown nothing for it. The card shows how many are checked, such as "2 of 3", or "Not checked"
+- a [hook](workspaces.md#hooks) or a [review](workspaces.md#review) has not passed
+- its work has a conflict that nobody has solved, or could not be merged before
 
-A task with a [hook](workspaces.md#agent-done) or a review that has not passed waits for you too.
+When the branch has moved on, the work is synced with it first. The hooks and the review before the merge see the result.
 
-#### Files that a person always looks at
+#### Files that need your review
 
 Some changes should never be merged without you, such as those to a database. Enter their files under **Files**, on the page **Shipping** of the [settings of the workspace](workspaces.md#changing-one), one path in each line as in a `.gitignore` file: `migrations/`, `*.sql`.
 
@@ -60,14 +60,11 @@ A task that changes one of them is not merged by itself. Its card says how many 
 
 An [organization](rules.md) can name such files too. Those of both count. A change of [`neutron.yaml`](workspaces.md#hooks-in-the-repository) always needs you, because it decides what runs on your computer.
 
-### Fixing failed checks
+### Release
 
-This needs the [connection to GitHub](configuration.md#github), and looks every two minutes. The agent of a task gets the checks that failed in its pull request, a conflict with the branch, and the reviews that ask for something. When the branch itself fails because of tasks, the switch does what **Fix** on the page [Shipping](shipping.md#when-the-branch-fails) does.
+The next version is made when something new has passed its checks: with each merge, or a day or a week after the last release. It has the version that **Release…** offers first, and is made in the [same way](shipping.md#releasing). Nothing is released while the branch fails, and the first release is always yours.
 
-- Everything is sent once. If the branch still fails after a repair, the next step is yours.
-- An agent that has had its [turns without you](board.md#messages-between-tasks) stops, and its card has "Paused after 5 turns". What failed then waits for your next message.
-- Reviews of people who may not write to the repository are never sent by themselves, because their text could tell the agent to do anything. Read them, then press **Fix**.
-- Once you have created the pull request, what the agent changes goes into the same pull request by itself. Before that it waits for you, as always.
+When a release fails, you are [notified](configuration.md#notifications) and the page [Shipping](shipping.md) has the reason. It is not tried again until the next merge.
 
 ## What the switches leave alone
 
