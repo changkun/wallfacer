@@ -6,6 +6,7 @@ import { AGENTS, agentLink, agentsIn, newLink, workflowLink } from '../lib/links
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import LoadState from '../ui/LoadState.vue';
+import InBar from '../ui/InBar.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import { useResource } from '../ui/resource';
 import AppIcon from '../ui/AppIcon.vue';
@@ -55,8 +56,8 @@ async function deleted() {
 
 <template>
   <div class="agents">
-    <RouterLink v-if="asked.what" class="btn quiet agents__back" :to="AGENTS"><AppIcon name="chevron-left" :size="14" /> Agents and workflows</RouterLink>
-    <LoadState v-if="problems.error.value" class="agents__problems" :of="problems" failed="Whether every file of an agent or a workflow could be used is not known." />
+    <InBar v-if="asked.what" place="beside"><RouterLink class="btn quiet" :to="AGENTS" aria-label="All agents and workflows"><AppIcon name="chevron-left" :size="14" /> All</RouterLink></InBar>
+    <div v-if="problems.error.value" class="agents__problems"><LoadState :of="problems" failed="Whether every file of an agent or a workflow could be used is not known." /></div>
     <DefinitionProblems v-else-if="problems.data.value?.length" class="agents__problems" :problems="problems.data.value" :busy="all.loading.value || problems.loading.value" @again="reload" />
 
     <div v-if="!all.data.value" class="agents__problems"><LoadState :of="all" failed="The agents and workflows could not be loaded." :lines="8" /></div>
@@ -80,9 +81,6 @@ async function deleted() {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-}
-.agents__back {
-  margin: 16px 0 -8px 20px;
 }
 .agents__problems {
   margin: 16px 28px 0;

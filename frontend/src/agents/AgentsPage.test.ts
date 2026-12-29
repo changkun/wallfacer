@@ -47,7 +47,7 @@ const section = (name: string) => document.querySelector(`section[aria-label="${
 const cardsOf = (name: string) => [...section(name).querySelectorAll('h3')].map(wordsOf);
 /** Back to all of them, and on to one. */
 async function goTo(name: RegExp) {
-  await press('Agents and workflows');
+  await press('All agents and workflows');
   if (document.querySelector('main[aria-label="Agents and workflows"]')) await press(name, overview());
 }
 const drawing = () => document.querySelector('[aria-label="Drawing of the workflow"]')!;
@@ -256,7 +256,7 @@ test('a changed workflow is not left without a question', async () => {
   await goTo(/^Team/);
   await answer(false);
   expect(heading()).toBe('Review three times');
-  await press('Agents and workflows');
+  await press('All agents and workflows');
   await answer(true);
   expect(cardsOf('Workflows')).toContain('Review twice');
 });
