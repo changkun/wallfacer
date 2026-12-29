@@ -20,6 +20,7 @@ import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { PAGES, showsProjects } from './nav';
+import { useNewTask } from './newTask';
 import { find, type PaletteRow, type PaletteSource } from './palette';
 import { useAgentSource, useChatSource, useDocSource, useEventSource, useFileSource, useNoteSource, useSpecSource } from './paletteSources';
 import { usePaletteTasks } from './paletteTasks';
@@ -52,6 +53,7 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
   const workspaces = useWorkspacesStore();
   const workspace = useOpenWorkspaceStore();
   const ui = useUiStore();
+  const newTask = useNewTask();
   const chatWindow = useChatWindowStore();
   const dock = useDockStore();
   const projects = useProjectsStore();
@@ -77,7 +79,7 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
   /** Where most work begins; they are offered before anything is typed. */
   const beginnings = computed<PaletteRow[]>(() => [
     ...(workspaces.activeId ? [
-      command('new-task', 'New task', 'add', () => { ui.newTask = true; return router.push(BOARD); }, 'newTask'),
+      command('new-task', 'New task', 'add', newTask, 'newTask'),
       command('new-chat', 'New chat', 'chat', () => chats.open(NEW)),
     ] : []),
     { ...command('open-folder', 'Open folder…', 'folder', () => ui.openFolder()), also: ['New workspace'] },
