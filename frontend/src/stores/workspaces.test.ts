@@ -47,7 +47,7 @@ describe('what the server says about itself and the open workspace', () => {
 describe('the address of a request', () => {
   it('names the organization and the workspace', () => {
     useOpenWorkspaceStore().state = { ...aWorkspace('w1', ['/a']), workspace: ws('w1', { org: 'a team/b' }) };
-    expect(inWorkspace('/tasks?archived=true')).toBe('/api/o/a%20team%2Fb/w/w1/tasks?archived=true');
+    expect(inWorkspace('/tasks/stream')).toBe('/api/o/a%20team%2Fb/w/w1/tasks/stream');
   });
 });
 

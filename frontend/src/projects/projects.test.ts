@@ -1,6 +1,6 @@
 // The projects of a workspace: the menu that chooses one, the dialog that names one, and what
 // the board and the task forms make of them.
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { alerts, control, field, fill, FakeStream, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../tests/page';
 import { aPerson, aView } from '../../tests/board';
 import { choose, GENERAL, REPORTS, SEARCH, withProjects } from '../../tests/projects';
@@ -135,15 +135,14 @@ describe('the project that is chosen', () => {
   });
 
   it('has its own archive', async () => {
-    const { server } = await board({ 'GET /tasks': { tasks: [aTask({ id: 'z', archived: true, status: 'done', project: 'p1' })], next: '', total: 1 } });
+    const { server } = await board({ 'GET /tasks/archived': { tasks: [aTask({ id: 'z', archived: true, status: 'done', project: 'p1' })], next: '', total: 1 } });
     await withProjects();
-    const asked = () => server.calls.filter((c) => c.query.archived).map((c) => c.query.project);
+    const asked = () => server.calls.filter((c) => c.call === 'GET /tasks/archived').map((c) => c.query.project);
     await press('Archived tasks');
     await settle();
     expect(asked()).toEqual([undefined]);
     await open('General');
-    await new Promise((r) => { setTimeout(r, 300); });
-    expect(asked()).toEqual([undefined, 'first']);
+    await vi.waitFor(() => expect(asked()).toEqual([undefined, 'first']));
   });
 });
 

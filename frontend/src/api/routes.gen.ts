@@ -1277,9 +1277,9 @@ export interface Routes {
   'GET /stats': {
     answer: StatsResponse;
   };
-  /** List the live tasks. With archived=true: a page of the archived ones (before, limit, q). */
+  /** List the live tasks, and with include_archived=true the archived ones as well. */
   'GET /tasks': {
-    answer: TaskPage | Task[];
+    answer: Task[];
   };
   /** Create a new task in the backlog. */
   'POST /tasks': {
@@ -1333,6 +1333,10 @@ export interface Routes {
       limit?: number | null;
     };
     answer: SummariesStarted;
+  };
+  /** A page of the archived tasks, the last one first: before, limit, q and project choose which. */
+  'GET /tasks/archived': {
+    answer: TaskPage;
   };
   /** How many commits the base branches are ahead of each waiting or failed task that is not up to date. */
   'GET /tasks/behind': {

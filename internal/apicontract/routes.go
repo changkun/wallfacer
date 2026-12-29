@@ -1003,7 +1003,7 @@ var Routes = []Route{
 
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks", Name: "ListTasks",
-		Description: "List the live tasks. With archived=true: a page of the archived ones (before, limit, q).",
+		Description: "List the live tasks, and with include_archived=true the archived ones as well.",
 		Tags:        []string{"tasks"},
 	},
 	{
@@ -1030,6 +1030,11 @@ var Routes = []Route{
 	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/generate-oversight", Name: "GenerateMissingOversight",
 		Description: "Bulk-generate oversight summaries for eligible tasks.",
+		Tags:        []string{"tasks"},
+	},
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/archived", Name: "ListArchivedTasks",
+		Description: "A page of the archived tasks, the last one first: before, limit, q and project choose which.",
 		Tags:        []string{"tasks"},
 	},
 	{

@@ -16,8 +16,8 @@ const later = async (check: () => void) => { await vi.waitFor(check, { timeout: 
 describe('the archive', () => {
   const old = (n: number) => aTask({ id: `z${n}`, title: `Old ${n}`, status: 'done', archived: true });
   const opened = (answer: unknown) => {
-    const server = serve({ 'GET /tasks': answer });
-    return { asked: () => server.calls.filter((c) => c.call === 'GET /tasks').map((c) => c.query) };
+    const server = serve({ 'GET /tasks/archived': answer });
+    return { asked: () => server.calls.filter((c) => c.call === 'GET /tasks/archived').map((c) => c.query) };
   };
 
   it('is loaded once it is opened, and in pages', async () => {
@@ -30,7 +30,7 @@ describe('the archive', () => {
     expect(says()).toContain('Archived tasks · 2');
     await press('Show more (1 task left)');
     expect(says()).toMatch(/Old 1.*Old 2/);
-    expect(server.asked()).toEqual([{ archived: 'true', limit: '25' }, { archived: 'true', limit: '25', before: 'p1' }]);
+    expect(server.asked()).toEqual([{ limit: '25' }, { limit: '25', before: 'p1' }]);
   });
 
   it('shows nothing that was asked for in another workspace', async () => {
@@ -53,7 +53,7 @@ describe('the archive', () => {
     await press('Archived tasks');
     await later(() => expect(says()).toContain('No task is archived.'));
     useBoardStore().filter = '#ui';
-    await later(() => expect(server.asked().at(-1)).toEqual({ archived: 'true', limit: '25', q: '#ui' }));
+    await later(() => expect(server.asked().at(-1)).toEqual({ limit: '25', q: '#ui' }));
     expect(says()).toContain('No archived task matches the filter.');
     useTaskStore().put(aTask({ id: 'n' }));
     useTaskStore().put(aTask({ id: 'n', archived: true }));

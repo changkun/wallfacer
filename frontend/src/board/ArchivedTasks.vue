@@ -2,13 +2,13 @@
 // The archive, below the tasks that are done. The server gives it in pages, the
 // latest first, and only while it is open here.
 import { computed, ref, shallowRef, watch } from 'vue';
-import { api } from '../api/client';
 import type { TaskPage } from '../api/types';
 import { onReturn } from '../lib/connection';
 import { count, plural } from '../lib/format';
 import { getStored, setStored } from '../lib/storage';
 import { ALL, useProjectsStore } from '../projects/projects';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { call } from '../stores/call';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { reason } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
@@ -39,12 +39,12 @@ async function load(more = false) {
   loading.value = true;
   // A reload brings as many as are on the screen.
   const limit = more ? PAGE : Math.min(200, Math.max(PAGE, shown.value.length));
-  const query = new URLSearchParams({ archived: 'true', limit: String(limit) });
-  if (more && page.value?.next) query.set('before', page.value.next);
-  if (board.filter.trim()) query.set('q', board.filter.trim());
-  if (projects.view !== ALL) query.set('project', projects.view || 'first');
+  const query = {
+    limit, before: (more && page.value?.next) || undefined, q: board.filter.trim() || undefined,
+    project: projects.view === ALL ? undefined : projects.view || 'first',
+  };
   try {
-    const got = await api<TaskPage>('GET', inWorkspace(`/tasks?${query}`));
+    const got = await call('GET /tasks/archived', { query });
     if (mine !== asked) return;
     page.value = more ? { ...got, tasks: [...shown.value, ...got.tasks] } : got;
     error.value = '';

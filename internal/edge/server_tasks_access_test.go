@@ -65,6 +65,8 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 		return id
 	}
 	waiting, done, deleted := secret(store.TaskStatusWaiting), secret(store.TaskStatusDone), secret(store.TaskStatusDone)
+	archived := secret(store.TaskStatusDone)
+	must(s.SetTaskArchived(t.Context(), archived, true))
 	must(s.SaveSummary(done, store.TaskSummary{TaskID: done, Title: "a secret title"}))
 	must(s.SaveSummary(deleted, store.TaskSummary{TaskID: deleted, Title: "a secret title"}))
 	must(s.AccumulateSubAgentUsage(t.Context(), done, store.SandboxActivityImplementation, store.TaskUsage{InputTokens: 4711, CostUSD: 1}))
@@ -87,6 +89,7 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 	type request struct{ query, holds string }
 	aboutTasks := map[string]request{
 		"ListTasks":           {holds: waiting.String()},
+		"ListArchivedTasks":   {holds: archived.String()},
 		"ListDeletedTasks":    {holds: deleted.String()},
 		"SearchTasks":         {query: "?q=secret", holds: waiting.String()},
 		"ListSummaries":       {holds: deleted.String()},

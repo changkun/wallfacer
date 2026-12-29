@@ -6,7 +6,6 @@ package handler
 import (
 	"context"
 	"net/http"
-	"net/url"
 	"strconv"
 	"time"
 
@@ -39,9 +38,10 @@ type taskPage struct {
 	Total int          `json:"total"` // number of archived tasks that match, on all pages
 }
 
-// listArchived answers GET …/tasks?archived=true. q is read as in
+// ListArchivedTasks answers GET …/tasks/archived. q is read as in
 // SearchTasks, and project names one as an address does.
-func (h *Handler) listArchived(w http.ResponseWriter, r *http.Request, s *store.Store, query url.Values) {
+func (b *Board) ListArchivedTasks(w http.ResponseWriter, r *http.Request) {
+	s, query := b.store, r.URL.Query()
 	limit := defaultArchivePage
 	if raw := query.Get("limit"); raw != "" {
 		n, err := strconv.Atoi(raw)

@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 290,
+  "route_count": 291,
   "routes": [
     {
       "method": "GET",
@@ -1600,7 +1600,7 @@
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks",
       "name": "ListTasks",
-      "description": "List the live tasks. With archived=true: a page of the archived ones (before, limit, q).",
+      "description": "List the live tasks, and with include_archived=true the archived ones as well.",
       "tags": [
         "tasks"
       ]
@@ -1647,6 +1647,15 @@
       "pattern": "/api/o/{org}/w/{workspace}/tasks/generate-oversight",
       "name": "GenerateMissingOversight",
       "description": "Bulk-generate oversight summaries for eligible tasks.",
+      "tags": [
+        "tasks"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/archived",
+      "name": "ListArchivedTasks",
+      "description": "A page of the archived tasks, the last one first: before, limit, q and project choose which.",
       "tags": [
         "tasks"
       ]

@@ -413,6 +413,7 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"UnarchiveTasks":           {board: (*handler.Board).UnarchiveTasks},
 		"ListSummaries":            {board: (*handler.Board).ListSummaries},
 		"ListDeletedTasks":         {board: (*handler.Board).ListDeletedTasks},
+		"ListArchivedTasks":        {board: (*handler.Board).ListArchivedTasks},
 		"ListTasksBehind":          {board: (*handler.Board).ListTasksBehind},
 		"ListTasksToLookAt":        {board: (*handler.Board).ListTasksToLookAt},
 

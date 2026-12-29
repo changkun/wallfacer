@@ -35,7 +35,7 @@ type archivePage struct {
 
 func (a *api) archive(t *testing.T, query string) archivePage {
 	t.Helper()
-	rec := a.do(http.MethodGet, "/tasks?archived=true"+query, "")
+	rec := a.do(http.MethodGet, "/tasks/archived"+query, "")
 	wantReply(t, rec, http.StatusOK, "")
 	return decode[archivePage](t, rec)
 }
@@ -67,7 +67,7 @@ func TestArchivedTasks_PagesHoldEachOnce(t *testing.T) {
 	ids := a.seedArchived(t, "one", "two", "three", "four", "five")
 	live := a.seed(t, store.TaskStatusDone, "")
 
-	first := a.archive(t, "&limit=2")
+	first := a.archive(t, "?limit=2")
 	if got := promptsOf(first.Tasks); !slices.Equal(got, []string{"five", "four"}) || first.Total != 5 {
 		t.Fatalf("first page = %v of %d, want five and four of 5", got, first.Total)
 	}
@@ -75,11 +75,11 @@ func TestArchivedTasks_PagesHoldEachOnce(t *testing.T) {
 	// all the same.
 	wantReply(t, a.do(http.MethodPost, "/tasks/unarchive", toJSON(t, map[string]any{"ids": []uuid.UUID{ids[3]}})),
 		http.StatusOK, fmt.Sprintf(`{"unarchived":[%q]}`, ids[3]))
-	second := a.archive(t, "&limit=2&before="+url.QueryEscape(first.Next))
+	second := a.archive(t, "?limit=2&before="+url.QueryEscape(first.Next))
 	if got := promptsOf(second.Tasks); !slices.Equal(got, []string{"three", "two"}) || second.Total != 4 {
 		t.Fatalf("second page = %v of %d, want three and two of 4", got, second.Total)
 	}
-	last := a.archive(t, "&limit=2&before="+url.QueryEscape(second.Next))
+	last := a.archive(t, "?limit=2&before="+url.QueryEscape(second.Next))
 	if got := promptsOf(last.Tasks); !slices.Equal(got, []string{"one"}) || last.Next != "" {
 		t.Fatalf("last page = %v, next %q, want one and no next", got, last.Next)
 	}
@@ -96,15 +96,15 @@ func TestArchivedTasks_Search(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
 	a.seedArchived(t, "fix the parser", "write docs", "test the Parser")
-	page := a.archive(t, "&q=PARSER&limit=1")
+	page := a.archive(t, "?q=PARSER&limit=1")
 	if got := promptsOf(page.Tasks); !slices.Equal(got, []string{"test the Parser"}) || page.Total != 2 {
 		t.Fatalf("found %v of %d, want one of the 2 about the parser", got, page.Total)
 	}
-	page = a.archive(t, "&q=parser&limit=1&before="+url.QueryEscape(page.Next))
+	page = a.archive(t, "?q=parser&limit=1&before="+url.QueryEscape(page.Next))
 	if got := promptsOf(page.Tasks); !slices.Equal(got, []string{"fix the parser"}) || page.Next != "" {
 		t.Errorf("then found %v, next %q, want the other one and no next", got, page.Next)
 	}
-	wantReply(t, a.do(http.MethodGet, "/tasks?archived=true&q=nothing", ""), http.StatusOK, `{"tasks":[],"next":"","total":0}`)
+	wantReply(t, a.do(http.MethodGet, "/tasks/archived?q=nothing", ""), http.StatusOK, `{"tasks":[],"next":"","total":0}`)
 }
 
 func TestArchivedTasks_OfAProject(t *testing.T) {
@@ -117,11 +117,11 @@ func TestArchivedTasks_OfAProject(t *testing.T) {
 	}
 	for query, want := range map[string][]string{
 		"":                                  {"draw", "export", "clean up"},
-		"&project=first":                    {"clean up"},
-		"&project=" + reports.ID:            {"draw", "export"},
-		"&q=export&project=" + reports.ID:   {"export"},
-		"&limit=1&project=" + reports.ID:    {"draw"},
-		"&project=one-that-was-never-there": nil,
+		"?project=first":                    {"clean up"},
+		"?project=" + reports.ID:            {"draw", "export"},
+		"?q=export&project=" + reports.ID:   {"export"},
+		"?limit=1&project=" + reports.ID:    {"draw"},
+		"?project=one-that-was-never-there": nil,
 	} {
 		if got := promptsOf(a.archive(t, query).Tasks); !slices.Equal(got, want) {
 			t.Errorf("%q has %q, want %q", query, got, want)
@@ -132,17 +132,18 @@ func TestArchivedTasks_OfAProject(t *testing.T) {
 func TestTaskList_QueryRefusals(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
-	for query, field := range map[string]string{
-		"archived=true&limit=0":     `"field":"limit"`,
-		"archived=true&limit=201":   `"max":200`,
-		"archived=true&limit=many":  `"min":1`,
-		"archived=true&before=long": `"field":"before"`,
-		"archived=true&before=12_x": `"field":"before"`,
-		"q=parser":                  `"field":"q"`,
-		"limit=5":                   `"field":"limit"`,
-		"project=first":             `"field":"project"`,
+	for path, field := range map[string]string{
+		"/archived?limit=0":     `"field":"limit"`,
+		"/archived?limit=201":   `"max":200`,
+		"/archived?limit=many":  `"min":1`,
+		"/archived?before=long": `"field":"before"`,
+		"/archived?before=12_x": `"field":"before"`,
+		"?archived=true":        `"field":"archived"`,
+		"?q=parser":             `"field":"q"`,
+		"?limit=5":              `"field":"limit"`,
+		"?project=first":        `"field":"project"`,
 	} {
-		rec := a.do(http.MethodGet, "/tasks?"+query, "")
+		rec := a.do(http.MethodGet, "/tasks"+path, "")
 		wantReply(t, rec, http.StatusBadRequest, "task_list_query_invalid")
 		wantReply(t, rec, http.StatusBadRequest, field)
 	}
