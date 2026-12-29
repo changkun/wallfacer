@@ -89,7 +89,7 @@ The page of a spec has the path of its file below the title. Press it to open th
 
 ### Move specs to the repository
 
-1. Open the settings of the workspace, press the value beside **Specs** and choose **Move to repository…**.
+1. Open the settings of the workspace, press the value beside **Specs** and choose **Move…**.
 2. Enter the folder, `specs` or another one, and press **Move**.
 
 All specs of the repository are moved in one commit. Their tasks, comments and dependencies stay. If the folder has other files with the same names, nothing is moved and the files are listed. While an agent answers in a chat about the repository, the specs cannot be moved.

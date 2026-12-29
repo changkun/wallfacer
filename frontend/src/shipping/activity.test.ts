@@ -69,9 +69,9 @@ test('the switch that has commits name who accepted them is one press away', asy
   const { router } = await open({ [asks()]: answer([]) }, aPage());
   useWorkspacesStore().workspaces = [useOpenWorkspaceStore().state!.workspace];
   expect(document.body.textContent).toContain('Nothing is on the branch yet.');
-  await press('Record approval in commits');
+  await press('Approval…');
   await show(Settings, { pinia: getActivePinia() as Pinia, at: router.currentRoute.value.fullPath });
-  const wanted = document.querySelector('[role="switch"][aria-label="Record approval in commits"]');
+  const wanted = document.querySelector('[role="switch"][aria-label="Approval"]');
   expect(wanted?.getAttribute('aria-checked')).toBe('false');
   expect(document.activeElement).toBe(wanted);
 });

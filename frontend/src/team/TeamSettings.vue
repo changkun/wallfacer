@@ -37,7 +37,7 @@ async function share({ name, server }: { name: string; server: string }) {
     title: `Share this board with ${name}?`,
     message: `Members who can read all of its repositories can see open tasks, add tasks and take unassigned ones. Task texts, attached files and messages are stored on ${server}. `
       + 'Code, notes, agent conversations and finished tasks stay on this computer.',
-    confirmLabel: 'Share board',
+    confirmLabel: 'Share',
   });
   if (sure) await sharing.run();
 }
@@ -47,11 +47,8 @@ const down = (now: Workspace | null) => now && workspaces.put(now);
 <template>
   <SettingsCard title="Team" bare>
     <div v-if="organizations.list.length" class="row">
-      <span class="row-main">
-        <span class="row-title">Owner</span>
-        <span v-if="workspace.team_board" class="row-help">Cannot be changed while a team board is open.</span>
-      </span>
-      <span class="row-end">
+      <span class="row-main"><span class="row-title">Owner</span></span>
+      <span class="row-end" :title="workspace.team_board ? 'Leave the team board first' : undefined">
         <AppSelect
           :model-value="workspace.organization" :options="owners" aria-label="Owner" :disabled="!!workspace.team_board || busy('organization')"
           @update:model-value="emit('save', { organization: $event })"
@@ -61,30 +58,34 @@ const down = (now: Workspace | null) => now && workspaces.put(now);
     <template v-if="workspace.team_board">
       <BoardRows v-if="board" :board="board" @down="down" />
       <div class="row">
-        <span class="row-main">
-          <span class="row-title">{{ board ? 'Leave team board' : 'Team board' }}</span>
-          <span v-if="!open || !board" class="row-help">{{ open ? 'The board is not available.' : 'Open the workspace to leave the board.' }}</span>
+        <span class="row-main"><span class="row-title">Team board</span></span>
+        <span class="row-end">
+          <span v-if="open && !board" class="team-settings__state">Not available</span>
+          <button type="button" class="btn ghost" :disabled="!open || leaving()" :title="open ? undefined : 'Open the workspace first'" @click="leave(!!board)">Leave{{ board ? '…' : '' }}</button>
         </span>
-        <span v-if="open" class="row-end"><button type="button" class="btn ghost" :disabled="leaving()" @click="leave(!!board)">Leave{{ board ? '…' : '' }}</button></span>
       </div>
     </template>
     <LoadState v-else :of="organizations.here" :lines="1" failed="The team settings could not be loaded.">
       <div v-if="organization" class="row">
         <span class="row-main">
-          <span class="row-title">Share this board with {{ organization.name }}</span>
+          <span class="row-title">Team board</span>
           <span v-if="sharing.error.value" class="row-help team-settings__problem" role="alert">{{ sharing.error.value }}</span>
         </span>
         <span class="row-end"><button type="button" class="btn ghost" :disabled="!open || sharing.busy()" :title="open ? undefined : 'Open the workspace first'" @click="share(organization)">{{ sharing.busy() ? 'Sharing…' : 'Share…' }}</button></span>
       </div>
       <div v-if="organization && workspace.shown" class="row">
-        <span class="row-main"><span class="row-title">Task titles and states are visible to {{ organization.name }}</span></span>
-        <span class="row-end"><button type="button" class="btn ghost" :disabled="busy('shown')" @click="emit('save', { shown: false })">Hide</button></span>
+        <span class="row-main"><span class="row-title">Task titles</span></span>
+        <span class="row-end"><span class="team-settings__state">Visible to {{ organization.name }}</span><button type="button" class="btn ghost" :disabled="busy('shown')" @click="emit('save', { shown: false })">Hide</button></span>
       </div>
     </LoadState>
   </SettingsCard>
 </template>
 
 <style scoped>
+.team-settings__state {
+  color: var(--ink-3);
+  font-size: var(--fs-base);
+}
 .team-settings__problem {
   color: var(--err-ink);
 }

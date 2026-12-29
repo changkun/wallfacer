@@ -26,8 +26,6 @@ docs/LocalDocsPage.vue: Open the guide
 files/CodeComments.vue: Comments on removed lines
 files/PageMenu.vue: Delete this page?
 files/PageMenu.vue: Open in a new tab
-hooks/HookForm.vue: Rerun if changed
-hooks/RepositoryHooks.vue: Never for this repository
 notes/NoteMenu.vue: Share with team
 notes/NoteRow.vue: Summarizing Not summarized
 notes/NoteSide.vue: a separate note
@@ -48,8 +46,6 @@ plan/SpecPage.vue: Add spec header
 plan/SpecPage.vue: Mark as stale
 plan/SpecPage.vue: Reopen as draft
 plan/TaskPrompts.vue: Include waiting tasks
-plan/WorkspaceSpecs.vue: Move to repository…
-plan/WorkspaceSpecs.vue: Use the workspace setting
 plan/map/SpecDialog.vue: Open in Plan
 plan/map/specActions.ts: Cancel its task
 plan/map/specActions.ts: Complete it without a check
@@ -133,6 +129,8 @@ settings/accountFields.ts: Uses your OpenCode or Pi providers
 settings/accountState.ts: Uses an API key from your environment
 settings/accountState.ts: Uses the saved API key
 settings/accountState.ts: Uses the saved token
+# A tooltip: what "Unattended turns" counts.
+settings/workspace/WorkspaceAgents.vue: Turns in a row before a task waits for you
 shell/AccountMenu.vue: Sign in via latere.ai
 shell/BranchMenu.vue: Create the branch
 shell/BranchMenu.vue: Open the folder
@@ -140,9 +138,6 @@ shell/ConnectPage.vue: Connect this device
 shell/FirstRunPage.vue: Open a folder to get started
 shell/UnknownPage.vue: Page not found
 shell/WhoseWorkspace.vue: Choose an owner
-shell/WorkspaceDialog.vue: Share notes with agents
-shell/WorkspaceLimits.vue: Turns without you before a pause
-shell/WorkspaceReview.vue: Record approval in commits
 shipping/ReleaseDialog.vue: Reason Only owners can release. Your reason is recorded in the tag.
 shipping/ShipFlow.vue: Command that must pass before a merge
 shipping/ShipFlow.vue: Release command Optional. Without one, Wallfacer pushes the tag. {version} becomes the version.
@@ -205,8 +200,6 @@ team/HandOverDialog.vue: Hand over task
 team/TeamCard.vue: Includes earlier commits
 team/TeamNews.vue: Mark as read
 team/TeamNews.vue: Open on team board
-team/TeamSettings.vue: Share this board with
-team/TeamSettings.vue: Task titles and states are visible to
 team/board.ts: This file is not on the team server
 team/here.ts: Automation is paused until you mark it as read
 team/here.ts: Not on the team board yet. See the server log.

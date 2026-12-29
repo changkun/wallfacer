@@ -30,10 +30,10 @@ The settings of a workspace are pages of **Settings**, in a group with its name.
 |---|---|---|
 | **General** | **Name** | What the workspace is called. |
 | | **Specs** | [Where the specs are](plan.md#where-specs-are): in the app, or in a folder of the repository. |
-| | **Parallel tasks** | How many tasks can run at the same time. If empty, the default under Settings › Execution applies. |
-| | **Parallel tests** | The same for tests. |
-| | **Turns without you before a pause** | How many times in a row a task goes on without you, because another task has written to it or its checks have failed. Then it waits for you. The default is 5; 0 means no limit. See [Messages between tasks](board.md#messages-between-tasks). |
-| | **Share notes with agents** | Whether agents in tasks and chats can read its [notes](notes.md). |
+| | **Parallel** › **Tasks** | How many tasks can run at the same time. If empty, the default under Settings › Execution applies. |
+| | **Parallel** › **Tests** | The same for tests. |
+| | **Agents** › **Unattended turns** | How many times in a row a task goes on without you, because another task has written to it or its checks have failed. Then it waits for you. The default is 5; 0 means no limit. See [Messages between tasks](board.md#messages-between-tasks). |
+| | **Agents** › **Read notes** | Whether agents in tasks and chats can read its [notes](notes.md). |
 | | **Folders** | **+** adds a folder, with the folder window or by its path. **×** removes one. The tasks stay, whatever you change. Specs in the app of a removed folder are hidden until you add it again. |
 | | **Delete workspace…** | Deletes its tasks, with their working copies and branches, their history, its chats, notes, drawings and [pages](files.md#pages) for good, and specs in the app when no other workspace has their folder. The files in its folders stay as they are. |
 | **Hooks** | | What runs in every task, such as the installation of packages, your tests, or an agent that looks at the result. See [Hooks](#hooks). |
@@ -53,10 +53,10 @@ A hook runs at a certain moment of every task, or after a release. It is a comma
 | Moment | When it runs | Example |
 |---|---|---|
 | **After checkout** | In each new [working copy](#the-working-copy-of-a-task), before the agent starts | `npm ci` |
-| **When the agent is done** | Each time the agent has finished and the task would wait for you. It does not run while the agent asks you something. | `make test` |
+| **Agent done** | Each time the agent has finished and the task would wait for you. It does not run while the agent asks you something. | `make test` |
 | **Before merging** | When a finished task is about to be merged, on its work together with everything that was merged before it. The work is merged when all hooks have passed. | `make check` |
 | **After merging** | When the work of a task has been merged. If it goes into a pull request, this is when that is merged. | `make deploy` |
-| **After a release** | When you have made a release on the [Shipping page](shipping.md). You have this moment if **Release** is **Version tag** there. | `npm publish` |
+| **After release** | When you have made a release on the [Shipping page](shipping.md). You have this moment if **Release** is **Version tag** there. | `npm publish` |
 
 Press **+** to add one, and a hook to change or delete it. A hook in grey is a suggestion from the files of your repository, such as a lock file. Press it to add it. Only the command, or the instructions of the **Agent**, are needed. **More options** has the rest:
 
@@ -65,10 +65,10 @@ Press **+** to add one, and a hook to change or delete it. A hook in grey is a s
 | **Name** | What the hook is called, instead of its command or the first line of its instructions. |
 | **Working directory** | A folder in the repository in which the command runs, such as `frontend`. |
 | **Windows command** | The command on Windows, if it is a different one there. |
-| **Rerun if changed** | Files, separated by commas. The hook runs again when one of them has changed. This is only for **After checkout**. |
-| **File access** | Whether the agent may change files. This is only for **When the agent is done**; at the other moments it can only read. |
+| **Watched files** | Files, separated by commas. The hook runs again when one of them has changed. This is only for **After checkout**. |
+| **File access** | Whether the agent may change files. This is only for **Agent done**; at the other moments it can only read. |
 | **Model** | What the agent runs on. The default is the model of the task. |
-| **Environment file** | A file with [passwords and keys](#passwords-and-keys) for the command. This is only for **After merging** and **After a release**. |
+| **Environment file** | A file with [passwords and keys](#passwords-and-keys) for the command. This is only for **After merging** and **After release**. |
 | **Time limit** | After this time the hook is stopped. The default is 15 minutes after checkout and 30 minutes otherwise. |
 
 The hooks of a moment run one after the other. They run only in repositories that the task has changed, except after checkout. After a release they run in the released one.
@@ -79,7 +79,7 @@ If the workspace has several folders, choose one under **Repository** to give it
 
 A working copy has the files that git keeps, and nothing that git ignores, such as installed packages. A hook after checkout adds what your project needs. It runs once in each working copy, and again
 
-- when one of its files under **Rerun if changed** has changed, for example because the agent added a package,
+- when one of its files under **Watched files** has changed, for example because the agent added a package,
 - when the working copy had to be created again.
 
 A [preview](preview.md) of a task needs the same, and starts the app when the hooks have passed. As many tasks run hooks at the same time as may run [tests](configuration.md#execution).
@@ -157,17 +157,17 @@ hooks:
 | `name` | **Name** |
 | `within` | **Working directory** |
 | `windows` | **Windows command** |
-| `again` | **Rerun if changed**, a list |
+| `again` | **Watched files**, a list |
 | `changes` | **File access**: `true` lets the agent change files |
 | `model` | **Model** |
 | `minutes` | **Time limit** |
 
 The file cannot name an **Environment file**, because that is different on each computer. A hook that needs one belongs into your own settings.
 
-**You allow the file before anything in it runs.** The page **Hooks** has a line for it, with **Read and allow**. It opens to every command and instruction in the file, and marks what has changed since the version that you allowed last.
+**You allow the file before anything in it runs.** The page **Hooks** has a line for it, with **Allow…**. It opens to every command and instruction in the file, and marks what has changed since the version that you allowed last.
 
 - **Allow** is for this version of the file, in this folder, on this computer. When the file changes, you are asked again.
-- **Never for this repository** leaves the file out. The hooks of the workspace run instead. You can allow the file later.
+- **Ignore** leaves the file out. The hooks of the workspace run instead. You can allow the file later.
 
 Until you have answered, the automation starts no task there, and tasks that need these hooks wait with "Hooks to allow" on their cards. They go on by themselves after your answer. Work is merged without waiting for the hooks after merging, which then run after your answer. A release is not made before. A file with a mistake cannot be allowed; its line has the reason.
 

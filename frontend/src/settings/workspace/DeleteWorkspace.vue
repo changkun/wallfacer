@@ -27,9 +27,9 @@ async function ask() {
   const { workspace } = props;
   const specs = lostSpecs(workspace);
   const sure = await dialog.confirm({
-    title: `Delete workspace ${workspaces.nameOf(workspace.id)}?`,
+    title: `Delete ${workspaces.nameOf(workspace.id)}?`,
     message: `This permanently deletes its tasks, chats, notes${specs ? `, working copies and ${plural(specs, 'spec')} in the app` : ' and working copies'}. Changes that are not merged yet are lost. The folders themselves are not deleted.`,
-    confirmLabel: 'Delete workspace',
+    confirmLabel: 'Delete',
     danger: true,
   });
   if (sure) await deleting.run(workspace.id);

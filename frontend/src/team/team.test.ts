@@ -361,7 +361,7 @@ describe('the settings of a workspace', () => {
     const server = await settings({}, null, { 'POST /team': { ...ofAcme, team_board: 'app' } });
     await press('Share…', team()!);
     expect(wordsOf(dialog())).toContain('are stored on https://team.example.com');
-    await press('Share board', dialog());
+    await press('Share', dialog());
     expect(server.sent('POST /team')).toEqual([{}]);
     expect(wordsOf(team()!)).toContain('Team board');
   });
@@ -372,24 +372,24 @@ describe('the settings of a workspace', () => {
     await press(/^Owner/, team()!);
     expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['Acme Its rules apply, and its members see comments on specs', 'Chess club Its rules apply, and its members see comments on specs', 'Only you']);
     await pick(/^Chess club/);
-    expect(wordsOf(team()!)).toContain('Share this board with Chess club');
+    expect(wordsOf(team()!)).toMatch(/Team board ?Share…/);
     await press(/^Owner/, team()!);
     await pick('Only you');
     expect(server.sent('PUT /api/workspaces/one')).toEqual([{ organization: chess().id }, { organization: '' }]);
     expect(wordsOf(team()!)).toMatch(/Owner ?Only you/);
-    expect(wordsOf(team()!)).not.toContain('Share this board');
+    expect(wordsOf(team()!)).not.toContain('Team board');
   });
 
   it('keep whose it is while it shows a board of the team', async () => {
     await settings({ team_board: 'app' }, aView([]));
     expect((control(/^Owner/, team()!) as HTMLButtonElement).disabled).toBe(true);
-    expect(wordsOf(team()!)).toContain('Cannot be changed while a team board is open.');
+    expect(control(/^Owner/, team()!).closest('[title]')!.getAttribute('title')).toBe('Leave the team board first');
   });
 
   it('say why it is not shared', async () => {
     await settings({}, null, { 'POST /team': new Refusal(409, 'A folder of this workspace has no address at a host.') });
     await press('Share…', team()!);
-    await press('Share board', dialog());
+    await press('Share', dialog());
     expect(alerts()).toEqual(['The board is not shared. A folder of this workspace has no address at a host.']);
   });
 

@@ -51,7 +51,7 @@ const recorded = computed(() => open.state?.workspace.recorded ?? true);
 <template>
   <div class="activity__head">
     <h2 v-if="heading">{{ heading }}</h2>
-    <RouterLink v-if="!recorded" class="btn quiet at-edge" :to="RECORD_APPROVAL">Record approval in commits</RouterLink>
+    <RouterLink v-if="!recorded" class="btn quiet at-edge" :to="RECORD_APPROVAL" title="Commits can name who approved them">Approval…</RouterLink>
     <AppSelect v-model="only" class="activity__only" small aria-label="Changes" :options="ONLY" />
   </div>
   <LoadState :of="first" failed="The activity could not be loaded.">

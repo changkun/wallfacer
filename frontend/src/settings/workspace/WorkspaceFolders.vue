@@ -39,7 +39,7 @@ function added() {
       <span class="folder__path path-line" :title="path">{{ shortPath(path) }}</span>
       <!-- A workspace keeps its last folder. -->
       <button
-        v-if="workspace.folders.length > 1" type="button" class="icon-btn sm" :aria-label="`Remove ${path}`" title="Remove from workspace" :disabled="busy('folders')"
+        v-if="workspace.folders.length > 1" type="button" class="icon-btn sm" :aria-label="`Remove ${path}`" title="Remove" :disabled="busy('folders')"
         @click="kept(path) ? asking = path : remove(path)"
       ><AppIcon name="close" :size="13" /></button>
       <div v-if="asking === path" class="folder__ask" role="alert">
@@ -58,7 +58,6 @@ function added() {
 .folder {
   flex-wrap: wrap;
   gap: 8px;
-  padding-block: 8px;
 }
 .folder > svg {
   color: var(--ink-3);

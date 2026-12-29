@@ -36,7 +36,6 @@ onMounted(() => field.value?.focus());
 .new-folder {
   flex-wrap: wrap;
   gap: 8px;
-  padding-block: 8px;
 }
 .new-folder > .field {
   flex: 1 1 200px;

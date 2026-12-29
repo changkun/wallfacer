@@ -146,12 +146,12 @@ it('saves a limit, and shows the one of the settings while there is none', async
   const { server } = await settings('workspace', {
     'GET /api/env': { max_parallel_tasks: 3, max_test_parallel_tasks: 2 }, 'PUT /api/workspaces/two': (body: Partial<Workspace>) => ({ ...two, ...body }),
   });
-  const rows = () => [...document.querySelectorAll('main label.row')].slice(1, 4).map((row) => `${textsIn(row)} (${row.querySelector('input')!.placeholder})`);
-  expect(rows()).toEqual(['Parallel tasks (3)', 'Parallel tests (2)', 'Turns without you before a pause (5)']);
-  await fill(field('Parallel tasks'), '0');
-  expect(rows()[0]).toBe('Parallel tasks Saved No limit (3)');
-  await fill(field('Parallel tasks'), '');
-  expect(rows()[0]).toBe('Parallel tasks Saved (3)');
+  const rows = () => [...document.querySelectorAll('main section:not([aria-label="General"]) label.row')].map((row) => `${textsIn(row)} (${row.querySelector('input')!.placeholder})`);
+  expect(rows()).toEqual(['Tasks (3)', 'Tests (2)', 'Unattended turns (5)']);
+  await fill(field('Tasks'), '0');
+  expect(rows()[0]).toBe('Tasks Saved No limit (3)');
+  await fill(field('Tasks'), '');
+  expect(rows()[0]).toBe('Tasks Saved (3)');
   expect(server.sent('PUT /api/workspaces/two')).toEqual([{ max_parallel: 0 }, { max_parallel: null }]);
 });
 
@@ -167,20 +167,20 @@ it('sets and edits the start command', async () => {
 
 it('saves how long tasks talk without a person', async () => {
   const { server } = await settings('workspace', { 'PUT /api/workspaces/two': two });
-  await fill(field('Turns without you before a pause'), '8');
+  await fill(field('Unattended turns'), '8');
   expect(server.sent('PUT /api/workspaces/two')).toEqual([{ max_turns_alone: 8 }]);
 });
 
 it('keeps from the agents that there are notes', async () => {
   const { server } = await settings('workspace', { 'PUT /api/workspaces/two': () => ({ ...two, notes_hidden: true }) });
-  await press('Share notes with agents');
+  await press('Read notes');
   expect(server.sent('PUT /api/workspaces/two')).toEqual([{ notes_hidden: true }]);
-  expect(control('Share notes with agents').getAttribute('aria-checked')).toBe('false');
+  expect(control('Read notes').getAttribute('aria-checked')).toBe('false');
 });
 
 it('keeps what was typed and says so when it is no number', async () => {
   const { server } = await settings('workspace');
-  const tasks = field('Parallel tasks') as HTMLInputElement;
+  const tasks = field('Tasks') as HTMLInputElement;
   await fill(tasks, 'two');
   expect(server.sent('PUT /api/workspaces/two')).toEqual([]);
   expect(tasks.value).toBe('two');
@@ -238,15 +238,15 @@ it('has the way from a finished task to a release, and saves each change of a st
 
 it('names the files that a person looks at, and has commits say who accepted the work', async () => {
   const { server } = await settings('shipping', { 'PUT /api/workspaces/two': (patch: Partial<Workspace>) => (patch.look_at?.includes('../else') ? new Refusal(422, 'One of the paths names nothing.') : { ...two, ...patch, look_at: ['db/'] }) });
-  const paths = field('Files a person must review') as HTMLTextAreaElement;
+  const paths = field('Files') as HTMLTextAreaElement;
   await fill(paths, ' db/ \n\n');
   expect(paths.value).toBe('db/');
   await fill(paths, 'db/\n../else');
   expect(alerts().join()).toContain('One of the paths names nothing.');
   expect(paths.value).toBe('db/\n../else');
-  await press('Record approval in commits');
+  await press('Approval');
   expect(server.sent('PUT /api/workspaces/two')).toEqual([{ look_at: [' db/ ', '', ''] }, { look_at: ['db/', '../else'] }, { recorded: true }]);
-  expect(control('Record approval in commits').getAttribute('aria-checked')).toBe('true');
+  expect(control('Approval').getAttribute('aria-checked')).toBe('true');
 });
 
 it('names the teams in Linear whose issues are offered', async () => {
@@ -258,7 +258,7 @@ it('names the teams in Linear whose issues are offered', async () => {
     'PUT /api/workspaces/two': (patch: Partial<Workspace>) => (taken ? { ...two, ...patch } : new Refusal(500, 'The disk is full.')),
   });
   const isOn = (team: string) => control(team).getAttribute('aria-checked') === 'true';
-  expect(document.body.textContent).toContain('Issues from1 team');
+  expect(document.body.textContent).toContain('Issues1 team');
   await press('Engineering');
   expect(alerts().join()).toContain('The disk is full.');
   expect(isOn('Engineering')).toBe(false);
@@ -266,11 +266,11 @@ it('names the teams in Linear whose issues are offered', async () => {
   await press('Engineering');
   expect(isOn('Engineering')).toBe(true);
   // A team that the person is in no more can only be taken away.
-  await press('You are not in this team');
+  await press('Former team');
   expect(server.sent('PUT /api/workspaces/two').slice(1)).toEqual([{ linear_teams: ['OLD', 'ENG'] }, { linear_teams: ['ENG'] }]);
   expect(document.body.textContent).not.toContain('OLD');
   await press('Engineering');
-  expect(document.body.textContent).toContain('Issues fromAll teams');
+  expect(document.body.textContent).toContain('IssuesAll teams');
 });
 
 it('says when the teams in Linear could not be read', async () => {
@@ -337,12 +337,12 @@ it('never takes the last folder away', async () => {
 it('asks before a workspace is deleted, and then leaves its page', async () => {
   const { server, router } = await settings('workspace', { 'DELETE /api/workspaces/two': { status: 'ok' } });
   await press('Delete workspace…');
-  expect(question().textContent).toContain('Delete workspace site?');
+  expect(question().textContent).toContain('Delete site?');
   await press('Cancel', question());
   expect(server.sent('DELETE /api/workspaces/two')).toEqual([]);
   expect(openPage()).toEqual(['site', 'General']);
   await press('Delete workspace…');
-  await press('Delete workspace', question());
+  await press('Delete', question());
   expect(server.sent('DELETE /api/workspaces/two')).toHaveLength(1);
   expect(router.currentRoute.value.path).toBe('/board');
 });
@@ -350,7 +350,7 @@ it('asks before a workspace is deleted, and then leaves its page', async () => {
 it('stays on the page of a workspace that was not deleted', async () => {
   const { router } = await settings('workspace', { 'DELETE /api/workspaces/two': new Refusal(409, 'A task is running.') });
   await press('Delete workspace…');
-  await press('Delete workspace', question());
+  await press('Delete', question());
   expect(alerts().join()).toContain('The workspace was not deleted. A task is running.');
   expect(router.currentRoute.value.query.of).toBe('two');
 });
@@ -358,5 +358,5 @@ it('stays on the page of a workspace that was not deleted', async () => {
 it('has a control of a page in the focus when a link names it', async () => {
   serve({ 'GET /api/organizations': joined([]) });
   await show(Settings, { pinia, at: '/settings?tab=shipping&of=two#record-approval' });
-  expect(document.activeElement).toBe(control('Record approval in commits'));
+  expect(document.activeElement).toBe(control('Approval'));
 });

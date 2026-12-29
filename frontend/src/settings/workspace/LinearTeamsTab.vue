@@ -16,7 +16,7 @@ const { save, busy } = useSaving(() => props.workspace);
 const teams = useResource((signal) => call('GET /api/linear/teams', { signal }));
 const chosen = computed(() => props.workspace.linear_teams);
 /** Those that were chosen and that the person is in no more, so that they can be taken away. */
-const others = computed(() => chosen.value.filter((key) => !teams.data.value?.teams.some((t) => t.key === key)).map((key) => ({ key, name: 'You are not in this team' })));
+const others = computed(() => chosen.value.filter((key) => !teams.data.value?.teams.some((t) => t.key === key)).map((key) => ({ key, name: 'Former team' })));
 
 const choose = (key: string, on: boolean) => save({ linear_teams: on ? [...chosen.value, key] : chosen.value.filter((k) => k !== key) });
 </script>
@@ -27,7 +27,7 @@ const choose = (key: string, on: boolean) => save({ linear_teams: on ? [...chose
     <template #default="{ value }">
       <SettingsCard title="Linear teams" bare>
         <div class="row">
-          <span class="row-main"><span class="row-title">Issues from</span></span>
+          <span class="row-main"><span class="row-title">Issues</span></span>
           <span class="row-end linear-teams__which">{{ chosen.length ? plural(chosen.length, 'team') : 'All teams' }}</span>
         </div>
         <div v-for="team in [...value.teams, ...others]" :key="team.key" class="row">

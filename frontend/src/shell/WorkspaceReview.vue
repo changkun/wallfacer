@@ -18,12 +18,12 @@ watch(() => props.workspace.look_at.join('\n'), () => { paths.value = props.work
 <template>
   <SettingsCard title="Review">
     <LinesField
-      v-model="paths" label="Files a person must review" placeholder="migrations/&#10;*.sql"
+      v-model="paths" label="Files" title="Changes to these wait for a person" placeholder="migrations/&#10;*.sql"
       @written="emit('save', { look_at: paths })"
     />
-    <div class="row">
-      <span class="row-main"><span class="row-title">Record approval in commits</span></span>
-      <AppSwitch id="record-approval" class="row-end" :on="workspace.recorded" label="Record approval in commits" hide-label :busy="busy('recorded')" @change="emit('save', { recorded: $event })" />
+    <div class="row" title="Commits name who approved them">
+      <span class="row-main"><span class="row-title">Approval</span></span>
+      <AppSwitch id="record-approval" class="row-end" :on="workspace.recorded" label="Approval" hide-label :busy="busy('recorded')" @change="emit('save', { recorded: $event })" />
     </div>
   </SettingsCard>
 </template>

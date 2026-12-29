@@ -30,7 +30,7 @@ const notes = computed<Partial<Record<RuleName, string>>>(() => {
 </script>
 
 <template>
-  <SettingsCard :title="`Rules of ${of.organization}`">
+  <SettingsCard title="Rules">
     <RuleList :rules="of.rules" :notes="notes" :holders="held" />
     <LoadState v-if="holders.error.value" :of="holders" failed="The GitHub settings could not be loaded." />
   </SettingsCard>

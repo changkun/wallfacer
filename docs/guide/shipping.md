@@ -138,7 +138,7 @@ A release made by a command waits until nothing is being merged in the repositor
 
 ## Who approved a change
 
-Who approved a change, and had anybody tested it? Switch on **Record approval in commits**, on the page **Shipping** of the [settings of the workspace](workspaces.md#changing-one), and Wallfacer writes it at the end of each commit message:
+Who approved a change, and had anybody tested it? Switch on **Approval**, on the page **Shipping** of the [settings of the workspace](workspaces.md#changing-one), and Wallfacer writes it at the end of each commit message:
 
 ```
 Task: 5b1c9a52 Report of the month

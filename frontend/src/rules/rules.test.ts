@@ -112,7 +112,7 @@ describe('the settings of a workspace', () => {
   it('have the rules, and what they change here', async () => {
     underRules({ land: 'pull', recorded: true, firm: ['land'] }, { lands: { '/srv/app': 'pull' } });
     const dialog = await settings('one');
-    expect(dialog.textContent).toContain('Rules of Acme');
+    expect(dialog.querySelector('section[aria-label="Rules"]')).not.toBeNull();
     expect([...dialog.querySelectorAll('.rule-list li')].map(wordsOf)).toEqual([
       expect.stringMatching(/^Changes are merged by pull request \(no exceptions\) ?In app, changes are merged by pull request, overriding the Shipping setting\.$/), 'Commits record who approved the work',
     ]);
@@ -135,7 +135,7 @@ describe('the settings of a workspace', () => {
 
   it('do not have them for another workspace than the one that is open', async () => {
     underRules({ land: 'pull' });
-    expect((await settings('two')).textContent).not.toContain('Rules of Acme');
+    expect((await settings('two')).querySelector('section[aria-label="Rules"]')).toBeNull();
   });
 });
 

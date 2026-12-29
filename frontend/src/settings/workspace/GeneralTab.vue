@@ -4,10 +4,10 @@ import { ref, watch } from 'vue';
 import type { Workspace } from '../../api/types';
 import { workspaceLabel } from '../../lib/workspaceName';
 import WorkspaceSpecs from '../../plan/WorkspaceSpecs.vue';
-import AppSwitch from '../../ui/AppSwitch.vue';
 import SettingsCard from '../../ui/SettingsCard.vue';
 import DeleteWorkspace from './DeleteWorkspace.vue';
 import { useSaving } from './saving';
+import WorkspaceAgents from './WorkspaceAgents.vue';
 import WorkspaceFolders from './WorkspaceFolders.vue';
 import WorkspaceLimits from './WorkspaceLimits.vue';
 
@@ -32,12 +32,9 @@ function rename() {
       </span>
     </label>
     <WorkspaceSpecs v-if="workspace.folders.length" :workspace="workspace" :busy="busy" @save="save" />
-    <WorkspaceLimits :workspace="workspace" />
-    <div class="row">
-      <span class="row-main"><span class="row-title">Share notes with agents</span></span>
-      <AppSwitch class="row-end" :on="!workspace.notes_hidden" label="Share notes with agents" hide-label :busy="busy('notes_hidden')" @change="save({ notes_hidden: !$event })" />
-    </div>
   </SettingsCard>
+  <WorkspaceLimits :workspace="workspace" />
+  <WorkspaceAgents :workspace="workspace" />
   <WorkspaceFolders :workspace="workspace" />
   <DeleteWorkspace :workspace="workspace" />
 </template>
