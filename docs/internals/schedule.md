@@ -125,7 +125,7 @@ The task of an event gets the text of the plan and nothing of the event. Others 
 
 What waits is found by the same function as for the [notices](automation.md#telling-the-person), among the tasks that the person may see. There a need has to last for ten minutes since the server saw it. Here it has to last as long since the task was changed, or since the first work of the line was accepted, because no watcher has to run for the answer.
 
-The notice about the day (`internal/edge/day.go`) is no plan of an event, so it is not a step of `Follow`. A loop looks every half minute at the time that the settings name, by the clock of the computer. `Book.TellDay` stores that time before the notice goes out, so it comes once also after a restart. It counts the events of today that are not over, and it says nothing on a day without anything.
+The daily summary (`internal/edge/day.go`) is no plan of an event, so it is not a step of `Follow`. A loop looks every half minute at the time that the settings name, by the clock of the computer. `Book.TellDay` stores that time before the notice goes out, so it comes once also after a restart. It counts the events of today that are not over, and it says nothing on a day without anything.
 
 ## Bringing a Message to the Person
 

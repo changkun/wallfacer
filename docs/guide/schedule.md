@@ -22,7 +22,7 @@ Beside the agenda is what you should look at besides your events. It covers all 
 
 A part with nothing in it is not there. An event that you open in the agenda takes the place of all three.
 
-To be told of this once a day, together with the number of your events, switch on **Your day** in [Settings › Notifications](configuration.md#notifications).
+To be told of this once a day, together with the number of your events, switch on **Daily summary** in [Settings › Notifications](configuration.md#notifications).
 
 ## Adding something
 

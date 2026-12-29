@@ -75,10 +75,10 @@ func TestMorning(t *testing.T) {
 		runs(1, 12)
 		put("/api/env", `{"notify_day":{"at":"08:30","days":[1,2,3,4,5]}}`)
 		runs(3, 6)
-		runs(3, 9, "Mon 08:30 Your day: 1 event at 14:00")
-		runs(5, 9, "Tue 08:30 Your day: 1 event at 14:00") // It was started again on Monday, and says nothing on Wednesday.
+		runs(3, 9, "Mon 08:30 Daily summary: 1 event at 14:00")
+		runs(5, 9, "Tue 08:30 Daily summary: 1 event at 14:00") // It was started again on Monday, and says nothing on Wednesday.
 		time.Sleep(26 * time.Hour)
-		runs(6, 12, "Thu 11:00 Your day: 1 event at 14:00")
+		runs(6, 12, "Thu 11:00 Daily summary: 1 event at 14:00")
 		time.Sleep(25 * time.Hour)
 		runs(7, 20) // It is too late on Friday.
 		put("/api/env", `{"notify_day":{"at":""}}`)

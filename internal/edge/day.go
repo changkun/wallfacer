@@ -62,7 +62,7 @@ func (a agenda) tellDay(ctx context.Context, at, now time.Time) error {
 		return err
 	}
 	if text := dayText(events, work, now); text != "" {
-		a.crier.Say(ctx, notice.Notice{Title: "Your day", Text: text, Path: "/schedule"})
+		a.crier.Say(ctx, notice.Notice{Title: "Daily summary", Text: text, Path: "/schedule"})
 	}
 	return nil
 }
