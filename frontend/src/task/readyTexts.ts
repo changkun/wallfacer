@@ -18,7 +18,7 @@ function condense(): typeof TASK {
   const folder = Object.values(useOpenWorkspaceStore().specsAt).find((at) => at.folder)?.folder;
   if (!folder) return [];
   return [
-    ['condense', 'Condense archived specs', `Condense the archived specs that have not changed for {30 days}. Write what is worth keeping of them into ${folder}/ideas.md, by subject: ideas that were not built and why, and decisions whose reason still holds. Leave out what the code, the documentation or another spec says already. Then delete their files from ${folder}/.archive, and take them out of depends_on and out of the links in other specs.`],
+    ['condense', 'Condense specs', `Condense the archived specs that have not changed for {30 days}. Write what is worth keeping of them into ${folder}/ideas.md, by subject: ideas that were not built and why, and decisions whose reason still holds. Leave out what the code, the documentation or another spec says already. Then delete their files from ${folder}/.archive, and take them out of depends_on and out of the links in other specs.`],
   ];
 }
 const ANSWER: typeof TASK = [

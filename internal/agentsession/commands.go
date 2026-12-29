@@ -53,16 +53,16 @@ func NewCommandRegistry() *CommandRegistry {
 	}
 
 	for _, d := range []commandDef{
-		{Command{"explain", "Explain this project", "Explain how the project works", "/explain [part]", false, false}, "explain.tmpl"},
-		{Command{"find-bug", "Find a bug", "Find a bug and prove it", "/find-bug [part]", false, false}, "find-bug.tmpl"},
-		{Command{"next", "What should I do next?", "Suggest what to do next", "/next [subject]", false, false}, "next.tmpl"},
-		{Command{"review", "Review my changes", "Review uncommitted changes", "/review [what to look for]", false, false}, "review.tmpl"},
-		{Command{"begin", "Start a new project", "Start a new project in an empty folder", "/begin [idea]", false, false}, "begin.tmpl"},
-		{Command{"condense", "Condense archived specs", "Keep the ideas of archived specs in one file and delete the rest", "/condense [which specs]", false, false}, "condense.tmpl"},
+		{Command{"explain", "Explain project", "Explain how the project works", "/explain [part]", false, false}, "explain.tmpl"},
+		{Command{"find-bug", "Find bug", "Find a bug and prove it", "/find-bug [part]", false, false}, "find-bug.tmpl"},
+		{Command{"next", "Next steps", "Suggest what to do next", "/next [subject]", false, false}, "next.tmpl"},
+		{Command{"review", "Review changes", "Review uncommitted changes", "/review [what to look for]", false, false}, "review.tmpl"},
+		{Command{"begin", "New project", "Start a new project in an empty folder", "/begin [idea]", false, false}, "begin.tmpl"},
+		{Command{"condense", "Condense specs", "Keep the ideas of archived specs in one file and delete the rest", "/condense [which specs]", false, false}, "condense.tmpl"},
 
 		{Command{"create", "New spec", "Draft a new spec", "/create <what it is about>", false, true}, "create.tmpl"},
 		{Command{"summarize", "Summarize", "Summarize the spec", "/summarize [words]", true, false}, "summarize.tmpl"},
-		{Command{"refine", "Update to match the code", "Update the spec to match the code", "/refine [feedback]", true, false}, "refine.tmpl"},
+		{Command{"refine", "Update spec", "Update the spec to match the code", "/refine [feedback]", true, false}, "refine.tmpl"},
 		{Command{"validate", "Check format", "Check the format of the spec", "/validate", true, false}, ""},
 		{Command{"impact", "Analyze impact", "Find the code and specs that a change would affect", "/impact", true, false}, "impact.tmpl"},
 		{Command{"status", "Change status", "Change the status of the spec", "/status <state>", true, true}, ""},
@@ -70,7 +70,7 @@ func NewCommandRegistry() *CommandRegistry {
 		{Command{"review-breakdown", "Review breakdown", "Check how the spec was split", "/review-breakdown", true, false}, "review-breakdown.tmpl"},
 		{Command{"dispatch", "Dispatch", "Create a task from the spec", "/dispatch", true, false}, ""},
 		{Command{"review-impl", "Review implementation", "Check the finished work against the acceptance criteria", "/review-impl [commit-range]", true, false}, "review-impl.tmpl"},
-		{Command{"diff", "Compare with the spec", "Compare the finished work with the spec", "/diff [commit-range]", true, false}, "diff.tmpl"},
+		{Command{"diff", "Compare", "Compare the finished work with the spec", "/diff [commit-range]", true, false}, "diff.tmpl"},
 		{Command{"wrapup", "Finish spec", "Record the outcome and set the status", "/wrapup", true, false}, "wrapup.tmpl"},
 	} {
 		r.commands[d.Name] = d

@@ -274,7 +274,7 @@ git checkout "$commit^" -- specs/.archive/local/login.md
 git commit -m "Restore login.md" -- specs/.archive/local/login.md
 ```
 
-To have it done by itself, make a [routine](routines.md), type `/` in its text and choose **Condense archived specs**. Each run is a task, so you see what is deleted before it is merged.
+To have it done by itself, make a [routine](routines.md), type `/` in its text and choose **Condense specs**. Each run is a task, so you see what is deleted before it is merged.
 
 For specs [in the app](#where-specs-are), run these commands in the directory below `~/.wallfacer/specs/` that begins with the name of your folder. No routine can condense them, because a task works in a copy of the repository.
 
