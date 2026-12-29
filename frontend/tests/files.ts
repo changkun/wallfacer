@@ -16,6 +16,9 @@ export function keeping(at = '/attachments') {
   };
 }
 
+/** What the server answers when it is asked for a file: its text as it is, and not as JSON. */
+export const theText = (text: string) => new Response(text, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+
 interface Given {
   files?: File[];
   text?: string;

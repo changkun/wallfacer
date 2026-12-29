@@ -1,4 +1,5 @@
 import { beforeEach, expect, test } from 'vitest';
+import { theText } from '../../../tests/files';
 import { alerts, control, FakeStream, fill, key, press, Refusal, serve, settle, show, stores } from '../../../tests/page';
 import { aSpec } from '../../../tests/specs';
 import { aTask, historyOf } from '../../../tests/task';
@@ -192,7 +193,7 @@ test('the keyboard walks through the graph and selects', async () => {
 });
 
 test('the text of a spec opens in a dialog, without its header fields', async () => {
-  await open({ 'GET /explorer/file': '---\ntitle: Login\nstatus: validated\n---\n# Login\n\nPeople sign in.' });
+  await open({ 'GET /explorer/file': theText('---\ntitle: Login\nstatus: validated\n---\n# Login\n\nPeople sign in.') });
   await select('Login');
   await press('Open', details());
   const dialog = document.querySelector('[role="dialog"]')!;

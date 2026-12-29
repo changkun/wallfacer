@@ -7,6 +7,7 @@ import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { anOrganization, joined } from '../../tests/organizations';
+import { theText } from '../../tests/files';
 import { alerts, control, FakeStream, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn } from '../../tests/page';
 import { aSpec, aTree } from '../../tests/specs';
 import PlanPage from './PlanPage.vue';
@@ -41,7 +42,7 @@ async function open(options: { auth?: boolean; me?: unknown; wide?: boolean; of?
     'GET /specs/tree': aTree({ [WS]: [aSpec('specs/a.md', { title: 'Alpha' }), aSpec('specs/b.md', { title: 'Beta' })] }),
     'GET /specs/stale-candidates': { candidates: [] },
     'GET /explorer/task-prompts': [],
-    'GET /explorer/file': '---\ntitle: x\n---\n\nIntro.\n\nThe cart is emptied.\nAt midnight.\n\nLast.\n',
+    'GET /explorer/file': theText('---\ntitle: x\n---\n\nIntro.\n\nThe cart is emptied.\nAt midnight.\n\nLast.\n'),
     'GET /api/me': options.me ?? null,
     'GET /api/organizations': () => now,
     'GET /agent/sessions?includeArchived=true': { threads: [], active_id: '', busy_thread_id: '' },
@@ -158,7 +159,7 @@ describe('a comment', () => {
     await open();
     const asked = () => server.calls.filter((c) => c.call === 'GET /comments').length;
     const before = asked();
-    answers['GET /explorer/file'] = 'Intro.\n\nMore.\n';
+    answers['GET /explorer/file'] = theText('Intro.\n\nMore.\n');
     FakeStream.of('/explorer/file/stream').send('changed', {});
     await vi.waitFor(() => expect(asked()).toBe(before + 1));
   });

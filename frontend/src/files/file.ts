@@ -12,8 +12,8 @@ export type FileContent =
   /** Something that is no text, such as a program, and what it shows if it is a picture. */
   | { kind: 'binary'; size: number; picture: Blob | null };
 
-export async function readFile(folder: string, path: string): Promise<FileContent> {
-  const res = await request('GET', inWorkspace(`/explorer/file?${new URLSearchParams({ workspace: folder, path })}`));
+export async function readFile(folder: string, path: string, signal?: AbortSignal): Promise<FileContent> {
+  const res = await request('GET', inWorkspace(`/explorer/file?${new URLSearchParams({ workspace: folder, path })}`), { signal });
   if (res.headers.get('X-File-Binary')) {
     const picture = res.headers.get('Content-Type')?.startsWith('image/') ? await res.blob() : null;
     return { kind: 'binary', size: Number(res.headers.get('X-File-Size')), picture };

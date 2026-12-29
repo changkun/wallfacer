@@ -3,6 +3,7 @@ import type { GraphNode, SpecNode } from '../api/types';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
+import { theText } from '../../tests/files';
 import { alerts, connection, control, FakeStream, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
 import { aSpec, aTree } from '../../tests/specs';
 import { aPage, aPull, work } from '../../tests/shipping';
@@ -40,7 +41,11 @@ async function open(folders: Record<string, SpecNode[]>, at = '/plan', more: Rec
     'GET /graph': { nodes: [], edges: [], critical_path: [], blocked: [] },
     'GET /specs/stale-candidates': { candidates: [] },
     'GET /explorer/task-prompts': [],
-    'GET /explorer/file': (_b: never, url: URL) => files[url.searchParams.get('path')!] ?? `${HEADER}# x\n\nThe text of ${url.searchParams.get('path')}.\n`,
+    'GET /explorer/file': (_b: never, url: URL) => {
+      const path = url.searchParams.get('path')!;
+      const file = files[path] ?? `${HEADER}# x\n\nThe text of ${path}.\n`;
+      return typeof file === 'string' ? theText(file) : file;
+    },
     'GET /api/me': null,
     'GET /shipping': aPage({ repositories: [] }),
     ...more,
@@ -211,9 +216,15 @@ describe('the text', () => {
   });
 
   it('a file that is no text says so', async () => {
-    await open({ [WS]: [] }, '/plan?spec=specs/wide.md', { 'GET /explorer/file': { binary: true, size: 2048 } });
+    await open({ [WS]: [] }, '/plan?spec=specs/wide.md', { 'GET /explorer/file': Response.json({ binary: true, size: 2048 }, { headers: { 'X-File-Binary': 'true', 'X-File-Size': '2048' } }) });
     expect(alerts()[0]).toContain('The spec could not be opened. The file is not text in UTF-8.');
     expect(text()).not.toContain('object');
+  });
+
+  it('shows a text that is JSON as it is', async () => {
+    files[`${WS}/specs/hours.md`] = '{"hours": 12}';
+    await open({ [WS]: [aSpec('specs/hours.md')] }, '/plan?spec=specs/hours.md');
+    expect(text()).toContain('{"hours": 12}');
   });
 
   it('shows a file whose header the server cannot read, and says so', async () => {
