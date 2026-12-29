@@ -51,8 +51,9 @@ export function inspect({ foreign }) {
     return [r, g, b, a / 255];
   };
 
-  // A dialog takes all presses, so only what is on top of the page counts.
-  const dialogs = [...document.querySelectorAll('[aria-modal="true"]')].filter(visible);
+  // A dialog takes all presses, so only what is on top of the page counts. The parts of a
+  // foreign editor call themselves dialogs also where they are beside its text.
+  const dialogs = [...document.querySelectorAll('[aria-modal="true"]')].filter((el) => visible(el) && outside(el));
   const top = dialogs.at(-1) ?? document.body;
   const all = [...top.querySelectorAll('*')].filter((el) => visible(el) && outside(el));
 
@@ -145,7 +146,9 @@ export function inspect({ foreign }) {
     while (next && !next.textContent.trim()) next = next.nextSibling;
     if (!next || (next.nodeType === Node.ELEMENT_NODE && !visible(next))) continue;
     const range = document.createRange(); range.selectNodeContents(next);
-    const lines = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0 && r.height < 30);
+    // The lines that a text of two lines leaves out are there, below its end.
+    const end = next.nodeType === Node.ELEMENT_NODE && style(next).overflowY !== 'visible' ? next.getBoundingClientRect().bottom : Infinity;
+    const lines = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0 && r.height < 30 && r.top < end - 2);
     const [line] = lines;
     if (!line || line.left < box.right - 1 || line.left > box.right + 14) continue;
     const middle = (from, to) => (box.top + box.bottom) / 2 - (from + to) / 2;
