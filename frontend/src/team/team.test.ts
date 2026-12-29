@@ -349,7 +349,7 @@ describe('the settings of a workspace', () => {
     const list = useWorkspacesStore();
     list.workspaces = [{ ...ofAcme, ...more }];
     // The server goes on with what it has answered to the last change, which the list has taken.
-    const { server } = await open([], view, together({ 'GET /': () => ({ ...aWorkspace('one', ['/srv/app']), workspace: list.workspaces[0] }) }, answers));
+    const { server } = await open([], view, together({ 'GET /hooks': { files: [] }, 'GET /': () => ({ ...aWorkspace('one', ['/srv/app']), workspace: list.workspaces[0] }) }, answers));
     useUiStore().editWorkspaceId = 'one';
     await settle();
     return server;
