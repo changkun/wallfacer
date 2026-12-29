@@ -833,8 +833,9 @@ export const SCENES = {
   'workspace-hooks-agent': { at: '/settings?tab=hooks', before: hooked(false), open: press('Simplify it.') },
   'workspace-hooks-own': { at: '/settings?tab=hooks', before: steps(hooked(true), suggests), open: steps(chooseIn('Repository', /Own hooks/), press('Add hook')) },
   'workspace-hooks-none': { at: '/settings?tab=hooks', before: workspacesAre((w) => ({ ...w, programs: [] })) },
+  'workspace-start-command': { at: '/settings?tab=hooks', open: press('Edit start command') },
   'workspace-shipping': { at: '/settings?tab=shipping' },
-  'workspace-team': { at: '/settings?tab=team', before: inTwo },
+  'workspace-team': { at: '/settings?tab=team', before: steps(inTwo, opens((state) => ({ ...state, workspace: { ...state.workspace, organization: 'https://wallfacer.example.com/1' } }))) },
   'workspace-linear-teams': { at: '/settings?tab=linear-teams', before: onGitHub },
   'workspaces-path': {
     at: '/board', before: answers('**/api/workspaces', { folder_window: false }), wide: true,
