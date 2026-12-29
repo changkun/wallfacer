@@ -121,6 +121,7 @@ describe('the menu of a tight bar', () => {
     await press('More actions');
     await press('Display');
     expect(document.activeElement).toBe(control('Order'));
+    expect(document.querySelector<HTMLElement>('[role="dialog"]')!.style.visibility, 'it has its place at the menu').toBe('');
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await nextTick();
     expect(document.querySelector('[role="dialog"]')).toBeNull();
