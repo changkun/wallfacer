@@ -201,15 +201,20 @@ func TestAutomation_EndsRepairsThatDoNotHelp(t *testing.T) {
 	// round has the agent push a commit whose checks fail as well, and reports whether it goes on.
 	round := func(head string) bool {
 		t.Helper()
-		f.pulls[0]["headRefOid"] = head
+		f.become("headRefOid", head)
 		f.switchOn(t, "repair")
 		return f.status(t, id) == store.TaskStatusInProgress
 	}
 	ends := func() {
 		t.Helper()
-		_, err := f.s.EndTurn(t.Context(), id, 2)
+		_, err := f.s.GiveMessages(t.Context(), id, 1)
 		must(t, err)
 		must(t, f.s.MessagesRead(t.Context(), id))
+		next, err := f.s.EndTurn(t.Context(), id, 2)
+		must(t, err)
+		if next != store.TaskStatusWaiting {
+			t.Fatalf("the task is %s after its turn", next)
+		}
 	}
 	for _, head := range []string{"h1", "h2"} {
 		if !round(head) {
