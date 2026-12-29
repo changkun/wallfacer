@@ -76,7 +76,7 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
 <template>
   <section v-if="tab" class="file-editor" :aria-label="name">
     <InBar v-if="onTop" place="tools">
-      <span class="file-editor__said topbar__yields" :class="{ 'file-editor__said--heard': barIsTight }" role="status" :title="said">{{ said }}</span>
+      <span class="file-editor__said" :class="barIsTight ? 'file-editor__said--heard' : 'topbar__yields'" role="status" :title="said">{{ said }}</span>
       <!-- It comes and goes, so it stands before what stays. -->
       <button
         v-if="tab.state === 'text' && (!asPage || edited)" type="button" class="btn ghost" :disabled="!edited || tab.saving || !!tab.disk"

@@ -412,6 +412,15 @@ const withComments = givenComments('**/comments', { people: { bo: { name: 'Bo Li
 ] });
 const openMark = (page) => page.locator('mark').nth(1).click();
 const openBackup = steps(row('internal'), row('entries'), row('backup.go'));
+const writeIn = async (page) => {
+  await page.locator('.cm-content:visible').click();
+  await page.keyboard.type('mine ');
+};
+/** The list gives its place to the open file in a narrow window. */
+const allFiles = async (page) => {
+  const back = page.getByLabel('All files', { exact: true });
+  if (await back.isVisible()) await back.click();
+};
 
 // A page of several files gets each of them, whatever way the browser asks for
 // it in, and leads to its second page.
@@ -451,6 +460,7 @@ export const SCENES = {
   'files-picture': { at: '/files?file=web/logo.png', before: asPicture },
   'files-found': { at: '/files', open: (page) => page.getByRole('textbox', { name: 'Find a file' }).fill('back') },
   'file-open': { at: '/files', open: openFile },
+  'files-edited': { at: '/files', open: steps(openFile, writeIn, allFiles, openBackup, writeIn) },
   'file-comments': { at: '/files', before: withComments, open: steps(openBackup, press('Show 1 comment on line 24')) },
   'file-comment': { at: '/files', before: withComments, open: steps(openBackup, press('Comment on line 12'), (page) => page.getByRole('textbox', { name: 'Comment on line 12' }).fill('Why not next to the entries?')) },
   'file-comments-list': { at: '/files', before: withComments, open: press(/^Comments/) },
