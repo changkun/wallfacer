@@ -2627,11 +2627,6 @@ export interface ProjectSpec {
   path: string;
 }
 
-/** pullComment is a comment that was written. */
-export interface PullComment {
-  html_url: string;
-}
-
 /** A Reading is what agents have found in a pull request, or how far they are. */
 export interface PullReading {
   /** the commit that they read */

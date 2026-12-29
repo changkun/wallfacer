@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 292,
+  "route_count": 290,
   "routes": [
     {
       "method": "GET",
@@ -2614,24 +2614,6 @@
       "pattern": "/api/github/app",
       "name": "SetGitHubApp",
       "description": "Set the GitHub App to connect through, and the address of a GitHub Enterprise Server. Without a client ID the public app is used.",
-      "tags": [
-        "github"
-      ]
-    },
-    {
-      "method": "POST",
-      "pattern": "/api/github/pulls",
-      "name": "GitHubCreatePull",
-      "description": "Create a pull request from head into base; returns the open PR if one already exists for the branch.",
-      "tags": [
-        "github"
-      ]
-    },
-    {
-      "method": "POST",
-      "pattern": "/api/github/comments",
-      "name": "GitHubCreateComment",
-      "description": "Post a conversation comment to a pull request or issue.",
       "tags": [
         "github"
       ]

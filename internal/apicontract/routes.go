@@ -1585,16 +1585,6 @@ var Routes = []Route{
 		Tags:        []string{"github"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/github/pulls", Name: "GitHubCreatePull",
-		Description: "Create a pull request from head into base; returns the open PR if one already exists for the branch.",
-		Tags:        []string{"github"},
-	},
-	{
-		Method: http.MethodPost, Pattern: "/api/github/comments", Name: "GitHubCreateComment",
-		Description: "Post a conversation comment to a pull request or issue.",
-		Tags:        []string{"github"},
-	},
-	{
 		Method: http.MethodGet, Pattern: "/api/linear", Name: "LinearConnection",
 		Description: "The connection to Linear: whether there is a key, and whose it is.",
 		Tags:        []string{"linear"},

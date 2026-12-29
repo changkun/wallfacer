@@ -100,7 +100,6 @@ import type {
   Project,
   ProjectList,
   ProjectSpec,
-  PullComment,
   PullReadingAnswer,
   PullReviews,
   PullToReview,
@@ -157,7 +156,6 @@ import type {
   TaskKind,
   TaskPage,
   TaskPromptEntry,
-  TaskPull,
   TaskPullRequests,
   TaskRecord,
   TaskSearchResult,
@@ -1993,27 +1991,6 @@ export interface Routes {
       name: string;
     };
     answer: GitHubConnection;
-  };
-  /** Create a pull request from head into base; returns the open PR if one already exists for the branch. */
-  'POST /api/github/pulls': {
-    body: {
-      repo: string;
-      base: string;
-      head: string;
-      title: string;
-      body: string;
-      draft?: boolean;
-    };
-    answer: TaskPull;
-  };
-  /** Post a conversation comment to a pull request or issue. */
-  'POST /api/github/comments': {
-    body: {
-      repo: string;
-      number: number;
-      body: string;
-    };
-    answer: PullComment;
   };
   /** The connection to Linear: whether there is a key, and whose it is. */
   'GET /api/linear': {
