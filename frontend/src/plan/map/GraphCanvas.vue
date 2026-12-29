@@ -83,10 +83,13 @@ const names = computed(() => {
   return namesWithRoom(nodes.map((n) => ({ id: n.id, name: n.label, point: spot(n.id), always: weight(n) === 0 })), widthOf.value);
 });
 
+const waiting = computed(() => new Set(props.graph.nodes.filter((n) => n.part === 'waiting').map((n) => n.id)));
+/** How far a node reaches, with its ring if it has one. */
+const reach = (id: string) => radius.value + (waiting.value.has(id) ? 5 : 2);
 function path({ from, to }: GraphEdge): string {
   const [a, b] = [spot(from), spot(to)];
   const way = b.x >= a.x ? 1 : -1;
-  const [x1, x2] = [a.x + way * (radius.value + 1), b.x - way * (radius.value + 3)];
+  const [x1, x2] = [a.x + way * (reach(from) - 1), b.x - way * (reach(to) + 1)];
   const bend = Math.max(24 * view.value.scale, Math.abs(x2 - x1) / 2) * way;
   return `M${x1} ${a.y}C${x1 + bend} ${a.y} ${x2 - bend} ${b.y} ${x2} ${b.y}`;
 }
@@ -136,7 +139,7 @@ const describe = (n: Node) => `${n.kind === 'spec' ? 'Spec' : n.status === 'rout
         >
           <title>{{ describe(n) }}</title>
           <circle class="graph__reach" r="18" />
-          <circle class="graph__ground" :class="{ 'graph__ground--waiting': n.part === 'waiting' }" :r="radius + (n.part === 'waiting' ? 5 : 2)" />
+          <circle class="graph__ground" :class="{ 'graph__ground--waiting': waiting.has(n.id) }" :r="reach(n.id)" />
           <StateGlyph :glyph="n.state.glyph" :share="n.state.share" :away="n.archived" label="" :size="radius * 2" :x="-radius" :y="-radius" />
           <text v-if="names.has(n.id)" class="graph__name"><tspan v-for="(line, i) in names.get(n.id)" :key="i" x="0" :y="BELOW + i * LINE">{{ line }}</tspan></text>
         </g>
