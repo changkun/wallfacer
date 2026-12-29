@@ -15,11 +15,6 @@ analytics/NothingYet.vue: Show all time
 board/ArchivedTasks.vue: Show more left)
 board/AutomationSwitches.vue: Stopped by an error. Retrying soon.
 board/tagBadge.ts: from a routine
-chat/ChatList.vue: Answering New answer
-chat/ChatList.vue: Delete this chat?
-chat/ChatTitle.vue: Delete all messages
-chat/ChatTitle.vue: Delete all messages?
-chat/ProposedTask.vue: Add to board Start
 comments/CommentCard.vue: Send to agent
 comments/LostComments.vue: Show on removed lines
 docs/LocalDocsPage.vue: Open the guide
