@@ -130,6 +130,22 @@ func TestMergesItself_OneIsBroughtUpToDateAtATime(t *testing.T) {
 	}
 }
 
+// Its person has pressed "Sync" while GitHub was asked, and the landing met a conflict.
+func TestMergesItself_NotWhatHasStoppedMeanwhile(t *testing.T) {
+	t.Parallel()
+	f := newShippingFixture(t, byItself)
+	id := f.inPull(t, true)
+	f.pulls[0]["mergeStateStatus"] = "BEHIND"
+	f.onAsked = func() {
+		must(t, f.s.Accept(t.Context(), id, store.Acceptance{By: store.TriggerUser}))
+		must(t, f.s.StopLanding(t.Context(), id, store.LandingStop{Problem: store.ProblemConflict, Text: "There is a conflict."}))
+	}
+	f.look(t)
+	if f.lands(id) {
+		t.Error("the work goes through the line again")
+	}
+}
+
 // Somebody who presses "Merge when ready" expects that it is merged, also where the
 // workspace leaves the merge to a person.
 func TestMergesItself_WhatSomebodyAskedFor(t *testing.T) {

@@ -67,10 +67,15 @@ func (b *Board) mergePull(ctx context.Context, place shipping.Place, s shipping.
 	}
 }
 
-// updatePull has the line bring the newest commit of the branch into a pull request.
+// updatePull has the line bring the newest commit of the branch into a pull request, if the
+// task still waits for its host. A landing that has stopped since it was listed is for its
+// person to decide.
 func (b *Board) updatePull(ctx context.Context, id uuid.UUID, pull github.Pull) {
 	promoteMu.Lock()
 	defer promoteMu.Unlock()
+	if t, err := b.store.GetTask(ctx, id); err != nil || !t.WaitsForHost() {
+		return
+	}
 	if err := b.accept(ctx, b.store, id, store.Acceptance{By: store.TriggerSync}); err != nil && !errors.Is(err, store.ErrNotWaiting) {
 		logger.Handler.WarnContext(ctx, "a pull request is not brought up to date, and is tried again", "task", id, "pull", pull.Number, "error", err)
 	}

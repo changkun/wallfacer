@@ -38,7 +38,8 @@ type shippingFixture struct {
 	queue   map[string]any // of the branch, nil without one
 	auto    bool           // whether the repository lets GitHub merge
 	deploys []map[string]any
-	asked   int // how often GitHub was asked for the state of the branch
+	asked   int    // how often GitHub was asked for the state of the branch
+	onAsked func() // when set, happens while it answers
 	// answers are those to other questions, by their first field.
 	answers map[string]any
 	sent    []map[string]any // with the variables of those questions
@@ -60,6 +61,9 @@ func newShippingFixture(t *testing.T, choice shipchoice.Shipping) *shippingFixtu
 	f.gh.Graph(func(field, _ string, vars map[string]any) any {
 		if field == "viewer" {
 			f.asked++
+			if f.onAsked != nil {
+				f.onAsked()
+			}
 			return f.state(t, vars["asked"].([]any))
 		}
 		f.sent = append(f.sent, vars)
