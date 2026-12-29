@@ -1,18 +1,22 @@
 <script setup lang="ts">
 // What there is to a stop on the way to the branch below its line: the words of git or of a
 // command, and the files that Wallfacer can commit.
+import { ref } from 'vue';
 import type { TaskRecord } from '../../api/types';
-import type { LandingStop } from '../../api/types.gen';
+import type { HookRun, LandingStop } from '../../api/types.gen';
 import CommitChanges from './CommitChanges.vue';
+import HookShown from './HookShown.vue';
 
-defineProps<{ task: TaskRecord; stop: LandingStop }>();
+defineProps<{ task: TaskRecord; stop: LandingStop; /** The hook that has stopped it, which has all of its output. */ by?: HookRun }>();
+const opened = ref(false);
 </script>
 
 <template>
   <div>
-    <details v-if="stop.detail" class="stop__output">
+    <details v-if="stop.detail" class="stop__output" @toggle="opened = true">
       <summary>Output</summary>
-      <pre tabindex="0">{{ stop.detail }}</pre>
+      <HookShown v-if="by && opened" :at="`/tasks/${task.id}/hooks`" :run="by" />
+      <pre v-else-if="!by" tabindex="0">{{ stop.detail }}</pre>
     </details>
     <CommitChanges v-if="stop.uncommitted" :task="task" :uncommitted="stop.uncommitted" />
   </div>

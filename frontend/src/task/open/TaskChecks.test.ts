@@ -176,6 +176,31 @@ test('a merge that was stopped stands before what was checked, with the words of
   expect(server.sent('POST /tasks/t1/done')).toEqual([{}]);
 });
 
+test('a check that stops the merge is one line, with all of its output, and goes to the agent or is tried again', async () => {
+  const failed: HookRun = { ...aRun('make check', 'failed'), moment: 'landing' };
+  const stop = { problem: 'check' as const, text: '`make check` fails with the work on main of tally. The agent tried 3 times.', detail: 'the end' };
+  const { server, store } = await open({}, { ...stopped(stop), hooks: [failed] }, {
+    'GET /tasks/{id}/hooks/{run}/output': new Response('the beginning\nthe end'), 'POST /tasks/t1/done': { status: 'ok' }, [FEEDBACK]: { status: 'ok' },
+  });
+  expect(rows()).toEqual(['make check fails with the work on main of tally. The agent tried 3 times.']);
+  await press('Output');
+  expect(textsIn(document.querySelector('details[open]')!)).toContain('the beginning');
+  await press('Fix');
+  expect(server.sent(FEEDBACK)).toEqual([{ message: `Put this right, and check that it holds:\n\n- ${stop.text}` }]);
+  await press('Retry merge');
+  expect(server.sent('POST /tasks/t1/done')).toEqual([{}]);
+
+  // The agent can do nothing about a command that could not run.
+  store.put(aTask({ id: 't1', status: 'waiting', ...stopped({ ...stop, text: 'The check `make check` could not run.' }), hooks: [{ ...failed, outcome: 'impossible' }] }));
+  await settle();
+  expect(rows()).toEqual(['The check make check could not run.']);
+  expect(() => control('Fix')).toThrow();
+  // Each problem of a review stays a line of its own.
+  store.put(aTask({ id: 't1', status: 'waiting', ...stopped({ ...stop, text: 'The work does not pass the review.' }), hooks: [{ ...failed, name: 'Review', kind: 'review' }] }));
+  await settle();
+  expect(rows()).toHaveLength(2);
+});
+
 test('what was stopped is no merge where the workspace opens pull requests, and waits for the hooks that are allowed first', async () => {
   const { workspace } = aWorkspace('one', ['/srv/app']);
   openWorkspace('one', ['/srv/app'], { workspace: { ...workspace, shipping: { ...workspace.shipping, land: 'pull' } } });

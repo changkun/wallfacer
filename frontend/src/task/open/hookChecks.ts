@@ -15,6 +15,7 @@ import HookShown from './HookShown.vue';
 import ProblemShown from './ProblemShown.vue';
 import { problemsOf } from './problems';
 import ReviewFound from './ReviewFound.vue';
+import { stoppedBy } from './toSettle';
 import { loadVerdict, useReviewerMark } from './verdicts';
 
 const [shown, found, problem] = [markRaw(HookShown), markRaw(ReviewFound), markRaw(ProblemShown)];
@@ -105,7 +106,7 @@ export function useHookChecks(task: () => TaskRecord): CheckSource {
   }
 
   return {
-    checks: computed(() => (task().hooks ?? []).filter(isCheck).sort((a, b) => MOMENTS.indexOf(a.moment) - MOMENTS.indexOf(b.moment)).flatMap((run, _, all) => checksOf(run, all))),
+    checks: computed(() => (task().hooks ?? []).filter((r) => isCheck(r) && r !== stoppedBy(task())).sort((a, b) => MOMENTS.indexOf(a.moment) - MOMENTS.indexOf(b.moment)).flatMap((run, _, all) => checksOf(run, all))),
     of: verdicts,
     room: () => ({ open: refusing.value.reduce((n, r) => n + (r.problems ?? 1), 0), rest: 0 }),
   };

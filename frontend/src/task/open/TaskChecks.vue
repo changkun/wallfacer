@@ -71,9 +71,9 @@ const fixable = computed(() => (waiting.value ? open.value.filter((c) => c.fix) 
     <div v-if="waits && openLines" class="coming" :style="{ '--lines': openLines }"><LoadingLines :lines="openLines" /></div>
     <CheckList v-else-if="open.length" :checks="open" :label="title" :plain="ahead">
       <template #step="{ check }">
+        <button v-if="waiting && check.fix" type="button" class="btn quiet" :class="{ 'at-end': !check.step }" title="Send to the agent" :disabled="fixing.busy()" @click="fixing.run([check])">Fix</button>
         <button v-if="check.step" type="button" class="btn quiet at-end" :title="check.step.title" :disabled="actions.busy(task)" @click="actions.run(task, check.step.id)">{{ check.step.label }}</button>
-        <button v-else-if="waiting && check.fix" type="button" class="btn quiet at-end" title="Send to the agent" :disabled="fixing.busy()" @click="fixing.run([check])">Fix</button>
-        <RunAgain v-else-if="check.again" class="at-end" :again="check.again" />
+        <RunAgain v-else-if="check.again && !check.fix" class="at-end" :again="check.again" />
       </template>
     </CheckList>
   </OpenSection>

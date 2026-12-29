@@ -191,6 +191,10 @@ details[open] > .check .check__rest {
 .checks > li.checks__named:has(> .check__step > button) {
   --step: 92px;
 }
+/* And one of one word before it. */
+.checks > li.checks__named:has(> .check__step > button + button) {
+  --step: 134px;
+}
 @media (max-width: 860px) {
   .checks {
     --line: 22px;
@@ -201,6 +205,14 @@ details[open] > .check .check__rest {
   }
   .checks > li.checks__named:has(> .check__step > button) {
     --step: 104px;
+  }
+  /* Two of them leave no room for the words, so they stand below. */
+  .checks > li.checks__named:has(> .check__step > button + button) {
+    --step: 0px;
+  }
+  .check__step:has(> button + button) {
+    position: static;
+    margin-left: calc(-1 * var(--beside));
   }
 }
 </style>
