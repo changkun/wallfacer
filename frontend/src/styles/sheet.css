@@ -2,6 +2,23 @@
    The text of a task or the title of an event, under it what is set for it, and at the foot
    one line with all that can be added and the button that sends. See AppDialog paper. */
 
+/* What a person types is in a box, so that it is seen where to type. What is chosen has none. */
+.sheet-box {
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r-lg);
+  background: var(--bg-card);
+  transition: border-color var(--dur-hover);
+}
+.title-field + .files-field {
+  margin-top: 8px;
+}
+.sheet-box:hover,
+.sheet-box:focus-within {
+  border-color: var(--ink-4);
+}
+
 /* A row for each value: the names under each other and the values under each other, on the
    edge of the text. A row that opens something is pressed anywhere on it. */
 .options {
@@ -39,6 +56,11 @@
 }
 .option--lines > .option__name {
   line-height: var(--h-control);
+}
+/* In a row, a text is a value like the others, and the row shows that it is being typed. */
+.option:hover:has(textarea, input[type="text"], .md-field),
+.option:focus-within:has(textarea, input[type="text"], .md-field) {
+  background: var(--bg-hover);
 }
 /* The row is what is pressed and seen; a field in it is only its value. */
 .option .field,

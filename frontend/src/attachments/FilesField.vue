@@ -176,7 +176,7 @@ defineExpose({
   outline-offset: 6px;
 }
 .files-field--sheet .files-field__list {
-  padding: 2px 0 10px;
+  padding: 8px 0 0;
 }
 .files-field__error {
   margin: 6px 0 0;

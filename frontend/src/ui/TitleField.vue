@@ -1,25 +1,20 @@
 <script setup lang="ts">
-// The name of what is written in a window, above its text and without a frame.
+// The name of what is written on a sheet, above its text.
 defineProps<{ label: string }>();
 const title = defineModel<string>({ required: true });
 </script>
 
 <template>
-  <input v-model="title" type="text" class="title-field" :aria-label="label" :placeholder="label" autocomplete="off">
+  <input v-model="title" type="text" class="title-field sheet-box" :aria-label="label" :placeholder="label" autocomplete="off">
 </template>
 
 <style scoped>
 .title-field {
-  box-sizing: border-box;
   width: 100%;
-  min-height: var(--h-control);
-  padding: 0;
-  border: none;
-  background: none;
+  min-height: calc(var(--h-control) + 8px);
   color: var(--ink);
   font: inherit;
-  font-size: var(--fs-lg);
-  font-weight: var(--fw-medium);
+  font-size: var(--fs-base);
   text-overflow: ellipsis;
   outline: none;
 }

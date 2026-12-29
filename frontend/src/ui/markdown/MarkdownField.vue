@@ -247,7 +247,7 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
     </div>
     <FormatBar v-else-if="tools && !sheet" class="md-field__tools" :on="formats" @use="use" />
     <AppMenu v-if="oneMenu && !sheet" :items="more" label="Add" icon="add" align="start" button-class="icon-btn md-field__add" @select="add" />
-    <div ref="host" class="md-field__text" :style="{ '--rows': rows }" @focusin="focused = true" />
+    <div ref="host" class="md-field__text" :class="{ 'sheet-box': sheet }" :style="{ '--rows': rows }" @focusin="focused = true" />
     <div class="md-field__under"><slot name="under" /></div>
     <div v-if="!plain && (!onTop || sources.length || $slots.default)" :class="sheet ? 'sheet-bar' : 'prompt-box__bar'">
       <template v-if="!oneLine">
@@ -378,9 +378,12 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
   min-height: 0;
   padding: calc((var(--h-control) - 1.5em) / 2) 0;
 }
-/* The text of a sheet is as high as it is, and the line at the foot is where the sheet ends. */
+/* The text of a sheet has the room that nothing else takes, and the line at the foot is where the sheet ends. */
 .md-field--sheet > .md-field__text {
-  flex: none;
+  flex: 1 0 auto;
+}
+.md-field--sheet > .md-field__text :deep(.cm-editor .cm-content) {
+  padding: 10px 0;
 }
 .md-field__inline {
   flex: none;

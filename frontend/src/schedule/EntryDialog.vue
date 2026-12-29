@@ -155,9 +155,6 @@ function onKeydown(e: KeyboardEvent) {
   flex-direction: column;
   font-size: var(--fs-base);
 }
-.entry-form > .title-field {
-  margin-bottom: -4px;
-}
 .entry-form__text {
   padding-block: calc((var(--h-control) - 1.5em) / 2) !important;
   line-height: 1.5;

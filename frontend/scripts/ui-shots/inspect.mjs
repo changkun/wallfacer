@@ -361,11 +361,13 @@ export function inspect({ foreign }) {
   }
   if (sizes.size > 4) found.push(`a page has ${sizes.size} sizes of text: ${[...sizes].sort(([a], [b]) => a - b).map(([size, el]) => `${size}px ${describe(el)}`).join(', ')}`);
 
-  // 12. A sheet is the field: nothing on it that is written or chosen has a frame of its own.
+  // 12. What is typed on a sheet is in a box, so that it is seen where to type, and nothing in or
+  //     beside it has a second one.
   const sheet = document.querySelector('.sheet-bar')?.closest('[role=dialog]');
   if (sheet && top.contains(sheet)) {
     const framed = (el) => ['Top', 'Right', 'Bottom', 'Left'].every((side) => parseFloat(style(el)[`border${side}Width`]) > 0 && rgba(style(el)[`border${side}Color`])[3] > 0.05);
-    for (const el of all.filter((e) => e.matches('input:not([type=checkbox], [type=radio]), textarea, [role=textbox], [role=combobox], .field, .markdown-field, .select-button') && framed(e))) say('a field on a sheet has a frame', el);
+    if (!all.some((e) => e.matches('.sheet-box') && framed(e))) say('it is not seen where to type on a sheet', sheet);
+    for (const el of all.filter((e) => !e.matches('.sheet-box') && e.matches('input:not([type=checkbox], [type=radio]), textarea, [role=textbox], [role=combobox], .field, .prompt-box, .select-button') && framed(e))) say('a value on a sheet has a frame', el);
   }
 
   const ids = new Map();

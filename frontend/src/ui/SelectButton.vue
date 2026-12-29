@@ -14,7 +14,7 @@ const props = withDefaults(defineProps<{
   list?: string;
   /** Without a frame, for the content of a page: words and an arrow. */
   small?: boolean;
-  /** The name of a row, see styles/options.css. */
+  /** The name of a row, see styles/sheet.css. */
   row?: string;
   /** What a press opens. */
   opens?: 'listbox' | 'dialog';
