@@ -76,6 +76,8 @@ const entries = computed(() => [
   ...eventEntries(schedule.data.value ?? { calendars: [], events: [] }), ...taskEntries(tasks.tasks), ...runEntries(shownRuns.value, tasks.tasks),
 ]);
 
+const lastDay = computed(() => { const day = addDays(today.value, KNOWN_DAYS - 1); return date(day, day); });
+
 const shown = ref(DAYS);
 const agendaEnd = computed(() => addDays(today.value, Math.min(shown.value, KNOWN_DAYS)));
 /** When the first entry begins that the agenda does not show yet. */
@@ -174,7 +176,7 @@ function saved(at: number, event?: EditableEvent) {
                 See your meetings here. <RouterLink class="btn sm" :to="CALENDARS" aria-label="Connect calendar">Connect</RouterLink>
               </p>
               <button v-if="Number.isFinite(next)" type="button" class="btn quiet" @click="showMore">More</button>
-              <p v-else class="schedule__end">No more events until {{ date(addDays(today, KNOWN_DAYS - 1), now) }}.</p>
+              <p v-else class="schedule__end">No more events until {{ lastDay }}.</p>
             </template>
           </LoadState>
         </div>

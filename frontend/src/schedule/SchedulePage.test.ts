@@ -10,6 +10,7 @@ import { readPermission } from '../lib/notifications';
 import { useTaskStore } from '../stores/tasks';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useDialogStore } from '../ui/dialog';
+import AgendaView from './AgendaView.vue';
 import SchedulePage from './SchedulePage.vue';
 
 const today = startOfDay(Date.now());
@@ -37,7 +38,7 @@ async function open<Call extends string>(events: PlannedEvent[], answers?: Answe
   const page = await show(SchedulePage, { pinia, at: address });
   return { ...page, server };
 }
-const days = () => [...document.querySelectorAll('section h2')].map((h) => wordsOf(h.parentElement!));
+const days = () => [...document.querySelectorAll('section h2')].map((heading) => wordsOf(heading.closest('section')!));
 const details = () => document.querySelector<HTMLElement>('aside:not([aria-label="For you"])')!;
 
 test('the agenda has the next days with what takes place, and today even when nothing does', async () => {
@@ -45,8 +46,8 @@ test('the agenda has the next days with what takes place, and today even when no
     tasks: [aTask({ id: 't1', title: 'Tidy up', status: 'backlog', scheduled_at: withOffset(at(1, 8)) })],
   });
   expect(days()).toHaveLength(3);
-  expect(days()[0]).toMatch(/^Today .*No events today\.$/);
-  expect(days()[1]).toMatch(new RegExp(`^Tomorrow .*${time(at(1, 8))} ?Tidy up ?Task starts ?${times(at(1, 10), at(1, 11))} ?Review`));
+  expect(days()[0]).toMatch(/^Today ?.*No events today\.$/);
+  expect(days()[1]).toMatch(new RegExp(`^Tomorrow ?.*${time(at(1, 8))} ?Tidy up ?Task starts ?${times(at(1, 10), at(1, 11))} ?Review`));
   expect(days()[2]).toContain('Busy');
 });
 
@@ -54,7 +55,7 @@ test('the agenda marks what is planned for an event', async () => {
   const plan = { calendar: 'own', uid: 'e1', workspace: 'one' };
   await open([anEvent({ title: 'All', plan: { ...plan, remind: 0, write_up: true, task: 'Do it.' } }), anEvent({ uid: 'e2', title: 'None' })]);
   const marks = (title: string) => [...control(new RegExp(title)).querySelectorAll('[role="img"]')];
-  expect(marks('All').map((mark) => mark.getAttribute('aria-label'))).toEqual(['Reminder', 'Notes', 'Starts a task']);
+  expect(marks('All').map((mark) => mark.getAttribute('aria-label'))).toEqual(['Notes', 'Starts a task']);
   expect(marks('None')).toEqual([]);
   // The row has one column for them, so more than one element would begin a second line.
   expect(control(/All/).lastElementChild!.contains(marks('All')[0])).toBe(true);
@@ -66,6 +67,27 @@ const anItem = (over: Partial<Day['waiting'][number]> = {}) => ({
 });
 const called = (id: string, name: string) => ({ ...aWorkspace(id, ['/srv/app']).workspace, name });
 const group = (name: string) => document.querySelector<HTMLElement>(`section[aria-label="${name}"]`);
+
+test('on a phone a row of the agenda has the start and the name', async () => {
+  windowIs(390);
+  await open([anEvent({ place: 'Room 4', title: 'Quarterly review with the whole team' }), anEvent({ uid: 'e2', title: 'Party', start: withOffset(at(1, 22)), end: withOffset(at(2, 1)) })], {}, {
+    tasks: [aTask({ id: 't1', title: 'Tidy up', status: 'backlog', scheduled_at: withOffset(at(40, 8)) })],
+  });
+  await press('More');
+  const rows = () => [...document.querySelectorAll('.agenda-row')].map(wordsOf);
+  const start = (ms: number) => time(ms).replace(/\s/g, '.');
+  expect(rows()).toEqual([
+    expect.stringMatching(new RegExp(`^${start(at(1, 10))} ?Quarterly review with the whole team$`)), expect.stringMatching(new RegExp(`^${start(at(1, 22))} ?Party$`)),
+    expect.stringMatching(new RegExp(`^${start(at(2, 0))} ?Party$`)), expect.stringMatching(new RegExp(`^${start(at(40, 8))} ?Tidy up$`)),
+  ]);
+});
+
+test('a day of the agenda has no year, also when the next one begins', async () => {
+  const newYear = new Date(2027, 0, 1).getTime();
+  const entry = { key: 'e', title: 'Brunch', start: newYear, end: addDays(newYear, 1), allDay: true };
+  await show(AgendaView, { props: { entries: [entry], from: addDays(newYear, -1), to: addDays(newYear, 1), now: addDays(newYear, -1), chosen: '' } });
+  expect(days()).toEqual([expect.stringMatching(/^Today ?Dec 31/), expect.stringMatching(/^Tomorrow ?Jan 1 ?All day/)]);
+});
 
 const merged = (n: number) => Array.from({ length: n }, (_, i) => anItem({ title: `Change ${i + 1}`, text: '', path: `/board?task=l${i + 1}`, task: undefined }));
 const glyphs = (of: Element) => [...of.querySelectorAll<SVGElement>('.glyph')].map((g) => g.style.color);
@@ -663,7 +685,7 @@ test('the agenda goes on with the next day that has something, and says when not
   await press('More');
   expect(document.body.textContent).toContain('Far away');
   expect(() => control('More')).toThrow();
-  expect(document.body.textContent).toContain(`No more events until ${date(at(60, 0))}.`);
+  expect(document.body.textContent).toContain(`No more events until ${date(at(60, 0), at(60, 0))}.`);
 });
 
 const audit = (over: Partial<Task> = {}) => aTask({ id: 'r1', kind: 'routine', title: 'Audit', routine_enabled: true, routine_daily: { at: '09:00', days: [], zone: 'UTC' }, ...over });
@@ -678,7 +700,7 @@ test('the agenda has the next run of each routine, and follows what is changed a
   runs = [run(3)];
   useTaskStore().replace([audit({ routine_daily: { at: '09:00', days: [3], zone: 'UTC' } })]);
   await settle();
-  expect(days().filter((day) => day.includes('Audit'))).toEqual([expect.stringContaining(date(at(3, 0)))]);
+  expect(days().filter((day) => day.includes('Audit'))).toEqual([expect.stringContaining(date(at(3, 0), at(3, 0)))]);
 });
 
 test('the week has every run of a routine', async () => {
