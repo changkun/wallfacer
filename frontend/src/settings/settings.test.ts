@@ -8,7 +8,8 @@ import { usePrefsStore } from '../stores/prefs';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useToastStore } from '../ui/toast';
 import { useUiStore } from '../stores/ui';
-import { alerts, aWorkspace, control, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, type Answers } from '../../tests/page';
+import { alerts, aWorkspace, control, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, wordsOf, type Answers } from '../../tests/page';
+import { pagesOf } from '../../tests/settings';
 import SettingsPage from './SettingsPage.vue';
 
 const ENV = {
@@ -154,14 +155,14 @@ it('has its pages in groups at the side, each with an address of its own', async
   const { router } = await open('/settings?tab=nothing');
   const list = document.querySelector<HTMLElement>('nav[aria-label="Settings"]')!;
   const current = () => list.querySelector('[aria-current="page"]')!.textContent;
-  expect([...list.querySelectorAll('h2')].map((h) => h.textContent)).toEqual(['General', 'Connections', 'This computer']);
+  expect([...list.querySelectorAll('h2')].map(wordsOf)).toEqual(['Preferences', 'app', 'Connections', 'This computer']);
   expect([current(), document.querySelector('h1')!.textContent], 'a name that no page has opens the first').toEqual(['Execution', 'Execution']);
   await press('Backup', list);
   expect(router.currentRoute.value.fullPath).toBe('/settings?tab=backup');
   expect([current(), document.querySelector('h1')!.textContent]).toEqual(['Backup', 'Backup']);
 });
 
-it('says of which workspace the numbers of Analytics are, and asks for them again at each look', async () => {
+it('has the numbers of the open workspace under its name, and asks for them again at each look', async () => {
   let spent = 2;
   const { server } = await open('/settings?tab=models', { 'GET /stats': () => ({
     total_cost_usd: spent, total_input_tokens: 1, total_output_tokens: 1, total_cache_read_tokens: 0, total_cache_creation_tokens: 0, task_count: 1,
@@ -170,7 +171,8 @@ it('says of which workspace the numbers of Analytics are, and asks for them agai
   const head = () => document.querySelector('header')!.textContent;
   expect(head()).toBe('Models');
   await press('Analytics');
-  expect(head()).toBe('AnalyticsWorkspace app');
+  expect(head()).toBe('Analytics');
+  expect(pagesOf('app')).toContain('Analytics');
   expect(document.body.textContent).toContain('$2.00');
   await press('Models');
   spent = 3;

@@ -5,7 +5,6 @@ import type { Coming } from './facts';
 import { aChange, aPage, aPull, aRepository, commit, minutesAgo, openShipping as open, work } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
 import { useTaskStore } from '../stores/tasks';
-import { useUiStore } from '../stores/ui';
 import { useDialogStore } from '../ui/dialog';
 import { useToastStore } from '../ui/toast';
 
@@ -256,8 +255,7 @@ test('a page that could not be loaded is not called empty', async () => {
 test('a workspace without a repository says so, and opens its folders', async () => {
   await open(aPage({ repositories: [] }));
   expect(document.body.textContent).toContain('No folder of this workspace is a git repository');
-  await press('Folders…');
-  expect(useUiStore().editWorkspaceId).toBe('one');
+  expect(control('Folders…').getAttribute('href')).toBe('/settings?tab=workspace');
 });
 
 test('the page is asked again while it is seen, and when a task moves on', async () => {
@@ -343,14 +341,13 @@ test('a command that failed leaves the dialog open with what it printed', async 
 });
 
 test('a release waits for the hooks that would follow it to be allowed', async () => {
-  await open(aPage(), { 'POST /shipping/release': new Refusal(409, 'The hooks of this repository are not allowed yet.', 'hooks_not_allowed') });
+  const { router } = await open(aPage(), { 'POST /shipping/release': new Refusal(409, 'The hooks of this repository are not allowed yet.', 'hooks_not_allowed') });
   await press('Release…');
   await press('Release v0.7.1');
   expect(alerts().join()).toContain('tally was not released. The hooks of this repository are not allowed yet.');
   await press('Allow hooks…');
   expect(document.querySelector('[role="dialog"]')).toBeNull();
-  const { editWorkspaceId, hooksToRead } = useUiStore();
-  expect([editWorkspaceId, hooksToRead]).toEqual(['one', '/code/tally']);
+  expect([router.currentRoute.value.path, router.currentRoute.value.query]).toEqual(['/settings', { tab: 'hooks', repository: '/code/tally' }]);
 });
 
 test('a release that is made all the same says what went wrong after it', async () => {

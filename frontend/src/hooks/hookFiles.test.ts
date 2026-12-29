@@ -1,11 +1,11 @@
 // The hooks that a repository brings in its file, and how a person allows them.
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { HookFile, Hooks } from '../api/types.gen';
-import WorkspaceDialog from '../shell/WorkspaceDialog.vue';
-import { useUiStore } from '../stores/ui';
+import { hookFileLink, workspaceSettings } from '../lib/links';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { joined } from '../../tests/organizations';
 import { alerts, aWorkspace, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
+import { goTo, Settings } from '../../tests/settings';
 import { sectionsOf } from './hookFiles';
 
 let pinia: ReturnType<typeof stores>;
@@ -16,15 +16,15 @@ const ANSWER = 'PUT /hooks/trust';
 const fileOf = (more: Partial<HookFile> = {}): HookFile => ({ folder: '/srv/api', hash: 'h1', state: 'asks', hooks: { landing: [{ run: 'make check' }] }, ...more });
 
 /** Opens the settings of a workspace whose repositories bring files, and gives what is sent. */
-async function settings(file: HookFile, { folders = ['/srv/api'], hooks = {}, hooks_of = {}, answer = () => null as unknown }: {
-  folders?: string[]; hooks?: Hooks; hooks_of?: Record<string, Hooks>; answer?: (now: HookFile) => unknown;
+async function settings(file: HookFile | Refusal, { folders = ['/srv/api'], hooks = {}, hooks_of = {}, answer = () => null as unknown, at = workspaceSettings('hooks') }: {
+  folders?: string[]; hooks?: Hooks; hooks_of?: Record<string, Hooks>; answer?: (now: HookFile) => unknown; at?: ReturnType<typeof hookFileLink>;
 } = {}) {
   const two = { ...aWorkspace('two', folders).workspace, hooks, hooks_of };
   openWorkspace('two', folders, { workspace: two });
   useWorkspacesStore().workspaces = [two];
-  let [now, workspace] = [file, two];
+  let [now, workspace] = [file as HookFile, two];
   const server = serve({
-    'GET /api/organizations': joined([]), 'GET /hooks/proposals': { hooks: [] }, 'GET /hooks': () => ({ files: [now] }), 'GET ': () => ({ ...aWorkspace('two', folders), workspace }),
+    'GET /api/organizations': joined([]), 'GET /hooks/proposals': { hooks: [] }, 'GET /hooks': () => (file instanceof Refusal ? file : { files: [now] }), 'GET ': () => ({ ...aWorkspace('two', folders), workspace }),
     [PUT]: (body: object) => (workspace = { ...workspace, ...body }),
     [ANSWER]: (body: { answer: 'allowed' | 'never' }) => {
       const refused = answer(now);
@@ -33,10 +33,9 @@ async function settings(file: HookFile, { folders = ['/srv/api'], hooks = {}, ho
       return { status: 'ok' };
     },
   });
-  await show(WorkspaceDialog, { pinia });
-  useUiStore().editWorkspaceId = 'two';
-  await settle();
-  return { server, becomes: (next: HookFile) => { now = next; } };
+  const { path, query } = at;
+  const { router } = await show(Settings, { pinia, at: `${path}?${new URLSearchParams(query as Record<string, string>)}` });
+  return { server, router, becomes: (next: HookFile) => { now = next; } };
 }
 /** The texts of an element and of what is in it, with a space between them. */
 function texts(el: Element): string {
@@ -59,13 +58,13 @@ it('shows all that the file has run, and allows it by one press', async () => {
       landing: [{ run: long }],
     },
   }), { hooks: { landing: [{ run: 'mine' }] } });
-  expect(texts(row())).toBe('neutron.yaml Read and allow');
+  expect(texts(row())).toBe('neutron.yaml Allow…');
   expect(at('Before merging')).toBe('Not allowed yet');
   expect(part()).toBeNull();
 
   await press(/^neutron\.yaml/);
   expect(lines()).toEqual([
-    'npm ci Name: Harmless Working directory: web Windows command: del /q * Rerun if changed: package-lock.json, web/.npmrc Time limit: 1h 30m',
+    'npm ci Name: Harmless Working directory: web Windows command: del /q * Watched files: package-lock.json, web/.npmrc Time limit: 1h 30m',
     'Agent Look at every new option. Then write a test. File access: Read and write Model: opus',
     'Agent Only read. File access: Read-only',
     long,
@@ -108,7 +107,7 @@ it('finds the difference of two lists also when only the order is another one', 
 it('leaves the file out for good, and takes it up again', async () => {
   const { server } = await settings(fileOf(), { hooks: { landing: [{ run: 'mine' }] } });
   await press(/^neutron\.yaml/);
-  await press('Never for this repository');
+  await press('Ignore');
   expect(server.sent(ANSWER)).toEqual([{ folder: '/srv/api', hash: 'h1', answer: 'never' }]);
   expect(texts(row())).toBe('neutron.yaml Ignored');
   expect(at('Before merging')).toBe('mine');
@@ -131,8 +130,8 @@ it('says why a file cannot be used, and does not offer to allow it', async () =>
   expect(texts(row())).toBe('neutron.yaml Not valid');
   expect(at('After checkout')).toBe('Not allowed yet');
   await press(/^neutron\.yaml/);
-  expect(texts(part()!)).toBe('neutron.yaml is not valid YAML, see line 2. Never for this repository'); // and not that all of it was removed
-  expect([...part()!.querySelectorAll('button')].map(wordsOf)).toEqual(['Never for this repository']);
+  expect(texts(part()!)).toBe('neutron.yaml is not valid YAML, see line 2. Ignore'); // and not that all of it was removed
+  expect([...part()!.querySelectorAll('button')].map(wordsOf)).toEqual(['Ignore']);
 });
 
 it('has a list of the person for one moment in place of that of the file, until it is reset', async () => {
@@ -156,24 +155,38 @@ it('names the repository where there are several, and shows its lists only for i
   expect(at('Before merging')).toBe('make check');
 });
 
-it('opens the file that a notice or a card leads to', async () => {
+it('opens the file that a notice or a card leads to, also when its page is there already', async () => {
   const shown = vi.spyOn(Element.prototype, 'scrollIntoView');
-  useUiStore().hooksToRead = '/srv/api';
-  await settings(fileOf());
+  const { router } = await settings(fileOf(), { at: hookFileLink('/srv/api') });
   expect(part()).not.toBeNull();
-  expect(shown.mock.contexts).toContain(part()); // the settings above it are longer than a screen
+  expect(shown.mock.contexts).toContain(part()); // it can end below the window
   expect(document.activeElement).toBe(row());
-  await press('Done');
-  expect(useUiStore().hooksToRead).toBe('');
+  await press('Allow');
+  expect(part()).toBeNull();
+  await router.push(hookFileLink('/srv/api'));
+  await settle();
+  expect(part()).not.toBeNull();
 });
 
-it('says when the files could not be loaded', async () => {
-  const { server } = await settings(fileOf());
-  server.answers({ 'GET /hooks': new Refusal(500, 'The hooks of a repository could not be read.') });
-  useUiStore().editWorkspaceId = null;
+it('has the open file in the address, until another page is opened', async () => {
+  const { router } = await settings(fileOf());
+  await press(/^neutron\.yaml/);
+  expect(router.currentRoute.value.query).toEqual({ tab: 'hooks', repository: '/srv/api' });
+  await press(/^neutron\.yaml/);
+  expect(router.currentRoute.value.query).toEqual({ tab: 'hooks' });
+  await press(/^neutron\.yaml/);
+  goTo('two', 'General');
   await settle();
-  useUiStore().editWorkspaceId = 'two';
+  goTo('two', 'Hooks');
   await settle();
+  expect(part()).toBeNull();
+});
+
+it('says when the files could not be loaded, and has them after another try', async () => {
+  const { server } = await settings(new Refusal(500, 'The hooks of a repository could not be read.'));
   expect(alerts()[0]).toContain('The hooks could not be loaded. The hooks of a repository could not be read.');
   expect(document.querySelector('[aria-label="Before merging"]')).toBeNull();
+  server.answers({ 'GET /hooks': { files: [fileOf()] } });
+  await press('Try again');
+  expect(texts(row())).toBe('neutron.yaml Allow…');
 });

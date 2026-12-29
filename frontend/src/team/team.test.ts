@@ -7,10 +7,10 @@ import { anOrganization, chess, joined } from '../../tests/organizations';
 import { aFile, aKept, drop as dropFiles, keeping, listed } from '../../tests/files';
 import { alerts, aWorkspace, control, FakeStream, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, together, wordsOf, type Answers, type Said } from '../../tests/page';
 import { SEARCH, withProjects } from '../../tests/projects';
+import { openPage, pagesOf, Settings } from '../../tests/settings';
 import { aTask, historyOf } from '../../tests/task';
 import BoardPage from '../board/BoardPage.vue';
 import { useBoardStore } from '../board/board';
-import WorkspaceDialog from '../shell/WorkspaceDialog.vue';
 import WorkspaceMenu from '../shell/WorkspaceMenu.vue';
 import { useLiveTasks } from '../shell/useLiveTasks';
 import { useProjectsStore } from '../projects/projects';
@@ -25,9 +25,9 @@ import Toaster from '../ui/Toaster.vue';
 import OpenBoardDialog from './OpenBoardDialog.vue';
 
 const Page = {
-  components: { BoardPage, TaskDialogs, ConfirmDialog, Toaster, WorkspaceDialog, WorkspaceMenu, OpenBoardDialog },
+  components: { BoardPage, TaskDialogs, ConfirmDialog, Toaster, WorkspaceMenu, OpenBoardDialog },
   setup() { useLiveTasks(); },
-  template: '<WorkspaceMenu :collapsed="false" /><BoardPage /><TaskDialogs /><WorkspaceDialog /><OpenBoardDialog /><ConfirmDialog /><Toaster />',
+  template: '<WorkspaceMenu :collapsed="false" /><BoardPage /><TaskDialogs /><OpenBoardDialog /><ConfirmDialog /><Toaster />',
 };
 
 let pinia: ReturnType<typeof stores>;
@@ -53,10 +53,10 @@ const about = together({
   'GET /tasks/{id}/oversight': { status: 'pending' }, 'GET /tasks/{id}/pr': { repositories: [], offered: false },
   'GET /tasks/{id}/shipping': { ways: [] }, 'GET /tasks/{id}/review/transcript': { session_id: '', running: false, forks: [] },
 });
-async function open<Call extends string>(tasks: Task[], view: SharedBoardView | null, answers?: Answers<Call>, at = '/board') {
+async function open<Call extends string>(tasks: Task[], view: SharedBoardView | null, answers?: Answers<Call>, at = '/board', shown: object = Page) {
   const server = serve({ 'GET /api/team/boards': { boards: [] }, 'GET /api/organizations': joined() }, answers);
   useTaskStore().replace(tasks);
-  const page = await show(Page, { pinia, at });
+  const page = await show(shown, { pinia, at });
   stream().begin();
   stream().send('snapshot', tasks);
   await says(view);
@@ -346,14 +346,13 @@ describe('a new task', () => {
 });
 
 describe('the settings of a workspace', () => {
+  const Following = { components: { Settings }, setup() { useLiveTasks(); }, template: '<Settings />' };
   const ofAcme = { ...aWorkspace('one', ['/srv/app']).workspace, organization: anOrganization().id };
   const settings = async <Call extends string>(more: Partial<ReturnType<typeof aWorkspace>['workspace']>, view: SharedBoardView | null, answers?: Answers<Call>) => {
     const list = useWorkspacesStore();
     list.workspaces = [{ ...ofAcme, ...more }];
     // The server goes on with what it has answered to the last change, which the list has taken.
-    const { server } = await open([], view, together({ 'GET /hooks': { files: [] }, 'GET /': () => ({ ...aWorkspace('one', ['/srv/app']), workspace: list.workspaces[0] }) }, answers));
-    useUiStore().editWorkspaceId = 'one';
-    await settle();
+    const { server } = await open([], view, together({ 'GET /hooks': { files: [] }, 'GET /': () => ({ ...aWorkspace('one', ['/srv/app']), workspace: list.workspaces[0] }) }, answers), '/settings?tab=team', Following);
     return server;
   };
   const team = () => document.querySelector('section[aria-label="Team"]');
@@ -362,7 +361,7 @@ describe('the settings of a workspace', () => {
     const server = await settings({}, null, { 'POST /team': { ...ofAcme, team_board: 'app' } });
     await press('Share…', team()!);
     expect(wordsOf(dialog())).toContain('are stored on https://team.example.com');
-    await press('Share board', dialog());
+    await press('Share', dialog());
     expect(server.sent('POST /team')).toEqual([{}]);
     expect(wordsOf(team()!)).toContain('Team board');
   });
@@ -373,30 +372,32 @@ describe('the settings of a workspace', () => {
     await press(/^Owner/, team()!);
     expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['Acme Its rules apply, and its members see comments on specs', 'Chess club Its rules apply, and its members see comments on specs', 'Only you']);
     await pick(/^Chess club/);
-    expect(wordsOf(team()!)).toContain('Share this board with Chess club');
+    expect(wordsOf(team()!)).toMatch(/Team board ?Share…/);
     await press(/^Owner/, team()!);
     await pick('Only you');
     expect(server.sent('PUT /api/workspaces/one')).toEqual([{ organization: chess().id }, { organization: '' }]);
     expect(wordsOf(team()!)).toMatch(/Owner ?Only you/);
-    expect(wordsOf(team()!)).not.toContain('Share this board');
+    expect(wordsOf(team()!)).not.toContain('Team board');
   });
 
   it('keep whose it is while it shows a board of the team', async () => {
     await settings({ team_board: 'app' }, aView([]));
     expect((control(/^Owner/, team()!) as HTMLButtonElement).disabled).toBe(true);
-    expect(wordsOf(team()!)).toContain('Cannot be changed while a team board is open.');
+    expect(control(/^Owner/, team()!).closest('[title]')!.getAttribute('title')).toBe('Leave the team board first');
   });
 
   it('say why it is not shared', async () => {
     await settings({}, null, { 'POST /team': new Refusal(409, 'A folder of this workspace has no address at a host.') });
     await press('Share…', team()!);
-    await press('Share board', dialog());
+    await press('Share', dialog());
     expect(alerts()).toEqual(['The board is not shared. A folder of this workspace has no address at a host.']);
   });
 
   it('offer nothing of a team without its server, and say when that is not known', async () => {
     await settings({}, null, { 'GET /api/organizations': joined([]) });
     expect(team()).toBeNull();
+    expect(pagesOf('app')).not.toContain('Team');
+    expect(openPage()).toEqual(['app', 'General']);
     pinia = stores();
     await settings({}, null, { 'GET /api/organizations': new Refusal(500, 'broken') });
     expect(alerts().join()).toContain('The team settings could not be loaded.');

@@ -50,7 +50,7 @@ test('each run is a line with how it has ended, in the order of the task', async
 test('a line names its repository when there are several, and its moment when the same ran at two', async () => {
   openWorkspace('one', ['/srv/app', '/srv/web']);
   await open([run('make test'), run('make test', { folder: '/srv/web' }), run('make test', { id: 'landed', moment: 'landing' }), run('Look for leaks', { kind: 'instruction', folder: '' })]);
-  expect(rows()).toEqual(['app make test When the agent is done Passed', 'web make test Passed', 'Look for leaks Passed', 'app make test Before merging Passed']);
+  expect(rows()).toEqual(['app make test Agent done Passed', 'web make test Passed', 'Look for leaks Passed', 'app make test Before merging Passed']);
 });
 
 test('what an agent has worked on since is not called passed', async () => {

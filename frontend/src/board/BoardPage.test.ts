@@ -30,14 +30,6 @@ const cards = (name: string) => [...column(name).querySelectorAll('[data-task]')
 const says = () => document.body.textContent!.replace(/\s+/g, ' ');
 
 describe('the board', () => {
-  it('opens the hooks of a repository that a notice leads to, once', async () => {
-    serve({});
-    const { router } = await board([], '/board?hooks=%2Frepo&tab=x');
-    const ui = useUiStore();
-    expect([ui.editWorkspaceId, ui.hooksToRead]).toEqual(['one', '/repo']);
-    expect(router.currentRoute.value.query).toEqual({ tab: 'x' });
-  });
-
   it('waits for the list, and says when it cannot be loaded', async () => {
     serve({});
     await show(Page, { pinia });
@@ -51,10 +43,10 @@ describe('the board', () => {
   it('leads from the limit of parallel tasks to where it is changed', async () => {
     serve({});
     openWorkspace('one', ['/repo'], { parallel_limit: 1 });
-    await board([{ id: 'a', status: 'in_progress' }, { id: 'b', queued_at: '2026-12-25T10:00:00Z' }]);
+    const { router } = await board([{ id: 'a', status: 'in_progress' }, { id: 'b', queued_at: '2026-12-25T10:00:00Z' }]);
     expect(column('Backlog').textContent).toContain('Starts next');
     await press('max 1');
-    expect(useUiStore().editWorkspaceId).toBe('one');
+    expect(router.currentRoute.value.fullPath).toBe('/settings?tab=workspace');
   });
 
   it('says which tasks are missing because they cannot be read', async () => {

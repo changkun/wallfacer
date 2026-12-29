@@ -2,7 +2,6 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ServerConfig } from '../api/types';
 import type { SpanStatsResponse, StatsResponse } from '../api/types.gen';
 import { useConfigStore } from '../stores/config';
-import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { alerts, control, key, openWorkspace, press, Refusal, serve, settle, show, stores, type Answers, type Said } from '../../tests/page';
 import AnalyticsTab from './AnalyticsTab.vue';
 
@@ -157,13 +156,4 @@ it('shows the numbers of the workspace that is open', async () => {
   answer = { ...SPENDING, task_count: 77 };
   await press('Try again');
   expect(tiles().Tasks).toBe('77');
-});
-
-it('says what is missing while no workspace is open', async () => {
-  const server = serve({});
-  const pinia = stores();
-  useOpenWorkspaceStore().state = null;
-  await show(AnalyticsTab, { pinia, at: '/settings?tab=analytics' });
-  expect(words()).toBe('Open a workspace to see its costs.');
-  expect(server.calls).toEqual([]);
 });

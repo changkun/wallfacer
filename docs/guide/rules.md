@@ -26,7 +26,7 @@ Open the page of your organization on the server, then **Rules**. Only owners ca
 
 A rule holds for repositories. A board with one of them follows the rules, whether the team shares it or it is yours alone, because the work goes to the same place. Your other projects are not affected, and the server learns nothing of them.
 
-**Rules of …**, in the settings of a workspace, lists those that hold there.
+The page **Team** in the [settings of a workspace](workspaces.md#changing-one) lists those that hold there.
 
 - **Merge** takes the place of what the workspace has chosen. Your choice is kept, and counts again when the rule is gone. Work that is merged only on your computer still is, since nobody else gets it. A branch other than the main one is not affected.
 - **Another person** is somebody who approves the pull request on GitHub. Until then, Wallfacer does not merge it.
@@ -55,7 +55,7 @@ Exception: not by a pull request (GitHub is down)
 
 Wallfacer keeps mistakes out. Somebody who pushes from a terminal is not stopped by it. What nobody must be able to do has to be forbidden on GitHub as well.
 
-In the settings of a workspace, each rule about merging, approval and releases says whether GitHub holds it too. If the settings on GitHub are unknown, GitHub did not answer the question, which happens for example without a [connection to GitHub](configuration.md#github).
+On the page **Team** of a workspace, each rule about merging, approval and releases says whether GitHub holds it too. If the settings on GitHub are unknown, GitHub did not answer the question, which happens for example without a [connection to GitHub](configuration.md#github).
 
 On the page of the organization, **Computers** lists which computers have the current rules. A Wallfacer from before there were rules does not follow them. The list says so, and an update helps.
 

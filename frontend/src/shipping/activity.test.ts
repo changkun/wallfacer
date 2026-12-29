@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 import { getActivePinia, type Pinia } from 'pinia';
-import { control, press, Refusal, settle, show, together, wordsOf, type Answers } from '../../tests/page';
+import { control, press, Refusal, show, together, wordsOf, type Answers } from '../../tests/page';
+import { Settings } from '../../tests/settings';
 import { aPage, aRepository, commit, minutesAgo, openShipping } from '../../tests/shipping';
-import WorkspaceDialog from '../shell/WorkspaceDialog.vue';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useWorkspacesStore } from '../stores/workspaces';
 import type { Change, Entry } from './record';
@@ -66,13 +66,12 @@ test('a person looks for what nobody has accepted, in one of the repositories, a
 });
 
 test('the switch that has commits name who accepted them is one press away', async () => {
-  await open({ [asks()]: answer([]) }, aPage());
+  const { router } = await open({ [asks()]: answer([]) }, aPage());
   useWorkspacesStore().workspaces = [useOpenWorkspaceStore().state!.workspace];
   expect(document.body.textContent).toContain('Nothing is on the branch yet.');
-  await show(WorkspaceDialog, { pinia: getActivePinia() as Pinia });
-  await press('Record approval in commits');
-  await settle();
-  const wanted = document.querySelector('[role="dialog"] [role="switch"][aria-label="Record approval in commits"]');
+  await press('Approval…');
+  await show(Settings, { pinia: getActivePinia() as Pinia, at: router.currentRoute.value.fullPath });
+  const wanted = document.querySelector('[role="switch"][aria-label="Approval"]');
   expect(wanted?.getAttribute('aria-checked')).toBe('false');
   expect(document.activeElement).toBe(wanted);
 });

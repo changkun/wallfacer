@@ -4,7 +4,7 @@ Wallfacer is configured through the Settings page, environment variables in `~/.
 
 ## Settings page
 
-Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,` (or `Ctrl+,`). The pages are listed at the side; in a narrow window a list to choose from has them. A switch, a list or a number is saved as soon as it is changed; a number outside its range is refused beside its field. Only what was changed is sent, so an edit of `.env` made at the same time in another setting stays.
+Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,` (or `Ctrl+,`). The pages are listed at the side; in a narrow window a list to choose from has them. Those in the group with the name of a workspace are about this workspace, see [Workspaces](workspaces.md#changing-one). A switch, a list or a number is saved as soon as it is changed; a number outside its range is refused beside its field. Only what was changed is sent, so an edit of `.env` made at the same time in another setting stays.
 
 ### Execution
 
@@ -129,7 +129,7 @@ The address is a secret, because whoever has it can write to that place. It is k
 
 ### Analytics
 
-What the open workspace spent, and how long its tasks took. This page is about one workspace; the others hold for all. See [Oversight and Analytics](oversight.md#the-workspace).
+What the open workspace spent, and how long its tasks took. The page is among those of the workspace. See [Oversight and Analytics](oversight.md#the-workspace).
 
 ### GitHub
 
@@ -163,7 +163,7 @@ Wallfacer sees the issues that you see, and what it closes carries your name. Th
 
 **Disconnect** deletes the key from this computer. It stays valid in Linear until you remove it there.
 
-The issues of all your teams are offered at first. **Linear teams** in the [settings of a workspace](workspaces.md#changing-one) chooses some of them.
+The issues of all your teams are offered at first. The page **Linear teams** of a [workspace](workspaces.md#changing-one) chooses some of them.
 
 ### Calendars
 

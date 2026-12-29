@@ -3,7 +3,6 @@ import { defineComponent, h } from 'vue';
 import type { ServerConfig, Task } from '../api/types';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
-import { useUiStore } from '../stores/ui';
 import { useDialogStore } from '../ui/dialog';
 import { useToastStore } from '../ui/toast';
 import { openWorkspace, Refusal, serve, settle, show, stores } from '../../tests/page';
@@ -80,13 +79,14 @@ describe('doing it', () => {
   let actions: ReturnType<typeof useTaskActions>;
   let tasks: ReturnType<typeof useTaskStore>;
   let dialog: ReturnType<typeof useDialogStore>;
+  let router: Awaited<ReturnType<typeof show>>['router'];
   const toasts = () => useToastStore().toasts.map((t) => `${t.kind}: ${t.message}`);
 
   beforeEach(async () => {
     const pinia = stores();
     tasks = useTaskStore();
     dialog = useDialogStore();
-    await show(defineComponent({ setup() { actions = useTaskActions(); return () => h('div'); } }), { pinia });
+    ({ router } = await show(defineComponent({ setup() { actions = useTaskActions(); return () => h('div'); } }), { pinia }));
   });
 
   /** Runs it, and answers the question that comes, if any. */
@@ -110,8 +110,7 @@ describe('doing it', () => {
   it('leads to the hooks that a task waits for', async () => {
     openWorkspace('one', ['/srv/app']);
     await run(aTask({ status: 'waiting', held_hooks: { moment: 'done', folder: '/srv/app' } }), 'hooks');
-    const { editWorkspaceId, hooksToRead } = useUiStore();
-    expect([editWorkspaceId, hooksToRead]).toEqual(['one', '/srv/app']);
+    expect([router.currentRoute.value.path, router.currentRoute.value.query]).toEqual(['/settings', { tab: 'hooks', repository: '/srv/app' }]);
   });
 
   it('starts a task and shows it at once', async () => {

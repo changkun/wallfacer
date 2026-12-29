@@ -2,12 +2,12 @@
 // Makes a release of what is on the branch. Everybody can see a tag and it is
 // never moved, so the dialog says what will happen and only a person presses.
 import { computed, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { ApiError } from '../api/client';
 import { ago, plural } from '../lib/format';
+import { hookFileLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import { call } from '../stores/call';
-import { useOpenWorkspaceStore } from '../stores/openWorkspace';
-import { useUiStore } from '../stores/ui';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import AppSegments from '../ui/AppSegments.vue';
@@ -21,8 +21,7 @@ const props = defineProps<{ repository: Repository }>();
 const emit = defineEmits<{ close: []; released: [] }>();
 
 const toasts = useToastStore();
-const ui = useUiStore();
-const workspace = useOpenWorkspaceStore();
+const router = useRouter();
 
 const OTHER = '';
 const now = useNow();
@@ -60,7 +59,7 @@ const releasing = useAction(async () => {
 }, { failed: `${props.repository.name} was not released.`, inline: true, done: (made) => `${made.tag} is released` });
 function allow() {
   emit('close');
-  ui.openHooks(workspace.id, props.repository.folder);
+  void router.push(hookFileLink(props.repository.folder));
 }
 async function release() {
   if (await releasing.run()) emit('released');

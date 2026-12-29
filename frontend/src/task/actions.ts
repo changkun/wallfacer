@@ -9,13 +9,13 @@ import { useBoardStore } from '../board/board';
 import { CHECKOUT } from '../hooks/hooks';
 import { canLeave, openPulls, waitsForHost } from '../landing/line';
 import { useWay, type Way } from '../landing/way';
+import { hookFileLink } from '../lib/links';
 import { basename } from '../lib/paths';
 import { isOver } from '../lib/taskStatus';
 import { excuse, orAnyway, type Excused } from '../rules/anyway';
 import { useRulesStore } from '../rules/rules';
 import { allows, LANDS } from '../rules/words';
 import { useConfigStore } from '../stores/config';
-import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { call, type BodyOf } from '../stores/call';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
@@ -144,7 +144,6 @@ export function useTaskActions() {
   const tasks = useTaskStore();
   const board = useBoardStore();
   const ui = useUiStore();
-  const workspace = useOpenWorkspaceStore();
   const config = useConfigStore();
   const waitsFor = useDependencies();
   const rules = useRulesStore();
@@ -238,9 +237,7 @@ export function useTaskActions() {
       case 'edit':
         ui.editTaskId = task.id;
         return undefined;
-      case 'hooks':
-        ui.openHooks(workspace.id, task.held_hooks!.folder);
-        return undefined;
+      case 'hooks': return router.push(hookFileLink(task.held_hooks!.folder));
       case 'hand-over':
         ui.handOverTaskId = task.id;
         return undefined;
