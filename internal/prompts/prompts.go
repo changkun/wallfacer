@@ -56,7 +56,6 @@ var embeddedToAPI = map[string]string{
 	"commit.tmpl":               "commit_message",
 	"conflict.tmpl":             "conflict_resolution",
 	"test.tmpl":                 "test_verification",
-	"spec.tmpl":                 "spec",
 	"spec_system_empty.tmpl":    "spec_system_empty",
 	"spec_system_nonempty.tmpl": "spec_system_nonempty",
 	"task_prompt_refine.tmpl":   "task_prompt_refine",
@@ -69,7 +68,6 @@ var apiToEmbedded = map[string]string{
 	"commit_message":       "commit.tmpl",
 	"conflict_resolution":  "conflict.tmpl",
 	"test_verification":    "test.tmpl",
-	"spec":                 "spec.tmpl",
 	"spec_system_empty":    "spec_system_empty.tmpl",
 	"spec_system_nonempty": "spec_system_nonempty.tmpl",
 	"task_prompt_refine":   "task_prompt_refine.tmpl",
@@ -83,7 +81,6 @@ var knownNames = []string{
 	"commit_message",
 	"conflict_resolution",
 	"test_verification",
-	"spec",
 	"spec_system_empty",
 	"spec_system_nonempty",
 }
@@ -259,8 +256,6 @@ func mockContextFor(apiName string) (any, bool) {
 		return newOversightData("example record"), true
 	case "title":
 		return struct{ Prompt string }{Prompt: "example task"}, true
-	case "spec":
-		return nil, true
 	case "spec_system_empty", "spec_system_nonempty":
 		return nil, true
 	default:
@@ -457,9 +452,6 @@ func (m *Manager) TestVerification(d TestData) string {
 	d.Diff = d.Changes
 	return m.render("test.tmpl", d)
 }
-
-// Spec renders the spec-mode agent system prompt.
-func (m *Manager) Spec() string { return m.render("spec.tmpl", nil) }
 
 // SpecSystemEmpty renders the spec-mode prompt prefix used
 // when the workspace spec tree is empty (no non-archived parseable

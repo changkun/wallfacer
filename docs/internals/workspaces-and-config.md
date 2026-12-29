@@ -146,7 +146,7 @@ If the file was given with `--env-file` or `ENV_FILE` and is gone when an agent 
 
 ## Prompts
 
-What the agents are told is in templates (`internal/prompts/*.tmpl`), which are compiled into the program. A user can replace nine of them with a file `~/.wallfacer/prompts/<name>.tmpl`, or in the console under Settings:
+What the agents are told is in templates (`internal/prompts/*.tmpl`), which are compiled into the program. A user can replace eight of them with a file `~/.wallfacer/prompts/<name>.tmpl`, or in the console under Settings:
 
 | Name | Used for |
 |---|---|
@@ -157,7 +157,6 @@ What the agents are told is in templates (`internal/prompts/*.tmpl`), which are 
 | `test_verification` | The test |
 | `task_prompt_refine` | The chat that improves the text of a task |
 | `spec_system_empty`, `spec_system_nonempty` | The planning chat, without and with specs |
-| `spec` | Nothing at present |
 
 A `Manager` with a prompt directory reads the file each time it renders a prompt, so a change counts at once. A template that cannot be parsed or executed is logged, and the built-in one is used. `PUT /api/system-prompts/{name}` also tries the template with sample data before it saves it, so a misspelled field is refused.
 

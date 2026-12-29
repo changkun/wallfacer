@@ -8,6 +8,7 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -44,9 +45,18 @@ func newTestHandlerWithPrompts(t *testing.T) (*Board, *prompts.Manager) {
 
 // --- ListSystemPrompts ---
 
+// Every prompt that an agent is told is listed, and nothing else: a file for a prompt that this
+// version does not have stays where it is and is not shown.
 func TestListSystemPrompts_ReturnsAll(t *testing.T) {
 	t.Parallel()
-	h, _ := newTestHandlerWithPrompts(t)
+	h, mgr := newTestHandlerWithPrompts(t)
+	earlier := filepath.Join(mgr.PromptsDir(), "spec.tmpl")
+	if err := os.MkdirAll(mgr.PromptsDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(earlier, []byte("mine"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	req := httptest.NewRequest(http.MethodGet, "/api/system-prompts", nil)
 	w := httptest.NewRecorder()
 	h.ListSystemPrompts(w, req)
@@ -58,10 +68,16 @@ func TestListSystemPrompts_ReturnsAll(t *testing.T) {
 	if err := json.UnmarshalRead(w.Body, &result, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if len(result) != 9 {
-		t.Errorf("len(result) = %d, want 9", len(result))
+	if len(result) != 8 {
+		t.Errorf("len(result) = %d, want 8", len(result))
+	}
+	if kept, err := os.ReadFile(earlier); err != nil || string(kept) != "mine" {
+		t.Errorf("the file of a prompt that is gone holds %q, %v", kept, err)
 	}
 	for _, item := range result {
+		if item["name"] == "spec" {
+			t.Error("a prompt that no agent is told is listed")
+		}
 		if item["name"] == "" {
 			t.Error("item missing name field")
 		}

@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/prompts"
-	"latere.ai/x/wallfacer/internal/spec"
 )
 
 // TestNewManager_FallsBackToEmbedded verifies that a missing override falls
@@ -81,7 +80,7 @@ func TestDeleteOverride_MissingReturnsErrNotExist(t *testing.T) {
 	}
 }
 
-// TestContent_AllKnownNames verifies that Content succeeds for all seven
+// TestContent_AllKnownNames verifies that Content succeeds for all
 // known template names and returns non-empty embedded defaults.
 func TestContent_AllKnownNames(t *testing.T) {
 	mgr := prompts.NewManager(t.TempDir())
@@ -236,33 +235,6 @@ func TestConflictResolution_ReturnsNonEmptyRendered(t *testing.T) {
 	}
 	if strings.Contains(got, "{{") {
 		t.Errorf("ConflictResolution returned unreplaced template syntax: %q", got)
-	}
-}
-
-// TestRenderSpec_StatusesMatchModel pins the spec prompt to the lifecycle
-// the code enforces: every status the parser knows is listed, so the agent
-// never learns a five-state machine while the server runs a seven-state one.
-func TestRenderSpec_StatusesMatchModel(t *testing.T) {
-	got := prompts.NewManager(t.TempDir()).Spec()
-	for _, st := range []spec.Status{
-		spec.StatusVague, spec.StatusDrafted, spec.StatusValidated, spec.StatusTesting,
-		spec.StatusComplete, spec.StatusStale, spec.StatusArchived,
-	} {
-		if !strings.Contains(got, "`"+string(st)+"`") {
-			t.Errorf("spec prompt does not list status %q", st)
-		}
-	}
-}
-
-// TestRenderSpec_NoHardcodedTracks: track directories come and go, so the
-// prompt points the agent at specs/README.md instead of naming a fixed set.
-func TestRenderSpec_NoHardcodedTracks(t *testing.T) {
-	got := prompts.NewManager(t.TempDir()).Spec()
-	if strings.Contains(got, "specs/foundations/") {
-		t.Errorf("spec prompt still hardcodes a track directory:\n%s", got)
-	}
-	if !strings.Contains(got, "specs/README.md") {
-		t.Errorf("spec prompt should point at specs/README.md for the live tracks")
 	}
 }
 

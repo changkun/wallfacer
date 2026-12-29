@@ -23,7 +23,6 @@ const PROMPTS: Record<string, { label: string; when: string }> = {
   conflict_resolution: { label: 'Resolve conflicts', when: 'Runs when a task cannot be rebased on the base branch without conflicts.' },
   commit_message: { label: 'Write a commit message', when: 'Runs when the changes of a task are committed.' },
   oversight: { label: 'Summarize a task', when: 'Writes the summary of what the agent did.' },
-  spec: { label: 'Plan', when: 'Tells the agent of the plan how to work with specs.' },
   spec_system_empty: { label: 'Plan, without specs', when: 'Added to the plan while the workspace has no specs.' },
   spec_system_nonempty: { label: 'Plan, with specs', when: 'Added to the plan once the workspace has specs.' },
 };

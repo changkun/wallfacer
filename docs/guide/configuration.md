@@ -218,7 +218,7 @@ When there is a newer version, the page names it, with a link to what is new and
 
 ## System prompt templates
 
-Built-in Go templates tell each agent what to do. There are nine. Settings → Execution → System prompts lists them by what they do:
+Built-in Go templates tell each agent what to do. There are eight. Settings → Execution → System prompts lists them by what they do:
 
 | In Settings | File | Purpose |
 |---|---|---|
@@ -228,7 +228,6 @@ Built-in Go templates tell each agent what to do. There are nine. Settings → E
 | Resolve conflicts | `conflict_resolution.tmpl` | What the agent of a task is told when its work conflicts with that of others, on a rebase or a merge |
 | Write a commit message | `commit_message.tmpl` | Runs when the changes of a task are committed |
 | Summarize a task | `oversight.tmpl` | Writes the summary of what the agent did |
-| Plan | `spec.tmpl` | Tells the agent of the plan how to work with specs |
 | Plan, without specs | `spec_system_empty.tmpl` | Added to the plan while the workspace has no specs |
 | Plan, with specs | `spec_system_nonempty.tmpl` | Added to the plan once the workspace has specs |
 
