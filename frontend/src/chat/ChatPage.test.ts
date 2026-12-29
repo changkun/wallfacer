@@ -81,4 +81,15 @@ describe('on a phone', () => {
     await press('Archive');
     expect(heading()).toBe('What should we work on?');
   });
+
+  it('has no tools at a chat of the list, and in the menu of the open one also what it cost', async () => {
+    const server = serveChats([aChat('a', 'Rail')]);
+    server.state.messages.a = [message('user', 'Hello'), message('assistant', 'Hi.', { events: `${JSON.stringify({ kind: 'result', usage: { input_tokens: 10, output_tokens: 5, cost_usd: 0.42 } })}\n` })];
+    await show(page, { pinia, at: '/chat?view=all' });
+    expect(() => control('Archive “Rail”')).toThrow();
+    await press('Rail');
+    expect(wordsOf(document.querySelector('header')!)).not.toContain('$');
+    await press('More actions');
+    expect([...document.querySelectorAll('[role="menuitem"]')].slice(0, 4).map((m) => textsIn(m))).toEqual(['Cost $0.42', 'Rename', 'Archive', 'Clear']);
+  });
 });

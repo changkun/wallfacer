@@ -84,3 +84,16 @@ describe('a new chat', () => {
     expect(await opened(50)).toEqual(['Rail']);
   });
 });
+
+describe('the list of the chats', () => {
+  const rows = () => [...document.querySelectorAll('[data-chat]')].map((row) => textsIn(row));
+  it('says what came of a chat', async () => {
+    serveChats([aChat('a', 'Rail'), aChat('b', 'Export'), aChat('c', 'Docs'), aChat('d', 'Hello')]);
+    const made = (chat: string, id: string, status: Task['status']) => aTask({ id, status, from_chat: { chat, proposal: id } });
+    useTaskStore().replace([
+      made('a', '1', 'waiting'), made('a', '2', 'in_progress'), made('a', '3', 'done'), made('b', '4', 'in_progress'), made('b', '5', 'backlog'), made('c', '6', 'done'),
+    ]);
+    await show(ChatPage, { pinia, at: '/chat' });
+    expect(rows()).toEqual(['Rail 3 tasks, 1 waiting', 'Export 2 tasks, 1 running', 'Docs 1 task done', 'Hello']);
+  });
+});
