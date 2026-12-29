@@ -54,10 +54,11 @@ saved and nothing else: no way to try it, and no word on where it was used.
 - An agent alone is a workflow with one step. A task can name one as `agent/<short name>`.
 - **Implement** is the workflow whose only step is the agent Implementation. No code asks for
   its name except the one that picks a workflow for a task that names none.
-- **Implement and check** is a second built-in one: Implementation, then Testing, which sends
-  the work back at most 3 times. It shows what a workflow can do, and is there to be copied.
-- Title, Oversight and Commit message are no steps. The list of agents has them in a group of
-  their own, *For every task*. A file that names one as a step is read without that step.
+- *Implementation* is not an agent of the person: it has no instructions and no model of its own, and
+  nobody can give it any. A list of agents does not have it, nor can it be chosen for a task, where it
+  would be the workflow Implement again. It is a step, which any workflow can have.
+- Title, Oversight and Commit message are no steps and stand in no list of agents. Their prompts and
+  their model are settings. A file that names one as a step is read without that step.
 
 ## One engine
 
@@ -70,8 +71,7 @@ saved and nothing else: no way to try it, and no word on where it was used.
 3. **Conversations.** An agent has one conversation in a task. When the run comes to it again,
    it goes on there and is told only what is new. That is so after a message of the person,
    after work was sent back, and after a retry with the conversation kept. A program without
-   conversations gets everything again. Testing begins anew each time, because it judges the
-   work and must not remember what it wanted to see.
+   conversations gets everything again.
 4. **Messages.** What is said to the task goes to the first step, and the run goes through the
    steps from there. A question of another task is answered by the first step alone, unless it
    changes files: then the others have to see that.
@@ -97,8 +97,6 @@ steps:
   steps do not start, and the task waits for its person, who reads what is still wrong.
 - `back_to` names a step before this one. Of several judges side by side that say `FAIL`, the
   work goes back to the earliest step that one of them names, with the answers of all of them.
-- A verdict of the agent Testing is also the test result of the task, so the automation that
-  submits tested work treats it like that of any test.
 
 ### Handing on
 
@@ -148,7 +146,7 @@ room and a dialog opens no dialog.
 each agent, You (`Relay.vue`). Beside each agent stands the task that it has now, and beside *You*
 the one that waits for the person. It is a line from left to right where every place has 150px, and
 a list otherwise. The other workflows are rows with their marks in a line (`RelayLine.vue`), and
-under them are all agents that a workflow can have, those of Wallfacer too. A row says how the last
+under them are the agents of the person. A row says how the last
 run ended, and when; marks alone say nothing on a phone, which has no tooltips. The runs of an agent are counted by one function, alone and in workflows
 (`usage.ts`). The templates are on the page of a new agent.
 
@@ -177,7 +175,9 @@ step whose parts an agent makes up during the run
 not in the workflow. A press on a row opens its settings in it, one row at a time
 (`StepSettings.vue`): which answers it gets, whether it works beside the one before, to whom it
 sends work back and how often, whether the run goes on when it fails, one place earlier or later,
-and out. **Save** is there once something has changed; its place is kept.
+and out. The step *Implementation* begins with what it works with (`WorkSource.vue`): **Model**, which is
+that of the task and leads to the default in the settings, and **Instructions**, which are the
+`AGENTS.md` or `CLAUDE.md` of the folders and lead there. The page of Implement has this open. **Save** is there once something has changed; its place is kept.
 
 **An agent** has what it does, its instructions, its model and its files, the workflows that
 use it, and **Try**, which works as above. **New agent** first asks what the agent should be
@@ -185,7 +185,7 @@ good at, and has the templates below. An agent writes the draft from that, with 
 it and saves it. Filling in the form by hand is one press away.
 
 **A task** can have its workflow chosen until it begins, also after it was made. The choice
-lists the workflows and, under them, the agents, and begins with the default. A task whose workflow has several agents shows
+lists the workflows and, under them, the agents of the person, and begins with the default. A task whose workflow has several agents shows
 the same drawing as the page of the workflow, and names the agent in place of "Turn 3" where it lists turns.
 
 ## Order of the work

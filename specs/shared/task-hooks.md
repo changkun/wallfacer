@@ -348,7 +348,9 @@ speaks only of exceptions: "`make test` fails", "2 not checked", "Hooks to allow
 *Review* leave the menu of the automation.
 
 **Agents** shows the person's own workflows and agents. *Testing* and *Implementation* are gone from it, and so
-is the group *For every task*. In the editor of a workflow the step is called *Agent of the task*.
+is the group *For every task*. In a workflow the step is still called *Implementation*: it says what is
+done there, and shows the model and the instructions that it works with
+([Agents and workflows](agents-and-workflows.md#the-page)).
 
 **Settings › Models** has the default model. Those for reviews and for small things, which are titles, summaries
 and commit messages, have a row only once somebody has set them, and so has the number of checks at the same time under
