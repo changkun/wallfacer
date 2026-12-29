@@ -170,7 +170,12 @@ func (b *Board) ServeHookOutput(w http.ResponseWriter, r *http.Request, id uuid.
 		fail(w, r, failTaskNotFound, nil)
 		return
 	}
-	if slices.ContainsFunc(task.Hooks, func(h store.HookRun) bool { return h.ID == run }) {
+	b.serveRun(w, r, run, task.Hooks, func() ([]byte, error) { return b.store.HookOutput(r.Context(), id, run, answer) })
+}
+
+// serveRun answers with what one of some runs prints now, or with what is stored of it.
+func (b *Board) serveRun(w http.ResponseWriter, r *http.Request, run string, of []store.HookRun, stored func() ([]byte, error)) {
+	if slices.ContainsFunc(of, func(h store.HookRun) bool { return h.ID == run }) {
 		if live := b.runner.HookReader(run); live != nil {
 			if flusher, ok := openTextStream(w, r); ok {
 				flusher.Flush()
@@ -179,7 +184,7 @@ func (b *Board) ServeHookOutput(w http.ResponseWriter, r *http.Request, id uuid.
 			return
 		}
 	}
-	printed, err := b.store.HookOutput(r.Context(), id, run, answer)
+	printed, err := stored()
 	switch {
 	case errors.Is(err, store.ErrHookRunNotFound), errors.Is(err, fs.ErrNotExist):
 		fail(w, r, failHookOutput, err)

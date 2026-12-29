@@ -82,6 +82,7 @@ func (t *Task) keepMerge(at time.Time) {
 // the old one by a pull request that is merged.
 func (t *Task) beginAgain() {
 	t.Archived = false
+	t.HeldHooks = nil // what comes after the next landing is about this one too
 	t.WorktreePaths, t.CommitHashes, t.BaseCommitHashes, t.Pulls = nil, nil, nil, nil
 	t.Exceptions = nil // they were for the work that has landed
 	t.IssueOutcome = nil

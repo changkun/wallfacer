@@ -118,6 +118,8 @@ const record = [
 ];
 
 const check = (id, name, state, over) => ({ id, name, state, required: true, text: '', url: `${HOST}/actions/job/${id}`, started_at: ago(24), ended_at: ago(21), ...over });
+/** What has run on this computer after the last release. */
+const aHook = (name, outcome) => ({ id: name, name, kind: 'command', moment: 'released', of: name, folder, trees: {}, started: ago(14 * DAY), ended: ago(14 * DAY), outcome, version: 'v0.4.0' });
 const REST = {
   checks: { checks: [
     check(71, 'test', 'failed'), check(72, 'lint', 'passed'), check(73, 'build', 'passed'),
@@ -132,6 +134,7 @@ const REST = {
     told: [],
   },
   runs: { runs: [{ name: 'release', state: 'passed', url: `${HOST}/actions/runs/9`, at: ago(14 * DAY) }] },
+  hooks: { runs: [aHook('npm publish', 'passed'), aHook('make announce', 'failed')] },
   record: { changes: record, next: '' },
   changes: { changes: waiting.slice(5).map((c, i) => ({ ...c, checks: undefined, at: ago((14 + i) * DAY + 60) })), next: 0 },
   proposals: { proposals: [{ folder: '', name: '', shipping: { land: 'pull', release: 'tag', command: '' }, reasons: ['pull_only', 'tags'] }] },
@@ -144,6 +147,11 @@ const ships = (said, rest) => async (browserPage) => {
 };
 const { proposals, ...asked } = REST;
 export const onItsWay = ships(page, { ...asked, proposals: { proposals: [] } });
+/** The hooks for after a release are in the repository, and nobody has allowed them. */
+export const releaseHeld = async (browserPage) => {
+  await onItsWay(browserPage);
+  await browserPage.route('**/shipping/release', (route) => route.fulfill({ status: 409, json: { error: { code: 'hooks_not_allowed', message: 'The hooks of this repository are not allowed yet.' } } }));
+};
 /** What it has on its way, for a repository that has never made a release. */
 export const neverReleased = ships(
   { ...page, repositories: [{ ...repository, by_tag: false, releases: [], deployed: [], next: [] }] },

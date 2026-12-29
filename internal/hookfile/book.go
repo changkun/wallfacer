@@ -175,10 +175,11 @@ func (b *Book) At(w workspace.Workspace, folder string, f *File, moment hooks.Mo
 	return list, nil
 }
 
-// Holds reports whether some moment is up to an answer of the person, see [Book.At].
+// Holds reports whether some moment of a task is up to an answer of the person, see [Book.At].
+// A release is not one of them.
 func (b *Book) Holds(w workspace.Workspace, folder string, f *File) bool {
 	return slices.ContainsFunc(hooks.Moments, func(moment hooks.Moment) bool {
 		_, err := b.At(w, folder, f, moment)
-		return err != nil
+		return err != nil && moment != hooks.Released
 	})
 }

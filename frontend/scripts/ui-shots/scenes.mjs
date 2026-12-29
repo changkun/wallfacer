@@ -8,7 +8,7 @@ import { addressDown, allIsWell, errorsInProduction } from './production.mjs';
 import { alone, inTwo, joining } from './organizations.mjs';
 import { EMPTY, WEB, inProjects, withEvents } from './projects.mjs';
 import { REVIEW, isRead, toReview, wasRead } from './review.mjs';
-import { allReleased, fourRepositories, mainFails, neverReleased, onItsWay, undecided, withoutGitHub } from './shipping.mjs';
+import { allReleased, fourRepositories, mainFails, neverReleased, onItsWay, releaseHeld, undecided, withoutGitHub } from './shipping.mjs';
 import { inTeam } from './team.mjs';
 
 const button = (page, name, options = {}) => page.getByRole('button', { name, exact: typeof name === 'string', ...options });
@@ -323,6 +323,12 @@ const hooked = (own) => workspacesAre((workspace) => {
   const [folder] = workspace.folders;
   return { ...workspace, folders: [folder, `${folder}-site`], specs_at: { [folder]: specsIn('specs'), [`${folder}-site`]: specsIn('specs') }, hooks: { made: own ? [] : [INSTALL], done: [{ run: 'make test' }, { ask: 'Simplify it.', changes: true, minutes: 10 }], landing: [{ run: 'make lint', name: 'Lint' }, { run: 'npm --prefix frontend run test:unit -- --reporter=dot' }] }, hooks_of: own ? { [folder]: { landing: [{ run: 'make check' }] } } : {} };
 });
+/** The only repository is deployed after each merge, and published with each release. */
+const DEPLOY = { run: './scripts/deploy.sh production', name: 'Deploy', variables: '~/.config/tally/deploy.env' };
+const deploys = workspacesAre((workspace) => ({
+  ...workspace, shipping: { land: 'push', release: 'tag', command: '' },
+  hooks: { made: [INSTALL], done: [{ run: 'make test' }], landing: [{ run: 'make check' }], landed: [DEPLOY, { ask: 'Update the docs.' }], released: [{ run: 'npm publish' }] },
+}));
 const settingsOf = steps(pressIfShown('More'), press(/^Workspace:/), press(/^Settings of/));
 // The disk is full, so nothing that is ready is accepted by itself.
 const rests = opens((state) => ({
@@ -401,6 +407,11 @@ const lands = (page) => page.getByText('is paused:').first().waitFor({ state: 'a
 // too often without a person.
 // The work of a task is done, and the second of its checks runs.
 const aRun = (name, outcome) => ({ id: name, name, kind: 'command', moment: 'done', of: name, folder: '', trees: {}, started: now(), ended: outcome && now(), outcome });
+/** The work is merged, and has not come where it should. */
+const afterMerging = changed({
+  [TASK.signIn]: () => ({ hooks: [{ ...aRun('Deploy', 'failed'), moment: 'landed' }] }),
+  [TASK.links]: () => ({ held_hooks: { moment: 'landed', folder: '/tally' } }),
+});
 const checking = changed({ [TASK.csv]: () => ({ status: 'in_progress', is_test_run: false, updated_at: now(), hooks: [aRun('go vet ./...', 'passed'), aRun('make test'), aRun('Every command is documented', 'failed')] }) });
 const from = (task, name) => ({ kind: 'task', task, name });
 const [exporter, runs] = [from(TASK.csv, 'Export the week as CSV'), from(TASK.running, 'Show what is running on the page')];
@@ -635,6 +646,7 @@ export const SCENES = {
   shipping: { at: '/shipping', before: onItsWay },
   'shipping-reviews': { at: '/shipping', before: onItsWay, open: steps(press(/^Reviews and checks of Export/), press('Log'), (page) => page.getByText('want Monday').waitFor()) },
   'shipping-release': { at: '/shipping', before: onItsWay, open: press('Release…') },
+  'shipping-release-held': { at: '/shipping', before: releaseHeld, open: steps(press('Release…'), press('Release v0.4.1'), (page) => page.getByText('Allow hooks…').waitFor()) },
   'shipping-failing': { at: '/shipping', before: mainFails, open: press('Checks') },
   'shipping-here': { at: '/shipping' },
   'shipping-no-releases': { at: '/shipping', before: neverReleased },
@@ -859,6 +871,10 @@ export const SCENES = {
   'workspace-hooks-file': { at: '/board', before: bringsHooks(), open: settingsOf },
   'workspace-hooks-read': { at: '/board', before: bringsHooks(), open: steps(settingsOf, press(/^neutron\.yaml/)) },
   'workspace-hooks-fault': { at: '/board', before: bringsHooks({ hooks: {}, fault: 'Line 12 of neutron.yaml has the unknown key “comand”.' }), open: steps(settingsOf, press(/^neutron\.yaml/)) },
+  'workspace-hooks-after': { at: '/board', before: deploys, open: steps(settingsOf, press('Deploy')) },
+  'workspace-hooks-after-task': { at: '/board', before: deploys, open: steps(settingsOf, press('Update the docs.'), press('More options')) },
+  'board-hooks-after': { at: '/board', before: afterMerging, open: steps(pressIfShown(/^Done/), (page) => page.getByText('Deploy failed').first().waitFor()) },
+  'task-hooks-after': { at: task(TASK.signIn), before: afterMerging, open: (page) => page.getByText('Deploy', { exact: true }).first().waitFor() },
   'board-hooks-to-allow': { at: '/board', before: bringsHooks(), open: steps(pressIfShown(/^Waiting/), (page) => page.getByText('Hooks to allow').first().waitFor()) },
   'workspace-teams': {
     at: '/board', before: onGitHub, wide: true,

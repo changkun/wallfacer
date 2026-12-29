@@ -28,15 +28,21 @@ func (r *Runner) hooksFor(ctx context.Context, h home, task *store.Task, folder 
 }
 
 // hookFileFor returns the version of the file that counts for the work of a task: at Made the
-// one that the work begins on, and later the one of the branch that it goes onto. It is never
-// the one of the working copy, because an agent can write there. A folder that is in no
-// repository has the one of the person.
+// one that the work begins on, then the one of the branch that it goes onto, and at Landed the
+// one that is there with the work. It is never the one of the working copy, because an agent
+// can write there. A folder that is in no repository has the one of the person.
 func (r *Runner) hookFileFor(ctx context.Context, h home, task *store.Task, folder string, at hooks.Moment) (*hookfile.File, error) {
 	commit, err := "", error(nil)
 	switch {
 	case isPlain(workcopy.Copy{Folder: folder, Dir: task.WorktreePaths[folder]}):
 	case at == hooks.Made:
 		commit, err = WorkBegins(ctx, task, folder)
+	case at == hooks.Landed:
+		for _, on := range landedLast(task) {
+			if on.folder == folder {
+				commit = on.commit
+			}
+		}
 	default:
 		commit, err = r.tipFor(ctx, h, task, folder)
 	}
@@ -69,14 +75,23 @@ func (r *Runner) tipFor(ctx context.Context, h home, task *store.Task, folder st
 
 // HookFiles returns the versions of the file with hooks that work in a folder of a workspace
 // meets now, each once: the one on which work lands, the one on which new work begins, and
-// those for which tasks wait. There is none in a repository without the file.
-func (r *Runner) HookFiles(ctx context.Context, key, folder string) ([]*hookfile.File, error) {
+// those for which tasks wait, or for which nothing has followed yet after a landing. With
+// commits, theirs are there as well. There is none in a repository without the file.
+func (r *Runner) HookFiles(ctx context.Context, key, folder string, commits ...string) ([]*hookfile.File, error) {
 	h := r.homeAt(key)
 	all, err := r.hookFilesNow(ctx, h, folder)
 	if err != nil {
 		return nil, err
 	}
-	for _, task := range h.store.ListTasksByStatus(ctx, store.TaskStatusWaiting) {
+	for _, commit := range commits {
+		file, err := hookfile.Read(ctx, folder, commit)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, file)
+	}
+	waiting := h.store.ListTasksByStatus(ctx, store.TaskStatusWaiting)
+	for _, task := range append(waiting, h.store.ListTasksByStatus(ctx, store.TaskStatusDone)...) {
 		if held := task.HeldHooks; held != nil && held.Folder == folder {
 			file, err := r.hookFileFor(ctx, h, &task, folder, held.Moment)
 			if err != nil {

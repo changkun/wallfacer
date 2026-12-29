@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// One version on the line of releases. A press shows the commits that came with it, and what
-// its tag started on GitHub.
+// One version on the line of releases. A press shows the commits that came with it, what its tag
+// started on GitHub, and the hooks that have run after it here.
 import { computed, ref } from 'vue';
-import type { ShippingChange, WorkflowRun } from '../api/types.gen';
+import type { HookRun, ShippingChange, WorkflowRun } from '../api/types.gen';
 import { date, dateTime, plural } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import { call } from '../stores/call';
@@ -14,17 +14,19 @@ import LogoMark from '../ui/LogoMark.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
 import { useResource } from '../ui/resource';
 import ChangeRows from './ChangeRows.vue';
-import { GLYPH_OF, runsFact, type Repository } from './facts';
+import { GLYPH_OF, hooksFact, runsFact, worst, type Repository } from './facts';
 import KindBar from './KindBar.vue';
 import type { HueOfKind } from './kinds';
+import ReleaseHooks from './ReleaseHooks.vue';
 import TagRuns from './TagRuns.vue';
 
-const props = defineProps<{ release: Repository['releases'][number]; folder: string; runs: WorkflowRun[]; hueOf: HueOfKind; /** Of the largest release. */ share: number }>();
+const props = defineProps<{ release: Repository['releases'][number]; folder: string; runs: WorkflowRun[]; hooks: HookRun[]; hueOf: HueOfKind; /** Of the largest release. */ share: number }>();
+defineEmits<{ /** A hook runs again. */ again: [] }>();
 const now = useNow();
 const open = ref(false);
 const toggle = () => { open.value = !open.value; };
 const press = besideControls(toggle);
-const started = computed(() => runsFact(props.runs));
+const started = computed(() => worst(hooksFact(props.hooks), runsFact(props.runs)));
 
 const part = (after: number) => call('GET /shipping/changes', { query: { folder: props.folder, release: props.release.tag, after: String(after) } });
 interface Read { changes: ShippingChange[]; next: number }
@@ -48,6 +50,7 @@ const more = useAction(async (after: number) => {
     </div>
     <div v-if="open" class="release__below">
       <TagRuns v-if="runs.length" :runs="runs" />
+      <ReleaseHooks v-if="hooks.length" :runs="hooks" @again="$emit('again')" />
       <LoadState :of="commits" failed="The commits could not be loaded." :lines="Math.min(release.commits, 4)">
         <template #default="{ value }">
           <ul v-if="value" class="release__commits"><ChangeRows :changes="value.changes" :folder="folder" :hue-of="hueOf" /></ul>

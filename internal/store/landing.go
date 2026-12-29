@@ -217,6 +217,8 @@ func (t *Task) hearPerson() {
 var (
 	// ErrNotWaiting is returned for a task that does not wait for its person.
 	ErrNotWaiting = errors.New("the task does not wait")
+	// ErrNotLanded is returned for a task whose hooks after the landing do not wait.
+	ErrNotLanded = errors.New("nothing of the task waits for its landing any more")
 	// ErrNotLanding is returned for a task that is not in the line any more.
 	ErrNotLanding = errors.New("the work of the task does not land")
 	// ErrPublished is returned for a task whose work others may have by now.
@@ -324,12 +326,54 @@ func (s *Store) ReturnToAgent(ctx context.Context, id uuid.UUID, m Message, come
 	})
 }
 
-// Landed ends the way of a task whose work is on all of its targets.
-func (s *Store) Landed(ctx context.Context, id uuid.UUID) error {
-	return s.leaveLine(ctx, id, TriggerSystem, func(t *Task) error {
+// Following is what comes after the work of a task has landed: runs of hooks that begin now, or
+// hooks that its person has to allow first.
+type Following struct {
+	Runs []HookRun
+	Held *HeldHooks
+}
+
+// Landed ends the way of a task whose work is on all of its targets. What comes next is stored in
+// the same step, so that a server which ends before it begins leaves a trace of it.
+func (s *Store) Landed(ctx context.Context, id uuid.UUID, next Following) error {
+	var gone []HookRun
+	err := s.leaveLine(ctx, id, TriggerSystem, func(t *Task) error {
 		t.enter(TaskStatusDone)
+		gone = t.follow(next)
 		return nil
 	})
+	if err == nil {
+		s.dropHookOutputs(id, gone...)
+	}
+	return err
+}
+
+// GoOnAfterLanding stores what comes next for a task whose work has landed while its hooks were
+// not allowed yet. It returns ErrNotLanded for a task that does not wait for that.
+func (s *Store) GoOnAfterLanding(_ context.Context, id uuid.UUID, next Following) error {
+	var gone []HookRun
+	err := s.mutateTask(id, func(t *Task) error {
+		if t.Status != TaskStatusDone || t.HeldHooks == nil {
+			return ErrNotLanded
+		}
+		gone = t.follow(next)
+		return nil
+	})
+	if err == nil {
+		s.dropHookOutputs(id, gone...)
+	}
+	return err
+}
+
+// follow returns the runs that are gone for those that come.
+func (t *Task) follow(next Following) (gone []HookRun) {
+	t.HeldHooks = next.Held
+	for _, run := range next.Runs {
+		if old := t.takeRun(run); old.ID != "" {
+			gone = append(gone, old)
+		}
+	}
+	return gone
 }
 
 // WaitForHost has a task wait until its pull requests are merged.

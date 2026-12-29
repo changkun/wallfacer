@@ -6,16 +6,23 @@ import { ApiError } from '../api/client';
 import { ago, plural } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import { call } from '../stores/call';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { useUiStore } from '../stores/ui';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import AppSegments from '../ui/AppSegments.vue';
 import AppSelect from '../ui/AppSelect.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
+import { useToastStore } from '../ui/toast';
 import type { Repository } from './facts';
 import { commitsIn, included, isTag, notesOf, releasable } from './release';
 
 const props = defineProps<{ repository: Repository }>();
 const emit = defineEmits<{ close: []; released: [] }>();
+
+const toasts = useToastStore();
+const ui = useUiStore();
+const workspace = useOpenWorkspaceStore();
 
 const OTHER = '';
 const now = useNow();
@@ -35,16 +42,26 @@ const work = computed(() => included(props.repository, commit.value));
 
 /** What git or the command said when it failed. */
 const said = ref('');
+/** The repository has hooks for after a release, which the person has not allowed. */
+const held = ref(false);
 const releasing = useAction(async () => {
   said.value = '';
+  held.value = false;
   const { folder, command } = props.repository;
   try {
-    return await call('POST /shipping/release', { body: { folder, commit: commit.value, version: version.value, notes: command ? '' : notes.value, reason: reason.value.trim() } });
+    const made = await call('POST /shipping/release', { body: { folder, commit: commit.value, version: version.value, notes: command ? '' : notes.value, reason: reason.value.trim() } });
+    if (made.problem) toasts.push(made.problem, { kind: 'error' });
+    return made;
   } catch (e) {
+    held.value = e instanceof ApiError && e.code === 'hooks_not_allowed';
     if (e instanceof ApiError && typeof e.details.output === 'string') said.value = e.details.output;
     throw e;
   }
 }, { failed: `${props.repository.name} was not released.`, inline: true, done: (made) => `${made.tag} is released` });
+function allow() {
+  emit('close');
+  ui.openHooks(workspace.id, props.repository.folder);
+}
 async function release() {
   if (await releasing.run()) emit('released');
 }
@@ -84,6 +101,7 @@ async function release() {
       <div v-if="releasing.error.value" class="release__error" role="alert">
         <p>{{ releasing.error.value }}</p>
         <pre v-if="said" tabindex="0">{{ said }}</pre>
+        <button v-if="held" type="button" class="btn quiet at-edge" @click="allow">Allow hooks…</button>
       </div>
       <button type="button" class="btn" :disabled="!isTag(version) || (!!repository.by_owners && !reason.trim()) || releasing.busy()" @click="release">{{ releasing.busy() ? 'Releasing…' : `Release ${version}` }}</button>
     </template>

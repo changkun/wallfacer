@@ -109,6 +109,7 @@ import type {
   RebuildIndexResponse,
   RecordPage,
   ReleaseResult,
+  ReleasedHooks,
   ReviewStarted,
   ReviewTranscript,
   ReviewVerdict,
@@ -1133,6 +1134,14 @@ export interface Routes {
   'GET /shipping/runs': {
     answer: WorkflowRuns;
   };
+  /** The runs of the hooks after the releases of the repository in ?folder=, the oldest first. */
+  'GET /shipping/hooks': {
+    answer: ReleasedHooks;
+  };
+  /** Run a hook again on the release after which it ran. */
+  'POST /shipping/hooks/{run}/again': {
+    answer: StatusAnswer;
+  };
   /** The checks of a commit in a folder of the workspace, those that failed first. pull is the number of its pull request, if any. */
   'GET /shipping/checks': {
     answer: CheckList;
@@ -1570,7 +1579,7 @@ export interface Routes {
     };
     answer: StatusAnswer;
   };
-  /** Runs a hook of a waiting task again that ran when its agent was done. */
+  /** Runs a hook of a task again: of a waiting one, if it ran when the agent was done, or else if it ran after the work had landed. */
   'POST /tasks/{id}/hooks/{run}/again': {
     answer: StatusAnswer;
   };
@@ -2297,6 +2306,7 @@ export type OtherRoute = never
   | 'GET /whiteboards/{id}'
   | 'GET /notes/{note}/sound'
   | 'GET /previews/{of}/output'
+  | 'GET /shipping/hooks/{run}/output'
   | 'GET /git/stream'
   | 'GET /tasks/stream'
   | 'GET /tasks/{id}/evidence/{file}'

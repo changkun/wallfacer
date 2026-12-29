@@ -217,10 +217,12 @@ func TestEdge_AStartDeletesWhatWasRemoved(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, []string{runner.NewRepo(t)}, nil)
 	_, wt := b.addWorktreeTask(store.TaskStatusWaiting)
-	aside := filepath.Join(b.cfg.WorktreesDir, ".removed-1")
-	writeFile(t, filepath.Join(aside, "app", "file.txt"), "old")
+	aside, released := filepath.Join(b.cfg.WorktreesDir, ".removed-1"), filepath.Join(b.cfg.WorktreesDir, "after-1")
+	for _, dir := range []string{aside, released} {
+		writeFile(t, filepath.Join(dir, "app", "file.txt"), "old")
+	}
 	defer start(t, b.StartWorktreeGC)()
-	runner.WaitUntil(t, "what was removed is deleted", func() bool { return !exists(aside) })
+	runner.WaitUntil(t, "what was removed is deleted", func() bool { return !exists(aside) && !exists(released) })
 	if (workcopy.Copy{Folder: b.cfg.Workspaces[0], Dir: wt}).State() != workcopy.Here {
 		t.Error("the copy of a task that waits is gone")
 	}

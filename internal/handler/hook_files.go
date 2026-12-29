@@ -61,11 +61,24 @@ type hookFile struct {
 	Before *hooks.Hooks `json:"before,omitzero"`
 }
 
+// versionsOf returns the versions of the file with hooks that work in a folder meets, and that
+// of a release which was refused because of them.
+func (b *Board) versionsOf(ctx context.Context, folder string) ([]*hookfile.File, error) {
+	if held := b.releaseHeld.Load(); held != nil && held.folder == folder {
+		return b.runner.HookFiles(ctx, b.key, folder, held.commit)
+	}
+	return b.runner.HookFiles(ctx, b.key, folder)
+}
+
+// heldRelease is a release that was refused because the hooks for after it are not allowed. Its
+// commit need not be the last one, so nothing else has the person asked about its version.
+type heldRelease struct{ folder, commit string }
+
 // ListHookFiles answers GET …/hooks.
 func (b *Board) ListHookFiles(w http.ResponseWriter, r *http.Request) {
 	answer := hookFiles{Files: []hookFile{}}
 	for _, folder := range b.Folders() {
-		all, err := b.runner.HookFiles(r.Context(), b.key, folder)
+		all, err := b.versionsOf(r.Context(), folder)
 		if err != nil {
 			fail(w, r, failHookFiles, err)
 			return
@@ -98,7 +111,7 @@ func (b *Board) AnswerHookFile(w http.ResponseWriter, r *http.Request) {
 	var all []*hookfile.File
 	if slices.Contains(b.Folders(), req.Folder) {
 		var err error
-		if all, err = b.runner.HookFiles(r.Context(), b.key, req.Folder); err != nil {
+		if all, err = b.versionsOf(r.Context(), req.Folder); err != nil {
 			fail(w, r, failHookFiles, err)
 			return
 		}
@@ -139,6 +152,7 @@ func (b *Board) startHookWatcher(ctx context.Context) {
 }
 
 func (b *Board) goOnFromHooks(ctx context.Context) {
+	b.goOnAfterLandings(ctx)
 	for _, task := range b.store.ListTasksByStatus(ctx, store.TaskStatusWaiting) {
 		if task.HeldHooks == nil {
 			continue

@@ -163,7 +163,7 @@ func TestPulls_AreFollowedWhileNobodyIsTold(t *testing.T) {
 		t.Error("the task does not land")
 	}
 
-	must(t, f.s.Landed(t.Context(), id))
+	must(t, f.s.Landed(t.Context(), id, store.Following{}))
 	f.connect("me")
 	asked := f.asked
 	f.switchOn(t, "repair")
