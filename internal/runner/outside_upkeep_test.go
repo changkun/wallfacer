@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/yamldir"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // TestEdge_HealthWatcherRestoresAWorktree checks the first scan of the watcher
@@ -217,6 +218,28 @@ func TestEdge_BoardShowsTheWorkspace(t *testing.T) {
 		}
 		if got.ID == sibling.ID.String() && got.WorktreeMount == nil {
 			t.Error("the sibling's worktree is not named")
+		}
+	}
+}
+
+// Whoever watches hears of a file that somebody has edited, and finds what is in it.
+func TestEdge_WatchDefinitions(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, nil, nil)
+	changed, stop := b.WatchDefinitions()
+	defer stop()
+	writeFile(t, filepath.Join(b.AgentsDir(), "mine.yaml"), "slug: mine\ntitle: Mine\n")
+	for {
+		testwait.Closed(t, changed)
+		if _, known := b.AgentsRegistry().Get("mine"); known {
+			break
+		}
+	}
+	writeFile(t, filepath.Join(b.FlowsDir(), "mine.yaml"), "slug: mine\nname: Mine\nsteps:\n  - agent_slug: mine\n")
+	for {
+		testwait.Closed(t, changed)
+		if _, known := b.FlowsRegistry().Get("mine"); known {
+			return
 		}
 	}
 }

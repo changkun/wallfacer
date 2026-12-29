@@ -12,7 +12,8 @@ import (
 // without waiting; a registry never changes once it is published, so what a
 // reader holds stays whole while the next one replaces it.
 type catalog[T any] struct {
-	load func() (*T, error)
+	load    func() (*T, error)
+	changed func() // called after each new registry
 
 	// reloading keeps a slow read of the folder from replacing the result of
 	// a read that began after it.
@@ -20,8 +21,8 @@ type catalog[T any] struct {
 	current   atomic.Pointer[T]
 }
 
-func newCatalog[T any](load func() (*T, error), fallback *T) (*catalog[T], error) {
-	c := &catalog[T]{load: load}
+func newCatalog[T any](load func() (*T, error), fallback *T, changed func()) (*catalog[T], error) {
+	c := &catalog[T]{load: load, changed: changed}
 	c.current.Store(fallback)
 	return c, c.reload()
 }
@@ -37,5 +38,6 @@ func (c *catalog[T]) reload() error {
 		return err
 	}
 	c.current.Store(next)
+	c.changed()
 	return nil
 }

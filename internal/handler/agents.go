@@ -218,17 +218,11 @@ func (h *Handler) saveAgent(w http.ResponseWriter, r *http.Request, req agentWri
 		fail(w, r, failAgentNotSaved, err)
 		return
 	}
-	if err := h.reloadAgents(); err != nil {
+	if err := h.runner.ReloadAgents(); err != nil {
 		fail(w, r, failAgentsNotReloaded, err)
 		return
 	}
 	reply.JSON(w, status, describeAgent(role))
-}
-
-// reloadAgents reads the agents again. What a new task of a workspace runs depends on which there are.
-func (h *Handler) reloadAgents() error {
-	defer h.boards.settings.Publish(struct{}{})
-	return h.runner.ReloadAgents()
 }
 
 // flowsWithAgent returns the names of the flows that have a step for the agent.
@@ -259,7 +253,7 @@ func (h *Handler) DeleteAgent(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failAgentNotSaved, err)
 		return
 	}
-	if err := h.reloadAgents(); err != nil {
+	if err := h.runner.ReloadAgents(); err != nil {
 		fail(w, r, failAgentsNotReloaded, err)
 		return
 	}

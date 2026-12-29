@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/google/uuid"
+	"latere.ai/x/pkg/pubsub"
 
 	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/agents"
@@ -51,6 +52,7 @@ type MockRunner struct {
 	SettleCalls           []string
 	held                  map[string]int
 	previews              *preview.Previews
+	defined               *pubsub.Hub[struct{}]
 
 	// GenerateCommitMessageFn lets tests stub the task-free commit-message
 	// generator. When nil the method returns an empty string and a nil
@@ -464,8 +466,11 @@ func (m *MockRunner) AgentsRegistry() *agents.Registry { return agents.NewBuilti
 // write path set this via a concrete Runner instead of the mock.
 func (m *MockRunner) AgentsDir() string { return "" }
 
-// ReloadAgents is a no-op on the mock.
-func (m *MockRunner) ReloadAgents() error { return nil }
+// ReloadAgents only tells that there are other agents.
+func (m *MockRunner) ReloadAgents() error {
+	m.definitions().Publish(struct{}{})
+	return nil
+}
 
 // FlowsRegistry returns the built-in flow catalog. Mirrors
 // AgentsRegistry for symmetry with the concrete Runner.
@@ -474,5 +479,24 @@ func (m *MockRunner) FlowsRegistry() *flow.Registry { return flow.NewBuiltinRegi
 // FlowsDir returns an empty string on the mock.
 func (m *MockRunner) FlowsDir() string { return "" }
 
-// ReloadFlows is a no-op on the mock.
-func (m *MockRunner) ReloadFlows() error { return nil }
+// ReloadFlows only tells that there are other flows.
+func (m *MockRunner) ReloadFlows() error {
+	m.definitions().Publish(struct{}{})
+	return nil
+}
+
+// WatchDefinitions tells of both.
+func (m *MockRunner) WatchDefinitions() (changed <-chan struct{}, stop func()) {
+	defined := m.definitions()
+	id, changed := defined.SubscribeWake()
+	return changed, func() { defined.UnsubscribeWake(id) }
+}
+
+func (m *MockRunner) definitions() *pubsub.Hub[struct{}] {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.defined == nil {
+		m.defined = pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0))
+	}
+	return m.defined
+}

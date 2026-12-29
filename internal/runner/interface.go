@@ -124,6 +124,10 @@ type Interface interface {
 	FlowsRegistry() *flow.Registry
 	FlowsDir() string
 	ReloadFlows() error
+
+	// WatchDefinitions tells of every change of both catalogs, also of a file that
+	// somebody has edited.
+	WatchDefinitions() (changed <-chan struct{}, stop func())
 }
 
 // compile-time assertion: *Runner satisfies Interface.

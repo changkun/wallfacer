@@ -50,6 +50,8 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 	defer b.boards.changed.UnsubscribeWake(elsewhere)
 	settings, set := b.boards.settings.SubscribeWake()
 	defer b.boards.settings.UnsubscribeWake(settings)
+	definitions, forget := b.runner.WatchDefinitions() // on which it depends what a new task runs
+	defer forget()
 	previews, unwatch := b.runner.Previews().Watch()
 	defer unwatch()
 	wrong, ignore := b.production.Watch()
@@ -110,6 +112,8 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 				err = s.sendProjects(r.Context())
 			}
 		case <-set:
+			err = s.sendWorkspace(r)
+		case <-definitions:
 			err = s.sendWorkspace(r)
 		case <-previews:
 			err = s.sendPreviews(r.Context())

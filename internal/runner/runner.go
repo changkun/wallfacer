@@ -13,6 +13,7 @@ import (
 	"latere.ai/x/pkg/circuitbreaker"
 	"latere.ai/x/pkg/envutil"
 	"latere.ai/x/pkg/metrics"
+	"latere.ai/x/pkg/pubsub"
 	"latere.ai/x/pkg/syncmap"
 	"latere.ai/x/pkg/trackedwg"
 
@@ -124,6 +125,7 @@ type Runner struct {
 	agentsDir string
 	flows     *catalog[flow.Registry]
 	flowsDir  string
+	defined   *pubsub.Hub[struct{}] // a change of either
 }
 
 // Previews returns the apps that run in the working copies and in the folders.
@@ -289,13 +291,15 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 		previews:         preview.New(),
 	}
 	agentsDir, flowsDir := cfg.AgentsDir, cfg.FlowsDir
+	r.defined = pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0))
+	changed := func() { r.defined.Publish(struct{}{}) }
 	var err error
-	r.agents, err = newCatalog(func() (*agents.Registry, error) { return agents.NewMergedRegistry(agentsDir) }, agents.NewBuiltinRegistry())
+	r.agents, err = newCatalog(func() (*agents.Registry, error) { return agents.NewMergedRegistry(agentsDir) }, agents.NewBuiltinRegistry(), changed)
 	if err != nil {
 		logger.Runner.Warn("agents: user dir load failed, using built-in registry", "dir", agentsDir, "error", err)
 	}
 	r.agentsDir = agentsDir
-	r.flows, err = newCatalog(func() (*flow.Registry, error) { return flow.NewMergedRegistry(flowsDir) }, flow.NewBuiltinRegistry())
+	r.flows, err = newCatalog(func() (*flow.Registry, error) { return flow.NewMergedRegistry(flowsDir) }, flow.NewBuiltinRegistry(), changed)
 	if err != nil {
 		logger.Runner.Warn("flows: user dir load failed, using built-in registry", "dir", flowsDir, "error", err)
 	}
@@ -377,6 +381,13 @@ func (r *Runner) FlowsDir() string {
 // ReloadAgents.
 func (r *Runner) ReloadFlows() error {
 	return r.flows.reload()
+}
+
+// WatchDefinitions returns a channel that is told when there are other agents or flows, until
+// stop is called.
+func (r *Runner) WatchDefinitions() (changed <-chan struct{}, stop func()) {
+	id, changed := r.defined.SubscribeWake()
+	return changed, func() { r.defined.UnsubscribeWake(id) }
 }
 
 // EnvFile returns the path to the env file with the settings of agents.

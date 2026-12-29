@@ -274,17 +274,11 @@ func (h *Handler) saveFlow(w http.ResponseWriter, r *http.Request, req flowWrite
 		fail(w, r, failFlowNotSaved, err)
 		return
 	}
-	if err := h.reloadFlows(); err != nil {
+	if err := h.runner.ReloadFlows(); err != nil {
 		fail(w, r, failFlowsNotReloaded, err)
 		return
 	}
 	reply.JSON(w, status, describeFlow(f, known))
-}
-
-// reloadFlows reads the flows again. What a new task of a workspace runs depends on which there are.
-func (h *Handler) reloadFlows() error {
-	defer h.boards.settings.Publish(struct{}{})
-	return h.runner.ReloadFlows()
 }
 
 // DeleteFlow deletes a flow of the user, or its broken file. It is no error when
@@ -299,7 +293,7 @@ func (h *Handler) DeleteFlow(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failFlowNotSaved, err)
 		return
 	}
-	if err := h.reloadFlows(); err != nil {
+	if err := h.runner.ReloadFlows(); err != nil {
 		fail(w, r, failFlowsNotReloaded, err)
 		return
 	}

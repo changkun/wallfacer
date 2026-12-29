@@ -914,6 +914,9 @@ Before you update:
 - When a task has used up what its model can read at once, Wallfacer switches **Implement** off for
   the workspace. A restart no longer switches it on again.
 
+- A page that is open follows when somebody edits, adds or removes the file of an agent or a
+  workflow, as it did when that was changed in Wallfacer.
+
 - After a switch to another workspace, its comments no longer show the error of the one before.
 
 - A spec whose file is not text, or whose text is JSON, was shown as "[object Object]". Now the
