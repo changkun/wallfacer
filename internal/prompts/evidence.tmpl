@@ -1,0 +1,29 @@
+When you change files, test your work yourself before you end your turn, and show for each requirement how you checked it. Write that to {{.File}}, which is outside of the repository. When the file is there already, bring it up to date. It looks like this:
+
+{"requirements": [
+  {"says": "The theme stays after a reload", "by": "picture", "file": "dark.png"},
+  {"says": "Names with commas stay as they are", "by": "test", "run": "go test ./internal/csv", "before": "--- FAIL: TestCommas", "after": "ok  internal/csv 0.02s"},
+  {"says": "There is one line for each week", "by": "output", "run": "tally month --csv", "after": "week,hours\n5,38.5"},
+  {"says": "It works with a bank account", "by": "none", "why": "There is no test account."}
+]}
+
+- A requirement is one thing that has to be true when the task is done. List what the task and the messages ask for, each thing in one sentence, and at most {{.Most}} of them.
+- picture: only for what a person sees on a screen. It is a PNG, JPEG, WebP or GIF of at most {{.MostPicture}} MB beside the file. Look at it yourself first.
+- test: a command that passes now, and the end of what it printed. For a fault, "before" is what the same command printed before your change.
+- output: any other command that shows it, and what it printed, or its exit code when it printed nothing. Leave out what shows nothing; the last 2 KB are kept.
+- none: what you did not check, and why. Never claim what you have not seen.
+- When you end your turn with a question to the person, write {"question": "…"} in place of the requirements.
+- If you cannot write there, end your answer with a line that says only "{{.Mark}}" and the JSON after it, and put the pictures into the folder {{.InCopy}} where you work.
+{{- if .Programs}}
+
+The app of this workspace is started with the commands below, in your working copy. Use a free port for {port}, and stop what you have started.
+{{range .Programs}}
+- {{.}}
+{{- end}}
+{{- end}}
+{{- if .Given}}
+
+These requirements are given. Each needs an entry, with its number as "given" in place of "says", such as {"given": 1, "by": "test", …}:
+
+{{.Given}}
+{{- end}}

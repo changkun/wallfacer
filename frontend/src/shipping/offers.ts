@@ -9,12 +9,12 @@ import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useAction } from '../ui/action';
 import { useResource } from '../ui/resource';
-import { offersOf, type Offer } from './choices';
+import { changeOf, offersOf, type Offer } from './choices';
 
 export const useOffersStore = defineStore('shippingOffers', () => {
   const open = useOpenWorkspaceStore();
   const workspaces = useWorkspacesStore();
-  const chosen = computed(() => JSON.stringify([open.state?.workspace.shipping, open.state?.workspace.shipping_of]));
+  const chosen = computed(() => JSON.stringify([open.state?.workspace.shipping, open.state?.workspace.shipping_of, open.state?.workspace.hooks]));
 
   // A failure is not shown: a suggestion is a help, and nothing is missing without it.
   const proposals = useResource(async (signal): Promise<AnswerOf<'GET /shipping/proposals'>> => {
@@ -25,7 +25,7 @@ export const useOffersStore = defineStore('shippingOffers', () => {
   const key = computed(() => `wallfacer-shipping-aside:${open.id}`);
   const aside = ref<string[]>([]);
   watch(key, () => { aside.value = JSON.parse(getStored(key.value) ?? '[]') as string[]; }, { immediate: true });
-  const idOf = ({ names, shipping }: Offer) => JSON.stringify([names, shipping.land, shipping.check, shipping.release, shipping.command]);
+  const idOf = ({ names, shipping, check = '' }: Offer) => JSON.stringify([names, shipping.land, check, shipping.release, shipping.command]);
   const offers = computed(() => {
     const workspace = open.state?.workspace;
     return workspace ? offersOf(proposals.data.value?.proposals ?? [], workspace).filter((o) => !aside.value.includes(idOf(o))) : [];
@@ -34,7 +34,7 @@ export const useOffersStore = defineStore('shippingOffers', () => {
     aside.value = [...aside.value, idOf(offer)];
     setStored(key.value, JSON.stringify(aside.value));
   }
-  const taking = useAction((offer: Offer) => workspaces.update(open.id, offer.patch), { failed: 'The change was not saved.' });
+  const taking = useAction((offer: Offer) => workspaces.update(open.id, changeOf(offer.patch, open.state!.workspace)), { failed: 'The change was not saved.' });
 
   return {
     offers, putAside,

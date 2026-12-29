@@ -236,8 +236,9 @@ func (s *Store) loadAll() error {
 	s.unread = unread
 
 	for _, task := range allTasks {
-		// Title agents do not survive a server restart.
+		// Title agents and hooks do not survive a server restart.
 		task.TitleGenerating = false
+		task.stopHooks()
 		id := task.ID
 
 		// Check for a tombstone marker; if present this task is soft-deleted.

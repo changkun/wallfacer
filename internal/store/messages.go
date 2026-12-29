@@ -81,7 +81,7 @@ const (
 	AboutTest     MessageTopic = "test"     // a test of the work failed
 	AboutVerdict  MessageTopic = "verdict"  // an agent of the workflow sent the work back once too often
 	AboutConflict MessageTopic = "conflict" // the work does not fit what others merged
-	AboutCheck    MessageTopic = "check"    // the check of the workspace failed on it
+	AboutCheck    MessageTopic = "check"    // a hook of the workspace failed on it
 	AboutFiles    MessageTopic = "files"    // another task changes the same files
 	AboutHandOver MessageTopic = "handover" // somebody else has begun with the task
 )

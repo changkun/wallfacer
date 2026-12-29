@@ -38,7 +38,7 @@ async function open<Call extends string>(over: Partial<TaskRecord> = {}, answers
   const store = useTaskStore();
   store.put(task);
   const server = serve({
-    'GET /tasks/{id}/spans': { spans: [] }, 'GET /tasks/{id}/turn-usage': [], 'GET /tasks/{id}/commits': [], 'GET /tasks/{id}/comments': { threads: [] },
+    'GET /tasks/{id}/spans': { spans: [] }, 'GET /tasks/{id}/evidence': { requirements: [] }, 'GET /tasks/{id}/turn-usage': [], 'GET /tasks/{id}/commits': [], 'GET /tasks/{id}/comments': { threads: [] },
     'GET /tasks/{id}/diff': { diff: '', behind_counts: {} }, 'GET /tasks/{id}/oversight': { status: 'pending' }, 'GET /tasks/{id}/pr': { repositories: [], offered: false }, 'GET /tasks/{id}/shipping': { ways: [] }, 'GET /tasks/{id}/review/transcript': { session_id: '', running: false, forks: [] },
     'GET /tasks/{id}/events': historyOf([]),
   }, answers);
@@ -768,6 +768,12 @@ describe('the changes', () => {
 });
 
 describe('the verification', () => {
+  it('begins with what its agent shows', async () => {
+    await open({}, { 'GET /tasks/{id}/evidence': { requirements: [{ says: 'It greets', by: 'none' }] } }, 'verification');
+    expect([...document.querySelectorAll('h3')].slice(0, 3).map(wordsOf)).toEqual(['Requirements', 'Test', 'Review']);
+    expect(says()).toContain('It greets');
+  });
+
   it('shows what the test found', async () => {
     await open({ last_test_result: 'fail', criteria: 'It greets' }, {
       'GET /tasks/t1/events': historyOf([

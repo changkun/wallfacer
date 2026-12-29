@@ -3,7 +3,7 @@
 // workspaces that share a board here. It goes out with a press and not while it is written,
 // because others are asked to follow it.
 import { computed, ref } from 'vue';
-import type { Shipping } from '../api/types.gen';
+import type { SuggestedShipping } from '../api/types.gen';
 import { same } from '../shipping/choices';
 import ShipFlow from '../shipping/ShipFlow.vue';
 import LoadState from '../ui/LoadState.vue';
@@ -19,11 +19,11 @@ const answer = useResource((signal) => profile.ask('GET /api/o/{org}/shipping', 
 const proposed = computed(() => answer.data.value?.shipping ?? null);
 
 /** What the owner has written and nobody else sees yet. */
-const draft = ref<Shipping | null>(null);
-const written = computed<Shipping>(() => draft.value ?? proposed.value ?? { land: 'pull', check: '', release: 'none', command: '' });
-const isNew = computed(() => !proposed.value || !same(written.value, proposed.value));
+const draft = ref<SuggestedShipping | null>(null);
+const written = computed<SuggestedShipping>(() => draft.value ?? proposed.value ?? { land: 'pull', check: '', release: 'none', command: '' });
+const isNew = computed(() => !proposed.value || !same(written.value, proposed.value) || written.value.check !== proposed.value.check);
 
-const proposing = useAction(async (shipping: Shipping | null) => {
+const proposing = useAction(async (shipping: SuggestedShipping | null) => {
   // What is no longer proposed stays in the fields, so that it can be proposed again.
   const kept = shipping ? null : written.value;
   await profile.ask('PUT /api/o/{org}/shipping', { org: props.org, body: { shipping } });
@@ -38,7 +38,7 @@ const proposing = useAction(async (shipping: Shipping | null) => {
       <template v-if="owner">
         <div class="row">
           <div class="row-main">
-            <ShipFlow :shipping="written" :of="organization" proposed @change="draft = $event" />
+            <ShipFlow :shipping="written" :check="written.check" :of="organization" proposed @change="draft = { ...written, ...$event }" @check="draft = { ...written, check: $event }" />
           </div>
         </div>
         <p class="row row-help about">
@@ -47,7 +47,7 @@ const proposing = useAction(async (shipping: Shipping | null) => {
       </template>
       <div v-else-if="proposed" class="row">
         <div class="row-main">
-          <ShipFlow :shipping="proposed" :of="organization" fixed />
+          <ShipFlow :shipping="proposed" :check="proposed.check || undefined" :of="organization" fixed />
           <span class="row-help">Available on the Shipping page of workspaces with a team board.</span>
         </div>
       </div>

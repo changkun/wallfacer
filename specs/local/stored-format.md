@@ -60,8 +60,8 @@ Constraints:
 
 ## The number
 
-`format.json` in `~/.wallfacer` and in the folder of the tasks holds `{"format": 1}`. It is
-written last.
+`format.json` in `~/.wallfacer` and in the folder of the tasks holds the number of the form, such as
+`{"format": 1}`. It is written last.
 
 | The number | What a start does |
 |---|---|
@@ -75,7 +75,13 @@ The settings and `server.json` have no number, because `--env-file` can name ano
 each start. They are converted when they have something of an earlier form, which is seen by
 reading them.
 
-A change of a form raises the number and adds its conversion to this package.
+A change of a form raises the number and adds its conversion to this package. A folder is
+only converted from the form that it has.
+
+| Number | What it changed |
+|---|---|
+| 1 | everything in the table below |
+| 2 | `check` of the shipping of a workspace became a [hook](../shared/task-hooks.md) before work lands, and that of a folder one of its own. A folder whose check was that of the workspace follows it. The tasks are as in 1 |
 
 ## What is converted
 

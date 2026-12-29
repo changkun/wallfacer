@@ -51,7 +51,9 @@ Press `n` or **New task** at the top of the Backlog. What you type is kept until
 | **Schedule** | None, at a date and time, or repeatedly as a [routine](routines.md). The [schedule](schedule.md) shows what is coming. |
 | **Blocked by** | Tasks whose work has to be merged first. |
 
-**More options** has the acceptance criteria, which a test checks, the model, and a budget.
+**More options** holds the requirements, the model, and a budget.
+
+**Requirements** are what has to be true when the task is done, one per line. The agent has to show how it checked each of them; see [Requirements](#requirements). Tests and reviews go by them too. You can leave the field empty: the agent then lists what your text asks for.
 
 **Budget** is what you think the task may take: minutes of work, US dollars, or both. The agent knows it, can look at any time how much is used, and brings its work to an end when little is left. **Nothing stops when a budget is used up.** The open task shows what is used, as in "31 of 45 min". Once it is all, the card shows it too, in the color of a warning. The time is that in which agents work, all turns and tests together, and the cost is what they report; not every agent reports one.
 
@@ -127,7 +129,7 @@ You can also write to the agent of a task, whether it works, waits, has failed o
 
 Work that you accept is merged into its branch: the one that was checked out in your folder when the task started. Accepted tasks for the same repository are merged one after the other, in the order in which you accepted them. The card says "2nd for main" while the task waits for its turn, and then what is done with it, such as "Rebasing" or "Checking".
 
-How work is merged is a choice of the workspace: on this computer only, by a push to the remote, or by a pull request. [Shipping](shipping.md) explains them. A workspace can also have a command that must pass first, such as `make check`. It runs on the work together with everything that was merged before it.
+How work is merged is a choice of the workspace: on this computer only, by a push to the remote, or by a pull request. [Shipping](shipping.md) explains them. A workspace can also have [hooks](workspaces.md#hooks), which are commands that must pass first, such as `make check`. They run on the work together with everything that was merged before it.
 
 Work that was accepted is not lost and does not fail. If it cannot be merged, the others go on, and:
 
@@ -141,10 +143,10 @@ Work that was accepted is not lost and does not fail. If it cannot be merged, th
 | **The remote rejected the push** | The remote does not take the push, for example because the branch is protected. If it takes pull requests only, choose them under [Shipping](shipping.md#setup). |
 | **The pull request was closed** | Someone closed it without merging. **Accept** opens another one. |
 | **Held by a rule** | A [rule of your organization](rules.md) stops it. Open the task to read which one. |
-| **The check failed** | The agent could not make the check pass. Look at its output in the task. |
+| **The check failed** | The agent could not make a [hook](workspaces.md#hooks) pass, or the hook could not run. Look at its output in the task. |
 | **Merging into main paused** | Something about the branch has to be settled first. The reason and a button are below the branch in the navigation. See [Branches](workspaces.md#branches). |
 
-After a test passed, others may be merged before the task. Its card then says "Test passed, 2 commits since". The work can still be merged; if that is not enough for you, test it again, or give the workspace a command that checks each result.
+After a test passed, others may be merged before the task. Its card then says "Test passed, 2 commits since". The work can still be merged; if that is not enough for you, test it again, or add a [hook](workspaces.md#hooks) that checks each result.
 
 ## The states of a task
 
@@ -200,10 +202,28 @@ A click on a card opens the task. The tabs take most of the room. Beside them st
 | **Activity** | What the agent did, step by step, with a summary for each phase of its work. The output can also be read as it came. |
 | **Changes** | The commits of the task and all changes against the base branch, file by file. |
 | **Preview** | Your app, started from the working copy of the task. See [Preview](preview.md). |
-| **Verification** | The result of the test and the rounds of the review. |
+| **Verification** | The [requirements](#requirements) and how the agent checked them, the result of the test and the rounds of the review. |
 | **History** | How long each part of the work took, every event with its time, what the work has cost, and earlier runs and texts. |
 
 A task in the backlog has only **Overview** and **History**.
+
+### Requirements
+
+An agent that has changed files shows how it checked its work. **Verification** has a line for each requirement: those that you have written, those under the heading "Acceptance" of the spec, and what the agent has found in the text of the task and your messages.
+
+| At the end of the line | What there is |
+|---|---|
+| **Screenshot** | A picture of something that is seen on a screen |
+| **Test** | A command that runs a test, and what it printed. For a fault, ✕ → ✓ means that there is also what it printed before the change |
+| **Output** | Another command, and what it printed |
+| **Not checked** | Nothing. The reason is below the line if the agent has given one |
+| **Before the last change** | The agent has changed files since, and has not checked it again |
+
+Press a line to see the picture or the output.
+
+All of this comes from the agent. Wallfacer checks that something was handed in for each requirement, not that it is right. If something is missing when the agent is done, Wallfacer asks for it once. What is still missing is **Not checked**, and the card of the waiting task has "2 not checked". You can mark the task as done all the same, or write to the agent what it should check.
+
+An agent sees your app only if it can start it. It is given the start commands of the [preview](preview.md). The pictures and outputs stay on this computer and are never part of the commit. Only the last ones are kept.
 
 ### Writing to the agent
 

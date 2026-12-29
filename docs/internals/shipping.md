@@ -19,13 +19,13 @@ Only the server for one person has these routes and a connection. A server for s
 
 ## The Choices
 
-`shipchoice.Shipping` has the two choices of a workspace, with the check and the release command. They are stored in the record of the workspace, and a folder can have its own. `Workspace.ShippingFor` answers which holds for a folder. They are never read from the repository, because an agent can change every file in it, and could then decide how its own work lands or which command runs.
+`shipchoice.Shipping` has the two choices of a workspace, with the release command. They are stored in the record of the workspace, and a folder can have its own. `Workspace.ShippingFor` answers which holds for a folder. They are never read from the repository, because an agent can change every file in it, and could then decide how its own work lands or which command runs.
 
 A person can want a pull request for one task (`pull_request` when they accept it). `Landing.InPull` has the folders until the pull request is open, and `PullRef.Wanted` says it from then on, so that later changes go there as well. `Task.WantsPull` answers for both, and `runner.LandsBy` asks it after the choice and the rules. The same holds for a task that goes on with the pull request of somebody else. Once a pull request is closed without a merge, the choice of the workspace counts again.
 
 `Source.Propose` compares the choices with what the host and the workflow files say, and suggests others. Nothing is changed without a press.
 
-An organization at a server can propose choices as well. The computer asks the server for them (`GET /api/edge/shipping`) when somebody looks for the proposals of a workspace that is shown to that organization, and keeps nothing. After three seconds without an answer the proposals of the repositories come alone. The commands run with the rights of whoever takes the proposal after reading it, so `Shipping.Proposal` refuses characters that do not show, at the server and again on the computer. `Shipping.Over` keeps the commands of the workspace where the organization names none.
+An organization at a server can propose choices as well. The computer asks the server for them (`GET /api/edge/shipping`) when somebody looks for the proposals of a workspace that is shown to that organization, and keeps nothing. After three seconds without an answer the proposals of the repositories come alone. `shipchoice.Suggested` is what it proposes: the choices, and a check, which becomes one more [hook](hooks.md#before-work-lands) of whoever takes it. The commands run with the rights of that person, who has read them, so `Suggested.Proposal` refuses characters that do not show, at the server and again on the computer. `Shipping.Over` keeps the release command of the workspace where the organization names none.
 
 ## The Connection
 
@@ -106,7 +106,7 @@ If the repository wants the newest commit of the branch in each pull request, `S
 
 ### Closing It
 
-**On GitHub** the commits say it. `shipping.Closing` compares the repository of the issue with the one that the work lands in, and the branch with the default branch there. For a pull request the line is in its text (`PullText`). For any other way `sayWhatItCloses` puts it into the last commit, after the work was put on the newest commit of the branch and before the check of the workspace runs, so what is checked is what lands. If a commit of the work has the line already, nothing is changed. A landing that is tried again therefore writes it once. Work in one repository does not mention an issue of another, because those who read the first may not be allowed to know the second.
+**On GitHub** the commits say it. `shipping.Closing` compares the repository of the issue with the one that the work lands in, and the branch with the default branch there. For a pull request the line is in its text (`PullText`). For any other way `sayWhatItCloses` puts it into the last commit, after the work was put on the newest commit of the branch and before the hooks of the workspace run, so what they see is what lands. If a commit of the work has the line already, nothing is changed. A landing that is tried again therefore writes it once. Work in one repository does not mention an issue of another, because those who read the first may not be allowed to know the second.
 
 **In Linear** the watcher `issues` (`internal/handler/automation_issues.go`) does it, once for each landing.
 

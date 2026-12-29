@@ -85,7 +85,7 @@ const answer = computed(() => {
       <FileList label="Attachments" :files="filesHere(task)" />
     </OpenSection>
 
-    <OpenSection v-if="task.criteria" class="overview__prompt" title="Acceptance criteria">
+    <OpenSection v-if="task.criteria" class="overview__prompt" title="Requirements">
       <div class="card overview__text"><MarkdownText :text="task.criteria" /></div>
     </OpenSection>
   </div>

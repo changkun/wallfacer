@@ -98,6 +98,14 @@ describe('the notes on a card', () => {
       .toEqual(['err: Test failed', 'err: Review found 2 problems']);
   });
 
+  it('say what its agent has not checked, until a person has decided', () => {
+    const evidence = { shown: 3, not_checked: 2 };
+    expect(notes({ status: 'waiting', evidence })).toEqual(['warn: 2 not checked']);
+    expect(notes({ status: 'waiting', evidence: { shown: 3 } })).toEqual([]);
+    expect(notes({ status: 'in_progress', evidence })).toEqual([]);
+    expect(notes({ status: 'done', evidence })).toEqual([]);
+  });
+
   it('say what holds up its pull request', () => {
     expect(notes(onGitHub(7))).toEqual(['neutral: Waiting for #7 to be merged']);
     expect(notes(onGitHub(7, 9))).toEqual(['neutral: Waiting for #7 and #9 to be merged']);

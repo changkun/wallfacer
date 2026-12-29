@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"log/slog"
 	"maps"
 	"slices"
@@ -41,6 +42,7 @@ type CommentRelay struct {
 	threads map[string]map[string]speccomment.Thread // repo -> thread id -> thread
 	people  map[string]speccomment.Person            // by the author ids in the threads
 	sendUp  func(speccomment.Event) error            // to the server
+	lost    chan struct{}                            // closed when the connection of now has ended
 
 	changed *pubsub.Hub[struct{}] // tells that the threads here or in another relay are not as they were
 	log     *slog.Logger
@@ -54,6 +56,7 @@ func newCommentRelay(changed *pubsub.Hub[struct{}]) *CommentRelay {
 	return &CommentRelay{
 		threads: make(map[string]map[string]speccomment.Thread),
 		people:  make(map[string]speccomment.Person),
+		lost:    make(chan struct{}),
 		changed: changed,
 		log:     slog.Default(),
 	}
@@ -63,6 +66,15 @@ func newCommentRelay(changed *pubsub.Hub[struct{}]) *CommentRelay {
 func (r *CommentRelay) SetSendUp(fn func(speccomment.Event) error) {
 	r.mu.Lock()
 	r.sendUp = fn
+	r.mu.Unlock()
+}
+
+// Disconnected ends the wait for what was sent over the connection that is gone: its answer
+// does not come any more.
+func (r *CommentRelay) Disconnected() {
+	r.mu.Lock()
+	close(r.lost)
+	r.lost = make(chan struct{})
 	r.mu.Unlock()
 }
 
@@ -169,6 +181,9 @@ func (r *CommentRelay) Do(ctx context.Context, ev speccomment.Event, done func(s
 	if t, ok := find(); ok {
 		return t, nil
 	}
+	r.mu.RLock()
+	lost := r.lost
+	r.mu.RUnlock()
 	if err := r.Submit(ev); err != nil {
 		return speccomment.Thread{}, err
 	}
@@ -182,6 +197,11 @@ func (r *CommentRelay) Do(ctx context.Context, ev speccomment.Event, done func(s
 		case <-changed:
 		case <-late.C:
 			return speccomment.Thread{}, errNotConfirmed
+		case <-lost:
+			if t, ok := find(); ok { // it came right before the end
+				return t, nil
+			}
+			return speccomment.Thread{}, fmt.Errorf("%w: the connection has ended", errNotConfirmed)
 		case <-ctx.Done():
 			return speccomment.Thread{}, ctx.Err()
 		}

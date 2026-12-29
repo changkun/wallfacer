@@ -748,8 +748,13 @@ Before you update:
   **Delete** are in its menu.
 
 - **Buttons, settings and error messages use the usual words**: Merge, Revert, Accept, Sync, Retry,
-  Blocked by, Acceptance criteria, Assignee, Default model, Summarize. An error says what happened
+  Blocked by, Requirements, Assignee, Default model, Summarize. An error says what happened
   and what to do.
+
+- **A setting is a name and its value**, without a line that explains it. The switches of the
+  automation are named after what they do: **Implement** is **Start tasks from the backlog**,
+  **Submit** is **Merge finished work**, and **Catch up** is **Sync waiting tasks with the base
+  branch**.
 
 - What a chat has cost stands in its heading, and no longer below each answer.
 
@@ -959,9 +964,8 @@ Before you update:
   to what is new and, on macOS and Linux, the command that installs it. The menu at the bottom
   of the navigation has a dot. For this, Wallfacer asks GitHub when it starts and then once a
   day which version is the newest. It sends nothing about you, your computer or your version.
-  Switch it off under **Look for new
-  versions** on the same page, or with `WALLFACER_LOOK_FOR_UPDATES=false` in
-  `~/.wallfacer/.env`.
+  Switch it off under **Check for updates daily** on the same page, or with
+  `WALLFACER_LOOK_FOR_UPDATES=false` in `~/.wallfacer/.env`.
 
 - `WALLFACER_ARCHIVED_TASKS_PER_PAGE` is gone, and with it `archived_tasks_per_page` of
   `/api/env`. It had no effect. `WALLFACER_REFINE_SESSIONS_LIMIT` is gone as well.
@@ -1060,8 +1064,8 @@ Before you update:
 - A repair that begins by itself keeps to `WALLFACER_MAX_AGENTS` and waits while agents cannot be
   started. The history of its task says that automation has started it.
 
-- With **Implement** on, a repair that you had asked for could be reported as not started, although
-  an agent worked on it.
+- With **Start tasks from the backlog** on, a repair that you had asked for could be reported as
+  not started, although an agent worked on it.
 
 - Chats about a task go to the archive whenever it is cancelled, also by its spec, by an undo or
   by its routine, and come back when it begins again.
@@ -1083,8 +1087,8 @@ Before you update:
 - A computer on a slow line stays connected to the server of its team while it gets many comments.
   It lost the connection in the middle, connected again, and got all of them from the beginning.
 
-- When a task has used up what its model can read at once, Wallfacer switches **Implement** off for
-  the workspace. A restart no longer switches it on again.
+- When a task has used up what its model can read at once, Wallfacer switches **Start tasks
+  from the backlog** off for the workspace. A restart no longer switches it on again.
 
 - A page that is open follows when somebody edits, adds or removes the file of an agent or a
   workflow, as it did when that was changed in Wallfacer.

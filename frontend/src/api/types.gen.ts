@@ -1033,6 +1033,11 @@ export interface Conversation {
   on?: HarnessID;
   /** Chosen is what a person had chosen for the agent when the conversation began. */
   chosen?: AgentChoice;
+  /**
+   * Told is a hash of what the agent was told about the evidence that it hands in. It is told
+   * again when that is something else by now.
+   */
+  told?: string;
 }
 
 /** A Daily is a time of day, on every day or on some days of the week. */
@@ -1327,6 +1332,20 @@ export interface EventPlan {
 /** EventType identifies the kind of event stored in a task's audit trail. */
 export type EventType = 'error' | 'letter' | 'message' | 'output' | 'prompt_round' | 'prompt_round_revert' | 'span_end' | 'span_start' | 'state_change' | 'system';
 
+/** evidenceAnswer has the requirements of a task, those that it was given first. */
+export interface Evidence {
+  requirements: Requirement[];
+}
+
+/** Count is how many requirements have something to show, and how many have nothing. */
+export interface EvidenceCount {
+  shown?: number;
+  not_checked?: number;
+}
+
+/** Kind is how a requirement was checked. */
+export type EvidenceKind = 'none' | 'output' | 'picture' | 'test';
+
 /**
  * ExecutionEnvironment captures the runtime environment used for a task execution.
  * It is recorded once at the start of Run() and stored alongside the task for
@@ -1572,6 +1591,51 @@ export interface HealthResponse {
   running_containers: RunningAgents;
   uptime_seconds: number;
 }
+
+/** Hook is a command that runs at a moment. */
+export interface Hook {
+  run: string;
+  /** Name is for the person. Without one a hook is called by its command. */
+  name?: string;
+  /**
+   * Within is the folder below the repository in which the command runs, with slashes, or
+   * empty.
+   */
+  within?: string;
+  /** Windows is the command there, where it is another one. */
+  windows?: string;
+  /** Minutes is how long the hook may take. 0 is the usual limit. */
+  minutes?: number;
+}
+
+/** Moment is a point in the life of a task at which hooks run. */
+export type HookMoment = 'landing';
+
+/** Outcome is how a run of a hook has ended. */
+export type HookOutcome = 'failed' | 'impossible' | 'passed' | 'stopped';
+
+/** HookRun is one run of a hook for a task. */
+export interface HookRun {
+  id: string;
+  /** what the hook was called at that time */
+  name: string;
+  moment: HookMoment;
+  /** what ran, see [hooks.Hook.Of] */
+  of: string;
+  folder: string;
+  /** Trees are the files that it ran on, as the tree of git, by folder. */
+  trees: Record<string, string>;
+  started: string;
+  ended?: string;
+  /** Outcome is empty while the hook runs. */
+  outcome?: HookOutcome;
+}
+
+/**
+ * Hooks are those of each moment, in the order in which they run. A moment with an empty list
+ * has been set, to nothing.
+ */
+export type Hooks = Record<string, Hook[]>;
 
 /** An Invitation is a link that lets one person join an organization. */
 export interface Invitation {
@@ -2247,7 +2311,7 @@ export interface OrganizationRules {
  */
 export interface OrganizationShipping {
   /** null while no owner has said it */
-  shipping: Shipping | null;
+  shipping: SuggestedShipping | null;
 }
 
 /**
@@ -2783,6 +2847,30 @@ export interface Remark {
 }
 
 /**
+ * An Entry is a requirement with what shows that it is met. The fields are those of the file
+ * that the agent writes.
+ */
+export interface Requirement {
+  /**
+   * Given is the number that it has among those that the task was given, from 1, and 0 for
+   * one that the agent has found in the task.
+   */
+  given?: number;
+  says: string;
+  by: EvidenceKind;
+  /** File is the name of the picture. */
+  file?: string;
+  /** Run is the command, After what it prints now and Before what it printed before the change. */
+  run?: string;
+  before?: string;
+  after?: string;
+  /** Why is the reason why it was not checked, when there is one. */
+  why?: string;
+  /** Old is set when the files have changed since it was checked. */
+  old?: boolean;
+}
+
+/**
  * RetryRecord captures the execution outcome of one task lifecycle before it
  * is reset for a retry. Appended to Task.RetryHistory by ResetTaskForRetry.
  */
@@ -3293,8 +3381,6 @@ export interface ShippedChange {
 /** Shipping is how the work in a repository gets to its users. */
 export interface Shipping {
   land: ShippingLand;
-  /** Check is a command that has to pass before work lands, or empty. */
-  check: string;
   release: ShippingWhen;
   /**
    * Command makes the release in place of wallfacer, and is empty where a plain
@@ -3405,6 +3491,8 @@ export interface ShippingProposal {
   folder: string;
   name: string;
   shipping: Shipping;
+  /** Check is a command to run before work lands, in addition to the hooks that are there. */
+  check?: string;
   reasons: ShippingReason[];
 }
 
@@ -3991,6 +4079,15 @@ export interface StoredCopy {
   here: boolean;
 }
 
+/** Suggested is what somebody proposes to others. */
+export interface SuggestedShipping extends Shipping {
+  /**
+   * Check is a command that has to pass before work lands, or empty. Whoever takes the
+   * proposal has it as a hook.
+   */
+  check: string;
+}
+
 /** summariesStarted says for which tasks a summary is being written. */
 export interface SummariesStarted {
   queued: number;
@@ -4017,12 +4114,15 @@ export interface Task {
   /** Files are those that came with the prompt. A message has its own. */
   files?: AttachedFile[];
   /**
-   * Criteria is user-defined free-form acceptance criteria for the test
-   * verification agent (and review critics). When non-empty it renders into the
-   * test prompt's "Acceptance Criteria" section. Interpreted by the agent, not
-   * a hard gate. omitempty keeps existing task.json files deserializing clean.
+   * Criteria are the requirements that the person has written, one in each line or entry of a
+   * list. Those of earlier versions can be any text. See [Task.Given].
    */
   criteria?: string;
+  /**
+   * Evidence counts the requirements for which an agent has shown something, and the others.
+   * What it has shown is in [Store.Evidence].
+   */
+  evidence?: EvidenceCount;
   prompt_history?: string[];
   retry_history?: RetryRecord[];
   /**
@@ -4041,6 +4141,8 @@ export interface Task {
    * that is in progress has those that work now among them.
    */
   steps?: StepRun[];
+  /** Hooks are the last run of each hook in each folder, the last one last, see [HookRun]. */
+  hooks?: HookRun[];
   /**
    * Conversations are, by the short name of an agent, where it goes on. SessionID is the one
    * of the agent that has changed the files last.
@@ -4863,6 +4965,13 @@ export interface Workspace {
    */
   shipping: Shipping;
   shipping_of: Record<string, Shipping>;
+  /**
+   * Hooks are what runs at the moments of a task in all repositories. HooksOf has the lists
+   * of those that differ, by folder: one that is there counts in place of the one of the
+   * workspace, also when it is empty.
+   */
+  hooks: Hooks;
+  hooks_of: Record<string, Hooks>;
   /** Recorded is whether each commit says who accepted the work. */
   recorded: boolean;
   /** LookAt names the files whose changes a person looks at before work lands. */

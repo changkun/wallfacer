@@ -404,6 +404,18 @@ type TestData struct {
 	Diff string
 }
 
+// EvidenceData holds template variables for what an agent that changes files is told about the
+// evidence that it hands in.
+type EvidenceData struct {
+	File        string // that it writes, as a whole path
+	Mark        string // the line before the evidence at the end of an answer
+	InCopy      string // the folder for pictures of an agent that writes only where it works
+	Most        int    // how many requirements it lists
+	MostPicture int    // in MB
+	Programs    []string
+	Given       string // the requirements that it gets, or where they are; optional
+}
+
 // --- Manager methods ---
 
 // TaskPromptRefine renders the task-mode spec-mode agent system prompt.
@@ -440,6 +452,10 @@ func (m *Manager) PullCheck(d PullData) string { return m.render("pull_check.tmp
 
 // Brief renders the prompt that has a brief about an event written.
 func (m *Manager) Brief(d BriefData) string { return m.render("brief.tmpl", d) }
+
+// Evidence renders what an agent that changes files is told about the evidence that it hands in.
+// What differs from task to task stands at its end.
+func (m *Manager) Evidence(d EvidenceData) string { return m.render("evidence.tmpl", d) }
 
 // Agent renders the prompt that has a new agent described.
 func (m *Manager) Agent(d AgentData) string { return m.render("agent.tmpl", d) }

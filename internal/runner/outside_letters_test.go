@@ -361,7 +361,7 @@ func TestEdge_TwoTasksChangeOneFile(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, []string{runner.NewRepo(t)}, among(
 		rule{Match: "also changes", Replies: []reply{says("I keep it small"), says("I keep it small")}},
-		rule{Match: "", Replies: []reply{held(says("one")), held(says("two"))}},
+		rule{Match: "", Replies: []reply{held(showing("one", someEvidence, nil)), held(showing("two", someEvidence, nil))}},
 	))
 	one := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Prompt: "rename Get"})
 	two := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Prompt: "remove Set", Project: "other"})

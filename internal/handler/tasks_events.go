@@ -5,6 +5,8 @@ package handler
 
 import (
 	"bytes"
+	"errors"
+	"io/fs"
 	"net/http"
 	"strconv"
 	"strings"
@@ -26,6 +28,10 @@ var (
 		"The name of an output cannot contain a slash or two dots.")
 	failTaskOutputNotFound = newFailure(http.StatusNotFound, "task_output_not_found",
 		"This output does not exist.")
+	failHookOutput = newFailure(http.StatusNotFound, "hook_output_not_found",
+		"This output does not exist. A later run may have replaced it.")
+	failHookOutputUnread = newFailure(http.StatusInternalServerError, "hook_output_unreadable",
+		"The output of the hook could not be loaded. See the server log.")
 )
 
 // GetTurnUsage returns token usage for a specific task turn.
@@ -185,6 +191,20 @@ func (b *Board) ServeOutput(w http.ResponseWriter, r *http.Request, id uuid.UUID
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	}
 	_, _ = w.Write(data)
+}
+
+// ServeHookOutput answers with what a run of a hook has printed, once it has ended.
+func (b *Board) ServeHookOutput(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	printed, err := b.store.HookOutput(r.Context(), id, r.PathValue("run"))
+	switch {
+	case errors.Is(err, store.ErrHookRunNotFound), errors.Is(err, fs.ErrNotExist):
+		fail(w, r, failHookOutput, err)
+	case err != nil:
+		fail(w, r, failHookOutputUnread, err)
+	default:
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write(printed) // whoever asked has gone
+	}
 }
 
 // titlesStarted says for which tasks a title is being written.
