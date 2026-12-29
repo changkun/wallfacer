@@ -1,0 +1,43 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package work
+
+import (
+	"errors"
+	"fmt"
+
+	"latere.ai/x/wallfacer/internal/store"
+)
+
+var (
+	// ErrChanged is returned for a task that is not as it was when it was looked at, or for
+	// which a condition does not hold any more.
+	ErrChanged = errors.New("the task has changed in the meantime")
+	// ErrNoAgents is returned while no agent can be started, for whoever is not a person.
+	ErrNoAgents = errors.New("agents cannot be started at present")
+)
+
+// NoRoomError is returned when as many agents are at work as may be.
+type NoRoomError struct{ Limit int }
+
+func (e *NoRoomError) Error() string {
+	return fmt.Sprintf("there is no room beside the %d agents that may work at once", e.Limit)
+}
+
+// StatusError is returned for a change that a task does not allow in its status.
+type StatusError struct{ Status store.TaskStatus }
+
+func (e *StatusError) Error() string { return fmt.Sprintf("the task is %s", e.Status) }
+
+// IsRefusal reports whether a change was not made because of how things stand by now. Nothing
+// went wrong then, and who works by itself looks again later.
+func IsRefusal(err error) bool {
+	if _, full := errors.AsType[*NoRoomError](err); full {
+		return true
+	}
+	if _, wrong := errors.AsType[*StatusError](err); wrong {
+		return true
+	}
+	return errors.Is(err, ErrChanged) || errors.Is(err, ErrNoAgents) || errors.Is(err, store.ErrTaskNotFound)
+}
