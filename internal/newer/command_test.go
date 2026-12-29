@@ -73,14 +73,14 @@ func TestCommand_PutsTheNewOneInThePlaceOfTheOld(t *testing.T) {
 	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	usual := []string{"/usr/local/bin/wallfacer", filepath.Join(home, ".local/bin/wallfacer")}
+	usual := []string{"/usr/local/bin/neutron", filepath.Join(home, ".local/bin/neutron")}
 	short := 0
-	for _, program := range append(usual, "/opt/it's a \"new\" $HOME `id`\\/wallfacer") {
+	for _, program := range append(usual, "/opt/it's a \"new\" $HOME `id`\\/neutron") {
 		command := commandFor(t, program)
 		if got := installedBy(t, command, home); got != program {
 			t.Errorf("%s\nputs it at %s, want %s", command, got, program)
 		}
-		if !strings.Contains(command, "WALLFACER_INSTALL_DIR") {
+		if !strings.Contains(command, "NEUTRON_INSTALL_DIR") {
 			short++
 		}
 	}
@@ -89,23 +89,35 @@ func TestCommand_PutsTheNewOneInThePlaceOfTheOld(t *testing.T) {
 	}
 }
 
+// One that is called as up to v0.8.0 gets the new one beside it, which install.sh then links.
+func TestCommand_OfAProgramWithTheEarlierName(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("there is no command on Windows")
+	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if got := installedBy(t, commandFor(t, "/opt/tools/wallfacer"), home); got != "/opt/tools/neutron" {
+		t.Errorf("the new one is put at %s", got)
+	}
+}
+
 func TestCommand_OfAProgramBehindALink(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("there is no command on Windows")
 	}
 	home := linkedHome(t)
-	program := filepath.Join(home, "wallfacer")
-	if err := os.Symlink(program, filepath.Join(home, "wf")); err != nil {
+	program := filepath.Join(home, "neutron")
+	if err := os.Symlink(program, filepath.Join(home, "wallfacer")); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(program, nil, 0o700); err != nil {
+	if err := os.WriteFile(program, []byte("latere.ai/x/wallfacer"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	program, err := filepath.EvalSymlinks(program)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := installedBy(t, commandFor(t, filepath.Join(home, "wf")), home); got != program {
+	if got := installedBy(t, commandFor(t, filepath.Join(home, "wallfacer")), home); got != program {
 		t.Errorf("the new one is put at %s, want %s", got, program)
 	}
 }
@@ -116,14 +128,14 @@ func TestCommand_InTheUsualFolderBehindALink(t *testing.T) {
 		t.Skip("there is no command on Windows")
 	}
 	home := linkedHome(t)
-	program := filepath.Join(home, ".local/bin/wallfacer")
+	program := filepath.Join(home, ".local/bin/neutron")
 	if installedBy(t, short, home) != program {
 		t.Skip("whoever runs this may write into /usr/local/bin, which is then the usual folder")
 	}
 	if err := os.MkdirAll(filepath.Dir(program), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(program, nil, 0o700); err != nil {
+	if err := os.WriteFile(program, []byte("latere.ai/x/wallfacer"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if got := commandFor(t, program); got != short {
@@ -147,7 +159,7 @@ func linkedHome(t *testing.T) string {
 }
 
 func TestCommand_IsMissingWhereItWouldNotHelp(t *testing.T) {
-	for _, program := range []string{"", "/usr/local/bin/wallfacer-linux-amd64", `C:\Tools\wallfacer.exe`} {
+	for _, program := range []string{"", "/usr/local/bin/neutron-linux-amd64", `C:\Tools\neutron.exe`} {
 		if got := commandFor(t, program); got != "" {
 			t.Errorf("%q: %s", program, got)
 		}

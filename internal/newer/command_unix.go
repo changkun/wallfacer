@@ -11,19 +11,20 @@ import (
 	"syscall"
 
 	"latere.ai/x/wallfacer/internal/pkg/shell"
+	"latere.ai/x/wallfacer/internal/product"
 )
 
 // updateCommand returns the line for a shell that puts the newest release in the place of a
-// program. There is none for a program with another name, beside which the installer would
-// put a second one.
+// program. One with the earlier name becomes a link to it. There is none for a program with
+// another name, beside which the installer would put a second one.
 func updateCommand(program string) string {
 	program = resolved(program)
-	if filepath.Base(program) != "wallfacer" {
+	if name := filepath.Base(program); name != product.Command && name != product.OldCommand {
 		return ""
 	}
 	into := ""
 	if folder := filepath.Dir(program); folder != resolved(usualFolder()) {
-		into = "WALLFACER_INSTALL_DIR=" + shell.Quoted(folder) + " "
+		into = "NEUTRON_INSTALL_DIR=" + shell.Quoted(folder) + " "
 	}
 	return "curl -fsSL https://raw.githubusercontent.com/changkun/wallfacer/main/install.sh | " + into + "sh"
 }
