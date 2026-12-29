@@ -474,6 +474,37 @@ func TestForward_InAnUnfinishedRebase(t *testing.T) {
 	git(t, repo, "rebase", "--abort")
 }
 
+// Most repositories have their files in one folder. Then git is not asked for the folders, and the
+// answer is the same.
+func TestCanForward_InTheOnlyFolder(t *testing.T) {
+	repo := testrepo.New(t, "a.txt", "one\n")
+	start, tip := git(t, repo, "rev-parse", "HEAD"), commit(t, repo, "mine.txt", "mine\n")
+	git(t, repo, "switch", "-q", "-c", "other", start)
+	git(t, repo, "branch", "-q", "-f", "main", start)
+	can := func() error { return gitbranch.CanForward(t.Context(), repo, "main", tip) }
+	if err := can(); err != nil {
+		t.Errorf("no folder has main, and it cannot move: %v", err)
+	}
+	t.Run("without git", func(t *testing.T) {
+		t.Setenv("PATH", "")
+		if err := can(); err != nil {
+			t.Errorf("it cannot move: %v", err)
+		}
+	})
+
+	git(t, repo, "switch", "-q", "main")
+	write(t, repo, "mine.txt", "of the person\n")
+	if blocked, ok := errors.AsType[*gitbranch.InTheWay](can()); !ok || !slices.Equal(blocked.Files, []string{"mine.txt"}) || !sameFolder(t, blocked.Folder, repo) {
+		t.Errorf("%#v is in the way, want the file of the person", blocked)
+	}
+
+	git(t, repo, "bisect", "start", "-q", "main", "main")
+	git(t, repo, "checkout", "-q", "--detach")
+	if blocked, ok := errors.AsType[*gitbranch.InTheWay](can()); !ok || !blocked.Busy {
+		t.Errorf("%#v is in the way, want the search with bisect", blocked)
+	}
+}
+
 func TestForward_BranchThatHasMoved(t *testing.T) {
 	t.Parallel()
 	repo, work := withWork(t)
