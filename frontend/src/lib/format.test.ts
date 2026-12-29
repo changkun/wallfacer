@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ago, amount, bytes, capital, cost, count, daily, date, dateTime, dayName, duration, elapsed, every, minutes, nearTime, percent, playTime, plural, sinceTime, time, tokens, until } from './format';
+import { ago, amount, bytes, capital, cost, count, daily, date, dateTime, dayName, duration, elapsed, every, minutes, nearTime, percent, playTime, plural, sinceTime, time, tokens, until, hourOfDay } from './format';
 import { zoneHere } from './days';
 
 const S = 1000, M = 60 * S, H = 60 * M, D = 24 * H;
@@ -44,6 +44,12 @@ describe('format', () => {
     const twelve = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12;
     expect(dateTime(at, now)).toBe(`Dec 3, ${twelve ? '9:05 AM' : '09:05'}`);
     expect(time(at, true)).toBe(twelve ? '9:05:07 AM' : '09:05:07');
+  });
+
+  it('leaves the minutes out of a full hour where it has AM or PM', () => {
+    const hour = (h: number, m = 0) => hourOfDay(new Date(2026, 11, 3, h, m).getTime());
+    const twelve = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12;
+    expect([hour(8), hour(22), hour(8, 30)]).toEqual(twelve ? ['8 AM', '10 PM', '8:30 AM'] : ['08:00', '22:00', '08:30']);
   });
 
   it.each([
