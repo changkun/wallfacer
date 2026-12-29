@@ -130,15 +130,16 @@ export const leavesOpen = (task: Judged & Pick<Task, 'hooks' | 'landing' | 'held
 /**
  * The commands and agents of the workspace that have not passed the work, with what a review has
  * found, or those that have not worked after the merge. A person has named them, often with a
- * sentence, so a name stands in quotation marks.
+ * sentence, so a name stands in quotation marks, but for that of a review, which is ours.
  */
 function hooked(task: Task, moment: 'done' | 'landed' = 'done'): Note | null {
   const runs = (task.hooks ?? []).filter((r) => (r.moment === moment || (moment === 'done' && r.kind === 'review')) && !isOutdated(task, r));
   const failed = runs.filter((r) => r.outcome === 'failed');
   if (failed.length === 1 && failed[0].problems) return { text: `${failed[0].name} found ${plural(failed[0].problems, 'problem')}`, tone: 'err', check: true };
+  const isReview = (name: string) => runs.some((r) => r.kind === 'review' && r.name === name);
   const ended = (outcome: HookOutcome) => [...new Set(runs.filter((r) => r.outcome === outcome).map((r) => r.name))];
   const note = (names: string[], how: string, tone: Tone): Note | null => (names.length
-    ? { text: `${names.length > 1 ? plural(names.length, moment === 'done' ? 'check' : 'hook') : `“${names[0]}”`} ${how}`, tone, title: names.length > 1 ? names.join(', ') : undefined, check: true } : null);
+    ? { text: `${names.length > 1 ? plural(names.length, moment === 'done' ? 'check' : 'hook') : isReview(names[0]) ? names[0] : `“${names[0]}”`} ${how}`, tone, title: names.length > 1 ? names.join(', ') : undefined, check: true } : null);
   // Before the merge it is the person who has stopped one.
   return note(ended('failed'), 'failed', 'err') ?? note(ended('impossible'), 'could not run', 'warn') ?? (moment === 'landed' ? note(ended('stopped'), 'was interrupted', 'warn') : null);
 }
