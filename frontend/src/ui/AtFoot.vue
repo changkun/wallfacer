@@ -2,7 +2,7 @@
 // Puts a field in which a person writes, or the main step of what is open, at the foot of a
 // phone. In a wider window it stands where the page has it. A field that takes the place of
 // another one has a line above it that names it and puts it away.
-import { computed, onScopeDispose, watch } from 'vue';
+import { computed, onBeforeUpdate, onScopeDispose, onUpdated, ref, watch } from 'vue';
 import { PHONE, useMedia } from '../lib/useSize';
 import AppIcon from './AppIcon.vue';
 import { fieldOf, provideAtFoot, useFoot, type AtFootAs } from './foot';
@@ -13,12 +13,14 @@ const props = withDefaults(defineProps<{
   about?: string;
   /** What the button says that puts it away. */
   leave?: string;
+  /** It is a text to read as much as to write, and stays in the page. */
+  stays?: boolean;
 }>(), { as: 'field', about: undefined, leave: undefined });
 const emit = defineEmits<{ leave: [] }>();
 
 const foot = useFoot();
 const phone = useMedia(PHONE);
-const to = computed(() => (phone.value ? foot?.el.value ?? null : null));
+const to = computed(() => (phone.value && !props.stays ? foot?.el.value ?? null : null));
 provideAtFoot(computed(() => !!to.value));
 
 const id = Symbol(props.as);
@@ -31,12 +33,17 @@ watch(to, (there) => {
   if (there) foot!.has.push({ id, as: props.as });
 }, { immediate: true, flush: 'sync' });
 onScopeDispose(go);
+// What is moved in a document loses the focus.
+const box = ref<HTMLElement | null>(null);
+let had: HTMLElement | null = null;
+onBeforeUpdate(() => { had = box.value?.contains(document.activeElement) ? document.activeElement as HTMLElement : null; });
+onUpdated(() => { if (had?.isConnected && document.activeElement !== had) had.focus(); });
 const shown = computed(() => !to.value || props.as !== 'field' || fieldOf(foot!) === id);
 </script>
 
 <template>
   <Teleport :to="to ?? 'body'" :disabled="!to">
-    <div v-show="shown" class="at-foot" :class="to && ['at-foot--there', `at-foot--${as}`]">
+    <div v-show="shown" ref="box" class="at-foot" :class="to && ['at-foot--there', `at-foot--${as}`]">
       <div v-if="to && about" class="at-foot__about">
         <span>{{ about }}</span>
         <button v-if="leave" type="button" class="icon-btn" :aria-label="leave" :title="leave" @click="emit('leave')"><AppIcon name="close" :size="14" /></button>
