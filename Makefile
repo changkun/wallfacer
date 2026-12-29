@@ -4,7 +4,7 @@ SHELL            := /bin/bash
 -include .env
 export
 
-.PHONY: build build-binary server frontend-build api-contract fmt hooks check lint-js lint-truncate test-all lint-all test-frontend e2e-lifecycle e2e-dependency-dag ui-test site site-dev site-test site-deploy web-run
+.PHONY: build build-binary server frontend-build api-contract fmt hooks check lint-js lint-truncate lint-dead test-all lint-all test-frontend e2e-lifecycle e2e-dependency-dag ui-test site site-dev site-test site-deploy web-run
 
 # Full build gate: fmt + frontend assets + the shared bar and the repo's own
 # checks + binary.
@@ -69,6 +69,13 @@ lint-js:
 lint-truncate:
 	@./scripts/lint-truncate.sh
 
+# Code that nothing uses: functions of the server that no program reaches, and
+# files, exports and packages of the console. What may stay is allowed with its
+# reason, in scripts/lint-dead.sh and frontend/knip.jsonc.
+lint-dead:
+	@./scripts/lint-dead.sh
+	cd frontend && bun run unused
+
 # Run Vue SPA unit tests under frontend/.
 test-frontend:
 	cd frontend && bun run test
@@ -98,11 +105,11 @@ site-deploy:                                                             ## Publ
 	git push --force origin "$$ref^{commit}:refs/heads/website"
 
 # The shared bar plus the frontend typecheck and the guardrails.
-lint-all: check lint-js lint-truncate
+lint-all: check lint-js lint-truncate lint-dead
 
 # Everything CI runs: the whole shared bar, the frontend suite and typecheck,
 # and the repo-specific guardrails.
-test-all: check test-frontend lint-js lint-truncate site-test
+test-all: check test-frontend lint-js lint-truncate lint-dead site-test
 
 # End-to-end: task lifecycle (create, run, archive) for both Claude and Codex.
 # Requires a running wallfacer server with valid credentials.
