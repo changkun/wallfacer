@@ -30,7 +30,7 @@ const exactly = computed(() => {
 <template>
   <p class="work-line">
     <AppIcon name="spinner" :size="14" />
-    <span class="work-line__what" role="status">{{ now.what }}</span>
+    <span class="work-line__what" role="status" :title="now.what">{{ now.what }}</span>
     <code v-if="exactly" :title="exactly">{{ exactly }}</code>
     <span class="work-line__end">
       <span v-if="soFar" title="Used so far">{{ tokens(soFar) }} tokens</span>
