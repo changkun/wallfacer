@@ -360,17 +360,26 @@ func TestParts_GoToAnotherAgent(t *testing.T) {
 	b := newBench(t, []string{runner.NewRepo(t)}, nil, crewOf(t, inSequence))
 	lead, _ := b.addWorktreeTask(store.TaskStatusWaiting)
 	part, copied := b.withWorktrees(b.addPart(lead, "a"), store.TaskStatusInProgress)
-	b.follow(taskRules(writes("I am stuck", "to: lead\nasks: yes\n\nWhat now?"), says("done")))
+	b.follow(among(
+		rule{Match: writer, Replies: []reply{says("done")}}, thePart("a", writes("I am stuck", "to: lead\nasks: yes\n\nWhat now?")),
+		rule{Replies: []reply{says("Another one does it"), says("done")}},
+	))
 	b.run(part)
 	split := store.Split{Change: []store.PartChange{{ID: part.ID, Prompt: "do it well", FlowID: "agent/writer", Part: *part.Part}}}
 	if err := b.store.SplitWork(context.Background(), lead.ID, split); err != nil {
 		t.Fatal(err)
 	}
 	b.carry()
+	ran := b.taskLaunches()
+	i := slices.IndexFunc(ran, func(l launch) bool { return strings.Contains(strings.Join(l.Args, " "), writer) })
+	if i < 0 {
+		t.Fatal("no second agent has worked")
+	}
+	told := strings.Join(ran[i].Args, " ")
 	wantIn(t, "the first agent", b.told(0), "You do one part of a task")
-	wantIn(t, "the second agent", b.told(1), writer, "Another agent has worked on this part before you", "I am stuck", "do it well")
-	if ran := b.taskLaunches(); ran[1].Dir != copied || strings.Contains(b.told(1), "--resume") {
-		t.Errorf("the second agent works in %s, want %s, in a conversation of its own", ran[1].Dir, copied)
+	wantIn(t, "the second agent", told, "Another agent has worked on this part before you", "I am stuck", "do it well")
+	if ran[i].Dir != copied || strings.Contains(told, "--resume") {
+		t.Errorf("the second agent works in %s, want %s, in a conversation of its own", ran[i].Dir, copied)
 	}
 }
 

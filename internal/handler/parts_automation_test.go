@@ -115,10 +115,12 @@ func TestParts_UnderARuleAgainstStarts(t *testing.T) {
 	lead := a.seed(t, store.TaskStatusWaiting, "lead")
 	part := a.seedPart(t, lead, "part", store.TaskStatusBacklog)
 	a.automate(t)
-	witness := a.seed(t, store.TaskStatusWaiting, "s")
-	_, err := a.s.Post(t.Context(), witness, store.Message{From: store.Sender{Kind: store.FromPerson}, Text: "go on"})
-	must(t, err)
-	a.reaches(t, witness, store.TaskStatusInProgress)
+	for range 2 { // the second is looked at after all that the first pass has found
+		witness := a.seed(t, store.TaskStatusWaiting, "s")
+		_, err := a.s.Post(t.Context(), witness, store.Message{From: store.Sender{Kind: store.FromPerson}, Text: "go on"})
+		must(t, err)
+		a.reaches(t, witness, store.TaskStatusInProgress)
+	}
 	if got := a.status(t, part); got != store.TaskStatusBacklog {
 		t.Errorf("the part is %s", got)
 	}
