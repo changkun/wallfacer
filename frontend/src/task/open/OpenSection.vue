@@ -45,4 +45,13 @@ h3 {
   gap: 6px;
   margin-left: auto;
 }
+/* An icon that ends the line stands on the edge of the text below, not the edge of its button. */
+.open-section__tools > :deep(.icon-btn.sm:last-child) {
+  margin-right: -6px;
+}
+@media (max-width: 860px) {
+  .open-section__tools > :deep(.icon-btn.sm:last-child) {
+    margin-right: -11px;
+  }
+}
 </style>

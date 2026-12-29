@@ -65,7 +65,7 @@ const fixable = computed(() => (waiting.value ? open.value.filter((c) => c.fix) 
 <template>
   <OpenSection v-if="openLines || failed.length" :title="title">
     <template #tools>
-      <button v-if="fixable.length > 1" type="button" class="btn quiet" title="Send all to the agent" :disabled="fixing.busy()" @click="fixing.run(fixable)">Fix all</button>
+      <button v-if="fixable.length > 1" type="button" class="btn quiet at-end" title="Send all to the agent" :disabled="fixing.busy()" @click="fixing.run(fixable)">Fix all</button>
     </template>
     <LoadState v-for="s in failed" :key="s.failed" :of="s.of!" :failed="s.failed!" />
     <div v-if="waits && openLines" class="coming" :style="{ '--lines': openLines }"><LoadingLines :lines="openLines" /></div>

@@ -44,8 +44,10 @@ const ANSWERS = [
   [/^Write a git commit message/, 'tally: a small change'],
   [/^Write a brief for a person/, 'The event is about the export.\n\n## Still open\n\n- Does the accountant need whole months?'],
   [/^You are analyzing the execution trace/, JSON.stringify({ phases: [{ timestamp: new Date().toISOString(), title: 'Make the change', summary: 'The agent read the code and made the change.' }] })],
-  [/^You are a test verification agent/, 'All tests pass.\n\n**PASS**'],
+  [/newer version of Go/, 'Go 1.27.5 is the newest version, and go.mod has it.'],
 ];
+/** An agent that checks something is asked for a verdict, in a line of its own. */
+const VERDICT = /only PASS or FAIL|verdict: PASS|Reply with PASS/.test(prompt) ? '\n\nPASS' : '';
 
 if (/tally logout|Tell the server/.test(prompt) && !ANSWERS.some(([asked]) => asked.test(prompt)) && !codex) {
   for (const line of claudeOutput({ steps: WORK, answer: '', cost: 0.1 }, session, process.cwd()).slice(0, -3)) {
@@ -56,7 +58,7 @@ if (/tally logout|Tell the server/.test(prompt) && !ANSWERS.some(([asked]) => as
   const parent = process.ppid;
   setInterval(() => { if (process.ppid !== parent) process.exit(0); }, 1000);
 } else {
-  const answer = ANSWERS.find(([asked]) => asked.test(prompt))?.[1] ?? 'This is the demo, so no agent has worked on it. PASS';
+  const answer = (ANSWERS.find(([asked]) => asked.test(prompt))?.[1] ?? 'This is the demo, so no agent has worked on it.') + VERDICT;
   const file = after('--output-last-message');
   if (file) writeFileSync(file, answer);
   if (codex) {

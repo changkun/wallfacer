@@ -1,23 +1,30 @@
 <script setup lang="ts">
 // Everything else that is known of a task: where it comes from, when it was worked on, and what
-// that took.
+// that took. On a phone also what has no room in the line of facts.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
+import { aloneIn, USUAL } from '../../agents/definitions';
 import type { TaskRecord } from '../../api/types';
+import { orderTags } from '../../board/tagBadge';
 import ChatName from '../../chat/ChatName.vue';
 import { count, dateTime, tokens } from '../../lib/format';
 import { eventLink, taskLink } from '../../lib/links';
 import { basename } from '../../lib/paths';
 import { useNow } from '../../lib/useNow';
+import { PHONE, useMedia } from '../../lib/useSize';
 import NoteName from '../../notes/NoteName.vue';
+import ProjectOf from '../../projects/ProjectOf.vue';
+import { useProjectsStore } from '../../projects/projects';
 import { eventTitle } from '../../schedule/entries';
 import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
+import { useTaskStore } from '../../stores/tasks';
 import { titleOf } from '../../team/board';
 import { useTeamStore } from '../../team/team';
 import CopyButton from '../../ui/CopyButton.vue';
 import { useDependencies } from '../dependencies';
-import { issueOutcome } from '../issues';
+import { issueOutcome, originTitle, placesOf } from '../issues';
 import { inputTokens } from '../notes';
+import WorkflowLink from './WorkflowLink.vue';
 
 const props = defineProps<{ task: TaskRecord }>();
 
@@ -25,6 +32,9 @@ const workspace = useOpenWorkspaceStore();
 const team = useTeamStore();
 const waitsFor = useDependencies();
 const now = useNow();
+const phone = useMedia(PHONE);
+const projects = useProjectsStore();
+const tasks = useTaskStore();
 
 /** What it has waited for. The others stand above. */
 const finished = computed(() => (props.task.status === 'backlog' ? [] : waitsFor(props.task).filter((d) => d.state === 'done' && !d.team)));
@@ -45,11 +55,33 @@ const reporter = computed(() => {
   return team.board && wrote ? titleOf(team.board.view, wrote) : '';
 });
 const issue = computed(() => issueOutcome(props.task));
+
+/** What stands in the line of facts on a computer. */
+const more = computed(() => {
+  if (!phone.value) return null;
+  const { flow_id: flow, tags, about } = props.task;
+  return {
+    workflow: flow === USUAL ? '' : flow, tags: orderTags(tags ?? []).map((t) => t.label),
+    about: about && { url: about.url, text: originTitle(about, placesOf(workspace.state)) },
+  };
+});
 </script>
 
 <template>
   <dl class="details">
-    <template v-if="issue"><dt>Issue</dt><dd>{{ issue }}</dd></template>
+    <template v-if="more">
+      <template v-if="projects.several"><dt>Project</dt><dd><ProjectOf :project="task.project" :work="{ tasks: [task.id] }" @moved="tasks.patch(task.id, { project: $event })" /></dd></template>
+      <template v-if="more.workflow"><dt>{{ aloneIn(more.workflow) ? 'Agent' : 'Workflow' }}</dt><dd><WorkflowLink class="link" :workflow="more.workflow" /></dd></template>
+      <template v-if="more.tags.length"><dt>Tags</dt><dd>{{ more.tags.join(', ') }}</dd></template>
+    </template>
+    <template v-if="issue || more?.about">
+      <dt>{{ task.about?.kind === 'error' ? 'Error' : 'Issue' }}</dt>
+      <dd>
+        <a v-if="more?.about?.url" class="link details__line" :href="more.about.url" target="_blank" rel="noopener">{{ more.about.text }}</a>
+        <span v-else-if="more?.about" class="details__line">{{ more.about.text }}</span>
+        {{ issue }}
+      </dd>
+    </template>
     <template v-if="finished.length"><dt>Blocked by</dt><dd><RouterLink v-for="d in finished" :key="d.id" class="link details__line" :to="taskLink(d.id)">{{ d.name }}</RouterLink></dd></template>
     <template v-if="task.turns"><dt>Turns</dt><dd>{{ count(task.turns) }}</dd></template>
     <template v-if="usage.input || usage.output">

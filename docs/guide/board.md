@@ -112,7 +112,7 @@ An issue in Linear is closed by Wallfacer itself, under your name, once the work
 
 Issues with a certain label can [become tasks by themselves](automation.md#issues).
 
-An issue for which there is a task already says **Already a task** in the list. An open task links to its issue under the title. For an issue in Linear, **Details** also says that it is closed, or why it stays open. If Linear has refused, or no longer accepts your key, close the issue there yourself.
+An issue for which there is a task already says **Already a task** in the list. An open task links to its issue under the title, and on a phone under **Details**. For an issue in Linear, **Details** also says that it is closed, or why it stays open. If Linear has refused, or no longer accepts your key, close the issue there yourself.
 
 ### Files and pictures
 
@@ -253,11 +253,11 @@ The overview begins with what matters in the state of the task:
 | is done | the result, and where it went: the pull request, the commit, the release |
 | has failed | the reason, with **Resume** as the next step |
 
-Below that are the [checks](#checks) in one line, the **Prompt** and the **Details**, which open when you press them. The details have the tokens, the folders, the branch and the dates.
+Below that are the [checks](#checks) in one line, the **Prompt** and the **Details**, which open when you press them. The details have the tokens, the folders, the branch and the dates. On a phone, they also have the project, the workflow, the issue and the tags.
 
 ### What is open
 
-While a task waits, **Open** lists what is left, one line each: a merge that was stopped, a question of the agent, a check that failed, a problem that a review found, a requirement that was not checked.
+While a task waits, **Open** lists what is left, one line each: a merge that was stopped, a question of the agent, a check that failed, a problem that a review found, a requirement that was not checked. Press a line with an arrow or with "…" to see the rest.
 
 - **Fix** sends this one line to the agent, which goes on with it. **Fix all** sends all of them.
 - **Reply** at a question leads to the field for your answer.
