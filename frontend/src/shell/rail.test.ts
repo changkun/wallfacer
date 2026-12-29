@@ -5,6 +5,7 @@ import type { Task } from '../api/types';
 import BoardPage from '../board/BoardPage.vue';
 import { useChatStore } from '../chat/chats';
 import { useWaitingErrors } from '../production/waiting';
+import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
@@ -99,6 +100,16 @@ describe('the rail', () => {
     await router.push('/plan');
     await settle();
     expect(work()).toHaveLength(1);
+  });
+
+  it('says that something runs only while it does, whoever is signed in', async () => {
+    useAuthStore().me = { sub: 'u1', name: 'Ada', email: 'ada@example.com', roles: [], orgs: [] } as never;
+    await rail({ collapsed: false }, '/plan');
+    const running = () => document.querySelector('[role="group"][aria-label="Running"]');
+    expect(running()).toBeNull();
+    useTaskStore().replace([aTask({ id: 'a', title: 'Greet', status: 'in_progress' })]);
+    await nextTick();
+    expect(textsIn(running()!)).toBe('Running Greet');
   });
 
   it('opens the task of an agent at work, also when it is folded', async () => {

@@ -57,8 +57,8 @@ From top to bottom:
 - **What runs**: the tasks at work and the chat in which an agent answers. The heading
   says that they run, so a row has a second line only for more than that: the step they
   are at, or "Merging". A page that lists the tasks at work, the board or an empty chat, calls
-  `listsWork` (`task/now.ts`), and they are not named here meanwhile. Below them is who is
-  signed in.
+  `listsWork` (`task/now.ts`), and they are not named here meanwhile. Who is signed in is
+  named once, at the foot.
 - **The menu at the foot** (`AccountMenu.vue`): Settings, Analytics with
   what was spent lately, Docs, the shortcuts, the theme, and the account with its organizations where the server has a sign-in. It is there
   without one, too. It is marked while one of its pages is on screen.

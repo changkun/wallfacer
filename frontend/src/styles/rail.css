@@ -149,7 +149,7 @@
   line-height: 1.35;
   text-decoration: none;
 }
-a.rail-presence-item:hover {
+.rail-presence-item:hover {
   background: var(--bg-hover);
   color: var(--ink);
 }

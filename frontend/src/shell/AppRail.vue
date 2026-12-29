@@ -12,7 +12,6 @@ import { vMarker } from '../ui/motion';
 import { hint } from '../ui/shortcuts';
 import { useChatStore } from '../chat/chats';
 import { logoOf, modelName } from '../models/models';
-import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { usePrefsStore } from '../stores/prefs';
@@ -34,7 +33,6 @@ const route = useRoute();
 const config = useConfigStore();
 const tasks = useTaskStore();
 const workspace = useOpenWorkspaceStore();
-const auth = useAuthStore();
 const ui = useUiStore();
 const prefs = usePrefsStore();
 
@@ -45,9 +43,8 @@ const folded = computed(() => props.collapsed && !ui.railOpen);
 const presence = computed(() => derivePresence({
   tasks: workIsListed.value ? [] : tasks.tasks,
   chat: chats.running ? { id: chats.running, name: chats.nameOf(chats.running) } : null,
-  me: auth.me,
   settings: config.server,
-}).filter((p) => !folded.value || p.to));
+}));
 const detail = (p: PresenceEntry) => [p.doing, p.model && modelName(config.server, p.model)].filter(Boolean).join(', ');
 
 const rail = ref<HTMLElement | null>(null);
@@ -92,18 +89,18 @@ watch(() => route.fullPath, closeDrawer);
 
     <div v-if="presence.length" class="rail-presence" role="group" aria-label="Running">
       <div class="eyebrow rail-eyebrow" aria-hidden="true">Running</div>
-      <component
-        :is="p.to ? RouterLink : 'div'" v-for="p in presence" :key="p.id" :to="p.to" class="rail-presence-item" :class="{ 'rail-presence-item--self': p.kind === 'self' }"
+      <RouterLink
+        v-for="p in presence" :key="p.id" :to="p.to" class="rail-presence-item"
         :title="[p.name, detail(p)].filter(Boolean).join('\n')" :aria-label="detail(p) ? `${p.name}. ${detail(p)}` : undefined"
         @click="p.kind === 'chat' && chats.choose(p.id)"
       >
-        <StateGlyph class="rail-presence-glyph" :glyph="p.kind === 'self' ? 'ready' : 'run'" label="" :size="14" />
+        <StateGlyph class="rail-presence-glyph" glyph="run" label="" :size="14" />
         <span class="rail-presence-text">
           <span class="rail-presence-name">{{ p.name }}</span>
           <span v-if="p.doing" class="rail-presence-doing">{{ p.doing }}</span>
         </span>
         <LogoMark v-if="p.model" class="rail-presence-logo" :name="logoOf(config.server, p.model)" plain :size="13" />
-      </component>
+      </RouterLink>
     </div>
 
     <div class="rail-foot">
