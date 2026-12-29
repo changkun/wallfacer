@@ -179,6 +179,34 @@ func TestFilesAndEdit(t *testing.T) {
 	}
 }
 
+// What an edit writes can follow from what it changes in a file that is taken from the disk, where
+// the change is made already.
+func TestEditOfATakenFile(t *testing.T) {
+	t.Parallel()
+	dir := newRepo(t)
+	write(t, dir, "door.md", "open\n")
+	write(t, dir, "list.md", "the door is open\n")
+	if _, err := Files(t.Context(), dir, "seed", []string{"door.md", "list.md"}); err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, "door.md", "shut\nwritten by the caller\n")
+	write(t, dir, "list.md", "the door is shut\nedited\n")
+	shut := Edit{Paths: []string{"door.md", "list.md"}, Texts: func(texts map[string]string) map[string]string {
+		if texts["door.md"] != "open\n" {
+			return nil // nothing to change
+		}
+		return map[string]string{"door.md": "shut\n", "list.md": "the door is shut\n"}
+	}}
+	if _, err := FilesAndEdit(t.Context(), dir, "shut", []string{"door.md"}, shut); err != nil {
+		t.Fatal(err)
+	}
+	for file, want := range map[string]string{"door.md": "shut\nwritten by the caller", "list.md": "the door is shut"} {
+		if got := git(t, dir, "show", "HEAD:"+file); got != want {
+			t.Errorf("%s is committed as %q, want %q", file, got, want)
+		}
+	}
+}
+
 // A commit that is refused changes nothing: not the index, and no file.
 func TestEditRefusedByAHook(t *testing.T) {
 	t.Parallel()

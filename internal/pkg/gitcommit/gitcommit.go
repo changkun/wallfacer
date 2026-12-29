@@ -220,7 +220,8 @@ func (r repo) commit(ctx context.Context, message string, paths []string, edit E
 	defer func() { _ = os.RemoveAll(tmp) }() // a leftover in the temporary folder harms nobody
 
 	// Both have the change: the index that is committed on top of the last commit, and the next
-	// one of the user on top of what is staged.
+	// one of the user on top of what is staged. The edit comes first, because a file that is taken
+	// from the disk has it already, and an edit can depend on what a text was before.
 	committed, err := r.copyOfIndex(filepath.Join(tmp, "committed"))
 	if err == nil {
 		err = committed.toHead(ctx)
@@ -233,7 +234,7 @@ func (r repo) commit(ctx context.Context, message string, paths []string, edit E
 		return nil, err
 	}
 	for _, x := range []index{committed, next} {
-		if err := errors.Join(x.take(ctx, files), x.make(ctx, edit)); err != nil {
+		if err := errors.Join(x.make(ctx, edit), x.take(ctx, files)); err != nil {
 			return nil, err
 		}
 	}
