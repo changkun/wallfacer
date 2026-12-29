@@ -386,6 +386,7 @@ describe('a phone', () => {
     it('has the drawing of the agent, and beside it that of the person', async () => {
       const board = await both();
       board.draw('mine');
+      useChatWindowStore().open = false;
       server.answers({ 'POST /whiteboards/{id}/beside': () => {
         kept.push({ ...has('c', 'Sign-in 2'), beside: 'b' });
         return named(kept.at(-1)!);

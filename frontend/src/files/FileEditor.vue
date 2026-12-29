@@ -146,7 +146,7 @@ function pick(id: string) {
       </template>
     </div>
     <div v-if="tab.failure" class="file-editor__bar file-editor__bar--failed" role="alert">
-      <AppIcon name="alert" /><p>The file was not saved. {{ tab.failure }}</p>
+      <p><AppIcon name="alert" /> The file was not saved. {{ tab.failure }}</p>
     </div>
 
     <PageView v-if="asPage" :key="pages.pathOf(page!)" :of="page!" />
@@ -232,7 +232,7 @@ function pick(id: string) {
 .file-editor__bar--failed {
   background: var(--tint-red);
 }
-.file-editor__bar--failed > svg {
+.file-editor__bar--failed svg {
   color: var(--err);
 }
 .file-editor__bar > p {
