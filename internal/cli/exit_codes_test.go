@@ -44,7 +44,8 @@ func runCommand(t *testing.T, dir string, env []string, args ...string) (int, st
 	if dir, err = filepath.Abs(dir); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.CommandContext(t.Context(), exe, "-test.run=^TestCommand_ExitHelper$", "-test.count=1")
+	// A command that goes on, as a server does, fails the test and does not hold it up.
+	cmd := exec.CommandContext(t.Context(), exe, "-test.run=^TestCommand_ExitHelper$", "-test.count=1", "-test.timeout=1m")
 	cmd.Dir = dir
 	cmd.Env = append(append(append(os.Environ(), "NEUTRON_HOME=config"), env...), exitArgsVar+"="+strings.Join(args, "\n"))
 	out, err := cmd.CombinedOutput()
