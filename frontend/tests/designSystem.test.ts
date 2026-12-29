@@ -459,6 +459,10 @@ describe('what a component may set by itself', () => {
     expect(rules.find(({ at }) => at === 'foot-field.css .md-field--writing > .prompt-box__bar')!.does).toMatch(/flex: 1 1 \d{2,}px;/);
   });
 
+  it('a sheet is not cut at its round corners, where a browser would lose the fade of the field at its foot', () => {
+    expect(rules.filter(({ at }) => at === 'AppDialog.vue .is-sheet').map(({ does }) => does).join()).toContain('overflow: visible;');
+  });
+
   it('two lines of the options of a task leave each other the room of a finger, and its schedule has rows for one', () => {
     const onPhone = read('src/task/OptionLine.vue').split('@media (max-width: 860px) {')[1]!;
     expect(onPhone).toMatch(/\.option-line \{\s*row-gap: calc\(var\(--touch\) - var\(--h-control-sm\)\);/);
