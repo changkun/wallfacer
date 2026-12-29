@@ -1,6 +1,6 @@
 ---
 title: "Typed Answers"
-status: validated
+status: complete
 depends_on: []
 affects:
   - internal/apicontract/
