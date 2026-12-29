@@ -872,6 +872,14 @@ describe('on a phone', () => {
     expect(server.sent('POST /tasks/t1/feedback')).toEqual([{ message: 'Nearly.' }]);
   });
 
+  it('has only the title and the tabs above what is read, and the facts go with it', async () => {
+    await open({ tags: ['ui'] });
+    expect(facts()).toEqual(['Claude', 'ui']);
+    expect(document.querySelector('#open-task-panel [aria-label="Facts"]')).not.toBeNull();
+    await press('Activity');
+    expect(facts()).toEqual([]);
+  });
+
   it('has everything else that can be done in one menu beside the title', async () => {
     const pull = { repositories: [], offered: true };
     const { server } = await open({ worktree_paths: { '/srv/app': '/copy' }, branch_name: 'task/1' }, { 'GET /tasks/{id}/pr': pull, 'POST /tasks/t1/hooks': { status: 'running' }, 'POST /tasks/t1/done': { status: 'ok' } });

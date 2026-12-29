@@ -167,7 +167,7 @@ const age = computed(() => {
     </template>
     <template v-if="phone" #head-actions><TaskActions :task="task" folded /></template>
     <template #tabs>
-      <TaskFacts class="open-task__facts" :task="task" :working="timeline.working" />
+      <TaskFacts v-if="!phone" class="open-task__facts" :task="task" :working="timeline.working" />
       <div class="open-task__bar">
         <div ref="strip" v-marker class="tabs open-task__tabs" role="tablist" @keydown.right.prevent="step(1)" @keydown.left.prevent="step(-1)">
           <button
@@ -184,6 +184,8 @@ const age = computed(() => {
           <AppIcon name="alert" /> <span>The history could not be loaded. {{ events.error.value }}</span>
           <button type="button" class="btn quiet" :disabled="events.loading.value" @click="events.reload()">Retry</button>
         </p>
+        <!-- Above the tabs it would be a third bar over the little that a phone shows. -->
+        <TaskFacts v-if="phone && current === 'overview'" :task="task" :working="timeline.working" />
         <OverviewTab v-if="current === 'overview'" :task="task" :events="present" @write="write" />
         <StoryView v-else-if="current === 'activity' && untouched" :task="task" :story="storyOf({ task, events: history, turns: [], usage: [], working: false })" />
         <ActivityTab v-else-if="current === 'activity'" :task="task" :events="events" :usage="usage.data.value ?? []" :spans="spans" :timeline="timeline" />
