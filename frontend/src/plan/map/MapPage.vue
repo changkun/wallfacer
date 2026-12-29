@@ -101,12 +101,11 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
       <div class="map__parts">
         <div class="card map__graph">
           <GraphCanvas :graph="shown" :selected="selected" :ready="ready" @select="selected = $event" @open="openById">
-            <p v-if="!shown.nodes.length" class="map__note map__note--none">
-              <template v-if="words.trim()">No matches for “{{ words.trim() }}”. <button type="button" class="btn quiet" @click="words = ''">Clear</button></template>
-              <template v-else>All states are hidden.</template>
+            <p v-if="!shown.nodes.length && words.trim()" class="map__note map__note--none">
+              No matches for “{{ words.trim() }}”. <button type="button" class="btn quiet" @click="words = ''">Clear</button>
             </p>
             <p v-if="hiddenNodes.length" class="map__note">
-              {{ hiddenNodes.reduce((n, s) => n + s.nodes, 0) }} hidden: {{ hiddenNodes.map((s) => s.label.toLowerCase()).join(', ') }}.
+              {{ hiddenNodes.reduce((n, s) => n + s.nodes, 0) }} hidden
               <button type="button" class="map__all" @click="showAllStates">Show all</button>
             </p>
           </GraphCanvas>

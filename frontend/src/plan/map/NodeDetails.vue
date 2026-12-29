@@ -31,6 +31,8 @@ const now = useNow();
 const rules = useRulesStore();
 const state = computed(() => stateOf(props.node.status));
 const links = computed(() => around(props.graph, props.node.id));
+/** What it waits for is named below, unless it is not in the graph. */
+const blockers = computed(() => links.value.some((group) => group.label === 'Blocked by'));
 
 const steps = useSpecSteps();
 const specActions = computed(() => (props.node.kind === 'spec' ? specActionsOf(props.node) : []));
@@ -59,7 +61,7 @@ const shownPulls = computed(() => (pulls.data.value?.some((of) => of.pull_reques
     <p class="node__state"><StateGlyph :glyph="state.glyph" :share="state.share" label="" :size="14" /> {{ node.kind === 'spec' ? 'Spec' : node.status === 'routine' ? 'Routine' : 'Task' }}<template v-if="node.status !== 'routine'"> · {{ state.label }}</template><template v-if="node.archived && node.status !== 'archived'">, archived</template></p>
     <h2 class="node__name">{{ node.label }}</h2>
     <p v-if="task && node.status === 'routine'" class="node__quiet">{{ timesText(task) }}. {{ nextRun(task, now, rules.against('autoimplement')) }}.</p>
-    <p v-else-if="graph.blocked.has(node.id)" class="node__quiet">Blocked by unfinished work.</p>
+    <p v-else-if="graph.blocked.has(node.id) && !blockers" class="node__quiet">Blocked by unfinished work.</p>
     <p v-for="of in shownPulls" :key="of.repository" class="node__quiet">
       <template v-if="of.pull_request">
         <a class="link" :href="of.pull_request.html_url" target="_blank" rel="noopener">Pull request #{{ of.pull_request.number }} <AppIcon name="external" :size="11" /></a>

@@ -121,7 +121,7 @@ describe('the address and what is open', () => {
     roadmaps[1].click();
     await settle();
     expect(text()).toContain(`The text of ${LIB}/specs/README.md`);
-    expect(text()).toContain('Roadmap of lib');
+    expect(text()).toMatch(/Roadmap ?lib/);
   });
 
   it('two folders of one name are told apart, in the list and on the page', async () => {
@@ -366,7 +366,7 @@ describe('what comes next', () => {
       aSpec('specs/a/b.md', { title: 'Beta', status: 'complete' }, { depth: 1 }),
     ] }, at, { [TRANSITION]: {} });
     await press('Archive');
-    expect(dialog().textContent).toContain('This also archives “Beta”');
+    expect(dialog().textContent).toMatch(/1 sub-spec\?\s*“Beta”/);
     expect(server.sent(TRANSITION)).toEqual([]);
   });
 
@@ -375,6 +375,7 @@ describe('what comes next', () => {
       'GET /specs/stale-candidates': { candidates: [{ path: 'specs/a.md', files: ['src/cart.ts'], reason: '1 file has changed' }] }, [TRANSITION]: {},
     });
     expect(control('src/cart.ts').getAttribute('href')).toBe(`/files?file=${WS}/src/cart.ts`);
+    expect(text().match(/changed since/gi)).toHaveLength(1);
     expect([...page().querySelectorAll('button')].filter((b) => b.textContent!.trim() === 'Mark as stale')).toHaveLength(1);
     await press('Mark as stale');
     expect(server.sent(TRANSITION)).toEqual([{ action: 'stale', workspace: WS, path: 'specs/a.md' }]);
@@ -725,9 +726,9 @@ describe('what comes next', () => {
   it('is what the page shows while no spec is open, and leaves out what cannot go on', async () => {
     await start();
     expect(heading()).toBe('Next steps');
-    expect(group('Waiting for you')).toEqual(['Sum the hoursWaiting']);
-    expect(group('Ready to start')).toEqual(['Export as a fileBacklogStart']);
-    expect(group('Specs in progress')).toEqual(['AlphaDraftedValidate']);
+    expect(group('Waiting for you')).toEqual(['WaitingSum the hours']);
+    expect(group('Ready to start')).toEqual(['BacklogExport as a fileStart']);
+    expect(group('Specs in progress')).toEqual(['DraftedAlphaValidate']);
   });
 
   it('takes the place of the list on a narrow screen', async () => {
@@ -787,6 +788,7 @@ describe('finished specs whose code has changed', () => {
   it('are one row, which shows only them and then all again', async () => {
     await open(folder, '/plan', { 'GET /specs/stale-candidates': both });
     expect(names()).toEqual(['Spec c']);
+    expect(wordsOf(only())).toBe('2 outdated specs');
     expect(() => control('Mark as up to date')).toThrow();
     only().click();
     await settle();

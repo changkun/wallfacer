@@ -69,9 +69,8 @@ usePageHeading(() => headed.value);
         <h2>{{ name }}</h2>
         <ul>
           <li v-for="{ node, to, label, run } in all.has(name) ? steps : steps.slice(0, FEW)" :key="node.id" class="next__row">
-            <StateGlyph :glyph="stateOf(node.status).glyph" :share="stateOf(node.status).share" label="" />
+            <StateGlyph :glyph="stateOf(node.status).glyph" :share="stateOf(node.status).share" :label="stateOf(node.status).label" />
             <RouterLink class="next__name" :to="to">{{ node.label }}</RouterLink>
-            <span class="next__state">{{ stateOf(node.status).label }}</span>
             <span class="next__step"><button v-if="label" type="button" class="btn quiet" :disabled="taskActions.busy({ id: node.ref }) || specSteps.busy()" @click="run?.()">{{ label }}</button></span>
           </li>
         </ul>
@@ -141,10 +140,6 @@ ul {
 }
 .next__name:focus-visible::after {
   outline: 2px solid var(--focus-ring);
-}
-.next__state {
-  color: var(--ink-3);
-  font-size: var(--fs-sm);
 }
 .next__step {
   position: relative;
