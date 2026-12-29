@@ -2,10 +2,11 @@
 // When the commits of a branch came, a bar for each hour, day, week or month, with the kinds
 // in their colors. A bar says its numbers under the pointer and with the arrow keys; who
 // cannot see it gets them as a table.
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import type { CommitCourse } from '../api/types.gen';
 import { date, dateTime, monthName, plural } from '../lib/format';
 import { useNow } from '../lib/useNow';
+import { useBar } from '../ui/useBar';
 import KindLegend from './KindLegend.vue';
 import { partsOf, type HueOfKind } from './kinds';
 
@@ -31,17 +32,7 @@ const bars = computed(() => props.course.bars.map((bar) => {
 const most = computed(() => Math.max(1, ...bars.value.map((b) => b.total)));
 const legend = computed(() => partsOf(props.course.kinds, props.hueOf));
 
-const at = ref<number | null>(null);
-const shown = computed(() => (at.value === null ? undefined : bars.value[at.value]));
-const middle = computed(() => (((at.value ?? 0) + 0.5) / bars.value.length) * 100);
-function onKey(e: KeyboardEvent) {
-  const last = bars.value.length - 1;
-  const from = at.value ?? last;
-  const to = { ArrowLeft: Math.max(0, from - 1), ArrowRight: Math.min(last, from + 1), Home: 0, End: last }[e.key];
-  if (to === undefined) return;
-  e.preventDefault();
-  at.value = to;
-}
+const { at, shown, middle, onKey } = useBar(bars);
 </script>
 
 <template>
