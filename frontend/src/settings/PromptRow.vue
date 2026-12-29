@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // One of the system prompts: its name and whether it was changed, and its text once it is open.
 import { computed, ref } from 'vue';
-import type { SystemPrompt } from '../api/types';
+import type { SystemPrompt } from '../api/types.gen';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
