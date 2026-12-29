@@ -17,7 +17,7 @@ const ENV = {
   review_forks: 1, review_rounds: 3, review_cost_cap: 50000, oversight_interval: 0,
   keep_awake: true, look_for_updates: true, notify_waiting: false, notify_failing: false, notify_production: false, notify_day: { at: '' }, shows_notices: false,
 };
-const CONFIG = { autoimplement: false, autotest: false, autosubmit: false, autosync: false, workspaces: [], models: [] };
+const CONFIG = { autoimplement: false, autotest: false, autosubmit: false, workspaces: [], models: [] };
 
 /** A server that keeps the settings it is sent. */
 async function open<Call extends string>(at = '/settings', answers?: Answers<Call>) {

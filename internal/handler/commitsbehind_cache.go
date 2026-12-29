@@ -16,10 +16,8 @@ type commitsBehindResult struct {
 }
 
 // commitsBehindCache is a short-lived in-memory cache for runner.Behind, shared
-// across the three autoimplement watchers that poll waiting tasks:
-// checkAndSyncWaitingTasks, tryAutoTest, and tryAutoSubmit. Each count runs up
-// to 6 git subprocesses, so deduplication within a polling window
-// substantially reduces subprocess overhead when N waiting tasks exist.
+// by the passes of the automation. Each count runs up to 6 git subprocesses, and there
+// can be many waiting tasks.
 type commitsBehindCache struct {
 	c *cache.TTLCache[string, commitsBehindResult]
 }

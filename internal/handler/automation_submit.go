@@ -5,7 +5,6 @@ package handler
 
 import (
 	"context"
-	"time"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/gitutil"
@@ -15,6 +14,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/work"
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // StartAutoSubmitter finishes verified tasks when a task changed.
@@ -27,9 +27,9 @@ func (b *Board) StartAutoSubmitter(ctx context.Context) {
 	})
 }
 
-// tryAutoSubmit accepts the work of waiting tasks that is verified, up to date
-// and free of conflicts, has no requirement that was not checked, and nothing that a person
-// looks at first.
+// tryAutoSubmit accepts the work of waiting tasks that is verified and free of conflicts, has
+// no requirement that was not checked, and nothing that a person looks at first. Work behind
+// its branch is accepted too: it is synced and checked again where it lands.
 func (b *Board) tryAutoSubmit(ctx context.Context) {
 	if !b.AutosubmitEnabled() || b.breakers["auto-submit"].isOpen() {
 		return
@@ -65,11 +65,13 @@ func isLeftToPerson(t *store.Task) bool {
 	return held || t.IsCutOff()
 }
 
-// mergesCleanly reports whether no file of a task is in conflict, and whether
-// the remotes answered lately: without them a task only looks up to date.
-func (h *Handler) mergesCleanly(ctx context.Context, t *store.Task) bool {
-	remote := worktreesWithRemote(ctx, t)
-	for _, worktree := range remote {
+// hasNoConflict reports whether no file in the worktrees of a task is in conflict. Files that
+// are away had none, or they would have stayed.
+func (h *Handler) hasNoConflict(t *store.Task) bool {
+	for folder, worktree := range t.WorktreePaths {
+		if (workcopy.Copy{Folder: folder, Dir: worktree}).State() == workcopy.Away {
+			continue
+		}
 		conflict, err := gitutil.HasConflicts(worktree)
 		if err != nil {
 			logger.Handler.Warn("a task is not submitted, because its conflicts cannot be read", "task", t.ID, "worktree", worktree, "error", err)
@@ -79,10 +81,6 @@ func (h *Handler) mergesCleanly(ctx context.Context, t *store.Task) bool {
 			h.incAutoimplementAction("auto_submitter", "skipped_conflict")
 			return false
 		}
-	}
-	if len(remote) > 0 && t.LastFetchErrorAt != nil && time.Since(*t.LastFetchErrorAt) < constants.FetchErrorGracePeriod {
-		h.incAutoimplementAction("auto_submitter", "skipped_stale_fetch")
-		return false
 	}
 	return true
 }
@@ -95,7 +93,7 @@ func (b *Board) submit(ctx context.Context, s *store.Store, id uuid.UUID) bool {
 	if err != nil {
 		return false // it was deleted
 	}
-	if ready, _ := b.readyToSubmit(t); !ready || t.Evidence.NotChecked > 0 || b.lacksReview(t, false) || !b.needsNoLook(ctx, t) || !b.upToDate(ctx, t) || !b.mergesCleanly(ctx, t) {
+	if ready, _ := b.readyToSubmit(t); !ready || t.Evidence.NotChecked > 0 || b.lacksReview(t, false) || !b.needsNoLook(ctx, t) || !b.hasNoConflict(t) {
 		return false
 	}
 	ready, untested := b.readyToSubmit(t) // by the switches as they are now

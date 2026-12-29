@@ -286,7 +286,6 @@ export interface AutomationSwitches {
   autoimplement: boolean;
   autotest: boolean;
   autosubmit: boolean;
-  autosync: boolean;
   review: boolean;
   /**
    * Repair and Revise send the agent what the host says about its work: checks
@@ -4412,10 +4411,6 @@ export interface Task {
    * Reset when the user manually provides feedback or when a test passes.
    */
   test_fail_count?: number;
-  /** LastFetchError is the most recent git fetch error message, cleared on success. */
-  last_fetch_error?: string;
-  /** LastFetchErrorAt is when the last fetch failure was recorded. */
-  last_fetch_error_at?: string;
   /**
    * RoutineIntervalSeconds is the fixed interval between scheduled fires.
    * Zero means the routine is paused. Must be >= 60 when set via the API.

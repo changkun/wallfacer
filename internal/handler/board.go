@@ -52,7 +52,6 @@ type Board struct {
 	autoimplement atomic.Bool
 	autotest      atomic.Bool
 	autosubmit    atomic.Bool
-	autosync      atomic.Bool
 	reviewEnabled atomic.Bool
 	// repairs and revises are the switches for what the host says: checks that
 	// fail, and reviews.
@@ -126,7 +125,6 @@ func (h *Handler) newBoard(id string, slot *boardSlot) (*Board, error) {
 			"auto-retry":   newWatcherBreaker(rests),
 			"auto-test":    newWatcherBreaker(rests),
 			"auto-submit":  newWatcherBreaker(rests),
-			"auto-sync":    newWatcherBreaker(rests),
 			"auto-review":  newWatcherBreaker(rests),
 			"host":         newWatcherBreaker(rests),
 		},
@@ -208,7 +206,6 @@ func (b *Board) automate() {
 		b.StartAutoPromoter(ctx)
 		b.StartAutoRetrier(ctx)
 		b.StartRoutineEngine(ctx)
-		b.StartWaitingSyncWatcher(ctx)
 		b.StartAutoTester(ctx)
 		b.StartAutoSubmitter(ctx)
 		b.StartAutoReview(ctx)
@@ -227,7 +224,7 @@ func (b *Board) automate() {
 // counts too while the person wants to know whether the branch fails, or its issue is still
 // to be closed. Work in the background is a use of the board and no matter of this.
 func (b *Board) busy() bool {
-	if b.AutoimplementEnabled() || b.AutotestEnabled() || b.AutosubmitEnabled() || b.AutosyncEnabled() || b.ReviewEnabled() || b.repairsItself() || b.revisesItself() {
+	if b.AutoimplementEnabled() || b.AutotestEnabled() || b.AutosubmitEnabled() || b.ReviewEnabled() || b.repairsItself() || b.revisesItself() {
 		return true
 	}
 	// It would be opened again at the next look.
@@ -264,7 +261,6 @@ func (b *Board) restoreSwitches() {
 	b.autoimplement.Store(value(stored.Autoimplement))
 	b.autotest.Store(value(stored.Autotest))
 	b.autosubmit.Store(value(stored.Autosubmit))
-	b.autosync.Store(value(stored.Autosync))
 	b.reviewEnabled.Store(value(stored.Review))
 	b.repairs.Store(value(stored.Repair))
 	b.revises.Store(value(stored.Revise))
@@ -287,7 +283,7 @@ func (b *Board) record() workspace.Workspace {
 // AutomationSwitches.
 var actOf = map[string]rules.Act{
 	"autoimplement": rules.Start, "repair": rules.Start, "revise": rules.Start,
-	"autotest": rules.Judge, "review": rules.Judge, "autosync": rules.Judge,
+	"autotest": rules.Judge, "review": rules.Judge,
 	"autosubmit": rules.Accept,
 }
 
@@ -321,9 +317,3 @@ func (b *Board) AutosubmitEnabled() bool { return b.autosubmit.Load() && b.lets(
 
 // SetAutosubmit enables or disables auto-submit mode.
 func (b *Board) SetAutosubmit(enabled bool) { b.autosubmit.Store(enabled) }
-
-// AutosyncEnabled reports whether waiting work is kept up to date by itself.
-func (b *Board) AutosyncEnabled() bool { return b.autosync.Load() && b.lets("autosync") }
-
-// SetAutosync enables or disables auto-sync (catch up) mode.
-func (b *Board) SetAutosync(enabled bool) { b.autosync.Store(enabled) }

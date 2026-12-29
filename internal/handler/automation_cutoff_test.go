@@ -18,8 +18,8 @@ import (
 )
 
 // TestAutomation_LeavesWorkThatWasCutOff checks that the work of an agent that was ended in
-// the middle waits for its person: it is not tested, reviewed, synced or finished by itself. So
-// does work that a hook has not passed, but that is still kept up to date.
+// the middle waits for its person: it is not tested, reviewed or finished by itself. So
+// does work that a hook has not passed.
 func TestAutomation_LeavesWorkThatWasCutOff(t *testing.T) {
 	t.Parallel()
 	ended := func(category store.FailureCategory) func(context.Context, *store.Store, uuid.UUID) error {
@@ -36,10 +36,6 @@ func TestAutomation_LeavesWorkThatWasCutOff(t *testing.T) {
 	for name, acts := range map[string]func(context.Context, *Board, *store.Task){
 		"test":   func(ctx context.Context, h *Board, _ *store.Task) { h.SetAutotest(true); h.tryAutoTest(ctx) },
 		"review": func(ctx context.Context, h *Board, _ *store.Task) { h.SetReview(true); h.tryAutoReview(ctx) },
-		"sync": func(ctx context.Context, h *Board, _ *store.Task) {
-			h.SetAutosync(true)
-			h.checkAndSyncWaitingTasks(ctx)
-		},
 		"finish": func(ctx context.Context, h *Board, task *store.Task) { h.submit(ctx, h.store, task.ID) },
 	} {
 		for state, before := range map[string]struct {
@@ -50,8 +46,8 @@ func TestAutomation_LeavesWorkThatWasCutOff(t *testing.T) {
 			"hung":            {ended(store.FailureCategorySilent), false},
 			"stopped":         {ended(store.FailureCategoryStopped), false},
 			"passes a hook":   {hook(hooks.Passed), true},
-			"fails a hook":    {hook(hooks.Failed), name == "sync"},
-			"no hook can run": {hook(hooks.Impossible), name == "sync"},
+			"fails a hook":    {hook(hooks.Failed), false},
+			"no hook can run": {hook(hooks.Impossible), false},
 		} {
 			t.Run(name+" "+state, func(t *testing.T) {
 				t.Parallel()

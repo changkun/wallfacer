@@ -33,9 +33,6 @@ const CommitMessageAgentTimeout = 90 * time.Second
 // auto-retrier, which waits for the same breaker.
 const AutoPromoteInterval = 60 * time.Second
 
-// WaitingSyncInterval is the polling interval for syncing waiting tasks.
-const WaitingSyncInterval = 30 * time.Second
-
 // NeedsInterval is how often it is looked whether work needs its person, also when no
 // task has changed.
 const NeedsInterval = time.Minute
@@ -65,9 +62,6 @@ const BoardIdleTimeout = time.Minute
 
 // AutoSubmitInterval is the polling interval for the auto-submit watcher.
 const AutoSubmitInterval = 30 * time.Second
-
-// FetchErrorGracePeriod is how long after a fetch error before retrying.
-const FetchErrorGracePeriod = 5 * time.Minute
 
 // LandingStepTimeout is the limit on the time that one step of a landing takes, because
 // others wait for it. A hook has a limit of its own.

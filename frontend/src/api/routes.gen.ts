@@ -293,13 +293,12 @@ export interface Routes {
   'GET ': {
     answer: WorkspaceState;
   };
-  /** Set the automation switches of a workspace that the body has (autoimplement, autotest, autosubmit, autosync, review, repair, revise). */
+  /** Set the automation switches of a workspace that the body has (autoimplement, autotest, autosubmit, review, repair, revise). */
   'PUT /automation': {
     body: {
       autoimplement?: boolean | null;
       autotest?: boolean | null;
       autosubmit?: boolean | null;
-      autosync?: boolean | null;
       review?: boolean | null;
       repair?: boolean | null;
       revise?: boolean | null;

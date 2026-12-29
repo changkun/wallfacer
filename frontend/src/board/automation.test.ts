@@ -8,13 +8,13 @@ import { control, openWorkspace, press, Refusal, serve, settle, show, stores } f
 import AutomationMenu from './AutomationMenu.vue';
 
 const on = (...which: (keyof AutomationSwitches)[]) => {
-  const automation = { autoimplement: false, autotest: false, review: false, autosubmit: false, autosync: false, repair: false, revise: false };
+  const automation = { autoimplement: false, autotest: false, review: false, autosubmit: false, repair: false, revise: false };
   for (const id of which) automation[id] = true;
   return { automation };
 };
 /** What the server answers to a change: the switches, and nothing else of the workspace. */
 const nowOn = (...which: (keyof AutomationSwitches)[]) => on(...which).automation;
-const LOCAL = ['Start tasks from the backlog', 'Test each result', 'Review each result', 'Merge finished work', 'Sync waiting tasks with the base branch'];
+const LOCAL = ['Start tasks from the backlog', 'Test each result', 'Review each result', 'Merge finished work'];
 const switches = () => [...document.querySelectorAll('[role=switch]')].map((s) => s.getAttribute('aria-label'));
 
 let pinia: ReturnType<typeof stores>;
@@ -66,7 +66,7 @@ describe('the automation', () => {
       return settle();
     };
     await show(AutomationMenu, { pinia });
-    await now({ name: 'auto-test', healthy: true }, rests('auto-submit'), rests('auto-sync'));
+    await now({ name: 'auto-test', healthy: true }, rests('auto-submit'), rests('auto-review'));
     await press('Automation: stopped by an error');
     const steps = () => [...document.querySelectorAll('.automation-switches li')].map((li) => li.textContent).filter((t) => t!.includes('Stopped'));
     expect(steps()).toEqual([expect.stringMatching(/^Merge finished work\s*Stopped by an error\. Retrying soon\./)]);
@@ -76,7 +76,7 @@ describe('the automation', () => {
     expect(why.open).toBe(true);
     expect(why.textContent).toMatch(/disk full$/);
     // One that is off does nothing, so it has not stopped either.
-    await now(rests('auto-sync'));
+    await now(rests('auto-review'));
     expect(steps()).toEqual([]);
     expect(control('Automation: on')).toBeTruthy();
   });

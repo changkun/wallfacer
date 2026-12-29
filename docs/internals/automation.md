@@ -14,7 +14,6 @@ A **watcher** is a loop that looks at the board and acts on what it finds. Every
 | auto-promote | Backlog, and waiting tasks with a failed test | Starts the task, or sends the test result to its agent | `autoimplement` |
 | auto-retry | Failed tasks | Puts the task back into the backlog, see [Auto-Retry](task-lifecycle.md#auto-retry) | None, always on |
 | routines | Routine cards | Starts a task when a routine is due | Per routine |
-| waiting-sync | Waiting tasks | Rebases them, see [Sync](git-worktrees.md#sync) | `autosync` |
 | auto-test | Waiting tasks without a verdict | Starts a [test](task-lifecycle.md#test-verification) | `autotest` |
 | auto-review | Waiting tasks with a session and without an outcome | Starts a [review](#review) | `review` |
 | auto-submit | Waiting tasks that were found good | Commits them | `autosubmit` |
@@ -30,8 +29,9 @@ All switches are off at first, are stored with the workspace, and are changed wi
 
 - **Every workspace is automated, whether somebody looks at it or not.** A watcher belongs to one board and acts on its tasks only, by the switches of that board. A switch that is on keeps the workspace open, and `Handler.StartAutomation` opens all workspaces once at the start, so this also holds after a restart. A workspace whose folder is not there, such as one on a disk that is not connected, goes on when somebody opens it.
 - **A watcher looks twice.** The first look may be slow, because it can ask git, and holds no lock. The second is taken by `internal/work` in the same step as the change. A watcher that has asked git hands in the task as it was then (`Test`, `Sync`, `Accept`), and one that has gone by the store a condition (`Start`, `GoOn`). When the task is another one by now, nothing happens, and the watcher looks again with its next pass. The requests of a person go through the same methods and are refused with `task_changed`. One slow repository would otherwise hold up the replies in every workspace.
-- **A watcher never misses work for good.** Most wake up when the store changes and also at a fixed interval, because a change can be missed and because dates and commits on a remote do not change the store. The intervals are in `internal/constants`: 60 seconds for auto-promote, auto-retry and needs, 30 for auto-test, auto-submit, auto-review and waiting-sync, 60 for issues and 2 minutes for host, which have nothing in the store to wake them: a branch is pushed, and a pull request merged, somewhere else.
-- **A remote is asked once in a pass, and holds nobody up.** `waiting-sync` fetches each repository once for all waiting tasks and notes on each of them whether that worked. A fetch ends after two minutes (`gitremote.Limit`) and when the board closes, which is no failure. So does a pass that a request has started (`startPasses`).
+- **A watcher never misses work for good.** Most wake up when the store changes and also at a fixed interval, because a change can be missed and because dates and commits on a remote do not change the store. The intervals are in `internal/constants`: 60 seconds for auto-promote, auto-retry and needs, 30 for auto-test, auto-submit and auto-review, 60 for issues and 2 minutes for host, which have nothing in the store to wake them: a branch is pushed, and a pull request merged, somewhere else.
+- **A closed board has no pass under way.** A pass that a request has started (`startPasses`) ends with the board, which is no failure.
+- **Work behind its branch is accepted.** Nothing brings waiting work up to date by itself, because that would change a diff that somebody has read. The [line of merges](git-worktrees.md#commit-pipeline) syncs it and runs the hooks on the result, so auto-submit only looks for conflicts that nobody has solved.
 
 ### Starting Tasks
 

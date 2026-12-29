@@ -12,7 +12,6 @@ The button with the bolt in the bar over the [board](board.md) opens its switche
 | **Test each result** | An agent checks what another one did. |
 | **Review each result** | Agents argue about it, in place of the test. |
 | **Merge finished work** | Merges the work of finished tasks, or opens their pull requests. When results are tested or reviewed, only those that passed. |
-| **Sync waiting tasks with the base branch** | Rebases them when the branch has moved on. |
 | **Send failed GitHub checks to the agent** | With a repository on GitHub. Conflicts of a pull request are sent too. |
 | **Send GitHub reviews to the agent** | With a repository on GitHub. Only reviews of people who may write to it. |
 
@@ -44,7 +43,7 @@ Every waiting task with a session of its agent gets a review, two at the same ti
 
 ### Merging
 
-A waiting task is [merged](board.md#merging) when it passed its test, or its review if **Review each result** is on. When neither is on, it is enough that the agent finished in the usual way. In every case the working copy has to be up to date with the base branch and free of conflicts. A task whose test failed is never merged by itself, and neither is one whose work could not be merged and waits for you.
+A waiting task is [merged](board.md#merging) when it passed its test, or its review if **Review each result** is on. When neither is on, it is enough that the agent finished in the usual way. In every case the working copy has to be free of conflicts. When the branch has moved on, the work is synced with it on its way there, and the [hooks](workspaces.md) before the merge check the result. A task whose test failed is never merged by itself, and neither is one whose work could not be merged and waits for you.
 
 A task with a [requirement](board.md#checks) that is **Not checked** waits for you as well, also when its test passed. Its card has "1 not checked". Accept the work yourself, or have the agent check the rest.
 
@@ -55,10 +54,6 @@ Some changes should never be merged without you, such as those to a database. En
 A task that changes one of them is tested and reviewed as usual, but not merged by itself. Its card says how many files wait for you. When you press **Merge**, you see these changes first and say that you have looked at them. If the work has to be changed before it is merged, for example after a conflict, you are asked again.
 
 An [organization](rules.md) can name such files too. Those of both count.
-
-### Syncing
-
-Every 30 seconds, waiting tasks that are behind the base branch are rebased on it, just as **Sync** on a task does it. No agent runs for this, and it needs no free place. If the remote repository cannot be reached, the task says so and the rebase is tried again later. A repository without a remote named `origin` is left as it is; use **Sync** on the task there.
 
 ### Failed checks and reviews on GitHub
 

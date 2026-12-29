@@ -165,9 +165,6 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 		{name: "AutoRetryTask", status: store.TaskStatusFailed, update: func(s *store.Store, id uuid.UUID) error {
 			return s.AutoRetryTask(ctx, id)
 		}},
-		{name: "RecordFetchFailure", update: func(s *store.Store, id uuid.UUID) error {
-			return s.RecordFetchFailure(ctx, id, text)
-		}},
 	}
 
 	for _, u := range updates {

@@ -52,7 +52,7 @@ func TestAutomation_TellsOfWhatItsSwitchesAllow(t *testing.T) {
 		not      string   // is not
 	}{
 		"no switch":              {reviewer: known},
-		"another switch":         {reviewer: known, on: []string{"autosync"}},
+		"another switch":         {reviewer: known, on: []string{"autoimplement"}},
 		"checks":                 {reviewer: known, on: []string{"repair"}, want: []string{"TestSum"}, not: "Use a map"},
 		"reviews":                {reviewer: known, on: []string{"revise"}, want: []string{"Use a map"}, not: "TestSum"},
 		"both":                   {reviewer: known, on: []string{"repair", "revise"}, want: []string{"TestSum", "Use a map"}},

@@ -9,7 +9,6 @@ export const AUTOMATION = [
   { id: 'autotest', label: 'Test each result', watcher: 'auto-test' },
   { id: 'review', label: 'Review each result', watcher: 'auto-review' },
   { id: 'autosubmit', label: 'Merge finished work', watcher: 'auto-submit' },
-  { id: 'autosync', label: 'Sync waiting tasks with the base branch', watcher: 'auto-sync' },
   { id: 'repair', label: 'Send failed GitHub checks to the agent', watcher: 'host' },
   { id: 'revise', label: 'Send GitHub reviews to the agent', watcher: 'host' },
 ] as const;

@@ -454,11 +454,6 @@ type Task struct {
 	// Reset when the user manually provides feedback or when a test passes.
 	TestFailCount int `json:"test_fail_count,omitzero"`
 
-	// LastFetchError is the most recent git fetch error message, cleared on success.
-	LastFetchError string `json:"last_fetch_error,omitempty"`
-	// LastFetchErrorAt is when the last fetch failure was recorded.
-	LastFetchErrorAt *time.Time `json:"last_fetch_error_at,omitempty"`
-
 	// Routine fields — only set when Kind == TaskKindRoutine. A routine card is
 	// a schedule template, not an executable task; the scheduler engine in
 	// internal/routine fires it at RoutineNextRun and spawns a fresh instance

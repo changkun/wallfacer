@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -252,99 +251,6 @@ func TestUpdateEnvConfig_InvalidatesTestParallelLimitCache(t *testing.T) {
 	}
 }
 
-// TestTryAutoSubmit_SkipsTaskWithRecentFetchError verifies that a waiting task
-// whose LastFetchErrorAt is within the 5-minute window is NOT selected for
-// auto-submission, even when it has passed testing and its worktrees are up to date.
-func TestTryAutoSubmit_SkipsTaskWithRecentFetchError(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	h.SetAutoimplement(true)
-	h.SetAutosubmit(true)
-
-	ctx := context.Background()
-
-	// Use a real git repo WITH a remote so the stale-fetch guard applies.
-	repo := setupRepo(t)
-	origin := t.TempDir()
-	gitRun(t, origin, "init", "--bare")
-	gitRun(t, repo, "remote", "add", "origin", origin)
-	gitRun(t, repo, "push", "-u", "origin", "main")
-
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "fetch-error guard test"})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-	if err := h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting); err != nil {
-		t.Fatalf("ForceUpdateTaskStatus waiting: %v", err)
-	}
-	// Mark as passing verification.
-	if err := h.store.UpdateTaskTestRun(ctx, task.ID, false, "pass"); err != nil {
-		t.Fatalf("UpdateTaskTestRun pass: %v", err)
-	}
-	// Set worktree paths so the task passes the worktree eligibility checks.
-	if err := h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: repo}, "task-branch"); err != nil {
-		t.Fatalf("UpdateTaskWorktrees: %v", err)
-	}
-
-	// Simulate a recent git fetch failure on this task.
-	if err := h.store.RecordFetchFailure(ctx, task.ID, "dial tcp: connection refused"); err != nil {
-		t.Fatalf("RecordFetchFailure: %v", err)
-	}
-
-	h.tryAutoSubmit(ctx)
-
-	got, err := h.store.GetTask(ctx, task.ID)
-	if err != nil {
-		t.Fatalf("GetTask: %v", err)
-	}
-	// The stale-fetch guard must keep the task in waiting.
-	if got.Status != store.TaskStatusWaiting {
-		t.Errorf("expected task still waiting after stale fetch guard, got %s", got.Status)
-	}
-}
-
-// TestTryAutoSubmit_LocalRepoIgnoresStaleFetchError verifies that a task on
-// a local-only git repo (no origin remote) is auto-submitted even when
-// LastFetchErrorAt is set. Before the fix, the stale-fetch guard blocked
-// auto-submit regardless of whether the task had repos that actually needed
-// remote checks.
-func TestTryAutoSubmit_LocalRepoIgnoresStaleFetchError(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	h.SetAutoimplement(true)
-	h.SetAutosubmit(true)
-
-	ctx := context.Background()
-
-	// Local-only git repo: no origin remote configured.
-	repo := setupRepo(t)
-	wt := filepath.Join(t.TempDir(), "wt")
-	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
-
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "local repo stale fetch test"})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-	if err := h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting); err != nil {
-		t.Fatalf("ForceUpdateTaskStatus waiting: %v", err)
-	}
-	if err := h.store.UpdateTaskTestRun(ctx, task.ID, false, "pass"); err != nil {
-		t.Fatalf("UpdateTaskTestRun pass: %v", err)
-	}
-	if err := h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch"); err != nil {
-		t.Fatalf("UpdateTaskWorktrees: %v", err)
-	}
-
-	// Simulate a stale fetch failure (from before the HasOriginRemote fix).
-	if err := h.store.RecordFetchFailure(ctx, task.ID, "fatal: 'origin' does not appear to be a git repository"); err != nil {
-		t.Fatalf("RecordFetchFailure: %v", err)
-	}
-
-	h.tryAutoSubmit(ctx)
-	// Local-only repos have no remote, so the stale-fetch guard must not apply.
-	waitLanded(t, h.store, task.ID)
-}
-
 // TestTryAutoPromote_PromotesMultipleTasks verifies that a single call to
 // tryAutoPromote promotes all eligible backlog tasks up to the concurrency
 // limit, rather than only promoting one task per watcher cycle.
@@ -391,49 +297,6 @@ func TestTryAutoPromote_PromotesMultipleTasks(t *testing.T) {
 		if !hasStarted(got.Status) {
 			t.Errorf("task[%d] status = %q, want in_progress — tryAutoPromote must promote all eligible tasks in one pass", i, got.Status)
 		}
-	}
-}
-
-// TestCheckAndSyncWaitingTasks_SkipsAlreadyPromotedTask verifies that the sync
-// watcher does not trip its circuit breaker when another watcher (e.g. auto-test)
-// has already promoted a waiting task to in_progress between the snapshot read
-// and the status transition.
-func TestCheckAndSyncWaitingTasks_SkipsAlreadyPromotedTask(t *testing.T) {
-	t.Parallel()
-	h := newStaticWorkspaceHandler(t, nil)
-	h.SetAutoimplement(true)
-	ctx := context.Background()
-
-	// Create a git repo with a remote so the sync watcher's fetch/behind checks apply.
-	origin := t.TempDir()
-	gitRun(t, origin, "init", "--bare")
-	repo := setupRepo(t)
-	gitRun(t, repo, "remote", "add", "origin", origin)
-	gitRun(t, repo, "push", "-u", "origin", "main")
-
-	wt := filepath.Join(t.TempDir(), "wt")
-	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
-
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "sync race test"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
-
-	// Add a commit to main so the worktree is behind (sync watcher would want to sync).
-	_ = os.WriteFile(filepath.Join(repo, "upstream.txt"), []byte("upstream\n"), 0644)
-	gitRun(t, repo, "add", ".")
-	gitRun(t, repo, "commit", "-m", "upstream commit")
-
-	// Simulate another watcher promoting the task to in_progress before the
-	// sync watcher's Phase 2 runs.
-	_ = h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
-
-	// Run the sync watcher — it should see the task as in_progress under the
-	// lock and skip it, NOT trip the circuit breaker.
-	h.checkAndSyncWaitingTasks(ctx)
-
-	// The auto-sync breaker must remain closed (healthy).
-	if h.breakers["auto-sync"].isOpen() {
-		t.Error("auto-sync circuit breaker should not have tripped for an already-promoted task")
 	}
 }
 

@@ -187,31 +187,26 @@ func TestRules_ARoutineGoesOn(t *testing.T) {
 	})
 }
 
-// TestRules_WhatIsJudgedWithoutAPerson lets agents review, and bring work up to date, only
-// when they may do more than start.
+// TestRules_WhatIsJudgedWithoutAPerson lets agents review only when they may do more than
+// start.
 func TestRules_WhatIsJudgedWithoutAPerson(t *testing.T) {
 	t.Parallel()
 	adversarialtest.NeedEngine(t)
 	repo := atHost(t)
-	behind := addWorktree(t, repo, "task/behind")
-	commitFile(t, repo, "new.txt", "new\n")
-	git(t, repo, "push", "-q", "origin", "main")
 	a := newAPI(t, repo).follows(t, repo)
 	reviews := 0
 	oneRoundReview(t, a.api, func(context.Context, string) (string, error) { reviews++; return noAttacks, nil })
-	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, behind)
+	a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, addWorktree(t, repo, "task/a"))
 
 	a.says(t, rules.Rules{Alone: rules.AloneStart})
 	a.switchOn(t, "review")
-	a.switchOn(t, "autosync")
-	if reviews != 0 || a.r.wasSynced(id) {
-		t.Errorf("the work was reviewed %d times, and brought up to date: %v", reviews, a.r.wasSynced(id))
+	if reviews != 0 {
+		t.Errorf("the work was reviewed %d times", reviews)
 	}
 	a.says(t, rules.Rules{Alone: rules.AloneJudge})
 	a.switchOn(t, "review")
-	a.switchOn(t, "autosync")
-	if reviews == 0 || !a.r.wasSynced(id) {
-		t.Errorf("the work was reviewed %d times, and brought up to date: %v", reviews, a.r.wasSynced(id))
+	if reviews == 0 {
+		t.Error("the work was not reviewed")
 	}
 }
 
@@ -382,9 +377,9 @@ func TestRules_AreOnTheStream(t *testing.T) {
 	team.saysTo(t, true, rules.Rules{Land: rules.ByMerger})
 	next(`"lands":{` + toJSON(t, f.repo) + `:"pull"},"idle":[]`)
 	team.says(t, rules.Rules{Alone: rules.AloneStart})
-	next(`"idle":["autosubmit","autosync","autotest","review"]`)
+	next(`"idle":["autosubmit","autotest","review"]`)
 	team.says(t, rules.Rules{Alone: rules.AloneNothing})
-	next(`"idle":["autoimplement","autosubmit","autosync","autotest","repair","review","revise"]`)
+	next(`"idle":["autoimplement","autosubmit","autotest","repair","review","revise"]`)
 	team.about = "github.com/acme/other"
 	team.says(t, rules.Rules{Land: rules.ByMerger})
 	next("null")
