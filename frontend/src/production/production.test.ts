@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { useWaitingErrors } from './waiting';
 import type { ErrorNote, Source, State } from './production';
 import { alerts, control, field, fill, openWorkspace, press, Refusal, settle, textIn, together, wordsOf, type Answers, type Said } from '../../tests/page';
-import { aPage, minutesAgo, openShipping } from '../../tests/shipping';
+import { aPage, minutesAgo, openShipping, pressLine } from '../../tests/shipping';
 
 afterEach(() => { vi.useRealTimers(); });
 
@@ -30,7 +30,7 @@ function on(part: string): string {
   return wordsOf(found);
 }
 const production = () => press('Errors');
-/** The names of the buttons that can be seen, without those that open a line. */
+/** The names of the buttons that can be seen. */
 const buttons = () => [...document.querySelectorAll('button')].map(wordsOf);
 const FAULT = '/production/sources/s1/errors/71';
 
@@ -39,11 +39,9 @@ test('an error names the release and the task that it came with', async () => {
   expect(on('Waiting')).toContain('TypeError: total is undefined');
   expect(on('Waiting')).toContain('12×');
   expect(on('Waiting')).toContain('Since v0.8.0, probably caused by “Weekly report”');
-  await press('Details of TypeError: total is undefined: Since v0.8.0, probably caused by “Weekly report”');
-  const below = on('Waiting');
-  expect(below).toContain('12 times for 5 people, first 3h ago, last 4m ago');
-  expect(below).toContain('report.js:12');
-  expect(below).toContain('Probably caused by Weekly report');
+  await press('Details of TypeError: total is undefined');
+  // What is open says each thing once.
+  expect(on('Waiting')).toMatch(/^TypeError: total is undefined ?Fix ?12 times for 5 people, first 3h ago, last 4m ago ?report\.js:12 ?Since v0\.8\.0, probably caused by Weekly report ?Open ?Revert ?Ignore$/);
   expect(control('Weekly report').getAttribute('href')).toBe('/board?task=t1');
   expect(control('Open error').getAttribute('href')).toBe('https://acme.sentry.example/71');
 });
@@ -60,8 +58,8 @@ test('says what becomes of the repair', async () => {
   expect(on('Waiting')).toContain('one');
   await production();
   expect(on('Errors')).toContain('1 new error above');
-  const facts = ['one', 'two', 'three', 'four', 'five'].map((title) => wordsOf(control(new RegExp(`^Details of ${title}:`))));
-  expect(facts).toEqual([
+  const facts = [...document.querySelectorAll('.ship-row__fact')].map(wordsOf);
+  expect(facts.map((fact) => fact.replace('12× · ', ''))).toEqual([
     'Back after the fix in v0.8.1', 'Being fixed in “Total can be missing”', 'Fixed, not released yet', 'Fixed in v0.8.1, released 3h ago', 'Not seen since v0.8.1',
   ]);
   expect([...document.querySelectorAll('button')].filter((b) => wordsOf(b) === 'Fix')).toHaveLength(1);
@@ -71,8 +69,8 @@ test('names more than one task without a choice of one', async () => {
   const both = [report, { id: 't2', title: 'Smaller menus' }];
   await open(at({ errors: [anError({ tasks: both })] }));
   expect(on('Waiting')).toContain('Since v0.8.0, with 2 tasks');
-  await press('Details of TypeError: total is undefined: Since v0.8.0, with 2 tasks');
-  expect(on('Waiting')).toContain('In this release: Weekly report, Smaller menus');
+  await press('Details of TypeError: total is undefined');
+  expect(on('Waiting')).toContain('Since v0.8.0, with Weekly report, Smaller menus');
   // Nobody knows which of them would have to go.
   expect(buttons()).not.toContain('Revert');
   expect(buttons()).toContain('Ignore');
@@ -82,13 +80,15 @@ test('says once from which work an error is, when each landing is a release', as
   await open(at({ errors: [anError({ since: { repository: '', tag: '', landing: 'Weekly report' }, tasks: [report], likely: true })] }));
   expect(on('Waiting')).toContain('Since “Weekly report”');
   expect(on('Waiting')).not.toContain('probably caused by');
+  await pressLine('TypeError: total is undefined');
+  expect(on('Waiting')).toMatch(/Since Weekly report ?Open/);
 });
 
 test('an error that somebody works on cannot be put aside', async () => {
   await open(at({ errors: [anError({ repair: { task: { id: 't2', title: 'Total' }, stage: 'in_work', tag: '', at: null } })] }));
   await production();
-  await press('Details of TypeError: total is undefined: Being fixed in “Total”');
-  expect(on('Errors')).toContain('Fix: Total');
+  await press('Details of TypeError: total is undefined');
+  expect(on('Errors')).toContain('Being fixed in Total');
   expect(buttons()).not.toContain('Ignore');
 });
 
@@ -108,7 +108,7 @@ test('a task that repairs an error is read before an agent gets it', async () =>
   expect(textIn(field('Prompt'))).toBe('The users of this project have an error.');
   expect(document.body.textContent).not.toContain('one per paragraph'); // it is one error
   server.says.state = at({ errors: [anError({ repair: { task: { id: 't9', title: 'Total' }, stage: 'in_work', tag: '', at: null } })] });
-  await press('Add task');
+  await press('Add');
   expect(server.sent('POST /tasks')).toEqual([{
     prompt: 'The users of this project have an error.',
     about: { kind: 'error', source: 's1', id: '71', title: 'TypeError: total is undefined', url: 'https://acme.sentry.example/71' },
@@ -129,7 +129,7 @@ test('what was changed in the task is not lost without a question', async () => 
 
 test('an error can be put aside, and is among the older ones', async () => {
   const server = await open(at({ errors: [anError()] }), { [`POST ${FAULT}/aside`]: null });
-  await press('Details of TypeError: total is undefined: Since v0.8.0');
+  await press('Details of TypeError: total is undefined');
   server.says.state = at({ older: [anError({ aside: true })] });
   await press('Ignore');
   expect(server.sent(`POST ${FAULT}/aside`)).toHaveLength(1);
@@ -145,9 +145,9 @@ test('an address that is down comes before everything else', async () => {
     sources: [{ source: address, known_at: minutesAgo(1), said: '' }],
     errors: [anError({ source: 'a1', tasks: [report], fault: { id: 'down-1', title: 'Returned 502 Bad Gateway', first: minutesAgo(10), url: 'https://tally.example/' } })],
   }));
-  const text = on('tally.example is down');
-  expect(text).toContain('Returned 502 Bad Gateway');
-  expect(text).toContain('possibly since v0.8.0');
+  expect(on('Waiting')).toMatch(/^tally\.example is down ?Since .+, Returned 502 Bad Gateway/);
+  await pressLine('tally.example is down');
+  expect(on('Waiting')).toContain('possibly since v0.8.0');
   expect(control('Revert')).toBeTruthy();
   expect(control('Fix')).toBeTruthy();
 });

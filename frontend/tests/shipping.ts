@@ -4,7 +4,7 @@ import type { Coming, Page, Repository } from '../src/shipping/facts';
 import ShippingPage from '../src/shipping/ShippingPage.vue';
 import { useTaskStore } from '../src/stores/tasks';
 import ConfirmDialog from '../src/ui/ConfirmDialog.vue';
-import { serve, show, stores, type Answer, type Answers } from './page';
+import { serve, settle, show, stores, wordsOf, type Answer, type Answers } from './page';
 
 export const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000).toISOString();
 export const commit = (n: number) => String(n).repeat(40);
@@ -39,4 +39,12 @@ export async function openShipping<Call extends string>(page: Answer<'GET /shipp
   useTaskStore().replace([]);
   const { router } = await show(Shown, { pinia, at });
   return { ...server, router };
+}
+
+/** Presses a line of the page beside its controls. */
+export async function pressLine(name: string) {
+  const line = [...document.querySelectorAll<HTMLElement>('.ship-row')].find((row) => wordsOf(row.querySelector('.ship-row__name')!) === name);
+  if (!line) throw new Error(`there is no line ${name}`);
+  line.click();
+  await settle();
 }
