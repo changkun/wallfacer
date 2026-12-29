@@ -42,6 +42,25 @@ const notice = async (page) => {
 const search = keys('ControlOrMeta+k');
 const write = (text) => (page) => page.getByRole('textbox', { name: 'Message', exact: true }).fill(text);
 
+const describe = (text) => (page) => page.getByRole('textbox', { name: 'Prompt' }).fill(text);
+/** A task with everything that a task can have. */
+const writeTask = async (page) => {
+  const add = (name) => steps(press('Add option'), item(name))(page);
+  await describe('The export leaves out the last day of the month.\n\n- [ ] Look at the time zone first\n- [ ] Compare with `report.go`, which has it right')(page);
+  await add('Tags');
+  await page.keyboard.type('export, priority:high');
+  await page.keyboard.press('Escape');
+  await add('Blocked by');
+  await page.getByRole('option').first().click();
+  await page.keyboard.press('Escape');
+  await add('Budget');
+  await page.getByLabel('Time, in minutes').fill('45');
+  await page.getByLabel('Cost, in US dollars').fill('5');
+  await page.keyboard.press('Escape');
+  await add('Requirements');
+  await page.keyboard.type('The last day of each month is in the file\nThe totals agree with the report');
+};
+
 // Files are chosen, not typed. The picture is one of the page itself.
 const attach = async (page) => {
   await page.getByLabel('Files to add').last().setInputFiles([
@@ -469,9 +488,14 @@ export const SCENES = {
   'file-comment': { at: '/files', before: withComments, open: steps(openBackup, press('Comment on line 12'), (page) => page.getByRole('textbox', { name: 'Comment on line 12' }).fill('Why not next to the entries?')) },
   'file-comments-list': { at: '/files', before: withComments, open: press(/^Comments/) },
   'file-changed': { at: '/files', open: steps(openFile, changeBoth) },
-  'new-task': { at: '/board', open: steps(keys('n'), press(/^More options/)) },
+  'new-task': { at: '/board', open: keys('n') },
+  'new-task-options': { at: '/board', open: steps(keys('n'), press('Add option')) },
+  'new-task-schedule': { at: '/board', open: steps(keys('n'), press(/^Schedule/), press('At a set time')) },
+  'new-task-full': { at: '/board', open: steps(keys('n'), writeTask) },
+  'new-task-several': { at: '/board', open: steps(keys('n'), describe('Show the hours of each day.\n\nWrite a test for the export.\n\nSay in the README how to go back to an earlier copy.')) },
+  'edit-task': { at: '/board', open: steps(press('More for “Report of the month”'), item('Edit')) },
   'new-task-workflow': { at: '/board', open: steps(keys('n'), choose('Workflow')) },
-  'new-task-files': { at: '/board', open: steps(keys('n'), (page) => page.getByRole('textbox', { name: 'Prompt' }).fill('The export leaves out the last day. See the picture.'), attach) },
+  'new-task-files': { at: '/board', open: steps(keys('n'), describe('The export leaves out the last day. See the picture.'), attach) },
   'new-task-issues': { at: '/board', before: onGitHub, open: steps(keys('n'), press('From issue'), (page) => page.getByRole('option').first().waitFor()) },
   'new-task-issue': { at: '/board', before: onGitHub, open: steps(keys('n'), press('From issue'), (page) => page.getByRole('option', { name: /#41/ }).click(), (page) => page.getByRole('link', { name: /^#41/ }).waitFor()) },
   trash: { at: '/board', open: press('Trash') },
@@ -637,7 +661,8 @@ export const SCENES = {
   'schedule-of-others': { at: '/schedule', before: withGoogle, open: press(/What counts as an hour/) },
   'schedule-work': { at: '/schedule', open: steps(press('New event'), press('Task'), chooseIn('Repeat', 'Repeats')) },
   routines: { at: '/schedule?tab=routines' },
-  'routine-new': { at: '/schedule?tab=routines', open: steps(press('New routine'), press(/^More options/)) },
+  'routine-new': { at: '/schedule?tab=routines', open: press('New routine') },
+  'routine-times': { at: '/schedule?tab=routines', open: steps(press('New routine'), press(/^Schedule/)) },
   'routine-edit': { at: '/schedule?tab=routines', open: press('Check the links of the docs') },
   'plan-map': { at: '/plan?view=map' },
   'plan-map-task': { at: '/plan?view=map', open: node('Task “') },
