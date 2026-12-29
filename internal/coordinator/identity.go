@@ -7,11 +7,16 @@ import (
 	"strings"
 
 	"latere.ai/x/pkg/cmdexec"
+
+	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 )
 
 // RepoKey returns the key of the repository that folder is checked out from,
 // in the form of NormalizeRemoteURL. It is "" for a folder with no origin.
 func RepoKey(folder string) string {
+	if gitfolder.InNone(folder) {
+		return ""
+	}
 	origin, err := cmdexec.Git(folder, "remote", "get-url", "origin").Output()
 	if err != nil {
 		return ""
