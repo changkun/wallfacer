@@ -88,7 +88,7 @@ const answering = ref('');
   flex-wrap: wrap;
   align-items: center;
   gap: 0 8px;
-  min-height: 28px;
+  min-height: max(28px, var(--touch));
   margin: 0;
 }
 .said__who b {
@@ -137,7 +137,7 @@ li > .said > .said__text {
   .said > .btn {
     order: 1;
     justify-self: start;
-    margin-left: -8px;
+    margin: calc(var(--touch) / 8) 0 calc(var(--touch) / 8) -8px; /* what is pressed around it on a phone */
   }
   li > .said > .btn {
     margin-left: 8px;

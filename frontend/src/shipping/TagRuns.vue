@@ -30,11 +30,12 @@ const now = useNow();
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 28px;
+  min-height: max(28px, var(--touch));
   font-size: var(--fs-base);
 }
 .runs a {
   color: var(--ink);
+  line-height: max(20px, var(--touch));
 }
 .runs a:not(:hover) {
   text-decoration: none;

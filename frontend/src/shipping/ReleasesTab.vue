@@ -73,7 +73,9 @@ const most = computed(() => Math.max(1, ...all.value.map((r) => r.commits)));
 <style scoped>
 .releases__tool {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  min-height: var(--touch); /* a release begins right below, and would cover what is pressed around the filter */
 }
 .releases {
   display: grid;
