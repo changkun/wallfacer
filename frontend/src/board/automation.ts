@@ -8,8 +8,8 @@ export const AUTOMATION = [
   { id: 'issues', label: 'Issues', does: 'Create tasks from issues', watcher: 'issues' },
   { id: 'errors', label: 'Errors', does: 'Create tasks from errors', watcher: 'errors' },
   { id: 'autoimplement', label: 'Start', does: 'Start tasks from the backlog', watcher: 'auto-promote' },
-  { id: 'autosubmit', label: 'Merge', does: 'Merge finished tasks', watcher: 'auto-submit' },
   { id: 'repair', label: 'Fix', does: 'Fix failed checks', watcher: 'host' },
+  { id: 'autosubmit', label: 'Merge', does: 'Merge finished tasks', watcher: 'auto-submit' },
   { id: 'release', label: 'Release', does: 'Release what has passed its checks', watcher: 'release' },
 ] as const;
 export type Automation = typeof AUTOMATION[number]['id'];

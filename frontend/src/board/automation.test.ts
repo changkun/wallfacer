@@ -96,7 +96,7 @@ describe('the automation', () => {
     const server = serve({ 'PUT /automation': switched() });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
-    expect(switches()).toEqual([...LOCAL, 'Fix']);
+    expect(switches()).toEqual(['Start', 'Fix', 'Merge']);
     expect(control('Fix').getAttribute('aria-checked')).toBe('true');
     await press('Fix');
     expect(server.sent('PUT /automation')).toEqual([{ repair: false }]);
@@ -112,6 +112,15 @@ describe('the automation', () => {
     await press('Errors');
     expect(server.sent('PUT /automation')).toEqual([{ errors: true }]);
     expect(control('Errors').getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('has a switch for each decision that a person can hand over, in the order of the work', async () => {
+    const { release, ...others } = switched('issues', 'errors', 'autoimplement', 'repair', 'autosubmit');
+    openWorkspace('one', ['/srv/app'], { automation_rows: ['release', ...Object.keys(others)] });
+    await show(AutomationMenu, { pinia });
+    await press('Automation: off');
+    expect([...document.querySelectorAll('.automation-switches__one')].map((row) => textsIn(row).split(' ')[0])).toEqual(['Issues', 'Errors', 'Start', 'Fix', 'Merge', 'Release']);
+    expect(release).toBe('off');
   });
 
   it('ends with how often releases are made, where there is one to follow', async () => {
