@@ -4,16 +4,18 @@
 // (taskIn), and has nothing of it in the bar.
 //
 // The way back leads to where the person came from, which can be another page: from one task to
-// the next it stays the same, and Back of the browser goes through the tasks one by one.
+// the next it stays the same, and Back of the browser goes through the tasks one by one. From a
+// part it leads to the task that it is a part of.
 import { computed, shallowRef, watch } from 'vue';
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router';
-import { taskIn } from '../../lib/links';
+import { taskIn, taskLink } from '../../lib/links';
 import { pageOf } from '../../shell/nav';
 import { useTaskStore } from '../../stores/tasks';
 import { reason } from '../../ui/action';
 import { useOneThing } from '../../ui/bar';
 import { useDialogStore } from '../../ui/dialog';
 import LoadingLines from '../../ui/LoadingLines.vue';
+import { taskName } from '../dependencies';
 import TaskPage from './TaskPage.vue';
 
 const route = useRoute();
@@ -41,12 +43,25 @@ const below = computed((): RouteLocationRaw => {
   const { task: _task, tab: _tab, ...query } = route.query;
   return { path: route.path, query };
 });
+/** The task that the open one is a part of. */
+const lead = computed(() => task.value?.part && tasks.find(task.value.part.lead));
+watch(() => task.value?.part?.lead, (of) => {
+  if (of) tasks.load(of).catch(() => { /* The way back leads to the page then. */ });
+}, { immediate: true });
+function leavePart(to: string) {
+  if (taskIn(router.resolve(before())) === to) router.back();
+  else void router.push(taskLink(to));
+}
+
 function leave() {
+  if (lead.value) { leavePart(lead.value.id); return; }
   if (from.value && from.value === before()) router.back();
   else void router.replace(from.value || below.value);
 }
 const page = computed(() => pageOf(from.value ? router.resolve(from.value) : route));
-useOneThing(() => (id.value ? { label: page.value?.label ?? 'Back', to: from.value || below.value, over: true, leave } : undefined));
+useOneThing(() => (id.value ? {
+  label: lead.value ? taskName(lead.value) : page.value?.label ?? 'Back', to: lead.value ? taskLink(lead.value.id) : from.value || below.value, over: true, leave,
+} : undefined));
 
 watch(id, async (now) => {
   if (!now) return;

@@ -1,9 +1,9 @@
-// A task that its agent has split into parts, from the board to one of the parts. The
+// A task that its agent has split into parts, from the board to one of the parts and back. The
 // parts come over the stream of the board, as the server sends them.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { defineComponent, h } from 'vue';
 import { createWebHistory, RouterView } from 'vue-router';
-import { control, FakeStream, field, openWorkspace, press, serve, settle, show, stores, textsIn } from '../../tests/page';
+import { control, FakeStream, field, key, openWorkspace, press, serve, settle, show, stores, textsIn, wordsOf } from '../../tests/page';
 import { settingsWith } from '../../tests/models';
 import { aTask, historyOf } from '../../tests/task';
 import type { Task } from '../api/types';
@@ -57,6 +57,7 @@ async function board(task = lead(), parts = [last, show1, parse]) {
 }
 const page = () => document.querySelector<HTMLElement>('main.open-task')!;
 const says = () => textsIn(page());
+const back = () => document.querySelector<HTMLElement>('.topbar__over')!;
 const actions = () => [...document.querySelectorAll('[aria-label="Actions"] button:not(.icon-btn)')].map(textsIn);
 const parts = () => [...page().querySelectorAll('[aria-label="Parts"] li')].map(textsIn);
 const cards = () => [...document.querySelectorAll('[data-task]')].map(textsIn);
@@ -109,13 +110,18 @@ describe('a task whose parts are at work', () => {
 });
 
 describe('a part', () => {
-  it('opens from its task, takes messages and can be stopped', async () => {
+  it('opens from its task, takes messages and can be stopped, and the way back leads to the task', async () => {
     await board();
     await press('Dates');
     await press(/show/, document.querySelector('[aria-label="Parts"]')!);
     expect(page().getAttribute('aria-label')).toBe('show');
     expect(actions()).toEqual(['Stop']);
     expect(field('Message to the agent', page())).toBeTruthy();
+    expect(wordsOf(back())).toBe('Dates');
+    await key(document.body, 'Escape');
+    await expect.poll(() => page()?.getAttribute('aria-label')).toBe('Dates');
+    await key(document.body, 'Escape');
+    await expect.poll(() => location.search).toBe('');
   });
 
   it('repeats no check of its own, which the server refuses', async () => {
