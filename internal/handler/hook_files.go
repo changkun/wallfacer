@@ -187,7 +187,7 @@ func (b *Board) hooksToAllow(waiting []store.Task) map[string]*need {
 		if needs["hooks of "+folder] == nil {
 			needs["hooks of "+folder] = &need{
 				about: "Hooks to allow in " + filepath.Base(folder), why: "No task starts until you allow them",
-				path: "/board?hooks=" + url.QueryEscape(folder),
+				path: "/settings?tab=hooks&repository=" + url.QueryEscape(folder),
 			}
 		}
 		return needs["hooks of "+folder]

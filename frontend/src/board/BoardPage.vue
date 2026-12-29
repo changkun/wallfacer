@@ -3,7 +3,6 @@
 // computer.
 import { computed, onUnmounted, toRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { hookFileLink } from '../lib/links';
 import ProjectInBar from '../projects/ProjectInBar.vue';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
@@ -81,9 +80,6 @@ const openTeamId = computed(() => text(route.query.team));
 watch(() => openTeamId.value && tasks.tasks.find((t) => t.shared?.id === openTeamId.value && !t.shared.left)?.id, (here) => {
   if (here) void router.replace({ path: route.path, query: { ...others.value, task: here } });
 }, { immediate: true });
-
-// A notice about the hooks of a repository leads to where they are read.
-watch(() => text(route.query.hooks), (folder) => { if (folder) void router.replace(hookFileLink(folder)); }, { immediate: true });
 
 // Deleted, or left behind in another workspace, while it was open.
 watch(openTask, (task, before) => { if (!task && before && before.id === openId.value) close(); });
