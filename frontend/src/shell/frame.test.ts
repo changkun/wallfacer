@@ -1,7 +1,7 @@
 // What the frame of the console keeps in step with the rest: the live tasks,
 // the address and the title of the browser's tab.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { h, watch } from 'vue';
+import { h, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import type { Task, Workspace, WorkspaceList, WorkspaceState } from '../api/types';
 import { useFileTreeStore } from '../files/fileTree';
@@ -254,7 +254,7 @@ describe('the address', () => {
 
 it('the title counts the tasks that wait for the person, and names the page and the workspace', async () => {
   openWorkspace();
-  await use(usePageTitle, '/schedule');
+  await use(() => usePageTitle(ref(false)), '/schedule');
   expect(document.title).toBe('Schedule · app · Wallfacer');
   useTaskStore().replace([aTask({ id: 'a', status: 'in_progress' }), aTask({ id: 'b', status: 'waiting' }), aTask({ id: 'c', status: 'failed' })]);
   await settle();

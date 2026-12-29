@@ -16,6 +16,7 @@ import { useWorkspacesStore } from '../stores/workspaces';
 import { pageAt } from './nav';
 import RecordingMark from './RecordingMark.vue';
 
+defineProps<{ /** The page is not the one that the address names. */ unnamed?: boolean }>();
 const route = useRoute();
 const ui = useUiStore();
 const chat = useChatWindowStore();
@@ -39,7 +40,7 @@ const commands = computed<BarCommand[]>(() => [
 
 <template>
   <!-- Below a page the name is the way back to it. -->
-  <PageBar :name="page?.label" :to="page && page.to !== route.path ? page.to : undefined" :commands="commands">
+  <PageBar :name="unnamed ? undefined : page?.label" :to="page && page.to !== route.path ? page.to : undefined" :commands="commands">
     <template #before>
       <button v-if="alone" type="button" class="icon-btn" title="Navigation" aria-label="Navigation" aria-haspopup="dialog" :aria-expanded="ui.showMore" @click="ui.showMore = true"><AppIcon name="menu" /></button>
     </template>

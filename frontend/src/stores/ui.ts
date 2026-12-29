@@ -22,7 +22,7 @@ export const useUiStore = defineStore('ui', () => {
     showWorkspaces.value = true;
   }
   // The folder of a new workspace, while it is asked to whom that belongs.
-  const folderToGive = ref('');
+  const folderToGive = ref<{ path: string; /** An agent looks through it as soon as it is open. */ look: boolean } | null>(null);
   // True while the server changes the workspace: the page still shows the old one.
   const switchingWorkspace = ref(false);
   // The sheet with the rest of the navigation, on a phone.

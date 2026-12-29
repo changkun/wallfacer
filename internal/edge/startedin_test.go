@@ -9,6 +9,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 
 	"latere.ai/x/pkg/cmdexec"
@@ -22,25 +24,40 @@ func TestServer_SaysWhereItWasStarted(t *testing.T) {
 	}
 	repository := filepath.Join(dir, "my app")
 	inside := filepath.Join(repository, "cmd")
+	empty := filepath.Join(dir, "empty")
 	home := filepath.Join(dir, "home")
-	for _, d := range []string{inside, home} {
+	for _, d := range []string{inside, empty, home} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, d := range []string{repository, home} {
-		if err := cmdexec.Git(d, "init", "-q").Run(); err != nil {
+	for _, d := range []string{repository, empty, home} {
+		if err := cmdexec.Git(d, "init", "-q", "-b", "topic").Run(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, file := range []string{filepath.Join(inside, "main.go"), filepath.Join(empty, "README.md")} {
+		if err := os.WriteFile(file, []byte("x\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 
-	for _, tc := range []struct{ name, in, want string }{
-		{"in a repository", inside, repository},
-		{"outside of one", dir, ""},
-		{"in a home folder that is one", home, ""},
-		{"nowhere that is known", "", ""},
+	type place struct {
+		Folder string `json:"folder"`
+		Branch string `json:"branch"`
+		Code   bool   `json:"code"`
+	}
+	for _, tc := range []struct {
+		name, in string
+		want     *place
+	}{
+		{"in a repository", inside, &place{Folder: repository, Branch: "topic", Code: true}},
+		{"in one without code", empty, &place{Folder: empty, Branch: "topic"}},
+		{"outside of one", dir, nil},
+		{"in a home folder that is one", home, nil},
+		{"nowhere that is known", "", nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			at := t.TempDir()
@@ -50,15 +67,40 @@ func TestServer_SaysWhereItWasStarted(t *testing.T) {
 			}
 			sc := startServer(t, at, ServerConfig{LogFormat: "text", Addr: "127.0.0.1:0", DataDir: filepath.Join(at, "data"), EnvFile: env, StartedIn: tc.in}, testFS(t), testFS(t))
 			defer sc.Shutdown()
-			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/workspaces", nil)
-			req.Header.Set("Authorization", "Bearer key-1")
-			w := httptest.NewRecorder()
-			sc.Srv.Handler.ServeHTTP(w, req)
-			var got struct {
-				StartedIn string `json:"started_in"`
+			ask := func(method, path, body string) *httptest.ResponseRecorder {
+				req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
+				req.Header.Set("Authorization", "Bearer key-1")
+				req.Header.Set("Content-Type", "application/json")
+				w := httptest.NewRecorder()
+				sc.Srv.Handler.ServeHTTP(w, req)
+				return w
 			}
-			if err := json.Unmarshal(w.Body.Bytes(), &got, json.MatchCaseInsensitiveNames(false)); err != nil || got.StartedIn != tc.want {
-				t.Errorf("started in %q, want %q (%v): %s", got.StartedIn, tc.want, err, w.Body)
+			started := func() *place {
+				w := ask(http.MethodGet, "/api/workspaces", "")
+				var got struct {
+					StartedIn *place `json:"started_in"`
+				}
+				if err := json.Unmarshal(w.Body.Bytes(), &got, json.MatchCaseInsensitiveNames(false)); err != nil {
+					t.Fatalf("%v: %s", err, w.Body)
+				}
+				return got.StartedIn
+			}
+			if got := started(); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("started in %+v, want %+v", got, tc.want)
+			}
+			if tc.want == nil {
+				return
+			}
+			// It is proposed until it has a workspace.
+			body, err := json.Marshal(map[string]any{"folders": []string{tc.want.Folder}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if w := ask(http.MethodPost, "/api/workspaces", string(body)); w.Code != http.StatusCreated {
+				t.Fatalf("got %d: %s", w.Code, w.Body)
+			}
+			if got := started(); got != nil {
+				t.Errorf("proposed again: %+v", got)
 			}
 		})
 	}
