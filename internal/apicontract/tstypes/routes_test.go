@@ -150,6 +150,10 @@ export interface Routes {
     answer: string[];
   };
 }
+
+/** The routes that answer with a file, a page or a stream, and never with JSON. */
+export type OtherRoute = never
+  | 'GET /sound';
 `
 	if calls != want {
 		t.Errorf("got:\n%s\nwant:\n%s", calls, want)

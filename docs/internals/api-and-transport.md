@@ -246,7 +246,7 @@ The connection ends with its last shell. A shell belongs to the workspace in whi
 
 - `docs/internals/api-contract.json`, the list of the routes.
 - `frontend/src/api/types.gen.ts`, the Go types that are marked with `//ts:export` and those they use. Comments on fields are carried over. `internal/apicontract/tstypes` explains the translation.
-- `frontend/src/api/routes.gen.ts`, what each route takes and gives, in these types. Nobody writes it down: `internal/apicontract/routetypes` follows the `http.ResponseWriter` through the code of a handler to the call that answers and the call that reads the body, and takes the types from the compiler. A handler whose answer is a `map[string]any`, or that hands the writer to a function that the package does not know, stops `make api-contract` with its place.
+- `frontend/src/api/routes.gen.ts`, what each route takes and gives, in these types. Nobody writes it down: `internal/apicontract/routetypes` follows the `http.ResponseWriter` through the code of a handler to the call that answers and the call that reads the body, and takes the types from the compiler. A handler whose answer is a `map[string]any`, or that hands the writer to a function that the package does not know, stops `make api-contract` with its place. A route that never gives JSON is there by name alone, in `OtherRoute`.
 
 The console imports types from `frontend/src/api/types.ts`, which passes the generated ones on.
 

@@ -19,13 +19,15 @@ type Route struct {
 	routetypes.Route
 }
 
-// routes returns the interface that says what each route takes and gives. A route that never
-// answers with JSON, such as that of a file or a stream, is not in it.
+// routes returns the interface that says what each route takes and gives, and the names of the
+// routes that are not in it because they never answer with JSON.
 func (g *generator) routes(all []Route) string {
-	var b strings.Builder
+	var b, others strings.Builder
+	b.WriteString("/** What each route takes and gives. An address without /api/ is one in the open workspace. */\n")
 	b.WriteString("export interface Routes {\n")
 	for _, r := range all {
 		if r.Other && len(r.Answers) == 0 {
+			others.WriteString("\n  | " + quote(r.Call))
 			continue
 		}
 		b.WriteString(comment(r.Doc, "  ") + "  " + quote(r.Call) + ": {\n")
@@ -38,7 +40,8 @@ func (g *generator) routes(all []Route) string {
 		}
 		b.WriteString("    answer: " + g.answer(r) + ";\n  };\n")
 	}
-	b.WriteString("}\n")
+	b.WriteString("}\n\n/** The routes that answer with a file, a page or a stream, and never with JSON. */\n")
+	b.WriteString("export type OtherRoute = never" + others.String() + ";\n")
 	return b.String()
 }
 

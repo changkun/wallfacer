@@ -2241,3 +2241,33 @@ export interface Routes {
     answer: null;
   };
 }
+
+/** The routes that answer with a file, a page or a stream, and never with JSON. */
+export type OtherRoute = never
+  | 'GET /team/files/{file}'
+  | 'GET /specs/stream'
+  | 'GET /comments/stream'
+  | 'GET /api/docs/{slug...}'
+  | 'GET /api/docs-asset/{path...}'
+  | 'GET /api/live'
+  | 'GET /terminal/ws'
+  | 'GET /agent/messages/stream'
+  | 'GET /attachments/{file}'
+  | 'GET /tasks/{id}/files/{name}'
+  | 'GET /agent/sessions/{id}/files/{name}'
+  | 'GET /whiteboards/{id}'
+  | 'GET /notes/{note}/sound'
+  | 'GET /previews/{of}/output'
+  | 'GET /git/stream'
+  | 'GET /tasks/stream'
+  | 'GET /tasks/{id}/logs'
+  | 'GET /tasks/{id}/outputs/{filename}'
+  | 'GET /explorer/stream'
+  | 'GET /explorer/file/stream'
+  | 'GET /login'
+  | 'GET /callback'
+  | 'GET /api/schedule/stream'
+  | 'GET /api/notices/stream'
+  | 'GET /api/o/{org}/board'
+  | 'GET /api/o/{org}/boards/{board}/files/{file}'
+  | 'GET /api/o/{org}/boards/{board}/live';
