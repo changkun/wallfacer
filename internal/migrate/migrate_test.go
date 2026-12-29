@@ -213,10 +213,27 @@ func TestAConversionThatWasCutShortIsFinished(t *testing.T) {
 }
 
 func TestANewFolderHasThePresentForm(t *testing.T) {
-	h := homeWith(t, nil).migrated()
-	if is := h.all(true); len(is) != 2 {
-		t.Errorf("files = %v, want the two that say which form the folder has", is)
+	for name, files := range map[string]map[string]string{
+		"nothing":        nil,
+		"the settings":   {".env": "ANTHROPIC_API_KEY=key\n"},
+		"a server began": {".env": "", "server.lock": "", "data/running/address": "localhost:8080"},
+	} {
+		h := homeWith(t, files)
+		was := h.all(true)
+		if due, err := migrate.Due(h.Place); err != nil || due {
+			t.Errorf("%s: due = %v, %v before the first start", name, due, err)
+		}
+		h.migrated()
+		if is := h.all(true); len(is) != len(was)+2 || !h.has("format.json") || !h.has("data/format.json") {
+			t.Errorf("%s: files = %v, want the two that say which form the folder has", name, is)
+		}
+		// What is then made has the present form.
+		h.write(map[string]string{"workspaces.json": "[]"})
+		if due, err := migrate.Due(h.Place); err != nil || due {
+			t.Errorf("%s: due = %v, %v after the first start", name, due, err)
+		}
 	}
+	h := homeWith(t, nil)
 	missing := backup.Place{Config: h.path("nowhere"), Data: h.path("nowhere/data"), EnvFile: h.path("nowhere/.env")}
 	h.must(migrate.Run(missing))
 	if h.has("nowhere") {

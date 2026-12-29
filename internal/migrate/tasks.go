@@ -22,13 +22,11 @@ import (
 	"golang.org/x/sync/errgroup"
 	"latere.ai/x/pkg/gitutil"
 
-	"latere.ai/x/wallfacer/internal/backup"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
-	"latere.ai/x/wallfacer/internal/running"
 )
 
 const taskFile = "task.json"
@@ -38,32 +36,6 @@ func (m *migration) hasEarlierTasks() (bool, error) {
 		return false, err
 	}
 	return isBehind(m.Data)
-}
-
-// beginTasks says of a folder for tasks that has none yet that it has the present form.
-// Nothing in it has to change, so another Wallfacer that uses the rest is no obstacle: one
-// can be started beside it with tasks of its own.
-func beginTasks(p backup.Place) error {
-	if _, err := os.Stat(p.Config); errors.Is(err, fs.ErrNotExist) {
-		return nil // nobody has used Wallfacer here
-	}
-	if isNew, err := isEmpty(p.Data); err != nil || !isNew {
-		return err
-	}
-	if err := os.MkdirAll(p.Data, 0o755); err != nil {
-		return err
-	}
-	return setNumber(p.Data)
-}
-
-// isEmpty reports whether nothing is in a folder, or it is not there. A server says that it
-// has the folder before anything is converted, and that is no content.
-func isEmpty(dir string) (bool, error) {
-	entries, err := os.ReadDir(dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		return true, nil
-	}
-	return !slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return e.Name() != running.Name }), err
 }
 
 // convertData converts the tasks of all workspaces, also of those that nobody opens and those
