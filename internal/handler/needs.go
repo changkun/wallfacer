@@ -165,6 +165,7 @@ func (b *Board) noticeAbout(title, text, path string) notice.Notice {
 // was said. It is about the tasks that they may see.
 func (b *Board) needsNow(ctx context.Context, who *store.Principal) map[string]*need {
 	needs := map[string]*need{}
+	var held []store.Task
 	var lands time.Time // since when the first task of the line is accepted
 	for _, t := range b.store.TasksForPrincipal(ctx, who, true) {
 		// Others see landed work also when it is archived, and can write about it.
@@ -177,10 +178,13 @@ func (b *Board) needsNow(ctx context.Context, who *store.Principal) map[string]*
 		if t.Status == store.TaskStatusCommitting && t.Landing != nil && (lands.IsZero() || t.Landing.AcceptedAt.Before(lands)) {
 			lands = t.Landing.AcceptedAt
 		}
-		if stands := b.whyItNeedsPerson(ctx, &t); stands.why != "" {
+		if t.HeldHooks != nil {
+			held = append(held, t) // several are one question
+		} else if stands := b.whyItNeedsPerson(ctx, &t); stands.why != "" {
 			needs[t.ID.String()] = &need{about: t.Label(), stop: stands, from: t.UpdatedAt, path: pathOfTask(&t)}
 		}
 	}
+	maps.Copy(needs, b.hooksToAllow(held))
 	maps.Copy(needs, b.asksOfTeam())
 	if lands.IsZero() {
 		return needs
@@ -221,6 +225,9 @@ func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) stop {
 	}
 	if t.Status != store.TaskStatusWaiting || t.WaitsForHost() || t.WaitsForAnswer() || b.may(rules.Start) && t.IsAsked(b.record().TurnsAlone()) || b.isJudged(t) {
 		return stop{}
+	}
+	if t.HeldHooks != nil {
+		return stop{why: "The hooks of " + filepath.Base(t.HeldHooks.Folder) + " are not allowed yet"}
 	}
 	hook, held := t.NotPassed()
 	switch ready, _ := b.readyToSubmit(t); {

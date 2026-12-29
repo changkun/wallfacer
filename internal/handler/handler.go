@@ -16,6 +16,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/linear"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/programlogin"
@@ -83,6 +84,8 @@ type Handler struct {
 	// team is the organization that sees some workspaces. It is empty until SetTeam.
 	// rules are those of the organization. Nil until SetRules.
 	rules *rules.Book
+	// hookFiles has the answers of the person to the hooks that repositories bring.
+	hookFiles *hookfile.Book
 	// wishes is what they want to be told. It is read again after the settings
 	// were changed.
 	wishes *lazy[wishes]

@@ -54,6 +54,7 @@ var madeAgain = map[string]string{
 	"instance-id":                           "this computer",
 	"rules.json":                            "of the organization",
 	"spent.json":                            "$5",
+	"hook-trust.json":                       "allowed",
 	"calendars/read-google-1.json":          "events",
 	"data/0123456789abcdef/t1/.tmp-1234567": "half",
 	"data/running/address":                  "http://localhost:8080",

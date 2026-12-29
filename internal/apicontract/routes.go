@@ -844,6 +844,16 @@ var Routes = []Route{
 		Tags:        []string{"production"},
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/hooks", Name: "ListHookFiles",
+		Description: "The hooks that the repositories of the workspace bring in neutron.yaml, whether the person has allowed them, and those of the version that they allowed last.",
+		Tags:        []string{"workspaces"},
+	},
+	{
+		Method: http.MethodPut, Pattern: InWorkspace + "/hooks/trust", Name: "AnswerHookFile",
+		Description: "Allow a version of the hooks that a repository brings, or never any of them. 409 when the file has changed since it was read.",
+		Tags:        []string{"workspaces"},
+	},
+	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/hooks/proposals", Name: "FindHooks",
 		Description: "The hooks that the files of the workspace call for, such as the installation of the packages. None runs before it is saved with the workspace.",
 		Tags:        []string{"workspaces"},

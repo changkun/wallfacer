@@ -33,6 +33,7 @@ import (
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/linear"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
@@ -91,7 +92,11 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	reg := metrics.NewRegistry()
 	connection := newGitHub(cfg.EnvFile)
 	joined := openOrganizations(configDir, cfg.EnvFile)
-	r, err := newRunner(configDir, cfg.EnvFile, settings.Config, wsMgr, connection, joined.rules, reg)
+	hookFiles, err := hookfile.Open(configDir)
+	if err != nil { // the person is asked again
+		logger.Main.Warn("which hooks of repositories are allowed is not known", "error", err)
+	}
+	r, err := newRunner(configDir, cfg.EnvFile, settings.Config, wsMgr, connection, joined.rules, hookFiles, reg)
 	if err != nil {
 		return nil, err
 	}
@@ -124,6 +129,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	h.SetGitHub(connection)
 	h.SetLinear(linear.NewConnection(linear.API, envconfig.Secret{EnvFile: cfg.EnvFile, Name: linearSecret}))
 	h.SetRules(joined.rules)
+	h.SetHookFiles(hookFiles)
 	h.SetTeams(joined)
 	choice := speech.New(filepath.Join(configDir, "recording.json"), envconfig.Secret{EnvFile: cfg.EnvFile, Name: speechSecret}, filepath.Join(configDir, "tmp", "speech"))
 	h.SetSpeech(choice)
@@ -293,7 +299,7 @@ func startTelemetry(logFormat, version string) func(context.Context) error {
 // agentsIn is the folder that says which agents run.
 func agentsIn(configDir string) string { return filepath.Join(configDir, "processes") }
 
-func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace.Manager, connection *github.Connection, book *rules.Book, reg *metrics.Registry) (*runner.Runner, error) {
+func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace.Manager, connection *github.Connection, book *rules.Book, hookFiles *hookfile.Book, reg *metrics.Registry) (*runner.Runner, error) {
 	worktreesDir, tmpDir := filepath.Join(configDir, "worktrees"), filepath.Join(configDir, "tmp")
 	for _, dir := range []string{worktreesDir, tmpDir} {
 		if err := os.MkdirAll(dir, 0755); err != nil {
@@ -316,6 +322,7 @@ func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace
 		WorkspaceManager: wsMgr,
 		Host:             shipping.GitHub{Connection: connection},
 		Rules:            book,
+		HookFiles:        hookFiles,
 		Reg:              reg,
 	})
 	return r, nil

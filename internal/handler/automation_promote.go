@@ -108,6 +108,14 @@ func (b *Board) findReadyTasks(ctx context.Context, s *store.Store) []uuid.UUID 
 	backlog := s.ListTasksByStatus(ctx, store.TaskStatusBacklog)
 	b.promoteWhenDue(ctx, backlog)
 	ready := slices.DeleteFunc(backlog, func(t store.Task) bool { return !b.canStart(ctx, s, &t) })
+	switch {
+	case len(ready) == 0:
+		b.startsHeld.Store(nil)
+		return nil
+	case b.holdsNewWork(ctx): // it would only wait with its place taken
+		b.incAutoimplementAction("auto_promoter", "skipped_hooks")
+		return nil
+	}
 
 	ids := make([]uuid.UUID, len(ready))
 	for i := range ready {

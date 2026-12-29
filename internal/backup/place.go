@@ -58,6 +58,9 @@ func leftOut(name string, secrets bool) bool {
 	// was spent since, and the same one on two computers would be counted once.
 	case "rules.json", "spent.json":
 		return true
+	// What the hooks of repositories run was allowed on this computer, and maybe not since.
+	case "hook-trust.json":
+		return true
 	case "server-api-key", "cookie-key", serverName:
 		return !secrets
 	}
