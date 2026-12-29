@@ -350,13 +350,14 @@ func parseOversightResult(result string) ([]answeredPhase, error) {
 
 	phases := make([]answeredPhase, 0, len(rawPhases))
 	for _, p := range rawPhases {
-		phase := answeredPhase{Begins: p.Begins, OversightPhase: store.OversightPhase{
+		phase := answeredPhase{
+			Begins:    p.Begins,
 			Title:     strings.TrimSpace(p.Title),
 			Summary:   strings.TrimSpace(p.Summary),
 			ToolsUsed: p.ToolsUsed,
 			Commands:  p.Commands,
 			Actions:   p.Actions,
-		}}
+		}
 		if p.Timestamp != "" {
 			// Try several common formats Claude might emit.
 			for _, layout := range []string{time.RFC3339, "2006-01-02 15:04:05", "2006-01-02T15:04:05"} {
