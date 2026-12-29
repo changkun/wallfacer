@@ -6,7 +6,6 @@ package workcopy
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -42,12 +41,6 @@ func run(ctx context.Context, dir string, args ...string) error {
 func output(ctx context.Context, dir string, args ...string) (string, error) {
 	out, err := git(ctx, dir, "", args...)
 	return strings.TrimSpace(string(out)), err
-}
-
-// saidNo reports whether git answered a question with no, which is the exit code 1.
-func saidNo(err error) bool {
-	exit, ok := errors.AsType[*exec.ExitError](err)
-	return ok && exit.ExitCode() == 1
 }
 
 // The refs are changed to the end, also when nobody waits for it any more: a git that is

@@ -32,9 +32,9 @@ describe('the columns', () => {
     expect(shown('done')).toBe('new old');
   });
 
-  it('leave out the schedules that Wallfacer itself keeps', () => {
-    useTaskStore().replace([aTask({ id: 'mine', kind: 'routine' }), aTask({ id: 'its', kind: 'routine', tags: ['system:ideation'] })]);
-    expect(shown('backlog')).toBe('mine');
+  it('have every routine, whatever its tags are', () => {
+    useTaskStore().replace([aTask({ id: 'a', kind: 'routine' }), aTask({ id: 'b', kind: 'routine', tags: ['system:disk'] })]);
+    expect(shown('backlog')).toBe('a b');
   });
 
   it('show what passes the filter and still know the rest', () => {

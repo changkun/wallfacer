@@ -20,7 +20,7 @@ type Book struct{ kept jsonfile.Kept[pages] }
 
 // pages is what the file has.
 type pages struct {
-	// Taken has when a task was made for an issue or an error, by [nameOf] it.
+	// Taken has when a task was made for an issue or an error, by [NameOf] it.
 	Taken map[string]time.Time `json:"taken,omitempty"`
 	// Waited is when the person was told that there are more errors than tasks for them.
 	Waited time.Time `json:"waited,omitzero"`
@@ -31,9 +31,9 @@ func Open(data string) *Book {
 	return &Book{kept: jsonfile.Kept[pages]{Path: filepath.Join(data, "automation.json")}}
 }
 
-// nameOf names what a task is for. A tracker takes capital letters in the name of a repository
+// NameOf names what a task is for. A tracker takes capital letters in the name of a repository
 // for small ones, but the ID of an error can differ in them alone.
-func nameOf(about store.About) string {
+func NameOf(about store.About) string {
 	name := strings.Join([]string{string(about.Kind), string(about.KeptIn()), about.Source, about.ID}, " ")
 	if about.Kind == store.AboutIssue {
 		return strings.ToLower(name)
@@ -41,17 +41,17 @@ func nameOf(about store.About) string {
 	return name
 }
 
-// Taken reports whether a task was ever made for this by itself.
-func (b *Book) Taken(about store.About) (bool, error) {
+// Taken returns when a task was made for an issue or an error by itself, by [NameOf] it. The
+// caller does not change it.
+func (b *Book) Taken() (map[string]time.Time, error) {
 	p, err := b.kept.View()
-	_, taken := p.Taken[nameOf(about)]
-	return taken, err
+	return p.Taken, err
 }
 
 // Take notes that a task was made for this.
 func (b *Book) Take(about store.About, now time.Time) error {
 	return b.kept.Change(func(p pages) (pages, error) {
-		taken := map[string]time.Time{nameOf(about): now}
+		taken := map[string]time.Time{NameOf(about): now}
 		maps.Copy(taken, p.Taken)
 		p.Taken = taken
 		return p, nil

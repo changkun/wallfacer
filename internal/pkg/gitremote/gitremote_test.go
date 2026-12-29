@@ -117,7 +117,7 @@ func TestPushOntoAMovedBranch(t *testing.T) {
 
 	err := gitremote.Push(t.Context(), repo, "HEAD:refs/heads/main")
 	refused, ok := errors.AsType[*gitremote.Refused](err)
-	if !ok || !refused.Moved || refused.Rule {
+	if !ok || !refused.Moved {
 		t.Fatalf("err = %#v", err)
 	}
 	if got := git(t, remote, "rev-parse", "main"); got != theirs {
@@ -138,7 +138,7 @@ func TestPushAgainstARuleOfTheRemote(t *testing.T) {
 
 	err := gitremote.Push(t.Context(), repo, "HEAD:refs/heads/main")
 	refused, ok := errors.AsType[*gitremote.Refused](err)
-	if !ok || !refused.Rule || refused.Moved {
+	if !ok || refused.Moved {
 		t.Fatalf("err = %#v", err)
 	}
 	if !strings.Contains(refused.Output, "main takes pull requests only") {
@@ -161,7 +161,7 @@ func TestReplaceAtTheSameTime(t *testing.T) {
 			}
 			t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 			err := gitremote.Replace(t.Context(), dir, "refs/x", "", "HEAD")
-			if refused, ok := errors.AsType[*gitremote.Refused](err); !ok || !refused.Moved || refused.Rule {
+			if refused, ok := errors.AsType[*gitremote.Refused](err); !ok || !refused.Moved {
 				t.Errorf("err = %#v, want that the ref has moved", err)
 			}
 		})

@@ -3,16 +3,10 @@ import type { WorkspaceState } from '../api/types';
 import type { AutomationSwitches } from '../api/types.gen';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useToastStore } from '../ui/toast';
-import { control, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { alerts, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, switched } from '../../tests/page';
 import AutomationMenu from './AutomationMenu.vue';
 
-const on = (...which: (keyof AutomationSwitches)[]) => {
-  const automation = { autoimplement: false, autotest: false, review: false, autosubmit: false, repair: false, errors: false };
-  for (const id of which) automation[id] = true;
-  return { automation };
-};
-/** What the server answers to a change: the switches, and nothing else of the workspace. */
-const nowOn = (...which: (keyof AutomationSwitches)[]) => on(...which).automation;
+const on = (...which: (keyof AutomationSwitches)[]) => ({ automation: switched(...which) });
 const LOCAL = ['Start tasks', 'Test each result', 'Review each result', 'Merge finished work'];
 const switches = () => [...document.querySelectorAll('[role=switch]')].map((s) => s.getAttribute('aria-label'));
 
@@ -32,7 +26,7 @@ describe('the automation', () => {
   });
 
   it('changes one switch of the workspace', async () => {
-    const server = serve({ 'PUT /automation': nowOn('autotest', 'autosubmit') });
+    const server = serve({ 'PUT /automation': switched('autotest', 'autosubmit') });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
     await press('Merge finished work');
@@ -47,7 +41,7 @@ describe('the automation', () => {
       // The server has switched Test off meanwhile, and says so before the answer is here.
       'PUT /automation': () => {
         at.tell({ ...at.state!, ...on('autosubmit') });
-        return nowOn('autotest', 'autosubmit');
+        return switched('autotest', 'autosubmit');
       },
     });
     await show(AutomationMenu, { pinia });
@@ -80,7 +74,7 @@ describe('the automation', () => {
   });
 
   it('has a switch for each step, in the order in which they follow each other', async () => {
-    const server = serve({ 'PUT /automation': nowOn('review') });
+    const server = serve({ 'PUT /automation': switched('review') });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
     expect(switches()).toEqual(LOCAL);
@@ -99,7 +93,7 @@ describe('the automation', () => {
 
   it('has one switch for what GitHub says of the work', async () => {
     openWorkspace('one', ['/srv/app'], { ...on('repair'), automation_rows: ['autoimplement', 'autotest', 'autosubmit', 'review', 'repair'] });
-    const server = serve({ 'PUT /automation': nowOn() });
+    const server = serve({ 'PUT /automation': switched() });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
     expect(switches()).toEqual([...LOCAL, 'Fix failed checks']);
@@ -111,13 +105,66 @@ describe('the automation', () => {
 
   it('begins with the errors in production, where there is a source of them', async () => {
     openWorkspace('one', ['/srv/app'], { ...on(), automation_rows: ['autoimplement', 'autosubmit', 'errors'] });
-    const server = serve({ 'PUT /automation': nowOn('errors') });
+    const server = serve({ 'PUT /automation': switched('errors') });
     await show(AutomationMenu, { pinia });
     await press('Automation: off');
     expect(switches()).toEqual(['Create tasks from errors', 'Start tasks', 'Merge finished work']);
     await press('Create tasks from errors');
     expect(server.sent('PUT /automation')).toEqual([{ errors: true }]);
     expect(control('Create tasks from errors').getAttribute('aria-checked')).toBe('true');
+  });
+
+  describe('takes tasks from issues', () => {
+    const labelled = (label: string, ...which: (keyof AutomationSwitches)[]) => ({ ...switched(...which), issue_label: label });
+    const begin = async (automation: AutomationSwitches, answer: AutomationSwitches | Refusal) => {
+      openWorkspace('one', ['/srv/app'], { automation, automation_rows: ['autoimplement', 'autosubmit', 'errors', 'issues'] });
+      const server = serve({ 'PUT /automation': answer });
+      await show(AutomationMenu, { pinia });
+      await press(/^Automation: /);
+      return server;
+    };
+    const isOn = () => control('Create tasks from issues').getAttribute('aria-checked');
+    const label = () => document.querySelector('.automation-switches input');
+
+    it('once there is a label', async () => {
+      const server = await begin(labelled(''), labelled('agent', 'issues'));
+      expect(switches()[0]).toBe('Create tasks from issues');
+      expect(label()).toBeNull();
+      await press('Create tasks from issues');
+      expect(document.activeElement).toBe(field('Label'));
+      expect(isOn()).toBe('false');
+      await fill(field('Label'), ' agent ');
+      expect(server.sent('PUT /automation')).toEqual([{ issues: true, issue_label: 'agent' }]);
+      expect(isOn()).toBe('true');
+      expect((field('Label') as HTMLInputElement).value).toBe('agent');
+    });
+
+    it('with the label from before', async () => {
+      const server = await begin(labelled('agent'), labelled('agent', 'issues'));
+      await press('Create tasks from issues');
+      expect(server.sent('PUT /automation')).toEqual([{ issues: true }]);
+      expect((field('Label') as HTMLInputElement).value).toBe('agent');
+    });
+
+    it('until the label is taken away', async () => {
+      const server = await begin(labelled('agent', 'issues'), labelled(''));
+      await fill(field('Label'), '');
+      expect(server.sent('PUT /automation')).toEqual([{ issues: false, issue_label: '' }]);
+      expect(isOn()).toBe('false');
+      expect(label()).toBeNull();
+    });
+
+    it('and says beside the field when there is no such label', async () => {
+      const server = await begin(labelled(''), new Refusal(422, 'No repository or team of this workspace has this label.'));
+      await press('Create tasks from issues');
+      await fill(field('Label'), 'agnet');
+      expect(alerts()).toEqual(['Not saved. No repository or team of this workspace has this label.']);
+      expect((field('Label') as HTMLInputElement).value).toBe('agnet');
+      expect(isOn()).toBe('false');
+      await press('Create tasks from issues');
+      expect(label()).toBeNull();
+      expect(server.sent('PUT /automation')).toHaveLength(1);
+    });
   });
 
   it('leaves the switch as it was when the server refuses, and says so', async () => {

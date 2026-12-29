@@ -63,7 +63,7 @@ function onKey(e: KeyboardEvent) {
 }
 .rename__field {
   width: 100%;
-  min-height: 28px;
+  min-height: max(28px, var(--touch));
   padding: 2px 8px;
 }
 .rename__error {

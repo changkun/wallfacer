@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The app does not answer, which comes before everything else on the page.
 import { computed, ref } from 'vue';
-import { dateTime, time } from '../lib/format';
+import { sinceTime } from '../lib/format';
 import { taskLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import BrokenRow from '../shipping/BrokenRow.vue';
@@ -14,13 +14,11 @@ const emit = defineEmits<{ changed: [] }>();
 const now = useNow();
 const repairing = ref(false);
 
-const DAY = 24 * 60 * 60 * 1000;
-const since = computed(() => (now.value - Date.parse(props.note.fault.first) < DAY ? time(props.note.fault.first) : dateTime(props.note.fault.first, now.value)));
 const culprit = computed(() => culpritOf(props.note));
 </script>
 
 <template>
-  <BrokenRow :title="`${nameOf(source)} has been down since ${since}`" :label="`${nameOf(source)} is down`">
+  <BrokenRow :title="`${nameOf(source)} has been down since ${sinceTime(note.fault.first, now)}`" :label="`${nameOf(source)} is down`">
     <p>{{ note.fault.title }}<template v-if="note.since"> · possibly {{ originOf(note) }}</template></p>
     <p v-if="note.repair">Fix: <RouterLink :to="taskLink(note.repair.task.id)">{{ note.repair.task.title }}</RouterLink></p>
     <template #actions>

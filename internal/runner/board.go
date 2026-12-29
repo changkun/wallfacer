@@ -87,7 +87,7 @@ func neighbours(ctx context.Context, s *store.Store, self uuid.UUID, archived bo
 
 // isOpen reports whether somebody works on a task, or will, so that it reads messages.
 func isOpen(t *store.Task) bool {
-	return !t.IsRoutine() && t.Status != store.TaskStatusDone && t.Status != store.TaskStatusCancelled
+	return !t.IsRoutine() && !t.Status.IsFinished()
 }
 
 // inOtherProjects takes the tasks that are not in the project of self out of a list, and

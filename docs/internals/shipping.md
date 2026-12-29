@@ -106,7 +106,7 @@ If the repository wants the newest commit of the branch in each pull request, `S
 
 ### Closing It
 
-**On GitHub** the commits say it. `shipping.Closing` compares the repository of the issue with the one that the work lands in, and the branch with the default branch there. For a pull request the line is in its text (`PullText`). For any other way `sayWhatItCloses` puts it into the last commit, after the work was put on the newest commit of the branch and before the hooks of the workspace run, so what they see is what lands. If a commit of the work has the line already, nothing is changed. A landing that is tried again therefore writes it once. Work in one repository does not mention an issue of another, because those who read the first may not be allowed to know the second.
+**On GitHub** the commits say it. `shipping.Closing` compares the repository of the issue with the one that the work lands in, and the branch with the default branch there. For a pull request the line is in its text (`PullText`). For any other way `finishMessages` puts it into the last commit, after the work was put on the newest commit of the branch and before the hooks of the workspace run, so what they see is what lands. If a commit of the work has the line already, nothing is changed. A landing that is tried again therefore writes it once. Work in one repository does not mention an issue of another, because those who read the first may not be allowed to know the second.
 
 **In Linear** the watcher `issues` (`internal/handler/automation_issues.go`) does it, once for each landing.
 

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // A bar for each day of a period. The value of a day shows on hover, and with
 // the arrow keys; a screen reader gets the same numbers as a table.
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
+import { useBar } from '../ui/useBar';
 import { barsOf, marksUpTo } from './days';
 
 const props = defineProps<{
@@ -24,18 +25,7 @@ const empty = computed(() => bars.value.every((b) => !b.value));
 /** Every how many bars a day is written below, so that at most six are. */
 const labelled = computed(() => Math.ceil(bars.value.length / 6));
 
-const at = ref<number | null>(null);
-const shown = computed(() => (at.value === null ? undefined : bars.value[at.value]));
-const middle = computed(() => (((at.value ?? 0) + 0.5) / bars.value.length) * 100);
-
-function onKey(e: KeyboardEvent) {
-  const last = bars.value.length - 1;
-  const from = at.value ?? last;
-  const to = { ArrowLeft: Math.max(0, from - 1), ArrowRight: Math.min(last, from + 1), Home: 0, End: last }[e.key];
-  if (to === undefined) return;
-  e.preventDefault();
-  at.value = to;
-}
+const { at, shown, middle, onKey } = useBar(bars);
 </script>
 
 <template>

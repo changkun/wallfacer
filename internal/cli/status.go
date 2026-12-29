@@ -21,6 +21,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/edge"
 	"latere.ai/x/wallfacer/internal/pkg/ansi"
+	"latere.ai/x/wallfacer/internal/pkg/headline"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
@@ -37,7 +38,6 @@ type taskSummary struct {
 	Status string    `json:"status"`
 	Turns  int       `json:"turns"`
 	Usage  taskUsage `json:"usage"`
-	Tags   []string  `json:"tags"`
 }
 
 // statusColors maps a status to its colour on the board.
@@ -91,11 +91,6 @@ func groupByStatus(tasks []taskSummary) map[string][]taskSummary {
 // formatCost formats a USD cost as a dollar string with 4 decimal places.
 func formatCost(usd float64) string {
 	return fmt.Sprintf("$%.4f", usd)
-}
-
-// truncate is a package-level alias for sanitize.Truncate.
-func truncate(s string, n int) string {
-	return sanitize.Truncate(s, n)
 }
 
 // boardClient asks a server for the board of one of its workspaces.
@@ -221,11 +216,7 @@ func printBoard(addr, workspace string, tasks []taskSummary) {
 		fmt.Printf("%s (%d)\n", colour.Paint(ansi.Bold+statusColors[status], statusLabel(status)), len(group))
 
 		for _, t := range group {
-			display := t.Title
-			if display == "" {
-				display = t.Prompt
-			}
-			display = truncate(display, 55)
+			display := sanitize.Truncate(headline.Name(t.Title, t.Prompt), 55)
 
 			idShort := t.ID
 			if len(idShort) > 8 {

@@ -179,11 +179,7 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
     if (changed) await look(tab);
   }
 
-  const discard = (tab: FileTab) => dialog.confirm({
-    title: 'Discard changes?',
-    message: `Your changes to ${basename(tab.path)} are not saved.`,
-    confirmLabel: 'Discard', cancelLabel: 'Keep editing', danger: true,
-  });
+  const discard = (tab: FileTab) => dialog.discard(`Your changes to ${basename(tab.path)} are not saved.`);
 
   /** Takes what is on disk instead of what was written. */
   async function reload(path: string) {

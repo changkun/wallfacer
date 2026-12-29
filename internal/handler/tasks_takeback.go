@@ -50,7 +50,7 @@ func (b *Board) TakeBackTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	case !tasks[i].HasLanded():
 		fail(w, r, failTaskNotLanded, nil)
 		return
-	case tasks[i].Status != store.TaskStatusDone && tasks[i].Status != store.TaskStatusCancelled:
+	case !tasks[i].Status.IsFinished():
 		fail(w, r, failTaskAtWorkAgain, nil)
 		return
 	case slices.ContainsFunc(tasks, func(t store.Task) bool { return takesBack(t, id) }):
@@ -86,7 +86,7 @@ func (b *Board) TakeBackTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 
 // takesBack reports whether a task is about to undo the work of the task with this ID.
 func takesBack(t store.Task, id uuid.UUID) bool {
-	return t.TakesBack != nil && *t.TakesBack == id && t.Status != store.TaskStatusDone && t.Status != store.TaskStatusCancelled
+	return t.TakesBack != nil && *t.TakesBack == id && !t.Status.IsFinished()
 }
 
 // createWithWork makes a task that has work before an agent begins, which goes away when the

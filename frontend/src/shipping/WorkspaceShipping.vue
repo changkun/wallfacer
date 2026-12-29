@@ -5,6 +5,7 @@
 import { computed } from 'vue';
 import type { Workspace } from '../api/types';
 import type { Shipping } from '../api/types.gen';
+import { basename } from '../lib/paths';
 import { shortPath } from '../lib/workspaceName';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu from '../ui/AppMenu.vue';
@@ -17,10 +18,9 @@ const emit = defineEmits<{ save: [change: ReturnType<typeof changeOf>] }>();
 /** A suggestion that is not saved yet. */
 const draft = defineModel<Patch | null>('draft', { default: null });
 
-const nameOf = (folder: string) => folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder;
 const written = computed(() => ({ shipping: props.workspace.shipping, shipping_of: props.workspace.shipping_of, ...draft.value }));
 const own = computed(() => props.workspace.folders.filter((f) => written.value.shipping_of[f]));
-const others = computed(() => props.workspace.folders.filter((f) => !written.value.shipping_of[f]).map((f) => ({ id: f, label: nameOf(f), hint: shortPath(f) })));
+const others = computed(() => props.workspace.folders.filter((f) => !written.value.shipping_of[f]).map((f) => ({ id: f, label: basename(f), hint: shortPath(f) })));
 
 function change(patch: Patch) {
   if (draft.value) draft.value = { ...draft.value, ...patch };
@@ -40,12 +40,12 @@ function save() {
 <template>
   <OfferCards v-if="open && !draft" :above="above" />
   <ShipFlow :shipping="written.shipping" :check="draft?.check" of="the workspace" @change="change({ shipping: $event })" @check="draft = { ...draft!, check: $event }" />
-  <section v-for="folder in own" :key="folder" class="own-way" :aria-label="nameOf(folder)">
-    <h4 :title="folder">{{ nameOf(folder) }}</h4>
-    <button type="button" class="icon-btn sm" :aria-label="`Use the workspace setup for ${nameOf(folder)}`" title="Use the workspace setup" @click="follow(folder)">
+  <section v-for="folder in own" :key="folder" class="own-way" :aria-label="basename(folder)">
+    <h4 :title="folder">{{ basename(folder) }}</h4>
+    <button type="button" class="icon-btn sm" :aria-label="`Use the workspace setup for ${basename(folder)}`" title="Use the workspace setup" @click="follow(folder)">
       <AppIcon name="close" :size="13" />
     </button>
-    <ShipFlow :shipping="written.shipping_of[folder]!" :of="nameOf(folder)" @change="set(folder, $event)" />
+    <ShipFlow :shipping="written.shipping_of[folder]!" :of="basename(folder)" @change="set(folder, $event)" />
   </section>
   <AppMenu
     v-if="workspace.folders.length > 1 && others.length" label="Override for a repository" align="start" button-class="btn quiet at-edge own-way__add" :items="others"

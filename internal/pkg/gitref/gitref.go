@@ -16,13 +16,13 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
 	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
+	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 )
 
 const branches = "refs/heads/"
@@ -61,7 +61,7 @@ func Branch(ctx context.Context, dir string) (string, error) {
 // ask runs a command of git that prints nothing and ends with 1 when the answer is that there is none.
 func ask(ctx context.Context, dir string, args ...string) (string, error) {
 	out, err := cmdexec.Git(dir, args...).WithContext(ctx).Output()
-	if exit, ok := errors.AsType[*exec.ExitError](err); ok && exit.ExitCode() == 1 {
+	if gitrun.SaidNo(err) {
 		return "", nil
 	}
 	if err != nil {
@@ -103,7 +103,7 @@ func read(repo gitfolder.Place, name string) (place, bool) {
 			return place{}, false
 		}
 		at := strings.TrimSpace(string(content))
-		if isHash(at) {
+		if IsHash(at) {
 			return place{name, at}, true
 		}
 		next, ok := strings.CutPrefix(at, "ref:")
@@ -153,11 +153,11 @@ func packed(repo gitfolder.Place, name string) (commit string, ok bool) {
 		return "", err == nil && info.IsDir()
 	}
 	commit = before[strings.LastIndexByte(before, '\n')+1:]
-	return commit, isHash(commit)
+	return commit, IsHash(commit)
 }
 
-// isHash reports whether a text is the name of an object, and not the one that stands for none.
-func isHash(text string) bool {
+// IsHash reports whether a text is the name of an object, and not the one that stands for none.
+func IsHash(text string) bool {
 	const sha1, sha256 = 40, 64
 	return (len(text) == sha1 || len(text) == sha256) && strings.Trim(text, "0123456789abcdef") == "" && strings.Trim(text, "0") != ""
 }

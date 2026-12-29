@@ -106,7 +106,6 @@ import type {
   PullReadingAnswer,
   PullReviews,
   PullToReview,
-  RebuildIndexResponse,
   RecordPage,
   ReleaseResult,
   ReleasedHooks,
@@ -296,13 +295,15 @@ export interface Routes {
   'GET ': {
     answer: WorkspaceState;
   };
-  /** Set the automation switches of a workspace that the body has (autoimplement, autosubmit, repair, errors). */
+  /** Set the automation switches of a workspace that the body has (autoimplement, autosubmit, repair, errors, issues with issue_label). */
   'PUT /automation': {
     body: {
       autoimplement?: boolean | null;
       autosubmit?: boolean | null;
       repair?: boolean | null;
       errors?: boolean | null;
+      issues?: boolean | null;
+      issue_label?: string | null;
     };
     answer: AutomationSwitches;
   };
@@ -1601,10 +1602,6 @@ export interface Routes {
   /** Oversight summary for a task. ?phase=test selects the one of the tests that agents of their own ran in earlier versions. */
   'GET /tasks/{id}/oversight': {
     answer: OversightResponse;
-  };
-  /** Rebuild the in-memory search index from disk; returns the number of repaired entries. */
-  'POST /rebuild-index': {
-    answer: RebuildIndexResponse;
   };
   /** List one level of a workspace directory. */
   'GET /explorer/tree': {

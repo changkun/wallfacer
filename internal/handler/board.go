@@ -16,6 +16,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/automation"
+	"latere.ai/x/wallfacer/internal/issues"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/production"
 	"latere.ai/x/wallfacer/internal/rules"
@@ -56,7 +57,12 @@ type Board struct {
 	repairs       atomic.Bool // the switch for what the host says: checks that fail, and reviews
 	// errorsSince is since when new errors in production become tasks, and nil while they do not.
 	errorsSince atomic.Pointer[time.Time]
-	book        *automation.Book // what was done by itself
+	takesIssues atomic.Bool
+	issueLabel  atomic.Pointer[string] // the issues that have it become tasks
+	// unvouched has when an issue had changed last that has the label and is not taken: nobody
+	// who may decide it stands for what it is now. Guarded by takingIssues.
+	unvouched map[issues.Ref]time.Time
+	book      *automation.Book // what was done by itself
 
 	// breakers holds per-watcher circuit breakers. Keyed by watcher name
 	// (e.g. "auto-promote"). These are transient and auto-heal; they do not
@@ -119,8 +125,10 @@ func (h *Handler) newBoard(id string, slot *boardSlot) (*Board, error) {
 			"auto-submit":  newWatcherBreaker(rests),
 			"host":         newWatcherBreaker(rests),
 			"errors":       newWatcherBreaker(rests),
+			"issues":       newWatcherBreaker(rests),
 		},
-		failures: map[string]string{},
+		failures:  map[string]string{},
+		unvouched: map[issues.Ref]time.Time{},
 	}
 	b.work = b.workOfBoard()
 	b.agentSession = agentsession.New(agentsession.Config{
@@ -202,6 +210,7 @@ func (b *Board) automate() {
 		b.StartAutoSubmitter(ctx)
 		b.startHostWatcher(ctx)
 		b.startIssueWatcher(ctx)
+		b.startLabelWatcher(ctx)
 		b.startPostman(ctx)
 		b.startNeedsWatcher(ctx)
 		b.startProductionWatcher(ctx)
@@ -219,7 +228,7 @@ func (b *Board) busy() bool {
 		return true
 	}
 	// It would be opened again at the next look.
-	if b.isShown() || b.desk.Load() != nil || (b.tellsOfProduction() || b.takesErrors()) && b.hasSources() {
+	if b.isShown() || b.desk.Load() != nil || (b.tellsOfProduction() || b.takesErrors()) && b.hasSources() || b.labelOfIssues() != "" && b.hasIssues(b.open) {
 		return true
 	}
 	follows := b.followsFailures()
@@ -253,6 +262,8 @@ func (b *Board) restoreSwitches() {
 	b.autosubmit.Store(value(stored.Autosubmit))
 	b.repairs.Store(value(stored.Repair))
 	b.errorsSince.Store(stored.ErrorsSince)
+	b.takesIssues.Store(value(stored.Issues))
+	b.issueLabel.Store(stored.IssueLabel)
 }
 
 // record returns what is stored about the workspace, and an empty record when it
@@ -271,7 +282,7 @@ func (b *Board) record() workspace.Workspace {
 // actOf has what Wallfacer does by itself while a switch is on, by its name in
 // AutomationSwitches.
 var actOf = map[string]rules.Act{
-	"errors": rules.Start, "autoimplement": rules.Start, "repair": rules.Start,
+	"issues": rules.Start, "errors": rules.Start, "autoimplement": rules.Start, "repair": rules.Start,
 	"autosubmit": rules.Accept,
 }
 

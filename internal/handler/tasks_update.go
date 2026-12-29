@@ -153,7 +153,7 @@ func (h *Handler) checkChange(ctx context.Context, s *store.Store, id uuid.UUID,
 
 // archiveTask puts a task that is over into the archive, or takes one out of it.
 func (b *Board) archiveTask(ctx context.Context, s *store.Store, task *store.Task, archived bool) *refusal {
-	if archived && task.Status != store.TaskStatusDone && task.Status != store.TaskStatusCancelled {
+	if archived && !task.Status.IsFinished() {
 		return &refusal{failure: failTaskNotOver}
 	}
 	return taskRefusal(b.applyArchive(ctx, s, *task, archived))

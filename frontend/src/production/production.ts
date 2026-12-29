@@ -3,7 +3,7 @@
 import { defineStore } from 'pinia';
 import { computed, markRaw } from 'vue';
 import type { Production, ProductionError, ProductionSource } from '../api/types.gen';
-import { ago, plural, shortAddress } from '../lib/format';
+import { ago, capital, plural, shortAddress } from '../lib/format';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
@@ -59,13 +59,12 @@ export const waitsForMe = ({ repair, aside }: ErrorNote) => !aside && (!repair |
 /** The task whose work can be taken back: the only one that can be the reason. */
 export const culpritOf = ({ repair, tasks }: ErrorNote) => (!repair && tasks.length === 1 ? tasks[0] : undefined);
 
-const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** How an error stands. */
 export function errorFact(note: ErrorNote, now: number): Fact {
   const { repair, aside, fault } = note;
   if (aside) return { dot: 'none', text: 'Ignored' };
-  if (!repair) return { dot: 'err', text: sentence(originOf(note)) || `First ${ago(fault.first, now)}` };
+  if (!repair) return { dot: 'err', text: capital(originOf(note)) || `First ${ago(fault.first, now)}` };
   const version = repair.tag ? ` in ${repair.tag}` : '';
   switch (repair.stage) {
     case 'in_work': return { dot: 'run', text: `Being fixed in “${repair.task.title}”` };

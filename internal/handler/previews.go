@@ -4,7 +4,6 @@
 package handler
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -115,7 +114,7 @@ func (b *Board) StartPreview(w http.ResponseWriter, r *http.Request) {
 	app := preview.App{Label: "The folder of " + ws.Label()}
 	if task != nil {
 		app = preview.App{
-			Label: cmp.Or(task.Title, task.ID.String()[:8]),
+			Label: task.Label(),
 			Prepare: func(ctx context.Context, out io.Writer) error {
 				return b.runner.MakeReady(ctx, task.ID, req.Prepare, out)
 			},

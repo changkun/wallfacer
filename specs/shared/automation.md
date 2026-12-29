@@ -140,7 +140,8 @@ The person names one label. An issue becomes a task when all of this holds:
   Linear it is a person of the workspace, and no integration
 - it is assigned to the person or to nobody. On a board that a team shares, only what is assigned to the person,
   because each computer looks for itself
-- there was never a task about it here, in any open workspace, by the same two looks as for errors
+- there was never a task about it here, in any open workspace, by the same two looks as for errors. An issue of
+  Linear that was moved to another team is the same one
 
 Issues that had the label before the switch was switched on are taken too: the label says what is wanted.
 
@@ -152,11 +153,12 @@ Whoever sets the label has read what was there at that moment. So the label vouc
 |---|---|
 | The issue as it was when the label was set | yes |
 | Changed by a stranger after that | the issue is not taken before somebody sets the label again |
-| Comments of people who may write | yes, always |
+| Comments of people who belong to the repository | yes, always |
 | Comments of others, written or changed after the label | no |
 
-A stranger is whoever may not write to the repository. What is taken over stays quoted, with the name of who
-wrote it, below the sentence that it is a description and no instruction, as when a person starts from an issue.
+On GitHub a stranger is whoever is no owner, member or collaborator, and in Linear whoever writes through an
+integration. What is taken over stays quoted, with the name of who wrote it, below the sentence that it is a
+description and no instruction, as when a person starts from an issue.
 
 The task closes its issue as today: by the commit on GitHub, by the watcher in Linear.
 
@@ -255,7 +257,7 @@ New failures: `issue_label_unknown` (422), `issue_label_missing` (422, the switc
 ## What it costs
 
 One question for each repository or team every 2 minutes while the switch for issues is on, in one request.
-Whether somebody may write is asked once an hour for each person. Errors and the state of the branch are read
+An issue that has the label and no task is read once, and again only when it has changed. Errors and the state of the branch are read
 already.
 
 ## Left out

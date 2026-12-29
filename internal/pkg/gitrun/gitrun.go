@@ -8,6 +8,7 @@ package gitrun
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -40,4 +41,10 @@ func Run(ctx context.Context, dir string, args ...string) (stdout, said string, 
 		err = fmt.Errorf("git %s: %w: %s", args[0], err, said)
 	}
 	return out.String(), said, err
+}
+
+// SaidNo reports whether git answered a question with no, which is the exit code 1.
+func SaidNo(err error) bool {
+	exit, ok := errors.AsType[*exec.ExitError](err)
+	return ok && exit.ExitCode() == 1
 }

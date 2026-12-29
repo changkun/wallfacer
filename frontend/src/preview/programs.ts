@@ -1,10 +1,9 @@
 // The programs that make the app of a workspace, while a person writes them down.
 import type { AppProgram } from '../api/types.gen';
-
-const base = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
+import { basename } from '../lib/paths';
 
 /** Where a program runs, as short as it is still clear: "tally/frontend". */
-export const placeOf = ({ folder, within }: Pick<AppProgram, 'folder' | 'within'>) => [base(folder), within].filter(Boolean).join('/');
+export const placeOf = ({ folder, within }: Pick<AppProgram, 'folder' | 'within'>) => [basename(folder), within].filter(Boolean).join('/');
 
 /** One more program, with a name that no other has. */
 export function another(programs: readonly AppProgram[], folders: readonly string[]): AppProgram {

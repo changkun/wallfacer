@@ -8,11 +8,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"iter"
 	"os"
-	"os/exec"
 	"slices"
 	"strings"
 
@@ -20,6 +18,7 @@ import (
 	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
+	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 )
 
 // A File is a change to one file that a person looks at before it lands.
@@ -97,7 +96,7 @@ func printOf(ctx context.Context, dir string, span []string, path string, untrac
 	}
 	args := gitpatch.Args("diff", append([]string{"--unified=0", "--no-renames", "--binary"}, of...)...)
 	out, err := cmdexec.Git(dir, args...).WithContext(ctx).OutputBytes()
-	if exit := (*exec.ExitError)(nil); untracked && errors.As(err, &exit) && exit.ExitCode() == 1 {
+	if untracked && gitrun.SaidNo(err) {
 		err = nil // the two differ
 	}
 	if err != nil {

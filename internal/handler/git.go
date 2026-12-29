@@ -399,7 +399,7 @@ func (b *Board) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	diff := taskDiff{Diff: combined.String(), BehindCounts: behindCounts}
 	entry := diffCacheEntry{
 		diff: diff, etag: diffETag(diff), taskAt: task.UpdatedAt,
-		immutable: task.Status == store.TaskStatusDone || task.Status == store.TaskStatusCancelled || task.Archived,
+		immutable: task.Status.IsFinished() || task.Archived,
 	}
 	// The worktrees of a task that works, or is being synced, change all the time.
 	if task.Status != store.TaskStatusInProgress {

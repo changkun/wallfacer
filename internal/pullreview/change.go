@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os/exec"
 	"path"
 	"slices"
 	"strconv"
@@ -17,6 +16,7 @@ import (
 	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
+	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 )
 
 // A Change is what the commits of a pull request do to a repository, which has them.
@@ -102,7 +102,7 @@ func (c Change) file(ctx context.Context, commit, name string) (text string, fol
 // find returns the lines that have some words, as "path:line:text". The words are no pattern.
 func (c Change) find(ctx context.Context, words string) ([]string, error) {
 	out, err := c.git(ctx, "grep", "--no-color", "-I", "-n", "-F", "-e", words, c.head, "--")
-	if exit, ok := errors.AsType[*exec.ExitError](err); ok && exit.ExitCode() == 1 {
+	if gitrun.SaidNo(err) {
 		return nil, nil // nothing has them
 	}
 	if err != nil {

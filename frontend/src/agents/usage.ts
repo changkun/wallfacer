@@ -2,7 +2,7 @@
 import type { Task } from '../api/types';
 import { instant } from '../lib/format';
 import { STEP_OUTCOME, TASK_STATUS, type Glyph } from '../lib/labels';
-import { isWorking } from '../task/open/live';
+import { isWorking } from '../lib/taskStatus';
 import { USUAL } from './definitions';
 
 export interface Usage {

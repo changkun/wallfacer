@@ -443,7 +443,7 @@ func (r *Runner) RunAgainAfterLanding(ctx context.Context, taskID uuid.UUID, run
 		return err
 	}
 	runs := on.runs([]hooks.Hook{hook})
-	if runs[0].ID, err = t.store.BeginHook(t.ctx, taskID, runs[0]); err != nil {
+	if runs[0].ID, err = t.hookBegins(runs[0]); err != nil {
 		return err
 	}
 	r.runAfter(h, taskID.String(), on, []hooks.Hook{hook}, runs, taskShelf{t})

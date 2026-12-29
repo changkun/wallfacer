@@ -76,7 +76,7 @@ A landing has its turn when no earlier one shares a repository with it. The work
 
 The line is not stored. It is the tasks that are `committing`, sorted by the time that they were accepted (`Landing.AcceptedAt`), and `Runner.KeepLine` puts them in line again when a workspace is opened. Each task stores its place in each repository, which the board shows. Commits are made before the turn comes, because they concern the working copy alone.
 
-A person can take a task out of the line until its work is published, with `POST /api/tasks/{id}/take-out`. It then waits again. Other parts of the server that must not run while a branch moves, such as a release, take a repository with `Runner.HoldRepository`.
+A person can take a task out of the line until its work is published, with `POST …/tasks/{id}/take-out`. It then waits again. Other parts of the server that must not run while a branch moves, such as a release, take a repository with `Runner.HoldRepository`.
 
 ### One Landing
 
@@ -130,7 +130,7 @@ A branch that was pushed is never rewritten, so that no push overwrites a commit
 | Ahead | The user's. Its commits are pushed along with the work |
 | Both have commits of their own | Nothing |
 
-In the last case the line of this repository stops, because only a person may rewrite their commits. The same happens when the remote does not answer. The tasks keep their places. `GET /api/git/line-questions` has the reason and `POST` to the same address settles it: it puts the user's commits on top of the remote's, or asks the remote again. A person can also bring the two together by hand. Every 30 seconds the server looks whether that has happened, and asks a silent remote once more.
+In the last case the line of this repository stops, because only a person may rewrite their commits. The same happens when the remote does not answer. The tasks keep their places. `GET …/git/line-questions` has the reason and `POST` to the same address settles it: it puts the user's commits on top of the remote's, or asks the remote again. A person can also bring the two together by hand. Every 30 seconds the server looks whether that has happened, and asks a silent remote once more.
 
 ### When Work Does Not Land
 
@@ -139,7 +139,7 @@ Accepted work never fails. What stops it goes to whoever can do something about 
 - **To the agent of the task**, as a [message](task-lifecycle.md#messages): a conflict, a failed check, or a branch that the agent has left. The task is in progress again, for an ordinary turn. After it, the task takes its old place in the line. After three such turns it goes to its person.
 - **To the person**: everything else. The task waits, and `Landing.Stop` has the kind of problem, a sentence and what git or the command said. When they accept it again, they can give a commit message along.
 
-Uncommitted changes of the person are data besides the sentence: `Landing.Stop.Uncommitted` has the files by folder, but only when a commit of all of them is enough. A file that git ignores can be in the way too, and is never committed. `POST /api/tasks/{id}/done` with `commit_changes` puts the task in line again as it was accepted, with these files in `Landing.Commit`. When it is the turn of the task, the landing commits exactly them, in the name of the person, and then empties `Commit`, so that later changes to the same files are not committed as well.
+Uncommitted changes of the person are data besides the sentence: `Landing.Stop.Uncommitted` has the files by folder, but only when a commit of all of them is enough. A file that git ignores can be in the way too, and is never committed. `POST …/tasks/{id}/done` with `commit_changes` puts the task in line again as it was accepted, with these files in `Landing.Commit`. When it is the turn of the task, the landing commits exactly them, in the name of the person, and then empties `Commit`, so that later changes to the same files are not committed as well.
 
 The working copies and the branch stay until every target has the work.
 

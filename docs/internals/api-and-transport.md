@@ -63,7 +63,7 @@ Which of them is enough is in [Sign-in and Identity](auth-and-identity.md#two-cr
 
 A task belongs to a person or to an organization, and [Tenant Filtering](data-and-storage.md#tenant-filtering) says who sees it. Lists and streams leave out the others. `WithTask` in `internal/handler/scope.go` stands before every route under `…/tasks/{id}`: a task that the caller may not see gets 404 `task_not_found`, as if there were none.
 
-The chat keeps the same rule. While the agent answers in a chat about such a task, `busy_thread_id` in `GET …/agent/sessions` is empty. A message that waited is checked again when its turn comes, with the rights of who sent it. Stopping the agent with `DELETE …/agent` is refused with 409 `chat_agent_elsewhere`.
+The chat keeps the same rule. While the agent answers in a chat about such a task, `busy_thread_id` in `GET …/agent/sessions` is empty. A message that waited is checked again when its turn comes, with the rights of who sent it.
 
 ## The Way of a Request
 
@@ -87,10 +87,9 @@ flowchart LR
 
 Then come the checks of the single route. `Edge.guarded` in `internal/edge/endpoints.go` applies them in this order, and the tables in the same file say which ones a route has:
 
-1. `superadmin`: the caller administers the platform. This is for rebuilding the search index.
-2. The body is not longer than 1 MiB, or `bodyLimit`: 512 KiB for a message to a task, 13 MiB for saving a file, 32 MiB for a drawing. A longer one gets 413 `body_too_large`.
-3. The [workspace](#the-address-of-a-workspace) in the address, for every route that has one.
-4. `needsFolder`: the workspace has a folder, otherwise 503 `no_workspace`. This is for what makes work run in its folders: creating tasks and routines, running a routine, and messages, resume, sync and hooks of a task, a review among them. Starting a task with `PATCH …/tasks/{id}` asks the same in its handler. Every other route also answers for a workspace of which only the history is left.
+1. The body is not longer than 1 MiB, or `bodyLimit`: 512 KiB for a message to a task, 13 MiB for saving a file, 32 MiB for a drawing. A longer one gets 413 `body_too_large`.
+2. The [workspace](#the-address-of-a-workspace) in the address, for every route that has one.
+3. `needsFolder`: the workspace has a folder, otherwise 503 `no_workspace`. This is for what makes work run in its folders: creating tasks and routines, running a routine, and messages, resume, sync and hooks of a task, a review among them. Starting a task with `PATCH …/tasks/{id}` asks the same in its handler. Every other route also answers for a workspace of which only the history is left.
 
 ### Routes Outside the Contract
 
@@ -105,7 +104,7 @@ Then come the checks of the single route. `Edge.guarded` in `internal/edge/endpo
 
 ### The Console
 
-`webserver.WritePage` sends every page with a `Content-Security-Policy` (`internal/webserver/policy.go`). Scripts come from the server only, and a script in the page itself is allowed by the hash of its text: the one that sets the theme, and the one with the configuration of the console. Text of an agent that ever got into the page as HTML could therefore not run. The policy also keeps the page out of any frame. The comment in the file says what is allowed beyond the server and for what.
+`writePage` in `internal/webserver` sends every page with a `Content-Security-Policy` (`internal/webserver/policy.go`). Scripts come from the server only, and a script in the page itself is allowed by the hash of its text: the one that sets the theme, and the one with the configuration of the console. Text of an agent that ever got into the page as HTML could therefore not run. The policy also keeps the page out of any frame. The comment in the file says what is allowed beyond the server and for what.
 
 The policy lets a page show pictures of other websites, because files do. A message or a comment must not: the address of a picture would tell its server what an agent has read, so a picture in one is shown as a link. A diagram has many ways to name a picture, among them the styles that it brings with it, and the browser asks for each while Mermaid draws. So Mermaid runs in a hidden frame of its own (`frontend/src/ui/diagram/`), whose page has a stricter policy: no picture but one that is a part of the diagram. The result is shown in another frame with that policy and without scripts, and never put into the page. For a diagram in a file the policy of both frames allows other websites.
 

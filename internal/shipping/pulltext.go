@@ -18,7 +18,7 @@ const longestTitle = 72 // characters
 // TitleOf returns what a task is called in git and on the host.
 func TitleOf(task *store.Task) string {
 	title := task.Label()
-	if long := []rune(title); len(long) > longestTitle { // it can be the whole prompt
+	if long := []rune(title); len(long) > longestTitle { // a person can have given a longer one
 		title = string(long[:longestTitle])
 	}
 	return title

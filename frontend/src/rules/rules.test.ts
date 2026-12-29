@@ -2,10 +2,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { settingsWith } from '../../tests/models';
 import { joined } from '../../tests/organizations';
-import { alerts, aWorkspace, control, FakeStream, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf, type Answer } from '../../tests/page';
+import { alerts, aWorkspace, control, FakeStream, openWorkspace, press, Refusal, serve, settle, show, stores, switched, wordsOf, type Answer } from '../../tests/page';
 import { underRules } from '../../tests/rules';
 import { aTask } from '../../tests/task';
-import type { Task, WorkspaceState } from '../api/types';
+import type { Task } from '../api/types';
 import AutomationMenu from '../board/AutomationMenu.vue';
 import TaskCard from '../board/TaskCard.vue';
 import ChatComposer from '../chat/ChatComposer.vue';
@@ -30,7 +30,7 @@ beforeEach(() => {
 const tomorrow = () => new Date(Date.now() + 86_400_000).toISOString();
 
 describe('the automation', () => {
-  const on: WorkspaceState['automation'] = { autoimplement: true, autotest: false, review: false, autosubmit: true, repair: false, errors: false };
+  const on = switched('autoimplement', 'autosubmit');
 
   it('shows a switch that a rule holds back as off, with whose rule it is', async () => {
     openWorkspace('one', ['/srv/app'], { automation: on });

@@ -8,12 +8,19 @@ The button with the bolt in the bar over the [board](board.md) opens its switche
 
 | Switch | What Wallfacer does by itself |
 |---|---|
+| **Create tasks from issues** | With [GitHub](configuration.md#github) or [Linear](configuration.md#linear): puts each open issue with a label that you choose into the backlog. |
 | **Create tasks from errors** | With a [source of errors](shipping.md#in-production): puts each new error in production into the backlog. |
 | **Start tasks** | As many as may run at the same time. |
 | **Merge finished work** | Merges the work of finished tasks, or opens their pull requests. |
 | **Fix failed checks** | With a repository on GitHub: sends the agent what failed, conflicts of its pull request, and reviews of people who may write to the repository. |
 
 Each workspace follows its own switches, also while you look at another one or at none, and again after a restart of the server. Look at the numbers in the menu of the [workspaces](workspaces.md) to see where something runs or waits for you.
+
+### Creating tasks from issues
+
+Switch it on and enter a label. Each open issue with this label becomes one task, as if you had chosen it [in the form](board.md#a-task-from-an-issue). Issues that are assigned to somebody else are left out.
+
+Set the label only on issues that you have read. On GitHub it counts when it was set by somebody who may write to the repository. If a stranger changes the issue after that, set the label again.
 
 ### Creating tasks from errors
 

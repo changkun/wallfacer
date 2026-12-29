@@ -9,7 +9,7 @@ import { call } from '../../stores/call';
 import { inWorkspace } from '../../stores/openWorkspace';
 import { useResource } from '../../ui/resource';
 import type { Check, CheckSource, Standing } from './checks';
-import { isWorking } from './live';
+import { isWorking } from '../../lib/taskStatus';
 import RequirementShown from './RequirementShown.vue';
 
 const shown = markRaw(RequirementShown);

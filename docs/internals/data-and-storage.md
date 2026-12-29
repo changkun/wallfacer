@@ -108,7 +108,7 @@ These types are in `internal/store/models.go` too, except where noted.
 | `evidence.Entry` (`internal/evidence`) | `evidence/evidence.json`, with the pictures beside it under names made of their content | after a turn in which the agent has handed in [evidence](task-lifecycle.md#evidence), in place of the last |
 | `Tombstone` | `tombstone.json` | when the task is deleted |
 
-Two records are part of `task.json`. A `RetryRecord` keeps the prompt, the status, the cost and up to 2,000 characters of the result of an attempt that was started over. `ExecutionEnvironment` notes the harness, the model, the address of the model service and what the person had chosen when a run starts. A later run stays on that harness while the choice is the same. Its `ContainerImage` and `ContainerDigest` stay empty, because an agent runs as a plain process.
+Two records are part of `task.json`. A `RetryRecord` keeps the prompt, the status, the cost and up to 2,000 characters of the result of an attempt that was started over. `ExecutionEnvironment` notes the harness, the model, the address of the model service and what the person had chosen when a run starts. A later run stays on that harness while the choice is the same.
 
 ## Reading and Writing
 
@@ -252,8 +252,6 @@ Everything that answers about many tasks at once follows the rule too: lists, su
 The store keeps the title, the prompt, the tags and the summary text of every task in lower case in memory, so that a search does not read the disk.
 
 A search has at least two characters. Each word that starts with `#` must equal a whole tag. `#"two words"` stands for a tag with a space. Every other word must occur in the title, the prompt, the tags or the summary, or be the beginning of the ID. All words must match. The answer has at most 50 tasks, the last changed first, and includes archived ones.
-
-`RebuildSearchIndex` reads the summaries from disk again. It is needed only when the files were changed by something other than the server.
 
 ## Costs
 

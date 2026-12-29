@@ -124,7 +124,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodPut, Pattern: InWorkspace + "/automation", Name: "UpdateAutomation",
-		Description: "Set the automation switches of a workspace that the body has (autoimplement, autosubmit, repair, errors).",
+		Description: "Set the automation switches of a workspace that the body has (autoimplement, autosubmit, repair, errors, issues with issue_label).",
 		Tags:        []string{"workspaces"},
 	},
 
@@ -1258,14 +1258,6 @@ var Routes = []Route{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/oversight", Name: "GetOversight",
 		Description: "Oversight summary for a task. ?phase=test selects the one of the tests that agents of their own ran in earlier versions.",
 		Tags:        []string{"tasks"},
-	},
-
-	// --- Admin operations ---
-
-	{
-		Method: http.MethodPost, Pattern: InWorkspace + "/rebuild-index", Name: "RebuildIndex",
-		Description: "Rebuild the in-memory search index from disk; returns the number of repaired entries.",
-		Tags:        []string{"admin"},
 	},
 
 	// --- File explorer ---

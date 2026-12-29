@@ -90,6 +90,13 @@ export function inspect({ foreign }) {
     }
   }
 
+  //    What is said about a control has room: it does not hang out of its row, over the next one.
+  for (const said of all.filter((e) => e.matches('[role=alert]') && shown(e))) {
+    const end = said.getBoundingClientRect().bottom;
+    const row = [...parents(said)].find((p) => /^(LI|TR)$/.test(p.tagName) || p.matches('[role=treeitem], [role=row], [role=listitem], [class*=row]'));
+    if (row && end > row.getBoundingClientRect().bottom + 2) say('a message hangs out of its row', said);
+  }
+
   //    A notice comes by itself, so it never lies over a text that a person writes.
   for (const field of all.filter((e) => e.matches('textarea, [role=textbox]'))) {
     const box = shown(field);
