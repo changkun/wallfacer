@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { control, key, press, serve, settle, show, stores } from '../../tests/page';
+import { aWorkspace, control, key, openWorkspace, press, serve, settle, show, stores } from '../../tests/page';
 import { settingsWith } from '../../tests/models';
 import { aTask, onGitHub } from '../../tests/task';
 import type { Task } from '../api/types';
@@ -79,9 +79,10 @@ describe('a card', () => {
   it('says all of it when that is asked for: why it is in its state, what needs the eye, and the rest', async () => {
     showAlso('notes');
     const lines = (host: ParentNode) => [...host.querySelectorAll('.task-notes > li')].map((li) => (li.querySelector('svg') ? '*' : '') + li.textContent!.trim());
+    const inColumn = { inColumn: true };
     const checked = { last_test_result: 'pass', review_outcome: 'attacks', review_unresolved: 1 } as const;
     expect(lines((await card({ status: 'failed', failure_category: 'agent_error', ...checked })).host)).toEqual(['The agent reported an error', '*Review found 1 problem', 'Test passed']);
-    expect(lines((await card({ status: 'waiting', ...checked })).host)).toEqual(['*Review found 1 problem', 'Test passed']);
+    expect(lines((await card({ status: 'waiting', ...checked }, inColumn)).host)).toEqual(['*Review found 1 problem', 'Test passed']);
   });
 
   it('says how far the base branch has gone on, and catches up with it', async () => {
@@ -106,7 +107,7 @@ describe('a card', () => {
     // A pull request is only brought up to date when its repository wants it so.
     await card({ ...onGitHub(7), worktree_paths: { '/r': '/w' } }, { behind: 3 });
     expect(text(document, '.task-notes > li')).toEqual(['Waiting for #7 to be merged']);
-    expect(() => control('Accept')).toThrow();
+    expect(() => control('Merge')).toThrow();
   });
 
   it('says how far accepted work is, and lets it be taken out', async () => {
@@ -143,7 +144,7 @@ describe('a card', () => {
   it('shows the size of its change and its model, unless the person has put them out of sight', async () => {
     const { host } = await card({ status: 'waiting', sandbox: undefined }, { size: { added: 84, removed: 2, files: 3 } });
     const named = () => [...host.querySelectorAll('[role="img"]')].map((el) => el.getAttribute('aria-label'));
-    expect(named()).toEqual(['Waiting', 'GPT-5', '84 lines added, 2 removed in 3 files']);
+    expect(named()).toEqual(['GPT-5', 'Waiting', '84 lines added, 2 removed in 3 files']);
     useBoardStore().change({ shown: [] });
     await settle();
     expect(named()).toEqual(['Waiting']);
@@ -176,7 +177,7 @@ describe('the buttons of a card', () => {
   it('are the next step of a task, and a menu with the others', async () => {
     for (const [task, next, others] of [
       [{}, 'Start', ['Plan']],
-      [{ status: 'waiting', session_id: 's' }, 'Accept', ['Resume', 'Test']],
+      [{ status: 'waiting', session_id: 's' }, 'Merge', ['Resume', 'Test']],
       [{ status: 'failed', session_id: 's' }, 'Resume', ['Retry']],
       [{ status: 'done' }, '', ['Archive', 'Retry', 'Delete']],
     ] as const) {
@@ -187,6 +188,13 @@ describe('the buttons of a card', () => {
       expect(menu()).not.toContain(next);
       await press('More for “Say hello”', host);
     }
+  });
+
+  it('say what becomes of the work, which is a choice of the workspace', async () => {
+    const { workspace } = aWorkspace('one', ['/srv/app']);
+    openWorkspace('one', ['/srv/app'], { workspace: { ...workspace, shipping: { ...workspace.shipping, land: 'pull' } } });
+    const { host } = await card({ status: 'waiting' });
+    expect(host.querySelector('.task-card__step')!.textContent).toBe('Create pull request');
   });
 
   it('do not open the task', async () => {

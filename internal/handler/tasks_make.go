@@ -34,6 +34,14 @@ func (b *Board) create(ctx context.Context, by store.Trigger, then work.Then, op
 	return tasks, err
 }
 
+// whenMade is what comes after a task that a person has written.
+func whenMade(starts bool) work.Then {
+	if starts {
+		return work.Start
+	}
+	return work.Wait
+}
+
 // createOne is create for a single task. It is nil when it was not made.
 func (b *Board) createOne(ctx context.Context, by store.Trigger, then work.Then, opts store.TaskCreateOptions) (*store.Task, error) {
 	tasks, err := b.create(ctx, by, then, opts)

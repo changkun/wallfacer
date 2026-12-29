@@ -1345,6 +1345,8 @@ export interface Routes {
       about?: TaskAbout | null;
       /** where it was proposed, or null */
       from_chat?: ChatOrigin | null;
+      /** now, or when there is room for one more */
+      start?: boolean;
     };
     answer: Task;
   };
@@ -1352,6 +1354,11 @@ export interface Routes {
   'POST /tasks/batch': {
     body: {
       tasks?: BatchTaskInput[];
+      /**
+       * Start has an agent begin with each of them, now or when there is room for it. What a task
+       * depends on does not hold it up then, as with any start by a person.
+       */
+      start?: boolean;
     };
     answer: BatchCreateResponse;
   };
@@ -1536,8 +1543,11 @@ export interface Routes {
   'POST /tasks/{id}/seen': {
     answer: null;
   };
-  /** End the present turn of a task. Its agent then reads the messages that wait, and without any the task waits for its person. */
+  /** End the present turn of a task. Its agent then reads the messages that wait, and without any the task waits for its person. With wait, it waits for its person in any case. */
   'POST /tasks/{id}/stop': {
+    body?: {
+      wait?: boolean;
+    };
     answer: StatusAnswer;
   };
   /** Accept the work of a waiting task, so that it lands when it is its turn. A commit message may come along, that it goes into a pull request, and that the changes of the person are committed first that kept it from being merged. */

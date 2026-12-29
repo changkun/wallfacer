@@ -9,7 +9,6 @@ import { TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { call } from '../stores/call';
 import { useTaskStore } from '../stores/tasks';
-import { useTaskActions } from '../task/actions';
 import { taskName } from '../task/dependencies';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
@@ -26,18 +25,16 @@ const props = defineProps<{
   folders: string[];
 }>();
 const tasks = useTaskStore();
-const { run } = useTaskActions();
 
 const row = ref<HTMLElement | null>(null);
 const making = useAction(async (start: boolean) => {
   const { title, text: prompt, id: proposal } = props.task;
-  const task = await call('POST /tasks', { body: { title, prompt, from_chat: { chat: props.chat, proposal } } });
+  const task = await call('POST /tasks', { body: { title, prompt, from_chat: { chat: props.chat, proposal }, ...(start && { start }) } });
   tasks.put(task);
   await nextTick();
   row.value?.querySelector('a')?.focus(); // the button that was pressed is gone
-  if (start && task.status === 'backlog') await run(task, 'start');
 }, { failed: 'The task was not created.' });
-const status = computed(() => props.made && TASK_STATUS[props.made.status]);
+const status = computed(() => props.made && (props.made.queued_at ? { ...TASK_STATUS.backlog, label: 'Starts next' } : TASK_STATUS[props.made.status]));
 </script>
 
 <template>

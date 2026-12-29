@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// What accepting work means in a workspace: the files that a person looks at
-// before their changes land, and whether the commits say who accepted them.
+// The files of a workspace that a person looks at before their changes land, and
+// whether the commits record who approved them.
 import { ref, watch } from 'vue';
 import type { Workspace } from '../api/types';
 import AppSwitch from '../ui/AppSwitch.vue';

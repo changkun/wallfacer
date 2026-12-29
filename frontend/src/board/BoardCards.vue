@@ -36,7 +36,6 @@ function dropOf(card: Placed): (() => unknown)[] | undefined {
 const takes = () => !!dragged.value && !!dropOf(dragged.value);
 
 const byStatus = computed(() => group.value === 'status');
-const inColumn = computed(() => byStatus.value && !props.row);
 const inOrder = computed(() => byStatus.value && props.head.id === 'backlog' && !props.lane && board.view.order === 'hand');
 /** No task goes from here by hand, and none comes. */
 const fixed = computed(() => byStatus.value && !props.lane && !['backlog', 'progress'].includes(props.head.id));
@@ -71,9 +70,9 @@ async function onKeydown(e: KeyboardEvent) {
     @start="dragged = cards[$event.oldIndex]" @end="dragged = undefined" @change="onChange" @keydown="onKeydown"
   >
     <template #item="{ element }">
-      <TeamCard v-if="element.team" :board="team.board!" :task="element.team" :row="row" :in-column="inColumn" :shows="board.shows" />
-      <RoutineCard v-else-if="element.task.kind === 'routine'" :task="element.task" :row="row" />
-      <TaskCard v-else :task="element.task" :row="row" :in-column="inColumn" v-bind="parts.factsOf(element.id)" />
+      <TeamCard v-if="element.team" :board="team.board!" :task="element.team" :row="row" :in-column="byStatus" :shows="board.shows" />
+      <RoutineCard v-else-if="element.task.kind === 'routine'" :task="element.task" :row="row" :in-column="byStatus" />
+      <TaskCard v-else :task="element.task" :row="row" :in-column="byStatus" v-bind="parts.factsOf(element.id)" />
     </template>
   </draggable>
 </template>

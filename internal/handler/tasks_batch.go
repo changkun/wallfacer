@@ -12,7 +12,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/work"
 )
 
 var (
@@ -39,6 +38,9 @@ type batchTaskInput struct {
 // batchCreateRequest is the JSON body of POST …/tasks/batch.
 type batchCreateRequest struct {
 	Tasks []batchTaskInput `json:"tasks"`
+	// Start has an agent begin with each of them, now or when there is room for it. What a task
+	// depends on does not hold it up then, as with any start by a person.
+	Start bool `json:"start,omitzero"`
 }
 
 // batchCreateResponse has the created tasks in the order they were sent.
@@ -102,7 +104,7 @@ func (b *Board) BatchCreateTasks(w http.ResponseWriter, r *http.Request) {
 		}
 		opts = append(opts, o)
 	}
-	created, err := b.create(r.Context(), store.TriggerUser, work.Wait, opts...)
+	created, err := b.create(r.Context(), store.TriggerUser, whenMade(req.Start), opts...)
 	if err != nil {
 		fail(w, r, failTaskNotSaved, err)
 		return

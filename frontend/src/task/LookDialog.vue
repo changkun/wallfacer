@@ -13,10 +13,11 @@ import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
+import { ACCEPT, useTaskActions } from './actions';
 import DiffFileView from './open/DiffFileView.vue';
 import { fileKey, parseDiff } from './open/diff';
 
-const props = defineProps<{ task: Task; files: LookFile[]; /** What they have said about it before: a commit message, or why a rule does not count. */ body?: Excused<{ message?: string }> }>();
+const props = defineProps<{ task: Task; files: LookFile[]; /** What they have said about it before: a commit message, or why a rule does not count. */ body?: Excused<{ message?: string; pull_request?: boolean }> }>();
 const emit = defineEmits<{ close: [] }>();
 
 const files = ref(props.files);
@@ -39,7 +40,9 @@ const accepting = useAction(async () => {
     }
     throw e;
   }
-}, { failed: 'The work was not accepted.', inline: true });
+}, { failed: 'The work was not merged.', inline: true });
+const { named } = useTaskActions();
+const name = computed(() => (props.body?.pull_request ? ACCEPT.pull : named(props.task, 'done')).label);
 async function accept() {
   if (await accepting.run()) emit('close');
 }
@@ -54,7 +57,7 @@ async function accept() {
     </LoadState>
     <p v-if="accepting.error.value" class="look__error" role="alert">{{ accepting.error.value }}</p>
     <template #foot>
-      <button type="button" class="btn" :disabled="!changes.length || accepting.busy()" @click="accept">Accept</button>
+      <button type="button" class="btn" :disabled="!changes.length || accepting.busy()" @click="accept">{{ name }}</button>
     </template>
   </AppDialog>
 </template>

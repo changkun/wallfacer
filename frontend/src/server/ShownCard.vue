@@ -1,19 +1,16 @@
 <script setup lang="ts">
 // A task of a member, as far as they show it. A press anywhere on it opens it.
 import { computed } from 'vue';
-import { RouterLink } from 'vue-router';
-import { COLUMN_OF, saidByColumn, SINCE } from '../board/columns';
+import CardFrame from '../board/CardFrame.vue';
+import { COLUMN_OF, SINCE } from '../board/columns';
 import { ago, dateTime, plural } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import { useNow } from '../lib/useNow';
 import { underState, type Note } from '../task/notes';
-import NoteLine from '../task/NoteLine.vue';
-import TaskNotes from '../task/TaskNotes.vue';
 import PersonMark from '../ui/PersonMark.vue';
-import StateGlyph from '../ui/StateGlyph.vue';
-import { useProfileStore } from './profile';
-import { pullName } from '../team/board';
+import PullLinks from '../team/PullLinks.vue';
 import { useSeenRemarksStore } from '../team/seen';
+import { useProfileStore } from './profile';
 import { isMine, needs, SHOWN, titleOf, type ShownTask } from './shownTask';
 
 const props = defineProps<{ of: ShownTask }>();
@@ -23,7 +20,6 @@ const seen = useSeenRemarksStore();
 
 const task = computed(() => props.of.task);
 const age = computed(() => ago(task.value.since, now.value));
-const over = computed(() => task.value.status === 'done' || task.value.status === 'cancelled');
 const unseen = computed(() => task.value.remarks.findLast((r) => !isMine(r, props.of, me.value) && seen.isNew(task.value.id, r.sent)));
 // The column says the usual, and the card what is different.
 const notes = computed<Note[]>(() => {
@@ -38,54 +34,22 @@ const notes = computed<Note[]>(() => {
       : remarks.length ? [{ text: plural(remarks.length, 'message'), tone: 'neutral' as const }] : []),
   ], status);
 });
-const marked = computed(() => !saidByColumn(task.value.status));
 const since = computed(() => `${SINCE[COLUMN_OF[task.value.status]]} ${dateTime(task.value.since)}`);
 </script>
 
 <template>
-  <article class="task-card" :class="[`task-card--${TASK_STATUS[task.status].glyph}`, { 'task-card--unmarked': !marked, 'task-card--over': over }]" :data-task="task.id">
-    <div v-if="marked" class="task-card__state">
-      <StateGlyph :glyph="TASK_STATUS[task.status].glyph" :label="TASK_STATUS[task.status].label" />
-      <time class="task-card__age" :title="since">{{ age }}</time>
-    </div>
-    <h3 class="team-card__title">
-      <RouterLink class="task-card__link" :class="{ 'team-card__link--none': !task.title }" :to="{ query: { board: SHOWN, task: task.id } }" draggable="false">{{ titleOf(task) }}</RouterLink>
-    </h3>
-    <span class="task-card__corner team-card__person" role="img" :aria-label="of.person.name" :title="of.person.name"><PersonMark :name="of.person.name" :picture="of.person.picture" :size="18" /></span>
-    <TaskNotes v-if="notes.length || task.pulls.length" class="task-card__notes" :notes="notes">
-      <NoteLine v-if="task.pulls.length" tone="neutral">
-        {{ task.pulls.length === 1 ? 'Pull request' : 'Pull requests' }}
-        <a v-for="address in task.pulls" :key="address" class="team-card__pull" :href="address" target="_blank" rel="noopener noreferrer" :title="address">{{ pullName(address) }}</a>
-      </NoteLine>
-    </TaskNotes>
-    <div class="task-card__foot"><span class="team-card__workspace" :title="of.workspace.name">{{ of.workspace.name }}</span><time v-if="!marked" class="task-card__age" :title="since">{{ age }}</time></div>
-  </article>
+  <CardFrame :to="{ query: { board: SHOWN, task: task.id } }" :name="titleOf(task)" :status="task.status" in-column :notes="notes" :age="{ text: age, title: since }" :data-task="task.id">
+    <span :class="{ 'shown-card__untitled': !task.title }">{{ titleOf(task) }}</span>
+    <template #corner><span class="team-card__person" role="img" :aria-label="of.person.name" :title="of.person.name"><PersonMark :name="of.person.name" :picture="of.person.picture" :size="18" /></span></template>
+    <template v-if="task.pulls.length" #notes><PullLinks :of="task.pulls" /></template>
+    <template #facts><span class="task-card__tag" :title="of.workspace.name">{{ of.workspace.name }}</span></template>
+  </CardFrame>
 </template>
 
 <style scoped src="../board/card.css"></style>
+<style scoped src="../team/teamCard.css"></style>
 <style scoped>
-.team-card__title {
-  margin: 0;
-}
-.task-card__link.team-card__link--none {
+.shown-card__untitled {
   color: var(--ink-3);
-}
-/* The title covers the card, and what else can be pressed lies above it. */
-.team-card__pull {
-  position: relative;
-  z-index: 1;
-  margin-right: 4px;
-  color: var(--ink);
-}
-.team-card__pull:hover {
-  text-decoration: underline;
-}
-.team-card__person {
-  margin-right: 0;
-}
-.team-card__workspace {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 </style>

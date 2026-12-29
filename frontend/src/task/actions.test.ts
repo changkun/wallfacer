@@ -19,20 +19,21 @@ describe('what a task offers', () => {
   it('is what the server accepts in that state', () => {
     expect(offered({ status: 'backlog' })).toBe('start plan edit top delete');
     expect(offered({ status: 'backlog', queued_at: '2026-12-25T10:00:00Z' })).toBe('unqueue plan edit top delete');
-    expect(offered({ status: 'in_progress', ...copy })).toBe('cancel delete');
+    expect(offered({ status: 'in_progress', ...copy })).toBe('stop cancel delete');
+    expect(offered({ status: 'in_progress', failure_category: 'stopped', ...copy })).toBe('cancel delete');
     expect(offered({ status: 'committing', ...copy })).toBe('take-out');
     expect(offered({ status: 'committing', landing: { accepted_at: '', step: 'publish' }, ...copy })).toBe('');
     expect(offered({ status: 'waiting', session_id: 's', ...copy })).toBe('done land resume test review sync cancel delete');
     expect(offered({ status: 'waiting' })).toBe('done land test cancel delete');
     expect(offered({ ...onGitHub(7), session_id: 's', ...copy })).toBe('resume test review sync cancel delete');
     expect(offered({ ...onGitHub(7), landing: { accepted_at: '', on_host: true, stop: { problem: 'closed', text: '' } } })).toBe('done land test cancel delete');
-    expect(offered({ status: 'failed', session_id: 's', ...copy })).toBe('resume retry sync cancel delete');
-    expect(offered({ status: 'failed' })).toBe('retry cancel delete');
-    expect(offered({ status: 'done', session_id: 's' })).toBe('archive retry delete');
-    expect(offered({ status: 'done', commit_hashes: { '/repo': 'c1' } })).toBe('archive take-back retry delete');
-    expect(offered({ status: 'cancelled', commit_hashes: { '/repo': 'c1' } })).toBe('retry archive delete');
+    expect(offered({ status: 'failed', session_id: 's', ...copy })).toBe('resume retry to-backlog sync cancel delete');
+    expect(offered({ status: 'failed' })).toBe('retry to-backlog cancel delete');
+    expect(offered({ status: 'done', session_id: 's' })).toBe('archive retry to-backlog delete');
+    expect(offered({ status: 'done', commit_hashes: { '/repo': 'c1' } })).toBe('archive take-back retry to-backlog delete');
+    expect(offered({ status: 'cancelled', commit_hashes: { '/repo': 'c1' } })).toBe('retry to-backlog archive delete');
     // It was done, went on and was given up then.
-    expect(offered({ status: 'cancelled', merges: [aLanding] })).toBe('retry archive take-back delete');
+    expect(offered({ status: 'cancelled', merges: [aLanding] })).toBe('retry to-backlog archive take-back delete');
     expect(offered({ status: 'waiting', merges: [aLanding] })).toBe('done land test cancel delete');
     expect(offered({ status: 'done', archived: true })).toBe('unarchive delete');
     expect(offered({ kind: 'routine' })).toBe('delete');
@@ -45,7 +46,10 @@ describe('what a task offers', () => {
     expect(mainActionFor(aTask({ ...waits, session_id: null }))).toBe('done');
     // It stopped at a limit of an earlier version.
     expect(offered({ ...waits, failure_category: 'budget_exceeded' })).toBe('resume done land test review cancel delete');
-    expect(offered({ ...waits, status: 'failed', failure_category: 'timeout' })).toBe('resume retry cancel delete');
+    expect(offered({ ...waits, status: 'failed', failure_category: 'timeout' })).toBe('resume retry to-backlog cancel delete');
+    expect(mainActionFor(aTask({ ...waits, failure_category: 'stopped' }))).toBe('resume');
+    // The work was there before the test that was stopped.
+    expect(mainActionFor(aTask({ ...waits, failure_category: 'stopped', last_test_result: 'unknown' }))).toBe('done');
   });
 
   it('has one step that moves it forward, and none once it is over', () => {
@@ -100,6 +104,17 @@ describe('doing it', () => {
     expect(tasks.find('a')?.status).toBe('in_progress');
   });
 
+  it('runs a task again that is over, or puts it back so that it can be changed first', async () => {
+    const task = aTask({ id: 'a', title: 'Ship', status: 'failed', depends_on: ['b'] });
+    tasks.replace([task, aTask({ id: 'b', title: 'Build', status: 'waiting' })]);
+    const server = serve({ 'PATCH /tasks/a': (body: { status: Task['status'] }) => ({ ...task, status: body.status }) });
+    expect(await run(task, 'retry', false)).toEqual({ done: false, question: '“Ship” is blocked by unfinished tasks: “Build”.' });
+    expect((await run(task, 'retry', true)).done).toBe(true);
+    expect(tasks.find('a')?.status).toBe('in_progress');
+    expect(await run(task, 'to-backlog')).toEqual({ done: true, question: undefined });
+    expect(server.sent('PATCH /tasks/a')).toEqual([{ status: 'in_progress' }, { status: 'backlog' }]);
+  });
+
   it('asks before it starts a task whose dependencies are not done, and looks up those off the board', async () => {
     const task = aTask({ id: 'a', title: 'Ship', depends_on: ['b', 'old'] });
     tasks.replace([task, aTask({ id: 'b', title: 'Build', status: 'waiting' })]);
@@ -121,7 +136,7 @@ describe('doing it', () => {
   it('says why nothing happened', async () => {
     serve({ 'PATCH /tasks/a': new Refusal(409, 'Five tasks run already.') });
     expect((await run(aTask({ id: 'a' }), 'start')).done).toBe(false);
-    expect(toasts()).toEqual(['error: The task was not changed. Five tasks run already.']);
+    expect(toasts()).toEqual(['error: The task was not started. Five tasks run already.']);
   });
 
   it('does one thing with a task at a time', async () => {
@@ -205,6 +220,12 @@ describe('doing it', () => {
       expect((await through(task, 'land', 'the site is down')).done).toBe(true);
       expect(server.sent('POST /tasks/a/done')).toEqual([{ anyway: [{ rule: 'land', reason: 'the site is down' }] }]);
     });
+  });
+
+  it('stops the agent, and has the task wait with its changes', async () => {
+    const server = serve({ 'POST /tasks/a/stop': { status: 'stopping' } });
+    expect(await run(aTask({ id: 'a', status: 'in_progress', ...copy }), 'stop')).toEqual({ done: true, question: undefined });
+    expect(server.sent('POST /tasks/a/stop')).toEqual([{ wait: true }]);
   });
 
   it('takes a task out of the line', async () => {

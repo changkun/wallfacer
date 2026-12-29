@@ -96,13 +96,13 @@ The list that opens with a press on the branch also names the tasks that are mer
 
 When a task starts, Wallfacer makes a copy of each repository in a folder of its own under `~/.wallfacer/worktrees/`, on a branch `task/…`. The agent works there. The copy takes little space, because it uses the history of your repository. Your branches and your stash are left as they are. Files that git ignores, such as installed packages, are not in the copy; an agent installs what it needs.
 
-**Accept** has the work [merged](board.md#merging), and the copy is removed then. Until then it stays, whatever happens. Cancelling a task removes its copy with the changes. Your own uncommitted changes in the folder are left as they are.
+**Merge** brings the work [onto its branch](board.md#merging), and the copy is removed then. Until then it stays, whatever happens. Cancelling a task removes its copy with the changes. Your own uncommitted changes in the folder are left as they are.
 
 After 7 days without use, or when you archive the task, the files of the copy are deleted to free space. The changes are kept, and the files are written again when the task goes on; only what git ignores has to be installed again. **Settings › Storage** shows what each task takes, and **Free space** does this at once.
 
 ### Folders without git
 
-The task works on a copy of the folder, with a git repository only for keeping track of the changes. **Changes** looks the same, and **Accept** writes the changed files back. If you have changed one of them in the meantime, the agent brings both versions together, and you look at the result and press **Accept** again. There are no branches, and nothing to push.
+The task works on a copy of the folder, with a git repository only for keeping track of the changes. **Changes** looks the same, and **Merge** writes the changed files back. If you have changed one of them in the meantime, the agent brings both versions together, and you look at the result and press **Merge** again. There are no branches, and nothing to push.
 
 ## The terminal
 

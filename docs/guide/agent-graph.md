@@ -15,7 +15,7 @@ Your agents are listed below, with their last runs. **Read-only** and **No files
 3. Press **+** after it and choose **Testing**. Select it in the drawing, and turn on **Send back until it passes**.
 4. Press **Save**, then **Try**. Say what the agents should work on and press **Create and start**.
 
-The drawing shows how each agent does. What you started is a task like any other: it is on the [board](board.md), and nothing is merged until you accept it.
+The drawing shows how each agent does. What you started is a task like any other: it is on the [board](board.md), and nothing is merged until you do it.
 
 ## The built-in workflows
 

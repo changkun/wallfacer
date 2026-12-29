@@ -50,7 +50,7 @@ const ORDER: Partial<Record<ColumnId, (a: ShownTask, b: ShownTask) => number>> =
   // The backlog of each stays in the order that its owner gave it.
   progress: lastFirst, waiting: (a, b) => lastFirst(b, a), done: lastFirst,
 };
-const { isFolded, open } = useFolding();
+const { canFold, isFolded, turn } = useFolding('wallfacer-members-folded');
 const columns = computed(() => {
   const of: Record<ColumnId, ShownTask[]> = { backlog: [], progress: [], waiting: [], done: [] };
   for (const w of workspaces.value) {
@@ -60,7 +60,7 @@ const columns = computed(() => {
   return (Object.keys(COLUMNS) as ColumnId[]).map((id) => {
     const all = ORDER[id] ? of[id].sort(ORDER[id]) : of[id];
     const column = { ...statusHead(id), all, shown: all.filter(passes) };
-    return { ...column, folded: isFolded(column) };
+    return { ...column, folded: isFolded(id) };
   });
 });
 const order = computed(() => columns.value.map((c) => c.shown.map((s) => s.task.id).join()).join('|'));
@@ -91,7 +91,7 @@ const away = computed(() => {
     <p v-if="away" class="team__away" title="Their tasks appear when one of their computers is connected">Not connected: {{ away }}</p>
     <EmptyPage v-if="columns.every((c) => !c.all.length)" class="team__empty" line="No tasks yet" />
     <BoardFrame v-else class="team__board" :columns="columns" :order="order">
-      <BoardColumn v-for="c in columns" :key="c.id" :of="c" :filtered="!!person || !!workspace" :folded="c.folded" @open="open(c.id)">
+      <BoardColumn v-for="c in columns" :key="c.id" :of="c" :filtered="!!person || !!workspace" :folded="c.folded" :can-fold="canFold" @fold="turn(c.id)">
         <ShownCard v-for="s in c.shown" :key="s.task.id" :of="s" />
       </BoardColumn>
     </BoardFrame>

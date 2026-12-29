@@ -13,6 +13,8 @@ const end = computed((): { icon: IconName; tone: string; text: string } | null =
   const { status, failure_category: why } = props.task;
   switch (status) {
     case 'waiting':
+      if (why) return { icon: why === 'stopped' ? 'stop' : 'alert', tone: 'neutral', text: labelOf(FAILURE, why, FAILURE.unknown) };
+      return { icon: 'check', tone: 'ok', text: 'Finished' };
     case 'done': return { icon: 'check', tone: 'ok', text: 'Finished' };
     case 'failed': return { icon: 'close', tone: 'err', text: why ? `Failed: ${labelOf(FAILURE, why, FAILURE.unknown)}` : 'Failed' };
     case 'cancelled': return { icon: 'minus', tone: 'neutral', text: 'Cancelled' };
