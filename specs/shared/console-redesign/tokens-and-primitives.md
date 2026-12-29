@@ -66,11 +66,12 @@ The values are in the stylesheet.
 | `--bg-sunk` | side lists, which lie beside the page |
 | `--tint-neutral` | wells: code, a quote, the head of a table, the output of a command |
 | `--bg-card` | cards, fields, menus, dialogs |
-| `--bg-hover`, `--bg-active` | the row under the pointer, and the one that is open; the second is also the track of a choice side by side and the fill of a button that cannot be pressed |
+| `--bg-hover`, `--bg-active` | the row under the pointer, and the one that is open; the second is also the track of a choice side by side |
 | `--bg-chosen` | the chosen one of a few side by side, over its track |
 | `--ink` | text |
 | `--ink-2` | text of second rank |
-| `--ink-3` | labels, notes, placeholders, and the words of what cannot be pressed |
+| `--ink-3` | labels, notes, placeholders |
+| `--ink-off` | the words of what cannot be pressed, or its fill where it is ink; derived from the ink and the page |
 | `--ink-4` | marks and lines, never text to be read |
 | `--rule`, `--rule-2` | hairlines; the edge of a control |
 | `--accent` | links, the focus, what is new |
@@ -105,8 +106,12 @@ all of them made black patches on a card and could not be seen on the page.
 
 The **chosen one of a few** is lighter than its track in both themes, by at least 5 of L*.
 
-**What cannot be pressed** has one look, whatever its rank: the fill `--bg-active`, words in
-`--ink-3` and no frame. A button of words only keeps to words.
+**What cannot be pressed** keeps its look and is paler: the ink button is `--ink-off` with the
+words of the page on it, a hairline becomes `--rule`, and words are in `--ink-off`. It never gets a
+grey fill, which would be a third look and is seen first where it says least. `--ink-off` is as pale
+as words can be that are still read, 4.5 to 1 on every surface of the page, and is seen to be paler
+beside `--ink-2` in both themes. A button that would destroy something is not red then, and a
+picture without words has `--ink-4`. The rules are in `styles/primitives.css` alone.
 
 Two limits hold for every palette, in light and dark. Every ink meant for text has
 a contrast of at least 4.5 to 1 on all five surfaces, also under the fill of an
