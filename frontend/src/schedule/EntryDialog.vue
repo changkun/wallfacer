@@ -99,12 +99,12 @@ function onKeydown(e: KeyboardEvent) {
   e.preventDefault();
   void save();
 }
-/** On a phone it is a sheet at the foot, near the thumb, as the window of a new task. */
+/** There the options have one line, and the reminder is in short. */
 const phone = useMedia('(max-width: 720px)');
 </script>
 
 <template>
-  <AppDialog open :title="title" :size="phone ? 'small' : 'wide'" :before-close="mayLeave" @close="emit('close')">
+  <AppDialog open :title="title" size="wide" sheet :before-close="mayLeave" @close="emit('close')">
     <template v-if="!event" #head-actions><AppSegments v-model="form.kind" label="Type" :options="KINDS" compact /></template>
     <div class="entry-form" @keydown="onKeydown">
       <TitleField v-model="form.title" label="Title" @keydown.enter="save" />

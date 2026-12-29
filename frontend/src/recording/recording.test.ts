@@ -225,9 +225,13 @@ describe('while it is recorded', () => {
     const { router } = await open({}, { title: '', name: 'Recording of Dec 21, 10:00' });
     await begin();
     expect(wordsOf(line()!)).not.toContain('Recording of');
+    // There is nowhere to go, so only Stop is a button.
+    expect([...line()!.querySelectorAll('button')].map(wordsOf)).toEqual(['Stop']);
     await fill(field('Title'), 'Retro');
     await router.push('/notes');
     await vi.waitFor(() => expect(wordsOf(line()!)).toContain('Retro'), { timeout: 5000 });
+    await press(/^Retro/, line() as HTMLElement);
+    expect(router.currentRoute.value.path).toBe(HERE);
   });
 
   it('is not taken for that of a note with the same name in another workspace', async () => {

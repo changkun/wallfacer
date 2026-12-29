@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Says in the bar of every page that this window records, and ends it. The page of the note
-// itself has its name already.
+// Says in the bar of every page that this window records, leads to the note, and ends it. On the
+// page of the note there is nowhere to lead to, and its name is there already.
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { playTime } from '../lib/format';
@@ -24,10 +24,11 @@ const name = computed(() => {
 
 <template>
   <section v-if="recorder.note" class="recording" aria-label="Recording">
-    <button type="button" class="btn quiet recording__note" :aria-label="name" :title="`Open “${name}”`" @click="opening.run(noteLink(recorder.note.id).path, recorder.note.workspace)">
-      <span class="recording__dot" aria-hidden="true" /><span class="recording__time">{{ playTime(recorder.seconds) }}</span><span v-if="!isHere" class="recording__name topbar__word">{{ name }}</span>
+    <span v-if="isHere" class="recording__note recording__here"><span class="recording__dot" aria-hidden="true" /><span class="recording__time">{{ playTime(recorder.seconds) }}</span></span>
+    <button v-else type="button" class="btn quiet recording__note" :aria-label="name" :title="`Open “${name}”`" @click="opening.run(noteLink(recorder.note.id).path, recorder.note.workspace)">
+      <span class="recording__dot" aria-hidden="true" /><span class="recording__time">{{ playTime(recorder.seconds) }}</span><span class="recording__name topbar__word">{{ name }}</span>
     </button>
-    <button type="button" class="btn" :disabled="recorder.state === 'ending'" @click="recorder.stop()">{{ recorder.state === 'ending' ? 'Saving…' : 'Stop' }}</button>
+    <button type="button" class="btn quiet lead" :disabled="recorder.state === 'ending'" @click="recorder.stop()">{{ recorder.state === 'ending' ? 'Saving…' : 'Stop' }}</button>
   </section>
 </template>
 
@@ -42,6 +43,13 @@ const name = computed(() => {
 .recording__note {
   min-width: 0;
   color: var(--ink);
+}
+.recording__here {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  font-size: var(--fs-sm);
 }
 .recording__dot {
   flex: none;
