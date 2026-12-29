@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest';
-import { control, press, settle, wordsOf } from '../../tests/page';
+import { aWorkspace, control, press, Refusal, settle, together, wordsOf, type Answers } from '../../tests/page';
 import { aPage, aRepository, commit, minutesAgo, openShipping } from '../../tests/shipping';
 import { useToastStore } from '../ui/toast';
 import type { Change, Entry } from './record';
+import type { RecordPage } from '../api/types.gen';
 
 const entry = (over: Partial<Entry> = {}): Entry => ({ task: '5b1c9a52', title: 'Months', by: 'Anna Berg', tested: '', reviewed: '', looked_at: '', except: [], ...over });
 const change = (title: string, over: Partial<Change> = {}): Change => ({
@@ -14,8 +15,8 @@ const RECORD = 'GET /shipping/record';
 const asks = (folder = '/code/tally', only = '', from = '') => [folder, only, from].join(' ');
 const rows = () => [...document.querySelectorAll('section[aria-label="Record"] li')].map((li) => [...li.querySelectorAll('.ship-row__text > *, .ship-row__mark, .ship-row__action')].map(wordsOf).filter(Boolean).join(' | '));
 
-async function open(record: Record<string, unknown>, page = aPage(), others = {}) {
-  const server = await openShipping(page, { [RECORD]: (_: unknown, { searchParams: q }: URL) => record[asks(q.get('folder')!, q.get('only')!, q.get('from')!)], ...others });
+async function open<Call extends string>(record: Record<string, RecordPage | Refusal>, page = aPage(), answers?: Answers<Call>) {
+  const server = await openShipping(page, together({ [RECORD]: (_: unknown, { searchParams: q }: URL) => record[asks(q.get('folder')!, q.get('only')!, q.get('from')!)] }, answers));
   await press(/^Record/);
   return server;
 }
@@ -62,7 +63,7 @@ test('a person looks for what nobody has accepted, in one of the repositories, a
 });
 
 test('commits say who accepted the work from the press of a button on', async () => {
-  const server = await open({ [asks()]: answer([]) }, aPage(), { 'PUT /api/workspaces/one': {}, 'GET /': {} });
+  const server = await open({ [asks()]: answer([]) }, aPage(), { 'PUT /api/workspaces/one': aWorkspace('one', ['/srv/app']).workspace, 'GET /': aWorkspace('one', ['/srv/app']) });
   expect(document.body.textContent).toContain('Nothing is on the branch yet.');
   await press('Have them say it');
   await settle();

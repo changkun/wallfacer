@@ -4,7 +4,7 @@ import type { Coming, Page, Repository } from '../src/shipping/facts';
 import ShippingPage from '../src/shipping/ShippingPage.vue';
 import { useTaskStore } from '../src/stores/tasks';
 import ConfirmDialog from '../src/ui/ConfirmDialog.vue';
-import { serve, show, stores } from './page';
+import { serve, show, stores, type Answer, type Answers } from './page';
 
 export const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000).toISOString();
 export const commit = (n: number) => String(n).repeat(40);
@@ -32,9 +32,9 @@ export const aPage = (over: Partial<Page> = {}): Page => ({ repositories: [aRepo
 const Shown = { components: { ShippingPage, ConfirmDialog }, template: '<ShippingPage /><ConfirmDialog />' };
 
 /** Shows the page over a server that answers with page, and with answers to the rest. */
-export async function openShipping(page: unknown, answers: Parameters<typeof serve>[0] = {}) {
+export async function openShipping<Call extends string>(page: Answer<'GET /shipping'>, answers?: Answers<Call>) {
   const pinia = stores();
-  const server = serve({ 'GET /shipping': page, 'GET /shipping/proposals': { proposals: [] }, 'GET /production': { sources: [], errors: [], older: [] }, 'GET /shipping/runs': { runs: [] }, ...answers });
+  const server = serve({ 'GET /shipping': page, 'GET /shipping/proposals': { proposals: [] }, 'GET /production': { sources: [], errors: [], older: [] }, 'GET /shipping/runs': { runs: [] } }, answers);
   useTaskStore().replace([]);
   const { router } = await show(Shown, { pinia, at: '/shipping' });
   return { ...server, router };

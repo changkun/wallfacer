@@ -1,19 +1,19 @@
 import { expect, test } from 'vitest';
-import type { Shipping } from '../api/types.gen';
+import type { Shipping, ShippingProposal } from '../api/types.gen';
 import { aWorkspace, control, field, fill, openWorkspace, press, serve, settle, show, stores } from '../../tests/page';
 import { aPage, openShipping as open } from '../../tests/shipping';
 import WorkspaceDialog from '../shell/WorkspaceDialog.vue';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
-import type { Offer } from './choices';
 
 const byPull: Shipping = { land: 'pull', check: '', release: 'tag', command: '' };
-const proposal = (name: string, over: Partial<Offer> = {}) => ({ folder: `/code/${name}`, name, shipping: byPull, reasons: ['pull_only', 'tags'], ...over });
+const proposal = (name: string, over: Partial<ShippingProposal> = {}): ShippingProposal => ({ folder: `/code/${name}`, name, shipping: byPull, reasons: ['pull_only', 'tags'], ...over });
+const SAVED = aWorkspace('one', ['/srv/app']).workspace;
 const offers = () => [...document.querySelectorAll('[aria-label="Proposal"] .offer__text')].map((e) => [...e.children].map((p) => p.textContent).join(' '));
 
 test('a repository proposes how it ships, and nothing changes until a person takes it', async () => {
-  let taken: unknown;
+  let taken: Shipping | undefined;
   const server = await open(aPage(), {
     'GET /shipping/proposals': () => ({ proposals: taken ? [] : [proposal('tally')] }),
     'PUT /api/workspaces/one': (body: { shipping: Shipping }) => { taken = body.shipping; return { ...aWorkspace('one', ['/srv/app']).workspace, ...body }; },
@@ -26,7 +26,7 @@ test('a repository proposes how it ships, and nothing changes until a person tak
 });
 
 test('one repository of several gets a choice of its own', async () => {
-  const server = await open(aPage(), { 'GET /shipping/proposals': { proposals: [proposal('web')] }, 'PUT /api/workspaces/one': {} });
+  const server = await open(aPage(), { 'GET /shipping/proposals': { proposals: [proposal('web')] }, 'PUT /api/workspaces/one': SAVED });
   openWorkspace('one', ['/code/api', '/code/web']);
   await settle();
   expect(offers()[0]).toContain('web: The branch takes pull requests only');
@@ -35,7 +35,7 @@ test('one repository of several gets a choice of its own', async () => {
 });
 
 test('all repositories that say the same are one question', async () => {
-  const server = await open(aPage(), { 'GET /shipping/proposals': { proposals: [proposal('api'), proposal('web', { reasons: ['queue'] })] }, 'PUT /api/workspaces/one': {} });
+  const server = await open(aPage(), { 'GET /shipping/proposals': { proposals: [proposal('api'), proposal('web', { reasons: ['queue'] })] }, 'PUT /api/workspaces/one': SAVED });
   openWorkspace('one', ['/code/api', '/code/web']);
   await settle();
   expect(offers()).toHaveLength(1);
@@ -60,9 +60,9 @@ test('a proposal that was put aside is not shown again, and another one is', asy
 });
 
 test('how the organization ships comes first, and is not asked for each repository again', async () => {
-  const organization = { ...proposal(''), folder: '', reasons: ['organization'] };
+  const organization: ShippingProposal = { ...proposal(''), folder: '', reasons: ['organization'] };
   const other = proposal('web', { shipping: { ...byPull, land: 'pull_auto' }, reasons: ['queue'] });
-  const server = await open(aPage(), { 'GET /shipping/proposals': { proposals: [organization, proposal('api'), other] }, 'PUT /api/workspaces/one': {} });
+  const server = await open(aPage(), { 'GET /shipping/proposals': { proposals: [organization, proposal('api'), other] }, 'PUT /api/workspaces/one': SAVED });
   openWorkspace('one', ['/code/api', '/code/web']);
   await settle();
   expect(offers()).toEqual([
@@ -74,7 +74,7 @@ test('how the organization ships comes first, and is not asked for each reposito
 });
 
 test('while nobody has chosen, the page asks, and the sentence can be changed before it is taken', async () => {
-  const answers = { 'GET /shipping/proposals': { proposals: [proposal('app')], undecided: true }, 'PUT /api/workspaces/one': {} };
+  const answers = { 'GET /shipping/proposals': { proposals: [proposal('app')], undecided: true }, 'PUT /api/workspaces/one': SAVED };
   const server = await open(aPage(), answers);
   const card = () => document.querySelector('[aria-labelledby="first-choice"]')!;
   expect(card().textContent).toContain('The branch takes pull requests only, and a version tag starts a workflow.');
@@ -86,7 +86,7 @@ test('while nobody has chosen, the page asks, and the sentence can be changed be
 });
 
 test('what the person has chosen in the question stays when something else of the workspace changes', async () => {
-  const server = await open(aPage(), { 'GET /shipping/proposals': { proposals: [], undecided: true }, 'PUT /api/workspaces/one': {} });
+  const server = await open(aPage(), { 'GET /shipping/proposals': { proposals: [], undecided: true }, 'PUT /api/workspaces/one': SAVED });
   await press('How work lands');
   await press('by a push');
   await fill(field('Command that has to pass first'), 'make check');

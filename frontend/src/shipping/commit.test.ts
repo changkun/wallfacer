@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { ShippedChange } from '../api/types.gen';
-import { alerts, control, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
+import { alerts, control, press, Refusal, serve, settle, show, stores, together, wordsOf, type Answer } from '../../tests/page';
 import { aPage, aRepository, commit, minutesAgo, openShipping } from '../../tests/shipping';
 import CommitPage from './CommitPage.vue';
 
@@ -11,7 +11,7 @@ const aChange = (over: Partial<ShippedChange> = {}): ShippedChange => ({
   entries: [{ task: '5b1c9a52', title: 'Retries', by: 'Anna Berg', tested: 'by an agent, `make check`', reviewed: 'by agents, 2 findings', looked_at: 'a.sql', except: ['landed by a push (the site was down)'] }],
   tasks: [{ id: TASK, title: 'Retries' }], ...over,
 });
-const answers = (change: unknown = aChange(), page = aPage()) => ({
+const answers = (change: Answer<'GET /shipping/commit'> = aChange(), page = aPage()) => together({
   'GET /shipping': page, 'GET /shipping/commit': change, 'GET /shipping/checks': { checks: [{ id: 41, name: 'lint', state: 'passed', required: false, text: '', url: '' }] },
 });
 async function open(...of: Parameters<typeof answers>) {

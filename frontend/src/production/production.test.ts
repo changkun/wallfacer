@@ -2,7 +2,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { useWaitingErrors } from './waiting';
 import type { ErrorNote, Source, State } from './production';
-import { alerts, control, field, fill, openWorkspace, press, Refusal, settle, textIn, wordsOf } from '../../tests/page';
+import { alerts, control, field, fill, openWorkspace, press, Refusal, settle, textIn, together, wordsOf, type Answers, type Said } from '../../tests/page';
 import { aPage, minutesAgo, openShipping } from '../../tests/shipping';
 
 afterEach(() => { vi.useRealTimers(); });
@@ -18,9 +18,9 @@ const anError = (over: Omit<Partial<ErrorNote>, 'fault'> & { fault?: Partial<Err
 const report = { id: 't1', title: 'Weekly report' };
 const at = (over: Partial<State> = {}): State => ({ sources: [{ source: sentry, known_at: minutesAgo(1), said: '' }], errors: [], older: [], ...over });
 /** Opens the page. What the server says of production from then on can be changed. */
-async function open(state: State, answers: Record<string, unknown> = {}) {
+async function open<Call extends string>(state: State, answers?: Answers<Call>) {
   const says = { state };
-  const server = await openShipping(aPage(), { 'GET /production': () => says.state, ...answers });
+  const server = await openShipping(aPage(), together({ 'GET /production': () => says.state }, answers));
   return { ...server, says };
 }
 /** What stands in a part of the page, by its heading or its label. */
@@ -170,7 +170,7 @@ test('does not say that an address answers when nobody knows', async () => {
 });
 
 test('the errors of one workspace are not shown in another', async () => {
-  let answer: () => unknown = () => at({ errors: [anError()] });
+  let answer: () => State | Promise<State> = () => at({ errors: [anError()] });
   await openShipping(aPage(), { 'GET /production': () => answer() });
   useWaitingErrors().count = 1;
   await settle();
@@ -183,7 +183,7 @@ test('the errors of one workspace are not shown in another', async () => {
 });
 
 test('a source is connected from the page', async () => {
-  let answer: unknown = new Refusal(502, 'The key was refused.');
+  let answer: Said<'POST /production/sources'> = new Refusal(502, 'The key was refused.');
   const server = await open({ sources: [], errors: [], older: [] }, { 'POST /production/sources': () => answer });
   await press('Show errors of the released app…');
   await press('Sentry');

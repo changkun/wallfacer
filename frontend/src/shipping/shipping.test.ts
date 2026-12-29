@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { alerts, control, field, fill, press, Refusal, settle, textIn, wordsOf } from '../../tests/page';
+import type { CheckState } from '../api/types.gen';
 import { aPage, aPull, aRepository, commit, minutesAgo, openShipping as open, work } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
 import { useTaskStore } from '../stores/tasks';
@@ -349,7 +350,7 @@ test('a second release does not start beside one that is made', async () => {
 });
 
 test('what the newest tag started says how far the release is', async () => {
-  const run = (name: string, state: string) => ({ name, state, url: `https://github.example/${name}`, at: minutesAgo(2) });
+  const run = (name: string, state: CheckState) => ({ name, state, url: `https://github.example/${name}`, at: minutesAgo(2) });
   const releases = [{ tag: 'v0.8.0', at: minutesAgo(3), tasks: 2, url: '' }, { tag: 'v0.7.0', at: '2026-10-02T10:00:00Z', tasks: 31, url: '' }];
   const server = await open(aPage({ repositories: [aRepository({ releases })] }), { 'GET /shipping/runs': { runs: [run('Release', 'passed'), run('Image', 'running')] } });
   // The line is open, because the release is new.
