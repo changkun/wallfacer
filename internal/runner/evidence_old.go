@@ -79,6 +79,21 @@ func readHeads(ctx context.Context, worktrees map[string]string) map[string]stri
 	return heads
 }
 
+// othersChanged marks what was shown as old after somebody else has changed the work of the
+// agent that has shown it. Then this is missing, so that the agent can be asked for it.
+func (x *taskRun) othersChanged(files trees) {
+	x.evidenceIsOld()
+	s := &x.shows
+	if s.maker == nil {
+		return // no agent of this run has shown anything
+	}
+	entries, err := x.store.Evidence(x.id)
+	x.check("the evidence of a task", err)
+	s.entries, s.missing = entries, evidence.ToRepeat(entries)
+	s.files, s.heads, s.changed = files, readHeads(x.ctx, x.worktrees), true
+	x.markOld()
+}
+
 // markOld has the file of the agents say which of its entries are old, so that they take the mark
 // away from what they check again.
 func (x *taskRun) markOld() {

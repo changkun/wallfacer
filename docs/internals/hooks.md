@@ -100,7 +100,7 @@ After a hook that did not pass:
 
 **All run, also after one has failed**, so that the agent hears everything at once. Only a hook that a person stops ends them, and the task then waits. Before the first one the hooks of `made` run again whose files the agent has changed.
 
-What a hook changes at this moment stays, as from a formatter, and the history names the files. A test or evidence from before is then no longer about the work.
+What a hook changes at this moment stays, and the history names the files. A test from before is then no longer about the work. What the agent of the task has [shown](task-lifecycle.md#evidence) is old only after another agent has changed the files, and not after a command such as a formatter. The agent of the task is then asked for it again, after the agents that may change files and before the commands (`othersChanged`, `askForEvidence`).
 
 | What has happened | What follows |
 |---|---|

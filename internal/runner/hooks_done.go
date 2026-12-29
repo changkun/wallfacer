@@ -26,6 +26,9 @@ type due struct {
 	folder string
 }
 
+// mayChange reports whether an agent works on the files.
+func (d due) mayChange() bool { return d.Kind() == hooks.Instruction && d.Changes }
+
 // hooksOf returns what runs at a moment on the work of a task, for the folders that it has
 // changed. Agents that change files come first and those that read come last, so that commands
 // and readers see the files as they stay.
@@ -154,11 +157,13 @@ func (x *taskRun) staysAsItIs() bool {
 	return x.r.isCancelled(x.id) || x.r.shutdownCtx.Err() != nil
 }
 
-// judge runs the hooks one after the other, all of them unless somebody stops one. The error is
-// that the task is cancelled or the server ends: then the task stays as it is.
+// judge runs the hooks one after the other, all of them unless somebody stops one. After those
+// that change the work its own agent shows again what it had checked before, so that the others
+// see the files as they stay. The error is that the task is cancelled or the server ends: then
+// the task stays as it is.
 func (x *taskRun) judge(ctx context.Context, all []due) (*verdict, error) {
 	v := &verdict{}
-	for _, d := range all {
+	for i, d := range all {
 		end, err := x.runDue(ctx, d)
 		if x.staysAsItIs() {
 			return nil, errStopped
@@ -173,6 +178,14 @@ func (x *taskRun) judge(ctx context.Context, all []due) (*verdict, error) {
 			v.failures = append(v.failures, x.sayFailure(d, end))
 		case end.Outcome != hooks.Passed:
 			v.open = true
+		}
+		if last := i+1 == len(all) || !all[i+1].mayChange(); !d.mayChange() || !last || v.holds() {
+			continue
+		}
+		if err := x.askForEvidence(ctx, nil); x.staysAsItIs() {
+			return nil, errStopped
+		} else if err != nil || x.broken != nil {
+			return &verdict{open: true}, nil
 		}
 	}
 	return v, nil
@@ -263,7 +276,7 @@ func (x *taskRun) ask(ctx context.Context, task *store.Task, hook hooks.Hook, ru
 		}
 		x.history = x.keepCommits(i.turn)
 		if end.Trees = x.hookChanged(hook, run.Trees); trees(end.Trees).differ(run.Trees) {
-			x.evidenceIsOld()
+			x.othersChanged(end.Trees)
 		}
 		return end
 	})
