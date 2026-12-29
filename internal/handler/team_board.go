@@ -117,10 +117,10 @@ func (s teamSide) Changed() {
 
 // standing says how a task stands, for others.
 func (b *Board) standing(ctx context.Context, t *store.Task, now time.Time) teamboard.Standing {
-	why, after := b.whyItNeedsPerson(ctx, t)
+	stands := b.whyItNeedsPerson(ctx, t)
 	return teamboard.Standing{
 		Status: teamboard.Status(t.Status), Since: standsSince(t), Pulls: pullsOf(t),
-		NeedsPerson: why != "" && now.Sub(t.UpdatedAt) >= after,
+		NeedsPerson: stands.why != "" && now.Sub(t.UpdatedAt) >= stands.after,
 	}
 }
 

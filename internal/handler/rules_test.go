@@ -230,7 +230,7 @@ func TestRules_WhatNeedsThePerson(t *testing.T) {
 			becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
 				return s.UpdateTaskTestRun(ctx, id, false, "pass")
 			},
-			why: "The work is not reviewed yet",
+			why: "The work is not reviewed yet. Have it reviewed",
 		},
 		"is asked by another task": {
 			rules:  rules.Rules{Alone: rules.AloneNothing},
@@ -239,7 +239,7 @@ func TestRules_WhatNeedsThePerson(t *testing.T) {
 				_, err := s.Post(ctx, id, store.Message{From: store.Sender{Kind: store.FromTask, Task: uuid.New()}, Text: "Which port?", Asks: true})
 				return err
 			},
-			why: "The task waits for you",
+			why: "The task waits for you. Read what its agent says",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

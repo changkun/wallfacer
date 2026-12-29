@@ -71,6 +71,7 @@ The [day](schedule.md#the-day) shows the same needs as a list. The watcher `need
 - **A task needs somebody when nothing else will move it.** `whyItNeedsPerson` passes over what another watcher will act on: a failure that auto-retry takes, a verdict that auto-test or auto-review will give, an answer that is due, a landing. A watcher whose breaker is open acts on nothing, so its tasks do need the person.
 - **Each unread message of a member of the organization is a need of its own**, also about a task that is archived; see [What others see of a workspace that is shown](auth-and-identity.md#what-others-see-of-a-workspace-that-is-shown).
 - **A board of a team** has needs that no task here stands for (`newsOfTeam`): somebody asks the person to take a task, has written about one that the person wrote, or has finished it.
+- **A notice says what happened and what to do** (`stop.said`). The day has only the first of the two, because each of its rows leads to the task anyway.
 - **What usually ends by itself gets ten minutes** (`endsByItself`): work that auto-submit should accept, and a remote that does not answer.
 - **A line that stands still is told once for its repository**, not for each task in it.
 - **The first look is no news.** It only notes what there is, when the board opens and when the person switches it on. What is noted is in memory, so what begins while the server is off is not told.

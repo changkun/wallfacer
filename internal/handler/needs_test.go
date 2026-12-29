@@ -64,22 +64,22 @@ func TestNeeds_WhyATaskWaits(t *testing.T) {
 	for name, test := range map[string]struct {
 		status  store.TaskStatus
 		becomes func(ctx context.Context, s *store.Store, id uuid.UUID) error
-		why     string // is empty when the person is told nothing
+		why     string // and what to do; empty when the person is told nothing
 	}{
-		"waits":  {status: store.TaskStatusWaiting, why: "The task waits for you"},
-		"failed": {status: store.TaskStatusFailed, why: "The task failed"},
+		"waits":  {status: store.TaskStatusWaiting, why: "The task waits for you. Read what its agent says"},
+		"failed": {status: store.TaskStatusFailed, why: "The task failed. See why and run it again"},
 		"runs":   {status: store.TaskStatusInProgress},
 		"done":   {status: store.TaskStatusDone},
-		"test did not pass": {status: store.TaskStatusWaiting, why: "The test did not pass", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
+		"test did not pass": {status: store.TaskStatusWaiting, why: "The test did not pass. Have the agent fix it, or accept the work", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
 			return s.UpdateTaskTestRun(ctx, id, false, "fail")
 		}},
-		"the agent hung": {status: store.TaskStatusWaiting, why: "The agent did not respond and was ended", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
+		"the agent hung": {status: store.TaskStatusWaiting, why: "The agent did not respond and was ended. Write to it to go on", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
 			return s.SetTaskFailureCategory(ctx, id, store.FailureCategorySilent)
 		}},
-		"review found faults": {status: store.TaskStatusWaiting, why: "The review found faults", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
+		"review found faults": {status: store.TaskStatusWaiting, why: "The review found faults. Have the agent fix them, or accept the work", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
 			return s.UpdateTaskReview(ctx, &store.Task{ID: id}, 2, "", "")
 		}},
-		"review ended early": {status: store.TaskStatusWaiting, why: "The review came to no result", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
+		"review ended early": {status: store.TaskStatusWaiting, why: "The review came to no result. Review it again, or look at the work yourself", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
 			return s.UpdateTaskReviewUnfinished(ctx, &store.Task{ID: id}, "", "")
 		}},
 		"did not land": {status: store.TaskStatusCommitting, why: "The remote does not take it.", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
@@ -165,8 +165,8 @@ func TestNeeds_NothingLands(t *testing.T) {
 		why      string
 		after    time.Duration
 	}{
-		"both have gone on": {question: runner.Question{Branch: "main", Here: 1, Remote: 2}, why: "main has gone on here and on the remote"},
-		"no answer":         {question: runner.Question{Branch: "main", NoAnswer: "timeout"}, why: "The remote does not answer", after: 10 * time.Minute},
+		"both have gone on": {question: runner.Question{Branch: "main", Here: 1, Remote: 2}, why: "main has gone on here and on the remote. Rebase your commits"},
+		"no answer":         {question: runner.Question{Branch: "main", NoAnswer: "timeout"}, why: "The remote does not answer. See whether you can reach it", after: 10 * time.Minute},
 	} {
 		t.Run(name, func(t *testing.T) {
 			waits(t, func(t *testing.T, a *api, told func() []notice.Notice) {

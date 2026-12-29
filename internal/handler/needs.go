@@ -27,15 +27,30 @@ import (
 
 // A need is why work goes no further before the person does something.
 type need struct {
-	about, why string
-	path       string    // the page of the console on which they see it
-	from       time.Time // since when the work stands like this
-	// after is how long it has to last before they are told, where it may still
-	// end by itself.
-	after time.Duration
+	stop
+	about string
+	path  string    // the page of the console on which they see it
+	from  time.Time // since when the work stands like this
 
 	since time.Time // since when it is known here
 	told  bool
+}
+
+// A stop is why work stands still, and what gets it going again.
+type stop struct {
+	why string
+	do  string // is empty where why says it
+	// after is how long it has to last before the person is told, where it may still
+	// end by itself.
+	after time.Duration
+}
+
+// said is the stop in a line that says what happened and what to do.
+func (s stop) said() string {
+	if s.do == "" {
+		return s.why
+	}
+	return s.why + ". " + s.do
 }
 
 // longestSaid is how much of what somebody wrote the person is told.
@@ -130,7 +145,7 @@ func (b *Board) tellNeeds(ctx context.Context, now time.Time) {
 
 func (b *Board) noticeOf(news []*need) notice.Notice {
 	if len(news) == 1 {
-		return b.noticeAbout(news[0].about, news[0].why, news[0].path)
+		return b.noticeAbout(news[0].about, news[0].said(), news[0].path)
 	}
 	about := make([]string, 0, len(news))
 	for _, n := range news {
@@ -161,8 +176,8 @@ func (b *Board) needsNow(ctx context.Context, who *store.Principal) map[string]*
 		if t.Status == store.TaskStatusCommitting && t.Landing != nil && (lands.IsZero() || t.Landing.AcceptedAt.Before(lands)) {
 			lands = t.Landing.AcceptedAt
 		}
-		if why, after := b.whyItNeedsPerson(ctx, &t); why != "" {
-			needs[t.ID.String()] = &need{about: t.Label(), why: why, from: t.UpdatedAt, after: after, path: pathOfTask(&t)}
+		if stands := b.whyItNeedsPerson(ctx, &t); stands.why != "" {
+			needs[t.ID.String()] = &need{about: t.Label(), stop: stands, from: t.UpdatedAt, path: pathOfTask(&t)}
 		}
 	}
 	maps.Copy(needs, b.asksOfTeam())
@@ -181,50 +196,50 @@ func (b *Board) needsNow(ctx context.Context, who *store.Principal) map[string]*
 // needOfLine is that accepted work cannot land in a repository.
 func needOfLine(q *runner.Question) *need {
 	n := &need{about: "Nothing lands in " + filepath.Base(q.Folder), path: "/board"}
-	n.why = fmt.Sprintf("%s has gone on here and on the remote", q.Branch)
+	n.stop = stop{why: fmt.Sprintf("%s has gone on here and on the remote", q.Branch), do: "Rebase your commits"}
 	if q.NoAnswer != "" {
-		n.why, n.after = "The remote does not answer", endsByItself
+		n.stop = stop{why: "The remote does not answer", do: "See whether you can reach it", after: endsByItself}
 	}
 	return n
 }
 
 // whyItNeedsPerson returns why a task goes no further without its person, or nothing
 // while it does, or while the automation or another task has it go on.
-func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) (why string, after time.Duration) {
+func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) stop {
 	if t.IsRoutine() || t.HasNews() || t.HasLeft() {
-		return "", 0
+		return stop{}
 	}
 	if who := b.whoChanged(t); who != "" {
-		return who + " has changed the text, so it does not start by itself", 0
+		return stop{why: who + " has changed the text, so it does not start by itself", do: "Read what is new"}
 	}
 	if t.Status == store.TaskStatusFailed {
 		if retries, _ := b.retries(t); retries {
-			return "", 0
+			return stop{}
 		}
-		return "The task failed", 0
+		return stop{why: "The task failed", do: "See why and run it again"}
 	}
 	if t.Status != store.TaskStatusWaiting || t.WaitsForHost() || t.WaitsForAnswer() || b.may(rules.Start) && t.IsAsked(b.record().TurnsAlone()) || b.isJudged(t) {
-		return "", 0
+		return stop{}
 	}
 	switch ready, _ := b.readyToSubmit(t); {
 	case t.FailureCategory == store.FailureCategorySilent:
-		return "The agent did not respond and was ended", 0
+		return stop{why: "The agent did not respond and was ended", do: "Write to it to go on"}
 	case ready && b.lacksReview(t, true):
-		return "The work is not reviewed yet", 0
+		return stop{why: "The work is not reviewed yet", do: "Have it reviewed"}
 	case ready && !b.needsNoLook(ctx, t):
-		return "The work has changes that a person looks at before they land", 0
+		return stop{why: "The work has changes that a person looks at before they land"}
 	case ready && b.AutosubmitEnabled():
-		return "The work is ready, but was not accepted by itself", endsByItself
+		return stop{why: "The work is ready, but was not accepted by itself", do: "Look at it and accept it", after: endsByItself}
 	case t.Landing != nil && t.Landing.Stop != nil:
-		return t.Landing.Stop.Text, 0
+		return stop{why: t.Landing.Stop.Text}
 	case t.ReviewOutcome == store.ReviewAttacks:
-		return "The review found faults", 0
+		return stop{why: "The review found faults", do: "Have the agent fix them, or accept the work"}
 	case t.ReviewOutcome == store.ReviewUnfinished:
-		return "The review came to no result", 0
+		return stop{why: "The review came to no result", do: "Review it again, or look at the work yourself"}
 	case t.LastTestResult == "fail":
-		return "The test did not pass", 0
+		return stop{why: "The test did not pass", do: "Have the agent fix it, or accept the work"}
 	}
-	return "The task waits for you", 0
+	return stop{why: "The task waits for you", do: "Read what its agent says"}
 }
 
 // isJudged reports whether the work of a waiting task is being tested or reviewed by
