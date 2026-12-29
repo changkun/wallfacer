@@ -62,6 +62,7 @@ before you merge it.
 | **Implement**, **Submit** in the automation | **Start**, **Merge** |
 | **Repair** and **Revise** in the automation | **Fix**, on if one of them was |
 | **Send to the agent**, **Continue in a task**, **Fix it** in Shipping | **Fix** |
+| **In progress** on a task | **Running**; the column keeps its name |
 | Fleet, harness | Workflow, model |
 | Mission Control | **Map**, in the menu **View** of Plan |
 | Artifacts | **Pages**, in Files |
@@ -183,6 +184,7 @@ before you merge it.
   of 25 MB each. They get into no commit.
 
 - **View arranges the board** as columns, a list or lanes, and groups and orders the tasks.
+  **Trash** is beside **Archived**, below the last finished task.
 
 - **Stop ends the turn of an agent and keeps its changes.** Until now you could only cancel the
   task, which threw them away.
@@ -193,7 +195,7 @@ before you merge it.
 - **A task that you start while there is no room starts next.** The start was refused before.
 
 - **Uncommitted changes that are in the way of a merge can be committed in the task.**
-  **Commit** commits exactly the files that it names, and the merge goes on.
+  **Commit** takes only the files that it names.
 
 ### Automation
 
@@ -209,8 +211,7 @@ before you merge it.
   stays. It leaves work to you that has something not checked, or that changes files which you
   have named on the page **Shipping** of the settings of the workspace, such as `migrations/`.
 
-- **A switch is shown only when it can do something**, such as **Fix** with a repository on
-  GitHub. See
+- **A switch is shown only when it can do something.** See
   [Automation](https://github.com/changkun/wallfacer/blob/main/docs/guide/automation.md).
 
 ### The open task
@@ -219,14 +220,15 @@ before you merge it.
   failed check or a problem of a review, and what is proven. **Fix** sends one line to the
   agent, and **Fix all** all of them.
 
-- **Merge is the main button only when nothing is open.** You can still merge before. On a
-  phone, all actions are in the menu beside the title.
+- **Merge is the main button only when nothing is open**, on the card and in the task. Until
+  then it is in the menu. A stopped merge has **Retry merge**, and a paused task **Resume**.
 
 - **Its tabs are Overview, Activity and Changes**, and **Preview** once there are changes.
   Activity has what was in History and Timeline, and Overview what was in Verification.
 
-- **You see what the agent does at this moment**, and each step shows what it did: a command
-  with its output, a change line by line, and an error at the step that had it.
+- **You see what the agent does now**, on the card with the minutes and a thin bar for the
+  budget. In the task, each step shows a command with its output, a change line by line, or the
+  error that it had.
 
 - **A task is summarized when it stops**, and no longer every few minutes. The setting for that
   is gone.
