@@ -191,5 +191,9 @@ details[open] .requirement__more {
   .requirement__shown {
     padding-left: 12px;
   }
+  .requirement__state {
+    max-width: 32%;
+    text-align: right;
+  }
 }
 </style>
