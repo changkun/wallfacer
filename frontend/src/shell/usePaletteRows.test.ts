@@ -173,12 +173,14 @@ describe('the search for a text', () => {
     expect(router.currentRoute.value.fullPath).toBe(address);
   });
 
-  it('opens the settings of the open workspace', async () => {
+  it.each([
+    ['Workspace settings', '/settings?tab=workspace'], ['System prompts', '/settings?tab=prompts'],
+  ])('opens the page %s of the settings', async (title, address) => {
     const { router } = await openSearch();
-    await fill(field(), 'workspace settings');
-    rowOf('Workspace settings').click();
+    await fill(field(), title.toLowerCase());
+    rowOf(title).click();
     await settle();
-    expect(router.currentRoute.value.fullPath).toBe('/settings?tab=workspace');
+    expect(router.currentRoute.value.fullPath).toBe(address);
   });
 
   it('finds pages and commands, and shows the keys that do the same', async () => {

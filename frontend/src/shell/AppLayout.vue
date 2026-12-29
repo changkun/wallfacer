@@ -16,7 +16,6 @@ import ChatWindow from '../chat/ChatWindow.vue';
 import { useChatWindowStore } from '../chat/chatWindow';
 import ProjectDialog from '../projects/ProjectDialog.vue';
 import { offerDictation } from '../recording/dictation';
-import SystemPromptsManager from '../settings/SystemPromptsManager.vue';
 import TaskDialogs from '../task/TaskDialogs.vue';
 import OpenBoardDialog from '../team/OpenBoardDialog.vue';
 import DockWorkspace from '../terminal/DockWorkspace.vue';
@@ -105,7 +104,6 @@ useShortcuts({
     <WhoseWorkspace />
     <ProjectDialog />
     <OpenBoardDialog />
-    <SystemPromptsManager v-model="ui.showSystemPrompts" />
     <ShortcutsDialog />
     <TaskDialogs />
     <EnlargedDiagram />

@@ -1,0 +1,56 @@
+<script setup lang="ts">
+// What Wallfacer tells its agents. Each text comes with Wallfacer until it is changed here; the
+// changed one is kept in a file of the settings folder.
+import { computed, ref } from 'vue';
+import { call } from '../stores/call';
+import { useConfigStore } from '../stores/config';
+import LoadState from '../ui/LoadState.vue';
+import { useResource } from '../ui/resource';
+import SettingsCard from '../ui/SettingsCard.vue';
+import PromptRow from './PromptRow.vue';
+import { useUnsaved } from './unsaved';
+
+/** In the order in which the work comes to them. */
+const NAMES: Record<string, string> = {
+  task_prompt_refine: 'Refine',
+  title: 'Title',
+  test_verification: 'Test',
+  conflict_resolution: 'Conflicts',
+  commit_message: 'Commit',
+  oversight: 'Summary',
+  spec_system_empty: 'Plan, no specs',
+  spec_system_nonempty: 'Plan',
+};
+const nameOf = (id: string) => NAMES[id] ?? id.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase());
+
+const prompts = useResource((signal) => call('GET /api/system-prompts', { signal }));
+const order = Object.keys(NAMES);
+const place = (id: string) => (order.indexOf(id) + order.length + 1) % (order.length + 1);
+const sorted = computed(() => [...(prompts.data.value ?? [])].sort((a, b) => place(a.name) - place(b.name)));
+
+/** What is typed and not saved, by the prompt. */
+const drafts = ref<Record<string, string | undefined>>({});
+useUnsaved(() => Object.values(drafts.value).some((text) => text !== undefined), 'Your changes to the prompts are lost.');
+
+const config = useConfigStore();
+const folder = computed(() => (sorted.value.some((p) => p.has_override) ? config.server?.prompts_dir : ''));
+</script>
+
+<template>
+  <LoadState :of="prompts" failed="The system prompts could not be loaded." :lines="8">
+    <SettingsCard title="System prompts" bare>
+      <PromptRow v-for="p in sorted" :key="p.name" v-model="drafts[p.name]" :of="p" :name="nameOf(p.name)" :reload="prompts.reload" />
+    </SettingsCard>
+    <p v-if="folder" class="prompts__place">Changed prompts are in {{ folder }}</p>
+  </LoadState>
+</template>
+
+<style scoped>
+.prompts__place {
+  margin: 0 14px;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+</style>

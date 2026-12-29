@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// How tasks run: what Wallfacer does by itself, how much at a time, whether the
-// computer stays awake for it, and the instructions it gives its agents.
+// How tasks run: what Wallfacer does by itself, how much at a time, and whether the
+// computer stays awake for it.
 import { computed } from 'vue';
 import type { EnvConfig } from '../api/types';
 import AutomationSwitches from '../board/AutomationSwitches.vue';
@@ -8,7 +8,6 @@ import { useAction } from '../ui/action';
 import AppSwitch from '../ui/AppSwitch.vue';
 import LoadState from '../ui/LoadState.vue';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
-import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useEnv } from './env';
 import NumberSetting from './NumberSetting.vue';
@@ -18,7 +17,6 @@ const workspace = useOpenWorkspaceStore();
 const workspaces = useWorkspacesStore();
 /** Whose a setting is that is not the same in all of them. */
 const whose = computed(() => (workspaces.workspaces.length > 1 ? `Workspace ${workspaces.activeName}` : ''));
-const ui = useUiStore();
 const { env, save } = useEnv();
 
 interface NumberRow { id: keyof EnvConfig; label: string; name?: string; min: number }
@@ -46,10 +44,6 @@ const saveNumber = (row: NumberRow) => (n: number) => save({ [row.id]: n });
         <NumberSetting v-for="row in LIMITS" :key="row.id" v-bind="row" :value="Number(value[row.id])" :save="saveNumber(row)" />
       </SettingsCard>
       <SettingsCard title="Agents">
-        <div class="row">
-          <span class="row-main"><span class="row-title">Prompts</span></span>
-          <span class="row-end"><button type="button" class="btn quiet" aria-label="Edit prompts" @click="ui.showSystemPrompts = true">Edit…</button></span>
-        </div>
         <div class="row">
           <span class="row-main"><span class="row-title">Prevent sleep</span></span>
           <AppSwitch class="row-end" :on="value.keep_awake" label="Prevent sleep" hide-label :busy="keeping.busy()" @change="keeping.run($event)" />

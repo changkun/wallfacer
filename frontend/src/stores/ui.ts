@@ -23,7 +23,6 @@ export const useUiStore = defineStore('ui', () => {
   }
   // The folder of a new workspace, while it is asked to whom that belongs.
   const folderToGive = ref('');
-  const showSystemPrompts = ref(false);
   // True while the server changes the workspace: the page still shows the old one.
   const switchingWorkspace = ref(false);
   // Below the phone breakpoint the navigation is a drawer.
@@ -55,7 +54,7 @@ export const useUiStore = defineStore('ui', () => {
 
   return {
     showPalette, paletteSeed, openPaletteWith,
-    showShortcuts, showWorkspaces, folderWanted, openFolder, folderToGive, showSystemPrompts,
+    showShortcuts, showWorkspaces, folderWanted, openFolder, folderToGive,
     switchingWorkspace, railOpen,
     newTask, editTaskId, lookFirst, handOverTaskId, openBoard, showTrash,
     dispatchedIds, markDispatched, consumeDispatched,

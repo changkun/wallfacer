@@ -8,7 +8,6 @@ import { usePrefsStore } from '../stores/prefs';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { wayBack } from '../ui/bar';
 import { useToastStore } from '../ui/toast';
-import { useUiStore } from '../stores/ui';
 import { alerts, aWorkspace, control, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, windowIs, wordsOf, type Answers } from '../../tests/page';
 import { settingsWith } from '../../tests/models';
 import { pagesOf } from '../../tests/settings';
@@ -132,12 +131,6 @@ it('has no setting of a workspace without one, and names the workspace when ther
   openWorkspace('');
   await nextTick();
   expect(cards()).toEqual(['Parallel', 'Agents', 'Review']);
-});
-
-it('opens the system prompts', async () => {
-  await open();
-  await press('Edit prompts');
-  expect(useUiStore().showSystemPrompts).toBe(true);
 });
 
 it('has its pages in groups at the side, each with an address of its own', async () => {
