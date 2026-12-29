@@ -108,7 +108,7 @@ func (c Copy) link() error {
 		if err != nil {
 			return err
 		}
-		if err := os.Rename(at, filepath.Join(aside, "git")); err != nil {
+		if err := wholefile.Rename(at, filepath.Join(aside, "git")); err != nil {
 			return err
 		}
 	}
