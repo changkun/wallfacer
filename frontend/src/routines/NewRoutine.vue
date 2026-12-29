@@ -10,15 +10,15 @@ const props = defineProps<{ /** What it begins with, such as an example. */ prom
 const emit = defineEmits<{ close: [] }>();
 
 const draft = useNewTaskStore();
-const before = { who: draft.who, begin: draft.form.begin, prompt: draft.form.prompt };
+const before = { who: draft.who, prompt: draft.form.prompt };
 draft.who = ME;
-draft.form.begin = 'repeat';
+const beginAsBefore = draft.beginAs('repeat');
 if (props.prompt) draft.form.prompt = props.prompt;
 
 // The next new task is one again, and an example takes no draft away, whether it was added or not used.
 onScopeDispose(() => {
   if (draft.who === ME) draft.who = before.who;
-  if (draft.form.begin === 'repeat') draft.form.begin = before.begin;
+  beginAsBefore();
   if (props.prompt && ['', props.prompt].includes(draft.form.prompt)) draft.form.prompt = before.prompt;
 });
 </script>

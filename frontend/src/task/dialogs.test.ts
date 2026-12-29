@@ -13,6 +13,7 @@ import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useToastStore } from '../ui/toast';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
+import NewRoutine from '../routines/NewRoutine.vue';
 import EditTaskDialog from './EditTaskDialog.vue';
 import NewTaskDialog from './NewTaskDialog.vue';
 import { useNewTaskStore } from './newTask';
@@ -402,6 +403,17 @@ describe('a new task', () => {
     toast.action!.run();
     await settle();
     expect(router.currentRoute.value.fullPath).toBe('/schedule?tab=routines');
+  });
+
+  it('can be a routine from the start, which is empty as long as nothing is written', async () => {
+    serve({ 'GET /api/flows': flows, 'GET /api/agents': [], 'POST /routines': {} });
+    const title = () => document.querySelector('[role="dialog"] h2')!.textContent;
+    await show(NewRoutine, { pinia });
+    expect(title()).toBe('New routine');
+    expect(() => control('Clear')).toThrow();
+    await fill(prompt(), 'Check the links');
+    await press('Clear');
+    expect([title(), textIn(prompt())]).toEqual(['New routine', '']);
   });
 
   describe('on a phone', () => {
