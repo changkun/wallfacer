@@ -88,6 +88,9 @@ func (x *taskRun) atDone(ctx context.Context, err error) error {
 	defer cancel()
 	_, leave := x.r.working.join(x.id, &workingAgent{stop: cancel})
 	defer leave()
+	if x.r.isStopped(x.id) {
+		return nil
+	}
 
 	task, err := x.read()
 	if err != nil {

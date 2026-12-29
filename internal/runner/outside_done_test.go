@@ -380,9 +380,14 @@ func TestDone_AHookIsStopped(t *testing.T) {
 	if got := b.task(task); got.Status != store.TaskStatusInProgress || outcomes(got) != "Slow: " {
 		t.Errorf("while the hook runs the task is %s with %s", got.Status, outcomes(got))
 	}
+	if err := b.store.StopTurn(t.Context(), task.ID); err != nil {
+		t.Fatal(err)
+	}
 	b.StopAgents(task.ID)
 	b.settle()
-	wantWaits(t, b.task(task), "Slow: stopped")
+	if got := b.task(task); got.Status != store.TaskStatusWaiting || !got.IsStopped() || outcomes(got) != "Slow: stopped" {
+		t.Errorf("the task is %s with %s", got.Status, outcomes(got))
+	}
 
 	other := b.begin()
 	b.RunBackground(other.ID)

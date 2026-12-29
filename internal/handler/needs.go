@@ -224,14 +224,14 @@ func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) stop {
 	}
 	hook, held := t.NotPassed()
 	switch ready, _ := b.readyToSubmit(t); {
-	case held && hook.Outcome == hooks.Failed:
-		return stop{why: "“" + hook.Name + "” failed", do: "Have the agent fix it, or accept the work"}
-	case held:
-		return stop{why: "“" + hook.Name + "” did not finish", do: "Run it again, or review the work yourself"}
 	case t.FailureCategory == store.FailureCategorySilent:
 		return stop{why: "The agent did not respond and was stopped", do: "Send it a message to continue"}
 	case t.IsStopped():
 		return stop{why: "You stopped the agent", do: "Send it a message to continue"}
+	case held && hook.Outcome == hooks.Failed:
+		return stop{why: "“" + hook.Name + "” failed", do: "Have the agent fix it, or accept the work"}
+	case held:
+		return stop{why: "“" + hook.Name + "” did not finish", do: "Run it again, or review the work yourself"}
 	case ready && b.lacksReview(t, true):
 		return stop{why: "The work is not reviewed yet", do: "Have it reviewed"}
 	case ready && t.Evidence.NotChecked > 0:
