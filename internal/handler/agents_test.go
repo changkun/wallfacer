@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/agents"
@@ -15,8 +16,8 @@ import (
 )
 
 // TestListAgents_ReturnsBuiltins asserts every built-in role shows up
-// with a non-empty slug and title, and that heavy-weight agents declare
-// the workspace.write capability so UI consumers can warn users.
+// with a non-empty slug and title, and that the one that does a task
+// may change files.
 func TestListAgents_ReturnsBuiltins(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
@@ -51,21 +52,8 @@ func TestListAgents_ReturnsBuiltins(t *testing.T) {
 		}
 		bySlug[a.Slug] = a
 	}
-	for _, slug := range []string{"impl", "test"} {
-		row, ok := bySlug[slug]
-		if !ok {
-			t.Fatalf("%s missing from list", slug)
-		}
-		hasWrite := false
-		for _, c := range row.Capabilities {
-			if c == agents.CapWorkspaceWrite {
-				hasWrite = true
-			}
-		}
-		if !hasWrite {
-			t.Errorf("%s: expected %q in capabilities, got %v",
-				slug, agents.CapWorkspaceWrite, row.Capabilities)
-		}
+	if impl := bySlug[agents.Implementation.Slug]; !slices.Contains(impl.Capabilities, agents.CapWorkspaceWrite) || impl.EveryTask {
+		t.Errorf("%+v, want one that changes files and can be in a workflow", impl)
 	}
 }
 

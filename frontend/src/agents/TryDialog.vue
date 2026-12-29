@@ -1,20 +1,24 @@
 <script setup lang="ts">
 // Has a workflow or an agent work on something at once. It becomes a task like any other.
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { fileSource } from '../chat/mentions';
+import { PHONE, useMedia } from '../lib/useSize';
 import { inProject, useProjectsStore } from '../projects/projects';
 import { call } from '../stores/call';
 import { useTaskStore } from '../stores/tasks';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
+import AtFoot from '../ui/AtFoot.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
-import { hint } from '../ui/shortcuts';
+import { isSubmit } from '../ui/shortcuts';
+import SubmitButton from '../ui/SubmitButton.vue';
 
 const props = defineProps<{ workflow: string; name: string }>();
 const emit = defineEmits<{ close: []; started: [task: string] }>();
 
 const projects = useProjectsStore();
 const tasks = useTaskStore();
+const phone = useMedia(PHONE);
 const text = ref('');
 const field = ref<InstanceType<typeof MarkdownField> | null>(null);
 
@@ -23,11 +27,12 @@ const making = useAction(async () => {
   tasks.put(made);
   emit('started', made.id);
 }, { failed: 'The task was not started.', inline: true });
+const idle = computed(() => !text.value.trim() || making.busy());
 async function start() {
   if (text.value.trim()) await making.run();
 }
 function onKeydown(e: KeyboardEvent) {
-  if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey) || e.defaultPrevented) return;
+  if (!isSubmit(e)) return;
   e.preventDefault();
   void start();
 }
@@ -35,10 +40,15 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <AppDialog open :title="`Try “${name}”`" :initial-focus="() => field?.element()" @close="emit('close')">
-    <div @keydown="onKeydown"><MarkdownField ref="field" v-model="text" :rows="5" label="Prompt" placeholder="Describe the task" :sources="[fileSource]" /></div>
-    <template #foot>
+    <AtFoot v-slot="{ there }">
+      <p v-if="there" class="try__error" role="alert">{{ making.error.value }}</p>
+      <MarkdownField ref="field" v-model="text" :bare="there" :rows="there ? 3 : 5" label="Prompt" placeholder="Describe the task" :sources="[fileSource]" @keydown="onKeydown">
+        <SubmitButton v-if="there" :disabled="idle" @click="start">{{ making.busy() ? 'Starting…' : 'Start' }}</SubmitButton>
+      </MarkdownField>
+    </AtFoot>
+    <template v-if="!phone" #foot>
       <p class="try__error" role="alert">{{ making.error.value }}</p>
-      <button type="button" class="btn" :disabled="!text.trim() || making.busy()" :title="hint('submit')" @click="start">{{ making.busy() ? 'Starting…' : 'Start' }}</button>
+      <SubmitButton :disabled="idle" @click="start">{{ making.busy() ? 'Starting…' : 'Start' }}</SubmitButton>
     </template>
   </AppDialog>
 </template>

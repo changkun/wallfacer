@@ -28,7 +28,7 @@ func TestBuiltinRegistry_ImplementReferencesRealAgents(t *testing.T) {
 // A slug that names no flow any more stands for the usual one.
 func TestRegistry_For(t *testing.T) {
 	reg := NewRegistry(append(NewBuiltinRegistry().List(), Flow{Slug: "mine", Steps: []Step{{AgentSlug: "a"}}})...)
-	for slug, want := range map[string]string{"mine": "mine", "agent/test": "agent/test", "": Usual, "deleted": Usual} {
+	for slug, want := range map[string]string{"mine": "mine", "agent/any": "agent/any", "": Usual, "deleted": Usual} {
 		if got := reg.For(slug); got.Slug != want || len(got.Steps) == 0 {
 			t.Errorf("%q is %+v, want %q", slug, got, want)
 		}

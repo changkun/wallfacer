@@ -5,6 +5,7 @@
 import { computed, nextTick, ref, shallowRef } from 'vue';
 import { ApiError } from '../api/client';
 import type { Task } from '../api/types';
+import { PHONE, useMedia } from '../lib/useSize';
 import { call } from '../stores/call';
 import { useTaskStore } from '../stores/tasks';
 import { useAction } from '../ui/action';
@@ -13,7 +14,7 @@ import ChangedElsewhere from '../ui/ChangedElsewhere.vue';
 import { useDialogStore } from '../ui/dialog';
 import MarkdownText from '../ui/MarkdownText.vue';
 import { bringIntoView } from '../ui/motion';
-import { hint } from '../ui/shortcuts';
+import SubmitButton from '../ui/SubmitButton.vue';
 import { changesOf, formOf, problemOf, type TaskForm as Form } from './taskForm';
 import TaskForm from './TaskForm.vue';
 
@@ -22,6 +23,7 @@ const emit = defineEmits<{ close: [] }>();
 
 const tasks = useTaskStore();
 const dialog = useDialogStore();
+const phone = useMedia(PHONE);
 
 type Text = Pick<Form, 'prompt' | 'criteria'>;
 const before = ref(formOf(props.task));
@@ -52,6 +54,7 @@ async function send(): Promise<boolean> {
   }
 }
 const saving = useAction(async () => { if (await send()) emit('close'); }, { failed: 'The task was not saved.', inline: true });
+const idle = computed(() => !changed.value || !!other.value || saving.busy());
 function save() {
   if (problem.value || other.value) return;
   if (changed.value) void saving.run();
@@ -68,7 +71,7 @@ const mayLeave = () => !changed.value || dialog.discard('Your changes to this ta
 </script>
 
 <template>
-  <AppDialog open title="Edit task" size="wide" :before-close="mayLeave" :initial-focus="() => fields?.prompt()" @close="emit('close')">
+  <AppDialog open title="Edit task" size="wide" sheet :before-close="mayLeave" :initial-focus="() => fields?.prompt()" @close="emit('close')">
     <ChangedElsewhere v-if="other" ref="choice" of="task" class="edit-task__other" @mine="choose(false)" @other="choose(true)">
       <MarkdownText v-if="other.prompt !== undefined" :text="other.prompt" />
       <template v-if="other.criteria !== undefined">
@@ -76,12 +79,13 @@ const mayLeave = () => !changed.value || dialog.discard('Your changes to this ta
         <MarkdownText :text="other.criteria || 'None'" />
       </template>
     </ChangedElsewhere>
-    <TaskForm ref="fields" v-model="form" :task-id="task.id" @submit="save" />
-    <template #foot>
+    <TaskForm ref="fields" v-model="form" :task-id="task.id" at-foot @submit="save">
+      <template #error><p class="edit-task__error" role="alert">{{ saving.error.value }}</p></template>
+      <template #send><SubmitButton :problem="problem" :disabled="idle" @click="save">{{ saving.busy() ? 'Saving…' : 'Save' }}</SubmitButton></template>
+    </TaskForm>
+    <template v-if="!phone" #foot>
       <p v-if="saving.error.value" class="edit-task__error" role="alert">{{ saving.error.value }}</p>
-      <button type="button" class="btn" :disabled="!!problem || !changed || !!other || saving.busy()" :title="problem || hint('submit')" @click="save">
-        {{ saving.busy() ? 'Saving…' : 'Save' }}
-      </button>
+      <SubmitButton :problem="problem" :disabled="idle" @click="save">{{ saving.busy() ? 'Saving…' : 'Save' }}</SubmitButton>
     </template>
   </AppDialog>
 </template>

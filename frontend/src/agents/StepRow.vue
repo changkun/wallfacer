@@ -1,10 +1,7 @@
 <script setup lang="ts">
-// An agent in the list of a workflow, as a row. A press opens its settings in the row, or its
-// page where the workflow cannot be changed.
+// An agent in the list of a workflow, as a row. A press opens in it what there is to set.
 import { computed } from 'vue';
-import { RouterLink } from 'vue-router';
 import type { Agent } from '../api/types';
-import { agentLink } from '../lib/links';
 import AppIcon from '../ui/AppIcon.vue';
 import MarkTile from '../ui/MarkTile.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
@@ -12,36 +9,34 @@ import { markOf } from './marks';
 import type { AgentState } from './run';
 import { agentOf, type Step } from './workflow';
 
-const props = withDefaults(defineProps<{
+const props = defineProps<{
   step: Step;
   /** Its definition, if there still is one. */
   agent?: Agent;
-  /** Whether its settings are shown. Without it, they cannot be changed. */
-  open?: boolean | undefined;
+  /** Whether its settings are shown. */
+  open: boolean;
   /** Others are beside it, so there is room for its name only. */
   shares?: boolean;
   /** How it did in the run that is shown. */
   state?: AgentState;
-}>(), { agent: undefined, open: undefined, state: undefined });
+}>();
 const emit = defineEmits<{ toggle: [] }>();
 
-const fixed = computed(() => props.open === undefined);
-const control = computed(() => (fixed.value ? { is: RouterLink, to: agentLink(props.step.agent) } : { is: 'button', type: 'button', 'aria-expanded': props.open }));
 /** What there is to say of it in grey. */
 const about = computed(() => (props.state ? [props.state.label, props.state.numbers].filter(Boolean).join(' · ') : props.step.optional ? 'Optional' : ''));
 </script>
 
 <template>
-  <component v-bind="control" :is="control.is" class="step-row" @click="!fixed && emit('toggle')">
+  <button type="button" class="step-row" :aria-expanded="open" @click="emit('toggle')">
     <MarkTile v-bind="markOf(agent, agentOf(step))" :size="24" />
     <span class="step-row__words" :class="{ 'step-row__words--shares': shares }">
       <span class="step-row__name">{{ agentOf(step) }}</span>
-      <span v-if="!step.name" class="step-row__missing">Agent not found</span>
+      <span v-if="!step.name" class="step-row__missing">Not found</span>
       <span v-else-if="!shares && agent?.description" class="step-row__about">{{ agent.description }}</span>
     </span>
     <span v-if="about" class="step-row__state"><StateGlyph v-if="state" :glyph="state.glyph" label="" :size="13" /> {{ about }}</span>
-    <AppIcon :name="fixed ? 'chevron-right' : open ? 'chevron-up' : 'chevron-down'" class="step-row__way" :size="13" />
-  </component>
+    <AppIcon :name="open ? 'chevron-up' : 'chevron-down'" class="step-row__way" :size="13" />
+  </button>
 </template>
 
 <style scoped>
@@ -61,7 +56,6 @@ const about = computed(() => (props.state ? [props.state.label, props.state.numb
   font: inherit;
   font-size: var(--fs-base);
   text-align: left;
-  text-decoration: none;
   cursor: pointer;
 }
 .step-row:hover {

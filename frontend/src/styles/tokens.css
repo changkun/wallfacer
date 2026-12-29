@@ -107,8 +107,8 @@
   /* Ink. --ink, --ink-2 and --ink-3 are for text and clear WCAG AA on every
      surface of every palette, also on the fill of an open row (the design-system
      test holds them to it).
-     --ink-4 is for marks and lines, never for words: a placeholder and the name of a
-     control that cannot be pressed are read too, and have --ink-3. */
+     --ink-4 is for marks and lines, never for words: a placeholder is read too and has
+     --ink-3, and the name of a control that cannot be pressed has --ink-off. */
   --ink: #17171a;
   --ink-2: #4b4b52;
   --ink-3: #5c5c64;
@@ -195,6 +195,8 @@
   --tint-amber: color-mix(in srgb, var(--warn) 18%, transparent);
   --tint-red: color-mix(in srgb, var(--err) 14%, transparent);
   --tint-neutral: color-mix(in srgb, var(--ink) 7%, transparent);
+  /* The ink of what cannot be pressed now: as pale as words can be that are still read. */
+  --ink-off: color-mix(in srgb, var(--ink) 62%, var(--bg));
 
   --accent-ink: color-mix(in srgb, var(--accent) 70%, var(--ink));
   --ok-ink: color-mix(in srgb, var(--ok) 60%, var(--ink));

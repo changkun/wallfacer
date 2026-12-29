@@ -27,7 +27,8 @@ const legs = computed(() => legsOf(stages.value, props.how));
 const offered = computed(() => [...props.agents.values()].filter((a) => !stages.value.flat().some((s) => s.agent === a.slug)));
 const add = (agent: string, at: number) => { stages.value = added(stages.value, props.agents.get(agent)!, at); };
 
-const open = ref('');
+/** One that comes with Wallfacer has a single step, and shows at once what that is. */
+const open = ref(props.builtin ? stages.value[0]?.[0]?.agent ?? '' : '');
 const opened = (leg: Leg) => leg.steps.find((s) => s.agent === open.value);
 const toggle = (agent: string) => { open.value = open.value === agent ? '' : agent; };
 /** Where an agent that is put in before this place comes. In a fixed order each has its stage. */
@@ -47,12 +48,12 @@ const backs = (leg: Leg) => leg.steps.flatMap((s) => {
       <li class="card" :class="{ 'steps__parts': leg.handedOut }">
         <div class="steps__beside" :class="{ 'steps__beside--several': leg.steps.length > 1 }">
           <StepRow
-            v-for="s in leg.steps" :key="s.agent" :step="s" :agent="agents.get(s.agent)" :open="builtin ? undefined : open === s.agent" :shares="leg.steps.length > 1"
+            v-for="s in leg.steps" :key="s.agent" :step="s" :agent="agents.get(s.agent)" :open="open === s.agent" :shares="leg.steps.length > 1"
             :state="states?.[s.agent]" @toggle="toggle(s.agent)"
           />
         </div>
         <p v-for="back in backs(leg)" :key="back" class="steps__back"><AppIcon name="up" :size="13" /> {{ back }}</p>
-        <StepSettings v-if="!builtin && opened(leg)" v-model="stages" :step="opened(leg)!" :agent="agents.get(open)" :how="how" />
+        <StepSettings v-if="opened(leg)" v-model="stages" :step="opened(leg)!" :agent="agents.get(open)" :how="how" :fixed="builtin" />
       </li>
     </template>
     <li class="steps__between"><StepAdd v-if="canAddAt(legs.length)" :agents="offered" :first="!legs.length" @add="add($event, placeAt(legs.length))" /></li>

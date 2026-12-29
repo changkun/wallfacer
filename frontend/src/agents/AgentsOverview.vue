@@ -1,13 +1,13 @@
 <script setup lang="ts">
 // Who does the work: the workflow that takes new tasks, with what each of its agents is at now,
-// then the other workflows and all agents.
+// then the other workflows and the person's own agents.
 import { computed } from 'vue';
 import type { Agent, Flow } from '../api/types';
 import { agentLink, newLink, workflowLink } from '../lib/links';
 import { useTaskStore } from '../stores/tasks';
 import MarkTile from '../ui/MarkTile.vue';
 import PageFrame from '../ui/PageFrame.vue';
-import { aloneIn, flowOf, USUAL } from './definitions';
+import { aloneIn, flowOf, ownAgents, USUAL } from './definitions';
 import LastRun from './LastRun.vue';
 import { markOf } from './marks';
 import OverviewRow from './OverviewRow.vue';
@@ -29,8 +29,7 @@ const known = computed(() => new Map(props.agents.map((a) => [a.slug, a])));
 const takes = computed(() => flowOf(props, props.usual) ?? flowOf(props, USUAL));
 const lastRun = computed(() => takes.value && lastRunOf(tasks.tasks, takes.value.slug));
 const others = computed(() => props.flows.filter((f) => f !== takes.value));
-/** Those that a workflow can have. */
-const workers = computed(() => props.agents.filter((a) => !a.every_task));
+const own = computed(() => ownAgents(props.agents));
 
 const linkOf = ({ slug }: Flow) => (aloneIn(slug) ? agentLink(aloneIn(slug)) : workflowLink(slug));
 </script>
@@ -53,8 +52,9 @@ const linkOf = ({ slug }: Flow) => (aloneIn(slug) ? agentLink(aloneIn(slug)) : w
       </ul>
     </PageSection>
     <PageSection title="All agents" :add="{ label: 'New agent', to: newLink('agent') }">
-      <ul class="card rows overview__rows">
-        <OverviewRow v-for="a in workers" :key="a.slug" :to="agentLink(a.slug)" :name="a.title || a.slug" :run="lastRunOfAgent(tasks.tasks, a.slug)">
+      <p v-if="!own.length" class="overview__none">No agents yet</p>
+      <ul v-else class="card rows overview__rows">
+        <OverviewRow v-for="a in own" :key="a.slug" :to="agentLink(a.slug)" :name="a.title || a.slug" :run="lastRunOfAgent(tasks.tasks, a.slug)">
           <template #mark><MarkTile v-bind="markOf(a, a.title || a.slug)" :size="24" /></template>
           {{ a.description }}
         </OverviewRow>
@@ -68,6 +68,11 @@ const linkOf = ({ slug }: Flow) => (aloneIn(slug) ? agentLink(aloneIn(slug)) : w
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.overview__none {
+  margin: 0;
+  font-size: var(--fs-base);
+  color: var(--ink-3);
 }
 .takes {
   position: relative;

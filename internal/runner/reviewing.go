@@ -74,10 +74,15 @@ func (r *Runner) review(ctx context.Context, t taskRecord, task *store.Task, hoo
 // set. A file that the person has not answered to has no say in it.
 func (r *Runner) reviewBy(ctx context.Context, task *store.Task, method hooks.Method) (hooks.Hook, error) {
 	h := r.homeOf(task.ID)
+	choices := r.choicesOf(h)
 	for _, folder := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
-		of, err := r.hooksFor(ctx, h, task, folder, hooks.Landing)
+		file, err := r.hookFileToJudge(ctx, h, task, folder)
+		if err != nil {
+			return hooks.Hook{}, err
+		}
+		of, err := r.hookFiles.At(choices, folder, file, hooks.Landing)
 		if _, held := errors.AsType[*hookfile.Held](err); held {
-			of = r.choicesOf(h).Hooks[hooks.Landing]
+			of = choices.Hooks[hooks.Landing]
 		} else if err != nil {
 			return hooks.Hook{}, err
 		}

@@ -16,27 +16,28 @@ import (
 func TestCreateFlow_KeepsAllOfIt(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
+	makeJudge(t, h)
 	for name, tc := range map[string]struct {
 		body string
 		want FlowResponse
 	}{
 		"in order": {
-			`{"slug":"checked","name":"Checked","description":"D","steps":[{"agent_slug":"impl"},{"agent_slug":"test","back_to":"impl","at_most":2,"input_from":"impl","optional":true}]}`,
+			`{"slug":"checked","name":"Checked","description":"D","steps":[{"agent_slug":"impl"},{"agent_slug":"judge","back_to":"impl","at_most":2,"input_from":"impl","optional":true}]}`,
 			FlowResponse{Slug: "checked", Name: "Checked", Description: "D", Steps: []StepResponse{
 				{AgentSlug: "impl", AgentName: "Implementation"},
-				{AgentSlug: "test", AgentName: "Testing", Optional: true, InputFrom: "impl", BackTo: "impl", AtMost: 2},
+				{AgentSlug: "judge", AgentName: "The Judge", Optional: true, InputFrom: "impl", BackTo: "impl", AtMost: 2},
 			}},
 		},
 		"the task alone": {
-			`{"slug":"fresh","name":"Fresh","steps":[{"agent_slug":"impl"},{"agent_slug":"test","task_only":true}]}`,
+			`{"slug":"fresh","name":"Fresh","steps":[{"agent_slug":"impl"},{"agent_slug":"judge","task_only":true}]}`,
 			FlowResponse{Slug: "fresh", Name: "Fresh", Steps: []StepResponse{
-				{AgentSlug: "impl", AgentName: "Implementation"}, {AgentSlug: "test", AgentName: "Testing", TaskOnly: true},
+				{AgentSlug: "impl", AgentName: "Implementation"}, {AgentSlug: "judge", AgentName: "The Judge", TaskOnly: true},
 			}},
 		},
 		"handing on": {
-			`{"slug":"mesh","name":"Mesh","dynamic":true,"topology":"mesh","max_handoff_depth":4,"steps":[{"agent_slug":"impl"},{"agent_slug":"test"}]}`,
+			`{"slug":"mesh","name":"Mesh","dynamic":true,"topology":"mesh","max_handoff_depth":4,"steps":[{"agent_slug":"impl"},{"agent_slug":"judge"}]}`,
 			FlowResponse{Slug: "mesh", Name: "Mesh", Dynamic: true, Topology: "mesh", MaxHandoffDepth: 4, Steps: []StepResponse{
-				{AgentSlug: "impl", AgentName: "Implementation"}, {AgentSlug: "test", AgentName: "Testing"},
+				{AgentSlug: "impl", AgentName: "Implementation"}, {AgentSlug: "judge", AgentName: "The Judge"},
 			}},
 		},
 	} {

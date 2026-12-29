@@ -34,9 +34,8 @@ const STORES = [
   { value: 'keyring', label: 'System keyring' },
 ];
 
-const choosing = useAction((patch: EnvChange) => save(patch), {
-  failed: 'The setting was not saved.', inline: true, key: (patch) => Object.keys(patch)[0],
-});
+const choosing = useAction((model: string) => save({ model }), { failed: 'The setting was not saved.', inline: true });
+const moving = useAction((to: string) => save({ secret_store: to as EnvChange['secret_store'] }), { failed: 'The setting was not saved.', inline: true });
 </script>
 
 <template>
@@ -45,7 +44,7 @@ const choosing = useAction((patch: EnvChange) => save(patch), {
       <div class="row">
         <span class="row-main"><span class="row-title">Default</span></span>
         <span class="row-end">
-          <ModelField framed :model-value="value.model" label="Default model" none="First connected account" :disabled="choosing.busy('model')" @update:model-value="choosing.run({ model: $event })" />
+          <ModelField framed :model-value="value.model" label="Default model" none="First connected account" :disabled="choosing.busy()" @update:model-value="choosing.run" />
         </span>
       </div>
       <template v-for="m in OTHERS" :key="m.id">
@@ -55,17 +54,13 @@ const choosing = useAction((patch: EnvChange) => save(patch), {
     </SettingsCard>
     <SettingsCard title="Accounts">
       <AccountRow v-for="a in ACCOUNTS" :key="a.id" v-model="drafts" :of="a" :env="value" :save="save" :reload="env.reload" />
-    </SettingsCard>
-    <SettingsCard title="Keys" bare>
       <div class="row">
         <span class="row-main"><span class="row-title">Keys</span></span>
         <span class="row-end">
-          <AppSelect
-            :model-value="value.secret_store" :options="STORES" aria-label="Keys" :disabled="choosing.busy('secret_store')"
-            @update:model-value="choosing.run({ secret_store: $event as 'file' | 'keyring' })"
-          />
+          <AppSelect :model-value="value.secret_store" :options="STORES" aria-label="Keys" :disabled="moving.busy()" @update:model-value="moving.run" />
         </span>
       </div>
+      <p v-if="moving.error.value" class="row models__error" role="alert">{{ moving.error.value }}</p>
     </SettingsCard>
   </LoadState>
 </template>
