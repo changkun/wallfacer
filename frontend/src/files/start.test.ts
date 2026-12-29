@@ -68,6 +68,13 @@ it('names the folder of a file where the workspace has several', async () => {
   expect(textsIn(section('Changed')!)).toContain('hours.ts app/src');
 });
 
+it('has one of the two alone', async () => {
+  touched = [];
+  await open();
+  expect([section('Pages') !== undefined, section('Changed')]).toEqual([true, undefined]);
+  expect(textsIn(start()!)).not.toContain('appears here');
+});
+
 it('says what comes here while there is nothing, and why something could not be loaded', async () => {
   pages = [];
   touched = [];

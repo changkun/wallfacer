@@ -932,6 +932,15 @@
       ]
     },
     {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/whiteboards/{id}/beside",
+      "name": "SaveDrawingBeside",
+      "description": "Save another version of a drawing as one of its own. Its name is that of the drawing with a number. If-Match names the version that it goes on from.",
+      "tags": [
+        "whiteboard"
+      ]
+    },
+    {
       "method": "PATCH",
       "pattern": "/api/o/{org}/w/{workspace}/whiteboards/{id}",
       "name": "RenameDrawing",

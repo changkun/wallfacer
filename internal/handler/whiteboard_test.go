@@ -64,6 +64,36 @@ func TestDrawing_InTwoWindows(t *testing.T) {
 	wantResponse(t, saveDrawing(t, b, whiteboard.First, `{"elements":["diamond","ellipse"]}`, now.Header().Get("ETag")), http.StatusOK, "")
 }
 
+// A window that cannot bring both together saves its own version beside the other.
+func TestDrawing_BesideAnother(t *testing.T) {
+	t.Parallel()
+	b := newTestHandler(t)
+	wantResponse(t, saveDrawing(t, b, whiteboard.First, `{"elements":["diamond"]}`, ""), http.StatusOK, "")
+	beside := func(id, scene string) *httptest.ResponseRecorder {
+		return callRoute(t, b.SaveDrawingBeside, http.MethodPost, "/", scene, "id", id)
+	}
+	made := beside(whiteboard.First, `{"elements":["ellipse"]}`)
+	wantResponse(t, made, http.StatusCreated, `"Drawing 1 2"`)
+	var d whiteboard.Drawing
+	if err := json.Unmarshal(made.Body.Bytes(), &d, jsonopt.Read); err != nil || d.Beside != whiteboard.First {
+		t.Fatalf("the answer is %s (%v)", made.Body, err)
+	}
+	wantResponse(t, getDrawing(t, b, d.ID), http.StatusOK, "ellipse")
+	wantResponse(t, getDrawing(t, b, whiteboard.First), http.StatusOK, "diamond")
+	// What was drawn after that goes into the same one.
+	more := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"elements":["ellipse","text"]}`))
+	more.SetPathValue("id", whiteboard.First)
+	more.Header.Set("If-Match", getDrawing(t, b, d.ID).Header().Get("ETag"))
+	rec := httptest.NewRecorder()
+	b.SaveDrawingBeside(rec, more)
+	wantResponse(t, rec, http.StatusCreated, `"Drawing 1 2"`)
+	wantResponse(t, getDrawing(t, b, d.ID), http.StatusOK, "text")
+	wantResponse(t, beside(whiteboard.First, "{}"), http.StatusCreated, `"Drawing 1 3"`)
+
+	wantResponse(t, beside("other", "{}"), http.StatusNotFound, "drawing_not_found")
+	wantResponse(t, beside(whiteboard.First, ""), http.StatusBadRequest, "drawing_empty")
+}
+
 func TestDrawings_OfAWorkspace(t *testing.T) {
 	t.Parallel()
 	first, m, _ := newTestHandlerWithRealWorkspaceManager(t)

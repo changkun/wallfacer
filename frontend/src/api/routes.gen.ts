@@ -881,6 +881,10 @@ export interface Routes {
   'PUT /whiteboards/{id}': {
     answer: Saved;
   };
+  /** Save another version of a drawing as one of its own. Its name is that of the drawing with a number. If-Match names the version that it goes on from. */
+  'POST /whiteboards/{id}/beside': {
+    answer: Drawing;
+  };
   /** Give a drawing another name. */
   'PATCH /whiteboards/{id}': {
     body: {

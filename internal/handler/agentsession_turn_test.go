@@ -36,6 +36,7 @@ import (
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
+	"latere.ai/x/wallfacer/internal/whiteboard"
 	"latere.ai/x/wallfacer/internal/workspace"
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
@@ -463,12 +464,76 @@ func TestAgentTurn_WritesAPage(t *testing.T) {
 		if told := strings.Count(asked.Prompt, f.h.pages().Tell()); told != 1-i {
 			t.Errorf("message %d says %d times where pages go: %q", i+1, told, asked.Prompt)
 		}
-		if !slices.Equal(asked.Writable, []string{f.h.pages().Dir()}) {
-			t.Errorf("message %d may be answered with files in %v, want those of the pages", i+1, asked.Writable)
+		if !slices.Equal(asked.Writable, []string{f.h.pages().Dir(), f.drawings().Dir()}) {
+			t.Errorf("message %d may be answered with files in %v, want those of the pages and the drawings", i+1, asked.Writable)
 		}
 	}
 	if paths, _ := listPages(t, f.h); len(paths) != 1 {
 		t.Errorf("the workspace has the pages %v, want the one of the agent", paths)
+	}
+}
+
+// drawings are those that the agent of the only chat gets.
+func (f *turnFixture) drawings() *whiteboard.Copy {
+	return f.h.drawings().CopyFor(f.session.Sessions().ActiveID())
+}
+
+func (f *turnFixture) agentDraws(t *testing.T, scene string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(f.drawings().Dir(), whiteboard.First, "drawing.excalidraw"), []byte(scene), 0o644); err != nil {
+		t.Error(err)
+	}
+}
+
+// TestAgentTurn_ChangesADrawing tells the agent of a chat once where the drawings are, and gives
+// the console what it wrote there. The person has drawn in the same drawing during the second
+// message: both are there then, and the chat names the one of the person.
+func TestAgentTurn_ChangesADrawing(t *testing.T) {
+	t.Parallel()
+	const queue, larger, person = `{"elements":[{"id":"queue"}]}`, `{"elements":[{"id":"queue","width":300}]}`, `{"elements":[{"id":"queue"},{"id":"mine"}]}`
+	var f *turnFixture
+	f = newTurnFixture(t, []string{withSpecs(t, t.TempDir())},
+		scriptedTurn{stdout: agentReply("s1", "There is a queue now."), onLaunch: func() { f.agentDraws(t, queue) }},
+		scriptedTurn{stdout: agentReply("s1", "It is larger."), onLaunch: func() {
+			f.agentDraws(t, larger)
+			wantResponse(t, saveDrawing(t, f.h, whiteboard.First, person, ""), http.StatusOK, "")
+		}},
+		scriptedTurn{stdout: agentReply("s1", "Done."), onLaunch: func() { f.agentDraws(t, "{") }},
+	)
+	f.sendAccepted(t, map[string]any{"message": "Draw a queue"})
+	if got := getDrawing(t, f.h, whiteboard.First).Body.String(); got != queue {
+		t.Errorf("the drawing is %q, want what the agent drew", got)
+	}
+	f.sendAccepted(t, map[string]any{"message": "larger"})
+	if got := getDrawing(t, f.h, whiteboard.First).Body.String(); got != larger {
+		t.Errorf("the drawing is %q, want what the agent drew", got)
+	}
+	all, err := f.h.drawings().List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(all, func(d whiteboard.Drawing) bool { return d.Name == "Drawing 1 2" })
+	if i < 0 || getDrawing(t, f.h, all[i].ID).Body.String() != person {
+		t.Errorf("the drawings are %+v, want one with what the person drew", all)
+	}
+	f.sendAccepted(t, map[string]any{"message": "and red"})
+	if got := getDrawing(t, f.h, whiteboard.First).Body.String(); got != larger {
+		t.Errorf("the drawing is %q after the agent has broken it", got)
+	}
+
+	for i, asked := range f.agent.launches() {
+		if told := strings.Count(asked.Prompt, f.drawings().Tell()); told != max(0, 1-i) {
+			t.Errorf("message %d says %d times where drawings are: %q", i+1, told, asked.Prompt)
+		}
+	}
+	var notes []string
+	for _, m := range f.messages(t) {
+		if m.Role == "system" {
+			notes = append(notes, m.Content)
+		}
+	}
+	if want := []string{"Your changes to “Drawing 1” are in “Drawing 1 2”.", "The agent's change to “Drawing 1” cannot be opened. The drawing is as it was."}; !slices.Equal(notes, want) {
+		t.Errorf("the chat has the notes %q, want %q", notes, want)
 	}
 }
 
