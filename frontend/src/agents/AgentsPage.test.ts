@@ -210,7 +210,7 @@ test('a template, a copy and an empty form are left without a question until som
   await press('Agents');
   expect(useDialogStore().active).toBeNull();
   await press('New agent');
-  await press('Blank agent');
+  await press('Blank', section('Templates'));
   await press('Agents');
   expect(router.currentRoute.value.path).toBe('/agents');
 
@@ -230,7 +230,7 @@ test('what was written for a new agent is not left without a question', async ()
   expect(await answer(true)).toBe('This new agent will be lost.');
   await press('New agent');
   await fill(field('Purpose'), 'finds missing checks');
-  await press('Blank agent');
+  await press('Blank', section('Templates'));
   await press('Agents');
   await answer(false);
   expect(textIn(field('Instructions'))).toBe('finds missing checks');
@@ -245,7 +245,7 @@ test('on a phone the purpose of a new agent is written at the foot', async () =>
   await press('Generate');
   expect(server.sent('POST /agents/draft')).toEqual([{ purpose: 'finds missing checks' }]);
   expect(atFoot()[0].textContent).toContain('No agent is set up.');
-  await press('Blank agent');
+  await press('Blank', section('Templates'));
   expect(textIn(field('Instructions'))).toBe('finds missing checks');
 });
 
@@ -658,13 +658,13 @@ test('when no draft came, the reason is said and the words stay', async () => {
   await fill(field('Purpose'), 'finds missing checks');
   await press('Generate');
   expect(alerts()[0]).toBe('The agent was not generated. The model is not connected. Choose another one in Settings › Models.');
-  await press('Blank agent');
+  await press('Blank', section('Templates'));
   expect(textIn(field('Instructions'))).toBe('finds missing checks');
 });
 
 test('it asks before the page is left with an agent that is not saved', async () => {
   const { router } = await open('/agents/new/agent');
-  await press('Blank agent');
+  await press('Blank', section('Templates'));
   await fill(field('Name'), 'Half an agent');
   const leaving = router.push('/board');
   await settle();

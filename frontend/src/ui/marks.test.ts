@@ -14,6 +14,8 @@ it('a tile has the color of its name, and an icon or its first letter', async ()
   expect(letter.style.background).toBe(hueOf('écrans'));
   const icon = await draw(MarkTile, { name: 'Reviewer', icon: 'eye' });
   expect([icon.textContent, !!icon.querySelector('svg')]).toEqual(['', true]);
+  // What is nobody's name has no color of its own.
+  expect((await draw(MarkTile, { name: 'Blank', icon: 'add', quiet: true })).style.background).toBe('');
 });
 
 it('the size of a change is a bar and its numbers', async () => {
