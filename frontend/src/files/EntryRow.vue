@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// A file or a folder on a page of its own: its name, and one thing about it. All of the row
-// opens it.
+// A file or a folder in a list: its name, and one thing about it. All of the row opens it.
 import { RouterLink, type RouteLocationRaw } from 'vue-router';
 import AppIcon from '../ui/AppIcon.vue';
 import { fileIcon } from './fileIcon';
@@ -17,7 +16,7 @@ defineProps<{
 
 <template>
   <component :is="to ? RouterLink : 'button'" class="entry-row" v-bind="to ? { to } : { type: 'button' }">
-    <AppIcon :name="to ? 'folder' : fileIcon(name)" :size="16" />
+    <AppIcon :name="to ? 'folder' : fileIcon(name)" :size="14" />
     <span class="entry-row__name">{{ name }}</span>
     <span v-if="edited" class="entry-row__edited">Not saved</span>
     <span v-else-if="fact" class="entry-row__fact">{{ fact }}</span>
@@ -26,16 +25,16 @@ defineProps<{
 </template>
 
 <style scoped>
-/* Its ground reaches past the text, which stands at the edge of what is around it. */
+/* Its ground reaches past the text, which stands at the edge of what is around it. --out is how far. */
 .entry-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--out, 10px);
   box-sizing: border-box;
-  width: calc(100% + 20px);
-  height: max(34px, var(--touch));
-  margin: 0 -10px;
-  padding: 0 10px;
+  width: calc(100% + 2 * var(--out, 10px));
+  height: var(--h-control);
+  margin: 0 calc(-1 * var(--out, 10px));
+  padding: 0 var(--out, 10px);
   border: none;
   border-radius: var(--r-sm);
   background: none;
@@ -77,7 +76,6 @@ defineProps<{
   flex: none;
   margin-left: auto;
   color: var(--warn-ink);
-  font-size: var(--fs-sm);
 }
 .entry-row__on {
   margin-left: auto;

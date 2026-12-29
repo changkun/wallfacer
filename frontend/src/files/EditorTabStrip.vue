@@ -114,6 +114,7 @@ async function onKey(e: KeyboardEvent, id: string) {
   text-overflow: ellipsis;
 }
 .editor-tab__label--preview {
+  padding-right: 2px; /* the last letter leans over its room */
   font-style: italic;
 }
 .editor-tab__dot {

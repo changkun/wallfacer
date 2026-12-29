@@ -5,9 +5,9 @@ import { basename } from '../lib/paths';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
+import EntryRow from './EntryRow.vue';
 import { bestNames, loadFileNames, placesOf } from './fileNames';
 import { usePagesStore } from './pages';
-import PanelRow from './PanelRow.vue';
 
 const props = defineProps<{ words: string }>();
 const emit = defineEmits<{ choose: [folder: string, path: string] }>();
@@ -24,19 +24,19 @@ defineExpose({ chooseFirst: () => { const [first] = found.value; if (first) emit
   <section class="found-files" aria-label="Search results">
     <LoadState :of="names" failed="The files could not be loaded." :is-empty="() => !found.length">
       <template #empty><p class="found-files__none">No matching files.</p></template>
-      <template #default><PanelRow v-for="f in found" :key="f.path" :name="basename(f.name)" :facts="folderOf(f.name)" :more="f.path" @click="emit('choose', f.folder, f.path)" /></template>
+      <template #default><EntryRow v-for="f in found" :key="f.path" :name="basename(f.name)" :fact="folderOf(f.name)" :title="f.path" @click="emit('choose', f.folder, f.path)" /></template>
     </LoadState>
   </section>
 </template>
 
 <style scoped>
 .found-files {
-  padding: 6px;
+  --out: 8px;
+  padding: 0 16px 12px;
 }
 .found-files__none {
   margin: 0;
-  padding: 4px 8px;
+  padding: 4px 0;
   color: var(--ink-3);
-  font-size: var(--fs-base);
 }
 </style>
