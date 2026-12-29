@@ -480,6 +480,8 @@ const isNarrow = (page) => page.viewportSize().width <= 900;
 const row = (name) => (page) => (isNarrow(page)
   ? page.locator('.entry-row').filter({ has: page.getByText(name, { exact: true }) }).last()
   : page.getByRole('treeitem', { name, exact: true }).first()).click();
+/** The page of a commit that wrote several specs. */
+const aCommit = steps((page) => page.locator('.changes .ship-row').nth(1).click(), (page) => page.locator('.diff-file').first().waitFor());
 const openFile = steps(row('docs'), row('usage.md'));
 /** What can be done with a row is in its menu, which is there for the pointer, or in that of its page. */
 const inRow = (name, command) => async (page) => {
@@ -724,7 +726,8 @@ export const SCENES = {
   'shipping-releases': { at: '/shipping?tab=releases', before: onItsWay, open: press('v0.4.0') },
   'shipping-untested': { at: '/shipping', before: withoutGitHub, open: chooseIn('Commits', 'Untested') },
   'shipping-setup': { at: '/shipping?tab=setup', before: steps(withoutGitHub, releasesByTag), open: press(/^Merge/) },
-  'shipping-commit': { at: '/shipping', open: steps((page) => page.locator('.changes .ship-row').nth(1).click(), (page) => page.locator('.diff-file').first().waitFor()) },
+  'shipping-commit': { at: '/shipping', open: aCommit },
+  'shipping-commit-file': { at: '/shipping', open: steps(aCommit, (page) => page.locator('.diff-file').filter({ hasText: 'New' }).first().getByRole('button').click(), (page) => page.locator('.markdown-file').waitFor()) },
   'review-new': { at: REVIEW, before: toReview },
   'review-at-work': { at: REVIEW, before: isRead },
   review: { at: REVIEW, before: wasRead, open: press(/^The choice has no effect/) },
