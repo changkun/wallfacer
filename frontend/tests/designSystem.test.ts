@@ -111,7 +111,9 @@ describe('only bars are glass', () => {
   it('and is on the bars that a page scrolls beneath, nowhere else', () => {
     const users = walk(resolve(root, 'src'), '.vue').filter((f) => /\bfrost\b/.test(read(rel(f)).split(/<style[^>]*>/)[0])).map((f) => f.split('/').at(-1)).sort();
     expect(users).toEqual([
-      'BoardColumn.vue', 'BoardLanes.vue', 'BoardList.vue', 'ChatList.vue', 'ChatWindow.vue', 'ConversationView.vue', 'OfflineBar.vue', 'PageBar.vue', 'ReadingView.vue',
+      'BoardColumn.vue', 'BoardLanes.vue', 'BoardList.vue', 'BottomBar.vue', 'ChatList.vue', 'ChatWindow.vue', 'ConversationView.vue',
+      'FootPlace.vue', // the foot of a phone
+      'OfflineBar.vue', 'PageBar.vue', 'ReadingView.vue',
       'TaskDialog.vue', // the field for the message, over the end of each tab
     ]);
   });
@@ -253,6 +255,15 @@ describe('what a component may set by itself', () => {
   it('a small button is words or ink, never a frame', () => {
     const framed = walk(resolve(root, 'src'), '.vue').map(rel).filter((f) => /\bbtn (sm ghost|ghost sm)\b/.test(read(f)));
     expect(framed).toEqual([]);
+  });
+
+  // It stands after the rule for every pointer, so a height of its own would win over that of a phone.
+  it('what is higher for a finger is not lower than on a phone', () => {
+    const lower = [...walk(resolve(root, 'src'), '.vue'), ...walk(resolve(root, 'src'), '.css')].map(rel).filter((file) => {
+      const forFingers = read(file).split('@media (pointer: coarse) {').slice(1).map((after) => after.split('\n}')[0]!);
+      return forFingers.some((rules) => /(?<!-)\b(min-)?height: \d+px/.test(rules));
+    });
+    expect(lower).toEqual([]);
   });
 
   // The rules that name a token, as "file selector".

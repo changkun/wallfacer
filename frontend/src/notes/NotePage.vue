@@ -3,6 +3,8 @@
 import { watch } from 'vue';
 import { useRecorder } from '../recording/recorder';
 import { here } from '../stores/openWorkspace';
+import { NOTES } from '../lib/links';
+import { useOneThing } from '../ui/bar';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
 import { useKeptUp } from './keptUp';
@@ -10,6 +12,7 @@ import OpenNote from './OpenNote.vue';
 import { readNote, type Note } from './server';
 
 const props = defineProps<{ id: string }>();
+useOneThing(() => ({ label: 'All notes', to: NOTES }));
 const note = useResource((signal) => readNote(props.id, signal));
 useKeptUp(note.reload, () => [note.data.value?.write_up, note.data.value?.brief].some((written) => written?.state === 'writing' || written?.state === 'planned')
   || ['waiting', 'listening'].includes(note.data.value?.sound?.state ?? ''));

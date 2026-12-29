@@ -19,7 +19,7 @@ const signs = computed(() => signsOf(props.change));
 <template>
   <ShippingRow :name="change.title" :to="commitLink(folder, change.commit)" :fact="who.text" :person="who.person" :mark="ago(change.at, now)" :hint="dateTime(change.at, now)">
     <template v-if="signs.length || change.pull" #default><span class="activity-row">
-      <a v-if="change.pull && url" :href="`${url}/pull/${change.pull}`" target="_blank" rel="noopener" :aria-label="`#${change.pull} on GitHub`">#{{ change.pull }}</a>
+      <a v-if="change.pull && url" class="reach" :href="`${url}/pull/${change.pull}`" target="_blank" rel="noopener" :aria-label="`#${change.pull} on GitHub`">#{{ change.pull }}</a>
       <span v-else-if="change.pull">#{{ change.pull }}</span>
       <span v-for="sign in signs" :key="sign.name" class="activity-row__sign" role="img" :aria-label="sign.name" :title="sign.name" :style="{ color: sign.hue }"><AppIcon :name="sign.icon" :size="15" /></span>
     </span></template>

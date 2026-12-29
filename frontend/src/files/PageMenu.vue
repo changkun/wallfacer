@@ -5,7 +5,8 @@ import type { PageFile } from '../api/types';
 import { basename } from '../lib/paths';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
-import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
+import type { MenuItem } from '../ui/AppMenu.vue';
+import BarMenu from '../ui/BarMenu.vue';
 import { useDialogStore } from '../ui/dialog';
 import { useEditorTabsStore } from './editorTabs';
 import { usePagesStore } from './pages';
@@ -47,5 +48,5 @@ function pick(id: string) {
 </script>
 
 <template>
-  <AppMenu :items="items" :label="`More for “${basename(of.path)}”`" @select="pick" />
+  <BarMenu :items="items" :label="`More for “${basename(of.path)}”`" @select="pick" />
 </template>

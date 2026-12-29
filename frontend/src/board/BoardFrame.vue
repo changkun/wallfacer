@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // The place for the columns of a board. Where there is no room for all, they stand side by
-// side and snap, and a phone shows one at a time. A card that changes its place or its column
-// glides there; it is known by its attribute data-task.
-import { computed, ref } from 'vue';
+// side and snap, and a phone shows one at a time below the names of all. A card that changes
+// its place or its column glides there; it is known by its attribute data-task.
+import { computed, ref, watch } from 'vue';
 import { bringIntoView, useGlide, vMarker } from '../ui/motion';
 
 const props = defineProps<{
-  columns: { id: string; name: string; folded: boolean }[];
+  columns: { id: string; name: string; folded: boolean; shown: unknown[] }[];
   /** Changes with each change of the order of the cards. */
   order: string;
 }>();
@@ -23,14 +23,17 @@ function onScroll() {
 function goTo(i: number) {
   bringIntoView(grid.value?.children[i], { block: 'nearest', inline: 'start' });
 }
+
+const names = ref<HTMLElement | null>(null);
+watch(inView, (i) => bringIntoView(names.value?.children[i], { block: 'nearest', inline: 'center' }), { flush: 'post' });
 </script>
 
 <template>
   <div class="board">
-    <div ref="grid" class="board__columns" :style="{ '--columns': widths }" @scroll.passive="onScroll"><slot /></div>
-    <nav v-marker class="board__jump seg" aria-label="Columns">
-      <button v-for="(c, i) in columns" :key="c.id" type="button" :aria-current="inView === i ? 'true' : undefined" class="seg-btn" :class="{ on: inView === i }" @click="goTo(i)">{{ c.name }}</button>
+    <nav ref="names" v-marker class="board__names" aria-label="Columns">
+      <button v-for="(c, i) in columns" :key="c.id" type="button" :aria-current="inView === i ? 'true' : undefined" class="tab" :class="{ on: inView === i }" @click="goTo(i)">{{ c.name }}<span class="count">{{ c.shown.length }}</span></button>
     </nav>
+    <div ref="grid" class="board__columns" :style="{ '--columns': widths }" @scroll.passive="onScroll"><slot /></div>
   </div>
 </template>
 
@@ -54,7 +57,7 @@ function goTo(i: number) {
   overflow-x: auto;
   overscroll-behavior-y: contain;
 }
-.board__jump {
+.board__names {
   display: none;
 }
 @media (max-width: 768px) {
@@ -63,7 +66,7 @@ function goTo(i: number) {
     grid-auto-flow: column;
     grid-auto-columns: 100%;
     gap: calc(2 * var(--sp-3));
-    padding: var(--sp-3);
+    padding: 4px var(--sp-3) 0;
     scroll-padding-inline: var(--sp-3);
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
@@ -71,16 +74,19 @@ function goTo(i: number) {
   .board__columns > :slotted(*) {
     scroll-snap-align: start;
   }
-  .board__jump {
+  .board__names {
     display: flex;
     flex: none;
-    margin: 0 var(--sp-4) var(--sp-3);
+    gap: 2px;
+    margin: 0;
+    padding: 6px var(--sp-3) 0;
     overflow-x: auto;
+    scrollbar-width: none;
   }
-  .board__jump > button {
+  .board__names > button {
     flex: 1 0 auto;
+    padding: 0 9px;
     justify-content: center;
-    height: 32px;
   }
 }
 </style>

@@ -45,6 +45,7 @@
   --r-sm: 6px; /* controls, rows, notes */
   --r-lg: 10px; /* cards and menus */
   --r-xl: 12px; /* dialogs and the page */
+  --r-float: 16px; /* the bar at the foot of a phone */
   --r-pill: 999px; /* switches and bars that measure something */
 
   /* Space */
@@ -71,11 +72,18 @@
      line has one upper and one lower edge. A finger needs more than a pointer. */
   --h-control: 28px;
   --h-control-sm: 24px;
+  --touch: 0px; /* the least height of what a finger presses, on a phone */
 
   /* Chrome geometry */
   --rail-w: 228px;
   --rail-w-fold: 52px;
   --h-topbar: 46px;
+  /* The bar at the foot of a phone, and what is between it and the edge: the mark of the
+     system, with which one goes to another app, may lie half under it. */
+  --h-bottombar: 58px;
+  --foot-room: env(safe-area-inset-bottom, 0px); /* what a list leaves free at its end */
+  --foot-below: max(10px, env(safe-area-inset-bottom, 0px)); /* under what a person writes in, see FootPlace.vue */
+  --foot-gap: max(10px, calc(env(safe-area-inset-bottom, 0px) - 10px));
 
   /* Surfaces. What is nearer is lighter in both themes: the rail, a side list, the
      page, a card. The steps are wide enough that the grounds alone tell them
@@ -152,10 +160,11 @@
   --glass-dim: rgba(24, 26, 48, 0.24);
 }
 
-@media (max-width: 720px) {
+@media (max-width: 860px) {
   :root {
-    --h-control: 34px;
-    --h-control-sm: 34px;
+    --h-control: 40px;
+    --h-control-sm: 40px;
+    --touch: 40px;
   }
 }
 

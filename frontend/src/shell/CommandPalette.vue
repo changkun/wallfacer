@@ -3,6 +3,7 @@
 // closed. The field keeps the focus: the arrows move through the rows and the
 // types while the text can still be changed.
 import { computed, nextTick, ref, watch } from 'vue';
+import { useKeyboard } from '../lib/keyboard';
 import { isComposing } from '../ui/composing';
 import AppIcon from '../ui/AppIcon.vue';
 import { useLayer } from '../ui/layers';
@@ -25,6 +26,8 @@ const field = ref<HTMLInputElement | null>(null);
 const list = ref<HTMLElement | null>(null);
 const types = ref<InstanceType<typeof PaletteTypes> | null>(null);
 
+// Its end is not left beneath the keyboard of a phone.
+const { covers } = useKeyboard();
 const close = () => { ui.showPalette = false; };
 useLayer(panel, () => true, { modal: true, close, initialFocus: () => field.value });
 
@@ -110,7 +113,7 @@ function keepFocus(e: MouseEvent) {
           </div>
           <PaletteTypes ref="types" v-model="type" />
         </header>
-        <div ref="list" class="palette-body">
+        <div ref="list" class="palette-body" :style="covers ? { marginBottom: `${covers}px` } : undefined">
           <div id="palette-rows" role="grid" aria-label="Results">
             <div v-for="g in groups" :key="g.title" class="palette-group" role="rowgroup" :aria-label="g.title">
               <div class="eyebrow palette-heading">{{ g.title }}<template v-if="g.of"> · {{ g.rows.length }} of {{ g.of }}</template></div>
@@ -167,7 +170,7 @@ function keepFocus(e: MouseEvent) {
 .palette-field {
   flex: 1;
   min-width: 0;
-  height: 32px;
+  height: max(32px, var(--touch));
   border: none;
   outline: none;
   background: none;
@@ -221,7 +224,17 @@ function keepFocus(e: MouseEvent) {
 }
 @media (max-width: 860px) {
   .palette {
-    padding: 12px 8px;
+    padding: 0;
+  }
+  .palette-panel {
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    border: none;
+    border-radius: 0;
+  }
+  .palette-body {
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
   }
   .palette-foot {
     display: none;

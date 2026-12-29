@@ -13,6 +13,14 @@ A code is good for one device and for ten minutes. The browser of the device rem
 
 **A connected device can do all that you can do on the computer**, which includes starting agents and opening a terminal. Connect your own devices only. For other people there is the [board of a team](team.md).
 
+## On a phone
+
+The bar at the foot of the window leads to **Chat**, **Board**, **Plan** and **Shipping**. The number at **Board** counts the tasks that wait for you or have failed. **More** opens the navigation with all other pages, the workspace, the search and the settings.
+
+The bar is away while you read or write one thing, such as a chat, a task, a spec, a file or a note. The arrow at the top left leads back. **…** at the top right has what else can be done on the page, and opens the terminal.
+
+The board shows one column at a time. Press the name of another one above it, or swipe.
+
 ## Connection
 
 | Choice | From where | Encrypted |
