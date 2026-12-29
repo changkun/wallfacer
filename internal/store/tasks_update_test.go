@@ -7,8 +7,35 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"testing/synctest"
 	"time"
 )
+
+// The clock stands still here, as the one of Windows does for some milliseconds. Whoever has
+// seen the task before a change has to notice it all the same.
+func TestTask_NoTwoChangesAtTheSameTime(t *testing.T) {
+	s := newTestStore(t)
+	synctest.Test(t, func(t *testing.T) {
+		task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "a", Kind: TaskKindTask})
+		if err != nil {
+			t.Fatal(err)
+		}
+		seen := []time.Time{task.UpdatedAt}
+		for i := range 2 {
+			if err := s.UpdateTaskResult(bg(), task.ID, fmt.Sprint("work ", i), "s", "end_turn", i+1); err != nil {
+				t.Fatal(err)
+			}
+			now, err := s.GetTask(bg(), task.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !now.UpdatedAt.After(seen[i]) {
+				t.Errorf("change %d has the time %s, not after %s", i+1, now.UpdatedAt, seen[i])
+			}
+			seen = append(seen, now.UpdatedAt)
+		}
+	})
+}
 
 // TestMutateTask_UpdatedAtPersistedAfterRefactoredMethod verifies that calling
 // a refactored Update method exercises mutateTask: UpdatedAt is advanced and

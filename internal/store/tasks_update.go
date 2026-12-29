@@ -277,7 +277,8 @@ func (s *Store) MoveTask(_ context.Context, id uuid.UUID, after *uuid.UUID) erro
 		if t.Position == i {
 			continue
 		}
-		t.Position, t.UpdatedAt = i, now
+		t.Position = i
+		t.dateChange(now)
 		if err := s.saveTask(t); err != nil {
 			for _, saved := range changed {
 				if undoErr := s.saveTask(s.tasks[saved.ID]); undoErr != nil {

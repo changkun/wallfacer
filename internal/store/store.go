@@ -329,9 +329,19 @@ func (s *Store) annotate(id uuid.UUID, fn func(t *Task)) error {
 func (s *Store) applyLocked(id uuid.UUID, fn func(t *Task) error) (*Task, error) {
 	return s.replaceLocked(id, func(t *Task) error {
 		err := fn(t)
-		t.UpdatedAt = time.Now()
+		t.dateChange(time.Now())
 		return err
 	})
+}
+
+// dateChange says when a task was changed. Two changes never have the same time, because the
+// time tells whether a task is still as somebody has seen it, and the clock of Windows can
+// stand still for longer than a change takes.
+func (t *Task) dateChange(now time.Time) {
+	if !now.After(t.UpdatedAt) {
+		now = t.UpdatedAt.Add(time.Microsecond)
+	}
+	t.UpdatedAt = now
 }
 
 // replaceLocked runs fn on a copy of the task, saves the copy, and only then
