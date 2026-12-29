@@ -96,7 +96,7 @@ A task is named by the first words of its text until a title has been found for 
 
 ### A task from an issue
 
-A new task can begin with an issue: of a repository on GitHub that a folder of the workspace comes from, or of a team in Linear. This needs the [connection to GitHub](configuration.md#github) or [to Linear](configuration.md#linear). With both, the issues are in one list.
+A new task can begin with an issue: of a repository on GitHub that a folder of the workspace comes from, or of a team in Linear. This needs the [connection to GitHub](configuration.md#github) or [to Linear](configuration.md#linear). With both, the issues are in one list. Where the list finds nothing, it leads to the connection that is missing.
 
 Press **Issue** below the text. The list has the open issues that changed last, those that are assigned to you first. Type words, the name of an author, a number, or a name such as `ENG-123` to find one. A number or a name that is not in the list and the address of an issue work as well, also of one that is closed or in another repository or team. If the issues of one place cannot be read, the others are shown, and a line says which are missing and why. When all you have written is the address of an issue, **Import issue** puts its text in place of the address.
 

@@ -592,6 +592,18 @@ test('a workflow is tried with a task that starts at once', async () => {
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 
+test('on a phone the task that a workflow is tried with is written at the foot', async () => {
+  windowIs(390);
+  const { server } = await open('/agents/workflow/review-twice', { 'POST /tasks': new Refusal(400, 'The model is not known.') });
+  await press('Try');
+  expect(fieldAtFoot()).toBe(field('Prompt'));
+  expect(control('Start')).toHaveProperty('disabled', true);
+  await fill(field('Prompt'), 'Mend the login');
+  await press('Start');
+  expect(server.sent('POST /tasks')).toMatchObject([{ prompt: 'Mend the login', flow: 'review-twice', start: true }]);
+  expect(alerts()).toEqual(['The task was not started. The model is not known.']);
+});
+
 test('a run is put on the drawing', async () => {
   useTaskStore().replace([
     aTask({ id: 'run-1', title: '', prompt: 'Mend the login\nand more', status: 'done', flow_id: 'team', steps: [{ agent: 'impl', turn: 1, outcome: 'done' }, { agent: 'scout', turn: 2, outcome: 'not_passed' }] }),

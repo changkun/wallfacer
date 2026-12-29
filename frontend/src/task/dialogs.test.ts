@@ -448,11 +448,17 @@ describe('a new task', () => {
       expect(atFoot()[0].querySelector('[role="alert"]')!.textContent).toBe('The task was not added. The model is not known.');
     });
 
-    it('leaves the prompt of a task that exists in the page', async () => {
-      server();
+    it('is changed in the same sheet, and saved from its field', async () => {
+      const s = server({ 'PATCH /tasks/a': new Refusal(400, 'The model is not known.') });
       await show(EditTaskDialog, { pinia, props: { task: aTask({ id: 'a', status: 'backlog', prompt: 'Fix the rail' }) } });
-      expect(atFoot()).toEqual([]);
+      expect(dialog().classList.contains('is-sheet')).toBe(true);
+      expect(fieldAtFoot()).toBe(prompt());
       expect(textIn(prompt())).toBe('Fix the rail');
+      expect([...dialog().querySelectorAll('button')].filter((b) => wordsOf(b) === 'Save')).toHaveLength(1);
+      await fill(prompt(), 'Fix the export');
+      await press('Save', atFoot()[0]);
+      expect(s.sent('PATCH /tasks/a')).toEqual([{ prompt: 'Fix the export', was: { prompt: 'Fix the rail' } }]);
+      expect(atFoot()[0].querySelector('[role="alert"]')!.textContent).toBe('The task was not saved. The model is not known.');
     });
   });
 

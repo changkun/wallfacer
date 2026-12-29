@@ -8,8 +8,7 @@ import { waitsForHost } from '../../landing/line';
 import { useResource } from '../../ui/resource';
 import type { MenuItem } from '../../ui/AppMenu.vue';
 import { ACCEPT, hasWork, useTaskActions } from '../actions';
-import { notConnected } from '../issues';
-import { loadPulls } from '../pull';
+import { loadPulls, notConnected } from '../pull';
 
 const NONE: TaskPullRequests = { repositories: [], offered: false };
 
