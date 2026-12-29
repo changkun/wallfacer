@@ -9,7 +9,7 @@ import { useTaskStore } from '../stores/tasks';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
-import EmptyScene from '../ui/EmptyScene.vue';
+import EmptyPage from '../ui/EmptyPage.vue';
 import AgentCard from './AgentCard.vue';
 import TemplateCards from './TemplateCards.vue';
 import { usageOf } from './usage';
@@ -50,7 +50,7 @@ const choosing = useAction((slug: string) => workspaces.update(workspace.id, { w
       <ul v-if="own.length" class="picks__cards">
         <AgentCard v-for="a in own" :key="a.slug" :agent="a" :runs="usage.agents.get(a.slug) ?? []" />
       </ul>
-      <EmptyScene v-else scene="agents" line="No agents of your own yet"><RouterLink class="btn" :to="newLink('agent')">New agent</RouterLink></EmptyScene>
+      <EmptyPage v-else line="No agents of your own yet"><RouterLink class="btn" :to="newLink('agent')">New agent</RouterLink></EmptyPage>
     </section>
     <TemplateCards :taken="taken" />
   </main>

@@ -11,7 +11,7 @@ import { instant } from '../lib/format';
 import AppSelect from '../ui/AppSelect.vue';
 import { barIsTight } from '../ui/bar';
 import InBar from '../ui/InBar.vue';
-import EmptyScene from '../ui/EmptyScene.vue';
+import EmptyPage from '../ui/EmptyPage.vue';
 import ShownCard from './ShownCard.vue';
 import type { Team } from './shownBoard';
 import type { ShownTask } from './shownTask';
@@ -89,7 +89,7 @@ const away = computed(() => {
       </div>
     </InBar>
     <p v-if="away" class="team__away" title="What they work on is not here, because no computer of theirs is connected">Not connected: {{ away }}</p>
-    <EmptyScene v-if="columns.every((c) => !c.all.length)" class="team__empty" scene="board" line="No tasks yet" />
+    <EmptyPage v-if="columns.every((c) => !c.all.length)" class="team__empty" line="No tasks yet" />
     <BoardFrame v-else class="team__board" :columns="columns" :order="order">
       <BoardColumn v-for="c in columns" :key="c.id" :of="c" :filtered="!!person || !!workspace" :folded="c.folded" @open="open(c.id)">
         <ShownCard v-for="s in c.shown" :key="s.task.id" :of="s" />

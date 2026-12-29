@@ -8,7 +8,7 @@ import { useProductionStore } from '../production/production';
 import SourcesDialog from '../production/SourcesDialog.vue';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useUiStore } from '../stores/ui';
-import EmptyScene from '../ui/EmptyScene.vue';
+import EmptyPage from '../ui/EmptyPage.vue';
 import LoadState from '../ui/LoadState.vue';
 import LogoMark from '../ui/LogoMark.vue';
 import PageFrame from '../ui/PageFrame.vue';
@@ -120,9 +120,9 @@ const nothing = (all: Page) => !all.repositories.length;
         </template>
       </template>
       <template #empty>
-        <EmptyScene scene="shipping" line="No folder of this workspace is a git repository">
+        <EmptyPage line="No folder of this workspace is a git repository">
           <button type="button" class="btn" @click="ui.editWorkspaceId = open.id">Folders…</button>
-        </EmptyScene>
+        </EmptyPage>
       </template>
     </LoadState>
     <SourcesDialog v-if="choosingSources" @close="choosingSources = false" />

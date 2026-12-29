@@ -3,7 +3,7 @@
 // the person has chosen.
 import { computed } from 'vue';
 import { useUiStore } from '../stores/ui';
-import EmptyScene from '../ui/EmptyScene.vue';
+import EmptyPage from '../ui/EmptyPage.vue';
 import { hint } from '../ui/shortcuts';
 import ArchivedTasks from './ArchivedTasks.vue';
 import { useBoardStore } from './board';
@@ -26,7 +26,7 @@ const isEmpty = computed(() => !board.cards.length && !board.view.empty && board
 
 <template>
   <div v-if="isEmpty" class="board-empty">
-    <EmptyScene scene="board" line="No tasks yet"><button type="button" class="btn" :title="`New task (${hint('newTask')})`" @click="ui.newTask = true">New task</button></EmptyScene>
+    <EmptyPage line="No tasks yet"><button type="button" class="btn" :title="`New task (${hint('newTask')})`" @click="ui.newTask = true">New task</button></EmptyPage>
     <ArchivedTasks class="board-empty__archive" />
   </div>
   <template v-else>

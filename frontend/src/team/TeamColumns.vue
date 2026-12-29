@@ -11,7 +11,7 @@ import { useFolding } from '../board/folding';
 import { instant } from '../lib/format';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
-import EmptyScene from '../ui/EmptyScene.vue';
+import EmptyPage from '../ui/EmptyPage.vue';
 import { EVERYBODY, isOf, type TeamBoard } from './board';
 import TeamCard from './TeamCard.vue';
 
@@ -58,7 +58,7 @@ function reorder({ moved }: { moved?: { element: BoardTask; newIndex: number } }
 </script>
 
 <template>
-  <EmptyScene v-if="!board.view.tasks.length" scene="board" line="No tasks yet"><button type="button" class="btn" @click="emit('write')">New task</button></EmptyScene>
+  <EmptyPage v-if="!board.view.tasks.length" line="No tasks yet"><button type="button" class="btn" @click="emit('write')">New task</button></EmptyPage>
   <BoardFrame v-else ref="frame" :columns="columns" :order="order">
     <BoardColumn v-for="c in columns" :key="c.id" :of="c" :filtered="whose !== EVERYBODY" :folded="c.folded" @open="open(c.id)">
       <template v-if="c.id === 'backlog'" #top>

@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { press, show, stores, wordsOf } from '../../tests/page';
 import { hueOf } from '../lib/hue';
 import ChangeSize from './ChangeSize.vue';
-import EmptyScene from './EmptyScene.vue';
+import EmptyPage from './EmptyPage.vue';
 import MarkTile from './MarkTile.vue';
 import RunStrip from './RunStrip.vue';
 
@@ -35,9 +35,9 @@ it('the last runs are counted by how they ended', async () => {
   expect(strip.children).toHaveLength(3);
 });
 
-it('an empty page has a picture, a line and what to do', async () => {
+it('an empty page has a line and what to do', async () => {
   let pressed = 0;
-  const { host } = await show({ components: { EmptyScene }, setup: () => ({ add: () => pressed++ }), template: '<EmptyScene scene="board" line="No tasks yet"><button @click="add">New task</button></EmptyScene>' }, { pinia: stores() });
+  const { host } = await show({ components: { EmptyPage }, setup: () => ({ add: () => pressed++ }), template: '<EmptyPage line="No tasks yet"><button @click="add">New task</button></EmptyPage>' }, { pinia: stores() });
   expect(wordsOf(host)).toBe('No tasks yetNew task');
   await press('New task');
   expect(pressed).toBe(1);
