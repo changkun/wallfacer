@@ -196,8 +196,6 @@ func (b *Board) read(sub github.Submission, folder string) {
 }
 
 // A pullReview is what a person says about a pull request.
-//
-//ts:export NewPullReview
 type pullReview struct {
 	Folder   string               `json:"folder"`
 	Number   int                  `json:"number"`

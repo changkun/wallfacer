@@ -166,8 +166,6 @@ func (b *Board) ReleaseRuns(w http.ResponseWriter, r *http.Request) {
 
 // A mergeRequest says what the person saw when they pressed: the pull request with
 // its last commit, and what the button said it does.
-//
-//ts:export MergeRequest
 type mergeRequest struct {
 	Folder string          `json:"folder"`
 	Number int             `json:"number"`
@@ -260,8 +258,6 @@ func (b *Board) ShippingReviews(w http.ResponseWriter, r *http.Request) {
 
 // A reviewAnswer is written in the name of the person, in the thread of a comment
 // or, without one, below the pull request.
-//
-//ts:export ReviewAnswer
 type reviewAnswer struct {
 	Folder string `json:"folder"`
 	Number int    `json:"number"`

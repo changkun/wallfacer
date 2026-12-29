@@ -1788,17 +1788,6 @@ export interface MergeQueuePlace {
   fails: boolean;
 }
 
-/**
- * A mergeRequest says what the person saw when they pressed: the pull request with
- * its last commit, and what the button said it does.
- */
-export interface MergeRequest {
-  folder: string;
-  number: number;
-  head: string;
-  way: MergeWay;
-}
-
 /** A MergeWay is how a pull request gets into its branch. */
 export type MergeWay = 'now' | 'queue' | 'when_ready';
 
@@ -1896,17 +1885,6 @@ export interface NewBoardTask extends BoardTaskText {
 /** NewLead says who leads a project from now on. */
 export interface NewProjectLead {
   person: string;
-}
-
-/** A pullReview is what a person says about a pull request. */
-export interface NewPullReview {
-  folder: string;
-  number: number;
-  /** the commit that the person has seen */
-  head: string;
-  verdict: ReviewVerdict;
-  text: string;
-  comments: LineComment[];
 }
 
 /** A Release is one that is newer than the program that runs. */
@@ -2696,20 +2674,6 @@ export interface RecordPage {
   next: string;
 }
 
-/** A ReleaseRequest is what a person chose in the dialog. */
-export interface ReleaseRequest {
-  folder: string;
-  commit: string;
-  version: string;
-  /** Notes is the message of the tag. A command writes its own. */
-  notes: string;
-  /**
-   * Reason says why somebody releases who is no owner, when a rule leaves it to them. The
-   * tag has it.
-   */
-  reason: string;
-}
-
 /** A ReleaseResult is a release that was made. */
 export interface ReleaseResult {
   tag: string;
@@ -2750,17 +2714,6 @@ export interface RetryRecord {
   cost_usd: number;
   /** root cause of the retired run */
   failure_category?: FailureCategory;
-}
-
-/**
- * A reviewAnswer is written in the name of the person, in the thread of a comment
- * or, without one, below the pull request.
- */
-export interface ReviewAnswer {
-  folder: string;
-  number: number;
-  thread?: string;
-  text: string;
 }
 
 /** A ReviewComment is a comment on a line of the changes. */

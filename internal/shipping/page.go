@@ -524,8 +524,6 @@ func (c Coming) distance() int {
 }
 
 // A ReleaseRequest is what a person chose in the dialog.
-//
-//ts:export
 type ReleaseRequest struct {
 	Folder  string `json:"folder"`
 	Commit  string `json:"commit"`
