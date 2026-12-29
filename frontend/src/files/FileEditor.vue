@@ -10,10 +10,11 @@ import { bytes, time } from '../lib/format';
 import { basename } from '../lib/paths';
 import AppDialog from '../ui/AppDialog.vue';
 import AppIcon from '../ui/AppIcon.vue';
-import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
+import type { MenuItem } from '../ui/AppMenu.vue';
 import AppSegments from '../ui/AppSegments.vue';
 import AtFoot from '../ui/AtFoot.vue';
 import { barIsTight } from '../ui/bar';
+import BarMenu from '../ui/BarMenu.vue';
 import InBar from '../ui/InBar.vue';
 import LoadingLines from '../ui/LoadingLines.vue';
 import { hint } from '../ui/shortcuts';
@@ -92,7 +93,7 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
       >Save</button>
       <AppSegments v-if="hasLooks && !barIsTight" v-model="look" label="View" :options="LOOKS" />
       <PageMenu v-if="page" :of="page" :first="looks" @select="show" />
-      <AppMenu v-else-if="looks.length" :items="looks" :label="`More for “${name}”`" @select="show" />
+      <BarMenu v-else-if="looks.length" :items="looks" :label="`More for “${name}”`" @select="show" />
     </InBar>
 
     <div v-if="tab.disk" class="file-editor__bar" role="alert">

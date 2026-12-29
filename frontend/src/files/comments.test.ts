@@ -224,6 +224,7 @@ it('has what is written about a file sent from the foot of a phone, and shows th
   await press('Comment');
   threads[0].receiver = { kind: 'task', id: '', name: '' };
   await changed();
+  expect(atFoot()).toHaveLength(1);
   await press('Send 1 comment', atFoot()[0]);
   expect(server.sent('POST /comments/send')).toHaveLength(1);
 });
