@@ -305,7 +305,7 @@ export function inspect({ foreign }) {
     const row = el.closest(`li, .release__line, .pick, [data-task]${covers ? ', .row' : ''}`);
     return !!row && row.getBoundingClientRect().height >= 39.5 && (covers || style(row).cursor === 'pointer');
   };
-  const LIES_OVER = '.frost, .chat-window, [role=menu], [role=listbox], [role=dialog]';
+  const LIES_OVER = '.frost, .chat-window, .search-list, [role=menu], [role=listbox], [role=dialog]';
   if (matchMedia('(max-width: 860px)').matches) {
     for (const el of all.filter((e) => e.matches(CONTROL) && style(e).pointerEvents !== 'none' && !e.closest('.cm-editor, .xterm, .diff-lines, .week, svg') && !inText(e) && !inRow(e))) {
       const real = el.getBoundingClientRect(), box = shown(el);
