@@ -1,28 +1,32 @@
 <script setup lang="ts">
 // A text of the plan, to be read: the text, and beside it its contents or the
-// comments on it. Where there is no room beside the text, both are behind a
-// button over it.
+// comments on it. Where there is no room beside the text, a comment opens below its lines,
+// and the contents from the bar.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import CommentCard from '../comments/CommentCard.vue';
 import CommentForm from '../comments/CommentForm.vue';
 import SendComments from '../comments/SendComments.vue';
-import { ownUnsent, useThreadStore } from '../comments/threads';
+import { useThreadStore } from '../comments/threads';
 import { renderDocument, renderMarkdown } from '../lib/markdown';
 import { enhanceMermaid } from '../ui/diagram/diagrams';
 import { getStored, setStored } from '../lib/storage';
-import { useSize } from '../lib/useSize';
-import AppDialog from '../ui/AppDialog.vue';
+import { PHONE, useMedia, useSize } from '../lib/useSize';
 import AppIcon from '../ui/AppIcon.vue';
-import AppMenu from '../ui/AppMenu.vue';
 import AppSwitch from '../ui/AppSwitch.vue';
+import AtFoot from '../ui/AtFoot.vue';
+import { barIsTight, useBarCommands } from '../ui/bar';
+import InBar from '../ui/InBar.vue';
+import { bringIntoView, vMarker } from '../ui/motion';
+import BelowLine from './BelowLine.vue';
 import CommentMargin from './CommentMargin.vue';
+import ContentsButton from './ContentsButton.vue';
 import ContentsList from './ContentsList.vue';
 import { useSharingStore } from './sharing';
 import { specTarget } from './specPath';
 import { withoutTitle } from './specText';
-import { mark, selectedLines, type Selected } from './textLines';
-import { besideText, isOn, type Beside } from './threads';
+import { blockAt, blocksOf, mark, selectedLines, threadsAt, type Selected } from './textLines';
+import { besideText, toSend, type Beside } from './threads';
 import { useHeadings } from './useHeadings';
 import { useKeptScroll } from './useKeptScroll';
 import { useSpecLink } from './useSpecLink';
@@ -50,6 +54,7 @@ const host = ref<HTMLElement | null>(null);
 const body = ref<HTMLElement | null>(null);
 const wide = computed(() => size.width >= WIDE);
 const size = useSize(host);
+const phone = useMedia(PHONE);
 
 const html = computed(() => (props.path ? renderDocument(withoutTitle(props.text), { sourceLines: true }) : renderMarkdown(props.text)));
 const { headings, current, go } = useHeadings(body, () => html.value);
@@ -58,15 +63,15 @@ useKeptScroll(body);
 
 // ---- comments ----
 const at = computed(() => (props.path && props.above !== undefined ? { path: props.path, folder: props.folder ?? '', above: props.above } : null));
+const all = computed(() => (at.value ? besideText(comments.of(''), at.value) : []));
 const resolvedToo = ref(false);
-const threads = computed(() => (at.value ? besideText(comments.of(''), at.value, resolvedToo.value) : []));
-/** Whether the text has any, resolved ones included. The first one begins with a selection. */
-const commented = computed(() => !!at.value && besideText(comments.of(''), at.value, true).length > 0);
-const open = computed(() => threads.value.filter((t) => !t.resolved).length);
-const toSend = computed(() => (at.value ? ownUnsent(comments.of('').filter((t) => isOn(t, at.value!))) : []));
+const threads = computed(() => (resolvedToo.value ? all.value : all.value.filter((t) => !t.resolved)));
+const resolved = computed(() => all.value.filter((t) => t.resolved));
+const unsent = computed(() => (at.value ? toSend(comments.of(''), at.value) : []));
 const note = (t: Beside) => (sharing.on && !t.thread.shared ? 'Only on this computer' : undefined);
 // The lines of another version of the text are elsewhere.
 watch(() => props.text, () => { if (at.value) void comments.load(''); });
+/** The one that is open beside the text. */
 const shown = ref('');
 const writing = ref<Selected | null>(null);
 
@@ -79,40 +84,81 @@ const side = computed<Side>(() => {
   if (wanted === 'comments') return at.value ? 'comments' : '';
   return wanted === 'contents' && hasContents.value ? 'contents' : '';
 });
-const commentsOpen = ref(false);
 function beside(what: Side) {
   chosen.value = what;
   if (what !== 'comments') setStored(HIDDEN_KEY, what ? '0' : '1');
 }
-function showComments() {
+
+// ---- what is below a line ----
+/** The threads on the block that was pressed, and how far below the first line of the first one it is. */
+const pressed = ref<{ ids: string[]; by: number } | null>(null);
+const below = computed(() => threads.value.filter((t) => pressed.value?.ids.includes(t.id)));
+const line = computed(() => (below.value.length ? below.value[0].from + pressed.value!.by : 0));
+/** Opens the threads on the block that a line is in. */
+function openBelow(on: number) {
+  const here = threadsAt(body.value!, threads.value, on);
+  pressed.value = here.length ? { ids: here.map((t) => t.id), by: on - here[0].from } : null;
+}
+function show(which: Beside | undefined) {
+  if (!which || !body.value) return;
+  openBelow(which.to);
+  bringIntoView(blockAt(blocksOf(body.value), which.to)?.el, { block: 'start' });
+}
+const open = computed(() => threads.value.filter((t) => !t.resolved));
+const next = () => show(open.value[(open.value.findIndex((t) => t.id === below.value.at(-1)?.id) + 1) % open.value.length]);
+const offersNext = computed(() => !wide.value && open.value.length > 0);
+useBarCommands(() => (offersNext.value ? [{ id: 'next-comment', label: 'Next comment', icon: 'chat', run: next }] : []));
+async function showResolved() {
+  resolvedToo.value = !resolvedToo.value;
+  await nextTick();
+  if (!resolvedToo.value) return;
   if (wide.value) beside('comments');
-  else commentsOpen.value = true;
+  else show(resolved.value[0]);
 }
 
+const WRITING = 'writing';
 async function paint() {
   await nextTick();
   if (!body.value) return;
-  mark(body.value, threads.value);
-  for (const el of body.value.querySelectorAll<HTMLElement>('[data-thread]')) el.classList.toggle('is-open', el.dataset.thread === shown.value);
+  const about = writing.value;
+  mark(body.value, [...about ? [{ id: WRITING, from: about.from, to: about.to, resolved: false }] : [], ...threads.value], {
+    open: about ? [WRITING] : wide.value ? [shown.value] : below.value.map((t) => t.id), buttons: !wide.value,
+  });
 }
-watch([threads, shown, html], paint);
+watch([threads, shown, below, writing, wide, html], paint);
 onMounted(paint);
 watch([html, body], () => { void enhanceMermaid(body.value); }, { flush: 'post' });
 
 function toggle(id: string) {
   shown.value = shown.value === id ? '' : id;
 }
+function press(mark: HTMLElement) {
+  if (wide.value) {
+    shown.value = mark.dataset.thread!;
+    beside('comments');
+  } else if (mark.dataset.open !== undefined) {
+    pressed.value = null;
+  } else {
+    openBelow(Number(mark.closest<HTMLElement>('[data-source-line]')!.dataset.sourceLine));
+  }
+}
 function onClick(e: MouseEvent) {
   const target = e.target as HTMLElement;
-  const thread = target.closest<HTMLElement>('[data-thread]')?.dataset.thread;
+  if (target.closest('[data-below]')) return;
+  const marked = target.closest<HTMLElement>('[data-thread]');
   const to = specTarget(target.closest('a')?.getAttribute('href') ?? '', props.path ?? '', props.archived);
   if (to && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
     e.preventDefault();
     void router.push({ ...link(to.path, props.folder), hash: to.heading ? `#${to.heading}` : '' });
-  } else if (thread && !target.closest('a')) {
-    shown.value = thread;
-    showComments();
+  } else if (marked && !writing.value && !target.closest('a')) {
+    press(marked);
   }
+}
+function onKeydown(e: KeyboardEvent) {
+  const target = e.target as HTMLElement;
+  if ((e.key !== 'Enter' && e.key !== ' ') || target.dataset.thread === undefined) return;
+  e.preventDefault();
+  press(target);
 }
 
 // ---- a comment on a selection ----
@@ -124,10 +170,11 @@ function onSelection() {
     selection.value = at.value && !writing.value && body.value ? selectedLines(body.value, window.getSelection(), props.text) : null;
   }, 200);
 }
-const drop = () => { selection.value = null; };
+// The button is where the text was, and would stay there. That of a phone is at its foot,
+// because the phone has its own menu at the text.
+const drop = () => { if (!phone.value) selection.value = null; };
 onMounted(() => {
   document.addEventListener('selectionchange', onSelection);
-  // The button is where the text was, and would stay there.
   document.addEventListener('scroll', drop, { capture: true, passive: true });
 });
 onBeforeUnmount(() => {
@@ -138,11 +185,14 @@ onBeforeUnmount(() => {
 function write() {
   writing.value = selection.value;
   selection.value = null;
-  showComments();
-}
-function stopWriting() {
-  writing.value = null;
   window.getSelection()?.removeAllRanges();
+  if (wide.value) beside('comments');
+}
+const stopWriting = () => { writing.value = null; };
+function written() {
+  const { to } = writing.value!;
+  stopWriting();
+  if (!wide.value) openBelow(blockAt(blocksOf(body.value!), to)!.line);
 }
 function send(text: string) {
   const { path, folder, above } = at.value!;
@@ -153,48 +203,49 @@ function send(text: string) {
 
 <template>
   <div ref="host" class="reading" :class="{ 'has-side': wide && side }">
-    <div v-if="!(wide && side) && (hasContents || commented)" class="reading__bar">
-      <button v-if="hasContents && wide" type="button" class="btn quiet at-edge" @click="beside('contents')">Contents</button>
-      <AppMenu
-        v-else-if="hasContents" label="Contents" align="start" button-class="btn quiet at-edge"
-        :items="headings.map((h) => ({ id: h.id, label: h.text, checked: h.id === current }))" @select="go"
-      >Contents</AppMenu>
-      <button v-if="commented" type="button" class="btn quiet" :class="{ 'at-edge': !hasContents }" @click="showComments">Comments{{ open ? ` ${open}` : '' }}</button>
-    </div>
+    <ContentsButton v-if="hasContents && !(wide && side)" :headings="headings" :current="current" :beside="wide" @go="go" @beside="beside('contents')" />
+    <InBar v-if="offersNext && !barIsTight" place="tools"><button type="button" class="btn quiet" @click="next">Next comment</button></InBar>
 
     <!-- eslint-disable-next-line vue/no-v-html -->
-    <div ref="body" class="reading__text prose-content" :class="{ 'is-file': path }" v-html="html" @click="onClick" />
+    <div ref="body" class="reading__text prose-content" :class="{ 'is-file': path }" v-html="html" @click="onClick" @keydown="onKeydown" />
 
     <aside v-if="wide && side" class="reading__side">
       <div class="reading__top frost">
-        <div class="reading__tabs">
-          <button v-if="hasContents" type="button" :aria-pressed="side === 'contents'" @click="beside('contents')">Contents</button>
-          <button v-if="at" type="button" :aria-pressed="side === 'comments'" @click="beside('comments')">Comments{{ open ? ` ${open}` : '' }}</button>
-          <AppSwitch v-if="side === 'comments'" :on="resolvedToo" label="Resolved" @change="resolvedToo = $event" />
-          <button type="button" class="icon-btn sm" title="Hide this column" aria-label="Hide this column" @click="beside('')"><AppIcon name="close" :size="12" /></button>
+        <div v-marker class="tabs">
+          <button v-if="hasContents" type="button" class="tab" :class="{ on: side === 'contents' }" :aria-pressed="side === 'contents'" @click="beside('contents')">Contents</button>
+          <button v-if="at" type="button" class="tab" :class="{ on: side === 'comments' }" :aria-pressed="side === 'comments'" @click="beside('comments')">Comments</button>
+          <button type="button" class="icon-btn sm reading__close" title="Hide this column" aria-label="Hide this column" @click="beside('')"><AppIcon name="close" :size="12" /></button>
         </div>
-        <SendComments v-if="side === 'comments'" :of="toSend" />
+        <div v-if="side === 'comments' && (unsent.length || resolved.length)" class="reading__all">
+          <SendComments :of="unsent" short />
+          <AppSwitch v-if="resolved.length" :on="resolvedToo" label="Resolved" @change="resolvedToo = $event" />
+        </div>
       </div>
       <ContentsList v-if="side === 'contents'" class="reading__contents" :headings="headings" :current="current" @go="go" />
       <template v-else-if="body">
         <p v-if="!threads.length && !writing" class="reading__none">Select some text to comment on it.</p>
         <CommentMargin :root="body" :threads="threads" :open="shown" :writing-at="writing?.from" :note="note" @toggle="toggle">
-          <div class="reading__write"><blockquote>{{ writing?.words }}</blockquote><CommentForm label="Write a comment" verb="Comment" undo="Cancel" :send="send" @sent="stopWriting" @undo="stopWriting" /></div>
+          <div class="reading__write"><CommentForm label="Write a comment" verb="Comment" undo="Cancel" :send="send" @sent="written" @undo="stopWriting" /></div>
         </CommentMargin>
       </template>
     </aside>
 
-    <AppDialog v-if="at" :open="commentsOpen && !wide" title="Comments" @close="commentsOpen = false; stopWriting()">
-      <div class="reading__list">
-        <div v-if="writing" class="reading__write"><blockquote>{{ writing.words }}</blockquote><CommentForm label="Write a comment" verb="Comment" undo="Cancel" :send="send" @sent="stopWriting" @undo="stopWriting" /></div>
-        <p v-else-if="!threads.length" class="reading__none">Select some text to comment on it.</p>
-        <AppSwitch :on="resolvedToo" label="Resolved" @change="resolvedToo = $event" />
-        <CommentCard v-for="t in threads" :key="t.id" about="" row :thread="t.thread" :note="note(t)" :open="shown === t.id" @update:open="toggle(t.id)" />
-      </div>
-      <template v-if="toSend.length" #foot><SendComments :of="toSend" /></template>
-    </AppDialog>
+    <button v-if="resolved.length && !(wide && side)" type="button" class="btn quiet reading__resolved" :aria-pressed="resolvedToo" @click="showResolved">{{ resolved.length }} resolved</button>
+    <template v-if="!wide">
+      <BelowLine v-if="body && (writing || below.length)" :root="body" :html="html" :line="writing?.to ?? line">
+        <div class="reading__below">
+          <CommentForm v-if="writing" label="Write a comment" verb="Comment" undo="Cancel" :send="send" @sent="written" @undo="stopWriting" />
+          <template v-else><CommentCard v-for="t in below" :key="t.id" about="" :thread="t.thread" :note="note(t)" :open="t.resolved" @update:open="pressed = null" /></template>
+        </div>
+      </BelowLine>
+      <template v-if="unsent.length">
+        <AtFoot v-if="phone" as="step"><SendComments :of="unsent" /></AtFoot>
+        <InBar v-else place="tools"><SendComments :of="unsent" /></InBar>
+      </template>
+    </template>
 
-    <Teleport to="body">
+    <AtFoot v-if="phone && selection" as="button"><button type="button" class="btn" @mousedown.prevent @click="write"><AppIcon name="chat" :size="14" /> Comment</button></AtFoot>
+    <Teleport v-else to="body">
       <button
         v-if="selection" type="button" class="btn sm reading__comment" :style="{ left: `${selection.at.left + selection.at.width / 2}px`, top: `${Math.max(8, selection.at.top - 34)}px` }"
         @mousedown.prevent @click="write"
@@ -213,11 +264,6 @@ function send(text: string) {
   grid-template-columns: minmax(0, 1fr) 260px;
   gap: 28px;
 }
-.reading__bar {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 12px;
-}
 .reading__text {
   min-width: 0;
   overflow-wrap: break-word;
@@ -233,7 +279,7 @@ function send(text: string) {
 .reading__text :deep([data-thread][data-resolved]) {
   background: var(--tint-neutral);
 }
-.reading__text :deep([data-thread].is-open) {
+.reading__text :deep([data-thread][data-open]) {
   background: color-mix(in srgb, var(--warn) 34%, transparent);
 }
 .reading__side {
@@ -249,35 +295,20 @@ function send(text: string) {
   z-index: 1;
   flex: none;
 }
-.reading__top > .send-comments {
-  padding: 2px 0 6px;
+.reading__close {
+  margin-left: auto;
 }
-.reading__tabs {
+.reading__all {
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 30px;
-  white-space: nowrap;
-  font-size: var(--fs-sm);
+  gap: 8px;
+  padding: 6px 0;
 }
-.reading__tabs > button:not(.icon-btn, .app-switch) {
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--ink-3);
-  font: inherit;
-  cursor: pointer;
-}
-.reading__tabs > button[aria-pressed='true'] {
-  color: var(--ink);
-}
-.reading__tabs .app-switch {
+.reading__all .app-switch {
   gap: 6px;
+  margin-left: auto;
   font-size: var(--fs-sm);
   color: var(--ink-2);
-}
-.reading__tabs .icon-btn {
-  margin-left: auto;
 }
 .reading__contents {
   position: sticky;
@@ -291,24 +322,18 @@ function send(text: string) {
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }
-.reading__list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
 .reading__write {
   padding: 8px 10px;
   border: 1px solid var(--rule-2);
   border-radius: var(--r-lg);
   background: var(--bg-card);
 }
-.reading__write blockquote {
-  max-height: 80px;
-  margin: 0 0 8px;
-  overflow: auto;
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
-  overflow-wrap: anywhere;
+.reading__below {
+  margin: 6px 0 14px;
+  font-family: var(--font-sans);
+}
+.reading__resolved {
+  margin: 12px 0 0 -10px;
 }
 .reading__comment {
   position: fixed;

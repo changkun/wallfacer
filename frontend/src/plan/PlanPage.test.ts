@@ -233,7 +233,7 @@ describe('the text', () => {
     await router.push('/plan?spec=specs/b.md');
     await settle();
     await press('Contents');
-    expect([...document.querySelectorAll('[role^="menuitem"]')].map((i) => i.textContent!.trim())).toEqual(['One', 'Two']);
+    expect(textsIn(document.querySelector('nav[aria-label="Contents"]')!)).toBe('One Two');
   });
 
   it('has its contents beside it where there is room, until they are hidden for good', async () => {

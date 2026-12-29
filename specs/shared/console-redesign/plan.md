@@ -129,8 +129,9 @@ down, dispatching before what should come first.
 
 `ReadingView.vue` shows a text of any of the three pages. From 820 px on, a
 column beside it holds the contents or the comments, and stays in view. Below
-that, both are behind buttons above the text, the comments in a dialog. Nothing
-lies over the text or the header at any width. A link to another spec opens it
+that, the contents are behind a button of the bar (`ContentsButton.vue`), and comments open
+in the text, below the block that they are about (`BelowLine.vue`): who reads one sees its
+lines. Nothing lies over the text or the header at any width. A link to another spec opens it
 in the plan. The place where a text was left is kept with each step of the
 history (`useKeptScroll.ts`).
 
@@ -139,7 +140,11 @@ history (`useKeptScroll.ts`).
 `comments.ts` holds the threads of the repository. Nothing is asked for while
 nobody is signed in to a server that has accounts. A thread belongs to lines, so
 the whole block is marked (`textLines.ts`), and its card stands at that height or
-under the card above it. A comment that was not sent stays in its field with the
+under the card above it. In a narrow window the mark is a button, and Next comment goes from
+one to the next. The one number at comments is how many are not sent; one button sends all of
+them, at the foot of a phone, where the next step of the spec gives way to it. To whom they go
+is shown only where there is a choice. On a phone the button Comment for a selection is at the
+foot too, because the phone has its own menu at the text. A comment that was not sent stays in its field with the
 reason. Threads whose lines are gone are listed for a person to file away; the
 console guesses no new place for them.
 

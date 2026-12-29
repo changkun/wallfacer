@@ -117,9 +117,15 @@ const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] ||
   color: var(--ink-2);
 }
 .plan__comments {
+  box-sizing: border-box;
+  width: 100%;
   max-width: 1160px;
   margin: 0 auto;
   padding: 0 28px 32px;
+}
+/* As wide as the text, where that has a column beside it. */
+.plan__page:has(.has-side) > .plan__comments {
+  padding-right: calc(28px + 288px);
 }
 /* Shows the list or the page, whichever the address asks for. */
 @media (max-width: 900px) {

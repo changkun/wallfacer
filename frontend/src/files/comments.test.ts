@@ -68,7 +68,7 @@ describe('a comment on code', () => {
     expect(cards()[0].textContent).toContain('Give it a name.');
     threads[0].receiver = { kind: 'task', id: '', name: '' };
     await changed();
-    expect(document.querySelector('.file-editor')!.textContent).toContain('a new task');
+    expect(control('Send 1 comment').title).toBe('To a new task');
     await press('Send 1 comment');
     expect(cards()[0].textContent).toContain('Sent');
   });

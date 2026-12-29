@@ -25,7 +25,7 @@ export function unmark(root: HTMLElement) {
     mark.replaceWith(...mark.childNodes);
     parent.normalize();
   }
-  for (const el of root.querySelectorAll('[data-thread]')) el.removeAttribute('data-thread');
+  for (const el of root.querySelectorAll('[data-thread]')) for (const name of ['data-thread', 'data-open', 'role', 'tabindex', 'aria-expanded']) el.removeAttribute(name);
 }
 
 const INNER = 'ul, ol, li, pre, table, blockquote, div';
@@ -50,15 +50,10 @@ export interface Marked {
   resolved: boolean;
 }
 
-/**
- * Marks what is commented on. The server knows a comment by its lines, so whole
- * blocks are marked. One without text of its own, such as code, carries the
- * thread itself. data-thread names the first thread of the block.
- */
-export function mark(root: HTMLElement, threads: Marked[]) {
-  unmark(root);
+/** The blocks that are commented on. The server knows a comment by its lines, so it is on whole blocks. */
+function commented<T extends Marked>(root: HTMLElement, threads: T[]): Map<HTMLElement, T[]> {
   const blocks = blocksOf(root);
-  const byBlock = new Map<HTMLElement, Marked[]>();
+  const byBlock = new Map<HTMLElement, T[]>();
   for (const thread of threads) {
     const first = blockAt(blocks, thread.from);
     for (const block of blocks) {
@@ -66,17 +61,51 @@ export function mark(root: HTMLElement, threads: Marked[]) {
       byBlock.set(block.el, [...byBlock.get(block.el) ?? [], thread]);
     }
   }
-  for (const [el, here] of byBlock) {
+  return byBlock;
+}
+
+/** The threads on the block that a line is in. */
+export function threadsAt<T extends Marked>(root: HTMLElement, threads: T[], line: number): T[] {
+  const block = blockAt(blocksOf(root), line);
+  return (block && commented(root, threads).get(block.el)) ?? [];
+}
+
+/**
+ * Marks what is commented on. A block without text of its own, such as code, carries the
+ * mark itself. data-thread names the first thread of the block. As buttons, the marks are
+ * reached with the keyboard too.
+ */
+export function mark(root: HTMLElement, threads: Marked[], { open = [], buttons = false }: { open?: string[]; buttons?: boolean } = {}) {
+  // What is made anew loses the focus.
+  const had = root.contains(document.activeElement) && document.activeElement!.matches('[data-thread]') ? document.activeElement!.closest('[data-source-line]') : null;
+  unmark(root);
+  for (const [el, here] of commented(root, threads)) {
     const nodes = textIn(el);
-    if (!nodes.length) el.dataset.thread = here[0].id;
-    for (const node of nodes) {
+    const marks = nodes.length ? nodes.map((node) => {
       const around = document.createElement('mark');
-      around.dataset.thread = here[0].id;
       if (here.every((t) => t.resolved)) around.dataset.resolved = '';
       node.replaceWith(around);
       around.append(node);
+      return around;
+    }) : [el];
+    const isOpen = here.some((t) => open.includes(t.id));
+    for (const one of marks) {
+      one.dataset.thread = here[0].id;
+      if (isOpen) one.dataset.open = '';
     }
+    if (buttons) for (const [name, value] of [['role', 'button'], ['tabindex', '0'], ['aria-expanded', String(isOpen)]]) marks[0].setAttribute(name, value);
+    if (buttons && el === had) marks[0].focus({ preventScroll: true });
   }
+}
+
+/** A place for something below a block of the text. It is not a part of the text. */
+export function placeBelow(block: HTMLElement): HTMLElement {
+  const place = document.createElement('div');
+  place.dataset.below = '';
+  const whole = block.closest('table') ?? block;
+  if (whole.matches('li')) whole.insertBefore(place, [...whole.children].find((el) => el.matches('ul, ol')) ?? null);
+  else whole.after(place);
+  return place;
 }
 
 export interface Selected {
@@ -84,8 +113,6 @@ export interface Selected {
   to: number;
   /** What the lines say in the file. */
   lines: string;
-  /** What was selected, as it is on the screen. */
-  words: string;
   at: DOMRect;
 }
 
@@ -93,10 +120,9 @@ export interface Selected {
 export function selectedLines(root: HTMLElement, selection: Selection | null, text: string): Selected | null {
   if (!selection?.rangeCount || selection.isCollapsed) return null;
   const range = selection.getRangeAt(0);
-  const words = selection.toString().trim();
-  if (!root.contains(range.commonAncestorContainer) || words.length < 3) return null;
+  if (!root.contains(range.commonAncestorContainer) || selection.toString().trim().length < 3) return null;
   const line = (node: Node) => {
-    const block = (node instanceof Element ? node : node.parentElement)?.closest('[data-source-line]');
+    const block = (node instanceof Element ? node : node.parentElement)?.closest('[data-source-line], [data-below]');
     return block && root.contains(block) ? lineOf(block) : 0;
   };
   // In the order of the text, whichever way it was selected.
@@ -107,5 +133,5 @@ export function selectedLines(root: HTMLElement, selection: Selection | null, te
   const last = Math.max(...ends);
   let to = (blocksOf(root).find((b) => b.line > last)?.line ?? all.length + 1) - 1;
   while (to > from && !all[to - 1]?.trim()) to--;
-  return { from, to, lines: all.slice(from - 1, to).join('\n'), words, at: range.getBoundingClientRect() };
+  return { from, to, lines: all.slice(from - 1, to).join('\n'), at: range.getBoundingClientRect() };
 }
