@@ -1510,8 +1510,11 @@ export interface Routes {
   'POST /tasks/{id}/seen': {
     answer: null;
   };
-  /** End the present turn of a task. Its agent then reads the messages that wait, and without any the task waits for its person. */
+  /** End the present turn of a task. Its agent then reads the messages that wait, and without any the task waits for its person. With wait, it waits for its person in any case. */
   'POST /tasks/{id}/stop': {
+    body?: {
+      wait?: boolean;
+    };
     answer: StatusAnswer;
   };
   /** Accept the work of a waiting task, so that it lands when it is its turn. A commit message may come along, and that it goes into a pull request. */

@@ -495,7 +495,7 @@ func (r *Runner) runTaskAgent(ctx context.Context, role AgentRole, task *store.T
 	agent := &workingAgent{stop: cancel}
 	live, leave := r.working.join(task.ID, agent)
 	defer leave()
-	if r.isCancelled(task.ID) {
+	if r.isStopped(task.ID) {
 		return nil, errStopped
 	}
 
@@ -515,4 +515,12 @@ func (r *Runner) runTaskAgent(ctx context.Context, role AgentRole, task *store.T
 func (r *Runner) isCancelled(taskID uuid.UUID) bool {
 	task, err := r.taskStore(taskID).GetTask(r.shutdownCtx, taskID)
 	return err != nil || task.Status == store.TaskStatusCancelled
+}
+
+// isStopped reports whether no agent may begin a turn: the user has stopped, cancelled or
+// deleted the task. Asked after the agent has joined those that StopAgents stops, it leaves no
+// moment in which a stop is missed.
+func (r *Runner) isStopped(taskID uuid.UUID) bool {
+	task, err := r.taskStore(taskID).GetTask(r.shutdownCtx, taskID)
+	return err != nil || task.Status == store.TaskStatusCancelled || task.IsStopped()
 }

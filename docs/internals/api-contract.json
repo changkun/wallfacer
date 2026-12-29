@@ -1882,7 +1882,7 @@
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/stop",
       "name": "StopTurn",
-      "description": "End the present turn of a task. Its agent then reads the messages that wait, and without any the task waits for its person.",
+      "description": "End the present turn of a task. Its agent then reads the messages that wait, and without any the task waits for its person. With wait, it waits for its person in any case.",
       "tags": [
         "tasks"
       ]

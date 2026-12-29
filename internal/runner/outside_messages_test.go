@@ -112,6 +112,47 @@ func TestEdge_StopAndReadNow(t *testing.T) {
 	}
 }
 
+// TestEdge_AStoppedTaskWaits checks a turn that its person ends for good: the task waits with
+// the message that is still unread, and also when it was stopped before its agent had begun.
+func TestEdge_AStoppedTaskWaits(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{runner.NewRepo(t)}, taskRules(reply{Stdout: started, Hold: true}, says("heard")))
+	task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})
+	b.RunBackground(task.ID)
+	runner.WaitUntil(t, "the agent works", func() bool { return len(b.launches()) == 1 })
+	b.say(task, "not that file")
+	stop := func() {
+		if err := b.store.StopTurn(t.Context(), task.ID); err != nil {
+			t.Fatal(err)
+		}
+		b.StopAgents(task.ID)
+	}
+	stop()
+	b.settle()
+	if got := b.task(task); got.Status != store.TaskStatusWaiting || got.FailureCategory != store.FailureCategoryStopped || len(got.WaitingMessages()) != 1 || len(b.taskLaunches()) != 1 {
+		t.Fatalf("status %s, category %q, %d messages wait after %d turns", got.Status, got.FailureCategory, len(got.WaitingMessages()), len(b.taskLaunches()))
+	}
+
+	got := b.tell(task, "go on")
+	if got.Status != store.TaskStatusWaiting || got.FailureCategory != "" || text(got.Result) != "heard" {
+		t.Fatalf("status %s, category %q, result %q, want the answer", got.Status, got.FailureCategory, text(got.Result))
+	}
+	if told := b.told(1); !strings.Contains(told, "not that file") || !strings.Contains(told, "go on") {
+		t.Errorf("the agent was told %q, want both messages", told)
+	}
+
+	turns := len(b.taskLaunches())
+	if err := b.store.UpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatal(err)
+	}
+	stop()
+	b.RunBackground(task.ID)
+	b.settle()
+	if got := b.task(task); got.Status != store.TaskStatusWaiting || !got.IsStopped() || len(b.taskLaunches()) != turns {
+		t.Errorf("status %s, stopped %t, %d turns more, want none", got.Status, got.IsStopped(), len(b.taskLaunches())-turns)
+	}
+}
+
 // TestEdge_AMessageDuringATestIsReadAfterIt checks that a test is not told what
 // is said to the task, and that the task's own agent reads it right after,
 // together with why the test failed.

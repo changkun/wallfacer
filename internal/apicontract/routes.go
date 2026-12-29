@@ -1162,7 +1162,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/stop", Name: "StopTurn",
-		Description: "End the present turn of a task. Its agent then reads the messages that wait, and without any the task waits for its person.",
+		Description: "End the present turn of a task. Its agent then reads the messages that wait, and without any the task waits for its person. With wait, it waits for its person in any case.",
 		Tags:        []string{"tasks"},
 	},
 	{

@@ -139,7 +139,7 @@ These hold for every message:
 
 A message that starts a turn clears the test result and the review, because they were about the work as it was. One that is about something else than the work (`Aside`), such as a question of another task, leaves them, and they go only when the turn has changed files. A task that has used up its cost or tokens keeps its messages until the limit is raised.
 
-`POST …/tasks/{id}/stop` ends the present turn. The agent then reads what waits, and without any message the task waits for its person.
+`POST …/tasks/{id}/stop` ends the present turn. The agent then reads what waits, and without any message the task waits for its person. With `{"wait": true}` it waits for them in any case: the category `stopped` is stored before the agent is ended, so that no other agent of the workflow begins, no message wakes the task, and the automation leaves the work alone. What waited is read when the person writes or resumes.
 
 ### Messages Between Tasks
 
@@ -169,7 +169,8 @@ A task that is `done` goes on when its person writes to it. `Merges` keeps each 
 |---|---|---|
 | start | `backlog` | Refused when the workspace already runs as many tasks as it may. |
 | message | all but `cancelled` | See [Messages](#messages). |
-| stop the turn | `in_progress` | The agent stops and reads the messages that wait. |
+| send a waiting message now | `in_progress` | The agent stops and reads the messages that wait. |
+| stop | `in_progress` | The agent stops. The changes stay, and the task is `waiting` with the category `stopped`. |
 | resume | `failed`, `waiting` | The agent continues in its session. Refused without a session. |
 | test | `waiting` | See [Test Verification](#test-verification). |
 | review | `waiting` | Other agents question the work, see [Automation](automation.md#review). |
@@ -197,6 +198,7 @@ A failed task has a category that says why. It decides whether a retry can help.
 | Category | Meaning |
 |---|---|
 | `silent` | The agent printed nothing for two hours. The task is `waiting`, with this as the reason. |
+| `stopped` | A person has stopped the agent. The task is `waiting`, with this as the reason. |
 | `worktree_setup` | No working copy could be made, or it was gone after a restart. |
 | `container_crash` | The program of the agent ended with an error code or without output. |
 | `agent_error` | The agent reported an error itself. |

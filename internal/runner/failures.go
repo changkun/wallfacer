@@ -22,7 +22,7 @@ var (
 
 	errEmptyOutput = errors.New("empty output")
 	errSessionLost = errors.New("the agent does not know the session")
-	errStopped     = errors.New("the agent was stopped because its task is cancelled")
+	errStopped     = errors.New("the agent was stopped by the person")
 )
 
 // exitError is an agent whose process ended with an exit code and no result.
