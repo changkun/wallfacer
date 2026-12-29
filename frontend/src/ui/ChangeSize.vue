@@ -38,12 +38,13 @@ const says = computed(() => `${plural(props.added, 'line')} added, ${count(props
 }
 .size__bar {
   display: inline-flex;
+  overflow: hidden;
+  border-radius: var(--r-xs);
   gap: 2px;
 }
 .size__added,
 .size__removed {
-  height: 6px;
-  border-radius: calc(var(--r-xs) / 2);
+  height: 3px;
 }
 .size__added {
   background: var(--ok);
