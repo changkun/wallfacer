@@ -50,7 +50,7 @@ func (w *Work) Test(ctx context.Context, seen *store.Task, by store.Trigger, pro
 		}
 		h.left(ctx, seen, store.TaskStatusInProgress, by)
 		h.w.ws.Record(ctx, seen.ID, store.EventTypeSystem, map[string]string{"result": says, "test_prompt": prompt})
-		h.w.agents.TestBackground(seen.ID, prompt)
+		h.w.server.agents.TestBackground(seen.ID, prompt)
 		return nil
 	})
 }
@@ -92,7 +92,7 @@ func (w *Work) Sync(ctx context.Context, seen *store.Task, by store.Trigger, end
 			return err
 		}
 		h.moved(ctx, seen, store.TaskStatusInProgress, by) // its person has as much to decide as before
-		h.w.agents.SyncWorktreesBackground(seen.ID, seen.Status, ended)
+		h.w.server.agents.SyncWorktreesBackground(seen.ID, seen.Status, ended)
 		return nil
 	})
 }
@@ -131,6 +131,6 @@ func (h held) lands(before *store.Task, by store.Trigger, err error) error {
 		return err
 	}
 	h.w.ws.Moved(before, store.TaskStatusCommitting, by)
-	h.w.agents.Land(before.ID)
+	h.w.server.agents.Land(before.ID)
 	return nil
 }

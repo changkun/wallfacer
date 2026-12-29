@@ -75,6 +75,6 @@ func (h held) run(ctx context.Context, isNew *store.Task, by store.Trigger) erro
 		return err
 	}
 	h.moved(ctx, isNew, store.TaskStatusInProgress, by)
-	h.w.agents.RunBackground(isNew.ID)
+	h.w.server.agents.RunBackground(isNew.ID)
 	return nil
 }

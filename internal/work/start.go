@@ -42,6 +42,6 @@ func (h held) start(ctx context.Context, id uuid.UUID, by store.Trigger, when fu
 		return err
 	}
 	h.moved(ctx, task, store.TaskStatusInProgress, by)
-	h.w.agents.RunBackground(id)
+	h.w.server.agents.RunBackground(id)
 	return nil
 }

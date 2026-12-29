@@ -40,7 +40,7 @@ func (h held) cancel(ctx context.Context, id uuid.UUID) (*store.Task, error) {
 	if err := h.w.ws.Tasks.CancelTask(ctx, id); err != nil {
 		return nil, err
 	}
-	h.w.agents.StopAgents(id)
+	h.w.server.agents.StopAgents(id)
 	h.left(ctx, task, store.TaskStatusCancelled, store.TriggerUser)
 	return task, nil
 }
@@ -74,7 +74,7 @@ func (h held) discard(ctx context.Context, id uuid.UUID, reason string) (*store.
 			return nil, err
 		}
 		h.moved(ctx, task, store.TaskStatusCancelled, store.TriggerUser)
-		defer h.w.agents.StopAgents(id) // also when it does not get into the trash after that
+		defer h.w.server.agents.StopAgents(id) // also when it does not get into the trash after that
 	}
 	if err := h.w.ws.Tasks.DeleteTask(ctx, id, reason); err != nil {
 		return nil, err
@@ -87,6 +87,6 @@ func (h held) discard(ctx context.Context, id uuid.UUID, reason string) (*store.
 // nothing else waits for it.
 func (w *Work) cleanUp(task *store.Task) {
 	if len(task.WorktreePaths) > 0 {
-		w.agents.CleanupWorktrees(task.ID, task.WorktreePaths, task.BranchName)
+		w.server.agents.CleanupWorktrees(task.ID, task.WorktreePaths, task.BranchName)
 	}
 }

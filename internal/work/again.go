@@ -35,7 +35,7 @@ func (w *Work) BeginAgain(ctx context.Context, id uuid.UUID, prompt string, fres
 			return err
 		}
 		if fresh && len(task.WorktreePaths) > 0 {
-			full, h.w.emptied[id] = task, true
+			full, h.w.server.emptied[id] = task, true
 			return nil
 		}
 		return h.beginAgain(ctx, task, prompt, fresh)
@@ -45,7 +45,7 @@ func (w *Work) BeginAgain(ctx context.Context, id uuid.UUID, prompt string, fres
 	}
 	w.cleanUp(full)
 	return w.alone(func(h held) error {
-		delete(h.w.emptied, id)
+		delete(h.w.server.emptied, id)
 		task, err := h.hasRun(ctx, id)
 		if err != nil {
 			return err

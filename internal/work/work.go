@@ -81,17 +81,17 @@ const Nowhere store.TaskStatus = ""
 
 // Work changes the tasks of one workspace.
 type Work struct {
-	*Server
-	ws Workspace
+	server *Server
+	ws     Workspace
 }
 
 // In returns the work in a workspace of the server.
-func (s *Server) In(ws Workspace) *Work { return &Work{Server: s, ws: ws} }
+func (s *Server) In(ws Workspace) *Work { return &Work{server: s, ws: ws} }
 
 // alone calls do while nobody else changes a task of any workspace.
 func (w *Work) alone(do func(held) error) error {
-	w.mu.Lock()
-	defer w.mu.Unlock()
+	w.server.mu.Lock()
+	defer w.server.mu.Unlock()
 	return do(held{w})
 }
 
@@ -102,7 +102,7 @@ type held struct{ w *Work }
 // task returns a task that can be changed now. One that somebody else is in the middle of
 // changing is refused like one that has changed.
 func (h held) task(ctx context.Context, id uuid.UUID) (*store.Task, error) {
-	if h.w.emptied[id] {
+	if h.w.server.emptied[id] {
 		return nil, ErrChanged
 	}
 	return h.w.ws.Tasks.GetTask(ctx, id)
@@ -136,7 +136,7 @@ func (h held) room(by store.Trigger) error {
 	if err := h.roomOnServer(); err != nil {
 		return err
 	}
-	if !h.w.agents.LaunchBreakerAllow() {
+	if !h.w.server.agents.LaunchBreakerAllow() {
 		return ErrNoAgents
 	}
 	return nil
@@ -151,7 +151,7 @@ func (h held) roomForTest() error {
 }
 
 func (h held) roomOnServer() error {
-	if limit := h.w.agents.MaxAgents(); limit > 0 && h.w.running() >= limit {
+	if limit := h.w.server.agents.MaxAgents(); limit > 0 && h.w.server.running() >= limit {
 		return &NoRoomError{Limit: limit}
 	}
 	return nil

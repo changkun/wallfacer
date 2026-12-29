@@ -99,7 +99,7 @@ func (h held) goOn(ctx context.Context, id uuid.UUID, says string, when func(*st
 // that into the history.
 func (h held) goesOn(before *store.Task) {
 	h.w.ws.Moved(before, store.TaskStatusInProgress, store.TriggerFeedback)
-	h.w.agents.RunBackground(before.ID)
+	h.w.server.agents.RunBackground(before.ID)
 }
 
 // says writes a sentence into the history of a task, unless it is empty.
