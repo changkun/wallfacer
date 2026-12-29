@@ -167,7 +167,7 @@ func (s *Store) SettleLetters(ctx context.Context) error {
 			switch m := (Message{ID: q.ID, From: Sender{Kind: FromTask, Task: t.ID}, Asks: true}); {
 			case other == nil:
 				letters = append(letters, unread{Task{ID: q.Task, Title: q.Name, Status: TaskStatusCancelled}, m})
-			case other.isOver() && !(t.isOf(other.ID) && other.Status == TaskStatusFailed): // a lead that has failed can still answer
+			case other.isOver() && (!t.isOf(other.ID) || other.Status != TaskStatusFailed): // a lead that has failed can still answer
 				if i := slices.IndexFunc(other.Inbox, func(has Message) bool { return has.ID == q.ID }); i >= 0 {
 					m.Text = other.Inbox[i].Text
 				}
