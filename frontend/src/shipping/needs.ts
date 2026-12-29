@@ -35,7 +35,7 @@ export function needsOf(page: Page, production: State | undefined) {
     failing: page.repositories.flatMap((repository) => (repository.failure && !repository.failure.repair ? [{ repository, failure: repository.failure }] : [])),
     errors: (production?.errors ?? []).filter((note) => waitsForMe(note) && !down.some((d) => d.note === note)),
     works: worksOf(page).filter(needsPerson),
-    deployments: page.repositories.flatMap((r) => r.deployed.filter((d) => d.waits)),
+    deployments: page.repositories.flatMap(({ folder, deployed }) => deployed.filter((d) => d.waits).map((deployment) => ({ folder, deployment }))),
   };
   return { ...needs, count: Object.values(needs).reduce((n, list) => n + list.length, 0) };
 }

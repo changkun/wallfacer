@@ -47,7 +47,8 @@ test('what is on the branch, in a release and in an environment', async () => {
     aWay({ folder: '/code/api', repository: 'api', commit: commit(4), stages: [stage('branch', 'done'), stage('released', 'done', 'v0.8.0'), stage('deployed', 'done', 'production')] }),
   ], {}, { status: 'done' });
   expect([...document.querySelectorAll('h3')].map(wordsOf)).toEqual(['Shipping tally', 'Shipping api']);
-  expect(stages()).toEqual(['On main 33333333', 'Checks on main Running', 'Released Not yet', 'On main 44444444', 'Released v0.8.0', 'production Deployed']);
+  expect(stages()).toEqual(['On main 3333333', 'Checks on main Running', 'Released Not yet', 'On main 4444444', 'Released v0.8.0', 'production Deployed']);
+  expect(control('Commit 4444444').getAttribute('href')).toBe(`/shipping/commit?folder=/code/api&commit=${commit(4)}`);
 });
 
 test('its place in the line, and what is not known without GitHub', async () => {

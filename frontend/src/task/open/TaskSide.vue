@@ -10,6 +10,7 @@ import { modelName, modelOfTask } from '../../models/models';
 import { cost, count, dateTime, duration, tokens } from '../../lib/format';
 import { agentLink, eventLink, specLink, workflowLink } from '../../lib/links';
 import { basename } from '../../lib/paths';
+import CommitHash from '../../shipping/CommitHash.vue';
 import { useNow } from '../../lib/useNow';
 import ChatName from '../../chat/ChatName.vue';
 import NoteName from '../../notes/NoteName.vue';
@@ -162,7 +163,7 @@ const reporter = computed(() => {
           <template v-else-if="task.from_event"><dt>Created from</dt><dd><RouterLink class="link" :to="eventLink(task.from_event)">{{ eventTitle(task.from_event) }}</RouterLink></dd></template>
           <template v-if="task.scheduled_at && task.status === 'backlog'"><dt>Starts</dt><dd>{{ dateTime(task.scheduled_at, now) }}</dd></template>
           <template v-if="task.started_at"><dt>Started</dt><dd>{{ dateTime(task.started_at, now) }}</dd></template>
-          <template v-if="landings.length"><dt>Merged</dt><dd><span v-for="m in landings" :key="m.at" class="side__line" :title="Object.entries(m.commits ?? {}).map(([folder, commit]) => `${basename(folder)}: ${commit.slice(0, 7)}`).join(', ')">{{ dateTime(m.at, now) }}</span></dd></template>
+          <template v-if="landings.length"><dt>Merged</dt><dd><span v-for="m in landings" :key="m.at" class="side__line">{{ dateTime(m.at, now) }}<template v-for="(commit, folder) in m.commits" :key="folder"><CommitHash class="side__hash" :folder="folder" :commit="commit" :title="basename(folder)" /></template></span></dd></template>
           <dt>Updated</dt><dd>{{ dateTime(task.updated_at, now) }}</dd>
           <dt>ID</dt><dd class="side__copy"><span :title="task.id">{{ task.id.slice(0, 8) }}</span><CopyButton :text="task.id" label="Copy ID" /></dd>
         </dl>
@@ -238,6 +239,9 @@ dd {
 }
 .side__line {
   display: block;
+}
+.side__hash {
+  margin-left: 6px;
 }
 .side__quiet {
   font-size: var(--fs-sm);

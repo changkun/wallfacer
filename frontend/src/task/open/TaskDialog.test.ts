@@ -578,9 +578,10 @@ describe('a task that goes on after its work has landed', () => {
     await open({ status: 'waiting', merges: merges.slice(0, 1) }, { 'GET /tasks/t1/diff': { diff: PATCH, behind_counts: {} } }, 'changes');
     expect(says()).toContain('Unmerged');
     expect(fact('Merged')).toMatch(/^Dec 24/);
+    expect(control('Commit abcdef1').getAttribute('href')).toBe('/shipping/commit?folder=/srv/app&commit=abcdef1234');
     useTaskStore().put(aTask({ status: 'done', merges }));
     await settle();
-    expect(document.querySelectorAll('dd [title^="app: "]')).toHaveLength(2);
+    expect(fact('Merged')).toMatch(/^Dec 24.*abcdef1Dec 25.*1234567$/);
   });
 
   it('says nothing more of a task that has landed once', async () => {

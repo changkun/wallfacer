@@ -531,8 +531,10 @@ test('each environment names the commit that runs there', async () => {
     { environment: 'staging', commit: commit(3), at: minutesAgo(65), url: 'https://staging.example', state: 'passed' as const, waits: false },
   ];
   await open(aPage({ repositories: [aRepository({ deployed })] }));
-  expect(rows('Waiting')).toEqual([expect.stringMatching(/^production Waiting for approval.* Approve/)]);
+  expect(rows('Waiting')).toEqual([expect.stringMatching(/^production Waiting for approval.* 1111111Approve/)]);
+  const leads = (name: string, within: Element) => control(name, within as HTMLElement).getAttribute('href');
+  expect(leads('Commit 1111111', part('Waiting'))).toBe(`/shipping/commit?folder=/code/tally&commit=${commit(1)}`);
   await tab('Releases');
   expect([...part('Deployments').querySelectorAll('li')].map(textsIn)).toEqual(['Waiting for approval production Approve · 1111111', 'Deployed staging 1h ago · 3333333']);
-  expect(part('Deployments').querySelector('a[href="https://staging.example"]')).toBeTruthy();
+  expect([leads('staging', part('Deployments')), leads('Commit 3333333', part('Deployments'))]).toEqual(['https://staging.example', `/shipping/commit?folder=/code/tally&commit=${commit(3)}`]);
 });

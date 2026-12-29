@@ -22,7 +22,7 @@ With several repositories, press one to see it. The page opens with one that fai
 
 The commits of a task are one row, wherever it stands. A row says only what is missing: **Not tested** or **Not approved** (see [Who approved a change](#who-approved-a-change)). The filter above the rows shows only those.
 
-A press on a commit opens what it changes. A press on a pull request that belongs to no task opens it for [your review](#reviewing-a-pull-request).
+A press on a commit opens what it changes, and so does its short name beside a deployment and in an open task. A press on a pull request that belongs to no task opens it for [your review](#reviewing-a-pull-request).
 
 | Sign | Meaning |
 |---|---|
