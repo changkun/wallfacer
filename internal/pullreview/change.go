@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os/exec"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -114,17 +115,21 @@ func (c Change) find(ctx context.Context, words string) ([]string, error) {
 	return found, nil
 }
 
-// ruleFiles are where a repository says how it wants to be worked on.
-var ruleFiles = []string{"AGENTS.md", "CLAUDE.md"}
+// ruleFiles are where a repository says how it wants to be worked on. Each program for agents
+// has a file of its own, and a repository has those of the programs that its people use.
+var ruleFiles = []string{"AGENTS.md", "CLAUDE.md", "GEMINI.md", ".github/copilot-instructions.md", ".cursorrules"}
 
 // rules returns what the repository asks of those who change it, as the target has it. What
 // the pull request writes there is only a change like any other.
 func (c Change) rules(ctx context.Context) string {
-	var parts []string
+	var parts, seen []string
 	for _, name := range ruleFiles {
-		if text, folder, err := c.file(ctx, c.target, name); err == nil && !folder && strings.TrimSpace(text) != "" {
-			parts = append(parts, "From "+name+":\n\n"+strings.TrimSpace(text))
+		text, folder, err := c.file(ctx, c.target, name)
+		if text = strings.TrimSpace(text); err != nil || folder || text == "" || slices.Contains(seen, text) {
+			continue
 		}
+		seen = append(seen, text) // the same rules are often there under several names
+		parts = append(parts, "From "+name+":\n\n"+text)
 	}
 	return strings.Join(parts, "\n\n")
 }

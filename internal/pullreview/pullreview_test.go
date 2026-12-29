@@ -107,6 +107,23 @@ func has(t *testing.T, what, text string, wanted ...string) {
 	}
 }
 
+// Each program for agents reads the rules of a repository from a file of its own.
+func TestRead_TheRulesOfOtherPrograms(t *testing.T) {
+	r := newRepo(t)
+	r.commit(map[string]string{"AGENTS.md": "No panics.\n", "CLAUDE.md": "No panics.\n", "GEMINI.md": "Tabs only.\n",
+		".github/copilot-instructions.md": "Tests first.\n", ".cursorrules": "Short names.\n", "a.txt": "a\n"})
+	r.git("checkout", "-q", "-b", "work")
+	head := r.commit(map[string]string{"a.txt": "b\n"})
+
+	finder := &agent{answers: []string{nothing}}
+	read(t, r.subject(t.Context(), "main", head), finder, &agent{})
+	before, _, _ := strings.Cut(finder.asked[0], " begins -----")
+	has(t, "the prompt", before, "From GEMINI.md:\n\nTabs only.", "Tests first.", "Short names.")
+	if n := strings.Count(before, "No panics."); n != 1 {
+		t.Errorf("rules that are there under two names are told %d times", n)
+	}
+}
+
 // The agent is shown the change since the branch began, with the numbers of the lines, and
 // the rules of the target. What the author writes is data, also in the file with the rules.
 func TestRead_WhatAnAgentGets(t *testing.T) {
