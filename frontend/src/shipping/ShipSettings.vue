@@ -35,11 +35,11 @@ function change(part: Partial<Shipping>) {
     </label>
     <div class="row">
       <span class="row-main"><span class="row-title">Merge</span></span>
-      <span class="row-end"><AppSelect :model-value="shipping.land" aria-label="Merge" :options="optionsOf(MERGE)" @update:model-value="change({ land: $event })" /></span>
+      <span class="row-end"><AppSelect small :model-value="shipping.land" aria-label="Merge" :options="optionsOf(MERGE)" @update:model-value="change({ land: $event })" /></span>
     </div>
     <div class="row">
       <span class="row-main"><span class="row-title">Release</span></span>
-      <span class="row-end"><AppSelect :model-value="shipping.release" aria-label="Release" :options="optionsOf(RELEASE)" @update:model-value="change({ release: $event })" /></span>
+      <span class="row-end"><AppSelect small :model-value="shipping.release" aria-label="Release" :options="optionsOf(RELEASE)" @update:model-value="change({ release: $event })" /></span>
     </div>
     <label v-if="shipping.release === 'tag'" class="row row-field">
       <span class="row-main"><span class="row-title" title="Runs in place of pushing the tag. {version} becomes the version.">Command</span></span>
@@ -54,9 +54,5 @@ function change(part: Partial<Shipping>) {
 }
 .ship-command::placeholder {
   font-family: var(--font-sans);
-}
-/* After the rows of another group in the same card. */
-.rows + .rows {
-  border-top: 1px solid var(--rule);
 }
 </style>

@@ -100,8 +100,9 @@ the page or the workspace. "Open folder" of the search opens it with the menu of
 `useOneThing(() => …)` (`ui/bar.ts`) with the way back from it, `{ label, to }`, or with `true`
 when it is in no list. The bar at the foot is gone then, and `PageBar` has the way back as an
 arrow at the left. An open chat, spec, file, note, commit, review, agent and workflow do so. A
-drawing and an open terminal are in no list: the menu button stands at the top there. An open
-task is a dialog over the whole window, with the arrow in the place of the cross.
+drawing and an open terminal are in no list: the menu button stands at the top there. What lies over
+its page, as an open task does, says so with `over`: the bar has the way back at every width then,
+with the name of the page below in place of its own.
 
 While the keyboard is up (`lib/keyboard.ts`) the bar moves out of the window and keeps its
 place, so nothing on the page moves.
@@ -125,7 +126,9 @@ its content where the page has it.
 The place sets `--foot-room` to its own height, so what is behind it ends above it. At rest a
 field is one line: **+**, its placeholder and the microphone
 ([Text fields](text-fields.md#the-shape)). It grows to 40% of what is seen. A
-text that is a page of its own, such as a note, a file or a routine, stays in the page (`stays`). `inspect.mjs` fails on a field for something new in the upper half.
+text that is a page of its own, such as a note or a file, stays in the page (`stays`). A sheet needs
+no place for its field, because it lies at the foot itself ([a new
+task](agents-move-the-work.md#a-new-task)). `inspect.mjs` fails on a field for something new in the upper half.
 
 **A search or a filter is no field in a tight bar** but an icon that opens one over the bar
 (`BarSearch.vue`). Where the bar has room it is a word among the other tools, without a frame, and

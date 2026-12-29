@@ -45,14 +45,15 @@ h3 {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  margin: 0 0 2px;
+  margin: 0;
   color: var(--ink-3);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-base);
+  font-weight: 400;
+  line-height: var(--h-control);
 }
 h3 > a {
   overflow: hidden;
   color: var(--ink-2);
-  line-height: max(20px, var(--touch));
   text-decoration: none;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -63,6 +64,7 @@ h3 > a:hover {
 }
 time {
   flex: none;
+  font-size: var(--fs-sm);
 }
 .btn {
   margin-top: 4px;

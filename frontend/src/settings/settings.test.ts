@@ -130,15 +130,15 @@ it('says the range that the server names, and why another save failed', async ()
 });
 
 it('has no setting of a workspace without one, and names the workspace when there are several', async () => {
-  const cards = () => [...document.querySelectorAll('section.card')].map((c) => textsIn(c.querySelector('header')!));
+  const groups = () => [...document.querySelectorAll('section.group')].map((c) => textsIn(c.querySelector('header')!));
   await open();
-  expect(cards()).toEqual(['Automation', 'Agents']);
+  expect(groups()).toEqual(['Automation', 'Agents']);
   useWorkspacesStore().workspaces = ['app', 'web'].map((id) => aWorkspace(id, [`/srv/${id}`]).workspace);
   await nextTick();
-  expect(cards()).toEqual(['Automation Workspace app', 'Agents']);
+  expect(groups()).toEqual(['Automation Workspace app', 'Agents']);
   openWorkspace('');
   await nextTick();
-  expect(cards()).toEqual(['Agents']);
+  expect(groups()).toEqual(['Agents']);
 });
 
 it('has its pages in groups at the side, each with an address of its own', async () => {
@@ -238,21 +238,21 @@ it('has storage, backups and the version on one page, and leads the addresses of
   const seen = vi.spyOn(Element.prototype, 'scrollIntoView');
   vi.stubGlobal('__WALLFACER__', { serverApiKey: '', version: 'v1.2.3' });
   const { router } = await open('/settings?tab=backup');
-  const cards = () => [...document.querySelectorAll('.card h2')].map((h) => h.textContent);
+  const groups = () => [...document.querySelectorAll('.group h2')].map((h) => h.textContent);
   const shown = () => (seen.mock.instances.at(-1) as unknown as Element | undefined)?.querySelector('h2')?.textContent;
   expect(document.querySelector('h1')!.textContent).toBe('This computer');
-  expect([cards(), shown()]).toEqual([['Storage', 'Backup', 'Wallfacer'], 'Backup']);
+  expect([groups(), shown()]).toEqual([['Storage', 'Backup', 'Wallfacer'], 'Backup']);
   expect(document.body.textContent).toContain('v1.2.3');
   await router.push('/settings?tab=about');
   await settle();
-  expect([cards(), shown()]).toEqual([['Storage', 'Backup', 'Wallfacer'], 'Wallfacer']);
+  expect([groups(), shown()]).toEqual([['Storage', 'Backup', 'Wallfacer'], 'Wallfacer']);
   seen.mockRestore();
 });
 
-it.each(['execution', 'models', 'appearance', 'notifications', 'recording', 'connections', 'devices', 'computer'])('does not repeat the name of the page %s on a card', async (tab) => {
+it.each(['execution', 'models', 'appearance', 'notifications', 'recording', 'connections', 'devices', 'computer'])('does not repeat the name of the page %s on a group', async (tab) => {
   await open(`/settings?tab=${tab}`);
-  const cards = [...document.querySelectorAll('main .card h2')].map((h) => h.textContent!.trim());
-  expect(cards).not.toContain(document.querySelector('h1')!.textContent);
+  const groups = [...document.querySelectorAll('main .group h2')].map((h) => h.textContent!.trim());
+  expect(groups).not.toContain(document.querySelector('h1')!.textContent);
 });
 
 it('plays the logo each time it is pressed', async () => {

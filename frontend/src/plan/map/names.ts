@@ -6,8 +6,8 @@ import type { Point } from '../../ui/view';
 /** What a letter takes where the text cannot be measured. */
 const LETTER = 5.9;
 export const LINE = 13;
-/** From the middle of a node to the first line of its name. */
-export const BELOW = 22;
+/** From the middle of a node to the first line of its name, below the ring of those that wait. */
+export const BELOW = 27;
 /** The widest and the narrowest line of a name. */
 const WIDEST = 124;
 const NARROWEST = 65;

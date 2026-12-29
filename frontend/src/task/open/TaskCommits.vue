@@ -26,12 +26,12 @@ const several = computed(() => new Set(commits.data.value?.map((c) => c.reposito
   <OpenSection v-if="commits.error.value || commits.data.value?.length" title="Commits" :note="commits.data.value?.length ? plural(commits.data.value.length, 'commit') : ''">
     <LoadState :of="commits" :lines="2" failed="The commits could not be loaded.">
       <template #default="{ value }">
-        <div class="card">
+        <div>
           <details v-for="c in value" :key="c.repository + c.hash" class="commit">
             <summary>
-              <AppIcon name="chevron-right" :size="12" />
               <span class="commit__hash">{{ c.hash.slice(0, 7) }}</span>
               <span class="commit__subject" :title="c.subject">{{ c.subject }}</span>
+              <AppIcon name="chevron-right" :size="12" />
               <span v-if="several" class="commit__quiet" :title="c.repository">{{ basename(c.repository) }}</span>
               <time class="commit__quiet" :title="`${c.author}, ${dateTime(c.authored_at, now)}`">{{ ago(c.authored_at, now) }}</time>
             </summary>
@@ -47,19 +47,22 @@ const several = computed(() => new Set(commits.data.value?.map((c) => c.reposito
 </template>
 
 <style scoped>
-.commit + .commit {
-  border-top: 1px solid var(--rule);
-}
 .commit > summary {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 14px;
+  gap: 8px;
+  min-height: max(var(--h-control), var(--touch));
+  margin-inline: -8px;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
   list-style: none;
   cursor: pointer;
 }
 .commit > summary::-webkit-details-marker {
   display: none;
+}
+.commit > summary:hover {
+  background: var(--bg-hover);
 }
 .commit > summary > svg {
   flex: none;
@@ -74,7 +77,6 @@ const several = computed(() => new Set(commits.data.value?.map((c) => c.reposito
   color: var(--ink-3);
 }
 .commit__subject {
-  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -86,10 +88,13 @@ const several = computed(() => new Set(commits.data.value?.map((c) => c.reposito
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }
+.commit__subject + svg + .commit__quiet {
+  margin-left: auto;
+}
 .commit__files {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 2px 14px 14px;
+  padding: 2px 0 14px;
 }
 </style>

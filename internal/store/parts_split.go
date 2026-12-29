@@ -106,15 +106,15 @@ func (s *Store) changePart(lead uuid.UUID, c PartChange) (changed bool, err erro
 		if !t.HasBegun() {
 			return t.become(c)
 		}
-		stands, new := !s.goes(t), t.Prompt != c.Prompt || t.Criteria != c.Criteria
-		if !stands && !new {
+		stands, isNew := !s.goes(t), t.Prompt != c.Prompt || t.Criteria != c.Criteria
+		if !stands && !isNew {
 			return errSame
 		}
 		t.Prompt, t.Criteria = c.Prompt, c.Criteria
 		if stands {
 			t.FlowID, t.Part.Small = c.FlowID, c.Part.Small
 		}
-		t.put(Message{ID: uuid.New(), From: s.tasks[lead].asSenderTo(t), About: AboutPlan, Text: sayChange(c, new), Sent: time.Now()})
+		t.put(Message{ID: uuid.New(), From: s.tasks[lead].asSenderTo(t), About: AboutPlan, Text: sayChange(c, isNew), Sent: time.Now()})
 		return nil
 	})
 	if errors.Is(err, errSame) {

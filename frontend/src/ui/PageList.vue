@@ -9,6 +9,7 @@ import AppIcon from './AppIcon.vue';
 import { useOneThing } from './bar';
 import InBar from './InBar.vue';
 import MarkTile from './MarkTile.vue';
+import { vSideList } from './sideList';
 import { NARROW as NARROW_WINDOW, useMedia, useSize } from '../lib/useSize';
 
 const props = defineProps<{
@@ -59,10 +60,10 @@ const isOpen = (id: K) => !listed.value && id === props.open;
     <RouterLink class="btn quiet" :to="home" :aria-label="label"><AppIcon name="chevron-left" :size="14" /> All</RouterLink>
   </InBar>
   <div ref="root" class="page-list under-bar" :class="{ 'page-list--listed': listed }">
-    <nav v-if="!narrow || listed" class="page-list__names" :aria-label="label">
+    <nav v-if="!narrow || listed" v-side-list="!listed" class="page-list__names" :class="{ 'side-list': !listed }" :aria-label="label">
       <slot name="instead">
         <section v-for="(g, i) in groups" :key="i" :aria-label="g.name">
-          <h2 class="eyebrow page-list__group">
+          <h2 class="page-list__group">
             <MarkTile v-if="g.mark" :name="g.mark" :size="16" /><span>{{ g.name }}</span><RouterLink
               v-if="g.add" class="icon-btn sm" :class="{ on: isOpen(g.add.id) }" :to="g.add.to" :aria-label="g.add.label" :title="g.add.label"
             ><AppIcon name="add" :size="13" /></RouterLink>
@@ -90,44 +91,43 @@ const isOpen = (id: K) => !listed.value && id === props.open;
   background: var(--bg);
 }
 .page-list__names {
-  flex: none;
-  box-sizing: border-box;
   width: 220px;
   overflow-y: auto;
   overscroll-behavior-y: contain;
-  padding: calc(12px + var(--under-bar)) 8px 24px;
-  border-right: 1px solid var(--rule);
-}
-.page-list__names h2 {
-  margin: 0;
-  padding: 8px 10px 4px;
+  padding: 0 8px 24px;
 }
 .page-list__group {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  min-height: var(--h-control);
+  margin: 0;
+  padding: 0 10px;
+  color: var(--ink-3);
+  font-size: var(--fs-base);
+  font-weight: 400;
 }
 .page-list__group > span:last-of-type {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-/* No higher than the words beside it. */
 .page-list__group > a {
-  margin: -5px -6px -5px 0;
+  margin-right: -6px;
 }
 .page-list__names section + section {
-  margin-top: 10px;
+  margin-top: 16px;
 }
 .page-list__name {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
-  padding: 5px 10px;
+  min-height: var(--h-control);
+  padding: 0 10px;
   border-radius: var(--r-sm);
   font-size: var(--fs-base);
   line-height: 1.4;
-  color: var(--ink-2);
+  color: var(--ink);
   text-decoration: none;
 }
 .page-list__name > span {
@@ -142,11 +142,9 @@ const isOpen = (id: K) => !listed.value && id === props.open;
 }
 .page-list__name:hover {
   background: var(--bg-hover);
-  color: var(--ink);
 }
 .page-list__name.on {
   background: var(--bg-active);
-  color: var(--ink);
 }
 .page-list__open {
   flex: 1;
@@ -164,14 +162,6 @@ const isOpen = (id: K) => !listed.value && id === props.open;
   flex: 1;
   width: auto;
   padding: calc(4px + var(--under-bar)) 6px calc(12px + var(--foot-room));
-  background: none;
-  border: none;
-}
-.page-list--listed .page-list__name {
-  align-items: center;
-  min-height: 44px;
-  padding-block: 0;
-  color: var(--ink);
 }
 .page-list__mark {
   flex: none;

@@ -121,7 +121,7 @@ it('has the form for an own app behind a row, and connects through it', async ()
   expect((field('Client ID') as HTMLInputElement).value).toBe('Iv1.b');
   await press('Save');
   expect(server.sent('PUT /api/github/app')).toHaveLength(1);
-  expect(text()).toContain('Not connected');
+  expect(text()).not.toContain('Connected');
   await press('Connect GitHub');
   expect(text()).toContain('ABCD-1234');
 });

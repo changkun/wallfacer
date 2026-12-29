@@ -50,7 +50,7 @@ const down = (now: Workspace | null) => now && workspaces.put(now);
       <span class="row-main"><span class="row-title">Owner</span></span>
       <span class="row-end" :title="workspace.team_board ? 'Leave the team board first' : undefined">
         <AppSelect
-          :model-value="workspace.organization" :options="owners" aria-label="Owner" :disabled="!!workspace.team_board || busy('organization')"
+          small :model-value="workspace.organization" :options="owners" aria-label="Owner" :disabled="!!workspace.team_board || busy('organization')"
           @update:model-value="emit('save', { organization: $event })"
         />
       </span>
@@ -61,21 +61,21 @@ const down = (now: Workspace | null) => now && workspaces.put(now);
           <span class="row-title">Board</span>
           <span v-if="sharing.error.value" class="row-help team-settings__problem" role="alert">{{ sharing.error.value }}</span>
         </span>
-        <span class="row-end"><button type="button" class="btn ghost" :disabled="!open || sharing.busy()" :title="open ? undefined : 'Open the workspace first'" @click="share(organization)">{{ sharing.busy() ? 'Sharing…' : 'Share…' }}</button></span>
+        <span class="row-end"><button type="button" class="btn quiet" :disabled="!open || sharing.busy()" :title="open ? undefined : 'Open the workspace first'" @click="share(organization)">{{ sharing.busy() ? 'Sharing…' : 'Share…' }}</button></span>
       </div>
       <div v-if="organization && workspace.shown" class="row">
         <span class="row-main"><span class="row-title">Task titles</span></span>
-        <span class="row-end"><span class="team-settings__state">Visible to {{ organization.name }}</span><button type="button" class="btn ghost" :disabled="busy('shown')" @click="emit('save', { shown: false })">Hide</button></span>
+        <span class="row-end"><span class="team-settings__state">Visible to {{ organization.name }}</span><button type="button" class="btn quiet" :disabled="busy('shown')" @click="emit('save', { shown: false })">Hide</button></span>
       </div>
     </LoadState>
   </SettingsCard>
   <SettingsCard v-if="workspace.team_board" title="Board">
     <BoardRows v-if="board" :board="board" @down="down">
-      <button type="button" class="btn ghost" :disabled="leaving()" @click="leave(true)">Leave…</button>
+      <button type="button" class="btn quiet" :disabled="leaving()" @click="leave(true)">Leave…</button>
     </BoardRows>
     <div v-else class="row">
       <span class="row-main team-settings__state">{{ open ? 'Not available' : 'Not open' }}</span>
-      <span class="row-end"><button type="button" class="btn ghost" :disabled="!open || leaving()" :title="open ? undefined : 'Open the workspace first'" @click="leave(false)">Leave</button></span>
+      <span class="row-end"><button type="button" class="btn quiet" :disabled="!open || leaving()" :title="open ? undefined : 'Open the workspace first'" @click="leave(false)">Leave</button></span>
     </div>
   </SettingsCard>
 </template>

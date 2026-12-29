@@ -23,7 +23,6 @@ defineEmits<{ take: []; aside: [] }>();
 </template>
 
 <style scoped>
-/* On a phone the reason is what gives way, and not the buttons. */
 .suggested .row-help,
 .suggested .row-title {
   overflow: hidden;
@@ -35,5 +34,14 @@ defineEmits<{ take: []; aside: [] }>();
 }
 .suggested {
   gap: 10px;
+}
+/* On a phone the words have the line, and what can be done stands below them. */
+@media (max-width: 600px) {
+  .suggested {
+    flex-wrap: wrap;
+  }
+  .suggested .row-main {
+    flex-basis: 100%;
+  }
 }
 </style>

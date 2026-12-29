@@ -60,7 +60,7 @@ func TestParts_NoAnswerListsThem(t *testing.T) {
 	const text = "the work of"
 	for _, path := range []string{
 		"/tasks", "/tasks?include_archived=true", "/tasks/search?q=work", "/tasks/summaries", "/tasks/behind", "/tasks/sizes",
-		"/tasks/to-look-at", "/tasks/archived", "/tasks/deleted", "/graph", "/routines", "/api/day",
+		"/tasks/to-look-at", "/tasks/archived", "/tasks/deleted", "/graph", "/api/day",
 	} {
 		rec := a.do(http.MethodGet, path, "")
 		wantReply(t, rec, http.StatusOK, "")

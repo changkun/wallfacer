@@ -93,19 +93,16 @@ const canMove = (by: -1 | 1) => !!beside.value.length || !stages.value.at(by < 0
           <button type="button" class="icon-btn sm" aria-label="Move later" title="Move later" :disabled="!canMove(1)" @click="move(1, $event)"><AppIcon name="down" :size="13" /></button>
         </template>
         <button v-else-if="!isFirst" type="button" class="btn quiet" @click="stages = leading(stages, slug)">Make first</button>
-        <button type="button" class="btn quiet at-end" @click="stages = removed(stages, slug)">Remove</button>
+        <button type="button" class="btn quiet" @click="stages = removed(stages, slug)">Remove</button>
       </span>
     </div>
   </div>
 </template>
 
 <style scoped>
-.step {
-  border-top: 1px solid var(--rule);
-}
 /* Its words begin where the name of the agent does. */
-.step > :deep(.row) {
-  padding-left: 48px;
+.step {
+  padding: 0 0 6px calc(24px + var(--gap-inline));
 }
 .step .row-end {
   min-width: 0;
@@ -113,14 +110,6 @@ const canMove = (by: -1 | 1) => !!beside.value.length || !stages.value.at(by < 0
 }
 /* What belongs to the switch above it. */
 .step > .step__of {
-  padding-left: 64px;
-}
-@media (max-width: 720px) {
-  .step > :deep(.row) {
-    padding-left: 14px;
-  }
-  .step > .step__of {
-    padding-left: 30px;
-  }
+  padding-left: 30px;
 }
 </style>

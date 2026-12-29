@@ -35,7 +35,7 @@ async function choose(path: string) {
     <div v-if="program.models.length" class="row">
       <span class="row-main"><span class="row-title">Model</span></span>
       <AppSelect
-        class="row-end" aria-label="Model" placeholder="Choose…" :options="options" :model-value="own ? OTHER : program.model || 'none'"
+        small class="row-end" aria-label="Model" placeholder="Choose…" :options="options" :model-value="own ? OTHER : program.model || 'none'"
         :disabled="choosing.busy()" @update:model-value="choose"
       />
     </div>

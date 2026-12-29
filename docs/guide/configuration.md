@@ -28,18 +28,15 @@ The list of models has the usual ones of each account. The model of an account c
 
 #### Accounts
 
-Each account has a row with what your agents use, such as who is signed in. The word at its end tells whether they can use it:
+Each account has a row with what your agents use, such as who is signed in. A word at its end is there when an account is connected or needs a look:
 
 | Word | What it means |
 |---|---|
 | **Connected** | The last test worked, or you are signed in and no test has failed since |
 | **Not working** | The last test failed; the reason is behind the row |
-| **Not tested** | There is a key or a sign-in of a program, and it has not been tested yet |
-| **Not connected** | Nobody is signed in and there is no key |
-| **Not installed** | The program that runs the models is not on this computer |
 | **Not saved** | You have changed something behind the row and not saved it |
 
-While you sign in or a test runs, it says so there as well. A press on the row opens the rest: when the account was last tested, **Test**, **Sign in** and the fields for a key.
+While you sign in or a test runs, it says so there as well. A row without a word is an account that is not connected, or whose key has not been tested yet. A press on the row opens the rest: when the account was last tested, **Test**, **Sign in** and the fields for a key.
 
 **Test** asks an agent a short question and shows whether it answers. It runs like a task and leaves no card on the board. After you have signed in or saved a key, the test runs by itself. The result is kept until Wallfacer ends, or until the settings or the sign-in of the account change.
 
@@ -84,7 +81,7 @@ Connectors that your organization has set up at claude.ai are there only with a 
 
 #### Key storage
 
-**Keys**, below the accounts, offers the settings file, which is the first setting, and the **System keyring**. A change moves the saved keys and tokens. With the keyring, `.env` keeps only `WALLFACER_SECRET_STORE=keyring` and a reference in `WALLFACER_SECRET_BUNDLE`; the other settings stay in the file. The sign-ins that programs keep themselves, and the sign-in to a server, are stored elsewhere.
+**Key storage**, below the default model, offers the settings file, which is the first setting, and the **System keyring**. A change moves the saved keys and tokens. With the keyring, `.env` keeps only `WALLFACER_SECRET_STORE=keyring` and a reference in `WALLFACER_SECRET_BUNDLE`; the other settings stay in the file. The sign-ins that programs keep themselves, and the sign-in to a server, are stored elsewhere.
 
 The keyring has to be unlocked when you save a key and whenever an agent starts. On Linux it needs a running Secret Service and a session bus. If a key cannot be read, no agent starts and the reason is shown; Wallfacer does not fall back to the file.
 

@@ -41,12 +41,12 @@ const backs = (leg: Leg) => leg.steps.flatMap((s) => {
 </script>
 
 <template>
-  <ol class="steps" aria-label="Steps">
+  <ol class="steps">
     <li class="steps__end"><EndMark of="task" /> Task</li>
     <template v-for="(leg, i) in legs" :key="leg.steps[0].agent">
       <li class="steps__between"><StepAdd v-if="canAddAt(i)" :agents="offered" @add="add($event, placeAt(i))" /></li>
-      <li class="card" :class="{ 'steps__parts': leg.handedOut }">
-        <div class="steps__beside" :class="{ 'steps__beside--several': leg.steps.length > 1 }">
+      <li>
+        <div class="steps__beside">
           <StepRow
             v-for="s in leg.steps" :key="s.agent" :step="s" :agent="agents.get(s.agent)" :open="open === s.agent" :shares="leg.steps.length > 1"
             :state="states?.[s.agent]" @toggle="toggle(s.agent)"
@@ -70,62 +70,57 @@ const backs = (leg: Leg) => leg.steps.flatMap((s) => {
 .steps__end {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 15px;
-  font-weight: var(--fw-medium);
+  gap: var(--gap-inline);
+  min-height: 28px;
+  padding: 0 14px;
 }
 /* The line from one to the next is below their marks, and leaves the middle to the button there. */
 .steps__between {
   position: relative;
   display: flex;
   align-items: center;
-  min-height: 14px;
-  padding-left: 27px;
+  min-height: 12px;
+  padding-left: 26px;
 }
-.steps__between > :deep(button) {
+.steps__between > :deep(.icon-btn) {
   translate: -50%;
 }
 .steps__between::before {
   content: '';
   position: absolute;
-  inset: 2px auto 2px 26.5px;
+  inset: 0 auto 0 25.5px;
   width: 1px;
   background: var(--rule-2);
 }
 .steps__between:has(> button) {
-  min-height: max(36px, var(--touch));
+  min-height: max(32px, var(--touch));
 }
 .steps__between:has(> button)::before {
   background: linear-gradient(var(--rule-2) calc(50% - 9px), transparent 0 calc(50% + 9px), var(--rule-2) 0);
 }
+/* The first one is added with a button of words, which begins where the marks do. */
+.steps__between:has(> .btn) {
+  min-height: calc(var(--h-control) + 12px);
+  padding-left: 14px;
+}
+.steps__between:has(> .btn)::before {
+  display: none;
+}
+/* Those that work at the same time are beside each other, or below each other without a line. */
 .steps__beside {
   display: flex;
   flex-wrap: wrap;
 }
-/* The ground is the line between them, on each side that they have in common. */
-.steps__beside--several {
-  gap: 1px;
-  background: var(--rule);
-}
-.steps__beside--several > :deep(*) {
-  flex: 1 1 160px;
-  background: var(--bg-card);
-}
-.steps__beside--several > :deep(:hover) {
-  background: linear-gradient(var(--bg-hover), var(--bg-hover)), var(--bg-card);
-}
-.steps__parts {
-  border-style: dashed;
-  border-color: var(--rule-2);
+.steps__beside > :deep(*) {
+  flex: 1 1 220px;
 }
 .steps__back {
   display: flex;
   align-items: center;
   gap: 6px;
   margin: 0;
-  padding: 0 14px 9px 48px;
+  padding: 0 14px 6px calc(14px + 24px + var(--gap-inline));
   color: var(--ink-3);
-  font-size: var(--fs-sm);
   line-height: 1.35;
 }
 </style>

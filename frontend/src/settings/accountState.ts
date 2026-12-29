@@ -1,19 +1,15 @@
-// Whether agents can use an account, as its row has it in one word, and with what they get in.
+// How an account is, where a person wants to know it at a glance, and with what its agents get in.
 import type { AccountModels, AccountSignIn } from '../api/types.gen';
 import { PLAN } from '../lib/labels';
 import type { AccountSettings } from './accountFields';
 
-export type AccountState =
-  'connected' | 'testing' | 'not_working' | 'signing_in' | 'not_connected' | 'not_installed' | 'not_tested' | 'checking' | 'not_saved';
+export type AccountState = 'connected' | 'testing' | 'not_working' | 'signing_in' | 'checking' | 'not_saved';
 
 export const ACCOUNT_STATE: Record<AccountState, { label: string; look?: string }> = {
   connected: { label: 'Connected', look: 'state-ok' },
   testing: { label: 'Testing…', look: 'state-run pulse' },
   not_working: { label: 'Not working', look: 'state-err' },
   signing_in: { label: 'Signing in…', look: 'state-run pulse' },
-  not_connected: { label: 'Not connected' },
-  not_installed: { label: 'Not installed' },
-  not_tested: { label: 'Not tested' },
   checking: { label: 'Checking…', look: 'pulse is-soon' },
   not_saved: { label: 'Not saved', look: 'state-warn' },
 };
@@ -33,17 +29,17 @@ export interface AccountFacts {
   asking: boolean;
 }
 
-export function stateOf({ account, access, elsewhere, signingIn, testing, asking }: AccountFacts): AccountState {
+/** Undefined for one that is not used, or not tested yet: most are like that, and what to do about it is behind the row. */
+export function stateOf({ account, access, elsewhere, signingIn, testing, asking }: AccountFacts): AccountState | undefined {
   const checked = account?.checked;
-  if (account?.install) return 'not_installed';
+  if (account?.install) return undefined;
   if (signingIn) return 'signing_in';
   if (testing) return 'testing';
   // A server at another address can do without a key, which only a test finds out.
-  if (access === 'none' && !(elsewhere && checked)) return 'not_connected';
+  if (access === 'none' && !(elsewhere && checked)) return undefined;
   if (checked) return checked.works ? 'connected' : 'not_working';
   if (access === 'sign_in') return 'connected';
-  if (asking) return 'checking';
-  return !access && account?.ready === false ? 'not_connected' : 'not_tested';
+  return asking ? 'checking' : undefined;
 }
 
 /** What is used, and what to do about it. A program that works needs no word about how to sign in to it. */

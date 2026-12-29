@@ -78,7 +78,12 @@ it('a routine says that it does not run by itself, in the list and on the board'
   useTaskStore().replace([task]);
   const inTheList = await show(RoutineList, { pinia });
   const onTheBoard = await show(RoutineCard, { pinia, props: { task } });
-  const both = () => [inTheList, onTheBoard].map(({ host }) => host.textContent!.includes('Manual only: Acme does not allow automatic runs'));
+  const why = 'Manual only: Acme does not allow automatic runs';
+  // A row of the list has room for the state, and the reason in its tooltip.
+  const both = () => [
+    wordsOf(inTheList.host.querySelector('li')!).includes('Manual only') && !!inTheList.host.querySelector(`[title*="${why}"]`),
+    onTheBoard.host.textContent!.includes(why),
+  ];
   expect(both()).toEqual([false, false]);
   underRules({ alone: 'nothing' }, { idle: ['autoimplement'] });
   await settle();

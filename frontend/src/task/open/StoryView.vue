@@ -78,7 +78,7 @@ const times = computed(() => {
   color: var(--ink-3);
 }
 .story__answer {
-  padding: 8px 6px 14px 26px;
+  padding: 8px 0 14px;
 }
 .story__answer :deep(.markdown-text) {
   font-size: var(--fs-base);
@@ -88,10 +88,5 @@ const times = computed(() => {
   margin: 4px 0 0;
   font-size: var(--fs-sm);
   color: var(--ink-3);
-}
-@media (max-width: 480px) {
-  .story__answer {
-    padding-left: 6px;
-  }
 }
 </style>

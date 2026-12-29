@@ -70,9 +70,9 @@ function follow(repository: string) {
     <span class="row-main"><span class="row-title" :title="row.repository">{{ row.name }}</span></span>
     <span class="row-end">
       <AppMenu
-        :label="row.name" button-class="btn quiet at-edge" :items="itemsOf(row)"
+        :label="row.name" button-class="btn quiet specs-row__value" :items="itemsOf(row)"
         :disabled="busy('specs') || busy('specs_of')" @select="choose(row, $event)"
-      >{{ row.folder || APP }} <AppIcon name="chevron-down" :size="13" /></AppMenu>
+      >{{ row.folder || APP }} <AppIcon name="chevron-down" :size="14" /></AppMenu>
     </span>
     <SpecsFolder v-if="asking === row.repository" class="specs-row__folder" :workspace="workspace" :repository="row.repository" @close="asking = null" />
   </div>
@@ -86,6 +86,14 @@ function follow(repository: string) {
 .specs-row--one .row-title {
   padding-left: 14px;
   color: var(--ink-2);
+}
+/* It looks like every other list to choose from. */
+.specs-row :deep(.specs-row__value) {
+  gap: 4px;
+  font-weight: 400;
+}
+.specs-row :deep(.specs-row__value > .app-icon) {
+  color: var(--ink-3);
 }
 .specs-row__folder {
   flex: 1 1 100%;

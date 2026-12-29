@@ -83,8 +83,9 @@
 /* The page has the shapes at its side, those of the library with them. */
 .excalidraw .default-sidebar-trigger { display: none !important; }
 
-/* What its menu has is in the menu of the page, and its keys are in its help. */
+/* What its menu has is in the menu of the page, with the list of its keys. */
 .excalidraw .main-menu-trigger,
+.excalidraw .help-icon,
 .excalidraw .HintViewer { display: none !important; }
 
 /* On a phone it would be an empty bar while there are no tools. */

@@ -44,23 +44,22 @@ const moving = useAction((to: string) => save({ secret_store: to as EnvChange['s
       <div class="row">
         <span class="row-main"><span class="row-title">Default</span></span>
         <span class="row-end">
-          <ModelField framed :model-value="value.model" label="Default model" none="First connected account" :disabled="choosing.busy()" @update:model-value="choosing.run" />
+          <ModelField small :model-value="value.model" label="Default model" none="First connected account" :disabled="choosing.busy()" @update:model-value="choosing.run" />
+        </span>
+      </div>
+      <div class="row">
+        <span class="row-main"><span class="row-title" title="Where the keys of the accounts are saved">Key storage</span></span>
+        <span class="row-end">
+          <AppSelect small :model-value="value.secret_store" :options="STORES" aria-label="Key storage" :disabled="moving.busy()" @update:model-value="moving.run" />
         </span>
       </div>
       <template v-for="m in OTHERS" :key="m.id">
         <ChangedSetting v-if="value[m.id]" :label="m.label" :title="m.about" :value="modelName(config.server, value[m.id])" :reset="() => save({ [m.id]: '' })" />
       </template>
-      <p v-if="choosing.error.value" class="row models__error" role="alert">{{ choosing.error.value }}</p>
+      <p v-if="choosing.error.value || moving.error.value" class="row models__error" role="alert">{{ choosing.error.value || moving.error.value }}</p>
     </SettingsCard>
     <SettingsCard title="Accounts">
       <AccountRow v-for="a in ACCOUNTS" :key="a.id" v-model="drafts" :of="a" :env="value" :save="save" :reload="env.reload" />
-      <div class="row">
-        <span class="row-main"><span class="row-title">Keys</span></span>
-        <span class="row-end">
-          <AppSelect :model-value="value.secret_store" :options="STORES" aria-label="Keys" :disabled="moving.busy()" @update:model-value="moving.run" />
-        </span>
-      </div>
-      <p v-if="moving.error.value" class="row models__error" role="alert">{{ moving.error.value }}</p>
     </SettingsCard>
   </LoadState>
 </template>

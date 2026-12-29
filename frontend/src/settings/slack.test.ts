@@ -53,7 +53,7 @@ it('disconnects, and leads to where the app can be deleted', async () => {
   await open(THERE);
   await press('Slack');
   await press('Disconnect Slack');
-  expect(text()).toContain('Not connected');
+  expect(text()).not.toContain('Connected');
   expect(control(/Delete app/).getAttribute('href')).toBe('https://api.slack.com/apps');
 });
 

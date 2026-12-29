@@ -11,11 +11,11 @@ const CHANGES = 'GET /shipping/changes';
 const rows = () => [...document.querySelectorAll('.changes li')].map((li) => [
   wordsOf(li.querySelector('.ship-row__name')!),
   li.querySelector('.ship-row__fact') && `${wordsOf(li.querySelector('.ship-row__fact')!)}${li.querySelector('.ship-row__fact--lacks') ? '!' : ''}`,
-  li.querySelector('.ship-row__action [role="img"]')?.getAttribute('aria-label'),
-  li.querySelector('.ship-row__action a, .ship-row__action a + span') && wordsOf(li.querySelector('.ship-row__action a')!),
+  li.querySelector(':scope > [role="img"]')?.getAttribute('aria-label'),
+  li.querySelector('.ship-row__beside a') && wordsOf(li.querySelector('.ship-row__beside a')!),
   li.querySelector('.ship-row__end [title]')!.getAttribute('title'),
 ].filter(Boolean).join(' | '));
-const titles = () => [...document.querySelectorAll('.ship-row__name')].map(wordsOf);
+const titles = () => [...document.querySelectorAll('.changes .ship-row__name')].map(wordsOf);
 const waiting = (changes: ShippingChange[], over: Partial<Repository> = {}) => aPage({ repositories: [aRepository({ waiting: changes, releasable: '', ...over })] });
 
 test('a change has a word for what it lacks, and a mark for checks that have not passed', async () => {
@@ -40,7 +40,7 @@ test('a change has a word for what it lacks, and a mark for checks that have not
 test('what every change lacks sets none apart, and one person is not named on each', async () => {
   await openShipping(waiting([change('One', 1, { entries: [entry({ tested: '' })] }), change('Two', 2, { entries: [entry({ tested: '' })] })]));
   expect(document.querySelector('.ship-row__fact--lacks')).toBeNull();
-  expect([...document.querySelectorAll('.ship-row__fact')].map(wordsOf)).toEqual(['Not tested', 'Not tested']);
+  expect([...document.querySelectorAll('.changes .ship-row__fact')].map(wordsOf)).toEqual(['Not tested', 'Not tested']);
   expect(document.querySelector('.changes .person-mark, .changes [title="Approved by Anna Berg"]')).toBeNull();
 });
 
@@ -69,7 +69,7 @@ test('a person looks for what nobody has approved, and further back', async () =
 
 test('where no commit has a record, there is nothing to look for', async () => {
   await openShipping(waiting([change('Months', 5, { entries: [] })]));
-  expect(() => control('Commits')).toThrow();
+  expect(() => control('Commits', document.querySelector('section[aria-label="Commits"]')!)).toThrow();
 });
 
 const release = (tag: string, over: Partial<Repository['releases'][number]> = {}) => ({ tag, at: '2026-10-02T10:00:00Z', tasks: 2, url: '', commits: 4, kinds: [], ...over });
@@ -77,21 +77,21 @@ const release = (tag: string, over: Partial<Repository['releases'][number]> = {}
 test('what is looked for opens the releases, each with the same rows', async () => {
   await openShipping(waiting([], { releases: [release('v0.8.0'), release('v0.7.0')], releases_total: 2 }), {
     [CHANGES]: (_: unknown, { searchParams: q }: URL) => ({ changes: q.get('release') === 'v0.7.0' ? [change('Months', 5)] : [], next: '' }),
-  }, '/shipping?tab=releases');
+  });
   expect(document.querySelector('.changes')).toBeNull();
   await press('Commits');
   await press('Untested');
-  expect([...document.querySelectorAll('.release__below')].map(textsIn)).toEqual(['None', expect.stringMatching(/^Months/)]);
+  expect([...document.querySelectorAll('.release > .ship-row__below')].map(textsIn)).toEqual(['None', expect.stringMatching(/^Months/)]);
   await press('Commits');
   await press('All');
-  expect(document.querySelector('.release__below')).toBeNull();
+  expect(document.querySelector('.release > .ship-row__below')).toBeNull();
 });
 
 test('the releases go on where the page ends', async () => {
   const server = await openShipping(waiting([], { releases: [release('v0.3.0')], releases_total: 3 }), {
     'GET /shipping/releases': (_: unknown, { searchParams: q }: URL) => ({ releases: [release(q.get('before') === 'v0.3.0' ? 'v0.2.0' : 'v0.1.0')] }),
-  }, '/shipping?tab=releases');
-  const tags = () => [...document.querySelectorAll('.release__tag')].map(wordsOf);
+  });
+  const tags = () => [...document.querySelectorAll('.release > .ship-row__text > .ship-row__name')].map(wordsOf);
   await press('More');
   await press('More');
   expect(tags()).toEqual(['v0.3.0', 'v0.2.0', 'v0.1.0']);
