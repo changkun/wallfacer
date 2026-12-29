@@ -130,7 +130,7 @@ A client that shows something live opens a stream. Most are server-sent events: 
 | Stream | Events | How the server notices a change |
 |---|---|---|
 | `…/tasks/stream` | see [below](#the-stream-of-tasks) | the store tells it |
-| `…/git/stream` | without a name: the state of every folder | asks git every 5 seconds |
+| `…/git/stream` | without a name: the state of every folder | asks git every 5 seconds, and [the remotes](git-worktrees.md#git-commands-for-the-users-folders) every few minutes |
 | `…/specs/stream` | `snapshot`: the whole tree of specs | reads the specs every 3 seconds |
 | `…/comments/stream` | `comments`: that something about them has changed | the store and the coordinator tell it |
 | `…/explorer/stream` | `connected`; `refresh`: the folders that changed | looks at the watched folders every 3 seconds |

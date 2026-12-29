@@ -42,7 +42,7 @@ var errOvertaken = errors.New("the sound is not the same any more")
 const manyInARow = 3
 
 // HearAgain has the sound of a note wait to be written down once more, as far as it is
-// not in the transcript. [Folder.Hear] has to follow.
+// not in the transcript, and the note to be written up from it. [Folder.Hear] has to follow.
 func (f Folder) HearAgain(id string) (Note, error) {
 	return f.change(id, func(n *Note) error {
 		switch s := n.Sound; {
@@ -56,6 +56,7 @@ func (f Folder) HearAgain(id string) (Note, error) {
 			return ErrHeard
 		}
 		n.Sound.become(Waiting, "")
+		n.WriteUp.followsSound()
 		return nil
 	})
 }

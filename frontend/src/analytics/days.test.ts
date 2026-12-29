@@ -23,6 +23,10 @@ describe('barsOf', () => {
     expect(bars.at(-1)).toMatchObject({ value: 4 });
     expect(bars.at(-1)!.label).toMatch(/^Dec 28.* to Dec 31/);
   });
+  it('adds up each part of the days that it joins', () => {
+    const { bars } = barsOf(days(365).map((d) => ({ ...d, parts: [0.25, 0.75] })));
+    expect(bars.at(-1)!.parts).toEqual([1, 3]);
+  });
   it('is empty without days', () => {
     expect(barsOf([]).bars).toEqual([]);
   });

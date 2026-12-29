@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { settingsWith } from '../../tests/models';
-import { control, key, openWorkspace, press, serve, settle, show, stores } from '../../tests/page';
+import { control, key, openWorkspace, press, serve, settle, show, stores, wordsOf } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import type { Project, Task } from '../api/types';
+import { GLYPH_COLOR } from '../lib/labels';
 import { useProjectsStore } from '../projects/projects';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
@@ -86,9 +87,9 @@ describe('the groups', () => {
     expect(server.calls.filter((c) => !c.call.startsWith('GET'))).toEqual([]);
   });
 
-  it('divide the columns once more, across', async () => {
+  it('are lanes across the columns of the states', async () => {
     serve({});
-    await board({ rows: 'project' });
+    await board({ layout: 'lanes', lanes: 'project', group: 'tag' });
     expect(ids(group('Website'))).toEqual(['work', 'look']);
     const cells = [...group('Website').querySelectorAll('[role="group"][data-board-column]')].map((c) => [c.getAttribute('aria-label'), ids(c)]);
     expect(cells).toEqual([['Backlog', []], ['In progress', ['work']], ['Waiting', ['look']], ['Done', []]]);
@@ -109,38 +110,148 @@ describe('the groups', () => {
     expect(ids(group('Done'))).toEqual(['over']);
     useBoardStore().change({ finished: 'none' });
     await settle();
-    expect(group('Done')).toBeNull();
+    expect(ids(group('Done'))).toEqual([]);
+  });
+
+  it('have no controls of a state when they are no states', async () => {
+    serve({});
+    openWorkspace('one', ['/repo'], { parallel_limit: 3 });
+    await board({ group: 'tag' }, [{ id: 'a', tags: ['done'] }, { id: 'b', tags: ['progress'], status: 'done' }]);
+    expect(groups()).toEqual(['done', 'progress']);
+    expect(() => control('Finished tasks')).toThrow();
+    expect(() => control('max 3')).toThrow();
   });
 });
 
-describe('the menu of the board', () => {
-  const line = (name: string) => document.querySelector<HTMLElement>(`[role="combobox"][aria-label="${name}"]`);
-  async function choose(name: string, option: string) {
-    line(name)!.click();
+describe('the menu View of the board', () => {
+  const panel = () => document.querySelector<HTMLElement>('[role="dialog"][aria-label="View"]')!;
+  const tiles = () => [...panel().querySelectorAll<HTMLElement>('[role="radio"]')];
+  const tile = (name: string) => tiles().find((t) => wordsOf(t) === name)!;
+  async function arrange(name: string) {
+    tile(name).click();
     await settle();
-    await press(option, document.querySelector('[role="listbox"]')!);
   }
+  const rows = () => [...panel().querySelectorAll('[role="combobox"], [role="group"]')].map((r) => r.getAttribute('aria-label'));
+  const row = (name: string) => panel().querySelector<HTMLElement>(`[role="combobox"][aria-label="${name}"]`)!;
+  async function open(name: string) {
+    row(name).click();
+    await settle();
+    return [...document.querySelectorAll<HTMLElement>('[role="listbox"] [role="option"]')];
+  }
+  async function choose(name: string, option: string) {
+    (await open(name)).find((o) => wordsOf(o) === option)!.click();
+    await settle();
+  }
+  const drawn = (name: string) => [...tile(name).querySelectorAll('rect[fill]')].map((r) => r.getAttribute('fill')).sort();
 
-  it('has rows only for columns, and never the same as these', async () => {
+  it('draws each arrangement with the tasks that are shown, and shows it behind the menu at once', async () => {
     serve({});
     await board();
-    await press('Display');
-    await choose('Rows', 'Project');
-    await choose('Columns', 'Project');
-    expect(useBoardStore().view).toMatchObject({ group: 'project', rows: 'none' });
-    await press('List');
-    expect(useBoardStore().view.layout).toBe('list');
-    expect([line('Rows'), line('Columns')]).toEqual([null, null]);
-    expect(line('Groups')).toBeTruthy();
+    await press('View');
+    expect(tiles().map(wordsOf)).toEqual(['Columns', 'List', 'Lanes']);
+    const { todo, run, wait, failed, done } = GLYPH_COLOR;
+    for (const name of ['Columns', 'List', 'Lanes']) expect([name, drawn(name)]).toEqual([name, [todo, run, wait, failed, done].sort()]);
+    useTaskStore().put(aTask({ id: 'plan', title: 'Task plan', status: 'done' }));
+    useBoardStore().filter = 'plan';
+    await settle();
+    for (const name of ['Columns', 'List', 'Lanes']) expect([name, drawn(name)]).toEqual([name, [done]]);
+    useBoardStore().filter = '';
+    await arrange('Lanes');
+    expect(groups()).toEqual(['General', 'Website']);
+    await arrange('List');
+    expect([groups(), document.querySelectorAll('.task-card--row').length]).toEqual([['Backlog', 'In progress', 'Waiting', 'Done'], TASKS.length]);
+    await arrange('Columns');
+    expect(groups()).toEqual(['Backlog', 'In progress', 'Waiting', 'Done']);
   });
 
-  it('offers no rows where there is nothing else to divide by', async () => {
+  it('has the groups that divide the tasks of this moment, for the lanes others than for the columns', async () => {
     serve({});
-    await board({}, []);
-    useProjectsStore().tell([]);
-    await press('Display');
-    expect(line('Columns')).toBeTruthy();
-    expect(line('Rows')).toBeNull();
+    await board();
+    await press('View');
+    expect((await open('Group')).map(wordsOf)).toEqual(['Status', 'Project', 'Tag']);
+    await press('Tag');
+    expect(groups()).toEqual(['docs', 'ui', 'No tag']);
+    await arrange('Lanes');
+    expect((await open('Group')).map(wordsOf)).toEqual(['Project', 'Tag']);
+    await press('Project');
+    expect(groups()).toEqual(['General', 'Website']);
+    // The columns are what they were.
+    await arrange('Columns');
+    expect(groups()).toEqual(['docs', 'ui', 'No tag']);
+    await arrange('List');
+    await choose('Group', 'None');
+    expect(groups()).toEqual(['Tasks']);
+    // One column of everything would be a list.
+    await arrange('Columns');
+    expect(groups()).toEqual(['Backlog', 'In progress', 'Waiting', 'Done']);
+  });
+
+  it('has no lanes where nothing divides the tasks, and the lanes of before are columns then', async () => {
+    serve({});
+    await board({ layout: 'lanes', lanes: 'tag' }, [{ id: 'a' }, { id: 'b', status: 'waiting' }]);
+    expect(groups()).toEqual(['Backlog', 'In progress', 'Waiting', 'Done']);
+    await press('View');
+    expect([tiles().map(wordsOf), rows()]).toEqual([['Columns', 'List'], ['Order', 'Cards']]);
+    expect(tile('Columns').getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('has the size of the cards where there are cards: a large one has the text too', async () => {
+    serve({});
+    await board({}, [{ id: 'a', prompt: 'Greet everyone' }]);
+    expect(card('a').textContent).not.toContain('Greet everyone');
+    await press('View');
+    expect(rows()).toEqual(['Order', 'Cards']);
+    await press('Large');
+    expect(card('a').textContent).toContain('Greet everyone');
+    await arrange('List');
+    expect(rows()).toEqual(['Group', 'Order']);
+  });
+});
+
+describe('the menu of Done', () => {
+  const longAgo = new Date(Date.now() - 8 * 24 * 3600_000).toISOString();
+  const items = () => [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')];
+  const checked = () => items().filter((i) => i.getAttribute('aria-checked') === 'true').map(wordsOf);
+  const DONE = [{ id: 'new', status: 'done' }, { id: 'old', status: 'done', updated_at: longAgo }, { id: 'older', status: 'cancelled', updated_at: longAgo }] as Partial<Task>[];
+
+  it.each(['columns', 'list', 'lanes'] as const)('has which finished tasks are shown, and the head has how many are not: %s', async (layout) => {
+    serve({});
+    await board({ layout }, [...TASKS, ...DONE.map((t) => ({ ...t, project: 'web' }))]);
+    await press('Finished tasks');
+    expect([items().map(wordsOf), checked()]).toEqual([['All', 'Week', 'None', 'Archive'], ['All']]);
+    await press('Week');
+    expect(['new', 'old', 'older'].map((id) => !!card(id))).toEqual([true, false, false]);
+    expect(control('2 hidden')).toBeTruthy();
+    await press('Finished tasks');
+    expect(checked()).toEqual(['Week']);
+    await press('None');
+    expect(card('new')).toBeNull();
+    await press('4 hidden');
+    expect(['new', 'old', 'older'].map((id) => !!card(id))).toEqual([true, true, true]);
+    expect(() => control(/hidden$/)).toThrow();
+  });
+
+  it('puts away what is shown, and says so when that is not all', async () => {
+    const server = serve({ 'POST /tasks/archive-done': { archived: ['new'] } });
+    await board({ finished: 'week' }, DONE);
+    await press('Finished tasks');
+    await press(/^Archive/, document.querySelector('[role="menu"]')!);
+    expect(items()).toEqual([]);
+    expect(server.sent('POST /tasks/archive-done')).toEqual([{ ids: ['new'] }]);
+    await press('Finished tasks');
+    expect(items().at(-1)!.textContent).toContain('Shown tasks only');
+    await press('All');
+    await press('Finished tasks');
+    expect(items().at(-1)!.textContent).not.toContain('Shown');
+  });
+
+  it('is there when nothing is left in a list', async () => {
+    serve({});
+    await board({ layout: 'list', finished: 'none' }, [{ id: 'new', status: 'done' }]);
+    expect(groups()).toEqual(['Backlog', 'In progress', 'Done']);
+    useBoardStore().change({ group: 'project' });
+    await settle();
+    expect(document.body.textContent).toContain('No open tasks');
   });
 });
 
@@ -162,7 +273,7 @@ describe('a column', () => {
     expect(ids(group('Waiting'))).toEqual([]);
     expect(control('New task', group('Backlog'))).toBeTruthy();
     // The browser keeps it while another view is shown.
-    for (const layout of ['list', 'board'] as const) {
+    for (const layout of ['list', 'columns'] as const) {
       useBoardStore().change({ layout });
       await settle();
     }

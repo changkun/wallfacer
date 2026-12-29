@@ -109,3 +109,21 @@ func TestSpecCommits_UnarchiveAnswersTheStatus(t *testing.T) {
 		t.Errorf("status = %q, want complete", got)
 	}
 }
+
+// TestSpecCommits_ArchiveValidated archives a validated spec with a validated one below it, which
+// nobody has built, and brings both back. A task that is open keeps both, and the answer has the path
+// of the spec that it belongs to.
+func TestSpecCommits_ArchiveValidated(t *testing.T) {
+	t.Parallel()
+	const path, below = "specs/local/a.md", "specs/local/a/b.md"
+	f := newSpecRepo(t, path, below)
+	f.dispatch(t, false, below)
+	wantResponse(t, transitionSpec(t, f.h, "archive", path), http.StatusConflict, `"spec_path":"`+below+`"`)
+	wantResponse(t, f.post(t, "undispatch", false, below), http.StatusOK, "")
+
+	wantResponse(t, transitionSpec(t, f.h, "archive", path), http.StatusOK, `"status":"archived"`)
+	wantResponse(t, transitionSpec(t, f.h, "unarchive", path), http.StatusOK, `"status":"validated"`)
+	if got := readSpec(t, f.ws, below).Status; got != spec.StatusValidated {
+		t.Errorf("the spec below is %q, want validated again", got)
+	}
+}

@@ -9,7 +9,7 @@ import { TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { IN_TEXT, nameScore } from '../lib/nameScore';
 import { plainText } from '../lib/plainText';
-import { nextRun, timesText } from '../routines/schedule';
+import { whenText } from '../routines/schedule';
 import { useRulesStore } from '../rules/rules';
 import { useTaskStore } from '../stores/tasks';
 import { STEPS, actionsFor, useTaskActions } from '../task/actions';
@@ -48,7 +48,7 @@ export function usePaletteTasks(foundByServer: Ref<FoundTask[]>, now: number) {
 
   function context(task: Task): string {
     if (task.archived) return `Archived · ${ago(changed(task), now)}`;
-    if (isRoutine(task)) return `${timesText(task)} · ${nextRun(task, now, rules.against('autoimplement'))}`;
+    if (isRoutine(task)) return whenText(task, now, rules.against('autoimplement'));
     return `${TASK_STATUS[task.status].label} · ${ago(changed(task), now)}`;
   }
 

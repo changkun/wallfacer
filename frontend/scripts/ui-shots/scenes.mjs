@@ -294,6 +294,12 @@ const bringsHooks = (file) => async (page) => {
   })(page);
   const holds = (task) => (task.id === TASK.csv ? { ...task, held_hooks: { moment: 'landing', folder } } : task);
   await withEvents({ '/tasks/stream': { snapshot: (tasks) => tasks.map(holds), 'task-updated': holds } })(page);
+  // A page that comes to the front asks for its tasks once more.
+  await page.route('**/api/o/*/w/*/tasks', async (route) => {
+    if (route.request().method() !== 'GET') { await route.fallback(); return; }
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, json: (await answer.json()).map(holds) });
+  });
   await page.route('**/hooks', (route) => route.fulfill({ json: { files: [{ folder, ...FILE, ...file }] } }));
 };
 const specsIn = (folder, more = {}) => ({ folder, dir: `/home/ada/.wallfacer/specs/tally-1a2b3c4d/${folder || 'specs'}`, kept: 0, ...more });
@@ -450,13 +456,44 @@ async function comment(page) {
   await page.getByRole('textbox', { name: 'Comment on line 28' }).fill('`tally help` has to name this command too.');
 }
 const showSource = tool('Source');
-const row = (name) => (page) => page.getByRole('treeitem', { name, exact: true }).first().click();
+/** A narrow window has no tree: a folder is a page there, with what is in it. */
+const isNarrow = (page) => page.viewportSize().width <= 900;
+const row = (name) => (page) => (isNarrow(page)
+  ? page.locator('.entry-row').filter({ has: page.getByText(name, { exact: true }) }).last()
+  : page.getByRole('treeitem', { name, exact: true }).first()).click();
 const openFile = steps(row('docs'), row('usage.md'));
-/** The menu of a row is there for the pointer, or on a screen for fingers. */
+/** What can be done with a row is in its menu, which is there for the pointer, or in that of its page. */
 const inRow = (name, command) => async (page) => {
-  await page.getByRole('treeitem', { name, exact: true }).first().hover();
-  await press(`More for “${name}”`)(page);
+  if (isNarrow(page)) {
+    await row(name)(page);
+    await more(`More for “${name}”`)(page);
+  } else {
+    await page.getByRole('treeitem', { name, exact: true }).first().hover();
+    await press(`More for “${name}”`)(page);
+  }
   if (command) await item(command)(page);
+};
+/** Begins a new file in the folder. */
+const newIn = (name) => async (page) => {
+  await row(name)(page);
+  await press('New')(page);
+  await item('File')(page);
+};
+/** The files that tasks changed last. */
+const withTouched = (page) => page.route('**/files/touched', async (route) => {
+  const { workspaces: [{ folders: [folder] }] } = await (await page.request.get(new URL('/api/workspaces', route.request().url()).href, { headers: route.request().headers() })).json();
+  const by = (id, title, minutes, ...paths) => paths.map((path) => ({ folder, path, at: new Date(Date.now() - minutes * 60_000).toISOString(), task: { id, title } }));
+  await route.fulfill({ json: [
+    ...by(TASK.csv, 'Export the hours as CSV', 12, 'internal/report/csv.go', 'internal/cli/cli.go', 'docs/usage.md', 'README.md'),
+    ...by(TASK.month, 'Report of the month', 190, 'internal/report/report.go'),
+  ] });
+});
+/** Begins a comment on a line: beside it, or from the menu where nothing is beside the lines. */
+const commentOnLine = (line) => async (page) => {
+  if (!isNarrow(page)) return press(`Comment on line ${line}`)(page);
+  await page.locator('.code-editor .cm-line').nth(line - 1).click();
+  await more(/^More for/)(page);
+  await item('Comment')(page);
 };
 /** Writes into the open file, and into the same file on disk. */
 async function changeBoth(page) {
@@ -470,7 +507,7 @@ async function changeBoth(page) {
     const text = await (await fetch(`${address}?${new URLSearchParams(file)}`, { headers })).text();
     await fetch(address, { method: 'PUT', headers, body: JSON.stringify({ ...file, content: `${text}\n${Math.random()}\n` }) });
   });
-  await page.getByText('This file was changed on disk').waitFor();
+  await button(page, 'Compare').waitFor();
 }
 const openNote = (name) => (page) => page.getByRole('link', { name }).first().click();
 /** Writes into the open note while its file is changed by somebody else. */
@@ -537,10 +574,10 @@ const writeIn = async (page) => {
   await page.locator('.cm-content:visible').click();
   await page.keyboard.type('mine ');
 };
-/** The list gives its place to the open file in a narrow window. */
+/** Goes back to where the page begins, from folder to folder in a narrow window. */
 const allFiles = async (page) => {
-  const back = page.getByLabel('All files', { exact: true });
-  if (await back.isVisible()) await back.click();
+  if (!isNarrow(page)) return;
+  for (const name of ['docs', 'All files']) await page.getByLabel(name, { exact: true }).click();
 };
 
 // A page of several files gets each of them, whatever way the browser asks for
@@ -566,25 +603,29 @@ export const SCENES = {
   board: { at: '/board' },
   'board-empty': { at: '/board', before: withoutTasks },
   'board-list': { at: '/board', before: shownAs({ layout: 'list' }) },
-  'board-display': { at: '/board', open: tool('Display') },
+  'board-view': { at: '/board', before: inProjects(), open: tool('View'), wide: true },
+  'board-done': { at: '/board', before: shownAs({ finished: 'week' }), open: press('Finished tasks'), wide: true },
   'board-by-project': { at: '/board', before: steps(inProjects(), shownAs({ group: 'project' })) },
-  'board-rows': { at: '/board', before: steps(inProjects(), shownAs({ rows: 'project' })) },
+  'board-lanes': { at: '/board', before: steps(inProjects(), shownAs({ layout: 'lanes', cards: 'large' })), wide: true },
   'board-line': { at: '/board', before: standsStill, open: steps(lands, press('main')), wide: true },
-  'board-letters': { at: '/board', before: steps(shownAs({ shown: ['notes'] }), talking), open: hasAsked },
-  files: { at: '/files' },
+  'board-letters': { at: '/board', before: steps(shownAs({ cards: 'large' }), talking), open: hasAsked },
+  files: { at: '/files', before: withTouched },
+  'files-folder': { at: '/files', open: row('docs') },
   'files-picture': { at: '/files?file=web/logo.png', before: asPicture },
-  'files-found': { at: '/files', open: (page) => page.getByRole('textbox', { name: 'Find a file' }).fill('back') },
+  'files-found': { at: '/files', open: look('Find a file', 'back') },
   'file-open': { at: '/files', open: openFile },
   'file-readme': { at: '/files', open: row('README.md') },
   'file-source': { at: '/files', open: steps(openFile, showSource) },
   'file-menu': { at: '/files', open: inRow('docs') },
-  'file-new': { at: '/files', open: steps(inRow('docs', 'New file'), (page) => page.getByRole('textbox', { name: 'File name' }).fill('usage.md'), keys('Enter')), refused: 409 },
+  'file-new': { at: '/files', open: steps(newIn('docs'), (page) => page.getByRole('textbox', { name: 'File name' }).fill('usage.md'), keys('Enter')), refused: 409 },
   'file-delete': { at: '/files', open: inRow('docs', 'Delete') },
   'files-edited': { at: '/files', open: steps(openFile, showSource, writeIn, allFiles, openBackup, writeIn) },
-  'file-comments': { at: '/files', before: withComments, open: steps(openBackup, press('Show 2 comments on line 24')) },
-  'file-comment': { at: '/files', before: withComments, open: steps(openBackup, press('Comment on line 12'), (page) => page.getByRole('textbox', { name: 'Comment on line 12' }).fill('Why not next to the entries?')) },
+  'file-comments': { at: '/files', before: withComments, open: steps(openBackup, pressIfShown('Show 2 comments on line 24')) },
+  'file-comment': { at: '/files', before: withComments, open: steps(openBackup, commentOnLine(12), (page) => page.getByRole('textbox', { name: 'Comment on line 12' }).fill('Why not next to the entries?')) },
   'file-comments-list': { at: '/files', before: withComments, open: press(/^Comments/) },
   'file-changed': { at: '/files', open: steps(openFile, showSource, changeBoth) },
+  'file-changed-by-task': { at: '/files', before: withTouched, open: steps(openFile, showSource, changeBoth) },
+  'file-compare': { at: '/files', open: steps(openFile, showSource, changeBoth, press('Compare')) },
   'new-task': { at: '/board', open: keys('n') },
   'new-task-options': { at: '/board', open: steps(keys('n'), press('Add option')) },
   'new-task-schedule': { at: '/board', open: steps(keys('n'), press(/^Schedule/), press('Once')) },
@@ -677,8 +718,9 @@ export const SCENES = {
   'plan-next-narrow': { at: '/plan?view=next', narrow: true },
   'plan-outdated': { at: '/plan', before: answers('**/specs/stale-candidates*', OUTDATED), open: press(/outdated specs/) },
   'plan-list': { at: '/plan', open: async (page) => { await page.getByRole('treeitem', { name: /^api/ }).click(); } },
-  'plan-by-status': { at: '/plan', before: shownAs({ group: 'status', order: 'changed', shown: ['status', 'progress', 'changed', 'task'] }, 'plan') },
-  'plan-display': { at: '/plan', open: tool('Display') },
+  'plan-by-status': { at: '/plan', before: shownAs({ group: 'status', order: 'changed' }, 'plan') },
+  'plan-columns': { at: '/plan?view=columns', wide: true },
+  'plan-view': { at: '/plan', open: tool('View') },
   'plan-empty': { at: '/plan', before: withoutWork },
   'plan-prompt': { at: `/plan?task=${TASK.signInPage}` },
   'plan-in-the-app': { at: '/plan?spec=specs/core/sync.md', before: specsInApp, settle: 2000 },
@@ -704,7 +746,7 @@ export const SCENES = {
   'notes-empty': { at: '/notes', before: answers('**/api/o/**/notes', { notes: [] }) },
   'notes-writing': { at: '/notes', open: (page) => page.getByRole('textbox', { name: 'New note' }).fill('Ask who may see the **export**') },
   'notes-nothing': { at: '/notes', open: look('Search notes', 'zebra'), settle: 900 },
-  'notes-paste': { at: '/notes', open: adds('Transcript', 'Transcript…') },
+  'notes-paste': { at: '/notes', open: press('Transcript') },
   note: { at: '/notes', open: openNote(/^Plan the week/) },
   'note-proposal': { at: '/notes', open: steps(openNote(/^Plan the week/), press(/^Entries that are there twice/)) },
   'note-transcript': { at: '/notes', open: steps(openNote(/^Plan the week/), (page) => page.getByRole('tab', { name: 'Transcript' }).click()) },
@@ -739,11 +781,13 @@ export const SCENES = {
   'file-page-of-parts': { at: '/files', open: steps(openPage, pageOfParts) },
   'file-page-source': { at: '/files', open: steps(openPage, showSource) },
   'file-page-delete': { at: '/files', open: steps(openPage, more(/^More for/), item('Delete')) },
-  'file-pages-none': { at: '/files', before: answers('**/pages', { pages: [] }) },
+  'files-none': { at: '/files', before: answers('**/pages', { pages: [] }) },
   agents: { at: '/agents' },
+  workflow: { at: '/agents/workflow/careful-change' },
+  'workflow-built-in': { at: '/agents/workflow/implement' },
   'agent-template': { at: '/agents/new/agent?template=bugs' },
-  'workflow-step': { at: '/agents/workflow/careful-change', open: press(/^Test/) },
-  'workflow-run': { at: '/agents/workflow/careful-change', open: press(/Show what is running/) },
+  'workflow-step': { at: '/agents/workflow/careful-change', open: press(/^Second reader/) },
+  'workflow-run': { at: '/agents/workflow/careful-change', open: press(/Show what is running/), wide: true },
   'workflow-new': { at: '/agents/new/workflow', open: press('Add agent') },
   'workflow-hands-on': { at: '/agents/workflow/careful-change', open: chooseIn('Order', 'Handoffs') },
   'workflow-try': { at: '/agents/workflow/careful-change', open: press('Try') },
@@ -766,13 +810,14 @@ export const SCENES = {
     before: answers('**/api/schedule?*', { problems: [{ account: 'a1', name: 'Team', code: 'refused', since: new Date().toISOString() }] }),
   },
   'schedule-new': { at: '/schedule', open: press('New event') },
-  'schedule-new-with': { at: '/schedule', open: steps(press('New event'), press('Automation: None'), (page) => page.getByRole('switch', { name: 'Task' }).click()) },
+  'schedule-new-with': { at: '/schedule', open: steps(press('New event'), press('Automation'), (page) => page.getByRole('dialog', { name: 'Automation' }).getByRole('switch', { name: 'Agent' }).click()) },
   'schedule-new-in': { at: '/schedule', before: withGoogle, open: steps(press('New event'), chooseIn('Calendar', /^mara/)) },
   'schedule-of-series': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit event')) },
   'schedule-one-alone': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit event'), item('Event')) },
   'schedule-of-others': { at: '/schedule', before: withGoogle, open: press(/What counts as an hour/) },
-  'schedule-work': { at: '/schedule', open: steps(press('New event'), press('Task'), chooseIn('Repeat', 'Daily')) },
+  'schedule-work': { at: '/schedule', open: steps(press('New event'), press('Task'), press('Repeat'), press('Daily')) },
   routines: { at: '/schedule?tab=routines' },
+  'routines-none': { at: '/schedule?tab=routines', before: withoutTasks },
   'routine-new': { at: '/schedule?tab=routines', open: press('New routine') },
   'routine-times': { at: '/schedule?tab=routines', open: steps(press('New routine'), press(/^Schedule/)) },
   'routine-edit': { at: '/schedule?tab=routines', open: press('Check the links of the docs') },
@@ -782,22 +827,21 @@ export const SCENES = {
   'plan-map-spec': { at: '/plan?view=map', open: node('Spec “Entries on two') },
   'plan-map-spec-text': { at: '/plan?view=map', open: steps(node('Spec “Entries on two'), press('Open')) },
   analytics: { at: '/settings?tab=analytics' },
-  'analytics-time': { at: '/settings?tab=analytics&view=time' },
+  'analytics-details': { at: '/settings?tab=analytics&view=details' },
   docs: { at: '/docs' },
   'docs-page': { at: '/docs/guide/board' },
   'docs-section': { at: '/docs/guide/configuration#sign-in-and-cloud-oidc', settle: 1200 },
-  'docs-list': { at: '/docs', open: choose('Page of the docs'), narrow: true },
   settings: { at: '/settings' },
-  'settings-list': { at: '/settings', open: choose('Page of the settings'), narrow: true },
   'settings-execution': { at: '/settings?tab=execution', before: everySwitch },
   'settings-models': { at: '/settings?tab=models' },
   'settings-models-connected': { at: '/settings?tab=models', before: accounts(MARA, SIGNED_IN, { claude: { works: true }, cursor: { works: true } }) },
   'settings-models-failed': {
     at: '/settings?tab=models',
     before: accounts(MARA, { by: 'shell' }, { claude: { works: false, answer: 'OAuth token has expired. Please obtain a new token or refresh your existing token.' }, others: { works: false, answer: 'The agent did not respond within 3 min. Check its sign-in and the network, then try again.' } }),
+    open: press('Claude'),
   },
-  'settings-models-none': { at: '/settings?tab=models', before: accounts(), open: press('API key') },
-  'settings-models-signing-in': { at: '/settings?tab=models', before: accounts({ state: 'waiting', by: undefined }) },
+  'settings-models-none': { at: '/settings?tab=models', before: accounts(), open: press('Claude') },
+  'settings-models-signing-in': { at: '/settings?tab=models', before: accounts({ state: 'waiting', by: undefined }), open: press('Claude') },
   'settings-appearance': { at: '/settings?tab=appearance' },
   'settings-notifications': { at: '/settings?tab=notifications', open: (page) => page.getByRole('switch', { name: 'Daily summary' }).click() },
   'settings-notifications-ask': { at: '/settings?tab=notifications', notifications: 'default', before: answers('**/api/env', { shows_notices: true }), open: press('Connect…') },
@@ -861,7 +905,6 @@ export const SCENES = {
     open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a folder path' }).fill('~/projects/tally'), keys('Enter')),
   },
   'workspace-settings': { at: '/settings?tab=workspace' },
-  'workspace-list': { at: '/settings?tab=workspace', open: choose('Page of the settings'), narrow: true },
   'workspace-folder': { at: '/settings?tab=workspace', open: press('Add folder') },
   'workspace-delete': { at: '/settings?tab=workspace', open: press('Delete workspace…') },
   'workspace-specs': { at: '/settings?tab=workspace', before: specsApart, open: press('In the app') },

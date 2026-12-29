@@ -1,13 +1,16 @@
 <script setup lang="ts">
 // A bar for each day of a period. The value of a day shows on hover, and with
-// the arrow keys; a screen reader gets the same numbers as a table.
+// the arrow keys; a screen reader gets the same numbers as a table. A bar can be made of
+// parts, each in the color of the number that adds it up.
 import { computed } from 'vue';
 import { useBar } from '../ui/useBar';
-import { barsOf, marksUpTo } from './days';
+import { barsOf, marksUpTo, type Bar, type Day, type Part } from './days';
 
 const props = defineProps<{
   title: string;
-  days: { date: string; value: number }[];
+  days: Day[];
+  /** What the parts of a day are, from the bottom. */
+  parts?: Part[];
   /** How a value is written, on the axis and at a bar. */
   format: (value: number) => string;
   /** What the values are, as the heading of their column in the table. */
@@ -25,7 +28,15 @@ const empty = computed(() => bars.value.every((b) => !b.value));
 /** Every how many bars a day is written below, so that at most six are. */
 const labelled = computed(() => Math.ceil(bars.value.length / 6));
 
+/** The parts of a bar that are not nothing. */
+const partsIn = (b: Bar) => (props.parts ?? []).flatMap((p, i) => (b.parts[i] ? [{ ...p, value: b.parts[i] }] : []));
+
 const { at, shown, middle, onKey } = useBar(bars);
+/** Above its bar, or with a line for each part beside it, on the side that has more room. */
+const tipAt = computed(() => {
+  if (!props.parts) return { left: `${middle.value}%`, transform: `translateX(-${middle.value}%)` };
+  return middle.value < 50 ? { left: `calc(${middle.value}% + 18px)` } : { right: `calc(${100 - middle.value}% + 18px)` };
+});
 </script>
 
 <template>
@@ -44,11 +55,14 @@ const { at, shown, middle, onKey } = useBar(bars);
         @keydown="onKey" @focus="at ??= bars.length - 1" @blur="at = null" @pointerleave="at = null"
       >
         <i v-for="m in marks" :key="m" class="chart-line" :style="{ bottom: `${(m / top) * 100}%` }" />
-        <div v-for="(b, i) in bars" :key="b.label" class="chart-day" :class="{ on: i === at }" @pointerenter="at = i">
-          <i v-if="b.value" class="chart-bar" :style="{ height: `${(b.value / top) * 100}%` }" />
+        <div v-for="(b, i) in bars" :key="b.label" class="chart-day" :class="{ on: i === at, last: i === bars.length - 1 }" @pointerenter="at = i">
+          <div v-if="b.value" class="chart-bar" :class="{ 'chart-bar--parts': parts }" :style="{ height: `${(b.value / top) * 100}%` }">
+            <i v-for="p in partsIn(b)" :key="p.name" class="chart-part" :style="{ flexGrow: p.value, background: p.color }" />
+          </div>
         </div>
-        <div v-if="shown" class="chart-tip" role="status" :style="{ left: `${middle}%`, transform: `translateX(-${middle}%)` }">
+        <div v-if="shown" class="chart-tip" :class="{ 'chart-tip--parts': parts }" role="status" :style="tipAt">
           {{ shown.label }} <strong>{{ format(shown.value) }}</strong>
+          <span v-for="p in partsIn(shown)" :key="p.name" class="chart-tip__part"><span class="state" :style="{ '--tone': p.color }">{{ p.name }}</span> {{ format(p.value) }}</span>
         </div>
       </div>
       <div class="chart-days" aria-hidden="true">
@@ -56,9 +70,9 @@ const { at, shown, middle, onKey } = useBar(bars);
       </div>
       <table class="chart-table">
         <caption>{{ title }}</caption>
-        <thead><tr><th scope="col">Day</th><th scope="col">{{ unit }}</th></tr></thead>
+        <thead><tr><th scope="col">Day</th><th scope="col">{{ unit }}</th><th v-for="p in parts" :key="p.name" scope="col">{{ p.name }}</th></tr></thead>
         <tbody>
-          <tr v-for="b in bars" :key="b.label"><th scope="row">{{ b.label }}</th><td>{{ format(b.value) }}</td></tr>
+          <tr v-for="b in bars" :key="b.label"><th scope="row">{{ b.label }}</th><td>{{ format(b.value) }}</td><td v-for="(p, i) in parts" :key="p.name">{{ format(b.parts[i]) }}</td></tr>
         </tbody>
       </table>
     </div>
@@ -132,9 +146,24 @@ const { at, shown, middle, onKey } = useBar(bars);
   max-width: 24px;
   min-height: 2px;
   border-radius: var(--r-xs) var(--r-xs) 0 0;
-  background: var(--accent);
+  background: var(--ink-4);
+}
+.chart-day.last > .chart-bar {
+  background: var(--accent); /* today */
+}
+.chart-bar.chart-bar--parts {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  overflow: hidden;
+  background: none;
+}
+.chart-part {
+  flex: 1 1 0;
+  min-height: 1px;
 }
 .chart-tip {
+  z-index: 1;
   position: absolute;
   bottom: calc(100% - 8px);
   padding: 4px 8px;
@@ -144,6 +173,15 @@ const { at, shown, middle, onKey } = useBar(bars);
   color: var(--ink-2);
   white-space: nowrap;
   pointer-events: none;
+}
+.chart-tip--parts {
+  top: 0;
+  bottom: auto;
+}
+.chart-tip__part {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
 }
 .chart-tip strong {
   margin-left: 6px;

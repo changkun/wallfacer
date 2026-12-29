@@ -375,7 +375,6 @@ func TestCommand_RunDocs(t *testing.T) {
 	var pages []page
 	s.getJSON(t, "/api/docs", &pages)
 	want := []page{
-		{"guide/usage", "Manual", "guide", "1. First steps", 0},
 		{"guide/two", "Two needles", "guide", "1. First steps", 1},
 		{"guide/one", "One", "guide", "2. More", 2},
 		{"guide/zebra", "zebra", "guide", "", 0},
@@ -421,6 +420,7 @@ func TestCommand_RunDocs(t *testing.T) {
 			{"guide/one", "One", "… " + strings.Repeat("word ", 13) + "the needle here " + strings.Repeat("word ", 12) + "…"},
 		},
 		"no heading": {{"guide/zebra", "zebra", "No heading here."}},
+		"Zebra":      {{"guide/zebra", "zebra", "No heading here."}}, // and not the list of the pages
 		"n":          {},
 		"nowhere":    {},
 	} {
@@ -561,7 +561,7 @@ func (s *liveServer) createTask(t *testing.T, in string) string {
 func TestCommand_RunOpensFilesInTheBrowser(t *testing.T) {
 	ownSignIn(t)
 	dir, folder := t.TempDir(), t.TempDir()
-	writeSpecFile(t, filepath.Join(folder, "artifacts", "deck.html"), "<h1>Deck</h1>")
+	writeSpecFile(t, filepath.Join(folder, "deck.html"), "<h1>Deck</h1>")
 	s := startRun(t, dir, fstest.MapFS{"docs/guide/images/board.png": {Data: []byte("a picture")}})
 	in := s.createWorkspace(t, folder)
 	logs := in + "/tasks/" + s.createTask(t, in) + "/logs"
@@ -582,17 +582,15 @@ func TestCommand_RunOpensFilesInTheBrowser(t *testing.T) {
 		}
 	}
 
-	var list struct {
-		Pages []struct {
-			URL string `json:"url"`
-		} `json:"pages"`
+	var page struct {
+		URL string `json:"url"`
 	}
-	s.getJSON(t, in+"/pages", &list)
-	if len(list.Pages) != 1 || strings.Contains(list.Pages[0].URL, s.key) {
-		t.Fatalf("pages = %+v, want the deck at an address without the key", list.Pages)
+	s.getJSON(t, in+"/explorer/page?"+url.Values{"workspace": {folder}, "path": {filepath.Join(folder, "deck.html")}}.Encode(), &page)
+	if page.URL == "" || strings.Contains(page.URL, s.key) {
+		t.Fatalf("the page is at %q, want an address without the key", page.URL)
 	}
-	if resp, body := browser.do(t, http.MethodGet, list.Pages[0].URL, ""); resp.StatusCode != http.StatusOK || body != "<h1>Deck</h1>" {
-		t.Errorf("GET %s = %d %q, want the deck", list.Pages[0].URL, resp.StatusCode, body)
+	if resp, body := browser.do(t, http.MethodGet, page.URL, ""); resp.StatusCode != http.StatusOK || body != "<h1>Deck</h1>" {
+		t.Errorf("GET %s = %d %q, want the deck", page.URL, resp.StatusCode, body)
 	}
 }
 

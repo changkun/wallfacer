@@ -19,7 +19,7 @@ const needs = computed(() => needsOf(props.page, props.production));
 </script>
 
 <template>
-  <section v-if="needs.any" class="card needs" aria-label="Waiting">
+  <section v-if="needs.count" class="card needs" aria-label="Waiting">
     <ul>
       <AddressDown v-for="d in needs.down" :key="d.note.fault.id" :note="d.note" :source="d.source" @changed="$emit('errorsChanged')" />
       <BranchFailure
@@ -34,27 +34,28 @@ const needs = computed(() => needsOf(props.page, props.production));
 </template>
 
 <style scoped>
+/* Its frame stands outside of the edge that its text has with the rest of the page. */
 .needs {
-  margin-bottom: 26px;
+  --side: 16px;
+  margin: 0 calc(-1 * var(--side)) 26px;
   box-shadow: var(--sh-2);
 }
 .needs ul {
   margin: 0;
-  padding: 4px 16px;
+  padding: 4px var(--side);
   list-style: none;
 }
 .needs ul > :deep(* + *) {
   box-shadow: 0 -1px var(--rule);
 }
 .needs :deep(.ship-row) {
-  min-height: 42px;
-  margin: 0 -16px;
-  padding: 0 16px;
+  margin: 0 calc(-1 * var(--side));
+  padding: 2px var(--side);
   border-radius: 0;
 }
-@media (max-width: 600px) {
-  .needs :deep(.ship-row) {
-    padding: 6px 16px;
+@media (max-width: 720px) {
+  .needs {
+    --side: 10px;
   }
 }
 /* What the person does first is the one button of the page. */

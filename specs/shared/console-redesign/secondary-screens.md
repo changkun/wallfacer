@@ -37,17 +37,25 @@ the usual period (`SpentLately.vue`, one request when the menu opens). The other
 hold for the whole computer, so the workspace is named below the heading. Without an open
 one the page says that it needs one.
 
-`AnalyticsTab.vue` has two views, Cost and Time, and one period for both, in one row above
-the figures. Both are in the address (`view=`, and `days=`, where 0 is all time). The period
-starts as the server's `agent_session_window_days`. The former address `/analytics` leads
-here, with its view (`tab=`, also `timing`) and its period.
+`AnalyticsTab.vue` answers first whether the money was well spent, and only then on what. From
+the top: "$18.98 for 16 tasks" beside the one period of the page, how many of these tasks were
+merged, wait, failed or were cancelled and what each group cost, the cost per day in bars that
+are made of the same outcomes, and the few tasks that cost the most and brought nothing. The
+period (`days=`, where 0 is all time) and whether the details are open (`view=details`) are in
+the address. The period starts as the server's `agent_session_window_days`. The former address
+`/analytics` leads here with its period; `view=time`, once a view of its own, opens the details.
 
-- **Cost** is drawn from one answer of `/api/stats`: six figures in a row, the
-  cost per day, tables by kind of work, by status and by folder, the ten most
-  expensive tasks, why tasks failed, and the chats of all workspaces.
-- **Time** is drawn from `/api/debug/spans`: how many tasks ended and how long
-  they took, the tasks done per day, and the steps of a task in the order in
-  which it goes through them.
+An outcome (`internal/analytics/outcome.go`) is what has become of a task until now, and holds
+for all that it has ever spent. What cannot be merged is "Other": chats, notes, titles of tasks
+that have not started, and tasks that ended without a change. These are not among the tasks of
+the first line. `outcomes.ts` has the names, which are those of the board, and the colors.
+
+- **Details of the cost** (`CostDetails.vue`) come from the same answer of `/api/stats`: the
+  tokens, tables by kind of work, by status and by folder, the ten most expensive tasks, why
+  tasks failed, and the chats of all workspaces.
+- **Details of the time** (`TimeDetails.vue`) are asked for when they are shown
+  (`/api/debug/spans`): how many tasks ended and how long they took, the tasks done per day, and
+  the steps of a task in the order in which it goes through them.
 
 The rows of the three cost tables add up to the total below them. What cannot
 be attributed has a row of its own ("Not recorded", "Chats", "No folder"). Rows
@@ -57,7 +65,9 @@ On a narrow screen the numbers scroll and the names stay.
 
 `DayChart.vue` draws the days as bars in HTML, without a library: an axis from
 zero with round marks, a day written below every few bars, the value on hover
-and with the arrow keys, and the same numbers as a table for a screen reader. A
+and with the arrow keys, and the same numbers as a table for a screen reader. A bar of parts leaves
+2px between them, and the value names each part, so that no color stands alone. A bar
+without parts is grey, and only today's is dark. A
 long period joins several days in a bar and says so. For all time the server
 sends the last 30 days, and the title says that. Days are the person's own
 calendar days, as the server names them.
@@ -68,32 +78,35 @@ all time.
 
 ### Routines
 
-*Since then the list is a tab of the page Schedule (`routines/RoutineList.vue`), see
-[Schedule](../../intent/before-the-prompt/schedule.md).*
+The list is a tab of the page Schedule (`routines/RoutineList.vue`), see
+[Schedule](../../intent/before-the-prompt/schedule.md). The routines are the tasks of that kind in
+the task store, so it follows the server's stream and shows a change made on the board or in
+another window. The store's own error is shown when the list could not be loaded.
 
-`RoutinesPage.vue` is a `PageFrame` of reading width with one card of rows. The
-routines are the tasks of that kind in the task store, so the list follows the
-server's stream and shows a change made on the board or in another window. The
-store's own error is shown when the list could not be loaded.
+A row (`RoutineRow.vue`) has the name, what the last run brought, and in one line when it runs and
+when that is the next time; at its end the switch and a menu with Run and Delete. What the run
+brought is the state of its task, which a press opens: "1 task, waiting". A task that ended without
+a changed file is "No changes". The tasks that an agent has added to the board are not in that,
+since no task records which run has made it. The workflow is named where it is not the default of the
+workspace. On a narrow screen the result and the times go under the name. `schedule.ts` holds how
+times and runs read and the requests for them; the card on the board uses it too. Deleting is an
+action of `task/actions.ts`, with the trash and Undo.
 
-A row (`RoutineRow.vue`) has the name, the next and the last run and the workflow,
-and at its end the interval, the switch, Run now, Edit and Delete. On a narrow
-screen the controls go under the name. `schedule.ts` holds how an interval and a
-run read and the two requests for them; the board's card uses it too. Deleting
-is an action of `task/actions.ts`, with the trash and Undo.
+A new routine is written in the window of a new task with **Repeat** chosen (`NewRoutine.vue`), so
+there is one form and one draft for all work that is handed over. Without routines, the list has
+examples that open it with a text.
 
-`RoutineDialog.vue` makes and changes a routine with `task/TaskForm.vue`, plus its name
-above the text (`ui/TitleField.vue`). In the mode for routines, **Schedule** in the line
-under the text opens the times alone. `routineForm.ts` turns the form into requests: the text and
+`RoutineDialog.vue` changes a routine with `task/TaskForm.vue`, plus its name above the text
+(`ui/TitleField.vue`) and its last runs. `routineForm.ts` turns the form into requests: the text and
 the limits go to `PATCH /api/routines/{id}`, the interval to its `/schedule`.
 The API takes the workflow and the tags only when a routine is made, so for one that
 exists they are in the line and cannot be pressed. Closing it asks before changes are lost.
 
 ### Map of the plan
 
-`plan/map/MapPage.vue` is the second view of Plan (`/plan?view=map`): the search in the bar over
-the page, whether archived ones are shown in the menu Display, below them the graph at the left and a panel of 300px at the right,
-both as high as the window. Below 1180px the panel goes
+`plan/map/MapPage.vue` is the third view of Plan (`/plan?view=map`): the search in the bar over
+the page, below it the graph at the left and a panel of 300px at the right,
+both as high as the window. The key of the states also has a box for what is archived. Below 1180px the panel goes
 under the graph. The graph is the answer of `GET /api/graph` with the generated
 types, asked for again when a task or a spec changes. `graph.ts` holds what the page makes
 of it without drawing: names, the filter, the neighbors of a node, its next step,
@@ -199,8 +212,11 @@ In the last windowful of the page the line moves down to its end, so that each o
 the last headings is marked once.
 
 The contents go into a menu when the text beside them would have fewer than some
-60 letters in a line. On a phone the list of pages is a field to choose from. An
-address without a page says so and leads to the first page.
+60 letters in a line. On a phone the list of pages comes first and a page has the way
+back to it. The first page is Getting started. `usage.md` gives the list its order and
+is not in it, since all it has is the list. The search of the console (`Cmd+K`) finds the
+words of all pages, so the docs have no field of their own. An address that is no page
+says so and leads to the first page.
 
 `ui/diagram/` draws the diagrams, in the colors of the tokens. Each is in a frame,
 which in a message or a comment loads no picture of another website. A press on one
@@ -212,9 +228,9 @@ opens `EnlargedDiagram.vue`, a dialog in which it is moved and scaled like the m
 - `src/plan/map/MapPage.test.ts` drives the page: names and states, the filter,
   every action with its questions and refusals, the keyboard. `layout.test.ts`,
   `view.test.ts` and `names.test.ts` cover the drawing without a page.
-- `src/routines/RoutinesPage.test.ts` drives the page as a person does: the list
-  that follows the store, a failed load, the schedule, a new routine and a
-  changed one.
+- `src/routines/RoutineList.test.ts` drives the tab as a person does: the list
+  that follows the store, a failed load, what the last run brought, the schedule, a
+  new routine and a changed one.
 - `src/analytics/analytics.test.ts` drives the page as a person does, and
   `days.test.ts` covers days, bars and marks. `docsIndex.test.ts` stays.
 - `docs/docs.test.ts`, `files/FilesPage.test.ts` for the web pages of agents, and
@@ -227,5 +243,5 @@ opens `EnlargedDiagram.vue`, a dialog in which it is moved and scaled like the m
 - `checks.mjs` scenes `analytics` (figures, a chart with an axis, tables aligned),
   `routines`, `routine-new`, `routine-edit`, `mission`, `mission-task`,
   `mission-routine`, `mission-spec`, `mission-spec-text`, `whiteboard`,
-  `artifacts`, `artifacts-list`, `docs`, `docs-page`, `docs-section` and
-  `docs-list`, each in three widths and both themes.
+  `artifacts`, `artifacts-list`, `docs`, `docs-page` and `docs-section`, each in three
+  widths and both themes.
