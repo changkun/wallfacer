@@ -289,7 +289,7 @@ describe('a task in the backlog', () => {
       const s = changed({ prompt: 'Greet', criteria: 'It speaks Latin' });
       await open();
       await fill(prompt(), 'Wave');
-      await fill(field('What a test should check'), 'It waves');
+      await fill(field('Requirements'), 'It waves');
       await press('Save');
       expect(says()).toContain('It speaks Latin');
       await press('Take the other text');

@@ -126,8 +126,8 @@ function onKeydown(e: KeyboardEvent) {
     </button>
     <template v-if="more">
       <div class="task-form__cell">
-        <span class="task-form__label">What a test should check</span>
-        <MarkdownField v-model="form.criteria" :rows="2" small label="What a test should check" placeholder="All unit tests pass" :sources="[fileSource]" />
+        <span class="task-form__label">Requirements</span>
+        <MarkdownField v-model="form.criteria" :rows="2" small label="Requirements" placeholder="One per line" :sources="[fileSource]" />
       </div>
       <div class="task-form__grid">
         <div class="task-form__cell">

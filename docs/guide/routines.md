@@ -16,7 +16,7 @@ Open the [Schedule](schedule.md), choose the tab **Routines** and press **New ro
 | Files | Every task of the routine gets them; see [Files and pictures](board.md#files-and-pictures). |
 | Tags | Given to every task of the routine. |
 | Runs | **At a time** of day, on every day or on the days that you choose. Or **At an interval**, from once a minute upwards; **Other…** takes any number of minutes. |
-| More options | What a test should check, the model, and a [budget](board.md#writing-a-task) for each task. |
+| More options | The [requirements](board.md#requirements), the model, and a [budget](board.md#writing-a-task) for each task. |
 
 **Use an example** fills in a prompt that asks for the three most useful improvements of the repository, with a task for each.
 
