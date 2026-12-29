@@ -145,8 +145,8 @@ func TestParts_LookAtTheSameTime(t *testing.T) {
 		t.Errorf("the task has %q after %d turns, and its parts %+v", *got.Result, got.Turns, got.Parts)
 	}
 	wantIn(t, "what the lead is told in the end", b.told(len(b.taskLaunches())-1),
-		"- readers is done.\n- limits is done.\n- gaps is done.", "parts/state.json has all parts of your task")
-	wantIn(t, "what the last part is told", b.launchedWith(`Your part is "gaps"`)[0], "parts/task.md", "parts/state.json", "compare them", "You do one part of a task")
+		"- readers is done.\n- limits is done.\n- gaps is done.", filepath.Join("parts", "state.json")+" has all parts of your task")
+	wantIn(t, "what the last part is told", b.launchedWith(`Your part is "gaps"`)[0], filepath.Join("parts", "task.md"), filepath.Join("parts", "state.json"), "compare them", "You do one part of a task")
 	is := b.stateOf(lead)
 	if p := is["gaps"]; p.State != "done" || !slices.Equal(p.After, []string{"readers", "limits"}) || strings.TrimSpace(readFile(p.Answer)) != "a.go has no limit" {
 		t.Errorf("the lead reads %+v", p)

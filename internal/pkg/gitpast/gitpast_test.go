@@ -39,7 +39,8 @@ func ask(t *testing.T, withGit bool, dir string, args ...string) (answer string,
 func TestAsk(t *testing.T) {
 	repo := testrepo.New(t, "a.txt", "a\n")
 	first := testrepo.Tip(t, repo, "HEAD")
-	git(t, repo, "commit", "-q", "--allow-empty", "-m", strings.Repeat("many words ", 10_000))
+	long := strings.TrimSpace(strings.Repeat("many words ", 10_000))
+	testrepo.Commit(t, repo, long)
 	second := testrepo.Tip(t, repo, "HEAD")
 	git(t, repo, "checkout", "-q", "--orphan", "other")
 	git(t, repo, "commit", "-q", "-m", "of another history")
@@ -53,7 +54,7 @@ func TestAsk(t *testing.T) {
 		"an answer":        {[]string{"merge-base", first, second}, first + "\n", true},
 		"that there is no": {[]string{"merge-base", first, other}, "", true},
 		"with spaces":      {[]string{"log", "--format= %s ", first}, " init \n", true},
-		"a long one":       {[]string{"log", "-1", "--format=%s", second}, strings.Repeat("many words ", 10_000)[:109_999] + "\n", false},
+		"a long one":       {[]string{"log", "-1", "--format=%s", second}, long + "\n", false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if got, err := ask(t, true, repo, c.args...); err != nil || got != c.want {
