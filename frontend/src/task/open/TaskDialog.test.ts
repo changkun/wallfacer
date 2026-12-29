@@ -372,6 +372,24 @@ describe('the end of the steps', () => {
     expect(line()).toContain('Starting the agent');
   });
 
+  it('leads to a page that the agent made, from the step and from its words', async () => {
+    const page = '/kept/one/pages/Release plan.html';
+    const { router } = await open(going, {
+      'GET /tasks/t1/events': historyOf([started]), 'GET /pages': { pages: [{ folder: '/kept/one/pages', path: 'Release plan.html', part: false, url: '', size: 1, modified: '' }] },
+    }, 'activity');
+    await print(
+      { kind: 'tool_start', tool: { id: 'x', name: 'Write', input: { file_path: page, content: '<h1>Plan</h1>' } } }, { kind: 'tool_end', tool: { id: 'x' } },
+      { kind: 'assistant', text: 'The plan is in `Release plan.html`.' }, { kind: 'tool_start', tool: { id: 'y', name: 'Bash', input: { command: 'ls' } } },
+    );
+    for (const link of document.querySelectorAll<HTMLElement>('.step__file, .steps a')) {
+      await router.push('/board');
+      link.click();
+      await settle();
+      expect(router.currentRoute.value.query).toEqual({ file: page });
+    }
+    expect([...document.querySelectorAll('.step__file, .steps a')].map((el) => el.textContent)).toEqual(['Release plan.html', 'Release plan.html']);
+  });
+
   it('says what the agent does now, and what it has said stands above', async () => {
     await open(going, { 'GET /tasks/t1/events': historyOf([started]) }, 'activity');
     await print({ kind: 'assistant', text: 'I look first.' }, { kind: 'tool_start', tool: { id: 'x', name: 'Bash', input: { command: 'go test ./...', description: 'Run the tests' } } });

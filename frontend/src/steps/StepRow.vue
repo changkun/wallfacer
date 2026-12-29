@@ -2,7 +2,8 @@
 // One step of an agent: a tool it used, or what it thought. One with more to it opens.
 import { computed, ref } from 'vue';
 import { elapsed, tokens } from '../lib/format';
-import { within, type Inside } from '../lib/paths';
+import { inFolder, within, type Inside } from '../lib/paths';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppIcon from '../ui/AppIcon.vue';
 import type { IconName } from '../ui/icons';
 import type { ActivityRow } from './events';
@@ -21,7 +22,9 @@ const icon = computed(() => {
   if (props.row.error) return 'alert';
   return props.row.kind === 'thinking' ? 'think' : ICON[props.row.label] ?? 'code';
 });
-const file = computed(() => (props.row.path ? within(props.row.path, props.folders) : null));
+const workspace = useOpenWorkspaceStore();
+const page = computed(() => inFolder(props.row.path ?? '', workspace.pagesFolder));
+const file = computed(() => page.value ?? (props.row.path ? within(props.row.path, props.folders) : null));
 const parts = computed(() => partsOf(props.row));
 /** A step that took less than a second needs no time. */
 const took = computed(() => {
@@ -38,7 +41,7 @@ const looked = ref(false);
     <component :is="parts.length ? 'summary' : 'div'" class="step__line">
       <AppIcon :name="icon" :size="14" />
       <span class="step__label">{{ row.label }}</span>
-      <button v-if="opens && file" type="button" class="step__what step__file" :title="`Open ${row.path}`" @click.stop.prevent="emit('open', file)">{{ file.label }}</button>
+      <button v-if="file && (opens || page)" type="button" class="step__what step__file" :title="`Open ${row.path}`" @click.stop.prevent="emit('open', file)">{{ file.label }}</button>
       <template v-else>
         <span v-if="file || row.summary" class="step__what" :title="row.path || row.summary">{{ file?.label ?? row.summary }}</span>
         <code v-if="row.preview && !row.path" :title="row.preview">{{ row.preview }}</code>

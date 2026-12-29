@@ -99,7 +99,7 @@ func (f Folder) Make() error {
 func (f Folder) Tell() string {
 	return fmt.Sprintf("When the person asks for something to look at that is no part of the project, such as slides, a report or a chart, "+
 		"write it into the folder %s and not into the repository: one HTML file with everything in it, and with a name that tells people what it is, such as `Release plan.html`. "+
-		"The person finds it by this name in Files, so your answer needs no path.", f.Dir())
+		"Write this name between backticks in your answer, without the folder: a press on it opens the file.", f.Dir())
 }
 
 // File is a web page or a picture.

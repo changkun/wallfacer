@@ -35,7 +35,9 @@ Pages are kept by Wallfacer for the workspace. They are not in your repositories
 - **New page** opens the chat with the beginning of a request. Say what the page should show and send it. An agent makes it.
 - An agent in a [chat](chat.md) or a [task](board.md) makes one when you ask for something to look at, for example: "Make slides about our release plan."
 
-New pages appear within a few seconds. A page that belongs into the project, such as one of a website, is a file like any other: say so, and the agent writes it into the repository.
+New pages appear within a few seconds. In the answer of the agent, and in the steps of its work, press the name of a page to open it. Type `@` and a part of its name to have an agent work on it again.
+
+A page that belongs into the project, such as one of a website, is a file like any other: say so, and the agent writes it into the repository.
 
 ### Looking at one
 

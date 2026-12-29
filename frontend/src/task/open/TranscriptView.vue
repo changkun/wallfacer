@@ -1,18 +1,20 @@
 <script setup lang="ts">
 // The work of the agents step by step, or their output as it is.
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import { withAuthToken } from '../../api/client';
 import type { Task, TaskEvent } from '../../api/types';
+import AgentText from '../../files/AgentText.vue';
 import { NOT_BEGUN } from '../../steps/events';
 import { linesOf } from '../../steps/lines';
 import StepList from '../../steps/StepList.vue';
 import { wordsOf } from '../../steps/use';
 import WorkLine from '../../steps/WorkLine.vue';
 import { count, plural } from '../../lib/format';
+import { fileLink } from '../../lib/links';
 import AppIcon from '../../ui/AppIcon.vue';
 import AppSegments from '../../ui/AppSegments.vue';
 import LoadingLines from '../../ui/LoadingLines.vue';
-import MarkdownText from '../../ui/MarkdownText.vue';
 import { startOf } from './events';
 import { isWorking } from './live';
 import OpenSection from './OpenSection.vue';
@@ -21,6 +23,7 @@ import WorkEnd from './WorkEnd.vue';
 import { inWorkspace } from '../../stores/openWorkspace';
 
 const props = defineProps<{ task: Task; events: TaskEvent[] }>();
+const router = useRouter();
 
 const VIEWS = [{ value: 'steps', label: 'Steps' }, { value: 'raw', label: 'Raw output' }] as const;
 const view = ref<View>('steps');
@@ -102,8 +105,8 @@ onMounted(() => { first = isWorking(props.task); });
       <template v-else-if="view === 'steps' && (output.rows.value.length || output.answer.value)">
         <p v-if="words.trim()" class="transcript__quiet" role="status">{{ matching.length ? `${plural(matching.length, 'step')} of ${count(rows.length)}` : 'No step contains this.' }}</p>
         <button v-if="earlier" type="button" class="btn quiet transcript__earlier" @click="showEarlier">Show {{ plural(Math.min(earlier, PORTION), 'earlier step') }}</button>
-        <StepList v-if="shown.length" :lines="shown" :folders="folders" />
-        <div v-if="output.answer.value && !isWorking(task) && !words.trim()" class="card transcript__answer"><MarkdownText :text="output.answer.value" /></div>
+        <StepList v-if="shown.length" :lines="shown" :folders="folders" @open="router.push(fileLink($event.path))" />
+        <div v-if="output.answer.value && !isWorking(task) && !words.trim()" class="card transcript__answer"><AgentText :text="output.answer.value" /></div>
       </template>
       <WorkLine v-if="isWorking(task) && !output.error.value" :now="now" :folders="folders" />
       <WorkEnd v-else-if="!empty && !output.loading.value && !output.error.value" :task="task" :took="output.took.value" />

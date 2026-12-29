@@ -4,6 +4,7 @@
 import { computed, ref } from 'vue';
 import { aloneIn } from '../../agents/definitions';
 import type { TaskEvent, TaskRecord, TurnUsageRecord } from '../../api/types';
+import AgentText from '../../files/AgentText.vue';
 import { ago } from '../../lib/format';
 import { FAILURE, labelOf } from '../../lib/labels';
 import { useNow } from '../../lib/useNow';
@@ -70,7 +71,7 @@ const answer = computed(() => {
     <OpenSection v-if="answer" class="overview__answer" title="What the agent said" :note="answer.at ? ago(answer.at, now) : ''">
       <template #tools><CopyButton :text="answer.text" label="Copy the answer" word /></template>
       <p v-if="answer.cut" class="overview__quiet">The agent was cut off before it had finished its answer.</p>
-      <div class="card overview__text"><MarkdownText :text="answer.text" /></div>
+      <div class="card overview__text"><AgentText :text="answer.text" /></div>
     </OpenSection>
 
     <OpenSection class="overview__prompt" title="Prompt">

@@ -24,9 +24,12 @@ export const withoutArchive = (path: string) => (path.startsWith(ARCHIVE) ? `spe
 /** Where the file of an archived spec is. */
 export const inArchive = (path: string) => withoutArchive(path).replace(/^specs\//, ARCHIVE);
 
+/** Whether a path begins at the root or at a drive. */
+const isWhole = (path: string) => /^([\\/]|[A-Za-z]:[\\/])/.test(path);
+
 /** Whether a text is meant as a full path: from the root, the home folder or a drive on. */
 export function isPath(text: string): boolean {
-  return /^([\\/]|~([\\/]|$)|[A-Za-z]:[\\/])/.test(text);
+  return isWhole(text) || /^~([\\/]|$)/.test(text);
 }
 
 /** What to call each of these folders: its name, after its parent when two have the same. */
@@ -63,10 +66,13 @@ export function placeIn(text: string, folders: string[]): Place | null {
   return file && { ...file, line: Number(line) };
 }
 
+/** The file at a whole path in this folder, or null. */
+export const inFolder = (path: string, folder: string) => (folder && isWhole(path) ? within(path, [folder]) : null);
+
 /** Finds the folder that a path lies in, or null. A path that is not absolute belongs to the only folder. */
 export function within(path: string, folders: string[]): Inside | null {
   const plain = (p: string) => p.replace(/\\/g, '/').replace(/\/+$/, '');
-  if (!/^([\\/]|[A-Za-z]:[\\/])/.test(path)) {
+  if (!isWhole(path)) {
     const label = plain(path).replace(/^\.\//, '');
     return folders.length === 1 ? { folder: folders[0], path: pathIn(folders[0], label), label } : null;
   }

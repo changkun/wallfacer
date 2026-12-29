@@ -3,12 +3,14 @@
 // has thought. It is there from the first second on, where the person looks.
 import { computed } from 'vue';
 import { elapsed, tokens } from '../lib/format';
-import { within } from '../lib/paths';
+import { inFolder, within } from '../lib/paths';
 import { useNow } from '../lib/useNow';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppIcon from '../ui/AppIcon.vue';
 import type { Now } from './events';
 
 const props = defineProps<{ now: Now; /** The folders the agent works in. */ folders: string[] }>();
+const workspace = useOpenWorkspaceStore();
 const clock = useNow();
 const time = computed(() => {
   const { since } = props.now;
@@ -18,7 +20,7 @@ const time = computed(() => {
 const exactly = computed(() => {
   const { row } = props.now;
   if (!row?.path) return row?.preview;
-  const file = within(row.path, props.folders)?.label ?? row.path;
+  const file = (inFolder(row.path, workspace.pagesFolder) ?? within(row.path, props.folders))?.label ?? row.path;
   return file.includes('/') ? file : undefined;
 });
 </script>

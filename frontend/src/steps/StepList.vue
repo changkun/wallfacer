@@ -11,7 +11,7 @@ defineProps<{
   lines: Line[];
   /** The folders the agent works in. A file in one of them is named from there on. */
   folders: string[];
-  /** Whether a press on such a file opens it. */
+  /** Whether a press on such a file opens it. A page of the workspace can always be opened. */
   opens?: boolean;
 }>();
 const emit = defineEmits<{ open: [file: Inside] }>();
@@ -22,7 +22,7 @@ const emit = defineEmits<{ open: [file: Inside] }>();
     <li v-for="{ at, rows } in lines" :key="at" :class="`is-${rows.length > 1 ? 'chain' : rows[0].kind}`">
       <StepChain v-if="rows.length > 1" :rows="rows" :folders="folders" :opens="opens" @open="emit('open', $event)" />
       <template v-else-if="rows[0].kind === 'turn'">{{ rows[0].label }}</template>
-      <AgentText v-else-if="rows[0].kind === 'text'" class="steps__said" :text="rows[0].summary ?? ''" :folders="opens ? folders : []" />
+      <AgentText v-else-if="rows[0].kind === 'text'" class="steps__said" :text="rows[0].summary ?? ''" :folders="opens ? folders : undefined" />
       <template v-else-if="rows[0].kind === 'problem'"><AppIcon name="alert" :size="14" /><span>{{ rows[0].error }}</span></template>
       <StepRow v-else :row="rows[0]" :folders="folders" :opens="opens" @open="emit('open', $event)" />
     </li>

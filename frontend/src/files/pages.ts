@@ -2,9 +2,9 @@
 // person to look at. The server keeps them, and gives each an address, at which it runs without
 // any rights of the console. Those in the folder artifacts/ of a repository are here as well.
 import { defineStore } from 'pinia';
-import { computed, markRaw } from 'vue';
+import { computed, markRaw, watch } from 'vue';
 import type { PageFile } from '../api/types';
-import { basename, folderNames, pathIn } from '../lib/paths';
+import { basename, folderNames, inFolder, pathIn, type Place } from '../lib/paths';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useResource } from '../ui/resource';
@@ -37,6 +37,36 @@ export const usePagesStore = defineStore('pages', () => {
   /** The names of those that the server keeps, as the search has those of files. */
   const names = computed(() => pages.value.filter(isKept).map((page) => `${basename(page.folder)}/${page.path}`));
 
+  /** The page that an agent means by a name: its file in the folder where the server keeps it, or the whole path. */
+  function called(name: string): Place | null {
+    const folder = workspace.pagesFolder;
+    const { path } = inFolder(name, folder) ?? { path: pathIn(folder, name) };
+    return at(path) ? { folder, path, label: basename(path) } : null;
+  }
+
+  let reading = true;
+  const isRead = () => queueMicrotask(() => { reading = false; });
+  isRead();
+  /** Reads the list again, once for all that ask in the same moment. */
+  function refresh() {
+    if (reading) return;
+    reading = true;
+    isRead();
+    void list.reload();
+  }
+
   // Its parts are refs, which the store would take out.
-  return { list: markRaw(list), pages, names, isKept, isWebPage, pathOf, at, nameOf, repositoryOf };
+  return { list: markRaw(list), pages, names, isKept, isWebPage, pathOf, at, called, refresh, nameOf, repositoryOf };
 });
+
+const SHOWN = /\.(?:html?|svg|png|jpe?g|gif|webp|avif)\b/gi;
+
+/**
+ * Finds the pages that are named in a text. The list of them is read when a file of such a
+ * kind is named, and again when the next one is, which can have been written since.
+ */
+export function usePagesIn(text: () => string): (name: string) => Place | null {
+  const files = computed(() => text().match(SHOWN)?.length ?? 0);
+  watch(files, (n) => { if (n) usePagesStore().refresh(); }, { immediate: true });
+  return (name) => (files.value ? usePagesStore().called(name) : null);
+}
