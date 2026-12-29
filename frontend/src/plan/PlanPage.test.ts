@@ -371,7 +371,7 @@ describe('what comes next', () => {
   });
 
   it('a spec that may be stale shows the files and both answers', async () => {
-    await open(one({ status: 'complete' }), at, {
+    await open(one({ status: 'complete', affects: ['src/cart.ts'] }), at, {
       'GET /specs/stale-candidates': { candidates: [{ path: 'specs/a.md', files: ['src/cart.ts'], reason: '1 file has changed' }] }, [TRANSITION]: {},
     });
     expect(control('src/cart.ts').getAttribute('href')).toBe(`/files?file=${WS}/src/cart.ts`);
