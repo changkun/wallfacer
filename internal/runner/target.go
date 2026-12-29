@@ -78,16 +78,19 @@ func ForkPoint(ctx context.Context, task *store.Task, repo string) (string, erro
 		return "", err
 	}
 	worktree := workcopy.At(task.WorktreePaths[repo])
+	start, err := workcopy.Start(ctx, task.WorktreePaths[repo])
+	if err != nil {
+		return "", err
+	}
+	if head, err := gitref.Tip(ctx, worktree, "HEAD"); err == nil && head != "" && head == start {
+		return start, nil // nothing is committed, so the target can have no later one of it
+	}
 	all, err := onTarget(ctx, repo, worktree, branch, gitbranch.Upstream(ctx, repo, branch))
 	if err != nil {
 		return "", err
 	}
 	if len(all) == 0 {
 		return "", fmt.Errorf("%s has no branch %s any more", repo, branch)
-	}
-	start, err := workcopy.Start(ctx, task.WorktreePaths[repo])
-	if err != nil {
-		return "", err
 	}
 	return beginningOf(ctx, worktree, start, all)
 }
@@ -114,7 +117,11 @@ func onTarget(ctx context.Context, repo, worktree, target, upstream string) (on 
 // beginningOf is ForkPoint for a working copy that was begun at start, and the commits that its
 // target is at.
 func beginningOf(ctx context.Context, worktree, start string, on []string) (string, error) {
-	fork, err := gitbranch.Fork(ctx, worktree, "HEAD", on...)
+	head, err := gitref.Tip(ctx, worktree, "HEAD")
+	if err != nil {
+		return "", err
+	}
+	fork, err := gitbranch.Fork(ctx, worktree, head, on...)
 	if err != nil || start == "" || start == fork {
 		return fork, err
 	}
@@ -122,7 +129,7 @@ func beginningOf(ctx context.Context, worktree, start string, on []string) (stri
 	if later, err := gitbranch.Has(ctx, worktree, start, fork); err != nil || !later {
 		return fork, err
 	}
-	if has, err := gitbranch.Has(ctx, worktree, "HEAD", start); err != nil || !has {
+	if has, err := gitbranch.Has(ctx, worktree, head, start); err != nil || !has {
 		return fork, err
 	}
 	return start, nil

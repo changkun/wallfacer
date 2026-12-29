@@ -16,6 +16,7 @@ import (
 	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
@@ -51,23 +52,28 @@ func discoverTaskCommits(ctx context.Context, task *store.Task, turn int, saved 
 				return nil, fmt.Errorf("commit history snapshot has multiple roots")
 			}
 		}
-		hashes, err := cmdexec.Git(wt, "rev-list", "--reverse", base+"..HEAD", "--").WithContext(ctx).Output()
+		if head, err := gitref.Tip(ctx, wt, "HEAD"); err != nil {
+			return nil, fmt.Errorf("list task commits: %w", err)
+		} else if head == base {
+			continue
+		}
+		list, err := cmdexec.Git(wt, "rev-list", "--reverse", "--format=%H%x00%s%x00%an%x00%aI", base+"..HEAD", "--").WithContext(ctx).Output()
 		if err != nil {
 			return nil, fmt.Errorf("list task commits: %w", err)
 		}
-		for hash := range strings.FieldsSeq(hashes) {
+		for line := range strings.Lines(list) {
+			fields := strings.Split(strings.TrimSpace(line), "\x00")
+			if len(fields) == 1 { // git puts a title above each
+				continue
+			}
+			hash := fields[0]
 			if known[repo+"\x00"+hash] {
 				continue
 			}
-			metadata, err := cmdexec.Git(wt, "show", "-s", "--format=%s%x00%an%x00%aI", hash, "--").WithContext(ctx).Output()
-			if err != nil {
-				return nil, fmt.Errorf("read commit metadata: %w", err)
-			}
-			fields := strings.Split(metadata, "\x00")
-			if len(fields) != 3 {
+			if len(fields) != 4 {
 				return nil, fmt.Errorf("invalid commit metadata")
 			}
-			date, err := time.Parse(time.RFC3339, fields[2])
+			date, err := time.Parse(time.RFC3339, fields[3])
 			if err != nil {
 				return nil, fmt.Errorf("invalid commit date: %w", err)
 			}
@@ -75,7 +81,7 @@ func discoverTaskCommits(ctx context.Context, task *store.Task, turn int, saved 
 			if err != nil {
 				return nil, fmt.Errorf("read commit patch: %w", err)
 			}
-			commits = append(commits, store.TaskCommit{Repository: repo, Hash: hash, Subject: fields[0], Author: fields[1], AuthoredAt: date, Attempt: task.ExecutionAttempt, Turn: max(turn, 1), Patch: patch, PatchTruncated: cut})
+			commits = append(commits, store.TaskCommit{Repository: repo, Hash: hash, Subject: fields[1], Author: fields[2], AuthoredAt: date, Attempt: task.ExecutionAttempt, Turn: max(turn, 1), Patch: patch, PatchTruncated: cut})
 		}
 	}
 	return commits, nil

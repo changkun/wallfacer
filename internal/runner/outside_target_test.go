@@ -63,6 +63,19 @@ func TestEdge_ThePersonSwitchesTheBranch(t *testing.T) {
 	}
 }
 
+// TestEdge_TheTargetIsGoneAndNothingIsCommitted checks that a task without a commit of its own has
+// none whatever became of the branch that it began from.
+func TestEdge_TheTargetIsGoneAndNothingIsCommitted(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b := newBench(t, []string{repo}, nil)
+	task, _ := b.addWorktreeTask(store.TaskStatusWaiting)
+	git(t, repo, "branch", "-m", "main", "trunk")
+	if commits, err := runner.TaskCommits(t.Context(), b.store, task.ID); len(commits) != 0 || err != nil {
+		t.Errorf("the task has %d commits (%v), want none", len(commits), err)
+	}
+}
+
 // TestEdge_ANewStartHasTheBranchOfToday checks a task that runs from its first
 // turn again after its worktree and its branch are gone.
 func TestEdge_ANewStartHasTheBranchOfToday(t *testing.T) {

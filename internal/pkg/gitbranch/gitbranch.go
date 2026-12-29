@@ -150,6 +150,9 @@ func Apart(ctx context.Context, dir, a, b string) (onlyA, onlyB int, err error) 
 
 // Fork returns the last commit that the work up to commit has in common with any of the refs.
 func Fork(ctx context.Context, dir, commit string, refs ...string) (string, error) {
+	if slices.Contains(refs, commit) {
+		return commit, nil
+	}
 	out, err := cmdexec.Git(dir, append([]string{"merge-base", commit}, refs...)...).WithContext(ctx).Output()
 	if err != nil {
 		return "", fmt.Errorf("find where %s of %s left %s: %w", commit, dir, strings.Join(refs, " and "), err)
