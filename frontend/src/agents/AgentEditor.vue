@@ -31,6 +31,8 @@ const props = defineProps<{
   /** The agent as it is saved. Without it, or for a copy of it, this makes a new one. */
   agent?: Agent;
   copy?: boolean;
+  /** An agent or the person wrote the start and nothing has it yet, unlike a template or a copy. */
+  written?: boolean;
   taken: ReadonlySet<string>;
   /** The workflows that use it. */
   usedBy?: Flow[];
@@ -43,8 +45,9 @@ const dialog = useDialogStore();
 
 const slug = props.agent && !props.copy ? props.agent.slug : '';
 const form = ref<AgentForm>({ ...props.start });
-// What an agent has written for the person is not saved yet either.
-const before = ref(slug ? JSON.stringify(form.value) : '');
+const before = ref(props.written ? '' : JSON.stringify(form.value));
+/** It can be saved as it is. */
+const isNew = ref(!slug);
 const changed = computed(() => JSON.stringify(form.value) !== before.value);
 const problem = computed(() => (form.value.title.trim() ? '' : 'Enter a name.'));
 const model = computed({
@@ -57,6 +60,7 @@ const saving = useAction(async () => {
   const body = bodyOf(form.value, to, props.agent);
   await (slug ? call('PUT /api/agents/{slug}', { slug, body }) : call('POST /api/agents', { body }));
   before.value = JSON.stringify(form.value);
+  isNew.value = false;
   emit('saved', to);
 }, { failed: 'The agent was not saved.', inline: true });
 useUnsaved(() => changed.value, slug ? 'Your changes to this agent will be lost.' : 'This new agent will be lost.');
@@ -92,7 +96,7 @@ const trying = ref(false);
     </NameFields></template>
     <template #actions>
       <button v-if="slug" type="button" class="btn ghost" :disabled="changed" :title="changed ? 'Save your changes first' : undefined" @click="trying = true">Try</button>
-      <button type="button" class="btn" :disabled="!!problem || !changed || saving.busy()" :title="problem" @click="saving.run()">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
+      <button type="button" class="btn" :disabled="!!problem || !(changed || isNew) || saving.busy()" :title="problem" @click="saving.run()">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
       <AppMenu v-if="slug" :items="menu" label="More actions" :disabled="deleting.busy()" @select="$event === 'copy' ? emit('copy') : remove()" />
     </template>
 

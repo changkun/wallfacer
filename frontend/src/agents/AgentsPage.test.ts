@@ -115,6 +115,51 @@ test('a template opens as a whole agent, and nothing is saved before the person 
   expect(router.currentRoute.value.path).toBe('/agents/agent/bug-hunter');
 });
 
+test('a template, a copy and an empty form are left without a question until something is changed', async () => {
+  const { router } = await open();
+  await press(/^Bug hunter/, section('Templates'));
+  expect(control('Save')).toHaveProperty('disabled', false);
+  await press('All agents and workflows');
+  expect(useDialogStore().active).toBeNull();
+  await press(/^Pathfinder/, section('Your agents'));
+  await press('More actions');
+  await press('Duplicate', menu());
+  expect(control('Save')).toHaveProperty('disabled', false);
+  await press('All agents and workflows');
+  expect(useDialogStore().active).toBeNull();
+  await press('New agent');
+  await press('Start from scratch');
+  await press('All agents and workflows');
+  expect(router.currentRoute.value.path).toBe('/agents');
+
+  await press(/^Bug hunter/, section('Templates'));
+  await fill(field('Name'), 'Bug finder');
+  await press('All agents and workflows');
+  await answer(false);
+  expect(heading()).toBe('Bug finder');
+});
+
+test('what was written for a new agent is not left without a question', async () => {
+  await open('/agents/new/agent', { 'POST /agents/draft': { title: 'Edge finder', description: '', prompt_tmpl: 'Look for input.' } });
+  await fill(field('Purpose'), 'finds missing checks');
+  await press('Generate');
+  await press('All agents and workflows');
+  expect(await answer(true)).toBe('This new agent will be lost.');
+  await press('New agent');
+  await fill(field('Purpose'), 'finds missing checks');
+  await press('Start from scratch');
+  await press('All agents and workflows');
+  await answer(false);
+  expect(textIn(field('Instructions'))).toBe('finds missing checks');
+});
+
+test('a copy of a workflow can be saved as it is', async () => {
+  const { server } = await open('/agents/workflow/implement');
+  await press('Duplicate');
+  await press('Save');
+  expect(server.sent('POST /api/flows')[0]).toMatchObject({ name: 'Implement (copy)' });
+});
+
 test('a template that was used is not offered again', async () => {
   await open('/agents', { 'GET /api/agents': [...AGENTS, agent('bug-hunter', 'Bug hunter')] });
   expect(cardsOf('Templates')).not.toContain('Bug hunter');

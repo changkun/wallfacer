@@ -50,6 +50,8 @@ const { slug } = props.start;
 const text = (w: Workflow) => JSON.stringify(w);
 const draft = ref<Workflow>(JSON.parse(text(props.start)) as Workflow);
 const before = ref(text(draft.value));
+/** It can be saved as it is. */
+const isNew = ref(!slug);
 const changed = computed(() => text(draft.value) !== before.value);
 // An agent that is renamed or deleted meanwhile is so here too.
 watch(() => props.agents, (agents) => {
@@ -79,6 +81,7 @@ const saving = useAction(async () => {
   const body = bodyOf(draft.value, to);
   await (slug ? call('PUT /api/flows/{slug}', { slug, body }) : call('POST /api/flows', { body }));
   before.value = text(draft.value);
+  isNew.value = false;
   emit('saved', to);
 }, { failed: 'The workflow was not saved.', inline: true });
 useUnsaved(() => changed.value, 'Your changes to this workflow will be lost.');
@@ -130,7 +133,7 @@ function started(task: string) {
     <template #actions>
       <button v-if="builtin" type="button" class="btn ghost" title="Built-in workflows cannot be edited" @click="emit('copy')">Duplicate</button>
       <button v-if="slug" type="button" class="btn ghost" :disabled="changed" :title="changed ? 'Save your changes first' : undefined" @click="trying = true">Try</button>
-      <button v-if="!builtin" type="button" class="btn" :disabled="!!problem || !changed || saving.busy()" :title="problem" @click="saving.run()">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
+      <button v-if="!builtin" type="button" class="btn" :disabled="!!problem || !(changed || isNew) || saving.busy()" :title="problem" @click="saving.run()">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
       <AppMenu v-if="slug" :items="menu" label="More actions" :disabled="deleting.busy() || choosing.busy()" @select="pick" />
     </template>
 
