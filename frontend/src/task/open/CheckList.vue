@@ -31,8 +31,8 @@ const opened = reactive(new Set<string>());
             <code v-if="c.where" class="check__where" :title="c.where.title">{{ c.where.text }}</code>
             {{ c.name }}{{ c.note || (c.word && !plain) ? ' ' : '' }}<span v-if="c.note" class="check__note check__rest">{{ c.note }}</span>
             <span v-if="c.word && !plain" class="check__note">{{ c.word }}</span>
-            <!-- Before the mark it would take its width from every line of the text. Where the words are cut, their … tells that there is more. A line can break before a picture but not before a word joiner, so the picture lies over the room of one. -->
-            <span v-if="c.opens && phone" class="check__end">&#8288;<AppIcon class="check__opens" name="chevron-right" :size="12" /></span>
+            <!-- Before the mark it would take its width from every line of the text. Where the words are cut, their … tells that there is more. A line can break before a picture and before room at the end of an element, but not at a word joiner, so the picture lies over a space between two of them. -->
+            <span v-if="c.opens && phone" class="check__end">&#8288;&emsp;&#8288;<AppIcon class="check__opens" name="chevron-right" :size="12" /></span>
           </span>
           <template v-if="!plain">
             <img v-if="c.picture" class="check__picture" :src="c.picture" alt="" loading="lazy">
@@ -101,7 +101,6 @@ summary.check:hover {
 }
 .check__end {
   position: relative;
-  padding-right: 16px;
 }
 .check__end > .check__opens {
   position: absolute;
