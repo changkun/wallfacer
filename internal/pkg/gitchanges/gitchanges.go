@@ -94,7 +94,7 @@ func Stage(dir string, git func(args ...string) (string, error)) error {
 	if _, err := git("add", "-A"); err != nil {
 		return err
 	}
-	if _, err := os.Stat(filepath.Join(dir, ".gitmodules")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, ".gitmodules")); errors.Is(err, os.ErrNotExist) {
 		return nil // there are none
 	}
 	left, err := git("diff", "--name-only", "-z", "--ignore-submodules=dirty")
@@ -102,7 +102,7 @@ func Stage(dir string, git func(args ...string) (string, error)) error {
 	if err != nil || len(paths) == 0 {
 		return err
 	}
-	_, err = git(append([]string{"update-index", "--"}, paths...)...)
+	_, err = git(append([]string{"update-index", "--remove", "--"}, paths...)...)
 	return err
 }
 

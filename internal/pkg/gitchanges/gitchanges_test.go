@@ -236,11 +236,15 @@ func TestNoRepository(t *testing.T) {
 func TestStage(t *testing.T) {
 	t.Parallel()
 	repo, module := testrepo.New(t, "a.txt", "a\n"), filepath.ToSlash(testrepo.New(t, "m.txt", "m\n"))
-	for _, name := range []string{"moved [all]", "moved", "built"} {
+	for _, name := range []string{"moved [all]", "moved", "built", "gone"} {
 		git(t, repo, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", "--name", name, module, name)
 	}
 	git(t, repo, "config", "-f", ".gitmodules", "submodule.moved [all].ignore", "all")
+	git(t, repo, "config", "-f", ".gitmodules", "submodule.gone.ignore", "all")
 	git(t, repo, "commit", "-q", "-a", "-m", "modules")
+	if err := os.RemoveAll(filepath.Join(repo, "gone")); err != nil {
+		t.Fatal(err)
+	}
 	for _, name := range []string{"moved [all]", "moved"} {
 		testrepo.Commit(t, filepath.Join(repo, name), "moved")
 	}
@@ -248,7 +252,7 @@ func TestStage(t *testing.T) {
 	write(t, repo, "new.txt", "new")
 
 	err := gitchanges.Stage(repo, func(args ...string) (string, error) { return git(t, repo, args...), nil })
-	if staged := git(t, repo, "diff", "--cached", "--name-only", "-z", "--ignore-submodules=none"); err != nil || staged != "moved\x00moved [all]\x00new.txt\x00" {
+	if staged := git(t, repo, "diff", "--cached", "--name-only", "-z", "--ignore-submodules=none"); err != nil || staged != "gone\x00moved\x00moved [all]\x00new.txt\x00" {
 		t.Errorf("staged are %q, %v", staged, err)
 	}
 }
