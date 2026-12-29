@@ -47,8 +47,7 @@ func (t *Terminal) start(dir string, size Size, path string, args []string) erro
 }
 
 func (t *Terminal) follow() {
-	_ = t.cmd.Wait() // the exit code says the same
-	t.code = t.cmd.ProcessState.ExitCode()
+	_ = t.cmd.Wait() // how the program ended is on its screen
 	close(t.done)
 }
 

@@ -8,6 +8,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -673,7 +674,11 @@ func TestAgentTurn_EveryProgram(t *testing.T) {
 			f.sendAccepted(t, map[string]any{"message": "what is here?"})
 			f.sendAccepted(t, map[string]any{"message": "and now?"})
 
-			want := harness.Read(id, string(printed))
+			want := harness.Listen(id, io.Discard)
+			if _, err := want.Write(printed); err != nil {
+				t.Fatal(err)
+			}
+			want.End()
 			reply := f.messages(t)[1]
 			if want.Words() == "" || reply.Content != want.Words() {
 				t.Errorf("reply = %q, want %q", reply.Content, want.Words())

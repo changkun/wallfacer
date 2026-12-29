@@ -91,12 +91,6 @@ func OfRemote(ctx context.Context, repo string) string {
 	return "main"
 }
 
-// Create makes a branch at a commit. It follows no branch of the remote.
-func Create(ctx context.Context, repo, branch, commit string) error {
-	_, err := git(ctx, repo, "branch", "--no-track", branch, commit)
-	return err
-}
-
 // Upstream returns the name that the branch has on the remote, which is its own
 // name unless the person has set another one.
 func Upstream(ctx context.Context, repo, branch string) string {
