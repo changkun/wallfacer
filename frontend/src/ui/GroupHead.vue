@@ -1,11 +1,11 @@
 <script setup lang="ts">
-// The name of a group with its mark and how many tasks are in it.
+// The name of a group with its mark and how many things are in it.
 import { computed } from 'vue';
-import type { Column, Head } from './columns';
 import GroupMark from './GroupMark.vue';
+import type { Group } from './groups';
 
 const props = defineProps<{
-  of: Head & Column<unknown>;
+  of: Group<unknown>;
   filtered: boolean;
   /** The tooltip of the number. */
   spent?: string;

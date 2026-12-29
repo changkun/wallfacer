@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // What stands before the name of a group: the glyph of a state, the mark of a project or a
 // tag, the portrait of a person, or the logo of a model.
-import LogoMark from '../ui/LogoMark.vue';
-import MarkTile from '../ui/MarkTile.vue';
-import PersonMark from '../ui/PersonMark.vue';
-import StateGlyph from '../ui/StateGlyph.vue';
-import type { Head } from './columns';
+import type { Head } from './groups';
+import LogoMark from './LogoMark.vue';
+import MarkTile from './MarkTile.vue';
+import PersonMark from './PersonMark.vue';
+import StateGlyph from './StateGlyph.vue';
 
 defineProps<{ of: Head }>();
 </script>

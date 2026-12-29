@@ -6,14 +6,15 @@ import { ALL, useProjectsStore } from '../projects/projects';
 import { useConfigStore } from '../stores/config';
 import { personOf, titleOf } from '../team/board';
 import { useTeamStore } from '../team/team';
+import { groupsOf as inGroups, type Column, type Group as GroupOf, type Head } from '../ui/groups';
 import { useBoardStore } from './board';
-import { COLUMNS, statusHead, type Column, type ColumnId, type Head } from './columns';
+import { COLUMNS, statusHead, type ColumnId } from './columns';
 import { ordered } from './order';
 import { columnOf, type Placed } from './placed';
 import { orderTags } from './tagBadge';
 import type { GroupBy } from './view';
 
-export interface Group extends Head, Column<Placed> {}
+export type Group = GroupOf<Placed>;
 
 const STATUSES = Object.keys(COLUMNS) as ColumnId[];
 /** What wants the person first, where tasks of every state stand together. */
@@ -74,20 +75,7 @@ export function useGrouping() {
   }
 
   /** The groups of some cards, by the same heads whatever the filter leaves of them. */
-  function groupsOf(by: GroupBy, cards: Column<Placed>): Group[] {
-    const groups = new Map(always(by).map((h) => [h.id, { ...h, all: [], shown: [] } as Group]));
-    const known = groups.size;
-    const into = (card: Placed) => {
-      const head = headOf(by, card);
-      if (!groups.has(head.id)) groups.set(head.id, { ...head, all: [], shown: [] });
-      return groups.get(head.id)!;
-    };
-    for (const card of cards.all) into(card).all.push(card);
-    for (const card of cards.shown) into(card).shown.push(card);
-    const [fixed, found] = [[...groups.values()].slice(0, known), [...groups.values()].slice(known)];
-    // Those without a value come last.
-    return [...fixed, ...found.sort((a, b) => Number(!a.id) - Number(!b.id) || a.name.localeCompare(b.name))];
-  }
+  const groupsOf = (by: GroupBy, cards: Column<Placed>): Group[] => inGroups(cards, (card) => headOf(by, card), always(by));
 
   /** All cards in one order. */
   const together = computed<Column<Placed>>(() => {
