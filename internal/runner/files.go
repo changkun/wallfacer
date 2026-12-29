@@ -85,7 +85,7 @@ func (r *Runner) PutFilesAway(ctx context.Context, taskID uuid.UUID) error {
 // putFilesAway is PutFilesAway for a caller that holds the lock of the task.
 func (r *Runner) putFilesAway(ctx context.Context, t taskRecord, task *store.Task) error {
 	dir := r.copiesOf(t.id)
-	if task.Status == store.TaskStatusInProgress || task.Status == store.TaskStatusCommitting || r.uses.any(t.id) || r.previews.RunsIn(dir) {
+	if task.Status.IsAtWork() || r.uses.any(t.id) || r.previews.RunsIn(dir) {
 		return ErrFilesInUse
 	}
 	here := filesHere(task)

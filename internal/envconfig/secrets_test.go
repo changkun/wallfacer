@@ -197,14 +197,14 @@ func TestKeyringMigrationRemovesPlaintext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.APIKey != "secret-final" || cfg.OpenAIAPIKey != "secret-openai" || cfg.AuthToken != "secret-gateway" {
+	if cfg.APIKey != "secret-final" || cfg.OpenAIAPIKey != "secret-openai" {
 		t.Fatal("typed reader did not resolve saved credentials")
 	}
 	raw, err := ReadRaw(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if raw["ANTHROPIC_API_KEY"] != cfg.APIKey {
+	if raw["ANTHROPIC_API_KEY"] != cfg.APIKey || raw["ANTHROPIC_AUTH_TOKEN"] != "secret-gateway" {
 		t.Fatal("raw and typed readers disagree")
 	}
 }

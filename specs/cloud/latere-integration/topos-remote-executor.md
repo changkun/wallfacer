@@ -24,6 +24,13 @@ dispatched_task_id: null
 
 # Hosted Agents as the Remote Executor
 
+> **What no longer fits.** There are no fleets, and `runGraph` and `internal/agentgraph`
+> are gone with them. `runOn` in `internal/runner/agent.go` runs one agent, either as a
+> process or with `runInProcess` (`internal/runner/inprocess.go`), and
+> `internal/inprocess` is the only importer of the runtime. A task has a
+> [workflow](../../shared/agents-and-workflows.md) of several steps, so whether all or
+> some of them run hosted is open.
+
 Axis B of the [platform integration](../latere-integration.md): a wallfacer
 task runs as a hosted agent session on the Latere platform instead of as a
 process on the user's machine. This is the only Latere remote executor, and

@@ -60,7 +60,7 @@ func (b *Board) writeUp(ctx context.Context, id string, done func(context.Contex
 func (b *Board) knownWork(ctx context.Context) []notes.Link {
 	var known []notes.Link
 	for _, t := range b.store.TasksForPrincipal(ctx, principalFrom(ctx), false) {
-		if !t.IsRoutine() && t.Status != store.TaskStatusDone && t.Status != store.TaskStatusCancelled {
+		if !t.IsRoutine() && !t.Status.IsFinished() {
 			known = append(known, notes.Link{Kind: notes.KindTask, ID: t.ID.String(), Title: t.Label()})
 		}
 	}

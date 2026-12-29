@@ -165,9 +165,10 @@ func (b *Board) noticeAbout(title, text, path string) notice.Notice {
 // was said. It is about the tasks that they may see.
 func (b *Board) needsNow(ctx context.Context, who *store.Principal) map[string]*need {
 	needs := map[string]*need{}
+	tasks := b.store.TasksForPrincipal(ctx, who, true)
 	var held []store.Task
 	var lands time.Time // since when the first task of the line is accepted
-	for _, t := range b.store.TasksForPrincipal(ctx, who, true) {
+	for _, t := range tasks {
 		// Others see landed work also when it is archived, and can write about it.
 		if r := t.UnreadRemark(); r != nil {
 			needs[r.ID.String()] = &need{
@@ -184,6 +185,7 @@ func (b *Board) needsNow(ctx context.Context, who *store.Principal) map[string]*
 			needs[t.ID.String()] = &need{about: t.Label(), stop: stands, from: t.UpdatedAt, path: pathOfTask(&t)}
 		}
 	}
+	maps.Copy(needs, b.failedAfterwards(tasks))
 	maps.Copy(needs, b.hooksToAllow(held))
 	maps.Copy(needs, b.asksOfTeam())
 	if lands.IsZero() {

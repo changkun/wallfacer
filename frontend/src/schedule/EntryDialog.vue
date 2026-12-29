@@ -107,9 +107,7 @@ async function save() {
 }
 const lost = props.event ? 'Your changes to this event will be lost.' : 'This new entry will be lost.';
 useUnsaved(() => changed.value, lost);
-const mayLeave = () => !changed.value || dialog.confirm({
-  title: 'Discard changes?', message: lost, confirmLabel: 'Discard', cancelLabel: 'Keep editing', danger: true,
-});
+const mayLeave = () => !changed.value || dialog.discard(lost);
 function onKeydown(e: KeyboardEvent) {
   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.defaultPrevented) {
     e.preventDefault();

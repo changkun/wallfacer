@@ -49,10 +49,12 @@ within the backlog, since the place would mean nothing.
 Under Done stands the archive (`ArchivedTasks.vue`), closed at first and loaded
 in pages, so its size never slows the board down.
 
-Below the width of four columns they stand side by side and snap. A phone shows one at a time.
+Below the width of four columns they stand side by side and snap. A phone shows one at a time,
+and has the rows of a board as parts of each column.
 The names of all of them, with their numbers, are above it (`BoardFrame.vue`): a press brings a
 column into view, and the one in view is marked. A column does not repeat its name there, and
-what can be done with all of its cards stands at its end. The bar keeps the filter and **+**.
+what can be done with all of its cards stands at its end. The bar keeps the filter, and **New task** is
+the round button over the end of the column.
 
 ## Card
 
@@ -86,8 +88,9 @@ lives in `newTask.ts` and in the storage of the browser until the task is added.
 `taskForm.ts` turns the form into requests: one task, one for each paragraph, or
 a routine when the task is to start again and again.
 
-The text is the window: it has no label and no frame, and on a phone it takes all of the
-height. Under it is one line (`OptionLine.vue`) of controls that show their value. One
+The text is the window: it has no label and no frame. On a phone the text of a new task is
+written [at the foot](shell.md#the-bar-at-the-foot-of-a-phone) with its options right above,
+and that of a task that exists takes all of the height. Under it is one line (`OptionLine.vue`) of controls that show their value. One
 that nobody has changed is grey, a changed one is ink. Tags, Blocked by, Requirements and
 Budget are not there until somebody adds them from **+** or the task has them, and leave
 when they are closed empty (`options.ts`). Requirements are text, so they are a small

@@ -1,5 +1,6 @@
 import { beforeEach, expect, test } from 'vitest';
-import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textIn, type Answers } from '../../tests/page';
+import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textIn, windowIs, type Answers } from '../../tests/page';
+import { atFoot, fieldAtFoot } from '../../tests/foot';
 import { aTask } from '../../tests/task';
 import type { Task } from '../api/types';
 import { zoneHere } from '../lib/days';
@@ -133,6 +134,16 @@ test('a new routine is written in the form of a task and has a name of its own',
     expect.objectContaining({ title: 'Three ideas', prompt: expect.stringContaining('three highest-impact'), daily: { at: '09:00', days: [], zone: zoneHere() } }),
   ]);
   expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
+
+test('a new routine is written at the foot of a phone', async () => {
+  const { server } = await open([]);
+  windowIs(390);
+  await press('New routine');
+  expect(fieldAtFoot()).toBe(field('Prompt'));
+  await press('Use an example');
+  await press('Add routine', atFoot()[0]);
+  expect(server.sent('POST /routines')).toHaveLength(1);
 });
 
 test('the prompt of a routine can be changed, and only what changed is sent', async () => {

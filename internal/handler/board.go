@@ -52,6 +52,7 @@ type Board struct {
 	watchers  sync.WaitGroup // what runs until the board closes
 
 	startsHeld    atomic.Pointer[startsHeld] // see [Board.holdsNewWork]
+	releaseHeld   atomic.Pointer[heldRelease]
 	autoimplement atomic.Bool
 	autotest      atomic.Bool
 	autosubmit    atomic.Bool

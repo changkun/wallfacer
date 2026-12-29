@@ -13,8 +13,7 @@ type Identity struct {
 	Sub   string // names the caller for good
 	OrgID string // the organization they act for, empty for the personal account
 
-	Service       bool // a program with an account of its own, not a person
-	Administrator bool // of the whole installation, not of an organization
+	Service bool // a program with an account of its own, not a person
 }
 
 // identityCtxKey scopes the context value that carries the identity.

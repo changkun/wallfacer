@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 293,
+  "route_count": 295,
   "routes": [
     {
       "method": "GET",
@@ -1350,6 +1350,33 @@
     },
     {
       "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/shipping/hooks",
+      "name": "ListReleasedHooks",
+      "description": "The runs of the hooks after the releases of the repository in ?folder=, the oldest first.",
+      "tags": [
+        "shipping"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/shipping/hooks/{run}/output",
+      "name": "ServeReleasedHookOutput",
+      "description": "What a run of a hook after a release has printed, as text. While it runs, it is followed.",
+      "tags": [
+        "shipping"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/shipping/hooks/{run}/again",
+      "name": "RunReleasedHookAgain",
+      "description": "Run a hook again on the release after which it ran.",
+      "tags": [
+        "shipping"
+      ]
+    },
+    {
+      "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/checks",
       "name": "ShippingChecks",
       "description": "The checks of a commit in a folder of the workspace, those that failed first. pull is the number of its pull request, if any.",
@@ -1938,7 +1965,7 @@
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/hooks/{run}/again",
       "name": "RunHookAgain",
-      "description": "Runs a hook of a waiting task again that ran when its agent was done.",
+      "description": "Runs a hook of a task again: of a waiting one, if it ran when the agent was done, or else if it ran after the work had landed.",
       "tags": [
         "tasks"
       ]
@@ -2043,15 +2070,6 @@
       "description": "Oversight summary for a task. ?phase=impl (default) or ?phase=test selects the implementation- or test-agent summary.",
       "tags": [
         "tasks"
-      ]
-    },
-    {
-      "method": "POST",
-      "pattern": "/api/o/{org}/w/{workspace}/rebuild-index",
-      "name": "RebuildIndex",
-      "description": "Rebuild the in-memory search index from disk; returns the number of repaired entries.",
-      "tags": [
-        "admin"
       ]
     },
     {

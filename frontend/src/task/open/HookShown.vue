@@ -4,21 +4,20 @@ import { computed } from 'vue';
 import type { HookRun } from '../../api/types.gen';
 import { HOOK_OUTCOME } from '../../lib/labels';
 import { modelName } from '../../models/models';
-import { call } from '../../stores/call';
 import { useConfigStore } from '../../stores/config';
 import { inWorkspace } from '../../stores/openWorkspace';
 import { useAction } from '../../ui/action';
 import FollowedOutput from '../../ui/FollowedOutput.vue';
 import HookAnswer from './HookAnswer.vue';
 
-const props = defineProps<{ task: string; run: HookRun; /** The hook can run again now. */ repeats: boolean }>();
+const props = defineProps<{ /** The address of the runs in the workspace. */ at: string; run: HookRun; /** Runs the hook again, where that is possible now. */ again?: () => Promise<unknown> }>();
 const config = useConfigStore();
 
-const output = computed(() => inWorkspace(`/tasks/${props.task}/hooks/${props.run.id}/output`));
+const output = computed(() => inWorkspace(`${props.at}/${props.run.id}/output`));
 const answers = computed(() => (props.run.answers ?? []).map((a, i) => ({
   path: `${output.value}?answer=${i}`, title: [modelName(config.server, a.model ?? ''), a.outcome && HOOK_OUTCOME[a.outcome]].filter(Boolean).join(' · '),
 })));
-const again = useAction(() => call('POST /tasks/{id}/hooks/{run}/again', { id: props.task, run: props.run.id }), { failed: 'The check was not started.' });
+const repeating = useAction(() => props.again!(), { failed: 'The hook was not started.' });
 </script>
 
 <template>
@@ -27,7 +26,7 @@ const again = useAction(() => call('POST /tasks/{id}/hooks/{run}/again', { id: p
     <h4 v-if="answers.length > 1">{{ a.title }}</h4>
     <HookAnswer :path="a.path" />
   </template>
-  <button v-if="repeats" type="button" class="btn quiet again" :disabled="again.busy()" @click="again.run()">Run again</button>
+  <button v-if="again" type="button" class="btn quiet again" :disabled="repeating.busy()" @click="repeating.run()">Run again</button>
 </template>
 
 <style scoped>

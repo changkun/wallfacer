@@ -71,6 +71,9 @@ export const useDialogStore = defineStore('dialog', () => {
     }) as Promise<boolean>;
   }
 
+  /** Asks before something that a person has written is thrown away. */
+  const discard = (message: string) => confirm({ title: 'Discard changes?', message, confirmLabel: 'Discard', cancelLabel: 'Keep editing', danger: true });
+
   function alert(message: string, title?: string): Promise<boolean> {
     return open({
       title,
@@ -97,6 +100,7 @@ export const useDialogStore = defineStore('dialog', () => {
   return {
     active,
     confirm,
+    discard,
     alert,
     prompt,
     setPromptValue,

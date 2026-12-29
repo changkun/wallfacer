@@ -2,9 +2,10 @@
 import type { Task } from '../api/types';
 import { filesOf } from '../attachments/files';
 import { instant } from '../lib/format';
+import { isOver } from '../lib/taskStatus';
 import type { Note } from '../task/notes';
 import type { ListedFile } from '../ui/FileList.vue';
-import { isOver, missingFile, titleOf } from './board';
+import { missingFile, titleOf } from './board';
 import type { useTeamStore } from './team';
 
 /** For so long a new task may be here alone, until the server of the team has it. */

@@ -37,7 +37,7 @@ func (a *api) landAgain(t *testing.T, id uuid.UUID, repo, commit string) {
 	t.Helper()
 	must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusCommitting))
 	must(t, a.s.LandedIn(t.Context(), id, repo, store.LandedCommits{Tip: commit}))
-	must(t, a.s.Landed(t.Context(), id))
+	must(t, a.s.Landed(t.Context(), id, store.Following{}))
 }
 
 // looksForIssues starts the automation and returns when it has looked at every task that

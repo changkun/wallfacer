@@ -94,6 +94,24 @@ func TestPublish(t *testing.T) {
 }
 
 // Git reads the settings as they were given, and the last value of each only.
+// A server that reads the settings while a test changes them has to find a remote in them, or
+// it asks the host again only an hour later. A file that is written into is empty for a moment.
+func TestConfigure_PutsAWholeFileInPlace(t *testing.T) {
+	dir := testrepo.New(t, "a.txt", "a")
+	settings := func() os.FileInfo {
+		info, err := os.Stat(filepath.Join(dir, ".git", "config"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return info
+	}
+	before := settings()
+	testrepo.Configure(t, dir, "remote.origin.url", "https://example.com/a.git")
+	if os.SameFile(before, settings()) {
+		t.Error("the settings were written into the file that is there")
+	}
+}
+
 func TestConfigure(t *testing.T) {
 	dir := testrepo.New(t, "a.txt", "one\n")
 	path, script := `C:\work\a.git`, "f() { echo \"$1\"; # not a remark\n}; f"

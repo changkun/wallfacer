@@ -3,7 +3,7 @@ import type { TaskRecord, TurnUsageRecord } from '../api/types';
 import { cost, duration, instant, plural } from '../lib/format';
 import { STEP_OUTCOME, type Glyph } from '../lib/labels';
 import { attemptStart } from '../task/open/events';
-import { isWorking } from '../task/open/live';
+import { isWorking } from '../lib/taskStatus';
 import { costOfTurns } from '../task/turns';
 
 export interface AgentState {

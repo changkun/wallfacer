@@ -53,7 +53,7 @@ const emit = defineEmits<{ toggle: [status: string] }>();
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 22px;
+  min-height: max(22px, var(--touch));
   cursor: pointer;
 }
 .key__state > input {
@@ -91,5 +91,10 @@ const emit = defineEmits<{ toggle: [status: string] }>();
 .key__signs .key__chain {
   stroke: var(--accent);
   stroke-width: 2;
+}
+@media (max-width: 860px) {
+  .key__states {
+    row-gap: 0;
+  }
 }
 </style>

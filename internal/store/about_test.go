@@ -46,7 +46,7 @@ func TestIssueOutcome(t *testing.T) {
 			t.Fatal(err)
 		}
 		stands(false, "")
-		if err := s.Landed(bg(), task.ID); err != nil {
+		if err := s.Landed(bg(), task.ID, Following{}); err != nil {
 			t.Fatal(err)
 		}
 	}

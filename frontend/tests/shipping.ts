@@ -35,7 +35,7 @@ const Shown = { components: { ShippingPage, ConfirmDialog }, template: '<Shippin
 /** Shows the page over a server that answers with page, and with answers to the rest. */
 export async function openShipping<Call extends string>(page: Answer<'GET /shipping'>, answers?: Answers<Call>, at = '/shipping') {
   const pinia = stores();
-  const server = serve({ 'GET /shipping': page, 'GET /shipping/proposals': { proposals: [] }, 'GET /production': { sources: [], errors: [], older: [] }, 'GET /shipping/runs': { runs: [] } }, answers);
+  const server = serve({ 'GET /shipping': page, 'GET /shipping/proposals': { proposals: [] }, 'GET /production': { sources: [], errors: [], older: [] }, 'GET /shipping/runs': { runs: [] }, 'GET /shipping/hooks': { runs: [] } }, answers);
   useTaskStore().replace([]);
   const { router } = await show(Shown, { pinia, at });
   return { ...server, router };

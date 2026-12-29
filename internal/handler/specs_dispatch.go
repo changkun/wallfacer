@@ -228,7 +228,7 @@ func (b *Board) cancelLinkedTask(ctx context.Context, s *store.Store, link strin
 	if !principalFrom(ctx).Sees(task) {
 		return errTaskHidden
 	}
-	if task.Status == store.TaskStatusDone || task.Status == store.TaskStatusCancelled {
+	if task.Status.IsFinished() {
 		return nil
 	}
 	if _, err := b.work.Cancel(ctx, id); err != nil {

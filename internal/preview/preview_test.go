@@ -342,13 +342,20 @@ func TestAnAppIsPreparedBeforeItStarts(t *testing.T) {
 		Programs: []preview.Place{
 			preview.Program{Name: "web", Folder: dir, Start: app("print", "PORT")}.In(dir),
 			preview.Program{Name: "api", Folder: dir, Start: app("print", "PORT")}.In(dir),
+			preview.Program{Name: "queue", Folder: dir, Start: app("append", "started")}.In(dir),
 		},
 	})
 	await(t, p, "a", "that it is prepared", func(s ...preview.ProgramState) bool {
-		return len(s) == 2 && s[0].Phase == preview.Preparing && s[1].Phase == preview.Preparing
+		return len(s) == 3 && !slices.ContainsFunc(s, func(s preview.ProgramState) bool { return s.Phase != preview.Preparing })
 	})
+	if _, err := os.Stat(filepath.Join(dir, "started")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("it was started before it was prepared: %v", err)
+	}
 	close(goOn)
 	await(t, p, "a", "the end", allEnded)
+	if starts, err := os.ReadFile(filepath.Join(dir, "started")); string(starts) != "x" {
+		t.Errorf("it was started %d times: %v", len(starts), err)
+	}
 	for _, name := range []string{"web", "api"} {
 		if text := follow(t, p, "a", name); !strings.HasPrefix(text, "added 12 packages\n$ ") || !strings.Contains(text, "PORT=") {
 			t.Errorf("%s shows %q", name, text)

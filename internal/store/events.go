@@ -245,30 +245,16 @@ func ComputeSpans(events []TaskEvent) ([]SpanResult, error) {
 	return spans, nil
 }
 
-// numberedTraceFile represents a parsed trace file name (e.g. "0042.json")
-// with its extracted sequence number. Used by FilesystemBackend to identify
-// individual event files that have not yet been compacted.
-type numberedTraceFile struct {
-	name string // original file name, e.g. "0042.json"
-	seq  int    // parsed sequence number, e.g. 42
-}
-
-// parseNumberedTraceFile extracts the sequence number from a trace file name
-// like "0042.json". Returns false for non-numeric or non-.json file names
-// (e.g. "compact.ndjson", "README.txt").
-func parseNumberedTraceFile(name string) (numberedTraceFile, bool) {
-	if !strings.HasSuffix(name, ".json") {
-		return numberedTraceFile{}, false
-	}
-	base := strings.TrimSuffix(name, ".json")
-	if base == "" {
-		return numberedTraceFile{}, false
+// parseNumberedTraceFile extracts the sequence number from the name of a file with one
+// event, like "0042.json". Returns false for non-numeric or non-.json file names (e.g.
+// "compact.ndjson", "README.txt").
+func parseNumberedTraceFile(name string) (seq int, ok bool) {
+	base, ok := strings.CutSuffix(name, ".json")
+	if !ok {
+		return 0, false
 	}
 	seq, err := strconv.Atoi(base)
-	if err != nil {
-		return numberedTraceFile{}, false
-	}
-	return numberedTraceFile{name: name, seq: seq}, true
+	return seq, err == nil
 }
 
 // compactTaskEvents delegates to the backend to compact events for a task.

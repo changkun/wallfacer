@@ -61,7 +61,7 @@ type Workspace struct {
 	Repair        *bool `json:"repair,omitzero"`
 	// ErrorsSince is since when new errors in production become tasks, and nil while they do
 	// not.
-	ErrorsSince *time.Time `json:"errors_since,omitzero"`
+	ErrorsSince *time.Time `json:"errors_since,omitempty"`
 	// Issues has the issues with the label IssueLabel become tasks.
 	Issues     *bool   `json:"issues,omitzero"`
 	IssueLabel *string `json:"issue_label,omitzero"`

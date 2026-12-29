@@ -11,6 +11,7 @@ import (
 	"slices"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/schedule"
@@ -91,7 +92,7 @@ func (b *Board) addTo(ctx context.Context, d *Day, now time.Time) error {
 		}
 		d.Waiting = append(d.Waiting, item)
 	}
-	for _, t := range b.landedSince(ctx, who, startOfDay(now).AddDate(0, 0, -1)) {
+	for _, t := range b.landedSince(ctx, who, calendar.Midnight(now).AddDate(0, 0, -1)) {
 		d.Landed = append(d.Landed, DayItem{Workspace: b.id, Title: t.Label(), Path: pathOfTask(&t), At: lastLanding(&t)})
 	}
 	if err := b.addProduction(ctx, d); err != nil {
@@ -137,11 +138,6 @@ func thingsToDecide(n int) string {
 		return "1 thing to decide"
 	}
 	return fmt.Sprintf("%d things to decide", n)
-}
-
-func startOfDay(t time.Time) time.Time {
-	year, month, day := t.Local().Date()
-	return time.Date(year, month, day, 0, 0, 0, 0, time.Local)
 }
 
 // DayWanted returns the last time at which the person wanted to be told of their day. It

@@ -71,7 +71,8 @@ func (t tips) that(land shipchoice.Land) []string {
 // ForkPoint returns the commit that the work of a task in repo builds on. What comes after it
 // is the work. It is the last commit of the target that the work contains, on this computer or
 // on the remote, or the one that the work was begun from or put on, if that is later: the
-// person can have taken commits out of the target meanwhile, which are not work.
+// person can have taken commits out of the target meanwhile, which are not work. When the target
+// is gone altogether, everything since the beginning is work.
 func ForkPoint(ctx context.Context, task *store.Task, repo string) (string, error) {
 	branch, err := Target(ctx, task, repo)
 	if err != nil {
@@ -89,8 +90,10 @@ func ForkPoint(ctx context.Context, task *store.Task, repo string) (string, erro
 	if err != nil {
 		return "", err
 	}
-	if len(all) == 0 {
+	if len(all) == 0 && start == "" {
 		return "", &gitbranch.Gone{Repo: repo, Branch: branch}
+	} else if len(all) == 0 {
+		return gitbranch.Fork(ctx, worktree, "HEAD", start)
 	}
 	return beginningOf(ctx, worktree, start, all)
 }

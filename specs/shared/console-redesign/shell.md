@@ -87,6 +87,27 @@ place, so nothing on the page moves.
 its end: that of the bar while it is there, else `env(safe-area-inset-bottom)`. A page adds it to
 the padding of what scrolls. `inspect.mjs` fails on a page whose end stays under the bar.
 
+**What a person writes stands at the foot, within reach of the thumb.** `ui/FootPlace.vue` is
+the place for it: the frame, every dialog and the window of the chat have one after what
+scrolls, directly above the bar of the pages, or on the keyboard while that is up. A page puts
+something there by `<AtFoot>` and positions nothing itself. In a wider window `AtFoot` leaves
+its content where the page has it.
+
+| `as` | What | When it is away |
+|---|---|---|
+| `field` | what a person writes in: a note, a message, a comment, the text of a new task | while another field was asked for later; `leave` gives it a way out |
+| `step` | the main step of what is open, such as "Merge", above the field | while somebody writes |
+| `button` | the first step of a list (`FootButton.vue`), a round button over its end | while one thing is open, and with the keyboard |
+
+The place sets `--foot-room` to its own height, so what is behind it ends above it. At rest a
+field is one line: its placeholder, **+** (`adds` of `MarkdownField`) and the microphone. It
+grows to 40% of what is seen, and has the tools behind **Aa**. `SendButton.vue` is round there. A
+text that is there already, such as that of a task, a note or a file, is read as well: it stays in
+the page (`stays`). `inspect.mjs` fails on a field for something new in the upper half.
+
+**A search or a filter is no field in a tight bar** but an icon that opens one over the bar
+(`BarSearch.vue`).
+
 **What a finger presses is 40px high.** `--touch` is 40px below 860 px and 0 above. A row takes
 `min-height: max(28px, var(--touch))`; what must stay small to look at has the class `.reach`,
 which makes the room around it part of it.

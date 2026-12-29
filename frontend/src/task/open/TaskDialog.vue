@@ -33,7 +33,7 @@ import ActivityTab from './ActivityTab.vue';
 import ChangesTab from './ChangesTab.vue';
 import { attemptStart, presentOf, stateStart } from './events';
 import { useHistory } from './history';
-import { isWorking } from './live';
+import { isOver, isWorking } from '../../lib/taskStatus';
 import OverviewTab from './OverviewTab.vue';
 import PreviewTab from './PreviewTab.vue';
 import { aboutTask, useReplyStore } from './reply';
@@ -68,7 +68,7 @@ const FORMER: Record<string, string> = { verification: 'overview', events: 'acti
 const untouched = computed(() => props.task.kind === 'routine'
   || (props.task.status === 'backlog' && !props.task.turns && !props.task.retry_history?.length));
 // The app runs from the working copy, which is gone once the work has landed.
-const runs = computed(() => !!previews.of(props.task.id) || (hasWork(props.task) && !props.task.deleted_at && !['done', 'cancelled'].includes(props.task.status)));
+const runs = computed(() => !!previews.of(props.task.id) || (hasWork(props.task) && !props.task.deleted_at && !isOver(props.task)));
 const tabs = computed(() => TABS.filter((t) => (untouched.value ? t.id === 'overview' || t.id === 'activity' : t.id !== 'preview' || runs.value)));
 // Fits the state in which the task is opened. The agent may begin or end while the person reads.
 const first = props.task.status === 'in_progress' ? 'activity' : 'overview';

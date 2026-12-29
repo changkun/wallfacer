@@ -76,7 +76,7 @@ func (h *Handler) GetStorage(w http.ResponseWriter, r *http.Request) {
 			}
 			others -= files.Bytes
 			answer.Copies = append(answer.Copies, storedCopy{
-				Task: t.ID, Title: cmp.Or(t.Title, t.ID.String()[:8]), Status: t.Status,
+				Task: t.ID, Title: t.Label(), Status: t.Status,
 				Workspace: open.WorkspaceID, Name: name, UsedAt: t.UpdatedAt, Bytes: files.Bytes, Here: files.Here,
 			})
 		}

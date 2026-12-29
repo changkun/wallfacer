@@ -94,10 +94,7 @@ type Deployment struct {
 }
 
 // A Release is the page of a release on GitHub.
-type Release struct {
-	URL   string
-	Draft bool
-}
+type Release struct{ URL string }
 
 const stateQuery = `query($owner: String!, $name: String!, $branch: String!, $ref: String!, $tag: String!, $ofTag: Boolean!, $asked: [ID!]!) {
 	viewer { login }
@@ -115,7 +112,7 @@ const stateQuery = `query($owner: String!, $name: String!, $branch: String!, $re
 		deployments(first: 20, orderBy: {field: CREATED_AT, direction: DESC}) {
 			nodes { commitOid environment latestEnvironment state createdAt latestStatus { environmentUrl logUrl } }
 		}
-		release(tagName: $tag) @include(if: $ofTag) { url isDraft }
+		release(tagName: $tag) @include(if: $ofTag) { url }
 	}
 	asked: nodes(ids: $asked) { ...pull ...asked }
 }
@@ -137,8 +134,7 @@ type stateAnswer struct {
 			Nodes []deploymentNode `json:"nodes"`
 		} `json:"deployments"`
 		Release *struct {
-			URL   string `json:"url"`
-			Draft bool   `json:"isDraft"`
+			URL string `json:"url"`
 		} `json:"release"`
 	} `json:"repository"`
 	Asked []*pullNode `json:"asked"`
@@ -268,7 +264,7 @@ func (c *Connection) State(ctx context.Context, repo Repo, branch, tag string, a
 		s.Deployments = append(s.Deployments, n.deployment())
 	}
 	if r.Release != nil {
-		s.Release = &Release{URL: r.Release.URL, Draft: r.Release.Draft}
+		s.Release = &Release{URL: r.Release.URL}
 	}
 	return s, nil
 }
