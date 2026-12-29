@@ -138,12 +138,12 @@ it('counts the tokens of each run once, and says nothing else of them', () => {
   const tells = (...events: AgentEvent[]) => { reader.push(`${lines(...events)}\n`); return reader.used(); };
   const sum = (output_tokens: number): AgentEvent => ({ kind: 'used', usage: { input_tokens: 10, cache_read_tokens: 200, cache_creation_tokens: 40, output_tokens } });
   expect(tells(init)).toBe(0);
-  expect(tells(uses('Bash', { command: 'make' }, 'x'), sum(50))).toBe(300);
+  expect(tells(uses('Bash', { command: 'make' }, 'x'), sum(50))).toBe(100);
   expect([reader.rows().length, reader.now().what]).toEqual([1, 'make']);
-  expect(tells(sum(150))).toBe(400);
+  expect(tells(sum(150))).toBe(200);
   expect(tells({ kind: 'result', usage: { input_tokens: 500 } })).toBe(500);
   expect(tells(init)).toBe(500);
-  expect(tells(sum(0), { kind: 'result', text: 'Done.' })).toBe(750);
+  expect(tells(sum(0), { kind: 'result', text: 'Done.' })).toBe(550);
 });
 
 describe('the answer', () => {

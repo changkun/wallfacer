@@ -327,9 +327,9 @@ describe('the end of the steps', () => {
     await prints({ kind: 'turn', turn: 1 }, tool('Read'), { kind: 'result', text: 'Done.', usage: { input_tokens: 9000, output_tokens: 500 } }, { kind: 'turn' }, tool('Edit'));
     expect(now()).toContain('9.5k tokens');
     await prints({ kind: 'used', usage: { input_tokens: 2000, cache_read_tokens: 8000 } });
-    expect(now()).toContain('19.5k tokens');
+    expect(now()).toContain('11.5k tokens');
     await prints({ kind: 'thinking', tokens: 500 });
-    expect(now()).toMatch(/Thinking.* 20k tokens/);
+    expect(now()).toMatch(/Thinking.* 12k tokens/);
   });
 });
 

@@ -33,7 +33,7 @@ const exactly = computed(() => {
     <span class="work-line__what" role="status" :title="now.what">{{ now.what }}</span>
     <code v-if="exactly" :title="exactly">{{ exactly }}</code>
     <span class="work-line__end">
-      <span v-if="soFar" title="Used so far">{{ tokens(soFar) }} tokens</span>
+      <span v-if="soFar" title="Used so far, without what came from the cache">{{ tokens(soFar) }} tokens</span>
       <span v-if="time">{{ time }}</span>
     </span>
   </p>

@@ -111,7 +111,7 @@ export interface EventReader {
   rows(): ActivityRow[];
   answer(): string;
   now(): Now;
-  /** How many tokens the agent has read and written, as far as its program has told. */
+  /** How many tokens the agent has read for the first time and written, as far as its program has told. */
   used(): number;
 }
 
@@ -124,7 +124,8 @@ function parse(line: string): AgentEvent | null {
   }
 }
 
-const tokensOf = (u: AgentUsage) => (u.input_tokens ?? 0) + (u.cache_read_tokens ?? 0) + (u.cache_creation_tokens ?? 0) + (u.output_tokens ?? 0);
+/** What an agent reads again with each request comes from the cache at a tenth of the price. It would be nearly all of the number. */
+const tokensOf = (u: AgentUsage) => (u.input_tokens ?? 0) + (u.cache_creation_tokens ?? 0) + (u.output_tokens ?? 0);
 
 /** Before an agent has said that it runs. */
 export const NOT_BEGUN: Now = { what: 'Starting the agent' };

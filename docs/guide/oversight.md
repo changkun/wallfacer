@@ -30,7 +30,7 @@ The phases come from a summary. When an agent stops and the task waits for you, 
 
 ### The steps
 
-While a task runs, the last line says what the agent does at this moment, since when, and how many tokens the task has used so far. Between the words of the agent is what it did: three or more steps in a row are one line, which opens on a press. A step opens to show the command and what it printed, the change, or the file. A thought has the number of its tokens and, if the program of the agent tells it, a summary.
+While a task runs, the last line says what the agent does at this moment, since when, and how many tokens the task has used so far. What comes from the cache of the model is not counted, as it costs a tenth. Between the words of the agent is what it did: three or more steps in a row are one line, which opens on a press. A step opens to show the command and what it printed, the change, or the file. A thought has the number of its tokens and, if the program of the agent tells it, a summary.
 
 The filter finds steps wherever they stand. **Raw** shows what the program of the agent wrote, unchanged, and the button beside it downloads that as a file. Of each turn 8 MB are kept, and the steps say where something is missing.
 
