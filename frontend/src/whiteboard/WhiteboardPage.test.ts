@@ -386,7 +386,6 @@ describe('a phone', () => {
     it('has the drawing of the agent, and beside it that of the person', async () => {
       const board = await both();
       board.draw('mine');
-      useChatWindowStore().open = false;
       server.answers({ 'POST /whiteboards/{id}/beside': () => {
         kept.push({ ...has('c', 'Sign-in 2'), beside: 'b' });
         return named(kept.at(-1)!);
@@ -400,6 +399,19 @@ describe('a phone', () => {
       expect(document.body.textContent!.split(notice).length).toBe(2);
       await press('Open');
       expect(opened()).toBe('c');
+    });
+
+    it('names the other drawing once when the server has kept a part of it before', async () => {
+      const board = await both();
+      board.draw('mine');
+      useChatWindowStore().open = false;
+      const second = { ...has('c', 'Sign-in 2'), beside: 'b' };
+      kept.push(second);
+      server.answers({ 'POST /whiteboards/{id}/beside': () => named(second) });
+      await chat.finish();
+      await quiet();
+      expect(server.sent('POST /whiteboards/b/beside')).toHaveLength(1);
+      expect(document.body.textContent!.split(notice).length).toBe(2);
     });
 
     it('says where the server has put that of the person, unless the chat is there to say it', async () => {
