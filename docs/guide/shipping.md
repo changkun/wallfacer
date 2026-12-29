@@ -81,7 +81,7 @@ A member sees it in the settings and on the Shipping page of each workspace that
 
 The work of a task goes into one pull request for each repository, with the title of the task and its commit message as text. When you accept the task again after a change, the new commits are added to it.
 
-- **Send to the agent** gives the agent of the task the checks that failed, a conflict, or what the reviews ask for. What it changes goes into the same pull request. The switches **Repair** and **Revise** of the [automation](automation.md#the-switches) send it by themselves.
+- **Send to the agent** gives the agent of the task the checks that failed, a conflict, or what the reviews ask for. What it changes goes into the same pull request. Two switches of the [automation](automation.md#the-switches) send it by themselves.
 - **Merge** merges it. If the repository has a merge queue, the button is **Add to queue**. If checks or reviews are missing and the repository allows it, it is **Merge when ready**.
 - **Update** brings in what is new on the branch, when the repository asks for that before a merge.
 - **Reply** answers a review or to a comment on a line, and **Run again** starts failed checks once more.

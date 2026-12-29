@@ -36,7 +36,7 @@ const saving = useAction(async (id: Automation, on: boolean) => {
           <summary class="state state-warn">Stopped by an error, tries again soon</summary>
           <p>{{ stopped.get(a.id) }}</p>
         </details>
-        <span v-else class="row-help">{{ rules.against(a.id) ? `Off by a rule of ${rules.against(a.id)}` : a.help }}</span>
+        <span v-else-if="rules.against(a.id)" class="row-help">Off by a rule of {{ rules.against(a.id) }}</span>
       </span>
       <AppSwitch :on="automation[a.id]" :label="a.label" hide-label :busy="saving.busy(a.id)" :disabled="!!rules.against(a.id)" @change="saving.run(a.id, $event)" />
     </li>
