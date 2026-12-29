@@ -5,6 +5,7 @@ package runner_test
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -193,6 +194,36 @@ func TestTakeBack_NothingThere(t *testing.T) {
 	}
 	if branches := git(t, repo, "branch", "--format=%(refname:short)"); branches != "main" {
 		t.Errorf("the branches are %q", branches)
+	}
+}
+
+// TestTakeBack_WhatGitHas takes back what git can: the changes to a folder without git stay, and
+// so does all of it when the history was written anew and nobody has the commits any more.
+func TestTakeBack_WhatGitHas(t *testing.T) {
+	t.Parallel()
+	repo, plain := runner.NewRepo(t), t.TempDir()
+	writeFile(t, filepath.Join(plain, "notes.txt"), "before")
+	b := newBench(t, []string{repo, plain}, among())
+	work, wt := b.addWorktreeTask(store.TaskStatusWaiting)
+	commit(t, wt, "work.txt", "work")
+	writeFile(t, filepath.Join(work.WorktreePaths[plain], "notes.txt"), "after")
+	work = b.land(b.task(work))
+	wantDone(t, work)
+
+	task, done := b.takeBack(work)
+	if len(done.Worktrees) != 1 || exists(filepath.Join(done.Worktrees[repo], "work.txt")) || readFile(filepath.Join(plain, "notes.txt")) != "after" {
+		t.Errorf("taken back: %+v, and the notes have %q", done, readFile(filepath.Join(plain, "notes.txt")))
+	}
+
+	b.CleanupWorktrees(task.ID, task.WorktreePaths, task.BranchName)
+	git(t, repo, "reset", "-q", "--hard", "HEAD~1")
+	git(t, repo, "reflog", "expire", "--expire=now", "--all")
+	git(t, repo, "gc", "-q", "--prune=now")
+	if exec.Command("git", "-C", repo, "cat-file", "-e", work.CommitHashes[repo]).Run() == nil {
+		t.Fatal("git still has the commit")
+	}
+	if again, done := b.takeBack(work); again != nil {
+		t.Errorf("there is a task for work that is gone: %+v", done)
 	}
 }
 
