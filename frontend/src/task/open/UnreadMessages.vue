@@ -8,7 +8,7 @@ import { taskLink } from '../../lib/links';
 import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useAction } from '../../ui/action';
 import MessageQueue, { type QueuedMessage } from '../../ui/MessageQueue.vue';
-import { isStopping } from '../notes';
+import { isRefused, isStopping } from '../notes';
 import { isAsked, pause, senderName, unreadOf } from '../messages';
 import { useReplyStore } from './reply';
 
@@ -26,7 +26,8 @@ function queued({ id, text, files, from, asks, answers, comments }: Message): Qu
     id, text, note: asks ? 'Question from' : answers ? 'Answer from' : 'From', link: { text: senderName(from), to: taskLink(from.task ?? '') }, fixed: true,
   };
 }
-const messages = computed(() => unreadOf(props.task).map(queued));
+/** What a check has found is among what is open on the overview. The agent reads it with the next message all the same. */
+const messages = computed(() => unreadOf(props.task).filter((m) => m.about !== 'check' || !isRefused(props.task)).map(queued));
 
 const why = computed(() => {
   const { task } = props;

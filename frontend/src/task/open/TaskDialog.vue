@@ -9,6 +9,7 @@ import { useWay } from '../../landing/way';
 import { ago, dateTime, duration, instant } from '../../lib/format';
 import { TASK_STATUS } from '../../lib/labels';
 import { useNow } from '../../lib/useNow';
+import { PHONE, useMedia } from '../../lib/useSize';
 import { usePreviews } from '../../preview/previews';
 import { useRulesStore } from '../../rules/rules';
 import { call } from '../../stores/call';
@@ -40,13 +41,14 @@ import PreviewTab from './PreviewTab.vue';
 import { aboutTask, useReplyStore } from './reply';
 import ReplyForm from './ReplyForm.vue';
 import { timelineOf } from './spans';
-import TaskSide from './TaskSide.vue';
 import { storyOf } from './story';
 import StoryView from './StoryView.vue';
+import TaskActions from './TaskActions.vue';
+import TaskFacts from './TaskFacts.vue';
 
 const props = defineProps<{
   task: TaskRecord;
-  /** The tab that was asked for; without one, the task's state decides. */
+  /** The tab that was asked for; without one it is the first. */
   tab?: string;
 }>();
 const emit = defineEmits<{ close: []; 'update:tab': [tab: string] }>();
@@ -71,9 +73,10 @@ const untouched = computed(() => props.task.kind === 'routine'
 // The app runs from the working copy, which is gone once the work has landed.
 const runs = computed(() => !!previews.of(props.task.id) || (hasWork(props.task) && !props.task.deleted_at && !isOver(props.task)));
 const tabs = computed(() => TABS.filter((t) => (untouched.value ? t.id === 'overview' || t.id === 'activity' : t.id !== 'preview' || runs.value)));
-// Fits the state in which the task is opened. The agent may begin or end while the person reads.
-const first = props.task.status === 'in_progress' ? 'activity' : 'overview';
-const current = computed(() => (tabs.value.find((t) => t.id === (FORMER[props.tab ?? ''] ?? props.tab)) ?? tabs.value.find((t) => t.id === first) ?? tabs.value[0]).id);
+const current = computed(() => (tabs.value.find((t) => t.id === (FORMER[props.tab ?? ''] ?? props.tab)) ?? tabs.value[0]).id);
+/** What is read has the width of a chat, and what is compared or tried out the whole window. */
+const isRead = computed(() => current.value === 'overview' || current.value === 'activity');
+const phone = useMedia(PHONE);
 
 const strip = ref<HTMLElement | null>(null);
 const selected = () => strip.value?.querySelector<HTMLElement>('[aria-selected="true"]');
@@ -82,12 +85,10 @@ const showSelected = () => selected()?.scrollIntoView?.({ block: 'nearest', inli
 onMounted(showSelected);
 // The tab is in the address, which changes a moment after the key.
 let byKeys = false;
-// What scrolls: the part beside the facts, and on a phone the whole.
 const body = ref<HTMLElement | null>(null);
-const main = ref<HTMLElement | null>(null);
 watch(current, () => {
   showSelected();
-  for (const pane of [body.value, main.value]) if (pane) pane.scrollTop = 0;
+  if (body.value) body.value.scrollTop = 0;
   if (byKeys) selected()?.focus();
   byKeys = false;
 }, { flush: 'post' });
@@ -103,7 +104,7 @@ const replies = useReplyStore();
 const writes = computed(() => (props.task.status !== 'backlog' && takesMessages(props.task)) || unreadOf(props.task).length > 0 || replies.of(props.task.id).at > 0);
 const form = ref<InstanceType<typeof ReplyForm> | null>(null);
 const foot = ref<HTMLElement | null>(null);
-useKeptEnd(foot, () => [body.value, main.value]);
+useKeptEnd(foot, () => [body.value]);
 /** It becomes smaller again only after a press elsewhere is over, or that would miss what it was for. */
 const writing = ref(false);
 watch(current, () => { writing.value = false; });
@@ -143,7 +144,7 @@ const REVIEWING: Note = { text: 'Reviewing', tone: 'run' };
 const notes = computed(() => (props.task.deleted_at ? [] : besideState([...(isReviewing(props.task) ? [REVIEWING] : []), ...teamNotes(props.task, team, now.value), ...notesOf(props.task, {
   now: now.value, dependencies: waitsFor(props.task), way: way(props.task), takenBack: takenBackBy(props.task, tasks.takingBack),
   turnsAlone: workspace.state?.workspace.turns_alone, implement: workspace.state?.automation.autoimplement, idleBy: rules.against('autoimplement'),
-})])));
+})], props.task.status)));
 const age = computed(() => {
   const { task } = props;
   if (task.deleted_at) return `In the trash since ${dateTime(task.deleted_at, now.value)}${task.purge_at ? `, permanently deleted ${dateTime(task.purge_at, now.value)}` : ''}`;
@@ -164,32 +165,34 @@ const age = computed(() => {
         <TaskNotes v-if="notes.length" class="open-task__notes" :notes="notes" />
       </div>
     </template>
+    <template v-if="phone" #head-actions><TaskActions :task="task" folded /></template>
     <template #tabs>
-      <div ref="strip" v-marker class="tabs open-task__tabs" role="tablist" @keydown.right.prevent="step(1)" @keydown.left.prevent="step(-1)">
-        <button
-          v-for="t in tabs" :id="`open-task-${t.id}`" :key="t.id" type="button" class="tab" :class="{ on: t.id === current }" role="tab"
-          :aria-selected="t.id === current" :tabindex="t.id === current ? 0 : -1" aria-controls="open-task-panel" @click="emit('update:tab', t.id)"
-        >{{ t.label }}</button>
+      <TaskFacts class="open-task__facts" :task="task" :working="timeline.working" />
+      <div class="open-task__bar">
+        <div ref="strip" v-marker class="tabs open-task__tabs" role="tablist" @keydown.right.prevent="step(1)" @keydown.left.prevent="step(-1)">
+          <button
+            v-for="t in tabs" :id="`open-task-${t.id}`" :key="t.id" type="button" class="tab" :class="{ on: t.id === current }" role="tab"
+            :aria-selected="t.id === current" :tabindex="t.id === current ? 0 : -1" aria-controls="open-task-panel" @click="emit('update:tab', t.id)"
+          >{{ t.label }}</button>
+        </div>
+        <TaskActions v-if="!phone" :task="task" />
       </div>
     </template>
     <div ref="body" class="open-task">
-      <div ref="main" class="open-task__main">
-        <div id="open-task-panel" :key="current" class="open-task__panel" role="tabpanel" :aria-labelledby="`open-task-${current}`" @click="writing = false">
-          <p v-if="events.error.value" class="open-task__problem" role="alert">
-            <AppIcon name="alert" /> <span>The history could not be loaded. {{ events.error.value }}</span>
-            <button type="button" class="btn quiet" :disabled="events.loading.value" @click="events.reload()">Retry</button>
-          </p>
-          <OverviewTab v-if="current === 'overview'" :task="task" :events="present" @write="write" />
-          <StoryView v-else-if="current === 'activity' && untouched" :task="task" :story="storyOf({ task, events: history, turns: [], usage: [], working: false })" />
-          <ActivityTab v-else-if="current === 'activity'" :task="task" :events="events" :usage="usage.data.value ?? []" :spans="spans" :timeline="timeline" />
-          <ChangesTab v-else-if="current === 'changes'" :task="task" :target="target" />
-          <PreviewTab v-else :task="task" :events="history" @write="write" />
-        </div>
-        <AtFoot v-if="writes" v-slot="{ there }">
-          <div ref="foot" :class="there ? 'open-task__there' : 'open-task__foot frost frost--foot'"><ReplyForm ref="form" v-model:used="writing" :task="task" @goto="goto" /></div>
-        </AtFoot>
+      <div id="open-task-panel" :key="current" class="open-task__panel" :class="{ 'open-task__panel--read': isRead }" role="tabpanel" :aria-labelledby="`open-task-${current}`" @click="writing = false">
+        <p v-if="events.error.value" class="open-task__problem" role="alert">
+          <AppIcon name="alert" /> <span>The history could not be loaded. {{ events.error.value }}</span>
+          <button type="button" class="btn quiet" :disabled="events.loading.value" @click="events.reload()">Retry</button>
+        </p>
+        <OverviewTab v-if="current === 'overview'" :task="task" :events="present" @write="write" />
+        <StoryView v-else-if="current === 'activity' && untouched" :task="task" :story="storyOf({ task, events: history, turns: [], usage: [], working: false })" />
+        <ActivityTab v-else-if="current === 'activity'" :task="task" :events="events" :usage="usage.data.value ?? []" :spans="spans" :timeline="timeline" />
+        <ChangesTab v-else-if="current === 'changes'" :task="task" :target="target" />
+        <PreviewTab v-else :task="task" :events="history" @write="write" />
       </div>
-      <TaskSide class="open-task__side" :task="task" :working="timeline.working" @click="writing = false" />
+      <AtFoot v-if="writes" v-slot="{ there }">
+        <div ref="foot" :class="there ? 'open-task__there' : 'open-task__foot frost frost--foot'"><ReplyForm ref="form" v-model:used="writing" class="open-task__reply" :task="task" :beside-comments="current === 'changes'" @goto="goto" /></div>
+      </AtFoot>
     </div>
   </AppDialog>
 </template>
@@ -213,12 +216,24 @@ const age = computed(() => {
   flex-wrap: wrap;
   gap: 2px 12px;
 }
-.open-task__tabs {
+.open-task__facts {
   flex: none;
-  padding: 0 10px 8px;
+  padding: 0 20px 6px;
+}
+/* The tabs, and at their end what can be done. */
+.open-task__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding: 0 20px 8px 10px;
+  border-bottom: 1px solid var(--rule);
+}
+.open-task__tabs {
+  flex: 1;
+  min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
-  border-bottom: 1px solid var(--rule);
   scrollbar-width: none;
 }
 .open-task__tabs > .tab {
@@ -233,19 +248,11 @@ const age = computed(() => {
   }
 }
 .open-task {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  height: 100%;
-}
-.open-task__main,
-.open-task__side {
-  min-width: 0;
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-}
-.open-task__main {
   display: flex;
   flex-direction: column;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 .open-task__panel {
   display: flex;
@@ -253,7 +260,14 @@ const age = computed(() => {
   flex-direction: column;
   gap: 20px;
   min-width: 0;
-  padding: 16px 20px 24px;
+  padding: 16px 20px calc(24px + var(--foot-room));
+}
+/* The field stays where it is when the tab changes. */
+.open-task__panel--read > *,
+.open-task__foot > .open-task__reply {
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
 }
 /* A line that is read is no longer than in a chat. Tables and code have the whole width. */
 .open-task__panel :deep(.markdown-text > :is(p, ul, ol, blockquote)) {
@@ -278,13 +292,6 @@ const age = computed(() => {
 :is(.open-task__foot, .open-task__there) :deep(.queue) {
   max-height: 116px;
 }
-.open-task__side {
-  padding: 16px 20px 24px;
-  border-left: 1px solid var(--rule);
-}
-.open-task__side :deep(.side__rest) {
-  margin-top: 20px;
-}
 .open-task__problem {
   display: flex;
   align-items: center;
@@ -299,42 +306,5 @@ const age = computed(() => {
 }
 .open-task__problem > span {
   flex: 1;
-}
-/* One column: what can be done, the tab, the facts, and the field at the foot of the screen. */
-@media (max-width: 900px) {
-  .open-task {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    overflow-y: auto;
-    overscroll-behavior-y: contain;
-  }
-  .open-task__main,
-  .open-task__side {
-    display: contents;
-  }
-  .open-task__panel {
-    flex: none;
-  }
-  .open-task__foot {
-    order: 1;
-    margin-top: auto;
-    padding-bottom: calc(13px + env(safe-area-inset-bottom, 0px));
-  }
-  .open-task__side :deep(.landing) {
-    order: -1;
-    margin: 0;
-    padding: 14px 20px 0;
-  }
-  .open-task__side :deep(.side__actions) {
-    order: -1;
-    margin: 0;
-    padding: 14px 12px 0;
-  }
-  .open-task__side :deep(.side__rest) {
-    margin: 0;
-    padding: 16px 20px calc(24px + var(--foot-room));
-    border-top: 1px solid var(--rule);
-  }
 }
 </style>

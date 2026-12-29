@@ -19,7 +19,7 @@ import { answerTexts } from '../readyTexts';
 import { aboutTask, useReplyStore } from './reply';
 import UnreadMessages from './UnreadMessages.vue';
 
-const props = defineProps<{ task: Task }>();
+const props = defineProps<{ task: Task; /** The comments are read beside it. */ besideComments?: boolean }>();
 /** Whether somebody uses it. Whoever shows it says when they have gone on to something else. */
 const used = defineModel<boolean>('used', { required: true });
 const emit = defineEmits<{ goto: [comment: string] }>();
@@ -38,8 +38,8 @@ const files = computed({ get: () => reply.value.files, set: (v) => replies.attac
 
 const field = ref<InstanceType<typeof FilesField> | null>(null);
 const isRead = computed(() => takesMessages(props.task));
-// A comment that is still being written does not open it: it would grow over the words.
-const open = computed(() => used.value || !!text.value || files.value.length > 0 || given.value.length > 0 || !!field.value?.problem);
+// A comment does not open it: it would grow over the words that are read.
+const open = computed(() => used.value || !!text.value || files.value.length > 0 || !!field.value?.problem);
 const problem = computed(() => {
   if (!isRead.value) return 'This task was cancelled. Retry it to send messages.';
   if (field.value?.problem) return field.value.problem;
@@ -64,7 +64,7 @@ function onKeydown(e: KeyboardEvent) {
   <div class="reply" @focusin="used = true" @keydown="onKeydown">
     <UnreadMessages :task="task" @edit="field?.focus()" />
     <FilesField ref="field" v-model="text" v-model:files="files" :of="task.id" :rows="2" :line="!open" :sources="[fileSource, answerTexts]" label="Message to the agent" :placeholder="placeholder">
-      <SendButton class="reply__send" :label="verb" :disabled="!!problem" :busy="sending.busy()" :title="problem || hint('submit')" @click="send">
+      <SendButton v-if="open || comments.length" class="reply__send" :label="verb" :disabled="!!problem" :busy="sending.busy()" :title="problem || hint('submit')" @click="send">
         <AppIcon name="send" :size="12" /> {{ sending.busy() ? 'Sending…' : verb }}
       </SendButton>
     </FilesField>
@@ -73,7 +73,7 @@ function onKeydown(e: KeyboardEvent) {
     <p v-if="threads.failed(about)" class="reply__error" role="alert">
       The comments could not be loaded. {{ threads.failed(about) }} <button type="button" class="btn quiet" @click="threads.load(about)">Retry</button>
     </p>
-    <ul v-if="open && comments.length" class="reply__comments" aria-label="Attached comments">
+    <ul v-if="open && !besideComments && comments.length" class="reply__comments" aria-label="Attached comments">
       <li v-for="c in comments" :key="c.id">
         <button type="button" class="reply__comment" @click="emit('goto', c.id)">
           <span class="reply__place" :title="c.path">{{ basename(c.path) }}{{ c.line ? `:${c.line}` : '' }}</span>

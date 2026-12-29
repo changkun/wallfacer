@@ -225,9 +225,11 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
 
 /**
  * Those that stand beside the state in the open task: what goes on, and what needs the
- * person. What was checked and what waits by itself have their places below.
+ * person. What was checked, what waits by itself and why the task has failed have their places
+ * below.
  */
-export const besideState = (notes: readonly Note[]): Note[] => notes.filter((n) => n.start || (!n.check && ['run', 'warn', 'err'].includes(n.tone)));
+export const besideState = (notes: readonly Note[], status: TaskStatus): Note[] => notes
+  .filter((n) => n.start || (!n.check && ['run', 'warn', status !== 'failed' && 'err'].includes(n.tone)));
 
 /**
  * The notes as they stand on a card, where the state of the task is said already, by its

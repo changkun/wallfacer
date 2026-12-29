@@ -1,0 +1,72 @@
+<script setup lang="ts">
+// What can be done with an open task. In a wide window the frequent ones are buttons and the main
+// one is dark; on a phone all are in one menu, and only the main one is a button, at the foot.
+import { computed } from 'vue';
+import type { TaskRecord } from '../../api/types';
+import type { ReviewMethod } from '../../api/types.gen';
+import AppIcon from '../../ui/AppIcon.vue';
+import AppMenu, { type MenuItem } from '../../ui/AppMenu.vue';
+import AtFoot from '../../ui/AtFoot.vue';
+import { RARE, mainActionFor, useTaskActions, type TaskAction } from '../actions';
+import { useOpenPull } from './openPull';
+
+const props = defineProps<{ task: TaskRecord; /** All of them are in one menu. */ folded?: boolean }>();
+
+const actions = useTaskActions();
+const main = computed(() => mainActionFor(props.task));
+const offered = computed(() => actions.offered(props.task));
+const frequent = computed(() => offered.value.filter((a) => a !== main.value && !RARE.has(a)));
+// Alone, they need no menu.
+const buttons = computed(() => (props.folded ? [] : main.value || frequent.value.length ? frequent.value : offered.value));
+const named = (id: TaskAction) => ({ id, ...actions.named(props.task, id) });
+const first = computed(() => main.value && named(main.value));
+
+const { entry: pull } = useOpenPull(() => props.task);
+type Entry = TaskAction | 'pull' | `review ${ReviewMethod}`;
+const menu = computed((): MenuItem<Entry>[] => {
+  const left = actions.menu(props.task, offered.value.filter((a) => a !== main.value && !buttons.value.includes(a)));
+  const reviews = actions.otherReviews(props.task).map(({ id, label, title }) => ({ id: `review ${id}` as const, label: `Review · ${label}`, icon: 'review' as const, title }));
+  const items: MenuItem<Entry>[] = left.flatMap((item): MenuItem<Entry>[] => (item.id === 'review' ? [item, ...reviews] : [item]));
+  // Beside the other ways in which the work can land, and before what discards it.
+  const at = items.findIndex((item) => item.danger);
+  return pull.value ? items.toSpliced(at < 0 ? items.length : at, 0, pull.value) : items;
+});
+function choose(id: Entry) {
+  if (id === 'pull') void pull.value?.run();
+  else if (id.startsWith('review ')) void actions.run(props.task, 'review', { review: id.slice('review '.length) as ReviewMethod });
+  else void actions.run(props.task, id as TaskAction);
+}
+</script>
+
+<template>
+  <section v-if="offered.length" class="actions" aria-label="Actions">
+    <span v-for="{ id, label, icon, title, danger } in buttons.map(named)" :key="id" class="actions__one">
+      <button type="button" class="btn quiet" :class="{ danger }" :title="title" :disabled="actions.busy(task)" @click="actions.run(task, id)"><AppIcon :name="icon" :size="13" /> {{ label }}</button>
+      <AppMenu
+        v-if="id === 'review'" :items="actions.otherReviews(task)" label="Review method" icon="chevron-down" button-class="icon-btn sm"
+        :disabled="actions.busy(task)" @select="actions.run(task, 'review', { review: $event })"
+      />
+    </span>
+    <AppMenu v-if="menu.length" :items="menu" :label="folded ? 'Actions' : 'More actions'" :button-class="folded ? 'icon-btn' : 'icon-btn sm'" :disabled="actions.busy(task)" @select="choose" />
+    <AtFoot v-if="first" as="step">
+      <button type="button" class="btn actions__main" :title="first.title" :disabled="actions.busy(task)" @click="actions.run(task, first.id)">
+        <AppIcon :name="first.icon" :size="13" /> {{ first.label }}
+      </button>
+    </AtFoot>
+  </section>
+</template>
+
+<style scoped>
+.actions,
+.actions__one {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.actions {
+  gap: 2px;
+}
+.actions .actions__main {
+  margin-left: 6px;
+}
+</style>
