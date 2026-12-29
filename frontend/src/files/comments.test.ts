@@ -1,7 +1,7 @@
 import { EditorView } from '@codemirror/view';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { CommentThread } from '../api/types.gen';
-import { aThread, keepingComments, said } from '../../tests/comments';
+import { aThread, commentsOnFiles, said } from '../../tests/comments';
 import { aTask } from '../../tests/task';
 import { control, FakeStream, field, fill, openWorkspace, press, serve, settle, show, stores, textsIn } from '../../tests/page';
 import { useTaskStore } from '../stores/tasks';
@@ -29,7 +29,7 @@ async function open(name = 'cart.go') {
     },
     'GET /git/status': [],
     'GET /artifacts': { artifacts: [] },
-    ...keepingComments('', threads),
+    ...commentsOnFiles(threads),
   });
   openWorkspace('one', ['/w/app']);
   const page = await show(FilesPage, { pinia, at: '/files' });

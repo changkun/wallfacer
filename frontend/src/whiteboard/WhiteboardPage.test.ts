@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick, ref } from 'vue';
 import { Board, Drag, shape, Transfer, type Drawn } from '../../tests/excalidraw';
-import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
+import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, WithHeaders, wordsOf } from '../../tests/page';
 import { useChatWindowStore } from '../chat/chatWindow';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
 import Toaster from '../ui/Toaster.vue';
@@ -17,26 +17,14 @@ interface Kept { id: string; name: string; changed?: string; text: string }
 let pinia: ReturnType<typeof stores>;
 let router: Awaited<ReturnType<typeof show>>['router'];
 let kept: Kept[];
-let answers: Parameters<typeof serve>[0];
 let server: ReturnType<typeof serve>;
 
 /** A drawing, as the server holds it. */
 const has = (id: string, name: string, ...elements: Drawn[]): Kept => ({ id, name, changed: '2026-01-05T09:00:00Z', text: elements.length ? JSON.stringify({ type: 'excalidraw', elements }) : '' });
-function addresses(id: string) {
-  const find = () => kept.find((d) => d.id === id);
-  const missing = new Refusal(404, 'This drawing is not there any more.', 'drawing_not_found');
-  answers[`GET /whiteboards/${id}`] = () => (find() ? new Response(find()!.text, { headers: { ETag: '"1"' } }) : missing);
-  answers[`PUT /whiteboards/${id}`] = (body: unknown) => {
-    find()!.text = JSON.stringify(body);
-    return Response.json({ status: 'ok' }, { headers: { ETag: '"2"' } });
-  };
-  answers[`PATCH /whiteboards/${id}`] = ({ name }: { name: string }) => Object.assign(find()!, { name });
-  answers[`DELETE /whiteboards/${id}`] = () => {
-    kept = kept.filter((d) => d.id !== id);
-    if (!kept.length) kept = [has('first', 'Drawing 1')];
-    return { status: 'ok' };
-  };
-}
+const missing = new Refusal(404, 'This drawing is not there any more.', 'drawing_not_found');
+/** What the lists and the answers say of a drawing: all but what is drawn. */
+const named = ({ id, name, changed }: Kept) => ({ id, name, changed });
+const asked = (url: URL) => kept.find((d) => d.id === url.pathname.split('/').at(-1));
 
 beforeEach(() => {
   vi.stubGlobal('DataTransfer', Transfer);
@@ -45,17 +33,31 @@ beforeEach(() => {
   pinia = stores();
   openWorkspace('one', ['/w/one']);
   kept = [has('b', 'Sign-in', shape('box', 1, { type: 'rectangle', width: 100, height: 50 }), shape('word', 1, { type: 'text', text: 'Browser', containerId: 'box' })), has('a', 'Billing')];
-  answers = {
-    'GET /whiteboards': () => ({ drawings: kept }),
+  server = serve({
+    'GET /whiteboards': () => ({ drawings: kept.map(named) }),
     'POST /whiteboards': ({ name }: { name: string }) => {
       const made = has(`new-${kept.length}`, name || 'Drawing 1');
       kept.unshift(made);
-      return made;
+      return named(made);
     },
-    'POST /attachments': (file: File, url: URL) => ({ id: url.searchParams.get('name'), name: url.searchParams.get('name'), size: file.size, type: file.type }),
-  };
-  for (const id of ['a', 'b', 'first', 'gone', 'new-2']) addresses(id);
-  server = serve(answers);
+    'GET /whiteboards/{id}': (_: unknown, url: URL) => {
+      const drawing = asked(url);
+      return drawing ? new Response(drawing.text, { headers: { ETag: '"1"' } }) : missing;
+    },
+    'PUT /whiteboards/{id}': (body: unknown, url: URL) => {
+      asked(url)!.text = JSON.stringify(body);
+      return new WithHeaders({ status: 'ok' }, { ETag: '"2"' });
+    },
+    'PATCH /whiteboards/{id}': ({ name }: { name: string }, url: URL) => named(Object.assign(asked(url)!, { name })),
+    'DELETE /whiteboards/{id}': (_: unknown, url: URL) => {
+      kept = kept.filter((d) => d !== asked(url));
+      if (!kept.length) kept = [has('first', 'Drawing 1')];
+    },
+    'POST /attachments': (file: File, url: URL) => {
+      const name = url.searchParams.get('name')!;
+      return { id: name, name, size: file.size, type: file.type };
+    },
+  });
 });
 
 const shown = ref(true);
@@ -316,7 +318,7 @@ describe('an agent', () => {
   });
 
   it('is not asked when the picture could not be kept, and the person is told', async () => {
-    answers['POST /attachments'] = () => new Refusal(500, 'The disk is full.');
+    server.answers({ 'POST /attachments': new Refusal(500, 'The disk is full.') });
     await start();
     await press('Ask an agent');
     await press(/^Write a spec/);

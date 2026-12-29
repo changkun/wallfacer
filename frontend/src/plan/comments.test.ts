@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { OrganizationsHere } from '../api/types';
 import type { CommentThread, SpecCommentPerson } from '../api/types.gen';
-import { aThread, keepingComments, said } from '../../tests/comments';
+import { aThread, commentsOnFiles, said } from '../../tests/comments';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
@@ -26,7 +26,6 @@ let people: Record<string, SpecCommentPerson>;
 let unreadable: string[];
 /** With nothing joined, comments go over the server that Wallfacer was started with. */
 let now: OrganizationsHere;
-let answers: Record<string, unknown>;
 let server: ReturnType<typeof serve>;
 beforeEach(() => {
   threads = [onCart('c1')];
@@ -38,18 +37,15 @@ beforeEach(() => {
 async function open(options: { auth?: boolean; me?: unknown; wide?: boolean; of?: string } = {}) {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(options.wide === false ? 500 : 1000);
   const pinia = stores();
-  answers = {
+  server = serve({
     'GET /specs/tree': aTree({ [WS]: [aSpec('specs/a.md', { title: 'Alpha' }), aSpec('specs/b.md', { title: 'Beta' })] }),
     'GET /specs/stale-candidates': { candidates: [] },
     'GET /explorer/task-prompts': [],
     'GET /explorer/file': theText('---\ntitle: x\n---\n\nIntro.\n\nThe cart is emptied.\nAt midnight.\n\nLast.\n'),
     'GET /api/me': options.me ?? null,
     'GET /api/organizations': () => now,
-    'GET /agent/sessions?includeArchived=true': { threads: [], active_id: '', busy_thread_id: '' },
-    'PATCH /agent/sessions/s1': {},
-    ...keepingComments('', threads, () => ({ people, unreadable })),
-  };
-  server = serve(answers);
+    'GET /agent/sessions': { threads: [], active_id: '', busy_thread_id: '' },
+  }, commentsOnFiles(threads, () => ({ people, unreadable })));
   openWorkspace('one', [WS]);
   useOpenWorkspaceStore().state!.workspace.organization = options.of ?? '';
   useConfigStore().$patch({ server: { auth_enabled: options.auth ?? false } as never });
@@ -127,7 +123,7 @@ describe('a comment', () => {
   it('keeps an answer that was not sent, and says why', async () => {
     threads = [onCart('c1', 'answered')];
     await open();
-    answers['POST /comments/c1'] = new Refusal(502, 'The server did not take the comment.');
+    server.answers({ 'POST /comments/c1': new Refusal(502, 'The server did not take the comment.') });
     await unfold();
     await press('Answer', card());
     await fill(field('Answer', card()), 'My answer');
@@ -159,7 +155,7 @@ describe('a comment', () => {
     await open();
     const asked = () => server.calls.filter((c) => c.call === 'GET /comments').length;
     const before = asked();
-    answers['GET /explorer/file'] = theText('Intro.\n\nMore.\n');
+    server.answers({ 'GET /explorer/file': theText('Intro.\n\nMore.\n') });
     FakeStream.of('/explorer/file/stream').send('changed', {});
     await vi.waitFor(() => expect(asked()).toBe(before + 1));
   });
@@ -210,7 +206,7 @@ describe('the comments of a team', () => {
   it('are shared once the person says so, who is told with whom', async () => {
     now = joined([], { on: false, comments: 'off' });
     await open();
-    answers['PUT /api/organizations'] = () => { now = joined([], { comments: 'connected' }); };
+    server.answers({ 'PUT /api/organizations': () => (now = joined([], { comments: 'connected' })) });
     expect(text()).toContain('Only you see your comments. Shared, everybody in your organization who works on this repository sees those on specs.');
     await press('Share comments');
     expect(server.sent('PUT /api/organizations')).toEqual([{ on: true }]);
@@ -219,7 +215,7 @@ describe('the comments of a team', () => {
   it('do not go to the organization while the connection to it is off', async () => {
     now = joined([anOrganization({ state: 'off' })], { on: false });
     await open({ of: anOrganization().id });
-    answers['PUT /api/organizations'] = () => { now = joined(); };
+    server.answers({ 'PUT /api/organizations': () => (now = joined()) });
     expect(text()).toContain('The connection to Acme is off, so only you see your comments.');
     await press('Turn it on');
     expect(text()).not.toContain('only you see');
@@ -269,11 +265,10 @@ describe('the comments of a team', () => {
 it('says why the comments cannot be loaded, and asks again', async () => {
   threads = [];
   await open();
-  const works = answers['GET /comments'];
-  answers['GET /comments'] = new Refusal(500, 'The comments cannot be read.');
+  server.answers({ 'GET /comments': new Refusal(500, 'The comments cannot be read.') });
   await changed();
   expect(text()).toContain('The comments could not be loaded. The comments cannot be read.');
-  answers['GET /comments'] = works;
+  server.answers({ 'GET /comments': { threads: [] } });
   await press('Try again');
   expect(text()).not.toContain('could not be loaded');
 });

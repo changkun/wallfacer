@@ -1,8 +1,9 @@
 // Beside an open note: where it comes from, what there is to do, and what became of it.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { aSpec, specTree } from '../../tests/chat';
+import { specTree } from '../../tests/chat';
 import { aNote, aProposal, NotesWithQuestions } from '../../tests/notes';
-import { control, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
+import { control, press, Refusal, serve, settle, show, stores, wordsOf, type Answers } from '../../tests/page';
+import { aSpec } from '../../tests/specs';
 import { aTask } from '../../tests/task';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -18,25 +19,21 @@ beforeEach(() => { pinia = stores(); });
 const part = (name: string) => document.querySelector<HTMLElement>(`aside section[aria-label="${name}"]`);
 const says = (name: string) => (part(name) ? wordsOf(part(name)!) : null);
 
-/** A server whose answers change the note that it has. */
-async function open(over: Partial<Note>, changes: Record<string, (body: never) => Partial<Note>> = {}, answers: Record<string, unknown> = {}) {
+/** Shows a note. An answer of the server can change it. */
+async function open<Call extends string>(over: Partial<Note>, answers?: Answers<Call>) {
   let now = aNote({ transcript: true, write_up: { state: 'done' }, ...over });
-  const server = serve({
-    [`GET ${HERE}`]: () => now,
-    ...Object.fromEntries(Object.entries(changes).map(([call, change]) => [call, (body: never) => (now = { ...now, ...change(body) })])),
-    ...answers,
-  });
+  const server = serve({ [`GET ${HERE}`]: () => now }, answers);
   useTaskStore().replace([]);
   await show(NotesWithQuestions, { pinia, at: HERE });
   await settle();
-  return server;
+  return { ...server, change: (to: Partial<Note>) => (now = { ...now, ...to }) };
 }
 
 it('says which event the note comes from, and who was there', async () => {
   await open({
     people: ['Anna', 'Bob'],
     event: { calendar: 'c', uid: 'u', title: 'Weekly <b>sync</b>', start: new Date(2026, 11, 21, 10).toISOString(), end: new Date(2026, 11, 21, 11).toISOString(), place: 'Room 2' },
-  } as Partial<Note>);
+  });
   expect(says('Comes from')).toMatch(/Weekly <b>sync<\/b>.*Dec 21.* to .* · Room 2$/);
   expect(says('People')).toContain('Anna, Bob');
   expect(part('To do')).toBeNull();
@@ -55,16 +52,17 @@ describe('a proposal', () => {
   });
 
   it('says when its sentence was not found, and that something like it is there', async () => {
-    await open({ proposals: [aProposal({ found: false, same: { kind: 'task', id: 't7' } })] }, {}, { 'GET /tasks/t7': aTask({ id: 't7', title: 'Search in the list' }) });
+    await open({ proposals: [aProposal({ found: false, same: { kind: 'task', id: 't7' } })] }, { 'GET /tasks/t7': aTask({ id: 't7', title: 'Search in the list' }) });
     expect(says('To do')).toContain('Not found in the note or its transcript');
     expect(says('To do')).toContain('There is a task for this already');
     expect(control('Search in the list').getAttribute('href')).toContain('t7');
   });
 
   it('becomes a task, and says how that is getting on', async () => {
-    const server = await open({ proposals: [aProposal()] }, { [`POST ${P1}/task`]: () => ({ proposals: [aProposal({ task: 't1' })] }) }, {
+    const server = await open({ proposals: [aProposal()] }, {
       'GET /tasks/t1': aTask({ id: 't1', title: 'Add a search', status: 'in_progress' }),
     });
+    server.answers({ [`POST ${P1}/task`]: () => server.change({ proposals: [aProposal({ task: 't1' })] }) });
     await press('Make a task');
     expect(server.sent(`POST ${P1}/task`)).toHaveLength(1);
     expect(part('To do')).toBeNull();
@@ -72,20 +70,21 @@ describe('a proposal', () => {
   });
 
   it('stays when the task was not made', async () => {
-    await open({ proposals: [aProposal()] }, {}, { [`POST ${P1}/task`]: new Refusal(500, 'The task could not be saved.', 'task_not_saved') });
+    await open({ proposals: [aProposal()] }, { [`POST ${P1}/task`]: new Refusal(500, 'The task could not be saved.', 'task_not_saved') });
     await press('Make a task');
     expect(useToastStore().toasts.map((t) => t.message)).toEqual([expect.stringContaining('The task was not made.')]);
     expect(says('To do')).toContain('Add a search');
   });
 
   it('is to do again when its task is gone', async () => {
-    await open({ proposals: [aProposal({ task: 't1' })] }, {}, { 'GET /tasks/t1': new Refusal(404, 'There is no such task.') });
+    await open({ proposals: [aProposal({ task: 't1' })] }, { 'GET /tasks/t1': new Refusal(404, 'There is no such task.') });
     expect(says('To do')).toContain('Its task was deleted, or you cannot see it.');
     expect(part('Became')).toBeNull();
   });
 
   it('can be dismissed and taken back', async () => {
-    const server = await open({ proposals: [aProposal()] }, { [`PUT ${P1}`]: ({ dismissed }: { dismissed: boolean }) => ({ proposals: [aProposal({ dismissed })] }) });
+    const server = await open({ proposals: [aProposal()] });
+    server.answers({ [`PUT ${P1}`]: ({ dismissed }: { dismissed: boolean }) => server.change({ proposals: [aProposal({ dismissed })] }) });
     await press('Dismiss');
     expect(says('To do')).toContain('Nothing is left.');
     await press('1 dismissed');
@@ -134,9 +133,9 @@ describe('what became of it', () => {
   const way = (over: object) => ({ repository: 'tally', folder: '/code/tally', branch: 'main', pull: null, stages: [], ...over });
 
   it('says where the work of a task is', async () => {
-    await open({ proposals: [aProposal({ task: 't1' }), aProposal({ id: 'p2', task: 't2' })] }, {}, {
-      'GET /tasks/t1': aTask({ id: 't1', title: 'Add a search', status: 'done', branch_name: 'task/t1' } as never),
-      'GET /tasks/t2': aTask({ id: 't2', title: 'New logo', status: 'done', branch_name: 'task/t2' } as never),
+    await open({ proposals: [aProposal({ task: 't1' }), aProposal({ id: 'p2', task: 't2' })] }, {
+      'GET /tasks/t1': aTask({ id: 't1', title: 'Add a search', status: 'done', branch_name: 'task/t1' }),
+      'GET /tasks/t2': aTask({ id: 't2', title: 'New logo', status: 'done', branch_name: 'task/t2' }),
       'GET /tasks/t1/shipping': { ways: [way({ stages: [{ name: 'branch', state: 'done' }, { name: 'released', state: 'done', of: 'v0.8.0' }] })] },
       'GET /tasks/t2/shipping': { ways: [way({ stages: [{ name: 'branch', state: 'done' }, { name: 'released', state: 'waiting' }] })] },
     });
@@ -145,8 +144,8 @@ describe('what became of it', () => {
   });
 
   it('names the spec that was written, with its state', async () => {
-    await open({ proposals: [aProposal({ kind: 'spec', spec: { kind: 'spec', id: 'local/search.md', folder: '/w/app', title: 'Add a search' } })] }, {}, {
-      'GET /specs/tree': specTree(aSpec('local/search.md', 'Add a search')),
+    await open({ proposals: [aProposal({ kind: 'spec', spec: { kind: 'spec', id: 'local/search.md', folder: '/w/app', title: 'Add a search' } })] }, {
+      'GET /specs/tree': specTree(aSpec('local/search.md', { title: 'Add a search' })),
     });
     expect(says('Became')).toContain('Add a search');
     expect(part('To do')).toBeNull();

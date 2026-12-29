@@ -1,7 +1,8 @@
 // A server with chats and an agent that answers when the test says so.
-import type { AttachedFile, ChatCommand, ChatMessage, ChatSession, WaitingChatMessage } from '../src/api/types';
+import type { AttachedFile, ChatCommand, ChatMessage, ChatSession, SpecNode, WaitingChatMessage } from '../src/api/types';
 import { aKept } from './files';
-import { Refusal, serve, settle } from './page';
+import { Refusal, serve, settle, type Answers } from './page';
+import { aTree } from './specs';
 
 const encoder = new TextEncoder();
 let clock = 0;
@@ -18,11 +19,8 @@ export function message(role: string, content: string, over: Partial<ChatMessage
   return { role, content, timestamp: new Date().toISOString(), ...over } as ChatMessage;
 }
 
-export const aSpec = (path: string, title: string) => ({ path, spec: { title }, children: [], is_leaf: true, depth: 0 });
-
 /** The specs of a workspace with one folder. */
-export const specTree = (...nodes: ReturnType<typeof aSpec>[]) => (
-  { nodes, progress: {}, index: null, groups: [{ workspace: '/w/app', label: 'app', nodes, progress: {}, index: null }] });
+export const specTree = (...nodes: SpecNode[]) => aTree({ '/w/app': nodes });
 
 const COMMANDS: ChatCommand[] = [
   { name: 'create', label: 'Draft a spec', description: 'Write a new spec', usage: '/create <what>', on_spec: false, needs_text: true },
@@ -31,7 +29,7 @@ const COMMANDS: ChatCommand[] = [
 ];
 
 /** Answers can be replaced and added in `answers`, as for serve(). */
-export function serveChats(chats: ChatSession[], answers: Record<string, unknown> = {}) {
+export function serveChats<Call extends string>(chats: ChatSession[], answers?: Answers<Call>) {
   const state = {
     chats, active: chats[0]?.id ?? '', busy: '',
     messages: {} as Record<string, ChatMessage[]>,
@@ -76,8 +74,8 @@ export function serveChats(chats: ChatSession[], answers: Record<string, unknown
   let readers: ReadableStreamDefaultController<Uint8Array>[] = [];
   const of = (url: URL) => url.searchParams.get('thread')!;
 
-  const list: Record<string, unknown> = {
-    'GET /agent/sessions': () => ({ threads: state.chats.length ? listed() : [], active_id: state.active, busy_thread_id: state.busy }),
+  const usual = {
+    'GET /agent/sessions': () => ({ threads: listed(), active_id: state.active, busy_thread_id: state.busy }),
     'POST /agent/sessions': (body: { name?: string; focused_task?: string }) => {
       const id = `made${state.chats.length}`;
       const chat = aChat(id, body.name ?? `Chat ${state.chats.length + 1}`, {
@@ -87,18 +85,18 @@ export function serveChats(chats: ChatSession[], answers: Record<string, unknown
       return chat;
     },
     'GET /agent/messages': (_: unknown, url: URL) => {
-      const all = state.messages[of(url)] ?? null;
-      return all && all.slice(Math.max(0, all.findIndex((m) => m.timestamp === url.searchParams.get('from'))));
+      const all = state.messages[of(url)] ?? [];
+      return all.slice(Math.max(0, all.findIndex((m) => m.timestamp === url.searchParams.get('from'))));
     },
     'POST /agent/messages': (body: { thread: string; message: string; model?: string; focused_spec?: string; files?: string[] }) => {
       const files = body.files?.map((id) => aKept(id, `${id}.txt`));
       if (state.busy || state.waiting.some((m) => m.thread === body.thread)) {
         const { thread, message: text, model, focused_spec } = body;
         state.waiting = [...state.waiting, { id: `w${++sent}`, thread, text, files, model, focused_spec, sent: new Date().toISOString() } as typeof state.waiting[0]];
-        return { status: 'waits' };
+        return { status: 'waits' as const };
       }
       give(body.thread, body.message, body.focused_spec, files);
-      return { status: 'accepted' };
+      return { status: 'accepted' as const };
     },
     'GET /agent/messages/stream': (_: unknown, url: URL) => {
       if (state.busy !== of(url)) return new Response(null, { status: 204 });
@@ -114,25 +112,22 @@ export function serveChats(chats: ChatSession[], answers: Record<string, unknown
     'GET /tasks': [],
     'GET /files': { files: ['app/token.go', 'app/rail.go'] },
     'GET /specs/tree': specTree(),
+    'PATCH /agent/sessions/{id}': (body: { name?: string; state?: string }, url: URL) => {
+      const id = url.pathname.split('/').at(-1);
+      state.chats = state.chats.map((c) => (c.id !== id ? c : {
+        ...c, ...(body.name && { name: body.name }), ...(body.state && body.state !== 'active' && { archived: body.state === 'archived' }),
+      }));
+      return state.chats.find((c) => c.id === id)!;
+    },
+    'DELETE /agent/sessions/{id}/messages/{message}': (_: unknown, url: URL) => {
+      const item = url.pathname.split('/').at(-1);
+      if (!state.waiting.some((m) => m.id === item)) return new Refusal(409, 'The agent has this message already, or it was taken back.', 'chat_message_gone');
+      state.waiting = state.waiting.filter((m) => m.id !== item);
+      if (!state.busy) next();
+      return { status: 'taken_back' as const };
+    },
   };
-  const patch = (id: string) => (body: { name?: string; state?: string }) => {
-    state.chats = state.chats.map((c) => (c.id !== id ? c : {
-      ...c, ...(body.name && { name: body.name }), ...(body.state && body.state !== 'active' && { archived: body.state === 'archived' }),
-    }));
-    return state.chats.find((c) => c.id === id);
-  };
-  const takeBack = (item: string) => () => {
-    if (!state.waiting.some((m) => m.id === item)) return new Refusal(409, 'The agent has this message already, or it was taken back.', 'chat_message_gone');
-    state.waiting = state.waiting.filter((m) => m.id !== item);
-    if (!state.busy) next();
-    return { status: 'taken_back' };
-  };
-  const PATCH = 'PATCH /agent/sessions/';
-  const WAITING = /^DELETE \/agent\/sessions\/[^/]+\/messages\/(.+)$/;
-  const server = serve(new Proxy(Object.assign(list, answers), {
-    has: (all, call: string) => call in all || call.startsWith(PATCH) || WAITING.test(call),
-    get: (all, call: string) => all[call] ?? (WAITING.test(call) ? takeBack(WAITING.exec(call)![1]) : patch(call.slice(PATCH.length))),
-  }));
+  const server = serve(usual, answers);
 
   return {
     ...server, state, asked, touch,

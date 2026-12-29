@@ -9,13 +9,13 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import type { WorkspaceState } from '../src/api/types';
 import { useConnection } from '../src/lib/connection';
 import { inWorkspace, useOpenWorkspaceStore } from '../src/stores/openWorkspace';
-
-type Answer = unknown | ((body: never, url: URL) => unknown);
+import { addressOf, Refusal, together, WithHeaders, type Answers } from './answers';
 
 /**
  * An address as the tests write it: /tasks for one in the workspace that the tab
  * shows at that moment, and the whole of any other. So a request that goes to a
- * workspace that is not open has no answer, unless a test gives one.
+ * workspace that is not open has no answer, unless a test gives one for the whole
+ * address, which then holds for this workspace whether it is open or not.
  */
 function fromHere(path: string) {
   const here = inWorkspace('');
@@ -31,23 +31,23 @@ export function openWorkspace(id = 'one', folders = ['/srv/app'], over: Partial<
 export const aWorkspace = (id: string, folders: string[], over: Partial<WorkspaceState> = {}): WorkspaceState => ({
   workspace: { id, org: 'local', name: '', folders, dormant: !folders.length, programs: [], turns_alone: 5, workflow: 'implement', shipping: { land: 'here', check: '', release: 'none', command: '' }, shipping_of: {}, recorded: false, look_at: [], linear_teams: [], notes_hidden: false, organization: '', shown: false, team_board: '' },
   automation: { autoimplement: false, autotest: false, autosubmit: false, autosync: false, review: false, repair: false, revise: false },
-  github: [], linear: false, parallel_limit: 5, watcher_health: [], payload_limits: { task_prompt_bytes: 0 } as never, unread_tasks: [], ...over,
+  github: [], linear: false, parallel_limit: 5, watcher_health: [], payload_limits: { retry_history: 10, prompt_history: 10 }, unread_tasks: [], ...over,
 });
 
 /** Whether serve() has an answer. */
 let served = (_call: string) => false;
 
-/** What the server answers when it refuses. */
-export class Refusal {
-  constructor(public status: number, public message: string, public code = 'failed', public details: Record<string, unknown> = {}) {}
-}
+export { Refusal, together, WithHeaders };
+export type { Answer, Answers, Said } from './answers';
 
 /**
  * Stands in for the server. Answers are looked up by "METHOD /path"; every call
- * is recorded. An answer goes out as JSON, and a Response as it is.
+ * is recorded. An answer goes out as JSON, and a Response as it is. Those in instead
+ * take the place of the usual ones.
  */
-export function serve(answers: Record<string, Answer>) {
-  served = (call) => call in answers;
+export function serve<Call extends string, Other extends string = never>(usual: Answers<Call>, instead?: Answers<Other>) {
+  const answers: Record<string, unknown> = together(usual, instead);
+  served = (call) => addressOf(call, answers) !== undefined;
   const calls: { call: string; body: unknown; query: Record<string, string>; headers: Record<string, string> }[] = [];
   vi.stubGlobal('fetch', async (path: string, init: RequestInit = {}) => {
     const url = new URL(path, 'http://console');
@@ -56,20 +56,31 @@ export function serve(answers: Record<string, Answer>) {
     if (call === 'GET /api/debug/health') return FakeSocket.there ? Response.json({}) : gone();
     const body = typeof init.body === 'string' ? JSON.parse(init.body) : init.body;
     calls.push({ call, body, query: Object.fromEntries(url.searchParams), headers: { ...init.headers as Record<string, string> } });
-    if (!(call in answers)) return Response.json({ error: { code: 'unknown', message: `no answer for ${call}` } }, { status: 404 });
-    const answer = answers[call];
+    const address = addressOf(call, answers) ?? addressOf(`${init.method ?? 'GET'} ${url.pathname}`, answers);
+    if (address === undefined) return Response.json({ error: { code: 'unknown', message: `no answer for ${call}` } }, { status: 404 });
+    const answer = answers[address];
     const got = await (typeof answer === 'function' ? (answer as (b: unknown, u: URL) => unknown)(body, url) : answer);
     if (got instanceof Response) return got.clone();
     if (got instanceof Refusal) {
       return Response.json({ error: { code: got.code, message: got.message, details: got.details } }, { status: got.status });
     }
+    if (got instanceof WithHeaders) return Response.json(got.answer, { headers: got.headers });
     return Response.json(got ?? null);
   });
   return {
     calls,
     /** The bodies sent to one address. */
     sent: (call: string) => calls.filter((c) => c.call === call).map((c) => c.body),
+    /** From now on the server gives these in place of what it answered to the same calls. */
+    answers: <Next extends string>(next: Answers<Next>) => { Object.assign(answers, next); },
   };
+}
+
+/** An answer that the test gives when it wants to. */
+export function later<T>() {
+  let give!: (value: T) => void;
+  const answer = new Promise<T>((resolve) => { give = resolve; });
+  return { answer, give };
 }
 
 /** What the server answers when it is not there; see serve. */

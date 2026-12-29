@@ -21,10 +21,10 @@ const aReading = (over: Partial<PullReading> = {}): PullReading => ({
 });
 
 let pinia: ReturnType<typeof stores>;
-let answers: Record<string, unknown>;
+let server: ReturnType<typeof serve>;
 beforeEach(() => {
   pinia = stores();
-  answers = { 'GET /shipping/review': aPull(), 'GET /shipping/review/reading': { reading: null }, 'POST /shipping/review': { status: 'ok' } };
+  server = serve({ 'GET /shipping/review': aPull(), 'GET /shipping/review/reading': { reading: null }, 'POST /shipping/review': { status: 'ok' } });
 });
 const AT = '/shipping/review?folder=/code/tally&number=8';
 const open = () => show(ReviewPage, { pinia, at: AT });
@@ -34,7 +34,6 @@ const said = () => parts(document.querySelector('[aria-label="What agents say"]'
 const comments = () => [...document.querySelectorAll('[aria-label="Comments"] li > :first-child')].map(parts);
 
 test('a person comments on a line, decides, and posts', async () => {
-  const server = serve(answers);
   const { router } = await open();
   expect(document.querySelector('h1')!.textContent).toBe('Retry in the queue');
   expect(document.body.textContent).toContain('bob · 2 files, 2 lines added, 1 removed');
@@ -59,8 +58,7 @@ test('a person comments on a line, decides, and posts', async () => {
 });
 
 test('what agents find becomes a part of the review once', async () => {
-  answers['GET /shipping/review/reading'] = { reading: aReading() };
-  const server = serve(answers);
+  server.answers({ 'GET /shipping/review/reading': { reading: aReading() } });
   await open();
   expect(said()).toBe('A job runs again after it failed. 2 faults found, now in your review. 1 more did not hold up when another agent checked.');
   expect(comments()).toEqual(['It never ends a.go:8']);
@@ -79,8 +77,7 @@ test('what agents find becomes a part of the review once', async () => {
 test('agents read it on request, and the page follows them', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
   const working = aReading({ state: 'looking', since: new Date(Date.now() - 150_000).toISOString(), summary: '', findings: [], refuted: 0 });
-  answers['POST /shipping/review/reading'] = { reading: working };
-  const server = serve(answers);
+  server.answers({ 'POST /shipping/review/reading': { reading: working } });
   await open();
   await press('Have agents read it');
   expect(server.sent('POST /shipping/review/reading')).toEqual([{ folder: '/code/tally', number: 8 }]);
@@ -91,11 +88,11 @@ test('agents read it on request, and the page follows them', async () => {
   await fill(field('Comment on line 9'), 'Mine');
   await press('OK');
   await fill(field('Text of the review'), 'My text.');
-  answers['GET /shipping/review/reading'] = { reading: { ...working, state: 'checking' } };
+  server.answers({ 'GET /shipping/review/reading': { reading: { ...working, state: 'checking' } } });
   vi.advanceTimersByTime(4000);
   await settle();
   expect(said()).toContain('Another agent checks what was found');
-  answers['GET /shipping/review/reading'] = { reading: aReading({ refuted: 0 }) };
+  server.answers({ 'GET /shipping/review/reading': { reading: aReading({ refuted: 0 }) } });
   vi.advanceTimersByTime(4000);
   await settle();
   expect(said()).toBe('A job runs again after it failed. 2 faults found, now in your review.');
@@ -110,15 +107,13 @@ test('agents read it on request, and the page follows them', async () => {
 });
 
 test('after new commits, agents can read it again, and their old findings go', async () => {
-  answers['GET /shipping/review/reading'] = { reading: aReading() };
-  serve(answers);
+  server.answers({ 'GET /shipping/review/reading': { reading: aReading() } });
   await open();
   await press('Comment on line 2');
   await fill(field('Comment on line 2'), 'Why three?');
   await press('OK');
-  answers['GET /shipping/review'] = aPull({ head: 'h2', diff: DIFF.replace('retry()', 'retry(3)').replace('var n = 3', 'var m = 3') });
-  answers['POST /shipping/review/reading'] = { reading: aReading({ head: 'h2', since: '2026-12-27T11:00:00Z', findings: [], refuted: 0, summary: 'It retries three times.' }) };
-  const server = serve(answers);
+  server.answers({ 'GET /shipping/review': aPull({ head: 'h2', diff: DIFF.replace('retry()', 'retry(3)').replace('var n = 3', 'var m = 3') }) });
+  server.answers({ 'POST /shipping/review/reading': { reading: aReading({ head: 'h2', since: '2026-12-27T11:00:00Z', findings: [], refuted: 0, summary: 'It retries three times.' }) } });
   await again();
   expect(said()).toContain('There are new commits since.');
   // Both lines are other lines now, so what was said about them is posted with the text.
@@ -141,9 +136,8 @@ test('after new commits, agents can read it again, and their old findings go', a
 
 test('agents who read once more do not say the same twice', async () => {
   const unchecked = aReading({ problem: 'limit', refuted: 0 });
-  answers['GET /shipping/review/reading'] = { reading: unchecked };
-  answers['POST /shipping/review/reading'] = { reading: { ...unchecked, since: '2026-12-27T11:00:00Z', problem: undefined, findings: [unchecked.findings[0]] } };
-  serve(answers);
+  server.answers({ 'GET /shipping/review/reading': { reading: unchecked } });
+  server.answers({ 'POST /shipping/review/reading': { reading: { ...unchecked, since: '2026-12-27T11:00:00Z', problem: undefined, findings: [unchecked.findings[0]] } } });
   await open();
   // The person adds something to what the agents say, on the line and in the text.
   await press(/^It never ends/);
@@ -158,10 +152,9 @@ test('agents who read once more do not say the same twice', async () => {
 });
 
 test('agents read newer commits than the page shows', async () => {
-  answers['POST /shipping/review/reading'] = { reading: aReading({ head: 'h2', findings: [{ path: 'a.go', line: 8, title: 'Three are not enough', text: 'It gives up.' }] }) };
-  serve(answers);
+  server.answers({ 'POST /shipping/review/reading': { reading: aReading({ head: 'h2', findings: [{ path: 'a.go', line: 8, title: 'Three are not enough', text: 'It gives up.' }] }) } });
   await open();
-  answers['GET /shipping/review'] = aPull({ head: 'h2', diff: DIFF.replace('retry()', 'retry(3)') });
+  server.answers({ 'GET /shipping/review': aPull({ head: 'h2', diff: DIFF.replace('retry()', 'retry(3)') }) });
   await press('Have agents read it');
   expect(said()).not.toContain('There are new commits since.');
   expect(comments()).toEqual(['Three are not enough a.go:8']);
@@ -173,16 +166,14 @@ test.each([
   [aReading({ problem: 'no_agent', refuted: 0 }), 'A job runs again after it failed. 2 faults found, now in your review. Nobody checked this a second time. The model for this is not ready. Choose another one in Settings > Models. Read it again'],
   [aReading({ findings: [], refuted: 2 }), 'A job runs again after it failed. No faults found. 2 did not hold up when another agent checked.'],
 ])('how a reading ended', async (reading, want) => {
-  answers['GET /shipping/review/reading'] = { reading };
-  serve(answers);
+  server.answers({ 'GET /shipping/review/reading': { reading } });
   await open();
   expect(said()).toBe(want);
 });
 
 test('what goes wrong is said, and nothing is lost', async () => {
-  answers['POST /shipping/review'] = new Refusal(409, 'GitHub did not take the review.', 'pull_review_not_posted', { output: 'Line could not be resolved' });
-  answers['POST /shipping/review/reading'] = new Refusal(429, 'GitHub takes no more requests for a while.');
-  serve(answers);
+  server.answers({ 'POST /shipping/review': new Refusal(409, 'GitHub did not take the review.', 'pull_review_not_posted', { output: 'Line could not be resolved' }) });
+  server.answers({ 'POST /shipping/review/reading': new Refusal(429, 'GitHub takes no more requests for a while.') });
   await open();
   await press('Have agents read it');
   expect(alerts()).toEqual(['No agent reads it. GitHub takes no more requests for a while.']);
@@ -193,11 +184,10 @@ test('what goes wrong is said, and nothing is lost', async () => {
 });
 
 test('one of the person, and one that cannot be loaded', async () => {
-  answers['GET /shipping/review'] = aPull({ mine: true, text: '' });
-  serve(answers);
+  server.answers({ 'GET /shipping/review': aPull({ mine: true, text: '' }) });
   await open();
   expect(() => control('Approve')).toThrow();
-  answers['GET /shipping/review'] = new Refusal(404, 'This pull request is not open any more.');
+  server.answers({ 'GET /shipping/review': new Refusal(404, 'This pull request is not open any more.') });
   await again();
   expect(document.querySelector('h1')!.textContent).toBe('Pull request #8');
   expect(alerts()[0]).toContain('The pull request could not be loaded. This pull request is not open any more.');

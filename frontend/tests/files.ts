@@ -1,23 +1,26 @@
 // A person who gives files to a field, and the server that keeps them.
 import type { AttachedFile } from '../src/api/types';
-import { settle } from './page';
+import { settle, WithHeaders } from './page';
 
 /** One that the server has. */
 export const aKept = (id: string, name: string, type = 'text/plain'): AttachedFile => ({ id, name, size: 1, type });
 
 export const aFile = (name: string, content = 'x', type = 'text/plain') => new File([content], name, { type });
 
-/** Answers that keep files, under the IDs f1, f2 and so on; for serve(). */
-export function keeping(at = '/attachments') {
+/** Answers a request that keeps a file, under the IDs f1, f2 and so on. */
+export function keeper() {
   let n = 0;
-  return {
-    [`POST ${at}`]: (file: File, url: URL): AttachedFile => (
-      { id: `f${++n}`, name: url.searchParams.get('name')!, size: file.size, type: file.type || 'application/octet-stream' }),
-  };
+  return (file: File, url: URL): AttachedFile => (
+    { id: `f${++n}`, name: url.searchParams.get('name')!, size: file.size, type: file.type || 'application/octet-stream' });
 }
+/** Answers that keep the files of an agent, for serve(). */
+export const keeping = () => ({ 'POST /attachments': keeper() });
 
 /** What the server answers when it is asked for a file: its text as it is, and not as JSON. */
 export const theText = (text: string) => new Response(text, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+
+/** What it answers for a file that is not text: how large it is. */
+export const notText = (size = 7) => new WithHeaders({ binary: true, size }, { 'X-File-Binary': 'true', 'X-File-Size': `${size}` });
 
 interface Given {
   files?: File[];

@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
-import { aChat, aSpec, message, said, serveChats, specTree, used } from '../../tests/chat';
+import { aChat, message, said, serveChats, specTree, used } from '../../tests/chat';
 import { aFile, drop, keeping, listed } from '../../tests/files';
 import { settingsWith } from '../../tests/models';
-import { alerts, control, field, fill, key, openWorkspace, press, Refusal, settle, show, stores, textIn } from '../../tests/page';
+import { alerts, control, field, fill, key, openWorkspace, press, Refusal, settle, show, stores, textIn, type Said } from '../../tests/page';
+import { aSpec } from '../../tests/specs';
 import { useConfigStore } from '../stores/config';
 import { useSpecStore } from '../stores/specs';
 import { useDialogStore } from '../ui/dialog';
@@ -180,7 +181,7 @@ describe('writing a message', () => {
   it('is begun in the ways that fit the spec that it is about', async () => {
     const asked: string[] = [];
     serveChats([], {
-      'GET /specs/tree': specTree(aSpec('specs/x.md', 'Token rotation')),
+      'GET /specs/tree': specTree(aSpec('specs/x.md', { title: 'Token rotation' })),
       'GET /agent/starts': (_: unknown, url: URL) => {
         asked.push(url.searchParams.get('spec') ?? '');
         return [{ command: { name: 'review', label: 'Review my changes', needs_text: false }, files: 3 }];
@@ -202,7 +203,7 @@ describe('writing a message', () => {
   });
 
   it('sends a command that is written in full with one Enter', async () => {
-    const server = serveChats([aChat('a')], { 'GET /specs/tree': specTree(aSpec('specs/x.md', 'X')) });
+    const server = serveChats([aChat('a')], { 'GET /specs/tree': specTree(aSpec('specs/x.md', { title: 'X' })) });
     server.state.messages.a = [message('user', 'Hello', { focused_spec: 'specs/x.md' })];
     await page();
     await write('/break-down');
@@ -219,7 +220,7 @@ describe('writing a message', () => {
 });
 
 describe('what a message is about', () => {
-  const tree = specTree(aSpec('specs/x.md', 'Token rotation'), aSpec('specs/y.md', 'Rails'));
+  const tree = specTree(aSpec('specs/x.md', { title: 'Token rotation' }), aSpec('specs/y.md', { title: 'Rails' }));
 
   it('is not the spec that was open on another page', async () => {
     const server = serveChats([aChat('a')], { 'GET /specs/tree': tree });
@@ -232,7 +233,7 @@ describe('what a message is about', () => {
 
   it('is chosen and shown, also for a command that was refused without one', async () => {
     const refused = new Refusal(422, 'This command works on a spec.', 'chat_command_on_spec');
-    let answer: unknown = refused;
+    let answer: Said<'POST /agent/messages'> = refused;
     const server = serveChats([aChat('a')], { 'GET /specs/tree': tree, 'POST /agent/messages': () => answer });
     await page();
     await write('/break-down');
@@ -251,24 +252,24 @@ describe('what a message is about', () => {
 
 describe('the specs to choose from', () => {
   it('have a spec that an answer has just written', async () => {
-    const nodes = [aSpec('specs/x.md', 'Token rotation')];
+    const nodes = [aSpec('specs/x.md', { title: 'Token rotation' })];
     const server = serveChats([aChat('a')], { 'GET /specs/tree': () => specTree(...nodes) });
     await page();
     await write('/create Rails');
     await key(box(), 'Enter');
-    nodes.push(aSpec('specs/y.md', 'Rails'));
+    nodes.push(aSpec('specs/y.md', { title: 'Rails' }));
     await server.finish();
     await press('What the message is about');
     expect(control('Rails')).toBeTruthy();
   });
 
   it('are those of the workspace that is open now', async () => {
-    let nodes = [aSpec('specs/x.md', 'Token rotation')];
+    let nodes = [aSpec('specs/x.md', { title: 'Token rotation' })];
     serveChats([aChat('a')], { 'GET /specs/tree': () => specTree(...nodes) });
     await page();
     await press('What the message is about');
     await press('Token rotation');
-    nodes = [aSpec('specs/z.md', 'Elsewhere')];
+    nodes = [aSpec('specs/z.md', { title: 'Elsewhere' })];
     openWorkspace('two', ['/v']);
     await settle();
     expect(control('What the message is about').textContent).toContain('The whole workspace');
@@ -278,7 +279,7 @@ describe('the specs to choose from', () => {
   });
 
   it('are chosen for one new chat, not for the next', async () => {
-    const server = serveChats([aChat('a')], { 'GET /specs/tree': specTree(aSpec('specs/x.md', 'Token rotation')) });
+    const server = serveChats([aChat('a')], { 'GET /specs/tree': specTree(aSpec('specs/x.md', { title: 'Token rotation' })) });
     await page();
     await press('New chat');
     await press('What the message is about');
@@ -420,7 +421,7 @@ describe('messages that wait', () => {
   });
 
   it('are about the same spec again after they were changed', async () => {
-    const server = serveChats([aChat('a')], { 'GET /specs/tree': specTree(aSpec('specs/x.md', 'Rails'), aSpec('specs/y.md', 'Docs')) });
+    const server = serveChats([aChat('a')], { 'GET /specs/tree': specTree(aSpec('specs/x.md', { title: 'Rails' }), aSpec('specs/y.md', { title: 'Docs' })) });
     server.state.messages.a = [message('user', 'Hello', { focused_spec: 'specs/x.md' })];
     server.state.busy = 'a';
     server.state.waiting = [{ id: 'w', thread: 'a', text: 'shorten it', focused_spec: 'specs/y.md', sent: '' }];
@@ -460,7 +461,7 @@ describe('the page', () => {
   });
 
   it('asks before the messages are deleted', async () => {
-    const server = serveChats([aChat('a', 'Rail')], { 'DELETE /agent/messages': { status: 'ok' } });
+    const server = serveChats([aChat('a', 'Rail')], { 'DELETE /agent/messages': { status: 'cleared' } });
     server.state.messages.a = [message('user', 'Hello'), message('assistant', 'Hi')];
     await page();
     await press('More for “Rail”');

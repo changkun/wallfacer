@@ -235,7 +235,7 @@ describe('the chats', () => {
   });
 
   it('wait for the note of an answer that was stopped', async () => {
-    const server = serveChats([aChat('a')], { 'POST /agent/messages/interrupt': { status: 'ok' } });
+    const server = serveChats([aChat('a')], { 'POST /agent/messages/interrupt': { status: 'interrupted' } });
     const chats = open();
     await settle();
     await chats.send('a', text('first'));

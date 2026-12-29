@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
-import { alerts, control, FakeStream, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, textsIn, wordsOf } from '../../../tests/page';
+import { alerts, control, FakeStream, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, textsIn, wordsOf, type Answers } from '../../../tests/page';
 import { aChat } from '../../../tests/chat';
-import { aThread, keepingComments, said } from '../../../tests/comments';
+import { aThread, commentsOnTask, said } from '../../../tests/comments';
 import { aFile, aKept, drop, keeping, listed } from '../../../tests/files';
 import { settingsWith } from '../../../tests/models';
 import { aTask, historyOf, toTask } from '../../../tests/task';
 import type { TaskEvent, TaskRecord } from '../../api/types';
+import type { CommentThread, EventType } from '../../api/types.gen';
 import { useChatStore } from '../../chat/chats';
 import { useConfigStore } from '../../stores/config';
 import { useTaskStore } from '../../stores/tasks';
@@ -27,21 +28,19 @@ const actions = () => [...document.querySelectorAll('.side__actions button')].ma
 const fact = (name: string) => [...document.querySelectorAll('dt')].find((d) => d.textContent === name)?.nextElementSibling?.textContent?.replace(/\s+/g, ' ').trim();
 
 let id = 0;
-const event = (event_type: string, data: unknown, created_at = '2026-12-25T10:00:00Z') => ({ id: ++id, task_id: 't1', event_type, data, created_at }) as unknown as TaskEvent;
+const event = (event_type: EventType, data: unknown, created_at = '2026-12-25T10:00:00Z'): TaskEvent => ({ id: ++id, task_id: 't1', event_type, data, created_at });
 const PATCH = 'diff --git a/greeting.go b/greeting.go\n--- a/greeting.go\n+++ b/greeting.go\n@@ -1,2 +1,2 @@\n package main\n-old\n+new\n';
 
 /** Shows the dialog as a page does, which keeps the tab. */
-async function open(over: Partial<TaskRecord> = {}, answers: Record<string, unknown> = {}, tab = '') {
-  const task = aTask({ status: 'waiting', turns: 1, session_id: 's', ...over } as never) as TaskRecord;
+async function open<Call extends string>(over: Partial<TaskRecord> = {}, answers?: Answers<Call>, tab = '') {
+  const task = aTask({ status: 'waiting', turns: 1, session_id: 's', ...over });
   const store = useTaskStore();
   store.put(task);
-  const at = `/tasks/${task.id}`;
-  const events = answers[`GET ${at}/events`] ?? [];
   const server = serve({
-    [`GET ${at}/spans`]: { spans: [] }, [`GET ${at}/turn-usage`]: [], [`GET ${at}/commits`]: [], [`GET ${at}/comments`]: { threads: [] },
-    [`GET ${at}/diff`]: { diff: '', behind_counts: {} }, [`GET ${at}/oversight`]: { status: 'pending' }, [`GET ${at}/pr`]: { repository: '', branch: '', offered: false, pull_request: null }, [`GET ${at}/shipping`]: { ways: [] }, [`GET ${at}/review/transcript`]: { session_id: '', running: false, forks: [] },
-    ...answers, [`GET ${at}/events`]: Array.isArray(events) ? historyOf(events as TaskEvent[]) : events,
-  });
+    'GET /tasks/{id}/spans': { spans: [] }, 'GET /tasks/{id}/turn-usage': [], 'GET /tasks/{id}/commits': [], 'GET /tasks/{id}/comments': { threads: [] },
+    'GET /tasks/{id}/diff': { diff: '', behind_counts: {} }, 'GET /tasks/{id}/oversight': { status: 'pending' }, 'GET /tasks/{id}/pr': { repository: '', branch: '', offered: false, pull_request: null }, 'GET /tasks/{id}/shipping': { ways: [] }, 'GET /tasks/{id}/review/transcript': { session_id: '', running: false, forks: [] },
+    'GET /tasks/{id}/events': historyOf([]),
+  }, answers);
   const close = vi.fn();
   const { router } = await show(defineComponent(() => {
     const shown = ref(tab);
@@ -185,7 +184,7 @@ describe('the open task', () => {
     ];
     await open({
       status: 'backlog', turns: 0, retry_history: [{ retired_at: '2026-12-25T11:00:00Z', prompt: 'P', status: 'failed', turns: 2, cost_usd: 0 }],
-    } as never, { 'GET /tasks/t1/events': events });
+    }, { 'GET /tasks/t1/events': historyOf(events) });
     expect(says()).not.toContain('An old answer');
     await press('Verification');
     expect(says()).not.toContain('An old report');
@@ -272,7 +271,7 @@ describe('the open task', () => {
   });
 
   it('offers to take it out of the trash, and nothing else', async () => {
-    const { server } = await open({ status: 'done', deleted_at: '2026-12-20T10:00:00Z', purge_at: '2026-12-27T10:00:00Z' } as never, { 'PATCH /tasks/t1': aTask({ status: 'done' }) });
+    const { server } = await open({ status: 'done', deleted_at: '2026-12-20T10:00:00Z', purge_at: '2026-12-27T10:00:00Z' }, { 'PATCH /tasks/t1': aTask({ status: 'done' }) });
     expect(says()).toMatch(/In the trash since Dec 20, .*, and gone for good after Dec 27/);
     expect(actions()).toEqual(['Restore']);
     await press('Restore');
@@ -340,7 +339,7 @@ describe('what the agent said', () => {
   const answered = [event('output', { result: 'It greets **you**.', stop_reason: 'end_turn' })];
 
   it('stands above the field for the next message, which goes to the agent', async () => {
-    const { server } = await open({}, { 'GET /tasks/t1/events': answered, 'POST /tasks/t1/feedback': aTask({ status: 'in_progress' }) });
+    const { server } = await open({}, { 'GET /tasks/t1/events': historyOf(answered), 'POST /tasks/t1/feedback': { status: 'ok' } });
     expect(document.querySelector('.overview__answer strong')?.textContent).toBe('you');
     expect((control('Send') as HTMLButtonElement).disabled).toBe(true);
     await fill(document.querySelector('[aria-label="Message to the agent"]')!, 'Shorter, please');
@@ -350,8 +349,8 @@ describe('what the agent said', () => {
 
   it('is not said twice when it is the error', async () => {
     const error = 'API Error: overloaded';
-    await open({ status: 'failed', failure_category: 'agent_error' } as never, {
-      'GET /tasks/t1/events': [event('output', { result: error }), event('error', { error })],
+    await open({ status: 'failed', failure_category: 'agent_error' }, {
+      'GET /tasks/t1/events': historyOf([event('output', { result: error }), event('error', { error })]),
     });
     expect(says()).toContain('The agent reported an error');
     expect(says().split(error)).toHaveLength(2);
@@ -475,11 +474,11 @@ describe('messages of other tasks', () => {
 
   it('are in the history, with what the agent wrote itself', async () => {
     const at = { kind: 'task', task: 't3', name: 'Rename the store' };
-    await open({}, { 'GET /tasks/t1/events': [
+    await open({}, { 'GET /tasks/t1/events': historyOf([
       event('letter', { id: 'm2', to: at, asks: true, text: 'Is it Find now?' }), event('letter', { id: 'm2', to: at, asks: true, text: 'Is it Find now?' }),
       event('message', { id: 'm3', from: at, answers: 'm2', text: 'It is.' }), event('letter', { id: 'm4', to: { kind: 'task', task: 't4567890a' }, text: 'Thanks' }),
       event('message', { id: 'm5', from: { kind: 'wallfacer' }, text: 'It was cancelled.' }),
-    ] }, 'events');
+    ]) }, 'events');
     const said = [...document.querySelectorAll('.history li:not(.history__day) > div')].map((d) => d.textContent!.replace(/\s+/g, ' ').trim());
     expect(said).toEqual([
       'Message from WallfacerIt was cancelled.', 'The agent wrote to Task t4567890Thanks', 'Answer from Rename the storeIt is.', 'The agent asked Rename the storeIs it Find now?',
@@ -508,8 +507,8 @@ describe('a task that goes on after its work has landed', () => {
 });
 
 describe('the changes', () => {
-  const changed = (...threads: Parameters<typeof keepingComments>[1] & {}) => ({
-    'GET /tasks/t1/diff': { diff: PATCH, behind_counts: {} }, 'POST /tasks/t1/feedback': aTask({ status: 'in_progress' }), ...keepingComments('/tasks/t1', threads),
+  const changed = (...threads: CommentThread[]) => ({
+    'GET /tasks/t1/diff': { diff: PATCH, behind_counts: {} }, 'POST /tasks/t1/feedback': { status: 'ok' }, ...commentsOnTask(threads),
   });
   const cards = () => [...document.querySelectorAll('.comment')].map(textsIn);
 
@@ -603,11 +602,11 @@ describe('the changes', () => {
 
 describe('the verification', () => {
   it('shows what the test found', async () => {
-    await open({ last_test_result: 'fail', criteria: 'It greets' } as never, {
-      'GET /tasks/t1/events': [
+    await open({ last_test_result: 'fail', criteria: 'It greets' }, {
+      'GET /tasks/t1/events': historyOf([
         event('span_start', { phase: 'agent_turn', label: 'implementation_1' }), event('output', { result: 'The work' }),
         event('span_start', { phase: 'agent_turn', label: 'test_2' }), event('output', { result: 'It does not greet' }),
-      ],
+      ]),
     }, 'verification');
     expect(says()).toContain('Failed');
     expect(document.querySelector('.verification__report')!.textContent).toContain('It does not greet');
@@ -616,7 +615,7 @@ describe('the verification', () => {
   });
 
   it('shows how a review ended, and what was said in it', async () => {
-    await open({ review_outcome: 'attacks', review_unresolved: 1, review_headline: 'An empty name is not handled' } as never, {
+    await open({ review_outcome: 'attacks', review_unresolved: 1, review_headline: 'An empty name is not handled' }, {
       'GET /tasks/t1/review/transcript': {
         session_id: 'r', running: false, config: { forks: 1, max_rounds: 3, cost_cap: 0, author: 'openai', critics: ['openai'] },
         outcome: { termination: 'max-turn', total_attacks: 2, by_status: {}, wall_seconds: 90, tokens: 1200 },
@@ -645,7 +644,7 @@ describe('beside the task', () => {
     await open({
       model_override: 'claude-opus-4-6', branch_name: 'task/1', worktree_paths: { '/home/me/greeting': '/w' }, tags: ['priority:high'],
       usage: { input_tokens: 1000, output_tokens: 2000, cache_read_input_tokens: 9000, cache_creation_input_tokens: 0, cost_usd: 1.5 },
-    } as never);
+    });
     expect(fact('Model')).toBe('Opus 4.6');
     expect(fact('Tokens')).toMatch(/^10k in, 9k cached\s*2k out$/);
     expect(fact('Cost')).toBe('$1.50');
@@ -676,11 +675,11 @@ describe('the budget of a task', () => {
 describe('the history', () => {
   it('is told day by day, the latest first, with earlier attempts', async () => {
     const now = new Date();
-    await open({ retry_history: [{ retired_at: now.toISOString(), prompt: 'P', status: 'failed', result: 'Half of it', turns: 2, cost_usd: 0.5, failure_category: 'timeout' }] } as never, {
-      'GET /tasks/t1/events': [
+    await open({ retry_history: [{ retired_at: now.toISOString(), prompt: 'P', status: 'failed', result: 'Half of it', turns: 2, cost_usd: 0.5, failure_category: 'timeout' }] }, {
+      'GET /tasks/t1/events': historyOf([
         event('state_change', { from: '', to: 'backlog', trigger: 'user' }, `${now.getFullYear()}-12-01T10:00:00Z`),
         event('message', { id: 'm1', from: { kind: 'person' }, text: 'Shorter' }, `${now.getFullYear()}-12-03T10:00:00Z`),
-      ],
+      ]),
     }, 'events');
     expect([...document.querySelectorAll('.history__day')].map((d) => d.textContent)).toEqual(['Dec 3', 'Dec 1']);
     expect([...document.querySelectorAll('.history li:not(.history__day) > div')].map((d) => d.textContent!.trim())).toEqual(['Message to the agentShorter', 'Created']);
@@ -691,7 +690,7 @@ describe('the history', () => {
 describe('a message in the history', () => {
   it('has its files, also when there are two without a text', async () => {
     const message = (id: string, name: string) => event('message', { id, from: { kind: 'person' }, text: '', files: [aKept(id, name)] });
-    await open({}, { 'GET /tasks/t1/events': [message('m1', 'a.txt'), message('m2', 'b.txt')] }, 'events');
+    await open({}, { 'GET /tasks/t1/events': historyOf([message('m1', 'a.txt'), message('m2', 'b.txt')]) }, 'events');
     expect(listed('Files that came with the message')).toEqual(['b.txt', 'a.txt']);
   });
 });

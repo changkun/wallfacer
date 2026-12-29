@@ -68,8 +68,7 @@ test('the browser shows it while the person looks at something else, and the ser
 const FAILED = { ...NOTICE, title: 'add a parser', text: 'The task failed · parser', path: '/board?task=t1', workspace: 'w2' };
 
 test('work of another workspace is opened there', async () => {
-  const answers: Record<string, unknown> = { 'POST /api/workspaces/w2/open': new Refusal(500, 'The folder is gone.') };
-  const server = serve(answers);
+  const server = serve({ 'POST /api/workspaces/w2/open': new Refusal(500, 'The folder is gone.') });
   useOpenWorkspaceStore().state = aWorkspace('w1', ['/src/site']);
   const { router } = await show(Page, { pinia, at: '/board' });
   await say(FAILED);
@@ -77,7 +76,7 @@ test('work of another workspace is opened there', async () => {
   expect(document.body.textContent).toContain('The page was not opened. The folder is gone.');
   expect(router.currentRoute.value.fullPath).toBe('/board');
 
-  answers['POST /api/workspaces/w2/open'] = aWorkspace('w2', ['/src/parser']);
+  server.answers({ 'POST /api/workspaces/w2/open': aWorkspace('w2', ['/src/parser']) });
   await say({ ...FAILED, id: 'n2' });
   await press('Open');
   expect(useOpenWorkspaceStore().id).toBe('w2');
@@ -105,8 +104,7 @@ test('nobody is told what happens on the page that they look at', async () => {
 test('the server hears that somebody is there when they use the page, and not from an open page alone', async () => {
   const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
   const passes = (ms: number) => clock.mockReturnValue(performance.now() + ms);
-  const answers: Record<string, unknown> = { 'POST /api/notices/used': new Refusal(503, 'The server is stopping.') };
-  const server = serve(answers);
+  const server = serve({ 'POST /api/notices/used': new Refusal(503, 'The server is stopping.') });
   const said = () => server.sent('POST /api/notices/used').length;
   const use = async (kind: string) => { document.body.dispatchEvent(new Event(kind, { bubbles: true })); await settle(); };
   const open = ref(true);
@@ -118,7 +116,7 @@ test('the server hears that somebody is there when they use the page, and not fr
   await use('pointermove');
   expect(said()).toBe(1);
   // It did not arrive, so the next one says it again.
-  answers['POST /api/notices/used'] = {};
+  server.answers({ 'POST /api/notices/used': null });
   await use('input');
   expect(said()).toBe(2);
   await use('wheel');

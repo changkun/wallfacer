@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
 import { Board, shape } from '../../tests/excalidraw';
-import { alerts, connection, control, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { alerts, connection, control, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, WithHeaders } from '../../tests/page';
 import { hasOther, versionsOf, withoutDeleted, type Shape } from './merge';
 import WhiteboardPage from './WhiteboardPage.vue';
 
@@ -24,19 +24,24 @@ const workspace = (id: string) => {
 const stored = (id = open) => (JSON.parse(boards[id] || '{"elements":[]}') as { elements: Shape[] }).elements.map((s) => s.id).sort();
 const elsewhere = (...shapes: Shape[]) => { boards[open] = JSON.stringify({ elements: shapes, appState: { viewBackgroundColor: 'white' } }); };
 
-/** The drawing of a workspace, at the address where the server has it. */
-const board = (at: string, id: () => string) => ({
-  [`GET ${at}/whiteboards`]: { drawings: [{ id: 'first', name: 'Drawing 1' }] },
-  [`GET ${at}/whiteboards/first`]: () => new Response(boards[id()] ?? '', { headers: { ETag: version(boards[id()] ?? '') } }),
-  [`PUT ${at}/whiteboards/first`]: (body: unknown) => {
+const DRAWINGS = '/api/o/local/w/{workspace}/whiteboards';
+/** The drawing of each workspace, whichever is open. */
+const board = {
+  [`GET ${DRAWINGS}`]: { drawings: [{ id: 'first', name: 'Drawing 1' }] },
+  [`GET ${DRAWINGS}/first`]: (_: unknown, url: URL) => {
+    const text = boards[url.pathname.split('/')[5]] ?? '';
+    return new Response(text, { headers: { ETag: version(text) } });
+  },
+  [`PUT ${DRAWINGS}/first`]: (body: unknown, url: URL) => {
     if (refusal instanceof Error) throw refusal;
     if (refusal) return refusal;
+    const id = url.pathname.split('/')[5];
     const { headers } = server.calls.at(-1)!;
-    if (headers['If-Match'] && headers['If-Match'] !== version(boards[id()] ?? '')) return new Refusal(409, 'It was changed.', 'drawing_changed');
-    boards[id()] = JSON.stringify(body);
-    return Response.json({ status: 'ok' }, { headers: { ETag: version(boards[id()]) } });
+    if (headers['If-Match'] && headers['If-Match'] !== version(boards[id] ?? '')) return new Refusal(409, 'It was changed.', 'drawing_changed');
+    boards[id] = JSON.stringify(body);
+    return new WithHeaders({ status: 'ok' }, { ETag: version(boards[id]) });
   },
-});
+};
 
 beforeEach(() => {
   pinia = stores();
@@ -45,7 +50,7 @@ beforeEach(() => {
   refusal = null;
   workspace('one');
   elsewhere(shape('a'), shape('b'));
-  server = serve({ ...board('', () => open), ...board('/api/o/local/w/one', () => 'one'), ...board('/api/o/local/w/two', () => 'two') });
+  server = serve(board);
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], shouldAdvanceTime: true, advanceTimeDelta: 1 });
 });
 const shown = ref(true);
@@ -218,22 +223,20 @@ describe('a drawing', () => {
   });
 
   it('says why it cannot be loaded, and shows no empty canvas', async () => {
-    const answers = { ...board('', () => 'one'), 'GET /whiteboards/first': (): unknown => new Refusal(500, 'The file cannot be read.') };
-    serve(answers);
+    server.answers({ 'GET /whiteboards/first': new Refusal(500, 'The file cannot be read.') });
     shown.value = true;
     const before = Board.last;
     await show(Page, { pinia, at: '/whiteboard' });
     await quiet();
     expect(alerts()[0]).toContain('The drawing could not be loaded. The file cannot be read.');
     expect(Board.last).toBe(before);
-    answers['GET /whiteboards/first'] = () => new Response('');
+    server.answers({ 'GET /whiteboards/first': () => new Response('') });
     await press('Try again');
     await vi.waitFor(() => { if (Board.last === before) throw new Error('not opened'); });
   });
 
   it('opens by itself when the server is back', async () => {
-    const answers = { ...board('', () => 'one'), 'GET /whiteboards/first': (): unknown => gone() };
-    serve(answers);
+    server.answers({ 'GET /whiteboards/first': gone });
     shown.value = true;
     const before = Board.last;
     await show(Page, { pinia, at: '/whiteboard' });
@@ -241,7 +244,7 @@ describe('a drawing', () => {
     await quiet();
     expect(document.body.textContent).toContain('The drawing could not be loaded.');
     expect(alerts()).toEqual([]);
-    answers['GET /whiteboards/first'] = () => new Response('');
+    server.answers({ 'GET /whiteboards/first': () => new Response('') });
     await connection('back');
     await vi.waitFor(() => { if (Board.last === before) throw new Error('not opened'); });
   });

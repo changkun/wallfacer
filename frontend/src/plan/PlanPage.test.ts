@@ -3,8 +3,8 @@ import type { GraphNode, SpecNode } from '../api/types';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
-import { theText } from '../../tests/files';
-import { alerts, connection, control, FakeStream, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
+import { notText, theText } from '../../tests/files';
+import { alerts, connection, control, FakeStream, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, together, wordsOf, type Answers, type Said } from '../../tests/page';
 import { aSpec, aTree } from '../../tests/specs';
 import { aPage, aPull, work } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
@@ -24,7 +24,6 @@ const TRANSITION = 'POST /specs/transition';
 
 let pinia: ReturnType<typeof stores>;
 let server: ReturnType<typeof serve>;
-let answers: Record<string, unknown>;
 let files: Record<string, string | Refusal>;
 beforeEach(() => {
   localStorage.setItem('wallfacer-spec-expanded', JSON.stringify(['__track__other', `${WS}__track__other`, `${LIB}__track__other`]));
@@ -34,8 +33,8 @@ beforeEach(() => {
 });
 
 /** Opens the plan on these specs, with a server that knows them. */
-async function open(folders: Record<string, SpecNode[]>, at = '/plan', more: Record<string, unknown> = {}, roadmaps: string[] = []) {
-  answers = {
+async function open<Call extends string>(folders: Record<string, SpecNode[]>, at = '/plan', more?: Answers<Call>, roadmaps: string[] = []) {
+  server = serve({
     'GET /specs/tree': aTree(folders, roadmaps),
     'GET /comments': { threads: [] },
     'GET /graph': { nodes: [], edges: [], critical_path: [], blocked: [] },
@@ -48,9 +47,7 @@ async function open(folders: Record<string, SpecNode[]>, at = '/plan', more: Rec
     },
     'GET /api/me': null,
     'GET /shipping': aPage({ repositories: [] }),
-    ...more,
-  };
-  server = serve(answers);
+  }, more);
   openWorkspace('one', Object.keys(folders));
   useTaskStore().tasks = [];
   return show(Page, { pinia, at });
@@ -216,7 +213,7 @@ describe('the text', () => {
   });
 
   it('a file that is no text says so', async () => {
-    await open({ [WS]: [] }, '/plan?spec=specs/wide.md', { 'GET /explorer/file': Response.json({ binary: true, size: 2048 }, { headers: { 'X-File-Binary': 'true', 'X-File-Size': '2048' } }) });
+    await open({ [WS]: [] }, '/plan?spec=specs/wide.md', { 'GET /explorer/file': notText(2048) });
     expect(alerts()[0]).toContain('The spec could not be opened. The file is not text in UTF-8.');
     expect(text()).not.toContain('object');
   });
@@ -242,7 +239,7 @@ describe('what comes next', () => {
 
   it('a draft is validated, in its folder', async () => {
     await open(one({ status: 'drafted' }), at, { [TRANSITION]: {} });
-    answers['GET /specs/tree'] = aTree(one({ status: 'validated' }, { dispatchable: true }));
+    server.answers({ 'GET /specs/tree': aTree(one({ status: 'validated' }, { dispatchable: true })) });
     await press('Validate');
     expect(server.sent(TRANSITION)).toEqual([{ action: 'validate', workspace: WS, path: 'specs/a.md' }]);
     expect(control('Dispatch')).toBeTruthy();
@@ -349,7 +346,7 @@ describe('what comes next', () => {
 
   it('a spec that may be stale shows the files and both answers', async () => {
     await open(one({ status: 'complete' }), at, {
-      'GET /specs/stale-candidates': { candidates: [{ path: 'specs/a.md', title: 'Alpha', files: ['src/cart.ts'] }] }, [TRANSITION]: {},
+      'GET /specs/stale-candidates': { candidates: [{ path: 'specs/a.md', files: ['src/cart.ts'], reason: '1 file has changed' }] }, [TRANSITION]: {},
     });
     expect(control('src/cart.ts').getAttribute('href')).toBe(`/files?file=${WS}/src/cart.ts`);
     await press('Mark as stale');
@@ -358,10 +355,10 @@ describe('what comes next', () => {
 
   it('everything that was missing is loaded when the server is back', async () => {
     let up = false;
-    const whenUp = (answer: unknown) => () => (up ? answer : gone());
+    const whenUp = <T>(answer: T) => () => (up ? answer : gone());
     await open(one({ status: 'complete' }), at, {
       'GET /specs/tree': whenUp(aTree(one({ status: 'complete' }))),
-      'GET /specs/stale-candidates': whenUp({ candidates: [{ path: 'specs/a.md', title: 'Alpha', files: ['src/cart.ts'] }] }),
+      'GET /specs/stale-candidates': whenUp({ candidates: [{ path: 'specs/a.md', files: ['src/cart.ts'], reason: '1 file has changed' }] }),
     });
     await connection('away');
     expect(document.body.textContent).toContain('The specs could not be loaded.');
@@ -532,8 +529,8 @@ describe('what comes next', () => {
     ],
     edges: [], critical_path: [], blocked: ['task:later'],
   };
-  const start = async (more: Record<string, unknown> = {}) => {
-    const shown = await open({ [WS]: [aSpec('specs/a.md', { title: 'Alpha', status: 'drafted' })] }, '/plan', { 'GET /graph': GRAPH, ...more });
+  const start = async <Call extends string>(more?: Answers<Call>) => {
+    const shown = await open({ [WS]: [aSpec('specs/a.md', { title: 'Alpha', status: 'drafted' })] }, '/plan', together({ 'GET /graph': GRAPH }, more));
     useTaskStore().replace(TASKS);
     await settle();
     return shown;
@@ -597,7 +594,7 @@ describe('what comes next', () => {
 
 describe('finished specs whose code has changed', () => {
   const folder = { [WS]: ['a', 'b', 'c'].map((n) => aSpec(`specs/${n}.md`, { title: `Spec ${n}`, status: n === 'c' ? 'drafted' : 'complete' })) };
-  const both = { candidates: ['a', 'b'].map((n) => ({ path: `specs/${n}.md`, title: `Spec ${n}`, files: ['src/cart.ts'] })) };
+  const both = { candidates: ['a', 'b'].map((n) => ({ path: `specs/${n}.md`, files: ['src/cart.ts'] })) };
   const only = () => control(/^2 finished specs/);
   beforeEach(() => { localStorage.setItem('wallfacer-spec-filter', 'drafted'); });
 
@@ -614,7 +611,7 @@ describe('finished specs whose code has changed', () => {
   });
 
   it('are kept as they are, all at once, after a question', async () => {
-    let found: unknown = both;
+    let found: Said<'GET /specs/stale-candidates'> = both;
     await open(folder, '/plan', { 'GET /specs/stale-candidates': () => found, 'POST /specs/dismiss-stale-candidates': () => { found = { candidates: [] }; return { dismissed: 2 }; } });
     only().click();
     await settle();
@@ -628,7 +625,7 @@ describe('finished specs whose code has changed', () => {
   });
 
   it('say nothing while there are none, and why when they cannot be found', async () => {
-    let answer: unknown = { candidates: [] };
+    let answer: Said<'GET /specs/stale-candidates'> = { candidates: [] };
     await open(folder, '/plan', { 'GET /specs/stale-candidates': () => answer });
     expect(document.querySelector('.outdated')).toBeNull();
     answer = new Refusal(500, 'The history cannot be read.');
@@ -652,7 +649,7 @@ describe('a plan without specs', () => {
     await open({ [WS]: [] }, '/plan', { 'GET /specs/tree': new Refusal(500, 'The folder cannot be read.') });
     expect(document.body.textContent).not.toContain('A spec says what should happen');
     expect(alerts()[0]).toContain('The specs could not be loaded. The folder cannot be read.');
-    answers['GET /specs/tree'] = aTree({ [WS]: [aSpec('specs/a.md', { title: 'Alpha' })] });
+    server.answers({ 'GET /specs/tree': aTree({ [WS]: [aSpec('specs/a.md', { title: 'Alpha' })] }) });
     await press('Try again');
     expect(row('Alpha')).toBeTruthy();
   });

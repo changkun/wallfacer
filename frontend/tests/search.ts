@@ -6,8 +6,9 @@ import type { Entry as Note } from '../src/notes/server';
 import CommandPalette from '../src/shell/CommandPalette.vue';
 import { useTaskStore } from '../src/stores/tasks';
 import { useUiStore } from '../src/stores/ui';
-import { aChat, aSpec, serveChats, specTree } from './chat';
-import { fill, openWorkspace, settle, show, stores } from './page';
+import { aChat, serveChats, specTree } from './chat';
+import { fill, openWorkspace, settle, show, stores, together, type Answers } from './page';
+import { aSpec } from './specs';
 import { aTask } from './task';
 
 const at = (day: number) => `2026-09-${String(day).padStart(2, '0')}T10:00:00Z`;
@@ -36,11 +37,11 @@ export const TASKS = [
 ];
 
 /** Answers can be replaced and added, as for serve(). */
-export async function openSearch({ tasks = TASKS, chats = [chat('one', 'Names of the parts', 3)], answers = {}, busy = '', seed = '', workspace = 'one' }: {
-  tasks?: Task[]; chats?: ChatSession[]; answers?: Record<string, unknown>; busy?: string; seed?: string; workspace?: string;
+export async function openSearch<Call extends string>({ tasks = TASKS, chats = [chat('one', 'Names of the parts', 3)], answers, busy = '', seed = '', workspace = 'one' }: {
+  tasks?: Task[]; chats?: ChatSession[]; answers?: Answers<Call>; busy?: string; seed?: string; workspace?: string;
 } = {}) {
   const pinia = stores();
-  const server = serveChats(chats, {
+  const server = serveChats(chats, together({
     'GET /tasks/search': [],
     'GET /api/docs-search': [],
     'GET /notes': { notes: [] },
@@ -48,9 +49,8 @@ export async function openSearch({ tasks = TASKS, chats = [chat('one', 'Names of
     'GET /files': { files: ['app/style.css', 'app/artifacts/week.html'] },
     'GET /api/flows': FLOWS,
     'GET /api/agents': AGENTS,
-    'GET /specs/tree': specTree(aSpec('specs/a.md', 'Alpha')),
-    ...answers,
-  });
+    'GET /specs/tree': specTree(aSpec('specs/a.md', { title: 'Alpha' })),
+  }, answers));
   server.state.busy = busy;
   openWorkspace(workspace);
   useTaskStore().replace(tasks);
