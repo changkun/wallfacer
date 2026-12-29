@@ -14,11 +14,13 @@ import (
 // StreamTasks sends the tasks of the workspace and every change to them as
 // server-sent events. It ends when the workspace is deleted.
 //
+//	parts         the parts of the tasks in the snapshot that follows, see store.Part
 //	snapshot      all live tasks, with include_archived=true the archived ones
 //	              too
 //	task-updated  a task as it is now: created, changed, archived, taken out of
 //	              the archive or restored
-//	task-deleted  {"id"} of a task that was deleted
+//	part-updated  a part of a task as it is now
+//	task-deleted  {"id"} of a task or a part that was deleted
 //	counts        how many tasks are at work and waiting in every workspace of
 //	              the viewer, this one included
 //	previews      the previews of the workspace, all of them

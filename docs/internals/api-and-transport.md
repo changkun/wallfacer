@@ -181,9 +181,11 @@ A page that takes nothing for 20 seconds loses its connection. One slow stream h
 
 | Event | When | Data |
 |---|---|---|
+| `parts` | right before each `snapshot`, without an `id` | the [parts](data-and-storage.md#parts) of the tasks in it, which are tasks with `kind: "part"` |
 | `snapshot` | at the start, and when the changes since the last event are not known | all live tasks; with `include_archived=true` the archived ones too |
 | `task-updated` | a task was created, changed, archived or restored | the whole task |
-| `task-deleted` | a task was deleted | its `id` |
+| `part-updated` | a part was created or changed, or its task was archived or restored | the whole part |
+| `task-deleted` | a task or a part was deleted | its `id` |
 | `counts` | at the start, and when a number changes in any workspace | how many tasks run and wait in every workspace that the caller may see and that has such tasks |
 | `previews` | at the start, and when one starts, changes or ends | all [previews](preview.md) of the workspace |
 | `projects` | at the start, and when one is made or changed | all [projects](workspaces-and-config.md#projects) of the workspace |
