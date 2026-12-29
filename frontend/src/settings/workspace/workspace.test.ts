@@ -330,7 +330,8 @@ it('says how many specs a deleted workspace takes along, without those that anot
 
 it('never takes the last folder away', async () => {
   await settings('workspace');
-  expect((control('Remove /Users/me/site') as HTMLButtonElement).disabled).toBe(true);
+  expect(control('Add folder')).toBeTruthy();
+  expect(() => control('Remove /Users/me/site')).toThrow();
 });
 
 it('asks before a workspace is deleted, and then leaves its page', async () => {

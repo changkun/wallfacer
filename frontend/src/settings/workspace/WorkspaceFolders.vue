@@ -37,15 +37,17 @@ function added() {
     <div v-for="path in workspace.folders" :key="path" class="row folder">
       <AppIcon name="folder" :size="14" />
       <span class="folder__path path-line" :title="path">{{ shortPath(path) }}</span>
+      <!-- A workspace keeps its last folder. -->
       <button
-        type="button" class="icon-btn sm" :aria-label="`Remove ${path}`" :disabled="busy('folders') || workspace.folders.length === 1"
-        :title="workspace.folders.length === 1 ? 'A workspace needs at least one folder' : 'Remove from workspace'"
+        v-if="workspace.folders.length > 1" type="button" class="icon-btn sm" :aria-label="`Remove ${path}`" title="Remove from workspace" :disabled="busy('folders')"
         @click="kept(path) ? asking = path : remove(path)"
       ><AppIcon name="close" :size="13" /></button>
       <div v-if="asking === path" class="folder__ask" role="alert">
         <span>{{ plural(kept(path), 'spec') }} in the app will be hidden until you add the folder again.</span>
-        <button type="button" class="btn quiet" @click="asking = ''">Cancel</button>
-        <button type="button" class="btn" :disabled="busy('folders')" @click="remove(path)">Remove</button>
+        <span class="folder__do">
+          <button type="button" class="btn quiet" @click="asking = ''">Cancel</button>
+          <button type="button" class="btn" :disabled="busy('folders')" @click="remove(path)">Remove</button>
+        </span>
       </div>
     </div>
     <NewFolder v-if="adding" :workspace="workspace" @added="added" />
@@ -76,7 +78,13 @@ function added() {
   color: var(--ink-2);
   font-size: var(--fs-sm);
 }
-.folder__ask > span {
+.folder__ask > :first-child {
   flex: 1 1 200px;
+}
+.folder__do {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
 }
 </style>

@@ -44,6 +44,7 @@ onMounted(() => field.value?.focus());
 }
 .new-folder__do {
   display: flex;
+  align-items: center;
   gap: 8px;
   margin-left: auto;
 }

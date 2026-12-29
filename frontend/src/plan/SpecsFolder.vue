@@ -67,6 +67,7 @@ onMounted(() => field.value?.select());
 /* Where they do not fit beside the field, they go under it together, at its end. */
 .specs-folder__do {
   display: flex;
+  align-items: center;
   gap: 6px;
   margin-left: auto;
 }
