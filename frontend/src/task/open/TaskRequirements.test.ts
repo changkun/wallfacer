@@ -65,6 +65,12 @@ test('without a requirement nothing is set, and afterwards nothing was checked',
   await expect.poll(() => textsIn(document.body)).toBe('Requirements Not checked');
 });
 
+test('a fault that was fixed before the last change is not shown as fixed', async () => {
+  await open([{ ...TEST, old: true }]);
+  expect(rows()).toEqual(['export keeps names with commas Before the last change']);
+  expect(document.querySelector('[aria-label="Failed before the change, passes now"]')).toBeNull();
+});
+
 test('what could not be loaded is not called unchecked', async () => {
   await open(new Refusal(500, 'The file is damaged.'));
   expect(alerts()).toEqual(['The requirements could not be loaded. The file is damaged.Try again']);

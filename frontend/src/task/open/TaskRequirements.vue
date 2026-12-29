@@ -52,7 +52,7 @@ const outputsOf = (r: Requirement) => (r.before ? [{ title: 'Before the change',
                 <span v-else class="requirement__kind"><AppIcon :name="ICON[r.by]" :size="14" /></span>
                 <span class="requirement__says">{{ plainText(r.says) }}<span v-if="r.why" class="requirement__why">{{ plainText(r.why) }}</span></span>
                 <span class="requirement__state">
-                  <span v-if="r.before" class="requirement__fixed" role="img" aria-label="Failed before the change, passes now">
+                  <span v-if="r.before && !r.old" class="requirement__fixed" role="img" aria-label="Failed before the change, passes now">
                     <StateGlyph glyph="failed" label="" :size="13" /><AppIcon name="forward" :size="11" /><StateGlyph glyph="done" label="" :size="13" />
                   </span>
                   {{ r.old ? 'Before the last change' : EVIDENCE[r.by] }}
