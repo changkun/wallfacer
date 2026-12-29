@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { CalendarAccount, CalendarSettings } from '../api/types';
 import { useDialogStore } from '../ui/dialog';
 import { useToastStore } from '../ui/toast';
-import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textIn, type Answers } from '../../tests/page';
+import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textIn, textsIn, type Answers } from '../../tests/page';
 import SettingsPage from './SettingsPage.vue';
 
 const NOTHING: CalendarSettings = { accounts: [], mac: false, google: { has_secret: false } };
@@ -25,6 +25,8 @@ async function open<Call extends string>(first: CalendarSettings | Refusal, answ
   await show(SettingsPage, { pinia: stores(), at: '/settings?tab=calendars' });
   return { server, now };
 }
+/** What stands in each row of a card. */
+const rowsOf = (card: string) => [...document.querySelectorAll(`[aria-label="${card}"] .row`)].map(textsIn);
 const text = () => document.body.textContent!.replace(/\s+/g, ' ');
 const connect = (what: string) => press(`Connect ${what}`);
 const offered = (what: string) => [...document.querySelectorAll('button')].some((b) => b.getAttribute('aria-label') === `Connect ${what}`);
@@ -39,27 +41,27 @@ async function later() {
 it('connects the calendar at an address, and forgets the address', async () => {
   const { server, now } = await open(NOTHING, { 'POST /api/calendars/addresses': (): CalendarSettings => (now.is = { ...NOTHING, accounts: [WORK] }) });
   expect(text()).not.toContain('Your calendars');
-  expect((control('Connect calendar URL') as HTMLButtonElement).disabled).toBe(true);
-  await fill(field('URL'), ' https://calendar.example.com/secret.ics ');
-  await connect('calendar URL');
+  expect((control('Connect iCal URL') as HTMLButtonElement).disabled).toBe(true);
+  await fill(field('iCal URL'), ' https://calendar.example.com/secret.ics ');
+  await connect('iCal URL');
   expect(server.sent('POST /api/calendars/addresses')).toEqual([{ address: 'https://calendar.example.com/secret.ics', name: '' }]);
   expect(text()).toContain('URL · calendar.example.com · Synced 5m ago');
-  expect(textIn(field('URL'))).toBe('');
+  expect(textIn(field('iCal URL'))).toBe('');
 });
 
 it('says why an address is not connected, and keeps it to be corrected', async () => {
   await open(NOTHING, { 'POST /api/calendars/addresses': new Refusal(422, 'There is no calendar at this address.') });
-  await fill(field('URL'), 'https://calendar.example.com/x');
-  await connect('calendar URL');
+  await fill(field('iCal URL'), 'https://calendar.example.com/x');
+  await connect('iCal URL');
   expect(alerts()).toEqual(['The calendar was not connected. There is no calendar at this address.']);
-  expect(textIn(field('URL'))).toBe('https://calendar.example.com/x');
+  expect(textIn(field('iCal URL'))).toBe('https://calendar.example.com/x');
 });
 
-it('says before macOS asks what wallfacer does with full access, and waits for the answer', async () => {
+it('says what to allow while macOS asks, and waits for the answer', async () => {
   const { server, now } = await open({ ...NOTHING, mac: true }, {
     'POST /api/calendars/mac': (): CalendarSettings => (now.is = { ...NOTHING, mac: true, connecting: { kind: 'mac' } }),
   });
-  expect(document.querySelector('form')!.previousElementSibling!.textContent).toMatch(/Apple Calendar.*full access/s);
+  expect(rowsOf('Add calendar')).toEqual(['Apple Calendar Connect', 'iCal URL Connect', 'Google account Set up a Google app below first']);
   await connect('Apple Calendar');
   expect(text()).toContain('Allow full access in the macOS dialog');
   await later();
@@ -102,7 +104,7 @@ it('connects Google through an app of the person', async () => {
     'DELETE /api/calendars/connecting': (): CalendarSettings => (now.is = mine),
   });
   expect(offered('Google account')).toBe(false);
-  expect(text()).toContain('after 7 days');
+  expect(control('Steps').getAttribute('href')).toBe('/docs/guide/calendars#a-google-account');
   await fill(field('Client ID'), 'mine');
   await fill(field('Client secret'), 'hush');
   await press('Save');

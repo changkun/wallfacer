@@ -15,16 +15,13 @@ const connecting = useAction(async () => {
 </script>
 
 <template>
-  <form class="row row-stacks" aria-label="Calendar URL" @submit.prevent="connecting.run()">
+  <form class="row row-stacks" aria-label="iCal URL" @submit.prevent="connecting.run()">
     <span class="row-main">
-      <span class="row-title">Calendar URL</span>
+      <span class="row-title">iCal URL</span>
       <span v-if="connecting.error.value" class="row-help calendar-address__wrong" role="alert">{{ connecting.error.value }}</span>
-      <span class="row-help">
-        The iCal address from the settings of your calendar. In Google Calendar: “Secret address in iCal format”.
-      </span>
     </span>
-    <input v-model="address" class="row-end field" type="text" inputmode="url" aria-label="URL" placeholder="https://…/basic.ics" autocomplete="off" spellcheck="false">
-    <button type="submit" class="btn sm" aria-label="Connect calendar URL" :disabled="connecting.busy() || !address.trim()">{{ connecting.busy() ? 'Connecting…' : 'Connect' }}</button>
+    <input v-model="address" class="row-end field" type="text" inputmode="url" aria-label="iCal URL" placeholder="https://…/basic.ics" autocomplete="off" spellcheck="false">
+    <button type="submit" class="btn sm" aria-label="Connect iCal URL" :disabled="connecting.busy() || !address.trim()">{{ connecting.busy() ? 'Connecting…' : 'Connect' }}</button>
   </form>
 </template>
 
