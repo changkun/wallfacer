@@ -116,7 +116,7 @@ ol {
   padding: 0;
   overflow: hidden;
   border-radius: var(--r-sm);
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
   list-style: none;
 }
 li {

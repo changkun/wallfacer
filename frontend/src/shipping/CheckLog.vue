@@ -43,7 +43,7 @@ watch(log.data, async () => {
   padding: 10px 12px;
   overflow: auto;
   border-radius: var(--r-sm);
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
   color: var(--ink-2);
   font: var(--fs-sm) / 1.55 var(--font-mono);
   overscroll-behavior: contain;
