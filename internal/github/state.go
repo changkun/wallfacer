@@ -321,12 +321,3 @@ func (c *Connection) RunsOf(ctx context.Context, repo Repo, tag string) ([]Run, 
 	}
 	return runs, nil
 }
-
-// HasBranch reports whether the repository has the branch.
-func (c *Connection) HasBranch(ctx context.Context, repo Repo, branch string) (bool, error) {
-	err := c.rest(ctx, http.MethodGet, repo.path("/branches/%s", url.PathEscape(branch)), nil, nil)
-	if errors.Is(err, ErrNotFound) {
-		return false, nil
-	}
-	return err == nil, err
-}

@@ -118,18 +118,15 @@ func TestAnAppThatCannotConnect(t *testing.T) {
 }
 
 // answer is what the tests read from the stand-in to see that a token works.
-const answer = "GET /api/v3/repos/octo/tally/branches/main"
+const answer = "GET /api/v3/repos/octo/tally/pulls"
 
 func withBranch(gh *githubtest.Server) {
-	gh.Handle(answer, func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{}`)) })
+	gh.Handle(answer, func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`[]`)) })
 }
 
 func read(t *testing.T, c *github.Connection) error {
 	t.Helper()
-	found, err := c.HasBranch(t.Context(), github.Repo{Owner: "octo", Name: "tally"}, "main")
-	if err == nil && !found {
-		t.Error("the branch was not found")
-	}
+	_, err := c.PullOf(t.Context(), github.Repo{Owner: "octo", Name: "tally"}, "main")
 	return err
 }
 

@@ -31,21 +31,14 @@ func TestARefusalHasOneMeaning(t *testing.T) {
 		{"not done", http.StatusUnprocessableEntity, nil, github.ErrRefused},
 		{"out of order", http.StatusBadGateway, nil, nil},
 	} {
-		gh.Refuse("/api/v3/repos/octo/tally/branches/main", func(w http.ResponseWriter, _ *http.Request) {
+		gh.Refuse("/api/v3/repos/octo/tally/pulls", func(w http.ResponseWriter, _ *http.Request) {
 			for k, v := range answer.header {
 				w.Header().Set(k, v)
 			}
 			w.WriteHeader(answer.status)
 			_, _ = w.Write([]byte(`{"message":"No."}`))
 		})
-		_, err := c.HasBranch(t.Context(), tally, "main")
-		if errors.Is(answer.want, github.ErrNotFound) {
-			// Of a branch this is an answer; of a list of pull requests it is not.
-			if err != nil {
-				t.Errorf("%s: %v", answer.name, err)
-			}
-			continue
-		}
+		_, err := c.PullOf(t.Context(), tally, "main")
 		if err == nil || github.Said(err) != "No." {
 			t.Errorf("%s: %v, said %q", answer.name, err, github.Said(err))
 		}
@@ -67,11 +60,11 @@ func TestSaid(t *testing.T) {
 		`{"message":"Validation Failed","errors":[{"resource":"Issue","code":"missing"}]}`:                                                   "Validation Failed",
 		`{"message":"Validation Failed","errors":"none"}`:                                                                                    `{"message":"Validation Failed","errors":"none"}`,
 	} {
-		gh.Refuse("/api/v3/repos/octo/tally/branches/main", func(w http.ResponseWriter, _ *http.Request) {
+		gh.Refuse("/api/v3/repos/octo/tally/pulls", func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			_, _ = w.Write([]byte(body))
 		})
-		if _, err := c.HasBranch(t.Context(), tally, "main"); github.Said(err) != want {
+		if _, err := c.PullOf(t.Context(), tally, "main"); github.Said(err) != want {
 			t.Errorf("%s is told as %q, want %q", body, github.Said(err), want)
 		}
 	}
