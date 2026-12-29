@@ -9,10 +9,11 @@ import { count } from '../lib/format';
 
 const props = defineProps<{
   label: string;
-  help: string;
   value: number;
   min: number;
   max?: number;
+  /** What the number 0 means here, shown beside it. */
+  zero?: string;
   save: (n: number) => Promise<unknown>;
 }>();
 
@@ -45,10 +46,10 @@ async function commit() {
     <span class="row-main">
       <span class="row-title">{{ label }}</span>
       <span v-if="saving.error.value" class="row-help number-setting__wrong" role="alert">{{ saving.error.value }}</span>
-      <span v-else class="row-help">{{ help }}</span>
     </span>
     <span class="row-end">
-      <span class="row-help" role="status">{{ saving.busy() ? 'Saving…' : saved ? 'Saved' : '' }}</span>
+      <span class="number-setting__state" role="status">{{ saving.busy() ? 'Saving…' : saved ? 'Saved' : '' }}</span>
+      <span v-if="zero && typed.trim() === '0'" class="number-setting__state">{{ zero }}</span>
       <input
         v-model="typed" class="field number-setting__field" type="text" inputmode="numeric" autocomplete="off"
         :aria-invalid="!!saving.error.value" @input="saved = false" @change="commit" @keydown.enter.prevent="commit"
@@ -65,6 +66,10 @@ async function commit() {
 }
 .number-setting__field[aria-invalid='true'] {
   border-color: var(--err);
+}
+.number-setting__state {
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
 }
 .number-setting__wrong {
   color: var(--err-ink);

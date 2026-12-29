@@ -62,6 +62,16 @@ it('saves a number by itself when the person leaves the field', async () => {
   expect(saved()).toHaveLength(1);
 });
 
+it('has the name of a setting and its value in a row, and what a 0 means while it is there', async () => {
+  await open('/settings', { 'GET /api/env': () => ({ ...ENV, oversight_interval: 5 }) });
+  const row = (name: string) => textsIn(field(name).closest('.row')!);
+  expect(['Parallel tasks', 'Parallel tests', 'Minutes between', 'Critics', 'Maximum rounds', 'Token limit'].map(row)).toEqual([
+    'Parallel tasks per workspace', 'Parallel tests per workspace', 'Minutes between summaries', 'Critics', 'Maximum rounds', 'Token limit',
+  ]);
+  await fill(field('Minutes between'), '0');
+  expect(row('Minutes between')).toBe('Minutes between summaries Saved Only when a task stops');
+});
+
 it('keeps the computer awake or not, and says why it cannot', async () => {
   const { saved } = await open();
   const keeps = () => control('Prevent sleep').getAttribute('aria-checked');

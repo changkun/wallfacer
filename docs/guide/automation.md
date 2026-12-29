@@ -4,7 +4,7 @@ Wallfacer can take over the steps between the backlog and the pushed commit, one
 
 ## The switches
 
-The button with the bolt in the bar over the [board](board.md) opens its switches; a dot on it says that at least one is on. The same switches are under Settings › Execution, together with their limits. They belong to the workspace, and all are off at first.
+The button with the bolt in the bar over the [board](board.md) opens its switches; a dot on it says that at least one is on. The same switches are under Settings › Execution, where the limits are too. They belong to the workspace, and all are off at first.
 
 | Switch | What Wallfacer does by itself |
 |---|---|
@@ -89,7 +89,7 @@ Settings › Execution has three numbers for it, which the environment can set t
 | Setting | Variable | At first | Meaning |
 |---|---|---|---|
 | **Critics** | `WALLFACER_REVIEW_FORKS` | 1 | How many critics look at the change, each on its own. |
-| **Rounds** | `WALLFACER_REVIEW_ROUNDS` | 3 | An attack, an answer and a second look are three rounds. With fewer, the critic never sees the answer. |
+| **Maximum rounds** | `WALLFACER_REVIEW_ROUNDS` | 3 | An attack, an answer and a second look are three rounds. With fewer, the critic never sees the answer. |
 | **Token limit** | `WALLFACER_REVIEW_COST_CAP` | 50000 | The review stops soon after it used this many. Tokens from the cache do not count. |
 
 These are the lowest useful values. More critics and rounds find more and cost more.
