@@ -63,6 +63,8 @@ Which of them is enough is in [Sign-in and Identity](auth-and-identity.md#two-cr
 
 A task belongs to a person or to an organization, and [Tenant Filtering](data-and-storage.md#tenant-filtering) says who sees it. Lists and streams leave out the others. `WithTask` in `internal/handler/scope.go` stands before every route under `…/tasks/{id}`: a task that the caller may not see gets 404 `task_not_found`, as if there were none.
 
+A [part](task-lifecycle.md#parts) is found by its ID like any task, and is in no list of tasks. Whoever may see it can read all of it with `GET`. Of the changes, only a message, taking a message back and stopping it are possible (`WithTaskOrPart`): any other gets 409 `task_is_part`, because what becomes of a part is up to the agent that has split the task. A task whose parts are open cannot be accepted: 409 `task_parts_open`.
+
 The chat keeps the same rule. While the agent answers in a chat about such a task, `busy_thread_id` in `GET …/agent/sessions` is empty. A message that waited is checked again when its turn comes, with the rights of who sent it.
 
 ## The Way of a Request
@@ -181,9 +183,11 @@ A page that takes nothing for 20 seconds loses its connection. One slow stream h
 
 | Event | When | Data |
 |---|---|---|
+| `parts` | right before each `snapshot`, without an `id` | the [parts](data-and-storage.md#parts) of the tasks in it, which are tasks with `kind: "part"` |
 | `snapshot` | at the start, and when the changes since the last event are not known | all live tasks; with `include_archived=true` the archived ones too |
 | `task-updated` | a task was created, changed, archived or restored | the whole task |
-| `task-deleted` | a task was deleted | its `id` |
+| `part-updated` | a part was created or changed, or its task was archived or restored | the whole part |
+| `task-deleted` | a task or a part was deleted | its `id` |
 | `counts` | at the start, and when a number changes in any workspace | how many tasks run and wait in every workspace that the caller may see and that has such tasks |
 | `previews` | at the start, and when one starts, changes or ends | all [previews](preview.md) of the workspace |
 | `projects` | at the start, and when one is made or changed | all [projects](workspaces-and-config.md#projects) of the workspace |

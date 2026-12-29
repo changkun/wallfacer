@@ -55,7 +55,7 @@ async function remove(at: number) {
             <ModelField framed :model-value="model" :label="hook.review === 'one' ? 'Model' : `Reviewer ${i + 1}`" none="Automatic" @update:model-value="setReviewers(reviewers.with(i, $event))" />
             <button v-if="reviewers.length > LEAST[hook.review!]" type="button" class="icon-btn sm" :aria-label="`Remove reviewer ${i + 1}`" title="Remove" @click="remove(i)"><AppIcon name="close" :size="13" /></button>
           </li>
-          <li v-if="hook.review !== 'one' && reviewers.length < MOST"><button ref="add" type="button" class="btn quiet" aria-label="Add reviewer" @click="setReviewers([...reviewers, ''])"><AppIcon name="add" :size="13" /> Add</button></li>
+          <li v-if="hook.review !== 'one' && reviewers.length < MOST"><button ref="add" type="button" class="btn quiet at-end" aria-label="Add reviewer" @click="setReviewers([...reviewers, ''])"><AppIcon name="add" :size="13" /> Add</button></li>
         </ul>
       </div>
       <div v-if="hook.review === 'consensus'" class="review-row__option">
@@ -107,7 +107,7 @@ async function remove(at: number) {
 .review-row__reviewers {
   display: grid;
   justify-items: end;
-  gap: 6px;
+  gap: max(6px, var(--touch) - var(--h-control-sm)); /* what a finger presses of one ends before the next */
   min-width: 0;
   margin: 0;
   padding: 0;

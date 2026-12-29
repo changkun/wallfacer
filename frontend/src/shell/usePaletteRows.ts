@@ -6,7 +6,7 @@ import type { Task } from '../api/types';
 import { useAction } from '../ui/action';
 import type { IconName } from '../ui/icons';
 import { keysOf, type ShortcutId } from '../ui/shortcuts';
-import { ago, elapsed, instant } from '../lib/format';
+import { ago, elapsed, instant, listed } from '../lib/format';
 import { GLYPH, TASK_STATUS } from '../lib/labels';
 import { BOARD, workspaceSettings } from '../lib/links';
 import { isWorking } from '../lib/taskStatus';
@@ -98,7 +98,7 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
     ...workspaces.workspaces.filter((w) => !workspaces.isActive(w.id) && w.folders.length)
       .map((w) => command(`workspace-${w.id}`, `Open workspace ${workspaces.nameOf(w.id)}`, 'folder', () => opening.run(w.id))),
     ...(workspaces.activeId ? [command('workspace-settings', 'Workspace settings', 'settings', () => router.push(workspaceSettings()))] : []),
-    command('system-prompts', 'System prompts', 'edit', () => { ui.showSystemPrompts = true; }),
+    command('system-prompts', 'System prompts', 'edit', () => router.push('/settings?tab=prompts')),
     ...(phone.value ? [] : [{ ...command('shortcuts', 'Shortcuts', 'keyboard', () => { ui.showShortcuts = true; }, 'help'), also: ['Keyboard shortcuts'] }]),
   ]);
 
@@ -168,7 +168,7 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
     const unsearched = query.value ? answers.value.filter((a) => a.state.value === 'failed').map((a) => a.what) : [];
     return [
       ...asked.value.filter((s) => s.error()).map((s) => `The ${s.label.toLowerCase()} could not be loaded. ${s.error()}`),
-      ...(unsearched.length ? [`Could not search ${new Intl.ListFormat('en').format(unsearched)}. The server did not respond.`] : []),
+      ...(unsearched.length ? [`Could not search ${listed(unsearched)}. The server did not respond.`] : []),
     ];
   });
 

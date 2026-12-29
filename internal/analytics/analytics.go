@@ -64,11 +64,12 @@ func (p Period) day(ago, hour int) time.Time {
 	return time.Date(y, m, d-ago, hour, 0, 0, 0, p.now.Location())
 }
 
-// Task is a task with the records of its turns.
+// Task is a task with the records of its turns, and with its parts, whose costs are its own.
 type Task struct {
 	store.Task
 
 	Turns []store.TurnUsageRecord
+	Parts []Task
 }
 
 // Row is what one line of a table adds up.
@@ -203,10 +204,19 @@ func add[K ~string](rows map[K]Row, key K, u store.TaskUsage, count int) {
 	rows[key] = row
 }
 
-// spendings splits what a task spent into the turns that spent it. What its
-// totals hold beyond the records of its turns, of which some can be missing, is
-// dated to when the task began.
+// spendings splits what a task and its parts spent into the turns that spent it. What became of
+// the task became of its parts as well.
 func spendings(t *Task, outcome Outcome) []spending {
+	all := ownSpendings(t, outcome)
+	for i := range t.Parts {
+		all = append(all, ownSpendings(&t.Parts[i], outcome)...)
+	}
+	return all
+}
+
+// ownSpendings is spendings without the parts. What the totals of the task hold beyond the
+// records of its turns, of which some can be missing, is dated to when the task began.
+func ownSpendings(t *Task, outcome Outcome) []spending {
 	var out []spending
 	recorded := map[store.SandboxActivity]store.TaskUsage{}
 	var sum store.TaskUsage

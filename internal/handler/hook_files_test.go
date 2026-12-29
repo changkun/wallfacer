@@ -170,6 +170,36 @@ func TestHookFiles_ATaskGoesOnAfterTheAnswer(t *testing.T) {
 	})
 }
 
+// A part of a task waits for the answer too, when its lead has changed the file. The person is told
+// so by the name of the task, and the lead is not called for it.
+func TestHookFiles_APartGoesOnAfterTheAnswer(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		a := newManagedAPI(t, t.TempDir())
+		told := a.listens(t, `{"notify_waiting":true}`)
+		_, file := a.bringHooks(t, "hooks: {made: [{run: make}]}")
+		lead := a.seed(t, store.TaskStatusWaiting, "sess-1")
+		part := a.seedPart(t, lead, "import", store.TaskStatusInProgress)
+		a.r.HoldHooks(map[uuid.UUID]bool{part: true}, nil)
+		a.automate(t)
+		time.Sleep(aMoment) // the person is told of what comes after that
+		_, err := a.s.HoldForHooks(t.Context(), part, store.HeldHooks{Moment: hooks.Made, Folder: file.Folder})
+		must(t, err)
+		time.Sleep(time.Hour)
+		a.wantStarts(t, 0)
+		if got := told(); len(got) != 1 || got[0].Title != "Hooks to allow in "+filepath.Base(file.Folder) || !strings.HasPrefix(got[0].Text, "“add a parser” is waiting for them") {
+			t.Errorf("the person is told %+v", got)
+		}
+
+		a.r.HoldHooks(nil, nil)
+		a.answerHooks(t, file, hookfile.Allowed, http.StatusOK, "")
+		a.wantStarts(t, 1)
+		if got := a.task(t, part); got.Status != store.TaskStatusInProgress || got.HeldHooks != nil {
+			t.Errorf("after the answer the part is %s, held at %+v", got.Status, got.HeldHooks)
+		}
+	})
+}
+
 // Automation starts nothing before the answer. What the person starts is up to them.
 func TestHookFiles_NothingStartsByItself(t *testing.T) {
 	waits(t, func(t *testing.T, a *api, told func() []notice.Notice) {

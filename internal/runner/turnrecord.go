@@ -15,6 +15,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/pkg/sanitize"
+
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -151,7 +153,7 @@ func useOf(t harness.ToolCall) deed {
 			value = string(raw)
 		}
 		if value != on {
-			d.with = append(d.with, name+": "+truncate(value, longestInput))
+			d.with = append(d.with, name+": "+sanitize.Truncate(value, longestInput))
 		}
 	}
 	return d

@@ -17,6 +17,8 @@ export interface Transcript {
   turns: Ref<TurnDone[]>;
   /** What the agent is at. */
   now: Ref<Now>;
+  /** How many tokens the agents have used so far. */
+  used: Ref<number>;
   /** The output as it is, up to its last RAW_LIMIT characters. */
   raw: Ref<string>;
   /** Whether something has been left out at the front of raw. */
@@ -44,6 +46,7 @@ const stepsIn = (turns: TurnDone[]) => turns.reduce((n, t) => n + t.rows.length,
 export function useTranscript(task: () => Task, view: Ref<View>): Transcript {
   const turns = shallowRef<TurnDone[]>([]);
   const now = shallowRef(NOT_BEGUN);
+  const used = ref(0);
   const raw = ref('');
   const shortened = ref(false);
   const cut = ref(false);
@@ -74,6 +77,7 @@ export function useTranscript(task: () => Task, view: Ref<View>): Transcript {
       turns.value = [];
       raw.value = '';
       now.value = NOT_BEGUN;
+      used.value = 0;
     }
     if (view.value === 'raw') followRaw();
     else followSteps();
@@ -117,6 +121,7 @@ export function useTranscript(task: () => Task, view: Ref<View>): Transcript {
       if (!over && stepsIn(read) < stepsIn(turns.value)) return;
       turns.value = read;
       now.value = steps.now();
+      used.value = steps.used();
       cut.value = steps.cut();
     });
   }
@@ -140,5 +145,5 @@ export function useTranscript(task: () => Task, view: Ref<View>): Transcript {
   // Another turn, and the end of the work, are a new output.
   watch(() => [run(), task().status, task().turns, view.value === 'raw'].join(), start, { immediate: true });
   onScopeDispose(stop);
-  return { turns, now, raw, shortened, cut, loading, error, reload: start };
+  return { turns, now, used, raw, shortened, cut, loading, error, reload: start };
 }

@@ -92,7 +92,7 @@ type Steps = NonNullable<TaskRecord['steps']>;
 const fromInside = (e: TaskEvent) => data(e).source === 'agentgraph';
 
 /** Messages that ask for no work: what keeps it from being merged, and what another task wants to know. */
-const startsAside = ({ about, aside }: Data) => about === 'conflict' || about === 'check' || !!aside;
+const startsAside = ({ about, aside }: Data) => about === 'conflict' || about === 'check' || about === 'merge' || !!aside;
 /** What goes with them and asks for nothing. */
 const isAside = (message: Data) => startsAside(message) || message.about === 'files';
 
@@ -145,6 +145,10 @@ const TOLD: Record<MessageTopic | 'test', string> = {
   verdict: 'Findings sent to the agent',
   files: 'Agent told about tasks that change the same files',
   handover: 'Earlier work on the task sent to the agent',
+  parts: 'Progress of the parts sent to the agent',
+  plan: 'New instructions sent to the agent',
+  restart: 'Agent told about the restart',
+  merge: 'Merge problem sent to the agent',
 };
 
 /** The other task of a message, from which or to which it went. */

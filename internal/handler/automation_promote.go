@@ -44,14 +44,12 @@ func (b *Board) tryAutoPromote(ctx context.Context) {
 		return
 	}
 	s := b.store
-	if b.AutoimplementEnabled() {
-		b.deliver(ctx) // before the backlog, so that no conversation waits for new work
-	}
+	comeFirst := b.goOnFirst(ctx) // before the backlog, so that nothing that has begun waits for new work
 	ready := b.findReadyTasks(ctx, s)
 	if len(ready) == 0 {
 		return
 	}
-	if b.startReadyTasks(ctx, s, ready) == 0 && b.AutoimplementEnabled() {
+	if b.startReadyTasks(ctx, s, ready, comeFirst) == 0 && b.AutoimplementEnabled() {
 		b.incAutoimplementPhase2Miss("auto_promoter")
 	}
 }
@@ -150,10 +148,10 @@ func dateCounts(t *store.Task) bool {
 }
 
 // startReadyTasks starts tasks until there is no more room, on the board or on the
-// server, and returns how many started.
-func (b *Board) startReadyTasks(ctx context.Context, s *store.Store, tasks []uuid.UUID) (started int) {
+// server, or until something comes first. It returns how many started.
+func (b *Board) startReadyTasks(ctx context.Context, s *store.Store, tasks []uuid.UUID, comeFirst func() bool) (started int) {
 	started, full := b.whileRoom(tasks, func(id uuid.UUID) error {
-		err := b.work.Start(ctx, id, store.TriggerAutoPromote, func(t *store.Task) bool { return b.canStart(ctx, s, t) })
+		err := b.work.Start(ctx, id, store.TriggerAutoPromote, func(t *store.Task) bool { return b.canStart(ctx, s, t) && !comeFirst() })
 		b.promoted(id, err, "promoted")
 		return err
 	})
@@ -173,7 +171,7 @@ func (b *Board) whileRoom(tasks []uuid.UUID, start func(uuid.UUID) error) (start
 		// other starts next to it.
 		trial := b.runner.LaunchBreakerOpen()
 		err := start(id)
-		if _, noRoom := errors.AsType[*work.NoRoomError](err); noRoom {
+		if isNoRoom(err) {
 			return started, true
 		}
 		switch {
@@ -189,6 +187,11 @@ func (b *Board) whileRoom(tasks []uuid.UUID, start func(uuid.UUID) error) (start
 		}
 	}
 	return started, false
+}
+
+func isNoRoom(err error) bool {
+	_, full := errors.AsType[*work.NoRoomError](err)
+	return full
 }
 
 // promoted counts a task that the automation has put to work, or that it could not.

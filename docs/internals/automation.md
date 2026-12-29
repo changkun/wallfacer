@@ -46,11 +46,14 @@ If an answer is cut off because the model reached its longest answer, the server
 
 ### Messages
 
-The watcher `messages` (`internal/handler/automation_messages.go`) runs whatever the switches say, because whoever wrote a message wants it read. It looks at every change of the store and does three things:
+The watcher `messages` (`internal/handler/automation_messages.go`) runs whatever the switches say, because whoever wrote a message wants it read. It looks at every change of the store and does four things:
 
 1. It tells the tasks that have asked one that is over what became of it (`Store.SettleLetters`).
 2. It has the tasks go on that a person has written to and that could not go on at once, for example because their work was landing or the server had stopped. This needs no free place.
-3. It has the waiting tasks go on that another task has asked something, or answered. This needs a free place, like a task of the backlog, and comes before the backlog.
+3. It has the waiting tasks go on that another task has asked something, or answered, and those that have news of their [parts](task-lifecycle.md#parts). This needs a free place, like a task of the backlog, and comes before the backlog.
+4. It starts the parts that nothing holds (`Store.ReadyParts`), after those of the third step and before the backlog, because work that has begun should end. No switch is needed: whoever has started the task wants all of it done.
+
+The place that an agent leaves is for whom it calls with its end. So a part does not start while an answer or news waits that has come since the watcher looked, and a task of the backlog not while either of them does (`goOnFirst`).
 
 A task that has had its [turns without a person](task-lifecycle.md#messages-between-tasks) stays.
 
@@ -172,7 +175,9 @@ The record has, for each turn, what the agent said, every tool with its input an
 
 A short record stands in the prompt; a longer one is a file for each turn, see [Long Material](workspaces-and-config.md#long-material).
 
-It is made when a run hands the task to its user, so when the task begins to wait. A task that fails or is cancelled gets none. `POST …/tasks/generate-oversight` makes missing ones, for ten tasks unless the request gives another `limit`.
+It is made when a run hands the task to its user, so when the task begins to wait. A task that fails or is cancelled gets none at that moment.
+
+What is missing is written when the workspace is opened, for ten tasks each time and the newest first (`DescribeTasks` in `internal/runner/describe.go`): the summaries of tasks on which agents have worked and work no more, and the titles of tasks that have none, but not those of the runs of a routine. One agent works at a time, with the small model. The first one that fails ends the round, because the reason is often one that all tasks have, such as an account without a sign-in. Its task is marked (`Undescribed`) and not tried again. It keeps its try when no program is ready or the account is at its limit.
 
 Only one summary per task is made at a time. The task does not wait for it, and a summary that fails changes nothing but its own status (`generating`, `ready` or `failed`).
 

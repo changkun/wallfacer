@@ -133,6 +133,19 @@ describe('what goes on', () => {
   });
 });
 
+it('counts the tokens of each run once, and says nothing else of them', () => {
+  const reader = createEventReader();
+  const tells = (...events: AgentEvent[]) => { reader.push(`${lines(...events)}\n`); return reader.used(); };
+  const sum = (output_tokens: number): AgentEvent => ({ kind: 'used', usage: { input_tokens: 10, cache_read_tokens: 200, cache_creation_tokens: 40, output_tokens } });
+  expect(tells(init)).toBe(0);
+  expect(tells(uses('Bash', { command: 'make' }, 'x'), sum(50))).toBe(300);
+  expect([reader.rows().length, reader.now().what]).toEqual([1, 'make']);
+  expect(tells(sum(150))).toBe(400);
+  expect(tells({ kind: 'result', usage: { input_tokens: 500 } })).toBe(500);
+  expect(tells(init)).toBe(500);
+  expect(tells(sum(0), { kind: 'result', text: 'Done.' })).toBe(750);
+});
+
 describe('the answer', () => {
   it('is what the agent says after the last step', () => {
     const { rows, answer } = read(says('Let me look.'), uses('Bash', { command: 'ls' }), says('One file.'), says('It is empty.'), { kind: 'result', text: 'It is empty.' });

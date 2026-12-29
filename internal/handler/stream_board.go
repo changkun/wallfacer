@@ -80,8 +80,19 @@ func (s *boardStream) sendSnapshot(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	parts := []store.Task{}
+	tasks = slices.DeleteFunc(tasks, func(t store.Task) bool {
+		if t.IsPart() {
+			parts = append(parts, t)
+		}
+		return t.IsPart()
+	})
 	data, err := json.Marshal(tasks, jsonopt.Answer)
 	if err != nil {
+		return err
+	}
+	// First, because only the snapshot has an id: whoever knows that has the parts too.
+	if err := s.out.JSON("parts", parts); err != nil {
 		return err
 	}
 	s.sent = seq
@@ -95,8 +106,11 @@ func (s *boardStream) change(delta pubsub.Sequenced[store.TaskDelta]) error {
 		return nil
 	}
 	name, body := "task-updated", any(delta.Value.Task)
-	if delta.Value.Deleted {
+	switch {
+	case delta.Value.Deleted:
 		name, body = "task-deleted", map[string]string{"id": delta.Value.Task.ID.String()}
+	case delta.Value.Task.IsPart():
+		name = "part-updated"
 	}
 	data, err := json.Marshal(body, jsonopt.Answer)
 	if err != nil {

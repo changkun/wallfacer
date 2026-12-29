@@ -3,6 +3,7 @@
 // sees it, and taking it down.
 import { computed, ref, watch } from 'vue';
 import type { Workspace } from '../api/types';
+import { listed } from '../lib/format';
 import { useAction } from '../ui/action';
 import AppSelect from '../ui/AppSelect.vue';
 import { useDialogStore } from '../ui/dialog';
@@ -21,7 +22,7 @@ const decides = computed(() => may(view.value, 'board'));
 /** Its owner has left, and anybody can become the next one. */
 const isFree = computed(() => hasLeft(view.value, view.value.board.owner));
 const see = computed(() => view.value.people.filter((p) => p.sees));
-const repositories = computed(() => view.value.board.repositories.map(shortRepository).join(' and '));
+const repositories = computed(() => listed(view.value.board.repositories.map(shortRepository)));
 
 const name = ref('');
 watch(() => view.value.board.name, (now) => { name.value = now; }, { immediate: true });

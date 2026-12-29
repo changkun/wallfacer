@@ -16,6 +16,7 @@ import NoteName from '../../notes/NoteName.vue';
 import ProjectOf from '../../projects/ProjectOf.vue';
 import { useProjectsStore } from '../../projects/projects';
 import { eventTitle } from '../../schedule/entries';
+import CommitHash from '../../shipping/CommitHash.vue';
 import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useTaskStore } from '../../stores/tasks';
 import { titleOf } from '../../team/board';
@@ -99,7 +100,7 @@ const more = computed(() => {
     <template v-else-if="task.from_event"><dt>Created from</dt><dd><RouterLink class="link" :to="eventLink(task.from_event)">{{ eventTitle(task.from_event) }}</RouterLink></dd></template>
     <template v-if="task.scheduled_at && task.status === 'backlog'"><dt>Starts</dt><dd>{{ dateTime(task.scheduled_at, now) }}</dd></template>
     <template v-if="task.started_at"><dt>Started</dt><dd>{{ dateTime(task.started_at, now) }}</dd></template>
-    <template v-if="landings.length"><dt>Merged</dt><dd><span v-for="m in landings" :key="m.at" class="details__line" :title="Object.entries(m.commits ?? {}).map(([folder, commit]) => `${basename(folder)}: ${commit.slice(0, 7)}`).join(', ')">{{ dateTime(m.at, now) }}</span></dd></template>
+    <template v-if="landings.length"><dt>Merged</dt><dd><span v-for="m in landings" :key="m.at" class="details__line">{{ dateTime(m.at, now) }}<CommitHash v-for="(commit, folder) in m.commits" :key="folder" class="details__hash" :folder="folder" :commit="commit" :title="basename(folder)" /></span></dd></template>
     <dt>Updated</dt><dd>{{ dateTime(task.updated_at, now) }}</dd>
     <dt>ID</dt><dd class="details__copy"><span :title="task.id">{{ task.id.slice(0, 8) }}</span><CopyButton :text="task.id" label="Copy ID" /></dd>
   </dl>
@@ -110,6 +111,7 @@ const more = computed(() => {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 0 20px;
+  align-items: baseline;
   margin: 0;
 }
 dt,
@@ -129,6 +131,9 @@ dd {
 .details__line {
   display: block;
 }
+.details__hash {
+  margin-left: 6px;
+}
 .details__copy {
   display: flex;
   align-items: center;
@@ -143,5 +148,14 @@ dd {
 .details__copy > button {
   flex: none;
   margin: -4px 0;
+}
+@media (max-width: 860px) {
+  dd:has(a) {
+    padding: 0;
+  }
+  dd :deep(a) {
+    display: block;
+    padding: calc((var(--touch) - 1lh) / 2) 0;
+  }
 }
 </style>

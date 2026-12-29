@@ -17,7 +17,7 @@ const said = computed(() => plainText(output.turns.value.at(-1)?.rows.findLast((
 
 <template>
   <section class="working" aria-label="Now">
-    <WorkLine :now="now" :folders="folders" />
+    <WorkLine :now="now" :used="output.used.value" :folders="folders" />
     <p class="working__said">{{ said }}</p>
   </section>
 </template>

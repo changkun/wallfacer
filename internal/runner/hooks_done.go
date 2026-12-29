@@ -108,7 +108,12 @@ func (x *taskRun) atDone(ctx context.Context, err error) error {
 
 // byHooks is the part of a run without an agent of the task. The error is that of atDone.
 func (x *taskRun) byHooks(ctx context.Context) error {
-	if x.review == "" {
+	switch {
+	case x.task.IsPart(): // it was committed before the review began that goes on
+		err := x.reviewPart(ctx)
+		x.passed = err == nil
+		return err
+	case x.review == "":
 		return x.atDone(ctx, nil)
 	}
 	return x.whileJoined(ctx, x.haveReviewed)

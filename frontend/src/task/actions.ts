@@ -10,6 +10,7 @@ import { CHECKOUT } from '../hooks/hooks';
 import { REVIEWS, usualReview } from '../hooks/review';
 import { canLeave, openPulls, waitsForHost } from '../landing/line';
 import { useWay, type Way } from '../landing/way';
+import { listed } from '../lib/format';
 import { hookFileLink } from '../lib/links';
 import { basename } from '../lib/paths';
 import { isOver } from '../lib/taskStatus';
@@ -86,7 +87,7 @@ export const hasWork = (task: Pick<Task, 'worktree_paths'>) => Object.keys(task.
 /** What a task leaves on GitHub when it ends here. */
 function staysOpen(task: Pick<Task, 'pulls'>): string {
   const pulls = openPulls(task);
-  return !pulls.length ? '' : pulls.length === 1 ? ` Its pull request ${pulls[0]} stays open on GitHub.` : ` Its pull requests ${pulls.join(' and ')} stay open on GitHub.`;
+  return !pulls.length ? '' : pulls.length === 1 ? ` Its pull request ${pulls[0]} stays open on GitHub.` : ` Its pull requests ${listed(pulls)} stay open on GitHub.`;
 }
 
 /** What others see of it when a task ends here that is on the board of a team. */
@@ -210,7 +211,7 @@ export function useTaskActions() {
       }
       case 'take-back': return agreed({
         title: 'Revert task?',
-        message: `A new task reverts the changes of “${taskName(task)}” in ${landedIn(task).map(basename).join(' and ')}. Later changes are kept.`,
+        message: `A new task reverts the changes of “${taskName(task)}” in ${listed(landedIn(task).map(basename))}. Later changes are kept.`,
         confirmLabel: 'Revert',
       });
       case 'cancel': return agreed({

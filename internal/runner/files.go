@@ -142,7 +142,7 @@ func (r *Runner) StartPuttingFilesAway(ctx context.Context) {
 // putIdleFilesAway puts away the files of the tasks of a store that are archived or with which
 // nothing has happened for constants.FilesStayFor, unless something seems to be only there.
 func (r *Runner) putIdleFilesAway(ctx context.Context, s *store.Store) {
-	for _, listed := range s.ListTasks(ctx, true) {
+	for _, listed := range s.ListWork(ctx) {
 		if ctx.Err() != nil {
 			return
 		}

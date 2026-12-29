@@ -127,6 +127,24 @@ func TestRunStatus(t *testing.T) {
 	}
 }
 
+// A task whose agent sleeps while others do parts of it is at work, and has cost what they have.
+func TestRunStatus_ATaskWithParts(t *testing.T) {
+	ts := serveWorkspaces(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`[{"id":"11111111-a","title":"split","status":"waiting","usage":{"cost_usd":1},"parts":{"all":2,"going":1,"usage":{"cost_usd":2}}},` +
+			`{"id":"22222222-b","title":"stuck","status":"waiting","usage":{"cost_usd":1},"parts":{"all":1,"usage":{"cost_usd":0.5}}}]`))
+	})
+	output := captureStdout(func() { RunStatus("", []string{"--addr", ts.URL}) })
+	works, waits := strings.Index(output, "In Progress"), strings.Index(output, "Waiting")
+	if at := strings.Index(output, "11111111"); works < 0 || at < works || waits < at || strings.Index(output, "22222222") < waits {
+		t.Errorf("want the first task in progress and the second one waiting: %s", output)
+	}
+	for _, cost := range []string{"$3.0000", "$1.5000", "Aggregate cost: $4.5000"} {
+		if !strings.Contains(output, cost) {
+			t.Errorf("no %s in %s", cost, output)
+		}
+	}
+}
+
 // TestRunStatus_NamedWorkspace checks that the command shows the board of the
 // workspace it is asked for, by name or by id, and not the one opened last.
 func TestRunStatus_NamedWorkspace(t *testing.T) {

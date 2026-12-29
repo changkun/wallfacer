@@ -5,6 +5,7 @@ package store
 
 import (
 	"context"
+	"maps"
 	"time"
 
 	"github.com/google/uuid"
@@ -23,6 +24,35 @@ type Budget struct {
 // Worked returns for how long agents have worked on the task, all turns and tests together. The
 // time in which several of them work counts once. Work of before schema version 6 is not in it.
 func (t *Task) Worked() time.Duration { return time.Duration(t.WorkedMS) * time.Millisecond }
+
+// Spent returns what the agents of the task have used, with those of its parts.
+func (t *Task) Spent() TaskUsage {
+	spent := t.Usage
+	spent.Add(t.Parts.Usage)
+	return spent
+}
+
+// spentByActivity splits what [Task.Spent] returns. The caller holds s.mu.
+func (s *Store) spentByActivity(t *Task) map[SandboxActivity]TaskUsage {
+	spent := maps.Clone(t.UsageBreakdown)
+	for _, part := range partsIn(s.tasks, t.ID) {
+		for activity, used := range part.UsageBreakdown {
+			if spent == nil {
+				spent = map[SandboxActivity]TaskUsage{}
+			}
+			sum := spent[activity]
+			sum.Add(used)
+			spent[activity] = sum
+		}
+	}
+	return spent
+}
+
+// WorkedByAll is [Task.Worked] with the parts of the task. The time in which several of them work
+// counts for each.
+func (t *Task) WorkedByAll() time.Duration {
+	return t.Worked() + time.Duration(t.Parts.WorkedMS)*time.Millisecond
+}
 
 // AddWorked adds whole milliseconds to the time that agents have worked on a task.
 func (s *Store) AddWorked(_ context.Context, id uuid.UUID, d time.Duration) error {

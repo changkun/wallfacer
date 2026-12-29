@@ -29,11 +29,10 @@ const opened = reactive(new Set<string>());
           <MarkdownText v-if="c.text" class="check__says" :text="c.text" />
           <span v-else class="check__says">
             <code v-if="c.where" class="check__where" :title="c.where.title">{{ c.where.text }}</code>
-            {{ c.name }}
-            <span v-if="c.note" class="check__note check__rest">{{ c.note }}</span>
+            {{ c.name }}{{ c.note || (c.word && !plain) ? ' ' : '' }}<span v-if="c.note" class="check__note check__rest">{{ c.note }}</span>
             <span v-if="c.word && !plain" class="check__note">{{ c.word }}</span>
-            <!-- Before the mark it would take its width from every line of the text. Where the words are cut, their … tells that there is more. -->
-            <AppIcon v-if="c.opens && phone" class="check__opens" name="chevron-right" :size="12" />
+            <!-- Before the mark it would take its width from every line of the text. Where the words are cut, their … tells that there is more. A line can break before a picture but not before a word joiner, so the picture lies over the room of one. -->
+            <span v-if="c.opens && phone" class="check__end">&#8288;<AppIcon class="check__opens" name="chevron-right" :size="12" /></span>
           </span>
           <template v-if="!plain">
             <img v-if="c.picture" class="check__picture" :src="c.picture" alt="" loading="lazy">
@@ -100,8 +99,14 @@ summary.check:hover {
 .check > .check__opens {
   margin-top: calc((var(--line) - 12px) / 2);
 }
-.check__says > .check__opens {
-  margin-left: 4px;
+.check__end {
+  position: relative;
+  padding-right: 16px;
+}
+.check__end > .check__opens {
+  position: absolute;
+  right: 0;
+  bottom: calc((1lh - 12px) / 2 - 2px);
 }
 details[open] > .check .check__opens {
   rotate: 90deg;

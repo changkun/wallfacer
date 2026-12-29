@@ -30,7 +30,7 @@ const needs = computed(() => needsOf(props.page, props.production));
       <FailedRelease v-for="{ repository: r, failed } in needs.unreleased" :key="`${r.folder} release`" :failed="failed" :folder="r.folder" :of="several ? r.name : undefined" />
       <ErrorRow v-for="note in needs.errors" :key="`${note.source} ${note.fault.id}`" :note="note" @changed="$emit('errorsChanged')" />
       <ComingRow v-for="{ work, repository } in needs.works" :key="`${work.repository} ${work.pull?.number}`" :work="work" :repository="repository" :several="several" @changed="$emit('changed')" />
-      <DeploymentRow v-for="d in needs.deployments" :key="`${d.environment} ${d.commit}`" :deployment="d" />
+      <DeploymentRow v-for="{ folder, deployment: d } in needs.deployments" :key="`${folder} ${d.environment} ${d.commit}`" :folder="folder" :deployment="d" />
     </ul>
   </section>
 </template>

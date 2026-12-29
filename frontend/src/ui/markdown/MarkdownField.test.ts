@@ -430,3 +430,12 @@ describe('a text that changes from outside', () => {
     expect(marked()).toBe('other|');
   });
 });
+
+it('can be taken away in the moment in which it comes', async () => {
+  const there = ref(false);
+  const TakesItAway = defineComponent({ setup() { there.value = false; return () => null; } });
+  await show(defineComponent(() => () => (there.value ? [h(MarkdownField, { label: 'Text', modelValue: '' }), h(TakesItAway)] : 'Nothing')), { pinia: stores() });
+  there.value = true;
+  await settle();
+  expect(document.body.textContent).toContain('Nothing');
+});

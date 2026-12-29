@@ -54,10 +54,18 @@ ul {
   list-style: none;
 }
 li {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 3px 0;
+  /* On a phone one line has the height that a finger needs. */
+  padding: max(3px, (var(--touch) - 1lh) / 2) 0;
+}
+/* A row is pressed anywhere. */
+.link::after {
+  position: absolute;
+  inset: 0;
+  content: '';
 }
 li > .mark {
   margin-top: 0.2em; /* in the middle of the first line */

@@ -7,6 +7,7 @@ import AppIcon from '../ui/AppIcon.vue';
 import AgentButton from './AgentButton.vue';
 import AnswerField from './AnswerField.vue';
 import CommitChecks from './CommitChecks.vue';
+import CommitHash from './CommitHash.vue';
 import MergeButton from './MergeButton.vue';
 import PullReviews from './PullReviews.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
@@ -34,6 +35,7 @@ const problem = computed(() => {
         <StateGlyph :size="14" :glyph="GLYPH_OF[line.dot]" label="" />
         <span>{{ line.name }}</span>
         <a v-if="line.href" class="way__fact way__link" :href="line.href" target="_blank" rel="noopener">{{ line.text }}</a>
+        <CommitHash v-else-if="line.commit" class="way__fact" :folder="way.folder" :commit="line.commit" />
         <button v-else-if="line.below" type="button" class="way__fact way__more" :aria-label="`${line.name}: ${line.text}`" :aria-expanded="open === line.key" @click="open = open === line.key ? '' : line.key">
           {{ line.text }}<AppIcon name="chevron-down" :size="12" />
         </button>

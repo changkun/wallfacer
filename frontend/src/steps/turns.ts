@@ -20,6 +20,8 @@ export interface TurnsReader {
   turns(): TurnDone[];
   /** What the agent of the turn that arrives is at. */
   now(): Now;
+  /** How many tokens the agents have used in all of these turns, as far as they have told. */
+  used(): number;
   /** The last turn of which everything has arrived. */
   whole(): number;
   /** Whether the server has cut off the output of a turn, which was too long to keep. */
@@ -88,6 +90,7 @@ export function createTurnsReader(): TurnsReader {
       return done;
     },
     now: () => current?.steps.now() ?? NOT_BEGUN,
+    used: () => turns.reduce((n, t) => n + t.steps.used(), 0),
     whole: () => whole,
     cut: () => turns.some((t) => t.cut),
   };

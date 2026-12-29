@@ -50,7 +50,7 @@ const took = (check: Check) => (check.started_at ? elapsed(check.started_at, che
           <span class="check__text">{{ [took(check), check.required && 'required', check.text].filter(Boolean).join(' · ') }}</span>
           <template v-if="check.id && check.state === 'failed'">
             <button type="button" class="btn quiet" :aria-expanded="log === check.id" @click="log = log === check.id ? 0 : check.id">Log <AppIcon class="check__arrow" name="chevron-down" :size="12" /></button>
-            <button type="button" class="btn quiet" :disabled="rerun.busy(String(check.id))" @click="rerun.run(check)">Rerun</button>
+            <button type="button" class="btn quiet at-end" :disabled="rerun.busy(String(check.id))" @click="rerun.run(check)">Rerun</button>
           </template>
           <div v-if="log === check.id && check.id" class="check__log"><CheckLog :folder="folder" :job="check.id" /></div>
         </li>

@@ -4,6 +4,7 @@
 package runner
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -72,20 +73,19 @@ func (r *Runner) ensureTaskWorktrees(taskID uuid.UUID, existing map[string]strin
 	if branchName == "" {
 		branchName = branchOf(taskID)
 	}
-	planned, begins := existing, map[string]beginning{}
-	t := r.record(taskID)
+	planned, t := existing, r.record(taskID)
+	folders, begins, err := r.whereItBegins(t, len(existing) == 0)
+	if err != nil {
+		return nil, "", err
+	}
 	if len(planned) == 0 {
-		planned = r.planWorktrees(taskID, r.homeOf(taskID).folders)
+		planned = r.planWorktrees(taskID, folders)
 		// What is there was made and not recorded, so no agent has worked in it. It would
 		// begin at the commit of that day.
 		r.dropCopies(t.ctx, planned, branchName)
-		var err error
-		if begins, err = r.whereItLanded(t); err != nil {
-			return nil, "", err
-		}
 	}
 	targets, made := map[string]string{}, map[string]string{}
-	err := func() error {
+	err = func() error {
 		for _, folder := range slices.Sorted(maps.Keys(planned)) {
 			is, err := r.ensureCopy(t, folder, planned[folder], branchName, begins[folder], startOver)
 			if is.made {
@@ -118,17 +118,60 @@ func branchOf(taskID uuid.UUID) string { return "task/" + taskID.String()[:8] }
 
 // A beginning is where new work starts, and the branch that it goes back onto. The
 // zero value is what the person has checked out.
-type beginning struct{ target, commit string }
+type beginning struct {
+	target, commit string
+	from           string // the copy whose files a folder without a repository begins with; empty: the folder
+}
+
+// whereItBegins returns the folders in which a task works, and where its work begins in those
+// that are named. All of it is needed for new copies. A part needs it also to repair one, because
+// it does not begin with what the person has.
+func (r *Runner) whereItBegins(t taskRecord, isNew bool) (folders []string, begins map[string]beginning, err error) {
+	task, err := t.read()
+	switch {
+	case err != nil:
+		return nil, nil, fmt.Errorf("read where the work begins: %w", err)
+	case task.IsPart():
+		begins, err = r.whereItsLeadIs(t, task)
+		return slices.Sorted(maps.Keys(begins)), begins, err
+	case !isNew:
+		return nil, nil, nil
+	}
+	begins, err = r.whereItLanded(t, task)
+	return r.homeOf(t.id).folders, begins, err
+}
+
+// whereItsLeadIs returns where a part begins in each folder: at the last commit that the task has
+// there which it is a part of. The repository of the person gets to have that commit, because the
+// copy of the part borrows from it.
+func (r *Runner) whereItsLeadIs(t taskRecord, part *store.Task) (map[string]beginning, error) {
+	lead, err := t.store.GetTask(t.ctx, part.Part.Lead)
+	if err != nil {
+		return nil, fmt.Errorf("read the task that the part is of: %w", err)
+	}
+	if len(lead.WorktreePaths) == 0 {
+		return nil, fmt.Errorf("%w: the task that the part is of has no working copy", errWorkLost)
+	}
+	// Whoever holds the locks of both has taken that of the part first.
+	defer r.copies.Lock(lead.ID)()
+	begins := map[string]beginning{}
+	for folder, dir := range lead.WorktreePaths {
+		begin := beginning{target: lead.Targets[folder], from: dir}
+		if c := (workcopy.Copy{Folder: folder, Dir: dir}); !isPlain(c) {
+			if begin.commit, err = c.Deliver(t.ctx); err != nil {
+				return nil, err
+			}
+		}
+		begins[folder] = begin
+	}
+	return begins, nil
+}
 
 // whereItLanded returns, by repository, where a task begins that goes on after its
 // work has landed. That is a commit with this work, which only the remote has when the
 // host has merged it and this computer is behind. There is none for any other task:
 // when it starts anew, it begins at the branch that its person has checked out now.
-func (r *Runner) whereItLanded(t taskRecord) (map[string]beginning, error) {
-	task, err := t.read()
-	if err != nil {
-		return nil, fmt.Errorf("read where the work has landed: %w", err)
-	}
+func (r *Runner) whereItLanded(t taskRecord, task *store.Task) (map[string]beginning, error) {
 	begins := map[string]beginning{}
 	if len(task.Merges) == 0 {
 		return begins, nil
@@ -212,7 +255,7 @@ func CopyOf(folder string, copies map[string]string) string {
 func (r *Runner) ensureCopy(t taskRecord, folder, dir, branch string, begin beginning, startOver bool) (copyMade, error) {
 	c := workcopy.Copy{Folder: folder, Dir: dir}
 	if isPlain(c) {
-		return ensureFolderCopy(t.ctx, folder, dir, startOver)
+		return ensureFolderCopy(t.ctx, folder, cmp.Or(begin.from, folder), dir, startOver)
 	}
 	err := c.Open(t.ctx)
 	if errors.Is(err, workcopy.ErrLost) {
@@ -247,21 +290,22 @@ func newCopy(ctx context.Context, folder, dir, branch string, begin beginning) (
 	return copyMade{made: true, target: begin.target}, workcopy.Copy{Folder: folder, Dir: dir}.Make(ctx, branch, begin.commit)
 }
 
-// ensureFolderCopy is ensureCopy for a folder that is in no repository.
-func ensureFolderCopy(ctx context.Context, folder, dir string, startOver bool) (copyMade, error) {
+// ensureFolderCopy is ensureCopy for a folder that is in no repository. A new copy has the files
+// that are at from.
+func ensureFolderCopy(ctx context.Context, folder, from, dir string, startOver bool) (copyMade, error) {
 	_, err := os.Stat(dir)
 	switch {
 	case err == nil && gitfolder.IsTop(ctx, dir):
 		return copyMade{}, nil
 	case err == nil:
 		logger.Runner.Warn("the copy of a folder lost its history, which is made again", "folder", folder, "path", dir)
-		return copyMade{}, relinkFolderCopy(folder, dir)
+		return copyMade{}, relinkFolderCopy(from, dir)
 	case !os.IsNotExist(err):
 		return copyMade{}, fmt.Errorf("the copy of %s cannot be read: %w", folder, err)
 	case !startOver:
 		return copyMade{}, fmt.Errorf("%w: the copy of %s is not at %s", errWorkLost, folder, dir)
 	}
-	if err := makeFolderCopy(folder, dir); err != nil {
+	if err := makeFolderCopy(from, dir); err != nil {
 		return copyMade{made: true}, fmt.Errorf("copy %s: %w", folder, err)
 	}
 	return copyMade{made: true}, nil
@@ -312,6 +356,11 @@ func relinkFolderCopy(folder, dir string) error {
 // has left go, its files are there, and it hears what is new in the folder of the person.
 func (r *Runner) refreshCopy(t taskRecord, task *store.Task, folder string) error {
 	defer r.copies.Lock(t.id)()
+	return r.readyCopy(t, task, folder)
+}
+
+// readyCopy is refreshCopy for a caller that holds the lock of the task.
+func (r *Runner) readyCopy(t taskRecord, task *store.Task, folder string) error {
 	c := workcopy.Copy{Folder: folder, Dir: task.WorktreePaths[folder]}
 	if isPlain(c) {
 		return workcopy.Unlock(t.ctx, c.Dir)

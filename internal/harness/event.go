@@ -24,7 +24,7 @@ type Event struct {
 	Kind       EventKind `json:"kind"`
 	Text       string    `json:"text,omitempty"`    // what the agent says or thinks, the result, or what went wrong
 	Tool       *ToolCall `json:"tool,omitzero"`     // of a tool that starts or ends
-	Usage      *Usage    `json:"usage,omitzero"`    // of a run that ends, and of one request to a model on a line that is [KindUnknown]
+	Usage      *Usage    `json:"usage,omitzero"`    // of a run that ends, of it so far for [KindUsed], and of one request to a model on a line that is [KindUnknown]
 	Subtype    string    `json:"subtype,omitempty"` // the program's own name for how a run ended
 	StopReason string    `json:"stop_reason,omitempty"`
 	SessionID  string    `json:"session_id,omitempty"`
@@ -66,11 +66,13 @@ const (
 	KindToolCallEnd   EventKind = "tool_end" // some programs report only this one
 	KindResult        EventKind = "result"   // the run is over
 	KindError         EventKind = "error"    // the run failed, unless a result follows
+	KindUsed          EventKind = "used"     // what the run has used so far, of programs that tell of each request
 	KindTurn          EventKind = "turn"     // written by this server before what a turn of a task did
 )
 
 // KindUnknown is a line that says nothing about the work. It may still name the session or the
-// model, or what a request has used. It is not passed on.
+// model, or what a request has used. It is not passed on, only the sum of the requests as
+// [KindUsed].
 const KindUnknown EventKind = ""
 
 // ToolCall is the use of a tool.
@@ -276,9 +278,13 @@ func (l *Listener) Tell(e Event) {
 	if l.live {
 		e.At = time.Now().UnixMilli()
 	}
+	before := l.SoFar
 	l.add(e)
 	if e.Kind == KindUnknown {
-		return
+		if !l.Read || l.SoFar == before {
+			return
+		}
+		e = Event{Kind: KindUsed, Usage: new(l.SoFar), At: e.At}
 	}
 	if line, err := json.Marshal(e, jsonopt.Write); err == nil { // it can only fail on the input of a tool, which was read from JSON
 		_, _ = l.to.Write(append(line, '\n')) // see Listen

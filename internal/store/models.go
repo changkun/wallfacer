@@ -113,6 +113,7 @@ type TaskKind string
 const (
 	TaskKindTask    TaskKind = ""        // default; regular implementation task
 	TaskKindRoutine TaskKind = "routine" // scheduler template; spawns instance tasks on its interval
+	TaskKindPart    TaskKind = "part"    // a piece of the work of another task, see [Part]
 )
 
 // SandboxActivity identifies which phase of a task a run of an agent belongs to.
@@ -262,7 +263,10 @@ type Task struct {
 	ID              uuid.UUID `json:"id"`
 	Title           string    `json:"title,omitempty"`
 	TitleGenerating bool      `json:"title_generating,omitzero"`
-	Prompt          string    `json:"prompt"`
+	// Undescribed is set once a title or a summary that the task lacked was asked for at the
+	// opening of its workspace and did not come. It is not asked for again.
+	Undescribed bool   `json:"undescribed,omitzero"`
+	Prompt      string `json:"prompt"`
 	// Files are those that came with the prompt. A message has its own.
 	Files []attachment.File `json:"files,omitempty"`
 	// Criteria are the requirements that the person has written, one in each line or entry of a
@@ -378,6 +382,12 @@ type Task struct {
 	// Kind identifies the execution mode (e.g. TaskKindTask, TaskKindRoutine).
 	// Empty is a standard implementation task.
 	Kind TaskKind `json:"kind,omitempty"`
+	// Part is set for the kind TaskKindPart.
+	Part *Part `json:"part,omitzero"`
+	// Plan are the times that the agent of the task has split its work, the first one first, and
+	// Parts is how far that is.
+	Plan  []PlanChange `json:"plan,omitempty"`
+	Parts PartsCount   `json:"parts,omitzero"`
 
 	// FlowID is the flow the task runs; empty is flow.Usual.
 	FlowID string `json:"flow_id,omitempty"`
@@ -497,6 +507,24 @@ func (t *Task) EffectiveModel() string {
 // forever and are filtered out of autoimplement, archiving, and dep-graph walks.
 func (t *Task) IsRoutine() bool {
 	return t.Kind == TaskKindRoutine
+}
+
+// startedBy begins the tag of a run of a routine, before the id of the routine.
+const startedBy = "spawned-by:"
+
+// RunTag is the tag of each task that a routine starts.
+func RunTag(routine uuid.UUID) string { return startedBy + routine.String() }
+
+// Routine returns the routine that has started the task, or uuid.Nil.
+func (t *Task) Routine() uuid.UUID {
+	for _, tag := range t.Tags {
+		if after, ok := strings.CutPrefix(tag, startedBy); ok {
+			if id, err := uuid.Parse(after); err == nil {
+				return id
+			}
+		}
+	}
+	return uuid.Nil
 }
 
 // Label names the task for a person: its title or, as long as it has none, what its

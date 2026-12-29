@@ -240,6 +240,7 @@ func TestWhatLeaves_InANotice(t *testing.T) {
 					t.Inbox, t.Asked, t.Pulls, t.Remarks = nil, nil, nil, nil // with these it waits for others
 					t.QueuedAt = nil                                          // with this it starts
 					t.HeldHooks = nil                                         // with this it goes on, because the file is not there
+					t.Parts = store.PartsCount{}                              // with this it waits for its parts
 				})
 				a.openStore(t)
 				told := a.listens(t, `{"notify_waiting":true}`)

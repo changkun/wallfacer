@@ -147,7 +147,7 @@ func TestSearchTasks_WhoSeesWhat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.UpdateTaskTitle(ctx, created[0].ID, "changed"); err != nil {
+	if err := s.UpdateTaskTurns(ctx, created[0].ID, 2); err != nil {
 		t.Fatal(err)
 	}
 	found, err := s.SearchTasks(ctx, &store.Principal{Sub: "bob", OrgID: "globex"}, "parser")

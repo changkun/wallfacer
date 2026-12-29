@@ -49,7 +49,7 @@ func (s *Store) ArchivedTasks(_ context.Context, q ArchiveQuery) (ArchivePage, e
 	defer s.mu.RUnlock()
 	var matching []*Task
 	for id, t := range s.tasks {
-		if !t.Archived || !q.Principal.Sees(t) || q.Project != nil && t.Project != *q.Project {
+		if !t.Archived || t.IsPart() || !q.Principal.Sees(t) || q.Project != nil && t.Project != *q.Project {
 			continue
 		}
 		if _, _, ok := filter.match(t, s.searchIndex[id]); !ok {
@@ -147,7 +147,7 @@ func (s *Store) DeletedTasks(_ context.Context, p *Principal) []TaskRecord {
 	defer s.mu.RUnlock()
 	out := make([]TaskRecord, 0, len(s.deleted))
 	for _, t := range s.deleted {
-		if p.Sees(t) {
+		if p.Sees(t) && !t.IsPart() {
 			out = append(out, TaskRecord{Task: deepCloneTask(t), DeletedAt: s.deletedAt(t)})
 		}
 	}

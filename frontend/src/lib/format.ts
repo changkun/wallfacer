@@ -202,6 +202,14 @@ export function plural(n: number, one: string, many = `${one}s`): string {
   return `${count(n)} ${n === 1 ? one : many}`;
 }
 
+/** "A", "A and B", "A, B and C" */
+export function listed(names: string[]): string {
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
+
+/** "“A”, “B” and “C”", for titles that somebody wrote. */
+export const quoted = (names: string[]) => listed(names.map((n) => `“${n}”`));
+
 function scaled(n: number, step: number, units: string[]): string {
   let i = 0;
   while (i < units.length - 1 && Math.round(n * (i ? 10 : 1)) / (i ? 10 : 1) >= step) { n /= step; i++; }

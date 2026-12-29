@@ -4,6 +4,7 @@
 package runner
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -73,6 +74,9 @@ func (t tips) that(land shipchoice.Land) []string {
 // person can have taken commits out of the target meanwhile, which are not work. When the target
 // is gone altogether, everything since the beginning is work.
 func ForkPoint(ctx context.Context, task *store.Task, repo string) (string, error) {
+	if task.IsPart() {
+		return whereAPartBegins(ctx, task, repo)
+	}
 	branch, err := Target(ctx, task, repo)
 	if err != nil {
 		return "", err
@@ -95,6 +99,17 @@ func ForkPoint(ctx context.Context, task *store.Task, repo string) (string, erro
 		return gitbranch.Fork(ctx, worktree, "HEAD", start)
 	}
 	return beginningOf(ctx, worktree, start, all)
+}
+
+// whereAPartBegins is ForkPoint for a part, which goes on no branch of the person. Its work builds
+// on the commit of its lead that its copy was made from, or on a later one that its agent was asked
+// to put it on.
+func whereAPartBegins(ctx context.Context, part *store.Task, repo string) (string, error) {
+	start, err := workcopy.Start(ctx, part.WorktreePaths[repo])
+	if err != nil {
+		return "", err
+	}
+	return beginningOf(ctx, workcopy.At(part.WorktreePaths[repo]), start, []string{cmp.Or(part.BaseCommitHashes[repo], start)})
 }
 
 // onTarget returns the commits that the target is at: here, on the remote, and on the remote as
@@ -173,8 +188,11 @@ func (t taskRecord) onto(ctx context.Context, task *store.Task, repo, base strin
 }
 
 // Behind counts the commits that the target of a task has in repo and its work
-// has not, as of the last fetch. A target that does not exist has none.
+// has not, as of the last fetch. A target that does not exist has none, and a part goes on none.
 func Behind(ctx context.Context, task *store.Task, repo string, land shipchoice.Land) (int, error) {
+	if task.IsPart() {
+		return 0, nil
+	}
 	branch, err := Target(ctx, task, repo)
 	if err != nil {
 		return 0, err

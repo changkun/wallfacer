@@ -2,12 +2,12 @@
 // it is allowed, writes the file and commits it.
 import { ApiError, withNames } from '../api/client';
 import { useChatWindowStore } from '../chat/chatWindow';
-import { plural } from '../lib/format';
+import { plural, quoted } from '../lib/format';
 import { call } from '../stores/call';
 import { useSpecStore, type Spec } from '../stores/specs';
 import { reason, useAction } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
-import { aboutSpec, listed, useDispatch } from './dispatch';
+import { aboutSpec, useDispatch } from './dispatch';
 import { nameOf } from './specStatus';
 import { below } from './tree';
 
@@ -80,7 +80,7 @@ export function useSpecActions() {
       const under = below(specs.tree, spec);
       const ok = !under.length || await dialog.confirm({
         title: `Archive this spec and ${plural(under.length, 'sub-spec')}?`,
-        message: listed(under.map(nameOf)),
+        message: quoted(under.map(nameOf)),
         confirmLabel: 'Archive',
       });
       if (ok) await archive.run(spec);

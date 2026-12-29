@@ -64,6 +64,8 @@ test('on a phone a line begins at the edge, and an arrow after its words tells t
     return [...line(name).querySelectorAll('.check svg')].map((icon) => (says.compareDocumentPosition(icon) & Node.DOCUMENT_POSITION_PRECEDING ? 'mark' : 'arrow'));
   };
   expect([icons(/^One line for each week/), icons(/^It works with a bank/)]).toEqual([['mark', 'arrow'], ['mark']]);
+  // No line can end between the last word and the arrow.
+  expect(line(/^One line for each week/).querySelector('.check__says')!.textContent).toMatch(/Outdated\u2060$/);
   await press(/^One line for each week/);
   expect(shown()).toEqual(['tally month week,hours']);
 });

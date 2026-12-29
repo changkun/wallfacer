@@ -25,6 +25,7 @@ import (
 	"latere.ai/x/wallfacer/internal/teamboard"
 	teamboards "latere.ai/x/wallfacer/internal/teamboard/client"
 	"latere.ai/x/wallfacer/internal/teamboard/desk"
+	"latere.ai/x/wallfacer/internal/work"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -87,6 +88,8 @@ func failTeam(w http.ResponseWriter, r *http.Request, err error, other failure) 
 		fail(w, r, failHandOverHalf, err)
 	case nested:
 		fail(w, r, failHandOverNested, err)
+	case errors.Is(err, work.ErrPartsOpen):
+		fail(w, r, failTaskPartsOpen, nil)
 	case errors.Is(err, errAlreadyLanded):
 		fail(w, r, failHandOverLanded, err)
 	default:

@@ -174,7 +174,7 @@ func fetchWork(ctx context.Context, folder string, w teamboard.Work) (there bool
 // that of any new task.
 func beginWith(ctx context.Context, folder string, work store.Work, theirs teamboard.Work, there bool) error {
 	if !there && !isRepository(folder) {
-		_, err := ensureFolderCopy(ctx, folder, work.Worktrees[folder], true)
+		_, err := ensureFolderCopy(ctx, folder, folder, work.Worktrees[folder], true)
 		return err
 	}
 	if !there {

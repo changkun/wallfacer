@@ -144,6 +144,12 @@ func NewStore(backend StorageBackend) (*Store, error) {
 	for id, t := range s.tasks {
 		s.addToStatusIndex(t.Status, id)
 	}
+	for _, t := range s.tasks {
+		if lead := s.leadOf(t); lead != nil {
+			lead.Parts = s.countParts(lead.ID)
+			s.call(lead)
+		}
+	}
 
 	return s, nil
 }
@@ -241,7 +247,7 @@ func (s *Store) loadAll() error {
 		// tombstone still means deleted, otherwise a soft-deleted task would
 		// resurrect as live on restart (and could be picked up by the
 		// auto-promoter). Parsing only populates metadata.
-		if tombRaw, err := s.backend.ReadBlob(id, "tombstone.json"); err == nil {
+		if tombRaw, err := s.backend.ReadBlob(id, tombstoneKey); err == nil {
 			var tomb Tombstone
 			if perr := json.Unmarshal(tombRaw, &tomb, jsonopt.Read); perr != nil {
 				logger.Store.Warn("startup: corrupt tombstone, keeping task soft-deleted",
@@ -344,6 +350,7 @@ func (s *Store) replaceLocked(id uuid.UUID, fn func(t *Task) error) (*Task, erro
 	if standsAnew(current, &next) {
 		s.countEvidence(&next)
 	}
+	s.call(&next)
 	if err := s.saveTask(&next); err != nil {
 		return nil, err
 	}
@@ -353,6 +360,7 @@ func (s *Store) replaceLocked(id uuid.UUID, fn func(t *Task) error) (*Task, erro
 		s.addToStatusIndex(next.Status, id)
 	}
 	s.reindexLocked(current, &next)
+	s.recount(&next)
 	return &next, nil
 }
 

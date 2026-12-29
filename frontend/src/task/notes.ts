@@ -3,7 +3,7 @@
 // details are in the tooltip and in the open task.
 import type { Task, TaskStatus, TaskUsage } from '../api/types';
 import type { HookOutcome, HookRun, LookFile, SenderKind } from '../api/types.gen';
-import { dateTime, instant, plural, until } from '../lib/format';
+import { dateTime, instant, listed, plural, until } from '../lib/format';
 import { openPulls, waitsForHost } from '../landing/line';
 import type { Way } from '../landing/way';
 import { HOOK_FILE } from '../hooks/hookFiles';
@@ -160,7 +160,7 @@ const resolvesConflict = (task: Pick<Task, 'inbox'>): boolean => !!task.inbox?.s
 
 function conflict({ targets }: Task): Note {
   const branches = [...new Set(Object.values(targets ?? {}))];
-  return { text: 'Resolving conflict', tone: 'run', title: branches.length ? `With ${branches.join(' and ')}` : undefined };
+  return { text: 'Resolving conflict', tone: 'run', title: branches.length ? `With ${listed(branches)}` : undefined };
 }
 
 /** What the agent has not been given: what people have written, and other tasks. Wallfacer's own messages are about what the card says already. */
@@ -216,7 +216,7 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
       if (task.held_hooks) notes.push(toAllow(task));
       else if (task.landing?.stop) notes.push({ text: LANDING_PROBLEM[task.landing.stop.problem] ?? LANDING_PROBLEM.other, tone: 'err', title: task.landing.stop.text });
       if (isCutOff(task)) notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown), tone: 'warn' });
-      if (waitsForHost(task) && !pull) notes.push({ text: `Waiting for ${openPulls(task).join(' and ') || 'pull request'}`, tone: 'neutral' });
+      if (waitsForHost(task) && !pull) notes.push({ text: `Waiting for ${listed(openPulls(task)) || 'pull request'}`, tone: 'neutral' });
       if (look.length && !waitsForHost(task)) notes.push({ text: `${plural(look.length, 'file')} to review`, tone: 'warn', title: look.map((f) => f.path).join(', ') });
       notes.push(hooked(task), unchecked(task), awaits(task), paused(task, turnsAlone));
       break;

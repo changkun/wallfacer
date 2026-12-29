@@ -28,7 +28,27 @@ func cmpTaskPositionCreatedAt(a, b Task) int {
 	return bytes.Compare(a.ID[:], b.ID[:])
 }
 
+// list returns the tasks and parts that are wanted, in the order of the board.
+func (s *Store) list(wanted func(*Task) bool) []Task {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.listLocked(wanted)
+}
+
+// listLocked is list for a caller that holds s.mu.
+func (s *Store) listLocked(wanted func(*Task) bool) []Task {
+	tasks := []Task{}
+	for _, t := range s.tasks {
+		if wanted(t) {
+			tasks = append(tasks, cloneTask(t))
+		}
+	}
+	slices.SortFunc(tasks, cmpTaskPositionCreatedAt)
+	return tasks
+}
+
 // ListTasksByStatus returns all tasks with the given status, sorted by position then creation time.
+// Their parts are not among them, see [Part].
 func (s *Store) ListTasksByStatus(_ context.Context, status TaskStatus) []Task {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -36,17 +56,15 @@ func (s *Store) ListTasksByStatus(_ context.Context, status TaskStatus) []Task {
 	ids := s.tasksByStatus[status]
 	tasks := make([]Task, 0, len(ids))
 	for id := range ids {
-		t := s.tasks[id]
-		if t == nil {
-			continue // defensive: index and task map should always be in sync
+		if t := s.tasks[id]; t != nil && !t.IsPart() {
+			tasks = append(tasks, cloneTask(t))
 		}
-		tasks = append(tasks, cloneTask(t))
 	}
 	slices.SortFunc(tasks, cmpTaskPositionCreatedAt)
 	return tasks
 }
 
-// CountByStatus returns the number of active tasks with the given status in O(1).
+// CountByStatus returns the number of tasks and parts with the given status in O(1).
 func (s *Store) CountByStatus(status TaskStatus) int {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -79,32 +97,27 @@ func (s *Store) ListSummaries(ctx context.Context, p *Principal) ([]TaskSummary,
 	return summaries, nil
 }
 
-// ListTasks returns all tasks, optionally including archived ones.
+// ListTasks returns all tasks, optionally including archived ones, without their parts, see
+// [Part].
 func (s *Store) ListTasks(_ context.Context, includeArchived bool) []Task {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	tasks := make([]Task, 0, len(s.tasks))
-	for _, t := range s.tasks {
-		if !includeArchived && t.Archived {
-			continue
-		}
-		tasks = append(tasks, cloneTask(t))
-	}
-	slices.SortFunc(tasks, cmpTaskPositionCreatedAt)
-	return tasks
+	return s.list(func(t *Task) bool { return (includeArchived || !t.Archived) && !t.IsPart() })
 }
 
-// ListTasksAndSeq returns the tasks that p may see together with the number of
+// ListTasksAndSeq returns the tasks that p may see and their parts, together with the number of
 // the last change they contain, read under one lock.
 func (s *Store) ListTasksAndSeq(_ context.Context, p *Principal, includeArchived bool) ([]Task, int64, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.tasksForPrincipal(p, includeArchived), s.hub.LatestSeq(), nil
+	return s.listLocked(func(t *Task) bool {
+		of := cmp.Or(s.leadOf(t), t)
+		return (includeArchived || !of.Archived) && p.Sees(t)
+	}), s.hub.LatestSeq(), nil
 }
 
 // TasksDependingOn returns all non-terminal tasks whose DependsOn contains
 // taskID. Non-terminal statuses are backlog, in_progress, waiting, and failed.
+// A part is not among them: what becomes of it without the one that it comes after is up to
+// its lead.
 // The returned slice contains deep copies safe for use outside the lock.
 func (s *Store) TasksDependingOn(_ context.Context, taskID uuid.UUID) ([]*Task, error) {
 	s.mu.RLock()
@@ -118,7 +131,7 @@ func (s *Store) TasksDependingOn(_ context.Context, taskID uuid.UUID) ([]*Task, 
 		default:
 			continue
 		}
-		if slices.Contains(t.DependsOn, taskIDStr) {
+		if !t.IsPart() && slices.Contains(t.DependsOn, taskIDStr) {
 			cp := deepCloneTask(t)
 			result = append(result, &cp)
 		}

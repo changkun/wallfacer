@@ -4,6 +4,8 @@
 package runner
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"slices"
 	"strings"
@@ -26,8 +28,13 @@ const foldersOfWallfacer = "These folders for pages, messages and notes belong t
 // answers.
 func (x *taskRun) brief(given []store.Message) {
 	task, folder := x.task, x.store.FilesOf(x.id)
+	if task.IsPart() {
+		x.briefPart(given, folder)
+		return
+	}
 	beside := paragraphs(page.Of(x.store.DataDir()).Tell(), x.store.Projects().Tell(task.Project), x.r.tellOfSpecs(x.taskRecord), x.r.tellOfOthers(x.taskRecord), x.r.tellOfNotes(x.taskRecord, task), foldersOfWallfacer)
-	x.first.news, x.first.all = promptsFor(task, folder, beside, given)
+	news := paragraphs(sayMessages(given, folder), x.sayWhereParts(given))
+	x.first.news, x.first.all = promptsFor(task, folder.Tell(task.Prompt, task.Files), beside, sayLastTurn(lastAnswer(task)), news, asksForAnswers(given))
 	said := sayMessages(slices.DeleteFunc(slices.Clone(given), func(m store.Message) bool { return m.From.Kind == store.FromTask }), folder)
 	x.others = briefing{news: said, all: paragraphs(folder.Tell(task.Prompt, task.Files), beside, said)}
 }
@@ -45,8 +52,8 @@ func (x *taskRun) tell(w *worker, step flow.Step, in flow.Input) (prompt, fresh 
 	if w.judges {
 		verdict = howToJudge
 	}
-	shows, bringUpToDate := x.sayEvidence(w)
-	fresh = paragraphs(about.all, shows, x.sayCrew(w), x.sayAnswers(in.Answers), now, handing, verdict)
+	always, again := x.sayAlways(w)
+	fresh = paragraphs(about.all, always, x.sayCrew(w), x.sayAnswers(in.Answers), now, handing, verdict)
 	w.fresh = fresh
 
 	fromOthers := slices.DeleteFunc(slices.Clone(in.Answers), func(a flow.Answer) bool { return w.knows[a.Agent] == a.Text })
@@ -60,13 +67,31 @@ func (x *taskRun) tell(w *worker, step flow.Step, in flow.Input) (prompt, fresh 
 	if prompt = paragraphs(news, x.sayAnswers(fromOthers), now, handing); prompt == "" {
 		prompt = goOnPrompt
 	}
-	prompt = paragraphs(prompt, bringUpToDate, verdict)
+	prompt = paragraphs(prompt, again, verdict)
 
 	w.knowsNews, w.knowsHanding = true, len(in.HandsTo) > 0
 	for _, a := range in.Answers {
 		w.knows[a.Agent] = a.Text
 	}
 	return prompt, fresh
+}
+
+// sayAlways returns what an agent has to know in all of its turns: how it shows what it has
+// checked, and how it has others do parts of the work. Of that, again is for one that goes on. It
+// is only a reminder, unless the agent was told something else in this conversation or nothing.
+func (x *taskRun) sayAlways(w *worker) (all, again string) {
+	shows := x.sayEvidence(w)
+	if all = paragraphs(shows, x.sayParts()); all == "" {
+		return "", ""
+	}
+	sum := sha256.Sum256([]byte(all + "\x00" + strings.Join(x.shows.given, "\x00")))
+	if w.told = hex.EncodeToString(sum[:8]); w.told != w.talk.Told {
+		return all, all
+	}
+	if shows == "" {
+		return all, ""
+	}
+	return all, fmt.Sprintf("When you change files, test your work again and bring %s up to date.", x.evidenceFile())
 }
 
 const howToJudge = "Judge whether the work is good enough to stay as it is. When it is not, say what has to change. " +

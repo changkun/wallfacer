@@ -153,7 +153,7 @@ func (b *Board) startHookWatcher(ctx context.Context) {
 
 func (b *Board) goOnFromHooks(ctx context.Context) {
 	b.goOnAfterLandings(ctx)
-	for _, task := range b.store.ListTasksByStatus(ctx, store.TaskStatusWaiting) {
+	for _, task := range b.store.ListWork(ctx, store.TaskStatusWaiting) {
 		if task.HeldHooks == nil {
 			continue
 		}

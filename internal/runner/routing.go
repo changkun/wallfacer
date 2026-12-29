@@ -67,6 +67,9 @@ func choiceFor(settings envconfig.Config, role AgentRole, task *store.Task) harn
 	if task == nil {
 		return configured
 	}
+	if isSmall(binding, task) {
+		return settings.ChoiceFor(activityTitle)
+	}
 	if binding.Activity == activityImplementation {
 		return cmp.Or(ownChoice(task), configured)
 	}
@@ -79,8 +82,15 @@ func choiceFor(settings envconfig.Config, role AgentRole, task *store.Task) harn
 	return configured
 }
 
-// needOf returns what the work of a role asks of a harness.
-func needOf(role AgentRole) harness.Need {
+// isSmall reports whether an agent does a part that its lead takes for simple work. The model for
+// titles and summaries does it.
+func isSmall(binding agentBinding, task *store.Task) bool {
+	return binding.Activity == activityImplementation && task != nil && task.IsPart() && task.Part.Small
+}
+
+// needOf returns what the work of a role asks of a harness. The task is nil for work that is about
+// none.
+func needOf(role AgentRole, task *store.Task) harness.Need {
 	binding := bindingFor(role)
-	return harness.Need{Works: binding.Workspace, Toolless: binding.OnlyAnswers, Small: envconfig.IsSmall(binding.Activity)}
+	return harness.Need{Works: binding.Workspace, Toolless: binding.OnlyAnswers, Small: envconfig.IsSmall(binding.Activity) || isSmall(binding, task)}
 }

@@ -131,7 +131,8 @@ onMounted(() => {
   view = new EditorView({ state: fresh(false), parent: host.value! });
   formats.value = formatsAt(view.state);
 });
-onBeforeUnmount(() => view.destroy());
+// A page can take it away in the moment in which it comes, before there is an editor.
+onBeforeUnmount(() => view?.destroy());
 
 /** Another text takes the place of this one, so that Undo does not bring this one back. */
 function begin() {

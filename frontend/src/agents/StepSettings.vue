@@ -3,6 +3,7 @@
 // person's own, when it works, what it gets, whether it judges the work, and what happens when it fails.
 import { computed, nextTick } from 'vue';
 import type { Agent } from '../api/types';
+import { listed } from '../lib/format';
 import { agentLink } from '../lib/links';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
@@ -27,7 +28,7 @@ const before = computed(() => sourcesFor(stages.value, slug.value));
 const beside = computed(() => besides(stages.value, slug.value));
 /** Those that it works with now, or could. */
 const together = computed(() => (beside.value.length ? beside.value : stageBefore(stages.value, slug.value)));
-const parallel = computed(() => `Parallel with ${together.value.map(agentOf).join(' and ')}`);
+const parallel = computed(() => `Parallel with ${listed(together.value.map(agentOf))}`);
 
 /** What it gets: '' for the task and all results, a short name for one of them, and this for none. No short name has a slash. */
 const TASK_ONLY = '/';
