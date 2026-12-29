@@ -17,19 +17,18 @@ const props = defineProps<{ org: string; organization: string; owner: boolean }>
 const profile = useProfileStore();
 const dialog = useDialogStore();
 const router = useRouter();
-const members = useResource((signal) => profile.ask<OrganizationMember[]>('GET', `/api/o/${props.org}/members`, undefined, signal));
+const members = useResource((signal) => profile.ask('GET /api/o/{org}/members', { org: props.org, signal }));
 
 const isMe = (m: OrganizationMember) => m.id === profile.me?.id;
-const address = (m: OrganizationMember) => `/api/o/${props.org}/members/${m.id}`;
 
 const changing = useAction(async (m: OrganizationMember, role: Role) => {
-  await profile.ask('PATCH', address(m), { role });
+  await profile.ask('PATCH /api/o/{org}/members/{person}', { org: props.org, person: m.id, body: { role } });
   // Whoever gives their own role up sees another page.
   await Promise.all([members.reload(), isMe(m) ? profile.loaded.reload() : undefined]);
 }, { failed: 'The role was not changed.', key: (m) => m.id });
 
 const removing = useAction(async (m: OrganizationMember) => {
-  await profile.ask('DELETE', address(m));
+  await profile.ask('DELETE /api/o/{org}/members/{person}', { org: props.org, person: m.id });
   if (!isMe(m)) return members.reload();
   // The first page leads to the organization that is open, which this was.
   await profile.loaded.reload();

@@ -3,7 +3,6 @@
 // who has to do with it, and what was said and done about it.
 import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
-import type { BoardTaskDetail } from '../api/types';
 import { COLUMN_OF, SINCE } from '../board/columns';
 import { orderTags } from '../board/tagBadge';
 import { ago, dateTime } from '../lib/format';
@@ -35,7 +34,7 @@ const steps = useTeamSteps(() => props.board);
 
 const view = computed(() => props.board.view);
 const card = computed(() => view.value.tasks.find((t) => t.id === props.id));
-const detail = useResource((signal) => props.board.ask<BoardTaskDetail>('GET', `/tasks/${props.id}`, undefined, signal), { reloadOn: [() => JSON.stringify(card.value)] });
+const detail = useResource((signal) => props.board.ask.read(props.id, signal), { reloadOn: [() => JSON.stringify(card.value)] });
 // One that has left the board after some days can still be read.
 const task = computed(() => card.value ?? detail.data.value);
 
@@ -66,7 +65,7 @@ const fresh = useFresh(
 );
 const said = computed(() => historyOf({ entries: entries.value }, view.value, (e) => fresh.value.has(e.id)));
 const readers = computed(() => `Everybody who sees this board reads it.${task.value?.owner ? ` The agent does not, unless ${nameOf(view.value, task.value.owner)} passes it on.` : ''}`);
-const send = (text: string) => props.board.ask('POST', `/tasks/${props.id}/messages`, { text });
+const send = (text: string) => props.board.ask.say(props.id, text);
 </script>
 
 <template>

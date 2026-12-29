@@ -38,7 +38,7 @@ const order = computed(() => columns.value.map(({ column }) => column.shown.map(
 
 const moving = useAction(async (task: BoardTask, after: string) => {
   try {
-    await props.board.ask('POST', `/tasks/${task.id}/move`, { after });
+    await props.board.ask.move(task.id, after);
   } catch (e) {
     placed.value = undefined;
     throw e;

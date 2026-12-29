@@ -3,7 +3,6 @@
 // person, so the page says when not to go on.
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import type { WaitingComputer } from '../api/types';
 import AppSelect from '../ui/AppSelect.vue';
 import LoadState from '../ui/LoadState.vue';
 import { useAction } from '../ui/action';
@@ -18,9 +17,8 @@ const router = useRouter();
 // Written as the computer shows it, so that the two can be compared.
 const code = computed(() => (route.query.code?.toString() ?? '').toUpperCase());
 const typed = ref('');
-const address = computed(() => `/api/connect/${encodeURIComponent(code.value)}`);
 const computer = useResource(
-  async (signal) => (code.value ? profile.ask<WaitingComputer>('GET', address.value, undefined, signal) : null),
+  async (signal) => (code.value ? profile.ask('GET /api/connect/{code}', { code: code.value, signal }) : null),
   { forgetOn: [code] },
 );
 
@@ -28,7 +26,7 @@ const organizations = computed(() => (profile.me?.organizations ?? []).map((o) =
 const organization = ref(profile.me?.open ?? '');
 const connected = ref(false);
 const connecting = useAction(async () => {
-  await profile.ask('POST', address.value, { organization: organization.value });
+  await profile.ask('POST /api/connect/{code}', { code: code.value, body: { organization: organization.value } });
   connected.value = true;
 }, { failed: 'The computer was not connected.' });
 

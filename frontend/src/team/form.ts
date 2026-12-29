@@ -1,7 +1,7 @@
 // What a person writes for a task on the board of a team, and who should do it.
 import { defineStore } from 'pinia';
 import { reactive } from 'vue';
-import type { BoardTask, BoardText, SharedBoardView } from '../api/types';
+import type { BoardText, SharedBoardView } from '../api/types';
 import type { TeamBoard } from './board';
 
 export const emptyText = (): BoardText => ({ title: '', text: '', criteria: '', project: '', tags: [], needs: [], files: [] });
@@ -27,7 +27,7 @@ export function whoChoices(view: SharedBoardView, here: boolean) {
 
 /** Puts a new task on the board. */
 export const writeTask = (board: TeamBoard, text: BoardText, who: string) =>
-  board.ask<BoardTask>('POST', '/tasks', { ...text, ...(who === ME ? { mine: true } : who === ANYBODY ? {} : { ask: who }) });
+  board.ask.write({ ...text, ...(who === ME ? { mine: true } : who === ANYBODY ? {} : { ask: who }) });
 
 /** What is being written for each board, so that closing the form loses nothing. */
 export const useTeamDraftStore = defineStore('team-drafts', () => {

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useRoute, useRouter } from 'vue-router';
-import type { Invitation, OrganizationChoice } from '../api/types';
 import LoadState from '../ui/LoadState.vue';
 import { useAction } from '../ui/action';
 import { useResource } from '../ui/resource';
@@ -10,11 +9,11 @@ import { useProfileStore } from './profile';
 const profile = useProfileStore();
 const route = useRoute();
 const router = useRouter();
-const address = `/api/invitations/${encodeURIComponent(String(route.params.secret))}`;
+const secret = String(route.params.secret);
 
-const invitation = useResource((signal) => profile.ask<Invitation>('GET', address, undefined, signal));
+const invitation = useResource((signal) => profile.ask('GET /api/invitations/{secret}', { secret, signal }));
 const joining = useAction(async () => {
-  const { organization } = await profile.ask<OrganizationChoice>('POST', address);
+  const { organization } = await profile.ask('POST /api/invitations/{secret}', { secret });
   await profile.loaded.reload();
   await router.replace(`/o/${organization}`);
 }, { failed: 'You did not join.' });

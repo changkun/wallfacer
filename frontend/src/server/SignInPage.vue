@@ -3,9 +3,9 @@
 // back to the page that was asked for.
 import { computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { api } from '../api/client';
 import type { SignInService } from '../api/types';
 import { labelOf, SIGN_IN_FAILURE } from '../lib/labels';
+import { call } from '../stores/call';
 import AppIcon from '../ui/AppIcon.vue';
 import BrandMark from '../ui/BrandMark.vue';
 import LoadState from '../ui/LoadState.vue';
@@ -18,7 +18,7 @@ import { serviceIcon } from './serviceIcon';
 const route = useRoute();
 const router = useRouter();
 const profile = useProfileStore();
-const services = useResource((signal) => api<SignInService[]>('GET', '/api/signin', undefined, signal));
+const services = useResource((signal) => call('GET /api/signin', { signal }));
 
 const back = computed(() => returnTo(route.query));
 const address = (service: SignInService) => `/signin/${service.id}?return=${encodeURIComponent(back.value)}`;

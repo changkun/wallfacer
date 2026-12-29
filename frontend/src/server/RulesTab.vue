@@ -2,7 +2,7 @@
 // The rules of an organization. An owner writes them, and everybody reads them. They go out
 // with a press and not while they are written, because they hold for others at once.
 import { computed, ref } from 'vue';
-import type { OrganizationRules, TeamRules } from '../api/types';
+import type { TeamRules } from '../api/types';
 import RuleList from '../rules/RuleList.vue';
 import { about, NO_RULES, sentences, tidy } from '../rules/words';
 import LoadState from '../ui/LoadState.vue';
@@ -18,8 +18,7 @@ import SpendingCard from './SpendingCard.vue';
 const props = defineProps<{ org: string; organization: string; owner: boolean }>();
 
 const profile = useProfileStore();
-const address = `/api/o/${props.org}/rules`;
-const answer = useResource((signal) => profile.ask<OrganizationRules>('GET', address, undefined, signal));
+const answer = useResource((signal) => profile.ask('GET /api/o/{org}/rules', { org: props.org, signal }));
 // The computers take the rules one after the other.
 useWhileSeen(answer.reload, 15_000);
 
@@ -31,7 +30,7 @@ const isNew = computed(() => JSON.stringify(tidy(written.value)) !== JSON.string
 const write = (rules: TeamRules) => { draft.value = { number: draft.value?.number ?? answer.data.value!.number, rules }; };
 
 const saving = useAction(async () => {
-  await profile.ask('PUT', address, { number: draft.value!.number, rules: tidy(written.value) });
+  await profile.ask('PUT /api/o/{org}/rules', { org: props.org, body: { number: draft.value!.number, rules: tidy(written.value) } });
   await answer.reload();
   draft.value = null;
 }, { failed: 'The rules were not changed.' });

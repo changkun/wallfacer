@@ -3,9 +3,9 @@
 // back to this page, which says in ?failed= when it was not added.
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
-import { api } from '../api/client';
-import type { SignInAddress, SignInIdentity, SignInService } from '../api/types';
+import type { SignInIdentity } from '../api/types';
 import { labelOf, SIGN_IN_FAILURE } from '../lib/labels';
+import { call } from '../stores/call';
 import SettingsCard from '../ui/SettingsCard.vue';
 import AppMenu from '../ui/AppMenu.vue';
 import AppIcon from '../ui/AppIcon.vue';
@@ -20,8 +20,8 @@ const dialog = useDialogStore();
 const route = useRoute();
 const loaded = useResource(async (signal) => {
   const [identities, services] = await Promise.all([
-    profile.ask<SignInIdentity[]>('GET', '/api/me/identities', undefined, signal),
-    api<SignInService[]>('GET', '/api/signin', undefined, signal),
+    profile.ask('GET /api/me/identities', { signal }),
+    call('GET /api/signin', { signal }),
   ]);
   return { identities, services };
 });
@@ -29,10 +29,10 @@ const problem = computed(() => labelOf(SIGN_IN_FAILURE, route.query.failed?.toSt
 const services = computed(() => (loaded.data.value?.services ?? []).map((s) => ({ id: s.id, label: s.name })));
 
 const adding = useAction(async (service: string) => {
-  window.location.href = (await profile.ask<SignInAddress>('POST', '/api/me/identities', { service, return: '/account' })).address;
+  window.location.href = (await profile.ask('POST /api/me/identities', { body: { service, return: '/account' } })).address;
 }, { failed: 'Nothing was added.' });
 const removing = useAction(async (i: SignInIdentity) => {
-  await profile.ask('DELETE', `/api/me/identities/${i.id}`);
+  await profile.ask('DELETE /api/me/identities/{id}', { id: i.id });
   await loaded.reload();
 }, { failed: 'It was not removed.', key: (i) => i.id });
 

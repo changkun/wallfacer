@@ -2,6 +2,7 @@
 // The settings of a board that a team shares, as rows of a card: its name, its owner, who
 // sees it, and taking it down.
 import { computed, ref, watch } from 'vue';
+import type { Workspace } from '../api/types';
 import { useAction } from '../ui/action';
 import AppSelect from '../ui/AppSelect.vue';
 import { useDialogStore } from '../ui/dialog';
@@ -10,8 +11,8 @@ import { shortRepository, titleOf, type TeamBoard } from './board';
 import { hasLeft, may } from './rights';
 
 const props = defineProps<{ board: TeamBoard }>();
-/** The board was taken down, with what the server has said to it. */
-const emit = defineEmits<{ down: [answer: unknown] }>();
+/** The board was taken down. The workspace is the one that has shown it, on its computer. */
+const emit = defineEmits<{ down: [workspace: Workspace | null] }>();
 const dialog = useDialogStore();
 
 const view = computed(() => props.board.view);
@@ -24,7 +25,7 @@ const repositories = computed(() => view.value.board.repositories.map(shortRepos
 
 const name = ref('');
 watch(() => view.value.board.name, (now) => { name.value = now; }, { immediate: true });
-const changing = useAction((change: { name?: string; owner?: string }) => props.board.ask('PATCH', '', change), {
+const changing = useAction((change: { name?: string; owner?: string }) => props.board.ask.change(change), {
   failed: 'The board was not changed.', key: (change) => Object.keys(change)[0],
 });
 function rename() {
@@ -39,7 +40,7 @@ async function handOn(to: string) {
   if (sure) await changing.run({ owner: to });
 }
 
-const taking = useAction(async () => { emit('down', await props.board.ask('DELETE', '')); }, { failed: 'The board was not taken down.' });
+const taking = useAction(async () => { emit('down', await props.board.ask.takeDown()); }, { failed: 'The board was not taken down.' });
 async function takeDown() {
   const sure = await dialog.confirm({
     title: `Take ${view.value.board.name} down?`,

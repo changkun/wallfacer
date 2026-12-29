@@ -22,7 +22,7 @@ const slug = String(route.params.org);
 const place = computed(() => profile.me?.organizations.find((o) => o.slug === slug));
 
 const renaming = useAction(async (name: string) => {
-  await profile.ask('PATCH', `/api/o/${slug}`, { name });
+  await profile.ask('PATCH /api/o/{org}', { org: slug, body: { name } });
   await profile.loaded.reload();
 }, { failed: 'The name was not changed.' });
 async function rename(from: string) {

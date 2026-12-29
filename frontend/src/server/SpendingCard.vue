@@ -2,7 +2,6 @@
 // What the agents of each member have spent in a month on work under the rules: all of them
 // for an owner, and a member's own for the member, who reads here that the owners see it too.
 import { computed, ref } from 'vue';
-import type { OrganizationSpending } from '../api/types';
 import type { Spending } from '../api/types.gen';
 import { cost, monthName, tokens } from '../lib/format';
 import AppSelect from '../ui/AppSelect.vue';
@@ -15,7 +14,7 @@ import { useProfileStore } from './profile';
 const props = defineProps<{ org: string; organization: string; owner: boolean }>();
 
 const profile = useProfileStore();
-const spending = useResource((signal) => profile.ask<OrganizationSpending>('GET', `/api/o/${props.org}/spending`, undefined, signal));
+const spending = useResource((signal) => profile.ask('GET /api/o/{org}/spending', { org: props.org, signal }));
 useWhileSeen(spending.reload, 60_000);
 
 const now = computed(() => spending.data.value?.month ?? '');

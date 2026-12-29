@@ -108,7 +108,7 @@ func (b *Board) teamDesk(w http.ResponseWriter, r *http.Request) (*desk.Desk, bo
 // over are on it from then on.
 func (b *Board) ShareWorkspace(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
-		Name string `json:"name"` // empty for that of the workspace
+		Name string `json:"name,omitzero"` // empty for that of the workspace
 	}](w, r)
 	if !ok {
 		return

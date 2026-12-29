@@ -65,16 +65,15 @@ export function useTeamSteps(board: () => TeamBoard) {
   }
 
   const doing = useAction((task: BoardTask, step: SentStep, to?: string) => {
-    const at = `/tasks/${task.id}`;
-    const own = (change: object) => board().ask('POST', `${at}/owner`, change);
+    const { ask } = board();
     switch (step) {
-      case 'take': return own({ do: 'take' });
-      case 'take-away': return own({ do: 'take', from: task.owner });
+      case 'take': return ask.handOn(task.id, { do: 'take' });
+      case 'take-away': return ask.handOn(task.id, { do: 'take', from: task.owner });
       case 'decline':
-      case 'call-off': return own({ do: 'decline' });
-      case 'give-back': return own({ do: 'give_back', to });
-      case 'ask': return own({ do: 'ask', to });
-      case 'withdraw': return board().ask('DELETE', at);
+      case 'call-off': return ask.handOn(task.id, { do: 'decline' });
+      case 'give-back': return ask.handOn(task.id, { do: 'give_back', to });
+      case 'ask': return ask.handOn(task.id, { do: 'ask', to });
+      case 'withdraw': return ask.withdraw(task.id);
     }
   }, { failed: 'Nothing was changed.', key: (task) => task.id });
 

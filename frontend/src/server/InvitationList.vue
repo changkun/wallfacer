@@ -15,17 +15,16 @@ import { useProfileStore } from './profile';
 const props = defineProps<{ org: string }>();
 
 const profile = useProfileStore();
-const address = `/api/o/${props.org}/invitations`;
-const invitations = useResource((signal) => profile.ask<Invitation[]>('GET', address, undefined, signal));
+const invitations = useResource((signal) => profile.ask('GET /api/o/{org}/invitations', { org: props.org, signal }));
 
 const made = ref<Invitation | null>(null);
 const inviting = useAction(async () => {
-  made.value = await profile.ask<Invitation>('POST', address);
+  made.value = await profile.ask('POST /api/o/{org}/invitations', { org: props.org });
   await invitations.reload();
 }, { failed: 'No link was created.' });
 
 const withdrawing = useAction(async (i: Invitation) => {
-  await profile.ask('DELETE', `${address}/${i.id}`);
+  await profile.ask('DELETE /api/o/{org}/invitations/{id}', { org: props.org, id: i.id });
   if (made.value?.id === i.id) made.value = null;
   await invitations.reload();
 }, { failed: 'The invitation is still open.', key: (i) => i.id });

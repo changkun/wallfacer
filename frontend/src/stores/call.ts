@@ -23,11 +23,11 @@ export type Given<R extends Route> =
   & ('body' extends keyof Routes[R] ? Pick<Routes[R], 'body'> : { body?: never })
   & { query?: Query; signal?: AbortSignal; within?: string };
 
+/** What stands behind the route in a call, which can be left out when nothing is needed. */
+export type Asked<R extends Route> = object extends Given<R> ? [Given<R>?] : [Given<R>];
+
 /** Asks the server. A refusal, or no answer at all, throws an ApiError. */
-export async function call<R extends Route>(
-  route: R,
-  ...[given]: object extends Given<R> ? [Given<R>?] : [Given<R>]
-): Promise<AnswerOf<R>> {
+export async function call<R extends Route>(route: R, ...[given]: Asked<R>): Promise<AnswerOf<R>> {
   const { body, query, signal, within = here(), ...parts } = (given ?? {}) as { body?: unknown; query?: Query; signal?: AbortSignal; within?: string } & Record<string, string | number>;
   const [method, pattern] = route.split(' ');
   const path = pattern.replace(/\{(\w+)\}/g, (_, name: string) => encodeURIComponent(parts[name]));

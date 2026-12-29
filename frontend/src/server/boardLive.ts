@@ -3,7 +3,7 @@ import { computed, ref, shallowRef, toValue, watch, type MaybeRefOrGetter } from
 import type { SharedBoardView } from '../api/types';
 import { keepFile } from '../attachments/files';
 import { useSse } from '../lib/useSse';
-import { merged, projectsOn, type TeamBoard } from '../team/board';
+import { merged, projectsOn, type BoardRequests, type TeamBoard } from '../team/board';
 import type { Resource } from '../ui/resource';
 import { useProfileStore } from './profile';
 
@@ -14,6 +14,18 @@ export function useBoardLive(org: string, id: MaybeRefOrGetter<string>, onGone: 
   const error = ref('');
   const loading = ref(true);
   const at = () => `/api/o/${org}/boards/${toValue(id)}`;
+  const here = () => ({ org, board: toValue(id) });
+  const ask: BoardRequests = {
+    read: (task, signal) => profile.ask('GET /api/o/{org}/boards/{board}/tasks/{task}', { ...here(), task, signal }),
+    write: (body) => profile.ask('POST /api/o/{org}/boards/{board}/tasks', { ...here(), body }),
+    rewrite: (task, body) => profile.ask('PATCH /api/o/{org}/boards/{board}/tasks/{task}', { ...here(), task, body }),
+    withdraw: (task) => profile.ask('DELETE /api/o/{org}/boards/{board}/tasks/{task}', { ...here(), task }),
+    handOn: (task, body) => profile.ask('POST /api/o/{org}/boards/{board}/tasks/{task}/owner', { ...here(), task, body }),
+    move: (task, after) => profile.ask('POST /api/o/{org}/boards/{board}/tasks/{task}/move', { ...here(), task, body: { after } }),
+    say: (task, text) => profile.ask('POST /api/o/{org}/boards/{board}/tasks/{task}/messages', { ...here(), task, body: { text } }),
+    change: (body) => profile.ask('PATCH /api/o/{org}/boards/{board}', { ...here(), body }),
+    takeDown: () => profile.ask('DELETE /api/o/{org}/boards/{board}', here()),
+  };
 
   watch(() => toValue(id), () => { view.value = undefined; loading.value = true; }, { flush: 'sync' });
   const stream = useSse({
@@ -33,8 +45,7 @@ export function useBoardLive(org: string, id: MaybeRefOrGetter<string>, onGone: 
   });
 
   const data = computed<TeamBoard | undefined>(() => view.value && {
-    view: view.value, here: false,
-    ask: (method, path, body, signal) => profile.ask(method, at() + path, body, signal),
+    view: view.value, here: false, ask,
     link: (task) => ({ query: { board: toValue(id), task } }),
     keep: (file) => keepFile(file, `${at()}/files`), files: `${at()}/files`,
     projects: projectsOn(view.value), beside: (id) => (id && view.value!.projects.find((p) => p.id === id)?.name) || '',

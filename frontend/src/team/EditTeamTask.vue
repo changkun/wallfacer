@@ -30,7 +30,7 @@ const problem = computed(() => fields.value?.problem ?? '');
 const overtaken = computed(() => props.task.version !== version && props.task.changed_by !== props.board.view.you);
 
 const saving = useAction(
-  () => props.board.ask('PATCH', `/tasks/${props.task.id}`, { ...form.value, version: props.task.version }),
+  () => props.board.ask.rewrite(props.task.id, { ...form.value, version: props.task.version }),
   { failed: 'The task was not changed.', inline: true },
 );
 async function save() {

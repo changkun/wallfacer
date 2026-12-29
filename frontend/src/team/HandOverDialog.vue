@@ -17,7 +17,7 @@ const team = useTeamStore();
 const to = ref(ANYBODY);
 const choices = computed(() => [{ value: ANYBODY, label: 'Whoever takes it' }, ...team.board ? othersOf(team.board.view) : []]);
 const giving = useAction(
-  () => team.board!.ask('POST', `/tasks/${props.task.shared!.id}/owner`, { do: 'give_back', ...(to.value && { to: to.value }) }),
+  () => team.board!.ask.handOn(props.task.shared!.id, { do: 'give_back', to: to.value || undefined }),
   { failed: 'The task was not handed over.', inline: true },
 );
 async function give() {

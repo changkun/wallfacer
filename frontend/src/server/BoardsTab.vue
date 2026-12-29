@@ -3,7 +3,6 @@
 // members show of their own ones.
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import type { SharedBoard as Board } from '../api/types';
 import AppSelect from '../ui/AppSelect.vue';
 import { keepFresh } from '../ui/keepFresh';
 import LoadState from '../ui/LoadState.vue';
@@ -21,7 +20,7 @@ const route = useRoute();
 const router = useRouter();
 const address = window.location.origin;
 
-const boards = useResource(async (signal) => (await profile.ask<{ boards: Board[] }>('GET', `/api/o/${props.org}/boards`, undefined, signal)).boards);
+const boards = useResource(async (signal) => (await profile.ask('GET /api/o/{org}/boards', { org: props.org, signal })).boards);
 // One comes by itself once a computer has shown that the person can read the code, and the names change.
 keepFresh(boards, () => true);
 const shown = useShownBoard(props.org);

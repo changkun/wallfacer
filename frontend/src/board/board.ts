@@ -103,7 +103,7 @@ export const useBoardStore = defineStore('board', () => {
     if (team.board && there) {
       dropped.value = order;
       const after = before.findLast(onTeam);
-      return moving.run(card.id, () => team.board!.ask('POST', `/tasks/${there}/move`, { after: (after && onTeam(after)) ?? '' }));
+      return moving.run(card.id, () => team.board!.ask.move(there, (after && onTeam(after)) ?? ''));
     }
     const alone = (c: Placed) => !team.board || !onTeam(c);
     order.filter((id) => alone(backlog.get(id)!)).forEach((id, position) => tasks.patch(id, { position }));

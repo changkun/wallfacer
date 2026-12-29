@@ -312,7 +312,7 @@ export interface Routes {
   'POST /team': {
     body: {
       /** empty for that of the workspace */
-      name: string;
+      name?: string;
     };
     answer: Workspace;
   };

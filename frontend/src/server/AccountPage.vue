@@ -18,7 +18,7 @@ const { theme } = storeToRefs(prefs);
 const me = computed(() => profile.me!);
 
 const renaming = useAction(async (name: string) => {
-  await profile.ask('PATCH', '/api/me/profile', { name });
+  await profile.ask('PATCH /api/me/profile', { body: { name } });
   await profile.loaded.reload();
 }, { failed: 'The name was not changed.' });
 async function rename() {
@@ -27,7 +27,7 @@ async function rename() {
 }
 
 const leaving = useAction(async () => {
-  await profile.ask('DELETE', '/api/me/sessions');
+  await profile.ask('DELETE /api/me/sessions');
   await profile.loaded.reload();
 }, { failed: 'You are still signed in.' });
 </script>

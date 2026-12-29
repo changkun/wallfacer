@@ -26,7 +26,7 @@ const items = computed<MenuItem[]>(() => [
 ]);
 
 const opening = useAction(async (organization: string) => {
-  await profile.ask('PUT', '/api/me/organization', { organization });
+  await profile.ask('PUT /api/me/organization', { body: { organization } });
   await router.push(`/o/${organization}`);
   await profile.loaded.reload();
 }, { failed: 'The organization was not opened.' });

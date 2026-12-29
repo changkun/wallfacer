@@ -1,16 +1,34 @@
 // A board that a team shares, as its server tells it: first all of it, and from then on
 // what has changed. The page of a workspace and that of the server show the same.
 import type { RouteLocationRaw } from 'vue-router';
-import type { AttachedFile, BoardPerson, BoardTask, BoardText, Project, SharedBoardView } from '../api/types';
+import type { AttachedFile, BoardPerson, BoardTask, BoardTaskDetail, BoardText, Project, SharedBoardView, Workspace } from '../api/types';
 import { listed } from '../attachments/files';
+import type { BodyOf } from '../stores/call';
 import type { ListedFile } from '../ui/FileList.vue';
+
+/** What a person does on a board. The page of the server asks it itself, and a workspace asks its computer. */
+export interface BoardRequests {
+  /** All of a task: its text, what was said and what has happened. */
+  read: (task: string, signal: AbortSignal) => Promise<BoardTaskDetail>;
+  write: (task: BodyOf<'POST /team/tasks'>) => Promise<BoardTask>;
+  rewrite: (task: string, text: BodyOf<'PATCH /team/tasks/{task}'>) => Promise<unknown>;
+  withdraw: (task: string) => Promise<unknown>;
+  /** Takes a task, asks somebody to take it, declines or gives it back. */
+  handOn: (task: string, step: BodyOf<'POST /team/tasks/{task}/owner'>) => Promise<unknown>;
+  /** Puts a task behind another one in the backlog, or first when after is empty. */
+  move: (task: string, after: string) => Promise<unknown>;
+  say: (task: string, text: string) => Promise<unknown>;
+  /** Gives the board another name or owner. */
+  change: (change: BodyOf<'PATCH /team'>) => Promise<unknown>;
+  /** Ends the board. The answer is the workspace that has shown it, on its computer. */
+  takeDown: () => Promise<Workspace | null>;
+}
 
 export interface TeamBoard {
   view: SharedBoardView;
   /** It is shown by a workspace, whose computer works on the tasks of the person. */
   here: boolean;
-  /** Asks the server of the team. path is what the address has behind the board. */
-  ask: <T = unknown>(method: string, path: string, body?: unknown, signal?: AbortSignal) => Promise<T>;
+  ask: BoardRequests;
   /** The page with a task open. */
   link: (task: string) => RouteLocationRaw;
   /** Hands over a file that is to go with the text of a task. */

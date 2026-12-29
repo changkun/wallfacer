@@ -13,11 +13,11 @@ import { useProfileStore } from './profile';
 const profile = useProfileStore();
 const dialog = useDialogStore();
 const now = useNow();
-const computers = useResource((signal) => profile.ask<Computer[]>('GET', '/api/me/computers', undefined, signal));
+const computers = useResource((signal) => profile.ask('GET /api/me/computers', { signal }));
 const address = window.location.origin;
 
 const removing = useAction(async (c: Computer) => {
-  await profile.ask('DELETE', `/api/me/computers/${c.id}`);
+  await profile.ask('DELETE /api/me/computers/{id}', { id: c.id });
   await computers.reload();
 }, { failed: 'The computer is still connected.', key: (c) => c.id });
 

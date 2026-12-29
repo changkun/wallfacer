@@ -54,7 +54,7 @@ const readers = computed(() => {
   const { name } = props.shown!.person;
   return own.value ? `${everybody} Your agent does not.` : `${everybody} The agent does not, unless ${name} passes it on.`;
 });
-const send = (text: string) => profile.ask('POST', `/api/o/${props.org}/board/remarks`, { workspace: props.shown!.workspace.id, task: props.id, text });
+const send = (text: string) => profile.ask('POST /api/o/{org}/board/remarks', { org: props.org, body: { workspace: props.shown!.workspace.id, task: props.id, text } });
 </script>
 
 <template>

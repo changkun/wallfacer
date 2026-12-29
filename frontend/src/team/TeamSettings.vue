@@ -2,9 +2,8 @@
 // To whom a workspace belongs, and what others have of it: its board is shared, or can be. Only
 // with an organization that this computer has joined is there anybody to share it with.
 import { computed } from 'vue';
-import { api } from '../api/client';
 import type { Workspace } from '../api/types';
-import { inWorkspace } from '../stores/openWorkspace';
+import { call } from '../stores/call';
 import { ONLY_YOU, useOrganizationsStore } from '../stores/organizations';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useAction } from '../ui/action';
@@ -32,7 +31,7 @@ const consequence = computed(() => {
 });
 const board = computed(() => (props.open && props.workspace.team_board ? team.board : null));
 
-const sharing = useAction(async () => { await workspaces.put(await api<Workspace>('POST', inWorkspace('/team'), {})); }, { failed: 'The board is not shared.', inline: true });
+const sharing = useAction(async () => { await workspaces.put(await call('POST /team', { body: {} })); }, { failed: 'The board is not shared.', inline: true });
 async function share({ name, server }: { name: string; server: string }) {
   const sure = await dialog.confirm({
     title: `Share this board with ${name}?`,
@@ -42,7 +41,7 @@ async function share({ name, server }: { name: string; server: string }) {
   });
   if (sure) await sharing.run();
 }
-const down = (answer: unknown) => workspaces.put(answer as Workspace);
+const down = (now: Workspace | null) => now && workspaces.put(now);
 </script>
 
 <template>

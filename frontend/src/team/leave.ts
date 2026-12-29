@@ -1,7 +1,5 @@
 // Has the open workspace show the tasks of the person alone again.
-import { api } from '../api/client';
-import type { Workspace } from '../api/types';
-import { inWorkspace } from '../stores/openWorkspace';
+import { call } from '../stores/call';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useAction } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
@@ -9,7 +7,7 @@ import { useDialogStore } from '../ui/dialog';
 export function useLeavingBoard() {
   const workspaces = useWorkspacesStore();
   const dialog = useDialogStore();
-  const leaving = useAction(async () => { await workspaces.put(await api<Workspace>('POST', inWorkspace('/team/leave'))); }, { failed: 'The workspace still shows the board of the team.' });
+  const leaving = useAction(async () => { await workspaces.put(await call('POST /team/leave')); }, { failed: 'The workspace still shows the board of the team.' });
 
   /** While the person sees the board, others lose something by it. */
   async function leave(seen: boolean) {

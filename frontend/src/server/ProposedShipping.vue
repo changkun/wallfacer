@@ -3,7 +3,6 @@
 // workspaces that share a board here. It goes out with a press and not while it is written,
 // because others are asked to follow it.
 import { computed, ref } from 'vue';
-import type { OrganizationShipping } from '../api/types';
 import type { Shipping } from '../api/types.gen';
 import { same, sentence } from '../shipping/choices';
 import ShippingSentence from '../shipping/ShippingSentence.vue';
@@ -16,8 +15,7 @@ import { useProfileStore } from './profile';
 const props = defineProps<{ org: string; organization: string; owner: boolean }>();
 
 const profile = useProfileStore();
-const address = `/api/o/${props.org}/shipping`;
-const answer = useResource((signal) => profile.ask<OrganizationShipping>('GET', address, undefined, signal));
+const answer = useResource((signal) => profile.ask('GET /api/o/{org}/shipping', { org: props.org, signal }));
 const proposed = computed(() => answer.data.value?.shipping ?? null);
 
 /** What the owner has written and nobody else sees yet. */
@@ -28,7 +26,7 @@ const isNew = computed(() => !proposed.value || !same(written.value, proposed.va
 const proposing = useAction(async (shipping: Shipping | null) => {
   // What is no longer proposed stays in the fields, so that it can be proposed again.
   const kept = shipping ? null : written.value;
-  await profile.ask('PUT', address, { shipping });
+  await profile.ask('PUT /api/o/{org}/shipping', { org: props.org, body: { shipping } });
   await answer.reload();
   draft.value = kept;
 }, { failed: 'The proposal was not changed.' });

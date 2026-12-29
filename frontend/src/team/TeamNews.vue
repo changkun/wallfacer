@@ -3,9 +3,8 @@
 // has to know before they go on.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
-import { api } from '../api/client';
 import type { Task } from '../api/types';
-import { inWorkspace } from '../stores/openWorkspace';
+import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import { titleOf } from './board';
@@ -17,7 +16,7 @@ const team = useTeamStore();
 
 const by = computed(() => (props.task.shared?.changed_by && team.board ? titleOf(team.board.view, props.task.shared.changed_by) : 'Somebody'));
 const who = computed(() => whoHas(props.task, team));
-const seeing = useAction(() => api('POST', inWorkspace(`/tasks/${props.task.id}/seen`)), { failed: 'It still counts as unread.' });
+const seeing = useAction(() => call('POST /tasks/{id}/seen', { id: props.task.id }), { failed: 'It still counts as unread.' });
 </script>
 
 <template>
