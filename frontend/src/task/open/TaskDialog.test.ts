@@ -8,7 +8,7 @@ import { aFile, aKept, drop, keeping, listed } from '../../../tests/files';
 import { settingsWith } from '../../../tests/models';
 import { aTask, historyOf, toTask } from '../../../tests/task';
 import type { TaskEvent, TaskRecord } from '../../api/types';
-import type { CommentThread, EventType, Remark } from '../../api/types.gen';
+import type { CommentThread, EventType, HookRun, Remark } from '../../api/types.gen';
 import { useChatStore } from '../../chat/chats';
 import { usePreviews } from '../../preview/previews';
 import { useConfigStore } from '../../stores/config';
@@ -26,7 +26,11 @@ beforeEach(() => {
 
 const says = () => document.body.textContent!.replace(/\s+/g, ' ');
 const tabs = () => [...document.querySelectorAll('[role="tab"]')].map((t) => `${t.getAttribute('aria-selected') === 'true' ? '*' : ''}${t.textContent!.trim()}`);
-const actions = () => [...document.querySelectorAll('.side__actions button')].map((b) => b.textContent!.trim());
+/** The buttons for the task: the frequent ones, and at the end the main one, if it has one. */
+const actions = () => [...document.querySelectorAll('[aria-label="Actions"] button:not(.icon-btn)')].map(textsIn);
+const main = () => textsIn(document.querySelector('.actions__main') ?? document.createElement('p'));
+/** The line below the title. */
+const facts = () => [...document.querySelectorAll('[aria-label="Facts"] > li')].map(textsIn);
 const fact = (name: string) => [...document.querySelectorAll('dt')].find((d) => d.textContent === name)?.nextElementSibling?.textContent?.replace(/\s+/g, ' ').trim();
 
 let id = 0;
@@ -40,7 +44,7 @@ async function open<Call extends string>(over: Partial<TaskRecord> = {}, answers
   store.put(task);
   const server = serve({
     'GET /tasks/{id}/spans': { spans: [] }, 'GET /tasks/{id}/evidence': { requirements: [] }, 'GET /tasks/{id}/turn-usage': [], 'GET /tasks/{id}/commits': [], 'GET /tasks/{id}/comments': { threads: [] },
-    'GET /tasks/{id}/diff': { diff: '', behind_counts: {} }, 'GET /tasks/{id}/oversight': { status: 'pending' }, 'GET /tasks/{id}/pr': { repositories: [], offered: false }, 'GET /tasks/{id}/shipping': { ways: [] }, 'GET /tasks/{id}/review/transcript': { session_id: '', running: false, forks: [] },
+    'GET /tasks/{id}/diff': { diff: '', behind_counts: {} }, 'GET /tasks/{id}/oversight': { status: 'pending' }, 'GET /tasks/{id}/pr': { repositories: [], offered: false }, 'GET /tasks/{id}/shipping': { ways: [] },
     'GET /tasks/{id}/events': historyOf([]),
   }, answers);
   const close = vi.fn();
@@ -60,7 +64,7 @@ describe('the open task', () => {
     await open({ landing: { accepted_at: '', stop } });
     expect(says()).toContain('Push rejected');
     expect(says()).toContain(stop.text);
-    expect(document.querySelector('.landing pre')!.textContent).toBe(stop.detail);
+    expect(says()).toContain(stop.detail);
   });
 
   it('names its branch once it is at the host, where git finds it', async () => {
@@ -89,12 +93,14 @@ describe('the open task', () => {
     expect(await above({ status: 'backlog', turns: 0 }, '')).toBe('Backlog Created 9h ago');
   });
 
-  it('has the facts that a person needs at a glance beside the tabs, and the others one press away', async () => {
+  it('has only what it has in one line below the title, and everything else one press away', async () => {
     await open({ model_override: 'claude', usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, cost_usd: 0.4 }, tags: ['ui'], from_chat: { chat: 'c', proposal: 'p' }, branch_name: 'task/1', pulls: { '/srv/app': { id: 'P7', number: 7, url: '' } } });
-    const names = (within: string) => [...document.querySelectorAll(`${within} dt`)].map((dt) => dt.textContent);
-    const [all, more] = [names('.side'), names('.side__facts')];
-    expect(all.filter((name) => !more.includes(name))).toEqual(['Model', 'Cost', 'Tags']);
-    expect(more).toEqual(['Turns', 'Tokens', 'Branch', 'Created', 'Created from', 'Updated', 'ID']);
+    expect(facts()).toEqual(['Claude', 'ui', '$0.40']);
+    expect([...document.querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual(['Turns', 'Tokens', 'Branch', 'Created', 'Created from', 'Updated', 'ID']);
+    expect(document.querySelector('dl')!.closest('details')!.open).toBe(false);
+    document.body.replaceChildren();
+    await open({ status: 'backlog', turns: 0 });
+    expect(facts()).toEqual(['Claude']);
   });
 
   it('commits the changes of the person that keep the work from being merged, and names them all', async () => {
@@ -150,27 +156,28 @@ describe('the open task', () => {
     const url = 'https://github.com/acme/app/issues/12';
     openWorkspace('one', ['/srv/app'], { github: ['https://github.com/acme/app'] });
     await open({ about: { kind: 'issue', source: 'acme/app', id: '12', title: 'The wrong week', url, closes: true } });
-    expect(fact('Issue')).toContain('Closes when merged into the default branch');
+    expect(fact('Issue')).toBe('Closes when merged into the default branch');
     expect(control('#12 The wrong week').getAttribute('href')).toBe(url);
     document.body.replaceChildren();
     await open({ about: { kind: 'error', source: 's1', id: '4107', title: 'week is undefined', url: 'https://sentry.example/4107' } });
-    expect(fact('Fixes')).toBe('week is undefined');
+    expect([facts(), control('week is undefined').getAttribute('href')]).toEqual([['Claude', 'week is undefined'], 'https://sentry.example/4107']);
     document.body.replaceChildren();
     await open({ about: { kind: 'error', source: 's1', id: '4108', title: 'no memory left', url: '' } });
-    expect(fact('Fixes')).toBe('no memory left');
+    expect(facts()).toEqual(['Claude', 'no memory left']);
   });
 
   it('says what became of an issue that the server closes', async () => {
     const about = { kind: 'issue' as const, tracker: 'linear' as const, source: 'ENG', id: 'ENG-7', title: 'The wrong week', url: 'https://linear.app/acme/issue/ENG-7/words', closes: true };
     const at = new Date().toISOString();
     await open({ status: 'done', about });
-    expect(fact('Issue')).toMatch(/^ENG-7 The wrong week *Closes when merged into the default branch$/);
+    expect([facts(), fact('Issue')]).toEqual([['Claude', 'ENG-7 The wrong week'], 'Closes when merged into the default branch']);
     document.body.replaceChildren();
     await open({ status: 'done', about, issue_outcome: { at } });
-    expect(fact('Issue')).toMatch(/^ENG-7 The wrong week *Closed$/);
+    expect(fact('Issue')).toBe('Closed');
     document.body.replaceChildren();
     await open({ status: 'done', about, issue_outcome: { at, problem: 'Linear rejected the request.' } });
-    expect(fact('Issue')).toMatch(/^ENG-7 The wrong week *Stays open\. Linear rejected the request\.$/);
+    expect(fact('Issue')).toBe('Stays open. Linear rejected the request.');
+    expect(document.querySelector('.facts__warn')!.getAttribute('title')).toBe('Stays open. Linear rejected the request.');
   });
 
   it('settles there what keeps the work from landing', async () => {
@@ -198,26 +205,19 @@ describe('the open task', () => {
     expect(control('login').getAttribute('href')).toBe('/plan?spec=specs/login.md');
   });
 
-  it('opens on what fits its state, and changes the tab only for the person', async () => {
+  it('opens on the overview in every state, and changes the tab only for the person', async () => {
     await open({ status: 'in_progress' });
-    expect(tabs()).toEqual(['Overview', '*Activity', 'Changes']);
+    expect(tabs()).toEqual(['*Overview', 'Activity', 'Changes']);
+    await press('Activity');
     useTaskStore().put(aTask({ id: 't1', status: 'waiting', turns: 1 }));
     await settle();
-    expect(tabs()).toContain('*Activity');
-    document.body.replaceChildren();
-    await open();
-    expect(tabs()).toContain('*Overview');
-    useTaskStore().put(aTask({ id: 't1', status: 'in_progress', turns: 1 }));
-    await settle();
-    expect(tabs()).toContain('*Overview');
-    await press('Activity');
     expect(tabs()).toContain('*Activity');
   });
 
   it('runs the app while there is a working copy', async () => {
     const copy = { worktree_paths: { '/srv/app': '/copy' } };
     await open({ ...copy, status: 'in_progress' });
-    expect(tabs()).toEqual(['Overview', '*Activity', 'Changes', 'Preview']);
+    expect(tabs()).toEqual(['*Overview', 'Activity', 'Changes', 'Preview']);
     useTaskStore().put(aTask({ id: 't1', status: 'done', turns: 1, ...copy })); // it has landed
     await settle();
     expect(tabs()).not.toContain('Preview');
@@ -276,18 +276,43 @@ describe('the open task', () => {
   it('says why the agent did not finish, and lets it go on', async () => {
     const { server } = await open({ failure_category: 'silent' }, { 'POST /tasks/t1/resume': { status: 'resumed' } });
     expect(says()).toContain('No response');
-    expect(actions()[0]).toBe('Resume');
+    expect(main()).toBe('Resume');
     await press('Resume');
     expect(server.sent('POST /tasks/t1/resume')).toHaveLength(1);
+  });
+
+  it('has a dark button to merge only when nothing is open', async () => {
+    const run: HookRun = { id: 'r1', name: 'make test', kind: 'command', moment: 'done', of: 'make test', folder: '', trees: {}, started: '2026-12-25T10:00:00Z', ended: '2026-12-25T10:01:00Z', outcome: 'failed' };
+    await open({ session_id: 's', hooks: [run] });
+    const becomes = async (over: Partial<TaskRecord>) => { useTaskStore().put(aTask({ status: 'waiting', session_id: 's', turns: 1, ...over })); await settle(); return [main(), actions()]; };
+    expect([main(), actions()]).toEqual(['', ['Resume']]);
+    expect(await becomes({ hooks: [{ ...run, outcome: 'passed' }] })).toEqual(['Merge', ['Resume', 'Merge']]);
+    expect(await becomes({ result: 'Shall I also change the docs?' })).toEqual(['', ['Resume']]);
+    expect(await becomes({ evidence: { not_checked: 1 } })).toEqual(['', ['Resume']]);
+  });
+
+  it('starts a review, or one of another kind, and says that it runs', async () => {
+    openWorkspace('one', ['/srv/app']);
+    const over = { worktree_paths: { '/srv/app': '/copy' } };
+    const { server } = await open(over, { 'POST /tasks/t1/hooks': { status: 'running' }, 'GET /previews/proposals': { programs: [] } });
+    await press('Review');
+    await press('Review method');
+    await press(/^Debate/);
+    expect(server.sent('POST /tasks/t1/hooks')).toEqual([{ review: 'one' }, { review: 'debate' }]);
+    const run: HookRun = { id: 'r1', name: 'Review', kind: 'review', moment: 'landing', of: 'review', folder: '', trees: {}, started: '2026-12-25T10:00:00Z', method: 'debate' };
+    useTaskStore().put(aTask({ status: 'in_progress', turns: 1, hooks: [run], ...over }));
+    await settle();
+    expect(says()).toContain('Reviewing');
+    expect(actions()).not.toContain('Review');
   });
 
   it('calls the workflow, or the one agent, by its name', async () => {
     const answers = { 'GET /api/flows': [{ slug: 'crew-2', name: 'The crew', steps: [] }], 'GET /api/agents': [{ slug: 'scout', title: 'Pathfinder' }] };
     await open({ flow_id: 'crew-2' }, answers);
-    expect(fact('Workflow')).toBe('The crew');
+    expect([facts(), document.querySelector('[title="Workflow"]')!.textContent]).toEqual([['Claude', 'The crew'], 'The crew']);
     useTaskStore().put(aTask({ flow_id: 'agent/scout' }));
     await settle();
-    expect(fact('Agent')).toBe('Pathfinder');
+    expect(document.querySelector('[title="Agent"]')!.textContent).toBe('Pathfinder');
   });
 
   it('draws the workflow with what its agents have done', async () => {
@@ -356,7 +381,7 @@ describe('what the agent said', () => {
   it('stands above the field for the next message, which goes to the agent', async () => {
     const { server } = await open({}, { 'GET /tasks/t1/events': historyOf(answered), 'POST /tasks/t1/feedback': { status: 'ok' } });
     expect(document.querySelector('.overview__result strong')?.textContent).toBe('you');
-    expect((control('Send') as HTMLButtonElement).disabled).toBe(true);
+    expect(() => control('Send')).toThrow(); // there is nothing to send
     await fill(document.querySelector('[aria-label="Message to the agent"]')!, 'Shorter, please');
     await press('Send');
     expect(server.sent('POST /tasks/t1/feedback')).toEqual([{ message: 'Shorter, please' }]);
@@ -402,7 +427,7 @@ describe('messages to the agent', () => {
   });
 
   it('are written in one field, which is on every tab with what is in it', async () => {
-    await open({ worktree_paths: { '/srv/app': '/copy' } }, { 'GET /previews/proposals': { programs: [] }, 'GET /tasks/{id}/review/transcript': new Refusal(404, 'Nobody has reviewed it.') });
+    await open({ worktree_paths: { '/srv/app': '/copy' } }, { 'GET /previews/proposals': { programs: [] } });
     await fill(box(), 'Half a sentence');
     for (const tab of ['Overview', 'Activity', 'Changes', 'Preview']) {
       await press(tab);
@@ -421,7 +446,7 @@ describe('messages to the agent', () => {
     box().blur(); // that alone moves nothing under the pointer
     await settle();
     expect(tools()).toBe(true);
-    await press('Raw');
+    await press('Details');
     expect(tools()).toBe(false);
     await use();
     expect(tools()).toBe(true);
@@ -524,10 +549,17 @@ describe('messages to the agent', () => {
   });
 
   it('of Wallfacer itself are shown with its name, and stay', async () => {
-    await open({ inbox: [toTask('m1', 'The greeting is missing', { from: { kind: 'wallfacer' }, about: 'test' })] });
+    await open({ inbox: [toTask('m1', 'The greeting is missing', { from: { kind: 'wallfacer' }, about: 'check' })] });
     expect(unread()).toContain('Sent with your next message.');
     expect(unread()).toContain('From Wallfacer');
     expect(() => control('Edit message')).toThrow();
+  });
+
+  it('do not have the report of a check a second time that is among what is open', async () => {
+    const run: HookRun = { id: 'r1', name: 'make test', kind: 'command', moment: 'done', of: 'make test', folder: '', trees: {}, started: '2026-12-25T10:00:00Z', ended: '2026-12-25T10:01:00Z', outcome: 'failed' };
+    await open({ hooks: [run], inbox: [toTask('m1', 'make test ended with 2', { from: { kind: 'wallfacer' }, about: 'check' }), toTask('m2', 'And the docs')] });
+    expect(unread()).toContain('And the docs');
+    expect(unread()).not.toContain('make test ended');
   });
 
   it('are taken by no task that was cancelled, or has not begun', async () => {
@@ -561,13 +593,14 @@ describe('messages of other tasks', () => {
 
   it('wait for the person after some turns', async () => {
     await open({ inbox: [question], alone: 5 }, {}, 'overview');
-    expect(unread()).toContain('Paused after 5 turns. Sent with your next message.');
-    expect(document.querySelector('.open-task__notes')!.textContent).toBe('Paused after 5 turns');
+    expect(unread()).toContain('Sent with your next message.');
+    expect(says().split('Paused after 5 turns')).toHaveLength(2);
+    expect(control('Resume', document.querySelector('[aria-label="Open"]')!)).toBeTruthy();
   });
 
   it('say whom the task waits for', async () => {
     await open({ asked: [{ id: 'm2', task: 't3', name: 'Rename the store', asked: '' }] }, {}, 'overview');
-    expect(document.querySelector('.side__rest ul')?.textContent?.replace(/\s+/g, ' ')).toContain('Rename the storeNo answer yet');
+    expect(textsIn(document.body)).toContain('Blocked by Rename the store No answer yet');
   });
 });
 
@@ -577,6 +610,7 @@ describe('a task that goes on after its work has landed', () => {
   it('lists each time, and tells old changes from new ones', async () => {
     await open({ status: 'waiting', merges: merges.slice(0, 1) }, { 'GET /tasks/t1/diff': { diff: PATCH, behind_counts: {} } }, 'changes');
     expect(says()).toContain('Unmerged');
+    await press('Overview');
     expect(fact('Merged')).toMatch(/^Dec 24/);
     expect(control('Commit abcdef1').getAttribute('href')).toBe('/shipping/commit?folder=/srv/app&commit=abcdef1234');
     useTaskStore().put(aTask({ status: 'done', merges }));
@@ -587,6 +621,7 @@ describe('a task that goes on after its work has landed', () => {
   it('says nothing more of a task that has landed once', async () => {
     await open({ status: 'done', merges: merges.slice(0, 1) }, { 'GET /tasks/t1/diff': { diff: PATCH, behind_counts: {} } }, 'changes');
     expect(says()).toContain('Files');
+    await press('Overview');
     expect(fact('Merged')).toBeUndefined();
   });
 });
@@ -604,6 +639,9 @@ describe('the changes', () => {
     await press('Comment', document.querySelector('.diff-below')!);
     expect(cards()).toEqual(['You just now Not sent Not this word']);
     await press('Overview');
+    expect(document.querySelector('[aria-label="Attached comments"]')).toBeNull();
+    field('Message to the agent').focus();
+    await settle();
     await press(/^greeting.go:2/);
     expect(tabs()[2]).toBe('*Changes');
     expect(document.querySelector('.diff-line.is-target')!.textContent).toContain('new');
@@ -624,7 +662,7 @@ describe('the changes', () => {
     expect(document.querySelector('.diff-file [role="img"]')!.getAttribute('aria-label')).toBe('3 lines added, 3 removed');
   });
 
-  it('do not make the field larger under the hands of whoever writes a comment', async () => {
+  it('stand at their lines and not a second time at the field, which stays as it is', async () => {
     await open({}, changed(), 'changes');
     const list = () => document.querySelector('[aria-label="Attached comments"]');
     await press('Comment on line 2', document.querySelector('.diff-line.is-add')!);
@@ -632,7 +670,9 @@ describe('the changes', () => {
     expect(says()).toContain('Send with 1 comment');
     expect(list()).toBeNull();
     await press('Comment', document.querySelector('.diff-below')!);
-    expect(textsIn(list()!)).toBe('greeting.go:2 Not this word');
+    field('Message to the agent').focus();
+    await settle();
+    expect([cards().length, list()]).toEqual([1, null]);
   });
 
   it('show each comment below its line, with what the agent says and how far it is', async () => {
@@ -710,24 +750,65 @@ describe('the changes', () => {
 });
 
 describe('the overview', () => {
-  const parts = () => [...document.querySelectorAll('#open-task-panel h3')].map(wordsOf);
+  /** The headings, and below them the parts that are closed. */
+  const parts = () => [...document.querySelectorAll('#open-task-panel h3, .part > summary')].map(wordsOf);
+  const REVIEW: HookRun = { id: 'r1', name: 'Review', kind: 'review', moment: 'landing', of: 'review', folder: '', trees: {}, started: '2026-12-25T10:00:00Z', ended: '2026-12-25T10:01:00Z', outcome: 'failed', problems: 1 };
   const REQUIREMENT = { 'GET /tasks/{id}/evidence': { requirements: [{ says: 'It greets', by: 'none' as const }] } };
   const answered = historyOf([
     event('span_start', { phase: 'agent_turn', label: 'implementation_1' }), event('output', { result: 'The work' }),
     event('span_start', { phase: 'agent_turn', label: 'test_2' }), event('output', { result: 'It does not greet' }),
   ]);
 
-  it('begins with what was asked, and once the agent has stopped with what came out and whether it holds', async () => {
-    await open({ status: 'backlog', turns: 0 }, { ...REQUIREMENT, 'GET /tasks/t1/events': answered });
-    expect(parts()).toEqual(['Prompt', 'Requirements']);
+  it('begins with what was asked, then with what the agent does, and then with what came out and what is open', async () => {
+    await open({ status: 'backlog', turns: 0, depends_on: ['t2'], evidence: { not_checked: 1 } }, { ...REQUIREMENT, 'GET /tasks/t1/events': answered, 'GET /tasks/t2': aTask({ id: 't2', title: 'First this' }) });
+    expect(parts()).toEqual(['Prompt', 'Blocked by', 'Requirements', 'Details']);
     useTaskStore().put(aTask({ status: 'in_progress', turns: 1 }));
-    await press('Overview');
-    expect(parts()).toEqual(['Prompt', 'Checks']);
-    useTaskStore().put(aTask({ status: 'waiting', turns: 1, last_test_result: 'fail' }));
     await settle();
-    expect(parts()).toEqual(['Result', 'Checks', 'Prompt']);
-    expect([...document.querySelectorAll('.check')].map(textsIn)).toEqual(['It greets Not checked', 'Test Failed']);
+    expect(parts()).toEqual(['Prompt', 'Details']);
+    expect(textsIn(document.querySelector('[aria-label="Now"]')!)).toContain('Starting the agent');
+    useTaskStore().put(aTask({ status: 'waiting', turns: 1, hooks: [REVIEW] }));
+    await settle();
+    expect(parts()).toEqual(['Result', 'Open', 'Prompt', 'Details']);
+    expect([...document.querySelectorAll('[aria-label="Open"] .check')].map(textsIn)).toEqual(['Review 1 problem', 'It greets Not checked']);
     expect(document.querySelector('.overview__result')!.textContent).toContain('The work');
+  });
+
+  it('has the question of the agent once, among what is open, and Reply leads to the field', async () => {
+    const result = 'It greets.\n\nShall I also greet the others?';
+    await open({ result }, { 'GET /tasks/t1/events': historyOf([event('output', { result })]) });
+    expect(says().split('Shall I also greet')).toHaveLength(2);
+    expect(wordsOf(document.querySelector('.overview__result')!)).toBe('It greets.');
+    await press('Reply');
+    expect(document.querySelector('[aria-label="Message to the agent"]')!.contains(document.activeElement)).toBe(true);
+  });
+
+  it('does not lead by keys to a link in the part of an answer that is cut off', async () => {
+    const heights = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(innerHeight);
+    const rects = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) { return { top: this.textContent === 'below' ? 900 : 10, bottom: 400 } as DOMRect; });
+    await open({}, { 'GET /tasks/t1/events': historyOf([event('output', { result: '[above](https://a.example) [below](https://b.example)' })]) });
+    const hidden = () => [...document.querySelectorAll<HTMLElement>('.overview__result a')].map((a) => a.style.visibility === 'hidden');
+    expect(hidden()).toEqual([false, true]);
+    await press('More');
+    expect(hidden()).toEqual([false, false]);
+    heights.mockRestore();
+    rects.mockRestore();
+  });
+
+  it('has half of the window for a long answer until it is opened', async () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.textContent!.startsWith('A long') ? innerHeight : 40; });
+    const answer = (result: string) => ({ 'GET /tasks/t1/events': historyOf([event('output', { result })]) });
+    await open({}, answer('A long answer.'));
+    const isCut = () => !!document.querySelector('.result--cut');
+    expect(isCut()).toBe(true);
+    await press('More');
+    expect(isCut()).toBe(false);
+    await press('Less');
+    expect(isCut()).toBe(true);
+    document.body.replaceChildren();
+    await open({}, answer('A short one.'));
+    expect(isCut()).toBe(false);
+    expect(() => control('More')).toThrow();
+    height.mockRestore();
   });
 
   it('is what an old link to the verification leads to', async () => {
@@ -743,14 +824,16 @@ describe('the overview', () => {
   });
 
   it('has what a check found, and the line above the title only what needs the person', async () => {
-    await open({ last_test_result: 'fail', review_outcome: 'attacks', review_unresolved: 1, evidence: { shown: 0, not_checked: 1 }, failure_category: 'silent', inbox: [toTask('m1', 'More')] }, REQUIREMENT);
+    await open({ hooks: [REVIEW], evidence: { shown: 0, not_checked: 1 }, failure_category: 'silent', inbox: [toTask('m1', 'More')] }, REQUIREMENT);
     expect([...document.querySelectorAll('.open-task__notes > li')].map(wordsOf)).toEqual(['No response']);
-    expect([...document.querySelectorAll('.check')].map(textsIn)).toEqual(['It greets Not checked', 'Test Failed', 'Review 1 problem']);
+    expect([...document.querySelectorAll('.check')].map(textsIn)).toEqual(['Review 1 problem', 'It greets Not checked']);
   });
 
-  it('has the words of a failure, whose reason stands above the title', async () => {
+  it('has why it has failed once, above the words of the failure', async () => {
     await open({ status: 'failed', failure_category: 'container_crash' }, { 'GET /tasks/t1/events': historyOf([event('error', { error: 'exit status 1' }), event('error', { error: 'exit status 2' })]) });
-    expect(document.querySelector('.open-task__notes')!.textContent).toBe('Agent crashed');
+    expect(document.querySelector('.open-task__notes')).toBeNull();
+    expect(parts()).toEqual(['Agent crashed', 'Prompt', 'Details']);
+    expect(main()).toBe('Resume');
     expect(wordsOf(document.querySelector('.overview__problem')!)).toBe('exit status 2');
     expect(says().split('Agent crashed')).toHaveLength(2);
   });
@@ -758,7 +841,7 @@ describe('the overview', () => {
   it('has earlier versions of the prompt, the last one first', async () => {
     await open({ status: 'backlog', turns: 0, prompt: 'Now', prompt_history: ['First', 'Second'] });
     await press('2 earlier');
-    expect(wordsOf(document.querySelector('.overview__earlier')!)).toMatch(/2 earlier ?Second ?First/);
+    expect(wordsOf(document.querySelector('.prompt__earlier')!)).toMatch(/2 earlier ?Second ?First/);
   });
 });
 
@@ -776,9 +859,9 @@ describe('beside the task', () => {
     const other = useTaskStore();
     other.put(aTask({ id: 't2', title: 'Revert “Greeting”', status: 'committing', takes_back: 't1' }));
     await open({ status: 'done', takes_back: 't0' }, { 'GET /tasks/t0': aTask({ id: 't0', title: 'Hello', status: 'done' }) });
-    const list = (title: string) => wordsOf([...document.querySelectorAll('h3')].find((h) => h.textContent === title)!.closest('section')!);
-    expect(list('Reverted by')).toBe('Reverted byMergingRevert “Greeting”');
-    expect(list('Reverts')).toBe('RevertsDoneHello');
+    const list = (title: string) => textsIn([...document.querySelectorAll('h3')].find((h) => h.textContent === title)!.closest('section')!);
+    expect(list('Reverted by')).toBe('Reverted by Merging Revert “Greeting”');
+    expect(list('Reverts')).toBe('Reverts Done Hello');
   });
 
   it('stand its facts', async () => {
@@ -786,30 +869,29 @@ describe('beside the task', () => {
       model_override: 'claude-opus-4-6', branch_name: 'task/1', worktree_paths: { '/home/me/greeting': '/w' }, tags: ['priority:high'],
       usage: { input_tokens: 1000, output_tokens: 2000, cache_read_input_tokens: 9000, cache_creation_input_tokens: 0, cost_usd: 1.5 },
     });
-    expect(fact('Model')).toBe('Opus 4.6');
-    expect(fact('Tokens')).toMatch(/^10k input, 9k cached\s*2k output$/);
-    expect(fact('Cost')).toBe('$1.50');
-    expect(fact('Budget')).toBeUndefined();
-    expect(fact('Tags')).toBe('high');
+    expect(facts()).toEqual(['Opus 4.6', 'high', '$1.50']);
+    expect(fact('Tokens')).toBe('10k input, 9k cached, 2k output');
     expect(says()).not.toContain('Pull request');
   });
 });
 
 describe('the budget of a task', () => {
   const usage = { input_tokens: 100_000, output_tokens: 1, cache_read_input_tokens: 800_000, cache_creation_input_tokens: 300_000, cost_usd: 3.1 };
-  const parts = () => [...document.querySelectorAll('dd > .side__line')].filter((p) => / of /.test(p.textContent!)).map((p) => `${p.classList.contains('side__over') ? 'over: ' : ''}${p.textContent}`);
+  const parts = () => [...document.querySelectorAll('.facts__used')].map((p) => `${p.classList.contains('facts__warn') ? 'over: ' : ''}${p.textContent}`);
 
   it('stands beside what is used, in the place of the time and the cost', async () => {
     await open({ budget: { minutes: 45, cost_usd: 5 }, worked_ms: 31 * 60_000, usage });
     expect(parts()).toEqual(['31 of 45 min', '$3.10 of $5.00']);
-    expect([fact('Cost'), fact('Duration')]).toEqual([undefined, undefined]);
   });
 
   it('is marked where it is used up, and asks nothing', async () => {
     await open({ budget: { minutes: 30, cost_usd: 5, tokens: 1_000_000 }, worked_ms: 31 * 60_000, usage });
     expect(parts()).toEqual(['over: 31 of 30 min', '$3.10 of $5.00', 'over: 1.2M of 1M tokens']);
     expect(document.querySelector('.overview__problem')).toBeNull();
-    expect(actions()[0]).toBe('Merge');
+    expect(main()).toBe('Merge');
+    useTaskStore().put(aTask({ status: 'done', budget: { minutes: 30 }, worked_ms: 31 * 60_000 }));
+    await settle();
+    expect(parts()).toEqual(['31 of 30 min']); // nothing can be done about it
   });
 });
 
@@ -820,7 +902,7 @@ describe('on a phone', () => {
   it('has the main step and the field for the agent at the foot', async () => {
     const { server } = await open({ status: 'waiting' }, { 'POST /tasks/{id}/feedback': { status: 'ok' } });
     expect(fieldAtFoot()).toBe(field('Message to the agent'));
-    expect(atFoot().some((e) => e.contains(document.querySelector('.side__main')))).toBe(true);
+    expect(atFoot().some((e) => e.contains(document.querySelector('.actions__main')))).toBe(true);
     await fill(field('Message to the agent'), 'Nearly.');
     await press('Send');
     expect(server.sent('POST /tasks/t1/feedback')).toEqual([{ message: 'Nearly.' }]);
@@ -844,6 +926,28 @@ describe('on a phone', () => {
     expect(files().map((f) => f.querySelectorAll('.diff-line').length)).toEqual([0, 3]);
     await press('Comment on line 2', document.querySelector('.diff-line.is-add')!);
     expect(fieldAtFoot()).toBe(field('Comment on line 2'));
+  });
+
+  it('has only the title and the tabs above what is read, and the facts go with it', async () => {
+    await open({ tags: ['ui'] });
+    expect(facts()).toEqual(['Claude', 'ui']);
+    expect(document.querySelector('#open-task-panel [aria-label="Facts"]')).not.toBeNull();
+    await press('Activity');
+    expect(facts()).toEqual([]);
+  });
+
+  it('has everything else that can be done in one menu beside the title', async () => {
+    const pull = { repositories: [], offered: true };
+    const { server } = await open({ worktree_paths: { '/srv/app': '/copy' }, branch_name: 'task/1' }, { 'GET /tasks/{id}/pr': pull, 'POST /tasks/t1/hooks': { status: 'running' }, 'POST /tasks/t1/done': { status: 'ok' } });
+    expect([actions(), document.querySelectorAll('[aria-label="Actions"] .icon-btn').length]).toEqual([[], 1]);
+    expect(main()).toBe('Merge');
+    expect(document.querySelector('.dialog-head')!.contains(control('More actions'))).toBe(true);
+    await press('More actions');
+    expect([...document.querySelectorAll('[role="menuitem"]')].map(textsIn)).toEqual(['Resume', 'Review', 'Review · Consensus', 'Review · Debate', 'Sync', 'Create pull request', 'Cancel', 'Delete']);
+    await press('Review · Debate');
+    await press('More actions');
+    await press('Create pull request');
+    expect([server.sent('POST /tasks/t1/hooks'), server.sent('POST /tasks/t1/done')]).toEqual([[{ review: 'debate' }], [{ pull_request: true }]]);
   });
 
   it('gives the foot to a comment on a line until it is sent or left', async () => {

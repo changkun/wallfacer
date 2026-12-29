@@ -314,9 +314,14 @@ describe('what a component may set by itself', () => {
     expect([...css.matchAll(/\.row:has\([^{]*\{/g)].map(([on]) => on)).toEqual([]);
   });
 
-  it('a step and the file in it are as high as a finger on a phone', () => {
-    const css = read('src/steps/StepRow.vue');
-    for (const pressed of ['summary\\.step__line', '\\.step__file']) expect(css, pressed).toMatch(new RegExp(`\\n${pressed} \\{[^}]*min-height: [^;]*var\\(--touch\\)`));
+  it('a row to press that is no button is as high as a finger on a phone', () => {
+    const pressed = [
+      ['steps/StepRow', 'summary.step__line'], ['steps/StepRow', '.step__file'], ['steps/StepChain', 'summary'], ['chat/AnswerView', '.answer__work > summary'],
+      ['shell/AccountMenu', '.account-row'], ['shell/BranchMenu', '.branch-item'], ['shell/WorkspaceList', '.workspace-pick'],
+    ];
+    const low = pressed.filter(([file, on]) =>
+      !blocksOf(read(`src/${file}.vue`).split('<style scoped>')[1]!).some((r) => r.on === on && /min-height: [^;]*var\(--touch\)/.test(r.does)));
+    expect(low).toEqual([]);
   });
 
   // On a phone a small control is drawn lower than a finger needs, and is pressed around it too.
@@ -389,12 +394,13 @@ describe('what a component may set by itself', () => {
       'AnswerView.vue .answer__why > code',
       'CheckLog.vue .check-log pre',
       'DiffFileView.vue .diff-lines',
-      'FaultShown.vue pre',
       'FollowedOutput.vue .output pre',
       'HookForm.vue .field.mono',
       'LinesField.vue .lines-field > .field',
       'LostComments.vue .lost pre',
-      'OverviewTab.vue .overview__raw, .overview__problem',
+      'MergeStop.vue .stop__output pre',
+      'OverviewTab.vue .overview__problem',
+      'ProblemCard.vue .problem__code',
       'ProgramCommands.vue .programs code',
       'ProgramForm.vue .field.mono',
       'ProgramOffer.vue .offer__row code',
@@ -406,7 +412,7 @@ describe('what a component may set by itself', () => {
       'StepDetail.vue .detail__line',
       'StepRow.vue .step__line > code',
       'StoryLine.vue .happened__printed',
-      'TaskLanding.vue .landing pre',
+      'TaskPrompt.vue .prompt__raw',
       'WorkLine.vue code',
       'WorkspaceHooks.vue .hook.mono, .hook-offer',
       'base.css code, pre, samp',
@@ -469,6 +475,10 @@ describe('what a component may set by itself', () => {
 
   it('a sheet is not cut at its round corners, where a browser would lose the fade of the field at its foot', () => {
     expect(rules.filter(({ at }) => at === 'AppDialog.vue .is-sheet').map(({ does }) => does).join()).toContain('overflow: visible;');
+  });
+
+  it('an entry of the week with one line keeps the beginning of its name, however narrow it is', () => {
+    expect(rules.find(({ at }) => at === 'WeekView.vue .week__title--one')!.does).toMatch(/text-overflow: ellipsis;\s+white-space: nowrap;/);
   });
 
   it('two lines of the options of a task leave each other the room of a finger, and its schedule has rows for one', () => {

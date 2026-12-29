@@ -3,20 +3,20 @@
 import { computed, ref, watch } from 'vue';
 import type { Message, Task } from '../../api/types';
 import { filesOf } from '../../attachments/files';
+import { isReviewing } from '../../hooks/review';
 import { taskLink } from '../../lib/links';
-import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useAction } from '../../ui/action';
 import MessageQueue, { type QueuedMessage } from '../../ui/MessageQueue.vue';
-import { isStopping } from '../notes';
-import { isAsked, pause, senderName, unreadOf } from '../messages';
+import { useTaskActions } from '../actions';
+import { isRefused, isStopping } from '../notes';
+import { isAsked, senderName, unreadOf } from '../messages';
 import { useReplyStore } from './reply';
 
 const props = defineProps<{ task: Task }>();
 /** A message is back in the field, to be changed. */
 const emit = defineEmits<{ edit: [] }>();
 const replies = useReplyStore();
-
-const workspace = useOpenWorkspaceStore();
+const actions = useTaskActions();
 
 function queued({ id, text, files, from, asks, answers, comments }: Message): QueuedMessage {
   if (from.kind === 'person') return { id, text, comments: comments?.length, files: filesOf(`/tasks/${props.task.id}`, files) };
@@ -25,18 +25,17 @@ function queued({ id, text, files, from, asks, answers, comments }: Message): Qu
     id, text, note: asks ? 'Question from' : answers ? 'Answer from' : 'From', link: { text: senderName(from), to: taskLink(from.task ?? '') }, fixed: true,
   };
 }
-const messages = computed(() => unreadOf(props.task).map(queued));
+/** What a check has found is among what is open on the overview. The agent reads it with the next message all the same. */
+const messages = computed(() => unreadOf(props.task).filter((m) => m.about !== 'check' || !isRefused(props.task)).map(queued));
 
 const why = computed(() => {
   const { task } = props;
   switch (task.status) {
     case 'backlog': return 'Sent when the task starts.';
-    case 'in_progress': return isStopping(task) ? 'Sent with your next message.' : task.is_test_run ? 'Sent after the test.' : 'Sent after this turn.';
+    case 'in_progress': return isStopping(task) ? 'Sent with your next message.' : isReviewing(task) ? 'Sent after the review.' : 'Sent after this turn.';
     case 'committing': return 'Sent after the merge.';
   }
-  const paused = pause(task, workspace.state?.workspace.turns_alone ?? 0);
-  if (paused) return `${paused}. Sent with your next message.`;
-  return isAsked(task) ? 'Sent when another task ends.' : 'Sent with your next message.';
+  return isAsked(task) && !actions.pauseOf(task) ? 'Sent when another task ends.' : 'Sent with your next message.';
 });
 
 const taking = useAction(async (id: string, edit: boolean) => {

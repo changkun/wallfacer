@@ -45,8 +45,8 @@ type deed struct {
 // a file that was written. What a tool answered is as long as its event has it.
 const longestInput = 2000
 
-// turnRecords returns what the agents of a task did from a turn on.
-func (r *Runner) turnRecords(ctx context.Context, taskID uuid.UUID, fromTurn int) ([]turnRecord, error) {
+// turnRecords returns what the agents of a task did.
+func (r *Runner) turnRecords(ctx context.Context, taskID uuid.UUID) ([]turnRecord, error) {
 	s := r.taskStore(taskID)
 	turns, err := s.Turns(taskID)
 	if err != nil || len(turns) == 0 {
@@ -61,9 +61,6 @@ func (r *Runner) turnRecords(ctx context.Context, taskID uuid.UUID, fromTurn int
 	var records []turnRecord
 	next := 1
 	for _, turn := range turns {
-		if turn < fromTurn {
-			continue
-		}
 		did, err := s.TurnEvents(ctx, taskID, turn)
 		if err != nil {
 			logger.Runner.Warn("the summary leaves out a turn", "task", taskID, "turn", turn, "error", err)

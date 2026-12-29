@@ -50,7 +50,7 @@ async function select(name: string, option: string | RegExp) {
 
 it('is off at first, and says what a service gets where one is chosen', async () => {
   const { server } = await open();
-  expect([...document.querySelectorAll('.settings-tab .row')].map(textsIn)).toEqual(['Transcription Off', 'Language Automatic', 'Keep Until transcribed']);
+  expect([...document.querySelectorAll('.settings-tab .row')].map(textsIn)).toEqual(['Transcription Off']);
   await press('Transcription');
   expect(says()).toMatch(/Service.*Sends each recording with the note title and the names of the participants/);
   await press(/^Service/);
@@ -134,9 +134,12 @@ it('tries it for some seconds, and shows what was understood', async () => {
   expect(browser.held()).toEqual({ tracks: [], contexts: 0 });
 });
 
-it('chooses the language and how long sound is kept', async () => {
-  const { server } = await open();
+it('has the language where somebody transcribes, and how long sound is kept only when that was changed', async () => {
+  const { server } = await open({ by: 'service', keep: 'month', service: SERVICE, problem: undefined });
+  const rows = () => [...document.querySelectorAll('section[aria-label="Recording"] .row')].map(textsIn);
+  expect(rows()).toEqual(['Transcription Service', 'Language Automatic', 'Keep recordings 30 days Reset']);
   await select('Language', 'German');
-  await select('Keep recordings', '30 days');
-  expect(server.sent('PATCH /api/speech')).toEqual([{ language: 'de' }, { keep: 'month' }]);
+  await press('Reset Keep recordings');
+  expect(server.sent('PATCH /api/speech')).toEqual([{ language: 'de' }, { keep: 'not' }]);
+  expect(rows()).toEqual(['Transcription Service', 'Language German']);
 });

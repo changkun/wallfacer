@@ -111,6 +111,18 @@ func TestVersions(t *testing.T) {
 			t.Errorf("after %s: %v, want %s", tag, got, next)
 		}
 	}
+	for _, c := range []struct {
+		after         string
+		breaks, isNew bool
+		want          string
+	}{
+		{"v0.7.0", false, false, "v0.7.1"}, {"v0.7.0", false, true, "v0.8.0"}, {"v0.7.0", true, true, "v0.8.0"},
+		{"v2.7.3", false, false, "v2.7.4"}, {"v2.7.3", false, true, "v2.8.0"}, {"v2.7.3", true, false, "v3.0.0"},
+	} {
+		if v, _ := release.ParseVersion(c.after); v.After(c.breaks, c.isNew).String() != c.want {
+			t.Errorf("after %s with breaks %v and new %v: %s, want %s", c.after, c.breaks, c.isNew, v.After(c.breaks, c.isNew), c.want)
+		}
+	}
 	for _, tag := range []string{"", "nightly", "v1.2", "2026-10-02", "v1.2.3 ", "v1.2.99999999999999999999"} {
 		if v, ok := release.ParseVersion(tag); ok {
 			t.Errorf("%q was read as %+v", tag, v)

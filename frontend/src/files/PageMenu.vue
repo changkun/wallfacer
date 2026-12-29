@@ -2,6 +2,7 @@
 // What can be done with a page as a whole.
 import { computed } from 'vue';
 import type { PageFile } from '../api/types';
+import { download } from '../lib/download';
 import { basename } from '../lib/paths';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
@@ -37,13 +38,13 @@ async function remove() {
   });
   if (sure) void deleting.run(page);
 }
-function follow(page: PageFile, how: Partial<HTMLAnchorElement>) {
-  Object.assign(document.createElement('a'), { href: page.url, ...how }).click();
+function show(page: PageFile) {
+  Object.assign(document.createElement('a'), { href: page.url, target: '_blank', rel: 'noopener' }).click();
 }
 function pick(id: string) {
   if (props.last?.some((item) => item.id === id)) emit('select', id);
-  else if (id === 'open') follow(props.of, { target: '_blank', rel: 'noopener' });
-  else if (id === 'download') follow(props.of, { download: basename(props.of.path) });
+  else if (id === 'open') show(props.of);
+  else if (id === 'download') download(props.of.url, basename(props.of.path));
   else if (id === 'delete') void remove();
   else emit('select', id);
 }

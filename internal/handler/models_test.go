@@ -90,27 +90,12 @@ func TestModels_OfAnAddressOfOnesOwn(t *testing.T) {
 	}
 }
 
-// The console says which model does titles, summaries and commit messages when none is chosen.
-func TestModels_TheSmallOne(t *testing.T) {
-	t.Parallel()
-	a := newAPI(t)
-	for standard, want := range map[string]string{"opus": "claude/haiku", "openai": "openai/gpt-6-luna", "cursor/gpt-5": ""} {
-		a.r.On.Default = standard
-		got := decode[struct {
-			Small string `json:"small_model"`
-		}](t, a.do(http.MethodGet, "/api/config", ""))
-		if got.Small != want {
-			t.Errorf("with %q for work, small things are done by %q, want %q", standard, got.Small, want)
-		}
-	}
-}
-
 // The settings hold a model for each kind of work.
 func TestModels_AreChosenInTheSettings(t *testing.T) {
 	t.Parallel()
 	type chosen struct {
 		Model string `json:"model"`
-		Test  string `json:"test_model"`
+		Test  string `json:"review_model"`
 		Small string `json:"small_model"`
 	}
 	a := newAPI(t)
@@ -119,7 +104,7 @@ func TestModels_AreChosenInTheSettings(t *testing.T) {
 	if got, want := settings(), (chosen{"openai", "", "claude"}); got != want {
 		t.Errorf("settings of the file = %+v, want %+v", got, want)
 	}
-	wantReply(t, a.do(http.MethodPut, "/api/env", `{"model":" opus ","test_model":"gpt-5"}`), http.StatusNoContent, "")
+	wantReply(t, a.do(http.MethodPut, "/api/env", `{"model":" opus ","review_model":"gpt-5"}`), http.StatusNoContent, "")
 	if got, want := settings(), (chosen{"opus", "gpt-5", "claude"}); got != want {
 		t.Errorf("settings = %+v, want %+v", got, want)
 	}

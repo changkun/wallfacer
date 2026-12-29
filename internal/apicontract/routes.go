@@ -124,7 +124,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodPut, Pattern: InWorkspace + "/automation", Name: "UpdateAutomation",
-		Description: "Set the automation switches of a workspace that the body has (autoimplement, autotest, autosubmit, review, repair, errors, issues with issue_label).",
+		Description: "Set the automation switches of a workspace that the body has (issues with issue_label, errors, autoimplement, repair, autosubmit, release).",
 		Tags:        []string{"workspaces"},
 	},
 
@@ -867,6 +867,11 @@ var Routes = []Route{
 		KeyInURL:    true,
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/shipping/release", Name: "GetReleaseDraft",
+		Description: "What a release of a commit begins with: the version that follows from its changes, and a line of notes for each piece of work. A release without a person has the same.",
+		Tags:        []string{"shipping"},
+	},
+	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/shipping/release", Name: "MakeRelease",
 		Description: "Make a release of a commit with a tag, or with the command of the repository. The answer comes when it is made.",
 		Tags:        []string{"shipping"},
@@ -1204,26 +1209,20 @@ var Routes = []Route{
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/test", Name: "TestTask",
-		Description: "Trigger the test agent for a task.",
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/hooks", Name: "ReviewTask",
+		Description: "Has other agents review the work of a waiting task by the method in the body.",
 		Tags:        []string{"tasks"},
 	},
 	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/hooks/{run}/again", Name: "RunHookAgain",
-		Description: "Runs a hook of a task again: of a waiting one, if it ran when the agent was done, or else if it ran after the work had landed.",
+		Description: "Runs a hook of a task again: of a waiting one, if it ran when the agent was done or is its review, or else if it ran after the work had landed.",
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/review", Name: "ReviewTask",
-		Description: "Trigger adversarial review verification for a task.",
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/hooks/{run}/verdict", Name: "GetVerdict",
+		Description: "What a review of a task has found: the vote of each reviewer, and the faults.",
 		Tags:        []string{"tasks"},
 	},
-	{
-		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/review/transcript", Name: "ReviewTranscript",
-		Description: "Read the review verification trajectory (per-fork, per-round transcripts).",
-		Tags:        []string{"tasks"},
-	},
-
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/commits", Name: "TaskCommits",
 		Description: "Read preserved task commits and patches across feedback turns and retries.",
@@ -1267,7 +1266,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/oversight", Name: "GetOversight",
-		Description: "Oversight summary for a task. ?phase=impl (default) or ?phase=test selects the implementation- or test-agent summary.",
+		Description: "Oversight summary for a task. ?phase=test selects the one of the tests that agents of their own ran in earlier versions.",
 		Tags:        []string{"tasks"},
 	},
 

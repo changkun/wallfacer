@@ -2,7 +2,7 @@
 // The tasks as a list with a head for each group.
 import { computed, ref } from 'vue';
 import { useUiStore } from '../stores/ui';
-import { mainActionFor, useTaskActions } from '../task/actions';
+import { useTaskActions } from '../task/actions';
 import AppIcon from '../ui/AppIcon.vue';
 import { barIsTight } from '../ui/bar';
 import GroupHead from '../ui/GroupHead.vue';
@@ -32,7 +32,7 @@ const actions = useTaskActions();
 const isLong = (label: string) => label.length > 10;
 /** The buttons have one place in all lines, which is as wide as the longest needs. */
 const hasLongStep = computed(() => groups.value.some((g) => g.shown.some(({ task }) => {
-  const main = task && mainActionFor(task);
+  const main = task && actions.main(task);
   return !!main && isLong(actions.named(task, main).label);
 })));
 

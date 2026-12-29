@@ -73,16 +73,16 @@ const backs = (leg: Leg) => leg.steps.flatMap((s) => {
   padding: 0 15px;
   font-weight: var(--fw-medium);
 }
-/* The line from one to the next is below their marks. */
+/* The line from one to the next is below their marks, and leaves the middle to the button there. */
 .steps__between {
   position: relative;
   display: flex;
   align-items: center;
   min-height: 14px;
-  padding-left: 17px;
+  padding-left: 27px;
 }
-.steps__between:has(> button) {
-  min-height: max(32px, var(--touch));
+.steps__between > :deep(button) {
+  translate: -50%;
 }
 .steps__between::before {
   content: '';
@@ -90,6 +90,12 @@ const backs = (leg: Leg) => leg.steps.flatMap((s) => {
   inset: 2px auto 2px 26.5px;
   width: 1px;
   background: var(--rule-2);
+}
+.steps__between:has(> button) {
+  min-height: max(36px, var(--touch));
+}
+.steps__between:has(> button)::before {
+  background: linear-gradient(var(--rule-2) calc(50% - 9px), transparent 0 calc(50% + 9px), var(--rule-2) 0);
 }
 .steps__beside {
   display: flex;

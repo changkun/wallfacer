@@ -93,7 +93,7 @@ async function onKeydown(e: KeyboardEvent) {
 @media (max-width: 768px) {
   .board-cards--rows:has(.task-card__step--icon) :deep(.task-card__steps:not(:has(> .task-card__step--icon))) {
     display: inline-flex;
-    width: calc(var(--touch) - 8px);
+    width: 34px;
     visibility: hidden;
   }
 }

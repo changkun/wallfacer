@@ -13,17 +13,16 @@ import { settingsWith } from '../../tests/models';
 import { pagesOf } from '../../tests/settings';
 import SettingsPage from './SettingsPage.vue';
 
-const ENV = {
+const ENV: Partial<EnvConfig> = {
   secret_store: 'file', oauth_token: '', api_key: 'sk-a...1234', base_url: '', openai_api_key: '', openai_base_url: '', cursor_api_key: '',
-  model: '', test_model: '', small_model: '', max_parallel_tasks: 7, max_test_parallel_tasks: 2, max_agents: 0, agent_nice: 10,
-  review_forks: 1, review_rounds: 3, review_cost_cap: 50000,
+  model: '', review_model: '', small_model: '', max_parallel_tasks: 7, max_agents: 0, agent_nice: 10,
   keep_awake: true, look_for_updates: true, notify_waiting: false, notify_failing: false, notify_production: false, notify_day: { at: '' }, shows_notices: false,
 };
-const CONFIG = { autoimplement: false, autotest: false, autosubmit: false, workspaces: [], models: [] };
+const CONFIG = { autoimplement: false, autosubmit: false, workspaces: [], models: [] };
 
 /** A server that keeps the settings it is sent. */
 async function open<Call extends string>(at = '/settings', answers?: Answers<Call>) {
-  const env: Partial<EnvConfig> = { ...ENV };
+  const env = { ...ENV };
   const config: Partial<ServerConfig> = { ...CONFIG };
   const server = serve({
     'GET /api/env': () => ({ ...env }),
@@ -71,9 +70,18 @@ it('saves a number by itself when the person leaves the field', async () => {
 it('has the name of a setting and its value in a row', async () => {
   await open('/settings', { 'GET /api/env': () => ENV });
   const row = (name: string) => textsIn(field(name).closest('.row')!);
-  expect(['Parallel tasks', 'Parallel tests', 'Critics', 'Maximum rounds', 'Maximum tokens'].map(row)).toEqual([
-    'Tasks', 'Tests', 'Critics', 'Rounds', 'Tokens',
-  ]);
+  expect(row('Parallel tasks')).toBe('Parallel tasks');
+});
+
+it('has what nearly nobody changes only where somebody has, with the way back', async () => {
+  const agents = () => [...document.querySelectorAll('section[aria-label="Agents"] .row')].map(textsIn);
+  let env: Partial<EnvConfig> = { ...ENV, max_checks: 4 };
+  const { saved } = await open('/settings', { 'GET /api/env': () => env });
+  expect(agents()).toEqual(['Parallel tasks', 'Prevent sleep', 'Parallel checks 4 Reset']);
+  env = ENV;
+  await press('Reset Parallel checks');
+  expect(agents()).toEqual(['Parallel tasks', 'Prevent sleep']);
+  expect(saved()).toEqual([{ max_checks: 0 }]);
 });
 
 it('keeps the computer awake or not, and says why it cannot', async () => {
@@ -95,7 +103,7 @@ it('leaves the switch off where the computer cannot be kept awake', async () => 
 });
 
 it.each([
-  ['Critics', '-1', 'Not saved. Enter a whole number of 1 or more.'],
+  ['Parallel tasks', '-1', 'Not saved. Enter a whole number of 1 or more.'],
   ['Parallel tasks', '0', 'Not saved. Enter a whole number of 1 or more.'],
   ['Parallel tasks', '2.7', 'Not saved. Enter a whole number of 1 or more.'],
   ['Parallel tasks', '', 'Not saved. Enter a whole number of 1 or more.'],
@@ -106,7 +114,7 @@ it.each([
   expect(field(label).value).toBe(typed);
   expect(saved()).toEqual([]);
   // The stored number takes the message away.
-  await fill(field(label), label.startsWith('Parallel') ? '7' : '1');
+  await fill(field(label), '7');
   expect(alerts()).toEqual([]);
 });
 
@@ -124,13 +132,13 @@ it('says the range that the server names, and why another save failed', async ()
 it('has no setting of a workspace without one, and names the workspace when there are several', async () => {
   const cards = () => [...document.querySelectorAll('section.card')].map((c) => textsIn(c.querySelector('header')!));
   await open();
-  expect(cards()).toEqual(['Automation', 'Parallel', 'Agents', 'Review']);
+  expect(cards()).toEqual(['Automation', 'Agents']);
   useWorkspacesStore().workspaces = ['app', 'web'].map((id) => aWorkspace(id, [`/srv/${id}`]).workspace);
   await nextTick();
-  expect(cards()).toEqual(['Automation Workspace app', 'Parallel', 'Agents', 'Review']);
+  expect(cards()).toEqual(['Automation Workspace app', 'Agents']);
   openWorkspace('');
   await nextTick();
-  expect(cards()).toEqual(['Parallel', 'Agents', 'Review']);
+  expect(cards()).toEqual(['Agents']);
 });
 
 it('has its pages in groups at the side, each with an address of its own', async () => {
@@ -223,7 +231,7 @@ it('sets the key that sends a chat message', async () => {
   expect(control('Ctrl+Enter').getAttribute('aria-pressed')).toBe('true');
   expect(useChatPrefs().sendWith).toBe('cmd-enter');
   const rows = [...document.querySelectorAll('.row')].map(textsIn);
-  expect(rows.at(-1)).toBe('Send Enter Ctrl+Enter');
+  expect(rows.at(-1)).toBe('Send with Enter Ctrl+Enter');
 });
 
 it('has storage, backups and the version on one page, and leads the addresses of earlier versions to each', async () => {
@@ -241,6 +249,12 @@ it('has storage, backups and the version on one page, and leads the addresses of
   seen.mockRestore();
 });
 
+it.each(['execution', 'models', 'appearance', 'notifications', 'recording', 'connections', 'devices', 'computer'])('does not repeat the name of the page %s on a card', async (tab) => {
+  await open(`/settings?tab=${tab}`);
+  const cards = [...document.querySelectorAll('main .card h2')].map((h) => h.textContent!.trim());
+  expect(cards).not.toContain(document.querySelector('h1')!.textContent);
+});
+
 it('plays the logo each time it is pressed', async () => {
   await open('/settings?tab=about');
   const logo = control('Play logo animation');
@@ -255,11 +269,11 @@ it('plays the logo each time it is pressed', async () => {
 
 it('saves with the Enter key', async () => {
   const { saved } = await open();
-  const input = field('Parallel tests');
+  const input = field('Parallel tasks');
   input.value = '4';
   input.dispatchEvent(new Event('input', { bubbles: true }));
   await key(input, 'Enter');
-  expect(saved()).toEqual([{ max_test_parallel_tasks: 4 }]);
+  expect(saved()).toEqual([{ max_parallel_tasks: 4 }]);
 });
 
 describe('notifications', () => {

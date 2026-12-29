@@ -10,7 +10,6 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/hooks"
-	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -31,35 +30,31 @@ func (h held) unchanged(ctx context.Context, seen *store.Task) error {
 	return err
 }
 
-// Test has another agent judge the work of a task that waits. says is written into its history,
-// with the prompt. A person can always have a test. Those that begin by themselves have a
-// limit of their own in the workspace, and also leave the server the room that it needs.
-func (w *Work) Test(ctx context.Context, seen *store.Task, by store.Trigger, prompt, says string) error {
-	return w.alone(func(h held) error {
-		if by != store.TriggerUser {
-			if err := h.roomForTest(); err != nil {
-				return err
-			}
+// RunHook has the work of a waiting task checked again by what was a run of its hooks: a hook
+// that ran when its agents were done, or a review.
+func (w *Work) RunHook(ctx context.Context, id uuid.UUID, run string) error {
+	return w.checkAgain(ctx, id, func(seen *store.Task) (start func(Agents), err error) {
+		at := slices.IndexFunc(seen.Hooks, func(r store.HookRun) bool { return r.ID == run && (r.Moment == hooks.Done || r.Kind == hooks.Review) })
+		if at < 0 {
+			return nil, ErrNotRepeatable
 		}
-		if err := h.unchanged(ctx, seen); err != nil {
-			return err
+		if last := seen.Hooks[at]; last.Kind == hooks.Review {
+			return func(a Agents) { a.ReviewBackground(id, last.Method) }, nil
 		}
-		if seen.Status != store.TaskStatusWaiting {
-			return &StatusError{seen.Status}
-		}
-		if err := h.beginTest(ctx, seen.ID); err != nil {
-			return err
-		}
-		h.left(ctx, seen, store.TaskStatusInProgress, by)
-		h.w.ws.Record(ctx, seen.ID, store.EventTypeSystem, map[string]string{"result": says, "test_prompt": prompt})
-		h.w.server.agents.TestBackground(seen.ID, prompt)
-		return nil
+		return func(a Agents) { a.HooksBackground(id, seen.Hooks[at].Of) }, nil
 	})
 }
 
-// RunHook runs a hook again that ran when the agents of a waiting task were done. What follows
-// is the same as after a turn, and how often its hooks have failed counts from here.
-func (w *Work) RunHook(ctx context.Context, id uuid.UUID, run string) error {
+// Review has other agents review the work of a waiting task by a method.
+func (w *Work) Review(ctx context.Context, id uuid.UUID, method hooks.Method) error {
+	return w.checkAgain(ctx, id, func(*store.Task) (func(Agents), error) {
+		return func(a Agents) { a.ReviewBackground(id, method) }, nil
+	})
+}
+
+// checkAgain has the work of a waiting task checked, by what find returns for it. What follows is
+// the same as after a turn, and how often the checks have failed counts from here.
+func (w *Work) checkAgain(ctx context.Context, id uuid.UUID, find func(*store.Task) (start func(Agents), err error)) error {
 	return w.alone(func(h held) error {
 		seen, err := h.task(ctx, id)
 		if err != nil {
@@ -68,15 +63,15 @@ func (w *Work) RunHook(ctx context.Context, id uuid.UUID, run string) error {
 		if seen.Status != store.TaskStatusWaiting {
 			return &StatusError{seen.Status}
 		}
-		at := slices.IndexFunc(seen.Hooks, func(r store.HookRun) bool { return r.ID == run && r.Moment == hooks.Done })
-		if at < 0 {
-			return ErrNotRepeatable
+		start, err := find(seen)
+		if err != nil {
+			return err
 		}
 		if err := h.w.ws.Tasks.CheckAgain(ctx, id); err != nil {
 			return err
 		}
 		h.left(ctx, seen, store.TaskStatusInProgress, store.TriggerUser)
-		h.w.server.agents.HooksBackground(id, seen.Hooks[at].Of)
+		start(h.w.server.agents)
 		return nil
 	})
 }
@@ -103,21 +98,6 @@ func (w *Work) GoOnFromHooks(ctx context.Context, seen *store.Task) error {
 		}
 		return nil
 	})
-}
-
-func (h held) beginTest(ctx context.Context, id uuid.UUID) error {
-	if err := h.w.ws.Tasks.UpdateTaskTestRun(ctx, id, true, ""); err != nil {
-		return err
-	}
-	err := h.w.ws.Tasks.UpdateTaskStatus(ctx, id, store.TaskStatusInProgress)
-	if err == nil {
-		return nil
-	}
-	// A task that waits and is marked as being tested would never be tested.
-	if undoErr := h.w.ws.Tasks.UpdateTaskTestRun(ctx, id, false, ""); undoErr != nil {
-		logger.Handler.ErrorContext(ctx, "take back the mark of a test that did not start", "task", id, "error", undoErr)
-	}
-	return err
 }
 
 // Sync has the work of a task that has stopped put on what is new on its base branches. No
@@ -147,9 +127,8 @@ func (w *Work) Sync(ctx context.Context, seen *store.Task, by store.Trigger, end
 	})
 }
 
-// Accept puts the work of a task that waits into the line, which lands it. says is written into
-// its history before that, unless it is empty.
-func (w *Work) Accept(ctx context.Context, seen *store.Task, a store.Acceptance, says string) error {
+// Accept puts the work of a task that waits into the line, which lands it.
+func (w *Work) Accept(ctx context.Context, seen *store.Task, a store.Acceptance) error {
 	return w.alone(func(h held) error {
 		if err := h.unchanged(ctx, seen); err != nil {
 			return err
@@ -157,7 +136,6 @@ func (w *Work) Accept(ctx context.Context, seen *store.Task, a store.Acceptance,
 		if seen.Status != store.TaskStatusWaiting {
 			return &StatusError{seen.Status}
 		}
-		h.says(ctx, seen.ID, says)
 		return h.lands(seen, a.By, h.w.ws.Tasks.Accept(ctx, seen.ID, a))
 	})
 }

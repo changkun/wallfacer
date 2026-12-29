@@ -56,12 +56,12 @@ const IssueInterval = time.Minute
 // LabelInterval is how often the trackers are asked for issues that are to become tasks.
 const LabelInterval = 2 * time.Minute
 
+// ReleaseInterval is how often it is looked whether a release is due.
+const ReleaseInterval = 2 * time.Minute
+
 // ProductionInterval is how often it is looked whether a source of errors in production has
 // to be asked again. How old an answer may be depends on what has happened.
 const ProductionInterval = time.Minute
-
-// AutoTestInterval is the polling interval for the auto-test watcher.
-const AutoTestInterval = 30 * time.Second
 
 // BoardIdleTimeout is how long the tasks of a workspace stay in memory after
 // somebody used it last, when it has nothing to do.
@@ -112,9 +112,6 @@ var WatcherSettleDelay = 1500 * time.Millisecond
 // DiffCacheTTL is the time-to-live for cached diff entries for non-terminal tasks.
 const DiffCacheTTL = 10 * time.Second
 
-// CommitsBehindCacheTTL is the time-to-live for cached CommitsBehind results.
-const CommitsBehindCacheTTL = 20 * time.Second
-
 // ---------------------------------------------------------------------------
 // Retry / concurrency limits
 // ---------------------------------------------------------------------------
@@ -135,10 +132,6 @@ const (
 // before its person is asked.
 const MaxHookRounds = 3
 
-// MaxTestFailRetries is the maximum number of consecutive test failures before
-// the auto-resume cycle is halted.
-const MaxTestFailRetries = 3
-
 // DefaultMaxConcurrentTasks is how many tasks run at once when the settings do
 // not say. The programs of the agents share their state in ~/.claude and
 // ~/.codex, and running several at once can go wrong there, so more than one is
@@ -150,8 +143,8 @@ const DefaultMaxConcurrentTasks = 1
 // so the limits of the single workspaces do not bound their sum.
 const DefaultMaxAgents = 8
 
-// DefaultMaxTestConcurrentTasks is the default parallel test-run limit.
-const DefaultMaxTestConcurrentTasks = 2
+// DefaultMaxChecks is how many commands of hooks run at the same time in a workspace.
+const DefaultMaxChecks = 2
 
 // DefaultCBThreshold is how many agents in a row cannot be started before the
 // circuit breaker opens.
@@ -191,10 +184,6 @@ const ExplorerMaxPictureSize int64 = 20 << 20
 // DefaultMaxTurnOutputBytes is the default per-turn stdout/stderr output size
 // budget. Outputs exceeding this limit are truncated server-side.
 const DefaultMaxTurnOutputBytes = 8 * 1024 * 1024 // 8 MB
-
-// MaxDiffBytes is the maximum number of bytes to include from the git diff in
-// the prompts of a review.
-const MaxDiffBytes = 16000
 
 // DefaultTurnsAlone is how many turns in a row a task takes on messages alone
 // before it waits for its person. A workspace can have a number of its own.

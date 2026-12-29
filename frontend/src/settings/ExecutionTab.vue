@@ -2,13 +2,14 @@
 // How tasks run: what Wallfacer does by itself, how much at a time, and whether the
 // computer stays awake for it.
 import { computed } from 'vue';
-import type { EnvConfig } from '../api/types';
 import AutomationSwitches from '../board/AutomationSwitches.vue';
 import { useAction } from '../ui/action';
 import AppSwitch from '../ui/AppSwitch.vue';
 import LoadState from '../ui/LoadState.vue';
+import { count } from '../lib/format';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useWorkspacesStore } from '../stores/workspaces';
+import ChangedSetting from './ChangedSetting.vue';
 import { useEnv } from './env';
 import NumberSetting from './NumberSetting.vue';
 import SettingsCard from '../ui/SettingsCard.vue';
@@ -19,18 +20,7 @@ const workspaces = useWorkspacesStore();
 const whose = computed(() => (workspaces.workspaces.length > 1 ? `Workspace ${workspaces.activeName}` : ''));
 const { env, save } = useEnv();
 
-interface NumberRow { id: keyof EnvConfig; label: string; name?: string; min: number }
-const LIMITS: NumberRow[] = [
-  { id: 'max_parallel_tasks', label: 'Tasks', name: 'Parallel tasks per workspace', min: 1 },
-  { id: 'max_test_parallel_tasks', label: 'Tests', name: 'Parallel tests per workspace', min: 1 },
-];
-const REVIEW: NumberRow[] = [
-  { id: 'review_forks', label: 'Critics', min: 1 },
-  { id: 'review_rounds', label: 'Rounds', name: 'Maximum rounds', min: 1 },
-  { id: 'review_cost_cap', label: 'Tokens', name: 'Maximum tokens', min: 1 },
-];
 const keeping = useAction((on: boolean) => save({ keep_awake: on }), { failed: 'The setting was not saved.' });
-const saveNumber = (row: NumberRow) => (n: number) => save({ [row.id]: n });
 </script>
 
 <template>
@@ -40,17 +30,16 @@ const saveNumber = (row: NumberRow) => (n: number) => save({ [row.id]: n });
   </SettingsCard>
   <LoadState :of="env" failed="The settings could not be loaded.">
     <template #default="{ value }">
-      <SettingsCard title="Parallel">
-        <NumberSetting v-for="row in LIMITS" :key="row.id" v-bind="row" :value="Number(value[row.id])" :save="saveNumber(row)" />
-      </SettingsCard>
       <SettingsCard title="Agents">
+        <NumberSetting label="Parallel tasks" name="Parallel tasks per workspace" :min="1" :value="value.max_parallel_tasks" :save="(n) => save({ max_parallel_tasks: n })" />
         <div class="row">
           <span class="row-main"><span class="row-title">Prevent sleep</span></span>
           <AppSwitch class="row-end" :on="value.keep_awake" label="Prevent sleep" hide-label :busy="keeping.busy()" @change="keeping.run($event)" />
         </div>
-      </SettingsCard>
-      <SettingsCard title="Review">
-        <NumberSetting v-for="row in REVIEW" :key="row.id" v-bind="row" :value="Number(value[row.id])" :save="saveNumber(row)" />
+        <ChangedSetting
+          v-if="value.max_checks" label="Parallel checks" :value="count(value.max_checks)" title="Commands of hooks at the same time, per workspace"
+          :reset="() => save({ max_checks: 0 })"
+        />
       </SettingsCard>
     </template>
   </LoadState>

@@ -499,7 +499,7 @@ func TestCommand_RunWithoutFolder(t *testing.T) {
 	for _, target := range []string{
 		"/tasks", "/tasks/batch",
 		"/tasks/" + id + "/feedback", "/tasks/" + id + "/resume", "/tasks/" + id + "/sync",
-		"/tasks/" + id + "/test", "/tasks/" + id + "/review",
+		"/tasks/" + id + "/hooks",
 		"/routines", "/routines/" + id + "/trigger",
 	} {
 		s.fails(t, http.MethodPost, workspacetest.Address+target, http.StatusServiceUnavailable, "no_workspace")

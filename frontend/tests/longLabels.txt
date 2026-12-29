@@ -2,8 +2,6 @@
 board/AutomationSwitches.vue: Stopped by an error. Retrying soon.
 # Two states of a summary, of which a row shows one.
 notes/NoteRow.vue: Summarizing Not summarized
-# A tooltip: what "Unattended turns" counts.
-settings/workspace/WorkspaceAgents.vue: Turns in a row before a task waits for you
 # "Plan" alone could be another page: it is the prompt, edited in a chat.
 task/actions.ts: Edit in chat
 # Beside Cancel, which discards them.
@@ -16,10 +14,6 @@ task/actions.ts: Create pull request
 task/actions.ts: Rebase on the base branch
 # Names of GitHub.
 task/actions.ts: Update pull request
-# Goes with the reviews that are hooks.
-task/actions.ts: Test the result
-task/actions.ts: Test the result with an agent
-task/actions.ts: Review the result with several agents
 # What ends the pause.
 task/notes.ts: Reply to continue
 # The name of a field for a screen reader: beside it is one for the agent.

@@ -124,7 +124,6 @@ func TestCompleteTask_CommitMessageFailureReturnsToWaiting(t *testing.T) {
 	h := newTestHandler(t)
 	// No agent is installed here, so the commit message cannot be written.
 	h.SetAutoimplement(true)
-	h.SetAutotest(true)
 	h.SetAutosubmit(true)
 	ctx := context.Background()
 
@@ -159,7 +158,7 @@ func TestCompleteTask_CommitMessageFailureReturnsToWaiting(t *testing.T) {
 		t.Fatalf("expected no placeholder commit to land, got %s commits", got)
 	}
 	// User-triggered completion (TriggerUser) does not pause automation.
-	if !h.AutoimplementEnabled() || !h.AutotestEnabled() || !h.AutosubmitEnabled() {
+	if !h.AutoimplementEnabled() || !h.AutosubmitEnabled() {
 		t.Fatal("expected automation toggles to remain unchanged on the user-triggered path")
 	}
 }

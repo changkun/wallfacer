@@ -1,5 +1,6 @@
-// The review of a pull request while it is being written: a text, comments on lines, and what
-// it decides. What agents found becomes a part of it once; from then on it is the person's.
+// The review of a pull request while it is being written: a text, comments on lines, and
+// which of the problems that agents found are a part of it. Nothing is, until the person
+// keeps it.
 import { defineStore } from 'pinia';
 import type { PullReading, PullToReview, ReviewFinding, ReviewVerdict } from '../../api/types.gen';
 import { keptDrafts } from '../../lib/drafts';
@@ -10,39 +11,45 @@ export interface PullPlace { folder: string; number: number }
 export type Pull = PullToReview;
 export type Reading = PullReading;
 
-interface ReviewComment extends LineComment {
-  /** What agents have put into it. */
-  found?: string;
+export interface ReviewComment extends LineComment {
+  /** The problem that it was made of, as problemOf names it. A line can have several. */
+  problem?: string;
+  /** What the agents wrote about it. */
+  wrote?: string;
 }
 
 interface ReviewDraft {
-  verdict: ReviewVerdict;
   text: string;
   comments: ReviewComment[];
-  /** When the agents were done whose findings are in here, and what they put into the text. */
-  taken: string;
-  foundText: string;
+  /** The problems that the person does not take over. */
+  dropped: string[];
 }
 
-const EMPTY: ReviewDraft = { verdict: 'comment', text: '', comments: [], taken: '', foundText: '' };
+const EMPTY: ReviewDraft = { text: '', comments: [], dropped: [] };
 
 export const idOf = ({ folder, number }: PullPlace) => `${folder}\n${number}`;
-const saysOf = (f: ReviewFinding) => `${f.title}\n\n${f.text}`;
-const nameOf = (path: string, line: number) => `\`${path}${line ? `:${line}` : ''}\``;
+/** Tells a problem from the others, also when agents find it once more. */
+export const problemOf = ({ path, line, title }: ReviewFinding) => `${path}\n${line}\n${title}`;
+/** Tells a comment from the others of the review. */
+export const nameOfComment = ({ problem, at }: ReviewComment) => problem ?? at;
+const placeName = (path: string, line: number) => `${path}${line ? `:${line}` : ''}`;
+const wordsOf = (f: ReviewFinding) => `${f.title}\n\n${f.text}`.trim();
 const joined = (...parts: string[]) => parts.map((p) => p.trim()).filter(Boolean).join('\n\n');
 
-/** A text with what agents say in front of it. What they said before makes way, unless somebody has changed it. */
-function saying(text: string, before: string, now: string): string {
-  // The rest stays as it is, so that whoever is writing in it can go on.
-  const own = before && text.startsWith(before) ? text.slice(before.length).trimStart() : text.replace(before, '');
-  return now && own ? `${now}\n\n${own}` : now || own;
+/** Where a problem stands in the changes. The lines of another commit can have other numbers. */
+export function lineOf(files: readonly DiffFile[], { path, line }: ReviewFinding, same: boolean) {
+  const file = same ? files.find((f) => f.path === path) : undefined;
+  const at = line ? file?.lines.findIndex((l) => l.newLine === line) ?? -1 : -1;
+  return file && at >= 0 ? { file, at, line: file.lines[at]! } : undefined;
 }
 
-/** Where a line of a file stands in the changes, as they are after them. */
-function shownAt(files: readonly DiffFile[], path: string, number: number) {
-  const file = files.find((f) => f.path === path);
-  const line = number ? file?.lines.find((l) => l.newLine === number) : undefined;
-  return file && line && { file, line };
+/** The comment that a problem becomes. One on a line that is not shown is named in the text. */
+function commentOf(files: readonly DiffFile[], finding: ReviewFinding, same: boolean): ReviewComment {
+  const [problem, wrote] = [problemOf(finding), wordsOf(finding)];
+  const shown = lineOf(files, finding, same);
+  const on = shown ? commentOn(shown.file, shown.line, wrote)
+    : { at: `\n${problem}`, repository: '', path: finding.path, line: finding.line, removed: false, code: '', text: wrote };
+  return { ...on, problem, wrote };
 }
 
 /** Whether the line of a comment is still what it was when the comment was written. */
@@ -52,59 +59,59 @@ export function isShown(files: readonly DiffFile[], c: LineComment): boolean {
 }
 
 /** What is posted. GitHub takes comments only on lines that it shows, so the others are named in the text. */
-export function reviewOf(place: PullPlace, pull: Pull, files: readonly DiffFile[], draft: Pick<ReviewDraft, 'verdict' | 'text' | 'comments'>) {
+export function reviewOf(place: PullPlace, pull: Pull, files: readonly DiffFile[], draft: Pick<ReviewDraft, 'text' | 'comments'>, verdict: ReviewVerdict) {
   const written = draft.comments.filter((c) => c.text.trim());
   const [here, elsewhere] = [true, false].map((shown) => written.filter((c) => isShown(files, c) === shown));
   return {
-    folder: place.folder, number: place.number, head: pull.head, verdict: draft.verdict,
-    text: joined(draft.text, ...elsewhere.map((c) => `${nameOf(c.path, c.line)}: ${c.text.trim()}`)),
+    folder: place.folder, number: place.number, head: pull.head, verdict,
+    text: joined(draft.text, ...elsewhere.map((c) => `\`${placeName(c.path, c.line)}\`: ${c.text.trim()}`)),
     comments: here.map((c) => ({ path: c.path, line: c.line, removed: c.removed, text: c.text.trim() })),
   } satisfies BodyOf<'POST /shipping/review'>;
 }
 
 export const useReviewStore = defineStore('pull-reviews', () => {
-  const { of, keep } = keptDrafts<ReviewDraft>('wallfacer-pull-reviews', EMPTY, (d) => !d.text.trim() && !d.comments.length && !d.taken);
+  const { of, keep } = keptDrafts<ReviewDraft>('wallfacer-pull-reviews', EMPTY, (d) => !d.text.trim() && !d.comments.length && !d.dropped.length);
 
-  const write = (id: string, change: Partial<Pick<ReviewDraft, 'text' | 'verdict'>>) => keep(id, change);
-  function comment(id: string, written: LineComment) {
+  const write = (id: string, text: string) => keep(id, { text });
+  function comment(id: string, written: ReviewComment) {
     const { comments } = of(id);
-    keep(id, { comments: [...comments.filter((c) => c.at !== written.at), { ...comments.find((c) => c.at === written.at), ...written }] });
+    const [name, before] = [nameOfComment(written), comments.map(nameOfComment)];
+    keep(id, { comments: before.includes(name) ? comments.map((c, i) => (before[i] === name ? { ...c, ...written } : c)) : [...comments, written] });
   }
-  const remove = (id: string, at: string) => keep(id, { comments: of(id).comments.filter((c) => c.at !== at) });
+  const remove = (id: string, name: string) => keep(id, { comments: of(id).comments.filter((c) => nameOfComment(c) !== name) });
 
-  /** Puts what agents found into the review, in place of what they found before. */
-  function take(id: string, reading: Reading, pull: Pull, files: readonly DiffFile[]) {
-    const draft = of(id);
-    if (reading.state !== 'done' || draft.taken === reading.since) return;
-    const there = new Map(draft.comments.map((c) => [c.at, c]));
-    const found = new Map<string, ReviewComment>();
-    const beside: string[] = [];
-    for (const finding of reading.findings) {
-      // The lines of another commit can have other numbers.
-      const shown = reading.head === pull.head && shownAt(files, finding.path, finding.line);
-      if (!shown) {
-        beside.push(`${nameOf(finding.path, finding.line)}: ${saysOf(finding)}`);
-        continue;
-      }
-      const on = commentOn(shown.file, shown.line, '');
-      found.set(on.at, { ...on, found: joined(found.get(on.at)?.found ?? '', saysOf(finding)) });
-    }
-    const comments = [...new Map([...found, ...there]).values()].map((c) => {
-      const now = found.get(c.at)?.found ?? '';
-      return { ...c, found: now, text: saying(c.text, there.get(c.at)?.found ?? '', now) };
-    });
-    const foundText = joined(...beside);
-    keep(id, {
-      // One without words is being written, unless agents took theirs back.
-      comments: comments.filter((c) => c.text || !there.get(c.at)?.found),
-      text: saying(draft.text, draft.foundText, foundText), taken: reading.since, foundText,
-    });
+  /** Makes a problem a part of the review, or leaves it out. */
+  function decide(id: string, finding: ReviewFinding, take: boolean, files: readonly DiffFile[], same: boolean) {
+    const problem = problemOf(finding);
+    const { comments, dropped } = of(id);
+    const others = dropped.filter((p) => p !== problem);
+    if (!take) return keep(id, { comments: comments.filter((c) => c.problem !== problem), dropped: [...others, problem] });
+    keep(id, { dropped: others });
+    if (!comments.some((c) => c.problem === problem)) comment(id, commentOf(files, finding, same));
   }
 
-  async function post(place: PullPlace, pull: Pull, files: readonly DiffFile[]) {
-    await call('POST /shipping/review', { body: reviewOf(place, pull, files, of(idOf(place))) });
+  /**
+   * Holds what was kept against what agents have found now. A problem that they find no more
+   * leaves the review, unless the person has written on it. One that is still there moves
+   * with its line.
+   */
+  function follow(id: string, reading: Reading, pull: Pull, files: readonly DiffFile[]) {
+    if (reading.state !== 'done') return;
+    const same = reading.head === pull.head;
+    const now = new Map(reading.findings.map((f) => [problemOf(f), f]));
+    const { comments } = of(id);
+    const next = comments.flatMap((c) => {
+      const finding = c.problem === undefined ? undefined : now.get(c.problem);
+      if (finding && same) return [{ ...commentOf(files, finding, same), text: c.text, wrote: c.wrote }];
+      return c.problem === undefined || finding || c.text !== c.wrote ? [c] : [];
+    });
+    if (JSON.stringify(next) !== JSON.stringify(comments)) keep(id, { comments: next });
+  }
+
+  async function post(place: PullPlace, pull: Pull, files: readonly DiffFile[], verdict: ReviewVerdict) {
+    await call('POST /shipping/review', { body: reviewOf(place, pull, files, of(idOf(place)), verdict) });
     keep(idOf(place), EMPTY);
   }
 
-  return { of, write, comment, remove, take, post };
+  return { of, write, comment, remove, decide, follow, post };
 });

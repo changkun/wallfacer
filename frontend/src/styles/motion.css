@@ -49,15 +49,13 @@ details[open] > :not(summary) {
 .seg-btn,
 .tab,
 .nav-btn,
-.palette-type,
-.bottom-bar__entry {
+.page-tile {
   position: relative;
   isolation: isolate;
 }
 :is(.seg-btn, .tab).on::before,
 .nav-btn.active::before,
-.palette-type[aria-checked='true']::before,
-.bottom-bar__entry[aria-current]::before {
+.page-tile[aria-current]::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -84,10 +82,6 @@ details[open] > :not(summary) {
 }
 @keyframes pulse {
   50% { opacity: 0.3; transform: scale(0.7); }
-}
-@keyframes spread {
-  from { transform: scale(1); opacity: 0.6; }
-  to { transform: scale(2.4); opacity: 0; }
 }
 
 /* ---- something wants to be seen once ---- */

@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { h } from 'vue';
 import { alerts, aWorkspace, control, FakeStream, field, fill, press, Refusal, serve, settle, show, stores, textIn, windowIs, wordsOf, type Answers } from '../../tests/page';
-import { aTask } from '../../tests/task';
+import { aTask, toTask } from '../../tests/task';
 import Topbar from '../shell/Topbar.vue';
 import type { Day, EditableEvent, EventPlan, PlannedEvent, Schedule, Task } from '../api/types';
 import { addDays, dateField, startOfDay, startOfWeek, withOffset } from '../lib/days';
@@ -67,6 +67,13 @@ const anItem = (over: Partial<Day['waiting'][number]> = {}) => ({
 });
 const called = (id: string, name: string) => ({ ...aWorkspace(id, ['/srv/app']).workspace, name });
 const group = (name: string) => document.querySelector<HTMLElement>(`section[aria-label="${name}"]`);
+
+test('a task that is paused says so, by the limit of its own workspace', async () => {
+  useWorkspacesStore().workspaces = [called('one', 'Parser'), { ...called('two', 'Website'), turns_alone: 3 }];
+  const paused = aTask({ status: 'waiting', alone: 3, inbox: [toTask('m1', 'Is it Find now?', { from: { kind: 'task', task: 't2' }, asks: true })] });
+  await open([], { 'GET /api/day': { ...NOTHING, waiting: [anItem({ title: 'In one', task: paused }), anItem({ workspace: 'two', title: 'In two', task: paused })] } satisfies Day });
+  expect(wordsOf(group('Waiting')!)).toMatch(/In one.*Ready to review · Parser.*In two.*Paused after 3 turns · Website/);
+});
 
 test('on a phone a row of the agenda has the start and the name', async () => {
   windowIs(390);

@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { aChat, message, serveChats } from '../../tests/chat';
 import { settingsWith } from '../../tests/models';
-import { control, field, press, settle, show, stores, textsIn } from '../../tests/page';
+import { control, field, openWorkspace, press, settle, show, stores, textsIn } from '../../tests/page';
 import type { Task } from '../api/types';
-import { aTask } from '../../tests/task';
+import { aTask, toTask } from '../../tests/task';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import ChatPage from './ChatPage.vue';
@@ -26,14 +26,17 @@ describe('a new chat', () => {
       aTask({ id: 'w', title: 'Export', status: 'waiting', updated_at: '2026-03-02T10:00:00Z' }),
       aTask({ id: 'f', title: 'Hours', status: 'failed', failure_category: 'agent_error', updated_at: '2026-03-01T10:00:00Z' }),
       aTask({ id: 'c', title: 'Docs', status: 'waiting', hooks, updated_at: '2026-03-03T10:00:00Z' }),
-      aTask({ id: 'r', title: 'Sign out', status: 'in_progress' }), aTask({ id: 'b', title: 'Later', status: 'backlog' }),
+      aTask({ id: 'n', title: 'Names', status: 'waiting', result: 'I found two.\n\nWhich one do you mean?', updated_at: '2026-03-04T10:00:00Z' }),
+      aTask({ id: 'r', title: 'Sign out', status: 'in_progress', steps: [{ name: 'Write the code', started: new Date(Date.now() - 125_000).toISOString() }] as never }),
+      aTask({ id: 'b', title: 'Later', status: 'backlog' }),
       aTask({ id: 'q', title: 'Asks another task', status: 'waiting', asked: [{ kind: 'task', id: 'r' }] as never }),
     ]);
     const { router } = await show(ChatPage, { pinia, at: '/chat' });
     expect(listed('Waiting')).toEqual([
       expect.stringMatching(/^Hours Agent error · /), expect.stringMatching(/^Export Ready to review · /), expect.stringMatching(/^Docs “Every command is documented” failed · /),
+      expect.stringMatching(/^Names Which one do you mean\? · /),
     ]);
-    expect(listed('Running')).toEqual([expect.stringMatching(/^Sign out /)]);
+    expect(listed('Running')).toEqual(['Sign out Write the code 2m']);
     expect(isBefore(section('Waiting')!, section('Running')!) && isBefore(section('Running')!, field('Message'))).toBe(true);
     expect(document.body.textContent).not.toContain('What should we work on?');
     await press(/^Sign out/);
@@ -48,6 +51,15 @@ describe('a new chat', () => {
     await press('Resume “Hours”');
     expect(server.calls.map((c) => c.call)).toContain('POST /tasks/f/resume');
     expect(router.currentRoute.value.fullPath).toBe('/chat');
+  });
+
+  it('has no step at the row of a task that is paused, which says so', async () => {
+    openWorkspace();
+    serveChats([]);
+    useTaskStore().replace([aTask({ id: 'p', title: 'Export', status: 'waiting', session_id: 's', alone: 5, inbox: [toTask('m1', 'Is it Find now?', { from: { kind: 'task', task: 't2' }, asks: true })] })]);
+    await show(ChatPage, { pinia, at: '/chat' });
+    expect(listed('Waiting')).toEqual([expect.stringMatching(/^Export Paused after 5 turns · /)]);
+    expect(() => control(/“Export”$/)).toThrow();
   });
 
   it('shows at most four of a kind, and a way to the others', async () => {

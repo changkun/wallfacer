@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EventType, TaskEvent } from '../../api/types.gen';
 import { aTask } from '../../../tests/task';
-import { answersOf, attemptStart, entriesOf, resultOf, runStart } from './events';
+import { answersOf, attemptStart, entriesOf, nowOf, resultOf } from './events';
 
 let id = 0;
 const event = (event_type: EventType, data: unknown): TaskEvent => {
@@ -107,10 +107,14 @@ describe('the answers of a task', () => {
   });
 });
 
-it('knows when the present run and the present attempt began', () => {
+it('knows what a task at work is at, which is the start of its run until its agent says something', () => {
   const start = to('waiting', 'in_progress', 'feedback');
-  expect(runStart([to('backlog', 'in_progress'), start, to('in_progress', 'waiting')])).toBe(Date.parse(start.created_at));
-  expect(runStart([])).toBeNaN();
+  const began = Date.parse(start.created_at);
+  const at = (since: number, status: 'in_progress' | 'committing' = 'in_progress') => nowOf({ status }, [to('backlog', 'in_progress'), start], { what: 'Reading a.go', since }).what;
+  expect([at(began - 1), at(began + 1), at(began + 1, 'committing')]).toEqual(['Starting the agent', 'Reading a.go', 'Committing the changes']);
+});
+
+it('knows when the present attempt began', () => {
   expect(attemptStart(aTask())).toBe(0);
   const retired = { prompt: '', status: 'failed' as const, turns: 1, cost_usd: 0 };
   expect(attemptStart(aTask({ retry_history: [{ ...retired, retired_at: '2026-12-01T00:00:00Z' }, { ...retired, retired_at: '2026-12-02T00:00:00Z' }] })))

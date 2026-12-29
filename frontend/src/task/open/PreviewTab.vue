@@ -71,7 +71,7 @@ function tell(output: string, ended: boolean) {
       <p v-if="side === 'without'">Runs in your own {{ repositories.length > 1 ? 'folders' : 'folder' }}</p>
       <ProgramCommands :programs="programs" />
       <div class="preview__actions">
-        <button type="button" class="btn" :disabled="starting.busy() || (side === 'with' && !hasWork(task))" @click="starting.run()">Start</button>
+        <button type="button" class="btn ghost" :disabled="starting.busy() || (side === 'with' && !hasWork(task))" @click="starting.run()">Start</button>
         <button type="button" class="btn quiet" @click="changing = true">Edit…</button>
       </div>
     </div>

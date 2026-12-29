@@ -130,6 +130,12 @@ The page has three parts, in this order:
 
 With several repositories, the page shows one, and a row of tiles above it leads to the others.
 
+The page of a commit begins with the task that it is the work of, as a link, and the
+list of its files with a bar for the size of each change. A press opens one, and a
+commit of one file has it open. A new Markdown file is shown as it reads, and any other
+new file with one column of numbers. Then come the words of the commit, and at the side who
+accepted it and its checks.
+
 ## Files
 
 A page with the tree at the side and the open files beside it, under one tab

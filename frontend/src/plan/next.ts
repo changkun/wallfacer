@@ -41,6 +41,18 @@ export function nextFor(spec: Spec, { task, waitsFor }: Around): Next | null {
   return { step: 'dispatch', reason: waitsFor.length ? `Depends on ${quoted(waitsFor)}, not complete and not dispatched.` : undefined };
 }
 
+/** How soon a step brings the work to its end, for those that a person can take now. */
+const SOONEST: Partial<Record<Step, number>> = { complete: 0, 'open-task': 0, unlink: 1, dispatch: 2, validate: 3, reopen: 4 };
+
+/**
+ * Its place among what a person can go on with, or undefined where the spec waits for something
+ * else: for its task, for another spec, or for its text.
+ */
+export function urgency(spec: Spec, next: Next | null): number | undefined {
+  if (!next?.step || (next.step === 'dispatch' && next.reason) || (next.step === 'open-task' && spec.state !== 'testing')) return undefined;
+  return SOONEST[next.step];
+}
+
 /** With unchecked, the reason why no agent could compare the work with the spec, a person has to. */
 function testing(hasTask: boolean, unchecked?: string | null): Next | null {
   if (!unchecked) return hasTask ? { step: 'open-task', reason: 'Check the work against the spec.' } : null;

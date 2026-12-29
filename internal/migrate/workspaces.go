@@ -80,6 +80,10 @@ type earlierWorkspace struct {
 	HooksOf  map[string]map[string][]jsontext.Value `json:"hooks_of"`
 	// Revise was the switch for what reviewers write, beside the one for checks that fail.
 	Revise bool `json:"revise"`
+	// Autotest and Review were switches, and Workflow is what a new task runs.
+	Autotest bool   `json:"autotest"`
+	Review   bool   `json:"review"`
+	Workflow string `json:"workflow"`
 }
 
 func readWorkspaces(raw []byte, change func(*record, earlierWorkspace)) ([]*record, error) {

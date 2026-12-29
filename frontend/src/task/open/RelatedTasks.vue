@@ -9,6 +9,7 @@ import { teamTaskLink } from '../../team/team';
 import StateGlyph from '../../ui/StateGlyph.vue';
 import type { Dependency } from '../dependencies';
 import { senderName } from '../messages';
+import OpenSection from './OpenSection.vue';
 
 defineProps<{
   title: string;
@@ -30,8 +31,7 @@ function stateOf({ id, state }: Dependency): { glyph: Glyph; label: string } {
 </script>
 
 <template>
-  <section v-if="tasks.length || asked?.length">
-    <h3>{{ title }}</h3>
+  <OpenSection v-if="tasks.length || asked?.length" :title="title">
     <ul>
       <li v-for="d in tasks" :key="d.id">
         <StateGlyph class="mark" v-bind="stateOf(d)" :size="14" />
@@ -44,16 +44,10 @@ function stateOf({ id, state }: Dependency): { glyph: Glyph; label: string } {
         <span class="note">No answer yet</span>
       </li>
     </ul>
-  </section>
+  </OpenSection>
 </template>
 
 <style scoped>
-h3 {
-  margin: 0 0 6px;
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-medium);
-  color: var(--ink-3);
-}
 ul {
   margin: 0;
   padding: 0;

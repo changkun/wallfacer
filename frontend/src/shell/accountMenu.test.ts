@@ -6,8 +6,9 @@ import { useConfigStore } from '../stores/config';
 import { usePrefsStore } from '../stores/prefs';
 import { useUiStore } from '../stores/ui';
 import { useToastStore } from '../ui/toast';
-import { control, press, Refusal, serve, settle, show, stores, windowIs, type Answers } from '../../tests/page';
+import { control, press, Refusal, serve, settle, show, stores, type Answers } from '../../tests/page';
 import AccountMenu from './AccountMenu.vue';
+import { useAccount } from './useAccount';
 
 const ada = {
   sub: 'u1', principal_id: 'u1', email: 'ada@example.com', name: 'Ada Lovelace', avatar_url: '', initials: 'AL', org_id: '', org_name: '', roles: [],
@@ -22,10 +23,12 @@ const noCode = new Refusal(503, 'device-code auth not configured');
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); });
 
+/** The frame asks who is signed in. */
+const Frame = { components: { AccountMenu }, setup: useAccount, template: '<AccountMenu :collapsed="false" />' };
 async function menu<Call extends string>(config: Partial<ServerConfig>, answers?: Answers<Call>, at = '/board') {
   useConfigStore().server = { auth_enabled: true, auth_redirect_enabled: true, ...config } as ServerConfig;
   const server = serve({ 'GET /api/me': new Refusal(401, 'not signed in'), 'GET /stats': { total_cost_usd: 6.871 } }, answers);
-  const page = await show(AccountMenu, { pinia, props: { collapsed: false }, at });
+  const page = await show(Frame, { pinia, at });
   return { server, ...page };
 }
 const button = () => document.querySelector<HTMLElement>('.account-button')!;
@@ -54,13 +57,6 @@ describe('the menu at the foot of the rail', () => {
     expect(control(/^Shortcuts/, panel()!).querySelector('kbd')!.textContent).toBe('?');
     await press(/^Shortcuts/, panel()!);
     expect([useUiStore().showShortcuts, panel()]).toEqual([true, null]);
-  });
-
-  it('has no shortcuts on a phone, which has no keys', async () => {
-    windowIs(390);
-    await menu({});
-    await press(/^Settings and docs/);
-    expect(() => control(/^Shortcuts/, panel()!)).toThrow();
   });
 
   it('leads to Analytics, with what the workspace spent lately', async () => {
@@ -140,7 +136,7 @@ describe('a newer version in the menu', () => {
 
   it('is not there without one', async () => {
     await menu({});
-    expect(button().querySelector('.nav-dot')).toBeNull();
+    expect(button().querySelector('.page-sign')).toBeNull();
     await press('Settings and docs. Not signed in');
     expect(panel()!.textContent).not.toContain('Update');
   });

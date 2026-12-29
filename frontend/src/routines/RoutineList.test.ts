@@ -12,7 +12,8 @@ import { useToastStore } from '../ui/toast';
 import SchedulePage from '../schedule/SchedulePage.vue';
 
 const clock = (hour: number, minute = 0) => time(new Date(2026, 0, 1, hour, minute).getTime());
-const inMinutes = (n: number) => new Date(Date.now() + n * 60_000 + 500).toISOString();
+/** In the middle of a minute, so that a slow machine reads the same. */
+const inMinutes = (n: number) => new Date(Date.now() + n * 60_000 + 30_000).toISOString();
 const aRoutine = (over: Partial<Task> = {}) => aTask({
   id: 'r1', kind: 'routine', title: 'Weekly cleanup', prompt: 'Remove what nobody uses.', routine_interval_seconds: 3600,
   routine_enabled: true, routine_spawn_flow: 'careful', routine_next_run: inMinutes(60), ...over,

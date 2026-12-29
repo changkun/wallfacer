@@ -9,13 +9,13 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/adversarial/adversarialtest"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// While automation asks git about a task that is ready, the task or a switch can
-// change. What counts is how they are when the work would be committed.
+// While automation asks git about a task that is ready, the task can change. What counts is how
+// it is when the work would be committed.
 func TestSubmit_LooksAgain(t *testing.T) {
 	t.Parallel()
 	repo := setupRepo(t)
@@ -23,16 +23,12 @@ func TestSubmit_LooksAgain(t *testing.T) {
 		"the task runs again": func(_ *Board, s *store.Store, id uuid.UUID) error {
 			return s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusInProgress)
 		},
-		"a test failed": func(_ *Board, s *store.Store, id uuid.UUID) error {
-			return s.UpdateTaskTestRun(t.Context(), id, false, "fail")
+		"a review failed": func(_ *Board, s *store.Store, id uuid.UUID) error {
+			run, err := s.BeginHook(t.Context(), id, store.HookRun{Kind: hooks.Review, Moment: hooks.Landing, Of: string(hooks.Review)})
+			return errors.Join(err, s.EndHook(t.Context(), id, run, store.HookEnd{Outcome: hooks.Failed, Answers: []store.HookAnswer{{Turn: 1}}}))
 		},
-		"tests are switched on":   func(h *Board, _ *store.Store, _ uuid.UUID) error { h.SetAutotest(true); return nil },
-		"reviews are switched on": func(h *Board, _ *store.Store, _ uuid.UUID) error { h.SetReview(true); return nil },
 	} {
 		t.Run(name, func(t *testing.T) {
-			if name == "reviews are switched on" {
-				adversarialtest.NeedEngine(t)
-			}
 			h, s := newTestHandlerWithMockRunner(t, &runnertest.MockRunner{})
 			task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p"})
 			if err == nil {
@@ -48,9 +44,10 @@ func TestSubmit_LooksAgain(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if ready, untested := h.readyToSubmit(waiting); !ready || !untested {
-				t.Fatalf("ready, untested = %t, %t, want a task that is ready without a test", ready, untested)
+			if !h.readyToSubmit(waiting) {
+				t.Fatal("the task is not ready")
 			}
+			showChecked(t, h, task.ID)
 
 			err = change(h, s, task.ID)
 			before, readErr := s.GetTask(t.Context(), task.ID)

@@ -112,14 +112,21 @@ export function inspect({ foreign }) {
 
   //    A button is a lying shape: its words have more room beside them than above, and are in
   //    its middle. One that is only as wide as its words and as high as a finger is a block.
-  for (const button of all.filter((e) => e.matches('button, a, [role=button]') && !e.matches('[role^=menuitem], [role=option], .row') && shown(e))) {
+  //    An entry of the week is as high as its time is long.
+  for (const button of all.filter((e) => e.matches('button, a, [role=button]') && !e.matches('[role^=menuitem], [role=option], .row, .week__entry') && shown(e))) {
     const { height, width, top: from, left, right } = button.getBoundingClientRect();
     const s = style(button);
     const drawn = rgba(s.backgroundColor)[3] > 0 || (parseFloat(s.borderTopWidth) > 0 && rgba(s.borderTopColor)[3] > 0);
     const words = document.createTreeWalker(button, NodeFilter.SHOW_TEXT, (n) => (n.data.trim().length > 2 && visible(n.parentElement) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP));
     const range = document.createRange();
     const lines = [];
-    while (words.nextNode()) { range.selectNodeContents(words.currentNode); lines.push(...range.getClientRects()); }
+    while (words.nextNode()) {
+      range.selectNodeContents(words.currentNode);
+      // What the end of a line cuts off is not seen.
+      const from = words.currentNode.parentElement.closest('button, a, [role=button], span, code');
+      const edge = from !== button && style(from).overflowX === 'hidden' ? from.getBoundingClientRect().right : Infinity;
+      lines.push(...[...range.getClientRects()].filter((r) => r.left < edge).map((r) => new DOMRect(r.left, r.top, Math.min(r.right, edge) - r.left, r.height)));
+    }
     if (!drawn || !lines.length || height > 48 || width > 320 || Math.max(...lines.map((r) => r.top)) >= Math.min(...lines.map((r) => r.bottom))) continue;
     const content = [...lines, ...[...button.querySelectorAll('svg, img')].filter(visible).map((e) => e.getBoundingClientRect())];
     const above = (height - Math.max(...lines.map((r) => r.height))) / 2;

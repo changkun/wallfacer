@@ -16,6 +16,7 @@ import { NEW } from '../chat/talks';
 import { ALL, useProjectsStore } from '../projects/projects';
 import { needsPerson, reasonOf } from '../task/now';
 import { useDockStore } from '../terminal/dock';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { PAGES, showsProjects } from './nav';
@@ -49,6 +50,7 @@ const group = (title: string, rows: PaletteRow[], total = rows.length): PaletteG
 export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
   const router = useRouter();
   const workspaces = useWorkspacesStore();
+  const workspace = useOpenWorkspaceStore();
   const ui = useUiStore();
   const chatWindow = useChatWindowStore();
   const dock = useDockStore();
@@ -122,7 +124,7 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
   }
   function rowNow(task: Task): PaletteRow {
     const row = taskRow(task);
-    if (needsPerson(task)) return { ...row, context: `${reasonOf(task, now).text} · ${ago(changed(task), now)}` };
+    if (needsPerson(task)) return { ...row, context: `${reasonOf(task, now, workspace.state?.workspace.turns_alone ?? 0).text} · ${ago(changed(task), now)}` };
     return isWorking(task) ? { ...row, context: elapsed(task.started_at ?? changed(task), null, now) } : row;
   }
 

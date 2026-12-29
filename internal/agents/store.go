@@ -4,10 +4,14 @@
 package agents
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/yamldir"
 
@@ -31,6 +35,11 @@ type diskAgent struct {
 }
 
 var userAgents = yamldir.Kind[Role]{Label: "agents", Parse: parseAgent, Reserved: IsBuiltin}
+
+// Dir returns the folder with a person's own agents, for the one with their settings.
+func Dir(config string) string {
+	return cmp.Or(strings.TrimSpace(os.Getenv("WALLFACER_AGENTS_DIR")), filepath.Join(config, "agents"))
+}
 
 func parseAgent(body []byte) (string, Role, error) {
 	var a diskAgent

@@ -23,7 +23,7 @@ const files = computed(() => FILES.find((f) => f.value === filesOf(props.agent))
   <DefinitionPage :title="agent.title" :description="agent.description" :workflow="agent.every_task ? '' : alone(agent.slug)">
     <template v-if="!agent.every_task" #actions>
       <BarMenu v-if="barIsTight" :items="[{ id: 'copy', label: 'Duplicate', icon: 'copy' }]" label="More actions" @select="emit('copy')" />
-      <button v-else type="button" class="btn ghost" title="Built-in agents cannot be edited" @click="emit('copy')">Duplicate</button>
+      <button v-else type="button" class="btn quiet" title="Built-in agents cannot be edited" @click="emit('copy')">Duplicate</button>
     </template>
     <dl class="facts">
       <dt>Files</dt><dd>{{ files }}</dd>

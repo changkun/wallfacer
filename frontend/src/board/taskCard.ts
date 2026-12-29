@@ -127,7 +127,7 @@ export function useTaskCard(props: TaskCardProps) {
   const spent = computed(() => (board.large && props.task.usage.cost_usd ? cost(props.task.usage.cost_usd) : ''));
 
   const main = computed(() => {
-    const { step } = facts.value;
+    const step = actions.main(props.task);
     return step && { id: step, ...actions.named(props.task, step) };
   });
   const offered = steady(() => actions.offered(props.task));
@@ -135,7 +135,7 @@ export function useTaskCard(props: TaskCardProps) {
   const menu = computed(() => actions.menu(props.task, offered.value.filter((a) => a !== main.value?.id)));
 
   const KEYS: [ShortcutId, TaskAction[]][] = [
-    ['cardStart', ['start']], ['cardPlan', ['plan']], ['cardDone', ['done']], ['cardTest', ['test']], ['cardRetry', ['resume', 'retry']],
+    ['cardStart', ['start']], ['cardPlan', ['plan']], ['cardDone', ['done']], ['cardRetry', ['resume', 'retry']],
   ];
   function onKeydown(e: KeyboardEvent) {
     const link = e.target as HTMLElement;

@@ -18,6 +18,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/backup"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -71,7 +72,7 @@ func TestFieldsOfTasks(t *testing.T) {
 		"a model":                 {`,"model":"opus"`, "opus", func(t *store.Task) any { return t.EffectiveModel() }},
 		"a model and the choice":  {`,"model":"opus","model_override":"haiku"`, "haiku", func(t *store.Task) any { return t.EffectiveModel() }},
 		"a program in capitals":   {`,"sandbox":" Codex "`, "codex", func(t *store.Task) any { return string(t.Sandbox) }},
-		"programs for activities": {`,"sandbox_by_activity":{" Testing ":"CODEX","title":"none"}`, "map[testing:codex]", func(t *store.Task) any { return fmt.Sprint(t.SandboxByActivity) }},
+		"programs for activities": {`,"sandbox_by_activity":{" Oversight ":"CODEX","title":"none"}`, "map[oversight:codex]", func(t *store.Task) any { return fmt.Sprint(t.SandboxByActivity) }},
 
 		"dependencies": {
 			`,"depends_on":["` + another + `"," ` + strings.ToUpper(other) + `","` + another + `","no id"]`,
@@ -91,10 +92,9 @@ func TestFieldsOfTasks(t *testing.T) {
 		},
 		"its first name":      {`,"lineage":"{\"Nodes\":[{\"Name\":\"plan\"}]}"`, "plan", func(t *store.Task) any { return t.Steps[0].Agent }},
 		"a graph without end": {`,"trace":"{"`, 0, func(t *store.Task) any { return len(t.Steps) }},
-		"a clean review":      {`,"review_unresolved":0`, store.ReviewClean, func(t *store.Task) any { return t.ReviewOutcome }},
-		"a review":            {`,"review_unresolved":2`, store.ReviewAttacks, func(t *store.Task) any { return t.ReviewOutcome }},
-		"no review":           {``, store.ReviewOutcome(""), func(t *store.Task) any { return t.ReviewOutcome }},
-		"one without end":     {`,"review_outcome":"unfinished"`, store.ReviewUnfinished, func(t *store.Task) any { return t.ReviewOutcome }},
+		"a clean review":      {`,"review_unresolved":0`, hooks.Passed, func(t *store.Task) any { return t.Hooks[0].Outcome }},
+		"a review":            {`,"review_unresolved":2`, hooks.Failed, func(t *store.Task) any { return t.Hooks[0].Outcome }},
+		"no review":           {``, 0, func(t *store.Task) any { return len(t.Hooks) }},
 		"accepted work":       {`,"status":"committing"`, store.Landing{AcceptedAt: updated}, func(t *store.Task) any { return *t.Landing }},
 		"a routine":           {`,"kind":"routine","routine_spawn_kind":"idea"`, true, func(t *store.Task) any { return t.IsRoutine() }},
 		"a kind that is gone": {`,"kind":"idea-agent"`, store.TaskKindTask, func(t *store.Task) any { return t.Kind }},
@@ -144,7 +144,7 @@ func TestWhatAFailedTestSaidIsAMessage(t *testing.T) {
 		t.Fatalf("inbox = %+v", task.Inbox)
 	}
 	is := task.Inbox[1]
-	if is.Text != "It fails" || is.From.Kind != store.FromWallfacer || is.About != store.AboutTest || !is.Sent.Equal(updated) || is.ID == uuid.Nil {
+	if is.Text != "It fails" || is.From.Kind != store.FromWallfacer || is.About != store.AboutCheck || !is.Sent.Equal(updated) || is.ID == uuid.Nil {
 		t.Errorf("message = %+v", is)
 	}
 }

@@ -8,6 +8,7 @@ import { useChatStore } from '../chat/chats';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { useSubject, useSubjectStore } from '../chat/subject';
 import { onReturn, useConnection } from '../lib/connection';
+import { download } from '../lib/download';
 import { instant, plural } from '../lib/format';
 import { getStored, setStored } from '../lib/storage';
 import { PHONE, useMedia } from '../lib/useSize';
@@ -82,10 +83,9 @@ function ask(what: Request, selection: boolean) {
   chat.begin({ text: beginning(what, props.drawing.name, selection) });
 }
 
-function download() {
+function saveFile() {
   const address = URL.createObjectURL(new Blob([canvas.value!.text()], { type: 'application/json' }));
-  const link = Object.assign(document.createElement('a'), { href: address, download: `${props.drawing.name}.excalidraw` });
-  link.click();
+  download(address, `${props.drawing.name}.excalidraw`);
   URL.revokeObjectURL(address);
 }
 
@@ -111,7 +111,7 @@ function act(what: Act) {
   else if (what === 'background') choosesGround.value = true;
   else if (what === 'find') canvas.value?.find();
   else if (what === 'picture') canvas.value?.savePicture();
-  else if (what === 'download') download();
+  else if (what === 'download') saveFile();
   else if (what === 'clear') void clear();
   else void remove();
 }
@@ -126,8 +126,7 @@ function act(what: Act) {
       @act="act" @ask="ask" @edit="editing = $event"
     />
     <div v-if="phase === 'ready' && problem" class="whiteboard__problem" role="alert">
-      <AppIcon name="alert" />
-      <p>The drawing was not saved. {{ problem }} Your changes are kept in this browser.</p>
+      <p><AppIcon name="alert" /> The drawing was not saved. {{ problem }} Your changes are kept in this browser.</p>
       <button type="button" class="btn quiet" :disabled="state === 'saving'" @click="save()">Retry</button>
     </div>
     <div class="whiteboard__place" :class="{ 'whiteboard__place--looking': looking }">
@@ -172,7 +171,7 @@ function act(what: Act) {
   background: var(--tint-red);
   font-size: var(--fs-base);
 }
-.whiteboard__problem > svg {
+.whiteboard__problem svg {
   color: var(--err);
 }
 .whiteboard__problem > p {

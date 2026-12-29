@@ -1,6 +1,6 @@
 ---
 title: What Runs by Itself
-status: drafted
+status: complete
 depends_on:
   - specs/shared/task-hooks.md
   - specs/intent/shipping.md
@@ -53,11 +53,11 @@ In the order of the work. The menu of the board and Settings > Execution show th
 | Issues | `issues`, `issue_label` | Puts each open issue with a label into the backlog | GitHub is connected and a folder is a repository there, or Linear is connected |
 | Errors | `errors` | Puts each new error of production into the backlog | The workspace has a source of errors |
 | Start | `autoimplement` | Starts tasks of the backlog, as before | always |
-| Merge | `autosubmit` | Accepts work that nothing keeps from being merged | always |
 | Fix | `repair` | Sends the agent what its pull request, or the branch, fails with | GitHub is connected and a folder is a repository there |
+| Merge | `autosubmit` | Accepts work that nothing keeps from being merged | always |
 | Release | `release` | Makes a release: `merge`, `day`, `week`, or `off` | A folder is released by tag and has had a release |
 
-`autotest` and `review` go with [task-hooks.md](task-hooks.md), which gives them another place.
+`autotest` and `review` are gone with [task-hooks.md](task-hooks.md): a review is a hook before the merge.
 
 A row that is not there keeps what was chosen for it, and does nothing. A rule of the organization holds a
 switch as before, and the row names the organization. Which act of the rules a switch is:
@@ -98,8 +98,8 @@ What the agent of a task is sent, each once:
 - reviews of its pull request by people who may write to the repository
 - what the branch fails with, if work of a task can be the reason. Once for each failure
 
-**It ends.** A task goes on by itself as often as it may without its person: "Unattended turns"
-of the workspace, 5 at first. After that the message waits in the task, the task needs its person, and they are
+**It ends.** A task goes on by itself as often as it may without its person: `max_turns_alone`
+of the workspace, 5 without it. After that the message waits in the task, the task needs its person, and they are
 notified. The count begins again when they write. It is the same count that ends a conversation between tasks,
 so there is one number to know.
 
@@ -143,7 +143,10 @@ The person names one label. An issue becomes a task when all of this holds:
 - there was never a task about it here, in any open workspace, by the same two looks as for errors. An issue of
   Linear that was moved to another team is the same one
 
-Issues that had the label before the switch was switched on are taken too: the label says what is wanted.
+Issues that had the label before the switch was switched on are taken too: the label says what is wanted. At
+most 20 of these tasks are open in a workspace, or the first press could start a hundred agents. The issue that
+has waited longest is first, and the next one follows when a task is done, cancelled or deleted. What a person
+has made of an issue does not count.
 
 ### Whose words count
 
@@ -195,12 +198,14 @@ What must not go wrong:
 | Case | What happens |
 |---|---|
 | A merge is under way | A tag names one commit that was checked, so it does not matter. A command works on the folder: it waits for the line, holds it, and then looks again whether its commit is the newest. If it is not, the next look decides |
-| The server stops in the middle | The attempt is written down before it begins. The same commit is not tried again by itself |
-| It fails | The same. The person is notified, sees it on the page Shipping, and releases by hand or merges something |
+| The server stops in the middle | The attempt is written down before it begins. The next server looks whether the remote has the version. If not, it has failed |
+| It fails | The same commit is not tried again by itself. The person is notified, sees it on the page Shipping, and releases by hand or merges something |
+| The hooks for after a release are not allowed yet | The person is notified in the same way. Nothing was tried, so it is made after they have allowed them |
+| The person has changes in the folder where the command works | Nothing was tried. The switch has the reason, and the next look decides |
 | Another computer releases at the same moment | The tags are fetched first. When the tag is there although it was not, that is no failure |
 | Two workspaces have the same folder | One release of a folder at a time, and the second look finds nothing to release |
 
-Afterwards the release is in the list Releases with "Released automatically". Success is no notice.
+Afterwards the release is in the list Releases, marked "automatic". Success is no notice.
 
 ## Data
 
@@ -212,23 +217,23 @@ Afterwards the release is in the list Releases with "Released automatically". Su
 | `issues` | bool | |
 | `issue_label` | string | |
 | `errors_since` | time | since when errors become tasks. Absent while the switch is off |
-| `release` | string | `merge`, `day` or `week`. Absent for off |
-| `release_since` | time | since when it is chosen |
+| `releases` | object | `rhythm`, which is `off`, `merge`, `day` or `week`, and `since`, the time of the choice. Absent until the first choice |
 
 `automation.json` in the folder of the workspace's tasks, the book of what was done by itself:
 
 ```go
-type Book struct {
+type pages struct {
 	Taken    map[string]time.Time // by what the task is about: an issue or an error
 	Waited   time.Time            // when the person was told that errors wait
-	Releases map[string]Attempt   // the last one of each folder
-	Made     []Release            // folder and tag of those that were made
+	Attempts map[string]Attempt   // the last release of each folder that was tried
+	Released map[string][]string  // the versions of each folder that were made so
 }
 type Attempt struct {
 	Commit, Version string
 	At              time.Time
-	Failed          string // the sentence for the person; "" while it runs and after it worked
-	Done            bool
+	Ended           bool   // false while it runs, and after the server stopped in the middle
+	Failed          string // the sentence for the person
+	Held            bool   // nothing was tried yet, because it waits for an answer of the person
 }
 ```
 
@@ -282,6 +287,7 @@ already.
 | No more than 10 tasks from errors a day | the eleventh waits, one notice, and it becomes a task a day later |
 | What a task came from | the link on the card and in the facts |
 | An issue becomes one task | the same, and two workspaces with one repository |
+| At most 20 at a time | 23 issues, one task is cancelled, and one more is made |
 | Whose label and whose words | label by a stranger, by an app, by a person who may write; text and comments changed before and after |
 | Release | due by tag for each value, one after a week, none while the branch fails or GitHub is away, not again after a failure and a restart, a tag that another computer made, a command that waits for a merge |
 | A rule | holds each new switch |

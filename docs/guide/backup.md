@@ -45,7 +45,7 @@ Keep that file like a password, and delete it when you need it no more. Backups 
 ## Put one back
 
 1. Stop Wallfacer. The command refuses while it runs.
-2. Run the command that **Restore…** in **Settings › This computer** shows for your last one, or `wallfacer restore <file>` for another.
+2. Run the command that **Restore** in **Settings › This computer** shows for your last one, or `wallfacer restore <file>` for another.
 3. Start Wallfacer again.
 
 Nothing is deleted. What was there before is moved into a folder of its own, `before-restore-` and the time, in `~/.wallfacer`, and the command prints its path. Delete it when everything is as you want it. To go back, stop Wallfacer again and move what is in that folder to where it was.

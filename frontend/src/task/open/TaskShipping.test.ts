@@ -3,20 +3,18 @@ import type { TaskRecord } from '../../api/types';
 import type { ShippingStageName, ShippingStageState } from '../../api/types.gen';
 import type { Way } from '../../shipping/way';
 import { alerts, control, fill, press, Refusal, serve, show, stores, wordsOf, type Answers } from '../../../tests/page';
-import { useToastStore } from '../../ui/toast';
 import { aPull, commit } from '../../../tests/shipping';
 import { aTask } from '../../../tests/task';
 import TaskShipping from './TaskShipping.vue';
 
 const stage = (name: ShippingStageName, state: ShippingStageState, of?: string) => ({ name, state, of });
 const aWay = (over: Partial<Way>): Way => ({ folder: '/code/tally', repository: 'tally', branch: 'main', commit: '', place: 0, pull: null, stages: [], ...over });
-const NONE = { repositories: [{ repository: 'o/r', branch: 'task/1', pull_request: null, unknown: false }], offered: true };
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); });
 
 async function open<Call extends string>(ways: Way[] | (() => Way[]), answers?: Answers<Call>, task: Partial<TaskRecord> = {}) {
-  const server = serve({ 'GET /tasks/t1/shipping': () => ({ ways: typeof ways === 'function' ? ways() : ways }), 'GET /tasks/t1/pr': NONE }, answers);
+  const server = serve({ 'GET /tasks/t1/shipping': () => ({ ways: typeof ways === 'function' ? ways() : ways }) }, answers);
   await show(TaskShipping, { pinia, props: { task: aTask({ id: 't1', status: 'waiting', branch_name: 'task/1', ...task }) } });
   return server;
 }
@@ -31,7 +29,6 @@ test('the stages of a pull request, each with its fact', async () => {
   })]);
   expect(stages()).toEqual(['Pull request #8', 'Checks 1 of 5 failed', 'Review anna requested changes', 'Queue', 'On main', 'Released']);
   expect(control('#8').getAttribute('href')).toBe('https://github.example/octo/tally/pull/8');
-  expect(says()).not.toContain('Create pull request');
 });
 
 test('a pull request that is behind is updated there', async () => {
@@ -102,36 +99,20 @@ test('an answer that GitHub does not take stays in its field', async () => {
   expect(document.querySelector('[aria-label="Comment on the pull request"]')!.textContent).toContain('Ready');
 });
 
-test('work is accepted for a pull request', async () => {
-  const server = await open([], { 'POST /tasks/t1/done': {} });
-  await press('Create pull request');
-  expect(server.sent('POST /tasks/t1/done')).toEqual([{ pull_request: true }]);
-});
-
-test('work that is not accepted says why', async () => {
-  await open([], { 'POST /tasks/t1/done': new Refusal(409, 'The task does not wait for you any more.') });
-  await press('Create pull request');
-  expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The task was not changed. The task does not wait for you any more.']);
-});
-
-test('one that was closed can be opened again', async () => {
+test('one that was closed says so', async () => {
   await open([aWay({ stages: [stage('pull', 'failed'), stage('branch', 'ahead')] })]);
   expect(stages()[0]).toBe('Pull request Closed without merging');
-  expect(control('Create pull request')).toBeTruthy();
 });
 
-test.each([
-  ['would go into one by itself', { offered: false }, {}],
-  ['is at work', {}, { status: 'in_progress' as const }],
-])('work that %s is not offered one', async (_, answer, task) => {
-  await open([], { 'GET /tasks/t1/pr': { ...NONE, ...answer } }, task);
-  expect(says()).not.toContain('ull request');
-});
-
-test('without a connection it tells how to get one', async () => {
-  await open([], { 'GET /tasks/t1/pr': new Refusal(401, 'Not connected', 'github_not_connected') });
-  expect(says()).toContain('Connect GitHub to open pull requests.');
-  expect(alerts()).toEqual([]);
+test('work that has landed has its room before it is known where, and other work has none', async () => {
+  const lines = () => document.querySelectorAll('.loading-lines').length;
+  const merges = [{ at: '2026-12-25T10:00:00Z', commits: { '/code/tally': commit(3) } }];
+  const never = () => new Promise<never>(() => { /* It is on its way. */ });
+  await open([], { 'GET /tasks/t1/shipping': never } as never, { status: 'done', merges });
+  expect([lines(), says()]).toEqual([1, 'Shipping']);
+  document.body.replaceChildren();
+  await open([], { 'GET /tasks/t1/shipping': never } as never);
+  expect([lines(), says()]).toEqual([0, '']);
 });
 
 test('what is merged already has no pull request to open', async () => {

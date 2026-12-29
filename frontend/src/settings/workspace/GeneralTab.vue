@@ -9,7 +9,6 @@ import DeleteWorkspace from './DeleteWorkspace.vue';
 import { useSaving } from './saving';
 import WorkspaceAgents from './WorkspaceAgents.vue';
 import WorkspaceFolders from './WorkspaceFolders.vue';
-import WorkspaceLimits from './WorkspaceLimits.vue';
 
 const props = defineProps<{ workspace: Workspace }>();
 const { save, busy } = useSaving(() => props.workspace);
@@ -33,7 +32,6 @@ function rename() {
     </label>
     <WorkspaceSpecs v-if="workspace.folders.length" :workspace="workspace" :busy="busy" @save="save" />
   </SettingsCard>
-  <WorkspaceLimits :workspace="workspace" />
   <WorkspaceAgents :workspace="workspace" />
   <WorkspaceFolders :workspace="workspace" />
   <DeleteWorkspace :workspace="workspace" />

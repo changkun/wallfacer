@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -68,7 +69,7 @@ func TestGroupsBecomeWorkspaces(t *testing.T) {
 	both := []string{a, b}
 	slices.Sort(both)
 	shop := all[0]
-	if shop.Name != "Shop" || !slices.Equal(shop.Folders, both) || shop.DataKey != keyOf(both...) || *shop.MaxParallel != 2 || !*shop.Autotest || shop.CreatedAt == "" {
+	if shop.Name != "Shop" || !slices.Equal(shop.Folders, both) || shop.DataKey != keyOf(both...) || *shop.MaxParallel != 2 || shop.Hooks[hooks.Landing][0].Review != hooks.OneReviewer || shop.CreatedAt == "" {
 		t.Errorf("the group became %+v", shop)
 	}
 	if all[1].DataKey != keyOf(b) || all[1].Dormant {
@@ -280,6 +281,36 @@ func TestTwoSwitchesBecomeOne(t *testing.T) {
 		t.Errorf("switches that are gone are still there:\n%s", file)
 	}
 	homeWith(t, map[string]string{"format.json": `{"format":3}`}).migrated() // without any workspace
+}
+
+// Version 0.8.0 had seven switches and gave its folder no number. The fourth form had one for the
+// host already, and still those for tests and reviews.
+func TestEveryEarlierFormHasTheSwitchesOfThePresentOne(t *testing.T) {
+	const start = `[{"id":"w1","folders":["/a"],"data_key":"0000000000000001","shipping":{"land":"push","release":"tag","command":""},"autoimplement":true,"autosubmit":false,`
+	is := map[string]workspace.Workspace{}
+	for from, files := range map[string]map[string]string{
+		"0.8.0": {"workspaces.json": start + `"autotest":true,"review":false,"autosync":true,"repair":false,"revise":true}]`},
+		"the fourth form": {
+			"format.json": `{"format":4}`, "data/format.json": `{"format":4}`,
+			"workspaces.json": start + `"autotest":true,"review":false,"repair":true}]`,
+		},
+	} {
+		h := homeWith(t, files).migrated()
+		is[from] = h.workspaces()[0]
+		if file := h.read("workspaces.json"); strings.Contains(file, "autotest") || strings.Contains(file, "review\":f") || strings.Contains(file, "revise") || strings.Contains(file, "autosync") {
+			t.Errorf("from %s, switches that are gone are still there:\n%s", from, file)
+		}
+		if due, err := migrate.Due(h.Place); err != nil || due {
+			t.Errorf("from %s, due = %v, %v after everything was converted", from, due, err)
+		}
+	}
+	if old, main := is["0.8.0"], is["the fourth form"]; !reflect.DeepEqual(old, main) {
+		t.Errorf("0.8.0 became\n%+v\nand the fourth form\n%+v", old, main)
+	}
+	want := workspace.Switches{Autoimplement: new(true), Autosubmit: new(false), Repair: new(true)}
+	if ws := is["0.8.0"]; !reflect.DeepEqual(ws.Switches(), want) || !reflect.DeepEqual(ws.Hooks[hooks.Landing], []hooks.Hook{{Review: hooks.OneReviewer}}) {
+		t.Errorf("the switches are %+v and the hooks %+v, want Start and Fix, and a review before the merge", ws.Switches(), ws.Hooks)
+	}
 }
 
 func TestOnlyWhatChangedSinceTheFirstForm(t *testing.T) {

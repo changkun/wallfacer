@@ -7,6 +7,7 @@ import type { Task } from '../api/types';
 import { instant } from '../lib/format';
 import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
+import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
 import RoutineRow from './RoutineRow.vue';
 import { useOwnWorkflow } from './workflow';
@@ -40,7 +41,7 @@ const workflowOf = useOwnWorkflow();
       <section aria-label="Examples">
         <h2 class="eyebrow routines__examples">Examples</h2>
         <ul class="card rows routines">
-          <li v-for="example in EXAMPLES" :key="example"><button type="button" class="row clickable routines__example" @click="emit('make', example)">{{ example }}</button></li>
+          <li v-for="example in EXAMPLES" :key="example"><button type="button" class="row clickable routines__example" @click="emit('make', example)"><AppIcon name="add" :size="14" /> {{ example }}</button></li>
         </ul>
       </section>
     </template>
@@ -63,10 +64,17 @@ const workflowOf = useOwnWorkflow();
   margin: 8px 0 6px;
 }
 .routines__example {
+  align-items: flex-start;
   width: 100%;
-  padding-block: 9px;
+  padding-block: 10px;
   line-height: 1.4;
   text-align: left;
+}
+/* On the middle of the first line. */
+.routines__example > svg {
+  flex: none;
+  margin-top: calc(0.7em - 7px);
+  color: var(--ink-3);
 }
 .routines > li:first-child > .routines__example {
   border-top: none;

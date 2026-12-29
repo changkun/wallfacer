@@ -108,7 +108,7 @@ func TestShippingPage_AMergeWithoutAName(t *testing.T) {
 	git(t, f.repo, "push", "-q", "origin", "main")
 	merge := testrepo.Tip(t, f.repo, "main")
 	r := f.only(t)
-	if len(r.Waiting) != 1 || r.Waiting[0].Title != "feat: a page" || r.Waiting[0].CameWith != merge || r.Releasable != merge {
+	if len(r.Waiting) != 1 || r.Waiting[0].Title != "A page" || r.Waiting[0].CameWith != merge || r.Releasable != merge {
 		t.Errorf("waiting is %+v, and %q can be released, want %s", r.Waiting, r.Releasable, merge)
 	}
 }

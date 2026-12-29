@@ -91,7 +91,7 @@ function onFile() {
   </InBar>
   <InBar place="tools">
     <template v-if="!barIsTight">
-      <button v-for="r in REQUESTS" :key="r.id" type="button" class="btn quiet" :title="r.tooltip" :disabled="!state || empty" @click="emit('ask', r.id, false)"><AppIcon :name="r.icon" :size="14" /> {{ r.label }}</button>
+      <button v-for="r in REQUESTS" :key="r.id" type="button" class="btn ghost" :title="r.tooltip" :disabled="!state || empty" @click="emit('ask', r.id, false)"><AppIcon :name="r.icon" :size="14" /> {{ r.label }}</button>
     </template>
     <button v-if="editing !== undefined" type="button" class="btn quiet" :disabled="!state" @click="emit('edit', !editing)">{{ editing ? 'Done' : 'Edit' }}</button>
     <BarMenu :items="actions" :label="`More for “${drawing.name}”`" :disabled="!state" @select="pick" />

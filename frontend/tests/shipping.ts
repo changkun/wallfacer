@@ -25,7 +25,7 @@ export const aRepository = (over: Partial<Repository> = {}): Repository => ({
     aChange('Smaller menus', 1, { task: { id: 't2', title: 'Smaller menus' }, commits: 4, at: minutesAgo(200), checks: 'passed' }),
   ],
   waiting_next: '', waiting_total: 6, by_tag: true, releasing: false, next: ['v0.7.1', 'v0.8.0', 'v1.0.0'], releasable: commit(2), deployed: [],
-  releases: [{ tag: 'v0.7.0', at: '2026-10-02T10:00:00Z', tasks: 31, url: '', commits: 40, kinds: [] }], releases_total: 1, command: '', ...over,
+  releases: [{ tag: 'v0.7.0', at: '2026-10-02T10:00:00Z', tasks: 31, url: '', commits: 40, kinds: [] }], releases_total: 1, command: '', failed_release: null, ...over,
 });
 export const aPage = (over: Partial<Page> = {}): Page => ({ repositories: [aRepository()], coming: [], others: [], others_total: 0, ...over });
 
@@ -35,7 +35,7 @@ const Shown = { components: { ShippingPage, ConfirmDialog }, template: '<Shippin
 /** Shows the page over a server that answers with page, and with answers to the rest. */
 export async function openShipping<Call extends string>(page: Answer<'GET /shipping'>, answers?: Answers<Call>, at = '/shipping') {
   const pinia = stores();
-  const server = serve({ 'GET /shipping': page, 'GET /shipping/proposals': { proposals: [] }, 'GET /production': { sources: [], errors: [], older: [] }, 'GET /shipping/runs': { runs: [] }, 'GET /shipping/hooks': { runs: [] } }, answers);
+  const server = serve({ 'GET /shipping': page, 'GET /shipping/proposals': { proposals: [] }, 'GET /production': { sources: [], errors: [], older: [] }, 'GET /shipping/runs': { runs: [] }, 'GET /shipping/hooks': { runs: [] }, 'GET /shipping/release': { version: 'v0.7.1', notes: '- Fix a typo\n- Smaller menus' } }, answers);
   useTaskStore().replace([]);
   const { router } = await show(Shown, { pinia, at });
   return { ...server, router };

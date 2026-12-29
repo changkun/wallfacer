@@ -27,7 +27,7 @@ func (h *Handler) openTasks() []*store.Store {
 func (b *Board) workOfBoard() *work.Work {
 	return b.Handler.work.In(work.Workspace{
 		Tasks: b.store,
-		Most:  b.maxConcurrentTasks, MostTests: b.maxTestConcurrentTasks,
+		Most:  b.maxConcurrentTasks,
 		Record: func(ctx context.Context, id uuid.UUID, kind store.EventType, data any) {
 			b.insertEventOrLog(ctx, b.store, id, kind, data)
 		},
@@ -48,13 +48,8 @@ func (b *Board) moved(before *store.Task, to store.TaskStatus, by store.Trigger)
 	}
 }
 
-// forgetChanges has git asked again what a task has changed and how far it is behind.
-func (b *Board) forgetChanges(t *store.Task) {
-	b.diffCache.invalidate(t.ID)
-	for folder, worktree := range t.WorktreePaths {
-		b.commitsBehindCache.invalidate(folder, worktree)
-	}
-}
+// forgetChanges has git asked again what a task has changed.
+func (b *Board) forgetChanges(t *store.Task) { b.diffCache.invalidate(t.ID) }
 
 // workRefusal tells the person why a task was not changed, and is nil when it was. status is
 // the failure for a task whose status does not allow the change.

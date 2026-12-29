@@ -106,8 +106,8 @@ The owners of the organization have no rights of their own on a board. They say 
 
 | Where | What |
 |---|---|
-| The server of your team | The text of the tasks with its files, their titles, tags and order, who wrote them and who has them, what is said about them, their column and their pull requests; the projects; the notes that somebody has shared |
-| The computer of whoever does a task | The code, the changes, what the agent says, what it costs. Recordings and transcripts are on that of whoever made them |
+| The server of your team | The text of the tasks with its files, their titles, tags and order, who wrote them and who has them, what is said about them, their column and their pull requests; the projects; the notes that somebody has shared; the [comments on specs](comments.md#in-a-team), with what agents answered to them |
+| The computer of whoever does a task | The code, the changes, everything else that the agent says, what it costs. Recordings and transcripts are on that of whoever made them |
 | The host | The branches and pull requests |
 
 Whoever runs the server can read what is on it.

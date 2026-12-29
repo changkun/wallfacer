@@ -30,6 +30,10 @@ var (
 		"No repository or team of this workspace has this label.")
 )
 
+// mostFromIssues is how many tasks that were made of issues can be open in a workspace. A label
+// that a hundred issues have would fill the backlog, and start a hundred agents one after the other.
+const mostFromIssues = 20
+
 // labelOfIssues returns the label whose issues become tasks, and "" while none do.
 func (b *Board) labelOfIssues() string {
 	if !b.takesIssues.Load() || !b.lets("issues") {
@@ -109,8 +113,9 @@ func (b *Board) tasksFromIssues(ctx context.Context) {
 	b.breakers["issues"].recordSuccess()
 }
 
-// takeIssues makes the tasks for the issues of one source. The issue that changed last is made
-// last, so it comes first in the backlog as in the list of the tracker.
+// takeIssues makes the tasks for the issues of one source, as many as there is room for. The
+// issue that changed last is made last, so it comes first in the backlog as in the list of the
+// tracker.
 func (b *Board) takeIssues(ctx context.Context, a openIssues, label string) *refusal {
 	if a.err != nil {
 		return &refusal{failure: a.at.failure(a.err), cause: a.err}
@@ -119,7 +124,14 @@ func (b *Board) takeIssues(ctx context.Context, a openIssues, label string) *ref
 	if err != nil {
 		return &refusal{failure: failTaskNotSaved, cause: err}
 	}
+	room, err := b.roomForIssues(ctx)
+	if err != nil {
+		return &refusal{failure: failTaskNotSaved, cause: err}
+	}
 	for _, issue := range slices.Backward(a.issues) {
+		if room <= 0 {
+			return nil // the next look goes on when some are done
+		}
 		at, left := b.unvouched[issue.Ref]
 		if !b.isForUs(issue) || a.at.isIn(had, issue) || left && at.Equal(issue.UpdatedAt) {
 			continue
@@ -139,8 +151,28 @@ func (b *Board) takeIssues(ctx context.Context, a openIssues, label string) *ref
 			return refused
 		}
 		b.incAutoimplementAction("issues", "created")
+		room--
 	}
 	return nil
+}
+
+// roomForIssues returns how many more tasks may be made of issues. Those that the person has made
+// of an issue do not count.
+func (b *Board) roomForIssues(ctx context.Context) (int, error) {
+	taken, err := b.book.Taken()
+	if err != nil {
+		return 0, err
+	}
+	room := mostFromIssues
+	for _, t := range b.store.ListTasks(ctx, false) {
+		if t.About == nil || t.About.Kind != store.AboutIssue || t.Status.IsFinished() {
+			continue
+		}
+		if _, byItself := taken[automation.NameOf(*t.About)]; byItself {
+			room--
+		}
+	}
+	return room, nil
 }
 
 // isForUs reports whether nobody else is to do an issue. On a board that a team shares each

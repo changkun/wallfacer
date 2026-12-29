@@ -129,9 +129,12 @@ const inLine = computed(() => size.width >= places.value.length * NARROWEST);
   color: var(--ink-2);
   text-decoration: none;
 }
-.relay__task:hover > span {
-  text-decoration: underline;
+.relay__task > span {
+  text-decoration: underline var(--ink-4);
   text-underline-offset: 3px;
+}
+.relay__task:hover > span {
+  text-decoration-color: currentColor;
 }
 .relay__back {
   grid-column: 2 / -1;

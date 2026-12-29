@@ -55,7 +55,7 @@ There is none for models, because what was read cannot be taken back, and none f
 
 `spent.json` is a ledger beside `rules.json`: for each organization and month what agents have used on work that the rules are about. Tasks cannot be the source, since one that is deleted takes its cost along.
 
-- `Book.Spend(usd, tokens, folders…)` is called where the usage of a run is written down: for the turns, tests and short answers of tasks (`recordUsage`), for reviews, for the turns of a chat, and for write-ups of notes. With folders that no rule is about it does nothing.
+- `Book.Spend(usd, tokens, folders…)` is called where the usage of a run is written down: for the turns, reviews and short answers of tasks (`recordUsage`), for those of pull requests, for the turns of a chat, and for write-ups of notes. With folders that no rule is about it does nothing.
 - An agent that names no price adds its tokens as `unpriced`.
 - A month is one of UTC, so that all computers of a person mean the same.
 - The ledger has a name of its own, a random ID. The server keeps a row for each name and month (`member_spending`), and a later report replaces the earlier one. So a computer that joins again under another ID is not counted twice, and one that lost its ledger does not take away what it has said.
@@ -71,7 +71,7 @@ The ledger limits nothing. What it adds up is shown to the members and the owner
 
 ## The Record
 
-`record.Entry` is a group of lines at the end of a commit message that begins with `Task:`. The last commit of a landing has all of them, and those before it only the task. The entry is made when the commit is, from the task as it is then: who accepted it (`Landing.By`), and a test or review only when it saw this state of the work.
+`record.Entry` is a group of lines at the end of a commit message that begins with `Task:`. The last commit of a landing has all of them, and those before it only the task. The entry is made when the commit is, from the task as it is then: who accepted it (`Landing.By`), the commands of the hooks that ran before the landing, and what the last review came to.
 
 - `record.Without` removes such a group from what an agent wrote, always. A line that merely looks like one, without `Task:` before it, stays, because a person can have written it.
 - An exception is written with a whole entry, also where the workspace keeps no record.

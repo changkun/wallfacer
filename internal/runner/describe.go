@@ -87,7 +87,7 @@ func (r *Runner) summarizeOnce(s *store.Store, id uuid.UUID) error {
 	if o, err := s.GetOversight(id); err != nil || o.Status == store.OversightStatusReady {
 		return err
 	}
-	return r.summarize(id, store.SandboxActivityOversight, 1)
+	return r.summarize(id)
 }
 
 // lacksTitle reports whether a title is to be written for the task. A run of a routine is called

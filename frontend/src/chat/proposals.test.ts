@@ -80,6 +80,11 @@ describe('a proposed task', () => {
     expect(row().textContent).toContain('Waiting');
   });
 
+  it('is no main button, because several can stand below each other', async () => {
+    await open({});
+    expect(control('Start').className).toBe('btn quiet lead');
+  });
+
   it('starts next when there is no room for it now', async () => {
     await open({ 'POST /tasks': made({ queued_at: '2026-12-25T10:00:00Z' }) });
     await press('Start');

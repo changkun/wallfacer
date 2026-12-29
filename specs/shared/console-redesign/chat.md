@@ -94,7 +94,7 @@ goes to the last chat about the spec that has the focus, or to a new one.
   out. While the agent works, one line says what it does and for how long.
 - `ChatComposer.vue`: a [Markdown field](text-fields.md) and, below its text, what
   the message is about, the model, Stop and Send. The key that sends is chosen in
-  Settings › Appearance, since it is chosen once. The field has the menus for `@`
+  Settings › General, since it is chosen once. The field has the menus for `@`
   and `/`; `mentions.ts` gives the files to other forms too.
 - `WaitingList.vue`: the messages that wait.
 - `ChatTitle.vue`: the name, the cost and the actions, in the bar on the Chat page. A
@@ -110,7 +110,7 @@ goes to the last chat about the spec that has the focus, or to a new one.
 Agents do the work and a person decides, so Chat begins with what is to be decided and not
 with old chats. `WorkNow.vue` has the tasks that need the person and those at work
 (`needsPerson` in `task/now.ts`), above the field. A row that waits has the reason in full
-(`reasonOf`, from the notes of the card) and the main step of the task (`mainActionFor` in
+(`reasonOf`, from the notes of the card) and the main step of the task (`main` in
 `task/actions.ts`), the same that its card has. Where no step is right in most cases, as
 after a failed check, there is none, and the row opens the task. With work the field is at the
 foot from the beginning, on both devices; without, a computer has it in the middle.

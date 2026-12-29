@@ -25,8 +25,8 @@ export const useUiStore = defineStore('ui', () => {
   const folderToGive = ref('');
   // True while the server changes the workspace: the page still shows the old one.
   const switchingWorkspace = ref(false);
-  // Below the phone breakpoint the navigation is a drawer.
-  const railOpen = ref(false);
+  // The sheet with the rest of the navigation, on a phone.
+  const showMore = ref(false);
 
   // The dialog that writes a new task is open.
   const newTask = ref(false);
@@ -55,7 +55,7 @@ export const useUiStore = defineStore('ui', () => {
   return {
     showPalette, paletteSeed, openPaletteWith,
     showShortcuts, showWorkspaces, folderWanted, openFolder, folderToGive,
-    switchingWorkspace, railOpen,
+    switchingWorkspace, showMore,
     newTask, editTaskId, lookFirst, handOverTaskId, openBoard, showTrash,
     dispatchedIds, markDispatched, consumeDispatched,
   };

@@ -10,7 +10,7 @@ A chat goes on when you leave the page, and every place shows the same messages.
 
 ## Beginning
 
-A new chat begins with your tasks: under **Waiting** those that go no further without you, the one that waits longest first, and under **Running** those that agents work on. Each that waits has the reason, and at the right the next step if there is one that fits, such as **Merge** or **Resume**. A press anywhere else on the row opens the task. The field below is for new work.
+A new chat begins with your tasks: under **Waiting** those that go no further without you, the one that waits longest first, and under **Running** those that agents work on, with what is done now. Each that waits has the reason or the question of its agent, and at the right the next step if there is one that fits, such as **Merge** or **Resume**. A press anywhere else on the row opens the task. The field below is for new work.
 
 Chat opens with this when you come back more than an hour after the last message, and on a phone each time. Before that it opens the chat that you were in.
 
@@ -28,7 +28,7 @@ Chats belong to their workspace. They are stored under `~/.wallfacer/agent-sessi
 
 ## Writing a message
 
-**Enter** sends the message, **Shift+Enter** begins a new line. **Settings › Appearance** changes this to **Cmd+Enter** (**Ctrl+Enter** outside macOS). An Enter that belongs to an input method, such as one for Chinese or Japanese, does not send.
+**Enter** sends the message, **Shift+Enter** begins a new line. **Settings › General** changes this to **Cmd+Enter** (**Ctrl+Enter** outside macOS). An Enter that belongs to an input method, such as one for Chinese or Japanese, does not send.
 
 The logo in the line below the text chooses the model for the next message; its tooltip names the one that is chosen. The list has the newest models of each account. A certain version, such as Opus 4.8, is behind **Older**, where you can also enter a name. An account that cannot be used yet stands at the end; the tooltip has the reason. If you change the model within a chat, the new one is told what was said so far. Text that you have not sent is kept for each chat, also when you leave the page or reload it.
 

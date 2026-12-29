@@ -109,11 +109,11 @@ const menu = computed(() => actions.menu(props.routine, ['run-now', 'delete']));
   align-items: center;
   gap: 5px;
   color: var(--ink-2);
-  text-decoration: none;
+  text-decoration: underline var(--ink-4);
+  text-underline-offset: 3px;
 }
 .routine__last > a:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration-color: currentColor;
 }
 @media (max-width: 720px) {
   .routine {

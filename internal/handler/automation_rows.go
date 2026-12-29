@@ -6,22 +6,21 @@ package handler
 import (
 	"context"
 
-	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/logger"
 )
 
 // automationRows returns the names of the switches that can do something in the workspace. The
 // others keep what was chosen for them, and nobody is asked about them.
 func (b *Board) automationRows(ctx context.Context) []string {
-	rows := []string{"autoimplement", "autotest", "autosubmit"}
-	if wadversarial.Supported.Load() {
-		rows = append(rows, "review")
-	}
+	rows := []string{"autoimplement", "autosubmit"}
 	if b.isOnGitHub(ctx) {
 		rows = append(rows, "repair")
 	}
 	if b.hasIssues(ctx) {
 		rows = append(rows, "issues")
+	}
+	if b.hasReleases(ctx) {
+		rows = append(rows, "release")
 	}
 	if b.hasErrors(ctx) {
 		rows = append(rows, "errors")

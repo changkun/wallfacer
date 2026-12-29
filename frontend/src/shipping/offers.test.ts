@@ -34,7 +34,7 @@ test('the first time, what was found is one row below the heading, and a press t
   expect(suggested()).toEqual(['Pull request → Tag | Found: pull requests only, version tags (v0.7.0)']);
   expect(heading()).toBe('2 tasks not released');
   expect(() => control('Set up…')).toThrow();
-  expect(control('Use').classList).not.toContain('ghost');
+  expect(control('Use').classList).not.toContain('lead');
   await press('Use');
   expect(server.sent('PUT /api/workspaces/one')).toEqual([{ shipping: byPull }]);
   expect(suggested()).toEqual([]);
@@ -43,7 +43,7 @@ test('the first time, what was found is one row below the heading, and a press t
 test('the suggestion does not press forward while something waits for the person', async () => {
   const failure = { commit: commit(3), subject: 'store: one lock', since: '2026-10-02T10:00:00Z', tasks: [], others: true, repair: null };
   await open(aPage({ repositories: [aRepository({ by_tag: false, failure })] }), { 'GET /shipping/proposals': FIRST });
-  expect(control('Use').classList).toContain('ghost');
+  expect(control('Use').classList).toContain('lead');
 });
 
 test('the suggestion can be changed in its place before it is saved', async () => {

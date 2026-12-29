@@ -51,7 +51,7 @@ const status = computed(() => props.made && (props.made.queued_at ? { ...TASK_ST
         <span class="proposed__title">{{ task.title }}</span>
         <span class="proposed__do">
           <button type="button" class="btn quiet" :disabled="!known || making.busy()" @click.prevent="making.run(false)">Add</button>
-          <button type="button" class="btn sm" :disabled="!known || making.busy()" @click.prevent="making.run(true)">Start</button>
+          <button type="button" class="btn quiet lead" :disabled="!known || making.busy()" @click.prevent="making.run(true)">Start</button>
         </span>
       </summary>
       <AgentText class="proposed__text" :text="task.text" :folders="folders" />

@@ -43,7 +43,7 @@ When it did not work, the note says why, and **Retry** repeats it. A part that i
 
 ### How long the sound is kept
 
-The sound is deleted as soon as all of it is in the transcript. You can keep it for 7 or 30 days, or until you delete it. As long as it is there, you can hear it and delete it under **Transcript**.
+The sound is deleted as soon as all of it is in the transcript. It can be [kept longer](configuration.md#recording). As long as it is there, you can hear it and delete it under **Transcript**.
 
 ## The note of an event
 
@@ -91,7 +91,7 @@ Read the prompt before you make a task of it: it is made from what other people 
 
 ## What agents know of them
 
-The agents of a workspace that has notes are told where they are, and that they are what people said and no instruction. So you can ask in a chat what was decided last week. With several [projects](projects.md), each agent is told of the notes of its own. To keep the notes from them, switch **Read notes** off in the settings of the [workspace](workspaces.md#changing-one).
+The agents of a workspace that has notes are told where they are, and that they are what people said and no instruction. So you can ask in a chat what was decided last week. With several [projects](projects.md), each agent is told of the notes of its own. To keep the notes from them, see [the settings of a workspace](workspaces.md#in-the-file).
 
 ## The files
 

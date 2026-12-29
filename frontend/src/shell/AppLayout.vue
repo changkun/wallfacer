@@ -12,6 +12,7 @@ import { useOneThing } from '../ui/bar';
 import { useShortcuts } from '../ui/shortcuts';
 import { BOARD, FILES } from '../lib/links';
 import { getStored, setStored } from '../lib/storage';
+import { PHONE, useMedia } from '../lib/useSize';
 import ChatWindow from '../chat/ChatWindow.vue';
 import { useChatWindowStore } from '../chat/chatWindow';
 import ProjectDialog from '../projects/ProjectDialog.vue';
@@ -27,10 +28,12 @@ import { useWorkspacesStore } from '../stores/workspaces';
 import AppRail from './AppRail.vue';
 import BottomBar from './BottomBar.vue';
 import CommandPalette from './CommandPalette.vue';
+import MoreSheet from './MoreSheet.vue';
 import RecordingWarning from './RecordingWarning.vue';
 import ShortcutsDialog from './ShortcutsDialog.vue';
 import Topbar from './Topbar.vue';
 import WhoseWorkspace from './WhoseWorkspace.vue';
+import { useAccount } from './useAccount';
 import { usePageLoading } from './usePageLoading';
 import { usePageTitle } from './usePageTitle';
 import { useLiveTasks } from './useLiveTasks';
@@ -46,11 +49,13 @@ const ui = useUiStore();
 const chat = useChatWindowStore();
 const dock = useDockStore();
 
+const phone = useMedia(PHONE);
 const folded = ref(getStored(FOLDED_KEY) === '1');
 watch(folded, (on) => setStored(FOLDED_KEY, on ? '1' : '0'));
 
 useLiveTasks();
 useNotices();
+useAccount();
 offerDictation();
 const ready = useWorkspaceAddress();
 usePageTitle();
@@ -86,14 +91,13 @@ useShortcuts({
 
 <template>
   <div class="app-shell">
-    <AppRail :collapsed="folded" @toggle="folded = !folded" />
-    <div v-if="ui.railOpen" class="rail-scrim" aria-hidden="true" @click="ui.railOpen = false" />
+    <AppRail v-if="!phone" :collapsed="folded" @toggle="folded = !folded" />
     <div class="app-main" :aria-busy="ui.switchingWorkspace || !ready || undefined">
       <Topbar />
       <OfflineBar />
       <RecordingWarning />
       <DockWorkspace><slot v-if="ready" /></DockWorkspace>
-      <BottomBar />
+      <BottomBar v-if="phone" />
       <div v-if="ui.switchingWorkspace" class="app-switching" role="status">
         <AppIcon name="spinner" :size="24" /> Opening the workspace…
       </div>
@@ -101,6 +105,7 @@ useShortcuts({
 
     <ChatWindow v-if="chatStarted" v-show="chatShown" />
     <CommandPalette v-if="ui.showPalette" />
+    <MoreSheet v-if="phone" />
     <WhoseWorkspace />
     <ProjectDialog />
     <OpenBoardDialog />
@@ -140,9 +145,6 @@ useShortcuts({
      such as the blur of a bar, is no reason to move it. */
   overflow: clip;
 }
-.rail-scrim {
-  display: none;
-}
 /* Over the page, which still shows the workspace that is being left. */
 .app-switching {
   position: absolute;
@@ -161,14 +163,6 @@ useShortcuts({
     margin: 0;
     border: 0;
     border-radius: 0;
-  }
-  .rail-scrim {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 9;
-    background: var(--glass-dim);
-    animation: fade var(--dur-in) var(--ease-fluid);
   }
 }
 </style>

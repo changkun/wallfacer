@@ -17,7 +17,7 @@ With several repositories, press one to see it. The page opens with one that fai
 | Tab | What it has |
 |---|---|
 | **Unreleased** | The tasks and pull requests on their way, those of others, and the commits that no release has yet. If your project makes no releases, the tab has all commits. |
-| **Releases** | The last deployment to each environment and the versions, each with a bar of its features, fixes and other kinds of commits if your messages begin with one, such as `fix:`. Press a version to see its commits, the workflows that it started, and the [hooks](workspaces.md#after-merging-and-after-a-release) that ran after it. |
+| **Releases** | The last deployment to each environment and the versions, each with a bar of its features, fixes and other kinds of commits if your messages begin with one, such as `fix:`. Press a version to see its commits, the workflows that it started, and the [hooks](workspaces.md#after-merging-and-after-release) that ran after it. |
 | **Errors** | The errors of the released app that are being repaired or are old, once you [connected a source](#in-production) |
 
 The commits of a task are one row, wherever it stands. A row says only what is missing: **Not tested** or **Not approved** (see [Who approved a change](#who-approved-a-change)). The filter above the rows shows only those.
@@ -34,7 +34,9 @@ A press on a commit opens what it changes, and so does its short name beside a d
 
 The number beside **Shipping** in the navigation is how many things wait for you there. The one beside **Board** counts the tasks that wait for you or have failed.
 
-A row with a small arrow opens to its checks, with the end of the log of each that failed, and to its reviews. The page of a commit shows its changes, its task, who approved it and its checks. Checks, reviews, pull requests and deployments need a [connection to GitHub](configuration.md#github); commits, tags and releases do not.
+A row with a small arrow opens to its checks, with the end of the log of each that failed, and to its reviews. Checks, reviews, pull requests and deployments need a [connection to GitHub](configuration.md#github); commits, tags and releases do not.
+
+The page of a commit begins with its task and the files that it changed, each with the size of the change. Press a file to see its changes. A new Markdown file is shown as it looks. Who approved the commit and its checks are beside them, or below on a phone.
 
 The open task shows the same for its own work under **Shipping**, from its pull request to its release.
 
@@ -83,7 +85,7 @@ A member sees it in the settings and on the Shipping page of each workspace that
 
 The work of a task goes into one pull request for each repository, with the title of the task and its commit message as text. After a change, **Update pull request** adds the new commits to it.
 
-- **Fix** gives the agent of the task the checks that failed, a conflict, or what the reviews ask for. What it changes goes into the same pull request. Two switches of the [automation](automation.md#the-switches) send it by themselves.
+- **Fix** gives the agent of the task the checks that failed, a conflict, or what the reviews ask for. What it changes goes into the same pull request. The switch **Fix** of the [automation](automation.md#the-switches) sends it by itself.
 - **Merge** merges it. If the repository has a merge queue, the button is **Queue**. If checks or reviews are missing and the repository allows it, it is **Auto-merge**.
 - **Update** brings in what is new on the branch, when the repository asks for that before a merge.
 - **Reply** answers a review or a comment on a line, and **Rerun** starts failed checks once more.
@@ -99,20 +101,35 @@ When others are merged first and the repository wants the newest commits in each
 
 ### Reviewing a pull request
 
-A pull request that belongs to no task opens on a page with its description and all of its changes. Press the number of a line to comment on it. Beside the changes you write a text and choose what your review does: **Comment**, **Approve** or **Request changes**. **Post** sends all of it to GitHub as one review in your name.
+A pull request that belongs to no task opens on a page of its own. **Agent review** asks two agents to read it: one looks for problems, and another one checks what it found. Only you see the result.
 
-**Agent review** asks two agents first. One looks for problems, and another one checks what it found. What holds up becomes a part of your review, each problem as a comment on its line. A problem in a line that GitHub does not show is named in the text instead. Change or remove what you do not want to say. Only you see any of it before you post.
+The page begins with how many problems there are and what the pull request does. Each problem is a card with a few lines of the code:
+
+- **Keep** makes it a comment of your review. Press it again to edit the comment.
+- **Drop** leaves it out.
+
+What you do not decide is not posted. **Description** and **Changes** are below the problems. In the changes, press **+** beside the number of a line to write a comment of your own.
+
+At the foot you can write a text. Each of the three buttons posts your review to GitHub in your name, with the comments that you kept or wrote:
+
+| Button | What the author sees |
+|---|---|
+| **Approve** | You approved the pull request |
+| **Send back** | You requested changes. Needs a text or a comment |
+| **Comment** | A review without a decision. Needs a text or a comment |
+
+A comment on a line that GitHub does not show is named in the text instead.
 
 - The agents cannot change files or start programs, and they do not run the code of the pull request.
 - What you have written stays in your browser until you post it.
-- After new commits, **Rerun** has the agents look at the pull request as it is now. What they found before goes, unless you have changed it.
-- GitHub lets nobody approve their own pull request, so a review of yours can only comment.
+- After new commits, **Rerun** has the agents look at the pull request as it is now. A problem that they find again keeps your decision. One that they no longer find goes, unless you have edited its comment.
+- GitHub lets nobody approve their own pull request, so yours has only **Comment**.
 
 ### A pull request for a single task
 
 In a workspace that does not use pull requests, you can still have one for a single task. Press **Create pull request** in the task when it waits for you, in place of **Merge**. Wallfacer pushes the branch of the task and opens the pull request, and the task is done when that is merged. Later changes go into the same one.
 
-If you close it on GitHub, **Merge** merges the work the way your workspace does.
+If you close it on GitHub, **Retry merge** merges the work the way your workspace does.
 
 ## When the branch fails
 
@@ -146,20 +163,22 @@ You can choose another one. Only commits whose checks passed can be chosen; the 
 
 Without a command, Wallfacer writes the notes: one line for each task, and one for each fix or feature that no task made. Chores, tests and similar commits are left out. You can change the text. Wallfacer then makes the tag with them and pushes it. With a command, it runs that in your folder and shows what it said if it fails.
 
-A release made by a command waits until nothing is being merged in the repository, and merges wait until the release is over. Only a person releases; the automation never does.
+A release made by a command waits until nothing is being merged in the repository, and merges wait until the release is over.
+
+[**Release**](automation.md) in the automation does this for you after every merge, once a day or once a week, as soon as the checks of your branch have passed. The first release is always yours.
 
 ## Who approved a change
 
-Who approved a change, and had anybody tested it? Switch on **Approval**, on the page **Shipping** of the [settings of the workspace](workspaces.md#changing-one), and Wallfacer writes it at the end of each commit message:
+Who approved a change, and has anything checked it? Switch on **Approval**, on the page **Shipping** of the [settings of the workspace](workspaces.md#changing-one), and Wallfacer writes it at the end of each commit message:
 
 ```
 Task: 5b1c9a52 Report of the month
 Accepted-by: Ada
-Tested: by an agent, `make check`
-Reviewed: by agents, 2 findings
+Tested: `make check`
+Reviewed: by 3 agents, 2 of 3 passed
 ```
 
-The name is the one that git has for you. **Accepted-by: automation** means that no person did. There is a line for the test and the review only if they saw the work as it was merged. If you looked at [files that need you](automation.md#files-that-a-person-always-looks-at), they are named too. Agents cannot write these lines: Wallfacer removes them from what an agent has written.
+The name is the one that git has for you. **Accepted-by: automation** means that no person did. **Tested** has the commands of the [hooks](workspaces.md#hooks) that ran before the merge, and **Reviewed** the [review](workspaces.md#review). If you looked at [files that need you](automation.md#files-that-need-your-review), they are named too. Agents cannot write these lines: Wallfacer removes them from what an agent has written.
 
 It is off at first, because the lines carry the title of the task, and everybody who can read the repository sees them.
 
@@ -203,7 +222,7 @@ Errors that began before you connected the source are counted under **older**. Y
 
 When an address is down, that stands at the top of the page until it answers again. If this computer has no network, nothing counts as down.
 
-The sources are asked every five minutes while the workspace is open, and every minute in the hour after a merge or a release. You can be [told](configuration.md#notifications) of new errors. They become tasks when you press **Fix**, or by themselves with [**Errors**](automation.md#creating-tasks-from-errors).
+The sources are asked every five minutes while the workspace is open, and every minute in the hour after a merge or a release. You can be [told](configuration.md#notifications) of new errors. They become tasks when you press **Fix**, or by themselves with [**Errors**](automation.md#errors).
 
 ### A command as a source
 

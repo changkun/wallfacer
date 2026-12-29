@@ -123,6 +123,8 @@ type Repository struct {
 	Command string `json:"command"`
 	// Releasing is true while a release is being made.
 	Releasing bool `json:"releasing"`
+	// FailedRelease is the last one that was to be made without a person and was not, or null.
+	FailedRelease *FailedRelease `json:"failed_release"`
 	// ByOwners is set when a rule leaves releases to the owners of the organization and the
 	// person is none.
 	ByOwners OwnersOnly `json:"by_owners,omitzero"`
@@ -210,6 +212,18 @@ type Released struct {
 	// Commits is how many came with it, and Kinds what the newest of them were.
 	Commits int                 `json:"commits"`
 	Kinds   []release.KindCount `json:"kinds"`
+	// Automatic is true when it was made without a person.
+	Automatic bool `json:"automatic,omitzero"`
+}
+
+// FailedRelease is a release that was not made, with the reason in a sentence.
+//
+//ts:export
+type FailedRelease struct {
+	Commit  string    `json:"commit"`
+	Version string    `json:"version"`
+	At      time.Time `json:"at"`
+	Reason  string    `json:"reason"`
 }
 
 // Deployed is the last deployment to an environment. State is passed for one that
@@ -245,6 +259,10 @@ type Source struct {
 	Command   string
 	Releasing bool
 	ByOwners  OwnersOnly // see [Repository]
+	// Automatic has the versions that were made without a person, and Failed is the last such
+	// release when it was not made.
+	Automatic []string
+	Failed    *FailedRelease
 }
 
 // Work is what a task did, or does, in one repository.
@@ -313,12 +331,11 @@ func repository(s Source, work []Work) Repository {
 	if len(commits) > 0 {
 		r.Checks = commits[0].Checks.State
 	}
-	waiting, next := record.Changes(s.History.Waiting, s.History.WaitingTotal <= len(s.History.Waiting), landings(work))
-	r.Waiting, r.WaitingNext = named(waiting, work, commits), next
+	r.Waiting, r.WaitingNext = s.changes(work)
 	r.Failure = failureNote(s, work)
-	r.Releasable = releasable(s, r.Waiting)
+	r.Releasable, r.FailedRelease = releasable(s, r.Waiting), s.failedRelease()
 	for _, rel := range s.History.Releases {
-		r.Releases = append(r.Releases, released(rel, work))
+		r.Releases = append(r.Releases, released(rel, work, s.Automatic))
 	}
 	if page := s.Known.State.Release; page != nil && len(r.Releases) > 0 {
 		r.Releases[0].URL = page.URL
@@ -326,9 +343,9 @@ func repository(s Source, work []Work) Repository {
 	return r
 }
 
-func released(rel release.Release, work []Work) Released {
+func released(rel release.Release, work []Work, automatic []string) Released {
 	came, _ := record.Changes(rel.Commits, true, landings(work))
-	return Released{Tag: rel.Tag, At: rel.At, Tasks: tasksIn(named(came, work, nil)), Commits: rel.Total, Kinds: release.Kinds(rel.Commits)}
+	return Released{Tag: rel.Tag, At: rel.At, Tasks: tasksIn(named(came, work, nil)), Commits: rel.Total, Kinds: release.Kinds(rel.Commits), Automatic: slices.Contains(automatic, rel.Tag)}
 }
 
 // deployed keeps the newest deployment to each environment, of all with the newest
@@ -379,15 +396,19 @@ func landings(work []Work) []record.Landing {
 }
 
 // named gives changes the task that made each, and its title. A task of another computer is
-// known by the record in its commit only.
+// known by the record in its commit only. What no task has made says what it does without the
+// word for its kind.
 func named(came []record.Change, work []Work, checked []github.Commit) []Change {
 	list := make([]Change, 0, len(came))
 	for _, c := range came {
 		change := Change{Change: c, Checks: checksOf(checked, c.CameWith)}
 		if i := slices.IndexFunc(work, func(w Work) bool { return w.Tip == c.Commit }); i >= 0 {
 			change.Task, change.Title = &work[i].Task, work[i].Task.Title
-		} else if len(c.Entries) == 1 && c.Entries[0].Title != "" {
-			change.Title = c.Entries[0].Title
+		} else {
+			if len(c.Entries) == 1 && c.Entries[0].Title != "" {
+				change.Title = c.Entries[0].Title
+			}
+			change.Title = release.Sentence(change.Title)
 		}
 		list = append(list, change)
 	}
