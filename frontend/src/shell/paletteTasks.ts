@@ -20,8 +20,8 @@ import type { FoundTask } from './useServerSearch';
 const isRoutine = (task: Task) => task.kind === 'routine';
 const changed = (task: Task) => task.updated_at || task.created_at;
 
-/** The state of a task, drawn in place of an icon; a routine and an archived task keep theirs. */
-const stateOf = (task: Task): PaletteRow['state'] => (task.archived || isRoutine(task) ? undefined : TASK_STATUS[task.status].glyph);
+/** The state of a task, drawn in place of an icon; a routine keeps its own. */
+const stateOf = (task: Task): PaletteRow['state'] => (isRoutine(task) ? undefined : TASK_STATUS[task.status].glyph);
 
 /**
  * The server sends its snippet as HTML, in which only characters are escaped. It is cut out of a
@@ -69,7 +69,7 @@ export function usePaletteTasks(foundByServer: Ref<FoundTask[]>, now: number) {
 
   const row = (task: Task, snippet?: string): PaletteRow => ({
     id: `task-${task.id}`, title: taskName(task), icon: isRoutine(task) ? 'routines' : 'board',
-    state: stateOf(task), context: context(task), snippet, more: more(task), run: () => router.push(taskLink(task.id)),
+    state: stateOf(task), away: task.archived, context: context(task), snippet, more: more(task), run: () => router.push(taskLink(task.id)),
   });
 
   function rowHere(task: Task, query: string): PaletteRow {

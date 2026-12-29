@@ -276,6 +276,8 @@ describe('the search for a text', () => {
     expect(groups()).toMatchObject({ Notes: ['Weekly planning', 'Ada and the rail', 'Rail'], Events: ['Review', 'Lunch with Ada'] });
     expect(says('Weekly planning')).toMatch(/· \w+ \d+.*Ada, Chen$/);
     expect(says('Ada and the rail')).toMatch(/^Ada and the rail · \w+ \d+ ?It bends\.$/);
+    const mark = rowOf('Sweep').querySelector('.palette-icon svg')!;
+    expect([mark.getAttribute('aria-label'), mark.getAttribute('style')]).toEqual(['Done', 'color: var(--ink-4);']); // in grey, for what is put away
     expect(says('Rail')).toMatch(/Nobody came\.$/); // it stands further down in the note
     expect(says('Review')).toMatch(/^Review · .*Sep 4.*Ada Lovelace ada@example.com$/);
     expect(says('Review')).not.toMatch(/Meier|Room/);

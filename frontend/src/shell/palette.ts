@@ -14,6 +14,8 @@ export interface PaletteRow {
   /** Drawn in place of the icon; the context says the same in words. */
   state?: Glyph;
   /** Behind the name, for example the state of a task and its age. */
+  /** It is archived, and its state is grey. */
+  away?: boolean;
   context?: string;
   /** Text inside the thing around what was found. */
   snippet?: string;
