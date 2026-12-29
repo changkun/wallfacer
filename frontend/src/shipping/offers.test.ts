@@ -26,7 +26,7 @@ test('the first time, what was found stands in place of the number, and a press 
   await press('Use');
   expect(server.sent('PUT /api/workspaces/one')).toEqual([{ shipping: byPull }]);
   expect(suggested()).toEqual([]);
-  expect(heading()).toBe('6 commits since v0.7.0');
+  expect(heading()).toBe('1 task ready to release');
 });
 
 test('the suggestion can be changed before it is saved', async () => {
@@ -62,7 +62,7 @@ test('the suggestion can be put aside, and does not come back', async () => {
   document.body.innerHTML = '';
   await open(aPage(), answers);
   expect(suggested()).toEqual([]);
-  expect(heading()).toBe('6 commits since v0.7.0');
+  expect(heading()).toBe('1 task ready to release');
 });
 
 test('where nothing was found and nothing is chosen, only the tab leads to the setup', async () => {

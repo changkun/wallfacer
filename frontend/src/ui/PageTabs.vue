@@ -61,9 +61,9 @@ async function onKey(e: KeyboardEvent) {
 </template>
 
 <style scoped>
-/* The word of the first stands at the edge of the page. */
+/* The ground of the open one stands at the edge of the page, as that of a card does. */
 .page-tabs {
-  margin: 0 0 16px -10px;
+  margin: 0 0 16px;
   overflow-x: auto;
   scrollbar-width: none;
 }

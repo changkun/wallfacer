@@ -44,13 +44,23 @@ export function downOf(state: State): { note: ErrorNote; source: Source }[] {
   });
 }
 
+const cameWith = ({ tag, repository, landing }: NonNullable<ErrorNote['since']>) => (tag ? `since ${tag}${repository ? ` of ${repository}` : ''}` : `since “${landing}”`);
+
 /** With what an error came: "since v0.8.0 of tally, probably caused by “Weekly report”". Nothing when that is not known. */
 export function originOf(note: ErrorNote): string {
   const { since, tasks, likely } = note;
   if (!since) return '';
-  const came = since.tag ? `since ${since.tag}${since.repository ? ` of ${since.repository}` : ''}` : `since “${since.landing}”`;
+  const came = cameWith(since);
   if (likely && since.landing !== tasks[0]?.title) return `${came}, probably caused by “${tasks[0]!.title}”`;
   return tasks.length > 1 ? `${came}, with ${plural(tasks.length, 'task')}` : came;
+}
+
+/** The same as the words before the links to the tasks: "Since v0.8.0, probably caused by". */
+export function beforeTasks({ since, tasks, likely }: ErrorNote): string {
+  if (!since) return '';
+  if (!since.tag && since.landing === tasks[0]?.title) return 'Since';
+  const came = capital(cameWith(since));
+  return tasks.length ? `${came}, ${likely ? 'probably caused by' : 'with'}` : came;
 }
 
 /** Whether somebody has to do something about it: nobody works on it, or the repair did not help. */
@@ -58,7 +68,6 @@ export const waitsForMe = ({ repair, aside }: ErrorNote) => !aside && (!repair |
 
 /** The task whose work can be taken back: the only one that can be the reason. */
 export const culpritOf = ({ repair, tasks }: ErrorNote) => (!repair && tasks.length === 1 ? tasks[0] : undefined);
-
 
 /** How an error stands. */
 export function errorFact(note: ErrorNote, now: number): Fact {

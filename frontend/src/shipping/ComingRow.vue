@@ -16,13 +16,14 @@ defineEmits<{ changed: [] }>();
 const fact = computed(() => factOf(props.work, props.repository.branch));
 const pull = computed(() => props.work.pull);
 const to = computed(() => (props.work.task ? taskLink(props.work.task.id) : pull.value ? reviewLink(props.repository.folder, pull.value.number) : undefined));
-const text = computed(() => [props.several && props.repository.name, fact.value.text].filter(Boolean).join(' · '));
+/** Whose it is, where no task here has made it. */
+const author = computed(() => (props.work.task ? '' : pull.value?.author));
+const text = computed(() => [props.several && props.repository.name, author.value, fact.value.text].filter(Boolean).join(' · '));
 </script>
 
 <template>
   <ShippingRow
-    :dot="fact.dot" :name="work.task?.title || pull?.title || 'Untitled'" :to="to"
-    :mark="pull ? `#${pull.number}` : ''" :mark-href="pull?.url" :fact="text" :person="pull?.author" :more="moreOf(pull)"
+    :dot="fact.dot" :name="work.task?.title || pull?.title || 'Untitled'" :to="to" :fact="text" :more="moreOf(pull)"
   >
     <RouterLink v-if="to && pull?.waits_for_me" class="btn quiet lead" :to="to">Review</RouterLink>
     <AgentButton v-else-if="work.task && pull?.tell" to="tell" class="quiet lead" :of="{ folder: repository.folder, number: pull.number }" :title="TELLS" @told="$emit('changed')">Fix</AgentButton>
@@ -32,6 +33,9 @@ const text = computed(() => [props.several && props.repository.name, fact.value.
     <template #below>
       <PullReviews v-if="pull?.reviews" :folder="repository.folder" :number="pull.number" />
       <CommitChecks v-if="pull && moreOf(pull) !== 'Reviews'" :folder="repository.folder" :commit="pull.head" :pull="pull.number" @changed="$emit('changed')" />
+    </template>
+    <template v-if="pull" #acts>
+      <a class="btn quiet" :href="pull.url" target="_blank" rel="noopener">#{{ pull.number }} on GitHub</a>
     </template>
   </ShippingRow>
 </template>
