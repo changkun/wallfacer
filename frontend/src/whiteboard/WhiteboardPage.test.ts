@@ -363,20 +363,57 @@ describe('an agent', () => {
     expect(chat.posted()).toEqual([]);
   });
 
-  it('gets only what is selected, with the words in it', async () => {
+  it('gets the whole drawing though a shape is selected, as one is after it was drawn', async () => {
+    const board = await start();
+    board.draw('other', { type: 'text', text: 'This too' });
+    board.select('box');
+    await nextTick();
+    await more();
+    await press('Propose tasks');
+    await quiet();
+    expect(textIn(field('Message'))).toBe('Propose tasks to build what is in the drawing “Sign-in”. ');
+    expect(wordsOf(attached()!)).toBe('Sign-in');
+    await send();
+    const [picture, words] = await sent();
+    expect(picture[1]).toBe('box,word,other');
+    expect(words[1]).toContain('This too');
+  });
+
+  it('gets only the selected shapes when the person asks for that, with the words in them', async () => {
+    const board = await start();
+    board.draw('other', { type: 'text', text: 'Not this' });
+    await more();
+    expect(items().filter((i) => i.includes('selection'))).toEqual([]);
+    await more();
+    board.select('box');
+    await nextTick();
+    await more();
+    await press('Propose tasks from selection');
+    await quiet();
+    expect(textIn(field('Message'))).toBe('Propose tasks to build the selected shapes of the drawing “Sign-in”. ');
+    expect(wordsOf(attached()!)).toBe('Sign-in1 shape of it');
+    board.select('other'); // what was asked about stays
+    await nextTick();
+    await send();
+    const [picture, words] = await sent();
+    expect(picture[1]).toBe('box,word');
+    expect(words[1]).toContain('# Selected shapes of Sign-in');
+    expect(words[1]).not.toContain('Not this');
+    await attach('This drawing');
+    expect(wordsOf(attached()!)).toBe('Sign-in');
+  });
+
+  it('is not asked about selected shapes that are gone', async () => {
     const board = await start();
     board.draw('other', { type: 'text', text: 'Not this' });
     board.select('box');
     await nextTick();
     await more();
-    expect(items()[0]).toBe('Create spec Selection only');
-    await press(/^Propose tasks/);
-    await quiet();
-    expect(wordsOf(attached()!)).toBe('Sign-in1 shape of it');
+    await press('Create spec from selection');
+    for (const id of ['box', 'word']) board.erase(id);
     await send();
-    const [picture, words] = await sent();
-    expect(picture[1]).toBe('box,word');
-    expect(words[1]).not.toContain('Not this');
+    expect(alerts()).toEqual(['The message was not sent. The selected shapes were deleted.']);
+    expect(chat.posted()).toEqual([]);
   });
 
   it('is not asked about an empty drawing', async () => {

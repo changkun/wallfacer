@@ -39,7 +39,7 @@ The path, relative to the folder of the workspace, is the name of the spec. Two 
 - The first folder below `specs/` is the track, a group for specs that belong together.
 - A folder with the same name as a spec holds its children. A spec without children is a **leaf**, and only leaves become tasks.
 - Children are in the order in which the text of the parent links to them, the others after that by name.
-- `README.md` is never a spec. `specs/README.md` is the roadmap. A new spec gets a row in it.
+- `README.md` is never a spec. `specs/README.md` is the roadmap. Where there is one, a new spec gets a row in it (`AddToRoadmap`) and every change of a status is in its row. Wallfacer does not make the file.
 - A file without a header is shown as a document without a status.
 - A file that cannot be read goes to `Tree.Errs`, and the rest of the tree stays usable.
 - Archived specs are in `specs/.archive/` and keep the path they had before as their name.
@@ -101,7 +101,7 @@ Dispatching makes tasks out of specs. A leaf has to be validated and without a t
 4. The changed specs are committed.
 5. If the request has `run`, the tasks start at once. They wait neither for a free place nor for the tasks they depend on.
 
-A task gets the text of the spec as its prompt, the tags `spec-dispatched` and the track, and in `SpecSourcePath` the path of the spec. It depends on the tasks of the specs in `depends_on`. A dependency that is neither complete nor on the board does not hold it back. The tree names those in `blocked_by`, and the console asks before it goes on.
+A task gets the title of the spec, its text as the prompt, and in `SpecSourcePath` the path of the spec. It depends on the tasks of the specs in `depends_on`. `File.dependency` finds what is named there: by the path from the folder or beside the spec, in the folder of the spec, then in the others of the workspace, live or archived, and last by a path that leads out of the folder. `BuildTree` puts the key of the tree in place of the name, so the tree, the graph and the checks see the same. A name that leads nowhere refuses the spec, when it is validated and when it is dispatched (`MissingDependencyError`). A dependency that is neither complete nor on the board does not hold it back. The tree names those in `blocked_by`, and the console asks before it goes on.
 
 Undispatching cancels the task and removes its ID from the spec, which is validated again. It is refused while the task is being committed.
 
@@ -155,7 +155,7 @@ What happens with a message (`agentsession_send.go`, `agentsession_turn.go`):
 
 1. The server answers 202 with `accepted`. The reply comes on `GET …/agent/messages/stream`. While another message is being answered, the answer is `waits`, see below.
 2. If the message starts with `/`, the command is replaced by its template from `internal/agentsession/commands_templates`, or it is [carried out without an agent](#commands-without-an-agent).
-3. For an archived spec, a rule is added that nothing may be written. What the agent has to know in the whole chat is not part of the message: `instructionsOf` lists it: `chat.md`, what holds for a workspace without specs or for one with specs, where the agent writes a [page](data-and-storage.md#pages) for the person, the goal of the project, where the notes are, and what became of the tasks that the agent proposed.
+3. For an archived spec, a rule is added that nothing may be written. What the agent has to know in the whole chat is not part of the message: `instructionsOf` lists it: `chat.md`, what holds for a workspace without specs or for one with specs, where the agent writes a [page](data-and-storage.md#pages) for the person, the folders of a workspace that has several, the goal of the project, where the notes are, and what became of the tasks that the agent proposed.
 4. The paths of the [files](data-and-storage.md#files-of-a-person) that came with the message are put at the end of the prompt. A new process of the harness runs, with the session of the chat. If the harness lost the session, or the message goes to another one because its model was changed, it is asked with all instructions and the last 20 messages in the prompt.
 5. After the reply, the specs that changed during the turn are committed, and the reply is stored.
 
@@ -197,13 +197,17 @@ An agent proposes a task with a block of code whose info string is `task <title>
 
 ### Creating Specs
 
-The agent asks for a new spec with a line `/spec-new <path> title="…"` in its reply. `CreateRequestedSpecs` creates the file with a correct header, uses the text after the line as its content and adds the row in the roadmap. Such a line inside a code block is ignored. So every new spec has a valid header, whichever agent wrote the text.
+The agent asks for a new spec with a line `/spec-new <path> title="…"` in its reply. `CreateRequestedSpecs` creates the file with a correct header, uses the text after the line as its content and adds a row in the roadmap, if there is one. Such a line inside a code block is ignored. So every new spec has a valid header, whichever agent wrote the text.
 
-With `/create <title>`, the server creates the file before the agent is asked, and a path that is taken gets a number.
+A vague spec whose text a round has written becomes `drafted` (`spec.DraftWritten`), in the commit of the round, so an undo takes both back. The outline that a new spec has is no text, and a turn that was stopped or failed changes no status.
+
+With `/create <what it is about>`, the server creates the file before the agent is asked. Title and file name come from the first sentence (`internal/pkg/headline`), in the letters of any language. A path that is taken gets a number, and the agent gets the whole message, at the end of its request. The chat is about the new spec from then on.
+
+The message that made a spec, or the reply, names it in `new_specs`. The console shows it as a link below, with its folder when the workspace has several, and opens it (`chat/newSpecs.ts`) while the chat is in sight.
 
 `spec.HomeOf` decides in which folder of the workspace and in which track a new spec is: where most open specs are, or else where most specs are. The instructions for a workspace without specs name the same track for the first one. A path that the agent chose keeps its track, and is in the folder of the spec that the chat is about, or else in the one that has the track.
 
-The agent works in the first folder. It is given the whole path of a spec in another one, and for an archived spec the place of its file.
+The agent works in the first folder. When the workspace has several, every chat is told all of them (`AboutFolders`), and a sandbox lets the agent of a chat about specs write into the others. It is given the whole path of a spec in another one, and for an archived spec the place of its file.
 
 ### Rounds and Undo
 

@@ -4,6 +4,7 @@
 package store
 
 import (
+	"cmp"
 	"encoding/json/jsontext"
 	"maps"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/pkg/headline"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/schedule"
 )
@@ -402,6 +404,10 @@ type Task struct {
 	// chat may have been deleted since.
 	FromChat *ChatOrigin `json:"from_chat,omitzero"`
 
+	// FromEvent is the event at which the task was started, or nil. The event may have been
+	// moved or deleted since.
+	FromEvent *EventOrigin `json:"from_event,omitzero"`
+
 	// About is what outside of this computer the task is for, or nil.
 	About *About `json:"about,omitzero"`
 	// IssueOutcome is what became of the issue in it after the last landing of the work, or
@@ -534,14 +540,11 @@ func (t *Task) IsRoutine() bool {
 	return t.Kind == TaskKindRoutine
 }
 
-// Label names the task for a person: its title or, as long as it has none, the
-// first line of its prompt.
+// Label names the task for a person: its title or, as long as it has none, what its
+// prompt begins with.
 func (t *Task) Label() string {
-	if t.Title != "" {
-		return t.Title
-	}
 	first, _, _ := strings.Cut(strings.TrimSpace(t.Prompt), "\n")
-	return strings.TrimSpace(first)
+	return cmp.Or(t.Title, headline.Title(t.Prompt), first)
 }
 
 // Tombstone records when and why a task was soft-deleted.

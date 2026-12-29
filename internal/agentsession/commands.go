@@ -12,51 +12,9 @@ import (
 	"text/template"
 	"unicode"
 
+	"latere.ai/x/wallfacer/internal/pkg/headline"
 	"latere.ai/x/wallfacer/internal/spec"
 )
-
-// slugMaxLen caps the length of slugs produced by [Slugify] so the
-// resulting path stays comfortable on Windows (MAX_PATH) and in small
-// file trees. When trimmed, the cut prefers a word boundary (`-`) over
-// a hard truncation so the slug still reads cleanly.
-const slugMaxLen = 48
-
-// Slugify turns a free-form title into a URL-safe spec filename stem:
-// lowercase, runs of non-alphanumerics collapse to a single `-`, and
-// the result is trimmed to [slugMaxLen] chars at the nearest trailing
-// word boundary. Returns the empty string when the input has no
-// alphanumeric characters — callers should treat that as an error.
-func Slugify(title string) string {
-	var b strings.Builder
-	lastWasDash := true // treats leading separators as dashes so we skip them
-	for _, r := range strings.ToLower(title) {
-		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
-			b.WriteRune(r)
-			lastWasDash = false
-			continue
-		}
-		if lastWasDash {
-			continue
-		}
-		b.WriteByte('-')
-		lastWasDash = true
-	}
-	out := strings.TrimRight(b.String(), "-")
-	if out == "" {
-		return ""
-	}
-	if len(out) <= slugMaxLen {
-		return out
-	}
-	// Hunt for the last `-` before slugMaxLen so the cut lands at a
-	// word boundary; fall back to a hard cut if the first word is
-	// longer than the cap.
-	cut := strings.LastIndexByte(out[:slugMaxLen], '-')
-	if cut <= 0 {
-		return out[:slugMaxLen]
-	}
-	return out[:cut]
-}
 
 //go:embed commands_templates/*.tmpl
 var commandTemplatesFS embed.FS
@@ -102,7 +60,7 @@ func NewCommandRegistry() *CommandRegistry {
 		{Command{"begin", "Start a new project", "Start a new project in an empty folder", "/begin [idea]", false, false}, "begin.tmpl"},
 		{Command{"condense", "Condense archived specs", "Keep the ideas of archived specs in one file and delete the rest", "/condense [which specs]", false, false}, "condense.tmpl"},
 
-		{Command{"create", "New spec", "Draft a new spec", "/create <title>", false, true}, "create.tmpl"},
+		{Command{"create", "New spec", "Draft a new spec", "/create <what it is about>", false, true}, "create.tmpl"},
 		{Command{"summarize", "Summarize", "Summarize the spec", "/summarize [words]", true, false}, "summarize.tmpl"},
 		{Command{"refine", "Update to match the code", "Update the spec to match the code", "/refine [feedback]", true, false}, "refine.tmpl"},
 		{Command{"validate", "Check format", "Check the format of the spec", "/validate", true, false}, ""},
@@ -189,6 +147,9 @@ type expandData struct {
 // Track is where a new spec of the workspace goes.
 func (d expandData) Track() string { return spec.HomeOf(d.folders, "").Track }
 
+// Title is what a new spec is called after the words of the person.
+func (d expandData) Title() string { return headline.Title(d.Args) }
+
 // Expand turns a command that an agent answers into what the agent is asked about a spec,
 // or about the folders of the workspace. Any other input is returned as it is, with false.
 func (r *CommandRegistry) Expand(input, focusedSpec string, folders []string) (string, bool) {
@@ -212,7 +173,8 @@ func (r *CommandRegistry) Expand(input, focusedSpec string, folders []string) (s
 	}
 
 	t, err := template.New(def.templateFile).Funcs(template.FuncMap{
-		"slugify": Slugify,
+		"fileName": headline.FileName,
+		"quoted":   quoted,
 	}).ParseFS(commandTemplatesFS, "commands_templates/"+def.templateFile, "commands_templates/"+rulesTemplate)
 	if err != nil {
 		return input, false

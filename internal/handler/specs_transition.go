@@ -33,6 +33,8 @@ var (
 		"A spec below this one is not complete yet. Finish or archive it first.")
 	failSpecHasHeader = newFailure(http.StatusUnprocessableEntity, "spec_has_header",
 		"This document is already a spec.")
+	failSpecDependencyMissing = newFailure(http.StatusUnprocessableEntity, "spec_dependency_missing",
+		"This spec depends on a file that is not found. Correct its path in the header.")
 	failSpecNotSaved = newFailure(http.StatusInternalServerError, "spec_not_saved",
 		"The spec could not be saved. Check the permissions of its folder.")
 )
@@ -62,9 +64,11 @@ type specTransitionResponse struct {
 type specAction func(b *Board, ctx context.Context, f spec.File) (spec.Status, error)
 
 var specActions = map[string]specAction{
-	"validate": setSpecStatus(spec.StatusValidated),
-	"stale":    setSpecStatus(spec.StatusStale),
-	"unstale":  setSpecStatus(spec.StatusDrafted, spec.StatusStale),
+	"validate": func(b *Board, ctx context.Context, f spec.File) (spec.Status, error) {
+		return spec.StatusValidated, f.Validate(ctx, b.Folders())
+	},
+	"stale":   setSpecStatus(spec.StatusStale),
+	"unstale": setSpecStatus(spec.StatusDrafted, spec.StatusStale),
 	"dismiss-stale": func(_ *Board, ctx context.Context, f spec.File) (spec.Status, error) {
 		return f.ConfirmCurrent(ctx)
 	},
@@ -206,6 +210,11 @@ func specRefusal(err error) *refusal {
 	}
 	if unreadable, ok := errors.AsType[*spec.UnreadableError](err); ok {
 		return &refusal{failure: failSpecUnreadable, cause: err, details: map[string]any{"spec_path": unreadable.Path}}
+	}
+	if missing, ok := errors.AsType[*spec.MissingDependencyError](err); ok {
+		return &refusal{failure: failSpecDependencyMissing, cause: err, details: map[string]any{
+			"spec_path": missing.Path, "missing": missing.Names,
+		}}
 	}
 	if open, ok := errors.AsType[*openTaskError](err); ok {
 		return &refusal{failure: failSpecTaskOpen, cause: err, details: map[string]any{

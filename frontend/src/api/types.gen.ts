@@ -831,6 +831,8 @@ export interface ChatMessage {
   plan_round?: number;
   /** Tasks are those that a command of the person has made. */
   tasks?: string[];
+  /** NewSpecs are those that the message, or the agent with this reply, has made. */
+  new_specs?: NewSpec[];
 }
 
 /** chatMode is what a chat is about. */
@@ -1084,7 +1086,7 @@ export interface DayCount {
 export interface DayItem {
   workspace: string;
   title: string;
-  /** why it is here; empty for what has landed */
+  /** why it is here; empty for what has landed, and for a task that waits as usual */
   text: string;
   /** the page of the console on which it is */
   path: string;
@@ -1296,6 +1298,19 @@ export interface EnvConfig {
 
 /** Fixed says why an event cannot be changed here. */
 export type EventFixed = 'others' | 'special';
+
+/**
+ * EventOrigin names the event of the schedule at which a task was started, as the event was
+ * then. One that is moved starts a task again, so the start is a part of the name.
+ */
+export interface EventOrigin {
+  calendar: string;
+  uid: string;
+  start: string;
+  all_day?: boolean;
+  /** empty when it has none, or when it is private */
+  title: string;
+}
 
 /** A Person takes part in an event. */
 export interface EventPerson {
@@ -2023,6 +2038,12 @@ export interface NewBoardTask extends BoardTaskText {
 /** NewLead says who leads a project from now on. */
 export interface NewProjectLead {
   person: string;
+}
+
+/** A NewSpec is a spec that was made in a chat. */
+export interface NewSpec {
+  path: string;
+  folder: string;
 }
 
 /** A Release is one that is newer than the program that runs. */
@@ -3879,7 +3900,8 @@ export interface SpecNode {
   /**
    * Dispatchable is set when dispatching the spec is accepted: for a leaf when
    * it is validated and has no task, for a parent when that holds for its
-   * leaves, which may be drafts.
+   * leaves, which may be drafts. It says nothing of a dependency that does not exist, for
+   * which dispatching is refused: the person learns of it then, by name.
    */
   dispatchable: boolean;
   /**
@@ -3903,6 +3925,8 @@ export interface SpecRefusal {
   spec_path: string;
   code: string;
   message: string;
+  /** Missing are the names in depends_on that do not exist, when this is the reason. */
+  missing?: string[];
 }
 
 /**
@@ -4319,6 +4343,11 @@ export interface Task {
    * chat may have been deleted since.
    */
   from_chat?: ChatOrigin;
+  /**
+   * FromEvent is the event at which the task was started, or nil. The event may have been
+   * moved or deleted since.
+   */
+  from_event?: EventOrigin;
   /** About is what outside of this computer the task is for, or nil. */
   about?: TaskAbout;
   /**
