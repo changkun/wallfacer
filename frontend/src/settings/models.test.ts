@@ -1,8 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import type { AccountSignIn, EnvConfig } from '../api/types.gen';
 import { useConfigStore } from '../stores/config';
 import { useDialogStore } from '../ui/dialog';
 import { MODELS, settingsWith } from '../../tests/models';
-import { alerts, control, field as fieldNamed, fill, key, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { alerts, control, field as fieldNamed, fill, key, press, Refusal, serve, settle, show, stores, type Answers } from '../../tests/page';
 import ModelsTab from './ModelsTab.vue';
 
 const ENV = {
@@ -10,17 +11,16 @@ const ENV = {
   model: '', test_model: '', small_model: '',
 };
 
-const SIGNED_IN = { state: 'none', by: 'sign_in', signed_in: true, command: 'claude auth login' };
+const SIGNED_IN: AccountSignIn = { state: 'none', by: 'sign_in', signed_in: true, command: 'claude auth login' };
 
-async function open(answers: Record<string, unknown> = {}, over: Record<string, unknown> = {}, config = settingsWith()) {
-  const env: Record<string, unknown> = { ...ENV, ...over };
+async function open<Call extends string>(answers?: Answers<Call>, over: Partial<EnvConfig> = {}, config = settingsWith()) {
+  const env: Partial<EnvConfig> = { ...ENV, ...over };
   const server = serve({
     'GET /api/env': () => ({ ...env }),
-    'PUT /api/env': (body: Record<string, unknown>) => { Object.assign(env, body); },
+    'PUT /api/env': (body: Partial<EnvConfig>) => { Object.assign(env, body); },
     'GET /api/config': config,
     'GET /api/auth/claude/status': SIGNED_IN, 'GET /api/auth/openai/status': SIGNED_IN,
-    ...answers,
-  });
+  }, answers);
   const pinia = stores();
   useConfigStore().server = config;
   const page = await show(ModelsTab, { pinia, at: '/settings?tab=models' });
@@ -181,7 +181,7 @@ it('asks before the page is left with something unsaved', async () => {
   expect(router.currentRoute.value.path).toBe('/board');
 });
 
-it.each([
+it.each<[Partial<AccountSignIn>, string, string]>([
   [{ by: 'sign_in', signed_in: true }, 'Signed in', 'Sign in again'],
   [{ by: 'none' }, 'Not signed in', 'Sign in with Claude'],
   [{ by: 'token' }, 'The token below is used', 'Sign in with Claude'],
@@ -198,8 +198,8 @@ it.each([
 it('shows a sign-in as one once the program has it', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
   const later = (ms: number) => vi.advanceTimersByTimeAsync(ms);
-  let is: Record<string, unknown> = { state: 'none', by: 'token', command: 'claude auth login' };
-  const env: Record<string, unknown> = { ...ENV, oauth_token: 'old...oken' };
+  let is: AccountSignIn = { state: 'none', by: 'token', command: 'claude auth login' };
+  const env: Partial<EnvConfig> = { ...ENV, oauth_token: 'old...oken' };
   const server = serve({
     'GET /api/env': () => ({ ...env }), 'GET /api/config': settingsWith(),
     'GET /api/auth/openai/status': SIGNED_IN, 'GET /api/auth/claude/status': () => is,
@@ -225,7 +225,7 @@ it('shows a sign-in as one once the program has it', async () => {
 });
 
 it('ends a sign-in that the person does not go on with', async () => {
-  let is: Record<string, unknown> = { state: 'waiting', command: 'codex login' };
+  let is: AccountSignIn = { state: 'waiting', command: 'codex login' };
   const { server } = await open({
     'GET /api/auth/openai/status': () => is,
     'POST /api/auth/openai/cancel': () => { is = { state: 'none', by: 'none', command: 'codex login' }; },
@@ -252,7 +252,7 @@ it('offers no sign-in while another address is used', async () => {
 });
 
 it('takes a saved key away after a question, and asks again with what the agents get in', async () => {
-  let is: Record<string, unknown> = { state: 'none', by: 'key', signed_in: true, command: 'claude auth login' };
+  let is: AccountSignIn = { state: 'none', by: 'key', signed_in: true, command: 'claude auth login' };
   const { saved } = await open({ 'GET /api/auth/claude/status': () => is });
   expect(() => control('Remove the Sign-in token')).toThrow(); // none is saved
   await press('Remove the Anthropic API key');

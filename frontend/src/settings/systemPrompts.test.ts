@@ -3,20 +3,21 @@ import { h, ref } from 'vue';
 import type { ServerConfig } from '../api/types';
 import { useConfigStore } from '../stores/config';
 import { useDialogStore } from '../ui/dialog';
-import { alerts, control, fill, press, Refusal, serve, settle, show, stores, textIn } from '../../tests/page';
+import { alerts, control, fill, press, Refusal, serve, settle, show, stores, textIn, type Answers } from '../../tests/page';
 import SystemPromptsManager from './SystemPromptsManager.vue';
 
-async function open(answers: Record<string, unknown> = {}) {
+const SAVED = { status: 'ok' };
+
+async function open<Call extends string>(answers?: Answers<Call>) {
   const prompts = [
     { name: 'commit_message', has_override: false, content: 'Write a message for {{.Prompt}}.' },
     { name: 'title', has_override: true, content: 'My title' },
   ];
   const server = serve({
     'GET /api/system-prompts': () => prompts.map((p) => ({ ...p })),
-    'PUT /api/system-prompts/commit_message': (body: { content: string }) => { Object.assign(prompts[0], body, { has_override: true }); },
-    'DELETE /api/system-prompts/title': () => { Object.assign(prompts[1], { has_override: false, content: 'The original' }); },
-    ...answers,
-  });
+    'PUT /api/system-prompts/commit_message': (body: { content: string }) => { Object.assign(prompts[0], body, { has_override: true }); return SAVED; },
+    'DELETE /api/system-prompts/title': () => { Object.assign(prompts[1], { has_override: false, content: 'The original' }); return SAVED; },
+  }, answers);
   const pinia = stores();
   useConfigStore().server = { prompts_dir: '/home/me/.wallfacer/prompts' } as ServerConfig;
   const shown = ref(false);
@@ -55,7 +56,7 @@ it('saves a changed prompt', async () => {
 
 it('keeps what is typed while the prompt is saved', async () => {
   let answer = () => {};
-  await open({ 'PUT /api/system-prompts/title': () => new Promise<void>((done) => { answer = done; }) });
+  await open({ 'PUT /api/system-prompts/title': () => new Promise<typeof SAVED>((done) => { answer = () => done(SAVED); }) });
   await write('Shorter.');
   await press('Save');
   await write('Shorter. And in English.');

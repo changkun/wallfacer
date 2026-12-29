@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GitHubConnection } from '../api/types';
-import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, type Answers } from '../../tests/page';
 import GithubTab from './GithubTab.vue';
 
 const NOBODY: GitHubConnection = {
@@ -10,14 +10,13 @@ const NOBODY: GitHubConnection = {
 const OCTO = { ...NOBODY, login: 'octocat' };
 const WAITING = { ...NOBODY, code: { code: 'ABCD-1234', url: 'https://github.com/login/device', expires_at: new Date(Date.now() + 9e5).toISOString() } };
 
-async function open(first: unknown, answers: Record<string, unknown> = {}) {
+async function open<Call extends string>(first: GitHubConnection | Refusal, answers?: Answers<Call>) {
   const github = { is: first };
   const server = serve({
     'GET /api/github': () => github.is,
     'POST /api/github/connect': () => (github.is = WAITING),
     'DELETE /api/github': () => { github.is = NOBODY; },
-    ...answers,
-  });
+  }, answers);
   await show(GithubTab, { pinia: stores() });
   return { server, github };
 }
@@ -100,7 +99,7 @@ it('does not say "not connected" when the connection could not be read', async (
 
 it('takes an app of a team, and keeps what was typed when it is refused', async () => {
   const mine = { ...NOBODY, app: { url: 'https://git.example.com', client_id: 'Iv1.b', name: '' } };
-  const put = { is: new Refusal(400, 'The address is wrong.') as unknown };
+  const put: { is: GitHubConnection | Refusal } = { is: new Refusal(400, 'The address is wrong.') };
   const { server } = await open({ ...NOBODY, available: false, app: { url: '', client_id: '', name: 'wallfacer' } }, { 'PUT /api/github/app': () => put.is });
   expect(text()).toContain('Enter the client ID of an app below');
   expect(document.querySelector('footer')).toBeNull();

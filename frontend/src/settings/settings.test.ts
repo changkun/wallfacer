@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import type { ServerConfig } from '../api/types';
+import type { EnvConfig } from '../api/types.gen';
 import { useChatPrefs } from '../chat/prefs';
 import { useConfigStore } from '../stores/config';
 import { usePrefsStore } from '../stores/prefs';
 import { useToastStore } from '../ui/toast';
 import { useUiStore } from '../stores/ui';
-import { alerts, control, fill, key, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { alerts, control, fill, key, press, Refusal, serve, settle, show, stores, type Answers } from '../../tests/page';
 import SettingsPage from './SettingsPage.vue';
 
 const ENV = {
@@ -18,15 +19,14 @@ const ENV = {
 const CONFIG = { autoimplement: false, autotest: false, autosubmit: false, autosync: false, workspaces: [], models: [] };
 
 /** A server that keeps the settings it is sent. */
-async function open(at = '/settings', answers: Record<string, unknown> = {}) {
-  const env: Record<string, unknown> = { ...ENV };
-  const config: Record<string, unknown> = { ...CONFIG };
+async function open<Call extends string>(at = '/settings', answers?: Answers<Call>) {
+  const env: Partial<EnvConfig> = { ...ENV };
+  const config: Partial<ServerConfig> = { ...CONFIG };
   const server = serve({
     'GET /api/env': () => ({ ...env }),
-    'PUT /api/env': (body: Record<string, unknown>) => { Object.assign(env, body); },
+    'PUT /api/env': (body: Partial<EnvConfig>) => { Object.assign(env, body); },
     'GET /api/config': () => ({ ...config }),
-    ...answers,
-  });
+  }, answers);
   const pinia = stores();
   useConfigStore().server = { ...CONFIG } as unknown as ServerConfig;
   const page = await show(SettingsPage, { pinia, at });

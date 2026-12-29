@@ -1,20 +1,19 @@
 import { expect, it } from 'vitest';
 import type { SlackConnection } from '../api/types';
-import { alerts, control, field, fill, press, Refusal, serve, show, stores } from '../../tests/page';
+import { alerts, control, field, fill, press, Refusal, serve, show, stores, type Answers } from '../../tests/page';
 import SlackCard from './SlackCard.vue';
 
 const NOWHERE: SlackConnection = { connected: false, ended: false };
 const THERE: SlackConnection = { connected: true, ended: false };
 const ADDRESS = 'https://hooks.slack.com/services/T0/B0/x';
 
-async function open(first: unknown, answers: Record<string, unknown> = {}) {
+async function open<Call extends string>(first: SlackConnection | Refusal, answers?: Answers<Call>) {
   const slack = { is: first };
   const server = serve({
     'GET /api/slack': () => slack.is,
     'PUT /api/slack': () => (slack.is = THERE),
     'DELETE /api/slack': () => { slack.is = NOWHERE; },
-    ...answers,
-  });
+  }, answers);
   await show(SlackCard, { pinia: stores() });
   return server;
 }

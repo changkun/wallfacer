@@ -1,14 +1,14 @@
 import { expect, it, vi } from 'vitest';
 import type { OtherDevices } from '../api/types';
 import { useDialogStore } from '../ui/dialog';
-import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, type Answers, type Said } from '../../tests/page';
 import DevicesTab from './DevicesTab.vue';
 
 const NETWORK = { by: 'network', address: 'http://192.168.1.20:8080', encrypted: false } as const;
 const TAILSCALE = { by: 'tailscale', address: 'http://100.101.102.103:8080', encrypted: true } as const;
 const PHONE = { id: 'd1', name: 'iPhone', added: '2027-01-03T10:00:00Z', seen: '2027-01-04T09:00:00Z' };
 
-async function open(first: OtherDevices, answers: Record<string, unknown> = {}) {
+async function open<Call extends string>(first: OtherDevices, answers?: Answers<Call>) {
   const state = { is: first };
   const server = serve({
     'GET /api/devices': () => state.is,
@@ -18,8 +18,7 @@ async function open(first: OtherDevices, answers: Record<string, unknown> = {}) 
       return (state.is = { ...state.is, ways: [chosen, ...state.is.ways.filter((w) => w.by !== chosen.by)] });
     },
     'DELETE /api/devices/d1': () => { state.is = { ...state.is, devices: [] }; },
-    ...answers,
-  });
+  }, answers);
   await show(DevicesTab, { pinia: stores() });
   /** What the server says from now on. */
   const becomes = async (next: OtherDevices) => {
@@ -61,7 +60,7 @@ it('uses another way to this computer', async () => {
 });
 
 it('takes an address that the person has set up, and keeps what was typed when it is none', async () => {
-  let answer: unknown = new Refusal(400, 'This is not the address of a server.');
+  let answer: Said<'PUT /api/devices/way'> = new Refusal(400, 'This is not the address of a server.');
   const { server } = await open({ devices: [], ways: [NETWORK] }, { 'PUT /api/devices/way': () => answer });
   await press('Where you use it');
   await press(/^Your own address/);

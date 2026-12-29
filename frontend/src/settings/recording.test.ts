@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
-import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../tests/page';
+import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textIn, wordsOf, type Answers } from '../../tests/page';
 import { aBrowserWithSound } from '../../tests/sound';
 import type { SpeechSettings } from '../api/types';
 import { offerDictation } from '../recording/dictation';
@@ -19,7 +19,7 @@ beforeEach(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }))
 afterEach(() => vi.useRealTimers());
 
 /** The tab in a frame that offers to speak, with a server that keeps what is chosen. */
-async function open(first: Partial<SpeechSettings> = {}, answers: Record<string, unknown> = {}) {
+async function open<Call extends string>(first: Partial<SpeechSettings> = {}, answers?: Answers<Call>) {
   const pinia = stores();
   const browser = aBrowserWithSound();
   let now: SpeechSettings = { ...NOTHING, ...first };
@@ -35,8 +35,7 @@ async function open(first: Partial<SpeechSettings> = {}, answers: Record<string,
     },
     'DELETE /api/speech/service': () => { now = { ...NOTHING }; return now; },
     'GET /api/config': () => ({ speech: now.by !== 'nobody' }),
-    ...answers,
-  });
+  }, answers);
   useConfigStore().server = { speech: now.by !== 'nobody' } as never;
   await show(defineComponent(() => { offerDictation(); return () => h(SettingsPage); }), { pinia, at: '/settings?tab=recording' });
   return { server, browser };

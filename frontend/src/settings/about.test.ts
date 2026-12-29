@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServerConfig } from '../api/types';
-import type { NewerRelease } from '../api/types.gen';
+import type { EnvConfig, NewerRelease } from '../api/types.gen';
 import { useConfigStore } from '../stores/config';
 import { useToastStore } from '../ui/toast';
-import { alerts, control, press, Refusal, serve, settle, show, stores, textsIn } from '../../tests/page';
+import { alerts, control, press, Refusal, serve, settle, show, stores, textsIn, type Answers } from '../../tests/page';
 import AboutTab from './AboutTab.vue';
 
 const PAGE = 'https://github.com/changkun/wallfacer/releases/tag/v0.9.0';
@@ -11,16 +11,15 @@ const COMMAND = "curl -fsSL https://raw.githubusercontent.com/changkun/wallfacer
 const NEWER: NewerRelease = { version: '0.9.0', page: PAGE, command: COMMAND };
 
 /** A server that knows of a newer release for as long as it looks for one. */
-function aServer(newer: NewerRelease | undefined, over: Record<string, unknown> = {}) {
-  const env: Record<string, unknown> = { look_for_updates: true };
+function aServer<Call extends string>(newer: NewerRelease | undefined, over?: Answers<Call>) {
+  const env: Partial<EnvConfig> = { look_for_updates: true };
   const running: Partial<ServerConfig> = { version: '0.8.0', newer };
   const server = serve({
     'GET /api/env': () => ({ ...env }),
-    'PUT /api/env': (body: Record<string, unknown>) => { Object.assign(env, body); },
+    'PUT /api/env': (body: Partial<EnvConfig>) => { Object.assign(env, body); },
     'GET /api/config': () => ({ ...running, newer: env.look_for_updates ? running.newer : undefined }),
     'GET /api/debug/runtime': { active_containers: 0, go_heap_alloc_bytes: 1, task_states: {}, container_circuit: { state: 'closed', failures: 0 } },
-    ...over,
-  });
+  }, over);
   return { ...server, running };
 }
 
@@ -70,11 +69,11 @@ describe('the version', () => {
   });
 
   it('comes with what is known of a newer one, so that nothing moves later', async () => {
-    let answer = (_: unknown) => {};
+    let answer = (_: Partial<ServerConfig>) => {};
     aServer(NEWER, { 'GET /api/config': () => new Promise((resolve) => { answer = resolve; }) });
     await open();
     expect(document.querySelector('[role="switch"]')).toBeNull();
-    answer({ version: '0.8.0', newer: NEWER } as Partial<ServerConfig>);
+    answer({ version: '0.8.0', newer: NEWER });
     await settle();
     expect(says()).toContain('0.9.0 is available');
     expect(looks()).toBeTruthy();

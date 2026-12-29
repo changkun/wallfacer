@@ -1,19 +1,18 @@
 import { expect, it } from 'vitest';
 import type { LinearConnection } from '../api/types';
-import { alerts, control, field, fill, press, Refusal, serve, show, stores } from '../../tests/page';
+import { alerts, control, field, fill, press, Refusal, serve, show, stores, type Answers } from '../../tests/page';
 import LinearTab from './LinearTab.vue';
 
 const NOBODY: LinearConnection = { connected: false, name: '', ended: false };
 const MARA = { connected: true, name: 'Mara Lind', ended: false };
 
-async function open(first: unknown, answers: Record<string, unknown> = {}) {
+async function open<Call extends string>(first: LinearConnection | Refusal, answers?: Answers<Call>) {
   const linear = { is: first };
   const server = serve({
     'GET /api/linear': () => linear.is,
     'PUT /api/linear': () => (linear.is = MARA),
     'DELETE /api/linear': () => { linear.is = NOBODY; },
-    ...answers,
-  });
+  }, answers);
   await show(LinearTab, { pinia: stores() });
   return server;
 }

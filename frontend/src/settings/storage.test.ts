@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { Storage, StoredCopy } from '../api/types';
 import { useToastStore } from '../ui/toast';
-import { aWorkspace, openWorkspace, press, Refusal, serve, show, stores } from '../../tests/page';
+import { aWorkspace, openWorkspace, press, Refusal, serve, show, stores, type Answers } from '../../tests/page';
 import StorageTab from './StorageTab.vue';
 
 const GB = 1024 ** 3;
@@ -10,9 +10,9 @@ const copy = (task: string, more: Partial<StoredCopy> = {}): StoredCopy => ({
 });
 const text = () => document.body.textContent!.replace(/\s+/g, ' ');
 
-async function open(first: Storage, answers: Record<string, unknown> = {}) {
+async function open<Call extends string>(first: Storage, answers?: Answers<Call>) {
   const state = { is: first };
-  const server = serve({ 'GET /api/storage': () => state.is, ...answers });
+  const server = serve({ 'GET /api/storage': () => state.is }, answers);
   const pinia = stores();
   openWorkspace('w1', ['/w/shop']);
   const page = await show(StorageTab, { pinia });
@@ -21,7 +21,7 @@ async function open(first: Storage, answers: Record<string, unknown> = {}) {
 
 it('lists what each task takes, and frees it', async () => {
   const { state, server } = await open({ copies: [copy('Export', { bytes: 2 * GB }), copy('Import', { here: false, bytes: 1024 })], others: 3 * GB }, {
-    'DELETE /api/storage/Export': () => { state.is = { copies: [copy('Export', { here: false, bytes: 2048 })], others: 0 }; },
+    'DELETE /api/storage/Export': () => { state.is = { copies: [copy('Export', { here: false, bytes: 2048 })], others: 0 }; return { status: 'ok' }; },
   });
   expect(text()).toContain('Working copies of tasks5 GB');
   expect(text()).toContain('Exportshop · used 3d ago');

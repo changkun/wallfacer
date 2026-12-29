@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
+import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, wordsOf, type Answers } from '../../tests/page';
 import type { BackupSettings } from '../api/types';
 import SettingsPage from './SettingsPage.vue';
 
@@ -10,14 +10,13 @@ beforeEach(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }))
 afterEach(() => vi.useRealTimers());
 
 /** The tab over a server that keeps what is chosen. */
-async function open(first: Partial<BackupSettings> = {}, answers: Record<string, unknown> = {}) {
+async function open<Call extends string>(first: Partial<BackupSettings> = {}, answers?: Answers<Call>) {
   const now: BackupSettings = { ...NOTHING, ...first };
   const server = serve({
     'GET /api/backup': () => now,
     'PATCH /api/backup': (change: Partial<BackupSettings>) => Object.assign(now, change),
     'POST /api/backup': () => Object.assign(now, { making: true }),
-    ...answers,
-  });
+  }, answers);
   await show(SettingsPage, { pinia: stores(), at: '/settings?tab=backup' });
   return { server, now };
 }

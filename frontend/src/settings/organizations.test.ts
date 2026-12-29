@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { OrganizationsHere } from '../api/types';
 import type { JoiningNow } from '../api/types.gen';
 import { anOrganization, chess, joined } from '../../tests/organizations';
-import { alerts, aWorkspace, control, field, fill, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { alerts, aWorkspace, control, field, fill, press, Refusal, serve, settle, show, stores, type Answers } from '../../tests/page';
 import { useWorkspacesStore } from '../stores/workspaces';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
 import Toaster from '../ui/Toaster.vue';
@@ -19,14 +19,13 @@ let now: OrganizationsHere;
 beforeEach(() => { vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }); });
 afterEach(() => { vi.useRealTimers(); });
 
-async function open(first: OrganizationsHere, answers: Record<string, unknown> = {}) {
+async function open<Call extends string>(first: OrganizationsHere, answers?: Answers<Call>) {
   now = first;
   const server = serve({
     'GET /api/organizations': () => now, 'GET /api/workspaces': { workspaces: ['one', 'two'].map(ofAcme), folder_window: true },
     'POST /api/organizations': () => (now = { ...now, joining: JOINING }),
     'DELETE /api/organizations/joining': () => (now = joined(now.organizations)),
-    ...answers,
-  });
+  }, answers);
   const pinia = stores();
   useWorkspacesStore().workspaces = ['one', 'two'].map(ofAcme);
   await show(Page, { pinia });
@@ -88,15 +87,14 @@ it('has the address for another try when nobody has confirmed the code, or the p
 });
 
 it('leaves one, after it has said what that means', async () => {
-  const path = `DELETE /api/organizations/${encodeURIComponent(anOrganization().id)}`;
-  const server = await open(joined([anOrganization(), chess()]), { [path]: () => { now = joined([chess()]); return { told: false }; } });
+  const server = await open(joined([anOrganization(), chess()]), { 'DELETE /api/organizations/{organization}': () => { now = joined([chess()]); return { told: false }; } });
   await press('Leave Acme');
   expect(text()).toContain('Its workspaces stay here and are only yours');
   await press('Cancel', document.querySelector('[role="alertdialog"]')!);
   expect(rows()).toContain('Acme');
   await press('Leave Acme');
   await press('Leave', document.querySelector('[role="alertdialog"]')!);
-  expect(server.sent(path)).toHaveLength(1);
+  expect(server.sent(`DELETE /api/organizations/${encodeURIComponent(anOrganization().id)}`)).toHaveLength(1);
   expect(rows()).toEqual(['Chess club', 'Connect to them']);
   expect(text()).toContain('the server could not be told');
 });

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { CalendarAccount, CalendarSettings } from '../api/types';
 import { useDialogStore } from '../ui/dialog';
 import { useToastStore } from '../ui/toast';
-import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textIn } from '../../tests/page';
+import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textIn, type Answers } from '../../tests/page';
 import SettingsPage from './SettingsPage.vue';
 
 const NOTHING: CalendarSettings = { accounts: [], mac: false, google: { has_secret: false } };
@@ -19,9 +19,9 @@ const problem = (account: CalendarAccount, code: NonNullable<CalendarAccount['pr
   ({ ...account, problem: { account: account.id, name: account.name, code, since: account.read_at! } });
 
 /** The tab with a server that says what `now.is` holds. */
-async function open(first: unknown, answers: Record<string, unknown> = {}) {
+async function open<Call extends string>(first: CalendarSettings | Refusal, answers?: Answers<Call>) {
   const now = { is: first };
-  const server = serve({ 'GET /api/calendars': () => now.is, ...answers });
+  const server = serve({ 'GET /api/calendars': () => now.is, 'POST /api/calendars/reload': () => now.is, 'PATCH /api/calendars/accounts/{id}': () => now.is }, answers);
   await show(SettingsPage, { pinia: stores(), at: '/settings?tab=calendars' });
   return { server, now };
 }
@@ -37,7 +37,7 @@ async function later() {
 }
 
 it('connects the calendar at an address, and forgets the address', async () => {
-  const { server, now } = await open(NOTHING, { 'POST /api/calendars/addresses': () => { now.is = { ...NOTHING, accounts: [WORK] }; } });
+  const { server, now } = await open(NOTHING, { 'POST /api/calendars/addresses': (): CalendarSettings => (now.is = { ...NOTHING, accounts: [WORK] }) });
   expect(text()).not.toContain('Your calendars');
   expect((control('Connect: Address of a calendar') as HTMLButtonElement).disabled).toBe(true);
   await fill(field('Address'), ' https://calendar.example.com/secret.ics ');
@@ -57,7 +57,7 @@ it('says why an address is not connected, and keeps it to be corrected', async (
 
 it('says before macOS asks what wallfacer does with full access, and waits for the answer', async () => {
   const { server, now } = await open({ ...NOTHING, mac: true }, {
-    'POST /api/calendars/mac': () => { now.is = { ...NOTHING, mac: true, connecting: { kind: 'mac' } }; },
+    'POST /api/calendars/mac': (): CalendarSettings => (now.is = { ...NOTHING, mac: true, connecting: { kind: 'mac' } }),
   });
   expect(document.querySelector('form')!.previousElementSibling!.textContent).toMatch(/Calendar of this Mac.*full access\. Only events that you change here are changed/s);
   await connect('Calendar of this Mac');
@@ -93,10 +93,11 @@ it('offers the Mac again when it cannot be read any more', async () => {
 
 it('connects Google through an app of the person', async () => {
   const page = 'https://accounts.google.com/o/oauth2/v2/auth?client_id=mine';
+  const mine: CalendarSettings = { ...NOTHING, google: { client_id: 'mine', has_secret: true } };
   const { server, now } = await open(NOTHING, {
-    'PUT /api/calendars/google/app': (body: { client_id: string }) => { now.is = { ...NOTHING, google: { client_id: body.client_id, has_secret: true } }; },
-    'POST /api/calendars/google': () => { now.is = { ...now.is as CalendarSettings, connecting: { kind: 'google', page } }; },
-    'DELETE /api/calendars/connecting': () => { now.is = { ...now.is as CalendarSettings, connecting: undefined }; },
+    'PUT /api/calendars/google/app': (): CalendarSettings => (now.is = mine),
+    'POST /api/calendars/google': (): CalendarSettings => (now.is = { ...mine, connecting: { kind: 'google', page } }),
+    'DELETE /api/calendars/connecting': (): CalendarSettings => (now.is = mine),
   });
   expect(offered('Google account')).toBe(false);
   expect(text()).toContain('after 7 days');
@@ -113,7 +114,7 @@ it('connects Google through an app of the person', async () => {
   await press('Cancel');
   expect(text()).not.toContain('Open Google');
   await connect('Google account');
-  now.is = { ...NOTHING, google: { client_id: 'mine', has_secret: true }, connecting: { kind: 'google', problem: 'denied' } };
+  now.is = { ...mine, connecting: { kind: 'google', problem: 'denied' } };
   await later();
   expect(alerts()).toEqual(['It is not connected. The access was not allowed.']);
 });
@@ -123,8 +124,9 @@ it('has the person allow changes in an account at Google that is only read', asy
   const mine = { ...calendar('a3/x', 'ana@example.com', 'ana@example.com'), only_read: true };
   const ana: CalendarAccount = { ...WORK, id: 'a3', kind: 'google', name: 'ana@example.com', of: 'ana@example.com', calendars: [mine] };
   const google = { client_id: 'mine', has_secret: true };
-  const { now } = await open({ ...NOTHING, google, accounts: [WORK, ana] }, {
-    'POST /api/calendars/reload': undefined, 'POST /api/calendars/accounts/a3/changes': () => { now.is = { ...now.is as CalendarSettings, connecting: { kind: 'google', account: 'a3', page } }; },
+  const read: CalendarSettings = { ...NOTHING, google, accounts: [WORK, ana] };
+  const { now } = await open(read, {
+    'POST /api/calendars/accounts/a3/changes': (): CalendarSettings => (now.is = { ...read, connecting: { kind: 'google', account: 'a3', page } }),
   });
   expect(text().match(/Only read/g)).toHaveLength(1);
   await press('Allow changes: ana@example.com');
@@ -132,7 +134,7 @@ it('has the person allow changes in an account at Google that is only read', asy
   expect(text()).toContain('Check every right that it lists.');
   expect(offered('Google account')).toBe(true); // Another account is not what the person is asked for.
 
-  now.is = { ...now.is as CalendarSettings, connecting: { kind: 'google', account: 'a3', problem: 'denied' } };
+  now.is = { ...read, connecting: { kind: 'google', account: 'a3', problem: 'denied' } };
   await later();
   expect(alerts()).toEqual(['Nothing has changed. The access was not allowed.']);
   now.is = { ...NOTHING, google, accounts: [WORK, { ...ana, calendars: [{ ...mine, only_read: false, writable: true }] }] };
@@ -164,8 +166,7 @@ it('takes a new secret of the same app', async () => {
 });
 
 it('hides and shows a calendar, and a switch stays where it was when that fails', async () => {
-  const patch = { is: undefined as unknown };
-  const { server, now } = await open({ ...NOTHING, accounts: [MAC, WORK] }, { 'PATCH /api/calendars/accounts/a2': () => patch.is });
+  const { server, now } = await open({ ...NOTHING, accounts: [MAC, WORK] });
   const on = (name: string) => control(name).getAttribute('aria-checked');
   expect([on('Family, iCloud'), on('Birthdays, Other')]).toEqual(['true', 'false']);
   expect(document.querySelectorAll('[role="switch"]')).toHaveLength(2); // one calendar alone is no choice
@@ -173,7 +174,7 @@ it('hides and shows a calendar, and a switch stays where it was when that fails'
   await press('Family, iCloud');
   expect(server.sent('PATCH /api/calendars/accounts/a2')).toEqual([{ name: '', hidden: { 'a2/1': true } }]);
   expect(on('Family, iCloud')).toBe('false');
-  patch.is = new Refusal(500, 'The disk is full.');
+  server.answers({ 'PATCH /api/calendars/accounts/a2': new Refusal(500, 'The disk is full.') });
   await press('Family, iCloud');
   expect(on('Family, iCloud')).toBe('false');
   expect(useToastStore().toasts.at(-1)!.message).toBe('The calendar was not changed. The disk is full.');
@@ -181,8 +182,8 @@ it('hides and shows a calendar, and a switch stays where it was when that fails'
 
 it('renames an account, and removes one after a question', async () => {
   const { server, now } = await open({ ...NOTHING, accounts: [WORK] }, {
-    'PATCH /api/calendars/accounts/a1': (body: { name: string }) => { now.is = { ...NOTHING, accounts: [{ ...WORK, name: body.name }] }; },
-    'DELETE /api/calendars/accounts/a1': () => { now.is = NOTHING; },
+    'PATCH /api/calendars/accounts/a1': (body: { name: string }): CalendarSettings => (now.is = { ...NOTHING, accounts: [{ ...WORK, name: body.name }] }),
+    'DELETE /api/calendars/accounts/a1': (): CalendarSettings => (now.is = NOTHING),
   });
   const dialog = useDialogStore();
   await press('More for “Work”');
@@ -206,7 +207,7 @@ it('renames an account, and removes one after a question', async () => {
 });
 
 it('reads everything at once, and follows what is read already', async () => {
-  const { server, now } = await open({ ...NOTHING, accounts: [{ ...WORK, reading: true }] }, { 'POST /api/calendars/reload': undefined });
+  const { server, now } = await open({ ...NOTHING, accounts: [{ ...WORK, reading: true }] });
   expect(text()).toContain('Reading…');
   now.is = { ...NOTHING, accounts: [problem(WORK, 'unreachable')] };
   await later();
