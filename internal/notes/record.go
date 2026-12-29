@@ -11,6 +11,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/ask"
 	"latere.ai/x/wallfacer/internal/calendar"
+	"latere.ai/x/wallfacer/internal/pkg/headline"
 )
 
 // A Note is what its folder has, apart from the transcript.
@@ -54,7 +55,7 @@ func (n Note) empty() bool {
 // name returns how to call a note. One without a title is known by how its text begins,
 // and one without a text by when it was.
 func (n Note) name() string {
-	if name := cmp.Or(n.Title, inWords(firstSentence(n.Text))); name != "" {
+	if name := cmp.Or(n.Title, headline.Plain(headline.Sentence(n.Text))); name != "" {
 		return name
 	}
 	what := "Note"
