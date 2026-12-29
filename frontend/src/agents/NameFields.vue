@@ -53,7 +53,7 @@ const description = defineModel<string>('description', { required: true });
   outline: none;
 }
 .name-fields input::placeholder {
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 .name-fields .name-fields__name {
   min-height: var(--touch);

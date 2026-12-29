@@ -270,7 +270,7 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
   font-size: var(--md-size, var(--fs-md));
 }
 .md-field__text :deep(.cm-editor .cm-placeholder) {
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 .md-field--small .md-field__text :deep(.cm-editor .cm-content) {
   min-height: calc(var(--rows) * 1.5em + 14px);
@@ -356,7 +356,7 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
   cursor: pointer;
 }
 .suggestions > li.at {
-  background: var(--bg-sunk);
+  background: var(--bg-active);
 }
 .suggestions b {
   flex: none;

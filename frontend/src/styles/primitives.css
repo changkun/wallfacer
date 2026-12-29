@@ -85,11 +85,6 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 .btn:hover {
   background: color-mix(in srgb, var(--ink) 84%, var(--bg));
 }
-.btn:disabled {
-  opacity: 0.45;
-  cursor: default;
-  background: var(--ink);
-}
 .btn.ghost {
   background: transparent;
   color: var(--ink);
@@ -99,11 +94,6 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 .btn.ghost[aria-pressed='true'],
 .btn.ghost[aria-expanded='true'] {
   background: var(--bg-hover);
-}
-.btn.ghost:disabled {
-  background: transparent;
-  color: var(--ink-4);
-  border-color: var(--rule);
 }
 .btn.quiet {
   height: var(--h-control-sm);
@@ -123,11 +113,6 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   background: var(--bg-active);
   color: var(--ink);
 }
-.btn.quiet:disabled {
-  opacity: 1;
-  background: transparent;
-  color: var(--ink-4);
-}
 /* The next step among several: it lies on a fill, the others are words. */
 .btn.quiet.lead {
   background: var(--bg-active);
@@ -136,16 +121,9 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 .btn.quiet.lead:hover {
   background: color-mix(in srgb, var(--ink) 12%, transparent);
 }
-.btn.quiet.lead:disabled {
-  color: var(--ink-4);
-}
 /* Where it begins a line, its words stand on the edge of the text around it. */
 .btn.quiet.at-edge {
   margin-left: -8px;
-}
-/* And where it ends one, below something that ends at the same edge. */
-.btn.quiet.at-end {
-  margin-right: -9px;
 }
 /* A line of a list that begins something new. */
 .btn.quiet.block {
@@ -171,15 +149,6 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 }
 .btn.quiet.danger:hover {
   background: var(--tint-red);
-}
-/* A control that is waiting on work keeps its place and breathes. */
-.btn.pending,
-.btn.pending:hover {
-  cursor: progress;
-  background: transparent;
-  color: var(--ink);
-  border-color: var(--rule-2);
-  animation: breathe 1.5s ease-in-out infinite;
 }
 .btn.dashed {
   background: transparent;
@@ -268,10 +237,18 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 .icon-btn.solid:hover {
   background: color-mix(in srgb, var(--ink) 84%, var(--bg));
 }
-.icon-btn.solid:disabled {
-  background: var(--bg-active);
-  color: var(--ink-4);
+
+/* ---- a button that cannot be pressed now ----
+   One look for all of them, so that no rank and no pointer over it looks as if it
+   could: a grey fill and grey words. What is only words stays only words. */
+:is(.btn, .icon-btn.solid):disabled {
+  background: var(--bg-active) !important;
+  color: var(--ink-3) !important;
+  border-color: transparent !important;
   cursor: default;
+}
+.btn.quiet:not(.lead):disabled {
+  background: none !important;
 }
 
 /* ---- a state: a dot in its color, and a word ---- */
@@ -301,7 +278,9 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 .state-err { --tone: var(--err); }
 .state-pub { --tone: var(--purple); }
 
-/* ---- cards and rows ---- */
+/* ---- cards and rows ----
+   A row, a head and a foot are as high as each other: with its line and a control of
+   40px for a finger, each fits into 46px, and with a pointer each has 40. */
 .card {
   background: var(--bg-card);
   border: 1px solid var(--rule);
@@ -312,14 +291,16 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 11px 14px;
+  min-height: 40px;
+  padding: 3px 14px 2px;
   border-bottom: 1px solid var(--rule);
 }
 .card-foot {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 11px 14px;
+  min-height: 40px;
+  padding: 2px 14px 3px;
   border-top: 1px solid var(--rule);
 }
 .rows {
@@ -331,13 +312,9 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   align-items: center;
   gap: var(--gap-row);
   min-height: 40px;
-  padding: 3px 14px; /* a finger's 40px and one line of text fit into 46px */
+  padding: 2px 14px 3px;
   border-top: 1px solid var(--rule);
   transition: background var(--dur-hover);
-}
-/* What has a box of its own does not touch the lines. */
-.row:has(.btn:not(.quiet), .field, .app-select:not(.app-select--inline)) {
-  padding-block: 7px;
 }
 .rows > .row:first-child {
   border-top: none;
@@ -463,7 +440,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
     background var(--dur-hover);
 }
 .field::placeholder {
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 .field:hover {
   border-color: color-mix(in srgb, var(--ink) 22%, transparent);
@@ -474,9 +451,9 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   outline: none;
 }
 .field:disabled {
-  color: var(--ink-4);
-  background: var(--bg-sunk);
-  cursor: not-allowed;
+  color: var(--ink-3);
+  background: var(--tint-neutral);
+  cursor: default;
 }
 .field-wrap {
   position: relative;

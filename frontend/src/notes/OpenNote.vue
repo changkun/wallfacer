@@ -133,7 +133,7 @@ const notSummarized = computed(() => {
   outline: none;
 }
 .note__title::placeholder {
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 .note__when,
 .note__error {

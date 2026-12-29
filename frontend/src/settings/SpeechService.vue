@@ -28,15 +28,15 @@ function discard() {
     <template v-if="service.address" #state>
       <button type="button" class="btn quiet danger" :disabled="forgetting.busy()" @click="forgetting.run()">Remove</button>
     </template>
-    <label class="row row-stacks">
+    <label class="row row-field">
       <span class="row-main"><span class="row-title">URL</span></span>
       <input v-model="typed.address" class="row-end field" type="text" inputmode="url" aria-label="API base URL" placeholder="https://api.openai.com" autocomplete="off" spellcheck="false">
     </label>
-    <label class="row row-stacks">
+    <label class="row row-field">
       <span class="row-main"><span class="row-title">Model</span></span>
       <input v-model="typed.model" class="row-end field" type="text" aria-label="Model" placeholder="gpt-transcribe" autocomplete="off" spellcheck="false">
     </label>
-    <label class="row row-stacks">
+    <label class="row row-field">
       <span class="row-main"><span class="row-title">Key</span></span>
       <input v-model="typed.key" class="row-end field" type="password" aria-label="API key" :placeholder="service.has_key ? 'Saved' : 'Not set'" autocomplete="off" spellcheck="false">
     </label>
