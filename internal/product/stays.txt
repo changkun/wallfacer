@@ -38,6 +38,7 @@ ruleHolder = "wallfacer|'unknown' \| 'wallfacer|`wallfacer` or `unknown`|wallfac
 # About the old name
 (?i)wallfacer	install.sh install_test.go internal/newer/command_test.go	the command and the variables that people have from v0.8.0
 "wallfacer-(server-daily-)?	internal/backup/keeper_test.go internal/server/daily_test.go	backups that are there already
+up to v0\.8\.0, `wallfacer`	docs/internals/automation.md	who still has the program under its old name
 formerly Wallfacer	README.md docs/guide/getting-started.md	for whoever looks for the old name
 (?s)\n## v\d.*	CHANGELOG.md	the sections of released versions are history
 (?i)wallfacer	specs/shared/neutron.md	the spec of the change

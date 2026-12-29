@@ -15,6 +15,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"latere.ai/x/wallfacer/internal/product"
 )
 
 // ListFile is the list of what stays, by its path in the repository.
@@ -22,8 +24,7 @@ const ListFile = "internal/product/stays.txt"
 
 var old = regexp.MustCompile(`(?i)wallfacer`)
 
-// renamed has the names of which more changes than the name of the program.
-var renamed = map[string]string{"WALLFACERD_ADDR": "NEUTRON_WEB_ADDR"}
+var variable = regexp.MustCompile(`^\w+`)
 
 // A List says where the old name stays.
 type List struct {
@@ -103,13 +104,10 @@ func (l *List) Replace(path, text string) string {
 	done := 0
 	for _, at := range l.Left(path, text) {
 		was, is := text[at:at+len("wallfacer")], "neutron"
-		for name, new := range renamed {
-			if strings.HasPrefix(text[at:], name) {
-				was, is = name, new
-			}
-		}
-		switch {
-		case is != "neutron":
+		name := variable.FindString(text[at:])
+		switch now := product.Variable(name); {
+		case now != name:
+			was, is = name, now
 		case was == strings.ToUpper(was):
 			is = "NEUTRON"
 		case was[0] == 'W':
