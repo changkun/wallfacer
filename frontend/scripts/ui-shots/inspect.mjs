@@ -235,6 +235,7 @@ export function inspect({ foreign }) {
 
   // 4. A pull beyond the end moves only the pane under the pointer.
   if (style(document.documentElement).overflowY !== 'hidden') found.push('the window itself can be scrolled');
+  if (document.documentElement.scrollHeight > window.innerHeight + 1) found.push(`the page is ${document.documentElement.scrollHeight - window.innerHeight}px longer than the window, and nothing scrolls it`);
   const scrolls = (el) => /auto|scroll/.test(style(el).overflowY);
   for (const el of [...document.body.querySelectorAll('*')].filter((e) => visible(e) && outside(e) && scrolls(e))) {
     if (![...parents(el)].some(scrolls) && style(el).overscrollBehaviorY !== 'contain') say('a pane passes its elastic scrolling on', el);

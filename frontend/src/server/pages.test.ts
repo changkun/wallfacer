@@ -39,3 +39,11 @@ it('shows a diagram of a comment enlarged', async () => {
   await press('Close');
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
+
+it('begins another page at its top', async () => {
+  await open('/o/acme');
+  const pane = document.querySelector('.server')!;
+  pane.scrollTop = 300;
+  await press('Members');
+  expect(pane.scrollTop).toBe(0);
+});
