@@ -232,6 +232,10 @@ async function remove(chat: ChatSession) {
   font-size: var(--fs-base);
   color: var(--ink-3);
 }
+/* Its arrow begins where the names of the chats do. */
+.chats__archive > .btn {
+  margin-left: calc(8px - var(--beside));
+}
 .chats__archive > ul {
   animation: rise var(--dur-in) var(--ease-fluid);
 }

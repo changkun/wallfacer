@@ -35,7 +35,7 @@ const stopping = useAction(async () => {
         <span v-if="joining.exposed" class="row-help join__warning">Not encrypted: others on the network can read the traffic. Use an https address if there is one.</span>
       </span>
       <span class="row-end">
-        <button type="button" class="btn quiet" :disabled="stopping.busy()" @click="stopping.run()">Cancel</button>
+        <button type="button" class="btn quiet at-edge" :disabled="stopping.busy()" @click="stopping.run()">Cancel</button>
         <a class="btn sm" :href="joining.page" target="_blank" rel="noopener">Open <AppIcon name="external" /></a>
       </span>
     </div>

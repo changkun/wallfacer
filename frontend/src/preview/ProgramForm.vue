@@ -67,7 +67,7 @@ function remove(i: number) {
     </fieldset>
     <p v-if="saving.error.value" class="program-form__error" role="alert">{{ saving.error.value }}</p>
     <div class="program-form__foot">
-      <button type="button" class="btn quiet" aria-label="Add program" @click="add"><AppIcon name="add" :size="14" /> Program</button>
+      <button type="button" class="btn quiet at-edge" aria-label="Add program" @click="add"><AppIcon name="add" :size="14" /> Program</button>
       <button type="button" class="btn quiet program-form__cancel" @click="emit('close')">Cancel</button>
       <button type="submit" class="btn" :disabled="saving.busy()">{{ verb }}</button>
     </div>
