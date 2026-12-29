@@ -5,7 +5,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useNow } from '../lib/useNow';
-import ProductionFold from '../production/ProductionFold.vue';
+import ErrorsTab from '../production/ErrorsTab.vue';
 import { useProductionStore } from '../production/production';
 import SourcesDialog from '../production/SourcesDialog.vue';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -17,9 +17,9 @@ import { useWhileSeen } from '../ui/whileSeen';
 import { answerOfAll } from './answer';
 import { sentence } from './choices';
 import { PROBLEM, type Page, type Repository } from './facts';
-import NeedsPart from './NeedsPart.vue';
+import NeedsYou from './NeedsYou.vue';
 import OnTheWay from './OnTheWay.vue';
-import RecordTab from './RecordTab.vue';
+import ActivityTab from './ActivityTab.vue';
 import ReleaseButton from './ReleaseButton.vue';
 import ReleaseDialog from './ReleaseDialog.vue';
 import ReleasedFold from './ReleasedFold.vue';
@@ -27,7 +27,7 @@ import RepositoryPart from './RepositoryPart.vue';
 import ShippingFold from './ShippingFold.vue';
 import ShippingOffers from './ShippingOffers.vue';
 import { useShippingStore } from './state';
-import WaitingRows from './WaitingRows.vue';
+import UnreleasedTab from './UnreleasedTab.vue';
 import WorkspaceShipping from './WorkspaceShipping.vue';
 
 const EVERY_MS = 30_000;
@@ -85,16 +85,16 @@ const saving = useAction((patch: Parameters<typeof workspaces.update>[1]) => wor
     <ShippingOffers v-if="repositories.length" asks />
     <LoadState :of="page" failed="The state of the work could not be loaded." :is-empty="nothing">
       <template #default="{ value }">
-        <NeedsPart :page="value" :production="production.data.value" @changed="page.reload()" @errors-changed="production.reload()" />
-        <WaitingRows v-if="only" :repository="only" />
+        <NeedsYou :page="value" :production="production.data.value" @changed="page.reload()" @errors-changed="production.reload()" />
+        <UnreleasedTab v-if="only" :repository="only" />
         <template v-else><RepositoryPart v-for="r in value.repositories" :key="r.folder" :repository="r" @release="releasing = r" /></template>
         <div class="shipping__folds">
           <OnTheWay :page="value" @changed="page.reload()" />
           <ReleasedFold v-model="showReleased" :repositories="value.repositories" />
           <LoadState v-if="connected || production.error.value" :of="production" failed="It is not known what is wrong in production.">
-            <template #default="{ value: state }"><ProductionFold v-if="connected" :state="state" @sources="choosingSources = true" @changed="production.reload()" /></template>
+            <template #default="{ value: state }"><ErrorsTab v-if="connected" :state="state" @sources="choosingSources = true" @changed="production.reload()" /></template>
           </LoadState>
-          <ShippingFold v-model="showRecord" title="Record" about="Who accepted what"><RecordTab /></ShippingFold>
+          <ShippingFold v-model="showRecord" title="Record" about="Who accepted what"><ActivityTab /></ShippingFold>
           <ShippingFold v-if="workspace" title="How it ships" :about="sentence(workspace.shipping)"><WorkspaceShipping :workspace="workspace" :open="false" @save="saving.run" /></ShippingFold>
         </div>
       </template>

@@ -8,7 +8,7 @@ import { taskLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import AgentButton from './AgentButton.vue';
 import CommitChecks from './CommitChecks.vue';
-import RedNotice from './RedNotice.vue';
+import BrokenRow from './BrokenRow.vue';
 import TakeBackButton from './TakeBackButton.vue';
 
 const props = defineProps<{ branch: string; folder: string; failure: ShippingFailure }>();
@@ -21,7 +21,7 @@ const since = computed(() => (now.value - Date.parse(props.failure.since) < DAY 
 </script>
 
 <template>
-  <RedNotice :title="`${branch} fails since ${since}`" :label="`${branch} fails`">
+  <BrokenRow :title="`${branch} fails since ${since}`" :label="`${branch} fails`">
     <p>
       <code>{{ failure.commit.slice(0, 8) }}</code> {{ failure.subject }}
       <template v-if="failure.tasks.length">
@@ -37,5 +37,5 @@ const since = computed(() => (now.value - Date.parse(props.failure.since) < DAY 
       <AgentButton v-if="!failure.repair" to="repair" class="sm" :of="{ folder }" @told="$emit('changed')">Fix it</AgentButton>
     </template>
     <template v-if="open" #below><CommitChecks :folder="folder" :commit="failure.commit" @changed="$emit('changed')" /></template>
-  </RedNotice>
+  </BrokenRow>
 </template>

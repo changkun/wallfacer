@@ -11,7 +11,7 @@ import { useAction } from '../ui/action';
 import AppSelect from '../ui/AppSelect.vue';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
-import RecordRow from './RecordRow.vue';
+import ActivityRow from './ActivityRow.vue';
 import { ONLY, NONE_FOUND } from './record';
 import { useShippingStore } from './state';
 
@@ -56,7 +56,7 @@ const keeping = useAction(() => workspaces.update(open.id, { recorded: true }), 
     </div>
     <LoadState :of="first" failed="The record could not be loaded.">
       <ul v-if="changes.length" class="record__rows">
-        <RecordRow v-for="change in changes" :key="change.commit" :change="change" :folder="repository!.folder" :url="repository!.url" />
+        <ActivityRow v-for="change in changes" :key="change.commit" :change="change" :folder="repository!.folder" :url="repository!.url" />
       </ul>
       <p v-else class="record__note">{{ next ? 'None among the newest changes.' : NONE_FOUND[only] }}</p>
       <button v-if="next" type="button" class="btn quiet record__more" :disabled="more.busy()" @click="more.run(next)">Show older ones</button>

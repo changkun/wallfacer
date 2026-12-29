@@ -6,7 +6,7 @@ import { answerOf } from './answer';
 import { branchFact, type Repository } from './facts';
 import ReleaseButton from './ReleaseButton.vue';
 import StateDot from './StateDot.vue';
-import WaitingRows from './WaitingRows.vue';
+import UnreleasedTab from './UnreleasedTab.vue';
 
 const props = defineProps<{ repository: Repository }>();
 defineEmits<{ release: [] }>();
@@ -25,7 +25,7 @@ const answer = computed(() => answerOf(props.repository, now.value));
       <a v-if="repository.url" class="btn quiet" :href="repository.url" target="_blank" rel="noopener">Open on GitHub</a>
       <ReleaseButton :repository="repository" @release="$emit('release')" />
     </header>
-    <WaitingRows :repository="repository" />
+    <UnreleasedTab :repository="repository" />
   </section>
 </template>
 
