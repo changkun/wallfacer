@@ -73,6 +73,11 @@ type earlierWorkspace struct {
 	Shipping   map[string]string `json:"shipping"`
 	// ShippingOf is that of the folders with a choice of their own.
 	ShippingOf map[string]map[string]string `json:"shipping_of"`
+	// Programs are how the app starts, Hooks what runs at a moment, and HooksOf that of the
+	// folders with a choice of their own.
+	Programs []map[string]jsontext.Value            `json:"programs"`
+	Hooks    map[string][]jsontext.Value            `json:"hooks"`
+	HooksOf  map[string]map[string][]jsontext.Value `json:"hooks_of"`
 }
 
 func readWorkspaces(raw []byte, change func(*record, earlierWorkspace)) ([]*record, error) {
@@ -281,6 +286,67 @@ func hooksOf(command string) map[string][]map[string]string {
 		landing = append(landing, map[string]string{"run": command})
 	}
 	return map[string][]map[string]string{"landing": landing}
+}
+
+// convertSetups makes hooks of the setup commands that the programs of an app had, which ran
+// before the first start in each working copy.
+func (m *migration) convertSetups() error {
+	err := m.changeWorkspaces(hookSetup)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+func hookSetup(w *record, was earlierWorkspace) {
+	made := map[string][]map[string]string{} // by folder
+	had := false
+	for _, program := range was.Programs {
+		field := func(name string) (text string) {
+			if json.Unmarshal(program[name], &text, jsonopt.Read) != nil {
+				return "" // not there, or nothing that could have run
+			}
+			return strings.TrimSpace(text)
+		}
+		folder, hook := field("folder"), map[string]string{"run": field("prepare")}
+		if within := field("within"); within != "" {
+			hook["within"] = within
+		}
+		// Two programs of one folder shared what the command had done.
+		if hook["run"] != "" && slices.Contains(was.Folders, folder) &&
+			!slices.ContainsFunc(made[folder], func(other map[string]string) bool { return maps.Equal(other, hook) }) {
+			made[folder] = append(made[folder], hook)
+		}
+		_, one := program["prepare"]
+		had = had || one
+		delete(program, "prepare")
+	}
+	if had {
+		w.set("programs", was.Programs)
+	}
+	switch {
+	case len(made) == 0:
+	case len(was.Folders) == 1:
+		w.set("hooks", withMade(was.Hooks, made[was.Folders[0]]))
+	default:
+		of := map[string]any{}
+		for folder, list := range was.HooksOf {
+			of[folder] = list
+		}
+		for folder, list := range made {
+			of[folder] = withMade(was.HooksOf[folder], list)
+		}
+		w.set("hooks_of", of)
+	}
+}
+
+// withMade returns hooks by their moment, with those that run when a working copy is made.
+func withMade(all map[string][]jsontext.Value, made []map[string]string) map[string]any {
+	with := map[string]any{"made": made}
+	for moment, list := range all {
+		with[moment] = list
+	}
+	return with
 }
 
 // pushEach has the workspaces push whose owner has not chosen how work lands.

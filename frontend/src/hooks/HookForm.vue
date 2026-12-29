@@ -1,21 +1,26 @@
 <script setup lang="ts">
 // A hook, to write down. The command is enough for most.
 import { onMounted, ref } from 'vue';
-import type { Hook } from '../api/types.gen';
+import type { Hook, HookMoment } from '../api/types.gen';
 import { minutes } from '../lib/format';
 import { useAction } from '../ui/action';
 import MinutesField from '../ui/MinutesField.vue';
-import { tidied, USUAL_MINUTES } from './hooks';
+import { CHECKOUT, tidied } from './hooks';
 
-const props = defineProps<{ /** Undefined for a new one. */ hook?: Hook; save: (hook: Hook) => Promise<unknown>; remove: () => Promise<unknown> }>();
+const props = defineProps<{ moment: HookMoment; /** Undefined for a new one. */ hook?: Hook; save: (hook: Hook) => Promise<unknown>; remove: () => Promise<unknown> }>();
 const emit = defineEmits<{ close: [] }>();
 
 const draft = ref<Hook>({ name: '', within: '', windows: '', run: '', ...props.hook });
-const limit = ref<number | null>(props.hook?.minutes ?? USUAL_MINUTES);
+const limit = ref<number | null>(props.hook?.minutes ?? 0);
+/** The files of `again` as one line. */
+const files = ref((props.hook?.again ?? []).join(', '));
 const all = ref(Object.keys(props.hook ?? {}).length > 1);
-const LIMITS = [5, 10, USUAL_MINUTES, 60, 120].map((value) => ({ value, label: minutes(value) }));
+const LIMITS = [{ value: 0, label: 'Default' }, ...[5, 10, 30, 60, 120].map((value) => ({ value, label: minutes(value) }))];
 
-const saving = useAction(() => props.save(tidied({ ...draft.value, minutes: limit.value === USUAL_MINUTES ? 0 : limit.value ?? 0 })), { failed: 'The hook was not saved.', inline: true });
+const written = () => tidied({
+  ...draft.value, minutes: limit.value ?? 0, again: files.value.split(',').map((file) => file.trim()).filter(Boolean),
+});
+const saving = useAction(() => props.save(written()), { failed: 'The hook was not saved.', inline: true });
 const removing = useAction(() => props.remove(), { failed: 'The hook was not deleted.', inline: true });
 const closeAfter = async (done: Promise<boolean>) => { if (await done) emit('close'); };
 
@@ -41,6 +46,10 @@ onMounted(() => command.value?.focus());
       <label>
         <span>Windows command</span>
         <input v-model="draft.windows" class="field mono" type="text" placeholder="Same command" autocomplete="off" spellcheck="false">
+      </label>
+      <label v-if="moment === CHECKOUT">
+        <span>Rerun if changed</span>
+        <input v-model="files" class="field mono" type="text" placeholder="package-lock.json, …" autocomplete="off" spellcheck="false">
       </label>
       <div class="hook-form__line">
         <span>Time limit</span>

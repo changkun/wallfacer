@@ -179,11 +179,7 @@ func (x *taskRun) sayPrograms() (said []string) {
 		if dir == "" {
 			continue
 		}
-		commands := "`" + p.Start + "`"
-		if p.Prepare != "" {
-			commands = "`" + p.Prepare + "` once, then " + commands
-		}
-		said = append(said, fmt.Sprintf("%s, in %s: %s", p.Name, filepath.Join(dir, filepath.FromSlash(p.Within)), commands))
+		said = append(said, fmt.Sprintf("%s, in %s: `%s`", p.Name, filepath.Join(dir, filepath.FromSlash(p.Within)), p.Start))
 	}
 	return said
 }

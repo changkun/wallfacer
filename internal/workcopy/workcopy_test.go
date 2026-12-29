@@ -555,6 +555,32 @@ func TestPutAway_AndBack(t *testing.T) {
 	same(t, "what is changed after nothing was", git(t, c.Dir, "status", "--porcelain"), "")
 }
 
+// What was noted about the files does not hold for those that are written in their place.
+func TestNote_GoesWithTheFiles(t *testing.T) {
+	c := aCopy(t, aFolder(t), "one")
+	is := func(when, want string) {
+		t.Helper()
+		note, err := workcopy.Note(t.Context(), c.Dir)
+		must(t, err)
+		same(t, when, string(note), want)
+	}
+	is("a new copy", "")
+	must(t, workcopy.SetNote(t.Context(), c.Dir, []byte("first")))
+	must(t, workcopy.SetNote(t.Context(), c.Dir, []byte("second")))
+	must(t, os.Remove(filepath.Join(c.Dir, ".git")))
+	must(t, c.Open(t.Context()))
+	is("linked again", "second")
+	same(t, "what is changed", git(t, c.Dir, "status", "--porcelain"), "")
+
+	must(t, c.PutAway(t.Context(), t.TempDir()))
+	must(t, c.Open(t.Context()))
+	is("written again", "")
+	must(t, workcopy.SetNote(t.Context(), c.Dir, []byte("third")))
+	must(t, os.RemoveAll(c.Dir)) // by hand
+	must(t, c.Open(t.Context()))
+	is("written again after somebody deleted them", "")
+}
+
 func TestOpen_UsesWhatWasSavedOnce(t *testing.T) {
 	c := aCopy(t, aFolder(t), "one")
 	write(t, c.Dir, "a.txt", "saved\n")

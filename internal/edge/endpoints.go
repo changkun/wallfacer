@@ -204,6 +204,7 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"GetRecord":            {board: (*handler.Board).GetRecord},
 		"GetCommit":            {board: (*handler.Board).GetCommit},
 		"GetRuleHolders":       {board: (*handler.Board).GetRuleHolders},
+		"FindHooks":            {board: (*handler.Board).FindHooks, needsFolder: true},
 		// The app of a task, which runs on this computer.
 		"FindPrograms":  {board: (*handler.Board).FindPrograms, needsFolder: true},
 		"StartPreview":  {board: (*handler.Board).StartPreview, needsFolder: true},

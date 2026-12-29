@@ -5,6 +5,8 @@ package handler_test
 
 import (
 	"net/http"
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -52,6 +54,26 @@ func TestHooks_OfAWorkspaceAndOfOneRepository(t *testing.T) {
 		wantReply(t, a.do(http.MethodPut, "/api/workspaces/"+a.ws, body), http.StatusUnprocessableEntity, code)
 	}
 	want(put(`{}`), all, none)
+}
+
+func TestHooks_ThatTheRepositoriesCallFor(t *testing.T) {
+	t.Parallel()
+	folder := t.TempDir()
+	must(t, os.WriteFile(filepath.Join(folder, "package.json"), []byte("{}"), 0o600))
+	must(t, os.WriteFile(filepath.Join(folder, "yarn.lock"), nil, 0o600))
+	a := newManagedAPI(t, folder)
+	rec := a.do(http.MethodGet, "/hooks/proposals", "")
+	wantReply(t, rec, http.StatusOK, "")
+	found := decode[struct {
+		Hooks []hooks.Found `json:"hooks"`
+	}](t, rec).Hooks
+	if len(found) != 1 || found[0].File != "yarn.lock" {
+		t.Fatalf("found %+v", found)
+	}
+	// It can be saved as it is.
+	wantReply(t, a.do(http.MethodPut, "/api/workspaces/"+a.ws, toJSON(t, map[string]any{
+		"hooks": hooks.Hooks{found[0].Moment: {found[0].Hook}},
+	})), http.StatusOK, `"again":["yarn.lock"]`)
 }
 
 func TestHookOutput_OfARunThatHasEnded(t *testing.T) {

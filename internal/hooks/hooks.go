@@ -12,10 +12,13 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
+	"os"
 	"path"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -31,6 +34,9 @@ type Moment string
 
 // The moments, in the order of a task.
 const (
+	// Made is when a working copy has its files and no agent has begun in it. A hook makes the
+	// copy ready to work in, such as by installing packages.
+	Made Moment = "made"
 	// Done is when the agent has finished its turn and the work waits for its person. A hook
 	// sees the files as they are, committed or not, and what it changes is part of the work.
 	Done Moment = "done"
@@ -41,6 +47,7 @@ const (
 
 // usualLimits has each moment, with how long a hook may take there when nothing is set.
 var usualLimits = map[Moment]time.Duration{
+	Made:    15 * time.Minute,
 	Done:    30 * time.Minute,
 	Landing: 30 * time.Minute,
 }
@@ -84,6 +91,9 @@ type Hook struct {
 	Within string `json:"within,omitempty"`
 	// Windows is the command there, where it is another one.
 	Windows string `json:"windows,omitempty"`
+	// Again are files of the repository, with slashes. At Made, the hook runs again in a copy
+	// where one of them has changed, such as a lock file.
+	Again []string `json:"again,omitempty"`
 	// Minutes is how long the hook may take. 0 is the usual limit.
 	Minutes int `json:"minutes,omitzero"`
 }
@@ -136,13 +146,29 @@ func (h Hook) Limit(at Moment) time.Duration {
 	return cmp.Or(time.Duration(h.Minutes)*time.Minute, usualLimits[at])
 }
 
+// Seen returns what tells the files of Again as they are in dir from how they were at another
+// time.
+func (h Hook) Seen(dir string) (string, error) {
+	sum := sha256.New()
+	for _, name := range h.Again {
+		content, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(name)))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return "", fmt.Errorf("read whether a file has changed: %w", err)
+		}
+		fmt.Fprintf(sum, "%s %t %d\n%s", name, err == nil, len(content), content)
+	}
+	return hex.EncodeToString(sum.Sum(nil)[:8]), nil
+}
+
 // The reasons why hooks are not taken.
 var (
 	ErrMoment  = errors.New("there is no such moment")
 	ErrRun     = errors.New("a hook has no command and no instruction")
 	ErrBoth    = errors.New("a hook has a command and an instruction")
+	ErrAsk     = errors.New("a hook has an instruction before an agent can work")
 	ErrChanges = errors.New("a hook changes files when it is too late for that")
 	ErrWithin  = errors.New("a hook runs outside of its repository")
+	ErrAgain   = errors.New("a hook runs again for a file outside of its repository")
 	ErrMinutes = errors.New("a hook has a limit that cannot be kept")
 	ErrMany    = errors.New("a moment has too many hooks")
 )
@@ -162,7 +188,11 @@ func (h Hooks) Tidy() (Hooks, error) {
 		tidy[moment] = make([]Hook, 0, len(list))
 		for at, hook := range list {
 			hook, err := hook.tidy()
-			if err == nil && hook.Changes && moment == Landing {
+			switch {
+			case err != nil:
+			case hook.Kind() == Instruction && moment == Made:
+				err = ErrAsk
+			case hook.Changes && moment == Landing:
 				err = ErrChanges
 			}
 			if err != nil {
@@ -181,10 +211,15 @@ func (h Hook) tidy() (Hook, error) {
 	}
 	h.Within = path.Clean(filepath.ToSlash(strings.TrimSpace(h.Within)))
 	if h.Kind() == Instruction {
-		h.Within, h.Windows = ".", ""
+		h.Within, h.Windows, h.Again = ".", "", nil
 	} else {
 		h.Model, h.Changes = "", false
 	}
+	h.Again = slices.Clone(h.Again)
+	for at, name := range h.Again {
+		h.Again[at] = path.Clean(filepath.ToSlash(strings.TrimSpace(name)))
+	}
+	h.Again = slices.DeleteFunc(h.Again, func(name string) bool { return name == "." }) // an empty one
 	switch {
 	case h.Run == "" && h.Ask == "":
 		return h, ErrRun
@@ -192,6 +227,8 @@ func (h Hook) tidy() (Hook, error) {
 		return h, ErrBoth
 	case !filepath.IsLocal(filepath.FromSlash(h.Within)):
 		return h, ErrWithin
+	case slices.ContainsFunc(h.Again, func(name string) bool { return !filepath.IsLocal(filepath.FromSlash(name)) }):
+		return h, ErrAgain
 	case h.Minutes < 0 || h.Minutes > mostMinutes:
 		return h, ErrMinutes
 	}
@@ -208,10 +245,14 @@ var (
 		"Enter a command or an instruction.")
 	failBoth = failure.New(http.StatusUnprocessableEntity, "hook_command_and_instruction",
 		"Enter a command or an instruction, not both.")
+	failAsk = failure.New(http.StatusUnprocessableEntity, "hook_instruction_too_early",
+		"An agent cannot work at this moment. Enter a command.")
 	failChanges = failure.New(http.StatusUnprocessableEntity, "hook_changes_too_late",
 		"An agent cannot change files at this moment.")
 	failWithin = failure.New(http.StatusUnprocessableEntity, "hook_outside_repository",
 		"The folder must be inside the repository.")
+	failAgain = failure.New(http.StatusUnprocessableEntity, "hook_file_outside_repository",
+		"The files must be inside the repository.")
 	failMinutes = failure.New(http.StatusUnprocessableEntity, "hook_minutes_invalid",
 		fmt.Sprintf("Enter a time limit between 1 and %d minutes.", mostMinutes))
 	failMany = failure.New(http.StatusUnprocessableEntity, "hooks_too_many",
@@ -222,7 +263,7 @@ var (
 // err is about something else.
 func Failure(err error) (failure.Failure, bool) {
 	for reason, answer := range map[error]failure.Failure{
-		ErrMoment: failMoment, ErrRun: failRun, ErrBoth: failBoth, ErrChanges: failChanges, ErrWithin: failWithin, ErrMinutes: failMinutes, ErrMany: failMany,
+		ErrMoment: failMoment, ErrRun: failRun, ErrBoth: failBoth, ErrAsk: failAsk, ErrChanges: failChanges, ErrWithin: failWithin, ErrAgain: failAgain, ErrMinutes: failMinutes, ErrMany: failMany,
 	} {
 		if errors.Is(err, reason) {
 			return answer, true

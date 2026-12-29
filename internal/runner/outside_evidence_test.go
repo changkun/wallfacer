@@ -284,14 +284,14 @@ func TestEdge_ThePrograms(t *testing.T) {
 	b, mgr, _ := newManagedBench(t, repo, among(rule{Match: "", Replies: []reply{says("ok")}}))
 	for _, ws := range mgr.Opened() {
 		if _, err := mgr.Update(ws.WorkspaceID, func(w *workspace.Workspace) error {
-			w.Programs = []preview.Program{{Name: "web", Folder: repo, Within: "site", Prepare: "npm ci", Start: "npm run dev -- --port {port}"}}
+			w.Programs = []preview.Program{{Name: "web", Folder: repo, Within: "site", Start: "npm run dev -- --port {port}"}}
 			return nil
 		}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
-	want := "- web, in " + filepath.Join(task.WorktreePaths[repo], "site") + ": `npm ci` once, then `npm run dev -- --port {port}`"
+	want := "- web, in " + filepath.Join(task.WorktreePaths[repo], "site") + ": `npm run dev -- --port {port}`"
 	if told := b.told(0); !strings.Contains(told, want) {
 		t.Errorf("the agent is told %q, want %q in it", told, want)
 	}

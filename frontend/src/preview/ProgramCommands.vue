@@ -23,8 +23,7 @@ const placed = (p: AppProgram) => workspace.folders.length > 1 || props.programs
         <span v-if="files">from {{ files[i] }}</span>
         <span v-if="p.variables">with {{ p.variables }}</span>
       </p>
-      <p v-if="p.prepare" title="Runs once in each working copy"><span class="programs__first">Setup</span> <code>{{ p.prepare }}</code></p>
-      <p><span v-if="p.prepare" class="programs__first">Start</span> <code>{{ p.start }}</code></p>
+      <p><code>{{ p.start }}</code></p>
     </li>
   </ul>
 </template>
@@ -52,11 +51,6 @@ const placed = (p: AppProgram) => workspace.folders.length > 1 || props.programs
 .programs__where > strong {
   color: var(--ink);
   font-weight: var(--fw-medium);
-}
-.programs__first {
-  display: inline-block;
-  width: 36px;
-  color: var(--ink-3);
 }
 .programs code {
   overflow-wrap: anywhere;

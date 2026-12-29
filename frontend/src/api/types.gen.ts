@@ -247,8 +247,6 @@ export interface AppProgram {
    */
   folder: string;
   within: string;
-  /** Prepare runs before the first start in each copy of the folder, or is empty. */
-  prepare: string;
   start: string;
   /**
    * Variables is a file with variables for the program, or empty. A path that is not
@@ -1367,7 +1365,7 @@ export interface ExecutionEnvironment {
 }
 
 /** FailureCategory identifies the root cause of a task failure. */
-export type FailureCategory = 'agent_error' | 'budget_exceeded' | 'commit_error' | 'container_crash' | 'model_credential_missing' | 'silent' | 'stopped' | 'sync_error' | 'timeout' | 'unknown' | 'worktree_setup';
+export type FailureCategory = 'agent_error' | 'budget_exceeded' | 'commit_error' | 'container_crash' | 'hook' | 'model_credential_missing' | 'silent' | 'stopped' | 'sync_error' | 'timeout' | 'unknown' | 'worktree_setup';
 
 export interface FileChanged {
   path: string;
@@ -1447,6 +1445,24 @@ export interface FolderGit {
 /** Events of the two streams. */
 export interface FoldersChanged {
   paths: string[];
+}
+
+/**
+ * A Found is a hook that the files of a repository call for. It runs only after a person has
+ * taken it.
+ */
+export interface FoundHook {
+  moment: HookMoment;
+  /** the repository */
+  folder: string;
+  hook: Hook;
+  /** that calls for it, below the repository, with slashes */
+  file: string;
+}
+
+/** foundHooks has the hooks that the files of a workspace call for. */
+export interface FoundHooks {
+  hooks: FoundHook[];
 }
 
 /**
@@ -1616,6 +1632,11 @@ export interface Hook {
   within?: string;
   /** Windows is the command there, where it is another one. */
   windows?: string;
+  /**
+   * Again are files of the repository, with slashes. At Made, the hook runs again in a copy
+   * where one of them has changed, such as a lock file.
+   */
+  again?: string[];
   /** Minutes is how long the hook may take. 0 is the usual limit. */
   minutes?: number;
 }
@@ -1633,7 +1654,7 @@ export interface HookAnswer {
 export type HookKind = 'command' | 'instruction';
 
 /** Moment is a point in the life of a task at which hooks run. */
-export type HookMoment = 'done' | 'landing';
+export type HookMoment = 'done' | 'landing' | 'made';
 
 /** Outcome is how a run of a hook has ended. */
 export type HookOutcome = 'failed' | 'impossible' | 'passed' | 'stopped';

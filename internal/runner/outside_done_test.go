@@ -192,6 +192,32 @@ func TestDone_AFormatterChangesTheWork(t *testing.T) {
 	}
 }
 
+// The copy is made ready again when the agent has changed what it was made ready from.
+func TestDone_InACopyThatIsReady(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	command, ran := tracing(t, repo, "test $1 = unit || test ! -e wrong.txt")
+	wrong := edits("done", "wrong.txt", "")
+	wrong.Files["packages.lock"] = "2"
+	right := edits("mended", "packages.lock", "3")
+	right.Git = [][]string{{"clean", "-fq", "wrong.txt"}}
+	b := whenDone(t, nil, nil, []reply{edits("done", "work.txt", "new"), wrong, right}, repo)
+	b.set(func(w *workspace.Workspace) {
+		w.Hooks = hooks.Hooks{hooks.Made: {{Run: command + " install", Again: []string{"packages.lock"}}}, hooks.Done: {{Run: command + " unit"}}}
+	})
+	task := b.run(b.begin())
+	if wantWaits(t, task, command+" install: passed, "+command+" unit: passed"); ran() != "install,unit" {
+		t.Errorf("ran %s", ran())
+	}
+	task = b.tell(task, "use the new package")
+	if wantWaits(t, task, command+" install: passed, "+command+" unit: passed"); ran() != "install,unit,install,install,unit" {
+		t.Errorf("ran %s, want no test in a copy that is not ready", ran())
+	}
+	if told := b.told(2); !strings.Contains(told, "gets the working copy of") || !strings.Contains(told, "it does not pass") {
+		t.Errorf("the agent is told %q", told)
+	}
+}
+
 // Hooks run where the task has changed something, each with the list of its folder.
 func TestDone_InTheFoldersThatHaveChanged(t *testing.T) {
 	t.Parallel()

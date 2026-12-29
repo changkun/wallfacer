@@ -43,6 +43,7 @@ export const FAILURE: Record<FailureCategory, string> = {
   stopped: 'Stopped',
   silent: 'The agent did not respond',
   worktree_setup: 'The working copy could not be set up',
+  hook: 'A hook failed',
   container_crash: 'The agent stopped unexpectedly',
   agent_error: 'The agent reported an error',
   sync_error: 'Could not update from the base branch',
@@ -52,7 +53,7 @@ export const FAILURE: Record<FailureCategory, string> = {
 };
 
 /** When a hook runs, in the order of a task. */
-export const HOOK_MOMENT: Record<HookMoment, string> = { landing: 'Before merging' };
+export const HOOK_MOMENT: Record<HookMoment, string> = { made: 'After checkout', landing: 'Before merging' };
 
 /** What is done with accepted work until it is on its branch. */
 export const LANDING_STEP: Record<LandingStep, string> = {
@@ -83,12 +84,12 @@ export const LANDING_PROBLEM: Record<LandingProblem, string> = {
 
 /** How far a program of a preview is. */
 export const PREVIEW_PHASE: Record<PreviewPhase, string> = {
-  preparing: 'Setting up', starting: 'Starting', running: 'Running', ended: 'Exited',
+  preparing: 'Running hooks', starting: 'Starting', running: 'Running', ended: 'Exited',
 };
 
 /** Why a program of a preview does not run any more. */
 export const PREVIEW_END: Record<PreviewEnd, string> = {
-  itself: 'Exited', preparing: 'Setup exited', not_started: 'Could not start', time: 'Stopped after 8 hours',
+  itself: 'Exited', preparing: 'Hook failed', not_started: 'Could not start', time: 'Stopped after 8 hours',
 };
 
 export const ACTIVITY: Record<SandboxActivity, string> = {

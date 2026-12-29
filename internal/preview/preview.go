@@ -8,9 +8,10 @@ package preview
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
-	"maps"
+	"io"
 	"net/url"
 	"path/filepath"
 	"slices"
@@ -53,7 +54,7 @@ type End string
 // The ends of a program.
 const (
 	EndedItself     End = "itself"
-	EndedPreparing  End = "preparing"   // the command before the first start failed
+	EndedPreparing  End = "preparing"   // a command that runs before failed
 	EndedNotStarted End = "not_started" // there was nothing to run, or nowhere
 	EndedTime       End = "time"        // it ran as long as one may
 )
@@ -90,21 +91,13 @@ type Key struct {
 	Of        string // the id of a task, or Folder
 }
 
-// Preparation is when the commands before the first start run.
-type Preparation int
-
-// The answers to it.
-const (
-	PrepareOnce  Preparation = iota // where they have not run yet
-	PrepareAgain                    // also where they have
-	PrepareNever                    // the person has prepared the folder
-)
-
 // An App is what a preview starts.
 type App struct {
 	Label    string // for the person, when others run already
 	Programs []Place
-	Prepare  Preparation
+	// Prepare makes the folders ready before the programs start, or is nil. What it prints is
+	// shown with each of them. When it fails, none starts.
+	Prepare func(ctx context.Context, out io.Writer) error
 }
 
 var (
@@ -126,15 +119,11 @@ func (e *FullError) Error() string {
 type Previews struct {
 	changed *pubsub.Hub[struct{}]
 
-	mu       sync.Mutex
-	open     map[Key]*preview
-	prepared map[preparation]bool
-	avoid    []int // ports where no page of a preview is
-	closed   bool
+	mu     sync.Mutex
+	open   map[Key]*preview
+	avoid  []int // ports where no page of a preview is
+	closed bool
 }
-
-// preparation is a command that ran in a folder.
-type preparation struct{ dir, command string }
 
 // preview is one from its start to its end. Another start for the same key makes another
 // one.
@@ -157,7 +146,7 @@ func (v *preview) end() {
 func New() *Previews {
 	return &Previews{
 		changed: pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0)),
-		open:    map[Key]*preview{}, prepared: map[preparation]bool{},
+		open:    map[Key]*preview{},
 	}
 }
 
@@ -269,9 +258,6 @@ func (p *Previews) RunsIn(dir string) bool {
 // deleted, and returns when nothing uses it any more.
 func (p *Previews) StopIn(dir string) {
 	p.endAll(func(v *preview) bool { return v.isIn(dir) })
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	maps.DeleteFunc(p.prepared, func(done preparation, _ bool) bool { return isIn(done.dir, dir) })
 }
 
 // Close ends all previews, and no other starts.

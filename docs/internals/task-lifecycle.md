@@ -76,7 +76,7 @@ A run has no limit of time, cost or tokens. Two things end the agents of a run f
 
 ### Before the Agent Starts
 
-The runner makes sure that the task has a working copy of every folder of its workspace. [Worktrees & Git](git-worktrees.md) explains how it is created and repaired. When that fails, the task fails with `worktree_setup`. Then it opens the [folder of the task](#the-folder-of-a-task), and a goroutine keeps that folder up to date as long as the run lasts (`mail` in `mail.go`).
+The runner makes sure that the task has a working copy of every folder of its workspace. [Worktrees & Git](git-worktrees.md) explains how it is created and repaired. When that fails, the task fails with `worktree_setup`. The [hooks](hooks.md#before-an-agent-works) that get a working copy ready run where the copy has not had them, and the task fails with `hook` when they do not pass. Then it opens the [folder of the task](#the-folder-of-a-task), and a goroutine keeps that folder up to date as long as the run lasts (`mail` in `mail.go`).
 
 ### One Turn
 
@@ -203,6 +203,7 @@ A failed task has a category that says why. It decides whether a retry can help.
 | `silent` | The agent printed nothing for two hours. The task is `waiting`, with this as the reason. |
 | `stopped` | A person has stopped the agent. The task is `waiting`, with this as the reason. |
 | `worktree_setup` | No working copy could be made, or it was gone after a restart. |
+| `hook` | A [hook](hooks.md#before-an-agent-works) could not get the working copy ready. |
 | `container_crash` | The program of the agent ended with an error code or without output. |
 | `agent_error` | The agent reported an error itself. |
 | `sync_error` | The working copy could not be updated. |
@@ -250,7 +251,7 @@ Each task has a folder `.task` beside its working copies, whose path the agent g
 | `board.json` | the tasks of its project, and the names of the others |
 | `inbox/` | the messages to this task, one file each. One that is taken back before it is read goes |
 | `outbox/` | what the agent writes to other tasks. A file goes when it is sent |
-| `hooks/` | all that a [hook](hooks.md#before-work-lands) has printed that failed, one file each. It is there when the agent hears of it |
+| `hooks/` | all that a [hook](hooks.md) has printed that failed, one file each. It is there when the agent hears of it |
 | `budget.md` | what is used of the [budget](#the-budget), when the task has one |
 | `evidence/` | what the agent shows for its [requirements](#evidence), and what it has shown before. `requirements.md` in it has those that are given, when they are too long for a prompt |
 

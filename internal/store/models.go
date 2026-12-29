@@ -207,6 +207,9 @@ const (
 	// FailureCategoryStopped marks a task whose person has ended the turn of its agent. It is
 	// set as soon as they ask for it, so also while the agent still ends.
 	FailureCategoryStopped FailureCategory = "stopped"
+	// FailureCategoryHook marks a task of which a hook has not passed that has to before an
+	// agent can work. The same command would fail again, so it is not retried by itself.
+	FailureCategoryHook    FailureCategory = "hook"
 	FailureCategoryUnknown FailureCategory = "unknown"
 )
 
@@ -224,6 +227,7 @@ func ParseFailureCategory(raw string) (FailureCategory, bool) {
 		FailureCategoryModelCredential,
 		FailureCategorySilent,
 		FailureCategoryStopped,
+		FailureCategoryHook,
 		FailureCategoryUnknown:
 		return category, true
 	default:

@@ -319,7 +319,7 @@ function, which moves from `internal/preview/proposal.go` to `internal/hooks`.
 ## Screens
 
 **Settings of the workspace**, section *Hooks*, in place of the check in *Shipping* and the preparation in *How
-the app starts*. Four rows: *Before the agent starts*, *When the agent is done*, *Before it lands*, *After it
+the app starts*. Four rows: *After checkout*, *When the agent is done*, *Before it lands*, *After it
 landed*. Each has its hooks as chips and a `+`; the third also has the switch *Review*. A suggestion is a grey
 chip that one press takes. With several repositories a menu chooses all or one. Hooks of a repository have its
 glyph and are not edited here. Until they are confirmed the row has *Read and allow*, which opens a part of the
@@ -349,7 +349,7 @@ title, summary and commit message, each with a choice of its own.
 | Today | Afterwards |
 |---|---|
 | `Check` of `Shipping` and `ShippingOf` | A command at `landing`, for the workspace or as an exception |
-| `Program.Prepare` | A command at `made`, once if several programs have it. It now runs for each task, which one notice says. A preview runs `made` itself when its copy has not had it |
+| `Program.Prepare` | A command at `made`, once if several programs have it. It now runs for each task. No notice says so, because no released version had a setup command. A preview runs `made` itself when its copy has not had it |
 | `Autotest` or `Review` on | Review on |
 | `Autosubmit` | Accepts when the agent ended normally, the hooks of `done` passed on these files and the evidence is complete |
 | `implement-and-check` as a default, in a routine or a task | `implement`; Review on for the workspace if it was the default |
@@ -390,7 +390,7 @@ request.
 | Step | What | Needs |
 |---|---|---|
 | 1. The base (done) | `internal/hooks`, `HookRun`, output files; commands at `landing` in place of `Check`; the section *Hooks* with this row | |
-| 2. `made` | In place of `Prepare`; `Again`; copies that were put away; proposals | 1 |
+| 2. `made` (done) | In place of `Prepare`; `Again`; copies that were put away; the proposals for `made` | 1 |
 | 3. `done` | Commands and instructions, rounds, the message to the agent, *Checks* in the open task and on the card | 1 |
 | 4. Evidence | Done. Template, folder and the way for Cursor, storage, *Requirements*, the field of the form | |
 | 5. Review | The hook, the rule, *Submit*; Testing goes with its switches, routes and settings; the page Agents, Settings › Models | 3, 4 |

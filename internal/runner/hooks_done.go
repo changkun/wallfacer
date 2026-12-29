@@ -5,17 +5,16 @@ package runner
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
 	"slices"
-	"strings"
-
-	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/gittree"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -72,6 +71,9 @@ type verdict struct {
 	open     bool     // a hook has not passed, and nothing new is known about it
 }
 
+// holds reports whether the work is not ready.
+func (v *verdict) holds() bool { return len(v.failures) > 0 || v.open }
+
 func (v *verdict) Error() string {
 	return fmt.Sprintf("%d hooks have failed", len(v.failures))
 }
@@ -83,28 +85,33 @@ func (x *taskRun) atDone(ctx context.Context, err error) error {
 	if err != nil || x.history != nil || x.broken != nil || x.shows.pauses || x.isNeeded() {
 		return err
 	}
-	// While hooks run, whoever stops the agents of the task stops them.
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	_, leave := x.r.working.join(x.id, &workingAgent{stop: cancel})
-	defer leave()
+	return x.whileJoined(ctx, x.lookOver)
+}
+
+// lookOver runs the hooks. The error is a [*verdict] unless all have passed.
+func (x *taskRun) lookOver(ctx context.Context) error {
 	if x.r.isStopped(x.id) {
 		return nil
 	}
-
 	task, err := x.read()
 	if err != nil {
 		return err
 	}
 	all := x.r.hooksOf(ctx, task, hooks.Done)
 	x.forgetOthers(task, all)
-	v, err := x.judge(ctx, all)
-	switch {
-	case err != nil:
-		return err
-	case len(v.failures) > 0 || v.open:
-		return v
-	case len(all) > 0 || task.HookRounds > 0:
+	if len(all) > 0 {
+		v, err := x.getReady(ctx)
+		if err == nil && !v.holds() {
+			v, err = x.judge(ctx, all)
+		}
+		if err != nil {
+			return err
+		}
+		if v.holds() {
+			return v
+		}
+	}
+	if len(all) > 0 || task.HookRounds > 0 {
 		x.check("that the hooks have passed", x.store.HooksPassed(x.ctx, x.id))
 	}
 	return nil
@@ -122,13 +129,38 @@ func (x *taskRun) forgetOthers(task *store.Task, these []due) {
 	x.check("which hooks there are", x.store.KeepHooks(x.ctx, x.id, hooks.Done, keep))
 }
 
+// getReady runs the hooks that make the working copies ready again whose files the agent has
+// changed, such as the list of packages. The error is that the task stays as it is.
+func (x *taskRun) getReady(ctx context.Context) (*verdict, error) {
+	err := making{taskRecord: x.taskRecord, r: x.r, tidy: x.takeBack, beside: io.Discard}.run(ctx)
+	if x.staysAsItIs() {
+		return nil, errStopped
+	}
+	failed, ok := errors.AsType[*notReady](err)
+	switch {
+	case err == nil:
+		return &verdict{}, nil
+	case ok && failed.Outcome == hooks.Failed:
+		return &verdict{failures: []string{x.sayNotReady(failed)}}, nil
+	case ctx.Err() == nil:
+		x.note(err.Error())
+	}
+	return &verdict{open: true}, nil
+}
+
+// staysAsItIs reports whether the task was cancelled or the server ends, so that nothing
+// follows from what its hooks come to.
+func (x *taskRun) staysAsItIs() bool {
+	return x.r.isCancelled(x.id) || x.r.shutdownCtx.Err() != nil
+}
+
 // judge runs the hooks one after the other, all of them unless somebody stops one. The error is
 // that the task is cancelled or the server ends: then the task stays as it is.
 func (x *taskRun) judge(ctx context.Context, all []due) (*verdict, error) {
 	v := &verdict{}
 	for _, d := range all {
 		end, err := x.runDue(ctx, d)
-		if x.r.isCancelled(x.id) || x.r.shutdownCtx.Err() != nil {
+		if x.staysAsItIs() {
 			return nil, errStopped
 		}
 		switch {
@@ -179,8 +211,12 @@ func (x *taskRun) knows(task *store.Task, run store.HookRun) (hooks.Outcome, boo
 		return hooks.Passed, true
 	}
 	last, ran := task.HookOn(run)
-	told := slices.ContainsFunc(x.given, func(m store.Message) bool { return m.About == store.AboutCheck })
-	return last.Outcome, ran && (last.Outcome == hooks.Impossible || last.Outcome == hooks.Failed && !told)
+	return last.Outcome, ran && (last.Outcome == hooks.Impossible || last.Outcome == hooks.Failed && !x.wasTold())
+}
+
+// wasTold reports whether the agent works on what hooks had against its work.
+func (x *taskRun) wasTold() bool {
+	return slices.ContainsFunc(x.given, func(m store.Message) bool { return m.About == store.AboutCheck })
 }
 
 func (x *taskRun) command(ctx context.Context, task *store.Task, d due, run store.HookRun) (hookEnd, error) {
@@ -194,6 +230,7 @@ func (x *taskRun) command(ctx context.Context, task *store.Task, d due, run stor
 		return hookEnd{HookEnd: store.HookEnd{Outcome: hooks.Stopped}}, nil
 	}
 	defer giveBack()
+	defer x.span("hook", d.Label())()
 	return x.r.keepHook(x.taskRecord, run, func(live io.Writer) hookEnd {
 		ctx, cancel := context.WithTimeout(ctx, d.Limit(hooks.Done))
 		defer cancel()
@@ -245,12 +282,13 @@ func (x *taskRun) hookChanged(hook hooks.Hook, before trees) trees {
 	}
 	var files []string
 	for _, folder := range slices.Sorted(maps.Keys(now)) {
-		out, err := cmdexec.Git(copies[folder], "diff", "--name-only", "--no-renames", "-z", before[folder], now[folder]).WithContext(x.ctx).Output()
+		changed, added, err := gittree.Changes(x.ctx, copies[folder], before[folder], now[folder])
 		if err != nil {
 			logger.Runner.Warn("the history names not all files that a hook has changed", "task", x.id, "folder", folder, "error", err)
 		}
-		files = append(files, strings.FieldsFunc(out, func(r rune) bool { return r == 0 })...)
+		files = append(append(files, changed...), added...)
 	}
+	slices.Sort(files)
 	x.note(fmt.Sprintf("`%s` changed %s.", hook.Label(), few(files)))
 	if x.judged != nil {
 		x.workChanged()
