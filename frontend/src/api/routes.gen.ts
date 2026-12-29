@@ -57,6 +57,7 @@ import type {
   FolderGit,
   FoundHooks,
   FoundPrograms,
+  FreedStorage,
   GitBranch,
   GitBranches,
   GitHubConnection,
@@ -2018,13 +2019,13 @@ export interface Routes {
   'POST /api/backup': {
     answer: BackupSettings;
   };
-  /** What the working copies of the tasks take on the disk, the largest first. */
+  /** What the working copies of the tasks take on the disk, and how many tasks have files that can be deleted now. */
   'GET /api/storage': {
     answer: Storage;
   };
-  /** Delete the files of the working copies of a task until something needs them again. What it has changed is kept. */
-  'DELETE /api/storage/{id}': {
-    answer: Saved;
+  /** Delete the files of all working copies that nothing works with, until something needs them again. What the tasks have changed is kept. */
+  'DELETE /api/storage': {
+    answer: FreedStorage;
   };
   /** The connection to GitHub: whether an app is set, the connected account, and the code that waits for the person. */
   'GET /api/github': {

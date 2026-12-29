@@ -31,7 +31,7 @@ its own name.
 |---|---|
 | Preferences | Execution, Models, Appearance, Notifications, Recording |
 | the name of the workspace | General, Hooks, Shipping, Team, Linear teams, [Analytics](secondary-screens.md#analytics) |
-| System | Connections, Organizations, Devices, Storage, Backup, About |
+| System | Connections, Organizations, Devices, This computer |
 
 Where the page is narrower than 620px, the list and a page take turns: the address without a
 page has the list, and a page has the way back to it in the bar. A page is hidden and not taken
@@ -39,7 +39,8 @@ away meanwhile, so text that was typed is still there.
 
 The address names the open page (`?tab=`). Beside the list, one without a page opens the first,
 and so does an unknown name. `harness` and `sandbox`, earlier names of Models, still open it.
-`github`, `linear` and `calendars` lead to their rows on Connections. Each name in the list is a link, so the way
+`github`, `linear` and `calendars` lead to their rows on Connections, and `storage`, `backup` and
+`about` to their cards on This computer. Each name in the list is a link, so the way
 back in the browser leads to the page before. A page that was opened stays alive while another
 is looked at, so text that was typed is still there. Analytics is the exception: nothing is
 typed there, and its numbers are counted again at each look.
@@ -142,11 +143,19 @@ An account of the calendars has one menu for everything that is done to it, also
 asked whether events may be changed. Its calendars are a row each. A computer has one Apple
 Calendar, so its row has **Reconnect** and it is not offered a second time.
 
-## About
+## This computer
 
-The version, address, source and license, and what the server answers about the
-present: agents running, tasks by status, memory, and a row while the starting
-of agents is suspended.
+Three cards. **Storage** is one number and one button: what the working copies of all tasks take,
+and **Free space** for all that nothing uses. Files that nobody has used for 7 days go by
+themselves, so there is no list to work through. The button asks first, because what git ignores
+is lost.
+
+**Backup** has one row for the folder: a field while there is none, and the path after that.
+The command that puts a backup back is behind **Restore…** on the latest one, so it is not there
+before there is one.
+
+**Wallfacer** is the version, a newer one where there is one, the source and the license. The
+address is in the browser, and what the server is doing is on the board.
 
 ## Tests
 

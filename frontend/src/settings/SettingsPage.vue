@@ -11,9 +11,8 @@ import { useWorkspacesStore } from '../stores/workspaces';
 import EmptyPage from '../ui/EmptyPage.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import PageList from '../ui/PageList.vue';
-import AboutTab from './AboutTab.vue';
 import AppearanceTab from './AppearanceTab.vue';
-import BackupTab from './BackupTab.vue';
+import ComputerTab from './ComputerTab.vue';
 import ConnectionsTab from './ConnectionsTab.vue';
 import DevicesTab from './DevicesTab.vue';
 import ExecutionTab from './ExecutionTab.vue';
@@ -21,19 +20,21 @@ import ModelsTab from './ModelsTab.vue';
 import NotificationsTab from './NotificationsTab.vue';
 import OrganizationsTab from './OrganizationsTab.vue';
 import RecordingTab from './RecordingTab.vue';
-import StorageTab from './StorageTab.vue';
 import { isOfWorkspace, useWorkspacePages, WORKSPACE_PANELS } from './workspace/pages';
 
 const PANELS: Record<string, Component> = {
   execution: ExecutionTab, models: ModelsTab, appearance: AppearanceTab, notifications: NotificationsTab, analytics: AnalyticsTab,
   connections: ConnectionsTab, organizations: OrganizationsTab,
-  devices: DevicesTab, recording: RecordingTab, storage: StorageTab, backup: BackupTab, about: AboutTab,
+  devices: DevicesTab, recording: RecordingTab, computer: ComputerTab,
   ...WORKSPACE_PANELS,
 };
 /** Names that links from elsewhere may still use. */
 const EARLIER: Record<string, string> = { harness: 'models', sandbox: 'models' };
 /** What a page has of these names. A link to one leads to it there. */
-const PARTS: Record<string, string> = { github: 'connections', linear: 'connections', calendars: 'connections' };
+const PARTS: Record<string, string> = {
+  github: 'connections', linear: 'connections', calendars: 'connections',
+  storage: 'computer', backup: 'computer', about: 'computer',
+};
 
 const route = useRoute();
 const workspaces = useWorkspacesStore();
@@ -49,7 +50,7 @@ const groups = computed(() => [
     // The costs are known of the workspace on screen.
     entries: [...pages.value, ...(workspaces.isActive(workspace.value.id) ? [{ id: 'analytics', label: 'Analytics' }] : [])].map(entry),
   }] : []),
-  group('System', ['connections', 'Connections'], ['organizations', 'Organizations'], ['devices', 'Devices'], ['storage', 'Storage'], ['backup', 'Backup'], ['about', 'About']),
+  group('System', ['connections', 'Connections'], ['organizations', 'Organizations'], ['devices', 'Devices'], ['computer', 'This computer']),
 ]);
 
 const tab = computed(() => String(route.query.tab));
@@ -75,8 +76,8 @@ watch([() => route.hash, () => open.value?.id], async ([hash]) => {
     <!-- The list has the name of the workspace, and so has its first page. -->
     <PageFrame :title="listed ? '' : open?.label" :description="narrow && 'workspace' in about && open?.id !== 'workspace' ? name : undefined">
       <!-- Kept alive: what is typed on one page is still there after a look at another.
-           Analytics and Storage have nothing typed, and count again at each look. -->
-      <div v-if="open" class="settings-tab"><KeepAlive exclude="AnalyticsTab,StorageTab"><component :is="PANELS[open.id]" v-if="!listed" :key="'workspace' in about ? `${open.id} ${about.workspace!.id}` : open.id" v-bind="about" /></KeepAlive></div>
+           Analytics has nothing typed, and counts again at each look. -->
+      <div v-if="open" class="settings-tab"><KeepAlive exclude="AnalyticsTab"><component :is="PANELS[open.id]" v-if="!listed" :key="'workspace' in about ? `${open.id} ${about.workspace!.id}` : open.id" v-bind="about" /></KeepAlive></div>
       <WorkspacesProblem v-else-if="workspaces.error" />
       <EmptyPage v-else :line="named ? 'Workspace not found' : 'No workspace open'" />
     </PageFrame>

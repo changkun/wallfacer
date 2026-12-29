@@ -201,21 +201,15 @@ For **Service**, enter its address, the name of a model and your key. It can be 
 - **Language**: detected automatically. Choose one if everybody speaks the same language; short sentences are recognized better then.
 - **Keep**: until transcribed, for 7 or 30 days, or until deleted. A change applies to new recordings. Recordings without a transcript are always kept.
 
-### Storage
+### This computer
 
-What the working copy of each task takes, the largest first. A press on a row opens the task. **Free space** deletes the files of the copy; its changes are kept, and the files come back when the task goes on. This is done by itself after 7 days without use. See [The working copy of a task](workspaces.md#the-working-copy-of-a-task).
-
-### Backup
-
-Saves your tasks, notes, chats and settings in one file, when you press **Back up** and, with **Daily**, once a day. Both use the folder that you choose here. [Backup](backup.md) says what is in it and how to put it back.
-
-### About
-
-The version, the address of this server, the source and the license; and, as of now, how many agents run, the tasks of the workspace by status and the memory of the server. When starting agents keeps failing, it says so.
+- **Storage**: how much disk space the working copies of all tasks take. The files of a copy are deleted after 7 days without use. **Free space** deletes those of all copies that are not in use at once. The changes are kept, and the files come back when the task goes on. See [The working copy of a task](workspaces.md#the-working-copy-of-a-task).
+- **Backup**: saves your tasks, notes, chats and settings in one file, when you press **Back up** and, with **Daily**, once a day. Both use the folder that you choose here. [Backup](backup.md) says what is in it and how to put it back.
+- **Wallfacer**: the version, the source and the license.
 
 When there is a newer version, the page names it, with a link to what is new and the command that installs it. The menu at the bottom of the navigation then has a dot and the row **Update** with the version, which opens this page. Stop Wallfacer, run the command, and start Wallfacer again. On Windows, and when the program has another name than `wallfacer`, there is only the link: download the new version from that page and put it in the place of the old one.
 
-- **Updates**: Wallfacer asks GitHub when it starts and then once a day which version is the newest. It sends nothing about you, your computer or the version that you have. While this is off, it does not ask, and no newer version is shown. It is on unless you switch it off; `WALLFACER_LOOK_FOR_UPDATES`. A development build never asks.
+Wallfacer asks GitHub when it starts and then once a day which version is the newest. It sends nothing about you, your computer or the version that you have. `WALLFACER_LOOK_FOR_UPDATES=false` in the [settings file](#files-and-locations) ends that, and then no newer version is shown. A development build never asks.
 
 ## System prompt templates
 
