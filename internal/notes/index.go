@@ -14,6 +14,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/headline"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+	"latere.ai/x/wallfacer/internal/pkg/wordplace"
 )
 
 // IndexFile is the name of the file that lists the notes, for agents and for people who
@@ -81,7 +82,7 @@ func (f Folder) matches(n Note, words []string) bool {
 		return true
 	}
 	in := strings.ToLower(n.Title + "\n" + strings.Join(n.People, "\n") + "\n" + n.Text)
-	missing := slices.DeleteFunc(slices.Clone(words), func(w string) bool { return strings.Contains(in, w) })
+	missing := slices.DeleteFunc(slices.Clone(words), func(w string) bool { return wordplace.Index(in, w) >= 0 })
 	if len(missing) == 0 || !n.Transcript {
 		return len(missing) == 0
 	}
@@ -91,7 +92,7 @@ func (f Folder) matches(n Note, words []string) bool {
 		return false
 	}
 	said = strings.ToLower(said)
-	return !slices.ContainsFunc(missing, func(w string) bool { return !strings.Contains(said, w) })
+	return !slices.ContainsFunc(missing, func(w string) bool { return wordplace.Index(said, w) < 0 })
 }
 
 // index brings the list of the notes of a project up to date, with what people changed by

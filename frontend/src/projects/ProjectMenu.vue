@@ -3,6 +3,7 @@
 import { computed } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
+import MarkTile from '../ui/MarkTile.vue';
 import { mayChangeProject } from '../team/rights';
 import { useTeamStore } from '../team/team';
 import { ALL, useProjectsStore } from './projects';
@@ -32,6 +33,7 @@ function choose(id: string) {
 
 <template>
   <AppMenu :items="items" label="Projects" align="start" button-class="btn quiet project-menu" @select="choose">
+    <MarkTile v-if="projects.shown" :name="projects.shown.name" :size="14" />
     <span>{{ projects.shown?.name ?? 'All projects' }}</span><AppIcon name="chevron-down" :size="12" />
   </AppMenu>
 </template>

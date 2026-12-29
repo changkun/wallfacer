@@ -314,6 +314,11 @@ describe('what a component may set by itself', () => {
     expect([...css.matchAll(/\.row:has\([^{]*\{/g)].map(([on]) => on)).toEqual([]);
   });
 
+  it('a step and the file in it are as high as a finger on a phone', () => {
+    const css = read('src/steps/StepRow.vue');
+    for (const pressed of ['summary\\.step__line', '\\.step__file']) expect(css, pressed).toMatch(new RegExp(`\\n${pressed} \\{[^}]*min-height: [^;]*var\\(--touch\\)`));
+  });
+
   // On a phone a small control is drawn lower than a finger needs, and is pressed around it too.
   it('buttons, tabs and segments are drawn lower than a finger needs, and pressed 40px high', () => {
     const phone = (css: string) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/@media \(max-width: 860px\) \{([\s\S]*?\n)\}/g)].map((m) => m[1]!).join('\n');

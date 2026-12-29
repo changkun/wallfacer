@@ -42,10 +42,10 @@ The console opens in the browser at `http://localhost:8080`. `-addr :9090` choos
 
 The console opens on the [chat](chat.md). Ask something about your project, or press one of the lines below the field:
 
-- **Explain this project** says what it does, draws its parts and shows where to begin.
-- **Find a bug** looks for one that is real and says how it comes to it.
-- **What should I do next?** names three things that are worth doing, with the reason.
-- **Review my changes** is there when something is not committed yet.
+- **Explain project** says what it does, draws its parts and shows where to begin.
+- **Find bug** looks for one that is real and says how it comes to it.
+- **Next steps** names three things that are worth doing, with the reason.
+- **Review changes** is there when something is not committed yet.
 
 The names of files in an answer are links. When something should be changed, the agent proposes tasks below its answer. **Start** has an agent do one, in a copy of your project, and the line then says how far it is. Press it to look at the changes.
 
