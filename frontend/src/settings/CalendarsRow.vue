@@ -31,7 +31,7 @@ const state = computed(() => {
   const accounts = settings.data.value?.accounts;
   if (!accounts) return settings.error.value ? { look: 'state-warn', label: 'Not loaded' } : undefined;
   if (accounts.some((a) => a.problem)) return { look: 'state-warn', label: 'Not synced' };
-  return accounts.length ? { look: 'state-ok', label: 'Connected' } : { look: 'state-neutral', label: 'Not connected' };
+  return accounts.length ? { look: 'state-ok', label: 'Connected' } : undefined;
 });
 const note = computed(() => {
   const accounts = settings.data.value?.accounts ?? [];
@@ -47,7 +47,7 @@ const askedOf = (now: CalendarSettings, { id, kind }: CalendarSettings['accounts
 
 <template>
   <OpenRow v-model:open="open" name="Calendars" :note="note">
-    <template #icon><AppIcon class="calendars__icon" name="calendar" :size="20" /></template>
+    <template #icon><AppIcon class="calendars__icon" name="calendar" :size="18" /></template>
     <template #state><span v-if="state" class="state" :class="state.look">{{ state.label }}</span></template>
     <LoadState :of="settings" failed="The calendars could not be loaded." :lines="2">
       <template #default="{ value: now }">

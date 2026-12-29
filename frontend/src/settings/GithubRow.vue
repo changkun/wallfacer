@@ -25,7 +25,7 @@ const state = computed(() => {
   if (!now) return connection.error.value ? { look: 'state-warn', label: 'Not loaded' } : undefined;
   if (now.code) return { look: 'state-run', label: 'Connecting' };
   if (now.ended) return { look: 'state-warn', label: 'Expired' };
-  return now.login ? { look: 'state-ok', label: 'Connected' } : { look: 'state-neutral', label: 'Not connected' };
+  return now.login ? { look: 'state-ok', label: 'Connected' } : undefined;
 });
 
 // Only the server learns from GitHub that the code was entered.
@@ -50,7 +50,7 @@ const disconnecting = useAction(async () => { await forget(); after.value = 'dis
 
 <template>
   <OpenRow v-model:open="open" name="GitHub" :note="connection.data.value?.login && `@${connection.data.value.login}`">
-    <template #icon><LogoMark name="github" plain :size="20" /></template>
+    <template #icon><LogoMark name="github" plain :size="18" /></template>
     <template #state><span v-if="state" class="state" :class="state.look">{{ state.label }}</span></template>
     <LoadState :of="connection" failed="The GitHub connection could not be loaded." :lines="1">
       <template #default="{ value: now }">

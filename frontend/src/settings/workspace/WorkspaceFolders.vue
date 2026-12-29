@@ -32,14 +32,14 @@ function added() {
 <template>
   <SettingsCard title="Folders">
     <template #state>
-      <button ref="opener" type="button" class="icon-btn sm" aria-label="Add folder" title="Add folder" :aria-expanded="adding" @click="adding = !adding"><AppIcon name="add" :size="14" /></button>
+      <button ref="opener" type="button" class="icon-btn sm at-end" aria-label="Add folder" title="Add folder" :aria-expanded="adding" @click="adding = !adding"><AppIcon name="add" :size="14" /></button>
     </template>
     <div v-for="path in workspace.folders" :key="path" class="row folder">
       <AppIcon name="folder" :size="14" />
       <span class="folder__path path-line" :title="path">{{ shortPath(path) }}</span>
       <!-- A workspace keeps its last folder. -->
       <button
-        v-if="workspace.folders.length > 1" type="button" class="icon-btn sm" :aria-label="`Remove ${path}`" title="Remove" :disabled="busy('folders')"
+        v-if="workspace.folders.length > 1" type="button" class="icon-btn sm at-end" :aria-label="`Remove ${path}`" title="Remove" :disabled="busy('folders')"
         @click="kept(path) ? asking = path : remove(path)"
       ><AppIcon name="close" :size="13" /></button>
       <div v-if="asking === path" class="folder__ask" role="alert">
@@ -57,7 +57,7 @@ function added() {
 <style scoped>
 .folder {
   flex-wrap: wrap;
-  gap: 8px;
+  row-gap: 0;
 }
 .folder > svg {
   color: var(--ink-3);
@@ -73,7 +73,7 @@ function added() {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  padding-left: 22px;
+  padding: 0 0 6px calc(14px + var(--gap-inline));
   color: var(--ink-2);
   font-size: var(--fs-sm);
 }
