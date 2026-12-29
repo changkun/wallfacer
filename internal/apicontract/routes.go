@@ -1126,6 +1126,17 @@ var Routes = []Route{
 		Tags:        []string{"tasks"},
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/evidence", Name: "GetEvidence",
+		Description: "The requirements of a task and what its agents have shown for each: the name of a picture, or a command with what it has printed. One that was not checked has by=none. old is set when files have changed since.",
+		Tags:        []string{"tasks"},
+	},
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/evidence/{file}", Name: "ServeEvidence",
+		Description: "A picture that an agent has shown for a requirement.",
+		Tags:        []string{"tasks", "files"},
+		KeyInURL:    true,
+	},
+	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/comments", Name: "ListTaskComments",
 		Description: "The comments on what a task has changed, with where their lines are now.",
 		Tags:        []string{"comments"},
