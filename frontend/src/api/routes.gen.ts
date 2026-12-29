@@ -1498,7 +1498,7 @@ export interface Routes {
   'POST /tasks/{id}/stop': {
     answer: StatusAnswer;
   };
-  /** Accept the work of a waiting task, so that it lands when it is its turn. A commit message may come along. */
+  /** Accept the work of a waiting task, so that it lands when it is its turn. A commit message may come along, and that it goes into a pull request. */
   'POST /tasks/{id}/done': {
     body?: {
       message?: string;
@@ -1506,6 +1506,8 @@ export interface Routes {
       looked_at?: LookFile[];
       /** Anyway are the reasons to land although a rule is against it. */
       anyway?: RuleExcuse[];
+      /** PullRequest has the work go into a pull request, whatever the workspace has chosen. */
+      pull_request?: boolean;
     };
     answer: StatusAnswer;
   };
@@ -1552,18 +1554,9 @@ export interface Routes {
   'GET /tasks/{id}/shipping': {
     answer: TaskShipping;
   };
-  /** The open GitHub pull request of the task's branch, or null; repository is empty when there can be none. */
+  /** The open GitHub pull request of the task's branch, or null, and whether one can be asked for; repository is empty when there can be none. */
   'GET /tasks/{id}/pr': {
     answer: TaskPullRequest;
-  };
-  /** Create (or return the existing) GitHub pull request for the task's branch; repo and base derived from the workspace. */
-  'POST /tasks/{id}/pr': {
-    body?: {
-      title?: string;
-      body?: string;
-      draft?: boolean;
-    };
-    answer: TaskPull;
   };
   /** Per-turn token usage breakdown for a task. */
   'GET /tasks/{id}/turn-usage': {

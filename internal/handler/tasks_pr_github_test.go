@@ -6,9 +6,9 @@ package handler_test
 import (
 	"context"
 	"encoding/json/v2"
+	"fmt"
 	"maps"
 	"net/http"
-	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/github/githubtest"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -121,12 +122,12 @@ func TestTaskPR_StatusReturnsTheOpenPull(t *testing.T) {
 	rec := f.get(f.id, "/pr")
 	wantReply(t, rec, http.StatusOK, "")
 	got := decode[struct {
-		Repository     string    `json:"repository"`
-		BranchOnGitHub bool      `json:"branch_on_github"`
-		PullRequest    *taskPull `json:"pull_request"`
+		Repository  string    `json:"repository"`
+		Offered     bool      `json:"offered"`
+		PullRequest *taskPull `json:"pull_request"`
 	}](t, rec)
-	if got.Repository != "o/r" || !got.BranchOnGitHub {
-		t.Errorf("answer = %+v, want a branch in o/r", got)
+	if got.Repository != "o/r" || got.Offered {
+		t.Errorf("answer = %+v, want one of o/r and no offer of another", got)
 	}
 	want := taskPull{Number: 7, Title: "Parser", State: "open", Author: "me", HTMLURL: "https://github.com/o/r/pull/7"}
 	if got.PullRequest == nil || *got.PullRequest != want {
@@ -134,43 +135,45 @@ func TestTaskPR_StatusReturnsTheOpenPull(t *testing.T) {
 	}
 }
 
-// A branch without a pull request is a normal answer, not an error. It says
-// whether one can be opened, for which the branch has to be on GitHub.
+// A branch without a pull request is a normal answer, not an error. One is offered for work
+// that waits and would land in another way.
 func TestTaskPR_StatusWithoutPull(t *testing.T) {
 	t.Parallel()
-	const branch = "GET /repos/o/r/branches/task/parser"
-	f := newTaskPRFixture(t, nil)
-	for status, want := range map[int]string{
-		http.StatusOK:       `{"repository":"o/r","branch":"task/parser","branch_on_github":true,"pull_request":null}`,
-		http.StatusNotFound: `{"repository":"o/r","branch":"task/parser","branch_on_github":false,"pull_request":null}`,
-	} {
-		f.routes = map[string]http.HandlerFunc{"GET /repos/o/r/pulls": reply(http.StatusOK, `[]`), branch: reply(status, `{}`)}
-		wantReply(t, f.get(f.id, "/pr"), http.StatusOK, want)
+	f := newShippingFixture(t, shipchoice.Shipping{Land: shipchoice.LandPush, Release: shipchoice.ReleaseNone})
+	none := reply(http.StatusOK, `[]`)
+	f.gh.Handle("GET /api/v3/repos/o/r/pulls", func(w http.ResponseWriter, r *http.Request) { none(w, r) })
+	offered := func(id uuid.UUID, want bool) {
+		t.Helper()
+		wantReply(t, f.get(id, "/pr"), http.StatusOK, fmt.Sprintf(`{"repository":"o/r","branch":"task/x","offered":%t,"pull_request":null}`, want))
 	}
-	f.routes[branch] = reply(http.StatusInternalServerError, `{}`)
-	wantReply(t, f.get(f.id, "/pr"), http.StatusBadGateway, `"github_unavailable"`)
+	waits := f.seedWith(t, store.TaskStatusWaiting, "", f.repo, addWorktree(t, f.repo, "task/x"))
+	offered(waits, true)
+	offered(f.seedWith(t, store.TaskStatusInProgress, "", f.repo, f.repo), false)
+	f.choose(t, shipchoice.Shipping{Land: shipchoice.LandHere, Release: shipchoice.ReleaseNone})
+	offered(waits, true)
+	f.choose(t, byPull)
+	offered(waits, false)
+
+	none = reply(http.StatusInternalServerError, `{}`)
+	wantReply(t, f.get(waits, "/pr"), http.StatusBadGateway, `"github_unavailable"`)
 }
 
-// A pull request for a branch that GitHub does not have is refused with that
-// reason. Another reason of GitHub stays what it is.
-func TestTaskPR_CreateNeedsThePushedBranch(t *testing.T) {
+// Work that is accepted for a pull request keeps to it, in each folder that can have one.
+func TestTaskPR_IsAskedForWithTheWork(t *testing.T) {
 	t.Parallel()
 	f := newTaskPRFixture(t, nil)
-	for status, want := range map[int]string{
-		http.StatusNotFound:            `"task_branch_not_pushed"`,
-		http.StatusOK:                  `"github_refused"`,
-		http.StatusInternalServerError: `"github_refused"`,
-	} {
-		f.routes = map[string]http.HandlerFunc{
-			"POST /repos/o/r/pulls":               reply(http.StatusUnprocessableEntity, `{"message":"Validation Failed"}`),
-			"GET /repos/o/r/pulls":                reply(http.StatusOK, `[]`),
-			"GET /repos/o/r/branches/task/parser": reply(status, `{}`),
-		}
-		rec := f.post(f.id, "/pr", "")
-		wantReply(t, rec, http.StatusConflict, want)
-		if status == http.StatusNotFound {
-			wantReply(t, rec, http.StatusConflict, `"branch":"task/parser"`)
-		}
+	elsewhere := f.seedWith(t, store.TaskStatusWaiting, "", newRepo(t), t.TempDir())
+	wantReply(t, f.post(elsewhere, "/done", `{"pull_request":true}`), http.StatusConflict, `"task_not_on_github"`)
+	if got := f.task(t, elsewhere); got.Status != store.TaskStatusWaiting {
+		t.Errorf("the work that can have none is %s", got.Status)
+	}
+
+	folders := slices.Sorted(maps.Keys(f.task(t, f.id).WorktreePaths))
+	both := map[string]string{folders[0]: folders[0], newRepo(t): t.TempDir()}
+	must(t, f.s.UpdateTaskWorktrees(t.Context(), f.id, both, "task/parser"))
+	wantReply(t, f.post(f.id, "/done", `{"pull_request":true}`), http.StatusOK, "ok")
+	if got := f.task(t, f.id); got.Status != store.TaskStatusCommitting || !slices.Equal(got.Landing.InPull, folders) {
+		t.Errorf("the task is %s with %+v, want pull requests for %v", got.Status, got.Landing, folders)
 	}
 }
 
@@ -184,84 +187,21 @@ func TestTaskPR_StatusWhereThereCanBeNone(t *testing.T) {
 	elsewhere := f.onBranch(t, newRepo(t), "task/x")
 	noBranch := f.onBranch(t, f.clone(t, "o/r"), "")
 	for _, id := range []uuid.UUID{fresh, elsewhere, noBranch} {
-		wantReply(t, f.get(id, "/pr"), http.StatusOK, `{"repository":"","branch":"","branch_on_github":false,"pull_request":null}`)
+		wantReply(t, f.get(id, "/pr"), http.StatusOK, `{"repository":"","branch":"","offered":false,"pull_request":null}`)
 	}
 	f.h.SetGitHub(nil)
-	wantReply(t, f.get(f.id, "/pr"), http.StatusOK, `{"repository":"","branch":"","branch_on_github":false,"pull_request":null}`)
+	wantReply(t, f.get(f.id, "/pr"), http.StatusOK, `{"repository":"","branch":"","offered":false,"pull_request":null}`)
 }
 
-func TestTaskPR_CreateFillsMissingFieldsFromTheTask(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		name, request, taskTitle string
-		title, body              string
-		draft                    bool
-	}{
-		{"empty request uses the commit message", "", "Number parser", "parser: read numbers", "It needs them.", false},
-		{"request wins over the task", `{"title":" Mine ","body":"Why","draft":true}`, "Number parser", "Mine", "Why", true},
-	}
-	f := newTaskPRFixture(t, map[string]http.HandlerFunc{
-		"POST /repos/o/r/pulls": reply(http.StatusCreated, `{"number":9,"title":"x","state":"open"}`),
-	})
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if tc.taskTitle != "" {
-				must(t, f.s.UpdateTaskTitle(context.Background(), f.id, tc.taskTitle))
-			}
-			rec := f.post(f.id, "/pr", tc.request)
-			wantReply(t, rec, http.StatusOK, `"number":9`)
-			want := map[string]any{
-				"title": tc.title, "body": tc.body, "draft": tc.draft, "head": "task/parser", "base": "main",
-			}
-			for k, v := range want {
-				if f.sent[k] != v {
-					t.Errorf("%s sent to GitHub = %v, want %v", k, f.sent[k], v)
-				}
-			}
-		})
-	}
-}
-
-// A request that cannot be read creates nothing.
-func TestTaskPR_CreateRefusesABrokenBody(t *testing.T) {
-	t.Parallel()
-	f := newTaskPRFixture(t, nil)
-	for _, body := range []string{"{", `{"draft":"yes"}`} {
-		wantReply(t, f.post(f.id, "/pr", body), http.StatusBadRequest, `"code":"invalid_body"`)
-	}
-}
-
-// The pull request routes need a known task and a connected account, and the ones
-// that change something a GitHub branch. They ask GitHub for nothing otherwise.
+// The route needs a known task and a connected account. It asks GitHub for nothing otherwise.
 func TestTaskPR_Preconditions(t *testing.T) {
 	t.Parallel()
-	endpoints := []struct {
-		name, method, path, body string
-	}{
-		{"status", http.MethodGet, "/pr", ""},
-		{"create", http.MethodPost, "/pr", ""},
-	}
 	f := newTaskPRFixture(t, nil)
-	for _, ep := range endpoints {
-		t.Run(ep.name, func(t *testing.T) {
-			f.h.SetGitHub(f.connected)
-			call := func(id uuid.UUID) *httptest.ResponseRecorder {
-				return f.do(ep.method, taskPath(id)+ep.path, ep.body)
-			}
-			wantReply(t, call(uuid.New()), http.StatusNotFound, `"task_not_found"`)
-			f.h.SetGitHub(f.connection(&githubtest.Kept{}))
-			wantReply(t, call(f.id), http.StatusUnauthorized, `"github_not_connected"`)
-
-			if ep.method == http.MethodPost {
-				wantReply(t, call(f.seed(t, store.TaskStatusWaiting, "")), http.StatusConflict, `"task_not_on_github"`)
-				f.h.SetGitHub(nil)
-				wantReply(t, call(f.id), http.StatusServiceUnavailable, `"github_not_set_up"`)
-			}
-
-			if len(f.seen) != 0 {
-				t.Errorf("GitHub received %v, want nothing", f.seen)
-			}
-		})
+	wantReply(t, f.get(uuid.New(), "/pr"), http.StatusNotFound, `"task_not_found"`)
+	f.h.SetGitHub(f.connection(&githubtest.Kept{}))
+	wantReply(t, f.get(f.id, "/pr"), http.StatusUnauthorized, `"github_not_connected"`)
+	if len(f.seen) != 0 {
+		t.Errorf("GitHub received %v, want nothing", f.seen)
 	}
 }
 
@@ -303,11 +243,8 @@ func TestTaskPR_GitHubErrorsKeepTheirMeaning(t *testing.T) {
 				}
 				w.WriteHeader(tc.github)
 			}
-			f.routes = map[string]http.HandlerFunc{"GET /repos/o/r/pulls": fail, "POST /repos/o/r/pulls": fail}
+			f.routes = map[string]http.HandlerFunc{"GET /repos/o/r/pulls": fail}
 			wantReply(t, f.get(f.id, "/pr"), tc.code, tc.text)
-			if tc.github == http.StatusNotFound {
-				wantReply(t, f.post(f.id, "/pr", ""), tc.code, tc.text)
-			}
 		})
 	}
 }

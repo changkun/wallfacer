@@ -99,15 +99,11 @@ A pull request that belongs to no task opens on a page with its description and 
 - After new commits, **Read it again** has the agents look at the pull request as it is now. What they found before goes, unless you have changed it.
 - GitHub lets nobody approve their own pull request, so a review of yours can only comment.
 
-### Opening one by hand
+### A pull request for a single task
 
-In a workspace that does not use pull requests, you can still open one for a single task. Push its branch, from the folder of the project; its name stands at the top of the open task:
+In a workspace that does not use pull requests, you can still have one for a single task. Press **Open a pull request** in the task when it waits for you. This accepts the work in place of **Done**: Wallfacer pushes the branch of the task and opens the pull request, and the task is done when that is merged. Later changes go into the same one.
 
-```bash
-git push origin task/1a2b3c4d
-```
-
-Then press **Open a pull request** in the task.
+If you close it on GitHub, **Done** lands the work the way your workspace does.
 
 ## When the branch fails
 

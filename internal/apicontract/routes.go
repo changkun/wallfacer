@@ -1152,7 +1152,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/done", Name: "CompleteTask",
-		Description: "Accept the work of a waiting task, so that it lands when it is its turn. A commit message may come along.",
+		Description: "Accept the work of a waiting task, so that it lands when it is its turn. A commit message may come along, and that it goes into a pull request.",
 		Tags:        []string{"tasks"},
 	},
 	{
@@ -1208,12 +1208,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/pr", Name: "TaskPRStatus",
-		Description: "The open GitHub pull request of the task's branch, or null; repository is empty when there can be none.",
-		Tags:        []string{"tasks", "github"},
-	},
-	{
-		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/pr", Name: "CreateTaskPR",
-		Description: "Create (or return the existing) GitHub pull request for the task's branch; repo and base derived from the workspace.",
+		Description: "The open GitHub pull request of the task's branch, or null, and whether one can be asked for; repository is empty when there can be none.",
 		Tags:        []string{"tasks", "github"},
 	},
 	{

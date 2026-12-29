@@ -35,6 +35,8 @@ func (b *Board) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		LookedAt []look.File `json:"looked_at"` // as an earlier answer or ListTasksToLookAt had them
 		// Anyway are the reasons to land although a rule is against it.
 		Anyway []rules.Excuse `json:"anyway"`
+		// PullRequest has the work go into a pull request, whatever the workspace has chosen.
+		PullRequest bool `json:"pull_request"`
 	}](w, r)
 	if !ok {
 		return
@@ -44,6 +46,13 @@ func (b *Board) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		refused.answer(w, r)
 		return
 	}
+	var inPull []string
+	if req.PullRequest {
+		if inPull = b.foldersOnGitHub(task); len(inPull) == 0 {
+			fail(w, r, failTaskNotOnGitHub, nil)
+			return
+		}
+	}
 	// The automatic submit changes a waiting task under the same lock.
 	promoteMu.Lock()
 	defer promoteMu.Unlock()
@@ -51,7 +60,9 @@ func (b *Board) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		refused.answer(w, r)
 		return
 	}
-	switch err := b.accept(r.Context(), b.store, id, store.Acceptance{By: store.TriggerUser, Message: strings.TrimSpace(req.Message), LookedAt: req.LookedAt}); {
+	switch err := b.accept(r.Context(), b.store, id, store.Acceptance{
+		By: store.TriggerUser, Message: strings.TrimSpace(req.Message), LookedAt: req.LookedAt, InPull: inPull,
+	}); {
 	case errors.Is(err, store.ErrTaskNotFound):
 		fail(w, r, failTaskNotFound, nil)
 	case errors.Is(err, store.ErrNotWaiting):

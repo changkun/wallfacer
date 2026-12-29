@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // How far the accepted work of the task is, in each of its repositories. Before
-// that, a pull request can be opened by hand.
+// that, it can be accepted for a pull request.
 import { computed } from 'vue';
 import type { TaskRecord } from '../../api/types';
 import type { TaskShipping } from '../../api/types.gen';
@@ -37,7 +37,7 @@ const answer = computed(() => (props.task.status === 'waiting' ? props.task.resu
       </template>
     </LoadState>
   </section>
-  <OpenPull v-if="shipping.data.value && !ways.some((w) => w.pull || w.commit)" :task="task" @opened="shipping.reload()" />
+  <OpenPull v-if="shipping.data.value && !ways.some((w) => w.pull || w.commit)" :task="task" />
 </template>
 
 <style scoped>

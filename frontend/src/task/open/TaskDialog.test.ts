@@ -39,7 +39,7 @@ async function open(over: Partial<TaskRecord> = {}, answers: Record<string, unkn
   const events = answers[`GET ${at}/events`] ?? [];
   const server = serve({
     [`GET ${at}/spans`]: { spans: [] }, [`GET ${at}/turn-usage`]: [], [`GET ${at}/commits`]: [], [`GET ${at}/comments`]: { threads: [] },
-    [`GET ${at}/diff`]: { diff: '', behind_counts: {} }, [`GET ${at}/oversight`]: { status: 'pending' }, [`GET ${at}/pr`]: { repository: '', branch: '', branch_on_github: false, pull_request: null }, [`GET ${at}/shipping`]: { ways: [] }, [`GET ${at}/review/transcript`]: { session_id: '', running: false, forks: [] },
+    [`GET ${at}/diff`]: { diff: '', behind_counts: {} }, [`GET ${at}/oversight`]: { status: 'pending' }, [`GET ${at}/pr`]: { repository: '', branch: '', offered: false, pull_request: null }, [`GET ${at}/shipping`]: { ways: [] }, [`GET ${at}/review/transcript`]: { session_id: '', running: false, forks: [] },
     ...answers, [`GET ${at}/events`]: Array.isArray(events) ? historyOf(events as TaskEvent[]) : events,
   });
   const close = vi.fn();

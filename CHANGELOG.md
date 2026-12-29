@@ -766,6 +766,11 @@ Before you update:
   as long as a task was in progress or waited. Now it is refused only while work lands in the
   same repository.
 
+- **Open a pull request** in a task does all of it: it accepts the work, pushes its branch and
+  opens the pull request, also in a workspace that uses none. Later changes go into the same one,
+  and the task is done when it is merged. Until now you had to push the branch yourself from the
+  folder of the project, where it is no more.
+
 - **Files that nobody needs are deleted.** After 7 days without use, or when you archive a task,
   the files of its copy go and its changes stay. When the task goes on, the files are written
   again; installed packages have to be installed again. **Settings › Storage** shows what each
@@ -784,6 +789,10 @@ Before you update:
 
 - **Continue in a task** puts what it adds into the pull request of somebody else also when the
   workspace uses no pull requests. There the work landed past it.
+
+- API: `POST …/tasks/{id}/done` takes `pull_request`, in place of `POST …/tasks/{id}/pr`, which is
+  gone. `GET …/tasks/{id}/pr` says with `offered` whether that is possible, and `branch_on_github`
+  is gone. `POST /api/github/pulls` still opens a pull request for any branch that was pushed.
 
 - API: `GET /api/storage` and `DELETE /api/storage/{id}`. The code `git_tasks_depend` is gone;
   `git_work_lands` says that work lands in the repository now.

@@ -28,7 +28,7 @@ export type TaskAction =
   | 'restore' | 'take-out' | 'take-back' | 'hand-over' | 'top';
 
 /** What the person has said about an action before it is done. */
-type Said = Excused<{ message?: string; criteria?: string }>;
+type Said = Excused<{ message?: string; criteria?: string; pull_request?: boolean }>;
 
 export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; title: string; danger?: boolean }> = {
   plan: { label: 'Plan', icon: 'plan', title: 'Work on the prompt in a chat' },
@@ -191,7 +191,7 @@ export function useTaskActions() {
   }
 
   /** Accepts the work, or shows what the person looks at before it is accepted. */
-  async function accept(task: Task, body: Excused<{ message?: string }>): Promise<void> {
+  async function accept(task: Task, body: Excused<{ message?: string; pull_request?: boolean }>): Promise<void> {
     await orAnyway(async (b) => {
       try {
         await call('POST /tasks/{id}/done', { id: task.id, body: b });
@@ -260,12 +260,12 @@ export function useTaskActions() {
   });
   const busy = (task: Pick<Task, 'id'>) => away.busy(task.id) || here.busy(task.id);
 
-  /** Answers whether it was done. */
-  async function run(task: Task, what: TaskAction): Promise<boolean> {
+  /** Answers whether it was done. The server is told more of it, if there is more to say. */
+  async function run(task: Task, what: TaskAction, more: Said = {}): Promise<boolean> {
     if (busy(task)) return false;
     const said = await ask(task, what);
     if (said === null) return false;
-    return (what === 'archive' || what === 'delete' ? away : here).run(task, what, said);
+    return (what === 'archive' || what === 'delete' ? away : here).run(task, what, { ...said, ...more });
   }
 
   return { run, busy, offered };

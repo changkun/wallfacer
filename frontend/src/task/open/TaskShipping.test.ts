@@ -2,14 +2,15 @@ import { beforeEach, expect, test } from 'vitest';
 import type { TaskRecord } from '../../api/types';
 import type { ShippingStageName, ShippingStageState } from '../../api/types.gen';
 import type { Way } from '../../shipping/way';
-import { alerts, control, fill, press, Refusal, serve, settle, show, stores, wordsOf } from '../../../tests/page';
+import { alerts, control, fill, press, Refusal, serve, show, stores, wordsOf } from '../../../tests/page';
+import { useToastStore } from '../../ui/toast';
 import { aPull, commit } from '../../../tests/shipping';
 import { aTask } from '../../../tests/task';
 import TaskShipping from './TaskShipping.vue';
 
 const stage = (name: ShippingStageName, state: ShippingStageState, of?: string) => ({ name, state, of });
 const aWay = (over: Partial<Way>): Way => ({ folder: '/code/tally', repository: 'tally', branch: 'main', commit: '', place: 0, pull: null, stages: [], ...over });
-const NONE = { repository: 'o/r', branch: 'task/1', branch_on_github: true, pull_request: null };
+const NONE = { repository: 'o/r', branch: 'task/1', offered: true, pull_request: null };
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); });
@@ -100,13 +101,16 @@ test('an answer that GitHub does not take stays in its field', async () => {
   expect(document.querySelector('[aria-label="Comment on the pull request"]')!.textContent).toContain('Ready');
 });
 
-test('a pull request is opened by hand', async () => {
-  let ways: Way[] = [];
-  await open(() => ways, { 'POST /tasks/t1/pr': () => { ways = [aWay({ pull: aPull(), stages: [stage('pull', 'done')] })]; return {}; } });
+test('work is accepted for a pull request', async () => {
+  const server = await open([], { 'POST /tasks/t1/done': {} });
   await press('Open a pull request');
-  await settle();
-  expect(stages()).toEqual(['Pull request #8']);
-  expect(() => control('Open a pull request')).toThrow();
+  expect(server.sent('POST /tasks/t1/done')).toEqual([{ pull_request: true }]);
+});
+
+test('work that is not accepted says why', async () => {
+  await open([], { 'POST /tasks/t1/done': new Refusal(409, 'The task does not wait for you any more.') });
+  await press('Open a pull request');
+  expect(useToastStore().toasts.map((t) => t.message)).toEqual(['Nothing was changed. The task does not wait for you any more.']);
 });
 
 test('one that was closed can be opened again', async () => {
@@ -115,19 +119,17 @@ test('one that was closed can be opened again', async () => {
   expect(control('Open a pull request')).toBeTruthy();
 });
 
-test('the branch is pushed first, and looked for again', async () => {
-  let there = false;
-  await open([], { 'GET /tasks/t1/pr': () => ({ ...NONE, branch_on_github: there }) });
-  expect(says()).toContain('git push origin task/1');
-  expect(() => control('Open a pull request')).toThrow();
-  there = true;
-  await press('Look again');
-  expect(control('Open a pull request')).toBeTruthy();
+test.each([
+  ['would go into one by itself', { offered: false }, {}],
+  ['is at work', {}, { status: 'in_progress' as const }],
+])('work that %s is not offered one', async (_, answer, task) => {
+  await open([], { 'GET /tasks/t1/pr': { ...NONE, ...answer } }, task);
+  expect(says()).not.toContain('ull request');
 });
 
 test('without a connection it tells how to get one', async () => {
   await open([], { 'GET /tasks/t1/pr': new Refusal(401, 'Not connected', 'github_not_connected') });
-  expect(says()).toContain('Connect GitHub under Settings to open one from here.');
+  expect(says()).toContain('Connect GitHub under Settings to open a pull request from here.');
   expect(alerts()).toEqual([]);
 });
 

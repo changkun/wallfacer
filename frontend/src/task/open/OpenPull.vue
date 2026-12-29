@@ -1,23 +1,19 @@
 <script setup lang="ts">
-// Opens a pull request for the task's branch by hand. A task whose folders are not
-// on GitHub shows nothing.
+// Accepts the work of the task for a pull request, where it would land in another way.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { Task } from '../../api/types';
 import type { TaskPullRequest } from '../../api/types.gen';
-import { useAction } from '../../ui/action';
 import AppIcon from '../../ui/AppIcon.vue';
-import CommandLine from '../../ui/CommandLine.vue';
 import LoadState from '../../ui/LoadState.vue';
 import { useResource } from '../../ui/resource';
+import { useTaskActions } from '../actions';
 import { notConnected } from '../issues';
 import { loadPull } from '../pull';
-import { call } from '../../stores/call';
 
 const props = defineProps<{ task: Task }>();
-const emit = defineEmits<{ opened: [] }>();
 
-const NONE: TaskPullRequest = { repository: '', branch: '', branch_on_github: false, pull_request: null };
+const NONE: TaskPullRequest = { repository: '', branch: '', offered: false, pull_request: null };
 const pull = useResource<TaskPullRequest | 'not connected'>(async (signal) => {
   if (!props.task.branch_name) return NONE;
   try {
@@ -28,57 +24,32 @@ const pull = useResource<TaskPullRequest | 'not connected'>(async (signal) => {
   }
 }, { reloadOn: [() => props.task.branch_name, () => props.task.status] });
 
-const state = computed(() => (pull.data.value === 'not connected' ? null : pull.data.value));
-// What is done has been merged into the base branch, which leaves nothing to propose.
-const offered = computed(() => !!state.value?.repository && !state.value.pull_request && ['waiting', 'failed'].includes(props.task.status));
-const shown = computed(() => pull.data.value === 'not connected' || offered.value || !!pull.error.value);
-
-const creating = useAction(() => call('POST /tasks/{id}/pr', { id: props.task.id, body: {} }), { failed: 'No pull request was opened.', inline: true });
-async function create() {
-  if (await creating.run()) emit('opened');
-}
-
-const push = computed(() => `git push origin ${state.value?.branch}`);
+const connected = computed(() => pull.data.value !== 'not connected');
+const offered = computed(() => pull.data.value !== 'not connected' && !!pull.data.value?.offered && props.task.status === 'waiting');
+const { run, busy } = useTaskActions();
 </script>
 
 <template>
-  <section v-if="shown" class="pull">
-    <h3>Pull request</h3>
-    <p v-if="pull.data.value === 'not connected'" class="pull__quiet">Connect GitHub under <RouterLink class="link" to="/settings?tab=github">Settings</RouterLink> to open one from here.</p>
+  <section v-if="!connected || offered || pull.error.value" class="pull">
+    <p v-if="!connected" class="pull__quiet">Connect GitHub under <RouterLink class="link" to="/settings?tab=github">Settings</RouterLink> to open a pull request from here.</p>
     <LoadState v-else :of="pull" :lines="1" failed="The pull request could not be looked up.">
       <template #default>
-        <template v-if="!state?.branch_on_github">
-          <p class="pull__quiet">To open one, push the branch of the task first, from the folder of the project:</p>
-          <CommandLine :command="push" />
-          <button type="button" class="btn quiet" :disabled="pull.loading.value" @click="pull.reload()">{{ pull.loading.value ? 'Looking…' : 'Look again' }}</button>
-        </template>
-        <button v-else type="button" class="btn quiet" :disabled="creating.busy()" @click="create"><AppIcon name="pull" :size="12" /> {{ creating.busy() ? 'Opening…' : 'Open a pull request' }}</button>
+        <button type="button" class="btn quiet" title="Accept the work, so that it lands by a pull request" :disabled="busy(task)" @click="run(task, 'done', { pull_request: true })">
+          <AppIcon name="pull" :size="13" /> Open a pull request
+        </button>
       </template>
     </LoadState>
-    <p v-if="creating.error.value" class="pull__error" role="alert">{{ creating.error.value }}</p>
   </section>
 </template>
 
 <style scoped>
-.pull {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
+/* The words of the button stand on the edge of the text below. */
+.pull > .btn {
+  margin-left: -8px;
 }
-h3 {
-  margin: 0;
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-medium);
-  color: var(--ink-3);
-}
-.pull__quiet,
-.pull__error {
+.pull__quiet {
   margin: 0;
   font-size: var(--fs-sm);
   color: var(--ink-3);
-}
-.pull__error {
-  color: var(--err-ink);
 }
 </style>

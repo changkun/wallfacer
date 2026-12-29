@@ -235,7 +235,6 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"RepairBranch":        {board: (*handler.Board).RepairBranch},
 		"TaskShipping":        {board: handler.WithTask((*handler.Board).TaskShipping)},
 		"TaskPRStatus":        {board: handler.WithTask((*handler.Board).TaskPRStatus)},
-		"CreateTaskPR":        {board: handler.WithTask((*handler.Board).CreateTaskPR)},
 		"GitHubConnection":    {serve: h.GitHubConnection},
 		"GitHubConnect":       {serve: h.GitHubConnect},
 		"GitHubDisconnect":    {serve: h.GitHubDisconnect},

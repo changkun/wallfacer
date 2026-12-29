@@ -1620,6 +1620,11 @@ export interface Landing {
    * for it.
    */
   looked_at?: LookFile[];
+  /**
+   * InPull are the folders whose work the person wants in a pull request, whatever the
+   * workspace has chosen.
+   */
+  in_pull?: string[];
   /** Returned is how often the agent was told that the work does not land. */
   returned?: number;
   /**
@@ -2565,6 +2570,11 @@ export interface PullRef {
   merged?: string;
   /** Closed is set when it was closed without a merge. */
   closed?: boolean;
+  /**
+   * Wanted is set when a person has chosen a pull request for this work, whatever the
+   * workspace has chosen. As long as it is open, the work goes there and nowhere else.
+   */
+  wanted?: boolean;
   /** Asked is the last commit that the host was asked to merge. */
   asked?: string;
 }
@@ -4364,10 +4374,10 @@ export interface TaskPullRequest {
   /** Branch is the branch of the task in that repository. */
   branch: string;
   /**
-   * BranchOnGitHub is whether GitHub has the branch. Without it no pull
-   * request can be opened.
+   * Offered is whether the work can go into a pull request that it would not go into by
+   * itself.
    */
-  branch_on_github: boolean;
+  offered: boolean;
   /** PullRequest is the open pull request, if there is one. */
   pull_request: TaskPull | null;
 }
