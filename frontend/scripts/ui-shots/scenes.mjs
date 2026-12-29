@@ -469,7 +469,7 @@ export const SCENES = {
   'task-letters': { at: task(TASK.csv, 'events'), before: letters, open: (page) => page.locator('.history').getByText('Answer from').waitFor() },
   'task-paused': { at: task(TASK.running, 'overview'), before: talking, open: (page) => page.getByText('Paused after 5 turns').first().waitFor() },
   'task-running': { at: task(TASK.signOut, 'activity') },
-  'task-message': { at: task(TASK.signOut, 'overview'), open: (page) => page.getByRole('textbox', { name: 'Message to the agent' }).scrollIntoViewIfNeeded() },
+  'task-message': { at: task(TASK.signOut, 'activity'), open: (page) => page.getByRole('textbox', { name: 'Message to the agent' }).click() },
   'task-reply-files': { at: task(TASK.csv, 'overview'), open: attach },
   'task-review': { at: task(TASK.csv, 'verification'), open: (page) => page.locator('.debate').last().scrollIntoViewIfNeeded() },
   'task-workflow': { at: task(TASK.running, 'overview') },

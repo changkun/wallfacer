@@ -4,7 +4,7 @@ import { computed, ref } from 'vue';
 import type { Task } from '../../api/types';
 import CommentCard from '../../comments/CommentCard.vue';
 import LostComments from '../../comments/LostComments.vue';
-import { unsent, useThreadStore, type Thread } from '../../comments/threads';
+import { useThreadStore, type Thread } from '../../comments/threads';
 import { plural } from '../../lib/format';
 import AppIcon from '../../ui/AppIcon.vue';
 import LoadState from '../../ui/LoadState.vue';
@@ -18,12 +18,10 @@ import LineField from './LineField.vue';
 import { isWorking } from './live';
 import OpenSection from './OpenSection.vue';
 import { aboutTask, useReplyStore } from './reply';
-import ReplyForm from './ReplyForm.vue';
 import TaskCommits from './TaskCommits.vue';
 import { call } from '../../stores/call';
 
 const props = defineProps<{ task: Task; /** The comment to show. */ target?: string }>();
-const emit = defineEmits<{ goto: [comment: string] }>();
 
 const actions = useTaskActions();
 const replies = useReplyStore();
@@ -52,7 +50,6 @@ const behindText = computed(() => (behind.value.length === 1
 const open = computed(() => props.task.status !== 'backlog' && takesMessages(props.task));
 // What landed before is on the branch, and no part of the changes below.
 const landedBefore = computed(() => (props.task.merges?.length ?? 0) > (props.task.status === 'done' ? 1 : 0));
-const form = ref<HTMLElement | null>(null);
 
 const all = computed(() => threads.of(about).map((thread) => ({ thread, at: placeIn(files.value, thread) })));
 const placed = computed(() => {
@@ -67,7 +64,6 @@ const lost = computed(() => [
   ...all.value.filter((c) => !c.at).map(({ thread }) => ({ id: thread.id, path: thread.path, lines: thread.lines, resolved: thread.state === 'resolved', thread, draft: null })),
   ...[...drafts.value.values()].filter((d) => !lines.value.has(d.at)).map((draft) => ({ id: draft.at, path: draft.path, lines: draft.code, resolved: false, thread: null, draft })),
 ]);
-const toSend = computed(() => unsent(threads.of(about)).length + replies.written(props.task.id).length);
 const shown = computed(() => all.value.find((c) => c.thread.id === props.target)?.at || props.target);
 
 /** The line whose field the person has just opened. */
@@ -85,9 +81,6 @@ function comment(file: DiffFile, line: DiffLine) {
   </div>
   <TaskCommits :task="task" />
   <OpenSection :title="landedBefore ? 'Changed since it last landed' : 'Changed files'" :note="note">
-    <template #tools>
-      <button v-if="toSend" type="button" class="btn quiet" @click="form?.scrollIntoView({ block: 'center' })">{{ plural(toSend, 'comment') }} to send</button>
-    </template>
     <LoadState :of="diff" failed="The changes could not be loaded." :is-empty="() => !files.length">
       <template #empty><p class="changes__quiet">{{ isWorking(task) ? 'The agent has not changed anything yet.' : 'The task has not changed any file.' }}</p></template>
       <template #default>
@@ -112,9 +105,6 @@ function comment(file: DiffFile, line: DiffLine) {
       </template>
     </LoadState>
   </OpenSection>
-  <div v-if="open || replies.of(task.id).at" ref="form">
-    <OpenSection title="Message"><ReplyForm :task="task" @goto="emit('goto', $event)" /></OpenSection>
-  </div>
 </template>
 
 <style scoped>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // What the task is about and where it stands. A task that has stopped shows
-// first what its agent said, and how to answer; any other, what was asked.
-import { computed, nextTick, ref } from 'vue';
+// first what its agent said; any other, what was asked.
+import { computed, ref } from 'vue';
 import { aloneIn } from '../../agents/definitions';
 import type { TaskEvent, TaskRecord, TurnUsageRecord } from '../../api/types';
 import { ago } from '../../lib/format';
@@ -13,33 +13,21 @@ import MarkdownText from '../../ui/MarkdownText.vue';
 import { filesHere } from '../../team/here';
 import TeamNews from '../../team/TeamNews.vue';
 import { useTeamStore } from '../../team/team';
-import { takesMessages, unreadOf } from '../messages';
 import { isCutOff } from '../notes';
 import { answersOf, entriesOf } from './events';
 import { isWorking } from './live';
 import OpenSection from './OpenSection.vue';
-import { useReplyStore } from './reply';
-import ReplyForm from './ReplyForm.vue';
 import TaskRemarks from './TaskRemarks.vue';
 import TaskWorkflow from './TaskWorkflow.vue';
 
 const props = defineProps<{ task: TaskRecord; events: TaskEvent[]; usage: TurnUsageRecord[] }>();
-const emit = defineEmits<{ goto: [comment: string] }>();
+/** A message is in the field for the agent. */
+const emit = defineEmits<{ write: [] }>();
 
 const now = useNow();
-const replies = useReplyStore();
 const team = useTeamStore();
 const raw = ref(false);
 
-// What others say comes in between, so the field may only have come with it.
-const form = ref<InstanceType<typeof ReplyForm> | null>(null);
-async function toReply() {
-  await nextTick();
-  form.value?.focus();
-}
-
-// The prompt of a task in the backlog can still be changed, so it needs no message.
-const writes = computed(() => (props.task.status !== 'backlog' && takesMessages(props.task)) || unreadOf(props.task).length > 0 || replies.of(props.task.id).at > 0);
 // With one that somebody else has now, the others are told on the board of the team.
 const talks = computed(() => (props.task.shared ? !!team.board && !props.task.shared.left : !!props.task.remarks?.length));
 const stopped = computed(() => props.task.status !== 'backlog' && !isWorking(props.task));
@@ -77,16 +65,12 @@ const answer = computed(() => {
 
     <TeamNews v-if="task.shared" class="overview__news" :task="task" />
 
-    <TaskRemarks v-if="talks" :class="task.remarks?.length ? 'overview__others' : 'overview__quietly'" :task="task" @pass="toReply" />
+    <TaskRemarks v-if="talks" :class="task.remarks?.length ? 'overview__others' : 'overview__quietly'" :task="task" @pass="emit('write')" />
 
     <OpenSection v-if="answer" class="overview__answer" title="What the agent said" :note="answer.at ? ago(answer.at, now) : ''">
       <template #tools><CopyButton :text="answer.text" label="Copy the answer" word /></template>
       <p v-if="answer.cut" class="overview__quiet">The agent was cut off before it had finished its answer.</p>
       <div class="card overview__text"><MarkdownText :text="answer.text" /></div>
-    </OpenSection>
-
-    <OpenSection v-if="writes" class="overview__reply" title="Message">
-      <ReplyForm ref="form" :task="task" @goto="emit('goto', $event)" />
     </OpenSection>
 
     <OpenSection class="overview__prompt" title="Prompt">

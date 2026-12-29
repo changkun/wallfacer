@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The app of the task, run from its working copy: to try it before the work is accepted,
 // beside the same app without the change.
-import { computed, nextTick, ref } from 'vue';
+import { computed, ref } from 'vue';
 import type { Task, TaskEvent } from '../../api/types';
 import type { AppProgram } from '../../api/types.gen';
 import { instant } from '../../lib/format';
@@ -18,12 +18,11 @@ import AppSegments from '../../ui/AppSegments.vue';
 import { hasWork } from '../actions';
 import { takesMessages } from '../messages';
 import { runEnd } from './events';
-import OpenSection from './OpenSection.vue';
 import { useReplyStore } from './reply';
-import ReplyForm from './ReplyForm.vue';
 
 const props = defineProps<{ task: Task; events: TaskEvent[] }>();
-const emit = defineEmits<{ goto: [comment: string] }>();
+/** A message is in the field for the agent. */
+const emit = defineEmits<{ write: [] }>();
 
 const previews = usePreviews();
 const workspace = useOpenWorkspaceStore();
@@ -49,12 +48,10 @@ const starting = useAction(() => previews.start(of.value), { failed: 'The app wa
 const changed = computed(() => (side.value === 'with' && preview.value && runEnd(props.events) > instant(preview.value.started_at)
   ? 'The agent has worked on it since the start. If the page does not show it:' : ''));
 
-const form = ref<InstanceType<typeof ReplyForm> | null>(null);
 /** Puts the end of the output into the field, where the person can say more. */
-async function tell(output: string, ended: boolean) {
+function tell(output: string, ended: boolean) {
   replies.add(props.task.id, `I ran the app with your changes, and it ${ended ? 'ended after' : 'prints'} this:\n\n${quoted(endOf(output))}`);
-  await nextTick();
-  form.value?.focus();
+  emit('write');
 }
 </script>
 
@@ -78,7 +75,6 @@ async function tell(output: string, ended: boolean) {
       </div>
     </div>
   </template>
-  <OpenSection v-if="takesMessages(task)" title="Message"><ReplyForm ref="form" :task="task" @goto="emit('goto', $event)" /></OpenSection>
 </template>
 
 <style scoped>

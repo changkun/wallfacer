@@ -72,22 +72,7 @@ it('sends an answer to the others, and keeps one that was not sent', async () =>
   expect(said()[1]).toBe('You Both.');
 });
 
-it('passes on what the agent should know, beside what is written already', async () => {
-  const { server } = await open({ status: 'in_progress', remarks: [remark('1', 'Does it read tabs?\n\nI think it has to.')] });
-  await fill(field('Message to the agent'), 'Look at this:');
-  await press('Pass on to the agent');
-  expect(textIn(field('Message to the agent'))).toBe('Look at this:\n\nBo writes about this task:\n\n> Does it read tabs?\n>\n> I think it has to.');
-  expect(field('Message to the agent').contains(document.activeElement)).toBe(true);
-  // The person sends it, or not.
-  expect(server.sent('POST /tasks/t1/feedback')).toEqual([]);
-});
-
-it('offers the field for the agent also where there was none', async () => {
-  await open({ status: 'backlog', remarks: [remark('1', 'Not before Friday')] });
-  expect(document.querySelector('[aria-label="Message to the agent"]')).toBeNull();
-  await press('Pass on to the agent');
-  expect(textIn(field('Message to the agent'))).toContain('> Not before Friday');
-  document.body.replaceChildren();
+it('offers nothing to pass on where no agent would read it', async () => {
   await open({ status: 'cancelled', remarks: [remark('1', 'Why?')] });
   expect(said()).toEqual(['Bo Why?']);
 });

@@ -9,7 +9,7 @@ affects:
   - frontend/src/styles/syntax.css
 effort: large
 created: 2026-09-05
-updated: 2026-12-25
+updated: 2026-12-29
 author: changkun
 dispatched_task_id: null
 ---
@@ -35,11 +35,12 @@ Below it are two parts. On a phone the first stands above the second.
 
 ```mermaid
 flowchart LR
-  D[TaskDialog] --> S["TaskSide<br/>next step, reply, settings,<br/>waits for, pull request"]
+  D[TaskDialog] --> S["TaskSide<br/>next step, settings,<br/>waits for, pull request"]
+  D --> F["ReplyForm<br/>the next message"]
   D --> T["tabs"]
   T --> O[Overview] & A[Activity] & C[Changes] & V[Verification] & H[History] & L[Timeline]
   C -- "comments on lines" --> R[reply.ts]
-  S -- "text" --> R
+  F -- "text and files" --> R
   R -- "one message" --> G[agent]
 ```
 
@@ -65,6 +66,15 @@ console (`TaskDialogs.vue`), so every page can open them.
 of the changes. It belongs to the task and not to a tab, so nothing is lost when
 the person looks at another tab. Everything goes to the agent as one message.
 Comments name the file and the line, and quote the line.
+
+`ReplyForm.vue` is there once, at the foot of the dialog, and the tabs scroll
+beneath it. A tab that has something for the message (what the app printed, what
+others said) puts it into the store and emits `write`; the dialog gives the field
+the focus. The field is one line until somebody uses it or something goes with the
+message. It becomes one line again after a press elsewhere is over, because a tab
+that is read at its end moves with it and the press would miss. When the field
+grows, a tab that is read at its end stays there (`ui/keptEnd.ts`) and any other
+does not move.
 
 ## Tabs
 
@@ -111,5 +121,8 @@ their states in a browser.
   led to what.
 - The dialog keeps no copy of the task. It shows the one in the store, so it can
   never differ from the card.
+- The field for the message is not a part of a tab. On each of them at another
+  height, it looked like several fields, and Activity, where a person watches the
+  agent, had none.
 - The choices about waiting work (Done, Resume, Test) are not repeated in the
   tabs. They stand in one place that is always visible.

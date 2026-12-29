@@ -109,7 +109,9 @@ describe('only bars are glass', () => {
     expect(users).toEqual([
       'BoardColumn.vue', 'ChatList.vue', 'ChatPage.vue', 'ChatWindow.vue', 'ConversationView.vue', 'OfflineBar.vue', 'ReadingView.vue',
       'RecordingLine.vue', // the line that says that this window records
-      'ServerApp.vue', 'Topbar.vue',
+      'ServerApp.vue',
+      'TaskDialog.vue', // the field for the message, over the end of each tab
+      'Topbar.vue',
     ]);
   });
 

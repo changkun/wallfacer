@@ -1,14 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
-import { alerts, control, FakeStream, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, textsIn, wordsOf, type Answers } from '../../../tests/page';
+import { alerts, aWorkspace, control, FakeStream, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, textsIn, wordsOf, type Answers } from '../../../tests/page';
 import { aChat } from '../../../tests/chat';
 import { aThread, commentsOnTask, said } from '../../../tests/comments';
 import { aFile, aKept, drop, keeping, listed } from '../../../tests/files';
 import { settingsWith } from '../../../tests/models';
 import { aTask, historyOf, toTask } from '../../../tests/task';
 import type { TaskEvent, TaskRecord } from '../../api/types';
-import type { CommentThread, EventType } from '../../api/types.gen';
+import type { CommentThread, EventType, Remark } from '../../api/types.gen';
 import { useChatStore } from '../../chat/chats';
+import { usePreviews } from '../../preview/previews';
 import { useConfigStore } from '../../stores/config';
 import { useTaskStore } from '../../stores/tasks';
 import { useToastStore } from '../../ui/toast';
@@ -438,6 +439,67 @@ describe('messages to the agent', () => {
     expect(unread()).toBe('');
   });
 
+  it('are written in one field, which is on every tab with what is in it', async () => {
+    await open({ worktree_paths: { '/srv/app': '/copy' } }, { 'GET /previews/proposals': { programs: [] }, 'GET /tasks/{id}/review/transcript': new Refusal(404, 'Nobody has reviewed it.') });
+    await fill(box(), 'Half a sentence');
+    for (const tab of ['Overview', 'Activity', 'Changes', 'Preview', 'Verification', 'History', 'Timeline']) {
+      await press(tab);
+      expect(tabs()).toContain(`*${tab}`);
+      expect([...document.querySelectorAll('[aria-label="Message to the agent"]')].map(textIn)).toEqual(['Half a sentence']);
+    }
+  });
+
+  it('have a field of one line until somebody uses it', async () => {
+    await open({}, { 'GET /tasks/t1/events': historyOf([event('output', { result: 'It greets.' })]) });
+    const tools = () => !!document.querySelector('.reply [aria-label="Formatting"]');
+    const use = async () => { box().focus(); await settle(); };
+    expect(tools()).toBe(false);
+    await use();
+    expect(tools()).toBe(true);
+    box().blur(); // that alone moves nothing under the pointer
+    await settle();
+    expect(tools()).toBe(true);
+    await press('As written');
+    expect(tools()).toBe(false);
+    await use();
+    expect(tools()).toBe(true);
+    await press('Changes');
+    expect(tools()).toBe(false);
+    await fill(box(), 'Shorter');
+    await press('Overview');
+    expect(tools()).toBe(true);
+  });
+
+  it('take what others say, beside what is written already', async () => {
+    const said: Remark = { id: 'r1', person: 'bo', name: 'Bo', text: 'Does it read tabs?\n\nI think it has to.', sent: '2026-12-25T10:00:00Z' };
+    const { server } = await open({ ...working, remarks: [said] }, {}, 'overview');
+    await fill(box(), 'Look at this:');
+    await press('Pass on to the agent');
+    expect(textIn(box())).toBe('Look at this:\n\nBo writes about this task:\n\n> Does it read tabs?\n>\n> I think it has to.');
+    expect(box().contains(document.activeElement)).toBe(true);
+    // The person sends it, or not.
+    expect(server.sent('POST /tasks/t1/feedback')).toEqual([]);
+  });
+
+  it('have a field also before the task begins, once there is something to pass on', async () => {
+    await open({ status: 'backlog', turns: 0, remarks: [{ id: 'r1', person: 'bo', name: 'Bo', text: 'Not before Friday', sent: '2026-12-25T10:00:00Z' }] });
+    expect(box()).toBeNull();
+    await press('Pass on to the agent');
+    expect(textIn(box())).toContain('> Not before Friday');
+    expect(box().contains(document.activeElement)).toBe(true);
+  });
+
+  it('take what the app prints', async () => {
+    openWorkspace('one', ['/srv/app'], { workspace: { ...aWorkspace('one', ['/srv/app']).workspace, programs: [{ name: 'web', folder: '/srv/app', within: '', prepare: '', start: 'make dev', variables: '' }] } });
+    usePreviews().all = [{ of: 't1', started_at: '2026-12-25T10:00:00Z', programs: [{ name: 'web', phase: 'ended', end: 'itself', code: 2, framed: false }] }];
+    await open({ worktree_paths: { '/srv/app': '/copy' } }, {}, 'preview');
+    FakeStream.of('/previews/').print('Error: no such module\n');
+    await vi.waitFor(() => expect(says()).toContain('no such module'));
+    await press('Tell the agent');
+    expect(textIn(box())).toContain('Error: no such module');
+    expect(box().contains(document.activeElement)).toBe(true);
+  });
+
   it('can begin with a ready text', async () => {
     await open(working, {}, 'overview');
     await fill(box(), '/und');
@@ -583,6 +645,17 @@ describe('the changes', () => {
     expect(document.querySelector('.diff-line.is-target')!.textContent).toContain('new');
     await press('Send with 1 comment');
     expect(server.sent('POST /tasks/t1/feedback')).toEqual([{ message: '', comments: ['c1'] }]);
+  });
+
+  it('do not make the field larger under the hands of whoever writes a comment', async () => {
+    await open({}, changed(), 'changes');
+    const list = () => document.querySelector('[aria-label="Comments that go with the message"]');
+    await press('Comment on line 2', document.querySelector('.diff-line.is-add')!);
+    await fill(field('Comment on line 2'), 'Not this word');
+    expect(says()).toContain('Send with 1 comment');
+    expect(list()).toBeNull();
+    await press('Comment', document.querySelector('.diff-below')!);
+    expect(list()?.textContent).toContain('Not this word');
   });
 
   it('show each comment below its line, with what the agent says and how far it is', async () => {

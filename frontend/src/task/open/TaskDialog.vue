@@ -19,9 +19,11 @@ import AppDialog from '../../ui/AppDialog.vue';
 import AppIcon from '../../ui/AppIcon.vue';
 import { vMarker } from '../../ui/motion';
 import { keepFresh } from '../../ui/keepFresh';
+import { useKeptEnd } from '../../ui/keptEnd';
 import { useResource } from '../../ui/resource';
 import { hasWork } from '../actions';
 import { taskName, useDependencies } from '../dependencies';
+import { takesMessages, unreadOf } from '../messages';
 import { notesOf } from '../notes';
 import { takenBackBy } from '../takeBack';
 import { agentOfTurn } from '../turns';
@@ -34,7 +36,8 @@ import HistoryTab from './HistoryTab.vue';
 import { isWorking } from './live';
 import OverviewTab from './OverviewTab.vue';
 import PreviewTab from './PreviewTab.vue';
-import { aboutTask } from './reply';
+import { aboutTask, useReplyStore } from './reply';
+import ReplyForm from './ReplyForm.vue';
 import { timelineOf } from './spans';
 import TaskSide from './TaskSide.vue';
 import TimelineTab from './TimelineTab.vue';
@@ -75,11 +78,12 @@ const showSelected = () => selected()?.scrollIntoView?.({ block: 'nearest', inli
 onMounted(showSelected);
 // The tab is in the address, which changes a moment after the key.
 let byKeys = false;
+// What scrolls: the part beside the facts, and on a phone the whole.
 const body = ref<HTMLElement | null>(null);
+const main = ref<HTMLElement | null>(null);
 watch(current, () => {
   showSelected();
-  // On a phone the tabs share one scrolling pane, which starts again with each.
-  if (body.value) body.value.scrollTop = 0;
+  for (const pane of [body.value, main.value]) if (pane) pane.scrollTop = 0;
   if (byKeys) selected()?.focus();
   byKeys = false;
 }, { flush: 'post' });
@@ -87,6 +91,22 @@ function step(by: number) {
   const at = tabs.value.findIndex((t) => t.id === current.value);
   byKeys = true;
   emit('update:tab', tabs.value[(at + by + tabs.value.length) % tabs.value.length].id);
+}
+
+// The field for the next message is the same one on every tab.
+const replies = useReplyStore();
+// The prompt of a task in the backlog can still be changed, so it needs no message.
+const writes = computed(() => (props.task.status !== 'backlog' && takesMessages(props.task)) || unreadOf(props.task).length > 0 || replies.of(props.task.id).at > 0);
+const form = ref<InstanceType<typeof ReplyForm> | null>(null);
+const foot = ref<HTMLElement | null>(null);
+useKeptEnd(foot, () => [body.value, main.value]);
+/** It becomes smaller again only after a press elsewhere is over, or that would miss what it was for. */
+const writing = ref(false);
+watch(current, () => { writing.value = false; });
+// What others say comes in between, so the field may only have come with it.
+async function write() {
+  await nextTick();
+  form.value?.focus();
 }
 
 const target = ref('');
@@ -104,7 +124,7 @@ const events = keepFresh(useHistory(props.task.id, changed), working);
 const spans = useResource(async (signal) => (await call('GET /tasks/{id}/spans', { ...at, signal })).spans, { reloadOn: [() => events.data.value?.length] });
 const usage = useResource((signal) => call('GET /tasks/{id}/turn-usage', { ...at, signal }), { reloadOn: changed });
 
-// The comments that go with the next message are said beside its field, on several tabs.
+// The comments that go with the next message are said beside its field.
 const threads = useThreadStore();
 useResource(() => threads.load(aboutTask(props.task.id)), { reloadOn: changed });
 
@@ -148,20 +168,23 @@ const age = computed(() => {
       </div>
     </template>
     <div ref="body" class="open-task">
-      <div id="open-task-panel" :key="current" class="open-task__main" role="tabpanel" :aria-labelledby="`open-task-${current}`">
-        <p v-if="events.error.value" class="open-task__problem" role="alert">
-          <AppIcon name="alert" /> <span>The history of the task could not be loaded, so parts of it may be missing here. {{ events.error.value }}</span>
-          <button type="button" class="btn quiet" :disabled="events.loading.value" @click="events.reload()">Try again</button>
-        </p>
-        <OverviewTab v-if="current === 'overview'" :task="task" :events="present" :usage="usage.data.value ?? []" @goto="goto" />
-        <ActivityTab v-else-if="current === 'activity'" :task="task" :events="present" />
-        <ChangesTab v-else-if="current === 'changes'" :task="task" :target="target" @goto="goto" />
-        <PreviewTab v-else-if="current === 'preview'" :task="task" :events="history" @goto="goto" />
-        <VerificationTab v-else-if="current === 'verification'" :task="task" :events="present" />
-        <HistoryTab v-else-if="current === 'events'" :task="task" :events="history" />
-        <TimelineTab v-else :of="spans" :timeline="timeline" />
+      <div ref="main" class="open-task__main">
+        <div id="open-task-panel" :key="current" class="open-task__panel" role="tabpanel" :aria-labelledby="`open-task-${current}`" @click="writing = false">
+          <p v-if="events.error.value" class="open-task__problem" role="alert">
+            <AppIcon name="alert" /> <span>The history of the task could not be loaded, so parts of it may be missing here. {{ events.error.value }}</span>
+            <button type="button" class="btn quiet" :disabled="events.loading.value" @click="events.reload()">Try again</button>
+          </p>
+          <OverviewTab v-if="current === 'overview'" :task="task" :events="present" :usage="usage.data.value ?? []" @write="write" />
+          <ActivityTab v-else-if="current === 'activity'" :task="task" :events="present" />
+          <ChangesTab v-else-if="current === 'changes'" :task="task" :target="target" />
+          <PreviewTab v-else-if="current === 'preview'" :task="task" :events="history" @write="write" />
+          <VerificationTab v-else-if="current === 'verification'" :task="task" :events="present" />
+          <HistoryTab v-else-if="current === 'events'" :task="task" :events="history" />
+          <TimelineTab v-else :of="spans" :timeline="timeline" />
+        </div>
+        <div v-if="writes" ref="foot" class="open-task__foot frost frost--foot"><ReplyForm ref="form" v-model:used="writing" :task="task" @goto="goto" /></div>
       </div>
-      <TaskSide class="open-task__side" :task="task" :working="timeline.working" />
+      <TaskSide class="open-task__side" :task="task" :working="timeline.working" @click="writing = false" />
     </div>
   </AppDialog>
 </template>
@@ -210,10 +233,33 @@ const age = computed(() => {
 .open-task__main {
   display: flex;
   flex-direction: column;
+}
+.open-task__panel {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
   gap: 20px;
+  min-width: 0;
   padding: 16px 20px 24px;
-  /* What sticks to the top of the pane sticks to its edge, over the padding. */
-  --pane-top: -16px;
+}
+/* What Tab reaches is not left beneath the field. */
+.open-task__panel :deep(:is(a, button, input, summary, [tabindex])) {
+  scroll-margin-bottom: 80px;
+}
+/* The tab goes on beneath it. A long text and what waits scroll inside of it. */
+.open-task__foot {
+  --frost-on: var(--bg-card);
+  --md-max: 28vh;
+  position: sticky;
+  /* A browser leaves a line free below what has a fraction of a pixel. */
+  bottom: -1px;
+  flex: none;
+  min-width: 0;
+  margin-bottom: -1px;
+  padding: 0 20px 17px;
+}
+.open-task__foot :deep(.queue) {
+  max-height: 116px;
 }
 .open-task__side {
   padding: 16px 20px 24px;
@@ -237,7 +283,7 @@ const age = computed(() => {
 .open-task__problem > span {
   flex: 1;
 }
-/* One column: what can be done, the tab, then the facts. */
+/* One column: what can be done, the tab, the facts, and the field at the foot of the screen. */
 @media (max-width: 900px) {
   .open-task {
     display: flex;
@@ -246,13 +292,17 @@ const age = computed(() => {
     overflow-y: auto;
     overscroll-behavior-y: contain;
   }
-  .open-task__main {
-    --pane-top: 0px;
-    flex: none;
-    overflow: visible;
-  }
+  .open-task__main,
   .open-task__side {
     display: contents;
+  }
+  .open-task__panel {
+    flex: none;
+  }
+  .open-task__foot {
+    order: 1;
+    margin-top: auto;
+    padding-bottom: 13px;
   }
   .open-task__side :deep(.landing) {
     order: -1;

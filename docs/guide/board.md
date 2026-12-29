@@ -189,7 +189,7 @@ A task in the backlog has only **Overview** and **History**.
 
 ### Writing to the agent
 
-You can write to the agent at any time, beside every tab, unless the task is cancelled. In **Changes** you can also write a [comment](comments.md) on a line. All comments and the message are sent together.
+You can write to the agent at any time, unless the task is cancelled. The field is at the bottom of the open task and stays there, whichever tab you read. A text that you have begun stays in it. In **Changes** you can also write a [comment](comments.md) on a line. All comments and the message are sent together.
 
 | The task | When the agent reads the message |
 |---|---|

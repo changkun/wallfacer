@@ -93,7 +93,7 @@ watch(() => props.target, async (at) => {
 }
 .diff-file > header {
   position: sticky;
-  top: var(--pane-top, 0px);
+  top: 0;
   z-index: 1;
   display: flex;
   align-items: center;

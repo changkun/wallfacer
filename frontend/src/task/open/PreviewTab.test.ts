@@ -1,6 +1,6 @@
 // The app of a task, from the first proposal to its output in a message.
 import { beforeEach, expect, it, vi } from 'vitest';
-import { alerts, aWorkspace, control, FakeStream, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf, type Answers } from '../../../tests/page';
+import { alerts, aWorkspace, control, FakeStream, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf, type Answers } from '../../../tests/page';
 import { aTask } from '../../../tests/task';
 import type { TaskEvent } from '../../api/types';
 import type { AppProgram, PreviewProgram } from '../../api/types.gen';
@@ -10,7 +10,9 @@ import PreviewTab from './PreviewTab.vue';
 import { useReplyStore } from './reply';
 
 let pinia: ReturnType<typeof stores>;
-beforeEach(() => { pinia = stores(); vi.stubGlobal('scrollTo', () => {}); });
+/** The tab has put something into the message. */
+const wrote = vi.fn();
+beforeEach(() => { pinia = stores(); wrote.mockClear(); vi.stubGlobal('scrollTo', () => {}); });
 
 const started = '2026-12-25T10:00:00Z';
 const web: AppProgram = { name: 'web', folder: '/srv/app', within: 'frontend', prepare: 'npm ci', start: 'npm run dev', variables: '' };
@@ -27,7 +29,7 @@ async function open<Call extends string>(programs: AppProgram[], answers?: Answe
     'PUT /api/workspaces/one': (body: { programs: AppProgram[] }) => { programs = body.programs; return state().workspace; },
     'POST /previews/t1': { status: 'starting' }, 'DELETE /previews/t1': { status: 'ok' }, 'POST /previews/folder': { status: 'starting' },
   }, answers);
-  await show(PreviewTab, { pinia, props: { task: aTask({ status: 'waiting', worktree_paths: { '/srv/app': '/copy' } }), events } });
+  await show(PreviewTab, { pinia, props: { task: aTask({ status: 'waiting', worktree_paths: { '/srv/app': '/copy' } }), events, onWrite: wrote } });
   return server;
 }
 const says = () => wordsOf(document.body);
@@ -148,7 +150,8 @@ it('says why a program ended, and puts the end of its output into the message', 
   stream().end();
   await vi.waitFor(() => expect(output()).toContain('no such module'));
   await press('Tell the agent');
-  expect(textIn(field('Message to the agent'))).toBe('Please look at this.\n\nI ran the app with your changes, and it ended after this:\n\n````\nimport ```x```\nError: no such module\n````');
+  expect(wrote).toHaveBeenCalledTimes(1);
+  expect(useReplyStore().of('t1').text).toBe('Please look at this.\n\nI ran the app with your changes, and it ended after this:\n\n````\nimport ```x```\nError: no such module\n````');
   expect(server.sent('POST /tasks/t1/feedback')).toEqual([]);
   await press('Start again');
   expect(server.sent('POST /previews/t1')).toEqual([{ prepare: false }]);
