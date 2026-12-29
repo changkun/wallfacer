@@ -61,7 +61,7 @@ const look = (name, words) => async (page) => {
 /** Adds something to a field, which has one button for all of it at the foot of a phone. */
 const adds = (name, inMenu) => async (page) => {
   const phone = page.viewportSize().width <= 600;
-  await press(phone ? 'Add' : name)(page);
+  await press(phone ? 'Insert' : name)(page);
   if (phone && inMenu) await item(inMenu)(page);
 };
 /** Opens what else can be done with what the page shows. */
@@ -811,8 +811,8 @@ export const SCENES = {
   'chat-waiting': { at: '/chat?view=all', before: answering, open: steps(press(/^How the sign-in waits/), write('And who may read it?'), keys('Enter')) },
   'chat-files': { at: '/chat?view=all', before: answering, open: steps(press(/^How the sign-in waits/), write('And this one?'), attach) },
   'chat-commands': { at: '/chat?view=chat', open: write('/') },
-  'chat-attach': { at: '/chat?view=chat', open: adds('Attach') },
-  'chat-attach-spec': { at: '/chat?view=chat', open: steps(adds('Attach'), (page) => page.getByRole('menuitem', { name: 'Spec…' }).click()) },
+  'chat-attach': { at: '/chat?view=chat', open: press('Insert') },
+  'chat-attach-spec': { at: '/chat?view=chat', open: steps(press('Insert'), item('Spec…')) },
   // A phone shows the model once somebody writes.
   'chat-model': { at: '/chat?view=chat', open: steps((page) => page.getByRole('textbox', { name: 'Message' }).first().click(), press(/^Model:/)) },
   'chat-list': { at: '/chat?view=all', narrow: true },

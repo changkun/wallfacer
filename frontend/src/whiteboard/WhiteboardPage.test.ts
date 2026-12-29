@@ -578,7 +578,9 @@ describe('an agent', () => {
     expect((control('Spec') as HTMLButtonElement).disabled).toBe(true);
     await press('Chat');
     expect(attached()).toBeNull();
-    expect(control('Attach files')).toBeTruthy(); // nothing else can be attached
+    await press('Insert');
+    expect(control('Files…')).toBeTruthy();
+    expect(() => control('This drawing')).toThrow();
   });
 
   it('is not asked when the picture could not be kept, and the message is there again', async () => {

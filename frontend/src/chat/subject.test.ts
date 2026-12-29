@@ -55,7 +55,7 @@ it('can go without a word of the person', async () => {
   expect(chat.posted()).toMatchObject([{ message: 'About Meeting.' }]);
 });
 
-it('is taken off with one press, and attached by the paper clip from then on', async () => {
+it('is taken off with one press, and attached by hand from then on', async () => {
   const { chat } = await open();
   await press('Chat');
   await press('Remove Meeting');
@@ -64,14 +64,14 @@ it('is taken off with one press, and attached by the paper clip from then on', a
   expect(chat.posted()).toMatchObject([{ message: 'Hello' }]);
   await attach('This note');
   expect(attached()).toBe('Meeting');
-  await press('Attach');
+  await press('Insert');
   expect(() => control('This note')).toThrow();
 });
 
 it('is only offered in a window that is open already', async () => {
   const { note } = await open(ref(''));
   await press('Chat');
-  await press('Attach');
+  await press('Insert');
   expect(() => control('This note')).toThrow();
   note.value = 'Meeting';
   await nextTick();

@@ -28,9 +28,9 @@ const COMMANDS: ChatCommand[] = [
   { name: 'explain', label: 'Explain project', description: 'Explain how the project works', usage: '/explain', on_spec: false, needs_text: false },
 ];
 
-/** Attaches what the menu of the paper clip has: "This note", or a spec by its name. */
+/** Attaches what the menu of the field has: "This note", or a spec by its name. */
 export async function attach(what: string) {
-  await press('Attach');
+  await press('Insert');
   if (what.startsWith('This ')) await press(what);
   else {
     await press('Spec…');
