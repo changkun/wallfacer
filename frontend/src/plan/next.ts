@@ -1,18 +1,19 @@
 // What comes next for a spec: the one step that is offered first, and why.
 // Whether it can be dispatched is what the server says.
 import type { TaskRecord } from '../api/types';
+import { TASK_STATUS } from '../lib/labels';
 import type { Spec } from '../stores/specs';
 import { listed } from './dispatch';
 
-export type Step = 'validate' | 'dispatch' | 'reopen' | 'open-task' | 'add-header';
+export type Step = 'validate' | 'dispatch' | 'reopen' | 'open-task' | 'unlink' | 'add-header';
 
 export interface Next {
   /** Null for one that only the person can do. */
   step: Step | null;
-  /** For a tooltip, where the button does not say it, and in words where there is no step. */
-  why?: string;
-  /** What speaks against it. */
-  doubt?: string;
+  /** For a tooltip, what the button does. */
+  hint?: string;
+  /** Beside the status: what the matter is, or what speaks against the step. */
+  reason?: string;
 }
 
 /**
@@ -21,20 +22,19 @@ export interface Next {
  */
 export function nextFor(spec: Spec, task: TaskRecord | null | undefined, waitsFor: string[]): Next | null {
   const { status, doc, dispatched_task_id: linked } = spec.spec;
-  if (doc) return { step: 'add-header', why: 'Needed to validate and dispatch it' };
+  if (doc) return { step: 'add-header', hint: 'Needed to validate and dispatch it' };
   switch (status) {
     case 'archived': case 'complete': return null;
-    case 'stale': return { step: 'reopen', why: 'The code has changed. Update the spec' };
-    case 'testing': return task ? { step: 'open-task', why: 'Check the work against the spec' } : null;
-    case 'vague': return { step: null, why: 'Describe what to build and how to test it.' };
-    case 'drafted': return { step: 'validate', why: 'Mark it as ready to dispatch' };
+    case 'stale': return { step: 'reopen', hint: 'The code has changed. Update the spec' };
+    case 'testing': return task ? { step: 'open-task', reason: 'Check the work against the spec.' } : null;
+    case 'vague': return { step: null, reason: 'Describe what to build and how to test it.' };
+    case 'drafted': return { step: 'validate', hint: 'Mark it as ready to dispatch' };
     default:
   }
-  // The link to a deleted task is cleared where the task is named.
-  if (linked) return task === null ? null : { step: 'open-task' };
+  if (linked) return task === null ? { step: 'unlink', reason: 'Its task was deleted.' } : { step: 'open-task', reason: task && `Task: ${TASK_STATUS[task.status].label.toLowerCase()}` };
   if (!spec.dispatchable) return null;
   return {
-    step: 'dispatch', why: spec.is_leaf ? 'Create a task from it (D)' : 'Create tasks from its sub-specs (D)',
-    doubt: waitsFor.length ? `Depends on ${listed(waitsFor)}, not complete and not dispatched.` : undefined,
+    step: 'dispatch', hint: spec.is_leaf ? 'Create a task from it (D)' : 'Create tasks from its sub-specs (D)',
+    reason: waitsFor.length ? `Depends on ${listed(waitsFor)}, not complete and not dispatched.` : undefined,
   };
 }

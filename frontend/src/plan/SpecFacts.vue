@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// What the header of a spec says about it, with the task that does the work.
+// What else is known of a spec: what its header has, where its file is, and the task that does
+// the work.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { TaskRecord } from '../api/types';
@@ -13,6 +14,7 @@ import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useSpecStore, type Spec } from '../stores/specs';
 import { taskName } from '../task/dependencies';
 import AppIcon from '../ui/AppIcon.vue';
+import StateGlyph from '../ui/StateGlyph.vue';
 import SpecFile from './SpecFile.vue';
 import { isOutside, shortened } from './specPath';
 import { EFFORT, nameOf, statusOf } from './specStatus';
@@ -20,7 +22,7 @@ import { useSpecLink } from './useSpecLink';
 
 const props = defineProps<{
   spec: Spec;
-  /** Null when it was deleted, undefined while that is not known. */
+  /** Null when there is none any more, undefined while that is not known. */
   task: TaskRecord | null | undefined;
 }>();
 
@@ -31,13 +33,17 @@ const projects = useProjectsStore();
 /** The folder it is in, where the workspace has several. */
 const folder = computed(() => useOpenWorkspaceStore().folderName(props.spec.workspace));
 const header = computed(() => props.spec.spec);
-const status = computed(() => statusOf(props.spec));
-const kind = computed(() => (props.spec.is_leaf ? 'Implementation' : 'Design'));
+const markOf = (spec: Spec) => { const { glyph, share, label } = statusOf(spec); return { glyph, share, label }; };
 const dependencies = computed(() => header.value.depends_on.map((path) => ({
   path, outside: isOutside(path), spec: isOutside(path) ? undefined : specs.find(path, props.spec.workspace) ?? specs.find(path),
 })));
 // A date without a time is the same day everywhere.
 const day = (value: string) => date(`${value.slice(0, 10)}T12:00:00`);
+const written = computed(() => {
+  const { author, created, updated } = header.value;
+  const first = [author && `by ${author}`, created && `on ${day(created)}`].filter(Boolean).join(' ');
+  return [first, updated && updated !== created && `changed on ${day(updated)}`].filter(Boolean).join(', ');
+});
 
 const linked = computed(() => header.value.dispatched_task_id ?? '');
 const shipping = useShippingStore();
@@ -45,25 +51,27 @@ const pull = computed(() => shipping.pullOf(linked.value)?.pull);
 </script>
 
 <template>
-  <div class="facts">
-    <p class="facts__line">
-      <span class="state" :class="`state-${status.tone}`">{{ status.label }}</span>
-      <template v-if="!header.doc"><span>{{ kind }}</span><span v-if="header.effort">{{ labelOf(EFFORT, header.effort) }} effort</span></template>
-      <span v-if="folder" :title="spec.workspace">{{ folder }}</span>
-      <SpecFile :path="spec.path" :folder="spec.workspace" :archived="header.status === 'archived'" />
-    </p>
-    <dl v-if="!header.doc">
+  <dl class="facts">
+    <dt>File</dt>
+    <dd><SpecFile :path="spec.path" :folder="spec.workspace" :archived="header.status === 'archived'" /></dd>
+    <template v-if="folder">
+      <dt>Folder</dt>
+      <dd :title="spec.workspace">{{ folder }}</dd>
+    </template>
+    <template v-if="!header.doc">
+      <dt>Type</dt>
+      <dd>{{ spec.is_leaf ? 'Implementation' : 'Design' }}</dd>
+      <template v-if="header.effort">
+        <dt>Effort</dt>
+        <dd>{{ labelOf(EFFORT, header.effort) }}</dd>
+      </template>
       <template v-if="projects.several">
         <dt>Project</dt>
         <dd><ProjectOf :project="spec.project" :work="specsOf(spec)" @moved="specs.fetchTree()" /></dd>
       </template>
-      <template v-if="linked">
+      <template v-if="task">
         <dt>Task</dt>
-        <dd>
-          <template v-if="task"><RouterLink class="link" :to="taskLink(task.id)">{{ taskName(task) }}</RouterLink> <span class="facts__note">{{ TASK_STATUS[task.status].label }}</span></template>
-          <span v-else-if="task === null" class="facts__note">Deleted</span>
-          <slot name="task" />
-        </dd>
+        <dd><span class="facts__link"><StateGlyph :glyph="TASK_STATUS[task.status].glyph" :label="TASK_STATUS[task.status].label" :size="14" /> <RouterLink class="link" :to="taskLink(task.id)">{{ taskName(task) }}</RouterLink></span></dd>
       </template>
       <template v-if="pull">
         <dt>Pull request</dt>
@@ -72,44 +80,32 @@ const pull = computed(() => shipping.pullOf(linked.value)?.pull);
       <template v-if="dependencies.length">
         <dt>Depends on</dt>
         <dd>
-          <span v-for="d in dependencies" :key="d.path" class="facts__chip" :class="{ 'is-missing': !d.spec }" :title="d.path">
-            <RouterLink v-if="d.spec" class="link" :to="link(d.path, d.spec.workspace)">{{ nameOf(d.spec) }}</RouterLink>
-            <template v-else>{{ shortened(d.path) }}</template>
-            <span class="facts__note">{{ d.spec ? statusOf(d.spec).label : d.outside ? 'In another folder' : 'Not found' }}</span>
+          <span v-for="d in dependencies" :key="d.path" class="facts__link" :title="d.path">
+            <template v-if="d.spec"><StateGlyph v-bind="markOf(d.spec)" :size="14" /> <RouterLink class="link" :to="link(d.path, d.spec.workspace)">{{ nameOf(d.spec) }}</RouterLink></template>
+            <template v-else>{{ shortened(d.path) }} <span class="facts__note">{{ d.outside ? 'In another folder' : 'Not found' }}</span></template>
           </span>
         </dd>
       </template>
       <template v-if="header.affects.length">
         <dt>Affects</dt>
-        <dd><span v-for="path in header.affects" :key="path" class="facts__chip" :title="path"><span>{{ shortened(path) }}</span></span></dd>
+        <dd><span v-for="path in header.affects" :key="path" :title="path">{{ shortened(path) }}</span></dd>
       </template>
-      <template v-if="header.author || header.created">
+      <template v-if="written">
         <dt>Written</dt>
-        <dd>
-          <template v-if="header.author">by {{ header.author }}</template><template v-if="header.created"> on {{ day(header.created) }}</template><template v-if="header.updated && header.updated !== header.created">, changed on {{ day(header.updated) }}</template>
-        </dd>
+        <dd>{{ written }}</dd>
       </template>
-    </dl>
-  </div>
+    </template>
+  </dl>
 </template>
 
 <style scoped>
 .facts {
-  font-size: var(--fs-base);
-  color: var(--ink-2);
-}
-.facts__line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-  margin: 0;
-}
-dl {
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr);
   gap: 5px 12px;
-  margin: 10px 0 0;
+  margin: 0;
+  font-size: var(--fs-base);
+  color: var(--ink-2);
 }
 dt {
   color: var(--ink-3);
@@ -122,36 +118,31 @@ dd {
   min-width: 0;
   margin: 0;
 }
-.facts__chip {
+.facts__link {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: 6px;
   min-width: 0;
-}
-.facts__chip.is-missing {
-  color: var(--ink-3);
 }
 .facts__note {
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }
-@media (max-width: 720px) {
-  dl {
-    grid-template-columns: 78px minmax(0, 1fr);
-  }
-}
 @media (max-width: 860px) {
-  .facts__chip:has(.link) {
-    min-height: 40px;
-    align-items: center;
+  .facts {
+    grid-template-columns: 82px minmax(0, 1fr);
   }
   .link {
     display: inline-flex;
     align-items: center;
     min-height: 40px;
   }
-  dl:has(.link) {
+  .facts:has(.link) {
     row-gap: 0;
+  }
+  dt,
+  dd {
+    min-height: 26px;
   }
   dt:has(+ dd .link) {
     align-self: start;

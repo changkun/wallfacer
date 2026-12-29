@@ -30,5 +30,9 @@ export function statusOf(spec: Spec): Standing {
   return spec.spec.doc ? { label: 'Document', tone: 'neutral', glyph: 'ready' } : SPEC_STATUS[spec.spec.status] ?? { label: 'Unknown', tone: 'neutral', glyph: 'todo' };
 }
 
+const isOne = ({ spec }: Spec, ...of: SpecStatus[]) => !spec.doc && of.includes(spec.status);
+export const canBreakDown = (spec: Spec) => isOne(spec, 'drafted', 'validated');
+export const canArchive = (spec: Spec) => isOne(spec, 'vague', 'drafted', 'complete', 'stale');
+
 /** What to call a spec that may have no title. */
 export const nameOf = (spec: Spec): string => spec.spec.title || spec.path;
