@@ -183,20 +183,6 @@ ui/icons.ts: <path d="M6 5v14M18 5v14M6 12h12"/>
 whiteboard/OpenDrawing.vue: Delete this drawing?
 whiteboard/ShapesPanel.vue: Import Excalidraw library…
 whiteboard/ShapesPanel.vue: Save selection as shape
-server/AccountPage.vue: Sign out everywhere
-server/ConnectPage.vue: Code shown on the computer
-server/InvitationList.vue: Works for one person. This link is not shown again.
-server/MemberList.vue: Make a member
-server/MemberList.vue: Make an owner
-server/MissingPage.vue: Go to your organization
-server/ProposedShipping.vue: Merge and release
-server/ProposedShipping.vue: Suggest to members
-server/RuleRow.vue: Can be bypassed with a reason
-server/RulesForm.vue: Only owners can release
-server/RulesForm.vue: Record approval in commits
-server/RulesForm.vue: Show member spending to owners
-server/routes.ts: Connect a computer
-server/routes.ts: Page not found
 team/BoardRows.vue: Members who can read
 team/HandOverDialog.vue: Hand over task
 team/TeamCard.vue: Includes earlier commits

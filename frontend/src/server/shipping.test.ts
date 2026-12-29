@@ -26,9 +26,9 @@ it('is suggested by an owner with a press, and not while it is written', async (
   await press(/^Check/);
   await fill(field('Command that must pass before a merge'), 'make check');
   expect(sent()).toEqual([]);
-  await press('Suggest to members');
+  await press('Suggest');
   expect(sent()).toEqual([{ shipping: byPull }]);
-  expect(document.querySelector('.card-foot')!.textContent).toBe('Suggested to membersRemove');
+  expect(document.querySelector('.card-foot')!.textContent).toBe('SuggestedRemove');
 
   await fill(field('Command that must pass before a merge'), 'make test');
   expect(words()).toContain('Unsaved changes');
@@ -36,7 +36,7 @@ it('is suggested by an owner with a press, and not while it is written', async (
   expect(sent().at(-1)).toEqual({ shipping: null });
   // What was written is not lost with it.
   expect(textIn(field('Command that must pass before a merge'))).toBe('make test');
-  await press('Suggest to members');
+  await press('Suggest');
   expect(sent().at(-1)).toEqual({ shipping: { ...byPull, check: 'make test' } });
 });
 
@@ -44,7 +44,7 @@ it('says why a suggestion was not taken, and keeps what was written', async () =
   await shipping('acme', byPull, true);
   await press(/^Check/);
   await fill(field('Command that must pass before a merge'), 'make test');
-  await press('Suggest to members');
+  await press('Suggest');
   expect(alerts().join()).toContain('The release command needs {version}.');
   expect(textIn(field('Command that must pass before a merge'))).toBe('make test');
   expect(words()).toContain('Unsaved changes');
