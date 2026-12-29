@@ -17,8 +17,8 @@ const answers = (change: Answer<'GET /shipping/commit'> = aChange(), page = aPag
 async function open(...of: Parameters<typeof answers>) {
   const pinia = stores();
   const server = serve(answers(...of));
-  await show(CommitPage, { pinia, at: `/shipping/commit?folder=/code/tally&commit=${commit(3)}` });
-  return server;
+  const { router } = await show(CommitPage, { pinia, at: `/shipping/commit?folder=/code/tally&commit=${commit(3)}` });
+  return { server, router };
 }
 const part = (name: string) => document.querySelector(`section[aria-label="${name}"]`);
 
@@ -31,7 +31,7 @@ test('a press anywhere on a commit opens what it changes', async () => {
 });
 
 test('the page of a commit has its task, its files, who accepted it and its checks', async () => {
-  const server = await open();
+  const { server } = await open();
   expect(document.querySelector('h1')!.textContent).toBe('Retry in the queue');
   expect(server.calls.find((c) => c.call === 'GET /shipping/commit')!.query).toEqual({ folder: '/code/tally', commit: commit(3) });
   expect(document.body.textContent).toContain('Kim Lee, 1h ago · v0.7.0 · 2 commits');
@@ -58,6 +58,25 @@ test('several files are a list with the size of each, and a press opens one', as
   await press('b.go');
   const [first, second] = document.querySelectorAll('.diff-file');
   expect([wordsOf(first).includes('retry()'), wordsOf(second).includes('retry()')]).toEqual([false, true]);
+});
+
+const newFile = (path: string, ...lines: string[]) => [`diff --git a/${path} b/${path}`, 'new file mode 100644', '--- /dev/null', `+++ b/${path}`, `@@ -0,0 +1,${lines.length} @@`, ...lines.map((l) => `+${l}`), ''].join('\n');
+
+test('a new Markdown file is shown as it reads, and what it links to opens', async () => {
+  const { router } = await open(aChange({ patch: newFile('docs/queue.md', 'It has **limits**, see [the code](../a.go).', '', '# Tries'), text: '' }));
+  const file = document.querySelector('.diff-file')!;
+  expect(file.querySelector('h1')!.textContent).toBe('Tries');
+  expect(file.querySelector('strong')!.textContent).toBe('limits');
+  expect(file.textContent).not.toContain('**');
+  await press('the code', file);
+  expect(router.currentRoute.value.fullPath).toBe('/files?file=/code/tally/a.go');
+});
+
+test('a new Markdown file whose end is missing, and one that was changed, have their lines', async () => {
+  await open(aChange({ patch: newFile('docs/queue.md', '# The queue'), cut: true }));
+  expect(wordsOf(document.querySelector('.diff-lines')!)).toBe('1# The queue');
+  await open(aChange({ patch: PATCH.replaceAll('a.go', 'a.md') }));
+  expect(wordsOf([...document.querySelectorAll('.diff-lines')].at(-1)!)).toContain('retry()');
 });
 
 test('a task that is not here any more has its name, and the record names each of several', async () => {

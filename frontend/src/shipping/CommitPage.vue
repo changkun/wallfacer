@@ -2,13 +2,15 @@
 // One change on the branch of a repository: the task that it is the work of, what it does to
 // the files, and beside it who accepted it and what its checks say.
 import { computed } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
+import MarkdownFile from '../files/MarkdownFile.vue';
+import { isMarkdown } from '../files/markdownPage';
 import { ago, plural } from '../lib/format';
 import { fileLink, SHIPPING } from '../lib/links';
 import { pathIn } from '../lib/paths';
 import { useNow } from '../lib/useNow';
 import { call } from '../stores/call';
-import { fileKey, parseDiff } from '../task/open/diff';
+import { fileKey, parseDiff, type DiffFile } from '../task/open/diff';
 import DiffFileView from '../task/open/DiffFileView.vue';
 import { useOneThing } from '../ui/bar';
 import LoadState from '../ui/LoadState.vue';
@@ -22,6 +24,7 @@ import { useShippingStore } from './state';
 
 useOneThing(() => ({ label: 'Shipping', to: SHIPPING }));
 const route = useRoute();
+const router = useRouter();
 const now = useNow();
 const folder = computed(() => String(route.query.folder ?? ''));
 const commit = computed(() => String(route.query.commit ?? ''));
@@ -34,6 +37,9 @@ const { page } = useShippingStore();
 const repository = computed(() => page.data.value?.repositories.find((r) => r.folder === folder.value));
 
 const files = computed(() => parseDiff(change.data.value?.patch ?? ''));
+/** A new text is there to be read, unless the end of it is missing here. */
+const isToRead = (file: DiffFile) => file.change === 'added' && isMarkdown(file.path) && !(change.data.value?.cut && file === files.value.at(-1));
+const textOf = (file: DiffFile) => file.lines.filter((line) => line.kind === 'add').map((line) => line.text).join('\n');
 const about = computed(() => {
   const is = change.data.value;
   if (!is) return '';
@@ -53,7 +59,14 @@ const about = computed(() => {
         <div class="change">
           <div class="change__files">
             <CommitTasks v-if="value.entries.length || value.tasks.length" :entries="value.entries" :tasks="value.tasks" />
-            <DiffFileView v-for="file in files" :key="fileKey(file)" :file="file" :several="files.length > 1" :folded="files.length > 1" :whole="file.change === 'deleted' ? undefined : fileLink(pathIn(folder, file.path))" />
+            <DiffFileView
+              v-for="file in files" :key="fileKey(file)" :file="file" :several="files.length > 1" :folded="files.length > 1"
+              :whole="file.change === 'deleted' ? undefined : fileLink(pathIn(folder, file.path))"
+            >
+              <template v-if="isToRead(file)" #read>
+                <MarkdownFile class="change__read" :text="textOf(file)" :folder="folder" :path="pathIn(folder, file.path)" @open="router.push(fileLink($event))" />
+              </template>
+            </DiffFileView>
             <p v-if="!files.length" class="change__none">No files changed.</p>
             <p v-else-if="value.cut" class="change__none">The rest is too large to show.</p>
             <div v-if="value.text" class="change__text"><MarkdownText :text="value.text" /></div>
@@ -103,6 +116,9 @@ const about = computed(() => {
 .change__text {
   padding-top: 6px;
   font-size: var(--fs-base);
+}
+.change__files .change__read {
+  padding: 16px 20px 20px;
 }
 .change__none {
   margin: 0;

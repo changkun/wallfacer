@@ -122,7 +122,8 @@ group for each with its own button.
 
 The page of a commit begins with the task that it is the work of, as a link, and the
 list of its files with a bar for the size of each change. A press opens one, and a
-commit of one file has it open. Then come the words of the commit, and at the side who
+commit of one file has it open. A new Markdown file is shown as it reads, and any other
+new file with one column of numbers. Then come the words of the commit, and at the side who
 accepted it and its checks.
 
 Before anybody has said how the work ships, one card asks for it, with what

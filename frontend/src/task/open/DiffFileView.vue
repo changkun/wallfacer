@@ -29,7 +29,11 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{ comment: [line: DiffLine] }>();
-defineSlots<{ below(props: { line: DiffLine; at: string }): unknown }>();
+defineSlots<{
+  below(props: { line: DiffLine; at: string }): unknown;
+  /** In place of the lines: a file that is all new, as it reads. */
+  read?(): unknown;
+}>();
 
 const LONG = 400;
 const phone = useMedia(PHONE);
@@ -46,6 +50,8 @@ const count = computed(() => props.file.lines.filter(has).length);
 const what = computed(() => ({ added: 'New', deleted: 'Deleted', moved: `Moved from ${props.file.from}`, changed: '' }[props.file.change]));
 /** Every line is new, or every line is gone: a color behind all of them would tell nothing apart. */
 const oneSide = computed(() => ['add', 'del'].some((side) => props.file.lines.every((line) => line.kind === side || !isCode(line))));
+/** Beside a line, its number before and after; where all of the file is on one side, the one there is. */
+const numbers = (line: DiffLine) => (oneSide.value ? [line.newLine ?? line.oldLine] : [line.oldLine, line.newLine]);
 const why = computed(() => (props.file.binary ? 'Binary file not shown.' : 'No changed lines.'));
 
 watch(() => props.target, async (at) => {
@@ -70,14 +76,14 @@ watch(() => props.target, async (at) => {
       <RouterLink v-if="whole" class="icon-btn sm" :to="whole" title="Open file" aria-label="Open file"><AppIcon name="file" :size="13" /></RouterLink>
     </header>
     <p v-if="open && !file.lines.length" class="diff-file__quiet diff-file__why">{{ why }}</p>
-    <div v-if="open && file.lines.length" class="diff-lines" :class="{ 'diff-lines--open': commentable, 'diff-lines--one-side': oneSide }">
+    <slot v-else-if="open && $slots.read" name="read" />
+    <div v-else-if="open" class="diff-lines" :class="{ 'diff-lines--open': commentable, 'diff-lines--one-side': oneSide }">
       <template v-for="(line, i) in file.lines" :key="i">
         <template v-if="line.kind === 'cut'"><div v-if="i || line.text" class="diff-cut" role="separator" :aria-label="line.text || undefined">{{ line.text }}</div></template>
         <p v-else-if="line.kind === 'note'" class="diff-note">{{ line.text }}</p>
         <template v-else>
           <div class="diff-line" :class="[`is-${line.kind}`, { 'is-target': target === place(line) }]" :data-line="i">
-            <span class="diff-line__no">{{ line.oldLine }}</span>
-            <span class="diff-line__no">{{ line.newLine }}</span>
+            <span v-for="(no, at) in numbers(line)" :key="at" class="diff-line__no">{{ no }}</span>
             <button
               v-if="commentable" type="button" class="diff-line__add" :aria-label="`Comment on line ${line.newLine ?? line.oldLine}`" title="Comment on this line" @click="emit('comment', line)"
             ><span class="diff-line__badge"><AppIcon name="add" :size="11" /></span></button>
@@ -160,12 +166,14 @@ watch(() => props.target, async (at) => {
 .is-del { --side: var(--err); --side-ink: var(--err-ink); }
 .diff-lines {
   --margin: 0px;
+  --numbers: 88px;
   --fill: 9%;
   padding: 4px 0;
   font: 11.5px / 1.6 var(--font-mono);
   letter-spacing: 0;
 }
 .diff-lines--one-side {
+  --numbers: 44px;
   --fill: 0%;
 }
 /* Where comments can be written, their marks have a strip of their own. */
@@ -181,6 +189,9 @@ watch(() => props.target, async (at) => {
 .diff-line.is-add,
 .diff-line.is-del {
   background: color-mix(in srgb, var(--side) var(--fill), transparent);
+}
+.diff-lines--one-side > .diff-line {
+  grid-template-columns: var(--numbers) 1fr;
 }
 /* Lines are left out here: a thin line, with the function in which the next ones are. */
 .diff-cut {
@@ -229,7 +240,7 @@ watch(() => props.target, async (at) => {
 .diff-line.is-add > .diff-line__code::before,
 .diff-line.is-del > .diff-line__code::before {
   position: absolute;
-  left: calc(var(--margin) + 94px);
+  left: calc(var(--margin) + var(--numbers) + 6px);
   color: var(--side-ink);
 }
 .diff-line.is-add > .diff-line__code::before { content: "+"; }
@@ -238,7 +249,7 @@ watch(() => props.target, async (at) => {
 .diff-line__add {
   position: absolute;
   inset: 0 auto 0 0;
-  width: calc(var(--margin) + 88px);
+  width: calc(var(--margin) + var(--numbers));
   padding: 0;
   border: none;
   background: none;
@@ -262,17 +273,17 @@ watch(() => props.target, async (at) => {
   opacity: 1;
 }
 .diff-below {
-  margin: 4px 14px 6px calc(var(--margin) + 106px);
+  margin: 4px 14px 6px calc(var(--margin) + var(--numbers) + 18px);
   font-family: var(--font-sans);
 }
 @media (max-width: 720px) {
+  .diff-lines {
+    --numbers: 34px;
+  }
   .diff-line {
-    grid-template-columns: 34px 1fr;
+    grid-template-columns: var(--numbers) 1fr;
   }
-  .diff-line__add {
-    width: calc(var(--margin) + 34px);
-  }
-  .diff-line > .diff-line__no:first-child {
+  .diff-line > .diff-line__no:has(+ .diff-line__no) {
     display: none;
   }
   .diff-line.is-del > .diff-line__no:first-child {
@@ -280,10 +291,6 @@ watch(() => props.target, async (at) => {
   }
   .diff-line.is-del > .diff-line__no + .diff-line__no {
     display: none;
-  }
-  .diff-line.is-add > .diff-line__code::before,
-  .diff-line.is-del > .diff-line__code::before {
-    left: calc(var(--margin) + 40px);
   }
   .diff-below {
     margin-left: 14px;
