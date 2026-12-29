@@ -157,7 +157,7 @@ func TestChatStep_Status(t *testing.T) {
 		{spec.StatusTesting, "complete", spec.StatusComplete, "The spec is complete now."},
 		{spec.StatusComplete, "archived", spec.StatusArchived, "The spec is archived now."},
 		{spec.StatusArchived, "drafted", spec.StatusDrafted, "The spec is drafted now."},
-		{spec.StatusValidated, "complete", spec.StatusValidated, "The spec is validated and can become testing or stale."},
+		{spec.StatusValidated, "complete", spec.StatusValidated, "The spec is validated and can become testing, stale or archived."},
 		{spec.StatusArchived, "complete", spec.StatusArchived, "The spec is archived and can become drafted."},
 		{spec.StatusStale, "stale", spec.StatusStale, "The spec is already stale."},
 		{spec.StatusDrafted, "done", spec.StatusDrafted, "There is no status “done”. The spec is drafted and can become validated, stale or archived."},
