@@ -200,15 +200,15 @@ describe('a task', () => {
 
   it('says when there is none', async () => {
     await openBoard(aView([]), { [`GET ${AT}/app/tasks/x`]: new Refusal(404, 'There is no such task on this board.') }, '/o/acme?board=app&task=x');
-    expect(alerts()).toEqual(['The task could not be loaded. There is no such task on this board.Try again']);
+    expect(alerts()).toEqual(['The task could not be loaded. There is no such task on this board.Retry']);
   });
 
   it('is left to somebody, by whoever has it', async () => {
     const task = aBoardTask('mine', { owner: 'ada', status: 'in_progress' });
     const { sent } = await openBoard(aView([task]), { [`GET ${AT}/app/tasks/mine`]: aDetail(task), [`POST ${AT}/app/tasks/mine/owner`]: task }, '/o/acme?board=app&task=mine');
-    await press('Give back…', dialog());
+    await press('Assign…', dialog());
     await pick(/^Chen/);
-    await press('Give back…', dialog());
+    await press('Assign…', dialog());
     await pick('Unassigned');
     expect(sent(`POST ${AT}/app/tasks/mine/owner`)).toEqual([{ do: 'give_back', to: 'chen' }, { do: 'give_back' }]);
   });
@@ -216,7 +216,7 @@ describe('a task', () => {
   it('is offered to somebody while nobody has it', async () => {
     const task = aBoardTask('free', { asked: 'chen', asked_by: 'ada' });
     const { sent } = await openBoard(aView([task]), { [`GET ${AT}/app/tasks/free`]: aDetail(task), [`POST ${AT}/app/tasks/free/owner`]: task }, '/o/acme?board=app&task=free');
-    await press('Ask someone…', dialog());
+    await press('Ask…', dialog());
     await pick(/^Bo/);
     await press('Stop asking', dialog());
     expect(sent(`POST ${AT}/app/tasks/free/owner`)).toEqual([{ do: 'ask', to: 'bo' }, { do: 'decline' }]);
@@ -257,7 +257,7 @@ describe('a task', () => {
     const task = aBoardTask('free', { reporter: 'ada' });
     const { sent, at } = await openBoard(aView([task]), { [`GET ${AT}/app/tasks/free`]: aDetail(task), [`DELETE ${AT}/app/tasks/free`]: null }, '/o/acme?board=app&task=free');
     await press('Delete', dialog());
-    await press('Delete task', dialog());
+    await press('Delete', dialog());
     expect(sent(`DELETE ${AT}/app/tasks/free`)).toHaveLength(1);
     expect(at()).toBe('/o/acme?board=app');
   });
@@ -320,7 +320,7 @@ describe('the text of a task', () => {
     await fill(field('Description'), 'Do it');
     await press('Close', dialog());
     expect(wordsOf(dialog())).toContain('Discard changes?');
-    await press('Keep editing');
+    await press('Cancel');
     expect(textIn(field('Description'))).toBe('Do it');
   });
 
@@ -350,13 +350,13 @@ describe('a new task', () => {
   it('is there for whoever takes it, unless somebody is asked', async () => {
     const { sent } = await openBoard(aView([]), { [`POST ${AT}/app/tasks`]: aBoardTask('new') });
     await press('New task');
-    expect((control('Add task') as HTMLButtonElement).disabled).toBe(true);
+    expect((control('Add') as HTMLButtonElement).disabled).toBe(true);
     await fill(field('Description'), 'Read tabs');
     // Closing keeps it.
     await press('Close');
     await press('New task');
     expect(textIn(field('Description'))).toBe('Read tabs');
-    await press('Add task');
+    await press('Add');
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     for (const [who, name] of [[/^Chen/, 'Chen'], [/^Me/, 'Me']] as const) {
       await press('New task');
@@ -364,7 +364,7 @@ describe('a new task', () => {
       await fill(field('Description'), `For ${name}`);
       await fill(field('Title'), name);
       await choose('Assignee', who);
-      await press('Add task');
+      await press('Add');
     }
     const empty = { criteria: '', project: '', tags: [], needs: [], files: [] };
     expect(sent(`POST ${AT}/app/tasks`)).toEqual([
@@ -386,7 +386,7 @@ describe('a new task', () => {
     await openBoard(aView([]), { [`POST ${AT}/app/tasks`]: new Refusal(500, 'Something went wrong.') });
     await press('New task');
     await fill(field('Description'), 'Read tabs');
-    await press('Add task');
+    await press('Add');
     expect(alerts()).toEqual(['The task was not added. Something went wrong.']);
     expect(textIn(field('Description'))).toBe('Read tabs');
   });
@@ -400,12 +400,12 @@ describe('the settings of a board', () => {
     await press('Board settings');
     await fill(field('Board name'), 'Apps');
     await choose('Board owner', 'Chen');
-    expect(wordsOf(dialog())).toContain('Transfer the board to Chen?');
-    await press('Transfer board');
+    expect(wordsOf(dialog())).toContain('Transfer board to Chen?');
+    await press('Transfer');
     expect(sent(`PATCH ${AT}/app`)).toEqual([{ name: 'Apps' }, { owner: 'chen' }]);
     await press('Delete…');
     expect(wordsOf(dialog())).toContain('deleted for everyone');
-    await press('Delete board');
+    await press('Delete');
     expect(sent(`DELETE ${AT}/app`)).toHaveLength(1);
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
@@ -413,7 +413,7 @@ describe('the settings of a board', () => {
   it('are only told to the others, until the owner has left', async () => {
     const { sent } = await openBoard(aView([]), { [`PATCH ${AT}/app`]: null });
     await press('Board settings');
-    expect(wordsOf(dialog())).toContain('Members who can read acme/app');
+    expect(wordsOf(dialog())).toContain('Members');
     expect(() => field('Board name')).toThrow();
     expect(() => control('Take it down…')).toThrow();
     const withBo = (now: Partial<BoardPerson>) => says(aView([], { people: [aPerson('ada'), aPerson('bo', { sees: false, ...now })] }));
@@ -474,6 +474,6 @@ it('says when the board cannot be had, and asks again', async () => {
   });
   expect(alerts().join()).toContain('The board could not be loaded.');
   refuses = false;
-  await press('Try again');
+  await press('Retry');
   expect(titles('Backlog')).toEqual(['a']);
 });

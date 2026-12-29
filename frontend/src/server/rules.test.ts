@@ -26,78 +26,78 @@ async function rules(org: 'acme' | 'chess', said: Partial<TeamRules>, { computer
   return () => server.sent(`PUT /api/o/${org}/rules`) as RulesChange[];
 }
 /** Chooses an option of a list. */
-async function choose(name: string, option: string) {
+async function choose(name: string, option: string | RegExp) {
   await press(name);
   await press(option, document.querySelector('[role=listbox]')!);
 }
 
 it('are written by an owner, and hold with a press', async () => {
   const sent = await rules('acme', {});
-  expect(document.body.textContent).not.toContain('Save rules');
-  await fill(field('Apply to'), 'github.com/acme/*\n\n  github.com/acme-labs/tool ');
-  await fill(field('Except'), 'github.com/acme/playground');
-  await choose('Merge', 'By a person in a pull request');
-  await choose('Review before merge', 'By an agent');
-  await choose('Automation may', 'Start tasks');
-  await fill(field('Files a person must review'), 'migrations/');
+  expect(document.body.textContent).not.toContain('Unsaved changes');
+  await fill(field('Include'), 'github.com/acme/*\n\n  github.com/acme-labs/tool ');
+  await fill(field('Exclude'), 'github.com/acme/playground');
+  await choose('Merge', /^By person/);
+  await choose('Review', 'Agent');
+  await choose('Automation', 'Start');
+  await fill(field('Files'), 'migrations/');
   await press('Claude');
   await press('Other providers');
-  await press('Only owners can release');
-  await press('Record approval in commits');
+  await choose('Release', 'Owners');
+  await press('Approval');
   expect(sent()).toEqual([]);
   expect(words()).toContain('Unsaved changes');
-  await press('Save rules');
+  await press('Save');
   expect(sent()).toEqual([{ number: 0, rules: {
     repositories: ['github.com/acme/*', 'github.com/acme-labs/tool'], except: ['github.com/acme/playground'], land: 'pull_merged', review: 'agent', alone: 'start', look_at: ['migrations/'],
     accounts: ['claude', 'others'], owners_release: true, recorded: true, firm: [], spending_hidden: false,
   } }]);
-  expect(document.body.textContent).not.toContain('Save rules');
+  expect(document.body.textContent).not.toContain('Unsaved changes');
 });
 
 it('say nothing again when what was chosen is taken out', async () => {
   const sent = await rules('acme', { ...about, land: 'pull', accounts: ['claude'], firm: ['land'] });
   await choose('Merge', 'No rule');
   await press('Claude');
-  await press('Save rules');
+  await press('Save');
   expect(sent()).toEqual([{ number: 4, rules: { ...NO_RULES, ...about } }]);
 });
 
 it('have an exception, unless an owner says that there is none', async () => {
   const sent = await rules('acme', { ...about, land: 'pull', alone: 'nothing', accounts: ['claude'], recorded: true });
-  expect([...document.querySelectorAll('[aria-label$=": exceptions"]')].map(wordsOf)).toEqual(['Can be bypassed with a reason']);
+  expect([...document.querySelectorAll('[aria-label$=": exceptions"]')].map(wordsOf)).toEqual(['Exceptions allowed']);
   await choose('Merge: exceptions', 'No exceptions');
-  await press('Save rules');
+  await press('Save');
   expect(sent()[0].rules.firm).toEqual(['land']);
-  await choose('Merge: exceptions', 'Can be bypassed with a reason');
-  await press('Save rules');
+  await choose('Merge: exceptions', 'Exceptions allowed');
+  await press('Save');
   expect(sent()[1].rules.firm).toEqual([]);
   // The host has the approval of another person, and the button to do without.
-  await choose('Review before merge', 'By another person');
+  await choose('Review', 'Person');
   expect(document.querySelectorAll('[aria-label$=": exceptions"]')).toHaveLength(0);
 });
 
 it('cannot ask for another person where there is no pull request to look at', async () => {
   await rules('acme', { ...about, land: 'push' });
-  await press('Review before merge');
-  const other = () => control(/^By another person/, document.querySelector('[role=listbox]')!);
+  await press('Review');
+  const other = () => control(/^Person/, document.querySelector('[role=listbox]')!);
   expect(other().getAttribute('aria-disabled')).toBe('true');
   expect(other().textContent).toContain('Requires a pull request');
-  await press('By an agent', document.querySelector('[role=listbox]')!);
-  await choose('Merge', 'By pull request');
-  await choose('Review before merge', 'By another person');
+  await press('Agent', document.querySelector('[role=listbox]')!);
+  await choose('Merge', 'Pull request');
+  await choose('Review', 'Person');
   await press('Merge');
-  expect(control(/^By direct push/, document.querySelector('[role=listbox]')!).getAttribute('aria-disabled')).toBe('true');
+  expect(control(/^Push/, document.querySelector('[role=listbox]')!).getAttribute('aria-disabled')).toBe('true');
 });
 
 it('are kept as they were written when the server does not take them, and can be discarded', async () => {
   await rules('acme', { ...about }, { refusal: new Refusal(409, 'Somebody else has changed the rules meanwhile.', 'rules_changed') });
-  await fill(field('Except'), 'github.com/acme/playground');
-  await press('Save rules');
+  await fill(field('Exclude'), 'github.com/acme/playground');
+  await press('Save');
   expect(alerts().join()).toContain('Somebody else has changed the rules meanwhile.');
-  expect(textIn(field('Except'))).toBe('github.com/acme/playground');
+  expect(textIn(field('Exclude'))).toBe('github.com/acme/playground');
   await press('Discard');
-  expect(textIn(field('Except'))).toBe('');
-  expect(document.body.textContent).not.toContain('Save rules');
+  expect(textIn(field('Exclude'))).toBe('');
+  expect(document.body.textContent).not.toContain('Unsaved changes');
 });
 
 it('say which computers have them', async () => {
@@ -122,11 +122,11 @@ it('are read by a member, who cannot change them, with their own computers', asy
     'Only models from Claude and other providers', 'Only owners can release (no exceptions)', 'Commits record who approved the work',
   ]);
   expect(card.querySelector('input, button, textarea')).toBeNull();
-  expect(document.querySelector('[aria-label="Your computers"]')!.textContent).not.toContain('Bo');
+  expect(document.querySelector('[aria-label="Computers"]')!.textContent).not.toContain('Bo');
 });
 
 it('are not there for an organization that has none', async () => {
   await rules('chess', {});
   expect(words()).toContain('No rules set.');
-  expect(words()).not.toContain('Your computers');
+  expect(words()).not.toContain('Computers');
 });

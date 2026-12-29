@@ -93,7 +93,7 @@ func TestGetOversight_OfATest(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
-	var resp oversightResponse
+	var resp store.TaskOversight
 	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 	if got := resp.Phases[0].Summary; got != "test summary" {
 		t.Errorf("phase=test summary: want %q, got %q", "test summary", got)

@@ -30,7 +30,7 @@ func (b *Board) startHostWatcher(ctx context.Context) {
 // lookAtHost follows the work that is in pull requests, whatever the switches say:
 // it was accepted. It tells the person when a branch begins to fail, if they want to
 // know. With the switch for it, it also does by itself what a person does with
-// "Fix it" and "Send to the agent". It leaves to the person what others
+// "Fix". It leaves to the person what others
 // have caused or written: a branch that fails without a task as a possible reason,
 // and the reviews of strangers, whose text could tell the agent to do anything.
 func (b *Board) lookAtHost(ctx context.Context) {
@@ -108,6 +108,6 @@ func (b *Board) afterTelling(ctx context.Context, id uuid.UUID, refused *refusal
 		b.incAutoimplementAction("host", "told")
 	case refused.failure != failNothingToTell && refused.failure != failTaskReadsNothing:
 		logger.Handler.WarnContext(ctx, "an agent was not told what the host says", "task", id, "error", refused.cause)
-		b.breakers["host"].recordFailure(&id, refused.failure.Message())
+		b.breakers["host"].recordFailure(refused.failure.Message())
 	}
 }

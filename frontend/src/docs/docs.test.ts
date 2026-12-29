@@ -85,7 +85,7 @@ describe('the docs', () => {
     await show(LocalDocsPage, { pinia, at: '/docs/guide/board' });
     expect(alerts()[0]).toContain('The page could not be loaded. The disk is gone.');
     fails = false;
-    await press('Try again');
+    await press('Retry');
     expect(alerts()).toEqual([]);
     expect(document.querySelector('article')!.textContent).toContain('Text.');
   });

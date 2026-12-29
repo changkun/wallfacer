@@ -32,7 +32,7 @@ const replies = useReplyStore();
 
 const programs = computed(() => workspace.state?.workspace.programs ?? []);
 const side = ref<'with' | 'without'>('with');
-const SIDES = [{ value: 'with', label: 'With changes' }, { value: 'without', label: 'Without changes' }] as const;
+const SIDES = [{ value: 'without', label: 'Before' }, { value: 'with', label: 'After' }] as const;
 const of = computed(() => (side.value === 'with' ? props.task.id : FOLDER));
 const preview = computed(() => previews.of(of.value));
 const repositories = computed(() => Object.keys(props.task.worktree_paths ?? {}));
@@ -63,7 +63,7 @@ function tell(output: string, ended: boolean) {
     <RunningApp v-if="preview" :key="of" :preview="preview" :changed="changed" @change="changing = true">
       <AppSegments v-model="side" compact label="Version" :options="SIDES" />
       <template #output="{ text, ended }">
-        <button v-if="side === 'with' && takesMessages(task)" type="button" class="btn quiet lead" @click="tell(text, ended)">Add to message</button>
+        <button v-if="side === 'with' && takesMessages(task)" type="button" class="btn quiet lead" title="Add to message" @click="tell(text, ended)">Quote</button>
       </template>
     </RunningApp>
     <div v-else class="preview__idle">

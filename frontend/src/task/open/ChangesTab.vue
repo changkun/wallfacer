@@ -80,7 +80,7 @@ function comment(file: DiffFile, line: DiffLine) {
     <button type="button" class="btn quiet" :title="TASK_ACTIONS.sync.title" :disabled="actions.busy(task)" @click="actions.run(task, 'sync')"><AppIcon name="refresh" :size="12" /> Sync</button>
   </div>
   <TaskCommits :task="task" />
-  <OpenSection :title="landedBefore ? 'Changes since last merge' : 'Changed files'" :note="note">
+  <OpenSection :title="landedBefore ? 'Unmerged' : 'Files'" :note="note">
     <LoadState :of="diff" failed="The changes could not be loaded." :is-empty="() => !files.length">
       <template #empty><p class="changes__quiet">{{ isWorking(task) ? 'No changes yet.' : 'No changes.' }}</p></template>
       <template #default>

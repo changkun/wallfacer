@@ -103,7 +103,6 @@ type Repository struct {
 	Failure *FailureNote      `json:"failure"`
 	// Waiting is what came onto the branch after the newest release, newest first.
 	Waiting      []Change `json:"waiting"`
-	WaitingTasks int      `json:"waiting_tasks"`
 	WaitingTotal int      `json:"waiting_total"` // in commits
 	// Course is when the commits came, and before the first release what came lately.
 	Course release.Course `json:"course"`
@@ -317,7 +316,6 @@ func repository(s Source, work []Work) Repository {
 		r.Checks = commits[0].Checks.State
 	}
 	r.Waiting = changes(s.History.Waiting, work, commits)
-	r.WaitingTasks = tasksIn(r.Waiting)
 	r.Failure = failureNote(s, work)
 	r.Releasable = releasable(s)
 	for _, rel := range s.History.Releases {

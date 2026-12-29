@@ -49,16 +49,16 @@ it('has a card for every account and says what is not installed', async () => {
   await open({ 'GET /api/config': () => config }, {}, missing);
   for (const name of ['OpenAI', 'Cursor', 'Other providers']) expect(state(name)).toBe('Not installed');
   expect(state('Claude')).not.toBe('Not installed');
-  expect(text(card('OpenAI'))).toContain('To install Codex, run');
+  expect(text(card('OpenAI'))).toContain('Install Codex');
   expect(text(card('OpenAI'))).toContain('npm install -g @openai/codex');
   expect(control('Install OpenCode').getAttribute('href')).toBe('https://opencode.ai/docs/');
   expect(text(card('Cursor'))).toContain('Cursor CLI is not at /nowhere/agent.');
   expect(() => control(/^(Test|Sign in)/, card('OpenAI'))).toThrow();
   // A key does not take the place of the program.
   expect(text(card('OpenAI'))).not.toContain('instead');
-  expect(control('API key and base URL', card('OpenAI'))).toBeTruthy();
+  expect(control('API key', card('OpenAI'))).toBeTruthy();
   config = settingsWith();
-  await press('Check again for Codex');
+  await press('Check for Codex');
   expect(state('OpenAI')).toBe('Connected');
 });
 
@@ -67,12 +67,12 @@ it('has a model for each kind of work, which is saved at once', async () => {
   expect(control(/^Default model/).title).toContain('First connected account');
   expect(control(/^Model for reviews/).title).toContain('GPT-5');
   await press(/^Default model/);
-  await press('Older versions');
+  await press('Older');
   await press('Opus 4.6');
   await press(/^Model for reviews/);
   await press('Default model');
   await press(/^Model for titles/);
-  await press('Older versions');
+  await press('Older');
   await fill(fieldNamed('Search or enter a model'), 'claude/a-model-of-mine');
   await key(fieldNamed('Search or enter a model'), 'Enter');
   expect(saved()).toEqual([{ model: 'claude-opus-4-6' }, { review_model: '' }, { small_model: 'claude/a-model-of-mine' }]);
@@ -82,7 +82,7 @@ it('has a model for each kind of work, which is saved at once', async () => {
 
 it.each([
   ['claude/sonnet', 'Default (Sonnet)'],
-  [undefined, 'Default model'],
+  [undefined, 'Default'],
 ])('says what does small things when none is chosen: %s', async (small_model, says) => {
   await open({}, {}, settingsWith({ small_model }));
   expect(control(/^Model for titles/).textContent).toContain(says);
@@ -90,20 +90,20 @@ it.each([
 
 it('sends only what was changed', async () => {
   const { saved } = await open();
-  await fill(field('Claude', 'API base URL'), 'https://models.example.com');
-  await fill(field('Claude', 'API key'), ' sk-new ');
+  await fill(field('Claude', 'URL'), 'https://models.example.com');
+  await fill(field('Claude', 'Key'), ' sk-new ');
   await press('Save Claude');
   expect(saved()).toEqual([{ api_key: 'sk-new', base_url: 'https://models.example.com' }]);
   expect(() => control('Save Claude')).toThrow();
   // The key is not kept on the page.
-  expect(field('Claude', 'API key').value).toBe('');
+  expect(field('Claude', 'Key').value).toBe('');
 });
 
 it('takes an address away with an empty field, and leaves a stored key alone', async () => {
   const { saved } = await open({}, { base_url: 'https://models.example.com' });
-  await fill(field('Claude', 'API key'), 'x');
-  await fill(field('Claude', 'API key'), '');
-  await fill(field('Claude', 'API base URL'), '');
+  await fill(field('Claude', 'Key'), 'x');
+  await fill(field('Claude', 'Key'), '');
+  await fill(field('Claude', 'URL'), '');
   await press('Save Claude');
   expect(saved()).toEqual([{ base_url: '' }]);
 });
@@ -111,16 +111,16 @@ it('takes an address away with an empty field, and leaves a stored key alone', a
 it('keeps what is typed in one card while another is saved', async () => {
   const { saved } = await open();
   await press(/API key/, card('Cursor'));
-  await fill(field('Cursor', 'API key'), 'key-1');
-  await fill(field('Claude', 'Token from claude setup-token'), 'token-1');
+  await fill(field('Cursor', 'Key'), 'key-1');
+  await fill(field('Claude', 'Token'), 'token-1');
   await press('Save Claude');
   expect(saved()).toEqual([{ oauth_token: 'token-1' }]);
-  expect(field('Cursor', 'API key').value).toBe('key-1');
+  expect(field('Cursor', 'Key').value).toBe('key-1');
 });
 
 it.each([
-  ['API key', 'not a key', 'The key cannot contain spaces.'],
-  ['API base URL', 'http://example.com', 'Enter a URL that starts with https://.'],
+  ['Key', 'not a key', 'The key cannot contain spaces.'],
+  ['URL', 'http://example.com', 'Enter a URL that starts with https://.'],
 ])('refuses %s "%s" beside the field', async (label, typed, says) => {
   await open();
   await fill(field('Claude', label), typed);
@@ -133,10 +133,10 @@ it.each([
 it('says why saving failed and keeps what was typed', async () => {
   await open({ 'PUT /api/env': new Refusal(500, 'The keyring is locked.') });
   await press(/API key/, card('Cursor'));
-  await fill(field('Cursor', 'API key'), 'key-1');
+  await fill(field('Cursor', 'Key'), 'key-1');
   await press('Save Cursor');
   expect(alerts()).toEqual(['The changes were not saved. The keyring is locked.']);
-  expect(field('Cursor', 'API key').value).toBe('key-1');
+  expect(field('Cursor', 'Key').value).toBe('key-1');
 });
 
 it('tests what is typed before it is saved, and says so beside it', async () => {
@@ -145,10 +145,10 @@ it('tests what is typed before it is saved, and says so beside it', async () => 
       ? { works: true, answer: 'PASS' }
       : { works: false, answer: 'The key was refused.' }),
   });
-  await fill(field('Claude', 'API key'), 'sk-new');
+  await fill(field('Claude', 'Key'), 'sk-new');
   await press('Test Claude');
   await press(/API key/, card('Cursor'));
-  await fill(field('Cursor', 'API key'), 'key-1');
+  await fill(field('Cursor', 'Key'), 'key-1');
   await press('Test Cursor');
   expect(server.sent('POST /api/env/test')).toEqual([{ account: 'claude', api_key: 'sk-new' }, { account: 'cursor', cursor_api_key: 'key-1' }]);
   expect(text(card('Claude').querySelector('footer')!)).toContain('Test passed');
@@ -161,10 +161,10 @@ it('tests what is typed before it is saved, and says so beside it', async () => 
 
 it('takes the result of a test away once something else is typed', async () => {
   await open({ 'POST /api/env/test': { works: true, answer: 'PASS' } });
-  await fill(field('Claude', 'API key'), 'sk-new');
+  await fill(field('Claude', 'Key'), 'sk-new');
   await press('Test Claude');
   expect(text(card('Claude'))).toContain('Test passed');
-  await fill(field('Claude', 'API key'), 'sk-other');
+  await fill(field('Claude', 'Key'), 'sk-other');
   expect(text(card('Claude'))).not.toContain('Test passed');
   await press('Discard the changes to Claude');
   expect(card('Claude').querySelector('footer')).toBeNull();
@@ -173,28 +173,28 @@ it('takes the result of a test away once something else is typed', async () => {
 it('keeps what is typed while the card is saved', async () => {
   let answer = () => {};
   const { server } = await open({ 'PUT /api/env': () => new Promise<void>((done) => { answer = done; }), 'POST /api/env/test': { works: true } });
-  await fill(field('Claude', 'API key'), 'sk-new');
+  await fill(field('Claude', 'Key'), 'sk-new');
   await press('Save Claude');
-  await fill(field('Claude', 'Token from claude setup-token'), 'token-1');
+  await fill(field('Claude', 'Token'), 'token-1');
   answer();
   await settle();
-  expect(field('Claude', 'API key').value).toBe('');
-  expect(field('Claude', 'Token from claude setup-token').value).toBe('token-1');
+  expect(field('Claude', 'Key').value).toBe('');
+  expect(field('Claude', 'Token').value).toBe('token-1');
   expect(server.sent('POST /api/env/test')).toEqual([{ account: 'claude' }]); // only what is saved is tested by itself
 });
 
 it('saves the place of the keys at once, and keeps the stored one when that fails', async () => {
   const { saved } = await open({ 'PUT /api/env': (body: { secret_store?: string }) => (body.secret_store ? new Refusal(500, 'Unlock the keyring.') : null) });
-  await press('Key storage');
+  await press('Keys');
   await press('System keyring');
   expect(saved()).toEqual([{ secret_store: 'keyring' }]);
   expect(alerts()).toEqual(['The setting was not saved. Unlock the keyring.']);
-  expect(text(card('Key storage'))).toContain('Settings file');
+  expect(text(card('Keys'))).toContain('Settings file');
 });
 
 it('asks before the page is left with something unsaved', async () => {
   const { router } = await open();
-  await fill(field('Claude', 'Token from claude setup-token'), 'token-1');
+  await fill(field('Claude', 'Token'), 'token-1');
   const leaving = router.push('/board');
   await settle();
   const dialog = useDialogStore();
@@ -208,13 +208,13 @@ it('asks before the page is left with something unsaved', async () => {
 });
 
 it.each<[Partial<AccountSignIn>, string, string, string, string?]>([
-  [{ by: 'sign_in', signed_in: true, email: 'mara@example.com', plan: 'max' }, 'Connected', 'Signed in as mara@example.com · Max', 'Sign in again'],
-  [{ by: 'sign_in', signed_in: true, plan: 'a new one' }, 'Connected', 'Signed in', 'Sign in again'],
-  [{ by: 'none' }, 'Not connected', 'Not signed in', 'Sign in with Claude'],
-  [{ by: 'token' }, 'Not tested', 'Uses the saved token', 'Sign in with Claude', 'Signing in replaces it'],
-  [{ by: 'key', signed_in: true }, 'Not tested', 'Uses the saved API key', 'Sign in again', 'Remove it to use your sign-in'],
-  [{ by: 'shell' }, 'Not tested', 'Uses an API key from your environment', 'Sign in with Claude'],
-  [{ by: 'command' }, 'Not tested', 'Uses the key from your Claude Code settings', 'Sign in with Claude', 'Takes precedence over a sign-in'],
+  [{ by: 'sign_in', signed_in: true, email: 'mara@example.com', plan: 'max' }, 'Connected', 'mara@example.com · Max', 'Reconnect Claude'],
+  [{ by: 'sign_in', signed_in: true, plan: 'a new one' }, 'Connected', 'Signed in', 'Reconnect Claude'],
+  [{ by: 'none' }, 'Not connected', 'Signed out', 'Sign in with Claude'],
+  [{ by: 'token' }, 'Not tested', 'Saved token', 'Sign in with Claude', 'Signing in replaces it'],
+  [{ by: 'key', signed_in: true }, 'Not tested', 'Saved key', 'Reconnect Claude', 'Remove it to use your sign-in'],
+  [{ by: 'shell' }, 'Not tested', 'Environment key', 'Sign in with Claude'],
+  [{ by: 'command' }, 'Not tested', 'Claude Code key', 'Sign in with Claude', 'Takes precedence over a sign-in'],
 ])('says in one word whether an account can be used, and with what, %o', async (is, word, uses, offers, and) => {
   await open({ 'GET /api/auth/claude/status': { state: 'none', command: 'claude auth login', ...is } });
   expect(state('Claude')).toBe(word);
@@ -245,7 +245,7 @@ it.each<[string, Partial<EnvConfig>, string]>([
 it('does not count a key of the terminal that agents cannot use', async () => {
   await open({ 'GET /api/auth/openai/status': { state: 'none', by: 'shell', command: 'codex login' } });
   expect(state('OpenAI')).toBe('Not connected');
-  expect(text(card('OpenAI'))).toContain('Not signed in');
+  expect(text(card('OpenAI'))).toContain('Signed out');
 });
 
 it('says that it is testing, and then what came of it', async () => {
@@ -254,7 +254,7 @@ it('says that it is testing, and then what came of it', async () => {
   const { server } = await open({ 'GET /api/config': () => config, 'POST /api/env/test': () => test.answer });
   await press('Test Claude');
   expect(state('Claude')).toBe('Testing…');
-  expect((control('Sign in again', card('Claude')) as HTMLButtonElement).disabled).toBe(true);
+  expect((control('Reconnect Claude', card('Claude')) as HTMLButtonElement).disabled).toBe(true);
   config = remembers({ claude: { works: false, answer: 'Invalid API key' } });
   test.give({ works: false, answer: 'Invalid API key', at: '' });
   await settle();
@@ -277,7 +277,7 @@ it('tests an account once its key is saved', async () => {
     'POST /api/env/test': () => { config = remembers({ cursor: {} }); return { works: true }; },
   });
   await press(/API key/, card('Cursor'));
-  await fill(field('Cursor', 'API key'), 'key-1');
+  await fill(field('Cursor', 'Key'), 'key-1');
   await press('Save Cursor');
   expect(saved()).toEqual([{ cursor_api_key: 'key-1' }]);
   expect(server.sent('POST /api/env/test')).toEqual([{ account: 'cursor' }]); // what is saved
@@ -286,8 +286,8 @@ it('tests an account once its key is saved', async () => {
 
 it('tests nothing while there is no way in', async () => {
   const { server } = await open({ 'GET /api/auth/claude/status': { state: 'none', by: 'none', command: 'claude auth login' } }, { api_key: '' });
-  await press('Use an API key instead', card('Claude'));
-  await fill(field('Claude', 'API base URL'), 'https://models.example.com');
+  await press('API key', card('Claude'));
+  await fill(field('Claude', 'URL'), 'https://models.example.com');
   await press('Save Claude');
   expect(state('Claude')).toBe('Not connected');
   expect(server.sent('POST /api/env/test')).toEqual([]);
@@ -296,10 +296,10 @@ it('tests nothing while there is no way in', async () => {
 it('keeps the fields folded until they are needed', async () => {
   await open({}, { api_key: '', openai_base_url: 'https://models.example.com' });
   expect(card('Claude').querySelector('input')).toBeNull();
-  expect(field('OpenAI', 'API base URL').value).toBe('https://models.example.com');
-  await press('Use an API key instead', card('Claude'));
-  expect([...card('Claude').querySelectorAll('.row-stacks')].slice(1).map(text)).toEqual(['API key', 'Token from claude setup-token', 'API base URL']);
-  expect([...card('Claude').querySelectorAll('input')].map((i) => i.placeholder)).toEqual(['Not set', 'Not set', 'https://api.anthropic.com']);
+  expect(field('OpenAI', 'URL').value).toBe('https://models.example.com');
+  await press('API key', card('Claude'));
+  expect([...card('Claude').querySelectorAll('.row-stacks')].slice(1).map(text)).toEqual(['Key', 'Token', 'URL']);
+  expect([...card('Claude').querySelectorAll('input')].map((i) => i.placeholder)).toEqual(['Not set', 'From claude setup-token', 'https://api.anthropic.com']);
 });
 
 it('tests a sign-in by itself once the program has it', async () => {
@@ -320,11 +320,11 @@ it('tests a sign-in by itself once the program has it', async () => {
   await wait(50);
   await shown;
   expect(state('Claude')).toBe('Not working');
-  control('Sign in again', card('Claude')).click();
+  control('Reconnect Claude', card('Claude')).click();
   await wait(50);
   expect(server.sent('POST /api/auth/claude/start')).toHaveLength(1);
   expect(state('Claude')).toBe('Signing in…');
-  expect(text(card('Claude'))).toContain('Continue in your browser');
+  expect(text(card('Claude'))).toContain('Browser opened');
   // The person agrees there.
   is = { state: 'none', by: 'sign_in', signed_in: true, email: 'mara@example.com', command: 'claude auth login' };
   config = settingsWith();
@@ -334,7 +334,7 @@ it('tests a sign-in by itself once the program has it', async () => {
   test.give({ works: true, at: '' });
   await wait(5000);
   expect(state('Claude')).toBe('Connected');
-  expect(text(card('Claude'))).toContain('Signed in as mara@example.com');
+  expect(text(card('Claude'))).toContain('mara@example.com');
   expect(server.sent('POST /api/env/test')).toEqual([{ account: 'claude' }]);
 });
 
@@ -366,27 +366,27 @@ it('says why a sign-in did not work', async () => {
     'POST /api/auth/openai/start': new Refusal(409, 'The program that signs in is not installed.'),
   });
   expect(alerts()).toEqual(['The sign-in timed out after 10 minutes. Try again.']);
-  await press('Sign in again', card('OpenAI'));
+  await press('Reconnect OpenAI', card('OpenAI'));
   expect(alerts()).toContain('The sign-in did not start. The program that signs in is not installed.');
 });
 
 it('offers no sign-in while another address is used', async () => {
   await open({ 'GET /api/auth/claude/status': { state: 'none', by: 'none', command: 'claude auth login' } }, { base_url: 'https://models.example.com' });
-  expect(text(card('Claude'))).toContain('No API key for this base URL');
+  expect(text(card('Claude'))).toContain('No key');
   expect(() => control(/^Sign in/, card('Claude'))).toThrow();
 });
 
 it('takes a saved key away after a question, and asks again with what the agents get in', async () => {
   let is: AccountSignIn = { state: 'none', by: 'key', signed_in: true, command: 'claude auth login' };
   const { saved } = await open({ 'GET /api/auth/claude/status': () => is });
-  expect(() => control('Remove the token')).toThrow(); // none is saved
-  await press('Remove the API key');
+  expect(() => control('Remove token')).toThrow(); // none is saved
+  await press('Remove API key');
   const dialog = useDialogStore();
-  expect(dialog.active?.title).toBe('Remove the API key of Claude?');
+  expect(dialog.active?.title).toBe('Remove API key?');
   dialog.dismiss();
   await settle();
   expect(saved()).toEqual([]);
-  await press('Remove the API key');
+  await press('Remove API key');
   is = SIGNED_IN;
   dialog.accept();
   await settle();

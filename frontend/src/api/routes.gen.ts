@@ -91,7 +91,6 @@ import type {
   OrganizationSpending,
   OrganizationsHere,
   OtherDevices,
-  OversightResponse,
   PageList,
   Paths,
   PickedFolder,
@@ -157,6 +156,7 @@ import type {
   TaskDiff,
   TaskEventsPage,
   TaskKind,
+  TaskOversight,
   TaskPage,
   TaskPromptEntry,
   TaskPullRequests,
@@ -1601,7 +1601,7 @@ export interface Routes {
   };
   /** Oversight summary for a task. ?phase=test selects the one of the tests that agents of their own ran in earlier versions. */
   'GET /tasks/{id}/oversight': {
-    answer: OversightResponse;
+    answer: TaskOversight;
   };
   /** List one level of a workspace directory. */
   'GET /explorer/tree': {

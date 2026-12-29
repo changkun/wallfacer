@@ -89,7 +89,7 @@ The page of a spec has the path of its file below the title. Press it to open th
 
 ### Move specs to the repository
 
-1. Open the settings of the workspace, press the value beside **Specs** and choose **Move to repository…**.
+1. Open the settings of the workspace, press the value beside **Specs** and choose **Move…**.
 2. Enter the folder, `specs` or another one, and press **Move**.
 
 All specs of the repository are moved in one commit. Their tasks, comments and dependencies stay. If the folder has other files with the same names, nothing is moved and the files are listed. While an agent answers in a chat about the repository, the specs cannot be moved.
@@ -226,7 +226,7 @@ A second process can [stand by](configuration.md#a-second-process-that-stands-by
 
 When you update the server, update the computers as well. One with v0.8.0 or older gets no comments from a newer server.
 
-On the server, everybody who signs in has an organization of their own. To work together, one of you opens the menu at the top right, chooses **New organization…**, and creates a link for each of the others under **Invitations**. A link lets one person join, within seven days. Owners can also change the role of members and remove them. One person can own 50 organizations, and one organization can have 200 links that nobody has used yet.
+On the server, everybody who signs in has an organization of their own. To work together, one of you opens the menu at the top right, chooses **New organization…**, and presses **New** under **Invitations** for each of the others, which makes a link. A link lets one person join, within seven days. Owners can also change the role of members and remove them. One person can own 50 organizations, and one organization can have 200 links that nobody has used yet.
 
 The page of the organization has four tabs. **Board** has the [boards of the team](team.md) that you can see. **Members** has the people and the invitations. **Shipping** has the [setup](shipping.md#a-setup-for-an-organization) that the organization suggests. **Rules** has the [rules](rules.md) for everybody's work.
 

@@ -4,6 +4,7 @@
 package runner_test
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -245,7 +246,12 @@ func TestEdge_AServerInACopyEndsWithIt(t *testing.T) {
 	if _, err := exec.LookPath("lsof"); err != nil {
 		t.Skip("nothing tells where the programs run: ", err)
 	}
-	b := newBench(t, []string{runner.NewRepo(t)}, nil)
+	// The path to the copies has a link in it, as each temporary folder of a Mac.
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(t.TempDir(), link); err != nil {
+		t.Fatal(err)
+	}
+	b := newBench(t, []string{runner.NewRepo(t)}, nil, func(c *runner.RunnerConfig) { c.WorktreesDir = filepath.Join(link, "worktrees") })
 	task, wt := b.addWorktreeTask(store.TaskStatusCancelled)
 	serve := func(dir string) (ended chan struct{}) {
 		up := filepath.Join(t.TempDir(), "up")

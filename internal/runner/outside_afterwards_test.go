@@ -306,11 +306,20 @@ func TestLandedHooks_WhereNobodyLooks(t *testing.T) {
 func TestLandedHooks_WithoutChanges(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	b := ships(t, here, nil, repo)
-	b.atLanded(hooks.Hook{Run: "git status"})
+	command, ran := tracing(t, repo, "true")
+	b := ships(t, here, taskRules(says("nothing to do")), repo)
+	b.atLanded(hooks.Hook{Run: command + " deploy"})
 	task, _ := b.addWorktreeTask(store.TaskStatusWaiting)
-	if task = b.land(task); task.Status != store.TaskStatusDone || len(task.Hooks) != 0 {
-		t.Errorf("the task is %s and ran %s", task.Status, outcomes(task))
+	if task = b.land(task); task.Status != store.TaskStatusDone || ran() != "" {
+		t.Errorf("the task is %s and ran %s", task.Status, ran())
+	}
+
+	// Also when the same task has landed work before.
+	task = b.land(b.addWork("work.txt", "yes"))
+	task = b.land(b.tell(task, "is that all?"))
+	wantDone(t, task)
+	if ran() != "deploy" || outcomes(task) != command+" deploy: passed" {
+		t.Errorf("ran %s, and the runs are %s", ran(), outcomes(task))
 	}
 }
 

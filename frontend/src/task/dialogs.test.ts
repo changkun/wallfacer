@@ -63,9 +63,9 @@ describe('a new task', () => {
     expect(document.activeElement).toBe(field('Requirements'));
     await fill(field('Requirements'), 'It says hello');
     await press(/^Model:/);
-    await press('Older versions');
+    await press('Older');
     await press('Opus 4.6');
-    expect(line()).toEqual(['Implement', 'Opus 4.6', 'Manually', 'ui, docs', '45 min, $5']);
+    expect(line()).toEqual(['Implement', 'Opus 4.6', 'Manual', 'ui, docs', '45 min, $5']);
     expect(closed).toBe(0);
     await key(prompt(), 'Enter', { metaKey: true });
     expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', criteria: 'It says hello', tags: ['ui', 'docs'], budget: { minutes: 45, cost_usd: 5 }, model: 'claude-opus-4-6' }]);
@@ -76,7 +76,7 @@ describe('a new task', () => {
   it('shows only what every task has, and drops an option that stays empty', async () => {
     server();
     await open();
-    expect(line()).toEqual(['Implement', 'Claude', 'Manually']);
+    expect(line()).toEqual(['Implement', 'Claude', 'Manual']);
     await press('Add option');
     expect([...document.querySelectorAll('[role="menuitem"]')].map(wordsOf)).toEqual(['Tags', 'Blocked by', 'Requirements', 'Budget']);
     await escape();
@@ -171,7 +171,7 @@ describe('a new task', () => {
     await open();
     expect(alerts().join()).toContain('The workflows could not be loaded. The disk is full.');
     refuse = false;
-    await press('Try again');
+    await press('Retry');
     expect(alerts().join()).not.toContain('workflows');
   });
 
@@ -184,7 +184,7 @@ describe('a new task', () => {
     await press('Workflow');
     expect(document.querySelector('[role="listbox"]')!.textContent).not.toContain('Title');
     await press(/^Pathfinder/);
-    await press('Add task');
+    await press('Add');
     expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', flow: 'agent/scout' }]);
   });
 
@@ -207,7 +207,7 @@ describe('a new task', () => {
     server({ 'POST /tasks': new Refusal(400, 'The model is not known.') });
     await open();
     await fill(prompt(), 'Greet');
-    await press('Add task');
+    await press('Add');
     expect(alerts().join()).toContain('The task was not added. The model is not known.');
     expect(closed).toBe(0);
     await press('Close');
@@ -234,7 +234,7 @@ describe('a new task', () => {
     expect(listed(FILES)).toEqual([]);
     openWorkspace('one');
     await settle();
-    await press('Add task');
+    await press('Add');
     expect(s.sent('POST /tasks')).toEqual([{ prompt: 'As in the picture', files: ['f1'] }]);
     expect(localStorage.getItem('wallfacer-new-task-files:one')).toBeNull();
   });
@@ -246,7 +246,7 @@ describe('a new task', () => {
     await fill(prompt(), 'Greet');
     await drop(prompt(), { files: [aFile('a.txt')] });
     await key(prompt(), 'Enter', { metaKey: true });
-    expect(control('Add task').title).toBe('A file is still uploading.');
+    expect(control('Add').title).toBe('A file is still uploading.');
     give(aKept('f1', 'a.txt'));
     await settle();
     await key(prompt(), 'Enter', { metaKey: true });
@@ -255,7 +255,7 @@ describe('a new task', () => {
 
   it('starts at once, or is only added', async () => {
     const s = server({ 'POST /tasks': (body: { start?: boolean }) => aTask({ id: 'n', status: body.start ? 'in_progress' : 'backlog' }) });
-    for (const name of ['Add and start', 'Add task']) {
+    for (const name of ['Start', 'Add']) {
       await open();
       await fill(prompt(), 'Greet');
       await press(name);
@@ -272,7 +272,7 @@ describe('a new task', () => {
     await fill(prompt(), 'One\n\nTwo');
     useNewTaskStore().form.split = true;
     await settle();
-    await press('Add and start');
+    await press('Start');
     expect(s.sent('POST /tasks/batch')).toEqual([{ tasks: [{ prompt: 'One' }, { prompt: 'Two' }], start: true }]);
   });
 
@@ -283,8 +283,8 @@ describe('a new task', () => {
     const split = document.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     split.click();
     await settle();
-    expect(says()).toContain('Create 2 tasks, one per paragraph');
-    await press('Add 2 tasks');
+    expect(says()).toContain('Split into 2 tasks');
+    await press('Add');
     expect(s.sent('POST /tasks/batch')).toEqual([{ tasks: [{ prompt: 'One' }, { prompt: 'Two' }] }]);
   });
 
@@ -311,17 +311,17 @@ describe('a new task', () => {
     const s = server();
     await open();
     await fill(prompt(), 'Greet');
-    await press('Schedule: Manually');
-    await press('At a set time');
+    await press('Schedule: Manual');
+    await press('Once');
     const tomorrow = `${dateField(addDays(Date.now(), 1))}T09:00`;
     expect(textIn(field('Date and time'))).toBe(tomorrow);
     expect(document.activeElement).toBe(field('Date and time'));
     expect(line().at(-1)).toBe(`Tomorrow, ${time(tomorrow)}`);
-    expect(() => control('Add and start')).toThrow();
+    expect(() => control('Start')).toThrow();
     await fill(field('Date and time'), '');
-    expect(control('Add task').title).toBe('Choose a date and time.');
+    expect(control('Add').title).toBe('Choose a date and time.');
     await fill(field('Date and time'), '2047-01-04T09:30');
-    await press('Add task');
+    await press('Add');
     expect(s.sent('POST /tasks')).toMatchObject([{ prompt: 'Greet', scheduled_at: new Date('2047-01-04T09:30').toISOString() }]);
   });
 
@@ -332,7 +332,7 @@ describe('a new task', () => {
     await add('Tags');
     await fill(field('Add tag'), 'ui,');
     await press(/^Schedule/);
-    await press('Repeatedly');
+    await press('Repeat');
     expect(line()).toContain(`Every day at ${time(new Date(2026, 0, 1, 9).getTime())}`);
     await escape();
     // A routine waits for no task.
@@ -340,12 +340,12 @@ describe('a new task', () => {
     expect(() => control('Blocked by')).toThrow();
     await escape();
     await press(/^Schedule/);
-    await press('Manually');
-    expect(line()).toContain('Manually');
-    expect(() => control('Repeatedly')).toThrow();
+    await press('Manual');
+    expect(line()).toContain('Manual');
+    expect(() => control('Repeat')).toThrow();
     await press(/^Schedule/);
-    await press('Repeatedly');
-    await press('Add routine');
+    await press('Repeat');
+    await press('Add');
     expect(s.sent('POST /routines')).toMatchObject([{ prompt: 'Greet', tags: ['ui'], daily: { at: '09:00' } }]);
   });
 
@@ -356,12 +356,12 @@ describe('a new task', () => {
     expect(title()).toBe('New task');
     await fill(prompt(), 'Check the links');
     await press(/^Schedule/);
-    await press('Repeatedly');
+    await press('Repeat');
     expect(title()).toBe('New routine');
-    await press('Add routine');
+    await press('Add');
     expect(s.sent('POST /routines')).toHaveLength(1);
     const [toast] = useToastStore().toasts;
-    expect([toast.message, toast.action?.label]).toEqual(['Routine added.', 'Open routines']);
+    expect([toast.message, toast.action?.label]).toEqual(['Routine added.', 'Open']);
     toast.action!.run();
     await settle();
     expect(router.currentRoute.value.fullPath).toBe('/schedule?tab=routines');
@@ -405,15 +405,15 @@ describe('a new task', () => {
     useTaskStore().replace([aTask({ id: 'a', title: 'First' }), aTask({ id: 'r', title: 'Nightly', kind: 'routine' }), aTask({ id: 'b', title: 'Second', status: 'in_progress' })]);
     await open();
     await fill(prompt(), 'Greet');
-    expect(control('Add and start')).toBeTruthy();
+    expect(control('Start')).toBeTruthy();
     await add('Blocked by');
     expect(options().map((o) => o.textContent!.trim())).toEqual(['In progressSecond', 'BacklogFirst']);
     options()[1].click();
     await settle();
     // It would be blocked at once.
-    expect(() => control('Add and start')).toThrow();
-    expect(line().at(-1)).toBe('Blocked by 1 task');
-    await press('Add task');
+    expect(() => control('Start')).toThrow();
+    expect(line().at(-1)).toBe('Blocked by 1');
+    await press('Add');
     expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', depends_on: ['a'] }]);
   });
 
@@ -422,7 +422,7 @@ describe('a new task', () => {
     useNewTaskStore().form.dependsOn = ['gone'];
     useTaskStore().replace([aTask({ id: 'a', title: 'First' })]);
     await open();
-    await press('Blocked by 1 task');
+    await press('Blocked by 1');
     expect(options()).toHaveLength(2);
     options()[0].click();
     await settle();
@@ -441,13 +441,13 @@ describe('a task in the backlog', () => {
   it('shows what it has, and is changed in the same line', async () => {
     const s = serve({ 'GET /api/flows': flows, 'GET /api/agents': [], 'PATCH /tasks/a': aTask(task) });
     await open();
-    expect(line()).toEqual(['Implement', 'Claude', 'Manually', 'ui', '90 min, $2']);
+    expect(line()).toEqual(['Implement', 'Claude', 'Manual', 'ui', '90 min, $2']);
     await press('Budget: 90 min, $2');
     await fill(field('Time, in minutes'), '');
     await fill(field('Cost, in US dollars'), '');
     await escape();
     await press(/^Schedule/);
-    expect(() => control('Repeatedly')).toThrow();
+    expect(() => control('Repeat')).toThrow();
     await escape();
     await press('Save');
     expect(s.sent('PATCH /tasks/a')).toEqual([{ budget: {} }]);
@@ -497,7 +497,7 @@ describe('a task in the backlog', () => {
       await open();
       await fill(prompt(), 'Wave');
       await press('Save');
-      await press('Use the other');
+      await press('Use other');
       expect(textIn(prompt())).toBe('Greet in Latin');
       expect(says()).not.toContain('changed elsewhere');
       expect((control('Save') as HTMLButtonElement).disabled).toBe(true);
@@ -515,7 +515,7 @@ describe('a task in the backlog', () => {
       await fill(field('Requirements'), 'It waves');
       await press('Save');
       expect(says()).toContain('It speaks Latin');
-      await press('Use the other');
+      await press('Use other');
       expect(textIn(prompt())).toBe('Wave');
       await press('Save');
       expect(s.sent('PATCH /tasks/a').at(-1)).toEqual({ prompt: 'Wave', was: { prompt: 'Greet' } });
@@ -540,7 +540,7 @@ describe('a task in the backlog', () => {
     await fill(prompt(), 'Wave');
     await press('Close');
     expect(says()).toContain('Discard changes?');
-    await press('Keep editing');
+    await press('Cancel');
     expect(closed).toBe(0);
     await press('Close');
     await press('Discard');

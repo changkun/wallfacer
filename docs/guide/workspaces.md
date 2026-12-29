@@ -24,25 +24,27 @@ For several goals in the same folders, one workspace with several [projects](pro
 
 ## Changing one
 
-The gear beside a workspace in the menu opens its settings. Every change is saved at once.
+The settings of a workspace are pages of **Settings**, in a group with its name. The gear beside a workspace in the menu opens them, also for one that you do not have open. Every change is saved at once.
 
-| Setting | What it does |
-|---|---|
-| **Name** | What the workspace is called. |
-| **Specs** | [Where the specs are](plan.md#where-specs-are): in the app, or in a folder of the repository. |
-| **Parallel tasks** | How many tasks can run at the same time. If empty, the default under Settings › Execution applies. |
-| **Parallel checks** | The same for the commands of [hooks](#hooks). |
-| **Turns without you before a pause** | How many times in a row a task goes on without you, because another task has written to it or its checks have failed. Then it waits for you. The default is 5; 0 means no limit. See [Messages between tasks](board.md#messages-between-tasks). |
-| **Share notes with agents** | Whether agents in tasks and chats can read its [notes](notes.md). |
-| **Team** | To which organization the workspace belongs, sharing the board with it, and what the board is called there. It is there once the computer is [connected to a server](plan.md#connecting-to-a-server). See [Team](team.md). |
-| **Folders** | Add folders, with the folder window or by their path, or remove them. The tasks stay, whatever you change. Specs in the app of a removed folder are hidden until you add it again. |
-| **Start command** | The commands that a [preview](preview.md) of a task runs. |
-| **Hooks** | What runs in every task, such as the installation of packages, your tests, or an agent that looks at the result. See [Hooks](#hooks). |
-| **Shipping** | How a finished task is merged and released. See [Shipping](shipping.md#setup). |
-| **Linear teams** | The teams whose issues a [new task](board.md#a-task-from-an-issue) can begin with. **All teams** is what counts while none is on. It is there once [Linear is connected](configuration.md#linear). |
-| **Delete workspace…** | Deletes its tasks, with their working copies and branches, their history, its chats, notes, drawings and [pages](files.md#pages) for good, and specs in the app when no other workspace has their folder. The files in its folders stay as they are. |
+| Page | Setting | What it does |
+|---|---|---|
+| **General** | **Name** | What the workspace is called. |
+| | **Specs** | [Where the specs are](plan.md#where-specs-are): in the app, or in a folder of the repository. |
+| | **Parallel** › **Tasks** | How many tasks can run at the same time. If empty, the default under Settings › Execution applies. |
+| | **Parallel** › **Checks** | The same for the commands of [hooks](#hooks). |
+| | **Agents** › **Unattended turns** | How many times in a row a task goes on without you, because another task has written to it or its checks have failed. Then it waits for you. The default is 5; 0 means no limit. See [Messages between tasks](board.md#messages-between-tasks). |
+| | **Agents** › **Read notes** | Whether agents in tasks and chats can read its [notes](notes.md). |
+| | **Folders** | **+** adds a folder, with the folder window or by its path. **×** removes one. The tasks stay, whatever you change. Specs in the app of a removed folder are hidden until you add it again. |
+| | **Delete workspace…** | Deletes its tasks, with their working copies and branches, their history, its chats, notes, drawings and [pages](files.md#pages) for good, and specs in the app when no other workspace has their folder. The files in its folders stay as they are. |
+| **Hooks** | | What runs in every task, such as the installation of packages, your tests, or an agent that looks at the result. See [Hooks](#hooks). |
+| | **Start command** | The commands that a [preview](preview.md) of a task runs. |
+| **Shipping** | | How a finished task is merged and released. See [Shipping](shipping.md#setup). |
+| | **Review** | The [files that a person must review](automation.md#files-that-a-person-always-looks-at), and whether [commits record who approved them](shipping.md#who-approved-a-change). |
+| **Team** | | To which organization the workspace belongs, sharing the board with it, what the board is called there, and the [rules](rules.md) that hold. The page is there once the computer is [connected to a server](plan.md#connecting-to-a-server). See [Team](team.md). |
+| **Linear teams** | | The teams whose issues a [new task](board.md#a-task-from-an-issue) can begin with. **All teams** is what counts while none is on. The page is there once [Linear is connected](configuration.md#linear). |
+| **Analytics** | | What the workspace [has spent](oversight.md#the-workspace). The page is there for the workspace that you have open. |
 
-A workspace marked **No folder** has tasks of an earlier version of Wallfacer, which did not store where their project is. Open its settings and add the folder to use it again.
+A workspace marked **No folder** has tasks of an earlier version of Wallfacer, which did not store where their project is. Select it in the menu and add the folder to use it again.
 
 ## Hooks
 
@@ -54,7 +56,7 @@ A hook runs at a certain moment of every task, or after a release. It is a comma
 | **Done** | Each time the agent has finished and the task would wait for you. It does not run while the agent asks you something. | `make test` |
 | **Merge** | When a finished task is about to be merged, on its work together with everything that was merged before it. The work is merged when all hooks have passed. | `make check` |
 | **Merged** | When the work of a task has been merged. If it goes into a pull request, this is when that is merged. | `make deploy` |
-| **Released** | When you have made a release on the [Shipping page](shipping.md). You have this moment if **Release** is **Version tag** there. | `npm publish` |
+| **Released** | When you have made a release on the [Shipping page](shipping.md). You have this moment if **Release** is **Tag** there. | `npm publish` |
 
 Press **+** to add one, and a hook to change or delete it. A hook in grey is a suggestion from the files of your repository, such as a lock file. Press it to add it. Only the command, or the instructions of the **Agent**, are needed. **More** has the rest:
 
@@ -82,7 +84,7 @@ A working copy has the files that git keeps, and nothing that git ignores, such 
 
 A [preview](preview.md) of a task needs the same, and starts the app when the hooks have passed. How many run at the same time is [set](configuration.md#execution) under **Parallel**.
 
-If one fails before the agent has started, the task fails with "A hook failed" and the output. Correct the hook and press **Retry**. Later in a task, the agent gets the end of the output and repairs it. If the program is missing, or its time is over, the task fails also later. Its work stays.
+If one fails before the agent has started, the task fails with "Hook failed" and the output. Correct the hook and press **Retry**. Later in a task, the agent gets the end of the output and repairs it. If the program is missing, or its time is over, the task fails also later. Its work stays.
 
 What a hook changes in files that git keeps is undone, because it would be part of the work. The history of the task names these files. Only when a preview runs the hooks, the changes stay, because you or the agent may be working in the files at that time. New files stay, unless git ignores them, and become part of the work.
 
@@ -187,7 +189,7 @@ A review is an entry `review: one`, `review: consensus` or `review: debate` unde
 
 The file cannot name an **Environment**, because that is different on each computer. A hook that needs one belongs into your own settings.
 
-**You allow the file before anything in it runs.** The settings of the workspace have a line for it, with **Pending**. Press it to see every command and instruction in the file, with what has changed since the version that you allowed last.
+**You allow the file before anything in it runs.** The page **Hooks** has a line for it, with **Pending**. Press it to see every command and instruction in the file, with what has changed since the version that you allowed last.
 
 - **Allow** is for this version of the file, in this folder, on this computer. When the file changes, you are asked again.
 - **Ignore** leaves the file out. The hooks of the workspace run instead. You can allow the file later.

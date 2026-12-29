@@ -50,7 +50,7 @@ p {
 }
 .ask__what {
   display: grid;
-  gap: 8px;
+  gap: max(0px, 8px - var(--touch));
   margin: 14px 0 0;
   padding: 0;
   border: 0;
@@ -63,7 +63,7 @@ p {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  padding-block: calc((var(--touch) - 20px) / 2);
+  padding-block: calc((var(--touch) - 16px) / 2); /* the circle is above the middle of the line */
 }
 .ask__what small {
   display: block;

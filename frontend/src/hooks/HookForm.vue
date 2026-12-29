@@ -80,8 +80,8 @@ onMounted(() => form.value?.querySelector<HTMLElement>('.field')?.focus());
           <span>Windows command</span>
           <input v-model="draft.windows" class="field mono" type="text" placeholder="Same command" autocomplete="off" spellcheck="false">
         </label>
-        <label v-if="moment === CHECKOUT">
-          <span>Rerun if changed</span>
+        <label v-if="moment === CHECKOUT" title="The hook runs again when one of them has changed">
+          <span>Watched files</span>
           <input v-model="files" class="field mono" type="text" placeholder="package-lock.json, …" autocomplete="off" spellcheck="false">
         </label>
         <label v-if="isAfter(moment)">

@@ -1286,8 +1286,8 @@ func TestWatcherBreaker_RecordSuccessResets(t *testing.T) {
 	t.Parallel()
 	wb := newWatcherBreaker(func() {})
 
-	wb.recordFailure(nil, "error 1")
-	wb.recordFailure(nil, "error 2")
+	wb.recordFailure("error 1")
+	wb.recordFailure("error 2")
 
 	if f := wb.breaker.Failures(); f != 2 {
 		t.Errorf("expected failures=2, got %d", f)
@@ -1356,7 +1356,7 @@ func TestGetWorkspace_IncludesWatcherHealth(t *testing.T) {
 	}
 
 	// Open one breaker and verify it is reflected in the health report.
-	h.breakers["host"].recordFailure(nil, "test failure")
+	h.breakers["host"].recordFailure("test failure")
 
 	req2 := httptest.NewRequest(http.MethodGet, "/", nil)
 	w2 := httptest.NewRecorder()

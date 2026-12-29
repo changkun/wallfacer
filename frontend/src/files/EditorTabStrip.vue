@@ -74,12 +74,15 @@ async function onKey(e: KeyboardEvent, id: string) {
   flex: none;
   display: flex;
   align-items: center;
-  max-width: min(220px, 100%);
+  max-width: min(220px, 50% - 1px); /* two have room side by side */
   height: max(28px, var(--touch));
   padding-right: max(4px, var(--touch) / 2 - 9px);
   border-radius: var(--r-sm);
   color: var(--ink-3);
   transition: color var(--dur-hover), background var(--dur-hover);
+}
+.editor-tab:only-child {
+  max-width: min(220px, 100%);
 }
 .editor-tab:hover,
 .editor-tab.on {

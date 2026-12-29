@@ -46,7 +46,7 @@ const parts = { ...props.parts, placed: () => frame.value?.placed() };
     <BoardColumn v-for="g in columns" :key="g.id" :of="g" :filtered="board.filtered" :folded="g.folded" :can-fold="canFold" :spent="spentOn(g.shown)" @fold="turn(keyOf(g.id))">
       <template #controls><GroupControls :of="g" /></template>
       <template v-if="isStatus(g, 'backlog') && !barIsTight" #top>
-        <button type="button" class="new-task" :title="`New task (${hint('newTask')})`" @click="ui.newTask = true"><AppIcon name="add" :size="14" /> New task</button>
+        <button type="button" class="new-task" aria-label="New task" :title="`New task (${hint('newTask')})`" @click="ui.newTask = true"><AppIcon name="add" :size="14" /> New</button>
       </template>
       <section v-for="part in partsOf(g)" :key="part.id" class="part" :aria-label="part.name">
         <div class="part__head"><GroupHead :of="part" :filtered="board.filtered" :spent="spentOn(part.shown)" /></div>

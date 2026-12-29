@@ -27,9 +27,12 @@ export function useWorkspaceAddress(): ComputedRef<boolean> {
   const missing = (to: RouteLocationNormalized) => workspaces.activeId !== '' && to.query.ws !== workspaces.activeId;
 
   onBeforeUnmount(router.beforeEach((to) => (missing(to) ? named(to) : true)));
-  watch(() => workspaces.activeId, () => {
+  watch(() => workspaces.activeId, (_, before) => {
     const here = router.currentRoute.value;
-    if (missing(here)) void router.replace(named(here));
+    if (!missing(here)) return;
+    const to = named(here);
+    // Settings that were open for a workspace beside the last one are now those of this one.
+    void router.replace(before ? { ...to, query: { ...to.query, of: undefined } } : to);
   });
 
   async function openFirst() {

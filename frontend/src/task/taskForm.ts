@@ -86,16 +86,9 @@ export function problemOf(form: TaskForm): string {
   return '';
 }
 
-/** What the buttons under the form are called. start is '' for what cannot begin now. */
-export interface Beginnings { add: string; start: string }
-
-/** It can begin when it has no time of its own and is blocked by no task that is open. */
-export function beginningsOf(form: TaskForm, find: Parameters<typeof dependencies>[1]): Beginnings {
-  if (form.begin === 'repeat') return { add: 'Add routine', start: '' };
-  const n = form.split ? paragraphs(form.prompt).length : 1;
-  const now = form.begin === 'manual' && dependencies({ depends_on: form.dependsOn }, find).every((d) => d.state === 'done');
-  return { add: n > 1 ? `Add ${n} tasks` : 'Add task', start: now ? 'Add and start' : '' };
-}
+/** Whether it can begin at once: it has no time of its own and is blocked by no task that is open. */
+export const startsNow = (form: Pick<TaskForm, 'begin' | 'dependsOn'>, find: Parameters<typeof dependencies>[1]): boolean =>
+  form.begin === 'manual' && dependencies({ depends_on: form.dependsOn }, find).every((d) => d.state === 'done');
 
 const says = (value: unknown) => !(value === null || value === '' || value === 0 || (typeof value === 'object' && !Object.keys(value).length));
 const filtered = <T extends object>(all: T, stays: (key: keyof T) => boolean) =>

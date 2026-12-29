@@ -20,7 +20,7 @@ import (
 func asked(name string) lineartest.Issue {
 	return lineartest.Issue{
 		Name: name, Title: name + " is wrong", Text: "Repair " + name, Author: "bob",
-		Labels: []lineartest.Label{{Name: "Agent", Edit: lineartest.Edit{By: "mara", At: time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)}}},
+		Labels: []lineartest.Label{{Name: "Agent", By: "mara", At: time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)}},
 	}
 }
 
@@ -109,7 +109,7 @@ func TestAutomation_TakesNoIssueThatNobodyStandsFor(t *testing.T) {
 	}
 
 	changed.UpdatedAt = changed.UpdatedAt.Add(time.Hour)
-	changed.Labels = append(changed.Labels, lineartest.Label{Name: "agent", Edit: lineartest.Edit{By: "mara", At: changed.UpdatedAt}})
+	changed.Labels = append(changed.Labels, lineartest.Label{Name: "agent", By: "mara", At: changed.UpdatedAt})
 	there.Set(changed)
 	a.takesIssues(t)
 	a.wantFromIssues(t, "ENG-1")

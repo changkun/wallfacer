@@ -56,7 +56,7 @@ export function sectionsOf(file: HookFile): Section[] {
 }
 
 const NAMES: Partial<Record<keyof Hook, string>> = {
-  name: 'Name', within: 'Working directory', windows: 'Windows command', again: 'Rerun if changed', minutes: 'Time limit', changes: 'File access', model: 'Model',
+  name: 'Name', within: 'Working directory', windows: 'Windows command', again: 'Watched files', minutes: 'Time limit', changes: 'File access', model: 'Model',
 };
 /** All that a hook has beside its command. Nothing is left out, also not what this console does not know. */
 export function factsOf(hook: Hook): { name: string; value: string }[] {

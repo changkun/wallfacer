@@ -21,7 +21,7 @@ describe('the search before anything is typed', () => {
       busy: 'two',
     });
     expect(groups()).toEqual({
-      'Waiting for you': ['Sum the hours', 'Fix the rail'],
+      Waiting: ['Sum the hours', 'Fix the rail'],
       Active: ['Columns', 'Sign out'],
       Recent: ['Ship the sheet', 'Names of the parts'],
       Actions: ['New task', 'New chat', 'Open folder…'],
@@ -46,7 +46,7 @@ describe('the search before anything is typed', () => {
 
   it('says how many there are when it shows only the first', async () => {
     await openSearch({ tasks: Array.from({ length: 9 }, (_, i) => task(`waiting${i}`, `Task ${i}`, 'waiting', i + 1)) });
-    expect(groups()['Waiting for you · 6 of 9']).toEqual(['Task 8', 'Task 7', 'Task 6', 'Task 5', 'Task 4', 'Task 3']);
+    expect(groups()['Waiting · 6 of 9']).toEqual(['Task 8', 'Task 7', 'Task 6', 'Task 5', 'Task 4', 'Task 3']);
   });
 
   it('asks for the chats each time it opens', async () => {
@@ -166,12 +166,20 @@ describe('the search for a text', () => {
     expect(router.currentRoute.value.fullPath).toBe(address);
   });
 
+  it('opens the settings of the open workspace', async () => {
+    const { router } = await openSearch();
+    await fill(field(), 'workspace settings');
+    rowOf('Workspace settings').click();
+    await settle();
+    expect(router.currentRoute.value.fullPath).toBe('/settings?tab=workspace');
+  });
+
   it('finds pages and commands, and shows the keys that do the same', async () => {
     const { router } = await openSearch();
     await fill(field(), 'analytics');
     expect(groups().Actions).toEqual(['Analytics']);
     await fill(field(), 'keyboard shortcuts');
-    expect(rowOf('Keyboard shortcuts').querySelector('kbd')?.textContent).toBe('?');
+    expect(rowOf('Shortcuts').querySelector('kbd')?.textContent).toBe('?');
     await fill(field(), 'new chat');
     await key(field(), 'Enter');
     expect(router.currentRoute.value.path).toBe('/chat');

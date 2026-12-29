@@ -590,6 +590,8 @@ func TestUpstream_WhereItIsWritten(t *testing.T) {
 		"as git does":             {followed, "trunk", true},
 		"between other branches":  {"[branch \"a\"]\n\tremote = origin\n\tmerge = refs/heads/a\n" + followed + "[branch \"b\"]\n\tmerge = refs/heads/b\n[user]\n\tmerge = refs/heads/c\n", "trunk", true},
 		"in two parts":            {followed + "[user]\n\tname = A\n[branch \"main\"]\n\tmerge = refs/heads/next\n", "next", true},
+		"in quotation marks":      {"[branch \"main\"]\n\tremote = \"origin\"\n\tmerge = \"refs/heads/trunk\"\n\tgithub-pr-owner-number = \"a#b#1\"\n", "trunk", true},
+		"with a mark in it":       {"[branch \"main\"]\n\tremote = origin\n\tmerge = \"refs/heads/tr\\\"unk\"\n", "tr\"unk", false},
 		"for the remote only":     {"[branch \"main\"]\n\tremote = origin\n", "main", true},
 		"with other letters":      {"[Branch \"main\"]\n\tRemote = origin\n\tMerge = refs/heads/trunk\n", "trunk", false},
 		"with a dot":              {"[branch.main]\n\tremote = origin\n\tmerge = refs/heads/trunk\n", "trunk", false},

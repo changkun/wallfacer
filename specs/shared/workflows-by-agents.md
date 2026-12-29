@@ -347,7 +347,7 @@ Nothing limits what a plan may cost. These counts end one that gets nowhere:
 | Count | Ends in |
 |---|---|
 | 3 failed reviews or 3 returns at the merge, of one part | Blocked, and the lead is called |
-| *Turns without you before a pause* of the workspace (5, 0 for no limit), for a part that asks again and again | The same |
+| *Unattended turns* of the workspace (5, 0 for no limit), for a part that asks again and again | The same |
 | The same setting for the lead. **It begins again when a part is merged**, or a long plan that goes well would stop after five calls | The task waits: "Paused after 5 turns without you". Parts at work finish |
 | 3 files in a row that cannot be used | The task waits for the person |
 
