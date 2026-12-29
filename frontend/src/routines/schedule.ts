@@ -1,10 +1,9 @@
 // The schedule of a routine: how it reads, and what can be done with it. The
 // card on the board and the list of routines share it.
-import { api } from '../api/client';
 import type { Daily, Task } from '../api/types';
 import { ago, daily, every, instant, until } from '../lib/format';
+import { call } from '../stores/call';
 import { useAction } from '../ui/action';
-import { inWorkspace } from '../stores/openWorkspace';
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -41,11 +40,11 @@ export function lastRun(routine: Pick<Task, 'routine_last_fired_at'>, now: numbe
 export function useRoutineActions(changed?: () => unknown) {
   const key = (routine: Pick<Task, 'id'>) => routine.id;
   const setting = useAction(async (routine: Pick<Task, 'id'>, change: RoutineTimes | { enabled: boolean }) => {
-    await api('PATCH', inWorkspace(`/routines/${routine.id}/schedule`), change);
+    await call('PATCH /routines/{id}/schedule', { id: routine.id, body: change });
     await changed?.();
   }, { failed: 'The routine was not changed.', key });
   const running = useAction(async (routine: Pick<Task, 'id'>) => {
-    await api('POST', inWorkspace(`/routines/${routine.id}/trigger`));
+    await call('POST /routines/{id}/trigger', { id: routine.id });
     await changed?.();
   }, { failed: 'The routine did not run.', done: 'The routine runs now. Its task appears on the board.', key });
   return {
