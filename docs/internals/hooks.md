@@ -113,7 +113,7 @@ Other agents judge the work, and neither what starts them nor what follows knows
 | The [rules](rules.md) want one and the workspace has none | The same. `Runner.hooksOf` adds the review of the workspace, or one reviewer |
 | A person asks for it on a task that waits, with `POST …/tasks/{id}/hooks` and `{"review": "consensus"}` | `Runner.ReviewBackground`. The hook of that method counts with its reviewers and limits (`reviewBy`). What follows is as after a turn |
 
-**It is not repeated for the same files.** `Hook.Of` is the same for all methods, so work that has passed one is not reviewed by another at the landing. Work that failed is not reviewed again either when a person has accepted it since: theirs is the last word. Work that automation has accepted is.
+**It is not repeated for the same files.** `Hook.Of` is the same for all methods, so work that has passed one is not reviewed by another at the landing. Work that failed is not reviewed again either when a person has accepted it since: theirs is the last word. Work that automation has accepted is. When the work is put on newer commits without a conflict, its files are others and the review still counts (`Store.ReviewMoved`); `Since` has how many commits of others it did not see.
 
 `GET …/tasks/{id}/hooks/{run}/verdict` has the verdict, which is stored as `hooks/<run>.json` beside the output. The run itself has the outcome, the method, the turn, model and outcome of each vote, and how many faults stand (`Problems`), so that a list of tasks needs nothing more. The agent of the task is told the faults of all votes in words (`Verdict.String`).
 

@@ -259,7 +259,7 @@ A search has at least two characters. Each word that starts with `#` must equal 
 
 The Analytics page reads two sources: the turns in `turn-usage.jsonl` and the chat rounds in `usage.jsonl`. `internal/analytics` adds them up. A cost belongs to the local day of its turn. A task that works on several folders counts under the first one.
 
-`summary.json` holds the final cost, the durations and the test result of a task that is done. It lets a list of finished tasks be shown without reading the tasks themselves.
+`summary.json` holds the final cost and the durations of a task that is done. It lets a list of finished tasks be shown without reading the tasks themselves.
 
 ## Backups
 
