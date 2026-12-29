@@ -2,7 +2,7 @@
 // how long it can be heard.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aNote, NotesWithQuestions } from '../../tests/notes';
-import { alerts, control, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
+import { alerts, control, press, Refusal, serve, settle, show, stores, wordsOf, type Answers } from '../../tests/page';
 import { useConfigStore } from '../stores/config';
 import { useToastStore } from '../ui/toast';
 import type { Note } from './server';
@@ -14,14 +14,14 @@ beforeEach(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }))
 afterEach(() => vi.useRealTimers());
 
 /** Shows a note with a recording. speech says whether something is chosen that writes down what is said. */
-async function open(sound: Sound, { speech = true, ...answers }: Record<string, unknown> & { speech?: boolean } = {}) {
+async function open<Call extends string>(sound: Sound, answers?: Answers<Call>, speech = true) {
   const pinia = stores();
   useConfigStore().server = { speech } as never;
   const now = { note: aNote({ sound }) };
   const server = serve({
     [`GET ${HERE}`]: () => now.note, [`GET ${HERE}/transcript`]: () => ({ lines: now.note.transcript ? [{ speaker: 'Me', text: 'We ship.', at: 0 }] : [] }),
-    'GET /notes': { notes: [] }, ...answers,
-  });
+    'GET /notes': { notes: [] },
+  }, answers);
   await show(NotesWithQuestions, { pinia, at: HERE });
   return { server, now };
 }
@@ -57,7 +57,7 @@ describe('what is being written down', () => {
 
 describe('what is not written down', () => {
   it('is kept while nobody does it, and leads to the settings', async () => {
-    await open({ state: 'kept', problem: 'nobody', seconds: 60 }, { speech: false });
+    await open({ state: 'kept', problem: 'nobody', seconds: 60 }, {}, false);
     expect(says()).toContain('The recording is kept. Nothing is chosen that writes it down.');
     expect(control('Settings').getAttribute('href')).toBe('/settings?tab=recording');
     expect(offers('Write it down')).toBe(false);

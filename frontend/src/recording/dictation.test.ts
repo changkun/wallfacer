@@ -2,7 +2,7 @@
 // settings, with a browser and a server that stand in.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
-import { alerts, control, field, key, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../tests/page';
+import { alerts, control, field, key, press, Refusal, serve, settle, show, stores, textIn, wordsOf, type Answer } from '../../tests/page';
 import { aBrowserWithoutSound, aBrowserWithSound, type Devices } from '../../tests/sound';
 import { EditorView } from '@codemirror/view';
 import { useConfigStore } from '../stores/config';
@@ -18,7 +18,7 @@ const offered = () => !!document.querySelector('[aria-label="Speak"]');
 const outer = vi.fn();
 
 /** A field with a text in which "|" is the cursor, in a frame that offers to speak. */
-async function write(marked: string, { answer = { text: 'Ship it.' } as unknown, devices = {} as Devices, speech = true } = {}) {
+async function write(marked: string, { answer = { text: 'Ship it.' }, devices = {}, speech = true }: { answer?: Answer<'POST /api/speech'>; devices?: Devices; speech?: boolean } = {}) {
   const pinia = stores();
   const browser = aBrowserWithSound(devices);
   const server = serve({ 'POST /api/speech': answer });

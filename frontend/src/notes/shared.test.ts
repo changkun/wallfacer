@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { SharedBoardView } from '../api/types';
 import { aView } from '../../tests/board';
 import { aNote, anEntry, NotesWithQuestions } from '../../tests/notes';
-import { fill, field, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../tests/page';
+import { field, fill, press, Refusal, serve, settle, show, stores, textIn, wordsOf, type Answers } from '../../tests/page';
 import { useTeamStore } from '../team/team';
 import { useToastStore } from '../ui/toast';
 import type { Note } from './server';
@@ -27,7 +27,7 @@ async function choices(): Promise<string[]> {
 }
 
 /** A server with one note, and the board of a team in the workspace. */
-async function open(over: Partial<Note> = {}, answers: Record<string, unknown> = {}, board: 'team' | 'none' | Partial<SharedBoardView['board']> = 'team') {
+async function open<Call extends string>(over: Partial<Note> = {}, answers?: Answers<Call>, board: 'team' | 'none' | Partial<SharedBoardView['board']> = 'team') {
   const has = { now: aNote(over) };
   const server = serve({
     [`GET ${HERE}`]: () => has.now,
@@ -35,8 +35,7 @@ async function open(over: Partial<Note> = {}, answers: Record<string, unknown> =
     [`DELETE ${HERE}/share`]: () => { has.now = { ...has.now, shared: undefined, sent: undefined }; },
     [`DELETE ${HERE}`]: null,
     'GET /notes': { notes: [] },
-    ...answers,
-  });
+  }, answers);
   if (board !== 'none') useTeamStore().tell({ state: 'here', view: aView([], { board: { owner: 'chen', ...(board === 'team' ? {} : board) } }) });
   const { router } = await show(NotesWithQuestions, { pinia, at: HERE });
   await settle();

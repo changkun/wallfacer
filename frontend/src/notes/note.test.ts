@@ -2,8 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { aNote, NotesWithQuestions } from '../../tests/notes';
-import { alerts, control, field, fill, openWorkspace, press, Refusal, serve, show, stores, textIn, wordsOf } from '../../tests/page';
+import { alerts, control, field, fill, openWorkspace, press, Refusal, serve, show, stores, textIn, wordsOf, type Answers } from '../../tests/page';
 import { useToastStore } from '../ui/toast';
+import type { NoteTranscript } from '../api/types.gen';
 import type { Note } from './server';
 
 const HERE = '/notes/2026-12-21-planning';
@@ -30,7 +31,7 @@ const says = () => wordsOf(document.body);
 const toasts = () => useToastStore().toasts.map((t) => t.message);
 
 /** A server that keeps one note, as the real one does: each change is a version. */
-async function open(over: Partial<Note> = {}, answers: Record<string, unknown> = {}) {
+async function open<Call extends string>(over: Partial<Note> = {}, answers?: Answers<Call>) {
   let now = aNote(over);
   let n = 1;
   const store = (change: Partial<Note>) => { now = { ...now, ...change, version: `v${++n}` }; };
@@ -42,8 +43,7 @@ async function open(over: Partial<Note> = {}, answers: Record<string, unknown> =
       return now;
     },
     'GET /notes': { notes: [] },
-    ...answers,
-  });
+  }, answers);
   const { router } = await during(show(NotesWithQuestions, { pinia, at: HERE })) as Awaited<ReturnType<typeof show>>;
   return { server, router, store, note: () => now };
 }
@@ -225,7 +225,7 @@ describe('the brief', () => {
   });
 
   it('is asked for, and is there soon after the agent is done', async () => {
-    const { server, store, note } = await open({ event: EVENT }, { [START]: () => { store({ brief: { state: 'writing' } }); return note(); } });
+    const { server, store, note } = await open({ event: EVENT }, { [START]: (): Note => { store({ brief: { state: 'writing' } }); return note(); } });
     await during(press('Brief'));
     await during(press('Write a brief'));
     expect(server.sent(START)).toHaveLength(1);
@@ -239,7 +239,7 @@ describe('the brief', () => {
   });
 
   it('is tried again when there is none', async () => {
-    const { server, store, note } = await open({ event: EVENT, brief: { state: 'failed', problem: 'no_answer' } }, { [START]: () => { store({ brief: { state: 'writing' } }); return note(); } });
+    const { server, store, note } = await open({ event: EVENT, brief: { state: 'failed', problem: 'no_answer' } }, { [START]: (): Note => { store({ brief: { state: 'writing' } }); return note(); } });
     await during(press('Brief'));
     await during(press('Try again'));
     expect(server.sent(START)).toHaveLength(1);
@@ -267,7 +267,7 @@ describe('the transcript', () => {
   });
 
   it('appears when it comes from elsewhere while the tab is open', async () => {
-    const { store, note } = await open({}, { [`GET ${HERE}/transcript`]: () => (note().transcript ? LINES : { lines: [] }) });
+    const { store, note } = await open({}, { [`GET ${HERE}/transcript`]: (): NoteTranscript => (note().transcript ? LINES : { lines: [] }) });
     await during(press('Transcript'));
     store({ transcript: true });
     await pass(31_000);

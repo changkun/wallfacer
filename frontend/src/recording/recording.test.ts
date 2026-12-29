@@ -31,10 +31,8 @@ const offers = (name: string) => [...document.querySelectorAll('button')].some((
 
 interface Recorded { recording: string; side: string; from: number; to: number; loudest: number }
 
-/** The same answers for the note while the tab shows another workspace. */
-const also = (answers: Record<string, unknown>) => ({
-  ...answers, ...Object.fromEntries(Object.entries(answers).map(([call, answer]) => [call.replace(' ', ' /api/o/local/w/one'), answer])),
-});
+/** The workspace of the note, as it is also asked for while the tab shows another one. */
+const ONE = '/api/o/local/w/one';
 
 /** Shows a note in a browser with sound, and a server that keeps what is recorded, in seconds. */
 async function open(devices: Devices = {}, over: Partial<Note> = {}, at = HERE) {
@@ -43,35 +41,32 @@ async function open(devices: Devices = {}, over: Partial<Note> = {}, at = HERE) 
   let note = aNote(over);
   let begun = 0;
   const got: Recorded[] = [];
-  const server = {
-    /** What it answers in place of taking the sound. */
-    refuses: undefined as undefined | (() => unknown),
-    got,
-    all: serve(also({
-      [`GET ${HERE}`]: () => note,
-      [`PUT ${HERE}`]: (typed: Pick<Note, 'title' | 'text'>) => { note = { ...note, ...typed, name: typed.title || note.name }; return note; },
-      'GET /notes': { notes: [] },
-      'POST /notes': (made: Partial<Note>) => { note = aNote({ title: '', name: 'Note of Dec 21, 10:00', text: made.text ?? '' }); return note; },
-      [`DELETE ${HERE}`]: null,
-      'POST /api/workspaces/one/open': aWorkspace('one', ['/srv/app']),
-      [`POST ${HERE}/sound`]: () => {
-        note = { ...note, sound: { ...note.sound, state: 'recording' } };
-        return { note, recording: `r${++begun}` };
-      },
-      ...Object.fromEntries(['me', 'others'].map((side) => [`PUT ${HERE}/sound/${side}`, (body: Int16Array, url: URL) => {
-        if (server.refuses) return server.refuses();
-        const from = Number(url.searchParams.get('at')) / 16_000;
-        got.push({ recording: url.searchParams.get('recording')!, side, from, to: from + body.length / 16_000, loudest: body.reduce((a, b) => Math.max(a, b), 0) });
-        return null;
-      }])),
-      [`POST ${HERE}/sound/stop`]: () => {
-        note = { ...note, sound: { state: 'waiting', seconds: 12 } };
-        return note;
-      },
-    })),
-  };
+  /** What the server answers in place of taking the sound. */
+  const says: { refuses?: () => Refusal } = {};
+  const all = serve({
+    [`GET ${ONE}${HERE}`]: () => note,
+    [`PUT ${ONE}${HERE}`]: (typed: Pick<Note, 'title' | 'text'>) => { note = { ...note, ...typed, name: typed.title || note.name }; return note; },
+    [`GET ${ONE}/notes`]: { notes: [] },
+    [`POST ${ONE}/notes`]: (made: Partial<Note>) => { note = aNote({ title: '', name: 'Note of Dec 21, 10:00', text: made.text ?? '' }); return note; },
+    [`DELETE ${ONE}${HERE}`]: null,
+    'POST /api/workspaces/one/open': aWorkspace('one', ['/srv/app']),
+    [`POST ${ONE}${HERE}/sound`]: () => {
+      note = { ...note, sound: { ...note.sound, state: 'recording' } };
+      return { note, recording: `r${++begun}` };
+    },
+    [`PUT ${ONE}${HERE}/sound/{side}`]: (body: Int16Array, url: URL) => {
+      if (says.refuses) return says.refuses();
+      const from = Number(url.searchParams.get('at')) / 16_000;
+      got.push({ recording: url.searchParams.get('recording')!, side: url.pathname.split('/').at(-1)!, from, to: from + body.length / 16_000, loudest: body.reduce((a, b) => Math.max(a, b), 0) });
+      return null;
+    },
+    [`POST ${ONE}${HERE}/sound/stop`]: () => {
+      note = { ...note, sound: { state: 'waiting', seconds: 12 } };
+      return note;
+    },
+  });
   const { router } = await show(Console, { pinia, at });
-  return { browser, server, router };
+  return { browser, server: Object.assign(says, { got, all }), router };
 }
 async function begin(what: 'microphone' | 'call' = 'microphone') {
   await press('Record');
@@ -233,9 +228,11 @@ describe('while it is recorded', () => {
   });
 
   it('is not taken for that of a note with the same name in another workspace', async () => {
-    const { router } = await open();
+    const { router, server } = await open();
     await begin();
     openWorkspace('two');
+    let other = aNote();
+    server.all.answers({ [`GET ${HERE}`]: () => other, [`PUT ${HERE}`]: ({ title, text }: Pick<Note, 'title' | 'text'>) => (other = { ...other, title, text, name: title }) });
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/notes')); // The note is not in this one.
     await router.push(HERE);
     await settle();

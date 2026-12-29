@@ -1,14 +1,15 @@
 // The list of the notes, and the ways to make one.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
-import { alerts, control, field, fill, gone, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../tests/page';
+import { alerts, control, field, fill, gone, press, Refusal, serve, settle, show, stores, textIn, wordsOf, type Answers, type Said } from '../../tests/page';
+import type { Entry } from './server';
 import { aNote, anEntry, NotesWithQuestions } from '../../tests/notes';
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); });
 afterEach(() => vi.useRealTimers());
 
-const open = (answers: Record<string, unknown>) => {
+const open = <Call extends string>(answers: Answers<Call>) => {
   const server = serve(answers);
   return show(NotesWithQuestions, { pinia, at: '/notes' }).then((page) => ({ ...page, server }));
 };
@@ -37,7 +38,7 @@ it('lists the notes by day, with what is left to do', async () => {
 });
 
 it('says that there are none, and never so when they could not be loaded', async () => {
-  let answer: unknown = new Refusal(500, 'The notes could not be read.');
+  let answer: Said<'GET /notes'> = new Refusal(500, 'The notes could not be read.');
   await open({ 'GET /notes': () => answer });
   expect(alerts()).toEqual([expect.stringContaining('The notes could not be loaded. The notes could not be read.')]);
   expect(document.body.textContent).not.toContain('No notes yet');
@@ -73,7 +74,7 @@ it('searches once somebody stops typing, and keeps the search while a note is op
 });
 
 it('makes a note of what is written at the top, and stays there', async () => {
-  const notes: unknown[] = [];
+  const notes: Entry[] = [];
   const { server, router } = await open({ 'GET /notes': () => ({ notes }), 'POST /notes': () => { notes.push(anEntry({ name: 'Ship it on Friday.' })); return aNote(); } });
   const save = () => control('Save') as HTMLButtonElement;
   expect(save().disabled).toBe(true);
