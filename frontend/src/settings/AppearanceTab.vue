@@ -107,7 +107,7 @@ const SEND_WITH = [
   height: 32px;
   border: 1px solid var(--rule);
   border-radius: var(--r-sm);
-  background: linear-gradient(var(--ground-top), var(--ground-foot));
+  background: var(--bg-deep);
 }
 .palette__swatch > i {
   position: absolute;

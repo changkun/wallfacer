@@ -680,14 +680,12 @@ Before you update:
 
 ### A plainer console
 
-- **Your work is a wall.** Above a new chat every task that has landed is a brick, wider the longer
-  agents worked on it. Agents lay the next ones, an amber brick hangs above its place until you have
-  decided, and a broken red one has failed. Below the message field is what needs you.
+- **A new chat shows your work.** Below the message field are the tasks that need you and those
+  that agents work on, and a press opens one.
 
-- **New colors.** **Wall** is what you see at first: the sidebar has the colors of the logo, from
-  dark blue to brick red, beside a plain page. **Midnight** and **Wine** have one of them, and
-  **Graphite** stays for greys only. Paper, Amber, Rose and Copper are gone; whoever had chosen one
-  of them sees Wall. Choose in **Settings › Appearance**.
+- **Fewer colors to choose from, and better ones.** **Graphite**, the usual one, has clear greys.
+  **Midnight** has a dark blue sidebar and **Wine** a dark red one. Paper, Amber, Rose and Copper
+  are gone; whoever had chosen one of them sees Graphite. Choose in **Settings › Appearance**.
 
 - **The sidebar, the page and the cards are told apart at a glance**, in light and in dark. The
   light theme was close to white all over, and in dark the sidebar had almost the grey of a card.

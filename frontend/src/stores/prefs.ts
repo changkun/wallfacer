@@ -12,9 +12,9 @@ export const THEMES: readonly { value: Theme; label: string }[] = [
 ];
 
 // A palette sets the colors and the theme light or dark. The colors themselves are in the
-// stylesheets: those of `wall`, the default, in tokens.css, and those of the others in
+// stylesheets: those of `graphite`, the default, in tokens.css, and those of the others in
 // palettes.css.
-export type PaletteName = 'wall' | 'midnight' | 'wine' | 'graphite';
+export type PaletteName = 'graphite' | 'midnight' | 'wine';
 
 export interface PaletteInfo {
   name: PaletteName;
@@ -24,10 +24,9 @@ export interface PaletteInfo {
 }
 
 export const PALETTES: PaletteInfo[] = [
-  { name: 'wall', label: 'Wall', darkGround: true },
+  { name: 'graphite', label: 'Graphite' },
   { name: 'midnight', label: 'Midnight', darkGround: true },
   { name: 'wine', label: 'Wine', darkGround: true },
-  { name: 'graphite', label: 'Graphite' },
 ];
 
 // The script in index.html reads both before the first paint.
@@ -41,7 +40,7 @@ function readTheme(): Theme {
 
 function readPalette(): PaletteName {
   const v = getStored(PALETTE_KEY);
-  return PALETTES.find((p) => p.name === v)?.name ?? 'wall';
+  return PALETTES.find((p) => p.name === v)?.name ?? 'graphite';
 }
 
 const systemIsDark = window.matchMedia?.('(prefers-color-scheme: dark)');

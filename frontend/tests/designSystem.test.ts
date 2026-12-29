@@ -184,7 +184,7 @@ const hasDarkGround = (selector: string) => !!PALETTES.find((p) => p.name === na
 
 it('every palette can be chosen, and the rail knows those with a dark ground', () => {
   const styled = [...new Set(paletteBlocks.map((b) => /"([a-z]+)"/.exec(b.selector)![1]))];
-  expect(PALETTES.map((p) => p.name)).toEqual(['wall', ...styled]);
+  expect(PALETTES.map((p) => p.name)).toEqual(['graphite', ...styled]);
   expect([...railInk.selector.matchAll(/"([a-z]+)"/g)].map((m) => m[1])).toEqual(PALETTES.filter((p) => p.darkGround).map((p) => p.name));
 });
 
@@ -199,8 +199,7 @@ describe('text can be read on every surface of every palette', () => {
     return '#' + [1, 3, 5].map((i) => Math.round(at(a, i) * part + at(b, i) * (1 - part)).toString(16).padStart(2, '0')).join('');
   }
 
-  /** The window goes from the first of its colors to the last. */
-  const WINDOW = ['--ground-top', '--bg-deep', '--ground-foot'];
+  const WINDOW = ['--bg-deep'];
   const on: [string, Record<string, string>, string[]][] = palettes.flatMap(([name, t]) => (hasDarkGround(name)
     ? [[name, t, PAGE], [`${name}, the rail`, { ...resolved(defaultDark), ...railInk.tokens, ...Object.fromEntries(WINDOW.map((k) => [k, t[k]])) }, WINDOW]]
     : [[name, t, [...PAGE, ...WINDOW]]]));
@@ -339,9 +338,7 @@ describe('what a component may set by itself', () => {
 
   // It is dark in most palettes, also in the light theme, so nothing on a page can lie on it.
   it('only the window has the ground of the window', () => {
-    for (const token of ['--ground-top', '--bg-deep', '--ground-foot']) {
-      expect(where(token).filter((at) => !/^(palettes\.css|AppearanceTab\.vue \.palette__swatch)/.test(at))).toEqual(['AppLayout.vue .app-shell']);
-    }
+    expect(where('--bg-deep').filter((at) => !/^(palettes\.css|AppearanceTab\.vue \.palette__swatch)/.test(at))).toEqual(['AppLayout.vue .app-shell']);
   });
 
   it('no control is a capsule: only switches and bars that measure something are round', () => {

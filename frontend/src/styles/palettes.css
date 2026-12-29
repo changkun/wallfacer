@@ -1,22 +1,19 @@
-/* The palettes beside the default one, Wall, which tokens.css holds.
+/* The palettes beside the default one, Graphite, which tokens.css holds.
 
    A palette is <html data-palette="…"> (stores/prefs.ts and the script of index.html). It sets
-   surfaces, ink, rules and the accent. The colors of states, names and the wall are the same in
-   all of them, so that a color means the same whatever a person has chosen, and what derives
-   from those tokens is derived in tokens.css; the design-system test holds the palettes to that.
+   surfaces, ink, rules and the accent. The colors of states and names are the same in all of
+   them, so that a color means the same whatever a person has chosen, and what derives from those
+   tokens is derived in tokens.css; the design-system test holds the palettes to that.
 
-   Midnight and Wine are the two ends of the wall, each alone. As in Wall, the color is in the
-   ground of the window, with the rail on it, and the page is a plain grey: a page that is tinted
-   all over looks washed out, and takes the states their contrast. That ground is dark in the
-   light theme too, so the rail has the ink of the dark theme there (`darkGround` in
-   stores/prefs.ts). */
+   The color is one flat color, in the window with the rail on it, and the page is a plain grey:
+   a page that is tinted all over looks washed out, and takes the states their contrast. The
+   window is dark in the light theme too, so the rail has the ink of the dark theme there
+   (`darkGround` in stores/prefs.ts). */
 
 /* Midnight */
 
 [data-palette="midnight"] {
-  --ground-top: #1c3763;
   --bg-deep: #16294a;
-  --ground-foot: #101d37;
 
   --accent: #1f4f94;
   --accent-2: #163b72;
@@ -26,9 +23,7 @@
 }
 
 [data-palette="midnight"][data-theme="dark"] {
-  --ground-top: #0f2040;
   --bg-deep: #0b172c;
-  --ground-foot: #08101f;
 
   --accent: #8ab8f3;
   --accent-2: #afcff8;
@@ -40,9 +35,7 @@
 /* Wine */
 
 [data-palette="wine"] {
-  --ground-top: #5b1d33;
   --bg-deep: #4a1729;
-  --ground-foot: #37101e;
 
   --accent: #a12a4c;
   --accent-2: #7f1d3a;
@@ -52,9 +45,7 @@
 }
 
 [data-palette="wine"][data-theme="dark"] {
-  --ground-top: #300f1c;
   --bg-deep: #260b15;
-  --ground-foot: #1c080f;
 
   --accent: #f08fac;
   --accent-2: #f5b1c5;
@@ -63,62 +54,8 @@
   --accent-ring: rgba(240, 143, 172, 0.5);
 }
 
-/* Graphite: greys without a tint. */
-
-[data-palette="graphite"] {
-  --ground-top: #e6e6e6;
-  --bg-deep: #e6e6e6;
-  --ground-foot: #e6e6e6;
-  --bg: #f8f8f8;
-  --bg-sunk: #f1f1f1;
-  --bg-elevated: #f5f5f5;
-  --bg-card: #ffffff;
-  --bg-hover: rgba(20, 20, 24, 0.045);
-  --bg-active: rgba(20, 20, 24, 0.075);
-
-  --ink: #17171a;
-  --ink-2: #4b4b52;
-  --ink-3: #5c5c64;
-  --ink-4: #9a9aa2;
-
-  --rule: rgba(20, 20, 24, 0.09);
-  --rule-2: rgba(20, 20, 24, 0.15);
-
-  --accent: #17171a;
-  --accent-2: #4b4b52;
-  --accent-soft: rgba(23, 23, 26, 0.1);
-  --accent-line: rgba(23, 23, 26, 0.3);
-  --accent-ring: rgba(23, 23, 26, 0.5);
-}
-
-[data-palette="graphite"][data-theme="dark"] {
-  --ground-top: #0f0f0f;
-  --bg-deep: #0f0f0f;
-  --ground-foot: #0f0f0f;
-  --bg: #1c1c1c;
-  --bg-sunk: #161616;
-  --bg-elevated: #222222;
-  --bg-card: #292929;
-  --bg-hover: rgba(255, 255, 255, 0.05);
-  --bg-active: rgba(255, 255, 255, 0.08);
-
-  --ink: #ededed;
-  --ink-2: #bababa;
-  --ink-3: #a3a3a3;
-  --ink-4: #6c6c6c;
-
-  --rule: rgba(255, 255, 255, 0.075);
-  --rule-2: rgba(255, 255, 255, 0.13);
-
-  --accent: #ededed;
-  --accent-2: #bababa;
-  --accent-soft: rgba(237, 237, 237, 0.13);
-  --accent-line: rgba(237, 237, 237, 0.32);
-  --accent-ring: rgba(237, 237, 237, 0.5);
-}
-
 /* On a ground that has a color of its own, grey text needs more light than on a dark grey. */
-:is([data-palette="wall"], [data-palette="midnight"], [data-palette="wine"]) .app-rail {
+:is([data-palette="midnight"], [data-palette="wine"]) .app-rail {
   --ink-2: #d5d6e1;
   --ink-3: #bfc0ce;
 }

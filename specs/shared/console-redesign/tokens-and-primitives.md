@@ -23,23 +23,20 @@ writes no color, radius or size of type of its own; it takes them from here.
 
 ## Colors
 
-`styles/tokens.css` holds the default palette, Wall, in light and dark.
-`styles/palettes.css` holds the others: Midnight, Wine and Graphite. A palette
-sets surfaces, ink, rules and the accent, and nothing else. The colors of states, of
-names and of the [wall](wall.md) are the same in all of them, so that a color means the
-same whatever a person has chosen, and all else is derived.
+`styles/tokens.css` holds the default palette, Graphite, in light and dark.
+`styles/palettes.css` holds the others: Midnight and Wine. A palette sets surfaces, ink, rules
+and the accent, and nothing else. The colors of states and of names are the same in all of
+them, so that a color means the same whatever a person has chosen, and all else is derived.
 
-**How a color is chosen.** One set tinted the whole page (cream, rose) and called with a
-pale teal; it looked cheap. The next had a beige page beside a deep green, which is how
-several other products look. What holds since then:
+**How a color is chosen.** Three sets were made and taken back: pages with a pastel tint and a
+pale teal looked cheap, a beige page beside a deep green is how several other products look, and
+a window that went from blue through violet to red, with walls and bricks in it, was decoration
+that had to be explained. What holds since then:
 
-1. The colors come from the mark: the wall goes from blue through a grey violet and a rose
-   to brick red, and the person at it is a bright blue. Wall has the whole of it in the ground
-   of the window, deep enough to read on; Midnight and Wine are its two ends. The accent of
-   Wall is the blue of the person: what has it is where the person is, or what is new to them.
-   Graphite is for whoever wants none of this.
-2. A page is a plain grey, never a pastel. The color of a palette is in one place, the ground
-   of the window with the rail on it, and there it is deep.
+1. Greys without a tint are the default. The ground is quiet, and color belongs to what the
+   person works with: a state, a name, a picture, the logo of a company.
+2. A color of the window is a choice, and is one flat, deep color in one place, the ground of
+   the window with the rail on it. A page is a plain grey, never a pastel. There are no gradients.
 3. What must not be overlooked, such as commits to push, is `--gold` with dark words on it,
    at most once on a screen. It is never a pale wash of a state.
 4. There is no orange close to that of Claude, no violet blue as our accent, and no teal.
@@ -58,7 +55,7 @@ own is told apart by that; it wears the dark theme in light as well (`darkGround
 tab and a tick are ink and grey, and in Graphite the accent is ink too. That leaves
 color for what the system reports, for names and for the accent, which is for links, the
 focus, what is new and the critical path. A choice that a browser still has stored from an
-earlier set gives Wall.
+earlier set gives Graphite.
 
 The values are in the stylesheet.
 

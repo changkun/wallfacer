@@ -31,28 +31,26 @@ beforeEach(() => {
 });
 
 describe('the colors', () => {
-  it('are Wall at first, also for who had chosen some that are gone', async () => {
-    expect((await freshStore()).store.palette).toBe('wall');
-    expect(worn()).toBe('wall');
+  it('are Graphite at first, also for who had chosen some that are gone', async () => {
+    expect((await freshStore()).store.palette).toBe('graphite');
+    expect(worn()).toBe('graphite');
     window.localStorage.setItem('wallfacer-palette', 'copper');
-    expect((await freshStore()).store.palette).toBe('wall');
-    expect(worn()).toBe('wall');
+    expect((await freshStore()).store.palette).toBe('graphite');
+    expect(worn()).toBe('graphite');
   });
 
   it('are worn and kept once they are chosen', async () => {
     const { store } = await freshStore();
-    store.setPalette('midnight');
+    store.setPalette('wine');
     await Promise.resolve();
-    expect(worn()).toBe('midnight');
-    expect(window.localStorage.getItem('wallfacer-palette')).toBe('midnight');
+    expect(worn()).toBe('wine');
+    expect(window.localStorage.getItem('wallfacer-palette')).toBe('wine');
   });
 
   // The rail would have dark words on a dark blue.
   it('with a dark ground have a rail in the dark theme while the page is light', async () => {
     const { store } = await freshStore();
     store.setTheme('light');
-    expect(store.groundMode).toBe('dark');
-    store.setPalette('graphite');
     expect(store.groundMode).toBeUndefined();
     store.setPalette('midnight');
     expect(store.groundMode).toBe('dark');

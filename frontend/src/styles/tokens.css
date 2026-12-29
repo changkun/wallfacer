@@ -2,7 +2,7 @@
 
 /* The values the console is made of. Ink carries the text and color carries the
    meaning, which is five colors for what the system reports and a few for names.
-   This is the default palette, Sand, whose accent is ink. The others are in
+   This is the default palette, Graphite: greys without a tint. The others are in
    palettes.css and set surfaces, ink, rules and the accent; everything else is
    the same in all of them or derives from those. See
    specs/shared/console-redesign/tokens-and-primitives.md. */
@@ -79,39 +79,35 @@
 
   /* Surfaces. What is nearer is lighter in both themes: the rail, a side list, the
      page, a card. The steps are wide enough that the grounds alone tell them
-     apart (the design-system test holds them to it).
-     The window goes from the first of its three colors down to the last. Here they
-     are those of the wall in the logo, deep enough to read on. */
-  --ground-top: #1f365a;
-  --bg-deep: #39315a; /* the window, with the rail on it */
-  --ground-foot: #552a35;
-  --bg: #f9f9fb; /* the page */
-  --bg-sunk: #f1f1f5; /* side lists, wells, code */
-  --bg-elevated: #f5f5f8; /* the head of a table */
+     apart (the design-system test holds them to it). */
+  --bg-deep: #e6e6e6; /* the window, with the rail on it */
+  --bg: #f8f8f8; /* the page */
+  --bg-sunk: #f1f1f1; /* side lists, wells, code */
+  --bg-elevated: #f5f5f5; /* the head of a table */
   --bg-card: #ffffff; /* cards, fields, menus, dialogs */
-  --bg-hover: rgba(30, 32, 58, 0.045);
-  --bg-active: rgba(30, 32, 58, 0.08);
+  --bg-hover: rgba(20, 20, 24, 0.045);
+  --bg-active: rgba(20, 20, 24, 0.075);
 
   /* Ink. --ink, --ink-2 and --ink-3 are for text and clear WCAG AA on every
      surface of every palette, also on the fill of an open row (the design-system
      test holds them to it).
      --ink-4 is for marks and placeholders, never for words to be read. */
-  --ink: #1a1b21;
-  --ink-2: #474954;
-  --ink-3: #585a66;
-  --ink-4: #999ba7;
+  --ink: #17171a;
+  --ink-2: #4b4b52;
+  --ink-3: #5c5c64;
+  --ink-4: #9a9aa2;
 
   /* Rules */
-  --rule: rgba(30, 32, 58, 0.1);
-  --rule-2: rgba(30, 32, 58, 0.17);
+  --rule: rgba(20, 20, 24, 0.09);
+  --rule-2: rgba(20, 20, 24, 0.15);
 
-  /* The accent is for links, the focus and what is new. Here it is the blue of the
-     person in the logo; in Graphite it is ink. */
-  --accent: #1c62d6;
-  --accent-2: #174fae;
-  --accent-soft: rgba(28, 98, 214, 0.11);
-  --accent-line: rgba(28, 98, 214, 0.32);
-  --accent-ring: rgba(28, 98, 214, 0.5);
+  /* The accent is for links and the focus. Here it is ink, and a palette with a color
+     of its own gives it that. */
+  --accent: #17171a;
+  --accent-2: #4b4b52;
+  --accent-soft: rgba(23, 23, 26, 0.1);
+  --accent-line: rgba(23, 23, 26, 0.3);
+  --accent-ring: rgba(23, 23, 26, 0.5);
   --focus-ring: transparent; /* the frame of the focus, until it is moved with keys */
 
   --thumb: #ffffff; /* what slides in a switch, in both themes */
@@ -139,15 +135,6 @@
   --hue-6: #7d4a94;
   --hue-fg: #ffffff;
 
-  /* The wall of what has been built and the person at it: the colors of the logo
-     (ui/brand.svg), a little stronger, since here they are areas. */
-  --wall-1: #4f86d6;
-  --wall-2: #7d8cc0;
-  --wall-3: #ad7f9f;
-  --wall-4: #cc6466;
-  --person-1: #5aa6ff;
-  --person-2: #1f6ff0;
-
   /* Elevation — matte. A hairline separates what lies on the page; only what
      floats over it, a menu or a dialog, has a shadow. */
   --sh-card: 0 1px 2px rgba(24, 26, 48, 0.05);
@@ -174,10 +161,6 @@
    rail on a dark ground, derives them again from its own ink. */
 :root,
 [data-theme] {
-  --col-backlog: var(--ink-4);
-  --col-progress: var(--run);
-  --col-waiting: var(--warn);
-  --col-done: var(--ok);
 
   --tint-amber: color-mix(in srgb, var(--warn) 18%, transparent);
   --tint-red: color-mix(in srgb, var(--err) 14%, transparent);
@@ -202,29 +185,27 @@
   /* The page is a dark grey rather than black. The rail around it is darker and
      each surface on it lighter, so that depth needs no shadow. The ink stays just
      below white. */
-  --ground-top: #0f1b33;
-  --bg-deep: #17162c;
-  --ground-foot: #2b131b;
-  --bg: #1c1c20;
-  --bg-sunk: #161619;
-  --bg-elevated: #232328;
-  --bg-card: #2a2a30;
-  --bg-hover: rgba(240, 240, 255, 0.05);
-  --bg-active: rgba(240, 240, 255, 0.09);
+  --bg-deep: #0f0f0f;
+  --bg: #1c1c1c;
+  --bg-sunk: #161616;
+  --bg-elevated: #222222;
+  --bg-card: #292929;
+  --bg-hover: rgba(255, 255, 255, 0.05);
+  --bg-active: rgba(255, 255, 255, 0.08);
 
-  --ink: #ededf2;
-  --ink-2: #bebec8;
-  --ink-3: #a7a7b3;
-  --ink-4: #6e6e7a;
+  --ink: #ededed;
+  --ink-2: #bababa;
+  --ink-3: #a3a3a3;
+  --ink-4: #6c6c6c;
 
-  --rule: rgba(240, 240, 255, 0.08);
-  --rule-2: rgba(240, 240, 255, 0.14);
+  --rule: rgba(255, 255, 255, 0.075);
+  --rule-2: rgba(255, 255, 255, 0.13);
 
-  --accent: #76b0ff;
-  --accent-2: #a3caff;
-  --accent-soft: rgba(118, 176, 255, 0.14);
-  --accent-line: rgba(118, 176, 255, 0.34);
-  --accent-ring: rgba(118, 176, 255, 0.5);
+  --accent: #ededed;
+  --accent-2: #bababa;
+  --accent-soft: rgba(237, 237, 237, 0.13);
+  --accent-line: rgba(237, 237, 237, 0.32);
+  --accent-ring: rgba(237, 237, 237, 0.5);
 
   --ok: #58cb8b;
   --warn: #f3b548;

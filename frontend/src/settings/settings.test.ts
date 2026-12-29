@@ -180,7 +180,7 @@ it('changes the theme and the colors at once, in the one place that keeps them',
   wine.checked = true;
   wine.dispatchEvent(new Event('change'));
   expect(prefs.palette).toBe('wine');
-  prefs.setPalette('wall');
+  prefs.setPalette('graphite');
 });
 
 it('sets the key that sends a chat message', async () => {

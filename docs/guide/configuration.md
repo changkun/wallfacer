@@ -94,7 +94,7 @@ To move the keys back into `.env`, choose **Settings file** while the keyring ca
 ### Appearance
 
 - **Theme**: Light, Dark, or System (as the computer is). The menu at the bottom of the navigation has the same choice; it is stored at `wallfacer-theme` in browser storage.
-- **Colors**: named palettes for the whole console, in both themes. `Wall` is the default: its sidebar has the colors of Wallfacer's logo, from dark blue to brick red. `Midnight` has a dark blue one and `Wine` a dark red one. `Graphite` has greys only. Stored at `wallfacer-palette`; the choice is per browser.
+- **Colors**: named palettes for the whole console, in both themes. `Graphite`, the default, has greys only. `Midnight` has a dark blue sidebar and `Wine` a dark red one. Stored at `wallfacer-palette`; the choice is per browser.
 - **Send a message with**: the key that sends in a chat, Enter or `Cmd+Enter` (`Ctrl+Enter` outside macOS). `Shift+Enter` begins a new line, and so does Enter alone when it does not send. Stored at `wallfacer-chat-send-mode`.
 
 ### Notifications
