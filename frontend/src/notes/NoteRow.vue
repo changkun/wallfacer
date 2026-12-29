@@ -24,7 +24,7 @@ const about = computed(() => [projects.nameBeside(props.note.project), sharedBy(
       <span class="note-row__title">{{ note.name }}</span>
       <span class="note-row__state">
         <template v-if="note.state === 'writing'"><AppIcon name="spinner" :size="12" /> Summarizing</template>
-        <template v-else-if="note.state === 'failed'">Not summarized</template>
+        <span v-else-if="note.state === 'failed'" class="note-row__failed">Not summarized</span>
         <template v-else-if="note.open">{{ plural(note.open, 'proposal') }}</template>
       </span>
       <span class="note-row__time">{{ time(note.at) }}</span>
@@ -62,6 +62,9 @@ const about = computed(() => [projects.nameBeside(props.note.project), sharedBy(
 .note-row__about {
   color: var(--ink-3);
   font-size: var(--fs-sm);
+}
+.note-row__failed {
+  color: var(--warn-ink);
 }
 .note-row__time {
   font-variant-numeric: tabular-nums;

@@ -10,7 +10,13 @@ import AppIcon from '../ui/AppIcon.vue';
 import RecordDialog from './RecordDialog.vue';
 import { deleteNote, type Note } from './server';
 
-const props = defineProps<{ note?: Note; /** Makes the note when there is none. */ make?: () => Promise<Note>; quiet?: boolean; /** Without its word. */ icon?: boolean }>();
+const props = withDefaults(defineProps<{
+  note?: Note;
+  /** Makes the note when there is none. */
+  make?: () => Promise<Note>;
+  /** The one thing to do here, one of several, or the round button at the foot of a phone. */
+  look?: 'main' | 'quiet' | 'round';
+}>(), { note: undefined, make: undefined, look: 'quiet' });
 const emit = defineEmits<{ begun: [Note] }>();
 const recorder = useRecorder();
 const workspace = useOpenWorkspaceStore();
@@ -43,8 +49,26 @@ function close() {
 
 <template>
   <button
-    v-if="canRecord() && !note?.broken && note?.sound?.state !== 'recording'" type="button" :class="icon ? 'icon-btn sm' : ['btn', quiet ? 'quiet' : 'ghost']" :aria-label="icon ? 'Record' : undefined" :disabled="recorder.state !== 'idle'"
+    v-if="canRecord() && !note?.broken && note?.sound?.state !== 'recording'" type="button" :class="look === 'round' ? 'record-round' : ['btn', look === 'quiet' && 'quiet']"
+    :aria-label="look === 'round' ? 'Record' : undefined" :disabled="recorder.state !== 'idle'"
     :title="recorder.note ? 'Another note is being recorded.' : undefined" @click="press"
-  ><AppIcon name="microphone" :size="14" /><template v-if="!icon"> Record</template></button>
+  ><AppIcon name="record" :size="look === 'round' ? 34 : 15" /><template v-if="look !== 'round'"> Record</template></button>
   <RecordDialog v-if="asking" :agreed="agreed" :busy="beginning.busy()" :error="beginning.error.value" @close="close" @record="beginning.run" />
 </template>
+
+<style scoped>
+.record-round {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--bg);
+  box-shadow: var(--sh-pop);
+}
+.record-round:disabled {
+  opacity: 0.4;
+  box-shadow: none;
+}
+</style>

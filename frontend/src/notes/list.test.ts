@@ -2,19 +2,24 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { alerts, control, field, fill, gone, press, Refusal, serve, settle, show, stores, textIn, windowIs, wordsOf, type Answers, type Said } from '../../tests/page';
-import { fieldAtFoot, withFoot } from '../../tests/foot';
+import { atFoot, fieldAtFoot, withFoot } from '../../tests/foot';
 import type { Entry } from './server';
 import { aNote, anEntry, NotesWithQuestions } from '../../tests/notes';
+import { aBrowserWithoutSound, aBrowserWithSound } from '../../tests/sound';
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  aBrowserWithoutSound();
+});
 
 const open = <Call extends string>(answers: Answers<Call>) => {
   const server = serve(answers);
   return show(NotesWithQuestions, { pinia, at: '/notes' }).then((page) => ({ ...page, server }));
 };
-const days = () => [...document.querySelectorAll('section h2')].map((h) => h.textContent);
+const days = () => [...document.querySelectorAll('section h2')].map((h) => [h.textContent, h.nextElementSibling?.textContent]);
 const rows = () => [...document.querySelectorAll('section li')].map(wordsOf);
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
 /** A drop of a file, as the browser tells of it. */
@@ -31,7 +36,7 @@ it('lists the notes by day, with what is left to do', async () => {
     anEntry({ id: 'b', at: new Date(2026, 11, 21, 15, 0).toISOString(), name: 'Retro', people: ['Anna', 'Bob', 'Cleo'], about: 'We **agreed**.', open: 2, state: 'done' }),
     anEntry({ id: 'a', at: new Date(2026, 11, 21, 9, 0).toISOString() }),
   ] } });
-  expect(days()).toEqual([expect.stringMatching(/ Dec 22$/), expect.stringMatching(/ Dec 21$/)]);
+  expect(days()).toEqual([['Tuesday', 'Dec 22'], ['Monday', 'Dec 21']]);
   expect(rows()[0]).toContain('Recording of Dec 22, 15:30');
   expect(rows()[0]).toContain('Summarizing');
   expect(rows()[1]).toMatch(/^Retro ?2 proposals.*Anna and 2 others · We agreed\.$/);
@@ -45,7 +50,7 @@ it('says that there are none, and never so when they could not be loaded', async
   expect(document.body.textContent).not.toContain('No notes yet');
   answer = { notes: [] };
   await press('Retry');
-  expect(document.body.textContent).toContain('No notes yet.');
+  expect(document.body.textContent).toContain('No notes yet');
   // There is nothing to search.
   expect(document.querySelector('[type="search"]')).toBeNull();
 });
@@ -77,15 +82,24 @@ it('searches once somebody stops typing, and keeps the search while a note is op
 it('makes a note of what is written at the top, and stays there', async () => {
   const notes: Entry[] = [];
   const { server, router } = await open({ 'GET /notes': () => ({ notes }), 'POST /notes': () => { notes.push(anEntry({ name: 'Ship it on Friday.' })); return aNote(); } });
-  const save = () => control('Save') as HTMLButtonElement;
-  expect(save().disabled).toBe(true);
   await fill(field('New note'), ' Ship it on Friday.\n');
   await press('Save');
   expect(server.sent('POST /notes')).toEqual([{ text: 'Ship it on Friday.' }]);
   expect(router.currentRoute.value.path).toBe('/notes');
   expect(rows()).toEqual([expect.stringContaining('Ship it on Friday.')]);
   expect(textIn(field('New note'))).toBe('');
-  expect(save().disabled).toBe(true);
+});
+
+it('has one dark button: Record, and Save once something is written', async () => {
+  aBrowserWithSound();
+  await open({ 'GET /notes': { notes: [] } });
+  const dark = () => [...document.querySelectorAll<HTMLElement>('.btn:not(.quiet, .ghost), .solid')].map(wordsOf);
+  expect(dark()).toEqual(['Record']);
+  await fill(field('New note'), 'Ship it');
+  expect(dark()).toEqual(['Save']);
+  expect(control('Record')).toBeTruthy();
+  await fill(field('New note'), '');
+  expect(dark()).toEqual(['Record']);
 });
 
 it('keeps what was written until it is saved, for each workspace', async () => {
@@ -135,13 +149,15 @@ it('keeps the transcript when the server refuses it, and asks before it is lost'
   expect(dialog()).toBeNull();
 });
 
-it('has the field for a new one at the foot of a phone', async () => {
+it('has the ways to begin a note at the foot of a phone, with Record in the middle', async () => {
   windowIs(390);
+  aBrowserWithSound();
   const server = serve({ 'GET /notes': { notes: [anEntry()] }, 'POST /notes': aNote() });
   await show(withFoot(NotesWithQuestions), { pinia, at: '/notes' });
   expect(fieldAtFoot()).toBe(field('New note'));
-  await press('Add');
-  await press('Transcript…');
+  const buttons = () => atFoot().flatMap((e) => [...e.querySelectorAll('button')]).map((b) => b.getAttribute('aria-label') ?? wordsOf(b));
+  expect(buttons()).toEqual(['Record', 'Transcript']);
+  await press('Transcript');
   expect(dialog().textContent).toContain('New note');
   await press('Close');
   await fill(field('New note'), 'Ship it on Friday.');
