@@ -35,14 +35,15 @@ Your own shapes are kept in the browser. They are the same in every workspace, a
 
 Press the chat button in the bar, or `c`. The [chat window](chat.md) opens with the drawing attached, and you write what you want to know. Remove the drawing with the **×** beside its name to ask about something else.
 
-Two requests in **…** begin the message for you:
+Requests in **…** begin the message for you:
 
 | | |
 |---|---|
 | **Create spec** | For what is in the drawing |
 | **Propose tasks** | To build what is in the drawing. You start them from the answer |
+| **Create spec from selection**, **Propose tasks from selection** | The same for the selected shapes alone. They are there when something is selected |
 
-Nothing is sent before you press Enter, so you can add what the drawing does not say. If something is selected, only that is attached. The agent gets the drawing as it is when you send the message.
+Nothing is sent before you press Enter, so you can add what the drawing does not say. The agent gets the drawing as it is when you send the message.
 
 The agent gets two files: a picture, and a text with the words in the drawing and what its arrows connect. The text is for models that read no pictures. Arrows are understood best when they end at a shape.
 
