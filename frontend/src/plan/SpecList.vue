@@ -5,7 +5,7 @@ import { computed, ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { folderNames } from '../lib/paths';
 import { NEXT } from '../lib/links';
-import { useMedia } from '../lib/useSize';
+import { NARROW, useMedia } from '../lib/useSize';
 import ProjectInBar from '../projects/ProjectInBar.vue';
 import { useSpecStore, type Spec, type SpecFolder } from '../stores/specs';
 import AppIcon from '../ui/AppIcon.vue';
@@ -19,7 +19,6 @@ import TaskPrompts from './TaskPrompts.vue';
 import { between, nothingFor, type TreeRow } from './tree';
 import { useSpecLink } from './useSpecLink';
 import { useSpecRows, type Section } from './useSpecRows';
-import { ONE_PANE } from './view';
 
 /** What is looked for. */
 const text = defineModel<string>('words', { required: true });
@@ -27,7 +26,7 @@ const emit = defineEmits<{ fold: [] }>();
 
 const router = useRouter();
 const specs = useSpecStore();
-const onePane = useMedia(ONE_PANE);
+const onePane = useMedia(NARROW);
 
 const outdated = ref(false);
 const { several, sections, marks, filter, current, keyOf, turn } = useSpecRows(text, outdated);

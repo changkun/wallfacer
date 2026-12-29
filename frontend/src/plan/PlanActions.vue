@@ -5,7 +5,7 @@ import { computed } from 'vue';
 import AskField from '../chat/AskField.vue';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { NEW_SPEC } from '../chat/commands';
-import { PHONE, useMedia } from '../lib/useSize';
+import { NARROW, PHONE, useMedia } from '../lib/useSize';
 import { useSpecStore } from '../stores/specs';
 import AppIcon from '../ui/AppIcon.vue';
 import { oneThing } from '../ui/bar';
@@ -14,7 +14,7 @@ import InBar from '../ui/InBar.vue';
 import SearchField from '../ui/SearchField.vue';
 import PlanViewMenu from './PlanViewMenu.vue';
 import StatusFilter from './StatusFilter.vue';
-import { ONE_PANE, type PlanView } from './view';
+import type { PlanView } from './view';
 
 const props = defineProps<{
   layout: PlanView['layout'];
@@ -26,7 +26,7 @@ const words = defineModel<string>('words', { required: true });
 const chat = useChatWindowStore();
 const specs = useSpecStore();
 const phone = useMedia(PHONE);
-const onePane = useMedia(ONE_PANE);
+const onePane = useMedia(NARROW);
 /** The list is the page. Beside a spec it has its search over it. */
 const listed = computed(() => props.layout === 'list' && onePane.value && !oneThing.value && !specs.none);
 const find = computed(() => (props.layout === 'map' ? 'Find a spec or task' : 'Find a spec'));

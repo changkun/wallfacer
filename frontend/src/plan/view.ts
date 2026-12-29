@@ -35,5 +35,3 @@ export const STATUSES: Record<StatusFilter, string> = {
 
 export const VALUES: Values<PlanView> = { layout: valuesIn(LAYOUTS), group: valuesIn(GROUPS), order: valuesIn(ORDERS), status: valuesIn(STATUSES), archived: [false, true] };
 
-/** Where there is no room for a spec beside the list, which is the page then. The styles have the same width. */
-export const ONE_PANE = '(max-width: 900px)';

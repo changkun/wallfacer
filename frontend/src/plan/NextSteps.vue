@@ -6,7 +6,7 @@ import { useChatWindowStore } from '../chat/chatWindow';
 import { NEW_SPEC } from '../chat/commands';
 import { plural } from '../lib/format';
 import { BOARD, OPEN_CHAT } from '../lib/links';
-import { PHONE, useMedia } from '../lib/useSize';
+import { NARROW, PHONE, useMedia } from '../lib/useSize';
 import { useProjectsStore } from '../projects/projects';
 import { useSpecStore, type Spec } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
@@ -19,7 +19,6 @@ import { nameOf, statusOf } from './specStatus';
 import { useSpecSteps } from './steps';
 import { isArchived } from './tree';
 import { useSpecLink } from './useSpecLink';
-import { ONE_PANE } from './view';
 
 const props = defineProps<{ withoutSpecs: boolean }>();
 
@@ -32,7 +31,7 @@ const work = useWorkNow();
 const link = useSpecLink();
 const { actions, steps, nextOf } = useSpecSteps();
 const phone = useMedia(PHONE);
-const onePane = useMedia(ONE_PANE);
+const onePane = useMedia(NARROW);
 
 const rows = computed(() => specs.tree.filter((spec) => projects.shows(spec.project) && !isArchived(spec)).flatMap((spec: Spec) => {
   const next = nextOf(spec);
