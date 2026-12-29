@@ -114,7 +114,7 @@ A card shows the next step as a button and the rest in its menu. The open task a
 |---|---|
 | in the backlog | **Start**, **Plan** (work on the text in a chat), **Edit**, **To top**, **Delete** |
 | in the backlog, starts next | **Leave queue** in place of **Start** |
-| in progress | **Stop**, **Cancel**, **Delete** |
+| running | **Stop**, **Cancel**, **Delete** |
 | waiting | **Merge**, **Resume**, **Test**, **Review**, **Sync**, **Cancel**, **Delete** |
 | merging | **Leave queue** |
 | failed | **Resume**, **Retry**, **To backlog**, **Sync**, **Cancel**, **Delete** |
@@ -236,7 +236,7 @@ These lines have a grey mark, because they come from the agent. Wallfacer checks
 
 An agent sees your app only if it can start it. It is given the start commands of the [preview](preview.md). The pictures and outputs stay on this computer and are never part of the commit. Only the last ones are kept.
 
-A hook has its command or its name, and **Passed**, **Failed**, **Could not run** or **Stopped**. Its line opens to the output, also while it runs, or to what its agent has found. **Run again** runs this hook once more while the task waits. If one has not passed, the card has it too, for example "make test failed".
+A hook has its command or its name, and **Passed**, **Failed**, **Could not run** or **Stopped**. Its line opens to the output, also while it runs, or to what its agent has found. **Run again** runs this hook once more while the task waits. If one has not passed, the card has it too, for example **“make test” failed**.
 
 ### Writing to the agent
 
