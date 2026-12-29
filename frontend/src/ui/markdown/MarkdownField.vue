@@ -30,6 +30,7 @@ import { setParts, type Part } from './parts';
 import FormatBar from './FormatBar.vue';
 import { formatsAt, toggle, type Format } from './formats';
 import SpeakButton from './SpeakButton.vue';
+import SuggestionList from './SuggestionList.vue';
 import ToolsButton from './ToolsButton.vue';
 import { useSuggestions, type Source } from './useSuggestions';
 
@@ -74,7 +75,8 @@ defineSlots<{
 
 const box = ref<HTMLElement | null>(null);
 const host = ref<HTMLElement | null>(null);
-const list = ref<HTMLElement | null>(null);
+const suggestions = ref<InstanceType<typeof SuggestionList> | null>(null);
+const list = computed(() => suggestions.value?.$el as HTMLElement | undefined ?? null);
 const speaker = ref<InstanceType<typeof SpeakButton> | null>(null);
 const dictation = useDictationStore();
 const listId = useId();
@@ -90,10 +92,6 @@ const menu = useSuggestions(() => props.sources, (from, to, { insert, select }) 
 });
 const { open, items, activeIndex, error } = menu;
 const place = usePlace(box, list, () => open.value, { matchWidth: true, maxHeight: 260 });
-watch(activeIndex, async (i) => {
-  await nextTick();
-  list.value?.children[i]?.scrollIntoView({ block: 'nearest' });
-});
 watch(open, (now) => {
   if (now) view.contentDOM.setAttribute('aria-controls', listId);
   else view.contentDOM.removeAttribute('aria-controls');
@@ -241,15 +239,7 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
     </div>
     <Teleport v-for="p in parts" :key="p.id" :to="hostOf(p.id)"><slot name="part" :id="p.id" /></Teleport>
     <Teleport to="body">
-      <ul v-if="open" :id="listId" ref="list" class="suggestions" role="listbox" aria-label="Suggestions" :style="place">
-        <li v-if="error" class="suggestions__error" role="alert">{{ error }}</li>
-        <template v-else>
-          <li
-            v-for="(item, i) in items" :key="item.insert" role="option" :class="{ at: i === activeIndex }"
-            :aria-selected="i === activeIndex" @mousedown.prevent="menu.choose(item)" @pointermove="activeIndex = i"
-          ><b>{{ item.label }}</b> <span>{{ item.hint }}</span></li>
-        </template>
-      </ul>
+      <SuggestionList v-if="open" :id="listId" ref="suggestions" v-model:at="activeIndex" :items="items" :error="error" :style="place" @choose="menu.choose" />
     </Teleport>
   </div>
 </template>
@@ -369,49 +359,6 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
   .md-field--bare {
     --md-max: none;
   }
-}
-.suggestions {
-  z-index: var(--z-layer);
-  margin: 0;
-  padding: 4px;
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  list-style: none;
-  background: var(--bg-card);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-lg);
-  box-shadow: var(--sh-pop);
-}
-.suggestions > li {
-  min-height: var(--touch);
-  display: flex;
-  gap: 10px;
-  padding: 6px 10px;
-  border-radius: var(--r-sm);
-  font-size: var(--fs-base);
-  cursor: pointer;
-}
-.suggestions > li.at {
-  background: var(--bg-active);
-}
-.suggestions b {
-  flex: none;
-  max-width: 50%;
-  overflow: hidden;
-  font-weight: var(--fw-medium);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.suggestions span {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--ink-3);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.suggestions > .suggestions__error {
-  color: var(--err-ink);
-  cursor: default;
 }
 </style>
 <style scoped src="./foot-field.css"></style>
