@@ -167,6 +167,7 @@ import type {
   TaskSpans,
   TaskStatus,
   TaskSummary,
+  TaskText,
   TasksArchived,
   TasksBehind,
   TasksToLookAt,
@@ -1378,7 +1379,7 @@ export interface Routes {
     };
     answer: Task;
   };
-  /** Update task fields: status (incl. status=cancelled, which kills the worker and cleans worktrees), prompt, budget, sandbox, dependencies, fresh_start, archived (true/false), deleted=false (restore). */
+  /** Update task fields: status (incl. status=cancelled, which kills the worker and cleans worktrees), prompt, budget, sandbox, dependencies, fresh_start, archived (true/false), deleted=false (restore). was has the prompt and the criteria that a new text was written for: with another one in its place the answer is 409 task_text_changed, and details has the present text. */
   'PATCH /tasks/{id}': {
     body: {
       /** takes the place of the one before */
@@ -1392,6 +1393,8 @@ export interface Routes {
       /** all that the task is to have */
       files?: string[] | null;
       criteria?: string | null;
+      /** the text that the new one was written for, which has to be there still */
+      was: TaskText;
       fresh_start?: boolean | null;
       mount_worktrees?: boolean | null;
       flow?: string | null;

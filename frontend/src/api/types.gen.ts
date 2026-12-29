@@ -4478,6 +4478,12 @@ export interface TaskSummary {
   failure_category?: FailureCategory;
 }
 
+/** TaskText is what a task asks for in words. A part that is nil is not told. */
+export interface TaskText {
+  prompt: string | null;
+  criteria: string | null;
+}
+
 /** taskThroughput aggregates task completion metrics across all done/failed tasks. */
 export interface TaskThroughput {
   total_completed: number;
