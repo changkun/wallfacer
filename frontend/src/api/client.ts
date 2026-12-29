@@ -75,9 +75,9 @@ export function withAuthToken(url: string): string {
 }
 
 /**
- * Sends a request and gives the answer as it came, for what api() cannot give:
- * the exact text of a file, or the version of it in a header. A refusal, or no
- * answer at all, throws an ApiError.
+ * Sends a request and gives the answer as it came: the exact text of a file, or the
+ * version of it in a header. What is JSON is asked for with stores/call.ts. A refusal,
+ * or no answer at all, throws an ApiError.
  */
 export async function request(method: string, path: string, init: Omit<RequestInit, 'method'> = {}): Promise<Response> {
   const headers = { ...authHeaders(), ...init.headers as Record<string, string> | undefined };
@@ -101,16 +101,15 @@ export function refusal(status: number, answer: string): ApiError {
   return new ApiError(status, data, message || `The server answered with an error (${status}).`, code);
 }
 
-export async function api<T = unknown>(
-  method: string,
-  path: string,
-  body?: unknown,
-  signal?: AbortSignal,
-): Promise<T> {
-  const headers: Record<string, string> = { 'Accept': 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
-  const res = await request(method, path, { headers, body: body === undefined ? undefined : JSON.stringify(body), signal });
-  return parsed(await textOf(res, signal)) as T;
+/** What an answer says in JSON, or null when it is empty. */
+export async function readJSON(res: Response, signal?: AbortSignal): Promise<unknown> {
+  const answer = await textOf(res, signal);
+  if (!answer) return null;
+  try {
+    return JSON.parse(answer);
+  } catch {
+    throw new ApiError(res.status, answer, 'The answer cannot be read. Something other than Wallfacer may have given it, such as a page to sign in to the network.', 'unreadable');
+  }
 }
 
 const noAnswer = () => new ApiError(0, null, 'Wallfacer does not answer. Check that it is running, then try again.', 'unreachable');

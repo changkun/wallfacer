@@ -1,6 +1,6 @@
 // The one way to ask the server for something that is JSON. What a route takes and gives is
 // read from the code of its handler (make api-contract), so nobody claims it here.
-import { api } from '../api/client';
+import { readJSON, request } from '../api/client';
 import type { Routes } from '../api/routes.gen';
 import { here } from './openWorkspace';
 
@@ -31,7 +31,11 @@ export async function call<R extends Route>(route: R, ...[given]: Asked<R>): Pro
   const { body, query, signal, within, ...parts } = (given ?? {}) as { body?: unknown; query?: Query; signal?: AbortSignal; within?: string } & Record<string, string | number>;
   const [method, pattern] = route.split(' ');
   const path = pattern.replace(/\{(\w+)\}/g, (_, name: string) => encodeURIComponent(parts[name]));
-  return api<AnswerOf<R>>(method, (path.startsWith('/api/') ? path : (within ?? here()) + path) + asked(query), body, signal);
+  const answer = await request(method, (path.startsWith('/api/') ? path : (within ?? here()) + path) + asked(query), {
+    headers: { Accept: 'application/json', ...(body !== undefined && { 'Content-Type': 'application/json' }) },
+    body: body === undefined ? undefined : JSON.stringify(body), signal,
+  });
+  return await readJSON(answer, signal) as AnswerOf<R>;
 }
 
 /** A query as it stands in an address. What is undefined is left out. */

@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { api, ApiError, authHeaders, request, withAuthToken } from './client';
+import { ApiError, authHeaders, readJSON, request, withAuthToken } from './client';
 
 function setKey(key: string | undefined) {
   if (key === undefined) {
@@ -43,13 +43,13 @@ function mockFetch(status: number, statusText: string, body: string, contentType
   return vi.fn(() => Promise.resolve(res as unknown as Response));
 }
 
-describe('api error messages', () => {
+describe('a request', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('surfaces a plain-text error body (http.Error) instead of the status text', async () => {
     vi.stubGlobal('fetch', mockFetch(409, 'Conflict',
       'specs/local/x.md: cancel the dispatched task before archiving', 'text/plain'));
-    await expect(api('POST', '/api/o/local/w/one/specs/transition', { action: 'archive' }))
+    await expect(request('POST', '/api/o/local/w/one/specs/transition'))
       .rejects.toMatchObject({
         status: 409,
         message: 'specs/local/x.md: cancel the dispatched task before archiving',
@@ -59,7 +59,7 @@ describe('api error messages', () => {
   it('prefers a JSON message field', async () => {
     vi.stubGlobal('fetch', mockFetch(409, 'Conflict',
       JSON.stringify({ message: 'task is busy' }), 'application/json'));
-    await expect(api('POST', '/api/x')).rejects.toMatchObject({ message: 'task is busy' });
+    await expect(request('POST', '/api/x')).rejects.toMatchObject({ message: 'task is busy' });
   });
 
   it('surfaces the message and the code of an error envelope', async () => {
@@ -71,7 +71,7 @@ describe('api error messages', () => {
         details: { redirect_url: 'http://localhost:8080/callback', bound_port: 53211 },
       },
     }), 'application/json'));
-    const err = await api('POST', '/api/me/switch-org', { org_id: '' }).catch((e: unknown) => e);
+    const err = await request('POST', '/api/me/switch-org').catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect(err).toMatchObject({ status: 503, message, code: 'redirect_sign_in_unavailable' });
     // The developer detail stays on the parsed body.
@@ -81,7 +81,7 @@ describe('api error messages', () => {
   it('keeps the code of an envelope that carries no message', async () => {
     vi.stubGlobal('fetch', mockFetch(503, 'Service Unavailable',
       JSON.stringify({ error: { code: 'redirect_sign_in_unavailable' } }), 'application/json'));
-    await expect(api('GET', '/api/x')).rejects.toMatchObject({
+    await expect(request('GET', '/api/x')).rejects.toMatchObject({
       message: 'The server answered with an error (503).',
       code: 'redirect_sign_in_unavailable',
     });
@@ -90,24 +90,24 @@ describe('api error messages', () => {
   it('leaves the code empty for the string error form and for plain text', async () => {
     vi.stubGlobal('fetch', mockFetch(409, 'Conflict',
       JSON.stringify({ error: 'thread locked' }), 'application/json'));
-    await expect(api('POST', '/api/x')).rejects.toMatchObject({ message: 'thread locked', code: '' });
+    await expect(request('POST', '/api/x')).rejects.toMatchObject({ message: 'thread locked', code: '' });
 
     vi.stubGlobal('fetch', mockFetch(503, 'Service Unavailable', 'auth not configured', 'text/plain'));
-    await expect(api('GET', '/api/x')).rejects.toMatchObject({ message: 'auth not configured', code: '' });
+    await expect(request('GET', '/api/x')).rejects.toMatchObject({ message: 'auth not configured', code: '' });
   });
 
   it('says in words that no answer came', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
-    await expect(api('GET', '/api/x')).rejects.toMatchObject({ status: 0, code: 'unreachable', message: expect.stringContaining('does not answer') });
+    await expect(request('GET', '/api/x')).rejects.toMatchObject({ status: 0, code: 'unreachable', message: expect.stringContaining('does not answer') });
   });
   it('leaves a request that the caller took back alone', async () => {
     const aborted = new DOMException('aborted', 'AbortError');
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(aborted));
-    await expect(api('GET', '/api/x', undefined, AbortSignal.abort())).rejects.toBe(aborted);
+    await expect(request('GET', '/api/x', { signal: AbortSignal.abort() })).rejects.toBe(aborted);
   });
   it('says that the server failed when the body is empty', async () => {
     vi.stubGlobal('fetch', mockFetch(500, 'Internal Server Error', '', 'text/plain'));
-    await expect(api('GET', '/api/x')).rejects.toMatchObject({ message: 'The server answered with an error (500).' });
+    await expect(request('GET', '/api/x')).rejects.toMatchObject({ message: 'The server answered with an error (500).' });
   });
 
   it('gives an answer as it came, with its headers', async () => {
@@ -117,8 +117,10 @@ describe('api error messages', () => {
     expect(res.headers.get('ETag')).toBe('"v1"');
     expect(vi.mocked(fetch).mock.calls[0][1]!.headers).toEqual({ 'If-Match': '"v0"' });
   });
-  it('throws for a refusal of a plain request too', async () => {
-    vi.stubGlobal('fetch', mockFetch(409, 'Conflict', JSON.stringify({ error: { code: 'file_changed', message: 'Changed.' } }), 'application/json'));
-    await expect(request('PUT', '/api/x')).rejects.toMatchObject({ status: 409, code: 'file_changed', message: 'Changed.' });
+
+  it('reads what is JSON, and says so when it is not', async () => {
+    expect(await readJSON(Response.json({ a: 1 }))).toEqual({ a: 1 });
+    expect(await readJSON(new Response(null, { status: 204 }))).toBeNull();
+    await expect(readJSON(new Response('<h1>Sign in to the network</h1>'))).rejects.toMatchObject({ code: 'unreadable', message: expect.stringContaining('cannot be read') });
   });
 });
