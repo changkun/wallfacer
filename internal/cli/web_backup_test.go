@@ -52,7 +52,7 @@ func TestCommand_WebBackupAndRestore(t *testing.T) {
 			Name          string
 			Organizations []struct{ Name string }
 		}
-		ada.ask(t, http.MethodGet, "/api/me", "", &me)
+		ada.ask(t, http.MethodGet, "/api/me/profile", "", &me)
 		if me.Name != "Ada" || !slices.ContainsFunc(me.Organizations, func(o struct{ Name string }) bool { return o.Name == "The Team" }) {
 			t.Errorf("got %+v", me)
 		}

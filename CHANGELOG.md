@@ -849,6 +849,9 @@ Before you update:
   `GET …/tasks/{id}/events` answers in one form: an object with `events`, also without a query,
   where it was a plain list.
 
+- API: on the server of a team, what an account shows is at `/api/me/profile`, in place of
+  `/api/me`.
+
 - API: `PATCH /api/auth/me` is gone, use `POST /api/me/switch-org`. `POST …/git/open-folder`
   takes `workspace` and not `path`. A message to an agent is the event `message`, also in
   older tasks, where it was `feedback`.

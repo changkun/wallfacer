@@ -148,12 +148,12 @@ func TestCommand_WebSignsPeopleIn(t *testing.T) {
 	if len(services) != 1 || services[0]["id"] != "company" || services[0]["name"] != "Example" {
 		t.Errorf("services = %v", services)
 	}
-	web.fails(t, http.MethodGet, "/api/me", http.StatusUnauthorized, "sign_in_required")
+	web.fails(t, http.MethodGet, "/api/me/profile", http.StatusUnauthorized, "sign_in_required")
 	web.fails(t, http.MethodGet, "/api/nope", http.StatusNotFound, "unknown_endpoint")
 
 	ada := arrive(t, web, company, "Ada")
 	var me struct{ Name, Open string }
-	ada.ask(t, http.MethodGet, "/api/me", "", &me)
+	ada.ask(t, http.MethodGet, "/api/me/profile", "", &me)
 	if me.Name != "Ada" || me.Open == "" {
 		t.Errorf("got %+v", me)
 	}
@@ -196,7 +196,7 @@ func TestCommand_WebServesCommentsAlone(t *testing.T) {
 	if resp, _ := s.do(t, http.MethodPost, "/v1/telemetry/v1/traces", "{}"); resp.StatusCode != http.StatusNotFound {
 		t.Errorf("POST /v1/telemetry/v1/traces = %d, want 404", resp.StatusCode)
 	}
-	s.fails(t, http.MethodGet, "/api/me", http.StatusNotFound, "unknown_endpoint")
+	s.fails(t, http.MethodGet, "/api/me/profile", http.StatusNotFound, "unknown_endpoint")
 	s.fails(t, http.MethodGet, "/api/coordination/ws", http.StatusUnauthorized, "sign_in_required")
 }
 
@@ -372,7 +372,7 @@ func TestCommand_SpecCommentOverAServerOfTheirOwn(t *testing.T) {
 	web, company := startWebWithSignIn(t, newIdentityService(t))
 	ada := arrive(t, web, company, "Ada")
 	var me struct{ ID, Open string }
-	ada.ask(t, http.MethodGet, "/api/me", "", &me)
+	ada.ask(t, http.MethodGet, "/api/me/profile", "", &me)
 	s, dir := startRunOnASpec(t, "AUTH_URL=")
 	s.waitForServer(t, "")
 

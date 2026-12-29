@@ -60,7 +60,7 @@ func twoOfATeam(t *testing.T) (ada, bo *visitor, organization string) {
 	web, company := startWebWithSignIn(t, newIdentityService(t))
 	ada, bo = arrive(t, web, company, "Ada"), arrive(t, web, company, "Bo")
 	var me struct{ Open string }
-	ada.ask(t, http.MethodGet, "/api/me", "", &me)
+	ada.ask(t, http.MethodGet, "/api/me/profile", "", &me)
 	var invitation struct{ Link string }
 	ada.ask(t, http.MethodPost, "/api/o/"+me.Open+"/invitations", "", &invitation)
 	_, secret, _ := strings.Cut(invitation.Link, "/invite/")
