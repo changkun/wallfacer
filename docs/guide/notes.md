@@ -43,7 +43,7 @@ When it did not work, the note says why, and **Retry** repeats it. A part that i
 
 ### How long the sound is kept
 
-The sound is deleted as soon as all of it is in the transcript. You can keep it for 7 or 30 days, or until you delete it. As long as it is there, you can hear it and delete it under **Transcript**.
+The sound is deleted as soon as all of it is in the transcript. It can be [kept longer](configuration.md#recording). As long as it is there, you can hear it and delete it under **Transcript**.
 
 ## The note of an event
 

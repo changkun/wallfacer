@@ -123,7 +123,7 @@ You are told of each thing once. Several that come together are one notification
 
 Slack brings a notification to your phone when you are not at the computer. It gets one when nobody has used Wallfacer for two minutes, and none that you have seen here: once you use the page again, what waits is not sent. Notifications that come together are one message.
 
-1. Press **Connect…** and **Create app**, choose your Slack there and press **Create**. The app belongs to you, and the only thing it can do is write to the place that you choose.
+1. Press **Slack** and **Create app**, choose your Slack there and press **Create**. The app belongs to you, and the only thing it can do is write to the place that you choose.
 2. In the app, open **Incoming Webhooks** and switch on **Activate Incoming Webhooks**, if it is off. Press **Add New Webhook to Workspace**, choose your own name and press **Allow**. An administrator of your Slack may have to approve the app.
 3. Copy the address under **Webhook URLs for Your Workspace**, enter it here and press **Connect**. A first message arrives at once.
 
@@ -202,7 +202,7 @@ For **Service**, enter its address, the name of a model and your key. It can be 
 **Record** beside **Test** records up to 10 seconds and shows the transcription.
 
 - **Language**: detected automatically. Choose one if everybody speaks the same language; short sentences are recognized better then. It is there once somebody transcribes.
-- A recording is deleted when it has been transcribed. One without a transcript is always kept.
+- A recording is deleted when it has been transcribed. One without a transcript is always kept. To keep new ones longer, set `keep` in `~/.wallfacer/recording.json` to `week` (7 days), `month` (30 days) or `note` (until you delete them) while Wallfacer is stopped.
 
 ### This computer
 
