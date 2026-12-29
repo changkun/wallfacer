@@ -513,7 +513,7 @@ describe('messages to the agent', () => {
     await open({ worktree_paths: { '/srv/app': '/copy' } }, {}, 'preview');
     FakeStream.of('/previews/').print('Error: no such module\n');
     await vi.waitFor(() => expect(says()).toContain('no such module'));
-    await press('Tell the agent');
+    await press('Add to message');
     expect(textIn(box())).toContain('Error: no such module');
     expect(box().contains(document.activeElement)).toBe(true);
   });

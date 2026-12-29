@@ -25,8 +25,8 @@ watch(text, async () => {
 <template>
   <div class="output">
     <p v-if="error" class="output__error" role="alert">The output could not be loaded. {{ error }}</p>
-    <pre ref="box" tabindex="0" :aria-label="`Output of ${program}`">{{ text || 'Nothing printed yet.' }}</pre>
-    <div v-if="text" class="output__tools"><slot :text="text" /><CopyButton :text="text" label="Copy the output" /></div>
+    <pre ref="box" tabindex="0" :aria-label="`Output of ${program}`">{{ text || 'No output yet.' }}</pre>
+    <div v-if="text" class="output__tools"><slot :text="text" /><CopyButton :text="text" label="Copy output" /></div>
   </div>
 </template>
 

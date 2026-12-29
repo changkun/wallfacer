@@ -6,7 +6,7 @@ import { placeOf } from './programs';
 
 const props = defineProps<{
   programs: readonly AppProgram[];
-  /** What says it, for a proposal: the file of each program. */
+  /** Where a suggestion was found: the file of each program. */
   files?: readonly string[];
 }>();
 const workspace = useOpenWorkspaceStore();
@@ -21,10 +21,10 @@ const placed = (p: AppProgram) => workspace.folders.length > 1 || props.programs
         <strong v-if="programs.length > 1">{{ p.name }}</strong>
         <span v-if="placed(p)">in {{ placeOf(p) }}</span>
         <span v-if="files">from {{ files[i] }}</span>
-        <span v-if="p.variables">with the variables of {{ p.variables }}</span>
+        <span v-if="p.variables">with {{ p.variables }}</span>
       </p>
-      <p v-if="p.prepare" title="Once in each working copy"><span class="programs__first">First</span> <code>{{ p.prepare }}</code></p>
-      <p><span v-if="p.prepare" class="programs__first">Then</span> <code>{{ p.start }}</code></p>
+      <p v-if="p.prepare" title="Runs once in each working copy"><span class="programs__first">Setup</span> <code>{{ p.prepare }}</code></p>
+      <p><span v-if="p.prepare" class="programs__first">Start</span> <code>{{ p.start }}</code></p>
     </li>
   </ul>
 </template>

@@ -13,8 +13,8 @@ const here = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(window.location.hos
     v-if="here && framed" class="app-page" :class="{ 'app-page--phone': phone }" :src="address" title="The app"
     sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads" referrerpolicy="no-referrer"
   />
-  <p v-else-if="here" class="app-page__instead">This page does not allow to be shown inside another one. <a class="link" :href="address" target="_blank" rel="noopener">Open it in a tab</a></p>
-  <p v-else class="app-page__instead">The page is at {{ address }} on the computer that runs Wallfacer. Open the console there to see it.</p>
+  <p v-else-if="here" class="app-page__instead">This page cannot be shown here. <a class="link" :href="address" target="_blank" rel="noopener">Open in new tab</a></p>
+  <p v-else class="app-page__instead">The app runs at {{ address }} on the computer with Wallfacer. Open Wallfacer there to see it.</p>
 </template>
 
 <style scoped>

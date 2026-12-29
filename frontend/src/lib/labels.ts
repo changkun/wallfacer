@@ -76,12 +76,12 @@ export const LANDING_PROBLEM: Record<LandingProblem, string> = {
 
 /** How far a program of a preview is. */
 export const PREVIEW_PHASE: Record<PreviewPhase, string> = {
-  preparing: 'Being prepared', starting: 'Starting', running: 'Running', ended: 'Ended',
+  preparing: 'Setting up', starting: 'Starting', running: 'Running', ended: 'Exited',
 };
 
 /** Why a program of a preview does not run any more. */
 export const PREVIEW_END: Record<PreviewEnd, string> = {
-  itself: 'Ended', preparing: 'The preparation ended', not_started: 'Could not be started', time: 'Stopped after eight hours',
+  itself: 'Exited', preparing: 'Setup exited', not_started: 'Could not start', time: 'Stopped after 8 hours',
 };
 
 export const ACTIVITY: Record<SandboxActivity, string> = {

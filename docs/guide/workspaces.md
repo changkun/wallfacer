@@ -35,7 +35,7 @@ The gear beside a workspace in the menu opens its settings. Every change is save
 | **Agents know the notes** | Whether the agents of its tasks and chats are told where its [notes](notes.md) are. |
 | **Team** | To which organization the workspace belongs, sharing the board with it, and what the board is called there. It is there once the computer is [connected to a server](plan.md#connecting-to-a-server). See [Team](team.md). |
 | **Folders** | Add folders, with the folder window or by their path, or remove them. The tasks stay, whatever you change. |
-| **How the app starts** | The commands that a [preview](preview.md) of a task runs. |
+| **Start command** | The commands that a [preview](preview.md) of a task runs. |
 | **Shipping** | How a finished task is checked, merged and released. See [Shipping](shipping.md#setup). |
 | **Teams in Linear** | The teams whose issues a [new task](board.md#a-task-from-an-issue) can begin with. While none is on, those of all your teams are offered. It is there once [Linear is connected](configuration.md#linear). |
 | **Delete the workspace…** | Deletes its tasks, with their working copies and branches, their history, its chats, notes, drawings and [pages](files.md#pages) for good. The files in its folders stay as they are. |

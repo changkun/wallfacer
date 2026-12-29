@@ -39,12 +39,12 @@ const needed = computed(() => !page.value || least.value?.phase === 'ended');
 const showsOutput = computed(() => asked.value || needed.value);
 const names = (programs: { name: string }[]) => programs.map((p) => ({ value: p.name, label: p.name }));
 
-const starting = useAction((prepare: boolean) => previews.start(props.preview.of, prepare), { failed: 'The app was not started again.' });
+const starting = useAction((prepare: boolean) => previews.start(props.preview.of, prepare), { failed: 'The app was not restarted.' });
 const stopping = useAction(() => previews.stop(props.preview.of), { failed: 'The app was not stopped.' });
 const more: MenuItem<'again' | 'prepare' | 'change'>[] = [
-  { id: 'again', label: 'Start again', icon: 'refresh' },
-  { id: 'prepare', label: 'Prepare and start again', icon: 'refresh', hint: 'Also runs what comes before the start' },
-  { id: 'change', label: 'Change how it starts…', icon: 'edit', separated: true },
+  { id: 'again', label: 'Restart', icon: 'refresh' },
+  { id: 'prepare', label: 'Run setup and restart', icon: 'refresh' },
+  { id: 'change', label: 'Edit start command…', icon: 'edit', separated: true },
 ];
 function choose(id: (typeof more)[number]['id']) {
   if (id === 'change') emit('change');
@@ -58,22 +58,22 @@ function choose(id: (typeof more)[number]['id']) {
     <span v-if="least" class="state" :class="[`state-${TONE[least.phase]}`, { pulse: least.phase === 'preparing' || least.phase === 'starting' }]" role="status">
       {{ several && least.phase !== 'running' ? `${least.name}: ${standingOf(least)}` : standingOf(least) }}
     </span>
-    <AppSelect v-if="pages.length > 1" small :model-value="page.name" aria-label="Page of the program" :options="names(pages)" @update:model-value="chosenPage = $event" />
-    <a v-if="page" class="running__address" :href="page.address" target="_blank" rel="noopener" title="Open it in a tab">{{ shortAddress(page.address!) }} <AppIcon name="external" :size="12" /></a>
+    <AppSelect v-if="pages.length > 1" small :model-value="page.name" aria-label="Page" :options="names(pages)" @update:model-value="chosenPage = $event" />
+    <a v-if="page" class="running__address" :href="page.address" target="_blank" rel="noopener" title="Open in new tab">{{ shortAddress(page.address!) }} <AppIcon name="external" :size="12" /></a>
     <div class="running__tools">
       <template v-if="page?.framed">
-        <AppSegments v-model="width" class="running__width" compact label="Width of the page" :options="[{ value: 'full', label: 'Full' }, { value: 'phone', label: 'Phone' }]" />
-        <button type="button" class="icon-btn sm" aria-label="Load the page again" title="Load the page again" @click="loads++"><AppIcon name="refresh" :size="13" /></button>
+        <AppSegments v-model="width" class="running__width" compact label="Page width" :options="[{ value: 'full', label: 'Full' }, { value: 'phone', label: 'Phone' }]" />
+        <button type="button" class="icon-btn sm" aria-label="Reload" title="Reload" @click="loads++"><AppIcon name="refresh" :size="13" /></button>
       </template>
       <button v-if="!needed" type="button" class="btn quiet" :aria-expanded="asked" @click="asked = !asked">Output</button>
-      <button v-if="least?.phase === 'ended'" type="button" class="btn quiet lead" :disabled="starting.busy()" @click="starting.run(false)">Start again</button>
+      <button v-if="least?.phase === 'ended'" type="button" class="btn quiet lead" :disabled="starting.busy()" @click="starting.run(false)">Restart</button>
       <button type="button" class="btn quiet" :disabled="stopping.busy()" @click="stopping.run()">{{ least?.phase === 'ended' && !page ? 'Close' : 'Stop' }}</button>
-      <AppMenu :items="more" label="More for the app" button-class="icon-btn sm" @select="choose" />
+      <AppMenu :items="more" label="App actions" button-class="icon-btn sm" @select="choose" />
     </div>
   </div>
-  <p v-if="changed" class="running__changed">{{ changed }} <button type="button" class="link" :disabled="starting.busy()" @click="starting.run(false)">Start it again</button></p>
+  <p v-if="changed" class="running__changed">{{ changed }} <button type="button" class="link" :disabled="starting.busy()" @click="starting.run(false)">Restart</button></p>
   <div v-if="showsOutput && printing" class="running__output">
-    <AppSelect v-if="several" small :model-value="printing.name" aria-label="Program whose output is shown" :options="names(preview.programs)" @update:model-value="chosenOutput = $event" />
+    <AppSelect v-if="several" small :model-value="printing.name" aria-label="Output of" :options="names(preview.programs)" @update:model-value="chosenOutput = $event" />
     <ProgramOutput :of="preview.of" :program="printing.name" :started-at="preview.started_at">
       <template #default="{ text }"><slot name="output" :text="text" :ended="printing.phase === 'ended'" /></template>
     </ProgramOutput>

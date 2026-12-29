@@ -48,31 +48,31 @@ function remove(i: number) {
     <fieldset v-for="(p, i) in draft" :key="i" :class="{ 'is-wrong': wrong === i }" :aria-label="several ? `Program ${i + 1}` : 'The app'">
       <label v-if="several"><span>Name</span><input v-model="p.name" class="field" type="text" autocomplete="off" spellcheck="false"></label>
       <label>
-        <span>Start with</span>
+        <span>Start command</span>
         <input v-model="p.start" class="field mono" type="text" placeholder="npm run dev, make run, …" autocomplete="off" spellcheck="false">
-        <small v-if="i === 0">The port is in PORT, and <code>{port}</code> in the command becomes it.</small>
+        <small v-if="i === 0">Each preview has its own port. Read it from <code>PORT</code>, or write <code>{port}</code> in the command.</small>
       </label>
       <div class="program-form__line">
-        <span>In</span>
-        <AppSelect v-if="folders.length > 1" v-model="p.folder" aria-label="Folder of the workspace" :options="folderOptions" />
+        <span>Folder</span>
+        <AppSelect v-if="folders.length > 1" v-model="p.folder" aria-label="Folder" :options="folderOptions" />
         <span v-else class="program-form__folder">{{ placeOf({ folder: p.folder, within: '' }) }} /</span>
-        <input v-model="p.within" class="field mono" type="text" aria-label="Folder below it" placeholder="the folder itself" autocomplete="off" spellcheck="false">
+        <input v-model="p.within" class="field mono" type="text" aria-label="Subfolder" placeholder="Subfolder" autocomplete="off" spellcheck="false">
       </div>
       <label>
-        <span>Before that</span>
+        <span>Setup command</span>
         <input v-model="p.prepare" class="field mono" type="text" placeholder="npm ci, bundle install, …" autocomplete="off" spellcheck="false">
-        <small v-if="i === 0">Once in each working copy, which has no installed packages.</small>
+        <small v-if="i === 0">Runs once in each working copy.</small>
       </label>
       <label>
-        <span>Variables</span>
+        <span>Environment file</span>
         <input v-model="p.variables" class="field mono" type="text" placeholder=".env" autocomplete="off" spellcheck="false">
-        <small v-if="i === 0">A file in your own folder. Only the app gets them, no agent does.</small>
+        <small v-if="i === 0">Read from your own folder. Agents cannot see it.</small>
       </label>
-      <button v-if="several" type="button" class="icon-btn sm program-form__remove" :aria-label="`Remove ${p.name || 'this program'}`" title="Remove" @click="remove(i)"><AppIcon name="close" :size="13" /></button>
+      <button v-if="several" type="button" class="icon-btn sm program-form__remove" :aria-label="`Remove ${p.name || 'program'}`" title="Remove" @click="remove(i)"><AppIcon name="close" :size="13" /></button>
     </fieldset>
     <p v-if="saving.error.value" class="program-form__error" role="alert">{{ saving.error.value }}</p>
     <div class="program-form__foot">
-      <button type="button" class="btn quiet" title="An app can need a server and a page" @click="add"><AppIcon name="add" :size="14" /> Another program</button>
+      <button type="button" class="btn quiet" @click="add"><AppIcon name="add" :size="14" /> Add program</button>
       <button type="button" class="btn quiet program-form__cancel" @click="emit('close')">Cancel</button>
       <button type="submit" class="btn" :disabled="saving.busy()">{{ verb }}</button>
     </div>

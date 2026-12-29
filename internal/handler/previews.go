@@ -25,25 +25,25 @@ import (
 
 var (
 	failProgramName = newFailure(http.StatusUnprocessableEntity, "program_name_invalid",
-		"A program needs a name that begins with a letter, such as web. It can have digits, spaces, dots and dashes.")
+		"Start the name with a letter and use only letters, digits, spaces, dots and dashes.")
 	failProgramTwice = newFailure(http.StatusUnprocessableEntity, "program_name_taken",
-		"Two programs have the same name. Give each one its own.")
+		"Two programs have the same name. Rename one of them.")
 	failProgramStart = newFailure(http.StatusUnprocessableEntity, "program_without_command",
-		"Enter the command that starts the program.")
+		"Enter a start command.")
 	failProgramFolder = newFailure(http.StatusUnprocessableEntity, "program_folder_invalid",
-		"A program runs in a folder of the workspace, or in one below it. Choose another folder.")
+		"This folder is not in the workspace. Choose another one.")
 	failProgramsMany = newFailure(http.StatusUnprocessableEntity, "programs_too_many",
-		"An app can have "+strconv.Itoa(preview.MostPrograms)+" programs at most. Remove some of them.")
+		"An app can have up to "+strconv.Itoa(preview.MostPrograms)+" programs.")
 	failPreviewUnknown = newFailure(http.StatusNotFound, "preview_not_found",
 		"This preview has ended. Start it again.")
 	failPreviewNoPrograms = newFailure(http.StatusConflict, "preview_without_programs",
-		"Nobody has said yet how the app of this workspace starts.")
+		"No start command is set for this workspace.")
 	failPreviewNoCopy = newFailure(http.StatusConflict, "preview_without_copy",
-		"The working copy of this task is not there any more, or does not have the folder of a program.")
+		"The app's folder is missing in the working copy of this task.")
 	failPreviewsMany = newFailure(http.StatusConflict, "previews_too_many",
-		"Only "+strconv.Itoa(preview.AtOnce)+" previews can run at the same time. Stop one of the others first.")
+		"Only "+strconv.Itoa(preview.AtOnce)+" previews can run at the same time. Stop one first.")
 	failPreviewsClosed = newFailure(http.StatusConflict, "previews_ended",
-		"Wallfacer is stopping, so no preview starts any more.")
+		"Wallfacer is shutting down.")
 )
 
 // programFailure says what is wrong with a program of a workspace.

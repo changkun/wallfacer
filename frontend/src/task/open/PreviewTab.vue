@@ -31,7 +31,7 @@ const replies = useReplyStore();
 
 const programs = computed(() => workspace.state?.workspace.programs ?? []);
 const side = ref<'with' | 'without'>('with');
-const SIDES = [{ value: 'with', label: 'With the change' }, { value: 'without', label: 'Without it' }] as const;
+const SIDES = [{ value: 'with', label: 'With changes' }, { value: 'without', label: 'Without changes' }] as const;
 const of = computed(() => (side.value === 'with' ? props.task.id : FOLDER));
 const preview = computed(() => previews.of(of.value));
 const repositories = computed(() => Object.keys(props.task.worktree_paths ?? {}));
@@ -46,11 +46,11 @@ const starting = useAction(() => previews.start(of.value), { failed: 'The app wa
 
 // A development server sees changed files by itself, and others do not.
 const changed = computed(() => (side.value === 'with' && preview.value && runEnd(props.events) > instant(preview.value.started_at)
-  ? 'The agent has worked on it since the start. If the page does not show it:' : ''));
+  ? 'The agent changed files after the app started.' : ''));
 
 /** Puts the end of the output into the field, where the person can say more. */
 function tell(output: string, ended: boolean) {
-  replies.add(props.task.id, `I ran the app with your changes, and it ${ended ? 'ended after' : 'prints'} this:\n\n${quoted(endOf(output))}`);
+  replies.add(props.task.id, `I ran the app with your changes. ${ended ? 'It exited with' : 'It prints'} this output:\n\n${quoted(endOf(output))}`);
   emit('write');
 }
 </script>
@@ -60,18 +60,18 @@ function tell(output: string, ended: boolean) {
   <ProgramForm v-else-if="changing" :programs="programs" :folders="workspace.folders" verb="Save" :save="keep" @close="changing = false" />
   <template v-else>
     <RunningApp v-if="preview" :key="of" :preview="preview" :changed="changed" @change="changing = true">
-      <AppSegments v-model="side" compact label="Which files the app runs from" :options="SIDES" />
+      <AppSegments v-model="side" compact label="Version" :options="SIDES" />
       <template #output="{ text, ended }">
-        <button v-if="side === 'with' && takesMessages(task)" type="button" class="btn quiet lead" title="Puts the end of it into your message" @click="tell(text, ended)">Tell the agent</button>
+        <button v-if="side === 'with' && takesMessages(task)" type="button" class="btn quiet lead" @click="tell(text, ended)">Add to message</button>
       </template>
     </RunningApp>
     <div v-else class="preview__idle">
-      <AppSegments v-model="side" compact class="preview__side" label="Which files the app runs from" :options="SIDES" />
-      <p v-if="side === 'without'">From your own {{ repositories.length > 1 ? 'folders' : 'folder' }}, as {{ repositories.length > 1 ? 'they are' : 'it is' }} now</p>
+      <AppSegments v-model="side" compact class="preview__side" label="Version" :options="SIDES" />
+      <p v-if="side === 'without'">Runs in your own {{ repositories.length > 1 ? 'folders' : 'folder' }}</p>
       <ProgramCommands :programs="side === 'with' ? programs : programs.map((p) => ({ ...p, prepare: '' }))" />
       <div class="preview__actions">
         <button type="button" class="btn" :disabled="starting.busy() || (side === 'with' && !hasWork(task))" @click="starting.run()">Start</button>
-        <button type="button" class="btn quiet" @click="changing = true">Change…</button>
+        <button type="button" class="btn quiet" @click="changing = true">Edit…</button>
       </div>
     </div>
   </template>

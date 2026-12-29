@@ -226,7 +226,7 @@ const opens = (change) => async (page) => {
   await withEvents({ '/tasks/stream': { workspace: change } })(page);
 };
 const releasesByTag = opens((state) => ({ ...state, workspace: { ...state.workspace, shipping: { land: 'pull', check: 'make check', release: 'tag', command: '' } } }));
-// A workspace in which nobody has said how the app starts.
+// A workspace without a start command.
 const unsaid = opens((state) => ({ ...state, workspace: { ...state.workspace, programs: [] } }));
 // The disk is full, so nothing that is ready is accepted by itself.
 const rests = opens((state) => ({
@@ -467,9 +467,9 @@ export const SCENES = {
   'task-preview': { at: task(TASK.running, 'preview'), open: appShows },
   'task-preview-phone': { at: task(TASK.running, 'preview'), open: steps(appShows, pressIfShown('Phone'), press('Output'), (page) => page.getByText('GET /api/week').first().waitFor()) },
   'task-preview-idle': { at: task(TASK.csv, 'preview'), open: (page) => page.getByText('make dev').waitFor() },
-  'task-preview-offer': { at: task(TASK.csv, 'preview'), before: unsaid, open: (page) => button(page, 'Start like this').waitFor() },
-  'task-preview-form': { at: task(TASK.csv, 'preview'), before: unsaid, open: steps(press('Something else'), press('Another program')) },
-  'task-preview-ended': { at: task(TASK.csv, 'preview'), before: ended, open: press('Tell the agent') },
+  'task-preview-offer': { at: task(TASK.csv, 'preview'), before: unsaid, open: (page) => button(page, 'Start').waitFor() },
+  'task-preview-form': { at: task(TASK.csv, 'preview'), before: unsaid, open: steps(press('Edit…'), press('Add program')) },
+  'task-preview-ended': { at: task(TASK.csv, 'preview'), before: ended, open: press('Add to message') },
   'task-commits': { at: task(TASK.signIn, 'changes') },
   'task-verification': { at: task(TASK.signIn, 'verification') },
   'task-history': { at: task(TASK.signIn, 'events') },

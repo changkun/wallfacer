@@ -133,7 +133,7 @@ async function remove() {
       />
 
       <template v-if="workspace.folders.length">
-        <h3 class="workspace-heading">How the app starts</h3>
+        <h3 class="workspace-heading">Start command</h3>
         <WorkspacePrograms :workspace="workspace" :save="(programs) => workspaces.update(workspace!.id, { programs })" />
         <h3 class="workspace-heading">Shipping</h3>
         <WorkspaceShipping :workspace="workspace" :open="workspaces.isActive(workspace.id)" @save="save" />
