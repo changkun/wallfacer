@@ -153,4 +153,9 @@ details[open] > .check .check__rest {
 li:has(> .check__step > button) .check {
   padding-right: 68px;
 }
+@media (max-width: 860px) {
+  li:has(> .check__step > button) .check {
+    padding-right: 80px;
+  }
+}
 </style>

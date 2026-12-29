@@ -780,6 +780,18 @@ describe('the overview', () => {
     expect(document.querySelector('[aria-label="Message to the agent"]')!.contains(document.activeElement)).toBe(true);
   });
 
+  it('does not lead by keys to a link in the part of an answer that is cut off', async () => {
+    const heights = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(innerHeight);
+    const rects = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) { return { top: this.textContent === 'below' ? 900 : 10, bottom: 400 } as DOMRect; });
+    await open({}, { 'GET /tasks/t1/events': historyOf([event('output', { result: '[above](https://a.example) [below](https://b.example)' })]) });
+    const hidden = () => [...document.querySelectorAll<HTMLElement>('.overview__result a')].map((a) => a.style.visibility === 'hidden');
+    expect(hidden()).toEqual([false, true]);
+    await press('More');
+    expect(hidden()).toEqual([false, false]);
+    heights.mockRestore();
+    rects.mockRestore();
+  });
+
   it('has half of the window for a long answer until it is opened', async () => {
     const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.textContent!.startsWith('A long') ? innerHeight : 40; });
     const answer = (result: string) => ({ 'GET /tasks/t1/events': historyOf([event('output', { result })]) });
@@ -927,11 +939,11 @@ describe('on a phone', () => {
     const { server } = await open({ worktree_paths: { '/srv/app': '/copy' }, branch_name: 'task/1' }, { 'GET /tasks/{id}/pr': pull, 'POST /tasks/t1/hooks': { status: 'running' }, 'POST /tasks/t1/done': { status: 'ok' } });
     expect([actions(), document.querySelectorAll('[aria-label="Actions"] .icon-btn').length]).toEqual([[], 1]);
     expect(main()).toBe('Merge');
-    expect(document.querySelector('.dialog-head')!.contains(control('Actions'))).toBe(true);
-    await press('Actions');
+    expect(document.querySelector('.dialog-head')!.contains(control('More actions'))).toBe(true);
+    await press('More actions');
     expect([...document.querySelectorAll('[role="menuitem"]')].map(textsIn)).toEqual(['Resume', 'Review', 'Review · Consensus', 'Review · Debate', 'Sync', 'Create pull request', 'Cancel', 'Delete']);
     await press('Review · Debate');
-    await press('Actions');
+    await press('More actions');
     await press('Create pull request');
     expect([server.sent('POST /tasks/t1/hooks'), server.sent('POST /tasks/t1/done')]).toEqual([[{ review: 'debate' }], [{ pull_request: true }]]);
   });

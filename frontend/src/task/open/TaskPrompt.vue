@@ -20,7 +20,7 @@ const earlier = computed(() => [...props.task.prompt_history ?? []].reverse());
     <FileList label="Attachments" :files="filesHere(task)" />
     <p class="prompt__tools">
       <CopyButton :text="task.prompt" label="Copy prompt" />
-      <button type="button" class="btn quiet" :aria-pressed="raw" @click="raw = !raw">{{ raw ? 'Formatted' : 'Raw' }}</button>
+      <button type="button" class="btn quiet" @click="raw = !raw">{{ raw ? 'Formatted' : 'Raw' }}</button>
     </p>
     <details v-if="earlier.length" class="prompt__earlier">
       <summary><AppIcon name="chevron-right" :size="11" /> {{ earlier.length }} earlier</summary>
