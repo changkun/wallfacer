@@ -7,12 +7,14 @@ import LogoMark from '../../ui/LogoMark.vue';
 import MarkdownText from '../../ui/MarkdownText.vue';
 import StateGlyph from '../../ui/StateGlyph.vue';
 import type { Glyph } from '../../lib/labels';
+import { PHONE, useMedia } from '../../lib/useSize';
 import type { Check, Standing } from './checks';
 
 defineProps<{ checks: Check[]; label: string; /** Without how they stand, where nothing can be checked yet. */ plain?: boolean }>();
 defineSlots<{ /** The button at the end of a line. */ step?: (props: { check: Check }) => unknown }>();
 
 const GLYPH: Record<Exclude<Standing, 'shown'>, Glyph> = { open: 'todo', running: 'run', passed: 'done', failed: 'failed', unclear: 'wait' };
+const phone = useMedia(PHONE);
 /** The keys of those that were opened. */
 const opened = reactive(new Set<string>());
 </script>
@@ -22,7 +24,7 @@ const opened = reactive(new Set<string>());
     <li v-for="c in checks" :key="c.key" :class="{ 'checks__named': c.step }">
       <component :is="c.opens ? 'details' : 'div'" @toggle="opened.add(c.key)">
         <component :is="c.opens ? 'summary' : 'div'" class="check">
-          <AppIcon v-if="c.opens" class="check__opens" name="chevron-right" :size="12" />
+          <AppIcon v-if="c.opens && !phone" class="check__opens" name="chevron-right" :size="12" />
           <span v-if="c.standing && !plain" class="check__mark"><AppIcon v-if="c.standing === 'shown'" name="check" :size="14" /><StateGlyph v-else :glyph="GLYPH[c.standing]" label="" :size="14" /></span>
           <MarkdownText v-if="c.text" class="check__says" :text="c.text" />
           <span v-else class="check__says">
@@ -30,6 +32,8 @@ const opened = reactive(new Set<string>());
             {{ c.name }}
             <span v-if="c.note" class="check__note check__rest">{{ c.note }}</span>
             <span v-if="c.word && !plain" class="check__note">{{ c.word }}</span>
+            <!-- Before the mark it would take its width from every line of the text. Where the words are cut, their … tells that there is more. -->
+            <AppIcon v-if="c.opens && phone" class="check__opens" name="chevron-right" :size="12" />
           </span>
           <template v-if="!plain">
             <img v-if="c.picture" class="check__picture" :src="c.picture" alt="" loading="lazy">
@@ -95,6 +99,9 @@ summary.check:hover {
 }
 .check > .check__opens {
   margin-top: calc((var(--line) - 12px) / 2);
+}
+.check__says > .check__opens {
+  margin-left: 4px;
 }
 details[open] > .check .check__opens {
   rotate: 90deg;
@@ -177,6 +184,9 @@ details[open] > .check .check__rest {
   --step: 96px;
 }
 @media (max-width: 860px) {
+  .checks {
+    --arrow: 0px;
+  }
   .checks > li:has(> .check__step > button) {
     --step: 76px;
   }

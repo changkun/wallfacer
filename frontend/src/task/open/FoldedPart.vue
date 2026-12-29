@@ -39,4 +39,16 @@ defineProps<{ title: string }>();
 .part__in {
   padding: 4px 0 18px 20px;
 }
+/* On a phone the arrow follows the word, as in the lines of the checks. */
+@media (max-width: 860px) {
+  .part > summary {
+    gap: 4px;
+  }
+  .part__opens {
+    order: 1;
+  }
+  .part__in {
+    padding-left: 0;
+  }
+}
 </style>

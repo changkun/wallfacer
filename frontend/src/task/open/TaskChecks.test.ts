@@ -2,7 +2,7 @@ import { beforeEach, expect, test } from 'vitest';
 import { defineComponent, h } from 'vue';
 import type { Requirement, TaskRecord } from '../../api/types';
 import type { Evidence, HookRun, LandingStop } from '../../api/types.gen';
-import { alerts, aWorkspace, control, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, wordsOf, type Answers } from '../../../tests/page';
+import { alerts, aWorkspace, control, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, windowIs, wordsOf, type Answers } from '../../../tests/page';
 import { aTask, toTask } from '../../../tests/task';
 import { GLYPH_COLOR } from '../../lib/labels';
 import { useTaskStore } from '../../stores/tasks';
@@ -54,6 +54,18 @@ test('a press on a line opens what was shown', async () => {
   const picture = document.querySelector<HTMLImageElement>('details[open] a > img')!;
   expect(picture.alt).toBe(PICTURE.says);
   expect(picture.closest('a')!.getAttribute('href')).toContain('/tasks/t1/evidence/a1b2.png');
+});
+
+test('on a phone a line begins at the edge, and an arrow after its words tells that it opens', async () => {
+  windowIs(390);
+  await open({ requirements: [OUTPUT, NONE] });
+  const icons = (name: RegExp) => {
+    const says = line(name).querySelector('.check__says')!;
+    return [...line(name).querySelectorAll('.check svg')].map((icon) => (says.compareDocumentPosition(icon) & Node.DOCUMENT_POSITION_PRECEDING ? 'mark' : 'arrow'));
+  };
+  expect([icons(/^One line for each week/), icons(/^It works with a bank/)]).toEqual([['mark', 'arrow'], ['mark']]);
+  await press(/^One line for each week/);
+  expect(shown()).toEqual(['tally month week,hours']);
 });
 
 test('in the backlog there are only the requirements, without how they stand', async () => {

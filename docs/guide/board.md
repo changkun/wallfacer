@@ -257,7 +257,7 @@ Below that are the [checks](#checks) in one line, the **Prompt** and the **Detai
 
 ### What is open
 
-While a task waits, **Open** lists what is left, one line each: a merge that was stopped, a question of the agent, a check that failed, a problem that a review found, a requirement that was not checked.
+While a task waits, **Open** lists what is left, one line each: a merge that was stopped, a question of the agent, a check that failed, a problem that a review found, a requirement that was not checked. Press a line with an arrow or with "…" to see the rest.
 
 - **Fix** sends this one line to the agent, which goes on with it. **Fix all** sends all of them.
 - **Reply** at a question leads to the field for your answer.

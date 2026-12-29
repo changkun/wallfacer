@@ -84,6 +84,11 @@ each problem of a review by itself, a requirement without proof. The question is
 of git and the files that Wallfacer can commit. The report of a check is in the inbox of the task already and goes to the agent with the next message,
 so the text of Fix is short.
 
+A line that has something behind it is pressed anywhere and has an arrow; one without has none. The arrow stands before
+the mark, and on a phone after the last word, where it takes no width from the text: the mark is on the edge of the text
+there. A closed line has two lines of text at most, and where its words are cut, "…" stands in the place of the arrow.
+Mark, arrow, logos and button stand beside the first line of the text.
+
 **Merge is the main step only when nothing is open.** One function decides that, `leavesOpen` in `task/notes.ts`, and
 every screen that offers a main step asks it through `useTaskActions().main`: the card, the page, the start page and
 the plan. So they never disagree (`board/merging.test.ts` has each case on the card and on the page). Merge can be
