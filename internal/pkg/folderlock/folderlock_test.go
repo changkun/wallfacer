@@ -6,6 +6,8 @@ package folderlock_test
 import (
 	"errors"
 	"io/fs"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -41,6 +43,41 @@ func TestAFolderIsReplacedOnlyWhileNobodyUsesIt(t *testing.T) {
 		t.Fatalf("a folder that was replaced cannot be used: %v", err)
 	}
 	again.Close()
+}
+
+// A process has the open files of the one that starts it until it runs its own program.
+func TestALockEndsAlthoughAProcessIsBeingStarted(t *testing.T) {
+	program, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	done, ended := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(ended)
+		for {
+			select {
+			case <-done:
+				return
+			default:
+				_ = exec.Command(program, "-test.run=^$").Run() // only its start is of interest
+			}
+		}
+	}()
+	defer func() { close(done); <-ended }()
+
+	dir := t.TempDir()
+	for range 20_000 {
+		alone, err := folderlock.Replace(dir)
+		if err != nil {
+			t.Fatalf("a folder that nobody uses any more cannot be replaced: %v", err)
+		}
+		alone.Close()
+		user, err := folderlock.Use(dir)
+		if err != nil {
+			t.Fatalf("a folder that was replaced cannot be used: %v", err)
+		}
+		user.Close()
+	}
 }
 
 func TestAFolderThatIsNotThereHasNoLock(t *testing.T) {
