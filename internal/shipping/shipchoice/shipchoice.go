@@ -121,7 +121,7 @@ func (s Shipping) Over(chosen Shipping) Shipping {
 
 var (
 	failChoice = failure.New(http.StatusUnprocessableEntity, "shipping_choice_invalid",
-		"There is no such way to land or to release. Choose one of those that are offered.")
+		"There is no such way to merge or to release. Choose one of those that are offered.")
 	failCommand = failure.New(http.StatusUnprocessableEntity, "shipping_command_without_version",
 		"The command for a release needs {version} where the version goes.")
 	failHidden = failure.New(http.StatusUnprocessableEntity, "shipping_command_hidden",

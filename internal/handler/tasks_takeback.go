@@ -23,7 +23,7 @@ import (
 
 var (
 	failTaskNotLanded = newFailure(http.StatusConflict, "task_not_landed",
-		"Only work that has landed can be taken back.")
+		"Only changes that are merged can be taken back.")
 	failTaskAtWorkAgain = newFailure(http.StatusConflict, "task_at_work_again",
 		"This task goes on with its work. Accept or cancel that first, then take all of it back.")
 	failTaskTakenBack = newFailure(http.StatusConflict, "task_taken_back",

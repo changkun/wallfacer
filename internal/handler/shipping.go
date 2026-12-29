@@ -44,7 +44,7 @@ const (
 
 var (
 	failReleaseNotByTag = newFailure(http.StatusConflict, "release_not_by_tag",
-		"This repository makes no release with a tag. Choose that in the settings of the workspace first.")
+		"This repository is not released by version tags. Choose that on the page Shipping, under Setup.")
 	failReleaseVersion = newFailure(http.StatusUnprocessableEntity, "release_version_invalid",
 		"This cannot be the name of a version. Use letters, digits, dots and dashes, such as v1.0.0.")
 	failReleaseExists = newFailure(http.StatusConflict, "release_exists",
@@ -60,7 +60,7 @@ var (
 	failReleaseRunning = newFailure(http.StatusConflict, "release_in_progress",
 		"A release of this repository is being made. Wait until it is finished.")
 	failReleaseWaits = newFailure(http.StatusConflict, "release_waits_for_landing",
-		"Work has been landing in this repository for a long time, so nothing was released. Try again when it has landed.")
+		"A merge into this repository has been running for a long time, so nothing was released. Try again when it is finished.")
 	failReleaseRefused = newFailure(http.StatusConflict, "release_tag_refused",
 		"The remote repository did not take the tag, so nothing was released.")
 	failReleaseNoTag = newFailure(http.StatusConflict, "release_command_without_tag",

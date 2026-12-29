@@ -21,11 +21,11 @@ import (
 
 var (
 	failRuleLand = newFailure(http.StatusConflict, "rule_land",
-		"Your organization lets work get to this branch only by a pull request, so nothing was pushed.")
+		"Your organization changes this branch only through pull requests, so nothing was pushed.")
 	failRuleReview = newFailure(http.StatusConflict, "rule_review",
-		"In your organization agents look at work before it lands. Have it reviewed first.")
+		"In your organization agents review changes before they are merged. Have these reviewed first.")
 	failRulePerson = newFailure(http.StatusConflict, "rule_person",
-		"In your organization another person looks at work before it lands. Nobody has approved this pull request yet.")
+		"In your organization another person approves changes before they are merged. Nobody has approved this pull request yet.")
 	failRuleRelease = newFailure(http.StatusConflict, "rule_release",
 		"In your organization only owners make releases. Ask one of them.")
 	failRuleFirm = newFailure(http.StatusConflict, "rule_firm",
