@@ -26,7 +26,7 @@ import { useDialogStore } from '../ui/dialog';
 import type { MenuItem } from '../ui/AppMenu.vue';
 import type { IconName } from '../ui/icons';
 import { taskName, useDependencies } from './dependencies';
-import { isCutOff, isRefused, isStopping } from './notes';
+import { isCutOff, isRefused, isStopping, leavesOpen } from './notes';
 import { landedIn, takenBackBy } from './takeBack';
 
 export type TaskAction =
@@ -69,7 +69,7 @@ export const ACCEPT: Record<Way, Named> = {
   update: { label: 'Update pull request', icon: 'pull' },
 };
 
-type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'steps' | 'landing' | 'commit_hashes' | 'merges' | 'shared' | 'held_hooks' | 'queued_at' | 'hooks' | 'asked'>;
+type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'steps' | 'landing' | 'commit_hashes' | 'merges' | 'shared' | 'held_hooks' | 'queued_at' | 'hooks' | 'asked' | 'evidence' | 'result'>;
 
 /** Whether an agent has a working copy for the task, with changes that are nowhere else. */
 export const hasWork = (task: Pick<Task, 'worktree_paths'>) => Object.keys(task.worktree_paths ?? {}).length > 0;
@@ -125,13 +125,13 @@ export function menuOf<A extends TaskAction>(ids: readonly A[], named: (id: A) =
   });
 }
 
-/** The one that moves the task forward, which a card offers as a button. A task that is over needs none, and work that was refused has none that is right in most cases. */
+/** The one that moves the task forward, which a card offers as a button. A task that is over needs none, and work that leaves something open has none that is right in most cases. */
 export function mainActionFor(task: State): TaskAction | null {
   if (task.deleted_at) return 'restore';
   if (task.archived || task.kind === 'routine' || task.shared?.left) return null;
   switch (task.status) {
     case 'backlog': return task.queued_at ? null : 'start';
-    case 'waiting': return task.held_hooks ? 'hooks' : isCutOff(task) && task.session_id ? 'resume' : waitsForHost(task) || isRefused(task) ? null : 'done';
+    case 'waiting': return task.held_hooks ? 'hooks' : isCutOff(task) && task.session_id ? 'resume' : waitsForHost(task) || leavesOpen(task) ? null : 'done';
     case 'failed': return task.session_id ? 'resume' : 'retry';
     case 'done': return task.held_hooks ? 'hooks' : null; // those for after the merge
     default: return null;

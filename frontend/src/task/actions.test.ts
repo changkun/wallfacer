@@ -64,10 +64,25 @@ describe('what a task offers', () => {
       expect(offered(waits(hook))).toBe('resume done land cancel delete');
     }
     expect(offered(waits({}, { session_id: null }))).toBe('done land cancel delete');
-    for (const hook of [{ outcome: 'passed' }, { outcome: 'impossible' }, { outcome: 'stopped' }, { moment: 'made' }] as const) expect(main(waits(hook))).toBe('done');
+    for (const hook of [{ outcome: 'passed' }, { outcome: 'stopped' }, { moment: 'made' }] as const) expect(main(waits(hook))).toBe('done');
     const steps = [{ agent: 'impl', turn: 2, started: '2026-12-29T11:00:00Z', outcome: 'done' as const }];
     for (const hook of [LANDING, { ...LANDING, kind: 'review' } as const]) expect(main(waits(hook, { steps }))).toBe('done');
     expect(main(waits({}, { held_hooks: { moment: 'landing', folder: '/srv/app' } }))).toBe('hooks');
+  });
+
+  it('has no step before the others for work that leaves something open', () => {
+    const waits = (over: Partial<Task>) => aTask({ status: 'waiting', session_id: 's', ...over });
+    const open: Partial<Task>[] = [
+      { evidence: { not_checked: 1, shown: 4 } }, { evidence: { nothing: true } }, { result: 'It prints the week.\n\nShall I leave the running one out?' },
+      { hooks: [{ id: 'r', name: 'make lint', kind: 'command', moment: 'done', of: 'make lint', folder: '', trees: {}, started: '', outcome: 'impossible' }] },
+    ];
+    for (const over of open) {
+      expect(mainActionFor(waits(over))).toBeNull();
+      expect(actionsFor(waits(over))[0]).toBe('done');
+    }
+    expect(mainActionFor(waits({ evidence: { shown: 5 }, result: 'Is it fast?\n\nIt takes 40 ms.' }))).toBe('done');
+    expect(mainActionFor(waits({ ...open[2], asked: [{ id: 'm', task: 't2', asked: '' }] }))).toBe('done'); // it has asked another task
+    expect(mainActionFor(waits({ ...open[2], failure_category: 'timeout' }))).toBe('resume');
   });
 
   it('has one step that moves it forward, and none once it is over', () => {
