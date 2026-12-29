@@ -97,7 +97,7 @@ it('narrows it to one person and one workspace', async () => {
   const mine = [workspace('w1', 'ada', [task('a', 'in_progress', 1)], 'App'), workspace('w3', 'ada', [task('c', 'in_progress', 3)], 'Site')];
   await begins([...mine, workspace('w2', 'bo', [task('b', 'in_progress', 2)], 'Bank')], [person('ada'), person('bo'), person('chen', false)]);
 
-  await choose('Whose tasks', /^Ada/);
+  await choose('Assignee', /^Ada/);
   expect(titles('In progress')).toEqual(['a', 'c']);
   expect(wordsOf(column('In progress'))).toContain('2 of 3');
   // The workspaces of others are no choice then.
@@ -113,7 +113,7 @@ it('narrows it to one person and one workspace', async () => {
   await says('workspace', mine[1]);
   expect(titles('In progress')).toEqual(['c']);
 
-  await choose('Whose tasks', /^Chen Not connected/);
+  await choose('Assignee', /^Chen Not connected/);
   expect(titles('In progress')).toEqual([]);
   expect(wordsOf(column('In progress'))).toContain('0 of 3');
 });
@@ -121,12 +121,12 @@ it('narrows it to one person and one workspace', async () => {
 it('is there only as long as somebody shows something', async () => {
   await open('/o/acme');
   await begins([], [person('ada'), person('bo', false)]);
-  expect(words()).toContain('There is no board here that you can see.');
+  expect(words()).toContain('No boards yet');
   expect(words()).toContain(`open Settings › Organizations in Wallfacer on it, and enter ${location.origin}.`);
   await says('workspace', workspace('w1', 'ada', [task('a', 'in_progress', 1)]));
   expect(titles('In progress')).toEqual(['a']);
   await says('gone', { id: 'w1' });
-  expect(words()).toContain('There is no board here that you can see.');
+  expect(words()).toContain('No boards yet');
 });
 
 it('keeps what it has while the connection is lost, and then shows what is there', async () => {
@@ -158,7 +158,7 @@ it('says when the board cannot be had, and asks again', async () => {
     'GET /api/o/acme/board': () => (refuses ? new Refusal(500, 'Something went wrong.')
       : new Response(`event: workspace\ndata: ${JSON.stringify(workspace('w1', 'ada', [task('a', 'in_progress', 1)]))}\n\nevent: people\ndata: ${JSON.stringify([person('ada')])}\n\n`)),
   });
-  expect(alerts().join()).toContain('The boards of the members could not be loaded.');
+  expect(alerts().join()).toContain('The member boards could not be loaded.');
   refuses = false;
   await press('Try again');
   expect(alerts()).toEqual([]);
@@ -202,8 +202,8 @@ it('opens a task to write to its person', async () => {
   await press('parser');
   expect(at()).toBe('/o/acme?board=shown&task=parser');
   expect(state()).toEqual(['Waiting', 'Needs Bo', 'Last changed 2h ago']);
-  expect([fact('Whose'), fact('Workspace'), fact('Pull request')]).toEqual(['Bo', 'Bank', '#12']);
-  expect(wordsOf(dialog())).toContain('Everybody in Acme sees it. The agent does not, unless Bo passes it on.');
+  expect([fact('Assignee'), fact('Workspace'), fact('Pull request')]).toEqual(['Bo', 'Bank', '#12']);
+  expect(wordsOf(dialog())).toContain('Visible to everyone in Acme. The agent sees it only if Bo forwards it.');
 
   await fill(field('Message to Bo'), 'Does it read **tabs**?');
   await press('Send', dialog());
@@ -227,7 +227,7 @@ it('keeps what was written while it does not arrive', async () => {
   expect(alerts()).toEqual(['The message was not sent. The computer that has the task does not answer.']);
   // The computer goes away, and comes back.
   await says('gone', { id: 'w2' });
-  expect(wordsOf(dialog())).toContain('Nobody shows this task at the moment.');
+  expect(wordsOf(dialog())).toContain('This task is not available while its computer is offline.');
   await says('workspace', workspace('w2', 'bo', [task('parser', 'waiting', 2)]));
   expect(textIn(field('Message to Bo'))).toBe('Hello');
 });
@@ -236,10 +236,10 @@ it('answers for a task of the one who looks', async () => {
   await open('/o/acme?task=totals');
   await begins([workspace('w1', 'ada', [task('totals', 'waiting', 2, { needs_person: true, remarks: [remark(9, 'Why?', 'bo'), remark(8, 'Because.')] })])], [person('ada'), person('bo')]);
   expect(state()).toContain('Needs you');
-  expect(fact('Whose')).toBe('Yours');
+  expect(fact('Assignee')).toBe('You');
   expect(said()).toEqual(['Bo New Why?', 'You Because.']);
-  expect(field('Answer to the others')).toBeTruthy();
-  expect(wordsOf(dialog())).toContain('Everybody in Acme sees it. Your agent does not.');
+  expect(field('Reply to the team')).toBeTruthy();
+  expect(wordsOf(dialog())).toContain('Visible to everyone in Acme, not to your agent.');
 });
 
 it('says on the card what this browser has not shown yet', async () => {

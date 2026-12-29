@@ -27,7 +27,7 @@ const renaming = useAction(async (name: string) => {
   await profile.loaded.reload();
 }, { failed: 'The name was not changed.' });
 async function rename(from: string) {
-  const name = await dialog.prompt({ title: 'Rename the organization', message: 'Name', initial: from, confirmLabel: 'Rename' });
+  const name = await dialog.prompt({ title: 'Rename organization', message: 'Name', initial: from, confirmLabel: 'Rename' });
   if (name?.trim() && name !== from) await renaming.run(name);
 }
 </script>

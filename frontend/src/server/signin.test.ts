@@ -30,12 +30,12 @@ it('says why a sign-in did not work', async () => {
 
 it('has a sentence for a reason it does not know', async () => {
   await open('/signin?failed=something_new', { 'GET /api/me/profile': nobody });
-  expect(alerts()[0]).toMatch(/^The sign-in did not work\./);
+  expect(alerts()[0]).toMatch(/^The sign-in failed\./);
 });
 
 it('says that nobody can sign in where no service is set up', async () => {
   await open('/signin', { 'GET /api/me/profile': nobody, 'GET /api/signin': [] });
-  expect(words()).toContain('This server has no way to sign in yet.');
+  expect(words()).toContain('No sign-in method is set up.');
 });
 
 it('says when the account could not be loaded, and tries again', async () => {

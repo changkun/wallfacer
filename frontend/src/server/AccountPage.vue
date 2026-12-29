@@ -22,24 +22,24 @@ const renaming = useAction(async (name: string) => {
   await profile.loaded.reload();
 }, { failed: 'The name was not changed.' });
 async function rename() {
-  const name = await dialog.prompt({ title: 'Change your name', message: 'Name', initial: me.value.name, confirmLabel: 'Change' });
+  const name = await dialog.prompt({ title: 'Change name', message: 'Name', initial: me.value.name, confirmLabel: 'Change' });
   if (name?.trim() && name !== me.value.name) await renaming.run(name);
 }
 
 const leaving = useAction(async () => {
   await profile.ask('DELETE /api/me/sessions');
   await profile.loaded.reload();
-}, { failed: 'You are still signed in.' });
+}, { failed: 'You were not signed out.' });
 </script>
 
 <template>
   <PageFrame v-if="profile.me" title="Account">
     <div class="cards">
-      <SettingsCard title="You">
+      <SettingsCard title="Profile">
         <div class="row">
           <div class="row-main">
             <span class="row-title">{{ me.name }}</span>
-            <span class="row-help">The name that others see</span>
+            <span class="row-help">Display name</span>
           </div>
           <button type="button" class="btn quiet" :disabled="renaming.busy()" @click="rename">Change</button>
         </div>
@@ -51,7 +51,7 @@ const leaving = useAction(async () => {
       <IdentityList />
       <ComputerList />
       <div>
-        <button type="button" class="btn quiet at-edge" :disabled="leaving.busy()" @click="leaving.run()">Sign out in all browsers</button>
+        <button type="button" class="btn quiet at-edge" :disabled="leaving.busy()" @click="leaving.run()">Sign out everywhere</button>
       </div>
     </div>
   </PageFrame>

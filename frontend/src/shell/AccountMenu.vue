@@ -73,7 +73,7 @@ function start() {
   close();
   signIn.start();
 }
-const signOut = useAction(() => auth.logout(), { failed: 'You are still signed in.' });
+const signOut = useAction(() => auth.logout(), { failed: 'You were not signed out.' });
 function leave() {
   close();
   void signOut.run();

@@ -33,16 +33,16 @@ const all = computed(() => spent.value.reduce<Spending>((sum, { of }) => ({
 
 /** An agent that says no cost has not worked for nothing. */
 const amount = (s: Spending) => (s.usd ? cost(s.usd) : 'Cost not reported');
-const used = (s: Spending) => `${tokens(s.tokens)} tokens${s.usd && s.unpriced ? `, ${tokens(s.unpriced)} of them without a cost` : ''}`;
+const used = (s: Spending) => `${tokens(s.tokens)} tokens${s.usd && s.unpriced ? `, ${tokens(s.unpriced)} without a cost` : ''}`;
 </script>
 
 <template>
-  <SettingsCard :title="owner ? 'What members spend' : 'What you spend'">
+  <SettingsCard :title="owner ? 'Member spending' : 'Your spending'">
     <template #state>
       <AppSelect v-if="months.length > 1" small :model-value="month" :options="months" aria-label="Month" @update:model-value="chosen = $event" />
       <span v-else class="row-help">{{ month && monthName(month) }}</span>
     </template>
-    <LoadState :of="spending" failed="What was spent could not be loaded.">
+    <LoadState :of="spending" failed="The spending could not be loaded.">
       <div v-for="m in spent" :key="m.id" class="row">
         <div class="row-main">
           <span class="row-title">{{ m.name }}</span>
@@ -52,17 +52,17 @@ const used = (s: Spending) => `${tokens(s.tokens)} tokens${s.usd && s.unpriced ?
       </div>
       <div v-if="spent.length > 1" class="row">
         <div class="row-main">
-          <span class="row-title">Together</span>
+          <span class="row-title">Total</span>
           <span class="row-help">{{ used(all) }}</span>
         </div>
         <span class="row-end amount">{{ amount(all) }}</span>
       </div>
-      <p v-if="!spent.length" class="row row-help text">Nothing has been spent in this month.</p>
+      <p v-if="!spent.length" class="row row-help text">No spending in this month.</p>
     </LoadState>
     <template #foot>
       <p class="row-help text">
-        On work in the repositories above, as the computers of the members say it. The bill of the provider is the one that counts.
-        <template v-if="!owner">The owners of {{ organization }} see these numbers as well, and nothing of which work it was.</template>
+        Estimated from the members' computers. Your provider's bill may differ.
+        <template v-if="!owner">Owners of {{ organization }} can see these numbers.</template>
       </p>
     </template>
   </SettingsCard>

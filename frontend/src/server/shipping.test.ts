@@ -26,17 +26,17 @@ it('is suggested by an owner with a press, and not while it is written', async (
   await press(/^Check/);
   await fill(field('Command that has to pass before a merge'), 'make check');
   expect(sent()).toEqual([]);
-  await press('Suggest it');
+  await press('Suggest to members');
   expect(sent()).toEqual([{ shipping: byPull }]);
-  expect(document.querySelector('.card-foot')!.textContent).toBe('Suggested to membersStop suggesting it');
+  expect(document.querySelector('.card-foot')!.textContent).toBe('Suggested to membersRemove');
 
   await fill(field('Command that has to pass before a merge'), 'make test');
-  expect(words()).toContain('Changed, not suggested yet');
-  await press('Stop suggesting it');
+  expect(words()).toContain('Unsaved changes');
+  await press('Remove');
   expect(sent().at(-1)).toEqual({ shipping: null });
   // What was written is not lost with it.
   expect(textIn(field('Command that has to pass before a merge'))).toBe('make test');
-  await press('Suggest it');
+  await press('Suggest to members');
   expect(sent().at(-1)).toEqual({ shipping: { ...byPull, check: 'make test' } });
 });
 
@@ -44,10 +44,10 @@ it('says why a suggestion was not taken, and keeps what was written', async () =
   await shipping('acme', byPull, true);
   await press(/^Check/);
   await fill(field('Command that has to pass before a merge'), 'make test');
-  await press('Suggest it');
+  await press('Suggest to members');
   expect(alerts().join()).toContain('The command for a release needs {version} where the version goes.');
   expect(textIn(field('Command that has to pass before a merge'))).toBe('make test');
-  expect(words()).toContain('Changed, not suggested yet');
+  expect(words()).toContain('Unsaved changes');
 });
 
 it('is read by a member, who cannot change it', async () => {
@@ -58,5 +58,5 @@ it('is read by a member, who cannot change it', async () => {
 
 it('says that nobody has suggested anything', async () => {
   await shipping('chess', null);
-  expect(words()).toContain('Chess club suggests no setup.');
+  expect(words()).toContain('No suggestion yet.');
 });

@@ -16,15 +16,15 @@ const joining = useAction(async () => {
   const { organization } = await profile.ask('POST /api/invitations/{secret}', { secret });
   await profile.loaded.reload();
   await router.replace(`/o/${organization}`);
-}, { failed: 'You did not join.' });
+}, { failed: 'You could not join.' });
 </script>
 
 <template>
   <NarrowPage title="Invitation">
-    <LoadState v-slot="{ value }" :of="invitation" :lines="2" failed="The invitation cannot be opened.">
+    <LoadState v-slot="{ value }" :of="invitation" :lines="2" failed="The invitation could not be opened.">
       <p>
-        {{ value.by }} invites you to the organization <strong>{{ value.organization }}</strong>.
-        Its members will see your {{ profile.me?.email ? 'name and your email address' : 'name' }}.
+        {{ value.by }} invited you to <strong>{{ value.organization }}</strong>.
+        Members can see your {{ profile.me?.email ? 'name and your email address' : 'name' }}.
       </p>
       <button type="button" class="btn lg" :disabled="joining.busy()" @click="joining.run()">Join as {{ profile.me?.name }}</button>
     </LoadState>

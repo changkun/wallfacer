@@ -57,14 +57,14 @@ it('signs out in all browsers', async () => {
     ...ACCOUNT, 'GET /api/me/profile': () => (there ? ADA : new Refusal(401, 'You are not signed in.')),
     'DELETE /api/me/sessions': () => { there = false; return null; },
   });
-  await press('Sign out in all browsers');
+  await press('Sign out everywhere');
   expect(at()).toBe('/signin?return=/account');
 });
 
 it('connects the computer whose code it shows, in the chosen organization', async () => {
   const { sent } = await open('/connect?code=BCDF-GHJK', { 'GET /api/connect/BCDF-GHJK': { name: 'studio' }, 'POST /api/connect/BCDF-GHJK': null });
   expect(words()).toContain('BCDF-GHJK');
-  expect(words()).toContain('Connect it only if you started this yourself');
+  expect(words()).toContain('Connect it only if you started this and the codes match');
   expect(sent('POST /api/connect/BCDF-GHJK')).toHaveLength(0);
   await press('Organization');
   await press('Chess club');
@@ -76,7 +76,7 @@ it('connects the computer whose code it shows, in the chosen organization', asyn
 it('asks for the code when the address has none', async () => {
   const { at } = await open('/connect', { 'GET /api/connect/BCDF-GHJK': { name: 'studio' } });
   // The code is typed in any case, and is shown as the computer shows it.
-  await fill(field('Code that the computer shows'), ' bcdf-ghjk ');
+  await fill(field('Code shown on the computer'), ' bcdf-ghjk ');
   await press('Next');
   expect(at()).toBe('/connect?code=bcdf-ghjk');
   expect(document.querySelector('samp')!.textContent).toBe('BCDF-GHJK');

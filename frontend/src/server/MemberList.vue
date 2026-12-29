@@ -46,8 +46,8 @@ function commands(m: OrganizationMember): MenuItem<Command>[] {
 async function run(m: OrganizationMember, command: Command) {
   if (command !== 'remove') return void changing.run(m, command);
   const sure = await dialog.confirm(isMe(m)
-    ? { title: `Leave ${props.organization}?`, message: 'You need a new invitation to come back. Your computers there are disconnected.', confirmLabel: 'Leave', danger: true }
-    : { title: `Remove ${m.name}?`, message: 'They lose access at once, and their computers are disconnected.', confirmLabel: 'Remove', danger: true });
+    ? { title: `Leave ${props.organization}?`, message: 'Your computers are disconnected. To rejoin, you need a new invitation.', confirmLabel: 'Leave', danger: true }
+    : { title: `Remove ${m.name}?`, message: 'They lose access immediately, and their computers are disconnected.', confirmLabel: 'Remove', danger: true });
   if (sure) await removing.run(m);
 }
 </script>

@@ -37,13 +37,13 @@ watch(() => profile.me, (me) => { if (me) void router.replace(back.value); }, { 
     <template #top><BrandMark :size="44" /></template>
     <p v-if="problem" role="alert" class="signin-problem">{{ problem }}</p>
     <p v-if="why">{{ why }}</p>
-    <LoadState :of="services" :lines="2" failed="The ways to sign in could not be loaded." :is-empty="(list) => !list.length">
+    <LoadState :of="services" :lines="2" failed="The sign-in methods could not be loaded." :is-empty="(list) => !list.length">
       <template #default="{ value }">
         <a v-for="s in value" :key="s.id" class="btn ghost lg block" :href="address(s)">
           <AppIcon v-if="serviceIcon(s.id)" :name="serviceIcon(s.id)!" />Continue with {{ s.name }}
         </a>
       </template>
-      <template #empty><p>This server has no way to sign in yet. Whoever runs it sets one up with <code>WALLFACER_SIGNIN</code>.</p></template>
+      <template #empty><p>No sign-in method is set up. Add one on the server with <code>WALLFACER_SIGNIN</code>.</p></template>
     </LoadState>
   </NarrowPage>
 </template>

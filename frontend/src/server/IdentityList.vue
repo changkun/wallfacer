@@ -30,11 +30,11 @@ const services = computed(() => (loaded.data.value?.services ?? []).map((s) => (
 
 const adding = useAction(async (service: string) => {
   window.location.href = (await profile.ask('POST /api/me/identities', { body: { service, return: '/account' } })).address;
-}, { failed: 'Nothing was added.' });
+}, { failed: 'The account was not added.' });
 const removing = useAction(async (i: SignInIdentity) => {
   await profile.ask('DELETE /api/me/identities/{id}', { id: i.id });
   await loaded.reload();
-}, { failed: 'It was not removed.', key: (i) => i.id });
+}, { failed: 'The account was not removed.', key: (i) => i.id });
 
 async function remove(i: SignInIdentity) {
   const sure = await dialog.confirm({
@@ -45,14 +45,14 @@ async function remove(i: SignInIdentity) {
 </script>
 
 <template>
-  <SettingsCard title="Ways to sign in">
+  <SettingsCard title="Sign-in methods">
     <template #state>
-      <AppMenu :items="services" label="Add a way to sign in" button-class="btn quiet" :disabled="!services.length || adding.busy()" @select="adding.run($event)">
+      <AppMenu :items="services" label="Add sign-in method" button-class="btn quiet" :disabled="!services.length || adding.busy()" @select="adding.run($event)">
         <AppIcon name="add" :size="12" />Add
       </AppMenu>
     </template>
     <p v-if="problem" role="alert" class="row problem">{{ problem }}</p>
-    <LoadState v-slot="{ value }" :of="loaded" failed="The ways to sign in could not be loaded.">
+    <LoadState v-slot="{ value }" :of="loaded" failed="The sign-in methods could not be loaded.">
       <div v-for="i in value.identities" :key="i.id" class="row">
         <div class="row-main">
           <span class="row-title">{{ i.service }}</span>

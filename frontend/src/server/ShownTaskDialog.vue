@@ -45,20 +45,20 @@ const said = computed<Said[]>(() => {
   const { shown, people } = props;
   return remarks.value.map((r) => {
     const by = r.person ? people.get(r.person) : shown!.person;
-    const name = by?.name ?? (r.name || 'Somebody');
+    const name = by?.name ?? (r.name || 'Someone');
     return { id: keyOf(r), name: isMine(r, shown!, me.value) ? 'You' : name, portrait: name, picture: by?.picture, text: r.text, sent: r.sent, fresh: fresh.value.has(keyOf(r)) };
   });
 });
 const readers = computed(() => {
-  const everybody = `Everybody in ${props.organization} sees it.`;
+  const everybody = `Visible to everyone in ${props.organization}`;
   const { name } = props.shown!.person;
-  return own.value ? `${everybody} Your agent does not.` : `${everybody} The agent does not, unless ${name} passes it on.`;
+  return own.value ? `${everybody}, not to your agent.` : `${everybody}. The agent sees it only if ${name} forwards it.`;
 });
 const send = (text: string) => profile.ask('POST /api/o/{org}/board/remarks', { org: props.org, body: { workspace: props.shown!.workspace.id, task: props.id, text } });
 </script>
 
 <template>
-  <AppDialog open :title="shown ? titleOf(shown.task) : 'A task'" size="wide" @close="emit('close')">
+  <AppDialog open :title="shown ? titleOf(shown.task) : 'Task'" size="wide" @close="emit('close')">
     <template v-if="shown && status" #above-title>
       <div class="team-task__state">
         <span class="state" :class="`state-${status.tone}`">{{ status.label }}</span>
@@ -68,7 +68,7 @@ const send = (text: string) => profile.ask('POST /api/o/{org}/board/remarks', { 
     </template>
     <div v-if="shown" class="team-task">
       <dl class="team-task__facts">
-        <div><dt>Whose</dt><dd><PersonMark :name="shown.person.name" :picture="shown.person.picture" :size="16" /> {{ own ? 'Yours' : shown.person.name }}</dd></div>
+        <div><dt>Assignee</dt><dd><PersonMark :name="shown.person.name" :picture="shown.person.picture" :size="16" /> {{ own ? 'You' : shown.person.name }}</dd></div>
         <div><dt>Workspace</dt><dd>{{ shown.workspace.name }}</dd></div>
         <div v-if="shown.task.pulls.length">
           <dt>{{ shown.task.pulls.length === 1 ? 'Pull request' : 'Pull requests' }}</dt>
@@ -77,10 +77,10 @@ const send = (text: string) => profile.ask('POST /api/o/{org}/board/remarks', { 
       </dl>
       <RemarkThread
         :task="id" :said="said" :readers="readers" :send="send"
-        :label="own ? 'Answer to the others' : `Message to ${shown.person.name}`" :placeholder="own ? 'Answer' : `Write to ${shown.person.name} about this task`"
+        :label="own ? 'Reply to the team' : `Message to ${shown.person.name}`" :placeholder="own ? 'Reply' : `Message ${shown.person.name}`"
       />
     </div>
-    <p v-else class="team-task__gone">Nobody shows this task at the moment. It is here while the computer that has it is connected.</p>
+    <p v-else class="team-task__gone">This task is not available while its computer is offline.</p>
   </AppDialog>
 </template>
 

@@ -19,11 +19,11 @@ const address = window.location.origin;
 const removing = useAction(async (c: Computer) => {
   await profile.ask('DELETE /api/me/computers/{id}', { id: c.id });
   await computers.reload();
-}, { failed: 'The computer is still connected.', key: (c) => c.id });
+}, { failed: 'The computer was not disconnected.', key: (c) => c.id });
 
 async function remove(c: Computer) {
   const sure = await dialog.confirm({
-    title: `Disconnect ${c.name}?`, message: 'Wallfacer goes on working there, without this server.', confirmLabel: 'Disconnect', danger: true,
+    title: `Disconnect ${c.name}?`, message: 'Wallfacer keeps running there, without this organization.', confirmLabel: 'Disconnect', danger: true,
   });
   if (sure) await removing.run(c);
 }

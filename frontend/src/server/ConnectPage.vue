@@ -37,12 +37,12 @@ function look() {
 
 <template>
   <NarrowPage v-if="connected" :title="`${computer.data.value?.name} is connected`">
-    <p>You can close this page and go on there.</p>
+    <p>You can close this page.</p>
   </NarrowPage>
   <NarrowPage v-else-if="!code" title="Connect a computer">
     <form class="connect-form" @submit.prevent="look">
       <label class="connect-form">
-        <span>Code that the computer shows</span>
+        <span>Code shown on the computer</span>
         <input v-model="typed" class="field" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="BCDF-GHJK">
       </label>
       <button type="submit" class="btn lg" :disabled="!typed.trim()">Next</button>
@@ -60,7 +60,7 @@ function look() {
             <template v-else>{{ organizations[0]?.label }}</template>
           </dd>
         </dl>
-        <p>Connect it only if you started this yourself and it shows the same code. It can then do in Wallfacer what you can do.</p>
+        <p>Connect it only if you started this and the codes match. It gets the same access as you.</p>
         <button type="button" class="btn lg" :disabled="connecting.busy() || !organization" @click="connecting.run()">Connect</button>
       </template>
     </LoadState>

@@ -5,10 +5,10 @@ import type { ModelAccount, RuleAlone, RuleLand, RuleName, RuleReview } from '..
 import { ACCOUNT } from '../lib/labels';
 
 /** What follows "Work lands". */
-export const LANDS: Record<RuleLand, string> = { pull: 'by a pull request', pull_merged: 'by a pull request that somebody merges', push: 'by a push' };
-export const LOOKS: Record<RuleReview, string> = { agent: 'an agent', person: 'another person' };
-/** What follows "Wallfacer may". */
-export const MAY: Record<RuleAlone, string> = { nothing: 'nothing', start: 'start tasks', judge: 'all but accept work' };
+export const LANDS: Record<RuleLand, string> = { pull: 'with a pull request', pull_merged: 'with a pull request merged by a person', push: 'with a direct push' };
+export const LOOKS: Record<RuleReview, string> = { agent: 'by an agent', person: 'by another person' };
+/** What follows "Automation may". */
+export const MAY: Record<RuleAlone, string> = { nothing: 'do nothing', start: 'start tasks', judge: 'do everything except accept work' };
 
 /**
  * The rules for which a person can have a reason to do it anyway, unless an owner says that
@@ -37,18 +37,18 @@ export const accountsOf = (accounts: ModelAccount[]) => all(accounts.map((a) => 
 export function sentences(r: TeamRules): Sentence[] {
   const said: [RuleName, string | false | undefined][] = [
     ['land', r.land && `Work lands ${LANDS[r.land]}`],
-    ['review', r.review && (r.review === 'agent' ? 'An agent looks at work before it lands' : 'Another person approves work before it lands')],
-    ['look', r.look_at.length > 0 && `Somebody looks at each change in ${all(r.look_at, 'or')}`],
-    ['alone', r.alone && { nothing: 'Nothing starts without a person', start: 'Wallfacer may start tasks by itself, and people judge the work', judge: 'Wallfacer may do all by itself but accept work' }[r.alone]],
-    ['accounts', r.accounts.length > 0 && `Code goes only to the models of ${accountsOf(r.accounts)}`],
-    ['release', r.owners_release && 'Only owners make releases'],
-    ['record', r.recorded && 'Each commit says who accepted it'],
+    ['review', r.review && (r.review === 'agent' ? 'An agent reviews work before it lands' : 'Another person approves work before it lands')],
+    ['look', r.look_at.length > 0 && `A person reviews changes in ${all(r.look_at, 'or')}`],
+    ['alone', r.alone && { nothing: 'No automation', start: 'Automation may start tasks, people review them', judge: 'Automation may do everything except accept work' }[r.alone]],
+    ['accounts', r.accounts.length > 0 && `Only models from ${accountsOf(r.accounts)}`],
+    ['release', r.owners_release && 'Only owners can release'],
+    ['record', r.recorded && 'Commits record who accepted the work'],
   ];
   return said.flatMap(([rule, text]) => (text ? [{ rule, text, firm: excusable(r).includes(rule) && r.firm.includes(rule) }] : []));
 }
 
 /** Which repositories they are about. */
-export const about = ({ repositories, except }: TeamRules) => `${all(repositories)}${except.length ? `, without ${all(except)}` : ''}`;
+export const about = ({ repositories, except }: TeamRules) => `${all(repositories)}${except.length ? `, except ${all(except)}` : ''}`;
 
 const lines = (text: string[]) => [...new Set(text.map((l) => l.trim()).filter(Boolean))];
 

@@ -41,7 +41,7 @@ const dialog = () => document.querySelector('[role="alertdialog"]') ?? dialogs()
 /** Presses an entry of the list or the menu that is open. */
 const pick = (name: string | RegExp) => press(name, document.querySelector('[role="listbox"], [role="menu"]')!);
 async function choose(name: string, option: string | RegExp) {
-  document.querySelector<HTMLElement>(`[role="combobox"][aria-label="${name}"]`)!.click();
+  (document.querySelector('[role="dialog"]') ?? document).querySelector<HTMLElement>(`[role="combobox"][aria-label="${name}"]`)!.click();
   await settle();
   await pick(option);
 }
@@ -58,8 +58,8 @@ describe('the columns', () => {
     expect(titles('In progress')).toEqual(['parser']);
     expect(titles('Waiting')).toEqual(['totals']);
     expect(titles('Done')).toEqual(['rounding']);
-    expect(facts('first')).toEqual(['Waits for 2 tasks', 'Nobody has it', 'from you', '1h ago']);
-    expect(facts('second')).toEqual(['Bo asks you to take it', 'Nobody has it', 'from Bo', '1h ago']);
+    expect(facts('first')).toEqual(['Blocked by 2 tasks', 'Unassigned', 'from you', '1h ago']);
+    expect(facts('second')).toEqual(['Bo asked you', 'Unassigned', 'from Bo', '1h ago']);
     expect(facts('parser')).toEqual(['Bo', '2h ago']);
     expect(facts('totals')).toEqual(['You', 'Needs you', 'Pull request #12', 'from Bo', '1h ago']);
     expect(facts('rounding')).toEqual(['Chen', 'ui', 'from Bo', '1h ago']);
@@ -71,7 +71,7 @@ describe('the columns', () => {
     const { sent } = await openBoard(aView([task, aBoardTask('free')], { projects: [project, { ...project, id: 'p2', name: 'Old', closed: hoursAgo(1) }] }), {
       [`GET ${AT}/app/tasks/totals`]: aDetail(task), [`GET ${AT}/app/tasks/free`]: aDetail(aBoardTask('free')), [`PATCH ${AT}/app/tasks/totals`]: task,
     });
-    expect([facts('totals'), facts('free')]).toEqual([['Reports', 'Nobody has it', 'from Bo', '1h ago'], ['Nobody has it', 'from Bo', '1h ago']]);
+    expect([facts('totals'), facts('free')]).toEqual([['Reports', 'Unassigned', 'from Bo', '1h ago'], ['Unassigned', 'from Bo', '1h ago']]);
     await press('totals', card('totals'));
     expect(wordsOf(dialog())).toContain('ProjectReports');
     await press('Edit', dialog());
@@ -82,7 +82,7 @@ describe('the columns', () => {
     await press('Save');
     expect(sent(`PATCH ${AT}/app/tasks/totals`)).toEqual([expect.objectContaining({ project: '' })]);
     await says(aView([{ ...task, project: '' }]));
-    expect(facts('totals')).toEqual(['Nobody has it', 'from Bo', '1h ago']);
+    expect(facts('totals')).toEqual(['Unassigned', 'from Bo', '1h ago']);
     expect(wordsOf(dialog())).not.toContain('Project');
   });
 
@@ -104,13 +104,13 @@ describe('the columns', () => {
 
   it('show the tasks of one person, or those that nobody has', async () => {
     await openBoard(aView([aBoardTask('free'), aBoardTask('mine', { owner: 'ada' }), aBoardTask('his', { owner: 'bo' })], { people: [aPerson('ada'), aPerson('bo', { sees: false }), aPerson('dia', { sees: false })] }));
-    await choose('Whose tasks', 'You');
+    await choose('Assignee', 'You');
     expect(titles('Backlog')).toEqual(['mine']);
     expect(wordsOf(column('Backlog'))).toContain('1 of 3');
-    await choose('Whose tasks', 'Nobody yet');
+    await choose('Assignee', 'Unassigned');
     expect(titles('Backlog')).toEqual(['free']);
     // Bo has left, but a task of theirs is still there. Dia has nothing to do with it.
-    await choose('Whose tasks', 'Bo');
+    await choose('Assignee', 'Bo');
     expect(titles('Backlog')).toEqual(['his']);
     expect(() => control('Dia')).toThrow();
     // The last one of Bo goes, and with it the choice.
@@ -145,7 +145,7 @@ describe('a task', () => {
   it('says why it was not taken', async () => {
     await openBoard(aView([aBoardTask('free')]), { [`POST ${AT}/app/tasks/free/owner`]: new Refusal(409, 'Somebody else has taken this task.') });
     await press('Take', card('free'));
-    expect(alerts()).toEqual(['Nothing was changed. Somebody else has taken this task.']);
+    expect(alerts()).toEqual(['The task was not changed. Somebody else has taken this task.']);
   });
 
   it('tells what is to be done and what happened', async () => {
@@ -166,14 +166,14 @@ describe('a task', () => {
     await press('Show 4 earlier');
     const said = [...dialog().querySelectorAll('.thread li')].map(wordsOf);
     expect(said).toEqual([
-      'You wrote it 9h ago', 'You asked Chen to take it 8h ago', 'Chen declined 7h ago', 'You asked somebody to take it 6h ago', 'You asked no more 5h ago',
-      'Bo took it 4h ago', 'You changed the text 3h ago', 'You2h agoWith spaces?', 'Bo1h agoNewNo.',
+      'You created the task 9h ago', 'You asked Chen to take it 8h ago', 'Chen declined 7h ago', 'You asked someone to take it 6h ago', 'You withdrew the request 5h ago',
+      'Bo took the task 4h ago', 'You edited the task 3h ago', 'You2h agoWith spaces?', 'Bo1h agoNewNo.',
     ]);
     const fact = (name: string) => wordsOf([...dialog().querySelectorAll('dt')].find((d) => d.textContent === name)!.nextElementSibling!);
-    expect(['Who does it', 'Wrote it', 'Waits for', 'Pull request', 'Tags'].map(fact)).toEqual(['Bo', 'You', 'lexer', '#12', 'ui']);
+    expect(['Assignee', 'Created by', 'Blocked by', 'Pull request', 'Tags'].map(fact)).toEqual(['Bo', 'You', 'lexer', '#12', 'ui']);
     expect(wordsOf(dialog())).toContain('Read tabs too');
     expect(wordsOf(dialog())).toContain('All tests pass');
-    expect(wordsOf(dialog())).toContain('The agent does not, unless Bo passes it on.');
+    expect(wordsOf(dialog())).toContain('The agent sees it only if Bo forwards it.');
 
     await fill(field('Message to the team'), 'Fine');
     await press('Send');
@@ -208,14 +208,14 @@ describe('a task', () => {
     await press('Give back…', dialog());
     await pick(/^Chen/);
     await press('Give back…', dialog());
-    await pick('Whoever wants it');
+    await pick('Unassigned');
     expect(sent(`POST ${AT}/app/tasks/mine/owner`)).toEqual([{ do: 'give_back', to: 'chen' }, { do: 'give_back' }]);
   });
 
   it('is offered to somebody while nobody has it', async () => {
     const task = aBoardTask('free', { asked: 'chen', asked_by: 'ada' });
     const { sent } = await openBoard(aView([task]), { [`GET ${AT}/app/tasks/free`]: aDetail(task), [`POST ${AT}/app/tasks/free/owner`]: task }, '/o/acme?board=app&task=free');
-    await press('Ask somebody…', dialog());
+    await press('Ask someone…', dialog());
     await pick(/^Bo/);
     await press('Stop asking', dialog());
     expect(sent(`POST ${AT}/app/tasks/free/owner`)).toEqual([{ do: 'ask', to: 'bo' }, { do: 'decline' }]);
@@ -232,7 +232,7 @@ describe('a task', () => {
     expect(() => control('Take over', dialog())).toThrow();
     await withChen({ gone: true });
     await press('Take over', dialog());
-    expect(wordsOf(dialog())).toContain('Take it from Chen?');
+    expect(wordsOf(dialog())).toContain('Take over from Chen?');
     await press('Cancel', dialog());
     expect(sent(`POST ${AT}/app/tasks/his/owner`)).toEqual([]);
     await press('Take over', dialog());
@@ -247,16 +247,16 @@ describe('a task', () => {
     expect(control('Take over', dialog())).toBeTruthy();
     await press('Close');
     await press('free', card('free'));
-    expect(control('Withdraw', dialog())).toBeTruthy();
+    expect(control('Delete', dialog())).toBeTruthy();
     await says(aView([], { whole: false, projects: [{ ...reports, lead: 'chen' }] }));
-    expect(() => control('Withdraw', dialog())).toThrow();
+    expect(() => control('Delete', dialog())).toThrow();
   });
 
   it('is withdrawn by whoever wrote it', async () => {
     const task = aBoardTask('free', { reporter: 'ada' });
     const { sent, at } = await openBoard(aView([task]), { [`GET ${AT}/app/tasks/free`]: aDetail(task), [`DELETE ${AT}/app/tasks/free`]: null }, '/o/acme?board=app&task=free');
-    await press('Withdraw', dialog());
-    await press('Withdraw', dialog());
+    await press('Delete', dialog());
+    await press('Delete task', dialog());
     expect(sent(`DELETE ${AT}/app/tasks/free`)).toHaveLength(1);
     expect(at()).toBe('/o/acme?board=app');
   });
@@ -270,9 +270,9 @@ describe('the text of a task', () => {
   it('is changed in place', async () => {
     const { sent } = await openBoard(aView([task, other]), { [`GET ${AT}/app/tasks/parser`]: aDetail(task), [`PATCH ${AT}/app/tasks/parser`]: task }, at);
     await press('Edit', dialog());
-    expect(textIn(field('What is to be done'))).toBe('Do **parser**');
+    expect(textIn(field('Description'))).toBe('Do **parser**');
     expect((control('Save') as HTMLButtonElement).disabled).toBe(true);
-    await fill(field('What is to be done'), 'Do it');
+    await fill(field('Description'), 'Do it');
     await press('Choose tasks');
     expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['lexer Backlog'.replace(' ', '')]);
     await pick(/^lexer/);
@@ -286,12 +286,12 @@ describe('the text of a task', () => {
     const { calls, sent } = await openBoard(aView([task]), {
       [`GET ${AT}/app/tasks/parser`]: aDetail(task, { wrote: { ...aDetail(task).wrote, files } }), [`PATCH ${AT}/app/tasks/parser`]: task, [`POST ${AT}/app/files`]: keeper(),
     }, at);
-    const shown = 'Files that came with the text';
+    const shown = 'Attachments';
     expect([...document.querySelectorAll(`[aria-label="${shown}"] li`)].map(wordsOf)).toEqual(['old.txt1 B', 'lost.pngNot available']);
     expect([...document.querySelectorAll(`[aria-label="${shown}"] a`)].map((a) => a.getAttribute('href'))).toEqual([`${AT}/app/files/old`]);
 
     await press('Edit', dialog());
-    await drop(field('What is to be done'), { files: [aFile('new.txt')] });
+    await drop(field('Description'), { files: [aFile('new.txt')] });
     expect(calls.at(-1)).toMatchObject({ call: `POST ${AT}/app/files`, query: { name: 'new.txt' } });
     await press('Remove lost.png');
     expect(listed('Files that go with the text')).toEqual(['old.txt', 'new.txt']);
@@ -303,8 +303,8 @@ describe('the text of a task', () => {
     let arrives: (answer: Refusal) => void = () => {};
     await openBoard(aView([task]), { [`GET ${AT}/app/tasks/parser`]: aDetail(task), [`POST ${AT}/app/files`]: () => new Promise((done) => { arrives = done; }) }, at);
     await press('Edit', dialog());
-    await fill(field('What is to be done'), 'Do it');
-    await drop(field('What is to be done'), { files: [aFile('new.txt')] });
+    await fill(field('Description'), 'Do it');
+    await drop(field('Description'), { files: [aFile('new.txt')] });
     expect(control('Save').title).toBe('A file is still being added.');
     arrives(new Refusal(409, 'The files on this board take up all the room there is.'));
     await settle();
@@ -315,11 +315,11 @@ describe('the text of a task', () => {
   it('is not lost by a press beside the form', async () => {
     await openBoard(aView([task]), { [`GET ${AT}/app/tasks/parser`]: aDetail(task) }, at);
     await press('Edit', dialog());
-    await fill(field('What is to be done'), 'Do it');
+    await fill(field('Description'), 'Do it');
     await press('Close', dialog());
-    expect(wordsOf(dialog())).toContain('Leave without saving?');
-    await press('Go on writing');
-    expect(textIn(field('What is to be done'))).toBe('Do it');
+    expect(wordsOf(dialog())).toContain('Discard changes?');
+    await press('Keep editing');
+    expect(textIn(field('Description'))).toBe('Do it');
   });
 
   it('shows what somebody else has written before it replaces that', async () => {
@@ -330,16 +330,16 @@ describe('the text of a task', () => {
       [`PATCH ${AT}/app/tasks/parser`]: () => (refuses ? new Refusal(409, 'Somebody has changed this task in the meantime.') : task),
     }, at);
     await press('Edit', dialog());
-    await fill(field('What is to be done'), 'Mine');
+    await fill(field('Description'), 'Mine');
     await press('Save');
-    expect(alerts()).toEqual(['The task was not changed. Somebody has changed this task in the meantime.']);
+    expect(alerts()).toEqual(['The task was not saved. Somebody has changed this task in the meantime.']);
     now = { ...now, version: 2, changed_by: 'chen', wrote: { ...now.wrote, text: 'Theirs' } };
     await says(aView([{ ...task, version: 2, changed_by: 'chen' }], { whole: false }));
-    expect(wordsOf(dialog())).toContain('Chen has changed this task in the meantime.');
+    expect(wordsOf(dialog())).toContain('Chen changed this task while you were editing.');
     expect(wordsOf(dialog())).toContain('Theirs');
-    expect(textIn(field('What is to be done'))).toBe('Mine');
+    expect(textIn(field('Description'))).toBe('Mine');
     refuses = false;
-    await press('Replace theirs');
+    await press('Overwrite');
     expect(sent(`PATCH ${AT}/app/tasks/parser`).map((b) => (b as { version: number }).version)).toEqual([1, 2]);
   });
 });
@@ -348,21 +348,21 @@ describe('a new task', () => {
   it('is there for whoever takes it, unless somebody is asked', async () => {
     const { sent } = await openBoard(aView([]), { [`POST ${AT}/app/tasks`]: aBoardTask('new') });
     await press('New task');
-    expect((control('Add the task') as HTMLButtonElement).disabled).toBe(true);
-    await fill(field('What is to be done'), 'Read tabs');
+    expect((control('Add task') as HTMLButtonElement).disabled).toBe(true);
+    await fill(field('Description'), 'Read tabs');
     // Closing keeps it.
     await press('Close');
     await press('New task');
-    expect(textIn(field('What is to be done'))).toBe('Read tabs');
-    await press('Add the task');
+    expect(textIn(field('Description'))).toBe('Read tabs');
+    await press('Add task');
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     for (const [who, name] of [[/^Chen/, 'Chen'], [/^Me/, 'Me']] as const) {
       await press('New task');
-      expect(textIn(field('What is to be done'))).toBe('');
-      await fill(field('What is to be done'), `For ${name}`);
+      expect(textIn(field('Description'))).toBe('');
+      await fill(field('Description'), `For ${name}`);
       await fill(field('Title'), name);
-      await choose('Who does it', who);
-      await press('Add the task');
+      await choose('Assignee', who);
+      await press('Add task');
     }
     const empty = { criteria: '', project: '', tags: [], needs: [], files: [] };
     expect(sent(`POST ${AT}/app/tasks`)).toEqual([
@@ -373,10 +373,10 @@ describe('a new task', () => {
   it('stays in the form when it does not arrive', async () => {
     await openBoard(aView([]), { [`POST ${AT}/app/tasks`]: new Refusal(500, 'Something went wrong.') });
     await press('New task');
-    await fill(field('What is to be done'), 'Read tabs');
-    await press('Add the task');
-    expect(alerts()).toEqual(['Nothing was added. Something went wrong.']);
-    expect(textIn(field('What is to be done'))).toBe('Read tabs');
+    await fill(field('Description'), 'Read tabs');
+    await press('Add task');
+    expect(alerts()).toEqual(['The task was not added. Something went wrong.']);
+    expect(textIn(field('Description'))).toBe('Read tabs');
   });
 });
 
@@ -385,33 +385,33 @@ describe('the settings of a board', () => {
 
   it('are up to its owner', async () => {
     const { sent } = await openBoard(mine, { [`PATCH ${AT}/app`]: null, [`DELETE ${AT}/app`]: null });
-    await press('Settings of the board');
-    await fill(field('Name of the board'), 'Apps');
-    await choose('Owner of the board', 'Chen');
-    expect(wordsOf(dialog())).toContain('Give the board to Chen?');
-    await press('Give the board');
+    await press('Board settings');
+    await fill(field('Board name'), 'Apps');
+    await choose('Board owner', 'Chen');
+    expect(wordsOf(dialog())).toContain('Transfer the board to Chen?');
+    await press('Transfer board');
     expect(sent(`PATCH ${AT}/app`)).toEqual([{ name: 'Apps' }, { owner: 'chen' }]);
-    await press('Take it down…');
-    expect(wordsOf(dialog())).toContain('gone for everybody');
-    await press('Take it down');
+    await press('Delete…');
+    expect(wordsOf(dialog())).toContain('deleted for everyone');
+    await press('Delete board');
     expect(sent(`DELETE ${AT}/app`)).toHaveLength(1);
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it('are only told to the others, until the owner has left', async () => {
     const { sent } = await openBoard(aView([]), { [`PATCH ${AT}/app`]: null });
-    await press('Settings of the board');
+    await press('Board settings');
     expect(wordsOf(dialog())).toContain('Members who can read acme/app');
-    expect(() => field('Name of the board')).toThrow();
+    expect(() => field('Board name')).toThrow();
     expect(() => control('Take it down…')).toThrow();
     const withBo = (now: Partial<BoardPerson>) => says(aView([], { people: [aPerson('ada'), aPerson('bo', { sees: false, ...now })] }));
     // The computer of Bo is off for some days.
     await withBo({});
-    expect(() => control('Take it over')).toThrow();
+    expect(() => control('Take over')).toThrow();
     await withBo({ gone: true });
-    expect(wordsOf(dialog())).toContain('Bo has left. Anybody can take the board over.');
+    expect(wordsOf(dialog())).toContain('Bo left the organization. Any member can take over.');
     expect(() => control('Take it down…')).toThrow();
-    await press('Take it over');
+    await press('Take over');
     expect(sent(`PATCH ${AT}/app`)).toEqual([{ owner: 'ada' }]);
   });
 });
@@ -448,7 +448,7 @@ describe('several boards', () => {
     shown.send('people', [{ id: 'bo', name: 'Bo', connected: true }]);
     await settle();
     expect(titles('Backlog')).toEqual(['a']);
-    await choose('Board', /^Boards of members/);
+    await choose('Board', /^Member boards/);
     expect(words()).toContain('All workspaces');
   });
 });

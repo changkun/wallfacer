@@ -166,7 +166,7 @@ describe('the account in the menu', () => {
     await menu({}, { 'GET /api/me': ada, 'POST /logout': new Refusal(500, 'The server failed.') });
     await press('Ada Lovelace. Personal');
     await press('Sign out', panel()!);
-    expect(useToastStore().toasts.map((t) => t.message)).toEqual(['You are still signed in. The server failed.']);
+    expect(useToastStore().toasts.map((t) => t.message)).toEqual(['You were not signed out. The server failed.']);
     expect(sentTo.href).toBe('');
   });
 

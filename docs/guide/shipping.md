@@ -153,7 +153,7 @@ The name is the one that git has for you. **Accepted-by: automation** means that
 
 It is off at first, because the lines carry the title of the task, and everybody who can read the repository sees them.
 
-**Activity**, a tab of the Shipping page, lists what is on the branch under the first release that has it: each change with who accepted it, and with signs for a test, a review and an [exception](rules.md#doing-it-anyway). A press on one opens its changes. You can narrow it to what was accepted without a person, was not tested, has an exception, or is not recorded. The last are commits from before, those that somebody made by hand, and those that Wallfacer makes when a spec is complete.
+**Activity**, a tab of the Shipping page, lists what is on the branch under the first release that has it: each change with who accepted it, and with signs for a test, a review and an [exception](rules.md#bypassing-a-rule). A press on one opens its changes. You can narrow it to what was accepted without a person, was not tested, has an exception, or is not recorded. The last are commits from before, those that somebody made by hand, and those that Wallfacer makes when a spec is complete.
 
 This is in git and nowhere else, so whoever can read the repository can read it, and nobody else. If GitHub squashes a pull request, it writes its own commit message and the lines may be missing there. The text of the pull request has them.
 

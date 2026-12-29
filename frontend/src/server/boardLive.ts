@@ -39,7 +39,7 @@ export function useBoardLive(org: string, id: MaybeRefOrGetter<string>, onGone: 
     onRefused: (status) => {
       if (status === 401) void profile.loaded.reload();
       if (status === 404) onGone();
-      error.value = 'It is tried again in a moment.';
+      error.value = 'Retrying in a moment.';
       loading.value = false;
     },
   });

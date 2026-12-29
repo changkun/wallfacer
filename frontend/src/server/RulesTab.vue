@@ -33,7 +33,7 @@ const saving = useAction(async () => {
   await profile.ask('PUT /api/o/{org}/rules', { org: props.org, body: { number: draft.value!.number, rules: tidy(written.value) } });
   await answer.reload();
   draft.value = null;
-}, { failed: 'The rules were not changed.' });
+}, { failed: 'The rules were not saved.' });
 
 </script>
 
@@ -42,23 +42,22 @@ const saving = useAction(async () => {
     <LoadState :of="answer" failed="The rules could not be loaded.">
       <template #default="{ value }">
         <p v-if="owner" class="about lead">
-          Wallfacer holds the rules on the computers of the members, which keeps mistakes out. What nobody must be able to do, forbid at the host of the repository as well.
-          In the settings of a workspace each rule says whether GitHub holds it, too.
+          Rules are checked on each member's computer. To enforce them strictly, also protect the branch on GitHub or your Git host.
         </p>
         <template v-if="owner">
           <RulesForm :rules="written" @change="write" />
           <div v-if="isNew" class="card unsaved">
-            <span class="standing">Nobody follows your changes yet.</span>
+            <span class="standing">Unsaved changes</span>
             <button type="button" class="btn quiet" :disabled="saving.busy()" @click="draft = null">Discard</button>
-            <button type="button" class="btn" :disabled="saving.busy()" @click="saving.run()">Put in force</button>
+            <button type="button" class="btn" :disabled="saving.busy()" @click="saving.run()">Save rules</button>
           </div>
         </template>
         <SettingsCard v-else title="Rules">
           <template v-if="sentences(value.rules).length">
-            <p class="row row-help about">An owner has said this about {{ about(value.rules) }}. It holds on the board of each workspace with one of these repositories.</p>
+            <p class="row row-help about">Set by an owner for {{ about(value.rules) }}.</p>
             <RuleList :rules="value.rules" />
           </template>
-          <p v-else class="row row-help about">{{ organization }} has no rules.</p>
+          <p v-else class="row row-help about">No rules set.</p>
         </SettingsCard>
         <SpendingCard v-if="value.rules.repositories.length && !value.rules.spending_hidden" :org="org" :organization="organization" :owner="owner" />
         <RuledComputers v-if="value.number" :computers="value.computers" :all="owner" />

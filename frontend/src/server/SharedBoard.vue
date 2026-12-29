@@ -40,15 +40,15 @@ const close = () => router.replace({ query: { board: props.id } });
       <InBar place="tools" :off="barIsTight">
         <div class="team__bar">
           <slot />
-          <AppSelect v-model="asked" :options="choices" aria-label="Whose tasks" small />
-          <button type="button" class="icon-btn" title="Settings of the board" aria-label="Settings of the board" @click="settings = true"><AppIcon name="settings" /></button>
+          <AppSelect v-model="asked" :options="choices" aria-label="Assignee" small />
+          <button type="button" class="icon-btn" title="Board settings" aria-label="Board settings" @click="settings = true"><AppIcon name="settings" /></button>
         </div>
       </InBar>
       <TeamColumns class="team__board" :board="value" :whose="whose" @write="writing = true" />
     </div>
     <TeamTask v-if="openId" :id="openId" :key="openId" :board="value" @close="close" />
     <NewTeamTask :open="writing" :board="value" @close="writing = false" />
-    <AppDialog :open="settings" size="wide" title="Settings of the board" :description="value.view.board.name" @close="settings = false">
+    <AppDialog :open="settings" size="wide" title="Board settings" :description="value.view.board.name" @close="settings = false">
       <div class="card"><div class="rows"><BoardRows :board="value" @down="settings = false" /></div></div>
     </AppDialog>
   </LoadState>

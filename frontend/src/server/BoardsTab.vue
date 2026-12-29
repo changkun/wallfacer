@@ -31,7 +31,7 @@ const named = computed(() => route.query.board ?? (route.query.task ? SHOWN : un
 const offersShown = computed(() => named.value === SHOWN || !!shown.data.value?.workspaces.length);
 const choices = computed(() => [
   ...[...boards.data.value ?? []].sort((a, b) => a.name.localeCompare(b.name)).map((b) => ({ value: b.id, label: b.name, hint: b.repositories.map(shortRepository).join(', ') })),
-  ...(offersShown.value ? [{ value: SHOWN, label: 'Boards of members', hint: 'What members show of their own' }] : []),
+  ...(offersShown.value ? [{ value: SHOWN, label: 'Member boards', hint: 'Read only' }] : []),
 ]);
 const chosen = computed(() => (choices.value.find((c) => c.value === named.value) ?? choices.value[0])?.value ?? '');
 const choose = (board: string) => router.replace({ query: { board } });
@@ -39,15 +39,14 @@ const choose = (board: string) => router.replace({ query: { board } });
 
 <template>
   <LoadState :of="boards" failed="The boards could not be loaded.">
-    <LoadState v-if="!chosen || chosen === SHOWN" v-slot="{ value }" :of="shown" failed="The boards of the members could not be loaded.">
+    <LoadState v-if="!chosen || chosen === SHOWN" v-slot="{ value }" :of="shown" failed="The member boards could not be loaded.">
       <ShownBoard v-if="chosen" :org="org" :organization="organization" :team="value">
         <AppSelect v-if="choices.length > 1" :model-value="chosen" :options="choices" aria-label="Board" small @update:model-value="choose" />
       </ShownBoard>
       <div v-else class="team-none">
-        <p>There is no board here that you can see.</p>
+        <p>No boards yet.</p>
         <p class="team-none__how">
-          A board is for the members who can read its repositories. To connect your computer, open Settings › Organizations in Wallfacer on it, and enter <code>{{ address }}</code>. You see the boards whose repositories are in a workspace on it.
-          To share your own, open the settings of its workspace and press “Share…” there.
+          To connect a computer, open Settings › Organizations in Wallfacer on it, and enter <code>{{ address }}</code>. Then share a board in the settings of its workspace.
         </p>
       </div>
     </LoadState>

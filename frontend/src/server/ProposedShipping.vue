@@ -29,7 +29,7 @@ const proposing = useAction(async (shipping: Shipping | null) => {
   await profile.ask('PUT /api/o/{org}/shipping', { org: props.org, body: { shipping } });
   await answer.reload();
   draft.value = kept;
-}, { failed: 'The suggestion was not changed.' });
+}, { failed: 'The suggestion was not saved.' });
 </script>
 
 <template>
@@ -42,21 +42,21 @@ const proposing = useAction(async (shipping: Shipping | null) => {
           </div>
         </div>
         <p class="row row-help about">
-          Suggested to members in workspaces with a board of the team. Nothing changes until they use it. Commands run on their computers.
+          Members see this on the Shipping page of workspaces with a team board, and choose whether to use it.
         </p>
       </template>
       <div v-else-if="proposed" class="row">
         <div class="row-main">
           <ShipFlow :shipping="proposed" :of="organization" fixed />
-          <span class="row-help">Suggested on the page Shipping of each workspace with a board of the team.</span>
+          <span class="row-help">Available on the Shipping page of workspaces with a team board.</span>
         </div>
       </div>
-      <p v-else class="row row-help about">{{ organization }} suggests no setup.</p>
+      <p v-else class="row row-help about">No suggestion yet.</p>
     </LoadState>
     <template v-if="owner && answer.data.value" #foot>
-      <span class="standing">{{ !proposed ? 'Not suggested' : isNew ? 'Changed, not suggested yet' : 'Suggested to members' }}</span>
-      <button v-if="proposed" type="button" class="btn quiet" :disabled="proposing.busy()" @click="proposing.run(null)">Stop suggesting it</button>
-      <button v-if="isNew" type="button" class="btn quiet lead" :disabled="proposing.busy()" @click="proposing.run(written)">Suggest it</button>
+      <span class="standing">{{ !proposed ? 'Not suggested' : isNew ? 'Unsaved changes' : 'Suggested to members' }}</span>
+      <button v-if="proposed" type="button" class="btn quiet" :disabled="proposing.busy()" @click="proposing.run(null)">Remove</button>
+      <button v-if="isNew" type="button" class="btn quiet lead" :disabled="proposing.busy()" @click="proposing.run(written)">Suggest to members</button>
     </template>
   </SettingsCard>
 </template>

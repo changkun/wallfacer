@@ -118,7 +118,7 @@ describe('the settings of a workspace', () => {
     const dialog = await settings('one');
     expect(dialog.textContent).toContain('Rules of Acme');
     expect([...dialog.querySelectorAll('.rule-list li')].map(wordsOf)).toEqual([
-      expect.stringMatching(/^Work lands by a pull request, without exception ?Work in app lands by a pull request, in place of what is chosen under Shipping\.$/), 'Each commit says who accepted it',
+      expect.stringMatching(/^Work lands with a pull request \(no exceptions\) ?Work in app lands by a pull request, in place of what is chosen under Shipping\.$/), 'Commits record who accepted the work',
     ]);
   });
 
@@ -126,15 +126,15 @@ describe('the settings of a workspace', () => {
     underRules({ land: 'pull', review: 'person', owners_release: true, recorded: true });
     const dialog = await settings('one', { holders: { land: 'host', review: 'wallfacer', release: 'unknown' } });
     expect([...dialog.querySelectorAll('.rule-list li')].map((li) => li.querySelector('.row-help')?.textContent)).toEqual([
-      'GitHub holds it, too.', 'Only Wallfacer holds it. On GitHub people can do otherwise.', 'Whether GitHub holds it, too, is not known.', undefined,
+      'Also enforced on GitHub.', 'Not enforced on GitHub.', 'GitHub settings unknown.', undefined,
     ]);
   });
 
   it('say so when that cannot be loaded, and still have the rules', async () => {
     underRules({ land: 'pull' });
     const dialog = await settings('one', new Refusal(500, 'The server is busy.'));
-    expect(dialog.textContent).toContain('Work lands by a pull request');
-    expect(alerts().join()).toContain('Whether GitHub holds them, too, could not be loaded. The server is busy.');
+    expect(dialog.textContent).toContain('Work lands with a pull request');
+    expect(alerts().join()).toContain('The GitHub settings could not be loaded. The server is busy.');
   });
 
   it('do not have them for another workspace than the one that is open', async () => {

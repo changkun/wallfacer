@@ -37,7 +37,7 @@ it('makes a new organization for somebody who is in none', async () => {
     },
     'GET /api/o/choir/members': [], 'GET /api/o/choir/invitations': [],
   });
-  expect(words()).toContain('You are in no organization');
+  expect(words()).toContain('No organization yet');
   await press('New organization…');
   await fill(document.querySelector('[role="alertdialog"] input')!, 'Choir');
   await press('Create');
@@ -147,13 +147,13 @@ it('shows the link of an invitation when it is made, and until it is withdrawn',
     'POST /api/o/acme/invitations': () => { open_ = [INVITATION]; return { ...INVITATION, link: LINK }; },
     'DELETE /api/o/acme/invitations/i1': () => { open_ = []; return null; },
   });
-  expect(words()).toContain('Nobody is invited.');
-  await press('New link');
-  expect(textIn(field('Link of the invitation'))).toBe(LINK);
-  expect(words()).toContain('Link by Ada');
-  await press('Withdraw');
-  expect(() => field('Link of the invitation')).toThrow();
-  expect(words()).toContain('Nobody is invited.');
+  expect(words()).toContain('No open invitations.');
+  await press('Create link');
+  expect(textIn(field('Invitation link'))).toBe(LINK);
+  expect(words()).toContain('Created by Ada');
+  await press('Revoke');
+  expect(() => field('Invitation link')).toThrow();
+  expect(words()).toContain('No open invitations.');
 });
 
 it('opens an invitation and joins', async () => {
@@ -163,7 +163,7 @@ it('opens an invitation and joins', async () => {
     'GET /api/invitations/SECRET': INVITATION,
     'POST /api/invitations/SECRET': () => { me = ADA; return { organization: 'acme' }; },
   });
-  expect(words()).toContain('Ada invites you to the organization Acme.');
+  expect(words()).toContain('Ada invited you to Acme.');
   expect(sent('POST /api/invitations/SECRET')).toHaveLength(0);
   await press('Join as Ada');
   expect(at()).toBe('/o/acme');

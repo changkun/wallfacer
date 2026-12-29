@@ -10,7 +10,7 @@ export type Excused<B extends object = object> = B & { anyway?: RuleExcuse[] };
 /** Asks why a rule does not count this once, and answers null when the person changes their mind. */
 export async function excuse(rule: RuleName, title: string, message: string): Promise<RuleExcuse | null> {
   const reason = await useDialogStore().prompt({
-    title, message: `${message}\n\nSay why the rule does not count this once. Your reason is written into the commit.`, placeholder: 'The site is down', confirmLabel: 'Do it anyway',
+    title, message: `${message}\n\nEnter a reason. It is recorded in the commit.`, placeholder: 'The site is down', confirmLabel: 'Bypass rule',
   });
   return reason === null ? null : { rule, reason };
 }
@@ -21,7 +21,7 @@ export async function orAnyway<T, B extends object>(send: (body: Excused<B>) => 
     return await send(body);
   } catch (e) {
     if (!(e instanceof ApiError) || !e.details.excusable) throw e;
-    const said = await excuse(e.details.rule as RuleName, 'Do it anyway?', typeof e.details.why === 'string' ? e.details.why : e.message);
+    const said = await excuse(e.details.rule as RuleName, 'Bypass this rule?', typeof e.details.why === 'string' ? e.details.why : e.message);
     if (!said) throw new Dropped();
     return orAnyway(send, { ...body, anyway: [...(body.anyway ?? []), said] });
   }

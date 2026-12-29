@@ -9,7 +9,7 @@ type Computer = OrganizationRules['computers'][number];
 defineProps<{ computers: Computer[]; /** They are those of everybody, and not only one's own. */ all: boolean }>();
 const now = useNow();
 
-const stateOf = (c: Computer) => (c.current ? 'Has the rules' : c.version ? 'Has earlier rules' : 'Does not know the rules');
+const stateOf = (c: Computer) => (c.current ? 'Up to date' : c.version ? 'Outdated rules' : 'No rules');
 </script>
 
 <template>
@@ -19,13 +19,13 @@ const stateOf = (c: Computer) => (c.current ? 'Has the rules' : c.version ? 'Has
         <span class="row-title">{{ c.name }}<span v-if="all" class="row-help"> · {{ c.person }}</span></span>
         <span class="row-help">
           <template v-if="c.version">Wallfacer {{ c.version }}</template>
-          <template v-else>Its Wallfacer is too old for rules, or has not connected since there are some</template>
-          · <span :title="dateTime(c.seen, now)">connected {{ ago(c.seen, now) }}</span>
+          <template v-else>Update Wallfacer there, or reconnect it, to apply the rules</template>
+          · <span :title="dateTime(c.seen, now)">last seen {{ ago(c.seen, now) }}</span>
         </span>
       </div>
       <span class="row-end row-help" :class="{ behind: !c.current }">{{ stateOf(c) }}</span>
     </div>
-    <p v-if="!computers.length" class="row row-help none">No computer is connected to this organization.</p>
+    <p v-if="!computers.length" class="row row-help none">No computers connected.</p>
   </SettingsCard>
 </template>
 

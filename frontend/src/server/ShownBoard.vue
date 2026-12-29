@@ -32,7 +32,7 @@ const EVERY = '';
 const askedPerson = ref(EVERY);
 const askedWorkspace = ref(EVERY);
 const personChoices = computed(() => [
-  { value: EVERY, label: 'Everybody' },
+  { value: EVERY, label: 'Everyone' },
   ...people.value.map((p) => ({ value: p.id, label: p.name, hint: p.connected ? undefined : 'Not connected' })),
 ]);
 const workspaceChoices = computed(() => [
@@ -84,11 +84,11 @@ const away = computed(() => {
     <InBar place="tools" :off="barIsTight">
       <div class="team__bar">
         <slot />
-        <AppSelect v-model="askedPerson" :options="personChoices" aria-label="Whose tasks" small />
+        <AppSelect v-model="askedPerson" :options="personChoices" aria-label="Assignee" small />
         <AppSelect v-model="askedWorkspace" :options="workspaceChoices" aria-label="Workspace" small />
       </div>
     </InBar>
-    <p v-if="away" class="team__away" title="What they work on is not here, because no computer of theirs is connected">Not connected: {{ away }}</p>
+    <p v-if="away" class="team__away" title="Their tasks appear when one of their computers is connected">Not connected: {{ away }}</p>
     <EmptyPage v-if="columns.every((c) => !c.all.length)" class="team__empty" line="No tasks yet" />
     <BoardFrame v-else class="team__board" :columns="columns" :order="order">
       <BoardColumn v-for="c in columns" :key="c.id" :of="c" :filtered="!!person || !!workspace" :folded="c.folded" @open="open(c.id)">

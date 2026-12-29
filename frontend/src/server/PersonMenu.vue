@@ -31,7 +31,7 @@ const opening = useAction(async (organization: string) => {
   await profile.loaded.reload();
 }, { failed: 'The organization was not opened.' });
 const newOrganization = useNewOrganization();
-const leaving = useAction(() => profile.signOut(), { failed: 'You are still signed in.' });
+const leaving = useAction(() => profile.signOut(), { failed: 'You were not signed out.' });
 
 function select(id: string) {
   if (id === 'new') void newOrganization();

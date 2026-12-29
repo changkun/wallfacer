@@ -41,7 +41,7 @@ export function useShownBoard(org: string): Resource<Team> {
     // Signed out, or no longer a member: the profile says which, and the page follows it.
     onRefused: (status) => {
       if (status === 401 || status === 404) void profile.loaded.reload();
-      error.value = 'It is tried again in a moment.';
+      error.value = 'Retrying in a moment.';
       loading.value = false;
     },
   });

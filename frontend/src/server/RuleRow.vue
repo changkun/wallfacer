@@ -6,7 +6,7 @@ import AppSelect from '../ui/AppSelect.vue';
 defineProps<{ title: string; help?: string; /** Whether somebody can do it anyway. Absent when that is not to be asked. */ exceptions?: 'ask' | 'firm' }>();
 const emit = defineEmits<{ firm: [boolean] }>();
 
-const EXCEPTIONS = [{ value: 'ask', label: 'A person can do it anyway, with a reason' }, { value: 'firm', label: 'Without exception' }];
+const EXCEPTIONS = [{ value: 'ask', label: 'Can be bypassed with a reason' }, { value: 'firm', label: 'No exceptions' }];
 </script>
 
 <template>

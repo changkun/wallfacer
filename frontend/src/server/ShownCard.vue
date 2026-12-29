@@ -34,7 +34,7 @@ const notes = computed<Note[]>(() => {
   return underState([
     ...(['committing', 'failed', 'cancelled'].includes(status) ? [{ text: label, tone }] : []),
     ...(waits ? [{ text: waits, tone: 'warn' as const }] : []),
-    ...(last ? [{ text: `New message from ${last.person ? last.name || 'somebody' : props.of.person.name}`, tone: 'warn' as const }]
+    ...(last ? [{ text: `New message from ${last.person ? last.name || 'someone' : props.of.person.name}`, tone: 'warn' as const }]
       : remarks.length ? [{ text: plural(remarks.length, 'message'), tone: 'neutral' as const }] : []),
   ], status);
 });

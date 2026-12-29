@@ -24,13 +24,13 @@ async function spending(org: 'acme' | 'chess', rules: Partial<TeamRules>, answer
   });
 }
 const card = (name: string) => document.querySelector(`[aria-label="${name}"]`);
-const rows = () => [...card('What members spend')!.querySelectorAll('.row')].map(wordsOf);
+const rows = () => [...card('Member spending')!.querySelectorAll('.row')].map(wordsOf);
 
 it('is told to an owner by name, with the sum, for each month', async () => {
   await spending('acme', {}, { month: '2026-12', members });
   expect(rows()).toEqual([
-    'Ada3.4M tokens, 200k of them without a cost$42.10', 'Bo1.2k tokens$205.00', 'Cy900 tokensCost not reported',
-    'Together3.4M tokens, 201k of them without a cost$247.10',
+    'Ada3.4M tokens, 200k without a cost$42.10', 'Bo1.2k tokens$205.00', 'Cy900 tokensCost not reported',
+    'Total3.4M tokens, 201k without a cost$247.10',
   ]);
   await press('Month');
   expect([...document.querySelectorAll('[role=option]')].map(wordsOf)).toEqual(['December 2026', 'November 2026']);
@@ -40,26 +40,26 @@ it('is told to an owner by name, with the sum, for each month', async () => {
 
 it('says when nothing was spent', async () => {
   await spending('acme', {}, { month: '2027-01', members: [] });
-  expect(card('What members spend')!.textContent).toMatch(/January 2027.*Nothing has been spent in this month\./);
+  expect(card('Member spending')!.textContent).toMatch(/January 2027.*No spending in this month\./);
 });
 
 it('says when it could not be loaded', async () => {
   await spending('acme', {}, new Refusal(500, 'The server is busy.'));
-  expect(alerts().join()).toContain('What was spent could not be loaded. The server is busy.');
+  expect(alerts().join()).toContain('The spending could not be loaded. The server is busy.');
 });
 
 it('is told to a member of themselves, and that the owners see it', async () => {
   await spending('chess', {}, { month: '2026-12', members: members.slice(1, 2) });
-  expect(card('What you spend')!.textContent).toContain('$205.00');
-  expect(words()).toContain('The owners of Chess club see these numbers as well, and nothing of which work it was.');
+  expect(card('Your spending')!.textContent).toContain('$205.00');
+  expect(words()).toContain('Owners of Chess club can see these numbers.');
 });
 
 it('is not there once an owner has it that nobody is told', async () => {
   const server = await spending('acme', {}, { month: '2026-12', members });
-  await press('Owners see what each member spends');
-  expect(words()).toContain('what they have said is deleted');
-  expect(card('What members spend')).not.toBeNull();
-  await press('Put in force');
+  await press('Show member spending to owners');
+  expect(words()).toContain('past data is deleted');
+  expect(card('Member spending')).not.toBeNull();
+  await press('Save rules');
   expect((server.sent('PUT /api/o/acme/rules') as RulesChange[])[0].rules.spending_hidden).toBe(true);
-  expect(card('What members spend')).toBeNull();
+  expect(card('Member spending')).toBeNull();
 });

@@ -13,7 +13,7 @@ const all = computed(() => sentences(props.rules));
   <ul class="rule-list">
     <li v-for="s in all" :key="s.rule" class="row">
       <span class="row-main">
-        <span class="row-title">{{ s.text }}{{ s.firm ? ', without exception' : '' }}</span>
+        <span class="row-title">{{ s.text }}{{ s.firm ? ' (no exceptions)' : '' }}</span>
         <span v-if="notes?.[s.rule]" class="row-help">{{ notes[s.rule] }}</span>
       </span>
     </li>
