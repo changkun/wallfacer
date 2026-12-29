@@ -89,7 +89,7 @@ describe('the rail', () => {
     serve({ 'GET /git/status': [] });
     openWorkspace();
     useTaskStore().replace([aTask({ id: 'a', title: 'Greet', status: 'in_progress', steps: [{ name: 'Implementation' } as never] })]);
-    const work = () => [...document.querySelectorAll<HTMLElement>('.rail-presence-item')].map((a) => a.title);
+    const work = () => [...document.querySelectorAll<HTMLElement>('.running__row')].map((a) => a.title);
     const Shell = { components: { AppRail, RouterView }, template: '<AppRail :collapsed="false" /><RouterView />' };
     const { router } = await show(Shell, { pinia, at: '/plan', routes: [{ path: '/board', component: BoardPage }, { path: '/:rest(.*)*', component: { template: '<div />' } }] });
     expect(work()).toEqual(['Greet\nImplementation']);
@@ -116,7 +116,7 @@ describe('the rail', () => {
     useConfigStore().server = settingsWith();
     useTaskStore().replace([task('a', 'in_progress'), task('b', 'waiting')]);
     const { host, router } = await rail({ collapsed: true }, '/plan');
-    const work = [...host.querySelectorAll<HTMLElement>('.rail-presence-item')];
+    const work = [...host.querySelectorAll<HTMLElement>('.running__row')];
     expect(work.map((a) => a.title)).toEqual(['a\nClaude']);
     work[0].click();
     await settle();
