@@ -184,6 +184,9 @@ before you merge it.
 - **You can give an agent files.** Drop them on any text or paste a screenshot, up to 20 files
   of 25 MB each. They get into no commit.
 
+- **The numbers beside Board and Shipping count only what waits for you**, on every device.
+  That of the board had running tasks as well.
+
 - **View arranges the board** as columns, a list or lanes, and groups and orders the tasks.
   **Trash** is beside **Archived**, below the last finished task.
 
@@ -379,13 +382,15 @@ before you merge it.
 
 ### Chat and search
 
-- **An empty chat has ways to begin** that fit your project. They are also commands:
-  `/explain`, `/find-bug`, `/next`, `/review` and `/begin`.
+- **A new chat begins with what waits for you**: each task with the reason and the next step as
+  a button. While there is none, it has ways to begin that fit your project. They are also
+  commands: `/explain`, `/find-bug`, `/next`, `/review` and `/begin`.
 
 - **An answer can propose tasks.** **Start** below it makes one and starts it, and the line
   then shows its state.
 
-- **`Cmd+K` also finds notes, events, files, agents and workflows.**
+- **`Cmd+K` also finds notes, events, files, agents and workflows.** What contains your words
+  comes first, with the words marked.
 
 ### Agents and workflows
 
@@ -460,8 +465,12 @@ before you merge it.
   own network or over Tailscale, and shuts a device out again. See
   [Devices](https://github.com/changkun/wallfacer/blob/main/docs/guide/other-devices.md).
 
-- **Chat, Board, Plan and Shipping are in a bar at the bottom**, and **More** has the other
-  pages. Each page fits the phone.
+- **Chat, Board, Plan and Shipping are in a bar at the bottom.** **More** has the other pages,
+  what runs, your branches, your workspaces and the search.
+
+- **Each page fits the phone.** Describe a feature at the foot of Plan, and an agent makes a
+  spec of it; ask about a file or have a drawing changed in the same way. A comment on a spec
+  opens below its line.
 
 ### Look
 
@@ -506,6 +515,10 @@ before you merge it.
   the keys. See [Backup](https://github.com/changkun/wallfacer/blob/main/docs/guide/backup.md).
 
 ### Starting and stopping
+
+- **Without a workspace, the first page shows the project that you started Wallfacer in**, with
+  its branch. One press opens it, and if your account is connected, an agent looks through it
+  and proposes three tasks.
 
 - **When Wallfacer runs already, `wallfacer run` opens it** in the browser. Before, a second
   one began on another port, and both wrote over the same tasks.
