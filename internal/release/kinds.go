@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // A KindCount is how many commits are of one kind.
@@ -30,6 +32,36 @@ func KindOf(subject string) string {
 		return ""
 	}
 	return strings.ToLower(m[1])
+}
+
+// The words for kinds that are in use everywhere. Others, such as the parts of the code, are a
+// matter of the repository and say nothing about its users.
+var (
+	features     = []string{"feat", "feature"}
+	forUsers     = []string{"fix", "perf", "revert"}
+	housekeeping = []string{"docs", "doc", "test", "tests", "refactor", "chore", "build", "ci", "style", "deps"}
+)
+
+// IsFeature reports whether commits of a kind bring something new.
+func IsFeature(kind string) bool { return slices.Contains(features, kind) }
+
+// IsHousekeeping reports whether commits of a kind change nothing for those who use the software.
+func IsHousekeeping(kind string) bool { return slices.Contains(housekeeping, kind) }
+
+var afterKind = regexp.MustCompile(`^([\p{L}\d]+)(?:\([^()]*\))?!?: +(.+)$`)
+
+// Sentence returns what a subject says without the word for its kind, where that is in use
+// everywhere: "fix(cli): count the empty lines" is "Count the empty lines".
+func Sentence(subject string) string {
+	m := afterKind.FindStringSubmatch(subject)
+	if m == nil {
+		return subject
+	}
+	if kind := strings.ToLower(m[1]); !IsFeature(kind) && !IsHousekeeping(kind) && !slices.Contains(forUsers, kind) {
+		return subject
+	}
+	first, size := utf8.DecodeRuneInString(m[2])
+	return string(unicode.ToUpper(first)) + m[2][size:]
 }
 
 var broken = regexp.MustCompile(`(?m)^BREAKING[ -]CHANGE: `)

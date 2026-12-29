@@ -190,7 +190,7 @@ func kindOf(commits []release.Commit) string {
 	kind := ""
 	for _, c := range commits {
 		switch k := release.KindOf(c.Subject); {
-		case k == "feat" || k == "feature":
+		case release.IsFeature(k):
 			return k
 		case kind == "":
 			kind = k
