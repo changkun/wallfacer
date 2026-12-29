@@ -287,8 +287,8 @@ describe('text can be read on every surface of every palette', () => {
 
 // ---- 4. one source -----------------------------------------------------------
 describe('what a component may set by itself', () => {
-  // A frame around every small control makes a form of each page.
-  it('a small button is words or ink, never a frame', () => {
+  // `quiet lead` is the one small button with a hairline, so that all of them look the same.
+  it('a small button is ink, a hairline or words, by one class each', () => {
     const framed = walk(resolve(root, 'src'), '.vue').map(rel).filter((f) => /\bbtn (sm ghost|ghost sm)\b/.test(read(f)));
     expect(framed).toEqual([]);
   });

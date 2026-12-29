@@ -83,7 +83,7 @@ const disconnecting = useAction(async () => { await forget(); after.value = 'dis
             <span v-else-if="!now.available" class="row-help">Needs a GitHub app</span>
           </span>
           <span v-if="now.available" class="row-end">
-            <button type="button" class="btn ghost sm" :aria-label="`${now.ended ? 'Reconnect' : 'Connect'} GitHub`" :disabled="connecting.busy()" @click="connecting.run()">{{ now.ended ? 'Reconnect' : 'Connect' }}</button>
+            <button type="button" class="btn quiet lead" :aria-label="`${now.ended ? 'Reconnect' : 'Connect'} GitHub`" :disabled="connecting.busy()" @click="connecting.run()">{{ now.ended ? 'Reconnect' : 'Connect' }}</button>
           </span>
         </div>
         <GithubApp :app="now.app" @saved="show" />
