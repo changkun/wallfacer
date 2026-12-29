@@ -129,7 +129,7 @@ You can also write to the agent of a task, whether it works, waits, has failed o
 
 Press **Merge** on a task that waits, and its work goes into its branch: the one that was checked out in your folder when the task started. Tasks for the same repository are merged one after the other, in the order in which you pressed it. The card says "2nd for main" while the task waits for its turn, and then what is done with it, such as "Rebasing" or "Checking".
 
-How work is merged is a choice of the workspace: on this computer only, by a push to the remote, or by a pull request. [Shipping](shipping.md) explains them. A workspace can also have [hooks](workspaces.md#hooks), which are commands that must pass first, such as `make check`. They run on the work together with everything that was merged before it.
+How work is merged is a choice of the workspace: on this computer only, by a push to the remote, or by a pull request. [Shipping](shipping.md) explains them. A workspace can also have [hooks](workspaces.md#hooks), which must pass first, such as the command `make check`. They run on the work together with everything that was merged before it.
 
 Work that waits to be merged is not lost and does not fail. If it cannot be merged, the others go on, and:
 
@@ -207,7 +207,7 @@ A task in the backlog has only **Overview** and **Activity**.
 
 ### Checks
 
-**Checks**, in the overview, has a line for everything that was checked: each requirement, the test and the review. What came of it is at the end of the line. Press a line to see what there is for it.
+**Checks**, in the overview, has a line for everything that was checked: each requirement, each [hook](workspaces.md#hooks), the test and the review. What came of it is at the end of the line. Press a line to see what there is for it.
 
 An agent that has changed files shows how it checked each requirement: those that you have written, those under the heading "Acceptance" of the spec, and what the agent has found in the text of the task and your messages.
 
@@ -222,6 +222,8 @@ An agent that has changed files shows how it checked each requirement: those tha
 These lines have a grey mark, because they come from the agent. Wallfacer checks that something was handed in for each requirement, not that it is right. If something is missing when the agent is done, Wallfacer asks for it once. What is still missing is **Not checked**, and the card of the waiting task has "2 not checked". [Automation](automation.md#merging) never accepts such a task. You can accept it all the same, or write to the agent what it should check.
 
 An agent sees your app only if it can start it. It is given the start commands of the [preview](preview.md). The pictures and outputs stay on this computer and are never part of the commit. Only the last ones are kept.
+
+A hook has its command or its name, and **Passed**, **Failed**, **Could not run** or **Stopped**. Its line opens to the output, also while it runs, or to what its agent has found. **Run again** runs this hook once more while the task waits. If one has not passed, the card has it too, for example "make test failed".
 
 ### Writing to the agent
 

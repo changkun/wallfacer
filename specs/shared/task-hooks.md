@@ -280,13 +280,14 @@ An agent is a program of the same user; nothing here is a wall against one.
 ```go
 type HookRun struct { // in Task.Hooks: the last run of each hook in each folder, at most 40
 	ID, Name       string
+	Kind           hooks.Kind        // command, instruction, later review
 	Moment         hooks.Moment
 	Of             string            // hash of what ran, to find it again
 	Folder         string            // empty for an instruction
 	Trees          map[string]string // by folder, when it began
 	Since          int               // changes of others that the work was put on afterwards
 	Outcome        Outcome           // empty while it runs; passed, failed, impossible, stopped
-	Round, Turn    int               // Turn: that of the agent, for an instruction
+	Answers        []HookAnswer      // Turn, Model and Outcome of each agent; none for a command
 	Started, Ended time.Time
 }
 ```
@@ -299,8 +300,9 @@ type HookRun struct { // in Task.Hooks: the last run of each hook in each folder
 | `PUT /api/workspaces/{id}` | Takes `hooks` and `hooks_of` too |
 | `GET …/hooks`, `GET …/hooks/proposals` | For each repository the list that counts, where it is from, whether it is confirmed; what its files suggest |
 | `PUT …/hooks/trust` | `{folder, hash, answer}`; 409 when the file is another one by now |
-| `POST …/tasks/{id}/hooks` | `{moment}` or `{review: true}`: run it now. In place of `…/test` and `…/review` |
-| `GET …/tasks/{id}/hooks/{run}/output` | The output, once the run has ended; from step 3 on it follows while it runs |
+| `POST …/tasks/{id}/hooks/{run}/again` | Run a hook again that ran at `done`, while the task waits |
+| `POST …/tasks/{id}/hooks` | `{review: true}`: run it now. In place of `…/test` and `…/review` |
+| `GET …/tasks/{id}/hooks/{run}/output` | The output, followed while the hook runs; `?answer=` for one of several agents |
 | `GET …/tasks/{id}/evidence`, `…/evidence/{file}` | The list, and a picture |
 
 Runs of `released` belong to no task. The workspace keeps the last 50, and Shipping shows them at the release.
@@ -391,7 +393,7 @@ request.
 |---|---|---|
 | 1. The base (done) | `internal/hooks`, `HookRun`, output files; commands at `landing` in place of `Check`; the section *Hooks* with this row | |
 | 2. `made` (done) | In place of `Prepare`; `Again`; copies that were put away; the proposals for `made` | 1 |
-| 3. `done` | Commands and instructions, rounds, the message to the agent, *Checks* in the open task and on the card | 1 |
+| 3. `done` (done) | Commands and instructions, rounds, the message to the agent, *Checks* in the open task and on the card; instructions at `landing` too. *Run again* is at each hook and not in the head. The proposals for `done` and `landing` are open | 1 |
 | 4. Evidence | Done. Template, folder and the way for Cursor, storage, *Requirements*, the field of the form | |
 | 5. Review | The hook, the rule, *Submit*; Testing goes with its switches, routes and settings; the page Agents, Settings › Models | 3, 4 |
 | 6. Repositories | The file, confirmation, waiting in automation and in the line, the proposal of an organization | 1 |
