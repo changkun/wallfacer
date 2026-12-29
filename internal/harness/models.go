@@ -18,7 +18,7 @@ type Model struct {
 	ID    string `json:"id"` // what is stored when it is chosen
 	Label string `json:"label"`
 	// Older is a certain version, for who does not want the newest of its kind.
-	Older bool `json:"older,omitempty"`
+	Older bool `json:"older,omitzero"`
 }
 
 // models lists the newest of each kind and then certain versions, each by its ID and label.
