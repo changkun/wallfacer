@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { alerts, connection, gone, openWorkspace, press, Refusal, serve, settle, show, stores, type Answer } from '../../tests/page';
+import { alerts, connection, gone, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, wordsOf, type Answer } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import type { TaskPage } from '../api/types';
 import { useTaskStore } from '../stores/tasks';
+import { useUiStore } from '../stores/ui';
 import Toaster from '../ui/Toaster.vue';
 import ArchivedTasks from './ArchivedTasks.vue';
 import { useBoardStore } from './board';
@@ -87,18 +88,28 @@ describe('the archive', () => {
   });
 });
 
+describe('what is over', () => {
+  it('is in one place: the trash is opened beside the archive', async () => {
+    await show(ArchivedTasks, { pinia });
+    expect([...document.querySelectorAll('button')].map(wordsOf)).toEqual(['Archived', 'Trash']);
+    await press('Trash');
+    expect(useUiStore().showTrash).toBe(true);
+  });
+});
+
 describe('the trash', () => {
   const day = 86_400_000;
   const at = (days: number) => new Date(Date.now() + days * day).toISOString();
 
-  it('says when a task was deleted and until when it is kept, and puts it back', async () => {
+  it('has one line for each task, with how long it is kept, and puts it back', async () => {
     let deleted = [{ ...aTask({ id: 'd', title: 'Greet', updated_at: at(-30) }), deleted_at: at(-2), purge_at: at(5.01) }];
     const server = serve({
       'GET /tasks/deleted': () => deleted,
       'PATCH /tasks/d': () => { deleted = []; return aTask({ id: 'd', title: 'Greet' }); },
     });
     await show({ components: { TrashDialog, Toaster }, template: '<TrashDialog open /><Toaster />' }, { pinia });
-    expect(says()).toMatch(/Greet\s*Permanently deleted in 5d/);
+    expect([...document.querySelectorAll('[role="dialog"] li')].map(textsIn)).toEqual(['Greet 5d left Restore']);
+    expect(document.querySelector<HTMLElement>('.row-meta')!.title).toMatch(/^Deleted .+\. Kept until .+/);
     await press('Restore “Greet”');
     expect(server.sent('PATCH /tasks/d')).toEqual([{ deleted: false }]);
     expect(says()).toContain('The trash is empty.');

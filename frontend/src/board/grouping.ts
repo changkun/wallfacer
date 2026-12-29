@@ -8,7 +8,7 @@ import { personOf, titleOf } from '../team/board';
 import { useTeamStore } from '../team/team';
 import { groupsOf as inGroups, type Column, type Group as GroupOf, type Head } from '../ui/groups';
 import { useBoardStore } from './board';
-import { COLUMNS, statusHead, type ColumnId } from './columns';
+import { COLUMNS, statusHead, TOGETHER, type ColumnId } from './columns';
 import { ordered } from './order';
 import { columnOf, type Placed } from './placed';
 import { orderTags } from './tagBadge';
@@ -17,8 +17,7 @@ import type { GroupBy } from './view';
 export type Group = GroupOf<Placed>;
 
 const STATUSES = Object.keys(COLUMNS) as ColumnId[];
-/** What wants the person first, where tasks of every state stand together. */
-const TOGETHER: ColumnId[] = ['waiting', 'progress', 'backlog', 'done'];
+const EVERYTHING: Head = { id: 'all', name: 'Tasks' };
 
 /** The tag that a task is grouped by: its first that is a label and no priority or impact. */
 export const labelTag = (tags: readonly string[]) => orderTags(tags).find((t) => t.kind === 'label')?.rawTag ?? '';
@@ -63,13 +62,14 @@ export function useGrouping() {
       case 'person': return personHead(card.team ? card.team.owner : people.value?.you ?? '');
       case 'tag': { const tag = labelTag(card.tags); return tag ? { id: tag, name: tag, tile: tag } : { id: '', name: 'No tag' }; }
       case 'model': return modelHead(card);
-      case 'none': return { id: 'all', name: 'Tasks' };
+      case 'none': return EVERYTHING;
     }
   }
   /** Those that are there also with nothing in them. */
   function always(by: GroupBy): Head[] {
     if (by === 'status') return STATUSES.filter((id) => id !== 'done' || board.view.finished !== 'none').map(statusHead);
     if (by === 'project') return projects.open.map((p) => projects.headOf(p.id));
+    if (by === 'none') return [EVERYTHING];
     return by === 'person' && people.value ? [personHead(people.value.you)] : [];
   }
 

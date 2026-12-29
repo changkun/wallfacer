@@ -5,6 +5,7 @@ import { computed } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
 import GroupHead from '../ui/GroupHead.vue';
 import { useTurned } from '../ui/groups';
+import ArchivedTasks from './ArchivedTasks.vue';
 import { useBoardStore } from './board';
 import BoardCards from './BoardCards.vue';
 import GroupControls from './GroupControls.vue';
@@ -38,6 +39,7 @@ const widths = computed(() => `repeat(${groups.value.length}, minmax(220px, 1fr)
         <div v-for="g in cellsOf(lane)" :key="g.id" class="lane__cell" data-board-column role="group" :aria-label="g.name"><BoardCards class="lane__cards" :cards="g.shown" :head="g" :lane="lane" :parts="parts" /></div>
       </div>
     </section>
+    <ArchivedTasks class="lanes__over" row />
   </div>
 </template>
 
@@ -74,6 +76,9 @@ const widths = computed(() => `repeat(${groups.value.length}, minmax(220px, 1fr)
 .lanes__controls {
   margin-left: auto;
   white-space: nowrap;
+}
+.lanes__over {
+  margin-top: 12px;
 }
 .lane + .lane {
   margin-top: 12px;

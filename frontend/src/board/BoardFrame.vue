@@ -1,39 +1,29 @@
 <script setup lang="ts">
-// The place for the columns of a board. Where there is no room for all, they stand side by
-// side and snap, and a phone shows one at a time below the names of all. A card that changes
-// its place or its column glides there; it is known by its attribute data-task.
-import { computed, ref, watch } from 'vue';
-import { bringIntoView, useGlide, vMarker } from '../ui/motion';
+// The place for the columns of a board. Where there is no room for all they go on at the side, and
+// on a phone they are the parts of one page. A card that changes its place or its column glides
+// there; it is known by its attribute data-task.
+import { computed, ref } from 'vue';
+import EmptyPage from '../ui/EmptyPage.vue';
+import { useGlide } from '../ui/motion';
 
 const props = defineProps<{
-  columns: { id: string; name: string; folded: boolean; shown: unknown[] }[];
+  columns: { folded: boolean }[];
   /** Changes with each change of the order of the cards. */
   order: string;
+  /** Stands in place of the parts where a phone has none. */
+  empty?: string;
 }>();
 
 const grid = ref<HTMLElement | null>(null);
 defineExpose(useGlide(grid, 'task', () => props.order));
 
 const widths = computed(() => props.columns.map((c) => (c.folded ? '44px' : 'minmax(236px, 1fr)')).join(' '));
-const inView = ref(0);
-function onScroll() {
-  const el = grid.value;
-  if (el) inView.value = Math.min(props.columns.length - 1, Math.round(el.scrollLeft / (el.scrollWidth / props.columns.length)));
-}
-function goTo(i: number) {
-  bringIntoView(grid.value?.children[i], { block: 'nearest', inline: 'start' });
-}
-
-const names = ref<HTMLElement | null>(null);
-watch(inView, (i) => bringIntoView(names.value?.children[i], { block: 'nearest', inline: 'center' }), { flush: 'post' });
 </script>
 
 <template>
-  <div class="board">
-    <nav ref="names" v-marker class="board__names" aria-label="Columns">
-      <button v-for="(c, i) in columns" :key="c.id" type="button" :aria-current="inView === i ? 'true' : undefined" class="tab" :class="{ on: inView === i }" @click="goTo(i)">{{ c.name }}<span class="count">{{ c.shown.length }}</span></button>
-    </nav>
-    <div ref="grid" class="board__columns" :style="{ '--columns': widths }" @scroll.passive="onScroll"><slot /></div>
+  <div ref="grid" class="board" :style="{ '--columns': widths }">
+    <EmptyPage v-if="!columns.length && empty" :line="empty" />
+    <slot />
   </div>
 </template>
 
@@ -41,12 +31,6 @@ watch(inView, (i) => bringIntoView(names.value?.children[i], { block: 'nearest',
 .board {
   flex: 1;
   min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-.board__columns {
-  flex: 1;
   min-height: 0;
   display: grid;
   grid-template-columns: var(--columns);
@@ -57,37 +41,12 @@ watch(inView, (i) => bringIntoView(names.value?.children[i], { block: 'nearest',
   overflow-x: auto;
   overscroll-behavior-y: contain;
 }
-.board__names {
-  display: none;
-}
 @media (max-width: 768px) {
-  .board__columns {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: 100%;
-    gap: calc(2 * var(--sp-3));
-    padding: 4px var(--sp-3) 0;
-    scroll-padding-inline: var(--sp-3);
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-  }
-  .board__columns > :slotted(*) {
-    scroll-snap-align: start;
-  }
-  .board__names {
-    display: flex;
-    flex: none;
-    gap: 2px;
-    margin: 0;
-    padding: 6px var(--sp-3) 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .board__names > button {
-    flex: 1 0 auto;
-    gap: 4px;
-    padding: 0 5px; /* what is left of the width is shared by all */
-    justify-content: center;
+  .board {
+    display: block;
+    padding: 0 var(--sp-3) calc(var(--sp-3) + var(--foot-room));
+    overflow: hidden auto;
+    scroll-padding: 40px 0 var(--foot-room);
   }
 }
 </style>

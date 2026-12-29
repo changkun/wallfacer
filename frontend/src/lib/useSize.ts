@@ -1,6 +1,6 @@
 // The size of an element without its border, as far as the browser says it, and
 // whether a condition on the window holds, both as they change.
-import { onBeforeUnmount, onMounted, reactive, ref, type Ref } from 'vue';
+import { onBeforeUnmount, onMounted, onScopeDispose, reactive, ref, type Ref } from 'vue';
 
 export function useSize(el: Ref<HTMLElement | null>): { width: number; height: number } {
   const size = reactive({ width: 0, height: 0 });
@@ -28,6 +28,6 @@ export function useMedia(condition: string): Ref<boolean> {
   const holds = ref(!!query?.matches);
   const onChange = () => { holds.value = !!query?.matches; };
   query?.addEventListener('change', onChange);
-  onBeforeUnmount(() => query?.removeEventListener('change', onChange));
+  onScopeDispose(() => query?.removeEventListener('change', onChange));
   return holds;
 }
