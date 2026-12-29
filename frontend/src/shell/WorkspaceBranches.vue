@@ -5,29 +5,21 @@ import { computed, ref } from 'vue';
 import LineQuestion from '../landing/LineQuestion.vue';
 import AppIcon from '../ui/AppIcon.vue';
 import type { IconName } from '../ui/icons';
-import type { FolderGit } from '../api/types.gen';
 import { useAction } from '../ui/action';
 import { plural } from '../lib/format';
-import { useSse } from '../lib/useSse';
-import { useResource } from '../ui/resource';
 import BranchMenu from './BranchMenu.vue';
 import { call } from '../stores/call';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { branchFact } from '../shipping/facts';
 import { useShippingStore } from '../shipping/state';
 import { useWhileSeen } from '../ui/whileSeen';
+import { useBranchesStore, type Repository } from './branches';
 
 /** Folded, the sidebar has room only for what there is to do. */
 defineProps<{ folded?: boolean }>();
 
-/** One in which a branch is checked out. */
-type Repository = FolderGit & { branch: string };
-
-const workspace = useOpenWorkspaceStore();
-// A failure is not shown: the stream below brings the same list every few seconds.
-const folders = useResource((signal) => call('GET /git/status', { signal }), { forgetOn: [() => workspace.id] });
-const repositories = computed(() => (folders.data.value ?? []).filter((f): f is Repository => f.is_git_repo && !!f.branch));
-useSse({ url: () => inWorkspace('/git/stream'), listeners: { message: (data) => { folders.data.value = data as FolderGit[]; } } });
+const branches = useBranchesStore();
+branches.follow();
+const repositories = computed(() => branches.repositories);
 
 // The checks of the branch that work lands on. A branch that passes needs no sign.
 const EVERY_MS = 120_000;
@@ -69,7 +61,7 @@ const operation = useAction(async (f: Repository, id: keyof typeof OPERATIONS) =
   try {
     await call(OPERATIONS[id].route, { body: { workspace: f.path } });
   } finally {
-    await folders.reload();
+    await branches.folders.reload();
   }
 }, {
   failed: 'The branch was not changed.',
@@ -84,7 +76,7 @@ const operation = useAction(async (f: Repository, id: keyof typeof OPERATIONS) =
       <BranchMenu
         v-if="!folded"
         :folder="f.path" :branch="f.branch" :label="repositories.length > 1 ? `${f.name}: ${f.branch}` : f.branch"
-        :state="stateOf(f)" @changed="folders.reload()"
+        :state="stateOf(f)" @changed="branches.folders.reload()"
       />
       <div v-if="offered(f).length" class="branch-offers">
         <button

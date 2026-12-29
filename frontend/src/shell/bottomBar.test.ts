@@ -6,7 +6,7 @@ import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { useDockStore } from '../terminal/dock';
 import { useOneThing } from '../ui/bar';
-import { control, press, serve, settle, show, stores, windowIs, wordsOf } from '../../tests/page';
+import { control, openWorkspace, press, serve, settle, show, stores, windowIs, wordsOf } from '../../tests/page';
 import AppLayout from './AppLayout.vue';
 import BottomBar from './BottomBar.vue';
 
@@ -60,6 +60,19 @@ describe('the bar at the foot of a phone', () => {
     useWaitingErrors().count = 2;
     await nextTick();
     expect(entries()).toEqual(['Chat', 'Board, New tasks', 'Plan', 'Shipping, 2 new errors in production', 'More']);
+  });
+
+  it.each([
+    [{ behind_count: 2 }, 'More, Commits to pull'],
+    [{ ahead_count: 1 }, 'More, Commits to push'],
+    [{ behind_count: 2, ahead_count: 1 }, 'More, Commits to pull and push'],
+    [{}, 'More'],
+    [{ ahead_count: 1, has_remote: false }, 'More'],
+  ])('tells at More that commits wait to be pulled or pushed: %o', async (state, name) => {
+    openWorkspace();
+    serve({ 'GET /git/status': [{ path: '/srv/app', name: 'app', is_git_repo: true, branch: 'main', has_remote: true, ahead_count: 0, behind_count: 0, behind_main_count: 0, ...state }] });
+    await show(BottomBar, { pinia, at: '/board' });
+    expect(entries().at(-1)).toBe(name);
   });
 
   it('is not there in a wide window', async () => {
