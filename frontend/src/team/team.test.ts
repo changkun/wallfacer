@@ -51,7 +51,7 @@ async function says(view: SharedBoardView | null, state: TeamBoardState = 'here'
 const about = together({
   'GET /tasks/{id}/events': historyOf([]), 'GET /tasks/{id}/evidence': { requirements: [] }, 'GET /tasks/{id}/spans': { spans: [] }, 'GET /tasks/{id}/turn-usage': [], 'GET /tasks/{id}/commits': [], 'GET /tasks/{id}/diff': { diff: '', behind_counts: {} },
   'GET /tasks/{id}/oversight': { status: 'pending' }, 'GET /tasks/{id}/pr': { repositories: [], offered: false },
-  'GET /tasks/{id}/shipping': { ways: [] }, 'GET /tasks/{id}/review/transcript': { session_id: '', running: false, forks: [] },
+  'GET /tasks/{id}/shipping': { ways: [] },
 });
 async function open<Call extends string>(tasks: Task[], view: SharedBoardView | null, answers?: Answers<Call>, at = '/board') {
   const server = serve({ 'GET /api/team/boards': { boards: [] }, 'GET /api/organizations': joined() }, answers);

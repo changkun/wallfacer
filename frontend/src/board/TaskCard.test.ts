@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { aWorkspace, control, key, openWorkspace, press, serve, settle, show, stores } from '../../tests/page';
 import { settingsWith } from '../../tests/models';
-import { aTask, onGitHub } from '../../tests/task';
+import { aTask, onGitHub, toTask } from '../../tests/task';
 import type { Task } from '../api/types';
 import type { HookRun } from '../api/types.gen';
 import { usePreviews } from '../preview/previews';
@@ -70,8 +70,11 @@ describe('a card', () => {
     expect(text(host, '.task-card__excerpt')).toEqual(['Done It says hello.']);
   });
 
+  const checked: Partial<Task> = {
+    hooks: [{ id: 'r1', name: 'Review', kind: 'review', moment: 'landing', of: 'review', folder: '', trees: {}, started: '', outcome: 'failed', problems: 1 }],
+    inbox: [toTask('m1', 'Look', { from: { kind: 'task', task: 't2' } })],
+  };
   it('says one thing, which is why it is in its state or else what needs the eye', async () => {
-    const checked = { last_test_result: 'pass', review_outcome: 'attacks', review_unresolved: 1 } as const;
     const place = { worktree_paths: { '/r': '/w' } };
     expect(text((await card({ status: 'failed', failure_category: 'agent_error', ...checked, ...place }, { behind: 3 })).host, '.task-notes > li')).toEqual(['The agent reported an error']);
     expect(text((await card({ status: 'waiting', ...checked, ...place }, { behind: 3 })).host, '.task-notes > li')).toEqual(['Review found 1 problem']);
@@ -81,9 +84,8 @@ describe('a card', () => {
     showAlso('notes');
     const lines = (host: ParentNode) => [...host.querySelectorAll('.task-notes > li')].map((li) => (li.querySelector('svg') ? '*' : '') + li.textContent!.trim());
     const inColumn = { inColumn: true };
-    const checked = { last_test_result: 'pass', review_outcome: 'attacks', review_unresolved: 1 } as const;
-    expect(lines((await card({ status: 'failed', failure_category: 'agent_error', ...checked })).host)).toEqual(['The agent reported an error', '*Review found 1 problem', 'Test passed']);
-    expect(lines((await card({ status: 'waiting', ...checked }, inColumn)).host)).toEqual(['*Review found 1 problem', 'Test passed']);
+    expect(lines((await card({ status: 'failed', failure_category: 'agent_error', ...checked })).host)).toEqual(['The agent reported an error', '1 unread message']);
+    expect(lines((await card({ status: 'waiting', ...checked }, inColumn)).host)).toEqual(['*Review found 1 problem', '1 unread message']);
   });
 
   it('says how far the base branch has gone on, and catches up with it', async () => {
@@ -157,10 +159,11 @@ describe('a card', () => {
     expect(text(host, '.task-card__live')[0]).toMatch(/^Write the code · 2m [56]s$/);
   });
 
-  it('names the check that runs', async () => {
-    const run = (name: string, outcome?: HookRun['outcome']) => ({ id: name, name, outcome }) as HookRun;
-    const { host } = await card({ status: 'in_progress', started_at: new Date(Date.now() - 125_000).toISOString(), hooks: [run('make lint', 'passed'), run('make test')] });
-    expect(text(host, '.task-card__live')[0]).toMatch(/^make test · 2m [56]s$/);
+  it('names the check that runs, and says that its work is reviewed', async () => {
+    const run = (name: string, outcome?: HookRun['outcome'], kind: HookRun['kind'] = 'command') => ({ id: name, name, outcome, kind }) as HookRun;
+    const works = async (...hooks: HookRun[]) => text((await card({ status: 'in_progress', started_at: new Date(Date.now() - 125_000).toISOString(), hooks })).host, '.task-card__live')[0];
+    expect(await works(run('make lint', 'passed'), run('make test'))).toMatch(/^make test · 2m \d+s$/);
+    expect(await works(run('make test', 'passed'), run('Review', undefined, 'review'))).toMatch(/^Reviewing · 2m \d+s$/);
   });
 
   it('filters the board by a tag that is pressed', async () => {
@@ -184,7 +187,7 @@ describe('the buttons of a card', () => {
   it('are the next step of a task, and a menu with the others', async () => {
     for (const [task, next, others] of [
       [{}, 'Start', ['Plan']],
-      [{ status: 'waiting', session_id: 's' }, 'Merge', ['Resume', 'Test']],
+      [{ status: 'waiting', session_id: 's' }, 'Merge', ['Resume', 'Cancel']],
       [{ status: 'failed', session_id: 's' }, 'Resume', ['Retry']],
       [{ status: 'done' }, '', ['Archive', 'Retry', 'Delete']],
     ] as const) {

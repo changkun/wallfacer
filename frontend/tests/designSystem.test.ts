@@ -268,7 +268,6 @@ describe('what a component may set by itself', () => {
       'AnswerView.vue .answer__why > code',
       'CheckLog.vue .check-log pre',
       'DiffFileView.vue .diff-lines',
-      'FaultShown.vue pre',
       'FollowedOutput.vue .output pre',
       'HookForm.vue .field.mono',
       'LinesField.vue .lines-field > .field',

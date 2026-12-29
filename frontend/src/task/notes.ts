@@ -1,5 +1,5 @@
 // What a card says about its task beyond the column it stands in: why it waits,
-// what came of a test, what went wrong. Each is a few words with a tone; the
+// what came of its checks, what went wrong. Each is a few words with a tone; the
 // details are in the tooltip and in the open task.
 import type { Task, TaskStatus, TaskUsage } from '../api/types';
 import type { HookRun, LookFile, SenderKind } from '../api/types.gen';
@@ -23,7 +23,7 @@ export interface Note {
   text: string;
   tone: Tone;
   title?: string;
-  /** What a test, a review or the host of the code has said about the work. */
+  /** What a check, a review or the host of the code has said about the work. */
   check?: boolean;
   /** When the task begins, which is a part of its state. */
   start?: boolean;
@@ -71,28 +71,6 @@ function starts(at: string | undefined, now: number, implement: boolean, idleBy:
   return { start: true, text: 'Missed its start', tone: 'warn', title: `Scheduled for ${dateTime(ms, now)}, while Wallfacer was not running` };
 }
 
-/** How many commits of others the work was put on after its test, so that no test has seen the two together. */
-export const sinceTest = (task: Pick<Task, 'tested'>): number => Object.values(task.tested ?? {}).reduce((n, { since = 0 }) => n + since, 0);
-
-function tested(task: Task): Note | null {
-  const since = sinceTest(task);
-  switch (task.last_test_result) {
-    case 'pass': return { text: since ? `Test passed, ${plural(since, 'commit')} since` : 'Test passed', tone: 'ok' };
-    case 'fail': return { text: 'Test failed', tone: 'err' };
-    case 'unknown': return { text: 'Test inconclusive', tone: 'warn' };
-    default: return null;
-  }
-}
-
-function reviewed(task: Task): Note | null {
-  switch (task.review_outcome) {
-    case 'clean': return { text: 'Review passed', tone: 'ok' };
-    case 'attacks': return { text: `Review found ${plural(task.review_unresolved ?? 0, 'problem')}`, tone: 'err', title: task.review_headline };
-    case 'unfinished': return { text: 'Review incomplete', tone: 'warn', title: task.review_reason };
-    default: return null;
-  }
-}
-
 /** The requirements for which its agent shows nothing, or that it shows nothing at all for its changes. */
 function unchecked({ evidence }: Task): Note | null {
   if (evidence?.nothing) return { text: EVIDENCE.none, tone: 'warn', title: 'The agent has not checked its changes', check: true };
@@ -100,25 +78,31 @@ function unchecked({ evidence }: Task): Note | null {
   return n ? { text: `${n} not checked`, tone: 'warn', title: `The agent has not checked ${plural(n, 'requirement')}`, check: true } : null;
 }
 
-/** Whether the task waits because its agent was ended in the middle of the work. A test that a person stops is not the work, which was done before. */
-export const isCutOff = (task: Pick<Task, 'status' | 'failure_category' | 'last_test_result'>): boolean =>
-  task.status === 'waiting' && !!task.failure_category && !(task.failure_category === 'stopped' && task.last_test_result);
+/** Whether the task waits because its agent was ended in the middle of the work. A check that a person stops is not the work, which was done before. */
+export const isCutOff = (task: Pick<Task, 'status' | 'failure_category' | 'steps'>): boolean => {
+  const last = task.steps?.at(-1);
+  return task.status === 'waiting' && !!task.failure_category && !(task.failure_category === 'stopped' && last && isOfHook(last));
+};
 
 /**
  * Whether an agent has gone on with the work since a hook has judged it. Once its turn is over the
- * hooks have looked again, unless it was stopped or asks something.
+ * hooks have looked again, unless it was stopped or asks something. A review looks again only when
+ * the work is accepted, or when a person wants it.
  */
 export function isOutdated(task: Task, run: HookRun): boolean {
-  if (run.moment !== 'done') return false;
   const last = task.steps?.findLast((s) => !isOfHook(s));
-  const works = task.status === 'in_progress' && !task.is_test_run && !last?.outcome;
-  return (works || !!task.asked?.length || isCutOff(task)) && instant(last?.started) > instant(run.ended);
+  const since = instant(last?.started) > instant(run.ended);
+  if (run.kind === 'review') return since;
+  const works = task.status === 'in_progress' && !last?.outcome;
+  return run.moment === 'done' && since && (works || !!task.asked?.length || isCutOff(task));
 }
 
-/** The commands and agents of the workspace that have not passed the work. */
+/** The commands, the agents and the review that have not passed the work. */
 function hooked(task: Task): Note | null {
-  const runs = (task.hooks ?? []).filter((r) => r.moment === 'done' && !isOutdated(task, r));
+  const runs = (task.hooks ?? []).filter((r) => (r.moment === 'done' || r.kind === 'review') && !isOutdated(task, r));
   const [failed, others] = [runs.filter((r) => r.outcome === 'failed'), runs.filter((r) => r.outcome === 'impossible')];
+  const [only] = failed;
+  if (failed.length === 1 && only.problems) return { text: `${only.name} found ${plural(only.problems, 'problem')}`, tone: 'err', check: true };
   const [these, how, tone] = failed.length ? [failed, 'failed', 'err'] as const : [others, 'could not run', 'warn'] as const;
   if (!these.length) return null;
   const names = [...new Set(these.map((r) => r.name))];
@@ -179,7 +163,6 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
       break;
     case 'in_progress':
       if (isStopping(task)) notes.push({ text: 'Stopping', tone: 'run' });
-      else if (task.is_test_run) notes.push({ text: 'Testing', tone: 'run' });
       else if (resolvesConflict(task)) notes.push(conflict(task));
       else if (task.landing) notes.push({ text: `${AFTERWARDS[way]} after this turn`, tone: 'run' });
       break;
@@ -201,7 +184,6 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
       notes.push({ text: 'Cancelled', tone: 'pub' });
       break;
   }
-  if (task.status !== 'backlog' && task.status !== 'in_progress') notes.push(...[tested(task), reviewed(task)].map((n) => n && { ...n, check: true }));
   notes.push(...unread(task));
   if (pull) {
     const { dot, text } = pull.fact;

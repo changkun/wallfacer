@@ -7,7 +7,7 @@ import { aFile, aKept, drop, keeping, listed } from '../../../tests/files';
 import { settingsWith } from '../../../tests/models';
 import { aTask, historyOf, toTask } from '../../../tests/task';
 import type { TaskEvent, TaskRecord } from '../../api/types';
-import type { CommentThread, EventType, Remark } from '../../api/types.gen';
+import type { CommentThread, EventType, HookRun, Remark } from '../../api/types.gen';
 import { useChatStore } from '../../chat/chats';
 import { usePreviews } from '../../preview/previews';
 import { useConfigStore } from '../../stores/config';
@@ -39,7 +39,7 @@ async function open<Call extends string>(over: Partial<TaskRecord> = {}, answers
   store.put(task);
   const server = serve({
     'GET /tasks/{id}/spans': { spans: [] }, 'GET /tasks/{id}/evidence': { requirements: [] }, 'GET /tasks/{id}/turn-usage': [], 'GET /tasks/{id}/commits': [], 'GET /tasks/{id}/comments': { threads: [] },
-    'GET /tasks/{id}/diff': { diff: '', behind_counts: {} }, 'GET /tasks/{id}/oversight': { status: 'pending' }, 'GET /tasks/{id}/pr': { repositories: [], offered: false }, 'GET /tasks/{id}/shipping': { ways: [] }, 'GET /tasks/{id}/review/transcript': { session_id: '', running: false, forks: [] },
+    'GET /tasks/{id}/diff': { diff: '', behind_counts: {} }, 'GET /tasks/{id}/oversight': { status: 'pending' }, 'GET /tasks/{id}/pr': { repositories: [], offered: false }, 'GET /tasks/{id}/shipping': { ways: [] },
     'GET /tasks/{id}/events': historyOf([]),
   }, answers);
   const close = vi.fn();
@@ -277,6 +277,21 @@ describe('the open task', () => {
     expect(server.sent('POST /tasks/t1/resume')).toHaveLength(1);
   });
 
+  it('starts a review, or one of another kind, and says that it runs', async () => {
+    openWorkspace('one', ['/srv/app']);
+    const over = { worktree_paths: { '/srv/app': '/copy' } };
+    const { server } = await open(over, { 'POST /tasks/t1/hooks': { status: 'running' }, 'GET /previews/proposals': { programs: [] } });
+    await press('Review');
+    await press('Other ways to review');
+    await press(/^Debate/);
+    expect(server.sent('POST /tasks/t1/hooks')).toEqual([{ review: 'one' }, { review: 'debate' }]);
+    const run: HookRun = { id: 'r1', name: 'Review', kind: 'review', moment: 'landing', of: 'review', folder: '', trees: {}, started: '2026-12-25T10:00:00Z', method: 'debate' };
+    useTaskStore().put(aTask({ status: 'in_progress', turns: 1, hooks: [run], ...over }));
+    await settle();
+    expect(says()).toContain('Reviewing');
+    expect(actions()).not.toContain('Review');
+  });
+
   it('calls the workflow, or the one agent, by its name', async () => {
     const answers = { 'GET /api/flows': [{ slug: 'crew-2', name: 'The crew', steps: [] }], 'GET /api/agents': [{ slug: 'scout', title: 'Pathfinder' }] };
     await open({ flow_id: 'crew-2' }, answers);
@@ -398,7 +413,7 @@ describe('messages to the agent', () => {
   });
 
   it('are written in one field, which is on every tab with what is in it', async () => {
-    await open({ worktree_paths: { '/srv/app': '/copy' } }, { 'GET /previews/proposals': { programs: [] }, 'GET /tasks/{id}/review/transcript': new Refusal(404, 'Nobody has reviewed it.') });
+    await open({ worktree_paths: { '/srv/app': '/copy' } }, { 'GET /previews/proposals': { programs: [] } });
     await fill(box(), 'Half a sentence');
     for (const tab of ['Overview', 'Activity', 'Changes', 'Preview']) {
       await press(tab);
@@ -520,7 +535,7 @@ describe('messages to the agent', () => {
   });
 
   it('of Wallfacer itself are shown with its name, and stay', async () => {
-    await open({ inbox: [toTask('m1', 'The greeting is missing', { from: { kind: 'wallfacer' }, about: 'test' })] });
+    await open({ inbox: [toTask('m1', 'The greeting is missing', { from: { kind: 'wallfacer' }, about: 'check' })] });
     expect(unread()).toContain('Sent with your next message.');
     expect(unread()).toContain('From Wallfacer');
     expect(() => control('Edit message')).toThrow();
@@ -693,6 +708,7 @@ describe('the changes', () => {
 
 describe('the overview', () => {
   const parts = () => [...document.querySelectorAll('#open-task-panel h3')].map(wordsOf);
+  const REVIEW: HookRun = { id: 'r1', name: 'Review', kind: 'review', moment: 'landing', of: 'review', folder: '', trees: {}, started: '2026-12-25T10:00:00Z', ended: '2026-12-25T10:01:00Z', outcome: 'failed', problems: 1 };
   const REQUIREMENT = { 'GET /tasks/{id}/evidence': { requirements: [{ says: 'It greets', by: 'none' as const }] } };
   const answered = historyOf([
     event('span_start', { phase: 'agent_turn', label: 'implementation_1' }), event('output', { result: 'The work' }),
@@ -705,10 +721,10 @@ describe('the overview', () => {
     useTaskStore().put(aTask({ status: 'in_progress', turns: 1 }));
     await press('Overview');
     expect(parts()).toEqual(['Prompt', 'Checks']);
-    useTaskStore().put(aTask({ status: 'waiting', turns: 1, last_test_result: 'fail' }));
+    useTaskStore().put(aTask({ status: 'waiting', turns: 1, hooks: [REVIEW] }));
     await settle();
     expect(parts()).toEqual(['Result', 'Checks', 'Prompt']);
-    expect([...document.querySelectorAll('.check')].map(textsIn)).toEqual(['It greets Not checked', 'Test Failed']);
+    expect([...document.querySelectorAll('.check')].map(textsIn)).toEqual(['It greets Not checked', 'Review 1 problem']);
     expect(document.querySelector('.overview__result')!.textContent).toContain('The work');
   });
 
@@ -725,9 +741,9 @@ describe('the overview', () => {
   });
 
   it('has what a check found, and the line above the title only what needs the person', async () => {
-    await open({ last_test_result: 'fail', review_outcome: 'attacks', review_unresolved: 1, evidence: { shown: 0, not_checked: 1 }, failure_category: 'silent', inbox: [toTask('m1', 'More')] }, REQUIREMENT);
+    await open({ hooks: [REVIEW], evidence: { shown: 0, not_checked: 1 }, failure_category: 'silent', inbox: [toTask('m1', 'More')] }, REQUIREMENT);
     expect([...document.querySelectorAll('.open-task__notes > li')].map(wordsOf)).toEqual(['The agent did not respond']);
-    expect([...document.querySelectorAll('.check')].map(textsIn)).toEqual(['It greets Not checked', 'Test Failed', 'Review 1 problem']);
+    expect([...document.querySelectorAll('.check')].map(textsIn)).toEqual(['It greets Not checked', 'Review 1 problem']);
   });
 
   it('has the words of a failure, whose reason stands above the title', async () => {

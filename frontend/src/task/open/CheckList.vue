@@ -3,6 +3,7 @@
 // there is for it, which is not loaded before.
 import { reactive } from 'vue';
 import AppIcon from '../../ui/AppIcon.vue';
+import LogoMark from '../../ui/LogoMark.vue';
 import StateGlyph from '../../ui/StateGlyph.vue';
 import type { Glyph } from '../../lib/labels';
 import type { Check, Standing } from './checks';
@@ -27,7 +28,8 @@ const opened = reactive(new Set<string>());
           </span>
           <template v-if="!plain">
           <img v-if="c.picture" class="check__picture" :src="c.picture" alt="" loading="lazy">
-          <span class="check__word">{{ c.word }}</span>
+          <span v-if="c.by" class="check__by"><LogoMark v-for="b in c.by" :key="b.name" :name="b.logo" :label="b.name" :size="14" /></span>
+          <span v-if="c.word" class="check__word">{{ c.word }}</span>
           <span v-if="c.fixed" class="check__fixed" role="img" aria-label="Failed before the change, passes now"><AppIcon name="close" :size="12" /><AppIcon name="forward" :size="10" /><AppIcon name="check" :size="14" /></span>
           <span v-else class="check__mark"><AppIcon v-if="c.standing === 'shown'" name="check" :size="14" /><StateGlyph v-else :glyph="GLYPH[c.standing]" label="" :size="14" /></span>
           </template>
@@ -110,6 +112,11 @@ details[open] > .check .check__note {
   border-radius: var(--r-xs);
   object-fit: cover;
   object-position: top;
+}
+.check__by {
+  display: flex;
+  flex: none;
+  gap: 4px;
 }
 .check__word {
   flex: none;

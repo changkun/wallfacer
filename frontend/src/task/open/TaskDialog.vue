@@ -4,6 +4,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import type { TaskRecord } from '../../api/types';
 import { useThreadStore } from '../../comments/threads';
+import { isReviewing } from '../../hooks/review';
 import { useWay } from '../../landing/way';
 import { ago, dateTime, duration, instant } from '../../lib/format';
 import { TASK_STATUS } from '../../lib/labels';
@@ -24,7 +25,7 @@ import { useResource } from '../../ui/resource';
 import { hasWork } from '../actions';
 import { taskName, useDependencies } from '../dependencies';
 import { takesMessages, unreadOf } from '../messages';
-import { besideState, notesOf } from '../notes';
+import { besideState, notesOf, type Note } from '../notes';
 import { takenBackBy } from '../takeBack';
 import { agentOfTurn } from '../turns';
 import TaskNotes from '../TaskNotes.vue';
@@ -137,7 +138,8 @@ const timeline = computed(() => timelineOf(spans.data.value ?? [], usage.data.va
 }));
 
 const status = computed(() => TASK_STATUS[props.task.status]);
-const notes = computed(() => (props.task.deleted_at ? [] : besideState([...teamNotes(props.task, team, now.value), ...notesOf(props.task, {
+const REVIEWING: Note = { text: 'Reviewing', tone: 'run' };
+const notes = computed(() => (props.task.deleted_at ? [] : besideState([...(isReviewing(props.task) ? [REVIEWING] : []), ...teamNotes(props.task, team, now.value), ...notesOf(props.task, {
   now: now.value, dependencies: waitsFor(props.task), way: way(props.task), takenBack: takenBackBy(props.task, tasks.takingBack),
   turnsAlone: workspace.state?.workspace.turns_alone, implement: workspace.state?.automation.autoimplement, idleBy: rules.against('autoimplement'),
 })])));

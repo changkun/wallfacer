@@ -4,9 +4,10 @@
 import { useRouter } from 'vue-router';
 import { ApiError } from '../api/client';
 import type { Task, TaskRecord, TaskStatus } from '../api/types';
-import type { LookFile } from '../api/types.gen';
+import type { LookFile, ReviewMethod } from '../api/types.gen';
 import { useBoardStore } from '../board/board';
 import { CHECKOUT } from '../hooks/hooks';
+import { REVIEWS, usualReview } from '../hooks/review';
 import { canLeave, openPulls, waitsForHost } from '../landing/line';
 import { useWay, type Way } from '../landing/way';
 import { basename } from '../lib/paths';
@@ -14,8 +15,8 @@ import { excuse, orAnyway, type Excused } from '../rules/anyway';
 import { useRulesStore } from '../rules/rules';
 import { allows, LANDS } from '../rules/words';
 import { useConfigStore } from '../stores/config';
-import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { call, type BodyOf } from '../stores/call';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { Dropped, useAction } from '../ui/action';
@@ -27,11 +28,11 @@ import { isCutOff, isStopping } from './notes';
 import { landedIn, takenBackBy } from './takeBack';
 
 export type TaskAction =
-  | 'plan' | 'edit' | 'start' | 'stop' | 'resume' | 'test' | 'review' | 'done' | 'land' | 'sync' | 'retry' | 'to-backlog' | 'archive' | 'unarchive' | 'cancel' | 'delete'
+  | 'plan' | 'edit' | 'start' | 'stop' | 'resume' | 'review' | 'done' | 'land' | 'sync' | 'retry' | 'to-backlog' | 'archive' | 'unarchive' | 'cancel' | 'delete'
   | 'restore' | 'hooks' | 'unqueue' | 'take-out' | 'take-back' | 'hand-over' | 'top';
 
 /** What the person has said about an action before it is done. */
-type Said = Excused<{ message?: string; criteria?: string; pull_request?: boolean; commit_changes?: boolean }>;
+type Said = Excused<{ message?: string; pull_request?: boolean; commit_changes?: boolean; review?: ReviewMethod }>;
 
 interface Named { label: string; icon: IconName; title: string; danger?: boolean }
 
@@ -42,8 +43,7 @@ export const TASK_ACTIONS: Record<Exclude<TaskAction, 'done'>, Named> = {
   start: { label: 'Start', icon: 'play', title: 'Start an agent on this task' },
   stop: { label: 'Stop', icon: 'stop', title: 'End the turn and keep the changes' },
   resume: { label: 'Resume', icon: 'play', title: 'Continue the agent’s session' },
-  test: { label: 'Test', icon: 'test', title: 'Test the result with an agent' },
-  review: { label: 'Review', icon: 'review', title: 'Review the result with several agents' },
+  review: { label: 'Review', icon: 'review', title: 'Have another agent review the changes' },
   land: { label: 'Bypass rule…', icon: 'shipping', title: 'Merge by the workspace’s setting instead of the organization’s rule' },
   hooks: { label: 'Allow hooks…', icon: 'file', title: 'Read what the repository runs, then allow it' },
   sync: { label: 'Sync', icon: 'refresh', title: 'Rebase on the base branch' },
@@ -67,7 +67,7 @@ export const ACCEPT: Record<Way, Named> = {
   update: { label: 'Update pull request', icon: 'pull', title: 'Commit the changes and push them to the pull request' },
 };
 
-type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'last_test_result' | 'landing' | 'commit_hashes' | 'merges' | 'shared' | 'held_hooks' | 'queued_at'>;
+type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'steps' | 'landing' | 'commit_hashes' | 'merges' | 'shared' | 'held_hooks' | 'queued_at'>;
 
 /** Whether an agent has a working copy for the task, with changes that are nowhere else. */
 export const hasWork = (task: Pick<Task, 'worktree_paths'>) => Object.keys(task.worktree_paths ?? {}).length > 0;
@@ -99,7 +99,7 @@ export function actionsFor(task: State): TaskAction[] {
     in_progress: [!isStopping(task) && 'stop', team, 'cancel', 'delete'],
     committing: [canLeave(task) && 'take-out'],
     // Its agent has not begun.
-    waiting: isBeforeWork(task) ? ['hooks', team, 'cancel', 'delete'] : [!!task.held_hooks && 'hooks', !waitsForHost(task) && 'done', !waitsForHost(task) && 'land', resume, 'test', !!task.session_id && 'review', copy && 'sync', team, 'cancel', 'delete'],
+    waiting: isBeforeWork(task) ? ['hooks', team, 'cancel', 'delete'] : [!!task.held_hooks && 'hooks', !waitsForHost(task) && 'done', !waitsForHost(task) && 'land', resume, copy && 'review', copy && 'sync', team, 'cancel', 'delete'],
     failed: [resume, 'retry', 'to-backlog', copy && 'sync', team, 'cancel', 'delete'],
     done: ['archive', undo, 'retry', 'to-backlog', 'delete'],
     cancelled: ['retry', 'to-backlog', 'archive', undo, 'delete'],
@@ -109,8 +109,8 @@ export function actionsFor(task: State): TaskAction[] {
   return main ? [main, ...all.filter((a) => a !== main)] : all;
 }
 
-/** The steps of a task that is under way; a card shows them as buttons and keeps the rest in its menu. */
-export const STEPS: ReadonlySet<TaskAction> = new Set<TaskAction>(['plan', 'hooks', 'start', 'resume', 'test', 'done', 'retry']);
+/** The steps of a task that is under way, which the search offers. */
+export const STEPS: ReadonlySet<TaskAction> = new Set<TaskAction>(['plan', 'hooks', 'start', 'resume', 'review', 'done', 'retry']);
 
 /** The rare ones and those that destroy something, which an open task keeps in its menu. */
 export const RARE: ReadonlySet<TaskAction> = new Set<TaskAction>(['top', 'to-backlog', 'sync', 'land', 'hand-over', 'take-back', 'cancel', 'delete']);
@@ -121,8 +121,6 @@ export function menuOf<A extends TaskAction>(ids: readonly A[], named: (id: A) =
     return { id, label, icon, danger, separated: !!danger && !(i && named(ids[i - 1]).danger) };
   });
 }
-
-/** Whether its agent was ended in the middle of the work. A test that was stopped leaves the work as it was. */
 
 /** The one that moves the task forward, which a card offers as a button. A task that is over needs none. */
 export function mainActionFor(task: State): TaskAction | null {
@@ -171,15 +169,6 @@ export function useTaskActions() {
           message: `“${taskName(task)}” is blocked by unfinished tasks: ${open.map((d) => `“${d.name}”`).join(', ')}.`,
           confirmLabel: 'Start anyway',
         });
-      }
-      case 'test': {
-        const criteria = await dialog.prompt({
-          title: 'Test the result',
-          message: 'What should be checked? Leave empty for a general test.',
-          initial: task.criteria, placeholder: 'All unit tests pass', confirmLabel: 'Test',
-        });
-        if (criteria === null) return null;
-        return criteria.trim() ? { criteria: criteria.trim() } : {};
       }
       case 'done': {
         if (task.landing?.stop?.problem !== 'message') return {};
@@ -263,7 +252,7 @@ export function useTaskActions() {
         tasks.put(made);
         return made;
       }
-      case 'test': return call('POST /tasks/{id}/test', { id: task.id, body: said });
+      case 'review': return call('POST /tasks/{id}/hooks', { id: task.id, body: { review: said.review ?? reviewOf(task) } });
       default: return call(`POST /tasks/{id}/${what}`, { id: task.id });
     }
   };
@@ -280,7 +269,6 @@ export function useTaskActions() {
   const here = useAction(perform, {
     ...options,
     done: (answer, task, what) => {
-      if (what === 'review') return 'Review started. It takes a few minutes.';
       if (what !== 'take-back') return '';
       return (answer as Task).status === 'committing' ? `Reverting “${taskName(task)}”.` : `Later work changed the same files, so an agent is reverting “${taskName(task)}”.`;
     },
@@ -291,8 +279,13 @@ export function useTaskActions() {
     if (a === 'land') return landsByRule(task);
     if (a === 'top') return board.canMoveUp(task.id);
     if (a === 'take-back') return !takenBackBy(task, tasks.takingBack);
-    return a !== 'review' || config.server?.review_supported !== false;
+    return true;
   });
+  const reviewOf = (task: Pick<Task, 'worktree_paths'>) => usualReview(workspace.state?.workspace, Object.keys(task.worktree_paths ?? {}));
+  /** The other ways to have a task reviewed than the one that is set. */
+  const otherReviews = (task: Pick<Task, 'worktree_paths'>): MenuItem<ReviewMethod>[] => REVIEWS
+    .filter(({ method }) => method !== reviewOf(task) && (method !== 'debate' || config.server?.debate_supported !== false))
+    .map(({ method, label, hint }) => ({ id: method, label, hint }));
   const busy = (task: Pick<Task, 'id'>) => away.busy(task.id) || here.busy(task.id);
 
   /** Answers whether it was done. The server is told more of it, if there is more to say. */
@@ -303,5 +296,5 @@ export function useTaskActions() {
     return (what === 'archive' || what === 'delete' ? away : here).run(task, what, { ...said, ...more });
   }
 
-  return { run, busy, offered, named, menu: (task: Task, ids: readonly TaskAction[]) => menuOf(ids, (id) => named(task, id)) };
+  return { run, busy, offered, named, otherReviews, menu: (task: Task, ids: readonly TaskAction[]) => menuOf(ids, (id) => named(task, id)) };
 }

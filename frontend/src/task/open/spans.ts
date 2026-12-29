@@ -38,7 +38,7 @@ const MOMENT = 50;
 const lasted = (span: SpanResult) => instant(span.ended_at) - instant(span.started_at);
 
 /** The server's own name of a step, as a person would say it; null for one that is no step of its own. */
-function named({ phase, label }: SpanResult, agentOf: Around['agentOf']): { name: string; kind: StepKind; turn?: number } | null {
+function named({ phase, label }: SpanResult, agentOf: Around['agentOf'], inTurn: () => boolean): { name: string; kind: StepKind; turn?: number } | null {
   switch (phase) {
     case 'agent_turn': {
       const turn = Number(/_(\d+)$/.exec(label)?.[1]) || undefined;
@@ -47,7 +47,8 @@ function named({ phase, label }: SpanResult, agentOf: Around['agentOf']): { name
     }
     // The process of an agent. That of a turn is inside the turn.
     case 'container_run':
-      return ['implementation', 'hook', 'test', 'testing'].includes(label) ? null : { name: labelOf(ACTIVITY, label, 'Other agent'), kind: 'other' };
+      // That of a review had no turn in earlier versions.
+      return ['implementation', 'hook', 'test', 'testing'].includes(label) || (label === 'review' && inTurn()) ? null : { name: labelOf(ACTIVITY, label, 'Other agent'), kind: 'other' };
     case 'worktree_setup': return { name: 'Set up the working copy', kind: 'git' };
     case 'hook': return { name: label, kind: 'other' };
     case 'worktree_cleanup': return { name: 'Remove the working copy', kind: 'git' };
@@ -92,12 +93,12 @@ export interface Around {
   since: number;
   /** The name of the agent in a turn, or '' where one agent does all of them. */
   agentOf: (turn: number) => string;
-  /** What has landed of it. */
-  task: Pick<Task, 'merges' | 'commit_hashes'>;
+  /** What has landed of it, and who has worked on it. */
+  task: Pick<Task, 'merges' | 'commit_hashes' | 'steps'>;
 }
 
 export function timelineOf(all: SpanResult[], usage: TurnUsageRecord[], { now, working, since, agentOf, task }: Around): Timeline {
-  const costs = costOfTurns(usage, since);
+  const costs = costOfTurns(usage, since, task.steps);
   const spans = all.filter((s) => instant(s.started_at) >= since);
   const parts: { of: Step; at: number; ms: number }[] = [];
   /** Adds a step that was done in the time of some spans, and in between them not. */
@@ -115,9 +116,10 @@ export function timelineOf(all: SpanResult[], usage: TurnUsageRecord[], { now, w
     return step;
   }
   const landings = landingsOf(spans);
+  const turns = spans.filter((s) => s.phase === 'agent_turn');
   const steps = [
     ...spans.flatMap((span) => {
-      const what = named(span, agentOf);
+      const what = named(span, agentOf, () => turns.some((t) => instant(t.started_at) <= instant(span.started_at) && !(instant(t.ended_at) < instant(span.started_at))));
       return what ? [add(what.name, what.kind, [span], what.turn ? costs.get(what.turn) : undefined)] : [];
     }),
     ...landings.flatMap((landing, i) => {

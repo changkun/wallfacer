@@ -3,6 +3,7 @@
 import { computed, ref, watch } from 'vue';
 import type { Message, Task } from '../../api/types';
 import { filesOf } from '../../attachments/files';
+import { isReviewing } from '../../hooks/review';
 import { taskLink } from '../../lib/links';
 import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useAction } from '../../ui/action';
@@ -31,7 +32,7 @@ const why = computed(() => {
   const { task } = props;
   switch (task.status) {
     case 'backlog': return 'Sent when the task starts.';
-    case 'in_progress': return isStopping(task) ? 'Sent with your next message.' : task.is_test_run ? 'Sent after the test.' : 'Sent after this turn.';
+    case 'in_progress': return isStopping(task) ? 'Sent with your next message.' : isReviewing(task) ? 'Sent after the review.' : 'Sent after this turn.';
     case 'committing': return 'Sent after the merge.';
   }
   const paused = pause(task, workspace.state?.workspace.turns_alone ?? 0);

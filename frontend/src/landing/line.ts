@@ -1,17 +1,21 @@
 // The line of a repository: the accepted tasks whose work is on its way onto its
 // branch, one after the other. The server stores with each task where it stands.
 import type { LandingIn, Task } from '../api/types.gen';
+import { isReviewing } from '../hooks/review';
 import { nth } from '../lib/format';
 import { LANDING_STEP, type Tone } from '../lib/labels';
 
-type Landing = Pick<Task, 'status' | 'landing' | 'targets'>;
+type Landing = Pick<Task, 'status' | 'landing' | 'targets' | 'hooks'>;
 
 const placesOf = (task: Landing): [string, LandingIn][] => (task.status === 'committing' ? Object.entries(task.landing?.in ?? {}) : []);
 /** The folders in which nothing lands until somebody has decided something. */
 export const heldFolders = (task: Landing): string[] => placesOf(task).filter(([, at]) => at.held).map(([folder]) => folder);
 
 /** What is done with the work of a task now, or its place in the line of a folder. */
-const goesOn = (task: Landing, place = 0) => (task.landing?.step ? LANDING_STEP[task.landing.step] : place ? nth(place) : 'Queued');
+function goesOn(task: Landing, place = 0): string {
+  if (isReviewing(task)) return 'Reviewing';
+  return task.landing?.step ? LANDING_STEP[task.landing.step] : place ? nth(place) : 'Queued';
+}
 
 /**
  * How far a task is that lands. Of several repositories the one with the longest

@@ -6,6 +6,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { Task } from '../api/types';
 import { ago, cost, dateTime, duration, instant } from '../lib/format';
+import { isReviewing } from '../hooks/review';
 import { standing, waitsForHost } from '../landing/line';
 import { useWay } from '../landing/way';
 import { plainText } from '../lib/plainText';
@@ -93,11 +94,11 @@ export function useTaskCard(props: TaskCardProps) {
 
   /** What its agent does now, and for how long the task has been at it. */
   const live = computed(() => {
-    const { status, steps, hooks, is_test_run, started_at, updated_at } = props.task;
+    const { status, steps, hooks, started_at, updated_at } = props.task;
     if (status !== 'in_progress') return '';
     const step = hooks?.findLast((r) => !r.outcome) ?? steps?.findLast((s) => !s.outcome);
     const from = instant(started_at ?? updated_at);
-    return [step?.name || (is_test_run ? 'Testing' : 'Implementing'), duration(Math.max(0, now.value - from))].join(' · ');
+    return [isReviewing(props.task) ? 'Reviewing' : step?.name || 'Implementing', duration(Math.max(0, now.value - from))].join(' · ');
   });
   const model = steady(() => (shows('model') ? modelMark(config.server, props.task) : undefined));
 
@@ -137,7 +138,7 @@ export function useTaskCard(props: TaskCardProps) {
   const menu = computed(() => actions.menu(props.task, offered.value.filter((a) => a !== main.value?.id)));
 
   const KEYS: [ShortcutId, TaskAction[]][] = [
-    ['cardStart', ['start']], ['cardPlan', ['plan']], ['cardDone', ['done']], ['cardTest', ['test']], ['cardRetry', ['resume', 'retry']],
+    ['cardStart', ['start']], ['cardPlan', ['plan']], ['cardDone', ['done']], ['cardRetry', ['resume', 'retry']],
   ];
   function onKeydown(e: KeyboardEvent) {
     const link = e.target as HTMLElement;

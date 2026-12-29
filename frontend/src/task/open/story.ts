@@ -203,7 +203,7 @@ export function storyOf(all: Told): Item[] {
     else { phaseOpen = undefined; tell(x); }
   }
 
-  const costs = costOfTurns(usage, attemptStart(task));
+  const costs = costOfTurns(usage, attemptStart(task), task.steps);
   const sections = story.filter((s) => s.kind === 'section');
   for (const s of sections) {
     if ((!working || s !== sections.at(-1)) && s.at > 0 && s.until > s.at) s.ms = s.until - s.at;

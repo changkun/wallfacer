@@ -1,7 +1,8 @@
-// The lines of Checks in an open task. Requirements, hooks, the test and the review each are a
+// The lines of Checks in an open task. Requirements and hooks each are a
 // source that gives such lines, and the list (TaskChecks.vue) draws them without knowing what they
 // are. To add one, write a function that returns a CheckSource and name it in TaskChecks.vue.
 import type { Component, ComputedRef } from 'vue';
+import type { LogoName } from '../../ui/logos';
 import type { Resource } from '../../ui/resource';
 
 /**
@@ -20,6 +21,8 @@ export interface Check {
   /** The rest of the line, where the state is not enough: a reason, the worst problem. */
   note?: string;
   standing: Standing;
+  /** Whose models have found it. */
+  by?: { logo: LogoName; name: string }[];
   /** What stands before the mark: "Passed", "2 problems", "Screenshot". */
   word: string;
   /** It failed before the change, and does not any more. */

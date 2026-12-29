@@ -54,7 +54,6 @@ describe('the notes on a card', () => {
   });
 
   it('say what an agent does apart from the work itself', () => {
-    expect(notes({ status: 'in_progress', is_test_run: true })).toEqual(['run: Testing']);
     const lands = (around = {}) => notes({ status: 'in_progress', landing: { accepted_at: '' } }, around);
     expect(lands()).toEqual(['run: Merges after this turn']);
     expect(lands({ way: 'pull' })).toEqual(['run: Creates a pull request after this turn']);
@@ -89,6 +88,17 @@ describe('the notes on a card', () => {
     expect(notes({ status: 'waiting', failure_category: 'stopped', steps, hooks: [run('make test', 'failed')] })).toEqual(['warn: Stopped']);
   });
 
+  it('say how many problems a review has found, until the agent goes on, and nothing of one that passed', () => {
+    const review = (over: Partial<HookRun>) => ({ id: 'r1', name: 'Review', kind: 'review', moment: 'landing', ended: '2026-12-25T10:00:00Z', ...over }) as HookRun;
+    const waits = (...hooks: HookRun[]) => notes({ status: 'waiting', hooks });
+    expect(waits(review({ outcome: 'failed', problems: 2 }))).toEqual(['err: Review found 2 problems']);
+    expect(waits(review({ outcome: 'failed' }))).toEqual(['err: Review failed']);
+    expect(waits(review({ outcome: 'impossible' }))).toEqual(['warn: Review could not run']);
+    expect(waits(review({ outcome: 'passed' }))).toEqual([]);
+    const steps = [{ agent: 'impl', turn: 3, started: '2026-12-25T11:00:00Z', outcome: 'done' as const }];
+    expect(notes({ status: 'waiting', steps, hooks: [review({ outcome: 'failed', problems: 2 })] })).toEqual([]);
+  });
+
   it('say that the agent waits for an answer', () => {
     const asked = [{ id: 'm1', task: 't2', name: 'Rename the store', asked: '' }, { id: 'm2', task: '12345678-9', asked: '' }];
     expect(notes({ status: 'waiting', asked: asked.slice(0, 1) })).toEqual(['neutral: Waiting for an answer from “Rename the store”']);
@@ -109,21 +119,12 @@ describe('the notes on a card', () => {
     expect(note).toEqual({ text: 'Blocked by uncommitted changes', tone: 'err', title: 'main of app cannot move, because of greet.go.' });
   });
 
-  it('say how much came in after a test', () => {
-    const passed = { status: 'waiting', last_test_result: 'pass' } as const;
-    expect(notes({ ...passed, tested: { '/a': { on: 'c1' }, '/b': { on: 'c2' } } })).toEqual(['ok: Test passed']);
-    expect(notes({ ...passed, tested: { '/a': { on: 'c1', since: 1 } } })).toEqual(['ok: Test passed, 1 commit since']);
-    expect(notes({ ...passed, tested: { '/a': { on: 'c1', since: 1 }, '/b': { on: 'c2', since: 2 } } })).toEqual(['ok: Test passed, 3 commits since']);
-  });
-
   it('say how it ended', () => {
     expect(notes({ status: 'failed', failure_category: 'timeout' })).toEqual(['err: Timed out']);
     expect(notes({ status: 'failed' })).toEqual(['err: Failed']);
     expect(notes({ status: 'cancelled' })).toEqual(['pub: Cancelled']);
     expect(notes({ status: 'waiting', failure_category: 'silent' })).toEqual(['warn: The agent did not respond']);
     expect(notes({ status: 'waiting', failure_category: 'budget_exceeded' })).toEqual(['warn: Budget used up']);
-    expect(notes({ status: 'waiting', last_test_result: 'fail', review_outcome: 'attacks', review_unresolved: 2 }))
-      .toEqual(['err: Test failed', 'err: Review found 2 problems']);
   });
 
   it('say what its agent has not checked, until a person has decided', () => {
@@ -142,8 +143,7 @@ describe('the notes on a card', () => {
     expect(notes({ ...onGitHub(), pulls: { '/a': { ...merged, merged: 'c1' }, '/b': open } })).toEqual(['neutral: Waiting for #9 to be merged']);
     expect(notes(onGitHub(7), { pull: { pull: aPull({ number: 7 }), fact: { dot: 'run', text: '2 of 5 checks passed' } } })).toEqual(['run: #7 · 2 of 5 checks passed']);
     const pull = aPull({ number: 7 });
-    expect(notes({ status: 'waiting', last_test_result: 'pass' }, { pull: { pull, fact: { dot: 'err', text: 'Conflicts with main' } } }))
-      .toEqual(['ok: Test passed', 'err: #7 · Conflicts with main']);
+    expect(notes({ status: 'waiting' }, { pull: { pull, fact: { dot: 'err', text: 'Conflicts with main' } } })).toEqual(['err: #7 · Conflicts with main']);
     expect(notes({ status: 'waiting' }, { pull: { pull, fact: { dot: 'none', text: 'Draft' } } })).toEqual(['neutral: #7 · Draft']);
   });
 });
@@ -159,7 +159,7 @@ describe('beside the state of the open task', () => {
 
   it('stands nothing that has its place below', () => {
     expect(beside({}, on('done'))).toEqual([]);
-    expect(beside({ status: 'waiting', last_test_result: 'fail', review_outcome: 'attacks', evidence: { shown: 0, not_checked: 1 }, inbox: [toTask('m1', 'More')] })).toEqual([]);
+    expect(beside({ status: 'waiting', hooks: [{ id: 'r1', name: 'Review', kind: 'review', moment: 'landing', of: 'review', folder: '', trees: {}, started: '', outcome: 'failed', problems: 2 }], evidence: { shown: 0, not_checked: 1 }, inbox: [toTask('m1', 'More')] })).toEqual([]);
     expect(beside({ status: 'cancelled' })).toEqual([]);
   });
 });
