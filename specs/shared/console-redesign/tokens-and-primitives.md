@@ -238,6 +238,8 @@ own.
 | `.prompt-box`, `.prompt-box__bar` | the box in which a person writes Markdown, drawn by `ui/markdown/MarkdownField.vue`: the tools, the text, and below it in the same frame what concerns it |
 | `.state` with `-ok`, `-warn`, `-run`, `-err`, `-pub`, and `.pulse` | a state in a word or two behind a dot, which has the color |
 | `.card`, `.card-head`, `.card-foot` | a surface with a head and a foot, which are as high as a row |
+| `.list-rows`, `.list-row`, `.list-row__name`, `.list-row__beside`, `.list-row__end`, `.list-none` | a list on the page or in a menu, without a frame: rows of one height, a mark, the name, what is known of it in grey right behind, and what ends every row |
+| `.menu-rows`, `.menu-rows__name` | a group of such rows in a menu, and its name |
 | `.rows`, `.row`, `.row-main`, `.row-title`, `.row-meta`, `.row-help`, `.row-end` | a list in a card |
 | `.field`, `.field-wrap` | a field to type in |
 | `.seg`, `.seg-btn` | a choice of few, side by side, drawn by `ui/AppSegments.vue` |

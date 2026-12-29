@@ -402,6 +402,85 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   --between: var(--gap-inline);
 }
 
+/* ---- a list on the page itself, in a menu or in a sheet ----
+   One line, one height and one gap after the mark, whatever is in the list. Nothing frames
+   it and nothing stands between its rows. Their words are on the edge of the text around
+   them, and the ground under the pointer reaches beyond it. */
+.list-rows {
+  margin: 0 calc(-1 * var(--row-reach));
+  padding: 0;
+  list-style: none;
+}
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-inline);
+  width: 100%;
+  min-width: 0;
+  min-height: var(--h-control);
+  padding: 0 var(--row-reach);
+  border-radius: var(--r-sm);
+  color: var(--ink);
+  text-align: left;
+  text-decoration: none;
+}
+:is(a, button, [role='option']).list-row {
+  cursor: pointer;
+}
+:is(a, button).list-row:not(:disabled):hover {
+  background: var(--bg-hover);
+}
+.list-row:is(:not([role='option'])[aria-current]:not([aria-current='false']), [aria-selected='true']) {
+  background: var(--bg-active);
+}
+.list-row > svg {
+  flex: none;
+  color: var(--ink-3);
+}
+/* What stands beside the name, in the order in which it gives way: the name last. */
+.list-row__name,
+.list-row__beside {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list-row__name {
+  flex: 0 1 auto;
+  text-align: left;
+}
+.list-row__beside {
+  flex: 0 9999 auto;
+  color: var(--ink-3);
+}
+/* What ends every row: the first of them takes the room that is left. */
+.list-row__end {
+  flex: none;
+  margin-left: auto;
+}
+.list-row__end ~ .list-row__end {
+  margin-left: 0;
+}
+/* The same rows in a menu, whose edge is the edge of their ground. */
+.menu-rows {
+  display: flex;
+  flex-direction: column;
+  padding: 5px;
+}
+.menu-rows + .menu-rows {
+  border-top: 1px solid var(--rule);
+}
+.menu-rows__name {
+  padding: 6px var(--row-reach) 4px;
+}
+/* Of the page and not of a row: a line with nothing to press. */
+.list-none {
+  margin: 0;
+  padding-block: calc((var(--h-control) - 1.5em) / 2);
+  color: var(--ink-3);
+  line-height: 1.5;
+}
+
 /* ---- segmented control: a track, and a thumb under the one that is on ---- */
 .seg {
   display: inline-flex;
