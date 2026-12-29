@@ -50,7 +50,7 @@ func (s *States) Read(ctx context.Context, folder string, remote *Remote, pulls 
 	source.OnHost, source.URL = true, remote.URL
 	place := Place{Repo: remote.Repo, Branch: source.Branch}
 	source.Known = s.Get(ctx, place, source.newestTag(), pulls, age)
-	if s.place(place).isNews(ctx, folder, source.Known.State.Commits) {
+	if s.place(place).isNews(ctx, source) {
 		if err := gitremote.Fetch(ctx, folder); err != nil {
 			logger.Git.WarnContext(ctx, "new commits on the host could not be fetched", "folder", folder, "error", err)
 			return source, nil
@@ -62,11 +62,12 @@ func (s *States) Read(ctx context.Context, folder string, remote *Remote, pulls 
 	return source, nil
 }
 
-// isNews reports whether the host has a newer commit than the repository in
-// folder. It says so once for each commit, because a fetch that did not bring it
+// isNews reports whether the host has a newer commit than the repository of
+// source. It says so once for each commit, because a fetch that did not bring it
 // would not bring it the next time either.
-func (p *place) isNews(ctx context.Context, folder string, commits []github.Commit) bool {
-	if len(commits) == 0 || hasCommit(ctx, folder, commits[0].Hash) {
+func (p *place) isNews(ctx context.Context, source Source) bool {
+	commits := source.Known.State.Commits
+	if len(commits) == 0 || commits[0].Hash == source.Sent || hasCommit(ctx, source.Folder, commits[0].Hash) {
 		return false
 	}
 	p.mu.Lock()
@@ -125,7 +126,7 @@ func Newest(ctx context.Context, folder string) (commit string, err error) {
 func newest(ctx context.Context, folder, branch string) (commit string, err error) {
 	here, there := tip(ctx, folder, "refs/heads/"+branch), tip(ctx, folder, "refs/remotes/origin/"+branch)
 	commit = there
-	if here != "" && (there == "" || isAncestor(ctx, folder, there, here)) {
+	if here != "" && (there == "" || there == here || isAncestor(ctx, folder, there, here)) {
 		commit = here
 	}
 	if commit == "" {
