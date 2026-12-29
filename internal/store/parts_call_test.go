@@ -238,7 +238,7 @@ func TestSend_BetweenALeadAndAPart(t *testing.T) {
 		}
 	}
 	must(t, s.Send(t.Context(), first, s.lead, store.Message{ID: uuid.New(), Text: "By the way."}))
-	if inbox := s.task(t, s.lead).Inbox; len(inbox) != 1 || !inbox[0].Aside {
+	if inbox := s.task(t, s.lead).Inbox; len(inbox) != 1 || inbox[0].Aside {
 		t.Errorf("the lead has %+v, want what it can read with its next turn", inbox)
 	}
 }

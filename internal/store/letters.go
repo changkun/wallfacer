@@ -49,7 +49,7 @@ func (s *Store) Send(ctx context.Context, from, to uuid.UUID, m Message) error {
 		return err
 	}
 	m.From = sender.asSenderTo(receiver)
-	m.Aside, m.Sent, m.Turn = m.Answers == uuid.Nil && !receiver.isOf(from), time.Now(), 0
+	m.Aside, m.Sent, m.Turn = m.Answers == uuid.Nil && m.From.Part == "", time.Now(), 0
 	if err := s.InsertEvent(ctx, from, EventTypeLetter, Letter{m, receiver.asSenderTo(sender)}); err != nil {
 		return err
 	}
