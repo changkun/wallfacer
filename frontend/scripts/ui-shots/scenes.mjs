@@ -9,6 +9,7 @@ import { alone, inTwo, joining } from './organizations.mjs';
 import { EMPTY, WEB, inProjects, withEvents } from './projects.mjs';
 import { REVIEW, isRead, toReview, wasRead } from './review.mjs';
 import { allReleased, fourRepositories, mainFails, neverReleased, notSetUp, onItsWay, releaseHeld, undecided, withoutGitHub } from './shipping.mjs';
+import { inNone, onServer, signedOut, withoutBoards } from './server.mjs';
 import { inTeam } from './team.mjs';
 
 const button = (page, name, options = {}) => page.getByRole('button', { name, exact: typeof name === 'string', ...options });
@@ -821,27 +822,27 @@ export const SCENES = {
   'notes-writing': { at: '/notes', open: (page) => page.getByRole('textbox', { name: 'New note' }).fill('Ask who may see the **export**') },
   'notes-nothing': { at: '/notes', open: look('Search notes', 'zebra'), settle: 900 },
   'notes-paste': { at: '/notes', open: press('Transcript') },
-  note: { at: '/notes', open: openNote(/^Plan the week/) },
-  'note-proposal': { at: '/notes', open: steps(openNote(/^Plan the week/), press(/^Entries that are there twice/)) },
-  'note-transcript': { at: '/notes', open: steps(openNote(/^Plan the week/), (page) => page.getByRole('tab', { name: 'Transcript' }).click()) },
-  'note-brief': { at: '/notes', open: steps(openNote(/^Look at the release/), (page) => page.getByRole('tab', { name: 'Brief' }).click()) },
-  'note-changed': { at: '/notes', open: steps(openNote(/^Ideas for/), changeNote), refused: 409 },
-  'note-failed': { at: '/notes', open: openNote(/^Call with/) },
+  note: { at: '/notes', open: openNote(/Plan the week/) },
+  'note-proposal': { at: '/notes', open: steps(openNote(/Plan the week/), press(/^Entries that are there twice/)) },
+  'note-transcript': { at: '/notes', open: steps(openNote(/Plan the week/), (page) => page.getByRole('tab', { name: 'Transcript' }).click()) },
+  'note-brief': { at: '/notes', open: steps(openNote(/Look at the release/), (page) => page.getByRole('tab', { name: 'Brief' }).click()) },
+  'note-changed': { at: '/notes', open: steps(openNote(/Ideas for/), changeNote), refused: 409 },
+  'note-failed': { at: '/notes', open: openNote(/Call with/) },
   'notes-team': { at: '/notes', before: inTeam({ from: 'bo' }) },
-  'note-share': { at: '/notes', before: inTeam(), open: steps(openNote(/^Plan the week/), press('More actions')) },
-  'note-shared': { at: '/notes', before: inTeam({ from: 'bo', kept: 'mine' }), open: openNote(/^Plan the week/) },
-  'note-record': { at: '/notes', open: steps(openNote(/^Plan the week/), press('Record')) },
+  'note-share': { at: '/notes', before: inTeam(), open: steps(openNote(/Plan the week/), press('More actions')) },
+  'note-shared': { at: '/notes', before: inTeam({ from: 'bo', kept: 'mine' }), open: openNote(/Plan the week/) },
+  'note-record': { at: '/notes', open: steps(openNote(/Plan the week/), press('Record')) },
   'note-recording': {
     at: '/notes', before: takesSound,
-    open: steps(openNote(/^Plan the week/), press('Record'), press('Start'), (page) => page.getByRole('region', { name: 'Recording' }).getByText('0:01').waitFor()),
+    open: steps(openNote(/Plan the week/), press('Record'), press('Start'), (page) => page.getByRole('region', { name: 'Recording' }).getByText('0:01').waitFor()),
   },
-  'note-listening': { at: '/notes', before: withSound({ ...LONG, state: 'listening', done: 0.4 }), open: openNote(/^Plan the week/) },
-  'note-not-heard': { at: '/notes', before: withSound({ ...LONG, state: 'failed', problem: 'refused' }), open: openNote(/^Plan the week/) },
+  'note-listening': { at: '/notes', before: withSound({ ...LONG, state: 'listening', done: 0.4 }), open: openNote(/Plan the week/) },
+  'note-not-heard': { at: '/notes', before: withSound({ ...LONG, state: 'failed', problem: 'refused' }), open: openNote(/Plan the week/) },
   'note-sound': {
     at: '/notes', before: withSound({ ...LONG, state: 'kept', heard: LONG.seconds, until: new Date(Date.now() + 7 * 86_400_000).toISOString() }),
-    open: steps(openNote(/^Plan the week/), (page) => page.getByRole('tab', { name: 'Transcript' }).click()),
+    open: steps(openNote(/Plan the week/), (page) => page.getByRole('tab', { name: 'Transcript' }).click()),
   },
-  'note-speaking': { at: '/notes', before: speaks, open: steps(openNote(/^Ideas for/), press('Dictate'), (page) => button(page, 'Stop dictation').waitFor()) },
+  'note-speaking': { at: '/notes', before: speaks, open: steps(openNote(/Ideas for/), press('Dictate'), (page) => button(page, 'Stop dictation').waitFor()) },
   whiteboard: { at: '/whiteboard', settle: 1500, foreign: '.excalidraw' },
   'whiteboard-shapes': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: ofDrawing('Shapes') },
   'whiteboard-background': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: ofDrawing('Background') },
@@ -890,7 +891,7 @@ export const SCENES = {
     before: answers('**/api/schedule?*', { problems: [{ account: 'a1', name: 'Team', code: 'refused', since: new Date().toISOString() }] }),
   },
   'schedule-new': { at: '/schedule', open: press('New event') },
-  'schedule-new-with': { at: '/schedule', open: steps(press('New event'), press('Automation'), (page) => page.getByRole('dialog', { name: 'Automation' }).getByRole('switch', { name: 'Agent' }).click()) },
+  'schedule-new-with': { at: '/schedule', open: steps(press('New event'), press('Automation'), (page) => page.getByRole('dialog', { name: 'Automation' }).getByRole('switch', { name: 'Start task' }).click()) },
   'schedule-new-in': { at: '/schedule', before: withGoogle, open: steps(press('New event'), chooseIn('Calendar', /^mara/)) },
   'schedule-of-series': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit event')) },
   'schedule-one-alone': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit event'), item('Event')) },
@@ -965,7 +966,7 @@ export const SCENES = {
   'project-of-task': { at: task(TASK.csv), before: inProjects() },
   'project-chats': { at: '/chat', before: inProjects() },
   'project-notes': { at: '/notes', before: inProjects() },
-  'project-note': { at: '/notes', before: inProjects(), open: openNote(/^Plan the week/) },
+  'project-note': { at: '/notes', before: inProjects(), open: openNote(/Plan the week/) },
   'project-specs': { at: '/plan?spec=specs/core/sync.md', before: inProjects(), settle: 2000 },
   'project-routines': { at: '/schedule?tab=routines', before: inProjects() },
 
@@ -1034,6 +1035,20 @@ export const SCENES = {
   account: { at: '/board', open: press(/^Settings and docs/), wide: true },
   folded: { at: '/board', open: press('Collapse navigation'), wide: true },
   navigation: { at: '/board', open: press('More'), narrow: true },
+
+  'server-board': { at: '/o/acme', before: onServer() },
+  'server-boards': { at: '/o/acme?board=shown', before: onServer() },
+  'server-board-none': { at: '/o/acme', before: withoutBoards },
+  'server-members': { at: '/o/acme?tab=members', before: onServer() },
+  'server-shipping': { at: '/o/acme?tab=shipping', before: onServer() },
+  'server-rules': { at: '/o/acme?tab=rules', before: onServer() },
+  'server-account': { at: '/account', before: onServer() },
+  'server-menu': { at: '/account', before: onServer(), open: press(/^Ada/) },
+  'server-connect': { at: '/connect?code=BCDF-GHJK', before: onServer() },
+  'server-connect-code': { at: '/connect', before: onServer() },
+  'server-invitation': { at: '/invite/secret', before: onServer() },
+  'server-first': { at: '/', before: inNone },
+  'server-signin': { at: '/o/acme', before: signedOut, refused: 401 },
   'board-more': { at: '/board', open: press('More actions'), narrow: true },
   'board-done': { at: '/board', open: press(/^Done/), settle: 600, narrow: true },
 };
@@ -1098,7 +1113,7 @@ async function comesUp(page, scene, base, errors) {
   await page.goto(base + scene.at, { waitUntil: 'load' });
   // The streams of the console stay open, so the page is never idle. It is
   // ready once the frame stands and nothing says that it is loading.
-  await page.locator('.app-main, .connect-page').first().waitFor();
+  await page.locator('.app-main, .connect-page, .server').first().waitFor();
   await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]')).catch(() => errors.push(`something is still loading after ${PATIENCE / 1000} seconds`));
   await page.waitForTimeout(400);
   await scene.open?.(page);
