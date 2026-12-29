@@ -106,7 +106,7 @@ watch([open, at], async () => {
 </script>
 
 <template>
-  <span class="app-select" :class="{ 'app-select--block': block, 'app-select--inline': inline }">
+  <span class="app-select" :class="{ 'app-select--block': block, 'app-select--inline': inline, 'words-only': small }">
     <SelectButton
       ref="trigger" :text="text ?? options[selected]?.label" :placeholder="placeholder" :aria-label="ariaLabel" :title="title" :open="open" :list="id"
       :disabled="disabled" :small="small" :inline="inline" :icon="icon" :usual="usual" @click="toggle" @keydown.down.prevent="toggle" @keydown.up.prevent="toggle"

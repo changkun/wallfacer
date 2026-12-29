@@ -74,7 +74,7 @@ watch([() => route.hash, () => open.value?.id], async ([hash]) => {
 <template>
   <PageList v-slot="{ narrow, listed }" label="Settings" :home="{ path: '/settings', query: named ? { of: named } : {} }" :groups="groups" :open="open?.id ?? asked" :chosen="!!route.query.tab">
     <!-- The list has the name of the workspace, and so has its first page. -->
-    <PageFrame :title="listed ? '' : open?.label" :description="narrow && 'workspace' in about && open?.id !== 'workspace' ? name : undefined">
+    <PageFrame width="column" :title="listed ? '' : open?.label" :description="narrow && 'workspace' in about && open?.id !== 'workspace' ? name : undefined">
       <!-- Kept alive: what is typed on one page is still there after a look at another.
            Analytics has nothing typed, and counts again at each look. -->
       <div v-if="open" class="settings-tab"><KeepAlive exclude="AnalyticsTab"><component :is="PANELS[open.id]" v-if="!listed" :key="'workspace' in about ? `${open.id} ${about.workspace!.id}` : open.id" v-bind="about" /></KeepAlive></div>
@@ -88,6 +88,6 @@ watch([() => route.hash, () => open.value?.id], async ([hash]) => {
 .settings-tab {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 32px;
 }
 </style>

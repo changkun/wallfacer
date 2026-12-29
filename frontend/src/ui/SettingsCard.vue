@@ -1,54 +1,47 @@
 <script setup lang="ts">
-// A group of settings under one heading: rows, and a foot for what is done
+// A group of settings under one heading: rows on the page, and a foot for what is done
 // with all of them. A row of the class row-field is a word and a field, which stay
 // beside each other. One of the class row-stacks has more beside its text than fits
-// into a narrow card, and puts it below the text there.
+// into a narrow page, and puts it below the text there.
 defineProps<{ title: string; /** The title only repeats the name of the page, and is not drawn. */ bare?: boolean }>();
 </script>
 
 <template>
-  <section class="card" :aria-label="title">
-    <header v-if="!bare" class="card-head">
+  <section class="group" :aria-label="title">
+    <header v-if="!bare" class="group-head">
       <slot name="icon" />
-      <h2 class="settings-card__title">{{ title }}</h2>
+      <h2>{{ title }}</h2>
       <slot name="state" />
     </header>
     <div class="rows settings-card__rows"><slot /></div>
-    <footer v-if="$slots.foot" class="card-foot"><slot name="foot" /></footer>
+    <footer v-if="$slots.foot" class="group-foot"><slot name="foot" /></footer>
   </section>
 </template>
 
 <style scoped>
-.settings-card__title {
-  flex: 1;
-  margin: 0;
-  font-size: var(--fs-base);
-  font-weight: var(--fw-medium);
-}
-.settings-card__rows :deep(.row-title) {
-  white-space: normal;
-}
-.settings-card__rows :deep(.row-help) {
-  line-height: 1.45;
+.settings-card__rows {
+  container-type: inline-size;
 }
 .settings-card__rows :deep(:is(.row-stacks, .row-field) > .field) {
   width: 340px;
-}
-/* The words of a button that ends a line end where the lines above and below do,
-   and its fill, which is seen under the pointer, goes beyond. */
-.card :deep(:is(.row, .row-end, .card-head) > .btn.quiet:last-child) {
-  margin-right: calc(-1 * var(--beside));
-}
-.settings-card__rows {
-  container-type: inline-size;
 }
 /* Beside a field, the text would have less than half of the row. */
 @container (max-width: 560px) {
   .settings-card__rows :deep(.row-stacks) {
     flex-direction: column;
     align-items: stretch;
-    gap: 0;
+    gap: 8px;
     padding-bottom: 8px;
+  }
+  .settings-card__rows :deep(.row-stacks > .row-main) {
+    padding-bottom: 0;
+  }
+  /* Below the text, words begin on its left edge. */
+  .settings-card__rows :deep(.row-stacks > .row-end > .btn.quiet:not(.lead):first-child) {
+    margin-left: calc(-1 * var(--beside));
+  }
+  .settings-card__rows :deep(.row-stacks > .words-only.words-only) {
+    margin-left: -8px;
   }
   .settings-card__rows :deep(.row-field > .field) {
     flex: none;

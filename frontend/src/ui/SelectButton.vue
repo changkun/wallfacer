@@ -61,7 +61,6 @@ withDefaults(defineProps<{
   border-color: transparent;
   background: none;
   color: var(--ink-2);
-  font-size: var(--fs-sm);
 }
 .select-button.inline {
   gap: 6px;

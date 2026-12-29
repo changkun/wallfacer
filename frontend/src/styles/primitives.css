@@ -146,6 +146,21 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 .btn.quiet.at-end {
   margin-right: calc(-1 * var(--beside));
 }
+/* The same for an icon of 14px in its button. */
+.icon-btn.at-end {
+  margin-right: -7px;
+}
+.icon-btn.sm.at-end {
+  margin-right: -5px;
+}
+@media (max-width: 860px) {
+  .icon-btn.at-end {
+    margin-right: -13px;
+  }
+  .icon-btn.sm.at-end {
+    margin-right: -10px;
+  }
+}
 /* A line of a list that begins something new. */
 .btn.quiet.block {
   justify-content: flex-start;
@@ -400,6 +415,98 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 }
 .row-end > .btn {
   --between: var(--gap-inline);
+}
+
+/* ---- a group: a heading in ink, and its rows on the page itself ----
+   Nothing frames it, and space tells one row from the next. What the pointer is on has a
+   ground, which reaches beyond the words by the padding of a row: so the heading, the names
+   and what a person writes in all begin on the left edge of the page, and every value ends
+   on the right one. */
+.group {
+  margin-inline: -14px;
+}
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--h-control);
+  padding: 0 14px;
+  margin-bottom: 2px;
+}
+.group-head > h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-medium);
+}
+.group .rows {
+  gap: 4px;
+}
+.group .row {
+  min-height: var(--h-control);
+  padding-block: 0;
+  border-top: 0;
+  border-radius: var(--r-sm);
+}
+.group .row-main {
+  padding-block: 5px;
+}
+.group .row-title {
+  white-space: normal;
+}
+.group .row-help {
+  line-height: 1.45;
+}
+/* What stands beside a name has its size, and is paler. */
+.group :is(.btn, .seg-btn, .state, .row > .row-help, .row > .row-meta, .row-end) {
+  font-size: var(--fs-base);
+}
+.group .state {
+  font-weight: 400;
+}
+.group .row-end {
+  color: var(--ink-2);
+}
+/* A mark stands as close to its word as anywhere, and on the first of two lines. */
+.group .row > :is(.app-icon, .logo-mark, .mark-tile, .glyph):first-child {
+  margin-right: calc(var(--gap-inline) - var(--gap-row));
+}
+.group .row > :is(.app-icon, .logo-mark):first-child:has(+ .row-main > .row-help) {
+  align-self: flex-start;
+  margin-top: 7px;
+}
+/* The words of a button and the arrow of a list end a row where a switch does, and the
+   ground that comes under them goes beyond. */
+.group :is(.row, .row-end, .group-head) > .btn.quiet:not(.lead):last-child {
+  --between: 0px;
+  margin-right: calc(-1 * var(--beside));
+}
+.group .words-only:last-child {
+  margin-right: -6px;
+}
+.group-foot,
+.group .card-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--h-control);
+  margin-top: 8px;
+  padding: 0 14px;
+  border: 0;
+}
+@media (max-width: 860px) {
+  .group .rows {
+    gap: 0;
+  }
+  /* A long value leaves the name its room. */
+  .group .row-end > .words-only {
+    max-width: calc(100vw - 150px);
+  }
+  /* Two fields do not touch each other. */
+  .group .row-field {
+    margin-block: 4px;
+  }
 }
 
 /* ---- segmented control: a track, and a thumb under the one that is on ---- */
