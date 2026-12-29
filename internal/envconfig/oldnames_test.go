@@ -4,8 +4,12 @@
 package envconfig_test
 
 import (
+	"errors"
 	"os"
+	"path/filepath"
 	"testing"
+
+	"github.com/zalando/go-keyring"
 
 	"latere.ai/x/wallfacer/internal/envconfig"
 )
@@ -43,5 +47,26 @@ func TestASecretWithItsOldName(t *testing.T) {
 	values, err := envconfig.ReadRaw(writeEnvFile(t, "WALLFACER_SERVER_API_KEY=ours\n"))
 	if err != nil || len(values) != 1 || values["NEUTRON_SERVER_API_KEY"] != "ours" || !envconfig.IsOwnSecret("NEUTRON_SERVER_API_KEY") {
 		t.Errorf("read as %q, %v", values, err)
+	}
+}
+
+// The entry in the keyring has the path of the folder as its name, and nobody can rename it.
+func TestASecretInTheKeyringStaysWhenTheFolderMoves(t *testing.T) {
+	keyring.MockInit()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	old, now := filepath.Join(home, ".wallfacer"), filepath.Join(home, ".neutron")
+	in := func(folder string) envconfig.Secret {
+		return envconfig.Secret{EnvFile: filepath.Join(folder, ".env"), Name: "github"}
+	}
+	mode := "keyring"
+	err := os.Mkdir(old, 0o700)
+	err = errors.Join(err, os.WriteFile(in(old).EnvFile, nil, 0o600), envconfig.Update(in(old).EnvFile, envconfig.Updates{SecretStore: &mode}))
+	if err := errors.Join(err, in(old).Save("token"), os.Rename(old, now)); err != nil {
+		t.Fatal(err)
+	}
+	if value, err := in(now).Load(); err != nil || value != "token" {
+		t.Errorf("after the move the secret is %q, %v", value, err)
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/zalando/go-keyring"
 
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+	"latere.ai/x/wallfacer/internal/product"
 )
 
 // A Secret is one credential that Neutron itself uses and no agent gets, such
@@ -37,7 +38,7 @@ type place interface {
 
 func (s Secret) places() (now, other place, err error) {
 	path := filepath.Join(filepath.Dir(s.EnvFile), s.Name+".secret")
-	file, ring := secretFile(path), secretRing(path)
+	file, ring := secretFile(path), secretRing(product.Lasting(path))
 	cfg, err := Parse(s.EnvFile)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, nil, fmt.Errorf("find where %s is kept: %w", s.Name, err)

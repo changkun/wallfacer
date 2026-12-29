@@ -11,6 +11,8 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -20,6 +22,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/oteltest"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/product"
 )
 
 // codeService is a sign-in service at which each code is confirmed at once, by
@@ -130,17 +133,23 @@ func (p localPage) who() (person, organization string) {
 	return me.Sub, me.OrgID
 }
 
-// openPages starts a server for each port, with a folder of its own, and opens
-// their consoles in one browser.
-func openPages(t *testing.T, ports ...int) (*codeService, []localPage) {
+// anotherBrowser returns one without a session, and a sign-in service at address.
+func anotherBrowser(t *testing.T) (service *codeService, address string, jar http.CookieJar) {
 	t.Helper()
 	isolateKeyGateEnv(t)
-	service := &codeService{}
-	address := oteltest.NewServer(t, service).URL
+	service = &codeService{}
 	jar, err := cookiejar.New(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return service, oteltest.NewServer(t, service).URL, jar
+}
+
+// openPages starts a server for each port, with a folder of its own, and opens
+// their consoles in one browser.
+func openPages(t *testing.T, ports ...int) (*codeService, []localPage) {
+	t.Helper()
+	service, address, jar := anotherBrowser(t)
 	pages := make([]localPage, len(ports))
 	for i, port := range ports {
 		sc, configDir := runServerOn(t, port, "AUTH_URL="+address+"\n")
@@ -160,6 +169,32 @@ func TestSignIn_TwoServersKeepTheirSessions(t *testing.T) {
 			t.Errorf("server %d has %q signed in, want %q", i+1, got, want)
 		}
 	}
+}
+
+// The cookie has the folder of the server in its name, and every browser has that name.
+func TestSignIn_StaysWhenTheFolderMoves(t *testing.T) {
+	service, address, jar := anotherBrowser(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	service.confirmAs("ada")
+	pageOf := func(t *testing.T, name string) localPage {
+		folder := filepath.Join(home, name)
+		sc := runServerIn(t, folder, 0, "AUTH_URL="+address+"\n")
+		return localPage{t: t, server: sc, key: ReadServerAPIKey(folder), jar: jar}
+	}
+	if err := os.Mkdir(filepath.Join(home, product.OldFolder), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Run("before", func(t *testing.T) { pageOf(t, product.OldFolder).signIn("") })
+	if err := os.Rename(filepath.Join(home, product.OldFolder), filepath.Join(home, product.Folder)); err != nil {
+		t.Fatal(err)
+	}
+	t.Run("after", func(t *testing.T) {
+		if person, _ := pageOf(t, product.Folder).who(); person != "ada" {
+			t.Errorf("%q is signed in, want ada", person)
+		}
+	})
 }
 
 // On a port that was not asked for no redirect comes back, and the code still

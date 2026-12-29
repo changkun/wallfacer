@@ -56,10 +56,16 @@ func occupyPort(t *testing.T) int {
 // content of its env file, and returns it with its config directory.
 func runServerOn(t *testing.T, port int, env string) (*ServerComponents, string) {
 	t.Helper()
+	configDir := t.TempDir()
+	return runServerIn(t, configDir, port, env), configDir
+}
+
+// runServerIn is runServerOn for a folder that is there.
+func runServerIn(t *testing.T, configDir string, port int, env string) *ServerComponents {
+	t.Helper()
 	// Lookup prefers the shell over the env file, so a redirect URL exported
 	// in the developer's shell would decide these tests.
 	t.Setenv("AUTH_REDIRECT_URL", "")
-	configDir := t.TempDir()
 	envFile := filepath.Join(configDir, ".env")
 	if err := os.WriteFile(envFile, []byte(env), 0600); err != nil {
 		t.Fatalf("write env file: %v", err)
@@ -71,7 +77,7 @@ func runServerOn(t *testing.T, port int, env string) (*ServerComponents, string)
 		EnvFile:   envFile,
 	}, edgetest.Console(), testFS(t))
 	t.Cleanup(sc.Shutdown)
-	return sc, configDir
+	return sc
 }
 
 // runServerOnFreePort boots the run tree on a port that was free a moment
