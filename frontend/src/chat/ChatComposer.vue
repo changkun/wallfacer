@@ -164,7 +164,7 @@ defineExpose({
       <SendButton v-if="!answering || something" label="Send" :title="`Send (${sendKeys})`" :disabled="!something || !!field?.problem" :busy="sending.busy(chat)" @click="send" />
     </FilesField>
     <UnderField class="composer__under">
-      <ModelField v-if="!field?.resting" v-model="prefs.model" :rules="rules.here" class="composer__model" label="Model" />
+      <ModelField v-if="!field?.resting" v-model="prefs.model" :rules="rules.here" label="Model" />
       <SubjectLine :chat="chat" :new-spec="newSpec" @old="chats.keep(chat, { text })" />
     </UnderField>
     <SpecPicker v-model:open="findSpec" :specs="about.choices.value" :current="about.spec.value" :anchor="root" @choose="about.choose" />
@@ -186,23 +186,15 @@ defineExpose({
   font-size: var(--fs-base);
   color: var(--err-ink);
 }
-/* The logo stands below the mark of what can be added, and the names below the text. Without the
-   logo, the names begin where it stood. */
+/* The names stand below the text and, without the logo of the model, where that stood. */
 .composer__under {
   margin-top: -2px;
   gap: 0 8px;
-}
-.composer__model {
-  flex: none;
-  margin-left: -7px;
 }
 @media (max-width: 860px) {
   .composer__under {
     margin-top: -6px;
     gap: 0 2px;
-  }
-  .composer__model {
-    margin-left: -15px;
   }
 }
 </style>

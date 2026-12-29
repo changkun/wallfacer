@@ -22,16 +22,19 @@
 .under-field:empty {
   display: none;
 }
+/* The button of a model is wider than its logo, which stands below the mark of what can be added. */
+.under-field > :deep(.model-field:first-child) {
+  margin-left: -7px;
+}
 /* What opens is as wide as its words, and as high as the line. */
 .under-field > :deep(.select-button) {
   width: auto;
   max-width: 100%;
   min-height: var(--h-control-sm);
 }
-/* A button for a finger is wider than its mark, which stays on the line of the marks in the field. */
 @media (max-width: 860px) {
-  .under-field {
-    padding: 0;
+  .under-field > :deep(.model-field:first-child) {
+    margin-left: -13px;
   }
   .under-field > :deep(.select-button) {
     min-height: 40px;
