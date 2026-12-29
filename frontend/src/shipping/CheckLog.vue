@@ -2,18 +2,16 @@
 // The end of the log of a failed check. The last lines have the error, so it
 // opens there.
 import { nextTick, ref, watch } from 'vue';
-import { api } from '../api/client';
-import type { CheckLog } from '../api/types.gen';
-import { inWorkspace } from '../stores/openWorkspace';
+import { call } from '../stores/call';
 import CopyButton from '../ui/CopyButton.vue';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
 
 const props = defineProps<{ folder: string; job: number }>();
-const log = useResource((signal) => {
-  const query = new URLSearchParams({ folder: props.folder });
-  return api<CheckLog>('GET', inWorkspace(`/shipping/checks/${props.job}/log?${query}`), undefined, signal);
-}, { forgetOn: [() => props.job] });
+const log = useResource(
+  (signal) => call('GET /shipping/checks/{job}/log', { job: props.job, query: { folder: props.folder }, signal }),
+  { forgetOn: [() => props.job] },
+);
 
 const text = ref<HTMLElement | null>(null);
 watch(log.data, async () => {

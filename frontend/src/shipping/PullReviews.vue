@@ -1,11 +1,10 @@
 <script setup lang="ts">
 // What others wrote about a pull request, the newest first, with a way to answer.
 import { computed, ref } from 'vue';
-import { api } from '../api/client';
-import type { PullReview, PullReviews } from '../api/types.gen';
+import type { PullReview } from '../api/types.gen';
 import { ago, dateTime } from '../lib/format';
 import { useNow } from '../lib/useNow';
-import { inWorkspace } from '../stores/openWorkspace';
+import { call } from '../stores/call';
 import LoadState from '../ui/LoadState.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
 import { useResource } from '../ui/resource';
@@ -16,10 +15,10 @@ import type { Dot } from './facts';
 const props = defineProps<{ folder: string; number: number; /** What the agent said after it was sent the reviews: a text to begin an answer with. */ answer?: string }>();
 
 const now = useNow();
-const reviews = useResource((signal) => {
-  const query = new URLSearchParams({ folder: props.folder, number: String(props.number) });
-  return api<PullReviews>('GET', inWorkspace(`/shipping/reviews?${query}`), undefined, signal);
-}, { reloadOn: [() => props.number] });
+const reviews = useResource(
+  (signal) => call('GET /shipping/reviews', { query: { folder: props.folder, number: props.number }, signal }),
+  { reloadOn: [() => props.number] },
+);
 const newest = computed(() => [...reviews.data.value?.reviews ?? []].reverse());
 const told = (review: PullReview) => !!reviews.data.value?.told.includes(review.id);
 

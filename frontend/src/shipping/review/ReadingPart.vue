@@ -2,12 +2,11 @@
 // What agents say about a pull request: that they can read it, how far they are, and what
 // they found.
 import { computed } from 'vue';
-import { api } from '../../api/client';
 import type { PullReadingAnswer } from '../../api/types.gen';
 import { duration, instant, plural } from '../../lib/format';
 import { ANSWER_PROBLEM } from '../../lib/labels';
 import { useNow } from '../../lib/useNow';
-import { inWorkspace } from '../../stores/openWorkspace';
+import { call } from '../../stores/call';
 import { useAction } from '../../ui/action';
 import AppIcon from '../../ui/AppIcon.vue';
 import MarkdownText from '../../ui/MarkdownText.vue';
@@ -18,7 +17,7 @@ const emit = defineEmits<{ begun: [PullReadingAnswer] }>();
 
 const now = useNow();
 const starting = useAction(async () => {
-  emit('begun', await api<PullReadingAnswer>('POST', inWorkspace('/shipping/review/reading'), props.place));
+  emit('begun', await call('POST /shipping/review/reading', { body: props.place }));
 }, { failed: 'No agent reads it.', inline: true });
 
 const found = computed(() => {

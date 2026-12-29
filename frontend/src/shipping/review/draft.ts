@@ -1,10 +1,9 @@
 // The review of a pull request while it is being written: a text, comments on lines, and what
 // it decides. What agents found becomes a part of it once; from then on it is the person's.
 import { defineStore } from 'pinia';
-import { api } from '../../api/client';
-import type { NewPullReview, PullReading, PullToReview, ReviewFinding, ReviewVerdict } from '../../api/types.gen';
+import type { PullReading, PullToReview, ReviewFinding, ReviewVerdict } from '../../api/types.gen';
 import { keptDrafts } from '../../lib/drafts';
-import { inWorkspace } from '../../stores/openWorkspace';
+import { call, type BodyOf } from '../../stores/call';
 import { commentOn, placeOf, type DiffFile, type LineComment } from '../../task/open/diff';
 
 export interface PullPlace { folder: string; number: number }
@@ -53,14 +52,14 @@ export function isShown(files: readonly DiffFile[], c: LineComment): boolean {
 }
 
 /** What is posted. GitHub takes comments only on lines that it shows, so the others are named in the text. */
-export function reviewOf(place: PullPlace, pull: Pull, files: readonly DiffFile[], draft: Pick<ReviewDraft, 'verdict' | 'text' | 'comments'>): NewPullReview {
+export function reviewOf(place: PullPlace, pull: Pull, files: readonly DiffFile[], draft: Pick<ReviewDraft, 'verdict' | 'text' | 'comments'>) {
   const written = draft.comments.filter((c) => c.text.trim());
   const [here, elsewhere] = [true, false].map((shown) => written.filter((c) => isShown(files, c) === shown));
   return {
     folder: place.folder, number: place.number, head: pull.head, verdict: draft.verdict,
     text: joined(draft.text, ...elsewhere.map((c) => `${nameOf(c.path, c.line)}: ${c.text.trim()}`)),
     comments: here.map((c) => ({ path: c.path, line: c.line, removed: c.removed, text: c.text.trim() })),
-  };
+  } satisfies BodyOf<'POST /shipping/review'>;
 }
 
 export const useReviewStore = defineStore('pull-reviews', () => {
@@ -103,7 +102,7 @@ export const useReviewStore = defineStore('pull-reviews', () => {
   }
 
   async function post(place: PullPlace, pull: Pull, files: readonly DiffFile[]) {
-    await api('POST', inWorkspace('/shipping/review'), reviewOf(place, pull, files, of(idOf(place))));
+    await call('POST /shipping/review', { body: reviewOf(place, pull, files, of(idOf(place))) });
     keep(idOf(place), EMPTY);
   }
 

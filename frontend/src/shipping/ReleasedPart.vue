@@ -2,11 +2,9 @@
 // The releases of a repository. A tag starts work on GitHub, and a release is out
 // only when that has ended, so the newest one shows how far it is.
 import { computed, onScopeDispose } from 'vue';
-import { api } from '../api/client';
-import type { WorkflowRuns } from '../api/types.gen';
 import { date, dateTime, plural } from '../lib/format';
 import { useNow } from '../lib/useNow';
-import { inWorkspace } from '../stores/openWorkspace';
+import { call } from '../stores/call';
 import { useResource } from '../ui/resource';
 import ShippingRow from './ShippingRow.vue';
 import ShippingSection from './ShippingSection.vue';
@@ -21,8 +19,7 @@ const newest = computed(() => props.repository.releases[0]?.tag ?? '');
 // Its failure is not shown: the reason why GitHub says nothing is over the page.
 const started = useResource(async (signal) => {
   if (!newest.value || !props.repository.known_at) return [];
-  const query = new URLSearchParams({ folder: props.repository.folder, tag: newest.value });
-  return (await api<WorkflowRuns>('GET', inWorkspace(`/shipping/runs?${query}`), undefined, signal)).runs;
+  return (await call('GET /shipping/runs', { query: { folder: props.repository.folder, tag: newest.value }, signal })).runs;
 }, { reloadOn: [() => props.repository.known_at === null], forgetOn: [newest] });
 const runs = computed(() => started.data.value ?? []);
 const again = setInterval(() => {

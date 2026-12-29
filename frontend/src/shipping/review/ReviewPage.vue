@@ -3,11 +3,10 @@
 // beside it what agents say and the review of the person.
 import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { api } from '../../api/client';
 import type { PullReadingAnswer } from '../../api/types.gen';
 import { plural } from '../../lib/format';
 import { SHIPPING } from '../../lib/links';
-import { inWorkspace } from '../../stores/openWorkspace';
+import { call } from '../../stores/call';
 import { commentOn, fileKey, parseDiff, placeOf, type DiffFile, type DiffLine } from '../../task/open/diff';
 import DiffFileView from '../../task/open/DiffFileView.vue';
 import { keepFresh } from '../../ui/keepFresh';
@@ -15,7 +14,7 @@ import LoadState from '../../ui/LoadState.vue';
 import MarkdownText from '../../ui/MarkdownText.vue';
 import PageFrame from '../../ui/PageFrame.vue';
 import { useResource } from '../../ui/resource';
-import { idOf, useReviewStore, type Pull, type PullPlace } from './draft';
+import { idOf, useReviewStore, type PullPlace } from './draft';
 import LineNote from './LineNote.vue';
 import ReadingPart from './ReadingPart.vue';
 import ReviewForm from './ReviewForm.vue';
@@ -24,11 +23,10 @@ const route = useRoute();
 const router = useRouter();
 const place = computed<PullPlace>(() => ({ folder: String(route.query.folder ?? ''), number: Number(route.query.number) || 0 }));
 const id = computed(() => idOf(place.value));
-const query = () => new URLSearchParams({ folder: place.value.folder, number: String(place.value.number) });
 
-const pull = useResource((signal) => api<Pull>('GET', inWorkspace(`/shipping/review?${query()}`), undefined, signal), { forgetOn: [id] });
+const pull = useResource((signal) => call('GET /shipping/review', { query: { ...place.value }, signal }), { forgetOn: [id] });
 const reading = keepFresh(
-  useResource((signal) => api<PullReadingAnswer>('GET', inWorkspace(`/shipping/review/reading?${query()}`), undefined, signal), { forgetOn: [id] }),
+  useResource((signal) => call('GET /shipping/review/reading', { query: { ...place.value }, signal }), { forgetOn: [id] }),
   (got) => got?.reading?.state === 'looking' || got?.reading?.state === 'checking',
 );
 const files = computed(() => parseDiff(pull.data.value?.diff ?? ''));

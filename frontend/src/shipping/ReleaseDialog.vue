@@ -2,11 +2,10 @@
 // Makes a release of what is on the branch. Everybody can see a tag and it is
 // never moved, so the dialog says what will happen and only a person presses.
 import { computed, ref } from 'vue';
-import { api, ApiError } from '../api/client';
-import type { ReleaseRequest, ReleaseResult } from '../api/types.gen';
+import { ApiError } from '../api/client';
 import { ago, plural } from '../lib/format';
 import { useNow } from '../lib/useNow';
-import { inWorkspace } from '../stores/openWorkspace';
+import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import AppSegments from '../ui/AppSegments.vue';
@@ -38,9 +37,9 @@ const work = computed(() => included(props.repository, commit.value));
 const said = ref('');
 const releasing = useAction(async () => {
   said.value = '';
-  const body: ReleaseRequest = { folder: props.repository.folder, commit: commit.value, version: version.value, notes: props.repository.command ? '' : notes.value, reason: reason.value.trim() };
+  const { folder, command } = props.repository;
   try {
-    return await api<ReleaseResult>('POST', inWorkspace('/shipping/release'), body);
+    return await call('POST /shipping/release', { body: { folder, commit: commit.value, version: version.value, notes: command ? '' : notes.value, reason: reason.value.trim() } });
   } catch (e) {
     if (e instanceof ApiError && typeof e.details.output === 'string') said.value = e.details.output;
     throw e;

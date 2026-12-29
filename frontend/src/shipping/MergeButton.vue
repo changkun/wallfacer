@@ -2,9 +2,8 @@
 // Merges a pull request in the way that its repository allows. What reaches the
 // branch reaches everybody, so the person confirms what happens at once.
 import { computed } from 'vue';
-import { api } from '../api/client';
-import type { MergeRequest, MergeWay, ShippingPull } from '../api/types.gen';
-import { inWorkspace } from '../stores/openWorkspace';
+import type { MergeWay, ShippingPull } from '../api/types.gen';
+import { call, type BodyOf } from '../stores/call';
 import { useAction } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
 
@@ -18,7 +17,7 @@ const WAYS = computed<Record<MergeWay, { does: string; done: string }>>(() => ({
 }));
 const LABEL: Record<MergeWay, string> = { now: 'Merge', when_ready: 'Merge when ready', queue: 'Add to queue' };
 
-const merging = useAction((body: MergeRequest) => api('POST', inWorkspace('/shipping/merge'), body), {
+const merging = useAction((body: BodyOf<'POST /shipping/merge'>) => call('POST /shipping/merge', { body }), {
   failed: `#${props.pull.number} was not merged.`, done: (_, body) => WAYS.value[body.way].done,
 });
 async function merge() {

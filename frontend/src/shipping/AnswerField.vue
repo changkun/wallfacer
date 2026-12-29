@@ -2,9 +2,7 @@
 // Writes on GitHub in the person's name: in the thread of a comment, or below the
 // pull request.
 import { ref } from 'vue';
-import { api } from '../api/client';
-import type { ReviewAnswer } from '../api/types.gen';
-import { inWorkspace } from '../stores/openWorkspace';
+import { call, type BodyOf } from '../stores/call';
 import { useAction } from '../ui/action';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
 
@@ -12,7 +10,7 @@ const props = defineProps<{ folder: string; number: number; /** Of the comment t
 const emit = defineEmits<{ close: [] }>();
 
 const text = ref(props.start ?? '');
-const posting = useAction((body: ReviewAnswer) => api('POST', inWorkspace('/shipping/reviews/answer'), body), {
+const posting = useAction((body: BodyOf<'POST /shipping/reviews/answer'>) => call('POST /shipping/reviews/answer', { body }), {
   failed: 'It was not posted.', done: 'It is on GitHub.', inline: true,
 });
 async function post() {

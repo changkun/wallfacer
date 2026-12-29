@@ -3,9 +3,9 @@
 // at it before. Git has it, so it is there for whoever has the repository, also
 // for work that was done on another computer.
 import { computed, ref, watch } from 'vue';
-import { api } from '../api/client';
-import type { RecordOnly, RecordPage } from '../api/types.gen';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import type { RecordOnly, RecordPage as Page } from '../api/types.gen';
+import { call } from '../stores/call';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useAction } from '../ui/action';
 import AppSelect from '../ui/AppSelect.vue';
@@ -15,18 +15,13 @@ import RecordRow from './RecordRow.vue';
 import { ONLY, NONE_FOUND } from './record';
 import { useShippingStore } from './state';
 
-type Page = RecordPage;
-
 const { page: shipping } = useShippingStore();
 const repositories = computed(() => shipping.data.value?.repositories ?? []);
 const chosen = ref('');
 const repository = computed(() => repositories.value.find((r) => r.folder === chosen.value) ?? repositories.value[0]);
 const only = ref<RecordOnly | ''>('');
 
-function read(from: string, signal?: AbortSignal): Promise<Page> {
-  const query = new URLSearchParams({ folder: repository.value.folder, from, only: only.value });
-  return api<Page>('GET', inWorkspace(`/shipping/record?${query}`), undefined, signal);
-}
+const read = (from: string, signal?: AbortSignal) => call('GET /shipping/record', { query: { folder: repository.value.folder, from, only: only.value }, signal });
 const first = useResource<Page | null>((signal) => (repository.value ? read('', signal) : Promise.resolve(null)), {
   forgetOn: [() => repository.value?.folder, only],
 });

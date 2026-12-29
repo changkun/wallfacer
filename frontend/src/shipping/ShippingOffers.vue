@@ -4,11 +4,10 @@
 // put aside in this browser is not shown there again. Where nobody has chosen yet, the
 // Shipping page asks.
 import { computed, ref, watch } from 'vue';
-import { api } from '../api/client';
-import type { ShippingProposals } from '../api/types.gen';
 import { steady } from '../lib/steady';
 import { getStored, setStored } from '../lib/storage';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { call, type AnswerOf } from '../stores/call';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useAction } from '../ui/action';
 import { useResource } from '../ui/resource';
@@ -21,9 +20,9 @@ const workspaces = useWorkspacesStore();
 const chosen = computed(() => JSON.stringify([open.state?.workspace.shipping, open.state?.workspace.shipping_of]));
 
 // A failure is not shown: a proposal is a help, and nothing is missing without it.
-const proposals = useResource(async (signal) => {
+const proposals = useResource(async (signal): Promise<AnswerOf<'GET /shipping/proposals'>> => {
   if (!open.folders.length) return { proposals: [] };
-  return api<ShippingProposals>('GET', inWorkspace('/shipping/proposals'), undefined, signal);
+  return call('GET /shipping/proposals', { signal });
 }, { reloadOn: [chosen, () => open.foldersKey], forgetOn: [() => open.id] });
 
 const key = computed(() => `wallfacer-shipping-aside:${open.id}`);

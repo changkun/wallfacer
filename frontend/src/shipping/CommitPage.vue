@@ -3,13 +3,11 @@
 // accepted it and what its checks say.
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
-import { api } from '../api/client';
-import type { ShippedChange } from '../api/types.gen';
 import { ago, plural } from '../lib/format';
 import { fileLink } from '../lib/links';
 import { pathIn } from '../lib/paths';
 import { useNow } from '../lib/useNow';
-import { inWorkspace } from '../stores/openWorkspace';
+import { call } from '../stores/call';
 import { fileKey, parseDiff } from '../task/open/diff';
 import DiffFileView from '../task/open/DiffFileView.vue';
 import LoadState from '../ui/LoadState.vue';
@@ -25,7 +23,7 @@ const now = useNow();
 const folder = computed(() => String(route.query.folder ?? ''));
 const commit = computed(() => String(route.query.commit ?? ''));
 const change = useResource(
-  (signal) => api<ShippedChange>('GET', inWorkspace(`/shipping/commit?${new URLSearchParams({ folder: folder.value, commit: commit.value })}`), undefined, signal),
+  (signal) => call('GET /shipping/commit', { query: { folder: folder.value, commit: commit.value }, signal }),
   { forgetOn: [folder, commit] },
 );
 // Its page on the host, and whether that can be asked for the checks.

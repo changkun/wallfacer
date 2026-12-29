@@ -2,11 +2,10 @@
 // The checks of one commit, those that failed first, with the end of the log of
 // each and a way to run it again. So "what is broken?" needs no other tab.
 import { onScopeDispose, ref } from 'vue';
-import { api } from '../api/client';
-import type { Check, CheckList } from '../api/types.gen';
+import type { Check } from '../api/types.gen';
 import { elapsed } from '../lib/format';
 import { useNow } from '../lib/useNow';
-import { inWorkspace } from '../stores/openWorkspace';
+import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
@@ -19,11 +18,10 @@ const emit = defineEmits<{ changed: [] }>();
 
 const EVERY_MS = 30_000;
 const now = useNow();
-const checks = useResource((signal) => {
-  const query = new URLSearchParams({ folder: props.folder, commit: props.commit });
-  if (props.pull) query.set('pull', String(props.pull));
-  return api<CheckList>('GET', inWorkspace(`/shipping/checks?${query}`), undefined, signal);
-}, { reloadOn: [() => props.commit] });
+const checks = useResource(
+  (signal) => call('GET /shipping/checks', { query: { folder: props.folder, commit: props.commit, pull: props.pull || undefined }, signal }),
+  { reloadOn: [() => props.commit] },
+);
 const again = setInterval(() => {
   if (!document.hidden && checks.data.value?.checks.some((c) => c.state === 'running')) void checks.reload();
 }, EVERY_MS);
@@ -31,7 +29,7 @@ onScopeDispose(() => { clearInterval(again); });
 
 const log = ref(0);
 const rerun = useAction(async (check: Check) => {
-  await api('POST', inWorkspace(`/shipping/checks/${check.id}/rerun`), { folder: props.folder });
+  await call('POST /shipping/checks/{job}/rerun', { job: check.id, body: { folder: props.folder } });
   if (log.value === check.id) log.value = 0;
   await checks.reload();
   emit('changed');
