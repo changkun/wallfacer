@@ -177,7 +177,7 @@ The organizations that this computer has joined, each with its server and as who
 
 - **Join** takes the address of a server. [Connecting to a server](plan.md#connecting-to-a-server) has the steps.
 - **Leave** disconnects this computer from one. You are still a member, and your workspaces stay.
-- **Sync** is on by default. While it is off, nothing is sent to any of them.
+- **Sync boards, rules and comments** is on by default. While it is off, nothing is sent to any of them.
 
 If Wallfacer was started with [`WALLFACER_COORDINATION_URL`](#operational) and has joined no organization, the switch is called **Share comments on specs**.
 
