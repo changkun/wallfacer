@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/page"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 )
@@ -52,77 +51,28 @@ func TestSelectSpecSystemPrompt_MixedWorkspaces(t *testing.T) {
 	}
 }
 
-// TestAssemblePrompt_PrependsEmptyVariant verifies that a turn
-// against an empty spec tree gets the empty-variant spec prompt
-// stitched on top of the user message.
-func TestAssemblePrompt_PrependsEmptyVariant(t *testing.T) {
+// TestInstructions_AreToldOnce checks what a session is told that goes on: what it does not have,
+// and what has other words now.
+func TestInstructions_AreToldOnce(t *testing.T) {
 	ws := t.TempDir()
-	base := "USER MESSAGE"
-
-	got := AssemblePrompt(prompts.Default, []string{ws}, page.Of(ws), "", base)
-
-	if !strings.HasSuffix(got, base) {
-		t.Errorf("user message must remain as the suffix; got: %q", got)
+	first := AboutSpecs(prompts.Default, []string{ws})
+	told := first.After(nil)
+	if got := first.Without(told).Before("hello"); got != "hello" {
+		t.Errorf("a session that knows everything is told %q", got)
 	}
-	if !strings.Contains(got, "/spec-new") {
-		t.Errorf("empty-variant prompt must mention /spec-new; got: %q", got)
+	begins := first.Before("hello")
+	if !strings.HasPrefix(begins, "You are the agent of a chat") || !strings.Contains(begins, prompts.Default.SpecSystemEmpty()[:40]) || !strings.HasSuffix(begins, "\n\nhello") {
+		t.Errorf("a session begins with %q", begins)
 	}
-	if !strings.HasPrefix(got, prompts.Default.SpecSystemEmpty()) {
-		t.Errorf("spec_system_empty must wrap the turn from the outside; got prefix: %q", got[:min(120, len(got))])
-	}
-}
 
-// TestAssemblePrompt_PrependsNonemptyVariant verifies that the
-// presence of a non-archived spec flips the prompt to the non-empty
-// variant — still wrapping the user base.
-func TestAssemblePrompt_PrependsNonemptyVariant(t *testing.T) {
-	ws := t.TempDir()
 	spectest.Write(t, ws, "specs/local/live.md", spectest.Validated)
-	base := "USER MESSAGE"
-
-	got := AssemblePrompt(prompts.Default, []string{ws}, page.Of(ws), "", base)
-
-	if !strings.HasSuffix(got, base) {
-		t.Errorf("user message must remain as the suffix; got: %q", got)
+	then := append(AboutSpecs(prompts.Default, []string{ws}), Instruction{About: "project", Text: "The goal."}, Instruction{About: "notes"})
+	news := then.Without(told).Before("hello")
+	if want := strings.TrimSpace(prompts.Default.SpecSystemNonempty()) + "\n\nThe goal.\n\nhello"; news != want {
+		t.Errorf("after the first spec and with a goal it is told %q, want %q", news, want)
 	}
-	if !strings.HasPrefix(got, prompts.Default.SpecSystemNonempty()) {
-		t.Errorf("spec_system_nonempty must wrap the turn from the outside; got prefix: %q", got[:min(120, len(got))])
-	}
-	if strings.Contains(strings.ToLower(got), "clean slate") {
-		t.Errorf("non-empty prompt must not include 'clean slate'; got: %q", got)
-	}
-}
-
-// TestAssemblePrompt_GuardSitsBetween verifies the layered
-// ordering when both layers contribute:
-//
-//	[spec_system_*][archivedSpecGuard][user prompt]
-//
-// The guard rail must be closer to the base than the system prompt is.
-func TestAssemblePrompt_GuardSitsBetween(t *testing.T) {
-	ws := t.TempDir()
-	// Drop one archived spec so the focused-spec guard fires AND the
-	// tree counts as "effectively empty" (archived specs don't count).
-	spectest.Write(t, ws, "specs/local/dead.md", testSpecArchived)
-	base := "USER MESSAGE"
-
-	got := AssemblePrompt(prompts.Default, []string{ws}, page.Of(ws), "specs/local/dead.md", base)
-
-	systemIdx := strings.Index(got, prompts.Default.SpecSystemEmpty())
-	guardIdx := strings.Index(got, "This spec is archived")
-	baseIdx := strings.Index(got, base)
-	if systemIdx == -1 {
-		t.Fatalf("spec_system_empty missing; got: %q", got)
-	}
-	if guardIdx == -1 {
-		t.Fatalf("archivedSpecGuard missing; got: %q", got)
-	}
-	if baseIdx == -1 {
-		t.Fatalf("base message missing; got: %q", got)
-	}
-	if systemIdx >= guardIdx || guardIdx >= baseIdx {
-		t.Errorf("layer order must be system < guard < base; got system=%d guard=%d base=%d",
-			systemIdx, guardIdx, baseIdx)
+	if left := then.Without(then.After(told)); len(left) != 0 {
+		t.Errorf("it is told %+v again", left)
 	}
 }
 
@@ -167,7 +117,7 @@ func TestArchivedSpecGuard(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := archivedSpecGuard([]string{ws}, tc.focused)
+			got := ArchivedSpecGuard([]string{ws}, tc.focused)
 			if tc.want && got == "" {
 				t.Errorf("expected non-empty guard for %q, got empty", tc.focused)
 			}

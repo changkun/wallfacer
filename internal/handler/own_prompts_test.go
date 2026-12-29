@@ -81,8 +81,10 @@ func TestOwnPrompts(t *testing.T) {
 		"MY TASK a parser": {pinnedTask: task.ID.String()},
 	} {
 		turn.message, turn.store, turn.conversation = "hello", h.store, chat
-		if _, refused := h.buildPrompt(t.Context(), turn); refused != nil || !strings.HasPrefix(turn.prompt, want) || !strings.HasSuffix(turn.prompt, "hello") {
-			t.Errorf("the agent is asked %q (%v), want it to start with %q", turn.prompt, refused, want)
+		_, refused := h.buildPrompt(t.Context(), turn)
+		asked := turn.instructions.Before(turn.prompt)
+		if refused != nil || strings.Count(asked, want) != 1 || !strings.HasSuffix(asked, "\n\nhello") || turn.pinnedTask != "" && strings.Count(asked, "a parser") != 1 {
+			t.Errorf("the agent is asked %q (%v), want %q in it once", asked, refused, want)
 		}
 	}
 }

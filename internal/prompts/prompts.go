@@ -294,14 +294,16 @@ func (m *Manager) Validate(apiName, content string) error {
 // These types define the template context for each prompt. Field names must
 // match the {{.FieldName}} references in the corresponding *.tmpl files.
 
-// RefinementData holds template variables for the refinement prompt.
+// RefinementData holds template variables for the refinement prompt. The one of this program uses
+// none, because the agent is told of the task beside it: what changes from message to message
+// would have the whole prompt told again. Templates that people have written use them.
 type RefinementData struct {
 	CreatedAt        string
 	Today            string
 	AgeDays          int
 	Status           string
 	Prompt           string
-	UserInstructions string // optional; rendered only when non-empty
+	UserInstructions string // always empty; what the person wants is the message
 }
 
 // OversightData holds template variables for the prompt of a summary.

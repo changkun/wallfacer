@@ -146,6 +146,8 @@ func (claudeHarness) Events(raw []byte) []Event {
 			about.Kind, about.Model = KindSystemInit, line.Model
 		case "thinking_tokens":
 			about.Kind, about.Tokens = KindThinking, line.Estimated
+		case "compact_boundary":
+			about.shortened = true
 		}
 		return []Event{about}
 	case "assistant", "user":

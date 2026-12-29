@@ -422,17 +422,24 @@ func (h *Handler) buildPrompt(ctx context.Context, t *agentTurn) (notice *agents
 	if len(t.comments) > 0 {
 		t.prompt += "\n\n" + comments.HowToAnswer
 	}
-	for _, known := range []string{t.tasks, t.notes, t.project} {
-		if known != "" {
-			t.prompt = known + "\n\n" + t.prompt
-		}
-	}
 	if t.pinnedTask == "" {
-		t.prompt = agentsession.AssemblePrompt(h.runner.Prompts(), t.workspaces, t.pages, t.focusedSpec, t.prompt)
-	} else if about := taskInstructions(ctx, h.runner.Prompts(), t.store, t.pinnedTask); about != "" {
-		t.prompt = about + "\n\n" + t.prompt
+		t.prompt = agentsession.ArchivedSpecGuard(t.workspaces, t.focusedSpec) + t.prompt
 	}
+	t.instructions = h.instructionsOf(ctx, t)
 	return notice, nil
+}
+
+// instructionsOf returns what the agent has to know for a message beside the message.
+func (h *Handler) instructionsOf(ctx context.Context, t *agentTurn) agentsession.Instructions {
+	about := aboutTask(ctx, h.runner.Prompts(), t.store, t.pinnedTask)
+	if t.pinnedTask == "" {
+		about = append(agentsession.AboutSpecs(h.runner.Prompts(), t.workspaces), agentsession.Instruction{About: "pages", Text: t.pages.Tell()})
+	}
+	return append(about,
+		agentsession.Instruction{About: "project", Text: t.project},
+		agentsession.Instruction{About: "notes", Text: t.notes},
+		agentsession.Instruction{About: "tasks", Text: t.tasks},
+	)
 }
 
 // createNamedSpec creates the spec that the prompt asks for in its first line,

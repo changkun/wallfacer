@@ -30,6 +30,7 @@ import (
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/spec"
+	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
@@ -405,9 +406,8 @@ func TestAgentTurn_FocusedSpecPinsTheThread(t *testing.T) {
 	wantResponse(t, rec, http.StatusConflict, "chat_about_specs")
 }
 
-// TestAgentTurn_WritesAPage tells the agent of a chat in every message, at the same
-// place, where a page for the person goes, and gives it a folder that is there and
-// that a sandbox lets it write into.
+// TestAgentTurn_WritesAPage tells the agent of a chat once where a page for the person goes, and
+// gives it with every message a folder that is there and that a sandbox lets it write into.
 func TestAgentTurn_WritesAPage(t *testing.T) {
 	t.Parallel()
 	var f *turnFixture
@@ -423,11 +423,9 @@ func TestAgentTurn_WritesAPage(t *testing.T) {
 	f.sendAccepted(t, map[string]any{"message": "Make a web page that shows the plan"})
 	f.sendAccepted(t, map[string]any{"message": "shorter"})
 
-	var before []string
 	for i, asked := range f.agent.launches() {
-		start, _, told := strings.Cut(asked.Prompt, f.h.pages().Tell())
-		if before = append(before, start); !told || start != before[0] {
-			t.Errorf("message %d is %q, want where pages go after the same words as before", i+1, asked.Prompt)
+		if told := strings.Count(asked.Prompt, f.h.pages().Tell()); told != 1-i {
+			t.Errorf("message %d says %d times where pages go: %q", i+1, told, asked.Prompt)
 		}
 		if !slices.Equal(asked.Writable, []string{f.h.pages().Dir()}) {
 			t.Errorf("message %d may be answered with files in %v, want those of the pages", i+1, asked.Writable)
@@ -727,8 +725,69 @@ func TestAgentTurn_AMessageOfAnEarlierVersion(t *testing.T) {
 	}
 }
 
+// TestAgentTurn_SaysOnlyWhatIsNew sends several messages to one chat. An agent that goes on with
+// its session has all that it was told: it gets the message, and what is different by now.
+func TestAgentTurn_SaysOnlyWhatIsNew(t *testing.T) {
+	t.Parallel()
+	const chat, specs = "You are the agent of a chat", "Relevant specs already exist"
+	ok := scriptedTurn{stdout: agentReply("s1", "ok")}
+	shortened := scriptedTurn{stdout: `{"type":"system","subtype":"compact_boundary","session_id":"s1"}` + "\n" + agentReply("s1", "ok")}
+	failed := scriptedTurn{stdout: `{"type":"result","result":"no","session_id":"s1","is_error":true}` + "\n"}
+	folder := t.TempDir()
+	steps := []struct {
+		name, message string
+		before        func(f *turnFixture)
+		turn          scriptedTurn
+		has           []string // nothing else than the message when there is none
+		hasNot        []string
+	}{
+		{name: "the first message", message: "hello", turn: ok, has: []string{chat, "clean slate"}},
+		{name: "the next", message: "and then?", turn: ok},
+		{name: "one that a program could take for its command", message: "/etc/hosts is wrong", turn: ok, has: []string{"The message:"}, hasNot: []string{chat}},
+		{name: "after the first spec", message: "a", turn: failed, has: []string{specs}, hasNot: []string{chat}, before: func(*turnFixture) {
+			spectest.Write(t, folder, "specs/local/live.md", spectest.Validated)
+		}},
+		{name: "after a message that failed", message: "b", turn: ok, has: []string{specs}, hasNot: []string{chat}},
+		{name: "after it was said", message: "c", turn: shortened},
+		{name: "after the program shortened the conversation", message: "d", turn: ok, has: []string{chat, specs}},
+		{name: "an agent of another program", message: "e", turn: ok, has: []string{chat, specs, "User: and then?"}, before: func(f *turnFixture) {
+			_, cs := f.thread(t)
+			info := f.resumeInfo(t)
+			info.Harness = harness.Codex
+			if err := cs.SaveSession(info); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	}
+	var turns []scriptedTurn
+	for _, step := range steps {
+		turns = append(turns, step.turn)
+	}
+	f := newTurnFixture(t, []string{folder}, turns...)
+	for i, step := range steps {
+		if step.before != nil {
+			step.before(f)
+		}
+		f.sendAccepted(t, map[string]any{"message": step.message})
+		prompt := f.agent.launches()[i].Prompt
+		if !strings.HasSuffix(prompt, step.message) || len(step.has) == 0 && prompt != step.message {
+			t.Errorf("%s: the agent is told %q", step.name, prompt)
+		}
+		for _, want := range step.has {
+			if !strings.Contains(prompt, want) {
+				t.Errorf("%s: the agent is not told %q in %q", step.name, want, prompt)
+			}
+		}
+		for _, not := range step.hasNot {
+			if strings.Contains(prompt, not) {
+				t.Errorf("%s: the agent is told %q again", step.name, not)
+			}
+		}
+	}
+}
+
 // TestAgentTurn_TaskModeRewritesTheTaskPrompt pins a thread to a task. The
-// agent sees the refinement instructions and may not edit files, and each reply
+// agent sees the refinement instructions and the prompt once and may not edit files, and each reply
 // replaces the task's prompt and is recorded as one round.
 func TestAgentTurn_TaskModeRewritesTheTaskPrompt(t *testing.T) {
 	t.Parallel()
@@ -745,15 +804,19 @@ func TestAgentTurn_TaskModeRewritesTheTaskPrompt(t *testing.T) {
 	// The thread stays pinned, so the second message needs no focused task.
 	f.sendAccepted(t, map[string]any{"message": "once more"})
 
-	for i, prev := range []string{"rough idea", "Better prompt."} {
-		cmd := f.agent.launches()[i]
+	asked := f.agent.launches()
+	for i, cmd := range asked {
 		if cmd.Permission != harness.PermissionReadOnly || len(cmd.Writable) != 0 || strings.Contains(cmd.Prompt, f.h.pages().Dir()) {
 			t.Errorf("turn %d may edit files", i+1)
 		}
-		prompt := cmd.Prompt
-		if !strings.Contains(prompt, "the prompt of a task on their board") || !strings.Contains(prompt, prev) {
-			t.Errorf("turn %d prompt lacks the refinement instructions or the task prompt %q:\n%s", i+1, prev, prompt)
+	}
+	for _, want := range []string{"the prompt of a task on their board", "<task-prompt>", "rough idea", `"backlog"`} {
+		if !strings.Contains(asked[0].Prompt, want) {
+			t.Errorf("the agent is not told %q:\n%s", want, asked[0].Prompt)
 		}
+	}
+	if got := asked[1].Prompt; got != "once more" { // it has written the prompt that the task has now
+		t.Errorf("then it is told %q", got)
 	}
 
 	got, err := f.store.GetTask(t.Context(), task.ID)
@@ -965,8 +1028,9 @@ func TestAgentTurn_StaleSessionIsRetried(t *testing.T) {
 				t.Errorf("retry resumed %q, want a fresh session", id)
 			}
 			prompt := cmds[1].Prompt
-			if !strings.HasPrefix(prompt, "[Previous conversation context") || !strings.Contains(prompt, "Assistant: We chose cookies.") {
-				t.Errorf("retry prompt does not open with the conversation so far:\n%s", prompt)
+			instructions, said := strings.Index(prompt, "You are the agent of a chat"), strings.Index(prompt, "Assistant: We chose cookies.")
+			if instructions != 0 || said < 0 || !strings.HasSuffix(prompt, "go on") {
+				t.Errorf("the retry has not the instructions, the conversation so far and the message:\n%s", prompt)
 			}
 
 			msgs := f.messages(t)

@@ -39,6 +39,7 @@ type agentTurn struct {
 	files        []attachment.File // what came with it
 	comments     []comments.Asked  // what it asks for at lines of files
 	prompt       string            // what the agent is asked, built from message
+	instructions agentsession.Instructions
 	on           harness.Pick
 	focusedSpec  string
 	focusedTask  string // task named by the message
@@ -76,15 +77,20 @@ func (h *Handler) runAgentTurn(ctx context.Context, t agentTurn) {
 	if err != nil {
 		slog.Warn("agent turn: read the stored session; starting a new one", "thread", t.threadID, "err", err)
 	}
-	prompt, resume := t.prompt, session.KnownTo(t.on.Harness)
-	if session.SessionID != "" && resume == "" {
-		prompt = t.conversation.BuildHistoryContext() + prompt
+	resume := session.KnownTo(t.on.Harness)
+	var reply *agentsession.Reply
+	switch {
+	case resume != "":
+		reply = t.goOn(ctx, session)
+	case session.SessionID != "":
+		reply = t.begin(ctx, t.conversation.BuildHistoryContext())
+	default:
+		reply = t.begin(ctx, "")
 	}
-	reply := t.ask(ctx, prompt, resume)
 	if resume != "" && !t.Stopped() && reply.Reason(string(reply.Stderr)) == harness.ReasonSessionLost {
 		slog.Warn("agent turn: stale session, asking again with the conversation so far", "thread", t.threadID)
-		t.saveSession("")
-		reply = t.ask(ctx, t.conversation.BuildHistoryContext()+t.prompt, "")
+		t.saveSession("", nil)
+		reply = t.begin(ctx, t.conversation.BuildHistoryContext())
 	}
 	if t.Stopped() && !reply.Ended {
 		t.storeStoppedReply(reply)
@@ -135,10 +141,28 @@ func (t agentTurn) storeFailure(reply *agentsession.Reply) {
 	})
 }
 
+// begin asks the agent in a new session. What it was told before in another one stands in
+// history.
+func (t agentTurn) begin(ctx context.Context, history string) *agentsession.Reply {
+	return t.ask(ctx, t.instructions.Before(history+t.prompt), agentsession.ResumeInfo{})
+}
+
+// goOn asks the agent in the session that it has. It is told what is new, and that comes after
+// all that the session has: a model reads the part of a conversation that did not change from
+// its cache, for a tenth of the price or less.
+func (t agentTurn) goOn(ctx context.Context, session agentsession.ResumeInfo) *agentsession.Reply {
+	fresh := t.instructions.Without(session.Told)
+	if len(fresh) == 0 && strings.HasPrefix(t.prompt, "/") {
+		// A program takes it for a command of its own when nothing stands before it.
+		return t.ask(ctx, "The message:\n\n"+t.prompt, session)
+	}
+	return t.ask(ctx, fresh.Before(t.prompt), session)
+}
+
 // ask runs the agent once. A run that fails on its own ends in an error, whether its program
 // reported one or not.
-func (t agentTurn) ask(ctx context.Context, prompt, resume string) *agentsession.Reply {
-	asked := harness.Request{Prompt: prompt, Model: t.on.Model, SessionID: resume, Permission: harness.PermissionFull}
+func (t agentTurn) ask(ctx context.Context, prompt string, session agentsession.ResumeInfo) *agentsession.Reply {
+	asked := harness.Request{Prompt: prompt, Model: t.on.Model, SessionID: session.SessionID, Permission: harness.PermissionFull}
 	if t.pinnedTask != "" {
 		// The chat is about the prompt of the task, so the agent has no file to edit
 		// and no page to write.
@@ -164,18 +188,42 @@ func (t agentTurn) ask(ctx context.Context, prompt, resume string) *agentsession
 		}
 	}
 	if reply.SessionID != "" {
-		t.saveSession(reply.SessionID)
+		t.saveSession(reply.SessionID, t.toldBy(reply, session.Told))
 	}
 	return reply
 }
 
+// toldBy returns what the session has been told after a reply. One that failed may not have the
+// message, and one that was shortened may have lost what came before it.
+func (t agentTurn) toldBy(reply *agentsession.Reply, before agentsession.Told) agentsession.Told {
+	switch {
+	case reply.Shortened:
+		return nil
+	case !reply.Ended || reply.Failed:
+		return before
+	}
+	return t.instructions.After(before)
+}
+
+// knows keeps the agent from being told what it has just written itself.
+func (t agentTurn) knows(what agentsession.Instructions) {
+	info, err := t.conversation.LoadSession()
+	if err == nil && info.Told != nil { // see toldBy
+		info.Told = what.After(info.Told)
+		err = t.conversation.SaveSession(info)
+	}
+	if err != nil {
+		slog.Warn("agent turn: the agent is told its own prompt again", "thread", t.threadID, "err", err)
+	}
+}
+
 // saveSession stores the session the next message resumes, or that there is
-// none, and keeps what the thread is pinned to. A message about a spec moves
-// the pin to it.
-func (t agentTurn) saveSession(id string) {
+// none, with what it was told, and keeps what the thread is pinned to. A message about a spec
+// moves the pin to it.
+func (t agentTurn) saveSession(id string, told agentsession.Told) {
 	info, err := t.conversation.LoadSession()
 	if err == nil {
-		info.SessionID, info.Harness = id, t.on.Harness
+		info.SessionID, info.Harness, info.Told = id, t.on.Harness, told
 		info.LastActive = time.Now().UTC()
 		if t.focusedSpec != "" {
 			info.FocusedSpec = t.focusedSpec
@@ -197,7 +245,9 @@ func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, reply *agent
 	if t.pinnedTask != "" {
 		var prompt string
 		if text, prompt = agentsession.SplitTaskPrompt(text); prompt != "" {
-			round, promptErr = t.changePrompt(ctx, prompt)
+			if round, promptErr = t.changePrompt(ctx, prompt); promptErr == nil {
+				t.knows(aboutTask(ctx, h.runner.Prompts(), t.store, t.pinnedTask))
+			}
 		}
 	} else {
 		round = h.applySpecRound(ctx, t, reply.Said, text)

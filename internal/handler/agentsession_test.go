@@ -17,7 +17,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
-	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
@@ -619,27 +618,6 @@ func TestUpdateTaskPromptTool_ResumeHintOnWaiting(t *testing.T) {
 	}
 	if !payload.ResumeHint {
 		t.Error("expected ResumeHint=true for waiting task")
-	}
-}
-
-func TestTaskPromptRefine_TemplateFieldsPopulated(t *testing.T) {
-	t.Parallel()
-	mgr := prompts.NewManager(t.TempDir())
-	d := prompts.RefinementData{
-		CreatedAt: "2026-01-01 00:00:00",
-		Today:     "2026-04-19",
-		AgeDays:   108,
-		Status:    "backlog",
-		Prompt:    "implement feature X",
-	}
-	out := mgr.TaskPromptRefine(d)
-	if out == "" {
-		t.Fatal("TaskPromptRefine returned empty string")
-	}
-	for _, want := range []string{"implement feature X", "backlog", "2026-01-01"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("template output missing %q\nfull output:\n%s", want, out)
-		}
 	}
 }
 

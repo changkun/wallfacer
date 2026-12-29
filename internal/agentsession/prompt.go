@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"path/filepath"
 
-	"latere.ai/x/wallfacer/internal/page"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/spec"
 )
@@ -16,9 +15,8 @@ import (
 // selectSpecSystemPrompt returns the spec-mode prompt prefix
 // appropriate for the current workspace state: the "empty" variant when
 // no non-archived parseable specs exist across any mounted workspace,
-// the "nonempty" variant otherwise. Evaluated per-turn (not cached)
-// so archiving or unarchiving a spec takes effect on the very next
-// message.
+// the "nonempty" variant otherwise. It is asked for every message, so that
+// archiving or unarchiving a spec takes effect on the very next one.
 //
 // Archived specs do not count toward the non-empty condition: a repo
 // where every spec has been archived still reads as "empty" from the
@@ -58,34 +56,19 @@ func selectSpecSystemPrompt(templates *prompts.Manager, workspaces []string) str
 //go:embed chat.md
 var chatInstructions string
 
-// AssemblePrompt layers the per-turn system prompts on top of
-// the (already user-message-shaped) base. Final layout:
-//
-//	[spec_system][chatInstructions][pages][archivedSpecGuard][base]
-//
-// archivedSpecGuard sits closest to the base because its rail
-// ("don't write to this archived spec") is most relevant the moment
-// the model reads the user's request. The spec_system prompt wraps
-// the whole turn from the outside. Empty layers are skipped, so there is
-// no guard for an unfocused or non-archived spec.
-// templates has the prompt files of the person, where there are any, and pages
-// says where the agent writes what the person wants to look at.
-func AssemblePrompt(templates *prompts.Manager, workspaces []string, pages page.Folder, focusedSpec, base string) string {
-	out := base
-	if guard := archivedSpecGuard(workspaces, focusedSpec); guard != "" {
-		out = guard + out
+// AboutSpecs returns what the agent of a chat is told that can be about specs. templates has the
+// prompt files of the person, where there are any.
+func AboutSpecs(templates *prompts.Manager, workspaces []string) Instructions {
+	return Instructions{
+		{About: "chat", Text: chatInstructions},
+		{About: "specs", Text: selectSpecSystemPrompt(templates, workspaces)},
 	}
-	out = chatInstructions + "\n" + pages.Tell() + "\n\n" + out
-	if prefix := selectSpecSystemPrompt(templates, workspaces); prefix != "" {
-		out = prefix + "\n\n" + out
-	}
-	return out
 }
 
-// archivedSpecGuard returns a system-prompt prefix to prepend when the focused
-// spec is archived, instructing the chat agent to refuse writes. Returns the
-// empty string when the spec is not archived or cannot be resolved.
-func archivedSpecGuard(workspaces []string, focusedSpec string) string {
+// ArchivedSpecGuard returns what stands before a message about an archived spec: the agent writes
+// nothing to it. It belongs to the message, because the next one can be about another spec, or
+// the spec is brought back. It is empty when the spec is not archived or cannot be resolved.
+func ArchivedSpecGuard(workspaces []string, focusedSpec string) string {
 	if focusedSpec == "" {
 		return ""
 	}

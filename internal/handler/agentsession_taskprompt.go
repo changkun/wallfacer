@@ -52,26 +52,32 @@ func promptRefusal(ctx context.Context, s *store.Store, taskID string) *refusal 
 	return nil
 }
 
-// taskInstructions tells the agent about the task of the chat and how to change
-// its prompt. It is empty when the task cannot be read; the agent then gets the
-// user's message alone.
-func taskInstructions(ctx context.Context, templates *prompts.Manager, s *store.Store, taskID string) string {
+// aboutTask tells the agent of a chat how it helps with the prompt of a task, and what the task
+// is. There is nothing to tell when the task cannot be read; the agent then gets the message of
+// the person alone.
+func aboutTask(ctx context.Context, templates *prompts.Manager, s *store.Store, taskID string) agentsession.Instructions {
 	id, err := uuid.Parse(taskID)
 	if err != nil {
-		return ""
+		return nil
 	}
 	task, err := s.GetTask(ctx, id)
 	if err != nil {
-		return ""
+		return nil
 	}
-	now := time.Now().UTC()
-	return templates.TaskPromptRefine(prompts.RefinementData{
+	now, prompt := time.Now().UTC(), promptOf(s, task)
+	how := templates.TaskPromptRefine(prompts.RefinementData{
 		CreatedAt: task.CreatedAt.UTC().Format(time.DateTime),
 		Today:     now.Format(time.DateOnly),
 		AgeDays:   int(math.Round(now.Sub(task.CreatedAt).Hours() / 24)),
 		Status:    string(task.Status),
-		Prompt:    promptOf(s, task),
-	}) + "\n\n" + agentsession.TaskPromptRules
+		Prompt:    prompt,
+	})
+	about := agentsession.Instructions{{About: "refine", Text: how + "\n\n" + agentsession.TaskPromptRules}}
+	if strings.Contains(how, prompt) {
+		return about // by a template of the person's own
+	}
+	return append(about, agentsession.Instruction{About: "task", Text: fmt.Sprintf(
+		"The task was made on %s, and its state is %q. Its prompt now:\n\n<task>\n%s\n</task>", task.CreatedAt.UTC().Format(time.DateOnly), task.Status, prompt)})
 }
 
 // A promptChange is one round of work on the prompt of a task.

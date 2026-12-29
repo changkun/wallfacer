@@ -155,11 +155,13 @@ What happens with a message (`agentsession_send.go`, `agentsession_turn.go`):
 
 1. The server answers 202 with `accepted`. The reply comes on `GET …/agent/messages/stream`. While another message is being answered, the answer is `waits`, see below.
 2. If the message starts with `/`, the command is replaced by its template from `internal/agentsession/commands_templates`.
-3. `AssemblePrompt` puts the instructions in front of it. There is one version for a workspace without specs and one for a workspace with specs. For an archived spec, a rule is added that nothing may be written.
-4. The paths of the [files](data-and-storage.md#files-of-a-person) that came with the message are put at the end of the prompt. A new process of the harness runs, with the session of the chat. If the harness lost the session, or the message goes to another one because its model was changed, it is asked with the last 20 messages in the prompt.
+3. For an archived spec, a rule is added that nothing may be written. What the agent has to know in the whole chat is not part of the message: `instructionsOf` lists it: `chat.md`, what holds for a workspace without specs or for one with specs, where the agent writes a [page](data-and-storage.md#pages) for the person, the goal of the project, where the notes are, and what became of the tasks that the agent proposed.
+4. The paths of the [files](data-and-storage.md#files-of-a-person) that came with the message are put at the end of the prompt. A new process of the harness runs, with the session of the chat. If the harness lost the session, or the message goes to another one because its model was changed, it is asked with all instructions and the last 20 messages in the prompt.
 5. After the reply, the specs that changed during the turn are committed, and the reply is stored.
 
-`internal/agentsession/chat.md` is part of the instructions in every chat. It says what the console makes of an answer: Markdown, a diagram, a place such as `main.go:12` as a link, and a proposed task. After it stands where the agent writes a [page](data-and-storage.md#pages) for the person.
+An agent that goes on with its session is told only the instructions that it does not have in the same words. `ResumeInfo.Told` keeps a hash of each. A prompt that repeats them costs their tokens again with this message and, because they stay in the conversation, with every later one, and the model reads the part that did not change from its cache. They are all told again when Claude Code reports that it has shortened the conversation (`Output.Shortened`), and what came with a message that failed is told with the next one.
+
+`internal/agentsession/chat.md` is part of the instructions in every chat. It says what the console makes of an answer: Markdown, a diagram, a place such as `main.go:12` as a link, and a proposed task.
 
 A person can stop the agent. The part of the reply that was there is kept.
 
@@ -198,7 +200,7 @@ A turn that changed specs is a **round**. Its commit has the subject `<path>(pla
 
 The first message that names a subject binds the chat to it: to specs or to one task. It cannot have both. A chat about a task improves the prompt of the task, while it is in the backlog or waiting. The agent can only read in it.
 
-The agent puts a new prompt between a line `<task-prompt>` and a line `</task-prompt>`. `SplitTaskPrompt` takes the last such block and stores it on the task. A reply without one is an answer, and the prompt stays. This rule is appended to the template and is not a part of it, so that it holds also for a replaced template. Each new prompt is a round with an event `prompt_round`, and undo brings back the one before. There is no commit, because the prompt is in the store.
+The agent puts a new prompt between a line `<task-prompt>` and a line `</task-prompt>`. `SplitTaskPrompt` takes the last such block and stores it on the task. A reply without one is an answer, and the prompt stays. This rule is appended to the template and is not a part of it, so that it holds also for a replaced template. The template has only what stays the same. The task and its prompt are an instruction of their own, which the agent gets again when somebody else has changed the prompt, and not after it has written it itself. A replaced template that has `{{.Prompt}}` gets it there. Each new prompt is a round with an event `prompt_round`, and undo brings back the one before. There is no commit, because the prompt is in the store.
 
 While such a turn runs, the task is locked: it cannot be started or edited. When the task starts or is cancelled, and when it goes into the archive or the trash, its chats are archived. They come back when it returns to the backlog or from there, and when it goes on with a message, except those that the user archived.
 

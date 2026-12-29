@@ -4,6 +4,7 @@
 package agentsession
 
 import (
+	"cmp"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -168,7 +169,7 @@ func (m *Manager) Create(name, project string, session ResumeInfo) (SessionMeta,
 	now := time.Now().UTC()
 	meta := SessionMeta{ID: newThreadID(), Name: name, Project: project, Created: now, Updated: now}
 	conversation, err := NewConversationStore(m.threadDir(meta.ID))
-	if err == nil && session != (ResumeInfo{}) {
+	if err == nil && cmp.Or(session.SessionID, session.FocusedSpec, session.FocusedTask) != "" {
 		err = conversation.SaveSession(session)
 	}
 	if err == nil {

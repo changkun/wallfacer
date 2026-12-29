@@ -58,6 +58,9 @@ type ResumeInfo struct {
 	LastActive  time.Time  `json:"last_active"`            // last interaction timestamp
 	FocusedSpec string     `json:"focused_spec,omitempty"` // last focused spec path (spec-mode)
 	FocusedTask string     `json:"focused_task,omitempty"` // last focused task ID (task-mode)
+	// Told is what the session was told beside the messages. A session without it is told
+	// everything with the next one.
+	Told Told `json:"told,omitempty"`
 }
 
 // KnownTo returns the session that a harness can go on with, or nothing when it has none:

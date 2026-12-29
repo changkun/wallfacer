@@ -12,7 +12,7 @@ const (
 )
 
 // TaskPromptRules tells the agent in a chat about a task how it changes the
-// prompt of the task. It is part of every such request, whatever the user made
+// prompt of the task. Every such session is told it, whatever the user made
 // of the prompt template, because SplitTaskPrompt depends on it.
 const TaskPromptRules = `How to change the prompt of the task:
 - Write the complete new prompt between a line that holds only ` + taskPromptOpen + ` and a line that holds only ` + taskPromptClose + `. What stands between them replaces the whole prompt.

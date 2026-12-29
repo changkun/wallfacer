@@ -48,6 +48,8 @@ type Event struct {
 	// request is the program's own name for the request that Usage is of. More than one line
 	// can tell of it.
 	request string
+	// shortened says that the program has replaced the conversation so far by a summary.
+	shortened bool
 }
 
 // EventKind says what an event is.
@@ -155,6 +157,9 @@ type Output struct {
 	Failed     bool   // and that it failed
 	Read       bool   // there was an event at all
 	worked     bool   // the agent did something
+	// Shortened means that the program has replaced the conversation by a summary on the way,
+	// so that the session can have lost what it was told. Not every program says so.
+	Shortened bool
 
 	requests map[string]bool // those that are in SoFar
 }
@@ -164,6 +169,7 @@ func (o *Output) add(e Event) {
 	o.SessionID = cmp.Or(e.SessionID, o.SessionID)
 	// The first line names the model of the run, the later ones those of its helpers.
 	o.Model = cmp.Or(o.Model, e.Model)
+	o.Shortened = o.Shortened || e.shortened
 	switch e.Kind {
 	case KindUnknown:
 		o.count(e)
