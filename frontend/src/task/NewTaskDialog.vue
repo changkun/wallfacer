@@ -7,7 +7,7 @@ import { ME } from '../team/form';
 import { useTeamStore } from '../team/team';
 import TeamTaskFields from '../team/TeamTaskFields.vue';
 import WhoField from '../team/WhoField.vue';
-import BeginButtons from './BeginButtons.vue';
+import BeginButton from './BeginButton.vue';
 import { useNewTaskStore } from './newTask';
 import TaskForm from './TaskForm.vue';
 
@@ -26,28 +26,28 @@ function clear() {
   task.clear();
   text()?.focus();
 }
-async function add(start: boolean) {
-  if (!problem.value && await task.add(start)) emit('close');
+async function add() {
+  if (!problem.value && await task.add()) emit('close');
 }
 </script>
 
 <template>
   <AppDialog :open="open" :title="task.routine ? 'New routine' : 'New task'" size="wide" sheet :initial-focus="text" @close="emit('close')">
-    <TaskForm v-if="task.who === ME" ref="fields" v-model="task.form" at-foot @submit="add(false)">
+    <TaskForm v-if="task.who === ME" ref="fields" v-model="task.form" at-foot @submit="add">
       <template v-if="team.board" #who><WhoField v-model="task.who" :board="team.board" /></template>
       <template #error><p class="new-task__error" role="alert">{{ task.error }}</p></template>
-      <template #send><BeginButtons :starts="task.starts" :routine="task.routine" :problem="problem" :busy="task.busy" @add="add" /></template>
+      <template #send><BeginButton :starts="task.starts" :routine="task.routine" :problem="problem" :busy="task.busy" @click="add" /></template>
     </TaskForm>
-    <TeamTaskFields v-else-if="team.board" ref="forOthers" v-model="task.forOthers" :board="team.board" at-foot @submit="add(false)">
+    <TeamTaskFields v-else-if="team.board" ref="forOthers" v-model="task.forOthers" :board="team.board" at-foot @submit="add">
       <template #who><WhoField v-model="task.who" :board="team.board" /></template>
       <template #error><p class="new-task__error" role="alert">{{ task.error }}</p></template>
-      <template #send><BeginButtons :starts="task.starts" :routine="task.routine" :problem="problem" :busy="task.busy" @add="add" /></template>
+      <template #send><BeginButton :starts="task.starts" :routine="task.routine" :problem="problem" :busy="task.busy" @click="add" /></template>
     </TeamTaskFields>
     <template v-if="phone" #head-actions><button v-if="!task.untouched" type="button" class="btn quiet" @click="clear">Clear</button></template>
     <template v-else #foot>
       <button v-if="!task.untouched" type="button" class="btn quiet at-edge" @click="clear">Clear</button>
       <p class="new-task__error" role="alert">{{ task.error }}</p>
-      <BeginButtons :starts="task.starts" :routine="task.routine" :problem="problem" :busy="task.busy" @add="add" />
+      <BeginButton :starts="task.starts" :routine="task.routine" :problem="problem" :busy="task.busy" @click="add" />
     </template>
   </AppDialog>
 </template>

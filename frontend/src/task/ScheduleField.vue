@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// When the work begins: by hand, at a moment, or again and again as a routine.
+// When the work begins: by hand, at once, at a moment, or again and again as a routine.
 import { computed, nextTick, ref } from 'vue';
 import type { Daily } from '../api/types';
 import { addDays, dateField } from '../lib/days';
@@ -17,11 +17,15 @@ const every = defineModel<number | null>('every', { required: true });
 defineProps<{
   /** What there is to choose from. A routine always repeats. */
   ways: Beginning[];
+  /** Another task has to be done first, so it cannot begin at once. */
+  blocked?: boolean;
 }>();
 
-const NAMES: Record<Beginning, string> = { manual: 'Manual', at: 'Once', repeat: 'Repeat' };
+const NAMES: Record<Beginning, string> = { later: 'Later', now: 'Now', at: 'Date', repeat: 'Repeat' };
+/** Whether it has a time, which is chosen below. */
+const isTimed = (way: Beginning) => way === 'at' || way === 'repeat';
 const text = computed(() => {
-  if (begin.value === 'manual') return NAMES.manual;
+  if (!isTimed(begin.value)) return NAMES[begin.value];
   return (begin.value === 'at' ? nearTime(at.value) : timesInWords({ daily: daily.value, every: every.value })) || 'No time';
 });
 
@@ -29,7 +33,7 @@ const open = ref(false);
 const fields = ref<HTMLElement | null>(null);
 async function choose(way: Beginning) {
   begin.value = way;
-  if (way === 'manual') {
+  if (!isTimed(way)) {
     open.value = false;
     return;
   }
@@ -40,14 +44,14 @@ async function choose(way: Beginning) {
 </script>
 
 <template>
-  <ValuePanel v-model:open="open" label="Schedule" icon="calendar" :text="text" :usual="begin === 'manual'">
+  <ValuePanel v-model:open="open" label="Schedule" icon="calendar" :text="text" :usual="begin === 'later'">
     <div class="schedule-field">
       <div v-if="ways.length > 1" class="schedule-field__ways" role="group" aria-label="Start">
-        <button v-for="way in ways" :key="way" type="button" :aria-pressed="begin === way" @click="choose(way)">
+        <button v-for="way in ways" :key="way" type="button" :aria-pressed="begin === way" :disabled="way === 'now' && blocked" @click="choose(way)">
           {{ NAMES[way] }} <AppIcon v-if="begin === way" name="check" :size="14" />
         </button>
       </div>
-      <div v-if="begin !== 'manual'" ref="fields" class="schedule-field__times">
+      <div v-if="isTimed(begin)" ref="fields" class="schedule-field__times">
         <input v-if="begin === 'at'" v-model="at" type="datetime-local" class="field" aria-label="Date and time">
         <RunTimes v-else v-model:daily="daily" v-model:every="every" />
       </div>
@@ -68,13 +72,18 @@ async function choose(way: Beginning) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 30px;
+  min-height: max(30px, var(--touch));
   padding: 0 8px;
   border-radius: var(--r-sm);
   font-size: var(--fs-base);
 }
 .schedule-field__ways > button:hover {
   background: var(--bg-active);
+}
+.schedule-field__ways > button:disabled {
+  background: none;
+  color: var(--ink-4);
+  cursor: default;
 }
 .schedule-field__ways svg {
   color: var(--ink-3);

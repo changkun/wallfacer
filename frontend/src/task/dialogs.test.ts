@@ -65,7 +65,7 @@ describe('a new task', () => {
     await press(/^Model:/);
     await press('Older versions');
     await press('Opus 4.6');
-    expect(line()).toEqual(['Implement', 'Opus 4.6', 'Manual', 'ui, docs', '45 min, $5']);
+    expect(line()).toEqual(['Implement', 'Opus 4.6', 'Later', 'ui, docs', '45 min, $5']);
     expect(closed).toBe(0);
     await key(prompt(), 'Enter', { metaKey: true });
     expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', criteria: 'It says hello', tags: ['ui', 'docs'], budget: { minutes: 45, cost_usd: 5 }, model: 'claude-opus-4-6' }]);
@@ -76,7 +76,7 @@ describe('a new task', () => {
   it('shows only what every task has, and drops an option that stays empty', async () => {
     server();
     await open();
-    expect(line()).toEqual(['Implement', 'Claude', 'Manual']);
+    expect(line()).toEqual(['Implement', 'Claude', 'Later']);
     await press('Add option');
     expect([...document.querySelectorAll('[role="menuitem"]')].map(wordsOf)).toEqual(['Tags', 'Blocked by', 'Requirements', 'Budget']);
     await escape();
@@ -253,17 +253,54 @@ describe('a new task', () => {
     expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', files: ['f1'] }]);
   });
 
-  it('starts at once, or is only added', async () => {
-    const s = server({ 'POST /tasks': (body: { start?: boolean }) => aTask({ id: 'n', status: body.start ? 'in_progress' : 'backlog' }) });
-    for (const name of ['Start', 'Add']) {
-      await open();
-      await fill(prompt(), 'Greet');
-      await press(name);
-      document.body.replaceChildren();
+  /** What starts it, as the button in sight is called. */
+  const send = () => document.querySelector('.dialog-foot .btn:last-child')!.textContent;
+  async function schedule(way: string) {
+    await press(/^Schedule/);
+    await press(way);
+  }
+
+  it('has one button, called after when an agent begins', async () => {
+    const s = server({ 'POST /routines': {} });
+    await open();
+    expect(send()).toBe('Add');
+    for (const [way, name] of [['Now', 'Start'], ['Later', 'Add'], ['Now', 'Start'], ['Date', 'Add'], ['Repeat', 'Add']]) {
+      await schedule(way!);
+      expect(send(), way).toBe(name);
+      if (way === 'Date' || way === 'Repeat') await escape(); // out of its fields
     }
-    expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', start: true }, { prompt: 'Greet' }]);
-    expect(closed).toBe(2);
+    expect(document.querySelectorAll('.dialog-foot .btn:not(.quiet)')).toHaveLength(1);
+    await schedule('Now');
+    await fill(prompt(), 'Greet');
+    await press('Start');
+    expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', start: true }]);
+    expect(closed).toBe(1);
     expect(useToastStore().toasts).toEqual([]);
+  });
+
+  it('starts as the last one did, and the keys press the same button', async () => {
+    const s = server();
+    await open();
+    await schedule('Now');
+    pinia = stores(); // the page is loaded again
+    document.body.replaceChildren();
+    await open();
+    setActivePinia(pinia); // as above
+    expect([line().at(-1), send()]).toEqual(['Now', 'Start']);
+    expect(useNewTaskStore().untouched).toBe(true);
+    await fill(prompt(), 'Greet');
+    await key(prompt(), 'Enter', { metaKey: true });
+    // A date is of one task, and no habit.
+    await schedule('Date');
+    await escape();
+    await fill(prompt(), 'Wave');
+    await key(prompt(), 'Enter', { ctrlKey: true });
+    expect([line().at(-1), send()]).toEqual(['Now', 'Start']);
+    await schedule('Later');
+    await fill(prompt(), 'Bow');
+    await key(prompt(), 'Enter', { ctrlKey: true });
+    expect([line().at(-1), send()]).toEqual(['Later', 'Add']);
+    expect(s.sent('POST /tasks').map((b) => (b as { start?: boolean }).start)).toEqual([true, undefined, undefined]);
   });
 
   it('starts with the others of its text', async () => {
@@ -271,7 +308,7 @@ describe('a new task', () => {
     await open();
     await fill(prompt(), 'One\n\nTwo');
     useNewTaskStore().form.split = true;
-    await settle();
+    await schedule('Now');
     await press('Start');
     expect(s.sent('POST /tasks/batch')).toEqual([{ tasks: [{ prompt: 'One' }, { prompt: 'Two' }], start: true }]);
   });
@@ -311,13 +348,12 @@ describe('a new task', () => {
     const s = server();
     await open();
     await fill(prompt(), 'Greet');
-    await press('Schedule: Manual');
-    await press('Once');
+    await press('Schedule: Later');
+    await press('Date');
     const tomorrow = `${dateField(addDays(Date.now(), 1))}T09:00`;
     expect(textIn(field('Date and time'))).toBe(tomorrow);
     expect(document.activeElement).toBe(field('Date and time'));
     expect(line().at(-1)).toBe(`Tomorrow, ${time(tomorrow)}`);
-    expect(() => control('Start')).toThrow();
     await fill(field('Date and time'), '');
     expect(control('Add').title).toBe('Choose a date and time.');
     await fill(field('Date and time'), '2047-01-04T09:30');
@@ -340,8 +376,8 @@ describe('a new task', () => {
     expect(() => control('Blocked by')).toThrow();
     await escape();
     await press(/^Schedule/);
-    await press('Manual');
-    expect(line()).toContain('Manual');
+    await press('Later');
+    expect(line()).toContain('Later');
     expect(() => control('Repeat')).toThrow();
     await press(/^Schedule/);
     await press('Repeat');
@@ -370,6 +406,8 @@ describe('a new task', () => {
   describe('on a phone', () => {
     beforeEach(() => windowIs(390));
 
+    const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
+
     it('is written at the foot, and sent from there', async () => {
       const s = server();
       await open();
@@ -382,6 +420,23 @@ describe('a new task', () => {
       await press('Add task', atFoot()[0]);
       expect(s.sent('POST /tasks')).toMatchObject([{ prompt: 'Fix the rail' }]);
       expect(closed).toBe(1);
+    });
+
+    it('is a sheet, which keeps its height while an option is chosen, and has the one button', async () => {
+      const s = server();
+      await open();
+      expect(dialog().classList.contains('is-sheet')).toBe(true);
+      const parts = () => [...atFoot()[0].querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? b.textContent);
+      expect(parts()).toEqual(['Add', 'Formatting', 'Add task']);
+      await press(/^Schedule/);
+      prompt().dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      await settle();
+      expect(parts()).toEqual(['Add', 'Formatting', 'Add task']);
+      await press('Now');
+      expect(parts()).toEqual(['Add', 'Formatting', 'Start']);
+      await fill(prompt(), 'Fix the rail');
+      await press('Start');
+      expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Fix the rail', start: true }]);
     });
 
     it('says above the field why it was not added', async () => {
@@ -405,13 +460,22 @@ describe('a new task', () => {
     useTaskStore().replace([aTask({ id: 'a', title: 'First' }), aTask({ id: 'r', title: 'Nightly', kind: 'routine' }), aTask({ id: 'b', title: 'Second', status: 'in_progress' })]);
     await open();
     await fill(prompt(), 'Greet');
-    expect(control('Start')).toBeTruthy();
+    await schedule('Now');
+    expect(send()).toBe('Start');
     await add('Blocked by');
     expect(options().map((o) => o.textContent!.trim())).toEqual(['In progressSecond', 'BacklogFirst']);
     options()[1].click();
     await settle();
     // It would be blocked at once.
-    expect(() => control('Start')).toThrow();
+    expect(send()).toBe('Add');
+    await press('Schedule: Later');
+    expect((control('Now') as HTMLButtonElement).disabled).toBe(true);
+    await escape();
+    options()[1].click();
+    await settle();
+    expect(send(), 'free again').toBe('Start');
+    options()[1].click();
+    await settle();
     expect(line().at(-1)).toBe('Blocked by 1');
     await press('Add');
     expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', depends_on: ['a'] }]);
@@ -441,7 +505,7 @@ describe('a task in the backlog', () => {
   it('shows what it has, and is changed in the same line', async () => {
     const s = serve({ 'GET /api/flows': flows, 'GET /api/agents': [], 'PATCH /tasks/a': aTask(task) });
     await open();
-    expect(line()).toEqual(['Implement', 'Claude', 'Manual', 'ui', '90 min, $2']);
+    expect(line()).toEqual(['Implement', 'Claude', 'Later', 'ui', '90 min, $2']);
     await press('Budget: 90 min, $2');
     await fill(field('Time, in minutes'), '');
     await fill(field('Cost, in US dollars'), '');

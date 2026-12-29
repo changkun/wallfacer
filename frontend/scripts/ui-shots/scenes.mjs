@@ -599,7 +599,7 @@ export const SCENES = {
   'file-changed': { at: '/files', open: steps(openFile, showSource, changeBoth) },
   'new-task': { at: '/board', open: keys('n') },
   'new-task-options': { at: '/board', open: steps(keys('n'), press('Add option')) },
-  'new-task-schedule': { at: '/board', open: steps(keys('n'), press(/^Schedule/), press('Once')) },
+  'new-task-schedule': { at: '/board', open: steps(keys('n'), press(/^Schedule/), press('Date')) },
   'new-task-full': { at: '/board', open: steps(keys('n'), writeTask) },
   'new-task-several': { at: '/board', open: steps(keys('n'), describe('Show the hours of each day.\n\nWrite a test for the export.\n\nSay in the README how to go back to an earlier copy.')) },
   'edit-task': { at: '/board', open: steps(press('More for “Report of the month”'), item('Edit')) },

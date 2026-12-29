@@ -300,7 +300,7 @@ describe('a new task', () => {
     await fill(field('Description', dialog()), 'Round the totals');
     expect(control('Project', dialog()).textContent).toContain('Reports');
     await choose('Project', 'Search');
-    await press('Add task', dialog());
+    await press('Add', dialog());
     expect(server.sent('POST /team/tasks')).toEqual([expect.objectContaining({ project: 'p2', ask: 'bo' })]);
   });
 
@@ -317,7 +317,7 @@ describe('a new task', () => {
     // The title does not repeat the text while it is empty.
     expect((field('Title', dialog()) as HTMLInputElement).placeholder).toBe('Title');
     await fill(field('Title', dialog()), 'Rounding');
-    await press('Add task', dialog());
+    await press('Add', dialog());
     expect(server.sent('POST /team/tasks')).toEqual([{
       title: 'Rounding', text: 'Round the totals', criteria: '', project: '', tags: [], needs: [], files: [{ ...aKept('f1', 'totals.txt') }], ask: 'bo',
     }]);

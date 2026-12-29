@@ -7,11 +7,12 @@ import { USUAL } from '../agents/definitions';
 import { idsOf } from '../attachments/files';
 import { momentField, zoneHere } from '../lib/days';
 import { instant } from '../lib/format';
+import { getStored, setStored } from '../lib/storage';
 import { call, type BodyOf } from '../stores/call';
 import { dependencies } from './dependencies';
 
-/** By a press on Start, not before a moment, or again and again as a routine. */
-export type Beginning = 'manual' | 'at' | 'repeat';
+/** By a later press on Start, as soon as it is added, not before a moment, or again and again as a routine. */
+export type Beginning = 'later' | 'now' | 'at' | 'repeat';
 
 export interface TaskForm {
   /** The project it belongs to. A task that exists is moved elsewhere, see projects/. */
@@ -51,10 +52,18 @@ const everyMorning = (): Daily => ({ at: '09:00', days: [], zone: zoneHere() });
 
 export function emptyForm(project = ''): TaskForm {
   return {
-    project, prompt: '', files: [], about: null, split: false, criteria: '', workflow: '', tags: [], dependsOn: [], begin: 'manual', at: '', every: 60, daily: everyMorning(),
+    project, prompt: '', files: [], about: null, split: false, criteria: '', workflow: '', tags: [], dependsOn: [], begin: 'later', at: '', every: 60, daily: everyMorning(),
     harness: '', model: '', minutes: '', cost: '', tokens: 0,
   };
 }
+
+const START_KEY = 'wallfacer-new-task-start';
+/** Later and Now are a habit, which the browser keeps. A date and a repetition are of one task. */
+export function keepStart(way: Beginning) {
+  if (way === 'later' || way === 'now') setStored(START_KEY, way);
+}
+/** What a new task begins with: nothing, and the start that the person chose the last time. */
+export const newForm = (project: string): TaskForm => ({ ...emptyForm(project), begin: getStored(START_KEY) === 'now' ? 'now' : 'later' });
 
 export function formOf(task: Task): TaskForm {
   const start = instant(task.scheduled_at);
@@ -62,7 +71,7 @@ export function formOf(task: Task): TaskForm {
   return {
     ...emptyForm(task.project),
     prompt: task.prompt, files: [...task.files ?? []], about: task.about ?? null, criteria: task.criteria ?? '', workflow: task.flow_id || USUAL, tags: [...task.tags ?? []], dependsOn: [...task.depends_on ?? []],
-    begin: at ? 'at' : 'manual', at, harness: task.sandbox ?? '', model: task.model_override ?? '',
+    begin: at ? 'at' : 'later', at, harness: task.sandbox ?? '', model: task.model_override ?? '',
     minutes: task.budget?.minutes || '', cost: task.budget?.cost_usd || '', tokens: task.budget?.tokens ?? 0,
   };
 }
@@ -86,9 +95,11 @@ export function problemOf(form: TaskForm): string {
   return '';
 }
 
-/** Whether it can begin at once: it has no time of its own and is blocked by no task that is open. */
-export const startsNow = (form: Pick<TaskForm, 'begin' | 'dependsOn'>, find: Parameters<typeof dependencies>[1]): boolean =>
-  form.begin === 'manual' && dependencies({ depends_on: form.dependsOn }, find).every((d) => d.state === 'done');
+type Find = Parameters<typeof dependencies>[1];
+/** Whether a task that is open blocks it. */
+export const isBlocked = (form: Pick<TaskForm, 'dependsOn'>, find: Find) => dependencies({ depends_on: form.dependsOn }, find).some((d) => d.state !== 'done');
+/** Whether an agent begins with it as soon as it is added. */
+export const startsNow = (form: Pick<TaskForm, 'begin' | 'dependsOn'>, find: Find) => form.begin === 'now' && !isBlocked(form, find);
 
 const says = (value: unknown) => !(value === null || value === '' || value === 0 || (typeof value === 'object' && !Object.keys(value).length));
 const filtered = <T extends object>(all: T, stays: (key: keyof T) => boolean) =>

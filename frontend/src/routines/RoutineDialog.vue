@@ -6,6 +6,7 @@ import type { Task } from '../api/types';
 import { PHONE, useMedia } from '../lib/useSize';
 import { useProjectsStore } from '../projects/projects';
 import { useUnsaved } from '../settings/unsaved';
+import BeginButton from '../task/BeginButton.vue';
 import { problemOf, routineOf } from '../task/taskForm';
 import TaskForm from '../task/TaskForm.vue';
 import TaskRuns from '../task/TaskRuns.vue';
@@ -14,7 +15,6 @@ import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import { useDialogStore } from '../ui/dialog';
 import { hint } from '../ui/shortcuts';
-import SendButton from '../ui/SendButton.vue';
 import TitleField from '../ui/TitleField.vue';
 import { runsOf, type RoutineTimes } from './schedule';
 import { emptyRoutine, routineChanges, routineFormOf } from './routineForm';
@@ -82,7 +82,7 @@ function useExample() {
       <TitleField v-model="form.title" label="Name" @keydown.enter="save" />
       <TaskForm ref="fields" v-model="form.task" routine :task-id="routine?.id" :at-foot="!routine" @submit="save">
         <template #error><p v-if="error" class="routine-dialog__error" role="alert">{{ error }}</p></template>
-        <template #send><SendButton label="Add routine" :busy="busy" :disabled="!!problem" :title="problem" @click="save" /></template>
+        <template #send><BeginButton routine :problem="problem" :busy="busy" @click="save" /></template>
       </TaskForm>
       <button v-if="atFoot && !form.task.prompt" type="button" class="btn ghost" @click="useExample">Use an example</button>
     </div>

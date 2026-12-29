@@ -108,13 +108,21 @@ test('a task that repairs an error is read before an agent gets it', async () =>
   expect(textIn(field('Prompt'))).toBe('The users of this project have an error.');
   expect(document.body.textContent).not.toContain('one per paragraph'); // it is one error
   server.says.state = at({ errors: [anError({ repair: { task: { id: 't9', title: 'Total' }, stage: 'in_work', tag: '', at: null } })] });
-  await press('Add task');
+  await press('Add');
   expect(server.sent('POST /tasks')).toEqual([{
     prompt: 'The users of this project have an error.',
     about: { kind: 'error', source: 's1', id: '71', title: 'TypeError: total is undefined', url: 'https://acme.sentry.example/71' },
   }]);
   await production();
   expect(on('Errors')).toContain('Being fixed in “Total”');
+});
+
+test('a task that repairs an error starts as the last task did', async () => {
+  localStorage.setItem('wallfacer-new-task-start', 'now');
+  const server = await open(at({ errors: [anError()] }), { [`GET ${FAULT}`]: { ...anError(), prompt: 'Repair it.' }, 'POST /tasks': { id: 't9' } });
+  await press('Fix it');
+  await press('Start');
+  expect(server.sent('POST /tasks')).toMatchObject([{ start: true }]);
 });
 
 test('what was changed in the task is not lost without a question', async () => {

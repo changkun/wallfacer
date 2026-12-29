@@ -350,13 +350,13 @@ describe('a new task', () => {
   it('is there for whoever takes it, unless somebody is asked', async () => {
     const { sent } = await openBoard(aView([]), { [`POST ${AT}/app/tasks`]: aBoardTask('new') });
     await press('New task');
-    expect((control('Add task') as HTMLButtonElement).disabled).toBe(true);
+    expect((control('Add') as HTMLButtonElement).disabled).toBe(true);
     await fill(field('Description'), 'Read tabs');
     // Closing keeps it.
     await press('Close');
     await press('New task');
     expect(textIn(field('Description'))).toBe('Read tabs');
-    await press('Add task');
+    await press('Add');
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     for (const [who, name] of [[/^Chen/, 'Chen'], [/^Me/, 'Me']] as const) {
       await press('New task');
@@ -364,7 +364,7 @@ describe('a new task', () => {
       await fill(field('Description'), `For ${name}`);
       await fill(field('Title'), name);
       await choose('Assignee', who);
-      await press('Add task');
+      await press('Add');
     }
     const empty = { criteria: '', project: '', tags: [], needs: [], files: [] };
     expect(sent(`POST ${AT}/app/tasks`)).toEqual([
@@ -387,7 +387,7 @@ describe('a new task', () => {
     await openBoard(aView([]), { [`POST ${AT}/app/tasks`]: new Refusal(500, 'Something went wrong.') });
     await press('New task');
     await fill(field('Description'), 'Read tabs');
-    await press('Add task');
+    await press('Add');
     expect(alerts()).toEqual(['The task was not added. Something went wrong.']);
     expect(textIn(field('Description'))).toBe('Read tabs');
   });

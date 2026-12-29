@@ -14,6 +14,7 @@ import { useProjectsStore } from '../projects/projects';
 import { useRulesStore } from '../rules/rules';
 import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { useTaskStore } from '../stores/tasks';
 import type { MenuItem } from '../ui/AppMenu.vue';
 import AtFoot from '../ui/AtFoot.vue';
 import { isSubmit } from '../ui/shortcuts';
@@ -28,7 +29,7 @@ import RequirementsField from './RequirementsField.vue';
 import ScheduleField from './ScheduleField.vue';
 import SplitChoice from './SplitChoice.vue';
 import TagField from './TagField.vue';
-import { paragraphs, type Beginning, type TaskForm } from './taskForm';
+import { isBlocked, keepStart, paragraphs, type Beginning, type TaskForm } from './taskForm';
 import WorkflowField from './WorkflowField.vue';
 
 const form = defineModel<TaskForm>({ required: true });
@@ -48,7 +49,18 @@ const projects = useProjectsStore();
 
 const ways = computed((): Beginning[] => {
   if (props.routine) return ['repeat'];
-  return props.taskId || form.value.about ? ['manual', 'at'] : ['manual', 'at', 'repeat'];
+  if (props.taskId) return ['later', 'at'];
+  return form.value.about ? ['later', 'now', 'at'] : ['later', 'now', 'at', 'repeat'];
+});
+const tasks = useTaskStore();
+const blocked = computed(() => isBlocked(form.value, tasks.find));
+/** Now becomes Later while another task blocks it, and is Now again without that one. */
+const begin = computed({
+  get: () => (form.value.begin === 'now' && blocked.value ? 'later' : form.value.begin),
+  set: (way) => {
+    if (!props.taskId) keepStart(way);
+    form.value.begin = way;
+  },
 });
 const repeats = computed(() => form.value.begin === 'repeat');
 /** How many tasks the prompt can become, or 0 for one. */
@@ -123,7 +135,7 @@ function onKeydown(e: KeyboardEvent) {
       <ProjectSelect v-if="projects.several && (routine || !taskId)" v-model="form.project" inline />
       <WorkflowField v-model="form.workflow" inline :disabled="!!kept" :title="kept" />
       <ModelField v-model="chosen" inline label="Model" :rules="rules.here" />
-      <ScheduleField v-model:begin="form.begin" v-model:at="form.at" v-model:daily="form.daily" v-model:every="form.every" :ways="ways" />
+      <ScheduleField v-model:begin="begin" v-model:at="form.at" v-model:daily="form.daily" v-model:every="form.every" :ways="ways" :blocked="blocked" />
       <TagField v-if="options.shows('tags')" v-model="form.tags" v-model:open="options.open.tags" :disabled="!!kept" :title="kept" />
       <DependencyPicker v-if="options.shows('blockers')" v-model="form.dependsOn" v-model:open="options.open.blockers" :not="taskId" />
       <BudgetField v-if="options.shows('budget')" v-model:minutes="form.minutes" v-model:cost="form.cost" v-model:open="options.open.budget" />

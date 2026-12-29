@@ -38,7 +38,7 @@ If Wallfacer cannot read the file of a task, for example because the computer lo
 
 Press `n` or **New task** at the top of the Backlog. What you type is kept until the task is added, also when you close the dialog or reload the page.
 
-Write what the agent should do and press **Add**. The task is then in the backlog. **Start** starts an agent on it at once. If as many tasks run as the limit allows, it starts when another one ends. A task with a schedule, or one that is blocked by unfinished tasks, can only be added.
+Write what the agent should do and press **Add**, or Cmd+Enter (Ctrl+Enter). The task is then in the backlog. When you have chosen **Now** as its schedule, the button is called **Start**, and an agent begins with the task at once.
 
 `/` at the beginning of the text offers texts that are ready, such as **Fix a bug with a test**: choose one and write over the part that is selected. `@` offers the files and the [pages](files.md#pages) of the workspace. **Aa** shows the tools that format the text; see [Formatting a text](chat.md#formatting-a-text). Beside it you add [files and pictures](#files-and-pictures) and choose [an issue](#a-task-from-an-issue).
 
@@ -51,7 +51,16 @@ The line under the text shows how the task will run. What you have changed is da
 | Project | Where the task belongs, in a workspace with several [projects](projects.md). |
 | Workflow | The agents that work on it, or one agent alone; see [Agents and workflows](agent-graph.md). It begins with the default of the workspace. |
 | Model | The model that the agents use. It begins with the default of the workspace. |
-| Schedule | **Manual**, **Once** at a date and time, or **Repeat** as a [routine](routines.md). The [schedule](schedule.md) shows what is coming. |
+| Schedule | When an agent begins with it. |
+
+| Schedule | When an agent begins |
+|---|---|
+| **Later** | When you start the task from the backlog, or the automation does. |
+| **Now** | As soon as you press **Start**. If as many tasks run as the limit allows, it begins when another one ends. A task that is blocked by unfinished tasks cannot begin now. |
+| **Date** | At a date and time. The [schedule](schedule.md) shows what is coming. |
+| **Repeat** | Again and again: the task becomes a [routine](routines.md). |
+
+Your browser keeps your last choice between **Later** and **Now** for the next task.
 
 **+** at the end of the line adds what most tasks do not need:
 
@@ -102,7 +111,7 @@ Whether an agent can look at a picture depends on its model.
 
 ## Starting a task
 
-Press **Start** on its card (▷) or in the form, drag it into **In progress**, or let the automation start it. Wallfacer then makes a branch and a working copy for each folder of the workspace, starts the agent in it, and shows what the agent does while it works.
+Press **Start** on its card (▷), choose **Now** in the form, drag it into **In progress**, or let the automation start it. Wallfacer then makes a branch and a working copy for each folder of the workspace, starts the agent in it, and shows what the agent does while it works.
 
 A task that waits for others, or for a date, is not started by the automation before its turn. You can start it yourself; Wallfacer first asks and names what is still open. No more tasks run than the limit allows. A task that you start beyond it is queued: its card says **Starts next**, and it starts when another task ends, before the ones that the automation would start. This also holds after a restart of Wallfacer.
 
