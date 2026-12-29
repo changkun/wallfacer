@@ -11,7 +11,7 @@ import { useProjectsStore } from '../projects/projects';
 import RoutineInterval from '../routines/RoutineInterval.vue';
 import { lastRun, nextRun, timesText, useRoutineActions } from '../routines/schedule';
 import { useRulesStore } from '../rules/rules';
-import { menuOf, useTaskActions } from '../task/actions';
+import { useTaskActions } from '../task/actions';
 import { taskName } from '../task/dependencies';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu from '../ui/AppMenu.vue';
@@ -34,7 +34,7 @@ const name = computed(() => taskName(props.task));
 const next = computed(() => nextRun(props.task, now.value, rules.against('autoimplement')));
 const last = computed(() => lastRun(props.task, now.value));
 const project = computed(() => (board.shows('project') ? projects.nameBeside(props.task.project) : ''));
-const menu = computed(() => menuOf(board.canMoveUp(props.task.id) ? ['top', 'delete'] : ['delete']));
+const menu = computed(() => actions.menu(props.task, board.canMoveUp(props.task.id) ? ['top', 'delete'] : ['delete']));
 
 function onKeydown(e: KeyboardEvent) {
   const link = e.target as HTMLElement;

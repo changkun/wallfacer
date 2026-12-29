@@ -19,6 +19,7 @@ import InBar from '../../ui/InBar.vue';
 import LoadState from '../../ui/LoadState.vue';
 import SearchField from '../../ui/SearchField.vue';
 import ProjectInBar from '../../projects/ProjectInBar.vue';
+import { useTaskActions } from '../../task/actions';
 import { narrowed, nextSteps, stateOf, statesIn } from './graph';
 import GraphCanvas from './GraphCanvas.vue';
 import NodeDetails from './NodeDetails.vue';
@@ -53,7 +54,8 @@ const words = ref('');
 const shown = computed(() => narrowed(graph.value, words.value, hidden.value));
 const hiddenNodes = computed(() => states.value.filter((s) => hidden.value.has(s.status)));
 
-const next = computed(() => nextSteps(graph.value, tasks.find));
+const { named } = useTaskActions();
+const next = computed(() => nextSteps(graph.value, tasks.find, named));
 const ready = computed(() => new Set(next.value.map((n) => n.node.id)));
 const critical = computed(() => graph.value.critical.flatMap((id) => {
   const node = graph.value.nodes.find((n) => n.id === id);

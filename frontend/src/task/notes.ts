@@ -5,6 +5,7 @@ import type { Task, TaskStatus, TaskUsage } from '../api/types';
 import type { LookFile } from '../api/types.gen';
 import { dateTime, instant, plural, until } from '../lib/format';
 import { openPulls, waitsForHost } from '../landing/line';
+import type { Way } from '../landing/way';
 import { FAILURE, LANDING_PROBLEM, labelOf, TASK_STATUS, type Tone } from '../lib/labels';
 import type { TaskPull } from '../shipping/state';
 import type { Dependency } from './dependencies';
@@ -26,6 +27,8 @@ export interface Note {
 export interface Around {
   now: number;
   dependencies: Dependency[];
+  /** What becomes of its work once it is accepted. */
+  way?: Way;
   /** The task that takes its work back. */
   takenBack?: Pick<Task, 'status'>;
   /** Its pull request, and what holds that up, as far as GitHub has said so. */
@@ -116,7 +119,10 @@ function written({ remarks }: Task): Note | null {
   return last ? { text: `New message from ${last.name || 'someone'}`, tone: 'warn', title: last.text } : null;
 }
 
-export function notesOf(task: Task, { now, dependencies, takenBack, pull, look = [], turnsAlone = 0, implement = false, idleBy = '' }: Around): Note[] {
+/** What follows the turn of a task whose work was accepted before. */
+const AFTERWARDS: Record<Way, string> = { merge: 'Merges', pull: 'Creates a pull request', update: 'Updates its pull request' };
+
+export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBack, pull, look = [], turnsAlone = 0, implement = false, idleBy = '' }: Around): Note[] {
   const notes: (Note | null)[] = [written(task)];
   switch (task.status) {
     case 'backlog':
@@ -125,7 +131,7 @@ export function notesOf(task: Task, { now, dependencies, takenBack, pull, look =
     case 'in_progress':
       if (isStopping(task)) notes.push({ text: 'Stopping', tone: 'neutral' });
       else if (task.is_test_run) notes.push({ text: 'Testing', tone: 'run' });
-      else if (task.landing) notes.push({ text: 'Accepted, merges after this turn', tone: 'run' });
+      else if (task.landing) notes.push({ text: `${AFTERWARDS[way]} after this turn`, tone: 'run' });
       break;
     case 'failed':
       notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown) || 'Failed', tone: 'err' });

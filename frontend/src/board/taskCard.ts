@@ -8,6 +8,7 @@ import type { Task } from '../api/types';
 import { ago, cost, dateTime, duration, instant } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import { standing, waitsForHost } from '../landing/line';
+import { useWay } from '../landing/way';
 import { plainText } from '../lib/plainText';
 import { steady } from '../lib/steady';
 import { useNow } from '../lib/useNow';
@@ -19,7 +20,7 @@ import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
-import { mainActionFor, menuOf, useTaskActions, type TaskAction } from '../task/actions';
+import { mainActionFor, useTaskActions, type TaskAction } from '../task/actions';
 import { usedOf } from '../task/budget';
 import { taskName, useDependencies } from '../task/dependencies';
 import { nameOf, titleOf } from '../team/board';
@@ -54,6 +55,7 @@ export function useTaskCard(props: TaskCardProps) {
   const projects = useProjectsStore();
   const waitsFor = useDependencies();
   const now = useNow();
+  const way = useWay();
   const config = useConfigStore();
   const { shows } = board;
 
@@ -73,7 +75,7 @@ export function useTaskCard(props: TaskCardProps) {
     ...(props.task.status === 'committing' ? [standing(props.task)] : []),
     // In the line, its place there is what holds it up.
     ...notesOf(props.task, {
-      now: now.value, dependencies: waitsFor(props.task), takenBack: takenBackBy(props.task, tasks.takingBack),
+      now: now.value, dependencies: waitsFor(props.task), way: way(props.task), takenBack: takenBackBy(props.task, tasks.takingBack),
       pull: props.task.status === 'committing' ? undefined : props.pull, look: props.look, turnsAlone: workspace.state?.workspace.turns_alone,
       implement: workspace.state?.automation.autoimplement, idleBy: rules.against('autoimplement'),
     }),
@@ -136,10 +138,13 @@ export function useTaskCard(props: TaskCardProps) {
   const exceeded = computed(() => (['in_progress', 'waiting', 'failed'].includes(props.task.status) ? usedOf(props.task).filter((p) => p.over) : []));
 
   const over = computed(() => props.task.status === 'done' || props.task.status === 'cancelled');
-  const main = computed(() => mainActionFor(props.task));
+  const main = computed(() => {
+    const id = mainActionFor(props.task);
+    return id && { id, ...actions.named(props.task, id) };
+  });
   const offered = steady(() => actions.offered(props.task));
   // A task that is over needs no next step; running it again is in the menu.
-  const menu = computed(() => menuOf(offered.value.filter((a) => a !== main.value)));
+  const menu = computed(() => actions.menu(props.task, offered.value.filter((a) => a !== main.value?.id)));
 
   const KEYS: [ShortcutId, TaskAction[]][] = [
     ['cardStart', ['start']], ['cardPlan', ['plan']], ['cardDone', ['done']], ['cardTest', ['test']], ['cardRetry', ['resume', 'retry']],

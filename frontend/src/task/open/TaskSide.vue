@@ -23,7 +23,7 @@ import { useTeamStore } from '../../team/team';
 import AppIcon from '../../ui/AppIcon.vue';
 import AppMenu from '../../ui/AppMenu.vue';
 import CopyButton from '../../ui/CopyButton.vue';
-import { RARE, TASK_ACTIONS, mainActionFor, menuOf, useTaskActions } from '../actions';
+import { RARE, mainActionFor, useTaskActions, type TaskAction } from '../actions';
 import { usedOf } from '../budget';
 import { dependencies, useDependencies } from '../dependencies';
 import { issueName, placesOf } from '../issues';
@@ -53,7 +53,9 @@ const offered = computed(() => actions.offered(props.task));
 const frequent = computed(() => offered.value.filter((a) => a !== main.value && !RARE.has(a)));
 // Alone, they need no menu.
 const buttons = computed(() => (main.value || frequent.value.length ? frequent.value : offered.value));
-const menu = computed(() => menuOf(offered.value.filter((a) => a !== main.value && !buttons.value.includes(a))));
+const menu = computed(() => actions.menu(props.task, offered.value.filter((a) => a !== main.value && !buttons.value.includes(a))));
+const named = (id: TaskAction) => ({ id, ...actions.named(props.task, id) });
+const first = computed(() => main.value && named(main.value));
 
 const takesBack = computed(() => (props.task.takes_back ? [props.task.takes_back] : []));
 watch(() => [...props.task.depends_on ?? [], ...takesBack.value], (ids) => {
@@ -99,13 +101,13 @@ const reporter = computed(() => {
   <aside class="side">
     <TaskLanding :task="task" />
     <section v-if="offered.length" class="side__actions" aria-label="Actions">
-      <button v-if="main" type="button" class="btn side__main" :title="TASK_ACTIONS[main].title" :disabled="actions.busy(task)" @click="actions.run(task, main)">
-        <AppIcon :name="TASK_ACTIONS[main].icon" :size="13" /> {{ TASK_ACTIONS[main].label }}
+      <button v-if="first" type="button" class="btn side__main" :title="first.title" :disabled="actions.busy(task)" @click="actions.run(task, first.id)">
+        <AppIcon :name="first.icon" :size="13" /> {{ first.label }}
       </button>
       <button
-        v-for="id in buttons" :key="id" type="button" class="btn quiet" :class="{ danger: TASK_ACTIONS[id].danger }"
-        :title="TASK_ACTIONS[id].title" :disabled="actions.busy(task)" @click="actions.run(task, id)"
-      ><AppIcon :name="TASK_ACTIONS[id].icon" :size="13" /> {{ TASK_ACTIONS[id].label }}</button>
+        v-for="{ id, label, icon, title, danger } in buttons.map(named)" :key="id" type="button" class="btn quiet" :class="{ danger }"
+        :title="title" :disabled="actions.busy(task)" @click="actions.run(task, id)"
+      ><AppIcon :name="icon" :size="13" /> {{ label }}</button>
       <span v-if="menu.length" class="side__more"><AppMenu :items="menu" label="More actions" button-class="icon-btn sm" :disabled="actions.busy(task)" @select="actions.run(task, $event)" /></span>
     </section>
 

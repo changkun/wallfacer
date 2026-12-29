@@ -4,7 +4,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import type { TaskRecord } from '../../api/types';
 import { useThreadStore } from '../../comments/threads';
-import { waitsForHost } from '../../landing/line';
+import { useWay } from '../../landing/way';
 import { ago, dateTime, duration } from '../../lib/format';
 import { TASK_STATUS } from '../../lib/labels';
 import { useNow } from '../../lib/useNow';
@@ -58,6 +58,7 @@ const team = useTeamStore();
 const rules = useRulesStore();
 const waitsFor = useDependencies();
 const now = useNow();
+const way = useWay();
 
 const TABS = [
   { id: 'overview', label: 'Overview' }, { id: 'activity', label: 'Activity' }, { id: 'changes', label: 'Changes' }, { id: 'preview', label: 'Preview' },
@@ -137,7 +138,7 @@ const timeline = computed(() => timelineOf(spans.data.value ?? [], usage.data.va
 
 const status = computed(() => TASK_STATUS[props.task.status]);
 const notes = computed(() => (props.task.deleted_at ? [] : [...teamNotes(props.task, team, now.value), ...notesOf(props.task, {
-  now: now.value, dependencies: waitsFor(props.task), takenBack: takenBackBy(props.task, tasks.takingBack),
+  now: now.value, dependencies: waitsFor(props.task), way: way(props.task), takenBack: takenBackBy(props.task, tasks.takingBack),
   turnsAlone: workspace.state?.workspace.turns_alone, implement: workspace.state?.automation.autoimplement, idleBy: rules.against('autoimplement'),
 })]));
 const age = computed(() => {
@@ -145,7 +146,7 @@ const age = computed(() => {
   if (task.deleted_at) return `In the trash since ${dateTime(task.deleted_at, now.value)}${task.purge_at ? `, permanently deleted ${dateTime(task.purge_at, now.value)}` : ''}`;
   const began = task.status === 'in_progress' ? runStart(history.value) : NaN;
   if (!Number.isNaN(began)) return `Running for ${duration(Math.max(1000, Math.floor((now.value - began) / 1000) * 1000))}`;
-  if (task.status === 'committing' || waitsForHost(task)) return `Accepted ${ago(task.landing?.accepted_at, now.value)}`;
+  if (task.status === 'committing') return `Merge started ${ago(task.landing?.accepted_at, now.value)}`;
   if (task.status === 'backlog') return `Created ${ago(task.created_at, now.value)}`;
   return `Updated ${ago(task.updated_at, now.value)}`;
 });

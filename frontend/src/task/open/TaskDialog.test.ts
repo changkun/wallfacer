@@ -119,7 +119,7 @@ describe('the open task', () => {
     const { server } = await open({ status: 'committing', targets: { '/code/tally': 'main' }, landing: { accepted_at: new Date().toISOString(), in: { '/code/tally': { place: 1, held: true } } } }, {
       'GET /git/line-questions': () => ({ questions }), 'POST /git/line-questions': () => { questions = []; return {}; },
     });
-    expect(says()).toContain('Accepted just now');
+    expect(says()).toContain('Merge started just now');
     expect(actions()).toEqual(['Remove from queue']);
     expect(says()).toContain('Merging into main is paused: local and remote have diverged (1 local commit, 2 remote commits).');
     await press('Rebase local commits');
@@ -835,7 +835,7 @@ describe('the budget of a task', () => {
     await open({ budget: { minutes: 30, cost_usd: 5, tokens: 1_000_000 }, worked_ms: 31 * 60_000, usage });
     expect(parts()).toEqual(['over: 31 of 30 min', '$3.10 of $5.00', 'over: 1.2M of 1M tokens']);
     expect(document.querySelector('.overview__problem')).toBeNull();
-    expect(actions()[0]).toBe('Accept');
+    expect(actions()[0]).toBe('Merge');
   });
 });
 

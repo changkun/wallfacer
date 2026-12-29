@@ -7,6 +7,7 @@ import type { Task, TaskRecord, TaskStatus } from '../api/types';
 import type { LookFile } from '../api/types.gen';
 import { useBoardStore } from '../board/board';
 import { canLeave, openPulls, waitsForHost } from '../landing/line';
+import { useWay, type Way } from '../landing/way';
 import { basename } from '../lib/paths';
 import { excuse, orAnyway, type Excused } from '../rules/anyway';
 import { useRulesStore } from '../rules/rules';
@@ -30,7 +31,10 @@ export type TaskAction =
 /** What the person has said about an action before it is done. */
 type Said = Excused<{ message?: string; criteria?: string; pull_request?: boolean }>;
 
-export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; title: string; danger?: boolean }> = {
+interface Named { label: string; icon: IconName; title: string; danger?: boolean }
+
+/** To accept the work of a task is called what becomes of it, see named. */
+export const TASK_ACTIONS: Record<Exclude<TaskAction, 'done'>, Named> = {
   plan: { label: 'Plan', icon: 'plan', title: 'Edit the prompt in a chat' },
   edit: { label: 'Edit', icon: 'edit', title: 'Edit the prompt and settings' },
   start: { label: 'Start', icon: 'play', title: 'Start an agent on this task' },
@@ -38,8 +42,7 @@ export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; t
   resume: { label: 'Resume', icon: 'play', title: 'Continue the agent’s session' },
   test: { label: 'Test', icon: 'test', title: 'Test the result with an agent' },
   review: { label: 'Review', icon: 'review', title: 'Review the result with several agents' },
-  done: { label: 'Accept', icon: 'check', title: 'Accept the work and merge it' },
-  land: { label: 'Bypass rule…', icon: 'shipping', title: 'Accept, and merge by the workspace’s setting instead of the organization’s rule' },
+  land: { label: 'Bypass rule…', icon: 'shipping', title: 'Merge by the workspace’s setting instead of the organization’s rule' },
   sync: { label: 'Sync', icon: 'refresh', title: 'Rebase on the base branch' },
   retry: { label: 'Retry', icon: 'restore', title: 'Start an agent on it again' },
   'to-backlog': { label: 'Move to backlog', icon: 'back', title: 'Edit it before it starts again' },
@@ -52,6 +55,12 @@ export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; t
   'hand-over': { label: 'Hand over…', icon: 'team', title: 'Assign it to a teammate' },
   cancel: { label: 'Cancel', icon: 'close', title: 'End the task and discard its changes', danger: true },
   delete: { label: 'Delete', icon: 'trash', title: 'Move it to the trash', danger: true },
+};
+
+export const ACCEPT: Record<Way, Named> = {
+  merge: { label: 'Merge', icon: 'merge', title: 'Commit the changes and merge them into the branch' },
+  pull: { label: 'Create pull request', icon: 'pull', title: 'Commit the changes and open a pull request' },
+  update: { label: 'Update pull request', icon: 'pull', title: 'Commit the changes and push them to the pull request' },
 };
 
 type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'last_test_result' | 'landing' | 'commit_hashes' | 'merges' | 'shared'>;
@@ -98,10 +107,12 @@ export const STEPS: ReadonlySet<TaskAction> = new Set<TaskAction>(['plan', 'star
 /** The rare ones and those that destroy something, which an open task keeps in its menu. */
 export const RARE: ReadonlySet<TaskAction> = new Set<TaskAction>(['top', 'to-backlog', 'sync', 'land', 'hand-over', 'take-back', 'cancel', 'delete']);
 
-export const menuOf = (ids: readonly TaskAction[]): MenuItem<TaskAction>[] => ids.map((id, i) => ({
-  id, label: TASK_ACTIONS[id].label, icon: TASK_ACTIONS[id].icon, danger: TASK_ACTIONS[id].danger,
-  separated: !!TASK_ACTIONS[id].danger && !TASK_ACTIONS[ids[i - 1]]?.danger,
-}));
+export function menuOf<A extends TaskAction>(ids: readonly A[], named: (id: A) => Named): MenuItem<A>[] {
+  return ids.map((id, i) => {
+    const { label, icon, danger } = named(id);
+    return { id, label, icon, danger, separated: !!danger && !(i && named(ids[i - 1]).danger) };
+  });
+}
 
 /** Whether its agent was ended in the middle of the work. A test that was stopped leaves the work as it was. */
 const isHalfDone = (task: State) => isCutOff(task) && !(task.failure_category === 'stopped' && task.last_test_result);
@@ -127,6 +138,10 @@ export function useTaskActions() {
   const config = useConfigStore();
   const waitsFor = useDependencies();
   const rules = useRulesStore();
+  const way = useWay();
+
+  /** What an action is called for a task. */
+  const named = (task: Parameters<typeof way>[0], what: TaskAction): Named => (what === 'done' ? ACCEPT[way(task)] : TASK_ACTIONS[what]);
 
   /** Whether a rule has the work land otherwise than the workspace has chosen, and has exceptions. */
   const landsByRule = (task: State) => {
@@ -161,7 +176,7 @@ export function useTaskActions() {
       case 'done': {
         if (task.landing?.stop?.problem !== 'message') return {};
         const message = await dialog.prompt({
-          title: 'Commit message', message: 'The agent could not write one. Leave empty to try again.', placeholder: 'Fix the weekly total', confirmLabel: 'Accept',
+          title: 'Commit message', message: 'The agent could not write one. Leave empty to try again.', placeholder: 'Fix the weekly total', confirmLabel: named(task, 'done').label,
         });
         return message === null ? null : { message: message.trim() };
       }
@@ -277,5 +292,5 @@ export function useTaskActions() {
     return (what === 'archive' || what === 'delete' ? away : here).run(task, what, { ...said, ...more });
   }
 
-  return { run, busy, offered };
+  return { run, busy, offered, named, menu: (task: Task, ids: readonly TaskAction[]) => menuOf(ids, (id) => named(task, id)) };
 }

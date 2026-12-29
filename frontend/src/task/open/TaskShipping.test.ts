@@ -31,7 +31,7 @@ test('the stages of a pull request, each with its fact', async () => {
   })]);
   expect(stages()).toEqual(['Pull request #8', 'Checks 1 of 5 failed', 'Review anna requested changes', 'Merge queue', 'On main', 'Released']);
   expect(control('#8').getAttribute('href')).toBe('https://github.example/octo/tally/pull/8');
-  expect(says()).not.toContain('Open pull request');
+  expect(says()).not.toContain('Create pull request');
 });
 
 test('a pull request that is behind is updated there', async () => {
@@ -103,20 +103,20 @@ test('an answer that GitHub does not take stays in its field', async () => {
 
 test('work is accepted for a pull request', async () => {
   const server = await open([], { 'POST /tasks/t1/done': {} });
-  await press('Open pull request');
+  await press('Create pull request');
   expect(server.sent('POST /tasks/t1/done')).toEqual([{ pull_request: true }]);
 });
 
 test('work that is not accepted says why', async () => {
   await open([], { 'POST /tasks/t1/done': new Refusal(409, 'The task does not wait for you any more.') });
-  await press('Open pull request');
+  await press('Create pull request');
   expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The task was not changed. The task does not wait for you any more.']);
 });
 
 test('one that was closed can be opened again', async () => {
   await open([aWay({ stages: [stage('pull', 'failed'), stage('branch', 'ahead')] })]);
   expect(stages()[0]).toBe('Pull request Closed without merging');
-  expect(control('Open pull request')).toBeTruthy();
+  expect(control('Create pull request')).toBeTruthy();
 });
 
 test.each([

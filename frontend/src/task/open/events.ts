@@ -50,7 +50,7 @@ function change({ from, to, trigger }: Data): { text: string; tone: Tone } | nul
     case 'waiting':
       if (from === 'committing') return trigger === 'user' ? { text: 'Removed from the queue', tone: 'neutral' } : { text: 'Not merged, waiting for you', tone: 'warn' };
       return { text: 'Waiting for you', tone: 'warn' };
-    case 'committing': return { text: `Accepted${by}`, tone: 'run' };
+    case 'committing': return { text: `Merge started${by}`, tone: 'run' };
     case 'done': return { text: 'Done', tone: 'ok' };
     case 'failed': return { text: 'Failed', tone: 'err' };
     case 'cancelled': return { text: 'Cancelled', tone: 'pub' };

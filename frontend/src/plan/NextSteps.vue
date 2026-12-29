@@ -8,7 +8,7 @@ import { plural } from '../lib/format';
 import { CHAT, taskLink } from '../lib/links';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
-import { mainActionFor, TASK_ACTIONS, useTaskActions } from '../task/actions';
+import { mainActionFor, useTaskActions } from '../task/actions';
 import { usePageHeading } from '../ui/bar';
 import LoadState from '../ui/LoadState.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
@@ -40,11 +40,11 @@ function stepOf(node: GraphNode): Step {
   const task = tasks.find(node.ref)!;
   const what = mainActionFor(task)!;
   // Whether work is good is seen in the task, and is not decided from a list.
-  return { node, to: taskLink(task.id), ...(what !== 'done' && { label: TASK_ACTIONS[what].label, run: () => { void taskActions.run(task, what); } }) };
+  return { node, to: taskLink(task.id), ...(what !== 'done' && { label: taskActions.named(task, what).label, run: () => { void taskActions.run(task, what); } }) };
 }
 
 const groups = computed(() => {
-  const steps = nextSteps(graph.value, tasks.find).map(({ node }) => stepOf(node));
+  const steps = nextSteps(graph.value, tasks.find, taskActions.named).map(({ node }) => stepOf(node));
   const ready = ({ node }: Step) => node.kind === 'task' && node.status === 'backlog';
   return [
     { name: 'Waiting for you', steps: steps.filter((s) => s.node.kind === 'task' && !ready(s)) },
