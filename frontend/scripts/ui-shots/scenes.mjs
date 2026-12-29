@@ -903,7 +903,7 @@ export async function visit(browser, base, name, { width, height, theme = 'light
     await page.unrouteAll({ behavior: 'ignoreErrors' }); // a request that a scene answers can still be under way
     await context.close();
   };
-  page.setDefaultTimeout(8000);
+  page.setDefaultTimeout(PATIENCE);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('response', (r) => { if (r.status() >= 400 && r.status() !== scene.refused) errors.push(`${r.request().method()} ${new URL(r.url()).pathname} answered ${r.status()}`); });
@@ -917,13 +917,17 @@ export async function visit(browser, base, name, { width, height, theme = 'light
   return { page, errors, close };
 }
 
+// How long a screen may take for each step. A computer with much to do needs many times as long as
+// one that is idle, and a screen that comes up is not waited for.
+const PATIENCE = 30_000;
+
 async function comesUp(page, scene, base, errors) {
   await scene.before?.(page);
   await page.goto(base + scene.at, { waitUntil: 'load' });
   // The streams of the console stay open, so the page is never idle. It is
   // ready once the frame stands and nothing says that it is loading.
   await page.locator('.app-main, .connect-page').first().waitFor();
-  await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]')).catch(() => errors.push('something is still loading after 8 seconds'));
+  await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]')).catch(() => errors.push(`something is still loading after ${PATIENCE / 1000} seconds`));
   await page.waitForTimeout(400);
   await scene.open?.(page);
   await page.waitForTimeout(scene.settle ?? 300);
