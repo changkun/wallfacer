@@ -34,6 +34,9 @@ A plain `go build` skips the checks, and CI runs them.
 - A change of a route, a flag, a variable, a stored field or a screen changes
   its document too: [`docs/guide/`](docs/guide/) for users,
   [`docs/internals/`](docs/internals/) for contributors.
+- After a change of a route, `make api-contract` writes the types that the
+  console and its tests are checked against. [Adding a
+  Route](docs/internals/api-and-transport.md#adding-a-route) has the steps.
 
 ## Writing
 
