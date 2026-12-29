@@ -1243,7 +1243,7 @@ export interface EnvConfig {
   model: string;
   /** for tests; empty: what the task runs on */
   test_model: string;
-  /** for titles, summaries and commit messages; empty: the default one */
+  /** for titles, summaries and commit messages; empty: see ServerSettings */
   small_model: string;
   max_parallel_tasks: number;
   max_test_parallel_tasks: number;
@@ -3099,6 +3099,11 @@ export interface ServerSettings {
   models: AccountModels[];
   /** of an agent for which nobody has chosen one, or its account */
   model: string;
+  /**
+   * SmallModel is that for titles, summaries and commit messages when nobody has chosen one.
+   * It is absent when Model does them.
+   */
+  small_model?: string;
   /** whether reviews run on this computer; not on Windows */
   review_supported: boolean;
   terminal_enabled: boolean;

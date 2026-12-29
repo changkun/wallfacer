@@ -108,6 +108,7 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 		breaker:  opts.Breaker,
 		reads:    binding.ReadsOnly,
 		writable: opts.Writable,
+		need:     needOf(role),
 	}
 	if opts.Fresh != "" {
 		run.fresh = preamble + opts.Fresh
@@ -132,7 +133,6 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 		defer cancel()
 	}
 
-	need := needOf(role)
 	run.computer = r.Computer()
 	if task != nil {
 		run.computer = r.computerFor(task)
@@ -140,7 +140,7 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 	on := opts.On
 	if on.Harness == "" {
 		// When nothing is ready, the agent is started all the same and its program says why.
-		on, _ = run.computer.For(choiceFor(r.settings(), role, task), need)
+		on, _ = run.computer.For(choiceFor(r.settings(), role, task), run.need)
 	}
 	attempt := func(on harness.Pick) (*agentResult, error) {
 		if task == nil {
@@ -155,7 +155,7 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 		}
 		return res, err
 	}
-	res, err := withRelief(run.computer, on, need, attempt, func(from, to harness.Provider) {
+	res, err := withRelief(run.computer, on, run.need, attempt, func(from, to harness.Provider) {
 		logger.Runner.Warn("an account is at its limit; another one takes over", "role", role.Slug, "agent", run.name, "account", from.Account, "next", to.Account)
 		if task != nil {
 			r.record(task.ID).note(from.Label + " is at its usage limit, so " + to.Label + " takes over.")

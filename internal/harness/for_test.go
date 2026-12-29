@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -84,6 +85,63 @@ func TestFor_WhatRunsAModel(t *testing.T) {
 				t.Errorf("For(%q) = %+v, %v; want %+v", tc.choice, got, err, tc.want)
 			}
 		})
+	}
+}
+
+// TestFor_LittleWork checks which model does work that is little when nobody has chosen one.
+func TestFor_LittleWork(t *testing.T) {
+	const own = "of the person's own"
+	for name, tc := range map[string]struct {
+		has       []ID
+		standard  string // the default model
+		models    map[account.ID]string
+		elsewhere account.ID
+		only      []account.ID
+		choice    Choice
+		want      Pick
+	}{
+		"the small one of the first account":     {has: []ID{Claude, Codex}, want: Pick{Claude, "haiku"}},
+		"not the default one of the account":     {has: []ID{Claude}, models: map[account.ID]string{account.Claude: "opus"}, want: Pick{Claude, "haiku"}},
+		"that of the account that does the work": {has: []ID{Claude, Codex}, standard: "gpt-5", want: Pick{Codex, "gpt-6-luna"}},
+		"by the name that the harness has":       {has: []ID{Pi}, standard: "opus", want: Pick{Topos, "claude-haiku-5-5"}},
+		"an account without one":                 {has: []ID{Claude, Cursor}, standard: "cursor/gpt-5", want: Pick{Cursor, "gpt-5"}},
+		"a default that says no account":         {has: []ID{Claude}, standard: "house-model", want: Pick{Claude, "house-model"}},
+		"an address " + own:                      {has: []ID{Claude}, standard: "claude", elsewhere: account.Claude, want: Pick{Claude, ""}},
+		"another account by a rule":              {has: []ID{Claude, Codex}, standard: "opus", only: []account.ID{account.OpenAI}, want: Pick{Codex, "gpt-6-luna"}},
+		"a choice " + own:                        {has: []ID{Claude}, choice: Choice{Model: "sonnet"}, want: Pick{Claude, "sonnet"}},
+		"an account " + own:                      {has: []ID{Claude}, choice: Choice{Model: "claude"}, want: Pick{Claude, ""}},
+		"a harness " + own:                       {has: []ID{Claude, Codex}, choice: Choice{Harness: Codex}, want: Pick{Codex, ""}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := computerWith(t, tc.has...)
+			c.Keys[account.OpenAI], c.Keys[account.Claude] = true, true
+			c.Default, c.Only, c.Elsewhere = tc.standard, tc.only, map[account.ID]bool{tc.elsewhere: true}
+			maps.Copy(c.Models, tc.models)
+			if got, err := c.For(tc.choice, Need{Small: true}); err != nil || got != tc.want {
+				t.Errorf("For = %+v, %v; want %+v", got, err, tc.want)
+			}
+		})
+	}
+}
+
+// TestRelief_LittleWork checks that the account that takes over uses its small model as well.
+func TestRelief_LittleWork(t *testing.T) {
+	c := computerWith(t, Claude, Codex)
+	c.Keys[account.OpenAI] = true
+	c.Models[account.OpenAI] = "gpt-6.3-astra"
+	for need, want := range map[Need]string{{Small: true}: "gpt-6-luna", {}: "gpt-6.3-astra"} {
+		if _, _, got, ok := c.Relief(Pick{Claude, "haiku"}, need); !ok || got != (Pick{Codex, want}) {
+			t.Errorf("Relief(%+v) = %+v, %v; want %s", need, got, ok, want)
+		}
+	}
+}
+
+// TestProviders_TheSmallModelIsListed checks that a person sees what is taken without a choice.
+func TestProviders_TheSmallModelIsListed(t *testing.T) {
+	for _, p := range Providers() {
+		if p.Small != "" && !slices.ContainsFunc(p.Models, func(m Model) bool { return m.ID == p.Small }) {
+			t.Errorf("%s has %q as its small model, which is not in its list", p.Label, p.Small)
+		}
 	}
 }
 

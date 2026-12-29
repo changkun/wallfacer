@@ -22,6 +22,9 @@ type configResponse struct {
 
 	Models []accountModels `json:"models"`
 	Model  string          `json:"model"` // of an agent for which nobody has chosen one, or its account
+	// SmallModel is that for titles, summaries and commit messages when nobody has chosen one.
+	// It is absent when Model does them.
+	SmallModel string `json:"small_model,omitempty"`
 
 	ReviewSupported        bool `json:"review_supported"` // whether reviews run on this computer; not on Windows
 	TerminalEnabled        bool `json:"terminal_enabled"`
@@ -50,9 +53,9 @@ func (h *Handler) serverSettings() configResponse {
 		AuthURL:                signIn.URL,
 	}
 	computer := h.runner.Computer()
-	resp.Model = computer.Standard()
+	resp.Model, resp.SmallModel = computer.Standard(), computer.Small()
 	cfg, err := envconfig.Parse(h.envFile)
-	resp.Models = accountsOf(cfg, computer)
+	resp.Models = accountsOf(computer)
 	for i, a := range resp.Models {
 		resp.Models[i].Checked = h.checks.find(a.Account, h.accessTo(a.Account, cfg))
 	}

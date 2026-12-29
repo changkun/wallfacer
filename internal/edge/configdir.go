@@ -38,7 +38,8 @@ const envTemplate = `# The settings of Wallfacer. The page Settings changes them
 # WALLFACER_MODEL=
 # For tests, when that should be another one:
 # WALLFACER_TEST_MODEL=
-# For titles, summaries and commit messages, when that should be a smaller one:
+# For titles, summaries and commit messages, when that should not be the small
+# model of the same account:
 # WALLFACER_SMALL_MODEL=
 `
 

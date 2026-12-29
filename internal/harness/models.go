@@ -27,6 +27,9 @@ type Provider struct {
 	// Models has the newest of each kind first, by a name that stays when a newer one comes
 	// out, and then those of a certain version.
 	Models []Model
+	// Small is the model for titles, summaries and commit messages, unless a person has chosen
+	// one. It is empty for an account of which none is known.
+	Small  string
 	ways   []way
 	relief account.ID // whose models take over when this one is at its limit; empty for none
 }
@@ -54,7 +57,7 @@ var claudeModels = []Model{
 var providers = []Provider{
 	{
 		Account: account.Claude, Label: "Claude",
-		Models: claudeModels, relief: account.OpenAI,
+		Models: claudeModels, Small: "haiku", relief: account.OpenAI,
 		ways: []way{
 			// Claude Code keeps its sign-in where only it can read it, so it is taken at its word.
 			{Claude, func(Computer) bool { return true }, asIs},
@@ -71,6 +74,7 @@ var providers = []Provider{
 			{"gpt-6-sol", "GPT-6 Sol"}, {"gpt-5.6-sol", "GPT-5.6 Sol"}, {"gpt-5.6-terra", "GPT-5.6 Terra"},
 			{"gpt-5.6-luna", "GPT-5.6 Luna"}, {"gpt-5.5", "GPT-5.5"},
 		},
+		Small: "gpt-6-luna",
 		ways: []way{
 			{Codex, func(c Computer) bool { return c.Keys[account.OpenAI] || c.codexSignedIn() }, asIs},
 			{Pi, hasKey(account.OpenAI), func(m string) string { return "openai/" + orDefault(m, "gpt-5.5") }},

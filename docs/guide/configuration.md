@@ -22,7 +22,7 @@ Which models your agents use, and the accounts that have them.
 
 - **Model for work**: for tasks, chats and agents that have none of their own. Not set, it is the first account that is ready, in the order of the page, with the model that the account uses by default.
 - **Model for tests**: checks what a task has changed. Not set, it is the model of the task.
-- **Model for small things**: writes titles, summaries and commit messages. Not set, it is the model for work. A small model is enough here and costs less.
+- **Model for small things**: writes titles, summaries and commit messages. Not set, it is the small model of the account that the model for work belongs to: Haiku for Claude, GPT-6 Luna for OpenAI. For Cursor and other providers, and for an account with an address of your own, it is the model for work.
 
 An agent with a model of its own always uses it. Otherwise the model of the task or chat counts, and then the one here.
 
@@ -512,7 +512,7 @@ Agents get what is in the file and in the environment, except `WALLFACER_SERVER_
 |---|---|
 | `WALLFACER_MODEL` | Model for work: `opus`, `gpt-6.2-sol`, `ollama/qwen3-coder`, or the name of an account (`claude`, `openai`, `cursor`, `others`) for its default model. [Settings › Models](#models) sets this and the next two |
 | `WALLFACER_TEST_MODEL` | Model for tests; empty: that of the task |
-| `WALLFACER_SMALL_MODEL` | Model for titles, summaries and commit messages; empty: the one for work |
+| `WALLFACER_SMALL_MODEL` | Model for titles, summaries and commit messages; empty: the small one of the same account (`haiku`, `gpt-6-luna`), or the one for work when it has none |
 | `CLAUDE_CODE_OAUTH_TOKEN` | Claude OAuth token from `claude setup-token`; takes precedence over the API key |
 | `ANTHROPIC_API_KEY` | Anthropic API key |
 | `ANTHROPIC_AUTH_TOKEN` | Bearer token for a gateway. The page Settings does not show it |

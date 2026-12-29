@@ -121,7 +121,7 @@ type envConfigResponse struct {
 	CursorAPIKey         string            `json:"cursor_api_key"` // masked
 	Model                string            `json:"model"`          // for work, as [harness.AccountOf] reads it; empty: the first account that is ready
 	TestModel            string            `json:"test_model"`     // for tests; empty: what the task runs on
-	SmallModel           string            `json:"small_model"`    // for titles, summaries and commit messages; empty: the default one
+	SmallModel           string            `json:"small_model"`    // for titles, summaries and commit messages; empty: see ServerSettings
 	MaxParallelTasks     int               `json:"max_parallel_tasks"`
 	MaxTestParallelTasks int               `json:"max_test_parallel_tasks"`
 	MaxAgents            int               `json:"max_agents"`

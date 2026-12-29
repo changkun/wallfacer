@@ -82,10 +82,25 @@ func TestModels_WhatCanBeChosen(t *testing.T) {
 func TestModels_OfAnAddressOfOnesOwn(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
-	for address, known := range map[string]bool{"https://api.anthropic.com": true, "https://eu.anthropic.com/v1": true, "https://models.example.com": false, "https://notanthropic.com": false} {
-		must(t, os.WriteFile(a.env, []byte("ANTHROPIC_BASE_URL="+address+"\n"), 0o600))
-		if got, _ := a.accounts(t); len(got["claude"].Models) > 0 != known || len(got["openai"].Models) == 0 {
-			t.Errorf("%s: claude has %d models, want some: %v", address, len(got["claude"].Models), known)
+	for _, elsewhere := range []bool{false, true} {
+		a.r.On.Elsewhere = map[account.ID]bool{account.Claude: elsewhere}
+		if got, _ := a.accounts(t); len(got["claude"].Models) > 0 == elsewhere || len(got["openai"].Models) == 0 {
+			t.Errorf("at an address of one's own %v: claude has %d models and openai %d", elsewhere, len(got["claude"].Models), len(got["openai"].Models))
+		}
+	}
+}
+
+// The console says which model does titles, summaries and commit messages when none is chosen.
+func TestModels_TheSmallOne(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	for standard, want := range map[string]string{"opus": "claude/haiku", "openai": "openai/gpt-6-luna", "cursor/gpt-5": ""} {
+		a.r.On.Default = standard
+		got := decode[struct {
+			Small string `json:"small_model"`
+		}](t, a.do(http.MethodGet, "/api/config", ""))
+		if got.Small != want {
+			t.Errorf("with %q for work, small things are done by %q, want %q", standard, got.Small, want)
 		}
 	}
 }

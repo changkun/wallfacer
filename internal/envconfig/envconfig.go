@@ -25,7 +25,7 @@ type Config struct {
 	ServerAPIKey           string // WALLFACER_SERVER_API_KEY
 	Model                  string // WALLFACER_MODEL, see harness.AccountOf
 	TestModel              string // WALLFACER_TEST_MODEL (empty: Model)
-	SmallModel             string // WALLFACER_SMALL_MODEL, for titles, summaries and commit messages (empty: Model)
+	SmallModel             string // WALLFACER_SMALL_MODEL, for titles, summaries and commit messages (empty: see harness.Computer.Small)
 	DefaultModel           string // CLAUDE_DEFAULT_MODEL
 	MaxParallelTasks       int    // WALLFACER_MAX_PARALLEL (0 means use default)
 	MaxTestParallelTasks   int    // WALLFACER_MAX_TEST_PARALLEL (0 means use default)

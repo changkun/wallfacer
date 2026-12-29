@@ -3,6 +3,8 @@
 // them, and where the keys of these are kept.
 import { computed, ref } from 'vue';
 import ModelField from '../models/ModelField.vue';
+import { modelName } from '../models/models';
+import { useConfigStore } from '../stores/config';
 import { useAction } from '../ui/action';
 import AppSelect from '../ui/AppSelect.vue';
 import LoadState from '../ui/LoadState.vue';
@@ -21,11 +23,13 @@ const unsaved = computed(() => {
 });
 useUnsaved(() => unsaved.value, 'What you entered for the accounts is lost.');
 
-const MODELS = [
+const config = useConfigStore();
+const small = computed(() => modelName(config.server, config.server?.small_model ?? ''));
+const models = computed(() => [
   { id: 'model', label: 'Model for work', help: 'Tasks, chats and agents', none: 'The first account that is ready' },
   { id: 'test_model', label: 'Model for tests', help: 'Checks what a task has changed', none: 'The model of the task' },
-  { id: 'small_model', label: 'Model for small things', help: 'Titles, summaries and commit messages', none: 'The model for work' },
-] as const;
+  { id: 'small_model', label: 'Model for small things', help: 'Titles, summaries and commit messages', none: small.value ? `Default (${small.value})` : 'The model for work' },
+] as const);
 const STORES = [
   { value: 'file', label: 'Settings file' },
   { value: 'keyring', label: 'Keyring of this computer' },
@@ -39,7 +43,7 @@ const choosing = useAction((patch: EnvChange) => save(patch), {
 <template>
   <LoadState v-slot="{ value }" :of="env" failed="The settings could not be loaded.">
     <SettingsCard title="Models" bare>
-      <div v-for="m in MODELS" :key="m.id" class="row row-stacks">
+      <div v-for="m in models" :key="m.id" class="row row-stacks">
         <span class="row-main">
           <span class="row-title">{{ m.label }}</span>
           <span class="row-help">{{ m.help }}</span>

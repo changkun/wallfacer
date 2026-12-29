@@ -84,6 +84,14 @@ it('has a model for each kind of work, which is saved at once', async () => {
   expect(control('Model for small things').textContent).toContain('a-model-of-mine');
 });
 
+it.each([
+  ['claude/sonnet', 'Default (Sonnet)'],
+  [undefined, 'The model for work'],
+])('says what does small things when none is chosen: %s', async (small_model, says) => {
+  await open({}, {}, settingsWith({ small_model }));
+  expect(control('Model for small things').textContent).toContain(says);
+});
+
 it('sends only what was changed', async () => {
   const { saved } = await open();
   await fill(field('Claude', 'API base URL'), 'https://models.example.com');

@@ -53,7 +53,7 @@ type programToGet struct {
 }
 
 // accountsOf returns every account in the order in which one is taken when nobody has chosen.
-func accountsOf(settings envconfig.Config, computer harness.Computer) []accountModels {
+func accountsOf(computer harness.Computer) []accountModels {
 	var all []accountModels
 	for _, p := range harness.Providers() {
 		account := harness.Choice{Model: string(p.Account)}
@@ -61,7 +61,7 @@ func accountsOf(settings envconfig.Config, computer harness.Computer) []accountM
 			Account: p.Account, Label: p.Label, Ready: true, Harnesses: p.Harnesses(),
 			Model: computer.Models[p.Account], Models: p.Models,
 		}
-		if address := addressOf(p.Account, settings); isElsewhere(p.Account, address) {
+		if computer.Elsewhere[p.Account] {
 			a.Models = nil
 		}
 		if _, err := computer.For(account, harness.Need{Works: true}); err != nil {
@@ -80,18 +80,6 @@ func accountsOf(settings envconfig.Config, computer harness.Computer) []accountM
 		all = append(all, a)
 	}
 	return all
-}
-
-// addressOf returns the address that the settings have for an account, if any.
-func addressOf(a account.ID, settings envconfig.Config) string {
-	return map[account.ID]string{account.Claude: settings.BaseURL, account.OpenAI: settings.OpenAIBaseURL}[a]
-}
-
-// isElsewhere reports whether an address for an account is not one of its provider.
-func isElsewhere(a account.ID, address string) bool {
-	id, _ := harness.SignsIn(a)
-	login, _ := harness.LoginOf(id)
-	return login.IsElsewhere(address)
 }
 
 // canRun returns nil when agents can run on what somebody chose for a task and for its

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -154,5 +155,52 @@ func TestEdge_NothingRunsAModel(t *testing.T) {
 	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
 	if task.Status != store.TaskStatusFailed || !strings.Contains(text(task.Result), "/nowhere/claude") {
 		t.Errorf("the task is %s with %q", task.Status, text(task.Result))
+	}
+}
+
+// TestEdge_SmallThingsCostLittle checks how the agents for a title, a summary and a commit
+// message are started when nobody has chosen a model for them: on the small model of the
+// account.
+func TestEdge_SmallThingsCostLittle(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		settings []string
+		harness  string
+		model    string
+	}{
+		"claude":              {harness: "claude", model: "haiku"},
+		"a choice counts":     {settings: []string{"WALLFACER_SMALL_MODEL=sonnet"}, harness: "claude", model: "sonnet"},
+		"of the same account": {settings: []string{"WALLFACER_MODEL=openai/gpt-5"}, harness: "codex", model: "gpt-6-luna"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ends := func(text string) reply {
+				if tc.harness == "codex" {
+					return codexSays(text)
+				}
+				return says(text)
+			}
+			b := newBench(t, []string{t.TempDir()}, always(ends("Fix the login"), ends("Fix the login"), ends("login: go back")), withEnv(t, tc.settings...))
+			task := b.addTask(store.TaskStatusBacklog, store.TaskCreateOptions{})
+			b.GenerateTitle(task.ID, task.Prompt)
+			if got := b.task(task).Title; got != "Fix the login" {
+				t.Errorf("the title is %q", got)
+			}
+			if _, err := b.GenerateAgentSessionTitle(t.Context(), nil, "the login"); err != nil {
+				t.Error(err)
+			}
+			if _, err := b.GenerateCommitMessage(t.Context(), "", prompts.CommitData{Prompt: "the login", DiffStat: "a | 1 +"}); err != nil {
+				t.Error(err)
+			}
+			started := b.launches()
+			if len(started) != 3 {
+				t.Fatalf("%d agents were started, want 3", len(started))
+			}
+			for _, l := range started {
+				if at := slices.Index(l.Args, "--model"); l.Harness != tc.harness || at < 0 || l.Args[at+1] != tc.model {
+					t.Errorf("%s was started with %q, want %s on %s", l.Harness, l.Args, tc.harness, tc.model)
+				}
+			}
+		})
 	}
 }

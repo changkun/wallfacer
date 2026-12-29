@@ -4,6 +4,7 @@
 package envconfig
 
 import (
+	"cmp"
 	"os"
 
 	"latere.ai/x/wallfacer/internal/account"
@@ -25,17 +26,39 @@ func (c Config) Computer() harness.Computer {
 			account.Claude: c.DefaultModel,
 			account.OpenAI: c.CodexDefaultModel,
 		},
-		Default: c.Model,
+		Elsewhere: c.elsewhere(),
+		Default:   c.Model,
 	}
 }
 
-// ChoiceFor returns what the settings have for an activity, and nothing for one that
-// follows the default.
-func (c Config) ChoiceFor(activity store.SandboxActivity) harness.Choice {
+// elsewhere returns the accounts whose agents get an address that is not of the provider. An
+// agent takes one from the shell of the server when the settings have none.
+func (c Config) elsewhere() map[account.ID]bool {
+	all := map[account.ID]bool{}
+	for a, address := range map[account.ID]string{account.Claude: c.BaseURL, account.OpenAI: c.OpenAIBaseURL} {
+		id, _ := harness.SignsIn(a)
+		login, _ := harness.LoginOf(id)
+		all[a] = login.IsElsewhere(cmp.Or(address, os.Getenv(login.Address)))
+	}
+	return all
+}
+
+// IsSmall reports whether an activity is so little that a small model does it.
+func IsSmall(activity store.SandboxActivity) bool {
 	switch activity {
-	case store.SandboxActivityTesting:
+	case store.SandboxActivityTitle, store.SandboxActivityOversight, store.SandboxActivityOversightTest, store.SandboxActivityCommitMessage:
+		return true
+	}
+	return false
+}
+
+// ChoiceFor returns what the settings have for an activity, and nothing for one that
+// follows the default or that is small and has no model of its own.
+func (c Config) ChoiceFor(activity store.SandboxActivity) harness.Choice {
+	switch {
+	case activity == store.SandboxActivityTesting:
 		return harness.Choice{Model: c.TestModel}
-	case store.SandboxActivityTitle, store.SandboxActivityOversight, store.SandboxActivityCommitMessage:
+	case IsSmall(activity):
 		return harness.Choice{Model: c.SmallModel}
 	}
 	return harness.Choice{Model: c.Model}

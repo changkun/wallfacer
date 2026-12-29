@@ -28,6 +28,9 @@ type Computer struct {
 	Home     string                // the folder of the person
 	Keys     map[account.ID]bool   // the accounts whose key is in the settings
 	Models   map[account.ID]string // the default model of an account; empty: its program chooses
+	// Elsewhere are the accounts with an address of the person's own. Nobody knows which models
+	// there are.
+	Elsewhere map[account.ID]bool
 	// Default is the model for agents for which nobody has chosen, see [AccountOf]. Without
 	// it they get the first account that is ready.
 	Default string
@@ -110,6 +113,7 @@ type Need struct {
 	Works    bool // it is the work on a task, see [Abilities]
 	Turns    bool // it goes on after an answer, as a chat does
 	Toolless bool // it has text of strangers to read, so a harness that needs no tool is better
+	Small    bool // it is little, so a small model does it when nobody has chosen one, see [Provider]
 }
 
 // can reports whether a harness that somebody has named can do the work. No agent of this
@@ -132,6 +136,9 @@ type Pick struct {
 // chosen or that the maker of the model has, so that who starts it all the same learns what
 // its program says.
 func (c Computer) For(chosen Choice, need Need) (Pick, error) {
+	if chosen.IsZero() && need.Small {
+		chosen.Model = c.Small()
+	}
 	chosen = c.settle(chosen)
 	if chosen.Harness != "" {
 		return c.named(chosen, need)
@@ -157,6 +164,25 @@ func (c Computer) Stay(id ID, chosen Choice, need Need) (Pick, error) {
 	}
 	pick, err := c.named(chosen, need)
 	return pick, cmp.Or(c.Allows(pick), err)
+}
+
+// Small returns the model for work that is little, and nothing when that is the one for all
+// other work. It is of the account that has the other work, because a person expects to pay
+// that one.
+func (c Computer) Small() string {
+	if _, _, known := AccountOf(c.Default); c.Default != "" && !known {
+		return "" // nobody knows whose model that is
+	}
+	return c.smallOf(c.Account())
+}
+
+// smallOf returns the small model of an account, by a name that says whose it is.
+func (c Computer) smallOf(a account.ID) string {
+	provider, _ := providerOf(a)
+	if provider.Small == "" || c.Elsewhere[a] {
+		return ""
+	}
+	return string(a) + "/" + provider.Small
 }
 
 // settle puts the default in the place of no choice, and an account that may be used in the
@@ -282,7 +308,11 @@ func (c Computer) Relief(p Pick, need Need) (from, to Provider, pick Pick, ok bo
 	if to, ok = providerOf(from.relief); !ok || !c.may(to.Account) {
 		return from, to, Pick{}, false
 	}
-	pick, err := c.on(to.Account, "", need)
+	model := ""
+	if need.Small {
+		_, model, _ = AccountOf(c.smallOf(to.Account))
+	}
+	pick, err := c.on(to.Account, model, need)
 	return from, to, pick, err == nil
 }
 

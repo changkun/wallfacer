@@ -21,12 +21,12 @@ type accountAccess struct {
 // accessTo returns what the agents of an account get in with under some settings.
 func (h *Handler) accessTo(a account.ID, settings envconfig.Config) accountAccess {
 	program, _ := harness.SignsIn(a)
-	access := accountAccess{address: addressOf(a, settings), signIns: h.signIns.Completed(program)}
+	access := accountAccess{signIns: h.signIns.Completed(program)}
 	switch a {
 	case account.Claude:
-		access.token, access.key = settings.OAuthToken, settings.APIKey
+		access.token, access.key, access.address = settings.OAuthToken, settings.APIKey, settings.BaseURL
 	case account.OpenAI:
-		access.key = settings.OpenAIAPIKey
+		access.key, access.address = settings.OpenAIAPIKey, settings.OpenAIBaseURL
 	case account.Cursor:
 		access.key = settings.CursorAPIKey
 	}
