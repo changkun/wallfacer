@@ -40,6 +40,7 @@ flowchart TB
     subgraph Server["wallfacer run"]
         Edge["edge<br/>puts the server together,<br/>sign-in, terminal, windows"]
         Handler["handler<br/>the core: API and automation"]
+        Work["work<br/>changes of tasks"]
         Session["agentsession<br/>the chat"]
         Spec["spec<br/>spec files"]
         Runner["runner<br/>runs and commits tasks"]
@@ -53,6 +54,9 @@ flowchart TB
 
     Console -->|"HTTP, event streams"| Edge
     Edge --> Handler
+    Handler --> Work
+    Work --> Store
+    Work --> Runner
     Handler --> Runner
     Handler --> Session
     Handler --> Spec
@@ -69,10 +73,11 @@ flowchart TB
     Store -.->|"tells of changes"| Handler
 ```
 
-An arrow means that one part uses another. Three directions are worth knowing:
+An arrow means that one part uses another. Four directions are worth knowing:
 
 - `store` starts no agent and knows nothing of git or HTTP. It checks which state may follow which, writes, and tells its subscribers.
-- `runner` works on tasks that somebody else has started. Who starts them, and when, is decided in `handler`, by a request or by a watcher of the [automation](automation.md).
+- `work` changes tasks for whoever wants it: it makes them, starts them, tells their agents something, and has the work tested, brought up to date, accepted or given up. It knows no HTTP and no sentence for a person, and never asks git.
+- `runner` works on tasks that `work` has started, and changes them when an agent ends. When a task is started is decided in `handler`, by a request or by a watcher of the [automation](automation.md).
 - `edge` puts the parts together. `Start` in `internal/edge/startup.go` shows how they are connected, in the order of the start.
 
 Every package says at its top what it is for: `go doc ./internal/runner` prints it. What other projects of latere.ai use as well, such as git commands, sign-in and the hub that passes changes on, is in the module `latere.ai/x/pkg`. Small helpers of this project alone are in `internal/pkg`.
@@ -82,7 +87,7 @@ Beside this server, the same program contains one for several people, who sign i
 ## A Task From the First Click to the Merge
 
 1. **Create.** The console sends `POST …/tasks` to the board of its workspace. The store writes the task in state `backlog` and tells its subscribers, one of which is the stream that keeps the board up to date. A small agent finds a title meanwhile.
-2. **Start.** The user moves the card, or the automation does when there is room. The state changes to `in_progress`, and `Runner.RunBackground` starts a goroutine for the run.
+2. **Start.** The user moves the card, or the automation does when there is room. Both go through `Work.Start`: the state changes to `in_progress`, and `Runner.RunBackground` starts a goroutine for the run.
 3. **Prepare.** The runner makes a working copy of each folder of the workspace, on the branch `task/` with the first eight letters of the task's id.
 4. **Work.** The runner starts the agent in the working copy, follows its output, and stores it with the tokens and commits. Each start is a turn. An agent that was cut off gets another one.
 5. **Wait.** When the agent has an answer, the task is `waiting`. A small agent writes a summary. The user reads the changes, answers the agent, or has the work tested or reviewed.
@@ -95,6 +100,8 @@ Steps 2 to 5 are on [Task Lifecycle](task-lifecycle.md), step 6 is on [Working C
 
 - **Several workspaces are open at once, and none is the current one.** Each has a `Board` with its tasks, chats, switches and watchers, and the address of a request says which one it is about. What works for one workspace is a method of `Board`, and what works for a task takes the workspace of the task. [Open Workspaces](workspaces-and-config.md#open-workspaces) says how long one stays open.
 - **A state changes only through the store**, which refuses a change that its table does not allow. A run that was overtaken, for example by a cancel, notices it there.
+- **People and the automation change a task through the same methods**, those of `internal/work`. It asks for room, looks at the task and changes it while nobody else does, writes the history, and tells the board of each change (`Board.moved`), which puts chats about the task away and drops what it knew of its files. Only the runner changes tasks beside it, when an agent ends or work lands.
+- **What was found out about a task holds only for that task as it was.** Whoever asks git first hands in the task as they have read it, and `work` refuses with `ErrChanged` when it is another one by now.
 - **What a person sees is on disk.** After a crash the next start reads it and settles every task that was in the middle of something, see [Crash Recovery](task-lifecycle.md#crash-recovery).
 - **The store tells of every change of a task**, and whoever needs to know subscribes. Watchers also look at fixed intervals, in case a change was missed.
 - **An answer to a failed request** has a stable code, one sentence for the person, and the cause for a developer. `internal/failure` writes it. [Refusals](api-and-transport.md#refusals) shows the form.
@@ -106,12 +113,12 @@ There is no pool of workers. Each run of a task, each title and each summary is 
 | Lock | What only one may do at a time |
 |---|---|
 | `Store.mu` | change the tasks of a workspace; many may read |
-| `promoteMu` in `internal/handler` | decide that a task starts, resumes, is tested, synced or submitted, so that two decisions together cannot pass the limit of parallel tasks |
+| the lock in `work.Server`, one for all workspaces | look whether a task can be changed and change it, so that two decisions together cannot pass the limit of parallel tasks. Nobody outside `internal/work` sees it |
 | `Runner.copies`, one for each task | create, repair, put away or remove its working copies |
 | `Runner.line`, by repository | land work; other work on a branch takes its turn with `HoldRepository` |
 | `Runner.oversightMu`, one for each task | write the summary of that task |
 
-Never wait for an agent while holding `Store.mu` or `promoteMu`: the board would stand still for as long.
+Never wait for git or an agent while holding `Store.mu` or the lock of `work`: every board would stand still for as long. What is held under the lock of `work` is a few writes to the store, less than a millisecond on a local disk. The conditions and `Moved` that `handler` hands in are called under it, so they ask neither git nor the network, and call no method of `work`.
 
 What happens when the server stops is in [Graceful Shutdown](api-and-transport.md#graceful-shutdown).
 
@@ -142,6 +149,7 @@ The board does not ask again and again for tasks. `shell/useLiveTasks.ts` opens 
 |---|---|
 | a route | `internal/apicontract/routes.go` and the table in `internal/edge/endpoints.go`, then `make api-contract` |
 | a field of a task | `internal/store/models.go`, then `go generate ./internal/store/`; another form of what is stored needs a [step that converts it](data-and-storage.md#what-earlier-versions-have-stored) |
+| what a person or the automation does to a task | `internal/work`, and `workOfBoard` in `internal/handler/task_work.go` for what the board does at each change |
 | what a run does | `Run` and `takeTurns` in `internal/runner/execute.go` |
 | the commit | `internal/runner/commit.go` |
 | how an agent is started | `runOn` in `internal/runner/agent.go`, `internal/executor/host.go` |

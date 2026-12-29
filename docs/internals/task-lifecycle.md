@@ -2,7 +2,7 @@
 
 This page follows one task from the moment it is created until it is done, failed or cancelled. You learn which states it can be in, what one run of its agent consists of, what a person or the automation can do with it, and what happens when something goes wrong.
 
-The states are defined in `internal/store/models.go`, a run is carried out by `internal/runner`, and the actions of a person arrive in `internal/handler/tasks.go`, `tasks_update.go` and `execute.go`. To follow a run in the code, start at `Run` in `internal/runner/execute.go`.
+The states are defined in `internal/store/models.go`, a run is carried out by `internal/runner`, and the actions of a person arrive in `internal/handler/tasks.go`, `tasks_update.go` and `execute.go`. They change a task through `internal/work`, as the automation does. To follow a run in the code, start at `Run` in `internal/runner/execute.go`.
 
 ## State Machine
 
@@ -184,7 +184,7 @@ A message of a person, resume and sync do not wait for a free place. They work o
 
 **Cancel** stores the new state first and stops the agents afterwards. In this order a run that is between two turns sees the state and does not start another. Then the working copies and the branch of the task are removed. The events and outputs stay. Cancelling a routine cancels the tasks it has created that are still open, and turns it off.
 
-**Retry** puts a record of the attempt into `RetryHistory`, clears the result and the test, and grants a new budget for automatic retries. The working copy and the session stay, so the next run finds the changes and the agent remembers them. A retry with `fresh_start` drops both, and the task begins again from the main branch.
+**Retry** puts a record of the attempt into `RetryHistory`, clears the result and the test, and grants a new budget for automatic retries. The working copy and the session stay, so the next run finds the changes and the agent remembers them. A retry with `fresh_start` drops both, and the task begins again from the main branch. Removing the working copy can wait for an agent that is still in it. Until then the task stays as it is, and every other change of it is refused with `task_changed`.
 
 ### Session Continuity
 
