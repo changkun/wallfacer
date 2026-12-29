@@ -15,15 +15,15 @@ import (
 	"path/filepath"
 	"strings"
 
-	"latere.ai/x/pkg/cmdexec"
+	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 )
 
 // Of returns the id of the tree with all files of the worktree that git does not
 // ignore. Two trees with the same id hold the same files.
 func Of(ctx context.Context, worktree string) (string, error) {
-	gitDir, err := cmdexec.Git(worktree, "rev-parse", "--absolute-git-dir").WithContext(ctx).Output()
+	at, err := gitfolder.Of(ctx, worktree)
 	if err != nil {
-		return "", fmt.Errorf("find the git folder of %s: %w", worktree, err)
+		return "", err
 	}
 	tmp, err := os.MkdirTemp("", "wallfacer-tree-")
 	if err != nil {
@@ -33,7 +33,7 @@ func Of(ctx context.Context, worktree string) (string, error) {
 
 	// Starting from the real index spares git reading every unchanged file.
 	index := filepath.Join(tmp, "index")
-	if err := CopyIndex(filepath.Join(gitDir, "index"), index); err != nil && !errors.Is(err, fs.ErrNotExist) { // nothing was ever added
+	if err := CopyIndex(filepath.Join(at.Own, "index"), index); err != nil && !errors.Is(err, fs.ErrNotExist) { // nothing was ever added
 		return "", fmt.Errorf("copy the index of %s: %w", worktree, err)
 	}
 

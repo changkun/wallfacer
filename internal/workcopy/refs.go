@@ -14,37 +14,93 @@ import (
 // mirrored are the refs of the person's repository that a copy has as well.
 var mirrored = []string{"refs/heads", "refs/remotes", "refs/tags"}
 
-// refs returns what each ref below some names is at, and which are only other names of one.
-func refs(ctx context.Context, dir string, below ...string) (at, sameAs map[string]string, err error) {
-	out, err := output(ctx, dir, append([]string{"for-each-ref", "--format=%(refname) %(objectname) %(symref)"}, below...)...)
-	if err != nil {
-		return nil, nil, err
-	}
-	at, sameAs = map[string]string{}, map[string]string{}
-	for line := range strings.Lines(out) {
-		fields := strings.Fields(line)
-		switch len(fields) {
-		case 2:
-			at[fields[0]] = fields[1]
-		case 3:
-			sameAs[fields[0]] = fields[2]
-		}
-	}
-	return at, sameAs, nil
+// refs are those of a repository at one moment.
+type refs struct {
+	at     map[string]string // what each is at
+	sameAs map[string]string // of those that are only another name of one, which
+	head   string            // the branch that is checked out, or "" when it has no commit or there is none
 }
 
-// mirror gives the copy the refs of theirs. One that has commits which only the copy has is
-// left as it is, and so is the branch that the copy is on.
-func (t theirs) mirror(ctx context.Context, repo string) error {
-	want, sameAs, err := refs(ctx, t.folder, mirrored...)
+// refsOf reads the refs below some names.
+func refsOf(ctx context.Context, dir string, below ...string) (refs, error) {
+	out, err := output(ctx, dir, append([]string{"for-each-ref", "--format=%(refname) %(objectname) %(symref) %(HEAD)"}, below...)...)
+	if err != nil {
+		return refs{}, err
+	}
+	r := refs{at: map[string]string{}, sameAs: map[string]string{}}
+	for line := range strings.Lines(out) {
+		fields := strings.Fields(line)
+		if n := len(fields) - 1; fields[n] == "*" { // which no name can be
+			r.head, fields = fields[0], fields[:n]
+		}
+		if len(fields) == 3 {
+			r.sameAs[fields[0]] = fields[2]
+		} else {
+			r.at[fields[0]] = fields[1]
+		}
+	}
+	return r, nil
+}
+
+// below returns the refs of a repository that begin with one of the names.
+func (r refs) below(names ...string) map[string]string {
+	some := map[string]string{}
+	for ref, object := range r.at {
+		if slices.ContainsFunc(names, func(name string) bool { return strings.HasPrefix(ref, name+"/") }) {
+			some[ref] = object
+		}
+	}
+	return some
+}
+
+// fill gives a new repository the refs of theirs and those of the work, which is on the branch
+// that is checked out there, at a commit, and builds on start.
+func (t theirs) fill(ctx context.Context, repo, work, start, commit string) error {
+	from, err := refsOf(ctx, t.folder, mirrored...)
 	if err != nil {
 		return err
 	}
-	have, haveSame, err := refs(ctx, repo, mirrored...)
-	if err != nil {
+	stays := map[string]bool{work: true}
+	changed := []string{"update " + startRef + " " + start, "update " + work + " " + commit}
+	for ref, object := range from.at {
+		if !stays[ref] && !inTheWay(ref, stays) {
+			changed = append(changed, "update "+ref+" "+object)
+		}
+	}
+	slices.Sort(changed)
+	if err := updateRefs(ctx, repo, changed); err != nil {
 		return err
 	}
-	stays, err := t.ownRefs(ctx, repo, have, want)
+	if err := run(ctx, repo, "symbolic-ref", workRef, work); err != nil {
+		return err
+	}
+	return nameRefs(ctx, repo, from.sameAs, nil, len(changed))
+}
+
+// nameRefs gives a repository the other names of refs that it does not have, after so many refs
+// were changed.
+func nameRefs(ctx context.Context, repo string, want, have map[string]string, changed int) error {
+	for name, ref := range want {
+		if have[name] == ref {
+			continue
+		}
+		if err := run(ctx, repo, "symbolic-ref", name, ref); err != nil {
+			return err
+		}
+	}
+	const many = 100 // each is a file of its own until they are packed
+	if changed > many {
+		return run(ctx, repo, "pack-refs", "--all")
+	}
+	return nil
+}
+
+// mirror gives the copy the refs of theirs, and brings ours up to date with it. One that has
+// commits which only the copy has is left as it is, and so is the branch that the copy is on.
+func (c Copy) mirror(ctx context.Context, theirs, ours refs) error {
+	repo := c.repository()
+	want, have := theirs.below(mirrored...), ours.below(mirrored...)
+	stays, err := c.ownRefs(ctx, ours, have, want)
 	if err != nil {
 		return err
 	}
@@ -52,11 +108,13 @@ func (t theirs) mirror(ctx context.Context, repo string) error {
 	for ref := range have {
 		if _, there := want[ref]; !there && !stays[ref] {
 			gone = append(gone, "delete "+ref)
+			delete(ours.at, ref)
 		}
 	}
 	for ref, object := range want {
 		if have[ref] != object && !stays[ref] && !inTheWay(ref, stays) {
 			changed = append(changed, "update "+ref+" "+object)
+			ours.at[ref] = object
 		}
 	}
 	// One after the other, because a name can have been a branch and be a folder of them now.
@@ -68,28 +126,20 @@ func (t theirs) mirror(ctx context.Context, repo string) error {
 	if err := updateRefs(ctx, repo, changed); err != nil {
 		return err
 	}
-	for name, ref := range sameAs {
-		if haveSame[name] == ref {
-			continue
-		}
-		if err := run(ctx, repo, "symbolic-ref", name, ref); err != nil {
-			return err
-		}
-	}
-	const many = 100 // each is a file of its own until they are packed
-	if len(changed) > many {
-		return run(ctx, repo, "pack-refs", "--all")
-	}
-	return nil
+	return nameRefs(ctx, repo, theirs.sameAs, ours.sameAs, len(changed))
 }
 
 // ownRefs returns the refs of a copy that belong to its work.
-func (t theirs) ownRefs(ctx context.Context, repo string, have, want map[string]string) (map[string]bool, error) {
-	own := map[string]bool{}
-	for _, name := range []string{"HEAD", workRef} {
-		if branch, err := output(ctx, repo, "symbolic-ref", "-q", name); err == nil {
-			own[branch] = true
+func (c Copy) ownRefs(ctx context.Context, ours refs, have, want map[string]string) (map[string]bool, error) {
+	repo, own := c.repository(), map[string]bool{}
+	for name, branch := range map[string]string{"HEAD": ours.head, workRef: ours.sameAs[workRef]} {
+		if branch == "" { // git does not list the name of a branch without a commit
+			var err error
+			if branch, err = output(ctx, repo, "symbolic-ref", "-q", name); err != nil {
+				continue
+			}
 		}
+		own[branch] = true
 	}
 	differ := map[string]bool{}
 	for ref, object := range have {
@@ -98,7 +148,7 @@ func (t theirs) ownRefs(ctx context.Context, repo string, have, want map[string]
 		}
 	}
 	objects := slices.Sorted(maps.Keys(differ))
-	notThere, err := missing(ctx, t.folder, objects)
+	notThere, err := missing(ctx, c.Folder, objects)
 	if err != nil {
 		return nil, err
 	}
@@ -145,18 +195,18 @@ func (c Copy) Rebased(ctx context.Context, onto string) error {
 }
 
 // keep has the person's repository hold everything that the work needs from it. That is where
-// the work starts, and what an agent has merged since: the person can remove such a branch.
-func (c Copy) keep(ctx context.Context) error {
-	at, sameAs, err := refs(ctx, c.repository(), "refs/heads", "refs/wallfacer")
-	if err != nil {
-		return err
+// the work starts, and what an agent has merged since: the person can remove such a branch. It
+// gets the refs that both repositories have, at least those of Wallfacer and the branches of the copy.
+func (c Copy) keep(ctx context.Context, theirs, ours refs) error {
+	head := ours.at[ours.head]
+	if head == "" {
+		var err error
+		if head, err = tip(ctx, c.repository(), "HEAD"); err != nil {
+			return err
+		}
 	}
-	head, err := tip(ctx, c.repository(), "HEAD")
-	if err != nil {
-		return err
-	}
-	start := at[startRef]
-	borrowed, err := c.borrowed(ctx, start, branchesOf(at), []string{head, at[sameAs[workRef]]})
+	start := ours.at[startRef]
+	borrowed, err := c.borrowed(ctx, start, theirs.objects(), branchesOf(ours.at), []string{head, ours.at[ours.sameAs[workRef]]})
 	if err != nil {
 		return err
 	}
@@ -167,22 +217,40 @@ func (c Copy) keep(ctx context.Context) error {
 	for _, commit := range borrowed {
 		want[c.kept()+commit] = commit
 	}
-	have, _, err := refs(ctx, c.Folder, c.kept())
-	if err != nil {
-		return err
-	}
 	var changes []string
 	for ref, commit := range want {
-		if have[ref] != commit {
+		if theirs.at[ref] != commit {
 			changes = append(changes, "update "+ref+" "+commit)
 		}
 	}
-	for ref := range have {
-		if want[ref] == "" {
+	for ref := range theirs.at {
+		if strings.HasPrefix(ref, c.kept()) && want[ref] == "" {
 			changes = append(changes, "delete "+ref)
 		}
 	}
 	return updateRefs(ctx, c.Folder, changes)
+}
+
+// keepNow is keep for a caller that has not read the refs.
+func (c Copy) keepNow(ctx context.Context) error {
+	theirs, err := refsOf(ctx, c.Folder, c.kept())
+	if err != nil {
+		return err
+	}
+	ours, err := refsOf(ctx, c.repository(), "refs/heads", "refs/wallfacer")
+	if err != nil {
+		return err
+	}
+	return c.keep(ctx, theirs, ours)
+}
+
+// objects returns what the refs are at, which their repository has for certain.
+func (r refs) objects() map[string]bool {
+	all := map[string]bool{}
+	for _, object := range r.at {
+		all[object] = true
+	}
+	return all
 }
 
 func branchesOf(at map[string]string) (commits []string) {
@@ -195,13 +263,19 @@ func branchesOf(at map[string]string) (commits []string) {
 }
 
 // borrowed returns the commits of the person's repository that the work since start is made
-// directly on. The work is at some commits, of which one can be "", and on the branches of the copy.
-func (c Copy) borrowed(ctx context.Context, start string, branches, work []string) ([]string, error) {
-	repo := c.repository()
+// directly on. The work is at some commits, of which one can be "", and on the branches of the
+// copy. there has commits that the person's repository is known to have.
+func (c Copy) borrowed(ctx context.Context, start string, there map[string]bool, branches, work []string) ([]string, error) {
 	work = slices.DeleteFunc(slices.Compact(work), func(commit string) bool { return commit == "" })
 	heads := slices.Concat(branches, work)
-	onlyHere, err := missing(ctx, c.Folder, heads)
-	if err != nil {
+	onlyHere := map[string]bool{}
+	ask := func(commits []string) error { // about those of which it is not known yet
+		commits = slices.DeleteFunc(commits, func(commit string) bool { return there[commit] || onlyHere[commit] })
+		gone, err := missing(ctx, c.Folder, commits)
+		maps.Copy(onlyHere, gone)
+		return err
+	}
+	if err := ask(slices.Clone(heads)); err != nil {
 		return nil, err
 	}
 	since := []string{"--parents"}
@@ -219,7 +293,7 @@ func (c Copy) borrowed(ctx context.Context, start string, branches, work []strin
 	}
 	// What the copy has none of, it cannot have merged. So this is a walk over the work, and
 	// over what was merged into it.
-	out, err := git(ctx, repo, "", append([]string{"rev-list"}, since...)...)
+	out, err := git(ctx, c.repository(), "", append([]string{"rev-list"}, since...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -228,8 +302,7 @@ func (c Copy) borrowed(ctx context.Context, start string, branches, work []strin
 		commits := strings.Fields(line)
 		parents[commits[0]] = commits[1:]
 	}
-	onlyHere, err = missing(ctx, c.Folder, slices.Collect(maps.Keys(parents)))
-	if err != nil {
+	if err := ask(slices.Collect(maps.Keys(parents))); err != nil {
 		return nil, err
 	}
 	for commit := range onlyHere {

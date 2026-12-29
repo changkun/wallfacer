@@ -142,7 +142,7 @@ describe('before a recording', () => {
     await press('Stop');
     await press('Record');
     expect(document.querySelectorAll<HTMLInputElement>('[type="radio"]')[1].checked).toBe(true);
-    expect(says()).not.toContain('has to agree');
+    expect(says()).not.toContain('Get consent');
   });
 
   it.each([
