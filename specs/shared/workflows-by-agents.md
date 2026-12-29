@@ -154,7 +154,8 @@ and `review` cannot change once a part has begun, and `agent` and `size` not whi
 **A field that nobody knows is a mistake.** Left out without a word, a `depends_on` in place of `after` would start a
 part too early, and only its work would show it.
 
-A file is taken whole or not at all. Its mistakes go to the lead in one message, each with one sentence:
+A file is taken whole or not at all. Its mistakes go to the lead at once, in the same run and in one message, each with one
+sentence:
 
 | When | Sentence |
 |---|---|
@@ -332,7 +333,7 @@ Without it nobody but its own agent has looked at a part, and the lead builds on
 
 | Hook | For a part | For the task |
 |---|---|---|
-| `made` | Yes, when it changes files: its agent needs the packages | Yes |
+| `made` | Yes, when it changes files: its agent needs the packages. One that the person has not allowed yet, because the lead has changed the file, waits for them, and the lead is not called | Yes |
 | `done` | No. Ten parts would run ten test suites at once, and the whole is tested anyway | Yes, after the last turn |
 | `landing`, `landed`, `released` | No | Yes |
 
@@ -358,9 +359,9 @@ Nothing limits what a plan may cost. These counts end one that gets nowhere:
 | Count | Ends in |
 |---|---|
 | 3 failed reviews or 3 returns at the merge, of one part | Blocked, and the lead is called |
-| *Unattended turns* of the workspace (5, 0 for no limit), for a part that asks again and again | The same |
-| The same setting for the lead. **It begins again when a part is merged**, or a long plan that goes well would stop after five calls | The task waits: "Paused after 5 turns without you". Parts at work finish |
+| *Unattended turns* of the workspace (5, 0 for no limit), for the lead. **It begins again when a part is merged**, or a long plan that goes well would stop after five calls. A part has no such count: it goes on because of a turn of its lead, which has | The task waits: "Paused after 5 turns without you". Parts at work finish |
 | 3 files in a row that cannot be used | The task waits for the person |
+| 3 turns of a part in a row whose work cannot be committed | Blocked, and the lead is called |
 
 A part that only reads does not begin the count again, so a lead that only asks questions stops. **What does not stop**
 is a lead that keeps adding parts that pass. Each is a commit, a row and a sum on the screen, and the lead is told what
@@ -399,14 +400,17 @@ the budget has left. This follows from the decision that budgets only inform.
 
 **The lead when it is called**: one line for each part that has news, and paths for the rest.
 
-> - import: done, commit 3f2a91c. 2 of 2 requirements shown, review passed.
-> - old-files: done. Its answer: {folder}/old-files/answer.md
-> - export: blocked after 3 rounds: "A name with a comma is split." Its files: {copy}
+> - import is done.
+> - old-files is done.
+> - export is blocked, because its work has failed its review several times.
 >
-> Open: docs, which waits for export. All parts: {state}
+> Not begun yet: docs waits for export.
+>
+> {state} has all parts of your task, and {folder}/<name>/ what each has come to: answer.md, evidence.json when it was to
+> show something, and against.md when something is against its work.
 
 `parts/state.json` is written before each turn of the lead and of a part: name, state, `after`, time, cost, commits, and
-the paths of answer, evidence, review and, until it is merged, copy.
+the paths of answer, evidence, what is against it and, until it is merged, copy.
 
 **A part** (`part.tmpl`) is told, in this order: that it does one part of a task and that a lead has split it; that it
 changes only what its part needs, cannot split it, and asks "lead" with a message when only the lead can decide; the
@@ -499,16 +503,16 @@ Through a request, with the stand-in for agents and real git. Each is broken onc
 
 ## Steps
 
-Each can be merged alone. Until step 5 only a workflow with the order *First agent delegates* and a single agent has
-parts, which nobody needed so far. The old orders with several agents work as today until then.
+Each can be merged alone. Until step 5 only *Implement in parts* and a workflow with the order *First agent delegates* and
+a single agent have parts. The old orders with several agents work as today until then.
 
 | Step | What | Size |
 |---|---|---|
 | 1. Room for it (built) | The other name for the type `part`; the kind `part`; `ListWork`; `internal/parts` with the file and its refusals, which is there. Nobody sees anything | 20 files, 700 lines with tests |
-| 2. Parts that read | The file at the end of a turn, start, places, the lead asleep and called, messages, stop, restart, costs, prompts. A part that changes files is refused until step 3. Useful alone: several look for something at the same time | 25 files, 1,500 lines |
-| 3. Parts that change files | Commit of the lead, copies from its copy, evidence, review, merge, conflicts, folders without git. Needs the methods of review | 15 files, 1,200 lines |
+| 2. Parts that read (built) | The file at the end of a turn, start, places, the lead asleep and called, messages, stop, restart, costs, prompts. A part that changes files is refused until step 3. Useful alone: several look for something at the same time | 25 files, 1,500 lines |
+| 3. Parts that change files (built) | Commit of the lead, copies from its copy, evidence, review, merge, conflicts, folders without git, *Implement in parts*, guide and internals. Needs the methods of review | 15 files, 1,200 lines |
 | 4. Screens | Card, list, the part in the dialog, activity, phone | 15 files, 700 lines |
-| 5. The orders | *First agent delegates* on parts, conversion, *Implement in parts*, the page Agents, guide, internals; the old code goes | 22 files, 500 lines more and 600 fewer |
+| 5. The orders | *First agent delegates* with several agents on parts, conversion, the page Agents; the old code goes | 22 files, 500 lines more and 600 fewer |
 | 6. Save as workflow | See [Open](#open) | 8 files, 300 lines |
 
 ## Open

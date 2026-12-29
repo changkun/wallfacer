@@ -18,11 +18,25 @@ Your agents are listed below, with their last runs. **Read-only** and **No files
 
 The drawing shows how each agent does. What you started is a task like any other: it is on the [board](board.md), and nothing is merged until you do it.
 
-## The built-in workflow
+## The built-in workflows
 
-**Implement** is one agent that does the work and shows how it has checked it. It stays as it is; **Duplicate** gives you one that you can change.
+**Implement** is one agent that does the work and shows how it has checked it. **Implement in parts** is one agent that can have others do parts of the work. Both stay as they are; **Duplicate** gives you one that you can change.
 
 New tasks run **Implement**. To have other agents look at the work before it is merged, you need no other workflow: set a [review](workspaces.md#review) in the workspace. To give tasks another workflow, press **Use** on its card. This is for the workspace that is open, and for tasks that you make from then on. The card then says **Default**.
+
+### Work in parts
+
+A large task often has parts that do not depend on each other. With **Implement in parts**, the agent of the task can give them to other agents, which work at the same time. It decides itself whether to split the work and how; a small task it does alone.
+
+- Each part has an agent and a copy of the files of its own. How many work at the same time is set under [**Parallel**](workspaces.md).
+- A part that changes files is reviewed by another agent, whatever is set for the review of tasks. Then its changes are put together with those of the others. An agent whose changes do not fit resolves the conflict itself.
+- The agent of the task goes on when the parts are done, or when one of them has a question. In the end it checks the whole.
+- You write to the agent of the task, as for every other task. It can change the parts, add some or end them.
+- **Stop** stops the agents of all parts.
+
+You get one result to look at, and it is merged as one. What the parts have used counts as cost of the task.
+
+A workflow of your own can do the same: give it a single agent, and choose [**Delegated**](#agents-that-share-out-the-work).
 
 ## The drawing
 
@@ -58,7 +72,7 @@ A failure ends the run, and the task says why. With **Optional**, the next agent
 
 **Order** above the drawing has two other ways beside **Sequence**:
 
-- **Delegated.** Only the first agent begins. It decides what the others do, gets their answers, and says what the work has come to.
+- **Delegated.** Only the first agent begins. It decides what the others do, gets their answers, and says what the work has come to. Without others, it can [split the work into parts](#work-in-parts).
 - **Handoffs.** Every agent can ask another one, and gets its answer. **Limit** is how often one can ask the next before an answer has come.
 
 They work one after the other, because they share one copy of the files. In one run, work is handed on at most 20 times. If you know the order beforehand, a fixed order is faster and costs less.

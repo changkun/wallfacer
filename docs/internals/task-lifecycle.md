@@ -168,13 +168,22 @@ The agent of a task can have other agents do parts of its work ([the design](../
 
 **The plan** is the file `parts/plan.json` in the [folder of the task](#the-folder-of-a-task), or the same JSON after a line `--- plan` at the end of the answer. `split` takes it at the end of the turn, before anything looks at finished work:
 
-1. `internal/parts` reads it and says everything that is wrong with it. Nothing of such a file is done. The agent is told and works again within the same run; after three in a row (`mostPlans`), the task waits for its person.
+1. `internal/parts` reads it and says everything that is wrong with it. Nothing of such a file is done. The agent is told and works again within the same run; after three in a row (`mostTries`), the task waits for its person.
 2. What the lead has changed is committed, with the commit hooks of the person, because each part begins with this commit. When that is not possible, the agent is told why, and the plan stays until it has put that right. The commit is made at the end of every turn that leaves parts open, also without a plan.
 3. `Store.SplitWork` makes, changes and cancels the parts in one change.
 
 A turn that leaves parts open is not the end of the work: no evidence is asked for, no hook runs, no summary is written, and the automation does not submit the task. It is `waiting`, and `WaitsForParts` tells that from one that waits for its person.
 
-**A part** begins when the parts that it comes after are done and there is a free place, by the watcher [messages](automation.md#messages). It has a working copy of its own, made from the last commit in that of the lead. Its agent is told by `part.tmpl` what its lead has written and where it finds the whole task; nothing of other tasks, the notes or the budget. The answer of its last turn is the result, and the part is `done`. The copy goes then, with whatever has changed in it. No hook runs for a part, and it gets no title and no summary.
+**A part** begins when the parts that it comes after are done and there is a free place, by the watcher [messages](automation.md#messages). It has a working copy of its own, made from the last commit in that of the lead. Its agent is told by `part.tmpl` what its lead has written and where it finds the whole task; nothing of other tasks, the notes or the budget. Of the hooks, only `made` runs, for a part that changes files. When the lead has changed the file with the hooks, the part waits for the person to allow it. The notice names the task, and the lead is not called for this. A part gets no title and no summary.
+
+**A part has passed** (`passPart` in `internal/runner/parts_pass.go`) when its agent has ended its turn, has asked nothing and has shown what it was asked for:
+
+- One that only reads is `done`. The answer of its last turn is the result, and its copy goes, with whatever has changed in it.
+- One that changes files is committed, with the commit hooks of the person, and [reviewed](hooks.md#how-a-review-runs) in the same run by the method that its lead has chosen, or by one reviewer. This does not depend on the hooks of the workspace. When the commit is refused, or the review fails, its agent works again, three times at most. Then the part is `committing` until it is [merged](git-worktrees.md#merging-a-part) into the working copies of the task, and `done` after that.
+
+A part whose work cannot be committed, does not pass or does not fit is `waiting`, and the lead is called with the reason (`whyBlocked` in `internal/store/parts_call.go`). `<name>/against.md` has all of it. What the lead writes to the part, or its person, starts the counts again.
+
+**The whole is shown.** Parts pass one by one, and nobody has seen them together. So the lead has to hand in evidence at its last turn when parts have changed something, also when it has not changed a file itself (`hasMergedParts`).
 
 **What the lead reads** is in `parts/`: `state.json` has all parts, how far each is, its time and its cost, and `<name>/` has the answer and the evidence of each. It is written before each turn of the lead and of a part, because not every harness goes on with a conversation, and no prompt relies on what an agent remembers.
 

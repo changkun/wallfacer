@@ -166,6 +166,21 @@ A conflict goes to the task's agent as a message, as in a landing. The repositor
 
 A sync is refused while a rebase, merge, cherry-pick or revert is unfinished in a working copy.
 
+## Merging a Part
+
+A [part](task-lifecycle.md#parts) of a task works in a copy of its own, which begins at the last commit in the copy of its lead. Its work goes back there and never to a branch of the person. `mergeParts` (`internal/runner/parts_merge.go`) does that one part after the other, in the order in which they have passed, and only while no agent works in the copy of the lead. It is called when a part has passed, when a run of the lead ends, and when the server starts. It holds the lock of the part and then that of the lead, so that a turn that starts waits.
+
+1. What the lead has left without a commit is committed, for example when the server stopped in its turn. If that is refused, the lead gets a message about `merge`, and all parts wait for it.
+2. In every folder, the work of the part is rebased onto the last commit of the lead, in the copy of the part. `Deliver` brings the commits of each copy into the repository of the person, without a ref, where the other one finds them. A folder without git is compared, as in a landing.
+3. When all folders fit, `workcopy.Copy.Forward` moves the copy of the lead to the last commit of the part. The commits are recorded on the part first, so that a merge that was cut short is done again without harm. For a folder without git, the changed files are written and committed there with the name of the part.
+4. The evidence of the lead counts as from before a change, its count of turns without its person starts again, and the copy of the part is removed.
+
+The history stays one line, and the task lands with all commits of its parts. The repository of the person has no branch of a part at any time.
+
+When a part does not fit, nothing has moved in the copy of the lead. Its agent gets the message of a landing that conflicts, with "the work of the lead" in place of the branch. `BaseCommitHashes` then has the commits that it has to be put on: `ForkPoint` finds the beginning of a part by them, so that the work of others is not reviewed or shown as its own. After three returns in a row, the part waits for its lead. A rebase without a conflict does not repeat the review.
+
+After the merge, the diff of a part is read from its commits in the repository of the person. They are there as long as the copy of the lead or the target branch has them. When the landing has to rebase the task, git can remove them later.
+
 ## Putting Files Away
 
 The files of a copy are needed only while something works with them. The repository beside them is small. So `putFilesAway` saves what is not committed as a commit below `refs/wallfacer/saved` in the copy, and deletes the files:
