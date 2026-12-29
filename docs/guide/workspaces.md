@@ -53,6 +53,8 @@ A hook runs at a certain moment of every task. It is a command, or an agent with
 | **After checkout** | In each new [working copy](#the-working-copy-of-a-task), before the agent starts | `npm ci` |
 | **When the agent is done** | Each time the agent has finished and the task would wait for you. It does not run while the agent asks you something. | `make test` |
 | **Before merging** | When a finished task is about to be merged, on its work together with everything that was merged before it. The work is merged when all hooks have passed. | `make check` |
+| **After merging** | When the work of a task has been merged. If it goes into a pull request, this is when that is merged. | `make deploy` |
+| **After a release** | When you have made a release on the [Shipping page](shipping.md). You have this moment if **Release** is **Version tag** there. | `npm publish` |
 
 Press **+** to add one, and a hook to change or delete it. A hook in grey is a suggestion from the files of your repository, such as a lock file. Press it to add it. Only the command, or the instructions of the **Agent**, are needed. **More options** has the rest:
 
@@ -64,9 +66,10 @@ Press **+** to add one, and a hook to change or delete it. A hook in grey is a s
 | **Rerun if changed** | Files, separated by commas. The hook runs again when one of them has changed. This is only for **After checkout**. |
 | **File access** | Whether the agent may change files. This is only for **When the agent is done**; at the other moments it can only read. |
 | **Model** | What the agent runs on. The default is the model of the task. |
+| **Environment file** | A file with [passwords and keys](#passwords-and-keys) for the command. This is only for **After merging** and **After a release**. |
 | **Time limit** | After this time the hook is stopped. The default is 15 minutes after checkout and 30 minutes otherwise. |
 
-The hooks of a moment run one after the other. They run only in repositories that the task has changed, except after checkout.
+The hooks of a moment run one after the other. They run only in repositories that the task has changed, except after checkout. After a release they run in the released one.
 
 If the workspace has several folders, choose one under **Repository** to give it hooks of its own. They replace those of the workspace, and **Reset** removes them again.
 
@@ -99,19 +102,34 @@ If a hook fails, the agent of the task gets the end of its output and goes on wo
 
 An agent looks at the work before the commands run. Meanwhile other tasks are merged.
 
+### After merging and after a release
+
+Use these moments to deploy, to publish, or to do what follows from a change. The commands run in a new copy of the merged commit, or of the release, and not in your folder. In each repository they run for one merge after the other, in the order of the merges. If a hook fails, those after it do not run.
+
+A failed hook does not undo the merge. The task stays done, its card has the name of the hook, and you get a notice. Open the task, look at the output under **Checks** and press **Run again**. After a release, you find the output on the Shipping page: press the version under **Releases**.
+
+If Wallfacer was closed while a hook ran, the hook is stopped and does not run again by itself, because a second deployment can do harm.
+
+**New task** starts a task with your instructions, for example "Update the documentation". Its agent also gets the commit that was merged, or the release. When the work of this task is merged, it starts no other task, but the commands run.
+
+#### Passwords and keys
+
+Write them into a file outside of the repository, with one `NAME=value` on each line, and enter its full path under **Environment file**. No agent reads what these commands print. In the output that you see, the values from the file and those of variables such as `NPM_TOKEN` are replaced by `•••`. Only exact copies are found, so do not print them on purpose.
+
 ### What a hook gets
 
 A command starts in the working copy of the task and gets no input. These variables tell it more:
 
 | Variable | Value |
 |---|---|
-| `WALLFACER_MOMENT` | `made` after checkout, `done` when the agent is done, or `landing` before merging |
-| `WALLFACER_TASK` | The ID of the task |
+| `WALLFACER_MOMENT` | `made` after checkout, `done` when the agent is done, `landing` before merging, `landed` after merging, or `released` after a release |
+| `WALLFACER_TASK` | The ID of the task. It is empty after a release |
 | `WALLFACER_FOLDER` | Your folder of the repository, which the command should not change |
 | `WALLFACER_BASE` | The commit that the work begins at, so `git diff $WALLFACER_BASE` shows it |
-| `WALLFACER_COMMIT` | Before merging, the last commit of the work |
+| `WALLFACER_COMMIT` | Before and after merging, the last commit of the work. After a release, its commit |
+| `WALLFACER_VERSION` | After a release, its version |
 
-A hook does not get the **Environment file** of a [preview](preview.md), nor a port, because an agent reads what a hook prints. Put what needs them into the start command of the app, for example `npm run migrate && npm start`.
+A hook does not get the **Environment file** of a [preview](preview.md), nor a port, because an agent reads what a hook prints before the merge. Put what needs them into the start command of the app, for example `npm run migrate && npm start`.
 
 ### Hooks in the repository
 
@@ -130,7 +148,7 @@ hooks:
     - run: make check
 ```
 
-`made` is after checkout, `done` when the agent is done, and `landing` before merging. Each hook has a command (`run`) or instructions for an agent (`ask`), and may have these keys:
+`made` is after checkout, `done` when the agent is done, `landing` before merging, `landed` after merging, and `released` after a release. Each hook has a command (`run`) or instructions for an agent (`ask`), and may have these keys:
 
 | Key | Field in the settings |
 |---|---|
@@ -142,12 +160,14 @@ hooks:
 | `model` | **Model** |
 | `minutes` | **Time limit** |
 
+The file cannot name an **Environment file**, because that is different on each computer. A hook that needs one belongs into your own settings.
+
 **You allow the file before anything in it runs.** The settings of the workspace have a line for it, with **Read and allow**. It opens to every command and instruction in the file, and marks what has changed since the version that you allowed last.
 
 - **Allow** is for this version of the file, in this folder, on this computer. When the file changes, you are asked again.
 - **Never for this repository** leaves the file out. The hooks of the workspace run instead. You can allow the file later.
 
-Until you have answered, the automation starts no task there, and tasks that need these hooks wait with "Hooks to allow" on their cards. They go on by themselves after your answer. A file with a mistake cannot be allowed; its line has the reason.
+Until you have answered, the automation starts no task there, and tasks that need these hooks wait with "Hooks to allow" on their cards. They go on by themselves after your answer. Work is merged without waiting for the hooks after merging, which then run after your answer. A release is not made before. A file with a mistake cannot be allowed; its line has the reason.
 
 The hooks in the file replace those of the workspace for each moment that it names. An empty list, such as `made: []`, means that nothing runs then. To have different hooks on your computer, press **+** at that moment. **Reset** goes back to the file.
 
