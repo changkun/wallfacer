@@ -63,7 +63,9 @@ func askedSlowly(t *testing.T, path string) (a *api, id uuid.UUID, asks *sync.Wa
 	a, asks = newAPI(t), new(sync.WaitGroup)
 	t.Cleanup(func() { g.release(); asks.Wait() })
 	repo := newRepo(t)
-	id = a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, addWorktree(t, repo, "task/a"))
+	inside := filepath.Join(addWorktree(t, repo, "task/a"), "inside") // of which only git knows the repository
+	must(t, os.Mkdir(inside, 0o700))
+	id = a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, inside)
 	a.r.onLook = func() {
 		if err := exec.CommandContext(t.Context(), "git", "--version").Run(); err != nil {
 			t.Error(err)
