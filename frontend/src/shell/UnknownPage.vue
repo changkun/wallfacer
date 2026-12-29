@@ -26,7 +26,4 @@ h1 {
   font-weight: var(--fw-strong);
   color: var(--ink);
 }
-p {
-  margin: 0 0 8px;
-}
 </style>
