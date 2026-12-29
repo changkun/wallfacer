@@ -173,7 +173,7 @@ function started(task: string) {
 .workflow__how .field {
   display: inline-block;
   width: 56px;
-  min-height: 24px;
+  min-height: max(24px, var(--touch));
 }
 .workflow__drawing {
   margin: 12px 0 24px;

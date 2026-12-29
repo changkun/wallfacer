@@ -143,7 +143,7 @@ const set = <K extends keyof View<G, O, P>>(key: K, value: View<G, O, P>[K]) => 
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 30px;
+  min-height: max(30px, var(--touch));
   color: var(--ink-2);
 }
 .display-menu__label {

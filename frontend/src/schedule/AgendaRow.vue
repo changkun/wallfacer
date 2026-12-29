@@ -70,6 +70,7 @@ const over = computed(() => props.entry.end <= props.now && !whole.value);
   align-items: center;
   gap: 10px;
   min-width: 0;
+  min-height: var(--touch);
   padding: 7px 10px;
   border: none;
   background: none;

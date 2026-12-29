@@ -28,6 +28,7 @@
   text-decoration: none;
 }
 .topbar--tight > .topbar__name > a {
+  display: inline-block;
   line-height: var(--touch);
 }
 .topbar__name > a:hover {
@@ -137,6 +138,10 @@
 }
 .topbar--tight > .topbar__name {
   margin-right: 8px;
+}
+/* The words of a control stand there without one, and not its ground. */
+.topbar--tight:not(:has(> .icon-btn:first-child)) > .topbar__beside > .btn:first-child {
+  margin-left: -12px;
 }
 /* The arrow stands at the edge, and not the room around it. */
 .topbar--tight > .icon-btn:first-child {

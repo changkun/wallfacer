@@ -111,7 +111,7 @@ const trying = ref(false);
       </div>
       <section v-if="usedBy?.length">
         <h2>Used in</h2>
-        <p><template v-for="(f, i) in usedBy" :key="f.slug">{{ i ? ', ' : '' }}<RouterLink class="link" :to="workflowLink(f.slug)">{{ f.name || f.slug }}</RouterLink></template></p>
+        <p><template v-for="(f, i) in usedBy" :key="f.slug">{{ i ? ', ' : '' }}<RouterLink class="reach link" :to="workflowLink(f.slug)">{{ f.name || f.slug }}</RouterLink></template></p>
       </section>
     </div>
     <WorkflowRuns v-if="slug" :workflow="alone(slug)" />

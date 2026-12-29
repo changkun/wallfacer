@@ -155,7 +155,7 @@ dd {
   }
 }
 @media (max-width: 860px) {
-  .facts__chip {
+  .facts__chip:has(.link) {
     min-height: 40px;
     align-items: center;
   }

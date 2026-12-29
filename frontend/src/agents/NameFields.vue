@@ -64,7 +64,7 @@ const description = defineModel<string>('description', { required: true });
 }
 .name-fields .name-fields__about {
   min-height: var(--touch);
-  margin-top: 1px;
+  margin-top: calc(1px - var(--touch) / 5);
   font-size: var(--fs-base);
   line-height: 1.5;
 }

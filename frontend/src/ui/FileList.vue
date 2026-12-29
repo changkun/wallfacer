@@ -64,7 +64,7 @@ const undrawn = reactive(new Set<string>());
   align-items: center;
   min-width: 0;
   max-width: 100%;
-  height: max(32px, var(--touch));
+  height: max(32px, var(--touch) + 2px);
   overflow: hidden;
   border: 1px solid var(--rule);
   border-radius: var(--r-sm);

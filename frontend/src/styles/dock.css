@@ -157,7 +157,7 @@
   align-items: center;
   gap: 8px;
   flex: none;
-  height: max(36px, var(--touch) + 4px);
+  height: max(36px, var(--touch) + 8px);
   padding: 0 6px 0 8px;
   border-bottom: 1px solid var(--rule);
   background: var(--bg-sunk);
@@ -179,7 +179,7 @@
   align-items: center;
   flex: none;
   height: max(26px, var(--touch));
-  padding-right: 3px;
+  padding-right: max(3px, var(--touch) / 2 - 10px);
   border-radius: var(--r-sm);
   color: var(--ink-3);
 }

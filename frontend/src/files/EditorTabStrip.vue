@@ -76,7 +76,7 @@ async function onKey(e: KeyboardEvent, id: string) {
   align-items: center;
   max-width: min(220px, 100%);
   height: max(28px, var(--touch));
-  padding-right: 4px;
+  padding-right: max(4px, var(--touch) / 2 - 9px);
   border-radius: var(--r-sm);
   color: var(--ink-3);
   transition: color var(--dur-hover), background var(--dur-hover);

@@ -167,7 +167,7 @@ function keepFocus(e: MouseEvent) {
 .palette-field {
   flex: 1;
   min-width: 0;
-  height: 32px;
+  height: max(32px, var(--touch));
   border: none;
   outline: none;
   background: none;

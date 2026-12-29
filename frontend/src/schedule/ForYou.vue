@@ -91,6 +91,7 @@ const opening = useAction(useOpenPage(), { failed: 'The page was not opened.' })
   align-items: center;
   column-gap: 10px;
   width: 100%;
+  min-height: var(--touch);
   padding: 5px 10px;
   border: none;
   border-radius: var(--r-sm);
