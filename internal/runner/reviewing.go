@@ -30,11 +30,13 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// judges are the methods of review. Nothing else knows them by name.
-var judges = map[hooks.Method]review.Judge{
-	hooks.OneReviewer: review.ByVote(prompts.Default.Review),
-	hooks.Consensus:   review.ByVote(prompts.Default.Review),
-	hooks.Debate:      adversarial.Debate,
+// judges returns the methods of review. Nothing else knows them by name.
+func judges(words *prompts.Manager) map[hooks.Method]review.Judge {
+	return map[hooks.Method]review.Judge{
+		hooks.OneReviewer: review.ByVote(words.Review),
+		hooks.Consensus:   review.ByVote(words.Review),
+		hooks.Debate:      adversarial.Debate,
+	}
 }
 
 // reviewers are the agents of a review of the work on a task. Each has a turn of the task that is
@@ -164,7 +166,7 @@ func (r *Runner) authorOf(task *store.Task) harness.Pick {
 }
 
 func (v *reviewers) judge(ctx context.Context, hook hooks.Hook, run store.HookRun) hookEnd {
-	judge, ok := judges[hook.Review]
+	judge, ok := judges(v.r.promptsMgr)[hook.Review]
 	var found review.Verdict
 	err := fmt.Errorf("there is no method %q", hook.Review)
 	if ok {

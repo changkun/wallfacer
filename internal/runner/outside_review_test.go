@@ -9,8 +9,11 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/adversarial"
+	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/hooks"
+	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/review"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -314,6 +317,87 @@ func TestLandingReview_WhatAReviewerKnows(t *testing.T) {
 	}
 	if args := b.taskLaunches()[0].Args; !slices.Contains(args, "--disallowedTools") {
 		t.Errorf("the reviewer may change files: %q", args[:len(args)-1])
+	}
+}
+
+// The files that came with a task are a part of what was asked for.
+func TestLandingReview_FilesOfTheTask(t *testing.T) {
+	t.Parallel()
+	b := ships(t, here, among(reviewers(says(passes))), runner.NewRepo(t))
+	b.atLanding(one)
+	waiting := attachment.WaitingIn(t.TempDir())
+	kept, err := waiting.Keep("plan.txt", strings.NewReader("three columns"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := waiting.Find(kept.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	task, wt := b.withWorktrees(b.addTask(store.TaskStatusBacklog, store.TaskCreateOptions{Files: []attachment.Source{file}}), store.TaskStatusWaiting)
+	commit(t, wt, "work.txt", "work")
+	wantDone(t, b.land(task))
+	if told := b.told(0); !strings.Contains(told, "These files came with this message.") || !strings.Contains(told, "plan.txt") {
+		t.Errorf("the reviewer is not told of the file:\n%s", told)
+	}
+}
+
+// A person who has written what a reviewer is told has that told to each of them.
+func TestLandingReview_InTheWordsOfThePerson(t *testing.T) {
+	t.Parallel()
+	own := t.TempDir()
+	writeFile(t, filepath.Join(own, "review.tmpl"), "Our own words about {{.Task}}")
+	b := serverIn(t, shipsFrom(t, here, runner.NewRepo(t)), among(rule{Match: "Our own words about", Replies: []reply{says(passes)}}),
+		func(c *runner.RunnerConfig) { c.Prompts = prompts.NewManager(own) })
+	b.atLanding(one)
+	wantDone(t, b.land(b.addWork("work.txt", "edit")))
+}
+
+// A debate is a review like any other: it is asked for before the merge, its faults go to the agent
+// of the task, and what the agent does about them is talked about again. The agent answers in a copy
+// of its session, in which it changes nothing.
+func TestLandingReview_ADebate(t *testing.T) {
+	t.Parallel()
+	if !adversarial.Supported {
+		t.Skip("the engine does not run on this system")
+	}
+	const nothing = "# Critic 1 - round 1 attacks\n\naspect: functional-logic\n"
+	fault := says(nothing + "\n## c1-1 [work.txt:1]\n\nclaim: the name is cut at a comma\n\nexpected violation: a, b becomes a\n\nreproduction:\n```\nread it\n```\n")
+	repo := runner.NewRepo(t)
+	b := ships(t, here, among(
+		rule{Match: "# Diff\n\n```diff", Replies: []reply{fault, says(nothing), says(nothing)}},
+		rule{Match: "A reviewer has read the work", Replies: []reply{says("agree c1-1: the name needs quotes")}},
+		rule{Match: "A review has found this", Replies: []reply{edits("quoted", "quoted.txt", "yes")}},
+		rule{Replies: []reply{edits("done", "work.txt", "a, b")}},
+	), repo)
+	task := b.run(b.begin())
+	b.atLanding(hooks.Hook{Review: hooks.Debate})
+	b.accept(task)
+	b.settle()
+
+	got := b.task(task)
+	wantDone(t, got)
+	if run, _ := got.Reviewed(); outcomes(got) != "Review: passed" || run.Method != hooks.Debate || run.Problems != 0 {
+		t.Errorf("the runs are %+v", got.Hooks)
+	}
+	if !exists(filepath.Join(repo, "quoted.txt")) {
+		t.Error("what the agent has put right has not landed")
+	}
+	var defended, heard bool
+	for _, l := range b.taskLaunches() {
+		prompt := strings.Join(l.Args, " ") + l.Input
+		if strings.Contains(prompt, "A reviewer has read the work that you have done in this session.") {
+			defended = slices.Contains(l.Args, "--fork-session") && slices.Contains(l.Args, "--disallowedTools") && strings.Contains(prompt, "the name is cut at a comma")
+		}
+		if strings.Contains(prompt, "A review has found this") {
+			heard = strings.Contains(prompt, "- work.txt:1: The name is cut at a comma.") && !slices.Contains(l.Args, "--fork-session")
+		}
+	}
+	if !defended || !heard {
+		t.Errorf("the agent has answered in a copy of its session: %t, and heard of the fault in its own: %t", defended, heard)
+	}
+	if spent := got.UsageBreakdown[store.SandboxActivityReview].CostUSD; spent != 2 {
+		t.Errorf("four answers in two debates cost %v", spent)
 	}
 }
 
