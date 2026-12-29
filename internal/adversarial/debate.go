@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"time"
 
 	toposadv "latere.ai/x/topos/adversarial"
 
@@ -20,12 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/review"
 )
 
-const (
-	// answerDeadline is how long an agent has for one answer when the engine sets no limit.
-	answerDeadline = 5 * time.Minute
-
-	usualRounds = 1
-)
+const usualRounds = 1
 
 // reason is why a debate has come to nothing, as a sentence for the person.
 type reason string
@@ -127,8 +121,8 @@ func (c critic) Round(ctx context.Context, in toposadv.CriticInput) (*toposadv.C
 		}
 		prompt += fmt.Sprintf("\n## Round %d, %s\n\n%s\n", before.Round, before.Role, text)
 	}
-	ctx, cancel := context.WithTimeout(ctx, cmp.Or(in.Deadline, answerDeadline))
-	defer cancel()
+	// The engine gives each answer five minutes, which is meant for a change that is in the
+	// prompt. Here the time of the hook is for all of them together.
 	answer, err := c.ask(c.by.Review(ctx, c.seat, prompt))
 	if err != nil {
 		return nil, err
@@ -181,8 +175,6 @@ func (a author) answer(ctx context.Context) (*toposadv.ProposerResult, error) {
 		return &toposadv.ProposerResult{ForkID: "author"}, nil // the engine goes on to its last round all the same
 	}
 	a.exchange = append(a.exchange, "# The reviewer\n\n"+a.criticism)
-	ctx, cancel := context.WithTimeout(ctx, answerDeadline)
-	defer cancel()
 	said, err := a.ask(a.by.Defend(ctx, func(knows bool) string {
 		opens := "A reviewer has read the work that you have done in this session."
 		if !knows {

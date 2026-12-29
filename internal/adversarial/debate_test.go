@@ -33,11 +33,14 @@ type sides struct {
 
 	asked []string // of the author
 	told  []string // the reviewers
+	hurry bool     // one of them had less time than the review
 }
 
 func (s *sides) Seats() int { return len(s.reviewers) }
 
-func (s *sides) Review(_ context.Context, seat int, prompt string) (review.Answer, error) {
+func (s *sides) Review(ctx context.Context, seat int, prompt string) (review.Answer, error) {
+	_, limited := ctx.Deadline()
+	s.hurry = s.hurry || limited
 	s.told = append(s.told, prompt)
 	if len(s.reviewers[seat]) == 0 {
 		return review.Answer{}, s.gone
@@ -47,7 +50,9 @@ func (s *sides) Review(_ context.Context, seat int, prompt string) (review.Answe
 	return review.Answer{Text: text, Model: fmt.Sprintf("model %d", seat+1)}, nil
 }
 
-func (s *sides) Defend(_ context.Context, prompt func(bool) string) (review.Answer, error) {
+func (s *sides) Defend(ctx context.Context, prompt func(bool) string) (review.Answer, error) {
+	_, limited := ctx.Deadline()
+	s.hurry = s.hurry || limited
 	s.asked = append(s.asked, prompt(s.knows))
 	text := s.author[0]
 	s.author = s.author[1:]
@@ -136,6 +141,9 @@ func TestDebate_WhoKnowsWhat(t *testing.T) {
 			}
 			if len(s.asked) != 2 || len(s.told) != 3 {
 				t.Fatalf("the author answered %d times to %d turns of the reviewer, want 2 to 3", len(s.asked), len(s.told))
+			}
+			if s.hurry {
+				t.Error("an answer has a time limit of its own")
 			}
 			for i, prompt := range s.asked {
 				if told := strings.Contains(prompt, "make add return the sum") && strings.Contains(prompt, "git diff main"); told == knows {
