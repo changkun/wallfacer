@@ -57,6 +57,7 @@ it('sends an answer to the others, and keeps one that was not sent', async () =>
     'POST /tasks/t1/remarks': () => (refuses ? new Refusal(500, 'The task could not be saved.') : null),
   });
   expect(server.sent('POST /tasks/t1/remarks/read')).toHaveLength(0);
+  await press('Reply');
   const others = control('Send', document.querySelector('.thread')!);
   expect(others).toHaveProperty('disabled', true);
   await fill(field('Reply to the team'), 'Both.');
