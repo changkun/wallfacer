@@ -23,11 +23,8 @@ const methods = computed(() => [{ value: OFF, label: 'Off' }, ...REVIEWS.map(({ 
   return { value: method, label, title, hint: missing ? 'Not available on Windows' : undefined, disabled: missing };
 })]);
 
-/** What a debate may use at most. Without a number it is what is usual, which the field shows. */
-const LIMITS = [
-  { id: 'rounds', label: 'Rounds', usual: count(1) },
-  { id: 'tokens', label: 'Tokens', usual: count(50_000) },
-] as const;
+/** How often a debate goes back and forth when nobody has set it, which the field shows. */
+const USUAL_ROUNDS = count(1);
 
 const saving = useAction((hook?: Hook) => props.save(hook), { failed: 'The review was not saved.', inline: true });
 const changed = (change: Partial<Hook>) => tidied({ ...props.hook, ...change });
@@ -65,12 +62,10 @@ async function remove(at: number) {
         <span class="row-title" title="Passes only when all reviewers agree">Unanimous</span>
         <AppSwitch :on="!!hook.all" label="Unanimous" hide-label :busy="saving.busy()" @change="saving.run(changed({ all: $event }))" />
       </div>
-      <template v-if="hook.review === 'debate'">
-        <NumberSetting
-          v-for="l in LIMITS" :key="l.id" class="review-row__option" :label="l.label" :value="hook[l.id]" :min="1" :fallback="l.usual"
-          :save="(n) => save(changed({ [l.id]: n }))" :clear="() => save(changed({ [l.id]: 0 }))"
-        />
-      </template>
+      <NumberSetting
+        v-if="hook.review === 'debate'" class="review-row__option" label="Rounds" :value="hook.rounds" :min="1" :fallback="USUAL_ROUNDS"
+        :save="(rounds) => save(changed({ rounds }))" :clear="() => save(changed({ rounds: 0 }))"
+      />
     </div>
   </div>
 </template>

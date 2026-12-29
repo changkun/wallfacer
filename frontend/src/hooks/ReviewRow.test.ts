@@ -95,10 +95,10 @@ it('has how long a debate goes on', async () => {
   await press('Options');
   expect(reviewers()).toEqual(['Automatic']);
   await fill(field('Rounds'), '3');
-  await fill(field('Tokens'), '90000');
-  expect(last()).toEqual({ hooks: { landing: [{ review: 'debate', rounds: 3, tokens: 90000 }] } });
+  expect(last()).toEqual({ hooks: { landing: [{ review: 'debate', rounds: 3 }] } });
+  expect(() => field('Tokens')).toThrow();
   await fill(field('Rounds'), '');
-  expect(last()).toEqual({ hooks: { landing: [{ review: 'debate', tokens: 90000 }] } });
+  expect(last()).toEqual({ hooks: { landing: [{ review: 'debate' }] } });
 });
 
 it('offers no debate where there can be none, and says why a change was not saved', async () => {
