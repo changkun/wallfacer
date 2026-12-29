@@ -20,12 +20,14 @@ export interface Entry {
   tone: Tone;
 }
 
-/** An answer of an agent, and whether it was testing. */
+/** An answer of an agent, and what it was about. */
 export interface Answer {
   id: number;
   at: string;
   text: string;
   test: boolean;
+  /** It says how a merge was made possible or what another task was told, not what became of the work. */
+  aside: boolean;
   /** The agent stopped before it was finished. */
   cut: boolean;
 }
@@ -76,18 +78,29 @@ const isTest = (label: unknown) => text(label).startsWith('test_');
 /** Tasks of the versions up to 0.8 have each word of the agents that ran inside the server on record. */
 const fromInside = (e: TaskEvent) => data(e).source === 'agentgraph';
 
+/** Messages that ask for no work: what keeps it from being merged, and what another task wants to know. */
+const startsAside = ({ about, aside }: Data) => about === 'conflict' || about === 'check' || !!aside;
+/** What goes with them and asks for nothing. */
+const isAside = (message: Data) => startsAside(message) || message.about === 'files';
+
 /** The answers in the order they were given. */
 export function answersOf(events: TaskEvent[]): Answer[] {
   const answers: Answer[] = [];
   let test = false;
+  let given: Data[] = [];
   for (const e of events) {
     const d = data(e);
     if (isTurn(e)) test = isTest(d.label);
+    if (e.event_type === 'message') given.push(d);
+    if (e.event_type === 'state_change' && d.from === 'in_progress') given = [];
     if (e.event_type !== 'output' || fromInside(e) || !text(d.result)) continue;
-    answers.push({ id: e.id, at: e.created_at, text: text(d.result), test, cut: d.stop_reason === 'max_tokens' || d.stop_reason === 'pause_turn' });
+    answers.push({ id: e.id, at: e.created_at, text: text(d.result), test, aside: given.some(startsAside) && given.every(isAside), cut: d.stop_reason === 'max_tokens' || d.stop_reason === 'pause_turn' });
   }
   return answers;
 }
+
+/** What the agent has said last about the work itself. */
+export const resultOf = (events: TaskEvent[]): Answer | undefined => answersOf(events).findLast((a) => !a.test && !a.aside);
 
 /** What Wallfacer itself has told the agent. */
 const TOLD: Record<MessageTopic, string> = {
