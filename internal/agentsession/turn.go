@@ -98,7 +98,7 @@ func (r *Reply) Fail(code, sentence, detail string) {
 // what was read.
 func (t *Turn) Run(ctx context.Context, sb harness.ID, asked harness.Request) (*Reply, error) {
 	reply := &Reply{}
-	reply.Listener = harness.Listen(sb, io.MultiWriter(&reply.events, t))
+	reply.Listener = harness.Follow(sb, io.MultiWriter(&reply.events, t))
 	handle, err := t.launch(ctx, sb, asked)
 	if err != nil {
 		return reply, err

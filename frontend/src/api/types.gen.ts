@@ -167,6 +167,11 @@ export interface AgentEvent {
    * that has it comes while the agent still thinks, and the next one replaces it.
    */
   tokens?: number;
+  /**
+   * At is when the program told of it, in milliseconds since 1970. What was read from an
+   * output of earlier has no time.
+   */
+  at?: number;
 }
 
 /** EventKind says what an event is. */

@@ -7,11 +7,13 @@ import (
 	"bytes"
 	"encoding/json/v2"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
@@ -373,6 +375,28 @@ func TestEvents_ThoughtsAndAnswersOfTools(t *testing.T) {
 		odd := slices.DeleteFunc(slices.Clone(lines), func(s string) bool { return s == "0123456789 äöü" })
 		if want := []string{"first", "…", "last"}; !slices.Equal(odd, want) || len(e.Tool.Output) > 4100 || len(lines) < 100 {
 			t.Errorf("%d bytes in %d lines, and beside the whole ones %q", len(e.Tool.Output), len(lines), odd)
+		}
+	}
+}
+
+// What a program tells while it runs has a time, so that a person can see how long a step took.
+// What is read from an output of earlier has none.
+func TestFollow_EventsHaveTheirTime(t *testing.T) {
+	t.Parallel()
+	const line = `{"type":"assistant","message":{"content":[{"type":"text","text":"Hello."}]}}` + "\n"
+	before := time.Now().UnixMilli()
+	for name, listen := range map[string]func(ID, io.Writer) *Listener{"follow": Follow, "listen": Listen} {
+		var written bytes.Buffer
+		_, _ = listen(Claude, &written).Write([]byte(line))
+		seen := 0
+		for e := range ReadEvents(written.Bytes()) {
+			seen++
+			if timed := e.At >= before && e.At <= time.Now().UnixMilli(); timed != (name == "follow") {
+				t.Errorf("%s: %s came at %d", name, e.Kind, e.At)
+			}
+		}
+		if seen != 2 {
+			t.Errorf("%s: %d events, want the begin and the text", name, seen)
 		}
 	}
 }

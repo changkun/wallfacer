@@ -284,7 +284,7 @@ func (r *Runner) runOn(ctx context.Context, on harness.Pick, run agentRun) (*age
 
 	res := &agentResult{}
 	var events bytes.Buffer
-	agent := harness.Listen(on.Harness, tee(&events, run.events))
+	agent := harness.Follow(on.Harness, tee(&events, run.events))
 	var wg sync.WaitGroup
 	for _, stream := range []struct {
 		from io.Reader

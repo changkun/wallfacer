@@ -11,6 +11,7 @@ import (
 	"io"
 	"iter"
 	"strings"
+	"time"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
@@ -40,6 +41,9 @@ type Event struct {
 	// Tokens is an estimate of what the agent has thought so far, for [KindThinking]. An event
 	// that has it comes while the agent still thinks, and the next one replaces it.
 	Tokens int `json:"tokens,omitzero"`
+	// At is when the program told of it, in milliseconds since 1970. What was read from an
+	// output of earlier has no time.
+	At int64 `json:"at,omitzero"`
 
 	// request is the program's own name for the request that Usage is of. More than one line
 	// can tell of it.
@@ -209,6 +213,7 @@ type Listener struct {
 	program Harness
 	to      io.Writer
 	rest    []byte
+	live    bool // the program prints now
 }
 
 // Listen returns a listener to a program that writes each event as a line of JSON to to, one
@@ -216,6 +221,13 @@ type Listener struct {
 func Listen(program ID, to io.Writer) *Listener {
 	h, _ := Lookup(program.OrDefault()) // without one there is no event
 	return &Listener{program: h, to: to}
+}
+
+// Follow is [Listen] for a program that runs now: its events have the time at which they came.
+func Follow(program ID, to io.Writer) *Listener {
+	l := Listen(program, to)
+	l.live = true
+	return l
 }
 
 // Write takes the next piece of the output, which may end inside a line.
@@ -254,6 +266,9 @@ func (l *Listener) Tell(e Event) {
 	}
 	if e.Tool != nil {
 		e.Tool.Name = commonToolName(e.Tool.Name)
+	}
+	if l.live {
+		e.At = time.Now().UnixMilli()
 	}
 	l.add(e)
 	if e.Kind == KindUnknown {

@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -127,6 +128,11 @@ func says(text string) string {
 	return `{"type":"assistant","message":{"content":[{"type":"text","text":"` + text + `"}]}}`
 }
 
+// untimed takes the times out of events, which are those of the test.
+func untimed(events string) string {
+	return regexp.MustCompile(`,"at":\d+`).ReplaceAllString(events, "")
+}
+
 func told(text string) string {
 	return `{"kind":"system_init"}` + "\n" + `{"kind":"assistant","text":"` + text + `"}` + "\n"
 }
@@ -144,13 +150,13 @@ func TestRunPassesTheOutputOn(t *testing.T) {
 
 	go func() {
 		_, _ = io.WriteString(agent.stdout, "noise\n"+says("hello")+"\n")
-		if got, _ := readLog(t, live); got != told("hello") {
+		if got, _ := readLog(t, live); untimed(got) != told("hello") {
 			t.Errorf("live output = %q", got)
 		}
 		_ = agent.stdout.Close()
 	}()
 	reply, err := turn.Run(t.Context(), harness.Claude, harness.Request{Prompt: "hi"})
-	if err != nil || reply.Words() != "hello" || reply.Events() != told("hello") || string(reply.Stderr) != "warning" || reply.ExitCode != 3 {
+	if err != nil || reply.Words() != "hello" || untimed(reply.Events()) != told("hello") || string(reply.Stderr) != "warning" || reply.ExitCode != 3 {
 		t.Errorf("reply = %q %q %q %d, err = %v", reply.Words(), reply.Events(), reply.Stderr, reply.ExitCode, err)
 	}
 }
@@ -172,13 +178,13 @@ func TestSecondRunHasItsOwnOutput(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got, _ := readLog(t, live); got != told("one") {
+	if got, _ := readLog(t, live); untimed(got) != told("one") {
 		t.Errorf("the first output = %q", got)
 	}
 	if got, more := readLog(t, live); more {
 		t.Errorf("the first output goes on with %q", got)
 	}
-	if got, _ := readLog(t, p.LogReader("")); got != told("two") {
+	if got, _ := readLog(t, p.LogReader("")); untimed(got) != told("two") {
 		t.Errorf("the second output = %q", got)
 	}
 }
@@ -217,7 +223,7 @@ func TestInterrupt(t *testing.T) {
 		}
 	}()
 	_, _ = io.WriteString(first.stdout, says("working")+"\n")
-	if got, _ := readLog(t, live); got != told("working") {
+	if got, _ := readLog(t, live); untimed(got) != told("working") {
 		t.Errorf("live output = %q", got)
 	}
 	if p.Interrupt("t2") {

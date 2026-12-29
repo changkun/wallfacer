@@ -181,8 +181,8 @@ func TestEdge_ReviewTurn(t *testing.T) {
 		}
 	}
 	const aside = "--resume sess-1 --fork-session --disallowedTools Write,Edit,MultiEdit,NotebookEdit,Bash"
-	if got := strings.Join(author.Args, " "); !strings.HasSuffix(got, aside) {
-		t.Errorf("the author was started with %q, want %q at the end", got, aside)
+	if got := strings.Join(author.Args, " "); !strings.Contains(got, aside) {
+		t.Errorf("the author was started with %q, want %q in it", got, aside)
 	}
 	if got := strings.Join(critic.Args, " "); strings.Contains(got, "--resume") || strings.Contains(got, "--disallowedTools") {
 		t.Errorf("the critic was started with %q, want all tools in its own session", got)

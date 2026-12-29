@@ -87,7 +87,7 @@ func (r *Runner) runInProcess(ctx context.Context, on harness.Pick, run agentRun
 		return nil, fmt.Errorf("%s: %w", run.role, err)
 	}
 	var printed, events bytes.Buffer
-	agent := harness.Listen(on.Harness, tee(&events, run.events))
+	agent := harness.Follow(on.Harness, tee(&events, run.events))
 	ctx, end := context.WithCancelCause(ctx)
 	defer end(nil)
 	heard := hear(r.silence, end)
