@@ -17,7 +17,6 @@ board/AutomationSwitches.vue: Stopped by an error. Retrying soon.
 board/tagBadge.ts: from a routine
 comments/CommentCard.vue: Send to agent
 comments/LostComments.vue: Show on removed lines
-docs/LocalDocsPage.vue: Open the guide
 hooks/HookForm.vue: Rerun if changed
 hooks/RepositoryHooks.vue: Never for this repository
 # Two states of a summary, of which a row shows one.

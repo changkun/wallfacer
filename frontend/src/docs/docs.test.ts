@@ -75,7 +75,7 @@ describe('the docs', () => {
     await show(LocalDocsPage, { pinia, at: '/docs/guide/nothing' });
     expect(heading()).toBe('Page not found');
     expect(alerts()).toEqual([]);
-    await press('Open the guide');
+    await press('Open guide');
     expect(heading()).toBe('Usage Guide');
   });
 
