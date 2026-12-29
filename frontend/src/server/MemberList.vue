@@ -56,7 +56,7 @@ async function run(m: OrganizationMember, command: Command) {
   <SettingsCard title="Members">
     <LoadState v-slot="{ value }" :of="members" failed="The members could not be loaded.">
       <div v-for="m in value" :key="m.id" class="row">
-        <PersonMark :name="m.name" :picture="m.picture" :size="20" />
+        <PersonMark class="member" :name="m.name" :picture="m.picture" :size="20" />
         <div class="row-main in-line">
           <span class="row-title">{{ m.name }}<span v-if="isMe(m)" class="row-help"> · you</span></span>
           <span v-if="m.email" class="row-help">{{ m.email }}</span>
@@ -64,7 +64,7 @@ async function run(m: OrganizationMember, command: Command) {
         <div class="row-end">
           <span class="row-help">{{ labelOf(ROLE, m.role) }}</span>
           <AppMenu
-            v-if="owner || isMe(m)" :items="commands(m)" :label="`Actions for ${m.name}`"
+            v-if="owner || isMe(m)" :items="commands(m)" :label="`Actions for ${m.name}`" button-class="icon-btn at-end"
             :disabled="changing.busy(m.id) || removing.busy(m.id)" @select="run(m, $event)"
           />
         </div>
@@ -72,3 +72,10 @@ async function run(m: OrganizationMember, command: Command) {
     </LoadState>
   </SettingsCard>
 </template>
+
+<style scoped>
+/* As close to the name as every other mark. */
+.member {
+  margin-right: calc(var(--gap-inline) - var(--gap-row));
+}
+</style>

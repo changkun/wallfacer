@@ -139,7 +139,8 @@ class ([Shape](tokens-and-primitives.md#shape)).
 
 It is `--h-topbar` high and frosted: the page begins at the upper edge of the card
 and scrolls beneath it. It is one line, and the only bar of a page. `ui/PageBar.vue`
-draws it, here and on the console of a server. From left to right:
+draws it, here and on the console of a server, whose frame (`server/ServerApp.vue`) is itself
+what scrolls. From left to right:
 
 | Place | What is there |
 |---|---|

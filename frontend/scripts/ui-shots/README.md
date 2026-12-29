@@ -15,6 +15,7 @@ These scripts start the console on demo data, open every screen of it in a real 
 | File | What is in it |
 |---|---|
 | `scenes.mjs` | The list of screens: how to open each, and what has to be there. A new screen gets an entry here, and both the checks and the pictures know it. |
+| `server.mjs` | The pages of a team server, which the demo does not run: the console believes that it is on one, and what it asks is answered here. |
 | `inspect.mjs` | The rules that hold for every screen. |
 | `checks.mjs` | Opens the scenes in four windows: desktop, desktop in dark, tablet and phone. |
 | `snap.mjs` | Takes pictures of chosen scenes. |
