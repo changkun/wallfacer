@@ -14,9 +14,11 @@ import { count, plural } from '../../lib/format';
 import { fileLink } from '../../lib/links';
 import AppIcon from '../../ui/AppIcon.vue';
 import AppSegments from '../../ui/AppSegments.vue';
+import { useFollowedEnd } from '../../ui/followedEnd';
 import LoadingLines from '../../ui/LoadingLines.vue';
-import { startOf } from './events';
+import { runStart, startOf } from './events';
 import { isWorking } from './live';
+import { givenTo, withMessages } from './messagesInWork';
 import OpenSection from './OpenSection.vue';
 import { useTranscript, type View } from './transcript';
 import WorkEnd from './WorkEnd.vue';
@@ -34,11 +36,15 @@ const output = useTranscript(() => props.task, view);
 const folders = computed(() => Object.values(props.task.worktree_paths ?? {}));
 const now = computed(() => {
   if (props.task.status === 'committing') return { what: 'Committing the changes' };
-  return output.now.value === NOT_BEGUN ? startOf(props.events) : output.now.value;
+  const { value: last } = output.now;
+  // Until the agent says something the output ends with the run before.
+  const before = last.since !== undefined && last.since < runStart(props.events);
+  return last === NOT_BEGUN || before ? startOf(props.events) : last;
 });
+const given = computed(() => givenTo(props.task, props.events));
 /** Before the end nobody knows which words of an agent are its answer. */
-const rows = computed(() => (isWorking(props.task) && output.answer.value
-  ? [...output.rows.value, { kind: 'text', label: 'note', summary: output.answer.value } as const] : output.rows.value));
+const rows = computed(() => withMessages(isWorking(props.task) && output.answer.value
+  ? [...output.rows.value, { kind: 'text', label: 'note', summary: output.answer.value }] : output.rows.value, given.value, isWorking(props.task)));
 const matching = computed(() => {
   const asked = words.value.trim().toLowerCase();
   if (!asked) return linesOf(rows.value, { now: isWorking(props.task) ? now.value.row : undefined });
@@ -55,55 +61,49 @@ const empty = computed(() => !output.loading.value && !output.error.value && (vi
 // Someone who reads the end of it goes on reading the end of it; someone who
 // has gone back to an earlier step stays there.
 const host = ref<HTMLElement | null>(null);
-function scroller(): HTMLElement | null {
+/** What it scrolls in, which is a part of the task around it. */
+const pane = ref<HTMLElement | null>(null);
+onMounted(() => {
   let at = host.value?.parentElement ?? null;
   while (at && !/(auto|scroll)/.test(getComputedStyle(at).overflowY)) at = at.parentElement;
-  return at;
-}
+  pane.value = at;
+});
+const end = useFollowedEnd(() => pane.value);
+watch([output.rows, output.answer, output.raw], () => (isWorking(props.task) ? end.toEnd() : end.stay()), { flush: 'post' });
 /** What is on the screen stays there when earlier steps come above it. */
 async function showEarlier() {
-  const el = scroller();
+  const el = pane.value;
   const below = el ? el.scrollHeight - el.scrollTop : 0;
   portions.value++;
   await nextTick();
   if (el) el.scrollTop = el.scrollHeight - below;
 }
-const atEnd = (el: HTMLElement) => el.scrollHeight - el.scrollTop - el.clientHeight < 60;
-let first = true;
-watch([output.rows, output.answer, output.raw], async () => {
-  const el = scroller();
-  if (!el || !isWorking(props.task) || !(first || atEnd(el))) return;
-  first = false;
-  await nextTick();
-  el.scrollTop = el.scrollHeight;
-}, { flush: 'pre' });
-onMounted(() => { first = isWorking(props.task); });
 </script>
 
 <template>
   <div ref="host">
     <OpenSection title="Steps">
       <template #tools>
-        <input v-if="view === 'steps' && output.rows.value.length > 5" v-model="words" type="search" class="field transcript__filter" placeholder="Filter the steps" aria-label="Filter the steps">
-        <AppSegments v-model="view" label="How the output is shown" :options="VIEWS" />
-        <a class="btn quiet" :href="withAuthToken(inWorkspace(`/tasks/${task.id}/logs`))" :download="`task-${task.id.slice(0, 8)}.log`" title="Save the whole output as a file"><AppIcon name="download" :size="12" /> Log</a>
+        <input v-if="view === 'steps' && output.rows.value.length > 5" v-model="words" type="search" class="field transcript__filter" placeholder="Filter steps" aria-label="Filter steps">
+        <AppSegments v-model="view" label="View" :options="VIEWS" />
+        <a class="btn quiet" :href="withAuthToken(inWorkspace(`/tasks/${task.id}/logs`))" :download="`task-${task.id.slice(0, 8)}.log`" title="Download the full log"><AppIcon name="download" :size="12" /> Log</a>
       </template>
 
       <div v-if="output.error.value" class="transcript__error" role="alert">
-        <AppIcon name="alert" /> <span>The output could not be read. {{ output.error.value }}</span>
+        <AppIcon name="alert" /> <span>The output could not be loaded. {{ output.error.value }}</span>
         <button type="button" class="btn quiet" @click="output.reload()">Try again</button>
       </div>
-      <p v-if="output.cut.value" class="transcript__quiet">Some output was too long to keep, so steps are missing.</p>
+      <p v-if="output.cut.value" class="transcript__quiet">Some steps are missing because the output was too long.</p>
       <LoadingLines v-if="output.loading.value && !isWorking(task)" />
-      <p v-if="empty && !isWorking(task)" class="transcript__quiet">There is no output of this task.</p>
+      <p v-if="empty && !isWorking(task)" class="transcript__quiet">No output.</p>
 
       <template v-if="view === 'raw' && output.raw.value">
-        <p v-if="output.shortened.value" class="transcript__quiet">This is the end of the output. The whole of it is in the log.</p>
+        <p v-if="output.shortened.value" class="transcript__quiet">Showing the end of the output. Download the log for all of it.</p>
         <pre class="transcript__raw">{{ output.raw.value }}</pre>
       </template>
 
       <template v-else-if="view === 'steps' && (output.rows.value.length || output.answer.value)">
-        <p v-if="words.trim()" class="transcript__quiet" role="status">{{ matching.length ? `${plural(matching.length, 'step')} of ${count(rows.length)}` : 'No step contains this.' }}</p>
+        <p v-if="words.trim()" class="transcript__quiet" role="status">{{ matching.length ? `${plural(matching.length, 'step')} of ${count(rows.length)}` : 'No matching steps.' }}</p>
         <button v-if="earlier" type="button" class="btn quiet transcript__earlier" @click="showEarlier">Show {{ plural(Math.min(earlier, PORTION), 'earlier step') }}</button>
         <StepList v-if="shown.length" :lines="shown" :folders="folders" @open="router.push(fileLink($event.path))" />
         <div v-if="output.answer.value && !isWorking(task) && !words.trim()" class="card transcript__answer"><AgentText :text="output.answer.value" /></div>

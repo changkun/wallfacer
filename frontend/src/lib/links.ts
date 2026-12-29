@@ -12,7 +12,7 @@ export function taskLink(id: string, tab?: string): RouteLocationPathRaw {
 
 /** Where to see tasks that were just made, and what a link there is called. */
 export function newTasks(ids: string[]): { label: string; to: RouteLocationPathRaw } {
-  return ids.length === 1 ? { label: 'Open task', to: taskLink(ids[0]) } : { label: 'Show on the board', to: { path: BOARD } };
+  return ids.length === 1 ? { label: 'Open task', to: taskLink(ids[0]) } : { label: 'Open board', to: { path: BOARD } };
 }
 
 export const CHAT = '/chat';

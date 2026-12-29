@@ -31,7 +31,7 @@ The card of a task shows who wrote it and who does it. In a new task, **Assignee
 | **Unassigned** | It is on the board, and anybody can press **Take** |
 | A member | They are asked, and can **Take** or **Decline** it |
 
-A task that you take comes to your computer and is there like any other: start it, look at the changes, press **Done**. Others see its column, since when it is there, that it needs you, and its pull requests. **Everyone**, at the top, narrows the board to one person, or to the tasks that nobody has.
+A task that you take comes to your computer and is there like any other: start it, look at the changes, press **Accept**. Others see its column, since when it is there, that it needs you, and its pull requests. **Everyone**, at the top, narrows the board to one person, or to the tasks that nobody has.
 
 - **Automation** starts only tasks that are yours.
 - **The text** can be changed by everybody while the task is in the backlog, and always by whoever does it. When somebody changes the text of a task of yours, the card says who, and the automation waits until you press **Mark as read**. Read it: your agent does what it says, with your rights.
@@ -55,15 +55,15 @@ What you and the agent have said to each other stays on your computer, and so do
 
 Every task has a field for messages, which all who see the board can read. In a task of yours it is under **Team**.
 
-You are told, if [Task needs attention](configuration.md#notifications) is on, when somebody writes about a task that is yours or that you wrote, when somebody asks you to take one, and when one that you wrote is finished.
+You are told, if [Tasks that need you](configuration.md#notifications) is on, when somebody writes about a task that is yours or that you wrote, when somebody asks you to take one, and when one that you wrote is finished.
 
-Agents do not get these messages. **Pass on to the agent** puts one into the field for your next message to the agent, where you can change it before you send it.
+Agents do not get these messages. **Quote to agent** puts one into the field for your next message to the agent, where you can change it before you send it.
 
 ## Projects and notes
 
 **The [projects](projects.md) are the same for all.** Everybody can make one, and whoever makes it leads it: they change its name and its goal, close it, and can leave it to somebody else in its form. A task that you take is in the project that it had. A project is not closed while anybody has open work in it. The owner of the board leads the first one.
 
-**A [note](notes.md) is yours alone until you share it.** Choose **Share with the team** in the menu of an open note. Everybody who sees the board can then read it, write in it and find it, and their agents are told of it. Its recording, its transcript and what Wallfacer proposed from it stay with you, and only you can record, have it written up or delete it.
+**A [note](notes.md) is yours alone until you share it.** Choose **Share with team** in the menu of an open note. Everybody who sees the board can then read it, write in it and find it, and their agents are told of it. Its recording, its transcript and what Wallfacer proposed from it stay with you, and only you can record, have it summarized or delete it.
 
 - **When two people write at the same time**, the text that reaches the server first counts. What the other one wrote becomes a note of their own, with "(my version)" in its title, and the shared note has a link to it.
 - **Stop sharing** takes a note away from the others. You keep it.

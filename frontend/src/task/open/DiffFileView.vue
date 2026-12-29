@@ -36,7 +36,7 @@ const has = (line: DiffLine) => !!props.below?.size && line.kind !== 'hunk' && l
 const count = computed(() => props.file.lines.filter(has).length);
 
 const what = computed(() => ({ added: 'New', deleted: 'Deleted', moved: `Moved from ${props.file.from}`, changed: '' }[props.file.change]));
-const why = computed(() => (props.file.binary ? 'A binary file, which cannot be shown here.' : 'No line was changed.'));
+const why = computed(() => (props.file.binary ? 'Binary file not shown.' : 'No changed lines.'));
 
 watch(() => props.target, async (at) => {
   const index = at ? props.file.lines.findIndex((l) => place(l) === at) : -1;
@@ -57,7 +57,7 @@ watch(() => props.target, async (at) => {
       <span v-if="what" class="diff-file__quiet">{{ what }}</span>
       <span v-if="count" class="diff-file__quiet">{{ plural(count, 'comment') }}</span>
       <span class="diff-file__sums"><span v-if="file.adds" class="is-add">+{{ file.adds }}</span> <span v-if="file.dels" class="is-del">−{{ file.dels }}</span></span>
-      <RouterLink v-if="whole" class="icon-btn sm" :to="whole" title="Open the file" aria-label="Open the file"><AppIcon name="file" :size="13" /></RouterLink>
+      <RouterLink v-if="whole" class="icon-btn sm" :to="whole" title="Open file" aria-label="Open file"><AppIcon name="file" :size="13" /></RouterLink>
     </header>
     <p v-if="!open && file.lines.length > LONG" class="diff-file__quiet diff-file__long">{{ plural(file.lines.length, 'line') }}</p>
     <p v-else-if="open && !file.lines.length" class="diff-file__quiet diff-file__long">{{ why }}</p>

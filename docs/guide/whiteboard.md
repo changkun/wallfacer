@@ -12,10 +12,10 @@ A workspace can have any number of drawings. The name of the drawing in the bar 
 
 | | |
 |---|---|
-| **Write a spec**, **Propose tasks** | [Asks an agent](#give-it-to-an-agent) |
+| **Create spec**, **Propose tasks** | [Asks an agent](#give-it-to-an-agent) |
 | **Rename** | Gives it another name |
-| **Download as a file** | A file that ends in `.excalidraw`. Excalidraw opens it, on its website too |
-| **Open a file…** | Makes a new drawing of such a file |
+| **Download** | A file that ends in `.excalidraw`. Excalidraw opens it, on its website too |
+| **Open file…** | Makes a new drawing of such a file |
 | **Delete** | Asks first. A deleted drawing cannot be brought back |
 
 The menu in the drawing itself, at its top left, saves a picture as PNG or SVG.
@@ -26,8 +26,8 @@ The menu in the drawing itself, at its top left, saves a picture as PNG or SVG.
 
 You can add shapes of your own. They stand above the others.
 
-- Select something in the drawing, press **…** in the panel, and choose **Keep what is selected**.
-- To add a collection from the [libraries of Excalidraw](https://libraries.excalidraw.com), download its file there and choose **Add a library of Excalidraw…**.
+- Select something in the drawing, press **…** in the panel, and choose **Save selection as shape**.
+- To add a collection from the [libraries of Excalidraw](https://libraries.excalidraw.com), download its file there and choose **Import Excalidraw library…**.
 
 Your own shapes are kept in the browser. They are the same in every workspace, and another browser has its own.
 
@@ -39,7 +39,7 @@ Two requests in **…** begin the message for you:
 
 | | |
 |---|---|
-| **Write a spec** | For what is in the drawing |
+| **Create spec** | For what is in the drawing |
 | **Propose tasks** | To build what is in the drawing. You start them from the answer |
 
 Nothing is sent before you press Enter, so you can add what the drawing does not say. If something is selected, only that is attached. The agent gets the drawing as it is when you send the message.

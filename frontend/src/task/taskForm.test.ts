@@ -86,13 +86,13 @@ describe('changing', () => {
 describe('a form that cannot be sent', () => {
   it('says why', () => {
     expect(problemOf(form())).toBe('');
-    expect(problemOf(form({ prompt: ' \n' }))).toMatch(/Write what/);
-    expect(problemOf(form({ begin: 'at' }))).toMatch(/day and the time/);
+    expect(problemOf(form({ prompt: ' \n' }))).toMatch(/Describe the task/);
+    expect(problemOf(form({ begin: 'at' }))).toMatch(/a date and time/);
     expect(problemOf(form({ begin: 'repeat', daily: null, every: null }))).toMatch(/how often/);
-    expect(problemOf(form({ begin: 'repeat', daily: { at: '', zone: 'UTC' } }))).toMatch(/the time/);
-    expect(problemOf(form({ prompt: 'a\n\n'.repeat(51), split: true }))).toMatch(/At most 50/);
-    expect(problemOf(form({ cost: -1 }))).toMatch(/below zero/);
-    expect(problemOf(form({ minutes: 1.5 }))).toMatch(/whole number/);
+    expect(problemOf(form({ begin: 'repeat', daily: { at: '', zone: 'UTC' } }))).toMatch(/a time/);
+    expect(problemOf(form({ prompt: 'a\n\n'.repeat(51), split: true }))).toMatch(/up to 50/);
+    expect(problemOf(form({ cost: -1 }))).toMatch(/cannot be negative/);
+    expect(problemOf(form({ minutes: 1.5 }))).toMatch(/whole minutes/);
   });
 });
 

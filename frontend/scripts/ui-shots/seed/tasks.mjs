@@ -3,6 +3,7 @@
 // the minutes of its turns say how long the agents worked, and `pause` how long
 // the task then waited for its user. A turn that is `beside` began with the one
 // before it. `files` came with its prompt: the name of each and what is in it.
+// `evidence` is what its agent shows for each requirement; a picture is a file in evidence/.
 //
 // A step is a kind and its parts: ['say', text], ['read', file], ['search', text,
 // folder], ['run', command, what it is for], ['edit', file, old, new],
@@ -20,6 +21,12 @@ const TODAY = [
   {
     id: TASK.signIn, title: 'Sign in with a device code', status: 'done', at: minutesAgo(205), prompt: text('sign-in-prompt'), criteria: text('sign-in-criteria'),
     tags: ['cli', 'priority:high', 'impact:5'], fields: { spec_source_path: 'specs/api/device-sign-in.md', budget: { minutes: 45, cost_usd: 5 } },
+    evidence: [
+      { given: 1, says: '`slow_down` makes the interval five seconds longer each time.', by: 'test', run: 'go test -run TestPollTokenSlowsDown ./internal/oauth', before: '--- FAIL: TestPollTokenSlowsDown (5.00s)\n    devicecode_test.go:64: waited 5s, want 10s\nFAIL', after: 'ok  \ttally/internal/oauth\t0.040s' },
+      { given: 2, says: 'An expired code ends with a sentence that says what to do.', by: 'output', run: 'go run . login', after: 'Open https://id.example/device and enter WDJB-MJHT\n\nThe code has expired. Run `tally login` again to get a new one.' },
+      { given: 3, says: 'The tests cover the three refusals and do not wait for real.', by: 'test', run: 'go test -count=20 ./internal/oauth', after: 'ok  \ttally/internal/oauth\t0.802s' },
+      { given: 4, says: 'Neither the token nor the device code is printed.', by: 'output', run: 'go run . login | grep -c "$(jq -r .token ~/.tally/token.json)"', after: '0' },
+    ],
     turns: [
       {
         minutes: 26, cost: 1.86, pause: 14, answer: text('sign-in-answer-1'),
@@ -57,7 +64,7 @@ const TODAY = [
       {
         kind: 'test', minutes: 6, cost: 0.31, pause: 9, answer: text('sign-in-test'),
         steps: [['run', 'go vet ./...', 'Look for mistakes that the compiler accepts'], ['run', 'go test -v ./internal/oauth', 'Run the tests of the sign-in'], ['search', 'Fprint', 'internal/cli'], ['run', 'go run . login', 'Sign in by hand at a server that refuses']],
-        phases: [['Check the criteria', 'Ran the tests and signed in by hand at a server that refuses. All criteria hold.', 'Read every place that prints something']],
+        phases: [['Check the requirements', 'Ran the tests and signed in by hand at a server that refuses. All requirements hold.', 'Read every place that prints something']],
       },
     ],
   },
@@ -65,6 +72,11 @@ const TODAY = [
     id: TASK.csv, title: 'Export the week as CSV', status: 'waiting', at: minutesAgo(150), prompt: 'Add `tally export`, which prints the hours of this week as CSV: one line for each day and project.\n\nThe hours must be the ones that `tally week` prints.',
     criteria: '- Names with commas and quotes stay as they are.\n- The hours equal those of `tally week`.', tags: ['reports', 'priority:high', 'impact:4'], fields: { spec_source_path: 'specs/reports/csv-export.md', budget: { minutes: 45, cost_usd: 5 } },
     files: { 'the week by hand.csv': 'day,project,hours\n2026-03-02,website,3.25\n2026-03-02,"Rail, north",4.50\n2026-03-03,website,6.00\n' },
+    evidence: [
+      { given: 1, says: 'Names with commas and quotes stay as they are.', by: 'test', run: 'go test -run TestCSV ./internal/report', before: '--- FAIL: TestCSVNames (0.00s)\n    csv_test.go:31: got 4 fields, want 3\nFAIL', after: 'ok  \ttally/internal/report\t0.031s' },
+      { given: 2, says: 'The hours equal those of `tally week`.', by: 'output', run: 'go run . export', after: 'day,project,hours\n2026-03-02,website,3.25\n2026-03-02,"Rail, north",4.50\n2026-03-03,website,6.00' },
+      { says: 'A spreadsheet opens the file with its columns apart.', by: 'none', why: 'No spreadsheet is installed here.' },
+    ],
     turns: [
       {
         minutes: 21, cost: 1.12, pause: 5, answer: text('csv-answer'),
@@ -89,12 +101,16 @@ const TODAY = [
     review: {
       rounds: [text('csv-review-1'), text('csv-review-2'), text('csv-review-3')], end: 'max-turn', attacks: 2, byStatus: { unresolved: 1, withdrawn: 1 }, tokens: 38_400, cost: 0.42,
       task: { review_outcome: 'attacks', review_unresolved: 1, review_headline: 'The name of a project that begins with `=` runs as a formula when the file is opened in a spreadsheet.' },
-      says: 'The review found 1 problem. Reply to the agent, or finish the task as it is.',
+      says: 'The review found 1 problem. Message the agent, or accept the work as it is.',
     },
   },
   {
     id: TASK.running, title: 'Show what is running on the page', status: 'waiting', at: minutesAgo(88), workflow: 'careful-change', prompt: 'The page of the week should say which project is running and for how long. Show nothing while nothing is running.',
     tags: ['web', 'priority:medium', 'impact:3'], fields: { spec_source_path: 'specs/web/running-entry.md' },
+    evidence: [
+      { says: 'The page says which project is running and for how long.', by: 'picture', file: 'running.png' },
+      { says: 'Nothing is shown while nothing is running.', by: 'output', run: 'curl -i localhost:7171/api/running', after: 'HTTP/1.1 204 No Content', old: true },
+    ],
     turns: [
       {
         agent: ['planner', 'Planner', 'done'], minutes: 5, cost: 0.21, answer: '1. `internal/api/server.go`: `GET /api/running` answers with the entry, or with 204 when there is none.\n2. `web/index.html`: a line above the table, hidden at first.\n3. `web/app.js`: ask once a minute and fill in the line.\n\nIt is done when the line goes away after `tally stop`.',

@@ -25,14 +25,14 @@ import (
 
 var (
 	failChatTaskGone = newFailure(http.StatusConflict, "chat_task_gone",
-		"The task of this chat no longer exists. Start a new chat to go on.")
+		"The task of this chat no longer exists. Start a new chat.")
 	failChatTaskStarted = newFailure(http.StatusConflict, "chat_task_started",
 		"The prompt of this task can no longer be changed, because the task has already started. "+
 			"Create a new task to use another prompt.")
 	failChatPromptNotSaved = newFailure(http.StatusInternalServerError, "chat_prompt_not_saved",
-		"The task kept its old prompt, because the new one could not be saved. Send your message again.")
+		"The new prompt could not be saved, and the task keeps the old one. Send your message again.")
 	failChatNotAboutTask = newFailure(http.StatusUnprocessableEntity, "chat_not_about_task",
-		"This chat is not about the task, so it cannot change its prompt.")
+		"This chat cannot change the prompt of this task.")
 )
 
 // promptRefusal returns why the prompt of a task cannot be changed now, or nil

@@ -17,9 +17,9 @@ import (
 
 var (
 	failTaskListQuery = newFailure(http.StatusBadRequest, "task_list_query_invalid",
-		"The list of tasks cannot be shown like this. Load it again from the start.")
+		"The list of tasks could not be loaded. Reload the page.")
 	failTaskIDsMissing = newFailure(http.StatusBadRequest, "task_ids_missing",
-		"No task was chosen. Choose at least one.")
+		"Choose at least one task.")
 )
 
 const (

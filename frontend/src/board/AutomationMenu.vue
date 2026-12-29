@@ -11,7 +11,7 @@ const automation = useAutomation();
 const working = computed(() => Object.values(automation.value).some(Boolean));
 const stopped = useStopped();
 const says = computed(() => {
-  if (stopped.value.size) return 'Automation: a part has stopped';
+  if (stopped.value.size) return 'Automation: stopped by an error';
   return working.value ? 'Automation: on' : 'Automation: off';
 });
 
@@ -29,7 +29,7 @@ const { open, button, panel, style, close } = useBarPanel(() => ({
   <Teleport to="body">
     <div v-if="open" ref="panel" class="automation-panel pop" role="dialog" aria-label="Automation" :style="style">
       <AutomationSwitches />
-      <RouterLink to="/settings?tab=execution" @click="close">Limits and other settings</RouterLink>
+      <RouterLink to="/settings?tab=execution" @click="close">Automation settings</RouterLink>
     </div>
   </Teleport>
 </template>

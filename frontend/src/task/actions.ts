@@ -31,24 +31,24 @@ export type TaskAction =
 type Said = Excused<{ message?: string; criteria?: string; pull_request?: boolean }>;
 
 export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; title: string; danger?: boolean }> = {
-  plan: { label: 'Plan', icon: 'plan', title: 'Work on the prompt in a chat' },
-  edit: { label: 'Edit', icon: 'edit', title: 'Change the prompt and the settings' },
-  start: { label: 'Start', icon: 'play', title: 'Let an agent work on it' },
-  resume: { label: 'Resume', icon: 'play', title: 'Go on in the same session' },
-  test: { label: 'Test', icon: 'test', title: 'Let an agent test the result' },
-  review: { label: 'Review', icon: 'review', title: 'Let agents argue about the result; takes minutes' },
-  done: { label: 'Done', icon: 'check', title: 'Accept the work and merge it' },
+  plan: { label: 'Plan', icon: 'plan', title: 'Edit the prompt in a chat' },
+  edit: { label: 'Edit', icon: 'edit', title: 'Edit the prompt and settings' },
+  start: { label: 'Start', icon: 'play', title: 'Start an agent on this task' },
+  resume: { label: 'Resume', icon: 'play', title: 'Continue the agent’s session' },
+  test: { label: 'Test', icon: 'test', title: 'Test the result with an agent' },
+  review: { label: 'Review', icon: 'review', title: 'Review the result with several agents' },
+  done: { label: 'Accept', icon: 'check', title: 'Accept the work and merge it' },
   land: { label: 'Bypass rule…', icon: 'shipping', title: 'Accept, and merge by the workspace’s setting instead of the organization’s rule' },
-  sync: { label: 'Sync', icon: 'refresh', title: 'Bring the working copy up to date with the base branch' },
-  retry: { label: 'Run again', icon: 'restore', title: 'Put it back in the backlog' },
-  archive: { label: 'Archive', icon: 'archive', title: 'Take it off the board' },
-  unarchive: { label: 'Unarchive', icon: 'restore', title: 'Put it back on the board' },
-  restore: { label: 'Restore', icon: 'restore', title: 'Take it out of the trash' },
-  top: { label: 'Move to the top', icon: 'up', title: 'Put it first in the backlog' },
+  sync: { label: 'Sync', icon: 'refresh', title: 'Rebase on the base branch' },
+  retry: { label: 'Retry', icon: 'restore', title: 'Move it back to the backlog' },
+  archive: { label: 'Archive', icon: 'archive', title: 'Move it to the archive' },
+  unarchive: { label: 'Unarchive', icon: 'restore', title: 'Move it back to the board' },
+  restore: { label: 'Restore', icon: 'restore', title: 'Restore it from the trash' },
+  top: { label: 'Move to top', icon: 'up', title: 'Move it to the top of the backlog' },
   'take-out': { label: 'Remove from queue', icon: 'back', title: 'Do not merge it yet' },
   'take-back': { label: 'Revert', icon: 'back', title: 'Undo its changes with a new task' },
-  'hand-over': { label: 'Hand over…', icon: 'team', title: 'Leave it to somebody else on the team' },
-  cancel: { label: 'Cancel', icon: 'stop', title: 'Stop the work and throw its changes away', danger: true },
+  'hand-over': { label: 'Hand over…', icon: 'team', title: 'Assign it to a teammate' },
+  cancel: { label: 'Cancel', icon: 'stop', title: 'Stop the work and discard its changes', danger: true },
   delete: { label: 'Delete', icon: 'trash', title: 'Move it to the trash', danger: true },
 };
 
@@ -64,7 +64,7 @@ function staysOpen(task: Pick<Task, 'pulls'>): string {
 }
 
 /** What others see of it when a task ends here that is on the board of a team. */
-const seenEnding = (task: Pick<Task, 'shared'>) => (task.shared && !task.shared.left ? ' The team sees it as cancelled. To leave it to somebody else, hand it over.' : '');
+const seenEnding = (task: Pick<Task, 'shared'>) => (task.shared && !task.shared.left ? ' Your team sees it as cancelled. Hand it over instead to give it to a teammate.' : '');
 
 /** In the order they are offered, the one that moves the task forward first. A routine is run and paused by controls of its own. */
 export function actionsFor(task: State): TaskAction[] {
@@ -139,15 +139,15 @@ export function useTaskActions() {
         const open = waitsFor(task).filter((d) => d.state !== 'done');
         if (!open.length) return {};
         return agreed({
-          title: 'Start before its turn?',
-          message: `“${taskName(task)}” waits for work that is not done: ${open.map((d) => `“${d.name}”`).join(', ')}.`,
+          title: 'Start anyway?',
+          message: `“${taskName(task)}” is blocked by unfinished tasks: ${open.map((d) => `“${d.name}”`).join(', ')}.`,
           confirmLabel: 'Start anyway',
         });
       }
       case 'test': {
         const criteria = await dialog.prompt({
           title: 'Test the result',
-          message: 'What should the test agent check? Leave it empty for a general test.',
+          message: 'What should be checked? Leave empty for a general test.',
           initial: task.criteria, placeholder: 'All unit tests pass', confirmLabel: 'Test',
         });
         if (criteria === null) return null;
@@ -156,7 +156,7 @@ export function useTaskActions() {
       case 'done': {
         if (task.landing?.stop?.problem !== 'message') return {};
         const message = await dialog.prompt({
-          title: 'Write the commit message', message: 'No agent could write one. Leave it empty to let an agent try again.', placeholder: 'What the change does', confirmLabel: 'Done',
+          title: 'Commit message', message: 'The agent could not write one. Leave empty to try again.', placeholder: 'Fix the weekly total', confirmLabel: 'Accept',
         });
         return message === null ? null : { message: message.trim() };
       }
@@ -173,16 +173,16 @@ export function useTaskActions() {
       case 'cancel': return agreed({
         title: 'Cancel this task?',
         message: (hasWork(task)
-          ? `The changes that the agent made for “${taskName(task)}” are thrown away.`
-          : `“${taskName(task)}” will not be worked on.`) + staysOpen(task) + seenEnding(task),
-        confirmLabel: 'Cancel task', cancelLabel: 'Keep', danger: true,
+          ? `The agent’s changes for “${taskName(task)}” will be discarded.`
+          : `No agent will work on “${taskName(task)}”.`) + staysOpen(task) + seenEnding(task),
+        confirmLabel: 'Cancel task', cancelLabel: 'Keep task', danger: true,
       });
       case 'delete':
         // The trash keeps the task, not its working copy.
         if (task.status === 'done' || task.status === 'cancelled' || !(hasWork(task) || seenEnding(task))) return {};
         return agreed({
           title: 'Delete this task?',
-          message: `“${taskName(task)}” moves to the trash.${hasWork(task) ? ' The changes that its agent made are thrown away.' : ''}${staysOpen(task)}${seenEnding(task)}`,
+          message: `“${taskName(task)}” moves to the trash.${hasWork(task) ? ' The agent’s changes will be discarded.' : ''}${staysOpen(task)}${seenEnding(task)}`,
           confirmLabel: 'Delete', cancelLabel: 'Keep', danger: true,
         });
       default: return {};
@@ -234,17 +234,17 @@ export function useTaskActions() {
       default: return call(`POST /tasks/{id}/${what}`, { id: task.id });
     }
   };
-  const options = { failed: 'Nothing was changed.', key: (task: Task) => task.id };
+  const options = { failed: 'The task was not changed.', key: (task: Task) => task.id };
   // What takes the task out of sight says where it went, and can be taken back.
   const away = useAction(perform, {
     ...options,
-    done: (_, task, what) => `“${taskName(task)}” is ${what === 'archive' ? 'archived' : 'in the trash'}.`,
+    done: (_, task, what) => `“${taskName(task)}” was ${what === 'archive' ? 'archived' : 'moved to the trash'}.`,
     undo: (_, task, what) => shown(task, what === 'archive' ? { archived: false } : { deleted: false }),
   });
   const here = useAction(perform, {
     ...options,
     done: (answer, task, what) => {
-      if (what === 'review') return 'The review has started. It takes some minutes.';
+      if (what === 'review') return 'Review started. It takes a few minutes.';
       if (what !== 'take-back') return '';
       return (answer as Task).status === 'committing' ? `Reverting “${taskName(task)}”.` : `Later work changed the same files, so an agent is reverting “${taskName(task)}”.`;
     },

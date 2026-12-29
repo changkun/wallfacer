@@ -68,6 +68,7 @@ useShortcuts({
   <PageFrame :title="title" width="full" class="spec-page">
     <template v-if="spec" #actions>
       <button v-if="is('archived')" type="button" class="btn ghost" :disabled="actions.busy()" @click="actions.unarchive(spec)">Unarchive</button>
+      <button v-if="is('complete') && !stale" type="button" class="btn ghost" title="Build it again" :disabled="actions.busy()" @click="actions.markStale(spec)">Mark as stale</button>
       <button v-if="canArchive" type="button" class="btn ghost" :disabled="actions.busy()" @click="actions.archive(spec)">Archive</button>
       <button v-if="canBreakDown" type="button" class="btn ghost" title="Split it into smaller specs (B)" @click="actions.breakDown(spec)">Break down</button>
       <button v-if="linked && task && is('validated')" type="button" class="btn ghost" :disabled="actions.busy()" @click="actions.undispatch(spec, unfinished)">Undispatch</button>
@@ -78,7 +79,7 @@ useShortcuts({
       <template v-if="spec">
         <SpecFacts :spec="spec" :task="linked ? task : null" :stale="stale">
           <template #task>
-            <button v-if="task === null && is('validated')" type="button" class="btn quiet" :disabled="actions.busy()" @click="actions.clearLink(spec)">Clear the link</button>
+            <button v-if="task === null && is('validated')" type="button" class="btn quiet" :disabled="actions.busy()" @click="actions.clearLink(spec)">Remove link</button>
           </template>
         </SpecFacts>
         <SpecNotices :spec="spec" :stale="stale" :note="next?.doubt ?? (next && !next.step ? next.why : undefined)" :actions="actions" />
@@ -86,12 +87,12 @@ useShortcuts({
       <span v-else class="spec-page__path">{{ path }}</span>
       <p v-if="unreadable" class="spec-page__broken" role="alert">
         <AppIcon name="alert" />
-        <span>The header of this spec cannot be read, so the spec is missing in the list. {{ content.unclosed ? 'Its last line, “---”, is missing.' : 'Repair the lines between the two “---” at the top of the file.' }}</span>
+        <span>This spec has an invalid header and is not in the list. {{ content.unclosed ? 'The closing “---” line is missing.' : 'Fix the lines between the two “---” at the top of the file.' }}</span>
       </p>
     </div>
 
     <LoadState :of="file" failed="The spec could not be opened." :is-empty="(text) => !specText(text).body.trim()">
-      <template #empty><p class="spec-page__none">This spec has no text yet.</p></template>
+      <template #empty><p class="spec-page__none">No text yet.</p></template>
       <ReadingView :text="unreadable ? `\`\`\`\n${file.data.value}\n\`\`\`` : content.body" :path="path" :folder="folder" :archived="is('archived')" :above="unreadable ? undefined : content.above" />
     </LoadState>
   </PageFrame>

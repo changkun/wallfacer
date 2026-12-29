@@ -112,15 +112,15 @@ func (b *Board) lookupThreadStore(id string) *agentsession.ConversationStore {
 
 var (
 	failChatNotArchived = newFailure(http.StatusConflict, "chat_not_archived",
-		"Archive this chat before you delete it.")
+		"Archive this chat before deleting it.")
 	failChatArchived = newFailure(http.StatusConflict, "chat_archived",
-		"This chat is archived. Take it out of the archive first.")
+		"This chat is archived. Unarchive it first.")
 	failChatNameMissing = newFailure(http.StatusBadRequest, "chat_name_missing",
-		"A chat needs a name. Write one and try again.")
+		"Enter a name for the chat.")
 	failChatMessageGone = newFailure(http.StatusConflict, "chat_message_gone",
-		"The agent has this message already, or it was taken back.")
+		"This message was already sent or deleted.")
 	failChatChangeMissing = newFailure(http.StatusBadRequest, "chat_change_missing",
-		"The request names no change to the chat. Give it a name or one of the states archived, visible and active.")
+		"The request contains no change. Send a name, or one of the states archived, visible and active.")
 )
 
 // chatRefusal tells the person why something was not done to a chat.

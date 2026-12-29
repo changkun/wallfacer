@@ -8,7 +8,7 @@ export const MODELS: ServerConfig['models'] = [
     models: [{ id: 'opus', label: 'Opus' }, { id: 'sonnet', label: 'Sonnet' }, { id: 'claude-opus-4-6', label: 'Opus 4.6', older: true }],
   },
   {
-    account: 'openai', label: 'OpenAI', ready: false, missing: 'OpenAI is not connected. Sign in or add an API key in Settings > Models.', harnesses: ['codex'], reads: true,
+    account: 'openai', label: 'OpenAI', ready: false, missing: 'OpenAI is not connected. Sign in or add an API key in Settings › Models.', harnesses: ['codex'], reads: true,
     models: [{ id: 'gpt-5', label: 'GPT-5' }],
   },
   { account: 'cursor', label: 'Cursor', ready: true, harnesses: ['cursor'], reads: true, models: [] },

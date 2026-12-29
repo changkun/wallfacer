@@ -44,28 +44,28 @@ const saving = useAction(async () => {
 
 const dialog = useDialogStore();
 const mayLeave = () => !text.value.trim() || dialog.confirm({
-  title: 'Leave without saving?', message: 'The transcript is not kept.', confirmLabel: 'Leave', cancelLabel: 'Stay', danger: true,
+  title: 'Discard transcript?', message: 'The transcript is not saved.', confirmLabel: 'Discard', cancelLabel: 'Keep editing', danger: true,
 });
 const error = computed(() => reading.error.value || saving.error.value);
 </script>
 
 <template>
   <AppDialog
-    open size="wide" :title="to ? 'Add a transcript' : 'Paste a transcript'" description="Plain text, .vtt or .srt"
+    open size="wide" :title="to ? 'Add transcript' : 'New note from transcript'" description="Plain text, .vtt or .srt"
     :before-close="mayLeave" :initial-focus="() => field" @close="emit('close')"
   >
     <div class="transcript" @dragover.prevent @drop.prevent.stop="drop">
       <div v-if="!to" class="transcript__facts">
-        <label><span>Title</span><input v-model="title" type="text" class="field" placeholder="Such as Weekly planning" autocomplete="off"></label>
-        <label><span>When it was</span><input v-model="at" type="datetime-local" class="field"></label>
+        <label><span>Title</span><input v-model="title" type="text" class="field" placeholder="Weekly planning" autocomplete="off"></label>
+        <label><span>Date</span><input v-model="at" type="datetime-local" class="field"></label>
       </div>
-      <label><span>Transcript</span><textarea ref="field" v-model="text" class="field transcript__text" rows="12" placeholder="Anna: Good morning, everybody." spellcheck="false" /></label>
+      <label><span>Transcript</span><textarea ref="field" v-model="text" class="field transcript__text" rows="12" placeholder="Anna: Good morning, everyone." spellcheck="false" /></label>
       <p v-if="error" class="transcript__error" role="alert">{{ error }}</p>
     </div>
     <template #foot>
       <input ref="picker" type="file" hidden accept=".txt,.md,.vtt,.srt,text/plain,text/vtt" @change="pick">
-      <button type="button" class="btn ghost transcript__file" :disabled="reading.busy()" @click="picker!.click()">Choose a file…</button>
-      <button type="button" class="btn" :disabled="!text.trim() || saving.busy()" @click="saving.run()">{{ to ? 'Add the transcript' : 'Make a note' }}</button>
+      <button type="button" class="btn ghost transcript__file" :disabled="reading.busy()" @click="picker!.click()">Choose file…</button>
+      <button type="button" class="btn" :disabled="!text.trim() || saving.busy()" @click="saving.run()">{{ to ? 'Add transcript' : 'Create note' }}</button>
     </template>
   </AppDialog>
 </template>

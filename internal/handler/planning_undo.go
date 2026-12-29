@@ -19,13 +19,13 @@ import (
 
 var (
 	failChatNothingToUndo = newFailure(http.StatusConflict, "chat_nothing_to_undo",
-		"There is nothing left to undo in this chat.")
+		"There is nothing to undo in this chat.")
 	failChatUndoConflict = newFailure(http.StatusConflict, "chat_undo_conflict",
-		"This change cannot be undone, because its specs were changed again afterwards. Nothing was changed.")
+		"This change cannot be undone, because its specs have changed since.")
 	failChatUndoStashed = newFailure(http.StatusConflict, "chat_undo_edits_stashed",
-		"The change is undone, but your uncommitted edits to its specs did not fit. They are kept in the git stash.")
+		"The change is undone. Your uncommitted edits conflicted with it and are in the git stash.")
 	failChatNotUndone = newFailure(http.StatusInternalServerError, "chat_not_undone",
-		"The change could not be undone. The server log has the reason.")
+		"The change could not be undone. See the server log.")
 )
 
 //ts:export ChatUndoResult

@@ -82,7 +82,7 @@ describe('a proposed task', () => {
 
   it('can wait on the board', async () => {
     const { server } = await open({ 'POST /tasks': made() });
-    await press('Add to the board');
+    await press('Add to board');
     expect(row().textContent).toContain('Backlog');
     expect(server.sent('PATCH /tasks/t1')).toEqual([]);
   });
@@ -90,7 +90,7 @@ describe('a proposed task', () => {
   it('is offered again when it was not made, or was deleted', async () => {
     await open({ 'POST /tasks': new Refusal(500, 'The disk is full.') });
     await press('Start');
-    expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The task was not made. The disk is full.']);
+    expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The task was not created. The disk is full.']);
     expect(control('Start').hasAttribute('disabled')).toBe(false);
     useTaskStore().put(made());
     await settle();

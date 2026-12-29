@@ -18,7 +18,7 @@ const chosen = computed({
 const options = computed(() => {
   const listed = [
     ...(all.data.value?.flows ?? []).map((f) => ({ value: f.slug, label: f.name || f.slug, hint: inWords(f), group: 'Workflows' })),
-    ...(all.data.value?.agents ?? []).filter((a) => !a.every_task).map((a) => ({ value: alone(a.slug), label: a.title || a.slug, group: 'One agent' })),
+    ...(all.data.value?.agents ?? []).filter((a) => !a.every_task).map((a) => ({ value: alone(a.slug), label: a.title || a.slug, group: 'Single agent' })),
   ];
   return listed.some((o) => o.value === chosen.value) ? listed : [{ value: chosen.value, label: all.data.value ? nameOf(all.data.value, chosen.value) : '' }, ...listed];
 });

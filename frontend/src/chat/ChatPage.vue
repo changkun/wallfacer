@@ -47,7 +47,7 @@ watch(() => chats.open, (_, before) => {
   <template v-if="!narrow || talking">
     <ProjectInBar v-if="!barIsTight" />
     <InBar place="beside">
-      <button v-if="!listed && !narrow" type="button" class="icon-btn" aria-label="Show the chats" title="Show the chats" @click="pane.fold(false)"><AppIcon name="sidebar" /></button>
+      <button v-if="!listed && !narrow" type="button" class="icon-btn" aria-label="Show chats" title="Show chats" @click="pane.fold(false)"><AppIcon name="sidebar" /></button>
       <!-- A new chat has no name yet, and nothing can be done with it. A tight bar would show no word at all. -->
       <ChatTitle v-if="!isNew(chats.open)" :chat="chats.open" />
       <span v-else-if="barIsTight" class="chat-page__new">New chat</span>

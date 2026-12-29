@@ -29,7 +29,7 @@ const beginning = useAction(async (call: boolean) => {
   }
   asking.value = false;
   emit('begun', note);
-}, { failed: 'The recording did not begin.', inline: true });
+}, { failed: 'The recording did not start.', inline: true });
 
 async function press() {
   // Without anything to choose or to agree to, the press is enough.
@@ -44,7 +44,7 @@ function close() {
 <template>
   <button
     v-if="canRecord() && !note?.broken && note?.sound?.state !== 'recording'" type="button" class="btn" :class="quiet ? 'quiet' : 'ghost'" :disabled="recorder.state !== 'idle'"
-    :title="recorder.note ? 'This window records another note.' : undefined" @click="press"
+    :title="recorder.note ? 'Another note is being recorded.' : undefined" @click="press"
   ><AppIcon name="microphone" :size="14" /> Record</button>
   <RecordDialog v-if="asking" :agreed="agreed" :busy="beginning.busy()" :error="beginning.error.value" @close="close" @record="beginning.run" />
 </template>

@@ -1,19 +1,19 @@
-/** In a wide window one picture is shown, beside the list of all screens. */
+/** In a wide window one screen is open, beside the list of all. In a narrow one each opens below its name. */
 export function mountScreens(): void {
-  const stacked = matchMedia('(max-width: 1099px)');
+  const narrow = matchMedia('(max-width: 1099px)');
   const items = [...document.querySelectorAll<HTMLElement>('[data-screens] > li')];
-  // In a narrow one all pictures are there, and the names are only headings.
-  const settle = () => {
-    for (const item of items) item.querySelector('button')!.disabled = stacked.matches;
+  const show = (item: HTMLElement, open: boolean) => {
+    item.classList.toggle('open', open);
+    item.querySelector('h3 button')!.setAttribute('aria-expanded', String(open));
   };
-  stacked.addEventListener('change', settle);
-  settle();
+  const only = (item: HTMLElement) => items.forEach((other) => show(other, other === item));
   for (const item of items) {
     item.querySelector('h3 button')!.addEventListener('click', () => {
-      for (const other of items) {
-        other.classList.toggle('open', other === item);
-        other.querySelector('h3 button')!.setAttribute('aria-pressed', String(other === item));
-      }
+      if (narrow.matches) show(item, !item.classList.contains('open'));
+      else only(item);
     });
   }
+  narrow.addEventListener('change', () => {
+    if (!narrow.matches && items.length > 0) only(items.find((item) => item.classList.contains('open')) ?? items[0]);
+  });
 }

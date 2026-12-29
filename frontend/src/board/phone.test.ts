@@ -45,7 +45,7 @@ describe('the board on a phone', () => {
 
   it('keeps the filter and the button for a new task in the bar, and the rest in its menu', async () => {
     await show(Page, { pinia, at: '/board' });
-    expect([...bar().querySelectorAll('button, input')].map((e) => e.getAttribute('aria-label'))).toEqual(['Filter the tasks', 'New task', 'More actions']);
+    expect([...bar().querySelectorAll('button, input')].map((e) => e.getAttribute('aria-label'))).toEqual(['Filter tasks', 'New task', 'More actions']);
     await press('New task', bar());
     expect(useUiStore().newTask).toBe(true);
     await press('More actions');
@@ -58,7 +58,7 @@ describe('the board on a phone', () => {
     await show(Page, { pinia, at: '/board' });
     await press('More actions');
     await press('Automation: on');
-    expect(control('Submit').getAttribute('role')).toBe('switch');
+    expect(control('Merge finished work').getAttribute('role')).toBe('switch');
     await settle();
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await nextTick();

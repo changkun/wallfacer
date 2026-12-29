@@ -23,8 +23,8 @@ const day = useResource((signal) => call('GET /api/day', { signal }));
 useWhileSeen(day.reload, EVERY_MS);
 
 const groups = computed(() => ([
-  { name: 'Waits for you', icon: 'alert', items: day.data.value?.waiting ?? [] },
-  { name: 'To decide', icon: 'notes', items: day.data.value?.to_decide ?? [] },
+  { name: 'Waiting for you', icon: 'alert', items: day.data.value?.waiting ?? [] },
+  { name: 'Proposals', icon: 'notes', items: day.data.value?.to_decide ?? [] },
   { name: 'Merged since yesterday', icon: 'check', items: day.data.value?.landed ?? [] },
 ] as const).filter(({ items }) => items.length));
 /** The groups that are there as a whole. */
@@ -41,7 +41,7 @@ const opening = useAction(useOpenPage(), { failed: 'The page was not opened.' })
 <template>
   <!-- The agenda beside it says that the page is loading. -->
   <aside v-if="day.error.value || groups.length || unread.length" class="for-you" aria-label="For you">
-    <LoadState :of="day" failed="What waits for you could not be loaded.">
+    <LoadState :of="day" failed="Your items could not be loaded.">
       <section v-for="{ name, icon, items } in groups" :key="name" :aria-label="name">
         <h2 class="for-you__name">{{ name }} <span>{{ items.length }}</span></h2>
         <ul class="for-you__list">
@@ -57,7 +57,7 @@ const opening = useAction(useOpenPage(), { failed: 'The page was not opened.' })
         <button v-if="shown(name, items).length < items.length" type="button" class="btn quiet" @click="whole.push(name)">Show all {{ items.length }}</button>
       </section>
       <p v-if="unread.length" class="for-you__unread" role="status">
-        <AppIcon name="alert" :size="13" /> <span>What waits for you in {{ unread.join(', ') }} could not be read.</span>
+        <AppIcon name="alert" :size="13" /> <span>Items from {{ unread.join(', ') }} could not be loaded.</span>
       </p>
     </LoadState>
   </aside>

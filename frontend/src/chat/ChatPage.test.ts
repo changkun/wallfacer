@@ -37,7 +37,7 @@ describe('the list beside the chat', () => {
     await show(ChatPage, { pinia });
     await drag(248, 60);
     expect(list()).toBeNull();
-    await press('Show the chats');
+    await press('Show chats');
     expect(edge().getAttribute('aria-valuenow')).toBe('248');
   });
 

@@ -23,8 +23,8 @@ const flows: Flow[] = [
   { slug: 'crew', name: 'Crew', builtin: true, dynamic: true, topology: 'supervised', steps: [] },
 ];
 const says = () => document.body.textContent!.replace(/\s+/g, ' ');
-const prompt = () => field('What the agent should do');
-const FILES = 'Files that go with the text';
+const prompt = () => field('Prompt');
+const FILES = 'Files to attach';
 const options = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')];
 
 describe('a new task', () => {
@@ -35,7 +35,7 @@ describe('a new task', () => {
     const s = server();
     await open();
     await fill(prompt(), 'Greet');
-    const tag = document.querySelector<HTMLInputElement>('[aria-label="Add a tag"]')!;
+    const tag = document.querySelector<HTMLInputElement>('[aria-label="Add tag"]')!;
     await fill(tag, 'ui, docs');
     tag.dispatchEvent(new Event('blur'));
     await press(/^More options/);
@@ -56,7 +56,7 @@ describe('a new task', () => {
     server();
     await open();
     await fill(prompt(), '/f');
-    expect(options().map((o) => o.textContent)).toEqual(['/fix Fix a bug, with a test']);
+    expect(options().map((o) => o.textContent)).toEqual(['/fix Fix a bug with a test']);
     await key(prompt(), 'Enter');
     expect(selectedIn(prompt())).toBe('what goes wrong, and what should happen');
     expect(textIn(prompt())).toMatch(/^Fix this bug: what goes wrong, and what should happen\. Find the cause/);
@@ -98,7 +98,7 @@ describe('a new task', () => {
     await press('Workflow');
     expect(document.querySelector('[role="listbox"]')!.textContent).not.toContain('Title');
     await press(/^Pathfinder/);
-    await press('Add the task');
+    await press('Add task');
     expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', flow: 'agent/scout' }]);
   });
 
@@ -108,7 +108,7 @@ describe('a new task', () => {
     const task = useNewTaskStore();
     task.form.tags = ['ui'];
     await settle();
-    const tag = document.querySelector<HTMLInputElement>('[aria-label="Add a tag"]')!;
+    const tag = document.querySelector<HTMLInputElement>('[aria-label="Add tag"]')!;
     await key(tag, 'Backspace', { isComposing: true });
     expect(task.form.tags).toEqual(['ui']);
     await fill(tag, 'jie');
@@ -120,8 +120,8 @@ describe('a new task', () => {
     server({ 'POST /tasks': new Refusal(400, 'The model is not known.') });
     await open();
     await fill(prompt(), 'Greet');
-    await press('Add the task');
-    expect(alerts().join()).toContain('Nothing was added. The model is not known.');
+    await press('Add task');
+    expect(alerts().join()).toContain('The task was not added. The model is not known.');
     expect(closed).toBe(0);
     await press('Close');
     expect(useNewTaskStore().form.prompt).toBe('Greet');
@@ -146,7 +146,7 @@ describe('a new task', () => {
     expect(listed(FILES)).toEqual([]);
     openWorkspace('one');
     await settle();
-    await press('Add the task');
+    await press('Add task');
     expect(s.sent('POST /tasks')).toEqual([{ prompt: 'As in the picture', files: ['f1'] }]);
     expect(localStorage.getItem('wallfacer-new-task-files:one')).toBeNull();
   });
@@ -158,7 +158,7 @@ describe('a new task', () => {
     await fill(prompt(), 'Greet');
     await drop(prompt(), { files: [aFile('a.txt')] });
     await key(prompt(), 'Enter', { metaKey: true });
-    expect(control('Add the task').title).toBe('A file is still being added.');
+    expect(control('Add task').title).toBe('A file is still uploading.');
     give(aKept('f1', 'a.txt'));
     await settle();
     await key(prompt(), 'Enter', { metaKey: true });
@@ -172,7 +172,7 @@ describe('a new task', () => {
     const split = document.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     split.click();
     await settle();
-    expect(says()).toContain('Make 2 tasks, one for each paragraph');
+    expect(says()).toContain('Create 2 tasks, one per paragraph');
     await press('Add 2 tasks');
     expect(s.sent('POST /tasks/batch')).toEqual([{ tasks: [{ prompt: 'One' }, { prompt: 'Two' }] }]);
   });
@@ -201,11 +201,11 @@ describe('a new task', () => {
     const s = server();
     await open();
     await fill(prompt(), 'Greet');
-    await press('When it starts');
+    await press('Start');
     options().find((o) => o.textContent!.includes('At a set time'))!.click();
     await settle();
     await fill(field('Date and time'), '2027-01-04T09:30');
-    await press('Add the task');
+    await press('Add task');
     expect(s.sent('POST /tasks')).toMatchObject([{ prompt: 'Greet', scheduled_at: new Date('2027-01-04T09:30').toISOString() }]);
   });
 
@@ -218,7 +218,7 @@ describe('a new task', () => {
     expect(options().map((o) => o.textContent!.trim())).toEqual(['SecondIn progress', 'FirstBacklog']);
     options()[1].click();
     await settle();
-    await press('Add the task');
+    await press('Add task');
     expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', depends_on: ['a'] }]);
   });
 });
@@ -258,14 +258,14 @@ describe('a task in the backlog', () => {
       await fill(prompt(), 'Wave');
       await press('Save');
       expect(brought.mock.contexts.map((e) => (e as Element).getAttribute('aria-label'))).toEqual(['The task was changed elsewhere']);
-      expect(says()).toContain('This task was changed elsewhere while you wrote.');
+      expect(says()).toContain('This task was changed elsewhere.');
       expect(says()).toContain('Greet in Latin');
       expect((control('Save') as HTMLButtonElement).disabled).toBe(true);
       expect(textIn(prompt())).toBe('Wave');
       await key(prompt(), 'Enter', { metaKey: true });
       expect(s.sent('PATCH /tasks/a')).toHaveLength(1);
       expect(closed).toBe(0);
-      await press('Keep what I typed');
+      await press('Keep mine');
       expect(s.sent('PATCH /tasks/a').at(-1)).toEqual({ prompt: 'Wave', was: { prompt: 'Greet in Latin' } });
       expect(closed).toBe(1);
     });
@@ -275,7 +275,7 @@ describe('a task in the backlog', () => {
       await open();
       await fill(prompt(), 'Wave');
       await press('Save');
-      await press('Take the other text');
+      await press('Use the other');
       expect(textIn(prompt())).toBe('Greet in Latin');
       expect(says()).not.toContain('changed elsewhere');
       expect((control('Save') as HTMLButtonElement).disabled).toBe(true);
@@ -289,10 +289,10 @@ describe('a task in the backlog', () => {
       const s = changed({ prompt: 'Greet', criteria: 'It speaks Latin' });
       await open();
       await fill(prompt(), 'Wave');
-      await fill(field('What a test should check'), 'It waves');
+      await fill(field('Requirements'), 'It waves');
       await press('Save');
       expect(says()).toContain('It speaks Latin');
-      await press('Take the other text');
+      await press('Use the other');
       expect(textIn(prompt())).toBe('Wave');
       await press('Save');
       expect(s.sent('PATCH /tasks/a').at(-1)).toEqual({ prompt: 'Wave', was: { prompt: 'Greet' } });
@@ -316,11 +316,11 @@ describe('a task in the backlog', () => {
     await open();
     await fill(prompt(), 'Wave');
     await press('Close');
-    expect(says()).toContain('Leave without saving?');
-    await press('Go on writing');
+    expect(says()).toContain('Discard changes?');
+    await press('Keep editing');
     expect(closed).toBe(0);
     await press('Close');
-    await press('Leave');
+    await press('Discard');
     expect(closed).toBe(1);
   });
 
@@ -329,7 +329,7 @@ describe('a task in the backlog', () => {
     await open();
     await fill(prompt(), 'Wave');
     await press('Save');
-    expect(alerts().join()).toContain('The task was not changed. It has left the backlog.');
+    expect(alerts().join()).toContain('The task was not saved. It has left the backlog.');
     expect(closed).toBe(0);
   });
 });

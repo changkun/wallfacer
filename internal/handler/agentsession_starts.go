@@ -23,22 +23,45 @@ const startsWithin = 2 * time.Second
 
 // GetChatStarts lists the ways to begin a chat that fit the folders or, with ?spec=, the spec.
 func (b *Board) GetChatStarts(w http.ResponseWriter, r *http.Request) {
+	about, ok := b.specOfRequest(w, r)
+	switch {
+	case !ok:
+	case about == nil:
+		reply.JSON(w, http.StatusOK, b.commandRegistry.Starts(b.whatIsThere(r.Context())))
+	default:
+		reply.JSON(w, http.StatusOK, b.commandRegistry.StartsAbout(about))
+	}
+}
+
+// GetAgentCommands lists the slash commands or, with ?spec=, those that fit the spec.
+func (b *Board) GetAgentCommands(w http.ResponseWriter, r *http.Request) {
+	about, ok := b.specOfRequest(w, r)
+	switch {
+	case !ok:
+	case about == nil:
+		reply.JSON(w, http.StatusOK, b.commandRegistry.Commands())
+	default:
+		reply.JSON(w, http.StatusOK, b.commandRegistry.CommandsAbout(about))
+	}
+}
+
+// specOfRequest returns the spec that ?spec= names, or nil without one. When there is no such
+// spec the request is answered, with false.
+func (b *Board) specOfRequest(w http.ResponseWriter, r *http.Request) (*spec.Spec, bool) {
 	about := r.URL.Query().Get("spec")
 	if about == "" {
-		reply.JSON(w, http.StatusOK, b.commandRegistry.Starts(b.whatIsThere(r.Context())))
-		return
+		return nil, true
 	}
 	file, found := spec.Find(b.Folders(), about)
 	if !found {
 		fail(w, r, failSpecNotFound, nil)
-		return
+		return nil, false
 	}
 	s, err := file.Read()
 	if err != nil { // the chat can be about how it is repaired
-		reply.JSON(w, http.StatusOK, b.commandRegistry.StartsAbout(""))
-		return
+		return &spec.Spec{}, true
 	}
-	reply.JSON(w, http.StatusOK, b.commandRegistry.StartsAbout(s.Status))
+	return s, true
 }
 
 func (b *Board) whatIsThere(ctx context.Context) agentsession.Folders {

@@ -18,7 +18,7 @@ const done = computed(() => (props.of.id === 'done' ? props.of.shown.flatMap((c)
 const archiving = useAction(
   async () => (await call('POST /tasks/archive-done', { body: { ids: done.value.map((t) => t.id) } })).archived,
   {
-    failed: 'Not all tasks were archived.',
+    failed: 'Some tasks were not archived.',
     done: (ids) => (ids.length ? `${plural(ids.length, 'task')} archived.` : ''),
     undo: async (ids) => { await call('POST /tasks/unarchive', { body: { ids } }); },
   },
@@ -26,8 +26,8 @@ const archiving = useAction(
 </script>
 
 <template>
-  <span v-if="limit" class="group-limit" title="How many tasks may run at the same time in this workspace">at most {{ limit }}</span>
-  <button v-if="done.length" type="button" class="btn quiet" :disabled="archiving.busy()" title="Take the tasks shown here off the board" @click="archiving.run()">{{ board.filtered ? 'Archive these' : 'Archive all' }}</button>
+  <span v-if="limit" class="group-limit" title="Tasks that can run at the same time in this workspace">max {{ limit }}</span>
+  <button v-if="done.length" type="button" class="btn quiet" :disabled="archiving.busy()" title="Move these tasks to the archive" @click="archiving.run()">{{ board.filtered ? 'Archive shown' : 'Archive all' }}</button>
 </template>
 
 <style scoped>

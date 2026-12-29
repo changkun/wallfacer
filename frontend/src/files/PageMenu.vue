@@ -32,7 +32,7 @@ const deleting = useAction(async (page: PageFile) => {
 async function remove() {
   const page = props.of;
   const sure = await dialog.confirm({
-    title: 'Delete this page?', message: `“${pages.nameOf(page)}” is deleted. This cannot be undone.`, confirmLabel: 'Delete page', danger: true,
+    title: 'Delete this page?', message: `“${pages.nameOf(page)}” will be permanently deleted.`, confirmLabel: 'Delete page', danger: true,
   });
   if (sure) void deleting.run(page);
 }

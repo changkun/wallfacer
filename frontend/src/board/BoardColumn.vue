@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // A column of a board: its head and its cards, which are the slot. One with nothing in it is a
 // narrow strip, which opens with a press and in which a dropped card can land.
-import type { Column, Head } from './columns';
-import GroupHead from './GroupHead.vue';
+import GroupHead from '../ui/GroupHead.vue';
+import type { Group } from '../ui/groups';
 
-defineProps<{ of: Head & Column<unknown>; filtered: boolean; folded: boolean; spent?: string }>();
+defineProps<{ of: Group<unknown>; filtered: boolean; folded: boolean; spent?: string }>();
 const emit = defineEmits<{ open: [] }>();
 </script>
 

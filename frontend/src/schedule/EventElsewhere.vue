@@ -8,13 +8,13 @@ import AppIcon from '../ui/AppIcon.vue';
 const props = defineProps<{ event: PlannedEvent; calendar?: Calendar }>();
 
 // An event of a Mac can lead to any page.
-const place = computed(() => (/^https:\/\/(www|calendar)\.google\.com\//.test(props.event.link ?? '') ? 'Open in Google Calendar' : 'Open its page'));
+const place = computed(() => (/^https:\/\/(www|calendar)\.google\.com\//.test(props.event.link ?? '') ? 'Open in Google Calendar' : 'Open link'));
 </script>
 
 <template>
   <div v-if="event.fixed || event.link || calendar?.only_read" class="event-elsewhere">
     <p v-if="event.fixed">{{ EVENT_FIXED[event.fixed] }}</p>
-    <p v-else-if="calendar?.only_read">This calendar is only read. <RouterLink class="link" to="/settings?tab=calendars">Allow changes…</RouterLink></p>
+    <p v-else-if="calendar?.only_read">Read-only calendar. <RouterLink class="link" to="/settings?tab=calendars">Allow changes…</RouterLink></p>
     <a v-if="event.link" class="btn ghost" :href="event.link" target="_blank" rel="noopener noreferrer">{{ place }} <AppIcon name="external" :size="14" /></a>
   </div>
 </template>

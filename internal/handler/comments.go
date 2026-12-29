@@ -27,29 +27,29 @@ var (
 	failCommentEmpty = newFailure(http.StatusBadRequest, "comment_empty",
 		"Enter a comment.")
 	failCommentFolder = newFailure(http.StatusConflict, "comment_folder_gone",
-		"The repository of this file is not here any more. Reload the page.")
+		"The repository of this file no longer exists. Reload the page.")
 	failCommentNotFound = newFailure(http.StatusNotFound, "comment_not_found",
-		"This comment does not exist any more. Reload the page.")
+		"This comment no longer exists. Reload the page.")
 	failCommentSent = newFailure(http.StatusConflict, "comment_sent",
-		"An agent has this comment already. Write an answer below it instead.")
+		"This comment was already sent to an agent. Reply to it instead.")
 	failCommentShared = newFailure(http.StatusConflict, "comment_shared",
-		"Others have seen this comment already. Write an answer below it instead.")
+		"This comment is already shared. Reply to it instead.")
 	failCommentTooLong = newFailure(http.StatusBadRequest, "comment_too_long",
-		"A comment can have 20,000 characters. Shorten it, or put the rest into another one.")
+		"A comment can have up to 20,000 characters.")
 	failCommentLines = newFailure(http.StatusBadRequest, "comment_lines_too_long",
-		"The comment is on too much text to share it with your team. Choose fewer lines.")
+		"The selection is too long to share with your team. Choose fewer lines.")
 	failCommentThreadFull = newFailure(http.StatusConflict, "comment_thread_full",
-		"There is no room for this in the thread. Begin another one on the same lines.")
+		"This thread is full. Start another one on the same lines.")
 	failCommentsNotRead = newFailure(http.StatusInternalServerError, "comments_not_read",
-		"The comments could not be read. The details say why.")
+		"The comments could not be loaded.")
 	failCommentNotSaved = newFailure(http.StatusInternalServerError, "comment_not_saved",
-		"The comment could not be saved. The details say why.")
+		"The comment could not be saved.")
 	failCommentsUnavailable = newFailure(http.StatusServiceUnavailable, "comments_unavailable",
-		"There is no connection to the server where your team keeps its comments. In Plan, the line below a spec says why.")
+		"No connection to the team server.")
 	failCommentNotSent = newFailure(http.StatusBadGateway, "comment_not_sent",
-		"The comment could not be sent to your team. Wait a moment, then try again.")
+		"The comment could not be sent to your team. Try again in a moment.")
 	failCommentNotConfirmed = newFailure(http.StatusGatewayTimeout, "comment_not_confirmed",
-		"The server of your team did not confirm the comment. Look whether it is there before you write it again.")
+		"The team server did not confirm the comment. Check whether it arrived before sending it again.")
 )
 
 // failComment answers a request that changes a comment.

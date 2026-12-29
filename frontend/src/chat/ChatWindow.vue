@@ -12,6 +12,7 @@ import { useWindowChat } from './about';
 import { useChatStore } from './chats';
 import ChatTitle from './ChatTitle.vue';
 import { useChatWindowStore } from './chatWindow';
+import { isNewSpec, NEW_SPEC, wordsOf } from './commands';
 import ConversationView from './ConversationView.vue';
 import { useChatPrefs } from './prefs';
 import { useSubjectStore, withSubject, type Subject } from './subject';
@@ -25,7 +26,7 @@ const prefs = useChatPrefs();
 const toasts = useToastStore();
 const chatWindow = useChatWindowStore();
 const { style, drag, movable } = useWindowFrame();
-const { key, choose, forSaying } = useWindowChat();
+const { key, choose, onOpened, forSaying } = useWindowChat();
 const visible = computed(() => chatWindow.open && !chatWindow.pageHasChat);
 
 // Opened by a press or a key, the window takes the focus and gives it back.
@@ -48,8 +49,15 @@ function onEscape(e: KeyboardEvent) {
   chatWindow.show(false);
 }
 
-// Another screen has something to say. Which chat it belongs in is known once the list is there.
-watch([() => chatWindow.outbox.length, () => !!chats.list.data.value || !!chats.list.error.value], async ([waiting, ready]) => {
+// Which chat belongs to what is known once the list is there.
+const listed = computed(() => !!chats.list.data.value || !!chats.list.error.value);
+watch([() => chatWindow.opened, listed], ([opened, ready]) => {
+  if (!opened || !ready) return;
+  chatWindow.opened = false;
+  onOpened();
+}, { immediate: true });
+// Another screen has something to say.
+watch([() => chatWindow.outbox.length, listed], async ([waiting, ready]) => {
   if (!waiting || !ready) return;
   for (const text of chatWindow.outbox.splice(0)) {
     const { key: to, spec } = forSaying();
@@ -61,13 +69,18 @@ watch([() => chatWindow.outbox.length, () => !!chats.list.data.value || !!chats.
   }
 }, { immediate: true });
 
+/** Two messages in one. The command of the second holds for both, and stands first or it would not be one. */
+function together(first: string, then: string): string {
+  const words = [wordsOf(first).trimEnd(), wordsOf(then)].filter(Boolean).join('\n\n');
+  return isNewSpec(then) ? NEW_SPEC + words : words;
+}
 // Another screen has begun a message. What the person has not sent yet stands before it.
 watch(() => chatWindow.begun, async (begun) => {
   if (!begun) return;
   chatWindow.begun = null;
   choose(NEW);
   const { text, files } = chats.kept(NEW);
-  chats.keep(NEW, { text: text.trim() ? `${text.trimEnd()}\n\n${begun.text}` : begun.text, files: [...files, ...begun.files ?? []] });
+  chats.keep(NEW, { text: together(text, begun.text), files: [...files, ...begun.files ?? []] });
   await nextTick();
   talk.value?.focus();
 }, { immediate: true, flush: 'post' });
@@ -78,7 +91,7 @@ const keeping = useAction(async (to: string, it: Subject) => {
   const { text, files } = await withSubject({ text: '' }, it);
   const { text: written, files: chosen } = chats.kept(to);
   chats.keep(to, { text: [written.trimEnd(), text].filter(Boolean).join('\n\n'), files: [...chosen, ...files] });
-}, { failed: 'What was attached is not with the message any more.' });
+}, { failed: 'The attachment was not added to the message.' });
 watch(() => subject.left, (it) => {
   const { text, files } = chats.kept(key.value);
   if (it && (text.trim() || files.length)) void keeping.run(key.value, it);
@@ -89,7 +102,7 @@ watch(() => subject.left, (it) => {
   <section class="chat-window" :style="style" aria-label="Chat" @keydown.esc="onEscape">
     <header class="chat-window-header frost" :class="{ movable }" @pointerdown.self="drag($event, '')">
       <ChatTitle :chat="key" switcher @choose="choose" @pointerdown.self="drag($event, '')" />
-      <button type="button" class="icon-btn sm" aria-label="Close the chat" :title="`Close the chat (${hint('chat')})`" @click="chatWindow.show(false)">
+      <button type="button" class="icon-btn sm" aria-label="Close chat" :title="`Close chat (${hint('chat')})`" @click="chatWindow.show(false)">
         <AppIcon name="close" />
       </button>
     </header>

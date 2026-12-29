@@ -8,7 +8,7 @@ package agents
 var Implementation = Role{
 	Slug:         "impl",
 	Title:        "Implementation",
-	Description:  "Does the work that the task asks for, in the working copy of the task.",
+	Description:  "Works on the task in its working copy.",
 	Icon:         "code",
 	Capabilities: []string{CapWorkspaceWrite, CapBoardContext},
 	Multiturn:    true,
@@ -19,7 +19,7 @@ var Implementation = Role{
 var Testing = Role{
 	Slug:         "test",
 	Title:        "Testing",
-	Description:  "Checks the result of a task and says whether it passes.",
+	Description:  "Tests the result of a task: passed or failed.",
 	Icon:         "test",
 	Capabilities: []string{CapWorkspaceWrite, CapBoardContext},
 	Multiturn:    true,

@@ -41,11 +41,11 @@ function onKeydown(e: KeyboardEvent) {
   <div class="field chips-field">
     <span v-for="tag in modelValue" :key="tag" class="chip">
       <span class="chip__text">{{ tag }}</span>
-      <button type="button" class="reach chip__remove" :aria-label="`Remove the tag ${tag}`" @click="emit('update:modelValue', modelValue.filter((t) => t !== tag))"><AppIcon name="close" :size="11" /></button>
+      <button type="button" class="reach chip__remove" :aria-label="`Remove tag ${tag}`" @click="emit('update:modelValue', modelValue.filter((t) => t !== tag))"><AppIcon name="close" :size="11" /></button>
     </span>
     <!-- A tag still being typed when the form is sent counts. -->
     <input
-      v-model="text" type="text" class="chips-field__input" aria-label="Add a tag" :placeholder="modelValue.length ? '' : 'ui, docs, …'"
+      v-model="text" type="text" class="chips-field__input" aria-label="Add tag" :placeholder="modelValue.length ? '' : 'ui, docs, …'"
       autocomplete="off" @input="onInput" @keydown="onKeydown" @blur="finish"
     >
   </div>

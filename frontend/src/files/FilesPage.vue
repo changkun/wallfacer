@@ -91,8 +91,8 @@ useSubject(() => {
     <PaneRail class="files__rail" :pane="pane" />
     <main class="files__open">
       <FileEditor v-for="tab in tabs.tabs" v-show="tabs.activeId === tab.path" :key="tab.path" :path="tab.path" :on-top="opened && tabs.activeId === tab.path" />
-      <p v-if="asked && !named" class="files__none" role="alert">{{ asked }} is not in a folder of this workspace.</p>
-      <p v-else-if="!tabs.tabs.length" class="files__none">Choose a file to read or change it.</p>
+      <p v-if="asked && !named" class="files__none" role="alert">{{ asked }} is not in this workspace.</p>
+      <p v-else-if="!tabs.tabs.length" class="files__none">No file open.</p>
     </main>
   </div>
 </template>

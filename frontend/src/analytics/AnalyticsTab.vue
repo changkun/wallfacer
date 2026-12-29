@@ -34,10 +34,10 @@ const change = (to: { view: string } | { days: string }) => router.replace({ que
 </script>
 
 <template>
-  <p v-if="!workspace.id" class="card analytics__none">Open a workspace to see what its agents cost.</p>
+  <p v-if="!workspace.id" class="card analytics__none">Open a workspace to see its costs.</p>
   <div v-else class="analytics">
     <div class="analytics__choices">
-      <AppSegments label="Figures" :options="VIEWS" :model-value="view" @update:model-value="change({ view: $event })" />
+      <AppSegments label="Analytics" :options="VIEWS" :model-value="view" @update:model-value="change({ view: $event })" />
       <AppSelect :model-value="days" :options="periods" aria-label="Period" @update:model-value="change({ days: String($event) })" />
     </div>
     <CostTab v-if="view === 'cost'" :days="days" />

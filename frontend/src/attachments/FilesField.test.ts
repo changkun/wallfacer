@@ -8,7 +8,7 @@ import FilesField from './FilesField.vue';
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); });
 
-const LABEL = 'Files that go with the text';
+const LABEL = 'Files to attach';
 const text = () => field('Text');
 const large = (name: string) => Object.defineProperty(aFile(name), 'size', { value: 30 * 1024 * 1024 });
 
@@ -72,10 +72,10 @@ describe('files for an agent', () => {
     const s = serve(keeping());
     await open();
     await drop(text(), { files: [large('film.mov'), aFile('a.txt'), aFile('src')], folders: ['src'] });
-    expect(alerts()).toEqual(['A folder cannot be added. Add the files in it. “film.mov” has 30 MB, and a file can have 25 MB at most.']);
+    expect(alerts()).toEqual(['A folder cannot be added. Add the files in it. “film.mov” is 30 MB. The limit is 25 MB per file.']);
     expect(listed(LABEL)).toEqual(['a.txt']);
     await drop(text(), { files: Array.from({ length: 20 }, (_, i) => aFile(`${i}.txt`)) });
-    expect(alerts()).toEqual(['At most 20 files can go with one text, and 21 files would.']);
+    expect(alerts()).toEqual(['You can attach up to 20 files.']);
     expect(s.calls).toHaveLength(1);
     await press('Remove a.txt');
     expect(alerts()).toEqual([]);
@@ -110,6 +110,6 @@ describe('files for an agent', () => {
     expect(await drop(document.body, { files: [aFile('a.txt')] })).toBe(false);
     expect(await drop(document.body, { text: 'words' })).toBe(true);
     expect(s.calls).toEqual([]);
-    expect(control('Add files')).toBeTruthy();
+    expect(control('Attach files')).toBeTruthy();
   });
 });

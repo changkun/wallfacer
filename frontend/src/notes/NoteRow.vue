@@ -2,7 +2,7 @@
 // A note in the list: its name, its first sentence and its people, and what is left to do.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
-import { time } from '../lib/format';
+import { plural, time } from '../lib/format';
 import { noteLink } from '../lib/links';
 import { plainText } from '../lib/plainText';
 import { useProjectsStore } from '../projects/projects';
@@ -23,9 +23,9 @@ const about = computed(() => [projects.nameBeside(props.note.project), sharedBy(
     <RouterLink class="note-row" :to="noteLink(note.id)">
       <span class="note-row__title">{{ note.name }}</span>
       <span class="note-row__state">
-        <template v-if="note.state === 'writing'"><AppIcon name="spinner" :size="12" /> Is written up</template>
-        <template v-else-if="note.state === 'failed'">Not written up</template>
-        <template v-else-if="note.open">{{ note.open }} to do</template>
+        <template v-if="note.state === 'writing'"><AppIcon name="spinner" :size="12" /> Summarizing</template>
+        <template v-else-if="note.state === 'failed'">Not summarized</template>
+        <template v-else-if="note.open">{{ plural(note.open, 'proposal') }}</template>
       </span>
       <span class="note-row__time">{{ time(note.at) }}</span>
       <span v-if="about" class="note-row__about">{{ about }}</span>

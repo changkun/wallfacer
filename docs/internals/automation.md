@@ -55,7 +55,7 @@ A task whose agent waits for an answer is not finished. The watchers for tests, 
 
 ### What the Host Says
 
-The host watcher does by itself what a person does with "Fix it" and "Send to the agent" on the shipping page, through the same functions (`repair` and `tellOf` in `internal/handler/shipping_tell.go`). `repair` is the switch for checks that failed and for conflicts, `revise` the one for reviews.
+The host watcher does by itself what a person does with "Fix it" and "Send to agent" on the shipping page, through the same functions (`repair` and `tellOf` in `internal/handler/shipping_tell.go`). `repair` is the switch for checks that failed and for conflicts, `revise` the one for reviews.
 
 - **Each piece of news is sent once.** Its name, such as `checks:<commit>` or `review:<id>`, is stored in the `told` list of the task together with the message, so neither a restart nor a press sends it again.
 - **A review by somebody who may not write to the repository is never sent.** Its text could tell the agent to do anything. The person can send it with a press.
@@ -97,6 +97,8 @@ Auto-submit commits a waiting task when one of these holds:
 - It was never tested, its agent ended normally, and auto-test is off.
 
 In addition, the working copies must exist. Those of repositories with a remote must be level with their target branch and free of conflicts, and no fetch may have failed in the last five minutes, because the comparison would be out of date.
+
+Work with a requirement that was not checked (`Evidence.NotChecked`) is never accepted by automation, whatever a test or a review has found, and also when both are off. Only a person can. The number is right for every task that waits: the store counts anew when a task begins to wait, when the text of one that waits is changed, and when a task of an earlier version is loaded (`countEvidence`). So a requirement counts as not checked also when no agent has handed in any [evidence](task-lifecycle.md#evidence). A task without a requirement, neither given nor listed by its agent, is not held up by this.
 
 ## Review
 

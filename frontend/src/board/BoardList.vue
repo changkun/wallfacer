@@ -4,14 +4,14 @@ import { computed, ref } from 'vue';
 import { useUiStore } from '../stores/ui';
 import AppIcon from '../ui/AppIcon.vue';
 import { barIsTight } from '../ui/bar';
+import GroupHead from '../ui/GroupHead.vue';
+import { useTurned } from '../ui/groups';
 import { useGlide } from '../ui/motion';
 import { hint } from '../ui/shortcuts';
 import ArchivedTasks from './ArchivedTasks.vue';
 import { useBoardStore } from './board';
 import BoardCards from './BoardCards.vue';
 import GroupControls from './GroupControls.vue';
-import GroupHead from './GroupHead.vue';
-import type { Group } from './grouping';
 import type { Parts } from './parts';
 import { spentOn } from './spent';
 
@@ -23,8 +23,7 @@ const { groups, group } = props.parts.grouping;
 const byStatus = computed(() => group.value === 'status');
 /** A task is added to the backlog and dropped into what is at work, so both have their heads also with nothing in them. */
 const shown = computed(() => groups.value.filter((g) => g.all.length || board.view.empty || (byStatus.value && ['backlog', 'progress'].includes(g.id))));
-const closed = ref(new Set<string>());
-const toggle = ({ id }: Group) => { if (!closed.value.delete(id)) closed.value.add(id); };
+const { turned: closed, turn } = useTurned();
 
 const root = ref<HTMLElement | null>(null);
 const glide = useGlide(root, 'task', () => groups.value.map((g) => g.shown.map((c) => c.id).join()).join('|'));
@@ -35,7 +34,7 @@ const parts = { ...props.parts, placed: glide.placed };
   <div ref="root" class="board-list" data-board-column>
     <section v-for="g in shown" :key="g.id" class="board-list__group" :class="{ 'board-list__group--headed': group !== 'none' }" :aria-label="g.name">
       <header v-if="group !== 'none'" class="board-list__head frost">
-        <button type="button" class="board-list__toggle" :aria-expanded="!closed.has(g.id)" @click="toggle(g)">
+        <button type="button" class="board-list__toggle" :aria-expanded="!closed.has(g.id)" @click="turn(g.id)">
           <AppIcon :name="closed.has(g.id) ? 'chevron-right' : 'chevron-down'" :size="13" /><GroupHead :of="g" :filtered="board.filtered" :spent="spentOn(g.shown)" />
         </button>
         <GroupControls :of="g" />

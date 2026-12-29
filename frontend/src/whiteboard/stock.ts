@@ -84,7 +84,7 @@ export function openStock(excalidraw: Excalidraw, api: () => ExcalidrawImperativ
     remove: (id) => replace(items.value.filter((i) => i.id !== id)),
     async addFile(file) {
       let added: LibraryItems;
-      try { added = await excalidraw.loadLibraryFromBlob(file, 'unpublished'); } catch { throw new Error(`“${file.name}” is not a library of Excalidraw.`); }
+      try { added = await excalidraw.loadLibraryFromBlob(file, 'unpublished'); } catch { throw new Error(`“${file.name}” is not an Excalidraw library.`); }
       await replace(excalidraw.mergeLibraryItems(items.value, added));
     },
     dropped: ({ id, elements }) => ({

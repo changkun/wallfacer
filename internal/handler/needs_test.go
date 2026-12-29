@@ -66,20 +66,20 @@ func TestNeeds_WhyATaskWaits(t *testing.T) {
 		becomes func(ctx context.Context, s *store.Store, id uuid.UUID) error
 		why     string // and what to do; empty when the person is told nothing
 	}{
-		"waits":  {status: store.TaskStatusWaiting, why: "The task waits for you. Read what its agent says"},
-		"failed": {status: store.TaskStatusFailed, why: "The task failed. See why and run it again"},
+		"waits":  {status: store.TaskStatusWaiting, why: "Waiting for you. Read the agent's answer"},
+		"failed": {status: store.TaskStatusFailed, why: "The task failed. See why, then retry it"},
 		"runs":   {status: store.TaskStatusInProgress},
 		"done":   {status: store.TaskStatusDone},
 		"test did not pass": {status: store.TaskStatusWaiting, why: "The test did not pass. Have the agent fix it, or accept the work", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
 			return s.UpdateTaskTestRun(ctx, id, false, "fail")
 		}},
-		"the agent hung": {status: store.TaskStatusWaiting, why: "The agent did not respond and was ended. Write to it to go on", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
+		"the agent hung": {status: store.TaskStatusWaiting, why: "The agent did not respond and was stopped. Send it a message to continue", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
 			return s.SetTaskFailureCategory(ctx, id, store.FailureCategorySilent)
 		}},
-		"review found faults": {status: store.TaskStatusWaiting, why: "The review found faults. Have the agent fix them, or accept the work", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
+		"review found faults": {status: store.TaskStatusWaiting, why: "The review found problems. Have the agent fix them, or accept the work", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
 			return s.UpdateTaskReview(ctx, &store.Task{ID: id}, 2, "", "")
 		}},
-		"review ended early": {status: store.TaskStatusWaiting, why: "The review came to no result. Review it again, or look at the work yourself", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
+		"review ended early": {status: store.TaskStatusWaiting, why: "The review did not finish. Review it again, or review the work yourself", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
 			return s.UpdateTaskReviewUnfinished(ctx, &store.Task{ID: id}, "", "")
 		}},
 		"did not land": {status: store.TaskStatusCommitting, why: "The remote does not take it.", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {

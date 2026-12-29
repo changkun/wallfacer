@@ -63,7 +63,7 @@ const pull = computed(() => shipping.pullOf(linked.value)?.pull);
         <dt>Task</dt>
         <dd>
           <template v-if="task"><RouterLink class="link" :to="taskLink(task.id)">{{ taskName(task) }}</RouterLink> <span class="facts__note">{{ TASK_STATUS[task.status].label }}</span></template>
-          <span v-else-if="task === null" class="facts__note">The linked task no longer exists.</span>
+          <span v-else-if="task === null" class="facts__note">Deleted</span>
           <slot name="task" />
         </dd>
       </template>

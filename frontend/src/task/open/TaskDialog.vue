@@ -142,12 +142,12 @@ const notes = computed(() => (props.task.deleted_at ? [] : [...teamNotes(props.t
 })]));
 const age = computed(() => {
   const { task } = props;
-  if (task.deleted_at) return `In the trash since ${dateTime(task.deleted_at, now.value)}${task.purge_at ? `, and gone for good after ${dateTime(task.purge_at, now.value)}` : ''}`;
+  if (task.deleted_at) return `In the trash since ${dateTime(task.deleted_at, now.value)}${task.purge_at ? `, permanently deleted ${dateTime(task.purge_at, now.value)}` : ''}`;
   const began = task.status === 'in_progress' ? runStart(history.value) : NaN;
   if (!Number.isNaN(began)) return `Running for ${duration(Math.max(1000, Math.floor((now.value - began) / 1000) * 1000))}`;
   if (task.status === 'committing' || waitsForHost(task)) return `Accepted ${ago(task.landing?.accepted_at, now.value)}`;
   if (task.status === 'backlog') return `Created ${ago(task.created_at, now.value)}`;
-  return `Last changed ${ago(task.updated_at, now.value)}`;
+  return `Updated ${ago(task.updated_at, now.value)}`;
 });
 </script>
 
@@ -172,7 +172,7 @@ const age = computed(() => {
       <div ref="main" class="open-task__main">
         <div id="open-task-panel" :key="current" class="open-task__panel" role="tabpanel" :aria-labelledby="`open-task-${current}`" @click="writing = false">
           <p v-if="events.error.value" class="open-task__problem" role="alert">
-            <AppIcon name="alert" /> <span>The history of the task could not be loaded, so parts of it may be missing here. {{ events.error.value }}</span>
+            <AppIcon name="alert" /> <span>The history could not be loaded. {{ events.error.value }}</span>
             <button type="button" class="btn quiet" :disabled="events.loading.value" @click="events.reload()">Try again</button>
           </p>
           <OverviewTab v-if="current === 'overview'" :task="task" :events="present" :usage="usage.data.value ?? []" @write="write" />

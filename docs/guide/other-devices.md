@@ -50,7 +50,7 @@ A tunnel or a proxy has to pass on the name under which it was asked, in `Host`,
 
 ## Links in Slack
 
-Once a device is connected, each notification that [Slack](configuration.md#slack) gets has a link that opens its page on the device. The address in it is the one that you have chosen under **Connect over**. If Slack opens the page in a window of its own that asks for a code, have Slack open links in your browser; that is one of its settings.
+Once a device is connected, each notification that [Slack](configuration.md#slack-while-you-are-away) gets has a link that opens its page on the device. The address in it is the one that you have chosen under **Connect over**. If Slack opens the page in a window of its own that asks for a code, have Slack open links in your browser; that is one of its settings.
 
 ## Shut one out
 

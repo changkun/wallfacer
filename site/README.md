@@ -17,7 +17,7 @@ The site is a folder of files, `site/dist`, that any web server can hand out und
 | `build.ts` | the list of pages |
 | `src/text.ts` | every sentence of the start page, in both languages |
 | `src/landing.ts`, `src/docs.ts`, `src/layout.ts` | the start page, the documents, and the frame around both |
-| `src/style.css` | the whole look; the colors are those of the console |
+| `src/style.css` | the look. The colors come from the console: the build puts `tokens.css` and `syntax.css` of `frontend/src/styles` before this file |
 | `src/client/` | the scripts of the pages: theme, film, switches, pictures, diagrams |
 | `card.html` | the picture that is shown when somebody shares a link |
 | `film/` | the recording of the film on the start page, see [film/README.md](film/README.md) |

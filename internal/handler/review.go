@@ -228,7 +228,7 @@ func (b *Board) runReview(ctx context.Context, s *store.Store, t store.Task) err
 	// immediate, visible feedback (the run itself takes minutes in the
 	// background; without this the UI looks inert until it finishes).
 	b.insertEventOrLog(ctx, s, t.ID, store.EventTypeSystem, map[string]string{
-		"result": fmt.Sprintf("A review of the work was started with %s.", counted(forks, "reviewer")),
+		"result": fmt.Sprintf("Review started with %s", counted(forks, "reviewer")),
 	})
 
 	var result *wadversarial.VerifyResult
@@ -289,7 +289,7 @@ func (b *Board) runReview(ctx context.Context, s *store.Store, t store.Task) err
 	// resumes it, which clears the outcome and leads to a new review.
 	says := "The review found no problems."
 	if result.Unresolved > 0 {
-		says = fmt.Sprintf("The review found %s. Reply to the agent, or finish the task as it is.", counted(result.Unresolved, "problem"))
+		says = fmt.Sprintf("The review found %s. Message the agent, or accept the work as it is.", counted(result.Unresolved, "problem"))
 	}
 	return b.reviewEnded(ctx, s, t.ID, says,
 		s.UpdateTaskReview(ctx, &t, result.Unresolved, result.Headline, result.SessionDir))
@@ -302,7 +302,7 @@ func (b *Board) reviewEnded(ctx context.Context, s *store.Store, id uuid.UUID, s
 	case errors.Is(stored, store.ErrTaskNotFound):
 		return nil // deleted, or in another workspace now
 	case errors.Is(stored, store.ErrWorkMovedOn):
-		says = "The task has moved on since the review began. What the review came to does not count."
+		says = "The task has changed since the review began. Its result was discarded."
 	case stored != nil:
 		return stored
 	}

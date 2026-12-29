@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
@@ -62,13 +63,14 @@ func TestRecord_SaysWhoAcceptedAndWhatHadLooked(t *testing.T) {
 	check := "git log -1"
 	for name, c := range map[string]struct {
 		ships shipchoice.Shipping
+		hooks []hooks.Hook
 		looks func(*testing.T, *bench, *store.Task)
 		by    store.Trigger
 		says  string
 	}{
-		"by a person": {ships: shipchoice.Shipping{Land: shipchoice.LandHere}, by: store.TriggerUser, says: "Accepted-by: {me}"},
+		"by a person": {ships: here, by: store.TriggerUser, says: "Accepted-by: {me}"},
 		"by the automation, tested and reviewed": {
-			ships: shipchoice.Shipping{Land: shipchoice.LandPush, Check: check}, by: store.TriggerAutoSubmit,
+			ships: push, hooks: []hooks.Hook{{Run: "git status"}, {Run: check, Name: "All"}}, by: store.TriggerAutoSubmit,
 			looks: func(t *testing.T, b *bench, task *store.Task) {
 				if err := b.store.UpdateTaskTestRun(t.Context(), task.ID, false, "pass"); err != nil {
 					t.Fatal(err)
@@ -77,7 +79,7 @@ func TestRecord_SaysWhoAcceptedAndWhatHadLooked(t *testing.T) {
 					t.Fatal(err)
 				}
 			},
-			says: "Accepted-by: automation\nTested: by an agent, `" + check + "`\nReviewed: by agents, no findings",
+			says: "Accepted-by: automation\nTested: by an agent, `git status`, `" + check + "`\nReviewed: by agents, no findings",
 		},
 		"with what the review has found": {
 			ships: push, by: store.TriggerUser,
@@ -94,6 +96,7 @@ func TestRecord_SaysWhoAcceptedAndWhatHadLooked(t *testing.T) {
 			repo := runner.NewRepo(t)
 			publish(t, repo)
 			b := serverIn(t, recorded(t, c.ships, repo), nil)
+			b.atLanding(c.hooks...)
 			task := b.addWork("work.txt", "work")
 			wt := task.WorktreePaths[repo]
 			git(t, wt, "commit", "-q", "--amend", "-m", "The first half"+forged)

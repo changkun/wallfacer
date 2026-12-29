@@ -25,13 +25,13 @@ const lost = computed(() => comments.of('')
 const turnOn = useAction(async () => {
   await organizations.connect(true);
   await comments.load('');
-}, { failed: 'Comments are still only yours.' });
+}, { failed: 'The comments could not be shared.' });
 </script>
 
 <template>
   <div class="comment-notices">
     <section v-if="lost.length">
-      <h2>Comments on lines that are not there any more</h2>
+      <h2>Comments on removed lines</h2>
       <LostComments v-slot="{ of }" :of="lost"><CommentCard about="" :thread="of.thread" /></LostComments>
     </section>
     <p v-if="comments.failed('')" role="alert">
@@ -39,15 +39,15 @@ const turnOn = useAction(async () => {
       <button type="button" class="btn quiet" @click="comments.load('')">Try again</button>
     </p>
     <template v-if="sharing.available">
-      <p v-if="sharing.signedOut">Sign in to see what your team says about specs.</p>
+      <p v-if="sharing.signedOut">Sign in to share comments with your team.</p>
       <p v-else-if="!sharing.on">
-        <span v-if="sharing.organization">The connection to {{ sharing.organization.name }} is off, so only you see your comments.</span>
-        <span v-else>Only you see your comments. Shared, everybody in your organization who works on this repository sees those on specs.</span>
-        <button type="button" class="btn quiet" :disabled="turnOn.busy()" @click="turnOn.run()">{{ sharing.organization ? 'Turn it on' : 'Share comments' }}</button>
+        <span v-if="sharing.organization">Comments are private while {{ sharing.organization.name }} is disconnected.</span>
+        <span v-else>Comments are private. Share those on specs with your organization?</span>
+        <button type="button" class="btn quiet" :disabled="turnOn.busy()" @click="turnOn.run()">{{ sharing.organization ? 'Connect' : 'Share comments' }}</button>
       </p>
       <p v-else-if="sharing.trouble" role="status">{{ sharing.trouble }}</p>
       <p v-if="comments.unreadable.length">
-        <span>Comments on {{ comments.unreadable.join(', ') }} are not here, because the host does not let you read {{ comments.unreadable.length === 1 ? 'it' : 'them' }} from this computer. <code>git fetch</code> in the folder says why.</span>
+        <span>Comments on {{ comments.unreadable.join(', ') }} could not be loaded: no read access to the repository. Run <code>git fetch</code> in the folder for details.</span>
       </p>
     </template>
   </div>

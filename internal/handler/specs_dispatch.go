@@ -20,27 +20,27 @@ import (
 
 var (
 	failSpecsNotDispatched = newFailure(http.StatusBadRequest, "spec_dispatch_refused",
-		"Nothing was sent to the board. Each spec that stood in the way is listed with its reason.")
+		"No tasks were created. The specs that prevented it are listed below.")
 	failSpecsNotUndispatched = newFailure(http.StatusBadRequest, "spec_undispatch_refused",
-		"Nothing was taken back from the board. Each spec is listed with its reason.")
+		"No tasks were removed. The specs that prevented it are listed below.")
 
 	// The reasons that are given for a single spec.
 	failSpecArchived = newFailure(http.StatusUnprocessableEntity, "spec_archived",
 		"This spec is archived. Unarchive it first.")
 	failSpecComplete = newFailure(http.StatusUnprocessableEntity, "spec_complete",
-		"This spec is complete already. Mark it stale first if it has to be built again.")
+		"This spec is already complete. Mark it as stale to build it again.")
 	failSpecNotValidated = newFailure(http.StatusUnprocessableEntity, "spec_not_validated",
 		"This spec is not validated. Validate it first.")
 	failSpecDispatched = newFailure(http.StatusUnprocessableEntity, "spec_already_dispatched",
-		"This spec has a task on the board already.")
+		"This spec already has a task on the board.")
 	failSpecNoLeaves = newFailure(http.StatusUnprocessableEntity, "spec_without_leaves",
-		"There is no spec below this one that can become a task.")
+		"None of the specs below this one can be dispatched.")
 	failSpecNotDispatched = newFailure(http.StatusUnprocessableEntity, "spec_not_dispatched",
 		"This spec has no task on the board.")
 	failSpecTaskCommitting = newFailure(http.StatusConflict, "spec_task_committing",
-		"The changes of this spec's task are being committed. Take the spec back when that is done.")
+		"The task of this spec is being merged. Try again when that is done.")
 	failSpecTaskNotCancelled = newFailure(http.StatusInternalServerError, "spec_task_not_cancelled",
-		"The task of this spec could not be cancelled, so the spec keeps it. Try again.")
+		"The task of this spec could not be cancelled. Try again.")
 	failSpecTaskNotStarted = newFailure(http.StatusInternalServerError, "spec_task_not_started",
 		"The task is on the board but could not be started. Start it there.")
 )

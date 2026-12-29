@@ -135,7 +135,7 @@ func (c Copy) Make(ctx context.Context, branch, commit string) error {
 	if err := c.borrow(ctx, branch, commit, commit, nil); err != nil {
 		return fmt.Errorf("make a working copy of %s: %w", c.Folder, err)
 	}
-	return c.write(ctx)
+	return c.write(ctx, "")
 }
 
 // Open makes a copy usable again: it writes the files that are not there, and the link to the
@@ -160,7 +160,11 @@ func (c Copy) Open(ctx context.Context) error {
 		if err := c.Refresh(ctx); err != nil { // it can have been away for long
 			return err
 		}
-		return c.write(ctx)
+		saved, err := tip(ctx, c.repository(), savedRef)
+		if err != nil {
+			return err
+		}
+		return c.write(ctx, saved)
 	default:
 		return fmt.Errorf("%w: %s", ErrLost, c.Dir)
 	}
@@ -169,11 +173,14 @@ func (c Copy) Open(ctx context.Context) error {
 // Rebuild makes the repository of a copy anew of which only the files are left. The work
 // begins where it began before, and all that differs from there is not committed.
 func (c Copy) Rebuild(ctx context.Context, branch string) error {
+	if !there(c.Dir) {
+		return fmt.Errorf("%w: %s", ErrLost, c.Dir)
+	}
 	start, err := tip(ctx, c.Folder, c.kept()+"start")
 	if err != nil {
 		return err
 	}
-	if start == "" || !there(c.Dir) {
+	if start == "" {
 		return fmt.Errorf("%w: %s", ErrLost, c.Dir)
 	}
 	if err := remove(filepath.Join(c.Dir, ".git")); err != nil {
@@ -188,14 +195,11 @@ func (c Copy) Rebuild(ctx context.Context, branch string) error {
 // ErrLost is a copy of which there is nothing left.
 var ErrLost = errors.New("the working copy is gone")
 
-// write writes the files of a copy whose repository is there. While it does, the repository
-// has a mark: whoever finds it takes the files for a part of them, and writes them again.
-func (c Copy) write(ctx context.Context) error {
+// write writes the files of a copy whose repository is there: those of the last commit, and over
+// them what is saved in another one, unless that is "". While it does, the repository has a mark:
+// whoever finds it takes the files for a part of them, and writes them again.
+func (c Copy) write(ctx context.Context, saved string) error {
 	repo := c.repository()
-	saved, err := tip(ctx, repo, savedRef)
-	if err != nil {
-		return err
-	}
 	mark := filepath.Join(repo, unfinished)
 	if err := os.WriteFile(mark, nil, 0o644); err != nil {
 		return err

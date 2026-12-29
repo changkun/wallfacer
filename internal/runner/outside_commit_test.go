@@ -230,9 +230,9 @@ func TestEdge_SyncSaysWhatItDid(t *testing.T) {
 	}
 	notes := strings.Split(strings.TrimSpace(b.events(task, store.EventTypeSystem)), "\n")
 	wants := []string{
-		"Brought 1 commit of main into behind.", "current was already up to date with main.",
-		"broken was already up to date with main.", "gone is not synced: its working copy no longer exists.",
-		"plainfolder is not synced: it is not a git repository.",
+		"Synced behind with main (1 commit).", "current was already up to date with main.",
+		"broken was already up to date with main.", "gone was not synced: its working copy no longer exists.",
+		"plainfolder was not synced: it is not a git repository.",
 	}
 	all := strings.Join(notes, "\n")
 	for _, want := range wants {
@@ -263,7 +263,7 @@ func TestEdge_SyncNamesWhatIsLeft(t *testing.T) {
 	commit(t, second, "other.txt", "meanwhile")
 	b.SyncWorktreesBackground(task.ID, store.TaskStatusWaiting)
 	b.settle()
-	if got := b.events(task, store.EventTypeSystem); !strings.Contains(got, "b-second is not synced: the sync stopped before it") {
+	if got := b.events(task, store.EventTypeSystem); !strings.Contains(got, "b-second was not synced: the sync stopped at another repository") {
 		t.Errorf("the timeline does not name the repository that is left:\n%s", got)
 	}
 }

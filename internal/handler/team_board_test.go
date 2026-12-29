@@ -95,8 +95,8 @@ func (o *office) mate(t *testing.T, of servertest.Member) *mate {
 		Proven:         func() time.Time { return *m.proven.Load() },
 		SharesComments: func() bool { return false },
 		Show:           func(coordinator.SharedWork) error { return errors.New("no connection") },
-		Shipping: func(context.Context) (shipchoice.Shipping, bool, error) {
-			return shipchoice.Shipping{Land: shipchoice.LandPull, Release: shipchoice.ReleaseNone}, true, nil
+		Shipping: func(context.Context) (shipchoice.Suggested, bool, error) {
+			return shipchoice.Suggested{Shipping: shipchoice.Shipping{Land: shipchoice.LandPull, Release: shipchoice.ReleaseNone}}, true, nil
 		},
 	}
 	m.h.SetTeams(&m.of)
@@ -451,7 +451,7 @@ func TestTeamBoard_ChangedText(t *testing.T) {
 	if _, runs := bob.r.run(task.ID); runs {
 		t.Error("it starts with a text that its person has not read")
 	}
-	wantReply(t, bob.do(http.MethodGet, "/api/day", ""), http.StatusOK, "Ada has changed the text")
+	wantReply(t, bob.do(http.MethodGet, "/api/day", ""), http.StatusOK, "Ada edited the task")
 
 	wantReply(t, bob.post(task.ID, "/seen", ""), http.StatusNoContent, "")
 	waittest.For(t, waitLimit, func() bool { _, runs := bob.r.run(task.ID); return runs })
@@ -616,7 +616,7 @@ func TestTeamBoard_LostWork(t *testing.T) {
 	bob.news <- struct{}{}
 	bob.owns(begun.String(), `{"do":"take"}`, http.StatusOK, "")
 	task := bob.has("add a parser", anyTask)
-	if len(task.WaitingMessages()) != 0 || len(bob.r.Dropped) != 0 || !bob.hasEvent(t, task.ID, store.EventTypeSystem, "not all of their work") {
+	if len(task.WaitingMessages()) != 0 || len(bob.r.Dropped) != 0 || !bob.hasEvent(t, task.ID, store.EventTypeSystem, "part of their work is no longer") {
 		t.Errorf("Bob is told of %+v and drops %v", task.WaitingMessages(), bob.r.Dropped)
 	}
 }
@@ -782,17 +782,17 @@ func TestTeamBoard_Notices(t *testing.T) {
 	bob.news <- struct{}{}
 	bob.owns(k.ID, `{"do":"take"}`, http.StatusOK, "")
 	wantReply(t, bob.do(http.MethodPost, "/team/tasks/"+k.ID+"/messages", `{"text":"Which one?"}`), http.StatusNoContent, "")
-	hears("add a parser", "Bob has written about it")
+	hears("add a parser", "Bob commented on it")
 	must(t, bob.s.ForceUpdateTaskStatus(t.Context(), bob.has("add a parser", anyTask).ID, store.TaskStatusDone))
 	bob.card(id, "add a parser", func(k teamboard.Task) bool { return k.Status == teamboard.Done })
-	hears("add a parser", "Bob has finished it")
+	hears("add a parser", "Bob completed it")
 	own := ada.writes("add a linter", "")
 	ada.owns(own.ID, `{"do":"take"}`, http.StatusOK, "")
 	must(t, ada.s.ForceUpdateTaskStatus(t.Context(), ada.has("add a linter", anyTask).ID, store.TaskStatusDone))
 	ada.card(id, "add a linter", func(k teamboard.Task) bool { return k.Status == teamboard.Done })
 	bob.writes("add a formatter", ada.ID)
-	hears("add a formatter", "Bob asks you to take it")
-	wantReply(t, ada.do(http.MethodGet, "/api/day", ""), http.StatusOK, "Bob asks you to take it")
+	hears("add a formatter", "Bob asked you to take it")
+	wantReply(t, ada.do(http.MethodGet, "/api/day", ""), http.StatusOK, "Bob asked you to take it")
 }
 
 // What others have done before the program starts is no news, also when the server answers

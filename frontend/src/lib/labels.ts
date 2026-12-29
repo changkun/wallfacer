@@ -1,7 +1,7 @@
 // The words the console shows for the values the server sends. A screen never
 // prints a value itself. Each table must name every value of its type, so the
 // type check fails when the server gains one.
-import type { Answer, AnswerProblem, BackupFault, CalendarKind, CalendarProblemCode, CommentState, EventFixed, FailureCategory, LandingProblem, LandingStep, ModelAccount, PreviewEnd, PreviewPhase, ProductionKind, ProductionProblem, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, StepOutcome, TaskStatus } from '../api/types.gen';
+import type { Answer, AnswerProblem, BackupFault, CalendarKind, CalendarProblemCode, CommentState, EventFixed, EvidenceKind, FailureCategory, HookMoment, LandingProblem, LandingStep, ModelAccount, PreviewEnd, PreviewPhase, ProductionKind, ProductionProblem, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, StepOutcome, TaskStatus } from '../api/types.gen';
 
 export type Tone = 'neutral' | 'run' | 'warn' | 'ok' | 'err' | 'pub';
 
@@ -34,6 +34,9 @@ export const STEP_OUTCOME: Record<StepOutcome, { label: string; tone: Tone; glyp
   stopped: { label: 'Stopped', tone: 'neutral', glyph: 'cancelled' },
 };
 
+/** What an agent shows for a requirement. */
+export const EVIDENCE: Record<EvidenceKind, string> = { picture: 'Screenshot', test: 'Test', output: 'Output', none: 'Not checked' };
+
 export const FAILURE: Record<FailureCategory, string> = {
   timeout: 'Timed out',
   budget_exceeded: 'Budget used up',
@@ -46,6 +49,9 @@ export const FAILURE: Record<FailureCategory, string> = {
   model_credential_missing: 'No access to the model',
   unknown: 'Unknown reason',
 };
+
+/** When a hook runs, in the order of a task. */
+export const HOOK_MOMENT: Record<HookMoment, string> = { landing: 'Before merging' };
 
 /** What is done with accepted work until it is on its branch. */
 export const LANDING_STEP: Record<LandingStep, string> = {
@@ -148,7 +154,7 @@ export const PRODUCTION_PROBLEM: Record<ProductionProblem, string> = {
   no_command: 'The command could not be started.',
 };
 
-export const CALENDAR_KIND: Record<CalendarKind, string> = { address: 'URL', mac: 'Apple Calendar', google: 'Google' };
+export const CALENDAR_KIND: Record<CalendarKind, string> = { address: 'iCal URL', mac: 'Apple Calendar', google: 'Google' };
 
 /** Why an event of a calendar that can be written to is not changed here. */
 export const EVENT_FIXED: Record<EventFixed, string> = {
@@ -173,7 +179,7 @@ export const CALENDAR_PROBLEM: Record<CalendarProblemCode, string> = {
   bad_app: 'Google does not recognize this app. Check the client ID and secret.',
   api_off: 'The Google Calendar API is off for this app. Turn it on in the Google Cloud console.',
   not_kept: 'The sign-in is missing on this computer. Remove the calendar and connect it again.',
-  failed: 'Something went wrong. See the server log for details.',
+  failed: 'Something went wrong. See the server log.',
 };
 
 /** Why a recording was not transcribed, or cannot be. */
@@ -188,7 +194,7 @@ export const SPEECH_PROBLEM: Record<SpeechProblem, string> = {
   unfit: 'The service rejected the audio. Check the model.',
   too_long: 'The transcription took too long.',
   silent: 'No speech was detected.',
-  failed: 'The transcription failed. See the server log for details.',
+  failed: 'The transcription failed. See the server log.',
 };
 
 /** What transcribes recordings. */
@@ -199,7 +205,7 @@ export const BACKUP_FAULT: Record<BackupFault, string> = {
   gone: 'The folder is missing. Connect its disk or choose another folder.',
   denied: 'Wallfacer has no permission to write to the folder.',
   full: 'The disk is full.',
-  failed: 'See the server log for details.',
+  failed: 'See the server log.',
 };
 
 /** How long the sound of a note stays. */

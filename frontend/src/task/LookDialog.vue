@@ -35,7 +35,7 @@ const accepting = useAction(async () => {
       const others = e.details.files as LookFile[];
       files.value = [...files.value.filter((f) => !others.some((o) => o.folder === f.folder && o.path === f.path)), ...others];
       await diff.reload();
-      throw new Error('Some of it has changed meanwhile. Look at it again.');
+      throw new Error('The changes were updated. Review them again.');
     }
     throw e;
   }
@@ -46,7 +46,7 @@ async function accept() {
 </script>
 
 <template>
-  <AppDialog open size="wide" title="Look at these changes first" @close="emit('close')">
+  <AppDialog open size="wide" title="Review these changes" @close="emit('close')">
     <LoadState :of="diff" failed="The changes could not be loaded.">
       <div class="look__files">
         <DiffFileView v-for="f in changes" :key="fileKey(f)" :file="f" />

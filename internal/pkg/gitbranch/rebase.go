@@ -16,6 +16,7 @@ import (
 
 	"latere.ai/x/pkg/cmdexec"
 
+	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
@@ -128,12 +129,12 @@ var operations = []struct{ file, command string }{
 // Unfinished returns the git command that stopped in the middle in a working copy
 // and waits to be continued, such as "rebase", or "".
 func Unfinished(ctx context.Context, worktree string) (command string, err error) {
-	dir, err := gitDir(ctx, worktree)
+	at, err := gitfolder.Of(ctx, worktree)
 	if err != nil {
 		return "", err
 	}
 	for _, op := range operations {
-		if _, err := os.Stat(filepath.Join(dir, op.file)); err == nil {
+		if _, err := os.Stat(filepath.Join(at.Own, op.file)); err == nil {
 			return op.command, nil
 		}
 	}
@@ -165,15 +166,6 @@ func Abandon(ctx context.Context, worktree string) error {
 	return err
 }
 
-// gitDir returns the folder with git's own files about one working copy.
-func gitDir(ctx context.Context, worktree string) (string, error) {
-	dir, err := cmdexec.Git(worktree, "rev-parse", "--absolute-git-dir").WithContext(ctx).Output()
-	if err != nil {
-		return "", fmt.Errorf("find the git folder of %s: %w", worktree, err)
-	}
-	return dir, nil
-}
-
 // parked is the message of the commit that holds what is not committed.
 const parked = "wallfacer: not committed yet"
 
@@ -195,11 +187,11 @@ func Park(ctx context.Context, worktree string) error {
 // working copy, if there is such a one. A server that was stopped in between does
 // it at its next start, also when the rebase was half done.
 func Unpark(ctx context.Context, worktree string) error {
-	dir, err := gitDir(ctx, worktree)
+	at, err := gitfolder.Of(ctx, worktree)
 	if err != nil {
 		return err
 	}
-	if began, err := os.ReadFile(filepath.Join(dir, "rebase-merge", "orig-head")); err == nil {
+	if began, err := os.ReadFile(filepath.Join(at.Own, "rebase-merge", "orig-head")); err == nil {
 		if ours, err := isParked(ctx, worktree, strings.TrimSpace(string(began))); err != nil || !ours {
 			return err
 		}

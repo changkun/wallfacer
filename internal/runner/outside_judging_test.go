@@ -92,7 +92,7 @@ func TestEdge_WhatDidNotPassIsTold(t *testing.T) {
 		{Match: checker, Replies: []reply{bad, bad, bad, bad, says("fine\nPASS")}},
 	}, crewOf(t, checked))
 	task := b.run(b.addCrewTask(store.TaskCreateOptions{}))
-	if !strings.Contains(b.events(task, store.EventTypeSystem), "goes back no more") {
+	if !strings.Contains(b.events(task, store.EventTypeSystem), "the limit of returns is reached") {
 		t.Errorf("the timeline says %q", b.events(task, store.EventTypeSystem))
 	}
 	task = b.tell(task, "a small one is enough")
@@ -240,7 +240,7 @@ func TestEdge_AWorkflowThatIsGone(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, []string{runner.NewRepo(t)}, crewRules(says("did it")))
 	task := b.run(b.addCrewTask(store.TaskCreateOptions{}))
-	if said := b.events(task, store.EventTypeSystem); task.Status != store.TaskStatusWaiting || b.worked(task) != "impl done" || !strings.Contains(said, "workflow \\\"crew\\\" does not exist") {
+	if said := b.events(task, store.EventTypeSystem); task.Status != store.TaskStatusWaiting || b.worked(task) != "impl done" || !strings.Contains(said, "workflow \\\"crew\\\" no longer exists") {
 		t.Errorf("status %s, worked %s, timeline %s", task.Status, b.worked(task), said)
 	}
 }

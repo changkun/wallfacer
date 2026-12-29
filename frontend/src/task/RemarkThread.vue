@@ -50,7 +50,7 @@ async function write() {
   await nextTick();
   field.value?.focus();
 }
-const problem = computed(() => (text.value.trim() ? '' : 'Write something first.'));
+const problem = computed(() => (text.value.trim() ? '' : 'Enter a message.'));
 function onKeydown(e: KeyboardEvent) {
   if (!matches('submit', e) || e.defaultPrevented) return;
   e.preventDefault();

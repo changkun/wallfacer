@@ -1,30 +1,40 @@
 <script setup lang="ts">
-// What goes with the message, above the tools of the field: the spec it is about, which can
-// be changed here, and what is open on the page, attached or offered.
+// What goes with the message, above the tools of the field: that it is for a new spec, or the
+// spec or the prompt that it is about, and what is open on the page and was attached.
+import { computed, onMounted } from 'vue';
+import { useSpecStore } from '../stores/specs';
 import AppIcon from '../ui/AppIcon.vue';
-import AppSelect from '../ui/AppSelect.vue';
+import type { IconName } from '../ui/icons';
 import { useAbout } from './about';
 import { SUBJECT_ICON, useSubjectStore } from './subject';
 
-const props = defineProps<{ chat: string }>();
-const { spec, choices, choose } = useAbout(() => props.chat);
+const props = defineProps<{ chat: string; /** The message is for a new spec, whatever the chat is about. */ newSpec: boolean }>();
+const emit = defineEmits<{ /** It is an ordinary message again. */ old: [] }>();
+const specs = useSpecStore();
+const { spec, task, nameOf, choose } = useAbout(() => props.chat);
 const subject = useSubjectStore();
+onMounted(() => { if (!specs.tree.length) void specs.fetchTree(); });
+
+interface Chip { icon: IconName; name: string; part?: string; remove?: () => void }
+const chips = computed(() => {
+  const all: Chip[] = [];
+  if (props.newSpec) all.push({ icon: 'plan', name: 'New spec', remove: () => emit('old') });
+  else if (task.value) all.push({ icon: 'board', name: `Prompt of “${task.value}”` });
+  else if (spec.value) all.push({ icon: 'plan', name: nameOf(spec.value), remove: () => choose('') });
+  const { attached } = subject;
+  if (attached) all.push({ icon: SUBJECT_ICON[attached.kind], name: attached.name, part: attached.part, remove: subject.detach });
+  return all;
+});
 </script>
 
 <template>
-  <div v-if="spec || subject.here" class="subject">
-    <span v-if="spec" class="subject__chip" role="group" aria-label="Attached">
-      <AppIcon name="plan" :size="14" />
-      <AppSelect small class="subject__spec" :model-value="spec" :options="choices" aria-label="What the message is about" @update:model-value="choose" />
-      <button type="button" class="icon-btn sm" aria-label="Remove the spec" title="Remove" @click="choose('')"><AppIcon name="close" :size="12" /></button>
+  <div v-if="chips.length" class="subject">
+    <span v-for="{ icon, name, part, remove } in chips" :key="icon + name" class="subject__chip" role="group" aria-label="Attached">
+      <AppIcon :name="icon" :size="14" />
+      <span class="subject__name" :title="name">{{ name }}</span>
+      <span v-if="part" class="subject__part">{{ part }}</span>
+      <button v-if="remove" type="button" class="icon-btn sm" :aria-label="`Remove ${name}`" title="Remove" @click="remove()"><AppIcon name="close" :size="12" /></button>
     </span>
-    <span v-if="subject.attached" class="subject__chip" role="group" aria-label="Attached">
-      <AppIcon :name="SUBJECT_ICON[subject.attached.kind]" :size="14" />
-      <span class="subject__name" :title="subject.attached.name">{{ subject.attached.name }}</span>
-      <span v-if="subject.attached.part" class="subject__part">{{ subject.attached.part }}</span>
-      <button type="button" class="icon-btn sm" :aria-label="`Remove ${subject.attached.name}`" title="Remove" @click="subject.detach()"><AppIcon name="close" :size="12" /></button>
-    </span>
-    <button v-else-if="subject.here" type="button" class="btn quiet subject__offer" :title="subject.here.name" @click="subject.attach()"><AppIcon name="attach" :size="13" /> Attach {{ subject.here.kind }}</button>
   </div>
 </template>
 
@@ -62,18 +72,11 @@ const subject = useSubjectStore();
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.subject__spec {
-  min-width: 0;
-  max-width: 260px;
-  margin: 0 -4px 0 -7px;
+.subject__name:last-child {
+  padding-right: 8px;
 }
 .subject__part {
   flex: none;
-  color: var(--ink-3);
-}
-.subject__offer {
-  height: 28px;
-  padding: 0 7px;
   color: var(--ink-3);
 }
 </style>

@@ -31,13 +31,13 @@ const text = computed(() => draft.value ?? props.steps.task);
 
 <template>
   <div class="plan-steps">
-    <AppSwitch :on="!!steps.prepare" :busy="busy" label="Write a brief before it" @change="emit('change', { prepare: $event || undefined })" />
-    <AppSwitch :on="!!steps.notes" :busy="busy" label="Open a note when it begins" @change="emit('change', { notes: $event || undefined })" />
-    <AppSwitch :on="!!steps.write_up" :busy="busy" label="Write the note up afterwards" @change="emit('change', { write_up: $event || undefined })" />
-    <AppSwitch :on="text !== undefined" :busy="busy" label="Start a task when it begins" @change="setTask" />
+    <AppSwitch :on="!!steps.prepare" :busy="busy" label="Write a brief before" @change="emit('change', { prepare: $event || undefined })" />
+    <AppSwitch :on="!!steps.notes" :busy="busy" label="Create a note at the start" @change="emit('change', { notes: $event || undefined })" />
+    <AppSwitch :on="!!steps.write_up" :busy="busy" label="Summarize the note afterwards" @change="emit('change', { write_up: $event || undefined })" />
+    <AppSwitch :on="text !== undefined" :busy="busy" label="Start a task at the start" @change="setTask" />
     <template v-if="text !== undefined">
-      <MarkdownField class="plan-steps__task" :model-value="text" :rows="3" label="What the agent should do" placeholder="Describe the task" :sources="[fileSource, taskTexts]" @update:model-value="write" />
-      <button v-if="draft !== undefined && draft !== steps.task" type="button" class="btn sm plan-steps__save" :disabled="busy || !draft.trim()" @click="emit('change', { task: draft })">Save the task</button>
+      <MarkdownField class="plan-steps__task" :model-value="text" :rows="3" label="Prompt" placeholder="Describe the task" :sources="[fileSource, taskTexts]" @update:model-value="write" />
+      <button v-if="draft !== undefined && draft !== steps.task" type="button" class="btn sm plan-steps__save" :disabled="busy || !draft.trim()" @click="emit('change', { task: draft })">Save</button>
     </template>
   </div>
 </template>

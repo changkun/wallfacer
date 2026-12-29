@@ -29,19 +29,19 @@ const messages = computed(() => unreadOf(props.task).map(queued));
 const why = computed(() => {
   const { task } = props;
   switch (task.status) {
-    case 'backlog': return 'Read with the prompt when the task starts.';
-    case 'in_progress': return task.is_test_run ? 'Read after the test.' : 'Read after this turn.';
-    case 'committing': return 'Read after the merge.';
+    case 'backlog': return 'Sent when the task starts.';
+    case 'in_progress': return task.is_test_run ? 'Sent after the test.' : 'Sent after this turn.';
+    case 'committing': return 'Sent after the merge.';
   }
   const paused = pause(task, workspace.state?.workspace.turns_alone ?? 0);
-  if (paused) return `${paused}. Read with your next message.`;
-  return isAsked(task) ? 'Read as soon as there is room.' : 'Read with your next message.';
+  if (paused) return `${paused}. Sent with your next message.`;
+  return isAsked(task) ? 'Sent when another task ends.' : 'Sent with your next message.';
 });
 
 const taking = useAction(async (id: string, edit: boolean) => {
   await replies.takeBack(props.task, id, edit);
   if (edit) emit('edit');
-}, { failed: 'The message was not taken back.', key: (id) => id });
+}, { failed: 'The message was not removed.', key: (id) => id });
 
 // The turn takes a moment to end after it was stopped.
 const ending = ref(false);
@@ -56,9 +56,9 @@ const stopping = useAction(async () => {
   <MessageQueue :messages="messages" :why="why" :busy="taking.busy" @edit="taking.run($event, true)" @cancel="taking.run($event, false)">
     <template #action>
       <button
-        v-if="task.status === 'in_progress'" type="button" class="btn quiet" title="Ends the present turn. What the agent has changed so far stays."
+        v-if="task.status === 'in_progress'" type="button" class="btn quiet" title="Stop the current turn. Its changes are kept."
         :disabled="ending || stopping.busy()" @click="stopping.run()"
-      >{{ ending || stopping.busy() ? 'Stopping…' : 'Stop and read now' }}</button>
+      >{{ ending || stopping.busy() ? 'Stopping…' : 'Send now' }}</button>
     </template>
   </MessageQueue>
 </template>

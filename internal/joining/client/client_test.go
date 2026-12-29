@@ -163,21 +163,21 @@ func TestRules_OfTheOrganization(t *testing.T) {
 
 // A server is not believed: what it proposes is what a person reads before they take it.
 func TestShipping_IsLookedAt(t *testing.T) {
-	good := shipchoice.Shipping{Land: shipchoice.LandPull, Check: "make check", Release: shipchoice.ReleaseNone}
+	good := shipchoice.Suggested{Shipping: shipchoice.Shipping{Land: shipchoice.LandPull, Release: shipchoice.ReleaseNone}, Check: "make check"}
 	for name, tt := range map[string]struct {
 		answer http.HandlerFunc
-		want   shipchoice.Shipping
+		want   shipchoice.Suggested
 		err    error
 	}{
 		"a proposal":                {says(http.StatusOK, `{"shipping":{"land":"pull","check":"make check","release":"none","command":""}}`), good, nil},
-		"none":                      {says(http.StatusOK, `{"shipping":null}`), shipchoice.Shipping{}, nil},
-		"a server before there was": {says(http.StatusNotFound, `{"error":{"code":"unknown_endpoint","message":"This server has no such endpoint."}}`), shipchoice.Shipping{}, nil},
-		"no way to land":            {says(http.StatusOK, `{"shipping":{"land":"ftp","check":"","release":"none","command":""}}`), shipchoice.Shipping{}, shipchoice.ErrLand},
-		"a hidden character":        {says(http.StatusOK, `{"shipping":{"land":"push","check":"make\u200b check","release":"none","command":""}}`), shipchoice.Shipping{}, shipchoice.ErrHidden},
-		"a computer that is gone":   {says(http.StatusUnauthorized, `{"error":{"code":"edge_token_invalid","message":"This computer is no longer connected."}}`), shipchoice.Shipping{}, ErrGone},
+		"none":                      {says(http.StatusOK, `{"shipping":null}`), shipchoice.Suggested{}, nil},
+		"a server before there was": {says(http.StatusNotFound, `{"error":{"code":"unknown_endpoint","message":"This server has no such endpoint."}}`), shipchoice.Suggested{}, nil},
+		"no way to land":            {says(http.StatusOK, `{"shipping":{"land":"ftp","check":"","release":"none","command":""}}`), shipchoice.Suggested{}, shipchoice.ErrLand},
+		"a hidden character":        {says(http.StatusOK, `{"shipping":{"land":"push","check":"make\u200b check","release":"none","command":""}}`), shipchoice.Suggested{}, shipchoice.ErrHidden},
+		"a computer that is gone":   {says(http.StatusUnauthorized, `{"error":{"code":"edge_token_invalid","message":"This computer is no longer connected."}}`), shipchoice.Suggested{}, ErrGone},
 	} {
 		got, said, err := answering(t, tt.answer).Shipping(t.Context(), "t-1")
-		if !errors.Is(err, tt.err) || said != (tt.want != shipchoice.Shipping{}) || said && got != tt.want {
+		if !errors.Is(err, tt.err) || said != (tt.want != shipchoice.Suggested{}) || said && got != tt.want {
 			t.Errorf("%s: %+v, %v, %v", name, got, said, err)
 		}
 	}

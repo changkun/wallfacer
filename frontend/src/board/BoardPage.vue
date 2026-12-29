@@ -63,7 +63,7 @@ function close() {
 const showTab = (tab: string) => router.replace({ path: route.path, query: { ...route.query, tab } });
 watch(openId, async (id) => {
   if (!id) return;
-  let problem = 'There is no such task in this workspace. It may have been deleted, or it belongs to another one.';
+  let problem = 'This task is not in this workspace. It may have been deleted.';
   try {
     // Asked again when the workspace was switched before the answer came.
     while (openId.value === id && tasks.find(id) === undefined) await tasks.load(id);
@@ -72,7 +72,7 @@ watch(openId, async (id) => {
   }
   if (openId.value !== id || tasks.find(id)) return;
   close();
-  await dialog.alert(problem, 'The task cannot be opened');
+  await dialog.alert(problem, 'Task not found');
 }, { immediate: true });
 // A task of the team that is on this computer opens with all that is known of it here,
 // also when it has come only now, because the person has taken it.

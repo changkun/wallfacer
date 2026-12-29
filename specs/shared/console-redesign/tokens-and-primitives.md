@@ -30,8 +30,8 @@ them, so that a color means the same whatever a person has chosen, and all else 
 
 **How a color is chosen.** Three sets were made and taken back: pages with a pastel tint and a
 pale teal looked cheap, a beige page beside a deep green is how several other products look, and
-a window that went from blue through violet to red, with walls and bricks in it, was decoration
-that had to be explained. What holds since then:
+a window that went from blue through violet to red was decoration that had to be explained.
+What holds since then:
 
 1. Greys without a tint are the default. The ground is quiet, and color belongs to what the
    person works with: a state, a name, a picture, the logo of a company.

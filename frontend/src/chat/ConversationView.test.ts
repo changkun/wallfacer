@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { nextTick } from 'vue';
-import { aChat, message, said, serveChats, specTree, used } from '../../tests/chat';
+import { aChat, attach, message, said, serveChats, specTree, used } from '../../tests/chat';
 import { aFile, drop, keeping, listed } from '../../tests/files';
 import { settingsWith } from '../../tests/models';
 import { alerts, control, field, fill, key, openWorkspace, press, Refusal, settle, show, stores, textIn, wordsOf, type Said } from '../../tests/page';
@@ -22,6 +22,8 @@ beforeEach(() => {
   pinia = stores();
   useConfigStore().server = settingsWith();
 });
+/** What goes with the next message. */
+const attached = () => [...document.querySelectorAll('[aria-label="Attached"]')].map(wordsOf);
 const page = (at = '/chat') => show(ChatPage, { pinia, at });
 async function write(text: string) {
   await fill(box(), text);
@@ -94,17 +96,17 @@ describe('writing a message', () => {
     await drop(box(), { files: [aFile('wanted.png', 'x', 'image/png')] });
     await press('Send');
     expect(server.posted()).toMatchObject([{ message: '', files: ['f1'] }]);
-    expect(listed('Files that go with the text')).toEqual([]);
-    const [there] = document.querySelectorAll('[aria-label="Files that came with the message"] a');
+    expect(listed('Files to attach')).toEqual([]);
+    const [there] = document.querySelectorAll('[aria-label="Attachments"] a');
     expect(there.getAttribute('href')).toBe(`/api/o/local/w/one/agent/sessions/${server.posted()[0].thread}/files/f1.txt`);
     expect(document.querySelector('.title__name')!.textContent).toBe('wanted.png');
     // The next one waits, and comes back into the field with its file.
     await write('and this');
     await drop(box(), { files: [aFile('more.txt')] });
     await press('Send');
-    expect(listed('Files that go with the message')).toEqual(['f2.txt']);
-    await press('Edit the message');
-    expect(listed('Files that go with the text')).toEqual(['f2.txt']);
+    expect([...document.querySelectorAll('.queue [aria-label="Attachments"] a')].map((a) => a.textContent)).toEqual([expect.stringContaining('f2.txt')]);
+    await press('Edit message');
+    expect(listed('Files to attach')).toEqual(['f2.txt']);
     expect(textIn(box())).toBe('and this');
   });
 
@@ -114,7 +116,7 @@ describe('writing a message', () => {
     await drop(box(), { files: [aFile('a.txt')] });
     await press('Send');
     expect(alerts().join()).toContain('A file is not there any more.');
-    expect(listed('Files that go with the text')).toEqual(['a.txt']);
+    expect(listed('Files to attach')).toEqual(['a.txt']);
   });
 
   it('gives the text back with the reason when it was refused', async () => {
@@ -134,11 +136,11 @@ describe('writing a message', () => {
     await write('/');
     await key(box(), 'ArrowDown');
     await compose('Enter', { isComposing: true });
-    expect(textIn(box())).not.toContain('break-down');
+    expect(textIn(box())).not.toContain('explain');
     await write('/');
     await key(box(), 'ArrowDown');
     await key(box(), 'Enter');
-    expect(textIn(box())).toBe('/break-down ');
+    expect(textIn(box())).toBe('/explain ');
     await write('see @tok');
     await key(box(), 'Tab');
     expect(textIn(box())).toBe('see @app/token.go ');
@@ -160,35 +162,80 @@ describe('writing a message', () => {
     serveChats([aChat('a')]);
     await page();
     await write('look at');
-    await press('Name a file');
+    await press('Mention a file');
     await key(box(), 'Tab');
     expect(textIn(box())).toBe('look at @app/rail.go ');
     await write('the rail');
     await press('Use a command');
+    await key(box(), 'ArrowDown');
     await key(box(), 'Enter');
     expect(textIn(box())).toMatch(/^\/[\w-]+ the rail$/);
   });
 
-  it('is begun by a way that needs words, in an empty chat', async () => {
-    const server = serveChats([]);
-    await page();
-    await press('Draft a spec');
-    expect(textIn(box())).toBe('/create ');
+  it('is for a new spec after a press, with a label in place of the command', async () => {
+    const server = serveChats([], { 'GET /specs/tree': specTree(aSpec('specs/x.md', { title: 'Token rotation' })) });
+    useSpecStore().focusedSpecPath = 'specs/x.md';
+    await page('/plan');
+    await press('New spec');
+    // Not the spec that is open, and neither the other ways to begin nor the commands are there.
+    expect(attached()).toEqual(['New spec']);
+    expect(textIn(box())).toBe('');
+    expect(document.body.textContent).toContain('What should be built?');
     expect(document.activeElement).toBe(box());
+    for (const name of ['Explain this project', 'Use a command']) expect(() => control(name)).toThrow();
+    await drop(box(), { files: [aFile('a.txt')] });
+    await key(box(), 'Enter');
     expect(server.posted()).toEqual([]);
+    expect((control('Send') as HTMLButtonElement).disabled).toBe(true);
+
+    await press('Remove New spec');
+    expect(attached()).toEqual(['Token rotation']);
+    expect(document.body.textContent).toContain('Message the agent…');
+    await write('/create ');
+    expect(attached()).toEqual(['New spec']);
+    await write('Limits for each person');
+    await press('Send');
+    expect(server.posted()).toMatchObject([{ message: '/create Limits for each person' }]);
+    expect(server.posted()[0].focused_spec).toBeUndefined();
+    expect(log()).toContain('New spec: Limits for each person');
+    expect(document.querySelector('nav')!.textContent).toContain('New spec: Limits for each person');
   });
 
-  it('is sent by any other way with one press, and keeps what was typed', async () => {
+  it('makes the chat one about the new spec, which it does not name twice', async () => {
+    serveChats([aChat('a')], {
+      'GET /specs/tree': specTree(aSpec('specs/limits.md', { title: 'Limits' })),
+      'GET /agent/messages': [message('user', '/create Limits', { focused_spec: 'specs/limits.md' })],
+    });
+    await page();
+    await write('/create Limits');
+    await press('Send');
+    expect(useChatStore().kept('a').spec).toBe('specs/limits.md');
+    expect(log()).toContain('New spec: Limits');
+    expect(log()).not.toContain('Context');
+    expect(attached()).toEqual(['Limits']);
+  });
+
+  it('has its label again when it was refused', async () => {
+    serveChats([aChat('a')], { 'POST /agent/messages': new Refusal(500, 'The disk is full.') });
+    await page();
+    await write('/create Limits');
+    await press('Send');
+    expect(textIn(box())).toBe('Limits');
+    expect(control('Remove New spec')).toBeTruthy();
+  });
+
+  it('is sent by any other way with one press, and by none while somebody writes', async () => {
     const server = serveChats([]);
     await page();
     await write('and one more');
+    expect(() => control('Explain this project')).toThrow();
+    await write('');
     await press('Explain this project');
     expect(server.posted()).toMatchObject([{ message: '/explain' }]);
     // The command is called what the button said, in the chat and in the list.
     expect(log()).toContain('Explain this project');
     expect(log()).not.toContain('/explain');
     expect(document.querySelector('nav')!.textContent).toContain('Explain this project');
-    expect(textIn(box())).toBe('and one more');
   });
 
   it('is begun in the ways that fit the spec that it is about', async () => {
@@ -202,8 +249,7 @@ describe('writing a message', () => {
     });
     await page();
     expect(control(/^Review my changes/).textContent).toContain('3 files');
-    await press('What the message is about');
-    await press('Token rotation');
+    await attach('Token rotation');
     expect(asked).toEqual(['', 'specs/x.md']);
   });
 
@@ -211,7 +257,7 @@ describe('writing a message', () => {
     useConfigStore().server = { ...settingsWith(), models: [{ account: 'claude', label: 'Claude', ready: false, harnesses: ['claude'], models: [] }] } as never;
     serveChats([]);
     await page();
-    expect(control('Connect one').getAttribute('href')).toBe('/settings?tab=models');
+    expect(control('Connect model').getAttribute('href')).toBe('/settings?tab=models');
     expect(() => control('Explain this project')).toThrow();
   });
 
@@ -222,6 +268,25 @@ describe('writing a message', () => {
     await write('/break-down');
     await key(box(), 'Enter');
     expect(server.posted()).toMatchObject([{ message: '/break-down', focused_spec: 'specs/x.md' }]);
+  });
+
+  it('offers the commands that fit what the chat is about', async () => {
+    const server = serveChats([aChat('a'), aChat('t', 'Prompt of Export', { mode: 'task', task_id: 't1' })], { 'GET /specs/tree': specTree(aSpec('specs/x.md', { title: 'X' })) });
+    const offered = async () => {
+      await write('/');
+      const names = [...document.querySelectorAll('[role="option"] b')].map((b) => b.textContent);
+      await write('');
+      return names;
+    };
+    await page();
+    expect(await offered()).toEqual(['/create', '/explain']);
+    // Which ones fit the state of a spec is for the server to say.
+    server.answers({ 'GET /agent/commands': [{ name: 'summarize', label: 'Summarize', description: '', usage: '/summarize', on_spec: true, needs_text: false }] });
+    await attach('X');
+    expect(await offered()).toEqual(['/summarize']);
+    expect(server.calls.filter((c) => c.call === 'GET /agent/commands').at(-1)!.query).toEqual({ spec: 'specs/x.md' });
+    await press('Prompt of Export');
+    expect(await offered()).toEqual(['/explain']);
   });
 
   it('says why no commands are offered', async () => {
@@ -255,15 +320,26 @@ describe('what a message is about', () => {
     expect(textIn(box())).toBe('/break-down');
     answer = { status: 'accepted' };
     server.state.messages.a = [message('user', '/break-down', { focused_spec: 'specs/x.md' })];
-    await press('What the message is about');
-    await press('Token rotation');
+    await attach('Token rotation');
     await press('Send');
     expect(server.posted()[1]).toMatchObject({ message: '/break-down', focused_spec: 'specs/x.md' });
-    expect(log()).toContain('About “Token rotation”');
+    expect(log()).toContain('Context: Token rotation');
   });
 });
 
 describe('the specs to choose from', () => {
+  it('are found by their names', async () => {
+    serveChats([aChat('a')], { 'GET /specs/tree': specTree(aSpec('specs/x.md', { title: 'Token rotation' }), aSpec('specs/y.md', { title: 'Rails' })) });
+    await page();
+    await press('Attach');
+    await press('Spec…');
+    await fill(field('Find a spec'), 'rot');
+    await key(field('Find a spec'), 'Enter');
+    expect(attached()).toEqual(['Token rotation']);
+    await press('Remove Token rotation');
+    expect(attached()).toEqual([]);
+  });
+
   it('have a spec that an answer has just written', async () => {
     const nodes = [aSpec('specs/x.md', { title: 'Token rotation' })];
     const server = serveChats([aChat('a')], { 'GET /specs/tree': () => specTree(...nodes) });
@@ -272,37 +348,35 @@ describe('the specs to choose from', () => {
     await key(box(), 'Enter');
     nodes.push(aSpec('specs/y.md', { title: 'Rails' }));
     await server.finish();
-    await press('What the message is about');
-    expect(control('Rails')).toBeTruthy();
+    await attach('Rails');
+    expect(attached()).toEqual(['Rails']);
   });
 
   it('are those of the workspace that is open now', async () => {
     let nodes = [aSpec('specs/x.md', { title: 'Token rotation' })];
     serveChats([aChat('a')], { 'GET /specs/tree': () => specTree(...nodes) });
     await page();
-    await press('What the message is about');
-    await press('Token rotation');
+    await attach('Token rotation');
     nodes = [aSpec('specs/z.md', { title: 'Elsewhere' })];
     openWorkspace('two', ['/v']);
     await settle();
-    expect(control('What the message is about').textContent).toContain('The whole workspace');
-    await press('What the message is about');
-    expect(control('Elsewhere')).toBeTruthy();
-    expect(() => control('Token rotation')).toThrow();
+    expect(attached()).toEqual([]);
+    await press('Attach');
+    await press('Spec…');
+    expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['Elsewhere']);
   });
 
   it('are chosen for one new chat, not for the next', async () => {
     const server = serveChats([aChat('a')], { 'GET /specs/tree': specTree(aSpec('specs/x.md', { title: 'Token rotation' })) });
     await page();
     await press('New chat');
-    await press('What the message is about');
-    await press('Token rotation');
+    await attach('Token rotation');
     await write('Hello');
     await press('Send');
     expect(server.posted()).toMatchObject([{ focused_spec: 'specs/x.md' }]);
-    expect(control('What the message is about').textContent).toContain('Token rotation');
+    expect(attached()).toEqual(['Token rotation']);
     await press('New chat');
-    expect(control('What the message is about').textContent).toContain('The whole workspace');
+    expect(attached()).toEqual([]);
   });
 });
 
@@ -383,20 +457,20 @@ describe('an answer', () => {
     const server = serveChats([aChat('a')], { 'POST /agent/undo': { round: 1, summary: 'x', files_reverted: [], workspace: '/w' } });
     server.state.messages.a = [message('user', 'Hello'), message('assistant', 'Changed.', { plan_round: 1 })];
     await page();
-    await press('Undo the changes');
+    await press('Undo changes');
     expect(log()).toContain('Changes undone');
     pinia = stores();
     document.body.innerHTML = '';
     await page();
     expect(log()).toContain('Changes undone');
-    expect(() => control('Undo the changes')).toThrow();
+    expect(() => control('Undo changes')).toThrow();
   });
 
   it('says that a change was undone although edits of the person went aside', async () => {
     const server = serveChats([aChat('a')], { 'POST /agent/undo': new Refusal(409, 'The change was undone. Your edits are in the stash.', 'chat_undo_edits_stashed', { round: 1 }) });
     server.state.messages.a = [message('user', 'Hello'), message('assistant', 'Changed.', { plan_round: 1 })];
     await page();
-    await press('Undo the changes');
+    await press('Undo changes');
     expect(log()).toContain('Changes undone');
     expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The change was undone. Your edits are in the stash.']);
   });
@@ -412,7 +486,7 @@ describe('an answer', () => {
 describe('a command that needs no agent', () => {
   it.each([
     { said: '1 task created.', tasks: ['t1'], link: 'Open task', to: '/board?task=t1' },
-    { said: '2 tasks created.', tasks: ['t1', 't2'], link: 'Show on the board', to: '/board' },
+    { said: '2 tasks created.', tasks: ['t1', 't2'], link: 'Open board', to: '/board' },
   ])('leads to what it has made: $said', async ({ said: text, tasks, link, to }) => {
     const server = serveChats([aChat('a')]);
     server.state.messages.a = [message('user', '/dispatch'), message('system', text, { tasks })];
@@ -424,7 +498,7 @@ describe('a command that needs no agent', () => {
 });
 
 describe('messages that wait', () => {
-  const waits = () => document.querySelector('[aria-label="Messages that wait"]')?.textContent ?? '';
+  const waits = () => document.querySelector('[aria-label="Queued messages"]')?.textContent ?? '';
   it('say for whom, and can be changed and cancelled', async () => {
     const server = serveChats([aChat('a', 'Rail'), aChat('b', 'Docs')]);
     await page();
@@ -436,13 +510,13 @@ describe('messages that wait', () => {
     expect(document.querySelector('.title__name')!.textContent).toBe('second');
     expect(waits()).toContain('Waiting for “Rail” to finish.');
     expect(() => control('Stop')).toThrow();
-    await press('Edit the message');
+    await press('Edit message');
     expect(waits()).toBe('');
     expect(textIn(box())).toBe('second');
     await write('better');
     await press('Send');
     expect(waits()).toContain('better');
-    await press('Cancel the message');
+    await press('Remove message');
     expect(textIn(box())).toBe('better');
     await server.finish();
     expect(server.asked.map((m) => m.text)).toEqual(['first']);
@@ -452,8 +526,8 @@ describe('messages that wait', () => {
     serveChats([aChat('a', 'Rail', { waiting: [{ id: 'm1', text: '', sent: '2026-12-01T00:00:00Z', comments: [{ no: 1, thread: 't1' }, { no: 2, thread: 't2' }] }] })]);
     await page();
     expect(waits()).toContain('2 comments');
-    expect(() => control('Edit the message')).toThrow();
-    control('Cancel the message');
+    expect(() => control('Edit message')).toThrow();
+    control('Remove message');
   });
 
   it('are about the same spec again after they were changed', async () => {
@@ -462,7 +536,7 @@ describe('messages that wait', () => {
     server.state.busy = 'a';
     server.state.waiting = [{ id: 'w', thread: 'a', text: 'shorten it', focused_spec: 'specs/y.md', sent: '' }];
     await page();
-    await press('Edit the message');
+    await press('Edit message');
     await press('Send');
     expect(server.posted()).toMatchObject([{ message: 'shorten it', focused_spec: 'specs/y.md' }]);
   });
@@ -474,7 +548,7 @@ describe('messages that wait', () => {
     await press('Send');
     await write('second');
     await press('Send');
-    expect(waits()).toContain('Sent when this answer is complete.');
+    expect(waits()).toContain('Sent after this answer.');
     server.state.refuse.second = 'The task has started.';
     await server.finish();
     expect(waits()).toContain('Not sent.');
@@ -490,9 +564,9 @@ describe('the page', () => {
     expect(document.querySelector('.title__name')!.textContent).toBe('Rail');
     await press('More for “Rail”');
     await press('Rename');
-    await fill(field('Name of the chat'), 'Trains');
-    await key(field('Name of the chat'), 'Enter');
-    expect(textIn(field('Name of the chat'))).toBe('Trains');
+    await fill(field('Chat name'), 'Trains');
+    await key(field('Chat name'), 'Enter');
+    expect(textIn(field('Chat name'))).toBe('Trains');
     expect(alerts()).toEqual(['The chat was not renamed. The disk is full.']);
   });
 
@@ -525,6 +599,32 @@ describe('the page', () => {
     expect(document.querySelector('nav[aria-label="Chats"]')!.textContent).toContain('The chats could not be loaded.');
     expect(document.querySelector('nav[aria-label="Chats"]')!.textContent).not.toContain('No chats yet');
   });
+});
+
+it('stays at its end while an answer grows, though the browser tells late of the scrolling', async () => {
+  let resized = () => {};
+  onTestFinished(() => { vi.unstubAllGlobals(); });
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(tell: () => void) { resized = tell; }
+    observe() { /* The test says when. */ }
+    disconnect() { /* Nothing goes on. */ }
+  });
+  const server = serveChats([aChat('a')]);
+  server.state.messages.a = [message('user', 'Hello'), message('assistant', 'Hi.')];
+  await page();
+  const talk = document.querySelector('[role="log"]')!.parentElement!;
+  let height = 0;
+  Object.defineProperties(talk, { scrollHeight: { get: () => height }, clientHeight: { value: 100 } });
+  const grows = (to: number) => { height = to; resized(); };
+  grows(500);
+  height = 900; // the tasks of the answer
+  talk.dispatchEvent(new Event('scroll'));
+  grows(900);
+  expect(talk.scrollTop).toBe(900);
+  talk.scrollTop = 300;
+  talk.dispatchEvent(new Event('scroll'));
+  grows(1200);
+  expect(talk.scrollTop).toBe(300);
 });
 
 describe('a chat that goes on elsewhere', () => {

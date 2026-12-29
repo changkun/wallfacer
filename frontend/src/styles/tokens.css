@@ -132,6 +132,10 @@
   --gold: #f5bd41;
   --gold-fg: #2e1f00;
 
+  /* The letter of the mark and the ball in it (ui/brand.svg). No palette changes them. */
+  --brand: #17171a;
+  --brand-ball: #f0b000;
+
   /* What people name, a workspace or a tag, has a color by its name (lib/hue.ts).
      None is amber or red, since those ask for attention. */
   --hue-1: #2a6bc4;
@@ -223,6 +227,9 @@
 
   --gold: #eab543;
   --gold-fg: #241800;
+
+  --brand: #fbfaf7;
+  --brand-ball: #ffc91f;
 
   --hue-1: #7db3f8;
   --hue-2: #6cc9a1;

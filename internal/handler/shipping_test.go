@@ -27,7 +27,7 @@ func TestShippingChoices_OfAWorkspaceAndOfOneRepository(t *testing.T) {
 		wantReply(t, rec, http.StatusOK, "")
 		return decode[choices](t, rec)
 	}
-	byPush := shipchoice.Shipping{Land: shipchoice.LandPush, Check: "make check", Release: shipchoice.ReleaseNone}
+	byPush := shipchoice.Shipping{Land: shipchoice.LandPush, Release: shipchoice.ReleaseNone}
 	byTag := shipchoice.Shipping{Land: shipchoice.LandPull, Release: shipchoice.ReleaseTag, Command: "make release V={version}"}
 
 	if got := put(`{}`); got.Shipping != (shipchoice.Shipping{Land: shipchoice.LandHere, Release: shipchoice.ReleaseNone}) || got.ShippingOf == nil || len(got.ShippingOf) != 0 {
@@ -53,6 +53,9 @@ func TestShippingChoices_OfAWorkspaceAndOfOneRepository(t *testing.T) {
 	} {
 		wantReply(t, a.do(http.MethodPut, "/api/workspaces/"+a.ws, body), http.StatusUnprocessableEntity, code)
 	}
+	// The command that had to pass before work landed was in here until version 0.8. Whoever
+	// still sends it hears of it, since nothing would run it.
+	wantReply(t, a.do(http.MethodPut, "/api/workspaces/"+a.ws, `{"shipping":{"land":"here","check":"make check","release":"none","command":""}}`), http.StatusBadRequest, `check`)
 	if got := put(`{}`); got.Shipping != byPush || len(got.ShippingOf) != 0 {
 		t.Errorf("a refused request changed the choices: %+v", got)
 	}

@@ -41,19 +41,19 @@ function toggle(id: string) {
   <div ref="anchor" class="field chips-field">
     <span v-for="d in chosen" :key="d.id" class="chip" :title="d.name">
       <span class="chip__text">{{ d.name }}</span>
-      <button type="button" class="reach chip__remove" :aria-label="`Do not wait for “${d.name}”`" @click="toggle(d.id)"><AppIcon name="close" :size="11" /></button>
+      <button type="button" class="reach chip__remove" :aria-label="`Remove “${d.name}”`" @click="toggle(d.id)"><AppIcon name="close" :size="11" /></button>
     </span>
     <button type="button" class="dependency-add" aria-haspopup="listbox" :aria-expanded="open" @click="open = !open">
-      <AppIcon name="add" :size="12" /> {{ chosen.length ? 'Another task' : 'Choose tasks' }}
+      <AppIcon name="add" :size="12" /> {{ chosen.length ? 'Add another' : 'Choose tasks' }}
     </button>
   </div>
-  <SearchList v-model:open="open" v-model:words="words" :anchor="anchor" :items="found" :chosen="modelValue" label="Find a task to wait for" placeholder="Find a task" list-label="Tasks to wait for" @choose="toggle($event.key)">
+  <SearchList v-model:open="open" v-model:words="words" :anchor="anchor" :items="found" :chosen="modelValue" label="Find a task" placeholder="Find a task" list-label="Tasks" @choose="toggle($event.key)">
     <template #row="{ item }">
       <AppIcon name="check" :size="14" :class="{ off: !modelValue.includes(item.key) }" />
       <span class="dependency__name">{{ item.name }}</span>
       <span class="dependency__quiet">{{ TASK_STATUS[item.status].label }}</span>
     </template>
-    <p v-if="!found.length" class="dependency__quiet dependency__none">{{ words ? 'No task matches.' : 'There is no other task.' }}</p>
+    <p v-if="!found.length" class="dependency__quiet dependency__none">{{ words ? 'No matching tasks.' : 'No other tasks.' }}</p>
   </SearchList>
 </template>
 

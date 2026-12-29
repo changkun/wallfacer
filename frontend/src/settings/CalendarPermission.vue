@@ -8,6 +8,7 @@ import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 
+defineSlots<{ /** Why the person cannot be asked. */ default?: () => unknown }>();
 const props = defineProps<{
   kind: 'mac' | 'google';
   title: string;
@@ -37,7 +38,7 @@ const wrong = computed(() => starting.error.value || (props.connecting?.problem 
 </script>
 
 <template>
-  <div class="row row-stacks">
+  <div class="row" :class="{ 'row-stacks': asks }">
     <span class="row-main">
       <span class="row-title">{{ title }}</span>
       <span v-if="asks" class="row-help" role="status">
@@ -45,7 +46,7 @@ const wrong = computed(() => starting.error.value || (props.connecting?.problem 
       </span>
       <template v-else>
         <span v-if="wrong" class="row-help calendar-wrong" role="alert">{{ wrong }}</span>
-        <span class="row-help"><slot /></span>
+        <span v-if="$slots.default" class="row-help"><slot /></span>
       </template>
     </span>
     <span v-if="asks" class="row-end">

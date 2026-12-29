@@ -15,7 +15,7 @@ import (
 )
 
 var failSearchTooShort = newFailure(http.StatusBadRequest, "task_search_too_short",
-	"Type at least two characters to search the tasks.")
+	"Enter at least two characters.")
 
 // SearchTasks answers GET …/tasks/search with the tasks that q asks for:
 // #tag and #"two words" name tags, and every other word has to be in the title,
@@ -141,9 +141,9 @@ func (b *Board) CreateTask(w http.ResponseWriter, r *http.Request) {
 
 var (
 	failTaskFailureCategory = newFailure(http.StatusBadRequest, "task_failure_category_unknown",
-		"There is no such kind of failure to show the tasks of.")
+		"This failure category does not exist.")
 	failTaskCommitting = newFailure(http.StatusConflict, "task_committing",
-		"The changes of the task are being committed. Delete it when that is done.")
+		"This task is being merged. Delete it when that is done.")
 )
 
 // DeleteTask puts a task in the trash, where it stays until it is purged. Its

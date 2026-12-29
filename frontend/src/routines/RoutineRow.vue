@@ -27,7 +27,7 @@ const busy = computed(() => schedule.busy(props.routine) || task.busy(props.rout
 
 const press = besideControls(() => emit('open'));
 const MENU = [
-  { id: 'run', label: 'Run now', hint: 'Make a task of it now', icon: 'play' },
+  { id: 'run', label: 'Run now', icon: 'play' },
   { id: 'delete', label: TASK_ACTIONS.delete.label, icon: TASK_ACTIONS.delete.icon, danger: true, separated: true },
 ] as const;
 const choose = (id: typeof MENU[number]['id']) => (id === 'run' ? schedule.runNow(props.routine) : task.run(props.routine, 'delete'));

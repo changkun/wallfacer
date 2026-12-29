@@ -39,7 +39,7 @@ function start<Call extends string>(more?: Answers<Call>) {
 /** Saves as the server does: only over the version that the save names. */
 const saving = (calls: () => ReturnType<typeof start>) => (body: { path: string; content: string }) => {
   const asked = calls().calls.at(-1)!.headers['If-Match'];
-  if (asked && asked !== version(disk[body.path] as string ?? '')) return new Refusal(409, 'This file was changed.', 'file_changed');
+  if (asked && asked !== version(disk[body.path] as string ?? '')) return new Refusal(409, 'This file has changed.', 'file_changed');
   disk[body.path] = body.content;
   return new WithHeaders({ status: 'ok', size: body.content.length }, { ETag: version(body.content) });
 };
@@ -113,7 +113,7 @@ describe('the files', () => {
     let fails = true;
     start({ 'GET /explorer/tree': () => (fails ? new Refusal(500, 'No permission.') : [{ name: 'c.txt', type: 'file' }]) });
     await show(FilesPage, { pinia, at: '/files' });
-    expect(alerts()[0]).toContain('The folder could not be read. No permission.');
+    expect(alerts()[0]).toContain('The folder could not be opened. No permission.');
     fails = false;
     await press('Try again');
     expect(rows()).toEqual(['app', 'c.txt']);
@@ -153,9 +153,9 @@ describe('the editor', () => {
     start();
     await show(FilesPage, { pinia, at: '/files' });
     await open('a.txt');
-    expect(document.querySelector('.file-editor')!.textContent).toContain('This is a binary file of 7 B.');
+    expect(document.querySelector('.file-editor')!.textContent).toContain('Binary file, 7 B');
     await open('z.txt');
-    expect(document.querySelector('.file-editor')!.textContent).toContain('This is a binary file of 4 B.');
+    expect(document.querySelector('.file-editor')!.textContent).toContain('Binary file, 4 B');
     expect(document.querySelector('.cm-editor')).toBeNull();
   });
 
@@ -164,7 +164,7 @@ describe('the editor', () => {
     start();
     await show(FilesPage, { pinia, at: '/files' });
     await open('a.txt');
-    expect(alerts()[0]).toContain('It has 5 MB, and this editor takes files up to 2 MB.');
+    expect(alerts()[0]).toContain('It is 5 MB. The limit is 2 MB.');
   });
 
   it('follows a file that changes on disk', async () => {
@@ -186,9 +186,9 @@ describe('the editor', () => {
     await press('Save');
     expect(disk['/w/app/a.txt']).toBe('hello\nby an agent\n');
     expect(shownText()).toBe('hello\nmine\n');
-    expect(alerts()[0]).toContain('This file was changed on disk while you were editing it.');
+    expect(alerts()[0]).toContain('This file was changed on disk.');
 
-    await press('See the differences');
+    await press('Compare');
     const lines = [...document.querySelectorAll('[role="dialog"] .diff-line')].map((l) => l.textContent!.replace(/\s+/g, ' ').trim());
     expect(lines).toEqual(expect.arrayContaining([expect.stringContaining('mine'), expect.stringContaining('by an agent')]));
     await press('Overwrite', document.querySelector('[role="dialog"]')!);
@@ -234,7 +234,7 @@ describe('the editor', () => {
     delete disk['/w/app/a.txt'];
     await changedOnDisk();
     expect(alerts()[0]).toContain('This file was deleted on disk.');
-    await press('Save it again');
+    await press('Restore file');
     expect(disk['/w/app/a.txt']).toBe('hello\n');
   });
 
@@ -244,7 +244,7 @@ describe('the editor', () => {
     await show(FilesPage, { pinia, at: '/files' });
     await open('a.txt');
     await write('mine');
-    expect(said()).toBe('Not saved. Saving also makes a commit.');
+    expect(said()).toBe('Not saved. Saving also commits.');
     await press('Save');
     expect(alerts()[0]).toContain('The file was not saved. The disk is full.');
     fails = false;
@@ -318,7 +318,7 @@ describe('the tabs', () => {
     await press('Close z.txt');
     await press('Close a.txt');
     expect(tabNames()).toEqual([]);
-    expect(document.body.textContent).toContain('Choose a file to read or change it.');
+    expect(document.body.textContent).toContain('No file open.');
   });
 
   it('puts the folder before the name of two files that have the same', async () => {

@@ -68,7 +68,7 @@ func TestLook_WorkWaitsUntilAPersonHasLooked(t *testing.T) {
 		t.Fatalf("to be looked at is %+v", seen)
 	}
 	commit(t, wt, "db/a.sql", "drop table a;")
-	wantLook(t, b.acceptAs(task, store.Acceptance{By: store.TriggerUser, LookedAt: seen}), "db/a.sql has changed since you looked at it. Look at it again, and accept the work.")
+	wantLook(t, b.acceptAs(task, store.Acceptance{By: store.TriggerUser, LookedAt: seen}), "db/a.sql has changed since your review. Review it again, then accept the work.")
 	if git(t, repo, "rev-parse", "main") != first {
 		t.Fatal("work has landed that nobody has looked at")
 	}
@@ -126,5 +126,5 @@ func TestLook_StaysInAPullRequest(t *testing.T) {
 		t.Fatalf("after it was brought up to date: status %q, landing %+v", got.Status, got.Landing)
 	}
 	commit(t, wt, "db/a.sql", "drop table a;")
-	wantLook(t, b.acceptAs(task, store.Acceptance{By: store.TriggerSync}), "db/a.sql has changed since you looked at it. Look at it again, and accept the work.")
+	wantLook(t, b.acceptAs(task, store.Acceptance{By: store.TriggerSync}), "db/a.sql has changed since your review. Review it again, then accept the work.")
 }

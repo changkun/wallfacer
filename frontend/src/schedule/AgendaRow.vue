@@ -15,7 +15,7 @@ const until = computed(() => (whole.value || props.entry.end === props.entry.sta
 const facts = computed(() => {
   const { event, task } = props.entry;
   if (!task) return event?.place && !/^https?:/.test(event.place) ? event.place : '';
-  if (task.kind !== 'routine') return 'The task starts';
+  if (task.kind !== 'routine') return 'Task starts';
   // At a time of day the time is there already.
   return props.entry.allDay ? timesText(task) : '';
 });
@@ -23,9 +23,9 @@ const facts = computed(() => {
 const planned = computed(() => {
   const { remind, prepare, notes, write_up, task } = props.entry.event?.plan ?? {};
   return [
-    remind !== undefined && { icon: 'bell', says: 'You are reminded' } as const,
-    (prepare || notes || write_up) && { icon: 'notes', says: 'Something is written for it' } as const,
-    task && { icon: 'play', says: 'A task starts' } as const,
+    remind !== undefined && { icon: 'bell', says: 'Reminder' } as const,
+    (prepare || notes || write_up) && { icon: 'notes', says: 'Notes' } as const,
+    task && { icon: 'play', says: 'Starts a task' } as const,
   ].filter((mark) => !!mark);
 });
 const over = computed(() => props.entry.end <= props.now && !whole.value);

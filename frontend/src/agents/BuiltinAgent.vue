@@ -19,18 +19,18 @@ const trying = ref(false);
 <template>
   <PageFrame :title="agent.title" :description="agent.description">
     <template v-if="!agent.every_task" #actions>
-      <button type="button" class="btn ghost" title="A copy can be changed" @click="emit('copy')">Make a copy</button>
-      <button type="button" class="btn ghost" @click="trying = true">Try it</button>
+      <button type="button" class="btn ghost" title="Built-in agents cannot be edited" @click="emit('copy')">Duplicate</button>
+      <button type="button" class="btn ghost" @click="trying = true">Try</button>
     </template>
     <dl class="facts">
-      <dt>Files of the task</dt><dd>{{ files }}</dd>
+      <dt>File access</dt><dd>{{ files }}</dd>
       <template v-if="usedBy.length">
         <dt>Used in</dt>
         <dd><template v-for="(f, i) in usedBy" :key="f.slug">{{ i ? ', ' : '' }}<RouterLink class="link" :to="workflowLink(f.slug)">{{ f.name || f.slug }}</RouterLink></template></dd>
       </template>
       <dt>Instructions</dt>
       <dd v-if="agent.prompt_tmpl"><pre tabindex="0">{{ agent.prompt_tmpl }}</pre></dd>
-      <dd v-else>None of its own. It gets the task.</dd>
+      <dd v-else>None</dd>
     </dl>
     <template v-if="!agent.every_task">
       <WorkflowRuns :workflow="alone(agent.slug)" />

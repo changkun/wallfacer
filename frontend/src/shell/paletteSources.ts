@@ -10,7 +10,7 @@ import { newestFirst } from '../chat/chatList';
 import { useChatStore } from '../chat/chats';
 import { docIndex } from '../docs/docIndex';
 import { fileIcon } from '../files/fileIcon';
-import { loadFileNames, placesOf } from '../files/fileNames';
+import { bestNames, loadFileNames, placesOf } from '../files/fileNames';
 import { usePagesStore } from '../files/pages';
 import { ago, date, instant } from '../lib/format';
 import { agentLink, eventLink, fileLink, noteLink, OPEN_CHAT, workflowLink } from '../lib/links';
@@ -87,7 +87,7 @@ export function useFileSource(): PaletteSource {
   }));
   return {
     id: 'files', label: 'Files', none: 'No files yet.',
-    rows: (query, limit) => find(names.value, query, limit, (name) => ({ name: basename(name), text: [name] })).flatMap(rowsOf),
+    rows: (query, limit) => bestNames(names.value, query, limit).flatMap(rowsOf),
     total: () => names.value.length,
     loading: () => list.loading.value && !list.data.value,
     error: () => list.error.value || pages.list.error.value,

@@ -122,7 +122,7 @@ const describe = (n: GraphNode) => `${n.kind === 'spec' ? 'Spec' : n.status === 
 
 <template>
   <div ref="area" class="graph" @keydown="onKeydown" v-on="on">
-    <svg class="graph__svg" role="group" aria-label="Specs and tasks. The arrow keys go from one to the next.">
+    <svg class="graph__svg" role="group" aria-label="Specs and tasks. Use the arrow keys to move.">
       <defs>
         <marker v-for="kind in ['plain', 'dispatch', 'chain']" :id="`graph-arrow-${kind}`" :key="kind" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto">
           <path d="M0 0L8 4L0 8z" :class="`graph__head graph__head--${kind}`" />

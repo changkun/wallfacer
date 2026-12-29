@@ -1,6 +1,6 @@
 // What the pages beside the board show of a project, and where work goes that begins on them.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { aChat, serveChats } from '../../tests/chat';
+import { aChat, attach, serveChats } from '../../tests/chat';
 import { anEntry, aNote, NotesWithQuestions } from '../../tests/notes';
 import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textsIn, wordsOf } from '../../tests/page';
 import { choose, SEARCH, withProjects } from '../../tests/projects';
@@ -53,7 +53,7 @@ describe('the chats', () => {
     await ask('Where do we begin?');
     await server.finish();
     await press('New chat', document.querySelector('nav')!);
-    await choose('What the message is about', 'Export');
+    await attach('Export');
     await fill(field('Message'), 'Which format?');
     await press('Send');
     expect(server.sent('POST /agent/sessions')).toEqual([{ project: 'p2' }, { project: 'p1' }]);
@@ -104,9 +104,9 @@ describe('the specs', () => {
     expect(rows()).toEqual(['local 2', 'cloud 1']);
     await showProject('p1');
     expect(rows()).toEqual(['local 1']);
-    expect(() => control('Sort it')).toThrow();
+    expect(() => control(/^Sort it/)).toThrow();
     await press(/^Task prompts/);
-    control('Print it');
+    control(/^Print it/);
     document.querySelector<HTMLElement>('[role="treeitem"]')!.click();
     await settle();
     expect(rows()).toEqual(['local 1', 'Export Drafted']);
@@ -175,9 +175,9 @@ describe('a routine', () => {
     expect(server.calls.filter((c) => c.call.startsWith('PATCH'))).toEqual([]);
 
     await press('New routine');
-    await fill(field('What the agent should do'), 'Sum up.');
+    await fill(field('Prompt'), 'Sum up.');
     await choose('Project', 'Reports');
-    await press('Add the routine');
+    await press('Add routine');
     expect(server.sent('POST /routines')).toEqual([expect.objectContaining({ project: 'p1' })]);
   });
 });

@@ -6,6 +6,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { AttachedFile } from '../api/types';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
+import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
 import FileList, { type ListedFile } from '../ui/FileList.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import type { Source } from '../ui/markdown/useSuggestions';
@@ -20,14 +21,18 @@ const props = withDefaults(defineProps<{
   sources?: Source[];
   /** One line with what is in the slot beside it, for a field that is not in use. Files can be dropped on it all the same. */
   line?: boolean;
+  /** Its tools for the text are there only once somebody wants them. */
+  quiet?: boolean;
+  /** What can be attached beside files. */
+  more?: MenuItem[];
   /** What the text is for. A file that arrives after this has changed stays away from the new one. */
   of?: string;
   /** Where a file is that is not only waiting to be sent. */
   at?: (file: AttachedFile) => ListedFile;
   /** Hands a file to the server. */
   keep?: (file: File) => Promise<AttachedFile>;
-}>(), { placeholder: undefined, rows: 3, sources: () => [], of: '', at: unsent, keep: (file: File) => keepFile(file) });
-const emit = defineEmits<{ keydown: [KeyboardEvent] }>();
+}>(), { placeholder: undefined, rows: 3, sources: () => [], more: () => [], of: '', at: unsent, keep: (file: File) => keepFile(file) });
+const emit = defineEmits<{ keydown: [KeyboardEvent]; /** One of `more`. */ attach: [string] }>();
 
 const field = ref<InstanceType<typeof MarkdownField> | null>(null);
 const chooser = ref<HTMLInputElement | null>(null);
@@ -67,6 +72,13 @@ function forget() {
   adding.clearError();
 }
 watch(() => props.of, forget);
+
+const FILES = 'files';
+const kinds = computed<MenuItem[]>(() => [{ id: FILES, label: 'Files…', icon: 'folder' }, ...props.more]);
+function attach(what: string) {
+  if (what === FILES) chooser.value?.click();
+  else emit('attach', what);
+}
 
 function onChosen() {
   const input = chooser.value!;
@@ -114,18 +126,19 @@ defineExpose({
   focus: () => field.value?.focus(),
   element: () => field.value?.element(),
   /** Why the text cannot be sent yet, or ''. */
-  problem: computed(() => (coming.value.length ? 'A file is still being added.' : '')),
+  problem: computed(() => (coming.value.length ? 'A file is still uploading.' : '')),
 });
 </script>
 
 <template>
   <div class="files-field" :class="{ 'files-field--over': over }" @dragover.capture="onDragOver" @dragleave="onDragLeave" @drop.capture="onDrop" @paste.capture="onPaste">
-    <MarkdownField ref="field" v-model="text" :label="label" :placeholder="placeholder" :rows="rows" :sources="sources" :line="line" @keydown="emit('keydown', $event)">
+    <MarkdownField ref="field" v-model="text" :label="label" :placeholder="placeholder" :rows="rows" :sources="sources" :line="line" :quiet="quiet" @keydown="emit('keydown', $event)">
       <template #under>
         <slot name="with" />
-        <FileList class="files-field__list" label="Files that go with the text" removable :files="files.map(at)" :coming="coming.map((c) => c.file.name)" @remove="remove" />
+        <FileList class="files-field__list" label="Files to attach" removable :files="files.map(at)" :coming="coming.map((c) => c.file.name)" @remove="remove" />
       </template>
-      <button v-if="!line" type="button" class="icon-btn sm" aria-label="Add files" title="Add files. They can be dropped or pasted here as well." @mousedown.prevent @click="chooser?.click()"><AppIcon name="attach" :size="15" /></button>
+      <AppMenu v-if="more.length && !line" :items="kinds" label="Attach" icon="attach" align="start" button-class="icon-btn sm" @select="attach" />
+      <button v-else-if="!line" type="button" class="icon-btn sm" aria-label="Attach files" title="Attach files. You can also drop or paste them." @mousedown.prevent @click="chooser?.click()"><AppIcon name="attach" :size="15" /></button>
       <input ref="chooser" type="file" multiple hidden aria-label="Files to add" @change="onChosen">
       <slot />
     </MarkdownField>

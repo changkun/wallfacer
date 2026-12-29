@@ -75,22 +75,22 @@ async function settle() {
               <ReceiverLink v-if="thread.state === 'given' && thread.receiver?.id" :to="thread.receiver">{{ threads.stateOf(thread) }}</ReceiverLink>
               <template v-else-if="thread.state !== 'answered'">{{ threads.stateOf(thread) }}</template>
             </span>
-            <button v-if="i === 0 && folds" type="button" class="icon-btn sm" aria-label="Fold the comment" title="Fold the comment" @click="unfolded = false"><AppIcon name="chevron-up" :size="13" /></button>
+            <button v-if="i === 0 && folds" type="button" class="icon-btn sm" aria-label="Collapse" title="Collapse" @click="unfolded = false"><AppIcon name="chevron-up" :size="13" /></button>
             <button v-if="changeable(c, i)" type="button" class="icon-btn sm" aria-label="Edit comment" title="Edit comment" @click="write(c.id, c.text)"><AppIcon name="edit" :size="13" /></button>
           </p>
           <MarkdownText v-if="c.text" typed :text="c.text" />
-          <p v-else class="comment__quiet">Finished without a word about it</p>
+          <p v-else class="comment__quiet">No reply from the agent</p>
         </template>
       </div>
       <p v-if="note" class="comment__quiet comment__note">{{ note }}</p>
       <CommentForm
-        v-if="writing === 'answer'" v-model="text" label="Answer" verb="Comment" undo="Cancel"
+        v-if="writing === 'answer'" v-model="text" label="Reply" verb="Reply" undo="Cancel"
         :send="(words) => threads.say(about, thread.id, words)" @sent="writing = ''" @undo="writing = ''"
       />
       <div v-else-if="thread.state !== 'open' || thread.shared" class="comment__actions">
-        <button v-if="!closed" type="button" class="btn quiet" @click="write('answer')">Answer</button>
-        <button type="button" class="btn quiet" :disabled="settling.busy()" @click="settle">{{ resolved ? 'Open again' : 'Resolve' }}</button>
-        <button v-if="forPeople" type="button" class="btn quiet" :disabled="sending.busy()" @click="sending.run()">Send to the agent</button>
+        <button v-if="!closed" type="button" class="btn quiet" @click="write('answer')">Reply</button>
+        <button type="button" class="btn quiet" :disabled="settling.busy()" @click="settle">{{ resolved ? 'Reopen' : 'Resolve' }}</button>
+        <button v-if="forPeople" type="button" class="btn quiet" :disabled="sending.busy()" @click="sending.run()">Send to agent</button>
       </div>
     </template>
   </article>

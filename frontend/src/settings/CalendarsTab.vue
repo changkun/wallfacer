@@ -44,15 +44,13 @@ const offersMac = (now: CalendarSettings) => now.mac && !now.accounts.some((a) =
         <CalendarPermission
           v-if="offersMac(now)" kind="mac" title="Apple Calendar" available label="Connect Apple Calendar" :ask="() => call('POST /api/calendars/mac')" v-bind="CONNECT"
           :connecting="connecting(now, 'mac')" :reload="settings.reload"
-        >
-          Includes your iCloud, Google and Exchange calendars. macOS asks for full access.
-        </CalendarPermission>
+        />
         <CalendarAddress :reload="settings.reload" />
         <CalendarPermission
           kind="google" title="Google account" :available="!!now.google.client_id" label="Connect Google account" :ask="() => call('POST /api/calendars/google')" v-bind="CONNECT"
           :connecting="connecting(now, 'google')" :reload="settings.reload"
         >
-          {{ now.google.client_id ? 'All calendars of the account, read-only at first' : 'Set up a Google app below first' }}
+          <template v-if="!now.google.client_id" #default>Set up a Google app below first</template>
         </CalendarPermission>
       </SettingsCard>
 

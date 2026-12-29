@@ -22,29 +22,29 @@ import (
 
 var (
 	failTaskPromptMissing = newFailure(http.StatusBadRequest, "task_prompt_missing",
-		"The task has no prompt. Write what the agent should do.")
+		"Enter a prompt.")
 	failTaskSettingRange = newFailure(http.StatusUnprocessableEntity, "task_setting_out_of_range",
-		"A part of the budget is no amount. Enter a number that is not below zero.")
+		"The budget must be a number, zero or higher.")
 	failTaskHarnessUnknown = newFailure(http.StatusUnprocessableEntity, "task_harness_unknown",
-		"The task names an agent or an activity that does not exist. Choose one of those listed.")
+		"This agent or activity does not exist. Choose one from the list.")
 	failTaskModelUnusable = newFailure(http.StatusBadRequest, "task_model_unusable",
-		"The model chosen for the task is not ready. Connect its account in Settings › Models, then try again.")
+		"The model of this task is not connected. Connect it in Settings › Models.")
 	failTaskFlowUnknown = newFailure(http.StatusUnprocessableEntity, "task_flow_unknown",
-		"The task names a workflow that does not exist. Choose one of those listed.")
+		"This workflow does not exist. Choose one from the list.")
 	failTaskNotSaved = newFailure(http.StatusInternalServerError, "task_not_saved",
-		"The task could not be saved. Check that there is room on the disk, then try again.")
+		"The task could not be saved. Check the free disk space and try again.")
 	failTaskNotInBacklog = newFailure(http.StatusConflict, "task_not_in_backlog",
-		"The task has left the backlog, so it can no longer be changed or moved.")
+		"This task is no longer in the backlog and cannot be edited or moved.")
 	failTaskSchedule = newFailure(http.StatusBadRequest, "task_schedule_invalid",
-		"The time at which the task should start cannot be read. Choose a date and a time.")
+		"The start time is not valid. Choose a date and time.")
 	failTaskPattern = newFailure(http.StatusBadRequest, "task_pattern_invalid",
-		"A pattern for the test result cannot be read. Correct it and try again.")
+		"A pattern for the test result is not valid.")
 	failTaskDependencyInvalid = newFailure(http.StatusBadRequest, "task_dependency_invalid",
-		"What the task should wait for is not a task. Choose tasks from the board.")
+		"A task can only be blocked by other tasks. Choose them from the board.")
 	failTaskDependencyUnknown = newFailure(http.StatusUnprocessableEntity, "task_dependency_unknown",
-		"A task that this one should wait for does not exist or was deleted. Choose another one.")
+		"A task in “Blocked by” does not exist or was deleted. Choose another one.")
 	failTaskDependencyCycle = newFailure(http.StatusUnprocessableEntity, "task_dependency_cycle",
-		"These tasks would wait for each other and never start. Remove one of the dependencies.")
+		"These tasks block each other. Remove one of the dependencies.")
 )
 
 // taskSettings are what a person can set for a task apart from its text: when it

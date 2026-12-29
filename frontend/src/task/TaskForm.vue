@@ -42,10 +42,10 @@ const projects = useProjectsStore();
 
 const beginnings = computed(() => {
   const all: { value: Beginning; label: string; hint?: string }[] = [
-    { value: 'manual', label: 'When you start it' },
-    { value: 'at', label: 'At a set time', hint: 'When there is room' },
+    { value: 'manual', label: 'Manually' },
+    { value: 'at', label: 'At a set time' },
   ];
-  if (!props.taskId && !form.value.about) all.push({ value: 'repeat', label: 'Again and again', hint: 'A routine' });
+  if (!props.taskId && !form.value.about) all.push({ value: 'repeat', label: 'Repeatedly', hint: 'Adds a routine' });
   return all;
 });
 const repeats = computed(() => form.value.begin === 'repeat');
@@ -90,9 +90,9 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <div class="task-form" @keydown="onKeydown">
-    <FilesField ref="prompt" v-model="form.prompt" v-model:files="form.files" :at="fileAt" :rows="6" label="What the agent should do" placeholder="Describe the task" :sources="[fileSource, taskTexts]">
+    <FilesField ref="prompt" v-model="form.prompt" v-model:files="form.files" :at="fileAt" :rows="6" label="Prompt" placeholder="Describe the task" :sources="[fileSource, taskTexts]">
       <IssuePicker v-if="fromIssue" v-model:about="form.about" v-model:prompt="form.prompt" />
-      <label v-if="splits" class="task-form__check"><input v-model="form.split" type="checkbox"> Make {{ plural(splits, 'task') }}, one for each paragraph</label>
+      <label v-if="splits" class="task-form__check"><input v-model="form.split" type="checkbox"> Create {{ plural(splits, 'task') }}, one per paragraph</label>
     </FilesField>
     <IssueLine v-if="form.about?.kind === 'issue'" v-model="form.about" />
 
@@ -111,12 +111,12 @@ function onKeydown(e: KeyboardEvent) {
       </div>
       <div class="task-form__cell">
         <span class="task-form__label">{{ routine ? 'Runs' : 'Starts' }}</span>
-        <AppSelect v-if="!routine" v-model="form.begin" :options="beginnings" aria-label="When it starts" block />
+        <AppSelect v-if="!routine" v-model="form.begin" :options="beginnings" aria-label="Start" block />
         <input v-if="form.begin === 'at'" v-model="form.at" type="datetime-local" class="field" aria-label="Date and time">
         <RunTimes v-else-if="repeats" v-model:daily="form.daily" v-model:every="form.every" />
       </div>
       <div v-if="!repeats" class="task-form__cell">
-        <span class="task-form__label">Waits for</span>
+        <span class="task-form__label">Blocked by</span>
         <DependencyPicker v-model="form.dependsOn" :not="taskId" />
       </div>
     </div>
@@ -126,8 +126,8 @@ function onKeydown(e: KeyboardEvent) {
     </button>
     <template v-if="more">
       <div class="task-form__cell">
-        <span class="task-form__label">What a test should check</span>
-        <MarkdownField v-model="form.criteria" :rows="2" small label="What a test should check" placeholder="All unit tests pass" :sources="[fileSource]" />
+        <span class="task-form__label">Requirements</span>
+        <MarkdownField v-model="form.criteria" :rows="2" small label="Requirements" placeholder="One per line" :sources="[fileSource]" />
       </div>
       <div class="task-form__grid">
         <div class="task-form__cell">
@@ -135,7 +135,7 @@ function onKeydown(e: KeyboardEvent) {
           <ModelField framed v-model="chosen" label="Model" :rules="rules.here" />
         </div>
         <div class="task-form__cell" role="group" aria-label="Budget">
-          <span class="task-form__label" title="The agent plans with it. Nothing stops when it is used up.">Budget</span>
+          <span class="task-form__label" title="A guideline for the agent, not a hard limit">Budget</span>
           <span class="task-form__budget">
             <label><input v-model.number="form.minutes" type="number" class="field" min="0" step="1" inputmode="numeric" aria-label="Time, in minutes"> minutes</label>
             <label><input v-model.number="form.cost" type="number" class="field" min="0" step="any" inputmode="decimal" aria-label="Cost, in US dollars"> US dollars</label>

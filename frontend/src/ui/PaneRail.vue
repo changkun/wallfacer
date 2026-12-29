@@ -7,7 +7,7 @@ defineProps<{ pane: PaneWidth }>();
 </script>
 
 <template>
-  <button v-if="pane.folded.value" type="button" class="pane-rail" title="Show the list" aria-label="Show the list" @click="pane.fold(false)"><AppIcon name="sidebar" :size="15" /></button>
+  <button v-if="pane.folded.value" type="button" class="pane-rail" title="Show list" aria-label="Show list" @click="pane.fold(false)"><AppIcon name="sidebar" :size="15" /></button>
 </template>
 
 <style scoped>

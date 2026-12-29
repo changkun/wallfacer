@@ -39,7 +39,7 @@ const said = computed(() => {
   const t = tab.value;
   if (t?.state !== 'text') return '';
   if (t.saving) return 'Saving…';
-  if (edited.value) return tabs.repositories.includes(t.workspace) ? 'Not saved. Saving also makes a commit.' : 'Not saved';
+  if (edited.value) return tabs.repositories.includes(t.workspace) ? 'Not saved. Saving also commits.' : 'Not saved';
   return t.savedAt ? `Saved ${time(t.savedAt)}` : '';
 });
 
@@ -83,21 +83,21 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
         :title="`Save (${hint('save')})`" @click="tabs.save(path)"
       >Save</button>
       <template v-if="page">
-        <AppSegments v-if="tab.state === 'text' && !barIsTight" v-model="look" label="How the file is shown" :options="LOOKS" />
+        <AppSegments v-if="tab.state === 'text' && !barIsTight" v-model="look" label="View" :options="LOOKS" />
         <PageMenu :of="page" :first="looks" @select="(id) => look = id === 'page' ? 'page' : 'source'" />
       </template>
     </InBar>
 
     <div v-if="tab.disk" class="file-editor__bar" role="alert">
       <AppIcon name="warning" />
-      <p v-if="tab.disk.gone">This file was deleted on disk. {{ edited ? 'What you wrote is only here.' : 'Its text is only here.' }}</p>
-      <p v-else>This file was changed on disk while you were editing it. What you wrote is not saved.</p>
+      <p v-if="tab.disk.gone">This file was deleted on disk.</p>
+      <p v-else>This file was changed on disk. Your changes are not saved.</p>
       <template v-if="tab.disk.gone">
-        <button type="button" class="btn quiet" @click="tabs.close(path)">Close it</button>
-        <button type="button" class="btn sm" :disabled="tab.saving" @click="tabs.overwrite(path)">Save it again</button>
+        <button type="button" class="btn quiet" @click="tabs.close(path)">Close</button>
+        <button type="button" class="btn sm" :disabled="tab.saving" @click="tabs.overwrite(path)">Restore file</button>
       </template>
       <template v-else>
-        <button type="button" class="btn quiet" @click="comparing = true">See the differences</button>
+        <button type="button" class="btn quiet" @click="comparing = true">Compare</button>
         <button type="button" class="btn quiet" @click="tabs.reload(path)">Reload</button>
         <button type="button" class="btn quiet danger" :disabled="tab.saving" @click="tabs.overwrite(path)">Overwrite</button>
       </template>
@@ -114,7 +114,7 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
       <template #below="{ line }">
         <CommentCard v-for="t in comments.shownAt(line)" :key="t.id" about="" :thread="t" />
         <CommentForm
-          v-if="comments.writing.value?.to === line" v-model="comments.text.value" :label="`Comment on line ${line}`" placeholder="What should be different here?" verb="Comment" undo="Cancel"
+          v-if="comments.writing.value?.to === line" v-model="comments.text.value" :label="`Comment on line ${line}`" placeholder="Add a comment" verb="Comment" undo="Cancel"
           :send="comments.write" @undo="comments.stop"
         />
       </template>
@@ -122,18 +122,18 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
     <PictureView v-else-if="tab.picture" :of="tab.picture" :name="name" />
     <div v-else-if="tab.state === 'binary'" class="file-editor__none">
       <AppIcon name="file" :size="24" />
-      <p>This is a binary file of {{ bytes(tab.size) }}. It has no text to show or change here.</p>
+      <p>Binary file, {{ bytes(tab.size) }}</p>
     </div>
     <div v-else-if="tab.state === 'failed'" class="file-editor__none" role="alert">
       <AppIcon name="alert" :size="24" />
-      <p>The file cannot be shown. {{ tab.problem }}</p>
+      <p>The file could not be opened. {{ tab.problem }}</p>
       <button type="button" class="btn quiet" @click="tabs.retry(path)">Try again</button>
     </div>
     <LoadingLines v-else class="file-editor__loading" :lines="8" />
 
     <SendComments class="file-editor__send" :of="comments.toSend.value" />
 
-    <AppDialog :open="comparing" size="wide" :title="name" description="Green lines are only on disk, red ones only in what you wrote." @close="comparing = false">
+    <AppDialog :open="comparing" size="wide" :title="name" description="Green: on disk. Red: your version." @close="comparing = false">
       <DiffFileView v-if="changes" :file="changes" />
       <template #foot>
         <button type="button" class="btn ghost" @click="comparing = false">Keep editing</button>

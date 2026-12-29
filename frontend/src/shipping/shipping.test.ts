@@ -166,7 +166,7 @@ test('a press has an agent repair the branch, and the page names the task', asyn
 test('what a pull request needs is sent to the agent of its task', async () => {
   const pull = aPull({ ready: true, merge: 'now', review: 'changes_requested', asked_by: ['anna'], tell: true });
   const server = await open(aPage({ coming: [work('Faster search', { pull })] }), { 'POST /shipping/tell': { task: { id: 'Faster search', title: 'Faster search' }, works: false } });
-  await press('Send to the agent');
+  await press('Send to agent');
   expect(server.sent('POST /shipping/tell')).toEqual([{ folder: '/code/tally', number: 8 }]);
   expect(useToastStore().toasts.map((t) => t.message)).toEqual(['Sent to the agent of “Faster search”']);
 });
@@ -382,13 +382,13 @@ test('each environment names the commit that runs there', async () => {
 
 test('each step of the way to a release is changed on the page', async () => {
   const server = await open(aPage(), { 'PUT /api/workspaces/one': aWorkspace('one', ['/srv/app']).workspace }, '/shipping?tab=setup');
-  expect(['Check', 'Merge', 'Release'].map((step) => wordsOf(control(new RegExp(`^${step} `), part('Setup'))))).toEqual(['Check No check', 'Merge On this computer', 'Release No releases']);
+  expect(['Merge', 'Release'].map((step) => wordsOf(control(new RegExp(`^${step} `), part('Setup'))))).toEqual(['Merge On this computer', 'Release No releases']);
   await press(/^Merge/, part('Setup'));
   await press(/^Push/, part('Setup'));
-  await press(/^Check/, part('Setup'));
-  await fill(field('Command that must pass before a merge'), ' make check ');
+  await press(/^Release/, part('Setup'));
+  await press(/^Every merge/, part('Setup'));
   expect(server.sent('PUT /api/workspaces/one')).toEqual([
-    { shipping: { land: 'push', check: '', release: 'none', command: '' } },
-    { shipping: { land: 'here', check: 'make check', release: 'none', command: '' } },
+    { shipping: { land: 'push', release: 'none', command: '' } },
+    { shipping: { land: 'here', release: 'landing', command: '' } },
   ]);
 });

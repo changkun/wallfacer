@@ -15,6 +15,7 @@ import (
 	"sync"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
@@ -64,6 +65,11 @@ type Workspace struct {
 	// which counts.
 	Shipping   shipchoice.Shipping            `json:"shipping,omitzero"`
 	ShippingOf map[string]shipchoice.Shipping `json:"shipping_of,omitempty"`
+
+	// Hooks are what runs at the moments of a task in all repositories, and HooksOf has the
+	// lists of those that differ, by folder. HooksAt says which count.
+	Hooks   hooks.Hooks            `json:"hooks,omitempty"`
+	HooksOf map[string]hooks.Hooks `json:"hooks_of,omitempty"`
 
 	// Recorded has each commit say who accepted the work, see internal/record.
 	Recorded bool `json:"recorded,omitzero"`

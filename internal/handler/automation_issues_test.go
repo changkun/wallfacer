@@ -60,15 +60,15 @@ func TestCloseIssues(t *testing.T) {
 		asked  int
 		says   string // in the history of the task
 	}{
-		"others have the work": {state: "completed", asked: 2, says: "The issue ENG-7 is closed"},
-		"it is closed already": {was: "canceled", state: "canceled", asked: 1, says: "The issue ENG-7 is closed"},
+		"others have the work": {state: "completed", asked: 2, says: "The issue ENG-7 was closed"},
+		"it is closed already": {was: "canceled", state: "canceled", asked: 1, says: "The issue ENG-7 was closed"},
 		"only this computer":   {here: true, state: "started"},
 		"on another branch":    {branch: "release", state: "started"},
 		"it is to stay open":   {about: func(a *store.About) { a.Closes = false }, state: "started"},
 		"it is on GitHub":      {about: func(a *store.About) { a.Tracker, a.Source, a.ID = "", "o/r", "7" }, state: "started"},
 		"the task is an error": {about: func(a *store.About) { a.Kind = store.AboutError }, state: "started"},
 		"Linear does not know it": {about: func(a *store.About) { a.ID = "ENG-8" }, state: "started", asked: 1,
-			says: "The issue ENG-8 stays open. The issue or team was not found in Linear"},
+			says: "The issue ENG-8 was not closed. The issue or team was not found in Linear"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -198,7 +198,9 @@ func TestCloseIssues_RefusedForGood(t *testing.T) {
 			if got := a.task(t, id).IssueOutcome.Problem; got != c.says {
 				t.Errorf("the task says %q, want %q", got, c.says)
 			}
-			waittest.For(t, waitLimit, func() bool { return a.hasEvent(t, id, store.EventTypeSystem, "The issue ENG-7 stays open. "+c.says) })
+			waittest.For(t, waitLimit, func() bool {
+				return a.hasEvent(t, id, store.EventTypeSystem, "The issue ENG-7 was not closed. "+c.says)
+			})
 			if got := there.State("ENG-7"); got != "started" {
 				t.Errorf("the issue is %s", got)
 			}

@@ -14,7 +14,7 @@ beforeEach(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }))
 afterEach(() => vi.useRealTimers());
 
 const toasts = () => useToastStore().toasts.map((t) => t.message);
-const offered = () => !!document.querySelector('[aria-label="Speak"]');
+const offered = () => !!document.querySelector('[aria-label="Dictate"]');
 const outer = vi.fn();
 
 /** A field with a text in which "|" is the cursor, in a frame that offers to speak. */
@@ -46,9 +46,9 @@ it.each([
   ['one |two| three', 'one Ship it. three'],
 ])('puts what was said at the cursor: %s', async (marked, after) => {
   const { browser, server, value, editor } = await write(marked);
-  await press('Speak');
+  await press('Dictate');
   await browser.hears(2);
-  await press('Stop and write it down');
+  await press('Stop dictation');
   expect(value.value).toBe(after);
   expect(editor.state.selection.main.head).toBe(after.indexOf('Ship it.') + 'Ship it.'.length + (after.includes('. later') ? 1 : 0));
   expect((server.sent('POST /api/speech')[0] as Blob).size).toBe(2 * 2 * 16_000);
@@ -58,7 +58,7 @@ it.each([
 
 it('shows the time, and ends by itself after five minutes', async () => {
   const { value } = await write('|');
-  await press('Speak');
+  await press('Dictate');
   await vi.advanceTimersByTimeAsync(65_000);
   await settle();
   expect(wordsOf(document.body)).toContain('1:05');
@@ -72,7 +72,7 @@ it('shows the time, and ends by itself after five minutes', async () => {
 
 it('gives up with Escape, which nothing around the field uses then', async () => {
   const { browser, server, value } = await write('|');
-  await press('Speak');
+  await press('Dictate');
   await browser.hears(2);
   await key(field('Text'), 'Escape');
   expect(offered()).toBe(true);
@@ -85,22 +85,22 @@ it('gives up with Escape, which nothing around the field uses then', async () =>
 
 it('lets go of the microphone when the field is gone', async () => {
   const { browser, server, leave } = await write('|');
-  await press('Speak');
+  await press('Dictate');
   await leave();
   expect(browser.held()).toEqual({ tracks: [], contexts: 0 });
   expect(server.sent('POST /api/speech')).toEqual([]);
 });
 
 it.each([
-  [{ devices: { refuses: 'NotAllowedError' } }, /^You are not heard\. Microphone access is blocked\./],
-  [{ answer: new Refusal(422, 'Nothing was heard.') }, /^What you said was not written down\. Nothing was heard\.$/],
+  [{ devices: { refuses: 'NotAllowedError' } }, /^The microphone could not be used\. Microphone access is blocked\./],
+  [{ answer: new Refusal(422, 'Nothing was heard.') }, /^The dictation could not be transcribed\. Nothing was heard\.$/],
 ])('says why it did not work, and can be used again: %j', async (how, why) => {
   const { browser, value } = await write('Before|', how);
-  await press('Speak');
-  if (!('devices' in how)) await press('Stop and write it down');
+  await press('Dictate');
+  if (!('devices' in how)) await press('Stop dictation');
   expect(toasts()).toEqual([expect.stringMatching(why)]);
   expect(alerts()).toEqual([]);
-  expect((control('Speak') as HTMLButtonElement).disabled).toBe(false);
+  expect((control('Dictate') as HTMLButtonElement).disabled).toBe(false);
   expect(browser.held()).toEqual({ tracks: [], contexts: 0 });
   expect(textIn(field('Text'))).toBe(value.value);
   expect(value.value).toBe('Before');

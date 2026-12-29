@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Whether the result holds: what a test agent found, and what a review found.
+// Whether the result holds: what its agent shows, what a test agent found, and what a review found.
 import { computed } from 'vue';
 import type { Task, TaskEvent } from '../../api/types';
 import { ago, dateTime, plural } from '../../lib/format';
@@ -10,6 +10,7 @@ import { sinceTest } from '../notes';
 import { answersOf } from './events';
 import OpenSection from './OpenSection.vue';
 import ReviewDebate from './ReviewDebate.vue';
+import TaskRequirements from './TaskRequirements.vue';
 
 const props = defineProps<{ task: Task; events: TaskEvent[] }>();
 const now = useNow();
@@ -19,22 +20,23 @@ const verdict = computed(() => {
   if (props.task.is_test_run && props.task.status === 'in_progress') return { state: 'Running', tone: 'run', text: '' };
   const since = sinceTest(props.task);
   switch (props.task.last_test_result) {
-    case 'pass': return { state: 'Passed', tone: 'ok', text: since ? `${plural(since, 'other change')} came in after the test.` : '' };
+    case 'pass': return { state: 'Passed', tone: 'ok', text: since ? `${plural(since, 'commit')} since the test.` : '' };
     case 'fail': return { state: 'Failed', tone: 'err', text: '' };
-    case 'unknown': return { state: 'No verdict', tone: 'warn', text: '' };
+    case 'unknown': return { state: 'Inconclusive', tone: 'warn', text: '' };
     default: return answers.value.length ? null : { state: 'Not tested', tone: 'neutral', text: '' };
   }
 });
 </script>
 
 <template>
+  <TaskRequirements :task="task" />
   <OpenSection title="Test">
     <template v-if="verdict" #tools><span class="state" :class="`state-${verdict.tone}`">{{ verdict.state }}</span></template>
     <p v-if="verdict?.text" class="verification__quiet">{{ verdict.text }}</p>
-    <p v-if="task.test_fail_count" class="verification__quiet">{{ plural(task.test_fail_count, 'test') }} in a row failed.</p>
+    <p v-if="task.test_fail_count" class="verification__quiet">{{ plural(task.test_fail_count, 'failed test') }} in a row.</p>
     <details v-for="(a, i) in answers" :key="a.id" class="card verification__report" :open="i === 0 ? true : undefined">
       <summary>
-        <AppIcon name="chevron-right" :size="12" /> <span>{{ i === 0 ? 'Last report' : 'Earlier report' }}</span>
+        <AppIcon name="chevron-right" :size="12" /> <span>{{ i === 0 ? 'Latest report' : 'Earlier report' }}</span>
         <time :title="dateTime(a.at, now)">{{ ago(a.at, now) }}</time>
       </summary>
       <div><MarkdownText :text="a.text" /></div>

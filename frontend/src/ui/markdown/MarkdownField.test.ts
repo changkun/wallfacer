@@ -38,7 +38,7 @@ const lines = () => [...document.querySelectorAll('.cm-line')].map((l) => (l.tex
 
 async function choose(tool: string) {
   if (!/^(Text|Heading)/.test(tool)) return press(tool);
-  await press('Text or heading');
+  await press('Text style');
   await press(tool);
 }
 
@@ -155,6 +155,20 @@ describe('the row of tools', () => {
     await press('Formatting');
     expect(names()).toContain('Bold');
   });
+
+  it('waits in a quiet field until somebody wants it, there and at the next visit', async () => {
+    const quiet = () => show(MarkdownField, { pinia: stores(), props: { label: 'Message', modelValue: '', quiet: true } });
+    await quiet();
+    expect(names()).toEqual([]);
+    await press('Formatting');
+    expect(names()).toContain('Bold');
+    await quiet();
+    expect(names()).toContain('Bold');
+    await press('Formatting');
+    // The other fields have a choice of their own.
+    await write('|');
+    expect(names()).toContain('Bold');
+  });
 });
 
 describe('a field that is not in use', () => {
@@ -179,9 +193,9 @@ describe('a field that is not in use', () => {
     useDictationStore().listen = async () => ({ text: async () => 'Shorter', drop: () => {} });
     await show(field, { pinia });
     await press('Use');
-    await press('Speak');
+    await press('Dictate');
     await press('Use');
-    await press('Stop and write it down');
+    await press('Stop dictation');
     expect(textIn(text())).toBe('Shorter');
     expect(beside()).toEqual(['Send']);
   });
