@@ -69,7 +69,7 @@ Nothing starts without your press. You can also ask the agent to change files di
 
 ## Places in the code
 
-A place such as `internal/parse.go:41` in an answer is a link. It opens the file in the editor, at that line.
+A place such as `src/parse.ts:41` in an answer is a link. It opens the file in the editor, at that line.
 
 ## Diagrams
 

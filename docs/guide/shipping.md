@@ -15,7 +15,7 @@ This page explains how work gets from a task you accepted to the people who use 
 | **by a pull request** | Wallfacer pushes the branch of the task and opens a pull request. You, or somebody else, merge it. The task is done when it was merged. |
 | **by a pull request that merges itself** | The same, and Wallfacer has it merged as soon as the repository allows it. |
 
-The field after it takes a command that has to pass before anything lands, for example `make check`.
+The field after it takes a command that has to pass before anything lands, for example `npm test` or `make check`.
 
 **A release is …**
 

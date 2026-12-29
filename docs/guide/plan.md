@@ -44,9 +44,9 @@ created: 2026-07-01
 updated: 2026-07-01
 author: ada
 depends_on:                # optional: prerequisite spec paths
-  - specs/shared/agent-abstraction.md
+  - specs/shared/date-formats.md
 affects:                   # optional: code paths the work will touch
-  - internal/runner/
+  - src/export/
 dispatched_task_id: null   # leaf specs only; set on dispatch
 ---
 ```

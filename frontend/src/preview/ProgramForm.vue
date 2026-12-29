@@ -49,7 +49,7 @@ function remove(i: number) {
       <label v-if="several"><span>Name</span><input v-model="p.name" class="field" type="text" autocomplete="off" spellcheck="false"></label>
       <label>
         <span>Start with</span>
-        <input v-model="p.start" class="field mono" type="text" placeholder="npm run dev" autocomplete="off" spellcheck="false">
+        <input v-model="p.start" class="field mono" type="text" placeholder="npm run dev, make run, …" autocomplete="off" spellcheck="false">
         <small v-if="i === 0">The port is in PORT, and <code>{port}</code> in the command becomes it.</small>
       </label>
       <div class="program-form__line">
@@ -60,12 +60,12 @@ function remove(i: number) {
       </div>
       <label>
         <span>Before that</span>
-        <input v-model="p.prepare" class="field mono" type="text" placeholder="npm ci" autocomplete="off" spellcheck="false">
+        <input v-model="p.prepare" class="field mono" type="text" placeholder="npm ci, bundle install, …" autocomplete="off" spellcheck="false">
         <small v-if="i === 0">Once in each working copy, which has no installed packages.</small>
       </label>
       <label>
         <span>Variables</span>
-        <input v-model="p.variables" class="field mono" type="text" placeholder=".env.local" autocomplete="off" spellcheck="false">
+        <input v-model="p.variables" class="field mono" type="text" placeholder=".env" autocomplete="off" spellcheck="false">
         <small v-if="i === 0">A file in your own folder. Only the app gets them, no agent does.</small>
       </label>
       <button v-if="several" type="button" class="icon-btn sm program-form__remove" :aria-label="`Remove ${p.name || 'this program'}`" title="Remove" @click="remove(i)"><AppIcon name="close" :size="13" /></button>

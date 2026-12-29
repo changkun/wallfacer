@@ -89,6 +89,7 @@ it('offers the models that are on this computer', async () => {
 it('says how to get the program, and why a path is not taken', async () => {
   await open({ by: 'program', problem: 'no_program' }, { 'PATCH /api/speech': new Refusal(422, 'There is no program at this path.') });
   expect(says()).toContain('“brew install whisper.cpp” installs it');
+  expect((field('Program') as HTMLInputElement).placeholder).toBe('/…/whisper-cli');
   await fill(field('Program'), '/nothing');
   expect(alerts()).toEqual(['Not saved. There is no program at this path.']);
   expect(textIn(field('Program'))).toBe('/nothing');

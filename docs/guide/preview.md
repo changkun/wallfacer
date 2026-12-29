@@ -22,10 +22,10 @@ The app runs from the working copy, with everything that the agent has changed. 
 
 | Field | What to enter |
 |---|---|
-| **Start with** | The command that starts the app and goes on until it is stopped, for example `npm run dev`. |
+| **Start with** | The command that starts the app and goes on until it is stopped, for example `npm run dev` or `make run`. |
 | **In** | The folder of the workspace, and a folder below it if the app is there. |
-| **Before that** | A command that has to run once in a new working copy, for example `npm ci`. A working copy has no installed packages. |
-| **Variables** | A file with variables such as `.env.local`, in your own folder. The app gets them. They are not written into the working copy, where the agent could read them. |
+| **Before that** | A command that has to run once in a new working copy, for example `npm ci` or `bundle install`. A working copy has no installed packages. |
+| **Variables** | A file with variables such as `.env`, in your own folder. The app gets them. They are not written into the working copy, where the agent could read them. |
 
 **Another program** adds one more, for an app that needs a server and a page. Each program then has a name.
 

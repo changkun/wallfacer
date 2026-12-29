@@ -29,7 +29,7 @@ async function choose(path: string) {
 <template>
   <SettingsCard title="whisper-cli">
     <SpeechPath
-      label="Program" :value="program.path" :placeholder="program.found || '/opt/homebrew/bin/whisper-cli'" :save="(path) => save({ program: path })"
+      label="Program" :value="program.path" :placeholder="program.found || '/…/whisper-cli'" :save="(path) => save({ program: path })"
       :help="program.found ? `Found at ${program.found}. Enter a path to use another one.` : 'It was not found. On a Mac, “brew install whisper.cpp” installs it.'"
     />
     <div v-if="program.models.length" class="row">
