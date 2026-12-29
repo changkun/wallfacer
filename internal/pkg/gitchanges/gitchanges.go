@@ -60,9 +60,9 @@ func since(ctx context.Context, dir, base string) (Files, error) {
 	again := head == "" || now != head // what was not committed a moment ago can be in a commit now
 	for _, f := range open {
 		switch {
-		case f.state == "??":
+		case f.state == "?":
 			files.Untracked = append(files.Untracked, f.path)
-		case !strings.Contains(f.state, " "), slices.Contains(committed, f.path):
+		case !strings.Contains(f.state, "."), slices.Contains(committed, f.path):
 			again = true // two changes, which can undo each other
 		default:
 			files.Tracked = append(files.Tracked, f.path)
@@ -84,10 +84,11 @@ func Between(ctx context.Context, dir, from, to string) ([]string, error) {
 }
 
 // Any reports whether a working copy has something that is not in its last commit. What git ignores
-// does not count.
-func Any(ctx context.Context, dir string) (bool, error) {
+// does not count. more are options of git status.
+func Any(ctx context.Context, dir string, more ...string) (bool, error) {
 	// The person can have a setting that hides what git does not know.
-	out, err := cmdexec.Git(dir, "--no-optional-locks", "status", "--porcelain", "--untracked-files=normal").WithContext(ctx).OutputBytes()
+	args := append([]string{"--no-optional-locks", "status", "--porcelain", "--untracked-files=normal"}, more...)
+	out, err := cmdexec.Git(dir, args...).WithContext(ctx).OutputBytes()
 	if err != nil {
 		return false, fmt.Errorf("look for changes in %s: %w", dir, err)
 	}
@@ -108,20 +109,32 @@ func Uncommitted(ctx context.Context, dir string) ([]string, error) {
 	return files, nil
 }
 
-// An openFile is one that differs from the last commit. Its state are two letters: one for what is
-// staged, and one for what is not.
+// An openFile is one that differs from the last commit. Its state are two letters, one for what is
+// staged and one for what is not, of which one can be a dot for nothing. It is "?" for a file that git
+// does not know, and "!" for one that it ignores.
 type openFile struct{ state, path string }
+
+// fieldsBefore has how many there are before the path in each kind of line of git status.
+var fieldsBefore = map[string]int{"1": 8, "u": 10, "?": 1, "!": 1}
 
 func status(ctx context.Context, dir string, more ...string) ([]openFile, error) {
 	// Without the first option git writes what it learned into the index, which others may be using.
-	args := append([]string{"--no-optional-locks", "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all"}, more...)
+	args := append([]string{"--no-optional-locks", "status", "--porcelain=v2", "-z", "--no-renames", "--untracked-files=all"}, more...)
 	list, err := names(cmdexec.Git(dir, args...).WithContext(ctx).OutputBytes())
 	files := make([]openFile, 0, len(list))
 	for _, entry := range list {
-		if len(entry) < len("?? a") {
+		kind, _, _ := strings.Cut(entry, " ")
+		path := fieldsBefore[kind]
+		fields := strings.SplitN(entry, " ", path+1)
+		switch {
+		case path == 0 || len(fields) <= path:
 			return nil, errors.New("git status answers with " + entry)
+		case path == 1:
+			files = append(files, openFile{kind, fields[path]})
+		case fields[1] == ".M" && fields[2] == "S..U": // a submodule as it was, in which something was built
+		default:
+			files = append(files, openFile{fields[1], fields[path]})
 		}
-		files = append(files, openFile{entry[:2], entry[3:]})
 	}
 	return files, err
 }

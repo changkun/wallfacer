@@ -94,6 +94,25 @@ func TestSince(t *testing.T) {
 			git(t, dir, "mv", "b.txt", "d.txt")
 		}, "a.txt b.txt c.txt d.txt", ""},
 		"no longer known to git": {func(t *testing.T, dir string) { git(t, dir, "rm", "-q", "--cached", "a.txt") }, "a.txt", "a.txt"},
+		"built in a submodule":   {func(t *testing.T, dir string) { write(t, dir, "module/built.txt", "built\n") }, "", ""},
+		"moved in a submodule, in which something was built": {func(t *testing.T, dir string) {
+			module := filepath.Join(dir, "module")
+			git(t, module, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-q", "--allow-empty", "-m", "moved")
+			write(t, module, "built.txt", "built\n")
+			git(t, dir, "add", "module")
+		}, "module", ""},
+		"changed in a submodule": {func(t *testing.T, dir string) { write(t, dir, "module/file.txt", "changed\n") }, "module", ""},
+		"both sides of a merge": {func(t *testing.T, dir string) {
+			git(t, dir, "checkout", "-q", "-b", "side")
+			write(t, dir, "a.txt", "side\n")
+			git(t, dir, "commit", "-qam", "side")
+			git(t, dir, "checkout", "-q", "main")
+			write(t, dir, "a.txt", "main\n")
+			git(t, dir, "commit", "-qam", "main")
+			if err := exec.CommandContext(t.Context(), "git", "-C", dir, "merge", "side").Run(); err == nil {
+				t.Fatal("the merge has no conflict")
+			}
+		}, "a.txt", ""},
 		"a repository inside": {func(t *testing.T, dir string) {
 			git(t, dir, "init", "-q", "inside")
 			write(t, dir, "inside/file.txt", "file\n")
@@ -104,6 +123,7 @@ func TestSince(t *testing.T) {
 			dir := testrepo.New(t, "a.txt", "a\n")
 			write(t, dir, "b.txt", "b\n")
 			write(t, dir, ".gitignore", "*.log\n")
+			must(t, os.CopyFS(filepath.Join(dir, "module"), os.DirFS(testrepo.New(t, "file.txt", "file\n"))))
 			git(t, dir, "add", "-A")
 			git(t, dir, "commit", "-qm", "more")
 			base := testrepo.Tip(t, dir, "HEAD")
@@ -162,15 +182,17 @@ func TestUncommitted(t *testing.T) {
 	dir := testrepo.New(t, "a.txt", "a\n")
 	write(t, dir, ".gitignore", "*.log\nbuilt/\n")
 	write(t, dir, "b.txt", "b\n")
+	write(t, dir, "with two spaces.txt", "spaces\n")
 	git(t, dir, "add", "-A")
 	git(t, dir, "commit", "-qm", "work")
 	write(t, dir, "a.txt", "changed\n")
+	write(t, dir, "with two spaces.txt", "changed\n")
 	write(t, dir, "deep/new.txt", "new\n")
 	write(t, dir, "ignored.log", "ignored\n")
 	write(t, dir, "built/deep/file.txt", "ignored\n")
 	got, err := gitchanges.Uncommitted(t.Context(), dir)
 	must(t, err)
-	if got := inOrder(got); got != "a.txt built/deep/file.txt deep/new.txt ignored.log" {
+	if got := inOrder(got); got != "a.txt built/deep/file.txt deep/new.txt ignored.log with two spaces.txt" {
 		t.Errorf("the files are %q", got)
 	}
 }
