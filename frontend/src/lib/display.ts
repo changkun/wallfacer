@@ -1,5 +1,6 @@
-// How a page shows what it has: in which layout, which groups and which order, and what of
-// each thing. A page adds what else there is to choose on it.
+// How a page shows what it has: in which arrangement, which groups and which order. A page adds
+// what else there is to choose on it.
+import type { Glyph } from './labels';
 
 export interface View {
   layout: string;
@@ -13,6 +14,27 @@ export interface Choice<V extends string = string> {
   value: V;
   label: string;
   hint?: string;
+}
+
+/** What a page looks like in an arrangement: its things as their states, where they would be. */
+export type Picture =
+  | { as: 'columns' | 'list'; groups: Glyph[][] }
+  /** Of each lane, its columns. */
+  | { as: 'lanes'; lanes: Glyph[][][] }
+  /** The places are in any unit, and a line joins two of the things by their indexes. */
+  | { as: 'map'; things: { x: number; y: number; state: Glyph }[]; lines: [number, number][] };
+
+/** A layout, as the menu View offers it. */
+export interface Arrangement<V extends string = string> extends Choice<V> {
+  picture: Picture;
+}
+
+/** A row of that menu: one of several, which stand side by side when they are few. */
+export interface Row<K extends string = string> {
+  key: K;
+  label: string;
+  options: readonly Choice[];
+  few?: boolean;
 }
 
 /** A layout, as the menu offers it. */
