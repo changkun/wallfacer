@@ -1212,6 +1212,21 @@ Before you update:
 - Notices appear at the top of the window. At the bottom right they covered the field of the
   chat window.
 
+- The first line of a commit message is its subject, also when the agent leaves out the empty
+  line after it. The whole message was the subject then.
+
+- The list of commits of a task has each change once. After its work was synced with the branch, it
+  had two commits for one change.
+
+- **An answer to a comment on a file leads to its task until the work is merged.** The answer
+  named the new lines, and the file beside it still had the old ones.
+
+- A transcription service without a URL is called that. The settings showed "Transcription is
+  off." under the service that was on.
+
+- `wallfacer run` prints the address of the console, and no longer a line for each request.
+  `-log-level debug` shows them.
+
 ### Installation
 
 - The installation script finds the newest release also when many people share one
