@@ -67,7 +67,7 @@ func (b *Board) tryAutoTest(ctx context.Context) {
 			started++
 		case !work.IsRefusal(err):
 			logger.Handler.Error("automation could not start a test", "task", t.ID, "error", err)
-			b.breakers["auto-test"].recordFailure(&t.ID, err.Error())
+			b.breakers["auto-test"].recordFailure(err.Error())
 		}
 	}
 	if started == 0 {

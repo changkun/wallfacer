@@ -241,7 +241,7 @@ func (b *Board) runReview(ctx context.Context, s *store.Store, t store.Task) err
 		return ctx.Err()
 	}
 	if err != nil {
-		b.breakers["auto-review"].recordFailure(&t.ID, err.Error())
+		b.breakers["auto-review"].recordFailure(err.Error())
 		return errors.Join(err, b.reviewEnded(ctx, s, t.ID, "The review was not finished: "+err.Error(),
 			s.UpdateTaskReviewUnfinished(ctx, &t, reviewFailed, "")))
 	}
