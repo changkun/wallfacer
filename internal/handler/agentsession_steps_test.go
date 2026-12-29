@@ -126,7 +126,7 @@ func TestChatStep_DispatchBeforeAnother(t *testing.T) {
 	wantNote(t, f.command(t, "/dispatch"), "1 task created. It does not wait for “local/themes.md”, which is not complete and has no task.")
 }
 
-// TestChatStep_NamesTheChat calls a new chat what its command is called. An agent writes the
+// TestChatStep_NamesTheChat calls a new chat after its spec and its command. An agent writes the
 // title of any other chat.
 func TestChatStep_NamesTheChat(t *testing.T) {
 	t.Parallel()
@@ -137,7 +137,7 @@ func TestChatStep_NamesTheChat(t *testing.T) {
 	}
 	id, _ := f.thread(t)
 	f.command(t, "/status drafted")
-	f.untilNamed(t, id, "Change its status")
+	f.untilNamed(t, id, "local/dark-mode.md: Change its status")
 }
 
 // TestChatStep_Status changes the status by the lifecycle, and says what is possible where

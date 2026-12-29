@@ -140,14 +140,6 @@ func (r *CommandRegistry) ByServer(message string) bool {
 	return ok && r.commands[c.Name].templateFile == ""
 }
 
-// Said returns what a message says to a person: a command without any words is its label.
-func (r *CommandRegistry) Said(message string) string {
-	if c, words, ok := r.In(message); ok && words == "" {
-		return c.Label
-	}
-	return message
-}
-
 // Commands returns all registered commands sorted by name.
 func (r *CommandRegistry) Commands() []Command {
 	cmds := make([]Command, 0, len(r.commands))

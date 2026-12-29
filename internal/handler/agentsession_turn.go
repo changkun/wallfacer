@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/page"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
+	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -395,12 +396,8 @@ func (h *Handler) titleChat(ctx context.Context, t agentTurn) {
 	if err != nil || !agentsession.IsDefaultThreadName(meta.Name) {
 		return
 	}
-	title := h.commandRegistry.Said(t.message)
-	if h.commandRegistry.ByServer(t.message) {
-		c, _, _ := h.commandRegistry.In(t.message)
-		title = c.Label
-	}
-	if title == t.message {
+	title := t.nameByCommand(h.commandRegistry)
+	if title == "" {
 		title, err = h.runner.GenerateAgentSessionTitle(ctx, t.workspaces, t.message)
 	}
 	if err == nil {
@@ -409,6 +406,25 @@ func (h *Handler) titleChat(ctx context.Context, t agentTurn) {
 	if err != nil {
 		slog.Warn("chat: it keeps the name that it was made with", "thread", t.threadID, "err", err)
 	}
+}
+
+// nameByCommand returns what a chat is called that begins with a command: the label of the command,
+// after the title of the spec that it is about, because the label only says "it". It returns "" when
+// the words of the message say more than that.
+func (t agentTurn) nameByCommand(commands *agentsession.CommandRegistry) string {
+	c, words, is := commands.In(t.message)
+	if !is || words != "" && !commands.ByServer(t.message) {
+		return ""
+	}
+	f, found := spec.Find(t.workspaces, t.focusedSpec)
+	if !c.OnSpec || !found {
+		return c.Label
+	}
+	s, err := f.Read()
+	if err != nil {
+		return c.Label // the answer to the command says what is wrong with the spec
+	}
+	return s.Title + ": " + c.Label
 }
 
 // bookReply puts what a reply has used on the account of the workspace. A program that reports
