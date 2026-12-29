@@ -137,6 +137,11 @@ describe('the story of a task', () => {
     expect(() => control('Raw output')).toThrow();
   });
 
+  it('says what a task was made from that nobody has written', async () => {
+    await open({ status: 'backlog', turns: 0 }, { 'GET /tasks/t1/events': historyOf([event('state_change', { from: '', to: 'backlog', trigger: 'issue' })]) }, 'events');
+    expect(items()).toEqual(['Created from an issue 10:00']);
+  });
+
   it('has the messages of other tasks and those to them, each with a link', async () => {
     const at = { kind: 'task', task: 't3', name: 'Rename the store' };
     await open({}, { 'GET /tasks/t1/events': historyOf([

@@ -5,6 +5,7 @@ import { useRulesStore } from '../rules/rules';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 
 export const AUTOMATION = [
+  { id: 'errors', label: 'Create tasks from errors', watcher: 'errors' },
   { id: 'autoimplement', label: 'Start tasks', watcher: 'auto-promote' },
   { id: 'autotest', label: 'Test each result', watcher: 'auto-test' },
   { id: 'review', label: 'Review each result', watcher: 'auto-review' },

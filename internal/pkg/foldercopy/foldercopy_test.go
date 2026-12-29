@@ -379,10 +379,18 @@ func TestTakeTheirsThatFails(t *testing.T) {
 		t.Errorf("clash = %q after the other version could not be copied", again.Clash)
 	}
 	remove(t, copied, ".git/theirs")
-	files{".git/wallfacer-folder.json.new/x": ""}.write(t, copied)
+	const record = ".git/wallfacer-folder.json"
+	before, err := os.ReadFile(filepath.Join(copied, record))
+	if err != nil {
+		t.Fatal(err)
+	}
+	remove(t, copied, record)
+	files{record + "/x": ""}.write(t, copied) // no file takes the place of a folder
 	if _, err := c.TakeTheirs(); err == nil || !strings.Contains(err.Error(), "record") {
 		t.Errorf("TakeTheirs = %v although it could not record what it took", err)
 	}
+	remove(t, copied, record)
+	files{record: string(before)}.write(t, copied)
 	if again := compare(t, copied, folder); !slices.Equal(again.Clash, []string{"both"}) {
 		t.Errorf("clash = %q after the other version could not be recorded", again.Clash)
 	}

@@ -127,6 +127,9 @@ func (l *landing) run() {
 		return // it was deleted, or an earlier landing has settled it
 	}
 	err = l.land(task)
+	if gone, ok := errors.AsType[*gitbranch.Gone](err); ok { // whichever step has met it
+		err = forPerson(store.ProblemLost, nil, "The branch %s no longer exists in %s.", gone.Branch, filepath.Base(gone.Repo))
+	}
 	if err != nil && l.ctx.Err() != nil {
 		err = context.Cause(l.ctx) // whatever was cut off says something else
 	}
@@ -331,9 +334,7 @@ func (l *landing) parts(task *store.Task) ([]*part, error) {
 	return parts, nil
 }
 
-func (p *part) hasNoTarget() error {
-	return forPerson(store.ProblemLost, nil, "The branch %[2]s no longer exists in %[1]s.", p.name(), p.target)
-}
+func (p *part) hasNoTarget() error { return &gitbranch.Gone{Repo: p.folder, Branch: p.target} }
 
 // isThere reports whether a target, which is at the commit here, has the recorded
 // work of a task whose working copy is gone. That is the last thing that a

@@ -21,6 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 var (
@@ -226,7 +227,7 @@ func (r *restore) swap() error {
 		return err
 	}
 	for i, m := range moves {
-		if err := os.Rename(m.from, m.to); err != nil {
+		if err := wholefile.Rename(m.from, m.to); err != nil {
 			return errors.Join(err, undo(moves[:i]))
 		}
 	}
@@ -236,7 +237,7 @@ func (r *restore) swap() error {
 func undo(done []move) error {
 	var errs []error
 	for _, m := range slices.Backward(done) {
-		errs = append(errs, os.Rename(m.to, m.from))
+		errs = append(errs, wholefile.Rename(m.to, m.from))
 	}
 	return errors.Join(errs...)
 }

@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/workcopy"
@@ -206,6 +207,30 @@ func TestCopy_HasTheSettingsOfTheFolder(t *testing.T) {
 	must(t, c.Refresh(t.Context()))
 	same(t, "the address of the repository", strings.Join(workcopy.Identity(t.Context(), c.Dir), " "), "-c user.name=Of The Account -c user.email=here@example.com")
 	same(t, "the identity in the folder", strings.Join(workcopy.Identity(t.Context(), folder), " "), "-c user.name=Of The Account -c user.email=here@example.com")
+}
+
+// A git that works in the copy can be reading its settings, and Windows replaces no file that is open.
+func TestRefresh_LeavesSettingsThatHaveNotChanged(t *testing.T) {
+	folder := aFolder(t)
+	c := aCopy(t, folder, "one")
+	settings := filepath.Join(filepath.FromSlash(git(t, c.Dir, "rev-parse", "--absolute-git-dir")), "wallfacer-config")
+	written := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	must(t, os.Chtimes(settings, written, written))
+	isAsWritten := func() bool {
+		info, err := os.Stat(settings)
+		must(t, err)
+		return info.ModTime().Equal(written)
+	}
+	must(t, c.Refresh(t.Context()))
+	if !isAsWritten() {
+		t.Error("the same settings were written again")
+	}
+	git(t, folder, "config", "core.hooksPath", ".husky")
+	must(t, c.Refresh(t.Context()))
+	if isAsWritten() {
+		t.Error("the settings do not follow those of the folder")
+	}
+	same(t, "a setting that has changed", git(t, c.Dir, "config", "core.hooksPath"), ".husky")
 }
 
 // A task can install hooks, for example, which are then named in the configuration.

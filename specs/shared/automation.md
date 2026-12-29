@@ -116,17 +116,19 @@ Each error has one task, ever. Before it makes one, the watcher looks
 
 The task has the text that Fix it writes, is about the error, and goes into the backlog.
 
-### What it came from
-
-A task that was made by itself says by what: its card and its facts have the number of the issue, or the error,
-as a link to where it is. "Automation" is no answer to where a task comes from.
-
 What varies:
 
 - **Many errors at once**, as in an outage. A workspace gets no more than 10 tasks from errors in 24 hours. Then
   one notice says how many new errors wait on the page Production, and nothing more is made until there is room
   again. The oldest error comes first.
+- **An address that is down** is none of these errors. It often ends by itself, and the reason is seldom in the
+  code.
 - **A source that does not answer** has no new errors, and none is taken as gone.
+
+### What it came from
+
+A task that was made by itself says by what: its card and its facts have the number of the issue, or the error,
+as a link to where it is. "Automation" is no answer to where a task comes from.
 
 ## Tasks from issues
 

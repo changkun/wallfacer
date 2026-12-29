@@ -11,6 +11,8 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // errPathTaken is returned when a file is already where another one should go.
@@ -83,7 +85,7 @@ func moveFile(place Place, from, to string) error {
 	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
 		return err
 	}
-	return os.Rename(place.File(from), abs)
+	return wholefile.Rename(place.File(from), abs)
 }
 
 // removeEmpty removes the directories below specs/ that a file has left empty. One that is not

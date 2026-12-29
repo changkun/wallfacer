@@ -26,6 +26,9 @@ export function issueName({ tracker, source, id, url }: Pick<TaskAbout, 'tracker
   return pages.length === 1 && isAt(url, pages) ? `#${id}` : `${source}#${id}`;
 }
 
+/** What a task is for in a word: the number of its issue, or that it is an error in production. */
+export const originName = (about: TaskAbout, places: Places) => (about.kind === 'issue' ? issueName(about, places) : 'Production error');
+
 const ON_GITHUB = /^(https?:\/\/[^/\s]+)(\/[\w.-]+\/[\w.-]+)\/issues\/([1-9]\d*)(?:[/?#]\S*)?$/;
 const IN_LINEAR = /^(https:\/\/linear\.app\/[\w-]+\/issue\/)(\w*[a-z]\w*-[1-9]\d*)(?:[/?#]\S*)?$/i;
 

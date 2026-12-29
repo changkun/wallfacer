@@ -46,6 +46,18 @@ describe('a card', () => {
     expect(text(host, '.task-card__excerpt')).toEqual(['and wave']);
   });
 
+  it('says what it was made from, and leads there', async () => {
+    openWorkspace('one', ['/srv/app'], { github: ['https://github.com/acme/app'] });
+    const issue = { kind: 'issue' as const, source: 'acme/app', id: '12', title: 'The wrong week', url: 'https://github.com/acme/app/issues/12' };
+    const link = control('#12', (await card({ about: issue })).host);
+    expect([link.getAttribute('href'), link.title]).toEqual([issue.url, 'The wrong week']);
+    const error = { kind: 'error' as const, source: 's1', id: '7', title: 'week is undefined', url: 'https://sentry.example/7' };
+    expect(control('Production error', (await card({ about: error })).host).getAttribute('href')).toBe(error.url);
+    // A command does not have to say where more can be read.
+    const { host } = await card({ about: { ...error, url: '' } });
+    expect(text(host, 'span.task-card__origin')).toEqual(['Production error']);
+  });
+
   it('says that a title is being found, with the prompt below', async () => {
     const { host } = await card({ title: '', title_generating: true, prompt: 'Greet\neveryone' });
     expect(text(host, '.task-card__link')[0]).toMatch(/Generating title/);

@@ -649,6 +649,8 @@ const (
 	TriggerSync        Trigger = "sync"         // worktree sync/rebase operation
 	TriggerRecovery    Trigger = "recovery"     // server startup recovery of orphaned tasks
 	TriggerSystem      Trigger = "system"       // internal system action
+	TriggerIssue       Trigger = "issue"        // an issue has the label for it
+	TriggerError       Trigger = "error"        // an error in production is new
 )
 
 // NewStateChangeData builds the canonical payload for a state_change event.

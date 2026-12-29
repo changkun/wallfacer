@@ -120,6 +120,28 @@ func TestLine_TheTargetGoesWhileATaskWaits(t *testing.T) {
 	}
 }
 
+// TestLine_TheTargetGoesDuringTheMerge says the same when the branch goes after the merge has begun.
+func TestLine_TheTargetGoesDuringTheMerge(t *testing.T) {
+	t.Parallel()
+	for name, during := range map[string]func(t *testing.T, b *bench, repo, command string){
+		"the commit": func(t *testing.T, _ *bench, repo, command string) { inHook(t, repo, "pre-commit", command) },
+		"a hook":     func(_ *testing.T, b *bench, _, command string) { b.checked(command) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			repo := namedRepo(t, "shop")
+			b := ships(t, here, taskRules(says("done")), repo)
+			during(t, b, repo, "unset $(git rev-parse --local-env-vars)\ngit -C '"+filepath.ToSlash(repo)+"' branch -m main trunk")
+			task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
+			writeFile(t, filepath.Join(wt, "work.txt"), "edit")
+			b.showChecked(task)
+			b.accept(task)
+			b.settle()
+			wantStop(t, b.task(task), store.ProblemLost, "The branch main no longer exists in shop.")
+		})
+	}
+}
+
 // TestLine_AMessageWhileTheWorkIsHeldUp has the agent go on with what its person wrote while
 // the work was on its way, although the landing has stopped meanwhile.
 func TestLine_AMessageWhileTheWorkIsHeldUp(t *testing.T) {
