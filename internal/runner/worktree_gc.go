@@ -32,21 +32,18 @@ import (
 // run or commit of its task fails and says so.
 func (r *Runner) repairWorktrees(ctx context.Context) {
 	for _, h := range r.homes() {
-		for _, status := range []store.TaskStatus{store.TaskStatusInProgress, store.TaskStatusWaiting, store.TaskStatusCommitting} {
-			tasks := h.store.ListTasksByStatus(ctx, status)
-			for _, task := range tasks {
-				if task.BranchName == "" || !brokenWorktree(ctx, task) {
-					continue
-				}
-				if _, _, err := r.EnsureTaskWorktrees(task.ID, task.WorktreePaths, task.BranchName); err != nil {
-					logger.Runner.Warn("worktree health: restore failed", "task", task.ID, "error", err)
-					continue
-				}
-				r.recordIn(h.store, task.ID).note("The working copy was damaged or missing and has been restored.")
-				if r.reg != nil {
-					r.reg.Counter("wallfacer_worktree_restorations_total",
-						"Total number of task worktrees restored by the health watcher.").Inc(nil)
-				}
+		for _, task := range h.store.ListWork(ctx, store.TaskStatusInProgress, store.TaskStatusWaiting, store.TaskStatusCommitting) {
+			if task.BranchName == "" || !brokenWorktree(ctx, task) {
+				continue
+			}
+			if _, _, err := r.EnsureTaskWorktrees(task.ID, task.WorktreePaths, task.BranchName); err != nil {
+				logger.Runner.Warn("worktree health: restore failed", "task", task.ID, "error", err)
+				continue
+			}
+			r.recordIn(h.store, task.ID).note("The working copy was damaged or missing and has been restored.")
+			if r.reg != nil {
+				r.reg.Counter("wallfacer_worktree_restorations_total",
+					"Total number of task worktrees restored by the health watcher.").Inc(nil)
 			}
 		}
 	}
@@ -113,12 +110,7 @@ func (r *Runner) collectAllWorktrees(ctx context.Context) {
 func (r *Runner) discardWork(workspace string, s *store.Store) {
 	r.previews.StopOf(workspace)
 	ctx := context.WithoutCancel(r.shutdownCtx)
-	tasks := s.ListTasks(ctx, true)
-	deleted, err := s.ListDeletedTasks(ctx)
-	if err != nil {
-		logger.Runner.Warn("discard work: list deleted tasks", "error", err)
-	}
-	for _, task := range append(tasks, deleted...) {
+	for _, task := range append(s.ListWork(ctx), s.ListDeletedWork(ctx)...) {
 		switch task.Status {
 		case store.TaskStatusCommitting:
 			continue
@@ -148,10 +140,7 @@ func (r *Runner) collectWorktrees(ctx context.Context, s *store.Store) {
 	if len(entries) == 0 {
 		return
 	}
-	deleted, err := s.ListDeletedTasks(ctx)
-	if err != nil {
-		logger.Runner.Warn("worktree collection: list deleted tasks", "error", err)
-	}
+	deleted := s.ListDeletedWork(ctx)
 	for _, entry := range entries {
 		if ctx.Err() != nil {
 			return

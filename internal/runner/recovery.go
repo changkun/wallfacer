@@ -27,7 +27,7 @@ import (
 // The worktrees of tasks that are over are collected at the end.
 func (r *Runner) RecoverOrphanedTasks(ctx context.Context, s *store.Store) {
 	r.adoptWorktrees(ctx, s)
-	tasks := s.ListTasks(ctx, true)
+	tasks := s.ListWork(ctx)
 	for _, task := range tasks {
 		if task.Status == store.TaskStatusInProgress {
 			r.movePictures(task.ID, task.WorktreePaths)
@@ -90,7 +90,7 @@ func hooksRan(task *store.Task) (last store.HookRun, open bool) {
 // workspace that is open or opened later. It returns when ctx ends.
 func (r *Runner) KeepHooks(ctx context.Context) {
 	r.atEveryOpening(ctx, func(h home) {
-		for _, task := range h.store.ListTasksByStatus(ctx, store.TaskStatusInProgress) {
+		for _, task := range h.store.ListWork(ctx, store.TaskStatusInProgress) {
 			if !r.hooking.takesUp(task.ID) {
 				continue
 			}
