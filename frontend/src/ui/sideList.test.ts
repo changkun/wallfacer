@@ -2,7 +2,8 @@
 // the ground of the bar begins where the list ends.
 import { afterEach, expect, test, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
-import { show, stores } from '../../tests/page';
+import { control, show, stores, windowIs } from '../../tests/page';
+import { useBarCommands } from './bar';
 import PageBar from './PageBar.vue';
 import { vSideList } from './sideList';
 
@@ -38,4 +39,23 @@ test('the bar begins beside a list, and goes over the whole page where there is 
   await nextTick();
   await nextTick();
   expect(side()).toBe('0px');
+});
+
+test('the bar has the commands in its menu where the room beside the list is too narrow for their buttons', async () => {
+  const listed = ref(true);
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    return this.tagName === 'NAV' ? rect(252, 280) : rect(252, 772);
+  });
+  windowIs(772);
+  await show({
+    components: { PageBar }, directives: { sideList: vSideList },
+    setup: () => { useBarCommands(() => [{ id: 'next', label: 'Next comment', run: () => {} }]); return { listed }; },
+    template: '<PageBar name="Plan" /><div class="dock-ws"><nav v-if="listed" v-side-list="true" /></div>',
+  }, { pinia: stores() });
+  await nextTick();
+  expect(control('More actions')).toBeTruthy();
+  listed.value = false;
+  await nextTick();
+  await nextTick();
+  expect(() => control('More actions')).toThrow();
 });
