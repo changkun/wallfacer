@@ -19,9 +19,9 @@ const dialog = useDialogStore();
 
 const items = computed<MenuItem[]>(() => [
   ...(props.first ?? []),
-  { id: 'open', label: 'Open in a new tab', icon: 'external', separated: !!props.first?.length },
+  { id: 'open', label: 'Open', icon: 'external', separated: !!props.first?.length },
   { id: 'download', label: 'Download', icon: 'download' },
-  ...(pages.isKept(props.of) ? [{ id: 'delete', label: 'Delete page', icon: 'trash', danger: true, separated: true, disabled: deleting.busy() } as const] : []),
+  ...(pages.isKept(props.of) ? [{ id: 'delete', label: 'Delete', icon: 'trash', danger: true, separated: true, disabled: deleting.busy() } as const] : []),
 ]);
 
 const deleting = useAction(async (page: PageFile) => {
@@ -32,7 +32,7 @@ const deleting = useAction(async (page: PageFile) => {
 async function remove() {
   const page = props.of;
   const sure = await dialog.confirm({
-    title: 'Delete this page?', message: `“${pages.nameOf(page)}” will be permanently deleted.`, confirmLabel: 'Delete page', danger: true,
+    title: 'Delete page?', message: `“${pages.nameOf(page)}” will be permanently deleted.`, confirmLabel: 'Delete', danger: true,
   });
   if (sure) void deleting.run(page);
 }

@@ -30,7 +30,7 @@ const emit = defineEmits<{ open: [id: string]; create: []; file: [File]; renamed
 const now = useNow();
 const NEW = '';
 const others = computed<MenuItem[]>(() => [
-  { id: NEW, label: 'New drawing', icon: 'add' },
+  { id: NEW, label: 'New', icon: 'add' },
   ...props.drawings.map((d, i) => ({ id: d.id, label: d.name, checked: d.id === props.drawing.id, separated: i === 0 })),
 ]);
 
@@ -48,10 +48,10 @@ const actions = computed<MenuItem<Act>[]>(() => [
   ...REQUESTS.map(({ id, label, icon }, i) => ({
     id, label, icon, separated: !i, disabled: props.empty, hint: !i && props.empty ? 'Draw something first' : undefined,
   })),
-  ...(props.selected ? REQUESTS.map(({ id, label, icon }) => ({ id: `${id} selection` as const, label: `${label} from selection`, icon })) : []),
+  ...(props.selected ? REQUESTS.map(({ id, of, icon }) => ({ id: `${id} selection` as const, label: `${of} from selection`, icon })) : []),
   { id: 'rename', label: 'Rename', icon: 'edit', separated: true },
   { id: 'save', label: 'Download', icon: 'download', disabled: props.empty, hint: 'Excalidraw file' },
-  { id: 'file', label: 'Open file…', icon: 'file' },
+  { id: 'file', label: 'Browse…', icon: 'file' },
   { id: 'delete', label: 'Delete', icon: 'trash', danger: true, separated: true },
 ]);
 function act(what: Act) {
