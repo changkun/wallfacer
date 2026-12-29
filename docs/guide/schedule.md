@@ -35,6 +35,8 @@ Press **New event**, choose the type, and enter a title and a time:
 
 A task starts at its time without the switch **Start tasks from the backlog** of the [automation](automation.md), and so do the tasks of a routine. If Wallfacer was not running then, the task starts up to twelve hours late. After that it stays in the backlog, and its card says so.
 
+What you add is shown on its day: the agenda goes on as far as that, and for a day that it does not reach the week opens.
+
 An event is kept by Wallfacer itself, on this computer. If you have [connected a calendar](calendars.md#changing-events-in-a-calendar) that can be changed, **Calendar** lets you put the event there instead, so that you also see it on your phone. Wallfacer remembers what you chose last. An event that is more than 60 days ahead is in that calendar at once, and on the schedule from 60 days before.
 
 An event can take whole days, and it can repeat on days of the week, with or without a last day. A place that is an address on the web can be opened from the event. When the place or the text has the address of a call, for example in Google Meet, Zoom or Teams, you can join it from the event and from its reminder.

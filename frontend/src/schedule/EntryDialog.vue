@@ -22,7 +22,7 @@ import { hint } from '../ui/shortcuts';
 import CalendarField from './CalendarField.vue';
 import { newName, saveEvent, usualCalendar } from './changes';
 import { OWN } from './entries';
-import { emptyEntry, endOf, endsLater, entryFormOf, eventOf, isOver, planOf, problemOfEntry, routineOf, startingAt, taskOf, type EntryForm, type Start } from './entryForm';
+import { emptyEntry, endOf, endsLater, entryFormOf, eventOf, firstTime, isOver, planOf, problemOfEntry, routineOf, startingAt, taskOf, type EntryForm, type Start } from './entryForm';
 import PlanSteps from './PlanSteps.vue';
 import { NO_REMINDER, reminders, usualReminder } from './reminders';
 
@@ -35,7 +35,11 @@ const props = defineProps<{
   /** Those into which it can go, among others. */
   calendars?: Calendar[];
 }>();
-const emit = defineEmits<{ close: []; saved: [EditableEvent?] }>();
+const emit = defineEmits<{
+  close: [];
+  /** With when it takes place at first, and the event, unless it is a task or a routine. */
+  saved: [at: number, event?: EditableEvent];
+}>();
 
 const dialog = useDialogStore();
 const workspace = useOpenWorkspaceStore();
@@ -81,7 +85,7 @@ async function save() {
   if (problem.value || saving.busy()) return;
   if (!task.value && !over.value && Object.values(planOf(form.value)).some((v) => v !== undefined && v !== false)) void askToNotify();
   if (!await saving.run()) return;
-  emit('saved', there.value);
+  emit('saved', firstTime(form.value, Date.now()), there.value);
   emit('close');
 }
 const lost = props.event ? 'Your changes to this event will be lost.' : 'This new entry will be lost.';

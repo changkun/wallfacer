@@ -84,8 +84,8 @@ const chosen = computed(() => {
 const connected = computed(() => schedule.data.value?.problems.length || schedule.data.value?.calendars.some((c) => c.id !== OWN));
 const chosenKey = computed(() => (chosen.value ? eventKey(chosen.value) : ''));
 const details = computed(() => ({ event: chosen.value!, calendar: schedule.data.value?.calendars.find((c) => c.id === chosen.value?.calendar), now: now.value }));
-const show = (query: { event?: string; at?: string }) =>
-  router.replace({ query: { ...route.query, event: undefined, at: undefined, ...query, day: inWeek.value ? dateField(week.value) : undefined } });
+const show = (query: { event?: string; at?: string }, day = week.value) =>
+  router.replace({ query: { ...route.query, event: undefined, at: undefined, ...query, day: inWeek.value ? dateField(day) : undefined } });
 
 /** The dialog for a new routine, for one that is changed, or null. */
 const routine = ref<Task | 'new' | null>(null);
@@ -112,10 +112,17 @@ function begin(at: number) {
   else writing.value = { at };
 }
 
-/** One alone that was moved stays open. A series is found by its name. */
-function saved(event?: EditableEvent) {
-  if (event && writing.value?.event && !event.repeat && !event.other_repeat) void show({ event: event.uid, at: event.start });
+/** Goes to where it is, with an event open. A series that was changed can have begun long ago, and stays open as it is. */
+function saved(at: number, event?: EditableEvent) {
   void schedule.reload();
+  if (writing.value?.event && (event?.repeat || event?.other_repeat)) return;
+  const query = event && { event: event.uid, at: event.start };
+  const [from, to] = range();
+  const day = startOfDay(at);
+  // The agenda begins today and ends where calendars are not read any more.
+  if (!inWeek.value && (at < from || at >= to)) void router.push({ query: { tab: 'week', day: dateField(day), ...query } });
+  else void show(query ?? {}, at >= from && at < to ? undefined : day);
+  shown.value = Math.max(shown.value, Math.round((day - today.value) / 86_400_000) + 1);
 }
 </script>
 

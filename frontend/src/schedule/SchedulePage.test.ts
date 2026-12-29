@@ -4,8 +4,8 @@ import { alerts, aWorkspace, control, FakeStream, field, fill, press, Refusal, s
 import { aTask } from '../../tests/task';
 import Topbar from '../shell/Topbar.vue';
 import type { Day, EditableEvent, EventPlan, PlannedEvent, Schedule, Task } from '../api/types';
-import { addDays, dateField, startOfDay, withOffset } from '../lib/days';
-import { date, time } from '../lib/format';
+import { addDays, dateField, startOfDay, startOfWeek, withOffset } from '../lib/days';
+import { date, time, weekday } from '../lib/format';
 import { useTaskStore } from '../stores/tasks';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useDialogStore } from '../ui/dialog';
@@ -282,6 +282,55 @@ test('a new event is made with its reminder', async () => {
   ]);
   expect(server.sent('PUT /api/schedule/plan')).toEqual([{ calendar: 'own', uid: 'new', workspace: 'one', all_day: false, remind: 10 }]);
   expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
+
+/** Adds an event on a day, which the server has from then on. */
+async function added(day: number, address: string) {
+  const events: PlannedEvent[] = [];
+  const page = await open([], {
+    'GET /api/schedule': (_: unknown, url: URL) => {
+      const [from, to] = [url.searchParams.get('from')!, url.searchParams.get('to')!].map(Date.parse);
+      return { calendars: CALENDARS, events: events.filter((e) => Date.parse(e.start) >= from && Date.parse(e.start) < to), problems: [] };
+    },
+    'POST /api/schedule/events': (sent: EditableEvent) => { events.push(anEvent({ ...sent, uid: 'new', id: 'new' })); return { calendar: 'own', uid: 'new', ...sent, id: 'new' }; },
+  }, { at: address });
+  await press('New event');
+  await fill(field('Title'), 'Dentist');
+  await fill(field('Day'), dateField(at(day, 12)));
+  await fill(field('From'), '14:00');
+  await press('Add event');
+  return page.router.currentRoute.value.query;
+}
+
+test.each([
+  ['in the agenda', '/schedule', 20, undefined],
+  ['in the agenda on a day after its last one', '/schedule', 100, 'week'],
+  ['in the week on another day', '/schedule?tab=week', 30, 'week'],
+])('a new event is open when it is added %s', async (_, address, day, tab) => {
+  const { tab: now } = await added(day, address);
+  expect(now).toBe(tab);
+  expect(details().getAttribute('aria-label')).toBe('Dentist');
+  expect(control(/Dentist/, document.querySelector('.schedule__list')!)).toBeTruthy();
+});
+
+test('the week stays when a new event is in it', async () => {
+  const { day } = await added(7, `/schedule?tab=week&day=${dateField(startOfWeek(at(7, 12)))}`);
+  expect(day).toBe(dateField(startOfWeek(at(7, 12))));
+  expect(details().getAttribute('aria-label')).toBe('Dentist');
+});
+
+test('the week goes to the first day on which a new series takes place', async () => {
+  const day = at(30, 12);
+  const { router } = await open([], {}, { at: '/schedule?tab=week' });
+  await press('New event');
+  await fill(field('Title'), 'Yoga');
+  await fill(field('Day'), dateField(day));
+  await press('Repeat');
+  await press('Repeats');
+  // What is left is the weekday before that of the first day.
+  for (let i = 0; i < 6; i++) await press(weekday(new Date(addDays(day, i)).getDay(), 'long'));
+  await press('Add event');
+  expect(router.currentRoute.value.query.day).toBe(dateField(addDays(day, 6)));
 });
 
 test('the end of a new event goes along with its start, and one on the next day says so', async () => {

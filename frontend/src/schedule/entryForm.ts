@@ -90,6 +90,15 @@ export function endOf(form: EntryForm): number {
   return addDays(end, form.moreDays + Number(end < at(form.day, form.from)));
 }
 
+/** When what the form describes takes place at first: again and again, on the first of its days, and a routine from now on. */
+export function firstTime(form: EntryForm, now: number): number {
+  const work = form.kind === 'task';
+  const start = at(work && form.again ? dateField(now) : form.day, form.allDay && !work ? '00:00' : form.from);
+  if (!form.again) return start;
+  const times = Array.from({ length: 8 }, (_, i) => addDays(start, i));
+  return times.find((ms) => (!form.days.length || form.days.includes(new Date(ms).getDay())) && (!work || ms > now)) ?? start;
+}
+
 /** Whether an event of some hours ends on another day than that on which it begins. */
 export const endsLater = ({ allDay, day, from, to, moreDays }: EntryForm) => !allDay && !!day && !!from && !!to && (moreDays > 0 || to < from);
 
