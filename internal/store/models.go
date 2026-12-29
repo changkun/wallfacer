@@ -550,6 +550,24 @@ func (t *Task) IsRoutine() bool {
 	return t.Kind == TaskKindRoutine
 }
 
+// startedBy begins the tag of a run of a routine, before the id of the routine.
+const startedBy = "spawned-by:"
+
+// RunTag is the tag of each task that a routine starts.
+func RunTag(routine uuid.UUID) string { return startedBy + routine.String() }
+
+// Routine returns the routine that has started the task, or uuid.Nil.
+func (t *Task) Routine() uuid.UUID {
+	for _, tag := range t.Tags {
+		if after, ok := strings.CutPrefix(tag, startedBy); ok {
+			if id, err := uuid.Parse(after); err == nil {
+				return id
+			}
+		}
+	}
+	return uuid.Nil
+}
+
 // Label names the task for a person: its title or, as long as it has none, what its
 // prompt begins with.
 func (t *Task) Label() string { return headline.Name(t.Title, t.Prompt) }
