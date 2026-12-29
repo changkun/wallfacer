@@ -211,7 +211,7 @@ func TestKeeper_Forget(t *testing.T) {
 
 func TestChoice_Tidy(t *testing.T) {
 	for folder, want := range map[string]string{
-		"": "", " specs/ ": "specs", "docs/specs": "docs/specs", "./design": "design", ".hidden": ".hidden",
+		"": "", " specs/": "specs", "specs ": "specs", "docs/specs": "docs/specs", "./design": "design", ".hidden": ".hidden",
 	} {
 		if got, err := (specplace.Choice{Folder: folder}).Tidy(); err != nil || got.Folder != want {
 			t.Errorf("%q is stored as %q, %v; want %q", folder, got.Folder, err, want)
