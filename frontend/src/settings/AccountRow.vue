@@ -53,10 +53,11 @@ const access = computed<Access | undefined>(() => {
   return is.value?.by === 'shell' && !account.value?.ready ? 'none' : is.value?.by;
 });
 const looking = useAction(async () => { await Promise.all([config.load(), signingIn?.access.reload()]); }, { failed: 'The check did not run.', inline: true });
-const state = computed(() => ACCOUNT_STATE[looking.busy() ? 'checking' : changed.value && !open.value ? 'not_saved' : stateOf({
+const now = computed(() => (looking.busy() ? 'checking' : changed.value && !open.value ? 'not_saved' : stateOf({
   account: account.value, access: access.value, elsewhere: elsewhere.value,
   signingIn: is.value?.state === 'waiting', testing: testing.busy() || saving.busy(), asking: !!signingIn && !is.value && !signingIn.access.error.value,
-})]);
+})));
+const state = computed(() => now.value && ACCOUNT_STATE[now.value]);
 const uses = computed(() => usedBy({ of: props.of, access: access.value, elsewhere: elsewhere.value, is: is.value, works: !!account.value?.checked?.works }));
 
 /** What a test found of something that is typed and not saved. It holds for what was in the fields when it ran. */
@@ -99,8 +100,8 @@ const removing = useAction(async (f: AccountField) => {
 
 <template>
   <OpenRow v-model:open="open" :name="name" :note="install ? '' : uses.title">
-    <template #icon><AccountLogo :account="of.id" /></template>
-    <template #state><span class="state account-state" :class="state.look" role="status">{{ state.label }}</span></template>
+    <template #icon><AccountLogo :account="of.id" :size="18" /></template>
+    <template #state><span role="status"><span v-if="state" class="state account-state" :class="state.look">{{ state.label }}</span></span></template>
 
     <div v-if="install" class="row">
       <span class="row-main">
