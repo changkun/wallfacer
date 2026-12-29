@@ -13,6 +13,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/look"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 )
@@ -196,7 +197,7 @@ func TestMay_WithoutAPerson(t *testing.T) {
 // What an organization has chosen earlier, or chooses from an earlier version, still holds.
 func TestRules_AnEarlierChoiceOfTheAutomation(t *testing.T) {
 	var is rules.Rules
-	if err := json.Unmarshal([]byte(`{"alone":"judge"}`), &is); err != nil || is.Alone != rules.AloneStart {
+	if err := json.Unmarshal([]byte(`{"alone":"judge"}`), &is, jsonopt.Read); err != nil || is.Alone != rules.AloneStart {
 		t.Errorf("the automation may %q, %v, want it to start tasks", is.Alone, err)
 	}
 	if _, err := is.Tidy(); err != nil {

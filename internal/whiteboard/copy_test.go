@@ -185,3 +185,104 @@ func TestANameHasRoomForItsNumber(t *testing.T) {
 		t.Errorf("beside a drawing that is not there: %v", err)
 	}
 }
+
+// The console asks for a change by the name of the drawing, so an agent hears here where it is.
+func TestCopy_TellsWhereTheDrawingsAre(t *testing.T) {
+	c := whiteboard.Of(t.TempDir()).CopyFor("chat")
+	for _, part := range []string{c.Dir(), "drawing.excalidraw", "about.json"} {
+		if !strings.Contains(c.Tell(), part) {
+			t.Errorf("Tell does not name %s: %s", part, c.Tell())
+		}
+	}
+}
+
+// unreadable puts a folder where a drawing has its scene.
+func unreadable(t *testing.T, dir, id string) {
+	t.Helper()
+	file := filepath.Join(dir, id, "drawing.excalidraw")
+	if err := errors.Join(os.RemoveAll(file), os.MkdirAll(file, 0o755)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCopy_NoAgentBeginsWithoutADrawingThatCannotBeRead(t *testing.T) {
+	dir := t.TempDir()
+	f := whiteboard.Of(dir)
+	d := create(t, f, "Sign-in")
+	file, err := f.File(d.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unreadable(t, filepath.Dir(filepath.Dir(file)), d.ID)
+	if err := f.CopyFor("chat").Make(); err == nil || !strings.Contains(err.Error(), d.ID) {
+		t.Errorf("Make = %v, want the drawing that cannot be read", err)
+	}
+}
+
+// What an agent has drawn is not removed while it is not with the person.
+func TestCopy_StaysWhenADrawingCannotBeTaken(t *testing.T) {
+	f := whiteboard.Of(t.TempDir())
+	first, second := create(t, f, "Sign-in"), create(t, f, "Sign-out")
+	person(t, f, first.ID, before)
+	person(t, f, second.ID, before)
+	c := begin(t, f)
+	unreadable(t, c.Dir(), first.ID)
+	agent(t, c, second.ID, "drawing.excalidraw", theirs)
+	if _, err := c.Take(); err == nil || !strings.Contains(err.Error(), first.ID) {
+		t.Errorf("Take = %v, want the drawing that cannot be read", err)
+	}
+	if got := scene(t, f, first.ID); got != before {
+		t.Errorf("the person has %s, want the drawing as it was", got)
+	}
+	if got := scene(t, f, second.ID); got != theirs {
+		t.Errorf("the other drawing is %s, want that of the agent", got)
+	}
+	if _, err := os.Stat(c.Dir()); err != nil {
+		t.Errorf("the copy: %v, want it there", err)
+	}
+}
+
+func TestCopy_StaysWhenTheDrawingOfThePersonCannotBeRead(t *testing.T) {
+	f := whiteboard.Of(t.TempDir())
+	d := create(t, f, "Sign-in")
+	person(t, f, d.ID, before)
+	c := begin(t, f)
+	agent(t, c, d.ID, "drawing.excalidraw", theirs)
+	file, err := f.File(d.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unreadable(t, filepath.Dir(filepath.Dir(file)), d.ID)
+	if _, err := c.Take(); err == nil || !strings.Contains(err.Error(), d.ID) {
+		t.Errorf("Take = %v, want the drawing that cannot be read", err)
+	}
+	if _, err := os.Stat(c.Dir()); err != nil {
+		t.Errorf("the copy: %v, want it there", err)
+	}
+}
+
+// Where the drawings cannot be read, nothing says that there are none, and nothing is written.
+func TestFolder_WhenItCannotBeRead(t *testing.T) {
+	data := t.TempDir()
+	if err := os.WriteFile(filepath.Join(data, "whiteboards"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f := whiteboard.Of(data)
+	for name, do := range map[string]func() error{
+		"list":   func() error { _, err := f.List(); return err },
+		"create": func() error { _, err := f.Create("Sign-in"); return err },
+		"rename": func() error { _, err := f.Rename(whiteboard.First, "Sign-in"); return err },
+		"delete": func() error { return f.Delete(whiteboard.First) },
+		"file":   func() error { _, err := f.File(whiteboard.First); return err },
+		"save":   func() error { return f.Save(whiteboard.First, func(string) error { return nil }) },
+		"save beside": func() error {
+			_, err := f.SaveBeside(whiteboard.First, nil, func([]byte) bool { return false })
+			return err
+		},
+		"copy": func() error { return f.CopyFor("chat").Make() },
+	} {
+		if err := do(); err == nil || !strings.Contains(err.Error(), "is not a folder") {
+			t.Errorf("%s = %v, want that there is no folder", name, err)
+		}
+	}
+}

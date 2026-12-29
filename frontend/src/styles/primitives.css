@@ -139,9 +139,12 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   color: var(--ink);
   border-color: var(--rule-2);
 }
-/* Where it begins a line, its words stand on the edge of the text around it. */
+/* Where it begins or ends a line, its words stand on the edge of what is around it. */
 .btn.quiet.at-edge {
   margin-left: calc(-1 * var(--beside));
+}
+.btn.quiet.at-end {
+  margin-right: calc(-1 * var(--beside));
 }
 /* A line of a list that begins something new. */
 .btn.quiet.block {

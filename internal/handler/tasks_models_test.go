@@ -27,8 +27,8 @@ func TestATaskTakesOnlyAModelThatIsReady(t *testing.T) {
 		h.UpdateTask(w, httptest.NewRequest(http.MethodPatch, "/", strings.NewReader(body)), task.ID)
 		return w
 	}
-	const model, older, test = `{"model":"gpt-5"}`, `{"sandbox":"codex"}`, `{"sandbox_by_activity":{"testing":"codex"}}`
-	for _, body := range []string{model, older, test} {
+	const model, older, activity = `{"model":"gpt-5"}`, `{"sandbox":"codex"}`, `{"sandbox_by_activity":{"implementation":"codex"}}`
+	for _, body := range []string{model, older, activity} {
 		if w := change(body); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "OpenAI is not connected.") {
 			t.Errorf("%s: %d %s, want what is missing", body, w.Code, w.Body)
 		}
@@ -44,7 +44,7 @@ func TestATaskTakesOnlyAModelThatIsReady(t *testing.T) {
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("a key: %d %s", w.Code, w.Body)
 	}
-	for _, body := range []string{model, older, test} {
+	for _, body := range []string{model, older, activity} {
 		if w := change(body); w.Code != http.StatusOK {
 			t.Errorf("%s: %d %s, want it with a key", body, w.Code, w.Body)
 		}

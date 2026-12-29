@@ -14,6 +14,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
@@ -256,7 +257,7 @@ func TestEdge_AccountCheck(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "test.env")
 	writeFile(t, file, strings.ReplaceAll(readFile(b.cfg.EnvFile), "saved-model", "tried-model"))
 	got, err := b.CheckAccount(context.Background(), account.OpenAI, file, "Reply with PASS.")
-	if err != nil || got != (runner.AccountCheck{Answer: "PASS", Verdict: "pass"}) {
+	if err != nil || got != (runner.AccountCheck{Answer: "PASS", Verdict: hooks.Passed}) {
 		t.Fatalf("got %+v, %v, want a pass", got, err)
 	}
 	if args := strings.Join(b.launches()[0].Args, " "); b.harnesses() != "codex" || !strings.Contains(args, "tried-model") {

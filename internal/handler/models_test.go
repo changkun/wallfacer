@@ -14,6 +14,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 )
@@ -125,8 +126,8 @@ func TestAccount_AsksTheAgent(t *testing.T) {
 		err   error
 		want  []string
 	}{
-		{"works", runner.AccountCheck{Answer: "PASS", Verdict: "pass"}, nil, []string{`"works":true`}},
-		{"says no", runner.AccountCheck{Answer: "FAIL: no network", Verdict: "fail"}, nil, []string{`"works":false`, "no network"}},
+		{"works", runner.AccountCheck{Answer: "PASS", Verdict: hooks.Passed}, nil, []string{`"works":true`}},
+		{"says no", runner.AccountCheck{Answer: "FAIL: no network", Verdict: hooks.Failed}, nil, []string{`"works":false`, "no network"}},
 		{"says something else", runner.AccountCheck{Answer: "Hello"}, nil, []string{`"works":false`, "Hello"}},
 		{"not signed in", runner.AccountCheck{}, errors.New("Invalid API key"), []string{`"works":false`, "Invalid API key"}},
 		{"not installed", runner.AccountCheck{}, fmt.Errorf("launch agent: %w", &harness.NotInstalledError{Program: harness.Program{Command: "claude", Setting: "WALLFACER_HOST_CLAUDE_BINARY"}}),

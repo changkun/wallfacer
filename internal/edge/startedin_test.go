@@ -14,6 +14,8 @@ import (
 	"testing"
 
 	"latere.ai/x/pkg/cmdexec"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // The first page proposes the repository that the person was in, whatever folder of it.
@@ -92,7 +94,7 @@ func TestServer_SaysWhereItWasStarted(t *testing.T) {
 				return
 			}
 			// It is proposed until it has a workspace.
-			body, err := json.Marshal(map[string]any{"folders": []string{tc.want.Folder}})
+			body, err := json.Marshal(map[string]any{"folders": []string{tc.want.Folder}}, jsonopt.Write)
 			if err != nil {
 				t.Fatal(err)
 			}

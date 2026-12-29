@@ -45,7 +45,7 @@ const outdated = computed(() => props.reading?.state === 'done' && props.reading
         <p v-if="reading.problem">Not checked a second time. {{ ANSWER_PROBLEM[reading.problem] }}</p>
         <p v-if="outdated">New commits since this review.</p>
       </template>
-      <button v-if="reading.state === 'failed' || reading.problem || outdated" type="button" class="btn quiet" :disabled="starting.busy()" aria-label="Rerun agent review" @click="starting.run()">Rerun</button>
+      <button v-if="reading.state === 'failed' || reading.problem || outdated" type="button" class="btn quiet at-edge" :disabled="starting.busy()" aria-label="Rerun agent review" @click="starting.run()">Rerun</button>
     </template>
     <p v-if="starting.error.value" class="reading__error" role="alert">{{ starting.error.value }}</p>
   </section>
@@ -67,9 +67,6 @@ const outdated = computed(() => props.reading?.state === 'done' && props.reading
   margin: 0;
   font-size: var(--fs-lg);
   font-weight: var(--fw-medium);
-}
-.reading > .btn.quiet {
-  margin-left: calc(-1 * var(--beside));
 }
 .reading .reading__quiet {
   display: flex;
