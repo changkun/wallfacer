@@ -7,34 +7,37 @@
 latere\.ai/x/wallfacer	**	the import path, on which checksums and signatures hang
 \bx/wallfacer:	.lateregate.yaml	the package at the import path
 (changkun|latere-ai)/wallfacer\b	**	the repository on GitHub
+cd wallfacer\b	docs/internals/development.md	its folder, once it is cloned
 /tools/wallfacer\b	**	the address of the website, until its server has the new one
 \bwallfacer-site\b	site/README.md	the user of the website on its server
 wallfacer\.latere\.ai	specs/**	a server that runs
-`wallfacer`\s+(database|db)	specs/cloud/**	the database of a server that runs
+`wallfacer`\s+(database|db)|wallfacer-(web|db)\b	specs/cloud/**	the service, the database and the secret of a server that runs
 wallfacer-(cli|sandbox-proxy)\b	**	a client and an audience that are registered at latere.ai
-client_id=wallfacer|audience: wallfacer|\"wallfacer\"	internal/auth/latere/* internal/cli/run_web_test.go internal/edge/coordination_test.go internal/edge/login_test.go internal/edge/orgs_test.go internal/edge/resolveauth_test.go internal/edge/server_keygate_test.go internal/edge/signin.go internal/server/coordination.go .lateregate.yaml	the client and the audience that are registered at latere.ai
-`wallfacer` unless|`AUTH_CLIENT_ID`,( or| else) `wallfacer`	docs/guide/configuration.md docs/internals/auth-and-identity.md	the same
+client_id=wallfacer|audience: wallfacer|"wallfacer"	internal/auth/latere/* internal/cli/run_web_test.go internal/edge/coordination_test.go internal/edge/login_test.go internal/edge/orgs_test.go internal/edge/resolveauth_test.go internal/edge/server_keygate_test.go internal/edge/signin.go internal/server/coordination.go .lateregate.yaml	the client and the audience that are registered at latere.ai
+`wallfacer` unless|`AUTH_CLIENT_ID`,( or| else) `wallfacer`|client `wallfacer`	docs/guide/configuration.md docs/internals/auth-and-identity.md BUGS.md	the same
 
 # In the repository of a person
 refs/wallfacer\b	**	computers of a team and working copies find each other by it
-strings\.Contains\(\w+, \"wallfacer\"\)	internal/boardkey/comments_test.go internal/runner/outside_workspace_test.go	looks for these refs
+strings\.Contains\(\w+, "wallfacer"\)	internal/boardkey/comments_test.go internal/runner/outside_workspace_test.go	looks for these refs
 wallfacer-(shallow|config|unfinished|folder\.json)\b	**	files in .git of working copies that exist
 wallfacer: not committed yet	**	the commit is found again by it
 
 # Stored, or read by programs only
-secretService = \"wallfacer\"	internal/envconfig/secrets.go	entries in a keyring cannot be listed, and a locked one cannot be converted
+secretService = "wallfacer"	internal/envconfig/secrets.go	entries in a keyring cannot be listed, and a locked one cannot be converted
 wallfacer_[a-z_*]+	**	cookies, of which another name would sign everybody out, and series in /metrics, where an alarm without its series is silent
 __WALLFACER__	**	what the server tells the console on its page
 X-Wallfacer-\w+	**	a header for programs
-\"User-Agent\"(, |\) != )\"[Ww]allfacer	**/*.go	for the logs of other servers
-ServiceName: +\"wallfacer|otel\.Handler\(\w+, \"wallfacer	**/*.go	the name of the service in traces
-['\"`]wallfacer-[a-z]	frontend/src/** frontend/index.html frontend/scripts/** site/film/record.mjs docs/guide/configuration.md	keys in the storage of a browser: another one would forget a layout or a draft
+"User-Agent"(, |\) != )"[Ww]allfacer	**/*.go	for the logs of other servers
+ServiceName: +"wallfacer|otel\.Handler\(\w+, "wallfacer	**/*.go	the name of the service in traces
+['"`]wallfacer-[a-z]	frontend/src/** frontend/index.html frontend/scripts/** site/film/record.mjs docs/guide/configuration.md docs/internals/data-and-storage.md	keys in the storage of a browser: another one would forget a layout or a draft
 wallfacer(-server)?-backup\.json	**	in the backups, so that every version can read each of them
-\"wallfacer web \"	internal/store/postgres/turns.go	the lock that an old and a new process share during an update
-[Kk]ind\"?: ?[\"']wallfacer|kind [!=]== 'wallfacer|SenderKind = \"wallfacer|'task' \| 'wallfacer	**	the sender of a message, stored in tasks
-ruleHolder = \"wallfacer|'unknown' \| 'wallfacer|`wallfacer` or `unknown`|wallfacer: 'Not enforced|\"land\":\"wallfacer|review: 'wallfacer	**	who holds a rule, for programs
+"wallfacer web "	internal/store/postgres/turns.go	the lock that an old and a new process share during an update
+[Kk]ind"?: ?["']wallfacer|kind [!=]== 'wallfacer|SenderKind = "wallfacer|'task' \| 'wallfacer	**	the sender of a message, stored in tasks
+ruleHolder = "wallfacer|'unknown' \| 'wallfacer|`wallfacer` or `unknown`|wallfacer: 'Not enforced|"land":"wallfacer|review: 'wallfacer	**	who holds a rule, for programs
 
 # About the old name
+(?i)wallfacer	install.sh install_test.go internal/newer/command_test.go	the command and the variables that people have from v0.8.0
+"wallfacer-(server-daily-)?	internal/backup/keeper_test.go internal/server/daily_test.go	backups that are there already
 formerly Wallfacer	README.md docs/guide/getting-started.md	for whoever looks for the old name
 (?s)\n## v\d.*	CHANGELOG.md	the sections of released versions are history
 (?i)wallfacer	specs/shared/neutron.md	the spec of the change
@@ -42,6 +45,6 @@ repository stays `wallfacer`	specs/README.md	what the spec says
 (?i)wallfacer	internal/product/** scripts/rename-product.go	what reads the old name
 (?i)wallfacer	**/testdata/**	files as earlier versions have written them
 
-# Until the command, the variables and the folder have the new name
-wallfacer	**	the command, and the folder
+# Until the variables and the folder have the new name
+\.wallfacer\b	**	the folder
 WALLFACERD?_\w*	**	the variables
