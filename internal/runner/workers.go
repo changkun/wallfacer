@@ -157,7 +157,7 @@ func (x *taskRun) begin(w *worker, from, prompt, fresh string) (turn int, _ runA
 	opts := runAgentOpts{
 		Name:    "wallfacer-" + w.role.Slug + "-" + x.id.String()[:8],
 		Session: talk.ID, Fresh: x.tellOfBudget(fresh, true, turn),
-		On: on, Turn: turn, Worktrees: x.worktrees, Meter: x.meter, Scratch: x.scratch,
+		On: on, Turn: turn, Worktrees: x.worktrees, Meter: x.meter, Scratch: x.scratch, NoHelpers: x.maySplit(),
 	}
 	if bindingFor(w.role).Workspace {
 		x.connect(&opts)

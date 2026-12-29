@@ -134,6 +134,10 @@ func TestParts_LookAtTheSameTime(t *testing.T) {
 		t.Errorf("the lead was not told how it splits its work: %s", prompt)
 	}
 
+	if args := strings.Join(b.taskLaunches()[0].Args, " "); !strings.Contains(args, "--disallowedTools Agent,Task,Workflow") {
+		t.Errorf("the lead can start agents that its plan does not have: %s", args)
+	}
+
 	go func() { // both have to begin before one ends
 		runner.WaitUntil(t, "two parts look", func() bool { return len(b.launchedWith("Your part is")) == 2 })
 		b.release()

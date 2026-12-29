@@ -103,6 +103,9 @@ type Request struct {
 	SessionID  string     // empty ⇒ new session; non-empty ⇒ resume
 	Fork       bool       // go on in a copy of the session, which stays as it is; see [Abilities]
 	Permission Permission // None | ReadOnly | Edit | Full
+	// NoHelpers keeps the agent from starting agents of the program's own, which work in the same
+	// folder and whose work nobody sees. A program that cannot be told so ignores it.
+	NoHelpers bool
 }
 
 // orGoOn returns the prompt, or for an empty one what makes a program go on that takes none.

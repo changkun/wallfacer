@@ -76,6 +76,21 @@ func TestClaude_ThoughtsAreWritten(t *testing.T) {
 	}
 }
 
+// TestNoHelpers checks that the program is told to start no agents of its own, beside what an
+// agent that only reads does without.
+func TestNoHelpers(t *testing.T) {
+	h, _ := Lookup(Claude)
+	for want, req := range map[string]Request{
+		"--disallowedTools Agent,Task,Workflow":                                   {Permission: PermissionFull},
+		"--disallowedTools Write,Edit,MultiEdit,NotebookEdit,Agent,Task,Workflow": {Permission: PermissionReadOnly},
+	} {
+		req.Prompt, req.NoHelpers = "work", true
+		if argv, _ := launch(t, h, req); !strings.Contains(strings.Join(argv, " "), want) {
+			t.Errorf("claude gets %q, want %s", argv, want)
+		}
+	}
+}
+
 // TestPermissionReadOnly checks that an agent that changes nothing has none of the tools that
 // change a file.
 func TestPermissionReadOnly(t *testing.T) {

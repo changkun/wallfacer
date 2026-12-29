@@ -1,6 +1,6 @@
 Other agents can do parts of this task at the same time, each in a copy of the files. Split it only when at least two parts can run at the same time, or when somebody who has not done the work has to look. Otherwise do it yourself. What can be merged alone is no part: name it as a task of its own in your answer.{{if eq .Places 1}} One agent works at a time here, so parts save no time.{{else if .Places}} Up to {{.Places}} agents work at the same time here.{{end}}
 
-To split it, write {{.File}}, which is outside of the repository. It looks like this:
+To split it, write {{.File}}, which is outside of the repository. It is the only way: do not start agents, subagents or background tasks with a tool of your own. It looks like this:
 
 {
   "why": "Import and export share only the format, so that comes first.",

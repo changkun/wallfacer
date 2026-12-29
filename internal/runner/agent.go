@@ -60,6 +60,8 @@ type runAgentOpts struct {
 	Env map[string]string
 	// Writable are the folders outside of the worktrees that the agent writes into.
 	Writable []string
+	// NoHelpers is for an agent that has others work by a plan; see harness.Request.
+	NoHelpers bool
 	// Live gets the output while the agent prints it, and Events what it does.
 	Live, Events io.Writer
 	// Launched is called with every process that is started.
@@ -113,6 +115,7 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 		breaker:  opts.Breaker,
 		reads:    binding.ReadsOnly,
 		writable: opts.Writable,
+		single:   opts.NoHelpers,
 	}
 	if run.need = needOf(role, task); activity != activityImplementation {
 		run.need = needOf(role, nil) // whoever reviews simple work is no less good for that
@@ -245,6 +248,7 @@ type agentRun struct {
 	alone    bool     // no other account takes over at a limit
 	second   bool     // starts with the account that would take over
 	writable []string // see harness.Request
+	single   bool     // starts no agents of its program's own
 	env      map[string]string
 	labels   map[string]string
 	live     io.Writer
@@ -406,7 +410,7 @@ func (r *Runner) processSpec(on harness.Pick, run agentRun) executor.Spec {
 		Harness: on.Harness, Name: run.name, Labels: maps.Clone(run.labels), EnvFile: r.resolveEnvFile(), Env: maps.Clone(run.env),
 		Prompt: run.prompt, Cwd: run.dir, Writable: run.writable, Model: on.Model, SessionID: run.session, Fork: run.fork,
 		// Without the full permission a program waits for an approval that nobody can give.
-		Permission: harness.PermissionFull,
+		Permission: harness.PermissionFull, NoHelpers: run.single,
 	}
 	switch {
 	case run.need.Toolless:
