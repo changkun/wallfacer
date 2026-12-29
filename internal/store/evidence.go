@@ -1,0 +1,90 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package store
+
+import (
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"io/fs"
+	"path"
+	"path/filepath"
+	"slices"
+
+	"github.com/google/uuid"
+
+	"latere.ai/x/wallfacer/internal/attachment"
+	"latere.ai/x/wallfacer/internal/evidence"
+	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+)
+
+// evidenceFolder has the last evidence of a task: the entries, and the pictures by their names.
+const evidenceFolder = "evidence"
+
+var evidenceKey = path.Join(evidenceFolder, evidence.FileName)
+
+// Given returns the requirements that the task was given, in the order of their numbers.
+func (t *Task) Given() []string { return evidence.Given(t.Criteria, t.Prompt) }
+
+// Evidence returns what the agents of a task have shown last. It is nil, without an error, for
+// a task that nobody has shown anything for.
+func (s *Store) Evidence(id uuid.UUID) ([]evidence.Entry, error) {
+	content, err := s.backend.ReadBlob(id, evidenceKey)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read the evidence of a task: %w", err)
+	}
+	entries := []evidence.Entry{}
+	if err := json.Unmarshal(content, &entries, jsonopt.Read); err != nil {
+		return nil, fmt.Errorf("read the evidence of a task: %w", err)
+	}
+	return entries, nil
+}
+
+// EvidencePictures returns the folder with the pictures of the evidence.
+func (s *Store) EvidencePictures(id uuid.UUID) attachment.Folder {
+	return attachment.Folder(filepath.Join(s.dir, id.String(), evidenceFolder))
+}
+
+// KeepEvidence stores what the agents of a task have shown, in the place of what they had shown
+// before. pictures has the contents of those that are new.
+func (s *Store) KeepEvidence(_ context.Context, id uuid.UUID, entries []evidence.Entry, pictures map[string][]byte) error {
+	content, err := json.Marshal(entries, jsonopt.Answer)
+	if err != nil {
+		return err
+	}
+	for name, picture := range pictures {
+		if err := s.backend.SaveBlob(id, path.Join(evidenceFolder, name), picture); err != nil {
+			return fmt.Errorf("store a picture of the evidence: %w", err)
+		}
+	}
+	if err := s.backend.SaveBlob(id, evidenceKey, content); err != nil {
+		return fmt.Errorf("store the evidence: %w", err)
+	}
+	s.dropEvidence(id, func(name string) bool {
+		return name == evidence.FileName || slices.ContainsFunc(entries, func(e evidence.Entry) bool { return e.File == name })
+	})
+	return s.mutateTask(id, func(t *Task) error {
+		t.Evidence = evidence.CountOf(entries)
+		return nil
+	})
+}
+
+// dropEvidence removes the files of the evidence that are not kept. One that is still there takes
+// room and is shown nowhere, so it is only logged.
+func (s *Store) dropEvidence(id uuid.UUID, keep func(name string) bool) {
+	keys, err := s.backend.ListBlobs(id, evidenceFolder+"/")
+	for _, key := range keys {
+		if !keep(filepath.Base(key)) {
+			err = errors.Join(err, s.backend.DeleteBlob(id, key))
+		}
+	}
+	if err != nil {
+		logger.Store.Warn("earlier evidence is still there", "task", id, "error", err)
+	}
+}

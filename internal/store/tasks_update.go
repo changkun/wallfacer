@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/sanitize"
 
+	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/schedule"
 )
@@ -433,12 +434,16 @@ func (s *Store) UpdateTaskEnvironment(_ context.Context, id uuid.UUID, env Execu
 // asked for it, and grants it a new round of automatic retries. freshStart
 // makes the next run begin without the session and the worktree of the last.
 func (s *Store) ResetTaskForRetry(_ context.Context, id uuid.UUID, newPrompt string, freshStart bool) error {
-	return s.startOver(id, func(t *Task) error {
+	err := s.startOver(id, func(t *Task) error {
 		t.startOver(newPrompt, freshStart)
 		t.AutoRetryCount = 0
 		t.AutoRetryBudget = maps.Clone(defaultAutoRetryBudget)
 		return nil
 	})
+	if err == nil && freshStart { // it is about files that are given up
+		s.dropEvidence(id, func(string) bool { return false })
+	}
+	return err
 }
 
 // startOver changes a task that begins again. The turns count from 1 again, so the output of the
@@ -518,6 +523,7 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	t.TestFailCount, t.Alone = 0, 0
 	t.clearReview()
 	if freshStart {
+		t.Evidence = evidence.Count{}
 		t.Conversations = nil
 		t.WorktreePaths = nil
 		t.BranchName = ""
