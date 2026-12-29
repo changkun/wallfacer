@@ -14,6 +14,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gittree"
+	"latere.ai/x/wallfacer/internal/product"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
@@ -52,8 +53,7 @@ func commitOfContent(ctx context.Context, worktree string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	const name, email = "wallfacer", "wallfacer@localhost"
-	commit, err := cmdexec.Git(worktree, "-c", "user.name="+name, "-c", "user.email="+email,
+	commit, err := cmdexec.Git(worktree, "-c", "user.name="+product.Name, "-c", "user.email=wallfacer@localhost",
 		"commit-tree", "--no-gpg-sign", "-p", "HEAD", "-m", "wallfacer: work under review", tree).WithContext(ctx).Output()
 	if err != nil {
 		return "", fmt.Errorf("make a commit of the files of %s: %w", worktree, err)

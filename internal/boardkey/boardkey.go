@@ -21,6 +21,7 @@ import (
 	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
+	"latere.ai/x/wallfacer/internal/product"
 )
 
 // prefix is where the refs of all keys are, with the ID of a board behind it, or comments.
@@ -72,7 +73,7 @@ func newKey(ctx context.Context, folder, something, was string) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	args := []string{"-c", "user.name=Neutron", "-c", "user.email=wallfacer@localhost", "commit-tree", tree,
+	args := []string{"-c", "user.name=" + product.Name, "-c", "user.email=wallfacer@localhost", "commit-tree", tree,
 		"-m", "Whoever can read this can see " + something + ".\n\n" + rand.Text() + rand.Text()}
 	if was != "" {
 		args = append(args, "-p", was)

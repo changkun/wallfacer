@@ -4,6 +4,7 @@
 import { ref } from 'vue';
 import type { SlackConnection } from '../api/types';
 import type { Glyph } from '../lib/labels';
+import { PRODUCT } from '../lib/product';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
@@ -14,8 +15,8 @@ import StateGlyph from '../ui/StateGlyph.vue';
 
 // Slack makes the app that this describes. It may only post where the person lets it.
 const APP = {
-  display_information: { name: 'Neutron', description: 'Notifications while you are away', background_color: '#14284b' },
-  features: { bot_user: { display_name: 'Neutron', always_online: false } },
+  display_information: { name: PRODUCT, description: 'Notifications while you are away', background_color: '#14284b' },
+  features: { bot_user: { display_name: PRODUCT, always_online: false } },
   oauth_config: { scopes: { bot: ['incoming-webhook'] } },
 };
 const MAKE = `https://api.slack.com/apps?new_app=1&manifest_json=${encodeURIComponent(JSON.stringify(APP))}`;

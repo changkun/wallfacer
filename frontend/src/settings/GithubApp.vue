@@ -2,6 +2,7 @@
 // The GitHub App that the connection goes through. Most people never change it.
 import { computed, reactive, watch } from 'vue';
 import type { GitHubApp, GitHubConnection } from '../api/types';
+import { PRODUCT } from '../lib/product';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
@@ -23,7 +24,7 @@ const changed = computed(() => FIELDS.some((f) => typed[f.id].trim() !== props.a
 
 /** GitHub's form for a new app, filled in with what Neutron needs. */
 const form = computed(() => `${typed.url.trim().replace(/\/+$/, '') || 'https://github.com'}/settings/apps/new?${new URLSearchParams({
-  name: 'My Neutron', url: 'https://github.com/changkun/wallfacer', public: 'false', webhook_active: 'false',
+  name: `My ${PRODUCT}`, url: 'https://github.com/changkun/wallfacer', public: 'false', webhook_active: 'false',
   contents: 'write', issues: 'read', pull_requests: 'write', actions: 'write', checks: 'read', statuses: 'read', deployments: 'read',
 })}`);
 

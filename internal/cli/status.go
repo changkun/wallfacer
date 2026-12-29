@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/edge"
 	"latere.ai/x/wallfacer/internal/pkg/ansi"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/product"
 )
 
 // taskUsage mirrors the JSON shape of store.TaskUsage (cost field only).
@@ -205,7 +206,7 @@ func (c boardClient) rawTasks(ctx context.Context) ([]byte, error) {
 func printBoard(addr, workspace string, tasks []taskSummary) {
 	colour := ansi.ColourFor(os.Stdout)
 	fmt.Printf("%s  %s  %s   %s\n\n",
-		colour.Paint(ansi.Bold, "Neutron"),
+		colour.Paint(ansi.Bold, product.Name),
 		addr,
 		workspace,
 		time.Now().Format("2006-01-02 15:04:05"),

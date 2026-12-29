@@ -14,6 +14,7 @@ import PageBar from '../ui/PageBar.vue';
 import Toaster from '../ui/Toaster.vue';
 import { useConnection } from '../lib/connection';
 import { connState } from '../lib/live';
+import { PRODUCT } from '../lib/product';
 import { usePrefsStore } from '../stores/prefs';
 import PersonMenu from './PersonMenu.vue';
 import { useProfileStore } from './profile';
@@ -24,7 +25,7 @@ const profile = useProfileStore();
 const organization = computed(() => profile.me?.organizations?.find((o) => o.slug === route.params.org)?.name);
 usePrefsStore(); // puts the theme on the page
 
-useHead(computed(() => ({ title: [route.meta.title, 'Neutron'].filter(Boolean).join(' · ') })));
+useHead(computed(() => ({ title: [route.meta.title, PRODUCT].filter(Boolean).join(' · ') })));
 
 // Most pages here follow nothing and need no connection.
 const connection = useConnection();
@@ -37,8 +38,8 @@ watch(() => profile.signedOut && !route.meta.signedOut, (away) => {
 
 <template>
   <div class="server">
-    <PageBar v-if="profile.me" class="server-bar" :name="organization ?? 'Neutron'" :to="organization ? undefined : '/'">
-      <template #before><RouterLink to="/" class="server-mark" aria-label="Neutron"><BrandMark in-link :size="20" /></RouterLink></template>
+    <PageBar v-if="profile.me" class="server-bar" :name="organization ?? PRODUCT" :to="organization ? undefined : '/'">
+      <template #before><RouterLink to="/" class="server-mark" :aria-label="PRODUCT"><BrandMark in-link :size="20" /></RouterLink></template>
       <PersonMenu />
     </PageBar>
     <OfflineBar />

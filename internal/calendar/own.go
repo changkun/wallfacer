@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonfile"
+	"latere.ai/x/wallfacer/internal/product"
 	"latere.ai/x/wallfacer/internal/schedule"
 )
 
@@ -150,7 +151,7 @@ var _ Source = (*Own)(nil)
 
 // Calendars implements [Source].
 func (o *Own) Calendars(context.Context) ([]Calendar, error) {
-	return []Calendar{{ID: OwnCalendar, Name: "Neutron", Writable: true}}, nil
+	return []Calendar{{ID: OwnCalendar, Name: product.Name, Writable: true}}, nil
 }
 
 // Events implements [Source].
