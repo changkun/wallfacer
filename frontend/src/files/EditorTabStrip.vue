@@ -74,7 +74,7 @@ async function onKey(e: KeyboardEvent, id: string) {
   flex: none;
   display: flex;
   align-items: center;
-  max-width: 220px;
+  max-width: min(220px, 100%);
   height: 28px;
   padding-right: 4px;
   border-radius: var(--r-sm);
